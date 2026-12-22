@@ -36,6 +36,7 @@ import { describeSchemaField, flattenSchemaFieldsForDisplay, generateSampleFromF
 import { isElectronDesktop } from '~/utils/electronBridge';
 import { getUserDisplayName, getUserIdentityDetail } from '~/utils/userIdentity';
 
+import { LOAD_MORE_MARGIN_PX, sentinelShouldLoadMore } from '~/hooks/useLoadMoreSentinel';
 import { SchemaBuilder, type BuilderPrefill } from './SchemaBuilder';
 import { SchemaThingForm } from './SchemaThingForm';
 import {
@@ -818,9 +819,9 @@ export const SchemasBrowsePage = () => {
     if (!sentinel || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
       (observed) => {
-        if (observed.some((observedEntry) => observedEntry.isIntersecting)) loadMoreRef.current();
+        if (sentinelShouldLoadMore(observed, sentinel)) loadMoreRef.current();
       },
-      { rootMargin: '600px 0px' }
+      { rootMargin: `${LOAD_MORE_MARGIN_PX}px 0px` }
     );
     observer.observe(sentinel);
     return () => observer.disconnect();

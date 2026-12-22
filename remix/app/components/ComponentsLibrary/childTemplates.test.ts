@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { MAX_TEMPLATE_DEPTH, TemplateRowCache, createTemplateResolver, resolveTemplate, visitStoredTemplateActions, iterateStoredTemplateActions } from './componentTemplate';
+import { MAX_TEMPLATE_DEPTH, TemplateRowCache, createTemplateResolver, resolveDrawing, resolveTemplate, rowKeyOf, shareUnchanged, visitStoredTemplateActions, iterateStoredTemplateActions } from './componentTemplate';
+import { DEFAULT_FEATURE_LIMITS } from '../../api/utils/subscriptions/featureLimits';
 import { compositionAttachmentIds } from '../../api/utils/actions/compositionMediaCore';
 import { rewriteComposition } from '../../api/utils/actions/forkCompositionCore';
 
@@ -135,4 +136,90 @@ test('ttTemplates can sit on the root element, so a saved Component keeps an ele
 	visitStoredTemplateActions(render, {}, (action) => seen.push(action));
 	assert.deepEqual(seen, ['open-van']);
 	assert.deepEqual([...iterateStoredTemplateActions(render, {})].filter(Boolean).map((step) => step!.action), ['open-van']);
+});
+
+test('a keyed row keeps its resolved node across draws whether the list is read directly or passed through props, a slot bind or ttLet', () => {
+	const row = { tag: 'p', children: ['{item.title} {itemState.open}'] };
+	const each = (arg: string) => ({ ttEach: { arg, node: row } });
+	const shapes: Record<string, unknown> = {
+		direct: { tag: 'div', children: [each('result.rows')] },
+		props: { tag: 'div', ttTemplates: { board: { tag: 'section', children: [each('props.rows')] } }, children: [{ ttUse: 'board', props: { rows: { ttArg: 'result.rows' } } }] },
+		slotBind: {
+			tag: 'div',
+			ttTemplates: { frame: { tag: 'section', children: [{ ttSlot: 'body', bind: { rows: { ttArg: 'props.rows' } } }] } },
+			children: [{ ttUse: 'frame', props: { rows: { ttArg: 'result.rows' } }, slots: { body: [each('slot.rows')] } }]
+		},
+		ttLet: { tag: 'div', children: [{ ttLet: { bind: { rows: '{result.rows}' }, node: each('rows') } }] },
+		rowTemplate: {
+			tag: 'div',
+			ttTemplates: {
+				row: { tag: 'p', children: ['{props.title} {props.open} {query.currency}'] },
+				board: { tag: 'section', children: [{ ttEach: { arg: 'props.rows', node: { ttUse: 'row', props: { title: '{item.title}', open: '{itemState.open}' } } } }] }
+			},
+			children: [{ ttUse: 'board', props: { rows: { ttArg: 'result.rows' } } }]
+		}
+	};
+	const rows = [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }, { id: 'c', title: 'C' }];
+	const drawnRows = (tree: unknown): Map<string, unknown> => {
+		const found = new Map<string, unknown>();
+		const walk = (node: unknown) => {
+			if (!node || typeof node !== 'object') return;
+			if (Array.isArray(node)) return node.forEach(walk);
+			const key = rowKeyOf(node);
+			if (key !== undefined) found.set(key.split(':').pop()!, node);
+			walk((node as { children?: unknown }).children);
+		};
+		walk(tree);
+		return found;
+	};
+	for (const [name, template] of Object.entries(shapes)) {
+		const cache = new TemplateRowCache();
+		const scope = { result: { rows }, query: { other: '1' }, itemStates: {} };
+		const first = drawnRows(resolveDrawing(template, scope, { rowCache: cache }));
+		assert.equal(first.size, 3, `${name}: three keyed rows`);
+		// One row's $ui state changes: only that row is a new node.
+		const second = drawnRows(resolveDrawing(template, { ...scope, itemStates: { b: { open: true } } }, { rowCache: cache }));
+		assert.equal(second.get('a'), first.get('a'), `${name}: row a is reused after another row's state changed`);
+		assert.equal(second.get('c'), first.get('c'), `${name}: row c is reused after another row's state changed`);
+		assert.notEqual(second.get('b'), first.get('b'), `${name}: the changed row redraws`);
+		assert.match(text(second.get('b')), /B true/);
+		// An unrelated page-state change redraws nothing.
+		const third = drawnRows(resolveDrawing(template, { ...scope, itemStates: { b: { open: true } }, query: { other: '2' } }, { rowCache: cache }));
+		for (const key of ['a', 'b', 'c']) assert.equal(third.get(key), second.get(key), `${name}: row ${key} is reused after an unrelated page-state change`);
+		// The source refetches with one row changed; structural sharing keeps the rest.
+		const refetched = shareUnchanged(rows, JSON.parse(JSON.stringify(rows).replace('"B"', '"B2"'))) as typeof rows;
+		const fourth = drawnRows(resolveDrawing(template, { ...scope, result: { rows: refetched }, itemStates: { b: { open: true } }, query: { other: '2' } }, { rowCache: cache }));
+		assert.equal(fourth.get('a'), third.get('a'), `${name}: an unchanged row is reused after a refetch`);
+		assert.notEqual(fourth.get('b'), third.get('b'), `${name}: the refetched row redraws`);
+		assert.match(text(fourth.get('b')), /B2/);
+	}
+});
+
+test('shareUnchanged keeps every deep-equal part of a refetched value', () => {
+	const before = { rows: [{ id: 'a', tags: ['x'] }, { id: 'b', n: 1 }], total: 2 };
+	const same = shareUnchanged(before, JSON.parse(JSON.stringify(before)));
+	assert.equal(same, before, 'an equal refetch is the previous value');
+	const after = shareUnchanged(before, { rows: [{ id: 'a', tags: ['x'] }, { id: 'b', n: 2 }], total: 2 }) as typeof before;
+	assert.notEqual(after, before);
+	assert.equal(after.rows[0], before.rows[0]);
+	assert.notEqual(after.rows[1], before.rows[1]);
+	assert.deepEqual(after, { rows: [{ id: 'a', tags: ['x'] }, { id: 'b', n: 2 }], total: 2 });
+	assert.deepEqual(shareUnchanged([1, 2], [1]), [1], 'a shorter list is not the longer one');
+	assert.deepEqual(shareUnchanged({ a: 1 }, { a: 1, b: undefined }), { a: 1, b: undefined }, 'an added key is a change');
+});
+
+test('a list passed through props resolves to the same frozen copy while its source is unchanged', () => {
+	const template = { ttTemplates: { show: { tag: 'i', props: { 'data-rows': { ttArg: 'props.rows' } } } }, node: { ttUse: 'show', props: { rows: { ttArg: 'rows' } } } };
+	const rows = [{ id: 'a', nested: { n: 1 } }];
+	const resolve = createTemplateResolver();
+	const first = (resolve(template, { rows }) as any).props['data-rows'];
+	const second = (resolve(template, { rows }) as any).props['data-rows'];
+	assert.equal(first, second, 'same copy for the same source');
+	assert.notEqual(first, rows, 'still a copy, not the caller’s object');
+	assert.ok(Object.isFrozen(first) && Object.isFrozen(first[0]) && Object.isFrozen(first[0].nested), 'shared copies cannot be changed');
+	const changed = (resolve(template, { rows: [rows[0], { id: 'b' }] }) as any).props['data-rows'];
+	assert.equal(changed[0], first[0], 'an unchanged item keeps its copy inside a new list');
+	// A finite tier budget still counts every value, so it never shares a copy.
+	const counted = createTemplateResolver({ limits: { ...DEFAULT_FEATURE_LIMITS, renderedValues: 1_000 } });
+	assert.notEqual((counted(template, { rows }) as any).props['data-rows'], first);
 });

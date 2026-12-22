@@ -12,7 +12,7 @@ use ignore::{WalkBuilder, WalkState};
 use regex::RegexSet;
 use rusqlite::{
     params, params_from_iter, types::Value as SqlValue, Connection, ErrorCode, OptionalExtension,
-    Transaction, TransactionBehavior,
+    TransactionBehavior,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -33,12 +33,18 @@ mod bounded_walk;
 mod list_children;
 mod read_policy;
 mod resources;
+mod scan_round;
 use read_policy::ReadPolicy;
+use scan_round::{ScanRound, SourceScan};
 
 use resources::{validate_resource_limits, ResourceGovernor};
 pub use resources::{EffectiveResourceLimits, IndexResourceLimits, IndexResourceUsage};
 
-const SCHEMA_VERSION: i64 = 4;
+const SCHEMA_VERSION: i64 = 7;
+/// History rows read per query while skipping ignored paths.
+const HISTORY_SCAN_BATCH: usize = 1_000;
+/// Most rows one history request reads; a page cut short still returns `next`.
+const HISTORY_SCAN_BUDGET: usize = 100_000;
 const MAX_SOURCES: usize = 128;
 const MAX_IGNORE_RULES: usize = 512;
 const MAX_COARSE_QUERY_CHARACTERS: usize = 16;
@@ -298,6 +304,47 @@ pub struct IndexReport {
     pub resources: IndexResourceUsage,
 }
 
+/// One record entering, changing in or leaving the index.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryEntry {
+    pub id: i64,
+    pub path: String,
+    pub kind: String,
+    /// `added`, `changed` or `removed`.
+    pub event: String,
+    pub modified_at_ms: Option<i64>,
+    pub size: Option<i64>,
+    pub indexed_at_ms: i64,
+    /// The record's state at its previous entry, for showing what changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous: Option<HistoryPrevious>,
+}
+
+/// A record's state at an earlier history entry.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryPrevious {
+    pub id: i64,
+    pub modified_at_ms: Option<i64>,
+    pub size: Option<i64>,
+    pub indexed_at_ms: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryPage {
+    pub entries: Vec<HistoryEntry>,
+    /// Pass as `after` (or `before`, newest first) for the next page;
+    /// absent on the last page.
+    pub next: Option<i64>,
+    /// `oldest` or `newest` first. Older indexers omit it and ignore `before`.
+    pub order: String,
+    /// The folder the page was limited to. Older indexers omit it and ignore `under`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub under: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "camelCase")]
 pub enum IndexerOperation {
@@ -336,6 +383,23 @@ pub enum IndexerOperation {
     Lookup {
         path: String,
         kind: IndexKind,
+    },
+    /// Pages through `record_history`, oldest first, optionally for one path.
+    History {
+        #[serde(default)]
+        after: Option<i64>,
+        /// Newest first: entries older than this id.
+        #[serde(default)]
+        before: Option<i64>,
+        limit: usize,
+        /// Also return paths the current ignore rules exclude.
+        #[serde(default, rename = "includeIgnored")]
+        include_ignored: bool,
+        #[serde(default)]
+        path: Option<String>,
+        /// Only this folder and everything inside it.
+        #[serde(default)]
+        under: Option<String>,
     },
 }
 
@@ -445,48 +509,20 @@ impl IndexDatabase {
             ));
         }
         validate_configuration(configuration)?;
+        record_ignore_policy(&self.connection, configuration)?;
         let governor = Arc::new(ResourceGovernor::new(&configuration.resource_limits)?);
         configure_database_resources(&self.connection, governor.effective())?;
         let matcher = Arc::new(CustomIgnoreMatcher::compile(&configuration.custom_ignores)?);
         let started_at_ms = now_ms();
         let started = Instant::now();
-        let mut reports = Vec::with_capacity(configuration.sources.len());
-
-        for source in &configuration.sources {
-            if !configuration.changed_paths.is_empty()
-                && !configuration
-                    .changed_paths
-                    .iter()
-                    .any(|path| path.starts_with(&source.root) || source.root.starts_with(path))
-            {
-                continue;
-            }
-            match self.index_source(
-                source,
-                Arc::clone(&matcher),
-                configuration.max_entries,
-                &configuration.changed_paths,
-                Arc::clone(&governor),
-                progress,
-            ) {
-                Ok(report) => reports.push(report),
-                Err(error) => {
-                    self.record_source_error(source, &error.message)?;
-                    return Err(error);
-                }
-            }
+        // A full scan keeps its progress between attempts; see scan_round.
+        let round = ScanRound::open(&self.connection, &self.database_path, configuration)?;
+        let result =
+            self.index_sources(configuration, &matcher, &governor, round.as_ref(), progress);
+        if let Some(round) = round {
+            round.close(&self.connection, result.is_ok());
         }
-        self.prune_absent_sources(configuration)?;
-        if configuration.changed_paths.is_empty() {
-            if let Some(fingerprint) = &configuration.settings_fingerprint {
-                for prefix in &configuration.prune_source_prefixes {
-                    self.connection.execute(
-                        "INSERT OR REPLACE INTO metadata(key, value) VALUES (?1, ?2)",
-                        params![format!("settings_fingerprint:{prefix}"), fingerprint],
-                    )?;
-                }
-            }
-        }
+        let reports = result?;
 
         let indexed = reports.iter().map(|report| report.indexed).sum();
         let skipped = reports.iter().map(|report| report.skipped).sum();
@@ -507,6 +543,67 @@ impl IndexDatabase {
             status,
             resources,
         })
+    }
+
+    fn index_sources(
+        &mut self,
+        configuration: &IndexConfiguration,
+        matcher: &Arc<CustomIgnoreMatcher>,
+        governor: &Arc<ResourceGovernor>,
+        round: Option<&ScanRound>,
+        progress: &mut dyn FnMut(&IndexProgress) -> Result<(), IndexerError>,
+    ) -> Result<Vec<SourceReport>, IndexerError> {
+        let mut reports = Vec::with_capacity(configuration.sources.len());
+        for source in &configuration.sources {
+            if !configuration.changed_paths.is_empty()
+                && !configuration
+                    .changed_paths
+                    .iter()
+                    .any(|path| path.starts_with(&source.root) || source.root.starts_with(path))
+            {
+                continue;
+            }
+            let resume = match round {
+                Some(round) => match round.source(&self.connection, source)? {
+                    Some(resume) => Some(resume),
+                    // Published by an earlier attempt of this round.
+                    None => continue,
+                },
+                None => None,
+            };
+            match self.index_source(
+                source,
+                Arc::clone(matcher),
+                configuration.max_entries,
+                &configuration.changed_paths,
+                Arc::clone(governor),
+                resume,
+                progress,
+            ) {
+                Ok(report) => {
+                    if let Some(round) = round {
+                        round.source_published(&self.connection, source)?;
+                    }
+                    reports.push(report);
+                }
+                Err(error) => {
+                    self.record_source_error(source, &error.message)?;
+                    return Err(error);
+                }
+            }
+        }
+        self.prune_absent_sources(configuration)?;
+        if configuration.changed_paths.is_empty() {
+            if let Some(fingerprint) = &configuration.settings_fingerprint {
+                for prefix in &configuration.prune_source_prefixes {
+                    self.connection.execute(
+                        "INSERT OR REPLACE INTO metadata(key, value) VALUES (?1, ?2)",
+                        params![format!("settings_fingerprint:{prefix}"), fingerprint],
+                    )?;
+                }
+            }
+        }
+        Ok(reports)
     }
 
     /// Read exact changed-path metadata without traversing descendants or
@@ -738,6 +835,166 @@ impl IndexDatabase {
         Ok(record)
     }
 
+    /// Oldest first: entries after `after`, skipping paths the current
+    /// ignore rules exclude.
+    pub fn history(
+        &self,
+        after: Option<i64>,
+        limit: usize,
+        path: Option<&str>,
+    ) -> Result<HistoryPage, IndexerError> {
+        self.read_history(
+            false,
+            after.unwrap_or(0),
+            limit,
+            path,
+            None,
+            false,
+            HISTORY_SCAN_BUDGET,
+        )
+    }
+
+    /// Newest first, for a timeline: entries with ids below `before`. Pass
+    /// `i64::MAX` for the newest page.
+    pub fn history_before(
+        &self,
+        before: i64,
+        limit: usize,
+        path: Option<&str>,
+    ) -> Result<HistoryPage, IndexerError> {
+        self.read_history(true, before, limit, path, None, false, HISTORY_SCAN_BUDGET)
+    }
+
+    /// History is never pruned. Paths the current ignore rules exclude are
+    /// skipped on read unless `include_ignored`; after `budget` rows the page
+    /// stops early and `next` continues from there.
+    #[allow(clippy::too_many_arguments)]
+    fn read_history(
+        &self,
+        newest_first: bool,
+        mut cursor: i64,
+        limit: usize,
+        path: Option<&str>,
+        under: Option<&str>,
+        include_ignored: bool,
+        budget: usize,
+    ) -> Result<HistoryPage, IndexerError> {
+        let mut page = HistoryPage {
+            entries: Vec::new(),
+            next: None,
+            order: if newest_first { "newest" } else { "oldest" }.into(),
+            under: under.map(str::to_owned),
+        };
+        // `/` sorts just before `0`, so this range is everything inside the folder.
+        let inside = under.map(|folder| {
+            (
+                format!("{}/", folder.trim_end_matches('/')),
+                format!("{}0", folder.trim_end_matches('/')),
+            )
+        });
+        if limit == 0 {
+            return Ok(page);
+        }
+        let policies = if include_ignored {
+            Vec::new()
+        } else {
+            self.ignore_policies()?
+        };
+        let mut statement = self.connection.prepare(if newest_first {
+            "SELECT h.id, h.path, h.kind, h.event, h.modified_at_ms, h.size, h.indexed_at_ms,
+                    p.id, p.modified_at_ms, p.size, p.indexed_at_ms
+             FROM record_history h LEFT JOIN record_history p ON p.id = (
+               SELECT id FROM record_history
+               WHERE path = h.path AND kind = h.kind AND id < h.id ORDER BY id DESC LIMIT 1)
+             WHERE h.id < ?1 AND (?2 IS NULL OR h.path = ?2)
+               AND (?4 IS NULL OR h.path = ?4 OR (h.path >= ?5 AND h.path < ?6))
+             ORDER BY h.id DESC LIMIT ?3"
+        } else {
+            "SELECT h.id, h.path, h.kind, h.event, h.modified_at_ms, h.size, h.indexed_at_ms,
+                    p.id, p.modified_at_ms, p.size, p.indexed_at_ms
+             FROM record_history h LEFT JOIN record_history p ON p.id = (
+               SELECT id FROM record_history
+               WHERE path = h.path AND kind = h.kind AND id < h.id ORDER BY id DESC LIMIT 1)
+             WHERE h.id > ?1 AND (?2 IS NULL OR h.path = ?2)
+               AND (?4 IS NULL OR h.path = ?4 OR (h.path >= ?5 AND h.path < ?6))
+             ORDER BY h.id LIMIT ?3"
+        })?;
+        let mut scanned = 0;
+        loop {
+            let batch = if policies.is_empty() {
+                limit - page.entries.len()
+            } else {
+                HISTORY_SCAN_BATCH.min(budget - scanned).max(1)
+            };
+            let rows = statement
+                .query_map(
+                    params![
+                        cursor,
+                        path,
+                        i64::try_from(batch).unwrap_or(i64::MAX),
+                        under,
+                        inside.as_ref().map(|range| range.0.as_str()),
+                        inside.as_ref().map(|range| range.1.as_str())
+                    ],
+                    history_entry,
+                )?
+                .collect::<Result<Vec<_>, _>>()?;
+            let exhausted = rows.len() < batch;
+            for entry in rows {
+                cursor = entry.id;
+                scanned += 1;
+                if policies.iter().any(|policy| policy.ignores(&entry.path)) {
+                    continue;
+                }
+                page.entries.push(entry);
+                if page.entries.len() == limit {
+                    page.next = Some(cursor);
+                    return Ok(page);
+                }
+            }
+            if exhausted {
+                return Ok(page);
+            }
+            if !policies.is_empty() && scanned >= budget {
+                page.next = Some(cursor);
+                return Ok(page);
+            }
+        }
+    }
+
+    /// The custom ignore rules each source root was last indexed with.
+    fn ignore_policies(&self) -> Result<Vec<IgnorePolicy>, IndexerError> {
+        // A reader may open an index an older writer has not migrated yet.
+        let exists: bool = self.connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'ignore_policy')",
+            [],
+            |row| row.get(0),
+        )?;
+        if !exists {
+            return Ok(Vec::new());
+        }
+        let mut statement = self
+            .connection
+            .prepare("SELECT root, rules FROM ignore_policy")?;
+        let rows = statement
+            .query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut policies = Vec::new();
+        for (root, rules) in rows {
+            let rules: Vec<IgnoreRule> = serde_json::from_str(&rules)
+                .map_err(|error| IndexerError::new("invalid_ignore_rule", error.to_string()))?;
+            if !rules.is_empty() {
+                policies.push(IgnorePolicy {
+                    root: PathBuf::from(root),
+                    matcher: CustomIgnoreMatcher::compile(&rules)?,
+                });
+            }
+        }
+        Ok(policies)
+    }
+
     pub fn status(&self) -> Result<IndexStatus, IndexerError> {
         let total_records: i64 = self.connection.query_row(
             "SELECT COALESCE(SUM(value), 0) FROM metadata WHERE key LIKE 'unique_count:%'",
@@ -845,6 +1102,34 @@ impl IndexDatabase {
             IndexerOperation::Lookup { path, kind } => {
                 serde_json::to_value(self.lookup(&path, kind)?)
             }
+            IndexerOperation::History {
+                after,
+                before,
+                limit,
+                path,
+                under,
+                include_ignored,
+            } => {
+                if after.is_some() && before.is_some() {
+                    return Err(IndexerError::new(
+                        "invalid_request",
+                        "pass either after or before, not both",
+                    ));
+                }
+                let (newest_first, cursor) = match before {
+                    Some(before) => (true, before),
+                    None => (false, after.unwrap_or(0)),
+                };
+                serde_json::to_value(self.read_history(
+                    newest_first,
+                    cursor,
+                    limit,
+                    path.as_deref(),
+                    under.as_deref(),
+                    include_ignored,
+                    HISTORY_SCAN_BUDGET,
+                )?)
+            }
         }
         .map_err(|error| IndexerError::new("serialization_error", error.to_string()))?;
         Ok(IndexerSuccessResponse {
@@ -854,6 +1139,7 @@ impl IndexDatabase {
         })
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn index_source(
         &mut self,
         source: &IndexSource,
@@ -861,6 +1147,7 @@ impl IndexDatabase {
         max_entries: Option<usize>,
         changed_paths: &[PathBuf],
         governor: Arc<ResourceGovernor>,
+        resume: Option<SourceScan>,
         progress: &mut dyn FnMut(&IndexProgress) -> Result<(), IndexerError>,
     ) -> Result<SourceReport, IndexerError> {
         let root = fs::canonicalize(&source.root).map_err(|error| {
@@ -888,63 +1175,165 @@ impl IndexDatabase {
         let root_text = path_text(&root)?;
         let started = Instant::now();
         let indexed_at = now_ms();
-        // Filesystem walking and CPU pacing can take minutes. Keep candidate
-        // rows in this connection's file-backed TEMP database so native
-        // inventory can still commit to the shared main database.
-        self.connection.execute_batch(
-            "CREATE TEMP TABLE IF NOT EXISTS search_scan_stage (
-               path TEXT NOT NULL, name TEXT NOT NULL, parent TEXT NOT NULL,
-               kind TEXT NOT NULL, modified_at_ms INTEGER, size INTEGER,
-               PRIMARY KEY (path, kind)
-             ) WITHOUT ROWID;",
-        )?;
-        let staging = self.connection.transaction()?;
-        staging.execute("DELETE FROM temp.search_scan_stage", [])?;
-        let report = scan_and_store(
-            &staging,
-            ScanContext {
-                source,
-                database_path: &self.database_path,
-                root: &root,
-                root_text: &root_text,
-                matcher,
-                max_entries,
-                changed_paths: changed_paths.clone(),
-                governor: Arc::clone(&governor),
+        let since_generation = resume.as_ref().map(|resume| resume.since_generation);
+        let context = ScanContext {
+            source,
+            database_path: &self.database_path,
+            root: &root,
+            root_text: &root_text,
+            matcher,
+            max_entries,
+            changed_paths: changed_paths.clone(),
+            governor: Arc::clone(&governor),
+            stage: if resume.is_some() {
+                scan_round::STAGE
+            } else {
+                TEMP_STAGE
             },
-            progress,
-        )?;
-        staging.commit()?;
+            resume,
+        };
+        // Filesystem walking and CPU pacing can take minutes. Candidate rows
+        // go to a stage outside the main database so native inventory and
+        // live saves can still commit to it. A full scan's stage is saved as
+        // it goes; any other scan's lives in this connection's TEMP database.
+        let report = if context.resume.is_some() {
+            scan_and_store(&self.connection, context, progress)?
+        } else {
+            self.connection.execute_batch(&format!(
+                "CREATE TEMP TABLE IF NOT EXISTS search_scan_stage (
+                   path TEXT NOT NULL, name TEXT NOT NULL, parent TEXT NOT NULL,
+                   kind TEXT NOT NULL, modified_at_ms INTEGER, size INTEGER,
+                   PRIMARY KEY (path, kind)
+                 ) WITHOUT ROWID;
+                 DELETE FROM {TEMP_STAGE};"
+            ))?;
+            let staging = self.connection.transaction()?;
+            let report = scan_and_store(&staging, context, progress)?;
+            staging.commit()?;
+            report
+        };
+        let stage = if since_generation.is_some() {
+            scan_round::STAGE
+        } else {
+            TEMP_STAGE
+        };
         governor.check_memory_now()?;
 
         // Only the set-based publication acquires a main database write
         // reservation. A failure leaves the previous complete search rows
         // and counts intact; inventory writes cannot invalidate a deferred
         // read snapshot because publication begins with write authority.
-        let transaction = self
-            .connection
-            .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let generation = next_generation(&transaction)?;
-        transaction.execute(
-            "INSERT INTO main.records
-               (source_id, path, name, parent, kind, modified_at_ms, size, generation)
-             SELECT ?1, path, name, parent, kind, modified_at_ms, size, ?2
-             FROM temp.search_scan_stage WHERE 1
-             ON CONFLICT(source_id, path, kind) DO UPDATE SET
-               name = excluded.name,
-               parent = excluded.parent,
-               modified_at_ms = excluded.modified_at_ms,
-               size = excluded.size,
-               generation = excluded.generation",
-            params![source.id, generation],
-        )?;
+        // A full scan publishes in committed chunks, so a timeout while it
+        // publishes keeps its progress too; its last chunk commits with the
+        // deletions and counts below.
+        let mut published: Option<(String, String)> = match since_generation {
+            Some(_) => self.connection.query_row(
+                "SELECT published_path, published_kind FROM scan.sources WHERE source_id = ?1",
+                [&source.id],
+                |row| Ok(row.get::<_, Option<String>>(0)?.zip(row.get(1)?)),
+            )?,
+            None => None,
+        };
+        let (transaction, generation) = loop {
+            let transaction = self
+                .connection
+                .transaction_with_behavior(TransactionBehavior::Immediate)?;
+            let generation = next_generation(&transaction)?;
+            let mut through = None;
+            if let Some(since) = since_generation {
+                // Live saves since this scan began observed their paths later
+                // than the scan may have; leave those paths as they saved them.
+                let touched = transaction
+                    .prepare("SELECT DISTINCT path FROM main.record_touched WHERE generation > ?1")?
+                    .query_map([since], |row| row.get::<_, String>(0))?
+                    .collect::<Result<Vec<_>, _>>()?;
+                for path in touched {
+                    let prefix = format!("{}/", path.trim_end_matches('/'));
+                    transaction.execute(
+                        &format!(
+                            "DELETE FROM {stage} WHERE path = ?1 OR (path >= ?2 AND path < ?3)"
+                        ),
+                        params![path, prefix, format!("{prefix}\u{10ffff}")],
+                    )?;
+                }
+                through = transaction
+                    .query_row(
+                        &format!(
+                            "SELECT path, kind FROM {stage}
+                             WHERE ?1 IS NULL OR (path, kind) > (?1, ?2)
+                             ORDER BY path, kind LIMIT 1 OFFSET {}",
+                            PUBLISH_CHUNK - 1
+                        ),
+                        params![
+                            published.as_ref().map(|row| &row.0),
+                            published.as_ref().map(|row| &row.1)
+                        ],
+                        |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+                    )
+                    .optional()?;
+            }
+            transaction.execute(
+                &format!(
+                    "INSERT INTO main.records
+                       (source_id, path, name, parent, kind, modified_at_ms, size, generation)
+                     SELECT ?1, path, name, parent, kind, modified_at_ms, size, ?2
+                     FROM {stage}
+                     WHERE (?4 IS NULL OR (path, kind) > (?4, ?5))
+                       AND (?6 IS NULL OR (path, kind) <= (?6, ?7))
+                     ON CONFLICT(source_id, path, kind) DO UPDATE SET
+                       name = excluded.name,
+                       parent = excluded.parent,
+                       modified_at_ms = excluded.modified_at_ms,
+                       size = excluded.size,
+                       generation = excluded.generation
+                     WHERE ?3 IS NULL OR records.generation <= ?3"
+                ),
+                params![
+                    source.id,
+                    generation,
+                    since_generation,
+                    published.as_ref().map(|row| &row.0),
+                    published.as_ref().map(|row| &row.1),
+                    through.as_ref().map(|row: &(String, String)| &row.0),
+                    through.as_ref().map(|row: &(String, String)| &row.1),
+                ],
+            )?;
+            let Some(through) = through else {
+                break (transaction, generation);
+            };
+            transaction.execute(
+                "UPDATE scan.sources SET published_path = ?2, published_kind = ?3
+                 WHERE source_id = ?1",
+                params![source.id, through.0, through.1],
+            )?;
+            transaction.commit()?;
+            governor.check_memory_now()?;
+            // Reports the saved progress, as the walk does.
+            emit_index_progress(&report, progress)?;
+            published = Some(through);
+        };
+        if !changed_paths.is_empty() {
+            // A full scan in progress must not overwrite what this saved.
+            for changed in &changed_paths {
+                transaction.execute(
+                    &format!(
+                        "INSERT INTO main.record_touched(path, generation)
+                         SELECT ?1, ?2 WHERE {}",
+                        scan_round::ANY_ROUND
+                    ),
+                    params![path_text(changed)?, generation],
+                )?;
+            }
+        }
         let scan_warning = report.diagnostics.first().map(String::as_str);
 
         for kind in normalized_kinds(&source.kinds) {
             if changed_paths.is_empty() {
+                // Rows written after the scan began are live saves it did not see.
                 transaction.execute(
-                    "DELETE FROM records WHERE source_id = ?1 AND kind = ?2 AND generation <> ?3",
-                    params![source.id, kind.as_str(), generation],
+                    "DELETE FROM records WHERE source_id = ?1 AND kind = ?2 AND generation <> ?3
+                     AND (?4 IS NULL OR generation <= ?4)",
+                    params![source.id, kind.as_str(), generation, since_generation],
                 )?;
             } else {
                 for changed in &changed_paths {
@@ -1035,10 +1424,28 @@ impl IndexDatabase {
                     .join(", ");
                 format!("source_id LIKE ?1 AND source_id NOT IN ({placeholders})")
             };
-            transaction.execute(
-                &format!("DELETE FROM records WHERE {selection}"),
-                params_from_iter(values.iter()),
-            )?;
+            if configuration.changed_paths.is_empty() {
+                // A full scan sweeps every record, including any without status.
+                transaction.execute(
+                    &format!("DELETE FROM records WHERE {selection}"),
+                    params_from_iter(values.iter()),
+                )?;
+            } else {
+                // A live save runs every few seconds: find absent sources in the
+                // small status table and delete them through the source index,
+                // instead of scanning millions of records each time.
+                let absent = transaction
+                    .prepare(&format!(
+                        "SELECT DISTINCT source_id FROM source_status WHERE {selection}"
+                    ))?
+                    .query_map(params_from_iter(values.iter()), |row| {
+                        row.get::<_, String>(0)
+                    })?
+                    .collect::<Result<Vec<_>, _>>()?;
+                for source_id in absent {
+                    transaction.execute("DELETE FROM records WHERE source_id = ?1", [source_id])?;
+                }
+            }
             transaction.execute(
                 &format!("DELETE FROM source_status WHERE {selection}"),
                 params_from_iter(values.iter()),
@@ -1462,6 +1869,18 @@ fn initialize_schema(connection: &Connection) -> Result<(), IndexerError> {
         migrate_unique_counts(connection)?;
         schema_version = 4;
     }
+    if schema_version == 4 {
+        migrate_record_history(connection)?;
+        schema_version = 5;
+    }
+    if schema_version == 5 {
+        migrate_record_touched(connection)?;
+        schema_version = 6;
+    }
+    if schema_version == 6 {
+        migrate_ignore_policy(connection)?;
+        schema_version = 7;
+    }
     if schema_version != SCHEMA_VERSION {
         return Err(IndexerError::new(
             "unsupported_schema",
@@ -1522,6 +1941,121 @@ fn migrate_unique_counts(connection: &Connection) -> Result<(), IndexerError> {
          END;
          UPDATE metadata SET value = 4 WHERE key = 'schema_version';
          COMMIT;"
+    );
+    if let Err(error) = result {
+        let _ = connection.execute_batch("ROLLBACK;");
+        return Err(error.into());
+    }
+    Ok(())
+}
+
+// Keep a record of every path entering, changing in or leaving the index, for
+// Thingtime's Timeline. Search rows are replaced and deleted as files change;
+// this history is never pruned by the indexer. Triggers cover every writer.
+// History starts at this migration: rows already indexed have no `added` entry.
+fn migrate_record_history(connection: &Connection) -> Result<(), IndexerError> {
+    retry_database_busy(|| connection.execute_batch("BEGIN IMMEDIATE;"))?;
+    let version: i64 = connection.query_row(
+        "SELECT value FROM metadata WHERE key = 'schema_version'",
+        [],
+        |row| row.get(0),
+    )?;
+    if version >= 5 {
+        connection.execute_batch("COMMIT;")?;
+        return Ok(());
+    }
+    let now = "CAST(unixepoch('subsec') * 1000 AS INTEGER)";
+    let result = connection.execute_batch(&format!(
+        "CREATE TABLE IF NOT EXISTS record_history (
+           id INTEGER PRIMARY KEY,
+           path TEXT NOT NULL,
+           kind TEXT NOT NULL,
+           event TEXT NOT NULL CHECK(event IN ('added', 'changed', 'removed')),
+           modified_at_ms INTEGER,
+           size INTEGER,
+           indexed_at_ms INTEGER NOT NULL
+         );
+         CREATE INDEX IF NOT EXISTS record_history_path ON record_history(path, kind, id);
+         -- Overlapping sources share one history per path and kind.
+         CREATE TRIGGER IF NOT EXISTS record_history_insert AFTER INSERT ON records
+         WHEN NOT EXISTS (
+           SELECT 1 FROM records WHERE path = new.path AND kind = new.kind AND rowid <> new.rowid
+         ) BEGIN
+           INSERT INTO record_history(path, kind, event, modified_at_ms, size, indexed_at_ms)
+           VALUES (new.path, new.kind, 'added', new.modified_at_ms, new.size, {now});
+         END;
+         CREATE TRIGGER IF NOT EXISTS record_history_update AFTER UPDATE ON records
+         WHEN (old.modified_at_ms IS NOT new.modified_at_ms OR old.size IS NOT new.size)
+           AND NOT EXISTS (
+             SELECT 1 FROM record_history
+             WHERE id = (SELECT max(id) FROM record_history WHERE path = new.path AND kind = new.kind)
+               AND event <> 'removed'
+               AND modified_at_ms IS new.modified_at_ms AND size IS new.size
+           ) BEGIN
+           INSERT INTO record_history(path, kind, event, modified_at_ms, size, indexed_at_ms)
+           VALUES (new.path, new.kind, 'changed', new.modified_at_ms, new.size, {now});
+         END;
+         CREATE TRIGGER IF NOT EXISTS record_history_delete AFTER DELETE ON records
+         WHEN NOT EXISTS (SELECT 1 FROM records WHERE path = old.path AND kind = old.kind)
+         BEGIN
+           INSERT INTO record_history(path, kind, event, modified_at_ms, size, indexed_at_ms)
+           VALUES (old.path, old.kind, 'removed', old.modified_at_ms, old.size, {now});
+         END;
+         UPDATE metadata SET value = 5 WHERE key = 'schema_version';
+         COMMIT;"
+    ));
+    if let Err(error) = result {
+        let _ = connection.execute_batch("ROLLBACK;");
+        return Err(error.into());
+    }
+    Ok(())
+}
+
+/// Paths live saves wrote while a full scan was in progress; see scan_round.
+fn migrate_record_touched(connection: &Connection) -> Result<(), IndexerError> {
+    retry_database_busy(|| connection.execute_batch("BEGIN IMMEDIATE;"))?;
+    let version: i64 = connection.query_row(
+        "SELECT value FROM metadata WHERE key = 'schema_version'",
+        [],
+        |row| row.get(0),
+    )?;
+    if version >= 6 {
+        connection.execute_batch("COMMIT;")?;
+        return Ok(());
+    }
+    let result = connection.execute_batch(
+        "CREATE TABLE IF NOT EXISTS record_touched (
+           path TEXT NOT NULL,
+           generation INTEGER NOT NULL
+         );
+         UPDATE metadata SET value = 6 WHERE key = 'schema_version';
+         COMMIT;",
+    );
+    if let Err(error) = result {
+        let _ = connection.execute_batch("ROLLBACK;");
+        return Err(error.into());
+    }
+    Ok(())
+}
+
+fn migrate_ignore_policy(connection: &Connection) -> Result<(), IndexerError> {
+    retry_database_busy(|| connection.execute_batch("BEGIN IMMEDIATE;"))?;
+    let version: i64 = connection.query_row(
+        "SELECT value FROM metadata WHERE key = 'schema_version'",
+        [],
+        |row| row.get(0),
+    )?;
+    if version >= 7 {
+        connection.execute_batch("COMMIT;")?;
+        return Ok(());
+    }
+    let result = connection.execute_batch(
+        "CREATE TABLE IF NOT EXISTS ignore_policy (
+           root TEXT PRIMARY KEY,
+           rules TEXT NOT NULL
+         );
+         UPDATE metadata SET value = 7 WHERE key = 'schema_version';
+         COMMIT;",
     );
     if let Err(error) = result {
         let _ = connection.execute_batch("ROLLBACK;");
@@ -1608,6 +2142,8 @@ fn is_database_busy(error: &rusqlite::Error) -> bool {
     )
 }
 
+const TEMP_STAGE: &str = "temp.search_scan_stage";
+
 struct ScanContext<'a> {
     source: &'a IndexSource,
     database_path: &'a Path,
@@ -1617,6 +2153,10 @@ struct ScanContext<'a> {
     max_entries: Option<usize>,
     changed_paths: Vec<PathBuf>,
     governor: Arc<ResourceGovernor>,
+    /// Table receiving candidate rows.
+    stage: &'static str,
+    /// Saved progress of a full scan, committed as the walk goes.
+    resume: Option<SourceScan>,
 }
 
 /// Shared traversal configuration for search indexing and backup capture.
@@ -1639,7 +2179,7 @@ fn source_walker(root: &Path, source: &IndexSource, governor: &ResourceGovernor)
 }
 
 fn scan_and_store(
-    transaction: &Transaction<'_>,
+    connection: &Connection,
     context: ScanContext<'_>,
     progress: &mut dyn FnMut(&IndexProgress) -> Result<(), IndexerError>,
 ) -> Result<SourceReport, IndexerError> {
@@ -1652,6 +2192,8 @@ fn scan_and_store(
         max_entries,
         changed_paths,
         governor,
+        stage,
+        resume,
     } = context;
     let source_owned = source.clone();
     let database_path = fs::canonicalize(database_path)?;
@@ -1659,7 +2201,7 @@ fn scan_and_store(
         .parent()
         .expect("database directory")
         .to_owned();
-    let mut excluded_paths = vec![database_path.clone()];
+    let mut excluded_paths = vec![database_path.clone(), scan_round::directory(&database_path)];
     for suffix in ["-wal", "-shm"] {
         let mut path = database_path.as_os_str().to_os_string();
         path.push(suffix);
@@ -1680,9 +2222,26 @@ fn scan_and_store(
         by_kind: BTreeMap::new(),
         diagnostics: Vec::new(),
     };
+    let resumable = resume.is_some();
+    if resumable {
+        // Rows an earlier attempt saved count towards this scan's progress.
+        let mut statement =
+            connection.prepare(&format!("SELECT kind, count(*) FROM {stage} GROUP BY kind"))?;
+        let counts = statement.query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, usize>(1)?))
+        })?;
+        for count in counts {
+            let (kind, count) = count?;
+            if let Ok(kind) = IndexKind::from_database(&kind) {
+                report.indexed += count;
+                *report.by_kind.entry(kind).or_insert(0) += count;
+            }
+        }
+        connection.execute_batch("BEGIN;")?;
+    }
     emit_index_progress(&report, progress)?;
 
-    std::thread::scope(|scope| -> Result<(), IndexerError> {
+    let scanned = std::thread::scope(|scope| -> Result<(), IndexerError> {
         let walker_sender = sender.clone();
         let walker_cancelled = Arc::clone(&cancelled);
         let walker_discovered = Arc::clone(&discovered);
@@ -1772,13 +2331,33 @@ fn scan_and_store(
                     },
                 )
             };
-            if let Err(error) = bounded_walk::walk(
+            let finished_sender = walker_sender.clone();
+            let item_sender = walker_sender.clone();
+            let item_saved = move || -> Result<(), IndexerError> {
+                let (reply, saved) = mpsc::sync_channel(1);
+                let stopped =
+                    || IndexerError::new("scan_stopped", "the scan stopped before saving");
+                item_sender
+                    .send(ScanMessage::ItemSaved(reply))
+                    .map_err(|_| stopped())?;
+                saved.recv().map_err(|_| stopped())
+            };
+            let resume = resume.map(|resume| bounded_walk::Resume {
+                frontier: resume.frontier,
+                finished: resume.finished,
+                finished_directory: Arc::new(move |path: &Path| {
+                    let _ = finished_sender.send(ScanMessage::Finished(path.to_owned()));
+                }),
+                item_saved: &item_saved,
+            });
+            if let Err(error) = bounded_walk::walk_resumable(
                 &root_owned,
                 &source_owned,
                 Arc::clone(&walker_governor),
                 &frontier_directory,
                 excluded_paths,
                 visitor,
+                resume,
             ) {
                 walker_cancelled.store(true, Ordering::Relaxed);
                 let _ = walker_sender.send(ScanMessage::Fatal(error));
@@ -1786,11 +2365,20 @@ fn scan_and_store(
         });
         drop(sender);
 
-        let mut insert = transaction.prepare_cached(
-            "INSERT OR REPLACE INTO temp.search_scan_stage
+        let mut insert = connection.prepare_cached(&format!(
+            "INSERT OR REPLACE INTO {stage}
                (path, name, parent, kind, modified_at_ms, size)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-        )?;
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)"
+        ))?;
+        // A full scan commits as it goes, so a stopped attempt keeps its work.
+        let mut committed_at = Instant::now();
+        let mut commit = |force: bool| -> Result<(), IndexerError> {
+            if resumable && (force || committed_at.elapsed() >= SCAN_COMMIT_INTERVAL) {
+                connection.execute_batch("COMMIT; BEGIN;")?;
+                committed_at = Instant::now();
+            }
+            Ok(())
+        };
         let mut limit_reported = false;
         let mut fatal_error = None;
         for message in receiver {
@@ -1817,6 +2405,50 @@ fn scan_and_store(
                     }
                     report.indexed += 1;
                     *report.by_kind.entry(record.kind).or_insert(0) += 1;
+                    if let Err(error) = commit(false) {
+                        cancelled.store(true, Ordering::Relaxed);
+                        return Err(error);
+                    }
+                }
+                ScanMessage::Finished(path) => {
+                    if fatal_error.is_some() {
+                        continue;
+                    }
+                    // A finished directory replaces the ones inside it.
+                    let Ok(path) = path_text(&path) else { continue };
+                    let prefix = format!("{}/", path.trim_end_matches('/'));
+                    let marked = connection
+                        .execute(
+                            "DELETE FROM scan.finished WHERE path >= ?1 AND path < ?2",
+                            params![prefix, format!("{prefix}\u{10ffff}")],
+                        )
+                        .and_then(|_| {
+                            connection.execute(
+                                "INSERT OR IGNORE INTO scan.finished(path) VALUES (?1)",
+                                [path],
+                            )
+                        });
+                    if let Err(error) = marked
+                        .map_err(IndexerError::from)
+                        .and_then(|_| commit(false))
+                    {
+                        cancelled.store(true, Ordering::Relaxed);
+                        return Err(error);
+                    }
+                }
+                ScanMessage::ItemSaved(reply) => {
+                    if fatal_error.is_some() {
+                        continue;
+                    }
+                    // The next queue item starts with no finished directories.
+                    let saved = commit(true)
+                        .and_then(|()| Ok(connection.execute("DELETE FROM scan.finished", [])?))
+                        .and_then(|_| commit(true));
+                    if let Err(error) = saved {
+                        cancelled.store(true, Ordering::Relaxed);
+                        return Err(error);
+                    }
+                    let _ = reply.send(());
                 }
                 ScanMessage::Skipped => report.skipped += 1,
                 ScanMessage::WalkError(message) => {
@@ -1845,6 +2477,10 @@ fn scan_and_store(
             }
             let processed = report.indexed + report.skipped + report.errors;
             if processed > 0 && processed % 500 == 0 {
+                if let Err(error) = commit(true) {
+                    cancelled.store(true, Ordering::Relaxed);
+                    return Err(error);
+                }
                 emit_index_progress(&report, progress)?;
             }
         }
@@ -1852,10 +2488,23 @@ fn scan_and_store(
             return Err(error);
         }
         Ok(())
-    })?;
+    });
+    if resumable && !connection.is_autocommit() {
+        // Keep whatever was staged, even when the scan stopped early.
+        connection.execute_batch("COMMIT;")?;
+    }
+    scanned?;
     emit_index_progress(&report, progress)?;
     Ok(report)
 }
+
+/// Rows a full scan publishes per committed chunk.
+const PUBLISH_CHUNK: usize = 5_000;
+
+/// How much work a stopped full scan can lose. Small, so even a short
+/// timeout leaves progress behind. Each progress report also commits, so a
+/// reported entry is saved.
+const SCAN_COMMIT_INTERVAL: Duration = Duration::from_millis(250);
 
 fn emit_index_progress(
     report: &SourceReport,
@@ -1873,6 +2522,10 @@ fn emit_index_progress(
 
 enum ScanMessage {
     Record(CandidateRecord),
+    /// Every entry of this directory was sent or queued.
+    Finished(PathBuf),
+    /// The current queue item is done; reply once its rows are committed.
+    ItemSaved(mpsc::SyncSender<()>),
     Skipped,
     WalkError(String),
     LimitExceeded(usize),
@@ -2180,6 +2833,59 @@ fn validate_configuration(configuration: &IndexConfiguration) -> Result<(), Inde
     Ok(())
 }
 
+struct IgnorePolicy {
+    root: PathBuf,
+    matcher: CustomIgnoreMatcher,
+}
+
+impl IgnorePolicy {
+    fn ignores(&self, path: &str) -> bool {
+        let path = Path::new(path);
+        path.strip_prefix(&self.root)
+            .is_ok_and(|relative| self.matcher.is_match(path, relative))
+    }
+}
+
+/// Remembers the rules each root is indexed with, so history reads can follow
+/// them. Writes only when the rules for a root change.
+fn record_ignore_policy(
+    connection: &Connection,
+    configuration: &IndexConfiguration,
+) -> Result<(), IndexerError> {
+    let rules = serde_json::to_string(&configuration.custom_ignores)
+        .map_err(|error| IndexerError::new("invalid_ignore_rule", error.to_string()))?;
+    let mut statement = connection.prepare_cached(
+        "INSERT INTO ignore_policy(root, rules) VALUES (?1, ?2)
+         ON CONFLICT(root) DO UPDATE SET rules = excluded.rules WHERE rules <> excluded.rules",
+    )?;
+    for source in &configuration.sources {
+        let root = source.root.to_string_lossy();
+        retry_database_busy(|| statement.execute(params![root, rules]))?;
+    }
+    Ok(())
+}
+
+fn history_entry(row: &rusqlite::Row<'_>) -> rusqlite::Result<HistoryEntry> {
+    Ok(HistoryEntry {
+        id: row.get(0)?,
+        path: row.get(1)?,
+        kind: row.get(2)?,
+        event: row.get(3)?,
+        modified_at_ms: row.get(4)?,
+        size: row.get(5)?,
+        indexed_at_ms: row.get(6)?,
+        previous: match row.get::<_, Option<i64>>(7)? {
+            Some(id) => Some(HistoryPrevious {
+                id,
+                modified_at_ms: row.get(8)?,
+                size: row.get(9)?,
+                indexed_at_ms: row.get(10)?,
+            }),
+            None => None,
+        },
+    })
+}
+
 fn next_generation(connection: &Connection) -> Result<i64, IndexerError> {
     connection.execute(
         "UPDATE metadata SET value = value + 1 WHERE key = 'generation'",
@@ -2483,11 +3189,570 @@ mod tests {
                 max_depth: None,
             }],
             custom_ignores: Vec::new(),
-            max_entries: Some(10_000),
+            max_entries: None,
             resource_limits: IndexResourceLimits::default(),
             prune_source_prefixes: Vec::new(),
             changed_paths: Vec::new(),
             settings_fingerprint: None,
+        }
+    }
+
+    /// `folders` folders of `files` files each, under a canonical root.
+    fn tree(temp: &TempDir, folders: usize, files: usize) -> PathBuf {
+        let root = temp.path().join("root");
+        for folder in 0..folders {
+            let folder = root.join(format!("d{folder:03}"));
+            create_dir_all(&folder).unwrap();
+            for file in 0..files {
+                write(folder.join(format!("f{file:03}.txt")), "x").unwrap();
+            }
+        }
+        root.canonicalize().unwrap()
+    }
+
+    /// Runs a full scan stopped once `limit` entries were processed, as a
+    /// timeout would stop it.
+    fn stopped_scan(db: &mut IndexDatabase, config: &IndexConfiguration, limit: usize) {
+        let error = db
+            .index_with_progress(config, &mut |progress| {
+                if progress.processed >= limit {
+                    Err(IndexerError::new("stopped", "stopped by the test"))
+                } else {
+                    Ok(())
+                }
+            })
+            .unwrap_err();
+        assert_eq!(error.code, "stopped");
+    }
+
+    fn saved_scan(temp: &TempDir) -> Connection {
+        Connection::open(temp.path().join(".state/index.sqlite3.scan/all.sqlite3")).unwrap()
+    }
+
+    #[test]
+    fn a_stopped_full_scan_resumes_where_it_left_off() {
+        let temp = TempDir::new().unwrap();
+        let root = tree(&temp, 30, 100);
+        let mut db = database(&temp);
+        let config = configuration(&root, vec![IndexKind::File]);
+        stopped_scan(&mut db, &config, 1_000);
+        // Nothing is published until the scan completes, but its work is kept.
+        assert_eq!(db.status().unwrap().total_records, 0);
+        let staged: usize = saved_scan(&temp)
+            .query_row("SELECT count(*) FROM stage", [], |row| row.get(0))
+            .unwrap();
+        assert!(staged >= 1_000, "{staged}");
+
+        let mut first = None;
+        let report = db
+            .index_with_progress(&config, &mut |progress| {
+                first.get_or_insert(progress.indexed);
+                Ok(())
+            })
+            .unwrap();
+        assert_eq!(
+            first,
+            Some(staged),
+            "the resumed scan starts from the saved rows"
+        );
+        // Finished folders are not walked again; at most the one folder the
+        // stop interrupted is read twice.
+        assert!(
+            (3_000..=3_100).contains(&report.indexed),
+            "{}",
+            report.indexed
+        );
+        assert_eq!(db.status().unwrap().total_records, 3_000);
+        assert!(!temp
+            .path()
+            .join(".state/index.sqlite3.scan/all.sqlite3")
+            .exists());
+    }
+
+    #[test]
+    fn a_stopped_full_scan_restarts_when_its_rules_change() {
+        let temp = TempDir::new().unwrap();
+        let root = tree(&temp, 30, 100);
+        let mut db = database(&temp);
+        let mut config = configuration(&root, vec![IndexKind::File]);
+        stopped_scan(&mut db, &config, 1_000);
+        config.sources[0].include_hidden = true;
+        let mut first = None;
+        db.index_with_progress(&config, &mut |progress| {
+            first.get_or_insert(progress.indexed);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(first, Some(0));
+        assert_eq!(db.status().unwrap().total_records, 3_000);
+    }
+
+    #[test]
+    fn a_full_scan_never_undoes_live_saves_made_while_it_ran() {
+        let temp = TempDir::new().unwrap();
+        let root = tree(&temp, 30, 100);
+        let mut db = database(&temp);
+        let config = configuration(&root, vec![IndexKind::File]);
+        db.index(&config).unwrap();
+        stopped_scan(&mut db, &config, 1_000);
+        // Pick two files the stopped scan staged, in a folder it finished.
+        let scan = saved_scan(&temp);
+        let folder: String = scan
+            .query_row(
+                "SELECT path FROM finished ORDER BY path LIMIT 1",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        let staged = scan
+            .prepare("SELECT path FROM stage WHERE path > ?1 || '/' AND path < ?1 || '0' ORDER BY path LIMIT 2")
+            .unwrap()
+            .query_map([&folder], |row| row.get::<_, String>(0))
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        drop(scan);
+        let deleted = PathBuf::from(&staged[0]);
+        let changed = PathBuf::from(&staged[1]);
+        let added = PathBuf::from(&folder).join("late.txt");
+        fs::remove_file(&deleted).unwrap();
+        write(&changed, "longer now").unwrap();
+        write(&added, "new").unwrap();
+        // Live saves while the scan is stopped between attempts.
+        let mut live = config.clone();
+        live.changed_paths = vec![deleted.clone(), changed.clone(), added.clone()];
+        db.index(&live).unwrap();
+        db.index(&config).unwrap();
+
+        let events = |db: &IndexDatabase, path: &Path| {
+            db.history(None, 100, Some(&path_text(path).unwrap()))
+                .unwrap()
+                .entries
+                .into_iter()
+                .map(|entry| entry.event)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(events(&db, &deleted), ["added", "removed"]);
+        assert_eq!(events(&db, &changed), ["added", "changed"]);
+        assert_eq!(events(&db, &added), ["added"]);
+        assert!(db
+            .lookup(&path_text(&deleted).unwrap(), IndexKind::File)
+            .unwrap()
+            .is_none());
+        let changed_record = db
+            .lookup(&path_text(&changed).unwrap(), IndexKind::File)
+            .unwrap();
+        assert_eq!(changed_record.unwrap().size, Some(10));
+        assert!(db
+            .lookup(&path_text(&added).unwrap(), IndexKind::File)
+            .unwrap()
+            .is_some());
+        assert_eq!(db.status().unwrap().total_records, 3_000);
+        // A completed round keeps nothing.
+        let touched: i64 = db
+            .connection
+            .query_row("SELECT count(*) FROM record_touched", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(touched, 0);
+    }
+
+    #[test]
+    fn history_keeps_every_record_that_entered_changed_or_left_the_index() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path().join("root");
+        create_dir_all(&root).unwrap();
+        let root = root.canonicalize().unwrap();
+        let kept = root.join("kept.txt");
+        let gone = root.join("gone.txt");
+        write(&kept, "one").unwrap();
+        let mut db = database(&temp);
+        let mut config = configuration(&root, vec![IndexKind::File]);
+        db.index(&config).unwrap();
+        write(&gone, "short-lived").unwrap();
+        config.changed_paths = vec![gone.clone()];
+        db.index(&config).unwrap();
+        config.changed_paths = Vec::new();
+        write(&kept, "one, then longer").unwrap();
+        db.index(&config).unwrap();
+        // An unchanged rescan and a second source over the same files add nothing.
+        db.index(&config).unwrap();
+        let mut both = config.clone();
+        both.sources.push(IndexSource {
+            id: "other".into(),
+            ..config.sources[0].clone()
+        });
+        db.index(&both).unwrap();
+        fs::remove_file(&gone).unwrap();
+        db.index(&both).unwrap();
+
+        let events = |path: Option<&Path>| {
+            db.history(None, 100, path.map(|p| path_text(p).unwrap()).as_deref())
+                .unwrap()
+                .entries
+                .into_iter()
+                .map(|entry| (entry.path, entry.event, entry.size))
+                .collect::<Vec<_>>()
+        };
+        let text = |path: &Path| path_text(path).unwrap().to_owned();
+        assert_eq!(
+            events(None),
+            vec![
+                (text(&kept), "added".into(), Some(3)),
+                (text(&gone), "added".into(), Some(11)),
+                (text(&kept), "changed".into(), Some(16)),
+                (text(&gone), "removed".into(), Some(11)),
+            ]
+        );
+        assert_eq!(events(Some(&gone)).len(), 2);
+        // Each entry carries the record's state at its previous entry.
+        let previous = db
+            .history(None, 100, None)
+            .unwrap()
+            .entries
+            .into_iter()
+            .map(|entry| entry.previous.map(|previous| previous.size))
+            .collect::<Vec<_>>();
+        assert_eq!(previous, vec![None, None, Some(Some(3)), Some(Some(11))]);
+        // The search row is gone; its history is not.
+        assert!(db.lookup(&text(&gone), IndexKind::File).unwrap().is_none());
+
+        let first = db.history(None, 1, None).unwrap();
+        assert_eq!(first.entries.len(), 1);
+        let response = db
+            .handle_request(IndexerRequest {
+                id: "history".into(),
+                operation: IndexerOperation::History {
+                    after: first.next,
+                    before: None,
+                    limit: 10,
+                    path: None,
+                    under: None,
+                    include_ignored: false,
+                },
+            })
+            .unwrap();
+        assert_eq!(response.result["entries"].as_array().unwrap().len(), 3);
+        assert_eq!(response.result["entries"][0]["event"], "added");
+        assert!(
+            response.result["entries"][0]["indexedAtMs"]
+                .as_i64()
+                .unwrap()
+                > 0
+        );
+        assert!(response.result["next"].is_null());
+
+        // Newest first, as a timeline reads it, in pages that meet exactly.
+        let all = db.history(None, 100, None).unwrap().entries;
+        let newest = db.history_before(i64::MAX, 2, None).unwrap();
+        assert_eq!(
+            newest
+                .entries
+                .iter()
+                .map(|entry| entry.id)
+                .collect::<Vec<_>>(),
+            all.iter()
+                .rev()
+                .take(2)
+                .map(|entry| entry.id)
+                .collect::<Vec<_>>()
+        );
+        let older = db
+            .handle_request(IndexerRequest {
+                id: "older".into(),
+                operation: IndexerOperation::History {
+                    after: None,
+                    before: newest.next,
+                    limit: 100,
+                    path: None,
+                    under: None,
+                    include_ignored: false,
+                },
+            })
+            .unwrap();
+        let older_ids = older.result["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["id"].as_i64().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            older_ids,
+            all.iter()
+                .rev()
+                .skip(2)
+                .map(|entry| entry.id)
+                .collect::<Vec<_>>()
+        );
+        assert!(older.result["next"].is_null());
+        assert_eq!(older.result["order"], "newest");
+        assert_eq!(response.result["order"], "oldest");
+        assert_eq!(
+            db.history_before(i64::MAX, 100, Some(&text(&gone)))
+                .unwrap()
+                .entries
+                .iter()
+                .map(|entry| entry.event.as_str())
+                .collect::<Vec<_>>(),
+            ["removed", "added"]
+        );
+        let both = db.handle_request(IndexerRequest {
+            id: "both".into(),
+            operation: IndexerOperation::History {
+                after: Some(1),
+                before: Some(2),
+                limit: 1,
+                path: None,
+                under: None,
+                include_ignored: false,
+            },
+        });
+        assert_eq!(both.unwrap_err().code, "invalid_request");
+    }
+
+    #[test]
+    fn history_under_a_folder_returns_only_that_folder_and_what_is_inside_it() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path().join("root");
+        create_dir_all(root.join("docs").join("deep")).unwrap();
+        create_dir_all(root.join("docs0")).unwrap();
+        let root = root.canonicalize().unwrap();
+        write(root.join("docs").join("a.txt"), "a").unwrap();
+        write(root.join("docs").join("deep").join("b.txt"), "b").unwrap();
+        write(root.join("docs0").join("sibling.txt"), "c").unwrap();
+        write(root.join("docs.txt"), "d").unwrap();
+        let mut db = database(&temp);
+        db.index(&configuration(
+            &root,
+            vec![IndexKind::File, IndexKind::Directory],
+        ))
+        .unwrap();
+        let folder = path_text(&root.join("docs")).unwrap().to_owned();
+        let response = db
+            .handle_request(IndexerRequest {
+                id: "under".into(),
+                operation: IndexerOperation::History {
+                    after: None,
+                    before: Some(i64::MAX),
+                    limit: 100,
+                    path: None,
+                    under: Some(folder.clone()),
+                    include_ignored: true,
+                },
+            })
+            .unwrap();
+        assert_eq!(response.result["under"], folder.as_str());
+        let mut paths = response.result["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| {
+                entry["path"]
+                    .as_str()
+                    .unwrap()
+                    .strip_prefix(&folder)
+                    .unwrap()
+                    .to_owned()
+            })
+            .collect::<Vec<_>>();
+        paths.sort();
+        assert_eq!(paths, ["", "/a.txt", "/deep", "/deep/b.txt"]);
+        // A page without `under` leaves the field out, so callers can tell old indexers apart.
+        assert!(db
+            .history_before(i64::MAX, 1, None)
+            .map(|page| serde_json::to_value(page).unwrap())
+            .unwrap()
+            .get("under")
+            .is_none());
+    }
+
+    #[test]
+    fn history_follows_the_current_ignore_rules_without_discarding_rows() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path().join("root");
+        create_dir_all(root.join("cache")).unwrap();
+        let root = root.canonicalize().unwrap();
+        let kept = root.join("kept.txt");
+        let cached = root.join("cache").join("blob.bin");
+        write(&kept, "one").unwrap();
+        write(&cached, "two").unwrap();
+        let mut db = database(&temp);
+        let mut config = configuration(&root, vec![IndexKind::File]);
+        db.index(&config).unwrap();
+        let paths = |page: HistoryPage| {
+            page.entries
+                .into_iter()
+                .map(|entry| {
+                    (
+                        path_text(Path::new(&entry.path)).unwrap().to_owned(),
+                        entry.event,
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        let text = |path: &Path| path_text(path).unwrap().to_owned();
+        assert_eq!(db.history(None, 100, None).unwrap().entries.len(), 2);
+
+        // A new rule prunes the cache file. Its rows stay, hidden from history.
+        config.custom_ignores = vec![IgnoreRule {
+            kind: IgnoreRuleKind::Glob,
+            pattern: "cache/**".into(),
+        }];
+        db.index(&config).unwrap();
+        assert!(db
+            .lookup(&text(&cached), IndexKind::File)
+            .unwrap()
+            .is_none());
+        assert_eq!(
+            paths(db.history_before(i64::MAX, 100, None).unwrap()),
+            [(text(&kept), "added".to_owned())]
+        );
+        let everything = |db: &IndexDatabase| {
+            db.read_history(true, i64::MAX, 100, None, None, true, HISTORY_SCAN_BUDGET)
+                .unwrap()
+        };
+        assert_eq!(
+            paths(everything(&db)),
+            [
+                (text(&cached), "removed".to_owned()),
+                (text(&kept), "added".to_owned()),
+                (text(&cached), "added".to_owned()),
+            ]
+        );
+
+        // A scan budget smaller than the ignored run returns an empty page
+        // that still continues to the next visible row.
+        let cut = db
+            .read_history(true, i64::MAX, 1, None, None, false, 1)
+            .unwrap();
+        assert!(cut.entries.is_empty());
+        let rest = db
+            .read_history(true, cut.next.unwrap(), 1, None, None, false, 10)
+            .unwrap();
+        assert_eq!(paths(rest), [(text(&kept), "added".to_owned())]);
+
+        // Removing the rule shows the rows again: nothing was thrown away.
+        config.custom_ignores.clear();
+        db.index(&config).unwrap();
+        assert_eq!(
+            db.history_before(i64::MAX, 100, Some(&text(&cached)))
+                .unwrap()
+                .entries
+                .iter()
+                .map(|entry| entry.event.as_str())
+                .collect::<Vec<_>>(),
+            ["added", "removed", "added"]
+        );
+    }
+
+    #[test]
+    fn os_ignore_presets_skip_system_churn_but_never_apps_or_user_files() {
+        // Mirrors INDEXING_IGNORE_PRESETS in Commander/packages/protocol/src/index.ts.
+        // (root, rules, paths ignored, paths kept)
+        type Preset<'a> = (&'a str, &'a [&'a str], &'a [&'a str], &'a [&'a str]);
+        let presets: [Preset; 3] = [
+            (
+                "/",
+                &[
+                    "/private/var/**",
+                    "/private/tmp/**",
+                    "**/Library/Caches/**",
+                    "**/Library/Logs/**",
+                    "**/.Spotlight-V100/**",
+                    "**/.fseventsd/**",
+                    "**/.DocumentRevisions-V100/**",
+                    "**/.TemporaryItems/**",
+                    ".DS_Store",
+                ],
+                &[
+                    "/private/var/log/system.log",
+                    "/private/var/folders/3m/T/x.tmp",
+                    "/private/tmp/claude/x",
+                    "/Users/me/Library/Caches/com.app/data",
+                    "/Library/Logs/DiagnosticReports/x.ips",
+                    "/Volumes/Backup/.Spotlight-V100/store",
+                    "/Users/me/Documents/.DS_Store",
+                ],
+                &[
+                    "/Applications/Safari.app",
+                    "/System/Applications/Mail.app",
+                    "/Users/me/Applications/Tool.app",
+                    "/Users/me/Documents/report.pdf",
+                    "/Users/me/Library/Mobile Documents/notes.txt",
+                    "/Volumes/Backup/photos/a.jpg",
+                ],
+            ),
+            (
+                "C:/",
+                &[
+                    "?:/Windows/**",
+                    "?:/$Recycle.Bin/**",
+                    "?:/System Volume Information/**",
+                    "?:/pagefile.sys",
+                    "?:/hiberfil.sys",
+                    "?:/swapfile.sys",
+                    "**/AppData/Local/Temp/**",
+                    "**/AppData/Local/Microsoft/Windows/INetCache/**",
+                    "Thumbs.db",
+                    "desktop.ini",
+                ],
+                &[
+                    "C:/Windows/System32/drivers/x.sys",
+                    "C:/$Recycle.Bin/S-1-5/x",
+                    "C:/pagefile.sys",
+                    "C:/Users/me/AppData/Local/Temp/x.tmp",
+                    "C:/Users/me/Pictures/Thumbs.db",
+                ],
+                &[
+                    "C:/Program Files/App/app.exe",
+                    "C:/Users/me/AppData/Local/Programs/App/app.exe",
+                    "C:/Users/me/Documents/Windows/notes.txt",
+                ],
+            ),
+            (
+                "/",
+                &[
+                    "/proc/**",
+                    "/sys/**",
+                    "/dev/**",
+                    "/run/**",
+                    "/tmp/**",
+                    "/var/tmp/**",
+                    "/var/log/**",
+                    "/var/cache/**",
+                    "/lost+found/**",
+                ],
+                &[
+                    "/proc/1/status",
+                    "/var/log/syslog",
+                    "/tmp/x",
+                    "/var/cache/apt/x.deb",
+                ],
+                &[
+                    "/usr/share/applications/firefox.desktop",
+                    "/home/me/.local/share/applications/tool.desktop",
+                    "/home/me/tmp/notes.txt",
+                    "/var/lib/postgresql/data",
+                ],
+            ),
+        ];
+        for (root, patterns, ignored, kept) in presets {
+            let rules = patterns
+                .iter()
+                .map(|pattern| IgnoreRule {
+                    kind: IgnoreRuleKind::Glob,
+                    pattern: (*pattern).into(),
+                })
+                .collect::<Vec<_>>();
+            let policy = IgnorePolicy {
+                root: PathBuf::from(root),
+                matcher: CustomIgnoreMatcher::compile(&rules).unwrap(),
+            };
+            for path in ignored {
+                assert!(policy.ignores(path), "{path} should be ignored");
+            }
+            for path in kept {
+                assert!(!policy.ignores(path), "{path} should be kept");
+            }
         }
     }
 
@@ -2968,6 +4233,66 @@ mod tests {
             .expect("query");
         assert_eq!(records.records.len(), 1);
         assert_eq!(records.records[0].name, "boot.txt");
+    }
+
+    #[test]
+    fn a_live_save_prunes_a_disconnected_source_without_a_full_scan() {
+        let temp = TempDir::new().expect("tempdir");
+        let boot = temp.path().join("boot");
+        let volume = temp.path().join("volume");
+        create_dir_all(&boot).expect("boot directory");
+        create_dir_all(&volume).expect("volume directory");
+        write(boot.join("boot.txt"), "boot").expect("boot file");
+        write(volume.join("volume.txt"), "volume").expect("volume file");
+        let source = |id: &str, root: &Path| IndexSource {
+            id: id.to_owned(),
+            root: root.to_path_buf(),
+            kinds: vec![IndexKind::File],
+            respect_git_ignore: true,
+            include_hidden: false,
+            follow_symlinks: false,
+            max_depth: None,
+        };
+        let mut first = configuration(&boot, vec![IndexKind::File]);
+        first.sources = vec![
+            source("filesystem:/", &boot),
+            source("filesystem:/Volumes/Work", &volume),
+        ];
+        first.prune_source_prefixes = vec!["filesystem:".to_owned()];
+        let mut database = database(&temp);
+        database.index(&first).expect("initial index");
+
+        // The drive is ejected; the next live save names only the boot disk.
+        let mut live = first.clone();
+        live.sources.truncate(1);
+        live.changed_paths = vec![boot.join("new.txt")];
+        write(boot.join("new.txt"), "new").expect("new file");
+        database.index(&live).expect("live save");
+
+        let names = database
+            .query(&QueryRequest {
+                query: String::new(),
+                kinds: vec![IndexKind::File],
+                limit: Some(20),
+            })
+            .expect("query")
+            .records
+            .into_iter()
+            .map(|record| record.name)
+            .collect::<HashSet<_>>();
+        assert_eq!(
+            names,
+            HashSet::from(["boot.txt".to_owned(), "new.txt".to_owned()])
+        );
+        let statuses: i64 = database
+            .connection
+            .query_row(
+                "SELECT count(*) FROM source_status WHERE source_id = 'filesystem:/Volumes/Work'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("status");
+        assert_eq!(statuses, 0);
     }
 
     #[test]

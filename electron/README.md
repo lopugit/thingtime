@@ -136,6 +136,82 @@ before restoring its service; foreign LaunchAgents and unmanaged node processes
 are left untouched. Building does not install or launch the app; installation
 remains an explicit separate command.
 
+### Stable app: main only
+
+`~/Applications/Thingtime.app` is the stable app. Only these may replace it:
+
+- a clean local build of freshly fetched `origin/main` (`install:local`), or
+- a notarized main release (`<base>+build.<run>.g<sha>`), through the in-app
+  updater or Thingtime Recovery.
+
+`build:web` records the source in `Contents/Resources/web/metadata.json`:
+`gitBranch`, `gitCommit`, `gitDirty` and, for CI releases, `desktopRelease`.
+The signature covers that file. Before replacing anything, `install:local`
+fetches `origin/main` and refuses the build unless its recorded commit equals
+that commit and its tree was clean. The checkout's `HEAD` is not enough:
+the 13 December 2026 incident installed a feature-branch build whose commit
+became an ancestor of `main` minutes later, while the app was 98 commits
+behind. Refusals name the branch and commit and point at the separate-app
+path. The in-app updater and Recovery have no checkout, so they accept only
+notarized main releases. Pull request prereleases, `.unsigned` releases and
+local branch builds never replace the stable app.
+
+### Separate apps
+
+Every other build (a branch, a PR prerelease, a local build, another worktree)
+installs beside the stable app:
+
+```sh
+corepack pnpm@10.12.1 --dir electron run install:local --separate
+corepack pnpm@10.12.1 --dir electron run install:local --separate=my-name
+corepack pnpm@10.12.1 --dir electron run separate-app list
+corepack pnpm@10.12.1 --dir electron run separate-app launch my-name
+corepack pnpm@10.12.1 --dir electron run separate-app remove my-name
+```
+
+The same flow is **Install as separate app** in Settings → Desktop (versions
+and recovery) and in Thingtime Recovery's cached and release views. It appears
+for any cached build that is not a main release.
+
+Each separate app is `~/Applications/Thingtime (<name>).app`. The name defaults
+to `pr-<number>`, `main`, the branch slug or the short commit. It gets:
+
+- its own bundle identifier, `com.thingtime.desktop.separate.<hash of name>`,
+  so macOS privacy grants (TCC) and LaunchServices treat it as a different app;
+- its own profile and local database under
+  `~/Library/Application Support/Thingtime Separate Apps/<name>/`;
+- its own renderer, API and database ports, chosen away from the stable app
+  (28630-28632), the parallel dev lane (28640-28642), other separate apps and
+  retained dev workspaces;
+- its own agent-browser bundles and control socket.
+
+The installer copies the bundle, then removes the Node helper and its
+LaunchAgent, the Password AutoFill companion, the Share extension and the
+`thingtime://` URL scheme, because those register system-wide under the
+stable identifiers. It writes `Contents/Resources/separate-app.json` (name,
+bundle identifier, ports) and re-signs the copy. At startup `main.cjs` reads that
+marker before anything opens profile files, sets the app name and profile, and
+runs with the same isolation as the parallel dev lane: no Node bridge, folder
+sync, native uploads, AutoFill or Share target, and an isolated session
+authority. A damaged marker stops startup instead of falling back to the
+stable app's data. The Colima-backed agent runtime is shared infrastructure.
+
+Signing: the copy is re-signed with the stable app's local identity
+(Developer ID or Apple Development) when it is installed, else the first Apple
+Development identity, else ad hoc. `THINGTIME_SEPARATE_SIGNING_IDENTITY`
+overrides it (`-` for ad hoc). Re-signing keeps entitlements, flags and
+Hardened Runtime, but drops notarization, so a separate app is a local copy
+and not a distributable release. Its new designated requirement means it never
+inherits the stable app's privacy grants; grant them separately if a test needs
+them. Builds from before this feature (no `separateApps` marker in
+`metadata.json`) are refused, because their `main.cjs` would share the stable
+app's data.
+
+Installing again with the same name updates that app in place, keeps its ports
+and data, and refuses while it is running. `remove` deletes the app, its
+profile, database, agent bundles and socket; nothing else is touched. There is
+no limit on how many separate apps you install.
+
 The dated local signature, designated-requirement, executable-hash, install,
 and open acceptance boundaries for PR #68 are recorded in its
 [implementation notes](../PRs/68-codex-thingtime-mcp-desktop-connectors--add-consent-first-thingtime-mcp-desktop-chat-bridge.md).
@@ -418,6 +494,38 @@ provenance, for example
 number, normalized branch, and full commit are also retained in the release
 notes. See [PRODUCTION_RELEASE.md](./PRODUCTION_RELEASE.md) for the required
 secrets and exact gate.
+
+### Automatic web updates
+
+`lib/web-bundle-update.cjs` keeps the web interface current between app
+releases, with no prompt and no restart. **Settings → Thingtime desktop → Load
+web updates automatically** turns it off (`autoUpdateWeb` in
+`desktop-settings.json`, on by default).
+
+1. The Vite build (`desktopWebBundleManifestPlugin` in `remix/vite.config.ts`)
+   writes `/desktop-web-bundle.json`: every emitted client file except source
+   maps, with its SHA-256 and size, plus `builtAt`, `gitCommit` and
+   `desktopContract`.
+2. At launch and every 15 minutes Desktop reads that file from the selected
+   https API origin. A build applies only when its `desktopContract` equals
+   `DESKTOP_CONTRACT`, its commit differs from the installed bundle's, and it
+   was built later than the installed bundle (and the active download).
+3. Each file is downloaded once into `userData/web-bundle/files/<sha256>` and
+   checked against its hash and size. Any mismatch activates nothing.
+   `active.json` then records the build; the previous build's files are kept
+   so open pages can still lazy-load their chunks.
+4. The local renderer server serves the active build's `index.html` for
+   document navigations and its hashed files under `/assets/`. Everything else
+   (the API, `/credentials/import`, public files, social cards) still goes to
+   the bundled Nitro server.
+5. A window that loaded an older build reloads once on its next in-app
+   navigation; a manual refresh picks the build up too.
+
+It is off in local-runtime mode, because the local API is the installed
+version, and in the development test app. Only the client bundle changes:
+Nitro, the preload bridge and native code update with the app itself. Bump
+`desktopContract` in both places when a newer client would break older
+installed apps.
 
 ### Automatic app updates
 

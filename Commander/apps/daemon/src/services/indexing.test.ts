@@ -582,12 +582,15 @@ describe('live query settings fence', () => {
     const itemPath = path.join(root, 'live-fenced.txt');
     try {
       await service.initialize();
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      await writeFile(itemPath, 'fixture');
+      // On macOS the watcher tries the change journal first and only falls
+      // back to fs.watch once the mock binary fails to start, so keep writing
+      // until a watcher reports the file rather than racing that start.
       await vi.waitFor(
-        async () =>
-          expect((await service.queryItems('live-fenced')).some((item) => item.path === itemPath)).toBe(true),
-        { timeout: 5000, interval: 40 },
+        async () => {
+          await writeFile(itemPath, 'fixture');
+          expect((await service.queryItems('live-fenced')).some((item) => item.path === itemPath)).toBe(true);
+        },
+        { timeout: 10_000, interval: 100 },
       );
       let rejectQuery!: (error: Error) => void;
       queryIndex.mockImplementationOnce(
@@ -605,5 +608,5 @@ describe('live query settings fence', () => {
       await service.close();
       await rm(root, { recursive: true, force: true });
     }
-  });
+  }, 15_000);
 });

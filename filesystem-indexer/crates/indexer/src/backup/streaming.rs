@@ -108,7 +108,19 @@ pub(super) struct Changes {
     receiver: Mutex<mpsc::Receiver<Result<notify::Event, notify::Error>>>,
     overflow: Arc<AtomicBool>,
     root: PathBuf,
+    barrier: Option<Barrier>,
 }
+// A private folder watched beside the root while sealing. Native events
+// arrive in the order they happened, so once a file written here is reported,
+// every change made to the root before it has been reported too. A fixed
+// grace period cannot promise that on a busy machine.
+struct Barrier {
+    path: PathBuf,
+    next: AtomicU64,
+    pending: Mutex<Option<PathBuf>>,
+    _folder: tempfile::TempDir,
+}
+const BARRIER_TIMEOUT: Duration = Duration::from_secs(10);
 fn strict_backend(kind: notify::WatcherKind) -> bool {
     matches!(
         kind,
@@ -164,6 +176,27 @@ fn watch_mode(root: &Path, sealing: bool) -> Result<Changes, IndexerError> {
             },
         )
         .map_err(|_| failure("streaming_unavailable"))?;
+    let barrier = if sealing {
+        let folder = tempfile::Builder::new()
+            .prefix("commander-seal-")
+            .tempdir()
+            .map_err(|_| failure("streaming_unavailable"))?;
+        let path = folder
+            .path()
+            .canonicalize()
+            .map_err(|_| failure("streaming_unavailable"))?;
+        watcher
+            .watch(&path, notify::RecursiveMode::NonRecursive)
+            .map_err(|_| failure("streaming_unavailable"))?;
+        Some(Barrier {
+            path,
+            next: AtomicU64::new(0),
+            pending: Mutex::new(None),
+            _folder: folder,
+        })
+    } else {
+        None
+    };
     Ok(Changes {
         watcher: Mutex::new(watcher),
         receiver: Mutex::new(receiver),
@@ -171,9 +204,24 @@ fn watch_mode(root: &Path, sealing: bool) -> Result<Changes, IndexerError> {
         root: root
             .canonicalize()
             .map_err(|_| failure("streaming_unavailable"))?,
+        barrier,
     })
 }
 impl Changes {
+    /// Writes a new barrier file. The next `check_quiet` waits for its event,
+    /// so it also sees every change made before this call.
+    pub(super) fn write_barrier(&self) -> Result<(), IndexerError> {
+        let barrier = self
+            .barrier
+            .as_ref()
+            .ok_or_else(|| failure("strict_watcher_unavailable"))?;
+        let marker = barrier
+            .path
+            .join(barrier.next.fetch_add(1, Ordering::Relaxed).to_string());
+        File::create(&marker).map_err(|_| failure("streaming_unavailable"))?;
+        *barrier.pending.lock().unwrap() = Some(marker);
+        Ok(())
+    }
     // Lost events and unknown paths still invalidate membership. An ordinary
     // precise path hint can instead be checked against its exact saved stamp.
     pub(super) fn check_quiet(
@@ -183,11 +231,22 @@ impl Changes {
         mut unchanged: impl FnMut(&str) -> bool,
     ) -> Result<(), Option<String>> {
         let receiver = self.receiver.lock().unwrap();
+        let barrier = self.barrier.as_ref();
+        let marker = barrier.and_then(|barrier| barrier.pending.lock().unwrap().take());
+        let deadline = std::time::Instant::now() + BARRIER_TIMEOUT;
         loop {
             if self.overflow.load(Ordering::Relaxed) {
                 return Err(None);
             }
-            match receiver.try_recv() {
+            let next = if marker.is_some() {
+                // A barrier that never arrives fails closed.
+                receiver
+                    .recv_timeout(deadline.saturating_duration_since(std::time::Instant::now()))
+                    .map_err(|_| mpsc::TryRecvError::Disconnected)
+            } else {
+                receiver.try_recv()
+            };
+            match next {
                 Err(mpsc::TryRecvError::Empty) if !self.overflow.load(Ordering::Relaxed) => {
                     return Ok(())
                 }
@@ -203,7 +262,12 @@ impl Changes {
                     if matches!(event.info(), Some("root changed" | "mount")) {
                         return Err(None);
                     }
+                    let mut reached = false;
                     for path in event.paths {
+                        if barrier.is_some_and(|b| path.starts_with(&b.path)) {
+                            reached |= marker.as_ref() == Some(&path);
+                            continue;
+                        }
                         let relative = path
                             .strip_prefix(&self.root)
                             .ok()
@@ -216,6 +280,9 @@ impl Changes {
                             continue;
                         }
                         return Err(relative.filter(|p| !p.is_empty()).map(str::to_owned));
+                    }
+                    if reached {
+                        return Ok(());
                     }
                 }
                 _ => return Err(None),
@@ -747,6 +814,7 @@ mod tests {
             receiver: Mutex::new(receiver),
             overflow: Arc::new(AtomicBool::new(false)),
             root: dir.path().canonicalize().unwrap(),
+            barrier: None,
         };
         let mut event = notify::Event::new(kind);
         for path in paths {

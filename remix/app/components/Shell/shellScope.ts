@@ -542,6 +542,43 @@ export const EXAMPLE_SHELL_SCHEMAS_PAGE: ShellSchemasPageScope = Object.freeze({
 	has: Object.fromEntries(SCHEMAS_PAGE_PARTS.map((part) => [part, true])) as Record<SchemasPagePart, boolean>
 }) as ShellSchemasPageScope;
 
+// The Lopu page's chat mode (/lopu, /lopu/:chatId; Lopu/LopuPage.tsx). Only its
+// page host fills it; voice mode stays native. The conversations list and the
+// chat (thread, composer, pickers) are slots. `shell.lopu` is the navbar's button.
+export const LOPU_PAGE_PARTS = ['conversations', 'chat'] as const;
+export type LopuPagePart = (typeof LOPU_PAGE_PARTS)[number];
+
+export type ShellLopuPageScope = {
+	signedIn: boolean;
+	// The line under the title: the chosen model, or why a locked account cannot chat.
+	status: string;
+	// Chat and Voice; both keep the open conversation.
+	chatHref: string;
+	voiceHref: string;
+	// The desktop conversations column is showing.
+	sidebarOpen: boolean;
+	has: Record<LopuPagePart, boolean>;
+};
+
+export const DEFAULT_SHELL_LOPU_PAGE: ShellLopuPageScope = Object.freeze({
+	signedIn: false,
+	status: '',
+	chatHref: '/lopu',
+	voiceHref: '/lopu/voice',
+	sidebarOpen: false,
+	has: Object.fromEntries(LOPU_PAGE_PARTS.map((part) => [part, false])) as Record<LopuPagePart, boolean>
+}) as ShellLopuPageScope;
+
+// What the Builder canvas shows while the page is being edited: the signed-in
+// page with its conversations column and each native part's label.
+export const EXAMPLE_SHELL_LOPU_PAGE: ShellLopuPageScope = Object.freeze({
+	...DEFAULT_SHELL_LOPU_PAGE,
+	signedIn: true,
+	status: 'Auto · picks the best model for each message',
+	sidebarOpen: true,
+	has: Object.fromEntries(LOPU_PAGE_PARTS.map((part) => [part, true])) as Record<LopuPagePart, boolean>
+}) as ShellLopuPageScope;
+
 // The settings (the /settings page and the drawer's settings popup;
 // Settings/SettingsContent.tsx). Only its page host fills it. Section and part
 // ids are Settings/settingsPageItems.ts's; each section's controls are a slot.
@@ -596,6 +633,7 @@ export type ShellScope = {
 	notificationsPage: ShellNotificationsPageScope;
 	searchPage: ShellSearchPageScope;
 	schemasPage: ShellSchemasPageScope;
+	lopuPage: ShellLopuPageScope;
 	settings: ShellSettingsScope;
 	// busy: one of Lopu's turns is still running (the classic button's activity badge).
 	lopu: { open: boolean; available: boolean; busy: boolean };
@@ -624,6 +662,7 @@ export const DEFAULT_SHELL_SCOPE: ShellScope = Object.freeze({
 	notificationsPage: DEFAULT_SHELL_NOTIFICATIONS_PAGE,
 	searchPage: DEFAULT_SHELL_SEARCH_PAGE,
 	schemasPage: DEFAULT_SHELL_SCHEMAS_PAGE,
+	lopuPage: DEFAULT_SHELL_LOPU_PAGE,
 	settings: DEFAULT_SHELL_SETTINGS,
 	lopu: { open: false, available: false, busy: false },
 	notifications: { unread: 0, hasUnread: false, badge: '', label: 'Notifications' },
@@ -705,6 +744,7 @@ export const buildShellScope = (inputs: ShellScopeInputs): ShellScope => {
 		notificationsPage: DEFAULT_SHELL_NOTIFICATIONS_PAGE,
 		searchPage: DEFAULT_SHELL_SEARCH_PAGE,
 		schemasPage: DEFAULT_SHELL_SCHEMAS_PAGE,
+		lopuPage: DEFAULT_SHELL_LOPU_PAGE,
 		settings: DEFAULT_SHELL_SETTINGS,
 		// The classic badge sits on the Lopu button, which does not draw where Lopu is unavailable.
 		lopu: { open: inputs.lopuOpen, available: inputs.lopuAvailable, busy: inputs.lopuAvailable && inputs.lopuBusy },
