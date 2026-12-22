@@ -125,9 +125,9 @@ export const EXAMPLE_SHELL_THING: ShellThingScope = Object.freeze({
 }) as ShellThingScope;
 
 // The profile page (/profile, /profile/:username; Shell/ShellPageHost.tsx).
-// Only its page host fills it. The banner, picture, bio, relationship counts,
+// Only its page host fills it. The banner, picture, badges, bio, relationship counts,
 // activity, search filters, composer and posts are slots.
-export const PROFILE_PAGE_PARTS = ['banner', 'avatar', 'bio', 'relationships', 'heatmap', 'filters', 'composer', 'posts'] as const;
+export const PROFILE_PAGE_PARTS = ['banner', 'avatar', 'badges', 'bio', 'relationships', 'heatmap', 'filters', 'composer', 'posts'] as const;
 export type ProfilePagePart = (typeof PROFILE_PAGE_PARTS)[number];
 
 export type ShellProfileScope = {

@@ -12,7 +12,7 @@
 //     parts have something to show);
 //   • each control sends a shell command (`$ui` op `command`);
 //   • the native parts are slots (`data-user-shell-slot`): the banner, the
-//     picture, the bio, the relationship counts, the activity heatmap, the
+//     picture, the badges, the bio, the relationship counts, the activity heatmap, the
 //     search filters, the composer and the posts.
 //
 // The sizes and colours match the native page (Profile/ProfilePage.tsx and
@@ -74,7 +74,10 @@ const RULES: Rule[] = [
 	// The profile.
 	{ selector: '.ttp-avatar-row', declarations: { display: 'flex', 'margin-top': '-48px', position: 'relative' } },
 	{ selector: '.ttp-info', declarations: { 'padding-top': '12px', 'white-space': 'normal' } },
-	{ selector: '.ttp-name', declarations: { margin: '0', 'font-family': HEADING, 'font-size': '24px', 'font-weight': '700', 'letter-spacing': '-0.02em', color: INK } },
+	// The name gives way to the badges beside it first (Badges/UserBadges.tsx NameWithSlot).
+	{ selector: '.ttp-name-row', declarations: { display: 'flex', 'align-items': 'center', 'column-gap': '6px', 'min-width': '0' } },
+	{ selector: '.ttp-badges', declarations: { 'min-width': '0' } },
+	{ selector: '.ttp-name', declarations: { margin: '0', 'min-width': '3ch', flex: '0 1000000 auto', 'overflow-wrap': 'anywhere', 'font-family': HEADING, 'font-size': '24px', 'font-weight': '700', 'letter-spacing': '-0.02em', color: INK } },
 	{ selector: '.ttp-small', declarations: { margin: '0', 'font-size': '14px' } },
 	{ selector: '.ttp-muted', declarations: { color: MUTED } },
 	{ selector: '.ttp-text', declarations: { color: TEXT } },
@@ -164,7 +167,7 @@ const ownActions = (): Node =>
 
 const info = (): Node =>
 	el('div', { className: 'ttp-info ttp-inset' }, [
-		el('p', { className: 'ttp-name' }, ['{shell.profile.name}']),
+		el('div', { className: 'ttp-name-row' }, [el('p', { className: 'ttp-name' }, ['{shell.profile.name}']), slot('badges', 'profile-badges', 'ttp-badges')]),
 		el('p', { className: 'ttp-small ttp-muted' }, ['{shell.profile.identity}']),
 		when('shell.profile.email.visible', el('p', { className: 'ttp-small ttp-text ttp-email' }, ['{shell.profile.email.text}'])),
 		slot('bio', 'profile-bio', 'ttp-small ttp-text ttp-bio', 'p'),
@@ -211,7 +214,7 @@ const ready = (): Node =>
 export const thingtimeProfilePageComponent: ShellComponentDef = {
 	key: THINGTIME_PROFILE_PAGE_KEY,
 	name: 'Profile page',
-	description: 'The Thingtime profile page: the name, details, actions and posts heading, with the banner, picture, bio, counts, activity, filters, composer and posts in place.',
+	description: 'The Thingtime profile page: the name, details, actions and posts heading, with the banner, picture, badges, bio, counts, activity, filters, composer and posts in place.',
 	args: [],
 	render: el('tt-style', { rules: RULES }, [
 		el('div', { className: 'ttp-page' }, [anonymous(), when('shell.profile.anonymous', [], el('div', { className: 'ttp-shell' }, [el('div', { className: 'ttp-column' }, [missing(), loading(), ready()])]))])

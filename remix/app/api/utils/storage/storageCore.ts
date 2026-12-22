@@ -142,6 +142,8 @@ export const CONTROL_PLANE_STORAGE_THINGTIMES = [
 	'lopu-recording-job',
 	'lopu-recording-reminder',
   'account-link',
+  // which saved badge Thing an admin gave to which user (api/utils/badges/)
+  'user-badge',
   // the Lopu model catalog: system-owned control docs seeded from code
   // (api/utils/ai/models.ts), never user content
   'ai-model',
