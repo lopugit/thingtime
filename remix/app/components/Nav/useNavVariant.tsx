@@ -2,6 +2,7 @@ import React from 'react';
 
 import { useThingtime } from '~/components/Thingtime/useThingtime';
 import { pushInterfaceStyle } from './InterfaceSyncHost';
+import { INTERFACE_CHOSEN_AT_SETTING_PATH } from './interfaceSync';
 import {
 	INTERFACE_MODE_SETTING_PATH,
 	NAV_VARIANT_SETTING_PATH,
@@ -40,7 +41,10 @@ export const useNavVariant = () => {
 			writeNavVariantCache(next);
 			if (choice.builderVariant) setThingtime?.(NAV_VARIANT_SETTING_PATH, choice.builderVariant, SAVE);
 			setThingtime?.(INTERFACE_MODE_SETTING_PATH, choice.mode, SAVE);
-			pushInterfaceStyle({ mode: choice.mode, builderVariant: choice.builderVariant || builderVariant });
+			// The newest choice wins across devices (interfaceSync.ts), so stamp it.
+			const chosenAt = new Date().toISOString();
+			setThingtime?.(INTERFACE_CHOSEN_AT_SETTING_PATH, chosenAt, SAVE);
+			pushInterfaceStyle({ mode: choice.mode, builderVariant: choice.builderVariant || builderVariant, chosenAt });
 		},
 		[setThingtime, builderVariant]
 	);

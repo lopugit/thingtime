@@ -98,6 +98,15 @@ test('browser page loads take the static shell while unfurlers keep server-gener
 	const docs = new RegExp(routes[agentDocs].src);
 	for (const path of ['/llms.txt', '/llms-full.txt', '/docs/builder.md', '/docs/builder/fast-lists.md', '/docs/template-schema.json']) assert.ok(docs.test(path), path);
 	for (const path of ['/docs/builder', '/docs/builder/fast-lists', '/docs/builder/../x.md', '/llms.txt.bak']) assert.ok(!docs.test(path), path);
+	const { STATIC_ASSET_PATH, STATIC_FOLDERS, isStaticAssetPath } = await import('./app-shell-routing.mjs');
+	const publicFolders = (await fs.readdir(join(repositoryRoot, 'remix/public'), { withFileTypes: true })).filter(entry => entry.isDirectory()).map(entry => entry.name);
+	for (const folder of publicFolders) assert.ok(folder === 'assets' || STATIC_FOLDERS.split('|').includes(folder), `public/${folder} is listed in STATIC_FOLDERS`);
+	const assetMiss = at(route => route.src === STATIC_ASSET_PATH);
+	assert.ok(assetMiss > filesystem && assetMiss > api && assetMiss < browserShell && assetMiss < socialCard && assetMiss < socialPages, 'missing assets reach Nitro after static files and API, before every shell');
+	assert.equal(routes[assetMiss].dest, '/__server');
+	assert.equal(routes[assetMiss].headers['Cache-Control'], 'no-store', 'replaces the immutable /assets/ header on a miss');
+	for (const path of ['/assets/index-AbC123.js', '/assets/logo-1a2b.svg', '/_vercel/insights/script.js', '/tt-boot.js', '/app.mjs', '/x.css', '/assets/index.js.map', '/vendor/lib.js', '/embed/missing.js', '/pdfjs/worker.mjs']) assert.ok(isStaticAssetPath(path), path);
+	for (const path of ['/', '/things', '/settings', '/thing/abc', '/docs/template-schema.json', '/llms.txt', '/robots.txt', '/assetsx', '/notes.js/edit', '/profile/john.js', '/s/my.css', '/components/card.map', '/pages/app.mjs']) assert.ok(!isStaticAssetPath(path), path);
 	for (const index of [browserRoot, browserShell]) {
 		assert.equal(routes[index].dest, '/index.html');
 		assert.equal(routes[index].headers['Cache-Control'], 'private, no-store, max-age=0, must-revalidate');
