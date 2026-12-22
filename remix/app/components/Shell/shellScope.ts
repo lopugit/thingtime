@@ -353,6 +353,38 @@ export const EXAMPLE_SHELL_MESSAGES: ShellMessagesScope = Object.freeze({
 export const NOTIFICATIONS_PAGE_PARTS = ['search', 'type', 'since', 'until'] as const;
 export type NotificationsPagePart = (typeof NOTIFICATIONS_PAGE_PARTS)[number];
 
+// One notification row (Notifications/notificationRowFields.ts), drawn by the
+// page's row template one field per block.
+export type ShellNotificationRow = {
+	id: string;
+	// The row's spoken name: "Ada commented on your post (unread)".
+	label: string;
+	// unread (tinted), read (opens a link) or quiet (read, nothing to open).
+	state: 'unread' | 'read' | 'quiet';
+	unread: boolean;
+	// The avatar: Lopu's ring for system notes, else a photo, else a letter.
+	system: boolean;
+	photo: string;
+	initial: string;
+	// The type's emoji on the avatar's corner.
+	emoji: string;
+	// The headline: the actor in bold, then the text ('' actor: text alone).
+	actor: string;
+	text: string;
+	// A rich-text body draws natively in the `notifications-row-body` slot;
+	// otherwise `detail` is the plain line under the headline ('' for none).
+	rich: boolean;
+	detail: string;
+	error: boolean;
+	image: string;
+	// "5m", its full date and time, and the ISO time.
+	time: string;
+	timeTitle: string;
+	createdAt: string;
+	// "👥 Social".
+	category: string;
+};
+
 export type ShellNotificationsPageScope = {
 	signedIn: boolean;
 	// The category chips after All; `title` is the chip's spoken name.
@@ -372,7 +404,7 @@ export type ShellNotificationsPageScope = {
 	loading: boolean;
 	error: { visible: boolean; text: string };
 	empty: { visible: boolean; icon: string; title: string; text: string };
-	rows: { id: string }[];
+	rows: ShellNotificationRow[];
 	more: { visible: boolean; busy: boolean };
 	has: Record<NotificationsPagePart, boolean>;
 };
@@ -411,7 +443,48 @@ export const EXAMPLE_SHELL_NOTIFICATIONS_PAGE: ShellNotificationsPageScope = Obj
 	loading: true,
 	error: { visible: true, text: 'Could not load your notifications — try again in a moment.' },
 	empty: { visible: true, icon: '🔍', title: 'Nothing matches these filters', text: 'Loosen a filter or clear them all.' },
-	rows: [{ id: 'example-notification-1' }, { id: 'example-notification-2' }],
+	rows: [
+		{
+			id: 'example-notification-1',
+			label: 'Ada commented on your post (unread)',
+			state: 'unread',
+			unread: true,
+			system: false,
+			photo: '',
+			initial: 'A',
+			emoji: '💬',
+			actor: 'Ada',
+			text: 'commented on your post',
+			rich: false,
+			detail: 'Love this — the colours are perfect ✨',
+			error: false,
+			image: '',
+			time: '5m',
+			timeTitle: '',
+			createdAt: '',
+			category: '👥 Social'
+		},
+		{
+			id: 'example-notification-2',
+			label: 'Your test notification',
+			state: 'quiet',
+			unread: false,
+			system: true,
+			photo: '',
+			initial: '',
+			emoji: '🦄',
+			actor: '',
+			text: 'Your test notification',
+			rich: true,
+			detail: '',
+			error: false,
+			image: '/notification-test.svg',
+			time: '1h',
+			timeTitle: '',
+			createdAt: '',
+			category: '🦄 System'
+		}
+	],
 	more: { visible: true, busy: false },
 	has: Object.fromEntries(NOTIFICATIONS_PAGE_PARTS.map((part) => [part, true])) as Record<NotificationsPagePart, boolean>
 }) as ShellNotificationsPageScope;

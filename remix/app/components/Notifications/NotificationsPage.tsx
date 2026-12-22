@@ -3,6 +3,7 @@ import { Box, Button, Center, Flex, Input, Select, Spinner, Text } from '@chakra
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import { PageHeader, PageShell } from '~/components/Layout/PageShell';
+import { LopuMarkdown } from '~/components/Lopu/LopuMarkdown';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { clearLocalCache, readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { useApi } from '~/hooks/useApi';
@@ -17,6 +18,7 @@ import { workspaceDatabase } from '~/local-workspace/runtime.client';
 import { workspaceScopeKey } from '~/local-workspace/storage';
 import { NOTIFICATION_CATEGORIES, NOTIFICATION_CATEGORY_META, isNotificationCategory, isNotificationType } from '~/schemas/registry';
 import { NotificationRow } from './NotificationRow';
+import { notificationRowFields } from './notificationRowFields';
 import {
   NOTIFICATION_TYPES_BY_CATEGORY,
   NOTIFICATION_TYPE_META,
@@ -392,9 +394,15 @@ const NotificationsHistory = ({ account, hasAccountWorkspace, canReadAccount }: 
       {...inputStyles}
     />
   );
+  // A whole native row: only Builder pages saved before the row template use it.
   const renderRow = (id: string) => {
     const item = page.items.find((row) => row.id === id);
     return item ? <NotificationRow item={item} onClick={handleRowClick} /> : null;
+  };
+  // The Builder row template's rich-text body.
+  const renderRowBody = (id: string) => {
+    const text = page.items.find((row) => row.id === id)?.richText;
+    return text ? <LopuMarkdown text={text} /> : null;
   };
 
   const renderNative = () => (
@@ -609,7 +617,7 @@ const NotificationsHistory = ({ account, hasAccountWorkspace, canReadAccount }: 
       title: active ? 'Nothing matches these filters' : 'All quiet — nothing here yet',
       text: active ? 'Loosen a filter or clear them all.' : 'Follows, comments, reactions, mentions, and your action runs will collect here.'
     },
-    rows: page.items.map((item) => ({ id: item.id })),
+    rows: page.items.map(notificationRowFields),
     more: { visible: !!page.nextCursor && !loading, busy: loadingMore },
     has: { search: true, type: true, since: true, until: true }
   };
@@ -619,7 +627,7 @@ const NotificationsHistory = ({ account, hasAccountWorkspace, canReadAccount }: 
         page="notifications"
         scope={{ notificationsPage }}
         parts={{ 'notifications-search': searchInput, 'notifications-type': typeSelect, 'notifications-since': sinceInput, 'notifications-until': untilInput }}
-        keyedParts={{ 'notifications-row': renderRow }}
+        keyedParts={{ 'notifications-row': renderRow, 'notifications-row-body': renderRowBody }}
         handlers={{
           'notifications.category': ({ input }) => {
             const category = input.category;
@@ -632,6 +640,10 @@ const NotificationsHistory = ({ account, hasAccountWorkspace, canReadAccount }: 
           },
           'notifications.retry': retry,
           'notifications.more': () => void loadMore(),
+          'notifications.open': ({ input }) => {
+            const item = page.items.find((row) => row.id === input.id);
+            if (item) handleRowClick(item);
+          },
           'notifications.settings': () => navigate('/settings'),
           'notifications.login': () => navigate('/login')
         }}

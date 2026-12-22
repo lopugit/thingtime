@@ -14,7 +14,7 @@ import { thingtimeNotificationsPageComponent } from './notificationsPageComponen
 // (Notifications/NotificationsPage.tsx) outside its native parts: pick a
 // category, Unread only, reset the filters, mark all read, retry, load older,
 // open Settings, and log in.
-const NATIVE_COMMANDS = ['notifications.category', 'notifications.unread', 'notifications.reset', 'notifications.read-all', 'notifications.retry', 'notifications.more', 'notifications.settings', 'notifications.login'];
+const NATIVE_COMMANDS = ['notifications.category', 'notifications.unread', 'notifications.reset', 'notifications.read-all', 'notifications.retry', 'notifications.more', 'notifications.open', 'notifications.settings', 'notifications.login'];
 
 const root = thingtimeNotificationsPageComponent.render as Record<string, any>;
 
@@ -99,6 +99,34 @@ test('Notifications page: every native part is a slot, shown only when it has co
 	// One row slot per notification, keyed by its id.
 	assert.ok(json.includes('"ttEach":{"arg":"shell.notificationsPage.rows","keyField":"id"'));
 	assert.ok(json.includes('"data-user-shell-key":"{item.id}"'));
+});
+
+test('Notifications page: each notification is a row template that draws every field as its own block', () => {
+	const each = (() => {
+		let found: any = null;
+		walk(root, (node) => {
+			if (node.ttEach?.arg === 'shell.notificationsPage.rows') found = node.ttEach;
+		});
+		return found;
+	})();
+	assert.ok(each, 'no row template');
+	assert.equal(each.keyField, 'id');
+	// The row is one button that opens (and marks read) its own notification.
+	assert.equal(each.node.tag, 'button');
+	assert.deepEqual(each.node.ttActionInputs, { op: 'command', name: 'notifications.open', id: '{item.id}' });
+	assert.equal(each.node.props['aria-label'], '{item.label}');
+	// Every field the page fills is drawn (createdAt only dates the native <time>).
+	const json = JSON.stringify(each.node);
+	for (const field of Object.keys(EXAMPLE_SHELL_NOTIFICATIONS_PAGE.rows[0])) {
+		if (field === 'createdAt') continue;
+		assert.ok(json.includes(`{item.${field}}`) || json.includes(`"arg":"item.${field}"`), `${field} is not drawn`);
+	}
+	// Only a rich-text body stays native, keyed by the row.
+	assert.ok(json.includes('"data-user-shell-slot":"notifications-row-body","data-user-shell-key":"{item.id}"'));
+	// The editor example shows both avatars, a detail line, a rich body and the picture.
+	const [person, lopu] = EXAMPLE_SHELL_NOTIFICATIONS_PAGE.rows;
+	assert.ok(person.initial && person.detail && person.unread && !person.system);
+	assert.ok(lopu.system && lopu.rich && lopu.image);
 });
 
 // States the example leaves off so the editor shows each control's usual look.
