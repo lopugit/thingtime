@@ -49,7 +49,7 @@ export function PostThingMenu({ post, mediaThing, isOwner, canModerate, canRepor
     ...(handlers.design ? [{ id: 'design', command: 'design', label: 'Appearance…', icon: '🎨' }] : [])
   ] });
   // Every viewer: this card only, until it is unmounted.
-  if (handlers.designView) extensions.push({ id: 'design-view', actions: [{ id: 'design-view', command: 'design-view', label: handlers.designView.shown ? 'Show standard card' : 'Show the design', icon: '🪟' }] });
+  if (handlers.designView) extensions.push({ id: 'design-view', actions: [{ id: 'design-view', command: 'design-view', label: handlers.designView.shown ? 'Show standard card' : 'Show the design', icon: '🃏' }] });
   const files = archive ? buildArchiveMenuSection({ fileCount: archive.fileCount, noun: archive.noun }) : null;
   if (files) extensions.push(files);
   const privacy: ThingContextSection = { id: 'privacy', label: 'Privacy', actions: (Object.keys(CIRCLE_META) as PostVisibility[]).map(value => ({
