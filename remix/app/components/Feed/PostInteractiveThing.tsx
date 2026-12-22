@@ -1,4 +1,4 @@
-import { dailyMetric, embeddedApp, type Standing } from '../Builder/appParticipation';
+import { dailyMetric, embeddedApp, type publicBoard } from '../Builder/appParticipation';
 import { Participation } from '../Builder/Participation';
 import { ComponentInstanceIdentity } from '../Builder/componentInstanceIdentity';
 import { useDataPlane } from '~/hooks/useDataPlane';
@@ -24,7 +24,7 @@ function LinkedComponent({ thing }: { thing: ThingsThing }) {
 function EmbeddedApp({ thing, definition }: { thing: ThingsThing; definition: Record<string, unknown> }) {
   const metric = dailyMetric(thing.crystal.metadata?.dailyMetric);
   const { argValues } = useComponentArgValues(definition, null);
-  const [rows, display] = React.useState<Standing[]>();
+  const [board, display] = React.useState<Partial<ReturnType<typeof publicBoard>>>();
   const gesture = React.useRef(false);
   const { confirm, dialog } = useActionRunConfirm({ enabled: true });
   return <ComponentInstanceIdentity.Provider value={thing.id}>
@@ -32,9 +32,10 @@ function EmbeddedApp({ thing, definition }: { thing: ThingsThing; definition: Re
       if (event.isTrusted && (event.target as Element).closest?.('button[data-tt-action="$ui"]')) gesture.current = true;
     }}>
       <LiveTemplate render={definition.render} interactive confirm={confirm}
-        scope={{ ...argValues, publicResults: rows }}
+        scope={{ ...argValues, ...board }}
         localPanel={metric?.panelKey}
         localFooter={metric ? (values, close) => <Participation
+          createdAt={thing.createdAt} requested={metric.dayKey ? values[metric.dayKey] : undefined}
           open={!metric.panelKey || values[metric.panelKey] === true} light={!!metric.lightKey && values[metric.lightKey] === true} close={close} app={thing.id} metric={metric} gesture={gesture}
           finished={values[metric.completed] === true} value={values[metric.value]} display={display} /> : undefined} />
     </Box>
