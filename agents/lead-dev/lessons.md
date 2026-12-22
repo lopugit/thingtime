@@ -1,0 +1,23 @@
+# Lead Engineer lessons
+
+Newest first. Each line is something that went wrong or cost time.
+
+## 22 December 2026: the first train (#1755, 16 pull requests)
+
+- A merge can fail without a conflict, for example when the index is busy.
+  After each merge, check that the pull request's head is an ancestor of
+  `HEAD`. One pull request was lost without notice until this check existed.
+- Read large pull requests before including them. Green checks did not show
+  that two Builder changes could lose or rewrite a user's Component content.
+- Merges leave half-copied Graphify snapshots. Before pushing, reset
+  `graphify-out/snapshots/v1` to the base branch's tree. When the local
+  rebuild queue is long, let the "Lopu keeps Graphify current" workflow
+  rebuild the snapshot. It pushes one commit, so pull before pushing again.
+- `taskpolicy -c utility` starves checks on a loaded Mac. Run them at normal
+  priority, one suite at a time, with `--test-concurrency=4`.
+- The GraphQL pull request list with check rollups returns HTTP 502 on this
+  repository. Ask for one pull request at a time through REST, in parallel.
+- Never set `rerere.enabled`. It creates a cache that every worktree shares.
+- `DECISIONS.md` and `TESTING.md` conflicted on nearly every merge, so
+  `.gitattributes` now merges them with `union`, like the changelog. Union
+  keeps both versions of a line that both sides edited: read the result.
