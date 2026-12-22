@@ -21,10 +21,6 @@ interface ReorderableListProps {
 	items: ReorderableEntry[];
 	onReorder: (ids: string[]) => void;
 	disabled?: boolean;
-	// When enabled, a drag can only start from an element marked with
-	// data-reorder-handle. Existing drawer lists deliberately keep their
-	// click-and-hold-anywhere behaviour.
-	handleOnly?: boolean;
 	// restrict where a drag may start (e.g. a dedicated handle) so a list of
 	// composite entries can nest other ReorderableLists without both arming
 	// from the same pointerdown
@@ -44,23 +40,10 @@ export interface ReorderDrag {
 	order: string[];
 }
 
-/** One press on a row: armed once the hold completes, measured at that moment. */
-export interface ReorderSession {
-	id: string;
-	pointerId: number;
-	startX: number;
-	startY: number;
-	startIds: string[];
-	armed: boolean;
-	lastDelta: number;
-	rects?: ReorderRects;
-	gap?: number;
-	order?: string[];
-	holdTimer?: ReturnType<typeof setTimeout>;
-	onPointerMove?: (event: PointerEvent) => void;
-	onPointerUp?: (event: PointerEvent) => void;
-	onPointerCancel?: () => void;
-}
+export const ReorderableList = (props: ReorderableListProps) => {
+	const { items, onReorder, disabled, shouldStartDrag } = props;
+	const shouldStartDragRef = React.useRef(shouldStartDrag);
+	shouldStartDragRef.current = shouldStartDrag;
 
 /** The order while the held row sits `delta` px from where it started. */
 export const reorderedIds = (startIds: string[], rects: ReorderRects, activeId: string, delta: number): string[] => {
@@ -232,11 +215,11 @@ export const useHoldReorder = (options: {
 				return false;
 			}
 
-			if (canStart && !canStart(event)) {
-				return false;
+			if (shouldStartDragRef.current && !shouldStartDragRef.current(event)) {
+				return;
 			}
 
-			const session: ReorderSession = {
+			const session: any = {
 				id,
 				pointerId: event.pointerId,
 				startX: event.clientX,
