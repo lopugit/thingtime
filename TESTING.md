@@ -17139,7 +17139,14 @@ separate from deterministic discovery/lease tests.
   temporary search results must not survive reload in Things or localStorage.
 - Optimize two or more known points; compare displayed order, line, distance
   and duration with the provider response. Non-roundtrip keeps endpoints fixed.
-  Mapbox v1 exceeds its provider limit at 13 stops and must explain that limit.
+  Two to 12 plain stops report `solver: 'mapbox-optimization-v1'`; a 13th stop
+  or any constraint reports `thingtime-route-order` with a schedule.
+- [ ] Order a constrained route (`test:maps` covers the solver): add a priority,
+  service and buffer minutes, an arrival window and a before/after rule. Check
+  the rule holds, early arrivals wait, an impossible window appears in
+  `violations`, and a rule loop returns 400 naming its stops. Repeat with
+  `costSource:'straight'` and confirm no Mapbox request is made. With more
+  than 25 different addresses, check the drawn line has no gaps.
 - Open the saved page at desktop/mobile widths, scroll fully, open all controls,
   and individually edit nested labels, inputs, buttons, row fields and map props.
   After expanding source-backed Components into editable blocks and saving,
