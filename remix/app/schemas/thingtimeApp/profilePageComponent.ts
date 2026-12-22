@@ -18,7 +18,7 @@
 //     parts have something to show);
 //   • each control sends a shell command (`$ui` op `command`);
 //   • the native parts are slots (`data-user-shell-slot`): the banner, the
-//     picture, the bio, the relationship counts, the activity heatmap, the
+//     picture, the badges, the bio, the relationship counts, the activity heatmap, the
 //     search filters, the composer and the posts. A slot's own children show
 //     only on the Builder canvas, where nothing fills it.
 //
@@ -126,7 +126,10 @@ const HEADER_RULES: Rule[] = [
 	{ selector: '.ttp-top-actions', declarations: { display: 'flex', 'flex-wrap': 'wrap', 'justify-content': 'flex-end', gap: '8px', 'padding-top': '12px', 'margin-left': 'auto' } },
 
 	{ selector: '.ttp-info', declarations: { 'padding-top': '12px', 'white-space': 'normal' } },
-	{ selector: '.ttp-name', declarations: { margin: '0', 'font-family': HEADING, 'font-size': '24px', 'font-weight': '800', 'line-height': '1.2', 'letter-spacing': '-0.02em', color: INK, 'overflow-wrap': 'anywhere' } },
+	// The name gives way to the badges beside it first (Badges/UserBadges.tsx NameWithSlot).
+	{ selector: '.ttp-name-row', declarations: { display: 'flex', 'align-items': 'center', 'column-gap': '6px', 'min-width': '0' } },
+	{ selector: '.ttp-badges', declarations: { 'min-width': '0' } },
+	{ selector: '.ttp-name', declarations: { margin: '0', 'min-width': '3ch', flex: '0 1000000 auto', 'font-family': HEADING, 'font-size': '24px', 'font-weight': '800', 'line-height': '1.2', 'letter-spacing': '-0.02em', color: INK, 'overflow-wrap': 'anywhere' } },
 	{ selector: '.ttp-small', declarations: { margin: '0', 'font-size': '14px' } },
 	{ selector: '.ttp-handle', declarations: { margin: '2px 0 0', 'font-size': '15px', color: MUTED, 'overflow-wrap': 'anywhere' } },
 	{ selector: '.ttp-muted', declarations: { color: MUTED } },
@@ -215,7 +218,7 @@ const ownActions = (): Node =>
 
 const info = (): Node =>
 	el('div', { className: 'ttp-info ttp-inset' }, [
-		el('h1', { className: 'ttp-name' }, ['{shell.profile.name}']),
+		el('div', { className: 'ttp-name-row' }, [el('h1', { className: 'ttp-name' }, ['{shell.profile.name}']), slot('badges', 'profile-badges', 'ttp-badges', [])]),
 		el('p', { className: 'ttp-handle' }, ['{shell.profile.identity}']),
 		when('shell.profile.email.visible', el('p', { className: 'ttp-small ttp-text ttp-email' }, ['{shell.profile.email.text}'])),
 		slot('bio', 'profile-bio', 'ttp-bio ttp-bio-text', ['A few words about this person.'], 'p'),
@@ -250,7 +253,7 @@ export const thingtimeProfileStatusComponent: ShellComponentDef = {
 export const thingtimeProfileHeaderComponent = section(
 	'profile-header',
 	'Profile: header',
-	'The top of a profile: the banner, the picture, the name, the bio, the counts and the actions.',
+	'The top of a profile: the banner, the picture, the name, the badges, the bio, the counts and the actions.',
 	HEADER_RULES,
 	'ttp-header',
 	[
