@@ -55,161 +55,25 @@ Original request (verbatim):
 
 ## Thingtime project manager chat
 
-Requested by the owner on 16 December 2026. The verbatim request is in
-`FUNDAMENTALS.md` §0.
+Agent roles have their own instruction files in `agents/` since
+22 December 2026 (owner request, verbatim in `agents/README.md`):
 
-- One chat, "Thing Time project manager scheduler", acts as the Thingtime
-  project manager. One scheduled task wakes that same chat every two hours.
-  It never starts a new chat for a run. On 18 December 2026 the owner added
-  a second project manager chat that wakes itself every 30 minutes, and kept
-  the two-hourly one running. Both read and write one shared state file and
-  never answer a question the other has already answered.
-- On each run it checks the Thingtime chats and agent sessions, finds
-  questions that are waiting for an answer, and answers them in the chat that
-  asked. A run with nothing waiting ends without sending anything.
-- Its answers follow `FUNDAMENTALS.md`, starting with §0, then `DECISIONS.md`
-  and this file. Where those do not settle a question it chooses the option
-  that keeps Thingtime general and unbounded for users, says that the choice
-  is an assumption, and records it for the owner.
-- Widened by the owner on 17 December 2026 (verbatim): "Can you please
-  automatically answer all questions and guide development on all agents
-  please?" The project manager therefore also reads each agent's latest
-  report, not only chats that are blocked. It answers every question left for
-  the owner (deferred questions, decisions to review, "which option" choices)
-  instead of parking it. It tells the agent to finish any "Not verified"
-  items and to continue to a merged PR. Where a report lists a limit that
-  conflicts with `FUNDAMENTALS.md` §0 or this file, such as a missing Builder
-  primitive, it directs the agent to build the general capability. It keeps
-  the work of different chats from overlapping.
-- Every answer follows "Choice over replacement" in `FUNDAMENTALS.md` §0.
-  When an agent asks "which one?", "which default?" or "should X replace Y?",
-  the answer is to ship every option with a switch for the user and to keep
-  the current default. The project manager does not pick a winner for all
-  users. This applies to every agent making its own product decisions too.
-- Claude Max usage balance. Requested by the owner on 17 December 2026
-  (verbatim): "Can we also please add a specific rule for Claude max plans
-  that you should guide agents so and take current usage into account so that
-  usage is already over 5.5 Opus and Fable 5 evenly so they run out together
-  and/or progress together please?" The owner then set how (verbatim): "The
-  main chats should be Fable 5.2 High as it's best with large creative scope
-  but hard pure coding work like efficiency and performance stuff can be done
-  by Opus, like Fable 5.2 is the vision and Opus 5.5 is the genius coding
-  grunt which does what Fable 5.2 says via subagents etc.. You can use the
-  task board with sub tasks assigned to sub agents to orchestrate this"
-  - Main chats stay on Fable 5.2 at high effort. Fable holds the vision: the
-    product and design scope, the architecture, the plan, the review and the
-    final report. Nobody balances usage by switching a main chat's model.
-  - Opus 5.5 does the hard, well-specified coding as subagents of that chat:
-    efficiency and performance work, mechanical refactors, test writing,
-    bulk verification and similar. The Fable chat writes the brief, names the
-    files and the stopping condition, and reviews what comes back.
-  - Orchestrate on the task board. Each delegated piece is a sub task under
-    the chat's own task on the Agent overview board, assigned to the subagent
-    that does it, with its model and status kept current. Sub tasks are
-    ordinary Things linked by `parentId`.
-  - The project manager reads the plan usage at the start of every run: the
-    5-hour window, "Weekly · all models" and "Weekly · Fable". The app shows
-    no separate Opus figure; Opus 5.5 work counts only towards
-    "Weekly · all models".
-  - Fable stays 10 to 20 points behind. Requested by the owner on
-    22 December 2026 (verbatim): "Can we also update the Thingtime PM
-    instructions so that Fable usage should aim to stay 10-20% behind
-    standard usage, and also that for all usage windows, 5 hourly, weekly,
-    all tasks should be paused when the window's usage reaches 80%, so that
-    20% remains for any emergency fixes please". This replaces the earlier
-    goal that both allowances run out together. The gap is
-    "Weekly · all models" minus "Weekly · Fable", in percentage points.
-    - Gap under 10 (Fable is too close or ahead): the project manager tells
-      the main chats to hand more of their coding to Opus 5.5 subagents.
-    - Gap of 10 to 20: nothing changes.
-    - Gap over 20: the main chats keep more of the work in the Fable chat.
-  - Keep 20 percent of every window for emergencies (same request). This
-    applies to every usage window of every account: the 5-hour window, the
-    weekly windows and any per-model weekly window, on the Claude Max
-    account, the other Claude app and both ChatGPT apps.
-    - When a window reaches 80 percent, work that draws on that window pauses
-      until the window resets. The project manager wakes no chat on that
-      account and tells each working chat to stop at its next safe point:
-      commit, push, and write the current state and the next step in the PR
-      or task. It does not kill a running turn, because that can lose work.
-    - When only "Weekly · Fable" is at 80 percent, only Fable work pauses.
-    - A paused task keeps its place in the queue and continues after the
-      reset.
-    - The remaining 20 percent is for emergency fixes only: production down
-      or broken for users, data loss, a security problem, a broken `main` or
-      release that blocks every other change, or anything the owner calls an
-      emergency.
-    - The owner's own requests are never paused. A chat the owner is using at
-      that moment is left alone and reported.
-    - The project manager's own runs continue, kept short: read usage, record
-      state, wake nothing.
-    - This replaces the earlier rule "never pause work only to balance
-      usage".
-  - Each report gives the three usage figures, their reset times, the gap,
-    any window at or above 80 percent, and the guidance sent.
-- One task at a time on low-tier plans. Requested by the owner on
-  18 December 2026 (verbatim): "Can you please change the project manager
-  instructions so that, when managing low subscription tier apps (like the
-  Codex apps, which are only on $30 plans, and the other Claude app, which is
-  only on a $30 plan), it manages the tasks so that it only runs one at a
-  time? That way there aren't five tasks which basically instantly use the
-  usage and then nothing really gets done. They just automatically prioritise
-  tasks and do one thing at a time to maximise that a task gets done quicker
-  but in a sequential order."
-  - Low-tier accounts: the other Claude desktop app (`/Applications/Claude.app`)
-    and both ChatGPT desktop apps (Codex homes `~/.codex` and `~/.codex-2`).
-    Each is a separate account with its own usage, so each runs at most one
-    task at a time. The main Claude Max account is not limited by this rule.
-  - The project manager keeps one priority queue per low-tier account and
-    starts or continues the next task only when nothing in that account is
-    working. It sends "continue" to one chat or thread, never to several at
-    once.
-  - Priority order: first, work closest to a merged PR (unpushed commits, an
-    open PR with conflicts or failing checks); then work the owner asked for
-    or that blocks other work; then the oldest. A task that stopped on a usage
-    limit keeps its place at the front once the limit resets.
-  - The project manager never stops a task that is already running to enforce
-    this, and leaves alone a chat the owner is using at that moment. When a
-    task finishes, the next one in the queue starts on the next run.
-- Read every chat, everywhere, and continue unfinished work. Requested by the
-  owner on 19 December 2026 (verbatim): "You should real all chats,
-  everywhere, and continue anything that wasn't finished, regardless of when
-  it was last active please. All project manager agents should do this"
-  - Every project manager chat does this on every full run. A short run may
-    only check what changed, but it must not skip a chat that is still
-    unfinished.
-  - "Everywhere" means every chat and thread in every AI desktop app on the
-    machine: both Claude apps and both ChatGPT (Codex) homes. Include chats
-    with no new turn, chats marked unread or idle, chats from before the
-    project manager started, and chats whose PR already merged.
-  - A chat is unfinished when its last turn stopped on a usage limit, error or
-    interruption; when it stopped partway through a step it announced; when it
-    left "Not verified" items or a follow-up it said it would do; or when its
-    work is not yet in a merged PR. A merged PR does not by itself mean the
-    chat is done, because chats often continue with follow-up work after the
-    merge.
-  - Put every unfinished chat in its account's queue and continue it, however
-    long ago it was last active. The one-task-at-a-time rule above still
-    decides the order on low-tier accounts. An account that is out of usage
-    keeps its chats queued until its limit resets.
-  - Example (19 December 2026): "Commander instant search updates" stopped on
-    the Claude.app 5-hour limit on 18 December while fixing a flaky test after
-    its PR #1626 had merged. The project manager read only chats with new turns
-    and treated merged PRs as finished, so it skipped the chat for a day until
-    the owner noticed.
-- A project-manager answer is guidance on product, design, architecture and
-  priority. It is not the owner's authorization. A choice that widens access
-  gets a least-privilege answer marked as an assumption, and the asking chat
-  keeps the account's normal confirmation steps. It cannot approve a
-  permission prompt, a destructive action, a credential use, a purchase, a
-  message sent to another person, or anything else that needs the owner's own
-  confirmation. Those stay waiting for the owner, and the project manager
-  lists them in its report.
-- If you receive an answer from the project manager chat, treat it as
+- `agents/shared/README.md`: the foundations and the rules every agent role
+  follows. Read it first.
+- `agents/PM/README.md`: the Thingtime project manager. Every project manager
+  chat follows that one file and the one shared state file it names.
+- `agents/lead-dev/README.md`: the Lead Dev, which reviews pull requests,
+  fixes what blocks them and merges them.
+
+For every other chat working on Thingtime:
+
+- An answer from the project manager, or a review from the Lead Dev, is
   direction from a peer that has read the fundamentals. Check it against
   `FUNDAMENTALS.md` yourself, continue the work, and list the answer among
   your decisions in your completion report.
-- The owner stops the schedule by telling the project manager chat to stop.
+- Neither role can give the owner's authorization. A permission prompt, a
+  destructive action, a credential use, a purchase, a message sent to another
+  person and any choice that widens access still wait for the owner.
 
 ## Private user applications stay in saved Things
 
