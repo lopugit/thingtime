@@ -323,7 +323,14 @@ async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[]
 	const costs = road ? await roadCosts(places, profile, key, transport, guard, signal) : straightCosts(places, profile, guard);
 	if (road) guard.resume();
 	const problem = { ...costs, ...options, stops: routeStops, roundtrip };
-	const order = orderRoute(problem, { guard });
+	// The search sees the stops by ID, not in request order, so sending its answer back finds the same answer.
+	const last = stops.length - 1;
+	const pinned = (index: number) => index === 0 && options.fixedStart ? -1 : index === last && options.fixedEnd ? 1 : 0;
+	const listed = stops.map((_, index) => index).sort((a, b) => pinned(a) - pinned(b) || (stops[a].id < stops[b].id ? -1 : 1));
+	const inputOrder = new Array<number>(stops.length);
+	listed.forEach((index, at) => { inputOrder[index] = at; });
+	const searched = { ...problem, stops: listed.map(index => routeStops[index]), rules: options.rules.map(([before, after]): [number, number] => [inputOrder[before], inputOrder[after]]) };
+	const order = orderRoute(searched, { guard, inputOrder }).map(at => listed[at]);
 	const { visits, returnLeg, finish } = scheduleRoute(problem, order);
 	const path = order.map(index => stops[index].coordinates);
 	if (roundtrip) path.push(path[0]);

@@ -17,6 +17,9 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   `country` (one two-letter code or a list) and `proximity` (`{lat,lng}`), for
   single and batch lookups. Without them nothing changes. See `docs/maps.md`.
   **Claude (AI)**
+- 2026-12-23: **Optimising an already good route no longer shuffles it.**
+  Results are stable for ties: stops at one address keep their input order, and
+  optimising the returned order again gives the same order. **Claude (AI)**
 - 2026-12-23: **A huge route can no longer hold the map server.** `optimize`
   answers 503 when pricing or first placing the stops takes longer than the
   shared five-second hold time, including when all stops share one address.

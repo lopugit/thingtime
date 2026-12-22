@@ -145,6 +145,11 @@ limit, but returns 503 if it would hold the shared server for more than five
 seconds or use up its memory. Otherwise every stop is placed. The same request
 and travel times give the same order unless a slow server reaches that budget.
 
+Results are stable for ties. An input order that is already as good comes back
+unchanged, so optimising `orderedStopIds` again returns the same order. Stops
+at identical coordinates keep their input order unless a rule, a priority, a
+fixed end, a window or extra waiting makes another order better.
+
 `straight` uses great-circle distance × 1.3 at 40 km/h driving, 30 km/h
 driving-traffic, 4.8 km/h walking or 15 km/h cycling. It calls no provider and
 needs no `vaultId`; its line joins the stops directly. A `road` failure is

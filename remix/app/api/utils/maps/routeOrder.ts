@@ -93,8 +93,11 @@ export function scheduleRoute(problem: RouteProblem, order: number[]): RouteSche
 	return { visits, returnLeg, finish: clock + returnLeg.travel };
 }
 
-/** Assumes findRouteConflict() returned null. Returns stop indexes in visiting order. */
-export function orderRoute(problem: RouteProblem, { budgetMs = ROUTE_ORDER_BUDGET_MS, now = Date.now, guard }: { budgetMs?: number; now?: () => number; guard?: WorkGuard } = {}): number[] {
+/**
+ * Assumes findRouteConflict() returned null. Returns stop indexes in visiting order.
+ * `inputOrder` is the order the caller already has: it wins every tie. It defaults to 0..n-1.
+ */
+export function orderRoute(problem: RouteProblem, { budgetMs = ROUTE_ORDER_BUDGET_MS, now = Date.now, guard, inputOrder = problem.stops.map((_, index) => index) }: { budgetMs?: number; now?: () => number; guard?: WorkGuard; inputOrder?: number[] } = {}): number[] {
 	const { seconds, stops, rules, fixedStart, fixedEnd, roundtrip, departAt } = problem;
 	const n = stops.length;
 	const strict = problem.priorityMode === 'strict';
@@ -328,5 +331,37 @@ export function orderRoute(problem: RouteProblem, { budgetMs = ROUTE_ORDER_BUDGE
 		improve();
 		if (keepBest()) stale = 0;
 	}
-	return best;
+
+	const noWorse = (cost: number, than: number) => cost <= than + Math.max(EPSILON, than * 1e-9);
+	const rank = new Int32Array(n);
+	inputOrder.forEach((index, at) => { rank[index] = at; });
+	if (rules.every(([first, second]) => rank[first] < rank[second]) && inputOrder.every((index, at) => at <= low || at > high || tier[inputOrder[at - 1]] <= tier[index])) {
+		load(inputOrder);
+		if (noWorse(total, bestTotal)) return inputOrder.slice();
+	}
+
+	/** Visits k-1 and k share an address: can they trade places at no cost and without lateness? */
+	const canSettle = (k: number) => {
+		const first = route[k - 1];
+		const second = route[k];
+		if (location[first] !== location[second] || rank[first] < rank[second] || tier[first] !== tier[second] || after[first].includes(second)) return false;
+		const clock = k > 1 ? leave[k - 2] + leg(route[k - 2], first) : departAt;
+		const firstDone = Math.max(clock, opens[first]) + service[first];
+		const secondDone = Math.max(clock, opens[second]) + service[second];
+		// Leaving no later also means nothing after this pair gets worse.
+		return noWorse(Math.max(secondDone, opens[first]) + service[first], Math.max(firstDone, opens[second]) + service[second])
+			&& noWorse(Math.max(0, secondDone - closes[first]), Math.max(0, clock - closes[first]))
+			&& noWorse(extraAt(second, clock) + extraAt(first, secondDone), extraAt(first, clock) + extraAt(second, firstDone));
+	};
+	load(best);
+	// Every swap removes one inversion of the input order, so this ends.
+	for (let moved = true; moved;) {
+		moved = false;
+		for (let k = low + 1; k <= high; k++) {
+			let at = k;
+			for (; at > low && canSettle(at); at--) { guard?.step(); [route[at - 1], route[at]] = [route[at], route[at - 1]]; }
+			if (at < k) { moved = true; measure(); }
+		}
+	}
+	return route;
 }

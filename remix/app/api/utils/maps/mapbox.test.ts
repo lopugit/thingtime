@@ -315,3 +315,28 @@ test('route solver provider failures keep the provider error shape and never swi
 	await assert.rejects(mapboxOptimize('owner-1', { vaultId: 'vault-1', stops: line(100) }, (async () => { calls++; controller.abort(); throw new Error('aborted'); }) as typeof fetch, reveal, controller.signal), (error: any) => error.status === 499);
 	assert.ok(calls <= 6);
 });
+
+test('ties keep the input order, and optimising the answer again returns the same answer', async () => {
+	// 51 stops, IDs in no useful order: every third address holds a cluster of units.
+	const street = Array.from({ length: 51 }, (_, index) => ({ id: `s${index * 37 % 51}`, coordinates: [index < 20 ? 20 : index < 30 ? 7 : index, index % 4 && index >= 30 ? 1 : 0], serviceMinutes: 5 }));
+	const cluster = street.slice(3, 9).map(stop => stop.id);
+	const solve = (stops: any[], more: object) => mapboxOptimize('owner-1', { costSource: 'straight', fixedStart: false, fixedEnd: false, ...more, stops }) as Promise<any>;
+	const again = (ids: string[]) => ids.map(id => street.find(stop => stop.id === id)!);
+	for (const roundtrip of [true, false]) for (const fixedStart of [true, false]) for (const rules of [[], [{ before: cluster[4], after: cluster[1] }]]) {
+		const options = { roundtrip, fixedStart, rules };
+		const first = await solve(street, options);
+		const ids: string[] = first.orderedStopIds;
+		for (const { before, after } of rules) assert.ok(ids.indexOf(before) < ids.indexOf(after));
+		const place = (id: string) => again([id])[0].coordinates.join();
+		const input = (id: string) => street.findIndex(stop => stop.id === id);
+		for (let k = 1; k < ids.length; k++) {
+			if (place(ids[k - 1]) !== place(ids[k]) || input(ids[k - 1]) < input(ids[k])) continue;
+			assert.ok(rules.some(rule => rule.before === ids[k - 1] && rule.after === ids[k]), `${ids[k - 1]} before ${ids[k]}`);
+		}
+		assert.deepEqual(first.schedule.map((visit: any) => visit.id), ids);
+		assert.deepEqual(first.legs.map((leg: any) => leg.from), roundtrip ? ids : ids.slice(0, -1));
+		const second = await solve(again(ids), options);
+		assert.deepEqual(second.orderedStopIds, ids);
+		assert.deepEqual(second.schedule, first.schedule);
+	}
+});

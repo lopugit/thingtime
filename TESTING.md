@@ -17535,6 +17535,9 @@ separate from deterministic discovery/lease tests.
 - [ ] A stop list too large to price or place within the server hold time
   answers 503 `{ok:false,error}`, including when every stop shares one address
   (`test:maps`). There is no maximum number of stops.
+- [ ] Optimize more than 12 stops with several at one address, then optimize the
+  returned order again: the second reply has the same order, and the stops at
+  one address keep their input order.
 - Open the saved page at desktop/mobile widths, scroll fully, open all controls,
   and individually edit nested labels, inputs, buttons, row fields and map props.
   After expanding source-backed Components into editable blocks and saving,
