@@ -569,6 +569,12 @@ and the appearance settings.
     `shellContext.tsx` and commands in `shellCommands.ts`. A slot repeated by
     `ttEach` carries `data-user-shell-key`; the host fills each instance from
     `keyedParts[name](key)`.
+  - **Clicks inside a native part.** `ShellPageHost` draws parts through
+    portals, so React bubbles their clicks through the host, not through the
+    blocks around the slot. A plain click inside a part (text, a picture)
+    reaches the Builder control the slot sits in (`shellPartClicks.ts`); a
+    link, button or field inside the part keeps its own click. This is what
+    lets a row template keep a native body and still open on any click.
   - **Dark buttons.** An ink-filled block's `:hover` and `:active` use
     `--tt-text` (85% and 75%), matching Chakra's merged solid hover on native
     buttons. `schemas/thingtimeApp/darkButtonHover.test.ts` checks every
@@ -709,15 +715,53 @@ and the appearance settings.
   chat details) stay outside the host, so they open the same in both layouts.
   - **Data.** `shell.messages.*` (`ShellMessagesScope`): `mode` (`slack` for
     Spaces, `messenger` for Chats), `show` (`list`, `conversation`: a phone
-    shows one at a time), `empty` (`visible`, `icon`, `text`) and
-    `has.<part>`. The editor shows `EXAMPLE_SHELL_MESSAGES`, which turns every
-    part on.
+    shows one at a time; `chats` or `spaces` picks the list), `empty`
+    (`visible`, `icon`, `text`), `chats` (`requests`, `rows` as `ShellChatRow`
+    from `Messenger/chatRowFields.ts`, `empty`), `spaces` (`communities`,
+    `community`, `sections` with their `channels`, `empty`, `dms`, from
+    `Messenger/spaceRowFields.ts`) and `has.<part>` (`has.list` is the legacy
+    whole list). The editor shows `EXAMPLE_SHELL_MESSAGES`, which turns every
+    part and both lists on and has one row of each kind.
   - **Commands.** `messages.mode {mode}` (the Spaces / Chats switch, with
-    `aria-pressed` on the current one) and `messages.ai` (opens AI apps).
-  - **Slots.** `messages-lopu-toggle`, `messages-list` (the Spaces or Chats
-    sidebar) and `messages-conversation` (the open chat, requests or a Space's
-    overview). The column card, header, switch, ✦ AI button and empty message
-    are editable blocks.
+    `aria-pressed` on the current one), `messages.ai` (opens AI apps),
+    `messages.new-group`, `messages.requests`, `messages.open {id}` (a Chats
+    row, channel or direct message), and in Spaces `messages.community {id}`,
+    `messages.section {id}` (fold), `messages.add-channel`, `messages.new-dm`,
+    `messages.create-community` and `messages.join-community`.
+  - **Slots.** `messages-lopu-toggle`, `messages-search` and
+    `messages-search-results` (the people search; `useInboxSearch` in
+    `Messenger/InboxSidebar.tsx` is shared with the native inbox),
+    `messages-chat-photo` (a person's photo in a Chats row, keyed
+    `<chat id>~1` or `~2`, so it keeps its crop), `messages-spaces-add` (＋),
+    `messages-space-settings` (⚙️), `messages-section-menu` (an admin
+    section's ⋯, keyed by section id) and `messages-conversation` (the open
+    chat, requests or a Space's overview). The three menus are exported from
+    `Messenger/SlackSidebar.tsx`, so both layouts draw the same one.
+    `messages-list` (the whole native list) is a legacy slot in
+    `LEGACY_ROW_SLOT_NAMES`, still filled for pages saved before the row
+    templates.
+    The column card, header, switch, ✦ AI button and empty message are
+    editable blocks.
+  - **Chats rows.** In Chats the list is blocks: the title, New group,
+    Message requests with its count, the empty message, and a keyed `ttEach`
+    over `chats.rows` drawing each conversation as one button
+    (`messages.open`, `aria-current` on the open one) with its avatar (a
+    ChatGPT, Claude or Lopu disc, one person, two overlapping in one grid
+    cell, or an empty disc), name, time, preview, 🔕 and unread dot, each its
+    own block.
+  - **Spaces rows.** In Spaces the list is blocks too: the community switcher
+    (a keyed `ttEach`, `aria-pressed` on the one on show), the community's
+    name, each section (a keyed `ttEach` whose folding title sends
+    `messages.section` and whose channels are a keyed `ttEach` inside it,
+    shown while open), Add channel, the no-communities message with Create
+    and Join, and the direct messages. The fold state lives in
+    `MessengerPage` and the native sidebar reads it too.
+  - **Right-click menus.** A block with `data-user-shell-menu="<name>"`
+    opens the page's native menu (`menus` on `ShellPageHost`) for its
+    `data-user-shell-key`, drawn by `Shell/PointerMenu.tsx`, which the native
+    rows use too. A channel row uses `messages-channel` (Rename channel,
+    from `channelMenuItems`; none for an AI app's channel, so the browser's
+    own menu shows).
   - **Note.** Authored CSS allows only `position: static | relative`, so the
     header is a three-column grid (switch centred, ✦ AI at the right edge).
   - **Parity.** `messagesPageComponent.test.ts` checks the rules, commands and
@@ -735,20 +779,28 @@ and the appearance settings.
     `shell.notifications` is the bell's own state): `signedIn`, `categories`
     (`id`, `label`, `title`, `active`), `allCategories`, `unreadOnly`,
     `filtered`, `summary`, `marking`, `allRead`, `busy`, `dimmed`, `loading`,
-    `error`, `empty` (`visible`, `icon`, `title`, `text`), `rows` (ids),
+    `error`, `empty` (`visible`, `icon`, `title`, `text`), `rows`
+    (`ShellNotificationRow`, from `Notifications/notificationRowFields.ts`),
     `more` (`visible`, `busy`) and `has.<part>`. The editor shows
     `EXAMPLE_SHELL_NOTIFICATIONS_PAGE`.
   - **Commands.** `notifications.category {category}` (All or a category
     chip), `notifications.unread`, `notifications.reset` (Reset filters and
     Clear filters), `notifications.read-all`, `notifications.retry`,
-    `notifications.more` (Load older), `notifications.settings` and
-    `notifications.login`.
+    `notifications.more` (Load older), `notifications.open {id}` (a row),
+    `notifications.settings` and `notifications.login`.
   - **Slots.** `notifications-search`, `notifications-type`,
-    `notifications-since`, `notifications-until`, and `notifications-row`,
-    repeated by a keyed `ttEach` over `rows` (one native `NotificationRow`
-    each). The header, chips, Unread only, the summary, Mark all read, the
-    error, loading and empty messages, Load older, the footnote and the
-    signed-out card are editable blocks.
+    `notifications-since`, `notifications-until`, and the keyed
+    `notifications-row-body` (a rich-text body). The header, chips, Unread
+    only, the summary, Mark all read, the error, loading and empty messages,
+    Load older, the footnote and the signed-out card are editable blocks.
+  - **Row template.** A keyed `ttEach` over `rows` draws each notification:
+    one button (`notifications.open`) holding the avatar (Lopu's ring, a
+    photo or a letter), the type emoji, the headline, the detail line, the
+    test picture, the time, the category and Unread, each its own block.
+    `notificationRowFields` fills both this and the native `NotificationRow`,
+    so the two read the same values. A page saved before the template keeps
+    its whole-row `notifications-row` slot (`LEGACY_ROW_SLOT_NAMES`), which
+    still draws the native row.
   - **Busy buttons.** Like Chakra's `isLoading`, Mark all read and Load older
     keep their label's width and show a spinner over it: the button is an
     inline grid with the hidden label and the spinner in one cell, because
