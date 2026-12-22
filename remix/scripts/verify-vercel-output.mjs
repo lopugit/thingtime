@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { mediaWorkerCsp, draftPreviewCsp, platformRuntimeCsp, authorizeCsp, librarySdkCsp, librarySandboxCsp, designBundlesCsp, mcpLabCsp, mcpLabScriptHash, prodCsp } from './csp.mjs';
 import { findSourceMapAnnotation } from './embed-bundle-source-map.mjs';
 import { verifyClaudeOAuthArtifacts } from './claude-oauth-artifacts.mjs';
-import { isBrowserOnlyRoute } from './app-shell-routing.mjs';
+import { STATIC_ASSET_PATH, isBrowserOnlyRoute } from './app-shell-routing.mjs';
 
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const indexHtml = readFileSync('.vercel/output/static/index.html', 'utf8');
@@ -242,7 +242,8 @@ const socialCardIndex = routes.findIndex((route) => route.src === '^/social-card
 const socialMetaIndex = routes.findIndex(
 	(route) => route.dest === '/__server' && route.src === '^/(?:.*)$'
 );
-const socialRouteIndexes = new Set([rootIndex, socialCardIndex, socialMetaIndex, seoDiscoveryIndex, agentDocsIndex]);
+const staticAssetMissIndex = routes.findIndex((route) => route.src === STATIC_ASSET_PATH);
+const socialRouteIndexes = new Set([rootIndex, socialCardIndex, socialMetaIndex, seoDiscoveryIndex, agentDocsIndex, staticAssetMissIndex]);
 const serverFallbackIndex = routes.findIndex(
 	(route, index) => route.dest === '/__server' && index !== wellKnownDiscoveryIndex && !socialRouteIndexes.has(index)
 );
@@ -303,6 +304,16 @@ if (agentDocsIndex === -1) {
 
 if (agentDocsIndex > filesystemIndex || agentDocsIndex > spaIndex) {
 	throw new Error('Vercel output checks static or SPA fallbacks before the agent-readable docs.');
+}
+
+// A missing script or build asset must get a 404 from Nitro, not a page shell
+// that the browser would parse as the script and might cache as the file.
+const firstShellIndex = Math.min(...[browserShellIndex, socialMetaIndex, spaIndex].filter((index) => index !== -1));
+if (staticAssetMissIndex === -1 || routes[staticAssetMissIndex].headers?.['Cache-Control'] !== 'no-store') {
+	throw new Error('Vercel output does not answer missing scripts and build assets with an uncached 404.');
+}
+if (staticAssetMissIndex < filesystemIndex || staticAssetMissIndex < apiIndex || staticAssetMissIndex > firstShellIndex) {
+	throw new Error('Vercel output orders the missing-asset route outside the filesystem/API and page shell boundaries.');
 }
 
 if (apiIndex > spaIndex) {

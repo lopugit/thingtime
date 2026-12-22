@@ -2,7 +2,7 @@
 // Unit tests cover the documents (app/docs/agentDocs.test.ts); this proves the
 // page shell middleware serves them, answers an unknown section with a real
 // 404 (h3 would otherwise fall through to the raw source template with 200),
-// and puts readable text into /docs/builder pages for clients without
+// answers a missing script or build asset with an uncached 404, and puts readable text into /docs/builder pages for clients without
 // JavaScript. Synthetic runtime only: no database is reachable.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
@@ -53,6 +53,25 @@ if (process.argv[2] !== '--worker') {
 		assert.ok(!body.includes('entry.client'), 'never the raw source template');
 	}
 
+	// A missing chunk after a deploy, or a script only Vercel serves, is a real
+	// uncached 404 from the same middleware, never the shell parsed as script.
+	for (const path of ['/assets/missing-chunk-0a1b2c3d.js', '/assets/missing-0a1b2c3d.css', '/_vercel/insights/script.js', '/missing-entry.mjs', '/assets/index.js.map']) {
+		for (const method of ['GET', 'HEAD']) {
+			const missing = await get(path, { method, headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh) Chrome/131.0', Accept: '*/*' } });
+			assert.equal(missing.status, 404, `${method} ${path} is a 404`);
+			assert.equal(missing.headers.get('cache-control'), 'no-store', `${method} ${path} is not cached`);
+			assert.match(missing.headers.get('content-type') || '', /^text\/plain/, `${method} ${path} is plain text`);
+			const body = await missing.text();
+			assert.ok(!/<!doctype html|entry\.client/i.test(body), `${method} ${path} is not the HTML shell`);
+		}
+	}
+
+	// A page route whose name ends like a file (usernames may contain dots) is
+	// still a page.
+	const dotted = await get('/profile/john.js');
+	assert.equal(dotted.status, 200, '/profile/john.js is a profile page');
+	assert.match(dotted.headers.get('content-type') || '', /^text\/html/);
+
 	const refused = await get('/llms.txt', { method: 'POST', body: '{}' });
 	assert.equal(refused.status, 405);
 
@@ -65,6 +84,6 @@ if (process.argv[2] !== '--worker') {
 
 	const other = await (await get('/docs/api')).text();
 	assert.ok(!other.includes('tt-readable-docs'), 'only Builder docs pages carry the readable block');
-	console.log('PASS: compiled shell serves agent docs, a real 404 for unknown sections and readable /docs/builder HTML; synthetic runtime only.');
+	console.log('PASS: compiled shell serves agent docs, a real 404 for unknown sections and missing assets, and readable /docs/builder HTML; synthetic runtime only.');
 	process.exit(0);
 }
