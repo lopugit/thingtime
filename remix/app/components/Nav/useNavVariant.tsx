@@ -6,12 +6,15 @@ import { INTERFACE_CHOSEN_AT_SETTING_PATH } from './interfaceSync';
 import {
 	INTERFACE_MODE_SETTING_PATH,
 	NAV_VARIANT_SETTING_PATH,
+	PROFILE_LAYOUT_SETTING_PATH,
 	navVariantChoice,
 	normalizeNavVariant,
+	normalizeProfileLayout,
 	readNavVariantCache,
 	resolveNavPreference,
 	writeNavVariantCache,
-	type InterfaceMode
+	type InterfaceMode,
+	type ProfileLayout
 } from './navVariant';
 
 const SAVE = { ignoreUndoRedo: true, namespace: 'nav' } as const;
@@ -52,6 +55,14 @@ export const useNavVariant = () => {
 	const setMode = React.useCallback((value: InterfaceMode) => setVariant(value === 'builder' ? builderVariant : 'classic'), [setVariant, builderVariant]);
 
 	return { variant, setVariant, mode, setMode, builderVariant, loading };
+};
+
+/** Whose layout other people's profiles use; `ready` once the saved choice is known. */
+export const useProfileLayout = () => {
+	const { thingtime, setThingtime, loading } = useThingtime();
+	const stored = thingtime?.settings?.interface?.profileLayout;
+	const setLayout = React.useCallback((value: ProfileLayout) => setThingtime?.(PROFILE_LAYOUT_SETTING_PATH, value, SAVE), [setThingtime]);
+	return { layout: normalizeProfileLayout(stored), setLayout, ready: !loading || typeof stored !== 'undefined' };
 };
 
 // Mounted once under ThingtimeProvider so the first-paint cache follows the

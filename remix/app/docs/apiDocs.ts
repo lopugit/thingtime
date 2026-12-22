@@ -12920,8 +12920,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     id: 'users-profile',
 		// 1.1.0: private hideEmailOnProfile preference for the owner's own profile UI.
 		// 1.3.0: private viewReporting preference; anonymous/none also anonymise past views.
-		contractVersion: '1.3.0',
-		featureVersion: '1.3.0',
+		// 1.4.0: GET profile.customPageId, the owner's saved profile page when the viewer may open it.
+		contractVersion: '1.4.0',
+		featureVersion: '1.4.0',
     group: 'profile',
     title: 'User profile',
     endpoint: '/api/v1/users/profile',
@@ -12930,7 +12931,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'Optional avatarPresentation and bannerPresentation change framing, local CSS declarations and passive HTML image attributes without changing the image source. Send null to reset. A replacement or removal clears stale presentation unless the same request specifies a replacement presentation. For a presentation-only edit/reset, send avatarPresentationSource or bannerPresentationSource equal to the effective URL read by the editor; a different current source returns 409. ' +
 		'GET returns a stripped public projection that never includes email or verification fields, or the ' +
       'birthday, plus wornTheme ({id, name} of the profile owner’s active theme, resolved through the ' +
-      'public share gate — null when unset or private). POST updates the caller display name, bio, ' +
+      'public share gate — null when unset or private). Version 1.4 adds profile.customPageId: the id of the ' +
+      'owner’s saved profile page (pageKey thingtime-profile) when its audience includes the caller, to load with ' +
+      'GET /api/v1/webpages/resolve?id=<customPageId>. It is null when there is no saved page and when the caller may not open it. POST updates the caller display name, bio, ' +
       'avatar, banner, or birthday. Avatar/banner may use either one external http(s) URL or a ready ' +
       'private attachment created for the exact profile slot; managed media remains in the private ' +
       'bucket and is served through a stable same-origin content route. Birthday is YYYY-MM-DD, ' +
@@ -12976,7 +12979,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
         description: 'Public profile returned.',
         body: {
           ok: true,
-          profile: { username: 'rick.deckard', displayName: 'Rick Deckard' },
+          profile: { username: 'rick.deckard', displayName: 'Rick Deckard', customPageId: null },
           postCount: 0,
           wornTheme: { id: 'theme_123', name: 'Neon Noir' }
         }

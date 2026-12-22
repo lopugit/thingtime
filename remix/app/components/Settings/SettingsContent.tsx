@@ -12,7 +12,7 @@ import { useCommentRows } from './CommentSettings';
 import { usePostWidthRows } from './PostWidthSettings';
 import { useLinkPreviewRows } from './LinkPreviewSettings';
 import { NavLogoSettings } from './NavLogoSettings';
-import { useNavStyleRow } from './NavStyleSettings';
+import { useNavStyleRow, useProfileLayoutRows } from './NavStyleSettings';
 import { TierFeatureComparison } from '~/components/Subscriptions/TierFeatureComparison';
 import React from 'react';
 import { Badge, Box, Button, Flex, Input, Progress, Select, Switch, Text, Textarea } from '@chakra-ui/react';
@@ -600,6 +600,7 @@ export const SettingsContent = ({
 	};
 
 	const navStyleRow = useNavStyleRow(onNavigate);
+	const profileLayoutRows = useProfileLayoutRows(tab === 'appearance');
 	const lopuRows = useLopuSettingRows();
 	// Sections whose rows come from their own hooks (settingsRows.ts).
 	const rowSections: Record<string, SettingsRowsSection> = {
@@ -773,6 +774,7 @@ export const SettingsContent = ({
 					)
 				},
 				navStyleRow,
+				...profileLayoutRows,
 				{ id: 'accent', label: 'Accent colour', hint: 'CTAs and highlights', control: <ColorControl value={theme.colors.accent} onChange={(v) => setColor('accent', v)} /> },
 				{
 					id: 'shadows',

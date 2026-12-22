@@ -7,12 +7,14 @@ import { Box } from '@chakra-ui/react';
 
 import { PageActionSurface } from '../Builder/PageActionSurface';
 import { WebpageBlocksRenderer } from '../Builder/WebpageBlocksRenderer';
+import { WebpageRuntimeProvider } from '../Builder/webpageRuntime';
 import { useLopu } from '../Lopu/useLopu';
 import { runShellCommand, type ShellCommandHandlers } from './shellCommands';
 import { COMPONENTS_PAGE_SLOT_NAMES, FEED_PAGE_SLOT_NAMES, LEGACY_ROW_SLOT_NAMES, LOPU_PAGE_SLOT_NAMES, MESSAGES_PAGE_SLOT_NAMES, NOTIFICATIONS_PAGE_SLOT_NAMES, PROFILE_PAGE_SLOT_NAMES, SCHEMAS_PAGE_SLOT_NAMES, SEARCH_PAGE_SLOT_NAMES, ShellCommandContext, ShellPageScopeContext, ShellSlotContext, ShellTrustContext, THING_PAGE_SLOT_NAMES, THINGS_PAGE_SLOT_NAMES, type ShellCommandRunner, type ShellPageScope, type ShellSlots } from './shellContext';
 import { COMPONENTS_PAGE_KEY, componentsPageDocumentCacheKey, defaultComponentsPageDocument, FEED_PAGE_KEY, LOPU_PAGE_KEY, MESSAGES_PAGE_KEY, NOTIFICATIONS_PAGE_KEY, PROFILE_PAGE_KEY, SCHEMAS_PAGE_KEY, SEARCH_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, defaultFeedPageDocument, defaultLopuPageDocument, defaultMessagesPageDocument, defaultNotificationsPageDocument, defaultProfilePageDocument, defaultSchemasPageDocument, defaultSearchPageDocument, defaultSettingsPageDocument, defaultThingPageDocument, defaultThingsPageDocument, feedPageDocumentCacheKey, lopuPageDocumentCacheKey, messagesPageDocumentCacheKey, notificationsPageDocumentCacheKey, schemasPageDocumentCacheKey, searchPageDocumentCacheKey, profilePageDocumentCacheKey, settingsPageDocumentCacheKey, settingsPageKeyFor, thingPageDocumentCacheKey, thingsPageDocumentCacheKey, type ShellNavDocument } from './shellNavDocument';
 import { rememberShellPage } from './shellPageMemory';
 import { useShellDocument } from './useShellDocument';
+import type { FeatureLimits } from '~/api/utils/subscriptions/featureLimits';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { SETTINGS_PAGE_SLOT_NAMES } from '../Settings/settingsPageItems';
 import { SETTINGS_TABS, type SettingsTab } from '../Settings/settingsTabs';
@@ -85,6 +87,8 @@ export type ShellPageHostProps = {
 	handlers: ShellCommandHandlers;
 	// Block menus by name: the menu for a key, or none for the browser's own menu.
 	menus?: Partial<Record<string, (key: string) => BlockMenuSpec | null>>;
+	// Another person's shared page, drawn in place of the viewer's own and never trusted.
+	foreign?: { document: ShellNavDocument; limits?: FeatureLimits };
 };
 
 // The execution fieldset sizes to its content by default; let long content wrap.
@@ -106,10 +110,11 @@ const forwardPartClick = (event: React.MouseEvent) => {
 	if (control instanceof HTMLElement) control.click();
 };
 
-export default function ShellPageHost({ page, scope, parts, keyedParts, handlers, menus }: ShellPageHostProps) {
+export default function ShellPageHost({ page, scope, parts, keyedParts, handlers, menus, foreign }: ShellPageHostProps) {
 	const { className, pageKey, cacheKeyFor, fallback, slotNames } = PAGES[page];
 	const fallbackDocument = React.useMemo(() => fallback(), [fallback]);
-	const pageDocument = useShellDocument(pageKey, cacheKeyFor, fallbackDocument);
+	const ownDocument = useShellDocument(pageKey, cacheKeyFor, fallbackDocument, !foreign);
+	const pageDocument = foreign?.document || ownDocument;
 	const lopu = useLopu();
 	const outerRun = React.useContext(ShellCommandContext);
 	const outerSlots = React.useContext(ShellSlotContext);
@@ -167,7 +172,7 @@ export default function ShellPageHost({ page, scope, parts, keyedParts, handlers
 	// The Builder canvas can show this page's data in place of its example.
 	const viewerId = useCurrentUser()?.id;
 	React.useEffect(() => {
-		if (viewerId) rememberShellPage(viewerId, scope);
+		if (viewerId && !foreign) rememberShellPage(viewerId, scope);
 	});
 
 	const run = React.useCallback<ShellCommandRunner>((input, origin, trusted) => {
@@ -180,17 +185,29 @@ export default function ShellPageHost({ page, scope, parts, keyedParts, handlers
 		runShellCommand(input, origin, { handlers: current.handlers, setPreference: () => {}, trusted: false, notify: (notice) => current.lopu({ ...notice }) });
 	}, []);
 
+	const blocks = (
+		<PageActionSurface actionEnabled>
+			<WebpageBlocksRenderer blocks={pageDocument.blocks} componentsByRef={pageDocument.componentsByRef} interactive chrome={null} bare />
+		</PageActionSurface>
+	);
+
 	return (
 		<>
 			<Box className={className} data-shell-page={pageDocument.pageId || undefined} width="100%" minW={0} sx={HOST_SX} {...blockMenu.triggerProps}>
-				{/* The code-defined page and the viewer's own saved page are trusted like the navbar. */}
-				<ShellTrustContext.Provider value={true}>
+				{/* The code-defined page and the viewer's own saved page are trusted like the navbar; another person's page is not. */}
+				<ShellTrustContext.Provider value={!foreign}>
 					<ShellCommandContext.Provider value={run}>
 						<ShellSlotContext.Provider value={slots}>
 							<ShellPageScopeContext.Provider value={scope}>
-								<PageActionSurface actionEnabled>
-									<WebpageBlocksRenderer blocks={pageDocument.blocks} componentsByRef={pageDocument.componentsByRef} interactive chrome={null} bare />
-								</PageActionSurface>
+								{foreign ? (
+									// The shared runtime of /p/<id>: its sources, Actions and media are authorised through this page and read only.
+									// No suite key, so a page cannot read or change filters saved for the viewer's own Thingtime pages.
+									<WebpageRuntimeProvider key={`${pageDocument.pageId}:${viewerId || ''}`} pageId={pageDocument.pageId} pageKey={pageKey} suiteKey={null} source="system" shared limits={foreign.limits}>
+										{blocks}
+									</WebpageRuntimeProvider>
+								) : (
+									blocks
+								)}
 							</ShellPageScopeContext.Provider>
 						</ShellSlotContext.Provider>
 					</ShellCommandContext.Provider>

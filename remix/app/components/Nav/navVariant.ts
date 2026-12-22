@@ -38,6 +38,13 @@ export type InterfaceMode = (typeof INTERFACE_MODES)[number];
 
 export const INTERFACE_MODE_SETTING_PATH = 'settings.interface.mode';
 
+// Whose layout another person's profile uses: the one they share (the default) or the viewer's own.
+export type ProfileLayout = 'owner' | 'mine';
+
+export const PROFILE_LAYOUT_SETTING_PATH = 'settings.interface.profileLayout';
+
+export const normalizeProfileLayout = (value: unknown): ProfileLayout => (value === 'mine' ? 'mine' : 'owner');
+
 export const isNavVariant = (value: unknown): value is NavVariant => typeof value === 'string' && (NAV_VARIANTS as readonly string[]).includes(value);
 
 export const normalizeNavVariant = (value: unknown): NavVariant => (isNavVariant(value) ? value : DEFAULT_NAV_VARIANT);

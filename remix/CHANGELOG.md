@@ -12,6 +12,19 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-23: **A customised profile can be shown to visitors.** Settings →
+  Appearance → **Show my customised profile to visitors** (off by default)
+  makes the owner's saved profile page public; visitors, signed in or not and
+  in any interface except the desktop app, then see that layout on
+  `/profile/<owner>`. `GET /api/v1/users/profile` returns `customPageId` only
+  to viewers who may read the page (`api.users-profile` 1.4.0), and the page
+  loads through the existing shared page read, untrusted and read only.
+  Visitors can switch back with **Show other people's profile layouts**.
+  Checked on a local stack with an owner, a signed-out visitor and a
+  signed-in visitor at 1024 and 375 px, including turning sharing off.
+  Also recorded: the unnamed Electron development lane uses the production
+  API, so test accounts must not be registered in it (`TESTING.md`).
+  — Claude (AI)
 - 2026-12-22: **Agents that can only open links can now upload files.**
   `/api/v1/files/upload-get?payload={"token":…,"requestId":…,"filename":…,"text":…}`
   saves a private file to My Things. Use `data` for base64 bytes, and `part` and

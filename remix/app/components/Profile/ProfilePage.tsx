@@ -32,7 +32,9 @@ import type { PostChange, PublicPost, PublicProfile } from '~/components/Feed/fe
 import { LOGIN_TO_CLAIM_LABEL, getUserDisplayName, getUserIdentityDetail, getUserMention } from '~/utils/userIdentity';
 import { MentionText } from '~/components/Mentions/MentionText';
 import { isBuilderNavVariant, readNavVariantCache } from '~/components/Nav/navVariant';
-import { useNavVariant } from '~/components/Nav/useNavVariant';
+import { useNavVariant, useProfileLayout } from '~/components/Nav/useNavVariant';
+import { visitorProfileHandlers, type ShellCommandHandlers } from '~/components/Shell/shellCommands';
+import { useOwnerProfileDocument } from '~/components/Shell/useOwnerProfileDocument';
 import { useElectronDesktop } from '~/components/Shell/ShellProvider';
 import { isElectronDesktop } from '~/utils/electronBridge';
 
@@ -459,9 +461,23 @@ export const ProfilePage = (props: ProfilePageProps) => {
     });
   };
 
+  // Another person's profile draws the layout they share, unless the viewer
+  // turned that off. The server decides who may read it (customPageId).
+  const profileLayout = useProfileLayout();
+  const showsOwnerLayout = !isSelf && !!username && !electron && profileLayout.layout !== 'mine';
+  const remoteProfile = remote.status === 'loaded' ? remote.profile : null;
+  const customPageId = (showsOwnerLayout && remoteProfile?.customPageId) || null;
+  const layoutKnown = showsOwnerLayout && profileLayout.ready;
+  const ownerPage = useOwnerProfileDocument(layoutKnown ? customPageId : null, layoutKnown ? remoteProfile?.id || null : null);
+  const ownerPagePending = !!customPageId && (!profileLayout.ready || ownerPage.pending);
+  const foreign = ownerPage.document ? { document: ownerPage.document, limits: ownerPage.limits } : undefined;
+  React.useEffect(() => {
+    if (customPageId) void loadShellPageHost();
+  }, [customPageId]);
+
   // What the page shows: signed out with no username, no such profile, still
   // loading someone else's profile, or the profile.
-  const pageState = !user && !username ? 'anonymous' : !isSelf && remote.status === 'missing' ? 'missing' : !isSelf && remote.status !== 'loaded' ? 'loading' : 'ready';
+  const pageState = !user && !username ? 'anonymous' : !isSelf && remote.status === 'missing' ? 'missing' : !isSelf && (remote.status !== 'loaded' || ownerPagePending) ? 'loading' : 'ready';
 
   const profile =
     pageState !== 'ready'
@@ -519,6 +535,15 @@ export const ProfilePage = (props: ProfilePageProps) => {
     if (profile) openSharePreview(`/profile/${encodeURIComponent(profile.username)}`);
   };
 
+  const loadingView = (
+    <Box {...SECTION}>
+      <Box width="100%" height={['140px', '220px']} mt={[0, 4]} borderRadius={BANNER_RADIUS} background="var(--tt-surface-alt, #f5f5f7)" />
+      <Text mt={4} px={INSET} fontSize="sm" color="var(--tt-muted, #9a9aa6)">
+        Loading profile ⏳
+      </Text>
+    </Box>
+  );
+
   // The native layout: the same sections, top to bottom, as the Builder page
   // (schemas/thingtimeApp/profilePageComponent.ts). Keep the two in step.
   const renderNative = (): React.ReactNode => {
@@ -561,16 +586,7 @@ export const ProfilePage = (props: ProfilePageProps) => {
     }
 
     // public mode — still loading
-    if (!isSelf && remote.status !== 'loaded') {
-      return (
-        <Box {...SECTION}>
-          <Box width="100%" height={['140px', '220px']} mt={[0, 4]} borderRadius={BANNER_RADIUS} background="var(--tt-surface-alt, #f5f5f7)" />
-          <Text mt={4} px={INSET} fontSize="sm" color="var(--tt-muted, #9a9aa6)">
-            Loading profile ⏳
-          </Text>
-        </Box>
-      );
-    }
+    if (pageState === 'loading') return loadingView;
 
     if (!profile) return null;
 
@@ -743,7 +759,22 @@ export const ProfilePage = (props: ProfilePageProps) => {
     </Flex>
   );
 
-  if (interfaceMode !== 'builder' || electron)
+  const handlers: ShellCommandHandlers = {
+    'profile.edit': () => setEditOpen(true),
+    'profile.logout': () => void handleLogout(),
+    'profile.resend': () => void handleResend(),
+    'profile.share': shareProfile,
+    'profile.theme': () => void handleWornChipClick(),
+    'profile.filters.toggle': () => advancedFilters.toggle(),
+    'profile.go': ({ input }) => {
+      const target = input.to === 'login' ? '/login' : input.to === 'register' ? '/register' : input.to === 'feed' ? '/feed' : input.to === 'settings' ? '/settings' : null;
+      if (target) navigate(target);
+    }
+  };
+
+  // Until it is known whether the owner shares a layout, the plain loading
+  // view stands in, so the viewer's own Builder page never flashes first.
+  if (!foreign && (interfaceMode !== 'builder' || electron || (showsOwnerLayout && pageState === 'loading')))
     return (
       <>
         {frame(renderNative())}
@@ -751,14 +782,17 @@ export const ProfilePage = (props: ProfilePageProps) => {
       </>
     );
 
-  // Builder Thingtime: the same parts in the viewer's profile page. Until its
+  // Builder Thingtime: the same parts in the viewer's profile page, or in the
+  // layout the profile's owner shares (in every interface mode). Until its
   // module arrives the native layout shows, so the page is never empty.
   return (
     <>
       {frame(
-      <React.Suspense fallback={renderNative()}>
+      <React.Suspense fallback={foreign ? loadingView : renderNative()}>
         <ShellPageHost
+          key={foreign ? 'owner' : 'mine'}
           page="profile"
+          foreign={foreign}
           scope={{
             profile: {
               anonymous: pageState === 'anonymous',
@@ -768,7 +802,7 @@ export const ProfilePage = (props: ProfilePageProps) => {
               username: username || '',
               name: profile ? getUserDisplayName(profile) : '',
               identity: profile ? getUserIdentityDetail(profile) : '',
-              email: { visible: !!(profile && isSelf && user && !temporaryProfile && user.hideEmailOnProfile === false), text: user ? `${user.email} ${user.emailVerified ? '✅' : '· ✉️ unverified'}` : '' },
+              email: { visible: !!(profile && isSelf && user && !temporaryProfile && user.hideEmailOnProfile === false), text: isSelf && user ? `${user.email} ${user.emailVerified ? '✅' : '· ✉️ unverified'}` : '' },
               bioPlaceholder: !!(profile && !profile.bio && isSelf && !temporaryProfile),
               meta: { visible: !!profile && metaParts.length > 0, text: metaParts.join(' · ') },
               share: !!profile && !temporaryProfile,
@@ -799,18 +833,7 @@ export const ProfilePage = (props: ProfilePageProps) => {
             'profile-composer': composerPart,
             'profile-posts': postsPart
           }}
-          handlers={{
-            'profile.edit': () => setEditOpen(true),
-            'profile.logout': () => void handleLogout(),
-            'profile.resend': () => void handleResend(),
-            'profile.share': shareProfile,
-            'profile.theme': () => void handleWornChipClick(),
-            'profile.filters.toggle': () => advancedFilters.toggle(),
-            'profile.go': ({ input }) => {
-              const target = input.to === 'login' ? '/login' : input.to === 'register' ? '/register' : input.to === 'feed' ? '/feed' : input.to === 'settings' ? '/settings' : null;
-              if (target) navigate(target);
-            }
-          }}
+          handlers={foreign ? visitorProfileHandlers(handlers) : handlers}
         />
       </React.Suspense>
       )}
