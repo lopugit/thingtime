@@ -200,7 +200,7 @@ Rules:
   originals, media-viewer cards and posts being edited use the standard card.
 - A missing or unreadable design falls back to the standard card with one
   muted note. It never picks another renderer.
-- `api.things` 1.81.0 and `api.things-update` 1.41.0 carry the fields; the
+- `api.things` 1.82.0 and `api.things-update` 1.42.0 carry the fields; the
   client checks them before saving (`POST_DESIGN_REQUIREMENTS`).
 
 ## Tests

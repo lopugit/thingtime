@@ -3347,7 +3347,7 @@ const isThingStorageControl = (doc: ThingDoc) => thingtimeOf(doc).some(kind => k
 // Single and batched exact reads share the same protected-record exclusion.
 const genericThingReadBlocked = (doc: ThingDoc) => isBackupControlThing(doc) || isDeviceControlThing(doc) || isPrivateConnectionThing(doc) ||
   thingtimeOf(doc).includes(THING_METADATA_KIND) || isThingStorageControl(doc) ||
-  thingtimeOf(doc).some(kind => [ACL_ENTRY_KIND, 'app-allowlist-entry', 'feed-algorithm-weight', 'subspace-definition', 'account-config-entry', 'session-resource-grant', 'agent-reporting-binding', 'agent-reporting-operation', 'draft', 'subspace-embed', 'password-manager-entry', 'password-vault', 'password-grant', 'password-verification-device', 'mail-account', 'mail-folder', 'mail-message', 'mail-inbox', 'mail-draft'].includes(kind));
+  thingtimeOf(doc).some(kind => [ACL_ENTRY_KIND, 'app-allowlist-entry', 'feed-algorithm-weight', 'subspace-definition', 'account-config-entry', 'session-resource-grant', 'agent-reporting-binding', 'agent-reporting-operation', 'draft', 'subspace-embed', 'user-badge', 'password-manager-entry', 'password-vault', 'password-grant', 'password-verification-device', 'mail-account', 'mail-folder', 'mail-message', 'mail-inbox', 'mail-draft'].includes(kind));
 
 export const canView = (doc: ThingDoc, viewer: Viewer): boolean => {
   if (doc.aclGeneration !== undefined && !validRelationalAclRoot(doc)) return false;
@@ -3360,7 +3360,7 @@ export const canView = (doc: ThingDoc, viewer: Viewer): boolean => {
   // Every `timeline-` kind (events, links, snapshot parts, branches, heads, notes, version names)
   // is protected History metadata reachable only through the Timeline API, never a generic read.
   if (thingtimeOf(doc).some(kind => typeof kind === 'string' && kind.startsWith('timeline-'))) return false;
-  if (isBackupControlThing(doc) || isDeviceControlThing(doc) || isPrivateConnectionThing(doc) || thingtimeOf(doc).some(kind => [ACL_ENTRY_KIND, 'app-allowlist-entry', 'feed-algorithm-weight', 'subspace-definition', 'account-config-entry', 'session-resource-grant', 'agent-reporting-binding', 'agent-reporting-operation', 'subspace-embed', 'password-manager-entry', 'password-vault', 'password-grant', 'password-verification-device', 'mail-account', 'mail-folder', 'mail-message', 'mail-inbox', 'mail-draft'].includes(kind))) return false;
+  if (isBackupControlThing(doc) || isDeviceControlThing(doc) || isPrivateConnectionThing(doc) || thingtimeOf(doc).some(kind => [ACL_ENTRY_KIND, 'app-allowlist-entry', 'feed-algorithm-weight', 'subspace-definition', 'account-config-entry', 'session-resource-grant', 'agent-reporting-binding', 'agent-reporting-operation', 'subspace-embed', 'user-badge', 'password-manager-entry', 'password-vault', 'password-grant', 'password-verification-device', 'mail-account', 'mail-folder', 'mail-message', 'mail-inbox', 'mail-draft'].includes(kind))) return false;
 	// Operational diagnostics have a stricter boundary than ordinary private
 	// Things: only the dedicated current-admin endpoint may decode/read them.
 	if ((thingtimeOf(doc).includes(FOUND_POST_KIND) || thingtimeOf(doc).includes(MIGRATION_DIAGNOSTIC_THINGTIME) || thingtimeOf(doc).includes(ERROR_LOG_THINGTIME) || thingtimeOf(doc).includes(MONGODB_CONNECTION_SNAPSHOT_THINGTIME) || thingtimeOf(doc).includes(FILE_UPLOAD_STAGING_THINGTIME))) return false;
@@ -3478,7 +3478,7 @@ export const canViewInherited = async (
   // independently private diagnostic. canView retains all normal deny gates.
   if (isDiagnosticContent(doc)) return canView(doc, viewer);
   if (thingtimeOf(doc).includes(THING_METADATA_KIND) || isThingStorageControl(doc)) return false;
-  if (isBackupControlThing(doc) || isDeviceControlThing(doc) || thingtimeOf(doc).some(kind => [ACL_ENTRY_KIND, 'app-allowlist-entry', 'feed-algorithm-weight', 'subspace-definition', 'account-config-entry', 'session-resource-grant', 'agent-reporting-binding', 'agent-reporting-operation', 'subspace-embed', 'password-manager-entry', 'password-vault', 'password-grant', 'password-verification-device', 'mail-account', 'mail-folder', 'mail-message', 'mail-inbox', 'mail-draft'].includes(kind))) return false;
+  if (isBackupControlThing(doc) || isDeviceControlThing(doc) || thingtimeOf(doc).some(kind => [ACL_ENTRY_KIND, 'app-allowlist-entry', 'feed-algorithm-weight', 'subspace-definition', 'account-config-entry', 'session-resource-grant', 'agent-reporting-binding', 'agent-reporting-operation', 'subspace-embed', 'user-badge', 'password-manager-entry', 'password-vault', 'password-grant', 'password-verification-device', 'mail-account', 'mail-folder', 'mail-message', 'mail-inbox', 'mail-draft'].includes(kind))) return false;
 	// the blocked/pending gates apply to the doc ITSELF, not just its inherit
 	// terminal — a blocked or born-private comment under a clean post must
 	// vanish for non-owners too
@@ -4543,6 +4543,33 @@ export const countThings = async (
   } finally {
     await cursor?.close().catch(() => {});
   }
+};
+
+// Batched reads for a record that merely NAMES other Things (a user-badge row,
+// a renderComponent reference). Being named grants nothing: unlike getThings,
+// no link capability is added, so an unlisted Thing stays undisclosed. Works
+// logged out; missing, denied, protected and held records are simply absent.
+export type ReferencedThing = { id: string; thingtime: string[]; crystal: Record<string, any> };
+export const readReferencedThings = async (viewerInput: string | Viewer, ids: readonly string[]): Promise<Map<string, ReferencedThing>> => {
+  const unique = [...new Set(ids)], found = new Map<string, ReferencedThing>();
+  if (!unique.length) return found;
+  const viewer = await withFriendIds(asViewer(viewerInput));
+  const collection = await getThingsCollection();
+  const lookup = batchedThingLookup();
+  for (let offset = 0; offset < unique.length; offset += 500) {
+    const docs = (await collection.find({ shareId: { $in: unique.slice(offset, offset + 500) } } as any).toArray()) as unknown as ThingDoc[];
+    const candidates = docs.filter(doc => !genericThingReadBlocked(doc) && !isProtectedThingtime(thingtimeOf(doc)) &&
+      doc.appId == null && doc.sandboxSpace == null && doc.sandboxExpiresAt == null && !discussionBodyRemoved(doc, viewer));
+    const [verdicts, held] = await Promise.all([
+      Promise.all(candidates.map(doc => canViewInherited(doc, viewer, lookup))), contentExecutionStates(candidates)
+    ]);
+    candidates.forEach((doc, index) => {
+      if (!verdicts[index] || held.get(doc.shareId)) return;
+      const { comments: _comments, replies: _replies, reactions: _reactions, ...crystal } = crystalOf(doc);
+      found.set(doc.shareId, { id: doc.shareId, thingtime: thingtimeOf(doc), crystal });
+    });
+  }
+  return found;
 };
 
 // Skip authorized rows in a metadata cursor, then fetch only the requested

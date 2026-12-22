@@ -104,8 +104,8 @@ test('generic presentation keeps explicit render pointers authoritative over leg
   const plain = { name: 'Plain data' }, nested = { note: 'Legacy payload' };
   assert.equal(thingPresentationData(plain), plain);
   assert.equal(thingPresentationData({ thing: nested }), nested);
-  for (const renderComponent of [{ id: 'saved-component' }, { render: { tag: 'p', children: 'Embedded component' } }, 'invalid']) {
+  for (const renderComponent of [{ id: 'saved-component' }, { render: { tag: 'p', children: 'Embedded component' } }, null, 'invalid']) {
     const crystal = { renderComponent, thing: nested };
-    assert.equal(thingPresentationData(crystal), crystal, 'explicit or invalid declarations never infer the nested legacy renderer');
+    assert.equal(thingPresentationData(crystal), crystal, 'explicit, unavailable or invalid declarations never infer the nested legacy renderer');
   }
 });

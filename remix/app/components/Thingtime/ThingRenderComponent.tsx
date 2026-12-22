@@ -6,13 +6,9 @@ import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useCharacterScope } from '../Characters/CharacterScope';
 import { useDataPlane } from '~/hooks/useDataPlane';
-import { HtmlThingRenderer, type HtmlThingNode } from '../Kinds/HtmlThingRenderer';
-import { ChakraThingRenderer, isChakraThingNode, type ChakraThingNode } from '../Kinds/ChakraThingRenderer';
-import { NativeControlsEnabled, ComponentLocalControl, ComponentDisplayOnly } from '../Builder/NativeComponentControls';
-import { ComponentUploadEnabled } from '../Builder/ComponentUpload';
-import { ComponentDataScope } from '../Builder/ComponentSelect';
 import { loadedRenderComponent, readRenderComponent, type LoadedRenderComponent } from './renderComponentCache';
-import { renderComponentDeclaration, referencedRenderComponent, renderComponentNode, renderComponentScope, renderComponentReadOptions } from './renderComponentCore';
+import { RenderComponentDisplay } from './RenderComponentDisplay';
+import { renderComponentDeclaration, referencedRenderComponent, renderComponentReadOptions } from './renderComponentCore';
 
 /** The Component a Thing declares as its renderer: embedded, or read through
  * the Things API for exactly this viewer, account, origin and data plane. */
@@ -57,14 +53,14 @@ export function useRenderComponent(thing: unknown) {
   return { component: component || null, loading: !!reference && !current, executionHeld: declaration?.kind === 'reference' && current?.executionHeld === true };
 }
 
-/** Both canonical Component renderers are inert here. No source hooks, action
- * runtime or visitor authority is installed for a display template. */
-export function DisplayOnlyComponent({ node, scope, executionHeld }: { node: unknown; scope: Record<string, unknown>; executionHeld?: boolean }) {
-  return <ContentExecutionBoundary held={executionHeld}><ComponentDisplayOnly.Provider value={true}><ComponentUploadEnabled.Provider value={false}><ComponentDataScope.Provider value={scope}><NativeControlsEnabled.Provider value={false}><ComponentLocalControl.Provider value={null}>
+/** The frame a display-only Component is drawn in: held content stays inert,
+ * and its clicks and submits do not reach the card around it. */
+export function RenderComponentFrame({ executionHeld, children }: { executionHeld?: boolean; children: React.ReactNode }) {
+  return <ContentExecutionBoundary held={executionHeld}>
     <Box minW={0} maxW="100%" overflowWrap="anywhere" onClick={event => event.stopPropagation()} onSubmit={event => { event.preventDefault(); event.stopPropagation(); }}>
-      {isChakraThingNode(node) ? <ChakraThingRenderer node={node as ChakraThingNode} /> : <HtmlThingRenderer node={node as HtmlThingNode} />}
+      {children}
     </Box>
-  </ComponentLocalControl.Provider></NativeControlsEnabled.Provider></ComponentDataScope.Provider></ComponentUploadEnabled.Provider></ComponentDisplayOnly.Provider></ContentExecutionBoundary>;
+  </ContentExecutionBoundary>;
 }
 
 export function ThingRenderComponent({ thing }: { thing: unknown }) {
@@ -73,5 +69,5 @@ export function ThingRenderComponent({ thing }: { thing: unknown }) {
   // Keep the server envelope alongside the extracted crystal. Display-only
   // rendering must inherit holds from both the data and its saved Component.
   const executionHeld = (!!thing && typeof thing === 'object' && (thing as { executionHeld?: unknown }).executionHeld === true) || componentHeld;
-  return <DisplayOnlyComponent node={renderComponentNode(component, thing)} scope={renderComponentScope(component, thing)} executionHeld={executionHeld} />;
+  return <RenderComponentFrame executionHeld={executionHeld}><RenderComponentDisplay component={component} thing={thing} /></RenderComponentFrame>;
 }

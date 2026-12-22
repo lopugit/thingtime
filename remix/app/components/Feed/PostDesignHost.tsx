@@ -6,7 +6,8 @@ import { MoreHorizontal } from 'lucide-react';
 import { resolvePreview } from '../ComponentsLibrary/componentTemplate';
 import { ComponentInFlowOnly } from '../Builder/NativeComponentControls';
 import { renderComponentArgValues, renderComponentScope } from '../Thingtime/renderComponentCore';
-import { DisplayOnlyComponent, useRenderComponent } from '../Thingtime/ThingRenderComponent';
+import { ComponentDisplay } from '../Thingtime/RenderComponentDisplay';
+import { RenderComponentFrame, useRenderComponent } from '../Thingtime/ThingRenderComponent';
 import type { PublicPost } from './feedTypes';
 import {
 	POST_DESIGN_BOX_SX,
@@ -28,7 +29,13 @@ import { drawnDesignParts } from './postDesignTree';
 // they keep PostCard's contexts and stay interactive, while the design's own
 // markup never runs anything.
 
-const DesignView = React.memo(DisplayOnlyComponent);
+const DesignView = React.memo(function DesignView({ node, scope }: { node: unknown; scope: Record<string, unknown> }) {
+	return (
+		<RenderComponentFrame>
+			<ComponentDisplay node={node} scope={scope} />
+		</RenderComponentFrame>
+	);
+});
 
 /** The box every design is drawn in, live or previewed. */
 export const PostDesignBox = React.forwardRef<HTMLDivElement, { design: DrawnDesign }>(function PostDesignBox({ design }, ref) {

@@ -47,7 +47,8 @@ export const SETTINGS_PAGE_ITEMS: Record<SettingsTab, SettingsPageItem[]> = {
 	email: [part('email', 'Email', false)],
 	profile: [
 		{ id: 'privacy', eyebrow: 'Privacy', description: 'Choose what other people can see on your profile and when you view their posts.', summary: true, rows: 'packed', bodySlot: true },
-		{ id: 'profile', eyebrow: 'Profile', description: 'How you show up on your profile page and in the feed.' }
+		{ id: 'profile', eyebrow: 'Profile', description: 'How you show up on your profile page and in the feed.' },
+		{ id: 'yourBadges', eyebrow: 'Your badges', description: 'Badges given to you, shown beside your name. Hide one to keep it off your name for everyone.' }
 	],
 	things: [
 		{ id: 'builderMode', eyebrow: 'Builder', description: '', summary: true, rows: true },

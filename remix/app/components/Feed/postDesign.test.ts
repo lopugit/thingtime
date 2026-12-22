@@ -5,7 +5,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { allowsAuthoredHtmlAttribute } from '../Kinds/htmlRenderPolicy';
-import { DisplayOnlyComponent } from '../Thingtime/ThingRenderComponent';
+import { ComponentDisplay } from '../Thingtime/RenderComponentDisplay';
 import { loadedRenderComponent, readRenderComponent } from '../Thingtime/renderComponentCache';
 import type { PublicPost } from './feedTypes';
 import { ThingtimeContext } from '~/Providers/ThingtimeProvider';
@@ -32,7 +32,7 @@ import { POST_DESIGN_PREFERENCE_KEY, readFullWidthPosts, readPostDesigns, writeP
 
 const anchor = (part: string, ...children: unknown[]) => ({ tag: 'div', props: { [POST_PART_ATTRIBUTE]: part }, children });
 const root = (...children: unknown[]) => ({ tag: 'section', children });
-const draw = (node: unknown) => renderToStaticMarkup(React.createElement(DisplayOnlyComponent, { node, scope: {} }));
+const draw = (node: unknown) => renderToStaticMarkup(React.createElement(ComponentDisplay, { node, scope: {} }));
 
 test('a design places a part wherever its anchor sits, conditions included', () => {
 	const design = root({ ttIf: { arg: 'post.hasMedia' }, then: anchor('media') }, { tag: 'p', children: ['actions'] });
@@ -69,7 +69,7 @@ test('a live card empties known anchors and leaves the rest of the template alon
 test('part anchors survive the authored HTML policy and the display-only renderer', () => {
 	assert.equal(allowsAuthoredHtmlAttribute(POST_PART_ATTRIBUTE, 'div'), true);
 	for (const node of [anchor('text', 'x'), { chakra: 'Box', props: { [POST_PART_ATTRIBUTE]: 'text' }, children: ['x'] }])
-		assert.match(renderToStaticMarkup(React.createElement(DisplayOnlyComponent, { node, scope: {} })), /data-user-post-part="text"/);
+		assert.match(renderToStaticMarkup(React.createElement(ComponentDisplay, { node, scope: {} })), /data-user-post-part="text"/);
 });
 
 test('an actions anchor counts only where the drawn design surely shows it', () => {

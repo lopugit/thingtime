@@ -27,12 +27,19 @@ for (const kinds of [['post'], ['post', 'comment'], ['comment'], ['data']]) {
 	});
 }
 
-test('clearing a design leaves no key, on every kind', () => {
-	for (const kinds of [['post'], ['post', 'comment'], ['comment'], ['data']]) {
+test("clearing a post's or comment's design leaves no key", () => {
+	for (const kinds of [['post'], ['post', 'comment'], ['comment']]) {
 		const stored = crystalOf(validate(kinds, { renderComponent: { id: 'design' }, renderArgs: { a: 1 }, ...(kinds.includes('post') ? { thingFrame: 'bare' } : {}) }));
 		const cleared = crystalOf(validate(kinds, { ...stored, renderComponent: null, renderArgs: null, ...(kinds.includes('post') ? { thingFrame: null } : {}) }));
 		for (const key of ['renderComponent', 'renderArgs', 'thingFrame']) assert.equal(key in cleared, false, `${kinds.join('+')} ${key}`);
 	}
+});
+
+test('a null renderComponent on any other kind stays stored as an unavailable renderer', () => {
+	const stored = crystalOf(validate(['data'], { renderComponent: { id: 'design' }, renderArgs: { a: 1 } }));
+	const nulled = crystalOf(validate(['data'], { ...stored, renderComponent: null, renderArgs: null }));
+	assert.equal(nulled.renderComponent, null);
+	assert.equal('renderArgs' in nulled, false);
 });
 
 test('renderArgs refuses bad names and values that are not JSON', () => {

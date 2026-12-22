@@ -454,7 +454,7 @@ export const builderGuideSections = [
 			'Keep a copy in this post (on by default) stores renderComponent { name, args, render } in the post, so everyone who can see the post sees the design, and later edits to the Component do not change it. With it off the post stores renderComponent { id }: viewers need access to that Component, and later edits to it change the post.',
 			'Two options work with or without a design. width: "full" spans the page’s content area, and thingFrame: "bare" draws attached Things with no frame, padding or title row. A designed or full-width post is never larger than the window (100vw wide, 100dvh high); taller content scrolls inside it.',
 			'Designs are display-only. The Component’s source and Actions never run for a viewer; interaction comes from the post parts and from links. Write the design as ordinary elements so each one stays selectable in the Builder.',
-			'Saving renderArgs or thingFrame needs api.things 1.81.0 to create and api.things-update 1.41.0 to edit.'
+			'Saving renderArgs or thingFrame needs api.things 1.82.0 to create and api.things-update 1.42.0 to edit.'
 		],
 		examples: [{ title: 'A complete post design with two arguments', value: postDesignExample }]
 	},

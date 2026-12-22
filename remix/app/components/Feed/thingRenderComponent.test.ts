@@ -23,13 +23,11 @@ test('rendering requires the explicit Component pointer or embedded definition, 
 });
 
 test('malformed explicit Components remain authoritative instead of silently falling through', () => {
-  for (const renderComponent of ['text', 'plain-text', [], {}, { id: '' }, { render: [] }, { render: {} }, { render: { foo: 'bar' } }, { id: 'component', render: {} }]) {
+  for (const renderComponent of [null, 'text', 'plain-text', [], {}, { id: '' }, { render: [] }, { render: {} }, { render: { foo: 'bar' } }, { id: 'component', render: {} }]) {
     const data = { renderComponent, type: 'text', kind: 'rich-text', text: 'Keep raw data available' };
     assert.equal(hasRenderComponent(data), true);
     assert.deepEqual(renderComponentDeclaration(data), { kind: 'invalid' });
   }
-  // an older stored null is a cleared declaration, not a broken one
-  assert.equal(renderComponentDeclaration({ renderComponent: null, text: 'x' }), null);
 });
 
 test('saved renderer reads only accept an actual Component Thing with a render definition', () => {
@@ -146,11 +144,10 @@ test('explicit display resets inherited upload authority and supplies its own co
 });
 
 test('root post declarations take precedence over nested legacy Thing payloads', () => {
-  for (const renderComponent of [{ id: 'saved-component' }, template, {}]) {
+  for (const renderComponent of [{ id: 'saved-component' }, template, null, {}]) {
     const crystal = { text: 'root data', renderComponent, thing: { type: 'text', text: 'nested data' } };
     assert.equal(thingPresentationData(crystal), crystal);
   }
   const thing = { type: 'text', text: 'legacy data' };
-  assert.equal(thingPresentationData({ thing, renderComponent: null }), thing);
   assert.equal(thingPresentationData({ thing }), thing);
 });

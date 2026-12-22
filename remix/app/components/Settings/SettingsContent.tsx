@@ -8,6 +8,9 @@ import { SavedAiWaterfallsSettings } from './SavedAiWaterfallsSettings';
 import { useMediaCacheRows } from './MediaCacheSettings';
 import { useFilePreviewRows } from './FilePreviewSettings';
 import { useMentionRows } from './MentionSettings';
+import { OwnBadges } from '~/components/Badges/OwnBadges';
+import { useShowUserBadges, writeShowUserBadges } from '~/components/Badges/userBadgePreferences';
+import { useUserBadgesState } from '~/components/Badges/userBadgesStore';
 import { useCommentRows } from './CommentSettings';
 import { usePostWidthRows } from './PostWidthSettings';
 import { usePostDesignRows } from './PostDesignSettings';
@@ -602,6 +605,8 @@ export const SettingsContent = ({
 
 	const navStyleRow = useNavStyleRow(onNavigate);
 	const lopuRows = useLopuSettingRows();
+	const showUserBadges = useShowUserBadges();
+	const ownBadges = useUserBadgesState(tab === 'profile' ? user?.id : null, { includeHidden: true }).badges;
 	// Sections whose rows come from their own hooks (settingsRows.ts).
 	const rowSections: Record<string, SettingsRowsSection> = {
 		mentions: useMentionRows(),
@@ -737,6 +742,7 @@ export const SettingsContent = ({
 			]
 		}),
 		profile: { has: !!user, body: user && <ProfileSettingsForm key={user.id} user={user} /> },
+		yourBadges: { has: !!user && !!ownBadges?.length, body: user && !!ownBadges?.length && <OwnBadges key={user.id} userId={user.id} badges={ownBadges} /> },
 		builderMode: rowsEntry('builderMode', !!user),
 		thisDevice: rowsEntry('thisDevice', true),
 		// @mention suggestions in every text field (per-browser preferences)
@@ -805,6 +811,12 @@ export const SettingsContent = ({
 							onCustomValueChange={(value) => setGeneral('thingsBadgeCustomPadding', value)}
 						/>
 					)
+				},
+				{
+					id: 'userBadges',
+					label: 'Show user badges',
+					hint: 'Badges beside people’s names in posts, comments and profiles. Preference for this browser.',
+					switch: { checked: showUserBadges, onChange: writeShowUserBadges }
 				},
 				{ id: 'motion', label: 'Motion', hint: 'Rainbow + decorative animation', switch: { checked: theme.general.motion, onChange: (checked) => setGeneral('motion', checked) } },
 				{ id: 'lopuMessages', label: 'Lopu messages 🦄', hint: 'Where notifications pop up on screen', control: <LopuPositionSelect /> },

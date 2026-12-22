@@ -23,7 +23,7 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   inside. Viewers can turn designs off in Settings → Things → Post designs, or
   for one card in its ⋯ menu.
   Posts without a design are unchanged. New post fields `renderArgs` and
-  `thingFrame`; `api.things` 1.81.0, `api.things-update` 1.41.0. See
+  `thingFrame`; `api.things` 1.82.0, `api.things-update` 1.42.0. See
   [PRs/1763-claude-post-design-switcher--post-designs-draw-a-post-through-a-saved-component.md](../PRs/1763-claude-post-design-switcher--post-designs-draw-a-post-through-a-saved-component.md).
   **Claude (AI)**
 - 2026-12-22: **Agents that can only open links can now upload files.**
@@ -368,6 +368,20 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 ---
 
 ## [Unreleased]
+
+- 2026-12-23: **User badges API.** `/api/v1/users/badges` (`api.user-badges`
+  1.0.0) lets admins give saved badge Things to users. A badge is any Thing with
+  a render Component, or a Component itself, so designs stay editable Things and
+  none are in source. Each assignment is a protected `user-badge` Thing in the
+  home collection, using existing indexes. Reads are batched and re-check the
+  badge and its Component for each viewer, so private and unlisted Things are
+  not disclosed. Only the recipient can hide or show a badge. **Claude (AI)**
+- 2026-12-23: **User badges beside names.** A shared `<UserBadges userId />`
+  slot draws a user's badges through the ordinary Component renderer in post
+  headers, comments and both profile interfaces (Builder slot
+  `profile-badges`). Reads are batched and cached per viewer. Settings adds
+  "Show user badges" (this browser) and "Your badges" (recipient hide or
+  show); admins assign from a "Badges" control on a profile. **Claude (AI)**
 
 - 2026-12-22: **Comments can be edited, and they use the full editor by
   default.** Comment actions (⋯) → Edit opens the full editor on your own

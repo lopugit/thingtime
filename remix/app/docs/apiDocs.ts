@@ -10212,11 +10212,11 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.76.0: Webpage element blocks keep value (text runs), part and wrap
     // (expanded ttUse/ttSlot/ttLet) and the tt-effect / tt-dialog tags.
     // 1.77.0: Webpage native blocks keep an optional children list of blocks (frames, as in the app layout).
-    // 1.81.0: common crystal.renderArgs, post crystal.thingFrame ('bare'), and the post projection's
+    // 1.82.0: common crystal.renderArgs, post crystal.thingFrame ('bare'), and the post projection's
     // renderComponent, renderArgs and thingFrame. (1.80.0 is Component arguments, PR #1707.)
     // 1.79.0: a text-only ['comment'] Thing may be updated to ['post','comment'].
-    featureVersion: '1.81.0',
-    contractVersion: '1.81.0',
+    featureVersion: '1.82.0',
+    contractVersion: '1.82.0',
 
 
     group: 'things',
@@ -10226,7 +10226,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     endpoint: '/api/v1/things',
     summary: 'One endpoint for every thing: create, read, update/upsert, and delete posts, comments, reactions, and shares. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries. Optional gallery and per-attachment styling is saved in mediaLayout.',
     detail:
-      "Version 1.81.0 lets the author choose how a post is drawn. crystal.renderArgs is common presentation metadata beside renderComponent: an object of the Component's argument names and JSON values; null or {} clears it (the key is removed), as null does for renderComponent, PATCH omission preserves it and replaceCrystal omission removes it. Post crystal.thingFrame 'bare' draws attached Things without a surface, padding or title row; absent, null or 'card' keeps the standard frame and is not stored. Any other value is refused with 400. Create accepts renderComponent, renderArgs and thingFrame in crystal or in the legacy post shape, and post and comment projections return all three (null when unset or when the body is removed by moderators). " +
+      "Version 1.82.0 lets the author choose how a post is drawn. crystal.renderArgs is common presentation metadata beside renderComponent: an object of the Component's argument names and JSON values; null or {} clears it (the key is removed), as null does for the renderComponent of a post or comment, PATCH omission preserves it and replaceCrystal omission removes it. Post crystal.thingFrame 'bare' draws attached Things without a surface, padding or title row; absent, null or 'card' keeps the standard frame and is not stored. Any other value is refused with 400. Create accepts renderComponent, renderArgs and thingFrame in crystal or in the legacy post shape, and post and comment projections return all three (null when unset or when the body is removed by moderators). " +
       "Version 1.79.0 lets an update change a text-only comment (thingtime exactly ['comment']) to thingtime ['post', 'comment'], so its author can add rich text and attachments. The comment keeps its id, target, inherited audience, reactions and replies; every other content-kind change is still refused with 400. " +
       'Version 1.78.0 synchronizes eligible owner attachments across posts. Version 1.77.0 keeps an optional children list on Webpage native blocks, validated like any other block list: a frame native, such as the Thingtime app layout\'s page frame, wraps its child blocks. ' +
       "Version 1.75.0 accepts an optional post crystal.width. 'full' lets the post span the page's content area in feeds, profiles, subspaces and its own page, so an attached interactive Thing or wide media gets the whole window; absent, null or 'column' keeps the reading column and is not stored. Post projections return width as 'full' or null. Any other value is refused with 400. Comments ignore it. " +
@@ -10272,7 +10272,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'Component source bindings use the same validation as page bindings and survive create/update. Browser Actions may declare expressionLimits {nodes,listItems} up to 1000000/10000 (defaults 20000/1000), with shared parent/child budgets and deadline checks inside evaluation. Browser each steps also require executionVersion 1.9.0. Each prepares every allowlisted child as the current viewer, shares all parent budgets, and rejects an oversized batch before its first request; authors explicitly slice batches when desired. Programs using expressionLimits require executionVersion 1.9.0. The Builder runtime includes stable-identity, revision-pinned tt-form controls and encoded local query navigation. ' +
       'GET http.request steps optionally declare pagination {cursorParam,cursorPath,itemsPath,itemKey?,maxPages?,maxItems?}. The client merges pages without truncation, spends the shared operation/time/result budgets on every page, and rejects repeated cursors or mismatched response fields. Browser-only limits may optionally reach timeoutMs 120000 and maxResultBytes 8388608; server limits and defaults are unchanged. Pagination or expanded browser limits require executionVersion: 1.8.0 or a compatible 1.x client; older clients receive 409 before execution. ' +
       'Action Things accept runtime: browser with configurable http.request steps: literal method/path, query/body expressions, feature and minimumVersion, and an explicit capability endpoints allowlist. Browser programs use only http.request, actions.invoke, each, compute, fail and return; server programs cannot use browser requests. ' +
-      'Explicit legacy data-folder markers (crystal.kind or crystal.type equal to folder on standalone data Things) are recognized as folders without rewriting stored content. First-party reads expose discussion for non-post Things: a Post-shaped projection with sourceThingId equal to the original Thing id; existing comments/reactions retain their original target and inherit its live ACL, with no duplicate post or mutation on read. Every generically writable Thing accepts bounded crystal.title display metadata. In 1.42.0, crystal.renderComponent is shared presentation metadata for typed and data Things: {id} references a Component, or an embedded canonical Component render definition is sanitized through the Component validator. Malformed declarations are refused; null clears the declaration (the key is removed). PATCH omission preserves it, and replaceCrystal omission removes it. References grant no Component or dependency access. Same-origin first-party user PATCH {id, displayTitle, expectedUpdatedAt?} renames protected personal-library theme, feed-algorithm, custom-emoji and complete chat-archive roots with a 1–120 character title; only display metadata changes, preserving original shortcode/history, permissions and content. This home-only operation rejects additional fields, app/PAT/service callers, foreign ownership and namespace/sandbox rows, and atomically updates content storage accounting with a version fence. Thingtime posts may carry crystal.thing {kind: thing-collection, items: [{id, mode: data|interactive}], data?: object} (up to 20 references); linkedThings resolves each reference through its own current audience in a batched read. Inaccessible or managed references have thing: null, and no source content is copied into the post. ' +
+      'Explicit legacy data-folder markers (crystal.kind or crystal.type equal to folder on standalone data Things) are recognized as folders without rewriting stored content. First-party reads expose discussion for non-post Things: a Post-shaped projection with sourceThingId equal to the original Thing id; existing comments/reactions retain their original target and inherit its live ACL, with no duplicate post or mutation on read. Every generically writable Thing accepts bounded crystal.title display metadata. In 1.42.0, crystal.renderComponent is shared presentation metadata for typed and data Things: {id} references a Component, or an embedded canonical Component render definition is sanitized through the Component validator. Malformed declarations are refused; null remains an explicit unavailable declaration, except on a post or comment, where it clears the design (the key is removed). PATCH omission preserves it, and replaceCrystal omission removes it. References grant no Component or dependency access. Same-origin first-party user PATCH {id, displayTitle, expectedUpdatedAt?} renames protected personal-library theme, feed-algorithm, custom-emoji and complete chat-archive roots with a 1–120 character title; only display metadata changes, preserving original shortcode/history, permissions and content. This home-only operation rejects additional fields, app/PAT/service callers, foreign ownership and namespace/sandbox rows, and atomically updates content storage accounting with a version fence. Thingtime posts may carry crystal.thing {kind: thing-collection, items: [{id, mode: data|interactive}], data?: object} (up to 20 references); linkedThings resolves each reference through its own current audience in a batched read. Inaccessible or managed references have thing: null, and no source content is copied into the post. ' +
       'GET ?target=<id>&thingtime=comment&commentProjection=true adds a batched comments projection for cursor-backed rich discussions. Each source must pass its live inherited ACL before hydration. The chronological page defaults to 20 and accepts an integer limit of 1–20. nextCursor is an opaque authenticated-encrypted token scoped to the authorized target and viewer; callers pass it back unchanged. It never discloses denied child ids, advances even when permission filtering leaves no visible rows, and cannot be replayed against another target/viewer. Legacy list cursors remain unchanged. Legacy embedded comments share this bounded window without read-time migration, with standalone replacements taking precedence. GET ?id=<id>&commentProjection=true requests the same narrow root projection; generic non-post discussion roots also use this projection by default. It returns comments:[] and repliesLoaded:false, omitting unknown reaction/vote/comment/share/view totals, parent originals and unrequested descendants. Reply expansion uses the target cursor endpoint. Direct authorized attachments are capped at 25 per source with attachmentsTruncated:true when additional candidates exist. Invalid cursors and non-comment/non-target lists are rejected; app namespace, appId and custom-database requests cannot opt in. Existing list responses remain unchanged when omitted. ' +
       'Device command, command-event, live-state and approval control rows are excluded from generic exact, target and inherited reads; their dedicated device APIs enforce payload redaction and expiring result access. The owner library includes ready standalone file-purpose attachments alongside recordings. Expired, unfinished import, bound and other-owner records remain excluded. ' +
       'First-party target comment lists include an attachments array with ready, authorized media metadata; app-namespace and custom-database lists do not expose first-party attachments. Attachment moderation and owner/purpose binding remain enforced in one batch query per page. ' +
@@ -12455,16 +12455,16 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.35.0: optional post crystal.width ('full' or null), as api.things 1.75.0.
     // 1.36.0: expanded template blocks (value, part, wrap, tt-effect, tt-dialog), as api.things 1.76.0.
     // 1.37.0: Webpage native blocks keep an optional children list, as api.things 1.77.0.
-    // 1.41.0: crystal.renderArgs and post crystal.thingFrame, as api.things 1.81.0.
+    // 1.42.0: crystal.renderArgs and post crystal.thingFrame, as api.things 1.82.0.
     // 1.39.0: a text-only ['comment'] Thing may be updated to ['post','comment'], as api.things 1.79.0.
-    featureVersion: '1.41.0',
-    contractVersion: '1.41.0',
+    featureVersion: '1.42.0',
+    contractVersion: '1.42.0',
 
     group: 'things',
     title: 'Update thing',
     endpoint: '/api/v1/things/update',
     summary: 'Version 1.38.0 recomputes eligible attached Thing audiences across posts. Updates one of the current user things — crystal payload, acl audience, or tags. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries. Optional gallery and per-attachment styling is saved in mediaLayout.',
-    notes: [BUILDER_FAST_PAGES_NOTE, BUILDER_PITFALLS_NOTE, "Version 1.41.0 accepts crystal.renderArgs (Component argument values; null or {} clears it by removing the key, omission preserves) and post crystal.thingFrame ('bare', or null for the standard frame), as api.things 1.81.0.", "Version 1.39.0 accepts thingtime ['post', 'comment'] on a text-only ['comment'] Thing, as api.things 1.79.0.", 'Version 1.36.0 accepts the same expanded template blocks (value, part, wrap, tt-effect, tt-dialog) as api.things 1.76.0.', "Version 1.35.0 accepts a post crystal patch { width: 'full' } to let the post span the page, and { width: null } to return it to the reading column, as api.things 1.75.0.", 'Version 1.34.0 accepts the same child templates, expressions, tt-effect and tt-style additions as api.things 1.74.0.', BUILDER_PARITY_NOTE, 'Version 1.33.0 accepts the same component-block props and ttEach before/after nodes as api.things 1.73.0.', BUILDER_LISTS_NOTE, 'Version 1.30.1 accepts empty or cleared text/HTML blocks and preserves complete text without truncation. Optional null values retain their existing empty/default semantics; access checks and render sanitization remain enforced.', 'Version 1.30 accepts the same editable tt-pdf / tt-pdf-page element blocks under ordinary CAS, media dependency and ACL validation.', 'Version 1.29.0 validates and preserves saved Component/Webpage source retainOnInputChange for existing non-ID input names.', 'Version 1.28.0 validates and preserves v5 folder-backup uploadPolicy without implying CPU, scan or download support.', 'Version 1.21.0 validates and preserves optional v4 Photos upload pacing, hourly budget and notification cadence on private File Sync configurations.', 'Version 1.20.0 removes the application JSON body-size ceiling for authenticated shared-content writes after authorization and rate admission.', "Version1.19 accepts the same new authored intrinsic boundaries and expanded typed input descriptors through normal CAS/ACL validation. Rich-text latest-save capture and menu actions use existing authorized Action execution.", 'Saved tt-mapbox element children form an editable marker template, including ordinary saved Component references resolved through the canonical ACL-checked composition. Each marker receives point and item data scopes. data-tt-reveal on an authored element reveals its own container when the bound value changes.'],
+    notes: [BUILDER_FAST_PAGES_NOTE, BUILDER_PITFALLS_NOTE, "Version 1.42.0 accepts crystal.renderArgs (Component argument values; null or {} clears it by removing the key, omission preserves) and post crystal.thingFrame ('bare', or null for the standard frame), as api.things 1.82.0.", "Version 1.39.0 accepts thingtime ['post', 'comment'] on a text-only ['comment'] Thing, as api.things 1.79.0.", 'Version 1.36.0 accepts the same expanded template blocks (value, part, wrap, tt-effect, tt-dialog) as api.things 1.76.0.', "Version 1.35.0 accepts a post crystal patch { width: 'full' } to let the post span the page, and { width: null } to return it to the reading column, as api.things 1.75.0.", 'Version 1.34.0 accepts the same child templates, expressions, tt-effect and tt-style additions as api.things 1.74.0.', BUILDER_PARITY_NOTE, 'Version 1.33.0 accepts the same component-block props and ttEach before/after nodes as api.things 1.73.0.', BUILDER_LISTS_NOTE, 'Version 1.30.1 accepts empty or cleared text/HTML blocks and preserves complete text without truncation. Optional null values retain their existing empty/default semantics; access checks and render sanitization remain enforced.', 'Version 1.30 accepts the same editable tt-pdf / tt-pdf-page element blocks under ordinary CAS, media dependency and ACL validation.', 'Version 1.29.0 validates and preserves saved Component/Webpage source retainOnInputChange for existing non-ID input names.', 'Version 1.28.0 validates and preserves v5 folder-backup uploadPolicy without implying CPU, scan or download support.', 'Version 1.21.0 validates and preserves optional v4 Photos upload pacing, hourly budget and notification cadence on private File Sync configurations.', 'Version 1.20.0 removes the application JSON body-size ceiling for authenticated shared-content writes after authorization and rate admission.', "Version1.19 accepts the same new authored intrinsic boundaries and expanded typed input descriptors through normal CAS/ACL validation. Rich-text latest-save capture and menu actions use existing authorized Action execution.", 'Saved tt-mapbox element children form an editable marker template, including ordinary saved Component references resolved through the canonical ACL-checked composition. Each marker receives point and item data scopes. data-tt-reveal on an authored element reveals its own container when the bound value changes.'],
 
     detail:
       'Version 1.32 reads component, page, schema and Action sizes from the owner’s subscription tier. Every tier is unlimited; a finite value refuses with 413. See docs/tier-feature-limits.md. ' +
@@ -12480,7 +12480,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'Version 1.15.1 accepts complete emoji-only reaction combinations without the former 12-emoji / 80-code-point caps, through the shared reaction validator. Existing authorization, storage accounting and request transport validation still apply. ' +
       'Version 1.16 adds an origin/account/content-plane scoped rootFolderId normal-folder reference; GET devices-folders checks whether it exists, POST materializes it on explicit navigation or a new connection save. It never grants native file access. Version 1.15 accepts additive thingtime: [...storedContentSchemas, \"builder-thing\"] provenance without permitting content-kind changes or losing the marker; canonical Builder kinds are marked automatically on save. ' +
       'Version 1.14 accepts guarded tt-form, tt-select, tt-style, tt-change and tt-mapbox element blocks in saved editable Webpages; their nested children and repeated collection templates retain independent Builder selection and bindings. ' +
-      'Version 1.13 preserves and validates shared crystal.renderComponent metadata exactly as api.things 1.42.0, including PATCH preservation, replacement, and null clearing the declaration (the key is removed). References do not grant access. ' +
+      'Version 1.13 preserves and validates shared crystal.renderComponent metadata exactly as api.things 1.42.0, including PATCH preservation and replacement/explicit-null semantics. References do not grant access. ' +
       'Version 1.12 accepts validated intrinsic media containers with individually editable child blocks; selected local bytes are never stored. ' +
       'JSON Action inputs accept bounded JSON values; form controls decode their JSON text before transport. Literal strings are never reparsed by the API. JSON defaults preserve arrays, objects and null; input references remain inert data. Resolved defaults and nested calls obey the input byte budget. The Web standards workbench can save the edited program and current inputs as a private reusable Component through its authored browser Action. ' +
       'Reusable indexBy and groupBy expressions create bounded own-key lookups from lists using scalar lambda keys; invalid and prototype keys are refused. Browser programs using these expressions require executionVersion 1.11.0. ' +
@@ -13031,6 +13031,77 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
           users: [{ id: '664f…', username: 'lopu', displayName: 'Lopu', bio: 'Making Thingtime 🦄', avatarUrl: null }]
         }
       }
+    ]
+  }),
+  endpoint({
+    id: 'user-badges', featureVersion: '1.0.0', contractVersion: '1.0.0',
+    group: 'social',
+    title: 'User badges',
+    endpoint: '/api/v1/users/badges',
+    summary: 'Read the badges shown beside people\u2019s names; admins assign them, recipients show or hide their own.',
+    detail:
+      'A badge is any Thing the caller can read that declares a render Component (crystal.renderComponent, saved ' +
+      'reference or embedded definition), or a Component Thing itself. Designs are saved Things, never part of the ' +
+      'platform source. GET takes any number of user ids and answers each valid one with its assignments in the order ' +
+      'they were given, plus one deduplicated badges map holding the display data (thing) and resolved Component ' +
+      '(render, args, savedArgs, name) needed to draw them. A Component Thing used directly has an empty thing, so it ' +
+      'draws with its own defaults. Every read checks the badge Thing and its Component for the current viewer: a ' +
+      'missing, private, unlisted or invalid one is omitted, because an assignment never grants access. Hidden badges ' +
+      'are omitted unless includeHidden=1 is sent by their recipient or an admin. POST { action: "assign" } and ' +
+      '{ action: "unassign" } are admin-only; POST { action: "visibility" } belongs to the recipient alone. Each ' +
+      'assignment is one protected user-badge Thing that the generic Things API refuses.',
+    auth: {
+      mode: 'optional',
+      description: 'GET works logged out. POST requires a signed-in session: an admin to assign or unassign, the recipient to show or hide. Scoped tokens read the logged-out view and cannot POST.'
+    },
+    methods: ['GET', 'POST'],
+    steps: [
+      'GET ?userIds=<id>,<id> for the badges of several people in one request; malformed ids are ignored.',
+      'Look up each users[userId][n].badgeId in badges and draw badges[badgeId].component with badges[badgeId].thing.',
+      'Add includeHidden=1 on your own id to manage badges you have hidden (hidden: true marks them).',
+      'POST { action: "assign", userId | username, badgeId } as an admin. Repeats return the same assignment with created: false; warnings says when other people cannot see the badge.',
+      'POST { action: "unassign", userId | username, badgeId } or { action: "unassign", id } as an admin.',
+      'POST { action: "visibility", id, hidden: true | false } as the recipient.',
+      'Handle 400 invalid input or a Thing that cannot be drawn, 401 signed out, 403 not allowed, 404 unknown user, Thing or assignment, 429 rate-limited.'
+    ],
+    requestExamples: [
+      { name: 'Read badges', description: 'Badges for two people.', method: 'GET', query: { userIds: '664f1c2a9d3e5b0012345678,664f1c2a9d3e5b0087654321' } },
+      { name: 'Assign a badge', description: 'Give one saved Thing to one person (admin).', method: 'POST', body: { action: 'assign', username: 'ada-lovelace', badgeId: 'c0ffee12-dddd-4ddd-8ddd-000000000004' } },
+      { name: 'Hide my badge', description: 'Stop showing one of your own badges.', method: 'POST', body: { action: 'visibility', id: 'c0ffee12-eeee-4eee-8eee-000000000005', hidden: true } }
+    ],
+    responseExamples: [
+      {
+        status: 200,
+        description: 'Badges for the requested people; an empty list means none.',
+        body: {
+          ok: true,
+          users: {
+            '664f1c2a9d3e5b0012345678': [{ id: 'c0ffee12-eeee-4eee-8eee-000000000005', badgeId: 'c0ffee12-dddd-4ddd-8ddd-000000000004' }],
+            '664f1c2a9d3e5b0087654321': []
+          },
+          badges: {
+            'c0ffee12-dddd-4ddd-8ddd-000000000004': {
+              id: 'c0ffee12-dddd-4ddd-8ddd-000000000004',
+              name: 'Example',
+              description: 'An example badge',
+              thing: { name: 'Example', description: 'An example badge', label: 'Ex' },
+              component: { name: 'Example drawing', args: [{ name: 'label', type: 'text' }], render: { tag: 'span', children: ['{label}'] } }
+            }
+          }
+        }
+      },
+      {
+        status: 200,
+        description: 'Assigned (admin).',
+        body: {
+          ok: true,
+          assignment: { id: 'c0ffee12-eeee-4eee-8eee-000000000005', userId: '664f1c2a9d3e5b0012345678', badgeId: 'c0ffee12-dddd-4ddd-8ddd-000000000004', hidden: false },
+          created: true,
+          warnings: []
+        }
+      },
+      { status: 200, description: 'Unassigned (admin).', body: { ok: true, removed: true } },
+      { status: 403, description: 'Someone else\u2019s badge.', body: { ok: false, error: 'Only the person who has this badge can show or hide it' } }
     ]
   }),
   endpoint({

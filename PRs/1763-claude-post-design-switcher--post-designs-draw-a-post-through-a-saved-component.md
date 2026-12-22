@@ -30,10 +30,11 @@ and height for full-width posts.
   Things**.
 - **Data**. `renderArgs` is common presentation metadata beside
   `renderComponent` (an object of argument names and JSON values; `{}` or
-  null removes the key). A null `renderComponent` also removes its key, and
-  readers treat an older stored null as absent. Posts take `thingFrame: 'bare'`. The post projection
+  null removes the key). On a post or comment a null `renderComponent` also
+  removes its key; on every other kind null stays an unavailable renderer, as
+  on `main`. Posts take `thingFrame: 'bare'`. The post projection
   returns `renderComponent`, `renderArgs` and `thingFrame`.
-  `api.things` 1.81.0, `api.things-update` 1.41.0.
+  `api.things` 1.82.0, `api.things-update` 1.42.0.
 - **Bare frame** (`PostLinkedThings.tsx`, `PostInteractiveThing.tsx`,
   `Thingtime/ThingView.tsx`). An attached Thing has no surface, radius or
   padding; its title row shows on focus or while its menu is open.
@@ -63,8 +64,8 @@ and height for full-width posts.
   always use the standard card.
 - The whole designed box is capped. On a standard full-width post each
   full-bleed part (media, attached Things) is capped, not the text.
-- Versions are 1.81.0 and 1.41.0 because PR #1707 lands first with 1.80.0
-  and 1.40.0.
+- Versions are 1.82.0 and 1.42.0: `main` holds 1.80.0 and 1.40.0, and
+  PR #1707 lands first with 1.81.0 and 1.41.0.
 
 ## Checks
 

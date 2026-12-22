@@ -19,9 +19,16 @@ for (const kinds of [['post'], ['post', 'comment'], ['comment'], ['data']]) {
     assert.deepEqual(edited.renderComponent, created.renderComponent);
     assert.equal(edited.text, 'edited');
     assert.equal(renderComponentDeclaration(edited)?.kind, 'reference');
-    const cleared = validate(kinds, { ...edited, renderComponent: null });
-    assert.equal('renderComponent' in cleared, false);
-    assert.equal(renderComponentDeclaration(cleared), null);
+    const nulled = validate(kinds, { ...edited, renderComponent: null });
+    if (kinds.includes('post') || kinds.includes('comment')) {
+      // a post or comment goes back to its standard card: no key is stored
+      assert.equal('renderComponent' in nulled, false);
+      assert.equal(renderComponentDeclaration(nulled), null);
+    } else {
+      // every other kind keeps null as an unavailable renderer, never an inferred one
+      assert.equal(nulled.renderComponent, null);
+      assert.equal(renderComponentDeclaration(nulled)?.kind, 'invalid');
+    }
     assert.equal('renderComponent' in validate(kinds, { text: 'replacement' }), false);
   });
 }
