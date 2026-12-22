@@ -122,6 +122,12 @@ export const SHELL_COMMANDS = [
 	'components.sort',
 	'components.scope',
 	'components.more',
+	// One card ({id}, its key): show a design ({design}), toggle a reaction
+	// ({token}), add to or remove from the library, open the save-version panel.
+	'components.design',
+	'components.react',
+	'components.library',
+	'components.version',
 	// The Lopu page: Chat or Voice ({mode}), show or hide the conversations
 	// column, open the conversations sheet (mobile), Sign in and Create an account.
 	'lopu.mode',
@@ -130,7 +136,8 @@ export const SHELL_COMMANDS = [
 	'lopu.login',
 	'lopu.register',
 	'settings.tab',
-	'settings.login'
+	'settings.login',
+	'settings.switch'
 ] as const;
 
 export type ShellCommandName = (typeof SHELL_COMMANDS)[number];

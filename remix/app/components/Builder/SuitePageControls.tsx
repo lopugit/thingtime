@@ -4,6 +4,7 @@ import { Box, Button, Flex, Switch, Text } from '@chakra-ui/react';
 import { ALL_SUITES } from '~/schemas/appSuites/index';
 import { materializeSuite } from '~/schemas/behaviourSuites';
 import { suitePageRevision } from '~/schemas/suitePageRevision';
+import { APP_REGIONS, type AppRegionKey } from '~/schemas/thingtimeApp/appLayout';
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useLopu } from '../Lopu/useLopu';
@@ -108,6 +109,13 @@ export function SuitePageControls({ draft }: { draft: UseWebpageDraft }) {
 					<Text color={MUTED} fontSize="11px">
 						Your copy of the {origin.suiteTitle} app’s page.
 					</Text>
+					{draft.repaired?.length ? (
+						<Box role="status" bg={WASH} borderRadius="8px" px={2} py={2} data-testid="builder-suite-page-repaired">
+							<Text fontSize="12px">
+								Added since your copy was made: {draft.repaired.map((key) => APP_REGIONS[key as AppRegionKey] || key).join(', ')}. They sit where the built-in layout has them; Save to keep them in your copy.
+							</Text>
+						</Box>
+					) : null}
 					{newer && !confirming ? (
 						<Box role="status" bg={WASH} borderRadius="8px" px={2} py={2}>
 							<Text fontSize="12px">A newer built-in version of this page is available.</Text>

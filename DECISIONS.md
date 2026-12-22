@@ -110,6 +110,66 @@ These patterns show up again and again — default to them when unsure:
   and the HTML docs carry their text for non-JS clients. The wider React
   parity audit and roadmap is `docs/builder-react-parity.md`.
 
+**The local workflow steps bundle inlines JSON (2026-12-19)**
+- **Fix the shared bundler, not each JSON import.** In dev, `workflow/nitro`
+  loads its steps bundle with Node's native ESM loader. Upstream
+  `@workflow/builders` left JSON external and dropped `with { type: 'json' }`
+  (vercel/workflow#3157, #4442), so every local step failed, including Lopu's
+  replies. A small pnpm patch (`remix/patches/`) inlines JSON, as the
+  production build does, so dev and production load the same data the same way.
+- **Inline rather than preserve the attribute.** The unmerged upstream fix,
+  #3160, only kept the attribute. Our step code also has attribute-less and
+  named JSON imports (`import { features } from './generated/inventory.json'`),
+  which Node's native loader can never load. Inlining covers every case
+  without touching app code.
+- **A patch, not a loader hook or a per-file workaround.** `workflow/nitro`
+  exposes no esbuild hook and no option that inlines JSON. Drop the patch once
+  upstream inlines JSON or keeps the attributes. The regression test
+  (`scripts/workflow-step-bundle.test.mjs`) will show whether an upgrade still
+  needs it.
+
+**A missing script or build asset is a 404, never the page shell (2026-12-19)**
+- **Any path under `/assets/`, and a `.js`, `.mjs`, `.css` or `.map` path at
+  the root, under a `_` folder (`/_vercel/`) or under a `public/` folder,
+  that has no file gets a plain-text 404 with `no-store`.** Before this, the
+  page catch-all answered it with the HTML shell and 200: the browser parsed
+  the shell as the script ("Unexpected token '<'"), and the `/assets/`
+  route's year-long `immutable` header could pin that HTML in a cache as the
+  file. One pattern (`STATIC_ASSET_PATH`) drives both the Nitro catch-all
+  (web and the desktop app's local server) and the Vercel route, so the two
+  cannot drift.
+- **Vercel sends these misses to the Nitro function rather than answering 404
+  in the route config.** One code path answers them everywhere, and only
+  misses cost an invocation: every real file is served by the filesystem
+  route first.
+- **The extension rule is a list of places files live, not "any path ending
+  in `.js`".** Usernames and slugs may contain dots, so `/profile/john.js` is
+  a profile page and must keep its shell. A new `public/` folder that is not
+  added to `STATIC_FOLDERS` only falls back to the old behaviour, and a test
+  fails until it is listed.
+
+**No Vercel Analytics in the desktop app (2026-12-19)**
+- **The desktop app skips the Vercel Analytics script instead of the local
+  server learning a fake `/_vercel/insights` route.** Vercel serves that
+  script and its beacon only to its own deployments. The desktop app serves
+  the same web build from a local server, which answered the script with the
+  HTML shell, so every full load threw "Unexpected token '<'" and no visit was
+  counted anyway. Gating the `analytics` region on the existing desktop flag
+  (`useElectronDesktop`) removes the error and sends nothing from the desktop
+  app; web analytics are unchanged. Desktop usage analytics, if wanted, would
+  be a separate choice.
+
+**A screen whose code a deploy replaced says so, not "couldn't load your session" (2026-12-19)**
+- **When the root error is a chunk-load failure, the error screen says "A
+  newer version of Thingtime is available" with one Reload button.** The
+  session is fine; the deploy moved on. Before, it showed the session error
+  copy, its Try again button (a revalidate, which cannot fetch the missing
+  code) and the desktop-connection help. Every other root failure keeps the
+  session page.
+- **The session probe and its back-off keep running on both screens.** A
+  healthy session still reloads the page on the same 30 s to 5 min schedule,
+  so a tab left open recovers on its own; Reload is the immediate way.
+
 **The app layout is a Builder page (2026-12-18)**
 - **The root draws one Builder page, the Thingtime app; native and Builder
   parts are both blocks of it.** Owner: "Instead of having a layout file with
@@ -126,10 +186,20 @@ These patterns show up again and again — default to them when unsure:
   drew. One registry (`components/Shell/AppLayoutHost.tsx`) maps each region
   key to its component and keeps its gate (popup, password screens, signed-in
   owner) in code. Native Thingtime always draws the built-in layout; Builder
-  Thingtime draws the viewer's own copy (the Thingtime app's `app` page) when
-  it still has every region exactly once, and the built-in one otherwise, so
-  no edit can lose the page, the navigation or a host. Regions only draw in
-  the root, never inside a page.
+  Thingtime draws the viewer's own copy (the Thingtime app's `app` page).
+  Regions only draw in the root, never inside a page.
+- **A saved app layout is repaired, never replaced, when it lacks a region
+  (2026-12-18).** Project manager, applying the owner's choice-over-replacement
+  rule: "never throw away a user's arrangement. Instead, insert each missing
+  new region into the viewer's saved copy, at its built-in position relative
+  to its neighbours." `acceptAppLayout` puts a missing region after its
+  nearest earlier built-in neighbour (else before the nearest later one, else
+  at the end of its frame) and keeps the viewer's order of everything else,
+  at draw time. The Builder opens the same repaired copy so what the viewer
+  edits matches what they see, lists the added regions, and writes them only
+  when the viewer saves (project manager: "Don't write it to storage on
+  open"). The "newer built-in version" note and Reset still apply. Only a repeated or unknown region, a viewer block holding a region's
+  id, or a layout that throws draws the built-in layout instead.
 
 **Moderation and privacy (2026-12-13)**
 - **Moderators only see public and link-shared content.** Owner: "Private
@@ -145,6 +215,20 @@ These patterns show up again and again — default to them when unsure:
   overridden; the excerpt, file name, label and text are withheld, and a
   deleted Thing counts as hidden.
 
+**User preferences (2026-12-18)**
+- **Preferences sync across devices by default, with a per-device opt-out.**
+  Owner, in the project manager chat: "Let's make it on by default ❤️❤️❤️❤️❤️
+  I changed my thinking around device uniqueness recently with the drawer
+  ordering stuff". This follows the synced drawer layouts (PR #1583). The
+  interface style ("Same on all my devices", Settings → Appearance →
+  Navigation style) was the first preference to change: it shipped off by
+  default in PR #1676 and is on by default from PR #1679. Each device keeps the switch,
+  so turning it off on one device keeps that device's own style. When devices
+  disagree, the choice picked most recently wins; a choice from before the
+  stamps existed ranks above the built-in default and below any stamped
+  choice, and between two of those the first device to load wins. New
+  per-user preferences should follow the same rule: synced by default, with a
+  per-device opt-out.
 **Builder Thingtime pages (2026-12-18)**
 - **All of Thingtime becomes customisable as Builder pages, one surface at a
   time, with choice over replacement.** Owner goal, run by the project
@@ -194,6 +278,48 @@ These patterns show up again and again — default to them when unsure:
   notifications in Builder** opens the page. Retry on a failed load now
   reloads: it used to set the same filters again, which changed nothing and
   so never refetched.
+- **Any block can open a menu by mouse, touch or keyboard.** A context menu
+  opens on right-click, on a 500 ms touch long-press and on the context-menu
+  key or Shift+F10. A press blocks a drag and drops the click it ends with,
+  and the keyboard puts focus in the menu and back. The menu is the shared
+  Thing context menu, or a native part where a page needs one. The Builder
+  pages and the native rows use the same hook, so both layouts behave the
+  same. This replaced the small right-click list added for channel Rename.
+- **Settings rows are data the section owns.** Each settings section with
+  simple rows now returns them from a hook in its own file: a label, a hint,
+  and a switch or a native control. The native list and the Builder page both
+  draw from that, so a row is written once. The Builder draws the label, hint
+  and switch as blocks; a select or a button stays native in a slot keyed by
+  section and row, in its place in the row. A page saved before still gets
+  the whole native section in its old slot. The first seven sections are the
+  ones whose bodies are only rows. Privacy, Appearance and Security mix rows
+  with other content and follow later.
+- **Mixed settings sections are rows too; anything richer is a native row in
+  its place.** Privacy, Appearance, Drawer, Close menu after click, Security,
+  Builder, This Mac and Lopu now build rows the same way. A row with a label and
+  a switch is blocks. A picker, a select, the passkeys list or the desktop
+  node cards stay native, each in its own keyed slot in its place in the
+  list, so the section's order is the same in both layouts. Drawer was not
+  on the request, but it has the same mix, so it moved with Appearance.
+  - Spacing: three layouts copy what native drew. Sections whose rows sat
+    in one column with no gap are `packed`. Close menu after click is
+    `dense` (a heading, then small switches, children indented). Nothing
+    native moved by a pixel.
+  - Pages saved before: a section that was a part draws the whole native
+    section in its old slot. One that was a section draws only its rows
+    there, because the saved page already draws its title. The old Things
+    part, now split into Builder and This Mac, draws both in its slot.
+  - This Mac's title (This device on a phone) is data, so the Builder page
+    reads it like a summary. It still has no summary line.
+  - The settings hooks now run for every tab, not only the open one. The
+    desktop node status (polled every 30 seconds in the desktop app) and the
+    device list therefore load only while the Things tab shows, as before.
+  - Lopu: the old reason to keep it native (a body shared with the user
+    settings modal) was stale, because the modal draws the same
+    `SettingsContent`. Its dictation rows are still shared with the voice
+    controls, so `LopuDictationSettings` keeps its render prop over the same
+    row hook. The "Voice transcription" heading and the AI defaults editor
+    are native rows.
 - **A block can open a native right-click menu by name.** Builder blocks
   have no context menus of their own, and the Spaces channel rows need
   Rename. Rather than keep each row native, a block marks itself with
@@ -271,6 +397,25 @@ These patterns show up again and again — default to them when unsure:
   place. No "New component" button was added, because native has none.
   `/components/:key` and its docs stay native. Native stays the default;
   **Customise Components page in Builder** opens the page.
+- **Components cards are row templates around four native parts (22 December
+  2026).** This replaces "the cards stay native" above. Each card's title
+  link, badges, author and time, description, designs click-through,
+  reaction pills, tags, Add to library, Save version and Docs are blocks in a
+  keyed `ttEach`, filled by `componentCardFields`, which the native card also
+  reads. Only what needs a live renderer or a picker stays native, in slots
+  keyed by the card: the preview with its open-link, the Args and Schema
+  expanders, the "+ react" emoji picker and the save-version panel. Each
+  card's own state (the shown design, arg values, what is open, the version
+  name and audience) moved from the card into the page, kept per card key,
+  because the blocks, the four native parts and the native card all show it;
+  so switching the interface keeps an open card open. That state is not
+  dropped when a card leaves the list, so a card that comes back (after a
+  filter, say) reopens as it was; native used to forget it only when the card
+  unmounted. Card commands name the card by its key and are ignored unless
+  the card is on the page; a reaction command must name a reaction the card
+  shows, because the template only draws those. The title and Docs are plain
+  links (the renderer routes them in-app), so they need no command. Saved
+  pages keep their whole-card slot.
 - **Lopu: the chat page's frame is a Builder page; the conversations and the
   chat stay native.** In Builder Thingtime `/lopu` draws one page
   (`thingtime-lopu`): the header (eyebrow, 🦄 avatar, title, status), Chat |
@@ -285,6 +430,16 @@ These patterns show up again and again — default to them when unsure:
   the default; **Customise Lopu page in Builder** opens the page. Template CSS
   may now set `-webkit-line-clamp`, `-webkit-box-orient` (a one-line clamp,
   Chakra's `noOfLines`) and `-webkit-tap-highlight-color`.
+- **Infinite scroll trusts the sentinel's live position, not only the
+  observer entry (2026-12-19).** A Builder page portals its rows in a frame
+  after the scroll sentinel mounts, so the first IntersectionObserver entry can
+  say "in view" for a sentinel the rows have already pushed far down, and the
+  page fetched its second page on open. Every sentinel uses the one shared
+  check in `remix/app/hooks/useLoadMoreSentinel.ts`: an entry must intersect
+  and the sentinel's `getBoundingClientRect().top` must still be within the
+  margin of the viewport. Lists use the hook where they can, or the exported
+  `sentinelShouldLoadMore` where they keep their own loading state. A new
+  sentinel must not test `isIntersecting` alone.
 
 **App platform (full-power app namespaces — `TODO/claude-todo/16-full-power-app-namespaces.md`, 2026-07-29)**
 - **Namespace = server-stamped scalar root `appId`, NOT the acl.** Users can

@@ -28,7 +28,7 @@ function fixture(flush: () => Promise<void>, retire: () => Promise<void>) {
 		capturePostEditorValue: async () => doc, postTextEditorRef: { current: null }, setPostEditorValue: () => {},
 		accountDraft: { capture: (value: any) => captures.push(value), flush, retire }, draftContent: {}, draftSnapshot: '{}',
 		draftAttachments: [], crypto: { randomUUID }, type: 'text', blocksToText: () => 'Exact latest text', showListing: false,
-		composerAttachments: [], layoutSpans: {}, mediaDefaults: undefined, mediaStyles: {}, layoutMode: 'auto', parsedTags: [], isComment: false, isEdit: false,
+		composerAttachments: [], layoutSpans: {}, mediaDefaults: undefined, mediaStyles: {}, layoutMode: 'auto', parsedTags: [], isComment: false, isEdit: false, editsComment: false, inThread: false,
 		user: { id: 'fixture-owner' }, visibility: 'private', postTitle: '', subspaceId: null, showPhotos: false,
 		clonePostJson: (value: unknown) => structuredClone(value), lopu: (value: any) => notifications.push(value),
 		reset: () => { pending.current = null; }, onPosted: (value: any) => posted.push(value),
@@ -99,10 +99,24 @@ for (const mode of ['edit', 'rich-comment']) test(`${mode} completion is indepen
 		context.api.v1.things.update = async (payload: any) => { f.requests.push(payload); return { post: { id: payload.id } }; };
 	} else {
 		context.isComment = true;
+		context.inThread = true;
 		context.parentId = 'fixture-parent';
 		context.api.v1.things.comment = async (payload: any) => { f.requests.push(payload); return { comment: { id: payload.shareId } }; };
 	}
 	await f.run();
 	assert.equal(f.posted.length, 1);
 	assert.equal(f.requests.length, 1);
+});
+
+test('a comment edit gains the post shape and sends no audience, title, subspace or flair', async () => {
+	const f = fixture(never, never);
+	const context = f.context as any;
+	Object.assign(context, { isEdit: true, editsComment: true, inThread: true, editPost: { id: 'text-comment', thingtime: ['comment'] }, editAttachmentOrderChanged: false, customAcl: ['tt:public'] });
+	context.api.v1.things.update = async (payload: any) => { f.requests.push(payload); return { post: { id: payload.id } }; };
+	await f.run();
+	const [sent] = f.requests;
+	assert.equal(f.posted.length, 1);
+	assert.deepEqual([...sent.thingtime], ['post', 'comment']);
+	for (const field of ['visibility', 'acl']) assert.equal(field in sent, false, field);
+	for (const field of ['title', 'subspaceId', 'flairId']) assert.equal(field in sent.crystal, false, field);
 });

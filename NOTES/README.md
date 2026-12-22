@@ -1,5 +1,7 @@
 # Thingtime notes
 
+[Community direct messages never appear in a community](community-direct-messages-gap-2026-12-19.md) — `createChat` sets `communityId` only on channels and New message sends none, so a community's Direct messages section is always empty; what would close it (2026-12-19).
+
 [Saving device Things to the account](device-things-save-to-account-2026-12-20.md) — how Mac file records (device-stored Things) move to the account with the same id, using the existing storage choices (2026-12-20); built in #1737 (2026-12-21).
 
 [Shared pages whose data needs the viewer's own access](shared-page-viewer-reads-2026-12-18.md) — why a member sees an empty shared Agent board, why running shared Actions as the viewer needs a read-only endpoint list and a data-flow fence first, and three options for the owner (2026-12-18).

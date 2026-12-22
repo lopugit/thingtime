@@ -9,7 +9,7 @@ import { NAV_VARIANTS, NAV_VARIANT_LABELS, isBuilderNavVariant } from '../Nav/na
 import { useInterfaceSync } from '../Nav/InterfaceSyncHost';
 import { useNavVariant } from '../Nav/useNavVariant';
 import { useElectronDesktop } from '../Shell/ShellProvider';
-import { SettingRow } from './SettingsSection';
+import type { SettingRowModel } from './settingsRows';
 
 const THINGTIME_APP = 'thingtime';
 
@@ -34,9 +34,9 @@ const CUSTOMISE: [Part, string][] = [
 	['settings', 'Customise settings in Builder']
 ];
 
-/** Settings, Appearance: which navbar the app draws, and ways into the
- * Builder to change the chosen one and the drawer. */
-export const NavStyleSettingRow = ({ onNavigate }: { onNavigate?: () => void }) => {
+/** Settings, Appearance: the row choosing which navbar the app draws, with
+ * ways into the Builder to change the chosen one and the drawer. */
+export const useNavStyleRow = (onNavigate?: () => void): SettingRowModel => {
 	const { variant, setVariant } = useNavVariant();
 	const user = useCurrentUser();
 	const signedIn = !!user && !user.temporary;
@@ -74,8 +74,11 @@ export const NavStyleSettingRow = ({ onNavigate }: { onNavigate?: () => void }) 
 				: 'Built with the Builder: sign in to customise it'
 			: 'The look of the bar at the top of every page';
 
-	return (
-		<SettingRow label="Navigation style" hint={hint}>
+	return {
+		id: 'navStyle',
+		label: 'Navigation style',
+		hint,
+		control: (
 			<Flex columnGap={1} rowGap={1} flexWrap="wrap" justifyContent="flex-end">
 				{NAV_VARIANTS.map((option) => (
 					<Button key={option} size="xs" variant={variant === option ? 'solid' : 'ghost'} aria-pressed={variant === option} onClick={() => setVariant(option)}>
@@ -92,7 +95,7 @@ export const NavStyleSettingRow = ({ onNavigate }: { onNavigate?: () => void }) 
 					</>
 				) : null}
 				{sync.available ? (
-					<Flex as="label" width="100%" justifyContent="flex-end" alignItems="center" gap={2} fontSize="12px" cursor="pointer" title="Off: this device keeps its own style. On: every device you sign in on uses the same style, unless you turn this off there.">
+					<Flex as="label" width="100%" justifyContent="flex-end" alignItems="center" gap={2} fontSize="12px" cursor="pointer" title="On (the default): every device you sign in on uses the style you picked most recently, unless you turn this off there. Off: this device keeps its own style.">
 						<Switch size="sm" isChecked={sync.following} isDisabled={sync.busy} onChange={(event) => void sync.setFollowing(event.target.checked)} data-testid="interface-sync" />
 						Same on all my devices
 					</Flex>
@@ -103,6 +106,6 @@ export const NavStyleSettingRow = ({ onNavigate }: { onNavigate?: () => void }) 
 					</Text>
 				) : null}
 			</Flex>
-		</SettingRow>
-	);
+		)
+	};
 };
