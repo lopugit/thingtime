@@ -354,6 +354,19 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   (`ttTemplates`/`ttUse`/`ttSlot`) are deprecated in the docs, schema 1.12.0,
   Lopu and `AI_ALL.md`. Code: `remix/app/components/Builder/componentElements.ts`,
   `ComponentElementChrome.tsx`. — **Claude (AI)**
+- 2026-12-19: **Builder Thingtime: the Components library is a Builder
+  page.** In Builder Thingtime (not the desktop app) `/components` draws its
+  own page from the Thingtime app. The header, the 💎 Schemas button, the
+  search field and Search button, each library, view, sort and show pill, the
+  count line, the card list's layout, the empty messages and Load more are
+  individually editable blocks; the query box, the administrators' catalog
+  importer, the scroll sentinel and each component card stay native in named
+  slots. Native stays the default. Settings → Appearance → **Customise
+  Components page in Builder** opens the page. Also fixed: a card's **Add to
+  library** now turns into **In my library** at once; it used to keep its old
+  label until the list reloaded.
+  [PR #1716 notes](../PRs/1716-claude-builder-components-page--components-library-as-a-builder-page.md).
+  **Claude (AI)**
 - 2026-12-20: Add a manual, independently gated publisher for the Hobby
   production gateway, with Hobby-only alias assignment and rollback.
   **Codex (AI)**

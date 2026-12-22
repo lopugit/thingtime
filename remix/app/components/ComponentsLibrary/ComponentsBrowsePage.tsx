@@ -38,6 +38,11 @@ import { getThingtimeSchema } from '~/schemas/registry';
 import type { SchemaThingField } from '~/schemas/registry';
 import { describeSchemaField } from '~/schemas/tools';
 import { getUserDisplayName, getUserIdentityDetail } from '~/utils/userIdentity';
+import { isBuilderNavVariant, readNavVariantCache } from '~/components/Nav/navVariant';
+import { useNavVariant } from '~/components/Nav/useNavVariant';
+import { useElectronDesktop } from '~/components/Shell/ShellProvider';
+import { COMPONENTS_PAGE_SCOPES, COMPONENTS_PAGE_SORTS, COMPONENTS_PAGE_VIEWS, exclusiveFlags, type ShellComponentsPageScope } from '~/components/Shell/shellScope';
+import { isElectronDesktop } from '~/utils/electronBridge';
 import { CatalogImporter } from './CatalogImporter';
 
 import {
@@ -46,6 +51,8 @@ import {
   deepLinkKeyFor,
   entryToCardSource,
   isAttributionTag,
+  LOAD_MORE_MARGIN_PX,
+  shouldLoadMore,
   type BrowseComponentEntry,
   type BrowseComponentsResponse,
   type ComponentCardSource,
@@ -271,6 +278,10 @@ const ComponentCard = React.memo(({ source: family, onReact, onSave, onSaveVersi
     setValues({ ...defaultsFromArgs(family.args), ...(family.savedArgs || {}) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [family.key]);
+  // a save or a reaction patches the family; keep the shown design in step
+  React.useEffect(() => {
+    setActive((prev) => (prev.id === family.id ? family : prev));
+  }, [family]);
 
   const switchDesign = React.useCallback(
     async (design: ComponentDesignRef) => {
@@ -761,11 +772,22 @@ ComponentCard.displayName = 'ComponentCard';
 
 // ---------------------------------------------------------------------------
 
+// Builder Thingtime draws the viewer's Components page (Shell/ShellPageHost.tsx,
+// page `thingtime-components`) with the same parts; the desktop app keeps this
+// native page. Load its module early when the cached style is Builder.
+const loadShellPageHost = () => import('~/components/Shell/ShellPageHost');
+if (typeof window !== 'undefined' && isBuilderNavVariant(readNavVariantCache()) && !isElectronDesktop()) void loadShellPageHost();
+const ShellPageHost = React.lazy(loadShellPageHost);
+
+const oneOf = <T extends string>(options: readonly T[], value: unknown): T | null => (options as readonly unknown[]).includes(value) ? (value as T) : null;
+
 export const ComponentsBrowsePage = () => {
   const navigate = useNavigate();
   const api = useApi();
   const lopu = useLopu();
   const user = useCurrentUser();
+  const { mode: interfaceMode } = useNavVariant();
+  const electron = useElectronDesktop();
 
   const cacheKey = cacheKeyFor(user?.id);
   const cached = React.useMemo(
@@ -1026,19 +1048,20 @@ export const ComponentsBrowsePage = () => {
       runBrowse({ cursor: stateRef.current.nextCursor });
     }
   };
-  const sentinelRef = React.useRef<HTMLDivElement | null>(null);
+  // The sentinel is state, not a ref: in Builder Thingtime it moves from the
+  // native fallback into the Builder page, and the observer follows it.
+  const [sentinel, setSentinel] = React.useState<HTMLDivElement | null>(null);
   React.useEffect(() => {
-    const sentinel = sentinelRef.current;
     if (!sentinel || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
       (observed) => {
-        if (observed.some((observedEntry) => observedEntry.isIntersecting)) loadMoreRef.current();
+        if (shouldLoadMore(observed, sentinel.getBoundingClientRect().top, window.innerHeight)) loadMoreRef.current();
       },
-      { rootMargin: '600px 0px' }
+      { rootMargin: `${LOAD_MORE_MARGIN_PX}px 0px` }
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, []);
+  }, [sentinel]);
 
   // ---- render -------------------------------------------------------------
 
@@ -1059,8 +1082,33 @@ export const ComponentsBrowsePage = () => {
   );
 
   const countLabel = total !== null ? `${total}${totalCapped ? '+' : ''}` : entries.length ? String(entries.length) : '…';
+  const countText =
+    scope === 'all'
+      ? `${countLabel} component${countLabel === '1' ? '' : 's'}${lib !== 'all' ? ` · ${COMPONENT_LIBRARY_LABELS[lib] || lib}` : ''}`
+      : scope === 'mine'
+        ? `${countLabel} of yours`
+        : `${entries.length} in your library`;
+  const showEmpty = !sources.length && !loading;
 
-  return (
+  // The native parts both layouts draw.
+  const importer = user?.isAdmin ? <CatalogImporter key={user.id} onPublished={() => { familyCacheRef.current.clear(); void runBrowse(); }} /> : null;
+  const queryInput = (
+    <Input
+      _placeholder={{ color: 'var(--tt-text, #5a5a66)' }}
+      border="none"
+      fontSize="md"
+      height="100%"
+      onChange={(event) => setQ(event.target.value)}
+      outline="none"
+      padding={0}
+      placeholder="Search every component…"
+      value={q}
+      variant="unstyled"
+    />
+  );
+  const sentinelBox = <div ref={setSentinel} />;
+
+  const renderNative = () => (
     <Flex background="var(--tt-surface, #fafafb)" justifyContent="center" minHeight="100vh" width="100%">
       <Flex direction="column" gap={5} maxWidth={view === 'feed' ? '760px' : '1180px'} pb={24} paddingTop="calc(var(--thingtime-safe-area-top, 0px) + var(--tt-nav-clearance, 54px) + 36px)" px={4} width="100%">
         <Flex align="baseline" gap={3} wrap="wrap">
@@ -1082,7 +1130,7 @@ export const ComponentsBrowsePage = () => {
           </Button>
         </Flex>
 
-        {user?.isAdmin && <CatalogImporter key={user.id} onPublished={() => { familyCacheRef.current.clear(); void runBrowse(); }} />}
+        {importer}
 
         {/* same wash field as /search and /schemas */}
         <form onSubmit={submit}>
@@ -1107,18 +1155,7 @@ export const ComponentsBrowsePage = () => {
                 zIndex={1}
               >
                 <Search color="var(--tt-muted, #9a9aa6)" size={18} />
-                <Input
-                  _placeholder={{ color: 'var(--tt-text, #5a5a66)' }}
-                  border="none"
-                  fontSize="md"
-                  height="100%"
-                  onChange={(event) => setQ(event.target.value)}
-                  outline="none"
-                  padding={0}
-                  placeholder="Search every component…"
-                  value={q}
-                  variant="unstyled"
-                />
+                {queryInput}
                 <Button colorScheme="pink" isLoading={loading && !entries.length} size="sm" type="submit" variant="solid">
                   Search
                 </Button>
@@ -1176,11 +1213,7 @@ export const ComponentsBrowsePage = () => {
         </Flex>
 
         <Text color="var(--tt-faint, #b6b6c0)" fontSize="12px">
-          {scope === 'all'
-            ? `${countLabel} component${countLabel === '1' ? '' : 's'}${lib !== 'all' ? ` · ${COMPONENT_LIBRARY_LABELS[lib] || lib}` : ''}`
-            : scope === 'mine'
-              ? `${countLabel} of yours`
-              : `${entries.length} in your library`}
+          {countText}
         </Text>
 
         {view === 'feed' && <Flex direction="column" gap={3}>{sources.map(cardFor)}</Flex>}
@@ -1195,7 +1228,7 @@ export const ComponentsBrowsePage = () => {
           </Box>
         )}
 
-        {!sources.length && !loading && (
+        {showEmpty && (
           <Box
             color="var(--tt-muted, #9a9aa6)"
             padding={10}
@@ -1209,7 +1242,7 @@ export const ComponentsBrowsePage = () => {
           </Box>
         )}
 
-        <div ref={sentinelRef} />
+        {sentinelBox}
         {nextCursor && (
           <Button alignSelf="center" isLoading={loading} onClick={() => loadMoreRef.current()} size="sm" variant="outline">
             Load more
@@ -1217,5 +1250,70 @@ export const ComponentsBrowsePage = () => {
         )}
       </Flex>
     </Flex>
+  );
+
+  if (interfaceMode !== 'builder' || electron) return renderNative();
+
+  // Builder Thingtime: the same parts in the viewer's Components page. Until its
+  // module arrives the native layout shows, so the page is never empty.
+  const componentsPage: ShellComponentsPageScope = {
+    busy: loading && !entries.length,
+    moreBusy: loading,
+    signedIn: !!user,
+    view: { ...exclusiveFlags(COMPONENTS_PAGE_VIEWS, view), name: view },
+    sort: exclusiveFlags(COMPONENTS_PAGE_SORTS, sort),
+    scope: exclusiveFlags(COMPONENTS_PAGE_SCOPES, scope),
+    lib: exclusiveFlags(LIB_FILTERS, lib),
+    count: countText,
+    cards: sources.map(({ key }) => ({ id: key })),
+    empty: { visible: showEmpty, all: scope === 'all', mine: scope === 'mine', library: scope === 'library' },
+    more: { visible: !!nextCursor },
+    has: { importer: !!user?.isAdmin, query: true, sentinel: true }
+  };
+  return (
+    <React.Suspense fallback={renderNative()}>
+      <ShellPageHost
+        page="components"
+        scope={{ componentsPage }}
+        parts={{
+          'components-importer': importer,
+          // A form of its own, so Enter in the query box still searches.
+          'components-query': (
+            <Box as="form" display="contents" onSubmit={submit}>
+              {queryInput}
+            </Box>
+          ),
+          'components-sentinel': sentinelBox
+        }}
+        keyedParts={{
+          'components-card': (key) => {
+            const source = sources.find((entry) => entry.key === key);
+            return source ? cardFor(source) : null;
+          }
+        }}
+        handlers={{
+          'components.submit': () => runBrowse(),
+          'components.schemas': () => navigate('/schemas'),
+          'components.lib': ({ input }) => {
+            const next = oneOf(LIB_FILTERS, input.lib);
+            if (next) setAndRun({ lib: next });
+          },
+          'components.view': ({ input }) => {
+            const next = oneOf(COMPONENTS_PAGE_VIEWS, input.view);
+            if (next) setView(next);
+          },
+          'components.sort': ({ input }) => {
+            const next = oneOf(COMPONENTS_PAGE_SORTS, input.sort);
+            if (next) setAndRun({ sort: next });
+          },
+          'components.scope': ({ input }) => {
+            // Mine and Library need an account, like the native pills.
+            const next = oneOf(COMPONENTS_PAGE_SCOPES, input.scope);
+            if (next && user) setAndRun({ scope: next });
+          },
+          'components.more': () => loadMoreRef.current()
+        }}
+      />
+    </React.Suspense>
   );
 };
