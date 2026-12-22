@@ -333,6 +333,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   docs, Search, the view, sort and show pills, Create a Schema, the count
   line, the feed, grid and columns containers, the empty card and Load more
   are editable blocks. The desktop app and native mode keep the native page.
+  The infinite-scroll marker and Load more firing together fetch the next
+  page once.
   [PR #1717 notes](../PRs/1717-claude-builder-schemas-page--schemas-page-as-a-builder-page.md) **Claude (AI)**
 - 2026-12-20: Add a manual, independently gated publisher for the Hobby
   production gateway, with Hobby-only alias assignment and rollback.

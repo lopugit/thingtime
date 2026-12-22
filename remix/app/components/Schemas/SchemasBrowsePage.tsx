@@ -42,6 +42,7 @@ import { SchemaThingForm } from './SchemaThingForm';
 import {
   SCHEMAS_LEGACY_CACHE_KEY,
   entryToCardSource,
+  claimNextPage,
   isSeededBuiltinMirror,
   readCachedSchemas,
   registryToCardSource,
@@ -804,9 +805,8 @@ export const SchemasBrowsePage = () => {
 
   const loadMoreRef = React.useRef<() => void>(() => {});
   loadMoreRef.current = () => {
-    if (stateRef.current.nextCursor && !stateRef.current.loading) {
-      runBrowse({ cursor: stateRef.current.nextCursor });
-    }
+    const cursor = claimNextPage(stateRef.current);
+    if (cursor) runBrowse({ cursor });
   };
   // The marker is in the native layout or in the Builder page's slot; observe
   // whichever is mounted.

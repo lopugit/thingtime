@@ -19,6 +19,12 @@ Branch `claude/builder-schemas-page`, from `main`.
   `schemas-card` (one keyed slot per schema).
 - Settings → Appearance gains **Customise schemas in Builder**; the Thingtime
   app suite gains the Schemas page and its Component.
+- The next page is fetched once when the infinite-scroll marker and **Load
+  more** fire together. In the Builder interface, scrolling to Load more fired
+  the marker, and the click about 20 ms later asked for the same page again
+  before React re-rendered with `loading` set. `claimNextPage`
+  (`schemaBrowseTypes.ts`) hands the cursor out once and marks the load
+  started straight away.
 
 ## Decisions
 
@@ -54,6 +60,8 @@ Branch `claude/builder-schemas-page`, from `main`.
 ## Checks
 
 - `schemasPageComponent.test.ts`: 9/9; `darkButtonHover.test.ts` passes.
+- `schemaBrowseTypes.test.ts`: 6/6, including the new `claimNextPage` case
+  (marker and Load more together fetch the next page once).
 - `test:nav`: 140 pass, 0 fail (includes the new `shellNavDocument` and
   `shellSlot` cases).
 - `test:schemas`: 448 pass, 0 fail, including `behaviourSuites.test.ts`.

@@ -15949,6 +15949,9 @@ separate from deterministic discovery/lease tests.
       and saved: `/schemas` shows both, also after a reload, and the edited
       button still opens and closes the Schema builder. **Reset to default**
       puts it back.
+- [ ] Builder schemas page: scroll down until the infinite-scroll marker
+      fires, then press **Load more** straight away. The network panel shows
+      one request for the next page, not two (`claimNextPage`).
 - [ ] Builder schemas page, not yet checked: the desktop app (keeps the
       native page), a real second page from the server (the local stack
       returns every schema in one page), schemas from many other accounts,
