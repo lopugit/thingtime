@@ -14,7 +14,7 @@ import { SHELL_COMMANDS, SHELL_PREFERENCES } from '../components/Shell/shellComm
 // type, default and example an author needs is here, so nobody has to read a
 // minified bundle to find them.
 
-export const TEMPLATE_SCHEMA_VERSION = '1.11.0';
+export const TEMPLATE_SCHEMA_VERSION = '1.12.0';
 export const TEMPLATE_SCHEMA_PATH = '/docs/template-schema.json';
 
 const scopePath = { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z0-9_-]+)*$', description: 'A dotted scope path: an argument (pageSize), page state (query.limit), a source result (result.items), a row value (item.price) or a $ui value.' };
@@ -60,7 +60,7 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 			required: ['tag'],
 			properties: {
 				tag: { type: 'string', description: 'An allowlisted HTML/SVG tag or a tt-* control (tt-carousel, tt-collection, tt-style, tt-effect, tt-form, tt-select, tt-change, tt-dialog, tt-menu, tt-upload, tt-mapbox, …). tt-style props: $defs/ttStyleProps; tt-effect props: $defs/ttEffectProps.' },
-				ttTemplates: { type: 'object', propertyNames: templateName, additionalProperties: node, description: 'Named child templates for this element and everything inside it (see $defs/ttTemplates). Put them on the root element of a saved Component.' },
+				ttTemplates: { type: 'object', deprecated: true, propertyNames: templateName, additionalProperties: node, description: 'Deprecated: do not author new ones. Named child templates for this element and everything inside it (see $defs/ttTemplates). Put them on the root element of a saved Component.' },
 				props: {
 					type: 'object',
 					description: 'Allowlisted attributes, by their React names (style as an object, className, htmlFor, href, src, id, aria-*, data-user-*, autoComplete, autoCorrect, …), with React semantics. Event handlers, script URLs, pattern, srcSet, form, list and popoverTarget are stripped. autoFocus, autoPlay, disabled, inert and draggable stay saved but are not applied while editing in the Builder; they apply in View and on the live page (api.webpages-resolve 1.28.0).',
@@ -153,12 +153,14 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 		},
 		ttTemplates: {
 			type: 'object', required: ['ttTemplates'],
-			description: `Named child templates for node (or, on an element, for that element). Templates may use each other and themselves up to ${MAX_TEMPLATE_DEPTH} levels.`,
+			deprecated: true,
+			description: `Deprecated (18 December 2026): existing pages keep working, but do not author new ttTemplates, ttUse or ttSlot. Hidden named parts cannot be selected or edited as blocks. Write each part as ordinary elements in the Component (every element is selected and edited in place in the Builder) or place another saved Component as its own block. Templates will merge into Components, which with element blocks will take arguments shown in the Builder inspector. Named child templates for node (or, on an element, for that element). Templates may use each other and themselves up to ${MAX_TEMPLATE_DEPTH} levels.`,
 			properties: { ttTemplates: { type: 'object', propertyNames: templateName, additionalProperties: node }, node }
 		},
 		ttUse: {
 			type: 'object', required: ['ttUse'],
-			description: 'Draw a named template. It sees props and page context (query, page, viewer, last, clock, itemStates, shell) only. Action references inside a template must be literal; caller-chosen controls go in slots.',
+			deprecated: true,
+			description: 'Deprecated with ttTemplates: do not author new uses. Draw a named template. It sees props and page context (query, page, viewer, last, clock, itemStates, shell) only. Action references inside a template must be literal; caller-chosen controls go in slots.',
 			properties: {
 				ttUse: templateName,
 				props: { type: 'object', description: 'Worked out in the caller’s scope; read inside the template as {props.name}.' },
@@ -187,11 +189,11 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 				debounceMs: { type: 'number', minimum: 0, default: 0 },
 				intervalMs: { type: 'number', minimum: 16, default: 1000 },
 				times: { type: 'integer', minimum: 1, description: 'interval: stop after this many runs.' },
-				once: { type: 'boolean', default: false, description: 'visible/hidden: run only the first time.' },
+				once: { type: 'boolean', default: false, description: 'visible, hidden, focus, blur or scroll: run only the first time.' },
 				rootMargin: { type: 'string', examples: ['400px', '0px 0px 200px'] },
-				threshold: { type: 'number', minimum: 0, maximum: 1, default: 0 },
+				threshold: { type: 'number', minimum: 0, maximum: 1, default: 0, description: 'visible/hidden: fraction of the box that must be in view. scroll: fraction of the scroll range; the steps run when the position crosses it. 0 runs as it scrolls, at most once a frame.' },
 				keys: { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }], description: 'key: chords such as "Escape", "/", "mod+k" (⌘ on Apple, Ctrl elsewhere), "shift+?".' },
-				target: { enum: ['page', 'self'], default: 'page', description: 'key: listen on the page, or only while focus is inside the children.' },
+				target: { enum: ['page', 'self'], default: 'page', description: 'key: listen on the page, or only while focus is inside the children. scroll: "page" listens to the window, "self" to the scrolling elements inside the effect.' },
 				preventDefault: { type: 'boolean', default: false },
 				inFields: { type: 'boolean', default: false, description: 'key: also fire while typing in a field (Escape always does).' }
 			},

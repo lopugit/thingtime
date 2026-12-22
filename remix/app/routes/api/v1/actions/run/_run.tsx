@@ -3,6 +3,8 @@ import { accountFeatureLimits } from '~/api/utils/subscriptions/accountFeatureLi
 import { getScopedActor } from '~/api/utils/auth/scopedUser';
 import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
 import { runAction } from '~/api/utils/actions/execute';
+import { runDelegatedAction } from '~/api/utils/actions/delegatedRun';
+import { isCustomMongoEndpointActive } from '~/api/utils/mongodb/endpoint';
 import { getThing, isFail, readWebpageActivationCutoff, viewerOf, withFriendIds, withLinkKeys } from '~/api/utils/things/things';
 import { resolveSharedComposition } from '~/api/utils/actions/sharedComposition';
 import { EXPECTED_ACTOR_HEADER } from '~/api/utils/auth/expectedActor';
@@ -27,7 +29,13 @@ export const action = async ({ request }: { request: Request }) => {
 	if (sharedRoot !== undefined && (typeof sharedRoot !== 'string' || !sharedRoot || sharedRoot.length > 128)) {
 		return json({ ok: false, error: 'sharedRoot must be a Thing id' }, { status: 400 });
 	}
-	if (!user && !sharedRoot) return json({ ok: false, error: 'Sign in to run actions' }, { status: 401 });
+	// Ask for a run with the Action owner's authority (delegatedRun.ts). Only a
+	// signed-in account the owner chose gets one, and only when it asks.
+	const delegated = body?.delegated;
+	if (delegated !== undefined && typeof delegated !== 'boolean') return json({ ok: false, error: 'delegated must be true or false' }, { status: 400 });
+	if (delegated && body?.source === 'activation') return json({ ok: false, error: 'Page activation cannot run an Action for someone else' }, { status: 400 });
+	if (!user && (!sharedRoot || delegated)) return json({ ok: false, error: 'Sign in to run actions' }, { status: 401 });
+	if (delegated && actor?.kind !== 'account') return json({ ok: false, error: 'Running another person’s Action requires your full account session' }, { status: 403 });
 	if (body?.source === 'activation') {
 		const headers = { 'Cache-Control': 'private, no-store' };
 		const refuse = (status: number, error: string, reason?: string) => json({ ok: false, error, ...(reason ? { reason } : {}) }, { status, headers });
@@ -94,6 +102,22 @@ export const action = async ({ request }: { request: Request }) => {
 	const viewer = await withFriendIds(withLinkKeys(user ? viewerOf(user, pat) : null, [typeof body?.key === 'string' ? body.key : '']));
 	const shared = sharedRoot ? await resolveSharedComposition(viewer, sharedRoot, { contentRoot: true }) : undefined;
 	if (isFail(shared)) return json({ ok: false, error: shared.error }, { status: shared.status });
+	if (delegated && user) {
+		// On a shared page the control names an Action by ID or key; only the
+		// exact Action that the page includes is considered. Without a grant the
+		// page keeps its ordinary read-only shared run below.
+		const actionId = shared ? shared.actions.get(String(body?.action ?? '').trim())?.shareId : typeof body?.action === 'string' ? body.action.trim() : '';
+		const ordinary = user.accountKind === 'user' && !user.temporary && !user.isCharacter && !isCustomMongoEndpointActive();
+		if (!ordinary && !shared) return json({ ok: false, error: 'Running another person’s Action requires your full account session' }, { status: 403 });
+		if (ordinary && actionId) {
+			const perAction = await enforceRateLimit(request, 'actions.run', `user:${user.id}:action:${actionId}`);
+			if (!perAction.allowed) return json({ ok: false, error: 'This Action is running very fast — take a breather ⚡' }, rateLimitedResponseInit(perAction));
+			const run = await runDelegatedAction({ id: user.id, username: user.username }, { action: actionId, inputs: body?.inputs });
+			if (run.ok === false) {
+				if (run.granted || !shared) return json({ ok: false, error: run.error }, { status: run.status });
+			} else return json(run, { headers: { 'Cache-Control': 'private, no-store' } });
+		} else if (!shared) return json({ ok: false, error: 'Which action? Pass its id' }, { status: 400 });
+	}
 	const result = await runAction(user ? viewerOf(user, pat) : null, { action: body?.action, inputs: body?.inputs, source: body?.source, execution: body?.execution, executionVersion: body?.executionVersion }, shared, { firstPartyActorId: actor?.kind === 'account' ? user?.id : undefined });
 	if (result.ok === false) return json({ ok: false, error: result.error }, { status: result.status });
 	return json(result, { headers: { 'Cache-Control': 'private, no-store' } });

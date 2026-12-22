@@ -5,11 +5,22 @@ import { StorageMutationError } from '../storage/storageCore';
 import { ACL_ROOT_BASELINE } from '../mongodb/aclWriteFence';
 
 export const ACL_ENTRY_KIND = 'acl-entry';
-export type GrantFamily = 'audience' | 'token';
-export const grantFields = (family: GrantFamily) => family === 'token'
-  ? { generation: 'tokenAclGeneration', revision: 'tokenAclRevision', count: 'tokenAclEntryCount', value: 'tokenAcl' } as const
-  : { generation: 'aclGeneration', revision: 'aclRevision', count: 'aclEntryCount', value: 'acl' } as const;
-export const grantFamilyMatch = (family: GrantFamily) => family === 'token' ? { 'crystal.family': 'token' } : { 'crystal.family': { $in: ['audience', null] } };
+/** One row per grant family. `run` answers one question only: may this subject
+ * start this exact Action with its owner's authority. It has no root value, so
+ * a root without a run generation means nobody but the owner. */
+const GRANT_FAMILIES = {
+  audience: { generation: 'aclGeneration', revision: 'aclRevision', count: 'aclEntryCount', value: 'acl', idSegment: '', match: { 'crystal.family': { $in: ['audience', null] } } },
+  token: { generation: 'tokenAclGeneration', revision: 'tokenAclRevision', count: 'tokenAclEntryCount', value: 'tokenAcl', idSegment: 'token:', match: { 'crystal.family': 'token' } },
+  run: { generation: 'runAclGeneration', revision: 'runAclRevision', count: 'runAclEntryCount', value: null, idSegment: 'run:', match: { 'crystal.family': 'run' } }
+} as const;
+export type GrantFamily = keyof typeof GRANT_FAMILIES;
+export const isGrantFamily = (value: unknown): value is GrantFamily => typeof value === 'string' && Object.prototype.hasOwnProperty.call(GRANT_FAMILIES, value);
+/** An unknown family must never fall back to audience rows. */
+export const grantFields = (family: GrantFamily) => {
+  if (!isGrantFamily(family)) throw new Error(`Unknown grant family: ${String(family)}`);
+  return GRANT_FAMILIES[family];
+};
+export const grantFamilyMatch = (family: GrantFamily): Record<string, unknown> => ({ ...grantFields(family).match });
 export const legacyTokenAcl = (doc: ThingDoc): string[] => {
   if (doc.tokenAclGeneration !== undefined) return [];
   const entries = Array.isArray(doc.tokenAcl) ? doc.tokenAcl.filter((entry): entry is string => typeof entry === 'string') : [];
@@ -56,7 +67,7 @@ export const aclWithoutMarkersClause = (...markers: string[]): any => ({ $or: [
   { aclGeneration: { $exists: false }, acl: { $exists: true, $nin: markers } },
   { aclGeneration: { $exists: true }, aclBaselineVersion: ACL_BASELINE_VERSION, aclBaseline: { $exists: true, $nin: markers } }
 ] });
-export const aclEntryPrefix = (targetId: string, revision: string, family: GrantFamily = 'audience'): string => `acl-entry:${Buffer.byteLength(targetId, 'utf8')}:${targetId}:${family === 'token' ? 'token:' : ''}${revision}:`;
+export const aclEntryPrefix = (targetId: string, revision: string, family: GrantFamily = 'audience'): string => `acl-entry:${Buffer.byteLength(targetId, 'utf8')}:${targetId}:${grantFields(family).idSegment}${revision}:`;
 export const aclEntryId = (targetId: string, revision: string, entry: string, family: GrantFamily = 'audience'): string => `${aclEntryPrefix(targetId, revision, family)}${entry}`;
 export const partitionAcl = (entries: readonly string[], appId?: string | null) => {
   const baseline: string[] = [], relational: string[] = [];
@@ -154,7 +165,7 @@ export const relationalAclCandidateStages = (collectionName: string, viewer: Acl
  * non-billable authorization plumbing and use the same data-plane client. */
 export const replaceRelationalAcl = async (things: any, doc: ThingDoc, entries: readonly string[], session: any, family: GrantFamily = 'audience'): Promise<void> => {
   const fields = grantFields(family);
-  const { baseline, relational } = family === 'token' ? { baseline: [], relational: entries } : partitionAcl(entries, doc.appId);
+  const { baseline, relational } = family === 'audience' ? partitionAcl(entries, doc.appId) : { baseline: [], relational: entries };
   const revision = randomUUID();
   await things.deleteMany({ ...grantFamilyMatch(family), thingtime: ACL_ENTRY_KIND, targetId: doc.shareId, ownerId: doc.ownerId }, { session });
   for (let offset = 0; offset < relational.length; offset += 250) {
@@ -165,8 +176,11 @@ export const replaceRelationalAcl = async (things: any, doc: ThingDoc, entries: 
       createdAt: doc.updatedAt, updatedAt: doc.updatedAt
     })), { session });
   }
-  doc.aclWriteFenceAfter = new Date(doc.updatedAt);
-  (doc as any)[fields.value] = family === 'audience' ? legacyAclFence(baseline) : baseline;
+  // Run grants never touch the audience or token values and their write fence.
+  if (fields.value) {
+    doc.aclWriteFenceAfter = new Date(doc.updatedAt);
+    (doc as any)[fields.value] = family === 'audience' ? legacyAclFence(baseline) : baseline;
+  }
   if (family === 'audience') { doc.aclBaseline = baseline; doc.aclBaselineVersion = ACL_BASELINE_VERSION; }
   (doc as any)[fields.generation] = revision;
   (doc as any)[fields.revision] = randomUUID();
@@ -193,10 +207,24 @@ export const assertRelationalAclSnapshot = async (things: any, docs: readonly Th
   }
 };
 
+/** Run entries name a subject and nothing else: no capability suffix, circle or
+ * exclusion. Null means the list is not usable. */
+export const sanitizeRunEntries = (value: unknown): string[] | null => {
+  if (!Array.isArray(value) || !value.length) return null;
+  const entries = value.map(raw => typeof raw !== 'string' || !/^tt:(user|group)\/[^/\s]+$/.test(raw.trim()) ? null
+    // Usernames are stored in lower case; group ids are opaque and stay exact.
+    : raw.trim().startsWith('tt:user/') ? raw.trim().toLowerCase() : raw.trim());
+  return entries.some(entry => entry === null) ? null : [...new Set(entries as string[])];
+};
+
+/** Entries stored on the root itself. Run grants have none. */
+export const grantBaseline = (doc: ThingDoc, family: GrantFamily): string[] =>
+  family === 'audience' ? [...rootAcl(doc)] : family === 'token' ? legacyTokenAcl(doc) : [];
+
 /** Trusted compatibility only: normal authorization always uses subject queries. */
 export const readAllThingAclEntries = async (things: any, doc: ThingDoc, session?: any, family: GrantFamily = 'audience'): Promise<string[]> => {
   const fields = grantFields(family);
-  const result = family === 'token' ? legacyTokenAcl(doc) : [...rootAcl(doc)];
+  const result = grantBaseline(doc, family);
   const generation = (doc as any)[fields.generation];
   if (generation === undefined) return result;
   if (family === 'audience' && !validBaseline(doc)) throw new StorageMutationError(409, 'storage_conflict', 'Audience compatibility fence is unavailable. Refresh and retry.');
@@ -270,4 +298,27 @@ export const tokenGrantAllows = async (things: any, doc: ThingDoc, tokenId: stri
   if (!grant) return false;
   return !!await things.findOne({ shareId: doc.shareId, ownerId: doc.ownerId,
     tokenAclGeneration: doc.tokenAclGeneration, tokenAclRevision: doc.tokenAclRevision }, session ? { session, projection: { _id: 1 } } : { projection: { _id: 1 } });
+};
+
+/** May this visitor start this Action with its owner's authority? Point
+ * lookups only: the visitor's username and each group they belong to now.
+ * `groupIds` must be freshly resolved (users/social.ts groupIdsOf). A group
+ * counts only while it belongs to the Action's owner, so another account can
+ * never add members to a grant. Never consulted by any audience check. */
+export const runGrantAllows = async (things: any, action: ThingDoc, visitor: { id: string; username?: string | null; groupIds: ReadonlySet<string> }, session?: any): Promise<boolean> => {
+  const generation = action.runAclGeneration, revision = action.runAclRevision;
+  if (typeof generation !== 'string' || !generation || typeof revision !== 'string' || !revision || !visitor.id || visitor.id === action.ownerId) return false;
+  const options = (projection: Record<string, 1>) => ({ projection, ...(session ? { session } : {}) });
+  const userEntry = visitor.username ? `tt:user/${visitor.username.toLowerCase()}` : null;
+  const entries = [...(userEntry ? [userEntry] : []), ...[...visitor.groupIds].map(id => `tt:group/${id}`)];
+  let allowed = false;
+  for (let offset = 0; offset < entries.length && !allowed; offset += 250) {
+    const matched: string[] = [];
+    for await (const row of things.find({ ...grantFamilyMatch('run'), shareId: { $in: entries.slice(offset, offset + 250).map(entry => aclEntryId(action.shareId, generation, entry, 'run')) },
+      thingtime: ACL_ENTRY_KIND, ownerId: action.ownerId, targetId: action.shareId, 'crystal.revision': generation, 'crystal.revoked': { $ne: true } }, options({ 'crystal.entry': 1 }))) matched.push(row.crystal.entry);
+    const groupIds = matched.filter(entry => entry.startsWith('tt:group/')).map(entry => entry.slice('tt:group/'.length));
+    allowed = (!!userEntry && matched.includes(userEntry)) ||
+      (groupIds.length > 0 && !!await things.findOne({ shareId: { $in: groupIds }, thingtime: 'group', ownerId: action.ownerId }, options({ _id: 1 })));
+  }
+  return allowed && !!await things.findOne({ shareId: action.shareId, ownerId: action.ownerId, runAclGeneration: generation, runAclRevision: revision }, options({ _id: 1 }));
 };

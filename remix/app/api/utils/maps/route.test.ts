@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mapRoute } from './route';
-import { mapboxBrowserConfig, MapsError } from './mapbox';
+import { mapboxBrowserConfig, mapboxOptimize, MapsError } from './mapbox';
+import { SERVER_HOLD_MS, createWorkGuard } from '../../../utils/workGuard';
 import { mapOperation } from '../../../routes/api/v1/maps/_maps';
 import { sessionPurposeCanActAsAccount } from '../auth/credentialPurpose';
 
@@ -105,4 +106,23 @@ test('optimize accepts hundreds of stops in one private, uncached reply', async 
 	assert.equal(new Set(body.orderedStopIds).size, 1000);
 	assert.equal(body.schedule.length, 1000);
 	assert.equal(body.solver, 'thingtime-route-order');
+});
+
+test('optimize answers 503 when the work guard trips while pricing or first placing stops', async () => {
+	const apart = Array.from({ length: 60 }, (_, index) => ({ id: `s${index}`, coordinates: [index, 0] }));
+	const together = apart.map(stop => ({ ...stop, coordinates: [144, -37] }));
+	for (const stops of [apart, together]) {
+		let clock = 0;
+		const held = createWorkGuard({ holdMs: SERVER_HOLD_MS, now: () => clock += SERVER_HOLD_MS + 1 });
+		const full = createWorkGuard({ holdMs: SERVER_HOLD_MS, freeBytes: () => 0 });
+		for (const [guard, message] of [[held, /in time/], [full, /free memory/]] as const) {
+			const response = await mapRoute(request({ operation: 'optimize', costSource: 'straight', stops }), (ownerId, input, signal) => mapboxOptimize(ownerId, input, fetch, undefined, signal, guard), dependencies);
+			assert.equal(response.status, 503);
+			assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
+			const body = await response.json();
+			assert.deepEqual(Object.keys(body), ['ok', 'error']);
+			assert.equal(body.ok, false);
+			assert.match(body.error, message);
+		}
+	}
 });
