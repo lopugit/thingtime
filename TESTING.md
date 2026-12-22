@@ -7696,6 +7696,18 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       integrations and crypto `-get` twins 403 `get_layer_refused`. Replies
       are `private, no-store`, `no-referrer` and `noindex`. Run
       `test:agent-requests` (unit) plus the real-API flow below.
+- [ ] File upload by link (`api.files-upload` 1.0.0): using only GET requests
+      and an allowGet token with Create, open `files/upload-get` links for a
+      text file, a binary file whose base64 contains `+` and `/`, and a file
+      larger than 8 MiB in shuffled parts. Each reply lists the missing parts
+      and the last one returns `done: true`. Download each file as the owner
+      and compare SHA-256. Opening any link again returns the same file and
+      never a second one; changed content under the same `requestId` 409s, a
+      wrong `sha256` 422s and saves nothing. The file shows in My Things as
+      private. A fenced token can upload, but sees no other file.
+      Public-only tokens, tokens without Create, app grants and accounts
+      without private uploads are refused. No `file-upload-staging` rows remain
+      afterwards. Run `test:agent-requests`.
 - [ ] Token read fence (`sandboxReads`, `api.tokens` 1.2.0): a fenced
       token reads, lists and searches only things it created or was granted
       (`tt:token/<jti>` rows); the owner's other private and public things
@@ -16585,6 +16597,18 @@ separate from deterministic discovery/lease tests.
       join line; off again restores the example. The same for the Thing page
       (the last Thing opened). An expanded profile page shows the example
       data too, not raw `{shell.profile.name}` bindings.
+- [x] 2026-12-22: Profile page, one block per section. Settings → Appearance
+      → **Customise profile page in Builder** shows five separate blocks on
+      the canvas (page states, header, activity graph, composer, posts), each
+      with example content or a dashed label. Hover the activity block → **+**
+      → **Heading** adds a block between the activity graph and the composer;
+      **Save**, open `/profile` in Builder Thingtime: the heading spans the
+      full page width between those two sections and the sections stay in the
+      712px column. Native against Builder at 1024 and 375 px, own profile
+      (banner, avatar, bio, posts) and a visitor's view: same positions,
+      sizes and colours. Signed out, loading and `/profile/nobody-here` draw
+      once. Midnight theme: the avatar ring and the Posts tab hairline follow
+      the page colour. No sideways scroll at 375 px.
 
 ## ChatGPT plan connections (local/self-hosted)
 

@@ -1400,7 +1400,7 @@ request carries passwords, secrets or a sign-in ceremony.
 Agents ask a user for a token with the anonymous
 `user-request-token` (`api.user-request-token` 1.1.0: `presets` and `scopes`
 lists), poll `user-request-token-status` (`api.user-request-token-status`
-1.0.0), and the owner decides through `tokens/requests` (`api.tokens-requests`
+1.1.0), and the owner decides through `tokens/requests` (`api.tokens-requests`
 1.1.0: any combination of rules plus explicit scopes, full session only).
 `api.tokens` 1.2.0 adds `sandboxReads` and 1.3.0 the feature capability scopes
 (`actions.run`, `lopu.chat`, `lopu.voice`, `lopu.recordings`); notifications
@@ -1411,6 +1411,10 @@ features and `actions-run` took a minor bump. Logic is in `api/utils/agents/toke
 Status and usage links use `resolvePublicOrigin(request)`, never the internal
 Nitro origin. Run `test:agent-requests` and `test:api-capabilities`. See
 [agent GET requests](../agent-get-requests.md).
+
+`files/upload` (`api.files-upload` 1.0.0) takes file bytes inside the JSON body,
+so its `-get` twin lets a link-only agent upload. It has no `loader` export on
+purpose: the `-get` layer then treats bare arguments as the POST body.
 
 ## Tier feature limits
 

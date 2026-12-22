@@ -191,7 +191,9 @@ export const EXAMPLE_SHELL_PROFILE: ShellProfileScope = Object.freeze({
 	worn: { visible: true, label: 'Wearing "Midnight" 🌈', title: 'Your active theme — open the Theme Studio' },
 	self: true,
 	resend: true,
-	filters: { visible: true, open: false, active: false, label: 'Advanced 🔬' }
+	filters: { visible: true, open: false, active: false, label: 'Advanced 🔬' },
+	// Each native part draws its example on the canvas (no bio: the placeholder line shows; the filters start closed).
+	has: { ...DEFAULT_SHELL_PROFILE.has, banner: true, avatar: true, relationships: true, heatmap: true, composer: true, posts: true }
 }) as ShellProfileScope;
 
 // The Things library (/things; Shell/ShellPageHost.tsx). Only its page host
