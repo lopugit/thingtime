@@ -213,6 +213,35 @@ export type UseWebpageDraft = {
 // saved app layout missing a region gets it in place (written only on Save).
 const openedBlocks = (crystal: Record<string, any> | null | undefined): WebpageBlock[] => repairAppLayoutBlocks(crystal)?.blocks || (crystal?.blocks as WebpageBlock[]) || [];
 
+// A page with clean blocks still needs a save when the owner renamed it, changed
+// who can see it, or opened a layout copy that gained missing regions on load.
+export const pageNeedsSave = (page: { crystal: WebpageCrystal; acl?: string[] }, options?: { name?: string; acl?: string[] }) =>
+	(!!options?.name && options.name !== page.crystal.name) ||
+	(!!options?.acl && JSON.stringify(options.acl) !== JSON.stringify(page.acl)) ||
+	!!repairAppLayoutBlocks(page.crystal)?.added.length;
+
+// Unsaved Component template edits count as a dirty draft: a background refresh
+// must not adopt a newer save fence while they are pending.
+export const hasPendingEdits = (dirty: boolean, componentEdits: Record<string, unknown>) => dirty || Object.keys(componentEdits).length > 0;
+
+// One Component write. A refusal, a conflict or a network error comes back as a
+// result, never as a rejection, so Save can stop and show it.
+export const saveComponentRender = async (
+	update: (body: Record<string, unknown>) => Promise<any>,
+	componentId: string,
+	render: unknown,
+	expectedUpdatedAt?: unknown
+): Promise<{ ok: true; thing: any } | { ok: false; error: string }> => {
+	try {
+		const resp = await update({ id: componentId, crystal: { render }, ...(typeof expectedUpdatedAt === 'string' ? { expectedUpdatedAt } : {}) });
+		if (resp?.ok) return { ok: true, thing: resp.thing };
+		return { ok: false, error: resp?.error ? `Component not saved: ${resp.error}` : 'Component not saved.' };
+	} catch (err: any) {
+		const reason = err?.error || err?.message;
+		return { ok: false, error: reason ? `Component not saved: ${reason}` : 'Component not saved.' };
+	}
+};
+
 export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpageDraftOptions): UseWebpageDraft => {
 	const api = useApi();
 	const user = useCurrentUser();
@@ -301,7 +330,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 			}
 			const targetChanged = appliedTargetRef.current !== targetKey;
 			appliedTargetRef.current = targetKey;
-			if (!data?.page || targetChanged || !dirtyRef.current) {
+			if (!data?.page || targetChanged || !hasPendingEdits(dirtyRef.current, componentEditsRef.current)) {
 				setResolved(data);
 				setBlocksState(openedBlocks(data?.page?.crystal));
 				setDirty(false);
@@ -409,16 +438,13 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 			const page = resolved?.page || null;
 			// Component template edits save to their own Component Things first;
 			// a refused write leaves the page and the rest of the draft unsaved.
-			for (const [componentId, render] of Object.entries(componentEditsRef.current)) {
+			const componentEdits = Object.entries(componentEditsRef.current);
+			for (const [componentId, render] of componentEdits) {
 				const stored = Object.values(componentsRef.current).find((component) => component?.id === componentId);
-				const resp: any = await apiRef.current.v1.things.update({
-					id: componentId,
-					crystal: { render },
-					...(typeof stored?.updatedAt === 'string' ? { expectedUpdatedAt: stored.updatedAt } : {})
-				});
-				if (!resp?.ok) return { ok: false, error: resp?.error ? `Component not saved: ${resp.error}` : 'Component not saved.' };
+				const resp = await saveComponentRender((body) => apiRef.current.v1.things.update(body as any), componentId, render, stored?.updatedAt);
+				if (!resp.ok) return resp;
 				if (generation !== generationRef.current) return { ok: false, error: 'Page or account changed while saving.' };
-				const saved = { ...stored, id: componentId, crystal: { ...stored?.crystal, ...resp?.thing?.crystal, render }, updatedAt: resp?.thing?.updatedAt ?? stored?.updatedAt };
+				const saved = { ...stored, id: componentId, crystal: { ...stored?.crystal, ...resp.thing?.crystal, render }, updatedAt: resp.thing?.updatedAt ?? stored?.updatedAt };
 				const refs = Object.entries(componentsRef.current).filter(([, component]) => component?.id === componentId).map(([ref]) => ref);
 				setExtraComponents((prev) => ({ ...prev, ...Object.fromEntries(refs.map((ref) => [ref, saved])) }));
 				setComponentEdits((prev) => {
@@ -427,8 +453,11 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 					return rest;
 				});
 			}
-			// Only Components changed: the page itself needs no new version.
-			if (!dirtyRef.current && resolved?.source === 'user' && page) return { ok: true, id: page.id, thing: page };
+			// Only Components changed: the page itself needs no new version. A
+			// rename, a new audience or a repaired layout still writes the page.
+			if (componentEdits.length && !dirtyRef.current && resolved?.source === 'user' && page && !pageNeedsSave(page, options)) {
+				return { ok: true, id: page.id, thing: page };
+			}
 			const crystalBase: Partial<WebpageCrystal> = page?.crystal || {};
 			// site/global targets must stamp their binding even when no seed doc
 			// existed to inherit it from (fresh deployments before the admin seed)
@@ -698,7 +727,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 		resolved,
 		blocks,
 		setBlocks,
-		dirty: dirty || Object.keys(componentEdits).length > 0,
+		dirty: hasPendingEdits(dirty, componentEdits),
 		repaired,
 		componentsByRef,
 		componentEdits,

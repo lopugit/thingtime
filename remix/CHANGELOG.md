@@ -327,6 +327,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-23: **Review fixes for editing Components in place (PR #1684).**
+  Editing an attribute no longer drops empty ones such as `value=""` and
+  `alt=""`; editing one CSS property leaves numbers and bound values in the
+  style as they were; a refused Component save stops the spinner and shows
+  the error; and a save with Component edits still writes a page rename, a
+  new audience or a repaired layout. Pending Component edits also keep their
+  save fence across a background refresh.
 - 2026-12-18: **Components are edited in place in the Builder.** In Edit, a
   Components | Elements switch sets what a click picks; a click inside a
   selected component picks the element under the pointer, and Esc steps back

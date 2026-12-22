@@ -2,7 +2,7 @@ import { LIVE_SOURCES } from '~/schemas/liveSources';
 import {
 	appendChild,
 	canRearrange,
-	cssToStyle,
+	applyCssToStyle,
 	duplicateNode,
 	childNodePaths,
 	isTemplateNode,
@@ -19,6 +19,7 @@ import {
 	parentElementPath,
 	removeNode,
 	styleToCss,
+	withEditedProps,
 	TEMPLATE_NODE_ATTRIBUTE,
 	updateNodeAt,
 	withNodeText,
@@ -491,11 +492,7 @@ const TemplateElementInspector = ({ draft, component, element, onElement }: {
 	};
 	const change = (update: (current: Record<string, any>) => Record<string, any>) => attempt(() => ({ render: updateNodeAt(render, element.path, update) }));
 	const setProps = (update: (props: Record<string, any>) => Record<string, any>) =>
-		change((current) => {
-			const props = Object.fromEntries(Object.entries(update({ ...current.props })).filter(([, value]) => value !== undefined && value !== ''));
-			const { props: _old, ...rest } = current;
-			return Object.keys(props).length ? { ...rest, props } : rest;
-		});
+		change((current) => withEditedProps(current, update));
 	if (!isTemplateNode(node))
 		return <Text fontSize="xs" color="var(--tt-muted, #9a9aa6)">This element is no longer in the component. Click another one.</Text>;
 	const kind = nodeKind(element.path);
@@ -563,7 +560,7 @@ const TemplateElementInspector = ({ draft, component, element, onElement }: {
 						}
 					/>
 					<CssPropertyEditor key={`${element.path}-css`} value={styleToCss(node.props?.style)} tagName={tag}
-						onChange={(css) => setProps((props) => ({ ...props, style: Object.keys(css).length ? cssToStyle(css) : undefined }))} />
+						onChange={(css) => setProps((props) => ({ ...props, style: applyCssToStyle(props.style, css) }))} />
 					</>}
 					{inside.length ? (
 						<FieldRow label="Inside">
@@ -1126,10 +1123,10 @@ export const BuilderDrawer = (props: {
 
 	const handleSave = async () => {
 		setSaving(true);
-		const result = onSaveAll
-			? await onSaveAll()
-			: await draft.save({ name: pageName, ...(mode === 'page' ? { acl: audienceAcl } : {}) });
-		setSaving(false);
+		// A save that rejects must still clear the spinner and show its error.
+		const result = await (onSaveAll ? onSaveAll() : draft.save({ name: pageName, ...(mode === 'page' ? { acl: audienceAcl } : {}) }))
+			.catch((err: any) => ({ ok: false as const, error: err?.error || err?.message || 'Save failed' }))
+			.finally(() => setSaving(false));
 		if (result.ok) {
 			setMetaDirty(false);
 			lopu({ title: draft.branch ? 'Branch changes saved on this device' : mode === 'site' ? 'Your page is saved — this is your Thingtime now 🧱✨' : 'Page saved ✨', status: 'success' });

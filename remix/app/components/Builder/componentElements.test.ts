@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import {
 	appendChild,
+	applyCssToStyle,
 	cssToStyle,
 	duplicateNode,
 	editableText,
@@ -20,6 +21,7 @@ import {
 	removeNode,
 	stampTemplateNodes,
 	styleToCss,
+	withEditedProps,
 	updateNodeAt,
 	withNodeText
 } from './componentElements';
@@ -119,4 +121,28 @@ test('wrappers and built-in controls are reachable nodes with editable settings'
 	assert.deepEqual(withNodeSettings(style, { rules: [{ selector: 'p' }] }).children, style.children);
 	// ttUse: its props are settings, its slots and children stay.
 	assert.deepEqual(nodeSettings({ ttUse: 'x', props: { a: 1 }, children: [{ tag: 'b' }] }), { ttUse: 'x', props: { a: 1 } });
+});
+
+test('editing one CSS property leaves the other styles as they were', () => {
+	const bound = { ttMap: { arg: 'tone', map: { warm: 'red' } } };
+	const style = { padding: 8, color: bound, marginTop: '4px', '--tt-x': 'red' };
+	const shown = styleToCss(style);
+	assert.deepEqual(shown, { padding: '8', 'margin-top': '4px', '--tt-x': 'red' });
+	// Nothing changed: numbers stay numbers and the bound colour stays.
+	assert.deepEqual(applyCssToStyle(style, shown), style);
+	// One value changed, one added.
+	assert.deepEqual(applyCssToStyle(style, { ...shown, 'margin-top': '8px', 'font-size': '14px' }), { padding: 8, color: bound, marginTop: '8px', '--tt-x': 'red', fontSize: '14px' });
+	// One removed.
+	assert.deepEqual(applyCssToStyle(style, { 'margin-top': '4px', '--tt-x': 'red' }), { color: bound, marginTop: '4px', '--tt-x': 'red' });
+	// Clearing every plain value of a plain style removes the style.
+	assert.equal(applyCssToStyle({ padding: 8 }, {}), undefined);
+	assert.deepEqual(applyCssToStyle(undefined, { color: 'red' }), { color: 'red' });
+});
+
+test('editing one attribute keeps empty attributes that mean something', () => {
+	const option = { tag: 'option', props: { value: '', className: 'old' }, children: 'Any' };
+	assert.deepEqual(withEditedProps(option, (props) => ({ ...props, class: undefined, className: 'new' })), { tag: 'option', props: { value: '', className: 'new' }, children: 'Any' });
+	const image = { tag: 'img', props: { alt: '', src: '/a.png', className: 'x' } };
+	assert.deepEqual(withEditedProps(image, (props) => ({ ...props, className: '' })), { tag: 'img', props: { alt: '', src: '/a.png' } });
+	assert.deepEqual(withEditedProps({ tag: 'p', props: { title: 'x' } }, (props) => ({ ...props, title: undefined })), { tag: 'p' });
 });

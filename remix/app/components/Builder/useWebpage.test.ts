@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { loadWebpageClient, mergeSavedWebpage, resolveWebpageClient, type ResolvedWebpage } from './useWebpage';
+import { hasPendingEdits, loadWebpageClient, mergeSavedWebpage, pageNeedsSave, resolveWebpageClient, saveComponentRender, type ResolvedWebpage } from './useWebpage';
+import { APP_LAYOUT_PAGE_KEY } from '~/schemas/thingtimeApp/appLayout';
 import { MAX_WEBPAGE_ROUTE_CHARS } from '~/schemas/registry';
 import { THINGTIME_CAPABILITY_MANIFEST_PATH } from '~/api/utils/capabilities/capabilityContract';
 import { capabilitySatisfies } from '~/api/utils/capabilities/capabilityContract';
@@ -148,4 +149,29 @@ test('saved projection carries the server execution hold and releases it only on
  const before = { page: { id: 'restored-page', crystal: { blocks: [] }, executionHeld: true }, source: 'user', componentsByRef: {} } as ResolvedWebpage;
  assert.equal(mergeSavedWebpage(before, { id: 'restored-page', crystal: { blocks: [] } })?.page?.executionHeld, true);
  assert.equal(mergeSavedWebpage(before, { id: 'restored-page', crystal: { blocks: [] }, executionHeld: false })?.page?.executionHeld, false);
+});
+
+test('a Component-only save still writes a renamed page, a new audience and a repaired layout', () => {
+	const page = { crystal: { name: 'Home', blocks: [] } as any, acl: ['tt:owner'] };
+	assert.equal(pageNeedsSave(page), false);
+	assert.equal(pageNeedsSave(page, { name: 'Home', acl: ['tt:owner'] }), false);
+	assert.equal(pageNeedsSave(page, { name: 'New name' }), true);
+	assert.equal(pageNeedsSave(page, { acl: ['tt:public'] }), true);
+	assert.equal(pageNeedsSave({ ...page, crystal: { ...page.crystal, pageKey: APP_LAYOUT_PAGE_KEY } }), true);
+});
+
+test('a refused or failed Component write comes back as a result, never a rejection', async () => {
+	const bodies: Record<string, unknown>[] = [];
+	const saved = await saveComponentRender(async (body) => { bodies.push(body); return { ok: true, thing: { updatedAt: 'b' } }; }, 'c1', { tag: 'p' }, 'a');
+	assert.deepEqual(saved, { ok: true, thing: { updatedAt: 'b' } });
+	assert.deepEqual(bodies, [{ id: 'c1', crystal: { render: { tag: 'p' } }, expectedUpdatedAt: 'a' }]);
+	assert.deepEqual(await saveComponentRender(async () => ({ ok: false, error: 'Changed elsewhere' }), 'c1', {}), { ok: false, error: 'Component not saved: Changed elsewhere' });
+	assert.deepEqual(await saveComponentRender(async () => { throw new Error('Failed to fetch'); }, 'c1', {}), { ok: false, error: 'Component not saved: Failed to fetch' });
+	assert.deepEqual(await saveComponentRender(async () => Promise.reject({ error: 'Forbidden' }), 'c1', {}), { ok: false, error: 'Component not saved: Forbidden' });
+});
+
+test('pending Component edits keep a background refresh from adopting a newer save fence', () => {
+	assert.equal(hasPendingEdits(false, {}), false);
+	assert.equal(hasPendingEdits(true, {}), true);
+	assert.equal(hasPendingEdits(false, { c1: { tag: 'p' } }), true);
 });

@@ -30,6 +30,22 @@
       select `tt-style`, the row part, `tt-effect` and **Repeat**; editing
       their **Settings** (effect steps, repeat count) redraws at once and
       saves to the Component with the template kept.
+- [ ] 2026-12-23: On an element of your own Component, `<option value="">Any</option>`
+      or `<img alt="">`: change its class. The empty `value` / `alt` is still
+      saved. Clearing the class removes only the class.
+- [ ] 2026-12-23: On an element whose style has a number and a bound value
+      (`{ padding: 8, color: { ttMap: … } }`): change one CSS property. The
+      number stays a number and the bound colour stays.
+- [ ] 2026-12-23: Edit a Component element, then rename the page or change
+      who can see it, and Save: the Component, the new name and the new
+      audience are all saved. A Component edit alone writes no new page
+      version.
+- [ ] 2026-12-23: Make a Component save fail (edit it in a second tab first,
+      or go offline): Save stops spinning and shows "Component not saved: …";
+      the edit stays in the draft.
+- [ ] 2026-12-23: With a Component edit pending and nothing else changed, a
+      second tab saves the same Component; after a background refresh the
+      first tab's Save is refused (409) instead of overwriting it.
 
 ## Local workflow steps bundle: Lopu replies on a dev stack (2026-12-19)
 
