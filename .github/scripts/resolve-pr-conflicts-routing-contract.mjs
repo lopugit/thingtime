@@ -11,15 +11,11 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
-import { TextDecoder } from "node:util";
 import { fileURLToPath } from "node:url";
 
 const WORKFLOW_URL = new URL("../workflows/resolve-pr-conflicts.yml", import.meta.url);
 const REBASE_WORKFLOW_URL = new URL("../workflows/rebase-pr-stacks.yml", import.meta.url);
 const REBASE_ACTION_URL = new URL("../actions/rebase-conflict-round/action.yml", import.meta.url);
-const LOPU_ACTION_URL = new URL("../actions/lopu-agent/action.yml", import.meta.url);
-const LOPU_STATUS_URL = new URL("./lopu-pr-status.mjs", import.meta.url);
-const LOPU_STATUS_TEST_URL = new URL("./lopu-pr-status.test.mjs", import.meta.url);
 const REPO_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
 const positiveDecimal = (value) => /^[1-9][0-9]*$/.test(value);
@@ -347,64 +343,11 @@ function assertCapturedStdoutStaysClean(source, label) {
 
 function assertWorkflowSource() {
   const source = readFileSync(WORKFLOW_URL, "utf8");
-  assert.ok(
-    Buffer.byteLength(source, "utf8") <= MAX_WORKFLOW_BYTES,
-    `resolve-pr-conflicts.yml must stay at or below ${MAX_WORKFLOW_BYTES} bytes so GitHub can create its run graph`,
-  );
   const rebaseSource = readFileSync(REBASE_WORKFLOW_URL, "utf8");
   const rebaseActionSource = readFileSync(REBASE_ACTION_URL, "utf8");
-  const lopuActionSource = readFileSync(LOPU_ACTION_URL, "utf8");
-  const lopuStatusSource = readFileSync(LOPU_STATUS_URL, "utf8");
-  const lopuStatusTestSource = readFileSync(LOPU_STATUS_TEST_URL, "utf8");
-  // Every shell surface of this control plane, enumerated rather than listed.
-  // The hazard is a helper that becomes captured, or a captured helper added to
-  // a file nobody remembered to add here -- so a hand-kept list is the one shape
-  // guaranteed to miss it. Naming the four sources read above left twelve
-  // captured helpers unscanned, including `hash_index_entries` and
-  // `hash_rebase_state`, which exist in *both* the listed
-  // rebase-conflict-round/action.yml and the unlisted
-  // .github/scripts/rebase-stack/prepare-round.sh. One guarded copy and one
-  // unguarded copy of the same helper is precisely the drift the `fail()` note
-  // in resolve-pr-conflicts.yml warns about, so the walk is the guard, not the
-  // list. Files with no shell function are a no-op, which is why this can safely
-  // cover every workflow, action, and script instead of the resolver's own.
-  for (const shellSurface of [
-    ...aiRuntimeSourceFiles(join(REPO_ROOT, ".github", "workflows")),
-    ...aiRuntimeSourceFiles(join(REPO_ROOT, ".github", "actions")),
-    ...aiRuntimeSourceFiles(join(REPO_ROOT, ".github", "scripts")),
-  ]) {
-    assertCapturedStdoutStaysClean(
-      readFileSync(shellSurface, "utf8"),
-      relative(REPO_ROOT, shellSurface),
-    );
-  }
   const modelBlock = source.slice(
     source.indexOf("\n  model_config:"),
     source.indexOf("\n  resolve_promotion:"),
-  );
-  const reviewBlock = source.slice(
-    source.indexOf("\n  review:"),
-    source.indexOf("\n  resolve_promotion:"),
-  );
-  const codeqlDispositionBlock = source.slice(
-    source.indexOf("\n  codeql_dispositions:"),
-    source.indexOf("\n  resolve_promotion:"),
-  );
-  const reviewHandoffBlock = source.slice(
-    source.indexOf("\n  review_handoff:"),
-    source.indexOf("\n  model_config:"),
-  );
-  const manageRebasesBlock = source.slice(
-    source.indexOf("\n  manage_rebases:"),
-    source.indexOf("\n  maintain_develop_promotion:"),
-  );
-  const detectBlock = source.slice(
-    source.indexOf("\n  detect:"),
-    source.indexOf("\n  handoff:"),
-  );
-  const progressBlock = source.slice(
-    source.indexOf("\n  progress:"),
-    source.indexOf("\n  resolve:"),
   );
   const reviewDetectBlock = source.slice(
     source.indexOf("\n  review_detect:"),
@@ -447,28 +390,12 @@ function assertWorkflowSource() {
     source.indexOf("      - name: Comment on PR (resolution starting)"),
     source.indexOf("      - name: Check out PR head"),
   );
-  const admissionBlock = source.slice(
-    source.indexOf("      - name: Revalidate queued PR snapshot before expensive work"),
-    source.indexOf("      - name: Comment on PR (resolution starting)"),
-  );
-  const checkoutBlock = source.slice(
-    source.indexOf("      - name: Check out PR head"),
-    source.indexOf("      - name: Clear deliberately retried rebase ownership pauses"),
-  );
   const resolvedCommentBlock = source.slice(
     source.indexOf("      - name: Comment on PR (resolved)"),
     source.indexOf("      - name: Cascade to PRs stacked on this head"),
   );
   const failureCommentBlock = source.slice(
     source.indexOf("      - name: Comment on PR (needs attention)"),
-  );
-  const graphifyBlock = source.slice(
-    source.indexOf("      - name: Rebuild Graphify structure, then LLM semantics"),
-    source.indexOf("      - name: Push merge commit"),
-  );
-  const targetPushSelectionBlock = source.slice(
-    source.indexOf('          conflicting="$(jq -c \\'),
-    source.indexOf("          # Snapshot the exact live refs"),
   );
 
   assert.match(source, /description: "PR base or head branch to scan;/);
@@ -1267,6 +1194,39 @@ function assertWorkflowSource() {
     assert.doesNotMatch(block, /gh pr comment/u, `${name}: does not append a second result comment`);
   }
 
+  assert.match(
+    resolveBlock,
+    /RUN_STATUS_MARKER: '<!-- thingtime-ai-resolve-status:v2 run_id=\$\{\{ github\.run_id \}\} -->'/u,
+    "resolver status marker is scoped to the workflow run",
+  );
+  assert.doesNotMatch(
+    resolveBlock,
+    /thingtime-ai-resolve-start:v1/u,
+    "resolver never reuses the historical global start marker",
+  );
+  assert.match(
+    startCommentBlock,
+    /this status comment updates with the result/u,
+    "start comment promises the in-place terminal update",
+  );
+  for (const [name, block] of [
+    ["start", startCommentBlock],
+    ["resolved", resolvedCommentBlock],
+    ["failure", failureCommentBlock],
+  ]) {
+    assert.match(block, /--arg marker "\$RUN_STATUS_MARKER"/u, `${name}: searches for this run's marker`);
+    assert.match(block, /contains\(\$marker\)/u, `${name}: matches the complete run marker`);
+    assert.match(block, /issues\/comments\/\$comment_id/u, `${name}: updates this run's existing comment`);
+    assert.match(block, /issues\/\$PR_NUMBER\/comments/u, `${name}: creates this run's missing comment`);
+    assert.match(block, /"\$RUN_STATUS_MARKER"/u, `${name}: preserves the marker in the comment body`);
+  }
+  for (const [name, block] of [
+    ["resolved", resolvedCommentBlock],
+    ["failure", failureCommentBlock],
+  ]) {
+    assert.doesNotMatch(block, /gh pr comment/u, `${name}: does not append a second result comment`);
+  }
+
   for (const [name, block] of [["model_config", modelBlock], ["resolve", resolveBlock]]) {
     assert.match(block, /github\.event_name == 'workflow_dispatch'/, `${name}: event gate`);
     assert.match(block, /inputs\.detector_handoff == true/, `${name}: handoff gate`);
@@ -1279,432 +1239,9 @@ function assertWorkflowSource() {
 
   const dispatchCount =
     source.match(/actions\/workflows\/resolve-pr-conflicts\.yml\/dispatches/g)?.length || 0;
-  assert.equal(
-    dispatchCount,
-    9,
-    "conflict detector, Lopu review batch, all-branch push normalization, stacked cascade, moving-ref retry, both promotion continuations, and the post-conflict maintenance pair use fixed workflow dispatch",
-  );
-  assert.match(
-    rebaseSource,
-    /event_type:"rebase-pr-stack-ai"/u,
-    "rebase roots and children return through the unified Lopu repository event",
-  );
-  assert.equal(
-    rebaseSource.match(/event_type:"rebase-pr-stack-ai"/gu)?.length,
-    2,
-    "root and child handoffs use the same exact rebase event",
-  );
-  assert.equal(
-    rebaseSource.match(/worker:\{/gu)?.length,
-    2,
-    "immutable root and child snapshots are nested under one bounded worker payload",
-  );
-  assert.match(
-    rebaseHandoffBlock,
-    /permissions:\s+#[^\n]*\n(?:\s+#[^\n]*\n)*\s+contents: write/u,
-    "root repository dispatch has the documented Contents write permission",
-  );
-  const boundedPayloadShape =
-    /client_payload:\{\s+pr_number:\$pr_number,\s+execution_provider:\$execution_provider,\s+runner_label:\$runner_label,\s+control_dispatch_id:\$control_dispatch_id,\s+routing_proof:\$routing_proof,\s+routing_proof_issued_at:\$routing_proof_issued_at,\s+worker:\{/u;
-  assert.match(
-    rebaseHandoffBlock,
-    boundedPayloadShape,
-    "root dispatch keeps six routing properties plus one nested worker object",
-  );
-  assert.match(
-    rebaseChildDispatchBlock,
-    boundedPayloadShape,
-    "child dispatch keeps six routing properties plus one nested worker object",
-  );
-  assert.doesNotMatch(
-    rebaseSource,
-    /actions\/workflows\/rebase-pr-stacks\.yml\/dispatches/u,
-    "the triggerless reusable rebase engine never tries to workflow-dispatch itself",
-  );
-  assert.match(
-    rebaseSource,
-    /steps\.push\.outputs\.remote_state == 'retry'[\s\S]*ref_race_handoff:true/u,
-    "moving rebase refs release ownership and re-enter Lopu as an automatic detector",
-  );
-  for (const [name, block] of [
-    ["merge publication", mergePushBlock],
-    ["rebase publication", rebasePushBlock],
-  ]) {
-    assert.ok(
-      block.indexOf("defer_ref_race()") >= 0 &&
-        block.indexOf("defer_ref_race()") < block.indexOf("|| defer_ref_race"),
-      `${name}: moving-ref helper is defined in the same Actions step before use`,
-    );
-  }
-  assert.doesNotMatch(
-    detectBlock,
-    /defer_ref_race\(\)/u,
-    "merge detector does not define a publication-only shell helper",
-  );
-  assert.doesNotMatch(
-    rebaseContextBlock,
-    /defer_ref_race\(\)/u,
-    "rebase context validation does not define a publication-only shell helper",
-  );
-  assert.match(source, /review_detect:/, "clean PRs have a Lopu review selector");
-  assert.match(source, /review_handoff:/, "one review selector handoff exists");
-  assert.match(
-    source,
-    /review_handoff:[\s\S]*?github\.ref_name == 'github-actions'[\s\S]*?workflow_ref[\s\S]*?refs\/heads\/develop[\s\S]*?workflow_ref[\s\S]*?refs\/heads\/main/,
-    "the review handoff originates only from the protected controller or a thin main/develop listener",
-  );
-  assert.match(
-    reviewHandoffBlock,
-    /format\('lopu-review:\{0\}', github\.run_id\)/u,
-    "review handoff uses a default-branch-compatible marker",
-  );
-  assert.match(
-    reviewHandoffBlock,
-    /lopu-review:issue-comment:\{0\}:\{1\}/u,
-    "issue-comment handoffs preserve the triggering comment id",
-  );
-  assert.match(
-    reviewHandoffBlock,
-    /lopu-review:inline-comment:\{0\}:\{1\}/u,
-    "inline-comment handoffs preserve the triggering comment id",
-  );
-  assert.match(
-    reviewHandoffBlock,
-    /lopu-review:check-run:\{0\}:\{1\}/u,
-    "failing-check handoffs preserve the triggering check-run id",
-  );
-  assert.match(
-    reviewHandoffBlock,
-    /lopu-review:workflow-run:\{0\}:\{1\}/u,
-    "failing-workflow handoffs preserve the triggering workflow-run id",
-  );
-  assert.match(
-    reviewHandoffBlock,
-    /concurrency:[\s\S]*?group: lopu-review-handoff-\$\{\{ needs\.review_detect\.outputs\.pr_number \|\| needs\.review_detect\.outputs\.branch \|\| 'all' \}\}[\s\S]*?cancel-in-progress: false/u,
-    "review-event handoffs serialize by PR or branch without interrupting an admitted handoff",
-  );
-  assert.match(
-    reviewHandoffBlock,
-    /pending_review_url="\$\(node \.github\/scripts\/lopu-review-queue\.mjs\)"[\s\S]*?Skipping duplicate Lopu review handoff/u,
-    "review handoffs use the age-independent native queue and verify the worker has not started",
-  );
-  assert.match(
-    reviewHandoffBlock,
-    /name: Check out the trusted review queue helper[\s\S]*?ref: github-actions[\s\S]*?persist-credentials: false/u,
-    "the queue helper comes only from the protected control plane without persisted credentials",
-  );
-  assert.match(
-    reviewHandoffBlock,
-    /An already-running review is deliberately not suppressed/u,
-    "a head move during an active review retains one newest follow-up waiter",
-  );
-  assert.match(
-    reviewHandoffBlock,
-    /EVENT_NAME: \$\{\{ github\.event_name \}\}/u,
-    "the review handoff knows which event it is coalescing",
-  );
-  assert.match(
-    reviewHandoffBlock,
-    /case "\$EVENT_NAME" in\n\s+issue_comment \| pull_request_review_comment\) coalescible=false ;;[\s\S]*?if \[ "\$coalescible" = true \]; then[\s\S]*?Skipping duplicate Lopu review handoff/u,
-    "human conversation always gets its own session because no queued review carries its comment id",
-  );
-  assert.match(source, /review:\n\s+name: Lopu reviews selected PRs/, "Lopu has a repository review worker");
-  assert.match(source, /group: lopu-agent-fleet-\$\{\{ github\.repository \}\}/, "review shares the single Lopu fleet lock");
-  assert.match(source, /lopu-review-\{0\}/, "review batches have a stable concurrency scope");
-  assert.match(reviewBlock, /GH_TOKEN: \$\{\{ github\.token \}\}/u, "Lopu receives authenticated GitHub CLI access");
-  assert.match(reviewBlock, /no\s+comment quota, template, or topic restriction/u, "Lopu comments are not capped or templated");
-  assert.match(reviewBlock, /POST repos\/\$REPO\/issues\/<PR_NUMBER>\/comments/u, "Lopu can post PR conversation comments");
-  assert.match(reviewBlock, /POST repos\/\$REPO\/pulls\/<PR_NUMBER>\/comments\/<COMMENT_ID>\/replies/u, "Lopu can reply inline");
-  assert.match(reviewBlock, /thingtime-lopu-conversation:v1/u, "Lopu marks its free-form conversational comments");
-  assert.match(reviewBlock, /Never\n            edit another actor's comment/u, "Lopu edits only its own comments");
-  assert.match(
-    reviewBlock,
-    /Using \*\*%s\*\*[\s\S]*\$\{REVIEW_BACKEND_LABEL:-Claude Code default\}/u,
-    "published Lopu review comments name the actual configured model backend",
-  );
-  assert.doesNotMatch(
-    reviewBlock,
-    /\$\{BACKEND_LABEL:-Claude Code default\}/u,
-    "review comments never fall back because they read an unset backend-label variable",
-  );
-  assert.match(reviewBlock, /uses: \.\/trusted\/\.github\/actions\/lopu-agent/u, "review runs through the single protected Lopu action");
-  assert.match(reviewBlock, /OPENAI_API_KEY/u, "Codex review uses a GitHub Actions secret");
-  assert.match(modelBlock, /LOPU_AGENT_BACKEND/u, "Lopu's global agent backend is repository-configurable");
-  assert.match(modelBlock, /LOPU_REVIEW_BACKEND/u, "the historical review backend remains a compatibility fallback");
-  assert.match(modelBlock, /gpt-5\.6-terra/u, "Terra is an allowed Lopu Codex model");
-  assert.match(modelBlock, /gpt-5\.6-sol/u, "Sol is an allowed Lopu Codex model");
-  assert.match(lopuActionSource, /effort: \$\{\{ inputs\.codex-reasoning-effort \}\}/u, "Codex reasoning effort is configured explicitly");
-  assert.match(lopuActionSource, /allow-bot-users: \$\{\{ inputs\.allowed-bots \}\}/u, "Codex receives the same closed bot identity as Claude");
-  assert.match(lopuActionSource, /anthropics\/claude-code-action@1623c36729ac1cd5895198cded705a287de7db79/u, "Lopu pins its Claude implementation");
-  assert.match(lopuActionSource, /openai\/codex-action@86365089eb2b84e0a8fb0717b304f8bdcb13b20e/u, "Lopu pins its Codex implementation");
-  assert.match(lopuActionSource, /gpt-5\.6-terra\) model_label=/u, "Lopu accepts Terra");
-  assert.match(lopuActionSource, /gpt-5\.6-sol\) model_label=/u, "Lopu accepts Sol");
-  assert.doesNotMatch(source, /uses:\s*(?:anthropics\/claude-code-action|openai\/codex-action)@/u, "controller workflows never bypass the protected Lopu action");
-  assert.doesNotMatch(rebaseSource, /uses:\s*(?:anthropics\/claude-code-action|openai\/codex-action)@/u, "rebase workflows never bypass the protected Lopu action");
-  assert.doesNotMatch(rebaseActionSource, /uses:\s*(?:anthropics\/claude-code-action|openai\/codex-action)@/u, "rebase conflict rounds never bypass the protected Lopu action");
-  assert.match(reviewBlock, /Publish Lopu's controller\/workflow fix as a PR/u, "controller failures have a dedicated Lopu PR publisher");
-  assert.match(
-    reviewBlock,
-    /gh pr list --repo "\$REPO" --state open --base github-actions --limit 500[\s\S]*headRefName,headRefOid,isCrossRepository,title,body,author/u,
-    "controller repair publication inventories every open managed repair before creating a run-id branch",
-  );
-  assert.match(
-    reviewBlock,
-    /\.author\.login == \$owner or \.author\.login == "github-actions\[bot\]"/u,
-    "only the repository owner or GitHub Actions bot can supply a reusable same-repository repair head",
-  );
-  assert.match(
-    reviewBlock,
-    /Could not verify existing Lopu controller-repair PRs; refusing to create a potentially duplicate PR/u,
-    "a failed deduplication read fails closed instead of opening another repair PR",
-  );
-  assert.match(
-    reviewBlock,
-    /pulls\/\$number\/files\?per_page=100[\s\S]*comm -12 "\$current_paths" "\$candidate_paths"/u,
-    "controller repairs compare complete changed-file inventories and prefer an overlapping open PR",
-  );
-  assert.match(
-    reviewBlock,
-    /git -C "\$trusted" apply --index --3way "\$patch"/u,
-    "an overlapping repair is combined only when its patch applies cleanly",
-  );
-  assert.match(
-    reviewBlock,
-    /--force-with-lease="refs\/heads\/\$branch:\$candidate_sha"/u,
-    "updates to an existing controller repair are fenced to its inspected head",
-  );
-  assert.match(
-    reviewBlock,
-    /outcome=updated-existing/u,
-    "a successfully reused controller repair is reported separately from a newly opened PR",
-  );
-  assert.match(
-    reviewBlock,
-    /report_title=.*sed -n 's\/\^# \/\/p'[\s\S]*title="fix\(actions\):/u,
-    "new controller repairs use the diagnosis heading instead of one indistinguishable generic title",
-  );
-  assert.match(
-    reviewBlock,
-    /gh api repos\/\$REPO\/actions\/runs\/<WORKFLOW_RUN_ID>/u,
-    "Lopu retrieves the exact first-party workflow run before diagnosing it",
-  );
-  assert.match(reviewBlock, /--base github-actions/u, "controller fixes target the protected controller branch");
-  assert.match(reviewBlock, /Never push `github-actions`, `main`, or\s+another target\/default branch directly/u, "model may not directly publish protected branches");
-  assert.match(reviewBlock, /security-events: read/u, "the model receives read-only CodeQL evidence access");
-  assert.doesNotMatch(
-    source.slice(source.indexOf("\n  review:"), source.indexOf("\n  codeql_dispositions:")),
-    /security-events: write/u,
-    "the model-bearing review job cannot mutate CodeQL alert state",
-  );
-  assert.match(reviewBlock, /codeql_alerts_path/u, "each reviewed PR carries exact CodeQL evidence");
-  assert.match(reviewBlock, /codeql_dispositions_path/u, "the model has a structured disposition channel");
-  assert.match(reviewBlock, /codeql_authority_b64/u, "pre-model CodeQL authority crosses an immutable step output");
-  assert.match(
-    reviewBlock,
-    /bounded immutable authority snapshot/u,
-    "model proposals must match the trusted pre-model CodeQL snapshot",
-  );
-  assert.match(reviewBlock, /the next CodeQL scan\n\s+will mark it fixed/u, "real findings are fixed through code and a fresh scan");
-  assert.match(reviewBlock, /Never dismiss a real issue/u, "real CodeQL findings cannot be greenwashed");
-  assert.match(reviewBlock, /Do not use `won't fix`/u, "Lopu never chooses the won't-fix disposition");
-  assert.match(
-    reviewBlock,
-    /\[ "\$current_head" != "\$reviewed_head" \][\s\S]*\[ "\$current_base" != "\$reviewed_base" \]/u,
-    "dispositions wait for a fresh scan whenever the reviewed PR head or base changed",
-  );
-  assert.match(reviewBlock, /current_base_ref=.*\.base\.ref/u, "disposition validation reads the live base ref name");
-  assert.match(reviewBlock, /current_base_ref_encoded=.*@uri/u, "live base refs are safely encoded for the GitHub API");
-  assert.match(reviewBlock, /git\/ref\/heads\/\$current_base_ref_encoded/u, "disposition validation resolves the current base branch tip");
-  assert.doesNotMatch(
-    reviewBlock,
-    /current_base=.*\.base\.sha/u,
-    "disposition validation never confuses the PR's historical base snapshot with the live base branch tip",
-  );
-  assert.match(reviewBlock, /refs\/pull\/\$number\/head/u, "snapshot accepts default-setup PR-head analyses");
-  assert.match(reviewBlock, /refs\/pull\/\$number\/merge/u, "snapshot accepts advanced-setup PR-merge analyses");
-  assert.match(reviewBlock, /\.reviewed_base_sha == \$reviewed_base_sha/u, "authority binds the reviewed base revision");
-  assert.match(reviewBlock, /\.merge_sha' <<<"\$record"/u, "merge-ref alerts bind the captured merge SHA");
-  // `gh api` prints GitHub's JSON error body on stdout, so capturing the merge
-  // ref through `|| true` stored that body and the SHA shape check then failed
-  // the whole review batch. GitHub drops `refs/pull/N/merge` while it
-  // recomputes after a base advance, so that 404 is a normal race on a
-  // candidate the snapshot saw as mergeable.
-  assert.doesNotMatch(
-    reviewBlock,
-    /git\/ref\/pull\/\$number\/merge"[^\n]*\|\| true/u,
-    "the merge-ref read never captures gh's error body through `|| true`",
-  );
-  assert.match(
-    reviewBlock,
-    /if candidate_merge_sha="\$\(\s*\n\s*gh_read_retry api "repos\/\$REPO\/git\/ref\/pull\/\$number\/merge"/u,
-    "the merge-ref read keeps gh's exit status so a missing merge ref stays empty",
-  );
-  // Once the empty outcome is soft, an unretried read degrades silently: a
-  // 502 or transport reset would drop every merge-ref alert from the snapshot
-  // and from the disposition authority derived from it, indistinguishably
-  // from a PR that genuinely has no merge ref. So this read must use the same
-  // helper as the two above it, and the empty result must reach the log.
-  assert.match(
-    reviewBlock,
-    /if \[ -z "\$merge_sha" \]; then\s*\n\s*echo "::notice::PR #\$number has no readable merge ref/u,
-    "a merge ref that could not be read narrows the alert snapshot visibly, not silently",
-  );
-  assert.match(
-    reviewBlock,
-    /"false positive" \| "used in tests"/u,
-    "model proposals use the two evidence-backed disposition reasons",
-  );
-  assert.match(
-    reviewBlock,
-    /40 through 280 characters \(GitHub's CodeQL API limit\)/u,
-    "the model receives GitHub's live dismissal-comment size boundary",
-  );
-  assert.equal(
-    (source.match(/length >= 40 and length <= 280/g) || []).length,
-    2,
-    "both trusted CodeQL disposition validators enforce GitHub's 280-character comment limit",
-  );
-  assert.doesNotMatch(
-    reviewBlock,
-    /length >= 40 and length <= 1000/u,
-    "CodeQL disposition validation cannot accept comments GitHub will reject",
-  );
-  assert.match(codeqlDispositionBlock, /security-events: write/u, "only the isolated writer can dismiss CodeQL alerts");
-  assert.match(
-    codeqlDispositionBlock,
-    /pull-requests: write/u,
-    "the isolated writer can publish its evidence-backed disposition report on the PR timeline",
-  );
-  assert.doesNotMatch(
-    codeqlDispositionBlock,
-    /ANTHROPIC_API_KEY|OPENAI_API_KEY|claude-code-action|codex-action/u,
-    "the CodeQL writer is credential-free apart from GitHub's scoped token",
-  );
-  assert.match(codeqlDispositionBlock, /\.head\.sha/u, "writer revalidates the live PR head");
-  assert.match(codeqlDispositionBlock, /live_base_ref=.*\.base\.ref/u, "writer reads the live PR base ref name");
-  assert.match(codeqlDispositionBlock, /live_base_ref_encoded=.*@uri/u, "writer safely encodes the live base ref");
-  assert.match(
-    codeqlDispositionBlock,
-    /git\/ref\/heads\/\$live_base_ref_encoded/u,
-    "writer resolves the live target branch tip rather than trusting a historical PR base snapshot",
-  );
-  assert.doesNotMatch(
-    codeqlDispositionBlock,
-    /live_base=.*\.base\.sha/u,
-    "writer never confuses the PR's historical base snapshot with the live target branch tip",
-  );
-  assert.match(
-    codeqlDispositionBlock,
-    /code-scanning\/alerts\/\$alert_number\/instances\?pr=\$pr_number&per_page=100/u,
-    "writer asks GitHub for the alert instances attached to the reviewed PR",
-  );
-  assert.match(codeqlDispositionBlock, /\.ref == \$analysis_ref/u, "writer revalidates the exact head-or-merge analysis ref");
-  assert.match(codeqlDispositionBlock, /\.commit_sha == \$analysis_sha/u, "writer revalidates the exact analysis SHA");
-  assert.match(codeqlDispositionBlock, /\.state == "open"/u, "writer requires the exact reviewed alert instance to remain open");
-  assert.match(codeqlDispositionBlock, /alert_state=.*\.state \/\/ empty/u, "writer reads GitHub's nullable repository-level alert state");
-  assert.match(
-    codeqlDispositionBlock,
-    /\[ -z "\$alert_state" \][\s\S]*?\.dismissed_at == null[\s\S]*?\.fixed_at == null[\s\S]*?\.most_recent_instance\.state == "open"[\s\S]*?\.most_recent_instance\.ref == \$analysis_ref[\s\S]*?\.most_recent_instance\.commit_sha == \$analysis_sha/u,
-    "a transient null alert state is accepted only with the same open immutable instance and no terminal metadata",
-  );
-  assert.match(
-    codeqlDispositionBlock,
-    /\.reason == "false positive" or \.reason == "used in tests"/u,
-    "writer independently restricts disposition reasons",
-  );
-  assert.match(codeqlDispositionBlock, /code-scanning\/alerts\/\$alert_number/u, "writer uses the exact alert endpoint");
-  assert.match(codeqlDispositionBlock, /thingtime-lopu-codeql:v1/u, "each applied disposition is audited on its PR");
-  assert.match(
-    reviewBlock,
-    /jq -e 'length > 0' "\$proposals"/u,
-    "an untouched `[]` disposition file short-circuits before the live head lookup",
-  );
+  assert.equal(dispatchCount, 2, "detector handoff and stacked cascade both use fixed workflow dispatch");
 
-  // `${x:-{}}` does not mean "default to an empty object": bash closes the
-  // expansion at the first `}`, so the default is `{` and the trailing `}` is
-  // appended to whatever the variable held. A populated variable therefore
-  // becomes `<value>}`, which fails every downstream `jq` under `set -e`.
-  for (const [name, controllerSource] of [
-    ["resolve-pr-conflicts.yml", source],
-    ["rebase-pr-stacks.yml", rebaseSource],
-    ["rebase-conflict-round/action.yml", rebaseActionSource],
-  ]) {
-    assert.doesNotMatch(
-      controllerSource,
-      /:-\{\}\}/u,
-      `${name} must not use the \${x:-{}} brace-default expansion, which appends a stray brace`,
-    );
-  }
-
-  assertAdminModelRouting(
-    source,
-    rebaseSource,
-    rebaseActionSource,
-    lopuActionSource,
-    modelBlock,
-    resolveBlock,
-  );
-}
-
-// Blank lines and `#` comments are not structure. YAML allows both anywhere,
-// at any column, and neither one ends a step -- but a boundary scan that reads
-// indentation alone treats them as the end, and the window then answers for
-// the wrong lines in both directions: backwards it opens below the step's own
-// `id:`, forwards it closes above keys the step still owns.
-const isStructuralYamlLine = (line) => line.trim() !== "" && !/^\s*#/u.test(line);
-const yamlIndent = (line) => /^ */u.exec(line)[0].length;
-
-// Ordinary YAML quoting and spacing are not semantic here, so match the scalar
-// rather than one exact spelling of it. `id: 'live_probe'` is the same step as
-// `id: live_probe`, and reading it as a different one is not a harmless miss:
-// it costs the credential probe its exemption and reports the generic
-// slot message against it instead, which is the misdirection
-// `assertAdminModelRouting` goes to some length elsewhere to head off.
-const yamlScalarPattern = (key, value) =>
-  new RegExp(`^[ \\t]*(?:- )?${key}:[ \\t]*(['"]?)${value}\\1[ \\t]*$`, "mu");
-
-// The whole step that owns `lines[index]`: the `- ` marker that opens it,
-// every key under that marker, and nothing of the step or job that follows.
-// Both bounds come from the step's own indentation, so this does not assume
-// the six-space step depth of a workflow job over a composite action's.
-//
-// The end is keyed to the marker rather than to the matched line, because
-// those differ for a step written `- uses:` first: there the matched line *is*
-// the marker, every sibling step starts at that same column, and a strictly
-// less-indented bound would run the window past them to the end of the job.
-export function yamlStepAt(lines, index) {
-  const lineIndent = yamlIndent(lines[index]);
-  // Not every `- ` line opens a step. One opens *this* step only if it sits
-  // shallower than the matched line -- or is that line itself, for a step
-  // written `- uses:` first. A sequence nested inside the step is deeper: an
-  // `env:` list, an `allowedTools` list, a `- ` bullet inside one of the
-  // prompt block scalars these calls all carry. Reading one of those as the
-  // marker collapses the window onto that single item, which drops the step's
-  // own `id:` out of view -- so the probe falls through to the generic rule
-  // and the suite reports "every Lopu call receives the secondary API-key
-  // slot" against it. That is exactly the misdirection this window exists to
-  // prevent, and a maintainer who applies that message literally hands the
-  // vault probe the static slot the exemption is there to keep off it.
-  // Verified: adding an `env:` list above the probe's `uses:` reproduces that
-  // message on the probe line; the fixtures pin it.
-  const opensStep = (cursor) =>
-    /^ *- /u.test(lines[cursor]) && (cursor === index || yamlIndent(lines[cursor]) < lineIndent);
-  let start = index;
-  while (
-    start > 0 &&
-    !opensStep(start) &&
-    (!isStructuralYamlLine(lines[start - 1]) || yamlIndent(lines[start - 1]) >= lineIndent)
-  ) {
-    start -= 1;
-  }
-  if (start > 0 && opensStep(start - 1)) start -= 1;
-  // Without a marker the step's extent is unknown, so fall back to the matched
-  // line's own indentation instead of guessing a wider one.
-  const bound = opensStep(start) ? yamlIndent(lines[start]) : lineIndent - 1;
-  const offset = lines
-    .slice(start + 1)
-    .findIndex((line) => isStructuralYamlLine(line) && yamlIndent(line) <= bound);
-  return lines.slice(start, offset === -1 ? lines.length : start + 1 + offset).join("\n");
+  assertAdminModelRouting(source, rebaseSource, rebaseActionSource, modelBlock);
 }
 
 function aiRuntimeSourceFiles(directory) {
@@ -1720,26 +1257,14 @@ function aiRuntimeSourceFiles(directory) {
 function assertAdminLoader(block, label) {
   assert.match(block, /https:\/\/thingtime\.com\/api\/v1\/settings\/pr-conflict-auto-resolver-model-waterfall/, `${label}: endpoint`);
   assert.match(block, /Thingtime\.PRConflictAutoResolverModelWaterfall/, `${label}: singleton key`);
-  // Composed option ids (`<model>[:<effort>][:fast]`): the loader keeps a
-  // closed grammar — id charset, effort segment set, and the Claude base
-  // pattern the CLI chain is rebuilt from — instead of a closed id list.
-  assert.ok(block.includes("[a-z0-9][a-z0-9.:-]{0,63}"), `${label}: closed composed-id charset`);
-  assert.ok(block.includes("none|minimal|low|medium|high|xhigh|max|ultra"), `${label}: closed effort segments`);
-  assert.ok(block.includes("^claude-[a-z0-9-]{1,48}$"), `${label}: closed Claude base pattern`);
-  assert.ok(block.includes('. + ["default"]'), `${label}: default hard fallback`);
-  assert.match(block, /--effort \$claude_effort/, `${label}: session effort in model args`);
+  for (const model of ["default", "claude-fable-5", "claude-opus-5"]) {
+    assert.ok(block.includes(model), `${label}: closed model ${model}`);
+  }
   assert.match(block, /model_args=.*GITHUB_OUTPUT/, `${label}: full waterfall output`);
   assert.match(block, /primary_model=.*GITHUB_OUTPUT/, `${label}: primary model output`);
 }
 
-function assertAdminModelRouting(
-  source,
-  rebaseSource,
-  rebaseActionSource,
-  lopuActionSource,
-  modelBlock,
-  resolveBlock,
-) {
+function assertAdminModelRouting(source, rebaseSource, rebaseActionSource, modelBlock) {
   const rebaseModelBlock = rebaseSource.slice(
     rebaseSource.indexOf("      - name: Load the conflict-resolver model waterfall"),
     rebaseSource.indexOf("      - name: Isolate the real rebasing repository outside model workspace"),
@@ -1771,16 +1296,6 @@ function assertAdminModelRouting(
   );
   assert.match(
     rebaseSource,
-    /name: Check out the exact PR head[\s\S]*?fetch-depth: 0[\s\S]*?filter: blob:none[\s\S]*?persist-credentials: false/u,
-    "rebase workers keep complete ancestry while lazily fetching historical blobs",
-  );
-  assert.match(
-    rebaseSource,
-    /name: Configure and begin the rebase[\s\S]*?promisor_fetch_failed\(\)[\s\S]*?could not fetch \[0-9a-f\]\{40\} from promisor remote[\s\S]*?--refetch --no-filter origin[\s\S]*?refs\/heads\/\$HEAD_REF:refs\/remotes\/origin\/\$HEAD_REF[\s\S]*?refs\/heads\/\$BASE_REF:refs\/remotes\/origin\/\$BASE_REF[\s\S]*?attempt_start \|\| status=\$\?[\s\S]*?complete-history retry still could not materialize/u,
-    "rebase workers retry a refused lazy promisor fetch once from complete exact branch histories",
-  );
-  assert.match(
-    rebaseSource,
     /uses: \*thingtime_rebase_conflict_round_action/,
     "rebase retry step reuses the trusted local action anchor",
   );
@@ -1800,141 +1315,8 @@ function assertAdminModelRouting(
     /round_number <= 500/,
     "the composite independently enforces the 500-round ceiling",
   );
-  assert.equal(
-    rebaseActionSource.match(/find \.github\/actions\/lopu-agent -type f -print0/g)?.length || 0,
-    3,
-    "the protected Lopu action participates in every trusted-tree hash",
-  );
-  assert.match(
-    rebaseActionSource,
-    /cp -pR "\$source_trusted\/\.github\/actions\/lopu-agent\/\."[\s\S]*?"\$safe_trusted\/\.github\/actions\/lopu-agent\/"/u,
-    "the round bootstrap preserves the protected nested Lopu action outside the model workspace",
-  );
-  assert.match(
-    rebaseActionSource,
-    /prepare-round\.sh[\s\S]*?cp -pR "\$SAFE_TRUSTED_PATH\/\.github\/actions\/lopu-agent\/\."[\s\S]*?"\$WORKSPACE_PATH\/trusted\/\.github\/actions\/lopu-agent\/"[\s\S]*?classify-claude-credential-failure\.mjs[\s\S]*?lopu-credential-vault\.mjs[\s\S]*?"\$WORKSPACE_PATH\/trusted\/\.github\/scripts\/"[\s\S]*?git init -q -- "\$WORKSPACE_PATH"[\s\S]*?git -C "\$WORKSPACE_PATH" remote add origin[\s\S]*?https:\/\/github\.invalid\/thingtime-conflict-scratch\.git/u,
-    "the protected nested Lopu action and credential helpers are rematerialized with a disposable scratch repository and placeholder origin",
-  );
-  assert.match(
-    rebaseActionSource,
-    /Discard the temporary nested action before scratch verification[\s\S]*?\[\[ "\$scratch_abs" == "\$workspace_abs" \]\][\s\S]*?rm -rf -- "\$scratch_abs\/trusted" "\$scratch_abs\/\.git"[\s\S]*?Scratch omitted one or more required conflict files/u,
-    "the temporary nested action and disposable repository are discarded before every required-conflict scratch comparison",
-  );
-  assert.match(
-    rebaseActionSource,
-    /comm -23 "\$expected_ai_files" "\$actual_files"[\s\S]*?comm -13 "\$expected_ai_files" "\$actual_files"[\s\S]*?additional_file_count > 32 \|\| additional_path_bytes > 8192/u,
-    "the round requires every conflict while tightly bounding related scratch edits",
-  );
-  assert.match(
-    rebaseActionSource,
-    /strictly\s+read-only inspection context:[\s\S]*?Your only writable\s+submission surface is the current conflict-scratch workspace/u,
-    "the model is told that the real rebase checkout is inspection-only",
-  );
-  assert.match(
-    rebaseActionSource,
-    /first copy\s+the exact tracked file from the read-only inspection checkout to the\s+same relative path in the current scratch, then edit only that scratch\s+copy/u,
-    "related edits are explicitly submitted through verified scratch copies",
-  );
-  assert.match(
-    rebaseActionSource,
-    /Creating this scratch submission copy is permitted and does not\s+create a new repository path/u,
-    "the related-edit contract does not contradict the no-new-repository-path rule",
-  );
-  assert.match(
-    rebaseActionSource,
-    /git ls-files --stage -- ":\(literal\)\$path"[\s\S]*?"\$extra_mode" == 100644[\s\S]*?"\$extra_stage" == 0[\s\S]*?"\$extra_path" == "\$path"/u,
-    "related scratch edits are admitted only for exact existing stage-0 regular files",
-  );
-  assert.match(
-    rebaseActionSource,
-    /sort -u -- "\$expected_conflicts_full" "\$additional_files" >"\$allowed_staged_paths"[\s\S]*?is_listed "\$path" "\$allowed_staged_paths"/u,
-    "the final staged-tree guard includes only conflicts and validated related edits",
-  );
-  assert.match(
-    rebaseActionSource,
-    /hash_index_entries\(\)[\s\S]*?git ls-files --stage -z \| sha256_stdin[\s\S]*?EXPECTED_INDEX_ENTRIES_SHA256/u,
-    "the rebase verifier fingerprints semantic index entries instead of volatile index-file bytes",
-  );
-  assert.doesNotMatch(
-    rebaseActionSource,
-    /sha256_file "\$index_path"/u,
-    "the rebase verifier must not compare the volatile on-disk index encoding",
-  );
-  assert.match(
-    rebaseActionSource,
-    /cp -pR "\$safe_trusted_abs\/\.github\/actions\/lopu-agent\/\."[\s\S]*?"\$restored\/\.github\/actions\/lopu-agent\/"/u,
-    "round cleanup restores the protected nested Lopu action for the next bounded conflict round",
-  );
-  assert.match(
-    rebaseActionSource,
-    /cp -p[\s\S]*?"\$source_trusted\/\.github\/scripts\/classify-claude-credential-failure\.mjs"[\s\S]*?"\$source_trusted\/\.github\/scripts\/graphify-cas\.mjs"[\s\S]*?"\$source_trusted\/\.github\/scripts\/lopu-credential-vault\.mjs"[\s\S]*?"\$source_trusted\/\.github\/scripts\/stage-graphify-snapshots\.mjs"[\s\S]*?"\$safe_trusted\/\.github\/scripts\/"/u,
-    "the safe round copy preserves the trusted credential and Graphify helpers outside the model workspace",
-  );
-  assert.match(
-    rebaseActionSource,
-    /cp -p[\s\S]*?"\$safe_trusted_abs\/\.github\/scripts\/classify-claude-credential-failure\.mjs"[\s\S]*?"\$safe_trusted_abs\/\.github\/scripts\/graphify-cas\.mjs"[\s\S]*?"\$safe_trusted_abs\/\.github\/scripts\/lopu-credential-vault\.mjs"[\s\S]*?"\$safe_trusted_abs\/\.github\/scripts\/stage-graphify-snapshots\.mjs"[\s\S]*?"\$restored\/\.github\/scripts\/"/u,
-    "round cleanup restores the trusted credential and Graphify helpers needed after conflict replay",
-  );
-  const roundCleanupBlock = rebaseActionSource.slice(
-    rebaseActionSource.indexOf("    - name: Wipe scratch and restore the local action for the next round"),
-  );
-  assert.match(
-    roundCleanupBlock,
-    /hash_trusted_tree\(\)[\s\S]*?find \.github\/scripts\/rebase-stack -type f -print0[\s\S]*?\.github\/scripts\/classify-claude-credential-failure\.mjs[\s\S]*?\.github\/scripts\/graphify-cas\.mjs[\s\S]*?\.github\/scripts\/lopu-credential-vault\.mjs[\s\S]*?\.github\/scripts\/stage-graphify-snapshots\.mjs/u,
-    "round cleanup fingerprints the same trusted credential and Graphify helpers as bootstrap and verification",
-  );
-  const verifySafeCopyAt = roundCleanupBlock.indexOf(
-    '[[ "$safe_hash" == "$EXPECTED_TRUSTED_SHA256" ]]',
-  );
-  const clearWorkspaceAt = roundCleanupBlock.indexOf('clear_workspace "$workspace_abs"');
-  assert.ok(verifySafeCopyAt >= 0, "round cleanup verifies its immutable safe copy");
-  assert.ok(clearWorkspaceAt >= 0, "round cleanup clears model scratch after verification");
-  assert.ok(
-    verifySafeCopyAt < clearWorkspaceAt,
-    "round cleanup must verify the safe copy before clearing the parsed local action",
-  );
-  assert.match(
-    lopuActionSource,
-    /thingtime-ci-router-secret:[\s\S]*lopu-credential-vault\.mjs[\s\S]*LOPU_CLAUDE_TOKEN_8/u,
-    "the protected Lopu action fetches and exposes the bounded ordered Thingtime credential waterfall",
-  );
-  assert.match(
-    rebaseActionSource,
-    /HAS_CLAUDE_CREDENTIAL:\s*\$\{\{\s*inputs\.thingtime-ci-router-secret != '' \|\|/u,
-    "the rebase conflict gate accepts the Thingtime credential waterfall before invoking Lopu",
-  );
-  assert.match(
-    lopuActionSource,
-    /classify-claude-credential-failure\.mjs[\s\S]*claude_1_failure\.outputs\.retryable == 'true'[\s\S]*claude_7_failure\.outputs\.retryable == 'true'/u,
-    "the protected Lopu action advances slots only after classified account-capacity or credential failures",
-  );
-  assert.match(
-    rebaseActionSource,
-    /lopu-claude-credential-token/u,
-    "rebase continuations stay on the selected vault credential that owns the exact session",
-  );
-  assert.match(
-    resolveBlock,
-    /name: Check out the fixed trusted github-actions control plane[\s\S]*ref: github-actions[\s\S]*path: trusted/u,
-    "the conflict worker materializes the protected Lopu action after checking out the PR head",
-  );
-  assert.match(
-    source,
-    /  review:\n[\s\S]*?name: Check out the fixed trusted github-actions control plane[\s\S]*?fetch-depth: 0[\s\S]*?filter: blob:none[\s\S]*?persist-credentials: false[\s\S]*?path: trusted/u,
-    "repository review keeps complete ancestry while lazily materializing selected PR blobs",
-  );
 
-  // One definition of a Lopu call, used both to select the files this contract
-  // scans and to pick the calls it enforces credential slots on below. Those
-  // were two copies, and they drifted: selection accepted `control-plane/` and
-  // enforcement did not, so `all-branch.yml` was pulled into the scanned set by
-  // its three lopu-agent calls and then every one of them was skipped. Deriving
-  // the wide pattern from the narrow one makes "enforce on every call you
-  // selected" a property of the code instead of a comment asking for it.
-  const lopuAgentCallPattern = /uses:\s*\.\/(?:trusted\/|control-plane\/)?\.github\/actions\/lopu-agent/u;
-  const aiRuntimePattern = new RegExp(
-    `(?:anthropics/claude-code-action|openai/codex-action)@|${lopuAgentCallPattern.source}|\\bbackend=(?:"|')?(?:claude|openai)(?:"|')?\\b`,
-  );
+  const aiRuntimePattern = /anthropics\/claude-code-action@|\bbackend=(?:"|')?claude(?:"|')?\b/;
   const actualRuntimeFiles = [
     ...aiRuntimeSourceFiles(join(REPO_ROOT, ".github", "workflows")),
     ...aiRuntimeSourceFiles(join(REPO_ROOT, ".github", "actions")),
@@ -1944,7 +1326,6 @@ function assertAdminModelRouting(
     .map((path) => relative(REPO_ROOT, path))
     .sort();
   assert.deepEqual(actualRuntimeFiles, [
-    ".github/actions/lopu-agent/action.yml",
     ".github/actions/rebase-conflict-round/action.yml",
     ".github/scripts/rebase-stack/refresh-promotion-graphify.sh",
     ".github/workflows/all-branch.yml",
@@ -1952,22 +1333,7 @@ function assertAdminModelRouting(
     ".github/workflows/resolve-pr-conflicts.yml",
   ], "new AI runtime source must be added to the Admin-model contract");
 
-  const promotionGraphify = readFileSync(
-    join(REPO_ROOT, ".github/scripts/rebase-stack/refresh-promotion-graphify.sh"),
-    "utf8",
-  );
-  assert.match(promotionGraphify, /GRAPHIFY_BACKEND_PREFERENCE/u, "promotion Graphify follows Lopu's provider choice");
-  assert.match(promotionGraphify, /backend=openai/u, "promotion Graphify supports the OpenAI backend");
-  assert.match(promotionGraphify, /LOPU_OPENAI_MODEL/u, "promotion Graphify receives Lopu's Terra or Sol model");
-  assert.match(
-    promotionGraphify,
-    /lopu-credential-vault\.mjs" needles "\$needles"[\s\S]*for secret in "\$\{OPENAI_API_KEY:-\}"/u,
-    "promotion Graphify scans every provider credential before committing derived output",
-  );
-  assert.match(promotionGraphify, /--api-timeout 7200/u, "promotion semantic extraction has the repository timeout budget");
-
   const requiredModelBindings = new Map([
-    [".github/actions/lopu-agent/action.yml", "${{ inputs.codex-model }}"],
     [".github/actions/rebase-conflict-round/action.yml", "${{ inputs.model-args }}"],
     [".github/scripts/rebase-stack/refresh-promotion-graphify.sh", 'case "${PREFERRED_MODEL:-default}"'],
     [".github/workflows/all-branch.yml", "${{ steps.models.outputs.model_args }}"],
@@ -1987,140 +1353,6 @@ function assertAdminModelRouting(
       /GRAPHIFY_CLAUDE_CLI_MODEL\s*[:=]\s*["']?(?:sonnet|haiku|opus|claude-)/,
       `${path}: Graphify model must come from the Admin handoff`,
     );
-
-    const lines = runtime.split("\n");
-    // Nearest enclosing job for a step line. Inside `jobs:` the only
-    // two-space-indented bare key is a job name (a job's own `env:`/`steps:`
-    // sit at four, its steps at six), so walking back to the first one names
-    // the job that owns this call. Outside `jobs:` it returns whatever
-    // two-space key happens to precede -- `steps` in a composite `action.yml`,
-    // whose `runs:` sits at zero -- so treat the result as a name to compare,
-    // never as proof that a job was found. Only the exact string below is
-    // exempt, so every other answer, right or meaningless, denies the
-    // exemption and applies the generic rule.
-    const enclosingJob = (line) => {
-      for (let cursor = line; cursor >= 0; cursor -= 1) {
-        const header = /^ {2}([A-Za-z0-9_-]+):\s*$/u.exec(lines[cursor]);
-        if (header) return header[1];
-      }
-      return null;
-    };
-    // The probe exemption below keys on this job name, so losing the name
-    // retires the exemption without retiring the probe. That direction is
-    // fail-closed, but its message is not: the probe falls through to the
-    // generic rule and reports "every Lopu call receives the secondary
-    // API-key slot", and a maintainer who acts on that message literally
-    // hands the vault probe a static slot -- the masking regression the
-    // exemption exists to prevent -- whereupon the contract goes green on it.
-    // Verified: rename the job and the suite reports exactly that line, and
-    // adding the two slots it asks for turns the suite green. Name the real
-    // cause here so that misdirecting message is never the one that gets read.
-    if (path === ".github/workflows/resolve-pr-conflicts.yml") {
-      assert.ok(
-        lines.some((line) => /^ {2}verify_credential_vault:\s*$/u.test(line)),
-        `${path}: the credential-probe exemption keys on the verify_credential_vault job, which is missing`,
-      );
-    }
-    for (let index = 0; index < lines.length; index += 1) {
-      // The same pattern `aiRuntimePattern` is built from, so this rule cannot
-      // cover fewer call sites than the scan that selected the file. Widening
-      // it to `control-plane/` is what brings `all-branch.yml`'s three calls
-      // under the slot assertions below; they all pass both slots today, so
-      // this closed a latent hole rather than a live one.
-      if (!lopuAgentCallPattern.test(lines[index])) {
-        continue;
-      }
-      const call = lines.slice(index, index + 32).join("\n");
-      // The live credential-vault probe is the one deliberate exception. Its
-      // whole job is to prove Thingtime's ordered waterfall still authenticates
-      // on its own, so it passes only `thingtime-ci-router-secret` and none of
-      // the legacy static slots. Handing it a fallback would let it pass on the
-      // fallback while the vault is down -- masking exactly the outage the probe
-      // exists to catch. Exempt it, but require it to still be vault-driven, so
-      // this stays a checked exception rather than an unconditional skip.
-      //
-      // The exemption is keyed on the JOB as well as the step id, because a
-      // bare `id: live_probe` is not an identity: any step in any job may
-      // adopt that id, and a real secret-bearing worker that did would
-      // silently shed both fallback-slot assertions below while this contract
-      // stayed green. A job boundary cannot be adopted that way. Rename or
-      // drop `verify_credential_vault` and the probe simply stops being
-      // exempt -- it then fails the generic rule, which is the fail-closed
-      // direction for a credential contract.
-      const inVaultProbeJob = enclosingJob(index) === "verify_credential_vault";
-      // This call's whole step, used both to find its `id:` and to scope the
-      // probe assertions below: the `- ` marker that opens the step, every key
-      // under it, and nothing of the step or job that follows. `call` is a
-      // fixed 32-line window that here runs past this step and into the next
-      // job, so a negative assertion over it would answer for lines the step
-      // does not own. Both bounds come from the `uses:` line's own
-      // indentation, so this does not assume the six-space step depth of a
-      // workflow job over a composite action's.
-      //
-      // The id is taken from the step rather than from a fixed count of lines
-      // above the `uses:`, because that window is what decides whether the
-      // exemption applies and a fixed one ties it to the probe's current
-      // shape. Give the probe a `continue-on-error:` and a small `env:` and
-      // the `id:` slides out of view: the probe falls through to the generic
-      // rule, and the suite reports "every Lopu call receives the secondary
-      // API-key slot" against the probe line. A maintainer who applies that
-      // message literally hands the vault probe a static slot -- the masking
-      // regression this exemption exists to prevent -- and the suite goes
-      // green on it. That is the same misdirection the missing-job assertion
-      // above is there to head off, reached by ordinary step maintenance
-      // instead of a rename, so bound it by the step and it cannot happen.
-      // `yamlStepAt` is what makes that bound hold for ordinary YAML: a blank
-      // line or a `#` note inside the probe, or an `id:` someone quoted, each
-      // used to drop the step's `id:` out of the window and produce exactly
-      // that message. Its fixtures pin all three.
-      const step = yamlStepAt(lines, index);
-      if (inVaultProbeJob && yamlScalarPattern("id", "live_probe").test(step)) {
-        // Assert both halves of the exemption, not just the positive one.
-        // Requiring the router secret proves the probe can reach the
-        // waterfall; it does not stop the probe from *also* being handed a
-        // static slot, and a probe carrying one authenticates on that slot and
-        // reports green while the vault is down -- the exact outage it exists
-        // to catch, and the exact reason the paragraph above gives for
-        // exempting it. Left unasserted, the exemption rests on a property
-        // nothing checks, which is how it silently becomes an unconditional
-        // skip for the one call site allowed to carry no slots.
-        // Carrying the router secret is not the same as using it. The action
-        // fetches the ordered bundle in a step gated on
-        // `inputs.backend == 'claude'` (lopu-agent/action.yml), so on any other
-        // backend the secret is inert and the waterfall is never touched.
-        // Verified: flip this step to `backend: codex` and every one of the
-        // eleven advisory contracts stays green while the live vault check the
-        // job is named for silently stops running -- the exemption would go on
-        // paying out for a probe that no longer probes anything, which is the
-        // unconditional skip the paragraph above refuses to grant.
-        assert.match(
-          step,
-          yamlScalarPattern("backend", "claude"),
-          `${path}:${index + 1}: the credential probe must run the Claude backend that fetches the Thingtime waterfall`,
-        );
-        assert.match(
-          step,
-          /^\s+thingtime-ci-router-secret:/mu,
-          `${path}:${index + 1}: the credential probe must authenticate through the Thingtime waterfall`,
-        );
-        assert.doesNotMatch(
-          step,
-          /^\s+(?:anthropic-api-key|claude-code-oauth-token)(?:-preferred|-fallback)?:/mu,
-          `${path}:${index + 1}: the credential probe must exercise only the Thingtime waterfall, never a static slot`,
-        );
-        continue;
-      }
-      assert.match(
-        call,
-        /anthropic-api-key-fallback:/u,
-        `${path}:${index + 1}: every Lopu call receives the secondary API-key slot`,
-      );
-      assert.match(
-        call,
-        /claude-code-oauth-token-fallback:/u,
-        `${path}:${index + 1}: every Lopu call receives the secondary subscription slot`,
-      );
-    }
   }
 }
 
@@ -2240,22 +1472,6 @@ export function selfTest() {
     manualRetry: false,
     selector: "pr:190",
     concurrency: "resolve-worker-run",
-    cancelInProgress: false,
-    modelAndResolve: true,
-  });
-
-  assertRoute("machine batch worker", {
-    event: "workflow_dispatch", ref: "github-actions", actor: "github-actions[bot]",
-    prBatchB64: trustedBatch, detectorHandoff: true, runId: "batch-123",
-  }, {
-    valid: true,
-    internalWorker: true,
-    detectorOnly: false,
-    handoffEligible: false,
-    manualRetry: false,
-    batchSize: 2,
-    selector: "batch:2",
-    concurrency: "resolve-worker-batch-123",
     cancelInProgress: false,
     modelAndResolve: true,
   });

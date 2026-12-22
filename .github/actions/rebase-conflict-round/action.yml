@@ -66,14 +66,6 @@ inputs:
     description: Trusted administrator-selected Claude model arguments.
     required: false
     default: ""
-  codex-model:
-    description: Closed Codex model selector passed to Lopu agent.
-    required: false
-    default: gpt-5.6-terra
-  codex-reasoning-effort:
-    description: Closed Codex reasoning-effort selector passed to Lopu agent.
-    required: false
-    default: xhigh
   conflict-policy:
     description: "Closed path policy: pr-rebase (default) or trusted develop promotion."
     required: false
@@ -270,32 +262,6 @@ runs:
         fi
         (( prepare_status == 0 )) || exit "$prepare_status"
 
-        # prepare-round intentionally replaces the workspace with the bounded
-        # conflict scratch. A nested local action is resolved only when its
-        # step starts, so materialize the protected Lopu action again after
-        # that wipe. The verifier always requires every mechanically-listed
-        # conflict and may also admit a small set of related edits to existing
-        # tracked regular-text files after validating their paths, modes,
-        # sizes, contents, and final staged scope.
-        mkdir -p \
-          "$WORKSPACE_PATH/trusted/.github/actions/lopu-agent" \
-          "$WORKSPACE_PATH/trusted/.github/scripts"
-        cp -pR "$SAFE_TRUSTED_PATH/.github/actions/lopu-agent/." \
-          "$WORKSPACE_PATH/trusted/.github/actions/lopu-agent/"
-        cp -p \
-          "$SAFE_TRUSTED_PATH/.github/scripts/classify-claude-credential-failure.mjs" \
-          "$SAFE_TRUSTED_PATH/.github/scripts/lopu-credential-vault.mjs" \
-          "$WORKSPACE_PATH/trusted/.github/scripts/"
-
-        # claude-code-action configures its bot identity with repository-local
-        # `git config` before starting Claude. The bounded scratch must remain
-        # detached from the real rebase repository, so give the action an empty
-        # disposable repository solely for that bootstrap contract. It is
-        # removed with the temporary action before scratch verification.
-        git init -q -- "$WORKSPACE_PATH"
-        git -C "$WORKSPACE_PATH" remote add origin \
-          https://github.invalid/thingtime-conflict-scratch.git
-
     - name: Record this mechanically-derived conflict set for the caller
       if: steps.prepare.outcome == 'success'
       shell: bash
@@ -333,11 +299,12 @@ runs:
         echo "started=true" >>"$GITHUB_OUTPUT"
         echo "THINGTIME_AI_REBASE_STARTED=true" >>"$GITHUB_ENV"
 
-    - name: Resolve this rebase conflict set with Lopu in scratch
-      id: lopu
+    - name: Resolve this rebase conflict set with Claude in scratch
+      id: claude
       if: steps.prepare.outputs.needs_ai == 'true'
       continue-on-error: true
-      uses: ./trusted/.github/actions/lopu-agent
+      # v1 pinned: the action itself is executable supply-chain code.
+      uses: anthropics/claude-code-action@1623c36729ac1cd5895198cded705a287de7db79
       with:
         backend: ${{ inputs.backend }}
         anthropic-api-key: ${{ inputs.anthropic-api-key }}
@@ -405,27 +372,26 @@ runs:
           If a resolution is not high-confidence, leave its markers intact so
           verification stops for human review. A bare `=======` line outside a
           marker block can be legitimate Markdown and is not itself a conflict.
-        # Admin model-args carry their own --effort; only an empty input
-        # (no Admin waterfall loaded) falls back to the fixed max effort.
-        claude-args: |
-          ${{ inputs.model-args != '' && inputs.model-args || '--effort max' }}
+        claude_args: |
+          ${{ inputs.model-args }}
+          --effort max
           --max-turns 500
-          --dangerously-skip-permissions
-          --allowedTools "Bash(*),Read,Edit,Write,Glob,Grep,WebFetch,WebSearch"
+          --tools "Read,Edit,Write"
+          --allowedTools "Read,Edit,Write"
+          --disallowedTools "WebFetch,WebSearch,Bash,Read(.git/**),Edit(.git/**),Write(.git/**),Read(**/.git/**),Edit(**/.git/**),Write(**/.git/**),Read(/proc/**),Edit(/proc/**),Write(/proc/**),Read(/sys/**),Edit(/sys/**),Write(/sys/**),Read(/dev/**),Edit(/dev/**),Write(/dev/**),Read(/etc/**),Edit(/etc/**),Write(/etc/**),Read(/run/secrets/**),Edit(/run/secrets/**),Write(/run/secrets/**),Read(/var/run/secrets/**),Edit(/var/run/secrets/**),Write(/var/run/secrets/**),Read(/github/**),Edit(/github/**),Write(/github/**),Read(/home/runner/work/_actions/**),Edit(/home/runner/work/_actions/**),Write(/home/runner/work/_actions/**),Read(/home/runner/work/_temp/**),Edit(/home/runner/work/_temp/**),Write(/home/runner/work/_temp/**),Read(${{ steps.prepare.outputs.repo_abs }}/**),Edit(${{ steps.prepare.outputs.repo_abs }}/**),Write(${{ steps.prepare.outputs.repo_abs }}/**),Read(/home/runner/.*),Edit(/home/runner/.*),Write(/home/runner/.*),Read(/home/runner/.*/**),Edit(/home/runner/.*/**),Write(/home/runner/.*/**),Read(/home/runner/.claude/**),Edit(/home/runner/.claude/**),Write(/home/runner/.claude/**),Read(/home/runner/.claude.json),Edit(/home/runner/.claude.json),Write(/home/runner/.claude.json),Read(/home/runner/.local/**),Edit(/home/runner/.local/**),Write(/home/runner/.local/**),Read(/home/runner/.cache/**),Edit(/home/runner/.cache/**),Write(/home/runner/.cache/**),Read(/home/runner/.config/**),Edit(/home/runner/.config/**),Write(/home/runner/.config/**),Read(/home/runner/.ssh/**),Edit(/home/runner/.ssh/**),Write(/home/runner/.ssh/**),Read(/home/runner/.aws/**),Edit(/home/runner/.aws/**),Write(/home/runner/.aws/**),Read(/home/runner/.gitconfig*),Edit(/home/runner/.gitconfig*),Write(/home/runner/.gitconfig*),Read(/home/runner/.npmrc),Edit(/home/runner/.npmrc),Write(/home/runner/.npmrc),Read(/home/runner/.netrc),Edit(/home/runner/.netrc),Write(/home/runner/.netrc)"
 
     - name: Continue the exact Claude session until it finishes
-      if: steps.prepare.outputs.needs_ai == 'true' && inputs.backend == 'claude' && steps.lopu.outcome == 'failure'
+      if: steps.prepare.outputs.needs_ai == 'true' && steps.claude.outcome == 'failure'
       shell: bash
       env:
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
+        CLAUDE_CODE_OAUTH_TOKEN: ${{ inputs.claude-code-oauth-token }}
         MODEL_ARGS: ${{ inputs.model-args }}
+        DISALLOWED_TOOLS: >-
+          WebFetch,WebSearch,Bash,Read(.git/**),Edit(.git/**),Write(.git/**),Read(**/.git/**),Edit(**/.git/**),Write(**/.git/**),Read(/proc/**),Edit(/proc/**),Write(/proc/**),Read(/sys/**),Edit(/sys/**),Write(/sys/**),Read(/dev/**),Edit(/dev/**),Write(/dev/**),Read(/etc/**),Edit(/etc/**),Write(/etc/**),Read(/run/secrets/**),Edit(/run/secrets/**),Write(/run/secrets/**),Read(/var/run/secrets/**),Edit(/var/run/secrets/**),Write(/var/run/secrets/**),Read(/github/**),Edit(/github/**),Write(/github/**),Read(/home/runner/work/_actions/**),Edit(/home/runner/work/_actions/**),Write(/home/runner/work/_actions/**),Read(/home/runner/work/_temp/**),Edit(/home/runner/work/_temp/**),Write(/home/runner/work/_temp/**),Read(${{ steps.prepare.outputs.repo_abs }}/**),Edit(${{ steps.prepare.outputs.repo_abs }}/**),Write(${{ steps.prepare.outputs.repo_abs }}/**),Read(/home/runner/.*),Edit(/home/runner/.*),Write(/home/runner/.*),Read(/home/runner/.*/**),Edit(/home/runner/.*/**),Write(/home/runner/.*/**),Read(/home/runner/.claude/**),Edit(/home/runner/.claude/**),Write(/home/runner/.claude/**),Read(/home/runner/.claude.json),Edit(/home/runner/.claude.json),Write(/home/runner/.claude.json),Read(/home/runner/.local/**),Edit(/home/runner/.local/**),Write(/home/runner/.local/**),Read(/home/runner/.cache/**),Edit(/home/runner/.cache/**),Write(/home/runner/.cache/**),Read(/home/runner/.config/**),Edit(/home/runner/.config/**),Write(/home/runner/.config/**),Read(/home/runner/.ssh/**),Edit(/home/runner/.ssh/**),Write(/home/runner/.ssh/**),Read(/home/runner/.aws/**),Edit(/home/runner/.aws/**),Write(/home/runner/.aws/**),Read(/home/runner/.gitconfig*),Edit(/home/runner/.gitconfig*),Write(/home/runner/.gitconfig*),Read(/home/runner/.npmrc),Edit(/home/runner/.npmrc),Write(/home/runner/.npmrc),Read(/home/runner/.netrc),Edit(/home/runner/.netrc),Write(/home/runner/.netrc)
       run: |
         set -euo pipefail
         IFS=$'\n\t'
-
-        token_file="$RUNNER_TEMP/lopu-claude-credential-token"
-        [ -s "$token_file" ] || { echo "::error::Selected Lopu vault credential is unavailable."; exit 1; }
-        unset ANTHROPIC_API_KEY
-        export CLAUDE_CODE_OAUTH_TOKEN="$(<"$token_file")"
 
         classify_output() {
           node - "$1" <<'NODE'
@@ -477,11 +443,9 @@ runs:
         fi
         session_id="$RESULT_SESSION"
 
-        # Admin model-args carry their own --effort; only an empty input
-        # (no Admin waterfall loaded) falls back to the fixed max effort.
-        model_args=(--effort max)
+        model_args=()
         if [ -n "$MODEL_ARGS" ]; then
-          [[ "$MODEL_ARGS" =~ ^--model\ (default|claude-[a-z0-9-]{1,48})(\ --fallback-model\ (default|claude-[a-z0-9-]{1,48})(,(default|claude-[a-z0-9-]{1,48}))*)?\ --effort\ (low|medium|high|xhigh|max)$ ]] || {
+          [[ "$MODEL_ARGS" =~ ^--model\ (default|claude-fable-5|claude-opus-5)(\ --fallback-model\ (default|claude-fable-5|claude-opus-5)(,(default|claude-fable-5|claude-opus-5))*)?$ ]] || {
             echo "::error::The trusted model handoff no longer matches its closed argument grammar."
             exit 1
           }
@@ -491,21 +455,23 @@ runs:
         continuation=0
         while true; do
           continuation=$((continuation + 1))
-          echo "Lopu reached 500 turns; resuming exact session $session_id (continuation $continuation)."
+          echo "Claude reached 500 turns; resuming exact session $session_id (continuation $continuation)."
           output="$RUNNER_TEMP/thingtime-claude-continuation.json"
           stderr="$RUNNER_TEMP/thingtime-claude-continuation.stderr"
           status=0
           claude --resume "$session_id" --print \
-            "Continue Lopu's conflict-resolution task from this session with full repository access. Finish the unresolved work while retaining the original task objective." \
+            "Continue the exact bounded conflict-resolution task from this session. Finish the unresolved scratch edits under the original instructions and restrictions without broadening scope." \
             "${model_args[@]}" \
+            --effort max \
             --max-turns 500 \
             --output-format json \
-            --dangerously-skip-permissions \
-            --allowedTools "Bash(*),Read,Edit,Write,Glob,Grep,WebFetch,WebSearch" \
+            --tools "Read,Edit,Write" \
+            --allowedTools "Read,Edit,Write" \
+            --disallowedTools "$DISALLOWED_TOOLS" \
             >"$output" 2>"$stderr" || status=$?
           read_classification "$output"
           if (( status == 0 )) && [ "$RESULT_SUBTYPE" = success ]; then
-            echo "Lopu completed exact session $session_id after $continuation continuation request(s)."
+            echo "Claude completed exact session $session_id after $continuation continuation request(s)."
             break
           fi
           if [ "$RESULT_SUBTYPE" != error_max_turns ]; then
@@ -518,27 +484,6 @@ runs:
           fi
           session_id="$RESULT_SESSION"
         done
-
-    - name: Discard the temporary nested action before scratch verification
-      if: steps.prepare.outcome == 'success'
-      shell: bash
-      env:
-        SCRATCH_ABS: ${{ steps.prepare.outputs.scratch_abs }}
-        WORKSPACE_PATH: ${{ github.workspace }}
-      run: |
-        set -euo pipefail
-        scratch_abs="$(builtin cd -- "$SCRATCH_ABS" && pwd -P)"
-        workspace_abs="$(builtin cd -- "$WORKSPACE_PATH" && pwd -P)"
-        [[ "$scratch_abs" == "$workspace_abs" ]] || {
-          echo "::error::The prepared conflict scratch is not the workflow workspace."
-          exit 1
-        }
-
-        # The runner needs this protected local action only while expanding the
-        # preceding step. It is not a conflict file and must never participate
-        # in the exact scratch allowlist comparison (including rounds whose
-        # conflicts were all handled deterministically and skipped the model).
-        rm -rf -- "$scratch_abs/trusted" "$scratch_abs/.git"
 
     # SECURITY: this post-model verifier is inline in action metadata parsed
     # before Claude starts. It executes no action/workspace script. The model
@@ -1057,7 +1002,7 @@ runs:
         allowed_staged_paths="$temp_dir/allowed-staged-paths"
         LC_ALL=C sort -u -- "$expected_conflicts_full" "$additional_files" >"$allowed_staged_paths"
         while IFS= read -r -d '' path; do
-          if ! is_listed "$path" "$allowed_staged_paths"; then
+          if ! is_listed "$path" "$expected_conflicts_full"; then
             case "$path" in
               graphify-out/*) [[ "$GRAPHIFY_RESET" == true ]] && continue ;;
             esac

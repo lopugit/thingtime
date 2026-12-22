@@ -9,10 +9,10 @@
 # An explicit PR-number dispatch may still retry that legacy standalone replay
 # deliberately; blank/manual sweeps use the same stacks-only automatic policy.
 #
-# Coordination and race invariants:
-# - The public Lopu PR manager calls this reusable engine. Its detector hands
-#   exact work to repository_dispatch, whose thin default-branch listener
-#   calls this protected control-plane workflow again for the final rewrite.
+# Security and race invariants:
+# - push and pull_request_target runs are API-only detectors. Actual work is
+#   handed to repository_dispatch, whose thin default-branch listener calls
+#   this reusable workflow from the protected github-actions control plane.
 #   The worker checks out that same control ref before invoking local support.
 # - fork PRs, the default branch, protected head branches, opted-out PRs, and
 #   stale ref snapshots are rejected before checkout or Claude.
@@ -111,16 +111,6 @@ on:
         required: false
         default: "0"
         type: string
-      ref_race_retry:
-        description: "Internal: bounded publication-race retry count"
-        required: false
-        default: "0"
-        type: string
-      automatic_retry:
-        description: "Internal: exact automatic retry without manual-selector authority"
-        required: false
-        default: false
-        type: boolean
       visited:
         required: false
         default: ""
@@ -129,6 +119,107 @@ on:
         required: false
         default: false
         type: boolean
+  push:
+    branches:
+      - "**"
+  pull_request_target:
+    types: [opened, reopened]
+  schedule:
+    # GitHub emits no event when its "Rebase stack" operation stops on a
+    # conflict. The bounded sweep catches that state without relying on a UI
+    # event that does not exist.
+    - cron: "17,47 * * * *"
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Exact PR to retry; leave blank to scan conflicting stacks"
+        required: false
+        default: ""
+        type: string
+      branch:
+        description: "PR base or head branch to scan when no exact PR is supplied"
+        required: false
+        default: ""
+        type: string
+      cascade:
+        description: "Continue through PRs stacked on the rebased branch"
+        required: false
+        default: true
+        type: boolean
+      execution_provider:
+        description: "Internal: hosted compute selected by Thingtime CI Control"
+        required: false
+        default: "github-actions"
+        type: choice
+        options: [github-actions, vercel-sandbox]
+      runner_label:
+        description: "Internal: unique Vercel Sandbox self-hosted runner label"
+        required: false
+        default: ""
+        type: string
+      control_dispatch_id:
+        description: "Internal: Thingtime ci-dispatch id used for cross-run observability"
+        required: false
+        default: ""
+        type: string
+      routing_proof:
+        description: "Internal: signed proof for an already-validated provider route"
+        required: false
+        default: ""
+        type: string
+      routing_proof_issued_at:
+        description: "Internal: Unix timestamp bound into routing_proof"
+        required: false
+        default: ""
+        type: string
+      worker_handoff:
+        description: "Internal: exact snapshot worker routing flag (leave false)"
+        required: false
+        default: false
+        type: boolean
+      expected_head_sha:
+        description: "Internal: snapshotted head SHA"
+        required: false
+        default: ""
+        type: string
+      expected_base_sha:
+        description: "Internal: snapshotted base SHA"
+        required: false
+        default: ""
+        type: string
+      old_base_sha:
+        description: "Internal: previous stack parent SHA"
+        required: false
+        default: ""
+        type: string
+      new_base_sha:
+        description: "Internal: rewritten stack parent SHA"
+        required: false
+        default: ""
+        type: string
+      manual:
+        description: "Internal: explicit retry provenance"
+        required: false
+        default: false
+        type: boolean
+      depth:
+        description: "Internal: cascade depth"
+        required: false
+        default: "0"
+        type: string
+      visited:
+        description: "Internal: cycle-safe visited PR list"
+        required: false
+        default: ""
+        type: string
+      recover_stale_lock:
+        description: "Internal: stale-lock recovery permission"
+        required: false
+        default: false
+        type: boolean
+  repository_dispatch:
+    types: [rebase-pr-stack-ai]
+
 permissions:
   contents: read
 
@@ -189,8 +280,7 @@ jobs:
       routing_proof: ${{ inputs.routing_proof || github.event.client_payload.routing_proof || '' }}
       routing_proof_issued_at: ${{ inputs.routing_proof_issued_at || github.event.client_payload.routing_proof_issued_at || '' }}
       internal_worker: >-
-        ${{ (github.event_name == 'repository_dispatch'
-             && github.event.action == 'rebase-pr-stack-ai')
+        ${{ github.event_name == 'repository_dispatch'
             || (github.event_name == 'workflow_dispatch'
                 && inputs.worker_handoff == true
                 && inputs.pr_number != ''
@@ -237,7 +327,6 @@ jobs:
           EVENT_PR: ${{ github.event.pull_request.number }}
           MANUAL_PR: ${{ inputs.pr_number }}
           MANUAL_BRANCH: ${{ inputs.branch }}
-          AUTOMATIC_RETRY: ${{ inputs.automatic_retry && 'true' || 'false' }}
           CASCADE: >-
             ${{ github.event_name == 'workflow_dispatch'
                 && inputs.cascade == false && 'false' || 'true' }}
@@ -685,10 +774,24 @@ jobs:
                  && ! remove_label_verified ai-rebase-paused; then
                 label_cleanup_failed=true
               fi
+              if [ "$merge_paused" = true ] \
+                 && ! remove_label_verified ai-merge-paused; then
+                label_cleanup_failed=true
+              fi
               if [ "$stack_member" = true ] && [ "$no_ai_rebase" = true ] \
                  && [ "$rebaseable" = false ]; then
                 add_barrier
               fi
+              continue
+            fi
+
+            # Rebase ownership supersedes only the opposing PAUSE, never a
+            # fresh in-progress mutex (handled above). Verify its removal so
+            # a stale merge hold cannot survive a successful rebase.
+            if [ "$merge_paused" = true ] \
+               && ! remove_label_verified ai-merge-paused; then
+              label_cleanup_failed=true
+              add_barrier
               continue
             fi
 
@@ -828,9 +931,7 @@ jobs:
     runs-on: ${{ needs.route.outputs.runner_label || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
-      # POST /repos/{owner}/{repo}/dispatches requires Contents write. Keep the
-      # root handoff on the GITHUB_TOKEN and grant only that documented scope.
-      contents: write
+      actions: write
     steps:
       - name: Dispatch one exact ref snapshot per root PR
         env:
@@ -842,8 +943,6 @@ jobs:
           CONTROL_DISPATCH_ID: ${{ needs.route.outputs.control_dispatch_id || '' }}
           ROUTING_PROOF: ${{ needs.route.outputs.routing_proof || '' }}
           ROUTING_PROOF_ISSUED_AT: ${{ needs.route.outputs.routing_proof_issued_at || '' }}
-          REF_RACE_RETRY: ${{ inputs.ref_race_retry || '0' }}
-          AUTOMATIC_RETRY: ${{ inputs.automatic_retry && 'true' || 'false' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -861,39 +960,33 @@ jobs:
               --arg control_dispatch_id "$CONTROL_DISPATCH_ID" \
               --arg routing_proof "$ROUTING_PROOF" \
               --arg routing_proof_issued_at "$ROUTING_PROOF_ISSUED_AT" \
-              --arg ref_race_retry "$REF_RACE_RETRY" \
               --argjson cascade "$(jq -r '.cascade' <<<"$target")" \
               --argjson manual "$(jq -r '.manual' <<<"$target")" \
-              --argjson automatic_retry "$AUTOMATIC_RETRY" \
               --argjson recover_stale_lock "$(jq -r '.stale_lock' <<<"$target")" '
                 {
-                  event_type:"rebase-pr-stack-ai",
-                  client_payload:{
+                  ref:"github-actions",
+                  inputs:{
                     pr_number:$pr_number,
+                    branch:"",
+                    cascade:$cascade,
                     execution_provider:$execution_provider,
                     runner_label:$runner_label,
                     control_dispatch_id:$control_dispatch_id,
                     routing_proof:$routing_proof,
                     routing_proof_issued_at:$routing_proof_issued_at,
-                    worker:{
-                      branch:"",
-                      cascade:$cascade,
-                      worker_handoff:true,
-                      expected_head_sha:$expected_head_sha,
-                      expected_base_sha:$expected_base_sha,
-                      old_base_sha:"",
-                      new_base_sha:"",
-                      manual:$manual,
-                      depth:"0",
-                      ref_race_retry:$ref_race_retry,
-                      automatic_retry:$automatic_retry,
-                      visited:"",
-                      recover_stale_lock:$recover_stale_lock
-                    }
+                    worker_handoff:true,
+                    expected_head_sha:$expected_head_sha,
+                    expected_base_sha:$expected_base_sha,
+                    old_base_sha:"",
+                    new_base_sha:"",
+                    manual:$manual,
+                    depth:"0",
+                    visited:"",
+                    recover_stale_lock:$recover_stale_lock
                   }
                 }
               ' | gh api --method POST \
-                "repos/$REPO/dispatches" \
+                "repos/$REPO/actions/workflows/rebase-pr-stacks.yml/dispatches" \
                 --input -
           done < <(jq -r '.[] | @base64' <<<"$TARGETS")
 
@@ -902,8 +995,7 @@ jobs:
     needs: route
     if: >-
       needs.route.outputs.execute == 'true'
-      && ((github.event_name == 'repository_dispatch'
-           && github.event.action == 'rebase-pr-stack-ai')
+      && (github.event_name == 'repository_dispatch'
           || (github.event_name == 'workflow_dispatch'
               && inputs.worker_handoff == true
               && github.actor == 'github-actions[bot]'
@@ -926,24 +1018,15 @@ jobs:
     env:
       REPO: ${{ github.repository }}
       PR_NUMBER: ${{ github.event.client_payload.pr_number || inputs.pr_number }}
-      EXPECTED_HEAD_SHA: ${{ github.event.client_payload.worker.expected_head_sha || inputs.expected_head_sha }}
-      EXPECTED_BASE_SHA: ${{ github.event.client_payload.worker.expected_base_sha || inputs.expected_base_sha }}
-      OLD_BASE_SHA: ${{ github.event.client_payload.worker.old_base_sha || inputs.old_base_sha }}
-      NEW_BASE_SHA: ${{ github.event.client_payload.worker.new_base_sha || inputs.new_base_sha }}
-      CASCADE: >-
-        ${{ github.event_name == 'repository_dispatch'
-            && format('{0}', github.event.client_payload.worker.cascade)
-            || (inputs.cascade && 'true' || 'false') }}
-      MANUAL: >-
-        ${{ github.event_name == 'repository_dispatch'
-            && format('{0}', github.event.client_payload.worker.manual)
-            || (inputs.manual && 'true' || 'false') }}
-      DEPTH: ${{ github.event.client_payload.worker.depth || inputs.depth || '0' }}
-      VISITED: ${{ github.event.client_payload.worker.visited || inputs.visited || '' }}
-      RECOVER_STALE_LOCK: >-
-        ${{ github.event_name == 'repository_dispatch'
-            && format('{0}', github.event.client_payload.worker.recover_stale_lock)
-            || (inputs.recover_stale_lock && 'true' || 'false') }}
+      EXPECTED_HEAD_SHA: ${{ github.event.client_payload.expected_head_sha || inputs.expected_head_sha }}
+      EXPECTED_BASE_SHA: ${{ github.event.client_payload.expected_base_sha || inputs.expected_base_sha }}
+      OLD_BASE_SHA: ${{ github.event.client_payload.old_base_sha || inputs.old_base_sha }}
+      NEW_BASE_SHA: ${{ github.event.client_payload.new_base_sha || inputs.new_base_sha }}
+      CASCADE: ${{ github.event.client_payload.cascade || inputs.cascade || 'true' }}
+      MANUAL: ${{ github.event.client_payload.manual || inputs.manual || 'false' }}
+      DEPTH: ${{ github.event.client_payload.depth || inputs.depth || '0' }}
+      VISITED: ${{ github.event.client_payload.visited || inputs.visited || '' }}
+      RECOVER_STALE_LOCK: ${{ github.event.client_payload.recover_stale_lock || inputs.recover_stale_lock || 'false' }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       # Every trusted git operation is hook- and fsmonitor-proof, including
       # commands launched inside the exact-SHA local composite action.
@@ -1161,7 +1244,7 @@ jobs:
             eta="$(date -u -d '+15 minutes' '+%H:%M UTC')"
             body="$RUNNER_TEMP/rebase-start-comment.md"
             {
-              printf '🤖 **Lopu is rebasing this stack** — work started at %s.\n\n' "$started"
+              printf '🤖 **Auto-rebase running** — the stack rebase started working on this PR at %s.\n\n' "$started"
               printf 'Expected to finish around **%s** (most rebases still land in 5-15 minutes; the hosted-runner ceiling is 360). ' "$eta"
               printf 'On success this branch is force-pushed onto its new base and a result comment follows — no manual action is needed meanwhile.\n\n'
               printf '[Live status](%s)\n\n%s\n' "$RUN_URL" "$marker"
@@ -1464,7 +1547,6 @@ jobs:
         if: steps.context.outputs.skip == 'false' && steps.start.outputs.complete != 'true'
         uses: &thingtime_rebase_conflict_round_action ./trusted/.github/actions/rebase-conflict-round
         with: &thingtime_rebase_conflict_round_inputs
-          backend: ${{ vars.LOPU_AGENT_BACKEND || vars.LOPU_REVIEW_BACKEND || 'claude' }}
           repo-path: ${{ env.REBASE_REPO }}
           pr-number: ${{ env.PR_NUMBER }}
           base-ref: ${{ steps.context.outputs.base_ref }}
@@ -2094,14 +2176,8 @@ jobs:
         timeout-minutes: 360
         env:
           GRAPHIFY_VERSION: "0.9.4"
-          PRIMARY_ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          PREFERRED_CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN_THINGTIME }}
-          PRIMARY_CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          FALLBACK_ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY_FALLBACK }}
-          FALLBACK_CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN_FALLBACK }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          AGENT_BACKEND: ${{ vars.LOPU_AGENT_BACKEND || vars.LOPU_REVIEW_BACKEND || 'claude' }}
-          CODEX_MODEL: ${{ vars.LOPU_CODEX_MODEL || 'gpt-5.6-terra' }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           PREFERRED_MODEL: ${{ steps.models.outputs.primary_model }}
           PIP_CONFIG_FILE: /dev/null
           PIP_INDEX_URL: https://pypi.org/simple
@@ -2134,6 +2210,21 @@ jobs:
                 echo "::warning::Unexpected preferred model output; Graphify will use its built-in default."
                 unset GRAPHIFY_CLAUDE_CLI_MODEL
               fi
+              ;;
+            *)
+              echo "::warning::Unexpected preferred model output; Graphify will use its built-in default."
+              unset GRAPHIFY_CLAUDE_CLI_MODEL
+              ;;
+          esac
+
+          graphify_model_args=()
+          case "${PREFERRED_MODEL:-default}" in
+            default)
+              unset GRAPHIFY_CLAUDE_CLI_MODEL
+              ;;
+            claude-fable-5|claude-opus-5)
+              graphify_model_args=(--model "$PREFERRED_MODEL")
+              export GRAPHIFY_CLAUDE_CLI_MODEL="$PREFERRED_MODEL"
               ;;
             *)
               echo "::warning::Unexpected preferred model output; Graphify will use its built-in default."
@@ -2221,7 +2312,7 @@ jobs:
           if [ -n "$backend" ]; then
             concurrency=4
             [ "$backend" != claude-cli ] || concurrency=1
-            if node "$graphify_router" extract . --backend "$backend" "${graphify_model_args[@]}" \
+            if graphify extract . --backend "$backend" "${graphify_model_args[@]}" \
                  --max-concurrency "$concurrency" --api-timeout 240 \
                && graph_not_collapsed; then
               semantic="$backend"
@@ -2857,33 +2948,29 @@ jobs:
               --arg routing_proof "$ROUTING_PROOF" \
               --arg routing_proof_issued_at "$ROUTING_PROOF_ISSUED_AT" '
                 {
-                  event_type:"rebase-pr-stack-ai",
-                  client_payload:{
+                  ref:"github-actions",
+                  inputs:{
                     pr_number:$pr_number,
+                    branch:"",
+                    cascade:true,
                     execution_provider:$execution_provider,
                     runner_label:$runner_label,
                     control_dispatch_id:$control_dispatch_id,
                     routing_proof:$routing_proof,
                     routing_proof_issued_at:$routing_proof_issued_at,
-                    worker:{
-                      branch:"",
-                      cascade:true,
-                      worker_handoff:true,
-                      expected_head_sha:$expected_head_sha,
-                      expected_base_sha:$expected_base_sha,
-                      old_base_sha:$old_base_sha,
-                      new_base_sha:$new_base_sha,
-                      manual:false,
-                      depth:$depth,
-                      ref_race_retry:"0",
-                      automatic_retry:false,
-                      visited:$visited,
-                      recover_stale_lock:false
-                    }
+                    worker_handoff:true,
+                    expected_head_sha:$expected_head_sha,
+                    expected_base_sha:$expected_base_sha,
+                    old_base_sha:$old_base_sha,
+                    new_base_sha:$new_base_sha,
+                    manual:false,
+                    depth:$depth,
+                    visited:$visited,
+                    recover_stale_lock:false
                   }
                 }
               ' | gh api --method POST \
-                "repos/$REPO/dispatches" \
+                "repos/$REPO/actions/workflows/rebase-pr-stacks.yml/dispatches" \
                 --input -; then
               echo "Dispatched child PR #$number."
             else

@@ -66,9 +66,15 @@ unsafe_path_syntax() {
   [[ "$path" =~ [[:cntrl:]] ]]
 }
 
-# Lopu receives every conflicted repository file. The normal mechanical
-# correctness checks below still validate file shape, marker coherence, and
-# the recomputed conflict set; they are not path or publication restrictions.
+# There is deliberately NO sensitive-path deny-list here. Owner decision
+# (2026-08-12): the model may be shown any conflicted repo file. What still
+# constrains a resolution: mechanical shape checks below (regular files,
+# coherent markers, the size cap), the scope verifier (only recomputed
+# conflicted paths may change), and publication gating — CI-sensitive and
+# review-gated content ships [skip ci] with approval-required checks, so
+# model-authored content in CI-executing files does not run before a human
+# approves it. Do not reintroduce a path deny-list; the contract pins its
+# absence.
 
 has_coherent_zdiff3_markers() {
   # A bare ======= outside an active conflict is intentionally ignored: it is
@@ -136,17 +142,11 @@ assert_safe_regular_text_conflict() {
   while IFS=' ' read -r mode oid _; do
     [[ -n "$mode" ]] || continue
     ((stage_count += 1))
-    case "$mode" in
-      # Executability is repository metadata, not executable behavior in the
-      # repo-less scratch. Copy the bytes there as 0644 and let the trusted
-      # verifier restore the incoming rebase side's exact 100644/100755 mode.
-      100644|100755) ;;
-      *)
-        echo "::error::Symlink, submodule, or non-regular conflict requires human review: $path (mode $mode)"
-        rm -f -- "$blob_tmp"
-        return "$TERMINAL_REVIEW_EXIT"
-        ;;
-    esac
+    if [[ "$mode" != 100644 ]]; then
+      echo "::error::Symlink, submodule, executable, or non-regular conflict requires human review: $path (mode $mode)"
+      rm -f -- "$blob_tmp"
+      return "$TERMINAL_REVIEW_EXIT"
+    fi
     stage_size="$(git cat-file -s "$oid")"
     if (( stage_size > MAX_SOURCE_BYTES )); then
       echo "::error::Conflict source blob is too large for AI resolution: $path ($stage_size bytes)"
