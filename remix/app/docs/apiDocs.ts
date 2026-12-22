@@ -6,7 +6,7 @@ import { CREDENTIAL_IMPORT_API_PATH, CREDENTIAL_IMPORT_FEATURE, CREDENTIAL_IMPOR
 
 /** Shared guidance on every endpoint that builds or runs Builder pages. */
 export const BUILDER_FAST_PAGES_NOTE =
-  'Fast Builder pages (docs/builder-performance.md, /docs/builder/fast-pages): Webpage and Component Things should keep typing, selects, filters and sorting instant on a phone. ' +
+  'Fast Builder pages (everything is a Thing: start from an atomic Thing, presets are shortcuts that produce a general Thing) (docs/builder-performance.md, /docs/builder/fast-pages): Webpage and Component Things should keep typing, selects, filters and sorting instant on a phone. ' +
   'Read exact page-state keys ({query.key}, valueArg "query.key"; never query whole), keep controls and each long list in separate Components, ' +
   'filter, search, sort and count with where/search/sort on ttEach, tt-collection and ttCount over the loaded result, ' +
   'bind a source input to page state only when the server must answer and list view-only inputs in retainOnInputChange, ' +
