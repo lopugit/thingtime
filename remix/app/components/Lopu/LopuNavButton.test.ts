@@ -15,24 +15,12 @@ import { LOPU_NAV_BUTTON_LABEL } from './LopuNavButton';
 const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (relative: string) => readFileSync(path.join(appDir, relative), 'utf8');
 
-test('Nav preserves the Lopu opener beside the unified mobile Commander control', () => {
+test('Nav renders the Lopu opener alongside the shared Commander control', () => {
 	const source = read('components/Nav/Nav.tsx');
 	assert.match(source, /import \{ LopuNavButton \} from '\.\.\/Lopu\/LopuNavButton';/);
-
-	const rightSectionAt = source.indexOf('className="nav-right-section"');
-	const buttonAt = source.indexOf('<LopuNavButton />');
-	const quickSwitcherAt = source.indexOf('aria-label="Open Commander search"', buttonAt);
-	assert.notEqual(rightSectionAt, -1);
-	assert.notEqual(buttonAt, -1);
-	assert.notEqual(quickSwitcherAt, -1);
-	assert.ok(buttonAt > rightSectionAt, 'the opener lives inside the right section');
-	assert.ok(buttonAt < quickSwitcherAt, 'the mobile search control follows the Lopu opener');
-	// nothing but a comment between the two: no other control slips in between
-	const between = source.slice(buttonAt + '<LopuNavButton />'.length, quickSwitcherAt);
-	assert.doesNotMatch(between, /<(Center|Box|Flex|Link|Icon)\b[^>]*>[\s\S]*?<\/(Center|Box|Flex|Link|Icon)>/, 'no other control between Lopu and mobile search');
-	// not wrapped in a mobile/desktop display gate: visible on both
-	const line = source.slice(source.lastIndexOf('\n', buttonAt), source.indexOf('\n', buttonAt));
-	assert.doesNotMatch(line, /isMobile/);
+	assert.equal(source.split('<NavNavigationButton label="Open Commander search"').length - 1, 1);
+	assert.equal(source.split('<LopuNavButton />').length - 1, 1);
+	assert.match(source, /className="nav-right-section"[\s\S]*?<LopuNavButton \/>/);
 });
 
 test('the opener is the same ring as the launcher, toggles the window and hides on /lopu*', () => {

@@ -59,9 +59,20 @@ struct CacheListView: View {
             if bundle.entry.isUnsigned == true {
                 Text("Manually approved · not verified by Apple").font(.caption).foregroundStyle(.orange)
             }
+            let refusal = store.stableRefusal(bundle)
+            if refusal != nil {
+                Text(store.canInstallSeparately(bundle)
+                    ? "Not a main release, so it never replaces the stable app. Install it as a separate app to run it beside the stable app."
+                    : "Not a main release, and built before separate apps, so it can only be launched.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             HStack {
                 if component != .recovery { Button("Launch") { store.launch(bundle) } }
-                Button("Install") { store.install(bundle) }.buttonStyle(.borderedProminent)
+                if refusal == nil {
+                    Button("Install") { store.install(bundle) }.buttonStyle(.borderedProminent)
+                } else if store.canInstallSeparately(bundle) {
+                    Button("Install as separate app") { Task { await store.installSeparately(bundle) } }.buttonStyle(.borderedProminent)
+                }
                 Spacer()
                 Button(role: .destructive) { store.remove(bundle) } label: { Image(systemName: "trash") }
                     .help("Remove this cached build")

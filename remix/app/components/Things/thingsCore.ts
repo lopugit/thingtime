@@ -130,13 +130,13 @@ export const THINGS_KIND_FILTERS = [
 export type ThingsKindFilter = (typeof THINGS_KIND_FILTERS)[number]['id'];
 
 export const BUILDER_KIND_FILTERS = [
-  { id: 'apps', label: 'All apps', icon: '▦' },
-  { id: 'component', label: 'All components', icon: '🧩' },
-  { id: 'webpage', label: 'All pages', icon: '▤' },
-  { id: 'data', label: 'All data', icon: '📦' },
-  { id: 'action', label: 'All Actions', icon: '⚡' },
-  { id: 'schema', label: 'All schemas', icon: '💎' },
-  { id: 'all', label: 'All app items', icon: '◫' }
+  { id: 'all', label: 'All', icon: '◫' },
+  { id: 'apps', label: 'Apps', icon: '▦' },
+  { id: 'component', label: 'Components', icon: '🧩' },
+  { id: 'webpage', label: 'Pages', icon: '▤' },
+  { id: 'data', label: 'Data', icon: '📦' },
+  { id: 'action', label: 'Actions', icon: '⚡' },
+  { id: 'schema', label: 'Schemas', icon: '💎' }
 ] as const;
 export type BuilderKindFilter = (typeof BUILDER_KIND_FILTERS)[number]['id'];
 
