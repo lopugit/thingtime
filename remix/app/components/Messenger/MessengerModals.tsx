@@ -227,12 +227,10 @@ export const NewChatModal = ({
           </Flex>
         ) : null}
         <Input
-          size="sm"
           autoFocus
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={groupOnly ? 'Search people…' : 'Search people or Lopu…'}
-          borderRadius="var(--tt-radius-md, 10px)"
         />
         {offerLopu ? (
           <Flex align="center" justify="space-between" gap={2} fontSize="13px" data-testid="new-message-lopu">

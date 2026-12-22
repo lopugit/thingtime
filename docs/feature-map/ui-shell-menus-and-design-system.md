@@ -1350,10 +1350,10 @@ chevron, button weights, field, chip) as kebab-case declarations a
 `badge` in a block file. Rules and the old-local to recipe map are in
 [quiet surfaces](../design/QUIET_SURFACES.md).
 
-The design-system entries `quiet-surfaces`, `disclosure-rows`, `button-weights`
-and `list-rows` live in `routes/docs/design-system/entries/quiet.tsx` with their
-stories beside it. `quietStoryKit.tsx` holds `PhoneFrame` and `auditSurface`,
-which count bordered boxes, frame depth, text inset and native carets from the
+The design-system entries `quiet-surfaces`, `disclosure-rows`, `button-weights`,
+`list-rows`, `field-rows` and `fields-and-dropdowns` live in
+`routes/docs/design-system/entries/quiet.tsx` with their stories beside it.
+`quietStoryKit.tsx` holds `PhoneFrame` and `auditSurface`, which count bordered boxes, frame depth, text inset and native carets from the
 rendered DOM. Run `test:theme` (includes `app/theme/quiet.test.ts`) and
 `test:quiet-surfaces:browser` (`scripts/quiet-surfaces.browser.mjs`, real
 stories in Chromium at desktop, mobile and Midnight; synthetic page, no API).
@@ -1366,7 +1366,9 @@ the React components in `components/Quiet` (`QuietRegion`, `QuietSection`,
 `QuietRow`, `QuietRowAction`, `QuietDisclosure`, `QuietChevron`,
 `QuietButton`, `QuietChip`) and block files spreading `QUIET.*`. `theme.tsx`
 also applies `QUIET_DETAILS_RULES`, so a native `<details>` gets the trailing
-chevron (`data-native-disclosure` opts out). `theme/tokens.ts` gives each
+chevron (`data-native-disclosure` opts out). It applies `QUIET_SELECT_RULES`,
+`QUIET_SELECT_PICKER_RULES` and `QUIET_TICK_RULES` the same way, so every
+dropdown, its open list and every raw tick box match the Chakra ones. `theme/tokens.ts` gives each
 `--tt-shadow-card|panel|popover|toast` a 1px edge so a frame with no border
 keeps a boundary on dark themes. `Settings/SettingsSection` is the shared
 disclosure row for settings pages. Tests: `Providers/Chakra/Components/quiet.test.ts`

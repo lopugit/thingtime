@@ -2,7 +2,7 @@ import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapa
 import { DEFAULT_BUILDER_NAV_VARIANT, isBuilderNavVariant, isNavVariant, type BuilderNavVariant, type InterfaceMode } from './navVariant';
 
 /**
- * The interface style (native or Builder Thingtime, and the Builder navbar) on
+ * The interface style (the Builder navbar; the mode is always Builder Thingtime) on
  * every device, by choice.
  *
  * By default each device keeps its own style in its account-scoped tree

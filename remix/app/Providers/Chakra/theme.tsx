@@ -13,7 +13,15 @@ import { space } from './space';
 import { ChakraButton } from './Components/Button';
 import { ChakraAlert, ChakraBadge, ChakraCheckbox, ChakraInput, ChakraMenu, ChakraPopover, ChakraRadio, ChakraTextarea, QUIET_SWITCH_SIZES } from './Components/quiet';
 import { ChakraSelect } from './Components/Select';
-import { QUIET_DETAILS_RULES, QUIET_SELECT_PICKER_RULES, QUIET_SELECT_PICKER_SUPPORTS, QUIET_SELECT_RULES, QUIET_SELECT_TOUCH_RULES, type QuietStyleRule } from '~/theme/quiet';
+import {
+  QUIET_DETAILS_RULES,
+  QUIET_SELECT_PICKER_RULES,
+  QUIET_SELECT_PICKER_SUPPORTS,
+  QUIET_SELECT_RULES,
+  QUIET_SELECT_TOUCH_RULES,
+  QUIET_TICK_RULES,
+  type QuietStyleRule
+} from '~/theme/quiet';
 import { TRANSFER_MENU_Z } from '~/components/Things/transferLayers';
 
 // Document-level quiet rules as a Chakra global-styles object.
@@ -58,6 +66,7 @@ export const theme = extendTheme({
     global: {
       ...quietDetailsGlobal,
       ...quietSelectGlobal,
+      ...globalRules(QUIET_TICK_RULES),
       // make all elements padding and margin animate
       '*': {
         transition: 'padding 0.2s ease, margin 0.2s ease-out'

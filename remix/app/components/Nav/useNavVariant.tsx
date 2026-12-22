@@ -35,6 +35,8 @@ export const useNavVariant = () => {
 
 	const setVariant = React.useCallback(
 		(value: unknown) => {
+			// Classic is no longer offered: an old saved page asking for it keeps the current style.
+			if (value === 'classic') return;
 			const next = normalizeNavVariant(value);
 			const choice = navVariantChoice(next);
 			writeNavVariantCache(next);

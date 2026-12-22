@@ -282,11 +282,23 @@ const QUIET_CHECK_MASK =
 export const QUIET_SELECT_RULES: QuietStyleRule[] = [
 	{
 		selector: QUIET_SELECT,
-		declarations: { 'min-height': QUIET_FIELD_HEIGHT, padding: '0 12px', border: '0', 'border-radius': 'var(--tt-radius-sm, 8px)', background: WASH, color: INK, cursor: 'pointer' }
+		declarations: { 'min-height': QUIET_FIELD_HEIGHT, padding: '0 12px', border: '0', 'border-radius': 'var(--tt-radius-sm, 8px)', background: WASH, color: INK, 'font-size': '14px', cursor: 'pointer' }
 	},
 	{ selector: `${QUIET_SELECT}:hover`, declarations: { background: WASH_HOVER } },
 	{ selector: `${QUIET_SELECT}:focus-visible`, declarations: FOCUS as Record<string, string> },
 	{ selector: `${QUIET_SELECT}:disabled`, declarations: { opacity: '0.5', cursor: 'default' } }
+];
+
+/**
+ * Every raw tick box and radio, document-wide at zero specificity: the one 16px
+ * size of the Chakra Checkbox and Radio, ticked in the same ink. A control with
+ * its own size or colour rule wins.
+ */
+export const QUIET_TICK_RULES: QuietStyleRule[] = [
+	{
+		selector: ':where(input[type="checkbox"], input[type="radio"])',
+		declarations: { width: '16px', height: '16px', margin: '0', 'flex-shrink': '0', 'accent-color': INK, cursor: 'pointer' }
+	}
 ];
 
 /** Browsers with customisable selects draw the open list too; the rest keep the system list. */
@@ -312,11 +324,12 @@ export const QUIET_SELECT_PICKER_RULES: QuietStyleRule[] = [
 			'margin-inline-start': 'auto',
 			'background-color': TEXT,
 			mask: `${QUIET_CHEVRON_MASK} center / contain no-repeat`,
-			rotate: '90deg',
-			transition: 'rotate 120ms ease'
+			// `transform`, not `rotate`: Chakra's global styles read `rotate` as its own style prop.
+			transform: 'rotate(90deg)',
+			transition: 'transform 120ms ease'
 		}
 	},
-	{ selector: `${QUIET_SELECT}:open::picker-icon`, declarations: { rotate: '-90deg' } },
+	{ selector: `${QUIET_SELECT}:open::picker-icon`, declarations: { transform: 'rotate(-90deg)' } },
 	{
 		selector: `${QUIET_SELECT}::picker(select)`,
 		declarations: {

@@ -17,11 +17,9 @@ export const ChakraSelect = {
     },
     icon: { width: '14px', color: 'tt.text' }
   },
-  // Same single field size as Input; `xs` keeps its tighter corner.
-  sizes: {
-    xs: { field: { borderRadius: 'var(--tt-radius-xs, 6px)' } },
-    ...QUIET_FIELD_SIZES
-  },
+  // The same single field size as Input, whichever size a caller names: every
+  // dropdown is 36px tall, so `xs` is only an alias.
+  sizes: { xs: QUIET_FIELD_SIZES.md, ...QUIET_FIELD_SIZES },
   variants: {
     // Named "outline" because that is Chakra's default variant; it renders the
     // quiet field (a wash, no border) like Input and Textarea.

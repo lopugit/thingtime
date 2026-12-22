@@ -327,6 +327,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-22: **One control of each kind.** Every dropdown, text field, search
+  field, tick box, switch and button now has one look and one size. In Chrome
+  and Edge an open dropdown is a Thingtime card with a check on the chosen
+  option; Safari and Firefox keep the system list. The search fields on Things,
+  Builder, the feed filters, Messages, Algorithms and the demo library lost
+  their own borders, fills and corner sizes. **Claude (AI)**
 - 2026-12-22: **Halo is the default navbar.** Everyone now gets Builder
   Thingtime, drawn with the Halo navbar until they choose Command or Orbit in
   the logo menu's **Navigation** section or Settings → Appearance →

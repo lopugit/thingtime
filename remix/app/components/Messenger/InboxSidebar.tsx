@@ -136,12 +136,9 @@ export const useInboxSearch = (api: MessengerApi, lopu: boolean): InboxSearch =>
 
 export const InboxSearchInput = ({ search, lopu }: { search: InboxSearch; lopu: boolean }) => (
   <Input
-    size="sm"
     value={search.query}
     onChange={(event) => search.setQuery(event.target.value)}
     placeholder={lopu ? 'Search people or Lopu to message…' : 'Search people to message…'}
-    borderRadius="var(--tt-radius-pill, 999px)"
-    background="var(--tt-surface, #fafafa)"
   />
 );
 
