@@ -145,11 +145,11 @@ _Added 2026-07-08 after a full multi-agent codebase review (27 agents: 6 subsyst
 readers, 3 finder tracks each adversarially verified, 3 idea lenses). Every item
 below was confirmed by reading the cited code — file/line refs are load-bearing._
 
-7. **🟡 PARTIALLY FIXED — 🔒 SECURITY: lock down the unauthenticated admin/data endpoints.**
+7. **✅ FIXED — 🔒 SECURITY: lock down the unauthenticated admin/data endpoints.**
 
-   > **Status — verified on main 2026-07-21, re-verified 2026-08-29.** A1 and A2
-   > are closed. A3 is throttled but not yet bounded. Do not re-claim A1/A2 or
-   > A3's throttle. Full spec and original finding:
+   > **Status — verified on main 2026-07-21, lifetime bound 2026-12-21.** A1 and A2
+   > are closed. A3 stays public and throttled; new tokens expire after 90 days.
+   > Do not re-claim A1/A2 or A3's throttle. Full spec and original finding:
    > `claude-todo/09-security-hardening.md` §A.
 
    - ✅ **A1 — `POST /api/v1/mongodb/raw-results`**
@@ -162,17 +162,18 @@ below was confirmed by reading the cited code — file/line refs are load-bearin
      (`.../mongodb/populate/_populate.tsx`): `requireAdmin` plus a fail-closed
      `mongodb.populate` limiter, so an anonymous caller can no longer seed
      repo-known demo passwords or burn bcrypt/Mongo work per request.
-   - 🟡 **A3 — `POST /api/v1/auth/service-account`**
+   - ✅ **A3 — `POST /api/v1/auth/service-account`**
      (`.../auth/service-account/_service-account.tsx` → `serviceAccounts.ts`):
      public by design. PR #100 (merged 2026-08-12) added the fail-closed per-IP
      `auth.serviceAccount` limiter, a 16 KiB body cap, and an explicit field
-     whitelist, so unauthenticated mass-minting is throttled. **Still open:** the
-     minted token is non-expiring (`signJwt expiresIn:null`,
-     `createSession expiresAt:null`) and carries the 5 GiB
-     `storageAllowanceBytes` default. Bound the token lifetime before closing
-     this item. (`getCurrentUser` only disables an _unverified_ service token
-     after a 7-day grace, so it does not bound a verified one.) PR #103 was
-     closed unmerged and covered signup/item 8, not A3.
+     whitelist, so unauthenticated mass-minting is throttled. **Lifetime bound
+     2026-12-21:** new tokens expire after 90 days (`expiresAt` + JWT `exp`).
+     Rotation is `POST /api/v1/auth/service-account/rotate` and requires the
+     account password, so a leaked bearer cannot extend itself. Tokens minted
+     earlier with `expiresAt: null` stay valid until revoked. The 5 GiB
+     allowance is unchanged — cutting it would be a new product limit without
+     a named replacement. Set `password` at provision time if the account
+     needs to rotate; a generated password is not returned.
 
    All three are still registered in the prod dispatcher
    (`remix/server/routes/api/[...].ts`) — the gating above is what makes them

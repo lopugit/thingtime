@@ -1,5 +1,6 @@
 import { expectJson, expectNdjson, expectRedirectedTo, expectStatus, type ApiTestContext, type ApiTestDefinition } from './apiTestRunner';
 import { apiEndpointDocs } from '~/docs/apiDocs';
+import { SERVICE_ACCOUNT_TOKEN_TTL_MS } from '~/api/utils/auth/serviceAccountLifetime';
 import { watchPairingTests } from './watchPairingTests';
 import { watchQuickApprovalTests } from './watchQuickApprovalTests';
 import { nitroHealthResponseIsConsistent } from './healthResponse';
@@ -498,7 +499,7 @@ export const apiTests: ApiTestDefinition[] = [
   {
     id: 'auth-service-account-create',
     name: 'Service account creation',
-    description: 'Creates a service account, returns a non-expiring bearer token, and grants 5 GiB storage.',
+    description: 'Creates a service account, returns a 90-day bearer token, and grants 5 GiB storage.',
     group: 'auth',
     method: 'POST',
     path: '/api/v1/auth/service-account',
@@ -510,7 +511,7 @@ export const apiTests: ApiTestDefinition[] = [
     // been creeping past the 12s default, aborting a request the server had in
     // fact completed. The other two account-creating tests already opt into
     // 30s for the same reason — this one was simply left behind. It asserts a
-    // contract (non-expiring token, 5 GiB allowance, seven-day window), never a
+    // contract (90-day token, 5 GiB allowance, seven-day window), never a
     // latency budget.
     timeoutMs: 30000,
     body: uniqueServiceAccountBody,
@@ -522,19 +523,23 @@ export const apiTests: ApiTestDefinition[] = [
         const deadlineMs = Date.parse(body?.verificationRequiredBy || '');
         const sevenDaysMs = 1000 * 60 * 60 * 24 * 7;
         const deadlineLooksRight = Number.isFinite(deadlineMs) && deadlineMs - Date.now() <= sevenDaysMs + 60_000;
+        const expiresMs = Date.parse(body?.expiresAt || '');
+        const lifetime = expiresMs - Date.now();
+        const lifetimeLooksRight = Number.isFinite(expiresMs) && lifetime > SERVICE_ACCOUNT_TOKEN_TTL_MS - 120_000 && lifetime <= SERVICE_ACCOUNT_TOKEN_TTL_MS + 60_000;
+        const expLooksRight = typeof payload?.exp === 'number' && Math.abs(payload.exp * 1000 - expiresMs) < 5_000;
 
         return (
           body?.ok === true &&
           body?.tokenType === 'Bearer' &&
-          body?.expiresAt === null &&
+          lifetimeLooksRight &&
+          expLooksRight &&
           body?.storageAllowanceBytes === 5368709120 &&
           body?.user?.accountKind === 'service' &&
           body?.user?.emailVerified === false &&
-          !Object.prototype.hasOwnProperty.call(payload || {}, 'exp') &&
           deadlineLooksRight
         );
       },
-      'Service account response has non-expiring token, seven-day verification window, and 5 GiB allowance (or the per-IP provisioning limit answered with an error shape).'
+      'Service account response has a 90-day token, seven-day verification window, and 5 GiB allowance (or the per-IP provisioning limit answered with an error shape).'
     )
   },
   {
@@ -597,10 +602,27 @@ export const apiTests: ApiTestDefinition[] = [
           body?.user?.accountKind === 'service' &&
           body?.user?.emailVerified === false &&
           body?.tokenType === 'Bearer' &&
-          !Object.prototype.hasOwnProperty.call(payload || {}, 'exp')
+          typeof payload?.exp === 'number'
         );
       },
       'Service account was created and triggered verification email delivery (or the per-IP provisioning limit answered with an error shape).'
+    )
+  },
+  {
+    id: 'auth-service-account-rotate-validation',
+    name: 'Service account rotation requires a password',
+    description: 'Rotation is password-confirmed. An empty body is rejected before any credential is minted (429/503 when the per-IP window or limiter is exhausted).',
+    group: 'auth',
+    method: 'POST',
+    path: '/api/v1/auth/service-account/rotate',
+    body: {},
+    expect: expectJson(
+      [400, 429, 503],
+      (body, response) =>
+        response.status === 400
+          ? body?.ok === false && String(body?.error || '').toLowerCase().includes('password')
+          : body?.ok === false && typeof body?.error === 'string',
+      'Service account rotation requires username and password (or was rate-limited with an error shape).'
     )
   },
   {
