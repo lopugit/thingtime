@@ -4,8 +4,8 @@ import { SettingRow, SettingsSection } from './SettingsSection';
 import { COMMENT_INITIAL_COUNTS, useCommentPreferences, writeCommentPreferences } from '~/components/Feed/commentPreferences';
 
 // Settings → Things → Comments. Per-browser preferences for post
-// conversations in feeds and lists (components/Feed/PostCard.tsx). A post's
-// own page always opens its comments; 💬 still opens or hides any one post.
+// conversations (components/Feed/PostCard.tsx). A post's own page always opens
+// its comments; 💬 still opens or hides any one post.
 export function CommentSettings() {
 	const preferences = useCommentPreferences();
 	return (
@@ -19,6 +19,13 @@ export function CommentSettings() {
 					aria-label="Open comments by default"
 					isChecked={preferences.openByDefault}
 					onChange={(event) => writeCommentPreferences({ openByDefault: event.target.checked })}
+				/>
+			</SettingRow>
+			<SettingRow label="Use the full editor" hint="Write comments and replies with formatting, photos, files, @mentions and tags. Turn off for a quick one-line box that sends with Enter.">
+				<Switch
+					aria-label="Use the full editor for comments"
+					isChecked={preferences.fullEditor}
+					onChange={(event) => writeCommentPreferences({ fullEditor: event.target.checked })}
 				/>
 			</SettingRow>
 			<SettingRow label="Comments shown at first" hint="The latest comments show first. “Show previous comments” reveals five more at a time.">

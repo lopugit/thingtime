@@ -294,6 +294,8 @@ export type LongTextEditorProps = {
 	// editor.js native read-only mode: same block layout, no editing chrome.
 	// Live-toggleable — the docs View/Edit switch flips it on the fly.
 	readonly?: boolean;
+	/** Put the caret in the editor once it is ready (opened by a click or tap). */
+	autoFocus?: boolean;
 	// enable/disable individual tools for this field (absent/true = enabled)
 	blockTypes?: LongTextBlockTypes;
 	/** Optional owner-scoped history keeps branches across an editor closing/reopening. */
@@ -554,6 +556,7 @@ const LongTextEditorInner = React.forwardRef<LongTextEditorHandle & EditorHistor
 				data: { blocks: editorBlocks },
 				placeholder: props.placeholder || 'Imagine..',
 				minHeight: 0,
+				autofocus: !!props.autoFocus,
 				readOnly: readonlyRef.current,
 				tools: tools as any,
 				inlineToolbar: [

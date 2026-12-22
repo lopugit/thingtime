@@ -89,6 +89,8 @@ try {
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Feed horizontal overflow');
   await page.screenshot({path:join(out,'character-feed-mobile.png'),fullPage:true});
   await page.setViewportSize({width:1440,height:1000});
+  // this flow drives the one-line comment box, which is the non-default choice
+  await page.evaluate(()=>localStorage.setItem('tt-comment-preferences-v1',JSON.stringify({fullEditor:false})));
   await page.goto(fixture.origin+'/post/'+saved.post.id,{waitUntil:'domcontentloaded'});
   const commentInput=page.getByPlaceholder('Write a comment… 💬');
   await commentInput.waitFor({timeout:30000});
