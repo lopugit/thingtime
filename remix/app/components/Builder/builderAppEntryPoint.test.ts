@@ -3,7 +3,7 @@ import { nextFrameDeadline, pressPatch } from './frameTiming';
 import test from 'node:test';
 import { builderAppAdditionalMetadata, builderAppMetadata, builderAppEntryPointHref, builderAppEntryPointId, builderAppLaunchHref, resolveBuilderAppEntryPoint } from './builderAppNavigation';
 import type { ThingsThing } from '../Things/thingsCore';
-import { calendarDay, dailyMetric, embeddedApp, standings } from './appParticipation';
+import { publicBoard, calendarDay, dailyMetric, embeddedApp, standings } from './appParticipation';
 import { sharePathForThing } from '../Sharing/audienceCore';
 const app = (metadata: unknown = { entryPointThingId: 'home-page' }): ThingsThing => ({ id: 'app-a', folderId: null, thingtime: ['folder', 'builder-thing'], crystal: { builderApp: true, metadata }, author: { id: 'owner', username: 'owner', displayName: null, avatarUrl: null }, visibility: 'private', acl: ['tt:user'], targetId: null, extended: null, tags: [], createdAt: '', updatedAt: '' } as ThingsThing);
 const page = { id: 'home-page', thingtime: ['webpage'], crystal: {} } as ThingsThing;
@@ -104,4 +104,27 @@ test('press dispatch requires an opted-in local patch', () => {
     assert.equal(pressPatch(JSON.stringify(invalid)), null);
   }
   assert.equal(pressPatch('{'), null);
+});
+
+test('public boards show ten distinct players, navigate through empty days and never expose personal locations', () => {
+  const metric = { value: 'points', completed: 'done', timeZone: 'Australia/Melbourne', max: 100 };
+  const entry = (id: number, value: number, createdAt: string, publicLocation?: string, recordType = 'entry') => ({
+    createdAt, author: { id: String(id), username: String(id) }, thingtime: ['data'],
+    acl: ['tt:all'], crystal: { recordType, metricApp: 'a', value, publicLocation }
+  });
+  const now = '2026-10-04T13:00:00Z';
+  const results = standings([...Array.from({ length: 12 }, (_, i) => entry(i, i, now)),
+    entry(3, 77, now, 'Perth'), entry(3, 95, now, 'Private', 'personal'),
+    entry(7, 98, '2026-10-03T13:59:59Z')], 'a', metric, '3', Date.parse(now));
+  const board = (date?: string) => publicBoard(results, date, '2026-10-03');
+  assert.deepEqual(board().publicResults.map(r => r.value), [77,11,10,9,8,7,6,5,4,2]);
+  assert.equal(board().publicResults[0].location, 'Perth');
+  assert.equal(board().publicResults[1].location, 'Unknown');
+  assert.equal(board().nextDay, '');
+  const yesterday = board(board().previousDay);
+  assert.deepEqual(yesterday.publicResults, []);
+  assert.equal(yesterday.nextDay, '2026-10-05');
+  assert.equal(yesterday.previousDay, '2026-10-03');
+  assert.equal(board(yesterday.previousDay).publicResults[0].value, 98);
+  assert.equal(board(yesterday.previousDay).previousDay, '');
 });

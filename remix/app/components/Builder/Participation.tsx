@@ -1,22 +1,23 @@
 import React from 'react';
-import { Box, Button, Checkbox, Flex, Spinner, Text } from '@chakra-ui/react';
+import { Box, Button, Checkbox, Input, Flex, Spinner, Text } from '@chakra-ui/react';
 import { activityInterval, clearActivityInterval } from '~/activity/activityManager';
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useDataPlane } from '~/hooks/useDataPlane';
-import { calendarDay, standings, validResult, type DailyMetric, type Standing } from './appParticipation';
+import { calendarDay, standings, validResult, type DailyMetric, publicBoard } from './appParticipation';
 
-type Submission = { id: string; value: number; publish: boolean; day: string };
+type Submission = { id: string; value: number; publish: boolean; location?: string; day: string };
 type Props = {
   app: string; metric: DailyMetric; value: unknown; finished: boolean;
   open: boolean; light: boolean; close: () => void;
   gesture: React.MutableRefObject<boolean>;
-  display: (rows: Standing[]) => void;
+  createdAt?: string; requested?: unknown;
+  display: (board: Partial<ReturnType<typeof publicBoard>>) => void;
 };
 
 // These controls are outside authored markup. An effect cannot grant permission,
 // pick a destination, supply an author, or make a public entry.
-export function Participation({ app, metric, value, finished, gesture, display, open, light, close }: Props) {
+export function Participation({ app, metric, value, finished, gesture, display, createdAt, requested, open, light, close }: Props) {
   const api = useApi();
   const things = React.useRef(api.v1.things);
   things.current = api.v1.things;
@@ -28,6 +29,7 @@ export function Participation({ app, metric, value, finished, gesture, display, 
   React.useEffect(() => {
     if (open && metric.panelKey) back.current?.focus({ preventScroll: true });
   }, [open, metric.panelKey]);
+  const [location, setLocation] = React.useState('');
   const [automatic, setAutomatic] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
   const [failed, setFailed] = React.useState(false);
@@ -45,7 +47,7 @@ export function Participation({ app, metric, value, finished, gesture, display, 
     const clock = calendarDay(metric.timeZone);
     const check = () => {
       const next = clock.format(Date.now());
-      if (next !== day) { display([]); setDay(next); }
+      if (next !== day) { setDay(next); }
     };
     const timer = activityInterval('timer:components/Builder/Participation', 'Calendar day', check, 15000, { local: true });
     window.addEventListener('focus', check);
@@ -76,12 +78,22 @@ export function Participation({ app, metric, value, finished, gesture, display, 
       } while (cursor);
       const result = standings(records, app, metric, actor, Date.now());
       setResults(result);
-      display(result.rows);
+
     }
     load().catch(() => { if (!signal.aborted) setFailed(true); })
       .finally(() => { if (!signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [actor, app, plane, metric, revision, day, display]);
+
+  React.useEffect(() => {
+    if (!results || results.today !== day) {
+      display({});
+      return;
+    }
+    const start = Date.parse(createdAt ?? '');
+    const first = Number.isFinite(start) ? calendarDay(metric.timeZone).format(start) : [...results.boards.keys(), day].sort()[0];
+    display(metric.dayKey ? publicBoard(results, requested, first) : { publicResults: results.rows });
+  }, [results, day, createdAt, requested, metric.dayKey, metric.timeZone, display]);
 
   const save = React.useCallback(async (request: Submission) => {
     if (busy.current || !actor) return;
@@ -98,6 +110,7 @@ export function Participation({ app, metric, value, finished, gesture, display, 
     setPending(request);
     try {
       const crystal = { name: publish ? 'Daily entry' : 'Personal result', metricApp: app, value,
+        ...(publish && request.location ? { publicLocation: request.location } : {}),
         recordType: publish ? 'entry' : 'personal',
         renderComponent: { render: { tag: 'div', children: ['{name} · {value}'] } } };
       const matches = (row: any) => row?.id === id && row.author?.id === actor && row.crystal?.metricApp === app &&
@@ -111,7 +124,7 @@ export function Participation({ app, metric, value, finished, gesture, display, 
       }
       setPending(undefined);
       if (round.current === current) {
-        if (publish) setPublished(request);
+        if (publish) { setPublished(request); setLocation(''); }
         else { setSaved(request); setPage(0); }
       }
       refresh();
@@ -121,7 +134,7 @@ export function Participation({ app, metric, value, finished, gesture, display, 
 
   React.useEffect(() => {
     if (!finished) {
-      if (handled.current) { round.current++; setSaved(undefined); setPublished(undefined); }
+      if (handled.current) { setLocation(''); round.current++; setSaved(undefined); setPublished(undefined); }
       handled.current = false;
       return;
     }
@@ -146,7 +159,7 @@ export function Participation({ app, metric, value, finished, gesture, display, 
   const time = new Intl.DateTimeFormat('en-AU', { timeZone: metric.timeZone, day: 'numeric', month: 'short', year: 'numeric', hour12: false, hour: '2-digit', minute: '2-digit' });
   const action = { size: 'sm', bg: surface, color: ink, _hover: { opacity: 0.85 }, _active: { opacity: 0.7 } };
   const publish = (score: number) => <Button {...action} isDisabled={!!pending}
-    onClick={() => save({ id: crypto.randomUUID(), value: score, publish: true, day })}>Publish {score} publicly</Button>;
+    onClick={() => save({ id: crypto.randomUUID(), value: score, publish: true, location: location.trim(), day })}>Publish {score} publicly</Button>;
   return <Box maxW="460px" mx="auto" p={panel ? 4 : 2} fontSize="sm" borderRadius="23px"
     bg={panel ? light ? '#f0f3ff' : '#111229' : undefined} color={panel ? ink : undefined}
     onKeyDown={event => { if (panel && event.key === 'Escape') { event.stopPropagation(); close(); } }}>
@@ -165,6 +178,11 @@ export function Participation({ app, metric, value, finished, gesture, display, 
     {failed && <Text role="alert">Could not refresh results.</Text>}
     {!actor ? <Text>Sign in to save results and compete.</Text> : <>
       <Checkbox colorScheme="teal" isChecked={automatic} onChange={event => setAutomatic(event.target.checked)}>Auto-save future results privately this session</Checkbox>
+      {metric.dayKey && saved && saved.day === day && entered < saved.value && <Box as="label" display="block" mt={3}>
+        Public location (optional)
+        <Input size="sm" mt={1} maxLength={40} placeholder="Unknown" value={location}
+          isDisabled={!!pending} onChange={event => setLocation(event.target.value)} />
+      </Box>}
       <Flex gap={2} wrap="wrap" align="center" my={3}>
         {pending && !saving && <><Text role="alert">Save unconfirmed</Text><Button {...action} onClick={() => save(pending)}>Retry {pending.publish ? 'public entry' : 'private save'} · {pending.value}</Button></>}
         {!pending && canSave && <Button {...action} bg="#56ffcf" color="#081827" onClick={() => save({ id: crypto.randomUUID(), value, publish: false, day: completedDay.current })}>Save {value} privately</Button>}
@@ -172,7 +190,7 @@ export function Participation({ app, metric, value, finished, gesture, display, 
         {entered >= 0 && <Text>Today’s entry · {entered}</Text>}
         {saved && saved.day === day && entered < saved.value && publish(saved.value)}
       </Flex>
-      <Text fontSize="xs">Publishing shares your username and score publicly. Your history stays private.</Text>
+      <Text fontSize="xs">Publishing shares your username, score{metric.dayKey ? ' and any location you enter' : ''} publicly. Your history stays private.</Text>
       {panel && <Box mt={4}>
         <Text as="h3" fontSize="md" fontWeight="bold" mb={2}>Score history</Text>
         {!failed && !loading && results && !history.length && <Text>No saved results yet.</Text>}
