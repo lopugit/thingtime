@@ -2074,6 +2074,7 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   controls from editable Builder blocks and reuse Commander search. Save, edit
   and remove await durable device storage; retain drafts on failure.
   [PR 1219 details](../PRs/1219-custom-drawer-items-links-and-commander-attachments.md). **Codex (AI)**
+- 2026-10-23: Add optional maximum encoded output size to the reusable local image/video pipeline, with decimal KB/MB settings, complete-media bounded retries and host byte checks before preview/download. Authored media settings negotiate Things 1.80 / update 1.40 / webpage resolve 1.31. Isolated Chrome verified actual image/video byte targets, alpha, animation timing, retained audio/full duration and impossible-target refusal. **Codex (AI)**
 
 - 2026-10-23: Add reusable local-media processing and individually editable Builder intrinsic controls. Compressor Pages and Components are authored directly as saved Things; retain the legacy suite. [Details](../PRs/1164-general-media-compressor-local-images-and-immediate-file-controls.md). **Codex (AI)**
 

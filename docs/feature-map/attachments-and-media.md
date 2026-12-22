@@ -1025,3 +1025,13 @@ No API or capability change. Tests: `encodedFileCore.test.ts` (in
 ### Production PDF worker initialization — 2026-11-14
 
 `pdfRuntime.client.getPdfRuntime()` sets the self-hosted worker on the executed loading path. Keep this inside the called initializer: the app’s `sideEffects: false` package contract allows production bundlers to drop setup beside re-exports. `build:client` verifies emitted worker initialization; `test:file-media:production-build` renders a synthetic PDF from the emitted Vite chunks under production CSP with a real worker. The reusable synthetic bytes live in `scripts/pdf-fixture.mjs`; existing desktop/mobile media fixtures use the same document.
+
+### Maximum local output bytes (2026-10-23)
+
+Optional authored `maxOutputSize` / `maxOutputUnit` normalize to worker
+`maxOutputBytes`. `mediaSizeBudget.ts` reserves audio/overhead and adjusts video
+retries from actual bytes. `imagePipeline.ts` retries whole-frame quality and
+dimensions. `hostMediaPipeline.ts` independently fences oversized completions
+before preview/download. Things 1.80.0, update 1.40.0 and webpage resolve 1.31.0
+cover the saved contract. Run the media/image and size-budget tests through
+`test:web-platform`; see the maximum-size checklist in TESTING.md.
