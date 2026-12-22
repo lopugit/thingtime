@@ -1,6 +1,6 @@
 import { defaultsFromArgs, sanitizeArgSpecs, type ComponentArgSpec } from '../ComponentsLibrary/componentTemplate';
 import type { PublicPost } from './feedTypes';
-import { POST_PART_NAMES, postDesignPlaces, postRenderArgsOf, type PostPresentation, type PostRenderArgs, type PostRenderComponent } from './postDesign';
+import { POST_LEGACY_PART_NAMES, POST_PART_NAMES, postDesignPlaces, postRenderArgsOf, type PostPresentation, type PostRenderArgs, type PostRenderComponent } from './postDesign';
 
 // The pure half of PostDesignPicker: which Components are post designs, what a
 // chosen design stores on the post, and how a choice reads in one line.
@@ -12,7 +12,7 @@ export const componentName = (crystal: Crystal | null | undefined): string => (t
 
 /** Marked as one, places a native post part, or reads the post's data. */
 export const isPostDesign = (crystal: Crystal): boolean =>
-	crystal.category === 'post' || postDesignPlaces(crystal.render, POST_PART_NAMES) || /[{"]post\.[a-zA-Z]/.test(JSON.stringify(crystal.render) || '');
+	crystal.category === 'post' || postDesignPlaces(crystal.render, [...POST_PART_NAMES, ...POST_LEGACY_PART_NAMES]) || /[{"]post\.[a-zA-Z]/.test(JSON.stringify(crystal.render) || '');
 
 export const isLinkedDesign = (design: PostRenderComponent | null | undefined): design is { id: string } =>
 	!!design && !('render' in design) && typeof design.id === 'string';

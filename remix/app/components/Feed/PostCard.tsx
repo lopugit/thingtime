@@ -1592,8 +1592,12 @@ function PostCardImpl(props: PostCardProps) {
 	const permalinkPath = sharedPath(sharePathForThing(post));
   // The author's design draws only full top-level cards, and only for viewers
   // who keep custom designs on (postDesign.ts).
-  const showDesigns = usePostDesigns();
-  const design = usePostDesign(post, { href: permalinkPath, enabled: !!post.renderComponent && !!props.allowFullWidth && !mediaThing && !discussionOnly && showDesigns });
+  const designsOn = usePostDesigns();
+  // The ⋯ menu switches this one card, until it is unmounted.
+  const [designChoice, setDesignChoice] = React.useState<boolean | null>(null);
+  const showDesign = designChoice ?? designsOn;
+  const canShowDesign = !!post.renderComponent && !!props.allowFullWidth && !mediaThing && !discussionOnly;
+  const design = usePostDesign(post, { href: permalinkPath, enabled: canShowDesign && showDesign });
 
   // "Download all" target: the parent gallery on media pages, this card's own
   // stored gallery otherwise, or the lone media file itself (one-file ZIP) so
@@ -1870,16 +1874,15 @@ function PostCardImpl(props: PostCardProps) {
       lopu({ title: err?.error || 'Could not change the width 😞', status: 'error' });
     }
   };
-  // Appearance: the same optimistic save for the whole presentation. Fields the
-  // dialog leaves out keep their value.
+  // Appearance: the same optimistic save. `next` holds only what the dialog
+  // changed; a field it leaves out is not sent, so it keeps its value.
   const [designOpen, setDesignOpen] = React.useState(false);
   const handleDesign = async (next: PostPresentation) => {
     const presentationOf = (value: PostPresentation): PostPresentation => ({ renderComponent: value.renderComponent ?? null, renderArgs: value.renderArgs ?? null, width: value.width ?? null, thingFrame: value.thingFrame ?? null });
     const previous = presentationOf(post);
-    const crystal = presentationOf({ ...previous, ...next });
-    onChanged?.(post.id, prev => ({ ...prev, ...crystal }));
+    onChanged?.(post.id, prev => ({ ...prev, ...next }));
     try {
-      const resp: any = await api.v1.things.update({ id: post.id, crystal } as any);
+      const resp: any = await api.v1.things.update({ id: post.id, crystal: next } as any);
       if (resp?.post) onChanged?.(post.id, prev => ({ ...prev, ...presentationOf(resp.post) }));
     } catch (err: any) {
       onChanged?.(post.id, prev => ({ ...prev, ...previous }));
@@ -2433,9 +2436,8 @@ function PostCardImpl(props: PostCardProps) {
     </CommentSortContext.Provider>
   );
 
-  // The card's native parts. The standard layout stacks them; a post design
-  // places the same nodes in its own anchors.
-  const avatarPart = <AuthorAvatar author={post.author} />;
+  // The card's native parts. The standard layout stacks them. Under a post
+  // design the author row stays above it, and the design places the rest.
   const menuPart = (
     <>
       <PostThingMenu post={post} mediaThing={mediaThing} isOwner={isOwner} canModerate={canModerate}
@@ -2448,6 +2450,7 @@ function PostCardImpl(props: PostCardProps) {
           report: () => guestReport ? lopu({ title: 'Log in to report 🚩', status: 'info', duration: 6000 }) : setReportOpen(true),
           remove: () => setRemoveOpen(true), moderate: handleModerate, flair: handleOwnFlair,
           ...(props.allowFullWidth ? { width: handleWidth, design: () => setDesignOpen(true) } : {}),
+          ...(canShowDesign ? { designView: { shown: showDesign, toggle: () => setDesignChoice(!showDesign) } } : {}),
           downloadArchive: () => { if (archiveTarget) void archive.download(archiveTarget.id, archiveTarget.noun); },
           shareDownloadLink: () => { if (archiveTarget) void archive.shareLink(archiveTarget.id, archiveTarget.noun); }
         }} />
@@ -2479,7 +2482,7 @@ function PostCardImpl(props: PostCardProps) {
   );
   const headerPart = (
     <Flex alignItems="center" columnGap={3}>
-      {avatarPart}
+      <AuthorAvatar author={post.author} />
       <Box minWidth={0} flex="1">
         <Flex alignItems="baseline" columnGap={1.5} flexWrap="wrap" whiteSpace="normal">
           {post.author?.username ? (
@@ -2845,9 +2848,6 @@ function PostCardImpl(props: PostCardProps) {
   const designParts = (): Partial<Record<PostPartName, React.ReactNode>> => {
     const pieces = post.isShare ? null : postBodyPieces({ post, attachments: post.attachments, poll: pollContext });
     return {
-      header: headerPart,
-      avatar: avatarPart,
-      menu: menuPart,
       title: titlePart,
       body: bodyPart,
       actions: actionsPart,
@@ -2880,7 +2880,7 @@ function PostCardImpl(props: PostCardProps) {
       <Flex flexDirection="column" rowGap={3} sx={fullWidth ? READING_COLUMN_SX : undefined}>
         {discussionOnly && <Text as="h2" fontWeight={700}>Comments</Text>}
         {designed ? <>
-          {!designPlaces(POST_REQUIRED_PARTS.menu) && <Flex justifyContent="flex-end" columnGap={2}>{menuPart}</Flex>}
+          {headerPart}
           {subspaceLine}
           {removedNotice}
           <PostDesignHost design={designed} parts={designParts()} />
@@ -2949,7 +2949,7 @@ function PostCardImpl(props: PostCardProps) {
         ))}
         {!editing && bodyPart}
         </>}
-        {!designPlaces(POST_REQUIRED_PARTS.actions) && actionsPart}
+        {!designPlaces(POST_REQUIRED_PARTS) && actionsPart}
         {isOwner && designOpen && <PostDesignDialog post={post} isOpen onClose={() => setDesignOpen(false)} onSave={handleDesign} />}
 
         {/* comments — the post's conversation, or a FOCUSED thread panel:

@@ -196,19 +196,10 @@ export const postDesignExample = {
 				tag: 'header',
 				props: { style: { display: 'flex', alignItems: 'center', gap: '12px' } },
 				children: [
-					{ tag: 'div', props: { 'data-user-post-part': 'avatar' }, children: ['{post.author.initial}'] },
-					{
-						tag: 'div',
-						props: { style: { flex: '1', minWidth: '0' } },
-						children: [
-							{ tag: 'strong', children: ['{post.author.name}'] },
-							{ ttIf: { arg: 'showTime', then: { tag: 'small', props: { style: { display: 'block' } }, children: ['{post.time}'] } } }
-						]
-					},
-					{ tag: 'div', props: { 'data-user-post-part': 'menu' } }
+					{ ttIf: { arg: 'post.title', then: { tag: 'h2', props: { style: { flex: '1', minWidth: '0', margin: '0', fontSize: '32px' } }, children: ['{post.title}'] } } },
+					{ ttIf: { arg: 'showTime', then: { tag: 'small', children: ['{post.time}'] } } }
 				]
 			},
-			{ ttIf: { arg: 'post.title', then: { tag: 'h2', props: { style: { margin: '0', fontSize: '32px' } }, children: ['{post.title}'] } } },
 			{ tag: 'div', props: { 'data-user-post-part': 'text' }, children: ['{post.text}'] },
 			{ ttIf: { arg: 'post.hasMedia', then: { tag: 'div', props: { 'data-user-post-part': 'media' } } } },
 			{ ttIf: { arg: 'post.hasThings', then: { tag: 'div', props: { 'data-user-post-part': 'things' } } } },
@@ -456,9 +447,10 @@ export const builderGuideSections = [
 		paragraphs: [
 			'A post design is a saved Component that draws a post in place of the standard card on every timeline. The author chooses it under Appearance while making or editing a post, or later with Appearance… in the post’s menu. Any saved Component can be used. Those with category "post", a post part or a {post.…} binding are listed first, under Post designs.',
 			'The template reads the post as post, text values only: post.id, post.href, post.type, post.title, post.text, post.createdAt (ISO date), post.time (short label such as 5m), post.tags (a list), post.isShare, post.isComment, post.hasMedia, post.hasThings, post.author.name, post.author.username, post.author.handle, post.author.href, post.author.avatar, post.author.initial, post.counts.reactions, post.counts.comments, post.counts.shares and post.counts.views.',
-			'Post parts put the real, working pieces of the post inside your layout. Give an ordinary element the prop data-user-post-part with one name: header (the whole standard header row: avatar, names, time, audience and menu), avatar, menu (the post menu and moderator controls), title, text (text and rich text), media (photos, gallery and files), things (attached Things), tags, body (text, media, Things, listing and tags together) or actions (reactions, comment, share, save and views). The element keeps its own tag, class and style. Its children are the fallback shown where there is no real part, such as the Builder canvas and previews.',
-			'The menu and the actions are always drawn. A design with neither a menu nor a header part gets the menu in a row above it, and a design without an actions part gets the actions below it, so every post can be reported, edited and answered.',
-			'Give the Component args to let the author adjust it for each post: each argument is a field under Appearance. The values are stored on the post as renderArgs { name: value }, and a value equal to its default is not stored. The template reads the argument defaults, then the Component’s savedArgs, then the post’s renderArgs.',
+			'Post parts put the real, working pieces of the post inside your layout. Give an ordinary element the prop data-user-post-part with one name: title, text (text and rich text), media (photos, gallery and files), things (attached Things), tags, body (text, media, Things, listing and tags together) or actions (reactions, comment, share, save and views). The element keeps its own tag, class and style. Its children are the fallback shown where there is no real part, such as the Builder canvas and previews.',
+			'The author row (avatar, names, time and audience) and the post’s ⋯ menu are always the standard ones, drawn above the design and outside it, so every post names its real author and can be reported. A design cannot place or hide them: an element with one of the older part names header, avatar or menu is emptied and hidden. The actions are always drawn too. When a design has no actions part, or has it inside an element that is or may be hidden (display: none, hidden, zero opacity or size, a closed dialog, a tt-style rule that hides something), the actions appear below the design.',
+			'A design stays inside its own box. Position fixed, sticky and absolute are dropped, and anything that reaches past the box is clipped.',
+			'Give the Component args to let the author adjust it for each post: each argument is a field under Appearance. The values are stored on the post as renderArgs { name: value }, and a value equal to its default is not stored. The template reads the argument defaults, then the Component’s savedArgs, then the post’s renderArgs. As in any Component that draws a Thing, the post’s own stored fields are bindings too, such as {title} and {text}; an argument with the same name wins.',
 			'Keep a copy in this post (on by default) stores renderComponent { name, args, render } in the post, so everyone who can see the post sees the design, and later edits to the Component do not change it. With it off the post stores renderComponent { id }: viewers need access to that Component, and later edits to it change the post.',
 			'Two options work with or without a design. width: "full" spans the page’s content area, and thingFrame: "bare" draws attached Things with no frame, padding or title row. A designed or full-width post is never larger than the window (100vw wide, 100dvh high); taller content scrolls inside it.',
 			'Designs are display-only. The Component’s source and Actions never run for a viewer; interaction comes from the post parts and from links. Write the design as ordinary elements so each one stays selectable in the Builder.',

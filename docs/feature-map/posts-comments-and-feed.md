@@ -162,15 +162,18 @@ viewer's current choice. Run `test:feed`, the profile tests in
 ## Post designs
 
 A post's author can have it drawn through a saved Component. The native
-`PostCard` stays the host, so menus, reactions, comments, attachments and
+`PostCard` stays the host and always draws its own author row and ⋯ menu above
+the design, outside it, so menus, reactions, comments, attachments and
 their authorization are the same code as the standard card.
 
 | Concern | Path |
 | --- | --- |
 | Contract: part names, size cap, scope, capability minimums | `app/components/Feed/postDesign.ts` |
 | Drawing a design and placing native parts in its anchors | `app/components/Feed/PostDesignHost.tsx` (`usePostDesign`, `PostDesignPreview`) |
+| Whether a design really shows its `actions` anchor | `app/components/Feed/postDesignTree.ts` |
+| Linked designs: one shared read per viewer and Component | `app/components/Thingtime/renderComponentCache.ts` |
 | Picker, argument fields, preview, the Appearance dialog | `app/components/Feed/PostDesignPicker.tsx`, `postDesignChoices.ts` |
-| Composer row and post menu item | `PostComposer.tsx` (Appearance), `PostThingMenu.tsx` (**Appearance…**) |
+| Composer row and post menu items | `PostComposer.tsx` (Appearance), `PostThingMenu.tsx` (**Appearance…**; for every viewer **Show standard card** / **Show the design**, this card only) |
 | Bare frame for attached Things | `PostLinkedThings.tsx` (`frame`), `PostInteractiveThing.tsx`, `Thingtime/ThingView.tsx` (`bare`) |
 | Viewer preference | `postWidth.ts` (`usePostDesigns`, `writePostDesigns`), `Settings/PostDesignSettings.tsx` |
 | Stored fields and validation | `app/schemas/registry.ts` (`renderArgs`, post `thingFrame`), projection in `api/utils/things/things.ts` |
@@ -180,12 +183,17 @@ Rules:
 - A design is a Component Thing. Nothing about a design lives in source;
   the picker lists the viewer's saved Components.
 - The design is display-only. It places native parts with
-  `data-user-post-part="<name>"` (`header`, `avatar`, `menu`, `title`, `text`,
-  `media`, `things`, `tags`, `body`, `actions`). When it places no `menu` or
-  no `actions`, the host adds them above and below.
-- Argument values are `renderArgs` on the post: Component defaults, then
-  the Component's saved arguments, then `renderArgs`. The post itself is
-  the `post` scope.
+  `data-user-post-part="<name>"` (`title`, `text`, `media`, `things`, `tags`,
+  `body`, `actions`). The older names `header`, `avatar` and `menu` mount
+  nothing. When the design does not surely show an `actions` anchor, the host
+  draws the actions below.
+- Template scope: the post's stored fields at the top level (`postThingData`,
+  through the same `renderComponentScope` as any Thing), then Component
+  defaults, the Component's saved arguments and the post's `renderArgs`. The
+  `post` scope wins over all of them.
+- A design cannot leave its box: out-of-flow positions are dropped
+  (`ComponentInFlowOnly`) and the box has layout and paint containment
+  (`POST_DESIGN_BOX_SX`).
 - A designed post and each full-width stage stop at `100vw` by `100dvh` and
   scroll inside (`POST_LIMIT_SX`).
 - Designs draw on feeds, profiles and `/post/:id`. Comments, shared

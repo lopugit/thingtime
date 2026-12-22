@@ -22,6 +22,7 @@ export function PostThingMenu({ post, mediaThing, isOwner, canModerate, canRepor
     remove: () => void; moderate: (action: string, extra?: Record<string, unknown>) => void; flair: (id: string | null) => void;
     width?: (next: 'full' | null) => void;
     design?: () => void;
+    designView?: { shown: boolean; toggle: () => void };
     downloadArchive?: () => void; shareDownloadLink?: () => void };
 }) {
   const user = useCurrentUser(), lopu = useLopu();
@@ -47,6 +48,8 @@ export function PostThingMenu({ post, mediaThing, isOwner, canModerate, canRepor
     ...(handlers.width ? [{ id: 'width', command: 'width', label: post.width === 'full' ? 'Show at column width' : 'Show full width', icon: '↔️' }] : []),
     ...(handlers.design ? [{ id: 'design', command: 'design', label: 'Appearance…', icon: '🎨' }] : [])
   ] });
+  // Every viewer: this card only, until it is unmounted.
+  if (handlers.designView) extensions.push({ id: 'design-view', actions: [{ id: 'design-view', command: 'design-view', label: handlers.designView.shown ? 'Show standard card' : 'Show the design', icon: '🪟' }] });
   const files = archive ? buildArchiveMenuSection({ fileCount: archive.fileCount, noun: archive.noun }) : null;
   if (files) extensions.push(files);
   const privacy: ThingContextSection = { id: 'privacy', label: 'Privacy', actions: (Object.keys(CIRCLE_META) as PostVisibility[]).map(value => ({
@@ -80,6 +83,7 @@ export function PostThingMenu({ post, mediaThing, isOwner, canModerate, canRepor
       else if (command === 'privacy') handlers.privacy(action.payload as PostVisibility);
       else if (command === 'width') handlers.width?.(post.width === 'full' ? null : 'full');
       else if (command === 'design') handlers.design?.();
+      else if (command === 'design-view') handlers.designView?.toggle();
       else if (command === 'report') handlers.report();
       else if (command === 'remove') handlers.remove();
       else if (command === 'flair') { const flairId = action.payload as string | null; if (canModerate) handlers.moderate('flair', { flairId }); else handlers.flair(flairId); }

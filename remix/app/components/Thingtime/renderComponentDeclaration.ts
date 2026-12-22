@@ -9,9 +9,11 @@ export const renderRootOf = (value: unknown): Record<string, unknown> | null => 
   return html || chakra ? root : null;
 };
 
+/** Null and undefined mean no declaration: clearing removes the key, and rows
+ * saved before that rule may still hold null. */
 export const hasRenderComponent = (thing: unknown): boolean => {
   const record = recordOf(thing);
-  return !!record && Object.prototype.hasOwnProperty.call(record, 'renderComponent');
+  return !!record && Object.prototype.hasOwnProperty.call(record, 'renderComponent') && record.renderComponent !== null && record.renderComponent !== undefined;
 };
 
 export type ThingRenderComponent =
@@ -38,7 +40,7 @@ export const referencedRenderComponent = (thing: unknown, expectedId: string): R
 };
 
 // A root declaration owns presentation even when a legacy post also carries
-// a nested Thing payload. Null/invalid declarations must not reveal that
+// a nested Thing payload. Invalid declarations must not reveal that
 // nested payload through an inferred renderer.
 export const thingPresentationData = (crystal: Record<string, unknown>): unknown =>
   hasRenderComponent(crystal) ? crystal : crystal.thing || crystal;

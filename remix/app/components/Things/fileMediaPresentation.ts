@@ -8,7 +8,7 @@ const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v ===
 
 export function fileMediaReference(thing: MediaThing): FileMediaReference | null {
   const crystal = thing.crystal;
-  // A declared renderer owns presentation, including explicit null/invalid.
+  // A declared renderer owns presentation, including an invalid one.
   // Symlinks and trashed files must not cause a read of their old contents.
   if (!thing.thingtime.includes('file') || !crystal || hasRenderComponent(crystal) || crystal.trashed || crystal.symbolicLink || !record(crystal.content)) return null;
   const { attachmentId, version, size } = crystal.content;

@@ -11,6 +11,7 @@ import { ChakraThingRenderer, isChakraThingNode, type ChakraThingNode } from '..
 import { NativeControlsEnabled, ComponentLocalControl, ComponentDisplayOnly } from '../Builder/NativeComponentControls';
 import { ComponentUploadEnabled } from '../Builder/ComponentUpload';
 import { ComponentDataScope } from '../Builder/ComponentSelect';
+import { loadedRenderComponent, readRenderComponent, type LoadedRenderComponent } from './renderComponentCache';
 import { renderComponentDeclaration, referencedRenderComponent, renderComponentNode, renderComponentScope, renderComponentReadOptions } from './renderComponentCore';
 
 /** The Component a Thing declares as its renderer: embedded, or read through
@@ -25,37 +26,20 @@ export function useRenderComponent(thing: unknown) {
   const declaration = renderComponentDeclaration(thing);
   const reference = declaration?.kind === 'reference' ? declaration.id : null;
   const origin = typeof window === 'undefined' ? '' : window.location.origin;
-  const identity = JSON.stringify([origin, root?.user?.id, actor?.id, character?.id, plane, reference]);
-  const [loaded, setLoaded] = React.useState<{ identity: string; component: Record<string, unknown> | null; executionHeld: boolean } | null>(null);
+  const viewer = JSON.stringify([origin, root?.user?.id, actor?.id, character?.id, plane]);
+  const [loaded, setLoaded] = React.useState<(LoadedRenderComponent & { viewer: string; reference: string }) | null>(null);
   React.useEffect(() => {
     if (!reference) return;
     let disposed = false;
-    let generation = 0;
-    let controller: AbortController | null = null;
-    const refresh = async () => {
-      const request = ++generation;
-      controller?.abort();
-      controller = new AbortController();
-      try {
-        const result = await apiRef.current.v1.things.get({ id: reference }, renderComponentReadOptions({ actor: actor?.id, character: character?.id, plane, origin }, controller.signal));
-        if (!disposed && request === generation) setLoaded({ identity, component: referencedRenderComponent(result?.thing, reference), executionHeld: result?.thing?.executionHeld === true });
-      } catch {
-        // A refused or failed refresh must not retain an old private renderer.
-        if (!disposed && request === generation) setLoaded({ identity, component: null, executionHeld: false });
-      }
-    };
-    void refresh();
-    const focus = () => { void refresh(); };
-    const visible = () => { if (document.visibilityState === 'visible') void refresh(); };
-    window.addEventListener('focus', focus);
-    document.addEventListener('visibilitychange', visible);
-    return () => {
-      disposed = true; controller?.abort();
-      window.removeEventListener('focus', focus);
-      document.removeEventListener('visibilitychange', visible);
-    };
-  }, [identity, reference, plane, actor?.id, character?.id, origin]);
-  const current = loaded?.identity === identity ? loaded : null;
+    const settle = (result: LoadedRenderComponent) => { if (!disposed) setLoaded({ ...result, viewer, reference }); };
+    // Shared by every card, so no single card may abort it.
+    readRenderComponent(viewer, reference, async () => {
+      const result = await apiRef.current.v1.things.get({ id: reference }, renderComponentReadOptions({ actor: actor?.id, character: character?.id, plane, origin }, new AbortController().signal));
+      return { component: referencedRenderComponent(result?.thing, reference), executionHeld: result?.thing?.executionHeld === true };
+    }).then(settle, () => settle({ component: null, executionHeld: false }));
+    return () => { disposed = true; };
+  }, [viewer, reference, plane, actor?.id, character?.id, origin]);
+  const current = loaded?.viewer === viewer && loaded.reference === reference ? loaded : loadedRenderComponent(viewer, reference);
   const component = declaration?.kind === 'embedded' ? declaration.component : current?.component;
   return { component: component || null, loading: !!reference && !current, executionHeld: declaration?.kind === 'reference' && current?.executionHeld === true };
 }

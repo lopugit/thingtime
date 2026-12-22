@@ -22,10 +22,18 @@ for (const kinds of [['post'], ['post', 'comment'], ['comment'], ['data']]) {
 	test(`${kinds.join('+')} keeps renderArgs, clears it and leaves it absent when omitted`, () => {
 		const renderArgs = { accent: 'teal', size: 1.5, on: false, none: null, list: [1, { label: 'a' }] };
 		assert.deepEqual(crystalOf(validate(kinds, { renderArgs })).renderArgs, renderArgs);
-		for (const empty of [null, {}]) assert.equal(crystalOf(validate(kinds, { renderArgs: empty })).renderArgs, null);
+		for (const empty of [null, {}]) assert.equal('renderArgs' in crystalOf(validate(kinds, { renderArgs: empty })), false);
 		assert.equal('renderArgs' in crystalOf(validate(kinds, {})), false);
 	});
 }
+
+test('clearing a design leaves no key, on every kind', () => {
+	for (const kinds of [['post'], ['post', 'comment'], ['comment'], ['data']]) {
+		const stored = crystalOf(validate(kinds, { renderComponent: { id: 'design' }, renderArgs: { a: 1 }, ...(kinds.includes('post') ? { thingFrame: 'bare' } : {}) }));
+		const cleared = crystalOf(validate(kinds, { ...stored, renderComponent: null, renderArgs: null, ...(kinds.includes('post') ? { thingFrame: null } : {}) }));
+		for (const key of ['renderComponent', 'renderArgs', 'thingFrame']) assert.equal(key in cleared, false, `${kinds.join('+')} ${key}`);
+	}
+});
 
 test('renderArgs refuses bad names and values that are not JSON', () => {
 	const cycle: Record<string, unknown> = {};

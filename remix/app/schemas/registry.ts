@@ -7361,11 +7361,11 @@ export const validateThingtimeCrystal = (
     if (title) merged.title = title;
   }
   // Presentation is common metadata, never a way around a typed content
-  // allowlist. Keep explicit null as an unavailable renderer (not permission
-  // to infer one); PATCH omission preserves the existing declaration, while a
-  // replacement crystal may omit it. This pointer grants no Component access.
+  // allowlist. Null clears: the stored crystal then has no key at all. PATCH
+  // omission preserves the existing declaration, while a replacement crystal
+  // may omit it. This pointer grants no Component access.
   if (Object.prototype.hasOwnProperty.call(input, 'renderComponent')) {
-    if (input.renderComponent === null) merged.renderComponent = null;
+    if (input.renderComponent === null) delete merged.renderComponent;
     else {
       const declaration = renderComponentDeclaration(input);
       if (!declaration || declaration.kind === 'invalid') return fail(400, 'renderComponent must reference a Component id or embed a render template');
@@ -7383,9 +7383,9 @@ export const validateThingtimeCrystal = (
     }
   }
   // The Thing's own values for its render Component's arguments. Same presence
-  // rules as renderComponent; {} and null both store null.
+  // rules as renderComponent; {} and null both clear.
   if (input.renderArgs !== undefined) {
-    if (input.renderArgs === null) merged.renderArgs = null;
+    if (input.renderArgs === null) delete merged.renderArgs;
     else {
       if (typeof input.renderArgs !== 'object' || Array.isArray(input.renderArgs)) return fail(400, 'renderArgs must be an object of Component argument values');
       const names = Object.keys(input.renderArgs);
@@ -7393,7 +7393,8 @@ export const validateThingtimeCrystal = (
       if (invalid !== undefined) return fail(400, `renderArgs names must match ${COMPONENT_ARG_NAME_PATTERN} (got "${invalid.slice(0, 40)}")`);
       const values = sanitizeDataValue(input.renderArgs, { path: 'renderArgs', depth: 2, unboundedContent: true });
       if (values.ok === false) return values;
-      merged.renderArgs = names.length ? values.value : null;
+      if (names.length) merged.renderArgs = values.value;
+      else delete merged.renderArgs;
     }
   }
   return { ok: true, thingtime: withBuilderThingKind(ids, merged), crystal: merged, requiresTarget };

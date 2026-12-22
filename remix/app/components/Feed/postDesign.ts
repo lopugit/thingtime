@@ -3,10 +3,10 @@ import { authorLinkTarget, timeAgo, type PublicPost } from './feedTypes';
 
 // Post designs. A post's author can choose how the post is drawn on every
 // timeline: the standard card, or any saved Component ("design") bound to the
-// post's data. The native card stays the host: it draws the design in place of
-// its own header, title and body, and fills the design's part anchors with the
-// native parts (menu, text, media, attached Things, actions), so reactions,
-// comments, moderation and the owner's menu keep working in every design.
+// post's data. The native card stays the host: it always draws its own author
+// row and ⋯ menu outside the design, so a design can never hide Report or show
+// another author. The design replaces the title and body, and its part anchors
+// are filled with the native parts (text, media, attached Things, actions).
 //
 // Stored on the post crystal (common presentation metadata, any Thing):
 //   renderComponent  { id }                      a saved Component, read through its own ACL
@@ -19,17 +19,15 @@ import { authorLinkTarget, timeAgo, type PublicPost } from './feedTypes';
 //                                                padding and no title row
 //
 // A design is display-only: its source and Actions never run for a viewer.
-// Template scope: the Component's argument defaults, then its saved arguments,
-// then the post's renderArgs, plus `post` (PostDesignScope below).
+// Template scope: the post's stored data at the top level ({title}, {text}), as
+// for any Thing's renderComponent, then the Component's argument defaults, its
+// saved arguments and the post's renderArgs, plus `post` (PostDesignScope below).
 
 /** On an authored element: the native card draws this part inside it. The
  * element's own children are the fallback (Builder canvas, previews). */
 export const POST_PART_ATTRIBUTE = 'data-user-post-part';
 
 export const POST_PART_NAMES = [
-	'header', // the whole native header row: avatar, names, time, audience, menu
-	'avatar', // the author's avatar link
-	'menu', // the post's ⋯ menu and moderator controls
 	'title', // the headline, when the post has one
 	'text', // text and rich text
 	'media', // photos, gallery and file attachments
@@ -40,13 +38,13 @@ export const POST_PART_NAMES = [
 ] as const;
 export type PostPartName = (typeof POST_PART_NAMES)[number];
 
-// Parts every post must keep reachable. When a design places none of the
-// listed anchors, the native card draws the part itself: the menu in a row
-// above the design, the actions below it.
-export const POST_REQUIRED_PARTS: Readonly<Record<'menu' | 'actions', readonly PostPartName[]>> = {
-	menu: ['menu', 'header'],
-	actions: ['actions']
-};
+// Old names of the author row's parts. That row is always native and outside
+// the design, so an anchor with one of these names is emptied and hidden.
+export const POST_LEGACY_PART_NAMES = ['header', 'avatar', 'menu'] as const;
+
+// Parts every post must keep reachable. When a design does not show the anchor
+// (postDesignTree.ts), the native card draws the part below the design.
+export const POST_REQUIRED_PARTS = ['actions'] as const satisfies readonly PostPartName[];
 
 export type PostThingFrame = 'bare' | null;
 
@@ -79,6 +77,11 @@ export const POST_LIMIT_SX = {
 	overflow: 'auto'
 } as const;
 
+// The design's own box. Layout and paint containment make it the containing
+// block of every descendant and clip them to it; isolation keeps their z-index
+// inside. Nothing a design draws can cover the page around it.
+export const POST_DESIGN_BOX_SX = { ...POST_LIMIT_SX, position: 'relative', isolation: 'isolate', contain: 'layout paint' } as const;
+
 /** The data a design template binds to as `post`. Text only: native parts
  * (rich text, media, attached Things) come through the part anchors. */
 export type PostDesignScope = {
@@ -102,13 +105,13 @@ const recordOf = (value: unknown): Record<string, unknown> | null => (value && t
 
 /** Whether a template has an anchor for one of these parts. Static: an anchor
  * inside a condition counts as placed. */
-export const postDesignPlaces = (render: unknown, parts: readonly PostPartName[]): boolean => {
+export const postDesignPlaces = (render: unknown, parts: readonly string[]): boolean => {
 	const visit = (node: unknown): boolean => {
 		if (Array.isArray(node)) return node.some(visit);
 		const record = recordOf(node);
 		if (!record) return false;
 		const part = recordOf(record.props)?.[POST_PART_ATTRIBUTE];
-		if (typeof part === 'string' && (parts as readonly string[]).includes(part)) return true;
+		if (typeof part === 'string' && parts.includes(part)) return true;
 		return Object.values(record).some(visit);
 	};
 	return visit(render);
@@ -121,24 +124,32 @@ export const postRenderArgsOf = (value: unknown): PostRenderArgs | null => {
 };
 
 const POST_PART_SET: ReadonlySet<unknown> = new Set(POST_PART_NAMES);
+const POST_LEGACY_PART_SET: ReadonlySet<unknown> = new Set(POST_LEGACY_PART_NAMES);
+
+const mapPartAnchors = (template: unknown, keepFallbacks: boolean): unknown => {
+	if (Array.isArray(template)) return template.map((entry) => mapPartAnchors(entry, keepFallbacks));
+	const record = recordOf(template);
+	if (!record) return template;
+	const part = recordOf(record.props)?.[POST_PART_ATTRIBUTE];
+	// only `hidden` is kept, so the anchor's own size and padding collapse too
+	if (POST_LEGACY_PART_SET.has(part)) return { ...record, props: { hidden: true }, children: [], rawChildren: [] };
+	if (!keepFallbacks && POST_PART_SET.has(part)) return { ...record, children: [], rawChildren: [] };
+	return Object.fromEntries(Object.entries(record).map(([key, value]) => [key, mapPartAnchors(value, keepFallbacks)]));
+};
 
 /** The template with every part anchor emptied, so a live card never shows an
  * anchor's fallback children beside, or instead of, the native part. */
-export const withoutPostPartFallbacks = (template: unknown): unknown => {
-	if (Array.isArray(template)) return template.map(withoutPostPartFallbacks);
-	const record = recordOf(template);
-	if (!record) return template;
-	if (POST_PART_SET.has(recordOf(record.props)?.[POST_PART_ATTRIBUTE])) return { ...record, children: [], rawChildren: [] };
-	return Object.fromEntries(Object.entries(record).map(([key, value]) => [key, withoutPostPartFallbacks(value)]));
-};
+export const withoutPostPartFallbacks = (template: unknown): unknown => mapPartAnchors(template, false);
+
+/** The template for a preview: fallbacks stay, the old author-row anchors go. */
+export const withoutLegacyPostParts = (template: unknown): unknown => mapPartAnchors(template, true);
 
 const POST_COMPOSITE_PARTS: Partial<Record<PostPartName, readonly PostPartName[]>> = {
-	header: ['avatar', 'menu'],
 	body: ['text', 'media', 'things', 'tags']
 };
 
-/** The parts a drawn design gets. `header` and `body` already hold their
- * pieces, so a piece placed beside its whole stays empty: nothing mounts twice. */
+/** The parts a design places. `body` already holds its pieces, so a piece
+ * placed beside it stays empty: nothing mounts twice. */
 export const postDesignParts = (node: unknown): ReadonlySet<PostPartName> => {
 	const parts = new Set(POST_PART_NAMES.filter((name) => postDesignPlaces(node, [name])));
 	for (const [whole, pieces] of Object.entries(POST_COMPOSITE_PARTS)) {
@@ -146,6 +157,15 @@ export const postDesignParts = (node: unknown): ReadonlySet<PostPartName> => {
 	}
 	return parts;
 };
+
+// The stored post fields a render Component reads at the top level. Named one by
+// one: a design can load remote images, so what only this viewer has (their
+// reactions, a link key, the audience) must not become a binding.
+const POST_DATA_FIELDS = ['type', 'title', 'text', 'richText', 'images', 'listing', 'thing', 'mediaLayout'] as const;
+
+/** The post's data as a Thing's renderComponent reads it. Unset fields are absent, as in the stored crystal. */
+export const postThingData = (post: Partial<Record<(typeof POST_DATA_FIELDS)[number], unknown>>): Record<string, unknown> =>
+	Object.fromEntries(POST_DATA_FIELDS.filter((field) => post[field] !== undefined && post[field] !== null).map((field) => [field, post[field]]));
 
 /** `href` is the card's own permalink (it carries a shared link's access). */
 export const postDesignScope = (post: PublicPost, href: string): PostDesignScope => {

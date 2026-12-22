@@ -19,6 +19,7 @@ test('a Component is a post design by category, part anchor or post binding', ()
 	assert.equal(isPostDesign(plain), false);
 	assert.equal(isPostDesign({ ...plain, category: 'post' }), true);
 	assert.equal(isPostDesign({ render: { tag: 'div', children: [{ tag: 'div', props: { 'data-user-post-part': 'text' } }] } }), true);
+	assert.equal(isPostDesign({ render: { tag: 'div', props: { 'data-user-post-part': 'header' } } }), true);
 	assert.equal(isPostDesign({ render: { tag: 'p', children: ['{post.author.name}'] } }), true);
 	assert.equal(isPostDesign({ render: { ttIf: { arg: 'post.title', then: 'x' } } }), true);
 });
@@ -51,6 +52,8 @@ test('argument values equal to the drawn default are not stored', () => {
 test('payload fields: nothing chosen sends nothing, a removed choice sends null', () => {
 	assert.deepEqual(presentationFields({}), {});
 	assert.deepEqual(presentationFields({ width: 'full', renderArgs: {} }), { width: 'full' });
+	// Standard on a post that has no design says nothing about the design
+	assert.deepEqual(presentationFields({ renderComponent: null, renderArgs: null, thingFrame: 'bare' }, { width: null }), { thingFrame: 'bare' });
 	assert.deepEqual(presentationFields({ width: null }, { width: 'full', renderComponent: { id: 'a' } }), { width: null, renderComponent: null });
 });
 

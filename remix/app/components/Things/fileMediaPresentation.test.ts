@@ -13,7 +13,7 @@ test('foreign, mismatched, unbound and linked metadata cannot become file media'
  for (const patch of [{ id: 'other' }, { targetId: 'other' }, { targetId: null }, { crystal: { ...attachment.crystal, size: 13 } }, { crystal: { ...attachment.crystal, url: 'https://example.com/image.png' } }]) assert.equal(fileMediaAttachment(file, { ...attachment, ...patch }), null);
 });
 test('explicit declarations, trashed files, symlinks and malformed content never select legacy fallback', () => {
- for (const patch of [{ renderComponent: null }, { renderComponent: { id: 'saved' } }, { trashed: true }, { symbolicLink: { target: 'elsewhere' } }, { content: { ...file.crystal.content, version: 'unverified' } }]) assert.equal(fileMediaReference({ ...file, crystal: { ...file.crystal, ...patch } }), null);
+ for (const patch of [{ renderComponent: 'invalid' }, { renderComponent: { id: 'saved' } }, { trashed: true }, { symbolicLink: { target: 'elsewhere' } }, { content: { ...file.crystal.content, version: 'unverified' } }]) assert.equal(fileMediaReference({ ...file, crystal: { ...file.crystal, ...patch } }), null);
  assert.equal(fileMediaReference({ ...file, thingtime: ['data'] }), null);
 });
 test('filename cannot elevate active documents into inline images', () => {

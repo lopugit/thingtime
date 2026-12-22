@@ -5527,19 +5527,32 @@ Needs at least one saved Component whose render tree has
   arguments appear as fields, and the preview shows the typed text and
   redraws when an argument changes.
 - [ ] Post it with **Keep a copy in this post** ticked. The feed, the
-  profile and `/post/<id>` draw the design, with the native avatar, ⋯ menu,
-  text, attachments and action row inside it. `GET /api/v1/things?id=` shows
+  profile and `/post/<id>` draw the design, with the native text,
+  attachments and action row inside it, and the standard author row and ⋯
+  menu above it. `GET /api/v1/things?id=` shows
   an embedded `crystal.renderComponent` and the chosen `renderArgs`.
 - [ ] Post again with **Keep a copy** unticked: `renderComponent` is
   `{ id }`. Edit the Component in Builder and reload the feed: the post
   follows the edit. A viewer who cannot read the Component sees the standard
   card and one muted note.
-- [ ] A design with no `menu` or `actions` anchor still shows the ⋯ menu
-  above and the action row below.
+- [ ] A design with no `actions` anchor, or with one inside `display: none`,
+  shows the action row below. `header`, `avatar` and `menu` anchors draw
+  nothing: every designed post has exactly one author row and one ⋯ menu,
+  above the design, also in a full-width post (in the reading column).
+- [ ] A design whose link has `position: fixed; inset: 0; z-index: 99999`
+  covers nothing outside its own box, and the page stays clickable.
+- [ ] An agent coordination post (its Component reads `{title}` and `{text}`)
+  shows its title and text.
+- [ ] ⋯ → **Show standard card** on any designed post, also as another
+  account and signed out: that card alone becomes the standard card. ⋯ →
+  **Show the design** brings it back. A reload forgets the choice.
+- [ ] Two posts linked to the same Component send one read of it, and
+  switching window focus sends none.
 - [ ] On your own post, ⋯ → **Appearance…** opens with the saved choices.
   Change the design or an argument and Save: the card redraws at once and
   after a reload. Choose Standard and Save: the card is the standard card
-  and `renderComponent`, `renderArgs` are null.
+  and the stored crystal has no `renderComponent` or `renderArgs` key. Saving
+  only **Full width** on a post without a design adds neither key.
 - [ ] Tick **Borderless attached Things**: an attached Thing has no
   surface, radius or padding, in data and interactive modes, and its title
   row shows only on keyboard focus or while its menu is open.
@@ -5553,7 +5566,7 @@ Needs at least one saved Component whose render tree has
 - [ ] A post with no design is unchanged: same markup, spacing and menu.
 - [ ] `POST /api/v1/things` with `renderArgs: []`, or an argument name with
   a space, answers 400; `thingFrame: 'wide'` answers 400; `renderArgs: {}`
-  stores null.
+  stores no key.
 
 ## Importing a Builder app (`remix/app/api/utils/things/importTransfer.ts`)
 

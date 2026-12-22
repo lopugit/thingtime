@@ -19,9 +19,9 @@ for (const kinds of [['post'], ['post', 'comment'], ['comment'], ['data']]) {
     assert.deepEqual(edited.renderComponent, created.renderComponent);
     assert.equal(edited.text, 'edited');
     assert.equal(renderComponentDeclaration(edited)?.kind, 'reference');
-    const unavailable = validate(kinds, { ...edited, renderComponent: null });
-    assert.equal(unavailable.renderComponent, null);
-    assert.equal(renderComponentDeclaration(unavailable)?.kind, 'invalid');
+    const cleared = validate(kinds, { ...edited, renderComponent: null });
+    assert.equal('renderComponent' in cleared, false);
+    assert.equal(renderComponentDeclaration(cleared), null);
     assert.equal('renderComponent' in validate(kinds, { text: 'replacement' }), false);
   });
 }
