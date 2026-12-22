@@ -134,7 +134,9 @@ that contradict a fixed end or a strict priority return 400 naming the stops.
 Windows are soft: the search strongly avoids lateness and reports what remains.
 The solver is a heuristic (nearest-neighbour start, 2-opt, Or-opt, then seeded
 restarts), so it returns a good order rather than a proven optimum. Its time
-budget bounds improvement only; every stop is always placed. The same request
+budget bounds improvement only. Pricing and first placing the stops has no stop
+limit, but returns 503 if it would hold the shared server for more than five
+seconds or use up its memory. Otherwise every stop is placed. The same request
 and travel times give the same order unless a slow server reaches that budget.
 
 `straight` uses great-circle distance × 1.3 at 40 km/h driving, 30 km/h

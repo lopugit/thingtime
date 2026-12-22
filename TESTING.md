@@ -17527,6 +17527,9 @@ separate from deterministic discovery/lease tests.
   `violations`, and a rule loop returns 400 naming its stops. Repeat with
   `costSource:'straight'` and confirm no Mapbox request is made. With more
   than 25 different addresses, check the drawn line has no gaps.
+- [ ] A stop list too large to price or place within the server hold time
+  answers 503 `{ok:false,error}`, including when every stop shares one address
+  (`test:maps`). There is no maximum number of stops.
 - Open the saved page at desktop/mobile widths, scroll fully, open all controls,
   and individually edit nested labels, inputs, buttons, row fields and map props.
   After expanding source-backed Components into editable blocks and saving,

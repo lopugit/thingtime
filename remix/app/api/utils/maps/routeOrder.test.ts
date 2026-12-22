@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { findRouteConflict, orderRoute, ROUTE_ORDER_BUDGET_MS, scheduleRoute, type RouteProblem, type RouteStop } from './routeOrder';
-import { SERVER_HOLD_MS } from '../../../utils/workGuard';
+import { SERVER_HOLD_MS, WorkGuardError, createWorkGuard } from '../../../utils/workGuard';
 
 const HOUR = 3600;
 // Stops the clock, so only the counted work limit applies and a busy machine cannot change results.
@@ -171,4 +171,11 @@ test('300 fully constrained stops are all placed inside the time budget', () => 
 test('a spent budget still places every stop', () => {
 	const order = orderRoute(problem(scatter(300, seeded(5))), { budgetMs: 0 });
 	complete(order, 300);
+});
+
+test('the work guard changes no order, and stops a first placement that holds the server', () => {
+	const input = problem(scatter(80, seeded(9)), { roundtrip: true }, Array.from({ length: 80 }, (_, index) => index % 9 ? {} : { windowEnd: 10 * HOUR }));
+	assert.deepEqual(orderRoute(input, { ...steady, guard: createWorkGuard({ holdMs: SERVER_HOLD_MS, now: () => 0 }) }), orderRoute(input, steady));
+	let clock = 0;
+	assert.throws(() => orderRoute(input, { ...steady, guard: createWorkGuard({ holdMs: SERVER_HOLD_MS, now: () => clock += SERVER_HOLD_MS + 1 }) }), WorkGuardError);
 });

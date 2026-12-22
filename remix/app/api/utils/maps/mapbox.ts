@@ -1,7 +1,7 @@
 import { revealUserVaultValue } from '../lopu/userVault';
 import { freeHeapBytes } from '../serverWorkGuard';
 import { findRouteConflict, orderRoute, scheduleRoute, type RouteStop } from './routeOrder';
-import { SERVER_HOLD_MS, WorkGuardError, createWorkGuard } from '~/utils/workGuard';
+import { SERVER_HOLD_MS, WorkGuardError, createWorkGuard, type WorkGuard } from '~/utils/workGuard';
 import { MAPBOX_PROFILES, type MapCoordinate, type MapStop, type MapboxProfile } from '~/schemas/maps';
 
 const ORIGIN = 'https://api.mapbox.com';
@@ -155,17 +155,21 @@ async function providerJobs<T>(jobs: ((signal: AbortSignal) => Promise<T>)[], si
 }
 
 type Costs = { seconds: number[][]; meters: number[][] };
-const emptyCosts = (size: number): Costs => {
-	// Not a stop limit: refuses only a table this server has no memory for.
-	try { createWorkGuard({ holdMs: SERVER_HOLD_MS, freeBytes: freeHeapBytes }).allocate(size * size * 16); }
-	catch (error) { if (error instanceof WorkGuardError) return fail(503, 'The map service does not have enough free memory for this many different locations right now.'); throw error; }
+// Not a stop limit: refuses only work this server has no memory or time for.
+const refuseHeldServer = (error: unknown): never => {
+	if (!(error instanceof WorkGuardError)) throw error;
+	return fail(503, error.reason === 'memory' ? 'The map service does not have enough free memory for this many different locations right now.' : 'The map service could not finish ordering this many stops in time right now.');
+};
+const emptyCosts = (size: number, guard: WorkGuard): Costs => {
+	guard.allocate(size * size * 16);
 	return { seconds: Array.from({ length: size }, () => new Array(size).fill(0)), meters: Array.from({ length: size }, () => new Array(size).fill(0)) };
 };
 
-function straightCosts(places: MapCoordinate[], profile: MapboxProfile): Costs {
-	const costs = emptyCosts(places.length);
+function straightCosts(places: MapCoordinate[], profile: MapboxProfile, guard: WorkGuard): Costs {
+	const costs = emptyCosts(places.length, guard);
 	const radians = Math.PI / 180;
 	places.forEach(([fromLng, fromLat], from) => places.forEach(([toLng, toLat], to) => {
+		guard.step();
 		const half = Math.sin((toLat - fromLat) * radians / 2) ** 2 + Math.cos(fromLat * radians) * Math.cos(toLat * radians) * Math.sin((toLng - fromLng) * radians / 2) ** 2;
 		costs.meters[from][to] = 2 * 6_371_008.8 * Math.asin(Math.min(1, Math.sqrt(half))) * STRAIGHT_DETOUR;
 		costs.seconds[from][to] = costs.meters[from][to] * 3.6 / STRAIGHT_KMH[profile];
@@ -174,8 +178,8 @@ function straightCosts(places: MapCoordinate[], profile: MapboxProfile): Costs {
 }
 
 /** Road seconds and metres between every pair of distinct places. */
-async function roadCosts(places: MapCoordinate[], profile: MapboxProfile, key: string, transport: typeof fetch, signal?: AbortSignal): Promise<Costs> {
-	const costs = emptyCosts(places.length);
+async function roadCosts(places: MapCoordinate[], profile: MapboxProfile, key: string, transport: typeof fetch, guard: WorkGuard, signal?: AbortSignal): Promise<Costs> {
+	const costs = emptyCosts(places.length, guard);
 	if (places.length < 2) return costs;
 	const limits = profile === 'driving-traffic' ? MATRIX_LIMITS.traffic : MATRIX_LIMITS.standard;
 	const all = places.map((_, index) => index);
@@ -293,7 +297,7 @@ function routeConstraints(input: any, stops: any[], roundtrip: boolean) {
 	return { constrained, rules, departAt, fixedStart, fixedEnd, priorityMode, costSource: choice(input.costSource, ['road', 'straight'], 'Cost source') };
 }
 
-async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[], profile: MapboxProfile, roundtrip: boolean, transport: typeof fetch, reveal: typeof revealUserVaultValue, signal?: AbortSignal) {
+async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[], profile: MapboxProfile, roundtrip: boolean, transport: typeof fetch, reveal: typeof revealUserVaultValue, guard: WorkGuard, signal?: AbortSignal) {
 	const { constrained, costSource, ...options } = routeConstraints(input, stops, roundtrip);
 	const road = costSource === 'road';
 	const key = road ? await keyFor(ownerId, input.vaultId, reveal) : '';
@@ -305,9 +309,10 @@ async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[]
 		if (!placeOf.has(name)) { placeOf.set(name, places.length); places.push(stops[index].coordinates); }
 		return { ...stop, location: placeOf.get(name)! };
 	});
-	const costs = road ? await roadCosts(places, profile, key, transport, signal) : straightCosts(places, profile);
+	const costs = road ? await roadCosts(places, profile, key, transport, guard, signal) : straightCosts(places, profile, guard);
+	if (road) guard.resume();
 	const problem = { ...costs, ...options, stops: routeStops, roundtrip };
-	const order = orderRoute(problem);
+	const order = orderRoute(problem, { guard });
 	const { visits, returnLeg, finish } = scheduleRoute(problem, order);
 	const path = order.map(index => stops[index].coordinates);
 	if (roundtrip) path.push(path[0]);
@@ -334,7 +339,7 @@ async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[]
 	};
 }
 
-export async function mapboxOptimize(ownerId: string, input: any, transport: typeof fetch = fetch, reveal = revealUserVaultValue, signal?: AbortSignal) {
+export async function mapboxOptimize(ownerId: string, input: any, transport: typeof fetch = fetch, reveal = revealUserVaultValue, signal?: AbortSignal, guard = createWorkGuard({ holdMs: SERVER_HOLD_MS, freeBytes: freeHeapBytes })) {
 	const stops: unknown = input?.stops;
 	if (!Array.isArray(stops) || stops.length < 2) return fail(400, 'Choose at least 2 stops.');
 	if (!stops.every((stop: any) => stop && typeof stop.id === 'string' && stop.id && coordinate(stop.coordinates))) return fail(400, 'Every stop needs an ID and valid coordinates.');
@@ -344,7 +349,7 @@ export async function mapboxOptimize(ownerId: string, input: any, transport: typ
 	const roundtrip = input?.roundtrip !== false;
 	// Optimization v1 takes 12 stops and no constraints; it keeps serving those.
 	if (stops.length > 12 || ROUTE_CONSTRAINTS.some(name => !absent(input[name])) || stops.some((stop: any) => STOP_CONSTRAINTS.some(name => !absent(stop[name]))))
-		return constrainedOptimize(ownerId, input, stops, profile, roundtrip, transport, reveal, signal);
+		return constrainedOptimize(ownerId, input, stops, profile, roundtrip, transport, reveal, guard, signal).catch(refuseHeldServer);
 	const key = await keyFor(ownerId, input?.vaultId, reveal);
 	const coordinates = (stops as MapStop[]).map((stop) => stop.coordinates.join(',')).join(';');
 	const data = await providerJson(`/optimized-trips/v1/mapbox/${profile}/${coordinates}`, { geometries: 'geojson', overview: 'full', steps: 'false', source: 'first', destination: roundtrip ? 'any' : 'last', roundtrip: String(roundtrip) }, key, transport, signal);

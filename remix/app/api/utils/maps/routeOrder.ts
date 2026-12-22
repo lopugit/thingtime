@@ -1,6 +1,8 @@
 // Orders the stops of one route. Pure and dependency-free: no I/O, no provider,
 // no stop limit. Times are seconds from midnight; indexes refer to `stops`.
 
+import type { WorkGuard } from '~/utils/workGuard';
+
 export type RouteStop = {
 	/** Row/column of this stop in the matrices. Stops at one address share it. */
 	location: number;
@@ -27,7 +29,7 @@ export type RouteVisit = { stop: number; arrive: number; start: number; depart: 
 export type RouteSchedule = { visits: RouteVisit[]; returnLeg: { travel: number; meters: number } | null; finish: number };
 export type RouteConflict = { kind: 'cycle' | 'fixed-start' | 'fixed-end' | 'priority'; stops: number[] };
 
-/** Bounds improvement only; every stop is always placed. Well inside SERVER_HOLD_MS. */
+/** Bounds improvement only; placing every stop first is covered by `guard`. Well inside SERVER_HOLD_MS. */
 export const ROUTE_ORDER_BUDGET_MS = 1_500;
 // Objective weights, all relative to one second of travel. Lateness dominates,
 // so windows are met whenever the search can find a way to meet them.
@@ -92,7 +94,7 @@ export function scheduleRoute(problem: RouteProblem, order: number[]): RouteSche
 }
 
 /** Assumes findRouteConflict() returned null. Returns stop indexes in visiting order. */
-export function orderRoute(problem: RouteProblem, { budgetMs = ROUTE_ORDER_BUDGET_MS, now = Date.now }: { budgetMs?: number; now?: () => number } = {}): number[] {
+export function orderRoute(problem: RouteProblem, { budgetMs = ROUTE_ORDER_BUDGET_MS, now = Date.now, guard }: { budgetMs?: number; now?: () => number; guard?: WorkGuard } = {}): number[] {
 	const { seconds, stops, rules, fixedStart, fixedEnd, roundtrip, departAt } = problem;
 	const n = stops.length;
 	const strict = problem.priorityMode === 'strict';
@@ -132,6 +134,7 @@ export function orderRoute(problem: RouteProblem, { budgetMs = ROUTE_ORDER_BUDGE
 			let bestCost = Infinity;
 			let bestClose = Infinity;
 			for (const index of remaining) {
+				guard?.step();
 				if ((fixedEnd && index === n - 1) || waitingFor[index] || tier[index] !== tiers[level]) continue;
 				const cost = from ? from[location[index]] : 0;
 				const close = urgent ? closes[index] : 0;

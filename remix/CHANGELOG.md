@@ -12,6 +12,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-23: **A huge route can no longer hold the map server.** `optimize`
+  answers 503 when pricing or first placing the stops takes longer than the
+  shared five-second hold time, including when all stops share one address.
+  There is still no maximum number of stops. **Claude (AI)**
 - 2026-12-22: **Agents that can only open links can now upload files.**
   `/api/v1/files/upload-get?payload={"token":…,"requestId":…,"filename":…,"text":…}`
   saves a private file to My Things. Use `data` for base64 bytes, and `part` and
