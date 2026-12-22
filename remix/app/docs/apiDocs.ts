@@ -3,7 +3,53 @@ import { CHATGPT_AUTHORIZE_PATH, CHATGPT_DYNAMIC_CLIENT_REGISTRATION_PATH, CHATG
 import { USER_STORAGE_ACCOUNTING_VERSION } from '../schemas/registry';
 import { CREDENTIAL_IMPORT_API_PATH, CREDENTIAL_IMPORT_FEATURE, CREDENTIAL_IMPORT_OPERATIONS, CREDENTIAL_IMPORT_VERSION } from '../credentials/importContract';
 
-export type ApiHttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+/** Shared guidance on every endpoint that builds or runs Builder pages. */
+export const BUILDER_FAST_PAGES_NOTE =
+  'Fast Builder pages (docs/builder-performance.md, /docs/builder/fast-pages): Webpage and Component Things should keep typing, selects, filters and sorting instant on a phone. ' +
+  'Read exact page-state keys ({query.key}, valueArg "query.key"; never query whole), keep controls and each long list in separate Components, ' +
+  'filter, search, sort and count with where/search/sort on ttEach, tt-collection and ttCount over the loaded result, ' +
+  'bind a source input to page state only when the server must answer and list view-only inputs in retainOnInputChange, ' +
+  'debounce typed input that reaches a source, and keep list rows and source results light (one photo per card, lazy thumbnail-sized images, only the fields the page draws). ' +
+  'ttEach rows are keyed (keyField, default id) and memoised, so unchanged cards are not redrawn; page with maxArg + pageArg/offsetArg and a before/after pager instead of copying cards into ttMap branches, ' +
+  'and every page-state change (fields, selects, profile and pager buttons) runs as a React transition. Syntax: /docs/builder/fast-lists, /docs/builder/scrolling, /docs/template-schema.json; agent index /llms.txt.';
+
+/** Common Builder pitfalls for agents (/docs/builder/pitfalls; select and
+ * row-scope runtime fixes in webpages-resolve 1.25.0, defaultValue and
+ * Chakra-style row scope in 1.26.0, defaultChecked in 1.27.0, Builder edit
+ * mode in 1.28.0). */
+export const BUILDER_PITFALLS_NOTE =
+  'Common pitfalls & best practices for agents (/docs/builder/pitfalls; read before authoring): ' +
+  'make a filter select\'s All/Any option first with value "" (or add defaultValue: "best" beside value: "{query.sort}") so a missing key, "" and Reset show a readable default; ' +
+  'a ttAction button sends its ttActionInputs plus the named fields of its nearest fieldset (else the whole Component), and a same-named field wins, so give each form and each ttEach row its own fieldset and identify rows by {item.id}; ' +
+  'start destructive Actions with { op: "fail", when: { ttExpr: ["isEmpty", "$input.id"] }, message }; ' +
+  'every Action run refreshes every load/interval source on the page (manual and live need $refresh), so keep the controls and display of one Thing in one Component or one shared source; ' +
+  'put persist on filter steps only, never pg/lim, apply presets by patching every filter key and resetting pg, and show "Showing {list.from}–{list.to} of {list.total}" with a Reset; ' +
+  'page one keyed ttEach with maxArg/pageArg, a before pager using query merge and an after pager using a $ui batch of query merge and scroll to the list heading; ' +
+  'autoFocus, autoPlay, disabled, inert and draggable stay saved but are off while you edit in the Builder, so check them in View or on the live page.';
+
+/** Builder list, scrolling and state additions (webpages-resolve 1.22.0,
+ * things 1.73.0, things-update 1.33.0). */
+export const BUILDER_LISTS_NOTE =
+  'Builder lists, scrolling and state (docs/builder-lists-and-scrolling.md, /docs/builder/fast-lists, /docs/builder/scrolling, /docs/builder/state-and-transitions, JSON Schema /docs/template-schema.json): ' +
+  'ttEach keyField/key (default id; false disables) keys and memoises rows; max/maxArg with offset/offsetArg/pageArg draw one page and bind list { total, count, offset, pageSize, page, totalPages, startIndex, endIndex, from, to, hasMore, hasPrevious, nextOffset, previousOffset, nextPage, previousPage, showingAll } plus total, remaining and position; ' +
+  'before/after render once around the rows; virtualize: true | { estimate, overscan } mounts only rows near the screen; rows bind itemKey and itemState. ' +
+  '$ui adds scroll/scrollTo { target: id | "top" | "bottom", behavior, block, offset }, focus { target }, batch { steps } (up to 32), item: "{itemKey}" per-row state and query merge: true. ' +
+  '<a href="#id"> scrolls in-page without navigating; data-tt-reveal works on template nodes, element blocks and component blocks; component blocks keep props { id, data-tt-reveal, data-tt-reveal-block, data-tt-reveal-behavior }. ' +
+  'Composition discovery, copying and media rewriting traverse before/after and every row a window can show.';
+
+/** Builder React-parity additions (webpages-resolve 1.23.0, things 1.74.0,
+ * things-update 1.34.0; random template expressions in webpages-resolve 1.24.0). */
+export const BUILDER_PARITY_NOTE =
+  'Builder composition, effects and state (docs/builder-react-parity.md, /docs/builder/composition, /docs/builder/expressions, /docs/builder/effects, /docs/builder/element-controls, /docs/builder/persisted-state, /docs/builder/style-cascade, /docs/builder/react-equivalents, JSON Schema /docs/template-schema.json): ' +
+  'ttTemplates/ttUse/ttSlot are deprecated (do not author new ones; write parts as ordinary elements so each is editable in the Builder). ttTemplates { name: node } with node, and ttUse "name" with props, slots and children, draw named child templates that see only props and page context (query, page, viewer, last, clock, itemStates); ttSlot "name" draws caller content in the caller scope, bind adds slot values (render slots); recursion stops at 32 levels. ' +
+  'ttExpr [fn, ...args] computes a value from the closed expression catalogue (math, text, dates, lists with $item lambdas, conditionals) with onError; ttLet { bind, node } names derived values; ttIf.expr tests one. Results are memoised on the values they read, except random, randomInt, chance and randomPick, which give a fresh value each time their node is drawn (every list row gets its own; a redraw rolls again); server-pack functions are refused. ' +
+  'tt-effect { on: mount | change | interval | visible | hidden | key, run: $ui step(s), deps, debounceMs, intervalMs, times, once, rootMargin, threshold, keys ["Escape","mod+k"], target: page | self, preventDefault, inFields } runs $ui steps only, never an Action; automatic triggers skip copy, download, toast and navigation; a change effect that loops stops after 50 runs a second. ' +
+  '$ui adds blur { target? }, media { target, action: play | pause | toggle | restart | seek | mute | unmute | toggleMute, time }, dialog { target, action: open | close | toggle } (tt-dialog takes id and trigger: false) and download { filename, text, type: text/plain | text/csv | text/tab-separated-values | text/markdown | text/calendar | application/json }. ' +
+  'Page-state changes take persist: "local" | "session" (persistScope: "suite" shares across an app suite; persist: false forgets) and survive reloads for signed-out visitors; the address always wins and sign-out clears signed-in copies. ' +
+  'tt-style rules take minWidth, containerMinWidth/containerMaxWidth (with container: true on the tt-style), colorScheme dark | light and reducedMotion; keyframes { name: { from|to|N%: declarations } } are scoped to the instance and animation names are rewritten. ' +
+  'Discovery, copying and media rewriting traverse template definitions, slots and fallbacks; Action references inside a child template must be literal (a caller-chosen control belongs in a slot).';
+
+export type ApiHttpMethod = 'GET' | 'HEAD' | 'OPTIONS' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export type ApiAuthMode = 'none' | 'optional' | 'session' | 'bearer' | 'session-or-bearer';
 

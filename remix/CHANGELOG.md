@@ -106,14 +106,33 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
-- 2026-12-18: **"Same on all my devices" is now on by default.** The owner
-  decided that preferences sync across devices by default, as drawer layouts
-  do. The interface style (native or Builder Thingtime, and the Builder
-  navbar) now follows the account on every device unless that device turns
-  the switch off, which keeps its own style. Each pick is stamped, and the
-  choice picked most recently wins. An account with no saved style yet takes
-  it from the first device that loads, except that a device that never picked
-  a style never overwrites one that did. **Claude (AI)**
+- 2026-12-18: **Components are edited in place in the Builder.** In Edit, a
+  Components | Elements switch sets what a click picks; a click inside a
+  selected component picks the element under the pointer, and Esc steps back
+  out. The element inspector edits tag, text, class, attributes and CSS and
+  moves, duplicates, deletes or adds elements; parts with no box of their own
+  (`tt-style`, `tt-effect`, Shown if, Each item, Repeat, Use) are reached
+  through the path and an Inside list and edited as settings. Edits show everywhere the
+  Component is drawn and save to the Component Thing with Save (owner only).
+  "Expand into editable blocks" is removed, and child templates
+  (`ttTemplates`/`ttUse`/`ttSlot`) are deprecated in the docs, schema 1.12.0,
+  Lopu and `AI_ALL.md`. Code: `remix/app/components/Builder/componentElements.ts`,
+  `ComponentElementChrome.tsx`. — **Claude (AI)**
+
+- 2026-12-18: **The app layout is a Builder page.** `root.tsx` keeps only the
+  providers and renders one Builder page, the Thingtime app's layout
+  (`schemas/thingtimeApp/appLayout.ts`), through the Builder renderer: one
+  native block per region (every global host, the navbar, the page, the
+  footer, the drawer), with frame regions wrapping their child blocks so the
+  page's DOM is unchanged. `components/Shell/AppLayoutHost.tsx` maps each
+  region to its component and keeps its gate in code. Native Thingtime draws
+  the built-in layout; Builder Thingtime draws the viewer's own `thingtime-app`
+  page when it keeps every region once, and the built-in layout otherwise.
+  Settings → Appearance gains **Customise app layout in Builder**. Native
+  blocks keep a `children` list on the server (`api.things` 1.77.0,
+  `api.things-update` 1.37.0). Parity checked side by side at 1280 and 360 px,
+  signed in and out, light and dark, in both interfaces. **Claude (AI)**
+
 - 2026-12-18: **Builder Thingtime: dark buttons hover like native.** The
   feed, settings and Thing page Builder templates now turn the theme's text
   colour on hover and press, as native Chakra buttons do. One test checks
