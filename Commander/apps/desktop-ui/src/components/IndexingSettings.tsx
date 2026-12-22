@@ -7,7 +7,9 @@ import type {
   IndexingStatus,
 } from '@commander/protocol';
 import {
+  hasIgnorePreset,
   INDEXING_FULL_SCAN_WHEN_NEEDED,
+  INDEXING_IGNORE_PRESETS,
   INDEXING_MAX_CPU_PERCENT,
   INDEXING_MAX_ENTRIES_LIMIT,
   INDEXING_MAX_LIVE_DELAY_MS,
@@ -17,6 +19,7 @@ import {
   INDEXING_MAX_THREADS_LIMIT,
   INDEXING_MIN_CPU_PERCENT,
   INDEXING_MIN_MEMORY_MIB,
+  withIgnorePreset,
 } from '@commander/protocol';
 import {
   AppWindow,
@@ -445,6 +448,23 @@ export function IndexingSettings({
           >
             <Plus /> Add Ignore
           </button>
+        </div>
+        <div className="index-options" role="group" aria-label="Ignore presets">
+          {INDEXING_IGNORE_PRESETS.map((preset) => (
+            <div key={preset.id}>
+              <Toggle
+                checked={hasIgnorePreset(draft.customIgnores, preset)}
+                onChange={(enabled) =>
+                  commit({ ...draft, customIgnores: withIgnorePreset(draft.customIgnores, preset, enabled) })
+                }
+                label={preset.label}
+              />
+              <span>
+                <strong>{preset.label}</strong>
+                <small>Logs, caches and temporary files. Adds {preset.rules.length} rules you can edit below.</small>
+              </span>
+            </div>
+          ))}
         </div>
         <div className="index-rule-list">
           {draft.customIgnores.map((rule, index) => (

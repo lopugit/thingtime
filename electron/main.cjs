@@ -18,6 +18,17 @@ if (parallelDevMode) {
 	app.setName(developmentName);
 	app.setPath('userData', profilePath);
 }
+// A separate app (install:local --separate or "Install as separate app") is a
+// re-signed copy with its own bundle identifier and a marker in Resources. It
+// gets its own name, data and ports before anything opens profile files, and
+// the same isolation as the parallel development lane. A damaged marker stops
+// startup rather than falling back to the stable app's data.
+const separateApp = app.isPackaged ? require('./lib/separate-apps.cjs').readSeparateAppMarker(process.resourcesPath, app.getPath('home')) : null;
+if (separateApp) {
+	app.setName(separateApp.name);
+	app.setPath('userData', separateApp.profile);
+}
+const isolatedMode = parallelDevMode || Boolean(separateApp);
 // Read-only installed CLI discovery runs before settings, sessions, vault state,
 // renderer startup or single-instance forwarding. It never opens profile files.
 if (process.argv.includes('--password-agent-info')) {
@@ -27,6 +38,7 @@ if (process.argv.includes('--password-agent-info')) {
 const { checkEndpointCompatibility, compatibilityError, probeEndpointCapabilities } = require('./lib/endpoint-compatibility.cjs');
 const { prepareAppLocations } = require('./lib/app-locations.cjs');
 const { startRendererServer } = require('./lib/renderer-server.cjs');
+const { createWebBundleUpdater } = require('./lib/web-bundle-update.cjs');
 const { DesktopSettingsStore } = require('./lib/desktop-settings.cjs');
 const { LocalRuntime, attachQuitSignals } = require('./lib/local-runtime.cjs');
 const { SessionAuthority, remoteOrigin, contentOrigin } = require('./lib/session-authority.cjs');
@@ -42,6 +54,7 @@ const {
 	releaseCatalog
 } = require('./lib/release-cache.cjs');
 const { migrateLegacyReleaseCache, sharedReleaseCacheRoot } = require('./lib/shared-release-cache.cjs');
+const { readBundleSource, stableRefusal, stableSourceVerdict } = require('./lib/separate-apps.cjs');
 const { AppAutoUpdater } = require('./lib/app-auto-update.cjs');
 const {
 	fetchGithubReleaseCatalog: fetchAllGithubReleasePages,
@@ -63,6 +76,10 @@ const { incomingShareId, PendingShareStore, NativeShareProcess, IncomingShareSes
 const { SyncWindowLease } = require('./lib/sync-window.cjs');
 const { DesktopFileExport } = require('./lib/file-export.cjs');
 const { DesktopSpeechRecognition, requireSpeechSender } = require('./lib/speech-recognition.cjs');
+const { CommanderFileHistory } = require('./lib/commander-file-history.cjs');
+const commanderFileHistory = new CommanderFileHistory();
+const { TimelineSources } = require('./lib/timeline-sources.cjs');
+let timelineSources = null;
 const { createDesktopAgentBrowsers } = require('./lib/agent-browsers/desktop.cjs');
 let agentBrowsersPromise;
 const agentBrowsers = () => {
@@ -70,7 +87,9 @@ const agentBrowsers = () => {
 	if (!agentBrowsersPromise) {
 		agentBrowsersPromise = createDesktopAgentBrowsers({ userData: app.getPath('userData'), resourcesRoot: app.isPackaged
 			? path.join(process.resourcesPath, 'agent-browser-runtime') : path.join(__dirname, 'lib/agent-browsers/runtime'),
-			applicationRoot: app.isPackaged ? path.join(process.resourcesPath, 'web/.output') : path.join(__dirname, 'dist/web/.output') });
+			applicationRoot: app.isPackaged ? path.join(process.resourcesPath, 'web/.output') : path.join(__dirname, 'dist/web/.output'),
+			// Separate apps keep browser bundles inside their own data so removal takes them too.
+			applicationsRoot: separateApp ? path.join(separateApp.root, 'Browsers') : undefined });
 		agentBrowsersPromise.catch(() => { agentBrowsersPromise = undefined; });
 	}
 	return agentBrowsersPromise;
@@ -153,7 +172,7 @@ const thingtimeNode = new ThingtimeNodeIntegration({ app, electronDir: __dirname
 const { DesktopActivityManager } = require('./lib/activity-manager.cjs');
 const desktopActivities = new DesktopActivityManager({
  filePath: path.join(app.getPath('userData'), 'activity-preferences.json'), app,
- nodeAvailable: () => process.platform === 'darwin' && !parallelDevMode,
+ nodeAvailable: () => process.platform === 'darwin' && !isolatedMode,
  nodeStatus: () => thingtimeNode.status(), browserGuardActive: async () => { try { return !desktopServicesClosing && Boolean((await agentBrowsersPromise)?.manager.timer); } catch { return false; } },
  controlNode: async enabled => {
   if (enabled) {
@@ -171,9 +190,9 @@ const desktopActivities = new DesktopActivityManager({
  }
 });
 const syncWindowLease = new SyncWindowLease(() => ({ window: mainWindow, origin: appOrigin,
-    enabled: process.platform === 'darwin' && !parallelDevMode }));
+    enabled: process.platform === 'darwin' && !isolatedMode }));
 const desktopFolderSync = new DesktopFolderSync({
-    context: () => ({ enabled: process.platform === 'darwin' && !parallelDevMode, window: mainWindow, appOrigin,
+    context: () => ({ enabled: process.platform === 'darwin' && !isolatedMode, window: mainWindow, appOrigin,
         apiOrigin: desktopSettings?.snapshot().selectedEndpoint.url }),
     requestNative: (method, parameters, options) => thingtimeNode.request(method, parameters, undefined, options),
     diagnostic: value => require('./lib/folder-sync-diagnostics.cjs').recordFolderSyncDiagnostic(
@@ -185,7 +204,7 @@ const desktopFileExport = new DesktopFileExport({
     choose: (window, options) => dialog.showSaveDialog(window, options)
 });
 const desktopAttachmentUpload = new DesktopAttachmentUpload({
-    context: () => ({ enabled: process.platform === 'darwin' && !parallelDevMode, window: mainWindow, appOrigin,
+    context: () => ({ enabled: process.platform === 'darwin' && !isolatedMode, window: mainWindow, appOrigin,
         apiOrigin: activeAccountEndpoint() ? new URL(activeAccountEndpoint()).origin : null })
 });
 app.on('before-quit', () => { syncWindowLease.quit(); desktopFolderSync.quit(); desktopFileExport.invalidate(); desktopAttachmentUpload.invalidate(); });
@@ -353,7 +372,7 @@ async function startNitroServer() {
   loadLocalEnv();
 
   localRuntime.applyEnvironment(process.env);
-  const fallbackOrigin = `http://127.0.0.1:${parallelDevMode ? 28640 : 28630}`;
+  const fallbackOrigin = `http://127.0.0.1:${separateApp ? separateApp.rendererPort : parallelDevMode ? 28640 : 28630}`;
   const remoteContentOrigin = sessionAuthority.rendererOrigin(activeApiEndpoint, fallbackOrigin, localRuntime.state.enabled);
   const port = localRuntime.state.enabled ? localRuntime.state.apiPort : Number(new URL(remoteContentOrigin).port);
   // A database failure must keep the local mode selected and recoverable in
@@ -391,17 +410,20 @@ async function startNitroServer() {
         cookies.length === 1 && cookies[0].httpOnly && cookies[0].value === value;
     }
   };
+  await webBundleUpdater.load();
   const renderer = await startRendererServer({
     profilePath: app.getPath('userData'),
     selectedPort: port,
+    handleRequest: (request, response) => webBundleUpdater.handle(request, response),
     loadApplication: async ({ port }) => {
       process.env.HOST = process.env.NITRO_HOST = '127.0.0.1';
       process.env.PORT = process.env.NITRO_PORT = String(port);
       return import(pathToFileURL(serverEntry).href);
     }
   });
-  app.on('before-quit', () => { void renderer.close(); });
+  app.on('before-quit', () => { void renderer.close(); webBundleUpdater.stop(); });
   appOrigin = renderer.origin;
+  webBundleUpdater.start();
   return appOrigin;
 }
 
@@ -649,7 +671,8 @@ function selectElectronRelease(rawReleases) {
 
 async function resolveUpdateRelease() {
   const releases = await requestJson(updateFeedUrl);
-  const { asset, release } = selectElectronRelease(releases);
+  // PR and unsigned builds are prereleases: they are never offered as updates.
+  const { asset, release } = selectElectronRelease((Array.isArray(releases) ? releases : []).filter((candidate) => candidate?.prerelease !== true));
   const currentVersion = getCurrentAppVersion();
   const latestVersion = normalizeVersionString(release?.tag_name || release?.name);
   const updateAvailable = latestVersion ? compareVersions(latestVersion, currentVersion) > 0 : false;
@@ -833,7 +856,13 @@ function updateCacheRoot() {
 
 function publicCachedBundle(entry) {
   const { appPath, sourceSha256, ...publicEntry } = entry;
-  return publicEntry;
+  const source = readBundleSource(appPath);
+  // The UI offers Install only where the stable-app guard would accept it.
+  return {
+    ...publicEntry,
+    isMainRelease: stableSourceVerdict(source, { notarized: true }).allowed,
+    separateAppSupported: source.separateApps >= 1
+  };
 }
 
 function cacheEntryForKey(key) {
@@ -846,11 +875,11 @@ function cacheEntryForKey(key) {
 }
 
 function spawnCachedReleaseHelper(action, entry, { cacheRoot = updateCacheRoot(), expectedTeam, relaunch = true, resultPath, targetDir = path.dirname(installedThingtimeApp()) } = {}) {
-	if (!['install', 'launch'].includes(action)) throw new Error('Thingtime recovery action is invalid.');
+	if (!['install', 'install-separate', 'launch'].includes(action)) throw new Error('Thingtime recovery action is invalid.');
 	const pendingDirectory = path.join(cacheRoot, 'pending');
 	fs.mkdirSync(pendingDirectory, { recursive: true, mode: 0o700 });
 	const planPath = path.join(pendingDirectory, `${crypto.randomUUID()}.json`);
-	const plan = { action, cacheRoot, format: 1, relaunch, sourceApp: entry.appPath, targetDir, waitForPid: process.pid, ...(expectedTeam ? { expectedTeam } : {}), ...(resultPath ? { resultPath } : {}) };
+	const plan = { action, cacheRoot, format: 1, relaunch, sourceApp: entry.appPath, targetDir, waitForPid: process.pid, ...(expectedTeam ? { expectedTeam } : {}), ...(resultPath ? { resultPath } : {}), ...(action === 'install-separate' ? { separateSlug: separateApp.slug } : {}) };
 	fs.writeFileSync(planPath, `${JSON.stringify(plan)}\n`, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
 	const helper = path.join(__dirname, 'scripts', 'install-cached-release.mjs');
 	try {
@@ -929,6 +958,47 @@ app.on('will-quit', () => {
 function restartToUpdate() {
 	relaunchAfterUpdate = true;
 	app.quit();
+}
+
+// Web-bundle hot updates: newer client builds from the selected https origin,
+// served by the local renderer server on the next reload or navigation.
+// Off in local-runtime mode (the local API is the installed version) and in the
+// development test app (its origin is an isolated loopback backend).
+const webBundleUpdater = createWebBundleUpdater({
+	storeDir: path.join(app.getPath('userData'), 'web-bundle'),
+	bundled: () => readWebBuildMetadata(),
+	enabled: () => !parallelDevMode && desktopSettings?.snapshot().autoUpdateWeb !== false,
+	origin: () => {
+		if (localRuntime?.runningEnabled) return null;
+		try {
+			const origin = new URL(process.env.THINGTIME_API_FALLBACK_ORIGIN || '');
+			return origin.protocol === 'https:' ? origin.origin : null;
+		} catch {
+			return null;
+		}
+	},
+	log: (message) => console.log(message)
+});
+// Build each window's document came from; a navigation after a newer build
+// activates reloads that window once so it picks the build up.
+const documentBuilds = new WeakMap();
+
+function watchWebBundleNavigation(contents) {
+	contents.on('did-finish-load', () => documentBuilds.set(contents, webBundleUpdater.buildId()));
+	contents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
+		if (!isMainFrame || !documentBuilds.has(contents)) return;
+		const latest = webBundleUpdater.buildId();
+		if (documentBuilds.get(contents) === latest) return;
+		documentBuilds.set(contents, latest);
+		if (appOrigin && new URL(url).origin === appOrigin) contents.reload();
+	});
+}
+
+async function desktopSetWebAutoUpdate(event, request) {
+	requireTrustedAiBridgeEvent(event);
+	const snapshot = await requireDesktopSettings().setAutoUpdateWeb(request?.enabled);
+	if (snapshot.autoUpdateWeb) void webBundleUpdater.check();
+	return snapshot;
 }
 
 async function desktopSetAppAutoUpdate(event, request) {
@@ -1038,6 +1108,17 @@ async function launchCachedRelease(request) {
 async function installCachedRelease(request) {
   const entry = cacheEntryForKey(request?.key);
   await verifyProductionReleaseApp(entry.appPath);
+  if (separateApp) {
+    // A separate app's Install updates itself; it never touches the stable app.
+    const source = readBundleSource(entry.appPath);
+    if (source.separateApps < 1) throw new Error('That version predates separate apps and would share the stable app\'s data. Choose a newer build.');
+    scheduleCachedReleaseHandoff('install-separate', entry);
+    return { cachedBundle: publicCachedBundle(entry), message: `Updating ${separateApp.name} to ${entry.version || entry.tag}. The stable Thingtime app is not affected.`, status: 'relaunching' };
+  }
+  // Refuse before quitting: the detached installer would refuse anyway.
+  const source = readBundleSource(entry.appPath);
+  const verdict = stableSourceVerdict(source, { notarized: true });
+  if (!verdict.allowed) throw new Error(stableRefusal(source, verdict, 'Choose "Install as separate app" to run it beside the stable app.'));
   const installedApp = installedThingtimeApp();
   if (!fs.existsSync(installedApp)) throw new Error('The standard ~/Applications/Thingtime.app install is missing; launch the cached bundle instead.');
   await cacheInstalledBundle({
@@ -1048,6 +1129,53 @@ async function installCachedRelease(request) {
   });
 	scheduleCachedReleaseHandoff('install', entry);
   return { cachedBundle: publicCachedBundle(entry), message: `Switching to ${entry.version || entry.tag} and keeping the current version as a recovery bundle.`, status: 'relaunching' };
+}
+
+function runSeparateAppScript(args) {
+	return new Promise((resolve, reject) => {
+		const child = spawn(process.execPath, [path.join(__dirname, 'scripts', 'separate-app.mjs'), ...args, '--json'], {
+			env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+			stdio: ['ignore', 'pipe', 'pipe']
+		});
+		let stdout = '';
+		let stderr = '';
+		child.stdout.on('data', (chunk) => { stdout += chunk; });
+		child.stderr.on('data', (chunk) => { stderr += chunk; });
+		child.on('error', reject);
+		child.on('close', (status) => {
+			if (status !== 0) return reject(new Error(stderr.trim().split('\n').pop() || 'The separate app action failed.'));
+			try { resolve(JSON.parse(stdout.trim().split('\n').pop())); } catch { reject(new Error('The separate app action returned an unreadable result.')); }
+		});
+	});
+}
+
+function separateAppSlugRequest(request) {
+	const slug = typeof request?.slug === 'string' ? request.slug : '';
+	if (!/^[a-z0-9][a-z0-9-]{0,47}$/u.test(slug)) throw new Error('Choose a separate Thingtime app.');
+	return slug;
+}
+
+async function installSeparateFromCache(request) {
+	const entry = cacheEntryForKey(request?.key);
+	await verifyProductionReleaseApp(entry.appPath);
+	const name = typeof request?.name === 'string' && request.name.trim() ? request.name.trim().slice(0, 64) : null;
+	if (separateApp && name === separateApp.slug) throw new Error('Use Install to update this separate app.');
+	const record = await runSeparateAppScript(['install', ...(name ? ['--name', name] : []), entry.appPath]);
+	await runSeparateAppScript(['launch', record.slug]);
+	return { message: `${record.updated ? 'Updated' : 'Installed'} ${record.name} beside the stable app and opened it.`, separateApp: record, separateApps: await runSeparateAppScript(['list']) };
+}
+
+async function removeSeparateApp(request) {
+	const slug = separateAppSlugRequest(request);
+	if (separateApp?.slug === slug) throw new Error('Remove this separate app from the stable Thingtime app or another separate app.');
+	const confirmation = await dialog.showMessageBox(mainWindow, {
+		type: 'warning', buttons: ['Cancel', 'Remove app and its data'], defaultId: 0, cancelId: 0,
+		message: `Remove Thingtime (${slug})?`,
+		detail: 'This deletes the separate app, its profile and its local database. The stable Thingtime app and its data are not affected.'
+	});
+	if (confirmation.response !== 1) return { cancelled: true, separateApps: await runSeparateAppScript(['list']) };
+	await runSeparateAppScript(['remove', slug]);
+	return { cancelled: false, separateApps: await runSeparateAppScript(['list']) };
 }
 
 async function removeCachedRelease(request) {
@@ -1065,8 +1193,10 @@ function revealUpdateCache() {
 
 async function downloadUpdateBundle() {
   const catalog = await getReleaseCatalog();
-  const release = catalog.releases.find((candidate) => candidate.asset && !candidate.isCurrent) || catalog.releases.find((candidate) => candidate.asset);
-  if (!release) throw new Error('No signed macOS ZIP bundle is available in the GitHub release catalog.');
+  // Updates for the stable app come only from main releases.
+  const release = catalog.releases.find((candidate) => candidate.asset && !candidate.isCurrent && candidate.isMainRelease)
+    || catalog.releases.find((candidate) => candidate.asset && candidate.isMainRelease);
+  if (!release) throw new Error('No signed main-release macOS ZIP bundle is available in the GitHub release catalog.');
   const result = await cacheSelectedRelease({ releaseId: release.id });
   return {
     asset: release.asset,
@@ -1119,7 +1249,7 @@ function requireTrustedAiBridgeEvent(event) {
 
 function requireMacNode(event) {
 	requireTrustedAiBridgeEvent(event);
-	if (parallelDevMode) {
+	if (isolatedMode) {
 		throw new ThingtimeNodeBridgeError('dev_node_unavailable', 'Use the installed signed Thingtime app to test Thingtime Node.');
 	}
 	if (process.platform !== 'darwin') {
@@ -1198,7 +1328,7 @@ function configuredNodeRegistration() {
 let nodeStoppedForSession = false;
 
 async function reconcileConfiguredNode({ startIfStopped } = {}) {
-	if (parallelDevMode) return null;
+	if (isolatedMode) return null;
 	if (process.platform !== 'darwin' || !desktopSettings) return null;
 	if (!desktopActivities.nodeEnabled()) return thingtimeNode.status();
 	if (endpointCompatibility && endpointCompatibility.status !== 'compatible') return thingtimeNode.status();
@@ -1210,7 +1340,8 @@ async function reconcileConfiguredNode({ startIfStopped } = {}) {
 async function initializeDesktopSettings() {
  await desktopActivities.initialize();
  localRuntime = new LocalRuntime({
-  userData: app.getPath('userData'), safeStorage, parallelDev: parallelDevMode,
+  userData: app.getPath('userData'), safeStorage, parallelDev: isolatedMode,
+  defaultPorts: separateApp ? { apiPort: separateApp.apiPort, databasePort: separateApp.databasePort } : null,
   bundledMongodPath: path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, 'dist'), 'database', 'mongodb', 'bin', 'mongod'),
   createMongoClient: (uri, options) => {
    const driver = require(app.isPackaged ? path.join(process.resourcesPath, 'database', 'driver.cjs') : path.join(__dirname, 'dist', 'database', 'driver.cjs'));
@@ -1218,15 +1349,15 @@ async function initializeDesktopSettings() {
   }
  });
  await localRuntime.initialize();
- if (localRuntime.snapshot().enabled && !parallelDevMode) await passwordProvider.disconnect();
+ if (localRuntime.snapshot().enabled && !isolatedMode) await passwordProvider.disconnect();
 	desktopSettings = new DesktopSettingsStore({
 		filePath: path.join(app.getPath('userData'), 'desktop-settings.json'),
 		metadata: readWebBuildMetadata()
 	});
 	const settings = await desktopSettings.initialize();
- if (process.platform === 'darwin' && !parallelDevMode && !desktopActivities.nodeEnabled()) await desktopActivities.controlNode(false);
+ if (process.platform === 'darwin' && !isolatedMode && !desktopActivities.nodeEnabled()) await desktopActivities.controlNode(false);
 	activeApiEndpoint = settings.selectedEndpoint.url;
- sessionAuthority = new SessionAuthority({ userData: app.getPath('userData'), isolated: parallelDevMode });
+ sessionAuthority = new SessionAuthority({ userData: app.getPath('userData'), isolated: isolatedMode });
  await sessionAuthority.initialize();
 	setApiFallbackEndpoint(settings.selectedEndpoint.url);
 	endpointCompatibility = { checkedAt: new Date().toISOString(), message: 'Checking computers API compatibility…', status: 'checking' };
@@ -1260,7 +1391,7 @@ async function nodeControlService(event, request) {
 }
 
 async function controlConfiguredNode(action) {
-	if (parallelDevMode) {
+	if (isolatedMode) {
 		throw new ThingtimeNodeBridgeError('dev_node_unavailable', 'Use the installed signed Thingtime app to control Thingtime Node.');
 	}
 	if (!['start', 'stop', 'restart'].includes(action)) throw new ThingtimeNodeBridgeError('invalid_request', 'Unsupported node control.');
@@ -1841,7 +1972,7 @@ async function changeDesktopSessionGuarded(event, request, legacy) {
  const previousContent = legacy ? contentOrigin(request?.contentOrigin) : null;
  const validateAuthority = () => {
   requireLocalRuntimeSender(event);
-  if (event.senderFrame !== frame || parallelDevMode || desktopServicesClosing || localRuntime?.runningEnabled || localRuntime?.state.enabled ||
+  if (event.senderFrame !== frame || isolatedMode || desktopServicesClosing || localRuntime?.runningEnabled || localRuntime?.state.enabled ||
    new URL(activeApiEndpoint).origin !== apiOrigin || new URL(requireDesktopSettings().snapshot().selectedEndpoint.url).origin !== apiOrigin)
    throw new Error('Choose the original remote API and keep this settings page open before recovering its workspace.');
  };
@@ -1871,6 +2002,7 @@ function getDesktopInfo() {
   const buildMetadata = readWebBuildMetadata();
   return {
     appAutoUpdate: appAutoUpdater.snapshot(),
+    webBundle: webBundleUpdater.status(),
     appVersion: getCurrentAppVersion(),
     buildIdentity: {
       gitBranch: typeof buildMetadata.gitBranch === 'string' ? buildMetadata.gitBranch : null,
@@ -1888,6 +2020,7 @@ function getDesktopInfo() {
 		endpointCompatibility,
     isPackaged: app.isPackaged,
     origin: appOrigin,
+    separateApp: separateApp ? { name: separateApp.name, slug: separateApp.slug } : null,
     platform: process.platform,
     sessionHash: getSessionHash(),
     titlebar:
@@ -2010,7 +2143,7 @@ function closeIncomingShares(onlyBound = false) {
  if (!onlyBound) incomingShareWindows.clear();
 }
 function receiveIncomingShare(raw) {
- const id = incomingShareId(raw); if (!id || process.platform !== 'darwin' || (parallelDevMode && process.env.THINGTIME_SHARE_TEST_MODE !== '1')) return;
+ const id = incomingShareId(raw); if (!id || process.platform !== 'darwin' || separateApp || (parallelDevMode && process.env.THINGTIME_SHARE_TEST_MODE !== '1')) return;
  if (!incomingSharesReady) { pendingIncomingShares.add(id); return; }
  try { openIncomingShare(id); } catch { dialog.showErrorBox('Thingtime share unavailable', 'The signed sharing helper could not open this saved share. Your shared content remains on this Mac. Reinstall the current Thingtime app and retry sharing.'); }
 }
@@ -2116,6 +2249,7 @@ function createWindow() {
   mainWindow.webContents.on('did-start-navigation', (_event, _url, isInPlace, isMainFrame) => {
     if (isMainFrame && !isInPlace) { invalidateDesktopProviderAuthority(); syncWindowLease.invalidate(); desktopSpeech.stop(); desktopFolderSync.invalidate(); desktopFileExport.invalidate(); desktopAttachmentUpload.invalidate(); }
   });
+  watchWebBundleNavigation(mainWindow.webContents);
   mainWindow.webContents.on('render-process-gone', () => { invalidateDesktopProviderAuthority(); syncWindowLease.invalidate(); desktopSpeech.stop(); desktopFolderSync.invalidate(); desktopFileExport.invalidate(); desktopAttachmentUpload.invalidate(); });
   const folderCookies = mainWindow.webContents.session.cookies;
   const folderAccountChanged = (_event, cookie) => {
@@ -2205,6 +2339,7 @@ ipcMain.handle('thingtime-desktop:speech-stop', (event, request) => {
 
 const passwordProvider = require('./lib/password-provider.cjs').createPasswordProvider({ app, root: __dirname, origin: () => appOrigin, endpoint: activeAccountEndpoint,
   safeStorage, dialog, BrowserWindow, ipcMain, window: () => mainWindow,
+  unavailable: separateApp ? 'System AutoFill runs only in the stable Thingtime app. Separate apps do not include the AutoFill helper.' : null,
   context: () => ({ origin: appOrigin, endpoint: activeAccountEndpoint(), session: mainWindow?.webContents?.session }) });
 ipcMain.handle('thingtime-desktop:password-provider', (event, request) => passwordProvider(event, request));
 
@@ -2237,6 +2372,7 @@ ipcMain.handle('thingtime-desktop:select-menu-bar-icon', (event, request) => des
 ipcMain.handle('thingtime-desktop:upload-menu-bar-icon', (event) => desktopUploadMenuBarIcon(event));
 ipcMain.handle('thingtime-desktop:set-node-auto-start', (event, request) => desktopSetNodeAutoStart(event, request));
 ipcMain.handle('thingtime-desktop:set-app-auto-update', (event, request) => desktopSetAppAutoUpdate(event, request));
+ipcMain.handle('thingtime-desktop:set-web-auto-update', (event, request) => desktopSetWebAutoUpdate(event, request));
 ipcMain.handle('thingtime-desktop:restart-to-update', (event) => {
 	requireTrustedAiBridgeEvent(event);
 	restartToUpdate();
@@ -2277,6 +2413,23 @@ ipcMain.handle('thingtime-desktop:reveal-update-cache', (event) => {
   requireTrustedAiBridgeEvent(event);
   return revealUpdateCache();
 });
+ipcMain.handle('thingtime-desktop:list-separate-apps', (event) => {
+  requireTrustedAiBridgeEvent(event);
+  return runSeparateAppScript(['list']);
+});
+ipcMain.handle('thingtime-desktop:install-separate-app', (event, request) => {
+  requireTrustedAiBridgeEvent(event);
+  return installSeparateFromCache(request);
+});
+ipcMain.handle('thingtime-desktop:launch-separate-app', async (event, request) => {
+  requireTrustedAiBridgeEvent(event);
+  await runSeparateAppScript(['launch', separateAppSlugRequest(request)]);
+  return runSeparateAppScript(['list']);
+});
+ipcMain.handle('thingtime-desktop:remove-separate-app', (event, request) => {
+  requireTrustedAiBridgeEvent(event);
+  return removeSeparateApp(request);
+});
 ipcMain.handle('thingtime-desktop:ai-discover', (event) => discoverAiSources(event));
 ipcMain.handle('thingtime-desktop:ai-begin-sync', (event, request) => beginAiSync(event, request));
 ipcMain.handle('thingtime-desktop:ai-read-batch', (event, request) => readAiSyncBatch(event, request));
@@ -2288,6 +2441,41 @@ ipcMain.handle('thingtime-desktop:activity', (event, request) => {
  requireRendererMatchesConfiguredNode(event);
  return desktopActivities.request(request);
 });
+ipcMain.handle('thingtime-desktop:file-history', (event, request) => {
+ requireSpeechSender(event, mainWindow, appOrigin);
+ requireRendererMatchesConfiguredNode(event);
+ return commanderFileHistory.request(request);
+});
+ipcMain.handle('thingtime-desktop:timeline-sources', (event, request) => {
+ requireSpeechSender(event, mainWindow, appOrigin);
+ requireRendererMatchesConfiguredNode(event);
+ return getTimelineSources().request(request);
+});
+
+function getTimelineSources() {
+ timelineSources ??= new TimelineSources({
+  files: commanderFileHistory,
+  userData: app.getPath('userData'),
+  reveal: (filePath) => shell.showItemInFolder(filePath),
+  openExternal: (url) => shell.openExternal(url),
+  // Saving to the account goes through Thingtime Node, which holds this Mac's
+  // device credential. Development apps have no Node, so they stay read-only.
+  node: isolatedMode || process.platform !== 'darwin' ? null : {
+   save: (parameters) => thingtimeNode.request('device-things.save', parameters),
+   pairedDeviceIds: async () => (await thingtimeNode.status()).deviceIds ?? []
+  }
+ });
+ return timelineSources;
+}
+
+// New changes to saved device Things upload in the background. A run with
+// nothing saved reads one small local file and stops.
+const DEVICE_THINGS_SYNC_MS = 5 * 60_000;
+if (!isolatedMode && process.platform === 'darwin') {
+ const syncDeviceThings = () => void getTimelineSources().sync().catch(() => {});
+ setTimeout(syncDeviceThings, 60_000).unref?.();
+ setInterval(syncDeviceThings, DEVICE_THINGS_SYNC_MS).unref?.();
+}
 ipcMain.handle('thingtime-desktop:node-control', (event, request) => nodeControlService(event, request));
 ipcMain.handle('thingtime-desktop:node-location', (event, request) => nodeLocationRequest(event, request));
 ipcMain.handle('thingtime-desktop:node-status', (event) => nodeGetStatus(event));
@@ -2327,7 +2515,7 @@ if (!singleInstanceLock) {
 		.whenReady()
 		.then(async () => {
    await initializeDesktopSettings();
-   if (app.isPackaged && !parallelDevMode && process.platform !== 'darwin') {
+   if (app.isPackaged && !isolatedMode && process.platform !== 'darwin') {
      app.setAsDefaultProtocolClient('thingtime-desktop');
    }
    await startNitroServer();

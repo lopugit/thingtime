@@ -75,7 +75,7 @@ export const COMMAND_SHORTCUT_LIMIT = 256;
 export const INDEXING_ROOT_LIMIT = 32;
 export const INDEXING_IGNORE_RULE_LIMIT = 256;
 export const INDEXING_MAX_ENTRIES_LIMIT = Number.MAX_SAFE_INTEGER;
-export const INDEXING_SETTINGS_VERSION = 5 as const;
+export const INDEXING_SETTINGS_VERSION = 6 as const;
 export const INDEXING_MAX_THREADS_LIMIT = 64;
 export const INDEXING_MAX_PARALLELISM_LIMIT = 64;
 export const INDEXING_MAX_OPEN_DIRECTORIES_LIMIT = 256;
@@ -105,6 +105,87 @@ const LEGACY_DEFAULT_INDEXING_GLOBS = [
   '**/.cache/**',
 ] as const;
 const DEFAULT_NOINDEX_GLOB = '**/*.noindex/**';
+
+export interface IndexIgnorePreset {
+  id: Platform;
+  label: string;
+  rules: readonly IndexIgnoreRule[];
+}
+
+const globs = (patterns: string[]): IndexIgnoreRule[] => patterns.map((pattern) => ({ kind: 'glob', pattern }));
+
+/**
+ * Shortcuts that tick a set of ignore rules: logs, caches, temporary files and
+ * other files the operating system rewrites constantly. Each rule stays an
+ * ordinary editable rule. None of them touches an application directory.
+ */
+export const INDEXING_IGNORE_PRESETS: readonly IndexIgnorePreset[] = [
+  {
+    id: 'macos',
+    label: 'macOS system files',
+    rules: globs([
+      '/private/var/**',
+      '/private/tmp/**',
+      '**/Library/Caches/**',
+      '**/Library/Logs/**',
+      '**/.Spotlight-V100/**',
+      '**/.fseventsd/**',
+      '**/.DocumentRevisions-V100/**',
+      '**/.TemporaryItems/**',
+      '.DS_Store',
+    ]),
+  },
+  {
+    id: 'windows',
+    label: 'Windows system files',
+    rules: globs([
+      '?:/Windows/**',
+      '?:/$Recycle.Bin/**',
+      '?:/System Volume Information/**',
+      '?:/pagefile.sys',
+      '?:/hiberfil.sys',
+      '?:/swapfile.sys',
+      '**/AppData/Local/Temp/**',
+      '**/AppData/Local/Microsoft/Windows/INetCache/**',
+      'Thumbs.db',
+      'desktop.ini',
+    ]),
+  },
+  {
+    id: 'linux',
+    label: 'Linux system files',
+    rules: globs([
+      '/proc/**',
+      '/sys/**',
+      '/dev/**',
+      '/run/**',
+      '/tmp/**',
+      '/var/tmp/**',
+      '/var/log/**',
+      '/var/cache/**',
+      '/lost+found/**',
+    ]),
+  },
+];
+
+const sameRule = (left: IndexIgnoreRule, right: IndexIgnoreRule) =>
+  left.kind === right.kind && left.pattern === right.pattern;
+
+/** A preset reads as ticked when every one of its rules is in the list. */
+export function hasIgnorePreset(rules: readonly IndexIgnoreRule[], preset: IndexIgnorePreset): boolean {
+  return preset.rules.every((rule) => rules.some((existing) => sameRule(existing, rule)));
+}
+
+/** Ticking adds the preset's missing rules; unticking removes exactly the preset's rules. */
+export function withIgnorePreset(
+  rules: readonly IndexIgnoreRule[],
+  preset: IndexIgnorePreset,
+  enabled: boolean,
+): IndexIgnoreRule[] {
+  if (!enabled) return rules.filter((rule) => !preset.rules.some((presetRule) => sameRule(rule, presetRule)));
+  const missing = preset.rules.filter((rule) => !rules.some((existing) => sameRule(existing, rule)));
+  return [...rules, ...missing.map((rule) => ({ ...rule }))].slice(0, INDEXING_IGNORE_RULE_LIMIT);
+}
 const LEGACY_DEFAULT_INDEXING_MAX_ENTRIES = 2_000_000;
 
 export const DEFAULT_INDEXING_RESOURCE_LIMITS: IndexingResourceLimits = {
@@ -648,7 +729,11 @@ export function normalizeCustomWindowResizeHandling(value: unknown): boolean {
   return typeof value === 'boolean' ? value : DEFAULT_USE_CUSTOM_WINDOW_RESIZE_HANDLING;
 }
 
-export function normalizeIndexingSettings(value: unknown): IndexingSettings {
+/**
+ * `platform` is the host the settings run on. Settings saved before version 6
+ * that still hold the built-in ignore list gain that platform's preset once.
+ */
+export function normalizeIndexingSettings(value: unknown, platform?: Platform): IndexingSettings {
   const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const candidate = source as Partial<IndexingSettings>;
   const roots = Array.isArray(candidate.roots)
@@ -694,7 +779,9 @@ export function normalizeIndexingSettings(value: unknown): IndexingSettings {
               Math.max(INDEXING_MIN_REFRESH_INTERVAL_MINUTES, candidate.refreshIntervalMinutes!),
             )
           : DEFAULT_INDEXING_SETTINGS.refreshIntervalMinutes;
-  const currentVersion = candidate.version === INDEXING_SETTINGS_VERSION;
+  const version = Number.isSafeInteger(candidate.version) ? candidate.version! : 0;
+  // Version 5 settled the hidden-file and entry-cap choices; later versions keep them.
+  const currentVersion = version >= 5;
   // `~` was Commander’s default before whole-volume indexing. Preserve every
   // deliberate multi-root/custom configuration, while upgrading that legacy
   // singleton default so existing installs receive the new behavior.
@@ -725,12 +812,14 @@ export function normalizeIndexingSettings(value: unknown): IndexingSettings {
         ? candidate.includeHidden
         : DEFAULT_INDEXING_SETTINGS.includeHidden
       : DEFAULT_INDEXING_SETTINGS.includeHidden,
-    customIgnores:
+    customIgnores: withPlatformPreset(
       Array.isArray(candidate.customIgnores) && candidate.customIgnores.length === 0
         ? []
         : customIgnores.length
           ? customIgnores
           : DEFAULT_INDEXING_SETTINGS.customIgnores.map((rule) => ({ ...rule })),
+      version < 6 ? platform : undefined,
+    ),
     refreshIntervalMinutes,
     maxEntries,
     customTimeoutMs:
@@ -742,6 +831,14 @@ export function normalizeIndexingSettings(value: unknown): IndexingSettings {
     liveUpdates: normalizeIndexingLiveUpdates(candidate.liveUpdates),
     resourceLimits: normalizeIndexingResourceLimits(candidate.resourceLimits),
   };
+}
+
+function withPlatformPreset(rules: IndexIgnoreRule[], platform: Platform | undefined): IndexIgnoreRule[] {
+  const preset = INDEXING_IGNORE_PRESETS.find((candidate) => candidate.id === platform);
+  const builtIn = LEGACY_DEFAULT_INDEXING_GLOBS.every((pattern) =>
+    rules.some((rule) => rule.kind === 'glob' && rule.pattern === pattern),
+  );
+  return preset && builtIn ? withIgnorePreset(rules, preset, true) : rules;
 }
 
 export function normalizeIndexingLiveUpdates(value: unknown): IndexingLiveUpdateSettings {

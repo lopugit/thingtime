@@ -227,6 +227,20 @@ These patterns show up again and again — default to them when unsure:
   pink (`colorScheme="pink"`), because native Search does, so no theme
   (Contrast included) changes them yet; moving both layouts to the theme
   accent (`--tt-accent`) is one later change.
+- **Lopu: the chat page's frame is a Builder page; the conversations and the
+  chat stay native.** In Builder Thingtime `/lopu` draws one page
+  (`thingtime-lopu`): the header (eyebrow, 🦄 avatar, title, status), Chat |
+  Voice, the conversations toggle, the phone header row, the column frames
+  and the signed-out welcome are editable blocks. The conversations list and
+  the chat (thread, composer, model and attachment pickers, streaming) are
+  native parts in slots, and the phone's conversations sheet is a dialog
+  outside the page. Only chat mode is rebuilt: `/lopu/voice` keeps its native
+  page. The avatar is blocks, not a slot, so its ring and emoji can be
+  restyled. The phone layout follows the shell's own mobile flag (the native
+  breakpoint), so each width has one DOM, not two hidden by CSS. Native stays
+  the default; **Customise Lopu page in Builder** opens the page. Template CSS
+  may now set `-webkit-line-clamp`, `-webkit-box-orient` (a one-line clamp,
+  Chakra's `noOfLines`) and `-webkit-tap-highlight-color`.
 
 **App platform (full-power app namespaces — `TODO/claude-todo/16-full-power-app-namespaces.md`, 2026-07-29)**
 - **Namespace = server-stamped scalar root `appId`, NOT the acl.** Users can

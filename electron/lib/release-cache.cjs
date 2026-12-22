@@ -8,6 +8,7 @@ const fsp = fs.promises;
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { isAllowedGithubReleaseAssetUrl } = require('./github-release-catalog.cjs');
+const { isMainReleaseVersion } = require('./separate-apps.cjs');
 
 const APP_NAME = 'Thingtime.app';
 const CACHE_FORMAT = 1;
@@ -101,6 +102,8 @@ function releaseCatalog(rawReleases, currentVersion = null) {
 				id: String(release.id ?? tag ?? crypto.createHash('sha256').update(JSON.stringify(release)).digest('hex').slice(0, 16)),
 				isCurrent: Boolean(current && version && current === version),
 				isPrerelease: release.prerelease === true,
+				// Only these may replace the stable app; every other build installs as a separate app.
+				isMainRelease: release.prerelease !== true && isMainReleaseVersion(version),
 				name: safeString(release.name, tag),
 				publishedAt: safeString(release.published_at),
 				pullRequestNumber: details.pullRequestNumber,

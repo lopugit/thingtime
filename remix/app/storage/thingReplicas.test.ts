@@ -172,6 +172,29 @@ test('a storage-hidden app Thing still requires the server null-policy fence', a
   await assert.rejects(verify(Response.json({ ok: true })), /Storage policy did not match/);
 });
 
+test('desktop cloud edits pin the selected API through the renderer gateway', async () => {
+  const f = fixture();
+  const scope = {
+    apiOrigin: 'https://storage.test', rendererOrigin: 'http://127.0.0.1:28640', ownerId: 'owner', dataPlane: 'home',
+  };
+  const read = (response: Response) => checkGenericCloudThingUpdate(scope, 'thing', () => {}, () => {}, undefined, {
+    requireCapability: async (_feature, _version, origin) => { assert.equal(origin, scope.apiOrigin); },
+    fetch: async (url, init) => {
+      assert.equal(url, '/api/v1/things/storage-policy?id=thing');
+      assert.equal(new Headers(init?.headers).get('X-Thingtime-Expected-Api-Origin'), scope.apiOrigin);
+      assert.equal(init?.credentials, 'same-origin');
+      return response;
+    },
+  });
+  const forwarded = { 'x-thingtime-api-fallback': scope.apiOrigin };
+  assert.equal(await read(Response.json(f.policy, { headers: forwarded })), 'policy1');
+  await assert.rejects(read(Response.json(f.policy)), /selected API server changed/);
+  await assert.rejects(read(Response.json(f.policy, { headers: { 'x-thingtime-api-fallback': 'https://other.test' } })), /selected API server changed/);
+  const missing = { ok: false, error: 'Thing not found' };
+  await assert.rejects(read(Response.json(missing, { status: 404 })), { status: 404 });
+  assert.equal(await read(Response.json(missing, { status: 404, headers: forwarded })), null);
+});
+
 test('IndexedDB checks identity at the actual removal and publication callback', async () => {
   const store = new ThingReplicaStore(indexedDB, crypto.randomUUID());
   try {
