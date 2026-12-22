@@ -110,25 +110,16 @@ These patterns show up again and again — default to them when unsure:
   and the HTML docs carry their text for non-JS clients. The wider React
   parity audit and roadmap is `docs/builder-react-parity.md`.
 
-**A missing script or build asset is a 404, never the page shell (2026-12-19)**
-- **Any path under `/assets/`, and a `.js`, `.mjs`, `.css` or `.map` path at
-  the root, under a `_` folder (`/_vercel/`) or under a `public/` folder,
-  that has no file gets a plain-text 404 with `no-store`.** Before this, the
-  page catch-all answered it with the HTML shell and 200: the browser parsed
-  the shell as the script ("Unexpected token '<'"), and the `/assets/`
-  route's year-long `immutable` header could pin that HTML in a cache as the
-  file. One pattern (`STATIC_ASSET_PATH`) drives both the Nitro catch-all
-  (web and the desktop app's local server) and the Vercel route, so the two
-  cannot drift.
-- **Vercel sends these misses to the Nitro function rather than answering 404
-  in the route config.** One code path answers them everywhere, and only
-  misses cost an invocation: every real file is served by the filesystem
-  route first.
-- **The extension rule is a list of places files live, not "any path ending
-  in `.js`".** Usernames and slugs may contain dots, so `/profile/john.js` is
-  a profile page and must keep its shell. A new `public/` folder that is not
-  added to `STATIC_FOLDERS` only falls back to the old behaviour, and a test
-  fails until it is listed.
+**A screen whose code a deploy replaced says so, not "couldn't load your session" (2026-12-19)**
+- **When the root error is a chunk-load failure, the error screen says "A
+  newer version of Thingtime is available" with one Reload button.** The
+  session is fine; the deploy moved on. Before, it showed the session error
+  copy, its Try again button (a revalidate, which cannot fetch the missing
+  code) and the desktop-connection help. Every other root failure keeps the
+  session page.
+- **The session probe and its back-off keep running on both screens.** A
+  healthy session still reloads the page on the same 30 s to 5 min schedule,
+  so a tab left open recovers on its own; Reload is the immediate way.
 
 **The app layout is a Builder page (2026-12-18)**
 - **The root draws one Builder page, the Thingtime app; native and Builder
