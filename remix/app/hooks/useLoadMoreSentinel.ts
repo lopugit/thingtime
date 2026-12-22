@@ -15,6 +15,15 @@ export const shouldLoadMore = (
   marginPx: number = LOAD_MORE_MARGIN_PX
 ): boolean => observed.some((entry) => entry.isIntersecting) && sentinelTop < viewportHeight + marginPx;
 
+// The sentinel and Load more can both fire before React re-renders with
+// `loading` set, so each would fetch the same next page. Claim the page by
+// marking the live state loading; returns the cursor to fetch, or null.
+export const claimNextPage = (state: { nextCursor: string | null; loading: boolean }): string | null => {
+  if (!state.nextCursor || state.loading) return null;
+  state.loading = true;
+  return state.nextCursor;
+};
+
 /** True when an observer callback for `sentinel` should load more. */
 export const sentinelShouldLoadMore = (observed: readonly { isIntersecting: boolean }[], sentinel: Element, marginPx: number = LOAD_MORE_MARGIN_PX): boolean =>
   shouldLoadMore(observed, sentinel.getBoundingClientRect().top, window.innerHeight, marginPx);
