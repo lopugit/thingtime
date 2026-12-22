@@ -1,0 +1,79 @@
+name: Publish independent Hobby gateway
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: thingtime-hobby-gateway
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'lopugit/thingtime' && github.ref == 'refs/heads/main' && vars.THINGTIME_HOBBY_GATEWAY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Build gateway without deployment credentials
+        env:
+          CI: 'true'
+          VERCEL: '1'
+          VERCEL_ENV: production
+          VERCEL_TARGET_ENV: production
+          VERCEL_GIT_COMMIT_REF: main
+          VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.12.1 --activate
+          corepack pnpm --dir remix install --frozen-lockfile
+          node scripts/vercel-build.mjs
+          tar -czf "$RUNNER_TEMP/hobby-gateway.tgz" .vercel/output
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: hobby-gateway-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/hobby-gateway.tgz
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    environment: vercel-deployment-vercel-hobby
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 09ec1c66984d368ecb8c7cc5e43cf9a5e174ca3a
+          path: .hobby-controller
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: hobby-gateway-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/artifact
+      - name: Validate artifact and install the publisher
+        run: |
+          python3 .hobby-controller/.github/scripts/extract-vercel-prebuilt.py "$RUNNER_TEMP/artifact/hobby-gateway.tgz" "$RUNNER_TEMP/prebuilt"
+          npm install --global --prefix "$RUNNER_TEMP/hobby-vercel-cli" vercel@59.10.0
+      - name: Publish only to the Hobby alias
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERCEL_DEPLOY_TOKEN: ${{ secrets.VERCEL_DEPLOY_TOKEN }}
+          CONTROLLER_DIR: ${{ github.workspace }}/.hobby-controller/.github/scripts
+          VERCEL_CLI_PATH: ${{ runner.temp }}/hobby-vercel-cli/bin/vercel
+        run: node scripts/publish-hobby-gateway.mjs

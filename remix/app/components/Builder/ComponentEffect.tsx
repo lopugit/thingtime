@@ -1,3 +1,4 @@
+import { nextFrameDeadline } from './frameTiming';
 import React from 'react';
 import { activityInterval, clearActivityInterval } from '~/activity/activityManager';
 import { chordMatches, effectInput, effectSpec, typingTarget } from '../Actions/effectTriggers';
@@ -80,9 +81,31 @@ export function ComponentEffect({ props, children }: { props?: Record<string, un
 
 	const intervalMs = spec?.intervalMs ?? 0;
 	const times = spec?.times ?? null;
+	const frame = props?.frame === true;
+	const skipRepeat = props?.ignoreRepeat === true;
 	React.useEffect(() => {
 		if (!active || on !== 'interval') return;
 		let count = 0;
+		if (frame) {
+			let due = performance.now() + intervalMs;
+			let handle = 0;
+			const paint = (now: number) => {
+				if (document.hidden) due = now + intervalMs;
+				else if (now >= due) {
+					due = nextFrameDeadline(now, due, intervalMs);
+					run.current();
+					if (times !== null && ++count >= times) return;
+				}
+				handle = requestAnimationFrame(paint);
+			};
+			const reset = () => { due = performance.now() + intervalMs; };
+			document.addEventListener('visibilitychange', reset);
+			handle = requestAnimationFrame(paint);
+			return () => {
+				cancelAnimationFrame(handle);
+				document.removeEventListener('visibilitychange', reset);
+			};
+		}
 		const token = activityInterval(
 			'timer:components/Builder/ComponentEffect',
 			'Page effect',
@@ -94,7 +117,7 @@ export function ComponentEffect({ props, children }: { props?: Record<string, un
 			{ local: true }
 		);
 		return () => clearActivityInterval(token);
-	}, [active, on, intervalMs, times]);
+	}, [active, on, intervalMs, times, frame]);
 
 	const rootMargin = spec?.rootMargin;
 	const threshold = spec?.threshold ?? 0;
@@ -135,11 +158,12 @@ export function ComponentEffect({ props, children }: { props?: Record<string, un
 			if (!inFields && press.key !== 'Escape' && typingTarget(press.target)) return;
 			if (!chords.some((chord) => chordMatches(chord, press, apple))) return;
 			if (preventDefault) press.preventDefault();
+			if (skipRepeat && press.repeat) return;
 			run.current();
 		};
 		target.addEventListener('keydown', listener);
 		return () => target.removeEventListener('keydown', listener);
-	}, [active, on, scope, chords, preventDefault, inFields]);
+	}, [active, on, scope, chords, preventDefault, inFields, skipRepeat]);
 
 	const wraps = on === 'visible' || on === 'hidden' || (on === 'key' && scope === 'self');
 	if (!wraps) return <>{children}</>;
