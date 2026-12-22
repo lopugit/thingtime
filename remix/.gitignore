@@ -4,6 +4,8 @@ node_modules
 .env
 .vercel
 .output
+# local workflow runs, steps and queue state (workflow/nitro dev)
+.workflow-data
 dist
 
 build/*

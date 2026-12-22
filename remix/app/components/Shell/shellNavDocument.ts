@@ -4,8 +4,10 @@ import { thingtimeFeedPageComponent } from '~/schemas/thingtimeApp/feedPageCompo
 import { thingtimeLopuPageComponent } from '~/schemas/thingtimeApp/lopuPageComponent';
 import { thingtimeMessagesPageComponent } from '~/schemas/thingtimeApp/messagesPageComponent';
 import { thingtimeNotificationsPageComponent } from '~/schemas/thingtimeApp/notificationsPageComponent';
-import { thingtimeProfilePageComponent } from '~/schemas/thingtimeApp/profilePageComponent';
+import { THINGTIME_PROFILE_SECTIONS, profilePageBlocks } from '~/schemas/thingtimeApp/profilePageComponent';
+import { thingtimeSchemasPageComponent } from '~/schemas/thingtimeApp/schemasPageComponent';
 import { thingtimeSearchPageComponent } from '~/schemas/thingtimeApp/searchPageComponent';
+import { thingtimeComponentsPageComponent } from '~/schemas/thingtimeApp/componentsPageComponent';
 import { thingtimeSettingsPageComponents } from '~/schemas/thingtimeApp/settingsPageComponents';
 import { thingtimeThingsPageComponent } from '~/schemas/thingtimeApp/thingsPageComponent';
 import { thingtimeThingPageComponent } from '~/schemas/thingtimeApp/thingPageComponent';
@@ -57,7 +59,12 @@ export const defaultThingPageDocument = (): ShellNavDocument => shellComponentDo
 // The profile page's: suiteAppPageKey('thingtime', 'profile').
 export const PROFILE_PAGE_KEY = 'thingtime-profile';
 
-export const defaultProfilePageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeProfilePageComponent, 'shell-profile');
+// One Component block per section, so a block can sit between any two.
+export const defaultProfilePageDocument = (): ShellNavDocument => ({
+	pageId: null,
+	blocks: profilePageBlocks((name) => `shell-profile-${name}`, thingtimeComponentKey) as WebpageBlock[],
+	componentsByRef: Object.assign({}, ...THINGTIME_PROFILE_SECTIONS.map((definition) => shellComponentDocument(definition, '').componentsByRef))
+});
 
 // The Things library's: suiteAppPageKey('thingtime', 'things').
 export const THINGS_PAGE_KEY = 'thingtime-things';
@@ -83,6 +90,16 @@ export const defaultNotificationsPageDocument = (): ShellNavDocument => shellCom
 export const SEARCH_PAGE_KEY = 'thingtime-search';
 
 export const defaultSearchPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeSearchPageComponent, 'shell-search');
+
+// The schemas browse page's: suiteAppPageKey('thingtime', 'schemas').
+export const SCHEMAS_PAGE_KEY = 'thingtime-schemas';
+
+export const defaultSchemasPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeSchemasPageComponent, 'shell-schemas');
+
+// The Components library's: suiteAppPageKey('thingtime', 'components').
+export const COMPONENTS_PAGE_KEY = 'thingtime-components';
+
+export const defaultComponentsPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeComponentsPageComponent, 'shell-components');
 
 // The Lopu page's: suiteAppPageKey('thingtime', 'lopu').
 export const LOPU_PAGE_KEY = 'thingtime-lopu';
@@ -123,6 +140,8 @@ export const feedPageDocumentCacheKey = (viewerId: string, dataPlane: string): s
 export const messagesPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-messages:${dataPlane}:${viewerId}`;
 export const notificationsPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-notifications:${dataPlane}:${viewerId}`;
 export const searchPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-search:${dataPlane}:${viewerId}`;
+export const schemasPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-schemas:${dataPlane}:${viewerId}`;
+export const componentsPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-components:${dataPlane}:${viewerId}`;
 export const lopuPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-lopu:${dataPlane}:${viewerId}`;
 export const settingsPageDocumentCacheKey =
 	(tab: SettingsTab) =>

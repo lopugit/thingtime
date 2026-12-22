@@ -1,5 +1,6 @@
 import { DEFAULT_NAV_VARIANT, type InterfaceMode, type NavVariant } from '../Nav/navVariant';
-import { SETTINGS_PAGE_ITEMS, settingsHairlines } from '../Settings/settingsPageItems';
+import { SETTINGS_PAGE_ITEMS, hasSettingRows, settingRowsLayout, settingsHairlines } from '../Settings/settingsPageItems';
+import { settingRowFields, type ShellSettingsRow } from '../Settings/settingsRows';
 import { SETTINGS_TABS, settingsTabHref } from '../Settings/settingsTabs';
 
 // The `shell` template scope: what an app-shell navbar needs to draw itself.
@@ -190,7 +191,9 @@ export const EXAMPLE_SHELL_PROFILE: ShellProfileScope = Object.freeze({
 	worn: { visible: true, label: 'Wearing "Midnight" 🌈', title: 'Your active theme — open the Theme Studio' },
 	self: true,
 	resend: true,
-	filters: { visible: true, open: false, active: false, label: 'Advanced 🔬' }
+	filters: { visible: true, open: false, active: false, label: 'Advanced 🔬' },
+	// Each native part draws its example on the canvas (no bio: the placeholder line shows; the filters start closed).
+	has: { ...DEFAULT_SHELL_PROFILE.has, banner: true, avatar: true, relationships: true, heatmap: true, composer: true, posts: true }
 }) as ShellProfileScope;
 
 // The Things library (/things; Shell/ShellPageHost.tsx). Only its page host
@@ -315,35 +318,157 @@ export const EXAMPLE_SHELL_FEED: ShellFeedScope = Object.freeze({
 }) as ShellFeedScope;
 
 // The Messenger (/messages; Messenger/MessengerPage.tsx). Only its page host
-// fills it. The Show Lopu chats switch, the Spaces or Chats list and the open
-// conversation (or message requests) are slots.
-export const MESSAGES_PAGE_PARTS = ['lopuToggle', 'list', 'conversation'] as const;
-export type MessagesPagePart = (typeof MESSAGES_PAGE_PARTS)[number];
+// fills it. The Show Lopu chats switch, the people search box and its results,
+// the Spaces menus and the open conversation (or message requests) are slots;
+// the Chats and Spaces lists draw each conversation and channel as a row
+// template.
+export const MESSAGES_PAGE_PARTS = ['lopuToggle', 'search', 'results', 'spacesAdd', 'spaceSettings', 'conversation'] as const;
+// The whole native list, still filled for pages saved before the row templates.
+export const LEGACY_MESSAGES_PAGE_PARTS = ['list'] as const;
+export type MessagesPagePart = (typeof MESSAGES_PAGE_PARTS)[number] | (typeof LEGACY_MESSAGES_PAGE_PARTS)[number];
+
+// One conversation in the Chats list (Messenger/chatRowFields.ts), drawn by the
+// page's row template one field per block.
+export type ShellChatRow = {
+	id: string;
+	// "👥 Ada, Bo" for an unnamed group, else the chat's name.
+	name: string;
+	// "5m" since the last message ('' with none).
+	time: string;
+	// "Ada: see you at 6", "Message deleted", "· activity ·" or "Say hi 👋".
+	preview: string;
+	muted: boolean;
+	unread: boolean;
+	// The open conversation.
+	active: boolean;
+	// The avatar: a ChatGPT, Claude or Lopu disc ('source'), one person, two
+	// people overlapping, or an empty disc showing `glyph` ('none').
+	avatar: 'source' | 'one' | 'two' | 'none';
+	source: '' | 'lopu' | 'chatgpt' | 'claude';
+	glyph: string;
+	sourceLabel: string;
+	// Each person shows their photo (a native slot keyed `<id>~1` or `<id>~2`,
+	// because a photo keeps its own crop) or their first letter.
+	firstPhoto: boolean;
+	firstLetter: string;
+	secondPhoto: boolean;
+	secondLetter: string;
+};
+
+export type ShellChatsScope = {
+	// Unread message requests ('' for none).
+	requests: string;
+	rows: ShellChatRow[];
+	empty: boolean;
+};
+
+// One channel or direct message in the Spaces list (Messenger/spaceRowFields.ts).
+export type ShellSpaceRow = {
+	id: string;
+	// "#" before a channel's name ('' for a direct message).
+	prefix: string;
+	// The channel's name, or "👥 Ada, Bo" / "🦄 Lopu" for a direct message.
+	name: string;
+	// Unread messages: "3", "99+" or '' for none.
+	unread: string;
+	// The open conversation.
+	active: boolean;
+};
+
+export type ShellSpaceSection = {
+	// The section's id, or "root" for the Channels section after the others.
+	id: string;
+	name: string;
+	// Unfolded: its channels show.
+	open: boolean;
+	// Has a ⋯ menu (Rename section, Add channel here): an admin's own section.
+	menu: boolean;
+	channels: ShellSpaceRow[];
+};
+
+export type ShellSpacesScope = {
+	// The community switcher: each community's first two letters.
+	communities: { id: string; name: string; initials: string; active: boolean }[];
+	// The community on show; Add channel shows unless an AI app runs it.
+	community: { visible: boolean; name: string; addChannel: boolean };
+	sections: ShellSpaceSection[];
+	// No communities yet: Create or Join one.
+	empty: boolean;
+	dms: ShellSpaceRow[];
+};
 
 export type ShellMessagesScope = {
 	// 'slack' (Spaces) or 'messenger' (Chats).
 	mode: 'slack' | 'messenger';
-	// Which columns show: on a phone the list and the conversation take turns.
-	show: { list: boolean; conversation: boolean };
+	// What shows: on a phone the list and the conversation take turns, and the
+	// list draws Chats or Spaces.
+	show: { list: boolean; conversation: boolean; chats: boolean; spaces: boolean };
 	// Nothing open yet.
 	empty: { visible: boolean; icon: string; text: string };
+	chats: ShellChatsScope;
+	spaces: ShellSpacesScope;
 	has: Record<MessagesPagePart, boolean>;
 };
 
 export const DEFAULT_SHELL_MESSAGES: ShellMessagesScope = Object.freeze({
 	mode: 'messenger',
-	show: { list: false, conversation: false },
+	show: { list: false, conversation: false, chats: false, spaces: false },
 	empty: { visible: false, icon: '', text: '' },
-	has: Object.fromEntries(MESSAGES_PAGE_PARTS.map((part) => [part, false])) as Record<MessagesPagePart, boolean>
+	chats: { requests: '', rows: [], empty: false },
+	spaces: { communities: [], community: { visible: false, name: '', addChannel: false }, sections: [], empty: false, dms: [] },
+	has: Object.fromEntries([...MESSAGES_PAGE_PARTS, ...LEGACY_MESSAGES_PAGE_PARTS].map((part) => [part, false])) as Record<MessagesPagePart, boolean>
 }) as ShellMessagesScope;
+
+const EXAMPLE_CHAT: ShellChatRow = { id: '', name: '', time: '', preview: '', muted: false, unread: false, active: false, avatar: 'one', source: '', glyph: '', sourceLabel: '', firstPhoto: false, firstLetter: '', secondPhoto: false, secondLetter: '' };
 
 // What the Builder canvas shows while Messages is being edited: both columns,
 // every native part's label and the empty message.
 export const EXAMPLE_SHELL_MESSAGES: ShellMessagesScope = Object.freeze({
 	mode: 'messenger',
-	show: { list: true, conversation: true },
+	// Both lists, so each can be selected and restyled.
+	show: { list: true, conversation: true, chats: true, spaces: true },
 	empty: { visible: true, icon: '💬', text: 'Pick a conversation, or search for someone to message' },
-	has: Object.fromEntries(MESSAGES_PAGE_PARTS.map((part) => [part, true])) as Record<MessagesPagePart, boolean>
+	// Every kind of row: unread, open, a two-person group, Lopu, a photo and muted.
+	chats: {
+		requests: '2',
+		rows: [
+			{ ...EXAMPLE_CHAT, id: 'example-chat-ada', name: 'Ada', time: '5m', preview: 'Ada: see you at 6 ✨', unread: true, firstLetter: 'A' },
+			{ ...EXAMPLE_CHAT, id: 'example-chat-group', name: '👥 Ada, Bo', time: '1h', preview: 'You: 🎉', active: true, avatar: 'two', firstLetter: 'A', secondLetter: 'B' },
+			{ ...EXAMPLE_CHAT, id: 'example-chat-lopu', name: 'Lopu', time: '2d', preview: 'Lopu: Done — your reminder is set.', avatar: 'source', source: 'lopu', glyph: '🦄', sourceLabel: 'Lopu' },
+			{ ...EXAMPLE_CHAT, id: 'example-chat-photo', name: 'Cy', time: '3w', preview: 'Say hi 👋', muted: true, firstPhoto: true }
+		],
+		// The empty message shows too, so it can be selected and restyled.
+		empty: true
+	},
+	// Two communities, a section with its ⋯ menu, an open and an unread channel,
+	// a folded section, direct messages, and the no-communities message.
+	spaces: {
+		communities: [
+			{ id: 'example-space-crew', name: 'Crew', initials: 'CR', active: true },
+			{ id: 'example-space-book', name: 'Book club', initials: 'BO', active: false }
+		],
+		community: { visible: true, name: 'Crew', addChannel: true },
+		sections: [
+			{
+				id: 'example-section-projects',
+				name: 'Projects',
+				open: true,
+				menu: true,
+				channels: [
+					{ id: 'example-channel-launch', prefix: '#', name: 'launch', unread: '3', active: false },
+					{ id: 'example-channel-design', prefix: '#', name: 'design', unread: '', active: true }
+				]
+			},
+			{ id: 'example-section-archive', name: 'Archive', open: false, menu: true, channels: [] },
+			{ id: 'root', name: 'Channels', open: true, menu: false, channels: [{ id: 'example-channel-general', prefix: '#', name: 'general', unread: '', active: false }] }
+		],
+		empty: true,
+		dms: [
+			{ id: 'example-dm-ada', prefix: '', name: 'Ada', unread: '1', active: false },
+			{ id: 'example-dm-group', prefix: '', name: '👥 Ada, Bo', unread: '', active: false }
+		]
+	},
+	has: Object.fromEntries([...MESSAGES_PAGE_PARTS, ...LEGACY_MESSAGES_PAGE_PARTS].map((part) => [part, true])) as Record<MessagesPagePart, boolean>
 }) as ShellMessagesScope;
 
 // The notification history (/notifications; Notifications/NotificationsPage.tsx).
@@ -352,6 +477,38 @@ export const EXAMPLE_SHELL_MESSAGES: ShellMessagesScope = Object.freeze({
 // slots; notifications repeat one keyed slot each.
 export const NOTIFICATIONS_PAGE_PARTS = ['search', 'type', 'since', 'until'] as const;
 export type NotificationsPagePart = (typeof NOTIFICATIONS_PAGE_PARTS)[number];
+
+// One notification row (Notifications/notificationRowFields.ts), drawn by the
+// page's row template one field per block.
+export type ShellNotificationRow = {
+	id: string;
+	// The row's spoken name: "Ada commented on your post (unread)".
+	label: string;
+	// unread (tinted), read (opens a link) or quiet (read, nothing to open).
+	state: 'unread' | 'read' | 'quiet';
+	unread: boolean;
+	// The avatar: Lopu's ring for system notes, else a photo, else a letter.
+	system: boolean;
+	photo: string;
+	initial: string;
+	// The type's emoji on the avatar's corner.
+	emoji: string;
+	// The headline: the actor in bold, then the text ('' actor: text alone).
+	actor: string;
+	text: string;
+	// A rich-text body draws natively in the `notifications-row-body` slot;
+	// otherwise `detail` is the plain line under the headline ('' for none).
+	rich: boolean;
+	detail: string;
+	error: boolean;
+	image: string;
+	// "5m", its full date and time, and the ISO time.
+	time: string;
+	timeTitle: string;
+	createdAt: string;
+	// "👥 Social".
+	category: string;
+};
 
 export type ShellNotificationsPageScope = {
 	signedIn: boolean;
@@ -372,7 +529,7 @@ export type ShellNotificationsPageScope = {
 	loading: boolean;
 	error: { visible: boolean; text: string };
 	empty: { visible: boolean; icon: string; title: string; text: string };
-	rows: { id: string }[];
+	rows: ShellNotificationRow[];
 	more: { visible: boolean; busy: boolean };
 	has: Record<NotificationsPagePart, boolean>;
 };
@@ -411,7 +568,48 @@ export const EXAMPLE_SHELL_NOTIFICATIONS_PAGE: ShellNotificationsPageScope = Obj
 	loading: true,
 	error: { visible: true, text: 'Could not load your notifications — try again in a moment.' },
 	empty: { visible: true, icon: '🔍', title: 'Nothing matches these filters', text: 'Loosen a filter or clear them all.' },
-	rows: [{ id: 'example-notification-1' }, { id: 'example-notification-2' }],
+	rows: [
+		{
+			id: 'example-notification-1',
+			label: 'Ada commented on your post (unread)',
+			state: 'unread',
+			unread: true,
+			system: false,
+			photo: '',
+			initial: 'A',
+			emoji: '💬',
+			actor: 'Ada',
+			text: 'commented on your post',
+			rich: false,
+			detail: 'Love this — the colours are perfect ✨',
+			error: false,
+			image: '',
+			time: '5m',
+			timeTitle: '',
+			createdAt: '',
+			category: '👥 Social'
+		},
+		{
+			id: 'example-notification-2',
+			label: 'Your test notification',
+			state: 'quiet',
+			unread: false,
+			system: true,
+			photo: '',
+			initial: '',
+			emoji: '🦄',
+			actor: '',
+			text: 'Your test notification',
+			rich: true,
+			detail: '',
+			error: false,
+			image: '/notification-test.svg',
+			time: '1h',
+			timeTitle: '',
+			createdAt: '',
+			category: '🦄 System'
+		}
+	],
 	more: { visible: true, busy: false },
 	has: Object.fromEntries(NOTIFICATIONS_PAGE_PARTS.map((part) => [part, true])) as Record<NotificationsPagePart, boolean>
 }) as ShellNotificationsPageScope;
@@ -486,6 +684,215 @@ export const EXAMPLE_SHELL_SEARCH_PAGE: ShellSearchPageScope = Object.freeze({
 	has: Object.fromEntries(SEARCH_PAGE_PARTS.map((part) => [part, true])) as Record<SearchPagePart, boolean>
 }) as ShellSearchPageScope;
 
+// The schemas browse page (/schemas; Schemas/SchemasBrowsePage.tsx). Only its
+// page host fills it. The query box, the Schema builder and the infinite-scroll
+// marker are slots; each schema card repeats one keyed slot.
+export const SCHEMAS_PAGE_PARTS = ['query', 'builder', 'sentinel'] as const;
+export type SchemasPagePart = (typeof SCHEMAS_PAGE_PARTS)[number];
+export type SchemasPageView = 'feed' | 'grid' | 'columns';
+
+export type ShellSchemasPageScope = {
+	// Signed in, so the Show pills (All, Mine, Library) are there.
+	signedIn: boolean;
+	// The first page is loading (Search shows its spinner).
+	busy: boolean;
+	// A page is loading (Load more shows its spinner).
+	loading: boolean;
+	// `name` is the chosen view; the page is wider outside the feed.
+	view: { name: SchemasPageView; feed: boolean; grid: boolean; columns: boolean };
+	sort: { newest: boolean; popular: boolean; oldest: boolean };
+	show: { all: boolean; mine: boolean; library: boolean };
+	// The Schema builder is open under the controls.
+	creating: boolean;
+	// "12 platform · 3 community".
+	count: string;
+	cards: { id: string }[];
+	empty: { visible: boolean; text: string };
+	more: { visible: boolean };
+	has: Record<SchemasPagePart, boolean>;
+};
+
+export const DEFAULT_SHELL_SCHEMAS_PAGE: ShellSchemasPageScope = Object.freeze({
+	signedIn: false,
+	busy: false,
+	loading: false,
+	view: { name: 'feed', feed: true, grid: false, columns: false },
+	sort: { newest: true, popular: false, oldest: false },
+	show: { all: true, mine: false, library: false },
+	creating: false,
+	count: '',
+	cards: [],
+	empty: { visible: false, text: '' },
+	more: { visible: false },
+	has: Object.fromEntries(SCHEMAS_PAGE_PARTS.map((part) => [part, false])) as Record<SchemasPagePart, boolean>
+}) as ShellSchemasPageScope;
+
+// What the Builder canvas shows while the page is being edited: the signed-in
+// controls, the open Schema builder, two cards, the empty card and Load more.
+export const EXAMPLE_SHELL_SCHEMAS_PAGE: ShellSchemasPageScope = Object.freeze({
+	...DEFAULT_SHELL_SCHEMAS_PAGE,
+	signedIn: true,
+	creating: true,
+	count: '24 platform · 7 community',
+	cards: [{ id: 'example-schema-1' }, { id: 'example-schema-2' }],
+	empty: { visible: true, text: 'No schemas match — try a different search 🌈' },
+	more: { visible: true },
+	has: Object.fromEntries(SCHEMAS_PAGE_PARTS.map((part) => [part, true])) as Record<SchemasPagePart, boolean>
+}) as ShellSchemasPageScope;
+
+// The Components library (/components; ComponentsLibrary/ComponentsBrowsePage.tsx).
+// Only its page host fills it. The catalog importer, the query box and the
+// infinite-scroll sentinel are slots; each card is a row template whose live
+// parts (preview, args and schema, the emoji picker, the save panel) are keyed slots.
+export const COMPONENTS_PAGE_PARTS = ['importer', 'query', 'sentinel'] as const;
+export type ComponentsPagePart = (typeof COMPONENTS_PAGE_PARTS)[number];
+export const COMPONENTS_PAGE_VIEWS = ['grid', 'feed', 'columns'] as const;
+export const COMPONENTS_PAGE_SORTS = ['newest', 'popular', 'oldest'] as const;
+export const COMPONENTS_PAGE_SCOPES = ['all', 'mine', 'library'] as const;
+// The library filters, in the native row's order.
+export const COMPONENTS_PAGE_LIBRARIES = ['all', 'antd', 'bootstrap', 'mui', 'shadcn', 'untitled', 'daisyui', 'reactflow', 'thingtime'] as const;
+
+// One component card (ComponentsLibrary/componentCardFields.ts), drawn by the
+// page's row template one field per block.
+export type ShellComponentsCard = {
+	// The card's key: its family, or the component on ungrouped pages.
+	id: string;
+	// The shown design's name, linking to its page (the owner's own opens in the Builder).
+	title: string;
+	href: string;
+	docsHref: string;
+	// "Ant Design"; "🏛 Platform" or "🌱 Community"; "input".
+	library: string;
+	origin: string;
+	category: string;
+	// The version past the first (3 draws "v3"; 0 hides it) and how many saved versions (0 hides it).
+	version: number;
+	versions: number;
+	// The author ("Thingtime" for platform components), a temporary account's detail ('' otherwise) and the age ("5m").
+	author: string;
+	authorDetail: string;
+	time: string;
+	description: string;
+	// The family's designs click-through, shown for two or more; each carries
+	// its card's id for `components.design`.
+	designs: { visible: boolean; count: number; items: { card: string; id: string; label: string; active: boolean }[] };
+	// The reaction pills (`components.react`); `mine` when the viewer reacted.
+	reactions: { card: string; token: string; count: number; mine: boolean }[];
+	// Attribution tags ("Made by …") first, with a sparkle.
+	tags: { tag: string; attribution: boolean }[];
+	// In the viewer's library: "In my library" instead of "Add to library".
+	saved: boolean;
+	// The save-version panel is open (the `components-card-save` slot shows).
+	versionOpen: boolean;
+};
+
+export type ShellComponentsPageScope = {
+	// The first page is loading (the Search button's spinner).
+	busy: boolean;
+	// Any page is loading (Load more's spinner).
+	moreBusy: boolean;
+	// Signed in: the All / Mine / Library pills show.
+	signedIn: boolean;
+	// `name` is the chosen view; the page and the card list style themselves by it.
+	view: Record<(typeof COMPONENTS_PAGE_VIEWS)[number], boolean> & { name: string };
+	sort: Record<(typeof COMPONENTS_PAGE_SORTS)[number], boolean>;
+	scope: Record<(typeof COMPONENTS_PAGE_SCOPES)[number], boolean>;
+	lib: Record<(typeof COMPONENTS_PAGE_LIBRARIES)[number], boolean>;
+	// "12 components", "3 of yours", "2 in your library".
+	count: string;
+	cards: ShellComponentsCard[];
+	// Nothing to show; one flag per message (it depends on what is shown).
+	empty: { visible: boolean; all: boolean; mine: boolean; library: boolean };
+	more: { visible: boolean };
+	has: Record<ComponentsPagePart, boolean>;
+};
+
+/** One flag per key; only `on` is true. */
+export const exclusiveFlags = <T extends string>(keys: readonly T[], on: T | null): Record<T, boolean> => Object.fromEntries(keys.map((key) => [key, key === on])) as Record<T, boolean>;
+
+export const DEFAULT_SHELL_COMPONENTS_PAGE: ShellComponentsPageScope = Object.freeze({
+	busy: false,
+	moreBusy: false,
+	signedIn: false,
+	view: { ...exclusiveFlags(COMPONENTS_PAGE_VIEWS, 'grid'), name: 'grid' },
+	sort: exclusiveFlags(COMPONENTS_PAGE_SORTS, 'newest'),
+	scope: exclusiveFlags(COMPONENTS_PAGE_SCOPES, 'all'),
+	lib: exclusiveFlags(COMPONENTS_PAGE_LIBRARIES, 'all'),
+	count: '',
+	cards: [],
+	empty: { visible: false, all: false, mine: false, library: false },
+	more: { visible: false },
+	has: Object.fromEntries(COMPONENTS_PAGE_PARTS.map((part) => [part, false])) as Record<ComponentsPagePart, boolean>
+}) as ShellComponentsPageScope;
+
+// What the Builder canvas shows while the page is being edited: every pill,
+// the signed-in filters, cards, the empty message, Load more and each native
+// part's label.
+export const EXAMPLE_SHELL_COMPONENTS_PAGE: ShellComponentsPageScope = Object.freeze({
+	...DEFAULT_SHELL_COMPONENTS_PAGE,
+	signedIn: true,
+	count: '42 components',
+	cards: [
+		{
+			id: 'example-card-1',
+			title: 'Toggle',
+			href: '/components/toggle',
+			docsHref: '/components/toggle/docs',
+			library: 'Ant Design',
+			origin: '🏛 Platform',
+			category: 'input',
+			version: 2,
+			versions: 3,
+			author: 'Thingtime',
+			authorDetail: '',
+			time: '3d',
+			description: 'A switch with a label, drawn three ways.',
+			designs: {
+				visible: true,
+				count: 3,
+				items: [
+					{ card: 'example-card-1', id: 'example-design-1', label: 'Ant Design', active: true },
+					{ card: 'example-card-1', id: 'example-design-2', label: 'Bootstrap', active: false },
+					{ card: 'example-card-1', id: 'example-design-3', label: 'MUI', active: false }
+				]
+			},
+			reactions: [
+				{ card: 'example-card-1', token: '❤️', count: 3, mine: true },
+				{ card: 'example-card-1', token: '✨', count: 1, mine: false }
+			],
+			tags: [
+				{ tag: 'Made by Thingtime', attribution: true },
+				{ tag: 'input', attribution: false }
+			],
+			saved: false,
+			versionOpen: true
+		},
+		{
+			id: 'example-card-2',
+			title: 'Pricing card',
+			href: '/components/pricing-card',
+			docsHref: '/components/pricing-card/docs',
+			library: 'shadcn/ui',
+			origin: '🌱 Community',
+			category: 'marketing',
+			version: 0,
+			versions: 1,
+			author: 'Ada',
+			authorDetail: 'guest',
+			time: '5m',
+			description: '',
+			designs: { visible: false, count: 1, items: [] },
+			reactions: [],
+			tags: [],
+			saved: true,
+			versionOpen: false
+		}
+	],
+	empty: { visible: true, all: true, mine: false, library: false },
+	more: { visible: true },
+	has: Object.fromEntries(COMPONENTS_PAGE_PARTS.map((part) => [part, true])) as Record<ComponentsPagePart, boolean>
+}) as ShellComponentsPageScope;
+
 // The Lopu page's chat mode (/lopu, /lopu/:chatId; Lopu/LopuPage.tsx). Only its
 // page host fills it; voice mode stays native. The conversations list and the
 // chat (thread, composer, pickers) are slots. `shell.lopu` is the navbar's button.
@@ -535,17 +942,42 @@ export type ShellSettingsScope = {
 	line: Record<string, boolean>;
 	// The short line under a section's description (the account's name, "Email 2FA off"…).
 	summary: Record<string, string>;
+	// A section's title where it changes with the device ("This Mac", "This device").
+	title: Record<string, string>;
+	// A rows section's rows (Settings/settingsRows.ts), by section id.
+	rows: Record<string, ShellSettingsRow[]>;
 };
 
 const SETTINGS_ITEMS = Object.values(SETTINGS_PAGE_ITEMS).flat();
 const settingsFlags = (value: boolean): Record<string, boolean> => Object.fromEntries(SETTINGS_ITEMS.map((item) => [item.id, value]));
 const settingsSummaries = Object.fromEntries(SETTINGS_ITEMS.flatMap((item) => ('summary' in item && item.summary ? [[item.id, '']] : [])));
+const settingsTitles = Object.fromEntries(SETTINGS_ITEMS.flatMap((item) => ('title' in item && item.title ? [[item.id, item.eyebrow]] : [])));
+const settingsRows = (rows: (id: string) => ShellSettingsRow[]) => Object.fromEntries(SETTINGS_ITEMS.filter(hasSettingRows).map((item) => [item.id, rows(item.id)]));
+// One of each kind of row, so every block is there to select.
+const exampleSettingRows = (section: string) =>
+	settingRowFields(
+		section,
+		settingRowsLayout(section) === 'dense'
+			? [
+					{ id: 'heading', label: 'A list of switches', hint: 'What they change.' },
+					{ id: 'on', label: '✨ A switch that is on', switch: { checked: true, onChange: () => undefined } },
+					{ id: 'under', label: '↳ One under it', level: 1, switch: { checked: false, onChange: () => undefined } }
+				]
+			: [
+					{ id: 'on', label: 'A switch that is on', hint: 'What it changes.', switch: { checked: true, onChange: () => undefined } },
+					{ id: 'off', label: 'A switch that is off and unavailable', switch: { checked: false, disabled: true, onChange: () => undefined } },
+					{ id: 'choice', label: 'A choice', hint: 'Its control stays native.', control: null },
+					{ id: 'status', node: null }
+				]
+	);
 
 export const DEFAULT_SHELL_SETTINGS: ShellSettingsScope = Object.freeze({
 	tabs: [],
 	has: { ...settingsFlags(false), signIn: false, adminOnly: false },
 	line: settingsFlags(false),
-	summary: settingsSummaries
+	summary: settingsSummaries,
+	title: settingsTitles,
+	rows: settingsRows(() => [])
 }) as ShellSettingsScope;
 
 const allSettingsShown = settingsFlags(true);
@@ -556,7 +988,9 @@ export const EXAMPLE_SHELL_SETTINGS: ShellSettingsScope = Object.freeze({
 	tabs: SETTINGS_TABS.map(({ id, label }) => ({ id, label, href: settingsTabHref(id) })),
 	has: { ...allSettingsShown, signIn: true, adminOnly: true },
 	line: Object.assign({}, ...SETTINGS_TABS.map(({ id }) => settingsHairlines(id, allSettingsShown))),
-	summary: { ...settingsSummaries, account: 'Ada Lovelace', privacy: 'Email hidden · Your name shows on your views', appearance: 'Thingtime', security: 'Email 2FA off' }
+	summary: { ...Object.fromEntries(Object.keys(settingsSummaries).map((id) => [id, 'Its short summary'])), account: 'Ada Lovelace', privacy: 'Email hidden · Your name shows on your views', appearance: 'Thingtime', security: 'Email 2FA off' },
+	title: settingsTitles,
+	rows: settingsRows(exampleSettingRows)
 }) as ShellSettingsScope;
 
 export type ShellScope = {
@@ -576,6 +1010,8 @@ export type ShellScope = {
 	messages: ShellMessagesScope;
 	notificationsPage: ShellNotificationsPageScope;
 	searchPage: ShellSearchPageScope;
+	schemasPage: ShellSchemasPageScope;
+	componentsPage: ShellComponentsPageScope;
 	lopuPage: ShellLopuPageScope;
 	settings: ShellSettingsScope;
 	// busy: one of Lopu's turns is still running (the classic button's activity badge).
@@ -604,6 +1040,8 @@ export const DEFAULT_SHELL_SCOPE: ShellScope = Object.freeze({
 	messages: DEFAULT_SHELL_MESSAGES,
 	notificationsPage: DEFAULT_SHELL_NOTIFICATIONS_PAGE,
 	searchPage: DEFAULT_SHELL_SEARCH_PAGE,
+	schemasPage: DEFAULT_SHELL_SCHEMAS_PAGE,
+	componentsPage: DEFAULT_SHELL_COMPONENTS_PAGE,
 	lopuPage: DEFAULT_SHELL_LOPU_PAGE,
 	settings: DEFAULT_SHELL_SETTINGS,
 	lopu: { open: false, available: false, busy: false },
@@ -685,6 +1123,8 @@ export const buildShellScope = (inputs: ShellScopeInputs): ShellScope => {
 		messages: DEFAULT_SHELL_MESSAGES,
 		notificationsPage: DEFAULT_SHELL_NOTIFICATIONS_PAGE,
 		searchPage: DEFAULT_SHELL_SEARCH_PAGE,
+		schemasPage: DEFAULT_SHELL_SCHEMAS_PAGE,
+		componentsPage: DEFAULT_SHELL_COMPONENTS_PAGE,
 		lopuPage: DEFAULT_SHELL_LOPU_PAGE,
 		settings: DEFAULT_SHELL_SETTINGS,
 		// The classic badge sits on the Lopu button, which does not draw where Lopu is unavailable.

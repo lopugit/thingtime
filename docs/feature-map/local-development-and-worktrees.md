@@ -57,7 +57,9 @@ npm run web-pms                     # start/restart the PM2-managed dev stack
 tracked `.githooks/post-checkout` the first time a linked worktree is checked
 out without `remix/node_modules/.pnpm`; `ensure-dependencies.js` holds an
 install lock, so a bootstrap still running in the background and your own
-`npm run worktree-setup` never write `node_modules` at once. It copies the
+`npm run worktree-setup` never write `node_modules` at once. It also checks
+that every pnpm patch (`patchedDependencies` in `remix/pnpm-workspace.yaml`)
+is applied in the installed copy and forces one relink when it is not. It copies the
 `.env*` entries of `.worktreeinclude` and writes two `.claude/launch.json`
 entries: `thingtime-web-<port>` attaches to the PM2 stack, `…-foreground`
 owns a fresh stack (only while PM2's is stopped — same ports). Ports come from
@@ -170,6 +172,20 @@ requests accept only a literal loopback HTTP origin and same-origin uploads.
 Keep dedicated test credentials in place. Backend/browser network isolation is
 optional and is not required for AI-agent work.
 
+
+## Local workflow steps and Lopu chat
+
+Lopu replies run as workflow steps (`app/api/utils/lopu/continuationSteps.server.ts`,
+`runLopuPart`). In dev, `workflow/nitro` builds `remix/node_modules/.nitro/workflow/steps.mjs`
+and loads it with Node's native ESM loader. Local step state is kept in
+`remix/.workflow-data/`. Every external import in that bundle must therefore
+load in plain Node. `remix/patches/@workflow__builders@4.1.6.patch`
+(vercel/workflow#3157, #4442) inlines JSON so attribute-less and named JSON
+imports work. Run `test:dependencies` (`scripts/workflow-step-bundle.test.mjs`)
+when you change workflow versions, add JSON imports to step code or touch the
+patch. For a live reply without model credits, use `LOPU_CHAT_PROVIDER=test`
+and a local admin account. Grant it local test credits through
+`POST /api/v1/admin/lopu/credits`.
 
 ## Commander native background indexing
 

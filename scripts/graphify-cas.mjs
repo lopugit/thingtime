@@ -25,7 +25,7 @@ import {
   writeFileSync,
 } from "node:fs"
 import { mkdtempSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { availableParallelism, tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { execFileSync, spawnSync } from "node:child_process"
@@ -729,6 +729,34 @@ function extractSemanticScope(root, args) {
   return { graphifyArgs, files: strict ? [...new Set(files)] : null }
 }
 
+// Checkout and commit hooks start a rebuild in every new worktree, and Graphify
+// otherwise spawns one AST worker per core. Several agents creating worktrees
+// at once then saturate the machine and make the desktop lag. Cap the workers
+// and run at low priority; GRAPHIFY_MAX_WORKERS and GRAPHIFY_PRIORITY=normal
+// override either default.
+export function graphifyResourceEnv(env, cpus = availableParallelism()) {
+  if (env.GRAPHIFY_MAX_WORKERS) return {}
+  return { GRAPHIFY_MAX_WORKERS: String(Math.max(1, Math.floor(cpus / 4))) }
+}
+
+export function lowPriorityCommand(
+  command,
+  args,
+  env,
+  platform = process.platform,
+  exists = existsSync,
+) {
+  if (env.GRAPHIFY_PRIORITY === "normal") return [command, args]
+  // Utility QoS lowers CPU and I/O priority so WindowServer and apps win.
+  if (platform === "darwin" && exists("/usr/sbin/taskpolicy")) {
+    return ["/usr/sbin/taskpolicy", ["-c", "utility", command, ...args]]
+  }
+  if (platform === "linux" && exists("/usr/bin/nice")) {
+    return ["/usr/bin/nice", ["-n", "10", command, ...args]]
+  }
+  return [command, args]
+}
+
 function invokeGraphify(root, outputPath, args, semanticFiles = null) {
   const env = {
     ...process.env,
@@ -749,6 +777,8 @@ function invokeGraphify(root, outputPath, args, semanticFiles = null) {
     // Graphify otherwise re-execs as its stock module, losing the adapter.
     env.PYTHONHASHSEED ??= "0"
   }
+  Object.assign(env, graphifyResourceEnv(env))
+  ;[command, commandArgs] = lowPriorityCommand(command, commandArgs, env)
   const result = spawnSync(command, commandArgs, {
     cwd: root,
     env,
