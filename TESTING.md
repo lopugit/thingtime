@@ -19507,3 +19507,8 @@ the direct Thing and both post embeds anonymously. Make one post private and
 confirm public access remains. Make both private and confirm anonymous access
 ends. Publish one again, then detach or delete it and verify access ends again.
 Repeat with another author's private Thing and confirm it never becomes public.
+- Include active `staging` and its branch-bound domain. Check that the selected
+  capability manifest reports each actual deployment origin. Production must
+  retain every cron schedule in `vercel.json` and Sydney function placement;
+  Preview/custom targets must have no production schedules. Root config alone
+  is insufficient for prebuilt metadata: inspect Vercel's accepted fields.
