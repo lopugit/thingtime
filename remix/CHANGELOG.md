@@ -363,6 +363,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   `test:agent-docs:built` cover it. A hidden route chunk in headless Chromium
   still reloads once through the stale-chunk guard and stops.
   [PR #1713 notes](../PRs/1713-claude-static-asset-404--answer-a-missing-script-or-build-asset-with-a-404-not-the-page-shell.md)
+- 2026-12-19: **The desktop app no longer throws "Unexpected token '<'" on
+  every page load.** The `analytics` region skips Vercel Analytics in the
+  desktop app: Vercel serves `/_vercel/insights/script.js` only to its own
+  deployments, and the desktop app's local server answered it with the HTML
+  shell. The web app still loads Vercel Analytics.
+  [PR #1712 notes](../PRs/1712-claude-desktop-vercel-analytics--skip-vercel-analytics-in-the-desktop-app.md) **Claude (AI)**
 - 2026-12-18: **A fresh deep-link load stays on its section.** Opening a link
   such as `/settings#lopu-credits` in a tab that had shown another page
   scrolled to the section and then jumped back to the top a second later,

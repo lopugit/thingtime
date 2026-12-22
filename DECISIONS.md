@@ -148,6 +148,17 @@ These patterns show up again and again — default to them when unsure:
   added to `STATIC_FOLDERS` only falls back to the old behaviour, and a test
   fails until it is listed.
 
+**No Vercel Analytics in the desktop app (2026-12-19)**
+- **The desktop app skips the Vercel Analytics script instead of the local
+  server learning a fake `/_vercel/insights` route.** Vercel serves that
+  script and its beacon only to its own deployments. The desktop app serves
+  the same web build from a local server, which answered the script with the
+  HTML shell, so every full load threw "Unexpected token '<'" and no visit was
+  counted anyway. Gating the `analytics` region on the existing desktop flag
+  (`useElectronDesktop`) removes the error and sends nothing from the desktop
+  app; web analytics are unchanged. Desktop usage analytics, if wanted, would
+  be a separate choice.
+
 **The app layout is a Builder page (2026-12-18)**
 - **The root draws one Builder page, the Thingtime app; native and Builder
   parts are both blocks of it.** Owner: "Instead of having a layout file with
