@@ -388,6 +388,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   and **Load more** firing together fetch the next page once (new shared
   `claimNextPage`). 0 of 40 loads fetch page two on open.
   [PR #1748 notes](../PRs/1748-claude-components-shared-sentinel--use-the-shared-sentinel-check-on-the-components-page-and-fetch-each-page-once.md) **Claude (AI)**
+- 2026-12-18: **"Same on all my devices" is now on by default.** The owner
+  decided that preferences sync across devices by default, as drawer layouts
+  do. The interface style (native or Builder Thingtime, and the Builder
+  navbar) now follows the account on every device unless that device turns
+  the switch off, which keeps its own style. Each pick is stamped, and the
+  choice picked most recently wins. An account with no saved style yet takes
+  it from the first device that loads, except that a device that never picked
+  a style never overwrites one that did. **Claude (AI)**
 - 2026-12-18: **A fresh deep-link load stays on its section.** Opening a link
   such as `/settings#lopu-credits` in a tab that had shown another page
   scrolled to the section and then jumped back to the top a second later,
