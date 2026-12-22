@@ -52,6 +52,17 @@ test('token-family management uses the same scoped owner gateway without borrowi
     assert.equal((await handler({ request: request('POST', { id: 'private', family, operation: 'add', entries: ['tt:token/x'] }) })).status, 400);
   }
 });
+test('run-family management needs the full account session', async () => {
+  const body = { id: 'action', family: 'run', operation: 'add', entries: ['tt:user/bob'], expectedAclRevision: null };
+  const { handler, calls } = make();
+  const response = await handler({ request: request('POST', body) });
+  assert.equal(response.status, 200); assert.equal(calls[1][3].family, 'run');
+  assert.deepEqual(Object.keys(await response.json()).sort(), ['aclEntryCount', 'aclRevision', 'family', 'id', 'ok']);
+  const token = make({ kind: 'pat', user, pat: {} });
+  assert.equal((await token.handler({ request: request('POST', body) })).status, 403);
+  assert.equal((await token.handler({ request: new Request('https://thingtime.test/api/v1/things/acl?id=action&family=run') })).status, 403);
+  assert.equal(token.calls.every(call => !Array.isArray(call)), true, 'a token never reaches run grants');
+});
 test('app aliases, cross-origin mutations and unsupported methods never dispatch', async () => {
   for (const actor of [{ kind: 'app' }, { kind: 'pat', user, cors: {} }]) {
     const { handler, calls } = make(actor); assert.equal((await handler({ request: request() })).status, 403); assert.equal(calls.length, 1);

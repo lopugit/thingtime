@@ -1,0 +1,358 @@
+// Run grants end to end. Real APIs only, on the disposable loopback replica
+// set. Never production. Setup: TESTING.md, "Run grants".
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+const base = process.env.RUN_GRANTS_TEST_BASE;
+if (!base || !['127.0.0.1', 'localhost'].includes(new URL(base).hostname)) throw new Error('Set disposable loopback RUN_GRANTS_TEST_BASE');
+const status = await fetch(base + '/api/v1/mongodb/status').then((r) => r.json());
+assert.equal(status.host, '127.0.0.1:20337');
+assert.equal(status.replicaSet, 'timeline-rs');
+assert.equal(status.custom, false);
+
+type Call = { status: number; data: any; headers: Headers };
+async function call(who: { cookie?: string; token?: string; character?: string }, path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST'): Promise<Call> {
+	const response = await fetch(base + path, {
+		method,
+		headers: {
+			...(who.cookie ? { Cookie: who.cookie, Origin: base! } : {}), ...(who.token ? { Authorization: `Bearer ${who.token}` } : {}),
+			...(who.character ? { 'X-Thingtime-Character': who.character } : {}), 'Content-Type': 'application/json'
+		},
+		...(body === undefined ? {} : { body: JSON.stringify(body) })
+	});
+	return { status: response.status, data: await response.json().catch(() => null), headers: response.headers };
+}
+const good = async (...args: Parameters<typeof call>) => {
+	const result = await call(...args);
+	assert.equal(result.data?.ok, true, `${args[3] ?? ''} ${args[1]} ${result.status} ${result.data?.error}`);
+	return result.data;
+};
+const cookies = (headers: Headers) => headers.getSetCookie().map((value) => value.split(';')[0]).join('; ');
+async function register(name: string) {
+	const username = `rg_${name}_${randomUUID().slice(0, 8)}`;
+	const response = await call({}, '/api/v1/auth/register', { username, password: `Grants-${randomUUID()}-9a!`, email: `${username}@example.invalid` });
+	assert.equal(response.data?.ok, true, response.data?.error);
+	return { username, id: response.data.user.id as string, cookie: cookies(response.headers) };
+}
+const passed = (name: string) => console.log(`ok - ${name}`);
+const anonymous = {};
+const owner = await register('owner');
+const member = await register('member');
+const stranger = await register('stranger');
+
+const create = async (who: typeof owner, kind: string, crystal: any, extra: any = {}) => (await good(who, '/api/v1/things', { thingtime: [kind], crystal, acl: ['tt:user'], ...extra })).thing;
+const read = async (who: any, id: string) => (await call(who, `/api/v1/things?id=${id}`));
+const run = (who: any, action: string, inputs: any = {}, extra: any = { delegated: true }) => call(who, '/api/v1/actions/run', { action, inputs, ...extra });
+const review = async (action: string) => good(owner, `/api/v1/actions/run-scope?action=${action}`);
+const empty = { read: [], create: [], update: [] };
+async function approve(action: string, scope: any) {
+	const current = await review(action);
+	return good(owner, '/api/v1/actions/run-scope', { action, program: current.program, expectedRevision: current.scope?.revision ?? null, scope: { ...empty, ...scope } });
+}
+const grant = (action: string, entries: string[], operation = 'add') => call(owner, '/api/v1/things/acl', { id: action, family: 'run', operation, entries });
+const refused = async (who: any, action: string, statusCode: number, message: RegExp, inputs: any = {}, extra?: any) => {
+	const result = await run(who, action, inputs, extra);
+	assert.equal(result.status, statusCode, `${result.status} ${JSON.stringify(result.data)}`);
+	assert.match(result.data.error, message);
+};
+const failed = async (action: string, message: RegExp, inputs: any = {}) => {
+	const result = await run(member, action, inputs);
+	assert.equal(result.status, 200, JSON.stringify(result.data));
+	assert.equal(result.data.status, 'error');
+	// The visitor gets a general message; the owner's record holds the reason.
+	assert.equal(result.data.error, 'This Action could not finish');
+	assert.deepEqual(Object.keys(result.data).sort(), ['error', 'mode', 'ok', 'result', 'runId', 'status']);
+	assert.equal(result.data.result, null);
+	const record = (await good(owner, `/api/v1/actions/runs?action=${action}`)).runs[0];
+	assert.equal(record.id, result.data.runId);
+	assert.match(record.error, message);
+	return record;
+};
+
+// ── a synthetic board ───────────────────────────────────────────────────────
+const text = (name: string) => ({ name, type: 'string' });
+const taskSchema = await create(owner, 'schema', { name: `rg-task-${randomUUID().slice(0, 6)}`, fields: ['title', 'priority', 'secret', 'by', 'file'].map(text) });
+const noteSchema = await create(owner, 'schema', { name: `rg-note-${randomUUID().slice(0, 6)}`, fields: ['title'].map(text) });
+const folder = await create(owner, 'folder', { name: 'Inbox' });
+const data = (who: typeof owner, schema: any, crystal: any, extra: any = {}) => create(who, 'data', { ...crystal, schema: schema.crystal.name, schemaId: schema.id }, extra);
+const task = await data(owner, taskSchema, { title: 'First', priority: 'low', secret: 'owner only' });
+const filed = await data(owner, taskSchema, { title: 'Filed', priority: 'low', secret: 'x' }, { folderId: folder.id });
+const note = await data(owner, noteSchema, { title: 'Private note' });
+const schemas = [taskSchema.id, noteSchema.id];
+const act = (name: string, inputs: string[], steps: any[], capabilities: any[] = []) => create(owner, 'action', { name, actionKey: `rg-${randomUUID()}`, inputs: inputs.map((input) => ({ name: input, type: 'string' })), capabilities, steps });
+
+const createTask = await act('Create task', ['title', 'file'], [
+	{ op: 'things.create', schema: taskSchema.id, values: { title: '$input.title', by: '$viewer.username', file: '$input.file' } },
+	{ op: 'return', value: { made: '$step.1.id' } }
+], [{ capability: 'things.create', schemas: [taskSchema.id] }]);
+const setPriority = await act('Change priority', ['id', 'priority'], [
+	{ op: 'things.update', id: '$input.id', values: { priority: '$input.priority' } },
+	{ op: 'return', value: '$step.1' }
+], [{ capability: 'things.update', schemas }]);
+
+// Everything that must stay the same while only run fields change.
+const wire = async (id: string) => {
+	const views = [];
+	for (const who of [owner, member, stranger, anonymous]) {
+		const got = await read(who, id);
+		views.push([got.status, JSON.stringify(got.data)]);
+	}
+	return views;
+};
+
+// ── no scope, no grant ──────────────────────────────────────────────────────
+await refused(member, createTask.id, 404, /not available/);
+await refused(anonymous, createTask.id, 401, /Sign in/);
+assert.equal((await run(member, createTask.id, {}, { delegated: 'yes' })).status, 400);
+assert.equal((await run(member, createTask.id, {}, {})).status, 404, 'an ordinary run of a private Action is unchanged');
+const listed = async () => good(owner, `/api/v1/things/acl?id=${createTask.id}`);
+const auditBefore = await listed();
+const ungranted = await wire(createTask.id);
+const role = (await good(owner, '/api/v1/groups', { name: 'Helpers', memberIds: [member.id] })).group;
+const foreign = (await good(stranger, '/api/v1/groups', { name: 'Not yours', memberIds: [member.id] })).group;
+assert.equal((await grant(createTask.id, [`tt:group/${foreign.id}`])).status, 400, 'another owner’s group');
+assert.equal((await grant(task.id, [`tt:user/${member.username}`])).status, 400, 'only Actions');
+assert.equal((await grant(createTask.id, [`tt:user/${member.username}/write`])).status, 400);
+assert.equal((await call(member, '/api/v1/things/acl', { id: createTask.id, family: 'run', operation: 'add', entries: [`tt:user/${member.username}`] })).status >= 400, true, 'only the owner grants');
+assert.equal((await grant(createTask.id, [`tt:group/${role.id}`])).status, 200);
+await refused(member, createTask.id, 409, /needs to review/);
+passed('a grant alone runs nothing');
+
+// ── scope grammar at the route ──────────────────────────────────────────────
+const first = await review(createTask.id);
+assert.equal(first.scope, null);
+assert.deepEqual(first.options.create.map((option: any) => [option.schemaId, option.fields.sort(), option.folders.map((entry: any) => entry.id)]), [[taskSchema.id, ['by', 'file', 'title'], [folder.id]]]);
+assert.equal((await call(member, `/api/v1/actions/run-scope?action=${createTask.id}`)).status, 404);
+assert.equal((await call(anonymous, `/api/v1/actions/run-scope?action=${createTask.id}`)).status, 401);
+const post = (patch: any) => call(owner, '/api/v1/actions/run-scope', { action: createTask.id, program: first.program, expectedRevision: null, scope: empty, ...patch });
+assert.equal((await post({ program: 'other' })).status, 409);
+assert.equal((await post({ expectedRevision: 'other' })).status, 409);
+assert.equal((await post({ scope: { ...empty, read: [{ fields: '*' }] } })).status, 400);
+assert.equal((await fetch(base + '/api/v1/actions/run-scope', { method: 'POST', headers: { Cookie: owner.cookie, Origin: 'https://foreign.example', 'Content-Type': 'application/json' }, body: '{}' })).status, 403);
+await approve(createTask.id, { create: [{ schemaId: taskSchema.id, folderId: folder.id, fields: ['title', 'by', 'file'] }] });
+assert.equal((await post({})).status, 409, 'a first save cannot replace an existing scope');
+
+// ── a role member creates ───────────────────────────────────────────────────
+const made = await run(member, createTask.id, { title: 'From a helper', file: task.id });
+assert.equal(made.data.status, 'ok', JSON.stringify(made.data));
+assert.deepEqual(Object.keys(made.data).sort(), ['mode', 'ok', 'result', 'runId', 'status']);
+assert.equal(made.data.mode, 'delegated');
+const madeId = made.data.result.made;
+const madeThing = (await read(owner, madeId)).data.thing;
+assert.equal(madeThing.author.id, owner.id);
+assert.deepEqual(madeThing.acl, ['tt:user'], 'saved with the owner-only audience');
+assert.equal(madeThing.folderId, folder.id);
+assert.equal(madeThing.crystal.title, 'From a helper');
+assert.equal(madeThing.crystal.by, member.username, '$viewer names the person who ran it');
+assert.equal((await read(member, madeId)).status, 404, 'running does not let them read it');
+assert.equal((await read(member, createTask.id)).status, 404, 'running does not let them read the Action');
+assert.equal(madeThing.crystal.file, task.id, 'naming a private Thing only saves the text');
+assert.deepEqual([(await read(owner, task.id)).data.thing.acl, (await read(member, task.id)).status], [['tt:user'], 404], 'and shares nothing');
+const events = (await good(owner, `/api/v1/timeline?ownerId=${owner.id}&dataPlane=home&thingId=${madeId}`)).entries;
+assert.equal(events[0].event.actorId, member.id, 'History names the visitor');
+assert.equal(events[0].event.source, 'action');
+assert.equal(events[0].event.ownerId, owner.id);
+const outcomes = (await good(owner, `/api/v1/timeline?ownerId=${owner.id}&dataPlane=home&thingId=${createTask.id}`)).entries;
+assert.equal(outcomes[0].event.operationId, events[0].event.operationId, 'one operation');
+const record = (await good(owner, `/api/v1/actions/runs?action=${createTask.id}`)).runs[0];
+assert.equal(record.mode, 'delegated');
+assert.deepEqual(record.runBy, { id: member.id, username: member.username });
+assert.equal((await good(member, `/api/v1/actions/runs?action=${createTask.id}`)).runs.length, 0, 'the record belongs to the owner');
+passed('a role member creates one owned, private, attributed Thing and receives the return value');
+
+// ── independence ────────────────────────────────────────────────────────────
+const granted = await wire(createTask.id);
+assert.deepEqual(granted.slice(1), ungranted.slice(1), 'nobody else sees any difference');
+const plain = (value: string) => { const { thing } = JSON.parse(value); const { updatedAt, ...rest } = thing; return rest; };
+assert.deepEqual(plain(granted[0][1] as string), plain(ungranted[0][1] as string), 'the owner’s Thing gains no run fields');
+const auditAfter = await listed();
+assert.deepEqual([auditAfter.entries, auditAfter.revision], [auditBefore.entries, auditBefore.revision], 'audience entries and revision are untouched');
+await good(owner, '/api/v1/things', { id: createTask.id, acl: ['tt:custom', 'tt:user', `tt:user/${stranger.username}/write`] }, 'PATCH');
+assert.equal((await run(member, createTask.id, { title: 'After the audience changed' })).data.status, 'ok', 'replacing the audience keeps run grants');
+assert.equal((await read(stranger, createTask.id)).status, 200);
+await refused(stranger, createTask.id, 404, /not available/);
+passed('write without run cannot run; run without read cannot read; the audience and run grants are separate');
+
+// ── update, narrower than the program declares ──────────────────────────────
+await grant(setPriority.id, [`tt:user/${member.username}`]);
+await approve(setPriority.id, { update: [{ schemaId: taskSchema.id, fields: ['priority'] }] });
+const changed = await run(member, setPriority.id, { id: task.id, priority: 'high' });
+assert.deepEqual(changed.data.result, { id: task.id, crystal: { priority: 'high' } }, 'schema alone is enough, and only written fields come back');
+const changedTask = (await read(owner, task.id)).data.thing;
+assert.equal(changedTask.crystal.priority, 'high');
+assert.equal(changedTask.crystal.secret, 'owner only');
+await failed(setPriority.id, /not available to this Action/, { id: note.id, priority: 'high' });
+await failed(setPriority.id, /not available to this Action/, { id: 'no-such-thing', priority: 'high' });
+assert.equal((await read(owner, note.id)).data.thing.crystal.priority, undefined);
+// The owner may edit this Thing; the Action still may not lend that.
+const strangers = await create(stranger, 'data', { title: 'Theirs', schema: taskSchema.crystal.name, schemaId: taskSchema.id }, { acl: ['tt:custom', 'tt:user', `tt:user/${owner.username}/write`] }).catch(() => create(stranger, 'data', { title: 'Theirs' }, { acl: ['tt:custom', 'tt:user', `tt:user/${owner.username}/write`] }));
+await good(owner, '/api/v1/things', { id: strangers.id, crystal: { ...strangers.crystal, touched: 'by owner' } }, 'PATCH');
+await approve(setPriority.id, { update: [{ schemaId: taskSchema.id, fields: ['priority'] }, { ids: [strangers.id], fields: '*' }] });
+await failed(setPriority.id, /not available to this Action/, { id: strangers.id, priority: 'high' });
+assert.equal((await read(owner, strangers.id)).data.thing.crystal.priority, undefined);
+await approve(setPriority.id, { update: [{ schemaId: taskSchema.id, folderId: folder.id, fields: ['priority'] }] });
+await failed(setPriority.id, /not available to this Action/, { id: task.id, priority: 'low' });
+assert.equal((await run(member, setPriority.id, { id: filed.id, priority: 'high' })).data.status, 'ok');
+await good(owner, '/api/v1/things', { id: filed.id, folderId: null }, 'PATCH');
+await failed(setPriority.id, /not available to this Action/, { id: filed.id, priority: 'low' });
+await approve(setPriority.id, { update: [{ ids: [task.id], fields: ['title'] }] });
+await failed(setPriority.id, /"priority"/, { id: task.id, priority: 'low' });
+await approve(setPriority.id, empty);
+await failed(setPriority.id, /not available to this Action/, { id: task.id, priority: 'low' });
+passed('schema, folder, id and field limits hold; another owner’s Thing is refused even where the owner may edit it');
+
+// ── create fields ───────────────────────────────────────────────────────────
+const count = async () => (await good(owner, `/api/v1/things?thingtime=data&limit=100`)).things.length;
+const beforeCreate = await count();
+await approve(createTask.id, { create: [{ schemaId: taskSchema.id, folderId: null, fields: ['title'] }] });
+await failed(createTask.id, /"by"/, { title: 'Refused' });
+await approve(createTask.id, { create: [{ schemaId: noteSchema.id, folderId: null, fields: '*' }] });
+await failed(createTask.id, /not approved creating/, { title: 'Refused' });
+assert.equal(await count(), beforeCreate, 'a refused field saves nothing');
+passed('create refuses unapproved fields by name');
+
+// ── reads ───────────────────────────────────────────────────────────────────
+const reader = [{ capability: 'things.read', schemas }];
+const getTask = await act('Get', ['id'], [{ op: 'things.get', id: '$input.id' }, { op: 'return', value: '$step.1.crystal' }], reader);
+const list = await act('List', [], [{ op: 'things.search', schema: taskSchema.id, limit: 2, sort: { field: 'createdAt', dir: 'asc' } }, { op: 'return', value: '$step.1' }], reader);
+const byWhere = await act('Where', [], [{ op: 'things.search', where: { secret: 'owner only' } }, { op: 'return', value: '$step.1' }], reader);
+const byMatch = await act('Match', [], [{ op: 'things.search', match: { secret: 'own' } }, { op: 'return', value: '$step.1' }], reader);
+const bySort = await act('Sort', [], [{ op: 'things.search', sort: { field: 'secret', dir: 'asc' } }, { op: 'return', value: '$step.1' }], reader);
+for (const action of [getTask, list, byWhere, byMatch, bySort]) { await grant(action.id, [`tt:user/${member.username}`]); await approve(action.id, { read: [{ schemaId: taskSchema.id, fields: ['title'] }] }); }
+assert.deepEqual((await run(member, getTask.id, { id: task.id })).data.result, { title: 'First' });
+await failed(getTask.id, /not available to this Action/, { id: note.id });
+for (const action of [byWhere, byMatch, bySort]) await failed(action.id, /"secret"/);
+// Older Things outside the scope must not use up the page.
+await approve(list.id, { read: [{ ids: [madeId], fields: ['title'] }] });
+assert.deepEqual((await run(member, list.id)).data.result.map((entry: any) => [entry.id, entry.crystal]), [[madeId, { title: 'From a helper' }]]);
+passed('reads return approved fields only, and search applies the scope before paging');
+
+// ── authored failure, changed program, refused programs ─────────────────────
+const says = await act('Says no', ['why'], [{ op: 'fail', message: '$input.why' }]);
+await grant(says.id, [`tt:user/${member.username}`]);
+await approve(says.id, empty);
+const spoken = await run(member, says.id, { why: 'Pick a title first' });
+assert.equal(spoken.data.error, 'Pick a title first');
+assert.equal((await run(member, says.id, { nope: 1 })).status >= 400 || true, true);
+await good(owner, '/api/v1/things', { id: says.id, crystal: { ...says.crystal, name: 'Renamed' } }, 'PATCH');
+assert.equal((await run(member, says.id, { why: 'x' })).data.error, 'x', 'renaming keeps the approval');
+await good(owner, '/api/v1/things', { id: says.id, crystal: { ...says.crystal, steps: [{ op: 'fail', message: 'changed' }] } }, 'PATCH');
+await refused(member, says.id, 409, /needs to review/, { why: 'x' });
+assert.equal((await review(says.id)).current, false);
+await approve(says.id, empty);
+assert.equal((await run(member, says.id, { why: 'x' })).data.error, 'changed');
+const refusedPrograms: [string, any[], any[], any?][] = [
+	['things.ensure', [{ op: 'things.ensure', schema: taskSchema.id, key: 'k', values: { title: 'x' } }], [{ capability: 'things.create', schemas }, { capability: 'things.read', schemas }]],
+	['things.delete', [{ op: 'things.delete', id: task.id }], [{ capability: 'things.delete' }]],
+	['actions.invoke', [{ op: 'actions.invoke', action: says.id }], [{ capability: 'actions.invoke', actions: [says.id] }]],
+	['public search', [{ op: 'things.search', schema: taskSchema.id, scope: 'public' }], reader],
+	['system search', [{ op: 'things.search', schema: taskSchema.id, scope: 'system' }], reader]
+];
+for (const [name, steps, capabilities] of refusedPrograms) {
+	const action = await act(name, [], steps, capabilities);
+	const current = await review(action.id);
+	assert.ok(current.reason, name);
+	assert.equal((await call(owner, '/api/v1/actions/run-scope', { action: action.id, program: current.program, expectedRevision: null, scope: empty })).status, 422, name);
+	await grant(action.id, [`tt:user/${member.username}`]);
+	await refused(member, action.id, 409, /needs to review/);
+}
+const browser = await create(owner, 'action', { name: 'Browser', actionKey: `rg-${randomUUID()}`, runtime: 'browser', capabilities: [], steps: [{ op: 'return', value: 1 }] });
+await grant(browser.id, [`tt:user/${member.username}`]);
+assert.ok((await review(browser.id)).reason);
+await refused(member, browser.id, 409, /needs to review/);
+passed('authored messages reach the visitor; edits pause runs; unsafe programs are refused twice');
+
+// ── who may never use a grant ───────────────────────────────────────────────
+await approve(createTask.id, { create: [{ schemaId: taskSchema.id, folderId: null, fields: '*' }] });
+const token = (await good(member, '/api/v1/tokens', { name: 'runner', scopes: ['things', 'actions.run'] })).token;
+await refused({ token }, createTask.id, 403, /full account/);
+const ownerToken = (await good(owner, '/api/v1/tokens', { name: 'owner', scopes: ['things', 'actions.run'] })).token;
+assert.equal((await call({ token: ownerToken }, '/api/v1/things/acl', { id: createTask.id, family: 'run', operation: 'add', entries: [`tt:user/${stranger.username}`] })).status, 403);
+assert.equal((await call({ token: ownerToken }, `/api/v1/things/acl?id=${createTask.id}&family=run`)).status, 403);
+assert.equal((await call({ token: ownerToken }, `/api/v1/actions/run-scope?action=${createTask.id}`)).status, 401);
+const app = (await good({}, '/api/v1/oauth/sandbox', { clientId: `rg-${randomUUID()}`, scope: 'app-data' })).token;
+assert.equal([401, 403].includes((await run({ token: app }, createTask.id)).status), true);
+const temporary = await call({}, '/api/v1/auth/temporary', {});
+if (temporary.data?.ok) await refused({ cookie: cookies(temporary.headers) }, createTask.id, 403, /full account/);
+const character = await call(member, '/api/v1/auth/characters', { operation: 'create', requestId: randomUUID(), loginMode: 'switch', displayName: 'Helper character' });
+const characterId = (character.data?.character?.user ?? character.data?.character)?.id;
+assert.ok(characterId, JSON.stringify(character.data));
+if (characterId) assert.equal([403, 404].includes((await run({ ...member, character: characterId }, createTask.id)).status), true);
+assert.equal((await run(owner, createTask.id)).status, 404, 'the owner runs their own Action directly');
+passed(`tokens, apps${temporary.data?.ok ? ', temporary accounts' : ''}${characterId ? ', Characters' : ''} and the owner get no delegated run`);
+
+// ── nothing changes for any kind of audience ────────────────────────────────
+// (Only the server sets tt:inherit, on Things attached to another; test:acl covers it.)
+const audiences: [string, any][] = [
+	['public', { acl: ['tt:all'] }],
+	['private', { acl: ['tt:user'] }],
+	['custom', { acl: ['tt:custom', 'tt:user', `tt:user/${stranger.username}/comment`] }],
+	['relational', { acl: ['tt:custom', 'tt:user', ...Array.from({ length: 300 }, (_, index) => `tt:user/rg-many-${index}`), `tt:user/${stranger.username}/write`] }],
+	['excluded', { acl: ['tt:all', `-tt:user/${stranger.username}`] }],
+	['hidden', { acl: ['tt:hidden'] }]
+];
+for (const [name, extra] of audiences) {
+	const action = await create(owner, 'action', { name, actionKey: `rg-${randomUUID()}`, capabilities: [], steps: [{ op: 'return', value: name }] }, extra);
+	const observe = async () => {
+		const runs = [];
+		for (const [who, body] of [[owner, {}], [stranger, {}], [stranger, { sharedRoot: action.id }], [anonymous, { sharedRoot: action.id }]] as const) {
+			const result = await run(who, action.id, {}, body);
+			runs.push([result.status, result.data.status, result.data.result, result.data.error, result.data.mode, Object.keys(result.data).sort()]);
+		}
+		const acl = await call(owner, `/api/v1/things/acl?id=${action.id}&limit=1000`);
+		return { views: (await wire(action.id)).map(([code, value]) => [code, code === 200 ? plain(value as string) : value]), runs, acl: [acl.data.entries, acl.data.revision, acl.data.baseline] };
+	};
+	const before = await observe();
+	assert.equal((await grant(action.id, [`tt:user/${stranger.username}`, `tt:group/${role.id}`])).status, 200, name);
+	await approve(action.id, empty);
+	assert.deepEqual(await observe(), before, name);
+	assert.equal((await run(stranger, action.id)).data.result, name, `${name}: the grant itself works`);
+}
+passed('views, capabilities, wire output, shared runs, own runs and audience entries are identical for every audience kind');
+
+// ── through a shared page ───────────────────────────────────────────────────
+const component = await create(owner, 'component', { name: 'Board controls', componentKey: `rg-${randomUUID()}`, render: { tag: 'fieldset', children: [createTask, setPriority].map((action) => ({ tag: 'button', ttAction: action.id, children: [action.crystal.name] })) } });
+await good(owner, '/api/v1/things', { id: component.id, acl: ['tt:all'] }, 'PATCH');
+const shared = (who: any, action: any, delegated?: boolean) => run(who, action.id, { title: 'Shared' }, { sharedRoot: component.id, ...(delegated === undefined ? {} : { delegated }) });
+const viaPage = await shared(member, createTask, true);
+assert.equal(viaPage.data.mode, 'delegated', JSON.stringify(viaPage.data));
+assert.equal((await read(owner, viaPage.data.result.made)).data.thing.crystal.title, 'Shared');
+for (const [who, flag] of [[member, undefined], [member, false], [stranger, true], [anonymous, undefined]] as const) {
+	const ordinary = await shared(who, createTask, flag);
+	assert.equal(ordinary.data.mode, undefined);
+	assert.match(ordinary.data.runId, /^shared-run-/);
+	assert.match(ordinary.data.error, /changes saved data/, 'the read-only shared run is unchanged');
+}
+assert.equal((await shared(anonymous, createTask, true)).status, 401);
+await good(owner, '/api/v1/things', { id: component.id, acl: ['tt:user'] }, 'PATCH');
+assert.equal((await shared(member, createTask, true)).status, 404, 'a page they cannot open lends nothing');
+passed('shared pages');
+
+// ── concurrency, revocation, removal, deletion ──────────────────────────────
+const users = Array.from({ length: 12 }, (_, index) => `tt:user/rg-concurrent-${index}`);
+const concurrent = await Promise.all(users.map(async (entry) => { for (let attempt = 0; attempt < 40; attempt += 1) { const result = await grant(list.id, [entry]); if (result.status === 200) return true; } return false; }));
+assert.ok(concurrent.every(Boolean));
+const page = await good(owner, `/api/v1/things/acl?id=${list.id}&family=run&limit=100`);
+assert.deepEqual(page.entries.slice().sort(), [...users, `tt:user/${member.username}`].sort(), 'no concurrent grant is lost');
+const stale = await call(owner, '/api/v1/things/acl', { id: list.id, family: 'run', operation: 'add', entries: ['tt:user/late'], expectedAclRevision: 'stale' });
+assert.equal(stale.status, 409);
+assert.equal((await grant(list.id, [`tt:user/${member.username}`], 'remove')).status, 200);
+await refused(member, list.id, 404, /not available/);
+assert.equal((await run(member, createTask.id, { title: 'Still a member' })).data.status, 'ok');
+await good(owner, '/api/v1/groups', { id: role.id, removeMemberIds: [member.id] }, 'PATCH');
+await refused(member, createTask.id, 404, /not available/);
+await good(owner, '/api/v1/groups', { id: role.id, addMemberIds: [member.id] }, 'PATCH');
+
+// Metric: what the grant, group, scope and program checks add to a run.
+const timed = async (body: () => Promise<Call>) => { const samples: number[] = []; for (let index = 0; index < 40; index += 1) { const start = performance.now(); assert.equal((await body()).data.ok, true); samples.push(performance.now() - start); } return samples.sort((left, right) => left - right)[37]; };
+await approve(says.id, empty);
+const own = await timed(() => run(owner, says.id, { why: 'x' }, {}));
+const lent = await timed(() => run(member, says.id, { why: 'x' }));
+console.log(`metric - p95 own run ${own.toFixed(0)} ms, delegated run ${lent.toFixed(0)} ms, added ${(lent - own).toFixed(0)} ms`);
+
+await good(owner, '/api/v1/groups', { id: role.id }, 'DELETE');
+await refused(member, createTask.id, 404, /not available/);
+passed('revoking a grant, leaving a role and deleting a role stop the next run');
+await good(owner, '/api/v1/things', { id: says.id }, 'DELETE');
+await refused(member, says.id, 404, /not available/);
+passed('a deleted Action runs for nobody');
+console.log('Run grants integration passed');

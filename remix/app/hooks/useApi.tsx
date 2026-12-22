@@ -1,3 +1,4 @@
+import type { RunScope } from '~/api/utils/actions/runScope';
 import { hasPostMediaStyling, POST_MEDIA_STYLE_REQUIREMENTS } from '~/schemas/attachmentPresentation';
 import { postThingReferences } from '~/components/Feed/postThingReferences';
 import { POST_FULL_WIDTH_REQUIREMENTS } from '~/components/Feed/postWidth';
@@ -1327,16 +1328,16 @@ export function useApi() {
     },
     things: {
       acl: {
-        list: useCallback(async (args: { id: string; cursor?: string; limit?: number }, options?: ThingRequestOptions) => {
-          await requireThingtimeCapability('api.things-acl', '1.0.0', options?.expectedApiOrigin);
+        list: useCallback(async (args: { id: string; family?: 'run'; cursor?: string; limit?: number }, options?: ThingRequestOptions) => {
+          await requireThingtimeCapability('api.things-acl', args.family ? '1.1.0' : '1.0.0', options?.expectedApiOrigin);
           return getJson(`/api/v1/things/acl${toQuery(args)}`, options);
         }, [getJson]),
-        add: useCallback(async (args: { id: string; entries: string[]; expectedAclRevision?: string | null }, options?: ThingRequestOptions) => {
-          await requireThingtimeCapability('api.things-acl', '1.0.0', options?.expectedApiOrigin);
+        add: useCallback(async (args: { id: string; family?: 'run'; entries: string[]; expectedAclRevision?: string | null }, options?: ThingRequestOptions) => {
+          await requireThingtimeCapability('api.things-acl', args.family ? '1.1.0' : '1.0.0', options?.expectedApiOrigin);
           return asyncFetcher.submit({ ...args, operation: 'add' }, { ...options, action: '/api/v1/things/acl', errorContext: 'add Thing access' });
         }, [asyncFetcher]),
-        remove: useCallback(async (args: { id: string; entries: string[]; expectedAclRevision?: string | null }, options?: ThingRequestOptions) => {
-          await requireThingtimeCapability('api.things-acl', '1.0.0', options?.expectedApiOrigin);
+        remove: useCallback(async (args: { id: string; family?: 'run'; entries: string[]; expectedAclRevision?: string | null }, options?: ThingRequestOptions) => {
+          await requireThingtimeCapability('api.things-acl', args.family ? '1.1.0' : '1.0.0', options?.expectedApiOrigin);
           return asyncFetcher.submit({ ...args, operation: 'remove' }, { ...options, action: '/api/v1/things/acl', errorContext: 'remove Thing access' });
         }, [asyncFetcher])
       },
@@ -2241,7 +2242,18 @@ export function useApi() {
         } : undefined));
       }, [asyncFetcher]),
       // your own run records — { action, limit }
-      runs: useCallback(async (args) => getJson(`/api/v1/actions/runs${toQuery(args)}`), [])
+      runs: useCallback(async (args) => getJson(`/api/v1/actions/runs${toQuery(args)}`), []),
+      // what other people's runs of your Action may touch
+      runScope: {
+        get: useCallback(async (args: { action: string }, options?: ThingRequestOptions) => {
+          await requireThingtimeCapability('api.actions-run-scope', '1.0.0', options?.expectedApiOrigin);
+          return getJson(`/api/v1/actions/run-scope${toQuery(args)}`, options);
+        }, [getJson]),
+        save: useCallback(async (args: { action: string; program: string; expectedRevision: string | null; scope: RunScope }, options?: ThingRequestOptions) => {
+          await requireThingtimeCapability('api.actions-run-scope', '1.0.0', options?.expectedApiOrigin);
+          return asyncFetcher.submit(args, { ...options, action: '/api/v1/actions/run-scope', errorContext: 'save run access' });
+        }, [asyncFetcher])
+      }
       // creation rides the unified path: things.create({ thingtime: ['action'], crystal })
     },
     waitlist: {

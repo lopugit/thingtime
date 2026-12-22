@@ -12,6 +12,17 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-23: **You can let other people run one of your Actions.** An Action
+  you own has a new **Who can run this** section, on its page and in the share
+  dialog. Tick people or groups, then tick exactly what their runs may read,
+  create and change; nothing is ticked for you. Their click runs the Action on
+  your Things, inside those limits, and your run history and Timeline name them.
+  It does not let them open or edit your Things. Editing the program pauses
+  their access until you save the ticks again. Existing audiences, tokens and
+  shared pages behave as before. APIs: `api.things-acl` 1.1.0 (`run` family),
+  `api.actions-run-scope` 1.0.0, `api.actions-run` 1.49.0 (`delegated`),
+  `api.actions-runs` 1.1.0 (`mode`, `runBy`). See
+  `docs/relational-access.md`. **Claude (AI)**
 - 2026-12-15: **The Thingtime Mac app now updates itself.** When it runs
   from `~/Applications/Thingtime.app`, it checks GitHub about a minute after
   launch and then every four hours for a newer release built from `main`. It

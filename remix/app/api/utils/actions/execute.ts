@@ -48,6 +48,7 @@ import {
 	type Viewer
 } from '../things/things';
 import { emitSystemNotification } from '../notifications/notifications';
+import { RUN_REVIEW_NEEDED, actionProgramHash } from './runScope';
 import { bindPacks } from './packs/index';
 import type { SharedComposition } from './sharedComposition';
 import { sharedOperationAllowed } from './sharedCompositionCore';
@@ -100,15 +101,27 @@ export type ActionRunTraceEntry = {
 // Trusted server-side policy only. No HTTP request can supply these hooks.
 export type ActionOperationPolicy = {
   step: (operation: string) => Promise<void>;
-  create: (schemaId: string, values: Record<string, unknown>, step: string) => Promise<{ acl: string[]; shareId?: string; crystal?: Record<string, unknown> }>;
-  access: (id: string, operation: 'read' | 'update') => Promise<void>;
-  update: (id: string, values: Record<string, unknown>) => Promise<void>;
-  search: (schema: unknown, scope: unknown) => Promise<void>;
+  create: (schemaId: string, values: Record<string, unknown>, step: string) => Promise<{ acl: string[]; shareId?: string; crystal?: Record<string, unknown>; folderId?: string | null }>;
+  access: (id: string, operation: 'read' | 'update' | 'delete') => Promise<void>;
+  /** A returned revision becomes the write's precondition. */
+  update: (id: string, values: Record<string, unknown>, current: ActionTarget) => Promise<{ expectedUpdatedAt: string } | void>;
+  /** Returned clauses join the query before sort, skip and limit. `fields` are the crystal fields it filters or sorts by. */
+  search: (schema: unknown, scope: unknown, fields: string[]) => Promise<Record<string, unknown>[] | void>;
+  /** Cuts a target to what the program may read, before any later step sees it. */
+  project?: (target: ActionTarget, written?: Record<string, unknown>) => Record<string, unknown>;
 };
+export type ActionTarget = { id: string; crystal: unknown; folderId?: string | null; updatedAt?: string };
+
+/** One run with the owner's authority, requested by another person
+ * (delegatedRun.ts). Data operations belong to the owner; `visitor` is only
+ * named: in `$viewer`, in History and on the owner's run record. */
+export type DelegatedRunContext = { actionId: string; program: string; visitor: { id: string; username: string | null } };
 
 type ActionBudget = {
 	operationPolicy?: ActionOperationPolicy;
 	assertAuthorized?: () => Promise<void>;
+	// who `$viewer` names when it is not the account the data operations use
+	actor?: DelegatedRunContext['visitor'];
 	usedLookup?: boolean;
 	deadline: number;
 	// null = unlimited: the check is skipped and nothing is counted down.
@@ -159,11 +172,15 @@ export type RunActionResult =
 			depthUsed: number;
 			childActionsUsed: number;
 			trace: ActionRunTraceEntry[];
+			// delegated runs only: the error text comes from the program's own fail step
+			authoredFailure?: true;
 	  };
 
 // Thrown inside step execution and converted into an error run record — never
 // escapes runAction.
 class ActionRunError extends Error {}
+// Text the Action's author wrote for the person running it.
+class AuthoredActionFailure extends ActionRunError {}
 
 const guardMessage = (error: WorkGuardError): string =>
 	error.reason === 'time'
@@ -372,7 +389,7 @@ type ResolvedSchema = { id: string; name: string };
 // A step's schema ref is a schema thing shareId or its crystal.name. Data
 // things created by the executor are stamped exactly the way the schema form
 // publishes them (crystal.schema = name, crystal.schemaId = shareId).
-const resolveSchemaRef = async (viewer: Viewer, ref: string): Promise<ResolvedSchema> => {
+export const resolveSchemaRef = async (viewer: Viewer, ref: string): Promise<ResolvedSchema> => {
 	const byId = await getThing(viewer, ref);
 	if (byId.ok !== false && byId.thing && Array.isArray(byId.thing.thingtime) && byId.thing.thingtime.includes('schema')) {
 		const crystal = (byId.thing.crystal || {}) as Record<string, unknown>;
@@ -482,7 +499,7 @@ const executeProgram = async (
 		const scope: StepScope = {
 			inputs,
 			steps: [],
-			viewer: { id: viewer!.id, username: viewer!.username ?? null },
+			viewer: budget.actor ?? { id: viewer!.id, username: viewer!.username ?? null },
 			expressions: {
 				resolve: (value, lambda) => resolveValue(value, scope, lambda),
 				budget: budget.expressionNodes,
@@ -570,7 +587,8 @@ const executeProgram = async (
 				scope.steps[index] = resolveValue(step.value, scope) ?? null;
 			} else if (step.op === 'fail') {
 				const message = resolveValue(step.message, scope);
-				runError(typeof message === 'string' && message.trim() ? message.slice(0, MAX_ACTION_RUN_ERROR_CHARS) : `Step ${label} refused the run`);
+				if (typeof message === 'string' && message.trim()) throw new AuthoredActionFailure(message.slice(0, MAX_ACTION_RUN_ERROR_CHARS));
+				runError(`Step ${label} refused the run`);
 			} else if (step.op === 'things.ensure') {
 				if (budget.operationPolicy) runError(`Step ${label} cannot ensure Things in a restricted Action run`);
 				const schema = await resolveSchemaRef(viewer, String(step.schema));
@@ -658,6 +676,7 @@ const executeProgram = async (
 						// effect), never an implicit default.
 						acl: policyCreate?.acl ?? [ACL_OWNER],
 						...(policyCreate?.shareId ? { shareId: policyCreate.shareId } : {}),
+						...(policyCreate?.folderId ? { folderId: policyCreate.folderId } : {}),
 						// scope/provenance stamps spread LAST so no resolved value
 						// can clobber them (SchemaThingForm posture)
 						crystal: { ...(values as Record<string, unknown>), ...policyCreate?.crystal, schema: schema.name, schemaId: schema.id }
@@ -679,6 +698,7 @@ const executeProgram = async (
 					: await getThing(viewer, String(id));
 				if (got.ok === false) runError(`Step ${label} get failed: ${got.error}`);
 				const thing = (got as { ok: true; thing: { id: string; thingtime: string[]; crystal: unknown; author?: { id?: string } | null; folderId?: string | null } }).thing;
+				const crystal = budget.operationPolicy?.project ? budget.operationPolicy.project(thing) : thing.crystal;
 				if (!isDataThing(thing.thingtime)) {
 					runError(`Step ${label} read "${thing.id}" is not a data thing — actions read and write Data Things only`);
 				}
@@ -693,9 +713,13 @@ const executeProgram = async (
 					}
 				}
 				target = thing.id;
-				scope.steps[index] = { id: thing.id, thingtime: thing.thingtime, crystal: thing.crystal, ...(step.ownedFolderId !== undefined ? { ownedFolderVerified: true } : {}) };
+				scope.steps[index] = { id: thing.id, thingtime: thing.thingtime, crystal, ...(step.ownedFolderId !== undefined ? { ownedFolderVerified: true } : {}) };
 			} else if (step.op === 'things.search') {
-				await budget.operationPolicy?.search(step.schema, step.scope);
+				const policyClauses = await budget.operationPolicy?.search(step.schema, step.scope, [
+					...Object.keys((step.where as Record<string, unknown>) || {}),
+					...Object.keys((step.match as Record<string, unknown>) || {}),
+					...(step.sort && !['createdAt', 'updatedAt'].includes((step.sort as { field: string }).field) ? [(step.sort as { field: string }).field] : [])
+				]);
 				// Scope 'own' (default) = YOUR OWN data things; 'public' = tt:all
 				// data things of ONE schema from ANYONE; 'system' = tt:all data
 				// things of ONE schema that the SEED owns (the sanitizer requires
@@ -716,7 +740,7 @@ const executeProgram = async (
 				const offset = typeof step.offset === 'number' ? step.offset : 0;
 				if (exceedsLimit(budget.tier.actionSearchOffset, offset)) runError(`Step ${label} offset exceeds the ${budget.tier.actionSearchOffset}-result limit`);
 				const scopeKind = step.scope === 'public' || step.scope === 'system' ? step.scope : 'own';
-				const clauses: Record<string, unknown>[] = [];
+				const clauses: Record<string, unknown>[] = [...(policyClauses || [])];
 				if (typeof step.schema === 'string') {
 					// Resolve the schema through this program's freshly authorized
 					// stored edge, without changing the search's account/ACL scope.
@@ -774,16 +798,16 @@ const executeProgram = async (
 					const permissions = await Promise.all(docs.map((doc: any) => canViewInherited(doc, null)));
 					docs = docs.filter((_doc: any, index: number) => permissions[index]);
 				}
-				if (budget.operationPolicy) for (const doc of docs) await budget.operationPolicy.access(String(doc.shareId), 'read');
+				if (budget.operationPolicy && !policyClauses) for (const doc of docs) await budget.operationPolicy.access(String(doc.shareId), 'read');
 				note = `${docs.length} match${docs.length === 1 ? '' : 'es'}${scopeKind === 'own' ? '' : ` (${scopeKind})`}`;
-				scope.steps[index] = docs.map((doc: any) => ({ id: doc.shareId, crystal: doc.crystal || {}, createdAt: doc.createdAt, ownerId: doc.ownerId }));
+				scope.steps[index] = docs.map((doc: any) => ({ id: doc.shareId, crystal: budget.operationPolicy?.project ? budget.operationPolicy.project({ id: doc.shareId, crystal: doc.crystal, folderId: doc.folderId }) : doc.crystal || {}, createdAt: doc.createdAt, ownerId: doc.ownerId }));
 			} else if (step.op === 'things.update') {
 				const id = resolveValue(step.id, scope);
 				if (typeof id !== 'string' || !id.trim()) runError(`Step ${label} id resolved to a non-string`);
 				await budget.operationPolicy?.access(String(id), 'update');
 				const current = await getThing(viewer, String(id));
 				if (current.ok === false) runError(`Step ${label} update target unreadable: ${current.error}`);
-				const currentThing = (current as { ok: true; thing: { id: string; thingtime?: string[]; crystal: unknown } }).thing;
+				const currentThing = (current as { ok: true; thing: { id: string; thingtime?: string[]; crystal: unknown; folderId?: string | null; updatedAt?: string } }).thing;
 				if (!isDataThing(currentThing.thingtime)) {
 					runError(`Step ${label} update target "${currentThing.id}" is not a data thing — actions read and write Data Things only`);
 				}
@@ -807,22 +831,22 @@ const executeProgram = async (
 				// `$step.2.crystal` read, or a returned `$step.2`, would silently
 				// carry (or lose) schema/schemaId. Spreading keeps the stamp local
 				// to this update, exactly like the things.create path above.
-				await budget.operationPolicy?.update(String(id), values as Record<string, unknown>);
+				const precondition = await budget.operationPolicy?.update(String(id), values as Record<string, unknown>, currentThing);
 				const patch: Record<string, unknown> = { ...(values as Record<string, unknown>) };
 				const currentCrystal = (currentThing.crystal || {}) as Record<string, unknown>;
 				if (typeof currentCrystal.schema === 'string') patch.schema = currentCrystal.schema;
 				else delete patch.schema;
 				if (typeof currentCrystal.schemaId === 'string') patch.schemaId = currentCrystal.schemaId;
 				else delete patch.schemaId;
-				const updated = await updateThing(viewer, String(id), { crystal: patch });
+				const updated = await updateThing(viewer, String(id), { crystal: patch }, precondition || {});
 				if (isFail(updated)) runError(`Step ${label} update failed: ${updated.error}`);
-				const thing = (updated as { ok: true; thing: { id: string; crystal: unknown } }).thing;
+				const thing = (updated as { ok: true; thing: { id: string; crystal: unknown; folderId?: string | null } }).thing;
 				target = thing.id;
-				scope.steps[index] = { id: thing.id, crystal: thing.crystal };
+				scope.steps[index] = { id: thing.id, crystal: budget.operationPolicy?.project ? budget.operationPolicy.project(thing, values as Record<string, unknown>) : thing.crystal };
 			} else if (step.op === 'things.delete') {
 				const id = resolveValue(step.id, scope);
 				if (typeof id !== 'string' || !id.trim()) runError(`Step ${label} id resolved to a non-string`);
-				await budget.operationPolicy?.access(String(id), 'update');
+				await budget.operationPolicy?.access(String(id), 'delete');
 				const current = await getThing(viewer, String(id));
 				if (current.ok === false) runError(`Step ${label} delete target unreadable: ${current.error}`);
 				const currentThing = (current as { ok: true; thing: { id: string; thingtime?: string[]; crystal: unknown; author?: { id?: string } } }).thing;
@@ -1005,7 +1029,7 @@ const executeActionRun = async (
 	viewer: Viewer,
 	request: { action?: unknown; inputs?: unknown; source?: unknown; execution?: unknown; executionVersion?: unknown },
 	shared?: SharedComposition,
-	context?: { firstPartyActorId?: string; activation?: { actionRevision: string; dayInput?: string }; browserOnly?: boolean; assertAuthorized?: () => Promise<void>; operationPolicy?: ActionOperationPolicy }
+	context?: { firstPartyActorId?: string; activation?: { actionRevision: string; dayInput?: string }; browserOnly?: boolean; assertAuthorized?: () => Promise<void>; operationPolicy?: ActionOperationPolicy; delegated?: DelegatedRunContext }
 ): Promise<RunActionResult> => {
 	// Shared programs receive neither the author's nor the visitor's private
 	// account authority. Only stored composition reads are added below.
@@ -1018,9 +1042,13 @@ const executeActionRun = async (
 	const activation = request.source === 'activation';
 	if (activation && (shared || viewer.pat || context?.firstPartyActorId !== viewer.id || !context.activation?.actionRevision))
 		return fail(403, 'Page activation requires the current owning account and saved opt-in');
-	const ownedOnly = request.source === 'component' || activation;
+	const delegated = context?.delegated;
+	const ownedOnly = request.source === 'component' || activation || !!delegated;
 	const program = await resolveActionProgram(viewer, typeof request.action === 'string' ? request.action : '', { ownedOnly, privateRevision: activation ? context?.activation?.actionRevision : undefined, shared });
 	if (isFail(program)) return program;
+	// Run exactly the program the owner approved, even if it changed a moment ago.
+	if (delegated && (program.id !== delegated.actionId || actionProgramHash(program.crystal) !== delegated.program))
+		return fail(409, RUN_REVIEW_NEEDED);
 
 	// Automatic and retried runs may read and ensure a stable identity, never
 	// invoke an arbitrary child program or repeat a non-idempotent effect.
@@ -1067,6 +1095,7 @@ const executeActionRun = async (
 	const budget: ActionBudget = {
 		assertAuthorized: context?.assertAuthorized,
 		operationPolicy: context?.operationPolicy,
+		actor: delegated?.visitor,
 		// Unlimited time still ends with the host's own request limit.
 		deadline: Date.now() + (tighterLimit(limits.timeoutMs, HOST_RUN_MS) as number),
 		opsRemaining: limits.maxOperations,
@@ -1089,6 +1118,7 @@ const executeActionRun = async (
 	let status: 'ok' | 'error' = 'ok';
 	let result: unknown = null;
 	let errorMessage: string | undefined;
+	let authoredFailure = false;
 	try {
 		result = await executeProgram(viewer, program, validated.inputs, budget, '');
 		if (!isUnlimited(limits.maxResultBytes) && exceedsLimit(limits.maxResultBytes, jsonBytes(result))) {
@@ -1098,6 +1128,7 @@ const executeActionRun = async (
 		}
 	} catch (error) {
 		status = 'error';
+		authoredFailure = error instanceof AuthoredActionFailure;
 		errorMessage = (error instanceof WorkGuardError ? guardMessage(error) : error instanceof Error ? error.message : String(error)).slice(0, MAX_ACTION_RUN_ERROR_CHARS);
 		result = null;
 	}
@@ -1110,6 +1141,7 @@ const executeActionRun = async (
 	// survive pruning/deleting this cache and omit its sensitive runtime data.
 	if (!shared) await writeRunRecord(viewer, program.id, {
 		status,
+		...(delegated ? { mode: 'delegated', runBy: delegated.visitor } : {}),
 		startedAt: startedAt.toISOString(),
 		durationMs,
 		opsUsed: budget.opsUsed,
@@ -1154,12 +1186,13 @@ const executeActionRun = async (
 		opsUsed: budget.opsUsed,
 		depthUsed: budget.depthUsed,
 		childActionsUsed: budget.childActionsUsed,
-		trace: budget.trace
+		trace: budget.trace,
+		...(delegated && authoredFailure ? { authoredFailure: true as const } : {})
 	};
 };
 
 export const runAction = (...args: Parameters<typeof executeActionRun>): Promise<RunActionResult> =>
-	withTimelineMutationContext(args[2] ? null : args[0]?.id ?? null, 'action', () => executeActionRun(...args));
+	withTimelineMutationContext(args[2] ? null : args[0]?.id ?? null, 'action', () => executeActionRun(...args), args[3]?.delegated?.visitor.id);
 
 // ── run history ─────────────────────────────────────────────────────────────
 
@@ -1171,6 +1204,9 @@ export type ActionRunSummary = {
 	durationMs: number | null;
 	opsUsed: number | null;
 	error: string | null;
+	// set when another person ran it with the owner's authority
+	mode?: 'delegated';
+	runBy?: { id: string; username: string | null };
 	trace: ActionRunTraceEntry[];
 	result: unknown;
 	inputs: unknown;
@@ -1207,6 +1243,7 @@ export const listActionRuns = async (
 				durationMs: typeof crystal.durationMs === 'number' ? crystal.durationMs : null,
 				opsUsed: typeof crystal.opsUsed === 'number' ? crystal.opsUsed : null,
 				error: typeof crystal.error === 'string' ? crystal.error : null,
+				...(crystal.mode === 'delegated' ? { mode: 'delegated' as const, runBy: crystal.runBy as ActionRunSummary['runBy'] } : {}),
 				trace: Array.isArray(crystal.trace) ? (crystal.trace as ActionRunTraceEntry[]) : [],
 				result: crystal.result ?? null,
 				inputs: crystal.inputs ?? null,
