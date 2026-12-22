@@ -21,7 +21,7 @@ export const isLocalEffect = (input: Record<string, unknown>): boolean => SCROLL
  * Operations a page may run only from the visitor's own gesture (a click, a
  * key): clipboard writes, file downloads, toasts, leaving the page and app-shell
  * commands (drawer, history, preferences). An
- * automatic trigger (tt-effect on mount, change, interval or visibility) runs
+ * automatic trigger (tt-effect on mount, change, interval, visibility, focus, blur or scroll) runs
  * every other $ui operation but never these, so a page cannot loop a visitor
  * through redirects, downloads or notifications on its own.
  */

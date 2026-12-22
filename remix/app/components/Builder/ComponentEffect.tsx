@@ -1,7 +1,7 @@
 import { nextFrameDeadline } from './frameTiming';
 import React from 'react';
 import { activityInterval, clearActivityInterval } from '~/activity/activityManager';
-import { chordMatches, effectInput, effectSpec, typingTarget } from '../Actions/effectTriggers';
+import { chordMatches, effectBurstStopped, effectInput, effectSpec, focusStayedInside, scrollCrossed, scrollRatio, typingTarget } from '../Actions/effectTriggers';
 import { ComponentLocalControl, NativeControlsEnabled } from './NativeComponentControls';
 
 const propsKey = (props: Record<string, unknown> | undefined): string => {
@@ -23,9 +23,10 @@ const applePlatform = (): boolean => {
 /**
  * tt-effect (see ../Actions/effectTriggers for the syntax): runs $ui steps on
  * mount, when bound values change, on an interval, when it scrolls into or
- * out of view, or on a key press. It renders its children unchanged; the
- * visibility and `target: "self"` key triggers wrap them in one block (or a
- * 1px marker when there are none) to observe.
+ * out of view, when focus enters or leaves its children, when it scrolls, or
+ * on a key press. It renders its children unchanged; visibility, focus, blur,
+ * scroll and `target: "self"` key triggers wrap them in one block (or a 1px
+ * marker when there are none) to observe.
  */
 export function ComponentEffect({ props, children }: { props?: Record<string, unknown>; children?: React.ReactNode }) {
 	const enabled = React.useContext(NativeControlsEnabled);
@@ -144,6 +145,75 @@ export function ComponentEffect({ props, children }: { props?: Record<string, un
 	}, [active, on, rootMargin, threshold, once]);
 
 	const scope = spec?.scope ?? 'page';
+
+	React.useEffect(() => {
+		const element = box.current;
+		if (!active || (on !== 'focus' && on !== 'blur') || !element) return;
+		const name = on === 'focus' ? 'focusin' : 'focusout';
+		let ran = false;
+		let stopped = false;
+		const recent: number[] = [];
+		const listener = (event: Event) => {
+			if (stopped) return;
+			if (on === 'blur' && focusStayedInside(element, (event as FocusEvent).relatedTarget as Node | null)) return;
+			if (once && ran) return;
+			if (effectBurstStopped(recent, Date.now())) {
+				stopped = true;
+				element.removeEventListener(name, listener);
+				console.warn('tt-effect stopped: focus kept firing its own steps');
+				return;
+			}
+			ran = true;
+			run.current();
+			if (once) element.removeEventListener(name, listener);
+		};
+		element.addEventListener(name, listener);
+		return () => element.removeEventListener(name, listener);
+	}, [active, on, once]);
+
+	React.useEffect(() => {
+		const element = box.current;
+		if (!active || on !== 'scroll' || !element) return;
+		const page = scope !== 'self';
+		const target: EventTarget = page ? window : element;
+		let past: boolean | null = null;
+		let ran = false;
+		let stopped = false;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const recent: number[] = [];
+		const listener = () => {
+			if (stopped) return;
+			const position = page ? window.scrollY : element.scrollTop;
+			const span = page ? document.documentElement.scrollHeight - window.innerHeight : element.scrollHeight - element.clientHeight;
+			const crossed = scrollCrossed(past, scrollRatio(position, span), threshold);
+			past = crossed.next;
+			if (!crossed.fire || (once && ran)) return;
+			const fire = () => {
+				if (stopped || (once && ran)) return;
+				if (effectBurstStopped(recent, Date.now())) {
+					stopped = true;
+					target.removeEventListener('scroll', listener);
+					console.warn('tt-effect stopped: scrolling kept firing its own steps');
+					return;
+				}
+				ran = true;
+				run.current();
+				if (once) target.removeEventListener('scroll', listener);
+			};
+			if (!debounceMs) {
+				fire();
+				return;
+			}
+			clearTimeout(timer);
+			timer = setTimeout(fire, debounceMs);
+		};
+		target.addEventListener('scroll', listener, { passive: true });
+		return () => {
+			clearTimeout(timer);
+			target.removeEventListener('scroll', listener);
+		};
+	}, [active, on, scope, threshold, once, debounceMs]);
+
 	const chords = spec?.keys;
 	const preventDefault = !!spec?.preventDefault;
 	const inFields = !!spec?.inFields;
@@ -165,7 +235,7 @@ export function ComponentEffect({ props, children }: { props?: Record<string, un
 		return () => target.removeEventListener('keydown', listener);
 	}, [active, on, scope, chords, preventDefault, inFields, skipRepeat]);
 
-	const wraps = on === 'visible' || on === 'hidden' || (on === 'key' && scope === 'self');
+	const wraps = on === 'visible' || on === 'hidden' || on === 'focus' || on === 'blur' || on === 'scroll' || (on === 'key' && scope === 'self');
 	if (!wraps) return <>{children}</>;
 	const empty = children === undefined || children === null || (Array.isArray(children) && children.length === 0);
 	return (

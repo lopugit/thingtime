@@ -29,7 +29,7 @@
   (`docs/design/thingtime-history-timeline/`); spec and phases:
   `claude-todo/56-unified-thing-history-and-timeline-browser.md`.
 
-- **Finish Builder ↔ React parity: the nine remaining building blocks.**
+- **Finish Builder ↔ React parity: the remaining building blocks.**
 
   PR #1611 shipped keyed lists, paging and scrolling; PR #1628 shipped child
   templates, expressions, effects, element controls and remembered state.
@@ -40,7 +40,8 @@
   2. Builder editing for the new operators. Expanding such a component into
      blocks currently refuses with an error rather than losing anything.
   3. Optimistic updates.
-  4. Focus, blur and scroll triggers.
+  4. ~~Focus, blur and scroll triggers.~~ Shipped 2026-12-22
+     (`tt-effect` `on: "focus" | "blur" | "scroll"`, `api.webpages-resolve` 1.31.0).
   5. Field validation rules.
   6. Measuring elements, and downloading attachments.
   7. Pages that signed-out visitors can write to (needs a security review

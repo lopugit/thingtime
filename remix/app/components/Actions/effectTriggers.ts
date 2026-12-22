@@ -8,17 +8,19 @@ import { isGestureOnly, MAX_BATCH_STEPS } from './localUiEffects';
 //   { tag: 'tt-effect', props: { on: 'interval', intervalMs: 5000, times: 10, run: { op: 'slide', carousel: 'hero', direction: 'next' } } }
 //   { tag: 'tt-effect', props: { on: 'visible', once: true, rootMargin: '400px', run: { op: 'set', scope: 'page', key: 'max', value: 'all' } } }
 //   { tag: 'tt-effect', props: { on: 'key', keys: ['Escape', 'mod+k'], run: { op: 'focus', target: 'search' } } }
+//   { tag: 'tt-effect', props: { on: 'focus', run: { op: 'set', scope: 'page', key: 'editing', value: true } } }
+//   { tag: 'tt-effect', props: { on: 'scroll', threshold: 0.8, once: true, run: { op: 'set', scope: 'page', key: 'more', value: true } } }
 //
 // `run` is one $ui step or a list of them (run in order, like a batch). Steps
 // are only $ui operations: an effect never runs an Action, so nothing runs as
 // the visitor without their gesture. Automatic triggers (mount, change,
-// interval, visible, hidden) also skip gesture-only steps — clipboard,
-// downloads, toasts and leaving the page. A key press is the visitor's own
-// gesture, so `on: 'key'` may run every $ui step. Effects stop when their
-// node leaves the page, and never run in the Builder editor or in a
-// display-only render.
+// interval, visible, hidden, focus, blur, scroll) also skip gesture-only
+// steps — clipboard, downloads, toasts and leaving the page. A key press is
+// the visitor's own gesture, so `on: 'key'` may run every $ui step. Effects
+// stop when their node leaves the page, and never run in the Builder editor
+// or in a display-only render.
 
-export const EFFECT_TRIGGERS = ['mount', 'change', 'interval', 'visible', 'hidden', 'key'] as const;
+export const EFFECT_TRIGGERS = ['mount', 'change', 'interval', 'visible', 'hidden', 'focus', 'blur', 'scroll', 'key'] as const;
 export type EffectTrigger = (typeof EFFECT_TRIGGERS)[number];
 
 /** The shortest repeat: one animation frame. */
@@ -56,6 +58,34 @@ const stableKey = (value: unknown): string => {
 	} catch {
 		return String(value);
 	}
+};
+
+/** How far through a scroll range `position` is, from 0 to 1. A range that
+ * cannot scroll is 0. */
+export const scrollRatio = (position: number, span: number): number =>
+	!Number.isFinite(position) || !Number.isFinite(span) || span <= 0 ? 0 : Math.min(1, Math.max(0, position / span));
+
+/** `threshold` 0 fires on every scroll event. Above that, the steps run once
+ * when the ratio crosses the threshold going forward, not for a position the
+ * page already had when the effect started watching. */
+export const scrollCrossed = (previous: boolean | null, ratio: number, threshold: number): { next: boolean; fire: boolean } => {
+	if (!(threshold > 0)) return { next: true, fire: true };
+	const past = ratio + 1e-9 >= threshold;
+	if (previous === null) return { next: past, fire: false };
+	return { next: past, fire: past && !previous };
+};
+
+/** True when focus moved to a node still inside the effect. */
+export const focusStayedInside = (root: { contains: (node: Node) => boolean } | null, next: Node | null): boolean =>
+	!!root && !!next && root.contains(next);
+
+/** True once `recent` has recorded more than `limit` runs in the last second. */
+export const effectBurstStopped = (recent: number[], now: number, limit = 50): boolean => {
+	const kept = recent.filter((at) => now - at < 1000);
+	kept.push(now);
+	recent.length = 0;
+	recent.push(...kept);
+	return kept.length > limit;
 };
 
 /** The $ui steps an effect may run for a trigger. */
