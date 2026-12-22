@@ -327,6 +327,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-22: The Components page uses the shared infinite-scroll check
+  (`hooks/useLoadMoreSentinel.ts`) instead of its own copy, and the sentinel
+  and **Load more** firing together fetch the next page once (new shared
+  `claimNextPage`). 0 of 40 loads fetch page two on open.
+  [PR #1748 notes](../PRs/1748-claude-components-shared-sentinel--use-the-shared-sentinel-check-on-the-components-page-and-fetch-each-page-once.md) **Claude (AI)**
 - 2026-12-19: **Builder Thingtime: the Components library is a Builder
   page.** In Builder Thingtime (not the desktop app) `/components` draws its
   own page from the Thingtime app. The header, the 💎 Schemas button, the
