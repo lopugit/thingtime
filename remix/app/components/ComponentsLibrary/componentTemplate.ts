@@ -99,19 +99,23 @@ const TOKEN_PATTERN = /\{([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_-]+)*)\}/g;
 
 export type ComponentArgScalar = string | number | boolean;
 
+// An argument a Component takes. Its value is any Thing value (text, number,
+// yes/no, a Thing of named values, a list); `type` is an optional input hint
+// kept from older descriptors (string/text/number/boolean/enum/color), not a
+// list of what an argument may hold. See componentArguments.ts.
 export type ComponentArgSpec = {
 	name: string;
-	type: 'string' | 'text' | 'number' | 'boolean' | 'enum' | 'color';
+	type?: string;
 	label?: string;
 	description?: string;
-	default?: ComponentArgScalar;
+	default?: unknown;
 	values?: string[];
 	min?: number;
 	max?: number;
 	maxLength?: number;
 };
 
-export type ComponentArgValues = Record<string, ComponentArgScalar | undefined>;
+export type ComponentArgValues = Record<string, unknown>;
 // The full render scope: flat args plus any nested values a trusted surface
 // binds (result / viewer / state / last / query / item).
 export type ComponentScope = Record<string, unknown>;
@@ -1398,7 +1402,7 @@ export const sanitizeArgSpecs = (raw: unknown): ComponentArgSpec[] => {
 	if (!Array.isArray(raw)) return [];
 	const specs: ComponentArgSpec[] = [];
 	for (const entry of raw) {
-		if (!isPlainObject(entry) || typeof entry.name !== 'string' || typeof entry.type !== 'string') continue;
+		if (!isPlainObject(entry) || typeof entry.name !== 'string' || (entry.type !== undefined && typeof entry.type !== 'string')) continue;
 		specs.push(entry as unknown as ComponentArgSpec);
 	}
 	return specs;
@@ -1412,8 +1416,14 @@ export const defaultsFromArgs = (args: ComponentArgSpec[]): ComponentArgValues =
 	return scope;
 };
 
-// Coerce one tester input back into the arg's scalar space.
-export const coerceArgValue = (spec: ComponentArgSpec, raw: string | boolean): ComponentArgScalar => {
+/** The older input hints; an argument without one of these holds any Thing value. */
+export const ARG_INPUT_HINTS = new Set(['string', 'text', 'number', 'boolean', 'enum', 'color']);
+export const hasInputHint = (spec: ComponentArgSpec) => typeof spec.type === 'string' && ARG_INPUT_HINTS.has(spec.type);
+
+// Coerce one tester input back into the arg's space. An argument with no
+// input hint keeps the Thing value its editor gives.
+export const coerceArgValue = (spec: ComponentArgSpec, raw: unknown): unknown => {
+	if (!hasInputHint(spec)) return raw;
 	if (spec.type === 'boolean') return typeof raw === 'boolean' ? raw : raw === 'true';
 	if (spec.type === 'number') {
 		const value = Number(raw);

@@ -1520,16 +1520,17 @@ const componentSchema: ThingtimeSchema = {
 			required: false,
 			max: MAX_COMPONENT_ARGS,
 			description:
-				`Arg descriptor list, max ${MAX_COMPONENT_ARGS}: { name, type (${COMPONENT_ARG_TYPES.join('/')}), ` +
-				'label?, description?, default, values? (enum), min?/max? (number), maxLength? (string) }. ' +
-				'The /components tester renders one input per descriptor.'
+				'Ordered list of the arguments the Component takes: { name, label?, description?, default? }. ' +
+				'An argument value is any Thing value: text, a number, yes/no, a Thing of named values or a list; ' +
+				'templates read it as {name}, ttArg "name" or a path into it ({person.name}). ' +
+				`An optional type (${COMPONENT_ARG_TYPES.join('/')}) is an input hint with values? (enum), min?/max? (number) and maxLength? (string). ` +
+				'Builder and the /components tester show one editor per argument.'
 		},
 		{
 			name: 'savedArgs',
 			type: 'record',
 			required: false,
-			max: MAX_COMPONENT_SAVED_ARGS,
-			description: 'Scalar arg-value snapshot a saved version renders with (keys mirror arg names).'
+			description: 'Argument values a saved version renders with (keys mirror arg names; any Thing value).'
 		},
 		{
 			name: 'render',
@@ -5556,6 +5557,37 @@ const sanitizeComponentArgScalar = (value: unknown, cap: number): string | numbe
 	return null;
 };
 
+// An argument value is a general Thing value: text, a finite number, yes/no,
+// a Thing of named values, or a list of values. It is stored as data and the
+// renderer reads it as data, never as template code. No fixed list of types.
+const ARG_VALUE_RESERVED_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+export const sanitizeComponentArgValue = (value: unknown): { ok: true; value: unknown; error?: undefined } | { ok: false; value?: undefined; error: string } => {
+	const visit = (current: unknown): unknown => {
+		if (current === null || typeof current === 'string' || typeof current === 'boolean') return current;
+		if (typeof current === 'number') {
+			if (!Number.isFinite(current)) throw new Error('numbers must be finite');
+			return current;
+		}
+		if (Array.isArray(current)) return current.map(visit);
+		if (typeof current === 'object' && Object.getPrototypeOf(current) === Object.prototype) {
+			const out: Record<string, unknown> = {};
+			for (const [key, entry] of Object.entries(current as Record<string, unknown>)) {
+				if (ARG_VALUE_RESERVED_KEYS.has(key)) throw new Error(`"${key}" is not a property name`);
+				if (entry !== undefined) out[key] = visit(entry);
+			}
+			return out;
+		}
+		throw new Error('values must be text, numbers, yes/no, Things or lists');
+	};
+	try {
+		return { ok: true, value: visit(value) };
+	} catch (error) {
+		// A JSON body this deep already parsed, so a RangeError is the
+		// runtime's own stack, not a Thingtime limit.
+		return { ok: false, error: error instanceof RangeError ? 'is nested deeper than this server can read' : error instanceof Error ? error.message : 'is not a value' };
+	}
+};
+
 const sanitizeComponentArgs = (input: unknown): { ok: true; args: Record<string, unknown>[] } | Fail => {
 	if (!Array.isArray(input)) return fail(400, 'Component args must be a list of arg descriptors');
 	if (input.length > MAX_COMPONENT_ARGS) return fail(400, `Components can declare at most ${MAX_COMPONENT_ARGS} args`);
@@ -5571,12 +5603,13 @@ const sanitizeComponentArgs = (input: unknown): { ok: true; args: Record<string,
 		const lower = name.toLowerCase();
 		if (seen.has(lower)) return fail(400, `Duplicate component arg: ${name}`);
 		seen.add(lower);
-		const type = typeof raw.type === 'string' ? raw.type : '';
-		if (!(COMPONENT_ARG_TYPES as readonly string[]).includes(type)) {
-			return fail(400, `Component arg ${name} has an unknown type (expected ${COMPONENT_ARG_TYPES.join('/')})`);
+		// type is an optional input hint; an argument without one holds any value.
+		if (raw.type !== undefined && raw.type !== null && (typeof raw.type !== 'string' || !COMPONENT_ARG_NAME_PATTERN.test(raw.type))) {
+			return fail(400, `Component arg ${name} type must be a short word such as ${COMPONENT_ARG_TYPES.join('/')}, or left out`);
 		}
-		const arg: Record<string, unknown> = { name, type };
-		if (typeof raw.label === 'string' && raw.label.trim()) arg.label = raw.label.trim().slice(0, MAX_COMPONENT_ARG_LABEL_CHARS);
+		const type = typeof raw.type === 'string' ? raw.type : '';
+		const arg: Record<string, unknown> = type ? { name, type } : { name };
+		if (typeof raw.label === 'string' && raw.label.trim()) arg.label = raw.label.trim();
 		if (typeof raw.description === 'string' && raw.description.trim()) {
 			arg.description = raw.description.trim().slice(0, MAX_COMPONENT_ARG_DESCRIPTION_CHARS);
 		}
@@ -5593,10 +5626,10 @@ const sanitizeComponentArgs = (input: unknown): { ok: true; args: Record<string,
 			}
 			arg.values = values;
 		}
-		if (raw.default !== undefined) {
-			const fallback = sanitizeComponentArgScalar(raw.default, MAX_COMPONENT_ARG_DEFAULT_CHARS);
-			if (fallback === null && raw.default !== null) return fail(400, `Arg ${name} default must be a string, number, or boolean`);
-			if (fallback !== null) arg.default = fallback;
+		if (raw.default !== undefined && raw.default !== null) {
+			const fallback = sanitizeComponentArgValue(raw.default);
+			if (!fallback.ok) return fail(400, `Arg ${name} default ${fallback.error}`);
+			arg.default = fallback.value;
 		}
 		if (typeof raw.min === 'number' && Number.isFinite(raw.min)) arg.min = raw.min;
 		if (typeof raw.max === 'number' && Number.isFinite(raw.max)) arg.max = raw.max;
@@ -5734,7 +5767,7 @@ const sanitizeComponentCrystal = (input: Record<string, unknown>): { ok: true; c
 
 	if (input.savedArgs !== undefined && input.savedArgs !== null) {
 		if (typeof input.savedArgs !== 'object' || Array.isArray(input.savedArgs)) {
-			return fail(400, 'savedArgs must be an object of scalar arg values');
+			return fail(400, 'savedArgs must be an object of arg values');
 		}
 		const savedArgs: Record<string, unknown> = {};
 		const entries = Object.entries(input.savedArgs as Record<string, unknown>);
@@ -5743,9 +5776,10 @@ const sanitizeComponentCrystal = (input: Record<string, unknown>): { ok: true; c
 			if (!COMPONENT_ARG_NAME_PATTERN.test(key) || key.length > MAX_COMPONENT_ARG_NAME_CHARS) {
 				return fail(400, `savedArgs key "${key.slice(0, 40)}" is not a valid arg name`);
 			}
-			const scalar = sanitizeComponentArgScalar(value, MAX_COMPONENT_SAVED_ARG_CHARS);
-			if (scalar === null && value !== null) return fail(400, `savedArgs.${key} must be a string, number, or boolean`);
-			if (scalar !== null) savedArgs[key] = scalar;
+			if (value === null || value === undefined) continue;
+			const checked = sanitizeComponentArgValue(value);
+			if (!checked.ok) return fail(400, `savedArgs.${key} ${checked.error}`);
+			savedArgs[key] = checked.value;
 		}
 		if (Object.keys(savedArgs).length) crystal.savedArgs = savedArgs;
 	}
@@ -5851,9 +5885,10 @@ const sanitizeWebpageBlock = (
 		if (Object.keys(css).length) block.css = css;
 	}
 
-		if (raw.args !== undefined && raw.args !== null) {
-			if (typeof raw.args !== 'object' || Array.isArray(raw.args)) {
-				return fail(400, `Block ${id} args must be an object of scalar arg values`);
+		for (const field of ['args', 'argBindings'] as const) {
+			if (raw[field] === undefined || raw[field] === null) continue;
+			if (typeof raw[field] !== 'object' || Array.isArray(raw[field])) {
+				return fail(400, `Block ${id} ${field} must be an object of arg values`);
 			}
 			const args: Record<string, unknown> = {};
 			const entries = Object.entries(raw.args as Record<string, unknown>);
@@ -5864,9 +5899,17 @@ const sanitizeWebpageBlock = (
 				if (!COMPONENT_ARG_NAME_PATTERN.test(key) || key.length > MAX_COMPONENT_ARG_NAME_CHARS) {
 					return fail(400, `Block ${id} arg key "${key.slice(0, 40)}" is not a valid arg name`);
 				}
-				const scalar = sanitizeComponentArgScalar(value, MAX_COMPONENT_SAVED_ARG_CHARS);
-				if (scalar === null && value !== null) return fail(400, `Block ${id} arg ${key} must be a string, number, or boolean`);
-				if (scalar !== null) args[key] = scalar;
+				if (value === null || value === undefined) continue;
+				// Bindings are scope paths and literals; argument values are any Thing value.
+				if (field === 'argBindings') {
+					const scalar = sanitizeComponentArgScalar(value);
+					if (scalar === null) return fail(400, `Block ${id} arg binding ${key} must be a string, number, or boolean`);
+					args[key] = scalar;
+					continue;
+				}
+				const checked = sanitizeComponentArgValue(value);
+				if (!checked.ok) return fail(400, `Block ${id} arg ${key} ${checked.error}`);
+				args[key] = checked.value;
 			}
 			if (Object.keys(args).length) block.args = args;
 		}

@@ -4,6 +4,7 @@ import { createWithDraft } from '~/drafts/createWithDraft';
 import { DraftSaveStatus } from '~/drafts/DraftPicker';
 import { thingBuilderHref } from '../Things/thingsCore';
 import React from 'react';
+import { ThingValueField } from './ThingValueField';
 import {
   Badge,
   Box,
@@ -59,6 +60,7 @@ import {
 } from './componentBrowseTypes';
 import {
   coerceArgValue,
+  hasInputHint,
   defaultsFromArgs,
   resolvePreview,
   type ComponentArgSpec,
@@ -176,10 +178,11 @@ const ArgInput = ({
   onChange
 }: {
   spec: ComponentArgSpec;
-  value: string | number | boolean | undefined;
-  onChange: (spec: ComponentArgSpec, raw: string | boolean) => void;
+  value: unknown;
+  onChange: (spec: ComponentArgSpec, raw: unknown) => void;
 }) => {
   const label = spec.label || spec.name;
+  if (!hasInputHint(spec)) return <ThingValueField label={label} path={spec.name} value={value ?? ''} onChange={(next) => onChange(spec, next)} />;
   const inputProps = {
     'aria-label': label,
     background: 'var(--tt-card, #ffffff)',
@@ -313,7 +316,7 @@ const ComponentCard = React.memo(({ source: family, device, localOnly, onReact, 
   // the emoji search field and must not close the picker
   const pickerContentRef = useOutsideTapClose<HTMLElement>(pickerOpen, () => setPickerOpen(false));
 
-  const onArgChange = React.useCallback((spec: ComponentArgSpec, raw: string | boolean) => {
+  const onArgChange = React.useCallback((spec: ComponentArgSpec, raw: unknown) => {
     setValues((prev) => ({ ...prev, [spec.name]: coerceArgValue(spec, raw) }));
   }, []);
 
@@ -1019,7 +1022,7 @@ const ComponentsWorkspace = ({ device }: { device: boolean }) => {
         lopuRef.current({ title: 'Give your version a name 🌱', status: 'info' });
         return false;
       }
-      const savedArgs: Record<string, string | number | boolean> = {};
+      const savedArgs: Record<string, unknown> = {};
       for (const spec of source.args) {
         const value = values[spec.name];
         if (value !== undefined) savedArgs[spec.name] = value;

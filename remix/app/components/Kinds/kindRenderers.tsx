@@ -755,7 +755,7 @@ const ChakraKindRenderer = ({ value }: { value: ChakraThingNode; context: KindRe
 
 // ————— 🧩 component (arg-templated element/chakra tree) —————
 
-type ComponentKindValue = { render: unknown; values: Record<string, string | number | boolean | undefined> };
+type ComponentKindValue = { render: unknown; values: Record<string, unknown> };
 
 const ComponentKindRenderer = ({ value, context }: { value: ComponentKindValue; context: KindRenderContext }) => {
 	// Memoised like the /components preview: resolution walks the whole template
@@ -1240,7 +1240,7 @@ registerKindRenderer({
 		const args = sanitizeArgSpecs(crystal.args);
 		const savedArgs =
 			crystal.savedArgs && typeof crystal.savedArgs === 'object' && !Array.isArray(crystal.savedArgs)
-				? (crystal.savedArgs as Record<string, string | number | boolean>)
+				? (crystal.savedArgs as Record<string, unknown>)
 				: {};
 		return { render: crystal.render, values: { ...defaultsFromArgs(args), ...savedArgs } };
 	},
