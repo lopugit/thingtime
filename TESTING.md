@@ -5688,6 +5688,9 @@ email whose link points at the attacker.
       and Builder with a saved app layout copy all land on
       `#lopu-credits`, keep it on reload, start a new page at the top and
       return on Back.
+- [x] 2026-12-22: Builder interface, `/feed` after `/things`: scroll down
+      about 1 second after the page opens. The page stays where you scrolled
+      (before the fix it snapped back to the top 1 to 2 seconds after load).
 - [x] 2026-12-19: A fresh load of `/schemas` stays where the person
       scrolls. In a new tab, open `/`, then load `/schemas` and scroll down
       at 1.5 s. On `main` the page jumped back to the top about 4 s after

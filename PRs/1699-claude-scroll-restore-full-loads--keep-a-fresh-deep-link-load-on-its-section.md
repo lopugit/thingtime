@@ -89,6 +89,11 @@ Back.
   restores the previous document's 0; with `scrollRestorationKey` it restores
   nothing, and a reload still restores its own position. Against `main`'s
   shell files the test file fails.
+- Re-checked 22 December 2026 on `/feed` in the Builder interface (local
+  stack, 1280 px, a scripted wheel scroll 1 s after a fresh load that
+  followed `/things`, then the position sampled every 250 ms for 9 s).
+  Without this change the page snapped from y=421 to 0 between 1.5 and 2 s
+  after load in 2 of 2 runs. With it the page stayed at 421 in 3 of 3 runs.
 - Not fixed here, and not checked live: by the same mechanism, a reload of a
   page that is slow to settle can still restore its own saved position late,
   after the person has started scrolling.
