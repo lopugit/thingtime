@@ -33,3 +33,10 @@ minimumReleaseAgeExclude:
 onlyBuiltDependencies:
   - bcrypt
   - core-js
+
+# Local dev loads the generated workflow steps bundle with Node's native ESM
+# loader. Upstream externalizes JSON imports without `with { type: 'json' }`
+# (vercel/workflow#3157, #4442), so every local step failed. The patch inlines
+# JSON as the production build already does. Drop it once upstream does the same.
+patchedDependencies:
+  '@workflow/builders@4.1.6': patches/@workflow__builders@4.1.6.patch

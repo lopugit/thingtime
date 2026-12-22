@@ -24,9 +24,11 @@ import {
   computeSourceFingerprint,
   copyPortableFiles,
   finalizeSnapshot,
+  graphifyResourceEnv,
   hydrateSemanticCache,
   ingestSemanticCache,
   listSnapshots,
+  lowPriorityCommand,
   markSnapshotReadOnly,
   prepareWorkingOutput,
   pruneSnapshots,
@@ -1004,4 +1006,32 @@ test("working copies of a read-only snapshot are writable again", () => {
     rmSync(snapshot, { recursive: true, force: true })
     rmSync(work, { recursive: true, force: true })
   }
+})
+
+test("graphify runs capped and at low priority unless overridden", () => {
+  assert.deepEqual(graphifyResourceEnv({}, 14), { GRAPHIFY_MAX_WORKERS: "3" })
+  assert.deepEqual(graphifyResourceEnv({}, 2), { GRAPHIFY_MAX_WORKERS: "1" })
+  assert.deepEqual(graphifyResourceEnv({ GRAPHIFY_MAX_WORKERS: "8" }, 14), {})
+
+  const yes = () => true
+  assert.deepEqual(lowPriorityCommand("graphify", ["update", "."], {}, "darwin", yes), [
+    "/usr/sbin/taskpolicy",
+    ["-c", "utility", "graphify", "update", "."],
+  ])
+  assert.deepEqual(lowPriorityCommand("graphify", ["update"], {}, "linux", yes), [
+    "/usr/bin/nice",
+    ["-n", "10", "graphify", "update"],
+  ])
+  assert.deepEqual(
+    lowPriorityCommand("graphify", ["update"], { GRAPHIFY_PRIORITY: "normal" }, "darwin", yes),
+    ["graphify", ["update"]],
+  )
+  assert.deepEqual(lowPriorityCommand("graphify", ["update"], {}, "darwin", () => false), [
+    "graphify",
+    ["update"],
+  ])
+  assert.deepEqual(lowPriorityCommand("graphify", ["update"], {}, "win32", yes), [
+    "graphify",
+    ["update"],
+  ])
 })

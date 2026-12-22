@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 // @ts-ignore Node executes this TypeScript test directly and requires the .ts extension.
-import { LOAD_MORE_MARGIN_PX, shouldLoadMore } from './useLoadMoreSentinel.ts';
+import { LOAD_MORE_MARGIN_PX, claimNextPage, shouldLoadMore } from './useLoadMoreSentinel.ts';
 
 // Before this check every sentinel loaded more whenever an entry said it
 // intersected, which is what fetched page two on open.
@@ -31,4 +31,11 @@ test('nothing loads when no entry intersects', () => {
 test('a list can use its own margin', () => {
   assert.equal(shouldLoadMore([{ isIntersecting: true }], 990, 900, 100), true);
   assert.equal(shouldLoadMore([{ isIntersecting: true }], 1100, 900, 100), false);
+});
+
+test('the sentinel and Load more firing together claim the next page once', () => {
+  const state = { nextCursor: 'page-2', loading: false };
+  assert.equal(claimNextPage(state), 'page-2');
+  assert.equal(claimNextPage(state), null);
+  assert.equal(claimNextPage({ nextCursor: null, loading: false }), null);
 });
