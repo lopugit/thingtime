@@ -335,6 +335,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   choice picked most recently wins. An account with no saved style yet takes
   it from the first device that loads, except that a device that never picked
   a style never overwrites one that did. **Claude (AI)**
+- 2026-12-18: **A fresh deep-link load stays on its section.** Opening a link
+  such as `/settings#lopu-credits` in a tab that had shown another page
+  scrolled to the section and then jumped back to the top a second later,
+  because React Router restored the previous page's saved position (every
+  full page load shared the key `default`). Full loads are now keyed by their
+  URL, so a reload still returns to where it was and in-app navigation is
+  unchanged.
+  [PR #1699 notes](../PRs/1699-claude-scroll-restore-full-loads--keep-a-fresh-deep-link-load-on-its-section.md).
 - 2026-12-18: **Builder Thingtime: Messages Spaces rows are editable row
   templates.** On the Builder Messages page the Spaces list's community
   switcher, community name, sections, channels, Add channel, the
