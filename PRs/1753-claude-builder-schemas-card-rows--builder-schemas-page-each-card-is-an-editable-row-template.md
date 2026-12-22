@@ -1,7 +1,7 @@
 # PR #1753 — Builder schemas page: each card is an editable row template
 
-Branch `claude/builder-schemas-card-rows`, stacked on #1717
-(`claude/builder-schemas-page`). It follows #1751's pattern.
+Branch `claude/builder-schemas-card-rows`, on `main` now that #1717 has
+merged. It follows #1751's pattern.
 
 ## What changed
 
@@ -23,6 +23,11 @@ Branch `claude/builder-schemas-card-rows`, stacked on #1717
 
 ## Decisions
 
+- **The last card still comes 15 to 27% later than before.** The first screen
+  comes 17 to 32% sooner and the longest freeze is about half, so the rows are
+  the better trade.
+- **The step size is shared.** `STEP_TARGET_MS` changes for every long Builder
+  list, not only this page.
 - **The card's top part keeps its click.** In native, clicking the text
   around the title opens the schema, so that block carries `schemas.open`.
   The title is a real link, so cmd-click opens a new tab.
@@ -48,13 +53,20 @@ In the changed card, each part renders at most 4 times in both interfaces.
 
 Production build, 147 cards, a signed-in test account that has seen the page.
 The old whole-card slot and the new rows were timed in turn in the same run,
-on a busy machine (load 70 to 216 on 14 cores), so compare the columns, not
-the absolute times. Median ms:
+on a busy machine (load 20 to 110 on 14 cores), so compare the columns, not
+the absolute times. Median ms, by navigation style; 360 px has a 4x slower CPU:
 
 | Case | Old slot, all cards | Rows, first screen | Rows, all cards | Longest freeze, old and new |
 | --- | --- | --- | --- | --- |
-| 1280 px, 4 runs | 2528 | 2143 | 3446 | 1498 and 746 |
-| 360 px, 4x slower CPU, 2 runs | 14433 | 10240 | 32036 | 8876 and 4389 |
+| Classic, 1280 px, 4 runs | 2403 | 1750 | 2796 (+16%) | 1419 and 719 |
+| Classic, 360 px, 3 runs | 11836 | 8511 | 13670 (+15%) | 6976 and 3009 |
+| Command, 1280 px, 4 runs | 2357 | 1956 | 2798 (+19%) | 1357 and 700 |
+| Command, 360 px, 3 runs | 13165 | 9272 | 16220 (+23%) | 7674 and 3692 |
+| Halo, 1280 px, 4 runs | 2240 | 1757 | 2849 (+27%) | 1325 and 749 |
+| Halo, 360 px, 6 runs | 13695 | 9329 | 16712 (+22%) | 8097 and 3729 |
+
+An earlier set of 3 runs of the last case gave 10590 and 14370 (+36%); the old
+slot varied from 9862 to 13045 in it.
 
 The first version of the rows took 54818 ms for all cards in the 360 px case
 (old slot 14175, first screen 9779, on a quieter machine). What was slow:
@@ -71,22 +83,26 @@ The first version of the rows took 54818 ms for all cards in the 360 px case
 - Each chip was two elements, and each card built its own list of the 49
   stamped fields. Chips are one element and the cards share one list.
 
-Main-thread time for the list, one card per step as on a slow phone, fell
-from 9.4 s to about 5.0 s.
-
-**What is left** is the template engine: on a slow device it draws one card per
-step (`STEP_TARGET_MS`, 24 ms, in `Kinds/ProgressiveRows.tsx`). Measured only,
-not changed here: 60 ms steps cut the time after the first screen from 18.9 s
-to 11.2 s, and 120 ms steps to 9.3 s, with the longest freeze after the first
-screen at 198, 212 and 255 ms.
+- `ProgressiveRows` aimed for 24 ms a step, so a slow device drew one card a
+  step. While anything is animating such a device is never idle, so each of
+  about 93 steps waited out the queue's 200 ms timeout and repainted the page.
+  A step now aims for 120 ms. After the first cards that is 7.1 to 7.5 s
+  against 14 to 18 s at 360 px, with the longest freeze there at 255 ms against
+  198 ms. A 50 ms timeout instead gave 11.5 to 12.3 s.
+- The rainbow of the Command and Halo navigation animated
+  `background-position`, which repainted the page every frame, on every page.
+  It now moves a clipped strip with `transform`.
 
 A reload or a step back keeps the last page height until the rows fill it
 (`KeepHeight`), so it lands where the viewer was, even when reloaded mid-draw.
 
 ## Checks
 
-- 219 of 219 Shell, template, Schemas and overlay tests; lint clean;
+- 244 of 244 Shell, template, Schemas, overlay and list tests; lint clean;
   typecheck 0 errors.
+- Command and Halo bars before and after, animations frozen at three moments,
+  1280 and 360 px: 0 differing boxes; colours differ by at most 1 of 255 in
+  Command and 7 in Halo.
 - The production build before and after the speed fixes: 0 differing boxes and
   0 pixels in feed, grid, columns and Mine, at 1280 and 360 px.
 - Every page that shares `ShellPageHost` still draws: Things, Messages,
@@ -99,7 +115,9 @@ A reload or a step back keeps the last page height until the rows fill it
   on 22 of 22 states.
 - Native, before against after: 0 on 21 of 22. The last is the open emoji
   picker, whose fade and recent-emoji order change between captures.
-- Behaviour: 12 of 12 in Builder, 11 of 11 native.
+- Behaviour: 12 of 12 in Builder, 11 of 11 native. On the final build 11 and
+  10: the library check found the schema already in the library and toggled it
+  the other way round.
 - Real Builder: Customise, Expand (202 blocks), edit the card title's CSS,
   save and reload. The live page showed it on all 147 cards, and the 12
   behaviour checks passed there. Reset to default restored the page.
@@ -107,6 +125,8 @@ A reload or a step back keeps the last page height until the rows fill it
 
 ## Not checked
 
+- The Command and Halo bars in Safari or Firefox.
+- A Builder navigation somebody saved as their own copy keeps the old rainbow.
 - Draw time on a real phone; 360 px with a 4x slower CPU stands in for one.
 - A temporary account's author detail (unit-tested only).
 - The desktop app, which keeps the native page.

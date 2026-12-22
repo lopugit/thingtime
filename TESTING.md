@@ -16273,12 +16273,17 @@ separate from deterministic discovery/lease tests.
       still draws 147 whole native cards in its `schemas-card` slots, and
       "+2 more" opens in them.
 - [x] 2026-12-23: Builder schema card rows, production build, 147 cards, timed
-      in turn with the whole-card slot. 1280 px: first screen 2.1 s against
-      2.5 s, all cards 3.4 s against 2.5 s. 360 px with a 4x slower CPU: first
-      screen 10.2 s against 14.4 s, all cards 32.0 s against 14.4 s. Repeat
-      this when a long list, `ShellPageHost` or a page-wide `:has()` rule
-      changes: an attribute selector on `class` behind `html:has()` restyles
-      every element each time anything is added.
+      in turn with the whole-card slot, in Classic, Command and Halo. 1280 px:
+      first screen 1.8 to 2.0 s against 2.2 to 2.4 s, all cards 2.8 s. 360 px
+      with a 4x slower CPU: first screen 8.5 to 9.3 s against 11.8 to 13.7 s,
+      all cards 13.7 to 16.7 s. Repeat this when a long list, `ShellPageHost`,
+      a page-wide `:has()` rule or a looping animation changes: an attribute
+      selector on `class` behind `html:has()` restyles every element each time
+      anything is added, and an animated `background-position` leaves a slow
+      device no idle time.
+- [x] 2026-12-23: Command's line and Halo's rim, frozen at the same moments as
+      before the change, at 1280 and 360 px: same boxes, colours within 7 of
+      255.
 - [x] 2026-12-23: Builder schemas page, scroll position: jump to the bottom
       while the cards are still being drawn, reload halfway, and reload again
       before the cards are back. Each time the same card is on screen.
