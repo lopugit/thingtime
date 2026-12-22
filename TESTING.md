@@ -14538,6 +14538,40 @@ separate from deterministic discovery/lease tests.
 - [ ] Builder settings pages, not yet checked: the desktop app (keeps the
       native settings). The cold-load `/settings#lopu-credits` jump back to the
       top is fixed separately in PR #1699 (scroll restoration keyed by URL).
+- [x] 2026-12-19: Builder settings rows. Local stack, an account with no
+      saved settings pages. Each row of Mentions, Comments, Post width and
+      Subspaces (Things) and Media & downloads, File previews and Link
+      previews (Appearance) was captured as an element at 1280 and 360 px,
+      native against Builder, in the default and Midnight themes: identical
+      (0 levels). Two exceptions at 360 px, the switch of one row in Mentions
+      and one in File previews, differ by anti-aliasing only (at most 37
+      levels on the thumb's edge); their geometry matches to 0.01 px.
+      Each opened section, compared 1 px down (the native hairline is the
+      section's top border; the Builder draws it as its own line), is
+      identical too. Two small differences remain: Comments and Post width
+      at 1280 px (at most 8 levels on the summary chevron). Behaviour matches
+      line by line in both layouts:
+      - a switch flips, its summary updates, and the setting is kept after a
+        reload
+      - turning off Play videos inline disables Show players (opacity 0.4,
+        not-allowed), and clicking it changes nothing
+      - click a label, Tab focuses that row's switch, Space flips it
+      - the Comments select changes the summary
+      - Clear media cache works
+      - colours are on `#58ca70`, off `#7e7e8a`
+      An account whose settings pages were saved before still draws each of
+      these sections whole and natively in its slot, identical to native. In
+      the editor (Appearance page) the example shows each kind of row. Moving
+      a Link previews row's hint above its label and saving changes every
+      Link previews row and no other section, also after a reload, and the
+      switches still work. Reset afterwards.
+      `scripts/encoded-file.browser.mjs` (renders `FilePreviewSettings`)
+      passes on desktop and mobile with `TT_PLAYWRIGHT_MODULE` and
+      `TT_CHROMIUM_EXECUTABLE` set.
+- [ ] Builder settings rows, not yet checked: the drawer's settings popup
+      (same `SettingsContent`), the desktop app, and the sections that still
+      keep their rows native (Privacy, Appearance, Close menu after click,
+      Security, Builder and this device).
 - [x] 2026-12-18: Interface style on all my devices. Settings → Appearance →
       Navigation style → **Same on all my devices** is off for a new account.
       Turn it on: one private `settings-config` Thing (`surface: interface`)

@@ -107,7 +107,8 @@ export const SHELL_COMMANDS = [
 	'lopu.login',
 	'lopu.register',
 	'settings.tab',
-	'settings.login'
+	'settings.login',
+	'settings.switch'
 ] as const;
 
 export type ShellCommandName = (typeof SHELL_COMMANDS)[number];
