@@ -42,7 +42,7 @@
 (() => {
   const guard = 'tt-chunk-reload';
   let handled = false;
-  const showRecovery = () => {
+  const showRecovery = (message) => {
     const root = document.getElementById('root');
     if (!root || root.hasChildNodes()) return;
     const surface = document.createElement('main');
@@ -55,7 +55,7 @@
     title.textContent = 'Thingtime could not start';
     title.style.cssText = 'font-size:24px;line-height:1.25;margin:0 0 16px';
     const description = document.createElement('p');
-    description.textContent = 'A required app file did not load. Try again when your connection is ready.';
+    description.textContent = message || 'A required app file did not load. Try again when your connection is ready.';
     const retry = document.createElement('button');
     retry.type = 'button';
     retry.textContent = 'Try again';
@@ -88,4 +88,19 @@
     if (root) showRecovery();
     else document.addEventListener('DOMContentLoaded', showRecovery, { once: true });
   }, true);
+
+  // The router paints an empty hydrate surface while /api/root-data is in
+  // flight, so a hung load is not an empty root and the script-error path
+  // never runs. Past the root loader's own retries, a still-blank shell is
+  // the same stuck start. Painted text is left alone.
+  const revealBlankShell = () => {
+    if (handled) return;
+    const root = document.getElementById('root');
+    if (!root || (typeof root.querySelector === 'function' && root.querySelector('#tt-boot-recovery'))) return;
+    if ((root.innerText || '').replace(/\s+/g, '')) return;
+    handled = true;
+    while (root.firstChild) root.removeChild(root.firstChild);
+    showRecovery('Thingtime did not finish opening. Try again when your connection is ready.');
+  };
+  if (typeof setTimeout === 'function') setTimeout(revealBlankShell, 25000);
 })();

@@ -7,7 +7,7 @@ const source = readFileSync(new URL('../public/tt-boot.js', import.meta.url), 'u
 const guard = 'tt-chunk-reload';
 const moduleFailure = { target: { tagName: 'SCRIPT', type: 'module', src: 'https://app.test/assets/index.js' } };
 
-const createRuntime = ({ stored = new Map(), content = false, denied = false, bodyReady = true } = {}) => {
+const createRuntime = ({ stored = new Map(), content = false, denied = false, bodyReady = true, timer } = {}) => {
 	const listeners = new Map();
 	let reloads = 0;
 	const element = () => ({ style: {}, children: [], setAttribute() {}, addEventListener(name, handler) { this[name] = handler; }, append(...children) { this.children.push(...children); } });
@@ -23,7 +23,9 @@ const createRuntime = ({ stored = new Map(), content = false, denied = false, bo
 		addEventListener: (name, handler) => listeners.set(name, handler)
 	};
 	const document = { createElement: element, getElementById: () => bodyReady ? root : null, addEventListener: (name, handler) => listeners.set(name, handler) };
-	vm.runInNewContext(source, { window, document, URL, Date });
+	const context = { window, document, URL, Date };
+	if (timer) context.setTimeout = timer;
+	vm.runInNewContext(source, context);
 	return { root, stored, listeners, reloads: () => reloads, fail: (event = moduleFailure) => listeners.get('error')(event), bodyReady: () => { bodyReady = true; listeners.get('DOMContentLoaded')?.(); } };
 };
 
@@ -75,6 +77,22 @@ test('an early error waits for the root without overwriting rendered content', (
 	assert.equal(runtime.root.children.length, 0);
 	runtime.bodyReady();
 	assert.equal(runtime.root.children[0].id, 'tt-boot-recovery');
+});
+
+test('a blank shell is recoverable after the start deadline without hiding painted content', () => {
+	let fired;
+	const blank = createRuntime({ timer: (fn) => { fired = fn; return 1; } });
+	blank.root.innerText = '  ';
+	blank.root.firstChild = { id: 'hydrate' };
+	blank.root.removeChild = function () { this.firstChild = null; this.children = []; };
+	fired();
+	assert.equal(blank.root.children[0].id, 'tt-boot-recovery');
+	assert.match(blank.root.children[0].children[0].children[1].textContent, /did not finish opening/);
+
+	const painted = createRuntime({ timer: (fn) => { fired = fn; return 1; } });
+	painted.root.innerText = 'Login';
+	fired();
+	assert.equal(painted.root.children.length, 0);
 });
 
 test('the early recovery script is loaded before the application module', () => {

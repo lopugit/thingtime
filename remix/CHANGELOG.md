@@ -8,6 +8,7 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 - **Codex (AI)** — change made by the Codex AI assistant.
 - **Claude (AI)** — change made by the Claude AI assistant.
+- **Grok (AI)** — change made by the Grok AI assistant.
 - **Lopu** — change made manually by the developer.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
@@ -326,6 +327,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 ---
 
 ## [Unreleased]
+
+- 2026-12-22: **A stuck iOS shell is no longer a blank white screen.** The
+  native web view reports a failed navigation and a web process that was
+  killed, reloads that process once, then offers Try again. A destination
+  other than thingtime.com can also open Thingtime.com without the drawer
+  immediately sending it back. The boot script does the same for a page that
+  stays blank for 25 seconds, including the empty hydrate surface the router
+  paints while root data is still in flight. Painted content is left alone.
+  **Grok (AI)**
 
 - 2026-12-20: Add a manual, independently gated publisher for the Hobby
   production gateway, with Hobby-only alias assignment and rollback.
