@@ -218,9 +218,124 @@ checks apply to the current head; dated passing counts below are history.
       resolving an omitted input must never erase the filter. Run the live
       server Action suite and local nested/scope/history/identity tests.
 
-Use a disposable account and an isolated local Mongo instance; do not run mutation
-checks against existing personal data. Full feature coverage is tracked in
-[docs/local-workspaces.md](docs/local-workspaces.md).
+- [ ] A daemon disconnect during release reports failure and retains the claim;
+      after recovery, release removes only the verified owned resources.
+- [ ] Quit during container/native preparation and native duplication: no
+      background install or copy persists after shutdown completes.
+- [ ] Switching database identity with the same owner/task IDs never reuses
+      the previous database's native registration, claim or live view.
+
+See [the runbook](docs/agent-browsers.md) for commands and evidence boundaries.
+
+## Agent overview and task reporting
+
+- [ ] Through the actual connected MCP, verify a plain `things` token cannot
+      delegate Characters; authorize `agents.report` explicitly and negotiate
+      the exact origin's reporting/Characters/overview capabilities.
+- [ ] Prepare twice with one stable external task ID and confirm one Character
+      and binding. Use existing private saved pages, six schemas and Actions;
+      preserve their definitions and private audience. Reject a wrong origin,
+      foreign reference, public subspace and revoked membership.
+- [ ] Execute saved lifecycle/progress/question Actions, compare exact record
+      readback, and verify Character authorship plus owner-private visibility.
+      Retry the identical UUID request and verify no duplicate; reject changed
+      inputs, concurrent writes, foreign targets and ambiguous replay.
+- [ ] Revoke the PAT, disable the Character or remove workspace access and
+      verify reporting stops. Unknown measurements remain unknown. Run the
+      disposable HTTP/OAuth/MCP harness with an external synthetic fixture.
+- [ ] Prepare child and grandchild tasks through `parentExternalTaskId`; verify
+      distinct Characters, one inherited project, actual parent task links and
+      shared root task IDs. Parent/project mutation and ancestor revocation
+      must be refused. A caller delayed before lock acquisition must use fresh
+      bound records after acquiring it, without creating duplicate roots.
+- [ ] Create, retry and update one coordination post with an explicit renderer;
+      compare exact readback, verify anonymous/outsider refusal and preserve
+      the same post ID. Missing Components return structured failures.
+- [ ] Expand OAuth Advanced at desktop and mobile widths, inspect the separate
+      reporting permission and description, and scroll the full page. Keep
+      generated token fields masked in retained screenshots.
+
+- [ ] Author the dashboard page, components, schema references and write
+      Actions as saved Things in Thingtime. Confirm no account-specific Thing
+      definitions or credentials are committed with the reusable adapter.
+- [ ] Use an external `AGENT_OVERVIEW_AUTHORED_THINGS` JSON fixture to identify
+      disposable local saved Things. Keep it outside Git and verify selected
+      origin, IDs and `api.agent-overview` 2.0.0 before the run.
+- [ ] Compare project/task/agent records and relational todo, question and
+      progress Things with ordinary API readback under the same authorized
+      viewer. Verify ACL, Character, app namespace and scoped-token boundaries.
+- [ ] Exercise hierarchy, projects, agents, kanban, reports and questions
+      views; search/status/project filters; optional CSV active/blocked/complete
+      classifications; and cursor paging beyond 50 rows.
+- [ ] Change classifications or another cursor-bound filter and confirm the
+      old cursor is rejected. Confirm raw statuses, numeric depth and absent
+      titles are left for saved-page presentation; no indent, label or fallback
+      title is expected from the API.
+- [ ] Confirm complete versus partial coverage and lower-bound partial counts.
+      Include detached parents and cycles; preserve rows and identify unresolved
+      parents until their scan completes.
+- [ ] Leave measurements unknown and verify null/unavailable display, never
+      fabricated zero or inferred runtime. Record only measured values and
+      compare them against source Things.
+- [ ] Receive a stream snapshot, heartbeat and changed snapshot. Reconnect to
+      the current view without claiming event replay. Revoke access or change
+      data plane during streaming; stop presenting prior data as current.
+- [ ] In Builder, independently edit nested text, controls, icons and repeated
+      fields in the externally authored saved page. Save/reload and confirm
+      behavior; inspect desktop/mobile top-to-bottom and expanded controls.
+- [ ] Confirm no automatic ChatGPT/Codex transcript, tool, billing-token or
+      process-state capture is claimed by the read adapter.
+
+See [the adapter guide](docs/agent-overview.md) for the contract, external
+fixture boundary, coverage, stream recovery and Builder acceptance.
+
+- [ ] After merging another feature, password title search still filters before pagination, preserves q across pages, and both manifests advertise api.passwords 1.2.0; client and route search tests remain present.
+
+## Reusable local image and video compression
+
+- [ ] File selection is visible immediately on both the intrinsic page and a
+      previously saved Web Platform media program, without Run example. Change
+      settings after selecting a file; Start must use them without losing it.
+- [ ] Compress PNG/JPEG/TIFF/HEIC and animated GIF fixtures locally. Independently
+      decode outputs: compare dimensions, alpha, orientation, frames, delays and
+      loops, including optimized delta rectangles. Duplicate two compressor instances; each native file label must target its own input. JPEG transparency requires an explicit background. APNG, layered or
+      multi-page images, unsupported SVG and invalid files fail clearly.
+- [ ] Select a non-image file whose first 4096 bytes are `<!--` followed by many
+      repetitions of `--><!--`. The SVG header test must refuse it immediately
+      and the tab must stay responsive, never backtrack exponentially.
+      Regression coverage: `test:web-platform`.
+- [ ] Cancel while image codecs load and while encoding; stale jobs cannot
+      publish a preview/download. Asset loading fetches public same-origin WASM
+      only; selected bytes never enter a request. The worker still denies network.
+- [ ] In the actual Builder, edit nested heading text, a label, a numeric field,
+      a button and image preview independently; move/duplicate a control, save,
+      reload and verify the live compressor. Keep installed/deployed acceptance
+      separate from the isolated regression fixture.
+- [ ] Install `media-tools` as the intended account; inspect the returned owned
+      Page, Component and Action. An origin with suite capability below 1.7.0 refuses
+      this install before mutation; compatible 1.7.0 accepts it.
+- [ ] Run the isolated browser flow documented in README: actual WebCodecs
+      conversion, MP4 H.264/AAC, WebM VP9/Opus and explicit audio removal. Compare
+      downloaded bytes, codecs, dimensions, duration and tracks using ffprobe.
+- [ ] The opaque preview frame still has no same-origin permission. Its fixed
+      secure-host worker can encode and has a network-denying response CSP.
+      An iframe-local worker must not regress into a false unsupported browser.
+- [ ] Invalid files and unsupported codecs show a useful error and clear old
+      downloads. Cancel, Stop / clear, replacing the selected file and replacing
+      a run terminate work; delayed worker output never recreates a download.
+- [ ] Change settings and document labels/styles; save an edited Component,
+      reopen it through Builder and run it with those saved defaults. Reloading
+      never retains local selected video bytes. Check access as the owner.
+- [ ] On the intended deployed origin, encode a synthetic local clip, preview
+      it and download it. Compare the result with the independent source.
+- [ ] At desktop and 390px widths scroll the complete page and preview; open
+      the JSON editor and saved Component controls. No clipping, overlap or
+      horizontal overflow, including progress, errors, video and download.
+- [ ] Shared documentation examples still validate through saved-Thing grammar
+      after adding guide sections; locate examples by section ID, not position.
+- [ ] Lopu's default and custom base prompt paths retain framework-discovery
+      guidance for `/docs/builder`, components, demos and Action inspection.
+      Missing tools or short Action budgets never imply encoding is impossible.
 
 - [ ] Anonymous create/edit/export must make no account write. Login/logout and
       account/database switches never adopt or expose another workspace's data.
@@ -8846,6 +8961,22 @@ a label. Browse cards and `/things` tiles are LINKS, never armed controls.
       selections and switch accounts while saving. Requests wait for saves;
       a refusal cancels that send and stale responses cannot overwrite newer
       choices or another account. Regression coverage: `test:lopu-ui`.
+- [ ] Keep create, rename and delete requests pending while switching accounts,
+      including switching away and back. Late successes and failures must not
+      restore the previous account's chats, provider choice, messages, notices
+      or cache. The new account can load chats immediately; an old completion
+      cannot release its pending credential-save fence. Try a queued send whose
+      explicit credential has disappeared or become unavailable: it must stop
+      with an error before sending, even when the prior choice used credits.
+- [ ] While a rename or delete is pending, save a personal credential in another
+      chat, select it and load a new message. Refuse the earlier mutation; only
+      its own title or removed entry returns. The confirmed credential, later
+      selection, message and cached list survive. A successful rename response
+      containing older chat metadata must not restore a credit-backed choice.
+- [ ] Delete a selected chat with a different credential from the account's
+      new-chat default, then send a new message: the default handles it. Refuse
+      deletion and verify the prior chat/choice return only if no later draft
+      settings or selection have changed.
 - [ ] At desktop and 390px, scroll defaults and open chat settings top to bottom;
       select credentials/models, reopen and reload. Edit nested label/control
       blocks with Builder, save, reload and confirm credential actions still
