@@ -40,6 +40,7 @@ function harness(callback: () => void | Promise<unknown>) {
     onChanged: (_id: string, change: (current: typeof post) => typeof post) => { post = change(post); },
     setReplies: (change: (current: any[]) => any[]) => { replies = change(replies); },
     setCachedThread() {}, commentSort: null, isPendingComment: (entry: any) => !!entry.pending,
+    fullEditor: true, defaultCommentsOpen: false, closeReplyComposer() {},
     onEngagement() {}, setRepliesOpen() {}, setRichReplyOpen() {}, setRichCommentOpen() {},
     setCommentText() { effects.restored++; }, setReplyText() { effects.restored++; },
     lopu() { effects.errors++; }, onCommentAdded: callback, notifyCommentAdded

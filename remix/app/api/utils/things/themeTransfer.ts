@@ -1,6 +1,7 @@
 import { deleteTheme, getOwnedTheme, getSharedTheme, saveTheme } from '../themes/themes';
 import type { JsonValue, TransferThing } from '../../../utils/thingTransfer/format';
 import { readManagedContentFolder } from './managedPlacement';
+import { PublicError } from '../errors/safeError';
 
 const defaults = { owned: getOwnedTheme, shared: getSharedTheme, save: saveTheme, remove: deleteTheme, folder: readManagedContentFolder };
 
@@ -19,11 +20,11 @@ export const readTransferTheme = async (ownerId: string | undefined, id: string,
 export const validateTransferTheme = (thing: TransferThing): void => {
   if (!isTransferTheme(thing) || thing.targetId || thing.extended != null || thing.tags?.length ||
     Object.keys(thing.crystal).some(key => key !== 'name' && key !== 'theme')) {
-    throw new Error('Theme transfers contain only a name, theme tokens and optional folder placement');
+    throw new PublicError('Theme transfers contain only a name, theme tokens and optional folder placement');
   }
   if (typeof thing.crystal.name !== 'string' || !thing.crystal.name.trim() || thing.crystal.name.length > 60 ||
     !thing.crystal.theme || typeof thing.crystal.theme !== 'object' || Array.isArray(thing.crystal.theme)) {
-    throw new Error('A theme transfer requires a name and theme token object');
+    throw new PublicError('A theme transfer requires a name and theme token object');
   }
 };
 

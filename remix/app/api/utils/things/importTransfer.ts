@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { PublicError } from '../errors/safeError';
+import { transferFailure } from './transferFailure';
 import { moveManagedContent } from './managedPlacement';
 import { isProtectedThingtime } from '../../../schemas/registry';
 import { orderedTransferAttachments, serializeTransfer, transferAnnotations, transferLimitRefusal, validateTransfer, type ThingTransfer, type TransferThing } from '../../../utils/thingTransfer/format';
@@ -54,7 +56,7 @@ export const orderTransferImports = (manifest: ThingTransfer): TransferThing[] =
     const next = [...remaining.values()].find((thing) => ![thing.folderId, thing.targetId,
       ...(thing.thingtime.includes('data') && typeof thing.crystal.schemaId === 'string' ? [thing.crystal.schemaId] : [])
     ].some((id) => id && remaining.has(id)));
-    if (!next) throw new Error('Circular folder, target, or schema provenance in the import');
+    if (!next) throw new PublicError('Circular folder, target, or schema provenance in the import');
     ordered.push(next); remaining.delete(next.id);
   }
   return ordered;
@@ -81,14 +83,14 @@ export const importTransfer = async (
       else validateTransferAlgorithm(theme);
       if (ordered.some(thing => thing.folderId === theme.id || thing.targetId === theme.id) ||
         orderedTransferAttachments(manifest).some(file => file.targetId === theme.id)) {
-        throw new Error('Themes and algorithms cannot own child Things or gallery files');
+        throw new PublicError('Themes and algorithms cannot own child Things or gallery files');
       }
     }
     for (const recording of ordered.filter(isTransferRecording)) {
       recordingTransferFile(recording, manifest);
     }
     for (const emoji of ordered.filter(isTransferEmoji)) emojiTransferFile(emoji, manifest);
-  } catch (error) { return fail(400, error instanceof Error ? error.message : 'Invalid transfer'); }
+  } catch (error) { return transferFailure(error, 400, 'Invalid transfer', signal); }
   const refusal = transferLimitRefusal(manifest, limits);
   if (refusal) return fail(413, refusal);
   if (manifest.things.some((thing) => isProtectedThingtime(thing.thingtime) && !dedicatedTransfer(thing))) return fail(403, 'Managed account records must use their dedicated import workflow');
@@ -115,7 +117,7 @@ export const importTransfer = async (
   const expires = Date.now() + HOST_RUN_MS;
   const check = () => {
     signal?.throwIfAborted();
-    if (Date.now() > expires) throw new Error('The import timed out');
+    if (Date.now() > expires) throw new PublicError('The import timed out');
   };
   try {
     for (const recording of ordered.filter(isTransferRecording)) {
@@ -123,7 +125,7 @@ export const importTransfer = async (
       const file = recordingTransferFile(recording, manifest);
       const copied = files.get(file.id)!;
       const uploaded = await deps.getFile(viewer.id, copied);
-      if (!uploaded || uploaded.attachmentPurpose !== (recording.crystal.filePurpose === 'file' ? 'file' : 'recording')) throw new Error('File upload purpose does not match the transfer');
+      if (!uploaded || uploaded.attachmentPurpose !== (recording.crystal.filePurpose === 'file' ? 'file' : 'recording')) throw new PublicError('File upload purpose does not match the transfer');
       prepareRecordingImport(uploaded, viewer.id, file.bytes, transferAnnotations(file));
       // Embedded recording URLs use the original Thing ID, whereas archive
       // byte entries have distinct portable IDs. Both resolve to the new file.
@@ -158,7 +160,7 @@ export const importTransfer = async (
       if (isFail(inspected)) throw inspected;
       for (const file of bound) {
         const uploaded = await deps.getFile(viewer.id, files.get(file.id)!);
-        if (!uploaded || ('bytes' in file ? uploaded.attachmentLinked || uploaded.crystal.size !== file.bytes : !uploaded.attachmentLinked || uploaded.crystal.url !== file.url)) throw new Error('Uploaded file does not match the transfer');
+        if (!uploaded || ('bytes' in file ? uploaded.attachmentLinked || uploaded.crystal.size !== file.bytes : !uploaded.attachmentLinked || uploaded.crystal.url !== file.url)) throw new PublicError('Uploaded file does not match the transfer');
       }
       inspections.set(thing.id, inspected);
     }
@@ -307,7 +309,7 @@ export const importTransfer = async (
         }
       } catch { remaining.push(id); }
     }
-    const failure = isFail(error) ? error : fail(400, error instanceof Error ? error.message : 'Import failed');
+    const failure = transferFailure(error, 400, 'Import failed', signal);
     return { ...failure,
       ...(remaining.length ? { status: 503, error: 'Import failed and some new copies could not be cleaned up', remainingIds: remaining } : {}) };
   }

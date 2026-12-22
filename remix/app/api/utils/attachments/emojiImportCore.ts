@@ -1,3 +1,4 @@
+import { PublicError } from '../errors/safeError';
 import type { AttachmentDoc } from './attachmentStore';
 
 /** Server-generated attempt identity, never read from a portable manifest.
@@ -12,7 +13,7 @@ export const validateEmojiImportAttempt = (attempt: EmojiImportAttempt): void =>
   if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(attempt.id) ||
     attempt.id.length !== 36 || !Number.isSafeInteger(attempt.bytes) || attempt.bytes <= 0 ||
     attempt.bytes > 512 * 1024 || !['image/gif', 'image/jpeg', 'image/png', 'image/webp'].includes(attempt.mime)) {
-    throw new Error('Invalid emoji import attempt');
+    throw new PublicError('Invalid emoji import attempt');
   }
 };
 
@@ -31,7 +32,7 @@ export const assertFreshEmojiImport = (
     !Number.isFinite(now.getTime()) || doc.attachmentExpiresAt <= now ||
     doc.crystal.mediaKind !== 'image' || doc.crystal.contentType !== attempt.mime ||
     doc.crystal.size !== attempt.bytes || doc.objectSizeBytes !== attempt.bytes) {
-    throw new Error('Emoji import requires a fresh, ready, owned image upload with matching bytes');
+    throw new PublicError('Emoji import requires a fresh, ready, owned image upload with matching bytes');
   }
 };
 
