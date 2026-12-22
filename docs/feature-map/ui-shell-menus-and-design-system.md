@@ -792,6 +792,47 @@ and the appearance settings.
     their inputs, the pressed and busy states, hover and press, the query
     icon, slots and the card keys, example data, block expansion and the
     render policy.
+- **Builder Components page.** In Builder Thingtime (not the desktop app)
+  `/components` draws `schemas/thingtimeApp/componentsPageComponent.ts`
+  (classes `ttco-`) around the native query box and cards.
+  `ComponentsLibrary/ComponentsBrowsePage.tsx` is the seam: it builds the
+  query box, the catalog importer, the scroll sentinel and each card once,
+  draws the native layout in native mode, and in Builder mode loads
+  `ShellPageHost` (`page="components"`, page key `thingtime-components`)
+  lazily with the native layout as the Suspense fallback. Only `/components`
+  is rebuilt; `/components/:key` and its docs stay native.
+  - **Data.** `shell.componentsPage.*` (`ShellComponentsPageScope`): `busy`
+    (first page loading), `moreBusy`, `signedIn`, `view` (`grid`, `feed`,
+    `columns`, `name`), `sort` (`newest`, `popular`, `oldest`), `scope`
+    (`all`, `mine`, `library`), `lib` (one flag per library filter), `count`
+    (the count line), `cards` (family keys), `empty` (`visible` plus one flag
+    per message), `more` (`visible`) and `has.<part>`. The editor shows
+    `EXAMPLE_SHELL_COMPONENTS_PAGE`.
+  - **Commands.** `components.submit`, `components.schemas` (the 💎 Schemas
+    button), `components.lib {lib}`, `components.view {view}`,
+    `components.sort {sort}`, `components.scope {scope}` (needs an account)
+    and `components.more` (Load more). Each handler checks its input against
+    the native option lists.
+  - **Slots.** `components-importer` (administrators only),
+    `components-query` (wrapped in its own form, so Enter still searches),
+    `components-sentinel` (infinite scroll; the native page keeps the
+    sentinel element in state so the observer follows it into the Builder
+    page) and `components-card`, repeated by a keyed `ttEach` (one native
+    `ComponentCard` each, with its live preview, args, schema, reactions,
+    library and version saving). The header, the Schemas button, the search
+    field and Search button, each library, view, sort and show pill, the count
+    line, the card list, the three empty messages and Load more are editable
+    blocks.
+  - **Card list.** One block for every view: `data-user-view` on the column
+    and the list picks the layout (grid `repeat(auto-fill, minmax(340px,
+    1fr))`, feed column, or 1/2/3 newspaper columns at Chakra's md and xl), so
+    the feed's narrower column and every layout are restyled in one place.
+    In columns each card's slot is a block with `break-inside: avoid`.
+  - **Parity.** `componentsPageComponent.test.ts` checks the rules, commands
+    and their inputs, the library labels against `COMPONENT_LIBRARY_LABELS`,
+    the pressed and busy states, pill hover and press, the view layouts,
+    slots and the card key,
+    example data, block expansion, the query icon and the render policy.
 - **Builder Lopu page.** In Builder Thingtime (not the desktop app) `/lopu`
   and `/lopu/:chatId` draw `schemas/thingtimeApp/lopuPageComponent.ts`
   (classes `ttlp-`) around the native conversations list and chat.
