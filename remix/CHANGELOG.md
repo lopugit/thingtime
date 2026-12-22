@@ -106,6 +106,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-18: **Builder Thingtime: Messages Spaces rows are editable row
+  templates.** On the Builder Messages page the Spaces list's community
+  switcher, community name, sections, channels, Add channel, the
+  no-communities message and direct messages are now blocks; the ＋, ⚙️ and
+  ⋯ menus stay native. Any Builder block can now open a native right-click
+  menu (`data-user-shell-menu`); channel rows use it for Rename.
+  [PR #1706 notes](../PRs/1706-claude-builder-spaces-rows--editable-row-templates-messages-spaces-rows.md).
+  **Claude (AI)**
 - 2026-12-18: **Builder Thingtime: Messages Chats rows are editable row
   templates.** On the Builder Messages page the Chats list's title, New
   group, Message requests and each conversation's avatar, name, time,

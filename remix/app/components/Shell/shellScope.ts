@@ -315,12 +315,14 @@ export const EXAMPLE_SHELL_FEED: ShellFeedScope = Object.freeze({
 }) as ShellFeedScope;
 
 // The Messenger (/messages; Messenger/MessengerPage.tsx). Only its page host
-// fills it. The Show Lopu chats switch, the Spaces list, the people search box
-// and its results, and the open conversation (or message requests) are slots;
-// the Chats list draws each conversation as a row template. `list` is the
-// whole native list, still filled for pages saved before the Chats rows.
-export const MESSAGES_PAGE_PARTS = ['lopuToggle', 'list', 'search', 'results', 'conversation'] as const;
-export type MessagesPagePart = (typeof MESSAGES_PAGE_PARTS)[number];
+// fills it. The Show Lopu chats switch, the people search box and its results,
+// the Spaces menus and the open conversation (or message requests) are slots;
+// the Chats and Spaces lists draw each conversation and channel as a row
+// template.
+export const MESSAGES_PAGE_PARTS = ['lopuToggle', 'search', 'results', 'spacesAdd', 'spaceSettings', 'conversation'] as const;
+// The whole native list, still filled for pages saved before the row templates.
+export const LEGACY_MESSAGES_PAGE_PARTS = ['list'] as const;
+export type MessagesPagePart = (typeof MESSAGES_PAGE_PARTS)[number] | (typeof LEGACY_MESSAGES_PAGE_PARTS)[number];
 
 // One conversation in the Chats list (Messenger/chatRowFields.ts), drawn by the
 // page's row template one field per block.
@@ -357,23 +359,61 @@ export type ShellChatsScope = {
 	empty: boolean;
 };
 
+// One channel or direct message in the Spaces list (Messenger/spaceRowFields.ts).
+export type ShellSpaceRow = {
+	id: string;
+	// "#" before a channel's name ('' for a direct message).
+	prefix: string;
+	// The channel's name, or "👥 Ada, Bo" / "🦄 Lopu" for a direct message.
+	name: string;
+	// Unread messages: "3", "99+" or '' for none.
+	unread: string;
+	// The open conversation.
+	active: boolean;
+};
+
+export type ShellSpaceSection = {
+	// The section's id, or "root" for the Channels section after the others.
+	id: string;
+	name: string;
+	// Unfolded: its channels show.
+	open: boolean;
+	// Has a ⋯ menu (Rename section, Add channel here): an admin's own section.
+	menu: boolean;
+	channels: ShellSpaceRow[];
+};
+
+export type ShellSpacesScope = {
+	// The community switcher: each community's first two letters.
+	communities: { id: string; name: string; initials: string; active: boolean }[];
+	// The community on show; Add channel shows unless an AI app runs it.
+	community: { visible: boolean; name: string; addChannel: boolean };
+	sections: ShellSpaceSection[];
+	// No communities yet: Create or Join one.
+	empty: boolean;
+	dms: ShellSpaceRow[];
+};
+
 export type ShellMessagesScope = {
 	// 'slack' (Spaces) or 'messenger' (Chats).
 	mode: 'slack' | 'messenger';
-	// Which columns show: on a phone the list and the conversation take turns.
-	show: { list: boolean; conversation: boolean };
+	// What shows: on a phone the list and the conversation take turns, and the
+	// list draws Chats or Spaces.
+	show: { list: boolean; conversation: boolean; chats: boolean; spaces: boolean };
 	// Nothing open yet.
 	empty: { visible: boolean; icon: string; text: string };
 	chats: ShellChatsScope;
+	spaces: ShellSpacesScope;
 	has: Record<MessagesPagePart, boolean>;
 };
 
 export const DEFAULT_SHELL_MESSAGES: ShellMessagesScope = Object.freeze({
 	mode: 'messenger',
-	show: { list: false, conversation: false },
+	show: { list: false, conversation: false, chats: false, spaces: false },
 	empty: { visible: false, icon: '', text: '' },
 	chats: { requests: '', rows: [], empty: false },
-	has: Object.fromEntries(MESSAGES_PAGE_PARTS.map((part) => [part, false])) as Record<MessagesPagePart, boolean>
+	spaces: { communities: [], community: { visible: false, name: '', addChannel: false }, sections: [], empty: false, dms: [] },
+	has: Object.fromEntries([...MESSAGES_PAGE_PARTS, ...LEGACY_MESSAGES_PAGE_PARTS].map((part) => [part, false])) as Record<MessagesPagePart, boolean>
 }) as ShellMessagesScope;
 
 const EXAMPLE_CHAT: ShellChatRow = { id: '', name: '', time: '', preview: '', muted: false, unread: false, active: false, avatar: 'one', source: '', glyph: '', sourceLabel: '', firstPhoto: false, firstLetter: '', secondPhoto: false, secondLetter: '' };
@@ -382,7 +422,8 @@ const EXAMPLE_CHAT: ShellChatRow = { id: '', name: '', time: '', preview: '', mu
 // every native part's label and the empty message.
 export const EXAMPLE_SHELL_MESSAGES: ShellMessagesScope = Object.freeze({
 	mode: 'messenger',
-	show: { list: true, conversation: true },
+	// Both lists, so each can be selected and restyled.
+	show: { list: true, conversation: true, chats: true, spaces: true },
 	empty: { visible: true, icon: '💬', text: 'Pick a conversation, or search for someone to message' },
 	// Every kind of row: unread, open, a two-person group, Lopu, a photo and muted.
 	chats: {
@@ -396,7 +437,35 @@ export const EXAMPLE_SHELL_MESSAGES: ShellMessagesScope = Object.freeze({
 		// The empty message shows too, so it can be selected and restyled.
 		empty: true
 	},
-	has: Object.fromEntries(MESSAGES_PAGE_PARTS.map((part) => [part, true])) as Record<MessagesPagePart, boolean>
+	// Two communities, a section with its ⋯ menu, an open and an unread channel,
+	// a folded section, direct messages, and the no-communities message.
+	spaces: {
+		communities: [
+			{ id: 'example-space-crew', name: 'Crew', initials: 'CR', active: true },
+			{ id: 'example-space-book', name: 'Book club', initials: 'BO', active: false }
+		],
+		community: { visible: true, name: 'Crew', addChannel: true },
+		sections: [
+			{
+				id: 'example-section-projects',
+				name: 'Projects',
+				open: true,
+				menu: true,
+				channels: [
+					{ id: 'example-channel-launch', prefix: '#', name: 'launch', unread: '3', active: false },
+					{ id: 'example-channel-design', prefix: '#', name: 'design', unread: '', active: true }
+				]
+			},
+			{ id: 'example-section-archive', name: 'Archive', open: false, menu: true, channels: [] },
+			{ id: 'root', name: 'Channels', open: true, menu: false, channels: [{ id: 'example-channel-general', prefix: '#', name: 'general', unread: '', active: false }] }
+		],
+		empty: true,
+		dms: [
+			{ id: 'example-dm-ada', prefix: '', name: 'Ada', unread: '1', active: false },
+			{ id: 'example-dm-group', prefix: '', name: '👥 Ada, Bo', unread: '', active: false }
+		]
+	},
+	has: Object.fromEntries([...MESSAGES_PAGE_PARTS, ...LEGACY_MESSAGES_PAGE_PARTS].map((part) => [part, true])) as Record<MessagesPagePart, boolean>
 }) as ShellMessagesScope;
 
 // The notification history (/notifications; Notifications/NotificationsPage.tsx).
