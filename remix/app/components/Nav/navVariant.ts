@@ -4,7 +4,7 @@ import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
 // Builder navbar (see components/Shell/ShellNavHost), Halo until another style
 // is chosen at thingtime.settings.nav.variant. `classic` is the built-in
 // Nav.tsx with the native pages: it is no longer offered as a choice, and a
-// saved native mode is ignored, but the desktop app still draws it because its
+// saved native mode gets Halo, but the desktop app still draws it because its
 // bar sits inside the window titlebar (Shell/AppNav.tsx). The navbar drawn is
 // mirrored into the synchronous tt-nav-variant cache so the first paint already
 // shows it while the localforage blob loads.
@@ -59,10 +59,11 @@ export type NavPreference = {
 	builderVariant: BuilderNavVariant;
 };
 
-/** Resolve the saved navbar style. Everyone gets Builder Thingtime: a saved
- * native mode (chosen before the option was removed) is ignored. */
-export const resolveNavPreference = (_storedMode: unknown, storedVariant: unknown): NavPreference => {
-	const builderVariant = normalizeNavVariant(storedVariant);
+/** Resolve the saved navbar style. Everyone gets Builder Thingtime. A saved
+ * native mode (the old default, synced to every device) gets Halo: the
+ * Builder style stored beside it was the old default, not a choice on view. */
+export const resolveNavPreference = (storedMode: unknown, storedVariant: unknown): NavPreference => {
+	const builderVariant = storedMode === 'native' ? DEFAULT_BUILDER_NAV_VARIANT : normalizeNavVariant(storedVariant);
 	return { mode: 'builder', variant: builderVariant, builderVariant };
 };
 

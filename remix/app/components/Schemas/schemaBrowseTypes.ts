@@ -271,3 +271,16 @@ export const entryToSearchSource = (entry: BrowseSchemaEntry): SchemaSource | nu
   const card = entryToCardSource(entry);
   return card ? toSearchSource(card) : null;
 };
+
+/**
+ * The next page's cursor, handed out once per load. It marks the load as
+ * started straight away, so a second call before React re-renders gets
+ * nothing: the infinite-scroll marker and the Load more button can fire
+ * within the same few milliseconds, and the page's `loading` state only
+ * catches up on the next render.
+ */
+export const claimNextPage = (state: { nextCursor: string | null; loading: boolean }): string | null => {
+  if (!state.nextCursor || state.loading) return null;
+  state.loading = true;
+  return state.nextCursor;
+};

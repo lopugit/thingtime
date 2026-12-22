@@ -1,3 +1,4 @@
+import { PublicError } from '../errors/safeError';
 import { serverScanGuard } from '../serverWorkGuard';
 import type { WorkGuard } from '../../../utils/workGuard';
 import { defaultsFromArgs, sanitizeArgSpecs, visitStoredTemplateActions, iterateStoredTemplateActions, StoredReferenceUnsupportedError } from '../../../components/ComponentsLibrary/componentTemplate';
@@ -63,7 +64,7 @@ export function visitStoredBlocks(nodes: unknown, visit: (block: Record<string, 
  while (pending.length) {
   const {block,frame:parent} = pending.pop()!;
   if (!block || typeof block !== 'object') continue;
-  if (seen.has(block)) throw new Error('Cyclic or repeated block reference');
+  if (seen.has(block)) throw new PublicError('Cyclic or repeated block reference');
   seen.add(block);
   const scope = block.source || (block.args && block.type !== 'component') ? storedComponentScope({},block.args) : parent.scope;
   visit(block,scope);

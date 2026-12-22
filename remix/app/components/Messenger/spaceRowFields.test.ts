@@ -73,7 +73,7 @@ test('no communities: the empty message, no sections and no direct messages', ()
 });
 
 test('a channel offers Rename on right-click unless an AI app runs it; unread counts cap at 99+', () => {
-	assert.deepEqual(channelMenuItems(chat({ chatType: 'channel' })), [{ id: 'rename', label: '✏️ Rename channel' }]);
+	assert.deepEqual(channelMenuItems(chat({ chatType: 'channel' })), [{ id: 'rename', label: 'Rename channel', icon: '✏️' }]);
 	assert.deepEqual(channelMenuItems(chat({ chatType: 'channel', externalSource: { provider: 'chatgpt', label: 'ChatGPT' } as ChatSummary['externalSource'] })), []);
 	assert.deepEqual([0, 3, 99, 100].map(unreadBadge), ['', '3', '99', '99+']);
 });

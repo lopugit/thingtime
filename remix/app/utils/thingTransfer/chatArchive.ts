@@ -1,6 +1,6 @@
 import { CHAT_ARCHIVE_THINGTIME, MAX_CHAT_NAME_CHARS, MAX_CHAT_TOPIC_CHARS, MAX_NICKNAME_CHARS } from '../../schemas/registry';
 import { customReactionEmojiId, sanitizeChatReactionToken } from '../reactionTokens';
-import { validateTransfer, type TransferThing, type TransferFile, type TransferLink } from './format';
+import { TransferFormatError, validateTransfer, type TransferThing, type TransferFile, type TransferLink } from './format';
 
 // Portable historical records, never live users, memberships or send commands.
 // The dedicated writer must store these as separate private, importer-owned
@@ -15,7 +15,7 @@ export const validArchiveToolHistory = (value: unknown): value is ArchiveToolRec
 export const isTransferChatArchive = (thing: Pick<TransferThing, 'thingtime'>) =>
   thing.thingtime.length === 1 && (CHAT_ARCHIVE_KINDS as readonly string[]).includes(thing.thingtime[0]);
 
-const reject = (): never => { throw new Error('Invalid private chat archive'); };
+const reject = (): never => { throw new TransferFormatError('Invalid private chat archive'); };
 const text = (value: unknown, max: number, required = false): value is string =>
   typeof value === 'string' && value.length <= max && (!required || !!value.trim()) && !value.includes('\0');
 const date = (value: unknown) => typeof value === 'string' &&

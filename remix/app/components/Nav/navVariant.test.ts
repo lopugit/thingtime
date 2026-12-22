@@ -63,9 +63,9 @@ test('a saved Builder style is drawn with or without a saved mode', () => {
 	}
 });
 
-test('a saved native mode is ignored and the saved Builder style is kept', () => {
-	assert.deepEqual(resolveNavPreference('native', 'orbit'), { mode: 'builder', variant: 'orbit', builderVariant: 'orbit' });
-	assert.deepEqual(resolveNavPreference('native', 'command'), { mode: 'builder', variant: 'command', builderVariant: 'command' });
+test('a saved native mode gets Halo, whatever Builder style was stored beside it', () => {
+	assert.deepEqual(resolveNavPreference('native', 'orbit'), { mode: 'builder', variant: 'halo', builderVariant: 'halo' });
+	assert.deepEqual(resolveNavPreference('native', 'command'), { mode: 'builder', variant: 'halo', builderVariant: 'halo' });
 	assert.deepEqual(resolveNavPreference('native', undefined), { mode: 'builder', variant: 'halo', builderVariant: 'halo' });
 	assert.deepEqual(resolveNavPreference('native', 'classic'), { mode: 'builder', variant: 'halo', builderVariant: 'halo' });
 });
