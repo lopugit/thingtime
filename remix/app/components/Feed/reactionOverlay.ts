@@ -1,3 +1,5 @@
+import { commentBodyOf, type CommentBody } from './commentEditCore';
+
 // The viewer's local reaction truth, per thing id — the merge layer between
 // optimistic taps and background refetches.
 //
@@ -24,7 +26,7 @@
 // The registry is module-memory only (resets on reload — by then the server
 // has the truth) and holds one small entry per thing the viewer touched.
 
-type OverlayTarget = {
+type OverlayTarget = CommentBody & {
   id: string;
   reactionCounts?: Record<string, number>;
   viewerReactions?: string[];
@@ -38,6 +40,13 @@ type OverlayEntry = {
 };
 
 const overlays = new Map<string, OverlayEntry>();
+const commentBodies = new Map<string, { body: CommentBody; notedAt: number }>();
+export const noteLocalCommentBody = (id: string, body: CommentBody, notedAt = Date.now()) => {
+  commentBodies.delete(id);
+  commentBodies.set(id, { body, notedAt });
+  // Bound memory across a long session. This is not an authorization cache.
+  if (commentBodies.size > 400) commentBodies.delete(commentBodies.keys().next().value!);
+};
 
 export const noteLocalReactions = (
   id: string,
@@ -56,6 +65,11 @@ export const noteLocalReactions = (
 // changes nothing re-renders nothing.
 export const mergeReactionOverlay = <T extends OverlayTarget>(fetchStartedAt: number, entry: T): T => {
   let next = entry;
+  const edit = commentBodies.get(entry.id);
+  if (edit && typeof entry.text === 'string' && Array.isArray(entry.tags)) {
+    if (fetchStartedAt < edit.notedAt) next = { ...next, ...edit.body };
+    else noteLocalCommentBody(entry.id, commentBodyOf(entry), fetchStartedAt);
+  }
   const overlay = overlays.get(entry.id);
   if (overlay) {
     if (fetchStartedAt >= overlay.notedAt) {

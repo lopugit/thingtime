@@ -13,11 +13,14 @@ export type CommentPreferences = {
 	openByDefault: boolean;
 	// how many comments a conversation shows before "Show previous comments"
 	initialCount: number;
+	// write comments and replies in the full editor (formatting, attachments,
+	// tags) instead of the one-line box
+	fullEditor: boolean;
 };
 
 export const COMMENT_INITIAL_COUNTS = [1, 2, 3, 5, 10] as const;
 export const COMMENT_PREFERENCES_KEY = 'tt-comment-preferences-v1';
-export const DEFAULT_COMMENT_PREFERENCES: CommentPreferences = { openByDefault: true, initialCount: 5 };
+export const DEFAULT_COMMENT_PREFERENCES: CommentPreferences = { openByDefault: true, initialCount: 5, fullEditor: true };
 const CHANGE_EVENT = 'tt-comment-preferences';
 
 export const normalizeCommentPreferences = (value: unknown): CommentPreferences => {
@@ -25,7 +28,8 @@ export const normalizeCommentPreferences = (value: unknown): CommentPreferences 
 	const count = Number(record.initialCount);
 	return {
 		openByDefault: typeof record.openByDefault === 'boolean' ? record.openByDefault : DEFAULT_COMMENT_PREFERENCES.openByDefault,
-		initialCount: (COMMENT_INITIAL_COUNTS as readonly number[]).includes(count) ? count : DEFAULT_COMMENT_PREFERENCES.initialCount
+		initialCount: (COMMENT_INITIAL_COUNTS as readonly number[]).includes(count) ? count : DEFAULT_COMMENT_PREFERENCES.initialCount,
+		fullEditor: typeof record.fullEditor === 'boolean' ? record.fullEditor : DEFAULT_COMMENT_PREFERENCES.fullEditor
 	};
 };
 

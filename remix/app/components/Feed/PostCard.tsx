@@ -54,10 +54,12 @@ import { PostAttachments } from '~/components/Attachments/PostAttachments';
 import { downloadableAttachments } from '~/components/Attachments/attachmentUiCore';
 import { useAttachmentArchive } from '~/components/Attachments/useAttachmentArchive';
 import type { PostArchiveTarget } from './PostThingMenu';
+import { quietSx } from '~/theme/quiet';
 import { sanitizeReactionToken } from '~/utils/reactionTokens';
 import { getUserDisplayName, getUserIdentityDetail } from '~/utils/userIdentity';
 import { RAINBOW } from '~/theme/rainbow';
 import { PostComposer } from './PostComposer';
+import { canEditCommentBody, commentBodyOf } from './commentEditCore';
 import { PostThingMenu } from './PostThingMenu';
 import { PersistedThingMenu } from '../Thingtime/ContextMenu/PersistedThingMenu';
 import { CustomAudienceModal } from './CustomAudienceModal';
@@ -68,8 +70,8 @@ import { useSubspacePrefs } from '~/components/Subspaces/useSubspacePrefs';
 import { RemoveModal, ReportModal, loadModerationSubspace, type RemoveChoice, type ReportChoice } from '~/components/Subspaces/ModerationModals';
 import { splashEmoji } from './emojiSplash';
 import { isUnknownReactionFailure, reactionFailureMessage, shouldReconcileReactionFailure } from './reactionFailure';
-import { mergeReactionOverlay, mergeReactionOverlays, noteLocalReactions } from './reactionOverlay';
-import { fetchThreadInto, getCachedThread, prefetchNextDepth, setCachedThread, warmAvatars } from './threadCache';
+import { mergeReactionOverlay, mergeReactionOverlays, noteLocalCommentBody, noteLocalReactions } from './reactionOverlay';
+import { fetchThreadInto, getCachedThread, patchCachedCommentBody, prefetchNextDepth, setCachedThread, warmAvatars } from './threadCache';
 import { commentsStartOpen, useCommentPreferences } from './commentPreferences';
 import { POST_READING_WIDTH, postSpansFullWidth, useFullBleed, useFullWidthPosts } from './postWidth';
 import { canonicalPostTags } from '~/components/Attachments/attachmentUiCore';
@@ -262,6 +264,14 @@ export type PostCardProps = {
 	// media pages: the parent post's gallery this media belongs to, so the menu
 	// can offer "Download all" for the whole set instead of the single file
 	gallery?: { id: string; fileCount: number } | null;
+};
+
+// A saved comment edit, kept over older background reads and cached threads.
+const rememberCommentEdit = (updated: PublicPost) => {
+  const body = commentBodyOf(updated);
+  noteLocalCommentBody(updated.id, body);
+  patchCachedCommentBody(updated.id, body);
+  return body;
 };
 
 const notifyCommentAdded = (callback?: () => void | Promise<unknown>) => {
@@ -944,7 +954,9 @@ const CommentRow = (props: {
   const [visibleReplies, setVisibleReplies] = React.useState(5);
   // the replies the viewer sent from this row — kept visible under a sort
   const freshReplies = useFreshCommentIds();
+  const { fullEditor } = useCommentPreferences();
   const [richReplyOpen, setRichReplyOpen] = React.useState(false);
+  const replyHasContentRef = React.useRef(false);
   const [repliesLoading, setRepliesLoading] = React.useState(false);
   // reply text persists as a per-user draft — leave and pick it up later
 	const [replyAs, setReplyAs] = React.useState<typeof user>(null);
@@ -952,6 +964,8 @@ const CommentRow = (props: {
 	const replyActor = replyAs || user;
 	const { value: replyText, setValue: setReplyText, clear: clearReplyDraft, hydrated: draftHydrated, flush: flushReplyDraft, begin: beginReply, end: endReply } = useCommentDraft(replyActor?.id, comment.id, replyInputOpen);
   const pending = isPendingComment(comment);
+  const canEditComment = canEditCommentBody(comment, user?.id);
+  const [editingComment, setEditingComment] = React.useState(false);
 
   // ＋ in the quick row opens the full custom picker (same as posts)
   const [pickerOpen, setPickerOpen] = React.useState(false);
@@ -971,7 +985,7 @@ const CommentRow = (props: {
   // empty (typed text always keeps its input open)
   React.useEffect(() => {
     if (!replyFocus) return;
-    if (replyFocus.openId !== comment.id && replyInputOpen && !replyText.trim()) setReplyInputOpen(false);
+    if (replyFocus.openId !== comment.id && replyInputOpen && !replyText.trim() && !replyHasContentRef.current) setReplyInputOpen(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [replyFocus?.openId]);
 
@@ -1249,8 +1263,14 @@ const CommentRow = (props: {
     setRepliesOpen(true);
     onChanged(comment.id, (current) => ({ ...current, ...(current.commentCount === undefined ? {} : { commentCount: current.commentCount + 1 }) }));
     onEngagement?.({ thingId: comment.id, signal: 'comment' });
-    setRichReplyOpen(false);
+    closeReplyComposer();
     notifyCommentAdded(onCommentAdded);
+  };
+
+  const closeReplyComposer = () => {
+    replyHasContentRef.current = false;
+    setRichReplyOpen(false);
+    if (fullEditor) setReplyInputOpen(false);
   };
 
   const handleReplyChanged = (id: string, change: CommentChange) => {
@@ -1367,6 +1387,18 @@ const CommentRow = (props: {
       <Box flex="1" minWidth={0}>
         <Flex columnGap={1.5} alignItems="flex-start">
           <Box flex="1" minWidth={0}>
+            {editingComment && canEditComment ? (
+              <PostComposer
+                editPost={comment as unknown as PublicPost}
+                autoFocus
+                onPosted={(updated) => {
+                  const body = rememberCommentEdit(updated);
+                  onChanged(comment.id, (current) => ({ ...current, ...body }));
+                  setEditingComment(false);
+                }}
+                onClose={() => setEditingComment(false)}
+              />
+            ) : (
             <Box background="var(--tt-surface-alt, #f5f5f7)" borderRadius={RADIUS_MD} paddingX={3} paddingY={2}>
               <Flex alignItems="center" columnGap={1.5} flexWrap="wrap">
                 <NameWithBadges userId={badgeUserId(comment.author)} size="xs">
@@ -1381,6 +1413,7 @@ const CommentRow = (props: {
               </Flex>
 							<PostBody post={comment} compact attachments={comment.attachments} />
             </Box>
+            )}
             {/* icon-only actions (no labels): reply toggles the inline input,
             and the merged react control sits right beside it */}
             <Flex alignItems="center" columnGap={1} rowGap={1} flexWrap="wrap" minWidth={0} paddingX={1} paddingTop={0.5}>
@@ -1400,7 +1433,9 @@ const CommentRow = (props: {
                 <MessageCircle size={13} strokeWidth={2.2} />
               </Flex>
               {reactControl}
-              {!pending && <PersistedThingMenu id={comment.id} label="Comment actions" openHref={`/post/${encodeURIComponent(comment.id)}`} />}
+              {!pending && <PersistedThingMenu id={comment.id} label="Comment actions" openHref={`/post/${encodeURIComponent(comment.id)}`}
+                capabilities={{ edit: canEditComment && !editingComment }}
+                onAction={({ action }) => { if (action.command === 'edit' && canEditComment) setEditingComment(true); }} />}
               {showVotesOnComments && commentUpdown}
               {(canReportComment || guestReportComment) && (
                 <Flex
@@ -1474,6 +1509,7 @@ const CommentRow = (props: {
             {replyInputOpen &&
               (user ? (
                 <Flex flexDirection="column" rowGap={2}>
+                  {!fullEditor && !richReplyOpen && <>
                   <PostAsSelect user={replyActor} onChange={setReplyAs} />
                   <Flex columnGap={2}>
                     <Input
@@ -1497,9 +1533,9 @@ const CommentRow = (props: {
                         aria-label="Open full reply composer"
                         icon={<Maximize2 size={12} />}
                         size="xs"
-                        variant={richReplyOpen ? 'solid' : 'outline'}
+                        variant="outline"
                         borderRadius="999px"
-                        onClick={() => setRichReplyOpen((open) => !open)}
+                        onClick={() => setRichReplyOpen(true)}
                       />
                     </Tooltip>
                     <IconButton
@@ -1512,8 +1548,17 @@ const CommentRow = (props: {
                       onClick={submitReply}
                     />
                   </Flex>
-                  {richReplyOpen && (
-										<PostComposer parentId={comment.id} onPosted={handleRichReplied as any} onClose={() => setRichReplyOpen(false)} />
+                  </>}
+                  {(fullEditor || richReplyOpen) && (
+                    <PostComposer
+                      parentId={comment.id}
+                      initialText={replyText}
+                      onInitialTextMoved={() => void clearReplyDraft()}
+                      autoFocus
+                      onContentChange={(hasContent) => { replyHasContentRef.current = hasContent; }}
+                      onPosted={handleRichReplied as any}
+                      onClose={closeReplyComposer}
+                    />
                   )}
                 </Flex>
               ) : (
@@ -1595,7 +1640,17 @@ function PostCardImpl(props: PostCardProps) {
   React.useEffect(() => setCommentAs(null), [user?.id]);
   const commentActor = commentAs || user;
   const { value: commentText, setValue: setCommentText, clear: clearCommentDraft, flush: flushCommentDraft, begin: beginComment, end: endComment } = useCommentDraft(commentActor?.id, post.id, commentsOpen && commentIntent);
-  const [richCommentOpen, setRichCommentOpen] = React.useState(false);
+  // The full editor is the default comment box. A conversation page shows it
+  // ready to type in; a feed card shows a one-line prompt that opens it, so a
+  // feed of N open cards never mounts N editors.
+  const { fullEditor } = commentPreferences;
+  const [richCommentOpen, setRichCommentOpen] = React.useState(fullEditor && !!defaultCommentsOpen);
+  const [commentEditorClicked, setCommentEditorClicked] = React.useState(false);
+  const openFullCommentEditor = () => {
+    beginCommenting();
+    setCommentEditorClicked(true);
+    setRichCommentOpen(true);
+  };
   // one EMPTY reply input at a time across this card's comment tree
   const [openReplyId, setOpenReplyId] = React.useState<string | null>(null);
   // comments open on the viewer's preferred first page (5 unless they chose
@@ -2200,7 +2255,8 @@ function PostCardImpl(props: PostCardProps) {
       ...(prev.commentCount === undefined ? {} : { commentCount: prev.commentCount + 1 })
     }));
     onEngagement?.({ thingId: post.id, signal: 'comment' });
-    setRichCommentOpen(false);
+    // the composer has already reset itself, so a conversation page keeps it
+    setRichCommentOpen(fullEditor && !!defaultCommentsOpen);
     notifyCommentAdded(onCommentAdded);
   };
 
@@ -2552,8 +2608,10 @@ function PostCardImpl(props: PostCardProps) {
             editPost={post}
             onPosted={(updated) => {
               // the composer edits this exact post, so address the change to
-              // post.id — `updated` replaces it wholesale
-              onChanged?.(post.id, updated);
+              // post.id — `updated` replaces it wholesale. A comment keeps its
+              // thread fields and takes only the edited body.
+              const body = post.thingtime.includes('comment') ? rememberCommentEdit(updated) : null;
+              onChanged?.(post.id, body ? (current) => ({ ...current, ...body }) : updated);
               setEditing(false);
             }}
             onClose={() => setEditing(false)}
@@ -2931,6 +2989,17 @@ function PostCardImpl(props: PostCardProps) {
 
             {user ? (
               <Flex flexDirection="column" rowGap={2}>
+                {richCommentOpen ? null : fullEditor ? (
+                  <Box
+                    as="button"
+                    type="button"
+                    sx={quietSx('field', { 'text-align': 'left', color: 'var(--tt-text, #5a5a66)' })}
+                    onClick={openFullCommentEditor}
+                    data-testid="comment-composer-open"
+                  >
+                    <Text as="span" noOfLines={1} fontSize="sm">{commentText.trim() || 'Write a comment… 💬'}</Text>
+                  </Box>
+                ) : <>
                 <PostAsSelect user={commentActor} onChange={setCommentAs} />
                 <Flex columnGap={2}>
                   <Input
@@ -2955,12 +3024,9 @@ function PostCardImpl(props: PostCardProps) {
                       aria-label="Open full comment composer"
                       icon={<Maximize2 size={14} />}
                       size="sm"
-                      variant={richCommentOpen ? 'solid' : 'outline'}
+                      variant="outline"
                       borderRadius="999px"
-                      onClick={() => {
-                        beginCommenting();
-                        setRichCommentOpen((open) => !open);
-                      }}
+                      onClick={openFullCommentEditor}
                     />
                   </Tooltip>
                   <IconButton
@@ -2973,8 +3039,16 @@ function PostCardImpl(props: PostCardProps) {
                     onClick={submitComment}
                   />
                 </Flex>
+                </>}
                 {richCommentOpen && (
-                  <PostComposer parentId={post.id} onPosted={handleRichCommented as any} onClose={() => setRichCommentOpen(false)} />
+                  <PostComposer
+                    parentId={post.id}
+                    initialText={commentText}
+                    onInitialTextMoved={() => void clearCommentDraft()}
+                    autoFocus={commentEditorClicked}
+                    onPosted={handleRichCommented as any}
+                    onClose={() => setRichCommentOpen(false)}
+                  />
                 )}
               </Flex>
             ) : (

@@ -222,6 +222,14 @@ System-kind rules (never bypass):
   its kind and reserved ID prefix. It reuses the shared ephemeral TTL and
   kind/creation indexes; expiry never deletes account content or refunds bytes.
 
+- `file-upload-staging` holds the parts of a file sent through
+  `POST /api/v1/files/upload` until the last part arrives. These are owner-bound
+  home control Things (`storageClass: "control"`, empty ACL, bytes in `secure`)
+  with a reserved ID prefix; no API reads them and generic CRUD rejects them.
+  They are checked against the account storage that is left but are not billed.
+  Saving the file removes them, or the shared ephemeral TTL does after 24 hours.
+  The saved file is an ordinary accounted attachment and `file` Thing.
+
 - `agent-reporting-binding` and `agent-reporting-operation` are protected,
   home-pinned `storageClass: "control"` Things. The reporting gateway alone
   writes their task bindings and relational retry receipts, using existing

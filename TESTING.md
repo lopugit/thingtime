@@ -251,6 +251,9 @@ Run `npm --prefix remix run test:subscriptions`, `test:components`,
       all) and import the archive into another account: every Thing and file
       arrives. Set Things per export or import to 10 on a test tier: the export and
       the import are refused with that number, and nothing is written.
+- [ ] Stop the database during an export and during an import: the client sees
+      only "Export failed" or "Import failed", and the full error is in the admin
+      error logs. A refused file still gets its own message.
 - [ ] Save a post draft over 512 KB with more than 4,096 attachments and a
       long name, reload and reopen it: nothing is missing. A draft over 16 MB
       says MongoDB's per-document size and keeps the local edits.
@@ -5536,6 +5539,25 @@ email whose link points at the attacker.
       real intent (💬 open, comment-box focus, full composer, reveal) and never
       for a card that only rendered open. Check desktop and 390px mobile,
       scrolling the feed to the bottom.
+- [ ] EDIT A COMMENT: as the author, open Comment actions (⋯) → Edit on a
+      one-line comment, a comment with formatting and media, a nested reply, a
+      reply in a drilled-in thread, and on the comment's own `/post/:id` page.
+      Each opens the full editor pre-filled, without circle, subspace, title or
+      flair controls. Add a photo, an @mention and a #tag, save, then reload:
+      same id, target, reactions and reply count, and the new body everywhere
+      the comment shows. Close with X: the comment is unchanged and the edit
+      stays as your private draft for next time. Block the PATCH: the editor
+      keeps the text and offers a safe retry. Another account, a guest and a comment that is
+      still sending get no Edit.
+- [ ] FULL COMMENT EDITOR BY DEFAULT: on `/post/:id` the full editor is ready
+      under the comments. In a feed, "Write a comment… 💬" opens it with the
+      caret in place, and Reply 💬 opens one under that comment. Cmd/Ctrl+Enter
+      sends and leaves no extra paragraph. Opening Reply on another comment
+      closes an empty reply editor and keeps one with text. Settings → Things →
+      Comments → "Use the full editor" off brings back the one-line box, where
+      Enter sends and ⤢ moves the typed text into the full editor. A draft
+      saved from the one-line box appears in the full editor, never lost.
+      Desktop and 390px, light and dark.
 
 - [ ] EMOJI COMBINATIONS: paste more than 12 emoji and more than 80 code
       points into the full picker on a post and a comment. Add remains visible;
@@ -7625,6 +7647,18 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       integrations and crypto `-get` twins 403 `get_layer_refused`. Replies
       are `private, no-store`, `no-referrer` and `noindex`. Run
       `test:agent-requests` (unit) plus the real-API flow below.
+- [ ] File upload by link (`api.files-upload` 1.0.0): using only GET requests
+      and an allowGet token with Create, open `files/upload-get` links for a
+      text file, a binary file whose base64 contains `+` and `/`, and a file
+      larger than 8 MiB in shuffled parts. Each reply lists the missing parts
+      and the last one returns `done: true`. Download each file as the owner
+      and compare SHA-256. Opening any link again returns the same file and
+      never a second one; changed content under the same `requestId` 409s, a
+      wrong `sha256` 422s and saves nothing. The file shows in My Things as
+      private. A fenced token can upload, but sees no other file.
+      Public-only tokens, tokens without Create, app grants and accounts
+      without private uploads are refused. No `file-upload-staging` rows remain
+      afterwards. Run `test:agent-requests`.
 - [ ] Token read fence (`sandboxReads`, `api.tokens` 1.2.0): a fenced
       token reads, lists and searches only things it created or was granted
       (`tt:token/<jti>` rows); the owner's other private and public things
@@ -16570,6 +16604,18 @@ separate from deterministic discovery/lease tests.
       join line; off again restores the example. The same for the Thing page
       (the last Thing opened). An expanded profile page shows the example
       data too, not raw `{shell.profile.name}` bindings.
+- [x] 2026-12-22: Profile page, one block per section. Settings → Appearance
+      → **Customise profile page in Builder** shows five separate blocks on
+      the canvas (page states, header, activity graph, composer, posts), each
+      with example content or a dashed label. Hover the activity block → **+**
+      → **Heading** adds a block between the activity graph and the composer;
+      **Save**, open `/profile` in Builder Thingtime: the heading spans the
+      full page width between those two sections and the sections stay in the
+      712px column. Native against Builder at 1024 and 375 px, own profile
+      (banner, avatar, bio, posts) and a visitor's view: same positions,
+      sizes and colours. Signed out, loading and `/profile/nobody-here` draw
+      once. Midnight theme: the avatar ring and the Posts tab hairline follow
+      the page colour. No sideways scroll at 375 px.
 
 ## ChatGPT plan connections (local/self-hosted)
 
@@ -17529,7 +17575,14 @@ separate from deterministic discovery/lease tests.
   temporary search results must not survive reload in Things or localStorage.
 - Optimize two or more known points; compare displayed order, line, distance
   and duration with the provider response. Non-roundtrip keeps endpoints fixed.
-  Mapbox v1 exceeds its provider limit at 13 stops and must explain that limit.
+  Two to 12 plain stops report `solver: 'mapbox-optimization-v1'`; a 13th stop
+  or any constraint reports `thingtime-route-order` with a schedule.
+- [ ] Order a constrained route (`test:maps` covers the solver): add a priority,
+  service and buffer minutes, an arrival window and a before/after rule. Check
+  the rule holds, early arrivals wait, an impossible window appears in
+  `violations`, and a rule loop returns 400 naming its stops. Repeat with
+  `costSource:'straight'` and confirm no Mapbox request is made. With more
+  than 25 different addresses, check the drawn line has no gaps.
 - Open the saved page at desktop/mobile widths, scroll fully, open all controls,
   and individually edit nested labels, inputs, buttons, row fields and map props.
   After expanding source-backed Components into editable blocks and saving,
@@ -19560,3 +19613,8 @@ the direct Thing and both post embeds anonymously. Make one post private and
 confirm public access remains. Make both private and confirm anonymous access
 ends. Publish one again, then detach or delete it and verify access ends again.
 Repeat with another author's private Thing and confirm it never becomes public.
+- Include active `staging` and its branch-bound domain. Check that the selected
+  capability manifest reports each actual deployment origin. Production must
+  retain every cron schedule in `vercel.json` and Sydney function placement;
+  Preview/custom targets must have no production schedules. Root config alone
+  is insufficient for prebuilt metadata: inspect Vercel's accepted fields.

@@ -70,7 +70,7 @@ export const PERMISSIONS = [
   { key: 'things.create',
     emoji: '✨',
     title: 'Create',
-    description: 'Push new things — posts, data things, anything with a crystal.',
+    description: 'Push new things — posts, data things, private file uploads, anything with a crystal.',
     token: { id: 'things.create' },
     app: { id: 'account.things.create', kind: 'capability', title: 'Create Things', description: 'Push new things — posts, data things, anything with a crystal. Applies to your account, beyond individually selected Things.' } },
   { key: 'things.update',
