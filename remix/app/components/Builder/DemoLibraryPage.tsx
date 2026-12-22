@@ -525,7 +525,6 @@ export default function DemoLibraryPage() {
 						</Button>
 					))}
 					<Input
-						size="sm"
 						value={search}
 						onChange={(event) => {
 							setSearch(event.target.value);
@@ -534,7 +533,6 @@ export default function DemoLibraryPage() {
 						placeholder={searchPlaceholderFor(kind)}
 						maxWidth="280px"
 						marginLeft={{ base: 0, md: 'auto' }}
-						borderRadius="999px"
 						data-testid="demos-search"
 					/>
 				</Flex>

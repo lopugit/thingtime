@@ -269,6 +269,111 @@ export const QUIET_DETAILS_RULES: QuietStyleRule[] = [
 	{ selector: `${QUIET_DETAILS}[open] > ${BARE_SUMMARY}::before`, declarations: { transform: 'rotate(90deg)' } }
 ];
 
+// A single-choice dropdown. `multiple` and `size` selects are list boxes and keep the browser's own look.
+const QUIET_SELECT = ':where(select:not([multiple]):not([size]))';
+const QUIET_CHECK_MASK =
+	"url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E\")";
+
+/**
+ * Document-level rules that give every dropdown <select> the quiet field look.
+ * `:where()` keeps them at zero specificity, so a component that styles its own
+ * select (the Chakra Select theme, a Builder block) wins property by property.
+ */
+export const QUIET_SELECT_RULES: QuietStyleRule[] = [
+	{
+		selector: QUIET_SELECT,
+		declarations: { 'min-height': QUIET_FIELD_HEIGHT, padding: '0 12px', border: '0', 'border-radius': 'var(--tt-radius-sm, 8px)', background: WASH, color: INK, 'font-size': '14px', cursor: 'pointer' }
+	},
+	{ selector: `${QUIET_SELECT}:hover`, declarations: { background: WASH_HOVER } },
+	{ selector: `${QUIET_SELECT}:focus-visible`, declarations: FOCUS as Record<string, string> },
+	{ selector: `${QUIET_SELECT}:disabled`, declarations: { opacity: '0.5', cursor: 'default' } }
+];
+
+/**
+ * Every raw tick box and radio, document-wide at zero specificity: the one 16px
+ * size of the Chakra Checkbox and Radio, ticked in the same ink. A control with
+ * its own size or colour rule wins.
+ */
+export const QUIET_TICK_RULES: QuietStyleRule[] = [
+	{
+		selector: ':where(input[type="checkbox"], input[type="radio"])',
+		declarations: { width: '16px', height: '16px', margin: '0', 'flex-shrink': '0', 'accent-color': INK, cursor: 'pointer' }
+	}
+];
+
+/** Browsers with customisable selects draw the open list too; the rest keep the system list. */
+export const QUIET_SELECT_PICKER_SUPPORTS = '@supports (appearance: base-select)';
+
+/**
+ * The open list of every dropdown <select>, inside QUIET_SELECT_PICKER_SUPPORTS:
+ * a card with the popover shadow, wash rows, a trailing check on the chosen
+ * option and one line chevron on the control that turns when open. The select
+ * stays a native control, so keyboard, forms and assistive technology are unchanged.
+ * A select with its own `appearance` rule opts out and keeps the system list.
+ */
+export const QUIET_SELECT_PICKER_RULES: QuietStyleRule[] = [
+	{ selector: `${QUIET_SELECT}, ${QUIET_SELECT}::picker(select)`, declarations: { appearance: 'base-select' } },
+	{ selector: QUIET_SELECT, declarations: { 'align-items': 'center', gap: '8px' } },
+	{
+		selector: `${QUIET_SELECT}::picker-icon`,
+		declarations: {
+			content: '""',
+			flex: '0 0 14px',
+			width: '14px',
+			height: '14px',
+			'margin-inline-start': 'auto',
+			'background-color': TEXT,
+			mask: `${QUIET_CHEVRON_MASK} center / contain no-repeat`,
+			// `transform`, not `rotate`: Chakra's global styles read `rotate` as its own style prop.
+			transform: 'rotate(90deg)',
+			transition: 'transform 120ms ease'
+		}
+	},
+	{ selector: `${QUIET_SELECT}:open::picker-icon`, declarations: { transform: 'rotate(-90deg)' } },
+	{
+		selector: `${QUIET_SELECT}::picker(select)`,
+		declarations: {
+			'margin-block': '4px',
+			padding: '4px',
+			border: '0',
+			'border-radius': 'var(--tt-radius-md, 12px)',
+			background: CARD,
+			color: INK,
+			'box-shadow': 'var(--tt-shadow-popover, 0 12px 32px rgba(0, 0, 0, 0.16))',
+			'font-size': '14px',
+			'line-height': '20px'
+		}
+	},
+	{
+		selector: `${QUIET_SELECT} option`,
+		declarations: {
+			display: 'flex',
+			'align-items': 'center',
+			gap: '8px',
+			'min-height': QUIET_FIELD_HEIGHT,
+			padding: '0 10px',
+			'border-radius': 'var(--tt-radius-xs, 6px)',
+			background: 'transparent',
+			color: INK,
+			'font-size': '14px',
+			'font-weight': '400',
+			cursor: 'pointer'
+		}
+	},
+	{ selector: `${QUIET_SELECT} option:hover, ${QUIET_SELECT} option:focus-visible`, declarations: { background: WASH_HOVER } },
+	{ selector: `${QUIET_SELECT} option:focus-visible`, declarations: { outline: `2px solid ${ACCENT}`, 'outline-offset': '-2px' } },
+	{ selector: `${QUIET_SELECT} option:checked`, declarations: { 'font-weight': '600' } },
+	{ selector: `${QUIET_SELECT} option:disabled`, declarations: { opacity: '0.5', cursor: 'default' } },
+	{
+		selector: `${QUIET_SELECT} option::checkmark`,
+		declarations: { content: '""', order: '1', flex: '0 0 14px', width: '14px', height: '14px', 'margin-inline-start': 'auto', 'background-color': 'currentColor', mask: `${QUIET_CHECK_MASK} center / contain no-repeat` }
+	},
+	{ selector: `${QUIET_SELECT} optgroup`, declarations: { color: TEXT, 'font-size': '12px', 'font-weight': '600' } }
+];
+
+/** Inside `@media (pointer: coarse)` as well: a finger needs the full 44px row. */
+export const QUIET_SELECT_TOUCH_RULES: QuietStyleRule[] = [{ selector: `${QUIET_SELECT} option`, declarations: { 'min-height': '44px' } }];
+
 /** The same rules as one stylesheet string, for a document that has no theme provider (embeds, static shells). */
 export const quietDetailsCss = () =>
 	QUIET_DETAILS_RULES.map(

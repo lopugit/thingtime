@@ -7766,6 +7766,62 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       all of this: `node scripts/verify-pat-tokens.mjs <nitro base url>`
       (companion to `scripts/verify-app-namespaces.mjs`).
 
+## User badges (`/api/v1/users/badges`, `api/utils/badges/userBadges.ts`)
+
+A badge is any Thing the viewer can read that declares a render Component, or a
+Component itself. Assignments are protected `user-badge` Things. Automated
+coverage: `npm --prefix remix run test:user-badges`. Live API check on a local
+or test server (never production):
+`TT_VERIFY_ADMIN_USER=<user> TT_VERIFY_ADMIN_PASS=<pass> node remix/scripts/verify-user-badges.mjs <nitro base url>`.
+
+- [ ] As an admin, assign a public badge Thing to a user. It appears for a
+      logged-out visitor, and assigning it again returns the same assignment
+      (`created: false`) instead of a second badge.
+- [ ] Assign a badge whose Thing, or whose referenced Component, is private or
+      unlisted (`tt:hidden`). The response carries a plain-language warning, and
+      other viewers never receive the badge, its id or its data. An assignment
+      must not act as a link that opens an unlisted Thing.
+- [ ] A badge with an embedded render definition and a Component Thing used
+      directly both draw. A Component draws with its own argument defaults, not
+      with its own `name` or `args` as data. A Thing with no render Component, a
+      `null` one or a missing reference is refused with 400.
+- [ ] The recipient hides a badge: it disappears for everyone, including the
+      recipient's normal view, and stays listed for the recipient (and admins)
+      with `includeHidden=1`. Other callers sending `includeHidden=1` learn
+      nothing. Showing it again restores its original position.
+- [ ] Another user, and an admin who is not the recipient, get 403 for
+      `visibility`. A non-admin gets 403 for `assign` and `unassign`; a
+      signed-out caller gets 401.
+- [ ] Make a public badge Thing or its Component private, then reload as
+      another user: the badge disappears without removing the assignment.
+- [ ] `/api/v1/things` refuses to create a `user-badge`, and reading an
+      assignment's id through `/api/v1/things?id=` is 404 even for its owner.
+- [ ] A page with many authors sends batched requests; every valid requested id
+      is a key in `users` (empty when there are none) and malformed ids are
+      ignored.
+
+Badge slot and controls (`components/Badges/`):
+
+- [ ] A badge shows after the name in the feed header, a shared original, a
+      comment at every depth and the profile header (Classic and Builder
+      interface), at 360 px and desktop, in light and dark themes. Nothing
+      shifts while badges load, and a user with no badge shows no gap.
+- [ ] A 48-character name at 360 px: the name truncates first, the badge stays
+      whole and the row never scrolls sideways.
+- [ ] Settings → Appearance → **Show user badges** off removes every badge in
+      this browser and sends no badge requests; on restores them.
+- [ ] Settings → **Your badges** lists your own badges, hidden ones included.
+      Hide and Show update at once, and a failed save rolls back with a Lopu
+      toast.
+- [ ] As an admin on a profile, **Badges** opens the modal: paste a Thing ID or
+      Thing link, Assign, read the warning for a non-public badge, Remove. The
+      name updates without a reload.
+- [ ] A badge whose saved Component throws or is invalid draws nothing and the
+      post card still renders. An animated badge stops moving with reduced
+      motion turned on.
+- [ ] An origin without `api.user-badges` draws no badges and sends no badge
+      requests after the first capability check.
+
 ## Admin dashboard, subscription tiers & ownership links (`/admin`, `api/utils/subscriptions/`, `api/utils/accounts/accountLinks.ts`)
 
 - [ ] `/admin` → Moderation lists flags (unreviewed first) with status badges;
@@ -10013,6 +10069,13 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       `pnpm --dir remix run test:theme` and
       `pnpm --dir remix run test:quiet-surfaces:browser` (synthetic page, real
       stories; it does not cover the /docs shell or any product surface).
+- [ ] One control of each kind (22 December 2026): in Chrome, open a dropdown
+      such as "Post as" on a post. The list is a rounded card with a check on
+      the chosen option, and arrow keys, Enter and Escape work. Safari and
+      Firefox show the system list. On Settings pages fields are 36px tall and
+      buttons 32px; raw tick boxes are 16px. The search fields on /things,
+      /builder, /search, /components, /algorithms, /builder/demos, /messages
+      and the feed filters are all a grey wash with no border, 36px tall.
 - [ ] Quiet surfaces sizes and contrast (14 December 2026): on Settings, Password manager, Things, Feed, Subspaces and Connections every text button is 32px tall and every field 36px; no card, chip or selected item has a border; a search placeholder and the unselected options of a sort switch on a grey wash are `--tt-text`, not muted grey; an unticked tick box has a visible edge in the default and Midnight themes.
 - [ ] Quiet surfaces in every theme (14 December 2026): switch Settings → Appearance through Thingtime, Fable, Prism, Midnight and Contrast and open Feed, Things, Schemas, Messages (open a chat), Builder (open a page in the editor), a Things context menu and the post composer. Muted grey text (hints, counts, timestamps, section labels) stays readable on the page and on a grey wash; menus and popovers have no border; search fields are 36px with a `--tt-text` placeholder; the long text editor is a borderless wash field.
 - [ ] Contrast theme (18 December 2026): pick Contrast in Settings → Appearance, then the Commander theme command and the Builder settings page. Contrast is offered in all three, the accent buttons have white text on a deeper pink, and Thingtime is still the default for a new account. Open a paired device's quick view and full page on Things in each theme: the drawer has no bordered cards and its labels are readable.
@@ -15570,6 +15633,12 @@ separate from deterministic discovery/lease tests.
       on the first open, with no spinner.
 - [x] 2026-12-17: At 360 px the classic navbar shows one brand mark (the logo,
       right-most), no 🦄 beside it; the menu's Thingtime section has Home.
+- [ ] 22 December 2026: Halo is the default navbar. A fresh browser profile
+      shows Halo; the page menu's **Navigation** section lists only Halo,
+      Command and Orbit, with no native switch; a profile that had saved native
+      mode now shows Halo, and one that had chosen Command or Orbit keeps it; the Mac
+      desktop app still shows the classic titlebar navbar. This replaces every
+      **Switch to native Thingtime** and Classic step in the older checks below.
 - [x] 2026-12-17: Interface switch and navigation picker. Local isolated
       stack, signed out and signed in, 1280 and 360 px. A first visit draws
       Classic. The menu's Thingtime section ends with **Switch to Builder

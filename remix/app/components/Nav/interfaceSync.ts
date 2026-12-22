@@ -1,8 +1,8 @@
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
-import { DEFAULT_BUILDER_NAV_VARIANT, isBuilderNavVariant, isInterfaceMode, isNavVariant, type BuilderNavVariant, type InterfaceMode } from './navVariant';
+import { DEFAULT_BUILDER_NAV_VARIANT, isBuilderNavVariant, isNavVariant, type BuilderNavVariant, type InterfaceMode } from './navVariant';
 
 /**
- * The interface style (native or Builder Thingtime, and the Builder navbar) on
+ * The interface style (the Builder navbar; the mode is always Builder Thingtime) on
  * every device.
  *
  * Each device keeps its style in its account-scoped tree (settings.interface.mode,
@@ -40,8 +40,10 @@ export const normalizeInterfaceStyle = (value: unknown): InterfaceStyle => {
 	const settings = isRecord(value) ? value : {};
 	const variant = settings.builderVariant;
 	return {
-		mode: isInterfaceMode(settings.mode) ? settings.mode : 'native',
-		builderVariant: isNavVariant(variant) && isBuilderNavVariant(variant) ? variant : DEFAULT_BUILDER_NAV_VARIANT
+		// Native mode is no longer drawn. A config saved in it gets Halo: its Builder
+		// style was the old default, not a choice on view (navVariant.ts).
+		mode: 'builder',
+		builderVariant: settings.mode !== 'native' && isNavVariant(variant) && isBuilderNavVariant(variant) ? variant : DEFAULT_BUILDER_NAV_VARIANT
 	};
 };
 
