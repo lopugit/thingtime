@@ -226,6 +226,8 @@ const runInstall = ({ force = false } = {}) =>
 		const result = spawnSync(corepackBin, args, {
 			cwd: remixDir,
 			stdio: 'inherit',
+			// Node on Windows refuses to spawn a .cmd file without a shell (EINVAL).
+			shell: process.platform === 'win32',
 			env: { ...process.env, CI: 'true' }
 		});
 
