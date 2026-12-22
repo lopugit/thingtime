@@ -29,24 +29,27 @@
   (`docs/design/thingtime-history-timeline/`); spec and phases:
   `claude-todo/56-unified-thing-history-and-timeline-browser.md`.
 
-- **Finish Builder ↔ React parity: the nine remaining building blocks.**
+- **Finish Builder ↔ React parity.**
 
-  PR #1611 shipped keyed lists, paging and scrolling; PR #1628 shipped child
-  templates, expressions, effects, element controls and remembered state.
-  Still to build, in priority order:
+  Shipped (see [`docs/builder-react-parity.md`](../docs/builder-react-parity.md)):
+  keyed lists / paging / scrolling (PR #1611), child templates / expressions /
+  effects / element controls / remembered state (PR #1628, `api.webpages-resolve`
+  1.23.0+), and Builder editing that expands the new operators into individually
+  editable blocks (`value` / `part` / `wrap` fields; 18 December 2026;
+  `api.things` 1.76.0 / `api.things-update` 1.36.0 / `api.webpages-resolve` 1.29.0).
 
-  1. Using a saved Component from another Thing inside a template
-     (cross-Thing `tt-component`).
-  2. Builder editing for the new operators. Expanding such a component into
-     blocks currently refuses with an error rather than losing anything.
-  3. Optimistic updates.
-  4. Focus, blur and scroll triggers.
-  5. Field validation rules.
-  6. Measuring elements, and downloading attachments.
-  7. Pages that signed-out visitors can write to (needs a security review
-     first).
-  8. Nested layout routes.
-  9. Ready-made drawer, tooltip and lightbox components.
+  Still to build, in priority order (source of truth is the prioritized spec
+  in the parity doc):
+
+  1. Cross-Thing `tt-component` (using a saved Component from another Thing
+     inside a template, with children/slots, ACL checks, cycle/depth refusal).
+  2. Optimistic `$ui` patch on an Action.
+  3. Focus, blur and scroll *triggers* for `tt-effect` (open work: PR #1742).
+  4. Field rules (`tt-form` rules with inline messages and `aria-invalid`).
+  5. `$ui measure` and `$ui download` of a same-origin authorized attachment.
+  6. Visitor-writable Things (needs a security review first).
+  7. Nested layout routes for `/p/` suites.
+  8. Drawer, tooltip and lightbox presets as saved Components.
 
   Each item ships with its validator, capability version, docs at every touch
   point, unit tests, a 360 px CPU-throttled browser test and individual-block
