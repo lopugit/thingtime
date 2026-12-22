@@ -110,6 +110,37 @@ These patterns show up again and again — default to them when unsure:
   and the HTML docs carry their text for non-JS clients. The wider React
   parity audit and roadmap is `docs/builder-react-parity.md`.
 
+**The app layout is a Builder page (2026-12-18)**
+- **The root draws one Builder page, the Thingtime app; native and Builder
+  parts are both blocks of it.** Owner: "Instead of having a layout file with
+  all the native React components, it just renders the builder component with
+  the ThingTime app. Everything renders the same, like with the native nav,
+  and it's switchable to the builder nav. All the components are now defined
+  in a builder app, with builder pages, layouts, and component ordering. The
+  components are either the existing native components just rendered through
+  builder, or they're builder components." `root.tsx` keeps only the
+  providers; the layout is `schemas/thingtimeApp/appLayout.ts`, one native
+  block per region (every global host, the navbar, the page, the footer and
+  the drawer), and frame regions (the shell, the page scroll, the page area)
+  wrap their child blocks so the DOM is exactly what the hand-written root
+  drew. One registry (`components/Shell/AppLayoutHost.tsx`) maps each region
+  key to its component and keeps its gate (popup, password screens, signed-in
+  owner) in code. Native Thingtime always draws the built-in layout; Builder
+  Thingtime draws the viewer's own copy (the Thingtime app's `app` page).
+  Regions only draw in the root, never inside a page.
+- **A saved app layout is repaired, never replaced, when it lacks a region
+  (2026-12-18).** Project manager, applying the owner's choice-over-replacement
+  rule: "never throw away a user's arrangement. Instead, insert each missing
+  new region into the viewer's saved copy, at its built-in position relative
+  to its neighbours." `acceptAppLayout` puts a missing region after its
+  nearest earlier built-in neighbour (else before the nearest later one, else
+  at the end of its frame) and keeps the viewer's order of everything else,
+  at draw time. The Builder opens the same repaired copy so what the viewer
+  edits matches what they see, lists the added regions, and writes them only
+  when the viewer saves (project manager: "Don't write it to storage on
+  open"). The "newer built-in version" note and Reset still apply. Only a repeated or unknown region, a viewer block holding a region's
+  id, or a layout that throws draws the built-in layout instead.
+
 **Moderation and privacy (2026-12-13)**
 - **Moderators only see public and link-shared content.** Owner: "Private
   content should stay private, only content which is accessible via a public

@@ -13918,6 +13918,35 @@ separate from deterministic discovery/lease tests.
 
 ## Thingtime Builder app, Builder navigation and element presets (`remix/app/components/Shell/`, `remix/app/schemas/thingtimeApp/`, `remix/app/components/Builder/elementPresets.ts`)
 
+- [x] 2026-12-18: The root draws the app layout (`schemas/thingtimeApp/appLayout.ts`)
+      exactly as the hand-written root did. Local isolated stack; the old
+      `root.tsx` and `Layout/Main.tsx` swapped in for the baseline, then this
+      branch; 1280×800 and 360×740; signed out and in; light and Midnight;
+      `/`, `/things` and `/settings/appearance`; full-page screenshots and the
+      DOM tag/id/class tree to depth 9. Native and Builder interface: 48 of 48
+      pairs have the same DOM, and pixels match except a 0.01% band on signed-in
+      `/things` that also differs between two runs of the same code.
+- [x] 2026-12-18: Settings → Appearance → **Customise app layout in Builder**
+      installs the app (only missing pages) and opens `thingtime-app`. The
+      block picker lists every region, nested under its frame; each is a
+      locked native block. Move `nav` down, Save, open `/`: in Builder
+      Thingtime `#lopuPageViewport` children are devkit, page scroll, nav,
+      drawer, also after reload. Switch to native: the built-in order returns
+      and stays (no region remounts, so the interface switch is not undone);
+      back to Builder: the saved order. Save a copy without the `lopu` region
+      (request edited in flight; before the repair rule): the app drew the
+      built-in layout with the Lopu launcher. **Reset to default** restores all 33 regions in order.
+- [x] 2026-12-18: A saved app layout missing a region is repaired. Move
+      `nav` down and save a copy without the `lopu` region (request edited in
+      flight): in Builder Thingtime `#lopuPageViewport` keeps the viewer's
+      order (devkit, page scroll, nav, drawer) and the Lopu launcher still
+      draws. Open that copy in the Builder: the block picker lists `lopu` in
+      its built-in place, the page section says "Added since your copy was
+      made: Lopu", Save is enabled and Reset to default still works. Save and
+      reload: the saved copy has all 33 regions with the viewer's order, the
+      note is gone and Save is disabled. **Reset to default** restores the
+      built-in order. Repeated and unknown regions still fall back (unit
+      tests in `appLayout.test.ts`).
 - [x] 2026-12-17: Local isolated stack, signed in, 1280 and 375 px. Installing
       the `thingtime` suite creates one Builder app "Thingtime" (Builder → All
       apps) holding five pages and four Components. `/p/thingtime` shows the
@@ -14142,23 +14171,21 @@ separate from deterministic discovery/lease tests.
       status, loading, empty state, Load more); after **Expand into editable
       blocks** the title row and the **Grid** label inside its pill select on
       their own.
-- [ ] Builder Things page, not yet checked: Copy and Cut putting the paste
-      pill up (the hidden Browser pane cannot write the clipboard: "Document
-      is not focused", natively too), Load more with more than one page of
-      Things, the Midnight theme, and the desktop app (keeps the native page).
-- [x] 2026-12-18: Interface style on all my devices, on by default (two
-      separate browser contexts as two devices, one test identity registered
-      through the API, local isolated stack). Device A's switch is on with no
-      action and its first load saves one account style (native). A picks
-      Orbit: the saved style becomes Orbit with a `chosenAt` stamp. A new
-      device B loads with its switch on and takes Orbit without overwriting
-      the stamp. B turns the switch off and picks Halo: the account keeps
-      Orbit, A still shows Orbit, B keeps Halo after a reload with its switch
-      off. A turns its switch off and keeps Orbit. B turns it on again: Halo
-      becomes the account's, newer stamp, and A (off) keeps Orbit. With the
-      account style deleted, device C (never picked a style) loads first and
-      saves the default; device D, holding an unstamped Halo, then loads and
-      its Halo wins, and C takes Halo on reload.
+- [x] 2026-12-18: Builder Things page with more than one page and the
+      clipboard. Local isolated stack, signed in, Builder Thingtime, headless
+      Chromium with clipboard permission (the hidden Browser pane cannot write
+      the clipboard). 55 folders created through the API: 50 show, **Load
+      more** shows the other 5 and then hides. Right-click a folder → **Copy**
+      writes the transfer text to the clipboard; the **Paste** pill opens
+      **Import Things** with it. Midnight at 1280 and 360 px: dark surfaces,
+      readable pills, no horizontal scroll. Test folders deleted afterwards.
+- [x] 2026-12-18: Builder Things page **Cut**. Right-click a folder → **Cut**:
+      the toolbar shows "📥 Paste 1 here" and a ✕. Open another folder in the
+      app: the pill stays; click it: the folder moves there (its `folderId` is
+      the target) and the pill clears. A full reload drops the pill in both
+      interfaces: the cut intent is tab memory only (`utils/thingTransfer/intent.ts`).
+- [ ] Builder Things page, not yet checked: the desktop app (keeps the native
+      page).
 - [x] 2026-12-18: Builder feed page (`/feed`). Local isolated stack, a test
       identity registered through the API with 24 public posts. With the
       Builder interface on, the native feed (main's `Feed.tsx`) against the

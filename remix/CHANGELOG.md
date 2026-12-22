@@ -106,18 +106,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
-- 2026-12-18: **Components are edited in place in the Builder.** In Edit, a
-  Components | Elements switch sets what a click picks; a click inside a
-  selected component picks the element under the pointer, and Esc steps back
-  out. The element inspector edits tag, text, class, attributes and CSS and
-  moves, duplicates, deletes or adds elements; parts with no box of their own
-  (`tt-style`, `tt-effect`, Shown if, Each item, Repeat, Use) are reached
-  through the path and an Inside list and edited as settings. Edits show everywhere the
-  Component is drawn and save to the Component Thing with Save (owner only).
-  "Expand into editable blocks" is removed, and child templates
-  (`ttTemplates`/`ttUse`/`ttSlot`) are deprecated in the docs, schema 1.12.0,
-  Lopu and `AI_ALL.md`. Code: `remix/app/components/Builder/componentElements.ts`,
-  `ComponentElementChrome.tsx`. — **Claude (AI)**
+- 2026-12-18: **A saved app layout missing a region is repaired, not
+  replaced.** When a viewer's `thingtime-app` copy lacks a region (a newer
+  build added one), `acceptAppLayout` puts that region next to its built-in
+  neighbours and keeps the viewer's order of everything else, instead of
+  drawing the whole built-in layout. Only a repeated or unknown region, a
+  block holding a region's id, or a throw still falls back. The Builder opens
+  the copy with the same regions in place and lists them ("Added since your
+  copy was made: …"); Save keeps them, nothing is written on open. The
+  "newer built-in version" note and Reset are unchanged. **Claude (AI)**
 
 - 2026-12-18: **The app layout is a Builder page.** `root.tsx` keeps only the
   providers and renders one Builder page, the Thingtime app's layout
