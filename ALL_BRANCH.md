@@ -5,28 +5,102 @@ listener → protected `github-actions` implementation). Rebuilt from scratch an
 force-pushed on every change: never base work on `all`, never edit it by
 hand, and expect `git reset --hard` when tracking it locally.
 
-Bases: `develop` @ e6e5b04 + `main` @ 0a51557
+Bases: `develop` @ 32fece6 + `main` @ ad6c436
 
-## Merged pull requests (9, in merge order)
+## Merged pull requests (81, in merge order)
 
 | PR | Head | Title | Result |
 | --- | --- | --- | --- |
-| #823 | `promote/pr-802-thingtime-funding-launch--to-main` @ 2bf09d9 | [Promote] Add a support page for contributions, paid setup and sponsorship (#802) | clean merge |
-| #832 | `codex/thingtime-world-domination-todos-20260916-2104` @ f748629 | docs: grow Thingtime's world-domination TODO garden | pinned generated Graphify state |
-| #992 | `codex/service-account-library` @ 0c6bcc0 | Add multi-account third-party services with encrypted credential recovery | pinned generated Graphify state |
-| #996 | `codex/password-manager` @ 8ad72b4 | Add signed Apple password, passkey and OTP providers | pinned generated Graphify state |
-| #1000 | `codex/anonymous-local-first` @ 14f1e76 | feat: support anonymous and offline local workspaces | pinned generated Graphify state |
-| #1022 | `sync/main-into-develop` @ 878dfca | Sync main into develop | pinned generated Graphify state |
-| #1026 | `codex/mail-release-recovery` @ aef1896 | Fix the lease heartbeat test that blocked the Gmail Mac release | pinned generated Graphify state |
-| #1037 | `codex/commander-session-persistence` @ e63a76f | Fix Commander saved-account restoration across restarts | pinned generated Graphify state |
-| #1085 | `promote/pr-1070-lopu-credential-selection--to-main` @ dbaef02 | [Promote] Add Lopu defaults and per-chat AI credential selection (#1070) | clean merge |
+| #832 | `codex/thingtime-world-domination-todos-20260916-2104` @ 471071f | docs: grow Thingtime's world-domination TODO garden | pinned generated Graphify state |
+| #992 | `codex/service-account-library` @ cffa39a | Add editable multi-account services with encrypted credential recovery | pinned generated Graphify state |
+| #996 | `codex/password-manager` @ f1bad15 | Add Apple credential providers and editable password-manager layouts | pinned generated Graphify state |
+| #1000 | `codex/anonymous-local-first` @ f4e4f2a | Support anonymous/offline workspaces, native exports and bundle recovery | pinned generated Graphify state |
+| #1099 | `codex/claude-preserve-20261022-circles-spec-s4` @ bc81362 | Preserve Claude worktree: circles-spec-s4 | pinned generated Graphify state |
+| #1100 | `codex/claude-preserve-20261022-cmdz-native-undo` @ 4d5977d | Preserve Claude worktree: cmdz-native-undo | pinned generated Graphify state |
+| #1102 | `claude/drawer-groups-keypath-polish-s6` @ 626d5bf | Preserve Claude worktree: cross-tab-sync-s6 | auto-resolved theirs (1 paths: Commander/extensions/raycast/pnpm-workspace.yaml); pinned generated Graphify state |
+| #1103 | `claude/cross-tab-thingtime-sync-s4` @ 829d8e8 | Preserve Claude worktree: cross-tab-thingtime-sync-s4 | pinned generated Graphify state |
+| #1112 | `codex/claude-preserve-20261022-feed-dedupe-s8` @ 177b84e | Preserve Claude worktree: feed-dedupe-s8 | pinned generated Graphify state |
+| #1113 | `codex/claude-preserve-20261022-fix-date-reviver-corruption` @ 1aafa94 | Preserve Claude worktree: fix-date-reviver-corruption | pinned generated Graphify state |
+| #1115 | `claude/followers-friends-notifications-views-4fcfcf` @ d472441 | Preserve Claude worktree: followers-friends-notifications-views-4fcfcf | pinned generated Graphify state |
+| #1117 | `codex/claude-preserve-20261022-github-action-pr-conflicts-1e294d` @ 88c24a9 | Preserve Claude worktree: github-action-pr-conflicts-1e294d | pinned generated Graphify state |
+| #1118 | `claude/intelligent-tharp-5d5cbe` @ d6d5c41 | Preserve Claude worktree: infallible-cray-66e445 | pinned generated Graphify state |
+| #1122 | `codex/claude-preserve-20261022-marketing-pages-admin-guard-ed2cd8` @ a1f6c66 | Preserve Claude worktree: marketing-pages-admin-guard-ed2cd8 | pinned generated Graphify state |
+| #1123 | `claude/mongodb-collection-versioning-7cbc86` @ a417879 | Preserve Claude worktree: mongodb-collection-versioning-7cbc86 | pinned generated Graphify state |
+| #1126 | `claude/history-browser-integration` @ fe1837d | Preserve Claude worktree: mystifying-liskov-d7c0b0 | clean merge |
+| #1128 | `claude/notification-toggles-email-push-3fdf6e` @ 1701f8f | Preserve Claude worktree: notification-toggles-email-push-3fdf6e | auto-resolved theirs (1 paths: remix/vercel.json); pinned generated Graphify state |
+| #1129 | `claude/nsfw-tos-media-moderation-58c301` @ cca868b | Preserve Claude worktree: nsfw-tos-media-moderation-58c301 | pinned generated Graphify state |
+| #1133 | `claude/worker-lane-aware` @ cda0c11 | Preserve Claude worktree: pr-merge-conflicts-64a6af | auto-resolved theirs (9 paths: .github/actions/rebase-conflict-round/action.yml, .github/scripts/promote-features-to-ma… |
+| #1134 | `claude/profile-post-editing-629153` @ 02ae0c2 | Preserve Claude worktree: profile-post-editing-629153 | pinned generated Graphify state |
+| #1140 | `claude/service-account-email-lookup-285f8a` @ 1aa38fb | Preserve Claude worktree: service-account-email-lookup-285f8a | pinned generated Graphify state |
+| #1142 | `codex/claude-preserve-20261022-session-ffdf75` @ b3b48ba | Preserve Claude worktree: session-ffdf75 | clean merge |
+| #1143 | `claude/share-algorithms-s4` @ 30b353e | Preserve Claude worktree: share-algorithms-s4 | pinned generated Graphify state |
+| #1146 | `claude/stoic-moore-5bb300` @ 58623c3 | Preserve Claude worktree: stoic-moore-5bb300 | clean merge |
+| #1152 | `claude/thingtime-messenger-platform-c9c2b5` @ eb2807e | Preserve Claude worktree: thingtime-messenger-platform-c9c2b5 | pinned generated Graphify state |
+| #1155 | `claude/todo08-branding-svg-png-s1` @ ff46f93 | Preserve Claude worktree: todo2-verification-link-origin | pinned generated Graphify state |
+| #1156 | `claude/todo9-date-reviver-strict` @ 63a001c | Preserve Claude worktree: todo9-date-reviver | pinned generated Graphify state |
+| #1158 | `claude/upload-approval-scopes` @ b950af2 | Preserve Claude worktree: user-signup-permissions-hotfix-4c4165 | pinned generated Graphify state |
+| #1159 | `claude/vercel-webhook-status` @ 44875b6 | Preserve Claude worktree: vercel-webhook-status | auto-resolved theirs (1 paths: Commander/extensions/raycast/pnpm-workspace.yaml); pinned generated Graphify state |
+| #1160 | `claude/waitlist-fortune-s4` @ 6490b9a | Preserve Claude worktree: waitlist-fortune-s4 | pinned generated Graphify state |
+| #1161 | `claude/wear-my-theme-s4` @ d5abd44 | Preserve Claude worktree: wear-my-theme-s4 | pinned generated Graphify state |
+| #1165 | `codex/preserve-20261022-codex-lopu-batch-review.lKNgUt-ffc886` @ 4d7e79b | chore: preserve Codex worktree codex-lopu-batch-review.lKNgUt-ffc886 | auto-resolved theirs (593 paths: .githooks/README.md, .github/scripts/rebase-stack/start.sh, .graphifyignore, AI_Idling… |
+| #1168 | `codex/preserve-20261022-codex-unified-pr-agent-thingtime-4f99f3` @ af7dbbd | chore: preserve Codex worktree codex-unified-pr-agent-thingtime-4f99f3 | auto-resolved theirs (1 paths: remix/CHANGELOG.md); pinned generated Graphify state |
+| #1169 | `codex/preserve-20261022-codex-recovery-release-builder-7135b0` @ 12922fd | chore: preserve Codex worktree codex-recovery-release-builder-7135b0 | pinned generated Graphify state |
+| #1171 | `codex/preserve-20261022-codex-stack-progress-chat-main-ace0a5` @ 8060f31 | chore: preserve Codex worktree codex-stack-progress-chat-main-ace0a5 | pinned generated Graphify state |
+| #1175 | `codex/preserve-20261022-codex-pr359-control-plane-d87989` @ 6cc647c | chore: preserve Codex worktree codex-pr359-control-plane-d87989 | auto-resolved theirs (367 paths: .githooks/README.md, .graphifyignore, AI_Idlings/2026-06-23-135148-AEST/03-trust-ident… |
+| #1176 | `codex/preserve-20261022-codex-lopu-live-audit.PF9Rpb-78bffc` @ 0baa17e | chore: preserve Codex worktree codex-lopu-live-audit.PF9Rpb-78bffc | pinned generated Graphify state |
+| #1178 | `codex/preserve-20261022-codex-lopu-pr-comment-listener-final-6373f0` @ bd14849 | chore: preserve Codex worktree codex-lopu-pr-comment-listener-final-6373f0 | pinned generated Graphify state |
+| #1182 | `codex/preserve-20261022-codex-lopu-pr-comment-listener-1ef6d3` @ 3042ac9 | chore: preserve Codex worktree codex-lopu-pr-comment-listener-1ef6d3 | pinned generated Graphify state |
+| #1184 | `codex/preserve-20261022-codex-cb56-2a30f9` @ 4fc9b6b | chore: preserve Codex worktree codex-cb56-2a30f9 | auto-resolved theirs (5 paths: AGENTS.md, AGENTS.md~refs_all-build_pr-1184, CLAUDE.md, CLAUDE.md~refs_all-build_pr-1184… |
+| #1186 | `codex/preserve-20261022-codex-subspace-messages-views-06d138` @ 3601ada | chore: preserve Codex worktree codex-subspace-messages-views-06d138 | clean merge |
+| #1187 | `codex/preserve-20261022-codex-lopu-review-dedupe.mqQ5Lc-4d0d85` @ 00280ca | chore: preserve Codex worktree codex-lopu-review-dedupe.mqQ5Lc-4d0d85 | clean merge |
+| #1193 | `codex/preserve-20261022-codex-commander-login-oauth-compat-aa5fc0` @ de47158 | chore: preserve Codex worktree codex-commander-login-oauth-compat-aa5fc0 | auto-resolved theirs (180 paths: Commander/extensions/raycast/.eslintrc.json, Commander/extensions/raycast/.gitattribut… |
+| #1194 | `codex/preserve-20261022-codex-116a-a62878` @ a9e4648 | chore: preserve Codex worktree codex-116a-a62878 | clean merge |
+| #1197 | `codex/preserve-20261022-codex-2-mobile-file-sync-4295d3` @ 01c9efb | chore: preserve Codex worktree codex-2-mobile-file-sync-4295d3 | pinned generated Graphify state |
+| #1199 | `codex/preserve-20261022-codex-2-mac-menu-bar-source-4ed1d9` @ 19bdbe2 | chore: preserve Codex worktree codex-2-mac-menu-bar-source-4ed1d9 | pinned generated Graphify state |
+| #1203 | `codex/preserve-20261022-codex-2-agent-browser-installed-0e29e3` @ e525eb7 | chore: preserve Codex worktree codex-2-agent-browser-installed-0e29e3 | pinned generated Graphify state |
+| #1204 | `codex/preserve-20261022-codex-pr263-codeql.HsPnP9-29bd00` @ f149c39 | chore: preserve Codex worktree codex-pr263-codeql.HsPnP9-29bd00 | pinned generated Graphify state |
+| #1213 | `codex/vercel-actions-receipts` @ 8cb3294 | Record GitHub-built deployment migration and active staging | pinned generated Graphify state |
+| #1215 | `codex/media-maximum-size` @ 578f097 | Support maximum file size for local images and videos | pinned generated Graphify state |
+| #1217 | `codex/lopu-credential-acceptance` @ a4718c8 | Keep Lopu credentials isolated across async chat changes | pinned generated Graphify state |
+| #1240 | `codex/oauth-production-integration` @ f244bce | Integrate multi-account OAuth and editable password tools | pinned generated Graphify state |
+| #1249 | `codex/oauth-offline-native-vm` @ 7c24fd7 | Add offline native VM harness and immutable build media | pinned generated Graphify state |
+| #1252 | `codex/oauth-web-release` @ a925e6a | Release Connections and password web tools independently of native changes | pinned generated Graphify state |
+| #1262 | `codex/thingtime-skill-consent` @ c4e8b11 | Document scoped Thingtime always-allow preferences | pinned generated Graphify state |
+| #1269 | `codex/recovery-ai-integrations` @ ede3a35 | Add AI app integration installer and version manager to Recovery | pinned generated Graphify state |
+| #1452 | `codex/ios-release-testing-export` @ 5cb49a2 | Export encrypted iOS releases for a registered iPhone | auto-resolved theirs (1 paths: iOS/AGENTS.md); pinned generated Graphify state |
+| #1459 | `codex/ai-scoped-completion` @ 079da70 | Add scoped stateless AI completion for personal tokens | pinned generated Graphify state |
+| #1487 | `codex/ios-password-provider` @ c818144 | Add embedded iOS password, passkey and OTP provider | pinned generated Graphify state |
+| #1595 | `cursor/growth-activation-funding-9365` @ 2944889 | Add a no-account starter and honest support pages | pinned generated Graphify state |
+| #1603 | `chatgpt/fix-existing-comment-editing` @ 02e925b | Fix editing existing comments and replies | auto-resolved theirs (1 paths: remix/app/components/Feed/reactionOverlay.ts); pinned generated Graphify state |
+| #1679 | `claude/interface-sync-default` @ 039f7cd | Sync the interface style across devices by default | pinned generated Graphify state |
+| #1684 | `claude/builder-editable-component-elements` @ 7bd308f | Builder: edit every element of a Component in place; deprecate templates | pinned generated Graphify state |
+| #1694 | `claude/app-layout-repair` @ 90a53a4 | Repair a saved app layout that lacks a region instead of replacing it | pinned generated Graphify state |
+| #1699 | `claude/scroll-restore-full-loads` @ 0e659ad | Keep a fresh deep-link load on its section | pinned generated Graphify state |
+| #1701 | `claude/builder-search-page` @ 798aad1 | Search page as a Builder page | pinned generated Graphify state |
+| #1703 | `claude/builder-row-templates` @ 078464b | Editable row templates: notification rows | pinned generated Graphify state |
+| #1704 | `claude/builder-chats-rows` @ d7b5036 | Editable row templates: Messages Chats rows | pinned generated Graphify state |
+| #1706 | `claude/builder-spaces-rows` @ 6a18d7f | Editable row templates: Messages Spaces rows | pinned generated Graphify state |
+| #1707 | `claude/component-arguments` @ bb209db | Component arguments take any Thing value; templates convert to Components | pinned generated Graphify state |
+| #1708 | `claude/builder-settings-rows` @ be4f408 | Editable row templates: settings section rows | pinned generated Graphify state |
+| #1709 | `claude/builder-block-menus` @ 1f1eff5 | Open a block's menu by right-click, touch long-press or keyboard | pinned generated Graphify state |
+| #1710 | `claude/builder-settings-mixed` @ e1cf419 | Settings: mixed sections and Lopu as editable Builder rows | pinned generated Graphify state |
+| #1712 | `claude/desktop-vercel-analytics` @ bffd66f | Skip Vercel Analytics in the desktop app | pinned generated Graphify state |
+| #1713 | `claude/static-asset-404` @ 75a1765 | Answer a missing script or build asset with a 404, not the page shell | pinned generated Graphify state |
+| #1715 | `claude/chunk-error-message` @ 67bc491 | Say a newer version is available when a screen's code is gone | pinned generated Graphify state |
+| #1716 | `claude/builder-components-page` @ 697050f | Draw the Components library as a Builder page in Builder Thingtime | pinned generated Graphify state |
+| #1717 | `claude/builder-schemas-page` @ e5ec18a | Draw the schemas page as a Builder page in Builder Thingtime | clean merge |
+| #1718 | `claude/workflow-json-imports` @ 106d160 | Inline JSON in the local workflow steps bundle so Lopu replies stream on dev | auto-resolved theirs (1 paths: remix/pnpm-workspace.yaml); pinned generated Graphify state |
+| #1740 | `grok/service-account-token-lifetime` @ fc9c81f | Bound new service-account tokens to 90 days | auto-resolved theirs (2 paths: docs/api/service-accounts.md, remix/app/api/utils/auth/serviceAccounts.ts); pinned gener… |
+| #1255 | `codex/recover-native-passwords-20261027` @ 0d5b33e | Preserve unfinished native password recovery work | pinned generated Graphify state |
 
-## Skipped pull requests (4)
+## Skipped pull requests (6)
 
 | PR | Head | Reason |
 | --- | --- | --- |
-| #927 | `lopu/workflow-check-fix-36254665193` | base github-actions is not develop/main or an open PR head (dangling stack) |
-| #1020 | `develop` | head develop is a base branch (its content is already merged) |
 | #1035 | `codex/chatgpt-plan-installed-local` | base codex/chatgpt-plan-usage is not develop/main or an open PR head (dangling stack) |
-| #1087 | `lopu/workflow-check-fix-39647317219` | base github-actions is not develop/main or an open PR head (dangling stack) |
+| #1105 | `claude/cross-deployment-account-sync` | merge could not start: error: Your local changes to the following files would be overwritten by merge: graphify-out/sna… |
+| #1111 | `codex/claude-preserve-20261022-eval-csp-hardening` | merge could not start: error: Your local changes to the following files would be overwritten by merge: graphify-out/sna… |
+| #1250 | `promote/pr-1242-oauth-native-compile-listener--to-github-actions` | base github-actions is not develop/main or an open PR head (dangling stack) |
+| #1251 | `codex/oauth-native-authority-lifecycle` | base github-actions is not develop/main or an open PR head (dangling stack) |
+| #1569 | `develop` | head develop is a base branch (its content is already merged) |
 
