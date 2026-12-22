@@ -7,11 +7,14 @@ export function embeddedApp(thing: { thingtime?: readonly string[]; folderId?: u
   return declaration?.kind === 'embedded' ? declaration.component : null;
 }
 
-export type DailyMetric = { value: string; completed: string; max: number; timeZone: string };
+export type DailyMetric = { value: string; completed: string; panelKey?: string; lightKey?: string; max: number; timeZone: string };
 export function dailyMetric(input: any): DailyMetric | null {
   if (!input || ![input.value, input.completed].every(key => typeof key === 'string' && /^[a-zA-Z_]\w{0,39}$/.test(key)) ||
       !Number.isSafeInteger(input.max) || input.max < 0 || typeof input.timeZone !== 'string') return null;
   try { new Intl.DateTimeFormat('en', { timeZone: input.timeZone }); } catch { return null; }
+  for (const key of [input.panelKey, input.lightKey]) {
+    if (key !== undefined && (typeof key !== 'string' || !/^[a-zA-Z_]\w{0,39}$/.test(key))) return null;
+  }
   return input;
 }
 
@@ -27,13 +30,18 @@ export function standings(rows: any[], app: string, metric: DailyMetric, viewer:
   const format = calendarDay(metric.timeZone);
   const today = format.format(now);
   const leaders = new Map<string, Standing>();
+  const history: { id: string; value: number; at: number; day: string }[] = [];
   let best = 0;
   for (const row of rows) {
     const { crystal, author } = row;
     if (!author?.id || !row.thingtime?.includes('data') || crystal?.metricApp !== app ||
         !validResult(crystal.value, metric.max)) continue;
     const value = crystal.value;
-    if (author.id === viewer && crystal.recordType === 'personal') best = Math.max(best, value);
+    if (author.id === viewer && crystal.recordType === 'personal') {
+      best = Math.max(best, value);
+      const at = Date.parse(row.createdAt);
+      if (Number.isFinite(at)) history.push({ id: row.id, value, at, day: format.format(at) });
+    }
     if (crystal.recordType !== 'entry' || !row.acl?.includes('tt:all')) continue;
     const at = Date.parse(row.createdAt);
     if (!Number.isFinite(at) || format.format(at) !== today) continue;
@@ -41,5 +49,5 @@ export function standings(rows: any[], app: string, metric: DailyMetric, viewer:
     if (!previous || previous.value < value || (previous.value === value && previous.at > at))
       leaders.set(author.id, { id: author.id, name: '@' + author.username, value, at });
   }
-  return { best, today, rows: [...leaders.values()].sort((a,b) => b.value - a.value || a.at - b.at || a.id.localeCompare(b.id)) };
+  return { best, today, history: history.sort((a, b) => b.at - a.at), rows: [...leaders.values()].sort((a,b) => b.value - a.value || a.at - b.at || a.id.localeCompare(b.id)) };
 }
