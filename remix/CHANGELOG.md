@@ -336,7 +336,7 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   Each card's open field list and picker now live in the page, so
   switching between native and Builder keeps them. Pages saved before keep
   their whole native cards.
-  [PR #PRNUM notes](../PRs/PRNUM-claude-builder-schemas-card-rows--PRSLUG.md).
+  [PR #1753 notes](../PRs/1753-claude-builder-schemas-card-rows--builder-schemas-page-each-card-is-an-editable-row-template.md).
   **Claude (AI)**
 - 2026-12-19: **The schemas page is a Builder page in Builder Thingtime.**
   `/schemas` draws the viewer's `thingtime-schemas` page around the native
