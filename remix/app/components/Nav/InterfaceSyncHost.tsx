@@ -12,7 +12,6 @@ import {
 	createInterfaceTransport,
 	interfaceLoadStep,
 	readChosenAt,
-	sameInterfaceStyle,
 	type InterfaceChoice,
 	type InterfaceConfig,
 	type InterfaceTransport
@@ -57,13 +56,16 @@ const applyChoice = (choice: InterfaceChoice, setThingtime: SetThingtime) => {
 // conflict (another device wrote first) once more over its newer revision.
 let writes: Promise<unknown> = Promise.resolve();
 const writeChoice = (choice: InterfaceChoice): Promise<InterfaceConfig | null> => {
+	// The account that made the choice: a queued write must not reach the next one.
+	const { transport, ownerId } = state;
 	const run = async () => {
-		const { transport, ownerId } = state;
-		if (!transport) return null;
+		if (!transport || state.ownerId !== ownerId) return null;
 		const save = async (config: InterfaceConfig | null) => (config ? transport.update(config, choice) : transport.create(choice));
 		let saved: InterfaceConfig;
 		try {
-			saved = await save(state.config);
+			// A pick can come before the load's read returned, or after it failed: read
+			// first, so the account's existing config is updated, not duplicated.
+			saved = await save(state.config || (await transport.find()));
 		} catch (error) {
 			if (!(error instanceof InterfaceConfigConflict)) throw error;
 			saved = await save(await transport.find());
@@ -80,7 +82,8 @@ const reportError = (error: unknown) => publish({ ...state, error: error instanc
 
 /** Called when this device's viewer picks a style: the account's follows while this device does. */
 export const pushInterfaceStyle = (choice: InterfaceChoice): void => {
-	if (!state.transport || state.deviceOnly || (state.config && sameInterfaceStyle(state.config, choice))) return;
+	// No check against state.config: an earlier pick may still be queued to change it.
+	if (!state.transport || state.deviceOnly) return;
 	writeChoice(choice).catch(reportError);
 };
 
