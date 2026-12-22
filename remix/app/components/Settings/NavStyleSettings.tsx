@@ -14,8 +14,8 @@ import type { SettingRowModel } from './settingsRows';
 const THINGTIME_APP = 'thingtime';
 
 // The parts a viewer can open in the Builder; each is a page of the Thingtime app.
-type Part = 'app' | 'nav' | 'drawer' | 'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'notifications' | 'search' | 'components' | 'lopu' | 'settings';
-const PART_NAMES: Record<Part, string> = { app: 'the app layout', nav: 'the navbar', drawer: 'the drawer', thing: 'the Thing page', profile: 'the profile page', things: 'the Things page', feed: 'the feed', messages: 'Messages', notifications: 'the notifications page', search: 'the search page', components: 'the Components page', lopu: 'the Lopu page', settings: 'the settings' };
+type Part = 'app' | 'nav' | 'drawer' | 'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'notifications' | 'search' | 'schemas' | 'components' | 'lopu' | 'settings';
+const PART_NAMES: Record<Part, string> = { app: 'the app layout', nav: 'the navbar', drawer: 'the drawer', thing: 'the Thing page', profile: 'the profile page', things: 'the Things page', feed: 'the feed', messages: 'Messages', notifications: 'the notifications page', search: 'the search page', schemas: 'the schemas page', components: 'the Components page', lopu: 'the Lopu page', settings: 'the settings' };
 const CUSTOMISE: [Part, string][] = [
 	['app', 'Customise app layout in Builder'],
 	['nav', 'Customise in Builder'],
@@ -27,6 +27,7 @@ const CUSTOMISE: [Part, string][] = [
 	['messages', 'Customise Messages in Builder'],
 	['notifications', 'Customise notifications in Builder'],
 	['search', 'Customise search in Builder'],
+	['schemas', 'Customise schemas in Builder'],
 	['components', 'Customise Components page in Builder'],
 	['lopu', 'Customise Lopu page in Builder'],
 	// Each settings category is its own page; this opens Appearance's, and the Builder's page list has the rest.

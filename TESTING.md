@@ -16156,6 +16156,52 @@ separate from deterministic discovery/lease tests.
       page), community schemas from another account (the local stack has
       none, so the community chip and **more…** were only seen on the editor
       canvas), and a `?schema=` deep link from `/schemas`.
+- [x] 2026-12-19: Builder schemas page (`/schemas`). Local isolated stack;
+      one community schema made through the API beside the 127 platform
+      schemas. Captured at 1280 and 360 px on a fixed clock: the feed, grid
+      and columns views (feed and columns also in Midnight), Popular, Mine,
+      Library, the Schema builder open (light and Midnight), no matches,
+      signed out (light and Midnight), and **Load more** at the bottom
+      (signed in, and signed out in Midnight), 30 shots per run. **Load
+      more** shows because the browse reply is given a made-up next cursor.
+      - Native interface, main's `SchemasBrowsePage.tsx` against the
+        refactor: 0 pixels on 17 of 18 shots; the 360 px Load more shot
+        differs by 497 pixels of nav and footer anti-aliasing.
+      - Builder interface, main's page against the Builder page: the same
+        boxes and computed styles on all 30 shots, and 0 pixels on 27. The
+        360 px grid differs by 717 single pixels on glyph edges (two
+        captures of one side differ by 0), and the Load more shots differ
+        only in the Lopu notice for the refused made-up cursor.
+      No sideways scroll, no page errors. Hovered, pressed and focused in
+      light and Midnight, **Feed**, **Grid**, **Search**, **Create a
+      Schema**, **Reference docs** and **Load more** match: a chosen pill
+      keeps its ink on hover, and any pill dims to 75% while pressed.
+      Native and Builder behave the same: Enter in the query box and the
+      **Search** button search, a query with no matches shows the empty
+      text, **Grid**/**Columns**/**Feed** widen and narrow the column,
+      **Popular**/**Oldest**/**Newest** sort, **Mine** and **Library** show
+      their counts and empty texts, **Create a Schema** opens and closes the
+      Schema builder, **Load more** asks for the next page, and **Reference
+      docs** opens `/docs/schemas`. Settings → Appearance → **Customise
+      schemas in Builder** opens the page with every part labelled and two
+      example cards. After **Expand into editable blocks** (109 blocks),
+      the intro text and **Create a Schema**'s CSS were edited separately
+      and saved: `/schemas` shows both, also after a reload, and the edited
+      button still opens and closes the Schema builder. **Reset to default**
+      puts it back.
+- [ ] Builder schemas page: scroll down until the infinite-scroll marker
+      fires, then press **Load more** straight away. The network panel shows
+      one request for the next page, not two (`claimNextPage`).
+- [ ] Builder schemas page, not yet checked: the desktop app (keeps the
+      native page), a real second page from the server (the local stack
+      returns every schema in one page), schemas from many other accounts,
+      and publishing from the Schema builder while the Builder page is
+      showing. In the native interface the capture script cannot scroll the
+      page's own scroller, so its Load more shots show the top of the page.
+- [ ] Builder interface, found while checking `/schemas`: the window scroll
+      jumps back to the top once, about 5 seconds after a page loads,
+      because the app layout's `ScrollRestoration` runs again. Main's
+      schemas page does the same, so it is not caused by the schemas page.
 - [x] 2026-12-19: Builder Components page (`/components`). Local isolated
       stack, a fresh test identity registered through the API, four
       components seeded through `POST /api/v1/things` (Ant Design, MUI,

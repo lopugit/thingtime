@@ -682,6 +682,62 @@ export const EXAMPLE_SHELL_SEARCH_PAGE: ShellSearchPageScope = Object.freeze({
 	has: Object.fromEntries(SEARCH_PAGE_PARTS.map((part) => [part, true])) as Record<SearchPagePart, boolean>
 }) as ShellSearchPageScope;
 
+// The schemas browse page (/schemas; Schemas/SchemasBrowsePage.tsx). Only its
+// page host fills it. The query box, the Schema builder and the infinite-scroll
+// marker are slots; each schema card repeats one keyed slot.
+export const SCHEMAS_PAGE_PARTS = ['query', 'builder', 'sentinel'] as const;
+export type SchemasPagePart = (typeof SCHEMAS_PAGE_PARTS)[number];
+export type SchemasPageView = 'feed' | 'grid' | 'columns';
+
+export type ShellSchemasPageScope = {
+	// Signed in, so the Show pills (All, Mine, Library) are there.
+	signedIn: boolean;
+	// The first page is loading (Search shows its spinner).
+	busy: boolean;
+	// A page is loading (Load more shows its spinner).
+	loading: boolean;
+	// `name` is the chosen view; the page is wider outside the feed.
+	view: { name: SchemasPageView; feed: boolean; grid: boolean; columns: boolean };
+	sort: { newest: boolean; popular: boolean; oldest: boolean };
+	show: { all: boolean; mine: boolean; library: boolean };
+	// The Schema builder is open under the controls.
+	creating: boolean;
+	// "12 platform · 3 community".
+	count: string;
+	cards: { id: string }[];
+	empty: { visible: boolean; text: string };
+	more: { visible: boolean };
+	has: Record<SchemasPagePart, boolean>;
+};
+
+export const DEFAULT_SHELL_SCHEMAS_PAGE: ShellSchemasPageScope = Object.freeze({
+	signedIn: false,
+	busy: false,
+	loading: false,
+	view: { name: 'feed', feed: true, grid: false, columns: false },
+	sort: { newest: true, popular: false, oldest: false },
+	show: { all: true, mine: false, library: false },
+	creating: false,
+	count: '',
+	cards: [],
+	empty: { visible: false, text: '' },
+	more: { visible: false },
+	has: Object.fromEntries(SCHEMAS_PAGE_PARTS.map((part) => [part, false])) as Record<SchemasPagePart, boolean>
+}) as ShellSchemasPageScope;
+
+// What the Builder canvas shows while the page is being edited: the signed-in
+// controls, the open Schema builder, two cards, the empty card and Load more.
+export const EXAMPLE_SHELL_SCHEMAS_PAGE: ShellSchemasPageScope = Object.freeze({
+	...DEFAULT_SHELL_SCHEMAS_PAGE,
+	signedIn: true,
+	creating: true,
+	count: '24 platform · 7 community',
+	cards: [{ id: 'example-schema-1' }, { id: 'example-schema-2' }],
+	empty: { visible: true, text: 'No schemas match — try a different search 🌈' },
+	more: { visible: true },
+	has: Object.fromEntries(SCHEMAS_PAGE_PARTS.map((part) => [part, true])) as Record<SchemasPagePart, boolean>
+}) as ShellSchemasPageScope;
+
 // The Components library (/components; ComponentsLibrary/ComponentsBrowsePage.tsx).
 // Only its page host fills it. The catalog importer, the query box and the
 // infinite-scroll sentinel are slots; each card repeats one keyed slot.
@@ -862,6 +918,7 @@ export type ShellScope = {
 	messages: ShellMessagesScope;
 	notificationsPage: ShellNotificationsPageScope;
 	searchPage: ShellSearchPageScope;
+	schemasPage: ShellSchemasPageScope;
 	componentsPage: ShellComponentsPageScope;
 	lopuPage: ShellLopuPageScope;
 	settings: ShellSettingsScope;
@@ -891,6 +948,7 @@ export const DEFAULT_SHELL_SCOPE: ShellScope = Object.freeze({
 	messages: DEFAULT_SHELL_MESSAGES,
 	notificationsPage: DEFAULT_SHELL_NOTIFICATIONS_PAGE,
 	searchPage: DEFAULT_SHELL_SEARCH_PAGE,
+	schemasPage: DEFAULT_SHELL_SCHEMAS_PAGE,
 	componentsPage: DEFAULT_SHELL_COMPONENTS_PAGE,
 	lopuPage: DEFAULT_SHELL_LOPU_PAGE,
 	settings: DEFAULT_SHELL_SETTINGS,
@@ -973,6 +1031,7 @@ export const buildShellScope = (inputs: ShellScopeInputs): ShellScope => {
 		messages: DEFAULT_SHELL_MESSAGES,
 		notificationsPage: DEFAULT_SHELL_NOTIFICATIONS_PAGE,
 		searchPage: DEFAULT_SHELL_SEARCH_PAGE,
+		schemasPage: DEFAULT_SHELL_SCHEMAS_PAGE,
 		componentsPage: DEFAULT_SHELL_COMPONENTS_PAGE,
 		lopuPage: DEFAULT_SHELL_LOPU_PAGE,
 		settings: DEFAULT_SHELL_SETTINGS,

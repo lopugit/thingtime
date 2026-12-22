@@ -420,6 +420,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   native sections.
   [PR #1708 notes](../PRs/1708-claude-builder-settings-rows--editable-row-templates-settings-section-rows.md).
   **Claude (AI)**
+- 2026-12-19: **The schemas page is a Builder page in Builder Thingtime.**
+  `/schemas` draws the viewer's `thingtime-schemas` page around the native
+  query box, Schema builder and schema cards; the title, intro, Reference
+  docs, Search, the view, sort and show pills, Create a Schema, the count
+  line, the feed, grid and columns containers, the empty card and Load more
+  are editable blocks. The desktop app and native mode keep the native page.
+  The infinite-scroll marker and Load more firing together fetch the next
+  page once.
+  [PR #1717 notes](../PRs/1717-claude-builder-schemas-page--schemas-page-as-a-builder-page.md) **Claude (AI)**
 - 2026-12-18: **A fresh deep-link load stays on its section.** Opening a link
   such as `/settings#lopu-credits` in a tab that had shown another page
   scrolled to the section and then jumped back to the top a second later,
