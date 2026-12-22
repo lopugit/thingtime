@@ -26,7 +26,7 @@ import {
 } from './MessengerModals';
 import { RequestsView } from './RequestsView';
 import { SectionMenu, SlackSidebar, SpaceSettingsMenu, SpacesAddMenu, type SlackSidebarProps } from './SlackSidebar';
-import { channelMenuItems, spacesListFields } from './spaceRowFields';
+import { channelMenu, spacesListFields } from './spaceRowFields';
 import { MESSENGER_REFRESH_EVENT, modeKey, readChatList, readCommunities, writeChatList, writeCommunities, writeUnread } from './messengerCache';
 import { chatDisplayName, isLopuAiSource, type ChatSummary, type Community, type MessengerMode } from './messengerTypes';
 import { messengerVisibleChats, showLopuChatsKey } from './conversationVisibility';
@@ -515,7 +515,7 @@ export const MessengerPage = () => {
           menus={{
             'messages-channel': (key) => {
               const chat = visibleChats.find((item) => item.id === key);
-              return chat ? { items: channelMenuItems(chat), onSelect: (id) => id === 'rename' && slackProps.onRenameChat(chat) } : null;
+              return chat ? channelMenu(chat, slackProps.onRenameChat) : null;
             }
           }}
           handlers={{

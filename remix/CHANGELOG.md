@@ -106,6 +106,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-19: **Block menus open by mouse, touch or keyboard.** A block or
+  row with a menu (first: a Spaces channel's Rename) now opens it on
+  right-click, a touch long-press, the context-menu key or Shift+F10, in both
+  layouts. A long-press does not start a drag or open the row. The menu is the
+  shared Thing context menu.
+  [PR #1709 notes](../PRs/1709-claude-builder-block-menus--open-a-blocks-menu-by-right-click-touch-long-press-or-keyboard.md).
+  **Claude (AI)**
 - 2026-12-19: **Builder Thingtime: settings rows are editable row
   templates.** Mentions, Comments, Post width, Subspaces, Media & downloads,
   File previews and Link previews now describe their rows once as data. In
