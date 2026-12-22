@@ -327,6 +327,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-22: Record the shared infinite-scroll sentinel check (#1719) in
+  `DECISIONS.md` and the feed and UI-shell feature maps: a sentinel loads more
+  only when its live position is near the viewport, never on
+  `isIntersecting` alone.
+  [PR #1747 notes](../PRs/1747-claude-sentinel-docs--record-the-shared-infinite-scroll-sentinel-check-in-the-docs.md) **Claude (AI)**
 - 2026-12-20: Add a manual, independently gated publisher for the Hobby
   production gateway, with Hobby-only alias assignment and rollback.
   **Codex (AI)**
