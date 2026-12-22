@@ -486,6 +486,69 @@ export const EXAMPLE_SHELL_SEARCH_PAGE: ShellSearchPageScope = Object.freeze({
 	has: Object.fromEntries(SEARCH_PAGE_PARTS.map((part) => [part, true])) as Record<SearchPagePart, boolean>
 }) as ShellSearchPageScope;
 
+// The Components library (/components; ComponentsLibrary/ComponentsBrowsePage.tsx).
+// Only its page host fills it. The catalog importer, the query box and the
+// infinite-scroll sentinel are slots; each card repeats one keyed slot.
+export const COMPONENTS_PAGE_PARTS = ['importer', 'query', 'sentinel'] as const;
+export type ComponentsPagePart = (typeof COMPONENTS_PAGE_PARTS)[number];
+export const COMPONENTS_PAGE_VIEWS = ['grid', 'feed', 'columns'] as const;
+export const COMPONENTS_PAGE_SORTS = ['newest', 'popular', 'oldest'] as const;
+export const COMPONENTS_PAGE_SCOPES = ['all', 'mine', 'library'] as const;
+// The library filters, in the native row's order.
+export const COMPONENTS_PAGE_LIBRARIES = ['all', 'antd', 'bootstrap', 'mui', 'shadcn', 'untitled', 'daisyui', 'reactflow', 'thingtime'] as const;
+
+export type ShellComponentsPageScope = {
+	// The first page is loading (the Search button's spinner).
+	busy: boolean;
+	// Any page is loading (Load more's spinner).
+	moreBusy: boolean;
+	// Signed in: the All / Mine / Library pills show.
+	signedIn: boolean;
+	// `name` is the chosen view; the page and the card list style themselves by it.
+	view: Record<(typeof COMPONENTS_PAGE_VIEWS)[number], boolean> & { name: string };
+	sort: Record<(typeof COMPONENTS_PAGE_SORTS)[number], boolean>;
+	scope: Record<(typeof COMPONENTS_PAGE_SCOPES)[number], boolean>;
+	lib: Record<(typeof COMPONENTS_PAGE_LIBRARIES)[number], boolean>;
+	// "12 components", "3 of yours", "2 in your library".
+	count: string;
+	cards: { id: string }[];
+	// Nothing to show; one flag per message (it depends on what is shown).
+	empty: { visible: boolean; all: boolean; mine: boolean; library: boolean };
+	more: { visible: boolean };
+	has: Record<ComponentsPagePart, boolean>;
+};
+
+/** One flag per key; only `on` is true. */
+export const exclusiveFlags = <T extends string>(keys: readonly T[], on: T | null): Record<T, boolean> => Object.fromEntries(keys.map((key) => [key, key === on])) as Record<T, boolean>;
+
+export const DEFAULT_SHELL_COMPONENTS_PAGE: ShellComponentsPageScope = Object.freeze({
+	busy: false,
+	moreBusy: false,
+	signedIn: false,
+	view: { ...exclusiveFlags(COMPONENTS_PAGE_VIEWS, 'grid'), name: 'grid' },
+	sort: exclusiveFlags(COMPONENTS_PAGE_SORTS, 'newest'),
+	scope: exclusiveFlags(COMPONENTS_PAGE_SCOPES, 'all'),
+	lib: exclusiveFlags(COMPONENTS_PAGE_LIBRARIES, 'all'),
+	count: '',
+	cards: [],
+	empty: { visible: false, all: false, mine: false, library: false },
+	more: { visible: false },
+	has: Object.fromEntries(COMPONENTS_PAGE_PARTS.map((part) => [part, false])) as Record<ComponentsPagePart, boolean>
+}) as ShellComponentsPageScope;
+
+// What the Builder canvas shows while the page is being edited: every pill,
+// the signed-in filters, cards, the empty message, Load more and each native
+// part's label.
+export const EXAMPLE_SHELL_COMPONENTS_PAGE: ShellComponentsPageScope = Object.freeze({
+	...DEFAULT_SHELL_COMPONENTS_PAGE,
+	signedIn: true,
+	count: '42 components',
+	cards: [{ id: 'example-card-1' }, { id: 'example-card-2' }, { id: 'example-card-3' }],
+	empty: { visible: true, all: true, mine: false, library: false },
+	more: { visible: true },
+	has: Object.fromEntries(COMPONENTS_PAGE_PARTS.map((part) => [part, true])) as Record<ComponentsPagePart, boolean>
+}) as ShellComponentsPageScope;
+
 // The Lopu page's chat mode (/lopu, /lopu/:chatId; Lopu/LopuPage.tsx). Only its
 // page host fills it; voice mode stays native. The conversations list and the
 // chat (thread, composer, pickers) are slots. `shell.lopu` is the navbar's button.
@@ -576,6 +639,7 @@ export type ShellScope = {
 	messages: ShellMessagesScope;
 	notificationsPage: ShellNotificationsPageScope;
 	searchPage: ShellSearchPageScope;
+	componentsPage: ShellComponentsPageScope;
 	lopuPage: ShellLopuPageScope;
 	settings: ShellSettingsScope;
 	// busy: one of Lopu's turns is still running (the classic button's activity badge).
@@ -604,6 +668,7 @@ export const DEFAULT_SHELL_SCOPE: ShellScope = Object.freeze({
 	messages: DEFAULT_SHELL_MESSAGES,
 	notificationsPage: DEFAULT_SHELL_NOTIFICATIONS_PAGE,
 	searchPage: DEFAULT_SHELL_SEARCH_PAGE,
+	componentsPage: DEFAULT_SHELL_COMPONENTS_PAGE,
 	lopuPage: DEFAULT_SHELL_LOPU_PAGE,
 	settings: DEFAULT_SHELL_SETTINGS,
 	lopu: { open: false, available: false, busy: false },
@@ -685,6 +750,7 @@ export const buildShellScope = (inputs: ShellScopeInputs): ShellScope => {
 		messages: DEFAULT_SHELL_MESSAGES,
 		notificationsPage: DEFAULT_SHELL_NOTIFICATIONS_PAGE,
 		searchPage: DEFAULT_SHELL_SEARCH_PAGE,
+		componentsPage: DEFAULT_SHELL_COMPONENTS_PAGE,
 		lopuPage: DEFAULT_SHELL_LOPU_PAGE,
 		settings: DEFAULT_SHELL_SETTINGS,
 		// The classic badge sits on the Lopu button, which does not draw where Lopu is unavailable.
