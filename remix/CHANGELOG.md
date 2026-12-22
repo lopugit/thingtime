@@ -341,6 +341,31 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   checkout installed before the patch linked the patched folder with the
   original files (22 Dec).
   [PR #1718 notes](../PRs/1718-claude-workflow-json-imports--inline-json-in-the-local-workflow-steps-bundle-so-lopu-replies-stream-on-dev.md) **Claude (AI)**
+- 2026-12-18: **Builder Thingtime: Messages Spaces rows are editable row
+  templates.** On the Builder Messages page the Spaces list's community
+  switcher, community name, sections, channels, Add channel, the
+  no-communities message and direct messages are now blocks; the ＋, ⚙️ and
+  ⋯ menus stay native. Any Builder block can now open a native right-click
+  menu (`data-user-shell-menu`); channel rows use it for Rename.
+  [PR #1706 notes](../PRs/1706-claude-builder-spaces-rows--editable-row-templates-messages-spaces-rows.md).
+  **Claude (AI)**
+- 2026-12-18: **Builder Thingtime: Messages Chats rows are editable row
+  templates.** On the Builder Messages page the Chats list's title, New
+  group, Message requests and each conversation's avatar, name, time,
+  preview and unread dot are now their own blocks; the people search and
+  profile photos stay native. Spaces and pages saved before keep the native
+  list.
+  [PR #1704 notes](../PRs/1704-claude-builder-chats-rows--editable-row-templates-messages-chats-rows.md).
+  **Claude (AI)**
+- 2026-12-18: **Builder Thingtime: notification rows are editable row
+  templates.** On the Builder notifications page each notification's avatar,
+  type emoji, headline, detail, picture, time, category and Unread are now
+  their own blocks; only a rich-text body stays native. A plain click inside
+  any native part of a Builder page now reaches the Builder control around
+  it, so a row opens wherever it is clicked. Pages saved before keep their
+  whole native rows.
+  [PR #1703 notes](../PRs/1703-claude-builder-row-templates--editable-row-templates-notification-rows.md).
+  **Claude (AI)**
 - 2026-12-19: **Builder Thingtime: the Components library is a Builder
   page.** In Builder Thingtime (not the desktop app) `/components` draws its
   own page from the Thingtime app. The header, the 💎 Schemas button, the
@@ -394,7 +419,6 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   blocks keep a `children` list on the server (`api.things` 1.77.0,
   `api.things-update` 1.37.0). Parity checked side by side at 1280 and 360 px,
   signed in and out, light and dark, in both interfaces. **Claude (AI)**
-
 - 2026-12-18: **Builder Thingtime: dark buttons hover like native.** The
   feed, settings and Thing page Builder templates now turn the theme's text
   colour on hover and press, as native Chakra buttons do. One test checks
