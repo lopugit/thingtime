@@ -2,7 +2,7 @@ import { featureLimitsFromWire, type FeatureLimits } from '~/api/utils/subscript
 import { isCivilTime } from '~/schemas/civilDates';
 import { CONTENT_EXECUTION_READ_REQUIREMENTS } from '~/backups/contentCreation';
 import { requiresCollectionPagingContract } from './savedCollectionContract';
-import { AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, PAGE_COLLECTION_REQUIREMENTS, LIST_WINDOW_REQUIREMENTS, usesListWindows, BUILDER_PARITY_REQUIREMENTS, usesBuilderParity, EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS, usesExpandedTemplateBlocks, PASSIVE_SOURCE_REQUIREMENTS, SOURCE_INPUT_REFERENCE_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesPageCollections, usesPassiveSource, usesSourceInputReferences } from '~/schemas/authoredControls';
+import { AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, PAGE_COLLECTION_REQUIREMENTS, LIST_WINDOW_REQUIREMENTS, usesListWindows, BUILDER_PARITY_REQUIREMENTS, usesBuilderParity, EFFECT_POINTER_REQUIREMENTS, usesEffectPointerTriggers, EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS, usesExpandedTemplateBlocks, PASSIVE_SOURCE_REQUIREMENTS, SOURCE_INPUT_REFERENCE_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesPageCollections, usesPassiveSource, usesSourceInputReferences } from '~/schemas/authoredControls';
 import { hasLiveSourceBinding } from '~/schemas/liveSources';
 import { BUILDER_SAVE_REQUIREMENTS, requiresEditableBlockContract, requiresEditableIntrinsicContract } from './webpageBlocks';
 import { bindingsForBlocks } from '../../timeline/componentBindings';
@@ -427,6 +427,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 				// Child templates, expressions, tt-effect, persisted state and the new
 				// $ui/tt-style options draw only on a 1.23 runtime.
 				if (usesBuilderParity(blocks)) await requireThingtimeCapability('api.webpages-resolve', BUILDER_PARITY_REQUIREMENTS['api.webpages-resolve']);
+				if (usesEffectPointerTriggers(blocks)) await requireThingtimeCapability('api.webpages-resolve', EFFECT_POINTER_REQUIREMENTS['api.webpages-resolve']);
 				// Expanded child templates, slots, text runs, parts, tt-effect and
 				// tt-dialog blocks: older writers drop them, older runtimes misdraw them.
 				if (usesExpandedTemplateBlocks(blocks)) {

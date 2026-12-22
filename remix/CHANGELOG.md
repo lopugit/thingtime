@@ -8,6 +8,7 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 - **Codex (AI)** — change made by the Codex AI assistant.
 - **Claude (AI)** — change made by the Claude AI assistant.
+- **Grok (AI)** — change made by the Grok AI assistant.
 - **Lopu** — change made manually by the developer.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
@@ -35,6 +36,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   answers 503 when pricing or first placing the stops takes longer than the
   shared five-second hold time, including when all stops share one address.
   There is still no maximum number of stops. **Claude (AI)**
+- 2026-12-22: **Effects can watch focus, blur and scroll.** `tt-effect` accepts
+  `on: "focus"`, `"blur"` and `"scroll"` (`api.webpages-resolve` 1.32.0).
+  They run `$ui` steps only and skip clipboard, download, toast and
+  navigation. Scroll `threshold` is a fraction of the range; `0` runs
+  as it scrolls, at most once a frame, and `target: "self"` watches the
+  scrolling elements inside the effect. An origin that does not advertise
+  1.32.0 is refused before a page that uses them is saved or resolved. **Grok (AI)**
+
 - 2026-12-22: **Agents that can only open links can now upload files.**
   `/api/v1/files/upload-get?payload={"token":…,"requestId":…,"filename":…,"text":…}`
   saves a private file to My Things. Use `data` for base64 bytes, and `part` and
