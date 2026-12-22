@@ -416,7 +416,7 @@ export const action = async ({ request }: { request: Request }) => {
       );
     }
     if (isUnified) {
-      const result = await createThing(user.id, bodyForCreate, viewer, app, attachmentHooks);
+      const result = await createThing(user.id, bodyForCreate, viewer, app, { ...attachmentHooks, ownerPostWrite: actor.kind === 'user' });
       if (result.ok === false) {
         return json({ ok: false, error: result.error }, { status: result.status, headers: cors });
       }
@@ -437,7 +437,7 @@ export const action = async ({ request }: { request: Request }) => {
       }
       return json({ ok: true, thing: (await toPublicThings([result.doc], viewer))[0] });
     }
-    const result = await createPost(user.id, bodyForCreate, viewer, attachmentHooks);
+    const result = await createPost(user.id, bodyForCreate, viewer, { ...attachmentHooks, ownerPostWrite: actor.kind === 'user' });
     if (result.ok === false) {
       return json({ ok: false, error: result.error }, { status: result.status });
     }
@@ -479,6 +479,7 @@ export const action = async ({ request }: { request: Request }) => {
       body?.id,
       bodyForCreate,
       {
+        ownerPostWrite: actor.kind === 'user',
         replaceCrystal: body?.replaceCrystal === true,
         expectedUpdatedAt: body?.expectedUpdatedAt,
         expectedAclRevision: body?.expectedAclRevision,

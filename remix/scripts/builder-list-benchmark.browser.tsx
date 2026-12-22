@@ -99,7 +99,7 @@ const card = {
 		className: 'card', style: { border: '1px solid #ddd', borderRadius: 12, padding: 10, display: 'grid', gap: 6 },
 		...(testing ? { 'data-tt-reveal': { ttIf: { arg: 'item.id', op: 'eq', valueArg: 'query.focus', then: true, else: false } }, 'data-user-id': '{item.id}' } : {})
 	}, children: [
-		...(testing
+		...(testing || mode === 'props'
 			? [
 					{ tag: 'button', props: { type: 'button', className: 'more-toggle' }, ttAction: '$ui', ttActionInputs: { op: 'toggle', key: 'open', item: '{itemKey}' }, children: ['Details'] },
 					{ ttIf: { arg: 'itemState.open', then: { tag: 'p', props: { className: 'more' }, children: ['More about {item.title}'] } } }
@@ -141,15 +141,20 @@ const pager = {
 		pagerButton('Back to top', { op: 'scroll', target: 'top', behavior: 'auto' }, { 'data-user-pager': 'top' })
 	]
 };
+// `props` mode draws the windowed list inside a child template that gets the
+// items through ttUse props, as a board Component passes its rows.
 const each =
 	mode === 'legacy'
 		? { ttEach: { arg: 'result.items', where, search, sort, empty: { tag: 'p', children: ['No listings'] }, node: legacyRow } }
-		: { ttEach: { arg: 'result.items', where, search, sort, max: PAGE, maxArg: 'query.limit', pageArg: 'query.pg', after: pager, ...(mode === 'virtual' ? { virtualize: { estimate: 620 } } : {}), empty: { tag: 'p', children: ['No listings'] }, node: card } };
+		: { ttEach: { arg: mode === 'props' ? 'props.items' : 'result.items', where, search, sort, max: PAGE, maxArg: 'query.limit', pageArg: 'query.pg', after: pager, ...(mode === 'virtual' ? { virtualize: { estimate: 620 } } : {}), empty: { tag: 'p', children: ['No listings'] }, node: card } };
 const list = {
 	tag: 'section', props: { id: 'listings' }, children: [
 		{ tag: 'p', props: { role: 'status', className: 'count' }, children: [{ ttCount: { arg: 'result.items', where, search } }, ' listings'] },
-		{ tag: 'div', props: { className: 'grid', style: { display: 'grid', gap: 12 } }, children: [each] }
-	]
+		...(mode === 'props'
+			? [{ ttUse: 'grid', props: { items: { ttArg: 'result.items' } } }]
+			: [{ tag: 'div', props: { className: 'grid', style: { display: 'grid', gap: 12 } }, children: [each] }])
+	],
+	...(mode === 'props' ? { ttTemplates: { grid: { tag: 'div', props: { className: 'grid', style: { display: 'grid', gap: 12 } }, children: [each] } } } : {})
 };
 
 const blocks = [{ id: 'filters', type: 'component', component: 'filters' }, { id: 'list', type: 'component', component: 'list', source: { action: 'list-listings' } }] as any;
