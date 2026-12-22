@@ -61,11 +61,11 @@ export type PostPresentation = {
 	thingFrame?: PostThingFrame;
 };
 
-// PR #1707 (Component arguments) holds api.things 1.79.0 and
-// api.things-update 1.39.0.
+// PR #1707 (Component arguments) holds api.things 1.80.0 and
+// api.things-update 1.40.0.
 export const POST_DESIGN_REQUIREMENTS = {
-	'api.things': '1.80.0',
-	'api.things-update': '1.40.0'
+	'api.things': '1.81.0',
+	'api.things-update': '1.41.0'
 } as const;
 
 // A designed or full-width post never takes more than the window: the design

@@ -53,6 +53,6 @@ test('this server satisfies the design requirements and older ones do not', () =
 	const { features } = createApiCapabilitiesManifest();
 	for (const [feature, minimum] of Object.entries(POST_DESIGN_REQUIREMENTS)) {
 		assert.equal(capabilitySatisfies(features[feature], minimum), true, feature);
-		assert.equal(capabilitySatisfies(feature === 'api.things' ? '1.79.0' : '1.39.0', minimum), false, feature);
+		assert.equal(capabilitySatisfies(feature === 'api.things' ? '1.80.0' : '1.40.0', minimum), false, feature);
 	}
 });
