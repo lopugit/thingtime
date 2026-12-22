@@ -81,7 +81,7 @@ export const THING_PAGE_SLOT_NAMES = [
 	'thing-scheduled',
 	'thing-comments'
 ] as const;
-export const PROFILE_PAGE_SLOT_NAMES = ['profile-banner', 'profile-avatar', 'profile-bio', 'profile-relationships', 'profile-heatmap', 'profile-filters', 'profile-composer', 'profile-posts'] as const;
+export const PROFILE_PAGE_SLOT_NAMES = ['profile-banner', 'profile-avatar', 'profile-badges', 'profile-bio', 'profile-relationships', 'profile-heatmap', 'profile-filters', 'profile-composer', 'profile-posts'] as const;
 export const THINGS_PAGE_SLOT_NAMES = ['things-settings', 'things-create', 'things-search', 'things-sort', 'things-group', 'things-breadcrumbs', 'things-tree', 'things-pinned', 'things-content'] as const;
 // The feed's; `feed-post` repeats, one per post, keyed by data-user-shell-key.
 export const FEED_PAGE_SLOT_NAMES = ['feed-algorithm', 'feed-filters', 'feed-local', 'feed-advanced', 'feed-composer', 'feed-memories', 'feed-post', 'feed-loading', 'feed-sentinel'] as const;

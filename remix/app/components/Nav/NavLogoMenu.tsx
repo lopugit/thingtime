@@ -92,7 +92,7 @@ function useNavPageMenu({ inside, focusBack }: { inside: (target: Element | null
 	const { openSearch } = useDrawer();
 	const builder = useCurrentPageBuilder();
 	const registered = useRegisteredNavPageActions();
-	const { variant, mode, builderVariant, setVariant, setMode } = useNavVariant();
+	const { variant, mode, builderVariant, setVariant } = useNavVariant();
 	const menu = useThingContextMenu();
 	const { closeMenu } = menu;
 	const open = menu.menuProps.open;
@@ -134,7 +134,7 @@ function useNavPageMenu({ inside, focusBack }: { inside: (target: Element | null
 				pageBuilderActive: builder.active,
 				canShare: typeof navigator !== 'undefined' && typeof navigator.share === 'function',
 				registered: registered.map((entry) => entry.section),
-				// The desktop app always draws Classic; its bridge is there from boot.
+				// The desktop app always draws its own titlebar navbar; its bridge is there from boot.
 				navigation: isElectronDesktop() ? null : { mode, variant, builderVariant }
 			}),
 		[pathname, search, signedIn, user?.username, user?.isAdmin, builder.active, registered, mode, variant, builderVariant]
@@ -184,10 +184,6 @@ function useNavPageMenu({ inside, focusBack }: { inside: (target: Element | null
 				openSearch();
 				break;
 			// The same preference Settings, Appearance changes; the chosen navbar replaces this one.
-			case 'toggle-interface-mode':
-				setMode(mode === 'native' ? 'builder' : 'native');
-				focusNextPageMenuTrigger();
-				break;
 			case 'set-nav-variant':
 				setVariant(event.action.payload);
 				focusNextPageMenuTrigger();

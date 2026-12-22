@@ -5,7 +5,8 @@ import React from 'react';
 // page keeps running (React's componentDidCatch / error boundary practice).
 // A changed block definition (a save, a new page version) retries by itself.
 export class BlockErrorBoundary extends React.Component<
-	{ name: string; resetKey: unknown; children: React.ReactNode },
+	// `fallback`: drawn instead of the inline error (null draws nothing).
+	{ name: string; resetKey: unknown; fallback?: React.ReactNode; children: React.ReactNode },
 	{ error: Error | null; resetKey: unknown }
 > {
 	state = { error: null as Error | null, resetKey: this.props.resetKey };
@@ -24,6 +25,7 @@ export class BlockErrorBoundary extends React.Component<
 
 	render() {
 		if (!this.state.error) return this.props.children;
+		if (this.props.fallback !== undefined) return this.props.fallback;
 		return (
 			<div
 				role="alert"

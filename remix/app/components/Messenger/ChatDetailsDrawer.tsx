@@ -304,11 +304,9 @@ export const ChatDetailsDrawer = ({
                 Add people
               </Box>
               <Input
-                size="sm"
                 value={addQuery}
                 onChange={(event) => setAddQuery(event.target.value)}
                 placeholder="Search by name…"
-                borderRadius="var(--tt-radius-md, 10px)"
               />
               {addResults.map((person) => (
                 <Flex key={person.id} align="center" justify="space-between" paddingY="4px" fontSize="13px">
