@@ -974,7 +974,7 @@ installation. No image-byte HTTP endpoint is introduced.
 
 ## Mapbox provider integration
 
-`POST /api/v1/maps` negotiates `api.maps` 1.0.0. `api/utils/maps/route.ts`
+`POST /api/v1/maps` negotiates `api.maps` 1.3.0. `api/utils/maps/route.ts`
 uses full-account authorization, owner-scoped Vault references and operation
 rate limits; `mapbox.ts` fixes provider destinations and redacts responses.
 Register `_maps.tsx` in Nitro and the canonical docs registry. Run `test:maps`
@@ -1143,6 +1143,12 @@ owner/Vault-scoped suggest operation. Batch inputs are validated before key
 access, duplicate addresses share provider calls, processing chunks are not a
 product cap, and failures never return partial results. Permanent results retain
 the exact expected-selection and storage-policy contract. See [Maps](../maps.md).
+
+`api.maps` 1.3.0 lets `optimize` order any number of stops with priorities,
+service and buffer minutes, arrival windows, before/after rules and fixed ends.
+`routeOrder.ts` is the pure solver; `mapbox.ts` builds its travel table (Mapbox
+Matrix, or straight-line estimates) and the Directions line. Up to 12 stops
+without constraints still use Mapbox Optimization v1. Run `test:maps`.
 
 `api.things` 1.49.0 also adds ordered authenticated `ids` JSON-array exact reads
 on the existing GET endpoint. Missing/denied/protected positions are null;
