@@ -117,6 +117,22 @@ atomically install that bundle. macOS can independently require the user to
 choose **System Settings → Privacy & Security → Open Anyway** before first
 launch; Recovery never calls an unsigned bundle a verified update.
 
+### Only main releases replace the stable app
+
+PR prereleases and `.unsigned` releases never replace
+`~/Applications/Thingtime.app`. The in-app updater downloads only main
+releases (`<base>+build.<run>.g<sha>`, not marked prerelease), and its
+**Install** action, Thingtime Recovery's **Install** action and the Recovery
+installer helper all refuse any other bundle. They read the signed bundle's
+own `desktopRelease.version` and `gitCommit`, not just the release name. Those
+builds offer **Install as separate app** instead. It installs them as
+`~/Applications/Thingtime (<name>).app` with their own bundle identifier,
+profile, ports and no system-wide helpers. See
+[Stable app: main only](README.md#stable-app-main-only) and
+[Separate apps](README.md#separate-apps). Releases built before the separate-app
+marker existed can still be launched from the cache, but not installed either
+way.
+
 ## Automatic updates on installed Macs
 
 Installed apps update themselves from this lane only (see

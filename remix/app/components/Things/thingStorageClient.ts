@@ -48,6 +48,7 @@ export function storagePlacementCommand(current: ThingStoragePolicyResponse, cho
 
 export type StoragePolicyScope = {
   origin: string;
+  rendererOrigin?: string;
   ownerId: string;
   characterId?: string;
   dataPlane: 'home';
@@ -119,13 +120,17 @@ export function createThingStorageClient(scope: StoragePolicyScope, options: {
       throw new ThingtimeApiError('Could not reach Thing storage settings.', { status: null, method });
     }
     assertActive();
-    if (response.redirected || response.headers.has('x-thingtime-api-fallback')) throw new Error('The selected API server changed.');
+    const forwardedOrigin = response.headers.get('x-thingtime-api-fallback');
+    const expectedForwarding = scope.rendererOrigin && scope.rendererOrigin !== scope.origin ? scope.origin : null;
+    if (response.redirected || ((response.ok || forwardedOrigin !== null) && forwardedOrigin !== expectedForwarding))
+      throw new Error('The selected API server changed.');
     const body = await response.json().catch(() => null);
     assertActive();
     if (!response.ok) {
       if (response.status === 409 && (body?.code === 'DATA_PLANE_CHANGED' ||
         body?.error === 'The active account changed. Run the action again.')) options.onIdentityChange();
-      const reason = response.status === 404 && body?.ok === false && body.error === 'Thing not found' ? 'storage-source-not-found' : undefined;
+      const reason = forwardedOrigin === expectedForwarding && response.status === 404 && body?.ok === false &&
+        body.error === 'Thing not found' ? 'storage-source-not-found' : undefined;
       throw new ThingtimeApiError('Thing storage request did not complete.', { status: response.status, method, reason });
     }
     return body;

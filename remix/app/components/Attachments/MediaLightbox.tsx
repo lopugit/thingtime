@@ -23,25 +23,34 @@ import { LivePhoto } from './LivePhoto';
 // the stable authenticated content URL. Images and videos share navigation.
 // When the host passes shareLink, the caption shows the gallery's own link,
 // opened at the current image (see gallerySharePath), with "Copy gallery link"
-// beside "Copy image link" (the single /media/:id page).
+// beside "Copy image link" (the single /media/:id page). "Download all" saves
+// every stored file of the gallery: one ZIP when the host has a server archive
+// (posts and comments), otherwise each file in turn (chats and messages).
 
 const MUTED = 'rgba(255, 255, 255, 0.72)';
+
+export type GalleryDownloadAll = {
+	// stored files in this gallery: audio and documents count, linked media doesn't
+	files: number;
+	// true when the server sends one ZIP (see useAttachmentArchive)
+	zip: boolean;
+	run: () => void;
+};
 
 export type MediaLightboxProps = {
 	attachments: PresentedMedia[];
 	index: number;
 	isOpen: boolean;
 	onClose: () => void;
-	// present when this lightbox browses a multi-file gallery: one click saves
-	// every stored file of the parent post as a ZIP (see useAttachmentArchive)
-	onDownloadAll?: () => void;
+	// present when the gallery holds two or more stored files
+	downloadAll?: GalleryDownloadAll;
 	// told the new index whenever the viewer steps to another item
 	onIndexChange?: (index: number) => void;
 	// the link that reopens this gallery at an index; null falls back to the media page
 	shareLink?: (index: number) => string | null;
 };
 
-export const MediaLightbox = ({ attachments, index, isOpen, onClose, onDownloadAll, onIndexChange, shareLink }: MediaLightboxProps) => {
+export const MediaLightbox = ({ attachments, index, isOpen, onClose, downloadAll, onIndexChange, shareLink }: MediaLightboxProps) => {
 	const mediaUrl = useSharedMediaUrl();
 	const lopu = useLopu();
 	const [videoFailed, setVideoFailed] = React.useState(false);
@@ -156,25 +165,6 @@ export const MediaLightbox = ({ attachments, index, isOpen, onClose, onDownloadA
 							_hover={{ color: 'white', background: 'rgba(255,255,255,0.12)' }}
 							borderRadius="999px"
 						/> : null}
-						{onDownloadAll ? (
-							<IconButton
-								// offered whenever the gallery has an archive (two or more stored
-								// files), not only when two of them are visual: audio and documents
-								// count too. Same words for the label and the tooltip.
-								aria-label="Download all files as a ZIP"
-								title="Download all files as a ZIP"
-								icon={<FolderDown size={16} />}
-								size="sm"
-								variant="ghost"
-								color={MUTED}
-								_hover={{ color: 'white', background: 'rgba(255,255,255,0.12)' }}
-								borderRadius="999px"
-								onClick={(event) => {
-									event.stopPropagation();
-									onDownloadAll();
-								}}
-							/>
-						) : null}
 						<IconButton
 							aria-label="Close media popup"
 							title="Close"
@@ -259,13 +249,22 @@ export const MediaLightbox = ({ attachments, index, isOpen, onClose, onDownloadA
 							<Text as={Link} to={shownLink} color={MUTED} fontSize="xs" noOfLines={1} flex="1 1 180px" minWidth={0} textDecoration="underline">
 								{typeof window === 'undefined' ? shownLink : `${window.location.origin}${shownLink}`}
 							</Text>
-							<Flex gap={2} flexShrink={0}>
+							<Flex gap={2} flexWrap="wrap">
 								{galleryLink ? (
 									<Button size="xs" leftIcon={<Copy size={12} />} title={`Copy a link that opens this gallery at this ${noun}`}
 										onClick={() => copy(galleryLink, 'Gallery link copied', 'Select the link text and copy it.')}>Copy gallery link</Button>
 								) : null}
 								<Button size="xs" leftIcon={<Copy size={12} />} title={`Copy the link to this ${noun}'s own page`}
 									onClick={() => copy(pageLink, `${noun === 'video' ? 'Video' : 'Image'} link copied`, `Open the ${noun}'s page with the button at the top and copy its address.`)}>Copy {noun} link</Button>
+								{downloadAll ? (
+									<Button size="xs" leftIcon={<FolderDown size={12} />}
+										title={downloadAll.zip ? 'Download every stored file as one ZIP' : `Download all ${downloadAll.files} files one by one`}
+										onClick={() => {
+											downloadAll.run();
+											// browsers ask once before a page saves several files in a row
+											if (!downloadAll.zip) lopu({ title: `Saving ${downloadAll.files} files`, description: 'If your browser asks, allow this site to download multiple files.', status: 'info' });
+										}}>Download all</Button>
+								) : null}
 							</Flex>
 						</Flex>
 

@@ -36,6 +36,15 @@ Object shards. Run `npm --prefix cloudflare/api test`,
 `npm --prefix cloudflare/router test` and `test:api-capabilities`. See
 `cloudflare/api/README.md`.
 
+Device Things use `api.devices-node-things` 1.0.0:
+`POST /api/v1/devices/node/things` takes a paired device credential only
+(`resolveDeviceActor`, rate bucket `devices.liveSync`) and saves that Mac's
+device Things, events, notes and names to its own account
+(`api/utils/devices/deviceThings.ts`). No token scope can grant it, so it has no
+permissions-table row. Run `test:thing-storage:integration` and
+`node --import tsx --test app/api/utils/devices/deviceThings.test.ts`; see
+[unified Timeline](../unified-timeline.md#files-on-this-mac--2026-12-20).
+
 Private diagnostics use `api.devices-diagnostics` and
 `api.devices-node-diagnostics` 1.0.0: home-only, private owner management and
 narrow paired safe-event append. The service owns live-session/pairing fences,

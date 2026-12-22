@@ -15,6 +15,8 @@ import { canOfferRecordingHandoff } from '../Lopu/recordingThingHandoff';
 import { archiveNounForKinds, buildArchiveMenuSection } from '../Attachments/attachmentArchiveActions';
 import { buildThingEntityMenu } from '../Thingtime/ContextMenu/thingEntityMenu';
 import { builderThingMenuSections } from '../Thingtime/ContextMenu/builderThingMenu';
+import { deviceSyncedFilesHref } from '../Devices/deviceSyncNavigation';
+import { deviceSyncPageHref, deviceThingsPageHref } from '../Devices/deviceNavigation';
 import { thingBrowseHref } from './thingsLocation';
 import { thingStorageHref } from './thingStorageNavigation';
 
@@ -69,7 +71,7 @@ export const buildThingsItemMenu = ({ thing, actCount, clipboardCount, ownerId, 
     open: { href: thingBrowseHref(thing, locationSearch, ownerId) }, inspect: !archive && { href: `/thing/${encodeURIComponent(thing.id)}?from=things` }, 'copy-link': true, 'share-preview': actCount === 1,
     rename: actCount === 1 && (!ownerId || thing.author?.id === ownerId),
     share: !archive && { hint: bulkHint || (folder ? 'Audience for the folder — optionally everything inside' : undefined) },
-    delete: !archive && { hint: bulkHint, kbd: '⌫' },
+    delete: !!ownerId && thing.author?.id === ownerId && { hint: bulkHint, kbd: '⌫' },
     ...(libraryAction ? { [libraryAction]: { label: countLabel(libraryAction === 'archive' ? 'Archive' : 'Restore', actCount), hint: bulkHint } } : {}),
     'send-to-lopu': actCount === 1 && canOfferRecordingHandoff(thing, ownerId)
   }, [
@@ -96,6 +98,24 @@ export const buildThingsItemMenu = ({ thing, actCount, clipboardCount, ownerId, 
     ] }
   ], actCount === 1 ? thing.id : undefined);
 };
+
+export const buildThingsDeviceMenu = ({ deviceId, pinState, canDelete }: {
+  deviceId: string;
+  pinState?: { pinned: boolean };
+  canDelete: boolean;
+}): ThingContextMenuModel => buildThingEntityMenu({
+  ...(pinState ? { [pinState.pinned ? 'unpin' : 'pin']: true, 'reorder-pins': true } : {}),
+  delete: canDelete && { hint: 'Remove this device and revoke its Thingtime access' }
+}, [{
+  id: 'device-navigation',
+  actions: [
+    { id: 'open-device-page', label: 'Open device page', icon: '⚙️', lucide: 'maximize', href: deviceThingsPageHref(deviceId) },
+    { id: 'open-device-settings', label: 'Quick view', icon: '⚙️', lucide: 'settings', command: 'inspect-device' },
+    { id: 'open-device-sync', label: 'Folders & sync configs', icon: '🗂️', lucide: 'folder', href: deviceSyncPageHref(deviceId) },
+    { id: 'show-device-folder', label: 'Show Folder', icon: '🗂️', lucide: 'folder', command: 'show-device-folder' },
+    { id: 'open-device-files', label: 'Open synced files', icon: '🗂️', lucide: 'folder', href: deviceSyncedFilesHref(deviceId) }
+  ]
+}]);
 
 export type ThingsBackgroundMenuArgs = {
   reorderPins?: boolean;
@@ -187,9 +207,7 @@ export const buildThingsBackgroundMenu = ({
     ...(allowCreation ? [{
       id: 'create',
       actions: [
-        ...(allowNewPage ? [{ id: 'new-page', command: 'new-page', label: 'New page', icon: '📄', lucide: 'file' }] : []),
-        { id: 'new-folder', command: 'new-folder', label: 'New folder…', icon: '📁', lucide: 'folder-plus' },
-        { id: 'import', command: 'import', label: 'Import…', icon: '📥', lucide: 'upload' },
+        // Paste leads: a long press on empty space opens this menu to paste.
         {
           id: 'paste',
           command: 'paste',
@@ -197,8 +215,12 @@ export const buildThingsBackgroundMenu = ({
           icon: '📥',
           lucide: 'clipboard-paste',
           kbd: '⌘V',
-          hint: 'Paste a Thingtime transfer from your clipboard'
-        }
+          hint: 'Paste Things, photos, files or text from your clipboard'
+        },
+        ...(allowNewPage ? [{ id: 'new-page', command: 'new-page', label: 'New page', icon: '📄', lucide: 'file' }] : []),
+        { id: 'new-folder', command: 'new-folder', label: 'New folder…', icon: '📁', lucide: 'folder-plus' },
+        { id: 'upload', command: 'upload', label: 'Attachments, files and folders…', icon: '📎', lucide: 'image', hint: 'Upload photos, media, files or a folder here' },
+        { id: 'import', command: 'import', label: 'Import…', icon: '📥', lucide: 'upload' }
       ]
     }] : []),
     ...(libraryNavigation ? [{ id: 'library', label: 'Library', actions: [

@@ -38,15 +38,16 @@ async function discoverMongod() {
 	for (const file of ['/opt/homebrew/bin/mongod', '/usr/local/bin/mongod', '/usr/bin/mongod']) if (await executable(file)) return file;
 	return null;
 }
-function defaultState(parallelDev) {
+function defaultState(parallelDev, defaultPorts = null) {
 	return {
 		version: 1,
 		databaseIdentityVersion: 1,
 		legacyRendererIdentity: null,
 		enabled: false,
 		databaseMode: 'managed',
-		apiPort: parallelDev ? 28641 : 28631,
-		databasePort: parallelDev ? 28642 : 28632,
+		// Separate apps pass their own ports so several can run beside the stable app.
+		apiPort: defaultPorts?.apiPort ?? (parallelDev ? 28641 : 28631),
+		databasePort: defaultPorts?.databasePort ?? (parallelDev ? 28642 : 28632),
 		mongodPath: null,
 		mongoUri: null,
 		jwtSecret: crypto.randomBytes(32).toString('base64url'),
@@ -76,7 +77,7 @@ function validateState(value) {
 	return value;
 }
 class LocalRuntime {
-	constructor({ userData, safeStorage, parallelDev = false, createMongoClient, spawnProcess = spawn, bundledMongodPath = null, platform = process.platform, hostRelease = os.release() }) {
+	constructor({ userData, safeStorage, parallelDev = false, defaultPorts = null, createMongoClient, spawnProcess = spawn, bundledMongodPath = null, platform = process.platform, hostRelease = os.release() }) {
 		if (!path.isAbsolute(userData)) throw new Error('Local runtime requires an absolute app data directory.');
 		this.root = path.join(userData, 'local-runtime');
 		this.file = path.join(this.root, 'settings.enc');
@@ -85,7 +86,7 @@ class LocalRuntime {
 		this.bundledMongoSupported = platform !== 'darwin' || Number(hostRelease.split('.')[0]) >= 23;
 		this.createMongoClient = createMongoClient;
 		this.spawnProcess = spawnProcess;
-		this.state = defaultState(parallelDev);
+		this.state = defaultState(parallelDev, defaultPorts);
 		this.runningEnabled = false;
 		this.runningDatabaseIdentity = '';
 		this.child = null;

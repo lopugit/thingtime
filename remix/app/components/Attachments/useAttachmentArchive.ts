@@ -64,7 +64,7 @@ export const useAttachmentArchive = (access: ArchiveAccess = {}) => {
 					manifest.linkCount ? `${manifest.linkCount} linked item${manifest.linkCount === 1 ? '' : 's'} listed in links.txt` : '',
 					manifest.skipped ? `${manifest.skipped} unavailable to you skipped` : ''
 				].filter(Boolean);
-				lopu({ title: `Downloading ${manifest.fileName} 🗜️`, description: parts.join(' · '), status: 'success', duration: 6000 });
+				lopu({ title: `Downloading ${manifest.fileName}${manifest.direct ? '' : ' 🗜️'}`, description: parts.join(' · '), status: 'success', duration: 6000 });
 			} catch (error) {
 				lopu({ title: `Couldn’t download this ${noun}’s files`, description: archiveErrorMessage(error), status: 'error', duration: 8000 });
 			} finally {

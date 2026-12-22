@@ -15,6 +15,7 @@ export type ThingtimeDesktopSettings = {
 	autoStartNodeOnLaunch: boolean;
 	/** Missing on desktop builds that predate automatic app updates. */
 	autoUpdateApp?: boolean;
+	autoUpdateWeb?: boolean;
 	customMenuBarIconConfigured: boolean;
 	endpointProfiles: ThingtimeDesktopEndpointProfile[];
 	menuBarIcons: ThingtimeDesktopMenuBarIcon[];
@@ -58,6 +59,7 @@ export type ThingtimeDesktopAppAutoUpdate = {
 
 export type ThingtimeDesktopInfo = {
  appAutoUpdate?: ThingtimeDesktopAppAutoUpdate;
+ webBundle?: { active: boolean; builtAt?: string; gitCommit?: string | null };
  sessionStorage?: {
   mode: 'partitioned' | 'legacy';
   legacyApiOrigin: string | null;
@@ -77,6 +79,8 @@ export type ThingtimeDesktopInfo = {
 	isPackaged?: boolean;
 	origin?: string | null;
 	platform?: string;
+	/** Set when this app is a separate install beside the stable Thingtime app. */
+	separateApp?: { name: string; slug: string } | null;
 	sessionHash?: string;
 	titlebar?: {
 		enabled?: boolean;
@@ -120,6 +124,8 @@ export type ThingtimeDesktopRelease = {
 	id: string;
 	isCurrent?: boolean;
 	isPrerelease?: boolean;
+	/** Only main releases may replace the stable app. */
+	isMainRelease?: boolean;
 	name?: string | null;
 	publishedAt?: string | null;
 	pullRequestNumber?: number | null;
@@ -134,12 +140,29 @@ export type ThingtimeDesktopCachedBundle = {
 	cachedAt?: string | null;
 	cacheState?: 'ready';
 	commit?: string | null;
+	/** Install over the stable app is allowed only for notarized main releases. */
+	isMainRelease?: boolean;
 	key: string;
 	name?: string | null;
 	pullRequestNumber?: number | null;
 	releaseUrl?: string | null;
+	/** The build's main process honours separate-app isolation. */
+	separateAppSupported?: boolean;
 	tag?: string | null;
 	version?: string | null;
+};
+
+export type ThingtimeDesktopSeparateApp = {
+	app: string;
+	appExists: boolean;
+	bundleIdentifier: string;
+	installedAt?: string | null;
+	name: string;
+	ports: { rendererPort: number; apiPort: number; databasePort: number };
+	running: boolean;
+	signing: string;
+	slug: string;
+	source?: { branch?: string | null; commit?: string | null; releaseVersion?: string | null } | null;
 };
 
 export type ThingtimeDesktopReleaseCatalog = {
@@ -313,7 +336,33 @@ export type DesktopAttachmentUploadRequest = { version: '1.0.0'; requestId: stri
 	| { action: 'finish' | 'cancel' }
 );
 
+/** One record of Commander's on-device file history: metadata only, never contents. */
+export type DesktopFileHistoryEntry = {
+	id: number;
+	path: string;
+	kind: 'application' | 'file' | 'directory';
+	event: 'added' | 'changed' | 'removed';
+	modifiedAtMs: number | null;
+	size: number | null;
+	indexedAtMs: number;
+};
+
+export type DesktopTimelineSourcesRequest = { version: '1.0.0'; action: string; source?: string; [key: string]: unknown };
+/** Each action's reply; the renderer checks the fields it reads (desktopTimelineSources.ts). */
+export type DesktopTimelineSourcesResponse = { version: '1.0.0'; [key: string]: unknown };
+export type DesktopFileHistoryRequest = { version: '1.0.0'; before?: number; limit?: number; path?: string; includeIgnored?: boolean };
+
+export type DesktopFileHistoryPage =
+	| { version: '1.0.0'; available: true; entries: DesktopFileHistoryEntry[]; next: number | null }
+	| { version: '1.0.0'; available: false; reason: 'commander-missing' | 'not-indexed' | 'commander-outdated' };
+
 export type ThingtimeDesktopBridge = {
+	fileHistoryVersion?: string;
+	fileHistoryRequest?: (request: DesktopFileHistoryRequest) => Promise<DesktopFileHistoryPage>;
+	/** Local Timeline sources (electron/lib/timeline-sources.cjs): a registry of
+	 * read-only histories on this device, as events about device-stored Things. */
+	timelineSourcesVersion?: '1.0.0';
+	timelineSourcesRequest?: (request: DesktopTimelineSourcesRequest) => Promise<DesktopTimelineSourcesResponse>;
 	attachmentUploadVersion?: string;
 	attachmentUploadRequest?: (request: DesktopAttachmentUploadRequest) => Promise<void>;
 	activityVersion?: string;
@@ -348,6 +397,11 @@ export type ThingtimeDesktopBridge = {
 	launchCachedRelease?: (request: { key: string }) => Promise<{ cachedBundle: ThingtimeDesktopCachedBundle; message: string; status: 'relaunching' }>;
 	removeCachedRelease?: (request: { key: string }) => Promise<ThingtimeDesktopReleaseCatalog>;
 	revealUpdateCache?: () => Promise<{ cachePath: string }>;
+	separateAppsVersion?: string;
+	listSeparateApps?: () => Promise<ThingtimeDesktopSeparateApp[]>;
+	installSeparateApp?: (request: { key: string; name?: string }) => Promise<{ message: string; separateApp: ThingtimeDesktopSeparateApp; separateApps: ThingtimeDesktopSeparateApp[] }>;
+	launchSeparateApp?: (request: { slug: string }) => Promise<ThingtimeDesktopSeparateApp[]>;
+	removeSeparateApp?: (request: { slug: string }) => Promise<{ cancelled: boolean; separateApps: ThingtimeDesktopSeparateApp[] }>;
 	getInfo?: () => Promise<ThingtimeDesktopInfo>;
 	getNodePanelPreference?: (request: { accountId: string }) => Promise<{ scope: string; dismissed: boolean }>;
 	setNodePanelPreference?: (request: { accountId: string; scope: string; dismissed: boolean }) => Promise<{ scope: string; dismissed: boolean }>;
@@ -371,6 +425,7 @@ export type ThingtimeDesktopBridge = {
 	uploadMenuBarIcon?: () => Promise<{ cancelled: true } | { cancelled: false; settings: ThingtimeDesktopSettings }>;
 	setNodeAutoStart?: (request: { enabled: boolean }) => Promise<ThingtimeDesktopSettings>;
 	setAppAutoUpdate?: (request: { enabled: boolean }) => Promise<ThingtimeDesktopSettings>;
+	setWebAutoUpdate?: (request: { enabled: boolean }) => Promise<ThingtimeDesktopSettings>;
 	restartToUpdate?: () => Promise<void>;
 	loadUrl?: (url: string) => Promise<ThingtimeDesktopInfo>;
 	navigateToUrl?: (url: string) => Promise<ThingtimeDesktopInfo>;

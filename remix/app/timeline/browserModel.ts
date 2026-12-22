@@ -6,6 +6,7 @@ import type { HistoryNoteView } from './notes.ts';
 import { timelineDisplayChanges, timelineChangeLabel, timelineValueLabel } from './changes.ts';
 import { TIMELINE_SNAPSHOT_PARTS_ADAPTER } from './snapshotParts.ts';
 import { TIMELINE_UNDO_LABEL } from './publishedVersion.ts';
+import { mergeHistoryCards } from './sources.ts';
 import { TIMELINE_VERSION_NAME_KIND, TIMELINE_VERSION_NAME_LABELS, type TimelineVersionName } from './versionNames.ts';
 
 export const HISTORY_LOOKS = ['list', 'cards', 'line', 'frames'] as const;
@@ -23,6 +24,9 @@ export type HistoryFilters = {
 	compact: boolean;
 	realTime: boolean;
 	messages: boolean;
+	/** Timeline sources switched off, by source id (`hide=a,b`). Each source,
+	 * such as files on this Mac, has its own switch and starts on. */
+	hidden: string[];
 };
 const choice = (value: string | null, values: readonly string[]) => (value && values.includes(value) ? value : '');
 export function readHistoryFilters(params: URLSearchParams, initialThing = ''): HistoryFilters {
@@ -37,14 +41,15 @@ export function readHistoryFilters(params: URLSearchParams, initialThing = ''): 
 		thingId: /^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,199}$/.test(target) ? target : '',
 		related: params.get('scope') === 'related' && /^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,199}$/.test(target),
 		kind: choice(params.get('kind'), ['webpage', 'component', 'data', 'post', 'file', 'folder', 'action', 'schema', 'theme']),
-		source: choice(params.get('source'), ['client', 'api', 'action', 'ai', 'system']),
+		source: choice(params.get('source'), ['client', 'api', 'action', 'ai', 'system', 'device']),
 		operation: choice(params.get('operation'), ['create', 'update', 'delete', 'restore', 'merge', 'effect']),
 		sync: choice(params.get('sync'), ['pending', 'accepted']),
 		query: (params.get('q') ?? '').slice(0, 160),
 		day: validDay ? day : '',
 		compact: params.get('density') === 'compact',
 		realTime: params.get('spacing') === 'time',
-		messages: params.get('messages') !== 'off'
+		messages: params.get('messages') !== 'off',
+		hidden: (params.get('hide') ?? '').split(',').filter((id) => /^[a-z0-9][a-z0-9-]{0,63}$/.test(id))
 	};
 }
 export function writeHistoryFilters(params: URLSearchParams, state: HistoryFilters) {
@@ -61,7 +66,8 @@ export function writeHistoryFilters(params: URLSearchParams, state: HistoryFilte
 		day: state.day,
 		density: state.compact ? 'compact' : '',
 		spacing: state.realTime ? 'time' : '',
-		messages: state.messages ? '' : 'off'
+		messages: state.messages ? '' : 'off',
+		hide: state.hidden.join(',')
 	})) {
 		if (value) result.set(key, value);
 		else result.delete(key);
@@ -127,12 +133,22 @@ const versionNameRecord = (event: TimelineEvent): Record<string, any> | null =>
 	event.mode === 'effect' && (event.after ?? event.before)?.adapter === TIMELINE_VERSION_NAME_KIND ? object((event.after ?? event.before)!.value) : null;
 /** `name` is the 📌 version name of this row (from the connection's name cache);
  * a name-change effect event is titled by the name it recorded. */
+/** A change a device recorded (such as Commander's file history), uploaded to the account. */
+const deviceFileValue = (snapshot: TimelineEvent['before']) =>
+	snapshot?.adapter === 'device-file' && snapshot.value && typeof snapshot.value === 'object' ? (snapshot.value as { path?: unknown; kind?: unknown }) : null;
 export function historyCard(row: LocalTimelineRow, notes: HistoryNoteView[] = [], name?: TimelineVersionName) {
 	const { event } = row;
 	const outcome = readActionOutcome(event);
 	const file = timelineFileVersion(event, event.after ? 'after' : 'before');
+	const device = deviceFileValue(event.after) ?? deviceFileValue(event.before);
+	const devicePath = typeof device?.path === 'string' ? device.path : '';
 	const content = file
 		? { crystal: { name: file.name, size: file.content.size, trashed: file.trashed }, kinds: ['file'] }
+		: device
+		? {
+				crystal: { name: devicePath.slice(devicePath.lastIndexOf('/') + 1) || devicePath },
+				kinds: [device.kind === 'directory' ? 'folder' : typeof device.kind === 'string' ? device.kind : 'file']
+		  }
 		: historyContent(event.after ?? event.before);
 	const crystal = content?.crystal;
 	const title =
@@ -155,6 +171,8 @@ export function historyCard(row: LocalTimelineRow, notes: HistoryNoteView[] = []
 							{ name: 'Operations', value: String(outcome.opsUsed) }
 					  ])
 		  ]
+		: device
+		? [{ name: 'Folder', value: devicePath.slice(0, devicePath.lastIndexOf('/')) || '/' }]
 		: crystal
 		? Object.entries(crystal)
 				.filter(([key, value]) => !['title', 'name'].includes(key) && ['string', 'number', 'boolean'].includes(typeof value))
@@ -171,13 +189,17 @@ export function historyCard(row: LocalTimelineRow, notes: HistoryNoteView[] = []
 		changeCount: changes.length,
 		large,
 		day: historyDay(historyDate(event)),
-		source: historySource(event),
+		source: device ? 'From a device' : historySource(event),
 		removed: event.operation === 'delete',
 		excerpt: text(crystal?.description || crystal?.text || crystal?.body),
 		blockCount: kind === 'webpage' && Array.isArray(crystal?.blocks) ? crystal.blocks.length : null,
 		notes,
 		name: name?.name,
-		system: historySystemLine(event)
+		system: historySystemLine(event),
+		/** The label of the read-only source this card came from (see `sources.ts`). */
+		external: undefined as string | undefined,
+		/** A device card whose change is also in the account (see `mergeDeviceCopies`). */
+		synced: false
 	};
 }
 export type HistoryCard = ReturnType<typeof historyCard>;
@@ -186,9 +208,9 @@ export function filterHistoryCards(cards: HistoryCard[], filters: HistoryFilters
 	return cards.filter(
 		(card) =>
 			(!filters.kind || card.kinds.includes(filters.kind)) &&
-			(!filters.source || card.row.event.source === filters.source) &&
+			(!filters.source || (filters.source === 'device' ? !!card.external : !card.external && card.row.event.source === filters.source)) &&
 			(!filters.operation || card.row.event.operation === filters.operation) &&
-			(!filters.sync || card.row.status === filters.sync) &&
+			(!filters.sync || ((!card.external || card.synced) && card.row.status === filters.sync)) &&
 			(!filters.day || card.day === filters.day) &&
 			(!query ||
 				[
@@ -206,14 +228,18 @@ export function filterHistoryCards(cards: HistoryCard[], filters: HistoryFilters
 	);
 }
 /** Stable oldest-first ordering uses server acceptance for committed versions;
- * client clocks never imply ancestry. Coordinates are bounded and non-overlapping. */
+ * client clocks never imply ancestry. Read-only source cards have no receipt and
+ * are placed by time. Coordinates are bounded and non-overlapping. */
 export function historyPositions(cards: HistoryCard[], width: number, realTime: boolean) {
-	const ordered = [...cards].sort(
+	const external = cards.filter((card) => card.external).sort((a, b) => a.row.event.occurredAt.localeCompare(b.row.event.occurredAt));
+	const account = external.length ? cards.filter((card) => !card.external) : cards;
+	const accountOrdered = [...account].sort(
 		(a, b) =>
 			(a.row.receipt?.position ?? Number.MAX_SAFE_INTEGER) - (b.row.receipt?.position ?? Number.MAX_SAFE_INTEGER) ||
 			a.row.event.occurredAt.localeCompare(b.row.event.occurredAt) ||
 			a.row.event.id.localeCompare(b.row.event.id)
 	);
+	const ordered = mergeHistoryCards(accountOrdered, external, false);
 	let previous = 0;
 	return ordered.map((card, index) => {
 		const gap = index ? Math.max(0, historyDate(card.row.event).getTime() - historyDate(ordered[index - 1].row.event).getTime()) : 0;

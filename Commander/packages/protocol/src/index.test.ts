@@ -4,7 +4,9 @@ import {
   DEFAULT_INDEXING_RESOURCE_LIMITS,
   DEFAULT_INDEXING_SETTINGS,
   fuzzyTextScore,
+  hasIgnorePreset,
   INDEXING_FULL_SCAN_WHEN_NEEDED,
+  INDEXING_IGNORE_PRESETS,
   INDEXING_MAX_LIVE_DELAY_MS,
   INDEXING_MAX_REFRESH_INTERVAL_MINUTES,
   INDEXING_SETTINGS_VERSION,
@@ -18,6 +20,7 @@ import {
   normalizeSearchPreferences,
   normalizeWindowPinningSettings,
   recordSearchPreference,
+  withIgnorePreset,
 } from './index.js';
 
 describe('Commander presentation settings', () => {
@@ -281,6 +284,42 @@ describe('normalizeIndexingSettings', () => {
       customIgnores: DEFAULT_INDEXING_SETTINGS.customIgnores,
     });
     expect(explicit).toMatchObject({ includeHidden: false, maxEntries: 250_000 });
+  });
+});
+
+describe('ignore presets', () => {
+  const preset = (id: string) => INDEXING_IGNORE_PRESETS.find((candidate) => candidate.id === id)!;
+
+  it('ticks and unticks exactly one preset among other rules', () => {
+    const custom = [{ kind: 'glob' as const, pattern: '**/build/**' }];
+    const both = withIgnorePreset(withIgnorePreset(custom, preset('macos'), true), preset('linux'), true);
+    expect(hasIgnorePreset(both, preset('macos'))).toBe(true);
+    expect(hasIgnorePreset(both, preset('linux'))).toBe(true);
+    expect(hasIgnorePreset(both, preset('windows'))).toBe(false);
+    expect(withIgnorePreset(both, preset('macos'), true)).toEqual(both);
+    const linuxOnly = withIgnorePreset(both, preset('macos'), false);
+    expect(hasIgnorePreset(linuxOnly, preset('macos'))).toBe(false);
+    expect(linuxOnly).toEqual([...custom, ...preset('linux').rules]);
+  });
+
+  it('adds the platform preset once to an unchanged built-in list, then keeps the user’s choice', () => {
+    const migrated = normalizeIndexingSettings(
+      { version: 5, customIgnores: DEFAULT_INDEXING_SETTINGS.customIgnores, includeHidden: false, maxEntries: 9 },
+      'macos',
+    );
+    expect(migrated.version).toBe(6);
+    expect(hasIgnorePreset(migrated.customIgnores, preset('macos'))).toBe(true);
+    expect(hasIgnorePreset(migrated.customIgnores, preset('windows'))).toBe(false);
+    // Version 5 choices are not reset by the version 6 migration.
+    expect(migrated).toMatchObject({ includeHidden: false, maxEntries: 9 });
+
+    const unticked = { ...migrated, customIgnores: withIgnorePreset(migrated.customIgnores, preset('macos'), false) };
+    expect(normalizeIndexingSettings(unticked, 'macos').customIgnores).toEqual(unticked.customIgnores);
+    expect(hasIgnorePreset(normalizeIndexingSettings(undefined, 'windows').customIgnores, preset('windows'))).toBe(true);
+    expect(normalizeIndexingSettings({ version: 5, customIgnores: [] }, 'macos').customIgnores).toEqual([]);
+    const custom = [{ kind: 'regex' as const, pattern: '^mine/' }];
+    expect(normalizeIndexingSettings({ version: 5, customIgnores: custom }, 'linux').customIgnores).toEqual(custom);
+    expect(normalizeIndexingSettings({ version: 5 }).customIgnores).toEqual(DEFAULT_INDEXING_SETTINGS.customIgnores);
   });
 });
 
