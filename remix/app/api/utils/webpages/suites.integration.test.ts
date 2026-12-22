@@ -159,11 +159,11 @@ test('resetting one app page restores it and its Component, keeps the rest and r
 		assert.equal(revisions.profile, suitePageRevision(bundle, 'profile'));
 		assert.equal(revisions.thing, suitePageRevision(bundle, 'thing'));
 		const builtInProfile = (await thing(first.pageIds.profile)).crystal;
-		const builtInComponent = (await thing(first.componentIds.profile)).crystal;
+		const builtInComponent = (await thing(first.componentIds['profile-header'])).crystal;
 
 		// The viewer edits the profile page, its Component and the Thing page.
 		await patch({ id: first.pageIds.profile, crystal: { blocks: [{ id: 'mine', type: 'text', text: 'My profile', style: 'heading' }] } });
-		await patch({ id: first.componentIds.profile, crystal: { description: 'My own profile Component' } });
+		await patch({ id: first.componentIds['profile-header'], crystal: { description: 'My own profile Component' } });
 		await patch({ id: first.pageIds.thing, crystal: { blocks: [{ id: 'mine', type: 'text', text: 'My Thing page', style: 'heading' }] } });
 
 		// onlyMissing keeps every edit; an unknown page or a malformed list is refused.
@@ -175,9 +175,9 @@ test('resetting one app page restores it and its Component, keeps the rest and r
 		// Reset the profile page: it and its Component match the built-in again,
 		// the Thing page keeps its edit, and the revision stays recorded.
 		const reset = await install({ pages: ['profile'] });
-		assert.deepEqual([reset.created, reset.pageIds.profile, reset.componentIds.profile], [0, first.pageIds.profile, first.componentIds.profile]);
+		assert.deepEqual([reset.created, reset.pageIds.profile, reset.componentIds['profile-header']], [0, first.pageIds.profile, first.componentIds['profile-header']]);
 		assert.deepEqual((await thing(first.pageIds.profile)).crystal.blocks, builtInProfile.blocks);
-		assert.equal((await thing(first.componentIds.profile)).crystal.description, builtInComponent.description);
+		assert.equal((await thing(first.componentIds['profile-header'])).crystal.description, builtInComponent.description);
 		assert.equal((await thing(first.pageIds.thing)).crystal.blocks[0].text, 'My Thing page');
 		assert.equal((await thing(first.appId)).crystal.metadata.builtinRevisions.profile, suitePageRevision(bundle, 'profile'));
 	} finally {

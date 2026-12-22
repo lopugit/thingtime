@@ -14787,7 +14787,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     requestExamples: [
       { name: 'Install Pokeworld', description: 'Every page, control, and program of the game into your things.', method: 'POST', body: { key: 'pokeworld' } },
       { name: 'Install missing site form dependencies', description: 'Preserves customized Actions and controls.', method: 'POST', body: { key: 'site-forms', onlyMissing: true } },
-      { name: 'Reset one app page to its built-in version', description: 'Rewrites the profile page and its Component; every other part stays as you saved it.', method: 'POST', body: { key: 'thingtime', pages: ['profile'] } },
+      { name: 'Reset one app page to its built-in version', description: 'Rewrites the profile page and the Components it draws; every other part stays as you saved it.', method: 'POST', body: { key: 'thingtime', pages: ['profile'] } },
       { name: 'Install the guestbook demo suite', description: 'A single-page behaviour suite.', method: 'POST', body: { key: 'guestbook' } }
     ],
     responseExamples: [

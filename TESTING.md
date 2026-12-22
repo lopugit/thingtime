@@ -16548,6 +16548,18 @@ separate from deterministic discovery/lease tests.
       join line; off again restores the example. The same for the Thing page
       (the last Thing opened). An expanded profile page shows the example
       data too, not raw `{shell.profile.name}` bindings.
+- [x] 2026-12-22: Profile page, one block per section. Settings → Appearance
+      → **Customise profile page in Builder** shows five separate blocks on
+      the canvas (page states, header, activity graph, composer, posts), each
+      with example content or a dashed label. Hover the activity block → **+**
+      → **Heading** adds a block between the activity graph and the composer;
+      **Save**, open `/profile` in Builder Thingtime: the heading spans the
+      full page width between those two sections and the sections stay in the
+      712px column. Native against Builder at 1024 and 375 px, own profile
+      (banner, avatar, bio, posts) and a visitor's view: same positions,
+      sizes and colours. Signed out, loading and `/profile/nobody-here` draw
+      once. Midnight theme: the avatar ring and the Posts tab hairline follow
+      the page colour. No sideways scroll at 375 px.
 
 ## ChatGPT plan connections (local/self-hosted)
 
