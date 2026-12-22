@@ -570,6 +570,9 @@ and the appearance settings.
     `shellContext.tsx` and commands in `shellCommands.ts`. A slot repeated by
     `ttEach` carries `data-user-shell-key`; the host fills each instance from
     `keyedParts[name](key)`.
+    The host renders again for every batch of slots that appears, so it keeps
+    the page's blocks between renders and remembers the scope only when it
+    changes: a long list draws in steps, and each step would repeat that work.
   - **Clicks inside a native part.** `ShellPageHost` draws parts through
     portals, so React bubbles their clicks through the host, not through the
     blocks around the slot. A plain click inside a part (text, a picture)
@@ -881,6 +884,11 @@ and the appearance settings.
     untouched cards share `INITIAL_SCHEMA_CARD_UI`. Card sources are made
     once per entry, and the live parts are memoized, so a change in one
     card does not re-render the others.
+  - **Long list.** All the cards are drawn, a step at a time. The feed is a
+    plain block with margins: a flex column measured every card again at each
+    step. `KeepHeight` (`SchemasBrowsePage.tsx`) keeps the last height for
+    this tab (`tt-schemas-height` in session storage) until the rows fill it,
+    so a reload or a step back lands where the viewer was.
   - **Commands.** `schemas.submit`, `schemas.view {view}`, `schemas.sort
     {sort}`, `schemas.show {show}` (ignored signed out), `schemas.create`
     (open or close the Schema builder), `schemas.docs` (the Reference docs

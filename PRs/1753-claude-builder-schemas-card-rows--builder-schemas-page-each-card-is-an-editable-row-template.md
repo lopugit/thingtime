@@ -44,10 +44,56 @@ build, where React renders twice):
 
 In the changed card, each part renders at most 4 times in both interfaces.
 
+## Draw time
+
+Production build, 147 cards, a signed-in test account that has seen the page.
+The old whole-card slot and the new rows were timed in turn in the same run,
+on a busy machine (load 70 to 216 on 14 cores), so compare the columns, not
+the absolute times. Median ms:
+
+| Case | Old slot, all cards | Rows, first screen | Rows, all cards | Longest freeze, old and new |
+| --- | --- | --- | --- | --- |
+| 1280 px, 4 runs | 2528 | 2143 | 3446 | 1498 and 746 |
+| 360 px, 4x slower CPU, 2 runs | 14433 | 10240 | 32036 | 8876 and 4389 |
+
+The first version of the rows took 54818 ms for all cards in the 360 px case
+(old slot 14175, first screen 9779, on a quieter machine). What was slow:
+
+- `BUILDER_OVERLAY_CHROME_CSS` matched the dev kit with
+  `html:has(...) [class~="tt.devKit"]`, which made the browser restyle every
+  element whenever anything was added, on every page. It is now the class
+  selector `.tt\.devKit`.
+- The feed's flex column measured every card again at each step. It is now a
+  plain block with margins.
+- `ShellPageHost` drew the whole page again, and compared the whole scope as
+  JSON, each time a step added slots. It now keeps the blocks and remembers
+  the scope only when it changes.
+- Each chip was two elements, and each card built its own list of the 49
+  stamped fields. Chips are one element and the cards share one list.
+
+Main-thread time for the list, one card per step as on a slow phone, fell
+from 9.4 s to about 5.0 s.
+
+**What is left** is the template engine: on a slow device it draws one card per
+step (`STEP_TARGET_MS`, 24 ms, in `Kinds/ProgressiveRows.tsx`). Measured only,
+not changed here: 60 ms steps cut the time after the first screen from 18.9 s
+to 11.2 s, and 120 ms steps to 9.3 s, with the longest freeze after the first
+screen at 198, 212 and 255 ms.
+
+A reload or a step back keeps the last page height until the rows fill it
+(`KeepHeight`), so it lands where the viewer was, even when reloaded mid-draw.
+
 ## Checks
 
-- 217 of 217 Shell, template and Schemas tests; lint clean; typecheck 0
-  errors.
+- 219 of 219 Shell, template, Schemas and overlay tests; lint clean;
+  typecheck 0 errors.
+- The production build before and after the speed fixes: 0 differing boxes and
+  0 pixels in feed, grid, columns and Mine, at 1280 and 360 px.
+- Every page that shares `ShellPageHost` still draws: Things, Messages,
+  notifications, search, Components, Lopu, settings, feed, profile and a
+  Thing. The view pills on Components and the filter on notifications work.
+- The launchers hide and return in the same cases as before at 1280 and
+  360 px (Builder drawer, device drawer, device page, mobile workspace).
 - Builder, the old whole-card slot against the template, 1280 and 360 px,
   Thingtime and Midnight, signed in and out: 0 differing boxes and 0 pixels
   on 22 of 22 states.
@@ -61,9 +107,6 @@ In the changed card, each part renders at most 4 times in both interfaces.
 
 ## Not checked
 
-- **Draw time in a production build.** In the dev build all 147 rows are
-  drawn after 9 to 12 seconds, against 6 to 7 with the whole-card slot and 6
-  in native. The first cards appear first; the template engine draws the
-  rest of a long list in steps.
+- Draw time on a real phone; 360 px with a 4x slower CPU stands in for one.
 - A temporary account's author detail (unit-tested only).
 - The desktop app, which keeps the native page.

@@ -327,6 +327,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-23: **Builder Thingtime: long lists draw faster, and the schemas page
+  keeps its place.** A page-wide style rule restyled every element whenever
+  anything was added, on every page; it no longer does. Builder pages stop
+  drawing themselves again for each step of a long list. The first schema cards
+  now appear sooner than with the old whole cards, and a reload lands on the
+  card you were reading.
+  [PR #1753 notes](../PRs/1753-claude-builder-schemas-card-rows--builder-schemas-page-each-card-is-an-editable-row-template.md).
+  **Claude (AI)**
 - 2026-12-22: **Builder Thingtime: schema cards are editable row
   templates.** On the Builder schemas page each card's title, origin and
   use badges, author and time, description, inherited schemas, field chips

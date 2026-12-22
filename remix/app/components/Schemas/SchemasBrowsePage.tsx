@@ -545,6 +545,61 @@ const loadShellPageHost = () => import('~/components/Shell/ShellPageHost');
 if (typeof window !== 'undefined' && isBuilderNavVariant(readNavVariantCache()) && !isElectronDesktop()) void loadShellPageHost();
 const ShellPageHost = React.lazy(loadShellPageHost);
 
+const HEIGHT_KEY = 'tt-schemas-height';
+/**
+ * Keeps the page as tall as it last was in this tab until its rows, which draw
+ * in steps, have filled it. Without this a reload or a step back restores the
+ * scroll position while only the first cards exist and lands near the top.
+ */
+const KeepHeight = ({ children }: { children: React.ReactNode }) => {
+  const inner = React.useRef<HTMLDivElement>(null);
+  const place = `${window.location.pathname}${window.location.search}@${window.innerWidth}`;
+  const [kept, setKept] = React.useState(() => {
+    try {
+      const saved = JSON.parse(window.sessionStorage.getItem(HEIGHT_KEY) || 'null');
+      return saved?.place === place && Number.isFinite(saved.height) ? Number(saved.height) : 0;
+    } catch {
+      return 0;
+    }
+  });
+  const latest = React.useRef({ place, kept });
+  latest.current = { place, kept };
+  React.useEffect(() => {
+    const element = inner.current;
+    if (!element || typeof ResizeObserver === 'undefined') return setKept(0);
+    let height = 0;
+    let stalled = 0;
+    const observer = new ResizeObserver(() => {
+      height = element.offsetHeight;
+      window.clearTimeout(stalled);
+      if (!latest.current.kept) return;
+      if (height >= latest.current.kept) setKept(0);
+      // Rows stopped coming: the list is shorter now, so let the space go.
+      else stalled = window.setTimeout(() => setKept(0), 3000);
+    });
+    observer.observe(element);
+    const save = () => {
+      try {
+        window.sessionStorage.setItem(HEIGHT_KEY, JSON.stringify({ place: latest.current.place, height: Math.max(height, latest.current.kept) }));
+      } catch {
+        // No storage: the next load starts without a kept height.
+      }
+    };
+    window.addEventListener('pagehide', save);
+    return () => {
+      save();
+      observer.disconnect();
+      window.clearTimeout(stalled);
+      window.removeEventListener('pagehide', save);
+    };
+  }, []);
+  return (
+    <Box minH={kept ? `${kept}px` : undefined} minW={0} w="100%">
+      <Box ref={inner}>{children}</Box>
+    </Box>
+  );
+};
+
 export const SchemasBrowsePage = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -1080,78 +1135,80 @@ export const SchemasBrowsePage = () => {
   const isScope = (value: unknown): value is ScopeMode => value === 'all' || value === 'mine' || value === 'library';
   return (
     <>
-      <React.Suspense fallback={renderNative(false)}>
-        <ShellPageHost
-          page="schemas"
-          scope={{ schemasPage }}
-          parts={{
-            // A form of its own, so Enter in the query box still searches.
-            'schemas-query': (
-              <Box as="form" display="contents" onSubmit={submit}>
-                {queryInput}
-              </Box>
-            ),
-            'schemas-builder': schemaBuilder,
-            'schemas-sentinel': sentinelMarker
-          }}
-          keyedParts={{
-            // The row template's live parts, each for one card.
-            'schemas-card-sample': (key) => {
-              const source = sourceByKey.get(key);
-              return source ? <SampleRender source={source} /> : null;
-            },
-            'schemas-card-reactions': (key) => {
-              const source = sourceByKey.get(key);
-              return source ? <SchemaCardReactions actions={cardActions} pickerOpen={uiFor(source).pickerOpen} source={source} /> : null;
-            },
-            'schemas-card-library': (key) => {
-              const source = sourceByKey.get(key);
-              return source ? <SchemaCardLibrary actions={cardActions} source={source} /> : null;
-            },
-            'schemas-card-fork': (key) => {
-              const source = sourceByKey.get(key);
-              return source ? <SchemaCardFork actions={cardActions} source={source} /> : null;
-            },
-            // A whole native card: only Builder pages saved before the row template use it.
-            'schemas-card': (key) => {
-              const source = sourceByKey.get(key);
-              return source ? cardFor(source) : null;
-            }
-          }}
-          handlers={{
-            'schemas.submit': () => submit(),
-            'schemas.view': ({ input }) => {
-              if (isView(input.view)) setView(input.view);
-            },
-            'schemas.sort': ({ input }) => {
-              if (isSort(input.sort)) setAndRun({ sort: input.sort });
-            },
-            'schemas.show': ({ input }) => {
-              if (user && isScope(input.show)) setAndRun({ scope: input.show });
-            },
-            'schemas.create': toggleBuilder,
-            'schemas.docs': () => navigate('/docs/schemas'),
-            'schemas.more': () => loadMoreRef.current(),
-            // A card's own blocks, for a card on the page.
-            'schemas.open': ({ input }) => {
-              const source = commandCard(sources, input);
-              if (source) navigate(schemaDetailPath(source));
-            },
-            'schemas.fields': ({ input }) => {
-              const source = commandCard(sources, input);
-              if (source) patchCard(source, (ui) => ({ fieldsOpen: !ui.fieldsOpen }));
-            },
-            'schemas.create-thing': ({ input }) => {
-              const source = commandCard(sources, input);
-              if (source && source.registry?.kind !== 'root') handleCreateThing(source);
-            },
-            'schemas.search-things': ({ input }) => {
-              const source = commandCard(sources, input);
-              if (source && searchableSchemaSource(source)) handleSearchThings(source);
-            }
-          }}
-        />
-      </React.Suspense>
+      <KeepHeight>
+        <React.Suspense fallback={renderNative(false)}>
+          <ShellPageHost
+            page="schemas"
+            scope={{ schemasPage }}
+            parts={{
+              // A form of its own, so Enter in the query box still searches.
+              'schemas-query': (
+                <Box as="form" display="contents" onSubmit={submit}>
+                  {queryInput}
+                </Box>
+              ),
+              'schemas-builder': schemaBuilder,
+              'schemas-sentinel': sentinelMarker
+            }}
+            keyedParts={{
+              // The row template's live parts, each for one card.
+              'schemas-card-sample': (key) => {
+                const source = sourceByKey.get(key);
+                return source ? <SampleRender source={source} /> : null;
+              },
+              'schemas-card-reactions': (key) => {
+                const source = sourceByKey.get(key);
+                return source ? <SchemaCardReactions actions={cardActions} pickerOpen={uiFor(source).pickerOpen} source={source} /> : null;
+              },
+              'schemas-card-library': (key) => {
+                const source = sourceByKey.get(key);
+                return source ? <SchemaCardLibrary actions={cardActions} source={source} /> : null;
+              },
+              'schemas-card-fork': (key) => {
+                const source = sourceByKey.get(key);
+                return source ? <SchemaCardFork actions={cardActions} source={source} /> : null;
+              },
+              // A whole native card: only Builder pages saved before the row template use it.
+              'schemas-card': (key) => {
+                const source = sourceByKey.get(key);
+                return source ? cardFor(source) : null;
+              }
+            }}
+            handlers={{
+              'schemas.submit': () => submit(),
+              'schemas.view': ({ input }) => {
+                if (isView(input.view)) setView(input.view);
+              },
+              'schemas.sort': ({ input }) => {
+                if (isSort(input.sort)) setAndRun({ sort: input.sort });
+              },
+              'schemas.show': ({ input }) => {
+                if (user && isScope(input.show)) setAndRun({ scope: input.show });
+              },
+              'schemas.create': toggleBuilder,
+              'schemas.docs': () => navigate('/docs/schemas'),
+              'schemas.more': () => loadMoreRef.current(),
+              // A card's own blocks, for a card on the page.
+              'schemas.open': ({ input }) => {
+                const source = commandCard(sources, input);
+                if (source) navigate(schemaDetailPath(source));
+              },
+              'schemas.fields': ({ input }) => {
+                const source = commandCard(sources, input);
+                if (source) patchCard(source, (ui) => ({ fieldsOpen: !ui.fieldsOpen }));
+              },
+              'schemas.create-thing': ({ input }) => {
+                const source = commandCard(sources, input);
+                if (source && source.registry?.kind !== 'root') handleCreateThing(source);
+              },
+              'schemas.search-things': ({ input }) => {
+                const source = commandCard(sources, input);
+                if (source && searchableSchemaSource(source)) handleSearchThings(source);
+              }
+            }}
+          />
+        </React.Suspense>
+      </KeepHeight>
       {createForm}
     </>
   );

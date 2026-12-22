@@ -167,7 +167,19 @@ export default function ShellPageHost({ page, scope, parts, keyedParts, handlers
 	const viewerId = useCurrentUser()?.id;
 	React.useEffect(() => {
 		if (viewerId) rememberShellPage(viewerId, scope);
-	});
+	}, [viewerId, scope]);
+
+	// Kept between renders: a long list adds slots a step at a time, and each step
+	// renders this host again. Its data reaches the page through the contexts below.
+	const { blocks, componentsByRef } = pageDocument;
+	const pageBlocks = React.useMemo(
+		() => (
+			<PageActionSurface actionEnabled>
+				<WebpageBlocksRenderer blocks={blocks} componentsByRef={componentsByRef} interactive chrome={null} bare />
+			</PageActionSurface>
+		),
+		[blocks, componentsByRef]
+	);
 
 	const run = React.useCallback<ShellCommandRunner>((input, origin, trusted) => {
 		const current = latestRef.current;
@@ -187,9 +199,7 @@ export default function ShellPageHost({ page, scope, parts, keyedParts, handlers
 					<ShellCommandContext.Provider value={run}>
 						<ShellSlotContext.Provider value={slots}>
 							<ShellPageScopeContext.Provider value={scope}>
-								<PageActionSurface actionEnabled>
-									<WebpageBlocksRenderer blocks={pageDocument.blocks} componentsByRef={pageDocument.componentsByRef} interactive chrome={null} bare />
-								</PageActionSurface>
+								{pageBlocks}
 							</ShellPageScopeContext.Provider>
 						</ShellSlotContext.Provider>
 					</ShellCommandContext.Provider>

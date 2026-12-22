@@ -170,8 +170,10 @@ const RULES: Rule[] = [
 
 	// The count line, the cards and the empty card.
 	{ selector: '.ttsc-count', declarations: { margin: '0', color: FAINT, 'font-size': '12px', 'line-height': '1.5' } },
-	// The card list by view: a feed column, a grid, or newspaper columns.
-	{ selector: '.ttsc-cards', declarations: { display: 'flex', 'flex-direction': 'column', 'row-gap': '12px', 'column-gap': '12px' } },
+	// The card list by view: a feed column, a grid, or newspaper columns. The feed
+	// is a plain block: a flex column measures every card again whenever one is added.
+	{ selector: '.ttsc-cards', declarations: { display: 'block', 'row-gap': '12px', 'column-gap': '12px' } },
+	{ selector: '.ttsc-cards[data-user-view="feed"] .ttsc-card + .ttsc-card', declarations: { 'margin-top': '12px' } },
 	{ selector: '.ttsc-cards[data-user-view="grid"]', declarations: { display: 'grid', 'grid-template-columns': 'repeat(auto-fill, minmax(310px, 1fr))' } },
 	{ selector: '.ttsc-cards[data-user-view="columns"]', declarations: { display: 'block', 'column-count': '1', 'column-gap': '12px' } },
 	{ selector: '.ttsc-cards[data-user-view="columns"]', minWidth: MD, declarations: { 'column-count': '2' } },
@@ -262,8 +264,9 @@ const controls = (): Node =>
 		button('ttsc-sm ttsc-pink', [iconStart(ICONS.plus()), 'Create a Schema'], 'schemas.create', {}, { 'aria-expanded': pressed('shell.schemasPage.creating') })
 	]);
 
-/** A shape chip: mono text on the wash; `dim` for the optional parts and the stamped fields. */
-const shape = (text: Node[], dim = false): Node => el('div', { className: dim ? 'ttsc-chip ttsc-chip-dim' : 'ttsc-chip' }, [el('p', { className: 'ttsc-chip-name' }, text)]);
+/** A shape chip: mono text on the wash; `dim` for the optional parts and the stamped fields.
+ * One element, not a box around a text: every card repeats about 50 of these. */
+const shape = (text: Node[], dim = false): Node => el('p', { className: dim ? 'ttsc-chip ttsc-chip-dim ttsc-chip-name' : 'ttsc-chip ttsc-chip-name' }, text);
 
 // One schema card, each field its own block (see schemaCardFields). Inside the
 // inherits, fields and adds lists `item` is the schema, field or stamped field.
@@ -330,7 +333,7 @@ const card = (): Node =>
 			'item.creatable',
 			el('div', { className: 'ttsc-card-row' }, [
 				el('p', { className: 'ttsc-label', title: 'System props stamped by Thingtime — from the root Thing schema every thing inherits' }, ['thingtime adds']),
-				{ ttEach: { arg: 'item.adds', keyField: 'name', node: shape(['{item.name}', ': ', '{item.type}'], true) } }
+				{ ttEach: { arg: 'item.adds', keyField: 'name', node: shape(['{item.name}: {item.type}'], true) } }
 			])
 		),
 		cardSlot('schemas-card-sample', '🖼 Sample render'),

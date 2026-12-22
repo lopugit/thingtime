@@ -29,6 +29,10 @@ export const COLLAPSED_FIELD_CHIPS = 8;
 export const systemThingFields = () =>
 	((getThingtimeSchema('thing')?.fields || []) as unknown as SchemaThingField[]).filter((field) => (field as { system?: boolean }).system);
 
+// One list shared by every card, so the Builder template copies it once.
+let stampedFields: ShellSchemasCard['adds'] | null = null;
+const sharedAdds = () => (stampedFields ??= systemThingFields().map((field) => ({ name: field.name, type: describeSchemaField(field) })));
+
 /**
  * One card as plain fields: what the native card shows outside its live parts,
  * so the native card (SchemasBrowsePage.tsx) and the Builder page's row
@@ -80,7 +84,7 @@ export const schemaCardFields = (source: SchemaCardSource, ui: SchemaCardUi): Sh
 			target: !!registry?.requiresTarget,
 			crystal: crystalFieldNames.length ? crystalFieldNames.join(', ') : '…'
 		},
-		adds: isRoot ? [] : systemThingFields().map((field) => ({ name: field.name, type: describeSchemaField(field) })),
+		adds: isRoot ? [] : sharedAdds(),
 		community: !!entry,
 		searchable: searchableSchemaSource(source),
 		docsHref: source.origin === 'builtin' ? `/docs/schemas#schema-${source.id}` : ''

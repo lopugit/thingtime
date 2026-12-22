@@ -52,6 +52,13 @@ test('Schemas page: the root is one tt-style and every rule compiles in full', (
 	}
 });
 
+// A flex column measures every card again whenever a step of the list adds one.
+test('Schemas page: the card list is a plain block, spaced by margins in the feed', () => {
+	const rule = (selector: string) => root.props.rules.find((entry: { selector: string }) => entry.selector === selector)?.declarations;
+	assert.equal(rule('.ttsc-cards').display, 'block');
+	assert.equal(rule('.ttsc-cards[data-user-view="feed"] .ttsc-card + .ttsc-card')['margin-top'], '12px');
+});
+
 // Slot content is native (the query box, the Schema builder and each card) and
 // draws inside the template's DOM, so a rule that reached it would restyle the
 // native parts.

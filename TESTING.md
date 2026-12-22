@@ -16095,11 +16095,21 @@ separate from deterministic discovery/lease tests.
 - [x] 2026-12-22: A schemas page saved in the Builder before the row template
       still draws 147 whole native cards in its `schemas-card` slots, and
       "+2 more" opens in them.
+- [x] 2026-12-23: Builder schema card rows, production build, 147 cards, timed
+      in turn with the whole-card slot. 1280 px: first screen 2.1 s against
+      2.5 s, all cards 3.4 s against 2.5 s. 360 px with a 4x slower CPU: first
+      screen 10.2 s against 14.4 s, all cards 32.0 s against 14.4 s. Repeat
+      this when a long list, `ShellPageHost` or a page-wide `:has()` rule
+      changes: an attribute selector on `class` behind `html:has()` restyles
+      every element each time anything is added.
+- [x] 2026-12-23: Builder schemas page, scroll position: jump to the bottom
+      while the cards are still being drawn, reload halfway, and reload again
+      before the cards are back. Each time the same card is on screen.
+- [x] 2026-12-23: With a Builder drawer, a device drawer, a device page or a
+      mobile control workspace open, the Lopu launcher and the dev kit hide
+      at 1280 and 360 px as before, and return when it closes.
 - [ ] Builder schema card rows, not yet checked: a temporary account's author
-      detail; a production build (in the dev build all 147 rows are drawn
-      after 9 to 12 seconds, 6 to 7 with the whole-card slot, because the
-      template draws long lists in steps); the desktop app (keeps the native
-      page).
+      detail; a real phone; the desktop app (keeps the native page).
 - [x] 2026-12-19: Builder Components page (`/components`). Local isolated
       stack, a fresh test identity registered through the API, four
       components seeded through `POST /api/v1/things` (Ant Design, MUI,
