@@ -5547,7 +5547,7 @@ Needs at least one saved Component whose render tree has
   account and signed out: that card alone becomes the standard card. ⋯ →
   **Show the design** brings it back. A reload forgets the choice.
 - [ ] Two posts linked to the same Component send one read of it, and
-  switching window focus sends none.
+  switching window focus sends one more read, not one per card.
 - [ ] On your own post, ⋯ → **Appearance…** opens with the saved choices.
   Change the design or an argument and Save: the card redraws at once and
   after a reload. Choose Standard and Save: the card is the standard card
