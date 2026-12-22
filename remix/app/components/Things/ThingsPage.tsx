@@ -1,3 +1,4 @@
+import { relocateCloudFilesystemFile } from './filesystemCloudFile';
 import { requireLibraryArchiveRead, requireLibraryArchiveCapability } from '~/utils/libraryArchiveCapabilities.client';
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 import { useMountedRef } from '~/hooks/useMountedRef';
@@ -11,7 +12,6 @@ import { BUILDER_THING_KIND } from '~/schemas/builderThing';
 import { UnfiledAttachmentsPage } from './UnfiledAttachmentsPage';
 import { ActivityManagerPage } from '~/components/Activity/ActivityManagerPage';
 import { DeviceSyncPanel, DeviceSyncedFilesPage } from '~/components/Devices/DeviceSyncBrowser';
-import { deviceSyncedFilesHref } from '~/components/Devices/deviceSyncNavigation';
 import { openThingHistory, TimelineLibrary } from '~/components/Timeline/TimelineHost';
 import { isManagedLibraryThing, isTopLevelLibraryThing } from './thingsCore';
 import { FilesystemThingsPage } from './FilesystemThingsBrowser';
@@ -34,7 +34,7 @@ import { BuilderAppDialog } from '~/components/Builder/BuilderAppDialog';
 import { ThingDefinitionEditor } from '~/components/Builder/DefinitionEditor/ThingDefinitionEditor';
 import { BuilderAssignDialog } from '~/components/Builder/BuilderAssignDialog';
 import { DeviceDetailsDrawer } from '~/components/Devices/DeviceDetailsDrawer';
-import { deviceSyncPageHref, deviceThingsPageHref, deviceViewMode } from '~/components/Devices/deviceNavigation';
+import { deviceViewMode } from '~/components/Devices/deviceNavigation';
 import { MobileDeviceSetupCard } from '~/components/Devices/MobileDeviceSetupCard';
 import { LocalNodeSetupCard } from '~/components/Devices/LocalNodeSetupCard';
 import type { DeviceActionIntent, DeviceControlResolver } from '~/components/Devices/DeviceStateGrid';
@@ -58,20 +58,23 @@ import { isElectronDesktop } from '~/utils/electronBridge';
 
 import { FolderTree } from './FolderTree';
 import { ThingImportDialog } from './ThingImportDialog';
+import { ThingFilePickers, ThingPasteDialog, ThingPastedTextDialog, ThingUploadDialog } from './ThingAddContentDialog';
+import { pastedContentFromClipboardItems, pastedTextCrystal, shouldTryTransferImport, type PastedContent } from './thingAddContent';
+import { readTransferFiles } from '~/utils/thingTransfer/readFile';
+import { NAV_LOGO_SQUARES, NAV_LOGO_THEME_FILL } from '~/components/Nav/navLogoBlocks';
 import { ThingExportDialog } from './ThingExportDialog';
 import { bundleFromPlan, readTransferClipboard, writeTransferClipboard, MAX_CLIPBOARD_BYTES } from '~/utils/thingTransfer/browser';
 import { transferChecksum, type TransferBundle } from '~/utils/thingTransfer/archive';
 import { DeleteConfirmDialog, MoveDialog, NewFolderDialog, PreviewModal, RenameDialog, ShareDialog } from './ThingsDialogs';
 import { ThingsColumnsView, ThingsGridView, ThingsListView } from './ThingsViews';
-import { ThingsPinnedSection } from './ThingsPinnedSection';
+import { ThingsPinnedSection, visiblePinIds } from './ThingsPinnedSection';
 import { useThingPathPins } from './useThingPathPins';
 import { pinPathKey, thingPinPath, orderPinned, type ThingPinPath } from './thingPathPins';
 import type { ThingPinControl } from './ThingPinControls';
 import { browseMenuPosition } from './browseInteraction';
 import type { ThingsItemAction, ThingsItemHandlers } from './ThingsViews';
 import { thingStorageHref } from './thingStorageNavigation';
-import { buildThingEntityMenu } from '../Thingtime/ContextMenu/thingEntityMenu';
-import { buildThingsBackgroundMenu, buildThingsItemMenu } from './thingsMenuModel';
+import { buildThingsBackgroundMenu, buildThingsDeviceMenu, buildThingsItemMenu } from './thingsMenuModel';
 import {
   THINGS_GROUP_OPTIONS,
   THINGS_KIND_FILTERS,
@@ -172,6 +175,9 @@ const dedupeById = (things: ThingsThing[]): ThingsThing[] => {
 };
 
 export type ThingsLocationPicker = { onLocationChange: (folderId: string | null, name: string) => void };
+const builderItemKinds = new Set<string>(BUILDER_KIND_FILTERS.map(({ id }) => id).filter(id => id !== 'all' && id !== 'apps'));
+const isBuilderItem = (thing: ThingsThing) => isBuilderApp(thing) || builderItemKinds.has(primaryKindOf(thing));
+
 type ThingsPageProps = { builderMode?: boolean; locationPicker?: ThingsLocationPicker };
 
 export const ThingsPage = ({ builderMode = false, locationPicker }: ThingsPageProps) => {
@@ -199,13 +205,20 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
   const [importOpen, setImportOpen] = useState(false);
   const [importBundle, setImportBundle] = useState<TransferBundle | null>(null);
   const [importDestination, setImportDestination] = useState<string | null>(null);
+  const [importBundles, setImportBundles] = useState<TransferBundle[] | null>(null);
+  // Paste / attachments: the dialog, files being uploaded and where, and plain text to confirm.
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [upload, setUpload] = useState<{ files: File[]; folderId: string | null } | null>(null);
+  const [pastedText, setPastedText] = useState<{ text: string; reason: string; folderId: string | null } | null>(null);
+  const filesInput = useRef<HTMLInputElement>(null);
+  const folderInput = useRef<HTMLInputElement>(null);
   const [exportIds, setExportIds] = useState<string[]>([]);
   const transferOperation = useRef<AbortController | null>(null);
   const transferAccount = useRef(user?.id);
   useEffect(() => {
     if (transferAccount.current !== user?.id) {
       transferAccount.current = user?.id;
-      setImportOpen(false); setImportBundle(null); setExportIds([]); setClipboard(null);
+      setImportOpen(false); setImportBundle(null); setImportBundles(null); setExportIds([]); setClipboard(null); setPasteOpen(false); setUpload(null); setPastedText(null);
     }
     return () => { transferOperation.current?.abort(); };
   }, [user?.id]);
@@ -305,7 +318,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
   const locationState = readThingsLocation(searchParams, cached);
   const { q: urlQ, view: selectedView, display: displayMode, sort, group: groupBy } = locationState;
   const view = archiveOnly && selectedView === 'columns' ? 'list' : selectedView;
-  const kindFilter = builderMode && !searchParams.has('kind') ? (folderId ? 'all' : 'apps') : locationState.kind;
+  const kindFilter = locationState.kind;
   // Router navigation may transition asynchronously; the input itself must
   // update synchronously so fast typing/paste cannot lose characters.
   const [q, setQueryDraft] = useState(urlQ);
@@ -327,10 +340,9 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
   useEffect(() => {
     if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).toString() !== searchParams.toString()) return;
     const state = readThingsLocation(searchParams, cached);
-    if (builderMode && !searchParams.has('kind')) state.kind = folderId ? 'all' : 'apps';
     const next = writeThingsLocation(searchParams, state);
     if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true, preventScrollReset: true });
-  }, [searchParams, setSearchParams, cached, builderMode, folderId]);
+  }, [searchParams, setSearchParams, cached]);
   const setQ = useCallback((value: string) => { setQueryDraft(value); updateLocation({ q: value }, true); }, [updateLocation]);
   const setView = useCallback((value: ThingsView) => updateLocation({ view: value }), [updateLocation]);
   const setDisplayMode = useCallback((value: ThingsDisplayMode) => updateLocation({ display: value }), [updateLocation]);
@@ -427,11 +439,15 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
   const [assignOpen, setAssignOpen] = useState(false);
   const [shareThings, setShareThings] = useState<ThingsThing[]>([]);
   const [deleteThings, setDeleteThings] = useState<ThingsThing[]>([]);
+  const { refreshList: refreshDevices } = deviceStore;
+  const [deviceToDelete, setDeviceToDelete] = useState<{ id: string; name: string; ownerId: string } | null>(null);
+  const pendingDeviceDelete = deviceToDelete && deviceToDelete.ownerId === user?.id ? deviceToDelete : null;
+  useEffect(() => setDeviceToDelete(null), [user?.id]);
   const [previewThing, setPreviewThing] = useState<ThingsThing | null>(null);
   const [builderAppDialog, setBuilderAppDialog] = useState<ThingsThing | 'new' | null>(null);
   const [definitionThingId, setDefinitionThingId] = useState<string | null>(null);
 
-	const dialogOpen = importOpen || !!exportIds.length || newFolderOpen || !!renameThing || moveOpen || assignOpen || !!builderAppDialog || !!definitionThingId || !!shareThings.length || !!deleteThings.length || !!previewThing || !!deviceParam;
+	const dialogOpen = importOpen || pasteOpen || !!upload || !!pastedText || !!exportIds.length || newFolderOpen || !!renameThing || moveOpen || assignOpen || !!builderAppDialog || !!definitionThingId || !!shareThings.length || !!deleteThings.length || !!pendingDeviceDelete || !!previewThing || !!deviceParam;
 
   // ------------------------------------------------------------------ data
 
@@ -508,7 +524,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
     if (!user) return;
     fetchFolder(folderId);
     if (currentKey !== 'root') ensureLoaded(null);
-  }, [user?.id, folderId, archiveReady, archivePending]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [user?.id, folderId, archiveReady, archivePending, fetchFolder]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // deep-linked folder (?folder=) whose ancestry we haven't met yet — resolve
   // folder names upward so breadcrumbs/columns stay honest, cycle-safe
@@ -686,16 +702,17 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
 
   // ------------------------------------------------------------------ derived
 
+  const allBuilderKinds = builderMode && !folderId && kindFilter === 'all';
   const itemsFor = useCallback(
     (targetFolderId: string | null): ThingsThing[] | undefined => {
       const page = folderPages[folderKeyOf(targetFolderId)];
       if (!page || (archiveOnly && !archiveReady)) return undefined;
       return sortThings(
-        page.filter((thing) => (archiveOnly || !HIDDEN_KINDS.has(primaryKindOf(thing))) && (archiveOnly ? thing.libraryArchived === true : (!archiveReady || !thing.libraryArchived) && (builderMode || targetFolderId !== null || isTopLevelLibraryThing(thing)))),
+        page.filter((thing) => (!allBuilderKinds || targetFolderId !== null || isBuilderItem(thing)) && (archiveOnly || !HIDDEN_KINDS.has(primaryKindOf(thing))) && (archiveOnly ? thing.libraryArchived === true : (!archiveReady || !thing.libraryArchived) && (builderMode || targetFolderId !== null || isTopLevelLibraryThing(thing)))),
         sort
       );
     },
-    [folderPages, sort, builderMode, archiveOnly, archiveReady]
+    [folderPages, sort, builderMode, archiveOnly, archiveReady, allBuilderKinds]
   );
 
   const browseItems = useMemo(() => {
@@ -731,13 +748,13 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
 
   const unpinnedDisplayItems = useMemo(() => {
     const rows = searchMode
-      ? (searchResults || []).filter(thing => archiveOnly ? thing.libraryArchived === true : !archiveReady || !thing.libraryArchived)
+      ? (searchResults || []).filter(thing => !allBuilderKinds || isBuilderItem(thing)).filter(thing => archiveOnly ? thing.libraryArchived === true : !archiveReady || !thing.libraryArchived)
       : browseItems;
     if (searchMode || folderId || locationPicker || !allVisibleDevices.length) return rows;
     const represented = new Map(allVisibleDevices.map(device => [device.deviceId, device.summary?.rootFolderId]));
     return rows.filter(thing => !(isFolder(thing) && thing.author?.id === user?.id &&
       thing.crystal?.metadata?.deviceFolderRole === 'root' && represented.get(thing.crystal?.metadata?.deviceId) === thing.id));
-  }, [archiveOnly, archiveReady, browseItems, folderId, locationPicker, searchMode, searchResults, user?.id, allVisibleDevices]);
+  }, [allBuilderKinds, archiveOnly, archiveReady, browseItems, folderId, locationPicker, searchMode, searchResults, user?.id, allVisibleDevices]);
 
   const breadcrumbs = useMemo(() => {
     const trail: { id: string; name: string; icon?: string }[] = [];
@@ -813,7 +830,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
     return () => { operation.abort(); };
   }, [allPinIdsKey, pinIdentity, pins.enabled, user?.id, dataPlane, deviceIdsKey, folderPages, hydrationRetry]);
   const pinCandidates = dedupeById([...unpinnedDisplayItems, ...Object.values(folderPages).flat(), ...Object.values(hydrated)]).filter(thing =>
-    currentPins.ids.includes(thing.id) && (kindFilter === 'all' || (kindFilter === 'apps' ? isBuilderApp(thing) : primaryKindOf(thing) === kindFilter)) &&
+    currentPins.ids.includes(thing.id) && (!allBuilderKinds || isBuilderItem(thing)) && (kindFilter === 'all' || (kindFilter === 'apps' ? isBuilderApp(thing) : primaryKindOf(thing) === kindFilter)) &&
     (!q.trim() || unpinnedDisplayItems.some(row => row.id === thing.id) || [thingDisplayName(thing), ...thing.tags].join(' ').toLocaleLowerCase().includes(q.trim().toLocaleLowerCase())) &&
     (archiveOnly ? thing.libraryArchived === true : !thing.libraryArchived));
   const displayItems = unpinnedDisplayItems.filter(thing => !currentPins.ids.includes(thing.id));
@@ -933,7 +950,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
           const next = new URLSearchParams(prev);
           if (targetFolderId) next.set('folder', targetFolderId);
           else next.delete('folder');
-          if (builderMode) next.set('kind', targetFolderId ? 'all' : 'apps');
+          if (builderMode) next.set('kind', 'all');
           next.delete('q');
           next.delete('preview');
           next.delete('libraryArchive');
@@ -1099,8 +1116,35 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
     [folderPages]
   );
 
+  // Files go to an import when every one is a Thingtime transfer, otherwise to
+  // the upload dialog (photos, media, files and folders keep their paths).
+  const receiveFiles = useCallback(async (files: File[], destination: string | null) => {
+    if (!files.length) return;
+    if (shouldTryTransferImport(files)) {
+      try {
+        const bundles = await readTransferFiles(files, new AbortController().signal);
+        setImportBundle(null); setImportBundles(bundles); setImportDestination(destination); setImportOpen(true);
+        return;
+      } catch { /* not a Thingtime transfer: store the files themselves */ }
+    }
+    setUpload((current) => current && current.folderId === destination ? { ...current, files: [...current.files, ...files] } : { files, folderId: destination });
+  }, []);
+
   const pasteClipboardTo = useCallback(
     async (destination: string | null, pastedText?: string) => {
+      if (pastedText === undefined) {
+        // A menu Paste reads the system clipboard; images and files upload.
+        let content: PastedContent | null = null;
+        try { content = navigator.clipboard?.read ? await pastedContentFromClipboardItems(await navigator.clipboard.read()) : null; }
+        catch { content = null; }
+        if (content?.files.length) { void receiveFiles(content.files, destination); return; }
+        if (content?.text) pastedText = content.text;
+        else if (!content) {
+          try { pastedText = await navigator.clipboard.readText(); }
+          catch { setPasteOpen(true); return; }
+        }
+        if (!pastedText) { setPasteOpen(true); return; }
+      }
       const ownerId = recordingOwner.current;
       transferOperation.current?.abort();
       const controller = new AbortController();
@@ -1122,7 +1166,13 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
           transferIntent.settle(cut, [...succeeded]);
           setSelection(new Set()); refreshAfterMutation([...sourceKeysOf(ids), destination]);
         } else {
-          const bundle = await readTransferClipboard(text, controller.signal);
+          let bundle: TransferBundle;
+          try { bundle = await readTransferClipboard(text, controller.signal); }
+          catch (cause) {
+            if (controller.signal.aborted || recordingOwner.current !== ownerId) return;
+            setPastedText({ text, reason: cause instanceof Error ? cause.message : 'not a Thingtime transfer', folderId: destination });
+            return;
+          }
           if (controller.signal.aborted || recordingOwner.current !== ownerId) return;
           setImportBundle(bundle); setImportDestination(destination); setImportOpen(true);
         }
@@ -1130,10 +1180,23 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
         if (!controller.signal.aborted && recordingOwner.current === ownerId) lopuRef.current({ title: 'Could not paste', description: error instanceof Error ? error.message : 'Choose a Thingtime transfer file instead.', status: 'error' });
       }
     },
-    [refreshAfterMutation, runBulk, sourceKeysOf, summarize]
+    [receiveFiles, refreshAfterMutation, runBulk, sourceKeysOf, summarize]
   );
 
   const pasteClipboard = useCallback(() => pasteClipboardTo(folderId), [folderId, pasteClipboardTo]);
+  const receiveContent = useCallback((content: PastedContent) => {
+    setPasteOpen(false);
+    if (content.files.length) void receiveFiles(content.files, folderId);
+    else if (content.text) void pasteClipboardTo(folderId, content.text);
+  }, [folderId, pasteClipboardTo, receiveFiles]);
+  const pickFiles = useCallback(() => filesInput.current?.click(), []);
+  const pickFolder = useCallback(() => folderInput.current?.click(), []);
+  const savePastedText = useCallback(async () => {
+    if (!pastedText) return;
+    await apiRef.current.v1.things.create({ thingtime: ['data'], crystal: pastedTextCrystal(pastedText.text), folderId: pastedText.folderId, visibility: 'private' });
+    refreshAfterMutation([pastedText.folderId]);
+    lopuRef.current({ title: 'Text saved', status: 'success', duration: 4000 });
+  }, [pastedText, refreshAfterMutation]);
 
   // one-click Duplicate: bulk-copy each target into ITS OWN folder (beside the
   // original — NOT the browsed folder, which can differ when acting on search
@@ -1224,11 +1287,65 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
       return next;
     });
     setSelection(new Set());
-    const result = await runBulk('delete', ids);
-    if (result.ok) summarize('Deleted', result.succeeded, result.failures);
+    const managed = deleteThings.filter((thing) => ['chat-archive', 'attachment', 'theme', 'feed-algorithm', 'file'].includes(thing.thingtime[0]));
+    const managedIds = new Set(managed.map((thing) => thing.id));
+    const ordinaryIds = ids.filter((id) => !managedIds.has(id));
+    const result = ordinaryIds.length ? await runBulk('delete', ordinaryIds) : { ok: true, succeeded: 0, failures: [] };
+    const failures = [...result.failures];
+    let succeeded = result.succeeded;
+    for (const thing of managed) {
+      try {
+        if (!archiveScope || deviceFolderScope.current.ownerId !== archiveScope || deviceFolderScope.current.dataPlane !== 'home')
+          throw new Error('The selected account or library changed.');
+        const options = { expectedActor: archiveScope, expectedApiOrigin: window.location.origin, expectedDataPlane: 'home' };
+        const requests = apiRef.current.v1;
+        switch (thing.thingtime[0]) {
+          case 'file':
+            await relocateCloudFilesystemFile(thing, archiveScope, thing.folderId, true, AbortSignal.timeout(60_000));
+            break;
+          case 'attachment':
+            await requests.attachments.remove({ id: thing.id, targetId: thing.targetId || undefined }, options);
+            break;
+          case 'theme':
+            await requests.themes.remove({ id: thing.id }, options);
+            break;
+          case 'feed-algorithm':
+            await requests.algorithms.remove({ id: thing.id }, options);
+            break;
+          default:
+            await requests.things.remove({ id: thing.id }, options);
+        }
+        succeeded++;
+      } catch (cause) {
+        failures.push({ error: cause instanceof Error ? cause.message : 'Could not delete the Thing.' });
+      }
+    }
+    if (result.ok || managed.length) summarize('Deleted', succeeded, failures);
     refreshAfterMutation(sources);
     return result.ok;
-  }, [deleteThings, refreshAfterMutation, runBulk, sourceKeysOf, summarize]);
+  }, [archiveScope, deleteThings, refreshAfterMutation, runBulk, sourceKeysOf, summarize]);
+
+  const confirmDeviceDelete = useCallback(async () => {
+    if (!pendingDeviceDelete) return false;
+    const { id, ownerId } = pendingDeviceDelete;
+    try {
+      await apiRef.current.v1.deleteDevice(id, { expectedActor: ownerId, expectedApiOrigin: window.location.origin });
+      if (deviceFolderScope.current.ownerId === ownerId) {
+        // Drain a list request that may have started before the deletion.
+        await refreshDevices();
+        if (mounted.current && deviceFolderScope.current.ownerId === ownerId) {
+          void refreshDevices();
+          if (deviceParam === id) closeDevice();
+          lopuRef.current({ title: 'Device deleted', status: 'success' });
+        }
+      }
+      return true;
+    } catch (cause) {
+      if (mounted.current && deviceFolderScope.current.ownerId === ownerId)
+        lopuRef.current({ title: 'Could not delete the device', description: cause instanceof Error ? cause.message : 'Refresh the device list and retry.', status: 'error' });
+      return false;
+    }
+  }, [closeDevice, deviceParam, mounted, pendingDeviceDelete, refreshDevices]);
 
   const moveConfirmed = useCallback(
     async (destination: string | null) => {
@@ -1245,6 +1362,13 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
       const targets = shareThings;
       if (!targets.length) return false;
       try {
+        if (recursive || targets.some(thing => thing.thingtime.includes('file'))) {
+          await Promise.all([
+            requireThingtimeCapability('api.things-bulk', '1.12.0'),
+            requireThingtimeCapability('api.attachment-content', '1.20.0'),
+            requireThingtimeCapability('api.files', '1.13.2')
+          ]);
+        }
         const resp = await apiRef.current.v1.things.bulk({
           op: 'share',
           ids: targets.map((thing) => thing.id),
@@ -1647,6 +1771,35 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
     },
     [backgroundMenu.openAtPointer, currentPinPath, folderId, itemMenu.closeMenu, pathForFolder] // eslint-disable-line react-hooks/exhaustive-deps
   );
+  // Touch and pen: press and hold empty space for the same menu (Paste leads).
+  // iOS fires no contextmenu on a long press, so time it from pointer events.
+  const longPress = useRef<{ timer: number; x: number; y: number } | null>(null);
+  const backgroundPressProps = useCallback((ownSpaceOnly: boolean) => {
+    const cancel = () => { if (longPress.current) window.clearTimeout(longPress.current.timer); longPress.current = null; };
+    return {
+      onPointerDown: (event: React.PointerEvent) => {
+        cancel();
+        if (event.pointerType === 'mouse' || !event.isPrimary) return;
+        const target = event.target as HTMLElement | null;
+        if (!target?.closest || target.closest('[data-thing-id], [data-pin-id], [role="group"], [role="button"], button, a, input, textarea, select, label, [contenteditable]')) return;
+        if (ownSpaceOnly && !target.closest('[data-user-things-background]')) return;
+        const { clientX, clientY } = event;
+        longPress.current = { x: clientX, y: clientY, timer: window.setTimeout(() => {
+          longPress.current = null;
+          onBackgroundContextMenu({ target, clientX, clientY, type: 'contextmenu', preventDefault() {}, stopPropagation() {} } as unknown as React.MouseEvent);
+        }, 500) };
+      },
+      onPointerMove: (event: React.PointerEvent) => {
+        const press = longPress.current;
+        if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10) cancel();
+      },
+      onPointerUp: cancel,
+      onPointerCancel: cancel,
+      // No iOS text-selection callout on the browse canvas; fields keep theirs.
+      sx: { '@media (pointer: coarse)': { WebkitTouchCallout: 'none', userSelect: 'none', '& input, & textarea, & [contenteditable]': { WebkitTouchCallout: 'default', userSelect: 'text' } } }
+    };
+  }, [onBackgroundContextMenu]);
+  useEffect(() => () => { if (longPress.current) window.clearTimeout(longPress.current.timer); }, []);
 
 	const onDeviceContextMenu = useCallback((deviceId: string, event: React.MouseEvent) => {
 		closeItemMenu();
@@ -1742,13 +1895,12 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
         view,
         displayMode
       });
-	const deviceMenuModel = { sections: [...buildThingEntityMenu(pins.enabled && menuDeviceId ? { [currentPins.ids.includes(menuDeviceId) ? 'unpin' : 'pin']: true, 'reorder-pins': true } : {}).sections, { id: 'device-navigation', actions: [{
-		id: 'open-device-page', label: 'Open device page', icon: '⚙️', lucide: 'maximize', href: menuDeviceId ? deviceThingsPageHref(menuDeviceId) : '/things'
-	}, { id: 'open-device-settings', label: 'Quick view', icon: '⚙️', lucide: 'settings', command: 'inspect-device'
-	}, { id: 'open-device-sync', label: 'Folders & sync configs', icon: '🗂️', lucide: 'folder', href: menuDeviceId ? deviceSyncPageHref(menuDeviceId) : '/things'
-	}, { id: 'show-device-folder', label: 'Show Folder', icon: '🗂️', lucide: 'folder', command: 'show-device-folder'
-	}, { id: 'open-device-files', label: 'Open synced files', icon: '🗂️', lucide: 'folder', href: menuDeviceId ? deviceSyncedFilesHref(menuDeviceId) : '/things'
-	}] }] };
+  const menuDevice = deviceStore.devices.find((device) => device.deviceId === menuDeviceId)?.summary;
+  const deviceMenuModel = menuDevice ? buildThingsDeviceMenu({
+    deviceId: menuDevice.id,
+    pinState: pins.enabled ? { pinned: currentPins.ids.includes(menuDevice.id) } : undefined,
+    canDelete: devicesEnabled
+  }) : { sections: [] };
 
   const onBackgroundMenuAction = useCallback(
     ({ action }: ThingContextMenuAction) => {
@@ -1772,6 +1924,9 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
         case 'paste':
           pasteClipboard();
           break;
+        case 'upload':
+          pickFiles();
+          break;
         case 'select-all':
           selectAll();
           break;
@@ -1789,7 +1944,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
           break;
       }
     },
-    [createBuilderPage, currentPinPath, menuPinPath, folderId, openNewFolder, pasteClipboard, selectAll, setSort, setGroupBy, setView, setDisplayMode]
+    [createBuilderPage, currentPinPath, menuPinPath, folderId, openNewFolder, pasteClipboard, pickFiles, selectAll, setSort, setGroupBy, setView, setDisplayMode]
   );
 
   // context menus close on any outside press (their surfaces portal to <body>,
@@ -1840,6 +1995,8 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
       // Paste can target a non-Element node (the document) when nothing is
       // focused; call closest() optionally so the listener cannot throw.
       if (target?.closest?.('input, textarea, [contenteditable]:not([contenteditable="false"]), [role="dialog"]')) return;
+      const files = Array.from(event.clipboardData?.files || []);
+      if (files.length) { event.preventDefault(); void receiveFiles(files, folderId); return; }
       const text = event.clipboardData?.getData('text/plain');
       if (!text) return;
       event.preventDefault();
@@ -1848,7 +2005,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('paste', onPaste);
     return () => { window.removeEventListener('keydown', onKeyDown); window.removeEventListener('paste', onPaste); };
-  }, [backgroundMenu.open, clipboard, copyToClipboard, dialogOpen, itemMenu.open, pasteClipboardTo, folderId, selectAll, selectedThings, selection, locationPicker, archiveOnly]);
+  }, [backgroundMenu.open, clipboard, copyToClipboard, dialogOpen, itemMenu.open, pasteClipboardTo, receiveFiles, folderId, selectAll, selectedThings, selection, locationPicker, archiveOnly]);
 
   // ------------------------------------------------------------------ render
 
@@ -1965,10 +2122,18 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
       targetError={hydrationStatus.identity === pinIdentity ? pins.state(path).ids.filter(id => !hydrated[id]).map(id => hydrationStatus.failures[id]).find(Boolean) : undefined}
       retryTargets={() => { failedHydration.current.ids.clear(); setHydrationStatus(previous => ({ ...previous, failures: {} })); setHydrationRetry(value => value + 1); void pins.reload(path).catch(() => {}); }} devices={target === null ? allVisibleDevices : []} handlers={handlersForFolder(target)}
       devicePresentation={devicePresentation} displayMode={displayMode} list={compact || view === 'list'} compact={compact} reordering={reorderingPinPath === pinPathKey(path)}
-      onReorderingChange={value => setReorderingPinPath(value ? pinPathKey(path) : null)} schemaRenderFor={schemaRenderFor} />;
+      onReorderingChange={value => setReorderingPinPath(value ? pinPathKey(path) : null)} schemaRenderFor={schemaRenderFor}
+      leading={target === folderId && !compact && addCardInPins ? addCard : null} />;
   };
-	const searchResultCount = (searchResults || []).length + allVisibleDevices.length;
+	const searchResultCount = (allBuilderKinds ? unpinnedDisplayItems.length : (searchResults || []).length) + allVisibleDevices.length;
   const deviceContextMenu = (
+    <>
+      <DeleteConfirmDialog
+        onClose={() => setDeviceToDelete(null)}
+        onConfirm={confirmDeviceDelete}
+        deviceName={pendingDeviceDelete?.name}
+        things={[]}
+      />
 		<ThingContextMenu
 			{...deviceMenu.menuProps}
 			meta={menuDeviceId ? { path: deviceStore.devices.find((device) => device.deviceId === menuDeviceId)?.summary?.name || 'Device', type: 'Device' } : undefined}
@@ -1976,6 +2141,9 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
 			onAction={({ action }) => {
         if (action.command === 'reorder-pins') setReorderingPinPath(currentPinKey);
         if ((action.command === 'pin' || action.command === 'unpin') && menuDeviceId) void pins.mutate(currentPinPath, { operation: action.command, thingId: menuDeviceId }).catch(() => {});
+        if (action.command === 'delete' && menuDevice && user?.id && devicesEnabled) {
+          setDeviceToDelete({ id: menuDevice.id, name: menuDevice.name || 'Device', ownerId: user.id });
+        }
         if (action.command === 'inspect-device' && menuDeviceId) openDeviceQuickView(menuDeviceId);
         if (action.command === 'show-device-folder' && menuDeviceId && user?.id && dataPlane) {
           void openDeviceCloudFolder({ deviceId: menuDeviceId, ownerId: user.id, dataPlane, requests: api.v1.deviceFolders,
@@ -1983,6 +2151,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
         }
       }}
 		/>
+    </>
   );
 	if (deviceView === 'sync' && deviceParam) return (
     <Flex justify="center" background="var(--tt-surface, #fafafb)" minHeight="100vh" paddingTop="calc(var(--thingtime-safe-area-top, 0px) + var(--tt-nav-clearance, 54px) + 24px)" paddingBottom={16} paddingX={{ base: 4, md: 6 }} width="100%">
@@ -2037,12 +2206,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
             </MenuList></Portal>
           </Menu>
   );
-  const createMenu = archiveOnly ? null : (
-          <Menu placement="bottom-end">
-            <MenuButton as={Button} bg="var(--tt-accent, hotpink)" color="var(--tt-accent-contrast, #ffffff)" leftIcon={<Plus size={14} />} size="sm" _hover={{ opacity: 0.9 }}>
-              New
-            </MenuButton>
-            <Portal>
+  const createMenuItems = (
               <MenuList fontSize="13px" zIndex={10250}>
                 {builderMode && !folderId ? <MenuItem onClick={() => setBuilderAppDialog('new')}>New app</MenuItem> : null}
                 {!locationPicker ? <MenuItem onClick={() => void createBuilderPage(folderId)}>New page</MenuItem> : null}
@@ -2050,6 +2214,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
                 {builderMode ? <MenuItem as={RouterLink} to="/actions">New action</MenuItem> : null}
                 {!locationPicker && !builderMode && <MenuItem as={RouterLink} to="/things?lidar=1">LiDAR scan</MenuItem>}
                 {(!builderMode || folderId) && <MenuItem onClick={() => openNewFolder(folderId)}>📁 New folder</MenuItem>}
+                {!locationPicker && <MenuItem onClick={pickFiles}>📎 Attachments, files and folders</MenuItem>}
               {!locationPicker && !builderMode && <MenuItem as={RouterLink} to="/feed">
                   📝 New post
                 </MenuItem>}
@@ -2057,9 +2222,42 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
                   💎 New data thing
                 </MenuItem>}
               </MenuList>
-            </Portal>
+  );
+  const createMenu = archiveOnly ? null : (
+          <Menu placement="bottom-end">
+            <MenuButton as={Button} bg="var(--tt-accent, hotpink)" color="var(--tt-accent-contrast, #ffffff)" leftIcon={<Plus size={14} />} size="sm" _hover={{ opacity: 0.9 }}>
+              New
+            </MenuButton>
+            <Portal>{createMenuItems}</Portal>
           </Menu>
   );
+  // The first card in every view (grid, list, columns, search results and
+  // Archived): the Thingtime mark in the theme's primary colour, opening the
+  // same New menu without reaching for the header. New Things land in the
+  // current folder (the library root in search and Archived).
+  const addCardRow = view === 'list' || (view === 'columns' && !searchMode);
+  const addCard = locationPicker || !user?.id || user.temporary ? null : (
+          <Menu placement="bottom-start" isLazy>
+            <MenuButton as={Box} role="button" tabIndex={0} aria-label="New: add a page, folder, attachment or other Thing" data-testid="things-add-card"
+              cursor="pointer" borderRadius="var(--tt-radius-sm, 8px)" background="var(--tt-surface-alt, rgba(0,0,0,0.03))" minHeight={addCardRow ? '48px' : '150px'} width="100%"
+              transition="background 120ms ease" _hover={{ background: 'var(--tt-surface-hover, rgba(0,0,0,0.06))' }}
+              _focusVisible={{ outline: '2px solid var(--tt-accent, hotpink)', outlineOffset: '2px' }}>
+              <Flex alignItems="center" justifyContent="center" direction={addCardRow ? 'row' : 'column'} gap={addCardRow ? 3 : 2} height="100%" minHeight="inherit" paddingX={3}>
+                <svg viewBox="0 0 3 3" width={addCardRow ? 20 : 44} height={addCardRow ? 20 : 44} aria-hidden="true" style={{ shapeRendering: 'crispEdges', flexShrink: 0 }}>
+                  {NAV_LOGO_SQUARES.map(square => <rect key={square.id} x={square.x} y={square.y} width={1} height={1} fill={NAV_LOGO_THEME_FILL} />)}
+                </svg>
+                <Text fontSize="13px" fontWeight={600} color="var(--tt-text, inherit)">New</Text>
+              </Flex>
+            </MenuButton>
+            <Portal>{createMenuItems}</Portal>
+          </Menu>
+  );
+  // Pinned Things render above the list, so the card moves into the pinned
+  // section whenever it shows anything; otherwise it leads the list itself.
+  const mainPinPath = pathForFolder(folderId);
+  const addCardInPins = (view !== 'columns' || searchMode) && !!mainPinPath
+    && visiblePinIds(pins, mainPinPath, pinnedCandidatesFor(folderId), folderId === null ? allVisibleDevices : []).length > 0;
+  const listAddCard = addCardInPins ? null : addCard;
   const searchBox = (
         <Box borderRadius="var(--tt-radius-sm, 8px)" height="40px" overflow="hidden" padding="2px" position="relative" width="100%">
           <Rainbow instant opacity={0.6} position="absolute" repeats={2} thickness={10} />
@@ -2137,7 +2335,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
               type="button"
               {...crumbDropProps(null)}
             >
-              {builderMode ? 'All apps' : '🏠 All things'}
+              {builderMode ? 'Builder' : '🏠 All things'}
             </Box>
             {breadcrumbs.map((crumb, index) => (
               <React.Fragment key={crumb.id}>
@@ -2158,7 +2356,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
   );
   const showFolderTree = !archiveOnly && !isMobile && !searchMode && view !== 'columns' && (!builderMode || kindFilter === 'apps' || !!folderId);
   const folderTree = (
-							<FolderTree handlers={itemHandlers} currentFolderId={folderId} dnd={treeDnd} ensureLoaded={ensureLoaded} itemsFor={itemsFor} onPick={navigateToFolder} onNewFolder={builderMode ? undefined : openNewFolder} rootLabel={builderMode ? 'All apps' : undefined} />
+							<FolderTree handlers={itemHandlers} currentFolderId={folderId} dnd={treeDnd} ensureLoaded={ensureLoaded} itemsFor={itemsFor} onPick={navigateToFolder} onNewFolder={builderMode ? undefined : openNewFolder} rootLabel={builderMode ? 'Builder' : undefined} />
   );
   const thingsContent = (
     <>
@@ -2180,12 +2378,12 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
                     />
                   </Box>
 									) : null}
-									{groupedSections.map((section) => (
+									{groupedSections.map((section, sectionIndex) => (
 										<Box key={section.key} marginBottom={4}>
 											<Text {...monoLabel} marginBottom={2}>
 												{section.icon} {section.label} · {section.items.length}
 											</Text>
-											<ThingsGridView displayMode={displayMode} handlers={itemHandlers} items={section.items} schemaRenderFor={schemaRenderFor} />
+											<ThingsGridView displayMode={displayMode} handlers={itemHandlers} items={section.items} schemaRenderFor={schemaRenderFor} leading={sectionIndex === 0 ? listAddCard : null} />
 										</Box>
 									))}
 								</>
@@ -2194,6 +2392,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
 									{...devicePresentation}
                   displayMode={displayMode}
                   handlers={itemHandlers}
+                  leading={listAddCard}
                   items={displayItems}
                   schemaRenderFor={schemaRenderFor}
                 />
@@ -2218,7 +2417,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
 											/>
 										</Box>
 									) : null}
-									{groupedSections.map((section) => (
+									{groupedSections.map((section, sectionIndex) => (
                   <Box key={section.key} marginBottom={4}>
                     <Text {...monoLabel} marginBottom={2}>
                       {section.icon} {section.label} · {section.items.length}
@@ -2228,6 +2427,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
                       displayMode={displayMode}
                       handlers={itemHandlers}
                       items={section.items}
+                      leading={sectionIndex === 0 ? listAddCard : null}
                       onToggleAll={selectAll}
                       schemaRenderFor={schemaRenderFor}
                     />
@@ -2238,6 +2438,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
                 <ThingsListView
 									{...devicePresentation}
                   allSelected={allSelected}
+                  leading={listAddCard}
                   displayMode={displayMode}
                   handlers={itemHandlers}
                   items={displayItems}
@@ -2257,6 +2458,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
                 pinnedForFolder={target => renderPinned(target, true)}
                 hasPinnedForFolder={target => pinnedCandidatesFor(target).length > 0}
                 onOpenFolderAt={(_depth, id) => navigateToFolder(id)}
+                leading={addCard}
                 path={columnsPath}
                 schemaRenderFor={schemaRenderFor}
               />
@@ -2266,6 +2468,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
 								{...devicePresentation}
                 displayMode={displayMode}
                 handlers={itemHandlers}
+                leading={listAddCard}
                 items={displayItems}
                 schemaRenderFor={schemaRenderFor}
               />
@@ -2291,7 +2494,17 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
 
       {/* dialogs */}
       {!!exportIds.length && transferAccount.current === user?.id && <ThingExportDialog key={user?.id || 'anonymous'} ids={exportIds} onClose={() => setExportIds([])} />}
-      {importOpen && user?.id && transferAccount.current === user.id && <ThingImportDialog key={user.id} ownerId={user.id} initialBundle={importBundle} folderId={importDestination} onClose={() => { setImportOpen(false); setImportBundle(null); }} onImported={(destination) => {
+      {user?.id && !archiveOnly && !locationPicker && <ThingFilePickers filesRef={filesInput} folderRef={folderInput} onFiles={(files) => {
+        // Pickers add to an open upload; otherwise classify like a paste.
+        if (upload) setUpload({ ...upload, files: [...upload.files, ...files] }); else void receiveFiles(files, folderId);
+      }} />}
+      {pasteOpen && user?.id && <ThingPasteDialog destination={folderId ? folderMeta[folderId]?.name || 'this folder' : 'All things'} onClose={() => setPasteOpen(false)} onContent={receiveContent}
+        onPickFiles={() => { setPasteOpen(false); pickFiles(); }} onPickFolder={() => { setPasteOpen(false); pickFolder(); }} />}
+      {upload && user?.id && transferAccount.current === user.id && <ThingUploadDialog key={user.id} ownerId={user.id} folderId={upload.folderId} files={upload.files}
+        destination={upload.folderId ? folderMeta[upload.folderId]?.name || 'this folder' : 'All things'}
+        onClose={() => setUpload(null)} onSaved={() => refreshAfterMutation([upload.folderId])} onAddFiles={pickFiles} onAddFolder={pickFolder} />}
+      {pastedText && <ThingPastedTextDialog text={pastedText.text} reason={pastedText.reason} onClose={() => setPastedText(null)} onSave={savePastedText} />}
+      {importOpen && user?.id && transferAccount.current === user.id && <ThingImportDialog key={user.id} ownerId={user.id} initialBundle={importBundle} initialBundles={importBundles} folderId={importDestination} onClose={() => { setImportOpen(false); setImportBundle(null); setImportBundles(null); }} onImported={(destination) => {
         refreshAfterMutation([destination]);
         lopu({ title: 'Things imported', description: 'Your new private copies are ready.', status: 'success' });
       }} />}
@@ -2308,7 +2521,9 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
         treeProps={{ itemsFor, ensureLoaded, disabledIds: moveDisabledIds }}
       />
       <ShareDialog onApply={shareApplied} onClose={() => setShareThings([])} things={shareThings} />
-      <DeleteConfirmDialog onClose={() => setDeleteThings([])} onConfirm={deleteConfirmed} things={deleteThings} />
+      <DeleteConfirmDialog onClose={() => setDeleteThings([])} onConfirm={deleteConfirmed} things={deleteThings}
+        description={deleteThings.some(thing => thing.thingtime[0] === 'file') ? 'Synced files move to Trash. Other selected Things are deleted.' : undefined}
+      />
       <PreviewModal
         onAction={(thing, action) => {
           closePreview();
@@ -2399,7 +2614,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
           {user?.id && <>
             {!archiveOnly && <>
               <Button {...pillProps(false)} onClick={() => { setImportBundle(null); setImportDestination(folderId); setImportOpen(true); }}>Import…</Button>
-              <Button {...pillProps(false)} onClick={pasteClipboard}>Paste</Button>
+              <Button {...pillProps(false)} onClick={() => setPasteOpen(true)}>Paste</Button>
             </>}
             {!!selection.size && <Button {...pillProps(false)} onClick={() => setExportIds([...selection])}>Download…</Button>}
             {folderId && folderArchive ? (
@@ -2432,9 +2647,9 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
             {groupMenu}
           </ToolbarGroup>
           <ToolbarGroup label="kind" wrap>
-            {(builderMode ? BUILDER_KIND_FILTERS.filter(entry => folderId ? entry.id !== 'apps' : entry.id !== 'all') : THINGS_KIND_FILTERS).map((entry) => (
-              <Button key={entry.id} {...pillProps(kindFilter === entry.id)} onClick={() => setKindFilter(entry.id)}>
-                {entry.icon} {builderMode && folderId && entry.id !== 'all' ? entry.label.replace(/^All /, '') : entry.label}
+            {(builderMode ? BUILDER_KIND_FILTERS.filter(entry => !folderId || entry.id !== 'apps') : THINGS_KIND_FILTERS).map((entry) => (
+              <Button key={entry.id} aria-pressed={kindFilter === entry.id} {...pillProps(kindFilter === entry.id)} onClick={() => setKindFilter(entry.id)}>
+                {entry.icon} {entry.label}
               </Button>
             ))}
           </ToolbarGroup>
@@ -2513,7 +2728,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
             </Box>
           )}
 
-          <Box flex={1} minHeight="45vh" minWidth={0} onContextMenu={onBackgroundContextMenu}>
+          <Box flex={1} minHeight="45vh" minWidth={0} onContextMenu={onBackgroundContextMenu} {...(archiveOnly ? {} : backgroundPressProps(false))}>
             {!builderMode && !locationPicker && !archiveOnly && !folderId && !searchMode && kindFilter === 'all' && user && !user.temporary && user.accountKind !== 'service' && (
               <Button as={RouterLink} to="/things?mail=1" leftIcon={<FolderOpen size={18} />} variant="outline" justifyContent="start" mb={4}>
                 Mail
@@ -2622,7 +2837,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
     <>
       <React.Suspense fallback={renderLayout(false)}>
         {/* Right-clicking the page's own empty space opens its background menu. */}
-        <Box display="contents" onContextMenu={(event: React.MouseEvent) => { if ((event.target as Element | null)?.closest?.('[data-user-things-background]')) onBackgroundContextMenu(event); }}>
+        <Box display="contents" {...(archiveOnly ? {} : backgroundPressProps(true))} onContextMenu={(event: React.MouseEvent) => { if ((event.target as Element | null)?.closest?.('[data-user-things-background]')) onBackgroundContextMenu(event); }}>
           <ShellPageHost
             page="things"
             scope={{ things: thingsScope }}
@@ -2640,7 +2855,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
             handlers={{
               'things.archive.toggle': () => { if (!libraryArchivePending && (archiveReady || archiveOnly)) changeArchiveView(); },
               'things.import': () => { if (!user?.id || archiveOnly) return; setImportBundle(null); setImportDestination(folderId); setImportOpen(true); },
-              'things.paste': () => { if (user?.id && !archiveOnly) pasteClipboard(); },
+              'things.paste': () => { if (user?.id && !archiveOnly) setPasteOpen(true); },
               'things.download': () => { if (selection.size) setExportIds([...selection]); },
               'things.download.folder': () => { if (folderId && folderArchive) void archive.download(folderId, 'folder'); },
               'things.view': ({ input }) => { if (input.view === 'grid' || input.view === 'list' || (input.view === 'columns' && !archiveOnly)) setView(input.view); },

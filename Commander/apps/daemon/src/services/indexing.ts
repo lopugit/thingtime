@@ -116,9 +116,14 @@ interface ScheduledIndexRun {
   reconcileGeneration?: number;
   /** The queue sequence of the oldest unsaved change behind each changed path. */
   changedSequences?: number[];
-  /** Paths queued when an owed full scan began; queued again if it fails. */
+  /** Newly mounted volumes queued when a full scan began; queued again if it fails. */
   subsumedPaths?: Map<string, number>;
+  /** It timed out after saving progress, which the next attempt continues. */
+  keptProgress?: boolean;
 }
+
+/** Full scans and newly mounted volumes use the main writer; live saves their own. */
+type IndexLane = 'full' | 'live';
 
 // Output page size only: the indexer ranks matching records before returning it.
 const FILESYSTEM_RESULT_PAGE_SIZE = 160;
@@ -157,6 +162,10 @@ export class IndexingService {
   #retiringOverlay = false;
   #retireOverlayRequested = false;
   #writer: FileSystemIndexerClient | undefined;
+  /** Saves live changes, so they never wait for a full scan on #writer. */
+  #liveWriter: FileSystemIndexerClient | undefined;
+  /** The live save in progress on #liveWriter. */
+  #liveRun: ScheduledIndexRun | undefined;
   #available = false;
   #message: string | undefined;
   #running = new Set<IndexScope>();
@@ -270,6 +279,10 @@ export class IndexingService {
     // of interactive search or contend with the canonical SQLite writer.
     this.#metadataReader = new FileSystemIndexerClient({ ...clientOptions, reader: true });
     this.#writer = new FileSystemIndexerClient({
+      ...clientOptions,
+      indexTimeoutMs: COMMANDER_INDEX_TIMEOUT_MS,
+    });
+    this.#liveWriter = new FileSystemIndexerClient({
       ...clientOptions,
       indexTimeoutMs: COMMANDER_INDEX_TIMEOUT_MS,
     });
@@ -500,6 +513,28 @@ export class IndexingService {
       });
   }
 
+  #activateLiveRun(run: ScheduledIndexRun): void {
+    this.#liveRun = run;
+    void this.#perform(run.scope, run.changedPaths, 'live')
+      .then(() => {
+        this.#recordRunOutcome(run, false);
+        run.resolve();
+      })
+      .catch((error) => {
+        this.#message = errorMessage(error);
+        this.#recordRunOutcome(run, true);
+        run.reject(error instanceof Error ? error : new Error(errorMessage(error)));
+      })
+      .finally(() => {
+        if (this.#liveRun === run) this.#liveRun = undefined;
+        if (this.#closed) return;
+        this.#pumpDeltas();
+        this.#flushChanges();
+        void this.#retireOverlay();
+        this.#scheduleCheckpoint();
+      });
+  }
+
   #recordRunOutcome(run: ScheduledIndexRun, failed: boolean): void {
     if (run.changedPaths) {
       if (failed) this.#retryDelta(run.changedPaths, run.changedSequences);
@@ -510,6 +545,8 @@ export class IndexingService {
       return;
     }
     if (!failed) {
+      // The full scan indexed the volumes it took over.
+      for (const changed of run.subsumedPaths?.keys() ?? []) this.#volumeScanPaths.delete(changed);
       if (run.scope === 'all') {
         this.#automaticBackoff.clear();
         if (run.reconcileGeneration === this.#reconcileGeneration) {
@@ -519,13 +556,14 @@ export class IndexingService {
       } else this.#automaticBackoff.delete(run.scope);
       return;
     }
-    const failures = (this.#automaticBackoff.get(run.scope)?.failures ?? 0) + 1;
+    // A full scan that timed out after saving progress continues from it, so
+    // the next attempt waits only the base delay.
+    const failures = run.keptProgress ? 1 : (this.#automaticBackoff.get(run.scope)?.failures ?? 0) + 1;
     const delay = Math.min(AUTOMATIC_RETRY_MAX_MS, AUTOMATIC_RETRY_BASE_MS * 2 ** Math.min(failures - 1, 16));
     this.#automaticBackoff.set(run.scope, { failures, retryAtMs: Date.now() + delay });
     // An owed full scan stays owed: it is retried once its backoff elapses.
     if (run.scope === 'all' && !this.#reconciled) this.#pendingFullDelta = true;
-    // The changes it took over are still unsaved. Save them one by one in the
-    // meantime: a full scan that cannot finish must not cost them their save.
+    // The volumes it took over are still unindexed: index each on its own.
     if (run.subsumedPaths?.size) this.#enqueueDeltaPaths(run.subsumedPaths);
   }
 
@@ -663,14 +701,21 @@ export class IndexingService {
     const pending = this.#pendingRun;
     this.#pendingRun = undefined;
     pending?.reject(new Error('Filesystem indexing service closed'));
-    await Promise.allSettled([this.#reader?.close(), this.#writer?.close(), this.#metadataReader?.close()]);
+    await Promise.allSettled([
+      this.#reader?.close(),
+      this.#writer?.close(),
+      this.#liveWriter?.close(),
+      this.#metadataReader?.close(),
+    ]);
     this.#reader = undefined;
     this.#writer = undefined;
+    this.#liveWriter = undefined;
     this.#available = false;
   }
 
-  async #perform(scope: IndexScope, changedPaths?: string[]): Promise<void> {
-    this.#beginProgress(scope);
+  async #perform(scope: IndexScope, changedPaths?: string[], lane: IndexLane = 'full'): Promise<void> {
+    // Progress describes the full lane; live saves are too brief to show.
+    if (lane === 'full') this.#beginProgress(scope);
     if (this.#legacySnapshot && this.#reader) await this.#reader.readPolicy(this.#legacyReadConfiguration());
     if (scope === 'commands') {
       this.reindexCommands();
@@ -696,8 +741,9 @@ export class IndexingService {
             )
           ).filter((changed): changed is string => changed !== undefined)
         : undefined;
-      if (!applicationChanges || applicationChanges.length) await this.#indexApplications(applicationChanges);
-      if (this.#settings.enabled) await this.#indexFilesystem(['file', 'directory'], changedPaths);
+      if (!applicationChanges || applicationChanges.length)
+        await this.#indexApplications(applicationChanges, lane);
+      if (this.#settings.enabled) await this.#indexFilesystem(['file', 'directory'], changedPaths, lane);
       return;
     }
     if (scope === 'applications') {
@@ -708,35 +754,42 @@ export class IndexingService {
     await this.#indexFilesystem([scope === 'files' ? 'file' : 'directory']);
   }
 
-  async #indexApplications(changedPaths?: string[]): Promise<void> {
+  async #indexApplications(changedPaths?: string[], lane: IndexLane = 'full'): Promise<void> {
     if (!this.#writer || !this.#reader) {
       if (this.#platform === 'macos') throw new Error(this.#message);
       await this.#refreshFallbackApplications();
       return;
     }
     const roots = await indexRoots(this.#platform, this.#applicationRoots);
-    const report = await this.#writeIndex({
-      sources: roots.map((root) => ({
-        id: `applications:${root}`,
-        root,
-        kinds: ['application'],
-        respectGitIgnore: this.#settings.respectGitIgnore,
-        includeHidden: this.#settings.includeHidden,
-        followSymlinks: false,
-      })),
-      customIgnores: this.#settings.customIgnores,
-      maxEntries: this.#settings.maxEntries,
-      resourceLimits: this.#settings.resourceLimits,
-      pruneSourcePrefixes: ['applications:'],
-      ...(changedPaths ? { changedPaths } : {}),
-    });
+    const report = await this.#writeIndex(
+      {
+        sources: roots.map((root) => ({
+          id: `applications:${root}`,
+          root,
+          kinds: ['application'],
+          respectGitIgnore: this.#settings.respectGitIgnore,
+          includeHidden: this.#settings.includeHidden,
+          followSymlinks: false,
+        })),
+        customIgnores: this.#settings.customIgnores,
+        maxEntries: this.#settings.maxEntries,
+        resourceLimits: this.#settings.resourceLimits,
+        pruneSourcePrefixes: ['applications:'],
+        ...(changedPaths ? { changedPaths } : {}),
+      },
+      lane,
+    );
     if (!changedPaths) this.#lastApplicationsReconciledAtMs = report.completedAtMs;
     this.#available = true;
     this.#message = undefined;
     this.#publishApplications(await this.#queryApplications());
   }
 
-  async #indexFilesystem(kinds: IndexKind[], changedPaths?: string[]): Promise<void> {
+  async #indexFilesystem(
+    kinds: IndexKind[],
+    changedPaths?: string[],
+    lane: IndexLane = 'full',
+  ): Promise<void> {
     if (!this.#writer) throw new Error('The bundled Rust filesystem indexer is unavailable');
     const roots = await indexRoots(this.#platform, this.#settings.roots);
     this.#effectiveFilesystemRoots = roots;
@@ -758,7 +811,7 @@ export class IndexingService {
       ...(changedPaths ? { changedPaths } : {}),
     };
     const contentAtStart = indexContentKey(this.#settings);
-    await this.#writeIndex(configuration);
+    await this.#writeIndex(configuration, lane);
     if (!changedPaths && contentAtStart === indexContentKey(this.#settings)) {
       // The replacement is now bound to these settings, so normal indexed
       // queries and cached unique counters can take over atomically.
@@ -771,18 +824,27 @@ export class IndexingService {
     this.#message = undefined;
   }
 
-  async #writeIndex(configuration: IndexConfiguration): Promise<IndexReport> {
-    const writer = this.#writer;
+  async #writeIndex(configuration: IndexConfiguration, lane: IndexLane): Promise<IndexReport> {
+    // Saving live changes and full scans have separate writers and timeouts.
+    // A newly mounted volume is indexed whole, so a full scan's timeout applies.
+    const live = lane === 'live';
+    const writer = live ? this.#liveWriter : this.#writer;
     if (!writer) throw new Error('The bundled Rust filesystem indexer is unavailable');
-    // Saving live changes and full scans have separate timeouts. A newly
-    // mounted volume is indexed whole, so a full scan's timeout applies.
-    const live = Boolean(configuration.changedPaths?.length) && !this.#activeRun?.volumeScan;
     const timeoutMs =
       (live ? this.#live().timeoutMs : this.#settings.customTimeoutMs) ??
       indexTimeoutMs(configuration.resourceLimits?.maxCpuPercent, configuration.maxEntries == null);
+    // A full scan reports progress only once it is saved.
+    let progressed = false;
     try {
-      const report = await writer.index(configuration, timeoutMs, (progress) =>
-        this.#recordProgress(progress),
+      const report = await writer.index(
+        configuration,
+        timeoutMs,
+        live
+          ? undefined
+          : (progress) => {
+              progressed = true;
+              this.#recordProgress(progress);
+            },
       );
       this.#lastRunResources = report.resources;
       this.#recentTimings = [
@@ -798,6 +860,8 @@ export class IndexingService {
       return report;
     } catch (error) {
       if (!errorMessage(error).includes('timed out')) throw error;
+      if (progressed && configuration.maxEntries == null && this.#activeRun)
+        this.#activeRun.keptProgress = true;
       const scope = this.#progress?.scope ?? 'all';
       const message = live
         ? `Saving live changes timed out after ${formatTimeout(timeoutMs)}. Increase the live update timeout if these changes need longer.`
@@ -814,15 +878,20 @@ export class IndexingService {
         ...this.#timeoutAttempts,
       ].slice(0, INDEXING_TIMEOUT_ATTEMPT_LIMIT);
       this.#message = message;
-      if (this.#writer === writer) {
-        this.#writer = undefined;
+      // The timed-out writer is stopped; a full scan resumes from its saved
+      // progress on the next attempt.
+      if ((live ? this.#liveWriter : this.#writer) === writer) {
+        if (live) this.#liveWriter = undefined;
+        else this.#writer = undefined;
         await writer.close();
         if (this.#binaryPath) {
-          this.#writer = new FileSystemIndexerClient({
+          const replacement = new FileSystemIndexerClient({
             binaryPath: this.#binaryPath,
             databasePath: this.#databasePath,
             indexTimeoutMs: COMMANDER_INDEX_TIMEOUT_MS,
           });
+          if (live) this.#liveWriter = replacement;
+          else this.#writer = replacement;
         }
       }
       if (this.#platform === 'macos') {
@@ -1392,6 +1461,7 @@ export class IndexingService {
   #quiescent(): boolean {
     return (
       !this.#activeRun &&
+      !this.#liveRun &&
       !this.#pendingRun &&
       !this.#pendingDeltaPaths.size &&
       !this.#deltaRetryPaths.size &&
@@ -1432,9 +1502,8 @@ export class IndexingService {
     };
     for (const [changed, sequence] of this.#pendingDeltaPaths) consider(changed, sequence);
     for (const [changed, sequence] of this.#deltaRetryPaths) consider(changed, sequence);
-    const run = this.#activeRun;
-    run?.changedPaths?.forEach((changed, index) => consider(changed, run.changedSequences?.[index] ?? 0));
-    if (run?.subsumedPaths) for (const [changed, sequence] of run.subsumedPaths) consider(changed, sequence);
+    for (const run of [this.#activeRun, this.#liveRun])
+      run?.changedPaths?.forEach((changed, index) => consider(changed, run.changedSequences?.[index] ?? 0));
     return oldest;
   }
 
@@ -1638,39 +1707,51 @@ export class IndexingService {
   }
 
   #pumpDeltas(): void {
-    if (this.#closed || this.#activeRun) return;
+    if (this.#closed) return;
+    // Live saves have a writer of their own, so they never wait for a full
+    // scan however long it runs. Processing page only: subsequent runs drain
+    // every queued path. Bundle changes get a page of their own first, so a
+    // slow subtree in the same burst can neither delay nor fail an install.
+    if (!this.#liveRun) {
+      const ordinary = [...this.#pendingDeltaPaths.keys()].filter(
+        (changed) => !this.#volumeScanPaths.has(changed),
+      );
+      const bundles = ordinary.filter(isApplicationBundleChange);
+      const page = (bundles.length ? bundles : ordinary).slice(0, 256);
+      if (page.length) this.#activateLiveRun(this.#takeDeltaRun(page));
+    }
+    if (this.#activeRun) return;
     if (this.#pendingFullDelta && this.#scheduledAllowed('all')) {
-      // A complete reconciliation subsumes every queued path. The run keeps
-      // them so a failed or timed-out scan can still save them one by one.
+      // A complete reconciliation covers every newly mounted volume. It keeps
+      // them so a failed or timed-out scan can still index each one.
       this.#pendingFullDelta = false;
       const run = this.#createRun('all');
-      run.subsumedPaths = new Map(this.#pendingDeltaPaths);
-      this.#pendingDeltaPaths.clear();
+      run.subsumedPaths = new Map(
+        [...this.#pendingDeltaPaths].filter(([changed]) => this.#volumeScanPaths.has(changed)),
+      );
+      for (const changed of run.subsumedPaths.keys()) this.#pendingDeltaPaths.delete(changed);
       void run.promise.catch(() => undefined);
       this.#activateRun(run);
       return;
     }
-    if (!this.#pendingDeltaPaths.size) return;
-    // Processing page only: subsequent runs drain every queued path. Bundle
-    // changes get a page of their own first, so a slow subtree in the same
-    // burst can neither delay nor fail an install's commit. A newly mounted
-    // volume is indexed whole, one volume per run, after ordinary changes.
-    const queued = [...this.#pendingDeltaPaths.keys()];
-    const bundles = queued.filter(isApplicationBundleChange);
-    const ordinary = queued.filter((changed) => !this.#volumeScanPaths.has(changed));
+    // A newly mounted volume is indexed whole, one volume per run.
+    const volume = [...this.#pendingDeltaPaths.keys()].find((changed) => this.#volumeScanPaths.has(changed));
+    if (volume === undefined) return;
+    const run = this.#takeDeltaRun([volume]);
+    run.volumeScan = true;
+    this.#activateRun(run);
+  }
+
+  /** A run saving `paths`, taken off the queue with the age of their changes. */
+  #takeDeltaRun(paths: string[]): ScheduledIndexRun {
     const run = this.#createRun('all');
-    if (bundles.length) run.changedPaths = bundles.slice(0, 256);
-    else if (ordinary.length) run.changedPaths = ordinary.slice(0, 256);
-    else {
-      run.changedPaths = queued.slice(0, 1);
-      run.volumeScan = true;
-    }
-    run.changedSequences = run.changedPaths.map(
+    run.changedPaths = paths;
+    run.changedSequences = paths.map(
       (changed) => this.#pendingDeltaPaths.get(changed) ?? this.#deltaSequence,
     );
-    for (const changed of run.changedPaths) this.#pendingDeltaPaths.delete(changed);
+    for (const changed of paths) this.#pendingDeltaPaths.delete(changed);
     void run.promise.catch(() => undefined);
-    this.#activateRun(run);
+    return run;
   }
 
   async #retireOverlay(): Promise<void> {
@@ -1683,6 +1764,7 @@ export class IndexingService {
     if (
       this.#closed ||
       this.#activeRun ||
+      this.#liveRun ||
       this.#takingChanges ||
       this.#changesPending ||
       this.#overlayJobs ||

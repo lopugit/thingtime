@@ -1438,6 +1438,16 @@ For local desktop smoke testing:
 pnpm --dir electron dev
 ```
 
+Only a clean build of freshly fetched `origin/main`, or a notarized main
+release, replaces the stable `~/Applications/Thingtime.app`; `install:local`
+refuses anything else and names its branch and commit. Install any other build
+(a branch, PR prerelease or local build) beside it with
+`corepack pnpm@10.12.1 --dir electron run install:local --separate`, or with
+**Install as separate app** in Settings → Desktop or Thingtime Recovery. Each
+separate app has its own name, bundle identifier, data, ports and no system-wide
+helpers. See [Stable app: main only](electron/README.md#stable-app-main-only)
+and [Separate apps](electron/README.md#separate-apps).
+
 The local Electron shell reads `remix/.env`, `remix/.env.local`, and
 `remix/.env.auto` before starting Nitro. Keep real MongoDB, auth, Vercel, and AI
 tokens in ignored env files or the launch environment only; commit placeholder
@@ -7481,6 +7491,11 @@ For a second Vercel project with no configured environment variables, use the
 [parallel deployment setup](docs/environment-api-gateway.md#parallel-hobby-frontend-with-database-backed-enrollment).
 The protected GitHub publisher builds for an enrolled test alias. Its API calls
 use the project's Vercel workload identity and the existing preview authority.
+Thingtime uses Hobby to test whether the `main` build runs on the free plan.
+The independent publisher uses a Hobby-owned production gateway and its
+dedicated test alias. The Pro project serves `thingtime.com` and its
+production aliases. See the linked runbook for owner bootstrap, enablement
+and rollback. Forks must use their own project, account and alias bindings.
 
 ## Event-driven due work and the scheduler Worker
 

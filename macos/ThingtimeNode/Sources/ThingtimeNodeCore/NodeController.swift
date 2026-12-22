@@ -232,6 +232,9 @@ public actor ThingtimeNodeController {
                 }
                 return .success(id: request.id, result: result)
             }
+            if request.method == "device-things.save" {
+                return await saveDeviceThings(request)
+            }
             if Self.readMethods.contains(request.method) {
                 return try await executeRead(request)
             }
@@ -950,6 +953,43 @@ public actor ThingtimeNodeController {
             method: "action.execute",
             parameters: try JSONValue.from(envelope)
         )
+    }
+
+    /// Forwards a save of device-stored Things for the selected paired account.
+    /// The server is idempotent, so this is not journaled; replies carry no paths.
+    private func saveDeviceThings(_ request: NodeRequest) async -> NodeResponse {
+        guard let client = controlPlaneClient as? ThingtimeAPIClient,
+              let parameters = request.parameters.objectValue,
+              Set(parameters.keys) == ["deviceId", "ownerId", "body"],
+              let deviceID = parameters["deviceId"]?.stringValue,
+              let ownerID = parameters["ownerId"]?.stringValue,
+              let body = parameters["body"], body.objectValue != nil else {
+            return .failure(id: request.id, code: "invalid_request", message: "Saving device Things needs a paired deviceId, ownerId and body.")
+        }
+        do {
+            try await client.verifyFileSyncIdentity(ownerID: ownerID, deviceID: deviceID)
+            return .success(id: request.id, result: try await client.saveDeviceThings(body, deviceID: deviceID))
+        } catch ThingtimeAPIClientError.rejected(let status) {
+            return .failure(id: request.id, code: "device_things_\(status)", message: Self.deviceThingsMessage(status: status))
+        } catch ThingtimeAPIClientError.incompatibleCapabilities {
+            return .failure(id: request.id, code: "update_required", message: "This Thingtime server cannot save device Things yet.")
+        } catch ThingtimeAPIClientError.notPaired {
+            return .failure(id: request.id, code: "not_paired", message: "Pair this Mac with the selected account first.")
+        } catch {
+            return .failure(id: request.id, code: "device_things_failed", message: "Thingtime could not save these device Things. Try again.")
+        }
+    }
+
+    static func deviceThingsMessage(status: Int) -> String {
+        switch status {
+        case 401: return "Pair this Mac with the selected account first."
+        case 403: return "This Mac's records are saved by another paired device. Disconnect it first."
+        case 404: return "One of these device Things belongs to another account."
+        case 409: return "A device Thing changed while saving. Try again."
+        case 413: return "Too many device Things in one save. Try again."
+        case 429: return "Saving is moving too quickly. Try again shortly."
+        default: return "Thingtime could not save these device Things. Try again."
+        }
     }
 
     private func failureResponse(requestID: String, error: Error) -> NodeResponse {
