@@ -1,7 +1,7 @@
 import { withFoundPostBrowser } from '~/api/utils/things/foundPostRequest';
-import { json } from '~/api/http';
+import { json, redirect } from '~/api/http';
 import { getCurrentUser } from '~/api/utils/auth/getCurrentUser';
-import { attachmentArchiveManifest, planAttachmentArchive, streamAttachmentArchive } from '~/api/utils/attachments/attachmentArchive';
+import { archiveDirectEntry, attachmentArchiveManifest, planAttachmentArchive, streamAttachmentArchive } from '~/api/utils/attachments/attachmentArchive';
 import { ARCHIVE_ID_PATTERN, ARCHIVE_WALL_CLOCK_MS } from '~/api/utils/attachments/attachmentArchiveCore';
 import { attachmentContentDisposition } from '~/api/utils/attachments/attachmentPresentation';
 import { withAttachmentPrivateResponse } from '~/api/utils/attachments/attachmentResponses';
@@ -11,7 +11,8 @@ import { viewerOf, withFriendIds, withLinkKeys } from '~/api/utils/things/things
 // GET /api/v1/attachments/archive?id=<thing>[&manifest=1][&key=][&sharedRoot=]
 //
 // One ZIP of every stored file the caller may already read on a post, comment,
-// page, folder or single media Thing. The URL is a plain share link: opening
+// page, folder or single media Thing; exactly one stored file (and no linked
+// media) downloads as that file itself rather than a one-file ZIP. The URL is a plain share link: opening
 // it in a browser, wget or curl downloads the archive directly, and the same
 // audience rules as the Thing itself decide who gets bytes. manifest=1 answers
 // with JSON (file list, count, bytes) so clients can show what a download holds.
@@ -68,6 +69,25 @@ export const createAttachmentArchiveLoader = (overrides: Partial<ArchiveDependen
 			const plan = await dependencies.plan(viewer, id, { sharedRoot, presign: !probe, deadlineAt, ...(user?.isAdmin ? { isAdmin: true } : {}) });
 			if (plan.ok === false) return json({ ok: false, error: plan.error }, { status: plan.status });
 			if (manifestOnly) return json(dependencies.manifest(plan, { revealSkipped: !!user && (user.id === plan.ownerId || user.isAdmin === true) }));
+			// One stored file and nothing linked: the link downloads that file itself.
+			// Same 302 to the attachment-disposition signed URL the content endpoint
+			// gives, after the same per-file authorization the ZIP would have used.
+			const direct = archiveDirectEntry(plan);
+			if (direct) {
+				if (request.method === 'HEAD')
+					return new Response(null, {
+						status: 200,
+						headers: {
+							'Content-Type': direct.contentType || 'application/octet-stream',
+							'Content-Disposition': attachmentContentDisposition(direct.name, false),
+							'Cache-Control': 'private, no-store, max-age=0',
+							'X-Content-Type-Options': 'nosniff',
+							'X-Thingtime-Archive-Files': '1',
+							'X-Thingtime-Archive-Bytes': String(plan.totalBytes)
+						}
+					});
+				return redirect(direct.url, { status: 302, headers: { 'Cache-Control': 'private, no-store, max-age=0', 'X-Content-Type-Options': 'nosniff' } });
+			}
 			const headers = {
 				'Content-Type': 'application/zip',
 				'Content-Disposition': attachmentContentDisposition(plan.fileName, false),

@@ -71,6 +71,24 @@
       within about a second, before and without any full reconciliation finishing, and disappear within about a second
       of moving it to the Trash. Also create a bundle where no native event can be relied on (for example with the
       daemon just restarted) and confirm the next one-minute sweep adds it.
+- [ ] Record history (20 December 2026): with the installed app, create, edit and delete a disposable file under an
+      indexed root. `sqlite3 -readonly <index> "select event, size, indexed_at_ms from record_history where path = '<file>'"`
+      must list `added`, `changed` and `removed` in order while the file has left search. A rescan with nothing changed
+      adds no rows.
+- [ ] Ignore presets (20 December 2026): tick Linux system files in Settings → Search → Custom ignore list; its rules
+      appear below and save, and unticking removes only them. After upgrading an install with the default list, macOS
+      system files is ticked; untick it, restart Commander and confirm it stays unticked. Search for a file under
+      `/private/var` before and after the next full scan: it must leave search, and
+      `sqlite3 -readonly <index> "select count(*) from ignore_policy"` must list each root.
+- [ ] File history in Thingtime (20 December 2026): with this Commander installed, the Thingtime Mac app's History page
+      must list the disposable file's Removed, Changed and Added rows newest first under "Files on this Mac". An older
+      Commander that cannot page newest first must be reported as needing an update, not as an empty history.
+- [ ] Resumable full scans (20 December 2026): with the installed app and its normal full-scan timeout, start Index
+      Everything and watch `~/Library/Application Support/Commander/filesystem-index.sqlite3.scan/`: after a timeout its
+      `stage` row count must keep growing across attempts (`sqlite3 -readonly <scan db> "select count(*) from stage"`)
+      and the folder must disappear once a scan completes. While the scan runs, create a disposable file under an indexed
+      root: it must be searchable within seconds. Delete it before the scan finishes and confirm the finished scan does
+      not bring it back.
 - [ ] Live updates without polling (regression, 12 December 2026): with the installed app, confirm Search Settings →
       Live updates reads "Following the macOS change journal". Quit Commander, create a disposable file under an
       indexed root, relaunch, and confirm it is searchable within seconds with no full scan pending and no full-scan

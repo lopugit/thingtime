@@ -38,6 +38,8 @@ import { BuilderEditing, ComponentDialog, NativeControlsEnabled } from './Native
 import { defaultsFromArgs, sanitizeArgSpecs, resolveTemplate, resolveLetScope, templateScope } from '../ComponentsLibrary/componentTemplate';
 import { type TtActionConfirmHandler, type TtActionUnownedHandler } from '../Actions/useTtActionClicks';
 import { LiveTemplate, useThingSource } from './liveComponent';
+import { showsSharedCopyPrompt } from './sourceFailure';
+import { SharedSourceCopyPrompt } from './SharedSourceCopyPrompt';
 import { htmlToNode } from './htmlToNode';
 import { EditorHistory } from '../Editor/editorHistory';
 import { RICH_HTML_SX } from './richHtmlStyles';
@@ -764,6 +766,17 @@ const ComponentBlockView = ({
 		[specs, valuesKey]
 	);
 	const source = useBlockSource({ ...block, source: block.source ?? crystal?.source }, argValues, interactive, held);
+	const runtime = useWebpageRuntime();
+	// A template that mentions the state draws its own message for it.
+	const templateHandlesState = React.useMemo(() => JSON.stringify(crystal?.render ?? null).includes('not-installed'), [crystal?.render]);
+	const copyPrompt = showsSharedCopyPrompt({
+		state: source.scope.state,
+		sharedPage: !!runtime.sharedRun,
+		canCopy: !!runtime.install,
+		pageId: runtime.pageId,
+		editing: !!chrome,
+		templateHandlesState
+	});
 	const resolved = React.useMemo(() => {
 		if (!crystal?.render) return null;
 		// Builder modes mark each template element with its path, so it can be
@@ -842,6 +855,7 @@ const ComponentBlockView = ({
 			confirm={confirm}
 			onDoubleClickCapture={handleDoubleClick}
 		>
+			{copyPrompt ? <SharedSourceCopyPrompt /> : null}
 			{argEdit ? (
 				<Box
 					className="ttArgEditPopover"

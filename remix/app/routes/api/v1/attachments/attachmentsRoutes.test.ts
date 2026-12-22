@@ -574,10 +574,13 @@ test('archive requests carry the exact viewer context into the planner and strea
 		kind: 'post' as const,
 		name: 'Beach day',
 		fileName: 'Beach day.zip',
-		entries: [{ id: 'att-1', path: 'a.png', name: 'a.png', size: 3, contentType: 'image/png', url: 'https://bucket.test/a' }],
+		entries: [
+			{ id: 'att-1', path: 'a.png', name: 'a.png', size: 3, contentType: 'image/png', url: 'https://bucket.test/a' },
+			{ id: 'att-2', path: 'b.png', name: 'b.png', size: 3, contentType: 'image/png', url: 'https://bucket.test/b' }
+		],
 		links: [],
 		skipped: 0,
-		totalBytes: 3
+		totalBytes: 6
 	};
 	const rateKeys: string[] = [];
 	let streamOptions: any;
@@ -608,7 +611,7 @@ test('archive requests carry the exact viewer context into the planner and strea
 	assert.equal(response.headers.get('Content-Type'), 'application/zip');
 	assert.match(response.headers.get('Content-Disposition')!, /^attachment; filename="Beach day\.zip"/);
 	assert.match(response.headers.get('Cache-Control')!, /no-store/);
-	assert.equal(response.headers.get('X-Thingtime-Archive-Files'), '1');
+	assert.equal(response.headers.get('X-Thingtime-Archive-Files'), '2');
 	assert.equal(await response.text(), 'PK');
 	assert.equal(observed.id, 'post-1');
 	assert.equal(observed.viewer.id, 'user-1');
@@ -647,6 +650,45 @@ test('archive requests carry the exact viewer context into the planner and strea
 	});
 	await stranger({ request: new Request('https://thingtime.example/api/v1/attachments/archive?id=post-1&manifest=1') });
 	assert.deepEqual(manifestOptions, { revealSkipped: false });
+});
+
+// A post with one stored file shares a link to that file, not a one-file ZIP:
+// GET redirects to the same signed attachment URL the content endpoint gives,
+// HEAD names the file, and nothing streams.
+test('archive requests for exactly one stored file redirect to that file instead of a ZIP', async () => {
+	const { createAttachmentArchiveLoader } = await import('./archive/_archive');
+	const single = {
+		ok: true as const, id: 'post-1', ownerId: 'user-1', kind: 'post' as const, name: 'Invoice', fileName: 'Invoice.zip',
+		entries: [{ id: 'att-1', path: 'VHR (2).pdf', name: 'VHR (2).pdf', size: 312407, contentType: 'application/pdf', url: 'https://bucket.test/signed-pdf' }],
+		links: [], skipped: 0, totalBytes: 312407
+	};
+	const route = createAttachmentArchiveLoader({
+		getUser: async () => user,
+		enforceLimit: allowed as any,
+		enrichViewer: async (viewer) => viewer,
+		plan: async (_viewer, _id, options) => ({ ...single, entries: single.entries.map((entry) => ({ ...entry, url: options?.presign ? entry.url : '' })) }),
+		stream: () => { throw new Error('a single file must not be zipped'); }
+	});
+	const response = await route({ request: new Request('https://thingtime.example/api/v1/attachments/archive?id=post-1') });
+	assert.equal(response.status, 302);
+	assert.equal(response.headers.get('Location'), 'https://bucket.test/signed-pdf');
+	assert.match(response.headers.get('Cache-Control')!, /no-store/);
+	const head = await route({ request: new Request('https://thingtime.example/api/v1/attachments/archive?id=post-1', { method: 'HEAD' }) });
+	assert.equal(head.status, 200);
+	assert.equal(head.headers.get('Content-Type'), 'application/pdf');
+	assert.match(head.headers.get('Content-Disposition')!, /^attachment; filename="VHR \(2\)\.pdf"/);
+	assert.equal(head.headers.get('Location'), null);
+	// one file plus linked media is still a ZIP, so links.txt can travel with it
+	const withLink = createAttachmentArchiveLoader({
+		getUser: async () => user,
+		enforceLimit: allowed as any,
+		enrichViewer: async (viewer) => viewer,
+		plan: async () => ({ ...single, links: [{ name: 'cover.png', url: 'https://cdn.test/cover.png', from: '' }] }),
+		stream: () => new Response('PK').body!
+	});
+	const zipped = await withLink({ request: new Request('https://thingtime.example/api/v1/attachments/archive?id=post-1') });
+	assert.equal(zipped.status, 200);
+	assert.equal(zipped.headers.get('Content-Type'), 'application/zip');
 });
 
 test('archive requests refuse malformed ids and roots before authenticating, and surface planner failures as JSON', async () => {

@@ -372,6 +372,26 @@ describe('Commander settings deep links', () => {
       }),
     );
 
+    const linux = screen.getByRole('checkbox', { name: 'Linux system files' });
+    expect(linux).not.toBeChecked();
+    fireEvent.click(linux);
+    expect(linux).toBeChecked();
+    expect(screen.getByDisplayValue('/proc/**')).toBeVisible();
+    expect(commander.saveSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        indexing: expect.objectContaining({
+          customIgnores: expect.arrayContaining([
+            { kind: 'glob', pattern: '**/build/**' },
+            { kind: 'glob', pattern: '/proc/**' },
+          ]),
+        }),
+      }),
+    );
+    fireEvent.click(linux);
+    expect(linux).not.toBeChecked();
+    expect(screen.queryByDisplayValue('/proc/**')).toBeNull();
+    expect(screen.getByDisplayValue('**/build/**')).toBeVisible();
+
     const threads = screen.getByRole('spinbutton', { name: 'Scanner threads' });
     fireEvent.change(threads, { target: { value: '3' } });
     fireEvent.blur(threads);
