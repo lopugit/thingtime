@@ -43,7 +43,8 @@ and height for full-width posts.
   designs**, per browser, on by default. On one card: ⋯ → **Show standard
   card** / **Show the design**, for every viewer, until a reload.
 - **Linked designs** share one read per viewer and Component
-  (`Thingtime/renderComponentCache.ts`), with no re-read on window focus.
+  (`Thingtime/renderComponentCache.ts`). When the window gets focus again,
+  each design is read once more for all of its cards.
 - **Docs**. `/docs/builder/post-designs`, the agent docs, the API notes,
   the posts and API feature maps, `TESTING.md` "Post designs".
 
@@ -85,7 +86,8 @@ and height for full-width posts.
   checked with tests that render to a string, not in a browser.
 - A design can hide its own `text` or `media` anchor. Only the author row,
   the ⋯ menu and the actions are protected.
-- A linked design is read once until the viewer changes or the page reloads,
-  so an edit to it, or a removed share, shows after a reload.
+- A linked design is read again when the window gets focus, the viewer
+  changes or the page reloads. Until then an edit to it, or a removed share,
+  does not show.
 - A design can load remote images over https, so an author can learn that a
   post was viewed, as attached Component Things already allow.

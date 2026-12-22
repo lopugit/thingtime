@@ -199,7 +199,7 @@ test('a bare frame hides its title row only while it has no focus and no open me
 	assert.deepEqual(hidden![1], { clipPath: 'inset(50%)', pointerEvents: 'none' });
 });
 
-test('linked designs share one read per viewer, and a failed read is asked again', async () => {
+test('linked designs share one read per viewer and per refresh, and a failed read is not kept', async () => {
 	let calls = 0;
 	const load = async () => ({ component: { read: ++calls }, executionHeld: false });
 	const [first, second] = await Promise.all([readRenderComponent('ada', 'design', load), readRenderComponent('ada', 'design', load)]);
@@ -215,4 +215,13 @@ test('linked designs share one read per viewer, and a failed read is asked again
 	assert.equal(loadedRenderComponent('bob', 'refused'), null);
 	await readRenderComponent('bob', 'refused', load);
 	assert.equal(calls, 3);
+	// a focus event reads again once, however many cards hear it
+	const focus = performance.now() + 1000;
+	const again = await Promise.all([readRenderComponent('bob', 'design', load, focus), readRenderComponent('bob', 'design', load, focus)]);
+	assert.equal(again[0], again[1]);
+	assert.equal(calls, 4);
+	assert.equal(loadedRenderComponent('bob', 'design'), again[0]);
+	// a refresh that is refused drops the renderer it had
+	await assert.rejects(readRenderComponent('bob', 'design', () => Promise.reject(new Error('403')), focus + 1000));
+	assert.equal(loadedRenderComponent('bob', 'design'), null);
 });

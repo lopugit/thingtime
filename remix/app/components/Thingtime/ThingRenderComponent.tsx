@@ -32,12 +32,25 @@ export function useRenderComponent(thing: unknown) {
     if (!reference) return;
     let disposed = false;
     const settle = (result: LoadedRenderComponent) => { if (!disposed) setLoaded({ ...result, viewer, reference }); };
-    // Shared by every card, so no single card may abort it.
-    readRenderComponent(viewer, reference, async () => {
-      const result = await apiRef.current.v1.things.get({ id: reference }, renderComponentReadOptions({ actor: actor?.id, character: character?.id, plane, origin }, new AbortController().signal));
-      return { component: referencedRenderComponent(result?.thing, reference), executionHeld: result?.thing?.executionHeld === true };
-    }).then(settle, () => settle({ component: null, executionHeld: false }));
-    return () => { disposed = true; };
+    // Shared by every card, so no single card may abort it. A card that comes
+    // back into view reads again, once for all cards (`since`): a revoked or
+    // edited Component must not stay on screen.
+    const read = (since = 0) => {
+      readRenderComponent(viewer, reference, async () => {
+        const result = await apiRef.current.v1.things.get({ id: reference }, renderComponentReadOptions({ actor: actor?.id, character: character?.id, plane, origin }, new AbortController().signal));
+        return { component: referencedRenderComponent(result?.thing, reference), executionHeld: result?.thing?.executionHeld === true };
+      }, since).then(settle, () => settle({ component: null, executionHeld: false }));
+    };
+    read();
+    const focus = (event: Event) => read(event.timeStamp);
+    const visible = (event: Event) => { if (document.visibilityState === 'visible') read(event.timeStamp); };
+    window.addEventListener('focus', focus);
+    document.addEventListener('visibilitychange', visible);
+    return () => {
+      disposed = true;
+      window.removeEventListener('focus', focus);
+      document.removeEventListener('visibilitychange', visible);
+    };
   }, [viewer, reference, plane, actor?.id, character?.id, origin]);
   const current = loaded?.viewer === viewer && loaded.reference === reference ? loaded : loadedRenderComponent(viewer, reference);
   const component = declaration?.kind === 'embedded' ? declaration.component : current?.component;
