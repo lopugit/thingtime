@@ -1,4 +1,4 @@
-import type { ThingTransfer, TransferThing } from './format';
+import { TransferFormatError, type ThingTransfer, type TransferThing } from './format';
 
 export const isTransferRecording = (thing: Pick<TransferThing, 'thingtime'>) =>
   thing.thingtime.length === 1 && thing.thingtime[0] === 'attachment';
@@ -12,7 +12,7 @@ export const recordingTransferFile = (thing: TransferThing, manifest: ThingTrans
     manifest.files.filter(entry => entry.targetId === thing.id).length !== 1 ||
     manifest.links?.some(entry => entry.targetId === thing.id) ||
     manifest.things.some(entry => entry.folderId === thing.id || entry.targetId === thing.id)) {
-    throw new Error('A recording transfer requires exactly one stored file, without child Things, gallery links or extra fields');
+    throw new TransferFormatError('A recording transfer requires exactly one stored file, without child Things, gallery links or extra fields');
   }
   return file;
 };

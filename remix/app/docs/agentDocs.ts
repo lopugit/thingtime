@@ -38,6 +38,7 @@ export const llmsText = (origin: string): string =>
 		'',
 		`- [API reference (Markdown, every endpoint)](${origin}/api/docs): methods, auth, request/response examples and curl for each endpoint`,
 		`- Per-endpoint JSON docs: ${origin}/api/v1/<endpoint>-docs, e.g. ${origin}/api/v1/things-docs`,
+		`- Link-only agents: every endpoint also answers GET ${origin}/api/v1/<endpoint>-get?payload=<URL-encoded JSON>. Ask a user for a token with ${origin}/api/v1/user-request-token-docs. Upload a file with ${origin}/api/v1/files/upload-get?payload={"token":"…","requestId":"<new id per file>","filename":"notes.md","text":"…"} (data for base64; part and parts for larger files): ${origin}/api/v1/files/upload-docs`,
 		`- [Capability manifest](${origin}/.well-known/thingtime-capabilities.json): semantic feature versions to negotiate before using a feature`,
 		`- [Human API docs](${origin}/docs/api)`,
 		'',

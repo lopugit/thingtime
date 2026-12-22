@@ -7115,7 +7115,7 @@ already use the same separate build/publish pattern.
 matchers map to that environment (`develop` today), and other product branches
 map to Preview. The default-branch listener also observes requested push runs
 of Web CI and Lopu CodeQL so older branches need not contain the new listener.
-Duplicate ready SHAs are skipped. Deleted, stale and fork PR events never
+Duplicate READY SHAs reuse their artifacts and reconcile aliases/status without recompiling. Deleted, stale and fork PR events never
 authorize a deployment. Use **Actions → Vercel prebuilt deployments → Run
 workflow**, on `main`, to deploy a branch manually; `auto` selects its target.
 Production always requires the current `main` head. Use `preview` explicitly
@@ -7133,7 +7133,13 @@ and the always-skip ignore command as repository safeguards. Existing runtime
 variables, vault selection, regions, domains and production cron definitions
 remain managed by their normal contracts. The publisher copies only regions,
 Fluid settings and production cron definitions from the immutable source
-configuration; it never executes source in its credential-bearing job.
+configuration into the prebuilt output and explicitly pins the deployment region;
+it never executes source in its credential-bearing job. The publisher verifies
+the accepted cron list and region as well as the deployed app.
+
+`staging` was last updated on 23 October 2026. It runs at https://staging.thingtime.com using
+Preview runtime settings. Its history is preserved; the existing `develop`
+custom environment remains on https://dev.thingtime.com.
 
 See [Vercel deployment references](VERCEL_DEPLOYMENTS.md) for the project and
 verification receipts. Standard Actions usage for this public repository is
@@ -7142,7 +7148,8 @@ subject to GitHub's current plan terms; Vercel hosting/runtime charges remain.
 ### Saved Mapbox map applications
 
 A saved Builder app can use the `tt-mapbox` viewport and the origin-scoped
-`api.maps` 1.2.0 operations (including batched complete-address lookups). Save your own Mapbox token in the private Thingtime
+`api.maps` 1.3.0 operations (including batched complete-address lookups and
+constrained route ordering for any number of stops). Save your own Mapbox token in the private Thingtime
 Vault and configure its entry ID (`<owned-vault-entry-id>`) in the saved app.
 The browser map requires a public `pk` token; never put secret tokens in page
 definitions. The map SDK and CSS are staged from the pinned npm package as same-origin app assets; browser

@@ -3,6 +3,7 @@ import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
 import { prepareManagedPlacement, type PlacementRecord } from './managedPlacementCore';
 import { lockFolderDestination } from './folderPlacement';
 import { newThingMutationCapture, recordFolderPlacement } from '../timeline/recordMutation';
+import { PublicError } from '../errors/safeError';
 
 const defaults = {
   collection: getHomeThingsCollection,
@@ -33,21 +34,21 @@ export const moveManagedContent = async (
   expectedUpdatedAt?: string, deps = defaults
 ): Promise<{ id: string; folderId: string | null }> => {
   if (!validId(ownerId) || !validId(id) || (folderId !== null && !validId(folderId))) {
-    throw new Error('Invalid managed-content placement');
+    throw new PublicError('Invalid managed-content placement');
   }
-  if (deps.customEndpoint()) throw new Error('Managed content must be filed in the home Thingtime library');
+  if (deps.customEndpoint()) throw new PublicError('Managed content must be filed in the home Thingtime library');
   const expected = expectedUpdatedAt === undefined ? undefined : new Date(expectedUpdatedAt);
-  if (expected && !Number.isFinite(expected.getTime())) throw new Error('Invalid placement version');
+  if (expected && !Number.isFinite(expected.getTime())) throw new PublicError('Invalid placement version');
   const capture = { ...newThingMutationCapture(ownerId), label: 'Moved Thing' };
 
   return deps.transaction(async session => {
     const things = await deps.collection();
     const source = await things.findOne({ shareId: id, ownerId } as any, { session }) as unknown as PlacementRecord | null;
-    if (!source) throw new Error('Managed content not found');
+    if (!source) throw new PublicError('Managed content not found');
     const now = deps.now();
     prepareManagedPlacement(source, ownerId, null, now);
     if (expected && expected.getTime() !== source.updatedAt.getTime()) {
-      throw new Error('Content changed before the move; refresh and try again');
+      throw new PublicError('Content changed before the move; refresh and try again');
     }
     const folder = await lockFolderDestination(things, ownerId, folderId, session);
     const patch = prepareManagedPlacement(source, ownerId, folder, now);
@@ -55,7 +56,7 @@ export const moveManagedContent = async (
       { shareId: id, ownerId, thingtime: source.thingtime, updatedAt: source.updatedAt } as any,
       { $set: patch }, { session }
     );
-    if (moved.matchedCount !== 1) throw new Error('Content changed before the move');
+    if (moved.matchedCount !== 1) throw new PublicError('Content changed before the move');
     await deps.record(things, source, { ...source, ...patch }, capture, session);
     return { id, folderId: patch.folderId };
   });

@@ -121,9 +121,12 @@ export const ERROR_LOG_THINGTIME = 'error-log';
 export const MONGODB_CONNECTION_SNAPSHOT_THINGTIME = 'mongodb-connection-snapshot';
 export const MONGODB_CONNECTION_SNAPSHOT_ID_PREFIX = 'mongodb-connection-snapshot-';
 export const ERROR_LOG_ID_PREFIX = 'error-log-';
+// Parts of a file sent through POST /api/v1/files/upload, until the last arrives.
+export const FILE_UPLOAD_STAGING_THINGTIME = 'file-upload-staging';
+export const FILE_UPLOAD_STAGING_ID_PREFIX = 'file-upload-staging-';
 // One root expiry policy for disposable control Things; excludes content and
 // invitations whose expiry must perform cleanup/refunds before deletion.
-export const EPHEMERAL_CONTROL_THINGTIMES = ['session-resource-grant', 'migration-diagnostic', ERROR_LOG_THINGTIME, 'device-sync-control', MONGODB_CONNECTION_SNAPSHOT_THINGTIME] as const;
+export const EPHEMERAL_CONTROL_THINGTIMES = ['session-resource-grant', 'migration-diagnostic', ERROR_LOG_THINGTIME, 'device-sync-control', MONGODB_CONNECTION_SNAPSHOT_THINGTIME, FILE_UPLOAD_STAGING_THINGTIME] as const;
 export const MIGRATION_DIAGNOSTIC_THINGTIME = 'migration-diagnostic';
 export const MIGRATION_DIAGNOSTIC_ID_PREFIX = 'migration-diagnostic-';
 
@@ -2357,6 +2360,13 @@ const mongodbConnectionSnapshotSchema: ThingtimeSchema = {
   example: { source: { purpose: 'home', status: 'ready', pools: [] } }
 };
 
+const fileUploadStagingSchema: ThingtimeSchema = {
+  id: FILE_UPLOAD_STAGING_THINGTIME, version: 1, kind: 'crystal', collection: null,
+  title: 'File upload part', summary: 'A temporary part of a file being uploaded in several requests.',
+  detail: 'Owner-bound home control Thing, never readable through any API. One head row per upload holds its filename, part count and running totals; each part row holds its bytes as secure BinData. Rows are removed when the file is saved, or by the shared root TTL 24 hours after the first part. The saved file itself is an ordinary file Thing.',
+  createdVia: 'POST /api/v1/files/upload', fields: [], example: {}
+};
+
 const errorLogSchema: ThingtimeSchema = {
   id: ERROR_LOG_THINGTIME, version: 1, kind: 'crystal', collection: null,
   title: 'Error log', summary: 'A redacted server error, searchable by current admins in /things?logs=1.',
@@ -4350,6 +4360,7 @@ export const PROTECTED_THINGTIME = [
   MIGRATION_DIAGNOSTIC_THINGTIME,
   ERROR_LOG_THINGTIME,
   MONGODB_CONNECTION_SNAPSHOT_THINGTIME,
+  FILE_UPLOAD_STAGING_THINGTIME,
 	'moderationFlag',
   ...CI_CONTROL_THINGTIME,
   ...EXTERNAL_CONNECTION_THINGTIME,
@@ -4705,6 +4716,7 @@ export const thingtimeSchemas: ThingtimeSchema[] = [
   migrationDiagnosticSchema,
   errorLogSchema,
   mongodbConnectionSnapshotSchema,
+  fileUploadStagingSchema,
   // the Lopu model catalog (protected, seeded by api/utils/ai/models.ts)
   aiModelSchema,
   // Lopu credits + usage accounting (protected, api/utils/lopu/accounting.ts)

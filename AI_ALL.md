@@ -75,6 +75,44 @@ For every other chat working on Thingtime:
   destructive action, a credential use, a purchase, a message sent to another
   person and any choice that widens access still wait for the owner.
 
+## Engineering skill packs on Thingtime work
+
+Original request (verbatim, 22 December 2026; "[...]" marks a part left out
+here):
+
+> Four free GitHub repos that make Claude Code or Codex work like a full engineering team: gstack by Garry Tan, pstack from Cursor, Matt Pocock's skills and Andrej Karpathy's LLM Wiki. [...] gstack: https://github.com/garrytan/gstack  pstack: https://github.com/cursor/plugins/tree/main/pstack  Matt Pocock's skills: https://github.com/mattpocock/skills  Can you also please install all these repos and set them up on this computer and get all agents and chats and AI apps on my computer using these? Please, with global and ThinkTime repo. Specific instructions, please.
+
+The packs are installed on the owner's Mac, not in this repository. The
+global `AI_ALL.md` section "Use the engineering skill packs" says what each
+pack is, where it is installed, how to update it and its full limits. Do not
+copy pack code into this repository. If your host does not have a pack,
+continue without it.
+
+| Role | Packs and skills to use |
+| --- | --- |
+| Project manager (`agents/PM/`) | `gstack-digest` premise and alternatives questions to test a feature idea. pstack `reframe` and `principle-attack-the-premise` for a direction question. Matt Pocock's `to-spec` and `to-tickets` to shape work. |
+| Lead Dev, also called Lead Engineer (`agents/lead-dev/`) | Matt Pocock's `code-review` for each pull request, with the `gstack-digest` review checklist. pstack `interrogate` and `blast-radius` for a risky or wide change. |
+| Feature chats and their subagents | Matt Pocock's `diagnosing-bugs`, `tdd`, `codebase-design`, `prototype` and `pr`. pstack `poteto-mode` playbooks for large bugs, performance, refactoring and visual parity. |
+| Any role doing research | Matt Pocock's `research`, saved in `NOTES/`. `llm-wiki` only when the owner asks for a wiki. |
+
+Limits on Thingtime work:
+
+- The packs never override this file, `FUNDAMENTALS.md`, `agents/` or the
+  harness. "Get it done", verification, security, the permissions table and
+  the pull request rules still apply. Answer a skill's interview questions
+  from `FUNDAMENTALS.md` and `DECISIONS.md`, and report the answers as
+  assumptions.
+- Specs and tickets are tasks on the Agent overview board, and plans follow
+  `NOTES/`, `PLAN/` and `TODO/`. Do not create a second tracker, a
+  `GLOSSARY.md` or an ADR folder because a skill expects one.
+- Merge with merge commits after the required checks pass, even where a
+  playbook says to squash or to land past a flaky check. A skill is not the
+  owner's authorization.
+- The model and usage rules in `agents/PM/README.md` win over a pack's model
+  choices and review panels.
+- graphify stays the codebase map. An LLM wiki is an addition, not a
+  replacement. i-have-adhd, caveman and ponytail keep their roles.
+
 ## Private user applications stay in saved Things
 
 User guidance (verbatim):
