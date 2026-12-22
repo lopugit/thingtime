@@ -1,19 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const vm = require('node:vm');
-const path = require('node:path');
-const providerSource = fs.readFileSync(path.join(__dirname, '../lib/password-provider.cjs'), 'utf8');
-// Exercise the real bridge on every CI host with synthetic helpers only. The
-// process stand-in is confined to this module's VM; product platform checks and
-// the host process remain unchanged. This does not exercise macOS AutoFill.
-function loadPasswordProvider(platform = 'darwin', childProcess) {
- const context = {module: {exports: {}}, process: {platform, resourcesPath: '/fixture'}, URL, setTimeout, clearTimeout,
-  require: name => name === 'node:child_process' && childProcess ? childProcess : require(name)};
- vm.runInNewContext(providerSource, context, {filename: 'password-provider.cjs'});
- return context.module.exports;
-}
-const { createPasswordProvider, requirePasswordSender } = loadPasswordProvider();
+const { createPasswordProvider, requirePasswordSender } = require('../lib/password-provider.cjs');
+const { queueDesktopRelaunch } = require('../lib/web-bundle-activation.cjs');
 test('password bridge only accepts the active main frame at the configured HTTPS origin', () => {
  const mainFrame = { url: 'https://thingtime.example/passwords' }, event = { senderFrame: mainFrame, sender: { mainFrame } };
  assert.doesNotThrow(() => requirePasswordSender(event, 'https://thingtime.example'));
@@ -66,11 +54,13 @@ test('native provider uses the running authority and restarts await disconnect',
  assert.match(source,/localRuntime\.configure\(request, \(\) => passwordProvider\.disconnect\(\)\)/);
  assert.match(source,/localRuntime\.snapshot\(\)\.enabled && !isolatedMode\) await passwordProvider\.disconnect\(\)/);
  assert.match(source,/await passwordProvider\.disconnect\(\);\n await settings\.selectEndpoint\(target\.id\)/);
- const restart = source.match(/async function restartDesktopRuntime\(\) \{[\s\S]*?\n\}/)[0];
- const calls=[]; let finish;
- const running=vm.runInNewContext(restart+'; restartDesktopRuntime()', {authorityTransition:{retainUntilRestart(){calls.push('retain');}},mainWindow:{webContents:{stop(){calls.push('stop');}}},passwordProvider:{disconnect(){calls.push('disconnect');return new Promise(resolve=>{finish=resolve;});}},parallelDevMode:false,app:{relaunch(){calls.push('relaunch');},quit(){calls.push('quit');}}});
+ const restart = source.match(/async function restartDesktopRuntime\([^\n]*\) \{[\s\S]*?\n\}/)[0];
+ const relaunch = source.match(/async function relaunchDesktopProcess\(\) \{[\s\S]*?\n\}/)[0];
+ const calls=[], lifecycle=[]; let finish;
+ const running=vm.runInNewContext(relaunch+'\n'+restart+'; restartDesktopRuntime()', {reportBundleLifecycle: stage => lifecycle.push(stage), queueDesktopRelaunch,process:{},authorityTransition:{retainUntilRestart(){calls.push('retain');}},mainWindow:{webContents:{stop(){calls.push('stop');}}},passwordProvider:{disconnect(){calls.push('disconnect');return new Promise(resolve=>{finish=resolve;});}},parallelDevMode:false,app:{relaunch(){calls.push('relaunch');},quit(){calls.push('quit');}}});
  assert.deepEqual(calls,['stop','disconnect']); finish(); await running;
- assert.deepEqual(calls,['stop','disconnect','retain','relaunch','quit']);
+ assert.deepEqual(calls,['stop','disconnect','relaunch','retain','quit']);
+ assert.deepEqual(lifecycle,['password-disconnect-start','password-disconnect-end','quit-request']);
  assert.match(source,/restart-runtime', async \(event\) => \{[^\n]*await restartDesktopRuntime\(\)/);
 });
 

@@ -1,7 +1,8 @@
 import { passwordWebsiteOrigins } from '~/passwords/icons';
 import { passwordAutofillOrigins } from '~/passwords/websites';
 import { openPasswordIcon, sealPasswordIcon } from './icons';
-import { deletePasswordFiles, fileMatch as passwordFileMatch } from './files';
+import { deletePasswordFiles } from './files';
+import { PASSWORD_STORAGE_DOCUMENT_BYTES } from '../../../passwords/capacity';
 import { BSON, ObjectId } from 'mongodb';
 import { createHmac } from 'node:crypto';
 import { ensureIndexes, getHomeThingsCollection, getUsersCollection, withHomeMongoTransaction } from '../mongodb/collections';
@@ -12,11 +13,11 @@ import { PASSWORD_GRANT_KIND, PASSWORD_VAULT_KIND, canEditPasswordItems, stronge
 import { ACL_OWNER, COLLECTION_SCHEMA_VERSIONS } from '~/schemas/registry';
 import { PASSWORD_ENTRY_KIND, passwordPreviewUsername, isPasswordFillEntry, validatePasswordEntry, validPasswordId, type PasswordMetadata } from '~/passwords/model';
 
+export { PASSWORD_STORAGE_DOCUMENT_BYTES } from '../../../passwords/capacity';
+
 export class PasswordManagerError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
-// MongoDB's actual BSON document maximum, not a password-manager product cap.
-export const PASSWORD_STORAGE_DOCUMENT_BYTES = 16 * 1024 * 1024;
 const storageSizeError = () => new PasswordManagerError(413, 'This entry exceeds the database document capacity after encryption. Your source data has not been truncated.');
 const project = (doc: any): PasswordMetadata => ({ id: doc.shareId, title: doc.crystal.title, passwordType: doc.crystal.passwordType, revision: doc.passwordRevision, updatedAt: new Date(doc.updatedAt).toISOString() });
 // api.passwords 1.11 location/role projection: additive, non-secret metadata

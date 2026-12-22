@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { awaitMongoSharedWork, budgetMongoArguments, mongoRequestOptions, mongoTransactionBudget, startMongoSharedWork } from './requestBudget';
+import { assertMongoProviderAllowed } from '../documentStore/nativeHomeSelection';
 import { randomUUID } from 'node:crypto';
 import { requireGatewayDatabaseAccess, registerGatewayDrain, withGatewayWork } from '../deployment/environmentGateway';
 import { INDEX_LIFECYCLE_ID, indexExecutionPolicy, type IndexExecutionOptions, budgetIndexCommands, indexPlanFingerprint, recordIndexPlan, runDurableIndexPlan, invalidateDurableIndexPlan } from './indexLifecycle';
@@ -31,8 +31,10 @@ const MAX_CUSTOM_CLIENTS = 6;
 export const HOME_POOL_MAX_IDLE_MS = 5_000;
 
 const getClientCachedFor = async (uri: string, isHome: boolean) => {
+  assertMongoProviderAllowed();
   await requireGatewayDatabaseAccess();
-  const cached = mongoRuntimeState().clientCache.get(uri);
+  assertMongoProviderAllowed();
+  const cached = clientCache.get(uri);
   if (cached) {
     // LRU touch — Map iteration order is insertion order
     mongoRuntimeState().clientCache.delete(uri);
@@ -94,10 +96,10 @@ const getClientCachedFor = async (uri: string, isHome: boolean) => {
   }
   const customUris = [...mongoRuntimeState().clientCache.keys()].filter((key) => key !== homeUri);
   for (const staleUri of customUris.slice(0, Math.max(0, customUris.length - MAX_CUSTOM_CLIENTS))) {
-    const stale = mongoRuntimeState().clientCache.get(staleUri);
-    mongoRuntimeState().clientCache.delete(staleUri);
-    mongoRuntimeState().customIndexesEnsured.delete(staleUri);
-    stale?.then((client: any) => client.close()).catch(() => {});
+    const stale = clientCache.get(staleUri);
+    clientCache.delete(staleUri);
+    customIndexesEnsured.delete(staleUri);
+    if (stale) void withGatewayWork(async () => { await (await stale).close(); }).catch(() => {});
   }
 
   const client = await entry;
@@ -107,6 +109,7 @@ const getClientCachedFor = async (uri: string, isHome: boolean) => {
 
 // Observability may reuse a home client, but must never create or warm one.
 export const getExistingHomeMongoDb = async () => {
+  assertMongoProviderAllowed();
   let cached: Promise<any> | undefined;
   try { cached = mongoRuntimeState().clientCache.get(getMongoUri()); } catch { return null; }
   if (!cached) return null;
@@ -401,6 +404,7 @@ export const getExistingHomeConnectionSnapshotCollection = async () => {
 // only ever read and written at the CURRENT generation, via the same
 // physicalCollectionName mapping as home.
 export const getThingtimeDb = async () => {
+  assertMongoProviderAllowed();
   if (!isCustomMongoEndpointActive()) return getHomeThingtimeDb();
   const uri = getActiveMongoUri();
   const db = (await getClientCachedFor(uri, false)).db(getActiveMongoDbName());

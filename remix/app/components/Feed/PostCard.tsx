@@ -1,9 +1,11 @@
-import { PostAsSelect } from '~/components/Characters/PostAsSelect';
+import { useWorkspaceUser } from '~/hooks/useWorkspaceUser';
+import { PostAsSelect, usePostAsUser } from '~/components/Characters/PostAsSelect';
+import { useCharacterContentPath } from '~/components/Characters/CharacterScope';
 import { PostLinkedThings } from './PostLinkedThings';
 import { CollectionList } from '~/components/Collections/CollectionList';
 import { createDiscussionCommentPager, mergeDiscussionComments, discussionCommentSearchText } from './discussionCommentPages';
 import { SharedMediaProvider, useSharedThingPath, useSharedAccess } from '~/components/Sharing/SharedMedia';
-import { audienceDescription, audienceOfAcl, sharePathForThing, aclForAudience } from '~/components/Sharing/audienceCore';
+import { thingAudienceDisplay, sharePathForThing, aclForAudience } from '~/components/Sharing/audienceCore';
 import React from 'react';
 import {
   Box,
@@ -37,6 +39,7 @@ import { ArrowLeft, Bookmark, Eye, Flag, Heart, Maximize2, MessageCircle, Plus, 
 
 import { useApi } from '~/hooks/useApi';
 import { useCommentDraft } from '~/hooks/useCommentDraft';
+import { PlainCommentDraftTools } from '~/drafts/PlainCommentDraftTools';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useOutsideTapClose } from '~/hooks/useOutsideTapClose';
 import { FeedShortcutsContext } from '~/hooks/useFeedShortcuts';
@@ -323,8 +326,9 @@ const formatDwell = (ms: number): string => {
 // timestamps work on every major platform.
 const TimestampLink = ({ id, createdAt, fontSize = 'xs', to }: { id: string; createdAt: string; fontSize?: string; to?: string }) => {
   const sharedPath = useSharedThingPath();
+  const contentPath = useCharacterContentPath();
   return (
-  <Link to={sharedPath(to || `/post/${id}`)} title={new Date(createdAt).toLocaleString()}>
+  <Link to={contentPath(sharedPath(to || `/post/${id}`))} title={new Date(createdAt).toLocaleString()}>
     <Text as="span" fontSize={fontSize} color={MUTED} _hover={{ textDecoration: 'underline', color: INK }}>
       {timeAgo(createdAt)}
     </Text>
@@ -787,6 +791,7 @@ const viewerAsAuthor = (user: any): FeedAuthor | null =>
         id: user.id,
         username: user.username,
         displayName: user.displayName ?? null,
+        ...(user.localOnly ? { localOnly: true as const } : {}),
         avatarUrl: user.avatarUrl ?? null,
         avatarPresentation: user.avatarPresentation
       }
@@ -891,7 +896,9 @@ const CommentRow = (props: {
 
   const api = useApi();
   const sharedAccess = useSharedAccess();
-  const user = useCurrentUser();
+  const accountUser = useCurrentUser(), workspace = useWorkspaceUser();
+  const user = workspace?.localOnly === true && comment.author?.localOnly === true && comment.author.id === workspace.id ? workspace : accountUser || (workspace?.offline && !sharedAccess.key && !sharedAccess.sharedRoot ? workspace : null);
+  const interactionUser = user || (workspace?.offline ? workspace : null);
   const lopu = useLopu();
   const { recent, pushRecent, beginRecent, scopeKey } = useRecentReactions();
   const inFlightReactionTokensRef = React.useRef(new Set<string>());
@@ -942,10 +949,10 @@ const CommentRow = (props: {
   const [richReplyOpen, setRichReplyOpen] = React.useState(false);
   const [repliesLoading, setRepliesLoading] = React.useState(false);
   // reply text persists as a per-user draft — leave and pick it up later
-	const [replyAs, setReplyAs] = React.useState<typeof user>(null);
-	React.useEffect(() => setReplyAs(null), [user?.id]);
-	const replyActor = replyAs || user;
-	const { value: replyText, setValue: setReplyText, clear: clearReplyDraft, hydrated: draftHydrated, flush: flushReplyDraft, begin: beginReply, end: endReply } = useCommentDraft(replyActor?.id, comment.id, replyInputOpen);
+	const [replyActor, setReplyAs] = usePostAsUser(user);
+  const replyApi = useApi(undefined, replyActor);
+  const replyDraft = useCommentDraft(replyActor?.id, comment.id, replyInputOpen);
+	const { value: replyText, setValue: setReplyText, clear: clearReplyDraft, hydrated: draftHydrated, flush: flushReplyDraft, begin: beginReply, end: endReply } = replyDraft;
   const pending = isPendingComment(comment);
 
   // ＋ in the quick row opens the full custom picker (same as posts)
@@ -979,7 +986,7 @@ const CommentRow = (props: {
   // optimistic: repaint immediately, reconcile with the server's counts,
   // revert on failure — same principle as post reactions
   const handleReact = async (rawToken: string) => {
-    if (!user) {
+    if (!interactionUser) {
       lopu({ title: 'Log in to react 🗝️', status: 'info', duration: 6000 });
       return;
     }
@@ -1072,10 +1079,11 @@ const CommentRow = (props: {
     try {
       const page = await request.pager.load(cursor => api.v1.things.list({ target: comment.id, thingtime: 'comment', commentProjection: true, cursor, limit: 20, ...sharedAccess }, { signal: request.controller.signal }));
       if (request.controller.signal.aborted || !page) return;
+      if (page.localCacheError) setReplyLoadError(page.localCacheError);
       setReplies(previous => mergeReactionOverlays(started, mergeDiscussionComments(previous || [], page.comments)));
     } catch (failure: any) {
       if (request.controller.signal.aborted) return;
-      if ([401, 403, 404].includes(Number(failure?.status))) { setReplies([]); request.pager.dispose(); }
+      if ([401, 403, 404, 410].includes(Number(failure?.status))) { setReplies([]); request.pager.dispose(); }
       setReplyLoadError(failure instanceof Error ? failure.message : 'Could not load replies.');
     } finally {
       if (!request.controller.signal.aborted) {
@@ -1206,7 +1214,7 @@ const CommentRow = (props: {
 
     try {
       void flushReplyDraft().catch(() => {});
-      const resp = await api.v1.things.comment({ id: comment.id, text, characterId: replyActor?.id });
+      const resp = await replyApi.v1.things.comment({ id: comment.id, text, characterId: replyActor?.id });
       await clearReplyDraft(text);
       freshReplies.swap(pendingReply.id, resp.comment.id);
       setReplies((prev) => {
@@ -1297,7 +1305,7 @@ const CommentRow = (props: {
   const reactControl = (
     <Box ref={reactAnchorRef} position="relative" display="flex" minWidth={0} maxWidth="100%">
       <ReactionControl
-        enabled={!!user && !pending}
+        enabled={!!interactionUser && !pending}
         onQuickTap={() => handleReact('❤️')}
         content={(close) => (
           <QuickReactionRow
@@ -1466,12 +1474,15 @@ const CommentRow = (props: {
             {cursorReplies && repliesOpen && !repliesLoading && !repliesHaveMore && !replies?.length && !replyLoadError && <Text fontSize="xs" color={MUTED}>No replies yet.</Text>}
             {replyInputOpen &&
               (user ? (
-                <Flex flexDirection="column" rowGap={2}>
+                <Flex data-lopu-launcher-clearance flexDirection="column" rowGap={2}>
                   <PostAsSelect user={replyActor} onChange={setReplyAs} />
                   <Flex columnGap={2}>
-                    <Input
+                    <Textarea
                       size="xs"
-                      borderRadius="var(--tt-radius-sm, 8px)"
+                      borderRadius="20px"
+                      minH="32px" maxH="180px" minW={0} resize="vertical"
+                      rows={Math.min(6, Math.max(1, replyText.split('\n').length))}
+                      borderColor="var(--tt-border, #ececef)"
                       color="var(--tt-ink-soft, #4f4f58)"
                       _placeholder={{ color: 'var(--tt-text, #5a5a66)' }}
                       focusBorderColor={MUTED}
@@ -1479,7 +1490,7 @@ const CommentRow = (props: {
                       value={replyText}
                       onChange={(event) => setReplyText(event.target.value)}
                       onKeyDown={(event) => {
-                        if (event.key === 'Enter' && !event.shiftKey) {
+                        if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                           event.preventDefault();
                           submitReply();
                         }
@@ -1505,6 +1516,7 @@ const CommentRow = (props: {
                       onClick={submitReply}
                     />
                   </Flex>
+                  <PlainCommentDraftTools draft={replyDraft} />
                   {richReplyOpen && (
 										<PostComposer parentId={comment.id} onPosted={handleRichReplied as any} onClose={() => setRichReplyOpen(false)} />
                   )}
@@ -1528,6 +1540,7 @@ export const PostCard = React.memo(function PostCard(props: PostCardProps) {
 });
 
 function PostCardImpl(props: PostCardProps) {
+  const contentPath = useCharacterContentPath();
   const { post, onChanged, onEngagement, onCommentAdded, defaultCommentsOpen, mediaThing, gallery, discussionOnly, commentCollection } = props;
   const fullWidth = postSpansFullWidth({ width: post.width, surfaceAllows: props.allowFullWidth && !mediaThing && !discussionOnly, preference: useFullWidthPosts() });
   const fullBleedRef = useFullBleed(fullWidth);
@@ -1549,7 +1562,10 @@ function PostCardImpl(props: PostCardProps) {
         : null;
 
   const api = useApi();
-  const user = useCurrentUser();
+  const accountUser = useCurrentUser(), workspace = useWorkspaceUser();
+  const localOnly = workspace?.localOnly === true && post.author?.localOnly === true && post.author.id === workspace.id;
+  const user = localOnly ? workspace : accountUser || (workspace?.offline && !sharedAccess.key && !sharedAccess.sharedRoot ? workspace : null);
+  const interactionUser = user || (workspace?.offline ? workspace : null);
   const lopu = useLopu();
 
   const expandAllComments = React.useContext(ExpandCommentsContext);
@@ -1584,10 +1600,10 @@ function PostCardImpl(props: PostCardProps) {
   const navDirRef = React.useRef<'push' | 'pop'>('push');
   const focusedComment = focusStack.length ? focusStack[focusStack.length - 1] : null;
   // the comment text persists as a per-user draft — leave and pick it up later
-  const [commentAs, setCommentAs] = React.useState<typeof user>(null);
-  React.useEffect(() => setCommentAs(null), [user?.id]);
-  const commentActor = commentAs || user;
-  const { value: commentText, setValue: setCommentText, clear: clearCommentDraft, flush: flushCommentDraft, begin: beginComment, end: endComment } = useCommentDraft(commentActor?.id, post.id, commentsOpen && commentIntent);
+  const [commentActor, setCommentAs] = usePostAsUser(user);
+  const commentApi = useApi(undefined, commentActor);
+  const commentDraft = useCommentDraft(commentActor?.id, post.id, commentsOpen);
+  const { value: commentText, setValue: setCommentText, clear: clearCommentDraft, flush: flushCommentDraft, begin: beginComment, end: endComment } = commentDraft;
   const [richCommentOpen, setRichCommentOpen] = React.useState(false);
   // one EMPTY reply input at a time across this card's comment tree
   const [openReplyId, setOpenReplyId] = React.useState<string | null>(null);
@@ -1788,24 +1804,8 @@ function PostCardImpl(props: PostCardProps) {
       lopu({ title: err?.error || 'Could not change the flair 😞', status: 'error' });
     }
   };
-  // Optimistic: the card changes width at once and reverts if the save fails.
-  const handleWidth = async (next: 'full' | null) => {
-    const previous = post.width ?? null;
-    onChanged?.(post.id, prev => ({ ...prev, width: next }));
-    try {
-      const resp: any = await api.v1.things.update({ id: post.id, crystal: { width: next } } as any);
-      if (resp?.post) onChanged?.(post.id, prev => ({ ...prev, width: resp.post.width ?? null }));
-    } catch (err: any) {
-      onChanged?.(post.id, prev => ({ ...prev, width: previous }));
-      lopu({ title: err?.error || 'Could not change the width 😞', status: 'error' });
-    }
-  };
-	const effectiveAcl = post.audience?.acl || post.acl;
-	const privateSubspace = post.subspace?.access === 'private';
-	const circle = privateSubspace ? { emoji: '🔒', label: 'Private subspace', hint: 'Subspace membership is required' } : CIRCLE_META[audienceOfAcl(effectiveAcl)];
-	const audienceText = privateSubspace && audienceOfAcl(effectiveAcl) === 'public'
-		? 'private subspace members only'
-		: `${privateSubspace ? 'private subspace · ' : ''}${audienceDescription(effectiveAcl, mediaThing ? 'media' : 'post', !!post.audience && post.audience.sourceId !== post.id)}`;
+	const circle = thingAudienceDisplay(post, mediaThing ? 'media' : 'post');
+	const audienceText = circle.description;
 
   // Every reaction token on the post, most-used first — feeds the merged
   // react button (top emojis + total count).
@@ -1934,7 +1934,7 @@ function PostCardImpl(props: PostCardProps) {
   // we repaint the card immediately, then reconcile with the server's counts
   // and revert on failure — no spinner, no wait (optimistic-rendering rule).
   const handleReact = async (rawToken: string) => {
-    if (!user) {
+    if (!interactionUser) {
       lopu({ title: 'Log in to react 🗝️', status: 'info', duration: 6000 });
       return;
     }
@@ -2163,7 +2163,7 @@ function PostCardImpl(props: PostCardProps) {
 
     try {
       void flushCommentDraft().catch(() => {});
-      const resp = await api.v1.things.comment({ id: post.id, text, characterId: commentActor?.id });
+      const resp = await commentApi.v1.things.comment({ id: post.id, text, characterId: commentActor?.id });
       await clearCommentDraft(text);
       freshComments.swap(pendingComment.id, resp.comment.id);
       onChanged?.(post.id, (prev) => ({
@@ -2276,7 +2276,7 @@ function PostCardImpl(props: PostCardProps) {
   // toggles rather than setting, so response order could invert the state).
   const inFlightSaveRef = React.useRef(false);
   const handleToggleSave = async () => {
-    if (!user) return; // the button is hidden logged-out; belt-and-braces
+    if (!interactionUser) return; // the button is hidden logged-out; belt-and-braces
     if (inFlightSaveRef.current) return;
     inFlightSaveRef.current = true;
 
@@ -2365,12 +2365,12 @@ function PostCardImpl(props: PostCardProps) {
           <AuthorAvatar author={post.author} />
           <Box minWidth={0} flex="1">
             <Flex alignItems="baseline" columnGap={1.5} flexWrap="wrap" whiteSpace="normal">
-              {post.author?.username ? (
+              {post.author ? (
                 // named, and linked only where a link is honest — a third-party
                 // author the provider gave no url for stays plain text rather
                 // than borrowing a native /profile route (authorLinkTarget)
                 (() => {
-                  const link = authorLinkTarget(post.author);
+                  const link = post.author.username ? authorLinkTarget(post.author) : null;
                   const name = (
                     <Text as="span" fontSize="sm" fontWeight={700} color={INK} _hover={link ? { textDecoration: 'underline' } : undefined}>
                       {authorName(post.author)}
@@ -2392,7 +2392,7 @@ function PostCardImpl(props: PostCardProps) {
               )}
               <AuthorFlairChip flair={post.authorFlair} />
               <Text as="span" fontSize="xs" color={MUTED}>
-                {post.author ? `${getUserIdentityDetail(post.author)} · ` : ''}
+                {post.author?.username ? `${getUserIdentityDetail(post.author)} · ` : ''}
               </Text>
 							<TimestampLink id={post.id} createdAt={post.createdAt} to={mediaThing ? permalinkPath : undefined} />
               <Tooltip label={`${circle.label} — ${circle.hint}`} fontSize="xs" borderRadius="8px" hasArrow>
@@ -2406,7 +2406,7 @@ function PostCardImpl(props: PostCardProps) {
             </Flex>
           </Box>
           <PostThingMenu post={post} mediaThing={mediaThing} isOwner={isOwner} canModerate={canModerate}
-            canReport={canReport} guestReport={guestReport} flairs={modFlairs} openHref={permalinkPath}
+            canReport={canReport} guestReport={guestReport} flairs={modFlairs} openHref={contentPath(permalinkPath)}
             archive={archiveTarget}
             onOpen={() => { if (isOwner || canModerate) void loadFlairs(); }}
             handlers={{
@@ -2626,7 +2626,7 @@ function PostCardImpl(props: PostCardProps) {
           />
           {showVotes && <UpdownControl votes={post.votes} hideUnknownScore={!!commentCollection} onVote={handleUpdown} enabled={!!user} accent={post.subspace?.accent} />}
 
-          {user ? (
+          {interactionUser ? (
             <Box ref={reactAnchorRef} position="relative" display="flex" minWidth={0} maxWidth="100%">
               {/* tap, touch-and-hold, or hover: quick reactions + a ＋ that
               opens the full picker */}
@@ -2666,18 +2666,20 @@ function PostCardImpl(props: PostCardProps) {
           )}
 
           {/* repost: instant repost OR quote (caption + circle) */}
-			{!mediaThing && !discussionOnly && (user ? (
+			{!mediaThing && !discussionOnly && !localOnly && (user ? (
             <Box position="relative" display="flex">
-              <Menu placement="top" autoSelect={false}>
+              <Menu placement="top" strategy="fixed" autoSelect={false}>
 									<MenuButton as={ActionIcon} icon={<Repeat2 size={18} strokeWidth={2.2} />} count={post.shareCount} label="Repost" />
-                <MenuList minWidth="170px" borderRadius={RADIUS_MD} zIndex={10}>
-                  <MenuItem fontSize="sm" onClick={handleRepost}>
-                    Repost 🔁
-                  </MenuItem>
-                  <MenuItem fontSize="sm" onClick={() => setQuoteOpen(true)}>
-                    Quote post ✏️
-                  </MenuItem>
-                </MenuList>
+                <Portal>
+                  <MenuList minWidth="170px" borderRadius={RADIUS_MD} zIndex={10}>
+                    <MenuItem fontSize="sm" onClick={handleRepost}>
+                      Repost 🔁
+                    </MenuItem>
+                    <MenuItem fontSize="sm" onClick={() => setQuoteOpen(true)}>
+                      Quote post ✏️
+                    </MenuItem>
+                  </MenuList>
+                </Portal>
               </Menu>
 
               {/* the quote composer, anchored above the repost button */}
@@ -2685,56 +2687,58 @@ function PostCardImpl(props: PostCardProps) {
                 <PopoverAnchor>
                   <Box position="absolute" left={0} bottom="100%" width="1px" height="1px" pointerEvents="none" />
                 </PopoverAnchor>
-                <PopoverContent
-                  ref={quoteContentRef as any}
-                  width="260px"
-                  border="none"
-                  borderRadius={RADIUS_MD}
-                  boxShadow="var(--tt-shadow-panel, 0px 18px 60px rgba(0, 0, 0, 0.22))"
-                  zIndex={10}
-                >
-                  <Flex flexDirection="column" rowGap={2} padding={3}>
-											<Text fontFamily="mono" fontSize="10px" fontWeight={600} letterSpacing="0.08em" textTransform="uppercase" color={MUTED}>
-                      Quote this post ✏️
-                    </Text>
-                    <Textarea
-                      size="sm"
-                      rows={2}
-                      resize="none"
-                      borderRadius="var(--tt-radius-sm, 8px)"
-                      placeholder="Add your thoughts…"
-                      value={quoteText}
-                      onChange={(event) => setQuoteText(event.target.value)}
-                    />
-                    <Select
-                      size="sm"
-                      borderRadius="var(--tt-radius-sm, 8px)"
-                      value={quoteVisibility}
-                      onChange={(event) => setQuoteVisibility(event.target.value as PostVisibility)}
-                    >
-                      {(Object.keys(CIRCLE_META) as PostVisibility[]).map((key) => (
-                        <option key={key} value={key}>
-                          {CIRCLE_META[key].emoji} {CIRCLE_META[key].label}
-                        </option>
-                      ))}
-                    </Select>
-                    <Button
-                      size="sm"
-                      color="white"
-                      fontFamily="heading"
-                      fontWeight={600}
-                      background={RAINBOW}
-                      backgroundSize="calc(100px + 200%)"
-                      sx={{ animation: 'var(--tt-rainbow-anim, moving-rainbow 5s linear infinite)' }}
-                      _hover={{ opacity: 0.9 }}
-                      borderRadius={RADIUS_MD}
-                      isLoading={sharing}
-                      onClick={handleQuote}
-                    >
-                      Quote ✨
-                    </Button>
-                  </Flex>
-                </PopoverContent>
+                <Portal>
+                  <PopoverContent
+                    ref={quoteContentRef as any}
+                    width="260px"
+                    border={BORDER}
+                    borderRadius={RADIUS_MD}
+                    boxShadow="var(--tt-shadow-panel, 0px 18px 60px rgba(0, 0, 0, 0.22))"
+                    zIndex={10}
+                  >
+                    <Flex flexDirection="column" rowGap={2} padding={3}>
+                      <Text fontFamily="mono" fontSize="10px" fontWeight={600} letterSpacing="0.08em" textTransform="uppercase" color={MUTED}>
+                        Quote this post ✏️
+                      </Text>
+                      <Textarea
+                        size="sm"
+                        rows={2}
+                        resize="none"
+                        borderRadius="var(--tt-radius-sm, 9px)"
+                        placeholder="Add your thoughts…"
+                        value={quoteText}
+                        onChange={(event) => setQuoteText(event.target.value)}
+                      />
+                      <Select
+                        size="sm"
+                        borderRadius="var(--tt-radius-sm, 9px)"
+                        value={quoteVisibility}
+                        onChange={(event) => setQuoteVisibility(event.target.value as PostVisibility)}
+                      >
+                        {(Object.keys(CIRCLE_META) as PostVisibility[]).map((key) => (
+                          <option key={key} value={key}>
+                            {CIRCLE_META[key].emoji} {CIRCLE_META[key].label}
+                          </option>
+                        ))}
+                      </Select>
+                      <Button
+                        size="sm"
+                        color="white"
+                        fontFamily="heading"
+                        fontWeight={600}
+                        background={RAINBOW}
+                        backgroundSize="calc(100px + 200%)"
+                        sx={{ animation: 'var(--tt-rainbow-anim, moving-rainbow 5s linear infinite)' }}
+                        _hover={{ opacity: 0.9 }}
+                        borderRadius={RADIUS_MD}
+                        isLoading={sharing}
+                        onClick={handleQuote}
+                      >
+                        Quote ✨
+                      </Button>
+                    </Flex>
+                  </PopoverContent>
+                </Portal>
               </Popover>
             </Box>
           ) : (
@@ -2747,11 +2751,11 @@ function PostCardImpl(props: PostCardProps) {
 			))}
 
           {/* outward share: native sheet / copy link */}
-          <ActionIcon icon={<Share size={18} strokeWidth={2.2} />} label="Share" onClick={handleShareLink} />
+          {!localOnly && <ActionIcon icon={<Share size={18} strokeWidth={2.2} />} label="Share" onClick={handleShareLink} />}
 
           {/* bookmark: save to the viewer's private library (/saved) —
           filled/accent when saved, hidden logged-out (nothing to save into) */}
-          {user && (
+          {interactionUser && (
             <ActionIcon
               icon={<Bookmark size={18} strokeWidth={2.2} fill={post.viewerSaved ? 'currentColor' : 'none'} />}
               label={post.viewerSaved ? 'Remove from Saved' : 'Save to library'}
@@ -2918,12 +2922,15 @@ function PostCardImpl(props: PostCardProps) {
             )}
 
             {user ? (
-              <Flex flexDirection="column" rowGap={2}>
+              <Flex data-lopu-launcher-clearance flexDirection="column" rowGap={2}>
                 <PostAsSelect user={commentActor} onChange={setCommentAs} />
                 <Flex columnGap={2}>
-                  <Input
+                  <Textarea
                     size="sm"
-                    borderRadius="var(--tt-radius-sm, 8px)"
+                    borderRadius="20px"
+                      minH="32px" maxH="180px" minW={0} resize="vertical"
+                      rows={Math.min(6, Math.max(1, commentText.split('\n').length))}
+                    borderColor="var(--tt-border, #ececef)"
                     color="var(--tt-ink-soft, #4f4f58)"
                     _placeholder={{ color: 'var(--tt-text, #5a5a66)' }}
                     focusBorderColor={MUTED}
@@ -2932,7 +2939,7 @@ function PostCardImpl(props: PostCardProps) {
                     onFocus={beginCommenting}
                     onChange={(event) => setCommentText(event.target.value)}
                     onKeyDown={(event) => {
-                      if (event.key === 'Enter' && !event.shiftKey) {
+                      if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                         event.preventDefault();
                         submitComment();
                       }
@@ -2961,6 +2968,7 @@ function PostCardImpl(props: PostCardProps) {
                     onClick={submitComment}
                   />
                 </Flex>
+                <PlainCommentDraftTools draft={commentDraft} />
                 {richCommentOpen && (
                   <PostComposer parentId={post.id} onPosted={handleRichCommented as any} onClose={() => setRichCommentOpen(false)} />
                 )}

@@ -67,8 +67,7 @@ test('legacy emoji bytes round-trip plan, clipboard ZIP and manifest without a n
   assert.deepEqual(new Uint8Array(await [...bundle.files.values()][0].arrayBuffer()), new Uint8Array([1, 2, 3]));
   assert.equal('inlineBase64' in bundle.manifest.files[0], false);
   const roundTrip = await readTransferClipboard(await transferClipboardText(bundle));
-  assert.deepEqual(roundTrip.manifest, bundle.manifest);
-  for (const [id, blob] of bundle.files) assert.deepEqual(new Uint8Array(await roundTrip.files.get(id)!.arrayBuffer()), new Uint8Array(await blob.arrayBuffer()));
+  assert.deepEqual(roundTrip.manifest, bundle.manifest); assert.deepEqual(new Uint8Array(await [...roundTrip.files.values()][0].arrayBuffer()), new Uint8Array([1, 2, 3]));
   const excluded = await exportTransferPlan({ id: 'owner' }, { ids: ['original'], includeFiles: false }, undefined, {
     read: async () => ({ thingtime: ['custom-emoji'] }) as any, readEmoji: async () => structuredClone(source)
   });

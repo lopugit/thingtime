@@ -15,9 +15,7 @@ import { canOfferRecordingHandoff } from '../Lopu/recordingThingHandoff';
 import { archiveNounForKinds, buildArchiveMenuSection } from '../Attachments/attachmentArchiveActions';
 import { buildThingEntityMenu } from '../Thingtime/ContextMenu/thingEntityMenu';
 import { builderThingMenuSections } from '../Thingtime/ContextMenu/builderThingMenu';
-import { deviceSyncedFilesHref } from '../Devices/deviceSyncNavigation';
-import { deviceSyncPageHref, deviceThingsPageHref } from '../Devices/deviceNavigation';
-import { thingBrowseHref } from './thingsLocation';
+import { thingBrowseHref, thingInspectHref } from './thingsLocation';
 import { thingStorageHref } from './thingStorageNavigation';
 
 import {
@@ -46,14 +44,14 @@ export type ThingsItemMenuArgs = {
   locationSearch?: string;
   builderMode?: boolean;
   dataPlane?: string | null;
+  canUseAccountLinks?: boolean;
   libraryAction?: 'archive' | 'restore';
   allowCreation?: boolean;
   pinState?: { pinned: boolean; disabled?: boolean };
 };
 
-export const buildThingsItemMenu = ({ thing, actCount, clipboardCount, ownerId, locationSearch, builderMode, dataPlane, libraryAction, allowCreation = true, pinState }: ThingsItemMenuArgs): ThingContextMenuModel => {
-  const pinActions = pinState ? { [pinState.pinned ? 'unpin' : 'pin']: { disabled: pinState.disabled }, 'reorder-pins': { disabled: pinState.disabled } } : {};
-  if (thing.id.startsWith('timeline-folder-')) return buildThingEntityMenu({ ...pinActions, open: { href: thingBrowseHref(thing, locationSearch, ownerId) }, 'copy-link': true });
+export const buildThingsItemMenu = ({ thing, actCount, clipboardCount, ownerId, locationSearch, builderMode, dataPlane, canUseAccountLinks = true, libraryAction, allowCreation = true }: ThingsItemMenuArgs): ThingContextMenuModel => {
+  if (thing.id.startsWith('timeline-folder-')) return buildThingEntityMenu({ open: { href: thingBrowseHref(thing, locationSearch, ownerId) }, 'copy-link': true });
   if (thing.libraryArchivePresentation === 'metadata') return buildThingEntityMenu(
     { ...pinActions, ...(libraryAction ? { [libraryAction]: { label: countLabel(libraryAction === 'archive' ? 'Archive' : 'Restore', actCount), hint: 'Private library placement; content stays in its original conversation or audience' } } : {}) },
     [], actCount === 1 ? thing.id : undefined);
@@ -65,10 +63,9 @@ export const buildThingsItemMenu = ({ thing, actCount, clipboardCount, ownerId, 
   const archiveNoun = archive ? null : archiveNounForKinds(thing.thingtime);
   const files = archiveNoun ? buildArchiveMenuSection({ fileCount: null, noun: archiveNoun, bulk: actCount > 1 }) : null;
   return buildThingEntityMenu({
-    ...pinActions,
-    'storage-placement': actCount === 1 && !!ownerId && thing.author?.id === ownerId && { href: thingStorageHref(thing.id, { archive, dataPlane, fromThings: true }) },
+    'storage-placement': canUseAccountLinks && actCount === 1 && !!ownerId && thing.author?.id === ownerId && { href: thingStorageHref(thing.id, { archive, dataPlane, fromThings: true }) },
     history: actCount === 1 && !!ownerId && thing.author?.id === ownerId,
-    open: { href: thingBrowseHref(thing, locationSearch, ownerId) }, inspect: !archive && { href: `/thing/${encodeURIComponent(thing.id)}?from=things` }, 'copy-link': true, 'share-preview': actCount === 1,
+    open: { href: thingBrowseHref(thing, locationSearch, ownerId) }, inspect: !archive && { href: thingInspectHref(thing.id, locationSearch) }, 'copy-link': true, 'share-preview': canUseAccountLinks && actCount === 1,
     rename: actCount === 1 && (!ownerId || thing.author?.id === ownerId),
     share: !archive && { hint: bulkHint || (folder ? 'Audience for the folder — optionally everything inside' : undefined) },
     delete: !!ownerId && thing.author?.id === ownerId && { hint: bulkHint, kbd: '⌫' },

@@ -7,14 +7,8 @@ import { checkFeatureLimits, type FeatureLimits } from '../../api/utils/subscrip
  */
 export const TRANSFER_FORMAT = 'thingtime.transfer' as const;
 export const TRANSFER_VERSION = 1 as const;
-/** MongoDB stores at most 100 levels per document, and version history and
- * Timeline records wrap a Thing's crystal a few levels deep, so 64 levels keeps
- * every imported Thing storable everywhere it is copied. It also keeps the
- * recursive validators below clear of the call-stack limit. Not a size limit: how many
- * Things, files and bytes one export or import may carry is a tier setting
- * (transferThings, transferFiles, transferFileBytes), unlimited on every tier,
- * and checked where the export or import happens with transferLimitRefusal. */
-export const TRANSFER_MAX_DEPTH = 64;
+/** Existing buffered/server processing budgets; fileBytes is not a wire-format limit. */
+export const TRANSFER_LIMITS = { manifestBytes: 16 * 1024 * 1024, things: 1000, files: 2000, fileBytes: 512 * 1024 * 1024, depth: 64 } as const;
 
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 export type TransferThing = {
@@ -99,7 +93,16 @@ const json = (value: unknown, depth = 0): void => {
   }
 };
 
-export const validateTransfer = (value: unknown): ThingTransfer => {
+export type TransferValidationOptions = { maxFileBytes?: number };
+/** Resource-constrained consumers must declare their own aggregate byte budget. */
+export const transferFileByteLimit = (options: TransferValidationOptions = {}): number => {
+  const limit = options.maxFileBytes === undefined ? Number.MAX_SAFE_INTEGER : options.maxFileBytes;
+  if (!Number.isSafeInteger(limit) || limit < 0) return invalid('Invalid transfer file byte budget');
+  return limit;
+};
+
+export const validateTransfer = (value: unknown, options: TransferValidationOptions = {}): ThingTransfer => {
+  const fileByteLimit = transferFileByteLimit(options);
   if (!object(value)) return invalid('This is not a Thingtime transfer');
   keys(value, ['format', 'version', 'roots', 'things', 'files', 'links', 'attachmentOrder']);
   if (value.format !== TRANSFER_FORMAT || value.version !== TRANSFER_VERSION) return invalid('Unsupported Thingtime transfer version');
@@ -144,6 +147,9 @@ export const validateTransfer = (value: unknown): ThingTransfer => {
     if (typeof file.name !== 'string' || !file.name.length || [...file.name].some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)) return invalid('Invalid file name');
     if (typeof file.mime !== 'string' || !/^[\w.+-]+\/[\w.+-]+$/.test(file.mime) || file.mime.length > 200) return invalid('Invalid file type');
     if (typeof file.bytes !== 'number' || !Number.isSafeInteger(file.bytes) || file.bytes < 0) return invalid('Invalid file size');
+    if (file.bytes > Number.MAX_SAFE_INTEGER - bytes) return invalid('Transfer file sizes exceed safe integer precision');
+    bytes += file.bytes;
+    if (bytes > fileByteLimit) return invalid('Transfer files are too large');
     if (typeof file.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(file.sha256)) return invalid('Invalid file checksum');
     files.add(file.id);
   }
@@ -165,15 +171,18 @@ export const validateTransfer = (value: unknown): ThingTransfer => {
   return value as ThingTransfer;
 };
 
-export const parseTransfer = (text: string): ThingTransfer => {
+export const parseTransfer = (text: string, options: TransferValidationOptions = {}): ThingTransfer => {
+  if (text.length > TRANSFER_LIMITS.manifestBytes || new TextEncoder().encode(text).byteLength > TRANSFER_LIMITS.manifestBytes) return invalid('Transfer manifest is too large');
   let value: unknown;
   try { value = JSON.parse(text); } catch { return invalid('This file does not contain valid JSON'); }
-  return validateTransfer(value);
+  return validateTransfer(value, options);
 };
 
-export const serializeTransfer = (value: ThingTransfer): string => {
-  validateTransfer(value);
-  return JSON.stringify(value, null, 2);
+export const serializeTransfer = (value: ThingTransfer, options: TransferValidationOptions = {}): string => {
+  validateTransfer(value, options);
+  const text = JSON.stringify(value, null, 2);
+  if (new TextEncoder().encode(text).byteLength > TRANSFER_LIMITS.manifestBytes) return invalid('Transfer manifest is too large');
+  return text;
 };
 
 /** The tier check for one export or import, or null. Unlimited settings are

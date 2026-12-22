@@ -291,9 +291,34 @@ export const Nav = (props) => {
 						>
 							<Icon transform="scaleX(-100%)" size="12px" name="🦄" />
 						</Center>
-						<NavNavigationButton label="Open Commander search" onClick={onSearchClick} />
-						<NavAccountLink className="nav-account-link" claimedUser={claimedUser} />
-						{claimedUser ? <NotificationsBell /> : null}
+						<Center
+							className="electron-titlebar-search-button"
+							as="button"
+							type="button"
+							display={['none', 'flex']}
+							width="36px"
+							height="36px"
+							borderRadius="8px"
+							opacity={0.74}
+							cursor="pointer"
+							title="Open Commander search"
+							aria-label="Open Commander search"
+							_hover={{ opacity: 1, background: 'var(--tt-surface-hover, #ececee)' }}
+							sx={{
+								WebkitTapHighlightColor: 'transparent',
+								touchAction: 'manipulation',
+								'html.thingtime-electron-desktop &': { display: 'flex' }
+							}}
+							onClick={onElectronSearchClick}
+						>
+							<Search size={16} strokeWidth={1.9} />
+						</Center>
+						<NavAccountLink className="electron-titlebar-account-button" claimedUser={claimedUser} />
+						{!isMobile ? (
+							<Center className="electron-titlebar-notifications-button" height="36px">
+								<NotificationsBell />
+							</Center>
+						) : null}
 					</Center>
 					<CommanderV2 key={user?.id || "anonymous"} global id="nav" />
 					{/* relative + above the commander host (zIndex 9999): the centered
@@ -337,9 +362,17 @@ export const Nav = (props) => {
 								></Icon>
 							</Center>
 						)}
-						{/* right-most and, on phones, the only brand mark: the Thingtime
-						mark opens this page's menu, whose Thingtime section links Home */}
-						<NavLogoMenu />
+						{isMobile ? <NavAccountLink className="nav-right-account-button" claimedUser={claimedUser} /> : null}
+						{isMobile ? (
+							<Center>
+								<NotificationsBell />
+							</Center>
+						) : null}
+						<Center display={['flex', 'none']} cursor="pointer" onClick={onLogoClick} sx={gallopSx}>
+							<Link to="/">
+								<Icon size="12px" name="🦄"></Icon>
+							</Link>
+						</Center>
 					</Center>
 				</Flex>
 			</Box>

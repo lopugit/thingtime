@@ -73,15 +73,6 @@ function ImageContent({ src, alt, sizes = '(max-width: 640px) 100vw, 680px', loa
 	}, [visible]);
 	const progressive = variants === true && !fallback;
 	const active = !!src && visible && variants !== null;
-	React.useEffect(() => {
-		if (!active || loaded || failed) return;
-		const timer = setTimeout(() => {
-			if (progressive) setFallback(true);
-			else setFailed(true);
-		}, progressive ? 30_000 : 45_000);
-		return () => clearTimeout(timer);
-	}, [active, loaded, failed, progressive, attempt]);
-	const retry = () => { setFailed(false); setLoaded(false); setFallback(true); setAttempt(value => value + 1); };
 	return (
 		<Box
 			ref={ref}

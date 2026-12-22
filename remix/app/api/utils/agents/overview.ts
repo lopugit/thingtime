@@ -1,4 +1,5 @@
-import { searchThings, type SearchQuery, type SearchResult, type SearchTiming } from '../things/search';
+import { searchThings, type SearchQuery, type SearchResult } from '../things/search';
+import { withGatewayWork } from '../deployment/environmentGateway';
 import type { Viewer, AppLens } from '../things/things';
 import { buildOverview, decodeOverviewCursor, overviewCursor, OverviewError, OVERVIEW_ROLES, OVERVIEW_SECTIONS, type OverviewInput, type OverviewRole, type OverviewThing } from './overviewCore';
 
@@ -27,37 +28,30 @@ export async function readAgentOverview(viewer: Viewer, input: OverviewInput, ap
 	const cursors = new Map<OverviewRole, string | null>();
 	const seen = new Map<OverviewRole, Set<string>>();
 	for (const role of OVERVIEW_ROLES) if (input.schemas[role] && (!scanStart || Object.prototype.hasOwnProperty.call(scanStart, role))) { cursors.set(role, scanStart?.[role] ?? null); seen.set(role, new Set()); }
-	let complete = true, failed = false;
-	// Each source is its own page chain, so the sources are read side by side:
-	// one response waits for the longest source, not for the sum of them.
-	const scan = async (role: OverviewRole) => {
-		try {
-			while (!failed && cursors.has(role)) {
-				options.signal?.throwIfAborted();
-				if (now() >= deadline) { complete = false; return; }
-				const schema = input.schemas[role]!, pageStartedAt = now(), spent = sources[role] ||= { ms: 0, pages: 0, records: 0, queryMs: 0, projectMs: 0, verdictsMs: 0, thingsMs: 0, postsMs: 0 };
-				const query: SearchQuery = { thingtime: 'data', sort: 'oldest', limit: OVERVIEW_SCAN_PAGE, cursor: cursors.get(role),
-					conditions: [{ mode: 'any', conditions: [{ field: 'crystal.schema', op: 'eq', value: schema }, { field: 'crystal.schemaId', op: 'eq', value: schema }] }] };
-				// An in-flight canonical query cannot be forcibly canceled, but its
-				// completion is fenced and no additional work starts after the deadline.
-				const result = await new Promise<Awaited<ReturnType<OverviewSearch>> | null>((resolve, reject) => {
-					const abort = () => { clearTimeout(timer); reject(options.signal?.reason); };
-					const timer = setTimeout(() => { options.signal?.removeEventListener('abort', abort); resolve(null); }, Math.max(1, deadline - now()));
-					options.signal?.addEventListener('abort', abort, { once: true });
-					// The scan never shows a match total, so it does not pay for the count.
-					void search(viewer, query, app, { maxLimit: OVERVIEW_SCAN_PAGE, skipTotal: true, onTiming: timing => { spent.queryMs += timing.pageMs; spent.projectMs += timing.projectMs; spent.verdictsMs += timing.verdictsMs; spent.thingsMs += timing.thingsMs; spent.postsMs += timing.postsMs; } }).then(value => { clearTimeout(timer); options.signal?.removeEventListener('abort', abort); resolve(value); }, error => { clearTimeout(timer); options.signal?.removeEventListener('abort', abort); reject(error); });
-				});
-				options.signal?.throwIfAborted();
-				if (failed) return;
-				if (!result) { complete = false; return; }
-				if (result.ok === false) throw new OverviewError(result.status, 'The authorized overview records could not be read');
-				spent.ms += now() - pageStartedAt; spent.pages += 1; spent.records += result.things.length;
-				records[role].push(...result.things.map(row => ({ id: row.id, crystal: row.crystal, createdAt: row.createdAt, updatedAt: row.updatedAt })));
-				if (!result.nextCursor) cursors.delete(role);
-				else {
-					if (seen.get(role)!.has(result.nextCursor)) throw new OverviewError(409, 'Overview source pagination did not advance');
-					seen.get(role)!.add(result.nextCursor); cursors.set(role, result.nextCursor);
-				}
+	let complete = true;
+	while (cursors.size) {
+		for (const [role, cursor] of cursors) {
+			options.signal?.throwIfAborted();
+			if (now() >= deadline) { complete = false; break; }
+			const schema = input.schemas[role]!;
+			const query: SearchQuery = { thingtime: 'data', sort: 'oldest', limit: 50, cursor,
+				conditions: [{ mode: 'any', conditions: [{ field: 'crystal.schema', op: 'eq', value: schema }, { field: 'crystal.schemaId', op: 'eq', value: schema }] }] };
+			// An in-flight canonical query cannot be forcibly canceled, but its
+			// completion is fenced and no additional work starts after the deadline.
+			const result = await new Promise<Awaited<ReturnType<OverviewSearch>> | null>((resolve, reject) => {
+				const abort = () => { clearTimeout(timer); reject(options.signal?.reason); };
+				const timer = setTimeout(() => { options.signal?.removeEventListener('abort', abort); resolve(null); }, Math.max(1, deadline - now()));
+				options.signal?.addEventListener('abort', abort, { once: true });
+				void withGatewayWork(() => search(viewer, query, app)).then(value => { clearTimeout(timer); options.signal?.removeEventListener('abort', abort); resolve(value); }, error => { clearTimeout(timer); options.signal?.removeEventListener('abort', abort); reject(error); });
+			});
+			options.signal?.throwIfAborted();
+			if (!result) { complete = false; break; }
+			if (result.ok === false) throw new OverviewError(result.status, 'The authorized overview records could not be read');
+			records[role].push(...result.things.map(row => ({ id: row.id, crystal: row.crystal, createdAt: row.createdAt, updatedAt: row.updatedAt })));
+			if (!result.nextCursor) cursors.delete(role);
+			else {
+				if (seen.get(role)!.has(result.nextCursor)) throw new OverviewError(409, 'Overview source pagination did not advance');
+				seen.get(role)!.add(result.nextCursor); cursors.set(role, result.nextCursor);
 			}
 		} catch (error) { failed = true; throw error; }
 	};

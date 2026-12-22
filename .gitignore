@@ -133,9 +133,11 @@ remix/public/downloads/thingtime-passwords-extension.zip
 
 # Python bytecode from native release verification tests.
 iOS/scripts/__pycache__/
+iOS/scripts/local-development/**/__pycache__/
+iOS/scripts/local-development/__pycache__/
 
 # Separate linked Rust/Swift boundary acceptance products
 apple/FileSync/.build-embedded/
 
-# Dependency-derived PDF.js font and decoder assets
-remix/public/pdfjs/
+# Local native build logs; commit safe hashes/receipts instead.
+artifacts/**/build-web.log

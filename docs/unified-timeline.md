@@ -1095,96 +1095,63 @@ Run `test:timeline`, `test:api-capabilities` and the opt-in
 `test:timeline:versions` (`scripts/timeline-versions.integration.mts`) on the
 guarded `timeline-rs` replica.
 
-## Files on this Mac — 2026-12-20
 
-The History page in the Thingtime Mac app has a collapsed **Files on this Mac**
-section. It lists every file, folder and application Commander saw added,
-changed or removed, newest first, with the time Commander indexed each change.
-Commander keeps this record in its own index (`record_history`, never pruned)
-and stores only path, kind, size and modified time, never file contents.
+### Durable note removal — api.timeline 1.19.0
 
-The desktop app reads it through the `thingtime-desktop:file-history` bridge
-(version 1.0.0, main window only), which runs Commander's indexer with
-`serve --reader` and asks for pages with `before`. Nothing is uploaded and no
-`timeline-event` Things are created: these are not versions of Things, and
-uploading every path on the Mac is not a default this page should make. The
-section is absent in a browser, and says so when Commander is missing, has not
-indexed yet, or is too old to page newest first. A later opt-in could sync
-chosen roots to the account as their own relational Things.
+`TimelineNoteRemoval` is the shared local/account record for a removed note
+identity. The account retains a small metered private protected Thing while
+erasing note text and source references; ordinary note reads/counts exclude it
+through its empty target. Retrying an old add or explanation returns 409, and
+removing a not-yet-created identity also fences a delayed add. Fresh notes use
+fresh operation IDs. The browser queues dependent removals durably and keeps a
+single read revision per scope to reject stale cache replies. See
+[local coverage](local-workspaces.md#pending-history-note-removal--2026-10-17)
+and README's guarded `test:timeline:notes` setup. Existing auth, owner scope,
+quota, transaction and capability gates remain required.
 
-The section follows Commander's ignore rules (Commander → Search → Custom
-ignore list, with multi-select macOS, Windows and Linux system-file presets).
-Commander records the rules each root is indexed with, and history reads skip
-paths those rules ignore. **Include files Commander's ignore rules skip**
-shows them again; no history row is deleted when a rule is added.
 
-### Timeline sources and device-stored Things
+### Naming device versions — api.timeline 1.20.0
 
-Decided by the Thingtime project manager on 20 December 2026 under
-`FUNDAMENTALS.md` §0: a history from outside the account is about Things, not a
-second kind of subject. Where a Thing is stored is a property, `store`.
+Version names now admit retained owner-authored client drafts with after content,
+using the existing canonical name command, name record and effect receipt.
+The shared `canNameTimelineVersion` rule extends eligibility without changing
+any event provenance or the saved-revision authority rules for other operations.
+Account queues may accept a name offline before upload, but the remote writer
+must already hold the exact draft. Anonymous local authority accepts names and
+exports draft content without remote synchronization. See
+[coverage](local-workspaces.md#device-draft-names-and-anonymous-version-export--2026-10-17)
+for local-versus-account export metadata and unfinished acceptance boundaries.
 
-- **Device-stored Things.** A Timeline event may carry `store: "device:<deviceId>"`
-  (`TimelineEvent.store` in `remix/app/timeline/contract.ts`). Absent means the
-  account. `parseTimelineEvent` refuses any event with a `store`, so device
-  events are never written to the account Timeline, synced, or visible to the
-  web, the API or share reads. A file Commander indexed is a device Thing of
-  type `file`, `folder` or `app`. Its id is `device:<deviceId>:<sha256(path)>`,
-  stable for the path, and `parentId` is its folder's Thing. The device id is a
-  hash of the Mac's hardware UUID, the same in every Thingtime app on that Mac.
-- **Real events.** Each Commander history row becomes a `revision` event
-  (`create`, `update` or `delete`) whose `before` and `after` snapshots
-  (`device-file` adapter) hold the path, kind, size and times. The indexer
-  returns each row's previous state, so a change shows size and modified time
-  before and after; `parentIds` link it to the previous event for that path.
-- **Source registry.** The Mac app publishes its sources
-  (`electron/lib/timeline-sources.cjs`, bridge `timelineSourcesRequest`
-  1.0.0): each has an id, label, the Thing types it produces, a version and
-  its store. History discovers them with `useDesktopTimelineSources`, so the
-  History page has no code per source. A future source (mail, browser history,
-  a web or Action source) implements the same contract.
-- **In History.** Device events join List, Cards, Line and Frames by time and
-  are selectable like any version. Their detail shows the path, type, size and
-  modified time (before → after for a change), **This Thing's history**,
-  **Reveal in Finder** and **Open in Commander** (which opens Commander's
-  launcher searching for that path through `com.thingtime.commander://search?q=`).
-  Notes and names are the device Thing's own properties: they are saved in
-  `device-things.json` in the Mac app's profile and never leave the Mac.
-  **This Thing's history** reads only that Thing's source by path.
-  **Compare from this version** works as it does for account versions: pick
-  a second version of the same Thing and the panel lists what differs (size,
-  modified and indexed times, or Removed). It is read-only, and `deviceComparison`
-  in `remix/app/timeline/sources.ts` uses the same same-Thing checks as
-  `historyComparison`.
-- **Switches.** Each source has its own toolbar switch, on by default
-  (`hide=<source id>,…` in the URL). **Source → This device** shows only
-  device events. Actions take a Thing id the source returned, never a path, so
-  a page can only act on files History showed it.
-- **Save to account (21 December 2026).** A device Thing's panel has a
-  Storage row and a switch, both off by default:
-  - **Save to account** (file or app) and **Sync this folder** (folder,
-    everything inside it, nested). The Mac app uploads the Thing's record and
-    its whole history, notes and names through Thingtime Node, which posts to
-    `POST /api/v1/devices/node/things` with this Mac's device credential. New
-    changes follow every five minutes.
-  - **Keep on this device** stops uploads and pauses cloud sync on the account
-    copy through the storage policy. The account copy and its history stay.
-    **Sync with cloud** turns it back on.
-  - The account Thing keeps the device Thing's id. Folders are `folder`
-    Things; files and apps are plain `data` Things with `crystal.type` `file`
-    or `app` and `metadata.contents: 'on-device'` (the `file` kind requires
-    uploaded contents, so it doesn't fit).
-  - **One record per change.** The uploaded Mac events are the Thing's
-    history: device saves write with `recordsOwnHistory`, so the account adds
-    no "Created Thing" or "Edited Thing" revision of its own. Later saves
-    change only the Thing's details, so a name set in the account stays.
-  - **One card per change.** On the Mac that made a change, History shows the
-    Mac's card (with Reveal, Open in Commander and the switch) and gives it the
-    account copy's sync state (`mergeDeviceCopies` in `sources.ts`). Elsewhere
-    the account copy shows on its own, named like the file.
-  - A device store belongs to one live paired device; another live Mac is
-    refused until the first is disconnected. Paths never appear in errors or
-    logs.
-  - Not yet: a note or name added on the Mac after its change was uploaded
-    stays on the Mac, and one added in the account does not show on the Mac's
-    card.
+
+### Algorithm device versions — api.timeline 1.22.0
+
+`algorithmContent.ts` projects the approved saved profile design and library
+placement into the canonical `algorithm-content` version-1 snapshot. Local
+create, edit, training, import, organization and deletion use the existing
+Timeline transaction. Account hydration and content-sync acknowledgements do
+not invent edits. Training observations, sharing/listing authority, lineage and
+active selection are never restorable snapshot data.
+
+The shared version planner opts into `algorithmVersionWriter`, whose dedicated
+transaction restores, undoes or merges design fields while preserving the live
+library title/folder, authority and selection. The preview fingerprint rejects
+a changed live profile even before its next Timeline event is available. Local
+commit and its History event survive failed content upload; account History
+receipts acknowledge only the immutable device event. Generic protected-Thing
+mutation and deleted-profile recovery remain refused. Named-branch checkout and
+branch-merge composition are not supported for these protected profiles.
+
+Remote export now accepts canonical algorithm snapshots from revisions and
+admitted owner-authored client drafts, including deletion before-images. It
+retains the actual receipt and draft provenance, applies the existing private
+owner scope, metering and response-size limit, and writes nothing. The client
+requires `api.timeline` 1.22.0 only for remote algorithm export; ordinary and
+theme export keep their existing minima, and local operations need no server
+capability. Other client-draft adapters remain unsupported by remote export.
+
+Coverage: `local-workspace/algorithmHistory.test.ts`,
+`api/utils/timeline/exportVersion.test.ts`, `test:api-capabilities`, and the
+opt-in native `local-workspace/algorithmHistory.browser.test.ts`. The browser
+fixture requires a disposable isolated runtime and emits narrow/desktop restore
+screenshots plus actual API receipt/export checks; a skipped fixture is not
+acceptance evidence.

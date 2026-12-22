@@ -1,7 +1,3 @@
-import { attachmentPresentationProps } from '~/schemas/attachmentPresentation';
-import { AttachmentPresentationContext } from './AttachmentPresentationControls';
-import { useCharacterScope } from '~/components/Characters/CharacterScope';
-import { characterMediaUrl } from '~/components/Characters/characterMedia';
 import React from 'react';
 import { Box, Flex, IconButton, Text } from '@chakra-ui/react';
 import { GripVertical, Trash2 } from 'lucide-react';
@@ -11,6 +7,7 @@ import { MediaArrangeBar, MediaSelectFileIcon, MediaSelectToggle, mediaSelectedR
 import { AttachmentAnnotatePopover } from './AttachmentAnnotatePopover';
 import { movedToTargetPosition, nudgeTargetId, useMediaReorder, type MediaReorderNudge } from '~/components/Media/useMediaReorder';
 import { attachmentDisplayName, attachmentMediaSrc, formatAttachmentBytes } from './attachmentUiCore';
+import { useSharedMediaUrl } from '../Sharing/SharedMedia';
 import type { PublicAttachment } from './attachmentTypes';
 import { VideoPreview } from './VideoPreview';
 
@@ -42,15 +39,12 @@ const gripLabel = (name: string, position: number, count: number) =>
 	`Reorder ${name} — position ${position} of ${count}. Drag, or use arrow keys to move.`;
 
 const AttachmentPreview = ({ attachment }: { attachment: PublicAttachment }) => {
-  const actor = useCharacterScope();
-	const { mediaDefaults, mediaStyles } = React.useContext(AttachmentPresentationContext);
-	const id = attachment.id;
-	const frame = attachmentPresentationProps({ ...mediaDefaults, ...(id ? mediaStyles?.[id] : undefined) }, true);
+	const mediaUrl = useSharedMediaUrl();
 	if (attachment.mediaKind === 'image') {
 		return (
 			<Box
 				as="img"
-				src={characterMediaUrl(attachmentMediaSrc(attachment), actor?.id)}
+				src={mediaUrl(attachmentMediaSrc(attachment)) || undefined}
 				alt=""
 				loading="lazy"
 				referrerPolicy="no-referrer"
@@ -60,10 +54,13 @@ const AttachmentPreview = ({ attachment }: { attachment: PublicAttachment }) => 
 		);
 	}
 	return (
-		<VideoPreview
-			src={characterMediaUrl(attachmentMediaSrc(attachment), actor?.id)}
-			label={`Preview of ${attachmentDisplayName(attachment)}`}
-			{...frame}
+		<Box
+			as="video"
+			src={mediaUrl(attachmentMediaSrc(attachment)) || undefined}
+			aria-label={`Preview of ${attachmentDisplayName(attachment)}`}
+			width="100%"
+			height="100%"
+			objectFit="cover"
 			background="var(--tt-ink, #16161a)"
 		/>
 	);
