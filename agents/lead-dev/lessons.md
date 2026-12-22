@@ -2,6 +2,16 @@
 
 Newest first. Each line is something that went wrong or cost time.
 
+## 22 December 2026: the second train
+
+- Check what a CI run does before calling it a duplicate. The extra CodeQL
+  runs looked like repeat scans, but no commit was scanned twice. They only
+  took runner slots.
+- Old documentation pull requests hold facts that have expired. Compare each
+  claim with `main` and the live setup before merging it.
+- A pull request that is up to date and has auto-merge on lands faster alone.
+  Pushing a train first puts it behind and restarts its checks.
+
 ## 22 December 2026: the first train (#1755, 16 pull requests)
 
 - A merge can fail without a conflict, for example when the index is busy.
