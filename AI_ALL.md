@@ -111,16 +111,42 @@ Requested by the owner on 16 December 2026. The verbatim request is in
     5-hour window, "Weekly · all models" and "Weekly · Fable". The app shows
     no separate Opus figure; Opus 5.5 work counts only towards
     "Weekly · all models".
-  - The goal is that the Fable allowance and the all-models allowance are
-    used up together. When "Weekly · Fable" is more than 5 points ahead, the
-    project manager tells the main chats to hand more of their coding to
-    Opus 5.5 subagents. When all-models is ahead, they keep more in the main
-    Fable chat. Within 5 points nothing changes.
-  - Never pause or drop work only to balance usage. When the 5-hour window is
-    nearly spent, do not wake further chats until it resets unless one is
-    blocked.
-  - Each report gives the three usage figures, their reset times and the
-    delegation guidance sent.
+  - Fable stays 10 to 20 points behind. Requested by the owner on
+    22 December 2026 (verbatim): "Can we also update the Thingtime PM
+    instructions so that Fable usage should aim to stay 10-20% behind
+    standard usage, and also that for all usage windows, 5 hourly, weekly,
+    all tasks should be paused when the window's usage reaches 80%, so that
+    20% remains for any emergency fixes please". This replaces the earlier
+    goal that both allowances run out together. The gap is
+    "Weekly · all models" minus "Weekly · Fable", in percentage points.
+    - Gap under 10 (Fable is too close or ahead): the project manager tells
+      the main chats to hand more of their coding to Opus 5.5 subagents.
+    - Gap of 10 to 20: nothing changes.
+    - Gap over 20: the main chats keep more of the work in the Fable chat.
+  - Keep 20 percent of every window for emergencies (same request). This
+    applies to every usage window of every account: the 5-hour window, the
+    weekly windows and any per-model weekly window, on the Claude Max
+    account, the other Claude app and both ChatGPT apps.
+    - When a window reaches 80 percent, work that draws on that window pauses
+      until the window resets. The project manager wakes no chat on that
+      account and tells each working chat to stop at its next safe point:
+      commit, push, and write the current state and the next step in the PR
+      or task. It does not kill a running turn, because that can lose work.
+    - When only "Weekly · Fable" is at 80 percent, only Fable work pauses.
+    - A paused task keeps its place in the queue and continues after the
+      reset.
+    - The remaining 20 percent is for emergency fixes only: production down
+      or broken for users, data loss, a security problem, a broken `main` or
+      release that blocks every other change, or anything the owner calls an
+      emergency.
+    - The owner's own requests are never paused. A chat the owner is using at
+      that moment is left alone and reported.
+    - The project manager's own runs continue, kept short: read usage, record
+      state, wake nothing.
+    - This replaces the earlier rule "never pause work only to balance
+      usage".
+  - Each report gives the three usage figures, their reset times, the gap,
+    any window at or above 80 percent, and the guidance sent.
 - One task at a time on low-tier plans. Requested by the owner on
   18 December 2026 (verbatim): "Can you please change the project manager
   instructions so that, when managing low subscription tier apps (like the
