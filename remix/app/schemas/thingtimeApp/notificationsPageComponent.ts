@@ -12,9 +12,14 @@
 //     the messages and which parts have something to show);
 //   • each control sends a shell command (`$ui` op `command`);
 //   • the native parts are slots (`data-user-shell-slot`): the search box, the
-//     type menu, the two day fields and each notification. Notifications repeat
-//     one `notifications-row` slot per notification, keyed by
-//     `data-user-shell-key`, and each draws the native NotificationRow.
+//     type menu and the two day fields;
+//   • each notification is a row template: `ttEach` over
+//     `shell.notificationsPage.rows` (Notifications/notificationRowFields.ts)
+//     draws the avatar, type emoji, headline, detail, picture, time, category
+//     and Unread as their own blocks. Clicking a row sends `notifications.open`
+//     with its id. Only a rich-text body stays native, in the
+//     `notifications-row-body` slot keyed by `data-user-shell-key`. Pages saved
+//     before the template keep their whole-row `notifications-row` slot.
 //
 // The sizes and colours match the native page (Notifications/NotificationsPage.tsx,
 // Layout/PageShell.tsx and Chakra's Button) so switching the interface moves
@@ -42,6 +47,7 @@ const WASH = 'var(--tt-surface-alt, #f5f5f7)';
 const WASH_HOVER = 'var(--tt-surface-hover, #ececee)';
 const RADIUS = 'var(--tt-radius-lg, 16px)';
 const MONO = 'var(--tt-font-mono, ui-monospace, Menlo, monospace)';
+const RAINBOW = 'var(--tt-gradient-rainbow, linear-gradient(90deg, #47b5e6, #a555e8, #f34a4a, #ffbc48, #58ca70, #47b5e6))';
 // theme/rainbow.ts RAINBOW_TEXT, on PageHeader's loop.
 const RAINBOW_TEXT = 'var(--tt-gradient-rainbow-x, linear-gradient(90deg, #f34a4a, #ffbc48, #58ca70, #47b5e6, #a555e8, #f34a4a))';
 // Chakra's sm breakpoint (30em).
@@ -119,6 +125,33 @@ const RULES: Rule[] = [
 	{ selector: '.ttnt-empty-text', declarations: { margin: '0', 'padding-inline': '24px', color: MUTED, 'font-size': '12px', 'text-align': 'center' } },
 	{ selector: '.ttnt-empty-clear', declarations: { 'margin-top': '8px' } },
 	{ selector: '.ttnt-row-example', declarations: { margin: '0', padding: '8px', color: MUTED, 'font-size': '12px' } },
+
+	// One notification (Notifications/NotificationRow.tsx): unread rows sit on
+	// the wash; a read row with nothing to open keeps the default cursor.
+	{ selector: '.ttnt-item', declarations: { display: 'flex', 'align-items': 'flex-start', 'column-gap': '10px', width: '100%', margin: '0', padding: '8px', 'border-width': '0', 'border-radius': 'var(--tt-radius-md, 12px)', background: 'transparent', color: 'inherit', font: 'inherit', 'text-align': 'left', 'white-space': 'normal', cursor: 'pointer' } },
+	{ selector: '.ttnt-item-unread', declarations: { background: WASH } },
+	{ selector: '.ttnt-item-quiet', declarations: { cursor: 'default' } },
+	{ selector: '.ttnt-item:hover', declarations: { background: WASH_HOVER } },
+	// The avatar with the type emoji on its corner (the two share one grid cell).
+	{ selector: '.ttnt-face', declarations: { display: 'grid', 'flex-shrink': '0' } },
+	{ selector: '.ttnt-avatar', declarations: { 'grid-area': '1 / 1', display: 'flex', 'align-items': 'center', 'justify-content': 'center', width: '32px', height: '32px', 'border-radius': '999px', overflow: 'hidden', background: RAINBOW, color: 'white', 'font-family': 'var(--chakra-fonts-heading, inherit)', 'font-weight': '700', 'font-size': '14px' } },
+	{ selector: '.ttnt-photo', declarations: { background: WASH } },
+	{ selector: '.ttnt-avatar-image', declarations: { display: 'block', width: '100%', height: '100%', 'object-fit': 'cover' } },
+	{ selector: '.ttnt-lopu', declarations: { 'grid-area': '1 / 1', display: 'flex', 'align-items': 'center', 'justify-content': 'center', width: '32px', height: '32px', padding: '2px', 'border-radius': '9999px', background: RAINBOW } },
+	{ selector: '.ttnt-lopu-face', declarations: { display: 'flex', 'align-items': 'center', 'justify-content': 'center', width: '100%', height: '100%', 'border-radius': '9999px', background: CARD, 'font-size': '14px', 'line-height': '1' } },
+	{ selector: '.ttnt-badge', declarations: { 'grid-area': '1 / 1', 'align-self': 'end', 'justify-self': 'end', margin: '0 -4px -4px 0', 'font-size': '11px', 'line-height': '1' } },
+	{ selector: '.ttnt-text', declarations: { flex: '1', 'min-width': '0', 'white-space': 'normal' } },
+	{ selector: '.ttnt-headline', declarations: { margin: '0', color: INK, 'font-size': '12px', 'overflow-wrap': 'anywhere' } },
+	{ selector: '.ttnt-actor', declarations: { 'font-weight': '700' } },
+	{ selector: '.ttnt-plain', declarations: { 'font-weight': '600' } },
+	{ selector: '.ttnt-rich', declarations: { 'font-size': '12px', 'overflow-wrap': 'anywhere' } },
+	{ selector: '.ttnt-detail', declarations: { margin: '0', color: MUTED, 'font-size': '12px', 'white-space': 'pre-wrap', 'overflow-wrap': 'anywhere' } },
+	{ selector: '.ttnt-detail-error', declarations: { color: 'var(--tt-danger, #d6455a)' } },
+	{ selector: '.ttnt-picture', declarations: { display: 'block', width: '100%', 'max-width': '300px', height: 'auto', 'margin-top': '8px', 'border-radius': '8px' } },
+	{ selector: '.ttnt-meta', declarations: { display: 'flex', 'align-items': 'center', 'flex-wrap': 'wrap', 'column-gap': '6px', 'row-gap': '2px', 'margin-top': '2px' } },
+	{ selector: '.ttnt-time', declarations: { margin: '0', color: MUTED, 'font-size': '10px' } },
+	{ selector: '.ttnt-category', declarations: { margin: '0', padding: '1px 6px', 'border-radius': '999px', background: WASH, color: TEXT, 'font-family': MONO, 'font-size': '9px', 'font-weight': '600', 'letter-spacing': '0.08em', 'text-transform': 'uppercase' } },
+	{ selector: '.ttnt-unread', declarations: { margin: '0', color: 'var(--tt-accent, #7c5cff)', 'font-size': '9px', 'font-weight': '700', 'letter-spacing': '0.08em', 'text-transform': 'uppercase' } },
 	{ selector: '.ttnt-more', declarations: { display: 'flex', 'align-items': 'center', 'justify-content': 'center', 'padding-top': '8px', 'padding-bottom': '4px' } },
 	{ selector: '.ttnt-footnote', declarations: { margin: '0', 'padding-inline': '4px', color: MUTED, 'font-size': '10px' } },
 
@@ -200,15 +233,40 @@ const list = (): Node =>
 				when('shell.notificationsPage.filtered', button('ttnt-quiet ttnt-empty-clear', ['Clear filters'], 'notifications.reset'))
 			])
 		),
-		{
-			ttEach: {
-				arg: 'shell.notificationsPage.rows',
-				keyField: 'id',
-				node: el('div', { className: 'ttnt-part', 'data-user-shell-slot': 'notifications-row', 'data-user-shell-key': '{item.id}' }, [el('p', { className: 'ttnt-row-example' }, ['🔔 A notification'])])
-			}
-		},
+		{ ttEach: { arg: 'shell.notificationsPage.rows', keyField: 'id', node: row() } },
 		when('shell.notificationsPage.more.visible', el('div', { className: 'ttnt-more' }, [busyButton('ttnt-sm ttnt-quiet', 'Load older', 'notifications.more', 'shell.notificationsPage.more.busy')]))
 	]);
+
+// One notification, each field its own block (see notificationRowFields).
+const row = (): Node =>
+	act(
+		el('button', { type: 'button', className: 'ttnt-item ttnt-item-{item.state}', 'aria-label': '{item.label}' }, [
+			el('div', { className: 'ttnt-face' }, [
+				when('item.system', el('div', { className: 'ttnt-lopu', 'aria-label': 'Lopu' }, [el('div', { className: 'ttnt-lopu-face' }, ['🦄'])])),
+				when('item.photo', el('div', { className: 'ttnt-avatar ttnt-photo' }, [el('img', { className: 'ttnt-avatar-image', src: '{item.photo}', alt: '' })])),
+				when('item.initial', el('div', { className: 'ttnt-avatar' }, ['{item.initial}'])),
+				el('div', { className: 'ttnt-badge', 'aria-hidden': 'true' }, ['{item.emoji}'])
+			]),
+			el('div', { className: 'ttnt-text' }, [
+				el('p', { className: 'ttnt-headline' }, [
+					when('item.actor', [el('span', { className: 'ttnt-actor' }, ['{item.actor}']), ' {item.text}'], el('span', { className: 'ttnt-plain' }, ['{item.text}']))
+				]),
+				when(
+					'item.rich',
+					el('div', { className: 'ttnt-rich', 'data-user-shell-slot': 'notifications-row-body', 'data-user-shell-key': '{item.id}' }, [el('p', { className: 'ttnt-row-example' }, ['📝 Rich text'])])
+				),
+				when('item.detail', el('p', { className: { ttIf: { arg: 'item.error', then: 'ttnt-detail ttnt-detail-error', else: 'ttnt-detail' } } }, ['{item.detail}'])),
+				when('item.image', el('img', { className: 'ttnt-picture', src: '{item.image}', alt: 'Thingtime notification illustration' })),
+				el('div', { className: 'ttnt-meta' }, [
+					el('p', { className: 'ttnt-time', title: '{item.timeTitle}' }, ['{item.time}']),
+					el('p', { className: 'ttnt-category' }, ['{item.category}']),
+					when('item.unread', el('p', { className: 'ttnt-unread' }, ['Unread']))
+				])
+			])
+		]),
+		'notifications.open',
+		{ id: '{item.id}' }
+	);
 
 const signedOut = (): Node =>
 	el('div', { className: 'ttnt-signed-out' }, [
