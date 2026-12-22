@@ -32,7 +32,7 @@ test('a plain link uploads a file, with no method or body field needed', async (
 	assert.equal(status, 200);
 	assert.equal(body.url, `https://example.test/thing/${fileId}`);
 	assert.deepEqual(scopes, [{ thingsScope: 'things.create' }]);
-	assert.equal(calls[0][0].tokenId, 'token-1');
+	assert.deepEqual(calls[0][0], { ownerId: 'owner', tokenId: 'token-1' });
 	assert.deepEqual(calls[0][1], { requestId: 'r1', filename: 'a.txt', text: 'hi + bye 😮' });
 });
 

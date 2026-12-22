@@ -37,7 +37,7 @@ export const createFileUploadAction = (overrides: Partial<typeof defaultDependen
 					? json({ ok: false, error: 'File service is temporarily unavailable' }, { status: 503 })
 					: json({ ok: false, error: 'Too many file uploads. Wait, then open the same link again' }, rateLimitedResponseInit(limit));
 
-			const result = await deps.upload({ user, tokenId: pat?.jti }, await readJsonBody(request, JSON_BODY_WITHOUT_APPLICATION_LIMIT));
+			const result = await deps.upload({ ownerId: user.id, tokenId: pat?.jti }, await readJsonBody(request, JSON_BODY_WITHOUT_APPLICATION_LIMIT));
 			if (result.ok === false) {
 				const { status, ...body } = result;
 				return json(body, { status });

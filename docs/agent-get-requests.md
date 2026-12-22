@@ -128,8 +128,9 @@ Larger file, numbered parts in any order:
   `maxUses`.
 - Links are recorded in logs and browser history. Do not upload secrets this way.
 
-A token fenced to its own things is granted the new file, so it can read the
-file's details later. Public-only and hidden-only tokens are refused, because
+The reply is the token's record of the file. Files are a protected kind that
+takes no token grants, so a token fenced to its own things cannot look the file
+up again later. Public-only and hidden-only tokens are refused, because
 the file starts private; app grants are refused too. The bytes themselves are
 downloaded by the owner's session, not by a token.
 

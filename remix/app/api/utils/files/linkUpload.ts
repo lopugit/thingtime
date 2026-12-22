@@ -7,7 +7,6 @@ import { fetchStoredObject } from '../attachments/localAttachmentStorage';
 import { getHomeThingsCollection, withHomeMongoTransaction } from '../mongodb/collections';
 import { StorageMutationError } from '../storage/storageCore';
 import { getUserStorageUsage } from '../storage/userStorage';
-import { grantThingAclEntries, tokenAclEntryFor, viewerOf } from '../things/things';
 import { cloudFiles } from './files';
 
 // Upload a file through requests that carry the bytes in a JSON body, so an
@@ -27,7 +26,7 @@ export type LinkUploadResult =
 	| Fail
 	| { ok: true; done: true; file: { id: string; name: string; size: number }; sha256?: string }
 	| { ok: true; done: false; received: number; parts: number; missing: number[]; missingCount: number; expiresAt: string };
-export type LinkUploadActor = { user: { id: string; username: string }; tokenId?: string | null };
+export type LinkUploadActor = { ownerId: string; tokenId?: string | null };
 type LinkUploadInput = { requestId: string; filename: string; part: number; parts: number; bytes: Buffer; sha256: string | null };
 
 const fail = (status: number, error: string, extra: Pick<Fail, 'code' | 'retryable'> = {}): Fail => ({ ok: false, status, error, ...extra });
@@ -163,9 +162,6 @@ const defaultDependencies = {
 	fingerprint: getAttachmentFingerprint,
 	storage: getUserStorageUsage,
 	put: (url: string, headers: Record<string, string>, body: Uint8Array<ArrayBuffer>) => fetchStoredObject(url, { method: 'PUT', headers, body, redirect: 'error', signal: AbortSignal.timeout(60_000) }),
-	// refuseRevoked: repeating an old link never restores access the owner removed.
-	grant: (user: LinkUploadActor['user'], fileId: string, tokenId: string): Promise<{ ok: boolean }> =>
-		grantThingAclEntries(viewerOf(user), fileId, [tokenAclEntryFor(tokenId)], { family: 'token', refuseRevoked: true }),
 	now: () => new Date()
 };
 
@@ -200,39 +196,36 @@ export const createLinkUpload = (overrides: Partial<typeof defaultDependencies> 
 		return deps.files.commit(ownerId, { id: fileId, operationId, expectedRevision: null, name: filename, folderId: null, attachmentId: uploadId, contentVersion: verified.version, trashed: false });
 	};
 
-	return async ({ user, tokenId = null }: LinkUploadActor, value: unknown): Promise<LinkUploadResult> => {
+	return async ({ ownerId, tokenId = null }: LinkUploadActor, value: unknown): Promise<LinkUploadResult> => {
 		const parsed = parseLinkUpload(value);
 		if (parsed.ok === false) return parsed;
 		const { input } = parsed;
 		// Scoped by token as well as owner: one token can never probe or join
 		// another token's upload by guessing its requestId.
-		const key = sha256(JSON.stringify([user.id, tokenId, input.requestId])).toString('hex');
+		const key = sha256(JSON.stringify([ownerId, tokenId, input.requestId])).toString('hex');
 		const fileId = uuidFrom(`${key}:file`);
 		const operationId = uuidFrom(`${key}:commit`);
-		const upload = { ownerId: user.id, key };
-		const saved = async (file: { id: string; name: string; content: { size: number } }, hash?: string): Promise<LinkUploadResult> => {
-			if (tokenId && !(await deps.grant(user, file.id, tokenId)).ok)
-				return fail(409, 'The file is saved, but this token has no access to it. The owner can find it in My Things', { code: 'file_not_granted' });
-			return { ok: true, done: true, file: { id: file.id, name: file.name, size: file.content.size }, ...(hash ? { sha256: hash } : {}) };
-		};
+		const upload = { ownerId, key };
+		const saved = (file: { id: string; name: string; content: { size: number } }, hash?: string): LinkUploadResult =>
+			({ ok: true, done: true, file: { id: file.id, name: file.name, size: file.content.size }, ...(hash ? { sha256: hash } : {}) });
 		try {
-			const prior = await deps.files.read(user.id, fileId, operationId);
+			const prior = await deps.files.read(ownerId, fileId, operationId);
 			if (prior.ok === false) return prior;
 			const receipt = 'receipt' in prior ? prior.receipt?.file : null;
 			if (receipt) {
 				if (receipt.name !== input.filename || (input.parts === 1 && receipt.content.size !== input.bytes.byteLength) ||
 					(input.parts === 1 && receipt.content.fingerprint.partCount <= 1 && receipt.content.fingerprint.sha256 !== createHash('sha256').update(input.bytes.byteLength ? sha256(input.bytes) : '').digest('hex')))
 					return fail(409, 'This requestId is already used for another file. Use a new requestId');
-				const current = await deps.files.read(user.id, fileId);
+				const current = await deps.files.read(ownerId, fileId);
 				if (current.ok === false) return current.status === 404 ? fail(410, 'This file was uploaded and later deleted. Use a new requestId to upload it again') : current;
-				return await saved(receipt, input.parts === 1 ? sha256(input.bytes).toString('hex') : undefined);
+				return saved(receipt, input.parts === 1 ? sha256(input.bytes).toString('hex') : undefined);
 			}
 
 			let sizeBytes = input.bytes.byteLength;
 			let chunks: () => Iterable<Uint8Array> | AsyncIterable<Uint8Array> = () => [input.bytes];
 			if (input.parts > 1) {
 				if (sizeBytes > LINK_UPLOAD_MAX_STAGED_PART_BYTES) return fail(413, `One part can hold at most ${LINK_UPLOAD_MAX_STAGED_PART_BYTES} bytes because of the database record size. Use more parts; the whole file can be larger`);
-				const usage = await deps.storage(user.id);
+				const usage = await deps.storage(ownerId);
 				if (usage.status !== 'ready') return fail(503, 'Account storage accounting is unavailable. Open the same link again shortly', { code: 'accounting_unavailable', retryable: true });
 				const staged = await deps.staging.add(upload, input, usage.remainingBytes, deps.now());
 				if (staged.receivedParts < input.parts) {
@@ -255,10 +248,10 @@ export const createLinkUpload = (overrides: Partial<typeof defaultDependencies> 
 				if (input.parts > 1) await deps.staging.clear(upload);
 				return fail(422, `The content does not match sha256. Received ${sizeBytes} bytes with SHA-256 ${hash}. Nothing was saved; send ${input.parts > 1 ? 'every part' : 'the file'} again`, { code: 'checksum_mismatch' });
 			}
-			const committed = await store(user.id, key, input.filename, sizeBytes, chunks, fileId, operationId);
+			const committed = await store(ownerId, key, input.filename, sizeBytes, chunks, fileId, operationId);
 			if (committed.ok === false) return committed;
 			if (input.parts > 1) await deps.staging.clear(upload);
-			return await saved(committed.file, hash);
+			return saved(committed.file, hash);
 		} catch (error) {
 			if (error instanceof StorageMutationError) return fail(error.status, error.message, { code: error.code });
 			throw error;

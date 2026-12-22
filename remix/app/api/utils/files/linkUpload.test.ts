@@ -11,7 +11,7 @@ const now = new Date('2026-12-22T00:00:00Z');
 const harness = (options: { remainingBytes?: number | null; failPuts?: number; loseCommitReply?: boolean } = {}) => {
 	const state = {
 		staged: new Map<string, Map<number, Buffer>>(), objects: new Map<string, Buffer>(), files: new Map<string, any>(), receipts: new Map<string, any>(),
-		grants: [] as string[], revoked: false, starts: [] as any[], puts: 0, failPuts: options.failPuts ?? 0, loseCommitReply: options.loseCommitReply ?? false
+		starts: [] as any[], puts: 0, failPuts: options.failPuts ?? 0, loseCommitReply: options.loseCommitReply ?? false
 	};
 	const uploads = new Map<string, any>();
 	const staging: LinkUploadStaging = {
@@ -74,10 +74,9 @@ const harness = (options: { remainingBytes?: number | null; failPuts?: number; l
 				if (state.loseCommitReply) { state.loseCommitReply = false; throw new Error('connection lost'); }
 				return { ok: true, file };
 			}) as any
-		},
-		grant: async (_user, id, token) => { if (state.revoked) return { ok: false }; state.grants.push(`${id}:${token}`); return { ok: true }; }
+		}
 	});
-	const actor = { user: { id: 'owner', username: 'ada' }, tokenId: 'token-1' };
+	const actor = { ownerId: 'owner', tokenId: 'token-1' };
 	return { state, upload: (value: unknown, who: any = actor): Promise<any> => upload(who, value) };
 };
 const only = (h: ReturnType<typeof harness>) => { assert.equal(h.state.files.size, 1); return [...h.state.files.values()][0]; };
@@ -116,14 +115,14 @@ test('regroup keeps every byte and cuts exact part sizes', async () => {
 	}
 });
 
-test('one request saves a file, grants the token, and is safe to repeat', async () => {
+test('one request saves a file and is safe to repeat', async () => {
 	const h = harness();
 	const body = { requestId: 'r1', filename: 'notes.md', text: 'hi 😮' };
 	const first = await h.upload(body);
 	assert.deepEqual([first.ok, first.done, first.file.name, first.file.size, first.sha256], [true, true, 'notes.md', 7, sha('hi 😮').digest('hex')]);
 	assert.equal(only(h).bytes.toString(), 'hi 😮');
 	assert.deepEqual(await h.upload(body), first);
-	assert.deepEqual([h.state.starts.length, h.state.grants[0]], [1, `${first.file.id}:token-1`]);
+	assert.equal(h.state.starts.length, 1);
 	assert.equal((await h.upload({ ...body, text: 'ho 😮' })).status, 409);
 	assert.equal((await h.upload({ ...body, filename: 'other.md' })).status, 409);
 	h.state.files.clear();
@@ -132,8 +131,8 @@ test('one request saves a file, grants the token, and is safe to repeat', async 
 
 test('an empty file and a session without a token work', async () => {
 	const h = harness();
-	const result = await h.upload({ requestId: 'empty', filename: 'empty.txt', text: '' }, { user: { id: 'owner', username: 'ada' } });
-	assert.deepEqual([result.done, result.file.size, h.state.puts, h.state.grants.length], [true, 0, 0, 0]);
+	const result = await h.upload({ requestId: 'empty', filename: 'empty.txt', text: '' }, { ownerId: 'owner' });
+	assert.deepEqual([result.done, result.file.size, h.state.puts], [true, 0, 0]);
 });
 
 test('parts arrive in any order, repeats are free, and the last one saves the file', async () => {
@@ -181,13 +180,10 @@ test('staged parts respect the storage that is left', async () => {
 	assert.deepEqual([refused.status, refused.code], [507, 'quota_exceeded']);
 });
 
-test('the same requestId from another token or owner is a separate file, and removed access stays removed', async () => {
+test('the same requestId from another token or owner is a separate file', async () => {
 	const h = harness();
 	const body = { requestId: 'same', filename: 'a.txt', text: 'abc' };
 	const ids = new Set();
-	for (const who of [{ user: { id: 'owner', username: 'ada' }, tokenId: 'a' }, { user: { id: 'owner', username: 'ada' }, tokenId: 'b' }, { user: { id: 'other', username: 'bob' }, tokenId: 'a' }]) ids.add((await h.upload(body, who)).file.id);
+	for (const who of [{ ownerId: 'owner', tokenId: 'a' }, { ownerId: 'owner', tokenId: 'b' }, { ownerId: 'other', tokenId: 'a' }]) ids.add((await h.upload(body, who)).file.id);
 	assert.equal(ids.size, 3);
-	h.state.revoked = true;
-	const revoked = await h.upload(body, { user: { id: 'owner', username: 'ada' }, tokenId: 'a' });
-	assert.deepEqual([revoked.status, revoked.code], [409, 'file_not_granted']);
 });

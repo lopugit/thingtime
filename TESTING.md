@@ -7574,7 +7574,7 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       and compare SHA-256. Opening any link again returns the same file and
       never a second one; changed content under the same `requestId` 409s, a
       wrong `sha256` 422s and saves nothing. The file shows in My Things as
-      private. A fenced token can read its own upload with `things-get?id=`.
+      private. A fenced token can upload, but sees no other file.
       Public-only tokens, tokens without Create, app grants and accounts
       without private uploads are refused. No `file-upload-staging` rows remain
       afterwards. Run `test:files`.
