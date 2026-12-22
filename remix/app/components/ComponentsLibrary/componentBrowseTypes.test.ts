@@ -9,6 +9,7 @@ import {
   parseSourceBindingParams,
   parseSourceInputsJson,
   pickActiveSource,
+  shouldLoadMore,
   sourceBindingToParams,
   type BrowseComponentEntry,
   type ComponentCardSource
@@ -143,4 +144,14 @@ test('parseSourceInputsJson accepts scalars and explicit ttArg path bindings', (
   assert.equal(parseSourceInputsJson('{"bad key":1}').ok, false);
   assert.equal(parseSourceInputsJson('not json').ok, false);
   assert.equal(parseSourceInputsJson('[1,2]').ok, false);
+});
+
+test('infinite scroll ignores a stale "in view" entry once the cards have pushed the sentinel down', () => {
+  // The Builder page portals its first cards in a frame after the sentinel: the
+  // observer can still report the sentinel at its old spot near the top.
+  assert.equal(shouldLoadMore([{ isIntersecting: true }], 16116, 900), false);
+  assert.equal(shouldLoadMore([{ isIntersecting: true }], 398, 900), true);
+  assert.equal(shouldLoadMore([{ isIntersecting: true }], 1499, 900), true);
+  assert.equal(shouldLoadMore([{ isIntersecting: false }], 398, 900), false);
+  assert.equal(shouldLoadMore([], 398, 900), false);
 });
