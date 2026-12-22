@@ -2380,6 +2380,26 @@ function — `remix/scripts/patch-vercel-output.mjs`).
 - [ ] A normal browser load of `/post/<id>`, `/profile/<username>`, and
       `/p/<id>` still renders the SPA (the injected head block must not break
       the shell).
+- [ ] A missing script, stylesheet, source map or build asset
+      (`/assets/<anything>`; `*.js`, `*.mjs`, `*.css`, `*.map` at the root,
+      under `/_vercel/` or under a `public/` folder) answers 404 `text/plain`
+      with `Cache-Control: no-store`, never the HTML shell with 200, from a
+      browser user agent and from curl:
+      `curl -sI https://<origin>/assets/missing-0a1b2c3d.js`. A full load of
+      `/profile/<name>.js` still draws the profile page. A 200 shell is
+      parsed as the script ("Unexpected token '<'") and can be cached as the
+      file. `npm --prefix remix run test:agent-docs:built` checks the compiled
+      Nitro function; `verify:vercel-output` checks the route sits after the
+      filesystem and API routes and before every page shell.
+- [x] 2026-12-19: Built output on a local server that routes like the Vercel
+      config, with the `/branding_old` route chunk hidden, headless Chromium:
+      the chunk answers 404 and a dynamic `import()` of it rejects with
+      "Failed to fetch dynamically imported module", which the stale-chunk
+      guard recognises. A direct load and a stale tab navigating client-side
+      both reload once through `tt-chunk-reload`, then once more through the
+      root error page's session recovery (`tt-session-recovery-reload`, its
+      own back-off), then stop: 3 loads within 0.5 s, none in the next 60 s.
+      Baseline with nothing hidden: 1 load.
 
 ## Emailed-link origin trust (`remix/app/api/utils/auth/appOrigin.ts`)
 

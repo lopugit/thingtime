@@ -32,6 +32,18 @@ const UNFURLER_TOKENS = [
 ].join('|');
 export const UNFURLER_USER_AGENT = `^.*(?:${UNFURLER_TOKENS}).*$`;
 
+// Paths that name a static file, never a page: anything under Vite's /assets/,
+// and a script, stylesheet or source map at the root, under a `_` folder (such
+// as /_vercel/) or under a folder of public/. When no such file exists the
+// request gets a 404, not the HTML shell. A 200 shell would be parsed as the
+// script ("Unexpected token '<'") and could be cached as if it were the file.
+// Checked after the filesystem and API routes, before every page shell.
+// The extension rule skips page routes that take a name, because usernames
+// and slugs may contain dots (/profile/john.js is a profile page).
+export const STATIC_FOLDERS = 'branding|demos|docs|downloads|draft-preview|embed|library|pdfjs|platform|sdk|vendor';
+export const STATIC_ASSET_PATH = `^/(?:assets/.*|(?:[^/]+|_[^/]*/.*|(?:${STATIC_FOLDERS})/.*)\\.(?:js|mjs|css|map))$`;
+export const isStaticAssetPath = (pathname) => new RegExp(STATIC_ASSET_PATH).test(pathname);
+
 // Route conditions that select a browser navigation.
 export const browserOnly = {
 	has: [{ type: 'header', key: 'user-agent', value: BROWSER_USER_AGENT }],

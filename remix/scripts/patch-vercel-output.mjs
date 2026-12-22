@@ -3,6 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
 import { mediaWorkerCsp, draftPreviewCsp, platformRuntimeCsp, authorizeCsp, librarySdkCsp, librarySandboxCsp, designBundlesCsp, mcpLabCsp, prodCsp } from './csp.mjs';
+import { STATIC_ASSET_PATH, browserOnly } from './app-shell-routing.mjs';
 
 const configPath = '.vercel/output/config.json';
 const config = JSON.parse(readFileSync(configPath, 'utf8'));
@@ -45,6 +46,14 @@ const socialCardRoute = {
 	headers: socialCardHeaders,
 	dest: serverFallbackRoute?.dest || '/index.html'
 };
+// Browsers take the identical static shell straight from the CDN; only link
+// unfurlers, crawlers and unknown clients reach the social controller. See
+// app-shell-routing.mjs for why and how a browser is recognised.
+const staticAssetMissRoute = serverFallbackRoute
+	? { src: STATIC_ASSET_PATH, headers: { 'Cache-Control': 'no-store' }, dest: serverFallbackRoute.dest }
+	: { src: STATIC_ASSET_PATH, headers: { 'Cache-Control': 'no-store' }, status: 404 };
+const browserRootRoute ={ src: '^/$', ...browserOnly, headers: appShellHeaders, dest: '/index.html' };
+const browserShellRoute = { src: '^/(?:.*)$', ...browserOnly, headers: appShellHeaders, dest: '/index.html' };
 
 config.routes = [
   // Global Content-Security-Policy (no 'unsafe-eval' — see scripts/csp.mjs).
@@ -126,6 +135,10 @@ config.routes = [
   filesystemRoute ?? { handle: 'filesystem' },
   apiRootDataRoute ?? { src: '/api/root-data', dest: '/api/root-data' },
   apiCatchAllRoute ?? { src: '/api/(?:.*)', dest: '/api/[...]' },
+	// A script, stylesheet or build asset the filesystem did not have is a 404,
+	// never a page shell (see app-shell-routing.mjs). no-store replaces the
+	// immutable header the /assets/ route stamped above.
+	staticAssetMissRoute,
 	// Rich 1200×630 cards are rendered only by the safe social controller. The
 	// companion public route list sends every shareable URL variant through the
 	// same handler, where its tags are built from anonymous projections.

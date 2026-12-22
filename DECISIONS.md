@@ -110,16 +110,25 @@ These patterns show up again and again — default to them when unsure:
   and the HTML docs carry their text for non-JS clients. The wider React
   parity audit and roadmap is `docs/builder-react-parity.md`.
 
-**No Vercel Analytics in the desktop app (2026-12-19)**
-- **The desktop app skips the Vercel Analytics script instead of the local
-  server learning a fake `/_vercel/insights` route.** Vercel serves that
-  script and its beacon only to its own deployments. The desktop app serves
-  the same web build from a local server, which answered the script with the
-  HTML shell, so every full load threw "Unexpected token '<'" and no visit was
-  counted anyway. Gating the `analytics` region on the existing desktop flag
-  (`useElectronDesktop`) removes the error and sends nothing from the desktop
-  app; web analytics are unchanged. Desktop usage analytics, if wanted, would
-  be a separate choice.
+**A missing script or build asset is a 404, never the page shell (2026-12-19)**
+- **Any path under `/assets/`, and a `.js`, `.mjs`, `.css` or `.map` path at
+  the root, under a `_` folder (`/_vercel/`) or under a `public/` folder,
+  that has no file gets a plain-text 404 with `no-store`.** Before this, the
+  page catch-all answered it with the HTML shell and 200: the browser parsed
+  the shell as the script ("Unexpected token '<'"), and the `/assets/`
+  route's year-long `immutable` header could pin that HTML in a cache as the
+  file. One pattern (`STATIC_ASSET_PATH`) drives both the Nitro catch-all
+  (web and the desktop app's local server) and the Vercel route, so the two
+  cannot drift.
+- **Vercel sends these misses to the Nitro function rather than answering 404
+  in the route config.** One code path answers them everywhere, and only
+  misses cost an invocation: every real file is served by the filesystem
+  route first.
+- **The extension rule is a list of places files live, not "any path ending
+  in `.js`".** Usernames and slugs may contain dots, so `/profile/john.js` is
+  a profile page and must keep its shell. A new `public/` folder that is not
+  added to `STATIC_FOLDERS` only falls back to the old behaviour, and a test
+  fails until it is listed.
 
 **The app layout is a Builder page (2026-12-18)**
 - **The root draws one Builder page, the Thingtime app; native and Builder
