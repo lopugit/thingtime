@@ -23,6 +23,34 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   `api.actions-run-scope` 1.0.0, `api.actions-run` 1.49.0 (`delegated`),
   `api.actions-runs` 1.1.0 (`mode`, `runBy`). See
   `docs/relational-access.md`. **Claude (AI)**
+- 2026-12-22: **Agents that can only open links can now upload files.**
+  `/api/v1/files/upload-get?payload={"token":…,"requestId":…,"filename":…,"text":…}`
+  saves a private file to My Things. Use `data` for base64 bytes, and `part` and
+  `parts` for files too long for one link. Parts can arrive in any order, every
+  link is safe to open again, and the reply includes the file's SHA-256. The
+  token needs Create (`things.create`). Before, uploads needed a full sign-in
+  and a direct PUT to storage, so a token or a link could not do it. New
+  `api.files-upload` 1.0.0; `api.user-request-token-status` 1.1.0 adds a ready
+  `uploadFile` link. See `docs/agent-get-requests.md`. **Claude (AI)**
+- 2026-12-22: **The profile page is one Builder block per section, with a
+  new look.** In Builder Thingtime the profile was a single Component block.
+  It is now five (page states, header, activity graph, composer, posts), so
+  a block you add in the Builder can sit above, below or between any of them
+  and span the full width. The native parts stay mounted through the same
+  slots. Both layouts share the redesign: an edge-to-edge banner on phones,
+  a larger overlapping avatar with **Share** and **Edit profile** beside it,
+  a calendar "Joined" line and a **Posts** tab with a rainbow underline. A
+  copy saved before this keeps its single block until **Reset to default**.
+  See `docs/feature-map/ui-shell-menus-and-design-system.md` → Builder
+  profile page. **Claude (AI)**
+- 2026-12-22: **Routes can be ordered with constraints, for any number of
+  stops.** `POST /api/v1/maps` `optimize` (`api.maps` 1.3.0) accepts
+  priorities, service and buffer minutes, arrival windows, before/after rules,
+  a departure time and fixed ends, and returns a timed schedule. Road costs
+  use the Mapbox Matrix and Directions APIs; `costSource: 'straight'` needs no
+  provider. Up to 12 stops without constraints still use Mapbox Optimization
+  v1. The maps request body no longer has a 96 KB cap. See `docs/maps.md`.
+  **Claude (AI)**
 - 2026-12-15: **The Thingtime Mac app now updates itself.** When it runs
   from `~/Applications/Thingtime.app`, it checks GitHub about a minute after
   launch and then every four hours for a newer release built from `main`. It
@@ -338,6 +366,18 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-22: **Comments can be edited, and they use the full editor by
+  default.** Comment actions (⋯) → Edit opens the full editor on your own
+  comments and replies, in a thread or on the comment's own page, so you can
+  add photos, files, @mentions and tags to something already sent. Edit was
+  missing from the comment menu, and saving one from its own page always
+  failed because the editor sent an audience, which a comment inherits. A
+  comment written in the one-line box keeps its id, reactions and replies when
+  it gains formatting or attachments (`api.things` 1.79.0,
+  `api.things-update` 1.39.0). New comments and replies open the same editor;
+  Cmd/Ctrl+Enter sends. **Settings → Things → Comments → Use the full editor**
+  brings back the one-line box. Builds on the unmerged PR #1603.
+  **Claude (AI)**
 - 2026-12-18: **A saved app layout missing a region is repaired, not
   replaced.** When a viewer's `thingtime-app` copy lacks a region (a newer
   build added one), `acceptAppLayout` puts that region next to its built-in
@@ -2077,7 +2117,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 - 2026-10-23: Build Vercel production, custom environments and previews on GitHub
   Actions, upload only prebuilt output, and disable native source builds. Keep
-  protected publisher credentials separate from product compilation.
+  protected publisher credentials separate from product compilation. Activate
+  current-app staging, preserve cron schedules/regions in prebuilt metadata,
+  and keep existing provider branch aliases current.
+  [Migration and verification](../PRs/1206-codex-vercel-actions-only-build-all-vercel-deployments-on-github-actions.md). **Codex (AI)**
 
 - 2026-10-23: Limit PR 1164 to reusable local-media and editable Builder primitives. Author compressor Pages/Components directly as saved Things; retain the legacy suite and fix capability-compatible file-sync assertions.
 
