@@ -335,7 +335,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   `ERR_IMPORT_ATTRIBUTE_MISSING`. A pnpm patch (`remix/patches/`,
   vercel/workflow#3157, #4442) makes the steps bundler inline JSON, as the
   production build already does. `test:dependencies` now builds the bundle the
-  way dev does and loads it natively.
+  way dev does and loads it natively. The dependency check that dev, build,
+  lint and worktree bootstrap run now also confirms every pnpm patch is
+  applied and forces one relink when it is not: an `--offline` install on a
+  checkout installed before the patch linked the patched folder with the
+  original files (22 Dec).
   [PR #1718 notes](../PRs/1718-claude-workflow-json-imports--inline-json-in-the-local-workflow-steps-bundle-so-lopu-replies-stream-on-dev.md) **Claude (AI)**
 - 2026-12-19: **Builder Thingtime: the Components library is a Builder
   page.** In Builder Thingtime (not the desktop app) `/components` draws its

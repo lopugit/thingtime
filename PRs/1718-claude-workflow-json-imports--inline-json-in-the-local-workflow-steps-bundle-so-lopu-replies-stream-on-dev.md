@@ -43,6 +43,17 @@ on our attribute-less and named JSON imports.
   attributes.
 - `remix/.gitignore` now ignores `.workflow-data`, the local runs, steps and
   queue state that a dev Lopu reply writes.
+- `remix/scripts/ensure-dependencies.js` (the check dev, build, lint,
+  `worktree-setup` and `worktree-bootstrap` run) now confirms every pnpm patch
+  is applied. Reproduced on 22 Dec: a checkout installed before the patch
+  existed, then `pnpm install --frozen-lockfile --offline` (or
+  `--prefer-offline`) once it does, links
+  `@workflow+builders@4.1.6_patch_hash=…` with the original files. Nothing
+  fails until a Lopu reply runs a step. A plain install keeps those files;
+  `--force` rewrites them. The check reads `patchedDependencies` from
+  `pnpm-workspace.yaml`, takes each patch's first added line per file as a
+  marker, and when an installed patched folder lacks it, runs the existing
+  single forced relink (`--check` reports `unpatched: …`).
 
 ## Checks
 
@@ -51,7 +62,18 @@ on our attribute-less and named JSON imports.
   it with plain Node (no tsx). It asserts that no external JSON import is left,
   that `POST` loads and that `runLopuPart` is registered. It fails on the
   unpatched builder ("JSON imports must be inlined") and passes with the patch.
-- `test:dependencies`: 10/10 pass.
+- `test:dependencies`: 13/13 pass (22 Dec, with the patch check). New tests:
+  a fake install with the original files is reported unpatched and with the
+  patched files is not; an unpatched dependency triggers exactly one
+  `--force` install; `--check` reports it without installing; this checkout
+  has every patch applied.
+- Patch check, 22 Dec, on a worktree left in the broken state: `--check`
+  failed with `unpatched: @workflow/builders@4.1.6` and the steps-bundle test
+  failed ("JSON imports must be inlined"). `node scripts/ensure-dependencies.js`
+  ran one forced relink (24 s); the marker was then present, `--check`
+  passed and the steps-bundle test passed 1/1. In a scratch copy, the
+  pre-patch install followed by `--offline` and by `--prefer-offline` both
+  left the marker missing; `--force` restored it.
 - `typecheck`: 0 errors.
 - `lint:files` on the new test: clean.
 - `npm run build` (includes `verify:vercel-output`): passes. The production

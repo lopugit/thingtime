@@ -57,7 +57,9 @@ npm run web-pms                     # start/restart the PM2-managed dev stack
 tracked `.githooks/post-checkout` the first time a linked worktree is checked
 out without `remix/node_modules/.pnpm`; `ensure-dependencies.js` holds an
 install lock, so a bootstrap still running in the background and your own
-`npm run worktree-setup` never write `node_modules` at once. It copies the
+`npm run worktree-setup` never write `node_modules` at once. It also checks
+that every pnpm patch (`patchedDependencies` in `remix/pnpm-workspace.yaml`)
+is applied in the installed copy and forces one relink when it is not. It copies the
 `.env*` entries of `.worktreeinclude` and writes two `.claude/launch.json`
 entries: `thingtime-web-<port>` attaches to the PM2 stack, `…-foreground`
 owns a fresh stack (only while PM2's is stopped — same ports). Ports come from

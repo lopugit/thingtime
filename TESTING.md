@@ -17,6 +17,12 @@ JSON. Run `npm --prefix remix run test:dependencies`, which includes
 - [x] 2026-12-19: after `npm run build`, the production step function
       (`.vercel/output/functions/.well-known/workflow/v1/step.func/index.js`)
       still inlines `data-by-emoji.json` and has no external JSON import.
+- [x] 2026-12-22: a checkout installed before the patch, then
+      `pnpm install --frozen-lockfile --offline`, has
+      `@workflow+builders@4.1.6_patch_hash=…` without the patch.
+      `node scripts/ensure-dependencies.js --check` reports
+      `unpatched: @workflow/builders@4.1.6`; a plain run forces one relink,
+      after which the marker is present and the steps-bundle test passes.
 
 ## Builder lists, scrolling and transitions (2026-12-12)
 
