@@ -40,6 +40,10 @@ const StablePasswordGenerator = React.memo(PasswordGenerator);
 const StablePasswordIconEditor = React.memo(PasswordIconEditor);
 const StablePasswordPasskeySetup = React.memo(PasswordPasskeySetup);
 
+const StablePasswordGenerator = React.memo(PasswordGenerator);
+const StablePasswordIconEditor = React.memo(PasswordIconEditor);
+const StablePasswordPasskeySetup = React.memo(PasswordPasskeySetup);
+
 /** `placement` is where the item lives and what this account may do with it.
  * It never travels in a save body except as the new item's destination vault. */
 type Draft = { id: string; revision: number; entry: PasswordEntry; placement: PasswordEntryPlacement };

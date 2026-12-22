@@ -226,6 +226,23 @@ test('configured OpenAI credential import advertises its corrected contract on b
 	assert.equal(typeof routeModules['v1/admin/ci/credentials'], 'function');
 });
 
+test('configured OpenAI credential import advertises its corrected contract on both manifests', () => {
+	const feature = 'api.admin-ci-credentials';
+	const versions = [
+		createApiCapabilitiesManifest().features[feature],
+		thingtimeCapabilityManifest('https://thingtime.test').features[feature].version
+	];
+	for (const version of versions) {
+		assert.equal(version, '3.1.1');
+		assert.equal(capabilitySatisfies(version, '3.1.1'), true);
+	}
+	for (const version of [undefined, '1.0.0', '3.0.0', '3.1.0', '4.0.0']) {
+		assert.equal(capabilitySatisfies(version, '3.1.1'), false);
+	}
+	for (const version of ['3.1.2', '3.2.0']) assert.equal(capabilitySatisfies(version, '3.1.1'), true);
+	assert.equal(typeof routeModules['v1/admin/ci/credentials'], 'function');
+});
+
 test('Timeline synchronization is registered and versioned on both capability manifests', () => {
 	assert.equal(createApiCapabilitiesManifest().features['api.mongodb-endpoint'], '1.1.0');
 	assert.equal(thingtimeCapabilityManifest('https://thingtime.test').features['api.mongodb-endpoint'].version, '1.1.0');
@@ -840,7 +857,7 @@ test('subspace rename requires the post-media additive contract', () => {
 test('background AI requires compatible operation and task contracts on both manifests', () => {
  const legacy = createApiCapabilitiesManifest(Object.keys(routeModules));
  const discovery = thingtimeCapabilityManifest('https://background.test');
- for (const [feature, required] of Object.entries({ 'api.lopu-background-tasks': '1.3.2', 'api.lopu-chats-reply': '1.21.1', 'api.lopu-voice-reply': '1.5.0', 'api.lopu-musing': '1.1.0', 'api.ai-complete': '1.2.0' })) {
+ for (const [feature, required] of Object.entries({ 'api.lopu-background-tasks': '1.4.0', 'api.lopu-chats-reply': '1.21.1', 'api.lopu-voice-reply': '1.5.0', 'api.lopu-musing': '1.1.0', 'api.ai-complete': '1.2.0' })) {
   assert.equal(legacy.features[feature], required);
   assert.equal(discovery.features[feature].version, required);
   assert.equal(capabilitySatisfies(required, required), true);
@@ -1077,6 +1094,27 @@ test('gateway discovery and every Connections major2 operation retain their exac
     assert.equal(legacy.features[feature], version);
     assert.equal(discovery.features[feature].version, version);
     if (version.startsWith('2.')) for (const old of [undefined, '1.0.0', '3.0.0']) assert.equal(capabilitySatisfies(old, version), false);
+  }
+  assert.equal(discovery.gateway, null);
+  for (const [feature, path, methods] of [
+    ['api.environment-gateway', '/.well-known/thingtime-capabilities.json', ['GET']],
+    ['api.environment-gateway', '/.well-known/thingtime-capabilities.json-docs', ['GET', 'POST']],
+    ['api.social-card', '/social-card', ['GET']],
+    ['api.social-card', '/social-card-docs', ['GET', 'POST']]
+  ] as const) assert.deepEqual(discovery.operations.find(operation => operation.feature === feature && operation.path === path)?.methods, methods);
+});
+
+
+test('gateway discovery and every Connections major2 operation retain their exact requirements', () => {
+  const legacy = createApiCapabilitiesManifest(Object.keys(routeModules));
+  const discovery = thingtimeCapabilityManifest('https://gateway-contract.test');
+  for (const [feature, version] of [
+    ['api.environment-gateway', '1.2.1'], ['api.social-card', '1.0.1'],
+    ...['connections', 'connections-providers', 'connections-feed', 'connections-oauth-begin', 'connections-oauth-callback', 'connections-request'].map(id => [`api.${id}`, '2.0.0'])
+  ]) {
+    assert.equal(legacy.features[feature], version);
+    assert.equal(discovery.features[feature].version, version);
+    if (version === '2.0.0') for (const old of [undefined, '1.0.0', '3.0.0']) assert.equal(capabilitySatisfies(old, version), false);
   }
   assert.equal(discovery.gateway, null);
   for (const [feature, path, methods] of [

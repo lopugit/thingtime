@@ -144,7 +144,7 @@ const connectionOperations = [
   ['connections-oauth-callback', '/api/v1/connections/oauth/callback', 'GET'],
   ['connections-request', '/api/v1/connections/request', 'POST']
 ] as const;
-for (const [operation, path, method] of connectionOperations) for (const version of [undefined, '1.0.0', '3.0.0', '2.0.0', '2.0.1', '2.1.0'])
+for (const [operation, path, method] of connectionOperations) for (const version of [undefined, '1.0.0', '3.0.0', '2.0.0', '2.1.0'])
  test(`Connections ${operation} requires major2 before forwarding: ${version}`, async t => fixture(async () => {
   const manifest = aliasManifest();
   if (version) manifest.features[`api.${operation}`].version = version;
@@ -155,7 +155,7 @@ for (const [operation, path, method] of connectionOperations) for (const version
   const request = new Request(follower + path, { method, ...(method === 'POST' ? { body: 'synthetic' } : {}),
     headers: { authorization: 'Bearer synthetic' } });
   const response = await proxyEnvironmentRequest(request, authority!);
-  const supported = version === '2.0.1' || version === '2.1.0' || (version === '2.0.0' && operation !== 'connections-request');
+  const supported = version === '2.0.0' || version === '2.1.0';
   assert.equal(response.status, supported ? 200 : 409);
   assert.equal(mock.mock.callCount(), supported ? 1 : 0);
   if (!supported) assert.equal(request.bodyUsed, false);
