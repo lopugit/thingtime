@@ -51,7 +51,7 @@ public enum PasswordSessionStore {
         // to a different origin/account in the normal-sign-in editor.
         guard status == errSecSuccess, let data else { throw PasswordProviderError.unavailable }
         let decoded = try JSONDecoder().decode(ProviderSession.self, from: data)
-        let session = try ProviderSession(origin: decoded.origin, ownerId: decoded.ownerId, cookie: decoded.cookie, companionConnectionID: decoded.companionConnectionID)
+        let session = try ProviderSession(origin: decoded.origin, ownerId: decoded.ownerId, cookie: decoded.cookie)
         return (session.origin, session.ownerId)
     }
     public static func save(_ session: ProviderSession) throws {

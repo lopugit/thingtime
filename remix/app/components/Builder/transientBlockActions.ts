@@ -24,7 +24,7 @@ export type TransientBlockInvocation = {
 	value: string | boolean | undefined;
 	readField: (name: string) => string | boolean | undefined;
 	readFile: (name: string) => File | undefined;
-	/** Static validation from the trusted adapter for this exact live control. */
+	/** Trusted static validation for this exact control, never authored regex. */
 	setValidity?: (message: string) => void;
 	signal: AbortSignal;
 };

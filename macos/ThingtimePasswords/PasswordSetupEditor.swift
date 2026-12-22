@@ -7,7 +7,7 @@ import ThingtimePasswordCore
 @MainActor final class PasswordSetupEditor: NSViewController, WKNavigationDelegate, WKScriptMessageHandler {
     private let setup = AuthenticatorSetupBridge()
     private var browser: WKWebView?
-    private let status = NSTextField(wrappingLabelWithString: "Loading the configured Thingtime destination.")
+    private let status = NSTextField(wrappingLabelWithString: "Sign in normally in this private window. Setup codes remain in memory until you review and save them.")
     private var origin: URL?
     private var owner: String?
     override func loadView() {
@@ -26,10 +26,7 @@ import ThingtimePasswordCore
         retryDestination()
     }
     @objc private func openThingtime() {
-        let host = Bundle.main.bundleIdentifier ?? ""
-        let desktopID = Bundle.main.object(forInfoDictionaryKey: "ThingtimeDesktopBundleIdentifier") as? String ?? (host == "com.thingtime.passwords" ? "com.thingtime.desktop" : "")
-        guard !desktopID.isEmpty else { return }
-        if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: desktopID) { NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration(), completionHandler: nil) }
+        if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.thingtime.desktop") { NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration(), completionHandler: nil) }
     }
     @objc private func openSettings() { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Passwords-Settings.extension")!) }
     @objc private func destinationChanged() { retryDestination() }
@@ -70,7 +67,7 @@ import ThingtimePasswordCore
             let web = replaceBrowser()
             origin = destination.origin; owner = destination.owner
             setup.configure(webView: web, origin: destination.origin, expectedOwner: destination.owner)
-            status.stringValue = "Destination: \(destination.origin.absoluteString)"
+            status.stringValue = "Destination: \(destination.origin.absoluteString). Sign in normally to review setup codes. Native AutoFill credentials are not reused in this window."
             web.load(URLRequest(url: destination.origin.appendingPathComponent("passwords")))
         } catch {
             if origin != nil {
