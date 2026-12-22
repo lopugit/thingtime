@@ -323,7 +323,7 @@ export const useTtActionClicks = (options?: {
 					if (!mountedRef.current || identity !== identityRef.current) return;
 					const run = (values: Record<string, unknown>) => {
 						if (!mountedRef.current || identity !== identityRef.current) throw new Error('Account or page changed.');
-						return runRuntime.sharedRun ? runRuntime.sharedRun(action, values) : runApi.v1.actions.run({ action, inputs: values, source: 'component' });
+						return runRuntime.sharedRun ? runRuntime.sharedRun(action, values, { click: true }) : runApi.v1.actions.run({ action, inputs: values, source: 'component' });
 					};
 					notifyComponentControlActivation(control);
 					// source: 'component' NARROWS server-side resolution to actions
@@ -355,7 +355,7 @@ export const useTtActionClicks = (options?: {
 					} else if (response?.status === 'ok') {
 						const toast = toastFromResult(response.result, {
 							title: '⚡ Action ran ✓',
-							description: `${response.durationMs}ms · ${response.opsUsed} ops`
+							description: response.mode === 'delegated' ? 'It ran for its owner. They can see what you sent and that you ran it.' : `${response.durationMs}ms · ${response.opsUsed} ops`
 						});
 						if (toast) {
 							lopuRef.current({

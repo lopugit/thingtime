@@ -53,7 +53,9 @@ manifests derive registered routes. `api.auth-me` 1.3 adds non-failing provision
 Things 1.68/Things-update 1.30 retain private managed-folder boundaries. See
 [the contract](../private-device-diagnostics.md); run diagnostic, schema, owner
 query, capability suites and the built API diagnostics fixture.
-Relational access uses `api.things-acl` 1.0.0 at
+Run scopes use `api.actions-run-scope` 1.0.0 at `/api/v1/actions/run-scope`
+(owner GET review; POST approve).
+Relational access uses `api.things-acl` 1.1.0 at
 `/api/v1/things/acl` (owner GET pages; POST add/remove). `api.things` 1.65.0
 and `api.things-update` 1.29.0 add ACL revision metadata and optional
 replacement fencing while preserving complete legacy ACL projections.

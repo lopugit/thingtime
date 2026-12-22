@@ -3,7 +3,7 @@ import { checkFeatureLimits, exceedsLimit, featureLimitRefusal, isUnlimited, typ
 import { jsonByteLength, measureDefinition } from '../../../schemas/definitionMeasurements';
 import { HOST_RUN_MS } from '../../../utils/workGuard';
 import type { GrantFamily } from './relationalAcl';
-import { ACL_ENTRY_KIND, aclMarkerClause, aclWithoutMarkersClause, legacyAclFence, nextAclUpdatedAt, validRelationalAclRoot, aclEntryId, aclEntryPrefix, aclSubject, assertRelationalAclSnapshot, evaluatedAcl, hasRelationalAclEntries, grantFields, grantFamilyMatch, legacyTokenAcl, tokenGrantAllows, partitionAcl, prepareRelationalAcls, prepareTokenReadGrants, tokenReadFenceBlocks, tokenReadFenceOf, tokenReadProven, readAllThingAclEntries as readStoredAclEntries, relationalAclCandidateStages, replaceRelationalAcl, rootAcl } from './relationalAcl';
+import { ACL_ENTRY_KIND, aclMarkerClause, aclWithoutMarkersClause, legacyAclFence, nextAclUpdatedAt, validRelationalAclRoot, aclEntryId, aclEntryPrefix, aclSubject, assertRelationalAclSnapshot, evaluatedAcl, hasRelationalAclEntries, grantBaseline, grantFields, grantFamilyMatch, sanitizeRunEntries, legacyTokenAcl, tokenGrantAllows, partitionAcl, prepareRelationalAcls, prepareTokenReadGrants, tokenReadFenceBlocks, tokenReadFenceOf, tokenReadProven, readAllThingAclEntries as readStoredAclEntries, relationalAclCandidateStages, replaceRelationalAcl, rootAcl } from './relationalAcl';
 import { eligibleLibraryArchive, libraryArchiveMatch, libraryArchiveNeedsMinimalPresentation, minimalLibraryArchivePresentation } from './libraryArchiveEligibility';
 import { isDiagnosticContent, isManagedDebugFolder } from '../devices/deviceDiagnosticIdentity';
 import { contentExecutionHeld, contentExecutionHold, contentExecutionStates, type ContentExecutionHold } from './contentExecutionGate';
@@ -262,6 +262,10 @@ export type ThingDoc = {
   tokenAclGeneration?: string;
   tokenAclRevision?: string;
   tokenAclEntryCount?: number;
+  // Who may run this Action with its owner's authority (family 'run'). Absent = nobody else.
+  runAclGeneration?: string;
+  runAclRevision?: string;
+  runAclEntryCount?: number;
   // Server-maintained Timeline revision fence; never accepted from generic input.
   timelineHeadId?: string;
   // Protected reference and rebuild fence for one derived metadata child.
@@ -3164,18 +3168,20 @@ const aclManagementDoc = async (things: any, viewer: Viewer, id: string, session
   if (doc.aclGeneration !== undefined && !validRelationalAclRoot(doc)) return fail(409, 'The audience compatibility fence changed. Refresh before editing grants.');
   if (await patVisibilityBlocksDoc(viewer, doc)) return patVisibilityFail(viewer);
   if (family === 'audience' && rootAcl(doc).includes(ACL_INHERIT)) return fail(400, 'Attached things inherit their target audience');
+  if (family === 'run' && !thingtimeOf(doc).includes('action')) return fail(400, 'Only an Action can be shared to run');
   return doc as ThingDoc;
 };
 
 const mutateThingAclEntries = async (viewer: Viewer, id: string, input: readonly string[], remove: boolean, options: AclMutationOptions): Promise<Fail | { ok: true; doc: ThingDoc }> => {
   const family = options.family || 'audience', fields = grantFields(family);
-  const parsed = family === 'token' ? sanitizeTokenAcl(input) : sanitizeAcl(input);
+  const parsed = family === 'token' ? sanitizeTokenAcl(input) : family === 'run' ? sanitizeRunEntries(input) ?? fail(400, 'Run entries look like tt:user/<username> or tt:group/<group id>') : sanitizeAcl(input);
   if (isFail(parsed)) return parsed;
+  if (family === 'run' && (viewer?.pat || isCustomMongoEndpointActive())) return fail(403, 'Run access is managed by the signed-in owner on Thingtime storage');
   if (!parsed) return fail(400, 'Grant entries are required');
   if (family === 'audience' && parsed.includes(ACL_INHERIT)) return fail(400, 'tt:inherit is set by the server');
   const things = await getThingsCollection();
   let result: ThingDoc | null = null;
-  const capture = family === 'token' || options.captureTimeline === false || !viewer?.id ? null : newThingMutationCapture(viewer.id);
+  const capture = family !== 'audience' || options.captureTimeline === false || !viewer?.id ? null : newThingMutationCapture(viewer.id);
   const write = async (session: any) => {
     const before = await aclManagementDoc(things, viewer, id, session, family);
     if (isFail(before)) throw new StorageMutationError(before.status, 'storage_conflict', before.error);
@@ -3184,17 +3190,24 @@ const mutateThingAclEntries = async (viewer: Viewer, id: string, input: readonly
     if (options.expectedAclGeneration !== undefined && options.expectedAclGeneration !== ((before as any)[fields.generation] || null) &&
         !(family === 'audience' && options.expectedAclGeneration === null && before.aclLegacyRevision === true))
       throw new StorageMutationError(409, 'storage_conflict', 'The audience changed after this grant was prepared');
+    if (family === 'run' && !remove) {
+      // Another account could add members to a group it owns, so only the owner's own groups count.
+      const groupIds = parsed.filter(entry => entry.startsWith('tt:group/')).map(entry => entry.slice('tt:group/'.length));
+      const owned = groupIds.length ? await things.countDocuments({ shareId: { $in: groupIds }, thingtime: 'group', ownerId: before.ownerId }, { session }) : 0;
+      if (owned !== groupIds.length) throw new StorageMutationError(400, 'storage_conflict', 'You can only choose groups you own');
+    }
     const timelineBefore = capture && before.ownerId !== 'system' ? { ...before, acl: await readStoredAclEntries(things, before, session), aclGeneration: undefined } : null;
     const updatedAt = nextAclUpdatedAt(before.updatedAt);
-    const doc = { ...before, updatedAt, aclWriteFenceAfter: updatedAt };
+    // Run grants leave the audience, its write fence and token grants untouched.
+    const doc = { ...before, updatedAt, ...(fields.value ? { aclWriteFenceAfter: updatedAt } : {}) };
     if ((doc as any)[fields.generation] !== undefined && (typeof (doc as any)[fields.generation] !== 'string' || !(doc as any)[fields.generation])) throw new StorageMutationError(409, 'storage_conflict', 'Grant generation is unavailable. Refresh and retry.');
     if ((doc as any)[fields.generation] === undefined) {
-      await replaceRelationalAcl(things, doc, family === 'token' ? legacyTokenAcl(before) : rootAcl(before), session, family);
+      await replaceRelationalAcl(things, doc, grantBaseline(before, family), session, family);
       if (family === 'audience') doc.aclLegacyRevision = true;
     }
     if (!Number.isSafeInteger((doc as any)[fields.count]) || (doc as any)[fields.count] < 0) throw new StorageMutationError(409, 'storage_conflict', 'Grant accounting is unavailable. Refresh and retry.');
     const revision = (doc as any)[fields.generation] as string;
-    const { baseline, relational } = family === 'token' ? { baseline: [], relational: parsed } : partitionAcl(parsed, doc.appId);
+    const { baseline, relational } = family === 'audience' ? partitionAcl(parsed, doc.appId) : { baseline: [], relational: parsed };
     const actualBaseline = baseline.filter(entry => parsed.includes(entry));
     const nextBaseline = remove ? rootAcl(doc).filter(entry => !actualBaseline.includes(entry)) : [...new Set([...rootAcl(doc), ...actualBaseline])];
     if (family === 'audience') { doc.aclBaseline = nextBaseline; doc.aclBaselineVersion = 1; doc.acl = legacyAclFence(nextBaseline); }
@@ -3226,8 +3239,8 @@ const mutateThingAclEntries = async (viewer: Viewer, id: string, input: readonly
     (doc as any)[fields.revision] = randomUUID();
     // Touching the exact root serializes grants with replacements/deletion.
     const updated = await things.updateOne({ _id: before._id, updatedAt: before.updatedAt, tokenAclRevision: before.tokenAclRevision || { $exists: false } }, {
-      $set: { [fields.value]: (doc as any)[fields.value], [fields.generation]: revision, [fields.revision]: (doc as any)[fields.revision], [fields.count]: count, aclWriteFenceAfter: doc.aclWriteFenceAfter, ...(family === 'audience' ? { aclLegacyRevision: doc.aclLegacyRevision === true, aclBaseline: doc.aclBaseline, aclBaselineVersion: doc.aclBaselineVersion } : {}), updatedAt: doc.updatedAt },
-      $unset: family === 'audience' ? { visibility: '' } : { createdByTokenId: '' }
+      $set: { ...(fields.value ? { [fields.value]: (doc as any)[fields.value], aclWriteFenceAfter: doc.aclWriteFenceAfter } : {}), [fields.generation]: revision, [fields.revision]: (doc as any)[fields.revision], [fields.count]: count, ...(family === 'audience' ? { aclLegacyRevision: doc.aclLegacyRevision === true, aclBaseline: doc.aclBaseline, aclBaselineVersion: doc.aclBaselineVersion } : {}), updatedAt: doc.updatedAt },
+      ...(family === 'run' ? {} : { $unset: family === 'audience' ? { visibility: '' } : { createdByTokenId: '' } })
     }, { session });
     if (!updated.matchedCount) throw new StorageMutationError(409, 'storage_conflict', 'The Thing changed while its audience was being updated');
     if (capture && timelineBefore) {
@@ -3262,7 +3275,7 @@ export const listThingAclEntries = async (viewer: Viewer, id: string, options: {
       after = decoded.after;
     } catch { return fail(400, 'Invalid ACL cursor'); }
   }
-  const baseline = (family === 'token' ? legacyTokenAcl(doc) : rootAcl(doc)).filter(entry => entry > after);
+  const baseline = grantBaseline(doc, family).filter(entry => entry > after);
   const generation = (doc as any)[fields.generation], revision = (doc as any)[fields.revision] || null;
   if (generation !== undefined && (typeof generation !== 'string' || !generation)) return fail(409, 'Grant generation is unavailable. Refresh and retry.');
   const prefix = generation ? aclEntryPrefix(id, generation, family) : '';

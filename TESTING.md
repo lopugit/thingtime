@@ -1,3 +1,35 @@
+## Run grants: who can run an Action (2026-12-23)
+
+Automated: `test:acl:relational`, `test:actions`, `test:pat-scopes` and
+`test:run-grants:integration`. The last one uses only the real API on a
+disposable database. Start a replica set with `mongod --port 20337
+--replSet timeline-rs --bind_ip 127.0.0.1 --dbpath <new empty folder>`,
+initiate it, start this checkout with that `MONGODB_CONNECTION_STRING` and a
+random `JWT_SECRET`, then set `RUN_GRANTS_TEST_BASE` to the API's loopback
+address. Sign-up allows 10 accounts in 15 minutes and each run uses 3.
+
+Manual, with two synthetic accounts, one group and a synthetic board that has
+"Create task" and "Change priority":
+
+- [ ] The Action page and the share dialog of an Action you own show **Who can
+      run this**, collapsed. Another person's Action does not show it.
+- [ ] Nothing is ticked at first. Fields appear only after their operation is
+      ticked, and folders of a create rule untick each other.
+- [ ] Tick the group on "Create task" only. The member's click creates one
+      private Thing owned by you. "Change priority" is refused from the page
+      and by a direct request.
+- [ ] The visitor's message says it ran for its owner. No trace, ids or error
+      detail of yours is shown to them.
+- [ ] Your run history names who ran it, and Timeline names them as the actor.
+- [ ] Opening or refreshing the shared page creates no run record.
+- [ ] Edit a step: the next click says the owner needs to review it. Save the
+      ticks again and it works. Renaming the Action does not pause it.
+- [ ] Remove the member from the group: the next click fails.
+- [ ] A saved rule the ticks cannot show appears as its own tick and survives
+      saving unchanged.
+- [ ] Desktop and 390 px, light and dark, and keyboard only: every tick has a
+      visible focus ring, and long names wrap.
+
 ## Local workflow steps bundle: Lopu replies on a dev stack (2026-12-19)
 
 Dev loads `remix/node_modules/.nitro/workflow/steps.mjs` with Node's native

@@ -12405,13 +12405,13 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       metadata: { id: null, targetId: 'source_thing', sourceHash: 'a'.repeat(64), canonicalVersion: 1, jsonBytes: 128, attachedBytes: 0, knownAttachedBytes: 0, attachmentCount: 0, unavailableAttachmentCount: 0 } } }]
   }),
   endpoint({
-    id: 'things-acl', featureVersion: '1.0.0', contractVersion: '1.0.0', group: 'things',
+    id: 'things-acl', featureVersion: '1.1.0', contractVersion: '1.1.0', group: 'things',
     title: 'Thing access entries', endpoint: '/api/v1/things/acl',
-    summary: 'Page or atomically add and remove audience or token access entries of an owned Thing.',
-    detail: 'GET id, cursor, optional limit and family (audience by default, or token) returns entries, nextCursor and revision for that family. Pages are fenced to one ACL revision; start again after a conflict. POST id, family, operation add or remove, entries, and optional expectedAclRevision changes only those entries in the selected family. Token entries use tt:token/<id> subjects; audience and token revisions are independent. No total entry ceiling applies. Subject grants live in protected relational Things and authorization queries only matching subjects. Owner-only management preserves personal-token audience and creation restrictions, selected data plane and storage admission; app tokens are refused. Legacy full ACL reads and replacement remain compatible. The revision changes after every ACL mutation. These operations never expose raw protected ACL documents.',
+    summary: 'Page or atomically add and remove audience, token or run access entries of an owned Thing.',
+    detail: 'Version 1.1.0 adds family run for an owned Action: who may run it with the owner’s authority. Run entries are tt:user/<username> or tt:group/<group id> for a group the same owner owns, with no capability suffix. Run access never grants reading, commenting or editing, and none of those grant it; it does nothing until the owner approves a scope through api.actions-run-scope. The run family needs the owner’s full session: personal access tokens and app tokens are refused. GET id, cursor, optional limit and family (audience by default, token, or run) returns entries, nextCursor and revision for that family. Pages are fenced to one ACL revision; start again after a conflict. POST id, family, operation add or remove, entries, and optional expectedAclRevision changes only those entries in the selected family. Token entries use tt:token/<id> subjects; audience, token and run revisions are independent. No total entry ceiling applies. Subject grants live in protected relational Things and authorization queries only matching subjects. Owner-only management preserves personal-token audience and creation restrictions, selected data plane and storage admission; app tokens are refused. Legacy full ACL reads and replacement remain compatible. The revision changes after every ACL mutation. These operations never expose raw protected ACL documents.',
     auth: { mode: 'session-or-bearer', description: 'Authenticated Thing owner with things.read for GET or things.update for POST; private/no-store.' },
     methods: ['GET', 'POST'],
-    steps: ['Negotiate api.things-acl 1.0.0 at the selected origin.', 'Page all entries needed for editing and retain the returned revision.', 'Add or remove exact entries, optionally fencing the mutation with expectedAclRevision.'],
+    steps: ['Negotiate api.things-acl 1.0.0 at the selected origin, or 1.1.0 for the run family.', 'Page all entries needed for editing and retain the returned revision.', 'Add or remove exact entries, optionally fencing the mutation with expectedAclRevision.'],
     requestExamples: [{ name: 'Read access entries', description: 'First page for an owned Thing.', method: 'GET', query: { id: '<thing-id>' } }, { name: 'Grant read access', description: 'Add one exact grant without rewriting other entries.', method: 'POST', body: { id: '<thing-id>', operation: 'add', entries: ['tt:user/alex'] } }],
     responseExamples: [{ status: 200, description: 'Access page.', body: { ok: true, entries: ['tt:user'], nextCursor: null, revision: '<revision>' } }, { status: 409, description: 'ACL changed; reload before replacement.' }]
   }),
@@ -14349,8 +14349,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     id: 'actions-run',
     // 1.34.0 adds owned XPath evaluator, compiled expression and result objects.
     // 1.34.1 retains trusted mutation provenance; 1.35.0 adds native traversal and reusable synchronous data callbacks.
-    featureVersion: '1.48.0',
-    contractVersion: '1.48.0',
+    // 1.49.0: delegated runs with the Action owner's authority inside an approved scope.
+    featureVersion: '1.49.0',
+    contractVersion: '1.49.0',
 
     notes: [BUILDER_FAST_PAGES_NOTE, BUILDER_PITFALLS_NOTE, 'Version1.42 combines full shared-content Data values with the authored-descriptor contract introduced independently in1.41. Clients requiring complete shared values reject1.41-only origins.', "Version1.41 accepts typed Action descriptors above the former fixed count while retaining names, type validation, scoped capabilities and serialized input/execution budgets. Saved rich-text forms await their latest Editor.js snapshot before confirmation/dispatch."],
     group: 'actions',
@@ -14358,6 +14359,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     endpoint: '/api/v1/actions/run',
     summary: 'Execute one action thing inside its declared capability + budget envelope. OAuth callers must explicitly approve actions.run, including declared action side effects and costs.',
     detail:
+      'Version 1.49 adds delegated: true. A signed-in account the owner chose (api.things-acl family run) runs that exact Action with the owner’s authority, limited to the scope the owner approved (api.actions-run-scope): owned Data Things only, server steps return, compute, fail, things.get, things.search (own), things.create and things.update. The grant, the approved program and the scope are checked again before every step. With sharedRoot the Action is resolved through that page, and a visitor without a grant keeps the ordinary read-only shared run; without sharedRoot, action must be the exact id and a missing grant answers 404. An edited or unapproved Action answers 409. New Things are private to the owner. $viewer names the visitor, History names the visitor as the actor, and the run record belongs to the owner with mode delegated and runBy. The response has only runId, status, mode and result; an error is the program’s own fail text or a general message. Signed-out callers get 401; app tokens, personal access tokens, temporary accounts, Characters and custom databases are refused. Omitting delegated changes nothing. ' +
       'Version 1.47 makes every run limit (time, operations, depth, child runs, input, result, search, list and calculation sizes) a subscription-tier setting, and every tier is unlimited. limits saved on an Action still hold it back. An each step without max runs every item. The complete result is returned; run history keeps a shortened copy of a very large one. See docs/tier-feature-limits.md. ' +
       'Version 1.46 supports optional ownedFolderId on things.get, requiring the resolved Data Thing to be owned by the invoker and in that exact folder. A successful guarded read adds ownedFolderVerified:true. Shared-root execution refuses the predicate. ' +
       'Version 1.45 adds ordered things.ensure batches and civilDateRange. Owner activation permits batch keys only from its trusted civil-date range. An owner-private cutoff source requires its resolved activationScheduleRevision and is rechecked before writes. An outdated schedule is refused before execution with 409 and reason activation-schedule-changed. ' +
@@ -14445,7 +14447,40 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
+    id: 'actions-run-scope',
+    featureVersion: '1.0.0',
+    contractVersion: '1.0.0',
+    group: 'actions',
+    title: 'Approve what shared runs may touch',
+    endpoint: '/api/v1/actions/run-scope',
+    summary: 'Read or save what other people’s runs of your Action may read, create and update.',
+    detail:
+      'A run grant (api.things-acl family run) says who may run an owned Action with its owner’s authority. This scope says what those runs may touch, and it is bound to the exact program the owner reviewed: any edit to the runtime, inputs, steps, capabilities or limits pauses shared runs until the owner saves the scope again. Without a saved scope nobody else can run the Action. ' +
+      'GET returns program (the hash to send back), reason (why this program cannot be shared, or null), scope, current, and options: the schemas, fields and folders each operation could use, nothing preselected. undeclared lists operations whose schema the program does not name; approve those by folderId or ids. ' +
+      'POST replaces the whole scope. read and update are lists of { schemaId?, folderId?, ids?, fields } with at least one condition; create is a list of { schemaId, folderId or null, fields }. Conditions in one rule all apply, rules in a list are alternatives, fields is a list of names or "*", a folder covers its direct children, and an empty list allows nothing. A step that uses a field outside the scope is refused by name, never trimmed. Browser Actions and the steps http.request, lookup, things.ensure, things.delete, actions.invoke, each and public or system searches cannot be shared this way.',
+    auth: { mode: 'session', description: 'The Action owner’s full session on Thingtime storage. App tokens, personal access tokens, temporary accounts and Characters are refused.' },
+    methods: ['GET', 'POST'],
+    steps: [
+      'Negotiate api.actions-run-scope 1.0.0 at the selected origin.',
+      'GET with action=<action id> and show the owner every option unticked, or the saved scope.',
+      'POST the approved scope with the program and scope revision from GET. A 409 means either changed: read again.',
+      'Then grant people or groups through /api/v1/things/acl with family run.'
+    ],
+    requestExamples: [
+      { name: 'Review an Action', description: 'What there is to approve.', method: 'GET', query: { action: '<action-id>' } },
+      { name: 'Approve one kind of task', description: 'New tasks go in one folder; runs may set the title only.', method: 'POST',
+        body: { action: '<action-id>', program: '<program from GET>', expectedRevision: null, scope: { read: [], create: [{ schemaId: '<schema-id>', folderId: '<folder-id>', fields: ['title'] }], update: [] } } }
+    ],
+    responseExamples: [
+      { status: 200, description: 'The saved scope.', body: { ok: true, actionId: '<action-id>', scope: { revision: '<revision>', program: '<program>', read: [], create: [{ schemaId: '<schema-id>', folderId: '<folder-id>', fields: ['title'] }], update: [] } } },
+      { status: 409, description: 'The Action or its scope changed.', body: { ok: false, error: 'This Action changed. Reload it and review it again.' } }
+    ]
+  }),
+  endpoint({
     id: 'actions-runs',
+    // 1.1.0: mode and runBy on runs another person started with your authority.
+    featureVersion: '1.1.0',
+    contractVersion: '1.1.0',
     group: 'actions',
     title: 'List action runs',
     endpoint: '/api/v1/actions/runs',
@@ -14455,6 +14490,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'history has this dedicated read model: the signed-in caller’s own runs, optionally filtered to one action ' +
       'via action=<shareId>, newest first, limit ≤ 50. Each run carries status, startedAt, durationMs, budget ' +
       'usage, a size-capped echo of the inputs and result, and the per-step trace the /actions inspector renders. ' +
+      'Version 1.1.0 adds mode "delegated" and runBy { id, username } to runs another person started with your authority. ' +
       'The trail is retained, not permanent: the executor keeps the newest 50 records per action per owner and ' +
       'prunes older ones after each run, and deleting the action deletes its run records with it — so treat run ' +
       'details as a rolling window rather than a permanent log. New server executions also journal redacted durable outcomes in canonical Timeline; those records survive deletion and are read through /api/v1/timeline.',
