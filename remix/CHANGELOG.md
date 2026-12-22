@@ -336,16 +336,9 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
-- 2026-12-19: **Lopu replies stream on a local dev stack again.** In dev,
-  `workflow/nitro` loads the generated workflow steps bundle with Node's
-  native ESM loader. `@workflow/builders` left JSON imports external there
-  and dropped `with { type: 'json' }`, and Node also rejects named JSON
-  imports. So every local step, including Lopu's `runLopuPart`, failed with
-  `ERR_IMPORT_ATTRIBUTE_MISSING`. A pnpm patch (`remix/patches/`,
-  vercel/workflow#3157, #4442) makes the steps bundler inline JSON, as the
-  production build already does. `test:dependencies` now builds the bundle the
-  way dev does and loads it natively.
-  [PR #1718 notes](../PRs/1718-claude-workflow-json-imports--inline-json-in-the-local-workflow-steps-bundle-so-lopu-replies-stream-on-dev.md) **Claude (AI)**
+- 2026-11-13: Keep PR preview environment-gateway discovery and signed relay working under Vercel deployment protection; reject spoofed or reflected bypass headers. Bump `api.environment-gateway` to 1.2.1. **Codex (AI)**
+
+- 2026-10-27: Add opt-in canonical Password AutoFill preparation under unchanged network denial and a separate manifest-bound Developer ID signing stage; preserve the default build, require fixed artifacts/manual profiles/secure timestamps, and reject mutation or extension-signing failure before host signing. Reviewed source preparation and staged Developer ID/secure-timestamp verification passed; the new requirements are stable across two rebuilds and satisfy the installed old requirements despite different text. Verified standalone installation/launch and updated-extension AutoFill registration passed; authenticated fill/passkey and main-app bridge acceptance remain pending. [PR #1240 notes](../PRs/1240-codex-oauth-production-integration-integrate-multi-account-oauth-and-editable-password-tools.md). **Codex (AI)**
 
 - 2026-12-18: **The app layout is a Builder page.** `root.tsx` keeps only the
   providers and renders one Builder page, the Thingtime app's layout
