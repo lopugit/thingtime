@@ -378,6 +378,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   `RootRecovery.test.tsx` covers both; checked live with a hidden route chunk
   at 1280 and 360 px.
   [PR #1715 notes](../PRs/1715-claude-chunk-error-message--say-a-newer-version-is-available-when-a-screens-code-is-gone.md)
+- 2026-12-22: Record the shared infinite-scroll sentinel check (#1719) in
+  `DECISIONS.md` and the feed and UI-shell feature maps: a sentinel loads more
+  only when its live position is near the viewport, never on
+  `isIntersecting` alone.
+  [PR #1747 notes](../PRs/1747-claude-sentinel-docs--record-the-shared-infinite-scroll-sentinel-check-in-the-docs.md) **Claude (AI)**
 - 2026-12-18: **A fresh deep-link load stays on its section.** Opening a link
   such as `/settings#lopu-credits` in a tab that had shown another page
   scrolled to the section and then jumped back to the top a second later,

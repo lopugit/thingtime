@@ -339,6 +339,16 @@ These patterns show up again and again — default to them when unsure:
   the default; **Customise Lopu page in Builder** opens the page. Template CSS
   may now set `-webkit-line-clamp`, `-webkit-box-orient` (a one-line clamp,
   Chakra's `noOfLines`) and `-webkit-tap-highlight-color`.
+- **Infinite scroll trusts the sentinel's live position, not only the
+  observer entry (2026-12-19).** A Builder page portals its rows in a frame
+  after the scroll sentinel mounts, so the first IntersectionObserver entry can
+  say "in view" for a sentinel the rows have already pushed far down, and the
+  page fetched its second page on open. Every sentinel uses the one shared
+  check in `remix/app/hooks/useLoadMoreSentinel.ts`: an entry must intersect
+  and the sentinel's `getBoundingClientRect().top` must still be within the
+  margin of the viewport. Lists use the hook where they can, or the exported
+  `sentinelShouldLoadMore` where they keep their own loading state. A new
+  sentinel must not test `isIntersecting` alone.
 
 **App platform (full-power app namespaces — `TODO/claude-todo/16-full-power-app-namespaces.md`, 2026-07-29)**
 - **Namespace = server-stamped scalar root `appId`, NOT the acl.** Users can
