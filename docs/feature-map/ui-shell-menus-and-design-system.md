@@ -488,7 +488,7 @@ and the appearance settings.
   **Customise Messages in Builder** for `thingtime-messages`,
   **Customise notifications in Builder** for `thingtime-notifications`,
   **Customise search in Builder** for `thingtime-search`, and
-  **Customise Lopu page in Builder** for `thingtime-lopu`.
+  **Customise schemas in Builder** for `thingtime-schemas`.
 - **Builder drawer.** In Builder Thingtime (interface mode `builder`, not the
   desktop app) the drawer panel and the drawer hover popup draw
   `schemas/thingtimeApp/drawerComponent.ts` (classes `ttd-`) in place of the
@@ -566,7 +566,7 @@ and the appearance settings.
   `Shell/ShellPageHost.tsx` (`page="profile"`) lazily with the native layout as
   the Suspense fallback. The Edit profile modal stays outside the host.
   - **One host.** `ShellPageHost` serves every rebuilt page (Thing page,
-    profile, Things library, feed, Messages, the notification history, search, the Lopu page, each settings category): `page` picks the saved
+    profile, Things library, feed, Messages, the notification history, search, the schemas page, each settings category): `page` picks the saved
     page key, cache key, built-in Component and slot names. A new page adds one
     row to its `PAGES` table, a scope in `shellScope.ts`, slot names in
     `shellContext.tsx` and commands in `shellCommands.ts`. A slot repeated by
@@ -899,47 +899,43 @@ and the appearance settings.
     their inputs, the pressed and busy states, hover and press, the query
     icon, slots and the card keys, example data, block expansion and the
     render policy.
-- **Builder Components page.** In Builder Thingtime (not the desktop app)
-  `/components` draws `schemas/thingtimeApp/componentsPageComponent.ts`
-  (classes `ttco-`) around the native query box and cards.
-  `ComponentsLibrary/ComponentsBrowsePage.tsx` is the seam: it builds the
-  query box, the catalog importer, the scroll sentinel and each card once,
-  draws the native layout in native mode, and in Builder mode loads
-  `ShellPageHost` (`page="components"`, page key `thingtime-components`)
-  lazily with the native layout as the Suspense fallback. Only `/components`
-  is rebuilt; `/components/:key` and its docs stay native.
-  - **Data.** `shell.componentsPage.*` (`ShellComponentsPageScope`): `busy`
-    (first page loading), `moreBusy`, `signedIn`, `view` (`grid`, `feed`,
-    `columns`, `name`), `sort` (`newest`, `popular`, `oldest`), `scope`
-    (`all`, `mine`, `library`), `lib` (one flag per library filter), `count`
-    (the count line), `cards` (family keys), `empty` (`visible` plus one flag
-    per message), `more` (`visible`) and `has.<part>`. The editor shows
-    `EXAMPLE_SHELL_COMPONENTS_PAGE`.
-  - **Commands.** `components.submit`, `components.schemas` (the 💎 Schemas
-    button), `components.lib {lib}`, `components.view {view}`,
-    `components.sort {sort}`, `components.scope {scope}` (needs an account)
-    and `components.more` (Load more). Each handler checks its input against
-    the native option lists.
-  - **Slots.** `components-importer` (administrators only),
-    `components-query` (wrapped in its own form, so Enter still searches),
-    `components-sentinel` (infinite scroll; the native page keeps the
-    sentinel element in state so the observer follows it into the Builder
-    page) and `components-card`, repeated by a keyed `ttEach` (one native
-    `ComponentCard` each, with its live preview, args, schema, reactions,
-    library and version saving). The header, the Schemas button, the search
-    field and Search button, each library, view, sort and show pill, the count
-    line, the card list, the three empty messages and Load more are editable
-    blocks.
-  - **Card list.** One block for every view: `data-user-view` on the column
-    and the list picks the layout (grid `repeat(auto-fill, minmax(340px,
-    1fr))`, feed column, or 1/2/3 newspaper columns at Chakra's md and xl), so
-    the feed's narrower column and every layout are restyled in one place.
-    In columns each card's slot is a block with `break-inside: avoid`.
-  - **Parity.** `componentsPageComponent.test.ts` checks the rules, commands
-    and their inputs, the library labels against `COMPONENT_LIBRARY_LABELS`,
-    the pressed and busy states, pill hover and press, the view layouts,
-    slots and the card key,
-    example data, block expansion, the query icon and the render policy.
+- **Builder schemas page.** In Builder Thingtime (not the desktop app)
+  `/schemas` draws `schemas/thingtimeApp/schemasPageComponent.ts` (classes
+  `ttsc-`) around the native query box, Schema builder and schema cards.
+  `Schemas/SchemasBrowsePage.tsx` is the seam: it builds the query box, the
+  Schema builder, the infinite-scroll marker and each card once, draws the
+  native layout in native mode, and in Builder mode loads `ShellPageHost`
+  (`page="schemas"`) lazily with the native layout as the Suspense fallback.
+  The create-a-Thing dialog (`SchemaThingForm`) mounts once outside both
+  layouts. `/schemas/:key`, `/docs/schemas` and the Schema builder itself
+  keep their native pages.
+  - **Data.** `shell.schemasPage.*` (`ShellSchemasPageScope`): `signedIn`
+    (the Show pills), `busy` (Search's spinner), `loading` (Load more's
+    spinner), `view` (`name`, `feed`, `grid`, `columns`), `sort` (`newest`,
+    `popular`, `oldest`), `show` (`all`, `mine`, `library`), `creating`,
+    `count` (the count line), `cards` (ids), `empty` (`visible`, `text`),
+    `more` (`visible`) and `has.<part>`. The column reads
+    `data-user-view="{shell.schemasPage.view.name}"`, so the feed is 760px
+    wide and the grid and columns 1180px. The editor shows
+    `EXAMPLE_SHELL_SCHEMAS_PAGE`.
+  - **Commands.** `schemas.submit`, `schemas.view {view}`, `schemas.sort
+    {sort}`, `schemas.show {show}` (ignored signed out), `schemas.create`
+    (open or close the Schema builder), `schemas.docs` (the Reference docs
+    link, a client-side navigation) and `schemas.more` (Load more).
+  - **Slots.** `schemas-query` (wrapped in its own form, so Enter still
+    searches), `schemas-builder` (while open), `schemas-sentinel` (the
+    infinite-scroll marker; the page observes whichever layout's marker is
+    mounted) and `schemas-card`, one keyed slot per schema in each of the
+    feed, grid and columns containers. The title, intro, Reference docs, the
+    query frame, Search, the view/sort/show labels and pills, Create a
+    Schema, the count line, the three containers, the empty card and Load
+    more are editable blocks.
+  - **Colours.** Search and Create a Schema use Chakra's fixed pink, like
+    native `colorScheme="pink"`; a `shortcut:` note names `--tt-accent`.
+  - **Parity.** `schemasPageComponent.test.ts` checks the rules, commands and
+    their inputs, the pressed, expanded and busy states, the view width,
+    slots and the card keys, example data, editable text, block expansion
+    and the render policy.
 - **Reordering a templated list (`ttReorder`).** Template schema 1.11.0. On an
   element that holds one keyed `ttEach`, `ttReorder: { action, inputs?, handle? }`
   lets a visitor hold and drag a row; the drop runs `action` once with `ids`,

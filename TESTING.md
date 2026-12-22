@@ -14593,78 +14593,49 @@ separate from deterministic discovery/lease tests.
       page), community schemas from another account (the local stack has
       none, so the community chip and **more…** were only seen on the editor
       canvas), and a `?schema=` deep link from `/schemas`.
-- [x] 2026-12-19: Builder Components page (`/components`). Local isolated
-      stack, a fresh test identity registered through the API, four
-      components seeded through `POST /api/v1/things` (Ant Design, MUI,
-      Thingtime and shadcn/ui, one with a reaction and tags) beside two
-      already there. Captured at 1280 and 360 px on a fixed clock, signed
-      out and signed in, light and Midnight, plus Feed, Columns (1280 and
-      360 Midnight), Mine, Library (the empty message), Ant Design and Oldest
-      (15 shots per run):
-      - Native interface, main's `ComponentsBrowsePage.tsx` against the
-        refactor: 0 pixels differ on 13; 1 pixel (anti-aliasing) on the two
-        signed-in 360 px shots. Every measured box and colour matches.
-      - Builder interface, main's page against the Builder page: 0 pixels
-        differ on all 15. Two DOM differences draw nothing: the query icon's
-        own `color` (its stroke is the same muted grey) and the Library
-        empty message, which is a `p` inside the empty box, not bare text.
-      - Native against Builder: only the nav differs, and the Builder
-        interface's nav clearance sits the page 2 px higher, as it does for
-        main's page.
-      No sideways scroll, no page errors. Native and Builder behave the same:
-      Enter in the query box and **Search** search (`q=`); **MUI**, **All**,
-      **Popular**, **Mine**, **Library**, **Newest** and **Oldest** reload
-      with the same browse query; with 24 components, scrolling to the
-      bottom loads the second page (the sentinel follows into the Builder
-      page) and **Load more** does the same; **💎 Schemas** opens `/schemas`.
-      Hovered, the pills lighten without dimming and dim to 75% while
-      pressed, in both (the first Builder version also dimmed to 85% on
-      hover; `componentsPageComponent.test.ts` now fails on that). Settings →
-      Appearance → **Customise Components page in Builder** opens the page
-      with every part labelled. After **Expand into editable blocks** (104
-      blocks), editing the intro text and, separately, the **💎 Schemas**
-      button's CSS, then **Save**, `/components` shows both, also after a
-      reload; **Feed** and **💎 Schemas** still work. **Reset to default**
+- [x] 2026-12-19: Builder schemas page (`/schemas`). Local isolated stack;
+      one community schema made through the API beside the 127 platform
+      schemas. Captured at 1280 and 360 px on a fixed clock: the feed, grid
+      and columns views (feed and columns also in Midnight), Popular, Mine,
+      Library, the Schema builder open (light and Midnight), no matches,
+      signed out (light and Midnight), and **Load more** at the bottom
+      (signed in, and signed out in Midnight), 30 shots per run. **Load
+      more** shows because the browse reply is given a made-up next cursor.
+      - Native interface, main's `SchemasBrowsePage.tsx` against the
+        refactor: 0 pixels on 17 of 18 shots; the 360 px Load more shot
+        differs by 497 pixels of nav and footer anti-aliasing.
+      - Builder interface, main's page against the Builder page: the same
+        boxes and computed styles on all 30 shots, and 0 pixels on 27. The
+        360 px grid differs by 717 single pixels on glyph edges (two
+        captures of one side differ by 0), and the Load more shots differ
+        only in the Lopu notice for the refused made-up cursor.
+      No sideways scroll, no page errors. Hovered, pressed and focused in
+      light and Midnight, **Feed**, **Grid**, **Search**, **Create a
+      Schema**, **Reference docs** and **Load more** match: a chosen pill
+      keeps its ink on hover, and any pill dims to 75% while pressed.
+      Native and Builder behave the same: Enter in the query box and the
+      **Search** button search, a query with no matches shows the empty
+      text, **Grid**/**Columns**/**Feed** widen and narrow the column,
+      **Popular**/**Oldest**/**Newest** sort, **Mine** and **Library** show
+      their counts and empty texts, **Create a Schema** opens and closes the
+      Schema builder, **Load more** asks for the next page, and **Reference
+      docs** opens `/docs/schemas`. Settings → Appearance → **Customise
+      schemas in Builder** opens the page with every part labelled and two
+      example cards. After **Expand into editable blocks** (109 blocks),
+      the intro text and **Create a Schema**'s CSS were edited separately
+      and saved: `/schemas` shows both, also after a reload, and the edited
+      button still opens and closes the Schema builder. **Reset to default**
       puts it back.
-- [x] 2026-12-19: A component card's **Add to library** now turns into
-      **In my library** at once, and back. Before, the save reached the
-      server but the card kept its old label (and its old reactions) until
-      the list reloaded, because the card copied its family into state only
-      when the family key changed. Checked live in native and Builder.
-- [x] 2026-12-19: Builder Components page, administrators' catalog importer.
-      Signed in as a local administrator, **Import component catalog · Admin**
-      draws the same in native and Builder at 1280 and 360 px, closed and
-      open, in the light theme and Midnight: 525 of 525 measured elements
-      match (the only difference is the search icon's unused `color`). With
-      a local catalog file of one family in three libraries, both layouts show
-      "3 components · antd, bootstrap, mui · 1 batches", enable **Publish
-      catalog**, publish (native: 3 created; Builder, again: 3 unchanged),
-      show "Catalog published. Every component was checked and saved." and
-      refresh the list.
-- [x] 2026-12-19: Builder Components page, a card's design click-through.
-      On a family with Ant Design, Bootstrap and MUI designs, pressing
-      **MUI** in native and Builder (1280 and 360 px) changes the badge, the
-      pressed pill and the preview the same way, and the title then opens
-      `/components/parity-toggle?design=mui` with **MUI** pressed. Going
-      back shows the family's representative design (Ant Design) with the
-      same labels in both layouts.
-- [x] 2026-12-19: Builder Components page, hover and press under Midnight.
-      Measured background, text colour and opacity at rest, on hover and
-      while pressed for the scope, library, view and sort pills, **Search**,
-      **💎 Schemas**, **Load more**, and a card's design pills, **Add to
-      library**, **Save version**, **Schema**, reaction and **Docs**: all 16
-      match native exactly (pills hover `rgb(35, 35, 43)` and dim to 0.75
-      only while pressed; **Search** `rgb(213, 63, 140)` →
-      `rgb(184, 50, 128)` → `rgb(151, 38, 109)`).
-- [x] 2026-12-19: The Components page no longer fetches a second page on
-      its own. In Builder Thingtime the first cards are portalled in a frame
-      after the scroll sentinel, so the sentinel's observer could still
-      report it "in view" at its old spot and load page two (2 of 5 loads).
-      The page now loads more only when the sentinel's live position is
-      within 600 px of the viewport: 0 of 15 Builder loads and 0 of 5 native
-      loads fetch page two, while scrolling and **Load more** still do.
-- [ ] Builder Components page, not yet checked: the desktop app (keeps the
-      native page).
+- [ ] Builder schemas page, not yet checked: the desktop app (keeps the
+      native page), a real second page from the server (the local stack
+      returns every schema in one page), schemas from many other accounts,
+      and publishing from the Schema builder while the Builder page is
+      showing. In the native interface the capture script cannot scroll the
+      page's own scroller, so its Load more shots show the top of the page.
+- [ ] Builder interface, found while checking `/schemas`: the window scroll
+      jumps back to the top once, about 5 seconds after a page loads,
+      because the app layout's `ScrollRestoration` runs again. Main's
+      schemas page does the same, so it is not caused by the schemas page.
 - [x] 2026-12-18: Dark buttons on rebuilt Builder pages hover like native.
       Chakra's neutral solid Button merges its own hover (`bg: ttInk.600`,
       the theme's text colour) with the theme's dimming, so a native dark

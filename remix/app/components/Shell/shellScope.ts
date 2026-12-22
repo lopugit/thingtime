@@ -682,68 +682,61 @@ export const EXAMPLE_SHELL_SEARCH_PAGE: ShellSearchPageScope = Object.freeze({
 	has: Object.fromEntries(SEARCH_PAGE_PARTS.map((part) => [part, true])) as Record<SearchPagePart, boolean>
 }) as ShellSearchPageScope;
 
-// The Components library (/components; ComponentsLibrary/ComponentsBrowsePage.tsx).
-// Only its page host fills it. The catalog importer, the query box and the
-// infinite-scroll sentinel are slots; each card repeats one keyed slot.
-export const COMPONENTS_PAGE_PARTS = ['importer', 'query', 'sentinel'] as const;
-export type ComponentsPagePart = (typeof COMPONENTS_PAGE_PARTS)[number];
-export const COMPONENTS_PAGE_VIEWS = ['grid', 'feed', 'columns'] as const;
-export const COMPONENTS_PAGE_SORTS = ['newest', 'popular', 'oldest'] as const;
-export const COMPONENTS_PAGE_SCOPES = ['all', 'mine', 'library'] as const;
-// The library filters, in the native row's order.
-export const COMPONENTS_PAGE_LIBRARIES = ['all', 'antd', 'bootstrap', 'mui', 'shadcn', 'untitled', 'daisyui', 'reactflow', 'thingtime'] as const;
+// The schemas browse page (/schemas; Schemas/SchemasBrowsePage.tsx). Only its
+// page host fills it. The query box, the Schema builder and the infinite-scroll
+// marker are slots; each schema card repeats one keyed slot.
+export const SCHEMAS_PAGE_PARTS = ['query', 'builder', 'sentinel'] as const;
+export type SchemasPagePart = (typeof SCHEMAS_PAGE_PARTS)[number];
+export type SchemasPageView = 'feed' | 'grid' | 'columns';
 
-export type ShellComponentsPageScope = {
-	// The first page is loading (the Search button's spinner).
-	busy: boolean;
-	// Any page is loading (Load more's spinner).
-	moreBusy: boolean;
-	// Signed in: the All / Mine / Library pills show.
+export type ShellSchemasPageScope = {
+	// Signed in, so the Show pills (All, Mine, Library) are there.
 	signedIn: boolean;
-	// `name` is the chosen view; the page and the card list style themselves by it.
-	view: Record<(typeof COMPONENTS_PAGE_VIEWS)[number], boolean> & { name: string };
-	sort: Record<(typeof COMPONENTS_PAGE_SORTS)[number], boolean>;
-	scope: Record<(typeof COMPONENTS_PAGE_SCOPES)[number], boolean>;
-	lib: Record<(typeof COMPONENTS_PAGE_LIBRARIES)[number], boolean>;
-	// "12 components", "3 of yours", "2 in your library".
+	// The first page is loading (Search shows its spinner).
+	busy: boolean;
+	// A page is loading (Load more shows its spinner).
+	loading: boolean;
+	// `name` is the chosen view; the page is wider outside the feed.
+	view: { name: SchemasPageView; feed: boolean; grid: boolean; columns: boolean };
+	sort: { newest: boolean; popular: boolean; oldest: boolean };
+	show: { all: boolean; mine: boolean; library: boolean };
+	// The Schema builder is open under the controls.
+	creating: boolean;
+	// "12 platform · 3 community".
 	count: string;
 	cards: { id: string }[];
-	// Nothing to show; one flag per message (it depends on what is shown).
-	empty: { visible: boolean; all: boolean; mine: boolean; library: boolean };
+	empty: { visible: boolean; text: string };
 	more: { visible: boolean };
-	has: Record<ComponentsPagePart, boolean>;
+	has: Record<SchemasPagePart, boolean>;
 };
 
-/** One flag per key; only `on` is true. */
-export const exclusiveFlags = <T extends string>(keys: readonly T[], on: T | null): Record<T, boolean> => Object.fromEntries(keys.map((key) => [key, key === on])) as Record<T, boolean>;
-
-export const DEFAULT_SHELL_COMPONENTS_PAGE: ShellComponentsPageScope = Object.freeze({
-	busy: false,
-	moreBusy: false,
+export const DEFAULT_SHELL_SCHEMAS_PAGE: ShellSchemasPageScope = Object.freeze({
 	signedIn: false,
-	view: { ...exclusiveFlags(COMPONENTS_PAGE_VIEWS, 'grid'), name: 'grid' },
-	sort: exclusiveFlags(COMPONENTS_PAGE_SORTS, 'newest'),
-	scope: exclusiveFlags(COMPONENTS_PAGE_SCOPES, 'all'),
-	lib: exclusiveFlags(COMPONENTS_PAGE_LIBRARIES, 'all'),
+	busy: false,
+	loading: false,
+	view: { name: 'feed', feed: true, grid: false, columns: false },
+	sort: { newest: true, popular: false, oldest: false },
+	show: { all: true, mine: false, library: false },
+	creating: false,
 	count: '',
 	cards: [],
-	empty: { visible: false, all: false, mine: false, library: false },
+	empty: { visible: false, text: '' },
 	more: { visible: false },
-	has: Object.fromEntries(COMPONENTS_PAGE_PARTS.map((part) => [part, false])) as Record<ComponentsPagePart, boolean>
-}) as ShellComponentsPageScope;
+	has: Object.fromEntries(SCHEMAS_PAGE_PARTS.map((part) => [part, false])) as Record<SchemasPagePart, boolean>
+}) as ShellSchemasPageScope;
 
-// What the Builder canvas shows while the page is being edited: every pill,
-// the signed-in filters, cards, the empty message, Load more and each native
-// part's label.
-export const EXAMPLE_SHELL_COMPONENTS_PAGE: ShellComponentsPageScope = Object.freeze({
-	...DEFAULT_SHELL_COMPONENTS_PAGE,
+// What the Builder canvas shows while the page is being edited: the signed-in
+// controls, the open Schema builder, two cards, the empty card and Load more.
+export const EXAMPLE_SHELL_SCHEMAS_PAGE: ShellSchemasPageScope = Object.freeze({
+	...DEFAULT_SHELL_SCHEMAS_PAGE,
 	signedIn: true,
-	count: '42 components',
-	cards: [{ id: 'example-card-1' }, { id: 'example-card-2' }, { id: 'example-card-3' }],
-	empty: { visible: true, all: true, mine: false, library: false },
+	creating: true,
+	count: '24 platform · 7 community',
+	cards: [{ id: 'example-schema-1' }, { id: 'example-schema-2' }],
+	empty: { visible: true, text: 'No schemas match — try a different search 🌈' },
 	more: { visible: true },
-	has: Object.fromEntries(COMPONENTS_PAGE_PARTS.map((part) => [part, true])) as Record<ComponentsPagePart, boolean>
-}) as ShellComponentsPageScope;
+	has: Object.fromEntries(SCHEMAS_PAGE_PARTS.map((part) => [part, true])) as Record<SchemasPagePart, boolean>
+}) as ShellSchemasPageScope;
 
 // The settings (the /settings page and the drawer's settings popup;
 // Settings/SettingsContent.tsx). Only its page host fills it. Section and part
@@ -825,7 +818,7 @@ export type ShellScope = {
 	messages: ShellMessagesScope;
 	notificationsPage: ShellNotificationsPageScope;
 	searchPage: ShellSearchPageScope;
-	componentsPage: ShellComponentsPageScope;
+	schemasPage: ShellSchemasPageScope;
 	settings: ShellSettingsScope;
 	// busy: one of Lopu's turns is still running (the classic button's activity badge).
 	lopu: { open: boolean; available: boolean; busy: boolean };
@@ -853,7 +846,7 @@ export const DEFAULT_SHELL_SCOPE: ShellScope = Object.freeze({
 	messages: DEFAULT_SHELL_MESSAGES,
 	notificationsPage: DEFAULT_SHELL_NOTIFICATIONS_PAGE,
 	searchPage: DEFAULT_SHELL_SEARCH_PAGE,
-	componentsPage: DEFAULT_SHELL_COMPONENTS_PAGE,
+	schemasPage: DEFAULT_SHELL_SCHEMAS_PAGE,
 	settings: DEFAULT_SHELL_SETTINGS,
 	lopu: { open: false, available: false, busy: false },
 	notifications: { unread: 0, hasUnread: false, badge: '', label: 'Notifications' },
@@ -934,7 +927,7 @@ export const buildShellScope = (inputs: ShellScopeInputs): ShellScope => {
 		messages: DEFAULT_SHELL_MESSAGES,
 		notificationsPage: DEFAULT_SHELL_NOTIFICATIONS_PAGE,
 		searchPage: DEFAULT_SHELL_SEARCH_PAGE,
-		componentsPage: DEFAULT_SHELL_COMPONENTS_PAGE,
+		schemasPage: DEFAULT_SHELL_SCHEMAS_PAGE,
 		settings: DEFAULT_SHELL_SETTINGS,
 		// The classic badge sits on the Lopu button, which does not draw where Lopu is unavailable.
 		lopu: { open: inputs.lopuOpen, available: inputs.lopuAvailable, busy: inputs.lopuAvailable && inputs.lopuBusy },

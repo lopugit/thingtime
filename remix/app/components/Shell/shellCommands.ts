@@ -99,13 +99,15 @@ export const SHELL_COMMANDS = [
 	'search.open-schemas',
 	'search.view',
 	'search.more',
-	'components.submit',
-	'components.schemas',
-	'components.lib',
-	'components.view',
-	'components.sort',
-	'components.scope',
-	'components.more',
+	// The schemas browse page: search, the view, sort and show pills, open
+	// the Schema builder, the reference docs and Load more.
+	'schemas.submit',
+	'schemas.view',
+	'schemas.sort',
+	'schemas.show',
+	'schemas.create',
+	'schemas.docs',
+	'schemas.more',
 	'settings.tab',
 	'settings.login',
 	'settings.switch'

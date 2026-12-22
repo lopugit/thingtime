@@ -6,12 +6,12 @@ import { thingtimeDrawerComponent } from '~/schemas/thingtimeApp/drawerComponent
 import { APP_SUITE_LIST } from '~/schemas/appSuites/index';
 import { suiteAppPageKey } from '~/schemas/behaviourSuites';
 import { defaultSettingsPageDocument, settingsPageDocumentCacheKey, settingsPageKeyFor } from './shellNavDocument';
-import { COMPONENTS_PAGE_KEY, componentsPageDocumentCacheKey, defaultComponentsPageDocument } from './shellNavDocument';
-import { DRAWER_PAGE_KEY, FEED_PAGE_KEY, MESSAGES_PAGE_KEY, NOTIFICATIONS_PAGE_KEY, PROFILE_PAGE_KEY, SEARCH_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, acceptResolvedNav, defaultDrawerDocument, defaultFeedPageDocument, defaultMessagesPageDocument, defaultNavDocument, defaultNotificationsPageDocument, defaultProfilePageDocument, defaultSearchPageDocument, defaultThingPageDocument, defaultThingsPageDocument, drawerDocumentCacheKey, feedPageDocumentCacheKey, messagesPageDocumentCacheKey, navComponentRef, notificationsPageDocumentCacheKey, navDocumentCacheKey, profilePageDocumentCacheKey, searchPageDocumentCacheKey, thingPageDocumentCacheKey, thingsPageDocumentCacheKey } from './shellNavDocument';
+import { DRAWER_PAGE_KEY, FEED_PAGE_KEY, MESSAGES_PAGE_KEY, NOTIFICATIONS_PAGE_KEY, PROFILE_PAGE_KEY, SCHEMAS_PAGE_KEY, SEARCH_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, acceptResolvedNav, defaultDrawerDocument, defaultFeedPageDocument, defaultMessagesPageDocument, defaultNavDocument, defaultNotificationsPageDocument, defaultProfilePageDocument, defaultSchemasPageDocument, defaultSearchPageDocument, defaultThingPageDocument, defaultThingsPageDocument, drawerDocumentCacheKey, feedPageDocumentCacheKey, messagesPageDocumentCacheKey, navComponentRef, notificationsPageDocumentCacheKey, navDocumentCacheKey, profilePageDocumentCacheKey, schemasPageDocumentCacheKey, searchPageDocumentCacheKey, thingPageDocumentCacheKey, thingsPageDocumentCacheKey } from './shellNavDocument';
 import { thingtimeFeedPageComponent } from '../../schemas/thingtimeApp/feedPageComponent';
 import { thingtimeLopuPageComponent } from '../../schemas/thingtimeApp/lopuPageComponent';
 import { thingtimeMessagesPageComponent } from '../../schemas/thingtimeApp/messagesPageComponent';
 import { thingtimeNotificationsPageComponent } from '../../schemas/thingtimeApp/notificationsPageComponent';
+import { thingtimeSchemasPageComponent } from '../../schemas/thingtimeApp/schemasPageComponent';
 import { thingtimeSearchPageComponent } from '../../schemas/thingtimeApp/searchPageComponent';
 import { thingtimeComponentsPageComponent } from '../../schemas/thingtimeApp/componentsPageComponent';
 import { settingsPageKey, thingtimeSettingsPageComponents } from '../../schemas/thingtimeApp/settingsPageComponents';
@@ -195,16 +195,16 @@ test('the search document is one Component block over the code-defined page, on 
 	assert.notEqual(searchPageDocumentCacheKey('a', 'home'), notificationsPageDocumentCacheKey('a', 'home'));
 });
 
-test('the Components document is one Component block over the code-defined page, on the suite\'s components page', () => {
-	const document = defaultComponentsPageDocument();
+test('the schemas document is one Component block over the code-defined page, on the suite\'s schemas page', () => {
+	const document = defaultSchemasPageDocument();
 	assert.equal(document.pageId, null);
-	assert.equal((document.blocks[0] as { component?: string }).component, 'app-thingtime-components');
-	assert.equal(document.componentsByRef['app-thingtime-components']?.crystal?.render, thingtimeComponentsPageComponent.render);
+	assert.equal((document.blocks[0] as { component?: string }).component, 'app-thingtime-schemas');
+	assert.equal(document.componentsByRef['app-thingtime-schemas']?.crystal?.render, thingtimeSchemasPageComponent.render);
 	const suite = APP_SUITE_LIST.find((entry) => entry.key === THINGTIME_APP_KEY)!;
-	assert.equal(suiteAppPageKey(suite, 'components'), COMPONENTS_PAGE_KEY);
-	assert.ok(suite.components?.some((component) => component.key === thingtimeComponentsPageComponent.key));
-	const page = { id: 'page-11', author: { id: 'viewer' }, crystal: { pageKey: COMPONENTS_PAGE_KEY, blocks: [] } };
-	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', COMPONENTS_PAGE_KEY)?.pageId, 'page-11');
+	assert.equal(suiteAppPageKey(suite, 'schemas'), SCHEMAS_PAGE_KEY);
+	assert.ok(suite.components?.some((component) => component.key === thingtimeSchemasPageComponent.key));
+	const page = { id: 'page-11', author: { id: 'viewer' }, crystal: { pageKey: SCHEMAS_PAGE_KEY, blocks: [] } };
+	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', SCHEMAS_PAGE_KEY)?.pageId, 'page-11');
 	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', SEARCH_PAGE_KEY), null);
-	assert.notEqual(componentsPageDocumentCacheKey('a', 'home'), searchPageDocumentCacheKey('a', 'home'));
+	assert.notEqual(schemasPageDocumentCacheKey('a', 'home'), searchPageDocumentCacheKey('a', 'home'));
 });
