@@ -2,18 +2,10 @@ import React from 'react';
 import { LopuMarkdown } from '~/components/Lopu/LopuMarkdown';
 import { Box, Center, Flex, Text } from '@chakra-ui/react';
 
-import { timeAgo } from '~/components/Feed/feedTypes';
 import { ProfileAvatarCircle } from '~/components/Profile/ProfilePage';
-import { NOTIFICATION_CATEGORY_META } from '~/schemas/registry';
 import { RAINBOW } from '~/theme/rainbow';
-import {
-  isSystemNotification,
-  notificationCategory,
-  notificationEmoji,
-  notificationHeadline,
-  notificationHref,
-  type NotificationItem
-} from './notificationCore';
+import { type NotificationItem } from './notificationCore';
+import { notificationRowFields } from './notificationRowFields';
 
 // One notification row, shared by the nav bell popover (dense) and the
 // /notifications history page (with category + unread meta). Unread rows sit
@@ -31,11 +23,6 @@ const LopuAvatar = ({ size }: { size: string }) => (
   </Center>
 );
 
-const absoluteTime = (iso: string): string => {
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
-};
-
 export const NotificationRow = (props: {
   item: NotificationItem;
   onClick?: (item: NotificationItem) => void;
@@ -43,12 +30,10 @@ export const NotificationRow = (props: {
   dense?: boolean;
 }) => {
   const { item, dense } = props;
-  const headline = notificationHeadline(item);
-  const system = isSystemNotification(item);
-  const category = notificationCategory(item);
-  const href = notificationHref(item);
-  const unread = !item.readAt;
-  const interactive = !!props.onClick && (!!href || unread);
+  // The Builder page's row template draws these same fields.
+  const row = notificationRowFields(item);
+  const { system, unread } = row;
+  const interactive = !!props.onClick && row.state !== 'quiet';
 
   return (
     <Flex
@@ -64,7 +49,7 @@ export const NotificationRow = (props: {
       background={unread ? 'var(--tt-surface-alt, #f5f5f7)' : 'transparent'}
       cursor={interactive ? 'pointer' : 'default'}
       _hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
-      aria-label={`${headline.actor ? `${headline.actor} ${headline.text}` : headline.text}${unread ? ' (unread)' : ''}`}
+      aria-label={row.label}
       onClick={() => props.onClick?.(item)}
     >
       <Box position="relative" flexShrink={0}>
@@ -74,21 +59,21 @@ export const NotificationRow = (props: {
           <ProfileAvatarCircle avatarUrl={item.actorAvatarUrl} name={item.actorName || item.actorUsername || '?'} size="32px" fontSize="sm" />
         )}
         <Box position="absolute" bottom="-4px" right="-4px" fontSize="11px" lineHeight="1" aria-hidden="true">
-          {notificationEmoji(item.type)}
+          {row.emoji}
         </Box>
       </Box>
       <Box minWidth={0} flex="1" whiteSpace="normal">
         <Text fontSize="xs" color={INK} overflowWrap="anywhere">
-          {headline.actor ? (
+          {row.actor ? (
             <>
               <Text as="span" fontWeight={700}>
-                {headline.actor}
+                {row.actor}
               </Text>{' '}
-              {headline.text}
+              {row.text}
             </>
           ) : (
             <Text as="span" fontWeight={600}>
-              {headline.text}
+              {row.text}
             </Text>
           )}
         </Text>
@@ -97,10 +82,10 @@ export const NotificationRow = (props: {
             {dense ? item.preview : item.detail || item.preview}
           </Text>
         )}
-        {item.image === '/notification-test.svg' && <Box as="img" src={item.image} alt="Thingtime notification illustration" width="100%" maxWidth="300px" mt={2} borderRadius="8px" />}
+        {row.image && <Box as="img" src={row.image} alt="Thingtime notification illustration" width="100%" maxWidth="300px" mt={2} borderRadius="8px" />}
         <Flex alignItems="center" columnGap={1.5} rowGap={0.5} flexWrap="wrap" marginTop={0.5}>
-          <Text as="time" dateTime={item.createdAt} title={absoluteTime(item.createdAt)} fontSize="10px" color={MUTED}>
-            {timeAgo(item.createdAt)}
+          <Text as="time" dateTime={row.createdAt} title={row.timeTitle} fontSize="10px" color={MUTED}>
+            {row.time}
           </Text>
           {!dense && (
             <Text
@@ -115,7 +100,7 @@ export const NotificationRow = (props: {
               borderRadius="999px"
               background="var(--tt-surface-alt, #f5f5f7)"
             >
-              {NOTIFICATION_CATEGORY_META[category].emoji} {NOTIFICATION_CATEGORY_META[category].label}
+              {row.category}
             </Text>
           )}
           {!dense && unread && (
