@@ -128,6 +128,26 @@ These patterns show up again and again — default to them when unsure:
   (`scripts/workflow-step-bundle.test.mjs`) will show whether an upgrade still
   needs it.
 
+**A missing script or build asset is a 404, never the page shell (2026-12-19)**
+- **Any path under `/assets/`, and a `.js`, `.mjs`, `.css` or `.map` path at
+  the root, under a `_` folder (`/_vercel/`) or under a `public/` folder,
+  that has no file gets a plain-text 404 with `no-store`.** Before this, the
+  page catch-all answered it with the HTML shell and 200: the browser parsed
+  the shell as the script ("Unexpected token '<'"), and the `/assets/`
+  route's year-long `immutable` header could pin that HTML in a cache as the
+  file. One pattern (`STATIC_ASSET_PATH`) drives both the Nitro catch-all
+  (web and the desktop app's local server) and the Vercel route, so the two
+  cannot drift.
+- **Vercel sends these misses to the Nitro function rather than answering 404
+  in the route config.** One code path answers them everywhere, and only
+  misses cost an invocation: every real file is served by the filesystem
+  route first.
+- **The extension rule is a list of places files live, not "any path ending
+  in `.js`".** Usernames and slugs may contain dots, so `/profile/john.js` is
+  a profile page and must keep its shell. A new `public/` folder that is not
+  added to `STATIC_FOLDERS` only falls back to the old behaviour, and a test
+  fails until it is listed.
+
 **The app layout is a Builder page (2026-12-18)**
 - **The root draws one Builder page, the Thingtime app; native and Builder
   parts are both blocks of it.** Owner: "Instead of having a layout file with
