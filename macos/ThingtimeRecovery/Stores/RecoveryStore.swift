@@ -111,12 +111,51 @@ final class RecoveryStore: ObservableObject {
         install(bundle)
     }
 
+    /// Main releases may replace the stable desktop app; everything else installs as a separate app.
+    func isMainRelease(_ release: RecoveryRelease, component: RecoveryComponent) -> Bool {
+        component != .desktop || (!release.isUnsigned && !release.isPrerelease && RecoveryStablePolicy.isMainReleaseVersion(release.version))
+    }
+
     func launch(_ bundle: CachedBundle) {
         guard bundle.component != .recovery else { return }
         handoff(action: bundle.component == .widgets ? .launchWidgets : bundle.component == .commander ? .launchCommander : .launchDesktop, bundle: bundle)
     }
 
+    /// Why this bundle may not replace the stable app, or nil when it may.
+    func stableRefusal(_ bundle: CachedBundle) -> String? {
+        bundle.component == .desktop ? RecoveryStablePolicy.stableRefusal(entry: bundle.entry, appURL: bundle.appURL) : nil
+    }
+
+    func canInstallSeparately(_ bundle: CachedBundle) -> Bool {
+        bundle.component == .desktop && RecoveryStablePolicy.supportsSeparateApps(bundle.appURL)
+    }
+
+    func downloadAndInstallSeparately(_ release: RecoveryRelease) async {
+        guard let bundle = await cache(release, component: .desktop) else { return }
+        await installSeparately(bundle)
+    }
+
+    /// Runs beside the stable app, so Recovery keeps running and nothing is replaced.
+    func installSeparately(_ bundle: CachedBundle) async {
+        guard !isCaching else { return }
+        isCaching = true
+        defer { isCaching = false }
+        notice = "Installing \(bundle.displayName) as a separate app…"
+        let appURL = bundle.appURL
+        do {
+            let name = try await Task.detached(priority: .userInitiated) { try RecoverySeparateApps.install(appURL) }.value
+            notice = "Installed and opened \(name) beside the stable Thingtime app. Its data, ports and helpers are its own."
+        } catch {
+            notice = "The stable Thingtime app was left unchanged."
+            errorMessage = error.localizedDescription
+        }
+    }
+
     func install(_ bundle: CachedBundle) {
+        if let refusal = stableRefusal(bundle) {
+            errorMessage = refusal
+            return
+        }
         let action: RecoveryInstallAction
         switch bundle.component {
         case .desktop: action = .installDesktop

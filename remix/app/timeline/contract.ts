@@ -31,6 +31,10 @@ export type TimelineEvent = {
 	before: TimelineSnapshot | null;
 	after: TimelineSnapshot | null;
 	dependencies: TimelineDependency[];
+	/** Where the Thing is stored; absent means the account. Events about a
+	 * device-stored Thing (`device:<deviceId>`) stay on that device:
+	 * parseTimelineEvent refuses them, so they are never stored or synced. */
+	store?: `device:${string}`;
 };
 
 /** Server-issued order; client timestamps are descriptive, never conflict rules.

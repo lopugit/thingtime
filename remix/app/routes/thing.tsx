@@ -1,3 +1,6 @@
+import { embeddedApp } from '~/components/Builder/appParticipation';
+import { PostInteractiveThing } from '~/components/Feed/PostInteractiveThing';
+import type { ThingsThing } from '~/components/Things/thingsCore';
 import { ThingFilePreview } from '~/components/Things/ThingFilePreview';
 import { fileMediaReference, type MediaThing } from '~/components/Things/fileMediaPresentation';
 import { audienceDescription, audienceOfAcl, THING_AUDIENCE_META } from '~/components/Sharing/audienceCore';
@@ -880,6 +883,8 @@ function GenericThingPage() {
 					</Button>
 				</Box>
 			</Stack>
+		) : embeddedApp(thing) && !previewHeld ? (
+			<PostInteractiveThing thing={thing as ThingsThing} />
 		) : isData && dataTemplate ? (
 			<Box data-testid="thing-data-template" minW={0}>
 				<SchemaTemplateLive interactive={schemaVerified && !previewHeld} template={dataTemplate} crystal={(thing.crystal || {}) as Record<string, unknown>} id={thing.id} />

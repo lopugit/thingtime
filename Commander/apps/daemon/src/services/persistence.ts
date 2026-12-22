@@ -28,7 +28,7 @@ import {
   recordSearchPreference,
 } from '@commander/protocol';
 import type { RaycastExtensionPreferenceState } from './raycastLocal.js';
-import { commanderDataDirectory } from './config.js';
+import { commanderDataDirectory, currentPlatform } from './config.js';
 
 interface PersistentState {
   version: 1;
@@ -64,7 +64,7 @@ function normalizedSettings(settings: Partial<CommanderSettings> | undefined): C
       settings?.useCustomWindowResizeHandling,
     ),
     windowPinning: normalizeWindowPinningSettings(settings?.windowPinning),
-    indexing: normalizeIndexingSettings(settings?.indexing),
+    indexing: normalizeIndexingSettings(settings?.indexing, currentPlatform()),
     thingtimeCustomEnvironments: normalizeCommanderThingtimeCustomEnvironments(
       settings?.thingtimeCustomEnvironments,
     ),

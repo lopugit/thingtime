@@ -49,6 +49,22 @@ final class WireCodecTests: XCTestCase {
         XCTAssertEqual(ThingtimeNodeXPCRequestPolicy.access(for: "local-ai-proxy.execute"), .forbidden)
     }
 
+    func testXPCPolicyAllowsOnlyTheExactDeviceThingsSave() {
+        XCTAssertEqual(ThingtimeNodeXPCRequestPolicy.access(for: "device-things.save"), .deviceThings)
+        XCTAssertEqual(ThingtimeNodeXPCRequestPolicy.access(for: "device-things.delete"), .forbidden)
+        XCTAssertEqual(ThingtimeNodeXPCRequestPolicy.confirmationTimeoutSeconds(for: "device-things.save"), 0)
+        XCTAssertEqual(ThingtimeNodeXPCRequestPolicy.bridgeResponseTimeoutSeconds(for: "device-things.save"), 60)
+    }
+
+    func testDeviceThingsRefusalsUseFixedTextWithoutPaths() {
+        for status in [401, 403, 404, 409, 413, 429, 500] {
+            let message = ThingtimeNodeController.deviceThingsMessage(status: status)
+            XCTAssertFalse(message.isEmpty)
+            XCTAssertFalse(message.contains("/"))
+        }
+        XCTAssertNotEqual(ThingtimeNodeController.deviceThingsMessage(status: 403), ThingtimeNodeController.deviceThingsMessage(status: 404))
+    }
+
 	func testXPCPresenceTimeoutsFinishBeforeTheServerPairingChallengeExpires() {
 		XCTAssertEqual(ThingtimeNodeXPCRequestPolicy.confirmationTimeoutSeconds(for: "pairing.claim"), 540)
 		XCTAssertEqual(ThingtimeNodeXPCRequestPolicy.confirmationTimeoutSeconds(for: "pairing.resume"), 540)
