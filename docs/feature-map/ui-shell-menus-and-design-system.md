@@ -817,7 +817,8 @@ and the appearance settings.
     `components-query` (wrapped in its own form, so Enter still searches),
     `components-sentinel` (infinite scroll; the native page keeps the
     sentinel element in state so the observer follows it into the Builder
-    page) and `components-card`, repeated by a keyed `ttEach` (one native
+    page, and checks entries with the shared `sentinelShouldLoadMore` and
+    `claimNextPage` from `hooks/useLoadMoreSentinel.ts`) and `components-card`, repeated by a keyed `ttEach` (one native
     `ComponentCard` each, with its live preview, args, schema, reactions,
     library and version saving). The header, the Schemas button, the search
     field and Search button, each library, view, sort and show pill, the count

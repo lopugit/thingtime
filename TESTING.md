@@ -15988,6 +15988,11 @@ separate from deterministic discovery/lease tests.
       loads fetch page two, while scrolling and **Load more** still do.
 - [ ] Builder Components page, not yet checked: the desktop app (keeps the
       native page).
+- [ ] The Components page on the shared sentinel check
+      (`hooks/useLoadMoreSentinel.ts`): 10 Builder and 10 native loads at
+      1280 and 360 px fetch page two 0 times; scrolling to the end and
+      clicking **Load more** while the sentinel is in view fetch the next
+      page once.
 - [x] 2026-12-19: Builder Lopu page (`/lopu`). Local isolated stack, one
       signed-in test identity (not verified for Lopu, so the chat shows the
       invite-only state; no prompt was sent) and signed out. Builder interface
