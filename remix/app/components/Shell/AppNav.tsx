@@ -16,8 +16,8 @@ const loadShellNavHost = () => import('./ShellNavHost');
 if (typeof window !== 'undefined' && isBuilderNavVariant(readNavVariantCache()) && !isElectronDesktop()) void loadShellNavHost();
 const ShellNavHost = React.lazy(loadShellNavHost);
 
-/** The app navbar: the classic Nav, or the chosen Builder navbar. The desktop
- * app keeps the classic navbar, which also draws its window titlebar. */
+/** The app navbar: the chosen Builder navbar (Halo by default). The desktop
+ * app keeps the classic Nav, which sits inline in its window titlebar. */
 export const AppNav = () => {
 	const { variant } = useNavVariant();
 	const electron = useElectronDesktop();

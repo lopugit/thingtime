@@ -23,7 +23,7 @@ const inputs = (overrides: Partial<ShellScopeInputs> = {}): ShellScopeInputs => 
 	...overrides
 });
 
-test('the default scope is signed out, closed and on the default navbar, and frozen', () => {
+test('the default scope is signed out, closed and on Builder Thingtime with Halo, and frozen', () => {
 	assert.equal(DEFAULT_SHELL_SCOPE.account.signedIn, false);
 	assert.equal(DEFAULT_SHELL_SCOPE.account.name, 'Login');
 	assert.equal(DEFAULT_SHELL_SCOPE.account.initial, 'L');
@@ -34,8 +34,8 @@ test('the default scope is signed out, closed and on the default navbar, and fro
 	assert.equal(DEFAULT_SHELL_SCOPE.notifications.label, 'Notifications');
 	assert.equal(DEFAULT_SHELL_SCOPE.lopu.busy, false);
 	assert.equal(DEFAULT_SHELL_SCOPE.pageMenu.open, false);
-	assert.equal(DEFAULT_SHELL_SCOPE.preferences.navVariant, 'classic');
-	assert.equal(DEFAULT_SHELL_SCOPE.preferences.interfaceMode, 'native');
+	assert.equal(DEFAULT_SHELL_SCOPE.preferences.navVariant, 'halo');
+	assert.equal(DEFAULT_SHELL_SCOPE.preferences.interfaceMode, 'builder');
 	assert.ok(Object.isFrozen(DEFAULT_SHELL_SCOPE));
 	// The default carries every field a built scope carries.
 	const keys = (value: object): string[] => Object.entries(value).flatMap(([key, inner]) => (inner && typeof inner === 'object' ? keys(inner).map((sub) => `${key}.${sub}`) : [key])).sort();

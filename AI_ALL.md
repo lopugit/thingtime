@@ -430,6 +430,14 @@ Original requests (verbatim, 13 December 2026):
   `--tt-text`, never `--tt-muted` or `--tt-faint`; a placeholder is `--tt-text`
   at regular weight. A one-of-many switch uses `QUIET.segmented` with
   `segment`/`segmentOn`: the chosen option is a card-colour fill in ink.
+- There is one control of each kind. A dropdown is a native `<select>` or a
+  Chakra `Select`; never hand-roll a styled one. The theme also draws the open
+  list where the browser allows it; Safari and Firefox show the system list.
+- Pass no `size`, `variant`, background, border or radius to a field, dropdown,
+  tick box or switch. Fields are 36px with 14px text, tick boxes are 16px, and
+  a button's `size="xs"` is only an alias of the 32px `sm`.
+- A search field is a plain Chakra `Input`, with `InputGroup` and
+  `InputLeftElement` when it has an icon. Do not give one page its own look.
 - These rules work with
   [Compact, collapsible multi-section interfaces](#compact-collapsible-multi-section-interfaces):
   sections still fold, using the disclosure row instead of a bordered

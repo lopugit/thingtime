@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { installSuiteOnServer } from '../Builder/installSuite';
 import { useLopu } from '../Lopu/useLopu';
-import { NAV_VARIANTS, NAV_VARIANT_LABELS, isBuilderNavVariant } from '../Nav/navVariant';
+import { NAV_VARIANT_LABELS, NAV_VARIANT_OPTIONS, isBuilderNavVariant } from '../Nav/navVariant';
 import { useInterfaceSync } from '../Nav/InterfaceSyncHost';
 import { useNavVariant } from '../Nav/useNavVariant';
 import { useElectronDesktop } from '../Shell/ShellProvider';
@@ -67,7 +67,7 @@ export const useNavStyleRow = (onNavigate?: () => void): SettingRowModel => {
 	};
 
 	const hint = electron
-		? 'The desktop app keeps the classic navbar for now; this choice applies in the browser'
+		? 'The desktop app keeps its titlebar navbar for now; this choice applies in the browser'
 		: isBuilderNavVariant(variant)
 			? signedIn
 				? 'Built with the Builder: customise your own copy'
@@ -80,7 +80,7 @@ export const useNavStyleRow = (onNavigate?: () => void): SettingRowModel => {
 		hint,
 		control: (
 			<Flex columnGap={1} rowGap={1} flexWrap="wrap" justifyContent="flex-end">
-				{NAV_VARIANTS.map((option) => (
+				{NAV_VARIANT_OPTIONS.map((option) => (
 					<Button key={option} size="xs" variant={variant === option ? 'solid' : 'ghost'} aria-pressed={variant === option} onClick={() => setVariant(option)}>
 						{NAV_VARIANT_LABELS[option]}
 					</Button>
