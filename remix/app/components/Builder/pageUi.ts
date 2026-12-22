@@ -3,6 +3,7 @@ import type { Location, NavigateFunction } from 'react-router';
 import { exceedsLimit, type FeatureLimits } from '~/api/utils/subscriptions/featureLimits';
 import { localQueryHref } from '../Actions/localUiAction';
 import { batchSteps, isLocalEffect, isPageInput, runLocalEffect } from '../Actions/localUiEffects';
+import { measureTarget } from '../Kinds/reveal';
 import type { CarouselPositions } from './ComponentCarousel';
 import { componentNavigationState, componentPageHref, hasComponentBackEntry } from './componentNavigation';
 import type { WebpageRuntime } from './webpageRuntime';
@@ -33,6 +34,16 @@ export const runPageUi = (input: Record<string, unknown>, origin: Element | null
 	const steps = batchSteps(input);
 	if (steps) {
 		for (const step of steps) again(step, origin);
+		return true;
+	}
+	if (input.op === 'measure') {
+		const rect = measureTarget(input.target ?? input.to ?? input.id);
+		if (rect) {
+			const key = typeof input.key === 'string' && /^[A-Za-z_][A-Za-z0-9_]{0,39}$/.test(input.key) ? input.key : 'measure';
+			React.startTransition(() => {
+				runtime.updatePageState({ op: 'set', scope: 'page', key, value: JSON.stringify(rect) });
+			});
+		}
 		return true;
 	}
 	if (isLocalEffect(input)) {

@@ -14594,8 +14594,10 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.30.0: id=<pageKey> also opens a page shared with the viewer, with the
     // same audience check as its id, when only one owner's visible pages carry
     // that key; a page found by key gets no exact-link grant.
-    contractVersion: '1.30.0',
-    featureVersion: '1.30.0',
+    // 1.32.0: $ui measure sets a page-state key to the JSON bounding rect of
+    // an element by id.
+    contractVersion: '1.32.0',
+    featureVersion: '1.32.0',
     group: 'webpages',
     title: 'Resolve a webpage',
     endpoint: '/api/v1/webpages/resolve',

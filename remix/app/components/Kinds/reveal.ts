@@ -105,3 +105,23 @@ export const useReveal = (ref: React.RefObject<Element | null>, value: unknown, 
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- ref is stable; reveal again only when the bound value changes
 	}, [enabled, value]);
 };
+
+/** Measure an element by id and return its bounding rect rounded to whole pixels, or null if missing. */
+export const measureTarget = (target: unknown): { width: number; height: number; top: number; left: number; bottom: number; right: number; x: number; y: number } | null => {
+	if (typeof document === 'undefined') return null;
+	const id = targetId(target);
+	const element = id ? document.getElementById(id) : null;
+	if (!element || typeof element.getBoundingClientRect !== 'function') return null;
+	const rect = element.getBoundingClientRect();
+	const round = (n: number) => Math.round(n);
+	return {
+		width: round(rect.width),
+		height: round(rect.height),
+		top: round(rect.top),
+		left: round(rect.left),
+		bottom: round(rect.bottom),
+		right: round(rect.right),
+		x: round(rect.x),
+		y: round(rect.y)
+	};
+};

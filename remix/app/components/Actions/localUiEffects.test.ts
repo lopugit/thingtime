@@ -17,6 +17,7 @@ test('scroll and focus are page effects; page state changes run as transitions',
 	assert.ok(isLocalEffect({ op: 'scroll', target: 'top' }));
 	assert.ok(isLocalEffect({ op: 'scrollTo', target: '#results' }));
 	assert.ok(isLocalEffect({ op: 'focus', target: 'search' }));
+	assert.ok(isLocalEffect({ op: 'measure', target: 'box' }));
 	assert.ok(!isLocalEffect({ op: 'set', key: 'x' }));
 	assert.ok(isPageInput({ op: 'set', scope: 'page', key: 'sort' }));
 	assert.ok(isPageInput({ op: 'patch', scope: 'page', values: { a: '1' } }));

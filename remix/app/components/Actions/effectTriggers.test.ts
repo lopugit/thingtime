@@ -43,7 +43,7 @@ test('tt-effect runs only $ui steps; automatic triggers skip gesture-only steps'
 	assert.equal(effectSpec({ on: 'key', run: { op: 'focus', target: 'q' } }), null, 'a key effect needs keys');
 	assert.ok(isGestureOnly({ op: 'query', params: {} }));
 	assert.ok(!isGestureOnly({ op: 'query', scope: 'page', params: {} }));
-	for (const op of ['blur', 'media', 'dialog', 'download', 'focus', 'scroll']) assert.ok(isLocalEffect({ op }), op);
+	for (const op of ['blur', 'media', 'dialog', 'download', 'focus', 'scroll', 'measure']) assert.ok(isLocalEffect({ op }), op);
 });
 
 test('tt-effect options are normalised and bounded', () => {

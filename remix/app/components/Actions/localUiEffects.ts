@@ -8,13 +8,13 @@ import { blurTarget, controlDialog, controlMedia, saveDownload } from '../Kinds/
 //   { op: 'scroll', target: 'results' | '#results' | 'top' | 'bottom', behavior?: 'smooth' | 'auto', block?: 'start' | 'center' | 'end' | 'nearest', offset?: px }
 //   { op: 'focus', target: 'search', select?: true, preventScroll?: true }
 //   { op: 'batch', steps: [{ op: 'set', scope: 'page', key: 'offset', value: 0 }, { op: 'scroll', target: 'results' }] }
-//   { op: 'blur' | 'media' | 'dialog' | 'download', … }   (see ../Kinds/domEffects)
+//   { op: 'blur' | 'media' | 'dialog' | 'download' | 'measure', … }   (see ../Kinds/domEffects and reveal)
 //
 // Like every $ui operation these change only presentation: they cannot read
 // data, run an Action or reach anything outside the page's own elements.
 
 export const SCROLL_OPS = new Set(['scroll', 'scrollTo']);
-const ELEMENT_OPS = new Set(['focus', 'blur', 'media', 'dialog', 'download']);
+const ELEMENT_OPS = new Set(['focus', 'blur', 'media', 'dialog', 'download', 'measure']);
 export const isLocalEffect = (input: Record<string, unknown>): boolean => SCROLL_OPS.has(String(input.op)) || ELEMENT_OPS.has(String(input.op));
 
 /**
@@ -57,6 +57,10 @@ export const runLocalEffect = (input: Record<string, unknown>, origin?: Element 
 	if (input.op === 'download') {
 		// Synchronously, inside the gesture that asked for it.
 		saveDownload(input);
+		return;
+	}
+	if (input.op === 'measure') {
+		// Measure is handled by the page state path so the result can be saved.
 		return;
 	}
 	const target = input.target ?? input.to ?? input.id;
