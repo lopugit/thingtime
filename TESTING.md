@@ -251,6 +251,9 @@ Run `npm --prefix remix run test:subscriptions`, `test:components`,
       all) and import the archive into another account: every Thing and file
       arrives. Set Things per export or import to 10 on a test tier: the export and
       the import are refused with that number, and nothing is written.
+- [ ] Stop the database during an export and during an import: the client sees
+      only "Export failed" or "Import failed", and the full error is in the admin
+      error logs. A refused file still gets its own message.
 - [ ] Save a post draft over 512 KB with more than 4,096 attachments and a
       long name, reload and reopen it: nothing is missing. A draft over 16 MB
       says MongoDB's per-document size and keeps the local edits.

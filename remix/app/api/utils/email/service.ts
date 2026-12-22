@@ -194,7 +194,8 @@ export const sendEmail = async (input: EmailSendInput): Promise<EmailSendResult>
       via: config.provider,
       status: 'failed',
       emailMessageId,
-      error: message
+      // The provider's own words stay in the outbox and the log above.
+      error: 'Email delivery failed'
     };
   }
 };
