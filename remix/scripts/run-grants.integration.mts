@@ -223,7 +223,8 @@ await failed(getTask.id, /not available to this Action/, { id: note.id });
 for (const action of [byWhere, byMatch, bySort]) await failed(action.id, /"secret"/);
 // Older Things outside the scope must not use up the page.
 await approve(list.id, { read: [{ ids: [madeId], fields: ['title'] }] });
-assert.deepEqual((await run(member, list.id)).data.result.map((entry: any) => [entry.id, entry.crystal]), [[madeId, { title: 'From a helper' }]]);
+assert.deepEqual((await run(member, list.id)).data.result, [{ id: madeId, crystal: { title: 'From a helper' } }], 'no owner id or dates');
+assert.equal((await run(owner, list.id, {}, {})).data.result[0].ownerId, owner.id, 'the owner’s own search is unchanged');
 passed('reads return approved fields only, and search applies the scope before paging');
 
 // ── authored failure, changed program, refused programs ─────────────────────

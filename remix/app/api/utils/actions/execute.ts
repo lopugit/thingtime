@@ -800,7 +800,11 @@ const executeProgram = async (
 				}
 				if (budget.operationPolicy && !policyClauses) for (const doc of docs) await budget.operationPolicy.access(String(doc.shareId), 'read');
 				note = `${docs.length} match${docs.length === 1 ? '' : 'es'}${scopeKind === 'own' ? '' : ` (${scopeKind})`}`;
-				scope.steps[index] = docs.map((doc: any) => ({ id: doc.shareId, crystal: budget.operationPolicy?.project ? budget.operationPolicy.project({ id: doc.shareId, crystal: doc.crystal, folderId: doc.folderId }) : doc.crystal || {}, createdAt: doc.createdAt, ownerId: doc.ownerId }));
+				const project = budget.operationPolicy?.project;
+				// A projecting policy lends approved fields only: like things.get, no owner id or dates.
+				scope.steps[index] = docs.map((doc: any) => project
+					? { id: doc.shareId, crystal: project({ id: doc.shareId, crystal: doc.crystal, folderId: doc.folderId }) }
+					: { id: doc.shareId, crystal: doc.crystal || {}, createdAt: doc.createdAt, ownerId: doc.ownerId });
 			} else if (step.op === 'things.update') {
 				const id = resolveValue(step.id, scope);
 				if (typeof id !== 'string' || !id.trim()) runError(`Step ${label} id resolved to a non-string`);

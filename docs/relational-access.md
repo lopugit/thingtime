@@ -105,8 +105,9 @@ and program before the run and again before every step
   the owner may merely edit through someone else's grant is refused.
 - It must match one approved rule. Missing, foreign and out-of-scope Things
   give the same answer. Search applies the rules inside the query.
-- Reads return only approved fields, and hidden fields cannot be used to
-  filter or sort. Creates and updates refuse an unapproved field by name.
+- Reads return only the id and approved fields, never the owner id or dates.
+  Hidden fields cannot be used to filter or sort. Creates and updates refuse an
+  unapproved field by name.
 - New Things are private to the owner, whatever folder they are saved in.
 - `things.ensure`, `things.delete`, child Actions, loops, external requests,
   public or system searches and browser-runtime programs are refused.
