@@ -15840,6 +15840,56 @@ separate from deterministic discovery/lease tests.
       identity cannot open one), a group chat, threads, a Space's overview
       with several channels, invites, and the desktop app (keeps the native
       Messenger).
+- [x] 2026-12-18: Builder Messages Chats rows are row templates. Local
+      stack; through the API the owner started a DM and a three-person group,
+      the friend replied (unread) and a third account sent a request. Each row
+      (Message requests, the unread DM, a read DM, the two-person group)
+      captured as an element at 1280 and 360 px on a fixed clock, native
+      against Builder: identical apart from at most 1 level on the rainbow
+      avatars (2 on the 💌). Some Builder runs draw text with slightly
+      different anti-aliasing; Builder against Builder differs the same way,
+      native against native does not. Row heights (58 px), widths and text
+      match. The list column matches apart from the Builder nav's glow over
+      its top 20 px and the 2 px nav clearance. Unread: name 800, preview 600
+      in ink, pink dot, in both. Hover `#ececee`, the open chat `#f5f5f7`,
+      New group hover and its dialog, Message requests, the people search
+      (type, pick a person, the DM opens and the box clears) and phone
+      turn-taking (open a chat, Back returns to the list) match. Spaces still
+      draws the native list, and switching back draws the rows. A page saved
+      before (from the Messages PR) still draws the whole native list in
+      Chats and works the same. In the editor the example shows every kind of
+      row; moving the time wrapper above the name and saving puts the time
+      first in every live row, also after a reload, and rows still open.
+- [ ] Builder Chats rows, not yet checked: a photo avatar, AI chats (ChatGPT,
+      Claude, Lopu discs; the test identity has none), a muted chat, and the
+      desktop app.
+- [x] 2026-12-18: Builder Messages Spaces rows are row templates. Local
+      stack; through the API the owner added sections Projects and Archive,
+      channels #launch and #design in Projects and #old-notes in Archive, and
+      a second account joined by invite and posted in #launch (unread). Each
+      control (three communities, ＋, the community name, ⚙️, each section
+      title and ⋯, each channel, Add channel, the Direct messages title and
+      ➕) captured as an element at 1280 and 360 px, native against Builder,
+      in the default, Contrast and Midnight themes: all identical (0 levels).
+      The column differs only in the Builder nav's glow over its top 20 px and
+      its 2 px clearance. An account with no communities: the message, Create
+      (accent, hover 0.9) and Join (wash, hover `#ececee`) identical too.
+      Behaviour matches line for line: community hover, row hover `#ececee`,
+      unread weight 700 with its count, folding a section (channels hide,
+      chevron turns), opening a channel (composer shows), right-click on a
+      channel opens Rename channel with its name, the ⋯, ⚙️ and ＋ menus,
+      Add channel and New message dialogs, switching community, and phone
+      turn-taking. A page saved before (from the Chats rows PR) still draws
+      the whole native list in Spaces and works. In the editor the example
+      shows two communities, open, folded and admin sections, an unread and
+      an open channel, the no-communities message and direct messages;
+      moving a channel's unread count before its name and saving changes every
+      live channel row, also after a reload, rows still open and right-click
+      Rename still works.
+- [ ] Builder Spaces rows, not yet checked: direct messages inside a
+      community (the API does not scope a new chat to one locally), an AI
+      app's community (no Add channel, no Rename), a long community name, and
+      the desktop app.
 - [x] 2026-12-18: Builder notifications page (`/notifications`). Local
       isolated stack. Through the API a second test identity followed the
       owner, reacted to 24 of their posts and commented on 6, the owner sent
