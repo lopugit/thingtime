@@ -14,11 +14,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
 - 2026-12-22: **Effects can watch focus, blur and scroll.** `tt-effect` accepts
-  `on: "focus"`, `"blur"` and `"scroll"` (`api.webpages-resolve` 1.31.0).
+  `on: "focus"`, `"blur"` and `"scroll"` (`api.webpages-resolve` 1.32.0).
   They run `$ui` steps only and skip clipboard, download, toast and
-  navigation. Scroll `threshold` is a fraction of the range; `0` fires on
-  every scroll. An origin that does not advertise 1.31.0 is refused before
-  a page that uses them is saved or resolved. **Grok (AI)**
+  navigation. Scroll `threshold` is a fraction of the range; `0` runs
+  as it scrolls, at most once a frame, and `target: "self"` watches the
+  scrolling elements inside the effect. An origin that does not advertise
+  1.32.0 is refused before a page that uses them is saved or resolved. **Grok (AI)**
 
 - 2026-12-22: **Agents that can only open links can now upload files.**
   `/api/v1/files/upload-get?payload={"token":…,"requestId":…,"filename":…,"text":…}`

@@ -179,6 +179,12 @@ Browser tests find Playwright in `MCP/node_modules` or at
       that rewrites its own deps stops after 50 runs with a console warning.
       Effects never run in the Builder editor, and automatic triggers never
       copy, download, toast or navigate.
+- [ ] `tt-effect` `focus` and `blur` fire when focus enters or leaves the
+      children, not when it moves between them. `scroll` keeps running through
+      several seconds of ordinary scrolling, also a phone fling; the first
+      scroll may jump past `threshold`; `target: "self"` hears a scrolling
+      child. Only an effect whose own step scrolls stops itself, after 50 runs.
+      Covered by `npm --prefix remix run test:builder-parity:browser`.
 - [ ] `$ui dialog` opens and closes a `tt-dialog` with an `id` and
       `trigger: false`; a dialog with `closeDisabled` stays open on close
       while saving. `$ui media` toggles a video; `$ui download` saves CSV text

@@ -41,7 +41,7 @@
      blocks currently refuses with an error rather than losing anything.
   3. Optimistic updates.
   4. ~~Focus, blur and scroll triggers.~~ Shipped 2026-12-22
-     (`tt-effect` `on: "focus" | "blur" | "scroll"`, `api.webpages-resolve` 1.31.0).
+     (`tt-effect` `on: "focus" | "blur" | "scroll"`, `api.webpages-resolve` 1.32.0).
   5. Field validation rules.
   6. Measuring elements, and downloading attachments.
   7. Pages that signed-out visitors can write to (needs a security review

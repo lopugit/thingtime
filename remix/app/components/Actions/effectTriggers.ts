@@ -1,4 +1,4 @@
-import { isGestureOnly, MAX_BATCH_STEPS } from './localUiEffects';
+import { isGestureOnly, MAX_BATCH_STEPS, SCROLL_OPS } from './localUiEffects';
 
 // tt-effect: run $ui steps when something happens, the way useEffect,
 // timers, IntersectionObserver and keyboard shortcuts do in React.
@@ -65,23 +65,25 @@ const stableKey = (value: unknown): string => {
 export const scrollRatio = (position: number, span: number): number =>
 	!Number.isFinite(position) || !Number.isFinite(span) || span <= 0 ? 0 : Math.min(1, Math.max(0, position / span));
 
-/** `threshold` 0 fires on every scroll event. Above that, the steps run once
- * when the ratio crosses the threshold going forward, not for a position the
- * page already had when the effect started watching. */
-export const scrollCrossed = (previous: boolean | null, ratio: number, threshold: number): { next: boolean; fire: boolean } => {
+/** `threshold` 0 fires whenever it scrolls. Above that, the steps run once
+ * when the ratio crosses the threshold going forward. */
+export const scrollCrossed = (previous: boolean, ratio: number, threshold: number): { next: boolean; fire: boolean } => {
 	if (!(threshold > 0)) return { next: true, fire: true };
 	const past = ratio + 1e-9 >= threshold;
-	if (previous === null) return { next: past, fire: false };
 	return { next: past, fire: past && !previous };
 };
+
+/** Steps that can scroll something themselves, so may fire a scroll effect again. */
+export const stepsScroll = (steps: Record<string, unknown>[]): boolean =>
+	steps.some((step) => SCROLL_OPS.has(String(step.op)) || step.op === 'slide' || (step.op === 'focus' && step.preventScroll !== true));
 
 /** True when focus moved to a node still inside the effect. */
 export const focusStayedInside = (root: { contains: (node: Node) => boolean } | null, next: Node | null): boolean =>
 	!!root && !!next && root.contains(next);
 
-/** True once `recent` has recorded more than `limit` runs in the last second. */
-export const effectBurstStopped = (recent: number[], now: number, limit = 50): boolean => {
-	const kept = recent.filter((at) => now - at < 1000);
+/** True once `recent` has recorded more than `limit` runs in the last `windowMs`. */
+export const effectBurstStopped = (recent: number[], now: number, limit = 50, windowMs = 1000): boolean => {
+	const kept = recent.filter((at) => now - at < windowMs);
 	kept.push(now);
 	recent.length = 0;
 	recent.push(...kept);

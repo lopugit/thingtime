@@ -3,7 +3,7 @@ import test from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { chordMatches, effectBurstStopped, effectInput, effectSpec, effectSteps, focusStayedInside, MIN_INTERVAL_MS, parseChord, scrollCrossed, scrollRatio, typingTarget } from './effectTriggers';
+import { chordMatches, effectBurstStopped, effectInput, effectSpec, effectSteps, focusStayedInside, MIN_INTERVAL_MS, parseChord, scrollCrossed, scrollRatio, stepsScroll, typingTarget } from './effectTriggers';
 import { isGestureOnly, isLocalEffect } from './localUiEffects';
 import { resolveTemplate } from '../ComponentsLibrary/componentTemplate';
 import { HtmlThingRenderer } from '../Kinds/HtmlThingRenderer';
@@ -71,10 +71,12 @@ test('tt-effect options are normalised and bounded', () => {
 	assert.equal(scrolled.once, true);
 	assert.equal(scrollRatio(50, 200), 0.25);
 	assert.equal(scrollRatio(10, 0), 0);
-	assert.deepEqual(scrollCrossed(null, 0.9, 0.8), { next: true, fire: false });
 	assert.deepEqual(scrollCrossed(false, 0.9, 0.8), { next: true, fire: true });
 	assert.deepEqual(scrollCrossed(true, 0.95, 0.8), { next: true, fire: false });
-	assert.deepEqual(scrollCrossed(null, 0.2, 0), { next: true, fire: true });
+	assert.deepEqual(scrollCrossed(true, 0.2, 0), { next: true, fire: true });
+	assert.ok(stepsScroll([{ op: 'set', key: 'x' }, { op: 'scroll', target: 'top' }]));
+	assert.ok(stepsScroll([{ op: 'slide', carousel: 'hero' }]));
+	assert.ok(!stepsScroll([{ op: 'set', key: 'x' }, { op: 'focus', target: 'q', preventScroll: true }]));
 	assert.equal(focusStayedInside({ contains: (node) => node === inside }, inside), true);
 	assert.equal(focusStayedInside({ contains: () => false }, outside), false);
 	assert.equal(focusStayedInside(null, outside), false);

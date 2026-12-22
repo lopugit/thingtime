@@ -189,9 +189,9 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 				times: { type: 'integer', minimum: 1, description: 'interval: stop after this many runs.' },
 				once: { type: 'boolean', default: false, description: 'visible, hidden, focus, blur or scroll: run only the first time.' },
 				rootMargin: { type: 'string', examples: ['400px', '0px 0px 200px'] },
-				threshold: { type: 'number', minimum: 0, maximum: 1, default: 0, description: 'visible/hidden: fraction of the box that must be in view. scroll: fraction of the scroll range; the steps run when the position crosses it. 0 runs on every scroll.' },
+				threshold: { type: 'number', minimum: 0, maximum: 1, default: 0, description: 'visible/hidden: fraction of the box that must be in view. scroll: fraction of the scroll range; the steps run when the position crosses it. 0 runs as it scrolls, at most once a frame.' },
 				keys: { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }], description: 'key: chords such as "Escape", "/", "mod+k" (⌘ on Apple, Ctrl elsewhere), "shift+?".' },
-				target: { enum: ['page', 'self'], default: 'page', description: 'key: listen on the page, or only while focus is inside the children. scroll: "page" listens to the window, "self" to this element.' },
+				target: { enum: ['page', 'self'], default: 'page', description: 'key: listen on the page, or only while focus is inside the children. scroll: "page" listens to the window, "self" to the scrolling elements inside the effect.' },
 				preventDefault: { type: 'boolean', default: false },
 				inFields: { type: 'boolean', default: false, description: 'key: also fire while typing in a field (Escape always does).' }
 			},

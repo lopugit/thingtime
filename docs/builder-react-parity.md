@@ -60,7 +60,7 @@ Legend: ✅ available · 🟡 partial · ❌ missing · 🆕 shipped with PR #16
 | `onClick` | `ttAction` (Action or `$ui`) | ✅ |
 | `onChange` / `onInput` with debounce | `$ui` fields; `tt-change` with `inputPath`, `debounceMs`, `queryKey` | ✅ |
 | `onKeyDown` with key matching | ✨ `tt-effect` `on: "key"` with chords (`mod+k`, `shift+?`, `Escape`), page-wide or `target: "self"`, field-aware | ✨ |
-| `onFocus` / `onBlur` / `onScroll` | ✨ `tt-effect` `on: "focus" | "blur" | "scroll"` (`api.webpages-resolve` 1.31.0). Scroll `threshold` is a fraction of the range; `0` fires on every scroll. Automatic, so gesture-only steps are skipped | ✨ |
+| `onFocus` / `onBlur` / `onScroll` | ✨ `tt-effect` `on: "focus" | "blur" | "scroll"` (`api.webpages-resolve` 1.32.0). Scroll `threshold` is a fraction of the range; `0` runs as it scrolls, at most once a frame; `target: "self"` watches the scrolling elements inside it. Automatic, so gesture-only steps are skipped | ✨ |
 | Drag and drop | `tt-drag` / `tt-drop` with grouped inputs | ✅ |
 | `IntersectionObserver` triggers | ✨ `tt-effect` `on: "visible" \| "hidden"` (`rootMargin`, `threshold`, `once`) | ✨ |
 | Forms, identity, retries | `tt-form` (identity, revision, resetKey, completion), native constraints, server validation | ✅ |
@@ -167,7 +167,7 @@ effects and `tt-in-view` (as `tt-effect` `visible`/`hidden`); the slots half of
 `tt-component`; P2 key maps and blur, media control and download (as text),
 `tt-style` media/container/keyframes/colour scheme, and suite-level shared
 state. Focus, blur and scroll triggers shipped 22 December 2026
-(`api.webpages-resolve` 1.31.0). What remains (tracked as a Priority 1 item in
+(`api.webpages-resolve` 1.32.0). What remains (tracked as a Priority 1 item in
 [`TODO/TODO.md`](../TODO/TODO.md)):
 
 ### P1

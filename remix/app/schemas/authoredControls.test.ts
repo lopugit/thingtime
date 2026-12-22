@@ -95,7 +95,7 @@ test('focus, blur and scroll effects ask for the runtime that knows them', async
 	assert.equal(usesEffectPointerTriggers({ render: { tag: 'tt-effect', props: { on: 'focus', run: { op: 'set', key: 'used' } } } }), true);
 	assert.equal(usesEffectPointerTriggers({ render: { tag: 'tt-effect', props: { on: 'mount', run: { op: 'focus', target: 'q' } } } }), false);
 	assert.equal(usesEffectPointerTriggers({ render: { tag: 'button', props: { on: 'scroll' } } }), false);
-	assert.equal(EFFECT_POINTER_REQUIREMENTS['api.webpages-resolve'], '1.31.0');
-	assert.equal(capabilitySatisfies('1.31.0', EFFECT_POINTER_REQUIREMENTS['api.webpages-resolve']), true);
-	assert.equal(capabilitySatisfies('1.30.0', EFFECT_POINTER_REQUIREMENTS['api.webpages-resolve']), false);
+	assert.equal(EFFECT_POINTER_REQUIREMENTS['api.webpages-resolve'], '1.32.0');
+	assert.equal(capabilitySatisfies('1.32.0', EFFECT_POINTER_REQUIREMENTS['api.webpages-resolve']), true);
+	assert.equal(capabilitySatisfies('1.31.0', EFFECT_POINTER_REQUIREMENTS['api.webpages-resolve']), false);
 });
