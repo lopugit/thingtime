@@ -71,6 +71,12 @@ Never put an API token in a saved page, Action, query string or source file.
   include allowlisted `featureType`, `accuracy`, and `matchCode` metadata when
   supplied by the provider; absence is unknown, never proof of an exact match.
   The saved app decides how to present or select ambiguous candidates.
+- `suggest` also takes two optional inputs since 1.4.0. `country` is one
+  two-letter ISO 3166-1 code or a list of them, and only returns results from
+  those countries. `proximity` is `{lat,lng}` and ranks nearby results first.
+  They apply to `query` and to every entry of `queries`. Null and empty strings
+  count as absent; other invalid values return 400 naming the field. Repeat the
+  same values on the permanent lookup, so the selected result still matches.
 - For multiple address lookups, `suggest` accepts `queries:[{id,query,expectedId?}]`
   instead of `query`, returning `results:[{id,suggestions}]` in caller order.
   IDs must be unique. Repeated address strings share a provider lookup, and the
@@ -134,8 +140,15 @@ that contradict a fixed end or a strict priority return 400 naming the stops.
 Windows are soft: the search strongly avoids lateness and reports what remains.
 The solver is a heuristic (nearest-neighbour start, 2-opt, Or-opt, then seeded
 restarts), so it returns a good order rather than a proven optimum. Its time
-budget bounds improvement only; every stop is always placed. The same request
+budget bounds improvement only. Pricing and first placing the stops has no stop
+limit, but returns 503 if it would hold the shared server for more than five
+seconds or use up its memory. Otherwise every stop is placed. The same request
 and travel times give the same order unless a slow server reaches that budget.
+
+Results are stable for ties. An input order that is already as good comes back
+unchanged, so optimising `orderedStopIds` again returns the same order. Stops
+at identical coordinates keep their input order unless a rule, a priority, a
+fixed end, a window or extra waiting makes another order better.
 
 `straight` uses great-circle distance × 1.3 at 40 km/h driving, 30 km/h
 driving-traffic, 4.8 km/h walking or 15 km/h cycling. It calls no provider and

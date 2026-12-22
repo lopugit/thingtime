@@ -17625,6 +17625,11 @@ separate from deterministic discovery/lease tests.
 - Type an address, choose one explicit suggestion, then save using permanent
   geocoding with the exact selected ID. A changed match must refuse saving;
   temporary search results must not survive reload in Things or localStorage.
+- Suggest with `country: 'au'`: every result is in Australia.
+- Suggest a common street name with `proximity: {lat,lng}`: nearby results rank
+  first. Without either input, results are as before.
+- Send `country: 'aus'` or `proximity: {lat: 91, lng: 0}`: each returns 400
+  naming the field, with no provider request.
 - Optimize two or more known points; compare displayed order, line, distance
   and duration with the provider response. Non-roundtrip keeps endpoints fixed.
   Two to 12 plain stops report `solver: 'mapbox-optimization-v1'`; a 13th stop
@@ -17635,6 +17640,12 @@ separate from deterministic discovery/lease tests.
   `violations`, and a rule loop returns 400 naming its stops. Repeat with
   `costSource:'straight'` and confirm no Mapbox request is made. With more
   than 25 different addresses, check the drawn line has no gaps.
+- [ ] A stop list too large to price or place within the server hold time
+  answers 503 `{ok:false,error}`, including when every stop shares one address
+  (`test:maps`). There is no maximum number of stops.
+- [ ] Optimize more than 12 stops with several at one address, then optimize the
+  returned order again: the second reply has the same order, and the stops at
+  one address keep their input order.
 - Open the saved page at desktop/mobile widths, scroll fully, open all controls,
   and individually edit nested labels, inputs, buttons, row fields and map props.
   After expanding source-backed Components into editable blocks and saving,
