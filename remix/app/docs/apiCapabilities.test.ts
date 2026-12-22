@@ -415,7 +415,7 @@ test('capabilities publish the native Apple notification device contract', () =>
 	assert.equal(manifest.features['api.watch-pairing'], '1.2.0');
 	assert.equal(manifest.features['api.watch-sync'], '1.1.0');
 	assert.equal(manifest.features['api.watch-things'], '1.1.0');
-	assert.equal(manifest.features['api.devices'], '1.16.0');
+	assert.equal(manifest.features['api.devices'], '1.17.0');
 	assert.equal(manifest.features['api.devices-node-state'], '1.15.2');
 	assert.equal(manifest.features['api.attachment-uploads'], '1.12.0');
 	assert.equal(manifest.features['api.attachment-upload-parts'], '1.3.0');
@@ -978,8 +978,8 @@ test('mobile pairing requirements are advertised by both manifests and reject de
   assert.equal(capabilitySatisfies(route[feature], minimum), true, feature);
   assert.equal(capabilitySatisfies(manifest[feature].version, minimum), true, feature);
  }
- assert.equal(route['api.devices-pairing-claim'], '1.2.0');
- assert.equal(manifest['api.devices-pairing-claim'].version, '1.2.0');
+ assert.equal(route['api.devices-pairing-claim'], '1.3.0');
+ assert.equal(manifest['api.devices-pairing-claim'].version, '1.3.0');
  for (const version of [undefined, '1.0.0', '1.1.0', '2.0.0']) assert.equal(capabilitySatisfies(version, MOBILE_DEVICE_REQUIREMENTS['api.devices-pairing-claim']), false);
   for (const version of ['1.7.0', '1.7.1', '1.8.0']) assert.equal(capabilitySatisfies(version, '1.7.0'), true);
   for (const version of [undefined, '1.6.1', '2.0.0']) assert.equal(capabilitySatisfies(version, '1.7.0'), false);

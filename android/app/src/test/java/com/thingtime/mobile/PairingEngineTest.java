@@ -16,7 +16,7 @@ public class PairingEngineTest {
         public void save(DeviceScope scope,JSONObject value) { bytes=value.toString(); }
     }
     final class Server implements PairingEngine.Transport {
-        int creates,prepares,completes,publishes; boolean loseResponse,revoked,wrongOwner,oldManifest; String firstComplete; long lastRevision;
+        int creates,prepares,completes,publishes; boolean loseResponse,revoked,wrongOwner,oldManifest,ignoreTarget; String target; String firstComplete; long lastRevision;
         public JSONObject request(DeviceScope s,String path,String bytes,String credential,boolean authenticated) throws Exception {
             if(path.contains("well-known")) {
                 JSONObject features=new JSONObject(); for(Map.Entry<String,String> e:PairingEngine.REQUIREMENTS.entrySet()) features.put(e.getKey(),new JSONObject().put("version",oldManifest?"0.0.0":e.getValue()));
@@ -25,7 +25,7 @@ public class PairingEngineTest {
             if(path.endsWith("auth/me")) { assertTrue(authenticated); assertNull(credential); return new JSONObject().put("user",new JSONObject().put("id",wrongOwner?"other":scope.owner).put("accountKind","user")); }
             JSONObject body=new JSONObject(bytes);
             if(path.endsWith("/pairing")) {
-                assertTrue(authenticated); creates++; return new JSONObject().put("ownerId",scope.owner).put("pairing",new JSONObject().put("pairingSecret","ttpair_"+PairingEngine.base64(new byte[32])).put("expiresAt",Instant.now().plusSeconds(120).toString()));
+                assertTrue(authenticated); creates++; target=body.has("deviceId")?body.getString("deviceId"):null; firstComplete=null; return new JSONObject().put("deviceId",ignoreTarget?null:target).put("ownerId",scope.owner).put("pairing",new JSONObject().put("pairingSecret","ttpair_"+PairingEngine.base64(new byte[32])).put("expiresAt",Instant.now().plusSeconds(120).toString()));
             }
             assertFalse(authenticated);
             if(path.endsWith("/claim") && body.getString("op").equals("prepare")) {
@@ -37,7 +37,7 @@ public class PairingEngineTest {
                 for(String key:new String[]{"pairingId","publicKey","nonce","serverNonce"}) claim.put(key,proof.getString(key));
                 verifySignature(claim,Base64.getUrlDecoder().decode(proof.getString("signature")));
                 if(loseResponse) { loseResponse=false; throw new java.io.IOException("Lost completion response"); }
-                return new JSONObject().put("credentialStored",true).put("device",new JSONObject().put("id","device-one").put("platform","android"));
+                return new JSONObject().put("credentialStored",true).put("device",new JSONObject().put("id",target==null?"device-one":target).put("platform","android"));
             }
             assertTrue(path.endsWith("/node/state")); assertTrue(credential.startsWith("ttnode_"));
             assertTrue(body.getLong("revision")>lastRevision); lastRevision=body.getLong("revision"); publishes++;
@@ -64,6 +64,21 @@ public class PairingEngineTest {
         assertEquals("device-one",new PairingEngine(memory,server,()->{}).pair(scope,changed).getString("deviceId"));
         assertEquals(1,server.creates); assertEquals(1,server.prepares); assertEquals(2,server.completes);
         assertEquals("paired",new PairingEngine(memory,server,()->{}).status(scope).getString("state")); assertEquals(2,server.publishes);
+    }
+    @Test public void relinkReplacesAPairingAndResumesAfterALostResponse() throws Exception {
+        Memory memory=new Memory(); Server server=new Server(); PairingEngine engine=new PairingEngine(memory,server,()->{});
+        engine.pair(scope,descriptor()); String previous=new JSONObject(memory.bytes).getString("credential");
+        server.loseResponse=true;
+        assertThrows(java.io.IOException.class,()->engine.pair(scope,descriptor(),"studio-mac"));
+        assertEquals("studio-mac",engine.pair(scope,descriptor(),"studio-mac").getString("deviceId"));
+        assertEquals(2,server.creates); assertNotEquals(previous,new JSONObject(memory.bytes).getString("credential"));
+        assertEquals("studio-mac",engine.pair(scope,descriptor(),"studio-mac").getString("deviceId")); assertEquals(3,server.creates);
+    }
+    @Test public void relinkStopsWhenTheServerIgnoresTheTarget() throws Exception {
+        Memory memory=new Memory(); Server server=new Server(); PairingEngine engine=new PairingEngine(memory,server,()->{});
+        engine.pair(scope,descriptor()); String saved=memory.bytes; server.ignoreTarget=true;
+        assertThrows(PairingEngine.Failure.class,()->engine.pair(scope,descriptor(),"studio-mac"));
+        assertEquals(new JSONObject(saved).getString("credential"),new JSONObject(memory.bytes).getString("credential"));
     }
     @Test public void accountChangeBlocksMutations() throws Exception {
         Memory memory=new Memory(); Server server=new Server(); server.wrongOwner=true;

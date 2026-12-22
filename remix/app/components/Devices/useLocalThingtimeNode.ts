@@ -212,6 +212,15 @@ export const useLocalThingtimeNode = (
 	}, [currentAccountDeviceIds, pairedDeviceIds]);
 	const isSelectedLocalNode = Boolean(selectedDeviceId) && pairedDeviceIds.includes(selectedDeviceId || '');
 
+	const onPairedRef = useRef(onPaired);
+	onPairedRef.current = onPaired;
+	const checkIn = bridge?.nodeCheckIn;
+	// Opening this computer's own page asks it for a fresh report once.
+	useEffect(() => {
+		if (!isSelectedLocalNode || !checkIn) return;
+		void checkIn().then(() => onPairedRef.current?.()).catch(() => {});
+	}, [checkIn, isSelectedLocalNode]);
+
 	const controlFor = useCallback<DeviceControlResolver>(
 		(action, targetKey) => {
 			if (!LOCAL_ACTIONS.has(action)) return null;

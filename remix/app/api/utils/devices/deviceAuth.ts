@@ -107,7 +107,9 @@ export type PublicPairingChallenge = {
 	expiresAt: string;
 };
 
-export const createDevicePairingSession = async (userId: string): Promise<PublicPairingChallenge> => {
+/** With targetDeviceId, completing the claim relinks that existing device
+ * instead of adding another one. The caller must have verified ownership. */
+export const createDevicePairingSession = async (userId: string, targetDeviceId?: string): Promise<PublicPairingChallenge> => {
 	const pairingSecret = generatePairingSecret();
 	const expiresAt = new Date(Date.now() + PAIRING_LIFETIME_MS);
 	const session = await createSession(userId, {
@@ -117,6 +119,7 @@ export const createDevicePairingSession = async (userId: string): Promise<Public
 			pairingSecretHash: pairingSecretHash(pairingSecret),
 			claimHash: null,
 			deviceId: null,
+			...(targetDeviceId ? { targetDeviceId } : {}),
 			consumedAt: null,
 			claimBindingHash: null,
 			claimPublicKeyHash: null,
