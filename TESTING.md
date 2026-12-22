@@ -15942,6 +15942,78 @@ separate from deterministic discovery/lease tests.
       page), community schemas from another account (the local stack has
       none, so the community chip and **more…** were only seen on the editor
       canvas), and a `?schema=` deep link from `/schemas`.
+- [x] 2026-12-19: Builder Components page (`/components`). Local isolated
+      stack, a fresh test identity registered through the API, four
+      components seeded through `POST /api/v1/things` (Ant Design, MUI,
+      Thingtime and shadcn/ui, one with a reaction and tags) beside two
+      already there. Captured at 1280 and 360 px on a fixed clock, signed
+      out and signed in, light and Midnight, plus Feed, Columns (1280 and
+      360 Midnight), Mine, Library (the empty message), Ant Design and Oldest
+      (15 shots per run):
+      - Native interface, main's `ComponentsBrowsePage.tsx` against the
+        refactor: 0 pixels differ on 13; 1 pixel (anti-aliasing) on the two
+        signed-in 360 px shots. Every measured box and colour matches.
+      - Builder interface, main's page against the Builder page: 0 pixels
+        differ on all 15. Two DOM differences draw nothing: the query icon's
+        own `color` (its stroke is the same muted grey) and the Library
+        empty message, which is a `p` inside the empty box, not bare text.
+      - Native against Builder: only the nav differs, and the Builder
+        interface's nav clearance sits the page 2 px higher, as it does for
+        main's page.
+      No sideways scroll, no page errors. Native and Builder behave the same:
+      Enter in the query box and **Search** search (`q=`); **MUI**, **All**,
+      **Popular**, **Mine**, **Library**, **Newest** and **Oldest** reload
+      with the same browse query; with 24 components, scrolling to the
+      bottom loads the second page (the sentinel follows into the Builder
+      page) and **Load more** does the same; **💎 Schemas** opens `/schemas`.
+      Hovered, the pills lighten without dimming and dim to 75% while
+      pressed, in both (the first Builder version also dimmed to 85% on
+      hover; `componentsPageComponent.test.ts` now fails on that). Settings →
+      Appearance → **Customise Components page in Builder** opens the page
+      with every part labelled. After **Expand into editable blocks** (104
+      blocks), editing the intro text and, separately, the **💎 Schemas**
+      button's CSS, then **Save**, `/components` shows both, also after a
+      reload; **Feed** and **💎 Schemas** still work. **Reset to default**
+      puts it back.
+- [x] 2026-12-19: A component card's **Add to library** now turns into
+      **In my library** at once, and back. Before, the save reached the
+      server but the card kept its old label (and its old reactions) until
+      the list reloaded, because the card copied its family into state only
+      when the family key changed. Checked live in native and Builder.
+- [x] 2026-12-19: Builder Components page, administrators' catalog importer.
+      Signed in as a local administrator, **Import component catalog · Admin**
+      draws the same in native and Builder at 1280 and 360 px, closed and
+      open, in the light theme and Midnight: 525 of 525 measured elements
+      match (the only difference is the search icon's unused `color`). With
+      a local catalog file of one family in three libraries, both layouts show
+      "3 components · antd, bootstrap, mui · 1 batches", enable **Publish
+      catalog**, publish (native: 3 created; Builder, again: 3 unchanged),
+      show "Catalog published. Every component was checked and saved." and
+      refresh the list.
+- [x] 2026-12-19: Builder Components page, a card's design click-through.
+      On a family with Ant Design, Bootstrap and MUI designs, pressing
+      **MUI** in native and Builder (1280 and 360 px) changes the badge, the
+      pressed pill and the preview the same way, and the title then opens
+      `/components/parity-toggle?design=mui` with **MUI** pressed. Going
+      back shows the family's representative design (Ant Design) with the
+      same labels in both layouts.
+- [x] 2026-12-19: Builder Components page, hover and press under Midnight.
+      Measured background, text colour and opacity at rest, on hover and
+      while pressed for the scope, library, view and sort pills, **Search**,
+      **💎 Schemas**, **Load more**, and a card's design pills, **Add to
+      library**, **Save version**, **Schema**, reaction and **Docs**: all 16
+      match native exactly (pills hover `rgb(35, 35, 43)` and dim to 0.75
+      only while pressed; **Search** `rgb(213, 63, 140)` →
+      `rgb(184, 50, 128)` → `rgb(151, 38, 109)`).
+- [x] 2026-12-19: The Components page no longer fetches a second page on
+      its own. In Builder Thingtime the first cards are portalled in a frame
+      after the scroll sentinel, so the sentinel's observer could still
+      report it "in view" at its old spot and load page two (2 of 5 loads).
+      The page now loads more only when the sentinel's live position is
+      within 600 px of the viewport: 0 of 15 Builder loads and 0 of 5 native
+      loads fetch page two, while scrolling and **Load more** still do.
+- [ ] Builder Components page, not yet checked: the desktop app (keeps the
+      native page).
 - [x] 2026-12-19: Builder Lopu page (`/lopu`). Local isolated stack, one
       signed-in test identity (not verified for Lopu, so the chat shows the
       invite-only state; no prompt was sent) and signed out. Builder interface
