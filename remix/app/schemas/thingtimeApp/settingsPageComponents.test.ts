@@ -91,12 +91,15 @@ test('Settings pages: every section is a slot under its own flag, in the native 
 		});
 		assert.deepEqual(
 			slots,
-			SETTINGS_PAGE_ITEMS[id].flatMap((item) => (hasSettingRows(item) ? [...SETTINGS_ROW_SLOT_NAMES] : [settingsSlotName(item.id)]))
+			SETTINGS_PAGE_ITEMS[id].flatMap((item) =>
+				!hasSettingRows(item) ? [settingsSlotName(item.id)] : 'rows' in item && item.rows === 'dense' ? ['settings-row'] : [...SETTINGS_ROW_SLOT_NAMES]
+			)
 		);
 		const json = JSON.stringify(root);
 		for (const item of SETTINGS_PAGE_ITEMS[id]) {
 			assert.ok(json.includes(`"arg":"shell.settings.has.${item.id}"`), `${item.id} is always shown`);
-			if ('eyebrow' in item) assert.ok(json.includes(JSON.stringify(item.eyebrow)), `${item.id} lost its title`);
+			// A title that changes with the device is read from the shell (This Mac / This device).
+			if ('eyebrow' in item) assert.ok(json.includes(item.title ? `"{shell.settings.title.${item.id}}"` : JSON.stringify(item.eyebrow)), `${item.id} lost its title`);
 			if ('anchor' in item && item.anchor) assert.ok(json.includes(`"id":"${item.anchor}"`), `#${item.anchor} deep links lost their target`);
 		}
 		assert.ok(json.includes(`"aria-label":"${label} settings"`));
@@ -178,7 +181,23 @@ test('Settings pages: every attribute they write and every selector they rely on
 
 test('Settings rows: each row is its label, hint and switch as blocks, or a native control or part keyed by section and row', () => {
 	const sections = Object.values(SETTINGS_PAGE_ITEMS).flat().filter(hasSettingRows);
-	assert.deepEqual(sections.map((item) => item.id), ['mentions', 'comments', 'postWidth', 'subspaces', 'mediaCache', 'filePreviews', 'linkPreviews']);
+	assert.deepEqual(sections.map((item) => item.id), [
+		'privacy',
+		'builderMode',
+		'thisDevice',
+		'mentions',
+		'comments',
+		'postWidth',
+		'subspaces',
+		'mediaCache',
+		'filePreviews',
+		'linkPreviews',
+		'appearance',
+		'drawer',
+		'drawerClose',
+		'security',
+		'lopu'
+	]);
 	for (const { id, root } of pages)
 		walk(root, (node) => {
 			if (!node.ttEach?.arg.startsWith('shell.settings.rows.')) return;
@@ -200,10 +219,40 @@ test('Settings rows: each row is its label, hint and switch as blocks, or a nati
 			walk(node.ttEach.node, (inner) => {
 				if (inner.props?.['data-user-shell-slot']) keys.push(`${inner.props['data-user-shell-slot']} ${inner.props['data-user-shell-key']}`);
 			});
-			assert.deepEqual(keys, ['settings-row {item.key}', 'settings-row-control {item.key}']);
+			// A dense list's rows are switches or its heading; only a native part is a slot there.
+			assert.deepEqual(keys, section === 'drawerClose' ? ['settings-row {item.key}'] : ['settings-row {item.key}', 'settings-row-control {item.key}']);
 		});
 	// A page saved before still finds each section whole in its own slot.
 	for (const item of sections) assert.ok(SETTINGS_PAGE_SLOT_NAMES.includes(settingsSlotName(item.id)));
+	// Those that were sections (their title already around the slot) draw only their rows there.
+	assert.deepEqual(sections.filter((item) => 'bodySlot' in item).map((item) => item.id), ['privacy', 'appearance', 'drawer', 'drawerClose', 'security', 'lopu']);
 	for (const name of SETTINGS_ROW_SLOT_NAMES) assert.ok((SHELL_SLOT_NAMES as readonly string[]).includes(name));
 });
 
+
+test('Settings rows: packed rows sit in one column, a dense list draws small switches indented by level, and a row keeps its deep-link id', () => {
+	const json = (tab: (typeof SETTINGS_TABS)[number]['id']) => JSON.stringify(pages.find((page) => page.id === tab)!.root);
+	// Privacy, Appearance, Drawer and Security stacked their rows with no gap; the per-browser sections keep the section's gap.
+	for (const [tab, id] of [['profile', 'privacy'], ['appearance', 'appearance'], ['appearance', 'drawer'], ['security', 'security'], ['lopu', 'lopu']] as const)
+		assert.ok(json(tab).includes(`{"className":"ttsp-rows"},"children":[{"ttEach":{"arg":"shell.settings.rows.${id}"`), `${id} rows not packed`);
+	assert.ok(!json('things').includes('"className":"ttsp-rows"'));
+	const appearance = json('appearance');
+	assert.ok(appearance.includes('"className":"ttsp-dense"},"children":[{"ttEach":{"arg":"shell.settings.rows.drawerClose"'));
+	assert.ok(appearance.includes('"className":"ttsp-dense-row ttsp-dense-row-{item.level}"'));
+	assert.ok(appearance.includes('"className":"ttsp-switch ttsp-switch-sm"'));
+	assert.ok(appearance.includes('"className":"ttsp-dense-heading"'));
+	// #view-reporting stays a row's id in the Builder, as in the native list.
+	assert.ok(json('profile').includes('"id":{"ttIf":{"arg":"item.anchor","then":"{item.anchor}"}}'));
+});
+
+test('Settings pages: Builder and this device became two row sections, and a page saved before still draws both in the old slot', () => {
+	assert.deepEqual(
+		SETTINGS_PAGE_ITEMS.things.slice(0, 2).map((item) => item.id),
+		['builderMode', 'thisDevice']
+	);
+	assert.ok(SETTINGS_PAGE_SLOT_NAMES.includes(settingsSlotName('things')));
+	assert.ok((SHELL_SLOT_NAMES as readonly string[]).includes('settings-things'));
+	assert.equal(EXAMPLE_SHELL_SETTINGS.title.thisDevice, 'This Mac');
+	// The Builder section has no description, so the template draws none.
+	assert.ok(!JSON.stringify(pages.find((page) => page.id === 'things')!.root).includes('"className":"ttsp-description"},"children":[""]'));
+});

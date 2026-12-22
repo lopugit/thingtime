@@ -106,6 +106,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-19: **The mixed settings sections are editable rows too.**
+  Privacy, Builder, This Mac, Appearance, Drawer, Close menu after click,
+  Security and Lopu now draw each label, hint and switch as a Builder block. Pickers,
+  selects, the passkeys list and the desktop node cards stay native in their
+  place. The native settings look the same, and pages saved before keep
+  their old sections. The desktop node status loads only while the Things
+  tab shows, as before.
+  [PR #1710 notes](../PRs/1710-claude-builder-settings-mixed--settings-mixed-sections-as-editable-builder-rows.md).
+  **Claude (AI)**
 - 2026-12-19: **Block menus open by mouse, touch or keyboard.** A block or
   row with a menu (first: a Spaces channel's Rename) now opens it on
   right-click, a touch long-press, the context-menu key or Shift+F10, in both
@@ -146,7 +155,6 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   whole native rows.
   [PR #1703 notes](../PRs/1703-claude-builder-row-templates--editable-row-templates-notification-rows.md).
   **Claude (AI)**
-
 - 2026-12-18: **The app layout is a Builder page.** `root.tsx` keeps only the
   providers and renders one Builder page, the Thingtime app's layout
   (`schemas/thingtimeApp/appLayout.ts`), through the Builder renderer: one
@@ -160,7 +168,6 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   blocks keep a `children` list on the server (`api.things` 1.77.0,
   `api.things-update` 1.37.0). Parity checked side by side at 1280 and 360 px,
   signed in and out, light and dark, in both interfaces. **Claude (AI)**
-
 - 2026-12-18: **Builder Thingtime: dark buttons hover like native.** The
   feed, settings and Thing page Builder templates now turn the theme's text
   colour on hover and press, as native Chakra buttons do. One test checks

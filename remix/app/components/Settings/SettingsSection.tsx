@@ -4,7 +4,7 @@ import { useLocation } from 'react-router';
 import { FiChevronDown } from 'react-icons/fi';
 import { RAINBOW } from '~/theme/rainbow';
 import { quietStyle, quietSx } from '~/theme/quiet';
-import { SETTINGS_PAGE_ITEMS } from './settingsPageItems';
+import { settingsPageItem, type SettingsRowsLayout } from './settingsPageItems';
 import type { SettingRowModel, SettingsRowsSection } from './settingsRows';
 
 // Native disclosures keep form state mounted while collapsed and provide
@@ -109,40 +109,112 @@ export const SettingRow = (props: { label: React.ReactNode; hint?: string; child
   </Flex>
 );
 
-/** A section's rows (settingsRows.ts): each a SettingRow with its switch or control, or a native part. */
-export const SettingRows = ({ rows }: { rows: readonly SettingRowModel[] }) => (
-  <>
-    {rows.map((row) =>
-      row.label === undefined ? (
-        <React.Fragment key={row.id}>{row.node}</React.Fragment>
-      ) : (
-        <SettingRow key={row.id} label={row.label} hint={row.hint}>
-          {row.switch ? (
-            <Switch
-              aria-label={row.switch.label || row.label}
-              isDisabled={row.switch.disabled}
-              isChecked={row.switch.checked}
-              onChange={(event) => row.switch?.onChange(event.target.checked)}
-            />
-          ) : (
-            row.control
-          )}
-        </SettingRow>
-      )
-    )}
-  </>
+/**
+ * A section's rows (settingsRows.ts): each a SettingRow with its switch or
+ * control, or a native part. `layout` (settingsPageItems.ts): 'packed' stacks
+ * them with no gap, 'dense' is a compact list of switches.
+ */
+export const SettingRows = ({ rows, layout = true }: { rows: readonly SettingRowModel[]; layout?: SettingsRowsLayout }) => {
+  if (layout === 'dense') return <DenseRows rows={rows} />;
+  const list = (
+    <>
+      {rows.map((row) => {
+        if (row.label === undefined) return <React.Fragment key={row.id}>{row.node}</React.Fragment>;
+        const line = (
+          <SettingRow key={row.id} label={row.label} hint={row.hint}>
+            {row.switch ? (
+              <Switch
+                aria-label={row.switch.label || row.label}
+                isDisabled={row.switch.disabled}
+                isChecked={row.switch.checked}
+                onChange={(event) => row.switch?.onChange(event.target.checked)}
+              />
+            ) : (
+              row.control
+            )}
+          </SettingRow>
+        );
+        return row.anchor ? (
+          <Box key={row.id} id={row.anchor}>
+            {line}
+          </Box>
+        ) : (
+          line
+        );
+      })}
+    </>
+  );
+  return layout === 'packed' ? <Flex flexDirection="column">{list}</Flex> : list;
+};
+
+// A compact list of switches: a row without a switch is its heading, and
+// `level` 1 indents a row under the one before (Close menu after click).
+const DenseRows = ({ rows }: { rows: readonly SettingRowModel[] }) => (
+  <Flex flexDirection="column" paddingY={2}>
+    {rows.map((row) => {
+      if (row.label === undefined) return <React.Fragment key={row.id}>{row.node}</React.Fragment>;
+      if (!row.switch)
+        return (
+          <Box key={row.id} paddingBottom={2}>
+            <Text fontSize="sm">{row.label}</Text>
+            {row.hint && (
+              <Text fontSize="xs" opacity={0.55}>
+                {row.hint}
+              </Text>
+            )}
+          </Box>
+        );
+      const child = row.level === 1;
+      return (
+        <Flex key={row.id} alignItems="center" columnGap={4} paddingY={child ? 0.5 : 1} paddingLeft={child ? 4 : undefined}>
+          <Text fontSize={child ? 'xs' : 'sm'} opacity={child ? 0.8 : undefined}>
+            {row.label}
+          </Text>
+          <Switch
+            size="sm"
+            marginLeft="auto"
+            aria-label={row.switch.label || row.label}
+            isDisabled={row.switch.disabled}
+            isChecked={row.switch.checked}
+            onChange={(event) => row.switch?.onChange(event.target.checked)}
+          />
+        </Flex>
+      );
+    })}
+  </Flex>
 );
 
 /** A rows section drawn whole, with its title and description from settingsPageItems.ts. */
 export const SettingRowsSection = ({ id, section }: { id: string; section: SettingsRowsSection }) => {
-  const item = Object.values(SETTINGS_PAGE_ITEMS)
-    .flat()
-    .find((entry) => entry.id === id);
-  if (!item || !('eyebrow' in item)) return null;
+  const item = settingsPageItem(id);
+  if (!item || 'part' in item) return null;
   return (
-    <SettingsSection eyebrow={item.eyebrow} description={item.description} summary={item.summary ? section.summary : undefined}>
-      <SettingRows rows={section.rows} />
+    <SettingsSection eyebrow={section.title ?? item.eyebrow} description={item.description} summary={item.summary ? section.summary : undefined}>
+      <SettingRows rows={section.rows} layout={item.rows} />
     </SettingsSection>
+  );
+};
+
+/**
+ * Whether the settings section this sits in is open, for a part that loads
+ * only while it shows. It reads the section's own `<details>`, so it works in
+ * the native list and in a Builder settings page alike.
+ */
+export const SectionOpen = ({ children }: { children: (open: boolean) => React.ReactNode }) => {
+  const ref = React.useRef<HTMLSpanElement>(null);
+  const [open, setOpen] = React.useState(false);
+  React.useEffect(() => {
+    const section = ref.current?.closest('details');
+    if (!section) return;
+    const sync = () => setOpen(section.open);
+    sync();
+    section.addEventListener('toggle', sync);
+    return () => section.removeEventListener('toggle', sync);
+  }, []);
+  return (
+    <span ref={ref} style={{ display: 'contents' }}>
+      {children(open)}
+    </span>
   );
 };
 

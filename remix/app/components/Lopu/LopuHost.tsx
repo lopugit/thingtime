@@ -1,10 +1,10 @@
 import { LopuAiDefaultsSettings } from './LopuCredentialSettings';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useLopuVisualViewport } from './useLopuVisualViewport';
-import { useLopuLauncherClearance } from './useLopuLauncherClearance';
-import { LopuDictationSettings } from './LopuDictationSettings';
+import { useLopuDictationRows } from './LopuDictationSettings';
+import type { SettingRowModel } from '~/components/Settings/settingsRows';
 import React from 'react';
-import { Box, Button, Center, Flex, Select, Switch, Text } from '@chakra-ui/react';
+import { Box, Button, Center, Flex, Select, Text } from '@chakra-ui/react';
 import { keyframes } from '@emotion/react';
 import { useLocation, useNavigate } from 'react-router';
 import { ChevronDown, Maximize2, Mic, Minus, PanelsTopLeft, X } from 'lucide-react';
@@ -346,84 +346,126 @@ const ModelChip = (props: { catalog: LopuCatalog; hasCatalog: boolean; providerI
 	);
 };
 
-// Settings rows shared by UserSettingsModal (settingRow closure) and
-// SettingsPage (SettingRow component): each host passes its own row renderer
-// so the same controls land in both surfaces without duplicating the logic.
-export const LopuSettingsRows = (props: { renderRow: (label: string, control: React.ReactNode, hint?: string) => React.ReactNode }) => {
-	const { renderRow } = props;
+// Settings → Lopu's rows (Settings/settingsRows.ts): the native list and a
+// Builder settings page draw them. Switches are rows' own switches; the
+// docking buttons and selects are native controls; the voice heading and the
+// AI defaults are native rows.
+export const useLopuSettingRows = (): SettingRowModel[] => {
 	const { settings, setLauncher, setDock, setApplyPatches, setConfirmDeletes, setEnterSends, setSpokenReplies, setTranscribe, setDirectVoice, setDockMode, setAttachCurrentPage, setManagement, setNetworkInspector, setNetworkInspectorView } =
 		useLopuSettings();
-	return (
-		<>
-			{renderRow(
-				'Floating Lopu icon',
-				<Switch isChecked={settings.launcher} onChange={(event) => setLauncher(event.target.checked)} aria-label="Show floating Lopu icon" />,
-				'Show a draggable shortcut on other pages. You can always open Lopu from navigation.'
-			)}
-			{renderRow(
-				'Window docking',
+	const dictation = useLopuDictationRows();
+	return [
+		{
+			id: 'launcher',
+			label: 'Floating Lopu icon',
+			hint: 'Show a draggable shortcut on other pages. You can always open Lopu from navigation.',
+			switch: { checked: settings.launcher, label: 'Show floating Lopu icon', onChange: setLauncher }
+		},
+		{
+			id: 'dock',
+			label: 'Window docking',
+			hint: 'Float anywhere, or pin the chat to a viewport edge (double-click its header to toggle)',
+			control: (
 				<Flex columnGap={1} flexWrap="wrap">
 					{(['free', 'right', 'left', 'top', 'bottom'] as LopuDock[]).map((dock) => (
 						<Button key={dock} size="xs" variant={settings.dock === dock ? 'solid' : 'ghost'} onClick={() => setDock(dock)}>
 							{dock[0].toUpperCase() + dock.slice(1)}
 						</Button>
 					))}
-				</Flex>,
-				'Float anywhere, or pin the chat to a viewport edge (double-click its header to toggle)'
-			)}
-			{renderRow('Dock behavior', <Select size="sm" aria-label="Dock behavior" value={settings.dockMode} onChange={event => setDockMode(event.target.value as 'overlay' | 'split')}><option value="overlay">Overlay</option><option value="split">Split</option></Select>, 'Split resizes the page beside Lopu; overlay draws over it')}
-			{renderRow('Vercel chat management', <Switch isChecked={settings.management === 'server'} onChange={event => setManagement(event.target.checked ? 'server' : 'client')} aria-label="Vercel chat management" />, 'Continue saved work on the server when this page closes. Turn off to manage continuation locally in an open page.')}
-			{renderRow('Attach current page', <Switch isChecked={settings.attachCurrentPage} onChange={event => setAttachCurrentPage(event.target.checked)} aria-label="Automatically attach the current page" />, 'Include the current page URL and open builder draft with each message')}
-			{renderRow(
-				'Apply builder changes live',
-				<Switch isChecked={settings.applyPatches} onChange={(event) => setApplyPatches(event.target.checked)} aria-label="Apply builder changes live" />,
-				'Lopu’s page and component edits paint into the open draft while it is still typing'
-			)}
-			{renderRow(
-				'Confirm conversation deletes',
-				<Switch isChecked={settings.confirmDeletes} onChange={(event) => setConfirmDeletes(event.target.checked)} aria-label="Confirm conversation deletes" />,
-				'Ask before deleting a conversation from the list (Lopu’s own deletes always wait for your Confirm card)'
-			)}
-			{renderRow(
-				'Enter sends',
-				<Switch isChecked={settings.enterSends} onChange={(event) => setEnterSends(event.target.checked)} aria-label="Enter sends the message" />,
-				'Enter sends your message and Shift+Enter adds a line'
-			)}
-			{renderRow(
-				'Network inspector',
-				<Switch isChecked={settings.networkInspector} onChange={(event) => setNetworkInspector(event.target.checked)} aria-label="Show the network inspector on replies" />,
-				'Show an ⓘ beside “Thinking…” and under each reply that opens the HTTP requests, status codes, responses and streamed events this tab saw for it. Credentials are masked and nothing is saved.'
-			)}
-			{settings.networkInspector
-				? renderRow(
-						'Inspector detail',
-						<Select size="sm" aria-label="Network inspector detail" value={settings.networkInspectorView} onChange={(event) => setNetworkInspectorView(event.target.value === 'full' ? 'full' : 'short')}>
-							<option value="short">Short</option>
-							<option value="full">Full</option>
-						</Select>,
-						'Short: one line per request with its status code, and the stream folded into readable rows. Full: every raw request and response with headers and bodies, then every NDJSON line. The inspector remembers whichever you pick there.'
-					)
-				: null}
-			<Text fontSize="sm" fontWeight={600} pt={4}>Voice transcription</Text>
-			<LopuDictationSettings renderRow={renderRow} />
-			{renderRow(
-				'Spoken replies',
-				<Switch isChecked={settings.spokenReplies} onChange={(event) => setSpokenReplies(event.target.checked)} aria-label="Spoken replies" />,
-				'Voice mode reads Lopu’s replies aloud (off: text only)'
-			)}
-			{renderRow(
-				'Transcribe mode',
-				<Switch isChecked={settings.transcribe} onChange={(event) => setTranscribe(event.target.checked)} aria-label="Transcribe mode" />,
-				'Voice mode saves each utterance as a private transcript page and quotes it back instead of asking Lopu'
-			)}
-			{renderRow(
-				'Direct voice',
-				<Switch isChecked={settings.directVoice} onChange={(event) => setDirectVoice(event.target.checked)} aria-label="Direct voice" />,
-				'Voice mode streams your microphone straight to the chat’s own Secure Vault provider when it offers realtime speech (xAI Grok Voice); otherwise the standard path runs'
-			)}
-			<LopuAiDefaultsSettings />
-		</>
-	);
+				</Flex>
+			)
+		},
+		{
+			id: 'dockMode',
+			label: 'Dock behavior',
+			hint: 'Split resizes the page beside Lopu; overlay draws over it',
+			control: (
+				<Select size="sm" aria-label="Dock behavior" value={settings.dockMode} onChange={(event) => setDockMode(event.target.value as 'overlay' | 'split')}>
+					<option value="overlay">Overlay</option>
+					<option value="split">Split</option>
+				</Select>
+			)
+		},
+		{
+			id: 'management',
+			label: 'Vercel chat management',
+			hint: 'Continue saved work on the server when this page closes. Turn off to manage continuation locally in an open page.',
+			switch: { checked: settings.management === 'server', onChange: (checked) => setManagement(checked ? 'server' : 'client') }
+		},
+		{
+			id: 'attachCurrentPage',
+			label: 'Attach current page',
+			hint: 'Include the current page URL and open builder draft with each message',
+			switch: { checked: settings.attachCurrentPage, label: 'Automatically attach the current page', onChange: setAttachCurrentPage }
+		},
+		{
+			id: 'applyPatches',
+			label: 'Apply builder changes live',
+			hint: 'Lopu’s page and component edits paint into the open draft while it is still typing',
+			switch: { checked: settings.applyPatches, onChange: setApplyPatches }
+		},
+		{
+			id: 'confirmDeletes',
+			label: 'Confirm conversation deletes',
+			hint: 'Ask before deleting a conversation from the list (Lopu’s own deletes always wait for your Confirm card)',
+			switch: { checked: settings.confirmDeletes, onChange: setConfirmDeletes }
+		},
+		{
+			id: 'enterSends',
+			label: 'Enter sends',
+			hint: 'Enter sends your message and Shift+Enter adds a line',
+			switch: { checked: settings.enterSends, label: 'Enter sends the message', onChange: setEnterSends }
+		},
+		{
+			id: 'networkInspector',
+			label: 'Network inspector',
+			hint: 'Show an ⓘ beside “Thinking…” and under each reply that opens the HTTP requests, status codes, responses and streamed events this tab saw for it. Credentials are masked and nothing is saved.',
+			switch: { checked: settings.networkInspector, label: 'Show the network inspector on replies', onChange: setNetworkInspector }
+		},
+		...(settings.networkInspector
+			? [
+					{
+						id: 'inspectorDetail',
+						label: 'Inspector detail',
+						hint: 'Short: one line per request with its status code, and the stream folded into readable rows. Full: every raw request and response with headers and bodies, then every NDJSON line. The inspector remembers whichever you pick there.',
+						control: (
+							<Select size="sm" aria-label="Network inspector detail" value={settings.networkInspectorView} onChange={(event) => setNetworkInspectorView(event.target.value === 'full' ? 'full' : 'short')}>
+								<option value="short">Short</option>
+								<option value="full">Full</option>
+							</Select>
+						)
+					}
+				]
+			: []),
+		{
+			id: 'voiceHeading',
+			node: (
+				<Text fontSize="sm" fontWeight={600} pt={4}>
+					Voice transcription
+				</Text>
+			)
+		},
+		...dictation,
+		{
+			id: 'spokenReplies',
+			label: 'Spoken replies',
+			hint: 'Voice mode reads Lopu’s replies aloud (off: text only)',
+			switch: { checked: settings.spokenReplies, onChange: setSpokenReplies }
+		},
+		{
+			id: 'transcribe',
+			label: 'Transcribe mode',
+			hint: 'Voice mode saves each utterance as a private transcript page and quotes it back instead of asking Lopu',
+			switch: { checked: settings.transcribe, onChange: setTranscribe }
+		},
+		{
+			id: 'directVoice',
+			label: 'Direct voice',
+			hint: 'Voice mode streams your microphone straight to the chat’s own Secure Vault provider when it offers realtime speech (xAI Grok Voice); otherwise the standard path runs',
+			switch: { checked: settings.directVoice, onChange: setDirectVoice }
+		},
+		{ id: 'aiDefaults', node: <LopuAiDefaultsSettings /> }
+	];
 };
 
 export const LopuHost = () => {
