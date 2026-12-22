@@ -2118,12 +2118,15 @@ Thingtime bearer token:
 Authorization: Bearer <accessToken>
 ```
 
-Service account tokens are intentionally non-expiring JWTs with revocable Mongo
-session records. The session `expiresAt` value is `null`, the JWT has no `exp`
-claim, and the account starts with a `storageAllowanceBytes` value of
-`5368709120` (5 GiB). The email-verification deadline is returned as
-`verificationRequiredBy`. Revoke the token by revoking or deleting its backing
-session document.
+New service-account tokens expire 90 days after they are minted (`expiresAt`,
+and an `exp` claim on the JWT). The Mongo session is still the revocation
+record. A leaked bearer cannot extend itself. `POST /api/v1/auth/service-account/rotate`
+with the account `username` and `password` starts a new 90-day token and, when
+you also send the current bearer, revokes that session. Set `password` at
+provisioning if you need that path — a generated password is not returned.
+Tokens that already have `expiresAt: null` stay valid until revoked. The
+account starts with a `storageAllowanceBytes` value of `5368709120` (5 GiB).
+The email-verification deadline is returned as `verificationRequiredBy`.
 
 See `docs/api/service-accounts.md` for the complete request and response shape.
 

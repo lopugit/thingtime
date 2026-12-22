@@ -10,6 +10,11 @@ test('registration keeps the established shared rate-limit policy', () => {
 		windowMs: 15 * 60_000,
 		enabled: true
 	});
+	assert.deepEqual(RATE_LIMIT_DEFAULTS['auth.serviceAccountRotate'], {
+		limit: 10,
+		windowMs: 15 * 60_000,
+		enabled: true
+	});
 });
 
 // S6 review: the subspace directory (GET /api/v1/subspaces) is a public read

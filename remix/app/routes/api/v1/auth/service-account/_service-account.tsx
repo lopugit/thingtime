@@ -7,13 +7,13 @@ import { provisionServiceAccount } from '~/api/utils/auth/serviceAccounts';
 const MAX_BODY_BYTES = 16 * 1024;
 
 // POST /api/v1/auth/service-account
-// Provisions a service-owned Thingtime account and returns a non-expiring
-// bearer token. The account must verify its email within seven days.
+// Provisions a service-owned Thingtime account and returns a 90-day bearer
+// token. The account must verify its email within seven days.
 //
-// The endpoint stays public self-service (documented contract in apiDocs.ts),
-// but every request mints a permanent bearer token + a 5 GiB-allowance account,
-// so it is rate limited fail-closed per IP and the body is size-capped — the
-// same posture as the other anonymous minting endpoints (password reset,
+// The endpoint stays public self-service (documented contract in apiDocs.ts).
+// Every request mints a credential and a 5 GiB-allowance account, so it is
+// rate limited fail-closed per IP and the body is size-capped — the same
+// posture as the other anonymous minting endpoints (password reset,
 // resend-verification). Provisioning is a rare developer action; a burst past
 // the window is abuse, not traffic.
 export const action = async ({ request }: { request: Request }) => {

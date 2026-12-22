@@ -4303,9 +4303,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     group: 'auth',
     title: 'Service account provisioning',
     endpoint: '/api/v1/auth/service-account',
-    summary: 'Creates a service-owned account with a non-expiring bearer token and 5 GiB storage allowance.',
+    summary: 'Creates a service-owned account with a 90-day bearer token and 5 GiB storage allowance.',
     detail:
-      'Use this endpoint to connect other apps to Thingtime backend data. The account is public self-service but must verify its email within seven days. Provisioning is rate limited per IP (each call mints a permanent token) and the request body is capped at 16 KiB.',
+      'Use this endpoint to connect other apps to Thingtime backend data. The account is public self-service but must verify its email within seven days. Provisioning is rate limited per IP and the request body is capped at 16 KiB. The access token expires; rotate it with the account password before expiresAt. A bearer alone cannot extend its own life. Tokens minted before this bound keep their original session until revoked.',
     auth: {
       mode: 'none',
       description: 'Public endpoint, rate limited per IP. Email verification is required after creation.'
@@ -4313,9 +4313,10 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     methods: ['POST'],
     steps: [
       'POST a serviceName and valid email. username, displayName, and meta are optional.',
-      'Store accessToken securely server-side; it has no exp claim and should be treated like an API key.',
+      'Store accessToken securely server-side. It expires at expiresAt (90 days). Pass password at creation if you need to rotate or recover it.',
       'Send Authorization: Bearer <accessToken> to authenticated Thingtime API routes.',
-      'Complete email verification before verificationRequiredBy to keep the integration trustworthy.'
+      'Complete email verification before verificationRequiredBy to keep the integration trustworthy.',
+      'Before expiresAt, POST /api/v1/auth/service-account/rotate with username, password, and the current bearer to retire it and start a new 90-day token.'
     ],
     requestExamples: [
       {
@@ -4339,7 +4340,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
           ok: true,
           accessToken: 'eyJhbGciOiJFUzI1NiIsImtpZCI6InRoaW5ndGltZSJ9...',
           tokenType: 'Bearer',
-          expiresAt: null,
+          expiresAt: '2026-10-13T00:00:00.000Z',
           verificationRequiredBy: '2026-07-15T00:00:00.000Z',
           storageAllowanceBytes: 5368709120,
           user: {
@@ -4372,8 +4373,57 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       }
     ],
     notes: [
-      'The bearer token is intentionally non-expiring; rotate it by creating a replacement service account when needed.',
-      'Provisioning is rate limited per IP and fail-closed: if the limiter store is unreachable the route returns 503 rather than minting unmetered tokens.'
+      'The bearer token expires 90 days after it is minted. Rotate it with POST /api/v1/auth/service-account/rotate. The account password is required; the bearer cannot extend itself. Set password when provisioning if you need that path — a generated password is not returned.',
+      'Provisioning is rate limited per IP and fail-closed: if the limiter store is unreachable the route returns 503 rather than minting unmetered tokens.',
+      'The 5 GiB self-service allowance is unchanged. Already-minted tokens whose session expiresAt is null stay valid until revoked.'
+    ]
+  }),
+  endpoint({
+    id: 'auth-service-account-rotate',
+    group: 'auth',
+    title: 'Service account token rotation',
+    endpoint: '/api/v1/auth/service-account/rotate',
+    summary: 'Replaces a service-account bearer with a new 90-day token after the account password checks out.',
+    detail:
+      'The password is the rotation secret. A leaked access token cannot call this on its own and cannot extend its expiresAt. Send the current bearer as well when you have it: after the password succeeds, that session is revoked. Omit it to recover after a token has already expired, which adds a session and does not revoke others. The account must still be inside its email-verification grace, or already verified. Rate limited fail-closed per IP. Body capped at 16 KiB.',
+    auth: {
+      mode: 'none',
+      description: 'Public, password-confirmed. An optional Authorization: Bearer retires that service session after the password succeeds. Rate limited per IP.'
+    },
+    methods: ['POST'],
+    steps: [
+      'POST username and the password set when the service account was provisioned.',
+      'Optionally send Authorization: Bearer <current accessToken> so that session is revoked.',
+      'Store the new accessToken. It expires at the returned expiresAt.'
+    ],
+    requestExamples: [
+      {
+        name: 'Rotate before expiry',
+        description: 'Password confirms the owner. The bearer on this request is retired.',
+        method: 'POST',
+        body: { username: 'my-sync-worker', password: 'the-password-you-set' }
+      }
+    ],
+    responseExamples: [
+      {
+        status: 200,
+        description: 'A new 90-day service credential.',
+        body: {
+          ok: true,
+          accessToken: 'eyJhbGciOiJFUzI1NiIsImtpZCI6InRoaW5ndGltZSJ9...',
+          tokenType: 'Bearer',
+          expiresAt: '2026-10-13T00:00:00.000Z'
+        }
+      },
+      {
+        status: 401,
+        description: 'Unknown account, not a service account, or wrong password. The message does not say which.',
+        body: { ok: false, error: 'Invalid username or password' }
+      }
+    ],
+    notes: [
+      'Generated provisioning passwords are not returned, so they cannot be used here. Pass password at creation if this account needs to rotate.',
+      'Fail-closed: if the limiter store is unreachable the route returns 503 and mints nothing.'
     ]
   }),
   endpoint({

@@ -8,11 +8,241 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 - **Codex (AI)** — change made by the Codex AI assistant.
 - **Claude (AI)** — change made by the Claude AI assistant.
+- **Grok (AI)** — change made by the Grok AI assistant.
 - **Lopu** — change made manually by the developer.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
-- 2026-10-23: Stop sends with an explicitly unavailable credential before routing or billing. Fence late chat create/rename/delete results and pending-write counters by account generation; rename/delete rollbacks preserve concurrent credential saves, messages and selection. — Codex (AI)
+- 2026-12-21: **New service-account tokens expire after 90 days.**
+  `POST /api/v1/auth/service-account` now returns `expiresAt` and a JWT `exp`.
+  `POST /api/v1/auth/service-account/rotate` starts a new 90-day token only
+  after the account password checks out, and revokes the bearer you send with
+  it. A leaked token cannot extend itself. Tokens already minted with
+  `expiresAt: null` keep working until revoked. The 5 GiB self-service
+  allowance is unchanged. **Grok (AI)**
+
+- 2026-12-15: **The Thingtime Mac app now updates itself.** When it runs
+  from `~/Applications/Thingtime.app`, it checks GitHub about a minute after
+  launch and then every four hours for a newer release built from `main`. It
+  downloads and verifies the release in the background: Developer ID
+  signature, notarization, the installed app's signing team, and the build
+  named in the release. The update installs the next time Thingtime quits,
+  without a prompt, and nothing is force-quit. **Thingtime → Restart to
+  Update** applies it now. **Settings → Thingtime desktop → Install app
+  updates automatically** turns this off; it is on by default. Three bugs also
+  stopped in-app installs from working: the packaged signature checker was
+  missing a file it imports; the detached installer counted its own process
+  as a running copy of Thingtime; and Electron's `fs` treats `app.asar` as a
+  folder, so deleting an extracted bundle failed with `ENOTEMPTY`. The
+  release cache now uses `original-fs`. See `electron/README.md` →
+  Automatic app updates. **Claude (AI)**
+- 2026-12-15: **A post can span the whole page.** The author picks "Show full
+  width" in the post's ⋯ menu (`crystal.width: 'full'`, `api.things` 1.75.0,
+  `api.things-update` 1.35.0). In feeds, profiles, subspaces and on the post's
+  own page the card then breaks out of the 680px column to the edges of the
+  content area, so an attached interactive Thing, a game or wide media gets
+  the whole window. The text, actions and comments stay in the reading column.
+  Settings → Things → Post width turns it off for one browser.
+  **Claude (AI)**
+- 2026-12-14: **Holding a drawer row and dragging it reorders it on iPhone
+  again.** On iOS a long press on a drawer link started Safari's own link drag
+  (a floating URL bubble) and the drawer scrolled instead of the row moving,
+  because the scroll-blocking touch listener was added after the touch began.
+  Each reorderable row now keeps that listener from the start and only blocks
+  scrolling once a hold arms the drag. On touch screens, rows switch off native
+  link dragging, the long-press callout, text selection and the Android
+  context menu during a hold; desktop link dragging is unchanged.
+  **Claude (AI)**
+- 2026-12-14: Builder templates accept `autoFocus` (any focusable element)
+  and `autoPlay` (video, audio) by their React names, and HTML imports map
+  `autofocus` and `autoplay` (`api.webpages-resolve` 1.28.0, template schema
+  1.7.0). They act only on a live page, never in previews, cards or
+  display-only embeds. A render-mode flag (`live`, `edit`, `static`) now drops
+  props a surface must not apply: while you edit in the Builder, `autoFocus`,
+  `autoPlay`, `disabled`, `inert` and `draggable` stay saved and appear in
+  block settings with an "Off while you edit here" note, but are not applied,
+  so a field can no longer take focus from the settings panel and a disabled
+  or inert block can still be selected (before, clicking a disabled button in
+  the canvas did nothing). They apply in View and on the live page.
+  **Claude (AI)**
+- 2026-12-14: **Password entries read and edit like a compact field list.**
+  The Thing fields renderer (`mods.layout=fields`, `ThingFields.tsx`) now draws
+  any schema-backed Thing as flush label-over-value rows in view mode and as
+  grouped rows with a reorder handle, inline label, value and remove button in
+  edit mode, with "add another field" opening the schema's field types. The
+  password manager feeds each entry and the `password-manager-entry` schema
+  (version 3) into that renderer instead of keeping its own form: entries open
+  in view mode, **Edit** / **Cancel** / **Save entry** switch modes, and the
+  generator, confirmation, icon and authenticator tools fold into disclosure
+  rows. New Quiet recipes `fieldLabel`, `fieldValue` and `fieldRows` and a
+  **Field rows** design-system page. The JSON tree's add row reads "add another
+  field". Removed the unused `CopyPasswordButton` and its fixture. No API
+  change. **Claude (AI)**
+- 2026-12-14: **Desktop releases work again and ship web changes.** Every
+  `Electron App Release` run had failed since the Password AutoFill helper
+  joined the build (the runner lacked `xcodegen`, then had no way to provision
+  the helper for Developer ID). The protected controller now installs
+  `xcodegen` and provisions manual Developer ID profiles through the App Store
+  Connect API; `build-native-passwords.mjs` adds the secure timestamp and
+  drops the debug-only `get-task-allow` entitlement that a plain manual
+  Developer ID build otherwise has (notarization rejected it). The `main` listener also triggers
+  on `remix/**`, `apple/**` and `iOS/ShareSupport/**`, with one release running
+  and only the newest merge queued, so web-only merges reach the desktop
+  app's updater. **Claude (AI)**
+- 2026-12-14: **Password sharing invites** (`api.passwords` 1.12.0). Sharing a
+  vault or item with a person now sends an invite instead of granting access
+  straight away. The invitee gets a notification and a **Pending invites** list
+  on the Passwords page with Accept and Decline; nothing opens until they
+  accept. Owners see "Invited, not accepted yet". Group grants still apply at
+  once. New `invite-accept` operation; `vault-list` returns `invites`.
+  **Claude (AI)**
+- 2026-12-13: **Password vaults and sharing** (`api.passwords` 1.11.0).
+  Create, rename, recolour and delete vaults like 1Password, and share a vault
+  or a single item with people and groups as **Can view**, **Can edit** or
+  **Manager** (vaults only). Shared logins, notes and one-time codes open,
+  copy and AutoFill for recipients; viewers get a read-only editor. Each vault and each
+  individually shared item has its own server-wrapped key, so revoking access
+  needs no re-encryption and deleting a vault shreds its key. New `move`,
+  `vault-*` and `grant-*` operations, a `scope` list/catalog filter and
+  non-secret `vaultId`/`role`/`shared` metadata; protected `password-vault`
+  and `password-grant` Things. Docs: `docs/password-manager.md` "Vaults and
+  sharing"; tests: `test:passwords:vaults`. Details:
+  [PR #1635 notes](../PRs/1635-codex-password-vaults-sharing--password-vaults-and-vault-item-sharing-with-roles-and-groups.md).
+  **Claude (AI)**
+- 2026-12-14: Checkbox and radio inputs accept `defaultChecked`, as in React
+  (`api.webpages-resolve` 1.27.0, template schema 1.6.0): it ticks the input
+  when there is no `checked`. In Component templates an exact binding such as
+  `checked: "{query.awd}"` to a missing value now leaves a boolean attribute
+  (`checked`, `disabled`, `hidden`, …) out, as Webpage blocks already did;
+  before, the empty result read as a present attribute, so an unset key ticked
+  the checkbox or disabled the button. Literal markup keeps its HTML meaning.
+  Inputs also take `autoCorrect` and `capture`, textareas `autoCorrect`, and
+  options `label`, by their React names; the React-parity doc lists every
+  React DOM prop and its Thingtime mapping, including the ones refused.
+  The authored-controls browser test now checks capability versions for
+  compatibility instead of pinning exact versions. **Claude (AI)**
+- 2026-12-13: The share composer (`/share`) now always has a way out. It hides
+  the app's drawer and navigation, so a share reopened in the iOS app, or the
+  "Shared" screen after finishing, had nothing to tap. Its heading now has a
+  Close button (Done once shared): home in the iOS app and browsers, closes the
+  Mac share window, hidden in the iOS Share extension which keeps its native
+  Cancel. It is an editable Builder block, and saved layouts missing it get it
+  back. The finished screen no longer says "Choose where it goes below", and
+  its "Finishing the local receipt…" status now settles. **Claude (AI)**
+- 2026-12-13: Template fields accept `defaultValue`, as in React
+  (`api.webpages-resolve` 1.26.0, template schema 1.5.0). An input, select or
+  textarea with no `value` starts with it; a select that also has a `value`
+  shows the `defaultValue` option whenever no option matches the value (a
+  missing or `""` page-state key, an older preset), instead of its first
+  option. On text fields an empty value stays empty. The Builder element
+  settings list `value` and `defaultvalue` for fields. Keyed `ttEach` rows in
+  Chakra-style templates are now their own form scope too, so a row button
+  never sends a same-named field from outside the row. The pitfalls guide,
+  template schema, `/llms.txt`, API notes, Lopu prompt and MCP instructions
+  describe both, and `test:builder-pitfalls:browser` covers them.
+  **Claude (AI)**
+- 2026-12-13: The Builder guide has a new "Common pitfalls & best practices
+  for agents" section (`/docs/builder/pitfalls`, also in `/docs/builder.md`,
+  `/llms-full.txt`, docs search and Lopu's prompt, summarised in `/llms.txt`,
+  the template schema, the API notes and the MCP instructions). It covers
+  select defaults, fieldset form scope, guarding destructive Actions, what
+  refreshes after an Action, remembered filters with presets and paging, and
+  a fast-list recipe. Every example is drawn and clicked by the new
+  `test:builder-pitfalls:browser`. Two runtime fixes ship with it
+  (`api.webpages-resolve` 1.25.0, template schema 1.4.0): a select whose
+  bound value matches no option shows its first option instead of a blank,
+  and a button inside a keyed `ttEach` row treats the row as its own form, so
+  a same-named field outside the row no longer overrides the row's id.
+  **Claude (AI)**
+- 2026-12-13: Flagged Things in `/admin/moderation` now link to their own
+  review page at `/admin/moderation/<thingId>`. The page shows the Thing with
+  its flag, where it is used (bound post, folder and parent lineage, plus file
+  Things that wrap the media) and its related Things (other media and
+  comments on the same post). Each related Thing links to its canonical page
+  and `/thing/<id>`, and flagged relatives link to their own review. The data
+  comes from an admin-only, flag-scoped read, `GET
+  /api/v1/admin/moderation?subject=` (`api.admin-moderation` 1.1.0). Generic
+  Thing pages keep their access rules. The layout is made of editable
+  settings-document blocks. Moderators only see the content of public and
+  link-shared Things: for private, friends, family, group and other
+  restricted Things, the queue and review page show kind, owner, audience and
+  verdict but withhold excerpts, file names, labels and text. **Claude (AI)**
+- 2026-11-16: The wordmark now matches the owner's artwork: the first i is
+  red over cyan and the n is `#ffa9dd` (was cyan over red and `#ffa3b1`), so
+  every generated wordmark and square file is refreshed. `/branding` gains 96
+  curated ready-to-post pictures in `public/branding/imagery/` (every lock-up
+  and fun cut across posts, stories, link cards, banners, slides and
+  wallpapers; 0.6 MB in all), a filterable gallery over those plus the classic
+  press kit, and a studio that builds new pictures from size, logo, background,
+  pattern and seed with PNG/SVG download. One rectangle-list scene engine
+  (`brandScenes.ts`) paints the committed files, the studio canvas and the
+  SVG. The sitemap lists the new pictures. See
+  [the PR note](../PRs/1537-codex-branding-artwork-wordmark-imagery-studio--branding-artwork-matched-wordmark-96-ready-to-post-pictures-imagery-studio.md).
+  **Claude (AI)**
+- 2026-11-15: `/branding` gains the square two-line logo, a transparent /
+  light / dark background for every cut (SVG plus the full PNG ladder), ten
+  fun cuts and a press kit covering every format × logo × background. One
+  registry (`logoVariants.ts`) drives the page, the generator and the tests;
+  ladder PNGs are palette-encoded (pixel-identical, far smaller). Local
+  checks need an isolated stack: without a signing secret the dev API answers
+  `503 LOCAL_API_NOT_CONFIGURED`. See
+  [the PR note](../PRs/1534-claude-thingtime-branding-resources-349adb--branding-square-logo-light-dark-backgrounds-ten-fun-cuts.md).
+  **Claude (AI)**
+- 2026-11-12: Harden authorized-part refusal, scoped policy-edit wake and draft-safe
+  legacy recovery; hide redundant unsupported iOS resource controls.
+- 2026-11-12: Preserve all unsaved upload-policy fields across independent input
+  and unit events, keep v5 iOS Backup directions valid, and prevent policy edits
+  from reopening completed or attention jobs on a shared device. **Codex (AI)**
+- 2026-11-12: Resume accepted multipart parts from exact provider metadata across
+  hourly waits and host restarts, retaining operation identity and consumed
+  usage. New native/browser clients opt in; legacy signing remains independent
+  of lookup availability. See [the contract](../docs/ios-folder-upload-policy.md).
+  **Codex (AI)**
+- 2026-11-12: Add negotiated iOS folder Backup upload speed and hourly policy
+  controls with shared persisted device/folder budgets, exact scoped native
+  enforcement, legacy-part accounting and policy-only interrupted-job recovery.
+  See [the contract and remaining native acceptance](../docs/ios-folder-upload-policy.md).
+
+- 2026-11-07: Wake indexed native sync feeds when their durable consumer drains,
+  keeping live 25-second change reads during uploads instead of repeated
+  two-second polling. Retain fresh admission, cancellation and native revision
+  finish checks; installed startup timing remains a separate gate. **Codex (AI)**
+
+- 2026-11-06: Defer already queued two-replica folder hints before expensive
+  initial point reads. Preserve sequential journal processing, fresh effect
+  policy and strict reconciliation; measure first-file startup and queued-peer
+  effectiveness in the canonical mixed recovery fixture. **Codex (AI)**
+
+- 2026-11-06: Avoid repeated point reads for exact opposite-feed folder echoes
+  already proven to need no early copy. Keep fresh policy/effect checks, bounded
+  observation memory and independent strict reconciliation. **Codex (AI)**
+
+- 2026-11-06: Add an explicit canonical desktop-worker lane to mixed-file sync
+  acceptance, preserving legacy fallback coverage, exact real-byte/restart
+  checks and uncached native admission/HTTP timing. **Codex (AI)**
+
+- 2026-11-06: Negotiate compatible minimum API versions in the disposable native
+  paged-sync acceptance runner, retaining exact-origin and missing/breaking
+  capability refusals before registration; record first body-byte timing, exact
+  payload lengths and checkpoint/hash evidence without consuming request data. **Codex (AI)**
+
+- 2026-11-06: Retain ordinary backup content with the versioned streaming v2
+  codec while preserving v1 bytes/readers; verify deep/wide content, scalars beyond
+  the legacy 128 MiB processing budget, immutable retries and independent source
+  loss through worker tests and disposable production handlers. Whole-account
+  coverage and destination acceptance remain gated. **Codex (AI)**
+
+- 2026-11-06: Keep Add connection available while other sync drafts exist;
+  preserve separate new/saved drafts and incomplete resource inputs through
+  switching and reload, with compatible single-draft migration. **Codex (AI)**
+
+- 2026-11-06: Builder app cards open their declared saved Thing entry point through independent read checks; explicit Browse/Edit remains, and kind/search/view changes retain the current app scope.
+
+- 2026-11-04: Add Linux/Windows scoped desktop password delivery with a private agent CLI, OS-encrypted retry state, exact-origin catalog metadata (`api.passwords` 1.7.0), and the existing editable per-entry approval policy. Preserve the macOS Apple provider; system-wide autofill, passkey export and first-sign-in handoff are not advertised. See [implementation and acceptance](../PRs/1328-codex-native-autofill-linux-windows-add-scoped-native-password-delivery.md). **Codex (AI)**
+
+- 2026-11-03: Resolve social OAuth apps from exact-origin/environment encrypted platform-vault entries; isolate encrypted multi-account grants per owner and fence callback replay, client changes and refresh/disconnect races. Preserve existing connection UI and legacy link IDs on reconnect. Real provider/deployed acceptance remains separate.
+
+- 2026-10-29: Documented and verified popup-free native sync fixture acceptance, with focused byte/restart tests and separate signed installed UI acceptance gates.
 
 - 2026-10-22: Add immediate per-connection Pause/Resume with durable restart fences, coalesced status work and individually editable optional bandwidth, transfer/index concurrency and sync-only CPU ceilings. Legacy policy IDs remain compatible; new limits require negotiated configuration3/native support. Release acceptance pending. [Details](../PRs/1086-codex-sync-resource-controls-make-sync-pause-immediate-and-add-scoped-resource-controls.md). **Codex (AI)**
 

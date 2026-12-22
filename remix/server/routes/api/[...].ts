@@ -158,6 +158,7 @@ export const routeModules: Record<string, () => Promise<RouteModule>> = {
   'v1/auth/temporary': () => import('../../../app/routes/api/v1/auth/temporary/_temporary'),
   'v1/auth/resend-verification': () => import('../../../app/routes/api/v1/auth/resend-verification/_resend-verification'),
   'v1/auth/service-account': () => import('../../../app/routes/api/v1/auth/service-account/_service-account'),
+  'v1/auth/service-account/rotate': () => import('../../../app/routes/api/v1/auth/service-account/rotate/_rotate'),
   'v1/auth/two-factor': () => import('../../../app/routes/api/v1/auth/two-factor/_two-factor'),
   'v1/auth/verify-email': () => import('../../../app/routes/api/v1/auth/verify-email/_verify-email'),
   'v1/chats': () => import('../../../app/routes/api/v1/chats/_chats'),
