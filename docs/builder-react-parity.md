@@ -27,7 +27,7 @@ Legend: ✅ available · 🟡 partial · ❌ missing · 🆕 shipped with PR #16
 | React | Thingtime | Status |
 | --- | --- | --- |
 | Child components with props | Component blocks inside containers, collections and conditions; `args` + `argBindings` read the parent scope (`{item.title}`), including inside repeated collection rows and map markers | ✅ (page level) |
-| Component inside a component template | ✨ `ttTemplates` + `ttUse`: named child templates inside one Component, with `props`, recursion to 32 levels and context isolation (a template sees only props and page context). A saved Component from *another* Thing still nests through the page block tree | ✨ (same Component) · ❌ cross-Thing → P1 |
+| Component inside a component template | ⚠️ Deprecated 18 December 2026: do not author new templates; they will merge into Components, which with element blocks take arguments shown in the inspector (see `AI_ALL.md`). ✨ `ttTemplates` + `ttUse`: named child templates inside one Component, with `props`, recursion to 32 levels and context isolation (a template sees only props and page context). A saved Component from *another* Thing still nests through the page block tree | ✨ (same Component) · ❌ cross-Thing → P1 |
 | `children` / slots / render props | ✨ `children` and named `slots` placed with `ttSlot` (caller scope); ✨ render slots with `ttSlot.bind` (`{slot.*}`) | ✨ |
 | `useState` per instance | `$ui` local values per component instance (`set`, `toggle`, `increment`, `cycle`, `patch`, `reset`) | ✅ |
 | `useState` per list item | 🆕 `item: "{itemKey}"` on any `$ui` state op, read as `{itemState.<key>}`; only that row redraws | 🆕 |

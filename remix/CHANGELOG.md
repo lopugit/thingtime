@@ -399,6 +399,34 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   the router's blank hydrate surface, and uncovers it if the page then paints.
   Any other content is left alone.
   **Grok (AI)**, **Claude (AI)**
+- 2026-12-23: **Review fixes for editing Components in place (PR #1684).**
+  Editing an attribute no longer drops empty ones such as `value=""` and
+  `alt=""`; editing one CSS property leaves numbers and bound values in the
+  style as they were; a refused Component save stops the spinner and shows
+  the error; and a save with Component edits still writes a page rename, a
+  new audience or a repaired layout. Pending Component edits also keep their
+  save fence across a background refresh.
+- 2026-12-23: **Second round of review fixes for editing Components in
+  place (PR #1684).** Only the author edits a Component's template; a
+  platform Component with no author now takes the per-page text path, so a
+  page that uses one can always be saved. A Component edit is saved against
+  the version it started from, so a newer version that arrives meanwhile is
+  refused as a conflict, not overwritten. A class bound to an expression is
+  locked, editing one attribute no longer rewrites the others as text, a
+  reload asks before dropping unsaved Component edits, and Reset to default
+  clears them. **Claude (AI)**
+- 2026-12-18: **Components are edited in place in the Builder.** In Edit, a
+  Components | Elements switch sets what a click picks; a click inside a
+  selected component picks the element under the pointer, and Esc steps back
+  out. The element inspector edits tag, text, class, attributes and CSS and
+  moves, duplicates, deletes or adds elements; parts with no box of their own
+  (`tt-style`, `tt-effect`, Shown if, Each item, Repeat, Use) are reached
+  through the path and an Inside list and edited as settings. Edits show everywhere the
+  Component is drawn and save to the Component Thing with Save (owner only).
+  "Expand into editable blocks" is removed, and child templates
+  (`ttTemplates`/`ttUse`/`ttSlot`) are deprecated in the docs, schema 1.12.0,
+  Lopu and `AI_ALL.md`. Code: `remix/app/components/Builder/componentElements.ts`,
+  `ComponentElementChrome.tsx`. — **Claude (AI)**
 - 2026-12-23: **User badges API.** `/api/v1/users/badges` (`api.user-badges`
   1.0.0) lets admins give saved badge Things to users. A badge is any Thing with
   a render Component, or a Component itself, so designs stay editable Things and
