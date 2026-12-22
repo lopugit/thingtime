@@ -155,7 +155,10 @@ The expanded blocks draw the same HTML as the Component
 (`templateBlocksParity.test.ts`), each block edits on its own, and sharing
 discovery visits a `ttUse` wrap's children with only its props and page
 context, as for the template. Saving them needs `api.things` 1.76.0,
-`api.things-update` 1.36.0 and `api.webpages-resolve` 1.29.0. Expansion still
+`api.things-update` 1.36.0 and `api.webpages-resolve` 1.29.0. Version 1.30.0
+also resolves `id=<pageKey>` to a page shared with the viewer (after the
+viewer’s own and system pages) with the same audience check as by id; when
+visible pages from two owners carry the key, neither resolves. Expansion still
 refuses, with a message: a template that uses itself (blocks are a finite
 tree), a template that is never used (it would be lost), a `ttExpr`/`ttLet`
 whose `onError` is an element, and `ttMerge`. A template used twice becomes
