@@ -2,7 +2,7 @@ import { PasswordAuthenticatorSetup } from './PasswordAuthenticatorSetup';
 import { PasswordBrandMark } from './PasswordBrandMark';
 import { PasswordSource } from './PasswordSource';
 import { PasswordGenerator } from './PasswordGenerator';
-import { PasswordIconEditor } from './PasswordIcon';
+import { PasswordEntryIcon, PasswordIconEditor, usePasswordIconImages } from './PasswordIcon';
 import { PasswordPasskeySetup } from './PasswordPasskeySetup';
 import { createPasswordBackup } from '~/passwords/backup.client';
 import { PasswordAttachments } from './PasswordAttachments';
@@ -11,12 +11,8 @@ import { newPasswordFile, type PasswordFile } from '~/passwords/fileCrypto';
 import { PasswordPreviewList } from './PasswordPreviewList';
 import { PasswordVerificationSettings } from './PasswordVerificationSettings';
 import React from 'react';
-import { Box, Button, Flex, Heading, Modal, ModalBody, ModalCloseButton, ModalContent, ModalHeader, ModalOverlay, Text } from '@chakra-ui/react';
-import { Link, useLocation } from 'react-router';
-import { AccountPasswordWorkspace } from './AccountPasswordWorkspace';
-import { DevicePasswordManager } from './DevicePasswordManager';
-import type { LocalPasswordVault } from '~/local-workspace/passwordVault';
-import { isAnonymousWorkspace, currentAccountWorkspace, canSyncAccountWorkspace, subscribeWorkspaceBinding, workspaceIdentityKey, subscribeWorkspaceIdentity, announceLocalWorkspaceChange, LOCAL_WORKSPACE_CHANGED } from '~/local-workspace/runtime.client';
+import { Box } from '@chakra-ui/react';
+import { useLocation } from 'react-router';
 import { useDataPlane } from '~/hooks/useDataPlane';
 import { SettingsDocumentHost } from '../Settings/SettingsDocumentHost';
 import { TransientBlockHost, type TransientBlockActions } from '../Builder/TransientBlockHost';
@@ -40,6 +36,10 @@ import { scanQrFile, scanQrScreen } from '~/passwords/qr.client';
 import { hasNativePasswordProvider, nativePasswordProvider } from '~/passwords/native.client';
 import { AuthenticatorSetupSession, supportsAuthenticatorSetup, type SetupNotice } from '~/passwords/authenticatorSetup.client';
 
+const StablePasswordGenerator = React.memo(PasswordGenerator);
+const StablePasswordIconEditor = React.memo(PasswordIconEditor);
+const StablePasswordPasskeySetup = React.memo(PasswordPasskeySetup);
+
 /** `placement` is where the item lives and what this account may do with it.
  * It never travels in a save body except as the new item's destination vault. */
 type Draft = { id: string; revision: number; entry: PasswordEntry; placement: PasswordEntryPlacement };
@@ -47,11 +47,10 @@ const placementOf = (record: Partial<PasswordMetadata>): PasswordEntryPlacement 
 const changed = () => window.dispatchEvent(new Event('thingtime:passwords-changed'));
 export function PasswordManager() {
   const user = useCurrentUser(), location = useLocation(), plane = useDataPlane();
-  const identity = React.useSyncExternalStore(subscribeWorkspaceIdentity, workspaceIdentityKey, () => '');
-  const accountScope = React.useMemo(() => identity ? currentAccountWorkspace() : null, [identity]);
-  return <Box width="100%" pt="calc(var(--thingtime-safe-area-top, 0px) + var(--tt-nav-clearance, 54px))">{isAnonymousWorkspace() ? <DevicePasswordManager key={`${identity}:${location.key}`}>{vault => <PasswordManagerScope ownerId="local-workspace" localVault={vault} />}</DevicePasswordManager> : accountScope ? <DevicePasswordManager key={`${identity}:${location.key}`} scope={accountScope}>{vault => <AccountPasswordWorkspace vault={vault} scope={accountScope}><PasswordManagerScope ownerId={accountScope.ownerId} localVault={vault} /></AccountPasswordWorkspace>}</DevicePasswordManager> : user && !user.temporary ? <PasswordManagerScope key={`${user.id}:${plane}:${location.key}`} ownerId={user.id} /> : <Box p={6}><Flex alignItems="center" gap={3}><PasswordBrandMark /><Heading size="md">Password manager</Heading></Flex><Text mt={3}>Sign in to unlock your password manager.</Text><Button as={Link} to="/login" mt={3}>Sign in</Button></Box>}</Box>;
+  const scopeKey = `${user?.id || 'guest'}:${plane || ''}:${typeof window === 'undefined' ? '' : window.location.origin}:${location.key}`;
+  return <Box width="100%" pt="calc(var(--thingtime-safe-area-top, 0px) + var(--tt-nav-clearance, 54px))">{user && !user.temporary ? <PasswordManagerScope key={scopeKey} ownerId={user.id} scopeKey={scopeKey} dataPlane={plane} accountLabel={user.username || user.displayName || user.email || "Signed-in account"} /> : <SettingsDocumentHost documentKey="password-sign-in" defaultDocument={passwordSignInBlocks} scopeKey={scopeKey} title="Password sign-in layout">{({ blocks, chrome, editing }) => <WebpageBlocksRenderer blocks={blocks} componentsByRef={{}} chrome={chrome} interactive={!editing} bare />}</SettingsDocumentHost>}</Box>;
 }
-export function PasswordManagerScope({ ownerId, localVault }: { ownerId: string; localVault?: LocalPasswordVault }) {
+function PasswordManagerScope({ ownerId, scopeKey, dataPlane, accountLabel }: { ownerId: string; scopeKey: string; dataPlane: string | null; accountLabel: string }) {
   const lopu = useLopu();
   // Account-password approvals belong to an account. The anonymous device
   // vault instead uses its independent passphrase and existing lock lifecycle;
@@ -108,8 +107,59 @@ export function PasswordManagerScope({ ownerId, localVault }: { ownerId: string;
   const [readingImport, setReadingImport] = React.useState(false);
   const importRead = React.useRef<AbortController | null>(null);
   const [deleteConfirm, setDeleteConfirm] = React.useState(false);
-  const [nativeAvailable, setNativeAvailable] = React.useState(false);
-  React.useEffect(() => { const check = () => setNativeAvailable((!localVault || (localVault.scope.kind === 'account' && canSyncAccountWorkspace(localVault.scope))) && hasNativePasswordProvider()); check(); const off = subscribeWorkspaceBinding(check); window.addEventListener('thingtime:native-bridge-ready', check); return () => { off(); window.removeEventListener('thingtime:native-bridge-ready', check); }; }, [localVault]);
+  const [revealed, setRevealed] = React.useState<Record<string, boolean>>({});
+  const [rawFields, setRawFields] = React.useState<Record<string, boolean>>({});
+  const propertyIdentities = React.useRef(new Map<string, { shape: string; epoch: number }>());
+  const propertyEpoch = React.useRef(0);
+  const propertyDraft = React.useRef<string | undefined>(undefined);
+  React.useEffect(() => setRawFields({}), [draft?.id]);
+  const [copyFeedback, setCopyFeedback] = React.useState<Record<string, string>>({});
+  const copyEpoch = React.useRef(0), copyCleanup = React.useRef<(() => void) | null>(null);
+  const currentDraft = React.useRef(draft); currentDraft.current = draft;
+  const [setupNotice, setSetupNotice] = React.useState<SetupNotice | null>(null);
+  const [setupMessage, setSetupMessage] = React.useState('');
+  const [setupShown, setSetupShown] = React.useState(false);
+  const setupSession = React.useRef<AuthenticatorSetupSession | null>(null);
+  React.useEffect(() => {
+    let current = true;
+    const bridge = window.thingtimeAuthenticatorSetup;
+    if (!supportsAuthenticatorSetup(bridge) || window.location.pathname !== '/passwords') return;
+    if (dataPlane !== 'home') { setSetupShown(true); setSetupMessage('Switch to the home data plane to receive native setup codes.'); return; }
+    const session = new AuthenticatorSetupSession({ ownerId, dataPlane, bridge, events: window,
+      current: () => current && window.location.pathname === '/passwords',
+      onNotice: notice => { if (notice) setSetupShown(true); setSetupNotice(notice); },
+      onStatus: message => { setSetupShown(true); setSetupMessage(message); },
+      onError: () => { if (current) { setSetupShown(true); setSetupMessage('Could not receive the setup code. Check the destination and signed-in account, then retry or reopen the code.'); } }
+    });
+    setupSession.current = session;
+    return () => { session.dispose(); current = false; setupSession.current = null; };
+  }, [ownerId, scopeKey, dataPlane]);
+  const resetCopy = React.useCallback(() => { copyEpoch.current++; copyCleanup.current?.(); copyCleanup.current = null; setCopyFeedback({}); }, []);
+  React.useEffect(() => { resetCopy(); }, [draft, resetCopy]);
+  const [codes, setCodes] = React.useState<Record<string, string>>({});
+  React.useEffect(() => {
+    const mask = () => { setRevealed({}); resetCopy(); };
+    window.addEventListener('blur', mask); window.addEventListener('thingtime:mask-vault-values', mask);
+    return () => { window.removeEventListener('blur', mask); window.removeEventListener('thingtime:mask-vault-values', mask); };
+  }, []);
+  React.useEffect(() => {
+    let current = true;
+    const fields = (draft?.entry.fields || []).filter(field => field.type === 'totp');
+    setCodes({});
+    if (!fields.length) return;
+    const update = async () => {
+      const values = await Promise.all(fields.map(async field => {
+        try { const result = await totpCode(field.value); return [field.id, `${result.code} · ${result.remaining}s`] as const; }
+        catch { return [field.id, 'Enter a valid TOTP secret or setup link'] as const; }
+      }));
+      if (current) setCodes(Object.fromEntries(values));
+    };
+    void update();
+    const timer = activityInterval('timer:password-manager:totp', 'Password verification codes', update, 1000);
+    return () => { current = false; clearActivityInterval(timer); };
+  }, [draft?.entry.fields]);
+  const [nativeAvailable, setNativeAvailable] = React.useState(false), [nativeMessage, setNativeMessage] = React.useState('');
+  React.useEffect(() => { const check = () => setNativeAvailable(hasNativePasswordProvider()); check(); window.addEventListener('thingtime:native-bridge-ready', check); return () => window.removeEventListener('thingtime:native-bridge-ready', check); }, []);
   const generation = React.useRef(0), active = React.useRef(true), controllers = React.useRef(new Set<AbortController>());
   const invocationSignal = React.useRef<AbortSignal | null>(null), runSignal = React.useRef<AbortSignal | null>(null);
   const operationSignal = (own: AbortSignal) => AbortSignal.any([own, ...(runSignal.current ? [runSignal.current] : []), ...(invocationSignal.current ? [invocationSignal.current] : [])]);
@@ -125,43 +175,28 @@ export function PasswordManagerScope({ ownerId, localVault }: { ownerId: string;
     // entries. Mask visible secrets, retain drafts only in component memory.
     const hidden = () => { if (document.visibilityState === 'hidden') window.dispatchEvent(new Event('thingtime:mask-vault-values')); };
     window.addEventListener('pagehide', clear); window.addEventListener('thingtime:hide-vault-values', clear); document.addEventListener('visibilitychange', hidden);
-    return () => { active.current = false; generation.current++; controllers.current.forEach(c => c.abort()); controllers.current.clear(); window.removeEventListener('pagehide', clear); window.removeEventListener('thingtime:hide-vault-values', clear); document.removeEventListener('visibilitychange', hidden); };
-  }, [clear]);
-  const request = React.useCallback(async (body?: Record<string, unknown>, next?: string, query?: string, signal?: AbortSignal) => {
+    return () => { retire(); window.removeEventListener('pagehide', clear); window.removeEventListener('thingtime:hide-vault-values', clear); document.removeEventListener('visibilitychange', hidden); };
+  }, [clear, retire]);
+  const request = React.useCallback(async (body?: Record<string, unknown>, next?: string) => {
     const controller = new AbortController(), version = generation.current; controllers.current.add(controller);
-    const requestSignal = signal ? AbortSignal.any([controller.signal, signal]) : controller.signal;
-    try { let result;
-      for (let attempt = 0; ; attempt++) {
-        try { result = localVault ? await localVault.request(body, next, requestSignal, query) : await passwordRequest(ownerId, body, requestSignal, next, query, !body);
-          if (localVault && (body?.operation === 'save' || body?.operation === 'delete')) announceLocalWorkspaceChange(); break; }
-        catch (error: any) {
-          if (error?.status !== 429 || attempt >= 3 || requestSignal.aborted) throw error;
-          setProgress(`Rate limit reached. Continuing in ${error.retryAfter} seconds…`);
-          await new Promise<void>((resolve, reject) => {
-            const abort = () => { clearTimeout(timer); reject(new DOMException('Cancelled', 'AbortError')); };
-            const timer = setTimeout(() => { requestSignal.removeEventListener('abort', abort); resolve(); }, error.retryAfter * 1000);
-            requestSignal.addEventListener('abort', abort, { once: true });
-            if (requestSignal.aborted) abort();
-          });
-        }
-      } if (!active.current || version !== generation.current || requestSignal.aborted) throw new DOMException('Cancelled', 'AbortError'); return result; }
+    try { const signal = operationSignal(controller.signal); signal.throwIfAborted(); const result = await passwordRequest(ownerId, body, signal, next); signal.throwIfAborted(); if (!active.current || version !== generation.current) throw new DOMException('Cancelled', 'AbortError'); return result; }
     finally { controllers.current.delete(controller); }
-  }, [ownerId, localVault]);
-  const refresh = React.useCallback(async (next?: string) => {
+  }, [ownerId]);
+  const refresh = React.useCallback(async (next?: string, parentSignal?: AbortSignal) => {
     listAbort.current?.abort();
     const controller = new AbortController(), epoch = ++listEpoch.current, version = generation.current;
     const signal = parentSignal ? AbortSignal.any([controller.signal, parentSignal]) : controller.signal;
     listAbort.current = controller; controllers.current.add(controller); setListLoading(true);
     const current = () => active.current && epoch === listEpoch.current && version === generation.current && !signal.aborted;
     try {
-      const result = await request(undefined, next, search.trim(), controller.signal);
+      const result = await passwordRequest(ownerId, undefined, signal, next, search.trim());
       if (!current()) return;
       setRecords(prev => next ? [...prev.filter(item => !result.entries.some((entry: PasswordMetadata) => entry.id === item.id)), ...result.entries] : result.entries);
       setCursor(result.nextCursor); setConfigured(result.configured); setSettledSearch(search);
     } catch (reason) { if (current()) throw reason; }
-    finally { controllers.current.delete(controller); if (current()) setListLoading(false); }
-  }, [request, search]);
-  const showError = React.useCallback((reason: any) => { if (reason?.name === 'AbortError' || !active.current) return; if (reason?.status === 401 || reason?.code === 'WORKSPACE_CHANGED' || (!localVault && reason?.status === 409 && /account/.test(reason.message))) { clear(); setRecords([]); } setError(reason instanceof Error ? reason.message : 'Please try again.'); }, [clear, localVault]);
+    finally { controllers.current.delete(controller); if (active.current && epoch === listEpoch.current && version === generation.current) setListLoading(false); }
+  }, [ownerId, search]);
+  const showError = React.useCallback((reason: any) => { if (reason?.name === 'AbortError' || !active.current) return; if (reason?.status === 401 || (reason?.status === 409 && /account/.test(reason.message))) { setupSession.current?.cancel(); clear(); setRecords([]); } setError(reason instanceof Error ? reason.message : 'Please try again.'); }, [clear]);
   React.useEffect(() => {
     const timer = setTimeout(() => refresh().catch(showError), 200);
     const check = () => { clearTimeout(timer); refresh().catch(showError); };
@@ -260,7 +295,9 @@ export function PasswordManagerScope({ ownerId, localVault }: { ownerId: string;
         if (!source.archive || index < (source.filesSaved || 0)) return;
         source.pendingFile ??= { ...newPasswordFile(file.original?.name || file.name, file.size), ...(file.original || { archivePath: file.path, role: file.path.startsWith('files/') ? 'attachment' as const : 'source' as const }) };
         const entryId = file.entryIndex === undefined ? source.archive.id : source.entryIds!.get(file.entryIndex)!;
-        const uploaded = await storage.uploadFile(entryId, source.pendingFile, file.open, controller.signal);
+        signal.throwIfAborted();
+        const uploaded = await uploadPasswordFile(ownerId, entryId, source.pendingFile, file.open, signal);
+        signal.throwIfAborted();
         if (file.entryIndex !== undefined && file.original?.id && source.iconFiles?.get(file.entryIndex) === file.original.id) {
           if (!source.pendingIcon) {
             const current = await request({ operation: 'read', id: entryId });
@@ -281,7 +318,7 @@ export function PasswordManagerScope({ ownerId, localVault }: { ownerId: string;
     if (format === '1pux') {
       const controller = new AbortController(), signal = operationSignal(controller.signal); controllers.current.add(controller);
       try {
-        const blob = await createPasswordBackup(storage, controller.signal, setProgress); controller.signal.throwIfAborted();
+        const blob = await createPasswordBackup(ownerId, signal, value => { if (!signal.aborted) setProgress(value); }); signal.throwIfAborted();
         const url = URL.createObjectURL(blob), anchor = document.createElement('a'); anchor.href = url; anchor.download = 'thingtime-passwords.1pux'; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
         setTransfer(null); setAcknowledged(false); setProgress(''); return;
       } finally { controllers.current.delete(controller); }
@@ -293,18 +330,77 @@ export function PasswordManagerScope({ ownerId, localVault }: { ownerId: string;
     setTransfer(null); setAcknowledged(false); setProgress('');
   });
   const visible = records.filter(record => record.title.toLowerCase().includes(search.trim().toLowerCase())).sort((a, b) => sort === 'updated' ? b.updatedAt.localeCompare(a.updatedAt) : a.title.localeCompare(b.title));
-  const workspaceScope = { sessionLabel: localVault ? localVault.scope.kind === 'anonymous' ? 'Encrypted on this device · never uploaded' : 'Encrypted on this device · account sync runs separately' : 'Unlocked with your Thingtime session', canLock: Boolean(localVault), busy: busy || iconBusy, cannotAdd: busy || iconBusy || configured === false, search, sort,
-    loading: listLoading, loadingLabel: search.trim() ? 'Searching all password titles' : 'Refreshing passwords',
-    empty: !listLoading && settledSearch === search && !visible.length, emptyLabel: search.trim() ? 'No matching password titles.' : 'Add a login, API key, secure note or authenticator.',
-    hasMore: Boolean(cursor && settledSearch === search), cannotLoadMore: listLoading || busy || iconBusy, canRetry: Boolean(error && !listLoading),
-    entryTitle: draft?.revision ? 'Edit entry' : 'New entry', saved: Boolean(draft?.revision), deleteConfirm };
-  const workspaceActions: TransientBlockActions = {
-    'password.add': () => { if (busy || iconBusy || configured === false) return; clearAndRefresh(); setDraft({ id: crypto.randomUUID(), revision: 0, entry: emptyPasswordEntry() }); setOpenCount(value => value + 1); },
-    'password.import': () => { if (!busy && !iconBusy) { clearAndRefresh(); setTransfer('import'); } },
-    'password.export': () => { if (!busy && !iconBusy) { clearAndRefresh(); setTransfer('export'); } },
-    'password.close': closeEntry,
-    'password.lock': () => { if (localVault) { clear(); localVault.lock(); } },
-    'password.search': ({ value }) => changeSearch(String(value ?? '')),
+  if (propertyDraft.current !== draft?.id) { propertyIdentities.current.clear(); propertyDraft.current = draft?.id; }
+  for (const id of propertyIdentities.current.keys()) if (!draft?.entry.fields.some(field => field.id === id)) propertyIdentities.current.delete(id);
+  for (const field of draft?.entry.fields || []) {
+    const shape = passwordPropertyShape(field), previous = propertyIdentities.current.get(field.id);
+    if (!previous || previous.shape !== shape) propertyIdentities.current.set(field.id, { shape, epoch: ++propertyEpoch.current });
+  }
+  const entryDisplay = passwordEntryDisplay(draft?.entry, revealed, copyFeedback, rawFields);
+  const privateProperties = new Map<string, string | boolean>();
+  for (const field of entryDisplay.fields) for (const property of field.properties) Object.assign(property, { epoch: propertyIdentities.current.get(field.id)?.epoch });
+  for (const field of entryDisplay.fields) if (field.structured) {
+    const values = passwordPropertyValues(draft!.entry.fields.find(source => source.id === field.id)!);
+    for (const property of field.properties) {
+      const source = values.get(property.path)!;
+      privateProperties.set(property.name, typeof source.value === 'boolean' && !property.boolean ? String(source.value) : source.value);
+      privateProperties.set(property.labelName, source.label);
+    }
+  }
+  const recordIcons = usePasswordIconImages(ownerId, visible);
+  const scope = { passwords: {
+    ...entryDisplay, busy: busy || iconBusy, cannotAdd: busy || iconBusy || configured === false, unconfigured: configured === false,
+    nativeAvailable, nativeMessage, error, search, sort, listLoading,
+    setupPending: Boolean(setupNotice), setupMessage, setupHasDraft: Boolean(draft), setupCanCreate: !draft && !busy && configured !== false,
+    setupCannotCreate: Boolean(draft) || busy || configured === false, setupCannotAttach: !draft || busy || draft.entry.passwordType === 'passkey',
+    setupAccount: `Destination: ${typeof window === 'undefined' ? '' : window.location.origin} · Account: ${accountLabel}`,
+
+    records: visible.map(record => ({ id: record.id, title: record.title, type: record.passwordType.replace(/-/g, ' '), hasIcon: Boolean(recordIcons[record.id]), iconMissing: !recordIcons[record.id] })),
+    loadingMessage: search.trim() ? 'Searching all password titles…' : 'Refreshing passwords…',
+    empty: !listLoading && settledSearch === search && !visible.length,
+    emptyMessage: search.trim() ? 'No matching password titles.' : 'Add a login, API key, secure note or authenticator.',
+    hasMore: Boolean(cursor && settledSearch === search), cannotLoadMore: listLoading || busy, canRetry: Boolean(error && !listLoading),
+    editingEntry: Boolean(draft), editorTitle: draft?.revision ? 'Edit entry' : 'New entry',
+    customLabel, customType, cannotAddField: busy || !customLabel.trim(), newEntry: draft?.revision === 0, savedEntry: Boolean(draft?.revision), deleteConfirm,
+    transferOpen: transfer !== null, importing: transfer === 'import', exporting: transfer === 'export',
+    transferTitle: transfer === 'import' ? 'Import passwords' : 'Export passwords', transferAction: transfer === 'import' ? 'Import entries' : 'Download export',
+    importReady: Boolean(imported), importSummary: imported ? `${imported.count} entries and ${imported.fileCount} archive files ready` : '',
+    importEntries: (imported?.entries || []).slice(0, 50).map(entry => ({ title: entry.title, type: entry.passwordType.replace(/-/g, ' ') })),
+    importMore: imported && imported.count > imported.entries.length ? `and ${imported.count - imported.entries.length} more` : '',
+    importWarnings: (imported?.warnings || []).map(message => ({ message })), format, acknowledged, progress,
+    cannotTransfer: busy || (transfer === 'import' ? readingImport || !imported || (!imported.count && !imported.fileCount) : !acknowledged)
+  } };
+  const edit = (change: (entry: PasswordEntry) => PasswordEntry) => { if (!busy && draft) updateEntry(change(draft.entry)); };
+  const fieldId = (id: unknown) => typeof id === 'string' && draft?.entry.fields.some(field => field.id === id) ? id : null;
+  const move = (id: unknown, direction: number) => edit(entry => {
+    const index = entry.fields.findIndex(field => field.id === id), target = index + direction;
+    if (index < 0 || target < 0 || target >= entry.fields.length) return entry;
+    const fields = [...entry.fields]; [fields[index], fields[target]] = [fields[target], fields[index]]; return { ...entry, fields };
+  });
+  const receiveSetup = (create: boolean) => run(async () => {
+    if (!setupNotice || !setupSession.current || (create ? Boolean(currentDraft.current) : !currentDraft.current || currentDraft.current.entry.passwordType === 'passkey')) return;
+    const previous = currentDraft.current, version = generation.current;
+    const signal = runSignal.current!, session = setupSession.current;
+    const cancel = () => session.cancel();
+    signal.addEventListener('abort', cancel, { once: true });
+    let value: string;
+    try { value = await session.consume(setupNotice.requestId); signal.throwIfAborted(); }
+    finally { signal.removeEventListener('abort', cancel); }
+    if (!active.current || version !== generation.current || currentDraft.current !== previous) return;
+    const base = create ? { id: crypto.randomUUID(), revision: 0, entry: emptyPasswordEntry() } : previous!;
+    setDraft({ ...base, entry: { ...base.entry, fields: [...base.entry.fields, { id: crypto.randomUUID(), label: 'Verification code', type: 'totp', value }] } });
+    setSetupMessage('Setup added to this draft. Review the account and select Save to keep it.');
+  });
+  const actions: TransientBlockActions = {
+    'setup.create': () => receiveSetup(true),
+    'setup.attach': () => receiveSetup(false),
+    'setup.retry': () => run(async () => { await refresh(undefined, runSignal.current || undefined); runSignal.current?.throwIfAborted(); setupSession.current?.retry(); }),
+    'setup.cancel': () => { setupSession.current?.cancel(); setSetupMessage('Setup cancelled. Your existing draft is unchanged.'); },
+    'password.add': () => { if (busy || configured === false) return; clearAndRefresh(); setDraft({ id: crypto.randomUUID(), revision: 0, entry: emptyPasswordEntry() }); },
+    'password.import': () => { if (!busy) { clearAndRefresh(); setTransfer('import'); } },
+    'password.export': () => { if (!busy) { clearAndRefresh(); setTransfer('export'); } },
+    'password.close': clearAndRefresh,
+    'password.search': ({ value }) => changeSearch(String(value || '')),
     'password.sort': ({ value }) => { if (value === 'title' || value === 'updated') setSort(value); },
     'password.read': ({ inputs }) => { const record = records.find(record => record.id === inputs.id); if (record) return read(record); },
     'password.more': () => { if (cursor && settledSearch === search && !listLoading) return run(() => refresh(cursor, runSignal.current || undefined)); },
@@ -373,49 +469,49 @@ export function PasswordManagerScope({ ownerId, localVault }: { ownerId: string;
     'transfer.acknowledge': ({ value }) => setAcknowledged(value === true),
     'transfer.confirm': () => { if (scope.passwords.cannotTransfer) return; return transfer === 'import' ? commitImport() : download(); }
   };
-  const controls = (kind: React.ComponentProps<typeof PasswordWorkspaceControls>['kind']) => <PasswordWorkspaceControls kind={kind} scopeKey={ownerId} scope={workspaceScope} actions={workspaceActions} />;
-  return <Box width="100%" maxWidth="1100px" mx="auto" px={{ base: 3, md: 6 }} py={6}>
-    {controls('toolbar')}
-    <PasswordAuthenticatorSetup ownerId={ownerId} draft={draft} busy={busy || iconBusy} configured={configured} onSetup={(value, previous) => {
-      const base = previous || { id: crypto.randomUUID(), revision: 0, entry: emptyPasswordEntry() };
-      setDraft({ ...base, entry: { ...base.entry, fields: [...base.entry.fields, { id: crypto.randomUUID(), label: 'Verification code', type: 'totp', value }] } });
-      setOpenCount(count => count + 1);
-    }} />
-    {configured === false && <Text mt={4}>Password encryption needs deployment configuration before you can save entries.</Text>}
-    {hasAccountVerification && <Box mt={4}><PasswordVerificationSettings ownerId={ownerId} /></Box>}
-    <PasswordPasskeySetup ownerId={ownerId} nativeAvailable={nativeAvailable} />
-    {error && <Text role="alert" color="red.600" mt={4}>{error}</Text>}
-    <Flex gap={5} mt={6} alignItems="start" direction={{ base: 'column', md: 'row' }}>
-      <Box width={{ base: '100%', md: draft ? '34%' : '100%' }} minWidth={0}>
-        {controls('filters')}
-        <PasswordPreviewList storage={localVault ? storage : undefined} ownerId={ownerId} entries={visible} disabled={busy || iconBusy} onOpen={read} />
-        {controls('status')}
-      </Box>
-      {draft && <Box ref={editorControls} {...card} flex={1} width={{ base: '100%', md: 'auto' }} minWidth={0}>
-        <PasswordWorkspaceControls kind="entry-heading" scopeKey={ownerId} scope={workspaceScope} actions={workspaceActions} headingRef={editorHeading} />
-        <PasswordEntryEditor key={`password-fields:${draft.id}`} entry={draft.entry} scopeKey={`${ownerId}:${draft.id}`} disabled={busy || iconBusy} onChange={updateEntry} />
-        {draft.entry.passwordType !== 'passkey' && <PasswordGenerator key={`password-generator:${draft.id}`} ownerId={ownerId} origin={window.location.origin} targets={draft.entry.fields.filter(field => field.type === 'password').map(({ id, label }) => ({ id, label }))} disabled={busy || iconBusy} onGenerate={(value, fieldId) => setDraft(current => current?.id === draft.id && current.entry.passwordType !== 'passkey' ? { ...current, entry: { ...current.entry, fields: current.entry.fields.map(field => field.id === fieldId && field.type === 'password' ? { ...field, value } : field) } } : current)} />}
-        {hasAccountVerification && <PasswordVerificationSettings key={draft.id} ownerId={ownerId} entryWindow={draft.entry.verificationWindow ?? 'global'} onEntryChange={value=>updateEntry({...draft.entry,verificationWindow:value})} />}
-        <PasswordIconEditor storage={localVault ? storage : undefined} ownerId={ownerId} entryId={draft.id} saved={draft.revision > 0} icon={draft.entry.icon} website={draft.entry.fields.find(field => field.type === 'url')?.value} disabled={busy} onBusyChange={setIconBusy} onChange={icon => setDraft(current => current?.id === draft.id ? { ...current, entry: { ...current.entry, icon } } : current)} />
-        {draft.entry.onePassword && <PasswordSource ownerId={ownerId} entryId={draft.id} entry={draft.entry} />}
-        {draft.revision > 0 ? <PasswordAttachments key={`password-files:${draft.id}`} ownerId={ownerId} storage={storage} entryId={draft.id} /> : <Text mt={5} fontSize="sm">Save this entry to add attachments.</Text>}
-        {draft.entry.importArchiveId && <PasswordAttachments key={`password-source-files:${draft.entry.importArchiveId}`} ownerId={ownerId} storage={storage} entryId={draft.entry.importArchiveId} sourceItem={draft.entry.onePassword} readOnly />}
-        {controls('authenticator')}
-        {controls('entry-actions')}
+  const scopedActions: TransientBlockActions = Object.fromEntries(Object.entries(actions).map(([name, action]) => [name, invocation => {
+    invocation.signal.throwIfAborted(); invocationSignal.current = invocation.signal;
+    try { return action(invocation); } finally { invocationSignal.current = null; }
+  }]));
+  const readPrivateValue = (name: string) => {
+    if (name.startsWith('entry-icon-')) return recordIcons[name.slice('entry-icon-'.length)];
+    if (!draft) return undefined;
+    if (name === 'entry-title') return draft.entry.title;
+    if (name === 'entry-tags') return (draft.entry.tags || []).join('\n');
+    if (privateProperties.has(name)) return privateProperties.get(name);
+    if (name.startsWith('field-')) return draft.entry.fields.find(field => `field-${field.id}` === name)?.value;
+    if (name.startsWith('totp-')) { const field = draft.entry.fields.find(field => field.type === 'totp' && `totp-${field.id}` === name); return field ? codes[field.id] || '—' : undefined; }
+    return undefined;
+  };
+  const targetSignature = JSON.stringify(draft?.entry.fields.filter(field => field.type === 'password').map(({ id, label }) => ({ id, label })) || []);
+  const generatorTargets = React.useMemo(() => JSON.parse(targetSignature) as Array<{ id: string; label: string }>, [targetSignature]);
+  const draftId = draft?.id;
+  const generated = React.useCallback((value: string, fieldId: string) => setDraft(current => current?.id === draftId && current.entry.passwordType !== 'passkey' ? { ...current, entry: { ...current.entry, fields: current.entry.fields.map(field => field.id === fieldId && field.type === 'password' ? { ...field, value } : field) } } : current), [draftId]);
+  const changeIcon = React.useCallback((icon: PasswordEntry['icon']) => setDraft(current => current?.id === draftId ? { ...current, entry: { ...current.entry, icon } } : current), [draftId]);
+  const privateScope = `${scopeKey}:${draft?.id || ''}`;
+  return <>
+    {setupShown && <SettingsDocumentHost documentKey="password-authenticator-setup" defaultDocument={passwordAuthenticatorSetupBlocks} scopeKey={scopeKey} title="Authenticator setup layout">
+      {({ blocks, chrome, editing }) => <TransientBlockHost scopeKey={privateScope} scope={scope} actions={scopedActions} enabled={!editing} onError={() => setSetupMessage('Please retry the setup.')}>
+        <WebpageBlocksRenderer blocks={blocks} componentsByRef={{}} chrome={chrome} interactive={!editing} bare />
+      </TransientBlockHost>}
+    </SettingsDocumentHost>}
+    <SettingsDocumentHost documentKey="password-manager" defaultDocument={passwordManagerBlocks} upgradeDocument={upgradePasswordManagerBlocks} scopeKey={scopeKey} title="Password manager layout">
+      {({ blocks, chrome, editing }) => <TransientBlockHost scopeKey={privateScope} scope={scope} actions={scopedActions} enabled={!editing} onError={() => setError('Please try again.')}>
+        <TransientPrivateControls scopeKey={privateScope} readValue={readPrivateValue} enabled={!editing}>
+          <WebpageBlocksRenderer blocks={blocks} componentsByRef={{}} chrome={chrome} interactive={!editing} bare />
+        </TransientPrivateControls>
+      </TransientBlockHost>}
+    </SettingsDocumentHost>
+    <Box width="100%" maxWidth="1100px" mx="auto" px={{ base: 4, md: 6 }}>
+      <StablePasswordPasskeySetup ownerId={ownerId} nativeAvailable={nativeAvailable} />
+      {draft && <Box border="1px solid var(--tt-border)" borderRadius="12px" p={4} mt={3}>
+        <PasswordEntryIcon ownerId={ownerId} entryId={draft.id} icon={draft.entry.icon} />
+        {draft.entry.passwordType !== 'passkey' && <StablePasswordGenerator key={`password-generator:${draft.id}`} ownerId={ownerId} origin={window.location.origin} targets={generatorTargets} disabled={busy || iconBusy} onGenerate={generated} />}
+        <StablePasswordIconEditor ownerId={ownerId} entryId={draft.id} saved={draft.revision > 0} icon={draft.entry.icon} website={draft.entry.fields.find(field => field.type === 'url')?.value} disabled={busy} onBusyChange={setIconBusy} onChange={changeIcon} />
       </Box>}
-    </Flex>
-    <Modal isOpen={transfer !== null} onClose={clearAndRefresh} size="xl"><ModalOverlay /><ModalContent mx={3}><ModalHeader><Flex alignItems="center" gap={3}><PasswordBrandMark /><span>{transfer === 'import' ? 'Import passwords' : 'Export passwords'}</span></Flex></ModalHeader><ModalCloseButton /><ModalBody>
-      <SettingsDocumentHost documentKey="password-transfer" title="Password transfer layout" defaultDocument={passwordTransferBlocks} scopeKey={ownerId} layoutEditingDisabled={busy}>
-        {({ blocks, chrome, editing }) => <TransientBlockHost scopeKey={`${ownerId}:${transfer}`} enabled={!editing} actions={workspaceActions} scope={{ passwords: {
-          busy, importing: transfer === 'import', exporting: transfer === 'export', importReady: Boolean(imported),
-          importSummary: imported ? `${imported.count} entries and ${imported.fileCount} archive files ready` : '',
-          importEntries: (imported?.entries || []).map(entry => ({ title: entry.title, type: entry.passwordType.replace(/-/g, ' ') })),
-          importMore: imported && imported.count > imported.entries.length ? `and ${imported.count - imported.entries.length} more` : '',
-          importWarnings: (imported?.warnings || []).map(message => ({ message })), format, acknowledged, progress, error,
-          transferAction: transfer === 'import' ? 'Import entries' : 'Download export',
-          cannotTransfer: busy || (transfer === 'import' ? readingImport || !imported || (!imported.count && !imported.fileCount) : !acknowledged)
-        } }}><WebpageBlocksRenderer blocks={blocks} componentsByRef={{}} chrome={chrome} interactive={!editing} bare /></TransientBlockHost>}
-      </SettingsDocumentHost>
-    </ModalBody></ModalContent></Modal>
-  </Box>;
+    </Box>
+    {draft?.entry.onePassword && <PasswordSource key={`source:${draft.id}`} ownerId={ownerId} entryId={draft.id} entry={draft.entry} />}
+    {draft && draft.revision > 0 && <PasswordAttachments key={draft.id} ownerId={ownerId} entryId={draft.id} />}
+    {draft?.entry.importArchiveId && <PasswordAttachments key={draft.entry.importArchiveId} ownerId={ownerId} entryId={draft.entry.importArchiveId} sourceItem={draft.entry.onePassword} readOnly />}
+  </>;
 }

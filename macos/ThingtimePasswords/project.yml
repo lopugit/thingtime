@@ -24,13 +24,9 @@ targets:
     type: application
     platform: macOS
     sources:
-      - PasswordApp.swift
-      - PasswordHostIdentity.swift
-      - PasswordSetupEditor.swift
+      - path: PasswordApp.swift
+      - path: PasswordSetupEditor.swift
       - path: ../../apple/Passwords/Host/AuthenticatorSetupBridge.swift
-      - path: Resources
-        excludes: ["*.plist", "*.entitlements", "Thingtime.icns"]
-        buildPhase: resources
     dependencies:
       - package: ThingtimePasswordCore
       - target: ThingtimePasswordProvider
@@ -49,9 +45,9 @@ targets:
         ThingtimePasswordDevelopmentHost: $(THINGTIME_PASSWORD_DEVELOPMENT_HOST)
         LSUIElement: true
         CFBundleURLTypes:
-          - CFBundleURLName: $(THINGTIME_PASSWORD_HOST_BUNDLE_ID).authenticator
+          - CFBundleURLName: com.thingtime.passwords.authenticator
             CFBundleTypeRole: Editor
-            CFBundleURLSchemes: [$(THINGTIME_PASSWORD_URL_SCHEME)]
+            CFBundleURLSchemes: [otpauth]
     settings:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: Thingtime

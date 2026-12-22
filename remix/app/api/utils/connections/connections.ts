@@ -710,6 +710,20 @@ export const resolveConnectionCredential = async (user: SessionUser, connectionI
   return { ok: true as const, provider, tokens, account: toPublicConnection(pair.link, pair.account, provider).account };
 };
 
+export const resolveConnectionCredential = async (user: SessionUser, connectionId: string) => {
+  const [pair] = await linksWithAccounts(user.id, connectionId);
+  if (!pair?.account) return fail(404, 'Connection not found');
+  const provider = connectionProviderById(pair.link.crystal.provider);
+  if (!provider || provider.auth === 'none') return fail(400, 'This connection has no saved authorization.');
+  const tokens = await liveTokensFor(provider, pair.account, user.id);
+  if (!tokens) return fail(401, 'Reconnect this account to authorize it.');
+  if (tokens.expiresAt && Date.parse(tokens.expiresAt) <= Date.now()) return fail(401, 'This account authorization expired. Reconnect it.');
+  // An unlink during refresh must not release credentials from a retired account.
+  const home = await getHomeThingsCollection();
+  if (!await home.findOne({ shareId: connectionId, ownerId: user.id, thingtime: EXTERNAL_LINK_KIND, parentId: pair.account.shareId })) return fail(404, 'Connection not found');
+  return { ok: true as const, provider, tokens, account: toPublicConnection(pair.link, pair.account, provider).account };
+};
+
 // Inspection never refreshes, rewrites credentials, syncs content or changes grants.
 export async function diagnoseConnection(user: SessionUser, id: string, origin: string) {
   if (!id) return fail(400, 'Choose a connection.');

@@ -17,7 +17,7 @@ export const gatewayProtectionHeaders = (settings: GatewaySettings): Record<stri
   const secret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
   return secret ? { [VERCEL_PROTECTION_BYPASS_HEADER]: secret } : {};
 };
-type GatewayManifest = {
+export type GatewayManifest = {
   schemaVersion: number; origin: string; gateway?: GatewayDescriptor | null;
   features: Record<string, { version: string }>;
   operations: { feature: string; path: string; methods: string[] }[];

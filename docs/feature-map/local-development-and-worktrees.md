@@ -326,141 +326,38 @@ Keep backend/browser network isolation and dedicated test credentials in place.
 
 ## Gateway runtime and Mongo admission
 
-The no-login draft host uses `draftPreviewCsp` in Vite, Nitro `routeRules` and
-Vercel output headers. Keep all three serving paths aligned; HTML meta CSP
-cannot provide the opaque-origin sandbox. `MCP/test/render-export.integration.test.ts`
-checks the real response and storage denial; `TT_DRAFT_TEST_SESSION` permits the
-explicit isolated runtime origin after health/session verification. See
-[no-login draft preview](../no-login-draft-preview.md).
+`app/api/utils/deployment/environmentGateway.ts` guards driver and cached-collection
+access; configured followers skip `server/plugins/mongo-warmup.ts`. Owner streams
+and detached work retain their admission during promotion, then drain pools and
+readiness caches. `mongodb/indexLifecycle.ts` coordinates the canonical index plan
+with a durable fingerprint and renewable lease; normal writes require readiness,
+while authenticated admin migrations use the scoped recovery path.
+`test:collections` covers lifecycle/admission/recovery; `test:environment-gateway`
+covers forwarding and ownership. The built acceptance runner creates isolated
+synthetic API identities under a verified OS network boundary. See
+[the gateway runbook](../environment-api-gateway.md).
 
-## Isolated Linux browser acceptance
+## Password AutoFill release tooling
 
-`remix/scripts/isolated-linux-browser.mjs` runs the packaged `node-server` build
-through the existing agent-browser `application.cjs` adapter on Linux. It uses
-Bubblewrap user/network/PID/mount namespaces, a fresh Mongo replica and generated
-signing material. `copyApplication` snapshots the packaged server/client before
-launch; `artifacts/build.json` records its aggregate content hash. Subsequent
-worktree builds cannot change the running fixture. The only network is task-local
-loopback. Explicit source and
-runtime mounts omit host profiles, project config and credentials; nested dotenv
-files are masked. `run` verifies the owning process/namespace and admits only
-listed fixture URLs, artifact paths and generated session IDs. Browser tests keep
-Chromium's sandbox enabled. `inside-check` proves browser/backend direct-IP,
-hostname and redirect refusal plus missing host state; `stop` removes private
-browser/database state and records cleanup while retaining artifacts.
-The exact read-only `memory.current` and `memory.events` diagnostics cover the
-managed workspace cgroup, including concurrent jobs; they are not per-fixture
-memory or OOM counters.
-
-Optional `start ... --admin-fixture` first registers an ordinary generated account
-through the real API, then restarts only its owned server with that exact username
-allowlisted. It enables the existing private local attachment store and verifies
-the same account's administrator login. Its mode-0600 credential file lives under
-the disposable private home, never artifacts; only the exact
-`TT_LOCAL_FILE_SYNC_ADMIN_FIXTURE` path is admitted by `run`. Guest and ordinary
-accounts still cannot grant upload access. `--vault-fixture` separately generates
-a new 32-byte server vault key for encrypted settings tests. No inherited admin,
-storage or vault configuration is accepted. Cleanup removes the private files,
-local objects and database together.
-
-`application.cjs::verifyApplicationAssets` requires JavaScript responses for
-the draft-preview, platform, library and embed bundles as well as the matching
-SPA entry. A partial main-only Vite build that returns HTML 200 for a missing
-bundle fails preflight. `agent-browser-application.test.cjs` covers that refusal.
-
-Build client, offline shell, Nitro template and `NITRO_PRESET=node-server` server
-first, without loading real configuration. Pass an independently verified local
-`mongod` executable to `start`; no production database is accepted. See TESTING's
-**Linux isolated anonymous/offline acceptance** for commands and prerequisites.
-This proves the native web renderer in an isolated Linux browser. Installed Mac
-app controls, native runtime claims and deployed previews need separate evidence.
-
-The offline service worker serves a previous complete shell when a replacement
-worker activates before its new cache is ready. Both document and asset reads
-check the cache completion marker. Run `node --test remix/scripts/offline-shell.test.mjs`
-and verify the worker controller, cached document and shell assets before taking
-the transport offline in browser acceptance.
-## Commander native background indexing
-
-`Commander/apps/daemon/src/services/indexing.ts` schedules coalesced subtree updates and periodic full reconciliation;
-`filesystem-indexer/crates/indexer` owns transactional SQLite/WAL snapshots, ignore traversal and unique counters.
-`Commander/script/dev-parallel.sh` runs an isolated native development bundle beside the installed app;
-`Commander/script/verify-background-index.mjs` verifies its real bundled daemon against disposable filesystem events.
-Run Commander typecheck/tests, both Rust crates and the native checks in `Commander/docs/TESTING.md`. Index status
-changes negotiate the daemon's `commander.index-status` capability; no Thingtime data API is added by this lane.
-
-## Shared Rust filesystem workspace
-
-`filesystem-indexer/Cargo.toml` owns the local `core`, `indexer` and `ffi` crates
-and one lockfile. Native build scripts reference these paths directly; no
-registry release is required. `filesystem-indexer/README.md` documents consumers,
-iOS toolchains and isolated build outputs. Run workspace Cargo tests, the linked
-Swift/Rust fixture (`apple/FileSync/test-embedded-rust.sh`) and affected native
-host suites before signing and installing. Release listeners include changes in
-this directory for every consuming app.
-
-The iOS TestFlight workflow resolves the stable Cargo executable through rustup,
-preserves custom toolchain homes and installs device plus arm64/x86_64 simulator
-targets before its pre-credential native tests. Its executable setup regression
-is `node --test iOS/scripts/tests/rust-release-toolchain.test.mjs`; the fixture
-runs the actual workflow step without downloading a toolchain or using secrets.
-
-The early Mac sync fixture uses `scripts/mac-fixture-tls.mjs` and the test-only
-`mac-fixture-worker-trust.cjs` preload for ephemeral HTTPS byte storage on 28313.
-API/native identity remain on 28311; only the exact canonical transfer-worker
-child receives the public test CA. `mac-fixture-tls.test.mjs` covers correct,
-wrong and missing CA trust plus unrelated-child isolation. No OS trust changes.
-
-Native Release packaging uses the explicit shipping-product set in
-`macos/ThingtimeNode/scripts/build-bundle.sh`, shared by build, executable checks
-and copying. Test-only Swift fixtures remain in the debug lane. Run
-`electron/test/native-bundle-build.test.cjs` for required-product failure/missing
-executable refusal before staging, then the canonical signed bundle verification.
-
-Fixture phase evidence uses `FixtureReceiptObservations` and request timing in
-`mac-fixture-transport.mjs`; native clock provenance lives only in the
-`Tests/MacFolderSyncFixture` executable (`--self-test-timing`). Proof observers
-must drain before success/resume while leaving the consumer unblocked. Shipping
-Swift sources, authorization, rates and native active-slot policy are unchanged.
-
-## Encrypted attachment download CORS regression
-
-`remix/scripts/test-password-file-download.mjs` exercises the real password
-attachment UI against a separate synthetic storage origin. It rejects missing
-GET CORS, then verifies an exact-origin response downloads decrypted bytes at
-desktop and mobile widths. See TESTING.md for invocation and production checks.
-
-### Native bundle activation verification
-
-`electron/lib/web-bundle-activation.cjs` owns close/relaunch reservations;
-`renderer-server.cjs` fences live HTTP/stream/websocket work and the Nitro
-ChatGPT runtime plugin exposes an in-process queue/OAuth reservation. Renderer
-persistence participants live in `desktopBundleSafety.ts`. Full local API mode
-remains pending until detached background work participates. Run the Electron
-unit suite, renderer safety/persistence and ChatGPT runtime tests, then the
-separate development startup verifier. Positive remote-mode automatic activation
-still needs its own real downloader/dirty-edit/relaunch acceptance fixture; see
-`docs/native-web-bundles.md`.
-
-### Isolated iOS local-runtime app
-
-`iOS/scripts/local-development/` derives a separate simulator-only target from
-`iOS/project.yml` and guards startup with `THINGTIME_LOCAL_DEVELOPMENT`. It reuses
-the actual SwiftUI/WebView app, validated canonical Nitro payload and pinned native
-runtime/addons. Its README documents preparation, strict inventories, environment
-boundaries and cleanup. Current evidence proves native HTTP startup, not rendered
-WebView acceptance or complete SQLite account APIs; see
-`artifacts/anonymous-release-2026-11-12/ios-local-development-app/README.md`.
+`electron/scripts/build-native-passwords.mjs --prepare-signing` exports a reviewed
+native Git closure and builds the canonical Xcode/local-package graph under
+network denial. `password-provider-release.mjs` owns private state, artifact and
+manual-profile/entitlement binding, bounded cleanup and the release contract;
+`sign-native-passwords.mjs` consumes an independently reviewed manifest digest
+and stages timestamped Developer ID signatures without installation or candidate
+execution. It reuses `verify-password-provider.mjs` with a sanitized command
+environment and explicit fixed bundle IDs; legacy callers retain their defaults.
+See README "Prepare and sign the standalone Password AutoFill companion" and
+TESTING.md's split companion checklist. Safe checks:
+`node --test electron/scripts/password-provider-release.test.mjs`.
 
 
-### Frozen native reuse and foreground acceptance
-
-The development iOS runner can reuse a verified built app only with exact signed
-and installed inventory equality. A separately pinned full native-source inventory
-covers staged native inputs absent from the short runner-tool list; changed source
-or digest refuses reuse. Harness-only exceptions remain explicit. Verify actual
-Simulator foreground/active scene before claiming WK/create/edit/reload acceptance;
-`simctl launch` and a healthy native URLSession alone do not establish that state.
-The run08 foreground-controlled device-home flow passes creation, rename and
-native reload with the same ID/value, while account APIs still refuse with503.
-This is existing local-workspace UI persistence, not SQLite HTTP activation.
+Standalone companion recovery uses `WebConnection.swift`,
+`PasskeyRegistration.swift`, `SessionStore.swift` and `PasswordClient.swift` under
+`apple/Passwords/Sources/ThingtimePasswordCore/`, with the private native connection
+view in `macos/ThingtimePasswords/PasswordSetupEditor.swift`. Explicit companion
+links are independently owned; Electron's automatic host lifecycle cannot adopt
+or delete them. `NativeRecoveryTests.swift` covers synthetic failure/retry and
+ownership boundaries. Signed installed-device passkey creation/assertion and
+Keychain/AutoFill acceptance remain separate gates. Provider prerequisites and
+vault labels are in [provider-access-setup.md](../provider-access-setup.md).

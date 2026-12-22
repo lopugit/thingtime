@@ -1,23 +1,5 @@
-## Unified folder sync configs and deduplication
-
-- [ ] Add a task-owned folder, save its automatically prepared config, and reload. Confirm one source and one config with a valid cloud destination. Add a second config with a different direction/destination; edit, pause and remove each independently. Existing Downloads grants and older config labels must group under the actual source without duplicate grants/configs.
-- [ ] Inspect local and remote editors at desktop/mobile widths, scroll to the bottom, and open nested config controls. Select/edit representative nested text, controls and activity fields through Builder, save and reload. Confirm keyboard focus, no clipping/overflow and one inline busy indicator per operation.
-- [ ] Save & sync while another config runs, restart the worker, and verify durable enrollment. Exercise offline recovery, bounded interrupted strict-scan recovery, denied native writes, revoked folder access, explicit pause and account/origin changes. Never turn a refused or incomplete scan into successful sync or propagated deletion.
-- [ ] Interrupt navigation or reload after the config save and before enrollment. Recover only the exact saved revision automatically, without duplicate configs or background permission prompts. Test a busy native Photos lane, cancellation of a prior backup scanner, and remote Pause while enrollment awaits write approval.
-- [ ] Compare config last activity and sent/received history with real transfer receipts before/after reload and remote reads. A reused content blob sends zero payload bytes; unavailable measurements remain unknown. Activity from another config/account/device must not appear.
-- [ ] Through the real API and disposable data, upload identical bytes from independent sync sources, including concurrent starts. Verify one physical object generation, separate logical files, one unique-byte charge, authorized download of both and no cross-account reuse. Test different bytes, zero bytes, interrupted upload and digest mismatch.
-- [ ] Block every readable reference to a shared object and retry its known digest through upload admission. Verify a fresh checksum-verified upload and its own quota charge. Remove the original in a separate case and verify a readable surviving reference still enables reuse.
-- [ ] Delete one shared reference, download the other, retain historical versions, then delete the final reference. Verify physical deletion and quota refund exactly once. Exercise retry and concurrent attach/delete, malformed reference counts, application scopes and revoked access.
-- [ ] Run historical consolidation only after checking every deployment sharing the data plane. Confirm exact logical version identity/content before and after migration, signed-URL drain, interrupted/resumed migration and deletion/refund receipts. Record untouched ineligible files separately.
-- [ ] Sign a download against the old version while its alias transaction is uncommitted. Confirm a postcommit pass starts the full drain window and both routine deletion and migration cleanup retain the old generation and charge until that deadline.
-- [ ] Verify the built capability manifest and both updated/new clients against missing, compatible and breaking versions. Install the final signed Mac app and exercise the actual folder/config path; keep simulated mobile transport distinct from physical iOS/Android acceptance.
-
-## Sync and backup completion counters
-
-- [ ] Run a task-only Backup connection through native batch upload. Compare its final operation/file/byte counters with the exact cloud file receipt, then rerender and reload the saved progress tree. A zero-work strict reconciliation must retain the completed early transfer counts for that run.
-- [ ] Change one file A → B → A while indexing remains open. Verify all three transfers occur before the source seals, cumulative activity counts all three, the checkpoint retains only the final confirmed effect, and the reloaded tree agrees with the activity totals.
-- [ ] Interrupt completion-history migration after one bounded page, reopen and resume. Confirm no replay or double count, unpublished superseded intents remain excluded, and the checkpoint uses the final source revision. A new no-work run must report its own zero new transfers rather than recounting the previous run. After a confirmed revision, an unpublished superseding intent and subsequent source/cloud removal, root and parent activity totals must still agree without inventing a current file or a checkpoint effect.
-- [ ] Run `node --import tsx --test app/fileSync/backupCompletionProgress.test.ts` from `remix/` alongside `test:file-sync`.
+<!-- Effective proxy capability discovery regression added2026-10-27. -->
+- [ ] Pair a newer proxy frontend registry with an older gateway: its well-known manifest must omit whole incompatible/missing features and all their operations, never downgrade to a version refused by local admission. For each remaining forwarded operation require matching feature/path/method in the owner; test missing path/method/feature, malformed/breaking version, wrong origin/environment, unavailable owner, selection/owner changes and no stale-on-error. Actual handler GET/HEAD failures must be fixed no-store503 without config/secrets. Canonical alias discovery must not recurse; standalone/dedicated/verified immutable-owner registries remain unchanged. Public runtime capabilities/docs must agree; backend rollout and authenticated acceptance remain separate.
 
 # TESTING.md — per-area manual test checklists
 
@@ -5974,6 +5956,12 @@ halves.
 
 ## Environment gateway and index lifecycle
 
+- [ ] After develop integration, use a verified free ten-port acceptance range
+  (`THINGTIME_GATEWAY_ACCEPTANCE_PORT_BASE`). Cover proxy followers, the canonical
+  owner, explicit dedicated handlers with an independent replica, and synthetic
+  Connections2 OAuth in the same enforced network boundary. Keep the branch
+  default proxy; no runtime-mode change may stand in for rollout compatibility.
+
 - [ ] Run `npm --prefix remix run test:environment-gateway`, `test:collections`
   and `test:api-capabilities`; build Nitro and run
   `node remix/scripts/environment-gateway-acceptance.mjs` under its OS boundary.
@@ -5984,6 +5972,10 @@ halves.
       cookie/Bearer, Character, expected actor and custom data-plane selection,
       refuse forged hops and cross-site writes, and preserve OAuth redirects,
       cookies and stream cancellation.
+- [ ] When running built acceptance beside other tasks, choose an unused ten-port
+      loopback range with `THINGTIME_GATEWAY_ACCEPTANCE_PORT_BASE`. Invalid,
+      privileged or overflowing ranges must fail before the runner starts any
+      process. Keep the OS-denied external-network boundary in place.
 - [ ] In dedicated mode, confirm the deployment executes its own backend,
       advertises `gateway: null`, owns its pools, and refuses relayed traffic.
       Point a proxy worker at that dedicated alias and verify it fails closed.
@@ -6008,6 +6000,26 @@ halves.
       develop use the development cluster, separate from production; verify
       `master.previews.thingtime.com` before treating it as operational. Treat
       old-preview credential retirement as optional; leave the Atlas tier unchanged.
+  Also run `test:environment-gateway:connections` against a Connections2 build;
+  verify one exchange and one rotating refresh across concurrent requests with
+  real sessions/encrypted storage and only synthetic provider/vault adapters.
+- [ ] For PR992 Connections requests, refuse absent/major1/breaking-major contracts,
+  missing paths and unsupported methods before forwarding; accept matching
+  2.0.0 and compatible later major2 versions without downgrading the branch requirement.
+
+- [ ] Run `test:connections` under denied networking. The synthetic H3 relay
+  must preserve frontend callback URL and select the exact actual data-environment
+  vault key; gateway-only origins and the gateway environment label fail closed.
+  Verify one-use state, wrong account/session/origin, revoked sessions, concurrent
+  rotating refresh and account independence through the real OAuth/request handlers.
+- [ ] Promote an accepted Connections2 backend before testing follower-dependent
+  actions. Current preview Connections1 refusal is a compatibility safety gate;
+  separately verify real provider consent/callback/refresh and native acceptance.
+
+- [ ] For PR996 password requests, refuse absent/1.2.0/breaking-major contracts,
+  missing paths and unsupported methods before forwarding; accept 1.2.1 and
+  compatible 1.3.0 without downgrading the branch requirement. Exercise proxy
+  admission separately from deployment-only dedicated behavior.
 
 ## MongoDB data endpoint (`/mongodb-status`, `remix/app/components/MongoDB/MongoEndpointConfig.tsx`)
 
@@ -8722,14 +8734,30 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
 
 ## Third-party connections (`/connections`, `/connections/feed`, `/api/v1/connections/*`)
 
-Automated first: `pnpm --dir remix run verify:connections` (94 real-API
+- [ ] Through normal Builder inspector/context controls, style/reorder a
+  repeated account label and the Lopu credential label, duplicate each, then
+  delete only the duplicate. Save/reload; confirm service add/reconnect/remove
+  still preserve the other account and its Check action, and the original
+  credential selector still works. Compare each service callback's new event
+  slice, not previously recorded events. Read back the stored Lopu preference
+  before/after selecting credits, reload to confirm credits persists, and verify
+  the saved chat's independent API choice is unchanged. Saved layouts must contain no live account
+  identities or secrets. Both credential browser harnesses cover this path with
+  synthetic boundaries; inspect desktop/mobile scrolling and the open inspector.
+
+- [ ] After merging independently advanced capability branches, verify uncapped data writes require `api.things` 1.42.0, `api.things-update` 1.13.0 and `api.actions-run` 1.39.0; earlier versions used for unrelated features must not authorize these writes. Both manifests must retain the current media/sync contracts. Exercise a long-data write against the immediately preceding origin and verify refusal before transmission.
+- [ ] Follow a saved-service continuation token through the browser API helper, not only the HTTP route, and verify `pageToken` reaches the next request unchanged. The hostile-feed parser timing test must stub DNS and prove the response reached the parser, so network delay/refusal cannot change its result.
+- [ ] Edit a service icon, repeated account label and credential field independently in Builder, save and reload. Live account names and synthetic credential values must not enter the saved document or Action history; attempts to save a private field's value/default must fail before persistence even when its type is dynamic or changed to text. Verify empty required fields block both click and Enter, valid mobile Enter submits once, and switching accounts or entering edit mode cancels pending transient work.
+- [ ] Submit a synthetic provider credential under a field name without `token`, `secret` or `password`. The DevKit request log must retain status/timing without any request body, and copied curl must omit the field value. Removing one of two saved accounts must preserve the other account and its actions.
+
+Automated first: `pnpm --dir remix run verify:connections` (real-API
 checks; `TT_VERIFY_LIVE=1` adds a live Hacker News pull). Manual checklist:
 
 - [ ] `/connections` renders the provider catalog signed-out with a quiet
       sign-in card; signed in, connecting the Demo provider adds it under
-      "Your connections" with Feed + Unlink working, and reconnecting the
+      its service card with Feed + Disconnect working, and reconnecting the
       same handle reports "Already connected".
-- [ ] Connecting the same external identity from a SECOND Thingtime account
+- [ ] Connecting the same PUBLIC source from a SECOND Thingtime account
       converges on the same external account (many-to-many): both accounts
       read the same posts through their own links, and each earns its own
       acl grant even when the other account's sync fired first (the shared
@@ -8745,7 +8773,7 @@ checks; `TT_VERIFY_LIVE=1` adds a live Hacker News pull). Manual checklist:
       stops matching; verdicts stay stable across reads (cached) and editing
       the prompt re-classifies.
 - [ ] SSO connect: unconfigured providers show "Needs setup" (disabled);
-      configured ones show "Sign in with <name>" and redirect to the
+      configured ones show "Add account" and open a new tab at the
       provider's own login; the callback lands on /connections with the
       "Account linked" toast (or the oauthError toast on decline/forged
       state); the fields-based POST /api/v1/connections always refuses SSO
@@ -8781,6 +8809,110 @@ checks; `TT_VERIFY_LIVE=1` adds a live Hacker News pull). Manual checklist:
       membership rows + rewrites the acl + unsets `sourceIds`, a legacy
       `tt:extacct/` post stays visible to its linked member both BEFORE and
       AFTER the run, and a second run is a no-op.
+
+- [ ] Run `node remix/scripts/verify-service-accounts.mjs http://127.0.0.1:<api-port>`
+      against a disposable local replica set. It registers two synthetic users,
+      checks private vault projections, stale-owner refusal, API registration,
+      concurrent reconnect/disconnect, and removes its test links/credentials.
+- [ ] ChatGPT: validate signature, issuer, audience, expiry and nonce; never
+      use the hosted identity token for inference. Facebook account linking
+      requests public profile only; posts access is a separate card/grant.
+- [ ] Count regression: retain more than 50 connections and more than 500
+      AI vault entries without rejecting new accounts or hiding old ones.
+      Remove one and verify every other account remains independently usable.
+- [ ] Password/session vault migration gate: run the envelope tests for wrong
+      passwords, exact Unicode/long passwords, owner/record/purpose swaps,
+      tampered metadata, expiry boundaries, and key rewrapping. These are
+      cryptographic primitive tests only. Before enabling the migration, also
+      exercise real login/2FA/passkeys, password change/reset, session
+      revocation, background actions, interrupted migration, and legacy reads
+      against the agreed recovery policy; failed unlock must never replace
+      the only key capable of decrypting saved credentials.
+- [ ] Multi-account OAuth: add two Google identities under the same service;
+      reconnect one without duplicating it or replacing the other. Connect
+      the same provider identity from another Thingtime user and verify the
+      two credentials remain independent. Legacy shared grants must request
+      reconnect and preserve the reconnecting owner's existing link ID.
+- [ ] Callback fencing: forged/expired/replayed state, another Thingtime
+      account/session, changed redirect env, and declined consent must fail
+      without exchanging/writing a grant twice or echoing provider errors.
+      A JSON form POST with `text/plain` must be rejected (CSRF regression).
+- [ ] Origin capability regression: both OAuth and manual credential forms
+      refuse servers without `expectedOwnerId` support before sending a grant
+      or credential. Sign out or switch account while capability negotiation
+      is pending; the abandoned form must not submit afterward.
+- [ ] Concurrent rotating refresh: one exchange at a time per saved grant;
+      reconnect/disconnect during refresh must win over the older response.
+      Token ciphertext must reject another owner/id or modified ciphertext.
+- [ ] Owner-scoped cache regression: switch Thingtime accounts and sign out
+      while account/feed/vault reads are pending. Never display or cache the
+      previous user's identities, feed posts, forms, or saved AI accounts.
+- [ ] Check the service cards at desktop and 390px widths: title hierarchy,
+      account-name wrapping, permission disclosures, inline forms and buttons
+      stay inside their cards. Popup blocking gives an actionable message;
+      returning focus refreshes the original tab without discarding old state.
+- [ ] Saved AI account mobile regression: add two OpenAI and two Claude
+      credentials through Thingtime Passwords-backed test fixtures. At 390px,
+      each account name gets the full row and its badge/actions sit below it;
+      desktop keeps the compact row. Open/cancel the Add account form, scroll
+      top to bottom, remove one account, log out, sign into a different user,
+      and sign back into the first user. Compare the visible three retained
+      accounts with the private API; reject foreign vault reads/stale-owner
+      writes. Use disposable accounts under enforced browser/backend isolation.
+- [ ] Google reuse API: exercise a permitted read, missing-scope denial,
+      wrong-provider operation, another owner's link, and arbitrary-URL input.
+      Result, error, logs, and client caches must not contain credentials.
+- [ ] Saved-result pagination and preservation: follow `data.nextPageToken`
+      for Drive, Gmail, Calendar and Contacts using the same connection and
+      operation, ending when the token is absent. Preserve long opaque cursors
+      containing query delimiters without changing the fixed URL. Reject
+      non-string cursors, pagination on a profile/document operation, wrong
+      owners and missing scopes before provider access. Verify large text,
+      more than 100 records/properties, deep objects and ordinary key/value
+      fields survive unchanged while credential fields/known tokens redact.
+      Refuse cross-origin redirects before fetching the next hop, release
+      abandoned response bodies and propagate cancellation. Both manifests
+      must advertise `api.connections-request` 1.1.1; distinguish mocked
+      provider coverage from real additional-scope consent and list acceptance.
+- [ ] Saved-response redaction regression: with synthetic grants, use tokens
+      matching a JSON keyword, number, delimiter, or escaped text and echo them
+      in string values and property names. Responses stay valid and preserve
+      typed scalars. Overlapping access/refresh tokens redact completely; a
+      token matching replacement text does not rewrite generated markers.
+      Known credential fields remain redacted, and pagination clients requiring
+      1.1.0 accept the 1.1.1 patch on both capability manifests.
+- [ ] Provider transport regression: an HTTP 200 with HTML, empty, or truncated
+      JSON must fail rather than report a successful empty result. Non-JSON
+      401/403 responses still request reconnect; valid empty JSON stays valid.
+      Never include the rejected response body in the error.
+- [ ] Add separate OpenAI API and Claude Code OAuth connections from their cards, reload,
+      and find the same entries in Secure Vault and Lopu's provider picker.
+      No duplicate credential store; cancelled forms erase typed secrets.
+      Subscription sign-in availability must remain explicit.
+- [ ] Provider credential replacement: a supplied null or non-string token must return an error without changing the account name,
+      endpoint, group, model, timestamps or encrypted credential. A missing or
+      empty token intentionally preserves the credential; a valid replacement
+      must decrypt exactly, including whitespace and Unicode. Verify using the
+      selected local test entry and fresh password confirmation, never logs.
+      Both manifests expose `api.lopu-vault` 1.4.0; save clients reject
+      older contracts and accept compatible patch/minor versions.
+
+- [ ] Saved credential sizes: save/reload/replace a synthetic credential over
+      768 KiB through local Thingtime Passwords-backed fixtures; reveal it with
+      fresh verification and compare the complete Unicode/whitespace value.
+      Names/keys over 5,000 characters, endpoints over 2,048 and model IDs over
+      200 must survive exactly. Confirm malformed-token requests make no writes.
+- [ ] At desktop and 390px mobile widths, scroll the account cards and Secure
+      Vault fully. Exercise long environment badges, unbroken entry names,
+      environment selectors and verification modals without horizontal overflow.
+      Modal headers and controls must remain above navigation and floating Lopu
+      controls; hit-test their visible edges after the opening animation.
+      Keep values masked in screenshots. Check independent account removal,
+      logout, second-owner denial and recovery after a fresh first-owner login.
+- [ ] Create and update a data Thing over 768 KiB, then compare an independent
+      authenticated read byte-for-byte. Both capability manifests must advertise
+      the new contracts; older selected origins must be refused before writes.
+      Physical host/database capacity is a separate constraint, not a product cap.
 
 ## Commander emoji paste recovery
 
@@ -11049,6 +11181,34 @@ Manual (signed in, after `POST /api/v1/admin/webpages/seed-demos`):
   delayed-reply revision protection and cancellation after an identity change.
   No visual Builder behavior is introduced by this increment.
 
+
+### Account vault encryption and recovery
+
+- Register on a disposable local stack; save two independently named provider
+  credentials. Normal list/account/profile responses must contain neither
+  tokens nor password/session/recovery wrappers.
+- Reveal one credential with fresh password verification, then reset that
+  account's password via its one-use reset link. Both saved credentials must
+  remain usable with the new password; the previous password, old session and
+  reset-link replay must fail. Delete one account and verify the other still
+  works. Log out and confirm the old session immediately fails.
+- Verify a legacy owner-private entry upgrades on read without changing its
+  value; a concurrent edit/reconnect/disconnect must win over a stale migration.
+  Corrupted user key material must fail without generating a replacement key.
+- Test passkey/OTP/account-switch sessions against existing credentials; each
+  live session gets its own grant. Revoked/expired/foreign/scoped sessions must
+  never fall back to server recovery. Background actions remain possible after
+  browser logout under their existing owner/capability authorization.
+- Passwords are exact UTF-8 input, limited to 4096 bytes before account creation
+  or reset-token consumption. A password that only matches bcrypt's first
+  72 bytes must not unlock an existing password wrapper.
+- Run `npm --prefix remix run test:connections`, `test:sensitive-reveal`,
+  `test:collections`; on a disposable loopback stack run
+  `node remix/scripts/verify-vault-recovery.mjs http://localhost:<web-port>`.
+- Real provider acceptance additionally requires callback → encrypted save →
+  authenticated provider API request for each connected account; mocked grants
+  and a success toast do not establish this. Keep provider approval gaps explicit.
+
 ## No-login draft preview and agent export
 
 - In a clean browser, open Builder's no-login draft link; paste the affirmation
@@ -11075,191 +11235,50 @@ Manual (signed in, after `POST /api/v1/admin/webpages/seed-demos`):
 
 ## Password manager and native AutoFill
 
-- [ ] Browser autofill modal and reconnect: open a website's current-password
-  verification modal, then open Thingtime's inline chooser. Ensure it remains
-  visible, in the active dialog's accessibility scope, with Tab wrapping inside;
-  Escape closes only the chooser and returns to its opener. Selecting an account
-  never submits the site form. Replace/reload the extension, then open its chip
-  in an existing site tab: show safe reload guidance and an explicit Reload
-  website control, preserving unsaved fields until the user chooses to reload.
-  Check 1440px and 390px, long metadata, top-to-bottom scrolling, normal and
-  stale-context states. `scripts/password-autofill-modal.browser.html` provides
-  a disposable runtime mock over the canonical content script; it does not
-  prove a real vault fill or production extension update.
-- [ ] Saved Website normalization: a bare `thingtime.com` entry is discovered
-  for HTTPS and verified through the same normalizer. Exact subdomain and port
-  still apply at fill authorization; wildcard/userinfo/non-HTTPS/malformed values
-  cannot authorize it. Test missing/old/breaking capabilities and refuse fill
-  until `api.passwords` 1.6.1 is available. Confirm revoked or replaced sessions
-  and changed entries still reject the operation; no saved record is migrated.
+### Split companion preparation/signing (2026-10-27)
 
-- [ ] Password editor rerenders: start a fresh login draft, type into Title and
-  Password one character at a time, focus and blur its fields, and refresh the
-  metadata list. Keep exactly one fields editor and one control per field; no
-  orphan/plain inputs, repeated rows or duplicate React key warnings. Switch
-  entries and confirm reveal/copy state does not cross entry identities. Run
-  the actual-manager `scripts/password-tools.browser.html` regression in addition
-  to the isolated fields fixture. Its keyboard/focus/Copy assertions cover the
-  real PasswordManager → Thingtime wrapper → ThingFields path.
-- [ ] Password copy: in an authorized synthetic entry, activate **Copy Password**
-  by mouse and keyboard while masked and shown. Verify the exact current draft
-  is written, the visibility state and edit/save state are unchanged, and only
-  secret-free status appears. Check multiple/custom password fields and empty
-  values. Deny clipboard access and test an unavailable Clipboard API: show a
-  safe error without the exception text or password, then retry successfully.
-  Mask/close/edit/switch entries while a write is pending: stale status must not
-  appear in the next draft. Passkey signing fields have no Copy control. Check
-  desktop and 390px top-to-bottom, long labels, failure wrapping and focus.
-  `scripts/password-copy.browser.html` exercises the actual shared fields
-  renderer with synthetic controlled drafts and exact-write/failure/fencing
-  regressions; it is not real vault or native-provider acceptance.
+Parent-verified source `00383d7` passed two canonical preparations and secure-
+timestamped signing runs with stable new requirements. Both new bundles satisfy
+the respective old requirements through `codesign -R`, despite different old/new
+text. The verified v2 standalone companion was backed up, installed and launched
+from `~/Applications/Thingtime Passwords.app`; strict host/provider checks pass.
+Its settings action opens the correct AutoFill panel, already enabled, and
+`pluginkit` selects the updated installed extension. This does not prove real
+credential fill, authenticated connection, passkey ceremony or the untouched
+main app's nested bridge.
 
-- [ ] Browser workspace: toolbar opens one resizable window; rapid repeated clicks
-  focus it and update the website target. Apply saved size near a screen edge and
-  confirm the full window remains on that display. Overview, Requests, Config and Help work
-  with mouse and arrow/Home/End keyboard navigation. Save default dimensions/text
-  size, close/reopen and verify persistence; apply saved dimensions to this window.
-  Test every tab at desktop, 375px, landscape, 32px text, dark/reduced-motion and
-  scroll to the bottom without horizontal overflow. Appearance changes must not
-  change opt-in/origin or cancel an approval. Closed/moved/navigated targets cannot
-  be inspected; overlapping A→B reads must never paint A status beneath B's label.
-  Run `node browser-extension/test/workspace-browser.mjs --playwright <module>`
-  with a task-owned synthetic profile; preserve the emitted screenshot/result evidence.
+- [ ] Run `node --test electron/scripts/password-provider-release.test.mjs`:
+  reject changed binaries/profiles/entitlements, foreign bundle/team/certificate,
+  expired/debug profiles, unresolved substitutions, symlinks/hardlinks/traversal,
+  extra authority/files and changed trusted tools. A wrong reviewed manifest
+  digest or unavailable valid identity must stop before any signing output.
+- [ ] In a fresh preparation directory, export the exact reviewed native Git
+  closure; retain canonical local-package references, production team/group
+  build settings, private sanitized environment and unchanged outer network
+  denial. Verify pre/post IPv4/IPv6 controls, source hashes, successful package
+  build, bounded owned-process cleanup and no compiled Info.plist rewrites.
+  Send SIGINT and SIGTERM to a harmless synthetic supervisor whose owned child
+  ignores TERM: require bounded TERM/KILL/reap, closed listeners/logs, a failure
+  result, and no leaked signal handlers; never use Xcode or signing in this test.
+- [ ] Review the manifest bytes/digest independently. Only the release signer may
+  timestamp-sign the fixed staged artifacts: extension signing/verification must
+  finish before host signing. Inject either extension failure and ensure no host
+  signing, success receipt, fallback identity, app launch or install occurs. Also
+  mutate the host during extension signing: its fresh pre-sign digest must refuse
+  before host codesign. Non-executable payload remains checked afterward; do not
+  claim normalized Mach-O equality or arbitrary same-account writer isolation.
+- [ ] Verify the final signed host/provider with the canonical verifier, including
+  secure timestamps, expected authority/team/group/profiles. Preserve any real
+  Keychain prompt; metadata discovery is not signing authorization evidence.
+  Record the old standalone bundle backup and designated requirement before a
+  separately authorized install. Leave an occupied main app/session untouched.
 
-- [ ] Browser approval return: after successful verification, close only the
-  owned approval tab and focus the exact requesting tab/window before response
-  delivery. The site's resulting success redirect must keep focus. Closed/moved
-  tabs and new pending navigation must not steal focus. Explicit approval-page
-  native fallback must restore the requester before the original native WebAuthn
-  call; explicit approval cancellation also returns there. Background timeout,
-  opt-out and navigation cancellation must not steal focus. Window focus failure
-  must not discard or retry a successful credential.
-  Never open a guessed callback URL or a new requester tab.
 
-- [ ] Empty native passkey requests: expand **Request details** and compare the
-  actual requested site, catalog total, exact site matches, valid credential-ID
-  count, site allowlist count (zero means unrestricted) and eligible count with
-  the independent request/catalog metadata. Cover empty catalogs, wrong RP,
-  malformed/empty IDs, a 43-character unpadded ID and restrictive allowlists.
-  Keep Cancel reachable and details scrollable in narrow/short provider windows.
-  Details must clear on retry/new request/cancellation and contain no credential
-  values, IDs, names, account/session data or logs. Counts are diagnostic evidence,
-  not proof of a successful registration or assertion.
 
-- [ ] Browser interception diagnostics: from an independently verified website
-  tab, open the Thingtime toolbar popup and refresh status. Check installed versus
-  current save/sign-in hooks, missing bridge/hook, unknown/disabled/enabled state,
-  conditional/unsupported fallback and explicit native selection. Replace a hook
-  in an isolated fixture: report replacement without restoring it. Navigate while
-  a reply is pending: discard it. Confirm diagnostic fields contain only booleans
-  and closed reasons, never request/options/credential/session data or routing IDs.
-  With the observed GitHub request shape, perform real provider routing separately;
-  a green diagnostic or unit fixture does not prove live interception.
+- [ ] Browser fixture `password-manager.browser.tsx` / `check-password-manager-browser.cjs`: exercise linked-pending, unknown legacy and synchronized replies through manager + passkey-guide notices. Pending/unknown must not display generic Connected or append the create-passkey next step; existing editable role=status feedback/retry remains intact. Real signed OS acceptance is separate.
+- [ ] Native index status: disabled/failing OS index retains the linked account but reports `linked-index-pending`, offers Connect retry, and never reports synchronized. Verify both macOS/iOS, then enable indexing and require an actual successful replacement before `index-synchronized`. Legacy/missing helper states stay unknown. No secret/identity/error payload appears in status.
+- [ ] Change account/origin or disconnect during a delayed index replacement. Reject the old result, finish stale-index cleanup before a new queued replacement, and verify current-account suggestions/fill only. Failed best-effort clearing must not claim synchronization; provider read authorization remains owner-bound.
 
-- [ ] Host display-name localization: the physical `Thingtime Passwords.app`
-  basename and raw host display name stay equal; bundled `en.lproj/InfoPlist.strings`
-  resolves display/short names to **Thingtime**. Check FileManager display name,
-  URL localized name and the native Save-in picker on the installed copy. Missing
-  or wrong localization must fail packaged verification. Keep IDs, executable,
-  entitlement/Keychain identities and physical bundle paths unchanged.
-
-- [ ] Native-first provider experience: confirm the installed host and active
-  extension both resolve their user-visible display/short names as **Thingtime**
-  with matching versions; browser manifest, action tooltip and popup use the same brand.
-  Keep bundle IDs, executable paths, Keychain group and designated requirements
-  stable. With competing browser passkey offers disabled, create a passkey on an
-  independent site and sign in from Chrome's native flow; confirm the catalog RP
-  and credential ID, including a passkey without password-URL fields. A password
-  entry for that URL alone must not invent a passkey. Check matching/missing site
-  UI and actual allowed-credential filtering. Verify the guide presents native
-  macOS first and optional browser interception accurately, preserves authored
-  saved blocks and remains usable in desktop/mobile expanded full-scroll states.
-
-- [ ] Automatic native linking: with a disposable HTTPS account and the OS
-  provider enabled, an unlinked device connects from its own signed-in session.
-  Disabled providers remain unlinked. Explicit Disconnect survives focus/restart
-  and prevents relinking until Connect; another account/origin or independent
-  companion link remains untouched. Local-runtime status explains the HTTPS
-  requirement without reading local credentials or clearing an existing link.
-  Change the saved connection while catalog verification is pending; the late
-  completion must not overwrite it. During canonical installation verify the
-  standalone companion and nested provider have identical source/build versions;
-  force a companion verification failure and confirm both previous apps return.
-
-- [ ] Native connection control: on Password manager and Passwords settings,
-  compare the single editable control with the helper's read-only saved owner/origin
-  linkage. Matching connection shows Disconnect; absent/different linkage shows
-  Connect. Locked/unreadable storage shows Retry, never disconnected. An older
-  bridge shows Update Thingtime. Confirm `passwordsVersion` 1.1.0 negotiation,
-  cookie rotation, native failure, account/origin changes, out-of-order responses,
-  focus refresh and refresh after connect/disconnect. Never interpret this status
-  as remote-service health or OS-provider enablement. Save/reload nested label,
-  button and status blocks independently; test desktop and narrow full-scroll.
-- [ ] Native registration entry: after selecting Thingtime in the OS picker,
-  begin device verification automatically once the provider view is ready; no
-  second Create button is required. Cancel, repeated presentation and a replacement
-  request must not start duplicate authentication/save work. Verify on the signed
-  installed active extension; synthetic view/crypto fixtures are separate evidence.
-- [ ] Native recovery: exercise each closed HTTP/session failure and verify the
-  provider shows its current step with safe recovery text. Cancel device
-  verification, expire/reconnect the session and interrupt a save/readback; retry
-  inside the same request must retain one key/credential/record/write identity.
-  Cancel or replace the request while work is held; no late result or queued click
-  may change a newer request. Change the connected session after a registration
-  begins: show Cancel/start again from the website and do not offer same-ceremony
-  retry. Diagnostics contain only closed phase/error codes.
-- [ ] Native catalog: retrieve multiple cursor pages beyond 10,000 entries;
-  preserve all results and reject repeated cursors without an infinite loop.
-  Run `swift test --package-path apple/Passwords` for injected transport/session
-  failures, readback and retry/request fencing without accessing user credentials.
-- [ ] Native provider presentation: run
-  `bash apple/PasswordProvider/tests/render-preview.sh` and inspect compact/wide
-  busy, long error and retry states. This fixture cannot prove device authentication or extension IPC.
-  On the final signed installed host/provider, confirm the OS picker and host say
-  **Thingtime**, existing Keychain access persists, and an independent relying
-  party creates then authenticates the saved passkey. Confirm the active extension
-  build rather than treating a newer nested helper or Connected label as proof.
-
-- [ ] Passkey readback normalization: reorder object properties in canonical
-  saved field projections without changing values; registration and assertion
-  readback must still accept the entry. Change a secret field value, credential
-  identity or revision between signing/save and readback; completion must fail.
-  Field array order remains meaningful; object property insertion order does not.
-- [ ] Browser provider (real data): use an isolated Chrome/Chromium profile,
-  disposable replica database and API-created test account. Confirm the selected
-  origin's `api.passwords` 1.4.0 and local DB identity before writes. Build/extract
-  the extension ZIP, load unpacked, explicitly enable it and select the test
-  Thingtime origin. Use no personal cookies or production credentials.
-- [ ] On an independent HTTPS relying party (loopback is permitted for local QA),
-  register and then authenticate an actual ES256 passkey through the extension.
-  Check website/RP/account labels, fresh Thingtime password verification, durable
-  exact-ID vault readback/reload, and server verification of registration and
-  assertion. A guide, saved reference or synthetic transport is not acceptance.
-- [ ] Browser sign-in with a remembered device and a vault spanning multiple
-  catalog pages: select a matching passkey from a later page and approve without
-  a password. After the click, verify one approval and two reads of that entry
-  with no second catalog scan. Replace the selected credential after discovery;
-  withhold the assertion even if the replacement is also allowed by the site.
-- [ ] Return a 429 with a long Retry-After or hold an approval response. Show a
-  recoverable error without hidden backoff and withhold any late assertion when
-  the website cancels or its request expires. While approval is held, click
-  Cancel and verify it aborts the fetch and emits one cancellation only. Bulk
-  transfers still back off.
-- [ ] Reject wrong passwords, foreign/public-suffix RPs and disallowed credential
-  IDs. Cancel, abort, navigate either tab, switch Thingtime account, expire the
-  request and interrupt the extension worker; no stale response or duplicate
-  credential may complete. An uncertain save retry keeps its write/credential
-  identity. Multiple tabs stay independent; unrelated tabs remain open. Exercise
-  the explicit alternate provider and unsupported-options native fallback.
-- [ ] Open Password manager from the drawer and `/settings/passwords` on the
-  dedicated page and popup. Test reload, Back, keyboard and 390px/desktop full
-  scroll; edit/save/reload representative nested labels and buttons separately.
-  The Security link must open Thingtime sign-in passkeys, not the website vault.
-  Setup must distinguish missing, disabled and connected extension/native states.
-- [ ] Record Chromium version, extension packaging/injection, real vault result,
-  relying-party verification and remaining limits separately. Firefox, Safari,
-  mobile browser and signed Apple provider acceptance require their own evidence;
-  do not infer them from Chromium success. Close only task-owned tabs/resources.
 
 - [ ] When adding optional password fields, run `pnpm --dir remix run test:schemas`
   as well as the password tests. Keep the builtin schema projection pin current;
@@ -11285,6 +11304,74 @@ Manual (signed in, after `POST /api/v1/admin/webpages/seed-demos`):
 - [ ] At desktop and 390px, scroll top to bottom, open generator/preset controls
   and passkey guide, inspect error/loading states, and edit nested text/control/
   icon blocks separately in Builder. Save/reload preserves both layout and behavior.
+
+- [ ] Edit imported structured address, SSH and nested array properties separately.
+  Save/reopen and export/reimport must preserve unknown siblings and original
+  scalar types. Unknown property names and values must stay out of saved layouts
+  and display scope, clear on blur/account changes, and respect masking. Reject
+  stale property bindings after JSON keys reorder; unsafe trees retain their raw
+  JSON without changing large/overflowing numeric literals. In Builder, edit a
+  nested caption and input independently, save/reload, then confirm edits still
+  reach the intended property. Check desktop/mobile scrolling and opened states.
+
+- [ ] In the normal Builder inspector/context menu, style and reorder a repeated
+  field caption, duplicate it, then delete only the duplicate. Save/reload and
+  confirm the original field's input, Copy and Save still target that field;
+  authored layouts contain no private values. At desktop/mobile sizes, scroll
+  the page and opened inspector, keeping focus visible and controls unobscured.
+  Close the inspector before targeting canvas content underneath it. The
+  synthetic `test:passwords-browser` harness covers this structural edit path;
+  real installed/deployed acceptance remains separate.
+
+- `npm --prefix remix run test:passwords` and the native `build:passwords`
+  preflight automatically verify native ES256 registration/assertion against the
+  independent WebAuthn server on macOS. The gate selects only the public fixture
+  test, requires UV and backed-up multi-device credentials, rejects a wrong RP,
+  and removes its private temporary fixture/build directory. Both subprocesses
+  run under a network-denying sandbox; SwiftPM's nested sandbox alone is disabled.
+  Missing Xcode, failed/skipped fixture output or verifier failure must fail the
+  macOS gate. Other operating systems report an explicit unsupported-platform
+  skip. Run `node --test remix/scripts/native-password-passkey.test.mjs` for
+  failure/cleanup and real verifier tampering regressions. This does not verify
+  AuthenticationServices, user presence, Keychain, live persistence or service login.
+
+- [ ] In both signed native hosts, confirm Thingtime is selectable under **Set Up
+  Codes In**, then open a disposable TOTP QR/link cold and warm. Normal sign-in
+  returns to Passwords, create/attach requires a choice, and only Save persists.
+- [ ] An existing draft survives a second incoming setup; pending native setup
+  is not replaced. Cancel and reopen work without restarting the editor. Check
+  independently editable setup heading, helper, account caption and each button
+  in Builder, then save/reload without storing a setup value in the layout.
+- [ ] Reject HOTP, migration, malformed/duplicate options and noncanonical Base32
+  padding/residual bits. Exercise wrong owner, iframe, wrong origin/port/path,
+  local/custom/unknown data planes, logout and destination/account changes.
+  Delay delivery across navigation and a same-document account switch; no raw
+  setup event reaches the new document or account, even without a UI listener.
+- [ ] A locked native destination retains input in memory and fails closed;
+  unlock/reactivate retries the same destination. A new companion uses normal
+  sign-in in a nonpersistent store and never imports provider credentials.
+  Verify cancellation/ten-minute expiry, no secret logs/URLs/clipboard/history,
+  no automatic save, and that stored layouts contain no private control values.
+- [ ] Scroll the incoming notice, entry list and opened editor top to bottom at
+  desktop and mobile widths. Long destination/account labels wrap; focus and
+  create/attach/cancel states remain usable with keyboard and touch.
+
+- [x] Native test-target compilation (2026-10-25): regenerate with XcodeGen and
+  run `build-for-testing` for the iOS Simulator, including password provider,
+  Watch and widget targets. Shared tests must not compile macOS-only `Process`
+  APIs on iOS. The live Git oracle remains exercised on macOS (4/4 ignore-rule
+  tests pass); its unsupported iOS case explicitly skips while fixture tests remain.
+- [x] PR1240 ignore-rule portability recheck (2026-10-27): restore the existing
+  macOS Git helper/body guards and explicit iOS skip; all three portable methods
+  remain byte-identical. The real macOS suite passed 4/4, including the live Git
+  oracle and shared tracked fixture, in a private snapshot with network denied.
+- [x] PR1240 full unsigned iOS `build-for-testing` (2026-10-27): declare the
+  test target's direct AppleFileSync package dependency so shared tests link
+  symbols unused by the host. A fresh snapshot-adapter build passed all seven
+  targets for arm64/x86_64 with the outer network denial intact; no simulator or
+  tests were launched. Generated-graph comparison permits only the added test
+  dependency/link. Canonical Xcode package integration, signing and installed
+  provider/device acceptance remain unverified.
 
 - [ ] Search regression: create a title match older than 50 nonmatching entries.
   Search must find it without Load more; case and literal regex punctuation work.
@@ -11330,13 +11417,32 @@ Manual (signed in, after `POST /api/v1/admin/webpages/seed-demos`):
 - [ ] Check a configured desktop endpoint against a signed native app. Ordinary
   unconfigured web servers must not forward passwords to production; desktop
   forwarding is restricted to its loopback UI and selected HTTPS endpoint.
+- [ ] Build both XcodeGen targets and the shared Swift tests. Verify signatures,
+  provisioning profiles, Keychain groups and AutoFill entitlements in the
+  installed app and embedded extension. Confirm Thingtime appears in OS settings.
+- [ ] With disposable credentials, connect AutoFill, fill an exact website login
+  and OTP, create a new passkey, sign out, then sign in with that saved passkey.
+  Test another account at the same site, cancel biometric prompts, wrong RP,
+  excluded/allowed credential IDs, offline/unavailable storage, revoked session,
+  account/endpoint switches and disconnect. Never complete registration before
+  encrypted storage acknowledgement. Record actual OS/device and service results.
 - [ ] Managed worktrees sharing a repository basename must have distinct PM2
   names/ports; starting this checkout must not remove another checkout's stack.
 
+- Password-provider package verification must reject missing AutoFill entitlements,
+  mismatched host/extension Keychain groups or teams, and expired profiles.
 - Vercel functions retain image binaries for their target CPU/OS and stay below
   the function size limit even when local dependencies include other platforms.
 
 - Password QR capture: close/hide the editor while the picker or video is pending. The scan cancels immediately; any later stream stops before pixels are read. Blank-frame errors and playback timeouts must also stop every track.
+
+- Native Password AutoFill: while connecting, focus the app to trigger background sync; the connection must finish. Switching accounts/logout cancels it, settles the request, and queues identity removal after any outstanding catalog update.
+- Native provider signing: build with a Developer ID Application identity and no manual profile overrides. The archive/export path must produce a timestamped Developer ID host and extension with matching AutoFill profiles and shared Keychain group. Reject a partial profile pair or a different signer; preserve the previous verified helper if export/verification fails. Development signing is intermediate evidence only, not distribution acceptance.
+- Native Keychain: session save/read/delete must use the data-protection store,
+  the same explicit access group and no synchronization. Missing or unexpanded
+  group configuration must fail closed. On a signed macOS build, connect in the
+  host, read from its extension, disconnect, and confirm the extension cannot
+  read the removed session; no legacy Keychain access prompt should appear.
 
 - Password vault routes reject request-scoped internal Action actors for every operation, even if the internal request carries an Authorization header. A full browser session is required directly; internal account authority cannot substitute for it.
 
@@ -13650,6 +13756,9 @@ separate from deterministic discovery/lease tests.
   Known failures before dispatch leave the composer editable. Use synthetic
   transport for sending unless the user authorizes specific real recipients.
 
+- Credential form clearance: at desktop and 390px widths, open/cancel an Add account form. The floating Lopu launcher must step aside while the form is present, input edges remain clickable, the navbar opener remains available, and cancellation restores the launcher without changing saved preferences.
+
+- OpenAI import manifest regression: the built server must advertise `api.admin-ci-credentials` 3.1.1 on both `/api/v1/capabilities` and `/.well-known/thingtime-capabilities.json`. Import clients reject older/missing/breaking contracts before mutation and accept compatible patches/minors.
 
 ### Claude public catalogue and workflow save regression — 2026-10-18
 
@@ -13681,6 +13790,7 @@ separate from deterministic discovery/lease tests.
 
 - OpenAI vault import: anonymous/non-admin and cross-origin requests must fail; missing server key must create nothing. Import from AI Providers, verify the redacted OpenAI entry named `OPENAI_THINGTIME_API_KEY`, reload, retry and confirm one unchanged entry. No secret may appear in browser responses. Existing chat and credential order must remain intact.
 
+- Password AutoFill desktop regression (2026-10-18): from a signed installed app, open Passwords via the sidebar and Commander search, connect AutoFill, and confirm real vault metadata loads. Exercise GET and POST private-service proxy routes through a real Nitro HTTP server; preserve query/body and reject cross-origin writes without cloning the server request as a native Request. A selected server older than api.passwords 1.2.0 must reject q search clearly before forwarding credentials/body; matching-major compatible patches must pass.
 ## Mac menu bar and reusable device scripts
 
 - Editable-block regression: expand a saved HTML-template Component into blocks; select the title, input, button, image and a nested repeated-card field separately. Change text/style, duplicate/reorder/delete a child, save and reload. Verify Action references and source refresh still work. Exact boolean props must preserve false; details/dialog are open in edit mode and respect their binding in view mode. Restricted editor hosts must hide disallowed block types and data sources.
@@ -14371,11 +14481,112 @@ separate from deterministic discovery/lease tests.
   link or source deploy hook remains. A repeated unchanged request must skip
   compilation. Keep production runtime charges distinct from build charges.
 
-### Local media maximum output size regression (2026-10-23)
 
-- Bind optional `output.maxOutputSize` and `output.maxOutputUnit` to separate editable fields. Blank keeps prior behavior; KB/MB use decimal units. Save/reload preserves both fields.
-- Run `test:web-platform`, `test:api-capabilities`, and `test:vercel-config`. Image codec checks compare actual Blob bytes to the target, exercise lossless PNG dimension reduction, alpha, animation frames/timing, malformed limits and impossible targets.
-- In isolated Chrome, encode MP4 and WebM with retained audio under a target. Independently probe the downloaded bytes, full duration and audio; compare actual bytes with the requested maximum. Retry a one-byte target and confirm no preview/download exists. Cancel, replace the source, change settings and clear; stale work must never publish.
-- Saved-page acceptance includes desktop/mobile Builder field editing, full-page scroll and the real deployed image/video action path. Unit/build success alone is not production acceptance.
+### Connections OAuth vault configuration (26 October 2026)
 
-- Observed 2026-10-23 isolated Chrome acceptance (OS-enforced loopback sandbox): WebP 51,050 ≤ 60 KB, PNG 20,962 ≤ 30 KB (both alpha retained), animated WebP 4,934 ≤ 6 KB (4 frames, 250 ms, loop 0), MP4 154,136 and WebM 165,697 ≤ 200 KB / 0.2 MB. Independent probes retained AAC/Opus audio and full 4.07/4.02 s duration. One-byte/negative limits exposed no download; blank, cancel, legacy controls and desktop/mobile checks passed. These are synthetic fixture results, not saved production-page acceptance.
+Automated: `npm --prefix remix run test:connections`, `test:api-capabilities`, `test:admin-integrations`, `test:mail`; after the canonical Vercel build, `npm --prefix remix run smoke:built-connections` checks both compiled manifests on macOS with all network access denied and synthetic bootstrap only.
+
+- Verify the selected origin's manifest advertises catalog/begin/callback/feed/Connections and saved-account requests 2.0.0. Create synthetic per-environment vault entries; confirm catalog/begin agree, invalid/missing/duplicate labels fail closed without secret-bearing errors, and preview/local requests cannot borrow production grants.
+- Begin with a valid session, rotate the client ID before callback, and verify no provider exchange. Restart and finish with the same client; verify replay and another session are refused. Same-client secret rotation should work using the current vault value.
+- Refresh a synthetic expiring grant with only access token/expiry returned: binding, scopes and refresh token survive. Race reconnect against both refresh lease acquisition and write completion; a different binding must never be returned. Old unbound grants require reconnect.
+- Live acceptance remains separate: on each intended origin compare provider account identity with the developer dashboard and verify two Google/Facebook accounts, callbacks and refresh using that environment's authorized session. Synthetic tests do not establish provider acceptance.
+
+- Password integration (2026-10-23): run the Electron provider race/error tests
+  on every host using their isolated synthetic-helper VM. Reject non-macOS
+  production connections. During a delayed private-password capability lookup,
+  switch the selected API and verify the original body/cookie is never sent to
+  either replacement authority. On iOS, a failed protected-Keychain clear must
+  report failure, preserve the old authority, and allow retry after unlock;
+  verify the picker continues to identify the actual active destination.
+
+- Password Copy regression (2026-10-26): copy a concealed field without revealing
+  it, and compare the clipboard result with the synthetic source value. TOTP Copy
+  must contain only the current code, never the setup seed/countdown. Check fixed,
+  non-secret rejection feedback and no Copy controls for passkey signing fields.
+  While work is pending, edit/switch/close the entry, change account/data plane,
+  or enter Builder; no late TOTP write or stale status may appear in the new
+  scope. A clipboard write already submitted cannot be revoked. Edit the Copy
+  label independently, save/reload, and verify no private value entered layouts
+  or Action history. The password unit suite passed 56 tests, zero skips, on
+  26 October. All 11 isolated Chromium acceptance groups passed at desktop/mobile
+  sizes; real clipboard, installed/native and production acceptance remain pending.
+
+- Password Builder regression: run `npm --prefix remix run test:passwords` inside
+  a loopback-only namespace, then the isolated password-manager browser fixture.
+  Edit nested title/field/reveal labels and repeated entry/file/history templates;
+  save and reload. Decrypted password, TOTP seed, source JSON, attachment key/nonce
+  and typed replacements must never occur in saved layouts or Action history.
+  Verify focused typing survives blur/focus with masking, required-title Enter
+  submission, delayed read/save cancellation on entering Builder, and hide/owner
+  changes. Native/QR fixture callbacks are synthetic, not OS/device acceptance.
+
+  Reproduce the synthetic browser checks with `npm --prefix remix run
+  test:passwords-browser`, supplying `TT_QA_IMAGE` and `TT_QA_SECCOMP` as for the
+  existing isolated credential runner. The generated QR fixture contains only
+  the public test seed `JBSWY3DPEHPK3PXP`. The runner uses a task-owned clean
+  Chromium profile, retains its sandbox, and proves network isolation before
+  testing. Real Apple provider/chooser acceptance remains separate.
+
+- QR image capacity regression (2026-10-26): upload a valid PNG larger than
+  12 MiB with more than 20 megapixels and a small off-centre synthetic TOTP code.
+  The image must decode without a file/pixel rejection; overlapping scans must
+  reach original resolution while keeping each working canvas bounded. Close
+  the editor during scanning and during a pending bitmap creation: release late
+  bitmaps, clear pixels, preserve the existing draft and stop a captured screen
+  stream before decoding its immutable frame. Repeat the real OS chooser check
+  separately; a synthetic stream is not permission/picker acceptance.
+  Queue cancellation between an immediately resolved resource and the caller's
+  continuation: upload/screen bitmaps must close exactly once, and immediate or
+  late chooser streams must stop exactly once. A video-construction failure
+  after acquiring a stream must also stop sharing.
+
+
+### Main OAuth/password integration regressions (27 October 2026)
+
+- Run `test:connections-browser` and `test:passwords-browser` with the documented
+  isolated runtime image and Chromium seccomp profile. Retain the network boundary
+  report. In Builder, select the authored provider-field template from its document,
+  since template editing intentionally removes live provider fieldset instances.
+- At desktop/mobile widths, generate into the selected masked password field,
+  save a chosen icon and verify the list image against the fixture source, and
+  open/close the passkey guide without replacing the credential draft. Decode or
+  authorization failures must keep the generic list icon; changing owner aborts
+  pending icon loads and revokes their object URLs.
+- Load an older saved password layout, enter Builder, edit and discard: required
+  private-property and list-icon migrations remain active while authored labels
+  and order are preserved. No decrypted input enters saved layouts.
+
+
+### Standalone AutoFill recovery and provider-size regressions (28 October 2026)
+
+- In the signed installed Thingtime Passwords companion, select the intended
+  origin, sign in, choose **Connect Password AutoFill**, and verify the account
+  and synchronized catalog. Cancel/navigation/logout/origin changes during a
+  pending connection must prevent stale credentials from being saved.
+- Separately exercise missing session, expired authentication, unconfigured API,
+  and locked/denied Keychain failures. Preserve existing entries and offer a
+  useful retry; never treat a linked session alone as system-provider acceptance.
+- Keep an independent companion connection active while Electron synchronizes,
+  changes account and disconnects. Its origin/account/link must remain intact;
+  only the companion's explicit Disconnect removes its own link.
+- In one OS passkey-registration ceremony, inject an uncertain save and an index
+  failure, then retry. Assert the same credential ID, immutable payload and write
+  ID, exact readback, one stored key, and scope fencing on owner/origin change.
+  Complete a real relying-party assertion using the signed installed provider.
+- Run the focused Connections outbound-target, requestRoute and accountLibrary
+  suites. Complete saved-operation JSON larger than 25 MB and an HTTP pagination
+  body larger than 4 KiB must survive intact. Keep opaque tokens on fixed provider
+  endpoints, preserve same-origin credentials, refuse cross-origin redirects,
+  propagate cancellation and refuse unauthorized/service/rate-limited callers.
+  Public capability manifests must report api.connections-request 2.0.1; compatible
+  major-2 client requirements remain valid. Fixtures do not prove real Google
+  consent or provider data access.
+
+- Release gate: rebuilding/installing only the standalone companion is insufficient.
+  The signed Electron app resolves its bundled `Helpers/Thingtime Passwords.app`
+  executable. Rebuild and reinstall the full affected Electron bundle with the new
+  helper after canonical verification and a safe quit, preserving the working
+  production app until replacement is verified. Exercise synthetic independent-link
+  ownership through that exact installed nested helper: automatic disconnect and
+  mismatched synchronization must preserve the companion link. An older nested
+  helper can erase it despite an updated standalone companion.
