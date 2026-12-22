@@ -18974,6 +18974,11 @@ and do not prove cross-device sync.
     and clears the hold once the outcome is no longer `needs-repair`.
   - A held lease still reports `busy`.
 
+## Uploaded file audience
+
+- In Things on mobile and desktop, upload a disposable MP4. Share with Anyone with the link, open the copied link signed out and play the video. Repeat with Public. Set Private, then verify fresh signed-out requests for the file and media fail. Replace the shared file through sync and check that the replacement starts private.
+- Run `node scripts/test-cloud-inventory-pages.mjs --empty-files` from remix for real handler, replica and storage checks, including previous-version denial.
+
 ### Post attachment audience
 Attach the same private Builder app to two public posts from its owner. Check
 the direct Thing and both post embeds anonymously. Make one post private and

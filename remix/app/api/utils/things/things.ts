@@ -5896,6 +5896,9 @@ export type UpdateThingInput = {
 // existing crystal; with replaceCrystal (PUT) the crystal is taken whole. Both
 // re-validate against the thing's schemas. v1 posts are upgraded to v2 shape
 // on write (their embedded comments/reactions residue stays until migration).
+// Only bulk share constructs this patch. Never accept a file crystal through PATCH/PUT.
+const fileAudiencePatch = Symbol('fileAudiencePatch');
+
 export const updateThing = async (
   viewerInput: string | Viewer,
   shareId: unknown,
@@ -5981,7 +5984,10 @@ export const updateThing = async (
   if (!thingtime) return fail(400, 'Updates may add builder-thing but cannot change content schemas');
   // system kinds mutate only through their dedicated utils (profile update,
   // themes, algorithms) — never the generic PATCH/PUT surface
-  if (isProtectedThingtime(thingtime)) {
+  const fileShare = fileAudiencePatch in input && ownsPlacement && !app && !viewer.pat &&
+    !isCustomMongoEndpointActive() && thingtime.length === 1 && thingtime[0] === 'file' &&
+    !doc.targetId && crystalOf(doc).trashed === false && !crystalOf(doc).symbolicLink;
+  if (isProtectedThingtime(thingtime) && !fileShare) {
     return fail(403, `${thingtime.join('+')} things are managed by their own endpoints`);
   }
   const patch = input.crystal && typeof input.crystal === 'object' && !Array.isArray(input.crystal) ? (input.crystal as Record<string, unknown>) : {};
@@ -6000,7 +6006,7 @@ export const updateThing = async (
 	// the sanitizer would reject every edit of it with "Say something first".
 	const postAttachments =
 		thingtime.includes('post') && !isCustomMongoEndpointActive() ? await boundAttachmentPresence(doc.ownerId, doc.shareId, storageCloudWrite?.attachmentIds) : undefined;
-  const validated = validateThingtimeCrystal(thingtime, nextCrystal, { postAttachments });
+  const validated = fileShare ? { thingtime, crystal: crystalOf(doc) } : validateThingtimeCrystal(thingtime, nextCrystal, { postAttachments });
   if (isFail(validated)) return validated;
 	// A collaborator's save counts against the owner, like its storage.
 	const overLimit = await definitionOverLimit(doc.ownerId, validated.thingtime, validated.crystal, input.extended);
@@ -6598,7 +6604,7 @@ export const bulkThings = async (
     if (isFail(parsed)) return parsed;
     if (!parsed) return fail(400, 'share needs an acl (or a legacy visibility circle)');
   }
-  const sharePatch = { acl: input.acl, visibility: input.visibility } as UpdateThingInput;
+  const sharePatch = { [fileAudiencePatch]: true, acl: input.acl, visibility: input.visibility } as UpdateThingInput;
 
   // copy one doc through the real create path (validation, acl defaults,
   // provenance re-checks, storage accounting all apply). `nameHint` adds the
