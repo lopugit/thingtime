@@ -357,13 +357,16 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 ## [Unreleased]
 
 - 2026-12-22: **A stuck iOS shell is no longer a blank white screen.** The
-  native web view reports a failed navigation and a web process that was
-  killed, reloads that process once, then offers Try again. A destination
-  other than thingtime.com can also open Thingtime.com without the drawer
-  immediately sending it back. The boot script does the same for a page that
-  stays blank for 25 seconds, including the empty hydrate surface the router
-  paints while root data is still in flight. Painted content is left alone.
-  **Grok (AI)**
+  native web view covers a destination that never opened with Try again, which
+  retries the address that failed. A failed link leaves the open page as it
+  was. A killed web process reloads the page it was showing once; it earns
+  another reload only after staying up for a minute. A destination other than
+  thingtime.com can also switch to Thingtime.com, which selects it in the
+  drawer and detaches the old destination's widgets, uploads and location. The
+  boot script covers a page that is still empty after 25 seconds, including
+  the router's blank hydrate surface, and uncovers it if the page then paints.
+  Any other content is left alone.
+  **Grok (AI)**, **Claude (AI)**
 
 - 2026-12-22: **Comments can be edited, and they use the full editor by
   default.** Comment actions (⋯) → Edit opens the full editor on your own

@@ -14,6 +14,9 @@ struct WebView: UIViewRepresentable {
     @Binding var widgetPath: String?
     @Binding var authenticatorSetup: AuthenticatorSetupDelivery?
     @Binding var lidarRequest: UUID?
+    /// Selects Thingtime.com as the destination, so leaving a failed one runs
+    /// the same teardown as picking it in the drawer.
+    var openProduction: () -> Void = {}
 
     func makeCoordinator() -> Coordinator {
         Coordinator()
@@ -58,19 +61,14 @@ struct WebView: UIViewRepresentable {
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.applyThingtimeScrollInsets(forceSafeAreaUpdate: true)
         context.coordinator.loadedRootURL = url
+        context.coordinator.openProduction = openProduction
         webView.load(URLRequest(url: url))
         return webView
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {
         let rootChanged = context.coordinator.loadedRootURL != url
-        // A failed preview stays on thingtime.com until the drawer picks a
-        // different destination. Reloading the failed URL here would wipe that.
-        if rootChanged, widgetPath == nil, lidarRequest == nil, authenticatorSetup == nil,
-           context.coordinator.suppressReloadOf == url {
-            return
-        }
-        if rootChanged { context.coordinator.suppressReloadOf = nil }
+        context.coordinator.openProduction = openProduction
         if rootChanged { context.coordinator.authenticatorSetup.cancel() }
         // Consume a pending widget request even when it cannot resolve, so a stale
         // value cannot suppress the teardown for a later destination change.
@@ -98,6 +96,7 @@ struct WebView: UIViewRepresentable {
         // and detaches its queued uploads, even when a widget tap is delivered in
         // the same update. Widget navigation alone stays within the same origin.
         if rootChanged {
+            context.coordinator.showsPage = false
             context.coordinator.pendingNativeScanOrigin = nil
             MobileDeviceDiagnostics.shared.suspendAuthorization()
             NativeDeferredUpload.shared.disarm()
@@ -123,8 +122,14 @@ struct WebView: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
         weak var webView: WKWebView?
         var loadedRootURL: URL?
-        var suppressReloadOf: URL?
-        private var processReloads = 0
+        var openProduction: () -> Void = {}
+        /// The web view shows a page from the selected destination, so a failed
+        /// navigation leaves something usable (and maybe unsaved) on screen.
+        var showsPage = false
+        private var failedURL: URL?
+        private var reloadedProcess = false
+        private var pageFinishedAt: Date?
+        var now: () -> Date = { Date() }
         private var failureOverlay: UIView?
         var shareComposer: ShareComposerBridge?
         func configureShareComposer(configuration: WKWebViewConfiguration, origin: URL) {
@@ -240,25 +245,38 @@ struct WebView: UIViewRepresentable {
             ]
             capabilities["filePhotoContinuationVersion"] = MobileFolderBridge.photoContinuationVersion
             sendToWeb(type: "native-ready", payload: capabilities)
-            processReloads = 0
+            pageFinishedAt = pageFinishedAt ?? now()
             hideLoadFailure()
+        }
+
+        func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+            showsPage = true
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
             let ns = error as NSError
             if ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled { return }
+            showsPage = false
+            failedURL = ns.userInfo[NSURLErrorFailingURLErrorKey] as? URL
             showLoadFailure(on: webView, message: "Thingtime didn't open. Check your connection and try again.")
         }
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            // The page the person was on is still there; do not cover it.
+            if showsPage { return }
             self.webView(webView, didFail: navigation, withError: error)
         }
 
         // A jetsam-killed web process otherwise stays white. One reload, then a
-        // visible way back. The share composer already does this.
+        // visible way back. Only a page that then stayed up for a minute earns
+        // another reload, so one that dies after loading cannot loop.
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-            if processReloads < 1, let target = loadedRootURL ?? webView.url {
-                processReloads += 1
+            let stayedUp = pageFinishedAt.map { now().timeIntervalSince($0) >= 60 } ?? false
+            showsPage = false
+            pageFinishedAt = nil
+            failedURL = webView.url
+            if !reloadedProcess || stayedUp, let target = failedURL ?? loadedRootURL {
+                reloadedProcess = true
                 hideLoadFailure()
                 webView.load(URLRequest(url: target))
                 return
@@ -330,16 +348,12 @@ struct WebView: UIViewRepresentable {
         @objc private func retryFailedLoad() {
             guard let webView else { return }
             hideLoadFailure()
-            guard let target = loadedRootURL ?? webView.url else { return }
+            guard let target = failedURL ?? loadedRootURL else { return }
             webView.load(URLRequest(url: target))
         }
 
         @objc private func openProductionHome() {
-            guard let webView, let home = URL(string: "https://thingtime.com") else { return }
-            suppressReloadOf = loadedRootURL
-            loadedRootURL = home
-            hideLoadFailure()
-            webView.load(URLRequest(url: home))
+            openProduction()
         }
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
