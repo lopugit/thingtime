@@ -1,8 +1,9 @@
-import { startNotificationHistorySync } from '../local-workspace/notifications.client';
-import { WorkspaceApiIdentity } from '../local-workspace/apiIdentity';
-import { useOfflineWorkspace } from './useWorkspaceUser';
-import { accountApi, startAccountWorkspaceSync } from '../local-workspace/accountApi.client';
-import { anonymousApi } from '../local-workspace/api.client';
+import { requireMediaSizeWriteCapability } from '~/webPlatform/mediaSizeRequirements';
+import { hasLiveSourceBinding } from '~/schemas/liveSources';
+import { FILE_SYNC_REQUIREMENTS } from '~/fileSync/configuration';
+import { parseCloudFile, parseCloudFileCommit, type CloudFileCommit } from '~/fileSync/cloudFile';
+import type { TimelineScope } from '~/timeline/contract';
+import { useCharacterScope, CHARACTER_HEADER } from '~/components/Characters/CharacterScope';
 import type { VersionRequest } from '../timeline/publishedVersion';
 import type { BranchCheckoutRequest } from '../timeline/branchCheckout';
 import { timelineRequestScope, type TimelineStorage } from '../timeline/storageScope';
@@ -1297,6 +1298,7 @@ export function useApi() {
       }, []),
       update: useCallback(
         async (args, options?: ThingRequestOptions) => {
+          await requireMediaSizeWriteCapability(args?.crystal, 'update', requireThingtimeCapability);
           const expectedDataPlane = options?.expectedDataPlane === undefined ? planeRef.current : options.expectedDataPlane;
           const expectedActor = options?.expectedActor ?? args?.expectedActor;
           const storageOwner = expectedActor ?? actionActor.current, generation = rootIdentity.read().generation;
@@ -1422,18 +1424,7 @@ export function useApi() {
       ),
       upsert: useCallback(
         async (args) => {
-          if (sharedContentWrite(args)) { await requireSharedContentCapability('api.things'); await requireSharedContentCapability('api.things-update'); }
-          if (usesExpandedWebpageAuthoring(args?.crystal?.blocks))
-            await requireThingtimeCapability('api.things', EXPANDED_WEBPAGE_AUTHORING_REQUIREMENTS['api.things']);
-          if (usesSourceInputReferences(args?.crystal)) await requireThingtimeCapability('api.things', SOURCE_INPUT_REFERENCE_REQUIREMENTS['api.things']);
-          const activationMinimum = usesPassiveSource(args?.crystal) ? PASSIVE_SOURCE_REQUIREMENTS['api.things']
-            : actionActivationWriteMinimum(args?.crystal, 'api.things');
-          if (activationMinimum) await requireThingtimeCapability('api.things', activationMinimum);
-          if (usesMapPointsSource(args?.crystal)) await requireThingtimeCapability('api.things', MAP_POINTS_SOURCE_REQUIREMENTS['api.things']);
-          if (usesPageCollections(args?.crystal)) await requireThingtimeCapability('api.things', PAGE_COLLECTION_REQUIREMENTS['api.things']);
-          if (args?.thingtime?.includes('reaction')) await requireThingtimeCapability('api.things', '1.46.2');
-          if (isBuilderThing(args)) await requireThingtimeCapability('api.things', '1.46.0');
-          if (hasRenderComponent(args?.crystal)) await requireThingtimeCapability('api.things', THING_PRESENTATION_REQUIREMENTS['api.things']);
+          await requireMediaSizeWriteCapability(args?.crystal, 'upsert', requireThingtimeCapability);
           return asyncFetcher.submit(
             {
               id: args?.id,
@@ -1453,6 +1444,7 @@ export function useApi() {
       reactionsRecent: useCallback(async () => getJson('/api/v1/things/reactions-recent'), []),
       create: useCallback(
         async (args, options?: ThingRequestOptions) => {
+          await requireMediaSizeWriteCapability(args?.crystal, 'create', requireThingtimeCapability);
           const expectedDataPlane = options?.expectedDataPlane === undefined ? planeRef.current : options.expectedDataPlane;
           const expectedActor = options?.expectedActor ?? args?.expectedActor;
           if (sharedContentWrite(args)) await requireSharedContentCapability('api.things', options);
