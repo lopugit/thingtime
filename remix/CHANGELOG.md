@@ -383,6 +383,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   only when its live position is near the viewport, never on
   `isIntersecting` alone.
   [PR #1747 notes](../PRs/1747-claude-sentinel-docs--record-the-shared-infinite-scroll-sentinel-check-in-the-docs.md) **Claude (AI)**
+- 2026-12-22: The Components page uses the shared infinite-scroll check
+  (`hooks/useLoadMoreSentinel.ts`) instead of its own copy, and the sentinel
+  and **Load more** firing together fetch the next page once (new shared
+  `claimNextPage`). 0 of 40 loads fetch page two on open.
+  [PR #1748 notes](../PRs/1748-claude-components-shared-sentinel--use-the-shared-sentinel-check-on-the-components-page-and-fetch-each-page-once.md) **Claude (AI)**
 - 2026-12-18: **A fresh deep-link load stays on its section.** Opening a link
   such as `/settings#lopu-credits` in a tab that had shown another page
   scrolled to the section and then jumped back to the top a second later,

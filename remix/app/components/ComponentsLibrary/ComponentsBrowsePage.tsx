@@ -33,6 +33,7 @@ import { ThingAudienceControl } from '~/components/Sharing/ThingAudienceControl'
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
+import { LOAD_MORE_MARGIN_PX, claimNextPage, sentinelShouldLoadMore } from '~/hooks/useLoadMoreSentinel';
 import { getThingtimeSchema } from '~/schemas/registry';
 import type { SchemaThingField } from '~/schemas/registry';
 import { describeSchemaField } from '~/schemas/tools';
@@ -50,8 +51,6 @@ import {
   deepLinkKeyFor,
   entryToCardSource,
   isAttributionTag,
-  LOAD_MORE_MARGIN_PX,
-  shouldLoadMore,
   type BrowseComponentEntry,
   type BrowseComponentsResponse,
   type ComponentCardSource,
@@ -1041,9 +1040,8 @@ export const ComponentsBrowsePage = () => {
 
   const loadMoreRef = React.useRef<() => void>(() => {});
   loadMoreRef.current = () => {
-    if (stateRef.current.nextCursor && !stateRef.current.loading) {
-      runBrowse({ cursor: stateRef.current.nextCursor });
-    }
+    const cursor = claimNextPage(stateRef.current);
+    if (cursor) runBrowse({ cursor });
   };
   // The sentinel is state, not a ref: in Builder Thingtime it moves from the
   // native fallback into the Builder page, and the observer follows it.
@@ -1052,7 +1050,7 @@ export const ComponentsBrowsePage = () => {
     if (!sentinel || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
       (observed) => {
-        if (shouldLoadMore(observed, sentinel.getBoundingClientRect().top, window.innerHeight)) loadMoreRef.current();
+        if (sentinelShouldLoadMore(observed, sentinel)) loadMoreRef.current();
       },
       { rootMargin: `${LOAD_MORE_MARGIN_PX}px 0px` }
     );
