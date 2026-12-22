@@ -121,9 +121,12 @@ self.onmessage = async (event: MessageEvent) => {
 				videoBitrate: budget.videoBitrate,
 				audioBitrate: budget.audioBitrate,
 				note:
-					blob.size < file.size
+					(budget.width !== dimensions.width || budget.height !== dimensions.height || budget.videoBitrate < settings.videoBitrate
+						? `Reduced to ${budget.width} × ${budget.height} pixels at ${budget.videoBitrate.toLocaleString()} bits per second to fit the maximum size. `
+						: '') +
+					(blob.size < file.size
 						? 'Output is smaller than the selected source.'
-						: 'Output is not smaller; reduce bitrate or dimensions. The original file is unchanged.'
+						: 'Output is not smaller; reduce bitrate or dimensions. The original file is unchanged.')
 			}
 		});
 	} catch (error) {

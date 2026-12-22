@@ -373,6 +373,8 @@ test('actual encoded image bytes meet targets, including lossless dimension redu
 	const fitted = await compressImage(source, { ...settings, maxWidth: 32, maxHeight: 24, imageFormat: 'png', maxOutputBytes: target }, assets);
 	assert.ok(fitted.blob.size <= target);
 	assert.ok(fitted.receipt.width < full.receipt.width);
+	assert.match(fitted.receipt.note, new RegExp(`Reduced to ${fitted.receipt.width} × ${fitted.receipt.height} pixels`));
+	assert.doesNotMatch(full.receipt.note, /Reduced to/);
 	assert.equal(fitted.receipt.hasAlpha, true);
 	assert.equal(fitted.receipt.frameCount, 1);
 	const animated = await compressImage(

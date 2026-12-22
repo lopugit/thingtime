@@ -187,7 +187,8 @@ export async function compressImage(file: Blob, settings: ImageSettings, wasm: I
 			throw new Error('Animation requires WebP or GIF output; choose one to preserve every frame');
 		if (animated) images.coalesce();
 		for (const image of images) image.autoOrient();
-		let size = imageDimensions(images[0].width, images[0].height, settings);
+		const requestedSize = imageDimensions(images[0].width, images[0].height, settings);
+		let size = requestedSize;
 		const inputHasAlpha = images.some((image) => !image.isOpaque);
 		if (inputHasAlpha && format === 'jpeg' && background === 'none')
 			throw new Error('JPEG cannot preserve transparency; choose WebP/PNG/AVIF or an explicit background');
@@ -277,6 +278,10 @@ export async function compressImage(file: Blob, settings: ImageSettings, wasm: I
 					note: `${svg ? 'Static SVG rasterized; vector editability is not retained. ' : ''}${
 						animated ? 'Animation frames and timing retained. ' : ''
 					}${format === 'jpeg' && inputHasAlpha ? 'Transparency flattened onto the selected background. ' : ''}${
+						size !== requestedSize || currentQuality !== quality
+							? `Reduced to ${size.width} × ${size.height} pixels at quality ${currentQuality} to fit the maximum size. `
+							: ''
+					}${
 						smaller
 							? 'Output is smaller than the selected source.'
 							: 'Output is not smaller; reduce quality or dimensions. The original file is unchanged.'
