@@ -16059,6 +16059,47 @@ separate from deterministic discovery/lease tests.
       jumps back to the top once, about 5 seconds after a page loads,
       because the app layout's `ScrollRestoration` runs again. Main's
       schemas page does the same, so it is not caused by the schemas page.
+- [x] 2026-12-22: Builder schemas page, each card is a row template. Local
+      stack, fresh test identities registered through the API; one community
+      schema with 10 fields and a fork origin, 19 more, two reactions and a
+      library save added through the API beside the platform schemas (147
+      cards). Captured at 1280 and 360 px, Thingtime and Midnight, signed out
+      and in: Feed, Grid, Columns, Mine, Library, a search, "+2 more" open,
+      a hovered card and the emoji picker open (22 states; the Builder
+      captures wait until every row is drawn):
+      - Native interface, the old card against the refactor: 0 differing
+        boxes and 0 pixels on 21 states. In the picker state the emoji
+        picker differs (its fade and the order of recent emojis).
+      - Builder interface, the whole native card in its slot against the row
+        template: 0 differing boxes, texts or colours and 0 pixels on all 22.
+      No sideways scroll, no page errors. Behaviour (12 of 12 in Builder, 11
+      of 11 native): a reaction pill toggles; **+ react** opens the picker,
+      an emoji adds a pill and the pill removes it; **Add to library** turns
+      into **In my library** and back; "+2 more" and an open picker survive
+      switching the interface; **Fork** opens the Schema builder with a copy;
+      **Create a thing** opens its dialog; the title, the card's top part and
+      **Search things** navigate; cmd-click on the title opens a new tab;
+      **Docs** opens the schema's anchor.
+- [x] 2026-12-22: Builder schemas page, one card's change re-renders no other
+      card's native parts: with 147 cards on the page, toggling a reaction,
+      "+2 more" and opening the picker give 0 renders in the other 146
+      cards, in Builder and in native.
+- [x] 2026-12-22: Builder schema card rows in the real Builder: Settings →
+      Appearance → **Customise schemas in Builder** on a fresh test account.
+      **Expand into editable blocks** gives 202 blocks. The card title block
+      was given `color: rgb(255, 0, 128)`; the field-name block was selected
+      on its own (its own text, an empty CSS box). Save sent PATCH 200. After
+      a fresh load of the Builder the title kept its CSS, and `/schemas` drew
+      147 pink titles; the 12 behaviour checks passed on that page. **Reset
+      to default** restored it.
+- [x] 2026-12-22: A schemas page saved in the Builder before the row template
+      still draws 147 whole native cards in its `schemas-card` slots, and
+      "+2 more" opens in them.
+- [ ] Builder schema card rows, not yet checked: a temporary account's author
+      detail; a production build (in the dev build all 147 rows are drawn
+      after 9 to 12 seconds, 6 to 7 with the whole-card slot, because the
+      template draws long lists in steps); the desktop app (keeps the native
+      page).
 - [x] 2026-12-19: Builder Components page (`/components`). Local isolated
       stack, a fresh test identity registered through the API, four
       components seeded through `POST /api/v1/things` (Ant Design, MUI,
