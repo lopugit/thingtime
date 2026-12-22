@@ -2053,6 +2053,19 @@ persisted; every check is client-side.
   recovery. Thirty seconds of stable successful app rendering clears the guard.
   With session storage blocked, automatic reload stays off and Try again/Reload
   page still work.
+- [ ] Remove a screen's code chunk after a deploy (or hide it on a local
+  server) and open that screen: after the one guarded reload the error screen
+  reads "A newer version of Thingtime is available" with a single Reload
+  button, and none of the session copy, Try again or desktop-connection help.
+  Any other root failure still shows "We couldn’t load your session".
+- [x] 2026-12-19: Built output on a local server with the `/branding_old`
+  chunk hidden, headless Chromium: a direct load at 1280 and 360 px and a
+  stale tab navigating client-side all end on "A newer version of Thingtime
+  is available" with one Reload button, no horizontal overflow; 3 loads, then
+  none (the session back-off is unchanged). `RootRecovery.test.tsx` renders
+  the three browsers' chunk-error messages and a session error.
+  With the chunk restored, clicking Reload loads `/branding_old` once and
+  draws it; the message does not return.
 
 - [ ] Keep an unsaved draft and an expanded panel open, fail both background
   `/api/root-data` reads, and return to the tab: the same page and component

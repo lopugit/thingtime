@@ -145,7 +145,7 @@
     "verify:messenger-storage": "node --import tsx scripts/verify-messenger-storage.ts",
     "test:pat-scopes": "node --import tsx --test app/api/utils/auth/patScopes.test.ts app/api/utils/auth/permissions.test.ts",
     "test:agent-requests": "node --import tsx --test app/api/utils/http/getLayer.test.ts app/api/utils/agents/tokenRequestCore.test.ts app/components/AgentRequests/agentRequestView.test.ts app/api/utils/things/tokenReadFence.test.ts",
-    "test:preview-build": "node --import tsx --test app/utils/previewBuildFreshness.test.ts app/utils/staleChunkRecovery.test.ts && node --test scripts/bootRecovery*.test.mjs",
+    "test:preview-build": "node --import tsx --test app/utils/previewBuildFreshness.test.ts app/utils/staleChunkRecovery.test.ts app/components/Layout/RootRecovery.test.tsx && node --test scripts/bootRecovery*.test.mjs",
     "test:sensitive-reveal": "node --import tsx --test app/api/utils/auth/passwordConfirmation.test.ts app/api/utils/things/sensitiveReveal.test.ts app/routes/api/v1/things/reveal/reveal.test.ts app/routes/api/v1/vault/reveal/reveal.test.ts",
     "test:quota": "node --import tsx --test app/api/utils/things/quotaCore.test.ts",
     "test:large-pages:browser": "node scripts/test-large-pages-ui.mjs",
