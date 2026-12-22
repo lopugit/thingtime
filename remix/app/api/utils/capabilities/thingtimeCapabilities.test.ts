@@ -728,9 +728,9 @@ test('both manifests publish credential import and each transport and approval o
 
 test('exact geocoding and batch suggestions publish the additive Maps contract', () => {
   const required = '1.1.0';
-  assert.equal(createApiCapabilitiesManifest().features['api.maps'], '1.2.0');
-  assert.equal(thingtimeCapabilityManifest('https://maps.test').features['api.maps'].version, '1.2.0');
-  for (const version of ['1.1.0', '1.1.1', '1.2.0']) assert.equal(capabilitySatisfies(version, required), true);
+  assert.equal(createApiCapabilitiesManifest().features['api.maps'], '1.3.0');
+  assert.equal(thingtimeCapabilityManifest('https://maps.test').features['api.maps'].version, '1.3.0');
+  for (const version of ['1.1.0', '1.1.1', '1.2.0', '1.3.0']) assert.equal(capabilitySatisfies(version, required), true);
   for (const version of [undefined, '1.0.0', '2.0.0']) assert.equal(capabilitySatisfies(version, required), false);
 });
 
@@ -996,7 +996,7 @@ test('agent token request endpoints publish independent contracts', () => {
     ['api.user-request-token-status', '/api/v1/user-request-token-status', ['GET', 'POST']],
     ['api.tokens-requests', '/api/v1/tokens/requests', ['GET', 'POST']]
   ] as const) {
-    assert.equal(manifest.features[feature]?.version, feature === 'api.user-request-token-status' ? '1.0.0' : '1.1.0', feature);
+    assert.equal(manifest.features[feature]?.version, '1.1.0', feature);
     const operation = manifest.operations.find(entry => entry.feature === feature && entry.path === path);
     assert.ok(operation, feature);
     for (const method of methods) assert.ok(operation.methods.includes(method), `${feature} ${method}`);
