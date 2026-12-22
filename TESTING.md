@@ -18973,3 +18973,10 @@ and do not prove cross-device sync.
   - An administrator `POST /api/v1/admin/migrations/remediate` still runs,
     and clears the hold once the outcome is no longer `needs-repair`.
   - A held lease still reports `busy`.
+
+### Post attachment audience
+Attach the same private Builder app to two public posts from its owner. Check
+the direct Thing and both post embeds anonymously. Make one post private and
+confirm public access remains. Make both private and confirm anonymous access
+ends. Publish one again, then detach or delete it and verify access ends again.
+Repeat with another author's private Thing and confirm it never becomes public.
