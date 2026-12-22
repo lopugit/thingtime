@@ -2,8 +2,11 @@ import React from 'react';
 import { Box, Button, Flex, Menu, MenuButton, MenuItem, MenuList, Portal } from '@chakra-ui/react';
 import { ChevronRight } from 'lucide-react';
 
+import { useBlockMenu } from '../Shell/BlockMenu';
+import type { BlockMenuSpec } from '../Shell/blockMenuCore';
 import { spaceDirectMessages } from './conversationVisibility';
 import { chatDisplayName, isLopuAiSource, type ChatSummary, type Community } from './messengerTypes';
+import { activeCommunity, channelMenu, isCommunityAdmin, sectionKey, spaceSections } from './spaceRowFields';
 
 const UnreadBadge = ({ count }: { count: number }) =>
   count > 0 ? (
@@ -22,35 +25,28 @@ const UnreadBadge = ({ count }: { count: number }) =>
     </Box>
   ) : null;
 
+// A row's menu opens on right-click, a touch long-press, the context-menu key or Shift+F10.
 const RowButton = ({
   active,
   unread,
   onClick,
-  onContextAction,
-  contextActions,
+  menu,
   children
 }: {
   active: boolean;
   unread: number;
   onClick: () => void;
-  onContextAction?: (action: string) => void;
-  contextActions?: { id: string; label: string }[];
+  menu?: BlockMenuSpec | null;
   children: React.ReactNode;
 }) => {
-  const [menuPos, setMenuPos] = React.useState<{ x: number; y: number } | null>(null);
+  const blockMenu = useBlockMenu(() => menu ?? null);
   return (
     <>
       <Flex
         as="button"
         onClick={onClick}
-        onContextMenu={
-          contextActions?.length
-            ? (event: React.MouseEvent) => {
-                event.preventDefault();
-                setMenuPos({ x: event.clientX, y: event.clientY });
-              }
-            : undefined
-        }
+        {...(menu ? blockMenu.triggerProps : {})}
+        sx={menu ? { WebkitTouchCallout: 'none' } : undefined}
         align="center"
         gap={2}
         width="100%"
@@ -70,43 +66,7 @@ const RowButton = ({
         </Box>
         <UnreadBadge count={unread} />
       </Flex>
-      {menuPos && contextActions?.length ? (
-        <Portal>
-          <Box position="fixed" inset={0} zIndex={10259} onClick={() => setMenuPos(null)} onContextMenu={(e) => e.preventDefault()}>
-            <Box
-              position="fixed"
-              left={`${Math.min(menuPos.x, (typeof window !== 'undefined' ? window.innerWidth : 999) - 180)}px`}
-              top={`${menuPos.y}px`}
-              zIndex={10260}
-              background="var(--tt-card, #ffffff)"
-              borderRadius="var(--tt-radius-md, 10px)"
-              boxShadow="var(--tt-shadow-popover, 0 8px 30px rgba(0,0,0,0.12))"
-              paddingY={1}
-              minWidth="160px"
-            >
-              {contextActions.map((action) => (
-                <Box
-                  key={action.id}
-                  as="button"
-                  display="block"
-                  width="100%"
-                  textAlign="left"
-                  paddingX={3}
-                  paddingY="6px"
-                  fontSize="13px"
-                  _hover={{ background: 'var(--tt-surface-hover, #f7f7f9)' }}
-                  onClick={() => {
-                    setMenuPos(null);
-                    onContextAction?.(action.id);
-                  }}
-                >
-                  {action.label}
-                </Box>
-              ))}
-            </Box>
-          </Box>
-        </Portal>
-      ) : null}
+      {blockMenu.menu}
     </>
   );
 };
@@ -129,35 +89,85 @@ export type SlackSidebarProps = {
   onCreateSection: () => void;
   onRenameSection: (sectionId: string, name: string) => void;
   onNewDm: () => void;
+  // Folded sections by key (sectionKey), kept by the page so both layouts share it.
+  collapsed: Record<string, boolean>;
+  onToggleSection: (key: string) => void;
 };
+
+// The menus beside the community switcher, the community's name and each of
+// an admin's sections. The Builder Messages page draws these same menus.
+export const SpacesAddMenu = (props: Pick<SlackSidebarProps, 'onCreateCommunity' | 'onJoinCommunity'>) => (
+  <Menu isLazy placement="bottom-start">
+    <MenuButton
+      as={Button}
+      size="sm"
+      variant="ghost"
+      borderRadius="var(--tt-radius-md, 10px)"
+      background="var(--tt-surface-alt, #f5f5f7)"
+      color="var(--tt-text, #5a5a66)"
+      flexShrink={0}
+    >
+      +
+    </MenuButton>
+    <Portal>
+      <MenuList zIndex={10260} fontSize="13px">
+        <MenuItem onClick={props.onCreateCommunity}>🏗️ Create a community</MenuItem>
+        <MenuItem onClick={props.onJoinCommunity}>🎟️ Join with invite code</MenuItem>
+      </MenuList>
+    </Portal>
+  </Menu>
+);
+
+export const SpaceSettingsMenu = (props: SlackSidebarProps) => {
+  const active = activeCommunity(props.communities, props.activeCommunityId);
+  const isAdmin = isCommunityAdmin(active);
+  if (!active) return null;
+  return (
+    <Menu isLazy placement="bottom-end">
+      <MenuButton as={Button} size="xs" variant="ghost" color="var(--tt-muted, #9a9aa6)">
+        ⚙️
+      </MenuButton>
+      <Portal>
+        <MenuList zIndex={10260} fontSize="13px">
+          {active.externalSource ? (
+            <MenuItem isDisabled>✦ Managed by {active.externalSource.label}</MenuItem>
+          ) : (
+            <>
+              <MenuItem onClick={props.onInvitePeople}>💌 Invite people</MenuItem>
+              <MenuItem onClick={props.onBrowseChannels}>🔭 Browse channels</MenuItem>
+            </>
+          )}
+          {isAdmin ? <MenuItem onClick={props.onCreateSection}>📁 New section</MenuItem> : null}
+          {isAdmin ? <MenuItem onClick={props.onCommunitySettings}>🛠️ Community settings</MenuItem> : null}
+        </MenuList>
+      </Portal>
+    </Menu>
+  );
+};
+
+export const SectionMenu = ({ section, ...props }: Pick<SlackSidebarProps, 'onRenameSection' | 'onCreateChannel'> & { section: { id: string; name: string } }) => (
+  <Menu isLazy placement="bottom-start">
+    <MenuButton as={Button} size="xs" variant="ghost" color="var(--tt-faint, #b9b9c3)" marginLeft="auto">
+      ⋯
+    </MenuButton>
+    <Portal>
+      <MenuList zIndex={10260} fontSize="13px">
+        <MenuItem onClick={() => props.onRenameSection(section.id, section.name)}>✏️ Rename section</MenuItem>
+        <MenuItem onClick={() => props.onCreateChannel(section.id)}>➕ Add channel here</MenuItem>
+      </MenuList>
+    </Portal>
+  </Menu>
+);
 
 // Slack-mode sidebar: community switcher rail at the top, then the active
 // community's sections with their channels, then only its own DMs/groups. Channels support right-click rename; sections rename via
 // their own context menu.
 export const SlackSidebar = (props: SlackSidebarProps) => {
-  const active = props.communities.find((c) => c.id === props.activeCommunityId) || props.communities[0] || null;
-  const [collapsed, setCollapsed] = React.useState<Record<string, boolean>>({});
-
-  const channels = props.chats.filter((c) => c.chatType === 'channel' && c.communityId === active?.id);
+  const active = activeCommunity(props.communities, props.activeCommunityId);
+  const { collapsed } = props;
   const dms = spaceDirectMessages(props.chats, active?.id ?? null);
-  const isAdmin = !active?.externalSource && (active?.myRole === 'owner' || active?.myRole === 'admin');
-
-  const sectionsWithChannels: { id: string | null; name: string; channels: ChatSummary[] }[] = React.useMemo(() => {
-    const sections = active?.sections || [];
-    const bySection = new Map<string | null, ChatSummary[]>();
-    for (const channel of channels) {
-      const key = channel.sectionId && sections.some((s) => s.id === channel.sectionId) ? channel.sectionId : null;
-      if (!bySection.has(key)) bySection.set(key, []);
-      bySection.get(key)!.push(channel);
-    }
-    const out: { id: string | null; name: string; channels: ChatSummary[] }[] = sections.map((s) => ({
-      id: s.id,
-      name: s.name,
-      channels: bySection.get(s.id) || []
-    }));
-    out.push({ id: null, name: 'Channels', channels: bySection.get(null) || [] });
-    return out;
-  }, [active?.sections, channels]);
+  const isAdmin = isCommunityAdmin(active);
+  const sectionsWithChannels = React.useMemo(() => spaceSections(active, props.chats), [active, props.chats]);
 
   return (
     <Flex direction="column" height="100%" minHeight={0}>
@@ -180,25 +190,7 @@ export const SlackSidebar = (props: SlackSidebarProps) => {
             {community.name.slice(0, 2).toUpperCase()}
           </Button>
         ))}
-        <Menu isLazy placement="bottom-start">
-          <MenuButton
-            as={Button}
-            size="sm"
-            variant="ghost"
-            borderRadius="var(--tt-radius-md, 10px)"
-            background="var(--tt-surface-alt, #f5f5f7)"
-            color="var(--tt-text, #5a5a66)"
-            flexShrink={0}
-          >
-            +
-          </MenuButton>
-          <Portal>
-            <MenuList zIndex={10260} fontSize="13px">
-              <MenuItem onClick={props.onCreateCommunity}>🏗️ Create a community</MenuItem>
-              <MenuItem onClick={props.onJoinCommunity}>🎟️ Join with invite code</MenuItem>
-            </MenuList>
-          </Portal>
-        </Menu>
+        <SpacesAddMenu {...props} />
       </Flex>
 
       <Box flex={1} overflowY="auto" padding={2}>
@@ -208,75 +200,36 @@ export const SlackSidebar = (props: SlackSidebarProps) => {
               <Box fontWeight={800} fontSize="14px" overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap">
                 {active.name}
               </Box>
-              <Menu isLazy placement="bottom-end">
-                <MenuButton as={Button} size="xs" variant="ghost" color="var(--tt-muted, #9a9aa6)">
-                  ⚙️
-                </MenuButton>
-                <Portal>
-                  <MenuList zIndex={10260} fontSize="13px">
-                    {active.externalSource ? (
-                      <MenuItem isDisabled>✦ Managed by {active.externalSource.label}</MenuItem>
-                    ) : (
-                      <>
-                        <MenuItem onClick={props.onInvitePeople}>💌 Invite people</MenuItem>
-                        <MenuItem onClick={props.onBrowseChannels}>🔭 Browse channels</MenuItem>
-                      </>
-                    )}
-                    {isAdmin ? <MenuItem onClick={props.onCreateSection}>📁 New section</MenuItem> : null}
-                    {isAdmin ? <MenuItem onClick={props.onCommunitySettings}>🛠️ Community settings</MenuItem> : null}
-                  </MenuList>
-                </Portal>
-              </Menu>
+              <SpaceSettingsMenu {...props} />
             </Flex>
 
             {sectionsWithChannels.map((section) => (
-              <Box key={section.id || 'root'} marginBottom={2}>
+              <Box key={sectionKey(section)} marginBottom={2}>
                 <Flex align="center" paddingX={1}>
                   <Button
                     size="xs"
                     variant="ghost"
-                    onClick={() => setCollapsed((prev) => ({ ...prev, [section.id || 'root']: !prev[section.id || 'root'] }))}
+                    onClick={() => props.onToggleSection(sectionKey(section))}
                     color="var(--tt-muted, #9a9aa6)"
                     fontSize="11px"
                     fontWeight={700}
                     textTransform="uppercase"
                     letterSpacing="0.04em"
                     paddingX={1}
-                    rightIcon={<ChevronRight size={16} aria-hidden style={{ transform: collapsed[section.id || 'root'] ? 'none' : 'rotate(90deg)' }} />}
+                    rightIcon={<ChevronRight size={16} aria-hidden style={{ transform: collapsed[sectionKey(section)] ? 'none' : 'rotate(90deg)' }} />}
                   >
                     {section.name}
                   </Button>
-                  {isAdmin && section.id ? (
-                    <Menu isLazy placement="bottom-start">
-                      <MenuButton as={Button} size="xs" variant="ghost" color="var(--tt-faint, #b9b9c3)" marginLeft="auto">
-                        ⋯
-                      </MenuButton>
-                      <Portal>
-                        <MenuList zIndex={10260} fontSize="13px">
-                          <MenuItem onClick={() => props.onRenameSection(section.id!, section.name)}>
-                            ✏️ Rename section
-                          </MenuItem>
-                          <MenuItem onClick={() => props.onCreateChannel(section.id)}>➕ Add channel here</MenuItem>
-                        </MenuList>
-                      </Portal>
-                    </Menu>
-                  ) : null}
+                  {isAdmin && section.id ? <SectionMenu {...props} section={{ id: section.id, name: section.name }} /> : null}
                 </Flex>
-                {!collapsed[section.id || 'root']
+                {!collapsed[sectionKey(section)]
                   ? section.channels.map((chat) => (
                       <RowButton
                         key={chat.id}
                         active={chat.id === props.selectedChatId}
                         unread={chat.unreadCount}
                         onClick={() => props.onSelectChat(chat)}
-                        contextActions={chat.externalSource ? [] : [{ id: 'rename', label: '✏️ Rename channel' }]}
-                        onContextAction={
-                          chat.externalSource
-                            ? undefined
-                            : (action) => {
-                                if (action === 'rename') props.onRenameChat(chat);
-                              }
-                        }
+                        menu={channelMenu(chat, props.onRenameChat)}
                       >
                         <Box as="span" color="var(--tt-muted, #9a9aa6)" marginRight={1}>
                           #

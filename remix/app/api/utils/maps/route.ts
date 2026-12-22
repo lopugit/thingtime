@@ -1,4 +1,4 @@
-import { json, readJsonBody, requireJsonContentType } from '~/api/http';
+import { json, JSON_BODY_WITHOUT_APPLICATION_LIMIT, readJsonBody, requireJsonContentType } from '~/api/http';
 import { getCurrentUser } from '../auth/getCurrentUser';
 import { enforceRateLimit, rateLimitedResponseInit } from '../rateLimit/enforce';
 import { MapsError } from './mapbox';
@@ -13,7 +13,7 @@ export async function mapRoute(request: Request, operation: (ownerId: string, in
 	const contentType = requireJsonContentType(request);
 	if (contentType) { contentType.headers.set('Cache-Control', 'private, no-store'); return contentType; }
 	try {
-		const input = await readJsonBody(request, 96 * 1024);
+		const input = await readJsonBody(request, JSON_BODY_WITHOUT_APPLICATION_LIMIT);
 		const bucket = input?.operation === 'suggest' || input?.operation === 'optimize' || input?.operation === 'browser-config' ? `maps.${input.operation}` : 'maps.request';
 		const limit = await deps.enforceRateLimit(request, bucket, `user:${user.id}`, { failClosed: true });
 		if (!limit.allowed) {

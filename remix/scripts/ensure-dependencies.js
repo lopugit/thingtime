@@ -151,6 +151,66 @@ const probeTool = (toolName, { baseDir = remixDir, spawn = spawnSync } = {}) => 
 	}
 };
 
+// pnpm can link a patched dependency's folder (`name@version_patch_hash=…`)
+// with the original, unpatched files: `pnpm install --offline` did so from a
+// store holding only the original. Nothing fails until the patched code runs
+// (the workflow steps bundle broke again), and a plain install keeps the
+// files; only a forced relink rewrites them. Each patch's first added line per
+// file is its marker: an installed patched folder must contain it.
+const patchedDependencies = (workspaceText) => {
+	const lines = workspaceText.split(/\r?\n/);
+	const start = lines.findIndex((line) => /^patchedDependencies:\s*$/.test(line));
+	if (start < 0) return [];
+	const entries = [];
+	for (const line of lines.slice(start + 1)) {
+		const match = line.match(/^\s+['"]?([^'"\s]+@[^'"\s:]+)['"]?\s*:\s*['"]?([^'"#]+?)['"]?\s*$/);
+		if (!match) break;
+		entries.push({ spec: match[1], patchFile: match[2] });
+	}
+	return entries;
+};
+
+const patchMarkers = (patchText) => {
+	const markers = new Map();
+	let file = null;
+	for (const line of patchText.split(/\r?\n/)) {
+		if (line.startsWith('+++ ')) {
+			file = line === '+++ /dev/null' ? null : line.slice(4).replace(/^b\//, '').trim();
+		} else if (file && !markers.has(file) && line.startsWith('+') && line.slice(1).trim().length >= 12) {
+			markers.set(file, line.slice(1).trim());
+		}
+	}
+	return markers;
+};
+
+const unpatchedDependencies = ({ baseDir = remixDir } = {}) => {
+	let workspace;
+	let folders;
+	try {
+		workspace = readFileSync(path.join(baseDir, 'pnpm-workspace.yaml'), 'utf8');
+		folders = readdirSync(path.join(baseDir, 'node_modules', '.pnpm'));
+	} catch {
+		return []; // no patches, or nothing installed yet (the link check covers that)
+	}
+	return patchedDependencies(workspace)
+		.filter(({ spec, patchFile }) => {
+			const name = spec.slice(0, spec.lastIndexOf('@'));
+			const prefix = `${spec.replace('/', '+')}_patch_hash=`;
+			const markers = patchMarkers(readFileSync(path.join(baseDir, patchFile), 'utf8'));
+			const installed = folders.filter((folder) => folder.startsWith(prefix));
+			const applied = (folder) =>
+				[...markers].every(([file, marker]) => {
+					try {
+						return readFileSync(path.join(baseDir, 'node_modules', '.pnpm', folder, 'node_modules', name, file), 'utf8').includes(marker);
+					} catch {
+						return false;
+					}
+				});
+			return !installed.length || !installed.every(applied);
+		})
+		.map(({ spec }) => spec);
+};
+
 const brokenToolNames = (toolNames, options) => [...new Set(toolNames)].filter((toolName) => !probeTool(toolName, options));
 
 const summarize = (dependencyNames) => {
@@ -184,13 +244,15 @@ const ensureDependencies = ({
 	tools = [],
 	findMissing = missingDirectDependencies,
 	findBrokenTools = brokenToolNames,
+	findUnpatched = unpatchedDependencies,
 	install = runInstall,
 	logger = console
 } = {}) => {
 	let missing = findMissing();
 	let brokenTools = findBrokenTools(tools);
+	let unpatched = findUnpatched();
 
-	if (!missing.length && !brokenTools.length) {
+	if (!missing.length && !brokenTools.length && !unpatched.length) {
 		if (!quiet && checkOnly) {
 			const toolsSuffix = tools.length ? ` Tool probes passed: ${[...new Set(tools)].join(', ')}.` : '';
 			logger.log(`[deps] All direct Remix dependencies are linked.${toolsSuffix}`);
@@ -201,7 +263,8 @@ const ensureDependencies = ({
 	if (checkOnly) {
 		const issues = [
 			missing.length ? `missing or broken links: ${summarize(missing)}` : '',
-			brokenTools.length ? `unusable tools: ${summarize(brokenTools)}` : ''
+			brokenTools.length ? `unusable tools: ${summarize(brokenTools)}` : '',
+			unpatched.length ? `unpatched: ${summarize(unpatched)}` : ''
 		].filter(Boolean);
 
 		throw new Error(`[deps] Dependency health check failed (${issues.join('; ')}).`);
@@ -212,23 +275,28 @@ const ensureDependencies = ({
 		install();
 		missing = findMissing();
 		brokenTools = findBrokenTools(tools);
+		unpatched = findUnpatched();
 	}
 
-	if (missing.length || brokenTools.length) {
-		const issues = [missing.length ? `links: ${summarize(missing)}` : '', brokenTools.length ? `tools: ${summarize(brokenTools)}` : ''].filter(
-			Boolean
-		);
+	if (missing.length || brokenTools.length || unpatched.length) {
+		const issues = [
+			missing.length ? `links: ${summarize(missing)}` : '',
+			brokenTools.length ? `tools: ${summarize(brokenTools)}` : '',
+			unpatched.length ? `unpatched: ${summarize(unpatched)}` : ''
+		].filter(Boolean);
 
 		logger.warn(`[deps] Dependency graph is incomplete (${issues.join('; ')}); repairing once with pnpm install --force…`);
 		install({ force: true });
 		missing = findMissing();
 		brokenTools = findBrokenTools(tools);
+		unpatched = findUnpatched();
 	}
 
-	if (missing.length || brokenTools.length) {
+	if (missing.length || brokenTools.length || unpatched.length) {
 		const issues = [
 			missing.length ? `missing links: ${summarize(missing)}` : '',
-			brokenTools.length ? `unusable tools: ${summarize(brokenTools)}` : ''
+			brokenTools.length ? `unusable tools: ${summarize(brokenTools)}` : '',
+			unpatched.length ? `unpatched: ${summarize(unpatched)}` : ''
 		].filter(Boolean);
 
 		throw new Error(`[deps] Dependency repair finished, but the graph is still incomplete (${issues.join('; ')}).`);
@@ -263,6 +331,8 @@ module.exports = {
 	ensureDependencies,
 	missingDirectDependencies,
 	parseToolNames,
+	patchMarkers,
 	probeTool,
+	unpatchedDependencies,
 	withInstallLock
 };

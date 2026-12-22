@@ -70,11 +70,12 @@ checklist.
 | Request payload shaping (carry every new field through here) | `app/hooks/thingsRequestPayload.ts` |
 | Card | `app/components/Feed/PostCard.tsx` (body, actions, edit, privacy, reactions, comments, `mediaThing`, `gallery`) |
 | Full-width posts (`crystal.width: 'full'`, author's ⋯ menu "Show full width"; per-browser opt-out in Settings → Things → Post width) | Stored by `sanitizePostCrystal` (`app/schemas/registry.ts`), projected as `width` by `app/api/utils/things/things.ts`; layout in `app/components/Feed/postWidth.ts` (`useFullBleed`, `postSpansFullWidth`, bleed root `[data-tt-post-bleed]` or `.mainFlexChildrenContainer`) and `PostCard.tsx` (`allowFullWidth`, reading column + `data-tt-post-stage`); `app/components/Settings/PostWidthSettings.tsx`; needs `api.things` 1.75.0 / `api.things-update` 1.35.0; tests `postWidth.test.ts` in `test:feed` and `test:schemas` |
-| Comments open by default + first page size (per-browser, Settings → Things → Comments) | `app/components/Feed/commentPreferences.ts` (`commentsStartOpen`), `app/components/Settings/CommentSettings.tsx`; tests `commentPreferences.test.ts` in `test:feed` |
+| Comments open by default, first page size, full editor or one-line box (per-browser, Settings → Things → Comments) | `app/components/Feed/commentPreferences.ts` (`commentsStartOpen`), `app/components/Settings/CommentSettings.tsx`; tests `commentPreferences.test.ts` in `test:feed` |
+| Editing a comment or reply; full editor as the comment box | `app/components/Feed/PostComposer.tsx` (`inThread`: no audience, title, subspace or flair) mounted by `CommentRow` and the card in `PostCard.tsx`; `commentEditCore.ts` (`canEditCommentBody`, fields an edit replaces), `reactionOverlay.ts` and `threadCache.ts` keep the saved body over older reads. A text-only `['comment']` becomes `['post','comment']` on save through `builderThingUpdateKinds` in `app/schemas/builderThing.ts` (`api.things-update` 1.39.0); tests `commentEditCore.test.ts`, `builderThing.test.ts` |
 | Post ⋯ menu (privacy submenu, moderation, flair, Files section) | `app/components/Feed/PostThingMenu.tsx` |
 | Composer (Editor.js rich text, attachments, tags, audience) | `app/components/Feed/PostComposer.tsx`, `app/components/Editor/*` |
 | Lists and pages | `app/components/Feed/PostList.tsx`, `Feed.tsx`, `app/routes/feed.tsx`, `post.tsx`, `media.tsx`, `explore.tsx` |
-| Builder feed page (`/feed` in Builder Thingtime) | `app/schemas/thingtimeApp/feedPageComponent.ts` drawn by `Shell/ShellPageHost.tsx` (`page="feed"`); `Feed.tsx` `FeedBuilderLayout` portals each native `PostRow` into a keyed `feed-post` slot; `PostList.tsx` exports `PostRow`, `SkeletonCard`, `useLoadMoreSentinel` for both layouts. See the UI shell map, **Builder feed page**. Tests `feedPageComponent.test.ts` in `test:schemas` |
+| Builder feed page (`/feed` in Builder Thingtime) | `app/schemas/thingtimeApp/feedPageComponent.ts` drawn by `Shell/ShellPageHost.tsx` (`page="feed"`); `Feed.tsx` `FeedBuilderLayout` portals each native `PostRow` into a keyed `feed-post` slot; `PostList.tsx` exports `PostRow`, `SkeletonCard`, `useLoadMoreSentinel` (from `hooks/useLoadMoreSentinel.ts`, test in `test:hooks`) for both layouts. See the UI shell map, **Builder feed page**. Tests `feedPageComponent.test.ts` in `test:schemas` |
 | Reaction overlays and thread cache (optimistic rendering) | `app/components/Feed/reactionOverlay.ts`, `threadCache.ts`, `useFeedEngagement.ts` |
 | Emoji picker, retained input and personal quick reactions | `app/components/Emoji/EmojiPicker.tsx`, `useRecentReactions.tsx`, `reactionPickerState.ts`; `PostCard.tsx` shares them across posts/comments |
 | Messenger reaction chips and retained emoji input | `app/components/Messenger/MessageRow.tsx`, `MessengerEmojiPicker.tsx`, `Composer.tsx`; shared `Emoji/useEmojiPickerDraft.ts` scopes drafts to identity and message/chat/thread |
@@ -282,3 +283,11 @@ uses the existing `/share` route and iOS `ShareInbox`/`ShareComposerSession`
 contract. See [macOS sharing](../macos-sharing.md) for the App Group, packaging,
 account/origin boundaries and installed acceptance. Run Electron tests and
 `pnpm --dir electron run test:share-native`.
+
+First-party owner post writes use `syncPostAudience` in `things.ts` inside the
+post transaction. The server marks participating posts with `sharesPostAudience`.
+Eligible same-owner Things follow the union of participating posts. Removing
+the last reference defaults to owner-only. Comments, foreign references and
+app or token writes cannot enrol a post. Private subspaces, pending moderation
+and exclusion-based audiences contribute no grants. Existing posts participate
+on their next owner audience or attachment change.

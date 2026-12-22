@@ -1,3 +1,4 @@
+import { isStaticAssetPath } from '../../scripts/app-shell-routing.mjs';
 import { authorizeCsp } from '../../scripts/csp.mjs';
 import { defineHandler } from 'nitro/h3';
 import { useStorage } from 'nitro/storage';
@@ -16,6 +17,16 @@ import { AGENT_DOC_PATH, agentDoc, injectReadableDocs, readableDocsHtml } from '
 // the built shell; per-page social meta carries the page identity instead.
 export default defineHandler(async (event) => {
 	const requestUrl = new URL(event.req.url);
+	// A missing script, stylesheet, source map or build asset (a stale chunk
+	// after a deploy, or a script only Vercel serves) is a 404, never the shell.
+	// Set on the event, not a 404 Response (see above).
+	if (isStaticAssetPath(requestUrl.pathname)) {
+		event.res.status = 404;
+		event.res.headers.set('Content-Type', 'text/plain; charset=utf-8');
+		event.res.headers.set('Cache-Control', 'no-store');
+		event.res.headers.set('X-Content-Type-Options', 'nosniff');
+		return event.req.method.toUpperCase() === 'HEAD' ? '' : 'Not found.\n';
+	}
 	// The one public image endpoint intentionally shares the same controller as
 	// page meta. It only accepts a normalized local path, re-runs the anonymous
 	// projection, and then draws a PNG — there is no arbitrary remote-image

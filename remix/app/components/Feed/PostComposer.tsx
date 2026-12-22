@@ -152,9 +152,19 @@ export type PostComposerProps = {
   parentId?: string;
   // called when the comment/edit composer's close button is pressed
   onClose?: () => void;
-  // EDIT an existing post: starts expanded and pre-filled from this post
-  // (type tabs, photos, listing, thing, tags, circle all editable — the same
-  // suite as a new post) and saves through api.v1.things.update
+  // text already typed in the one-line comment box. It MOVES into this
+  // composer's draft, and onInitialTextMoved clears it from the box; an
+  // existing draft here wins and leaves the box's text alone.
+  initialText?: string;
+  onInitialTextMoved?: () => void;
+  // put the caret in the editor on open (it was opened by a click or tap)
+  autoFocus?: boolean;
+  // reports whether there is anything unsent here, so a parent never closes
+  // a composer the viewer is still writing in
+  onContentChange?: (hasContent: boolean) => void;
+  // EDIT an existing post or comment: starts expanded and pre-filled (type
+  // tabs, photos, listing, thing, tags, and a post's circle — the same suite
+  // as a new one) and saves through api.v1.things.update
   editPost?: PublicPost;
   // post INTO a subspace: the /s/<slug> page passes its context (id, flairs,
   // rights) so the composer locks the destination, shows the title + flair
@@ -179,10 +189,14 @@ const AccountPostComposer = (props: PostComposerProps) => {
 
   const isComment = !!parentId;
   const isEdit = !!editPost;
+  // editing a comment or reply. Like a new one it inherits its thread's
+  // audience and has no title, subspace or flair of its own.
+  const editsComment = isEdit && editPost!.thingtime.includes('comment');
+  const inThread = isComment || editsComment;
 	// New uploads must mint the purpose their target's bound set carries: the
 	// PATCH attachment sync binds purpose 'comment' drafts when editing a rich
 	// comment (comments-are-posts), and purpose 'post' everywhere else.
-	const attachmentPurpose = isComment || (isEdit && (editPost?.thingtime || []).includes('comment')) ? 'comment' : 'post';
+	const attachmentPurpose = inThread ? 'comment' : 'post';
 
   const api = useApi();
 	const user = useCurrentUser();
@@ -516,7 +530,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
   // the viewer's joined subspaces for the destination picker — loaded once,
   // only for a top-level composer with no page-provided subspace
   React.useEffect(() => {
-    if (!expanded || isComment || subspace || mySubspaces || !user) return;
+    if (!expanded || inThread || subspace || mySubspaces || !user) return;
     let cancelled = false;
     api.v1.subspaces
       .list({ mine: true, limit: 50 })
@@ -532,7 +546,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
     };
     // api.v1.subspaces.list is a stable useCallback
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [expanded, isComment, subspace, mySubspaces, user?.id]);
+  }, [expanded, inThread, subspace, mySubspaces, user?.id]);
   const activeSubspace: SubspaceComposerContext | null =
     subspace || (subspaceId ? mySubspaces?.find((entry) => entry.id === subspaceId) || null : null);
   const flairOptions = (activeSubspace?.flairs || []).filter((flair) => !flair.modOnly || activeSubspace?.canModerate);
@@ -547,7 +561,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
     editAttachments, legacyImages, pendingSubmission: pendingPostSubmissionRef.current
   });
   const draftContext = isEdit ? `post:edit:${editPost!.id}` : isComment ? `comment:rich:${parentId}` : props.initialDraft ? `post:incoming:${props.initialDraft.id}` : `post:new:${subspace?.id || ''}`;
-  const accountDraft = useAccountDraft({ actor: user?.id, context: draftContext, surface: isComment ? 'comment' : 'post',
+  const accountDraft = useAccountDraft({ actor: user?.id, context: draftContext, surface: inThread ? 'comment' : 'post',
     onRestore: (saved) => {
       const value = JSON.parse(saved.snapshot);
       pendingPostSubmissionRef.current = props.initialSubmission || value.pendingSubmission || null;
@@ -575,15 +589,31 @@ const AccountPostComposer = (props: PostComposerProps) => {
     }
   });
   const draftContent = {
-    surface: (isComment ? 'comment' : 'post') as 'comment' | 'post', context: draftContext,
+    surface: (inThread ? 'comment' : 'post') as 'comment' | 'post', context: draftContext,
     name: (postTitle || title || text || (thingOn ? 'Thing draft' : 'Post draft')).slice(0, 160), snapshot: draftSnapshot,
     attachmentIds: [...draftAttachments.map(file => file.id), ...attachmentSnapshot.attachmentIds].filter(id => !isLegacyLinkedSeedId(id))
   };
+  const hasContent = !!(text || title || postTitle || thingOn || photosOn || marketOn || pollOn || tagsInput);
+  const reportContent = React.useRef(props.onContentChange);
+  reportContent.current = props.onContentChange;
+  React.useEffect(() => { reportContent.current?.(hasContent); }, [hasContent]);
   React.useEffect(() => {
-    if (!posting && !submissionUncertain) accountDraft.capture(draftContent, !!(text || title || postTitle || thingOn || photosOn || marketOn || pollOn || tagsInput));
+    if (!posting && !submissionUncertain) accountDraft.capture(draftContent, hasContent);
     // Snapshot is the complete editing state; method identities are stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftSnapshot, posting, submissionUncertain]);
+
+  React.useEffect(() => {
+    const moved = props.initialText?.trim();
+    if (!moved || !accountDraft.resumeComplete || accountDraft.current() || hasContent) return;
+    const document: EditorJsDoc = { kind: 'rich-text', blocks: textToBlocks(moved) };
+    setPostEditorValue(document);
+    advanceComposerSession();
+    accountDraft.capture({ ...draftContent, name: moved.slice(0, 160), snapshot: JSON.stringify({ ...JSON.parse(draftSnapshot), postEditorValue: document }) }, true, true);
+    props.onInitialTextMoved?.();
+    // Runs when the text or the draft lookup arrives, never per keystroke.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.initialText, accountDraft.resumeComplete]);
 
   const preserveComposerDraft = async () => {
     const value = await capturePostEditorValue(postTextEditorRef.current, postEditorValue);
@@ -803,7 +833,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
 				attachmentComposerRef.current?.markCommitted(attachmentIds);
 			}
       lopu({
-        title: isEdit ? 'Post updated ✏️' : isComment ? 'Commented 💬' : 'Posted ✨',
+        title: editsComment ? 'Comment updated ✏️' : isEdit ? 'Post updated ✏️' : isComment ? 'Commented 💬' : 'Posted ✨',
         status: 'success',
         duration: 6000
       });
@@ -877,6 +907,9 @@ const AccountPostComposer = (props: PostComposerProps) => {
 				};
 				const updated = await api.v1.things.update({
 					id: editPost!.id,
+					// a quick-box comment is text only; saving it here gives it the
+					// post shape that formatting and attachments need
+					...(editsComment && !editPost!.thingtime.includes('post') ? { thingtime: ['post', 'comment'] } : {}),
 					crystal: {
 						type,
 						text: canonicalText,
@@ -887,13 +920,15 @@ const AccountPostComposer = (props: PostComposerProps) => {
 						mediaLayout: editedLayout,
 						// empty/null clear — the sanitizer drops the keys, so a post can
 						// lose its title or leave its subspace from here
-						title: postTitle.trim(),
-						subspaceId: subspaceId || null,
-						flairId: subspaceId ? flairId || null : null
+						...(inThread ? {} : {
+							title: postTitle.trim(),
+							subspaceId: subspaceId || null,
+							flairId: subspaceId ? flairId || null : null
+						})
 					},
 					tags: parsedTags,
-					visibility,
-					...(visibility === 'custom' && customAcl ? { acl: customAcl } : {}),
+					// the server refuses an audience on anything that inherits one
+					...(inThread ? {} : { visibility, ...(visibility === 'custom' && customAcl ? { acl: customAcl } : {}) }),
 					...(editAttachmentsChanged ? { attachmentIds: [...editAttachments.map((attachment) => attachment.id), ...resolvedPanelIds] } : {})
 				});
 				await finishPost(updated.post);
@@ -942,7 +977,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
 					setSubmissionUncertain(false);
 				}
 				lopu({
-					title: preserveAmbiguousSubmission ? 'Still confirming your post' : isComment ? 'Comment did not go through 😞' : 'Post did not go through 😞',
+					title: preserveAmbiguousSubmission ? 'Still confirming your post' : inThread ? 'Comment did not go through 😞' : 'Post did not go through 😞',
 					description: apiErrorMessage(error, 'Please try again. Your draft is still here.'),
 					status: preserveAmbiguousSubmission ? 'info' : 'error'
 				});
@@ -991,10 +1026,20 @@ const AccountPostComposer = (props: PostComposerProps) => {
 			position="relative"
       flexDirection="column"
       rowGap={3}
-      background="var(--tt-card, #ffffff)"
+      // in a thread the post card is already the frame
+      background={inThread ? undefined : 'var(--tt-card, #ffffff)'}
       borderRadius="var(--tt-radius-lg, 16px)"
-      boxShadow="var(--tt-shadow-card, 0px 1px 2px rgba(22, 22, 26, 0.05))"
-      padding={4}
+      boxShadow={inThread ? undefined : 'var(--tt-shadow-card, 0px 1px 2px rgba(22, 22, 26, 0.05))'}
+      padding={inThread ? 0 : 4}
+      // Enter starts a new paragraph here, so sending from the keyboard is
+      // Cmd/Ctrl+Enter. Capture: Editor.js must not also add a block.
+      onKeyDownCapture={inThread ? (event: React.KeyboardEvent<HTMLDivElement>) => {
+        if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || event.nativeEvent.isComposing) return;
+        if (!event.currentTarget.contains(event.target as Node)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        void handlePost();
+      } : undefined}
 			onPasteCapture={handleComposerPaste}
 			onDragOverCapture={handleComposerDragOver}
 			onDropCapture={handleComposerDrop}
@@ -1128,7 +1173,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
         ) : (
           <IconButton
             aria-label="Discard draft"
-            title="Discard this draft and start a new post"
+            title={isComment ? 'Discard this draft and start over' : 'Discard this draft and start a new post'}
             icon={<Trash2 size={14} />}
             size="xs"
             variant="ghost"
@@ -1160,7 +1205,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
         </Flex>
       </Flex>
 
-      {!isComment && (subspaceId || subspace || postTitle) && (
+      {!inThread && (subspaceId || subspace || postTitle) && (
         <Input
           size="md"
           variant="unstyled"
@@ -1176,7 +1221,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
         />
       )}
       <Flex columnGap={3}>
-        <UserAvatarCircle size="36px" fontSize="sm" />
+        {!inThread && <UserAvatarCircle size="36px" fontSize="sm" />}
         {/* @mention suggestions come from the app-wide MentionAutocompleteHost */}
         <Box flex="1" minWidth={0}>
           <LongTextEditor
@@ -1190,7 +1235,8 @@ const AccountPostComposer = (props: PostComposerProps) => {
 						onValueChange={(next) => {
 							if (composerGeneration.current === editorGeneration && isEditorJsDoc(next)) setPostEditorValue(next);
 						}}
-            placeholder={TEXTAREA_PLACEHOLDERS[type]}
+            placeholder={inThread && type === 'text' ? 'Write a comment… 💬' : TEXTAREA_PLACEHOLDERS[type]}
+            autoFocus={props.autoFocus}
             minHeight="72px"
           />
         </Box>
@@ -1201,7 +1247,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
       {thingOn && (
         <Flex flexDirection="column" rowGap={2}>
           <Eyebrow>Things 📦</Eyebrow>
-          <PostThingPicker value={pickedThings} onChange={setPickedThings} />
+          <PostThingPicker isComment={inThread} value={pickedThings} onChange={setPickedThings} />
 
           {/* tappable preview — the real editing happens in the bottom-sheet
           modal (nested comment composers can't host a full editor inline, and
@@ -1523,7 +1569,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
         background={props.incomingShareActive ? 'var(--tt-card, #fff)' : undefined}
         paddingBottom={props.incomingShareActive ? 3 : undefined}
       >
-        {!isComment && subspace && (
+        {!inThread && subspace && (
           <Flex
             alignItems="center"
             columnGap={1}
@@ -1543,7 +1589,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
             </Text>
           </Flex>
         )}
-        {!isComment && !subspace && user && (
+        {!inThread && !subspace && user && (
           <Select
             size="sm"
             width="170px"
@@ -1568,7 +1614,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
             {mySubspaces === null && <option disabled>Loading…</option>}
           </Select>
         )}
-        {!isComment && activeSubspace && flairOptions.length > 0 && (
+        {!inThread && activeSubspace && flairOptions.length > 0 && (
           <Select
             size="sm"
             width="150px"
@@ -1587,7 +1633,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
             ))}
           </Select>
         )}
-        {!isComment && (
+        {!inThread && (
           <>
             <Select
               size="sm"
@@ -1640,7 +1686,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
         </Button>
       </Flex></ContextActionDock>
 			</Box>
-      {!isComment && (
+      {!inThread && (
         <CustomAudienceModal
           isOpen={audienceOpen}
           onClose={() => {

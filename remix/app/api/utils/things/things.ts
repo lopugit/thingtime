@@ -89,7 +89,7 @@ import {
 	EXTERNAL_RESERVED_ID_PREFIX,
   MESSENGER_THINGTIME,
 	MIGRATION_DIAGNOSTIC_ID_PREFIX,
-  ERROR_LOG_ID_PREFIX, ERROR_LOG_THINGTIME, MONGODB_CONNECTION_SNAPSHOT_ID_PREFIX, MONGODB_CONNECTION_SNAPSHOT_THINGTIME,
+  ERROR_LOG_ID_PREFIX, ERROR_LOG_THINGTIME, MONGODB_CONNECTION_SNAPSHOT_ID_PREFIX, MONGODB_CONNECTION_SNAPSHOT_THINGTIME, FILE_UPLOAD_STAGING_ID_PREFIX, FILE_UPLOAD_STAGING_THINGTIME,
 	MIGRATION_DIAGNOSTIC_THINGTIME,
   POST_TYPES as REGISTRY_POST_TYPES,
   PROTECTED_THINGTIME,
@@ -257,6 +257,7 @@ export type ThingDoc = {
   // that can update the thing) layers more tokens on by replacing the list.
   // Separate from `acl` on purpose — acl is the VIEW audience, this is the
   // per-credential WRITE surface — and projected to the owner only.
+  sharesPostAudience?: boolean;
   tokenAcl?: string[];
   tokenAclGeneration?: string;
   tokenAclRevision?: string;
@@ -1349,7 +1350,7 @@ export const sanitizeShareId = (value: unknown): string | null | Fail => {
 		trimmed.startsWith(ACTION_RESERVED_ID_PREFIX) ||
 		trimmed.startsWith(SUBSCRIPTION_RESERVED_ID_PREFIX) ||
 		trimmed.startsWith(SERVICE_QUOTA_RESERVED_ID_PREFIX) ||
-		trimmed.startsWith(MIGRATION_DIAGNOSTIC_ID_PREFIX) || trimmed.startsWith(ERROR_LOG_ID_PREFIX) || trimmed.startsWith(MONGODB_CONNECTION_SNAPSHOT_ID_PREFIX) ||
+		trimmed.startsWith(MIGRATION_DIAGNOSTIC_ID_PREFIX) || trimmed.startsWith(ERROR_LOG_ID_PREFIX) || trimmed.startsWith(MONGODB_CONNECTION_SNAPSHOT_ID_PREFIX) || trimmed.startsWith(FILE_UPLOAD_STAGING_ID_PREFIX) ||
 		trimmed.startsWith(APP_STORAGE_RESERVED_ID_PREFIX) ||
 		trimmed.startsWith(EXTERNAL_RESERVED_ID_PREFIX) ||
 		trimmed.startsWith(SEEDED_DATA_SUITE_RESERVED_ID_PREFIX) ||
@@ -1468,6 +1469,7 @@ type CreateThingResult = Fail | { ok: true; doc: ThingDoc; rootSubspaceId?: stri
  * enclosing writer owns commit/retry and runs effects after successful commit. */
 export type ThingWriteTransaction = { session: any; afterCommit: (effect: () => Promise<void>) => void };
 export type CreateThingHooks = {
+  ownerPostWrite?: boolean;
 	/** Trusted creation coordinator only; never copied from input/snapshots. */
 	executionHold?: ContentExecutionHold;
 	uniqueKeys?: Binary[];
@@ -1754,6 +1756,8 @@ export const createThing = async (
 	});
 
   const doc: ThingDoc = {
+    ...(hooks.ownerPostWrite && !app && viewer?.id === ownerId && !viewer.pat && validated.thingtime.includes('post') &&
+      postThingReferences(validated.crystal.thing).length ? { sharesPostAudience: true } : {}),
     shareId: (shareId as string | null) || randomUUID(),
     schemaVersion: THINGS_SCHEMA_VERSION,
     thingtime: validated.thingtime,
@@ -1822,7 +1826,7 @@ export const createThing = async (
 
 	const timelineCapture = ownerId !== 'system' && !app?.sandbox && !hooks.recordsOwnHistory ? hooks.timelineCapture ?? newThingMutationCapture(viewer?.id ?? ownerId) : null;
   try {
-		if (billable || registeredApp || target || doc.folderId || hooks.afterInsert || timelineCapture || hooks.transaction || partitionAcl(acl, doc.appId).relational.length || tokenAclDoc.length) {
+		if (doc.sharesPostAudience || billable || registeredApp || target || doc.folderId || hooks.afterInsert || timelineCapture || hooks.transaction || partitionAcl(acl, doc.appId).relational.length || tokenAclDoc.length) {
 			const write = async (session: any) => {
 				if (doc.folderId) await lockFolderDestination(things, ownerId, doc.folderId, session, isFolderThing(doc) ? doc.shareId : undefined);
 				if (billable) await applyUserStorageDelta(ownerId, sizeBytes, session);
@@ -1830,6 +1834,7 @@ export const createThing = async (
 				if (partitionAcl(acl, doc.appId).relational.length) await replaceRelationalAcl(things, doc, acl, session);
 				if (tokenAclDoc.length) await replaceRelationalAcl(things, doc, tokenAclDoc, session, 'token');
 				await things.insertOne(doc as any, { session });
+        await syncPostAudience(things, session, null, doc);
 				if (hooks.afterInsert) await hooks.afterInsert(doc, session);
 				if (timelineCapture) await recordThingMutation(things, null, doc, timelineCapture, session);
 				if (target) {
@@ -2604,6 +2609,65 @@ export type PostProjectionOptions = {
 // One Viewer per reference page preserves request-local membership caches.
 // Every source still passes its own live ACL check; the ids only grant the same
 // canonical unlisted links explicitly attached by the author.
+// A reference alone is never authority. Only first-party owner writes can
+// enrol a post. Never propagate a post's edit or comment capabilities.
+const postAttachmentIds = (doc: ThingDoc) => thingtimeOf(doc).includes('post') && !thingtimeOf(doc).includes('comment')
+  ? postThingReferences(crystalOf(doc).thing).map(item => item.id) : [];
+
+export function combinedPostAudience(audiences: string[][]): string[] {
+  const result = new Set<string>();
+  for (const acl of audiences) {
+    if (acl.some(entry => entry.startsWith('-'))) continue;
+    if (acl.includes(ACL_ALL)) return [ACL_ALL];
+    for (const entry of acl) {
+      if ([ACL_HIDDEN, ACL_FRIENDS, ACL_FAMILY].includes(entry)) result.add(entry);
+      if (entry.startsWith(ACL_USER_PREFIX) || entry.startsWith(ACL_GROUP_PREFIX)) {
+        result.add(ACL_CUSTOM);
+        result.add(entry.replace(/\/(write|comment)$/, ''));
+      }
+    }
+  }
+  return result.size ? [...result] : [ACL_OWNER];
+}
+
+export async function syncPostAudience(things: any, session: any, before: ThingDoc | null, after: ThingDoc | null) {
+  const ids = [...new Set([...(before?.sharesPostAudience ? postAttachmentIds(before) : []),
+    ...(after?.sharesPostAudience ? postAttachmentIds(after) : [])])].sort();
+  if (!ids.length) return;
+  const ownerId = (after || before)!.ownerId;
+  const sources: ThingDoc[] = await things.find({ ownerId, sharesPostAudience: true,
+    'crystal.thing.items.id': { $in: ids } }, { session }).toArray();
+  const audiences = new Map<string, string[][]>();
+  for (const post of sources) {
+    if (post.appId || post.subspacePrivate || post.targetId || attachmentIsBlocked(post as any) ||
+        attachmentModerationStatus(post as any) === 'pending') continue;
+    const acl = await readStoredAclEntries(things, post, session);
+    for (const id of postAttachmentIds(post)) {
+      const list = audiences.get(id) || [];
+      list.push(acl);
+      audiences.set(id, list);
+    }
+  }
+  const targets: ThingDoc[] = await things.find({ ownerId, shareId: { $in: ids } }, { session }).toArray();
+  for (const target of targets) {
+    const kinds = thingtimeOf(target);
+    if (!kinds.length || !kinds.every(kind => ['data', 'builder-thing', 'folder', 'webpage', 'component', 'schema', 'action', 'note'].includes(kind))
+      || target.appId || target.targetId || target.subspacePrivate || target.sandboxSpace || (target as any).libraryHidden ||
+      target.libraryArchived || genericThingReadBlocked(target) || isProtectedThingtime(kinds) ||
+      aclOf(target).includes(ACL_INHERIT) || (kinds.includes('folder') && crystalOf(target).builderApp !== true)) continue;
+    const acl = combinedPostAudience(audiences.get(target.shareId) || []);
+    // Even an unchanged audience needs a write to serialize concurrent edits
+    // to different posts sharing this target under Mongo snapshot isolation.
+    const next = { ...target, updatedAt: nextAclUpdatedAt(target.updatedAt) };
+    await replaceRelationalAcl(things, next, acl, session);
+    const { updatedAt, aclBaseline, aclBaselineVersion, aclGeneration, aclRevision, aclEntryCount, aclWriteFenceAfter } = next;
+    await things.updateOne({ ownerId, shareId: target.shareId }, { $set: {
+      updatedAt, acl: next.acl, aclBaseline, aclBaselineVersion, aclGeneration, aclRevision, aclEntryCount, aclWriteFenceAfter,
+      aclLegacyRevision: false, ...(acl.includes(ACL_HIDDEN) ? { linkKey: (aclOf(target).includes(ACL_HIDDEN) && target.linkKey) || generateLinkKey() } : {})
+    }, $unset: { visibility: '', ...(!acl.includes(ACL_HIDDEN) ? { linkKey: '' } : {}) } }, { session });
+  }
+}
+
 export const resolvePostLinkedThings = async (
   ids: readonly string[], viewer: Viewer,
   lookup = batchedThingLookup(), authorize = canViewInherited
@@ -3269,7 +3333,7 @@ export const canView = (doc: ThingDoc, viewer: Viewer): boolean => {
   if (isBackupControlThing(doc) || isDeviceControlThing(doc) || isPrivateConnectionThing(doc) || thingtimeOf(doc).some(kind => [ACL_ENTRY_KIND, 'app-allowlist-entry', 'feed-algorithm-weight', 'subspace-definition', 'account-config-entry', 'session-resource-grant', 'agent-reporting-binding', 'agent-reporting-operation', 'subspace-embed', 'password-manager-entry', 'password-vault', 'password-grant', 'password-verification-device', 'mail-account', 'mail-folder', 'mail-message', 'mail-inbox', 'mail-draft'].includes(kind))) return false;
 	// Operational diagnostics have a stricter boundary than ordinary private
 	// Things: only the dedicated current-admin endpoint may decode/read them.
-	if ((thingtimeOf(doc).includes(FOUND_POST_KIND) || thingtimeOf(doc).includes(MIGRATION_DIAGNOSTIC_THINGTIME) || thingtimeOf(doc).includes(ERROR_LOG_THINGTIME) || thingtimeOf(doc).includes(MONGODB_CONNECTION_SNAPSHOT_THINGTIME))) return false;
+	if ((thingtimeOf(doc).includes(FOUND_POST_KIND) || thingtimeOf(doc).includes(MIGRATION_DIAGNOSTIC_THINGTIME) || thingtimeOf(doc).includes(ERROR_LOG_THINGTIME) || thingtimeOf(doc).includes(MONGODB_CONNECTION_SNAPSHOT_THINGTIME) || thingtimeOf(doc).includes(FILE_UPLOAD_STAGING_THINGTIME))) return false;
 	// Moderation-blocked things vanish from every ordinary read for everyone —
 	// owner included, same as blocked attachments. Admins review through the
 	// moderationFlag queue (which carries a bounded excerpt), never this path.
@@ -5483,6 +5547,7 @@ const deleteThingCandidatesInSession = async (docs: ThingDoc[], session: any): P
         removed.acl = await readStoredAclEntries(things, removed, session); delete removed.aclGeneration;
         await things.deleteMany({ thingtime: ACL_ENTRY_KIND, targetId: removed.shareId, ownerId: removed.ownerId }, { session });
       }
+      await syncPostAudience(things, session, removed, null);
       deleted.push(removed);
     }
 	}
@@ -5585,6 +5650,7 @@ const deleteDrainedRootAtomically = async (deleteFilter: Record<string, any>, ac
 			session
 		})) as any as ThingDoc | null;
 		if (!deleted) return { state: 'missing' };
+    await syncPostAudience(things, session, deleted, null);
     deleted.acl = await readStoredAclEntries(things, deleted, session); delete deleted.aclGeneration;
     await things.deleteMany({ thingtime: ACL_ENTRY_KIND, targetId: deleted.shareId, ownerId: deleted.ownerId }, { session });
 		await applyDeletedStorageDeltas([deleted], session);
@@ -5837,7 +5903,7 @@ export const updateThing = async (
   viewerInput: string | Viewer,
   shareId: unknown,
   input: UpdateThingInput,
-  options: { replaceCrystal?: boolean; recordsOwnHistory?: boolean; expectedUpdatedAt?: unknown; expectedAclRevision?: string | null; storageCloudWrite?: { expectedRevision: string | null; attachmentIds?: readonly unknown[] }; timeline?: { expectedHeadId: string; capture: ThingMutationCapture; beforeCommit?: (transaction: ThingWriteTransaction) => Promise<void> } } = {},
+  options: { ownerPostWrite?: boolean; replaceCrystal?: boolean; recordsOwnHistory?: boolean; expectedUpdatedAt?: unknown; expectedAclRevision?: string | null; storageCloudWrite?: { expectedRevision: string | null; attachmentIds?: readonly unknown[] }; timeline?: { expectedHeadId: string; capture: ThingMutationCapture; beforeCommit?: (transaction: ThingWriteTransaction) => Promise<void> } } = {},
   app: AppLens = null
 ): Promise<Fail | { ok: true; thing: PublicThing; post: PublicPost | null }> => {
   const viewer = asViewer(viewerInput);
@@ -6138,7 +6204,14 @@ export const updateThing = async (
 
   const now = replaceAcl || nextTokenAcl !== undefined || doc.aclGeneration !== undefined || doc.tokenAclGeneration !== undefined
     ? nextAclUpdatedAt(doc.updatedAt) : new Date();
+  const references = validated.thingtime.includes('post') ? postThingReferences(validated.crystal.thing) : [];
+  const changedReferences = JSON.stringify(references.map(item => item.id)) !== JSON.stringify(postAttachmentIds(doc));
+  const manageAudience = options.ownerPostWrite && !app && !viewer.pat && viewer.id === doc.ownerId;
+  if (doc.sharesPostAudience && !manageAudience && (replaceAcl || changedReferences))
+    return fail(403, 'Only the post owner can change shared Thing attachments or their audience');
   const set: Record<string, any> = {
+    ...(manageAudience && (changedReferences || replaceAcl) && (doc.sharesPostAudience || references.length)
+      ? { sharesPostAudience: !!references.length } : {}),
     schemaVersion: THINGS_SCHEMA_VERSION,
     thingtime: validated.thingtime,
     crystal: validated.crystal,
@@ -6191,7 +6264,7 @@ export const updateThing = async (
   let writeResult;
   let afterCommit: (() => Promise<void>)[] = [];
   try {
-		if (storageCloudWrite || wasBillable || isBillable || registeredStorageScope || hasFolderChange || timelineCapture || replaceAcl || nextTokenAcl !== undefined) {
+		if (set.sharesPostAudience !== undefined || storageCloudWrite || wasBillable || isBillable || registeredStorageScope || hasFolderChange || timelineCapture || replaceAcl || nextTokenAcl !== undefined) {
 			await withMongoTransaction(async (session) => {
         // A retry owns a fresh effect list; aborted attempts cannot notify.
         afterCommit = [];
@@ -6243,8 +6316,9 @@ export const updateThing = async (
 				if (writeResult.matchedCount === 0) {
 					throw new StorageMutationError(409, 'storage_conflict', 'Thing changed while it was being updated — try again');
 				}
-				if (timelineCapture) {
-					const next = { ...doc, ...set };
+				if (set.sharesPostAudience !== undefined) await syncPostAudience(things, session, doc, { ...doc, ...set });
+        if (timelineCapture) {
+          const next = { ...doc, ...set };
 					const entry = await recordThingMutation(things, timelineBefore, next, timelineCapture, session);
 					if (entry) set.timelineHeadId = entry.event.id;
 				}

@@ -63,9 +63,21 @@ export const SHELL_COMMANDS = [
 	'feed.tag.clear',
 	'feed.scope.toggle',
 	'feed.more',
-	// Messages: Spaces or Chats ({mode}), and the AI apps dialog.
+	// Messages: Spaces or Chats ({mode}), the AI apps dialog, a conversation or
+	// channel ({id}), Message requests and New group; in Spaces a community
+	// ({id}), a section folding ({id}), Add channel, New message, and Create or
+	// Join a community.
 	'messages.mode',
 	'messages.ai',
+	'messages.open',
+	'messages.requests',
+	'messages.new-group',
+	'messages.community',
+	'messages.section',
+	'messages.add-channel',
+	'messages.new-dm',
+	'messages.create-community',
+	'messages.join-community',
 	// The notification history: a category chip ({category}), Unread only, Reset
 	// filters, Mark all read, Retry, Load older, Settings and Log in.
 	'notifications.category',
@@ -74,6 +86,7 @@ export const SHELL_COMMANDS = [
 	'notifications.read-all',
 	'notifications.retry',
 	'notifications.more',
+	'notifications.open',
 	'notifications.settings',
 	'notifications.login',
 	'search.submit',
@@ -86,6 +99,30 @@ export const SHELL_COMMANDS = [
 	'search.open-schemas',
 	'search.view',
 	'search.more',
+	// The schemas browse page: search, the view, sort and show pills, open
+	// the Schema builder, the reference docs and Load more.
+	'schemas.submit',
+	'schemas.view',
+	'schemas.sort',
+	'schemas.show',
+	'schemas.create',
+	'schemas.docs',
+	'schemas.more',
+	// The Components library: search, the Schemas button, the library, view,
+	// sort and show pills, and Load more.
+	'components.submit',
+	'components.schemas',
+	'components.lib',
+	'components.view',
+	'components.sort',
+	'components.scope',
+	'components.more',
+	// One card ({id}, its key): show a design ({design}), toggle a reaction
+	// ({token}), add to or remove from the library, open the save-version panel.
+	'components.design',
+	'components.react',
+	'components.library',
+	'components.version',
 	// The Lopu page: Chat or Voice ({mode}), show or hide the conversations
 	// column, open the conversations sheet (mobile), Sign in and Create an account.
 	'lopu.mode',
@@ -94,7 +131,8 @@ export const SHELL_COMMANDS = [
 	'lopu.login',
 	'lopu.register',
 	'settings.tab',
-	'settings.login'
+	'settings.login',
+	'settings.switch'
 ] as const;
 
 export type ShellCommandName = (typeof SHELL_COMMANDS)[number];

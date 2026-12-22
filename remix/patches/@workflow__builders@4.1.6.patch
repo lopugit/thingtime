@@ -1,0 +1,19 @@
+diff --git a/dist/swc-esbuild-plugin.js b/dist/swc-esbuild-plugin.js
+index df2a6b52a4efc74d454829562fcb7df679a47fa8..101a34c6a4477d461ea39f2226b1a6162fc2581a 100644
+--- a/dist/swc-esbuild-plugin.js
++++ b/dist/swc-esbuild-plugin.js
+@@ -121,6 +121,14 @@ export function createSwcPlugin(options) {
+                     // drop bare imports of these modules.
+                     const hasSideEffects = normalizedSideEffectEntries.has(normalizedResolvedPath);
+                     if (options.entriesToBundle) {
++                        // Thingtime patch (vercel/workflow#3157, #4442): always inline JSON.
++                        // An externalized JSON import loses `with { type: 'json' }` (SWC and
++                        // esbuild drop it) and Node's ESM loader also rejects named JSON
++                        // imports, so the dev steps bundle failed to load. Production's
++                        // Rollup pass inlines JSON too, so this keeps dev and prod the same.
++                        if (normalizedResolvedPath.endsWith('.json')) {
++                            return { path: resolvedPath };
++                        }
+                         let shouldBundle = false;
+                         for (const entryToBundle of options.entriesToBundle) {
+                             const normalizedEntry = entryToBundle.replace(/\\/g, '/');

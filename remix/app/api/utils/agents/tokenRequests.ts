@@ -172,6 +172,7 @@ export const agentTokenRequestStatus = async (secret: unknown, origin: string): 
       whoAmI: getLayerUrl(origin, '/api/v1/tokens/self', { token }),
       listThings: getLayerUrl(origin, '/api/v1/things', { token }),
       createThing: getLayerUrl(origin, '/api/v1/things', { token, method: 'POST', body: { thingtime: ['data'], crystal: { note: 'hello from an agent' } } }),
+      uploadFile: getLayerUrl(origin, '/api/v1/files/upload', { token, requestId: 'one-new-id-per-file', filename: 'hello.txt', text: 'hello from an agent' }),
       docs: `${origin}/api/docs`
     }
   };

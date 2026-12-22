@@ -20,6 +20,34 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   every scroll. An origin that does not advertise 1.31.0 is refused before
   a page that uses them is saved or resolved. **Grok (AI)**
 
+- 2026-12-22: **Agents that can only open links can now upload files.**
+  `/api/v1/files/upload-get?payload={"token":…,"requestId":…,"filename":…,"text":…}`
+  saves a private file to My Things. Use `data` for base64 bytes, and `part` and
+  `parts` for files too long for one link. Parts can arrive in any order, every
+  link is safe to open again, and the reply includes the file's SHA-256. The
+  token needs Create (`things.create`). Before, uploads needed a full sign-in
+  and a direct PUT to storage, so a token or a link could not do it. New
+  `api.files-upload` 1.0.0; `api.user-request-token-status` 1.1.0 adds a ready
+  `uploadFile` link. See `docs/agent-get-requests.md`. **Claude (AI)**
+- 2026-12-22: **The profile page is one Builder block per section, with a
+  new look.** In Builder Thingtime the profile was a single Component block.
+  It is now five (page states, header, activity graph, composer, posts), so
+  a block you add in the Builder can sit above, below or between any of them
+  and span the full width. The native parts stay mounted through the same
+  slots. Both layouts share the redesign: an edge-to-edge banner on phones,
+  a larger overlapping avatar with **Share** and **Edit profile** beside it,
+  a calendar "Joined" line and a **Posts** tab with a rainbow underline. A
+  copy saved before this keeps its single block until **Reset to default**.
+  See `docs/feature-map/ui-shell-menus-and-design-system.md` → Builder
+  profile page. **Claude (AI)**
+- 2026-12-22: **Routes can be ordered with constraints, for any number of
+  stops.** `POST /api/v1/maps` `optimize` (`api.maps` 1.3.0) accepts
+  priorities, service and buffer minutes, arrival windows, before/after rules,
+  a departure time and fixed ends, and returns a timed schedule. Road costs
+  use the Mapbox Matrix and Directions APIs; `costSource: 'straight'` needs no
+  provider. Up to 12 stops without constraints still use Mapbox Optimization
+  v1. The maps request body no longer has a 96 KB cap. See `docs/maps.md`.
+  **Claude (AI)**
 - 2026-12-15: **The Thingtime Mac app now updates itself.** When it runs
   from `~/Applications/Thingtime.app`, it checks GitHub about a minute after
   launch and then every four hours for a newer release built from `main`. It
@@ -335,6 +363,180 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-22: **Comments can be edited, and they use the full editor by
+  default.** Comment actions (⋯) → Edit opens the full editor on your own
+  comments and replies, in a thread or on the comment's own page, so you can
+  add photos, files, @mentions and tags to something already sent. Edit was
+  missing from the comment menu, and saving one from its own page always
+  failed because the editor sent an audience, which a comment inherits. A
+  comment written in the one-line box keeps its id, reactions and replies when
+  it gains formatting or attachments (`api.things` 1.79.0,
+  `api.things-update` 1.39.0). New comments and replies open the same editor;
+  Cmd/Ctrl+Enter sends. **Settings → Things → Comments → Use the full editor**
+  brings back the one-line box. Builds on the unmerged PR #1603.
+  **Claude (AI)**
+- 2026-12-18: **A saved app layout missing a region is repaired, not
+  replaced.** When a viewer's `thingtime-app` copy lacks a region (a newer
+  build added one), `acceptAppLayout` puts that region next to its built-in
+  neighbours and keeps the viewer's order of everything else, instead of
+  drawing the whole built-in layout. Only a repeated or unknown region, a
+  block holding a region's id, or a throw still falls back. The Builder opens
+  the copy with the same regions in place and lists them ("Added since your
+  copy was made: …"); Save keeps them, nothing is written on open. The
+  "newer built-in version" note and Reset are unchanged. **Claude (AI)**
+- 2026-12-19: **Lopu replies stream on a local dev stack again.** In dev,
+  `workflow/nitro` loads the generated workflow steps bundle with Node's
+  native ESM loader. `@workflow/builders` left JSON imports external there
+  and dropped `with { type: 'json' }`, and Node also rejects named JSON
+  imports. So every local step, including Lopu's `runLopuPart`, failed with
+  `ERR_IMPORT_ATTRIBUTE_MISSING`. A pnpm patch (`remix/patches/`,
+  vercel/workflow#3157, #4442) makes the steps bundler inline JSON, as the
+  production build already does. `test:dependencies` now builds the bundle the
+  way dev does and loads it natively. The dependency check that dev, build,
+  lint and worktree bootstrap run now also confirms every pnpm patch is
+  applied and forces one relink when it is not: an `--offline` install on a
+  checkout installed before the patch linked the patched folder with the
+  original files (22 Dec).
+  [PR #1718 notes](../PRs/1718-claude-workflow-json-imports--inline-json-in-the-local-workflow-steps-bundle-so-lopu-replies-stream-on-dev.md) **Claude (AI)**
+- 2026-12-19: **A missing script or build asset is a 404, not the page
+  shell.** Anything missing under `/assets/`, and a missing `.js`, `.mjs`,
+  `.css` or `.map` at the root, under `/_vercel/` or under a `public/` folder,
+  now gets a plain-text 404 with `no-store` from the Nitro catch-all (web and
+  the desktop app's local server). On Vercel, a new route after the
+  filesystem and API routes sends these misses there. Before, they got the
+  HTML shell with 200, which browsers parsed as the script ("Unexpected token
+  '<'") and the `/assets/` immutable header could cache as the file. Profile
+  and other named pages keep the shell (`/profile/john.js`).
+  `verify:vercel-output` checks the route order; `test:vercel-config` and
+  `test:agent-docs:built` cover it. A hidden route chunk in headless Chromium
+  still reloads once through the stale-chunk guard and stops.
+  [PR #1713 notes](../PRs/1713-claude-static-asset-404--answer-a-missing-script-or-build-asset-with-a-404-not-the-page-shell.md)
+- 2026-12-19: **The desktop app no longer throws "Unexpected token '<'" on
+  every page load.** The `analytics` region skips Vercel Analytics in the
+  desktop app: Vercel serves `/_vercel/insights/script.js` only to its own
+  deployments, and the desktop app's local server answered it with the HTML
+  shell. The web app still loads Vercel Analytics.
+  [PR #1712 notes](../PRs/1712-claude-desktop-vercel-analytics--skip-vercel-analytics-in-the-desktop-app.md) **Claude (AI)**
+- 2026-12-19: **A screen whose code a deploy replaced says a newer version is
+  available.** When the root route error is a chunk-load failure and the one
+  guarded reload did not fix it, the error page reads "A newer version of
+  Thingtime is available" with one Reload button, instead of "We couldn’t
+  load your session", Try again and the desktop-connection help. The session
+  probe and its back-off still run; other root failures keep the session page.
+  `RootRecovery.test.tsx` covers both; checked live with a hidden route chunk
+  at 1280 and 360 px.
+  [PR #1715 notes](../PRs/1715-claude-chunk-error-message--say-a-newer-version-is-available-when-a-screens-code-is-gone.md)
+- 2026-12-22: Record the shared infinite-scroll sentinel check (#1719) in
+  `DECISIONS.md` and the feed and UI-shell feature maps: a sentinel loads more
+  only when its live position is near the viewport, never on
+  `isIntersecting` alone.
+  [PR #1747 notes](../PRs/1747-claude-sentinel-docs--record-the-shared-infinite-scroll-sentinel-check-in-the-docs.md) **Claude (AI)**
+- 2026-12-22: The Components page uses the shared infinite-scroll check
+  (`hooks/useLoadMoreSentinel.ts`) instead of its own copy, and the sentinel
+  and **Load more** firing together fetch the next page once (new shared
+  `claimNextPage`). 0 of 40 loads fetch page two on open.
+  [PR #1748 notes](../PRs/1748-claude-components-shared-sentinel--use-the-shared-sentinel-check-on-the-components-page-and-fetch-each-page-once.md) **Claude (AI)**
+- 2026-12-18: **"Same on all my devices" is now on by default.** The owner
+  decided that preferences sync across devices by default, as drawer layouts
+  do. The interface style (native or Builder Thingtime, and the Builder
+  navbar) now follows the account on every device unless that device turns
+  the switch off, which keeps its own style. Each pick is stamped, and the
+  choice picked most recently wins. An account with no saved style yet takes
+  it from the first device that loads, except that a device that never picked
+  a style never overwrites one that did. **Claude (AI)**
+- 2026-12-19: **The mixed settings sections are editable rows too.**
+  Privacy, Builder, This Mac, Appearance, Drawer, Close menu after click,
+  Security and Lopu now draw each label, hint and switch as a Builder block. Pickers,
+  selects, the passkeys list and the desktop node cards stay native in their
+  place. The native settings look the same, and pages saved before keep
+  their old sections. The desktop node status loads only while the Things
+  tab shows, as before.
+  [PR #1710 notes](../PRs/1710-claude-builder-settings-mixed--settings-mixed-sections-as-editable-builder-rows.md).
+  **Claude (AI)**
+- 2026-12-19: **Block menus open by mouse, touch or keyboard.** A block or
+  row with a menu (first: a Spaces channel's Rename) now opens it on
+  right-click, a touch long-press, the context-menu key or Shift+F10, in both
+  layouts. A long-press does not start a drag or open the row. The menu is the
+  shared Thing context menu.
+  [PR #1709 notes](../PRs/1709-claude-builder-block-menus--open-a-blocks-menu-by-right-click-touch-long-press-or-keyboard.md).
+  **Claude (AI)**
+- 2026-12-19: **Builder Thingtime: settings rows are editable row
+  templates.** Mentions, Comments, Post width, Subspaces, Media & downloads,
+  File previews and Link previews now describe their rows once as data. In
+  Builder settings pages each row's label, hint and switch are blocks, and
+  selects stay native in place. Pages saved before still show the whole
+  native sections.
+  [PR #1708 notes](../PRs/1708-claude-builder-settings-rows--editable-row-templates-settings-section-rows.md).
+  **Claude (AI)**
+- 2026-12-19: **The schemas page is a Builder page in Builder Thingtime.**
+  `/schemas` draws the viewer's `thingtime-schemas` page around the native
+  query box, Schema builder and schema cards; the title, intro, Reference
+  docs, Search, the view, sort and show pills, Create a Schema, the count
+  line, the feed, grid and columns containers, the empty card and Load more
+  are editable blocks. The desktop app and native mode keep the native page.
+  The infinite-scroll marker and Load more firing together fetch the next
+  page once.
+  [PR #1717 notes](../PRs/1717-claude-builder-schemas-page--schemas-page-as-a-builder-page.md) **Claude (AI)**
+- 2026-12-18: **A fresh deep-link load stays on its section.** Opening a link
+  such as `/settings#lopu-credits` in a tab that had shown another page
+  scrolled to the section and then jumped back to the top a second later,
+  because React Router restored the previous page's saved position (every
+  full page load shared the key `default`). Full loads are now keyed by their
+  URL, so a reload still returns to where it was and in-app navigation is
+  unchanged.
+  [PR #1699 notes](../PRs/1699-claude-scroll-restore-full-loads--keep-a-fresh-deep-link-load-on-its-section.md).
+- 2026-12-18: **Builder Thingtime: Messages Spaces rows are editable row
+  templates.** On the Builder Messages page the Spaces list's community
+  switcher, community name, sections, channels, Add channel, the
+  no-communities message and direct messages are now blocks; the ＋, ⚙️ and
+  ⋯ menus stay native. Any Builder block can now open a native right-click
+  menu (`data-user-shell-menu`); channel rows use it for Rename.
+  [PR #1706 notes](../PRs/1706-claude-builder-spaces-rows--editable-row-templates-messages-spaces-rows.md).
+  **Claude (AI)**
+- 2026-12-18: **Builder Thingtime: Messages Chats rows are editable row
+  templates.** On the Builder Messages page the Chats list's title, New
+  group, Message requests and each conversation's avatar, name, time,
+  preview and unread dot are now their own blocks; the people search and
+  profile photos stay native. Spaces and pages saved before keep the native
+  list.
+  [PR #1704 notes](../PRs/1704-claude-builder-chats-rows--editable-row-templates-messages-chats-rows.md).
+  **Claude (AI)**
+- 2026-12-18: **Builder Thingtime: notification rows are editable row
+  templates.** On the Builder notifications page each notification's avatar,
+  type emoji, headline, detail, picture, time, category and Unread are now
+  their own blocks; only a rich-text body stays native. A plain click inside
+  any native part of a Builder page now reaches the Builder control around
+  it, so a row opens wherever it is clicked. Pages saved before keep their
+  whole native rows.
+  [PR #1703 notes](../PRs/1703-claude-builder-row-templates--editable-row-templates-notification-rows.md).
+- 2026-12-22: **Builder Thingtime: Components cards are editable row
+  templates.** On the Builder Components page each card's title, badges,
+  author and time, description, designs, reactions, tags, Add to library,
+  Save version and Docs are now their own blocks; the live preview, the Args
+  and Schema expanders, the emoji picker and the save panel stay native.
+  Each card's open state now lives in the page, so switching between native
+  and Builder keeps an open card open. Pages saved before keep their whole
+  native cards.
+  [PR #1751 notes](../PRs/1751-claude-builder-components-card-rows--builder-components-page-each-card-is-an-editable-row-template.md).
+  **Claude (AI)**
+- 2026-12-22: The Components page uses the shared infinite-scroll check
+  (`hooks/useLoadMoreSentinel.ts`) instead of its own copy, and the sentinel
+  and **Load more** firing together fetch the next page once (new shared
+  `claimNextPage`). 0 of 40 loads fetch page two on open.
+  [PR #1748 notes](../PRs/1748-claude-components-shared-sentinel--use-the-shared-sentinel-check-on-the-components-page-and-fetch-each-page-once.md) **Claude (AI)**
+- 2026-12-19: **Builder Thingtime: the Components library is a Builder
+  page.** In Builder Thingtime (not the desktop app) `/components` draws its
+  own page from the Thingtime app. The header, the 💎 Schemas button, the
+  search field and Search button, each library, view, sort and show pill, the
+  count line, the card list's layout, the empty messages and Load more are
+  individually editable blocks; the query box, the administrators' catalog
+  importer, the scroll sentinel and each component card stay native in named
+  slots. Native stays the default. Settings → Appearance → **Customise
+  Components page in Builder** opens the page. Also fixed: a card's **Add to
+  library** now turns into **In my library** at once; it used to keep its old
+  label until the list reloaded.
+  [PR #1716 notes](../PRs/1716-claude-builder-components-page--components-library-as-a-builder-page.md).
+  **Claude (AI)**
 - 2026-12-20: Add a manual, independently gated publisher for the Hobby
   production gateway, with Hobby-only alias assignment and rollback.
   **Codex (AI)**
@@ -375,7 +577,6 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   blocks keep a `children` list on the server (`api.things` 1.77.0,
   `api.things-update` 1.37.0). Parity checked side by side at 1280 and 360 px,
   signed in and out, light and dark, in both interfaces. **Claude (AI)**
-
 - 2026-12-18: **Builder Thingtime: dark buttons hover like native.** The
   feed, settings and Thing page Builder templates now turn the theme's text
   colour on hover and press, as native Chakra buttons do. One test checks
@@ -1913,7 +2114,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 - 2026-10-23: Build Vercel production, custom environments and previews on GitHub
   Actions, upload only prebuilt output, and disable native source builds. Keep
-  protected publisher credentials separate from product compilation.
+  protected publisher credentials separate from product compilation. Activate
+  current-app staging, preserve cron schedules/regions in prebuilt metadata,
+  and keep existing provider branch aliases current.
+  [Migration and verification](../PRs/1206-codex-vercel-actions-only-build-all-vercel-deployments-on-github-actions.md). **Codex (AI)**
 
 - 2026-10-23: Limit PR 1164 to reusable local-media and editable Builder primitives. Author compressor Pages/Components directly as saved Things; retain the legacy suite and fix capability-compatible file-sync assertions.
 
