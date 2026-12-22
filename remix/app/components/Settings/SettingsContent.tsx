@@ -5,12 +5,12 @@ import { EmailSettings } from '~/components/Mail/EmailSettings';
 import { LopuPromptSettings } from './LopuPromptSettings';
 import { InvitePanel } from '~/components/Invites/InvitePanel';
 import { SavedAiWaterfallsSettings } from './SavedAiWaterfallsSettings';
-import { MediaCacheSettings } from './MediaCacheSettings';
-import { FilePreviewSettings } from './FilePreviewSettings';
-import { MentionSettings } from './MentionSettings';
-import { CommentSettings } from './CommentSettings';
-import { PostWidthSettings } from './PostWidthSettings';
-import { LinkPreviewSettings } from './LinkPreviewSettings';
+import { useMediaCacheRows } from './MediaCacheSettings';
+import { useFilePreviewRows } from './FilePreviewSettings';
+import { useMentionRows } from './MentionSettings';
+import { useCommentRows } from './CommentSettings';
+import { usePostWidthRows } from './PostWidthSettings';
+import { useLinkPreviewRows } from './LinkPreviewSettings';
 import { NavLogoSettings } from './NavLogoSettings';
 import { NavStyleSettingRow } from './NavStyleSettings';
 import { TierFeatureComparison } from '~/components/Subscriptions/TierFeatureComparison';
@@ -22,12 +22,13 @@ import { useLocation, useNavigate } from 'react-router';
 import { AlgorithmManager } from './AlgorithmManager';
 import { LinkedDeployments } from './LinkedDeployments';
 import { NotificationSettingsSection } from './NotificationSettings';
-import { SubspacePreferencesSection } from '~/components/Subspaces/SubspacePreferencesSection';
+import { useSubspacePreferenceRows } from '~/components/Subspaces/SubspacePreferencesSection';
 import { PasskeysManager } from './PasskeysManager';
 import { SignInAliasesSettings } from './SignInAliasesSettings';
 import { PasswordManagerSettings } from './PasswordManagerSettings';
 import { TokenMinter } from './TokenMinter';
-import { RainbowButton, SettingRow, SettingsSection } from './SettingsSection';
+import { RainbowButton, SettingRow, SettingRows, SettingRowsSection, SettingsSection } from './SettingsSection';
+import { settingRowByKey, settingRowFields, toggleSettingRow, type SettingRowModel, type SettingsRowsSection } from './settingsRows';
 import { SecureVault } from './SecureVault';
 import { AccountSwitcher } from '~/components/Account/AccountSwitcher';
 import { AdminPanel } from '~/components/Admin/AdminPanel';
@@ -598,10 +599,22 @@ export const SettingsContent = ({
 		}
 	};
 
+	// Sections whose rows are data (settingsRows.ts): per-browser preferences.
+	const rowSections: Record<string, SettingsRowsSection> = {
+		mentions: useMentionRows(),
+		comments: useCommentRows(),
+		postWidth: usePostWidthRows(),
+		subspaces: useSubspacePreferenceRows(),
+		mediaCache: useMediaCacheRows(),
+		filePreviews: useFilePreviewRows(),
+		linkPreviews: useLinkPreviewRows()
+	};
+	const rowsEntry = (id: string, has: boolean): SettingsEntry => ({ has, summary: rowSections[id].summary, rows: rowSections[id].rows, body: <SettingRows rows={rowSections[id].rows} /> });
+
 	// Each section's controls, and each part a component draws whole, by its id
 	// in settingsPageItems.ts: whether it shows, and the short summary under its
 	// title. The native list and the Builder page both draw from this.
-	const entries: Record<string, { has: boolean; body: React.ReactNode; summary?: string }> = {
+	const entries: Record<string, SettingsEntry> = {
 		account: {
 			has: true,
 			summary: user?.displayName || user?.username || 'Not signed in',
@@ -685,19 +698,19 @@ export const SettingsContent = ({
 		profile: { has: !!user, body: user && <ProfileSettingsForm key={user.id} user={user} /> },
 		things: { has: true, body: <ThingsSettings /> },
 		// @mention suggestions in every text field (per-browser preferences)
-		mentions: { has: !!user, body: <MentionSettings /> },
+		mentions: rowsEntry('mentions', !!user),
 		// post conversations open by default + first page size (per-browser)
-		comments: { has: true, body: <CommentSettings /> },
+		comments: rowsEntry('comments', true),
 		// full-width posts — let a post span the page (per-browser)
-		postWidth: { has: true, body: <PostWidthSettings /> },
+		postWidth: rowsEntry('postWidth', true),
 		// subspaces — vote pills + default sort (per-browser preferences)
-		subspaces: { has: true, body: <SubspacePreferencesSection /> },
+		subspaces: rowsEntry('subspaces', true),
 		algorithms: { has: !!user, body: user && <AlgorithmManager key={user.id} /> },
 		// The desktop app's own settings: only Electron has its bridge.
 		desktop: { has: !!getElectronBridge(), body: <DesktopSettings /> },
-		mediaCache: { has: true, body: <MediaCacheSettings /> },
-		filePreviews: { has: true, body: <FilePreviewSettings /> },
-		linkPreviews: { has: true, body: <LinkPreviewSettings /> },
+		mediaCache: rowsEntry('mediaCache', true),
+		filePreviews: rowsEntry('filePreviews', true),
+		linkPreviews: rowsEntry('linkPreviews', true),
 		navLogo: { has: true, body: <NavLogoSettings /> },
 		appearance: {
 			has: true,
@@ -982,13 +995,15 @@ export const SettingsContent = ({
 	);
 };
 
+type SettingsEntry = { has: boolean; body: React.ReactNode; summary?: string; rows?: SettingRowModel[] };
+
 // Builder Thingtime: this category's Builder page (schemas/thingtimeApp/
 // settingsPageComponents.ts, or the viewer's own copy) in place of the native
 // list, with each section's native controls in its slot.
 function SettingsBuilderPage(props: {
 	tab: SettingsTab;
 	tabs: readonly { id: SettingsTab; label: string }[];
-	entries: Record<string, { has: boolean; body: React.ReactNode; summary?: string }>;
+	entries: Record<string, SettingsEntry>;
 	signIn: boolean;
 	adminOnly: boolean;
 	onTabChange: (tab: SettingsTab) => void;
@@ -1001,16 +1016,31 @@ function SettingsBuilderPage(props: {
 		tabs: tabs.map(({ id, label }) => ({ id, label, href: settingsTabHref(id) })),
 		has: { ...has, signIn, adminOnly },
 		line: Object.assign({}, ...SETTINGS_TABS.map(({ id }) => settingsHairlines(id, has))),
-		summary: Object.fromEntries(Object.entries(entries).flatMap(([id, entry]) => (entry.summary === undefined ? [] : [[id, entry.summary]])))
+		summary: Object.fromEntries(Object.entries(entries).flatMap(([id, entry]) => (entry.summary === undefined ? [] : [[id, entry.summary]]))),
+		rows: Object.fromEntries(Object.entries(entries).flatMap(([id, entry]) => (entry.rows ? [[id, settingRowFields(id, entry.rows)]] : [])))
 	};
-	const parts = Object.fromEntries(SETTINGS_PAGE_ITEMS[tab].map((item) => [settingsSlotName(item.id), entries[item.id]?.body]));
+	// A rows section's own slot is for a page saved before its row templates:
+	// that page draws the whole native section there.
+	const parts = Object.fromEntries(
+		SETTINGS_PAGE_ITEMS[tab].map(({ id }) => {
+			const entry = entries[id];
+			return [settingsSlotName(id), entry?.rows ? <SettingRowsSection id={id} section={{ summary: entry.summary, rows: entry.rows }} /> : entry?.body];
+		})
+	);
 	return (
 		<ShellPageHost
 			key={tab}
 			page={`settings-${tab}`}
 			scope={{ settings: scope }}
 			parts={parts}
+			keyedParts={{
+				'settings-row': (key) => settingRowByKey(entries, key)?.node,
+				'settings-row-control': (key) => settingRowByKey(entries, key)?.control
+			}}
 			handlers={{
+				'settings.switch': ({ input }) => {
+					if (typeof input.section === 'string') toggleSettingRow(entries[input.section]?.rows, input.id);
+				},
 				'settings.tab': ({ input }) => {
 					const next = SETTINGS_TABS.find((item) => item.id === input.id);
 					if (next) onTabChange(next.id);

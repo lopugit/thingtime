@@ -698,7 +698,8 @@ and the appearance settings.
   `schemas/thingtimeApp/settingsPageComponents.ts` (classes `ttsp-`), on both
   `/settings/<tab>` and the `?settings=<tab>` popup. One table,
   `Settings/settingsPageItems.ts`, lists each category's items in order: a
-  section (title, description, optional summary and anchor) or a bare part.
+  section (title, description, optional summary and anchor), a section with
+  `rows`, or a bare part.
   Both the native layout and the Builder template are drawn from it, so a new
   setting is one row there plus its body in `SettingsContent.tsx`.
   - **Seam.** `SettingsContent.tsx` builds each item's body once (`entries`,
@@ -707,13 +708,32 @@ and the appearance settings.
     the native layout as the Suspense fallback. Section bodies are native parts
     in `settings-<item>` slots; the tabs, section cards, titles, descriptions,
     summaries, hairlines and the signed-out card are editable blocks.
+  - **Rows.** A section with `rows` (Mentions, Comments, Post width,
+    Subspaces, Media & downloads, File previews, Link previews) builds its
+    rows as data in its own file (`useMentionRows()` and so on, returning
+    `SettingsRowsSection` from `Settings/settingsRows.ts`). The native list
+    draws them with `SettingRows`; the Builder page draws them with a keyed
+    `ttEach` over `shell.settings.rows.<section>`. In each row, the label, hint
+    and switch (`button role="switch"`, `settings.switch {section, id}`) are
+    blocks. Another control (a select) fills the `settings-row-control` slot,
+    and a row with no label (the media cache status and Clear) fills
+    `settings-row`, both keyed `<section>~<row>`. The section's own
+    `settings-<item>` slot is still filled with the whole native section
+    (`SettingRowsSection`) for pages saved before the rows. To add a row, add
+    it to the section's hook. To give another section rows, move its rows into
+    a hook and set `rows: true` on its item.
   - **Data.** `shell.settings.*` (`ShellSettingsScope`): `tabs` (`id`,
     `label`, `href`), `has.<item>` (plus `signIn` and `adminOnly`),
     `line.<item>` (the hairline between two bare parts, from
-    `settingsHairlines`) and `summary.<item>`. The editor shows
-    `EXAMPLE_SHELL_SETTINGS`, which turns every item on.
+    `settingsHairlines`), `summary.<item>` and `rows.<section>`
+    (`ShellSettingsRow`: `key`, `label`, `hint`, `switch`, `checked`,
+    `disabled`, `switchLabel`, `control`, `native`). The editor shows
+    `EXAMPLE_SHELL_SETTINGS`, which turns every item on and gives each rows
+    section one row of each kind.
   - **Commands.** `settings.tab {id}` (a tab is an `a[href]`, so a modified
-    click opens the category in a new tab) and `settings.login`.
+    click opens the category in a new tab), `settings.login` and
+    `settings.switch {section, id}` (flips that row's switch unless it is
+    disabled).
   - **Deep links.** Anchors (`lopu`, `lopu-credits`, `secure-vault`) are
     template ids; the hash handler opens the enclosing `details.ttsp-section`
     as it does `SettingsSection`. Drawer layouts read the account's layouts only
@@ -721,8 +741,9 @@ and the appearance settings.
   - **Customise.** Settings → Appearance → **Customise settings in Builder**
     opens the Appearance page. The other categories are pages of the same app.
   - **Parity.** `settingsPageComponents.test.ts` checks the rules, commands,
-    tab links, slot order, anchors, hairlines, example data, block expansion and
-    the render policy.
+    tab links, slot order, anchors, hairlines, example data, block expansion,
+    the render policy and the row template; `settingsRows.test.ts` checks the
+    row fields, the switch and key lookup.
 - **Builder Messages page.** In Builder Thingtime (not the desktop app)
   `/messages` draws `schemas/thingtimeApp/messagesPageComponent.ts` (classes
   `ttm-`) around the native Messenger parts. `Messenger/MessengerPage.tsx` is
