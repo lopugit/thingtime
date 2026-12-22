@@ -106,9 +106,184 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
-- 2026-11-11: Add an encrypted iOS Release export for an exact main commit and
-  one already-registered iPhone. Reuse production signing and verify device
-  profiles, signed entitlements and embedded targets before delivery. **Codex (AI)**
+- 2026-11-12: Embed the shared Apple credential provider in the existing iOS app,
+  with a fenced native Password AutoFill connection bridge, isolated shared
+  Keychain, scoped Apple App ID/profile bootstrap and release-package validation.
+  Retain editable web controls and distinguish simulator evidence from signed
+  physical password/passkey/OTP acceptance. **Codex (AI)**
+
+- 2026-11-12: Label current sync attempt bytes separately from the most recent
+  measured saved attempt in loaded activity history. Keep unknown bytes unknown,
+  preserve zero and per-attempt receipts, and clear old history synchronously
+  across account, device, origin or config changes. **Codex (AI)**
+
+- 2026-11-12: When an exact saved automatic sync setup is already pending behind
+  another device transfer, show its prior unknown failure and Recovery details
+  without a redundant Retry control. Actionable access and approval failures,
+  Pause, and unproven or idle recovery retain their normal controls. **Codex (AI)**
+
+- 2026-11-12: Preserve a verified newer signed standalone macOS Passwords
+  companion when installing an older nested companion, without stopping or
+  rolling back the standalone app. Equal or older verified companions retain
+  the quit-and-replace path. Unknown version or incompatible signing evidence
+  stops installation before staging, so an unverified newer provider cannot be
+  downgraded. Runtime native capability acceptance remains separate.
+  **Codex (AI)**, reviewed by **Lopu (AI)** and corrected by **Codex (AI)**
+
+- 2026-11-12: Expose Photos upload speed and hourly limits on device, folder
+  and saved sync cards, with native aggregate enforcement and active policy-only
+  saves. Queue concurrent cloud path checks instead of rejecting a five-item
+  Photos batch when two checks are active. Clear stale authority holds after
+  fresh authorization, wake saved work after late foreground identity verification,
+  preserve short pacing deadlines, queue paced background
+  tasks within signed URL lifetimes, checkpoint expected upload-limit waits,
+  and report closed failure reasons and operations. Physical background
+  acceptance remains a separate release gate. See [PR1481 evidence](../PRs/1481-codex-ios-photos-recovery-limits-fix-ios-sync-recovery-and-expose-scoped-upload-limits.md). **Codex (AI)**
+
+- 2026-11-12: Give the macOS Passwords companion standard responder-chain Edit
+  shortcuts so Command-V reaches focused web inputs. Keep credential delivery
+  native, preserve identity/entitlements, and advance companion host/extension
+  to 1.0.10/build 11. Menu contract tests pass; signed keyboard acceptance is
+  separate. Keep the native destination header neutral after verified readiness
+  while retaining initialization errors. **Codex (AI)**
+
+- 2026-11-12: Reconcile native TOTP setup-link intake with the current password
+  editor and account lifecycle. Keep one-use seeds transient, require editable
+  review plus explicit Save, preserve current drafts and passkey behavior, and
+  add native/browser security coverage. Signed-app and live-provider acceptance
+  remain separate checks. [Review and acceptance notes](../PRs/PR-1479-native-authenticator-intake.md). **Codex (AI)**
+
+- 2026-11-12: Retire only exact native source-changed file-batch members
+  proven never canonically dispatched, preserving all marked or ambiguous
+  original receipts. A lost journal reply is idempotent, and fresh sealed
+  backup reconciliation must publish any replacement identity. A saved terminal
+  local feed now drains its pending original receipts before completion even
+  when a batch admission misses. A sealed local feed recovers superseded parent
+  dependents through their original receipts, retiring only proven unpublished
+  children before a fresh full scan; ambiguous publication stays retained.
+  The native identity diagnostic remains value-free. See [PR 1478](../PRs/1478-codex-sync-source-identity-and-batch-recovery.md). **Codex (AI)**
+
+- 2026-11-12: Show the current indexed-entry count during a resumed folder scan
+  even when an older saved hierarchy remains visible; label its total as still
+  being discovered and retain the saved tree separately. **Codex (AI)**
+
+- 2026-11-11: Correct AppID compatibility to WebAuthn's documented same-site
+  browser rule using one private-PSL-aware validator in the hook and provider;
+  accept parent paths and same-host ports while preserving RP-bound signing,
+  allowlists, verification and appid:false. Add closed rejection diagnostics.
+  Adapter 0.5.1 / passwords 1.9.1; live AWS acceptance remains separate. **Codex (AI)**
+
+- 2026-11-11: Recover an exact saved automatic folder intent after an idle
+  strict scanner using the original job identity and a separately advertised
+  worker contract (`api.devices-sync-control` 1.6.0). Defer one-way child hints
+  whose parent has not arrived until a complete sealed inventory can order
+  creation safely. Retain earlier receipts and strict refusal on incomplete
+  or conflicting inventories. See [PR 1476](../PRs/1476-codex-sync-capability-refresh-saved-folder-recovery.md). **Codex (AI)**
+
+- 2026-11-11: Continue an original file-batch recovery after a proven unpublished
+  parent revision, retaining member order and receipt guards until a replacement
+  parent is confirmed. See [PR 1476](../PRs/1476-codex-sync-capability-refresh-saved-folder-recovery.md). **Codex (AI)**
+
+- 2026-11-11: Add private fixed-category native upload source guard and failure-code
+  counts after a closed batch refusal, keeping file paths, content and raw errors
+  out of diagnostics and preserving upload validation. See [PR 1476](../PRs/1476-codex-sync-capability-refresh-saved-folder-recovery.md). **Codex (AI)**
+
+- 2026-11-11: Refresh a Mac folder-sync context's selected-origin capability
+  manifest once when a saved operation encounters an incompatible cached
+  version after deployment. Keep exact account/window fences and SemVer refusal;
+  the refresh hint stays inside Electron and does not change the native or HTTP
+  contract. **Codex (AI)**
+
+- 2026-11-11: Keep the shared authenticated menu controller outside the single-file
+  embed dependency graph, preserving the unchanged bundle budget and first-open
+  menu focus through lazy permission loading. See [PR 1463](../PRs/1463-things-app-archive-menu-20261111-shared-archive-actions.md). **Codex (AI)**
+
+- 2026-11-11: Make Archive/Restore shared persisted Thing actions across Builder
+  apps, posts, comments, messages and library menus. Preserve public audiences
+  and provide protected metadata-only restoration; verify exact app-card paths
+  and stale-menu races through isolated real API/Chrome checks. See
+  [PR 1463](../PRs/1463-things-app-archive-menu-20261111-shared-archive-actions.md). **Codex (AI)**
+- 2026-11-11: Recover saved folder-sync work after a legacy uncertain file
+  publication or cancelled native scan. Fence the original upload identity
+  through the accounted Files Timeline transaction (`api.files` 1.13.0), then
+  require fresh sealed reconciliation before advancing. Release the native
+  scanner lane on one-way failures, retain exact job enrollment, and remove
+  the 256-sync-config account ceiling while paging remains bounded. Load the
+  read-only root list during an active native task, defer expired early path
+  observations to sealed indexing, and use Mac 1.22 exact source stamps to
+  avoid hashing a captured upload twice while retaining byte-digest proof.
+  [PR 1471 details](../PRs/1471-codex-sync-receipt-recovery.md). **Codex (AI)**
+- 2026-11-11: Classify recognized Console billing, spend-limit, model-access and
+  unsupported-parameter responses into fixed safe chat diagnostics. Unknown
+  responses retain status-only messages; upstream text and credential/request
+  echoes remain private. Reply capability 1.23.2; live rejection cause remains
+  unverified until the authorized real-account retry. **Codex (AI)**
+- 2026-11-11: Explain Facebook's exact New Pages Experience endpoint/account
+  restriction with fixed safe copy while preserving confirmed grants and
+  permission-denied diagnostics. Feed 2.0.2 / diagnostics 1.0.1. **Codex (AI)**
+
+- 2026-11-11: Correct private S3 setup examples to permit exact-origin signed GET/HEAD downloads alongside PUT uploads, and add a browser regression for encrypted attachment CORS failure and successful byte-verified download. — Codex (AI)
+
+- 2026-11-11: Consolidate the reviewed Connections, password editor, Facebook
+  grant diagnostics and Claude effort corrections into one release; negotiate
+  personal replies against the active same-origin API before sending. **Codex (AI)**
+
+- 2026-11-11: Bind saved Component instance arguments explicitly to parent rows,
+  preserve bindings through editable expansion, and keep nested Component
+  Actions and field submissions on their own live surface. See [PR 1465 evidence](../PRs/1465-codex-component-row-argument-bindings-reusable-component-arguments.md). **Codex (AI)**
+
+- 2026-11-11: Require both frontend and same-origin active API capabilities for
+  named Google actions; keep newer previews unavailable against older shared
+  handlers, and distinguish service projection 2.3 from Facebook metadata 2.2.
+  **Codex (AI)**
+
+- 2026-11-11: Add explicitly scoped Google service reads to named connections,
+  with document IDs, opaque pagination, complete redacted JSON, editable action
+  controls and compatible older-client projections. Real provider acceptance
+  remains separate; see [PR 1464 evidence](../PRs/1464-codex-google-service-actions-current-add-scoped-google-service-actions-to-saved-authorizations.md). **Codex (AI)**
+- 2026-11-11: Make password workspace controls, structured imported fields, source
+  history and attachments individually editable with private transient values.
+  Preserve current verification, branding, generator and passkey flows. See
+  [PR 1468 evidence](../PRs/1468-codex-password-editor-current-editable-password-workspace.md). **Codex (AI)**
+- 2026-11-11: Verify actual Facebook grants for default and named OAuth; expose
+  requested/confirmed permissions separately and add exact-owner, read-only
+  Connections access diagnostics for basic posts and optional engagement fields.
+  Saved content and credentials remain untouched by inspection. **Codex (AI)**
+- 2026-11-11: Normalize personal-provider chat effort against the resolved saved
+  model catalog, preventing unsupported High effort on Claude Haiku 4.5 while
+  preserving supported tuning, the selected key and BYO billing. Advertise reply
+  PATCH 1.23.1 and require it for personal-provider chat clients. **Codex (AI)**
+
+- 2026-11-11: Stabilize editable Photos progress and expose upload speed/data
+  settings. Add the explicit canonical background-file transfer contract,
+  preserve automatic recovery after system interruption and saved-settings
+  authority holds, retain Pause and authorization boundaries, and distinguish
+  deferred work from a failed continued task. Simulator logic and physical
+  background execution remain separate acceptance gates. See [PR 1466 evidence](../PRs/1466-codex-ios-photos-background-hardening-keep-photos-transfers-running.md). **Codex (AI)**
+
+- 2026-11-11: Inspect exact TestFlight upload state and diagnostic codes when
+  the build is still missing from Apple's normal build list. **Codex (AI)**
+
+- 2026-11-11: Continue date-ordered iPhone Photos backup while an iCloud
+  original downloads. Retain deferred originals across interruptions and show
+  measured iCloud retrieval alongside the active upload stage.
+  [Verification](../PRs/1451-codex-ios-photos-automatic-retry-resume-interrupted-iphone-photos-backups-and-stream-newest-first-batches.md). **Codex (AI)**
+
+- 2026-11-11: Keep scoped file-sync reservations out of browser-session draft
+  cleanup. A separate browser sign-out no longer interrupts a still-authorized
+  native upload. Explicit cancellation and expiry still apply.
+  [Verification](../PRs/1451-codex-ios-photos-automatic-retry-resume-interrupted-iphone-photos-backups-and-stream-newest-first-batches.md). **Codex (AI)**
+
+- 2026-11-11: Keep unsaved profile image edits and uploads when Edit profile
+  switches between the desktop dialog and mobile sheet. **Codex (AI)**
+
+- 2026-11-10: Edit profile and subspace images in the shared picker with
+  reversible framing, CSS and image attributes. Builder and image editing use
+  the same standards-based property and attribute inspector. [Verification](../PRs/1447-codex-shared-image-editor-add-shared-image-presentation-and-standards-inspector.md). **Codex (AI)**
+
+- 2026-11-10: Add task-level, status and project multi-selection to the Agent
+  overview read adapter, with pagination-safe filtering and reusable editable
+  Builder multiple-select controls. **Codex (AI)**
 
 - 2026-11-10: Add authored page selection, cursor-backed keyed collections
   and bounded Action batches. Check exact owner-folder placement in opted-in

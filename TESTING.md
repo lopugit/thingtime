@@ -11229,9 +11229,30 @@ Manual (signed in, after `POST /api/v1/admin/webpages/seed-demos`):
 
 ## Password manager and native AutoFill
 
-- [ ] Browser fixture `password-manager.browser.tsx` / `check-password-manager-browser.cjs`: exercise linked-pending, unknown legacy and synchronized replies through manager + passkey-guide notices. Pending/unknown must not display generic Connected or append the create-passkey next step; existing editable role=status feedback/retry remains intact. Real signed OS acceptance is separate.
-- [ ] Native index status: disabled/failing OS index retains the linked account but reports `linked-index-pending`, offers Connect retry, and never reports synchronized. Verify both macOS/iOS, then enable indexing and require an actual successful replacement before `index-synchronized`. Legacy/missing helper states stay unknown. No secret/identity/error payload appears in status.
-- [ ] Change account/origin or disconnect during a delayed index replacement. Reject the old result, finish stale-index cleanup before a new queued replacement, and verify current-account suggestions/fill only. Failed best-effort clearing must not claim synchronization; provider read authorization remains owner-bound.
+- [ ] iOS embedded provider: build the final host+extension, verify exact bundle IDs,
+  shared iOS-only Keychain group, both AutoFill entitlements, Face ID usage text
+  and matching versions. Run Swift host-scope/commit-fence tests, release/profile
+  Python tests and registry helper Ruby tests. In the signed physical app,
+  connect/decline enablement, verify the account, fill a password on an independent
+  HTTPS site, register/use a passkey, and test OTP on iOS 18+. Exercise logout,
+  owner/origin switches during document/cookie awaits, parallel status requests,
+  stale same-URL documents, wrong verification, Disconnect/reload and OS-disabled
+  state. Busy requests receive correlated retry feedback; no old completion or
+  cookie enters the new document. Simulator/build evidence is not device acceptance.
+
+- [ ] With a signed newer standalone `Thingtime Passwords.app` running, install
+  a verified Thingtime bundle whose nested companion is older. Confirm the
+  standalone path, inode, version, signature, Keychain group and running PID
+  stay intact while the main app and Node update; verify runtime `native.passwords`
+  negotiation and a normal provider status/action separately. Equal or older
+  standalone companions must still require a clean quit before replacement.
+  Malformed or reversed versions, different signing/team/group/entitlement or
+  changed destination during staging must refuse safely. Also test an idle
+  newer companion with mismatched signing and an unreadable version/profile:
+  neither may be staged or replaced, and the diagnostic must not print the
+  verifier's raw error. A failed main install
+  must restore the old main app without touching a preserved companion. Run
+  `node --test electron/test/install-local-app.test.cjs` for the synthetic guards.
 
 
 - [ ] When adding optional password fields, run `pnpm --dir remix run test:schemas`
