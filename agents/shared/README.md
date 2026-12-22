@@ -97,6 +97,8 @@ where to read it.
 - Builder pages stay fast: `FUNDAMENTALS.md` §8 and "Fast Builder pages" in
   `AI_ALL.md`.
 - The owner's recorded decisions: `DECISIONS.md`.
+- Which engineering skill pack each role uses, and its limits: "Engineering
+  skill packs on Thingtime work" in `AI_ALL.md`.
 
 When two designs both work, choose the one that keeps the base item atomic
 and general. When the sources above do not settle a question, choose the
