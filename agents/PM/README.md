@@ -181,10 +181,16 @@ Requested by the owner on 16 December 2026. The verbatim request is in
     state file and stops using the copy.
   - Every scheduled prompt is the same short pointer and adds no rules of its
     own: "Thingtime project manager run. Do one bounded pass, then stop.
-    Follow agents/PM/README.md and agents/shared/README.md on origin/main
-    and the shared state file
-    /Users/lopu/.claude/projects/-Users-lopu-things-code-lopugit-thingtime/memory/thingtime-pm-state.md.
-    Those are the only instructions; this prompt adds none." A project
+    Your instructions are `agents/PM/README.md` and
+    `agents/shared/README.md` in the Thingtime repo on `origin/main`: from
+    /Users/lopu/things/code/lopugit/thingtime run `git fetch origin main`,
+    then `git show origin/main:<path>`. If they are not on main yet, read
+    them from `origin/claude/pm-shared-instructions`. This prompt adds no
+    other instructions." The owner asked for this on 22 December 2026, so
+    that every agent of one type always gets the same instructions. The
+    shared state file is
+    `/Users/lopu/.claude/projects/-Users-lopu-things-code-lopugit-thingtime/memory/thingtime-pm-state.md`.
+    A project
     manager on a faster schedule may add one sentence that names its lean
     pass, as described in the run procedure below.
   - When the owner changes the instructions in any project manager chat, the
@@ -235,4 +241,18 @@ Requested by the owner on 16 December 2026. The verbatim request is in
     `/Users/lopu/.claude/projects/-Users-lopu-things-code-lopugit-thingtime/memory/thingtime-lead-dev-state.md`.
   - Until a Lead Dev chat exists and is working, the project manager keeps
     guiding merges as before.
+  - The chat exists. "Thingtime Lead Engineer"
+    (`local_669b82e2-c755-436b-a992-f628d96bb721`, Opus 5.6 high) was started
+    on 22 December 2026 at 11:56 UTC on the owner's request. The owner calls
+    the role "Lead Engineer"; the folder stays `agents/lead-dev/`. No project
+    manager starts another one. The Lead Engineer edits
+    `agents/lead-dev/README.md` itself.
+- CI makes no AI API calls (owner, 22 December 2026). The Lopu workflows that
+  call an AI API (`resolve-pr-conflicts.yml`, `rebase-pr-stacks.yml`,
+  `all-branch.yml`) are disabled and stay off until the owner says otherwise.
+  No bot updates a behind pull request: each chat updates its own, one at a
+  time, or the Lead Engineer does it in a merge train.
+- Temporary overrides. The owner sometimes changes a usage rule for a limited
+  time. Such an override is written in the shared state file with its end
+  date, and until that date it wins over the text in this file.
 - The owner stops a schedule by telling any project manager chat to stop.
