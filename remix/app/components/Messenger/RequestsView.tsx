@@ -73,14 +73,16 @@ export const RequestsView = ({
             align="center"
             gap={2}
             padding={2}
-            borderBottom="1px solid var(--tt-border-light, #f0f0f2)"
+            borderRadius="var(--tt-radius-md, 10px)"
+            border="1px solid var(--tt-border-light, #f3f3f5)"
+            marginBottom={2}
           >
             <Box flex={1} minWidth={0}>
               <Box fontWeight={600} fontSize="13.5px" overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap">
                 {chatDisplayName(chat, viewerId)}
               </Box>
               <Box fontSize="12px" color="var(--tt-muted, #9a9aa6)" overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap">
-								{chat.lastMessage?.text || (chat.lastMessage?.attachmentCount ? '📎 Attachment' : 'Wants to chat with you')}
+                {chat.lastMessage?.text || 'Wants to chat with you'}
               </Box>
             </Box>
             <Button

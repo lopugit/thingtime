@@ -7,21 +7,15 @@ import { drawerWidthCss, useDrawer, useDrawerLiveWidth, useIsMobileViewport } fr
 
 // Full-bleed app surfaces own the whole viewport (fixed-height panes with
 // their own internal scroll), so the footer and its tail spacer stay off —
-// a chat that scrolls the page under the composer is unusable. Matched by
-// prefix so /lopu/:chatId deep links stay full-bleed too.
-const FULL_BLEED_PATHS = ['/messages', '/lopu'];
-const isFullBleedPath = (pathname: string) => FULL_BLEED_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+// a chat that scrolls the page under the composer is unusable.
+const FULL_BLEED_PATHS = ['/messages'];
 
-// The page area, in three parts the app layout (schemas/thingtimeApp/appLayout.ts)
-// places as separate regions: the frame that makes room for the drawer, the
-// page content, and the footer.
-
-/** The page frame: content resizes beside a pinned desktop drawer and shifts
- * sideways under an open mobile one. Holds the page content and the footer. */
-export const MainFrame = ({ children }: { children?: React.ReactNode }) => {
+export const Main = (props) => {
 	const { loading, open, direction } = useDrawer();
 	const { width: drawerWidth, resizing } = useDrawerLiveWidth();
 	const isMobile = useIsMobileViewport();
+	const { pathname } = useLocation();
+	const fullBleed = FULL_BLEED_PATHS.includes(pathname);
 
 	// viewport-clamped drawer width shared with NavDrawer/Nav
 	const shiftCss = drawerWidthCss(drawerWidth);
@@ -64,7 +58,22 @@ export const MainFrame = ({ children }: { children?: React.ReactNode }) => {
 				transform={mobileShift || 'none'}
 				transition={loading || resizing ? 'none' : 'transform 0.28s ease-out'}
 			>
-				{children}
+				<Flex
+					className="mainFlexChildrenContainer"
+					position="relative"
+					// alignItems="center"
+					alignItems="flex-start"
+					// justifyContent="center"
+					justifyContent="flex-start"
+					flexDirection="column"
+					overflow="hidden"
+					width="100%"
+					minH="100vh"
+					maxWidth="100vw"
+				>
+					{props.children}
+				</Flex>
+				{fullBleed ? null : <Footer></Footer>}
 			</Flex>
 		</Flex>
 	);

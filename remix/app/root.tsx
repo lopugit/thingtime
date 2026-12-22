@@ -16,15 +16,15 @@ import { LOCAL_WORKSPACE_OWNER } from './local-workspace/runtime.client';
 import { GlobalStyles } from './globals/GlobalStyles';
 import { AppLayoutHost, type RootApp } from './components/Shell/AppLayoutHost';
 import { ChakraWrapper } from './Providers/Chakra/ChakraWrapper';
-import { LocalApiView } from './local-workspace/LocalApiView';
-import { WorkspaceThingtimeProvider } from './local-workspace/WorkspaceThingtimeProvider';
-import { SharePreviewHost } from './components/Sharing/SharePreviewHost';
-import { TimelineHost } from './components/Timeline/TimelineHost';
-import { ThingReplicaSyncHost } from './storage/ThingReplicaSyncHost';
-import { TimelineProvider } from './timeline/TimelineProvider';
-import { CurrentPageBuilderProvider } from './components/Builder/CurrentPageBuilder';
-import { BUILDER_OVERLAY_CHROME_CSS } from './components/Builder/BuilderOverlayHost';
-import { LidarScanProvider } from './components/NativeBridge/LidarScanProvider';
+import { ThingtimeProvider } from './Providers/ThingtimeProvider';
+import { DevKit } from './components/DevKit/DevKit';
+import { ElectronBridgeHost } from './components/Electron/ElectronBridgeHost';
+import { NativeBridgeHost } from './components/NativeBridge/NativeBridgeHost';
+import { VisualSettingsHost } from './components/VisualSettings/VisualSettingsHost';
+import { ThemeHost } from './components/ThemeSettings/ThemeHost';
+import { ConfettiCanvas } from './components/Landing/ConfettiCanvas';
+import { EasterEggs } from './components/EasterEggs/EasterEggs';
+import { MessengerNotifications } from './components/Messenger/MessengerNotifications';
 import { rememberAuthReturnTo } from './utils/authReturn';
 import { bindTransferIdentity } from './utils/thingTransfer/intent';
 import { rootIdentity } from './utils/rootIdentity';
@@ -221,16 +221,8 @@ export default function App() {
         )}
         </div>
         {isAuthorizePopup ? null : <DrawerSystem />}
-        </div>
-        {/* 🦄 Lopu: global floating launcher + draggable chat window (hidden on /lopu). */}
-        {mounted && !isAuthorizePopup && !isPasswordSurface ? <LopuHost /> : null}
-        {/* ⌘K quick switcher — global palette; renders nothing until opened. */}
         {/* Messenger: global new-message watcher (Lopu toasts + unread badge). */}
         {mounted && !isAuthorizePopup ? <MessengerNotifications /> : null}
-        {mounted && !isAuthorizePopup ? <WatchPendingApprovals /> : null}
-        {/* Signed out here but signed in on another Thingtime deployment →
-            "continue as" suggestions (cross-deployment auto-login). */}
-        {mounted && !isAuthorizePopup ? <AutoLoginPopup /> : null}
         {/* App-wide confetti canvas + easter eggs (🥚 party mode, window.tt). */}
         {!isStandalonePage ? <ConfettiCanvas /> : null}
         {mounted && !isStandalonePage ? <EasterEggs /> : null}
