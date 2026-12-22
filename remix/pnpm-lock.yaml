@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  '@workflow/builders@4.1.6':
+    hash: b7c6123301ccfd53cad6061440830da3a7c3758be80c532fb9aad8f57189885c
+    path: patches/@workflow__builders@4.1.6.patch
+
 importers:
 
   .:
@@ -8520,7 +8525,7 @@ snapshots:
   '@workflow/astro@4.0.16':
     dependencies:
       '@swc/core': 1.15.3
-      '@workflow/builders': 4.1.6
+      '@workflow/builders': 4.1.6(patch_hash=b7c6123301ccfd53cad6061440830da3a7c3758be80c532fb9aad8f57189885c)
       '@workflow/rollup': 4.0.16
       '@workflow/swc-plugin': 4.1.2(@swc/core@1.15.3)
       '@workflow/vite': 4.0.16
@@ -8532,7 +8537,7 @@ snapshots:
       - supports-color
       - ws
 
-  '@workflow/builders@4.1.6':
+  '@workflow/builders@4.1.6(patch_hash=b7c6123301ccfd53cad6061440830da3a7c3758be80c532fb9aad8f57189885c)':
     dependencies:
       '@swc/core': 1.15.3
       '@workflow/core': 4.8.1
@@ -8558,7 +8563,7 @@ snapshots:
       '@oclif/plugin-help': 6.2.37
       '@swc/core': 1.15.3
       '@vercel/cli-auth': 0.0.1
-      '@workflow/builders': 4.1.6
+      '@workflow/builders': 4.1.6(patch_hash=b7c6123301ccfd53cad6061440830da3a7c3758be80c532fb9aad8f57189885c)
       '@workflow/core': 4.8.1
       '@workflow/errors': 4.2.1
       '@workflow/swc-plugin': 4.1.2(@swc/core@1.15.3)
@@ -8626,7 +8631,7 @@ snapshots:
       '@nestjs/core': 11.1.28(@nestjs/common@11.1.28(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@swc/cli': 0.8.1(@swc/core@1.15.3)(chokidar@5.0.0)
       '@swc/core': 1.15.3
-      '@workflow/builders': 4.1.6
+      '@workflow/builders': 4.1.6(patch_hash=b7c6123301ccfd53cad6061440830da3a7c3758be80c532fb9aad8f57189885c)
       '@workflow/swc-plugin': 4.1.2(@swc/core@1.15.3)
       pathe: 2.0.3
     transitivePeerDependencies:
@@ -8638,7 +8643,7 @@ snapshots:
   '@workflow/next@4.1.5':
     dependencies:
       '@swc/core': 1.15.3
-      '@workflow/builders': 4.1.6
+      '@workflow/builders': 4.1.6(patch_hash=b7c6123301ccfd53cad6061440830da3a7c3758be80c532fb9aad8f57189885c)
       '@workflow/core': 4.8.1
       '@workflow/swc-plugin': 4.1.2(@swc/core@1.15.3)
       semver: 7.7.4
@@ -8652,7 +8657,7 @@ snapshots:
   '@workflow/nitro@4.1.7':
     dependencies:
       '@swc/core': 1.15.3
-      '@workflow/builders': 4.1.6
+      '@workflow/builders': 4.1.6(patch_hash=b7c6123301ccfd53cad6061440830da3a7c3758be80c532fb9aad8f57189885c)
       '@workflow/core': 4.8.1
       '@workflow/rollup': 4.0.16
       '@workflow/swc-plugin': 4.1.2(@swc/core@1.15.3)
@@ -8680,7 +8685,7 @@ snapshots:
   '@workflow/rollup@4.0.16':
     dependencies:
       '@swc/core': 1.15.3
-      '@workflow/builders': 4.1.6
+      '@workflow/builders': 4.1.6(patch_hash=b7c6123301ccfd53cad6061440830da3a7c3758be80c532fb9aad8f57189885c)
       '@workflow/swc-plugin': 4.1.2(@swc/core@1.15.3)
       exsolve: 1.0.7
     transitivePeerDependencies:
@@ -8696,7 +8701,7 @@ snapshots:
   '@workflow/sveltekit@4.0.16':
     dependencies:
       '@swc/core': 1.15.3
-      '@workflow/builders': 4.1.6
+      '@workflow/builders': 4.1.6(patch_hash=b7c6123301ccfd53cad6061440830da3a7c3758be80c532fb9aad8f57189885c)
       '@workflow/rollup': 4.0.16
       '@workflow/swc-plugin': 4.1.2(@swc/core@1.15.3)
       '@workflow/vite': 4.0.16
@@ -8723,7 +8728,7 @@ snapshots:
 
   '@workflow/vite@4.0.16':
     dependencies:
-      '@workflow/builders': 4.1.6
+      '@workflow/builders': 4.1.6(patch_hash=b7c6123301ccfd53cad6061440830da3a7c3758be80c532fb9aad8f57189885c)
     transitivePeerDependencies:
       - '@opentelemetry/api'
       - '@swc/helpers'

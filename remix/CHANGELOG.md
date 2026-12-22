@@ -106,13 +106,16 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
-- 2026-12-19: **The schemas page is a Builder page in Builder Thingtime.**
-  `/schemas` draws the viewer's `thingtime-schemas` page around the native
-  query box, Schema builder and schema cards; the title, intro, Reference
-  docs, Search, the view, sort and show pills, Create a Schema, the count
-  line, the feed, grid and columns containers, the empty card and Load more
-  are editable blocks. The desktop app and native mode keep the native page.
-  [PR #1717 notes](../PRs/1717-claude-builder-schemas-page--schemas-page-as-a-builder-page.md) **Claude (AI)**
+- 2026-12-19: **Lopu replies stream on a local dev stack again.** In dev,
+  `workflow/nitro` loads the generated workflow steps bundle with Node's
+  native ESM loader. `@workflow/builders` left JSON imports external there
+  and dropped `with { type: 'json' }`, and Node also rejects named JSON
+  imports. So every local step, including Lopu's `runLopuPart`, failed with
+  `ERR_IMPORT_ATTRIBUTE_MISSING`. A pnpm patch (`remix/patches/`,
+  vercel/workflow#3157, #4442) makes the steps bundler inline JSON, as the
+  production build already does. `test:dependencies` now builds the bundle the
+  way dev does and loads it natively.
+  [PR #1718 notes](../PRs/1718-claude-workflow-json-imports--inline-json-in-the-local-workflow-steps-bundle-so-lopu-replies-stream-on-dev.md) **Claude (AI)**
 
 - 2026-12-18: **The app layout is a Builder page.** `root.tsx` keeps only the
   providers and renders one Builder page, the Thingtime app's layout
