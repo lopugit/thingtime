@@ -1,3 +1,8 @@
+## 2026-12-23 — CodeQL handoff stops queueing runs for heads that already have one
+
+- The `pull_request_target` handoff no longer dispatches a second CodeQL run while a `pull_request` run for the same PR and exact head is active, and it skips title and description edits. Of the 300 runs before 2026-12-22 15:19 UTC, 120 were dispatches and none of them scanned anything; each only occupied a runner to find that out.
+- Conflicted PRs, targets without the listener, forks, retargeted PRs and failed lookups keep the dispatch. Branch pushes, `main`, the weekly schedule and the required Analyze checks are unchanged.
+
 ## 2026-12-13 — Storage `recovering` is temporary; daily jobs move to production due work
 
 - The storage monitor no longer fails on `recovering`, which is resumable repair. It asks production to run due work with one signed, capability-gated GET, and waits up to two minutes for `ready`:

@@ -1,5 +1,17 @@
 # Control-plane regression checklist
 
+## CodeQL PR handoff (2026-12-23)
+
+- Run `node --test .github/scripts/codeql-pr-handoff.test.mjs`. It executes the
+  real handoff shell against a synthetic `gh`. Only an active `pull_request` run
+  for the same PR and exact head that calls the protected analyzer may suppress
+  the dispatch. No run, another PR's run, a finished run, a run without the
+  protected analyzer, a fork run and a failed or malformed lookup must dispatch.
+- After rollout, open a mergeable PR and confirm that its `pull_request` run
+  supplies both required Analyze checks and that no `workflow_dispatch` run
+  follows. Edit its description and confirm that the handoff job is skipped.
+  Confirm that a conflicted PR still gets its dispatched exact-head scan.
+
 ## Durable CodeQL SARIF upload (2026-11-14)
 
 - Before each official Analyze action, require a fresh same-job core quota read

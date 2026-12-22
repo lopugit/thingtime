@@ -48,7 +48,7 @@ jobs:
         run: node --test .github/scripts/admin-model-order.test.mjs
 
       - name: Validate quota-aware CodeQL ordering
-        run: node --test .github/scripts/codeql-polling.test.mjs .github/scripts/codeql-quota-diagnostics.test.mjs .github/scripts/codeql-upload-recovery.test.mjs
+        run: node --test .github/scripts/codeql-polling.test.mjs .github/scripts/codeql-quota-diagnostics.test.mjs .github/scripts/codeql-upload-recovery.test.mjs .github/scripts/codeql-pr-handoff.test.mjs
 
       - name: Validate shared API budget deferral in resolver and stack handoffs
         run: node --test .github/scripts/gh-budget-deferral.test.mjs

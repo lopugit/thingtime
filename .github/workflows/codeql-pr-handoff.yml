@@ -13,7 +13,13 @@ permissions:
 jobs:
   handoff:
     name: Lopu queues an unprivileged PR scan
-    if: github.event_name == 'pull_request_target' && vars.CODEQL_CENTRAL_PR_ENABLED == 'true'
+    # A title or description edit leaves the head and the base unchanged, so the
+    # event that introduced this head already arranged its scan. An edit that
+    # retargets the PR carries changes.base and still needs the handoff.
+    if: >-
+      github.event_name == 'pull_request_target'
+      && vars.CODEQL_CENTRAL_PR_ENABLED == 'true'
+      && (github.event.action != 'edited' || github.event.changes.base.ref.from != '')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -43,6 +49,29 @@ jobs:
             echo "::error::Invalid default branch in the trusted repository payload."
             exit 1
           }
+
+          # A mergeable PR also starts a pull_request run, and that run supplies
+          # the required Analyze checks. Skip the dispatch only when such a run
+          # for this PR and exact head is still active and calls the protected
+          # analyzer. A conflicted PR, a PR without the listener, a fork PR
+          # (GitHub lists no pull_requests for it), a finished run and a failed
+          # lookup all keep the dispatch.
+          if runs="$(gh api "repos/$REPO/actions/workflows/codeql-analysis.yml/runs?event=pull_request&head_sha=$EXPECTED_HEAD_SHA&per_page=100")" &&
+             owner="$(jq -r --argjson pr "$PR_NUMBER" --arg sha "$EXPECTED_HEAD_SHA" \
+               --arg analyzer "$REPO/.github/workflows/codeql-analysis.yml@github-actions" '
+                 [.workflow_runs[]
+                   | select(.event == "pull_request" and .head_sha == $sha and .status != "completed")
+                   | select(any(.pull_requests[]?; .number == $pr))
+                   | select(any(.referenced_workflows[]?; .path == $analyzer))
+                   | .id] | first // empty' <<<"$runs")"
+          then
+            if [ -n "$owner" ]; then
+              echo "pull_request run $owner already owns the CodeQL scan of PR #$PR_NUMBER@$EXPECTED_HEAD_SHA; no second run is queued."
+              exit 0
+            fi
+          else
+            echo "::warning::Could not read the pull_request runs for PR #$PR_NUMBER; queueing the scan."
+          fi
 
           # The dispatch API itself is the only remaining failure mode here,
           # and it fails transiently: GitHub answers
