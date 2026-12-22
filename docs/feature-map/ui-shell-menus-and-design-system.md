@@ -267,6 +267,7 @@ JSON-LD comes from `downloadsSoftwareApplications` in
 | Native desktop View menu and Command/Control zoom input | `electron/main.cjs`, `electron/lib/window-zoom.cjs`; regression: `electron/test/window-zoom.test.cjs`, `pnpm --dir electron verify:window-zoom` (real Electron fixture) |
 | Thing context menu model (sections, actions, submenus, drill paths) | `app/components/Thingtime/ContextMenu/contextMenuModel.ts` |
 | Menu renderer, trigger, hover/right-click/pinned behaviour | `app/components/Thingtime/ContextMenu/ThingContextMenu.tsx`, `ThingContextMenuTrigger.tsx`, `useThingContextMenu.tsx` |
+| A block's or row's menu on right-click, touch long-press, the context-menu key or Shift+F10 | `app/components/Shell/BlockMenu.tsx` (`useBlockMenu(resolve)`: spread `triggerProps`, render `menu`), `Shell/blockMenuCore.ts` (`BlockMenuSpec`, `blockMenuModel`, the long-press tracker; tests `blockMenuCore.test.ts`) |
 | Base verbs every persisted Thing inherits (`open`, `inspect`, `copy-link`, `edit`, `share`, `delete`, `send-to-lopu`) | `app/schemas/thingActions.ts` (`THING_ACTIONS`), `ContextMenu/thingEntityMenu.ts` (`buildThingEntityMenu(capabilities, extensions)`) |
 | Persisted-Thing menu button used by cards and pages | `ContextMenu/PersistedThingMenu.tsx` (fetches the Thing on open, handles copy-link/open/inspect/send-to-lopu; adapters pass `extensions` + `capabilities` + `onAction`) |
 | Canonical link copying | `ContextMenu/thingEntityLink.ts` |
@@ -275,7 +276,9 @@ JSON-LD comes from `downloadsSoftwareApplications` in
 | Layering (z-index) | `app/components/Things/transferLayers.ts` and the shared layer constants; never ad-hoc z-index escalation |
 | Page shell, nav clearance, drawers | `app/components/Layout/Main.tsx`, `app/components/Nav/*` (`--tt-nav-clearance`, safe-area vars) |
 | App layout (what the root draws) | `app/schemas/thingtimeApp/appLayout.ts` (regions, frames, the built-in layout, `acceptAppLayout`) and `app/components/Shell/AppLayoutHost.tsx` (the region registry, each region's gate, and the host the root renders). `app/root.tsx` keeps only the providers and the values the gates read. Tests: `schemas/thingtimeApp/appLayout.test.ts` (`test:schemas`), `Shell/appLayoutRender.test.ts` (`test:nav`). |
+| Vercel Analytics | The `analytics` region in `Shell/AppLayoutHost.tsx` draws `VercelAnalytics`: `<Analytics />` on the web, nothing in the desktop app. Vercel serves `/_vercel/insights/*` only to its own deployments; the desktop app's local server answered the script with the HTML shell ("Unexpected token '<'" on every full load). Test: `Shell/vercelAnalytics.test.ts` (`test:nav`). |
 | Password surfaces | `app/root.tsx` keeps `/passwords/provider` in the focused authorization shell (the `popup` gate in `Shell/AppLayoutHost.tsx`); `/passwords` and `/settings/passwords` retain navigation while hiding floating assistant/developer launchers that can cover narrow credential controls. |
+| Scroll restoration | The `scroll-restoration` region in `Shell/AppLayoutHost.tsx` mounts `<ScrollRestoration getKey={scrollRestorationKey} />`. `Shell/scrollRestorationKey.ts` keys a full page load by its URL (React Router gives every full load the key `default`, so documents in one tab shared one saved position and a fresh `/settings#lopu-credits` jumped back to the top); in-app navigations keep their own entry key. Test: `Shell/scrollRestorationKey.test.ts` (`test:nav`). |
 | Custom drawer links and Thing attachments | `app/components/Nav/Drawer/drawerCustomItems.ts`, `customDrawerBlocks.ts`, `CustomDrawerItems.tsx`, and `useDrawer.tsx`; account-scoped device entries use parent IDs for arbitrary-depth menus, shared Commander search, individually editable Builder blocks. Add finishes both the root list and active submenu and creates in that parent. Submenu controls bind to each row’s available direct children (including migrated authored templates); leaf links and Add + stay available. Submenus stay below the root list with Back and ancestor navigation. Settings exposes parent selection, sibling ordering and the actual menu template, saved as a private webpage Thing through `SettingsDocumentHost`, with scoped legacy device-layout recovery and editable template migrations. `scripts/custom-drawer-acceptance.mjs` checks matched row styling, real API/browser persistence and nested Builder edits; its `nested` scope covers deeper menu navigation |
 | Synced drawer layouts | `app/components/Nav/Drawer/drawerLayoutConfig.ts` (model, per-setting three-way merge), `drawerLayoutSync.ts` (engine), `drawerLayoutTransport.ts` (generic Things API, `api.things` 1.70.0 `settings-config` kind), `DrawerLayoutSyncHost.tsx` (mounted in `DrawerSystem`), `Settings/DrawerLayoutSettings.tsx` + `drawerLayoutBlocks.ts`. Each device follows one layout ID (`settings.drawer.layoutSync`); pulls on load, drawer open, drawer touch after leaving the window and Settings open; pushes after edits. Return-to-window refresh is gated by Admin → Automation `web.pageData`. Tests: `test:nav`. |
 | Device menu and full page | `app/components/Things/ThingsPage.tsx`, `ThingsViews.tsx`, `app/components/Devices/deviceNavigation.ts`, `DeviceDetailsDrawer.tsx` (one shared details tree for drawer and page) |
@@ -407,9 +410,14 @@ and the appearance settings.
   password screens, mounted, signed-in owner) stays in code. Native
   Thingtime and the desktop app always draw the built-in layout from the
   bundle. Builder Thingtime draws the viewer's own `thingtime-app` page
-  (paint from cache, refresh in the background, like the navbar) when it
-  draws every region exactly once and no other block takes a region's id;
-  otherwise, or if it throws, the built-in layout draws. Accepted copies get
+  (paint from cache, refresh in the background, like the navbar). A region
+  the copy lacks (a newer build added it) is put in its built-in place next
+  to the same neighbours, keeping the viewer's order of the rest (the Builder
+  opens the copy the same way through `repairAppLayoutBlocks` in
+  `useWebpage.ts`, lists the added regions in `SuitePageControls` and enables
+  Save; nothing is written until Save); a repeated
+  or unknown region, another block holding a region's id, or a throw draws
+  the built-in layout instead. Accepted copies get
   the built-in block ids, so switching interface or receiving the saved copy
   never remounts a region. Regions draw only in the root: pages and the
   Builder canvas pass their own native renderers, where an app region shows
@@ -430,15 +438,22 @@ and the appearance settings.
   desktop app stays classic. Every later Builder rebuild of a native surface
   (the drawer next) reads the same mode; do not add a second switch.
   **Same on all my devices** (Settings → Appearance → Navigation style,
-  `Nav/InterfaceSyncHost.tsx` + `interfaceSync.ts`) is off by default: each
-  device keeps its own choice. Turning it on writes this device's mode and
-  Builder style to one private `settings-config` Thing (`surface:
-  'interface'`, api.things 1.70.0, fenced with `expectedUpdatedAt`) and sets
-  the local `settings.interface.sync` to `account`; while on, every change
-  here is written there, and on load the device takes the saved style. Off
-  (`device`) keeps this device's choice and leaves the saved one for the
-  others. Racing devices settle on the oldest config. Signed-out, temporary
-  and desktop-app sessions neither follow nor write.
+  `Nav/InterfaceSyncHost.tsx` + `interfaceSync.ts`) is on by default (owner
+  decision, `DECISIONS.md` "User preferences"). The account's mode and Builder
+  style live in one private `settings-config` Thing (`surface: 'interface'`,
+  api.things 1.70.0, fenced with `expectedUpdatedAt`). Every pick stamps
+  `settings.interface.chosenAt` on this device and is written there with the
+  stamp. On load a following device runs `interfaceLoadStep`: it saves its
+  own choice when none is saved yet (an account from before the default
+  changed) or its own is newer, and otherwise takes the saved one with its
+  stamp. Ranking: a stamped choice, then a picked style with no stamp (chosen
+  before stamps existed), then the built-in default; a tie keeps the saved
+  one, so the first device to load wins. Turning the switch off sets the
+  local `settings.interface.sync` to `device`: this device keeps its own
+  choice and leaves the saved one for the others. Turning it on again makes
+  this device's style the account's, as a new choice. Racing devices settle
+  on the oldest config. Signed-out, temporary and desktop-app sessions neither
+  follow nor write.
   The host renders a block document through `WebpageBlocksRenderer`
   (`shellNavDocument.ts`): the built-in Component first, with no request, then
   the viewer's own page `thingtime-nav-<style>` when one exists. A page counts
@@ -483,7 +498,8 @@ and the appearance settings.
   **Customise Things page in Builder** for `thingtime-things`,
   **Customise Messages in Builder** for `thingtime-messages`,
   **Customise notifications in Builder** for `thingtime-notifications`,
-  **Customise search in Builder** for `thingtime-search`, and
+  **Customise search in Builder** for `thingtime-search`,
+  **Customise schemas in Builder** for `thingtime-schemas`, and
   **Customise Lopu page in Builder** for `thingtime-lopu`.
 - **Builder drawer.** In Builder Thingtime (interface mode `builder`, not the
   desktop app) the drawer panel and the drawer hover popup draw
@@ -562,7 +578,7 @@ and the appearance settings.
   `Shell/ShellPageHost.tsx` (`page="profile"`) lazily with the native layout as
   the Suspense fallback. The Edit profile modal stays outside the host.
   - **One host.** `ShellPageHost` serves every rebuilt page (Thing page,
-    profile, Things library, feed, Messages, the notification history, search, the Lopu page, each settings category): `page` picks the saved
+    profile, Things library, feed, Messages, the notification history, search, the schemas page, the Lopu page, each settings category): `page` picks the saved
     page key, cache key, built-in Component and slot names. A new page adds one
     row to its `PAGES` table, a scope in `shellScope.ts`, slot names in
     `shellContext.tsx` and commands in `shellCommands.ts`. A slot repeated by
@@ -673,13 +689,19 @@ and the appearance settings.
   - **Parity.** `feedPageComponent.test.ts` checks the rules, commands, slots,
     the keyed list order, the example data and the render policy.
     `PostList.tsx` exports `PostRow`, `SkeletonCard` and
-    `useLoadMoreSentinel` so both layouts share them.
+    `useLoadMoreSentinel` so both layouts share them. The hook lives in
+    `remix/app/hooks/useLoadMoreSentinel.ts`; it loads more only when the
+    sentinel's live position is near the viewport, because the Builder page
+    portals its rows in after the sentinel mounts. `/schemas`, Connections and
+    Builder collection lists use its `sentinelShouldLoadMore` check
+    (`test:hooks`).
 - **Builder settings pages.** In Builder Thingtime (not the desktop app) each
   settings category draws its own page, `settings-<tab>` from
   `schemas/thingtimeApp/settingsPageComponents.ts` (classes `ttsp-`), on both
   `/settings/<tab>` and the `?settings=<tab>` popup. One table,
   `Settings/settingsPageItems.ts`, lists each category's items in order: a
-  section (title, description, optional summary and anchor) or a bare part.
+  section (title, description, optional summary and anchor), a section with
+  `rows`, or a bare part.
   Both the native layout and the Builder template are drawn from it, so a new
   setting is one row there plus its body in `SettingsContent.tsx`.
   - **Seam.** `SettingsContent.tsx` builds each item's body once (`entries`,
@@ -688,13 +710,56 @@ and the appearance settings.
     the native layout as the Suspense fallback. Section bodies are native parts
     in `settings-<item>` slots; the tabs, section cards, titles, descriptions,
     summaries, hairlines and the signed-out card are editable blocks.
+  - **Rows.** A section with `rows` (Privacy, Builder, This Mac / This
+    device, Mentions, Comments, Post width, Subspaces, Appearance, Drawer,
+    Close menu after click, Media & downloads, File previews, Link previews,
+    Security, Lopu) builds its rows as data (`useMentionRows()`,
+    `useDrawerCloseRows()`, `useThisDeviceRows()`, `useLopuSettingRows()`
+    with `useLopuDictationRows()` and so on, or inline in
+    `SettingsContent.tsx`, returning `SettingsRowsSection` from
+    `Settings/settingsRows.ts`). The native list draws them with
+    `SettingRows`; the Builder page draws them with a keyed `ttEach` over
+    `shell.settings.rows.<section>`. In each row, the label, hint and switch
+    (`button role="switch"`, `settings.switch {section, id}`) are blocks.
+    Another control (a select, the theme picker, Reset) fills the
+    `settings-row-control` slot, and a row with no label (the media cache
+    status, the passkeys list, the desktop node cards) fills `settings-row`,
+    both keyed `<section>~<row>`. A row's `anchor` is its id in both layouts
+    (`#view-reporting`).
+    - Layout (`rows` on the item): `true` sets rows apart by the section's
+      gap; `'packed'` stacks them with no gap (Privacy, Appearance, Drawer,
+      Security, Lopu); `'dense'` is a heading row then compact rows with small
+      switches, a `level: 1` row indented under the one before (Close menu
+      after click; `.ttsp-dense*` in the template).
+    - `title: true` (This Mac / This device): the title changes with the
+      device, from `entry.title`; the Builder page reads
+      `shell.settings.title.<item>`.
+    - Pages saved before the rows: the section's own `settings-<item>` slot
+      draws the whole native section (`SettingRowsSection`) for sections
+      that were parts, and only the rows for those that were sections
+      (`bodySlot`: their saved page draws the title around the slot). A part
+      split into sections (`SETTINGS_SPLIT_PARTS`: `things` into Builder and
+      This Mac) keeps its slot, drawing both sections whole.
+    - Hooks run for every tab, so one that loads (the desktop node's status
+      and the device list) takes `active` and loads only while its tab shows
+      (`useLocalThingtimeNode(..., enabled)`).
+    - To add a row, add it to the section's hook. To give another section
+      rows, move its rows into a hook and set `rows` on its item. A hook
+      shared with another surface can keep a render-prop wrapper over the
+      rows (`LopuDictationSettings` for the voice controls).
   - **Data.** `shell.settings.*` (`ShellSettingsScope`): `tabs` (`id`,
     `label`, `href`), `has.<item>` (plus `signIn` and `adminOnly`),
     `line.<item>` (the hairline between two bare parts, from
-    `settingsHairlines`) and `summary.<item>`. The editor shows
-    `EXAMPLE_SHELL_SETTINGS`, which turns every item on.
+    `settingsHairlines`), `summary.<item>`, `title.<item>` and
+    `rows.<section>` (`ShellSettingsRow`: `key`, `label`, `hint`, `switch`,
+    `checked`, `disabled`, `switchLabel`, `control`, `native`, `anchor`,
+    `level`). The editor shows `EXAMPLE_SHELL_SETTINGS`, which turns every
+    item on and gives each rows section one row of each kind (a dense list:
+    a heading, a row and a row under it).
   - **Commands.** `settings.tab {id}` (a tab is an `a[href]`, so a modified
-    click opens the category in a new tab) and `settings.login`.
+    click opens the category in a new tab), `settings.login` and
+    `settings.switch {section, id}` (flips that row's switch unless it is
+    disabled).
   - **Deep links.** Anchors (`lopu`, `lopu-credits`, `secure-vault`) are
     template ids; the hash handler opens the enclosing `details.ttsp-section`
     as it does `SettingsSection`. Drawer layouts read the account's layouts only
@@ -702,8 +767,9 @@ and the appearance settings.
   - **Customise.** Settings → Appearance → **Customise settings in Builder**
     opens the Appearance page. The other categories are pages of the same app.
   - **Parity.** `settingsPageComponents.test.ts` checks the rules, commands,
-    tab links, slot order, anchors, hairlines, example data, block expansion and
-    the render policy.
+    tab links, slot order, anchors, hairlines, example data, block expansion,
+    the render policy and the row template; `settingsRows.test.ts` checks the
+    row fields, the switch and key lookup.
 - **Builder Messages page.** In Builder Thingtime (not the desktop app)
   `/messages` draws `schemas/thingtimeApp/messagesPageComponent.ts` (classes
   `ttm-`) around the native Messenger parts. `Messenger/MessengerPage.tsx` is
@@ -755,12 +821,18 @@ and the appearance settings.
     shown while open), Add channel, the no-communities message with Create
     and Join, and the direct messages. The fold state lives in
     `MessengerPage` and the native sidebar reads it too.
-  - **Right-click menus.** A block with `data-user-shell-menu="<name>"`
-    opens the page's native menu (`menus` on `ShellPageHost`) for its
-    `data-user-shell-key`, drawn by `Shell/PointerMenu.tsx`, which the native
-    rows use too. A channel row uses `messages-channel` (Rename channel,
-    from `channelMenuItems`; none for an AI app's channel, so the browser's
-    own menu shows).
+  - **Block menus.** A block with `data-user-shell-menu="<name>"` opens the
+    page's menu of that name (`menus` on `ShellPageHost`) for its
+    `data-user-shell-key`: on right-click, a touch long-press (500 ms, a move
+    over 10 px cancels it, and the press blocks a drag and drops the click it
+    ends with), the context-menu key or Shift+F10. A keyboard-opened menu
+    focuses its first item and gives focus back on close. `useBlockMenu`
+    (`Shell/BlockMenu.tsx`) does this for any page and for the native rows,
+    which use it too. A menu is a `BlockMenuSpec`: items drawn by the shared
+    `ThingContextMenu` (`blockMenuModel`), or a native part drawn where the
+    menu opened (`node`). A channel row uses `messages-channel`
+    (`channelMenu`: Rename channel; none for an AI app's channel, so the
+    browser's own menu shows).
   - **Note.** Authored CSS allows only `position: static | relative`, so the
     header is a three-column grid (switch centred, ✦ AI at the right edge).
   - **Parity.** `messagesPageComponent.test.ts` checks the rules, commands and
@@ -844,6 +916,43 @@ and the appearance settings.
     their inputs, the pressed and busy states, hover and press, the query
     icon, slots and the card keys, example data, block expansion and the
     render policy.
+- **Builder schemas page.** In Builder Thingtime (not the desktop app)
+  `/schemas` draws `schemas/thingtimeApp/schemasPageComponent.ts` (classes
+  `ttsc-`) around the native query box, Schema builder and schema cards.
+  `Schemas/SchemasBrowsePage.tsx` is the seam: it builds the query box, the
+  Schema builder, the infinite-scroll marker and each card once, draws the
+  native layout in native mode, and in Builder mode loads `ShellPageHost`
+  (`page="schemas"`) lazily with the native layout as the Suspense fallback.
+  The create-a-Thing dialog (`SchemaThingForm`) mounts once outside both
+  layouts. `/schemas/:key`, `/docs/schemas` and the Schema builder itself
+  keep their native pages.
+  - **Data.** `shell.schemasPage.*` (`ShellSchemasPageScope`): `signedIn`
+    (the Show pills), `busy` (Search's spinner), `loading` (Load more's
+    spinner), `view` (`name`, `feed`, `grid`, `columns`), `sort` (`newest`,
+    `popular`, `oldest`), `show` (`all`, `mine`, `library`), `creating`,
+    `count` (the count line), `cards` (ids), `empty` (`visible`, `text`),
+    `more` (`visible`) and `has.<part>`. The column reads
+    `data-user-view="{shell.schemasPage.view.name}"`, so the feed is 760px
+    wide and the grid and columns 1180px. The editor shows
+    `EXAMPLE_SHELL_SCHEMAS_PAGE`.
+  - **Commands.** `schemas.submit`, `schemas.view {view}`, `schemas.sort
+    {sort}`, `schemas.show {show}` (ignored signed out), `schemas.create`
+    (open or close the Schema builder), `schemas.docs` (the Reference docs
+    link, a client-side navigation) and `schemas.more` (Load more).
+  - **Slots.** `schemas-query` (wrapped in its own form, so Enter still
+    searches), `schemas-builder` (while open), `schemas-sentinel` (the
+    infinite-scroll marker; the page observes whichever layout's marker is
+    mounted) and `schemas-card`, one keyed slot per schema in each of the
+    feed, grid and columns containers. The title, intro, Reference docs, the
+    query frame, Search, the view/sort/show labels and pills, Create a
+    Schema, the count line, the three containers, the empty card and Load
+    more are editable blocks.
+  - **Colours.** Search and Create a Schema use Chakra's fixed pink, like
+    native `colorScheme="pink"`; a `shortcut:` note names `--tt-accent`.
+  - **Parity.** `schemasPageComponent.test.ts` checks the rules, commands and
+    their inputs, the pressed, expanded and busy states, the view width,
+    slots and the card keys, example data, editable text, block expansion
+    and the render policy.
 - **Builder Components page.** In Builder Thingtime (not the desktop app)
   `/components` draws `schemas/thingtimeApp/componentsPageComponent.ts`
   (classes `ttco-`) around the native query box and cards.
@@ -857,34 +966,64 @@ and the appearance settings.
     (first page loading), `moreBusy`, `signedIn`, `view` (`grid`, `feed`,
     `columns`, `name`), `sort` (`newest`, `popular`, `oldest`), `scope`
     (`all`, `mine`, `library`), `lib` (one flag per library filter), `count`
-    (the count line), `cards` (family keys), `empty` (`visible` plus one flag
-    per message), `more` (`visible`) and `has.<part>`. The editor shows
-    `EXAMPLE_SHELL_COMPONENTS_PAGE`.
+    (the count line), `cards` (`ShellComponentsCard`, from
+    `ComponentsLibrary/componentCardFields.ts`: `id` (the family key),
+    `title`, `href`, `docsHref`, `library`, `origin`, `category`, `version`
+    and `versions` (numbers; 0 hides the badge), `author`, `authorDetail`,
+    `time`, `description`, `designs` (`visible`, `count`, `items` with
+    `card`, `id`, `label`, `active`), `reactions` (`card`, `token`, `count`,
+    `mine`), `tags` (`tag`, `attribution`), `saved` and `versionOpen`),
+    `empty` (`visible` plus one flag per message), `more` (`visible`) and
+    `has.<part>`. The editor shows `EXAMPLE_SHELL_COMPONENTS_PAGE`.
   - **Commands.** `components.submit`, `components.schemas` (the 💎 Schemas
     button), `components.lib {lib}`, `components.view {view}`,
-    `components.sort {sort}`, `components.scope {scope}` (needs an account)
-    and `components.more` (Load more). Each handler checks its input against
-    the native option lists.
+    `components.sort {sort}`, `components.scope {scope}` (needs an account),
+    `components.more` (Load more), and on a card (`id` is its family key)
+    `components.design {id, design}` (one of the card's designs),
+    `components.react {id, token}` (a reaction the card shows),
+    `components.library {id}` (Add to library / In my library) and
+    `components.version {id}` (open or close the save panel). Each handler
+    checks its input against the native option lists or the cards on the
+    page, and ignores anything else.
   - **Slots.** `components-importer` (administrators only),
     `components-query` (wrapped in its own form, so Enter still searches),
     `components-sentinel` (infinite scroll; the native page keeps the
     sentinel element in state so the observer follows it into the Builder
-    page) and `components-card`, repeated by a keyed `ttEach` (one native
-    `ComponentCard` each, with its live preview, args, schema, reactions,
-    library and version saving). The header, the Schemas button, the search
-    field and Search button, each library, view, sort and show pill, the count
-    line, the card list, the three empty messages and Load more are editable
+    page, and checks entries with the shared `sentinelShouldLoadMore` and
+    `claimNextPage` from `hooks/useLoadMoreSentinel.ts`), and on each card,
+    keyed by its family key, `components-card-preview` (the live preview and
+    its stretched open-link), `components-card-editor` (the Args and Schema
+    expanders and what they open), `components-card-react` (the "+ react"
+    emoji picker) and `components-card-save` (version name, audience and Save
+    to my Things). The header, the Schemas button, the search field and
+    Search button, each library, view, sort and show pill, the count line,
+    the card list, the three empty messages and Load more are editable
     blocks.
+  - **Card row template.** A keyed `ttEach` over `cards` draws each card: the
+    title link, the library, origin, version and saved-versions badges,
+    author and time, the description, the designs click-through, the
+    reaction pills, the tags, Add to library, Save version and Docs, each its
+    own block, around the four native slots. `componentCardFields` fills both
+    this and the native `ComponentCard`. Each card's own state (the shown
+    design, arg values, Args and Schema open, the save panel and its fields,
+    the picker) lives in `ComponentsBrowsePage` per card key
+    (`ComponentCardUi`), so the native card, the template and its slots share
+    it and switching the interface keeps it. A page saved before the
+    template keeps its whole-card `components-card` slot
+    (`LEGACY_ROW_SLOT_NAMES`), which still draws the native card.
   - **Card list.** One block for every view: `data-user-view` on the column
     and the list picks the layout (grid `repeat(auto-fill, minmax(340px,
     1fr))`, feed column, or 1/2/3 newspaper columns at Chakra's md and xl), so
     the feed's narrower column and every layout are restyled in one place.
-    In columns each card's slot is a block with `break-inside: avoid`.
+    In columns each card is a block with `break-inside: avoid`.
   - **Parity.** `componentsPageComponent.test.ts` checks the rules, commands
     and their inputs, the library labels against `COMPONENT_LIBRARY_LABELS`,
     the pressed and busy states, pill hover and press, the view layouts,
-    slots and the card key,
+    slots and the card key, the card row template (every field drawn, each
+    card control sending its own card id, the save slot only when open),
     example data, block expansion, the query icon and the render policy.
+    `componentCardFields.test.ts` checks the fields, links, byline, designs,
+    reactions, tag order and `commandCard`.
 - **Builder Lopu page.** In Builder Thingtime (not the desktop app) `/lopu`
   and `/lopu/:chatId` draw `schemas/thingtimeApp/lopuPageComponent.ts`
   (classes `ttlp-`) around the native conversations list and chat.

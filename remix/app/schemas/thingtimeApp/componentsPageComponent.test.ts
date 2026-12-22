@@ -5,7 +5,8 @@ import { templateToBlocks } from '../../components/Builder/templateBlocks';
 import { COMPONENT_LIBRARY_LABELS } from '../../components/ComponentsLibrary/componentBrowseTypes';
 import { allowsAuthoredHtmlAttribute } from '../../components/Kinds/htmlRenderPolicy';
 import { SHELL_COMMANDS } from '../../components/Shell/shellCommands';
-import { COMPONENTS_PAGE_SLOT_NAMES, SHELL_SLOT_NAMES } from '../../components/Shell/shellContext';
+import { resolveTemplate } from '../../components/ComponentsLibrary/componentTemplate';
+import { COMPONENTS_PAGE_SLOT_NAMES, LEGACY_ROW_SLOT_NAMES, SHELL_SLOT_NAMES } from '../../components/Shell/shellContext';
 import { COMPONENTS_PAGE_LIBRARIES, COMPONENTS_PAGE_PARTS, COMPONENTS_PAGE_SCOPES, COMPONENTS_PAGE_SORTS, COMPONENTS_PAGE_VIEWS, DEFAULT_SHELL_SCOPE, EXAMPLE_SHELL_COMPONENTS_PAGE } from '../../components/Shell/shellScope';
 import { sanitizeWebpageBlocks } from '../registry';
 import { COMPONENTS_PAGE_LIBRARY_PILLS, thingtimeComponentsPageComponent } from './componentsPageComponent';
@@ -13,9 +14,13 @@ import { thingtimeComponentKey } from './navComponents';
 
 // What a person can do on the native Components library
 // (ComponentsLibrary/ComponentsBrowsePage.tsx) outside its native parts: search,
-// open /schemas, pick a library, a view, a sort and (signed in) a scope, and
-// load more.
-const NATIVE_COMMANDS = ['components.submit', 'components.schemas', 'components.lib', 'components.view', 'components.sort', 'components.scope', 'components.more'];
+// open /schemas, pick a library, a view, a sort and (signed in) a scope, load
+// more, and on each card show a design, toggle a reaction, add it to the
+// library and open the save-version panel.
+const CARD_COMMANDS = ['components.design', 'components.react', 'components.library', 'components.version'];
+const NATIVE_COMMANDS = ['components.submit', 'components.schemas', 'components.lib', 'components.view', 'components.sort', 'components.scope', 'components.more', ...CARD_COMMANDS];
+// Each card's live parts, keyed by the card.
+const CARD_SLOTS = ['components-card-preview', 'components-card-editor', 'components-card-react', 'components-card-save'];
 
 const root = thingtimeComponentsPageComponent.render as Record<string, any>;
 
@@ -29,7 +34,10 @@ const walk = (node: unknown, visit: (node: Record<string, any>) => void): void =
 const textOf = (node: unknown): string => {
 	if (typeof node === 'string') return node;
 	if (Array.isArray(node)) return node.map(textOf).join('');
-	if (node && typeof node === 'object') return textOf((node as Record<string, any>).children);
+	if (node && typeof node === 'object') {
+		const { children, ttIf } = node as Record<string, any>;
+		return ttIf ? textOf(ttIf.then) : textOf(children);
+	}
 	return '';
 };
 
@@ -115,9 +123,76 @@ test('Components page: every native part is a slot, shown only when it has conte
 	for (const name of COMPONENTS_PAGE_SLOT_NAMES) assert.ok((SHELL_SLOT_NAMES as readonly string[]).includes(name));
 	const json = JSON.stringify(root);
 	for (const part of COMPONENTS_PAGE_PARTS) assert.ok(json.includes(`"arg":"shell.componentsPage.has.${part}"`), `${part} is always shown`);
-	// One native card per family, keyed by its key.
+	// One card per family, keyed by its key; its live parts are keyed by the card.
 	assert.ok(json.includes('"ttEach":{"arg":"shell.componentsPage.cards","keyField":"id"'));
-	assert.equal(json.split('"data-user-shell-key":"{item.id}"').length - 1, 1);
+	assert.equal(json.split('"data-user-shell-key":"{item.id}"').length - 1, CARD_SLOTS.length);
+	for (const name of CARD_SLOTS) assert.ok(json.includes(`"data-user-shell-slot":"${name}","data-user-shell-key":"{item.id}"`), `${name} is not keyed by its card`);
+	// The whole-card slot stays only for pages saved before the row template.
+	assert.ok(!json.includes('"data-user-shell-slot":"components-card"'));
+	assert.ok((LEGACY_ROW_SLOT_NAMES as readonly string[]).includes('components-card'));
+	assert.ok(!(COMPONENTS_PAGE_SLOT_NAMES as readonly string[]).includes('components-card'));
+});
+
+const cardTemplate = (): Record<string, any> => {
+	let found: Record<string, any> | null = null;
+	walk(root, (node) => {
+		if (node.ttEach?.arg === 'shell.componentsPage.cards') found = node.ttEach;
+	});
+	assert.ok(found, 'no card template');
+	return found;
+};
+
+test('Components page: each card is a row template that draws every field as its own block', () => {
+	const each = cardTemplate();
+	assert.equal(each.keyField, 'id');
+	assert.equal(each.node.props.className, 'ttco-card');
+	// No opaque block: the card holds its fields, and only the live parts are slots.
+	const json = JSON.stringify(each.node);
+	const [example] = EXAMPLE_SHELL_COMPONENTS_PAGE.cards;
+	for (const field of Object.keys(example)) assert.ok(json.includes(`{item.${field}`) || json.includes(`"arg":"item.${field}`), `${field} is not drawn`);
+	// The designs and reactions are lists of their own, keyed, each naming its card.
+	for (const [arg, keyField] of [['item.designs.items', 'id'], ['item.reactions', 'token'], ['item.tags', 'tag']]) assert.ok(json.includes(`"ttEach":{"arg":"${arg}","keyField":"${keyField}"`), `${arg} is not a keyed list`);
+	for (const field of ['card', 'id', 'label', 'active']) assert.ok(json.includes(`{item.${field}}`) || json.includes(`"arg":"item.${field}"`), `design ${field} is not drawn`);
+	for (const field of ['token', 'count', 'mine', 'tag', 'attribution']) assert.ok(json.includes(`{item.${field}}`) || json.includes(`"arg":"item.${field}"`), `${field} is not drawn`);
+	// The title and Docs are real links.
+	assert.ok(json.includes('"tag":"a","props":{"href":"{item.href}"'));
+	assert.ok(json.includes('"tag":"a","props":{"href":"{item.docsHref}"'));
+	// The editor example shows every row: designs, reactions (one the viewer's), tags with attribution, both badges and the save panel.
+	assert.ok(example.designs.visible && example.designs.items.some((design) => design.active) && example.designs.items.some((design) => !design.active));
+	assert.ok(example.reactions.some((reaction) => reaction.mine) && example.reactions.some((reaction) => !reaction.mine));
+	assert.ok(example.tags.some((tag) => tag.attribution) && example.tags.some((tag) => !tag.attribution));
+	assert.ok(example.version && example.versions && example.description && example.versionOpen);
+	assert.ok(EXAMPLE_SHELL_COMPONENTS_PAGE.cards.some((card) => card.saved) && EXAMPLE_SHELL_COMPONENTS_PAGE.cards.some((card) => !card.saved));
+});
+
+test('Components page: each card control sends its own card id, and the open states follow the fields', () => {
+	const drawn = resolveTemplate(root, { shell: { componentsPage: EXAMPLE_SHELL_COMPONENTS_PAGE } });
+	const controls: { name: string; inputs: Record<string, unknown>; pressed?: string }[] = [];
+	const slots: string[] = [];
+	walk(drawn, (node) => {
+		const inputs = node.props?.['data-tt-action-inputs'];
+		if (typeof inputs === 'string') {
+			const { op: _op, name, ...rest } = JSON.parse(inputs);
+			if (CARD_COMMANDS.includes(name)) controls.push({ name, inputs: rest, pressed: node.props['aria-pressed'] });
+		}
+		if (node.props?.['data-user-shell-key']) slots.push(`${node.props['data-user-shell-slot']}:${node.props['data-user-shell-key']}`);
+	});
+	const [first, second] = EXAMPLE_SHELL_COMPONENTS_PAGE.cards;
+	const of = (name: string) => controls.filter((control) => control.name === name);
+	assert.deepEqual(
+		of('components.design').map(({ inputs, pressed }) => [inputs, pressed]),
+		first.designs.items.map((design) => [{ id: first.id, design: design.id }, String(design.active)])
+	);
+	assert.deepEqual(
+		of('components.react').map(({ inputs, pressed }) => [inputs, pressed]),
+		first.reactions.map((reaction) => [{ id: first.id, token: reaction.token }, String(reaction.mine)])
+	);
+	for (const name of ['components.library', 'components.version']) assert.deepEqual(of(name).map(({ inputs }) => inputs), [{ id: first.id }, { id: second.id }]);
+	// The save panel shows only on the card whose panel is open.
+	assert.deepEqual(slots, [
+		...['preview', 'editor', 'react', 'save'].map((part) => `components-card-${part}:${first.id}`),
+		...['preview', 'editor', 'react'].map((part) => `components-card-${part}:${second.id}`)
+	]);
 });
 
 // The card list and the column follow the chosen view, like native's three containers.
@@ -166,6 +241,7 @@ test('Components page: expands into editable blocks that pass the page gate and 
 	for (const name of NATIVE_COMMANDS) assert.ok(saved.includes(name), `${name} lost`);
 	for (const slot of COMPONENTS_PAGE_SLOT_NAMES) assert.ok(saved.includes(`"data-user-shell-slot":"${slot}"`), `${slot} slot lost`);
 	assert.ok(saved.includes('"data-user-shell-key":"{item.id}"'), 'the card key lost');
+	for (const field of ['{item.card}', '{item.token}', '{item.href}', '{item.docsHref}']) assert.ok(saved.includes(field), `${field} lost`);
 	assert.ok(saved.includes('"data-user-view":"{shell.componentsPage.view.name}"'), 'the view lost');
 });
 

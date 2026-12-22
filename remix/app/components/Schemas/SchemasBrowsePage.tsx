@@ -23,12 +23,17 @@ import { useOutsideTapClose } from '~/hooks/useOutsideTapClose';
 import { useRecentReactions } from '~/components/Emoji/useRecentReactions';
 import { timeAgo } from '~/components/Feed/feedTypes';
 import { useLopu } from '~/components/Lopu/useLopu';
+import { isBuilderNavVariant, readNavVariantCache } from '~/components/Nav/navVariant';
+import { useNavVariant } from '~/components/Nav/useNavVariant';
+import { useElectronDesktop } from '~/components/Shell/ShellProvider';
+import type { ShellSchemasPageScope } from '~/components/Shell/shellScope';
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { clearLocalCache, readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { getThingtimeSchema, thingtimeSchemas } from '~/schemas/registry';
 import type { SchemaThingField } from '~/schemas/registry';
 import { describeSchemaField, flattenSchemaFieldsForDisplay, generateSampleFromFields } from '~/schemas/tools';
+import { isElectronDesktop } from '~/utils/electronBridge';
 import { getUserDisplayName, getUserIdentityDetail } from '~/utils/userIdentity';
 
 import { LOAD_MORE_MARGIN_PX, sentinelShouldLoadMore } from '~/hooks/useLoadMoreSentinel';
@@ -37,6 +42,7 @@ import { SchemaThingForm } from './SchemaThingForm';
 import {
   SCHEMAS_LEGACY_CACHE_KEY,
   entryToCardSource,
+  claimNextPage,
   isSeededBuiltinMirror,
   readCachedSchemas,
   registryToCardSource,
@@ -531,12 +537,21 @@ SchemaCard.displayName = 'SchemaCard';
 
 // ---------------------------------------------------------------------------
 
+// Builder Thingtime draws the viewer's schemas page (Shell/ShellPageHost.tsx,
+// page `thingtime-schemas`) with the same parts; the desktop app keeps this
+// native page. Load its module early when the cached style is Builder.
+const loadShellPageHost = () => import('~/components/Shell/ShellPageHost');
+if (typeof window !== 'undefined' && isBuilderNavVariant(readNavVariantCache()) && !isElectronDesktop()) void loadShellPageHost();
+const ShellPageHost = React.lazy(loadShellPageHost);
+
 export const SchemasBrowsePage = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const api = useApi();
   const lopu = useLopu();
   const user = useCurrentUser();
+  const { mode: interfaceMode } = useNavVariant();
+  const electron = useElectronDesktop();
 
   const cacheKey = schemasCacheKeyFor(user?.id);
   // Purge any pre-scoping global 'tt-schemas' blob (it may hold another
@@ -790,13 +805,17 @@ export const SchemasBrowsePage = () => {
 
   const loadMoreRef = React.useRef<() => void>(() => {});
   loadMoreRef.current = () => {
-    if (stateRef.current.nextCursor && !stateRef.current.loading) {
-      runBrowse({ cursor: stateRef.current.nextCursor });
-    }
+    const cursor = claimNextPage(stateRef.current);
+    if (cursor) runBrowse({ cursor });
   };
-  const sentinelRef = React.useRef<HTMLDivElement | null>(null);
+  // The marker is in the native layout or in the Builder page's slot; observe
+  // whichever is mounted.
+  const [sentinel, setSentinel] = React.useState<HTMLDivElement | null>(null);
+  const sentinelRef = React.useCallback((element: HTMLDivElement | null) => {
+    setSentinel(element);
+    return () => setSentinel((current) => (current === element ? null : current));
+  }, []);
   React.useEffect(() => {
-    const sentinel = sentinelRef.current;
     if (!sentinel || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
       (observed) => {
@@ -806,12 +825,12 @@ export const SchemasBrowsePage = () => {
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, []);
+  }, [sentinel]);
 
   // ---- render -------------------------------------------------------------
 
-  const submit = (event: React.FormEvent) => {
-    event.preventDefault();
+  const submit = (event?: React.FormEvent) => {
+    event?.preventDefault();
     runBrowse();
   };
 
@@ -828,8 +847,54 @@ export const SchemasBrowsePage = () => {
   );
 
   const communityCount = total !== null ? `${total}${totalCapped ? '+' : ''}` : entries.length ? String(entries.length) : '…';
+  const countText =
+    scope === 'all'
+      ? `${builtinSources.length} platform · ${communityCount} community`
+      : scope === 'mine'
+        ? `${communityCount} of yours`
+        : `${entries.length} in your library`;
+  const emptyText =
+    scope === 'library'
+      ? 'Nothing saved yet — browse All and tap “Add to library” 📚'
+      : scope === 'mine'
+        ? 'You haven’t published a schema yet — Create a Schema above ✨'
+        : 'No schemas match — try a different search 🌈';
+  const showEmpty = !sources.length && !loading;
 
-  return (
+  // The live parts, shared by both layouts.
+  const queryInput = (
+    <Input
+      _placeholder={{ color: 'var(--tt-text, #5a5a66)' }}
+      border="none"
+      fontSize="md"
+      height="100%"
+      onChange={(event) => setQ(event.target.value)}
+      outline="none"
+      padding={0}
+      placeholder="Search every schema…"
+      value={q}
+      variant="unstyled"
+    />
+  );
+  const toggleBuilder = () => {
+    setBuilderPrefill(null);
+    setBuilderOpen((open) => !open);
+  };
+  const schemaBuilder = builderOpen ? (
+    <SchemaBuilder
+      onClose={() => {
+        setBuilderOpen(false);
+        setBuilderPrefill(null);
+      }}
+      onCreated={handleCreated}
+      prefill={builderPrefill}
+    />
+  ) : null;
+  const sentinelMarker = <div ref={sentinelRef} />;
+  // A dialog, so it mounts once outside both layouts.
+  const createForm = createFor ? <SchemaThingForm onClose={() => setCreateFor(null)} source={createFor} /> : null;
+
+  const renderNative = (withOverlays: boolean) => (
     <Flex background="var(--tt-surface, #fafafb)" justifyContent="center" minHeight="100vh" width="100%">
       <Flex direction="column" gap={5} maxWidth={view === 'feed' ? '760px' : '1180px'} pb={24} paddingTop="calc(var(--thingtime-safe-area-top, 0px) + var(--tt-nav-clearance, 54px) + 36px)" px={4} width="100%">
         <Flex align="baseline" gap={3} wrap="wrap">
@@ -875,18 +940,7 @@ export const SchemasBrowsePage = () => {
                 zIndex={1}
               >
                 <Search color="var(--tt-muted, #9a9aa6)" size={18} />
-                <Input
-                  _placeholder={{ color: 'var(--tt-text, #5a5a66)' }}
-                  border="none"
-                  fontSize="md"
-                  height="100%"
-                  onChange={(event) => setQ(event.target.value)}
-                  outline="none"
-                  padding={0}
-                  placeholder="Search every schema…"
-                  value={q}
-                  variant="unstyled"
-                />
+                {queryInput}
                 <Button colorScheme="pink" isLoading={loading && !entries.length} size="sm" type="submit" variant="solid">
                   Search
                 </Button>
@@ -933,36 +987,15 @@ export const SchemasBrowsePage = () => {
             </>
           )}
           <Box flex={1} />
-          <Button
-            colorScheme="pink"
-            leftIcon={<Plus size={14} />}
-            onClick={() => {
-              setBuilderPrefill(null);
-              setBuilderOpen((open) => !open);
-            }}
-            size="sm"
-          >
+          <Button colorScheme="pink" leftIcon={<Plus size={14} />} onClick={toggleBuilder} size="sm">
             Create a Schema
           </Button>
         </Flex>
 
-        {builderOpen && (
-          <SchemaBuilder
-            onClose={() => {
-              setBuilderOpen(false);
-              setBuilderPrefill(null);
-            }}
-            onCreated={handleCreated}
-            prefill={builderPrefill}
-          />
-        )}
+        {schemaBuilder}
 
         <Text color="var(--tt-faint, #b6b6c0)" fontSize="12px">
-          {scope === 'all'
-            ? `${builtinSources.length} platform · ${communityCount} community`
-            : scope === 'mine'
-              ? `${communityCount} of yours`
-              : `${entries.length} in your library`}
+          {countText}
         </Text>
 
         {view === 'feed' && <Flex direction="column" gap={3}>{sources.map(cardFor)}</Flex>}
@@ -977,7 +1010,7 @@ export const SchemasBrowsePage = () => {
           </Box>
         )}
 
-        {!sources.length && !loading && (
+        {showEmpty && (
           <Box
             border="1px dashed var(--tt-border, #ececef)"
             borderRadius="var(--tt-radius-lg, 16px)"
@@ -985,15 +1018,11 @@ export const SchemasBrowsePage = () => {
             padding={10}
             textAlign="center"
           >
-            {scope === 'library'
-              ? 'Nothing saved yet — browse All and tap “Add to library” 📚'
-              : scope === 'mine'
-                ? 'You haven’t published a schema yet — Create a Schema above ✨'
-                : 'No schemas match — try a different search 🌈'}
+            {emptyText}
           </Box>
         )}
 
-        <div ref={sentinelRef} />
+        {sentinelMarker}
         {nextCursor && (
           <Button alignSelf="center" isLoading={loading} onClick={() => loadMoreRef.current()} size="sm" variant="outline">
             Load more
@@ -1001,7 +1030,71 @@ export const SchemasBrowsePage = () => {
         )}
       </Flex>
 
-      {createFor && <SchemaThingForm onClose={() => setCreateFor(null)} source={createFor} />}
+      {withOverlays ? createForm : null}
     </Flex>
+  );
+
+  if (interfaceMode !== 'builder' || electron) return renderNative(true);
+
+  // Builder Thingtime: the same parts in the viewer's schemas page. Until its
+  // module arrives the native layout shows, so the page is never empty.
+  const schemasPage: ShellSchemasPageScope = {
+    signedIn: !!user,
+    busy: loading && !entries.length,
+    loading,
+    view: { name: view, feed: view === 'feed', grid: view === 'grid', columns: view === 'columns' },
+    sort: { newest: sort === 'newest', popular: sort === 'popular', oldest: sort === 'oldest' },
+    show: { all: scope === 'all', mine: scope === 'mine', library: scope === 'library' },
+    creating: builderOpen,
+    count: countText,
+    cards: sources.map(({ key }) => ({ id: key })),
+    empty: { visible: showEmpty, text: emptyText },
+    more: { visible: !!nextCursor },
+    has: { query: true, builder: builderOpen, sentinel: true }
+  };
+  const isView = (value: unknown): value is ViewMode => value === 'feed' || value === 'grid' || value === 'columns';
+  const isSort = (value: unknown): value is SortMode => value === 'newest' || value === 'popular' || value === 'oldest';
+  const isScope = (value: unknown): value is ScopeMode => value === 'all' || value === 'mine' || value === 'library';
+  return (
+    <>
+      <React.Suspense fallback={renderNative(false)}>
+        <ShellPageHost
+          page="schemas"
+          scope={{ schemasPage }}
+          parts={{
+            // A form of its own, so Enter in the query box still searches.
+            'schemas-query': (
+              <Box as="form" display="contents" onSubmit={submit}>
+                {queryInput}
+              </Box>
+            ),
+            'schemas-builder': schemaBuilder,
+            'schemas-sentinel': sentinelMarker
+          }}
+          keyedParts={{
+            'schemas-card': (key) => {
+              const source = sources.find((entry) => entry.key === key);
+              return source ? cardFor(source) : null;
+            }
+          }}
+          handlers={{
+            'schemas.submit': () => submit(),
+            'schemas.view': ({ input }) => {
+              if (isView(input.view)) setView(input.view);
+            },
+            'schemas.sort': ({ input }) => {
+              if (isSort(input.sort)) setAndRun({ sort: input.sort });
+            },
+            'schemas.show': ({ input }) => {
+              if (user && isScope(input.show)) setAndRun({ scope: input.show });
+            },
+            'schemas.create': toggleBuilder,
+            'schemas.docs': () => navigate('/docs/schemas'),
+            'schemas.more': () => loadMoreRef.current()
+          }}
+        />
+      </React.Suspense>
+      {createForm}
+    </>
   );
 };
