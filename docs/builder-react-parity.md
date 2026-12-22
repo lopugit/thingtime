@@ -185,7 +185,7 @@ state. What remains (tracked as a Priority 1 item in
 2. Optimistic `$ui` patch on an Action (`optimistic: { … }`) applied at once
    and reverted on failure.
 3. Focus, blur and scroll *triggers* for `tt-effect` (`on: "focus" | "blur" | "scroll"`
-   with thresholds), built on the same `$ui`-only, gesture-aware rules.
+   with thresholds), built on the same `$ui`-only, gesture-aware rules. Open in PR #1742.
 4. Field rules: `tt-form` `rules: [{ name, op, value | valueArg, message }]`
    with inline messages and `aria-invalid`.
 5. `$ui measure` into a local key, and `$ui download` of a same-origin

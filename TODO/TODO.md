@@ -40,7 +40,7 @@
   2. Builder editing for the new operators. Expanding such a component into
      blocks currently refuses with an error rather than losing anything.
   3. Optimistic updates.
-  4. Focus, blur and scroll triggers.
+  4. Focus, blur and scroll triggers. (open in PR #1742)
   5. Field validation rules.
   6. Measuring elements, and downloading attachments.
   7. Pages that signed-out visitors can write to (needs a security review
