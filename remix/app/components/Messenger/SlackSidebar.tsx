@@ -2,10 +2,11 @@ import React from 'react';
 import { Box, Button, Flex, Menu, MenuButton, MenuItem, MenuList, Portal } from '@chakra-ui/react';
 import { ChevronRight } from 'lucide-react';
 
-import { PointerMenu, type PointerMenuItem } from '../Shell/PointerMenu';
+import { useBlockMenu } from '../Shell/BlockMenu';
+import type { BlockMenuSpec } from '../Shell/blockMenuCore';
 import { spaceDirectMessages } from './conversationVisibility';
 import { chatDisplayName, isLopuAiSource, type ChatSummary, type Community } from './messengerTypes';
-import { activeCommunity, channelMenuItems, isCommunityAdmin, sectionKey, spaceSections } from './spaceRowFields';
+import { activeCommunity, channelMenu, isCommunityAdmin, sectionKey, spaceSections } from './spaceRowFields';
 
 const UnreadBadge = ({ count }: { count: number }) =>
   count > 0 ? (
@@ -24,35 +25,28 @@ const UnreadBadge = ({ count }: { count: number }) =>
     </Box>
   ) : null;
 
+// A row's menu opens on right-click, a touch long-press, the context-menu key or Shift+F10.
 const RowButton = ({
   active,
   unread,
   onClick,
-  onContextAction,
-  contextActions,
+  menu,
   children
 }: {
   active: boolean;
   unread: number;
   onClick: () => void;
-  onContextAction?: (action: string) => void;
-  contextActions?: PointerMenuItem[];
+  menu?: BlockMenuSpec | null;
   children: React.ReactNode;
 }) => {
-  const [menuPos, setMenuPos] = React.useState<{ x: number; y: number } | null>(null);
+  const blockMenu = useBlockMenu(() => menu ?? null);
   return (
     <>
       <Flex
         as="button"
         onClick={onClick}
-        onContextMenu={
-          contextActions?.length
-            ? (event: React.MouseEvent) => {
-                event.preventDefault();
-                setMenuPos({ x: event.clientX, y: event.clientY });
-              }
-            : undefined
-        }
+        {...(menu ? blockMenu.triggerProps : {})}
+        sx={menu ? { WebkitTouchCallout: 'none' } : undefined}
         align="center"
         gap={2}
         width="100%"
@@ -72,10 +66,7 @@ const RowButton = ({
         </Box>
         <UnreadBadge count={unread} />
       </Flex>
-      <PointerMenu
-        menu={menuPos && contextActions?.length ? { ...menuPos, items: contextActions, onSelect: (id) => onContextAction?.(id) } : null}
-        onClose={() => setMenuPos(null)}
-      />
+      {blockMenu.menu}
     </>
   );
 };
@@ -238,10 +229,7 @@ export const SlackSidebar = (props: SlackSidebarProps) => {
                         active={chat.id === props.selectedChatId}
                         unread={chat.unreadCount}
                         onClick={() => props.onSelectChat(chat)}
-                        contextActions={channelMenuItems(chat)}
-                        onContextAction={(action) => {
-                          if (action === 'rename') props.onRenameChat(chat);
-                        }}
+                        menu={channelMenu(chat, props.onRenameChat)}
                       >
                         <Box as="span" color="var(--tt-muted, #9a9aa6)" marginRight={1}>
                           #

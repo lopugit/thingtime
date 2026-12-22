@@ -789,6 +789,13 @@ successful `root.tsx` rendering clears it. Recovery never invokes the
 temporary-account POST or other actions.
 Run `test:root-data` and `test:hooks`; use TESTING.md's session read checklist.
 
+When the route error is a chunk-load failure (`isStaleChunkLoadError` in
+`utils/staleChunkRecovery.ts`: a deploy replaced the screen's code and the one
+guarded reload did not fix it), the same screen instead says "A newer version
+of Thingtime is available" with one Reload button, and hides the session and
+desktop-connection controls. The session probe and its back-off still run.
+`RootRecovery.test.tsx` (in `test:preview-build`) renders both cases.
+
 Scheduled jobs in Admin use the editable `JobScheduleSettings` document,
 `api.admin-job-schedules` and home database settings. The scheduler and signed
 GitHub dispatch use the same registered job paths and one atomic UTC-day claim.

@@ -31,6 +31,32 @@
       their **Settings** (effect steps, repeat count) redraws at once and
       saves to the Component with the template kept.
 
+## Local workflow steps bundle: Lopu replies on a dev stack (2026-12-19)
+
+Dev loads `remix/node_modules/.nitro/workflow/steps.mjs` with Node's native
+ESM loader, so every import left external there must be loadable by plain
+Node. `remix/patches/@workflow__builders@4.1.6.patch` makes the bundler inline
+JSON. Run `npm --prefix remix run test:dependencies`, which includes
+`scripts/workflow-step-bundle.test.mjs` and runs without tsx.
+
+- [x] 2026-12-19: the dev steps bundle has no external `.json` import and
+      loads natively with `runLopuPart` registered. The test fails on the
+      unpatched builder.
+- [x] 2026-12-19: on a local dev stack (`LOPU_CHAT_PROVIDER=test`, a
+      disposable local admin account with local test credits), `/lopu`
+      streams one complete reply at 1280 and 360 px in native mode and, with
+      PR #1714, in Builder mode. `runLopuPart` completes on its first
+      attempt, and there is no `ERR_IMPORT_ATTRIBUTE_MISSING` in the log.
+- [x] 2026-12-19: after `npm run build`, the production step function
+      (`.vercel/output/functions/.well-known/workflow/v1/step.func/index.js`)
+      still inlines `data-by-emoji.json` and has no external JSON import.
+- [x] 2026-12-22: a checkout installed before the patch, then
+      `pnpm install --frozen-lockfile --offline`, has
+      `@workflow+builders@4.1.6_patch_hash=…` without the patch.
+      `node scripts/ensure-dependencies.js --check` reports
+      `unpatched: @workflow/builders@4.1.6`; a plain run forces one relink,
+      after which the marker is present and the steps-bundle test passes.
+
 ## Builder lists, scrolling and transitions (2026-12-12)
 
 Run `npm --prefix remix run test:builder-lists:browser`, `test:components`,
@@ -2060,6 +2086,19 @@ persisted; every check is client-side.
   recovery. Thirty seconds of stable successful app rendering clears the guard.
   With session storage blocked, automatic reload stays off and Try again/Reload
   page still work.
+- [ ] Remove a screen's code chunk after a deploy (or hide it on a local
+  server) and open that screen: after the one guarded reload the error screen
+  reads "A newer version of Thingtime is available" with a single Reload
+  button, and none of the session copy, Try again or desktop-connection help.
+  Any other root failure still shows "We couldn’t load your session".
+- [x] 2026-12-19: Built output on a local server with the `/branding_old`
+  chunk hidden, headless Chromium: a direct load at 1280 and 360 px and a
+  stale tab navigating client-side all end on "A newer version of Thingtime
+  is available" with one Reload button, no horizontal overflow; 3 loads, then
+  none (the session back-off is unchanged). `RootRecovery.test.tsx` renders
+  the three browsers' chunk-error messages and a session error.
+  With the chunk restored, clicking Reload loads `/branding_old` once and
+  draws it; the message does not return.
 
 - [ ] Keep an unsaved draft and an expanded panel open, fail both background
   `/api/root-data` reads, and return to the tab: the same page and component
@@ -3194,6 +3233,26 @@ function — `remix/scripts/patch-vercel-output.mjs`).
 - [ ] A normal browser load of `/post/<id>`, `/profile/<username>`, and
       `/p/<id>` still renders the SPA (the injected head block must not break
       the shell).
+- [ ] A missing script, stylesheet, source map or build asset
+      (`/assets/<anything>`; `*.js`, `*.mjs`, `*.css`, `*.map` at the root,
+      under `/_vercel/` or under a `public/` folder) answers 404 `text/plain`
+      with `Cache-Control: no-store`, never the HTML shell with 200, from a
+      browser user agent and from curl:
+      `curl -sI https://<origin>/assets/missing-0a1b2c3d.js`. A full load of
+      `/profile/<name>.js` still draws the profile page. A 200 shell is
+      parsed as the script ("Unexpected token '<'") and can be cached as the
+      file. `npm --prefix remix run test:agent-docs:built` checks the compiled
+      Nitro function; `verify:vercel-output` checks the route sits after the
+      filesystem and API routes and before every page shell.
+- [x] 2026-12-19: Built output on a local server that routes like the Vercel
+      config, with the `/branding_old` route chunk hidden, headless Chromium:
+      the chunk answers 404 and a dynamic `import()` of it rejects with
+      "Failed to fetch dynamically imported module", which the stale-chunk
+      guard recognises. A direct load and a stale tab navigating client-side
+      both reload once through `tt-chunk-reload`, then once more through the
+      root error page's session recovery (`tt-session-recovery-reload`, its
+      own back-off), then stop: 3 loads within 0.5 s, none in the next 60 s.
+      Baseline with nothing hidden: 1 load.
 
 ## Emailed-link origin trust (`remix/app/api/utils/auth/appOrigin.ts`)
 
@@ -15537,6 +15596,13 @@ separate from deterministic discovery/lease tests.
       DOM tag/id/class tree to depth 9. Native and Builder interface: 48 of 48
       pairs have the same DOM, and pixels match except a 0.01% band on signed-in
       `/things` that also differs between two runs of the same code.
+- [x] 2026-12-19: The desktop app loads no script that only Vercel serves.
+      Dev lane (`dev:parallel --workspace=…`), CDP: open `/`, `/things` and
+      `/settings` and list every non-document response with `text/html`.
+      Before the fix `/_vercel/insights/script.js` came back as the HTML shell
+      on each load, with an "Unexpected token '<'" page error; after it there
+      are no HTML responses and no page errors. The web app still loads Vercel
+      Analytics (`thingtime.com/_vercel/insights/script.js` is JavaScript).
 - [x] 2026-12-18: Settings → Appearance → **Customise app layout in Builder**
       installs the app (only missing pages) and opens `thingtime-app`. The
       block picker lists every region, nested under its frame; each is a
@@ -15782,6 +15848,23 @@ separate from deterministic discovery/lease tests.
       status, loading, empty state, Load more); after **Expand into editable
       blocks** the title row and the **Grid** label inside its pill select on
       their own.
+- [ ] Builder Things page, not yet checked: Copy and Cut putting the paste
+      pill up (the hidden Browser pane cannot write the clipboard: "Document
+      is not focused", natively too), Load more with more than one page of
+      Things, the Midnight theme, and the desktop app (keeps the native page).
+- [x] 2026-12-18: Interface style on all my devices, on by default (two
+      separate browser contexts as two devices, one test identity registered
+      through the API, local isolated stack). Device A's switch is on with no
+      action and its first load saves one account style (native). A picks
+      Orbit: the saved style becomes Orbit with a `chosenAt` stamp. A new
+      device B loads with its switch on and takes Orbit without overwriting
+      the stamp. B turns the switch off and picks Halo: the account keeps
+      Orbit, A still shows Orbit, B keeps Halo after a reload with its switch
+      off. A turns its switch off and keeps Orbit. B turns it on again: Halo
+      becomes the account's, newer stamp, and A (off) keeps Orbit. With the
+      account style deleted, device C (never picked a style) loads first and
+      saves the default; device D, holding an unstamped Halo, then loads and
+      its Halo wins, and C takes Halo on reload.
 - [x] 2026-12-18: Builder Things page with more than one page and the
       clipboard. Local isolated stack, signed in, Builder Thingtime, headless
       Chromium with clipboard permission (the hidden Browser pane cannot write
@@ -15961,10 +16044,38 @@ separate from deterministic discovery/lease tests.
       moving a channel's unread count before its name and saving changes every
       live channel row, also after a reload, rows still open and right-click
       Rename still works.
+- [x] 2026-12-19: Block menus open from the mouse, a touch and the
+      keyboard. Local stack, Messages → Spaces, native and Builder layouts,
+      with identical results, and no page errors:
+      - Right-click `#design` shows the shared context menu (header
+        `#design`, **✏️ Rename channel**). The item opens the rename dialog
+        holding `design`.
+      - Focus `#launch` and press Shift+F10: the menu opens with focus on its
+        item. Escape closes it, focus returns to `#launch`, and the
+        conversation does not change. The context-menu key opens it too.
+      - Right-clicking a community button (no menu) opens no menu.
+      - Touch (CDP touch events): an 800 ms press opens one menu without
+        opening the channel. Tapping Rename opens the dialog. An 80 ms tap
+        opens the channel and no menu.
+      - A `dragstart` is cancelled while the press is held and once the menu
+        has opened, and allowed again after lifting.
+      - At 390 px the menu sits inside the screen (no horizontal scroll).
+- [ ] Block menus, not yet checked: a real phone (iOS has no contextmenu
+      event; Android fires its own, which the press claims), a menu drawn
+      from a native part (`node`, no user yet), and the desktop app.
+- [x] 2026-12-19: Builder Spaces rows at 360 px (touch, mobile), native and
+      Builder layouts, identical results, no page errors. A disposable local
+      account made both communities through the API:
+      - An 80-character community name (the server's limit) shows on one line
+        with an ellipsis (311 px of 533). The page stays 360 px wide.
+      - An AI app's community (`POST /api/v1/ai/connections`, one imported
+        project and conversation) has no Add channel. Its channel row has no
+        menu: Shift+F10 opens none, and a long-press opens the conversation
+        and its imported message.
 - [ ] Builder Spaces rows, not yet checked: direct messages inside a
-      community (the API does not scope a new chat to one locally), an AI
-      app's community (no Add channel, no Rename), a long community name, and
-      the desktop app.
+      community. None can exist yet: `createChat` sets `communityId` only on
+      channels, and New message sends none, so no API route or UI makes one.
+      Also the desktop app.
 - [x] 2026-12-18: Builder notifications page (`/notifications`). Local
       isolated stack. Through the API a second test identity followed the
       owner, reacted to 24 of their posts and commented on 6, the owner sent
@@ -16058,10 +16169,72 @@ separate from deterministic discovery/lease tests.
       **Expand into editable blocks** (128 blocks), moving the sort menu
       before the kind menu and **Save**, `/search` draws sort first, also
       after a reload, and it still sorts. **Reset to default** puts it back.
+- [x] 2026-12-19: Builder search page with another account's schema.
+      Local stack. A second test identity (registered through the API)
+      published a public schema with two fields and two public data Things
+      that follow it. The first account then ran each step below in both the
+      native and the Builder layout, with no page errors:
+      - **Search by schema**: typing the name in **find a schema…** shows its
+        chip with `@<author> · 2`. Picking it shows **Refine <name>**, and
+        Search lists both data Things.
+      - A cold load of `/search?schema=<id>`, with the cached search cleared
+        first, shows the same header and results, then strips `?schema=`.
+      - `/schemas/<id>` → **Search things** does the same within the same
+        document.
+      - A dead `?schema=` shows the "isn’t visible from here" toast and drops
+        the parameter.
 - [ ] Builder search page, not yet checked: the desktop app (keeps the native
+      page) and the community chips' **more…** page with more than one page of
+      schemas.
       page), community schemas from another account (the local stack has
       none, so the community chip and **more…** were only seen on the editor
       canvas), and a `?schema=` deep link from `/schemas`.
+- [x] 2026-12-19: Builder schemas page (`/schemas`). Local isolated stack;
+      one community schema made through the API beside the 127 platform
+      schemas. Captured at 1280 and 360 px on a fixed clock: the feed, grid
+      and columns views (feed and columns also in Midnight), Popular, Mine,
+      Library, the Schema builder open (light and Midnight), no matches,
+      signed out (light and Midnight), and **Load more** at the bottom
+      (signed in, and signed out in Midnight), 30 shots per run. **Load
+      more** shows because the browse reply is given a made-up next cursor.
+      - Native interface, main's `SchemasBrowsePage.tsx` against the
+        refactor: 0 pixels on 17 of 18 shots; the 360 px Load more shot
+        differs by 497 pixels of nav and footer anti-aliasing.
+      - Builder interface, main's page against the Builder page: the same
+        boxes and computed styles on all 30 shots, and 0 pixels on 27. The
+        360 px grid differs by 717 single pixels on glyph edges (two
+        captures of one side differ by 0), and the Load more shots differ
+        only in the Lopu notice for the refused made-up cursor.
+      No sideways scroll, no page errors. Hovered, pressed and focused in
+      light and Midnight, **Feed**, **Grid**, **Search**, **Create a
+      Schema**, **Reference docs** and **Load more** match: a chosen pill
+      keeps its ink on hover, and any pill dims to 75% while pressed.
+      Native and Builder behave the same: Enter in the query box and the
+      **Search** button search, a query with no matches shows the empty
+      text, **Grid**/**Columns**/**Feed** widen and narrow the column,
+      **Popular**/**Oldest**/**Newest** sort, **Mine** and **Library** show
+      their counts and empty texts, **Create a Schema** opens and closes the
+      Schema builder, **Load more** asks for the next page, and **Reference
+      docs** opens `/docs/schemas`. Settings → Appearance → **Customise
+      schemas in Builder** opens the page with every part labelled and two
+      example cards. After **Expand into editable blocks** (109 blocks),
+      the intro text and **Create a Schema**'s CSS were edited separately
+      and saved: `/schemas` shows both, also after a reload, and the edited
+      button still opens and closes the Schema builder. **Reset to default**
+      puts it back.
+- [ ] Builder schemas page: scroll down until the infinite-scroll marker
+      fires, then press **Load more** straight away. The network panel shows
+      one request for the next page, not two (`claimNextPage`).
+- [ ] Builder schemas page, not yet checked: the desktop app (keeps the
+      native page), a real second page from the server (the local stack
+      returns every schema in one page), schemas from many other accounts,
+      and publishing from the Schema builder while the Builder page is
+      showing. In the native interface the capture script cannot scroll the
+      page's own scroller, so its Load more shots show the top of the page.
+- [ ] Builder interface, found while checking `/schemas`: the window scroll
+      jumps back to the top once, about 5 seconds after a page loads,
+      because the app layout's `ScrollRestoration` runs again. Main's
+      schemas page does the same, so it is not caused by the schemas page.
 - [x] 2026-12-19: Builder Components page (`/components`). Local isolated
       stack, a fresh test identity registered through the API, four
       components seeded through `POST /api/v1/things` (Ant Design, MUI,
@@ -16134,6 +16307,72 @@ separate from deterministic discovery/lease tests.
       loads fetch page two, while scrolling and **Load more** still do.
 - [ ] Builder Components page, not yet checked: the desktop app (keeps the
       native page).
+- [x] 2026-12-22: The Components page on the shared sentinel check
+      (`hooks/useLoadMoreSentinel.ts`). Local stack, signed in: 10 loads
+      each in Builder and native at 1280 and 360 px fetch page two 0 times
+      (0 of 40); scrolling to the end fetches it once in each. Two **Load
+      more** clicks in one task fetch the next page once (3 runs, native and
+      Builder); with the old guard, twice.
+- [x] 2026-12-22: Builder Components page, each card is a row template.
+      Local stack, a fresh test identity registered through the API; two
+      reactions, a library save and a second account's reactions added
+      through `POST /api/v1/things/react` and `/save`. Captured at 1280 and
+      360 px, Thingtime and Midnight, signed out and in, Feed, Columns,
+      Mine, Library, Ant Design, Oldest, a card with Args, Schema and Save
+      version open, and the "+ react" picker open (23 states; reaction keys
+      sorted in the capture, because the browse API returns them in no fixed
+      order):
+      - Native interface, main's card against the refactor (state moved to
+        the page): 0 of 23 states differ in any measured box, text or colour;
+        0 pixels on 21, 1 pixel of anti-aliasing on two 360 px shots (the
+        same pixel differs between two captures of the same code).
+      - Builder interface, the whole native card in its slot against the row
+        template: 22 of 23 states show 0 differing boxes and 0 pixels in at
+        least one of two captures. In the last (picker open, Midnight,
+        360 px) only the origin badge and the next design pill sit 1 px
+        apart (204 or 205 px). That, and whether the emoji picker has faded
+        in under a fixed clock, also changes between two captures of the
+        same code.
+      No sideways scroll, no page errors. Behaviour in Builder (11 of 11):
+      **Bootstrap** in the designs click-through swaps the badge, the
+      pressed pill and the preview, and the title then opens
+      `?design=bootstrap`; the first design brings the family back with its
+      reactions; a reaction pill toggles (❤️ 2 → 1 and back); **+ react**
+      opens the picker, an emoji adds a pill and closes it, and the pill
+      removes it again; **Args** opens and typing in an arg re-renders the
+      preview; **Schema** opens the definition; switching to native keeps
+      Args and Schema open and the typed value, and back again; **Add to
+      library** turns into the dark **In my library** and back; **Save
+      version** opens the panel (name "Sample tile 17 v2", audience, Save to
+      my Things) and closes it; the title and **Docs** open the card's page
+      and its docs. A Builder page saved before the template (the seeded
+      account's) still draws the whole native card in each `components-card`
+      slot, inside its saved `display: contents` wrapper.
+- [x] 2026-12-22: Builder Components page, typing in one card's Args
+      re-renders only that card's preview: 5 characters with 20 cards on
+      the page give 10 preview renders in Builder mode, the same as native
+      (200 before the card parts were memoized).
+- [x] 2026-12-22: Builder Components card rows in the real Builder:
+      Settings → Appearance → **Customise Components page in Builder** on a
+      fresh test account. After Expand, each card part is its own block. The
+      card title block was given `color: rgb(255, 0, 128)`, and the tag chip
+      block was then selected on its own (its own text, an empty CSS box).
+      Save sent PATCH 200. After a fresh load of the Builder, the title block
+      still had the CSS. The live `/components` page in Builder mode drew the
+      pink title on all 40 loaded cards. On that customised page, the design
+      switch, reactions, "+ react", Args re-render, Schema, the interface
+      switch, Add to library and Save version open/close all still work.
+      **Reset to default** then restored the page. Customise installs the
+      Thingtime app suite, whose own component Things are newest and push
+      the seeded families to page 2 in both interfaces.
+- [x] 2026-12-22: Builder Components card, **Save version** submitted from
+      the Builder card: POST 200, the panel closes, the toast shows and the
+      count goes up by one at once. Reading back the exact id gives the name,
+      `componentKey`, `forkOf` and audience. After a reload, the Builder and
+      native cards show the same count, and **Mine** lists the version in
+      both interfaces.
+- [ ] Builder Components card rows, not yet checked: a temporary account's
+      author detail; the desktop app (keeps the native page).
 - [x] 2026-12-19: Builder Lopu page (`/lopu`). Local isolated stack, one
       signed-in test identity (not verified for Lopu, so the chat shows the
       invite-only state; no prompt was sent) and signed out. Builder interface
@@ -16190,6 +16429,101 @@ separate from deterministic discovery/lease tests.
 - [ ] Builder settings pages, not yet checked: the desktop app (keeps the
       native settings). The cold-load `/settings#lopu-credits` jump back to the
       top is fixed separately in PR #1699 (scroll restoration keyed by URL).
+- [x] 2026-12-19: Builder settings rows. Local stack, an account with no
+      saved settings pages. Each row of Mentions, Comments, Post width and
+      Subspaces (Things) and Media & downloads, File previews and Link
+      previews (Appearance) was captured as an element at 1280 and 360 px,
+      native against Builder, in the default and Midnight themes: identical
+      (0 levels). Two exceptions at 360 px, the switch of one row in Mentions
+      and one in File previews, differ by anti-aliasing only (at most 37
+      levels on the thumb's edge); their geometry matches to 0.01 px.
+      Each opened section, compared 1 px down (the native hairline is the
+      section's top border; the Builder draws it as its own line), is
+      identical too. Two small differences remain: Comments and Post width
+      at 1280 px (at most 8 levels on the summary chevron). Behaviour matches
+      line by line in both layouts:
+      - a switch flips, its summary updates, and the setting is kept after a
+        reload
+      - turning off Play videos inline disables Show players (opacity 0.4,
+        not-allowed), and clicking it changes nothing
+      - click a label, Tab focuses that row's switch, Space flips it
+      - the Comments select changes the summary
+      - Clear media cache works
+      - colours are on `#58ca70`, off `#7e7e8a`
+      An account whose settings pages were saved before still draws each of
+      these sections whole and natively in its slot, identical to native. In
+      the editor (Appearance page) the example shows each kind of row. Moving
+      a Link previews row's hint above its label and saving changes every
+      Link previews row and no other section, also after a reload, and the
+      switches still work. Reset afterwards.
+      `scripts/encoded-file.browser.mjs` (renders `FilePreviewSettings`)
+      passes on desktop and mobile with `TT_PLAYWRIGHT_MODULE` and
+      `TT_CHROMIUM_EXECUTABLE` set.
+- [x] 2026-12-19: Builder settings rows for the mixed sections (Privacy,
+      Builder, This Mac, Appearance, Drawer, Close menu after click,
+      Security). Local stack, an account with no saved settings pages. Each
+      opened section was captured as an element at 1280 and 360 px, native
+      against Builder, in the default theme and Midnight at 1280, with the
+      fixed and sticky bars hidden:
+      - Privacy, Builder and Security: identical (0 levels). At 360 px,
+        Privacy differs by 14 pixels and Security by colour rounding (at
+        most 4 levels).
+      - This Mac, Drawer, Close menu after click: identical 1 px down (the
+        native hairline is the section's top border), except anti-aliasing
+        on the switch edges (Close menu after click: 83 pixels over 86
+        switches, at most 40 levels; Drawer: 10 pixels, at most 19).
+      - Appearance: the Navigation style row is taller in Builder Thingtime
+        because it shows the Customise buttons there; aligned at the bottom,
+        the rows under it are identical.
+      In Builder Thingtime: Motion, Search closes drawer, a top item and a
+      child item of Close menu after click, Hide email on profile and
+      Builder mode each flip and flip back; the theme picker in its row
+      changes the theme; the Lopu messages and Private views selects are in
+      their rows; `#view-reporting` is the row's id; Email 2FA is disabled
+      while the email is unverified; Reset and the passkeys list are there;
+      the Things page says This Mac. No page errors. An account whose
+      settings pages were saved before draws each of these sections in its
+      old slot at the native height and pixels (only the rows in the slot
+      for the ones that were sections; Builder and This Mac both in the old
+      Things slot). In the editor the Appearance page expands into 217
+      blocks with the dense list's heading, rows and small switch each
+      selectable; moving the dense heading's hint above its label and saving
+      changes Close menu after click only, also after a reload, and the
+      switches still toggle. Reset afterwards.
+      Lopu, on a new local account with no saved settings pages (opening
+      the editor saves copies of every settings page for that account):
+      - Builder draws 17 template rows at native height (1507 px at 1280,
+        2082 at 360). Only switch-edge pixels differ (16 at 1280, at most
+        18 levels; 29 at 360).
+      - Floating Lopu icon, Enter sends and Hear me out flip and flip back,
+        with their switches' own names. Network inspector hides and shows
+        the Inspector detail row.
+      - The dock buttons, Dock behavior select and silence input work in
+        their rows. The Voice transcription heading and AI defaults are
+        native rows.
+      - Open 🦄 goes to `/lopu`; `/settings/lopu#lopu` opens the section.
+      - An account whose Lopu page was saved before draws the rows in the
+        old slot, identical to native.
+      `/settings/lopu` never reaches network idle in Playwright, in both
+      layouts; wait for load instead. The request it waits on is the
+      `aiTasks.worker.ts` SharedWorker script: it loads at once (200 in
+      1 ms), but its body goes to the worker, so Playwright never sees it
+      finish. The worker fetches only when a page posts a task to it; it
+      is not a long-poll, and in production it is a static asset.
+- [x] 2026-12-19 — Builder settings rows in the drawer's settings popup
+      (`?settings=<tab>`, the same `SettingsContent`), new local account, both
+      layouts, every section of every tab opened, viewport 1280 and 360 px
+      wide (4000 tall so each section fits the 90vh popup):
+      - No horizontal overflow on any tab. Every section is pixel-identical,
+        allowing the known 1 px hairline shift, except Appearance, which
+        has Builder's own navigation style buttons. Invitations at 1280
+        keeps 533 anti-aliased pixels round its select text.
+      - In Builder: a tab click changes `?settings=`, Motion and a Close menu
+        after click switch flip and flip back, and Open 🦄 goes to `/lopu`
+        and closes the popup. Native behaves the same.
+- [ ] Builder settings rows, not yet checked: the desktop app (This Mac's node cards,
+      folder access and connection panel switch only draw there, as does
+      the polling that now runs only while the Things tab shows).
 - [x] 2026-12-18: Interface style on all my devices. Settings → Appearance →
       Navigation style → **Same on all my devices** is off for a new account.
       Turn it on: one private `settings-config` Thing (`surface: interface`)
