@@ -16,7 +16,7 @@ import { thingtimeSearchPageComponent } from '../../schemas/thingtimeApp/searchP
 import { thingtimeComponentsPageComponent } from '../../schemas/thingtimeApp/componentsPageComponent';
 import { settingsPageKey, thingtimeSettingsPageComponents } from '../../schemas/thingtimeApp/settingsPageComponents';
 import { SETTINGS_TABS } from '../Settings/settingsTabs';
-import { thingtimeProfilePageComponent } from '../../schemas/thingtimeApp/profilePageComponent';
+import { THINGTIME_PROFILE_SECTIONS } from '../../schemas/thingtimeApp/profilePageComponent';
 import { thingtimeThingsPageComponent } from '../../schemas/thingtimeApp/thingsPageComponent';
 import { thingtimeThingPageComponent } from '../../schemas/thingtimeApp/thingPageComponent';
 
@@ -91,14 +91,15 @@ test('the Thing page document is one Component block over the code-defined page,
 	assert.notEqual(thingPageDocumentCacheKey('a', 'home'), drawerDocumentCacheKey('a', 'home'));
 });
 
-test('the profile document is one Component block over the code-defined page, on the suite\'s profile page', () => {
+test('the profile document is one Component block per section over the code-defined sections, on the suite\'s profile page', () => {
 	const document = defaultProfilePageDocument();
 	assert.equal(document.pageId, null);
-	assert.equal((document.blocks[0] as { component?: string }).component, 'app-thingtime-profile');
-	assert.equal(document.componentsByRef['app-thingtime-profile']?.crystal?.render, thingtimeProfilePageComponent.render);
+	assert.deepEqual(document.blocks.map((block) => (block as { component?: string }).component), THINGTIME_PROFILE_SECTIONS.map((section) => `app-thingtime-${section.key}`));
+	assert.equal(new Set(document.blocks.map((block) => block.id)).size, THINGTIME_PROFILE_SECTIONS.length);
+	for (const section of THINGTIME_PROFILE_SECTIONS) assert.equal(document.componentsByRef[`app-thingtime-${section.key}`]?.crystal?.render, section.render);
 	const suite = APP_SUITE_LIST.find((entry) => entry.key === THINGTIME_APP_KEY)!;
 	assert.equal(suiteAppPageKey(suite, 'profile'), PROFILE_PAGE_KEY);
-	assert.ok(suite.components?.some((component) => component.key === thingtimeProfilePageComponent.key));
+	for (const section of THINGTIME_PROFILE_SECTIONS) assert.ok(suite.components?.some((component) => component.key === section.key));
 	const page = { id: 'page-4', author: { id: 'viewer' }, crystal: { pageKey: PROFILE_PAGE_KEY, blocks: [] } };
 	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', PROFILE_PAGE_KEY)?.pageId, 'page-4');
 	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', THING_PAGE_KEY), null);
