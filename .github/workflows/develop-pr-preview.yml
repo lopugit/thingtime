@@ -1,66 +1,80 @@
 name: Develop S3 PR preview
 
-      - name: Reconcile or clean up without a new build
-        if: needs.prepare.outputs.should_build != 'true'
-        env:
-          GH_TOKEN: ${{ secrets.CONFLICT_RESOLVER_PAT || github.token }}
-          RECOVERY_GH_TOKEN: ${{ github.token }}
-          VERCEL_API_TOKEN: ${{ secrets.VERCEL_DEVELOP_DEPLOY_TOKEN }}
-          DEVELOP_S3_CORS_PROBE_URL: ${{ secrets.THINGTIME_DEVELOP_S3_CORS_PROBE_URL }}
-        run: node .github/scripts/deploy-develop-pr-preview.mjs
+# Stable event listener only. The secret-bearing implementation and controller
+# script are versioned on the protected github-actions branch. The reusable
+# workflow still executes in this caller's event context, and GitHub builds only
+# the exact allowlisted SHA.
 
-      - name: Report failed GitHub prebuild
-        if: needs.prepare.outputs.should_build == 'true' && needs.build.result != 'success'
-        env:
-          GH_TOKEN: ${{ secrets.CONFLICT_RESOLVER_PAT || github.token }}
-          VERCEL_API_TOKEN: ${{ secrets.VERCEL_DEVELOP_DEPLOY_TOKEN }}
-          DEVELOP_S3_CORS_PROBE_URL: ${{ secrets.THINGTIME_DEVELOP_S3_CORS_PROBE_URL }}
-        run: node .github/scripts/deploy-develop-pr-preview.mjs
+on:
+  pull_request_target:
+    # Do not filter by base branch here: edited/closed events must still remove
+    # resources after a PR is retargeted away from develop.
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited, closed]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Existing open same-repository PR (any base branch) to preview in the develop environment
+        required: true
+        type: number
+      refresh_deployment_id:
+        description: Exact incumbent to freshly publish with current runtime environment
+        required: false
+        default: ''
+        type: string
+      refresh_artifact_run_id:
+        description: Original successful controller run with bundle and receipt; empty rebuilds exact source
+        required: false
+        default: ''
+        type: string
+      maintenance_artifact_commit:
+        description: Merged main commit containing a reviewed immutable preview-maintenance artifact
+        required: false
+        default: ''
+        type: string
+      maintenance_manifest_path:
+        description: Exact ops/preview-maintenance artifact manifest path at the pinned main commit
+        required: false
+        default: ''
+        type: string
+      maintenance_manifest_sha256:
+        description: SHA-256 of the reviewed manifest bytes at that commit
+        required: false
+        default: ''
+        type: string
+      retirement_deployment_ids:
+        description: JSON array of reviewed obsolete deployment IDs; requires pr_number 0
+        required: false
+        default: ''
+        type: string
+      retirement_dry_run:
+        description: Verify the selected retirements and save a decision artifact without deleting
+        required: false
+        default: false
+        type: boolean
+  repository_dispatch:
+    types: [develop-pr-preview-controller]
+  schedule:
+    - cron: '17 */6 * * *'
 
-  admin_prepare:
-    name: Authorize admin-selected preview sources
-    if: github.event_name == 'repository_dispatch' && github.event.client_payload.admin_preview == '1'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    # The product backend stores only the selected policy and sends a bounded
-    # GitHub App dispatch. This protected phase authenticates that sender,
-    # revalidates the exact PR SHA/ref, and comments the expected URLs before
-    # any build begins. It receives no Vercel credential.
-    environment: vercel-develop-pr-control
-    permissions:
-      contents: read
-      issues: write
-      pull-requests: write
-    outputs:
-      should_build: ${{ steps.plan.outputs.should_build }}
-      environments: ${{ steps.plan.outputs.environments }}
-      pr_number: ${{ steps.plan.outputs.pr_number }}
-      head_sha: ${{ steps.plan.outputs.head_sha }}
-      head_ref: ${{ steps.plan.outputs.head_ref }}
-    env:
-      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
-      VERCEL_PROJECT_NAME: ${{ vars.VERCEL_PROJECT_NAME }}
-      VERCEL_TEAM_ID: ${{ vars.VERCEL_TEAM_ID }}
-      VERCEL_TEAM_SLUG: ${{ vars.VERCEL_TEAM_SLUG }}
-      VERCEL_GITHUB_REPO_ID: ${{ vars.VERCEL_GITHUB_REPO_ID }}
-      VERCEL_CUSTOM_ENVIRONMENT_ID: ${{ vars.VERCEL_CUSTOM_ENVIRONMENT_ID }}
-      PREVIEW_ALIAS_SUFFIX: ${{ vars.PREVIEW_ALIAS_SUFFIX }}
-      PRODUCTION_PREVIEW_ALIAS_SUFFIX: ${{ vars.PRODUCTION_PREVIEW_ALIAS_SUFFIX }}
-      PREVIEW_EXPECTED_BUILD_MINUTES: ${{ vars.PREVIEW_EXPECTED_BUILD_MINUTES }}
-      ADMIN_PREVIEW_DISPATCHER_LOGIN: ${{ vars.ADMIN_PREVIEW_DISPATCHER_LOGIN }}
-    steps:
-      - name: Check out protected admin preview publisher
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          ref: github-actions
-          fetch-depth: 1
-          persist-credentials: false
+permissions:
+  actions: read
+  contents: write
+  deployments: write
+  issues: write
+  pull-requests: write
 
 jobs:
-  control-plane:
+  thingtime-github-actions:
     uses: lopugit/thingtime/.github/workflows/develop-pr-preview.yml@github-actions
     with:
       # workflow_dispatch values arrive as strings, while workflow_call enforces
       # the reusable workflow's declared number type before creating any jobs.
       pr_number: ${{ fromJSON(inputs.pr_number || '0') }}
+      refresh_deployment_id: ${{ inputs.refresh_deployment_id || '' }}
+      refresh_artifact_run_id: ${{ inputs.refresh_artifact_run_id || '' }}
+      maintenance_artifact_commit: ${{ inputs.maintenance_artifact_commit || '' }}
+      maintenance_manifest_path: ${{ inputs.maintenance_manifest_path || '' }}
+      maintenance_manifest_sha256: ${{ inputs.maintenance_manifest_sha256 || '' }}
+      retirement_deployment_ids: ${{ inputs.retirement_deployment_ids || '' }}
+      retirement_dry_run: ${{ inputs.retirement_dry_run || false }}
     secrets: inherit
