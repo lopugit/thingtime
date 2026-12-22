@@ -1027,13 +1027,89 @@ reload, other-tab writes, ledger failure/recovery, protection outcome and
 
 ## Local global/site composition
 
-`BuilderPagesList` links global editing and canonical site routes to `BuilderPage`.
-`schemas/sitePages.ts` supplies the same native-section definitions to offline
-Builder and server seeding. `SiteBlocksHost` resolves the workspace's pages with
-`useWebpage` and a bounded identity-owned `siteBlocksCache`; failed refreshes
-retain paint and offer Retry. Each global/route composition uses the existing
-webpage runtime, with native permission and Action trust checks intact.
-`drafts/sitePageDraft.ts` validates recoverable editor snapshots against the saved
-page revision. Cross-tab refresh is a scope-only local-workspace invalidation.
-Run `test:webpages`, `test:drafts`, `test:local-workspace` and the opt-in
-`local-workspace/siteBlocks.browser.test.ts` described in `docs/local-workspaces.md`.
+`routes/thing.tsx` binds a live Schema template to origin, viewer/data plane,
+Thing, Schema, link and root-identity generation. A separate refresh generation
+invalidates execution before an async read starts, retains only the same-scope
+template on transient failure, and aborts/ignores stale reads. Refusal clears the
+template. The unscoped list-template cache cannot establish this provenance.
+`ContentExecutionScope` blocks activation/native callbacks quietly;
+`ContentExecutionBoundary` preserves actual restoring ancestry and stable fields.
+The parent page runtime remains stable during verification to retain drafts.
+Run `test:content-execution:browser` and the real compiled
+`test:content-execution:route` fixture; see the Schema checklist in `TESTING.md`.
+
+Device contact badges use `Devices/deviceStatusPresentation.ts` across cards,
+lists, details, connector status and desktop node controls. Offline/stale contact
+and the queue-compatible `degraded` enum render as one neutral “Last seen …”
+label. Only `lastSeenAt` supplies contact time; missing/invalid times remain
+unknown. Pairing, approval, permission, compatibility and concrete errors keep
+their independent safety meanings. Run `deviceStatusPresentation.test.ts` with
+the device component tests; machine status contracts and action admission stay
+unchanged.
+
+### Shared HTML and CSS inspector
+
+`app/components/ElementInspector/` supplies the Builder and image editor with
+editable property and attribute rows, typed value choices and CSS source. Its
+lazy catalog is a projection of the existing standards pipeline. See
+[the inspector contract](../web-standards-builder.md#html-and-css-inspector)
+and the Builder element inspector checklist in `TESTING.md`.
+
+## Public growth pages
+
+`/start`, `/pricing`, `/partners` and `/roadmap` are signed-out product pages.
+Copy and draft rules live in `app/components/Growth/growthContent.ts`. The
+starter draft is browser session storage only; Open in Thingtime writes the
+local Thingtime tree and does not upload it. `/support?inquiry=` selects the
+matching email draft, including `partner`. Standalone `/t/:id` pages use
+`PublicShareCredit` (Made with Thingtime returns to `/p/:id`; Create your own
+goes to `/start`). A non-owner `/p/:id` visit gets the in-flow credit. Run
+`npm --prefix remix run test:growth` and the try-a-starter checklist in
+`TESTING.md`.
+
+## Password workspace editing
+
+`PasswordWorkspaceControls` uses private settings documents for the toolbar,
+filters, loading/results controls, entry heading/actions and authenticator input.
+`PasswordPreviewList` retains its existing separately editable card template,
+metadata identity, icon lifecycle and focus return. `PasswordEntryEditor` exposes
+ordinary editable nested field and property templates; values and imported property
+names hydrate only into opted-in live controls through `TransientPrivateControls`.
+Generic Actions and Builder history never receive the decrypted draft.
+`PasswordPanelDocument` applies the same boundary to source history/raw originals
+and attachment upload, download, retry, and removal templates.
+`settingsDocumentBlocks` refuses saved values on marked private controls.
+
+`passwords/structuredFields.ts` changes only existing, typed own leaves. Unknown
+properties, arrays, source paths and attachment/archive links survive; unsafe
+numbers, duplicate object keys and unsupported structures retain raw JSON without
+lossy conversion. Explicit field ordering/labels/sections/types remain entry data.
+The current password API, verification policy, generator, passkey setup and file
+transport remain authoritative. Import/export content uses editable transfer blocks
+inside the existing accessible modal.
+
+Run `pnpm --dir remix test:passwords` and
+`pnpm --dir remix test:passwords:editor-ui`. The browser fixture owns its Chromium
+process and synthetic identity; it tests actual components and Builder persistence,
+not a real vault, device authenticator or provider. Keep live encrypted API/file
+and native-provider acceptance separate.
+
+## Quiet surfaces (proposed)
+
+`remix/app/theme/quiet.ts` is the one definition of the low-chrome recipes for
+sheets, settings and lists: `QUIET` (region, rows, hairline, disclosure and
+chevron, button weights, field, chip) as kebab-case declarations a
+`WebpageBlock` `css` field takes unchanged, `quietStyle`/`quietSx` for React,
+`quietStateRules` and `QUIET_MARKER_RULE` for a Component's `tt-style`, and
+`QUIET_BUDGET`. Import these instead of redefining `surface`, `control` or
+`badge` in a block file. Rules and the old-local to recipe map are in
+[quiet surfaces](../design/QUIET_SURFACES.md).
+
+The design-system entries `quiet-surfaces`, `disclosure-rows`, `button-weights`
+and `list-rows` live in `routes/docs/design-system/entries/quiet.tsx` with their
+stories beside it. `quietStoryKit.tsx` holds `PhoneFrame` and `auditSurface`,
+which count bordered boxes, frame depth, text inset and native carets from the
+rendered DOM. Run `test:theme` (includes `app/theme/quiet.test.ts`) and
+`test:quiet-surfaces:browser` (`scripts/quiet-surfaces.browser.mjs`, real
+stories in Chromium at desktop, mobile and Midnight; synthetic page, no API).
+No product surface uses the recipes yet; the adoption order is in the doc.

@@ -6,6 +6,7 @@ import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { UserCard, RAINBOW } from '~/components/User/UserCard';
 import { RAINBOW_TEXT } from '~/theme/rainbow';
 import { getUserDisplayName } from '~/utils/userIdentity';
+import { StarterResumeNote } from '~/components/Growth/StarterResumeNote';
 
 // The /welcome page decomposed into standalone, pixel-identical SECTIONS —
 // the same components render the route AND its site-doc blocks (see
@@ -73,6 +74,7 @@ export const WelcomeCardSection = () => {
 					🔗 Verify your email now (dev)
 				</Box>
 			)}
+			<StarterResumeNote />
 			<Button
 				mt={2}
 				onClick={() => navigate('/')}
