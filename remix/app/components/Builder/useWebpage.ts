@@ -22,6 +22,7 @@ import {
 import { buildComponentsByRef, type ComponentsByRef, type ComponentThingLike } from './WebpageBlocksRenderer';
 import type { WebpageBlock, WebpageCrystal } from './webpageBlocks';
 import { useTimelineDraft } from '~/timeline/useTimelineDraft';
+import { repairAppLayoutBlocks } from '~/schemas/thingtimeApp/appLayout';
 import type { TimelineEvent } from '~/timeline/contract';
 import { useTimelineSession } from '~/timeline/TimelineProvider';
 
@@ -198,12 +199,19 @@ export type UseWebpageDraft = {
 	// Adopt an external save in a clean editor or when it acknowledges the exact
 	// dirty content. Divergent local edits retain their content and version fence.
 	markSaved: (thing: LopuSavedThingLike) => void;
+	// App layout regions the saved copy lacks, shown in place until the viewer
+	// saves (a newer build added them); Save stays enabled while any are listed.
+	repaired?: string[];
 	save: (options?: { name?: string; acl?: string[] }) => Promise<{ ok: boolean; id?: string; thing?: Record<string, any>; error?: string }>;
 	// discard the viewer's personalised site doc (site targets only)
 	resetToDefault: () => Promise<{ ok: boolean; error?: string }>;
 	discardDraft: () => void;
 	refresh: () => void;
 };
+
+// The blocks the editor opens a saved page with: the saved ones, except that a
+// saved app layout missing a region gets it in place (written only on Save).
+const openedBlocks = (crystal: Record<string, any> | null | undefined): WebpageBlock[] => repairAppLayoutBlocks(crystal)?.blocks || (crystal?.blocks as WebpageBlock[]) || [];
 
 export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpageDraftOptions): UseWebpageDraft => {
 	const api = useApi();
@@ -295,7 +303,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 			appliedTargetRef.current = targetKey;
 			if (!data?.page || targetChanged || !dirtyRef.current) {
 				setResolved(data);
-				setBlocksState((data?.page?.crystal?.blocks as WebpageBlock[]) || []);
+				setBlocksState(openedBlocks(data?.page?.crystal));
 				setDirty(false);
 				dirtyRef.current = false;
 				setExtraComponents({});
@@ -560,7 +568,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 
 	const discardDraft = React.useCallback(() => {
 		if (scopeRef.current !== scopeKey) return;
-		const next = (resolved?.page?.crystal?.blocks as WebpageBlock[]) || [];
+		const next = openedBlocks(resolved?.page?.crystal);
 		const draftHistory = historyRef.current;
 		if (resolved?.page && user?.id && historyEditable) void draftHistory.record(draftSnapshot(blocksRef.current), draftSnapshot(next), 'Discard local draft').then(id => draftHistory.release(id)).catch(() => {});
 		editRevisionRef.current++;
@@ -670,6 +678,9 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 		notifyWebpageDraftChange();
 	}, [resolved, dirty]);
 
+	const savedCrystal = resolved?.page?.crystal;
+	const repaired = React.useMemo(() => repairAppLayoutBlocks(savedCrystal)?.added || [], [savedCrystal]);
+
 	return {
 		editorScope: scopeKey,
 		history: {
@@ -688,6 +699,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 		blocks,
 		setBlocks,
 		dirty: dirty || Object.keys(componentEdits).length > 0,
+		repaired,
 		componentsByRef,
 		componentEdits,
 		editComponentRender,

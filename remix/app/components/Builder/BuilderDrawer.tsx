@@ -1333,7 +1333,7 @@ export const BuilderDrawer = (props: {
 						onClick={handleSave}
 						onMouseDown={draft.branch ? event => event.preventDefault() : undefined}
 						isLoading={saving}
-						isDisabled={!!draft.branch?.locked || (anyDirty !== undefined ? !anyDirty && !metaDirty : !draft.dirty && !metaDirty && source === 'user')}
+						isDisabled={!!draft.branch?.locked || (anyDirty !== undefined ? !anyDirty && !metaDirty : !draft.dirty && !metaDirty && !draft.repaired?.length && source === 'user')}
 						data-testid="builder-save"
 						flex={1}
 					>
