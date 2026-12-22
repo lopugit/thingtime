@@ -1,5 +1,6 @@
 import type { ImagePresentation } from '~/components/Media/imagePresentation';
 import type { PostThingReference } from './postThingReferences';
+import type { PostRenderArgs, PostRenderComponent, PostThingFrame } from './postDesign';
 import type { ThingsThing } from '../Things/thingsCore';
 // Client-side shapes for the feed / algorithms / profile APIs. These mirror the
 // public projections in remix/app/api/utils/things + algorithms + auth/users —
@@ -91,6 +92,11 @@ export type PostComment = {
   attachmentsTruncated?: boolean;
 	// owner-chosen gallery layout for the visual attachments (null = masonry)
 	mediaLayout: PostMediaLayout | null;
+	// how the author chose to draw it (Feed/postDesign.ts): the render Component
+	// as stored, its argument values, and frameless attached Things
+	renderComponent?: PostRenderComponent | null;
+	renderArgs?: PostRenderArgs | null;
+	thingFrame?: PostThingFrame;
   listing: MarketplaceListing | null;
   thing: Record<string, any> | null;
   tags: string[];
@@ -138,6 +144,11 @@ export type PublicPost = {
 	// owner-chosen feed width: 'full' spans the page's content area so an
 	// interactive Thing or wide media can take any resolution; null = column
 	width?: 'full' | null;
+	// how the author chose to draw it (Feed/postDesign.ts): the render Component
+	// as stored, its argument values, and frameless attached Things
+	renderComponent?: PostRenderComponent | null;
+	renderArgs?: PostRenderArgs | null;
+	thingFrame?: PostThingFrame;
   listing: MarketplaceListing | null;
   // thingtime posts: the free-form structured thing (crystal.thing)
   thing: Record<string, any> | null;

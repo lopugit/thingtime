@@ -5021,6 +5021,13 @@ const sanitizePostCrystal = (
 	}
 	const width = input.width === 'full' ? 'full' : null;
 
+	// Attached Things. 'bare' draws them without a surface, padding or title
+	// row; 'card', null and '' all mean the standard frame and drop the key.
+	if (input.thingFrame !== undefined && input.thingFrame !== null && input.thingFrame !== '' && input.thingFrame !== 'card' && input.thingFrame !== 'bare') {
+		return fail(400, 'thingFrame must be bare or card');
+	}
+	const thingFrame = input.thingFrame === 'bare' ? 'bare' : null;
+
 	// Subspace vocabulary (title / subspaceId / flairId). Shape-only here — the
 	// registry is pure; whether the author may post into that subspace with
 	// that flair is decided by api/utils/subspaces/gate.ts on every write.
@@ -5057,6 +5064,7 @@ const sanitizePostCrystal = (
 			thing,
 			...(layout.mediaLayout ? { mediaLayout: layout.mediaLayout } : {}),
 			...(width ? { width } : {}),
+			...(thingFrame ? { thingFrame } : {}),
 			...(title ? { title } : {}),
 			...(subspaceId ? { subspaceId } : {}),
 			...(flairId ? { flairId } : {})
@@ -7360,6 +7368,20 @@ export const validateThingtimeCrystal = (
         if (component.ok === false) return component;
         merged.renderComponent = component.crystal;
       }
+    }
+  }
+  // The Thing's own values for its render Component's arguments. Same presence
+  // rules as renderComponent; {} and null both store null.
+  if (input.renderArgs !== undefined) {
+    if (input.renderArgs === null) merged.renderArgs = null;
+    else {
+      if (typeof input.renderArgs !== 'object' || Array.isArray(input.renderArgs)) return fail(400, 'renderArgs must be an object of Component argument values');
+      const names = Object.keys(input.renderArgs);
+      const invalid = names.find(name => !COMPONENT_ARG_NAME_PATTERN.test(name));
+      if (invalid !== undefined) return fail(400, `renderArgs names must match ${COMPONENT_ARG_NAME_PATTERN} (got "${invalid.slice(0, 40)}")`);
+      const values = sanitizeDataValue(input.renderArgs, { path: 'renderArgs', depth: 2, unboundedContent: true });
+      if (values.ok === false) return values;
+      merged.renderArgs = names.length ? values.value : null;
     }
   }
   return { ok: true, thingtime: withBuilderThingKind(ids, merged), crystal: merged, requiresTarget };

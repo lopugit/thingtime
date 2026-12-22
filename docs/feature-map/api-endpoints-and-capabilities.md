@@ -436,6 +436,14 @@ edits; `null` remains an explicit unavailable renderer; replacement omission
 removes the declaration. Malformed declarations fail validation. Saved pointers
 never grant Component/dependency access. `renderComponentDeclaration.ts` shares
 the declaration grammar and root-over-nested post precedence with rendering.
+`renderArgs` sits beside it with the same presence rules: the Thing's own JSON
+values for the Component's arguments, where `null` or `{}` stores `null`. Posts
+and rich comments also accept `thingFrame: 'bare'` (attached Things without a
+surface, padding or title row). `api.things` 1.80.0 and `api.things-update`
+1.40.0 advertise both; post and comment projections return `renderComponent`,
+`renderArgs` and `thingFrame` through `postDesignOf` in `things.ts`, all null
+for a body removed by moderators. The client contract is
+`components/Feed/postDesign.ts` (`POST_DESIGN_REQUIREMENTS`).
 Run `test:schemas`, `test:feed`, `test:api-capabilities` and the isolated
 `subspace-messages-acceptance.mjs` typed-post/comment persistence checks.
 

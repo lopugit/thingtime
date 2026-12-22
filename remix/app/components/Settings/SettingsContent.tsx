@@ -10,6 +10,7 @@ import { FilePreviewSettings } from './FilePreviewSettings';
 import { MentionSettings } from './MentionSettings';
 import { CommentSettings } from './CommentSettings';
 import { PostWidthSettings } from './PostWidthSettings';
+import { PostDesignSettings } from './PostDesignSettings';
 import { LinkPreviewSettings } from './LinkPreviewSettings';
 import { NavLogoSettings } from './NavLogoSettings';
 import { NavStyleSettingRow } from './NavStyleSettings';
@@ -690,6 +691,8 @@ export const SettingsContent = ({
 		comments: { has: true, body: <CommentSettings /> },
 		// full-width posts — let a post span the page (per-browser)
 		postWidth: { has: true, body: <PostWidthSettings /> },
+		// custom post designs, or the standard card for every post (per-browser)
+		postDesigns: { has: true, body: <PostDesignSettings /> },
 		// subspaces — vote pills + default sort (per-browser preferences)
 		subspaces: { has: true, body: <SubspacePreferencesSection /> },
 		algorithms: { has: !!user, body: user && <AlgorithmManager key={user.id} /> },

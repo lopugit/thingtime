@@ -13,7 +13,9 @@ import { ComponentUploadEnabled } from '../Builder/ComponentUpload';
 import { ComponentDataScope } from '../Builder/ComponentSelect';
 import { renderComponentDeclaration, referencedRenderComponent, renderComponentNode, renderComponentScope, renderComponentReadOptions } from './renderComponentCore';
 
-export function ThingRenderComponent({ thing }: { thing: unknown }) {
+/** The Component a Thing declares as its renderer: embedded, or read through
+ * the Things API for exactly this viewer, account, origin and data plane. */
+export function useRenderComponent(thing: unknown) {
   const api = useApi();
   const apiRef = React.useRef(api); apiRef.current = api;
   const actor = useCurrentUser();
@@ -55,17 +57,24 @@ export function ThingRenderComponent({ thing }: { thing: unknown }) {
   }, [identity, reference, plane, actor?.id, character?.id, origin]);
   const current = loaded?.identity === identity ? loaded : null;
   const component = declaration?.kind === 'embedded' ? declaration.component : current?.component;
-  if (!component) return <Text role="status" fontSize="sm" color="var(--tt-muted)">{reference && !current ? 'Opening render Component…' : 'This render Component is unavailable or invalid. Open the data view to inspect this Thing.'}</Text>;
-  const node = renderComponentNode(component, thing);
-  // Keep the server envelope alongside the extracted crystal. Display-only
-  // rendering must inherit holds from both the data and its saved Component.
-  const executionHeld = (!!thing && typeof thing === 'object' && (thing as { executionHeld?: unknown }).executionHeld === true) ||
-    (declaration?.kind === 'reference' && current?.executionHeld === true);
-  // Both canonical Component renderers are inert by default. No source hooks,
-  // action runtime or visitor authority is installed for a display template.
-  return <ContentExecutionBoundary held={executionHeld}><ComponentDisplayOnly.Provider value={true}><ComponentUploadEnabled.Provider value={false}><ComponentDataScope.Provider value={renderComponentScope(component, thing)}><NativeControlsEnabled.Provider value={false}><ComponentLocalControl.Provider value={null}>
+  return { component: component || null, loading: !!reference && !current, executionHeld: declaration?.kind === 'reference' && current?.executionHeld === true };
+}
+
+/** Both canonical Component renderers are inert here. No source hooks, action
+ * runtime or visitor authority is installed for a display template. */
+export function DisplayOnlyComponent({ node, scope, executionHeld }: { node: unknown; scope: Record<string, unknown>; executionHeld?: boolean }) {
+  return <ContentExecutionBoundary held={executionHeld}><ComponentDisplayOnly.Provider value={true}><ComponentUploadEnabled.Provider value={false}><ComponentDataScope.Provider value={scope}><NativeControlsEnabled.Provider value={false}><ComponentLocalControl.Provider value={null}>
     <Box minW={0} maxW="100%" overflowWrap="anywhere" onClick={event => event.stopPropagation()} onSubmit={event => { event.preventDefault(); event.stopPropagation(); }}>
       {isChakraThingNode(node) ? <ChakraThingRenderer node={node as ChakraThingNode} /> : <HtmlThingRenderer node={node as HtmlThingNode} />}
     </Box>
   </ComponentLocalControl.Provider></NativeControlsEnabled.Provider></ComponentDataScope.Provider></ComponentUploadEnabled.Provider></ComponentDisplayOnly.Provider></ContentExecutionBoundary>;
+}
+
+export function ThingRenderComponent({ thing }: { thing: unknown }) {
+  const { component, loading, executionHeld: componentHeld } = useRenderComponent(thing);
+  if (!component) return <Text role="status" fontSize="sm" color="var(--tt-muted)">{loading ? 'Opening render Component…' : 'This render Component is unavailable or invalid. Open the data view to inspect this Thing.'}</Text>;
+  // Keep the server envelope alongside the extracted crystal. Display-only
+  // rendering must inherit holds from both the data and its saved Component.
+  const executionHeld = (!!thing && typeof thing === 'object' && (thing as { executionHeld?: unknown }).executionHeld === true) || componentHeld;
+  return <DisplayOnlyComponent node={renderComponentNode(component, thing)} scope={renderComponentScope(component, thing)} executionHeld={executionHeld} />;
 }

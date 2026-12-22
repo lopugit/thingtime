@@ -40,6 +40,7 @@ export const SETTINGS_PAGE_ITEMS: Record<SettingsTab, SettingsPageItem[]> = {
 		part('mentions', 'Mentions'),
 		part('comments', 'Comments'),
 		part('postWidth', 'Post width'),
+		part('postDesigns', 'Post designs'),
 		part('subspaces', 'Subspaces'),
 		{
 			id: 'algorithms',

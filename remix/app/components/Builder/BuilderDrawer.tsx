@@ -218,7 +218,7 @@ const ClampedNumberInput = ({
 	);
 };
 
-const ArgField = ({
+export const ArgField = ({
 	spec,
 	value,
 	onChange
@@ -334,7 +334,7 @@ const RichTextEditorButton = ({
 	);
 };
 
-const StructuredValue = ({value,onChange,label='Action inputs'}:{value:unknown;onChange:(value:unknown)=>void;label?:string}) => {
+export const StructuredValue = ({value,onChange,label='Action inputs'}:{value:unknown;onChange:(value:unknown)=>void;label?:string}) => {
  const encoded=value === undefined ? '' : JSON.stringify(value,null,2);
  const [draft,setDraft]=React.useState(encoded),[error,setError]=React.useState('');
  React.useEffect(()=>{setDraft(encoded);setError('');},[encoded]);

@@ -70,7 +70,10 @@ import { isUnknownReactionFailure, reactionFailureMessage, shouldReconcileReacti
 import { mergeReactionOverlay, mergeReactionOverlays, noteLocalReactions } from './reactionOverlay';
 import { fetchThreadInto, getCachedThread, prefetchNextDepth, setCachedThread, warmAvatars } from './threadCache';
 import { commentsStartOpen, useCommentPreferences } from './commentPreferences';
-import { POST_READING_WIDTH, postSpansFullWidth, useFullBleed, useFullWidthPosts } from './postWidth';
+import { POST_READING_WIDTH, postSpansFullWidth, useFullBleed, useFullWidthPosts, usePostDesigns } from './postWidth';
+import { POST_LIMIT_SX, POST_REQUIRED_PARTS, type PostPartName, type PostPresentation } from './postDesign';
+import { PostDesignHost, usePostDesign } from './PostDesignHost';
+import { PostDesignDialog } from './PostDesignPicker';
 import { canonicalPostTags } from '~/components/Attachments/attachmentUiCore';
 import { splitMentionSegments, type MentionSegment } from '~/utils/mentions';
 import { MentionLink } from '~/components/Mentions/MentionText';
@@ -561,7 +564,7 @@ const TagChipRow = ({ tags, compact }: { tags?: string[]; compact?: boolean }) =
 
 // Body by post type — shared between the main card, nested shares, and
 // comment rows (comments share the post schema, so PostComment fits too).
-type PostBodyShape = Pick<PublicPost, 'id' | 'type' | 'text' | 'richText' | 'images' | 'listing' | 'thing' | 'tags' | 'mediaLayout' | 'linkKey' | 'thingtime' | 'linkedThings' | 'attachmentsTruncated'>;
+type PostBodyShape = Pick<PublicPost, 'id' | 'type' | 'text' | 'richText' | 'images' | 'listing' | 'thing' | 'tags' | 'mediaLayout' | 'linkKey' | 'thingtime' | 'linkedThings' | 'attachmentsTruncated' | 'thingFrame'>;
 
 const PostTextBody = ({ post, compact }: { post: Pick<PostBodyShape, 'text' | 'richText'>; compact?: boolean }) => {
   const richText = getEditorJsDoc(post.richText);
@@ -579,42 +582,50 @@ const PostTextBody = ({ post, compact }: { post: Pick<PostBodyShape, 'text' | 'r
 // never runs the width of the window, and the stage reaches both edges.
 const READING_COLUMN_SX = { '& > *:not([data-tt-post-stage])': { width: '100%', maxWidth: `${POST_READING_WIDTH}px`, marginInline: 'auto', paddingInline: { base: '16px', sm: '20px' }, boxSizing: 'border-box' } } as const;
 
-const PostBody = ({
-	post,
-	compact,
-	attachments,
-	poll,
-	wide
-}: {
+type PostBodyProps = {
 	post: PostBodyShape;
 	compact?: boolean;
 	attachments?: PublicPost['attachments'];
-	// full-width card: text, listing and tags keep the reading column while
-	// the stage (linked Things, photos, gallery) takes the whole card width
-	wide?: boolean;
 	// live poll wiring for poll things (tally + optimistic vote handler) —
 	// supplied by the main card; nested/read-only surfaces pass a results-only
 	// context or nothing
 	poll?: PollRenderPollContext;
-}) => {
-	const stage = (node: React.ReactNode) => (wide && node ? <Box data-tt-post-stage minW={0} width="100%">{node}</Box> : node);
+};
+
+// The pieces of a post's body: PostBody stacks them, a post design places them.
+const postBodyPieces = ({ post, compact, attachments, poll }: PostBodyProps) => {
+	const thingtime = post.type === 'thingtime';
+	return {
+		text: <PostTextBody post={post} compact={compact} />,
+		// The thing mounts as the NATIVE Thingtime tree (sandboxed — see
+		// ThingView), rendered through its kind renderer when one resolves, with a
+		// corner icon flipping between the two views.
+		things: thingtime && post.thing ? <PostLinkedThings subjectId={post.id} value={post.thing} linkedThings={post.linkedThings} compact={compact} poll={poll} frame={post.thingFrame} /> : null,
+		photos: (thingtime || post.type === 'image') && post.images?.length ? <ImageGrid images={post.images} alt={post.text || (thingtime ? 'Thing photo' : 'Post photo')} /> : null,
+		// The grid owns a thingtime post's photos, so the listing skips its header
+		// image (it would repeat the first photo).
+		listing: post.type === 'marketplace' || (thingtime && post.listing) ? <ListingBlock post={post} hideImage={thingtime && !!post.images?.length} /> : null,
+		attachments: attachments?.length ? <PostAttachments linkKey={post.linkKey} attachments={attachments} mediaLayout={post.mediaLayout} compact={compact} galleryId={post.id} postId={post.id} archiveNoun={post.thingtime?.includes('comment') ? 'comment' : 'post'} inlineDownloadAll={false} /> : null,
+		truncated: post.attachmentsTruncated ? <Link to={`/thing/${encodeURIComponent(post.id)}`} style={{ fontSize: '0.8rem' }}>View all attachments on the original Thing</Link> : null,
+		tags: <TagChipRow tags={post.tags} compact={compact} />
+	};
+};
+
+// wide (full-width card): text, listing and tags keep the reading column while
+// the stage (linked Things, photos, gallery) takes the whole card width.
+const PostBody = ({ wide, ...props }: PostBodyProps & { wide?: boolean }) => {
+	const pieces = postBodyPieces(props);
+	const stage = (node: React.ReactNode) => (wide && node ? <Box data-tt-post-stage minW={0} width="100%" sx={POST_LIMIT_SX}>{node}</Box> : node);
 	return (
-  <Flex flexDirection="column" rowGap={compact ? 2 : 3} data-tt-post-stage={wide ? '' : undefined} sx={wide ? READING_COLUMN_SX : undefined}>
-    <PostTextBody post={post} compact={compact} />
-    {post.type === 'image' && stage(<ImageGrid images={post.images} alt={post.text || 'Post photo'} />)}
-    {post.type === 'marketplace' && <ListingBlock post={post} />}
-    {/* thingtime: the thing leads; opted-in photos and listing follow. The
-    grid owns the photos, so the listing skips its header image (it would
-    repeat the first photo). The thing mounts as the NATIVE Thingtime tree
-    (sandboxed — see ThingView), rendered through its kind renderer when one
-    resolves, with a corner icon flipping between the two views. */}
-    {post.type === 'thingtime' && post.thing && stage(<PostLinkedThings subjectId={post.id} value={post.thing} linkedThings={post.linkedThings} compact={compact} poll={poll} />)}
-		{post.type === 'thingtime' && !!post.images?.length && stage(<ImageGrid images={post.images} alt={post.text || 'Thing photo'} />)}
-    {post.type === 'thingtime' && post.listing && <ListingBlock post={post} hideImage={!!post.images?.length} />}
-    {stage(attachments?.length ? <PostAttachments linkKey={post.linkKey} attachments={attachments} mediaLayout={post.mediaLayout} compact={compact} galleryId={post.id} postId={post.id} archiveNoun={post.thingtime?.includes('comment') ? 'comment' : 'post'} inlineDownloadAll={false} /> : null)}
-    {post.attachmentsTruncated && <Link to={`/thing/${encodeURIComponent(post.id)}`} style={{ fontSize: '0.8rem' }}>View all attachments on the original Thing</Link>}
-    <TagChipRow tags={post.tags} compact={compact} />
-  </Flex>
+		<Flex flexDirection="column" rowGap={props.compact ? 2 : 3} data-tt-post-stage={wide ? '' : undefined} sx={wide ? READING_COLUMN_SX : undefined}>
+			{pieces.text}
+			{stage(pieces.things)}
+			{stage(pieces.photos)}
+			{pieces.listing}
+			{stage(pieces.attachments)}
+			{pieces.truncated}
+			{pieces.tags}
+		</Flex>
 	);
 };
 
@@ -1534,6 +1545,10 @@ function PostCardImpl(props: PostCardProps) {
 	const sharedPath = useSharedThingPath();
   const sharedAccess = useSharedAccess();
 	const permalinkPath = sharedPath(sharePathForThing(post));
+  // The author's design draws only full top-level cards, and only for viewers
+  // who keep custom designs on (postDesign.ts).
+  const showDesigns = usePostDesigns();
+  const design = usePostDesign(post, { href: permalinkPath, enabled: !!post.renderComponent && !!props.allowFullWidth && !mediaThing && !discussionOnly && showDesigns });
 
   // "Download all" target: the parent gallery on media pages, this card's own
   // stored gallery otherwise, or the lone media file itself (one-file ZIP) so
@@ -1798,6 +1813,23 @@ function PostCardImpl(props: PostCardProps) {
     } catch (err: any) {
       onChanged?.(post.id, prev => ({ ...prev, width: previous }));
       lopu({ title: err?.error || 'Could not change the width 😞', status: 'error' });
+    }
+  };
+  // Appearance: the same optimistic save for the whole presentation. Fields the
+  // dialog leaves out keep their value.
+  const [designOpen, setDesignOpen] = React.useState(false);
+  const handleDesign = async (next: PostPresentation) => {
+    const presentationOf = (value: PostPresentation): PostPresentation => ({ renderComponent: value.renderComponent ?? null, renderArgs: value.renderArgs ?? null, width: value.width ?? null, thingFrame: value.thingFrame ?? null });
+    const previous = presentationOf(post);
+    const crystal = presentationOf({ ...previous, ...next });
+    onChanged?.(post.id, prev => ({ ...prev, ...crystal }));
+    try {
+      const resp: any = await api.v1.things.update({ id: post.id, crystal } as any);
+      if (resp?.post) onChanged?.(post.id, prev => ({ ...prev, ...presentationOf(resp.post) }));
+    } catch (err: any) {
+      onChanged?.(post.id, prev => ({ ...prev, ...previous }));
+      lopu({ title: err?.error || 'Could not change the appearance 😞', status: 'error' });
+      throw err; // the dialog stays open with the author's choices
     }
   };
 	const effectiveAcl = post.audience?.acl || post.acl;
@@ -2345,6 +2377,438 @@ function PostCardImpl(props: PostCardProps) {
     </CommentSortContext.Provider>
   );
 
+  // The card's native parts. The standard layout stacks them; a post design
+  // places the same nodes in its own anchors.
+  const avatarPart = <AuthorAvatar author={post.author} />;
+  const menuPart = (
+    <>
+      <PostThingMenu post={post} mediaThing={mediaThing} isOwner={isOwner} canModerate={canModerate}
+        canReport={canReport} guestReport={guestReport} flairs={modFlairs} openHref={permalinkPath}
+        archive={archiveTarget}
+        onOpen={() => { if (isOwner || canModerate) void loadFlairs(); }}
+        handlers={{
+              rename: title => onChanged?.(post.id, prev => ({ ...prev, title })),
+          edit: handleEditStart, delete: handleDelete, privacy: handleVisibilityChange,
+          report: () => guestReport ? lopu({ title: 'Log in to report 🚩', status: 'info', duration: 6000 }) : setReportOpen(true),
+          remove: () => setRemoveOpen(true), moderate: handleModerate, flair: handleOwnFlair,
+          ...(props.allowFullWidth ? { width: handleWidth, design: () => setDesignOpen(true) } : {}),
+          downloadArchive: () => { if (archiveTarget) void archive.download(archiveTarget.id, archiveTarget.noun); },
+          shareDownloadLink: () => { if (archiveTarget) void archive.shareLink(archiveTarget.id, archiveTarget.noun); }
+        }} />
+      {canModerate && post.subspace && !mediaThing && (
+        <RemoveModal
+          isOpen={removeOpen}
+          onClose={() => setRemoveOpen(false)}
+          api={api}
+          subspaceId={post.subspace.id}
+          subspaceSlug={post.subspace.slug}
+          authorName={post.author?.username || null}
+          canBanAuthor={!!post.author && !isOwner}
+          alreadyLocked={post.subspaceMod?.locked === true}
+          onRemove={handleRemoveWithReason}
+        />
+      )}
+      {canReport && post.subspace && reportOpen && (
+        <ReportModal isOpen onClose={() => setReportOpen(false)} api={api} subspaceId={post.subspace.id} subspaceSlug={post.subspace.slug} target="post" onReport={handleReport} />
+      )}
+      {isOwner && (
+        <CustomAudienceModal
+          isOpen={audienceOpen}
+          onClose={() => setAudienceOpen(false)}
+          initialAcl={post.visibility === 'custom' ? post.acl : undefined}
+          onApply={handleCustomApply}
+        />
+      )}
+    </>
+  );
+  const headerPart = (
+    <Flex alignItems="center" columnGap={3}>
+      {avatarPart}
+      <Box minWidth={0} flex="1">
+        <Flex alignItems="baseline" columnGap={1.5} flexWrap="wrap" whiteSpace="normal">
+          {post.author?.username ? (
+            // named, and linked only where a link is honest — a third-party
+            // author the provider gave no url for stays plain text rather
+            // than borrowing a native /profile route (authorLinkTarget)
+            (() => {
+              const link = authorLinkTarget(post.author);
+              const name = (
+                <Text as="span" fontSize="sm" fontWeight={700} color={INK} _hover={link ? { textDecoration: 'underline' } : undefined}>
+                  {authorName(post.author)}
+                </Text>
+              );
+              if (!link) return name;
+              return link.external ? (
+                <a href={link.href} target="_blank" rel="noreferrer noopener">
+                  {name}
+                </a>
+              ) : (
+                <Link to={link.href}>{name}</Link>
+              );
+            })()
+          ) : (
+            <Text as="span" fontSize="sm" fontWeight={700} color={MUTED}>
+              Anonymous 👻
+            </Text>
+          )}
+          <AuthorFlairChip flair={post.authorFlair} />
+          <Text as="span" fontSize="xs" color={MUTED}>
+            {post.author ? `${getUserIdentityDetail(post.author)} · ` : ''}
+          </Text>
+							<TimestampLink id={post.id} createdAt={post.createdAt} to={mediaThing ? permalinkPath : undefined} />
+          <Tooltip label={`${circle.label} — ${circle.hint}`} fontSize="xs" borderRadius="8px" hasArrow>
+            <Text as="span" fontSize="xs" cursor="default">
+              {circle.emoji}
+            </Text>
+          </Tooltip>
+          <Text as="span" fontSize="xs" color={MUTED} minWidth={0} maxWidth="100%" noOfLines={1} title={audienceText} data-testid="post-audience">
+            {audienceText}
+          </Text>
+        </Flex>
+      </Box>
+      {menuPart}
+    </Flex>
+  );
+  const titlePart = post.title && !editing && (
+    <Text as="h2" fontFamily="heading" fontSize="lg" fontWeight={700} color={INK} lineHeight="1.25" whiteSpace="normal" data-testid="post-title">
+      {post.title}
+    </Text>
+  );
+  // subspace context — where the post lives, its flair, mod badges
+  const subspaceLine = (post.subspace || post.subspaceMod?.removed) && (
+    <Flex alignItems="center" columnGap={1.5} rowGap={1} flexWrap="wrap" fontSize="xs" data-testid="post-subspace-line">
+      {post.subspace && (
+        <Flex
+          as={Link}
+          to={`/s/${post.subspace.slug}`}
+          alignItems="center"
+          columnGap={1}
+          fontWeight={700}
+          color={INK}
+          background="var(--tt-surface-alt, #f5f5f7)"
+          borderRadius="999px"
+          paddingX={2}
+          paddingY="1px"
+          _hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
+          onClick={(event: React.MouseEvent) => event.stopPropagation()}
+          title={post.subspace.name}
+        >
+          <Text as="span">{post.subspace.icon || '🪐'}</Text>
+          <Text as="span" fontFamily="mono" fontWeight={600}>
+            s/{post.subspace.slug}
+          </Text>
+        </Flex>
+      )}
+      {post.flair && (
+        <Text
+          as="span"
+          fontWeight={600}
+          paddingX={2}
+          paddingY="1px"
+          borderRadius="999px"
+          border={`1px solid ${post.flair.color || 'var(--tt-border, #ececef)'}`}
+          color={post.flair.color || TEXT}
+          data-testid="post-flair"
+        >
+          {post.flair.emoji ? `${post.flair.emoji} ` : ''}
+          {post.flair.label}
+        </Text>
+      )}
+      {post.subspaceMod?.pinned && (
+        <Text as="span" color={MUTED} title="Pinned by moderators">
+          📌 Pinned
+        </Text>
+      )}
+      {post.subspaceMod?.locked && (
+        <Text as="span" color={MUTED} title="Comments are locked">
+          🔒 Locked
+        </Text>
+      )}
+      {post.subspaceMod?.nsfw && (
+        <Text as="span" color="var(--tt-danger, #e5484d)" fontWeight={700}>
+          18+
+        </Text>
+      )}
+      {post.subspaceMod?.spoiler && (
+        <Text as="span" color={MUTED}>
+          ⚠️ Spoiler
+        </Text>
+      )}
+      {canModerate && post.subspace && (post.subspaceMod?.reportCount || 0) > 0 && (
+        <Text
+          as={Link}
+          to={`/s/${post.subspace.slug}/mod?tab=reports`}
+          fontWeight={700}
+          color="var(--tt-danger, #e5484d)"
+          title={`${post.subspaceMod!.reportCount} open report${post.subspaceMod!.reportCount === 1 ? '' : 's'} — open the Reports queue`}
+          onClick={(event: React.MouseEvent) => event.stopPropagation()}
+          data-testid="post-report-badge"
+          data-count={post.subspaceMod!.reportCount}
+        >
+          🚩 {post.subspaceMod!.reportCount}
+        </Text>
+      )}
+    </Flex>
+  );
+  const removedNotice = post.subspaceMod?.removed && (
+    <Flex alignItems="center" columnGap={2} fontSize="sm" color="var(--tt-text, #5a5a66)" background="var(--tt-surface-alt, #f5f5f7)" borderRadius={RADIUS_MD} padding={3} data-testid="post-removed">
+      🧹 Removed by moderators{post.subspaceMod.reason ? ` — ${post.subspaceMod.reason}` : ''}
+    </Flex>
+  );
+  const sharedOriginal = post.isShare ? (
+    post.shareOf ? (
+      <SharedPostCard post={post.shareOf} />
+    ) : (
+      <Flex
+        alignItems="center"
+        justifyContent="center"
+        paddingY={5}
+        background="var(--tt-surface-alt, #f5f5f7)"
+        borderRadius="var(--tt-radius-md, 12px)"
+      >
+        <Text fontSize="sm" color="var(--tt-text, #5a5a66)">
+          Original post unavailable 🌫️
+        </Text>
+      </Flex>
+    )
+  ) : null;
+  // quote captions linkify #tags too — PostTextBody does that for every
+  // surface now; the chip row stays on the nested original (a share copies a
+  // public original's tags, so a second chip row here would just duplicate it)
+  const shareCaption = post.isShare ? <PostTextBody post={post} /> : null;
+  const shareAttachments = post.isShare ? (
+    <PostAttachments linkKey={post.linkKey} attachments={post.attachments} mediaLayout={post.mediaLayout} galleryId={post.id} postId={post.id} archiveNoun={post.thingtime?.includes('comment') ? 'comment' : 'post'} inlineDownloadAll={false} />
+  ) : null;
+  const designed = editing ? null : design.drawn;
+  const bodyPart = post.isShare ? (
+    <Flex flexDirection="column" rowGap={3}>
+      {shareCaption}
+      {shareAttachments}
+      {sharedOriginal}
+    </Flex>
+  ) : (
+    <PostBody post={post} attachments={post.attachments} poll={pollContext} wide={fullWidth && !designed} />
+  );
+  // Inside a design's scrolling box the repost popups would be clipped.
+  const PopupLayer = designed ? Portal : React.Fragment;
+  // action row — icons + counts only (X-style, no labels); the merged
+  // react control sits right beside the comments icon (comment rows keep
+  // their IG-style right-aligned react columns)
+  // wraps at phone widths: the vote pill made the row wider than a
+  // 375px card, so the view counter (marginLeft auto) drops to its own
+  // right-aligned line instead of being clipped by the card edge
+  const actionsPart = (
+    <Flex borderTop={BORDER} paddingTop={2} alignItems="center" columnGap={[1, 2]} rowGap={1} flexWrap="wrap">
+      <ActionIcon
+        icon={<MessageCircle size={18} strokeWidth={2.2} />}
+        count={post.commentCount}
+        label={commentsOpen ? 'Hide comments' : 'Show comments'}
+        active={commentsOpen}
+        aria-expanded={commentsOpen}
+        onClick={toggleComments}
+      />
+      {showVotes && <UpdownControl votes={post.votes} hideUnknownScore={!!commentCollection} onVote={handleUpdown} enabled={!!user} accent={post.subspace?.accent} />}
+
+      {user ? (
+        <Box ref={reactAnchorRef} position="relative" display="flex" minWidth={0} maxWidth="100%">
+          {/* tap, touch-and-hold, or hover: quick reactions + a ＋ that
+          opens the full picker */}
+          <ReactionControl
+            tapOpens
+            trigger={reactButton}
+            onQuickTap={() => handleReact('👍')}
+            content={(close) => (
+              <QuickReactionRow
+                recent={recent}
+                viewerSet={viewerSet}
+                onPick={(emoji) => {
+                  close();
+                  handleReact(emoji);
+                }}
+                onMore={() => {
+                  close();
+                  setPickerOpen(true);
+                }}
+              />
+            )}
+          />
+
+          {/* ＋: the full native-emoji picker (multi-select), anchored here */}
+          <AnchoredEmojiPicker
+            key={JSON.stringify([scopeKey, post.id])}
+            isOpen={pickerOpen}
+            onClose={() => setPickerOpen(false)}
+            contentRef={pickerContentRef}
+            onPick={handleReact}
+            recent={recent}
+            activeTokens={viewerReactions}
+          />
+        </Box>
+      ) : (
+							<ReactionControl enabled={false} trigger={reactButton} onQuickTap={() => handleReact('👍')} content={() => null} />
+      )}
+
+      {/* repost: instant repost OR quote (caption + circle) */}
+			{!mediaThing && !discussionOnly && (user ? (
+        <Box position="relative" display="flex">
+          <Menu placement="top" autoSelect={false}>
+									<MenuButton as={ActionIcon} icon={<Repeat2 size={18} strokeWidth={2.2} />} count={post.shareCount} label="Repost" />
+            <PopupLayer><MenuList minWidth="170px" borderRadius={RADIUS_MD} zIndex={10}>
+              <MenuItem fontSize="sm" onClick={handleRepost}>
+                Repost 🔁
+              </MenuItem>
+              <MenuItem fontSize="sm" onClick={() => setQuoteOpen(true)}>
+                Quote post ✏️
+              </MenuItem>
+            </MenuList></PopupLayer>
+          </Menu>
+
+          {/* the quote composer, anchored above the repost button */}
+          <Popover isOpen={quoteOpen} onClose={() => setQuoteOpen(false)} placement="top" isLazy closeOnBlur={false}>
+            <PopoverAnchor>
+              <Box position="absolute" left={0} bottom="100%" width="1px" height="1px" pointerEvents="none" />
+            </PopoverAnchor>
+            <PopupLayer><PopoverContent
+              ref={quoteContentRef as any}
+              width="260px"
+              border="none"
+              borderRadius={RADIUS_MD}
+              boxShadow="var(--tt-shadow-panel, 0px 18px 60px rgba(0, 0, 0, 0.22))"
+              zIndex={10}
+            >
+              <Flex flexDirection="column" rowGap={2} padding={3}>
+											<Text fontFamily="mono" fontSize="10px" fontWeight={600} letterSpacing="0.08em" textTransform="uppercase" color={MUTED}>
+                  Quote this post ✏️
+                </Text>
+                <Textarea
+                  size="sm"
+                  rows={2}
+                  resize="none"
+                  borderRadius="var(--tt-radius-sm, 8px)"
+                  placeholder="Add your thoughts…"
+                  value={quoteText}
+                  onChange={(event) => setQuoteText(event.target.value)}
+                />
+                <Select
+                  size="sm"
+                  borderRadius="var(--tt-radius-sm, 8px)"
+                  value={quoteVisibility}
+                  onChange={(event) => setQuoteVisibility(event.target.value as PostVisibility)}
+                >
+                  {(Object.keys(CIRCLE_META) as PostVisibility[]).map((key) => (
+                    <option key={key} value={key}>
+                      {CIRCLE_META[key].emoji} {CIRCLE_META[key].label}
+                    </option>
+                  ))}
+                </Select>
+                <Button
+                  size="sm"
+                  color="white"
+                  fontFamily="heading"
+                  fontWeight={600}
+                  background={RAINBOW}
+                  backgroundSize="calc(100px + 200%)"
+                  sx={{ animation: 'var(--tt-rainbow-anim, moving-rainbow 5s linear infinite)' }}
+                  _hover={{ opacity: 0.9 }}
+                  borderRadius={RADIUS_MD}
+                  isLoading={sharing}
+                  onClick={handleQuote}
+                >
+                  Quote ✨
+                </Button>
+              </Flex>
+            </PopoverContent></PopupLayer>
+          </Popover>
+        </Box>
+      ) : (
+        <ActionIcon
+          icon={<Repeat2 size={18} strokeWidth={2.2} />}
+          count={post.shareCount}
+          label="Repost"
+          onClick={() => lopu({ title: 'Log in to repost 🔁', status: 'info', duration: 6000 })}
+        />
+			))}
+
+      {/* outward share: native sheet / copy link */}
+      <ActionIcon icon={<Share size={18} strokeWidth={2.2} />} label="Share" onClick={handleShareLink} />
+
+      {/* bookmark: save to the viewer's private library (/saved) —
+      filled/accent when saved, hidden logged-out (nothing to save into) */}
+      {user && (
+        <ActionIcon
+          icon={<Bookmark size={18} strokeWidth={2.2} fill={post.viewerSaved ? 'currentColor' : 'none'} />}
+          label={post.viewerSaved ? 'Remove from Saved' : 'Save to library'}
+          active={post.viewerSaved === true}
+          color={post.viewerSaved ? ACCENT : MUTED}
+          _hover={{ background: 'var(--tt-surface-hover, #ececee)', color: post.viewerSaved ? ACCENT : INK }}
+          aria-pressed={post.viewerSaved === true}
+          onClick={handleToggleSave}
+        />
+      )}
+
+      {/* public view stats (X-style, right edge): count = unique viewers;
+      the tooltip carries impressions + average time on screen. The
+      author can click through to WHO viewed and how many times. */}
+      {(!commentCollection || typeof post.viewCount === 'number') && <Tooltip
+        label={`${post.viewCount || 0} unique ${(post.viewCount || 0) === 1 ? 'viewer' : 'viewers'} · ${
+          post.viewStats?.impressions || 0
+        } impressions · avg ${formatDwell(post.viewStats?.avgDwellMs || 0)} on screen${canSeeViewers ? ' · click to see who viewed' : ''}`}
+        fontSize="xs"
+        borderRadius="8px"
+        hasArrow
+      >
+        <Flex
+          as={canSeeViewers ? 'button' : undefined}
+          type={canSeeViewers ? 'button' : undefined}
+          alignItems="center"
+          columnGap={1.5}
+          paddingX={2}
+          height="32px"
+          marginLeft="auto"
+          borderRadius="999px"
+          fontSize="sm"
+          fontWeight={600}
+          color={MUTED}
+          cursor={canSeeViewers ? 'pointer' : 'default'}
+          _hover={canSeeViewers ? { background: 'var(--tt-surface-hover, #ececee)', color: INK } : undefined}
+          onClick={canSeeViewers ? () => setViewersOpen(true) : undefined}
+          aria-haspopup={canSeeViewers ? 'dialog' : undefined}
+          aria-label={`${post.viewCount || 0} ${(post.viewCount || 0) === 1 ? 'view' : 'views'}${canSeeViewers ? ' — see who viewed' : ''}`}
+          data-testid="post-view-count"
+        >
+          <Eye size={18} strokeWidth={2.2} />
+          <Text as="span">{formatCompactCount(post.viewCount || 0)}</Text>
+        </Flex>
+      </Tooltip>}
+      {canSeeViewers && user && viewersOpen && (
+        <PostViewersModal isOpen={viewersOpen} onClose={() => setViewersOpen(false)} postId={post.id} accountId={user.id} />
+      )}
+    </Flex>
+  );
+
+  const designParts = (): Partial<Record<PostPartName, React.ReactNode>> => {
+    const pieces = post.isShare ? null : postBodyPieces({ post, attachments: post.attachments, poll: pollContext });
+    return {
+      header: headerPart,
+      avatar: avatarPart,
+      menu: menuPart,
+      title: titlePart,
+      body: bodyPart,
+      actions: actionsPart,
+      text: pieces ? pieces.text : shareCaption,
+      things: pieces ? pieces.things : sharedOriginal,
+      media: pieces ? (
+        <Flex flexDirection="column" rowGap={3}>
+          {pieces.photos}
+          {pieces.attachments}
+          {pieces.truncated}
+        </Flex>
+      ) : shareAttachments,
+      tags: pieces?.tags
+    };
+  };
+  const designPlaces = (parts: readonly PostPartName[]) => !!designed && parts.some((part) => designed.parts.has(part));
+
   return (
     <ReplyFocusContext.Provider value={replyFocus}>
     <Box
@@ -2359,183 +2823,27 @@ function PostCardImpl(props: PostCardProps) {
     >
       <Flex flexDirection="column" rowGap={3} sx={fullWidth ? READING_COLUMN_SX : undefined}>
         {discussionOnly && <Text as="h2" fontWeight={700}>Comments</Text>}
-        {!discussionOnly && <>
-        {/* header */}
-        <Flex alignItems="center" columnGap={3}>
-          <AuthorAvatar author={post.author} />
-          <Box minWidth={0} flex="1">
-            <Flex alignItems="baseline" columnGap={1.5} flexWrap="wrap" whiteSpace="normal">
-              {post.author?.username ? (
-                // named, and linked only where a link is honest — a third-party
-                // author the provider gave no url for stays plain text rather
-                // than borrowing a native /profile route (authorLinkTarget)
-                (() => {
-                  const link = authorLinkTarget(post.author);
-                  const name = (
-                    <Text as="span" fontSize="sm" fontWeight={700} color={INK} _hover={link ? { textDecoration: 'underline' } : undefined}>
-                      {authorName(post.author)}
-                    </Text>
-                  );
-                  if (!link) return name;
-                  return link.external ? (
-                    <a href={link.href} target="_blank" rel="noreferrer noopener">
-                      {name}
-                    </a>
-                  ) : (
-                    <Link to={link.href}>{name}</Link>
-                  );
-                })()
-              ) : (
-                <Text as="span" fontSize="sm" fontWeight={700} color={MUTED}>
-                  Anonymous 👻
-                </Text>
-              )}
-              <AuthorFlairChip flair={post.authorFlair} />
-              <Text as="span" fontSize="xs" color={MUTED}>
-                {post.author ? `${getUserIdentityDetail(post.author)} · ` : ''}
-              </Text>
-							<TimestampLink id={post.id} createdAt={post.createdAt} to={mediaThing ? permalinkPath : undefined} />
-              <Tooltip label={`${circle.label} — ${circle.hint}`} fontSize="xs" borderRadius="8px" hasArrow>
-                <Text as="span" fontSize="xs" cursor="default">
-                  {circle.emoji}
-                </Text>
-              </Tooltip>
-              <Text as="span" fontSize="xs" color={MUTED} minWidth={0} maxWidth="100%" noOfLines={1} title={audienceText} data-testid="post-audience">
-                {audienceText}
-              </Text>
-            </Flex>
-          </Box>
-          <PostThingMenu post={post} mediaThing={mediaThing} isOwner={isOwner} canModerate={canModerate}
-            canReport={canReport} guestReport={guestReport} flairs={modFlairs} openHref={permalinkPath}
-            archive={archiveTarget}
-            onOpen={() => { if (isOwner || canModerate) void loadFlairs(); }}
-            handlers={{
-                  rename: title => onChanged?.(post.id, prev => ({ ...prev, title })),
-              edit: handleEditStart, delete: handleDelete, privacy: handleVisibilityChange,
-              report: () => guestReport ? lopu({ title: 'Log in to report 🚩', status: 'info', duration: 6000 }) : setReportOpen(true),
-              remove: () => setRemoveOpen(true), moderate: handleModerate, flair: handleOwnFlair,
-              ...(props.allowFullWidth ? { width: handleWidth } : {}),
-              downloadArchive: () => { if (archiveTarget) void archive.download(archiveTarget.id, archiveTarget.noun); },
-              shareDownloadLink: () => { if (archiveTarget) void archive.shareLink(archiveTarget.id, archiveTarget.noun); }
-            }} />
-          {canModerate && post.subspace && !mediaThing && (
-            <RemoveModal
-              isOpen={removeOpen}
-              onClose={() => setRemoveOpen(false)}
-              api={api}
-              subspaceId={post.subspace.id}
-              subspaceSlug={post.subspace.slug}
-              authorName={post.author?.username || null}
-              canBanAuthor={!!post.author && !isOwner}
-              alreadyLocked={post.subspaceMod?.locked === true}
-              onRemove={handleRemoveWithReason}
-            />
-          )}
-          {canReport && post.subspace && reportOpen && (
-            <ReportModal isOpen onClose={() => setReportOpen(false)} api={api} subspaceId={post.subspace.id} subspaceSlug={post.subspace.slug} target="post" onReport={handleReport} />
-          )}
-          {isOwner && (
-            <CustomAudienceModal
-              isOpen={audienceOpen}
-              onClose={() => setAudienceOpen(false)}
-              initialAcl={post.visibility === 'custom' ? post.acl : undefined}
-              onApply={handleCustomApply}
-            />
-          )}
-        </Flex>
-
-        {/* subspace context — where the post lives, its flair, mod badges */}
-        {(post.subspace || post.subspaceMod?.removed) && (
-          <Flex alignItems="center" columnGap={1.5} rowGap={1} flexWrap="wrap" fontSize="xs" data-testid="post-subspace-line">
-            {post.subspace && (
-              <Flex
-                as={Link}
-                to={`/s/${post.subspace.slug}`}
-                alignItems="center"
-                columnGap={1}
-                fontWeight={700}
-                color={INK}
-                background="var(--tt-surface-alt, #f5f5f7)"
-                borderRadius="999px"
-                paddingX={2}
-                paddingY="1px"
-                _hover={{ background: 'var(--tt-surface-hover, #ececee)' }}
-                onClick={(event: React.MouseEvent) => event.stopPropagation()}
-                title={post.subspace.name}
-              >
-                <Text as="span">{post.subspace.icon || '🪐'}</Text>
-                <Text as="span" fontFamily="mono" fontWeight={600}>
-                  s/{post.subspace.slug}
-                </Text>
-              </Flex>
-            )}
-            {post.flair && (
-              <Text
-                as="span"
-                fontWeight={600}
-                paddingX={2}
-                paddingY="1px"
-                borderRadius="999px"
-                border={`1px solid ${post.flair.color || 'var(--tt-border, #ececef)'}`}
-                color={post.flair.color || TEXT}
-                data-testid="post-flair"
-              >
-                {post.flair.emoji ? `${post.flair.emoji} ` : ''}
-                {post.flair.label}
-              </Text>
-            )}
-            {post.subspaceMod?.pinned && (
-              <Text as="span" color={MUTED} title="Pinned by moderators">
-                📌 Pinned
-              </Text>
-            )}
-            {post.subspaceMod?.locked && (
-              <Text as="span" color={MUTED} title="Comments are locked">
-                🔒 Locked
-              </Text>
-            )}
-            {post.subspaceMod?.nsfw && (
-              <Text as="span" color="var(--tt-danger, #e5484d)" fontWeight={700}>
-                18+
-              </Text>
-            )}
-            {post.subspaceMod?.spoiler && (
-              <Text as="span" color={MUTED}>
-                ⚠️ Spoiler
-              </Text>
-            )}
-            {canModerate && post.subspace && (post.subspaceMod?.reportCount || 0) > 0 && (
-              <Text
-                as={Link}
-                to={`/s/${post.subspace.slug}/mod?tab=reports`}
-                fontWeight={700}
-                color="var(--tt-danger, #e5484d)"
-                title={`${post.subspaceMod!.reportCount} open report${post.subspaceMod!.reportCount === 1 ? '' : 's'} — open the Reports queue`}
-                onClick={(event: React.MouseEvent) => event.stopPropagation()}
-                data-testid="post-report-badge"
-                data-count={post.subspaceMod!.reportCount}
-              >
-                🚩 {post.subspaceMod!.reportCount}
-              </Text>
-            )}
-          </Flex>
+        {designed ? <>
+          {!designPlaces(POST_REQUIRED_PARTS.menu) && <Flex justifyContent="flex-end" columnGap={2}>{menuPart}</Flex>}
+          {subspaceLine}
+          {removedNotice}
+          <PostDesignHost design={designed} parts={designParts()} />
+          {/* a share always shows the post it shares */}
+          {!designPlaces(['body', 'things']) && sharedOriginal}
+        </> : !discussionOnly && <>
+        {headerPart}
+        {design.status === 'unavailable' && !editing && (
+          <Text role="status" fontSize="xs" color={MUTED}>This post&apos;s custom design is unavailable.</Text>
         )}
-        {post.title && !editing && (
-          <Text as="h2" fontFamily="heading" fontSize="lg" fontWeight={700} color={INK} lineHeight="1.25" whiteSpace="normal" data-testid="post-title">
-            {post.title}
-          </Text>
-        )}
-        {post.subspaceMod?.removed && (
-          <Flex alignItems="center" columnGap={2} fontSize="sm" color="var(--tt-text, #5a5a66)" background="var(--tt-surface-alt, #f5f5f7)" borderRadius={RADIUS_MD} padding={3} data-testid="post-removed">
-            🧹 Removed by moderators{post.subspaceMod.reason ? ` — ${post.subspaceMod.reason}` : ''}
-          </Flex>
-        )}
+        {subspaceLine}
+        {titlePart}
+        {removedNotice}
 
         {/* body — shares render caption + nested original; the owner's edit
         mode mounts the FULL composer (type tabs, photos, listing, thing,
         tags, circle, attachment order) pre-filled from the post. Shares edit
         their caption only — the shared original is the body. */}
-        {editing && !post.isShare ? (
+        {editing && (!post.isShare ? (
           <PostComposer
             editPost={post}
             onPosted={(updated) => {
@@ -2546,7 +2854,7 @@ function PostCardImpl(props: PostCardProps) {
             }}
             onClose={() => setEditing(false)}
           />
-        ) : editing ? (
+        ) : (
           <Flex flexDirection="column" rowGap={3}>
             <Textarea
               size="sm"
@@ -2580,227 +2888,11 @@ function PostCardImpl(props: PostCardProps) {
             </Flex>
             {post.shareOf && <SharedPostCard post={post.shareOf} />}
           </Flex>
-        ) : post.isShare ? (
-          <Flex flexDirection="column" rowGap={3}>
-            {/* quote captions linkify #tags too — PostTextBody does that for
-            every surface now; the chip row stays on the nested original (a
-            share copies a public original's tags, so a second chip row here
-            would just duplicate it) */}
-            <PostTextBody post={post} />
-            <PostAttachments linkKey={post.linkKey} attachments={post.attachments} mediaLayout={post.mediaLayout} galleryId={post.id} postId={post.id} archiveNoun={post.thingtime?.includes('comment') ? 'comment' : 'post'} inlineDownloadAll={false} />
-            {post.shareOf ? (
-              <SharedPostCard post={post.shareOf} />
-            ) : (
-              <Flex
-                alignItems="center"
-                justifyContent="center"
-                paddingY={5}
-                background="var(--tt-surface-alt, #f5f5f7)"
-                borderRadius="var(--tt-radius-md, 12px)"
-              >
-                <Text fontSize="sm" color="var(--tt-text, #5a5a66)">
-                  Original post unavailable 🌫️
-                </Text>
-              </Flex>
-            )}
-          </Flex>
-        ) : (
-          <PostBody post={post} attachments={post.attachments} poll={pollContext} wide={fullWidth} />
-        )}
-
+        ))}
+        {!editing && bodyPart}
         </>}
-        {/* action row — icons + counts only (X-style, no labels); the merged
-        react control sits right beside the comments icon (comment rows keep
-        their IG-style right-aligned react columns) */}
-        {/* wraps at phone widths: the vote pill made the row wider than a
-        375px card, so the view counter (marginLeft auto) drops to its own
-        right-aligned line instead of being clipped by the card edge */}
-        <Flex borderTop={BORDER} paddingTop={2} alignItems="center" columnGap={[1, 2]} rowGap={1} flexWrap="wrap">
-          <ActionIcon
-            icon={<MessageCircle size={18} strokeWidth={2.2} />}
-            count={post.commentCount}
-            label={commentsOpen ? 'Hide comments' : 'Show comments'}
-            active={commentsOpen}
-            aria-expanded={commentsOpen}
-            onClick={toggleComments}
-          />
-          {showVotes && <UpdownControl votes={post.votes} hideUnknownScore={!!commentCollection} onVote={handleUpdown} enabled={!!user} accent={post.subspace?.accent} />}
-
-          {user ? (
-            <Box ref={reactAnchorRef} position="relative" display="flex" minWidth={0} maxWidth="100%">
-              {/* tap, touch-and-hold, or hover: quick reactions + a ＋ that
-              opens the full picker */}
-              <ReactionControl
-                tapOpens
-                trigger={reactButton}
-                onQuickTap={() => handleReact('👍')}
-                content={(close) => (
-                  <QuickReactionRow
-                    recent={recent}
-                    viewerSet={viewerSet}
-                    onPick={(emoji) => {
-                      close();
-                      handleReact(emoji);
-                    }}
-                    onMore={() => {
-                      close();
-                      setPickerOpen(true);
-                    }}
-                  />
-                )}
-              />
-
-              {/* ＋: the full native-emoji picker (multi-select), anchored here */}
-              <AnchoredEmojiPicker
-                key={JSON.stringify([scopeKey, post.id])}
-                isOpen={pickerOpen}
-                onClose={() => setPickerOpen(false)}
-                contentRef={pickerContentRef}
-                onPick={handleReact}
-                recent={recent}
-                activeTokens={viewerReactions}
-              />
-            </Box>
-          ) : (
-							<ReactionControl enabled={false} trigger={reactButton} onQuickTap={() => handleReact('👍')} content={() => null} />
-          )}
-
-          {/* repost: instant repost OR quote (caption + circle) */}
-			{!mediaThing && !discussionOnly && (user ? (
-            <Box position="relative" display="flex">
-              <Menu placement="top" autoSelect={false}>
-									<MenuButton as={ActionIcon} icon={<Repeat2 size={18} strokeWidth={2.2} />} count={post.shareCount} label="Repost" />
-                <MenuList minWidth="170px" borderRadius={RADIUS_MD} zIndex={10}>
-                  <MenuItem fontSize="sm" onClick={handleRepost}>
-                    Repost 🔁
-                  </MenuItem>
-                  <MenuItem fontSize="sm" onClick={() => setQuoteOpen(true)}>
-                    Quote post ✏️
-                  </MenuItem>
-                </MenuList>
-              </Menu>
-
-              {/* the quote composer, anchored above the repost button */}
-              <Popover isOpen={quoteOpen} onClose={() => setQuoteOpen(false)} placement="top" isLazy closeOnBlur={false}>
-                <PopoverAnchor>
-                  <Box position="absolute" left={0} bottom="100%" width="1px" height="1px" pointerEvents="none" />
-                </PopoverAnchor>
-                <PopoverContent
-                  ref={quoteContentRef as any}
-                  width="260px"
-                  border="none"
-                  borderRadius={RADIUS_MD}
-                  boxShadow="var(--tt-shadow-panel, 0px 18px 60px rgba(0, 0, 0, 0.22))"
-                  zIndex={10}
-                >
-                  <Flex flexDirection="column" rowGap={2} padding={3}>
-											<Text fontFamily="mono" fontSize="10px" fontWeight={600} letterSpacing="0.08em" textTransform="uppercase" color={MUTED}>
-                      Quote this post ✏️
-                    </Text>
-                    <Textarea
-                      size="sm"
-                      rows={2}
-                      resize="none"
-                      borderRadius="var(--tt-radius-sm, 8px)"
-                      placeholder="Add your thoughts…"
-                      value={quoteText}
-                      onChange={(event) => setQuoteText(event.target.value)}
-                    />
-                    <Select
-                      size="sm"
-                      borderRadius="var(--tt-radius-sm, 8px)"
-                      value={quoteVisibility}
-                      onChange={(event) => setQuoteVisibility(event.target.value as PostVisibility)}
-                    >
-                      {(Object.keys(CIRCLE_META) as PostVisibility[]).map((key) => (
-                        <option key={key} value={key}>
-                          {CIRCLE_META[key].emoji} {CIRCLE_META[key].label}
-                        </option>
-                      ))}
-                    </Select>
-                    <Button
-                      size="sm"
-                      color="white"
-                      fontFamily="heading"
-                      fontWeight={600}
-                      background={RAINBOW}
-                      backgroundSize="calc(100px + 200%)"
-                      sx={{ animation: 'var(--tt-rainbow-anim, moving-rainbow 5s linear infinite)' }}
-                      _hover={{ opacity: 0.9 }}
-                      borderRadius={RADIUS_MD}
-                      isLoading={sharing}
-                      onClick={handleQuote}
-                    >
-                      Quote ✨
-                    </Button>
-                  </Flex>
-                </PopoverContent>
-              </Popover>
-            </Box>
-          ) : (
-            <ActionIcon
-              icon={<Repeat2 size={18} strokeWidth={2.2} />}
-              count={post.shareCount}
-              label="Repost"
-              onClick={() => lopu({ title: 'Log in to repost 🔁', status: 'info', duration: 6000 })}
-            />
-			))}
-
-          {/* outward share: native sheet / copy link */}
-          <ActionIcon icon={<Share size={18} strokeWidth={2.2} />} label="Share" onClick={handleShareLink} />
-
-          {/* bookmark: save to the viewer's private library (/saved) —
-          filled/accent when saved, hidden logged-out (nothing to save into) */}
-          {user && (
-            <ActionIcon
-              icon={<Bookmark size={18} strokeWidth={2.2} fill={post.viewerSaved ? 'currentColor' : 'none'} />}
-              label={post.viewerSaved ? 'Remove from Saved' : 'Save to library'}
-              active={post.viewerSaved === true}
-              color={post.viewerSaved ? ACCENT : MUTED}
-              _hover={{ background: 'var(--tt-surface-hover, #ececee)', color: post.viewerSaved ? ACCENT : INK }}
-              aria-pressed={post.viewerSaved === true}
-              onClick={handleToggleSave}
-            />
-          )}
-
-          {/* public view stats (X-style, right edge): count = unique viewers;
-          the tooltip carries impressions + average time on screen. The
-          author can click through to WHO viewed and how many times. */}
-          {(!commentCollection || typeof post.viewCount === 'number') && <Tooltip
-            label={`${post.viewCount || 0} unique ${(post.viewCount || 0) === 1 ? 'viewer' : 'viewers'} · ${
-              post.viewStats?.impressions || 0
-            } impressions · avg ${formatDwell(post.viewStats?.avgDwellMs || 0)} on screen${canSeeViewers ? ' · click to see who viewed' : ''}`}
-            fontSize="xs"
-            borderRadius="8px"
-            hasArrow
-          >
-            <Flex
-              as={canSeeViewers ? 'button' : undefined}
-              type={canSeeViewers ? 'button' : undefined}
-              alignItems="center"
-              columnGap={1.5}
-              paddingX={2}
-              height="32px"
-              marginLeft="auto"
-              borderRadius="999px"
-              fontSize="sm"
-              fontWeight={600}
-              color={MUTED}
-              cursor={canSeeViewers ? 'pointer' : 'default'}
-              _hover={canSeeViewers ? { background: 'var(--tt-surface-hover, #ececee)', color: INK } : undefined}
-              onClick={canSeeViewers ? () => setViewersOpen(true) : undefined}
-              aria-haspopup={canSeeViewers ? 'dialog' : undefined}
-              aria-label={`${post.viewCount || 0} ${(post.viewCount || 0) === 1 ? 'view' : 'views'}${canSeeViewers ? ' — see who viewed' : ''}`}
-              data-testid="post-view-count"
-            >
-              <Eye size={18} strokeWidth={2.2} />
-              <Text as="span">{formatCompactCount(post.viewCount || 0)}</Text>
-            </Flex>
-          </Tooltip>}
-          {canSeeViewers && user && viewersOpen && (
-            <PostViewersModal isOpen={viewersOpen} onClose={() => setViewersOpen(false)} postId={post.id} accountId={user.id} />
-          )}
-        </Flex>
+        {!designPlaces(POST_REQUIRED_PARTS.actions) && actionsPart}
+        {isOwner && designOpen && <PostDesignDialog post={post} isOpen onClose={() => setDesignOpen(false)} onSave={handleDesign} />}
 
         {/* comments — the post's conversation, or a FOCUSED thread panel:
         drilling past the visual depth cap slides the deep comment in as the

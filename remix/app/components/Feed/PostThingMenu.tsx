@@ -21,6 +21,7 @@ export function PostThingMenu({ post, mediaThing, isOwner, canModerate, canRepor
   handlers: { rename?: (title: string) => void; edit: () => void; delete: () => void; privacy: (value: PostVisibility) => void; report: () => void;
     remove: () => void; moderate: (action: string, extra?: Record<string, unknown>) => void; flair: (id: string | null) => void;
     width?: (next: 'full' | null) => void;
+    design?: () => void;
     downloadArchive?: () => void; shareDownloadLink?: () => void };
 }) {
   const user = useCurrentUser(), lopu = useLopu();
@@ -41,8 +42,10 @@ export function PostThingMenu({ post, mediaThing, isOwner, canModerate, canRepor
   if (user && !mediaThing && !post.thingtime.includes('comment')) extensions.push({ id: 'templates', actions: [{ id: 'save-template', command: 'save-template', label: savingTemplate ? 'Saving template…' : 'Save as template', icon: '📋', disabled: savingTemplate }] });
   // Owner choice: span the page's content area so an interactive Thing or wide
   // media gets the whole window (crystal.width, see Feed/postWidth.ts).
-  if (isOwner && handlers.width && !mediaThing && !post.thingtime.includes('comment')) extensions.push({ id: 'width', actions: [
-    { id: 'width', command: 'width', label: post.width === 'full' ? 'Show at column width' : 'Show full width', icon: '↔️' }
+  // Appearance… opens the design picker (PostDesignDialog), which also has it.
+  if (isOwner && (handlers.width || handlers.design) && !mediaThing && !post.thingtime.includes('comment')) extensions.push({ id: 'width', actions: [
+    ...(handlers.width ? [{ id: 'width', command: 'width', label: post.width === 'full' ? 'Show at column width' : 'Show full width', icon: '↔️' }] : []),
+    ...(handlers.design ? [{ id: 'design', command: 'design', label: 'Appearance…', icon: '🎨' }] : [])
   ] });
   const files = archive ? buildArchiveMenuSection({ fileCount: archive.fileCount, noun: archive.noun }) : null;
   if (files) extensions.push(files);
@@ -76,6 +79,7 @@ export function PostThingMenu({ post, mediaThing, isOwner, canModerate, canRepor
       else if (command === ARCHIVE_SHARE_COMMAND) handlers.shareDownloadLink?.();
       else if (command === 'privacy') handlers.privacy(action.payload as PostVisibility);
       else if (command === 'width') handlers.width?.(post.width === 'full' ? null : 'full');
+      else if (command === 'design') handlers.design?.();
       else if (command === 'report') handlers.report();
       else if (command === 'remove') handlers.remove();
       else if (command === 'flair') { const flairId = action.payload as string | null; if (canModerate) handlers.moderate('flair', { flairId }); else handlers.flair(flairId); }
