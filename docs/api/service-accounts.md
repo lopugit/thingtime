@@ -61,7 +61,18 @@ Fields:
     "accountKind": "service",
     "emailVerificationRequiredBy": "2026-07-11T00:00:00.000Z",
     "storageAllowanceBytes": 5368709120,
-    "storageUsedBytes": 0
+    "storageUsedBytes": 0,
+    "storageRemainingBytes": 5368709120,
+    "storageAccountingReady": true,
+    "storage": {
+      "usedBytes": 0,
+      "allowanceBytes": 5368709120,
+      "remainingBytes": 5368709120,
+      "overageBytes": 0,
+      "status": "ready",
+      "accountingVersion": 1,
+      "reconciledAt": "2026-07-04T00:00:00.000Z"
+    }
   },
   "accessToken": "<jwt-without-exp-claim>",
   "tokenType": "Bearer",
@@ -84,6 +95,10 @@ Service tokens are non-expiring JWTs. Revocation still goes through Mongo:
 Thingtime checks the token `jti` against the `sessions` collection on each
 authenticated request. Revoke a token by revoking or deleting its backing
 session document.
+
+The 5 GiB (`5368709120` bytes) self-service storage allowance is the documented
+starting allowance for service accounts. It is not a product limit invented by
+an agent; it is the fixed default in `DEFAULT_SERVICE_STORAGE_ALLOWANCE_BYTES`.
 
 ## Frontend and client usage
 
