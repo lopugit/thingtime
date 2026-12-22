@@ -240,7 +240,8 @@ request control state".
 - `test:pat-scopes`: the permissions table against every screen and guard,
   capability exactness and the tick-box helpers.
 - `test:desktop-oauth`: PAT capability admission (`scopedUser.test.mjs`).
-- `test:files`: file upload parsing, parts, retries, refusals and the link route.
+- `test:agent-requests` also covers file upload parsing, parts, retries, refusals
+  and the link route.
 - `test:notifications`, `test:things`.
 - Manual and real-API checks: TESTING.md, "`-get` layer", "Token read fence"
   and "Agent token requests".

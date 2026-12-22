@@ -7658,7 +7658,7 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       private. A fenced token can upload, but sees no other file.
       Public-only tokens, tokens without Create, app grants and accounts
       without private uploads are refused. No `file-upload-staging` rows remain
-      afterwards. Run `test:files`.
+      afterwards. Run `test:agent-requests`.
 - [ ] Token read fence (`sandboxReads`, `api.tokens` 1.2.0): a fenced
       token reads, lists and searches only things it created or was granted
       (`tt:token/<jti>` rows); the owner's other private and public things

@@ -470,7 +470,7 @@ text or base64 bytes, whole or as numbered parts, from a session or a PAT with
 `file-upload-staging` control Things, PUTs the bytes to storage from the server
 through `fetchStoredObject`, and finishes with `cloudFiles.commit`. File and
 operation ids derive from owner, token and `requestId`, so every retry returns
-the same file. Run `test:files`. See
+the same file. Run `test:agent-requests`. See
 [agent GET requests](../agent-get-requests.md#uploading-a-file-with-links).
 
 ## Account drafts and templates
