@@ -4,7 +4,7 @@ import { thingtimeFeedPageComponent } from '~/schemas/thingtimeApp/feedPageCompo
 import { thingtimeLopuPageComponent } from '~/schemas/thingtimeApp/lopuPageComponent';
 import { thingtimeMessagesPageComponent } from '~/schemas/thingtimeApp/messagesPageComponent';
 import { thingtimeNotificationsPageComponent } from '~/schemas/thingtimeApp/notificationsPageComponent';
-import { thingtimeProfilePageComponent } from '~/schemas/thingtimeApp/profilePageComponent';
+import { THINGTIME_PROFILE_SECTIONS, profilePageBlocks } from '~/schemas/thingtimeApp/profilePageComponent';
 import { thingtimeSchemasPageComponent } from '~/schemas/thingtimeApp/schemasPageComponent';
 import { thingtimeSearchPageComponent } from '~/schemas/thingtimeApp/searchPageComponent';
 import { thingtimeComponentsPageComponent } from '~/schemas/thingtimeApp/componentsPageComponent';
@@ -59,7 +59,12 @@ export const defaultThingPageDocument = (): ShellNavDocument => shellComponentDo
 // The profile page's: suiteAppPageKey('thingtime', 'profile').
 export const PROFILE_PAGE_KEY = 'thingtime-profile';
 
-export const defaultProfilePageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeProfilePageComponent, 'shell-profile');
+// One Component block per section, so a block can sit between any two.
+export const defaultProfilePageDocument = (): ShellNavDocument => ({
+	pageId: null,
+	blocks: profilePageBlocks((name) => `shell-profile-${name}`, thingtimeComponentKey) as WebpageBlock[],
+	componentsByRef: Object.assign({}, ...THINGTIME_PROFILE_SECTIONS.map((definition) => shellComponentDocument(definition, '').componentsByRef))
+});
 
 // The Things library's: suiteAppPageKey('thingtime', 'things').
 export const THINGS_PAGE_KEY = 'thingtime-things';

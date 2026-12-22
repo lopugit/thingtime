@@ -9,7 +9,7 @@ const thingtime = () => materializeSuite(ALL_SUITES.find((suite) => suite.key ==
 
 test('a page revision covers the page and only the Components it references', () => {
 	const bundle = thingtime();
-	assert.deepEqual(suitePageComponentKeys(bundle, 'profile'), ['profile']);
+	assert.deepEqual(suitePageComponentKeys(bundle, 'profile'), ['profile-status', 'profile-header', 'profile-activity', 'profile-composer', 'profile-posts']);
 	assert.deepEqual(suitePageComponentKeys(bundle, 'nav-orbit'), ['nav-orbit']);
 	assert.equal(suitePageRevision(bundle, 'nope'), null);
 
@@ -21,6 +21,6 @@ test('a page revision covers the page and only the Components it references', ()
 
 	// A change to the referenced Component changes the revision; one to another Component does not.
 	const changed = (key: string) => ({ ...bundle, components: bundle.components.map((component) => (component.key === key ? { ...component, crystal: { ...component.crystal, description: 'changed' } } : component)) });
-	assert.notEqual(suitePageRevision(changed('profile'), 'profile'), profile);
+	assert.notEqual(suitePageRevision(changed('profile-header'), 'profile'), profile);
 	assert.equal(suitePageRevision(changed('thing'), 'profile'), profile);
 });

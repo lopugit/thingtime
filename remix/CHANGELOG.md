@@ -12,6 +12,17 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-22: **The profile page is one Builder block per section, with a
+  new look.** In Builder Thingtime the profile was a single Component block.
+  It is now five (page states, header, activity graph, composer, posts), so
+  a block you add in the Builder can sit above, below or between any of them
+  and span the full width. The native parts stay mounted through the same
+  slots. Both layouts share the redesign: an edge-to-edge banner on phones,
+  a larger overlapping avatar with **Share** and **Edit profile** beside it,
+  a calendar "Joined" line and a **Posts** tab with a rainbow underline. A
+  copy saved before this keeps its single block until **Reset to default**.
+  See `docs/feature-map/ui-shell-menus-and-design-system.md` → Builder
+  profile page. **Claude (AI)**
 - 2026-12-22: **Routes can be ordered with constraints, for any number of
   stops.** `POST /api/v1/maps` `optimize` (`api.maps` 1.3.0) accepts
   priorities, service and buffer minutes, arrival windows, before/after rules,
