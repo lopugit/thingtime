@@ -64,6 +64,7 @@ import { patScopesIncludeCapability } from '~/api/utils/auth/patScopes';
 import { AI_COMPLETION_REQUIREMENTS, type AiCompletionInput } from '~/api/utils/ai/completionCore';
 import { AI_MODEL_CHECK_REQUIREMENTS, type AiModelCheckOutcome, type AiModelCheckTarget } from '~/api/utils/ai/modelCheckCore';
 
+import type { UserBadgesResponse } from '~/components/Badges/userBadgesCore';
 import { buildActionRunBody } from '~/components/Actions/actionRunRequest';
 import { flushAttachmentDraftCleanups } from '~/components/Attachments/attachmentDraftCleanup';
 import type { AttachmentUploadPurpose } from '~/components/Attachments/attachmentTypes';
@@ -164,6 +165,12 @@ const toQuery = (args?: Record<string, unknown>) => {
   });
   const qs = params.toString();
   return qs ? `?${qs}` : '';
+};
+
+/** The badges beside people's names. Outside the hook because one store asks for every name on the page (components/Badges/userBadgesStore.ts). */
+export const listUserBadges = async (args: { userIds: string[]; includeHidden?: boolean }, options?: ThingRequestOptions): Promise<UserBadgesResponse> => {
+  await requireThingtimeCapability('api.user-badges', '1.0.0');
+  return getJsonRequest(`/api/v1/users/badges${toQuery({ userIds: args.userIds, includeHidden: args.includeHidden ? 1 : undefined })}`, options);
 };
 
 export function useApi() {
@@ -410,6 +417,8 @@ export function useApi() {
           // floating window's last state) are the viewer's private chat
           // with the assistant — same shared-browser privacy bar.
           clearLocalCachePrefix('tt-lopu-');
+          // badge definitions this viewer could read, which may be private Things
+          clearLocalCachePrefix('tt-user-badges:');
           const ret = asyncFetcher.submit(args?.all ? { all: true } : {}, { action: '/api/v1/auth/logout' });
           ret.then(refreshRootData).catch(() => {});
           return ret;
@@ -2130,6 +2139,34 @@ export function useApi() {
 					asyncFetcher.submit({ userId: args?.userId, username: args?.username, intent: args?.intent }, { action: '/api/v1/users/friend' }),
         [asyncFetcher]
       )
+    },
+    users: {
+      // badges beside people's names: list is public; assign/unassign are admin
+      // only; setVisibility is the recipient's own choice
+      badges: {
+        list: useCallback(async (args: { userIds: string[]; includeHidden?: boolean }) => listUserBadges(args, character ? { characterId: character.id } : undefined), [character]),
+        assign: useCallback(
+          async (args: { userId?: string; username?: string; badgeId: string }) => {
+            await requireThingtimeCapability('api.user-badges', '1.0.0');
+            return asyncFetcher.submit({ ...args, action: 'assign' }, { action: '/api/v1/users/badges', errorContext: 'assign the badge' });
+          },
+          [asyncFetcher]
+        ),
+        unassign: useCallback(
+          async (args: { userId?: string; username?: string; badgeId?: string; id?: string }) => {
+            await requireThingtimeCapability('api.user-badges', '1.0.0');
+            return asyncFetcher.submit({ ...args, action: 'unassign' }, { action: '/api/v1/users/badges', errorContext: 'remove the badge' });
+          },
+          [asyncFetcher]
+        ),
+        setVisibility: useCallback(
+          async (args: { id: string; hidden: boolean }) => {
+            await requireThingtimeCapability('api.user-badges', '1.0.0');
+            return asyncFetcher.submit({ ...args, action: 'visibility' }, { action: '/api/v1/users/badges', errorContext: 'change your badge' });
+          },
+          [asyncFetcher]
+        )
+      }
     },
     notifications: {
       list: useCallback(async (args?: Record<string, unknown>) => {
