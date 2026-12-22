@@ -12,6 +12,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-22: **Routes can be ordered with constraints, for any number of
+  stops.** `POST /api/v1/maps` `optimize` (`api.maps` 1.3.0) accepts
+  priorities, service and buffer minutes, arrival windows, before/after rules,
+  a departure time and fixed ends, and returns a timed schedule. Road costs
+  use the Mapbox Matrix and Directions APIs; `costSource: 'straight'` needs no
+  provider. Up to 12 stops without constraints still use Mapbox Optimization
+  v1. The maps request body no longer has a 96 KB cap. See `docs/maps.md`.
+  **Claude (AI)**
 - 2026-12-15: **The Thingtime Mac app now updates itself.** When it runs
   from `~/Applications/Thingtime.app`, it checks GitHub about a minute after
   launch and then every four hours for a newer release built from `main`. It
@@ -347,6 +355,18 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   Lopu and `AI_ALL.md`. Code: `remix/app/components/Builder/componentElements.ts`,
   `ComponentElementChrome.tsx`. — **Claude (AI)**
 
+- 2026-12-22: **Comments can be edited, and they use the full editor by
+  default.** Comment actions (⋯) → Edit opens the full editor on your own
+  comments and replies, in a thread or on the comment's own page, so you can
+  add photos, files, @mentions and tags to something already sent. Edit was
+  missing from the comment menu, and saving one from its own page always
+  failed because the editor sent an audience, which a comment inherits. A
+  comment written in the one-line box keeps its id, reactions and replies when
+  it gains formatting or attachments (`api.things` 1.79.0,
+  `api.things-update` 1.39.0). New comments and replies open the same editor;
+  Cmd/Ctrl+Enter sends. **Settings → Things → Comments → Use the full editor**
+  brings back the one-line box. Builds on the unmerged PR #1603.
+  **Claude (AI)**
 - 2026-12-18: **A saved app layout missing a region is repaired, not
   replaced.** When a viewer's `thingtime-app` copy lacks a region (a newer
   build added one), `acceptAppLayout` puts that region next to its built-in
@@ -2086,7 +2106,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 - 2026-10-23: Build Vercel production, custom environments and previews on GitHub
   Actions, upload only prebuilt output, and disable native source builds. Keep
-  protected publisher credentials separate from product compilation.
+  protected publisher credentials separate from product compilation. Activate
+  current-app staging, preserve cron schedules/regions in prebuilt metadata,
+  and keep existing provider branch aliases current.
+  [Migration and verification](../PRs/1206-codex-vercel-actions-only-build-all-vercel-deployments-on-github-actions.md). **Codex (AI)**
 
 - 2026-10-23: Limit PR 1164 to reusable local-media and editable Builder primitives. Author compressor Pages/Components directly as saved Things; retain the legacy suite and fix capability-compatible file-sync assertions.
 

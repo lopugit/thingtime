@@ -18,6 +18,8 @@ graphify-out/snapshots/** -diff linguist-generated
 # Preserve the upstream third-party notice byte-for-byte, including whitespace.
 remix/public/platform/magick-wasm-NOTICE.txt -whitespace
 
-# Nearly every PR adds an entry at the top of the changelog, so parallel PRs
-# conflict there on every merge. Union keeps both sides' lines instead.
+# Nearly every PR adds an entry to these files, so parallel PRs conflict there
+# on every merge. Union keeps both sides' lines instead.
 remix/CHANGELOG.md merge=union
+DECISIONS.md merge=union
+TESTING.md merge=union

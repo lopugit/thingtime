@@ -4,6 +4,8 @@
 
 [Saving device Things to the account](device-things-save-to-account-2026-12-20.md) — how Mac file records (device-stored Things) move to the account with the same id, using the existing storage choices (2026-12-20); built in #1737 (2026-12-21).
 
+[Sharing a Builder app with per-viewer data](app-sharing-2026-12-22.md) — what a shared app may do today, the three primitives missing for per-viewer folders and execute permission, and the security questions to settle first (2026-12-22).
+
 [Shared pages whose data needs the viewer's own access](shared-page-viewer-reads-2026-12-18.md) — why a member sees an empty shared Agent board, why running shared Actions as the viewer needs a read-only endpoint list and a data-flow fence first, and three options for the owner (2026-12-18).
 
 [Scheduled work, storage readiness and the cost of waking up](scheduled-work-and-storage-readiness-2026-12-13.md) — why storage repair depended on a switched-off notification job, why an interrupted repair read as a missing migration, and what event-driven work costs (2026-12-13).

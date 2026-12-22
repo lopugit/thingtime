@@ -1,5 +1,5 @@
 import { EMOJI_NAME_PATTERN } from '../../schemas/registry';
-import type { ThingTransfer, TransferThing } from './format';
+import { TransferFormatError, type ThingTransfer, type TransferThing } from './format';
 
 export const isTransferEmoji = (thing: Pick<TransferThing, 'thingtime'>): boolean =>
   thing.thingtime.length === 1 && thing.thingtime[0] === 'custom-emoji';
@@ -16,13 +16,13 @@ export const emojiTransferFile = (thing: TransferThing, manifest: ThingTransfer)
     manifest.files.filter(entry => entry.targetId === thing.id).length !== 1 ||
     manifest.links?.some(entry => entry.targetId === thing.id) ||
     manifest.things.some(entry => entry.folderId === thing.id || entry.targetId === thing.id)) {
-    throw new Error('An emoji transfer requires a name and exactly one stored image, without community scope, child Things or gallery links');
+    throw new TransferFormatError('An emoji transfer requires a name and exactly one stored image, without community scope, child Things or gallery links');
   }
   // The upload service performs authoritative MIME sniffing and storage
   // checks. This is an early archive check, not permission to bind an object.
   if (!['image/gif', 'image/jpeg', 'image/png', 'image/webp'].includes(file.mime) ||
     !Number.isSafeInteger(file.bytes) || file.bytes <= 0 || file.bytes > 512 * 1024) {
-    throw new Error('Custom emoji images must be GIF, PNG, JPEG or WebP files up to 512 KiB');
+    throw new TransferFormatError('Custom emoji images must be GIF, PNG, JPEG or WebP files up to 512 KiB');
   }
   return file;
 };
@@ -31,7 +31,7 @@ export const emojiTransferFile = (thing: TransferThing, manifest: ThingTransfer)
  * still arbitrates collisions; a failed import may not replace any emoji. */
 export const importedEmojiName = (name: string, suffix: string): string => {
   if (name !== name.trim() || !EMOJI_NAME_PATTERN.test(name) || suffix.length !== 8 || !/^[a-z0-9]{8}$/.test(suffix)) {
-    throw new Error('Invalid imported emoji name');
+    throw new TransferFormatError('Invalid imported emoji name');
   }
   return `${name.slice(0, 23)}-${suffix}`;
 };
