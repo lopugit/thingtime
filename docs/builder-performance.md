@@ -210,6 +210,17 @@ This section is for people changing the framework.
   `listWindow.ts` and `VirtualRows.tsx`. A row that draws child templates
   (`ttUse`) is reused only when the reads of every template it can draw are
   unchanged too (`rowReads` in `componentTemplate.ts`).
+- **Rows keep their identity through props.** A list passed into a child
+  template (`props: { rows: { ttArg: 'result.rows' } }`, a slot `bind`) is a
+  bounded copy of the source; with unlimited tier budgets each source object
+  maps to one frozen copy (`resolveScopeValue`), so the rows a template walks
+  are the same objects on every draw and the row memo still applies. Only the
+  page-context reads of the templates a row draws count as its reads; a
+  template's `props.rows` is not one. A refetched source keeps every
+  unchanged part of the previous result (`shareUnchanged` in
+  `templateRows.ts`, as React Query's `replaceEqualDeep`), so after a save
+  only the changed row draws again. Measure it with
+  `benchmark:builder-lists --mode props` (the `row details` interaction).
 - **Derived values are memoised.** `ttExpr` and `ttLet` results are cached
   per template node on the scope values they read (`templateExpressions.ts`),
   so a `groupBy` or `sum` over a long list runs again only when that list

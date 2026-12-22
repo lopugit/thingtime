@@ -53,7 +53,7 @@ test('native provider uses the running authority and restarts await disconnect',
  assert.equal(vm.runInNewContext(endpoint+'; activeAccountEndpoint()',context),'http://127.0.0.1:28631');
  assert.match(source,/endpoint: activeAccountEndpoint/);
  assert.match(source,/localRuntime\.configure\(request, \(\) => passwordProvider\.disconnect\(\)\)/);
- assert.match(source,/localRuntime\.snapshot\(\)\.enabled && !parallelDevMode\) await passwordProvider\.disconnect\(\)/);
+ assert.match(source,/localRuntime\.snapshot\(\)\.enabled && !isolatedMode\) await passwordProvider\.disconnect\(\)/);
  assert.match(source,/await passwordProvider\.disconnect\(\);\n await settings\.selectEndpoint\(target\.id\)/);
  const restart = source.match(/async function restartDesktopRuntime\(\) \{[\s\S]*?\n\}/)[0];
  const calls=[]; let finish;
@@ -174,4 +174,14 @@ test('automatic logout and runtime retirement are distinguished from explicit us
  await provider({sender,senderFrame:mainFrame},{action:'disconnect'});
  await provider.disconnect();
  assert.deepEqual(calls,[['disconnect',{automatic:true,origin:'https://thingtime.example'}],['disconnect',undefined],['disconnect',{automatic:true,origin:'https://thingtime.example'}]]);
+});
+
+test('separate apps report AutoFill as unavailable without running the native helper', async () => {
+ const mainFrame = {url:'https://thingtime.example/passwords'}, event = {senderFrame: mainFrame, sender: {mainFrame}};
+ let helpers = 0;
+ const provider = createPasswordProvider({app:{isPackaged:false},root:'/fixture',platform:'darwin',origin:()=> 'https://thingtime.example',endpoint:()=> 'https://thingtime.example',helper:async()=>{helpers++;},unavailable:'System AutoFill runs only in the stable Thingtime app.'});
+ assert.deepEqual(await provider(event,{action:'status'}), {ok:true,connection:'unavailable'});
+ await assert.rejects(provider(event,{action:'connect',ownerId:'fixture'}), /only in the stable Thingtime app/);
+ await provider.disconnect();
+ assert.equal(helpers, 0);
 });

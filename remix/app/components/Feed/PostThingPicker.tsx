@@ -9,7 +9,7 @@ import type { PostThingReference } from './postThingReferences';
 
 // Commander search + the same owned folder/list vocabulary as /things. Labels
 // are transient UI state; the published payload contains only ids and modes.
-export function PostThingPicker({ value, onChange }: { value: PostThingReference[]; onChange: (value: PostThingReference[]) => void }) {
+export function PostThingPicker({ value, onChange, isComment }: { isComment?: boolean; value: PostThingReference[]; onChange: (value: PostThingReference[]) => void }) {
   const api = useApi();
   const user = useCurrentUser();
   const apiRef = React.useRef(api); apiRef.current = api;
@@ -74,6 +74,6 @@ export function PostThingPicker({ value, onChange }: { value: PostThingReference
       <Select width="135px" flexShrink={0} size="xs" aria-label={`Display ${labels[item.id] || item.id}`} value={item.mode} onChange={event => onChange(value.map(entry => entry.id === item.id ? { ...entry, mode: event.target.value as PostThingReference['mode'] } : entry))}><option value="interactive">Interactive</option><option value="data">Data</option></Select>
       <Button size="xs" variant="ghost" aria-label={`Remove ${labels[item.id] || item.id}`} onClick={() => toggle(item.id)}>×</Button>
     </Flex>)}
-    <Text fontSize="xs" color="var(--tt-muted)" mt={2}>Attached Things keep their own permissions. Readers only see Things they can access.</Text>
+    <Text fontSize="xs" color="var(--tt-muted)" mt={2}>{isComment ? 'Attached Things keep their own permissions.' : 'Eligible Things you own are shared with everyone who can see any attached post. A public post makes them public.'}</Text>
   </Box>;
 }

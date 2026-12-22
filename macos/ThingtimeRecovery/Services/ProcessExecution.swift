@@ -2,10 +2,13 @@ import Foundation
 
 public enum ProcessExecution {
     @discardableResult
-    public static func run(_ executable: String, arguments: [String], label: String) throws -> String {
+    public static func run(_ executable: String, arguments: [String], label: String, environment: [String: String] = [:]) throws -> String {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
+        if !environment.isEmpty {
+            process.environment = ProcessInfo.processInfo.environment.merging(environment) { _, added in added }
+        }
         let output = Pipe()
         process.standardOutput = output
         process.standardError = output
