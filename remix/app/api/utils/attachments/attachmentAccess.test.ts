@@ -322,3 +322,24 @@ test('comment galleries on collected media load the discovery proof through the 
  root.linkKey = 'rotated';
  assert.equal(await view(viewer, file), true);
 });
+
+test('shared file bytes follow the live audience and current binding only', async () => {
+  const { attachmentContentVersion } = await import('./contentFingerprint');
+  const attachment = { shareId: 'video', ownerId: 'owner-1', targetId: 'file-1', attachmentPurpose: 'file' as const,
+    objectKey: 'object', objectVersionId: 'v1' };
+  const content = { attachmentId: 'video', version: attachmentContentVersion('video', 'object', 'v1') };
+  const file = { ...post(), shareId: 'file-1', thingtime: ['file'], crystal: { trashed: false, content } };
+  const read = createCanViewHomeAttachmentTarget({ getThings: async () => ({ findOne: async () => file } as any) });
+  for (const audience of ['tt:all', 'tt:hidden']) {
+    file.acl = [audience];
+    assert.equal(await read(null, attachment), true);
+    assert.equal(await read(null, { ...attachment, ownerId: 'other' }), false);
+    assert.equal(await read(null, { ...attachment, objectVersionId: 'old' }), false);
+    assert.equal(await read(null, { ...attachment, shareId: 'previous' }), false);
+    file.crystal.trashed = true;
+    assert.equal(await read(null, attachment), false);
+    file.crystal.trashed = false;
+    file.acl = ['tt:user'];
+    assert.equal(await read(null, attachment), false);
+  }
+});

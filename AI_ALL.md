@@ -60,7 +60,10 @@ Requested by the owner on 16 December 2026. The verbatim request is in
 
 - One chat, "Thing Time project manager scheduler", acts as the Thingtime
   project manager. One scheduled task wakes that same chat every two hours.
-  It never starts a new chat for a run.
+  It never starts a new chat for a run. On 18 December 2026 the owner added
+  a second project manager chat that wakes itself every 30 minutes, and kept
+  the two-hourly one running. Both read and write one shared state file and
+  never answer a question the other has already answered.
 - On each run it checks the Thingtime chats and agent sessions, finds
   questions that are waiting for an answer, and answers them in the chat that
   asked. A run with nothing waiting ends without sending anything.
@@ -118,6 +121,56 @@ Requested by the owner on 16 December 2026. The verbatim request is in
     blocked.
   - Each report gives the three usage figures, their reset times and the
     delegation guidance sent.
+- One task at a time on low-tier plans. Requested by the owner on
+  18 December 2026 (verbatim): "Can you please change the project manager
+  instructions so that, when managing low subscription tier apps (like the
+  Codex apps, which are only on $30 plans, and the other Claude app, which is
+  only on a $30 plan), it manages the tasks so that it only runs one at a
+  time? That way there aren't five tasks which basically instantly use the
+  usage and then nothing really gets done. They just automatically prioritise
+  tasks and do one thing at a time to maximise that a task gets done quicker
+  but in a sequential order."
+  - Low-tier accounts: the other Claude desktop app (`/Applications/Claude.app`)
+    and both ChatGPT desktop apps (Codex homes `~/.codex` and `~/.codex-2`).
+    Each is a separate account with its own usage, so each runs at most one
+    task at a time. The main Claude Max account is not limited by this rule.
+  - The project manager keeps one priority queue per low-tier account and
+    starts or continues the next task only when nothing in that account is
+    working. It sends "continue" to one chat or thread, never to several at
+    once.
+  - Priority order: first, work closest to a merged PR (unpushed commits, an
+    open PR with conflicts or failing checks); then work the owner asked for
+    or that blocks other work; then the oldest. A task that stopped on a usage
+    limit keeps its place at the front once the limit resets.
+  - The project manager never stops a task that is already running to enforce
+    this, and leaves alone a chat the owner is using at that moment. When a
+    task finishes, the next one in the queue starts on the next run.
+- Read every chat, everywhere, and continue unfinished work. Requested by the
+  owner on 19 December 2026 (verbatim): "You should real all chats,
+  everywhere, and continue anything that wasn't finished, regardless of when
+  it was last active please. All project manager agents should do this"
+  - Every project manager chat does this on every full run. A short run may
+    only check what changed, but it must not skip a chat that is still
+    unfinished.
+  - "Everywhere" means every chat and thread in every AI desktop app on the
+    machine: both Claude apps and both ChatGPT (Codex) homes. Include chats
+    with no new turn, chats marked unread or idle, chats from before the
+    project manager started, and chats whose PR already merged.
+  - A chat is unfinished when its last turn stopped on a usage limit, error or
+    interruption; when it stopped partway through a step it announced; when it
+    left "Not verified" items or a follow-up it said it would do; or when its
+    work is not yet in a merged PR. A merged PR does not by itself mean the
+    chat is done, because chats often continue with follow-up work after the
+    merge.
+  - Put every unfinished chat in its account's queue and continue it, however
+    long ago it was last active. The one-task-at-a-time rule above still
+    decides the order on low-tier accounts. An account that is out of usage
+    keeps its chats queued until its limit resets.
+  - Example (19 December 2026): "Commander instant search updates" stopped on
+    the Claude.app 5-hour limit on 18 December while fixing a flaky test after
+    its PR #1626 had merged. The project manager read only chats with new turns
+    and treated merged PRs as finished, so it skipped the chat for a day until
+    the owner noticed.
 - A project-manager answer is guidance on product, design, architecture and
   priority. It is not the owner's authorization. A choice that widens access
   gets a least-privilege answer marked as an assumption, and the asking chat
@@ -1122,6 +1175,28 @@ points, not the individual files.
   app. Build stable releases from verified `main` source; never use unmerged
   feature-branch/worktree changes or treat a newer timestamp alone as a release.
   This installation condition grants no permission to merge or push `main`.
+- Replace the stable app only through the guarded installers:
+  `corepack pnpm@10.12.1 --dir electron run install:local` for a clean build of
+  freshly fetched `origin/main`, or the in-app updater / Thingtime Recovery for
+  a notarized main release. They read the commit recorded in the signed bundle
+  and refuse anything else. Never copy a bundle over `Thingtime.app` with
+  `ditto`, `cp` or a hand-written script, and never bypass a refusal. Install
+  every other build (a branch, PR prerelease, unsigned release or worktree
+  build) as a separate app: `install:local --separate[=<name>]` or **Install as
+  separate app**. That gives it its own name, bundle identifier, profile,
+  ports and no system-wide helpers, beside the stable app. See
+  `electron/README.md` (Stable app: main only; Separate apps).
+- Incident (13 December 2026): the Codex chat "Add Mac display on/off controls"
+  ran a hand-written `/tmp/thingtime-display-install.sh` that copied its
+  `codex/linked-mac-display-power` build (PR #1639) over
+  `~/Applications/Thingtime.app` 18 minutes before that PR merged. The stable app
+  was then 98 commits behind `main`, without the Quiet surfaces redesign or
+  password vaults, until another session reinstalled it from `main` on
+  14 December. The branch commit became an ancestor of `main` after the merge,
+  so "is it in main?" is not the test; "is it exactly freshly fetched
+  `origin/main`, built clean?" is. The correct path was
+  `install:local --separate` for testing and the guarded stable install only
+  after the merge.
 - For an eligible stable update, run canonical verification, signing and
   installation checks before replacement; preserve the known-good app on
   failure. Use `ditto` or the canonical installer to preserve signatures and

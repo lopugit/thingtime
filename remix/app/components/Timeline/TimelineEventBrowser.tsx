@@ -17,6 +17,7 @@ import {
 	type HistoryCard,
 	type HistoryFilters
 } from '../../timeline/browserModel';
+import { mergeDeviceCopies } from '../../timeline/sources';
 
 const time = (event: TimelineEvent) => new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(historyDate(event));
 const icons: Record<string, string> = {
@@ -32,6 +33,13 @@ const icons: Record<string, string> = {
 };
 const titleCase = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 function SyncPill({ card }: { card: HistoryCard }) {
+	if (card.external && !card.synced)
+		return (
+			<span className="history-sync">
+				<i aria-hidden="true" />
+				Kept on this device · not synced
+			</span>
+		);
 	return (
 		<span className={`history-sync ${card.row.status}`}>
 			<i aria-hidden="true" />
@@ -103,6 +111,8 @@ function ChangeChips({ card }: { card: HistoryCard }) {
  * No per-look data store, requests, fictional actors or invented version counts. */
 export function TimelineEventBrowser({
 	rows,
+	external = [],
+	sources = [],
 	notes,
 	names,
 	filters,
@@ -115,6 +125,10 @@ export function TimelineEventBrowser({
 	ready
 }: {
 	rows: LocalTimelineRow[];
+	/** Cards from Timeline sources (device-stored Things), newest first. */
+	external?: HistoryCard[];
+	/** The Timeline sources this page offers; each gets an on/off switch. */
+	sources?: readonly { id: string; label: string }[];
 	notes: Map<string, HistoryNoteView[]>;
 	names: Map<string, TimelineVersionName>;
 	filters: HistoryFilters;
@@ -126,7 +140,11 @@ export function TimelineEventBrowser({
 	hasOlder: boolean;
 	ready: boolean;
 }) {
-	const cards = React.useMemo(() => rows.map((row) => historyCard(row, notes.get(row.event.id), names.get(row.event.id))), [rows, notes, names]);
+	const cards = React.useMemo(
+		() => mergeDeviceCopies(rows.map((row) => historyCard(row, notes.get(row.event.id), names.get(row.event.id))), external),
+		[rows, notes, names, external]
+	);
+	const select = onSelect;
 	const [visibleCount, setVisibleCount] = React.useState(80);
 	const matches = React.useMemo(() => filterHistoryCards(cards, filters), [cards, filters]);
 	const filtered = React.useMemo(() => matches.slice(0, visibleCount), [matches, visibleCount]);
@@ -138,8 +156,8 @@ export function TimelineEventBrowser({
 	const width = filters.look === 'line' ? 180 : filters.compact ? 220 : 272;
 	const positions = React.useMemo(() => historyPositions(filtered, width, filters.realTime), [filtered, width, filters.realTime]);
 	const current = positions.findIndex((item) => item.card.row.event.id === selected?.id);
-	const selectRef = React.useRef(onSelect);
-	selectRef.current = onSelect;
+	const selectRef = React.useRef(select);
+	selectRef.current = select;
 	const currentRef = React.useRef(current);
 	currentRef.current = current;
 	const positionsRef = React.useRef(positions);
@@ -155,8 +173,8 @@ export function TimelineEventBrowser({
 	React.useEffect(() => {
 		if (!playing) return;
 		const timer = activityInterval('timer:components/Timeline/TimelineEventBrowser:1', 'Timeline Event Browser', () => {
-			const next = currentRef.current + 1;
-			if (next >= positionsRef.current.length || document.visibilityState === 'hidden') {
+			const next = positionsRef.current.findIndex((_item, index) => index > currentRef.current);
+			if (next < 0 || document.visibilityState === 'hidden') {
 				setPlaying(false);
 				return;
 			}
@@ -192,7 +210,7 @@ export function TimelineEventBrowser({
 	const chooseIndex = (index: number, focus = false) => {
 		const event = positions[Math.min(Math.max(index, 0), positions.length - 1)]?.card.row.event;
 		if (event) {
-			onSelect(event);
+			select(event);
 			if (focus) buttons.current.get(event.id)?.focus({ preventScroll: true });
 		}
 	};
@@ -215,7 +233,10 @@ export function TimelineEventBrowser({
 			chooseIndex(index, true);
 		}
 	};
-	const targets = React.useMemo(() => [...new Map(cards.map((card) => [card.row.event.thingId, card.title])).entries()], [cards]);
+	const targets = React.useMemo(
+		() => [...new Map(cards.map((card) => [card.row.event.thingId, card.title])).entries()],
+		[cards]
+	);
 	const target = filters.thingId || selected?.thingId || initialThingId || targets[0]?.[0] || '';
 	const pageTarget = filters.related ? filters.thingId :
 		cards.find(card => card.row.event.thingId === target && card.kinds.includes('webpage'))?.row.event.thingId ||
@@ -306,6 +327,24 @@ export function TimelineEventBrowser({
 				>
 					Messages
 				</Button>
+				{filters.thingId
+					? null
+					: sources.map((source) => {
+							const on = !filters.hidden.includes(source.id);
+							return (
+								<Button
+									key={source.id}
+									size="xs"
+									variant="ghost"
+									aria-pressed={on}
+									title={`${on ? 'Hide' : 'Show'} ${source.label.toLocaleLowerCase()} · kept on this device, not synced`}
+									sx={{ '&[aria-pressed="true"]': { bg: 'var(--tt-surface)', boxShadow: 'inset 0 0 0 1px var(--tt-border)' } }}
+									onClick={() => update({ hidden: on ? [...filters.hidden, source.id] : filters.hidden.filter((id) => id !== source.id) })}
+								>
+									{source.label}
+								</Button>
+							);
+						})}
 				{filters.look !== 'list' ? (
 					<>
 						<Button size="xs" variant="ghost" aria-pressed={filters.compact} onClick={() => update({ compact: !filters.compact })}>
@@ -343,7 +382,8 @@ export function TimelineEventBrowser({
 								['api', 'API'],
 								['ai', 'Lopu'],
 								['action', 'Action'],
-								['system', 'Thingtime']
+								['system', 'Thingtime'],
+								['device', 'This device']
 							]
 						],
 						[
@@ -416,7 +456,7 @@ export function TimelineEventBrowser({
 				</div>
 			</div>
 			<Text fontSize="xs" color="var(--tt-muted)" px={3} py={2}>
-				{filtered.length} of {matches.length} matching changes · {rows.length} loaded{filters.day ? ` · ${historyDayLabel(filters.day)}` : ''}. Search
+				{filtered.length} of {matches.length} matching changes · {cards.length} loaded{filters.day ? ` · ${historyDayLabel(filters.day)}` : ''}. Search
 				and filters apply to this loaded window.{hasOlder ? ' Load older changes to explore further.' : ''}
 			</Text>
 			{ready && !filtered.length ? (
@@ -440,7 +480,7 @@ export function TimelineEventBrowser({
 								data-operation={card.row.event.operation}
 								data-variation={card.row.event.branchId !== 'main'}
 								aria-pressed={selected?.id === card.row.event.id}
-								onClick={() => onSelect(card.row.event)}
+																onClick={() => select(card.row.event)}
 							>
 								<span className="history-rail" aria-hidden="true">
 									<i />
@@ -532,9 +572,9 @@ export function TimelineEventBrowser({
 											}}
 											aria-label={`${card.row.event.label} · ${card.title}${card.name ? ` · Version name: ${card.name}` : ''} · ${historyDayLabel(card.day)} ${time(card.row.event)}`}
 											aria-pressed={selected?.id === card.row.event.id}
-											onClick={() => {
+																						onClick={() => {
 												setPlaying(false);
-												onSelect(card.row.event);
+												select(card.row.event);
 											}}
 										>
 											<span className="history-node" aria-hidden="true" />

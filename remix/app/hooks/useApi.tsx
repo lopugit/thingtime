@@ -1,4 +1,5 @@
 import { hasPostMediaStyling, POST_MEDIA_STYLE_REQUIREMENTS } from '~/schemas/attachmentPresentation';
+import { postThingReferences } from '~/components/Feed/postThingReferences';
 import { POST_FULL_WIDTH_REQUIREMENTS } from '~/components/Feed/postWidth';
 import { DEVICE_DIAGNOSTIC_REQUIREMENTS } from '~/devices/deviceDiagnostics';
 import { DeviceDebugScopeError } from '~/utils/deviceDebugScope';
@@ -77,6 +78,7 @@ import { createApiFailure, readApiResponsePayload, ThingtimeApiError } from './a
 import { buildThingCommentRequestPayload, buildThingCreateRequestPayload } from './thingsRequestPayload';
 import { withExportDeadline } from '~/utils/thingTransfer/exportDeadline';
 import { HOST_REQUEST_MS } from '~/utils/workGuard';
+import { getElectronBridge, selectedDesktopApiOrigin } from '~/utils/electronBridge';
 
 const refreshRootData = () => {
   window.dispatchEvent(new Event('thingtime:root-data-refresh'));
@@ -1130,10 +1132,10 @@ export function useApi() {
 				)
 			},
 			remove: useCallback(
-				async (args: { id: string; targetId?: string }) => {
+				async (args: { id: string; targetId?: string }, options?: ThingRequestOptions) => {
 					const ret = asyncFetcher.submit(
 						{ id: args?.id, ...(args.targetId ? { targetId: args.targetId } : {}) },
-						{ action: '/api/v1/attachments/delete', errorContext: args.targetId ? 'delete an attached file' : 'remove a draft file' }
+						{ action: '/api/v1/attachments/delete', ...options, errorContext: args.targetId ? 'delete an attached file' : 'remove a draft file' }
 					);
 					ret.then(refreshRootData).catch(() => {});
 					return ret;
@@ -1307,6 +1309,12 @@ export function useApi() {
         [asyncFetcher]
       )
     },
+    deleteDevice: useCallback(async (deviceId: string, options: ThingRequestOptions) => {
+      await requireThingtimeCapability('api.devices-disconnect', '1.1.0', options.expectedApiOrigin);
+      return asyncFetcher.submit({ deviceId, deleteDevice: true }, {
+        action: '/api/v1/devices/disconnect', ...options, errorContext: 'delete the device'
+      });
+    }, [asyncFetcher]),
     deviceFolders: {
       inspect: useCallback(async (deviceId?: string, options?: ThingRequestOptions, cursor?: string) => {
         await requireThingtimeCapability('api.devices-folders', '1.0.0', options?.expectedApiOrigin);
@@ -1522,8 +1530,10 @@ export function useApi() {
             await requireThingtimeCapability('api.things-update', EXPANDED_WEBPAGE_AUTHORING_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
           }
           if (hasPostMediaStyling(args?.crystal?.mediaLayout)) await requireActiveThingtimeCapability('api.things-update', POST_MEDIA_STYLE_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
+          if (postThingReferences(args?.crystal?.thing).length) await requireActiveThingtimeCapability('api.things-update', '1.38.0', options?.expectedApiOrigin);
           if (args?.crystal?.width === 'full') await requireActiveThingtimeCapability('api.things-update', POST_FULL_WIDTH_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
           let confirmStorageCloudWrite: (() => Promise<string | null | undefined>) | undefined;
+          let storageApiOrigin = origin;
           if (origin && typeof args?.id === 'string' && !character && !options?.characterId && storageOwner &&
             expectedDataPlane === 'home' && options?.storageMode !== 'cloud' &&
             (!options?.expectedApiOrigin || options.expectedApiOrigin === origin)) {
@@ -1537,9 +1547,21 @@ export function useApi() {
                 if (!(error instanceof replicas.ReplicaLookupUnavailable)) throw error;
               }
             }
-            confirmStorageCloudWrite = () => replicas.checkGenericCloudThingUpdate(storageScope, args.id, guard, () => {
-              rootIdentity.changed(); refreshRootData();
-            }, options?.signal);
+            confirmStorageCloudWrite = async () => {
+              const bridge = getElectronBridge();
+              if (bridge) {
+                if (!bridge.getInfo) throw new Error('The selected API server is unavailable.');
+                const info = await bridge.getInfo();
+                guard();
+                storageApiOrigin = selectedDesktopApiOrigin(origin, info);
+                if (!storageApiOrigin) throw new Error('The selected API server changed.');
+              }
+              return replicas.checkGenericCloudThingUpdate({
+                ...storageScope, apiOrigin: storageApiOrigin ?? origin, rendererOrigin: origin,
+              }, args.id, guard, () => {
+                rootIdentity.changed(); refreshRootData();
+              }, options?.signal);
+            };
           }
           if (sharedContentWrite(args)) await requireSharedContentCapability('api.things-update', options);
           if (usesSourceInputReferences(args?.crystal)) await requireThingtimeCapability('api.things-update', SOURCE_INPUT_REFERENCE_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
@@ -1580,9 +1602,9 @@ export function useApi() {
                 (writeOrigin && writeOrigin !== origin))
               throw new DOMException('Storage scope changed', 'AbortError');
             for (const [feature, minimum] of Object.entries(THING_STORAGE_CLOUD_WRITE_REQUIREMENTS))
-              await requireThingtimeCapability(feature, minimum, origin);
+              await requireThingtimeCapability(feature, minimum, storageApiOrigin ?? origin);
             guard();
-            writeOrigin = origin;
+            writeOrigin = storageApiOrigin ?? origin;
             writeActor = storageOwner;
           }
           options?.signal?.throwIfAborted();
@@ -1685,6 +1707,7 @@ export function useApi() {
       create: useCallback(
         async (args, options?: ThingRequestOptions) => {
           if (hasPostMediaStyling(args?.mediaLayout ?? args?.crystal?.mediaLayout)) await requireActiveThingtimeCapability('api.things', POST_MEDIA_STYLE_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
+          if (postThingReferences(args?.thing ?? args?.crystal?.thing).length) await requireActiveThingtimeCapability('api.things', '1.78.0', options?.expectedApiOrigin);
           if ((args?.width ?? args?.crystal?.width) === 'full') await requireActiveThingtimeCapability('api.things', POST_FULL_WIDTH_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
           const expectedDataPlane = options?.expectedDataPlane === undefined ? planeRef.current : options.expectedDataPlane;
           const expectedActor = options?.expectedActor ?? args?.expectedActor;
@@ -1797,9 +1820,9 @@ export function useApi() {
         [asyncFetcher]
       ),
 			remove: useCallback(
-				async (args) => {
-					await requireThingtimeCapability('api.things', '1.12.0');
-					const ret = asyncFetcher.submit({ id: args?.id, expectedUpdatedAt: args?.expectedUpdatedAt }, { action: '/api/v1/things', method: 'DELETE' });
+				async (args: { id?: string; expectedUpdatedAt?: string }, options?: ThingRequestOptions) => {
+					await requireThingtimeCapability('api.things', '1.12.0', options?.expectedApiOrigin);
+					const ret = asyncFetcher.submit({ id: args?.id, expectedUpdatedAt: args?.expectedUpdatedAt }, { action: '/api/v1/things', method: 'DELETE', ...options });
 					ret.then(refreshRootData).catch(() => {});
 					return ret;
 				},
@@ -2061,9 +2084,9 @@ export function useApi() {
         [asyncFetcher]
       ),
       remove: useCallback(
-        async (args) => {
+        async (args: { id: string }, options?: ThingRequestOptions) => {
           await requireAccountCollectionCapability('api.algorithms-delete');
-          const ret = asyncFetcher.submit({ id: args?.id }, { action: '/api/v1/algorithms/delete' });
+          const ret = asyncFetcher.submit({ id: args?.id }, { action: '/api/v1/algorithms/delete', ...options });
           // deleting the active algorithm clears the server-side pointer —
           // refresh so the feed doesn't keep requesting a dead algorithm
           ret.then(refreshRootData).catch(() => {});
@@ -2174,7 +2197,7 @@ export function useApi() {
         },
         [asyncFetcher]
       ),
-      remove: useCallback(async (args) => asyncFetcher.submit({ id: args?.id }, { action: '/api/v1/themes/delete' }), [asyncFetcher]),
+      remove: useCallback(async (args: { id: string }, options?: ThingRequestOptions) => asyncFetcher.submit({ id: args?.id }, { action: '/api/v1/themes/delete', ...options }), [asyncFetcher]),
       setActive: useCallback(
         async (args) => {
           const ret = asyncFetcher.submit({ themeId: args?.themeId ?? null }, { action: '/api/v1/themes/active' });

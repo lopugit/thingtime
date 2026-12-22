@@ -282,3 +282,11 @@ uses the existing `/share` route and iOS `ShareInbox`/`ShareComposerSession`
 contract. See [macOS sharing](../macos-sharing.md) for the App Group, packaging,
 account/origin boundaries and installed acceptance. Run Electron tests and
 `pnpm --dir electron run test:share-native`.
+
+First-party owner post writes use `syncPostAudience` in `things.ts` inside the
+post transaction. The server marks participating posts with `sharesPostAudience`.
+Eligible same-owner Things follow the union of participating posts. Removing
+the last reference defaults to owner-only. Comments, foreign references and
+app or token writes cannot enrol a post. Private subspaces, pending moderation
+and exclusion-based audiences contribute no grants. Existing posts participate
+on their next owner audience or attachment change.

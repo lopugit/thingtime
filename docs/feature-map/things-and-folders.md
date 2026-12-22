@@ -52,6 +52,13 @@ uses the shared AppleFileSync managed-copy adapter. Preferences never authorize
 cloud deletion or imply a completed transfer. See [Thing storage](../thing-storage.md)
 and the Thing storage and device copies checklist in `TESTING.md`.
 
+Device Things saved from a Mac (`device:<store>:<hash>` ids) are ordinary
+`folder` and `data` Things. Only `api/utils/devices/deviceThings.ts` may create
+them (`CreateThingHooks.deviceStore`); `sanitizeShareId` reserves `device:` for
+everyone else. Their writes pass `recordsOwnHistory`, because the uploaded
+device events are their history. Keep on this device is the same storage policy
+switch as on any Thing.
+
 ## Idempotent Action creation
 
 A server Action can require an exact invoker-owned folder on a `things.get`
@@ -270,9 +277,10 @@ ignore the marker when enforcing content-kind exclusivity. Coverage lives in
 | Pure helpers/types (`ThingsThing`, `isFolder`, sort/group options, cache keys) | `app/components/Things/thingsCore.ts`, `thingsLocation.ts` |
 | Dialogs (new folder, rename, move, share, delete, preview) | `app/components/Things/ThingsDialogs.tsx` |
 | Export/import dialogs | `ThingExportDialog.tsx`, `ThingImportDialog.tsx` |
+| Paste, upload and add card (19 December 2026) | `ThingAddContentDialog.tsx` (paste target, file/folder pickers, upload-to-folder, pasted-text dialogs), `thingAddContent.ts` (classification helpers, tested in `thingAddContent.test.ts`) |
 | Universal Thing page `/thing/:id` | `app/routes/thing.tsx`; in Builder Thingtime `Shell/ShellPageHost.tsx` draws `schemas/thingtimeApp/thingPageComponent.ts` around the same native parts (see the UI shell map, **Builder Thing page**) |
 | Builder Things library | In Builder Thingtime the main `/things` library view draws `schemas/thingtimeApp/thingsPageComponent.ts` around the same native parts through `Shell/ShellPageHost.tsx` (`page="things"`); device views, the Builder library and the location picker stay native (see the UI shell map, **Builder Things page**) |
-| Device page `/things?device=<id>&deviceView=page` | Device cards and rows link to the dedicated page. `ThingsPage.tsx` shares `DeviceDetailsDrawer.tsx` and the top dashboard with the explicit Quick view (`deviceView=quick`); the device menu also links to sync and saved files. |
+| Device page `/things?device=<id>&deviceView=page` | Device cards and rows link to the dedicated page. `ThingsPage.tsx` shares `DeviceDetailsDrawer.tsx` and the top dashboard with the explicit Quick view (`deviceView=quick`); the device menu links to sync and saved files and offers confirmed Delete through `api.devices-disconnect` 1.1.0. The device list refreshes after the owner’s device record is deleted and its credentials revoked. |
 
 Shared item activation is defined in `browseInteraction.ts`: ordinary clicks
 open once; Cmd/Ctrl/Shift clicks select, and title links retain native
@@ -283,6 +291,18 @@ primary link to preserve independent keyboard and pointer actions.
 `FolderTree.tsx` reuses those controls only when browsing handlers are supplied;
 Move dialog pickers remain independent. Its folder button expands children in
 place, while modifier clicks select and context controls preserve location.
+
+Adding content (19 December 2026): **New → Attachments, files and folders**
+and the background menu's **Attachments, files and folders…** open the file
+picker (on iOS: Photo Library, Take Photo, Choose Files). The toolbar **Paste**
+opens a paste dialog; a long press on empty browse space (touch/pen, 500 ms)
+opens the background menu, which leads with **Paste**. Pasted, picked or
+dropped JSON/ZIP files that read as Thingtime transfers open the import
+dialog; any other files upload through `useAttachmentUploads` (purpose
+`file`) and commit with `files.commit`, recreating picked sub-folders as
+folder Things. Text that is not a transfer offers to save as a private data
+Thing with an explicit render component. The first grid/list tile is the add
+card: the nav logo squares in `--tt-accent`, opening the same New menu.
 
 Adding an item action: extend `ThingsItemAction` in `ThingsViews.tsx`, add the
 action to `buildThingsItemMenu`, handle it in both `onItemAction` and

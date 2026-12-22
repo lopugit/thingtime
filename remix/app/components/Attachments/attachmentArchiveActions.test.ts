@@ -38,8 +38,14 @@ test('the Files menu section offers download + share for archivable Things and h
 	const folder = buildArchiveMenuSection({ fileCount: null, noun: 'folder' });
 	assert.equal(folder!.actions[0].label, 'Download all files');
 	assert.match(folder!.actions[0].hint || '', /this folder/);
+	// one stored file downloads (and shares) as the file itself, never a ZIP
 	const media = buildArchiveMenuSection({ fileCount: 1, noun: 'media' });
-	assert.equal(media!.actions[0].label, 'Download as ZIP');
+	assert.equal(media!.actions[0].label, 'Download file');
+	assert.equal(media!.actions[0].lucide, 'download');
+	const onePost = buildArchiveMenuSection({ fileCount: 1, noun: 'post' });
+	assert.equal(onePost!.actions[0].label, 'Download file');
+	assert.doesNotMatch(onePost!.actions[0].hint || '', /ZIP/);
+	assert.match(onePost!.actions[1].hint || '', /downloads the file/);
 	assert.equal(buildArchiveMenuSection({ fileCount: 0, noun: 'post' }), null);
 	assert.equal(buildArchiveMenuSection({ fileCount: 5, noun: 'post', bulk: true }), null);
 });

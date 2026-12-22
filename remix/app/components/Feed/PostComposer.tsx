@@ -1201,7 +1201,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
       {thingOn && (
         <Flex flexDirection="column" rowGap={2}>
           <Eyebrow>Things 📦</Eyebrow>
-          <PostThingPicker value={pickedThings} onChange={setPickedThings} />
+          <PostThingPicker isComment={isComment} value={pickedThings} onChange={setPickedThings} />
 
           {/* tappable preview — the real editing happens in the bottom-sheet
           modal (nested comment composers can't host a full editor inline, and

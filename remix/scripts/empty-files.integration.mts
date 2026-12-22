@@ -145,8 +145,30 @@ const anonymousFence = new Request(base + '/api/v1/files', { method: 'POST', hea
 assert.equal((await files.action({ request: anonymousFence })).status, 401);
 const crossOriginFence = new Request(base + '/api/v1/files', { method: 'POST', headers: { Origin: 'https://unrelated.invalid', Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify(terminal) });
 assert.equal((await files.action({ request: crossOriginFence })).status, 403);
+const bulk = await import('../app/routes/api/v1/things/bulk/_bulk');
+const guest = async (handler: any, path: string) => handler({ request: new Request(base + '/api/v1/' + path) });
+for (const audience of ['tt:hidden', 'tt:all', 'tt:user']) {
+    const result = (await call(bulk.action, '/api/v1/things/bulk', { op: 'share', ids: [commit.id], acl: [audience] })).data;
+    assert.equal(result.succeeded, 1, result.results[0]?.error);
+    const saved = (await call(things.loader, '/api/v1/things?id=' + commit.id)).data.thing;
+    assert.ok(saved.acl.includes(audience));
+    if (audience === 'tt:hidden') assert.ok(saved.linkKey);
+    const visible = audience !== 'tt:user';
+    for (const id of [commit.id, first.id]) {
+        assert.equal((await guest(things.loader, 'things?id=' + id)).status, visible ? 200 : 404);
+    }
+    const download = await guest(content.loader, 'attachments/content?id=' + first.id);
+    assert.equal(download.status, visible ? 302 : 404);
+    assert.equal((await guest(content.loader, 'attachments/content?id=' + second.id)).status, 404);
+}
+await call(bulk.action, '/api/v1/things/bulk', { op: 'share', ids: [commit.id], acl: ['tt:all'] });
+assert.equal((await guest(content.loader, 'attachments/content?id=' + first.id)).status, 302);
+await call(files.action, '/api/v1/files', { ...commit, operationId: randomUUID(), expectedRevision: restored.revision,
+    attachmentId: second.id, contentVersion: secondFingerprint.version });
+assert.equal((await guest(things.loader, 'things?id=' + commit.id)).status, 404);
+assert.equal((await guest(content.loader, 'attachments/content?id=' + second.id)).status, 404);
 console.log(JSON.stringify({ cloudInventoryPagesProof: true, emptyFileProof: true,
-    checks: ['real-session-upload-permission', 'Mongo-zero-reservation-finalization', 'same-request-one-object', 'stored-zero-byte-download',
+    checks: ['file-audience-read-revoke-replace', 'real-session-upload-permission', 'Mongo-zero-reservation-finalization', 'same-request-one-object', 'stored-zero-byte-download',
         'verified-zero-fingerprint', 'file-commit-replay', 'empty-path-observation', 'conditional-empty-restore', 'immutable-receipt',
         'terminal-fence-late-POST-race', 'terminal-fence-overlapping-transactions', 'terminal-replay', 'complete-first-replay', 'anonymous-refusal', 'cross-origin-refusal'],
     boundary: 'Production Request handlers, Mongo replica and durable local object adapter; not live S3 or installed-device acceptance' }));
