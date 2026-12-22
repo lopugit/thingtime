@@ -16104,11 +16104,27 @@ separate from deterministic discovery/lease tests.
       re-renders only that card's preview: 5 characters with 20 cards on
       the page give 10 preview renders in Builder mode, the same as native
       (200 before the card parts were memoized).
-- [ ] Builder Components card rows, not yet checked: Settings → Appearance
-      → **Customise Components page in Builder** with the new card blocks
-      (expand, edit one card field, save, reload); actually saving a version
-      from the Builder card; a temporary account's author detail; the
-      desktop app (keeps the native page).
+- [x] 2026-12-22: Builder Components card rows in the real Builder:
+      Settings → Appearance → **Customise Components page in Builder** on a
+      fresh test account. After Expand, each card part is its own block. The
+      card title block was given `color: rgb(255, 0, 128)`, and the tag chip
+      block was then selected on its own (its own text, an empty CSS box).
+      Save sent PATCH 200. After a fresh load of the Builder, the title block
+      still had the CSS. The live `/components` page in Builder mode drew the
+      pink title on all 40 loaded cards. On that customised page, the design
+      switch, reactions, "+ react", Args re-render, Schema, the interface
+      switch, Add to library and Save version open/close all still work.
+      **Reset to default** then restored the page. Customise installs the
+      Thingtime app suite, whose own component Things are newest and push
+      the seeded families to page 2 in both interfaces.
+- [x] 2026-12-22: Builder Components card, **Save version** submitted from
+      the Builder card: POST 200, the panel closes, the toast shows and the
+      count goes up by one at once. Reading back the exact id gives the name,
+      `componentKey`, `forkOf` and audience. After a reload, the Builder and
+      native cards show the same count, and **Mine** lists the version in
+      both interfaces.
+- [ ] Builder Components card rows, not yet checked: a temporary account's
+      author detail; the desktop app (keeps the native page).
 - [x] 2026-12-19: Builder Lopu page (`/lopu`). Local isolated stack, one
       signed-in test identity (not verified for Lopu, so the chat shows the
       invite-only state; no prompt was sent) and signed out. Builder interface

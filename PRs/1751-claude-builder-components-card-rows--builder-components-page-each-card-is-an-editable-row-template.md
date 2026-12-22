@@ -114,11 +114,39 @@ Components sentinel check), merged in before this work.
   `CardPreview`, `CardEditor`, `CardReactPicker` and `CardSavePanel` are now
   `React.memo`; Builder mode then does 10, the same as native. The Builder
   behaviour run above passed 11/11 again with the fix.
+- **Customise in the real Builder (22 Dec, after the memo fix).** Settings →
+  Appearance → Customise Components page in Builder, on a fresh test account.
+  - After Expand, each card part is its own block: the title link, the
+    badges, the byline, the description, the designs and reaction rows, the
+    tag chip and the actions.
+  - The card title block (`a · {item.title}`) got the CSS
+    `color: rgb(255, 0, 128)`. The tag chip (`p · {item.tag}`) was then
+    selected on its own: its inspector showed its own text and an empty CSS
+    box.
+  - Save sent `PATCH /api/v1/things` 200. After a fresh load of the Builder
+    the title block still had the CSS.
+  - The live `/components` page in Builder mode drew the pink title on all
+    40 loaded cards.
+  - The behaviour run on the customised page passed 11 of 12. The twelfth,
+    the links check, failed only because that card was the viewer's own: its
+    title went to its `/builder?thing=` href and the Builder then added its
+    own view parameters to the URL.
+  - Reset to default then restored the page: titles are back to the theme
+    colour and the saved page holds no edit.
+  - Note: Customise installs the Thingtime app suite, which adds about 27
+    of the account's own component Things. They are newest, so the seeded
+    families move to page 2 in both interfaces.
+- **Save version from a Builder card: 6 of 6 pass.** On the "Parity toggle"
+  card in Builder mode, Save version was opened, named and submitted.
+  - `POST /api/v1/things` returned 200, the panel closed, the saved toast
+    showed and the card count went up by one at once.
+  - Reading back the exact id returned the name, `componentKey`
+    `parity-toggle-antd`, `forkOf` and `acl ["tt:user"]`.
+  - After a reload, the Builder and native cards showed the same new count,
+    and Mine listed the version in both interfaces.
+  - The test versions were deleted afterwards through the API.
 
 ## Not checked
 
-- Settings → Appearance → **Customise Components page in Builder** with the
-  new card blocks (expand, edit one card field, save, reload).
-- Actually saving a version from the Builder card.
 - A temporary account's author detail.
 - The desktop app (keeps the native page).
