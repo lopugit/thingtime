@@ -354,6 +354,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   (`ttTemplates`/`ttUse`/`ttSlot`) are deprecated in the docs, schema 1.12.0,
   Lopu and `AI_ALL.md`. Code: `remix/app/components/Builder/componentElements.ts`,
   `ComponentElementChrome.tsx`. — **Claude (AI)**
+- 2026-12-18: **A saved app layout missing a region is repaired, not
+  replaced.** When a viewer's `thingtime-app` copy lacks a region (a newer
+  build added one), `acceptAppLayout` puts that region next to its built-in
+  neighbours and keeps the viewer's order of everything else, instead of
+  drawing the whole built-in layout. Only a repeated or unknown region, a
+  block holding a region's id, or a throw still falls back. The Builder opens
+  the copy with the same regions in place and lists them ("Added since your
+  copy was made: …"); Save keeps them, nothing is written on open. The
+  "newer built-in version" note and Reset are unchanged. **Claude (AI)**
 - 2026-12-18: **A fresh deep-link load stays on its section.** Opening a link
   such as `/settings#lopu-credits` in a tab that had shown another page
   scrolled to the section and then jumped back to the top a second later,
