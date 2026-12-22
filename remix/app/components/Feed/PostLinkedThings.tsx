@@ -32,7 +32,7 @@ export function PostLinkedThings({ value, linkedThings, compact, poll, subjectId
       return <Box key={`${reference.id}:${reference.mode}`} data-tt-thing-frame={bare ? 'bare' : undefined} position={bare ? 'relative' : undefined} background={bare ? undefined : 'var(--tt-surface-alt, #f5f5f7)'} borderRadius={bare ? undefined : 'var(--tt-radius-sm, 8px)'} p={bare ? 0 : 3} minW={0} overflow="hidden">
         {thing ? <>
           <Flex gap={2} mb={bare ? 0 : 2} px={bare ? 4 : undefined} py={bare ? 2 : undefined} align="center" sx={bare ? BARE_TITLE_ROW_SX : undefined}><Text as={Link} to={thingOpenHref(thing, 'feed', user?.id)} fontWeight={600} fontSize="sm" overflowWrap="anywhere">{thingDisplayName(thing)}</Text><Text ml="auto" flexShrink={0} fontSize="xs" color="var(--tt-text, #5a5a66)">{reference.mode === 'data' ? 'Data' : 'Interactive'}</Text><PersistedThingMenu id={thing.id} initialThing={thing} label={`${thingDisplayName(thing)} actions`} /></Flex>
-          {reference.mode === 'data' ? <ThingView subjectId={thing.id} thing={thing.crystal} initialMode="data" compact={compact} /> : <PostInteractiveThing thing={thing} compact={compact} />}
+          {reference.mode === 'data' ? <ThingView subjectId={thing.id} thing={thing.crystal} initialMode="data" compact={compact} bare={bare} /> : <PostInteractiveThing thing={thing} compact={compact} bare={bare} />}
         </> : <Text p={bare ? 3 : undefined} fontSize="sm" color="var(--tt-text, #5a5a66)">This attached Thing is unavailable or private.</Text>}
       </Box>;
     })}
