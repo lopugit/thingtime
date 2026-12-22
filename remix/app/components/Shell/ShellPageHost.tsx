@@ -1,7 +1,8 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { partClickControl } from './shellPartClicks';
-import { PointerMenu, type PointerMenuItem, type PointerMenuState } from './PointerMenu';
+import { useBlockMenu } from './BlockMenu';
+import type { BlockMenuSpec } from './blockMenuCore';
 import { Box } from '@chakra-ui/react';
 
 import { PageActionSurface } from '../Builder/PageActionSurface';
@@ -33,8 +34,10 @@ import { SETTINGS_TABS, type SettingsTab } from '../Settings/settingsTabs';
 // page's context, so a previewed Component's controls never run with this
 // page's trust, and their clicks never reach its command handler.
 //
-// A block marked `data-user-shell-menu="<name>"` opens that page's native menu
-// on right-click, for the block's `data-user-shell-key` (a channel's Rename).
+// A block marked `data-user-shell-menu="<name>"` opens that page's menu of that
+// name for the block's `data-user-shell-key` (a channel's Rename): on
+// right-click, a touch long-press, the context-menu key or Shift+F10
+// (`BlockMenu.tsx`).
 
 type PageRow = {
 	className: string;
@@ -77,14 +80,16 @@ export type ShellPageHostProps = {
 	keyedParts?: Partial<Record<string, (key: string) => React.ReactNode>>;
 	// Each handler validates its own input; unknown commands go to the app shell.
 	handlers: ShellCommandHandlers;
-	// Right-click menus by name: the items for a key, or none for the browser's own menu.
-	menus?: Partial<Record<string, (key: string) => ShellPageMenu | null>>;
+	// Block menus by name: the menu for a key, or none for the browser's own menu.
+	menus?: Partial<Record<string, (key: string) => BlockMenuSpec | null>>;
 };
 
-export type ShellPageMenu = { items: PointerMenuItem[]; onSelect: (id: string) => void };
-
 // The execution fieldset sizes to its content by default; let long content wrap.
-const HOST_SX = { '& fieldset[data-tt-execution-held]': { minWidth: 0, margin: 0, padding: 0, border: 0 } };
+// A long-press on a block with a menu opens the menu, not the phone's callout.
+const HOST_SX = {
+	'& fieldset[data-tt-execution-held]': { minWidth: 0, margin: 0, padding: 0, border: 0 },
+	'& [data-user-shell-menu]': { WebkitTouchCallout: 'none' }
+};
 
 // A keyed slot's anchor id: its name and key.
 const KEY_SEPARATOR = '\u0000';
@@ -151,14 +156,10 @@ export default function ShellPageHost({ page, scope, parts, keyedParts, handlers
 	const latestRef = React.useRef({ handlers, outerRun, lopu, menus });
 	latestRef.current = { handlers, outerRun, lopu, menus };
 
-	const [menu, setMenu] = React.useState<PointerMenuState | null>(null);
-	const openMenu = React.useCallback((event: React.MouseEvent) => {
-		const block = event.target instanceof Element ? event.target.closest(`[${SHELL_MENU_ATTRIBUTE}]`) : null;
-		const found = block ? latestRef.current.menus?.[block.getAttribute(SHELL_MENU_ATTRIBUTE) || '']?.(block.getAttribute(SHELL_KEY_ATTRIBUTE) || '') : null;
-		if (!found?.items.length) return;
-		event.preventDefault();
-		setMenu({ x: event.clientX, y: event.clientY, ...found });
-	}, []);
+	const blockMenu = useBlockMenu((target) => {
+		const block = target.closest(`[${SHELL_MENU_ATTRIBUTE}]`);
+		return block ? latestRef.current.menus?.[block.getAttribute(SHELL_MENU_ATTRIBUTE) || '']?.(block.getAttribute(SHELL_KEY_ATTRIBUTE) || '') ?? null : null;
+	});
 
 	// The Builder canvas can show this page's data in place of its example.
 	const viewerId = useCurrentUser()?.id;
@@ -178,7 +179,7 @@ export default function ShellPageHost({ page, scope, parts, keyedParts, handlers
 
 	return (
 		<>
-			<Box className={className} data-shell-page={pageDocument.pageId || undefined} width="100%" minW={0} sx={HOST_SX} onContextMenu={openMenu}>
+			<Box className={className} data-shell-page={pageDocument.pageId || undefined} width="100%" minW={0} sx={HOST_SX} {...blockMenu.triggerProps}>
 				{/* The code-defined page and the viewer's own saved page are trusted like the navbar. */}
 				<ShellTrustContext.Provider value={true}>
 					<ShellCommandContext.Provider value={run}>
@@ -200,7 +201,7 @@ export default function ShellPageHost({ page, scope, parts, keyedParts, handlers
 					return anchor && part !== null && part !== undefined && part !== false ? <React.Fragment key={id}>{createPortal(part, anchor)}</React.Fragment> : null;
 				})}
 			</span>
-			<PointerMenu menu={menu} onClose={() => setMenu(null)} />
+			{blockMenu.menu}
 		</>
 	);
 }
