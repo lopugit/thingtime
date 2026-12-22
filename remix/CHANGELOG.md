@@ -12,6 +12,19 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-23: **You choose how your post looks on other people's
+  timelines.** The post composer has an **Appearance** row, and your own
+  posts have ⋯ → **Appearance…**. Pick any saved Component as the post's
+  design, fill in its arguments and watch the preview. The avatar, menu,
+  text, attachments and action row stay the real ones, placed where the
+  design puts them. **Full width** spans the page and **Borderless attached
+  Things** draws an attached Thing with no frame or padding. A designed or
+  full-width post is never wider or taller than the window; it scrolls
+  inside. Viewers can turn designs off in Settings → Things → Post designs.
+  Posts without a design are unchanged. New post fields `renderArgs` and
+  `thingFrame`; `api.things` 1.81.0, `api.things-update` 1.41.0. See
+  [PRs/1763-claude-post-design-switcher--post-designs-draw-a-post-through-a-saved-component.md](../PRs/1763-claude-post-design-switcher--post-designs-draw-a-post-through-a-saved-component.md).
+  **Claude (AI)**
 - 2026-12-22: **Agents that can only open links can now upload files.**
   `/api/v1/files/upload-get?payload={"token":…,"requestId":…,"filename":…,"text":…}`
   saves a private file to My Things. Use `data` for base64 bytes, and `part` and

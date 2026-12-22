@@ -159,11 +159,49 @@ viewer's current choice. Run `test:feed`, the profile tests in
 `test:attachments`, `test:api-capabilities` and
 `scripts/post-viewers-acceptance.mjs`; see "Post views" in `TESTING.md`.
 
+## Post designs
+
+A post's author can have it drawn through a saved Component. The native
+`PostCard` stays the host, so menus, reactions, comments, attachments and
+their authorization are the same code as the standard card.
+
+| Concern | Path |
+| --- | --- |
+| Contract: part names, size cap, scope, capability minimums | `app/components/Feed/postDesign.ts` |
+| Drawing a design and placing native parts in its anchors | `app/components/Feed/PostDesignHost.tsx` (`usePostDesign`, `PostDesignPreview`) |
+| Picker, argument fields, preview, the Appearance dialog | `app/components/Feed/PostDesignPicker.tsx`, `postDesignChoices.ts` |
+| Composer row and post menu item | `PostComposer.tsx` (Appearance), `PostThingMenu.tsx` (**Appearance…**) |
+| Bare frame for attached Things | `PostLinkedThings.tsx` (`frame`), `PostInteractiveThing.tsx`, `Thingtime/ThingView.tsx` (`bare`) |
+| Viewer preference | `postWidth.ts` (`usePostDesigns`, `writePostDesigns`), `Settings/PostDesignSettings.tsx` |
+| Stored fields and validation | `app/schemas/registry.ts` (`renderArgs`, post `thingFrame`), projection in `api/utils/things/things.ts` |
+
+Rules:
+
+- A design is a Component Thing. Nothing about a design lives in source;
+  the picker lists the viewer's saved Components.
+- The design is display-only. It places native parts with
+  `data-user-post-part="<name>"` (`header`, `avatar`, `menu`, `title`, `text`,
+  `media`, `things`, `tags`, `body`, `actions`). When it places no `menu` or
+  no `actions`, the host adds them above and below.
+- Argument values are `renderArgs` on the post: Component defaults, then
+  the Component's saved arguments, then `renderArgs`. The post itself is
+  the `post` scope.
+- A designed post and each full-width stage stop at `100vw` by `100dvh` and
+  scroll inside (`POST_LIMIT_SX`).
+- Designs draw on feeds, profiles and `/post/:id`. Comments, shared
+  originals, media-viewer cards and posts being edited use the standard card.
+- A missing or unreadable design falls back to the standard card with one
+  muted note. It never picks another renderer.
+- `api.things` 1.81.0 and `api.things-update` 1.41.0 carry the fields; the
+  client checks them before saving (`POST_DESIGN_REQUIREMENTS`).
+
 ## Tests
 
 - `npm --prefix remix run test:feed` (card change contracts, hidden-link
   contract, reactions, algorithms), `test:things`, `test:editorjs`,
   `test:hooks` (payload shaping).
+- Post designs: `test:feed` (`postDesign.test.ts`, `postDesignChoices.test.ts`)
+  and `test:schemas` (`postDesign.test.ts`); `TESTING.md` "Post designs".
 - `TESTING.md`: "Post interactions & inherit chains", "Post views", poll and
   up/down sections, "Post and comment attachments", "@Mentions".
 - Mentions: `test:inline-tokens` (grammar, field eligibility, insertion,

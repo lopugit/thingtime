@@ -5517,6 +5517,44 @@ email whose link points at the attacker.
   another person's post show no width item in the ⋯ menu.
 - [ ] Editing the post's text in the composer keeps its width.
 
+## Post designs (`remix/app/components/Feed/postDesign.ts`, `PostDesignHost.tsx`, `PostDesignPicker.tsx`)
+
+Needs at least one saved Component whose render tree has
+`data-user-post-part` anchors and reads `{post.*}`.
+
+- [ ] Composer → **Appearance** starts collapsed and says **Standard**. Open
+  it: the list shows Standard, then your saved Components. Pick one: its
+  arguments appear as fields, and the preview shows the typed text and
+  redraws when an argument changes.
+- [ ] Post it with **Keep a copy in this post** ticked. The feed, the
+  profile and `/post/<id>` draw the design, with the native avatar, ⋯ menu,
+  text, attachments and action row inside it. `GET /api/v1/things?id=` shows
+  an embedded `crystal.renderComponent` and the chosen `renderArgs`.
+- [ ] Post again with **Keep a copy** unticked: `renderComponent` is
+  `{ id }`. Edit the Component in Builder and reload the feed: the post
+  follows the edit. A viewer who cannot read the Component sees the standard
+  card and one muted note.
+- [ ] A design with no `menu` or `actions` anchor still shows the ⋯ menu
+  above and the action row below.
+- [ ] On your own post, ⋯ → **Appearance…** opens with the saved choices.
+  Change the design or an argument and Save: the card redraws at once and
+  after a reload. Choose Standard and Save: the card is the standard card
+  and `renderComponent`, `renderArgs` are null.
+- [ ] Tick **Borderless attached Things**: an attached Thing has no
+  surface, radius or padding, in data and interactive modes, and its title
+  row shows only on keyboard focus or while its menu is open.
+- [ ] Tick **Full width** on a designed post with a long attached Thing:
+  the box is never wider than the window or taller than it (`100dvh`); it
+  scrolls inside. Check at 1440px and 360px; the page never scrolls sideways.
+- [ ] Settings → Things → **Post designs** → turn off **Show custom post
+  designs**: every post is the standard card without a reload; turn it on.
+- [ ] A comment, a shared original inside a share, a media-viewer card and
+  a post open in the composer always use the standard card.
+- [ ] A post with no design is unchanged: same markup, spacing and menu.
+- [ ] `POST /api/v1/things` with `renderArgs: []`, or an argument name with
+  a space, answers 400; `thingFrame: 'wide'` answers 400; `renderArgs: {}`
+  stores null.
+
 ## Importing a Builder app (`remix/app/api/utils/things/importTransfer.ts`)
 
 - [ ] Export a Builder app with an entry page, then Builder → **Import…** the
