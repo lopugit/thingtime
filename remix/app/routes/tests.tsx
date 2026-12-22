@@ -32,6 +32,8 @@ type RunOptions = {
   allowMutating?: boolean;
 };
 
+type EmailTestConfig = ApiTestContext['email'];
+
 const EMPTY_BODY_LABEL = 'No request body.';
 
 const MONO_FONT = 'var(--tt-font-mono, ui-monospace, Menlo, monospace)';
@@ -104,6 +106,23 @@ const statusColor = (status?: string) => {
   return 'var(--tt-muted, #9a9aa6)';
 };
 
+const visibleCheckboxSx = {
+  '& .chakra-checkbox__control': {
+    background: '#ffffff !important',
+    border: '2px solid #3F3F46 !important',
+    boxShadow: '0 0 0 1px #ffffff !important',
+    color: '#ffffff !important'
+  },
+  '& .chakra-checkbox__control[data-checked]': {
+    background: '#3182CE !important',
+    borderColor: '#3182CE !important',
+    boxShadow: 'none !important'
+  },
+  '& .chakra-checkbox__control[data-focus-visible]': {
+    boxShadow: '0 0 0 3px rgba(49, 130, 206, 0.35)'
+  }
+};
+
 const testMatches = (test: ApiTestDefinition, group: string, query: string, includeMutating: boolean) => {
   if (!includeMutating && test.mutates) return false;
   if (group !== 'all' && test.group !== group) return false;
@@ -116,8 +135,6 @@ const testMatches = (test: ApiTestDefinition, group: string, query: string, incl
     .toLowerCase()
     .includes(needle);
 };
-
-type EmailTestConfig = ApiTestContext['email'];
 
 const createApiTestContext = (email?: EmailTestConfig): ApiTestContext => ({
   origin: typeof window === 'undefined' ? '' : window.location.origin,
@@ -153,8 +170,6 @@ export default function TestsPage() {
   const [expandedPayloadIds, setExpandedPayloadIds] = React.useState<Set<string>>(new Set());
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(new Set());
 
-  // email test context — sanitized provider/sandbox/test-recipient config the
-  // email-group tests use for recipients and SES sandbox throttling
   React.useEffect(() => {
     let active = true;
 
@@ -174,24 +189,17 @@ export default function TestsPage() {
     };
   }, []);
 
-  // Once the email config lands, refresh the generated payloads that reference
-  // it. Depend on emailConfig ALONE — depending on editedPayloadIds would
-  // re-run this on every keystroke and re-randomize every unedited payload
-  // (uniqueSuffix/Math.random churn); read the edited set inside the functional
-  // update instead so an edited payload is never clobbered.
-  const editedPayloadIdsRef = React.useRef(editedPayloadIds);
-  editedPayloadIdsRef.current = editedPayloadIds;
   React.useEffect(() => {
     if (!emailConfig) return;
     const nextPayloadTexts = createPayloadTexts(emailConfig);
     setPayloadTexts((current) => {
       const next = { ...current };
       for (const [testId, text] of Object.entries(nextPayloadTexts)) {
-        if (!editedPayloadIdsRef.current.has(testId)) next[testId] = text;
+        if (!editedPayloadIds.has(testId)) next[testId] = text;
       }
       return next;
     });
-  }, [emailConfig]);
+  }, [editedPayloadIds, emailConfig]);
 
   const visibleTests = React.useMemo(
     () => apiTests.filter((test) => testMatches(test, group, query, includeMutating)),
@@ -223,18 +231,15 @@ export default function TestsPage() {
     });
   }, []);
 
-  const resetPayload = React.useCallback(
-    (test: ApiTestDefinition) => {
-      const text = formatRequestPayload(resolveApiTestBody(test, createApiTestContext(emailConfig)));
-      setPayloadTexts((current) => ({ ...current, [test.id]: text }));
-      setEditedPayloadIds((current) => {
-        const next = new Set(current);
-        next.delete(test.id);
-        return next;
-      });
-    },
-    [emailConfig]
-  );
+  const resetPayload = React.useCallback((test: ApiTestDefinition) => {
+    const text = formatRequestPayload(resolveApiTestBody(test, createApiTestContext(emailConfig)));
+    setPayloadTexts((current) => ({ ...current, [test.id]: text }));
+    setEditedPayloadIds((current) => {
+      const next = new Set(current);
+      next.delete(test.id);
+      return next;
+    });
+  }, [emailConfig]);
 
   const updatePayloadText = React.useCallback((testId: string, value: string) => {
     setPayloadTexts((current) => ({ ...current, [testId]: value }));
@@ -307,13 +312,32 @@ export default function TestsPage() {
   }, [runTests]);
 
   return (
-    <PageShell width={1180}>
-      <PageHeader
-        eyebrow="Thingtime · API suite"
-        title="API tests ✅"
-        variant="ink"
-        subtitle="Run all safe API checks, selected tests, a filtered subset, a route group, or one test at a time."
-        after={
+    <Box width="100%" px={{ base: 4, md: 8 }} pt={{ base: 20, md: 10 }} pb={{ base: 6, md: 10 }}>
+      <Stack spacing={6} width="100%" maxW={PAGE_MAX_WIDTH} mx="auto">
+        <Flex
+          direction={{ base: 'column', md: 'row' }}
+          justify="space-between"
+          align={{ base: 'flex-start', md: 'flex-end' }}
+          gap={4}
+        >
+          <Box>
+            <Heading size="lg" letterSpacing="0">API tests</Heading>
+            <Text mt={2} color="gray.600" fontSize="sm">
+              Run all safe API checks, selected tests, a filtered subset, a route group, or one test at a time.
+            </Text>
+            {emailConfig ? (
+              <Flex mt={3} gap={2} wrap="wrap">
+                <Badge colorScheme={emailConfig.provider === 'ses' ? 'green' : 'gray'}>
+                  email: {emailConfig.provider}
+                </Badge>
+                {emailConfig.sesSandbox ? (
+                  <Badge colorScheme="orange">SES sandbox throttle: {emailConfig.sandboxSendDelayMs || 1000}ms</Badge>
+                ) : null}
+                <Badge colorScheme="gray">test recipient: {emailConfig.testRecipient}</Badge>
+              </Flex>
+            ) : null}
+          </Box>
+
           <Flex gap={2} wrap="wrap">
             <Button leftIcon={<Play size={16} />} onClick={() => runTests(visibleTests)} isDisabled={!visibleTests.length}>
               Run visible
@@ -372,7 +396,11 @@ export default function TestsPage() {
             />
           </Box>
           <Flex align="end">
-            <Checkbox isChecked={includeMutating} onChange={(event) => setIncludeMutating(event.target.checked)}>
+            <Checkbox
+              isChecked={includeMutating}
+              onChange={(event) => setIncludeMutating(event.target.checked)}
+              sx={visibleCheckboxSx}
+            >
               Include mutating tests
             </Checkbox>
           </Flex>
@@ -420,6 +448,8 @@ export default function TestsPage() {
                       onChange={(event) => toggleSelected(test.id, event.target.checked)}
                       aria-label={`Select ${test.name}`}
                       pt="2px"
+                      size="lg"
+                      sx={visibleCheckboxSx}
                     />
                     <Box color={statusColor(result?.status)} pt="2px">
                       <Icon size={18} />

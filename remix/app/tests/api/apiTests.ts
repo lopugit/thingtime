@@ -1,29 +1,38 @@
-import { expectJson, expectNdjson, expectRedirectedTo, expectStatus, type ApiTestContext, type ApiTestDefinition } from './apiTestRunner';
-import { apiEndpointDocs } from '~/docs/apiDocs';
-import { watchPairingTests } from './watchPairingTests';
-import { watchQuickApprovalTests } from './watchQuickApprovalTests';
-import { nitroHealthResponseIsConsistent } from './healthResponse';
+import {
+  expectJson,
+  expectNdjson,
+  expectRedirectedTo,
+  expectStatus,
+  type ApiTestContext,
+  type ApiTestDefinition
+} from './apiTestRunner';
 
-// crypto-sourced randomness: these suffixes end up in registered usernames /
-// email aliases, and Web Crypto is available everywhere this runs (browser
-// tests page + Node ≥ 18), so there's no reason to trip CodeQL over
-// Math.random here
-const uniqueSuffix = () => `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+const uniqueSuffix = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+const DEFAULT_EMAIL_TEST_RECIPIENT = 'support@thingtime.com';
 
-// Documentation-only IPv6 range (RFC 3849), randomized per runner load so the
-// inherited auth.register IP bucket cannot mask the body-cap assertion on
-// repeated local/CI runs.
-const uniqueTestIp = () => {
-  const hex = crypto.randomUUID().replace(/-/g, '');
-  return `2001:db8:${hex.slice(0, 4)}:${hex.slice(4, 8)}:${hex.slice(8, 12)}:${hex.slice(12, 16)}:${hex.slice(16, 20)}:${hex.slice(20, 24)}`;
+const plusAlias = (email: string, label: string) => {
+  const fallback = DEFAULT_EMAIL_TEST_RECIPIENT;
+  const [local, domain] = (email || fallback).trim().toLowerCase().split('@');
+  const safeLabel = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'test';
+  if (!local || !domain) return fallback;
+
+  return `${local}+${safeLabel}-${uniqueSuffix()}@${domain}`;
 };
 
-// Email tests deliver to the configured test inbox via plus aliases so real
-// sends stay contained: support@x.com → support+signup-<suffix>@x.com.
-const DEFAULT_EMAIL_TEST_RECIPIENT = 'support@thingtime.com';
-const plusAlias = (recipient: string, tag: string) => {
-  const [local, domain] = String(recipient || DEFAULT_EMAIL_TEST_RECIPIENT).split('@');
-  return `${local}+${tag}-${uniqueSuffix()}@${domain || 'thingtime.com'}`;
+const uniqueEmailRegisterBody = (context: ApiTestContext) => {
+  const suffix = uniqueSuffix();
+  const email = plusAlias(context.email?.testRecipient || DEFAULT_EMAIL_TEST_RECIPIENT, 'signup');
+
+  return {
+    username: `ses-signup-${suffix}`,
+    password: 'testpass123',
+    email,
+    displayName: 'SES Signup Test',
+    meta: {
+      source: 'thingtime-tests-page',
+      flow: 'email-signup-verification'
+    }
+  };
 };
 
 const uniqueServiceAccountBody = () => {
@@ -40,28 +49,14 @@ const uniqueServiceAccountBody = () => {
   };
 };
 
-const uniqueEmailRegisterBody = (context: ApiTestContext) => {
-  const suffix = uniqueSuffix();
-
-  return {
-    username: `ses-signup-${suffix}`,
-    password: 'testpass123',
-    email: plusAlias(context.email?.testRecipient || DEFAULT_EMAIL_TEST_RECIPIENT, 'signup'),
-    displayName: 'SES Signup Test',
-    meta: {
-      source: 'thingtime-tests-page',
-      flow: 'email-signup-verification'
-    }
-  };
-};
-
 const uniqueEmailServiceAccountBody = (context: ApiTestContext) => {
   const suffix = uniqueSuffix();
+  const email = plusAlias(context.email?.testRecipient || DEFAULT_EMAIL_TEST_RECIPIENT, 'service');
 
   return {
     serviceName: `SES Service Test ${suffix}`,
     username: `ses-service-${suffix}`,
-    email: plusAlias(context.email?.testRecipient || DEFAULT_EMAIL_TEST_RECIPIENT, 'service'),
+    email,
     displayName: 'SES Service Test',
     meta: {
       source: 'thingtime-tests-page',
@@ -70,26 +65,9 @@ const uniqueEmailServiceAccountBody = (context: ApiTestContext) => {
   };
 };
 
-// an unbiased 6-digit test OTP from a CSPRNG. Rejection sampling + a
-// division-based reduction (no modulo on the CSPRNG output) is the canonical
-// unbiased pattern — uniformity is irrelevant for a test code, but this keeps
-// CodeQL's insecure-randomness AND biased-random rules clear.
-const SIX_DIGIT_SPAN = 900000; // 100000–999999 inclusive
-const sixDigitCode = () => {
-  const bucket = Math.floor(0x1_0000_0000 / SIX_DIGIT_SPAN); // 2^32 / span, floored
-  const limit = bucket * SIX_DIGIT_SPAN; // largest multiple of span ≤ 2^32
-  const buf = new Uint32Array(1);
-  let rand: number;
-  do {
-    crypto.getRandomValues(buf);
-    rand = buf[0];
-  } while (rand >= limit); // reject the biased tail
-  return String(100000 + Math.floor(rand / bucket));
-};
-
 const uniqueEmailOtpBody = (context: ApiTestContext) => ({
   email: plusAlias(context.email?.testRecipient || DEFAULT_EMAIL_TEST_RECIPIENT, 'otp'),
-  code: sixDigitCode(),
+  code: String(Math.floor(100000 + Math.random() * 900000)),
   expiresMinutes: 10
 });
 
@@ -626,6 +604,87 @@ export const apiTests: ApiTestDefinition[] = [
           ['sent', 'logged', 'failed', 'skipped'].includes(body?.result?.status) &&
           typeof body?.result?.emailMessageId === 'string'),
       'OTP helper exercised the delivery path (any terminal status), was recipient-rejected (400), or blocked outside local/preview (403).'
+    )
+  },
+  {
+    id: 'email-config',
+    name: 'Email test config',
+    description: 'Returns safe email provider/test metadata without exposing SES credentials.',
+    group: 'email',
+    method: 'GET',
+    path: '/api/v1/email/config',
+    expect: expectJson(
+      [200],
+      (body) =>
+        body?.ok === true &&
+        isObject(body?.email) &&
+        ['console', 'ses'].includes(body.email.provider) &&
+        typeof body.email.sesSandbox === 'boolean' &&
+        typeof body.email.testRecipient === 'string',
+      'Email config returned provider, sandbox, and test-recipient metadata.'
+    )
+  },
+  {
+    id: 'email-signup-verification',
+    name: 'Signup verification email',
+    description: 'Creates a throwaway user and sends the normal signup verification email to the configured plus-alias test recipient.',
+    group: 'email',
+    method: 'POST',
+    path: '/api/v1/auth/register',
+    mutates: true,
+    emailSend: true,
+    timeoutMs: 30000,
+    body: uniqueEmailRegisterBody,
+    expect: expectJson([200], (body) => {
+      return (
+        body?.ok === true &&
+        body?.user?.emailVerified === false &&
+        typeof body?.user?.email === 'string' &&
+        body.user.email.includes('@')
+      );
+    }, 'Signup created an unverified user and triggered verification email delivery.')
+  },
+  {
+    id: 'email-service-account-verification',
+    name: 'Service account verification email',
+    description: 'Creates a throwaway service account and sends the service-account verification email to the configured plus-alias test recipient.',
+    group: 'email',
+    method: 'POST',
+    path: '/api/v1/auth/service-account',
+    mutates: true,
+    emailSend: true,
+    timeoutMs: 30000,
+    body: uniqueEmailServiceAccountBody,
+    expect: expectJson([200], (body) => {
+      const payload = decodeJwtPayload(body?.accessToken);
+      return (
+        body?.ok === true &&
+        body?.user?.accountKind === 'service' &&
+        body?.user?.emailVerified === false &&
+        body?.tokenType === 'Bearer' &&
+        !Object.prototype.hasOwnProperty.call(payload || {}, 'exp')
+      );
+    }, 'Service account was created and triggered verification email delivery.')
+  },
+  {
+    id: 'email-otp-helper',
+    name: 'Email OTP helper',
+    description: 'Dev/preview-only check for the OTP email renderer and delivery helper.',
+    group: 'email',
+    method: 'POST',
+    path: '/api/v1/email/test-otp',
+    mutates: true,
+    emailSend: true,
+    timeoutMs: 30000,
+    body: uniqueEmailOtpBody,
+    expect: expectJson(
+      [200, 403],
+      (body, response) =>
+        response.status === 403 ||
+        (body?.ok === true &&
+          ['sent', 'logged'].includes(body?.result?.status) &&
+          typeof body?.result?.emailMessageId === 'string'),
+      'OTP helper sent/logged a message, or was correctly blocked outside local/preview.'
     )
   },
   {

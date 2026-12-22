@@ -228,9 +228,7 @@
   "dependencies": {
     "@anthropic-ai/claude-code": "2.1.272",
     "@anthropic-ai/sdk": "^0.105.0",
-    "@aws-sdk/client-s3": "^3.1106.0",
     "@aws-sdk/client-sesv2": "^3.1080.0",
-    "@aws-sdk/s3-request-presigner": "^3.1106.0",
     "@chakra-ui/react": "^2.7.1",
     "@chakra-ui/react-types": "^2.0.6",
     "@editorjs/checklist": "^1.6.0",

@@ -5,9 +5,7 @@ export type ApiTestGroup =
   | 'attachments'
   | 'auth'
   | 'crypto'
-  | 'docs'
   | 'email'
-  | 'embed'
   | 'health'
   | 'lopu'
   | 'lopu-recordings'
@@ -29,11 +27,6 @@ export type ApiTestResultStatus = 'pass' | 'fail';
 
 export type ApiTestContext = {
   origin: string;
-  // Node runner (scripts/run-api-tests.mts) injects a cookie-jar fetch here;
-  // the browser /tests page leaves it unset and uses the page's own fetch
-  fetchImpl?: typeof globalThis.fetch;
-  // sanitized /api/v1/email/config payload — lets email tests respect the SES
-  // sandbox send rate (1 msg/sec) and target the configured test recipient
   email?: {
     provider: 'console' | 'ses' | string;
     region: string;
@@ -62,20 +55,18 @@ export type ApiTestDefinition = {
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   path: string;
   mutates?: boolean;
-  // sends real email — the runner sleeps before these when the SES sandbox is
-  // active so the 1 msg/sec sandbox limit is respected
   emailSend?: boolean;
-  // auth-guard tests that must reach the API with NO ambient session: the
-  // suite runs sequentially through one cookie state (register → session →
-  // later tests), so once registration succeeds every later request carries a
-  // session unless it opts out. credentials:'omit' strips cookies in the
-  // browser /tests page; the preset empty Cookie header stops the Node
-  // runner's jar from injecting one (browsers ignore it — forbidden header).
-  anonymous?: boolean;
   timeoutMs?: number;
   body?: unknown | ((context: ApiTestContext) => unknown);
   headers?: Record<string, string>;
   expect: ApiTestExpectation;
+};
+
+const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+
+const getEmailSendDelayMs = (test: ApiTestDefinition, context: ApiTestContext) => {
+  if (!test.emailSend || !context.email?.sesSandbox) return 0;
+  return Math.max(1000, Number(context.email.sandboxSendDelayMs) || 0);
 };
 
 export type ApiTestResult = {

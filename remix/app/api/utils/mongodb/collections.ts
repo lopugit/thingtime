@@ -290,16 +290,19 @@ export const getHomeThingtimeDb = async () => {
   } });
 };
 
-// Telemetry resolves the ordinary write-readiness barrier BEFORE the caller
-// checks its deadline. Returning an already admitted raw handle prevents the
-// generic mutation proxy from resuming a telemetry write after its deadline.
-// It can only reuse an existing home client and never borrows a custom plane.
-export const getExistingHomeConnectionSnapshotCollection = async () => {
-  const db = await getExistingHomeMongoDb();
-  if (!db) return null;
-  await requireHomeIndexWriteReadiness();
-  return db.collection(physicalCollectionName('things'));
-};
+export const getUsersCollection = async () => (await getThingtimeDb()).collection('users');
+export const getSessionsCollection = async () => (await getThingtimeDb()).collection('sessions');
+export const getThingsCollection = async () => (await getThingtimeDb()).collection('things');
+export const getEmailVerificationsCollection = async () => (await getThingtimeDb()).collection('emailVerifications');
+export const getEmailMessagesCollection = async () => (await getThingtimeDb()).collection('email_messages');
+export const getEmailEventsCollection = async () => (await getThingtimeDb()).collection('email_events');
+export const getEmailTemplatesCollection = async () => (await getThingtimeDb()).collection('email_templates');
+export const getEmailSubscriptionsCollection = async () => (await getThingtimeDb()).collection('email_subscriptions');
+export const getEmailSuppressionListCollection = async () => (await getThingtimeDb()).collection('email_suppression_list');
+export const getEmailUnsubscribesCollection = async () => (await getThingtimeDb()).collection('email_unsubscribes');
+export const getEmailIdentitiesCollection = async () => (await getThingtimeDb()).collection('email_identities');
+export const getLopuMusingRateLimitsCollection = async () =>
+  (await getThingtimeDb()).collection('lopuMusingRateLimits');
 
 // Active data-plane database: the home db — unless the request carries a
 // custom MongoDB endpoint override (endpoint.ts), in which case the
@@ -1736,13 +1739,30 @@ export const ensureIndexes = async ({ force = false, ...execution }: IndexExecut
     if (indexesEnsured === previous) indexesEnsured = null;
   }
   if (!indexesEnsured) {
-    const run = (async () => {
-      const db = await getRawHomeThingtimeDb();
-      const settings = db.collection(physicalCollectionName('settings'));
-      // Read raw settings: the public home getters now wait on this initializer.
-      const [legacy, relationship] = await Promise.all([
-        settings.findOne({ key: 'Thingtime.IndexLayout.LegacyThings.v1' }, { projection: { ready: 1 } }),
-        settings.findOne({ key: 'Thingtime.IndexLayout.Relationships.v1' }, { projection: { ready: 1 } })
+    indexesEnsured = (async () => {
+      const db = await getThingtimeDb();
+      await Promise.all([
+        db.collection('users').createIndex({ username: 1 }, { unique: true }),
+        db.collection('users').createIndex({ email: 1 }, { unique: true }),
+        db.collection('sessions').createIndex({ jti: 1 }, { unique: true }),
+        db.collection('sessions').createIndex({ userId: 1 }),
+        db.collection('emailVerifications').createIndex({ token: 1 }, { unique: true }),
+        db.collection('emailVerifications').createIndex({ userId: 1 }),
+        db.collection('email_messages').createIndex({ createdAt: -1 }),
+        db.collection('email_messages').createIndex({ to: 1 }),
+        db.collection('email_messages').createIndex({ stream: 1, status: 1, createdAt: -1 }),
+        db.collection('email_messages').createIndex({ providerMessageId: 1 }, { sparse: true }),
+        db.collection('email_events').createIndex({ emailMessageId: 1 }),
+        db.collection('email_events').createIndex({ providerMessageId: 1 }),
+        db.collection('email_events').createIndex({ eventType: 1, receivedAt: -1 }),
+        db.collection('email_templates').createIndex({ key: 1 }, { unique: true }),
+        db.collection('email_subscriptions').createIndex({ email: 1, listId: 1 }, { unique: true }),
+        db.collection('email_subscriptions').createIndex({ listId: 1, status: 1 }),
+        db.collection('email_suppression_list').createIndex({ email: 1 }, { unique: true }),
+        db.collection('email_unsubscribes').createIndex({ email: 1, listId: 1 }, { unique: true }),
+        db.collection('email_identities').createIndex({ identity: 1 }, { unique: true }),
+        db.collection('lopuMusingRateLimits').createIndex({ key: 1 }, { unique: true }),
+        db.collection('lopuMusingRateLimits').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 })
       ]);
       const options = { legacyLookups: legacy?.ready !== true, relationshipLookups: relationship?.ready !== true };
       const plan = (target: any) => createHomeDatabaseIndexes(target, options);

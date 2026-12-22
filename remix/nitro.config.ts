@@ -20,10 +20,33 @@ const embedDir = fileURLToPath(new URL('./dist/embed', import.meta.url));
 const designDocsDir = fileURLToPath(new URL('../docs/design', import.meta.url));
 
 const apiHandler = './server/routes/api/[...].ts';
-const chatGptDiscoveryHandler = './server/routes/chatgpt-discovery.ts';
-const thingtimeCapabilitiesHandler = './server/handlers/thingtime-capabilities.ts';
-const apiRoutes = [...apiV1RouteKeys, ...apiV1DocsRouteKeys];
-const desktopMiddleware = /^node[_-]middleware$/.test(process.env.NITRO_PRESET ?? '');
+const apiRoutes = [
+  'v1/auth/jwks',
+  'v1/auth/logout',
+  'v1/auth/me',
+  'v1/auth/register',
+  'v1/auth/resend-verification',
+  'v1/auth/service-account',
+  'v1/auth/verify-email',
+  'v1/crypto',
+  'v1/email/config',
+  'v1/email/test-otp',
+  'v1/health/frontend',
+  'v1/health/mongodb',
+  'v1/health/nitro',
+  'v1/health/vercel',
+  'v1/login',
+  'v1/lopu/musing',
+  'v1/mongodb/get-connection',
+  'v1/mongodb/populate',
+  'v1/mongodb/raw-results',
+  'v1/mongodb/status',
+  'v1/mongodb/status-data',
+  'v1/template',
+  'v1/vercel/deployments',
+  'v1/vercel/status',
+  'v1/vercel/status-data'
+];
 
 export default defineNitroConfig({
   serverDir: 'server',
