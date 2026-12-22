@@ -1,4 +1,4 @@
-import { PostAsSelect } from '~/components/Characters/PostAsSelect';
+import { useWorkspaceUser } from '~/hooks/useWorkspaceUser';
 import { PostLinkedThings } from './PostLinkedThings';
 import { CollectionList } from '~/components/Collections/CollectionList';
 import { createDiscussionCommentPager, mergeDiscussionComments, discussionCommentSearchText } from './discussionCommentPages';

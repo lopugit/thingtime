@@ -21,7 +21,7 @@
 
 # TESTING.md — per-area manual test checklists
 
-## Connector confirmation and composed-map regressions
+## Local workspaces and account sync (in-progress rollout)
 
 Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
 `test:connector-mutations:acceptance` and `test:connector-settings:acceptance`
@@ -156,186 +156,158 @@ checks apply to the current head; dated passing counts below are history.
       null connection metrics and a sanitized error. Verify HTTP 200 is not
       interpreted as connected, and local cookies are never forwarded.
 
-## Characters
+- [ ] Anonymous variations: while offline, select a saved version, create a
+      variation, edit its fields, open it in Builder, save and cold-reload.
+      Recorded components must render with Actions/live data paused, and the
+      current Thing must remain unchanged. Check 1440/390/320px, including the
+      phone inspector and unobstructed preview. Observe zero mutation/account
+      Timeline requests. Concurrent stale/divergent pushes must fail safely;
+      uncertain retries replay exactly and quota failures roll back effects,
+      heads and ordering. Foreign/retired scopes must never fall through to HTTP.
+      Run `timelineBranches.test.ts`, the offline History browser test and the
+      disposable real-account `timeline-branches.integration.mts` regression.
 
-- [x] Isolated real API + desktop/390px browser acceptance (2026-10-18): create a separate-login Character, select/restore the session, post, comment, reply and post in a private subspace; compare persisted author IDs. API checks cover all login modes, membership denial, owner privacy, tier changes and revocation.
-- [x] Type immediately into a newly mounted editor after changing Character. Post must become enabled without another keystroke; initial editor setup must reconcile input made before listeners attach.
+- [ ] Anonymous version names: use Versions offline to name, rename, reload,
+      clear and reload again. Verify the pinned badge and immutable effects,
+      no HTTP mutations, and desktop/390/320px controls. Concurrent tabs must
+      reject stale revisions; retries after later changes return their original
+      receipt without overwriting the newer name. Failed name storage must roll
+      back its effect and ordering. Run `timelineVersionNames.test.ts` and the
+      offline History browser test. Server integration must validate against the
+      exact operation ID sent and clean up its own created Things on failure.
 
-- [ ] Create switch-only, inherited-password and separate-password Characters through Settings. Reload and verify their generated IDs, names and modes against the owner-only API roster.
-- [ ] Inherited login follows the owner's current password and email second factor. Separate login rejects the owner's password; switch-only rejects password login.
-- [ ] Post, comment and reply as each identity. Public profiles/posts never reveal the private owner ID; direct Character sessions cannot list siblings, select the owner or become admins.
-- [ ] Lock one session to a Character; another session remains unchanged. The account roster continues to represent the authenticated principal. Return to the owner and verify its session still works.
-- [ ] After Character writes, verify both its ledger and the owner's ledger remain valid. Change the owner's tier/overrides and verify Character reads and write admission agree without copying owner audit fields or usage.
-- [ ] Private-subspace post cards describe their membership restriction rather than claiming anyone can see them.
-- [ ] A Character cannot read or post in a private subspace before explicit membership; after admission it can coordinate through posts/comments, while a stranger remains blocked.
-- [ ] Disable a Character after login and while selected; revoke direct sessions and reject further login/posts. Re-enable without restoring revoked credentials. Unavailable selections never fall back to anonymous authorship.
-- [ ] Switch composer identities with unsaved drafts/media; drafts remain account-specific, delayed requests retain their actor, and a restored media preview reauthorizes the selected Character.
-- [ ] Inspect settings, post/comment composers, selectors and session controls at desktop and 390px widths. Scroll top to bottom and open dynamic controls; no horizontal overflow, clipping or overlapping text.
-- [ ] Confirm admin ownership lookup works and non-admin/Character sessions cannot use it. Verify scoped app/PAT tokens cannot adopt another identity.
+- [ ] Anonymous History notes: open Message on a saved change while offline;
+      save plain text, cold-reload and remove it. Confirm device-only copy and
+      zero account/mutation HTTP calls. Eight concurrent notes must be the cap;
+      a ninth retains its text with Retry/Dismiss without breaking History.
+      A delayed add after removal cannot resurrect text. Failed deletion-marker
+      storage must roll back deletion and quota together. Batch page limits
+      must count multibyte notes and exclude notes from unselected events.
+      Run `timelineNotes.test.ts` and the normal offline History browser test.
 
+- [ ] Anonymous History: normal-import a page and component, rename offline,
+      open its recorded native preview, then cold-reload offline. Content and
+      canonical history must commit together; no account Timeline/mutation
+      requests may occur. Verify saved-on-device labels and 1440/390/320px.
+      Run `local-workspace/timeline.browser.test.ts` against the loopback
+      production preview with `TT_LOCAL_TIMELINE_URL` and shared browser paths.
+      Unit coverage must retain old component captures after edits/deletion,
+      roll back content when history fails, page large records, reject damaged
+      links/indexes and fence old identities across concurrent connections.
 
-## Agent browsers and editable tasks
+- [ ] Anonymous page sources: normal-import an editable schema/Data/Action/
+      Component/page bundle. Both source-bound Components and native Collections
+      must load without sign-in, refresh after a local control, and survive a
+      cold offline reload. Inert previews make no run. Malformed pages show an
+      error. Verify 1440/390/320px and zero account mutation requests.
+- [ ] Source caches and local forms must retire across anonymous/account/origin/
+      data-plane boundaries, even when the page and block IDs match. Never adopt
+      legacy viewer-only cache entries or cache shared-root run results. Run the
+      opt-in `sourceWorkspace.browser.test.ts` lifecycle regression against Vite
+      with `TT_SHARED_TEST_URL`, `TT_SHARED_PLAYWRIGHT_PATH`, and optional
+      `TT_SHARED_CHROME_PATH`; use a fresh browser and disposable local data.
 
-- [ ] Retain an acceptance fixture using its canonical keeper: verify immediate real renewal, matching descriptor/socket/lease directory, correct live relay and keeper PIDs, future lease expiry and unchanged bounded deadline before account work. Crossed paths or renewal errors must record failed status and stop without retry; a deadline stops only the verified task relay.
+- [ ] Anonymous Actions: create in the native editor, cold-reload offline, run,
+      edit in Fields/Source, save and reload. Invalid JSON cannot save; execution
+      failures show their actual error. Local definition drafts do not require an
+      account Timeline. Export/import through Transfer remaps IDs and omits run
+      records; deleting an Action removes its protected details. Check 1440,
+      390 and 320px, current-workspace cache separation and no account mutation.
+- [ ] Action host refactors must preserve missing-input search predicates:
+      `where: { field: "$input.optional" }` still filters null/missing values;
+      resolving an omitted input must never erase the filter. Run the live
+      server Action suite and local nested/scope/history/identity tests.
 
-- [ ] In the isolated acceptance viewer, fill a non-secret password sentinel, Select all, then type its replacement; verify exact equality, Backspace and Tab through the retained browser. A refused selection or failed frame must clear pending text and disable all input until explicit Refresh frame succeeds; no following edit may append silently. Verify vault-backed browser logout/login before native pairing.
+Use a disposable account and an isolated local Mongo instance; do not run mutation
+checks against existing personal data. Full feature coverage is tracked in
+[docs/local-workspaces.md](docs/local-workspaces.md).
 
-- [ ] Install the task suite, create a task, add/complete todos and append progress;
-      compare the rendered records with API readback and reload both pages.
-- [ ] Exercise browser install, cancellation, duplication, exclusive claims,
-      launch, live view, mobile/desktop sizes, scrolling and release in the
-      installed Mac app; scroll the controls and task pages from top to bottom.
-- [ ] Device defaults and the per-task checkbox persist. Existing claims keep
-      their effective policy after defaults or task preferences change.
-- [ ] Two agents run the full app concurrently with separate MongoDB records,
-      cookies, storage and profiles; crossed lease IDs/tokens are refused.
-- [ ] Isolated IPv4/IPv6, direct-IP and redirected external requests fail from
-      browser and backend. Restricted rules permit only the selected IP/ports.
-- [ ] Missing test auth/database configuration fails closed. The bundled app is
-      readable by the actual non-root container UID, and Mongo startup retries
-      recover from an initial connection refusal using a fresh client.
-- [ ] `/index.html` and a deep route such as `/login` reference the same client
-      module, and that module returns JavaScript rather than fallback HTML.
-- [ ] Expiry, release, failed launch and app restart clean only owned sessions;
-      a live controller cannot be replaced and old handles cannot claim a new lease.
-- [ ] Native publisher downloads retain signatures and hashes; duplicated
-      unrestricted browsers start without personal cookies or saved storage.
-- [ ] The signed and unsigned packaged-module checks load the native driver
-      and Puppeteer from the app archive and verify the separate container
-      resources. Launch the installed app; a valid signature alone cannot catch
-      a runtime module accidentally excluded by `extraResources`.
-- [ ] Build and launch the full container from the packaged Mac app. Its traced
-      bcrypt, Sharp/libvips, resvg and cbor-extract dependencies must load their
-      locked Linux builds through the app resolver. A version mismatch or missing
-      native binary fails image installation before it can be claimed.
-
-- [ ] A daemon disconnect during release reports failure and retains the claim;
-      after recovery, release removes only the verified owned resources.
-- [ ] Quit during container/native preparation and native duplication: no
-      background install or copy persists after shutdown completes.
-- [ ] Switching database identity with the same owner/task IDs never reuses
-      the previous database's native registration, claim or live view.
-
-See [the runbook](docs/agent-browsers.md) for commands and evidence boundaries.
-
-## Agent overview and task reporting
-
-- [ ] On the saved overview, start without task-level parameters and confirm
-      only top-level tasks appear. Project-owned tasks are top-level; children
-      of tasks or agents are subtasks. Select both levels or All tasks, then
-      select multiple statuses and projects without modifier keys. Apply,
-      switch views, reload and use Back; preserve selections and reset the
-      cursor when filters change. Compare results/counts with exact source
-      Things, including grandchildren, detached records and more than one page.
-- [ ] Open each filter with keyboard and pointer at desktop and mobile widths.
-      Check focus, checked options, clear/All choices, long labels, seven or
-      more selected project IDs, and top-to-bottom overflow. In Builder, select
-      and edit the filter label, select and option blocks individually, save
-      and reload; selected values must survive the normal form/query path.
-- [ ] Through the actual connected MCP, verify a plain `things` token cannot
-      delegate Characters; authorize `agents.report` explicitly and negotiate
-      the exact origin's reporting/Characters/overview capabilities.
-- [ ] Prepare twice with one stable external task ID and confirm one Character
-      and binding. Use existing private saved pages, six schemas and Actions;
-      preserve their definitions and private audience. Reject a wrong origin,
-      foreign reference, public subspace and revoked membership.
-- [ ] Execute saved lifecycle/progress/question Actions, compare exact record
-      readback, and verify Character authorship plus owner-private visibility.
-      Retry the identical UUID request and verify no duplicate; reject changed
-      inputs, concurrent writes, foreign targets and ambiguous replay.
-- [ ] Revoke the PAT, disable the Character or remove workspace access and
-      verify reporting stops. Unknown measurements remain unknown. Run the
-      disposable HTTP/OAuth/MCP harness with an external synthetic fixture.
-- [ ] Prepare child and grandchild tasks through `parentExternalTaskId`; verify
-      distinct Characters, one inherited project, actual parent task links and
-      shared root task IDs. Parent/project mutation and ancestor revocation
-      must be refused. A caller delayed before lock acquisition must use fresh
-      bound records after acquiring it, without creating duplicate roots.
-- [ ] Create, retry and update one coordination post with an explicit renderer;
-      compare exact readback, verify anonymous/outsider refusal and preserve
-      the same post ID. Missing Components return structured failures.
-- [ ] Expand OAuth Advanced at desktop and mobile widths, inspect the separate
-      reporting permission and description, and scroll the full page. Keep
-      generated token fields masked in retained screenshots.
-
-- [ ] Author the dashboard page, components, schema references and write
-      Actions as saved Things in Thingtime. Confirm no account-specific Thing
-      definitions or credentials are committed with the reusable adapter.
-- [ ] Use an external `AGENT_OVERVIEW_AUTHORED_THINGS` JSON fixture to identify
-      disposable local saved Things. Keep it outside Git and verify selected
-      origin, IDs and `api.agent-overview` 2.0.0 before the run.
-- [ ] Compare project/task/agent records and relational todo, question and
-      progress Things with ordinary API readback under the same authorized
-      viewer. Verify ACL, Character, app namespace and scoped-token boundaries.
-- [ ] Exercise hierarchy, projects, agents, kanban, reports and questions
-      views; search/status/project filters; optional CSV active/blocked/complete
-      classifications; and cursor paging beyond 50 rows.
-- [ ] Change classifications or another cursor-bound filter and confirm the
-      old cursor is rejected. Confirm raw statuses, numeric depth and absent
-      titles are left for saved-page presentation; no indent, label or fallback
-      title is expected from the API.
-- [ ] Confirm complete versus partial coverage and lower-bound partial counts.
-      Include detached parents and cycles; preserve rows and identify unresolved
-      parents until their scan completes.
-- [ ] Leave measurements unknown and verify null/unavailable display, never
-      fabricated zero or inferred runtime. Record only measured values and
-      compare them against source Things.
-- [ ] Receive a stream snapshot, heartbeat and changed snapshot. Reconnect to
-      the current view without claiming event replay. Revoke access or change
-      data plane during streaming; stop presenting prior data as current.
-- [ ] In Builder, independently edit nested text, controls, icons and repeated
-      fields in the externally authored saved page. Save/reload and confirm
-      behavior; inspect desktop/mobile top-to-bottom and expanded controls.
-- [ ] Confirm no automatic ChatGPT/Codex transcript, tool, billing-token or
-      process-state capture is claimed by the read adapter.
-
-See [the adapter guide](docs/agent-overview.md) for the contract, external
-fixture boundary, coverage, stream recovery and Builder acceptance.
-
-- [ ] After merging another feature, password title search still filters before pagination, preserves q across pages, and both manifests advertise api.passwords 1.2.0; client and route search tests remain present.
-
-## Reusable local image and video compression
-
-- [ ] File selection is visible immediately on both the intrinsic page and a
-      previously saved Web Platform media program, without Run example. Change
-      settings after selecting a file; Start must use them without losing it.
-- [ ] Compress PNG/JPEG/TIFF/HEIC and animated GIF fixtures locally. Independently
-      decode outputs: compare dimensions, alpha, orientation, frames, delays and
-      loops, including optimized delta rectangles. Duplicate two compressor instances; each native file label must target its own input. JPEG transparency requires an explicit background. APNG, layered or
-      multi-page images, unsupported SVG and invalid files fail clearly.
-- [ ] Cancel while image codecs load and while encoding; stale jobs cannot
-      publish a preview/download. Asset loading fetches public same-origin WASM
-      only; selected bytes never enter a request. The worker still denies network.
-- [ ] In the actual Builder, edit nested heading text, a label, a numeric field,
-      a button and image preview independently; move/duplicate a control, save,
-      reload and verify the live compressor. Keep installed/deployed acceptance
-      separate from the isolated regression fixture.
-- [ ] Install `media-tools` as the intended account; inspect the returned owned
-      Page, Component and Action. An origin with suite capability below 1.7.0 refuses
-      this install before mutation; compatible 1.7.0 accepts it.
-- [ ] Run the isolated browser flow documented in README: actual WebCodecs
-      conversion, MP4 H.264/AAC, WebM VP9/Opus and explicit audio removal. Compare
-      downloaded bytes, codecs, dimensions, duration and tracks using ffprobe.
-- [ ] The opaque preview frame still has no same-origin permission. Its fixed
-      secure-host worker can encode and has a network-denying response CSP.
-      An iframe-local worker must not regress into a false unsupported browser.
-- [ ] Invalid files and unsupported codecs show a useful error and clear old
-      downloads. Cancel, Stop / clear, replacing the selected file and replacing
-      a run terminate work; delayed worker output never recreates a download.
-- [ ] Change settings and document labels/styles; save an edited Component,
-      reopen it through Builder and run it with those saved defaults. Reloading
-      never retains local selected video bytes. Check access as the owner.
-- [ ] On the intended deployed origin, encode a synthetic local clip, preview
-      it and download it. Compare the result with the independent source.
-- [ ] At desktop and 390px widths scroll the complete page and preview; open
-      the JSON editor and saved Component controls. No clipping, overlap or
-      horizontal overflow, including progress, errors, video and download.
-- [ ] Shared documentation examples still validate through saved-Thing grammar
-      after adding guide sections; locate examples by section ID, not position.
-- [ ] Lopu's default and custom base prompt paths retain framework-discovery
-      guidance for `/docs/builder`, components, demos and Action inspection.
-      Missing tools or short Action budgets never imply encoding is impossible.
-
+- [ ] Anonymous create/edit/export must make no account write. Login/logout and
+      account/database switches never adopt or expose another workspace's data.
+- [ ] Block Things + webpage resolve endpoints: create a private Builder page,
+      edit and save text, then reload. The native renderer retains the page and
+      the sync panel says it is saved on the device. Reconnect and verify exactly
+      one private Thing with the latest text through the real API.
+- [ ] Save again after a sync acknowledgement without reloading: the server's
+      timestamp must not cause a false local editor conflict.
+- [ ] Edit the server copy concurrently. Reconnect: preserve local edits, stop
+      replay and show comparison. Keep either reviewed version; type or change
+      the server after review and verify the stale choice is refused.
+- [ ] Unsupported attachment/control fields must use their complete adapter or
+      fail clearly; never report a successful partial local write.
+- [ ] A definitive validation failure can be corrected and retried. A lost
+      response replays its original immutable body and does not duplicate data.
+- [ ] Check expanded sync details at 1440×1000, 390×844 and 320px: nav clearance,
+      long IDs, scrollable comparisons and all choice buttons remain usable.
+- [ ] Cold-reload a previously loaded account page with all networking disabled;
+      edit/save/reload again. Restore networking with root verification blocked:
+      no account mutation may occur. Unblock root verification, reconnect, and
+      verify the same private Thing receives the queued edit. A dirty editor
+      must retain its content across this transition.
+- [ ] Open Builder offline without a cached server list page. Show locally saved
+      pages/components, distinct device pagination and an incomplete-library
+      notice. Never mistake the known local subset for the full account library.
+- [ ] Older overlapping root reads (including failed ones) cannot change the
+      newest accepted workspace pointer. Logout removes offline access to the
+      previous account pointer; anonymous content is not adopted on login.
+- [ ] A definitive root/session refusal retires old editors and sync leases;
+      re-confirming the same account never revives their pending callbacks.
+- [ ] Block or stall IndexedDB opening: report a bounded storage error, retry
+      after recovery, and close late connections without committing abandoned work.
+- [ ] Logged out on `/themes`, save/edit/reload a named theme, then cold-reload
+      offline. Download JSON through Transfer, import a new copy, apply and delete
+      it. Verify no account mutation, unchanged active selection after import,
+      private local labels, and usable controls at 1440, 390 and 320px. Public
+      profiles/gallery remain readable without borrowing account credentials.
+- [ ] Logged out, create/select an algorithm, cold-reload Settings → Things
+      offline, rename/branch it, download/import/re-export JSON and delete it.
+      Preserve weights/statistics with fresh IDs and unchanged active selection;
+      show private-interest warnings and usable 1440/390/320px controls.
+- [ ] Train from a disposable public-feed response fixture without publishing a
+      post. No anonymous track request or page-hide beacon may reach the server.
+      Switch accounts with queued/in-flight events: clear the old session, never
+      seed or train the new owner's profile, and ignore stale completion toasts.
+      Built-in sorts never train. Storage failures must be visible.
+- [ ] Logged out and offline, import a canonical ZIP with actual file bytes;
+      no Upload step or network request is needed. Cold-reload, export through
+      the normal dialog, import that download and delete the original. The copy
+      must export identical bytes with fresh IDs. Verify 390/320px controls.
+- [ ] Missing/corrupt/oversized local bytes fail before metadata is committed;
+      quota rollback/refund and identity changes never expose another scope.
+      Component media/dependencies rebind to the copied bytes. A folder holding
+      standalone files requires explicit recursive deletion; target-bound files
+      cascade with their target. Clear all disposable test data afterward.
+- [ ] A missing local Thing with a remaining account sync entry becomes a
+      visible error; it cannot stall unrelated pending writes. Deletion with a
+      missing usage row must not throw or create negative quota totals.
+- [ ] Logged out and offline in Browse files, add PNG/text/empty files through
+      the normal picker. Download exact bytes, copy and cut/paste between folders,
+      cold-reload a native media page and verify the decoded image at 1440/390/320px.
+      No paired-device discovery, account request or HTTP byte fallback may run.
+- [ ] Local media URLs revoke after deletion, unmount and identity retirement;
+      late reads cannot recreate them. Corrupt/missing bytes and preview capacity
+      failures show errors, not blank-success previews. HTML/SVG downloads remain
+      opaque and empty pending src/href values are omitted.
+- [ ] Re-render the native Thing page without changing workspace identity:
+      API callback identities stay stable and no repeated-fetch/update-depth loop
+      occurs. Retired callbacks cannot target the next account's API cell.
+- [ ] Logged out with networking disabled, use the normal composer to select
+      an image, autosave a draft, save/edit a post and cold-reload it. Reopened
+      edit/template media tiles must decode local object URLs, never request a
+      server attachment URL. Posting must succeed without a saved draft.
+- [ ] Create a local comment and nested reply, cold-reload and expand replies:
+      persisted children must reappear through native post/list projections.
+      Local author labels cannot link to an unrelated account profile.
+- [ ] Save a local post as a template, instantiate an independent working copy,
+      save it, delete the original and cold-reload the copy's actual image.
+      The reusable template remains. Cleanup/tombstones preserve committed files;
+      corrupt bytes, quota failures and wrong-purpose files roll back atomically.
+      Export/import image posts and image comments with fresh IDs: verified
+      attached-file context must reach the canonical validator, and comment
+      files retain comment purpose so later edits succeed. Check desktop/390/320px
+      and clear only disposable test fixtures.
+- [ ] All local feature families, queue deletion/import/move semantics and
+      multi-tab UI refresh require separate acceptance before rollout merge.
 
 ## History timeline design concept (`docs/design/thingtime-history-timeline/`, `/docs/design`)
 
@@ -9879,6 +9851,26 @@ in `thingtime-media-gallery-profile` (Vite 18420 / HMR 18421 / Nitro 18422).
 Tailscale/Funnel is unavailable because its installed launcher points to a
 missing `/Applications/Tailscale.app`; no public mapping was changed.
 
+## Funding and support (`/support`, landing funding section)
+
+- [ ] Signed out, open `/support` directly and reload; contribution, paid setup
+      enquiry and sponsorship enquiry paths remain visible without signing in.
+- [ ] At desktop and 375px widths, scroll the homepage and `/support` from top
+      to bottom. Cards, sticky navigation, form controls and footer links stay
+      reachable without horizontal overflow, clipping or overlap.
+- [ ] Homepage support links and the shared footer reach `/support`. Contribution
+      links reach the real Thingtime GoFundMe campaign. No Indiegogo prelaunch
+      link, hard-coded raised total/backer count/deadline, merch entitlement or
+      lifetime AI promise appears in the active funding section or FAQ.
+- [ ] Switch between setup and sponsorship enquiries, enter a brief including
+      punctuation/newlines, and inspect the generated email recipient, subject
+      and body. The visitor can edit the message; preparing it never sends it.
+- [ ] Copy the enquiry on desktop and mobile. If clipboard access is unavailable,
+      the visible draft and contact address remain available to copy manually.
+- [ ] Open the homepage funding FAQ with keyboard and pointer. Donation terms remain separate
+      from paid services and Lopu credits; no payment-success claim is shown
+      merely from clicking an outbound link or returning to the page.
+
 ## Builder demo app suites (2026-09-21) — `remix/app/schemas/appSuites/{dusted,thingmon,snapquest,branchwood,garden}.ts`
 
 Automated: `npm --prefix remix run test:schemas` (every part of every suite
@@ -11217,7 +11209,6 @@ Manual (signed in, after `POST /api/v1/admin/webpages/seed-demos`):
 
 - Password vault routes reject request-scoped internal Action actors for every operation, even if the internal request carries an Authorization header. A full browser session is required directly; internal account authority cannot substitute for it.
 
-## Android native device pairing
 
 - [ ] Run `android/scripts/test-mobile-devices.sh` against a disposable local
   account and a test emulator/device; inspect the installed Things card and
@@ -13372,6 +13363,7 @@ resume unfinished Android gates only when requested.
   transferred bytes and parent totals. Synthetic fixture success is not this
   release acceptance. Retain Android's later-date status and original app data.
 
+## Daily provider model availability (2026-10-17)
 
 - [ ] Admin provider checkboxes persist after reload; Allow all current models
   updates every existing compatible row, while Auto-allow new models affects
@@ -13600,115 +13592,4 @@ separate from deterministic discovery/lease tests.
 - Commander daemon trust-boundary integration: complete every HTTP/security assertion and cleanup within the 30-second suite allowance under concurrent native builds; do not treat the default five-second unit-test timeout as a server latency contract.
 - Commander Settings titlebar: repeat maximize/restore on the real screen, including native and web double-click deliveries; verify the previous frame is restored and process headers remain aligned with values after resizing.
 - Incident account cleanup: use real signup and logout notification constructors; accept only system history tied to the exact revoked fixture session. Reject unrelated content, actors and timestamps before writes.
-
-
-## Editable private settings documents
-
-- [x] 2026-10-19: Offline desktop settings render without account/router providers. Synthetic adapter tests cover owner/origin/data-plane separation, revision conflicts, cross-window Web Lock saves, lost create responses, rejected external/native sources, and stale native-operation completion after authority changes.
-- [x] 2026-10-19: Task-owned OS-sandbox browser fixture at 1280px and 375px exercises real desktop settings/Builder with synthetic native IPC: nested legend edit/save/reload, checkbox/select/port changes, secret input clearing, authority busy reset, recovery disclosure and previous/newer workspace calls. Full scroll and screenshots show no overflow. Installed native confirmations and real account-page persistence remain separate acceptance checks. Fixture API19873/19874 only; installed API28631 and direct-IP1.1.1.1 denied.
-- [ ] Enter an isolated Mongo URI, save through the native adapter and confirm the input clears. Saved block documents, preview caches and Action history must contain no URI/token/file values. Switch account/API during an operation; stale results cannot change the new workspace or leave it busy.
-- [ ] Against the intended API, personalize a private settings page, reload it, create a competing edit in another window, and verify the conflict. Capability negotiation and expected-actor/data-plane guards must fail closed after account/backend changes. Offline recovery remains usable with the API unreachable.
-
-## ChatGPT plan connections (local/self-hosted)
-
-- [ ] In the editable ChatGPT settings layout, select and edit a nested button label,
-      repeated model option and transfer-dialog text through Builder; save and reload.
-      Verify the layout persists while private fields, OAuth URLs and transfer files
-      never enter the document, generic Action inputs or source caches. Surround the
-      host with an ordinary Action and attempt a forged nested action; both must
-      leave private fields unread. Change account/database during a pending operation:
-      fields clear, the operation signal aborts and late callbacks cannot update the
-      new scope. A rejected model change restores the saved selected option.
-      Check and uncheck a transient checkbox: each click must invoke exactly one
-      adapter callback; rejecting a controlled toggle restores its prior checked
-      state without dispatching an ordinary Action.
-
-
-- On a configured local account backend, connect a real ChatGPT account through the loopback callback, verify the account against ChatGPT, choose its discovered model, and complete a Lopu response plus one read-only tool call. Compare plan usage with ChatGPT Settings → Usage; do not infer a percentage from token counts.
-- Exercise cancellation, refusal, expired/replayed callback, account switching during exchange, same-email registrations, expired tokens, rotated refresh, missing plan consent, usage limit, unavailable model, signout and remote revocation failure. Confirm stale completions cannot save under a new owner; no tokens appear in browser storage, diagnostics, responses or normal Things exports.
-- Disconnect while a response is active; verify inference and subsequent tool calls stop. Remove or disable the selected runtime, including with a saved chat pin; verify no fallback spends API credits.
-- Inspect Settings and the Lopu provider picker at desktop and 375px, scroll to the bottom, open model selectors, test long labels and keyboard focus, and refresh/account-switch while a request is pending.
-- Verify both origin manifests advertise ai-chatgpt-plan 1.1.1, ai-models 1.8.0, lopu-chats 1.7.0, lopu-chats-update 1.6.0 and lopu-chats-reply 1.21.0 on built Nitro. On Vercel/unconfigured runtime, confirm no OAuth callback, token exchange or storage starts. An explicitly selected persistent remote API must negotiate its own manifest before proxying plan actions; changing the target during negotiation must refuse without forwarding credentials.
-
-- Enable Electron local API with its managed authenticated Mongo replica set; verify stable loopback ports, independent local account/session, persisted encrypted vault records, graceful process shutdown and restart. Missing executable, unavailable OS encryption, occupied port and invalid remote DB must not fall back to production.
-- Switch API endpoints and back; verify each endpoint retains only its own session, cached private state and credentials. Old endpoint requests must stop before restart; a delayed capability response must never authorize a different destination.
-- Generate a receiving code, move one connection, import and retry. Verify source inference is aborted before ciphertext is released, target host identity is retained, duplicate import is idempotent, wrong owner/origin/session and expired/tampered packages refuse, and a lost move response recovers the same encrypted package.
-- At desktop and 375px, expand transfer controls, inspect full receiving origin/account in confirmation, select a file and test errors. Long discovered model names must remain fully readable below the native select.
-- During a delayed manifest response, change the selected API and confirm no credentials reach the replacement. Cancel a proxied streaming reply and verify its upstream request stops.
-- Save a different desktop database without restarting, close and reopen the window, and verify the active API and browser session stay on the original database until restart. Stop the parallel development app with SIGINT/SIGTERM and verify Mongo exits before its temporary profile is removed.
-- Start reconnect, then move that account before consent completes; the late callback must not restore source credentials. Switch Thingtime accounts during receiving-code generation and verify stale transfer state and pending dialogs disappear.
-- Check long source account names, receiving origins, executable paths and all transfer/setup errors at desktop and 375px. The optional MongoDB download link must not install system packages or services automatically.
-- On a fresh Electron profile with the selected API unreachable, open the recovery screen’s desktop connection controls, enable managed local MongoDB, save and restart. Verify a real local homepage and compatible manifest without signing into the cloud; changing a broken remote endpoint must also be possible from recovery.
-- Refuse an encrypted connection move that exceeds the transfer transport envelope before cancelling reconnects, aborting inference or deleting source credentials; verify the original connection remains usable.
-
-
-### Bundled desktop MongoDB
-
-- [ ] On a fresh macOS 14+ profile without Homebrew MongoDB, enable the local API and start the included server. Verify authenticated loopback-only MongoDB and a successful API write/read, then restart and confirm the record persists.
-- [ ] Reinstall the signed app and verify local data, encrypted runtime settings and selected session survive; quit and confirm only this app-owned MongoDB child stops.
-- [ ] Existing executable selections remain selected. On macOS 13, the included server gives an actionable compatibility message while remote API mode works.
-- [ ] Corrupt cached download, missing bundled binary/source/license, wrong release and unsupported architecture fail packaging verification.
-
-- [ ] Desktop public data/federation identifiers use a per-profile keyed HMAC, never an unkeyed connection-string digest. Migrating pre-upgrade encrypted settings preserves the exact existing renderer partition, including after switching databases and returning; failure to persist the alias blocks startup.
-- Agent task pages: verify desktop centering and mobile gutters; mark a todo complete with a nonempty neighboring add-todo form, reload, and confirm only that todo changed.
-- Desktop agent task identity: switch API endpoints with matching owner/task IDs and default database identity; the second endpoint must not expose or reuse the first endpoint’s browser claim.
-- Agent general security link: open it from a task; the Things settings category and Agent browsers disclosure must open and scroll to the default policy controls. Save, reload and verify the policy; restore isolated testing after acceptance.
-
-- Desktop browser/local-runtime integration: quitting waits for browser cleanup and OAuth authority release before managed Mongo shutdown completes; repeated quits and late browser IPC cannot bypass the shared barrier. Pending saved API/database settings must not change the reported running account authority before restart.
-- Device capability growth: a fully equipped Mac (65 current capability identifiers) must publish fresh state, retain every identifier in the owner device response, and populate the menu bar Builder page. Pairing and heartbeat admission share the 128-entry bound; reject 129 entries and invalid identifiers.
-
-- ChatGPT credential management refuses `X-Thingtime-Character` overrides before storage or identity resolution; normal session-selected identities still revalidate after account changes, including OAuth callbacks and encrypted connection moves.
-
-### Owned-plan onboarding regression (2026-10-18)
-
-- With a fresh unverified local/self-hosted user, connect a plan, choose its model and select it in Lopu. Verify the picker stays usable while locked, then a new text chat and reply persist without an admin grant or Thingtime credits. Reload the chat and verify the same plan remains pinned.
-- Switch to a catalog/API-key provider and to voice: existing invitation policy still applies. Disconnect or revoke the plan and confirm no fallback billing or continuation; other-owner, scoped-token and Character-override requests must fail before writes/inference.
-- Change account while catalog or provider-save requests are pending. No eligibility hint may come from cache or the old response. A failed provider save must restore the last confirmed choice and show its error; a later successful choice must survive an older failure.
-- Run `test:chatgpt-plan`, `test:lopu-ui` and `test:api-capabilities`; the plan suite includes real create/update persistence-boundary checks with isolated storage adapters. Live installed inference and desktop/mobile picker checks remain separate acceptance evidence.
-
-## Character coordination discovery
-
-- Run `npm --prefix remix run test:characters-preflight`: real loopback HTTP must reject incompatible/missing capabilities, wrong origins, redirects, HTML/malformed manifests, application errors and timeouts; classify Cloudflare 403 separately and permit a fresh successful retry. Requests carry no credentials.
-- Run `npm --prefix remix run characters:preflight -- --origin https://thingtime.com` only on the separately authorized real-account coordination path. Confirm `CAPABILITY_READY`, selected origin, compatible version, and authentication/membership both `not_checked`. Then use the assigned Chrome session and task Character to verify private-subspace read/post/reload separately; do not treat public discovery as account acceptance.
-
-- Lopu page patches: insert, replace and setBlocks preserve a page beyond the former 120-block product cap; tests use a finite representative document rather than allocating from the unbounded compatibility constant. Existing operation validation and persistence guards remain separate.
-
-- ChatGPT plan acceptance regression (2026-10-19): keep the global Vercel-management preference enabled, select an owned plan, and send a fresh message plus a follow-up. Both must execute locally, preserve the plan pin, and never show “Nothing to update”. Repeat unchanged settings with a revoked proof and confirm refusal; ordinary providers must retain server management. The floating header must reflect the selected eligible plan while voice keeps its existing invitation gate.
-
-- Suite authority regression covers direct editable menu action/source references, not only component blocks.
-
-- Responses terminal-output regression: after response.output_item.done plus response.completed with empty output, execute the finalized read-only call once, replay encrypted reasoning and matching call_id, and show the final answer. Missing/incomplete terminal events, unfinished starts, duplicate done events and conflicting terminal arguments/namespaces must execute nothing. Synthetic real-SDK streaming suite and the installed saved-plan read-only round trip pass (installed source 1f073a3b8).
-- Editable app suites: page-level element controls and subtree source bindings reference only Actions declared by that suite; expanding a page into individual blocks must not require an opaque Component wrapper.
-
-- Mac menu inventory: run the saved read Action with icon-bearing snapshots above 64 KiB; every device and thumbnail must survive the negotiated browser result budget. Check this on the installed app and production page, not only with renderer fixtures.
-
-- Commander Thingtime login: follow `Commander/docs/TESTING.md` callback registration recovery checks for native and registered-loopback handoff, fail-closed registration/capability errors, environment binding, and persisted account identity.
-
-## MongoDB health-check connection pressure
-
-- [ ] Run repeated and concurrent health checks against the same selected
-      MongoDB target. Confirm they reuse the application client and
-      coalesce overlapping checks rather than creating a client per request.
-- [ ] Confirm health checks never close a client or pool shared by application
-      requests; application reads and writes still work after health checks.
-- [ ] With distinct home and custom database selections, verify each health
-      check uses only its selected database and never reads, writes, or reuses
-      the other database's client context. Repeat while checks overlap.
-- [ ] Verify idle application sockets retire after the configured idle timeout
-      and subsequent requests reconnect successfully. Record production recovery as
-      pending until the affected production path is independently verified.
-### Transfer speed windows (2026-10-19)
-
-- Check each decimal bit unit and logical file/folder/inode unit independently
-  for upload and download, including non-aligned rolling-window boundaries,
-  large counters, idle zero, unknown byte telemetry, pause/resume, account change
-  and at least 24 hours of bounded history. Retried receipts and retained offsets
-  must not inflate either direction. Journal failure must not count a completion.
-- Add multiple trackers with different windows, apply and save their settings,
-  reload, remove one and save again. Invalid windows must remain rejected.
-  In actual Builder edit each tracker label, control and reading separately.
-  Check save-in-flight controls and desktop/mobile full-page overflow.
-- On the signed installed Mac, compare real transferred payload totals and
-  logical confirmations against the live readings. Verify native adapters that
-  omit telemetry show unavailable rather than a fabricated rate. Synthetic
-  fixture checks do not establish installed or provider throughput acceptance.
+- Commander account restart recovery: retain all saved account metadata across rebuilds and restarts; restore the exact issuing origin/client (including legacy IDs), switch between environments and back, and retry a temporarily locked Keychain on focus without removing the account. Cloud sync must use the saved issuer and refuse redirects; a changed next-login profile must never receive another account's token. Confirm the production desktop callback registration separately before claiming live sign-in acceptance.

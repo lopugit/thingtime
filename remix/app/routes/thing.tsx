@@ -1027,9 +1027,8 @@ function GenericThingPage() {
 							</Flex>
 						) : null}
 
-						{thing && !isMetadataThing ? <ThingParentPaths thing={thing as any} /> : null}
-						{sections.preview && thing && (attachment || thing.thingtime?.includes('file')) ? <ThingFileLocation key={thing.id} thing={thing as any} /> : null}
-						{sections.preview && attachment ? <ThingAttachmentDetail attachment={attachment} references={references} /> : null}
+						{attachment && (thing as any)?.localRetentionError ? <Text role="status" color="orange.700" fontSize="sm">{(thing as any).localRetentionError}</Text> : null}
+						{sections.preview && attachment ? <ThingAttachmentDetail key={requestKey} attachment={attachment} references={references} onSaveDetails={!linkKey && thing?.author?.id === currentUser?.id && !thing?.targetId && attachment.id.startsWith('local-file-') ? async details => { await api.v1.attachments.annotate({ id: attachment.id, ...details }); refreshThing(); } : undefined} /> : null}
 
 						{sections.preview && post ? (
 							<Stack spacing={3} minW={0}>

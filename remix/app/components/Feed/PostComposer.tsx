@@ -168,9 +168,8 @@ const Eyebrow = ({ children }: { children: React.ReactNode }) => (
 );
 
 export const PostComposer = (props: PostComposerProps) => {
-  const user = useCurrentUser();
-  const composer = <AccountPostComposer key={`${user?.id || 'guest'}:${props.editPost?.id || props.parentId || props.initialDraft?.id || 'new'}:${props.subspace?.id || ''}`} {...props} />;
-  return props.editPost || props.initialDraft ? composer : <CharacterComposer key={user?.id || 'guest'}>{composer}</CharacterComposer>;
+  const user = useWorkspaceUser();
+  return <AccountPostComposer key={`${user?.id || 'guest'}:${props.editPost?.id || props.parentId || 'new'}:${props.subspace?.id || ''}`} {...props} />;
 };
 const AccountPostComposer = (props: PostComposerProps) => {
   const { onPosted, parentId, onClose, editPost, subspace } = props;

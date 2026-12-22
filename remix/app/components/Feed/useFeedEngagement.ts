@@ -107,21 +107,9 @@ export const useFeedEngagement = ({ activeAlgorithmId }: UseFeedEngagementArgs):
     const batch = events.slice(0, TRACK_BATCH_LIMIT);
     queueRef.current = events.slice(TRACK_BATCH_LIMIT);
 
-    if (options?.beacon && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
-      try {
-        const sent = navigator.sendBeacon(
-          '/api/v1/algorithms/track',
-          new Blob([JSON.stringify({ algorithmId: algorithmIdRef.current, events: batch })], {
-            type: 'application/json'
-          })
-        );
-        if (sent) return;
-      } catch {
-        // fall through to the api method
-      }
-    }
-
-    return apiRef.current.v1.algorithms
+    // Always use the workspace facade. A direct sendBeacon would bypass the
+    // anonymous/offline routing and could borrow a later account's cookies.
+    apiRef.current.v1.algorithms
       .track({ algorithmId: algorithmIdRef.current, events: batch })
       .then((resp: any) => {
         // growth milestones (🥚→🐣→🐥→🧠): the server returns the

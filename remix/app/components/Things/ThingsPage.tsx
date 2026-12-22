@@ -1,21 +1,5 @@
-import { CharacterWorkspacePicker } from '../Characters/CharacterContentScope';
-import { useCharacterContentPath } from '../Characters/CharacterScope';
-import { useDataPlane } from '~/hooks/useDataPlane';
-import { LocalApiView, useLocalApiView } from '~/local-workspace/LocalApiView';
 import { useWorkspaceScope } from '~/hooks/useWorkspaceScope';
 import { LOCAL_WORKSPACE_CHANGED } from '~/local-workspace/runtime.client';
-import { requireLibraryArchiveRead, requireLibraryArchiveCapability } from '~/utils/libraryArchiveCapabilities.client';
-import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
-import { useMountedRef } from '~/hooks/useMountedRef';
-import { MobileDeviceSetupEntry, MobileDeviceSetupPage } from '../Devices/MobileDeviceSetupEntry';
-import { LidarScanControls } from '../NativeBridge/LidarScanControls';
-import { openDeviceCloudFolder } from '~/fileSync/deviceFolderNavigation.client';
-import { builderAppLaunchHref } from '../Builder/builderAppNavigation';
-import { openSharePreview } from '~/components/Sharing/sharePreviewLink';
-import { BUILDER_THING_KIND } from '~/schemas/builderThing';
-import { UnfiledAttachmentsPage } from './UnfiledAttachmentsPage';
-import { ActivityManagerPage } from '~/components/Activity/ActivityManagerPage';
-import { DeviceSyncPanel, DeviceSyncedFilesPage } from '~/components/Devices/DeviceSyncBrowser';
 import { openThingHistory, TimelineLibrary } from '~/components/Timeline/TimelineHost';
 import { isManagedLibraryThing, isTopLevelLibraryThing } from './thingsCore';
 import { FilesystemThingsPage } from './FilesystemThingsBrowser';
@@ -183,7 +167,11 @@ export type ThingsLocationPicker = { onLocationChange: (folderId: string | null,
 const builderItemKinds = new Set<string>(BUILDER_KIND_FILTERS.map(({ id }) => id).filter(id => id !== 'all' && id !== 'apps'));
 const isBuilderItem = (thing: ThingsThing) => isBuilderApp(thing) || builderItemKinds.has(primaryKindOf(thing));
 
-type ThingsPageProps = { builderMode?: boolean; locationPicker?: ThingsLocationPicker };
+const ThingsPageContents = () => {
+  const [params] = useSearchParams();
+  const scope = useWorkspaceScope();
+  return params.has("files") ? <FilesystemThingsPage /> : <ThingsLibraryPage key={scope} />;
+};
 
 export const ThingsPage = ({ builderMode = false, locationPicker }: ThingsPageProps) => {
   const [params] = useSearchParams();

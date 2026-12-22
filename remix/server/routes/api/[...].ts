@@ -20,13 +20,7 @@ type RouteModule = {
 
 export const routeModules: Record<string, () => Promise<RouteModule>> = {
   ...actionDataRoutes,
-  'v1/social-previews': () => import('../../../app/routes/api/v1/social-previews/_social-previews'),
-  'v1/maps': () => import('../../../app/routes/api/v1/maps/_maps'),
-  'v1/devices/node/identity': () => import('../../../app/routes/api/v1/devices/node/identity/_identity'),
-  'v1/devices/disconnect': () => import('../../../app/routes/api/v1/devices/disconnect/_disconnect'),
-  'v1/files/batches': () => import('../../../app/routes/api/v1/files/batches/_batches'),
-  'v1/files/sync-transfer-admissions': () => import('../../../app/routes/api/v1/files/sync-transfer-admissions/_sync-transfer-admissions'),
-  'v1/files': () => import('../../../app/routes/api/v1/files/_files'),
+  'v1/things/interactions': () => import('../../../app/routes/api/v1/things/interactions/_interactions'),
   'v1/lopu/network': () => import('../../../app/routes/api/v1/lopu/network/_network'),
   'v1/lopu/tasks': () => import('../../../app/routes/api/v1/lopu/tasks/_tasks'),
   'v1/admin/mongodb/connections': () => import('../../../app/routes/api/v1/admin/mongodb/connections/_connections'),
@@ -481,11 +475,9 @@ export default defineHandler(async (event) => {
         return jsonResponse({ ok: false, error: 'Configure private account services on this deployment.' }, { status: 503, headers: { 'Cache-Control': 'private, no-store' } });
       if (event.req.headers.get('Sec-Fetch-Site') === 'cross-site' || (method !== 'GET' && event.req.headers.get('Origin') !== local.origin))
         return jsonResponse({ ok: false, error: 'Use the same Thingtime origin.' }, { status: 403, headers: { 'Cache-Control': 'private, no-store' } });
-      if (path === 'v1/ai/chatgpt-plan' && !await selectedRuntimeSupportsPlan(configured, event.req.signal))
-        return jsonResponse({ ok: false, error: 'The selected API does not support portable ChatGPT plan connections. Update that runtime first.' }, { status: 409, headers: { 'Cache-Control': 'private, no-store' } });
-      // Nitro's lazy request is not a native Request; preserve its body API
-      // while pinning the selected origin across asynchronous negotiation.
-      return proxyApiRequestToFallback(event.req, { expectedOrigin: configured, stripForwardedOrigin: true });
+      // Nitro's lazy server request is not a native Undici Request. Preserve
+      // its public body interface and sanitize the copied upstream headers.
+      return proxyApiRequestToFallback(event.req, { stripForwardedOrigin: true });
     }
     // Root data uses this same fallback. Forward its public database
     // precondition and selection unchanged for the upstream to enforce.

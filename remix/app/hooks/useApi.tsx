@@ -1,20 +1,8 @@
-import { EXPANDED_WEBPAGE_AUTHORING_REQUIREMENTS, usesExpandedWebpageAuthoring } from '~/schemas/cssDeclarationNames';
-import { actionActivationWriteMinimum } from '~/schemas/webpageActivation';
-import { requireSharedContentCapability, sharedContentWrite } from '~/utils/sharedContentCapabilities';
-import { CONTENT_EXECUTION_READ_REQUIREMENTS } from '~/backups/contentCreation';
-import { BACKUP_WORKSPACE_PATH, BACKUP_WORKSPACE_REQUIREMENTS, type BackupWorkspaceCatalog, type BackupWorkspaceEntry, type BackupWorkspacePage, type BackupWorkspaceReview, type BackupWorkspaceCommand } from '~/backups/workspace';
-import type { BackupJobView } from '~/backups/workflow';
-import { BACKUP_DESTINATIONS_PATH, BACKUP_DESTINATIONS_REQUIREMENTS, type BackupDestinationsResult } from '~/backups/destinations';
-import { AUTHORED_CONTROL_REQUIREMENTS, MAP_POINTS_SOURCE_REQUIREMENTS, PAGE_COLLECTION_REQUIREMENTS, PASSIVE_SOURCE_REQUIREMENTS, SOURCE_INPUT_REFERENCE_REQUIREMENTS, usesAuthoredControls, usesMapPointsSource, usesPageCollections, usesPassiveSource, usesSourceInputReferences } from '~/schemas/authoredControls';
-import { CONNECTOR_PROTECTIONS_FEATURE, CONNECTOR_PROTECTIONS_PATH, CONNECTOR_PROTECTIONS_VERSION, type ConnectorConfirmationPatch } from '~/api/utils/chatgpt/connectorProtections';
-import { isBuilderThing } from '~/schemas/builderThing';
-import { hasRenderComponent, THING_PRESENTATION_REQUIREMENTS } from '../components/Thingtime/renderComponentDeclaration';
-import { hasLiveSourceBinding } from '~/schemas/liveSources';
-import { FILE_SYNC_REQUIREMENTS } from '~/fileSync/configuration';
-import { THING_STORAGE_CLOUD_WRITE_REQUIREMENTS } from '~/utils/thingStoragePolicy';
-import { parseCloudFile, parseCloudFileCommit, type CloudFileCommit } from '~/fileSync/cloudFile';
-import type { TimelineScope } from '~/timeline/contract';
-import { useCharacterScope, CHARACTER_HEADER } from '~/components/Characters/CharacterScope';
+import { startNotificationHistorySync } from '../local-workspace/notifications.client';
+import { WorkspaceApiIdentity } from '../local-workspace/apiIdentity';
+import { useOfflineWorkspace } from './useWorkspaceUser';
+import { accountApi, startAccountWorkspaceSync } from '../local-workspace/accountApi.client';
+import { anonymousApi } from '../local-workspace/api.client';
 import type { VersionRequest } from '../timeline/publishedVersion';
 import type { BranchCheckoutRequest } from '../timeline/branchCheckout';
 import { timelineRequestScope, type TimelineStorage } from '../timeline/storageScope';
@@ -1181,8 +1169,9 @@ export function useApi() {
           return asyncFetcher.submit(args, { action: '/api/v1/things/export', signal, errorContext: 'export Things' });
         }, options?.signal);
       }, [asyncFetcher]),
-      import: useCallback(async (args: { manifest: unknown; files?: Record<string, string>; folderId?: string | null }, options?: { signal?: AbortSignal }) => {
-        await requireSharedContentCapability('api.things-import');
+      import: useCallback(async (args: { manifest: unknown; files?: Record<string, string>; localFiles?: Map<string, Uint8Array>; folderId?: string | null }, options?: { signal?: AbortSignal }) => {
+        if (args.localFiles !== undefined) throw new Error('Local file bytes require the local workspace importer; they cannot be sent to an account endpoint');
+        await requireThingtimeCapability('api.things-import', '1.11.0');
         return asyncFetcher.submit(args, { action: '/api/v1/things/import', signal: options?.signal, errorContext: 'import Things' });
       }, [asyncFetcher]),
       // scope: 'subspaces' narrows the page to posts from the viewer's ACTIVE
