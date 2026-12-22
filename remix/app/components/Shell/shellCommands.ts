@@ -95,6 +95,15 @@ export const SHELL_COMMANDS = [
 	'schemas.create',
 	'schemas.docs',
 	'schemas.more',
+	// The Components library: search, the Schemas button, the library, view,
+	// sort and show pills, and Load more.
+	'components.submit',
+	'components.schemas',
+	'components.lib',
+	'components.view',
+	'components.sort',
+	'components.scope',
+	'components.more',
 	// The Lopu page: Chat or Voice ({mode}), show or hide the conversations
 	// column, open the conversations sheet (mobile), Sign in and Create an account.
 	'lopu.mode',
