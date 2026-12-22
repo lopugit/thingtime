@@ -20,7 +20,7 @@ const memoryStorage = (initial: Record<string, string> = {}) => {
 };
 
 test('comments open by default, showing the existing first page of five', () => {
-	assert.deepEqual(DEFAULT_COMMENT_PREFERENCES, { openByDefault: true, initialCount: 5 });
+	assert.deepEqual(DEFAULT_COMMENT_PREFERENCES, { openByDefault: true, initialCount: 5, fullEditor: true });
 	assert.deepEqual(readCommentPreferences(memoryStorage()), DEFAULT_COMMENT_PREFERENCES, 'a fresh browser opens comments');
 	assert.equal(commentsStartOpen({ preferences: DEFAULT_COMMENT_PREFERENCES }), true, 'a feed card opens its conversation without a click');
 });
@@ -33,19 +33,19 @@ test('turning the preference off keeps feed cards closed, but conversation pages
 });
 
 test('normalizing keeps only known values and falls back per field', () => {
-	assert.deepEqual(normalizeCommentPreferences({ openByDefault: false, initialCount: 3 }), { openByDefault: false, initialCount: 3 });
-	assert.deepEqual(normalizeCommentPreferences({ openByDefault: 'false', initialCount: 7 }), DEFAULT_COMMENT_PREFERENCES, 'strings and unlisted counts are rejected');
-	assert.deepEqual(normalizeCommentPreferences({ initialCount: '10' }), { openByDefault: true, initialCount: 10 }, 'a stored numeric string is a listed count');
+	assert.deepEqual(normalizeCommentPreferences({ openByDefault: false, initialCount: 3, fullEditor: false }), { openByDefault: false, initialCount: 3, fullEditor: false });
+	assert.deepEqual(normalizeCommentPreferences({ openByDefault: 'false', initialCount: 7, fullEditor: 'false' }), DEFAULT_COMMENT_PREFERENCES, 'strings and unlisted counts are rejected');
+	assert.deepEqual(normalizeCommentPreferences({ initialCount: '10' }), { openByDefault: true, initialCount: 10, fullEditor: true }, 'a stored numeric string is a listed count');
 	for (const value of [null, undefined, [], 'open', 42]) assert.deepEqual(normalizeCommentPreferences(value), DEFAULT_COMMENT_PREFERENCES);
 	for (const count of COMMENT_INITIAL_COUNTS) assert.equal(normalizeCommentPreferences({ initialCount: count }).initialCount, count);
 });
 
 test('a write round-trips through storage and survives corrupt or blocked storage', () => {
 	const storage = memoryStorage();
-	assert.deepEqual(writeCommentPreferences({ openByDefault: false }, storage), { openByDefault: false, initialCount: 5 });
-	assert.deepEqual(writeCommentPreferences({ initialCount: 2 }, storage), { openByDefault: false, initialCount: 2 }, 'a patch keeps the other field');
-	assert.deepEqual(JSON.parse(storage.values.get(COMMENT_PREFERENCES_KEY)!), { openByDefault: false, initialCount: 2 });
-	assert.deepEqual(readCommentPreferences(storage), { openByDefault: false, initialCount: 2 });
+	assert.deepEqual(writeCommentPreferences({ openByDefault: false }, storage), { openByDefault: false, initialCount: 5, fullEditor: true });
+	assert.deepEqual(writeCommentPreferences({ initialCount: 2, fullEditor: false }, storage), { openByDefault: false, initialCount: 2, fullEditor: false }, 'a patch keeps the other field');
+	assert.deepEqual(JSON.parse(storage.values.get(COMMENT_PREFERENCES_KEY)!), { openByDefault: false, initialCount: 2, fullEditor: false });
+	assert.deepEqual(readCommentPreferences(storage), { openByDefault: false, initialCount: 2, fullEditor: false });
 
 	assert.deepEqual(readCommentPreferences(memoryStorage({ [COMMENT_PREFERENCES_KEY]: '{' })), DEFAULT_COMMENT_PREFERENCES, 'corrupt JSON falls back to open');
 
@@ -58,5 +58,5 @@ test('a write round-trips through storage and survives corrupt or blocked storag
 		}
 	};
 	writeCommentPreferences({ openByDefault: false, initialCount: 3 }, blocked);
-	assert.deepEqual(readCommentPreferences(blocked), { openByDefault: false, initialCount: 3 }, 'this tab keeps the choice in memory when storage is unavailable');
+	assert.deepEqual(readCommentPreferences(blocked), { openByDefault: false, initialCount: 3, fullEditor: true }, 'this tab keeps the choice in memory when storage is unavailable');
 });

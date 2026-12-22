@@ -1,3 +1,5 @@
+import { PublicError } from '../errors/safeError';
+import { transferFailure } from './transferFailure';
 import { findViewableThing, listThings, toPublicThings, isFail, fail, type Viewer, type ThingDoc, type PublicThing } from './things';
 import { resolveSharedComposition, type SharedComposition } from '../actions/sharedComposition';
 import { rewriteComposition } from '../actions/forkCompositionCore';
@@ -49,7 +51,7 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
   const liveEmojiSources = new Map<string, Map<string, TransferEmojiSource>>();
   // A runaway guard on time, not size: the host ends a request at 300 s.
   const deadline = Date.now() + HOST_RUN_MS;
-  const check = () => { signal?.throwIfAborted(); if (Date.now() > deadline) throw new Error('Export timed out'); };
+  const check = () => { signal?.throwIfAborted(); if (Date.now() > deadline) throw new PublicError('Export timed out'); };
   try {
     const bundle = await collectTransfer(input.ids as string[], {
       read: async (id) => {
@@ -60,9 +62,9 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
         // portable input or a shared-link/PAT viewer. Child rows are not roots.
         if ((!doc || (doc.thingtime.length === 1 && doc.thingtime[0] === 'chat-archive')) &&
           context.archiveOwnerId && context.archiveOwnerId === viewer?.id && !viewer.pat) {
-          const archive = await deps.readArchive(context.archiveOwnerId, id).catch(() => { throw new Error('Archive history is unavailable'); });
+          const archive = await deps.readArchive(context.archiveOwnerId, id).catch(() => { throw new PublicError('Archive history is unavailable'); });
           if (archive) {
-            if (archive.group.root.id !== id) throw new Error('Archive history is unavailable');
+            if (archive.group.root.id !== id) throw new PublicError('Archive history is unavailable');
             archives.set(id, structuredClone(archive));
             docs.set(id, structuredClone(archive.group.root));
             return docs.get(id)!;
@@ -71,9 +73,9 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
         if ((!doc || (doc.thingtime.length === 1 && doc.thingtime[0] === 'chat')) &&
           context.liveChatOwnerId && context.liveChatOwnerId === viewer?.id && !viewer.pat) {
           const archive = await deps.readLiveArchive(viewer, id, context.liveChatOwnerId, signal)
-            .catch(() => { throw new Error('Complete chat history or media is unavailable for export'); });
+            .catch(() => { throw new PublicError('Complete chat history or media is unavailable for export'); });
           if (archive) {
-            if (archive.group.root.id !== id) throw new Error('Chat history is unavailable');
+            if (archive.group.root.id !== id) throw new PublicError('Chat history is unavailable');
             liveEmojiSources.set(id, new Map((archive.transferEmojis || []).map(source => [source.thing.id, source])));
             archives.set(id, structuredClone(archive));
             docs.set(id, structuredClone(archive.group.root));
@@ -98,13 +100,13 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
         }
         if (!doc) throw fail(404, 'Thing not found');
         const thing = (await deps.project([doc], viewer))[0];
-        if (isProtectedThingtime(thing.thingtime)) throw new Error('This managed Thing needs its dedicated export workflow');
+        if (isProtectedThingtime(thing.thingtime)) throw new PublicError('This managed Thing needs its dedicated export workflow');
         docs.set(id, content(thing));
         stored.set(id, doc);
         if (canForkThing(thing) && (input.includeDependencies !== false || input.includeFiles !== false)) {
           const composition = await deps.resolve(viewer, id, { contentRoot: true });
           if (isFail(composition)) throw composition;
-          if (input.includeDependencies !== false && [...composition.requiredReferences].some((ref) => !composition.references.has(ref))) throw new Error('A referenced dependency is unavailable; repair its sharing before exporting');
+          if (input.includeDependencies !== false && [...composition.requiredReferences].some((ref) => !composition.references.has(ref))) throw new PublicError('A referenced dependency is unavailable; repair its sharing before exporting');
           compositions.set(id, composition);
           const included = input.includeDependencies === false ? [composition.root] : [...composition.docs.values()];
           for (const projected of await deps.project(included, viewer)) {
@@ -115,7 +117,7 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
             // A shared dependency can appear through several authorized roots.
             // Do not let a later context silently change its portable meaning.
             const previous = docs.get(portable.id);
-            if (previous && portable.id !== id && JSON.stringify(previous.crystal) !== JSON.stringify(portable.crystal)) throw new Error('A dependency has conflicting saved contexts; export these roots separately');
+            if (previous && portable.id !== id && JSON.stringify(previous.crystal) !== JSON.stringify(portable.crystal)) throw new PublicError('A dependency has conflicting saved contexts; export these roots separately');
             docs.set(portable.id, portable);
             stored.set(portable.id, composition.docs.get(portable.id)!);
             authorizedRoots.set(portable.id, id);
@@ -144,7 +146,7 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
     for (const archive of archives.values()) {
       const { participants, messages, reactions } = archive.group;
       for (const row of [...participants, ...messages, ...reactions]) {
-        if (included.has(row.id)) throw new Error('Archive history has conflicting IDs');
+        if (included.has(row.id)) throw new PublicError('Archive history has conflicting IDs');
         included.set(row.id, row);
       }
       for (const id of archive.emojiIds) {
@@ -152,19 +154,19 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
         let source = emojiSources.get(id);
         if (!source) {
           source = liveEmojiSources.get(archive.group.root.id)?.get(id) || await deps.readEmoji(viewer?.id, id) || undefined;
-          if (!source || source.thing.id !== id || included.has(id)) throw new Error('An archive emoji is unavailable');
+          if (!source || source.thing.id !== id || included.has(id)) throw new PublicError('An archive emoji is unavailable');
           emojiSources.set(id, source);
           included.set(id, structuredClone(source.thing));
         }
       }
       for (const target of archive.attachmentTargets) {
-        if (archiveTargets.has(target.id)) throw new Error('Archive media has conflicting IDs');
+        if (archiveTargets.has(target.id)) throw new PublicError('Archive media has conflicting IDs');
         archiveTargets.set(target.id, target.targetId);
       }
       for (const file of archive.inlineAvatarFiles || []) {
         if (inlineAvatars.has(file.id) || archiveTargets.get(file.id) !== file.targetId ||
           !participants.some(person => person.id === file.targetId && person.crystal.avatarFileId === file.id)) {
-          throw new Error('Archive avatar has conflicting identity');
+          throw new PublicError('Archive avatar has conflicting identity');
         }
         inlineAvatars.set(file.id, file);
       }
@@ -173,8 +175,8 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
     for (const thing of plan.things) if (thing.folderId && !included.has(thing.folderId)) delete thing.folderId;
     const recordings = plan.things.filter(isTransferRecording);
     const emojis = plan.things.filter(isTransferEmoji);
-    if (recordings.length && input.includeFiles === false) throw new Error('Recordings require their file bytes; download a ZIP with files included');
-    if (emojis.length && input.includeFiles === false) throw new Error('Custom emojis require their image bytes; download a ZIP with files included');
+    if (recordings.length && input.includeFiles === false) throw new PublicError('Recordings require their file bytes; download a ZIP with files included');
+    if (emojis.length && input.includeFiles === false) throw new PublicError('Custom emojis require their image bytes; download a ZIP with files included');
     if (input.includeFiles !== false || input.includeLinks !== false) {
       const includedIds = new Set(plan.things.map((thing) => thing.id));
       const targets = new Map<string, { targetId: string; sharedRoot?: string }>();
@@ -182,7 +184,7 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
         targets.set(file.id, { targetId: file.targetId, sharedRoot: authorizedRoots.get(file.targetId) });
       }
       for (const [id, targetId] of archiveTargets) {
-        if (targets.has(id) || includedIds.has(id)) throw new Error('Archive media has conflicting IDs');
+        if (targets.has(id) || includedIds.has(id)) throw new PublicError('Archive media has conflicting IDs');
         targets.set(id, { targetId });
       }
       for (const thing of plan.things) {
@@ -211,7 +213,7 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
       const recordingIds = new Set(recordings.map(thing => thing.id));
       for (const [id, target] of targets) {
         check();
-        if (!includedIds.has(target.targetId)) throw new Error('An attachment target is missing');
+        if (!includedIds.has(target.targetId)) throw new PublicError('An attachment target is missing');
         const inlineAvatar = inlineAvatars.get(id);
         if (inlineAvatar) {
           if (input.includeFiles === false) continue;
@@ -226,12 +228,12 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
         if ('excluded' in result && result.excluded) continue;
         if (emojiSources.has(target.targetId) && (result.linked || result.attachment.size <= 0 ||
           result.attachment.size > 512 * 1024 || !['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(result.attachment.contentType))) {
-          throw new Error('Custom emojis require a stored image up to 512 KiB');
+          throw new PublicError('Custom emojis require a stored image up to 512 KiB');
         }
         if (result.linked ? input.includeLinks === false : input.includeFiles === false) continue;
         let portableId = id;
         if (recordingIds.has(id)) {
-          if (result.linked) throw new Error('A recording must contain stored file bytes');
+          if (result.linked) throw new PublicError('A recording must contain stored file bytes');
           let index = 0;
           do { portableId = `recording-file:${index++}`; } while (reservedIds.has(portableId));
           reservedIds.add(portableId);
@@ -240,7 +242,7 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
         (plan.attachmentOrder ||= []).push(portableId);
         if (result.linked) {
           const attachment = result.attachment;
-          if (!attachment.url || attachment.nsfw || attachment.pending) throw new Error('Linked media cannot be exported');
+          if (!attachment.url || attachment.nsfw || attachment.pending) throw new PublicError('Linked media cannot be exported');
           (plan.links ||= []).push({ id, targetId: target.targetId, url: attachment.url, mediaKind: attachment.mediaKind, ...transferAnnotations(attachment) });
           continue;
         }
@@ -260,7 +262,7 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
     const exportedMedia = new Map([...plan.files, ...(plan.links || [])].map(file => [file.id, file.targetId]));
     for (const [id, targetId] of archiveTargets) {
       if (exportedMedia.get(id) !== targetId) {
-        throw new Error('Archives require all their media; include files and links');
+        throw new PublicError('Archives require all their media; include files and links');
       }
     }
     validateChatArchiveRecords(plan);
@@ -268,5 +270,5 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
     const refusal = transferLimitRefusal(plan, limits);
     if (refusal) throw fail(413, refusal);
     return { ok: true as const, plan };
-  } catch (error) { return isFail(error) ? error : fail(422, error instanceof Error ? error.message : 'Export failed'); }
+  } catch (error) { return transferFailure(error, 422, 'Export failed', signal); }
 };
