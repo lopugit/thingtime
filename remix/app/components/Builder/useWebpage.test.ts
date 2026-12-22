@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { hasPendingEdits, loadWebpageClient, mergeSavedWebpage, pageNeedsSave, resolveWebpageClient, saveComponentRender, type ResolvedWebpage } from './useWebpage';
+import { adoptsRefresh, componentWrites, hasPendingEdits, loadWebpageClient, mergeSavedWebpage, pageNeedsSave, resolveWebpageClient, saveComponentRender, withComponentFence, type ResolvedWebpage } from './useWebpage';
+import { readFileSync } from 'node:fs';
 import { APP_LAYOUT_PAGE_KEY } from '~/schemas/thingtimeApp/appLayout';
 import { MAX_WEBPAGE_ROUTE_CHARS } from '~/schemas/registry';
 import { THINGTIME_CAPABILITY_MANIFEST_PATH } from '~/api/utils/capabilities/capabilityContract';
@@ -174,4 +175,53 @@ test('pending Component edits keep a background refresh from adopting a newer sa
 	assert.equal(hasPendingEdits(false, {}), false);
 	assert.equal(hasPendingEdits(true, {}), true);
 	assert.equal(hasPendingEdits(false, { c1: { tag: 'p' } }), true);
+});
+
+test('a Component edit is fenced on the version it started from', async () => {
+	// first edit: the stored version is the fence
+	let fences = withComponentFence({}, 'c1', '2026-12-01T00:00:00.000Z');
+	// a newer copy arrives (addComponent after another writer) and the user types again
+	fences = withComponentFence(fences, 'c1', '2026-12-02T00:00:00.000Z');
+	assert.deepEqual(fences, { c1: '2026-12-01T00:00:00.000Z' });
+	// a Component with no stored version keeps "no fence", it does not pick one up later
+	assert.deepEqual(withComponentFence(withComponentFence({}, 'c2', undefined), 'c2', '2026-12-02T00:00:00.000Z'), { c2: undefined });
+
+	const writes = componentWrites({ c1: { tag: 'p' } }, fences);
+	assert.deepEqual(writes, [{ componentId: 'c1', render: { tag: 'p' }, expectedUpdatedAt: '2026-12-01T00:00:00.000Z' }]);
+	// the write carries the old fence, so the server answers 409 instead of overwriting
+	const sent: any[] = [];
+	const result = await saveComponentRender(async (body) => { sent.push(body); return { ok: false, error: 'This Thing changed since you opened it.' }; }, writes[0].componentId, writes[0].render, writes[0].expectedUpdatedAt);
+	assert.equal(sent[0].expectedUpdatedAt, '2026-12-01T00:00:00.000Z');
+	assert.deepEqual(result, { ok: false, error: 'Component not saved: This Thing changed since you opened it.' });
+});
+
+test('a refresh replaces the draft only when no page or Component edit is pending', () => {
+	const idle = { hasPage: true, targetChanged: false, dirty: false, componentEdits: {} };
+	assert.equal(adoptsRefresh(idle), true);
+	assert.equal(adoptsRefresh({ ...idle, dirty: true }), false);
+	assert.equal(adoptsRefresh({ ...idle, componentEdits: { c1: {} } }), false);
+	// another page, or no page at all, always replaces
+	assert.equal(adoptsRefresh({ ...idle, componentEdits: { c1: {} }, targetChanged: true }), true);
+	assert.equal(adoptsRefresh({ ...idle, dirty: true, hasPage: false }), true);
+});
+
+// The helpers above only matter where the hook and the editors call them.
+// These pin the call sites, so removing one fails here.
+test('save, refresh and both editors go through the tested helpers', () => {
+	const read = (name: string) => readFileSync(new URL(name, import.meta.url), 'utf8');
+	const hook = read('./useWebpage.ts');
+	const save = hook.slice(hook.indexOf('const save = React.useCallback'), hook.indexOf('const resetToDefault'));
+	assert.match(save, /componentWrites\(componentEditsRef\.current, componentFencesRef\.current\)/);
+	assert.match(save, /saveComponentRender\([^;]*expectedUpdatedAt\)/);
+	assert.match(save, /if \(!resp\.ok\) return resp;/);
+	assert.match(save, /componentEdits\.length && !dirtyRef\.current && resolved\?\.source === 'user' && page && !pageNeedsSave\(page, options\)/);
+	assert.doesNotMatch(save, /stored\?\.updatedAt\);/);
+	assert.match(hook, /if \(adoptsRefresh\(\{ hasPage: !!data\?\.page, targetChanged, dirty: dirtyRef\.current, componentEdits: componentEditsRef\.current \}\)\) \{\s*setResolved\(data\);/);
+	assert.match(hook, /componentFencesRef\.current = withComponentFence\(componentFencesRef\.current, componentId, stored\?\.updatedAt\);/);
+	assert.match(hook, /dirty: hasPendingEdits\(dirty, componentEdits\)/);
+	assert.match(hook.slice(hook.indexOf('const resetToDefault'), hook.indexOf('const discardDraft')), /clearComponentEdits\(\);/);
+	assert.match(hook, /addEventListener\('beforeunload', warn\)/);
+	assert.match(read('./BuilderDrawer.tsx'), /editable = !!draft\.editComponentRender && canEditComponent\(component, user\?\.id\)/);
+	assert.match(read('./SeamlessPageEditor.tsx'), /latest\.editComponentRender && canEditComponent\(component, userRef\.current\?\.id\)/);
+	assert.doesNotMatch(read('./BuilderDrawer.tsx') + read('./SeamlessPageEditor.tsx'), /!ownerId \|\|/);
 });

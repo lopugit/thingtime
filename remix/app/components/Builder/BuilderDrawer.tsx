@@ -2,7 +2,7 @@ import { LIVE_SOURCES } from '~/schemas/liveSources';
 import {
 	appendChild,
 	canRearrange,
-	applyCssToStyle,
+	applyAttributeEdits, applyCssToStyle, canEditComponent, classText,
 	duplicateNode,
 	childNodePaths,
 	isTemplateNode,
@@ -476,8 +476,7 @@ const TemplateElementInspector = ({ draft, component, element, onElement }: {
 	const [error, setError] = React.useState('');
 	const render = component.crystal?.render;
 	const node = nodeAt(render, element.path);
-	const ownerId = component.author?.id;
-	const editable = !!draft.editComponentRender && (!ownerId || ownerId === user?.id);
+	const editable = !!draft.editComponentRender && canEditComponent(component, user?.id);
 	const select = (path: string | null) => onElement?.(path ? { ...element, path, index: 0 } : null);
 	const attempt = (edit: () => { render: unknown; path?: string | null }) => {
 		if (!editable) return;
@@ -540,8 +539,12 @@ const TemplateElementInspector = ({ draft, component, element, onElement }: {
 						</FieldRow>
 					) : null}
 					<FieldRow label="Class">
-						<Input {...inputStyles} aria-label="Element class" value={String(node.props?.className ?? node.props?.class ?? '')}
-							onChange={(event) => setProps((props) => ({ ...props, class: undefined, className: event.target.value }))} />
+						{classText(node.props) === null ? (
+							<Text fontSize="xs" color="var(--tt-text, #5a5a66)">Set by a binding. Change it under Settings in the Elements view of this Component.</Text>
+						) : (
+							<Input {...inputStyles} aria-label="Element class" value={classText(node.props) ?? ''}
+								onChange={(event) => setProps((props) => ({ ...props, class: undefined, className: event.target.value }))} />
+						)}
 					</FieldRow>
 					<HtmlAttributeEditor
 						key={`${element.path}-attributes`}
@@ -552,11 +555,7 @@ const TemplateElementInspector = ({ draft, component, element, onElement }: {
 						isAllowed={(name) => name !== 'style' && allowsAuthoredHtmlAttribute(authoredHtmlPropName(name), tag)}
 						value={attributes}
 						onChange={(next) =>
-							setProps((props) => {
-								for (const name of Object.keys(attributes)) if (!Object.prototype.hasOwnProperty.call(next, name)) delete props[authoredHtmlPropName(name)];
-								for (const [name, value] of Object.entries(next)) props[authoredHtmlPropName(name)] = value;
-								return props;
-							})
+							setProps((props) => applyAttributeEdits(props, attributes, next, authoredHtmlPropName))
 						}
 					/>
 					<CssPropertyEditor key={`${element.path}-css`} value={styleToCss(node.props?.style)} tagName={tag}

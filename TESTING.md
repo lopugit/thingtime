@@ -46,6 +46,23 @@
 - [ ] 2026-12-23: With a Component edit pending and nothing else changed, a
       second tab saves the same Component; after a background refresh the
       first tab's Save is refused (409) instead of overwriting it.
+- [ ] 2026-12-23: On a platform (library) Component, such as one placed from
+      the Components catalog that you did not write, double-click text in
+      Elements mode: the text is changed for this page only, the inspector
+      offers no template edit, and Save writes the page.
+- [ ] 2026-12-23: Start editing your own Component, let Lopu or a second tab
+      save a newer version of it, then keep typing and Save: the save is
+      refused with a conflict; the newer version is not overwritten.
+- [ ] 2026-12-23: An element whose class is bound to an expression shows "Set
+      by a binding" instead of a Class field; the binding is unchanged after
+      other edits.
+- [ ] 2026-12-23: On an element with `width={80}` and a bound `href`, change
+      `title` in the attribute editor: in the saved Component `width` is
+      still the number 80 and `href` is still the binding.
+- [ ] 2026-12-23: With an unsaved Component edit, reload the tab: the
+      browser asks before leaving. After Save or Discard it does not.
+- [ ] 2026-12-23: With an unsaved Component edit, **Reset to default**: the
+      Component edit is gone and Save is not offered for it.
 
 ## Local workflow steps bundle: Lopu replies on a dev stack (2026-12-19)
 

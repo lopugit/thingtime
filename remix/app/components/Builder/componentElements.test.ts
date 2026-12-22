@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import {
+import { applyAttributeEdits, canEditComponent, classText,
 	appendChild,
 	applyCssToStyle,
 	cssToStyle,
@@ -145,4 +145,37 @@ test('editing one attribute keeps empty attributes that mean something', () => {
 	const image = { tag: 'img', props: { alt: '', src: '/a.png', className: 'x' } };
 	assert.deepEqual(withEditedProps(image, (props) => ({ ...props, className: '' })), { tag: 'img', props: { alt: '', src: '/a.png' } });
 	assert.deepEqual(withEditedProps({ tag: 'p', props: { title: 'x' } }, (props) => ({ ...props, title: undefined })), { tag: 'p' });
+});
+
+test('only the author edits a Component in place; a platform Component has none', () => {
+	assert.equal(canEditComponent({ author: { id: 'me' } }, 'me'), true);
+	assert.equal(canEditComponent({ author: { id: 'someone' } }, 'me'), false);
+	// no author: a platform (library) Component, which the server refuses to write
+	assert.equal(canEditComponent({ author: null }, 'me'), false);
+	assert.equal(canEditComponent({}, 'me'), false);
+	assert.equal(canEditComponent({ author: { id: 'me' } }, undefined), false);
+	assert.equal(canEditComponent({}, undefined), false);
+});
+
+test('a bound class is locked, a text class is editable', () => {
+	assert.equal(classText({ className: 'card wide' }), 'card wide');
+	assert.equal(classText({ class: 'legacy' }), 'legacy');
+	assert.equal(classText({}), '');
+	assert.equal(classText(undefined), '');
+	assert.equal(classText({ className: { ttExpr: ['if', '{on}', 'a', 'b'] } }), null);
+	assert.equal(classText({ className: ['a', 'b'] }), null);
+});
+
+test('editing one attribute leaves the type and the bindings of the others', () => {
+	const props = { width: 80, hidden: true, title: 'Old', href: { ttExpr: ['concat', '/p/', '{id}'] }, 'data-x': 'keep' };
+	const shown = { width: '80', hidden: 'true', title: 'Old', 'data-x': 'keep' };
+	const name = (attribute: string) => attribute;
+	const edited = applyAttributeEdits(props, shown, { ...shown, title: 'New' }, name);
+	assert.deepEqual(edited, { ...props, title: 'New' });
+	assert.equal(edited.width, 80);
+	assert.equal(edited.hidden, true);
+	// removed in the editor: removed; added: written; a binding under the same name: kept
+	const { 'data-x': _gone, ...rest } = shown;
+	assert.deepEqual(applyAttributeEdits(props, shown, { ...rest, alt: '', href: '/typed' }, name), { width: 80, hidden: true, title: 'Old', href: props.href, alt: '' });
+	assert.equal(applyAttributeEdits(props, shown, shown, name).width, 80);
 });

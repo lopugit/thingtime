@@ -271,3 +271,35 @@ export const withEditedProps = <T extends { props?: Record<string, any> }>(node:
 	const { props: _old, ...rest } = node;
 	return (Object.keys(props).length ? { ...rest, props } : rest) as T;
 };
+
+// A Component is edited in place only by its author. Platform Components
+// have no author, so they take the per-page override path instead.
+export const canEditComponent = (component: { author?: { id?: string } | null } | null | undefined, userId: string | null | undefined) =>
+	!!userId && component?.author?.id === userId;
+
+// The class as text, or null when it is bound to an expression or a list:
+// the Class field then stays locked so typing cannot replace the binding.
+export const classText = (props: Record<string, any> | undefined): string | null => {
+	const value = props?.className ?? props?.class;
+	return value === undefined || value === null ? '' : typeof value === 'string' ? value : null;
+};
+
+// Writes only what changed in the attribute editor: `shown` is what the
+// editor displayed (every value as text), `next` what it now holds. An
+// untouched number stays a number, and an untouched binding stays a binding.
+export const applyAttributeEdits = (
+	props: Record<string, any>,
+	shown: Record<string, string>,
+	next: Record<string, string>,
+	propName: (attribute: string) => string
+) => {
+	const result = { ...props };
+	for (const name of Object.keys(shown)) if (!Object.prototype.hasOwnProperty.call(next, name)) delete result[propName(name)];
+	for (const [name, value] of Object.entries(next)) {
+		if (Object.prototype.hasOwnProperty.call(shown, name) && shown[name] === value) continue;
+		const key = propName(name);
+		if (result[key] != null && typeof result[key] === 'object') continue;
+		result[key] = value;
+	}
+	return result;
+};
