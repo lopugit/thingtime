@@ -2391,6 +2391,9 @@ persisted; every check is client-side.
   preserved; persistent failure shows a reachable manual retry, not a blank
   root or reload loop. Storage-denied sessions offer manual retry only.
   Existing rendered content and unrelated resource errors remain untouched.
+  Hold `/api/root-data` for over 25 seconds: Try again covers the blank page
+  with a readable message (never `[object Event]`) and leaves when the page
+  paints. A page of only images, canvas or filled inputs is never covered.
   Run `test:preview-build`; opt into its real Chrome tests with
   `TT_SHARED_PLAYWRIGHT_PATH` and `TT_SHARED_CHROME_PATH`.
   Record the actual browser version, not just the application bundle name.
@@ -3510,6 +3513,13 @@ email whose link points at the attacker.
 
 ## iOS web destination drawer
 
+- [ ] Open a destination that cannot load: the shell shows Try again, which
+      retries that address, and Open Thingtime.com, which switches the drawer to
+      Thingtime.com and clears the old widgets and detaches its queued uploads.
+      With a page and an unsaved draft open, go offline and tap a link: the page
+      and draft stay. End the web process on `/post/<id>`: that post reloads, and
+      ending it again within a minute shows Try again instead of a reload loop.
+      Run `WebViewLoadFailureTests`.
 - [ ] At a phone-width native WebView destination, open the web app navigation
       drawer from the top-left menu icon. The same fixed icon used by mobile web
       stays inside the drawer header while the page and top nav move aside; no

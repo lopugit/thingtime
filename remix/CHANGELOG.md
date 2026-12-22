@@ -388,6 +388,17 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-22: **A stuck iOS shell is no longer a blank white screen.** The
+  native web view covers a destination that never opened with Try again, which
+  retries the address that failed. A failed link leaves the open page as it
+  was. A killed web process reloads the page it was showing once; it earns
+  another reload only after staying up for a minute. A destination other than
+  thingtime.com can also switch to Thingtime.com, which selects it in the
+  drawer and detaches the old destination's widgets, uploads and location. The
+  boot script covers a page that is still empty after 25 seconds, including
+  the router's blank hydrate surface, and uncovers it if the page then paints.
+  Any other content is left alone.
+  **Grok (AI)**, **Claude (AI)**
 - 2026-12-23: **User badges API.** `/api/v1/users/badges` (`api.user-badges`
   1.0.0) lets admins give saved badge Things to users. A badge is any Thing with
   a render Component, or a Component itself, so designs stay editable Things and
