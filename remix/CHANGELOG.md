@@ -420,7 +420,6 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   blocks keep a `children` list on the server (`api.things` 1.77.0,
   `api.things-update` 1.37.0). Parity checked side by side at 1280 and 360 px,
   signed in and out, light and dark, in both interfaces. **Claude (AI)**
-
 - 2026-12-18: **Builder Thingtime: dark buttons hover like native.** The
   feed, settings and Thing page Builder templates now turn the theme's text
   colour on hover and press, as native Chakra buttons do. One test checks
