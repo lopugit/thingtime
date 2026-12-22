@@ -12,6 +12,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-23: **Address suggestions can favour a country or a place.**
+  `POST /api/v1/maps` `suggest` (`api.maps` 1.4.0) accepts an optional
+  `country` (one two-letter code or a list) and `proximity` (`{lat,lng}`), for
+  single and batch lookups. Without them nothing changes. See `docs/maps.md`.
+  **Claude (AI)**
 - 2026-12-23: **A huge route can no longer hold the map server.** `optimize`
   answers 503 when pricing or first placing the stops takes longer than the
   shared five-second hold time, including when all stops share one address.

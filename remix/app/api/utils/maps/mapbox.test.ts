@@ -138,6 +138,43 @@ test('batch input and permanent selection checks cannot bypass validation or rev
 	await assert.rejects(mapboxGeocode('owner-1', input, (async () => Response.json({ batch: [] })) as typeof fetch, reveal), (error: any) => error.status === 502);
 });
 
+test('suggest passes country and proximity to Mapbox and is unchanged without them', async () => {
+	const sent = async (more: object) => {
+		const urls: string[] = [];
+		const bodies: any[] = [];
+		const transport = (async (url: URL, init: RequestInit) => {
+			urls.push(url.search);
+			if (init.body) bodies.push(...JSON.parse(String(init.body)));
+			return Response.json({ features: [], batch: [{ features: [] }] });
+		}) as typeof fetch;
+		await mapboxGeocode('owner-1', { vaultId: 'vault-1', query: 'Example', ...more }, transport, reveal);
+		await mapboxGeocode('owner-1', { vaultId: 'vault-1', queries: [{ id: 'one', query: 'Example' }], ...more }, transport, reveal);
+		return { forward: urls[0], batch: bodies[0] };
+	};
+	const plain = '?q=Example&autocomplete=true&permanent=false&limit=8&types=address%2Cstreet%2Cplace%2Clocality';
+	const token = '&access_token=sk.synthetic-token';
+	const batch = { q: 'Example', autocomplete: true, limit: 8, types: ['address', 'street', 'place', 'locality'] };
+	for (const none of [{}, { country: null, proximity: null }, { country: '' }]) assert.deepEqual(await sent(none), { forward: plain + token, batch });
+	assert.deepEqual(await sent({ country: 'AU' }), { forward: `${plain}&country=au${token}`, batch: { ...batch, country: 'au' } });
+	assert.deepEqual(await sent({ proximity: { lat: -37.81, lng: 144.96 } }), { forward: `${plain}&proximity=144.96%2C-37.81${token}`, batch: { ...batch, proximity: [144.96, -37.81] } });
+	assert.deepEqual(await sent({ country: ['AU', 'nz'], proximity: { lat: 0, lng: 0 } }), { forward: `${plain}&country=au%2Cnz&proximity=0%2C0${token}`, batch: { ...batch, country: 'au,nz', proximity: [0, 0] } });
+});
+
+test('invalid country or proximity is a 400 naming the field, before the credential is read', async () => {
+	const invalid = [
+		...['aus', 'a', 'au,nz', 'a1', 'au\n', 36, {}, [], ['au', ''], ['au', null]].map(country => ({ country })),
+		...['144,-37', 7, {}, [144, -37], { lat: -37 }, { lat: '-37', lng: 144 }, { lat: 91, lng: 0 }, { lat: 0, lng: -181 }, { lat: NaN, lng: 0 }, { lat: 0, lng: Infinity }].map(proximity => ({ proximity }))
+	];
+	for (const input of invalid) {
+		await assert.rejects(mapboxGeocode('owner-1', { vaultId: 'vault-1', query: 'Example', ...input }, (async () => assert.fail('no provider call')) as typeof fetch, async () => assert.fail('no credential read')), (error: any) => {
+			assert.ok(error instanceof MapsError, JSON.stringify(input));
+			assert.equal(error.status, 400);
+			assert.ok(error.message.startsWith(Object.keys(input)[0]));
+			return true;
+		});
+	}
+});
+
 test('cancelled address batches never publish a partial success or start a further chunk', async () => {
 	const controller = new AbortController();
 	let calls = 0;

@@ -17517,6 +17517,11 @@ separate from deterministic discovery/lease tests.
 - Type an address, choose one explicit suggestion, then save using permanent
   geocoding with the exact selected ID. A changed match must refuse saving;
   temporary search results must not survive reload in Things or localStorage.
+- Suggest with `country: 'au'`: every result is in Australia.
+- Suggest a common street name with `proximity: {lat,lng}`: nearby results rank
+  first. Without either input, results are as before.
+- Send `country: 'aus'` or `proximity: {lat: 91, lng: 0}`: each returns 400
+  naming the field, with no provider request.
 - Optimize two or more known points; compare displayed order, line, distance
   and duration with the provider response. Non-roundtrip keeps endpoints fixed.
   Two to 12 plain stops report `solver: 'mapbox-optimization-v1'`; a 13th stop

@@ -71,6 +71,12 @@ Never put an API token in a saved page, Action, query string or source file.
   include allowlisted `featureType`, `accuracy`, and `matchCode` metadata when
   supplied by the provider; absence is unknown, never proof of an exact match.
   The saved app decides how to present or select ambiguous candidates.
+- `suggest` also takes two optional inputs since 1.4.0. `country` is one
+  two-letter ISO 3166-1 code or a list of them, and only returns results from
+  those countries. `proximity` is `{lat,lng}` and ranks nearby results first.
+  They apply to `query` and to every entry of `queries`. Null and empty strings
+  count as absent; other invalid values return 400 naming the field. Repeat the
+  same values on the permanent lookup, so the selected result still matches.
 - For multiple address lookups, `suggest` accepts `queries:[{id,query,expectedId?}]`
   instead of `query`, returning `results:[{id,suggestions}]` in caller order.
   IDs must be unique. Repeated address strings share a provider lookup, and the

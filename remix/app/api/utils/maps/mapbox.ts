@@ -96,8 +96,19 @@ function geocodeSuggestions(data: any) {
 	});
 }
 
+/** Optional search bias, in the forms Mapbox takes. Proximity is [lng, lat]. */
+function searchBias(input: any): { country?: string; proximity?: MapCoordinate } {
+	const { country, proximity } = input ?? {};
+	const codes: unknown[] = absent(country) ? [] : Array.isArray(country) ? country : [country];
+	if (!absent(country) && !(codes.length && codes.every(code => typeof code === 'string' && /^[a-z]{2}$/i.test(code)))) return fail(400, 'country must be a two-letter country code such as au, or a list of them.');
+	const near = absent(proximity) ? undefined : [proximity.lng, proximity.lat];
+	if (near && !coordinate(near)) return fail(400, 'proximity must be {lat, lng} with lat from -90 to 90 and lng from -180 to 180.');
+	return { country: codes.length ? codes.join(',').toLowerCase() : undefined, proximity: near as MapCoordinate | undefined };
+}
+
 export async function mapboxGeocode(ownerId: string, input: any, transport: typeof fetch = fetch, reveal = revealUserVaultValue, signal?: AbortSignal) {
 	if (input?.autocomplete !== undefined && typeof input.autocomplete !== 'boolean') return fail(400, 'Autocomplete must be true or false.');
+	const { country, proximity } = searchBias(input);
 	const permanent = input?.permanent === true;
 	const autocomplete = permanent ? false : input?.autocomplete ?? true;
 	const cachePolicy = permanent ? 'permanent-geocoding-only' as const : 'transient' as const;
@@ -116,7 +127,7 @@ export async function mapboxGeocode(ownerId: string, input: any, transport: type
 			if (signal?.aborted) return fail(499, 'Map request was cancelled.');
 			const queries = unique.slice(offset, offset + GEOCODE_BATCH_SIZE);
 			const data = await providerJson('/search/geocode/v6/batch', { permanent: String(permanent) }, key, transport, signal,
-				queries.map(query => ({ q: query, autocomplete, limit: permanent ? 1 : 8, types: ['address', 'street', 'place', 'locality'] })));
+				queries.map(query => ({ q: query, autocomplete, limit: permanent ? 1 : 8, types: ['address', 'street', 'place', 'locality'], country, proximity })));
 			if (!Array.isArray(data?.batch) || data.batch.length !== queries.length) return fail(502, 'Mapbox returned an incomplete address batch.');
 			queries.forEach((query, index) => byQuery.set(query, geocodeSuggestions(data.batch[index])));
 		}
@@ -131,7 +142,7 @@ export async function mapboxGeocode(ownerId: string, input: any, transport: type
 	if (!query) return fail(400, 'Enter an address.');
 	if (permanent && (typeof input?.expectedId !== 'string' || !input.expectedId)) return fail(400, 'Choose an address suggestion before saving it.');
 	const key = await keyFor(ownerId, input?.vaultId, reveal);
-	const data = await providerJson('/search/geocode/v6/forward', { q: query, autocomplete: String(autocomplete), permanent: String(permanent), limit: permanent ? '1' : '8', types: 'address,street,place,locality' }, key, transport, signal);
+	const data = await providerJson('/search/geocode/v6/forward', { q: query, autocomplete: String(autocomplete), permanent: String(permanent), limit: permanent ? '1' : '8', types: 'address,street,place,locality', ...(country ? { country } : {}), ...(proximity ? { proximity: proximity.join(',') } : {}) }, key, transport, signal);
 	const suggestions = geocodeSuggestions(data);
 	if (permanent && suggestions[0]?.id !== input.expectedId) return fail(409, 'The selected address changed. Search again before saving.');
 	return { ok: true as const, suggestions, cachePolicy };
