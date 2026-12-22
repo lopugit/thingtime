@@ -501,34 +501,50 @@ export const ProfilePage = (props: ProfilePageProps) => {
     if (profile) openSharePreview(`/profile/${encodeURIComponent(profile.username)}`);
   };
 
-  const renderNative = (): React.ReactNode => {
-    // logged-out visitor with no username param — hero copied verbatim from the
-    // previous routes/profile.tsx
-    if (!user && !username) {
-      return (
-			<Flex minHeight="100vh" width="100%" align="center" justify="center" direction="column" gap={4} background="var(--tt-surface, #fafafb)">
-				<Box fontFamily="heading" fontSize="xs" fontWeight="600" letterSpacing="0.14em" textTransform="uppercase" color="var(--tt-muted, #9a9aa6)">
-            Thingtime · Profile
-          </Box>
-          <Box
-            as="h1"
-            fontFamily="heading"
-            fontSize="2xl"
-            fontWeight="700"
-            letterSpacing="-0.02em"
-            background={RAINBOW_TEXT}
-            backgroundSize="calc(100px + 200%)"
-            sx={{
-              WebkitBackgroundClip: 'text',
-              backgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
-              animation: 'var(--tt-rainbow-anim, moving-rainbow 5s linear infinite)'
-            }}
-          >
-            You're not logged in ✨
-          </Box>
-          <Text color="var(--tt-text, #5a5a66)">Log in to see your things.</Text>
-          <Link to="/login">
+      <Flex px={[4, 6]} marginTop="-48px" position="relative" zIndex={1}>
+        <ProfileAvatarCircle
+          avatarUrl={profile.avatarUrl}
+          name={profile.displayName || profile.username}
+          size="96px"
+          borderWidth="4px"
+        />
+      </Flex>
+
+      <Box px={[4, 6]} pt={3} whiteSpace="normal">
+        <Text fontFamily="heading" fontSize="2xl" fontWeight={700} letterSpacing="-0.02em" color="var(--tt-ink, #16161a)">
+          {profile.displayName || profile.username}
+        </Text>
+        <Text fontSize="sm" color="var(--tt-muted, #9a9aa6)">
+          @{profile.username}
+        </Text>
+        {isSelf && user && (
+          <Text mt={1} fontSize="sm" color="var(--tt-text, #5a5a66)">
+            {user.email} {user.emailVerified ? '✅' : '· ✉️ unverified'}
+          </Text>
+        )}
+
+        {profile.bio ? (
+          <Text mt={3} fontSize="sm" color="var(--tt-text, #5a5a66)" whiteSpace="pre-wrap">
+            {profile.bio}
+          </Text>
+        ) : isSelf ? (
+          <Text mt={3} fontSize="sm" color="var(--tt-muted, #9a9aa6)">
+            No bio yet ✍️
+          </Text>
+        ) : null}
+
+        {metaParts.length > 0 && (
+          <Text mt={2} fontSize="xs" color="var(--tt-muted, #9a9aa6)">
+            {metaParts.join(' · ')}
+          </Text>
+        )}
+
+        {/* follower/following/friend counts + follow/friend actions (and the
+        pending friend-request inbox on your own profile) */}
+        <RelationshipControls username={profile.username} isSelf={isSelf} />
+
+        {isSelf && user ? (
+          <Flex mt={4} columnGap={2} rowGap={2} flexWrap="wrap">
             <Button
               mt={2}
               color="white"
@@ -802,6 +818,8 @@ export const ProfilePage = (props: ProfilePageProps) => {
               </Button>
             )}
           </Flex>
+        ) : null}
+      </Box>
 
           {filtersPart && <Box mb={4}>{filtersPart}</Box>}
 
