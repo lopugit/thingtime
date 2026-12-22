@@ -1,168 +1,21 @@
 # Local development and worktrees
 
-Native Webpage resolution now admits both existing GET/POST handlers on the
-protected SQLite home (`api.webpages-resolve` 1.20.0). Run `test:native-things`,
-`test:api-capabilities` and the bundled SQLite HTTP fixture. The handler suite
-covers exact text/dependencies, site defaults, private/workspace/external
-read audiences and revocation; protected metadata fixtures are labeled. No
-Actions execute and PAT/app credentials do not gain account authority. Native
-composed create/update share exact transaction/effect identity and rollback.
-Namespace quota and byte-budget adapters remain guarded foundations pending
-normal service billing, token pruning and retention integration. See
-[native runtime](../native-web-bundles.md).
+## Offline native VM testing
 
-## Current managed-local update acceptance
-
-The `managed-local-dialog` receipt on the36e46bb6 payload proves actual
-safeStorage/bundled Mongo, normal browser login, signed staging,70-second dirty
-refusal, canonical persistence/reload,45-second real HTTP-work protection and
-automatic fresh app/Mongo processes with the same account sessions, exact private
-Thing/revision/edit and encrypted profile. The pending release clears after
-confirmation; desktop/mobile drawer checks and cleanup pass. The idle leg is the
-library, not Home-specific idle or native AutoFill recovery. Source, focused UI,
-build/API, installed development acceptance and production trust remain distinct.
-[Actual receipt](../../artifacts/anonymous-release-2026-11-12/native-auto-activation/managed-local-dialog/verification.json).
-
-## Native web bundle releases
-
-`native-bundles/{release,inventory,host}.cjs` owns signed executable inventories and
-runtime compatibility; `package-release.mjs` packages verified immutable releases
-from the actual Electron web build. `electron/lib/web-bundle-store.cjs` retains
-confirmed versions separately from launch trials. Run
-`node --test native-bundles/*.test.cjs electron/test/web-bundle-store.test.cjs electron/test/native-bundle-build.test.cjs`.
-The real `build:web`/`verify:web` paths prove build metadata and complete inventory;
-unit tests alone do not prove installed updates. See [native web bundles](../native-web-bundles.md)
-for the remaining API and iOS work. `electron/lib/web-bundle-launch.cjs`,
-`main.cjs` and `desktopRendererReady.ts` gate trial promotion on real server and
-renderer startup. `verify-web-bundle-startup.mjs` exercises the installed isolated
-development app, including early-import failure and fresh-process rollback;
-its React-boundary fixture uses a separate Chromium process. Run launch/host,
-renderer-readiness and desktop-shutdown tests with the store checks.
-`archive.mjs` streams the shared stored ZIP/ZIP64 format; the registered catalogue
-and exact-range content routes are mapped in [API capabilities](api-endpoints-and-capabilities.md#native-web-release-catalogue-and-content).
-`web-bundle-download.cjs` negotiates them, resumes exact 2 MiB windows and checks
-signed file hashes; `web-bundle-updates.cjs` stages after healthy startup for the
-next normal process start, without live-editor reload. Cover both modules' tests
-with cancellation/retry/cleanup and keep real selected-origin downloads distinct
-from synthetic transport fixtures. Empty shipped trust disables production
-background download until supported provisioning.
-
-`iOS/scripts/native-runtime-probe/` and `iOS/scripts/native-image-probe/`
-preserve isolated actual Node 24/bcrypt and Sharp/libvips experiments. Genuine
-image operations, canonical Nitro and its manifest through native Fetch now pass
-on the recorded prior bundle. The probe preserves the runtime's required
-`UNDICI_NO_WASM_SIMD=1` default. See the [current image probe](../../iOS/scripts/native-image-probe/README.md).
-The separate `iOS/scripts/native-sqlite-probe/` runs frozen real document/collection
-modules in the imported Node runtime. It proves transactions, BSON fidelity and
-committed WAL recovery after an ownership-verified SIGKILL in a disposable
-simulator. Exact receipts and cleanup are retained; canonical API selection,
-full app integration, physical devices and runtime reproducibility remain open.
-[SQLite probe](../../iOS/scripts/native-sqlite-probe/README.md).
-
-`electron/scripts/verify-web-bundle-auto-activation.mjs` uses a separate
-remote-mode development workspace and synthetic signed catalogue/content fixture.
-It verifies real download/staging after baseline startup before dirty/background
-checks. Actual native control, dirty refusal and submitted/persisted/hard-reload value
-now pass on a recorded checkpoint. Automatic replacement timed out; a closed
-editor projection fix is observed in the next actual renderer, whose text-entry
-readiness assertion then stopped the run. Automatic replacement remains open. See [partial acceptance](../../artifacts/anonymous-release-2026-11-11/native-auto-activation/README.md).
-
-## Embedded document storage foundation
-
-Keep both local providers. macOS packaging embeds pinned MongoDB through
-`electron/scripts/build-mongodb.mjs` and `lib/bundled-mongodb.cjs`, including
-source/license/notices. `lib/local-runtime.cjs` owns its authenticated replica,
-profile data and lifecycle. `scripts/test-bundled-local-runtime.cjs` uses the
-actual `startRendererServer` owner around compiled `node_middleware`; running
-that middleware file alone does not start an HTTP listener. The disposable
-offline check covers normal API registration, private CRUD, two-account ACLs,
-session/content retention after API+database restart and stale-revision refusal.
-Build the desktop web/database artifacts first. This does not substitute for
-signed app acceptance. [Evidence](../../artifacts/anonymous-release-2026-11-12/mongo-provider/README.md).
-
-`remix/app/api/utils/documentStore/{contract,sqliteStore}.ts` provides a
-transaction-scoped file store for exact BSON bytes, with ordered paged scans,
-rollback and serialized async callbacks. The caller supplies an absolute path;
-no account authority, API capabilities or Mongo-compatible behavior is inferred.
-`test:document-store` runs actual SQLite file and fresh-process recovery checks
-and is included in `test:unit`. The runtime needs Node 24 with `node:sqlite`.
-`collectionContract.ts` and `collectionProvider.ts` add an explicit typed native
-collection vocabulary over that transaction boundary: conditional mutation,
-ordered paging and durable sparse/multikey single-field uniqueness. The existing
-test command also runs `collectionProvider.test.ts`, including cross-collection
-rollback, competing revision claims and hostile/unsupported input admission.
-This scan-based adapter is not Mongo syntax/parity or an activated API provider.
-Canonical query translation, complete ledger/history and ACL route acceptance,
-efficient indexes and native profile bootstrap are still required.
-Do not select this store in production merely because these foundation tests pass.
-
-`documentStore/nativeUserStorage.ts` consumes canonical `applyUserStorageDelta`
-through an opaque owner/home-plane transaction capability. The persisted ordinary
-account and trusted ready ledger are validated before entering the callback.
-`storage/userStorageAdmission.ts` shares existing allowance/ready/quota policy
-with Mongo. `nativeUserStorage.test.ts`, included in `test:document-store`, covers
-real-file accounting, competing claims, rollback and escaped-session refusals.
-Synthetic history rows do not prove the canonical Timeline adapter. Character,
-pending/reconciliation/deletion recovery and API identity/session bootstrap
-remain disabled gaps. [Evidence](../../artifacts/anonymous-release-2026-11-12/sqlite-accounting/README.md).
-
-The native 1.3 activation host negotiates the process-local Nitro runtime-work
-contract and combines its reservation with the HTTP and ChatGPT admissions.
-The existing `getInfo` bridge adds an allowlisted activation projection used by
-the actual gate; the isolated verifier negotiates its origin/version. Development
-pending-release heartbeats distinguish main-process observation from renderer
-IPC failure. Keep diagnostic callbacks read-only and test throwing discovery.
-Optional closed-enum checkpoint/cancellation reasons preserve the exact current
-window/nonce checks and old two-field clients. Run the renderer/safety unit tests
-and `node --test remix/app/utils/desktopBundleActivation.browser.test.mjs`;
-the latter uses real Chromium MutationObserver with synthetic host controls.
-The close coordinator retains operation/nonce ownership after cancellation until
-the dispatched close actually ends. Its focused tests cover delayed veto/closed
-events and exactly-once release/relaunch. Closed-enum development lifecycle
-observations distinguish close, disconnect, send completion and service cleanup;
-they never authorize shutdown or claim a replacement process exists.
-`CustomDrawerItems` omits its known closed editor from the rendered projection;
-open drafts and Builder layouts retain every saved block. The global unknown-draft
-guard still protects hidden unsaved editors. Run `test:nav` for the projection.
-Stream cancellation and request timeout tests must retain actual producer,
-cleanup and write lifetimes. Run the native activation/launch/runtime checks,
-`test:environment-gateway`, and the changed provider, backup, moderation,
-notification, inventory, catalogue and overview regressions. Actual automatic
-replacement remains an independent installed-app acceptance requirement.
-
-`auth/{sessions,sessionRepository,sessionCore}.ts` now separates canonical
-session persistence from driver syntax. Mongo remains the default; the internal
-`documentStore/nativeSessions.ts` adapter requires an exact, active home scope.
-Real SQLite tests exercise the existing creation/live-read/revocation helpers,
-unique identities, restart retention and detached-scope refusal. The BSON encoder
-rejects hostile metadata before serialization. `test:document-store` includes
-these checks. Native registration, wider transactions, TTL cleanup and API
-selection remain incomplete; this module does not activate a database provider.
-[Session evidence](../../artifacts/anonymous-release-2026-11-12/sqlite-sessions/README.md).
-
-### First-launch local home and isolated helper acceptance
-
-`local-workspace/localHomeBootstrap{,.client}.ts` and the ordinary `RootRecovery`
-provide explicit device-home initialization only after compatible exact-origin
-native negotiation. `ThingtimeLocalWorkspaceFence.swift` and `WebView.swift`
-retire document identity on every navigation and recheck live document state against the immutable bundled runtime origin
-after async cookie proof. Existing/pending workspaces and account authority refuse
-initialization. Run `test:local-workspace` and the native fence fixture; actual iOS
-New/Rename/reload remains required beyond controlled browser evidence.
-
-`electron/scripts/password-helper-identity.mjs` and `build-native-passwords.mjs`
-validate isolated signed helper identities/resources before/after dev-snapshot
-copy. `verify-isolated-password-helper.mjs` uses the separate compile-guarded
-native fixture and canonical atomic `PasswordSessionStore.saveIfAbsent` to verify
-exact synthetic authority without overwriting unrelated state. Run the focused
-password-helper tests and shared Swift package, then the real helper proof.
-`verify-web-bundle-auto-activation.mjs` accepts the explicit
-`--password-helper-app=`, `--password-helper-host=`, `--password-helper-team=`
-and `--password-helper-signing-identity=` options together. Its opt-in QA workspace
-follows actual signed download, dirty refusal, normal persistence, automatic
-replacement and readback. No production credential or release trust is supplied
-by these fixtures. Retain the verified
-development build separately from disposable QA profiles/processes.
+`apple/OfflineNativeVM` owns the host CLI, exact local manifest, fresh task-owned
+RAW disk/auxiliary/identity preparation, separate progress-cancel installer and bounded lifecycle scaffold. See
+[offline-native-vm.md](../offline-native-vm.md) and the root `TESTING.md` checklist.
+`apple/OfflineNativeVM/scripts/build_media.py` exports exact committed native source
+and hash-bound credential-free toolchain bytes into fresh RAW UDF media without
+mounting or starting a guest. Its fixed guest recipe checks vendor/toolchain and
+license prerequisites before unsigned Mac/iOS test-target compilation. Run
+`test_build_media.py` inert fixtures; actual attachment/setup/build/output
+acceptance remains separate. Feature `native.offline-vm` 1.1 adds explicit `attach-media` registration under
+the latest stopped checkpoint and exclusive lease, binding a fourth read-only
+USB image without changing the installed five-file pair or persistent format1.0.
+Viewer attempts/worker readback/checkpoints freeze and verify that binding;
+candidate admission remains closed. Its SwiftPM tests do not boot a guest. Real installer acceptance and guest setup/toolchain admission are
+an explicit remaining gate; there is no network/shared-directory enable option.
 
 ## Agent browser runtime
 
@@ -324,40 +177,4 @@ a macOS OS network sandbox, including direct-IP and redirect denial. Fixture
 requests accept only a literal loopback HTTP origin and same-origin uploads.
 Keep backend/browser network isolation and dedicated test credentials in place.
 
-## Gateway runtime and Mongo admission
-
-`app/api/utils/deployment/environmentGateway.ts` guards driver and cached-collection
-access; configured followers skip `server/plugins/mongo-warmup.ts`. Owner streams
-and detached work retain their admission during promotion, then drain pools and
-readiness caches. `mongodb/indexLifecycle.ts` coordinates the canonical index plan
-with a durable fingerprint and renewable lease; normal writes require readiness,
-while authenticated admin migrations use the scoped recovery path.
-`test:collections` covers lifecycle/admission/recovery; `test:environment-gateway`
-covers forwarding and ownership. The built acceptance runner creates isolated
-synthetic API identities under a verified OS network boundary. See
-[the gateway runbook](../environment-api-gateway.md).
-
-## Password AutoFill release tooling
-
-`electron/scripts/build-native-passwords.mjs --prepare-signing` exports a reviewed
-native Git closure and builds the canonical Xcode/local-package graph under
-network denial. `password-provider-release.mjs` owns private state, artifact and
-manual-profile/entitlement binding, bounded cleanup and the release contract;
-`sign-native-passwords.mjs` consumes an independently reviewed manifest digest
-and stages timestamped Developer ID signatures without installation or candidate
-execution. It reuses `verify-password-provider.mjs` with a sanitized command
-environment and explicit fixed bundle IDs; legacy callers retain their defaults.
-See README "Prepare and sign the standalone Password AutoFill companion" and
-TESTING.md's split companion checklist. Safe checks:
-`node --test electron/scripts/password-provider-release.test.mjs`.
-
-
-Standalone companion recovery uses `WebConnection.swift`,
-`PasskeyRegistration.swift`, `SessionStore.swift` and `PasswordClient.swift` under
-`apple/Passwords/Sources/ThingtimePasswordCore/`, with the private native connection
-view in `macos/ThingtimePasswords/PasswordSetupEditor.swift`. Explicit companion
-links are independently owned; Electron's automatic host lifecycle cannot adopt
-or delete them. `NativeRecoveryTests.swift` covers synthetic failure/retry and
-ownership boundaries. Signed installed-device passkey creation/assertion and
-Keychain/AutoFill acceptance remain separate gates. Provider prerequisites and
-vault labels are in [provider-access-setup.md](../provider-access-setup.md).
+- Offline native VM first boot: `apple/OfflineNativeVM` `view` admits only the own installed final identity pair, with bounded AppKit framebuffer/input and stopped/reaped host checkpoints. Candidate run remains closed. See [runbook](../offline-native-vm.md) and `ViewerTests.swift`; real viewer acceptance requires separate authorization.
