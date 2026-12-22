@@ -6895,7 +6895,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     responseExamples: [{ status: 200, description: 'Ordered independent results; inspect every status before recording progress.', body: { ok: true, version: 1, batchId: 'original UUID', digest: 'sha256', results: [] } }]
   }),
 	endpoint({
-    id: 'files', contractVersion: '1.13.1', featureVersion: '1.13.1', notes: ['Version 1.13.1 queues concurrent exact-path observations in FIFO order with two active snapshots; queueing shares the original 20-second deadline and honors cancellation without opening a workspace. Capacity alone no longer returns a transient failure.', 'Version 1.13.0 adds a terminal no-effect receipt for an original file publication identity. Version 1.12.0 removes the application JSON body-size ceiling for authenticated shared-content writes. Authorization and rate admission precede incremental fatal UTF-8/JSON decoding; storage accounting and protocol constraints remain authoritative.'],
+    id: 'files', contractVersion: '1.13.2', featureVersion: '1.13.2', notes: ['Version 1.13.2 resets the audience to private on file publication, including relational grants.', 'Version 1.13.1 queues concurrent exact-path observations in FIFO order with two active snapshots; queueing shares the original 20-second deadline and honors cancellation without opening a workspace. Capacity alone no longer returns a transient failure.', 'Version 1.13.0 adds a terminal no-effect receipt for an original file publication identity. Version 1.12.0 removes the application JSON body-size ceiling for authenticated shared-content writes. Authorization and rate admission precede incremental fatal UTF-8/JSON decoding; storage accounting and protocol constraints remain authoritative.'],
     group: 'attachments', title: 'Inventory folders and recover file versions',
     endpoint: '/api/v1/files', summary: 'Inventory a private folder, read file revisions or conditionally commit a stable file Thing.',
     detail: 'Version 1.12.2 fences automatic File publication against a paused cloud sync preference in the same transaction. Version 1.12.1 fences canonical file writes through an active reviewed creation epoch so interrupted account-file restores cannot release stale verified state. Version 1.8.1 refuses first publication of a provenance-stamped upload at a different file ID, folder or filename; current moves and retained-version restores keep their existing semantics and do not rewrite original provenance. Complete private folder inventories use a bounded snapshot read and never return partial success. One file identity points at an immutable attachment version. Commits atomically bind owned durable file uploads, update metadata/accounting and append a private Timeline revision. Prior byte versions remain charged and recoverable. No overwrite occurs on revision mismatch. Home data plane only.',
@@ -6923,13 +6923,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
 	endpoint({
 		id: 'attachment-content',
-		contractVersion: '1.19.0',
-		featureVersion: '1.19.0',
+		contractVersion: '1.20.0',
+		featureVersion: '1.20.0',
 		group: 'attachments',
 		title: 'Read attachment content',
 		endpoint: '/api/v1/attachments/content',
 		summary: 'Authorizes a stable same-origin attachment URL and redirects to short-lived private S3 content.',
 		detail:
+      'Version 1.20.0 Only the current bound file version inherits the live file audience. ' +
 			'Version 1.19 authorizes each logical sync attachment independently and resolves the verified shared bytes while preserving the attachment-specific version, disposition and retention. ' +
       'Version 1.17.2 serves exact-version verified zero-byte cache reads after a successful backing object GET even when the storage response has no stream. Version 1.17.1 accepts the passive builder-thing provenance marker alongside an otherwise supported standalone content root for shared dependency, media, action, copy and export traversal. The marker alone, unknown/control kinds, target-attached roots and inaccessible audiences remain refused. Version 1.17 adds owner-only target=1 with an exact range, returning a 60-second signed GET target whose Range header and stored object version are signature-bound. The JSON fingerprint describes the whole attachment. URLs are transient transport authority: never log, persist or cache them. Providers without exact signed-range support fail closed. Legacy redirects, ranges, fingerprints and retention remain unchanged. Version 1.16 fingerprints stored empty file content with algorithm sha256-parts-v1, partSizeBytes=8388608, partCount=0 and the exact SHA-256 of empty input. Verification requires an exact-version FULL_OBJECT storage checksum, size zero and the canonical attachment identity. Ordinary authorized GET returns the real stored zero-byte object; no placeholder bytes or absent-object inference is used. ' +
             'Optional character=<id> selects an owned Character for media elements; unauthorized identities return 401. Standalone file-purpose attachments use the same exact-owner access checks as saved recordings, including moderation, object-version and storage gates. ' +
@@ -10965,8 +10966,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   endpoint({
     id: 'things-bulk',
     // 1.8.0: first-party owners can archive and restore their library placements.
-    featureVersion: '1.11.0',
-    contractVersion: '1.11.0',
+    featureVersion: '1.12.0',
+    contractVersion: '1.12.0',
     // 1.7.2: private backup coordinator Things remain inaccessible through generic exact, inherited and export reads.
     // 1.7.1: managed placement participates in active reviewed restore epochs.
     // 1.4.0: first-party owners can move complete private archive roots.
@@ -10976,6 +10977,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     endpoint: '/api/v1/things/bulk',
     summary: 'Multi-select operations for /things: move, copy, delete, share, archive, or restore owned Things.',
     detail:
+      'Version 1.12.0 Owner share supports live cloud files without granting generic file edits. ' +
       'Version 1.11 has no fixed item count: bulkThings and copiedThings are subscription-tier settings and every tier is unlimited. A request that runs out of server time reports each id it did not start. See docs/tier-feature-limits.md. ' +
       'Version 1.9 reuses the same exact owner-library Archive and Restore helper as semantic Thing actions, including dedicated content kinds. Only protected placement metadata changes, with full-session home-source checks and no content, audience, relationship or timestamp rewrite. Archive and restore require a same-origin first-party home library owner. They toggle private library placement metadata on each selected Thing without moving it or changing its audience, links, contents, or timestamps. Folder operations do not recurse. Use libraryArchive=archived on the owner list to find archived items across folders. ' +
       'Copying a webpage omits its optional automatic Action opt-in, including pages nested inside copied folders. ' +

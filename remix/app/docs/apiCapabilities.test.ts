@@ -239,7 +239,7 @@ test('external avatar export requires the bounded-download contract on both mani
 
 test('emoji transfer, library and move capabilities reject pre-support origins', () => {
   const manifest = thingtimeCapabilityManifest('https://thingtime.test');
-  for (const [feature, version] of [['api.things-export', '1.18.0'], ['api.things-import', '1.15.1'], ['api.things', '1.38.0'], ['api.things-bulk', '1.11.0']]) {
+  for (const [feature, version] of [['api.things-export', '1.18.0'], ['api.things-import', '1.15.1'], ['api.things', '1.38.0'], ['api.things-bulk', '1.12.0']]) {
 
     assert.equal(manifest.features[feature].version, feature === 'api.things' ? '1.77.0' : version);
 
@@ -252,8 +252,8 @@ test('emoji transfer, library and move capabilities reject pre-support origins',
 });
 
 test('archive root moves negotiate the additive bulk contract on both manifests', () => {
-  assert.equal(createApiCapabilitiesManifest().features['api.things-bulk'], '1.11.0');
-  assert.equal(thingtimeCapabilityManifest('https://thingtime.test').features['api.things-bulk'].version, '1.11.0');
+  assert.equal(createApiCapabilitiesManifest().features['api.things-bulk'], '1.12.0');
+  assert.equal(thingtimeCapabilityManifest('https://thingtime.test').features['api.things-bulk'].version, '1.12.0');
   for (const version of [undefined, '1.3.0', '1.3.1', '2.0.0']) assert.equal(capabilitySatisfies(version, '1.4.0'), false);
   for (const version of ['1.5.0', '1.5.1', '1.6.0']) assert.equal(capabilitySatisfies(version, '1.5.0'), true);
 });
@@ -539,8 +539,8 @@ test('the Lopu verified-access and credits family publishes its contracts', () =
 });
 
 test('persistent attachment content and resized previews advertise their additive contract', () => {
-	assert.equal(createApiCapabilitiesManifest().features['api.attachment-content'], '1.19.0');
-	assert.equal(thingtimeCapabilityManifest('https://thingtime.test').features['api.attachment-content'].version, '1.19.0');
+	assert.equal(createApiCapabilitiesManifest().features['api.attachment-content'], '1.20.0');
+	assert.equal(thingtimeCapabilityManifest('https://thingtime.test').features['api.attachment-content'].version, '1.20.0');
 	for (const unsupported of ['', '1.1.1', '1.2.1', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '2.0.0']) assert.equal(capabilitySatisfies(unsupported, '1.6.1'), false);
 	assert.equal(capabilitySatisfies('1.6.1', '1.6.1'), true);
 	assert.equal(capabilitySatisfies('1.6.2', '1.6.1'), true);
@@ -988,7 +988,7 @@ test('mobile pairing requirements are advertised by both manifests and reject de
 
 test('backup retention advertises owner-only holds and deferred cleanup together', () => {
 	const legacy = createApiCapabilitiesManifest(), manifest = thingtimeCapabilityManifest('https://thingtime.test');
-	for (const [id, version] of [['attachment-content', '1.19.0'], ['attachment-upload-abort', '1.3.0'], ['attachment-delete', '1.3.0'], ['attachment-cleanup', '1.5.0']]) {
+	for (const [id, version] of [['attachment-content', '1.20.0'], ['attachment-upload-abort', '1.3.0'], ['attachment-delete', '1.3.0'], ['attachment-cleanup', '1.5.0']]) {
 		assert.equal(legacy.features['api.' + id], version);
 		assert.equal(manifest.features['api.' + id].version, version);
 	}
@@ -1115,7 +1115,7 @@ test('Builder provenance corrections negotiate every affected shared-content con
 	const route = createApiCapabilitiesManifest().features;
 	const wellKnown = thingtimeCapabilityManifest('https://builder-marker.test').features;
 	for (const [feature, required, previous] of [
-		['api.attachment-content', '1.19.0', '1.17.0'], ['api.things', '1.77.0', '1.49.0'],
+		['api.attachment-content', '1.20.0', '1.17.0'], ['api.things', '1.77.0', '1.49.0'],
 		['api.actions-run', '1.48.0', '1.40.0'], ['api.things-fork', '1.9.0', '1.8.0'],
 		['api.things-export', '1.18.0', '1.15.0']
 
@@ -1230,7 +1230,7 @@ test('incoming share message contracts advertise uncapped content consistently',
 
 test('private backup control permission patches negotiate both manifests without breaking older compatible clients', () => {
  const docs=createApiCapabilitiesManifest().features, runtime=thingtimeCapabilityManifest('https://backup-control.test').features;
- for(const [feature,current,prior] of [['api.things','1.77.0','1.52.0'],['api.things-export','1.18.0','1.16.0'],['api.things-bulk','1.11.0','1.7.1']]){
+ for(const [feature,current,prior] of [['api.things','1.77.0','1.52.0'],['api.things-export','1.18.0','1.16.0'],['api.things-bulk','1.12.0','1.7.1']]){
 
   assert.equal(docs[feature],current);assert.equal(runtime[feature].version,current);
   assert.equal(capabilitySatisfies(current,prior),true);
@@ -1242,7 +1242,7 @@ test('private backup control permission patches negotiate both manifests without
 test('owner library archive negotiates every changed route in both manifests', () => {
   const docs = createApiCapabilitiesManifest(), runtime = thingtimeCapabilityManifest('https://archive.test');
   for (const [feature, minimum, prior] of [
-    ['api.things', '1.59.0', '1.58.0'], ['api.things-search', '1.5.0', '1.4.0'], ['api.things-bulk', '1.11.0', '1.7.2']
+    ['api.things', '1.59.0', '1.58.0'], ['api.things-search', '1.5.0', '1.4.0'], ['api.things-bulk', '1.12.0', '1.7.2']
   ]) {
     const current = feature === 'api.things' ? '1.77.0' : feature === 'api.things-search' ? '1.9.0' : minimum;
 
@@ -1297,7 +1297,7 @@ test('Google service clients require the additive named-action and consent contr
 
 test('global Thing archive actions negotiate metadata discovery and placement together', () => {
   const docs = createApiCapabilitiesManifest(), runtime = thingtimeCapabilityManifest('https://archive.test');
-  for (const [feature, version] of [['api.things-actions', '1.1.0'], ['api.things', '1.77.0'], ['api.things-search', '1.9.0'], ['api.things-bulk', '1.11.0']]) {
+  for (const [feature, version] of [['api.things-actions', '1.1.0'], ['api.things', '1.77.0'], ['api.things-search', '1.9.0'], ['api.things-bulk', '1.12.0']]) {
 
     assert.equal(docs.features[feature], version); assert.equal(runtime.features[feature].version, version);
     assert.equal(capabilitySatisfies(version, version), true);

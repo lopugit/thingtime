@@ -1,3 +1,4 @@
+import { replaceRelationalAcl } from '../things/relationalAcl';
 import { contentExecutionHold, recordCreationContentEpoch, type ContentExecutionHold } from '../things/contentExecutionGate';
 import { ExactCloudSyncDestinationChanged, SYNC_DESTINATION_CHANGED } from '../../../fileSync/cloudSyncDestination';
 import { assertCloudSyncDestination } from './inventory';
@@ -219,6 +220,12 @@ export function createCloudFileService(overrides: Partial<{
 					const next: any = { ...(before ?? {}), ...(context?.executionHold && !before ? { executionHold: contentExecutionHold(context.executionHold) } : {}), shareId: input.id, ownerId, thingtime: [CLOUD_FILE_KIND], schemaVersion: COLLECTION_SCHEMA_VERSIONS.things,
 						crystal, extended: null, tags: [], acl: ['tt:user'], targetId: null, folderId: input.folderId, timelineHeadId: eid,
 						storageClass: 'content', storageAccountingVersion: USER_STORAGE_ACCOUNTING_VERSION, createdAt: before?.createdAt ?? now, updatedAt: now };
+					// A sync publication must not expose replacement bytes through
+					// a previous version's audience. Reset the relational baseline too.
+					if (!retained && before?.aclGeneration) {
+						await replaceRelationalAcl(things, next, ['tt:user'], session);
+						next.linkKey = null;
+					}
 					// A retention writes a bounded token on the existing root, fencing
 					// concurrent publication/deletion without changing its live content,
 					// revision, placement or modification date. The Timeline effect owns
