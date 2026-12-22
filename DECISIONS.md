@@ -397,6 +397,25 @@ These patterns show up again and again — default to them when unsure:
   place. No "New component" button was added, because native has none.
   `/components/:key` and its docs stay native. Native stays the default;
   **Customise Components page in Builder** opens the page.
+- **Components cards are row templates around four native parts (22 December
+  2026).** This replaces "the cards stay native" above. Each card's title
+  link, badges, author and time, description, designs click-through,
+  reaction pills, tags, Add to library, Save version and Docs are blocks in a
+  keyed `ttEach`, filled by `componentCardFields`, which the native card also
+  reads. Only what needs a live renderer or a picker stays native, in slots
+  keyed by the card: the preview with its open-link, the Args and Schema
+  expanders, the "+ react" emoji picker and the save-version panel. Each
+  card's own state (the shown design, arg values, what is open, the version
+  name and audience) moved from the card into the page, kept per card key,
+  because the blocks, the four native parts and the native card all show it;
+  so switching the interface keeps an open card open. That state is not
+  dropped when a card leaves the list, so a card that comes back (after a
+  filter, say) reopens as it was; native used to forget it only when the card
+  unmounted. Card commands name the card by its key and are ignored unless
+  the card is on the page; a reaction command must name a reaction the card
+  shows, because the template only draws those. The title and Docs are plain
+  links (the renderer routes them in-app), so they need no command. Saved
+  pages keep their whole-card slot.
 - **Lopu: the chat page's frame is a Builder page; the conversations and the
   chat stay native.** In Builder Thingtime `/lopu` draws one page
   (`thingtime-lopu`): the header (eyebrow, 🦄 avatar, title, status), Chat |

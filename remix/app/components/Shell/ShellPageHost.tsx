@@ -67,7 +67,7 @@ const PAGES: Record<'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'noti
 	notifications: { className: 'ttShellNotificationsPage', pageKey: NOTIFICATIONS_PAGE_KEY, cacheKeyFor: notificationsPageDocumentCacheKey, fallback: defaultNotificationsPageDocument, slotNames: [...NOTIFICATIONS_PAGE_SLOT_NAMES, ...LEGACY_ROW_SLOT_NAMES] },
 	search: { className: 'ttShellSearchPage', pageKey: SEARCH_PAGE_KEY, cacheKeyFor: searchPageDocumentCacheKey, fallback: defaultSearchPageDocument, slotNames: SEARCH_PAGE_SLOT_NAMES },
 	schemas: { className: 'ttShellSchemasPage', pageKey: SCHEMAS_PAGE_KEY, cacheKeyFor: schemasPageDocumentCacheKey, fallback: defaultSchemasPageDocument, slotNames: SCHEMAS_PAGE_SLOT_NAMES },
-	components: { className: 'ttShellComponentsPage', pageKey: COMPONENTS_PAGE_KEY, cacheKeyFor: componentsPageDocumentCacheKey, fallback: defaultComponentsPageDocument, slotNames: COMPONENTS_PAGE_SLOT_NAMES },
+	components: { className: 'ttShellComponentsPage', pageKey: COMPONENTS_PAGE_KEY, cacheKeyFor: componentsPageDocumentCacheKey, fallback: defaultComponentsPageDocument, slotNames: [...COMPONENTS_PAGE_SLOT_NAMES, ...LEGACY_ROW_SLOT_NAMES] },
 	lopu: { className: 'ttShellLopuPage', pageKey: LOPU_PAGE_KEY, cacheKeyFor: lopuPageDocumentCacheKey, fallback: defaultLopuPageDocument, slotNames: LOPU_PAGE_SLOT_NAMES },
 	...SETTINGS_PAGES
 };

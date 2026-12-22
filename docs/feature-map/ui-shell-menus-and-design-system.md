@@ -966,35 +966,64 @@ and the appearance settings.
     (first page loading), `moreBusy`, `signedIn`, `view` (`grid`, `feed`,
     `columns`, `name`), `sort` (`newest`, `popular`, `oldest`), `scope`
     (`all`, `mine`, `library`), `lib` (one flag per library filter), `count`
-    (the count line), `cards` (family keys), `empty` (`visible` plus one flag
-    per message), `more` (`visible`) and `has.<part>`. The editor shows
-    `EXAMPLE_SHELL_COMPONENTS_PAGE`.
+    (the count line), `cards` (`ShellComponentsCard`, from
+    `ComponentsLibrary/componentCardFields.ts`: `id` (the family key),
+    `title`, `href`, `docsHref`, `library`, `origin`, `category`, `version`
+    and `versions` (numbers; 0 hides the badge), `author`, `authorDetail`,
+    `time`, `description`, `designs` (`visible`, `count`, `items` with
+    `card`, `id`, `label`, `active`), `reactions` (`card`, `token`, `count`,
+    `mine`), `tags` (`tag`, `attribution`), `saved` and `versionOpen`),
+    `empty` (`visible` plus one flag per message), `more` (`visible`) and
+    `has.<part>`. The editor shows `EXAMPLE_SHELL_COMPONENTS_PAGE`.
   - **Commands.** `components.submit`, `components.schemas` (the 💎 Schemas
     button), `components.lib {lib}`, `components.view {view}`,
-    `components.sort {sort}`, `components.scope {scope}` (needs an account)
-    and `components.more` (Load more). Each handler checks its input against
-    the native option lists.
+    `components.sort {sort}`, `components.scope {scope}` (needs an account),
+    `components.more` (Load more), and on a card (`id` is its family key)
+    `components.design {id, design}` (one of the card's designs),
+    `components.react {id, token}` (a reaction the card shows),
+    `components.library {id}` (Add to library / In my library) and
+    `components.version {id}` (open or close the save panel). Each handler
+    checks its input against the native option lists or the cards on the
+    page, and ignores anything else.
   - **Slots.** `components-importer` (administrators only),
     `components-query` (wrapped in its own form, so Enter still searches),
     `components-sentinel` (infinite scroll; the native page keeps the
     sentinel element in state so the observer follows it into the Builder
     page, and checks entries with the shared `sentinelShouldLoadMore` and
-    `claimNextPage` from `hooks/useLoadMoreSentinel.ts`) and `components-card`, repeated by a keyed `ttEach` (one native
-    `ComponentCard` each, with its live preview, args, schema, reactions,
-    library and version saving). The header, the Schemas button, the search
-    field and Search button, each library, view, sort and show pill, the count
-    line, the card list, the three empty messages and Load more are editable
+    `claimNextPage` from `hooks/useLoadMoreSentinel.ts`), and on each card,
+    keyed by its family key, `components-card-preview` (the live preview and
+    its stretched open-link), `components-card-editor` (the Args and Schema
+    expanders and what they open), `components-card-react` (the "+ react"
+    emoji picker) and `components-card-save` (version name, audience and Save
+    to my Things). The header, the Schemas button, the search field and
+    Search button, each library, view, sort and show pill, the count line,
+    the card list, the three empty messages and Load more are editable
     blocks.
+  - **Card row template.** A keyed `ttEach` over `cards` draws each card: the
+    title link, the library, origin, version and saved-versions badges,
+    author and time, the description, the designs click-through, the
+    reaction pills, the tags, Add to library, Save version and Docs, each its
+    own block, around the four native slots. `componentCardFields` fills both
+    this and the native `ComponentCard`. Each card's own state (the shown
+    design, arg values, Args and Schema open, the save panel and its fields,
+    the picker) lives in `ComponentsBrowsePage` per card key
+    (`ComponentCardUi`), so the native card, the template and its slots share
+    it and switching the interface keeps it. A page saved before the
+    template keeps its whole-card `components-card` slot
+    (`LEGACY_ROW_SLOT_NAMES`), which still draws the native card.
   - **Card list.** One block for every view: `data-user-view` on the column
     and the list picks the layout (grid `repeat(auto-fill, minmax(340px,
     1fr))`, feed column, or 1/2/3 newspaper columns at Chakra's md and xl), so
     the feed's narrower column and every layout are restyled in one place.
-    In columns each card's slot is a block with `break-inside: avoid`.
+    In columns each card is a block with `break-inside: avoid`.
   - **Parity.** `componentsPageComponent.test.ts` checks the rules, commands
     and their inputs, the library labels against `COMPONENT_LIBRARY_LABELS`,
     the pressed and busy states, pill hover and press, the view layouts,
-    slots and the card key,
+    slots and the card key, the card row template (every field drawn, each
+    card control sending its own card id, the save slot only when open),
     example data, block expansion, the query icon and the render policy.
+    `componentCardFields.test.ts` checks the fields, links, byline, designs,
+    reactions, tag order and `commandCard`.
 - **Builder Lopu page.** In Builder Thingtime (not the desktop app) `/lopu`
   and `/lopu/:chatId` draw `schemas/thingtimeApp/lopuPageComponent.ts`
   (classes `ttlp-`) around the native conversations list and chat.
