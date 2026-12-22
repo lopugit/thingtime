@@ -332,6 +332,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   only when its live position is near the viewport, never on
   `isIntersecting` alone.
   [PR #1747 notes](../PRs/1747-claude-sentinel-docs--record-the-shared-infinite-scroll-sentinel-check-in-the-docs.md) **Claude (AI)**
+- 2026-12-18: **A fresh deep-link load stays on its section.** Opening a link
+  such as `/settings#lopu-credits` in a tab that had shown another page
+  scrolled to the section and then jumped back to the top a second later,
+  because React Router restored the previous page's saved position (every
+  full page load shared the key `default`). Full loads are now keyed by their
+  URL, so a reload still returns to where it was and in-app navigation is
+  unchanged.
+  [PR #1699 notes](../PRs/1699-claude-scroll-restore-full-loads--keep-a-fresh-deep-link-load-on-its-section.md).
 - 2026-12-18: **Builder Thingtime: Messages Spaces rows are editable row
   templates.** On the Builder Messages page the Spaces list's community
   switcher, community name, sections, channels, Add channel, the
