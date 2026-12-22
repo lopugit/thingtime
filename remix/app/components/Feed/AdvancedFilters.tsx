@@ -1,8 +1,7 @@
 import React from 'react';
-import { Box, Button, Center, Flex, Input, Select, Text } from '@chakra-ui/react';
+import { Box, Button, Flex, Input, InputGroup, InputLeftElement, Select, Text } from '@chakra-ui/react';
 import { Plus, Search as SearchIcon } from 'lucide-react';
 
-import { Rainbow } from '~/components/Rainbow/Rainbow';
 import { useLopu } from '~/components/Lopu/useLopu';
 import {
   ConditionRowsEditor,
@@ -194,36 +193,17 @@ export const AdvancedFilters = (props: AdvancedFiltersProps) => {
       boxShadow="var(--tt-shadow-card, 0px 1px 2px rgba(22, 22, 26, 0.05))"
       padding={4}
     >
-      {/* the Commander-style rainbow search input, feed-sized */}
       <form onSubmit={submit}>
-        <Center borderRadius={RADIUS_SM} height="44px" overflow="hidden" padding="2px" position="relative" width="100%">
-          <Rainbow opacity={0.6} position="absolute" repeats={2} thickness={10} />
-          <Flex
-            align="center"
-            background="var(--tt-card, #ffffff)"
-            borderRadius="var(--tt-radius-xs, 6px)"
-            columnGap={2}
-            height="100%"
-            position="relative"
-            paddingX={3}
-            width="100%"
-            zIndex={1}
-          >
+        <InputGroup>
+          <InputLeftElement pointerEvents="none">
             <SearchIcon color={MUTED} size={16} />
-            <Input
-              _placeholder={{ color: 'var(--tt-text, #5a5a66)' }}
-              border="none"
-              fontSize="sm"
-              height="100%"
-              onChange={(event) => patch({ q: event.target.value })}
-              outline="none"
-              padding={0}
-              placeholder={lockedAuthor ? `Search @${lockedAuthor}'s posts…` : 'Search posts…'}
-              value={value.q}
-              variant="unstyled"
-            />
-          </Flex>
-        </Center>
+          </InputLeftElement>
+          <Input
+            onChange={(event) => patch({ q: event.target.value })}
+            placeholder={lockedAuthor ? `Search @${lockedAuthor}'s posts…` : 'Search posts…'}
+            value={value.q}
+          />
+        </InputGroup>
       </form>
 
       {/* shortcut filters — the common asks, one input each */}

@@ -27,6 +27,8 @@ import {
   Heading,
   IconButton,
   Input,
+  InputGroup,
+  InputLeftElement,
   Link,
 	Menu,
 	MenuButton,
@@ -2173,16 +2175,16 @@ export const CIControlDashboard = ({ cacheIdentity }: { cacheIdentity: string })
       <Grid templateColumns={{ base: '1fr', lg: 'minmax(0, 1.65fr) minmax(320px, 0.85fr)' }} gap={4}>
         <Box {...CARD_STYLES} overflow="hidden">
           <Flex p={3} gap={2} borderBottom="1px solid var(--tt-border-light, #f0f0f2)" direction={{ base: 'column', sm: 'row' }}>
-            <Flex align="center" gap={2} flex="1" bg="var(--tt-surface-alt, #f5f5f7)" borderRadius="var(--tt-radius-sm, 8px)" px={3}>
-              <FiSearch opacity={0.45} />
+            <InputGroup flex="1">
+              <InputLeftElement pointerEvents="none">
+                <FiSearch opacity={0.45} />
+              </InputLeftElement>
 							<Input
 								value={query}
 								onChange={(event) => setQuery(event.target.value)}
-								variant="unstyled"
 								placeholder="Search features, PRs, or branches"
-								py={2}
 							/>
-            </Flex>
+            </InputGroup>
 						<Menu closeOnSelect={false}>
 							<MenuButton
 								as={Button}

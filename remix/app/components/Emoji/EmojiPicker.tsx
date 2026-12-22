@@ -138,7 +138,6 @@ export const EmojiPicker = (props: EmojiPickerProps) => {
       {/* type / paste / search */}
       <Flex columnGap={2} alignItems="center" padding={1} flexShrink={0}>
         <Input
-          size="sm"
           minWidth={0}
           minHeight="44px"
           aria-label="Search or type emoji"
@@ -152,11 +151,6 @@ export const EmojiPicker = (props: EmojiPickerProps) => {
             }
           }}
           placeholder="🔍 Search, or type / paste emoji…"
-          sx={{
-            background: 'var(--tt-surface-alt, #f5f5f7)',
-            border: '1px solid transparent',
-            borderRadius: 'var(--tt-radius-sm, 8px)'
-          }}
         />
         {typedToken && (
           <Button
