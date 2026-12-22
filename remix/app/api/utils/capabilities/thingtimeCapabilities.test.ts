@@ -996,7 +996,7 @@ test('agent token request endpoints publish independent contracts', () => {
     ['api.user-request-token-status', '/api/v1/user-request-token-status', ['GET', 'POST']],
     ['api.tokens-requests', '/api/v1/tokens/requests', ['GET', 'POST']]
   ] as const) {
-    assert.equal(manifest.features[feature]?.version, feature === 'api.user-request-token-status' ? '1.0.0' : '1.1.0', feature);
+    assert.equal(manifest.features[feature]?.version, '1.1.0', feature);
     const operation = manifest.operations.find(entry => entry.feature === feature && entry.path === path);
     assert.ok(operation, feature);
     for (const method of methods) assert.ok(operation.methods.includes(method), `${feature} ${method}`);

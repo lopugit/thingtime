@@ -6430,7 +6430,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
 		auth: {
 			mode: 'session-or-bearer',
 			description:
-				'Requires a full revocable user session (httpOnly cookie or its Bearer session JWT), or a paired Watch credential with watch.things.create for post-purpose uploads. PAT, app, and service-account tokens are rejected.'
+				'Requires a full revocable user session (httpOnly cookie or its Bearer session JWT), or a paired Watch credential with watch.things.create for post-purpose uploads. PAT, app, and service-account tokens are rejected. A PAT, or an agent that can only open links, uploads files with /api/v1/files/upload instead.'
 		},
 		methods: ['POST'],
 		steps: [
@@ -6844,6 +6844,39 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     requestExamples: [{ name: 'Prepare', description: 'Bounded original operations.', method: 'POST', body: { phase: 'prepare', descriptor: { version: 1, batchId: 'original UUID', scope: {}, configuration: {}, members: [] }, digest: 'sha256 canonical descriptor', checksums: [] } }],
     responseExamples: [{ status: 200, description: 'Ordered independent results; inspect every status before recording progress.', body: { ok: true, version: 1, batchId: 'original UUID', digest: 'sha256', results: [] } }]
   }),
+	endpoint({
+		id: 'files-upload', contractVersion: '1.0.0', featureVersion: '1.0.0', group: 'attachments',
+		title: 'Upload a file with one request or link',
+		endpoint: '/api/v1/files/upload',
+		summary: 'Save a file whose bytes travel inside the JSON body, so it also works through a -get link.',
+		detail:
+			'For agents that cannot send a PUT, headers or a binary body. POST { requestId, filename, text } for text, or { requestId, filename, data } with base64 or base64url bytes; the same fields work as GET /api/v1/files/upload-get?payload={"token":"…","requestId":"…","filename":"…","text":"…"}. The file is saved as a private file Thing at the top level of My Things, using the normal storage quota, checksums, type detection and moderation. ' +
+			'A larger file is sent as numbered parts: add part (from 1) and parts (the total) and keep requestId, filename, parts and sha256 the same on every part. Parts may arrive in any order and any size; the reply lists what is missing, and the part that completes the set saves the file. Parts wait up to 24 hours and count against the account storage that is left. ' +
+			'Every call is safe to repeat: the same requestId and content returns the same file, and different content under a used requestId is refused with 409. The file size is limited only by account storage. The length of one link is limited by the network: thingtime.com accepts links of about 32,000 characters and many agent tools accept fewer, so keep each part near 20,000 characters or less. A POST can carry about 4 MB per part. ' +
+			'Links are recorded in logs and browser history, so do not send secrets this way.',
+		auth: {
+			mode: 'session-or-bearer',
+			description: 'A full user session or a personal access token with things.create (Create), on an account approved for private uploads. Public-only and hidden-only tokens are refused because uploaded files start private. App grants, device and service credentials are refused.'
+		},
+		methods: ['POST'],
+		steps: [
+			'Choose a new requestId for each file. Reuse it for every part and every retry of that file.',
+			'Send text for plain text or data for base64. In a link, percent-encode the JSON (a + must be %2B) or base64url-encode the whole payload.',
+			'done:true returns the saved file, its SHA-256 and its page url. done:false returns received, parts, missing (the first 50 part numbers), missingCount and expiresAt: send the missing parts.',
+			'Optionally send sha256 (hex, whole file). A mismatch saves nothing and returns 422 with the hash that was received.',
+			'When a reply has retryable:true, or no reply arrives, open the same link again.'
+		],
+		requestExamples: [
+			{ name: 'Upload a text file', description: 'One request, one file.', method: 'POST', body: { requestId: 'notes-2026-12-22', filename: 'notes.md', text: '# Notes\nHello' } },
+			{ name: 'Upload part 1 of 2', description: 'Base64 bytes of a larger file. Send part 2 with the same requestId, filename and parts.', method: 'POST', body: { requestId: 'photo-1', filename: 'photo.png', part: 1, parts: 2, data: 'iVBORw0KGgo=' } }
+		],
+		responseExamples: [
+			{ status: 200, description: 'The file is saved.', body: { ok: true, done: true, file: { id: '3bda8208-625c-4f5d-941f-348020021848', name: 'notes.md', size: 13 }, sha256: '<hex SHA-256>', url: 'https://thingtime.com/thing/3bda8208-625c-4f5d-941f-348020021848' } },
+			{ status: 200, description: 'Waiting for more parts.', body: { ok: true, done: false, received: 1, parts: 2, missing: [2], missingCount: 1, expiresAt: '2026-12-23T00:00:00.000Z' } },
+			{ status: 403, description: 'The account is not approved for private uploads.', body: { ok: false, code: 'private_uploads_not_approved', error: 'Private file and media uploads are awaiting admin approval for this account' } },
+			{ status: 409, description: 'The requestId belongs to another file.', body: { ok: false, error: 'This requestId is already used for another file. Use a new requestId' } }
+		]
+	}),
 	endpoint({
     id: 'files', contractVersion: '1.13.2', featureVersion: '1.13.2', notes: ['Version 1.13.2 resets the audience to private on file publication, including relational grants.', 'Version 1.13.1 queues concurrent exact-path observations in FIFO order with two active snapshots; queueing shares the original 20-second deadline and honors cancellation without opening a workspace. Capacity alone no longer returns a transient failure.', 'Version 1.13.0 adds a terminal no-effect receipt for an original file publication identity. Version 1.12.0 removes the application JSON body-size ceiling for authenticated shared-content writes. Authorization and rate admission precede incremental fatal UTF-8/JSON decoding; storage accounting and protocol constraints remain authoritative.'],
     group: 'attachments', title: 'Inventory folders and recover file versions',
@@ -12827,13 +12860,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
-    id: 'user-request-token-status', contractVersion: '1.0.0', featureVersion: '1.0.0',
+    // 1.1.0: usage.uploadFile, a ready-to-open file upload link — additive.
+    id: 'user-request-token-status', contractVersion: '1.1.0', featureVersion: '1.1.0',
     group: 'tokens',
     title: 'Agent token request status',
     endpoint: '/api/v1/user-request-token-status',
     summary: 'Poll an agent token request with its secret; the approved token arrives here.',
     detail:
-      'GET ?secret=<poll secret> (through the -get layer: /api/v1/user-request-token-status-get?payload={"secret":"…"}) or POST { secret }. Answers { status: "pending", pollAfterMs } while the owner decides, { status: "denied" } after a denial, or { status: "approved", token, tokenType: "Bearer", tokenInfo, usage } once approved — usage holds ready-to-open -get links (who am I, list things, create a thing). The token can be collected again with the same secret until the answer expires (24 hours after the decision); each reply re-signs the same revocable token, so revoking it in Settings stops every copy at once. When the owner later revokes or the token expires, the reply says approved with token null and tokenStatus naming why. Responses are never cached.',
+      'GET ?secret=<poll secret> (through the -get layer: /api/v1/user-request-token-status-get?payload={"secret":"…"}) or POST { secret }. Answers { status: "pending", pollAfterMs } while the owner decides, { status: "denied" } after a denial, or { status: "approved", token, tokenType: "Bearer", tokenInfo, usage } once approved — usage holds ready-to-open -get links (who am I, list things, create a thing, and since 1.1.0 upload a file). The token can be collected again with the same secret until the answer expires (24 hours after the decision); each reply re-signs the same revocable token, so revoking it in Settings stops every copy at once. When the owner later revokes or the token expires, the reply says approved with token null and tokenStatus naming why. Responses are never cached.',
     auth: { mode: 'none', description: 'The poll secret from /api/v1/user-request-token is the authorization.' },
     methods: ['GET', 'POST'],
     steps: ['Poll every pollAfterMs.', 'Stop on approved (keep the token) or denied.', '404 means the request expired — ask again.'],
@@ -12849,7 +12883,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
         body: {
           ok: true, requestId: 'request-uuid', kind: 'token', status: 'approved', expiresAt: '2026-12-06T00:00:00.000Z', token: 'eyJhbGciOi…', tokenType: 'Bearer', tokenStatus: 'active',
           tokenInfo: { id: 'jti-uuid', name: 'Research agent', scopes: ['things'], onlyCreatedThings: true, sandboxReads: true, allowGet: true, status: 'active' },
-          usage: { whoAmI: 'https://thingtime.com/api/v1/tokens/self-get?payload=…' }
+          usage: { whoAmI: 'https://thingtime.com/api/v1/tokens/self-get?payload=…', uploadFile: 'https://thingtime.com/api/v1/files/upload-get?payload=…' }
         }
       },
       { status: 200, description: 'Denied.', body: { ok: true, requestId: 'request-uuid', kind: 'token', status: 'denied', expiresAt: '2026-12-06T00:00:00.000Z' } },
