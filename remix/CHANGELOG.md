@@ -12,6 +12,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-22: **Routes can be ordered with constraints, for any number of
+  stops.** `POST /api/v1/maps` `optimize` (`api.maps` 1.3.0) accepts
+  priorities, service and buffer minutes, arrival windows, before/after rules,
+  a departure time and fixed ends, and returns a timed schedule. Road costs
+  use the Mapbox Matrix and Directions APIs; `costSource: 'straight'` needs no
+  provider. Up to 12 stops without constraints still use Mapbox Optimization
+  v1. The maps request body no longer has a 96 KB cap. See `docs/maps.md`.
+  **Claude (AI)**
 - 2026-12-15: **The Thingtime Mac app now updates itself.** When it runs
   from `~/Applications/Thingtime.app`, it checks GitHub about a minute after
   launch and then every four hours for a newer release built from `main`. It
