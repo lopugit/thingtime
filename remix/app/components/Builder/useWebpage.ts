@@ -242,6 +242,8 @@ export const hasPendingEdits = (dirty: boolean, componentEdits: Record<string, u
 
 // One Component write. A refusal, a conflict or a network error comes back as a
 // result, never as a rejection, so Save can stop and show it.
+export const COMPONENT_CONFLICT_MESSAGE = 'Component not saved: it changed somewhere else after you started editing. Discard your draft to load the newer version.';
+
 export const saveComponentRender = async (
 	update: (body: Record<string, unknown>) => Promise<any>,
 	componentId: string,
@@ -251,8 +253,10 @@ export const saveComponentRender = async (
 	try {
 		const resp = await update({ id: componentId, crystal: { render }, ...(typeof expectedUpdatedAt === 'string' ? { expectedUpdatedAt } : {}) });
 		if (resp?.ok) return { ok: true, thing: resp.thing };
+		if (resp?.status === 409) return { ok: false, error: COMPONENT_CONFLICT_MESSAGE };
 		return { ok: false, error: resp?.error ? `Component not saved: ${resp.error}` : 'Component not saved.' };
 	} catch (err: any) {
+		if (err?.status === 409) return { ok: false, error: COMPONENT_CONFLICT_MESSAGE };
 		const reason = err?.error || err?.message;
 		return { ok: false, error: reason ? `Component not saved: ${reason}` : 'Component not saved.' };
 	}

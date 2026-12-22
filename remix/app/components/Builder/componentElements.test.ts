@@ -164,6 +164,9 @@ test('a bound class is locked, a text class is editable', () => {
 	assert.equal(classText(undefined), '');
 	assert.equal(classText({ className: { ttExpr: ['if', '{on}', 'a', 'b'] } }), null);
 	assert.equal(classText({ className: ['a', 'b'] }), null);
+	// the element path names a bound class by its tag alone
+	assert.equal(nodeLabel({ tag: 'section', props: { className: { ttExpr: ['concat', 'card ', '{tone}'] } } }), 'section');
+	assert.equal(nodeLabel({ tag: 'section', props: { className: 'card wide' } }), 'section.card');
 });
 
 test('editing one attribute leaves the type and the bindings of the others', () => {

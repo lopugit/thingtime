@@ -540,7 +540,7 @@ const TemplateElementInspector = ({ draft, component, element, onElement }: {
 					) : null}
 					<FieldRow label="Class">
 						{classText(node.props) === null ? (
-							<Text fontSize="xs" color="var(--tt-text, #5a5a66)">Set by a binding. Change it under Settings in the Elements view of this Component.</Text>
+							<Text fontSize="xs" color="var(--tt-text, #5a5a66)">Set by a binding, so it is not edited here.</Text>
 						) : (
 							<Input {...inputStyles} aria-label="Element class" value={classText(node.props) ?? ''}
 								onChange={(event) => setProps((props) => ({ ...props, class: undefined, className: event.target.value }))} />

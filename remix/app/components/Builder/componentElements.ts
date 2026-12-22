@@ -162,7 +162,8 @@ export const nodeLabel = (node: unknown): string => {
 	if (key === 'ttUse') return `Use ${String((node as Node).ttUse)}`;
 	if (key) return WRAPPER_LABELS[key] || key;
 	if (!isElementNode(node)) return 'element';
-	const name = String(node.props?.className ?? node.props?.class ?? '').trim().split(/\s+/)[0];
+	const className = node.props?.className ?? node.props?.class;
+	const name = typeof className === 'string' ? className.trim().split(/\s+/)[0] : '';
 	return name ? `${node.tag}.${name}` : node.tag;
 };
 
