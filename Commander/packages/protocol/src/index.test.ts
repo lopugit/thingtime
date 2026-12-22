@@ -1,26 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DEFAULT_INDEXING_LIVE_UPDATES,
   DEFAULT_INDEXING_RESOURCE_LIMITS,
   DEFAULT_INDEXING_SETTINGS,
   fuzzyTextScore,
-  hasIgnorePreset,
-  INDEXING_FULL_SCAN_WHEN_NEEDED,
-  INDEXING_IGNORE_PRESETS,
-  INDEXING_MAX_LIVE_DELAY_MS,
-  INDEXING_MAX_REFRESH_INTERVAL_MINUTES,
   INDEXING_SETTINGS_VERSION,
   isSettingsTab,
-  normalizeActivitySettings,
   normalizeCalculatorSettings,
-  normalizeCommanderThingtimeCustomEnvironments,
   normalizeIndexingSettings,
   normalizeSearchCacheSettings,
   normalizeSearchCategoryOrder,
   normalizeSearchPreferences,
   normalizeWindowPinningSettings,
   recordSearchPreference,
-  withIgnorePreset,
 } from './index.js';
 
 describe('Commander presentation settings', () => {
@@ -77,56 +68,11 @@ describe('Commander presentation settings', () => {
       maxDecimalPlaces: 0,
     });
   });
-
-  it('keeps costly automatic network speed testing opt-in and bounds its interval', () => {
-    expect(normalizeActivitySettings(undefined)).toEqual({
-      periodicSpeedTestEnabled: false,
-      periodicSpeedTestIntervalMinutes: 15,
-    });
-    expect(
-      normalizeActivitySettings({ periodicSpeedTestEnabled: true, periodicSpeedTestIntervalMinutes: 1 }),
-    ).toEqual({ periodicSpeedTestEnabled: true, periodicSpeedTestIntervalMinutes: 5 });
-    expect(
-      normalizeActivitySettings({ periodicSpeedTestEnabled: true, periodicSpeedTestIntervalMinutes: 99_999 }),
-    ).toEqual({ periodicSpeedTestEnabled: true, periodicSpeedTestIntervalMinutes: 1440 });
-  });
-
-  it('keeps valid custom Thingtime environments while rejecting malformed and duplicate entries', () => {
-    expect(
-      normalizeCommanderThingtimeCustomEnvironments([
-        {
-          id: 'staging',
-          name: ' Staging ',
-          baseUrl: 'https://staging.thingtime.com/',
-          clientId: ' ttapp_staging ',
-        },
-        {
-          id: 'staging',
-          name: 'Duplicate',
-          baseUrl: 'https://duplicate.example',
-          clientId: 'ttapp_duplicate',
-        },
-        { id: 'bad', name: 'Bad', baseUrl: 'javascript:alert(1)', clientId: 'ttapp_bad' },
-      ]),
-    ).toEqual([
-      {
-        id: 'staging',
-        name: 'Staging',
-        baseUrl: 'https://staging.thingtime.com',
-        clientId: 'ttapp_staging',
-      },
-    ]);
-  });
 });
 
 describe('normalizeIndexingSettings', () => {
   it('migrates legacy settings to safe local indexing defaults', () => {
     expect(normalizeIndexingSettings(undefined)).toEqual(DEFAULT_INDEXING_SETTINGS);
-  });
-
-  it('upgrades the former singleton home-directory default to whole-volume indexing', () => {
-    expect(normalizeIndexingSettings({ version: 4, roots: ['~'] }).roots).toEqual(['/']);
-    expect(normalizeIndexingSettings({ version: 4, roots: ['~/Projects'] }).roots).toEqual(['~/Projects']);
   });
 
   it('preserves valid roots and wildcard/regex rules while enforcing resource bounds', () => {
@@ -163,8 +109,6 @@ describe('normalizeIndexingSettings', () => {
       ],
       refreshIntervalMinutes: 5,
       maxEntries: 99_000_000,
-      customTimeoutMs: null,
-      liveUpdates: DEFAULT_INDEXING_LIVE_UPDATES,
       resourceLimits: {
         maxThreads: 64,
         maxParallelism: 1,
@@ -197,54 +141,6 @@ describe('normalizeIndexingSettings', () => {
       maxOpenDirectories: 11,
       maxCpuPercent: 42,
       maxMemoryMiB: 768,
-    });
-  });
-
-  it('keeps a positive custom timeout without imposing a product cap', () => {
-    expect(normalizeIndexingSettings({ customTimeoutMs: Number.MAX_SAFE_INTEGER }).customTimeoutMs).toBe(
-      Number.MAX_SAFE_INTEGER,
-    );
-    expect(normalizeIndexingSettings({ customTimeoutMs: 900_000 }).customTimeoutMs).toBe(900_000);
-    expect(normalizeIndexingSettings({ customTimeoutMs: 0 }).customTimeoutMs).toBeNull();
-    expect(normalizeIndexingSettings({ customTimeoutMs: 2.5 }).customTimeoutMs).toBeNull();
-  });
-
-  it('keeps full scans on demand only or on a schedule of up to a week', () => {
-    expect(
-      normalizeIndexingSettings({ refreshIntervalMinutes: INDEXING_FULL_SCAN_WHEN_NEEDED })
-        .refreshIntervalMinutes,
-    ).toBe(INDEXING_FULL_SCAN_WHEN_NEEDED);
-    expect(normalizeIndexingSettings({ refreshIntervalMinutes: 3 * 24 * 60 }).refreshIntervalMinutes).toBe(
-      3 * 24 * 60,
-    );
-    expect(normalizeIndexingSettings({ refreshIntervalMinutes: 99_999_999 }).refreshIntervalMinutes).toBe(
-      INDEXING_MAX_REFRESH_INTERVAL_MINUTES,
-    );
-    expect(normalizeIndexingSettings({ refreshIntervalMinutes: -1 }).refreshIntervalMinutes).toBe(5);
-  });
-
-  it('gives live updates their own delay and timeout, independent of full scans', () => {
-    expect(normalizeIndexingSettings({ customTimeoutMs: 300_000 }).liveUpdates).toEqual(
-      DEFAULT_INDEXING_LIVE_UPDATES,
-    );
-    expect(
-      normalizeIndexingSettings({
-        customTimeoutMs: 300_000,
-        liveUpdates: { enabled: false, delayMs: 50, timeoutMs: 20_000 },
-      }),
-    ).toMatchObject({
-      customTimeoutMs: 300_000,
-      liveUpdates: { enabled: false, delayMs: 50, timeoutMs: 20_000 },
-    });
-    expect(
-      normalizeIndexingSettings({ liveUpdates: { enabled: 'yes', delayMs: 99_999_999, timeoutMs: 0 } })
-        .liveUpdates,
-    ).toEqual({ enabled: true, delayMs: INDEXING_MAX_LIVE_DELAY_MS, timeoutMs: null });
-    expect(
-      normalizeIndexingSettings({ liveUpdates: { delayMs: -5, timeoutMs: null } }).liveUpdates,
-    ).toMatchObject({
-      delayMs: 0,
-      timeoutMs: null,
     });
   });
 
@@ -284,42 +180,6 @@ describe('normalizeIndexingSettings', () => {
       customIgnores: DEFAULT_INDEXING_SETTINGS.customIgnores,
     });
     expect(explicit).toMatchObject({ includeHidden: false, maxEntries: 250_000 });
-  });
-});
-
-describe('ignore presets', () => {
-  const preset = (id: string) => INDEXING_IGNORE_PRESETS.find((candidate) => candidate.id === id)!;
-
-  it('ticks and unticks exactly one preset among other rules', () => {
-    const custom = [{ kind: 'glob' as const, pattern: '**/build/**' }];
-    const both = withIgnorePreset(withIgnorePreset(custom, preset('macos'), true), preset('linux'), true);
-    expect(hasIgnorePreset(both, preset('macos'))).toBe(true);
-    expect(hasIgnorePreset(both, preset('linux'))).toBe(true);
-    expect(hasIgnorePreset(both, preset('windows'))).toBe(false);
-    expect(withIgnorePreset(both, preset('macos'), true)).toEqual(both);
-    const linuxOnly = withIgnorePreset(both, preset('macos'), false);
-    expect(hasIgnorePreset(linuxOnly, preset('macos'))).toBe(false);
-    expect(linuxOnly).toEqual([...custom, ...preset('linux').rules]);
-  });
-
-  it('adds the platform preset once to an unchanged built-in list, then keeps the user’s choice', () => {
-    const migrated = normalizeIndexingSettings(
-      { version: 5, customIgnores: DEFAULT_INDEXING_SETTINGS.customIgnores, includeHidden: false, maxEntries: 9 },
-      'macos',
-    );
-    expect(migrated.version).toBe(6);
-    expect(hasIgnorePreset(migrated.customIgnores, preset('macos'))).toBe(true);
-    expect(hasIgnorePreset(migrated.customIgnores, preset('windows'))).toBe(false);
-    // Version 5 choices are not reset by the version 6 migration.
-    expect(migrated).toMatchObject({ includeHidden: false, maxEntries: 9 });
-
-    const unticked = { ...migrated, customIgnores: withIgnorePreset(migrated.customIgnores, preset('macos'), false) };
-    expect(normalizeIndexingSettings(unticked, 'macos').customIgnores).toEqual(unticked.customIgnores);
-    expect(hasIgnorePreset(normalizeIndexingSettings(undefined, 'windows').customIgnores, preset('windows'))).toBe(true);
-    expect(normalizeIndexingSettings({ version: 5, customIgnores: [] }, 'macos').customIgnores).toEqual([]);
-    const custom = [{ kind: 'regex' as const, pattern: '^mine/' }];
-    expect(normalizeIndexingSettings({ version: 5, customIgnores: custom }, 'linux').customIgnores).toEqual(custom);
-    expect(normalizeIndexingSettings({ version: 5 }).customIgnores).toEqual(DEFAULT_INDEXING_SETTINGS.customIgnores);
   });
 });
 
@@ -372,12 +232,5 @@ describe('fuzzyTextScore', () => {
     expect(fuzzyTextScore('nite', 'note')).toBeGreaterThanOrEqual(0);
     expect(fuzzyTextScore('raycsat', 'raycast-start')).toBeGreaterThanOrEqual(0);
     expect(fuzzyTextScore('raycsat', 'unrelated')).toBe(-1);
-  });
-
-  it('treats a space-separated query as an exact filename title', () => {
-    expect(fuzzyTextScore('raycast stop', 'raycast-stop')).toBe(100_000);
-    expect(fuzzyTextScore('raycast stop', 'raycast-stop')).toBeGreaterThan(
-      fuzzyTextScore('raycast stop', 'raycast-start'),
-    );
   });
 });

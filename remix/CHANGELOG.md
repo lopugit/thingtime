@@ -145,8 +145,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
-- 2026-11-11: Inspect exact TestFlight upload state and diagnostic codes when
-  the build is still missing from Apple's normal build list. **Codex (AI)**
+### Added
+
+- **Commander GitHub release control plane**: main-branch Commander changes
+  now route to a native macOS release workflow that publishes a versioned app
+  archive and checksum; its base version is intentionally bumped in a reviewed
+  Commander change while GitHub run metadata supplies each unique build number.
+  — Codex (AI), 2026-08-23
+
+### Fixed
 
 - 2026-11-11: Continue date-ordered iPhone Photos backup while an iCloud
   original downloads. Retain deferred originals across interruptions and show
@@ -4125,34 +4132,845 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ### 2026-08-25 — Action Thing v1: builder, ttAction closure, Used-by, v2 design
 
-- "⚡ New action" builder on /actions with LIVE-DERIVED capabilities
-  (declaration always covers behavior — one unscoped step unscopes the
-  capability), ttAction component-render bindings (data-tt-action /
-  data-tt-action-inputs, the only allowlisted data-* attributes; /things
-  PreviewModal is the interactive surface), the Used-by back-reference
-  panel on the inspector, seven Lopu-review fixes across review rounds, unit
-  suites test:actions (23) + actionGrammar (15), and the v2
-  external-capabilities design (PRs/action-thing-v2-external-capabilities.md).
-  Details: PRs/387-*.md. CI green; batteries 65/65 + 30/30. A functional
-  multi-review pass (correctness / UX-consistency / docs-accuracy) then
-  landed: optimistic cached paint on /actions/:key, ActionChip overflow
-  guards at 375px, family-consistent pink CTAs, design-doc reconciliation
-  with the shipped grammar/executor, input-default/type congruence
-  (save-time refusal + type-aware builder coercion), the ⚡ kind renderer
-  wired into /things tiles, inspector state reset on cross-action
-  navigation, and latest-revision resolution for duplicate actionKeys
-  (executor + inspector agree; test:actions 25, test:schemas 82).
+- **Commander History now links searches to the commands they launched**:
+  each local search session renders its term plus replayable, de-duplicated
+  commands, ordered with the newest executed command first and its search term
+  next as a separate full-width top-level result. The compact History view
+  keeps the newest eight sessions while Show More expands up to 50 retained sessions, including
+  migrated string-only history from earlier builds. The complete legacy
+  Raycast extension also moved under `Commander/extensions/raycast/`, keeping
+  its image tools and real Open Commander command in Commander's extension tree. See the
+  [PR #263 engineering note](../PRs/263-codex-commander-cross-platform--add-cross-platform-commander-launcher.md).
+  — Codex (AI), 2026-08-17
+- **Repository-root Vercel builds preserve the app's pnpm pin and function
+  aliases**: the root package now declares pnpm 10.12.1 to match Remix, so
+  Corepack cannot select Vercel's newer global pnpm before entering the nested
+  workspace. Output promotion preserves Nitro's relative function symlinks,
+  keeping route aliases inside the root artifact instead of pointing back into
+  `remix/.vercel/output`. The deployment contract covers both invariants. —
+  Codex (AI), 2026-08-17
+- **Vercel builds now start at the repository root without deploying the thin
+	CI branch**: root `vercel.json` installs only the Remix workspace, a tested
+	wrapper preserves the existing Vite/Nitro verification before staging the
+	Build Output API artifact at root `.vercel/output`, and the attachment-cleanup
+	and weekly-summary crons now live in that same root config. Both config and the
+	ignored-build decision exclude `github-actions`. The matching control-plane
+	config disables Git deployments for that branch and its descendants. Setup
+	and live verification steps are recorded in README, TESTING, and
+	VERCEL_DEPLOYMENTS. — Codex (AI), 2026-08-17
+- **Root bootstrap no longer exposes server secrets**: browser-visible loader
+  configuration is now built from an explicit status-origin allowlist instead
+  of every `THINGTIME_*` variable, and `/api/root-data` is private, no-store,
+  and cookie-varying. Regression coverage seeds representative CI, webhook, and
+  email HMAC values and proves none cross the server/client boundary. — Codex
+  (AI), 2026-08-17
+- **Thin Web CI promotion no longer blocks on topology contracts**: the stale
+  product-branch copy of the develop-preview controller was removed, the two
+  workflow/topology contract commands were removed from the required unit-test
+  aggregate, and the thin Web CI listener now delegates PR-warning permission
+  to the protected non-blocking advisory job. Real product unit tests, build,
+  typecheck diagnostics, API tests, and security checks remain unchanged.
+  — Codex (AI), 2026-08-17
 
-### 2026-08-24 — Action Thing v1 (declarative, capability-bounded programs)
+- **Mobile Safari Feed controls receive their click and focus events**: the
+  global Commander no longer changes Thingtime state from a document-level
+  `touchend` before Safari can synthesize the touched control's click. Its
+  click-away behavior now waits for `click` / `focusin` and is a no-op while
+  Commander is already closed. Editor.js also restores contenteditable focus
+  synchronously on a genuine touch release, so the Feed composer opens, accepts
+  typing, and leaves adjacent buttons and native inputs interactive in retained
+  account sessions. — Codex (AI), 2026-08-15
 
-- New `action` + protected `action-run` kinds, executor
-  (`api/utils/actions/execute.ts`), `POST /api/v1/actions/run` +
-  `GET /api/v1/actions/runs`, /actions browse + inspector UI, ⚡ kind renderer
-  and Actions filter on /things, drawer entry, and the Customer/Invoice demo
-  seed (`scripts/seed-demo-app.mjs`). Verified by
-  `scripts/verify-actions.mjs` (52 live checks) + browser click-through.
-  Details: `PRs/action-thing-v1-design.md` and PR #387 (stacked on the
-  Components runtime split, PR #382).
+- **A legacy Lopu browser snapshot is repaired before Feed becomes
+  interactive**: Thingtime hydration now reports and removes invalid saved
+  functions, commits the repaired snapshot before completing the first load,
+  and never persists the provider's live root `set` / `get` React closures.
+  Nested user data with those names is preserved. This removes the one-load
+  poisoned-state window that could make “What's on your mind?” and adjacent
+  inputs appear inert until another tab or reload. — Codex (AI), 2026-08-15
+
+- **Legacy Thingtime function state no longer disables interactive editors**:
+  persisted anonymous, arrow, named, method, and scoped functions now revive
+  only after Flatted has reconstructed their complete object graph. The parser
+  also removes the old saved no-op recovery function so current defaults can
+  repair poisoned browser state instead of carrying it into Feed composer and
+  other input sessions. — Codex (AI), 2026-08-15
+
+- **Commander now ships ready for Thingtime sign-in and paints only its
+  rounded launcher surface**: its public production client ID is built in,
+  legacy blank settings migrate automatically, and the native WebKit canvas is
+  transparent and compositor-masked behind the intentional card and shadow.
+  Its windows are draggable, Option-modified physical keys now record as real
+  global shortcuts, and a built-in Raycast-shaped Commander extension now
+  separates whole-app Close Commander, Close Commander Window, and Open
+  Commander lifecycle commands. Every floating-window reopen starts with an
+  empty query while device-local recent searches remain first in a persistent
+  History section, and the existing Raycast extension can relaunch Commander
+  through its own no-view Open Commander command. Command-A now selects the
+  complete focused launcher query even though the accessory host has no
+  conventional Edit menu. Local verification can also explicitly request
+  ad-hoc signing when the configured development key is locked, while
+  release/default builds still require the stable Apple Development identity.
+  See the
+  [PR #263 engineering note](../PRs/263-codex-commander-cross-platform--add-cross-platform-commander-launcher.md).
+  — Codex (AI), 2026-08-14
+
+- **Safari-restored Vercel previews now force a real HTML navigation before the
+  app can remain inert**: an inline Vite preview freshness bootstrap runs before
+  the React application graph, refreshes every preview restored from Safari's
+  back/forward page cache, and permits one guarded recovery after a same-build
+  asset runtime error. Generated Vercel routes now return the SPA HTML shell
+  with `private, no-store` browser headers while leaving versioned assets on the
+  filesystem path. — Codex (AI), 2026-08-14
+
+- **Stale Vercel preview tabs recover their interactions after a redeploy**:
+  preview-only startup logic compares the loaded hashed Vite entry asset with
+  the branch alias's current HTML on load, foreground, and focus, then reloads
+  only when the alias has moved. A tab holding the pre-fix Things bundle can no
+  longer remain visually rendered but inert after the repaired deployment is
+  available; production-domain behavior is unchanged. — Codex (AI), 2026-08-13
+
+- **Things kind grouping no longer crashes populated spaces**: Group by Kind
+  now reads section icons from the canonical Thing icon registry instead of a
+  removed local binding, with a populated-group runtime regression test in the
+  required unit suite. — Codex (AI), 2026-08-12
+
+- **The Thingtime AI preference now reaches the remaining Claude runtime**:
+  Lopu musings resolve their Anthropic model from the current Admin waterfall
+  on every Claude attempt, just like conflict resolution, rebase repair, and
+  semantic Graphify. Named Admin choices override the old environment model;
+  the explicit `default` sentinel safely delegates to `LOPU_CLAUDE_MODEL`, and
+  the independent OpenAI fallback retains its provider-valid model. Focused
+  tests prevent warm runtimes from pinning an earlier Admin choice. — Codex
+  (AI), 2026-08-12
+
+- **iOS Vercel destination history is usable at full length**: the native Web
+  destination drawer now keeps its controls pinned above a lazy vertical list,
+  shows scroll indicators when content exceeds the viewport, and reserves the
+  swipe-to-close gesture for predominantly horizontal drags so vertical row
+  scrolling remains responsive. TestFlight build 13 includes the fix. — Codex
+  (AI), 2026-08-10
+- **Develop PR preview DNS publication now tests the live path**: externally
+  managed wildcard DNS can remain labelled `misconfigured` by Vercel while the
+  required Cloudflare CNAME, delegated ACME validation, and wildcard TLS are
+  healthy. The executable controller and reusable workflow now live on the
+  protected `github-actions` control plane behind a thin product-branch
+  listener. The controller verifies the actual probe CNAME against Vercel's
+  recommended target, verifies the assigned alias over HTTPS, and no
+  longer claims generic Preview is credential-free when it intentionally uses
+  the shared development runtime. The runbook also records the controller's
+  team-scoped token boundary accurately. See the
+  [PR #233 engineering note](../PRs/233-codex-fix-develop-preview-dns-gate.md)
+  and paired [control-plane PR #239](https://github.com/lopugit/thingtime/pull/239).
+  — Codex (AI), 2026-08-10
+- **Vercel's universal image now boots and tears down GitHub runners reliably**:
+  ephemeral CI setup runs GitHub's version-matched dependency installer,
+  provides the conventional `/dev/fd` link required by Bash process
+  substitution, and establishes a provisional cleanup handle immediately after
+  Sandbox creation. ICU or later bootstrap failures can no longer strand an
+  offline runner/Sandbox, and the same exact cleanup is preserved after a
+  registered job succeeds or fails. Three live canaries proved registration,
+  App-authored protected-workflow re-entry, GitHub fallback, successful Vercel
+  execution, and final resource deletion. — Codex (AI), 2026-08-10
+- **Vercel CI readiness now fails closed across UI, API, and routing**: Admin →
+  CI Control no longer reports a runner ready merely because the page is hosted
+  by Vercel. One server-derived capability now requires the GitHub App id,
+  installation id and private key, provider-router secret, and Vercel runtime
+  identity; the badge names incomplete setup, the dropdown stays disabled, and
+  direct policy writes receive an authored 409 while existing automation keeps
+  its safe GitHub fallback. Focused tests also cover runner identity, job
+  completion/failure summaries, and configuration drift. — Codex (AI),
+  2026-08-10
+- **Develop-preview automation no longer breaks product-branch CI**: the
+  develop-preview listener now delegates to the protected `github-actions`
+  implementation, and the thin workflow-caller contract rejects every local
+  Actions script on product branches. — Codex (AI), 2026-08-10
+- **Required Web CI checks no longer strand non-Remix pull requests**: the
+  stable product-branch listener is now path-filter-free and grants only the
+  read access needed by the protected classifier, which always starts and
+  classifies the complete changed-file list. The control plane assigns both
+  existing `control-plane /` check names to either the real build/API jobs or
+  lightweight no-op companions, without changing their ruleset identity; the
+  historical build label stays stable even though typecheck growth is
+  warning-only. Incomplete or unavailable changed-file listings safely run the
+  full suite instead of stranding the required names. See the
+  [PR #222 engineering note](../PRs/222-codex-typecheck-ratchet-warning-main-ci-make-typecheck-ratchet-warning-only.md).
+  — Codex (AI), 2026-08-10
+- **Proxied private-media mutations preserve same-origin protection**:
+  attachment and avatar/banner writes now compare browser origins with the
+  trusted forwarded public host and protocol, so local and reverse-proxied
+  requests no longer fail against the internal Nitro origin while mismatched
+  and explicitly cross-site requests still fail closed. Invalid external
+  profile-image URLs also expose their error state to assistive technology. —
+  Codex (AI), 2026-08-10
+- **Attachment parent refresh preserves deployment and workflow boundaries**:
+  the hourly attachment cleanup and weekly notification digest each appear
+  exactly once in `vercel.json`, with an automated uniqueness contract that
+  prevents duplicate-cron deployment rejection. Product branches also retain
+  only the secret-free develop-preview listener; the privileged controller
+  implementation remains owned by the protected default-branch control plane.
+  See the
+  [PR #201 implementation notes](../PRs/201-codex-s3-post-attachments--add-private-s3-post-attachments-with-tier-accounting.md).
+  — Codex (AI), 2026-08-10
+- **Worktree lint and formatting dependencies now self-heal completely**:
+  validation startup probes detect incomplete transitive pnpm links even when
+  every direct package looks installed, retry once with a forced relink, and
+  verify ESLint plus the now-direct Prettier CLI before reporting the checkout
+  ready. — Codex (AI), 2026-08-10
+- **Creation-time promotion conflicts are resolved automatically**: when a
+  selected `develop` feature cannot be replayed cleanly onto its promotion base,
+  the protected per-feature promoter first positively proves its historical
+  patch is still effective at the current `develop` tip, then reserves the
+  deterministic branch and hands the immutable source/base plan to a bot-only
+  worker on the fixed `github-actions` control plane. The thin `develop`
+  listener grants the Actions permission needed for that dispatch without
+  restoring executable workflow behavior to product branches. The
+  secret-bearing provider router stays on GitHub-hosted compute and accepts only
+  authenticated, validated downstream runner metadata; promotion-plan handoffs
+  bypass external provider routing until that boundary supports the same
+  immutable plan envelope. The worker re-derives live authority, resolves only
+  mechanically proven conflict paths, treats `graphify-out/**` as derived
+  target-side output, publishes with an exact lease, opens the promotion PR, and
+  resumes dependent stack members automatically. The result
+  is labelled for review and receives evidence naming the resolver run,
+  immutable SHAs, and AI-edited paths; unchanged failed snapshots pause
+  visibly instead of requiring undocumented manual cherry-picks or repeatedly
+  spending model budget. Bot attestations, exact leases, durable stale-snapshot
+  retirement, and idempotent checkpoint/metadata recovery make retries
+  converge across API ambiguity, worker crashes, base movement, or duplicate
+  comments. A recoverable historical patch that current `develop` classifies as
+  removed or ambiguous now blocks visibly before any reservation, branch,
+  immutable promotion plan, AI worker, or promotion PR is created. Only later
+  members of its dependent promotion group wait; unrelated groups continue
+  independently. A later run can proceed only after freshly proving the patch
+  effective and creating a new verified plan; no blocked state is upgraded in
+  place. Missing objects, unreadable patches, operational Git failures, and
+  worker classification mismatches likewise stop before publication. See the
+  [PR #213 engineering note](../PRs/213-codex-auto-resolve-promotion-conflicts-automatically-resolve-promotion-creation-conflicts.md).
+  Conflict-free and AI-resolved verified-source promotions that touch
+  `.github/**` still share the same bot-authored `[skip ci]` content commit and
+  `GITHUB_TOKEN` review checkpoint, so promoted workflow changes cannot execute
+  merely from the branch push that creates their review PR. Removed or ambiguous
+  historical patches never reach that gate because no branch or PR is created.
+  — Codex (AI), 2026-08-10
+- **Generic Vercel Preview now mirrors the shared development runtime**: all 26
+  variables currently assigned to `develop` also target Preview, while the six
+  existing Preview-only filesystem/CI/webhook settings remain. The development
+  S3 role now trusts the generic `environment:preview` OIDC subject and the
+  development bucket permits Thingtime's generated Vercel Preview origins;
+  production MongoDB/JWT/S3 and the production S3 role remain excluded. The
+  trusted controller is retained for stable `*.previews.dev.thingtime.com`
+  aliases, exact-SHA status, and cleanup. See the
+  [PR #212 engineering note](../PRs/212-codex-develop-pr-previews-add-secure-develop-target-pr-previews.md).
+  — Codex (AI), 2026-08-10
+- **Develop and production preview hostnames are now separated**: the trusted
+  `develop` controller uses `*.previews.dev.thingtime.com`, with its protected
+  GitHub variable, detached Vercel wildcard, DNS/ACME delegation, TLS, and S3
+  CORS aligned to that origin. `*.previews.thingtime.com` is reserved for a
+  separate future production-preview controller, while ordinary Vercel
+  previews retain the development role but never the production role. See the
+  [PR #212 engineering note](../PRs/212-codex-develop-pr-previews-add-secure-develop-target-pr-previews.md).
+  — Codex (AI), 2026-08-10
+- **Develop-preview activation runbook now matches the live control plane**:
+  documents the no-bypass `main` ruleset, automatic no-reviewer cleanup,
+  installed team-scoped 90-day Vercel token and exact-bucket CORS-probe
+  secret, narrowed develop/production runtime scope, and authoritative/public
+  resolver verification of the wildcard CNAME. The narrow ACME NS delegation,
+  exact-bucket CORS, `main` merge, and end-to-end gates remain. Independent
+  CODEOWNER approval is recorded as optional future hardening once a second
+  trusted collaborator exists. See the
+  [PR #212 engineering note](../PRs/212-codex-develop-pr-previews-add-secure-develop-target-pr-previews.md).
+  — Codex (AI), 2026-08-10
+- **Every live AI conflict/rebase path now follows the current Thingtime Admin
+  model order**: merge resolution, all rebase rounds, and their semantic
+  Graphify refreshes share the validated primary model instead of letting the
+  refresh silently fall back to Sonnet. The public setting endpoint now reads
+  the home-DB singleton on every request (retaining last-known-good only for a
+  real database outage), so a successful Admin reorder is visible immediately
+  across warm serverless instances. Source contracts cover the delegated
+  product-branch callers and inventory every control-plane AI workflow/action,
+  rejecting new unbound runtimes or obsolete hard-coded models. The deleted
+  legacy GitHub workflow registration was also disabled.
+  — Codex (AI), 2026-08-10
+- **The complete Actions control plane is ready for atomic promotion to
+  `main`**: the mutually dependent workflow fixes from source PRs #192, #193,
+  #194, #190, #199, #206, #207, and #208 are replayed together so the default
+  branch never runs an obsolete intermediate resolver, rebaser, or feature
+  promoter revision. The seven action workflow/script files exactly match the
+  current `develop` versions. See the
+  [PR #210 engineering note](../PRs/210-promote-actions-control-plane-rollup.md).
+  — Codex (AI), 2026-08-09
+- **Promotion self-test and empty-pick handling are runner-safe**: the
+  per-feature promoter's orphaned-history fixture now configures its own Git
+  author identity instead of depending on runner account defaults. Failed
+  cherry-picks are classified from sequencer and index state rather than broad
+  error-message words, so an operational failure such as `empty ident name`
+  is aborted and reported instead of being mistaken for an empty patch and
+  silently skipped. A genuine already-applied cherry-pick still advances the
+  sequencer safely. See the
+  [PR #207 engineering note](../PRs/207-codex-fix-promoter-empty-pick-detection-distinguish-empty-promotion-cherry-picks-safely.md).
+  — Codex (AI), 2026-08-09
+- **Automatic rebasing is now restricted to genuine PR stacks**: the stack
+  detector still identifies a member only when its base targets another open
+  PR head or another open PR targets its head, but automatic scans no longer
+  override that topology for standalone PRs whose combined diff merges cleanly
+  while individual commits are not replayable. Those standalone branches are
+  left untouched instead of being force-rebased or ping-ponging after a merge
+  resolver update. Shared topology and ownership expressions are rechecked at
+  detection, worker validation, post-replay validation, pre-push validation,
+  and failure cleanup; an inline truth-table regression guard covers
+  standalone, stack, opt-out, and explicit exact-PR retry cases. — Codex (AI),
+  2026-08-09
+- **Per-feature promotion survives rewritten historical merge commits and
+  isolated failures**: the `develop` → `main` promoter now verifies every
+  source merge object, fetches unreachable historical merges by exact SHA,
+  distinguishes a normal non-ancestor result from a Git inspection error, and
+  requires original ancestry or both patch-equivalent history and current-tip
+  effect verification before an old change may be promoted. Later reverts and
+  removed aggregate ranges are classified instead of being mistaken for
+  current source; PR #213 visibly blocks removed or ambiguous recoverable cases
+  before any reservation, branch, worker, or promotion PR, while unrecoverable
+  authority still fails closed. It records structured per-PR blocks instead of
+  aborting the batch. A failed standalone feature no longer prevents later
+  independent promotions; a failed stack member still defers only its
+  dependent members. Group-local
+  exceptions are contained through the remaining groups before failing the
+  run, the partial summary is always published, reused promotion branches are
+  freshly fetched and checked against an exactly reconstructed source tree and
+  expected PR base before stacking, every external OPEN link is validated back
+  to `main`, every genuinely earlier CLOSED predecessor is checked, and
+  `MAX_NEW_PRS` applies to branch reuse too. A local-Git regression test
+  reproduces the force-rewritten-history failure before proving full-parent
+  recovery. Promotion-marker lookup also scans up to 1,000 PRs so older records
+  remain idempotent as the repository grows. See the
+  [PR #206 engineering note](../PRs/206-codex-harden-feature-promoter-keep-feature-promotion-running-across-historical-git-failures.md).
+  — Codex (AI), 2026-08-09
+- **Conflict resolution now uses a fixed `develop` control plane**: every
+  external event and human manual run is detector-only, then dispatches each
+  selected PR number to the resolver workflow revision on `develop`; only a
+  validated bot-originated internal handoff on that ref may load the model or
+  resolve. Manual selection now accepts an exact PR number or a PR base/head,
+  fails visibly when nothing open matches, reports when no merge worker is
+  needed, and carries explicit retry intent through the trusted hop. Direct
+  stack cascades use the same per-PR Actions dispatch instead of loading
+  secret-bearing resolver YAML from the repository default branch. This closes
+  the recurring `develop`-target/default-`main` workflow split once promoted;
+  the older workflow already on `main` remains a one-time bootstrap limitation
+  until this revision reaches it. See the
+  [PR #190 repair note](../PRs/190-claude-github-action-pr-promotion-c65173-per-feature-develop-main-promotion-prs-with-stacks.md).
+  — Codex (AI), 2026-08-09
+- **Conflict resolver no longer mistakes promotion PRs for giant stacks**:
+  `no-ai-rebase` PRs now break stack-topology edges, so the standing
+  `develop` → `main` promotion PR cannot divert every feature PR targeting
+  `develop` away from merge-based conflict resolution. The rebase detector's
+  bottom-up ordering also loads repository-wide JSON from `RUNNER_TEMP`
+  instead of command-line `--argjson` values, preventing the observed
+  `jq: Argument list too long` detector crash as the open-PR graph grows. —
+  Codex (AI), 2026-08-09
+- **Password-confirmed reveal for protected Thing diagnostics**: new migration
+  diagnostics use a backward-compatible v2 secure envelope that keeps a bounded
+  set of MongoDB ObjectIds supplied by explicitly authored server-side error
+  context behind numbered redaction
+  references. The ordinary diagnostic response exposes descriptors only;
+  credentials, tokens, URLs, private keys, query identifiers, and ambiguous
+  24-hex values remain irreversible. `/thing/:id` now offers a reusable Reveal
+  modal that verifies the current password on every lookup, keeps only one value
+  transiently in memory, and clears it on hide, account/Thing change, navigation,
+  or tab backgrounding. The closed-codec reveal endpoint rejects arbitrary
+  secure fields and cross-origin/non-JSON browser posts, returns private no-store
+  responses, and has a non-configurable fail-closed five-request/15-minute
+  confirmation ceiling. Existing v1 diagnostics remain readable without reveal values. — Codex
+  (AI), 2026-08-09
+- **Builtin schemas no longer block whole-account storage accounting**:
+  reserved system-owned `schema-*` Things are now seeded with the server-owned
+  `storageClass: "control"` stamp, existing genuine seeds missing that stamp
+  surface as pending and self-repair, and the account-storage orchestrator runs
+  the schema seed prerequisite before scanning billable content. Community and
+  user-authored schemas remain billable. — Codex (AI), 2026-08-09
+- **Conflict detection waits out GitHub and says so when it stands aside**:
+  the merge resolver's detector polled mergeability for only ~80 seconds
+  after a base push, but GitHub's verdicts can take ~6 minutes to settle —
+  observed on PR #190, where the develop push that created the conflict ran
+  detection while the PR still read UNKNOWN, so nothing was handed off, no
+  comment appeared, and the conflict sat silent until the scheduled sweep.
+  Detection now re-queries until every scanned PR has a verdict or a time
+  budget runs out (`MERGEABLE_POLL_SECONDS`, default 500s, with
+  `MERGEABLE_POLL_INTERVAL` between re-queries; detect timeout raised to 15
+  minutes), and the detect job now upserts a status comment on any PR it must
+  leave alone — conflicting fork PRs it cannot push to, and PRs whose
+  mergeability never settled — so detector silence always means "nothing
+  needed doing", never "nobody looked". Conflicts that are handed off keep
+  announcing themselves through the existing "Auto-resolve running" comment;
+  the rebase workflow already polls its verdicts round-robin and is
+  unchanged. Also restored the "AI PR and stack rebase conflict resolution"
+  changelog bullet's opening line, dropped by the AI resolution of a previous
+  merge. — Claude (AI), 2026-08-08
+- **Contextual reaction/migration errors + storage migration upsert repair**:
+  Lopu can no longer render a lone 🌧️ when Nitro replaces an unhandled server
+  exception with boolean `error: true`; fetch failures now become typed,
+  action-aware errors, one-shot toasts reject non-string runtime values, and
+  failed reaction writes distinguish known rejection from an ambiguous
+  network/5xx outcome (refetching server truth instead of blindly reversing a
+  possibly committed toggle). Reaction and migration routes preserve authored
+  failures and turn unknown exceptions into safe class/code summaries without
+  leaking stacks or database details publicly. Failed real admin migrations now
+  capture a bounded, secret-scrubbed diagnostic after releasing their lease,
+  store it as an expiring owner-only, non-billable control Thing, and link the
+  Lopu toast to its readable `/thing/:id` view; failed dry runs never create a
+  diagnostic Thing and show the full redacted detail in a long-lived scrollable
+  toast. If diagnostic persistence is unavailable, real runs use that same
+  private inline fallback without masking the original status or outcome.
+  Structured login/account-switcher failure
+  fields remain intact, malformed successful mutation responses are reconciled
+  as commit-unknown, server-marked reaction rejections roll back without a
+  redundant read, and late reaction truth merges only reaction fields so it
+  cannot overwrite newer comments or shares. Migration invariants now use a
+  closed operator-safe message catalogue with private record ids confined to
+  server logs. The three storage backfills are unblocked:
+  their shared app-counter ensure path no longer puts `$expr` in an upsert
+  predicate (MongoDB code 224); it upserts by the deterministic reserved
+  `shareId` and still validates the complete protected envelope before trusting
+  either a new or existing ledger. — Codex (AI), 2026-08-08
+- **Conflict detection waits out GitHub and says so when it stands aside**:
+  the merge resolver's detector polled mergeability for only ~80 seconds
+  after a base push, but GitHub's verdicts can take ~6 minutes to settle —
+  observed on PR #190, where the develop push that created the conflict ran
+  detection while the PR still read UNKNOWN, so nothing was handed off, no
+  comment appeared, and the conflict sat silent until the scheduled sweep.
+  Detection now re-queries until every scanned PR has a verdict or a time
+  budget runs out (`MERGEABLE_POLL_SECONDS`, default 500s, with
+  `MERGEABLE_POLL_INTERVAL` between re-queries; detect timeout raised to 15
+  minutes), and the detect job now upserts a status comment on any PR it must
+  leave alone — conflicting fork PRs it cannot push to, and PRs whose
+  mergeability never settled — so detector silence always means "nothing
+  needed doing", never "nobody looked". Conflicts that are handed off keep
+  announcing themselves through the existing "Auto-resolve running" comment;
+  the rebase workflow already polls its verdicts round-robin and is
+  unchanged. Also restored the "AI PR and stack rebase conflict resolution"
+  changelog bullet's opening line, dropped by the AI resolution of a previous
+  merge. — Claude (AI), 2026-08-08
+
+- **`withMongoTransaction` ReferenceError + Web CI transaction support**: the
+  AI-resolved merge that landed on main via PR #158 left `withMongoTransaction`
+  calling the removed `getClientCached()`, 500-ing every transactional write
+  (registration's subscription-ledger seed, service-account creation,
+  verification emails — Web CI's API suite red on main). The transaction client
+  now mirrors the collection getters: `withMongoTransaction` follows the ACTIVE
+  data plane (like `getCollection`) and the new `withHomeMongoTransaction` is
+  pinned home (like `getHomeCollection`) for the protected home-plane callers
+  (themes, algorithms, apps, registration). Web CI's `mongo:7` service is
+  replaced by a docker-run **single-node replica set** (standalone mongod
+  rejects transactions with IllegalOperation, and there is deliberately no
+  non-transactional fallback), so the transactional paths are now genuinely
+  exercised in CI — local runbook note: transactional flows need an
+  RS-enabled local mongod too (`mongod --replSet …` + one-time
+  `rs.initiate(...)` with an explicit `127.0.0.1` member host). The two strict
+  `[401]` auth-guard API tests now send truly anonymous requests (new
+  `anonymous` test flag honored by both the /tests page and the headless
+  runner) instead of inheriting the suite's shared session cookie. Full suite:
+  307/307 against a local single-node RS. Both auto-resolver workflows also
+  now post an upserted "resolution/rebase running, expected finish ~time"
+  PR comment before starting, so reviewers who catch the conflict window
+  aren't left guessing. — Claude (AI), 2026-08-08
+- **Mixed-plane transactions resolved — ledgers have one true plane**: user
+  subscription/billing objects (`subscriptions.ts`, `userStorage.ts`,
+  `tierCatalogStore.ts`) are now HOME-pinned like users/sessions, and account
+  storage meters HOME-hosted bytes only — active-plane writers (`things.ts`
+  create/update/delete, `appData.ts` set/delete) skip account accounting and
+  content stamps when a data-plane endpoint override is live (bytes on a
+  user's own MongoDB are not Thingtime storage; app ledgers still
+  self-account on the active plane). Registration/service-account creation
+  now succeed with an override active: identity + ledger land home, verified
+  live (register + posts with/without `x-tt-mongo-url` against two dbs on
+  one RS mongod — home ledger read exactly the home post's bytes; the
+  override post carried no stamps and moved no ledger). Local runbook:
+  boot now probes transaction support and prints the exact single-node-RS
+  conversion + `rs.initiate` commands when the connected mongod is
+  standalone (`warnIfTransactionsUnsupported`), `/api/v1/mongodb/status`
+  reports `replicaSet`, and the brew `mongod.conf` replica-set stanza is
+  staged locally (takes effect on the next sudo mongod restart +
+  one-time initiate). — Claude (AI), 2026-08-08
+
+### Security
+
+- **Service-account provisioning is now rate limited and input-capped**
+  (TODO #7 / `claude-todo/09` A3, the last open item of the three): the public
+  `POST /api/v1/auth/service-account` route previously accepted unlimited
+  anonymous requests, each minting a non-expiring bearer token + a 5 GiB
+  storage-allowance account. It now enforces the shared Mongo-backed limiter
+  fail-closed per IP (`auth.serviceAccount`, default 10 / 15 min,
+  admin-editable), caps the request body at 16 KiB via `readJsonBody`, and
+  whitelists provisioning fields instead of spreading the raw body (privileged
+  meta is already stripped at the `createUserAccount` chokepoint —
+  defense-in-depth). API docs and `/tests` coverage updated; the sibling
+  raw-results/populate lockdowns from the same TODO shipped earlier —
+  Claude (AI), 2026-07-21.
+
+### Added
+
+- **Installed-app Login with Thingtime via loopback + S256 PKCE**: native
+  desktop clients can now reuse the existing consent screen without exposing an
+  app token to a WebView or custom URL scheme. The first-party page issues a
+  signed five-minute `oauth-code` session to an exact registered
+  `127.0.0.1`/`[::1]` callback; `/api/v1/oauth/token` atomically consumes it
+  with the original verifier and returns the existing 30-day, revocable,
+  namespace-fenced app token. OAuth codes are explicitly barred from all
+  full-account auth paths, and loopback validation, PKCE, callback construction,
+  API docs, and manual replay/mismatch checks are covered. See the
+  [PR #263 engineering note](../PRs/263-codex-commander-cross-platform--add-cross-platform-commander-launcher.md).
+  — Codex (AI), 2026-08-12
+
+- **Trusted `develop`-target PR deployment controller**: same-repository,
+  trusted-author PRs targeting `develop` can now be deployed through a
+  secret-free `pull_request_target` dispatcher and provenance-checked
+  default-branch `repository_dispatch` controller to the exact Vercel `develop`
+  Custom Environment. Neither GitHub job executes PR-head code, the detector
+  never receives the Vercel token, and generic Preview access was not broadened
+  when the controller was introduced (it was deliberately broadened later as
+  recorded above); the approved Vercel build intentionally receives the shared
+  develop runtime configuration. An explicit trusted-actor plus live write/admin permission
+  gate protects the dedicated GitHub Environment secret. Each PR gets a
+  marker-updated status comment, transient GitHub Deployment, and dedicated
+  alias under `*.previews.dev.thingtime.com`; SHA revalidation, marker-scoped
+  supersession/close cleanup, six-hour reconciliation, and bounded manual
+  recovery prevent stale builds from retaining aliases or shared develop
+  credentials. The fork-safe runbook keeps
+  `dev.thingtime.com` bound to the literal `develop` branch, stores the exact
+  Custom Environment ID only in a private GitHub variable, documents minimal
+  wildcard S3 CORS/DNS, and calls out that eligible PRs intentionally share the
+  same development data plane rather than receiving isolated sandboxes. — Codex
+  (AI), 2026-08-09. [Detailed PR #212 runbook](../PRs/212-codex-develop-pr-previews-add-secure-develop-target-pr-previews.md).
+
+- **Promotion PR rebase protection (`no-ai-rebase`)**: the promotion workflow
+  now creates the standing develop → main PR with — and re-applies on every
+  develop push — the `no-ai-rebase` label (env `PROMOTION_PR_LABELS`, creating
+  the repo label if missing; the AI workflows honored it but nothing had ever
+  created it). The AI rebase workflow skips labeled PRs, so develop — an
+  integration branch whose history IS its merge commits — is never flattened
+  again (the 2026-08-08 develop rebase destroyed merge-subject and SHA↔PR
+  attribution, the changelog's primary signals). The merge-based conflict
+  resolver explicitly keeps ownership of `no-ai-rebase` PRs and levels
+  develop with main via history-preserving merge commits, the repo's house
+  style. Label state is read via REST (search-backed listings lag) and stray
+  removals self-heal on the next develop push. — Claude (AI), 2026-08-08
+- **Promotion PR changelog**: the **Promote develop to main** workflow now
+  maintains an at-a-glance changelog on the standing promotion PR. A new
+  `.github/scripts/promotion-pr-changelog.mjs` resolves the first-parent spine
+  of `main..develop` to the merged develop-based PRs it carries (merge/squash
+  subjects, then content matching against recently merged PRs — merge SHA, PR
+  title, and the PRs' own commit subjects, which survives AI rebases of
+  develop — then the commit-association API), rewrites a marker-delimited
+  section of the PR description with a PR table (title, author, source branch,
+  merge date), `no-promote` label warnings re-verified via REST, and collapsed
+  direct commits, and posts short delta comments when PRs enter or leave the
+  promotion window. State is derived from the PR body itself; re-runs on the
+  same develop SHA are byte-identical no-ops. Supports `DRY_RUN=1` and
+  `--self-test`. — Claude (AI), 2026-08-08
+
+- **Per-feature develop → main promotion PRs (with stacks)**: a new **Promote
+  features to main** workflow (`promote-features-to-main.yml`) joins the
+  standing all-or-nothing **Promote develop to main** omnibus PR (#186) as a
+  granular release train. It scans PRs merged into `develop`, cherry-picks
+  each unshipped one onto its own `promote/pr-<n>-<slug>` branch cut from
+  `main`, and opens a per-feature promotion PR for release review; PRs sharing
+  a feature group (`Promotion-Group:` body line, `stack:`/`group:`/`feature:`
+  label, `feature/<key>/...` branch, or `feat(<key>):` title scope) become a
+  stacked chain in merge order, with automatic retargeting as earlier members
+  merge. The two trains coexist: merge individual promotion PRs for granular
+  review, or merge the omnibus PR when everything on develop is mergeable —
+  promotion PRs whose diff becomes empty afterwards are closed automatically
+  as redundant (branches deleted once nothing stacks on them). `no-promote`
+  skips a source PR; closing a promotion PR rejects that change for `main`
+  permanently; cherry-pick conflicts stop the affected group and the job
+  summary prints exact manual-promotion commands. Runs on pushes to `develop`,
+  a 6-hourly schedule, and manual dispatch with a dry-run mode.
+  — Claude (AI), 2026-08-08
+
+- **AI PR and stack rebase conflict resolution**: a separate **Rebase PRs and
+  stacks (AI)** workflow evaluates every same-repository PR regardless of base
+  branch. Standalone PRs that merge cleanly but cannot rebase and stack members
+  needing a history update are rebase-owned, while standalone merge conflicts
+  remain disjointly owned by **Resolve PR conflicts (AI)**. It replays standalone heads onto
+  their bases and stacks root-to-leaf with bounded, file-only Claude conflict
+  rounds and trusted Git verification. Push/open/reopen triggers plus a
+  scheduled all-PR backstop feed the trusted dispatch path, while manual
+  dispatch can target one PR or scan the repository. The merge resolver now
+  has its own staggered all-PR backstop and exact live-ref snapshot, pre-push
+  revalidation, lease, publication classification, and `ai-merge-paused`
+  retry-loop guard. Global merge scans use true GraphQL pagination, while
+  rebase verdicts poll round-robin and stack traversal supports 64 levels.
+  Both pause labels are bound to strict bot-authored owner/ref/SHA/topology
+  snapshots; queued retries re-prove ownership before deleting a specific stale
+  hold, publication requires pauses to be absent, and post-push cleanup
+  preserves newer-snapshot holds. `ai-rebase-in-progress` is the only hard
+  mutex.
+  Claude sees only regular conflict-file copies in a
+  repo-less scratch directory; the real checkout, Git state, exact trusted
+  action, and credentials remain outside its workspace. Exact force-with-lease
+  prevents concurrent work from being overwritten; fork, default, and
+  protected branches are refused; `no-ai-rebase` opts out; and failures add
+  `ai-rebase-paused` instead of retrying forever. Parent barriers preserve
+  root-to-leaf ordering, orphaned run locks recover after 90 minutes, and web
+  rewrites explicitly dispatch Web CI for the new SHA. The existing merge
+  resolver now routes stack members deterministically, pins its runner actions,
+  and avoids checkout's spurious `/dev/null` Git-config annotation. See the
+  [PR #183 implementation notes](../PRs/183-codex-ai-rebase-stack-resolver--add-automatic-ai-rebase-support-for-pr-stacks.md).
+  — Codex (AI), 2026-08-08
+
+- **Stable Vercel domain for the `develop` branch**: the Thingtime project now
+  assigns `dev.thingtime.com` to `develop` as a branch-specific Preview
+  domain, matching the existing staging pattern while preserving the
+  branch-scoped Preview secrets already used by develop deployments. The
+  deployment runbook now records the required Cloudflare DNS-only CNAME and
+  ownership-verification flow. This original assignment was superseded on
+  2026-08-09 by the isolated `develop` Custom Environment recorded above. —
+  Codex (AI), 2026-08-07
+
+- **Typed queries across every admin workspace**: Users, Apps, Tiers, rate
+  limits, and the administrator roster now share an all-field free-text,
+  filter, and deterministic-sort interface. It handles nested/list fields,
+  created-day ranges, tiers and immutable versions, quotas/usage/counts,
+  lifecycle state, pricing/discounts/inclusion text, and booleans. User/app
+  APIs use private, no-store 200-row keyset pages, and the UI drains the full
+  directory before applying computed/nested filters instead of silently
+  filtering only the newest page. User/app rows now expose created time, while
+  hidden rate-limit edits remain intact. — Codex (AI),
+  2026-08-05
+
+- **Versioned subscription-tier admin + customer cards**: `/admin` now has a
+  Tiers workspace with separate Live, Draft / not live, and Archived sections.
+  Admins can create tiers and immutable revisions; edit names, taglines,
+  banners, four renewal prices, six annualized computed-or-custom savings,
+  Editor.js inclusions, metering, and quota defaults; then publish/archive with
+  confirmation while preserving every historical revision. The public
+  `/api/v1/tiers`, admin `/api/v1/admin/tiers`, subscription editor, and app
+  storage manager all use exact tier version ids. Each revision freezes its
+  pricing/discounts, and assignments freeze the tier name, version, metering,
+  and quota snapshot so later catalog changes cannot move existing customers.
+  Includes standalone-Mongo-safe
+  publish recovery, protected `subscription-*` ids, default-tier safeguards,
+  dynamic customer cards, schemas/indexes/docs/tests, and legacy v1 pinning. —
+  Codex (AI), 2026-08-05
+
+- **App-owner storage subscriptions + app-user sub-tiers**: `/apps/manage`
+  lets a registering owner or linked co-manager inspect measured whole-app
+  usage, switch the aggregate plan (Free 5 GiB, Plus 25 GiB, Pro 100 GiB,
+  metered PAYG), change the inherited per-user cap (50 MiB by default), and
+  assign/reset one or up to 200 selected app users to custom caps. App tier +
+  aggregate allowance/usage now live atomically on the app Thing; protected
+  relational `app-storage` Things hold user usage and optional overrides, with
+  guarded writes enforcing both ceilings and clamping every user cap to the
+  whole-app total. Includes owner/co-manager API, privacy-gated usernames,
+  responsive manager UI, schema/index/migration updates, API/embed docs, and a
+  30-check local-only live suite. This supersedes the earlier app→end-user-tier
+  fallback from the stacked admin-manager change. — Codex (AI), 2026-08-05
+
+- **Per-channel notification toggles + SES notification emails**: Settings →
+  Notifications is now a per-type × per-channel switch matrix — Push (the
+  bell/in-app channel, stored as the original flat pref keys so existing prefs
+  keep working) and Email (new nested `email`/`masters` keys in the same
+  secure-blob pref object), each with a master switch. Activity notifications
+  (friend requests/accepts, new followers, comments, replies, reactions,
+  shares; posts-from-followed/friends email opt-in) now also send SES emails on
+  the new `notification` email stream — fire-and-forget from the same emits,
+  verified addresses only, ≤10/recipient/hour throttle, manage +
+  one-click-unsubscribe links in every footer (HMAC-tokened
+  `GET /api/v1/notifications/email/unsubscribe`). A weekly summary digest
+  (email-only type, Vercel cron `remix/vercel.json` →
+  `GET /api/v1/notifications/email/weekly-summary` with `CRON_SECRET` bearer or
+  admin session, six-day idempotency lookback, dry-run mode) recaps followers,
+  requests, comments, replies, reactions, shares, post views and posts. New
+  env: `THINGTIME_EMAIL_NOTIFICATIONS_FROM`, `THINGTIME_EMAIL_UNSUB_SECRET`
+  (optional), `CRON_SECRET`, `APP_URL` (email links) — see README “Notification
+  emails”. — Claude (AI), 2026-08-03
+
+- **Followers + friends, notifications, and public post view stats**: one-way
+  follows and approval-based friendships (`follow`/`friend` protected things,
+  `/api/v1/users/{follow,friend,relationships,connections}`) with the
+  `tt:userFriends` acl circle now resolving against the real friend graph;
+  server-minted in-app notifications (nav bell 🔔 + popover, capped post
+  fan-out, per-type switches in Settings → Notifications stored in the user
+  secure blob, read-time pref filtering); and anti-bot post view telemetry
+  (`postViews` collection, unique-viewer dedup per salted identity,
+  dwell/ratio/position capture via `useViewTracking` on feed/profile/permalink,
+  public 👁 viewCount + impressions/avg-read-time on every post). Detailed
+  notes in
+  [`PRs/172-followers-friends-notifications-views-4fcfcf-followers-friends-notifications-views.md`](../PRs/172-followers-friends-notifications-views-4fcfcf-followers-friends-notifications-views.md).
+  — Claude (AI), 2026-08-03
+
+- **CI conflict-resolver graphify refresh now does LLM semantic extraction**:
+  after an auto-resolved merge, `resolve-pr-conflicts.yml` runs
+  `graphify extract` + `cluster-only` with whichever Claude credential the
+  repo has (`ANTHROPIC_API_KEY` → claude API backend, else
+  `CLAUDE_CODE_OAUTH_TOKEN` → claude-cli backend, sonnet), so content new to
+  the merge is semantically indexed in CI instead of waiting for a local run.
+  Unchanged content is served from the tracked content-addressed semantic
+  cache (new CI-paid blobs are committed back), and the step falls back to
+  the old AST-only `graphify update` when no credential exists or extraction
+  fails. Staged refresh outputs get the same best-effort secret scan as
+  resolved files. — Claude (AI), 2026-08-03
+
+- **Thingtime Messenger** (`/messages`): a full chat platform inside the app —
+  Slack-style **Spaces** (communities with channels, sidebar sections, topics,
+  invites, threads) and FB-style **Chats** (DMs, groups, nicknames, message
+  requests bucketed follower/unknown) behind one mode toggle. Everything is a
+  thing: nine new dedicated-endpoint kinds (`chat`, `chat-member`,
+  `chat-message`, `chat-section`, `community`, `community-member`,
+  `community-invite`, `custom-emoji`, `follow`) with membership enforced in
+  `api/utils/messenger/` and the generic `/api/v1/things` paths refusing them.
+  Reactions reuse the post reaction store + unique index and add a
+  `custom:<emoji id>` token namespace for uploaded gif/webp emojis (≤512KB
+  data URIs, the avatar pattern). Read receipts are per-member forward-only
+  high-water marks with a parity privacy setting (off = neither share nor
+  see); unread counts skip system messages and muted chats; new-message Lopu
+  toasts + nav badge ride a visibility-aware poll (4s open chat / 15s list /
+  25s global). 23 new documented endpoints (docs registry = Nitro
+  registration), 6 new rate-limit buckets, 7 new partial/thread indexes, and
+  `scripts/verify-messenger.mjs` (100 live-API checks, including 14
+  regressions locked in from the pre-merge adversarial multi-agent review —
+  community-gated channel adds, a generic-DELETE wall for messenger kinds,
+  community-leave channel revocation, ex-owner role reset, sealed DM member
+  verbs, request-walled group invites, receipt-free pending reads, and
+  cursor/limit fixes). Detailed note:
+  [PR #174](../PRs/174-thingtime-messenger-platform-thingtime-messenger-spaces-chats.md).
+  — Claude (AI), 2026-08-03
+
+- **/admin dashboard + subscription tiers + ownership links** (stacked on the
+  PAT × app-namespace tree): admin-gated `/admin` page (Users / Apps / System
+  tabs) managing every user and app — subscription tiers (free/plus/pro/payg;
+  payg = metered, no hard caps) with per-field admin overrides (`null` =
+  unlimited), quota enforcement wired through the tiers (whole-app storage,
+  app registration, and PAT mint caps), platform-level app suspension
+  (`crystal.revokedAt` checked at
+  the `resolveAppToken` choke point + live-session sweep), and many-to-many
+  ownership links (`account-link` things): owned accounts appear in the
+  switcher's "Owned accounts" and are assumable without credentials
+  (`POST /api/v1/auth/accounts/assume`), app links grant co-management. New
+  protected kinds `subscription` + `account-link`; 7 new documented endpoints;
+  guard smoke tests; `test:subscriptions` unit suite; live suite
+  `scripts/verify-admin-subscriptions.mjs` (38 checks, needs
+  `TT_VERIFY_ADMIN_USER`/`TT_VERIFY_ADMIN_PASS` of an env-admin). See the
+  detailed PR note in `PRs/`. — Claude (AI), 2026-08-02
+
+### Fixed
+
+- **PR #99 persisted-state, CSP, and registration-body hardening**: persisted
+  Thingtime functions are no longer serialized or revived with `eval`; Dates
+  use explicit tags so ordinary date-like strings retain their type; Vite and
+  Vercel now share a CSP without `unsafe-eval`; and public registration caps
+  request bodies at 16 KiB while continuing to use the IP-based
+  `auth.register` limiter already merged in PR #167. The pre-paint theme and
+  environment title boot moved to a same-origin external script so they still
+  run under the policy; generated design prototypes retain their required
+  runtime compiler and unpkg access through a path-scoped compatibility policy
+  that never applies to the app shell. See the
+  [PR #99 implementation note](../PRs/99-claude-eval-csp-hardening--persisted-state-csp-register-body-cap.md).
+  This consolidates the useful work from closed PRs #94, #96, #98, #103, and
+  #106 plus stacked PR #102; open cross-tab PR #92 remains a separate feature.
+  — Claude (AI) + Codex (AI), 2026-08-08
+
+- **Sync main→develop fallback PR is now PAT-authored**: the **Sync main into
+  develop** workflow's "Open (or reuse) the sync PR" step used `GITHUB_TOKEN`,
+  which failed outright while the repo blocked Actions-created PRs — and even
+  with that setting enabled, a `GITHUB_TOKEN`-created PR triggers no workflows
+  (GitHub anti-recursion), so the sync PR would sit with no Web CI/CodeQL
+  checks. The step now uses the same
+  `SYNC_BRANCHES_PAT || CONFLICT_RESOLVER_PAT` chain as the checkout/push path
+  and fails loudly when neither secret exists instead of degrading to a
+  checkless PR. — Claude (AI), 2026-08-08
+- **PRs that make themselves conflicted now get rescanned**: a push to a PR's
+  head branch can create a conflict (the resolver deliberately ignores
+  `synchronize` to avoid self-loops), and with no follow-up push to the base,
+  the PR sat unresolved indefinitely — observed on the resolver's own PR #173.
+  Every branch push already spawns a detect run; it now also scans the open PR
+  _from_ the pushed branch, and the handoff dispatches under each conflicting
+  PR's base branch instead of the pushed ref. Self-terminating: the resolver's
+  own resolution push finds its PR mergeable and no-ops.
+  — Claude (AI), 2026-08-06
+
+- **Born-conflicting PRs now actually trigger the conflict resolver**: GitHub
+  creates no `pull_request` workflow run for a PR that opens CONFLICTING (no
+  merge ref exists), so the resolver's `pull_request: [opened, reopened]`
+  trigger was a silent no-op for exactly the case it was added for (verified
+  empirically on a canary PR). Replaced with `pull_request_target` routed
+  through the existing detect→handoff→dispatch hop — API-only in the target
+  context, no PR code checkout, resolve job excluded for that event.
+  — Claude (AI), 2026-08-03
+
+- **Multi-emoji reaction tokens render in full on the react button**: the
+  merged reaction control truncated every token to its first grapheme, so a
+  🤣🤣🙌💀💦 reaction looked like 🤣; posts and comments now show the whole
+  token. — Claude (AI), 2026-08-03
+- **Mobile nav controls no longer sit under the commander pill**: the
+  nav-right section (bell, username) stacks above the absolutely-positioned
+  search pill and the pill reserves room for the bell, so those controls are
+  tappable on phones. — Claude (AI), 2026-08-03
+
+- **Index bootstrap recovery after PRs #159/#161**: failed boot-time
+  `ensureIndexes()` work no longer caches a rejected promise for 60 seconds.
+  The next explicit bootstrap caller retries immediately, while hot request
+  paths remain isolated from the index battery; rate-limit and index-warmup
+  diagnostics/checklists now describe their independent failure paths.
+  — Codex (AI), 2026-07-30
+- **Fresh worktrees now bootstrap complete pnpm dependency links**: Codex
+  worktree carryover no longer copies large, partial `node_modules` symlink
+  trees that can leave ESLint/Vite wrappers without their packages. A shared
+  dependency check now repairs links from pnpm's store and runs automatically
+  before Remix dev, build, and lint commands. — Codex (AI), 2026-07-30
+
+- **PR #69 final-review hardening round**: a multi-agent review of the unified
+  /search + profile/feed branch surfaced a batch of merge-blocking issues, all
+  fixed here — Claude (AI), 2026-07-17:
+
+  - **Advanced filters no longer 400 + wipe results on numeric values**: the
+    query builder's default `contains` operator coerced `4`/`true`/`null` to
+    real types, which the server rejects for text-only operators, clearing the
+    visible feed. `contains`/`startsWith`/`endsWith` now keep the raw string.
+  - **Composer no longer destroys a user's `tmp` things**: seeding the thingtime
+    draft replaced the whole `tmp` store branch; it now prunes only prior
+    composer sessions and preserves any user-authored `tmp` keys.
+  - **Untrusted schema render can't paint a full-viewport overlay**: the Chakra
+    thing renderer allowed arbitrary `position` CSS, enabling a clickjacking /
+    phishing overlay on the schema-browse page. Out-of-flow positioning
+    (`fixed`/`absolute`/`sticky`) is now stripped at every nesting level.
+  - **`/api/v1/email/config` is dev/preview-only**: the endpoint exposed SES
+    region, sender identities, and the test-recipient email with no auth; it now
+    gates on `shouldShowDevVerificationLink()` like its sibling `test-otp`.
+  - **Collection→things migration no longer drops writes that raced an earlier
+    pass**: the delete guard compared fresh legacy data only to the batch
+    snapshot, so a retry deleted newer legacy writes while the thing kept stale
+    data. It now reconciles against what the destination twin actually reflects
+    and preserves the destination's shareId when rebuilding.
+  - **Data-crystal keys reject prototype accessors**: `__proto__` matched the key
+    grammar and was silently dropped by `out[key] = …` (a contract violation);
+    it now fails loudly, consistent with the render-tree sanitizer.
+  - **/search and feed Advanced filters agree on relevance-without-text**:
+    `/search` sent `sort=relevance` with an empty query (server 400); it now
+    drops to server-pick like the feed panel does.
+  - **Re-clicking Search with an unchanged Advanced draft refetches** instead of
+    silently no-op'ing on React's identical-state bail-out.
+  - **`/verify-email` renders real copy for crafted `state` params** (own-property
+    lookup instead of a prototype-chain hit that blanked the card).
+  - **Password-reset confirm is now IP-throttled** (`auth.passwordResetConfirm`),
+    and a few PR-introduced `tsc` errors (schema browse cursors, migration
+    fail-reason narrowing) were cleared.
+
+- **/search no longer hijacks navigation or searches uninvited**: a search
+  resolving after the user already left the page used to replace-navigate
+  them back to `/search` (the post-search `?q=` URL sync); it now only syncs
+  the URL while the page is still mounted. Entering `/search` also no longer
+  auto-fires a search — only explicit deep links (`?q=` from Commander,
+  `?schema=` from /schemas) auto-run; plain visits paint last-cached results
+  without a refetch, and a fresh visit shows an invite empty state instead of
+  "Nothing matched". The input's rainbow ring also renders at full strength
+  from the first frame (new `Rainbow` `instant` prop) instead of fading in
+  over ten seconds. Review hardening: the URL sync also respects pending
+  departures to loader-bearing routes and Back within /search (location-key +
+  navigation-idle guards), Commander re-running a cache-restored query fires
+  a real search (echo guard now tracks the last synced q, not live input),
+  failed/aborted searches keep the invite state and can't poison Load more
+  pagination, and a dead `?schema=` link strips itself without firing an
+  unrequested fallback search. — Claude (AI), 2026-07-16
 
 ### Changed
 

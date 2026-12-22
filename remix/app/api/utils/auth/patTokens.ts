@@ -426,8 +426,6 @@ const resolveThingsActorInternal = async (request: Request, scope: string | stri
   if (String(session.userId) !== claims.sub) return anonymous;
   if (admittedPat && session.jti !== admittedPat.jti) return anonymous;
 
-  if (!sessionPurposeCanActAsAccount(session.purpose) && request.headers.has(CHARACTER_HEADER)) return anonymous;
-
   if (session.purpose === 'pat') {
     // Bearer-only: PATs live in agent/script configs and never ride a cookie,
     // so a cross-site request can't replay one as an ambient credential.
@@ -439,58 +437,15 @@ const resolveThingsActorInternal = async (request: Request, scope: string | stri
     return resolved ?? anonymous;
   }
 
-  if (session.purpose === 'app') {
-    const app = await resolveAppToken(request);
-    if (!app || app.sandbox) return anonymous;
-    const origin = request.headers.get('Origin');
-    if (origin && origin !== app.origin) return { ok: false, status: 403, error: 'Origin does not match this token' };
-    if (!appAccountAllows(app.scopes, scope)) {
-      return { ok: false, status: 403, error: 'Approve the required account Things permissions for this app' };
-    }
-    const userDoc = await findUserById(claims.sub);
-    if (!userDoc || (!serviceAccountAuthenticationAllowed(userDoc) || !(await characterAccountLive(userDoc)))) return anonymous;
-    return { ok: true, actor: { user: app.user, pat: {
-      jti: session.jti, name: 'Connected app', scopes: appAccountThingScopes(app.scopes),
-      onlyCreatedThings: false, visibility: 'all',
-      expiresAt: session.expiresAt ? new Date(session.expiresAt) : null,
-      maxUses: null, usesRemaining: null
-    } } };
-  }
-
   // Every other scoped credential (app, sandbox app, one-time OAuth code, and
   // future purpose values) only works through its dedicated resolver. Keep the
   // full things surface aligned with resolveSessionUser's fail-closed gate.
   if (!sessionPurposeCanActAsAccount(session.purpose)) return anonymous;
 
-  // Resolve the acting identity once. A rejected selection must not degrade
-  // into anonymous access (or permit an anonymous write).
-  const user = await resolveSessionUser(claims.jti, claims.sub, request.headers.get(CHARACTER_HEADER));
-  if (!user) return { ok: false, status: 401, error: 'Session or Character unavailable' };
-  return { ok: true, actor: { user, pat: null } };
-};
-
-// Admission is an in-memory capability for this exact server Request and
-// resolved object. It cannot be reconstructed from JSON, a header or another
-// request. A stream spends one use on admission, then rechecks live revocation,
-// expiration, account and scopes without spending further uses. Remaining=0
-// permits only that admitted request to finish; a new request still fails.
-const admittedThingsActors = new WeakMap<PatContext, { request: Request; scope: string }>();
-const scopeIdentity = (scope: string | string[]) => JSON.stringify((Array.isArray(scope) ? [...scope] : [scope]).sort());
-export const resolveThingsActor = async (request: Request, scope: string | string[]): Promise<ThingsActorResult> => {
-  const result = await resolveThingsActorInternal(request, scope);
-  if (result.ok && result.actor.pat) admittedThingsActors.set(result.actor.pat, { request, scope: scopeIdentity(scope) });
-  return result;
-};
-
-/** Pre-body permission check; no token use or write admission. The route must
- * resolve the exact parsed operation again before any effects. */
-export const inspectThingsActor = (request: Request, scope: string | string[]) =>
-  resolveThingsActorInternal(request, scope, undefined, true);
-
-export const revalidateThingsActor = async (request: Request, scope: string | string[], admittedPat: PatContext): Promise<ThingsActorResult> => {
-  const admission = admittedThingsActors.get(admittedPat);
-  if (!admission || admission.request !== request || admission.scope !== scopeIdentity(scope)) return { ok: false, status: 401, error: 'This request has no matching token admission' };
-  return resolveThingsActorInternal(request, scope, admittedPat);
+  // Full browser/service session — the normal path, no scope limits.
+  const userDoc = await findUserById(claims.sub);
+  if (!userDoc || !serviceAccountAuthenticationAllowed(userDoc)) return anonymous;
+	return { ok: true, actor: { user: await toPublicUserWithStorage(userDoc), pat: null } };
 };
 
 export type PatIntrospection =

@@ -31,12 +31,6 @@ export interface RuntimeOptions {
   rustBinary?: string;
   indexerBinary?: string;
   parentPid?: number;
-  /** App bundle to reopen when the native host crashes. */
-  relaunchApp?: string;
-  /** File the host creates only when it crashes (absent after a Force Quit). */
-  crashMarker?: string;
-  /** File for crash and recovery notes the host can no longer receive. */
-  logFile?: string;
   platform?: Platform;
 }
 
@@ -66,8 +60,5 @@ export function parseRuntimeOptions(argv: string[]): RuntimeOptions {
         }
       : {}),
     ...(parentPid === undefined ? {} : { parentPid }),
-    ...(value('--relaunch-app') ? { relaunchApp: path.resolve(value('--relaunch-app')!) } : {}),
-    ...(value('--crash-marker') ? { crashMarker: path.resolve(value('--crash-marker')!) } : {}),
-    ...(value('--log-file') ? { logFile: path.resolve(value('--log-file')!) } : {}),
   };
 }

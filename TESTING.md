@@ -5503,32 +5503,114 @@ halves.
       standalone-demo link within ~10s — the preview must never show a
       permanent loading state.
 
-## Single-file embed bundle (`remix/vite.embed.config.ts`, `remix/scripts/verify-embed-bundle.mjs`)
+## Installed-app Login with Thingtime (loopback + PKCE)
 
-- [ ] `pnpm --dir remix run build:embed` writes exactly one generated asset
-      (`dist/embed/thingtime.min.js`) and `[verify] Single-file embed ready`
-      prints — no `.map` file and no second chunk.
-- [ ] The source-map guard matches an *annotation*, not a substring: appending
-      `//# sourceMappingURL=thingtime.min.js.map` to the built bundle fails
-      `verify:embed`, while the vendored css-loader/style-loader runtimes that
-      Editor.js ships pre-webpacked (they contain the literal
-      `/*# sourceMappingURL=data:…` inside code that builds an inline map at
-      runtime) must NOT fail it. `pnpm --dir remix run test:embed-bundle`
-      covers both directions.
-- [ ] `verify:embed` counts only what the embed build *generated*. Adding a file
-      to `remix/public/embed/` (the client build copies it into `dist/embed/`
-      before the embed build runs) must not fail it; a real second chunk or a
-      `.map` still must.
-- [ ] `/embed/demo.html` reaches `✓ Host globals untouched` (`data-passed="true"`
-      on `#host-integrity`) when served under the **production** CSP, not just on
-      the dev server. Deployed paths get `script-src 'self'` with no
-      `'unsafe-inline'` and no hash/nonce, so any inline `<script>` on that page
-      is silently refused and the verdict hangs on "Checking host isolation…"
-      forever — while `devCsp` allows inline scripts and hides it locally. The
-      demo's code must stay in `/embed/demo-host.js` and
-      `/embed/demo-integrity.js`; `verify:vercel-output` fails the build if an
-      inline executable script reappears in `embed/demo.html` or
-      `embed/bridge.html`.
+- [ ] Register a disposable app with the exact callback origin
+      `http://127.0.0.1:<port>`, bind a loopback receiver before opening
+      `/authorize`, and pass `redirect_uri`, a random `state`, and an S256
+      `code_challenge`. Approving redirects to the exact callback path with only
+      `code` + the original `state`; no app access token appears in the browser
+      URL, page storage, or postMessage.
+- [ ] Exchange the code once at `POST /api/v1/oauth/token` with the original
+      verifier, clientId, and the same normalized redirectUri; call
+      `/api/v1/oauth/userinfo` with the returned Bearer token and confirm the
+      selected account/scopes. Replaying the code or changing the verifier,
+      clientId, redirect URI/path/port, or registered origin must return the same
+      bounded `invalid/expired/used/mismatched` 400 and mint no app session.
+- [ ] Reject HTTPS, `localhost`, `0.0.0.0`, non-loopback hosts, missing or
+      privileged ports, callback credentials/query/fragments, `plain` PKCE, and
+      malformed verifier/challenge lengths. Cancellation redirects with
+      `error=access_denied` and the original state but no code.
+- [ ] Present an `oauth-code` JWT as an Authorization Bearer token to
+      `/api/v1/auth/me`, `/api/v1/auth/accounts`, and an account-authenticated
+      write including `/api/v1/things`: it must never resolve as a
+      browser/account credential. Delete or
+      suspend the app, remove the callback origin, or delete the user between
+      issuance and exchange; exchange must fail closed.
+
+## Commander desktop launcher
+
+- [ ] Launch the installed `~/Applications/Commander.app`, verify the signed
+      app starts its bundled Node daemon and Rust search child, then open/close
+      the launcher repeatedly with the configured global shortcut. The search
+      input must already be focused and no blank WebKit frame may flash.
+- [ ] Force-terminate the Commander host and verify its parent watchdog stops
+      the Node/Rust children and releases port 47820. A subsequent verified
+      install must start a new host-owned daemon rather than accept stale health.
+- [ ] Search `settings`, press Return, and verify the separate native Settings
+      window. Exercise every General option, record a custom shortcut, quit and
+      relaunch, and confirm hotkey/menu-bar/login-item state is restored.
+- [ ] Search apps with prefix, substring, keyword, and fuzzy queries; navigate
+      with arrows, execute with Return, open Command-K, traverse actions, and
+      dismiss actions/launcher with Escape. Long names must not clip or create
+      horizontal scroll in default or compact mode.
+- [ ] Search typo variants such as `settngs`, `extensoin`, and `raycsat` across
+      apps, commands, extensions, files, and folders. Repeatedly choose a lower
+      equivalent result, rerun the same query, and verify device-local learned
+      ranking promotes it after a full Commander relaunch without changing an
+      unrelated query.
+- [ ] Open Search Settings. Verify hidden files and unlimited entries are the
+      migrated defaults, the SQLite database footprint uses B/KB/MB/GB, and a
+      custom cap persists and can be cleared back to Unlimited. Index a hidden
+      file, extensionless executable, broken symlink, special Unix file, and
+      nested `.app`; verify each reference is searchable without following links
+      or recursively indexing package contents.
+- [ ] With more than one million indexed records, leave Search Settings open
+      across at least four two-second polls. Counts and database size must remain
+      populated without a five-second timeout or zero-state flash. Search a long
+      nonexistent term and verify the reader remains responsive or self-recovers
+      before the next status request.
+- [ ] Search `accessibility`; verify Accessibility Settings is the first
+      `System` result and Return opens the exact Privacy & Security →
+      Accessibility pane without changing any permission. Repeat with Screen
+      Recording, Full Disk Access, Login Items, and Displays; non-macOS
+      bootstrap catalogs must omit these platform-only entries.
+- [ ] Drag an application result into a disposable Terminal prompt and verify
+      the exact `.app` path is inserted through a native file-URL drag without
+      opening it. Clear the prompt without executing it; single and double click
+      on that result must still preserve normal selection/execution behavior.
+- [ ] In Extensions Settings, record, invoke, rebind, and Delete-clear a global
+      command shortcut. A duplicate command binding or collision with the
+      launcher hotkey must fail before persistence and restore the complete
+      previously working native registration set.
+- [ ] Bind Search Emoji & Symbols to Command-E. From another app, press
+      Command-E and immediately type `heart`; the picker must remain visible
+      and focused. Dismiss it, press Command-Space once, and verify the normal
+      launcher reappears. Hide Commander with Command-H and verify one
+      Command-Space press unhides and presents it again.
+- [ ] In Search Emoji & Symbols, type `ear` and verify WebKit/macOS shows no
+      spelling or autocorrection pill. With the input still focused, use every
+      arrow direction and verify only the emoji selection moves. Search `haert`
+      and `hert` and verify typo-tolerant heart results remain relevant.
+- [ ] Search `heart`, choose a non-leading heart twice, reopen the picker, and
+      repeat the query. The selected emoji must be promoted; quit/relaunch and
+      verify the same query-specific preference persists while unrelated
+      queries retain their own ranking.
+- [ ] Type a unique launcher query, launch a result, then hide and reopen with
+      the global shortcut. Verify the field clears while the launched command
+      is the first History row and its search term follows as a separate
+      full-width top-level row. Return on the command reruns it; Return on the
+      query restores it.
+      Create nine searches and verify the initial eight-session cap plus
+      interactive Show More/Show Less. History survives a complete
+      quit/relaunch without entering cloud-synced settings.
+- [ ] Run Close Commander Window and verify only the floating launcher hides;
+      then run Close Commander and verify the native host, daemon, and Rust
+      child exit and release port 47820. From Raycast, run
+      `Commander/extensions/raycast/`'s Open Commander no-view command and
+      verify it relaunches the installed app.
+- [ ] Browse the latest live Raycast Store feed, search a term, open the full
+      web catalog, and sideload a valid source folder. Malformed manifests and
+      unsupported view commands must show explicit compatibility errors; they
+      must never be reported as successfully executable.
+- [ ] Complete Thingtime PKCE login with two accounts, switch between them,
+      relaunch, and sync appearance/window preferences. Inspect the WebView and
+      loopback UI API: no Bearer token may be returned to React; Keychain items
+      must be separated by issuer, client ID, and user ID.
+- [ ] Resize Settings through its minimum and full-screen-adjacent sizes, visit
+      every tab, scroll top-to-bottom, and exercise Store, account, sync, and
+      Advanced dynamic states in light, dark, default-text, and large-text
+      modes. No content may overlap, clip, or escape the native window.
 
 ## Register request body cap (`remix/app/routes/api/v1/auth/register/_register.tsx`)
 

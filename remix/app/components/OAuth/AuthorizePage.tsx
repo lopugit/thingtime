@@ -21,7 +21,7 @@ import {
 // the app-scoped token to the opener via postMessage (targetOrigin = the
 // validated origin, never '*') → close. Installed apps use the same consent
 // screen with redirect_uri + S256 PKCE: approval yields a one-time code at the
-// loopback callback and the native host exchanges it for an app token.
+// loopback callback and the native Node host exchanges it for the app token.
 //
 // SANDBOX MODE (?sandbox=1, used by /sdk/demo.html): the full consent UI runs
 // against a pretend app — no server validation, no real token, nothing
@@ -206,7 +206,10 @@ export const AuthorizePage = () => {
   const codeChallengeMethod = (params.get('code_challenge_method') || '').trim();
   const desktopFlow = !!(redirectUri || codeChallenge || codeChallengeMethod);
   const desktopRedirect = React.useMemo(() => normalizeDesktopRedirectUri(redirectUri), [redirectUri]);
-  const desktopChallenge = React.useMemo(() => normalizePkceChallenge(codeChallenge, codeChallengeMethod), [codeChallenge, codeChallengeMethod]);
+  const desktopChallenge = React.useMemo(
+    () => normalizePkceChallenge(codeChallenge, codeChallengeMethod),
+    [codeChallenge, codeChallengeMethod]
+  );
   const origin = desktopFlow ? desktopRedirect?.origin ?? '' : (params.get('origin') || '').trim();
   const state = (params.get('state') || '').slice(0, MAX_STATE_CHARS);
   const desktopState = desktopFlow ? normalizeDesktopState(state) : null;
@@ -271,26 +274,8 @@ export const AuthorizePage = () => {
       return;
     }
 
-    if (selfMode) {
-      // No app to validate — just a well-formed target origin. The auth probe
-      // still runs so a signed-in visitor goes straight to the confirm card.
-      try {
-        const normalized = new URL(origin).origin;
-        if (normalized !== origin || !/^https?:$/.test(new URL(origin).protocol) || (selfRedirect && !ssoReturnUrl(origin, state, { cancelled: true }))) throw new Error('origin must be a bare web origin');
-        setVerifiedOrigin(normalized);
-      } catch {
-        setInvalidReason('This link is missing a valid target origin.');
-        return;
-      }
-      fetchJson('/api/v1/auth/me').then((resp) => {
-        if (resp?.user && !resp.user.temporary) setUser(resp.user);
-        setCheckedAuth(true);
-      });
-      return;
-    }
-
     if (desktopFlow && (!desktopRedirect || !desktopChallenge || !desktopState)) {
-      setInvalidReason('This desktop login link is missing its registered callback, random state, or S256 PKCE challenge.');
+      setInvalidReason('This desktop login link is missing its loopback callback, random state, or S256 PKCE challenge.');
       return;
     }
 
@@ -638,10 +623,6 @@ export const AuthorizePage = () => {
   };
 
   const cancel = () => {
-    if (selfRedirect && verifiedOrigin) {
-      const callback = ssoReturnUrl(verifiedOrigin, state, { cancelled: true });
-      if (callback) { window.location.replace(callback); return; }
-    }
     if (desktopFlow && desktopRedirect && desktopState) {
       window.location.assign(
         appendDesktopAuthorizationResult(desktopRedirect.uri, {
@@ -652,11 +633,7 @@ export const AuthorizePage = () => {
       );
       return;
     }
-    postToOpener(
-      selfMode
-        ? { type: 'thingtime:sso', ok: false, error: 'cancelled' }
-        : { type: 'thingtime:login', ok: false, error: 'cancelled', ...(sandbox ? { sandbox: true } : {}) }
-    );
+    postToOpener({ type: 'thingtime:login', ok: false, error: 'cancelled', ...(sandbox ? { sandbox: true } : {}) });
     setDone('cancelled');
     setTimeout(() => window.close(), 400);
   };
@@ -958,7 +935,10 @@ export const AuthorizePage = () => {
 
         <Flex gap={2} alignItems="center" fontSize="13px" color="var(--tt-muted, #9a9aa6)">
           <Box>🔒</Box>
-          <Box>Only the permissions approved above are granted. Your password and account security settings are never shared.</Box>
+          <Box>
+            It only ever gets what’s ticked above — never your password, unselected items, or other apps’
+            data.
+          </Box>
         </Flex>
 
         {issueError ? (
