@@ -18978,3 +18978,10 @@ and do not prove cross-device sync.
 
 - In Things on mobile and desktop, upload a disposable MP4. Share with Anyone with the link, open the copied link signed out and play the video. Repeat with Public. Set Private, then verify fresh signed-out requests for the file and media fail. Replace the shared file through sync and check that the replacement starts private.
 - Run `node scripts/test-cloud-inventory-pages.mjs --empty-files` from remix for real handler, replica and storage checks, including previous-version denial.
+
+### Post attachment audience
+Attach the same private Builder app to two public posts from its owner. Check
+the direct Thing and both post embeds anonymously. Make one post private and
+confirm public access remains. Make both private and confirm anonymous access
+ends. Publish one again, then detach or delete it and verify access ends again.
+Repeat with another author's private Thing and confirm it never becomes public.
