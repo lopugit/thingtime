@@ -327,6 +327,18 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-22: **Comments can be edited, and they use the full editor by
+  default.** Comment actions (⋯) → Edit opens the full editor on your own
+  comments and replies, in a thread or on the comment's own page, so you can
+  add photos, files, @mentions and tags to something already sent. Edit was
+  missing from the comment menu, and saving one from its own page always
+  failed because the editor sent an audience, which a comment inherits. A
+  comment written in the one-line box keeps its id, reactions and replies when
+  it gains formatting or attachments (`api.things` 1.79.0,
+  `api.things-update` 1.39.0). New comments and replies open the same editor;
+  Cmd/Ctrl+Enter sends. **Settings → Things → Comments → Use the full editor**
+  brings back the one-line box. Builds on the unmerged PR #1603.
+  **Claude (AI)**
 - 2026-12-18: **A saved app layout missing a region is repaired, not
   replaced.** When a viewer's `thingtime-app` copy lacks a region (a newer
   build added one), `acceptAppLayout` puts that region next to its built-in

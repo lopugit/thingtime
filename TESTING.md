@@ -5536,6 +5536,25 @@ email whose link points at the attacker.
       real intent (💬 open, comment-box focus, full composer, reveal) and never
       for a card that only rendered open. Check desktop and 390px mobile,
       scrolling the feed to the bottom.
+- [ ] EDIT A COMMENT: as the author, open Comment actions (⋯) → Edit on a
+      one-line comment, a comment with formatting and media, a nested reply, a
+      reply in a drilled-in thread, and on the comment's own `/post/:id` page.
+      Each opens the full editor pre-filled, without circle, subspace, title or
+      flair controls. Add a photo, an @mention and a #tag, save, then reload:
+      same id, target, reactions and reply count, and the new body everywhere
+      the comment shows. Close with X: the comment is unchanged and the edit
+      stays as your private draft for next time. Block the PATCH: the editor
+      keeps the text and offers a safe retry. Another account, a guest and a comment that is
+      still sending get no Edit.
+- [ ] FULL COMMENT EDITOR BY DEFAULT: on `/post/:id` the full editor is ready
+      under the comments. In a feed, "Write a comment… 💬" opens it with the
+      caret in place, and Reply 💬 opens one under that comment. Cmd/Ctrl+Enter
+      sends and leaves no extra paragraph. Opening Reply on another comment
+      closes an empty reply editor and keeps one with text. Settings → Things →
+      Comments → "Use the full editor" off brings back the one-line box, where
+      Enter sends and ⤢ moves the typed text into the full editor. A draft
+      saved from the one-line box appears in the full editor, never lost.
+      Desktop and 390px, light and dark.
 
 - [ ] EMOJI COMBINATIONS: paste more than 12 emoji and more than 80 code
       points into the full picker on a post and a comment. Add remains visible;
