@@ -107,6 +107,13 @@ Components sentinel check), merged in before this work.
   - The title and Docs links.
 - **Legacy saved page.** The seeded account's saved page still draws the
   whole native card in each `components-card` slot.
+- **Render count (review fix, 22 Dec).** The Builder template draws each
+  card's live parts in their own slot, so the parts must be memoized: before
+  the fix, typing 5 characters into one card's Args re-rendered every card's
+  preview (200 preview renders with 20 cards in Builder mode, 10 in native).
+  `CardPreview`, `CardEditor`, `CardReactPicker` and `CardSavePanel` are now
+  `React.memo`; Builder mode then does 10, the same as native. The Builder
+  behaviour run above passed 11/11 again with the fix.
 
 ## Not checked
 

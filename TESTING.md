@@ -16100,6 +16100,10 @@ separate from deterministic discovery/lease tests.
       and its docs. A Builder page saved before the template (the seeded
       account's) still draws the whole native card in each `components-card`
       slot, inside its saved `display: contents` wrapper.
+- [x] 2026-12-22: Builder Components page, typing in one card's Args
+      re-renders only that card's preview: 5 characters with 20 cards on
+      the page give 10 preview renders in Builder mode, the same as native
+      (200 before the card parts were memoized).
 - [ ] Builder Components card rows, not yet checked: Settings → Appearance
       → **Customise Components page in Builder** with the new card blocks
       (expand, edit one card field, save, reload); actually saving a version

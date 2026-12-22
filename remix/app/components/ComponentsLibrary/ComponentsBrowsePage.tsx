@@ -259,8 +259,10 @@ type CardPartProps = { family: ComponentCardSource; ui: ComponentCardUi; actions
 const stop = (event: React.SyntheticEvent) => event.stopPropagation();
 
 // the preview stays an inert render; a real anchor stretched over it is the
-// click/keyboard target that opens the dedicated page
-const CardPreview = ({ source, values, href }: { source: ComponentCardSource; values: ComponentArgValues; href: string }) => (
+// click/keyboard target that opens the dedicated page. The card parts are
+// memoized: the Builder template draws them one slot each, so typing in one
+// card must not re-render every other card's preview.
+const CardPreview = React.memo(({ source, values, href }: { source: ComponentCardSource; values: ComponentArgValues; href: string }) => (
   <Box position="relative" data-testid="component-card-preview">
     <ComponentPreview source={source} values={values} />
     <Box
@@ -277,10 +279,11 @@ const CardPreview = ({ source, values, href }: { source: ComponentCardSource; va
       data-testid="component-card-open"
     />
   </Box>
-);
+));
+CardPreview.displayName = 'CardPreview';
 
 // The Args tester and the schema behind its quiet expander.
-const CardEditor = ({ family, ui, actions }: CardPartProps) => {
+const CardEditor = React.memo(({ family, ui, actions }: CardPartProps) => {
   const source = ui.active ?? family;
   const { patch } = actions;
   const onArgChange = React.useCallback(
@@ -457,10 +460,11 @@ const CardEditor = ({ family, ui, actions }: CardPartProps) => {
       </Flex>
     </>
   );
-};
+});
+CardEditor.displayName = 'CardEditor';
 
 // "+ react": the emoji picker for a reaction the card does not show yet.
-const CardReactPicker = ({ family, ui, actions }: CardPartProps) => {
+const CardReactPicker = React.memo(({ family, ui, actions }: CardPartProps) => {
   const source = ui.active ?? family;
   const { patch } = actions;
   const { recent } = useRecentReactions();
@@ -503,10 +507,11 @@ const CardReactPicker = ({ family, ui, actions }: CardPartProps) => {
       </PopoverContent>
     </Popover>
   );
-};
+});
+CardReactPicker.displayName = 'CardReactPicker';
 
 // Save version: a name, who can use it, and Save to my Things.
-const CardSavePanel = ({ family, ui, actions }: CardPartProps) => {
+const CardSavePanel = React.memo(({ family, ui, actions }: CardPartProps) => {
   const source = ui.active ?? family;
   const { patch } = actions;
   return (
@@ -533,7 +538,8 @@ const CardSavePanel = ({ family, ui, actions }: CardPartProps) => {
       </Button>
     </Flex>
   );
-};
+});
+CardSavePanel.displayName = 'CardSavePanel';
 
 type ComponentCardProps = CardPartProps & { viewerId: string | null };
 
