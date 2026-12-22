@@ -180,7 +180,7 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 			type: 'object', required: ['run'],
 			description: 'props of tt-effect. Runs $ui steps only, never an Action; automatic triggers skip copy, download, toast, search, back, command and query navigation.',
 			properties: {
-				on: { enum: [...EFFECT_TRIGGERS], default: 'mount' },
+				on: { enum: [...EFFECT_TRIGGERS], default: 'mount', description: 'Unknown values are treated as mount by the runtime (effectSpec).' },
 				run: { anyOf: [{ $ref: '#/$defs/uiOperation' }, { type: 'array', maxItems: MAX_BATCH_STEPS, items: { $ref: '#/$defs/uiOperation' } }] },
 				deps: { description: 'change: any value or binding; the steps run when it changes.' },
 				immediate: { type: 'boolean', default: false, description: 'change: also run on the first draw.' },
