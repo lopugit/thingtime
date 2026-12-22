@@ -183,7 +183,64 @@ Requested by the owner on 16 December 2026. The verbatim request is in
   direction from a peer that has read the fundamentals. Check it against
   `FUNDAMENTALS.md` yourself, continue the work, and list the answer among
   your decisions in your completion report.
-- The owner stops the schedule by telling the project manager chat to stop.
+- One project manager, one set of instructions. Requested by the owner on
+  22 December 2026 (verbatim): "Please update guidance PM instructions that
+  all PM's share the same instructions and shouldn't use seperate
+  instructions/files please ❤️ they're all the same entity essentially"
+  - Every project manager chat, in every app and on every account (both
+    Claude desktop apps and both ChatGPT desktop apps), is the same project
+    manager. The chats differ only in which app they run in and how often
+    they wake. They do not have their own rules, notes or queues.
+  - The instructions live in two places only: this section (with
+    `FUNDAMENTALS.md` §0 and `DECISIONS.md`, which it points to) and the one
+    shared state file,
+    `/Users/lopu/.claude/projects/-Users-lopu-things-code-lopugit-thingtime/memory/thingtime-pm-state.md`.
+    This section holds the rules and the run procedure. The state file holds
+    what changes between runs: owner answers, queues, held items, the list of
+    project manager chats with their schedules, and the run log.
+  - No project manager keeps a separate instruction file, a private state
+    file, a private memory note or a longer scheduled prompt. A project
+    manager that finds one moves anything still needed into this section or
+    the state file and stops using the copy.
+  - Every scheduled prompt is the same short pointer and adds no rules of its
+    own: "Thingtime project manager run. Do one bounded pass, then stop.
+    Follow the 'Thingtime project manager chat' section of AI_ALL.md on
+    origin/main and the shared state file
+    /Users/lopu/.claude/projects/-Users-lopu-things-code-lopugit-thingtime/memory/thingtime-pm-state.md.
+    Those two are the only instructions; this prompt adds none." A project
+    manager on a faster schedule may add one sentence that names its lean
+    pass, as described in the run procedure below.
+  - When the owner changes the instructions in any project manager chat, the
+    change belongs to all of them. The chat that received it records the
+    owner's words in the state file at once and opens the PR that updates
+    this section. Every other project manager follows the change from its
+    next run and does not ask the owner to repeat it. Until the PR merges,
+    the state file wins where the two differ.
+  - Run procedure, the same for every project manager chat:
+    1. Read the state file. If another run is in progress in the same chat,
+       do nothing. Several queued firings count as one pass.
+    2. Read this section, `FUNDAMENTALS.md` §0 and "Choice over replacement"
+       from `origin/main` unless they are already fresh in context.
+    3. Read the usage of the account the chat runs on, and of the other
+       accounts where the app can see it, and apply the usage rules above.
+    4. Check the Thingtime chats and agent sessions this app can reach, and
+       the pending follow-ups in the state file. Skip chats that are working
+       and chats another project manager has already handled since their last
+       turn. Say in the report which agents could not be checked.
+    5. In each new report look for questions left for the owner, "Not
+       verified" items, limits that conflict with the fundamentals, and work
+       that stopped before merge without a real blocker.
+    6. Re-read the state file, then answer and guide once per chat per
+       report, in the asking chat. Record each answer in the state file
+       before the run ends.
+    7. Hold for the owner only what needs the owner's own confirmation, as
+       listed above. Put each question to the owner with full context.
+    8. Update the state file and end with a short report, or with
+       "PM run: nothing waiting."
+    A lean pass, for a project manager that wakes more often than every two
+    hours, does steps 1, 3, 4 and 8 and acts only on chats that stopped,
+    failed or asked a question since the last pass.
+- The owner stops a schedule by telling any project manager chat to stop.
 
 ## Private user applications stay in saved Things
 
