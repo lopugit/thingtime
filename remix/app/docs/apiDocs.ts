@@ -4685,6 +4685,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ],
     notes: [
       'The bearer token is intentionally non-expiring; rotate it by creating a replacement service account when needed.',
+      'username is lowercased, slugged (non-alphanumeric to -) and truncated to 64 characters. serviceName is used when username is omitted.',
       'Provisioning is rate limited per IP and fail-closed: if the limiter store is unreachable the route returns 503 rather than minting unmetered tokens.'
     ]
   }),

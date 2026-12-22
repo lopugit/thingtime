@@ -39,7 +39,7 @@ Fields:
 | Field | Required | Notes |
 | --- | --- | --- |
 | `serviceName` | No | Used as the display/service label. Required when `username` is omitted. |
-| `username` | No | Lowercased and slugged. Required when `serviceName` is omitted. |
+| `username` | No | Lowercased, slugged (non-alphanumeric characters become `-`), and truncated to 64 characters. Required when `serviceName` is omitted. |
 | `email` | Yes | Must be unique and syntactically valid. |
 | `displayName` | No | Defaults to `serviceName`, then `username`. |
 | `password` | No | Optional interactive password. If omitted, Thingtime generates one and does not return it. |
