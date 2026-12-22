@@ -3,7 +3,9 @@
 // (schemas/thingtimeApp/settingsPageComponents.ts) draw the same rows in the
 // same order. A row is a label, a hint and a switch (all blocks in the
 // Builder), a label and hint with another control (the control stays native),
-// or a whole native part with no label (a status line, a button).
+// or a whole native part with no label (a status line, a button). In a dense
+// section (a list of switches) a row without a switch is the list's heading,
+// and `level` 1 indents a row under the one before.
 
 import type React from 'react';
 
@@ -15,10 +17,13 @@ export type SettingRowModel = {
 	switch?: { checked: boolean; disabled?: boolean; label?: string; onChange: (checked: boolean) => void };
 	control?: React.ReactNode;
 	node?: React.ReactNode;
+	// The row's element id, for a deep link (`#view-reporting`).
+	anchor?: string;
+	level?: 0 | 1;
 };
 
-/** A section that draws its rows: its summary line (when it has one) and the rows. */
-export type SettingsRowsSection = { summary?: string; rows: SettingRowModel[] };
+/** A section that draws its rows: its summary line (when it has one), its title when that changes with the device, and the rows. */
+export type SettingsRowsSection = { summary?: string; title?: string; rows: SettingRowModel[] };
 
 /** One row as a Builder settings page reads it (`shell.settings.rows.<section>`). */
 export type ShellSettingsRow = {
@@ -33,6 +38,8 @@ export type ShellSettingsRow = {
 	switchLabel: string;
 	control: boolean;
 	native: boolean;
+	anchor: string;
+	level: number;
 };
 
 export const settingRowKey = (section: string, row: string) => `${section}~${row}`;
@@ -55,7 +62,9 @@ export const settingRowFields = (section: string, rows: readonly SettingRowModel
 		disabled: !!row.switch?.disabled,
 		switchLabel: row.switch?.label || row.label || '',
 		control: !row.switch && row.control !== undefined,
-		native: row.label === undefined
+		native: row.label === undefined,
+		anchor: row.anchor || '',
+		level: row.level || 0
 	}));
 
 /** Flip a switch row, as its native Switch would; a missing, disabled or non-switch row is left alone. */

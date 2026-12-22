@@ -12,7 +12,7 @@ import { useCommentRows } from './CommentSettings';
 import { usePostWidthRows } from './PostWidthSettings';
 import { useLinkPreviewRows } from './LinkPreviewSettings';
 import { NavLogoSettings } from './NavLogoSettings';
-import { NavStyleSettingRow } from './NavStyleSettings';
+import { useNavStyleRow } from './NavStyleSettings';
 import { TierFeatureComparison } from '~/components/Subscriptions/TierFeatureComparison';
 import React from 'react';
 import { Badge, Box, Button, Flex, Input, Progress, Select, Switch, Text, Textarea } from '@chakra-ui/react';
@@ -27,7 +27,7 @@ import { PasskeysManager } from './PasskeysManager';
 import { SignInAliasesSettings } from './SignInAliasesSettings';
 import { PasswordManagerSettings } from './PasswordManagerSettings';
 import { TokenMinter } from './TokenMinter';
-import { RainbowButton, SettingRow, SettingRows, SettingRowsSection, SettingsSection } from './SettingsSection';
+import { RainbowButton, SectionOpen, SettingRow, SettingRows, SettingRowsSection, SettingsSection } from './SettingsSection';
 import { settingRowByKey, settingRowFields, toggleSettingRow, type SettingRowModel, type SettingsRowsSection } from './settingsRows';
 import { SecureVault } from './SecureVault';
 import { AccountSwitcher } from '~/components/Account/AccountSwitcher';
@@ -36,7 +36,7 @@ import { ConnectedAppsSection } from '~/components/Apps/ConnectedAppsSection';
 import { LopuCreditsPanel } from '~/components/Lopu/LopuCreditsPanel';
 import { LopuPositionSelect } from '~/components/Lopu/LopuPositionSelect';
 import { useLopu } from '~/components/Lopu/useLopu';
-import { LopuSettingsRows } from '~/components/Lopu/LopuHost';
+import { useLopuSettingRows } from '~/components/Lopu/LopuHost';
 import { DRAWER_TOP_LEVEL_DEFAULT_LIMIT, useDrawer } from '~/components/Nav/Drawer/useDrawer';
 import { ColorControl, ThingsBadgePaddingControl } from '~/components/ThemeSettings/controls';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
@@ -45,7 +45,7 @@ import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { useApi } from '~/hooks/useApi';
 import { useTtTheme } from '~/hooks/useTtTheme';
 import { SETTINGS_TABS, settingsTabHref, type SettingsTab } from './settingsTabs';
-import { SETTINGS_FLAT_TABS, SETTINGS_PAGE_ITEMS, SETTINGS_SIGN_IN_TABS, settingsHairlines, settingsSlotName } from './settingsPageItems';
+import { SETTINGS_FLAT_TABS, SETTINGS_PAGE_ITEMS, SETTINGS_SIGN_IN_TABS, SETTINGS_SPLIT_PARTS, settingRowsLayout, settingsHairlines, settingsPageItem, settingsSlotName } from './settingsPageItems';
 import { isBuilderNavVariant, readNavVariantCache } from '~/components/Nav/navVariant';
 import { useNavVariant } from '~/components/Nav/useNavVariant';
 import { useElectronDesktop } from '~/components/Shell/ShellProvider';
@@ -53,9 +53,9 @@ import type { ShellSettingsScope } from '~/components/Shell/shellScope';
 import { getElectronBridge, isElectronDesktop } from '~/utils/electronBridge';
 import { DesktopSettings } from './DesktopSettings';
 import { CustomDrawerItems } from '~/components/Nav/Drawer/CustomDrawerItems';
-import { DrawerItemSettings } from './DrawerItemSettings';
+import { useDrawerCloseRows } from './DrawerItemSettings';
 import { DrawerLayoutSettings } from './DrawerLayoutSettings';
-import { ThingsSettings } from './ThingsSettings';
+import { useBuilderModeRows, useThisDeviceRows } from './ThingsSettings';
 import { ProfileMediaField, type ProfileMediaFieldHandle } from '~/components/Profile/ProfileMediaField';
 import {
 	profileMediaUpdateFields,
@@ -599,7 +599,9 @@ export const SettingsContent = ({
 		}
 	};
 
-	// Sections whose rows are data (settingsRows.ts): per-browser preferences.
+	const navStyleRow = useNavStyleRow(onNavigate);
+	const lopuRows = useLopuSettingRows();
+	// Sections whose rows come from their own hooks (settingsRows.ts).
 	const rowSections: Record<string, SettingsRowsSection> = {
 		mentions: useMentionRows(),
 		comments: useCommentRows(),
@@ -607,9 +609,45 @@ export const SettingsContent = ({
 		subspaces: useSubspacePreferenceRows(),
 		mediaCache: useMediaCacheRows(),
 		filePreviews: useFilePreviewRows(),
-		linkPreviews: useLinkPreviewRows()
+		linkPreviews: useLinkPreviewRows(),
+		drawerClose: { rows: useDrawerCloseRows() },
+		builderMode: useBuilderModeRows(),
+		// Lopu works signed out too (local-first).
+		lopu: {
+			rows: [
+				...lopuRows,
+				{
+					id: 'talk',
+					label: 'Talk to Lopu',
+					hint: 'The full chat page with every conversation',
+					control: (
+						<Button size="xs" variant="outline" onClick={() => navigate('/lopu')}>
+							Open 🦄
+						</Button>
+					)
+				},
+				{
+					id: 'voice',
+					label: 'Voice mode',
+					hint: 'Talk to Lopu hands-free — spoken replies and transcribe mode live here too',
+					control: (
+						<Button size="xs" variant="outline" onClick={() => navigate('/lopu/voice')}>
+							Open 🎙️
+						</Button>
+					)
+				}
+			]
+		},
+		thisDevice: useThisDeviceRows(tab === 'things')
 	};
-	const rowsEntry = (id: string, has: boolean): SettingsEntry => ({ has, summary: rowSections[id].summary, rows: rowSections[id].rows, body: <SettingRows rows={rowSections[id].rows} /> });
+	// A section whose rows are data: the native list draws them (SettingRows), and a Builder page draws each as blocks.
+	const rowsEntry = (id: string, has: boolean, section: SettingsRowsSection = rowSections[id]): SettingsEntry => ({
+		has,
+		summary: section.summary,
+		title: section.title,
+		rows: section.rows,
+		body: <SettingRows rows={section.rows} layout={settingRowsLayout(id)} />
+	});
 
 	// Each section's controls, and each part a component draws whole, by its id
 	// in settingsPageItems.ts: whether it shows, and the short summary under its
@@ -656,47 +694,49 @@ export const SettingsContent = ({
 		// balance chip and the locked state deep-link it.
 		lopuCredits: { has: signedIn, body: user && <LopuCreditsPanel key={user.id} admin={user.isAdmin} /> },
 		plan: { has: true, body: <TierFeatureComparison /> },
-		privacy: {
-			has: signedIn,
+		privacy: rowsEntry('privacy', signedIn, {
 			summary: `${hideEmailOnProfile ? 'Email hidden' : 'Email visible to you'} · ${viewReportingOption(viewReporting).summary}`,
-			body: (
-				<Flex flexDirection="column">
-					<Box id="view-reporting">
-						<SettingRow label="Private views" hint={`Off by default. ${viewReportingOption(viewReporting).description}`}>
-							<Select
-								size="sm"
-								aria-label="How your post views are reported"
-								value={viewReporting}
-								isDisabled={viewReportingSaving}
-								onChange={(event) => void handleViewReportingChange(normalizeViewReporting(event.target.value))}
-								width="auto"
-								minWidth="190px"
-								maxWidth="100%"
-								background="var(--tt-surface-alt, #f5f5f7)"
-								border="0"
-								borderRadius="var(--tt-radius-sm, 8px)"
-								iconColor="var(--tt-muted, #9a9aa6)"
-								data-testid="view-reporting-select"
-							>
-								{VIEW_REPORTING_OPTIONS.map((option) => (
-									<option key={option.value} value={option.value}>
-										{option.label}
-									</option>
-								))}
-							</Select>
-						</SettingRow>
-					</Box>
-					<SettingRow
-						label="Hide email on profile"
-						hint="On by default. Your email always stays private from other people; this controls whether you see it on your own profile page."
-					>
-						<Switch isChecked={hideEmailOnProfile} isDisabled={emailVisibilitySaving} onChange={(e) => handleHideEmailOnProfileToggle(e.target.checked)} />
-					</SettingRow>
-				</Flex>
-			)
-		},
+			rows: [
+				{
+					id: 'viewReporting',
+					anchor: 'view-reporting',
+					label: 'Private views',
+					hint: `Off by default. ${viewReportingOption(viewReporting).description}`,
+					control: (
+						<Select
+							size="sm"
+							aria-label="How your post views are reported"
+							value={viewReporting}
+							isDisabled={viewReportingSaving}
+							onChange={(event) => void handleViewReportingChange(normalizeViewReporting(event.target.value))}
+							width="auto"
+							minWidth="190px"
+							maxWidth="100%"
+							background="var(--tt-surface-alt, #f5f5f7)"
+							border="0"
+							borderRadius="var(--tt-radius-sm, 8px)"
+							iconColor="var(--tt-muted, #9a9aa6)"
+							data-testid="view-reporting-select"
+						>
+							{VIEW_REPORTING_OPTIONS.map((option) => (
+								<option key={option.value} value={option.value}>
+									{option.label}
+								</option>
+							))}
+						</Select>
+					)
+				},
+				{
+					id: 'hideEmail',
+					label: 'Hide email on profile',
+					hint: 'On by default. Your email always stays private from other people; this controls whether you see it on your own profile page.',
+					switch: { checked: hideEmailOnProfile, disabled: emailVisibilitySaving, onChange: (checked) => void handleHideEmailOnProfileToggle(checked) }
+				}
+			]
+		}),
 		profile: { has: !!user, body: user && <ProfileSettingsForm key={user.id} user={user} /> },
-		things: { has: true, body: <ThingsSettings /> },
+		builderMode: rowsEntry('builderMode', !!user),
+		thisDevice: rowsEntry('thisDevice', true),
 		// @mention suggestions in every text field (per-browser preferences)
 		mentions: rowsEntry('mentions', !!user),
 		// post conversations open by default + first page size (per-browser)
@@ -712,12 +752,14 @@ export const SettingsContent = ({
 		filePreviews: rowsEntry('filePreviews', true),
 		linkPreviews: rowsEntry('linkPreviews', true),
 		navLogo: { has: true, body: <NavLogoSettings /> },
-		appearance: {
-			has: true,
+		appearance: rowsEntry('appearance', true, {
 			summary: theme.name || preset,
-			body: (
-				<Flex flexDirection="column">
-					<SettingRow label="Theme" hint={appliedThemeShareId ? `Custom theme applied: ${theme.name}` : 'Pick a base look'}>
+			rows: [
+				{
+					id: 'theme',
+					label: 'Theme',
+					hint: appliedThemeShareId ? `Custom theme applied: ${theme.name}` : 'Pick a base look',
+					control: (
 						<Flex columnGap={1} flexWrap="wrap" justifyContent="flex-end">
 							{builtinThemes.map((builtin) => {
 								const active = preset === builtin.name && !hasOverrides && !appliedThemeShareId;
@@ -728,15 +770,15 @@ export const SettingsContent = ({
 								);
 							})}
 						</Flex>
-					</SettingRow>
-
-					<NavStyleSettingRow onNavigate={onNavigate} />
-
-					<SettingRow label="Accent colour" hint="CTAs and highlights">
-						<ColorControl value={theme.colors.accent} onChange={(v) => setColor('accent', v)} />
-					</SettingRow>
-
-					<SettingRow label="Shadows" hint="Soft blur or hard offset">
+					)
+				},
+				navStyleRow,
+				{ id: 'accent', label: 'Accent colour', hint: 'CTAs and highlights', control: <ColorControl value={theme.colors.accent} onChange={(v) => setColor('accent', v)} /> },
+				{
+					id: 'shadows',
+					label: 'Shadows',
+					hint: 'Soft blur or hard offset',
+					control: (
 						<Flex columnGap={1}>
 							<Button size="xs" variant={theme.general.shadow === 'soft' ? 'solid' : 'ghost'} onClick={() => setGeneral('shadow', 'soft')}>
 								Soft
@@ -745,47 +787,57 @@ export const SettingsContent = ({
 								Hard 🧱
 							</Button>
 						</Flex>
-					</SettingRow>
-
-					<SettingRow label="Things badge padding" hint="View / Show / Arrange / Kind controls">
+					)
+				},
+				{
+					id: 'badgePadding',
+					label: 'Things badge padding',
+					hint: 'View / Show / Arrange / Kind controls',
+					control: (
 						<ThingsBadgePaddingControl
 							value={theme.general.thingsBadgePadding}
 							customValue={thingsBadgeCustomPadding}
 							onValueChange={(value) => setGeneral('thingsBadgePadding', value)}
 							onCustomValueChange={(value) => setGeneral('thingsBadgeCustomPadding', value)}
 						/>
-					</SettingRow>
-
-					<SettingRow label="Motion" hint="Rainbow + decorative animation">
-						<Switch isChecked={theme.general.motion} onChange={(e) => setGeneral('motion', e.target.checked)}></Switch>
-					</SettingRow>
-
-					<SettingRow label="Lopu messages 🦄" hint="Where notifications pop up on screen">
-						<LopuPositionSelect />
-					</SettingRow>
-
-					<SettingRow label="Theme Studio" hint="Full editor: colours, fonts, save + share themes">
+					)
+				},
+				{ id: 'motion', label: 'Motion', hint: 'Rainbow + decorative animation', switch: { checked: theme.general.motion, onChange: (checked) => setGeneral('motion', checked) } },
+				{ id: 'lopuMessages', label: 'Lopu messages 🦄', hint: 'Where notifications pop up on screen', control: <LopuPositionSelect /> },
+				{
+					id: 'themeStudio',
+					label: 'Theme Studio',
+					hint: 'Full editor: colours, fonts, save + share themes',
+					control: (
 						<Button size="xs" variant="outline" onClick={() => navigate('/themes')}>
 							Open 🎨
 						</Button>
-					</SettingRow>
-
-					{hasOverrides && (
-						<SettingRow label="Customisations" hint="Back to the selected preset">
-							<Button size="xs" variant="outline" onClick={() => resetOverrides()}>
-								Reset
-							</Button>
-						</SettingRow>
-					)}
-				</Flex>
-			)
-		},
+					)
+				},
+				...(hasOverrides
+					? [
+							{
+								id: 'customisations',
+								label: 'Customisations',
+								hint: 'Back to the selected preset',
+								control: (
+									<Button size="xs" variant="outline" onClick={() => resetOverrides()}>
+										Reset
+									</Button>
+								)
+							}
+						]
+					: [])
+			]
+		}),
 		drawerLayouts: { has: true, body: <DrawerLayoutsBody /> },
-		drawer: {
-			has: true,
-			body: (
-				<Flex flexDirection="column">
-					<SettingRow label="Opens from" hint="Which edge the drawer slides out from">
+		drawer: rowsEntry('drawer', true, {
+			rows: [
+				{
+					id: 'opensFrom',
+					label: 'Opens from',
+					hint: 'Which edge the drawer slides out from',
+					control: (
 						<Flex columnGap={1}>
 							<Button size="xs" variant={direction === 'left' ? 'solid' : 'ghost'} onClick={() => setDirection('left')}>
 								Left
@@ -794,13 +846,14 @@ export const SettingsContent = ({
 								Right
 							</Button>
 						</Flex>
-					</SettingRow>
-
-					<SettingRow label="Search closes drawer" hint="Close the drawer when opening search">
-						<Switch isChecked={searchClosesDrawer} onChange={(e) => setSearchClosesDrawer(e.target.checked)}></Switch>
-					</SettingRow>
-
-					<SettingRow label="Top-level items" hint="How many items show before “More”">
+					)
+				},
+				{ id: 'searchCloses', label: 'Search closes drawer', hint: 'Close the drawer when opening search', switch: { checked: searchClosesDrawer, onChange: setSearchClosesDrawer } },
+				{
+					id: 'topLevel',
+					label: 'Top-level items',
+					hint: 'How many items show before “More”',
+					control: (
 						<Flex alignItems="center" columnGap={2} rowGap={2} flexWrap="wrap" justifyContent="flex-end">
 							<Button size="xs" variant="outline" onClick={lowerTopLevelLimit} isDisabled={!topLevelLimitIsUnlimited && topLevelLimitValue <= 1}>
 								−
@@ -815,45 +868,58 @@ export const SettingsContent = ({
 								Unlimited
 							</Button>
 						</Flex>
-					</SettingRow>
-
-					<SettingRow label="Menu ordering" hint="Restore the default drag-reordered menu layout">
+					)
+				},
+				{
+					id: 'menuOrdering',
+					label: 'Menu ordering',
+					hint: 'Restore the default drag-reordered menu layout',
+					control: (
 						<Button size="xs" variant="outline" onClick={handleResetOrdering}>
 							Reset
 						</Button>
-					</SettingRow>
-				</Flex>
-			)
-		},
+					)
+				}
+			]
+		}),
 		drawerItems: { has: true, body: <CustomDrawerItems settings /> },
-		drawerClose: { has: true, body: <DrawerItemSettings /> },
+		drawerClose: rowsEntry('drawerClose', true),
 		// per-type switches for the bell
 		notifications: { has: !!user, body: user && <NotificationSettingsSection user={user} /> },
 		recordings: { has: !!user, body: <Button onClick={() => navigate('/lopu/recordings')}>Manage recording automation</Button> },
 		passwords: { has: signedIn, body: user && <PasswordManagerSettings key={user.id} ownerId={user.id} onNavigate={onNavigate} /> },
 		// email 2FA + the reset flow's home
-		security: {
-			has: signedIn,
+		security: rowsEntry('security', signedIn, {
 			summary: twoFactorEnabled ? 'Email 2FA enabled' : 'Email 2FA off',
-			body: user && (
-				<Flex flexDirection="column">
-					<SettingRow
-						label="Email 2FA 🔐"
-						hint={user.emailVerified ? 'Logins also need a 6-digit code emailed to you' : 'Verify your email first — codes are delivered there'}
-					>
-						<Switch isChecked={twoFactorEnabled} isDisabled={!user.emailVerified || twoFactorSaving} onChange={(e) => handleTwoFactorToggle(e.target.checked)}></Switch>
-					</SettingRow>
-					<SettingRow label="Password" hint="Rotate it via an emailed single-use link">
-						<Button size="xs" variant="outline" onClick={() => navigate('/reset-password')}>
-							Reset 🔑
-						</Button>
-					</SettingRow>
-					<Box id="account-passkeys" paddingY={2} scrollMarginTop="calc(var(--tt-nav-clearance, 54px) + 16px)">
-						<PasskeysManager key={user.id} />
-					</Box>
-				</Flex>
-			)
-		},
+			rows: user
+				? [
+						{
+							id: 'emailTwoFactor',
+							label: 'Email 2FA 🔐',
+							hint: user.emailVerified ? 'Logins also need a 6-digit code emailed to you' : 'Verify your email first — codes are delivered there',
+							switch: { checked: twoFactorEnabled, disabled: !user.emailVerified || twoFactorSaving, onChange: (checked) => void handleTwoFactorToggle(checked) }
+						},
+						{
+							id: 'password',
+							label: 'Password',
+							hint: 'Rotate it via an emailed single-use link',
+							control: (
+								<Button size="xs" variant="outline" onClick={() => navigate('/reset-password')}>
+									Reset 🔑
+								</Button>
+							)
+						},
+						{
+							id: 'passkeys',
+							node: (
+								<Box id="account-passkeys" paddingY={2} scrollMarginTop="calc(var(--tt-nav-clearance, 54px) + 16px)">
+									<PasskeysManager key={user.id} />
+								</Box>
+							)
+						}
+					]
+				: []
+		}),
 		// Private extra sign-in names (`<username>-<alias>`), so password managers
 		// can label each Thingtime environment's entries and passkeys.
 		signInAliases: {
@@ -876,30 +942,7 @@ export const SettingsContent = ({
 		characters: { has: !!user, body: user && <CharactersSettings key={user.id} /> },
 		// Lopu is local-first, so it works logged out too. Anchored: the drawer's
 		// Lopu → Settings row deep-links #lopu.
-		lopu: {
-			has: true,
-			body: (
-				<Flex flexDirection="column">
-					<LopuSettingsRows
-						renderRow={(label, control, hint) => (
-							<SettingRow key={label} label={label} hint={hint}>
-								{control}
-							</SettingRow>
-						)}
-					/>
-					<SettingRow label="Talk to Lopu" hint="The full chat page with every conversation">
-						<Button size="xs" variant="outline" onClick={() => navigate('/lopu')}>
-							Open 🦄
-						</Button>
-					</SettingRow>
-					<SettingRow label="Voice mode" hint="Talk to Lopu hands-free — spoken replies and transcribe mode live here too">
-						<Button size="xs" variant="outline" onClick={() => navigate('/lopu/voice')}>
-							Open 🎙️
-						</Button>
-					</SettingRow>
-				</Flex>
-			)
-		},
+		lopu: rowsEntry('lopu', true),
 		lopuPrompt: { has: true, body: <LopuPromptSettings key={user?.id ?? 'anonymous'} userId={user?.accountKind !== 'service' ? user?.id : undefined} /> },
 		aiWaterfalls: {
 			has: true,
@@ -940,7 +983,7 @@ export const SettingsContent = ({
 		if (!entry?.has) return null;
 		if ('part' in item) return <React.Fragment key={item.id}>{entry.body}</React.Fragment>;
 		const section = (
-			<SettingsSection key={item.id} eyebrow={item.eyebrow} description={item.description} summary={item.summary ? entry.summary : undefined} open={item.open}>
+			<SettingsSection key={item.id} eyebrow={entry.title ?? item.eyebrow} description={item.description} summary={item.summary ? entry.summary : undefined} open={item.open}>
 				{entry.body}
 			</SettingsSection>
 		);
@@ -995,7 +1038,7 @@ export const SettingsContent = ({
 	);
 };
 
-type SettingsEntry = { has: boolean; body: React.ReactNode; summary?: string; rows?: SettingRowModel[] };
+type SettingsEntry = { has: boolean; body: React.ReactNode; summary?: string; title?: string; rows?: SettingRowModel[] };
 
 // Builder Thingtime: this category's Builder page (schemas/thingtimeApp/
 // settingsPageComponents.ts, or the viewer's own copy) in place of the native
@@ -1011,22 +1054,33 @@ function SettingsBuilderPage(props: {
 }) {
 	const { tab, tabs, entries, signIn, adminOnly, onTabChange, onLogin } = props;
 	const has = Object.fromEntries(Object.entries(entries).map(([id, entry]) => [id, entry.has]));
+	// A part since split into sections shows (in a page saved before) while any of them does.
+	for (const [id, split] of Object.entries(SETTINGS_SPLIT_PARTS)) has[id] = split.sections.some((section) => !!entries[section]?.has);
 	// Every category's, so the Builder canvas can show any settings page with this viewer's data.
 	const scope: ShellSettingsScope = {
 		tabs: tabs.map(({ id, label }) => ({ id, label, href: settingsTabHref(id) })),
 		has: { ...has, signIn, adminOnly },
 		line: Object.assign({}, ...SETTINGS_TABS.map(({ id }) => settingsHairlines(id, has))),
 		summary: Object.fromEntries(Object.entries(entries).flatMap(([id, entry]) => (entry.summary === undefined ? [] : [[id, entry.summary]]))),
+		title: Object.fromEntries(Object.entries(entries).flatMap(([id, entry]) => (entry.title === undefined ? [] : [[id, entry.title]]))),
 		rows: Object.fromEntries(Object.entries(entries).flatMap(([id, entry]) => (entry.rows ? [[id, settingRowFields(id, entry.rows)]] : [])))
 	};
 	// A rows section's own slot is for a page saved before its row templates:
-	// that page draws the whole native section there.
-	const parts = Object.fromEntries(
-		SETTINGS_PAGE_ITEMS[tab].map(({ id }) => {
-			const entry = entries[id];
-			return [settingsSlotName(id), entry?.rows ? <SettingRowsSection id={id} section={{ summary: entry.summary, rows: entry.rows }} /> : entry?.body];
-		})
-	);
+	// that page draws the whole native section there (only its rows when it
+	// was a section, whose title the page already draws). So does the slot of
+	// a part since split into sections (Builder and this device).
+	const whole = (id: string) => {
+		const entry = entries[id];
+		const item = settingsPageItem(id);
+		if (!entry?.rows || (item && 'bodySlot' in item)) return entry?.body;
+		return <SettingRowsSection key={id} id={id} section={{ summary: entry.summary, title: entry.title, rows: entry.rows }} />;
+	};
+	const parts = Object.fromEntries([
+		...SETTINGS_PAGE_ITEMS[tab].map(({ id }) => [settingsSlotName(id), whole(id)]),
+		...Object.entries(SETTINGS_SPLIT_PARTS)
+			.filter(([, split]) => split.tab === tab)
+			.map(([id, split]) => [settingsSlotName(id), <>{split.sections.map((section) => (entries[section]?.has ? whole(section) : null))}</>])
+	]);
 	return (
 		<ShellPageHost
 			key={tab}
@@ -1052,22 +1106,7 @@ function SettingsBuilderPage(props: {
 }
 
 // Collapsed by default; opening its section lists the account's layouts (a
-// user action, not a background refresh). It reads the section it sits in, so
-// it works in the native list and in a Builder settings page alike.
+// user action, not a background refresh).
 function DrawerLayoutsBody() {
-	const ref = React.useRef<HTMLSpanElement>(null);
-	const [open, setOpen] = React.useState(false);
-	React.useEffect(() => {
-		const section = ref.current?.closest('details');
-		if (!section) return;
-		const sync = () => setOpen(section.open);
-		sync();
-		section.addEventListener('toggle', sync);
-		return () => section.removeEventListener('toggle', sync);
-	}, []);
-	return (
-		<span ref={ref} style={{ display: 'contents' }}>
-			<DrawerLayoutSettings open={open} />
-		</span>
-	);
+	return <SectionOpen>{(open) => <DrawerLayoutSettings open={open} />}</SectionOpen>;
 }

@@ -396,6 +396,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   choice picked most recently wins. An account with no saved style yet takes
   it from the first device that loads, except that a device that never picked
   a style never overwrites one that did. **Claude (AI)**
+- 2026-12-19: **The mixed settings sections are editable rows too.**
+  Privacy, Builder, This Mac, Appearance, Drawer, Close menu after click,
+  Security and Lopu now draw each label, hint and switch as a Builder block. Pickers,
+  selects, the passkeys list and the desktop node cards stay native in their
+  place. The native settings look the same, and pages saved before keep
+  their old sections. The desktop node status loads only while the Things
+  tab shows, as before.
+  [PR #1710 notes](../PRs/1710-claude-builder-settings-mixed--settings-mixed-sections-as-editable-builder-rows.md).
+  **Claude (AI)**
 - 2026-12-19: **Block menus open by mouse, touch or keyboard.** A block or
   row with a menu (first: a Spaces channel's Rename) now opens it on
   right-click, a touch long-press, the context-menu key or Shift+F10, in both

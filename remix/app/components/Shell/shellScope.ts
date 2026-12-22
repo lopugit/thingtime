@@ -1,5 +1,5 @@
 import { DEFAULT_NAV_VARIANT, type InterfaceMode, type NavVariant } from '../Nav/navVariant';
-import { SETTINGS_PAGE_ITEMS, hasSettingRows, settingsHairlines } from '../Settings/settingsPageItems';
+import { SETTINGS_PAGE_ITEMS, hasSettingRows, settingRowsLayout, settingsHairlines } from '../Settings/settingsPageItems';
 import { settingRowFields, type ShellSettingsRow } from '../Settings/settingsRows';
 import { SETTINGS_TABS, settingsTabHref } from '../Settings/settingsTabs';
 
@@ -794,6 +794,8 @@ export type ShellSettingsScope = {
 	line: Record<string, boolean>;
 	// The short line under a section's description (the account's name, "Email 2FA off"…).
 	summary: Record<string, string>;
+	// A section's title where it changes with the device ("This Mac", "This device").
+	title: Record<string, string>;
 	// A rows section's rows (Settings/settingsRows.ts), by section id.
 	rows: Record<string, ShellSettingsRow[]>;
 };
@@ -801,21 +803,32 @@ export type ShellSettingsScope = {
 const SETTINGS_ITEMS = Object.values(SETTINGS_PAGE_ITEMS).flat();
 const settingsFlags = (value: boolean): Record<string, boolean> => Object.fromEntries(SETTINGS_ITEMS.map((item) => [item.id, value]));
 const settingsSummaries = Object.fromEntries(SETTINGS_ITEMS.flatMap((item) => ('summary' in item && item.summary ? [[item.id, '']] : [])));
+const settingsTitles = Object.fromEntries(SETTINGS_ITEMS.flatMap((item) => ('title' in item && item.title ? [[item.id, item.eyebrow]] : [])));
 const settingsRows = (rows: (id: string) => ShellSettingsRow[]) => Object.fromEntries(SETTINGS_ITEMS.filter(hasSettingRows).map((item) => [item.id, rows(item.id)]));
 // One of each kind of row, so every block is there to select.
 const exampleSettingRows = (section: string) =>
-	settingRowFields(section, [
-		{ id: 'on', label: 'A switch that is on', hint: 'What it changes.', switch: { checked: true, onChange: () => undefined } },
-		{ id: 'off', label: 'A switch that is off and unavailable', switch: { checked: false, disabled: true, onChange: () => undefined } },
-		{ id: 'choice', label: 'A choice', hint: 'Its control stays native.', control: null },
-		{ id: 'status', node: null }
-	]);
+	settingRowFields(
+		section,
+		settingRowsLayout(section) === 'dense'
+			? [
+					{ id: 'heading', label: 'A list of switches', hint: 'What they change.' },
+					{ id: 'on', label: '✨ A switch that is on', switch: { checked: true, onChange: () => undefined } },
+					{ id: 'under', label: '↳ One under it', level: 1, switch: { checked: false, onChange: () => undefined } }
+				]
+			: [
+					{ id: 'on', label: 'A switch that is on', hint: 'What it changes.', switch: { checked: true, onChange: () => undefined } },
+					{ id: 'off', label: 'A switch that is off and unavailable', switch: { checked: false, disabled: true, onChange: () => undefined } },
+					{ id: 'choice', label: 'A choice', hint: 'Its control stays native.', control: null },
+					{ id: 'status', node: null }
+				]
+	);
 
 export const DEFAULT_SHELL_SETTINGS: ShellSettingsScope = Object.freeze({
 	tabs: [],
 	has: { ...settingsFlags(false), signIn: false, adminOnly: false },
 	line: settingsFlags(false),
 	summary: settingsSummaries,
+	title: settingsTitles,
 	rows: settingsRows(() => [])
 }) as ShellSettingsScope;
 
@@ -828,6 +841,7 @@ export const EXAMPLE_SHELL_SETTINGS: ShellSettingsScope = Object.freeze({
 	has: { ...allSettingsShown, signIn: true, adminOnly: true },
 	line: Object.assign({}, ...SETTINGS_TABS.map(({ id }) => settingsHairlines(id, allSettingsShown))),
 	summary: { ...Object.fromEntries(Object.keys(settingsSummaries).map((id) => [id, 'Its short summary'])), account: 'Ada Lovelace', privacy: 'Email hidden · Your name shows on your views', appearance: 'Thingtime', security: 'Email 2FA off' },
+	title: settingsTitles,
 	rows: settingsRows(exampleSettingRows)
 }) as ShellSettingsScope;
 

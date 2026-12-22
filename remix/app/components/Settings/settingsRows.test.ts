@@ -6,16 +6,18 @@ const changes: boolean[] = [];
 const rows: SettingRowModel[] = [
 	{ id: 'on', label: 'Play inline', hint: 'Loads after you press play.', switch: { checked: true, onChange: (value) => changes.push(value) } },
 	{ id: 'off', label: '…and on comments', switch: { checked: false, disabled: true, label: 'Show pills on comments', onChange: (value) => changes.push(value) } },
-	{ id: 'count', label: 'People to show', control: 'select' },
-	{ id: 'status', node: 'status' }
+	{ id: 'count', label: 'People to show', control: 'select', anchor: 'people' },
+	{ id: 'status', node: 'status' },
+	{ id: 'child', label: '↳ Replies', switch: { checked: true, onChange: (value) => changes.push(value) }, level: 1 }
 ];
 
 test('settingRowFields: each kind of row, keyed by section and row', () => {
 	assert.deepEqual(settingRowFields('links', rows), [
-		{ id: 'on', key: 'links~on', label: 'Play inline', hint: 'Loads after you press play.', switch: true, checked: true, disabled: false, switchLabel: 'Play inline', control: false, native: false },
-		{ id: 'off', key: 'links~off', label: '…and on comments', hint: '', switch: true, checked: false, disabled: true, switchLabel: 'Show pills on comments', control: false, native: false },
-		{ id: 'count', key: 'links~count', label: 'People to show', hint: '', switch: false, checked: false, disabled: false, switchLabel: 'People to show', control: true, native: false },
-		{ id: 'status', key: 'links~status', label: '', hint: '', switch: false, checked: false, disabled: false, switchLabel: '', control: false, native: true }
+		{ id: 'on', key: 'links~on', label: 'Play inline', hint: 'Loads after you press play.', switch: true, checked: true, disabled: false, switchLabel: 'Play inline', control: false, native: false, anchor: '', level: 0 },
+		{ id: 'off', key: 'links~off', label: '…and on comments', hint: '', switch: true, checked: false, disabled: true, switchLabel: 'Show pills on comments', control: false, native: false, anchor: '', level: 0 },
+		{ id: 'count', key: 'links~count', label: 'People to show', hint: '', switch: false, checked: false, disabled: false, switchLabel: 'People to show', control: true, native: false, anchor: 'people', level: 0 },
+		{ id: 'status', key: 'links~status', label: '', hint: '', switch: false, checked: false, disabled: false, switchLabel: '', control: false, native: true, anchor: '', level: 0 },
+		{ id: 'child', key: 'links~child', label: '↳ Replies', hint: '', switch: true, checked: true, disabled: false, switchLabel: '↳ Replies', control: false, native: false, anchor: '', level: 1 }
 	]);
 });
 
