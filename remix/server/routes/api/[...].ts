@@ -18,6 +18,7 @@ export const routeModules: Record<string, () => Promise<RouteModule>> = {
   'v1/social-previews': () => import('../../../app/routes/api/v1/social-previews/_social-previews'),
   'v1/maps': () => import('../../../app/routes/api/v1/maps/_maps'),
   'v1/devices/node/identity': () => import('../../../app/routes/api/v1/devices/node/identity/_identity'),
+  'v1/devices/node/things': () => import('../../../app/routes/api/v1/devices/node/things/_things'),
   'v1/devices/disconnect': () => import('../../../app/routes/api/v1/devices/disconnect/_disconnect'),
   'v1/files/batches': () => import('../../../app/routes/api/v1/files/batches/_batches'),
   'v1/files/sync-transfer-admissions': () => import('../../../app/routes/api/v1/files/sync-transfer-admissions/_sync-transfer-admissions'),

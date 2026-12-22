@@ -151,6 +151,8 @@ assert.equal((await call(metadata.loader, metaPath(deleted.id), { cookie })).res
 if (process.env.THINGTIME_STORAGE_POLICY_TEST === '1') {
   const { runThingStoragePolicyProof } = await import('./thing-storage-policy.integration.mts');
   await runThingStoragePolicyProof({ base, cookie, otherCookie: other.cookie, file });
+  const { runDeviceThingsProof } = await import('./device-things.integration.mts');
+  await runDeviceThingsProof({ base, cookie, ownerId: owner.user.id, otherCookie: other.cookie });
 }
 if (process.env.THINGTIME_STORAGE_BROWSER_TEST === '1') {
   const { runThingStorageBrowser } = await import('./thing-storage.browser.mts');

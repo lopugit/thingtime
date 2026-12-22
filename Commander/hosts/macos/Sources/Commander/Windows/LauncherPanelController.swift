@@ -191,6 +191,7 @@ final class LauncherPanelController: NSObject, NSWindowDelegate {
   var didBecomeKey: ((UUID) -> Void)?
   private var contentReady = false
   private var pendingShow = false
+  private var pendingQuery: String?
   private var pendingCommandItemID: String?
   private var showPending = false
   private var showRequestID: UInt = 0
@@ -270,8 +271,10 @@ final class LauncherPanelController: NSObject, NSWindowDelegate {
     }
   }
 
-  func show(on screen: NSScreen? = nil) {
+  /// Shows the launcher; `query`, when given, replaces the search text.
+  func show(on screen: NSScreen? = nil, query: String? = nil) {
     requestedScreen = screen
+    if let query { pendingQuery = query }
     requestShow(commandItemID: nil)
   }
 
@@ -304,9 +307,14 @@ final class LauncherPanelController: NSObject, NSWindowDelegate {
       cancelCommandHotKeyPresentation()
     }
     present(reposition: true)
+    let query = pendingQuery
+    pendingQuery = nil
     Task { [weak self] in
       guard let self else { return }
       _ = try? await self.webView.evaluateJavaScript(Self.launcherOpenedScript)
+      if let query {
+        _ = try? await self.webView.evaluateJavaScript(Self.searchScript(query: query))
+      }
       if let commandItemID {
         _ = try? await self.webView.evaluateJavaScript(Self.commandHotKeyScript(itemID: commandItemID))
       }
@@ -578,6 +586,12 @@ final class LauncherPanelController: NSObject, NSWindowDelegate {
   static var launcherOpenedScriptForTesting: String { launcherOpenedScript }
   static func commandHotKeyScriptForTesting(itemID: String) -> String {
     commandHotKeyScript(itemID: itemID)
+  }
+
+  static func searchScript(query: String) -> String {
+    guard let data = try? JSONSerialization.data(withJSONObject: query, options: [.fragmentsAllowed]),
+          let encoded = String(data: data, encoding: .utf8) else { return "" }
+    return "window.dispatchEvent(new CustomEvent('commander:search',{detail:\(encoded)}))"
   }
 
   private static func commandHotKeyScript(itemID: String) -> String {

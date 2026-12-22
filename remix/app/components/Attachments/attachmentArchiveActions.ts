@@ -27,9 +27,9 @@ export const buildArchiveMenuSection = ({ fileCount, noun, bulk = false }: { fil
 	if (bulk || fileCount === 0) return null;
 	const counted = fileCount && fileCount > 0 ? ` (${fileCount} file${fileCount === 1 ? '' : 's'})` : '';
 	const scope = noun === 'media' ? 'this file' : `this ${noun}`;
-	// One known file is still a ZIP (so the share link exists), but "all files
-	// (1 file)" would promise a gallery the inline pill deliberately hides.
-	const single = noun !== 'media' && fileCount === 1;
+	// One stored file (and a media Thing, which is always one) downloads as the
+	// file itself: the server skips the ZIP when there is nothing else in it.
+	const single = noun === 'media' || fileCount === 1;
 	return {
 		id: 'files',
 		label: 'Files',
@@ -37,10 +37,10 @@ export const buildArchiveMenuSection = ({ fileCount, noun, bulk = false }: { fil
 			{
 				id: ARCHIVE_DOWNLOAD_COMMAND,
 				command: ARCHIVE_DOWNLOAD_COMMAND,
-				label: noun === 'media' ? 'Download as ZIP' : single ? 'Download the file as a ZIP' : `Download all files${counted}`,
-				icon: '🗜️',
-				lucide: 'folder-down',
-				hint: noun === 'media' ? 'The stored file inside one ZIP' : single ? `The one stored file in ${scope} as a ZIP` : `Every stored file in ${scope} as one ZIP`
+				label: single ? 'Download file' : `Download all files${counted}`,
+				icon: single ? '⬇️' : '🗜️',
+				lucide: single ? 'download' : 'folder-down',
+				hint: single ? `The file in ${scope}, as itself` : `Every stored file in ${scope} as one ZIP`
 			},
 			{
 				id: ARCHIVE_SHARE_COMMAND,
@@ -48,14 +48,14 @@ export const buildArchiveMenuSection = ({ fileCount, noun, bulk = false }: { fil
 				label: 'Share download link',
 				icon: '🔗',
 				lucide: 'link-2',
-				hint: 'Opening the link downloads the ZIP — browsers, wget and curl alike'
+				hint: single ? 'Opening the link downloads the file — browsers, wget and curl alike' : 'Opening the link downloads the ZIP — browsers, wget and curl alike'
 			}
 		]
 	};
 };
 
 export const archiveShareDescription = (noun: ArchiveNoun): string =>
-	`Anyone who can view this ${noun} can open it to download the files as one ZIP — in a browser, with wget or curl. Changing the ${noun}’s audience changes who can use it.`;
+	`Anyone who can view this ${noun} can open it to download its files — one file downloads as itself, several as one ZIP — in a browser, with wget or curl. Changing the ${noun}’s audience changes who can use it.`;
 
 export const archiveErrorMessage = (error: unknown): string => {
 	if (error && typeof error === 'object') {

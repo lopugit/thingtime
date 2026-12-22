@@ -81,6 +81,20 @@ describe('useCommander launcher sessions', () => {
 
   afterEach(cleanup);
 
+  it('opens with the search another app asked for', async () => {
+    const { result } = renderHook(() => useCommander());
+    await waitFor(() => expect(result.current.bootstrap).not.toBeNull());
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent('commander:launcher-opened'));
+      window.dispatchEvent(new CustomEvent('commander:search', { detail: '/Users/me/Notes.txt' }));
+    });
+    expect(result.current.query).toBe('/Users/me/Notes.txt');
+
+    act(() => window.dispatchEvent(new CustomEvent('commander:search', { detail: 42 })));
+    expect(result.current.query).toBe('/Users/me/Notes.txt');
+  });
+
   it('saves the previous query, clears it, and shows history when the launcher reopens', async () => {
     const { result } = renderHook(() => useCommander());
     await waitFor(() => expect(result.current.bootstrap).not.toBeNull());
