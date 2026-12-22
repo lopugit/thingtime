@@ -138,6 +138,16 @@ export const entryToCardSource = (entry: BrowseComponentEntry): ComponentCardSou
 export const ATTRIBUTION_TAG_PATTERN = /^made by /i;
 export const isAttributionTag = (tag: string): boolean => ATTRIBUTION_TAG_PATTERN.test(tag);
 
+// The infinite-scroll sentinel loads the next page within this many pixels of the viewport.
+export const LOAD_MORE_MARGIN_PX = 600;
+
+// An IntersectionObserver entry can be a frame old: the Builder page portals
+// its cards in after the sentinel, so an entry may say "in view" for a
+// sentinel that the cards have already pushed far down. Load more only when
+// the sentinel's live position is still near the viewport.
+export const shouldLoadMore = (observed: readonly { isIntersecting: boolean }[], sentinelTop: number, viewportHeight: number): boolean =>
+  observed.some((entry) => entry.isIntersecting) && sentinelTop < viewportHeight + LOAD_MORE_MARGIN_PX;
+
 // Client-side family collapse for pages the server can't group (q-search):
 // one source per familyKey from the loaded entries, representative by design
 // rank, designs built from what's loaded (the full roster hydrates on switch).
