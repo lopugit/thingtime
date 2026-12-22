@@ -36,6 +36,11 @@ for (const variant of THINGTIME_NAV_VARIANTS) {
 		assert.ok(componentStyleRules(root.props.rules, 'scope', undefined, root.props.keyframes).includes('@keyframes tt-scope-slide') || variant === 'orbit');
 	});
 
+	test(`${variant}: its looping animations never repaint the page`, () => {
+		for (const [name, frames] of Object.entries(root.props.keyframes as Record<string, Record<string, Record<string, string>>>))
+			for (const declarations of Object.values(frames)) for (const property of Object.keys(declarations)) assert.ok(['transform', 'opacity'].includes(property), `${name} animates ${property}`);
+	});
+
 	test(`${variant}: offers every classic navigation command and marks its insets`, () => {
 		const commands = new Set<string>();
 		const insets = new Set<string>();
