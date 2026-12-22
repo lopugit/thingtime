@@ -1,5 +1,5 @@
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
-import { DEFAULT_BUILDER_NAV_VARIANT, isBuilderNavVariant, isInterfaceMode, isNavVariant, type BuilderNavVariant, type InterfaceMode } from './navVariant';
+import { DEFAULT_BUILDER_NAV_VARIANT, isBuilderNavVariant, isNavVariant, type BuilderNavVariant, type InterfaceMode } from './navVariant';
 
 /**
  * The interface style (native or Builder Thingtime, and the Builder navbar) on
@@ -27,7 +27,8 @@ export const normalizeInterfaceStyle = (value: unknown): InterfaceStyle => {
 	const settings = isRecord(value) ? value : {};
 	const variant = settings.builderVariant;
 	return {
-		mode: isInterfaceMode(settings.mode) ? settings.mode : 'native',
+		// Native mode is no longer drawn: a config saved in it keeps its Builder style.
+		mode: 'builder',
 		builderVariant: isNavVariant(variant) && isBuilderNavVariant(variant) ? variant : DEFAULT_BUILDER_NAV_VARIANT
 	};
 };

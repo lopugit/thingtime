@@ -336,14 +336,13 @@ so the logo follows the active theme until a square is recoloured.
   share, page-layout Builder toggle, refresh) and **Thingtime** (home, search,
   settings, logo settings, admin or log in). Add a route's actions to `ROUTES`
   there.
-- **Interface switch and navigation picker.** The **Thingtime** section ends
-  with `toggle-interface-mode` (**Switch to Builder Thingtime** / **Switch to
-  native Thingtime**), and a **Navigation** section lists every entry of
-  `NAV_VARIANTS` as a radio item (`set-nav-variant`), ticking the one drawn.
-  Both write the one preference behind Settings → Appearance → Navigation
-  style (see "Navigation host" below), each hint names what the choice draws,
-  and both are shown to everyone on every page except in the desktop app,
-  which always draws Classic. A new style added to `NAV_VARIANTS` appears here
+- **Navigation picker.** A **Navigation** section after **Thingtime** lists
+  every entry of `NAV_VARIANT_OPTIONS` (Halo, Command, Orbit) as a radio item
+  (`set-nav-variant`), ticking the one drawn. It writes the preference behind
+  Settings → Appearance → Navigation style (see "Navigation host" below) and
+  is shown to everyone on every page except in the desktop app, which always
+  draws its classic titlebar navbar. Classic and the native/Builder switch are
+  no longer offered. A new style added to `NAV_VARIANT_OPTIONS` appears here
   with no second list. After a switch the old navbar is gone, so
   `NavLogoMenu.tsx` moves keyboard focus to the new navbar's page-menu control.
 - **Page-owned actions.** A mounted page that knows more than its URL (for
@@ -405,9 +404,9 @@ and the appearance settings.
   `api.things-update` 1.37.0. `Shell/AppLayoutHost.tsx` is the one registry
   from region key to component, typed against the region list so a key
   without a component fails the typecheck; each region's gate (popup,
-  password screens, mounted, signed-in owner) stays in code. Native
-  Thingtime and the desktop app always draw the built-in layout from the
-  bundle. Builder Thingtime draws the viewer's own `thingtime-app` page
+  password screens, mounted, signed-in owner) stays in code. The
+  desktop app always draws the built-in layout from the
+  bundle. Everywhere else the app draws the viewer's own `thingtime-app` page
   (paint from cache, refresh in the background, like the navbar). A region
   the copy lacks (a newer build added it) is put in its built-in place next
   to the same neighbours, keeping the viewer's order of the rest (the Builder
@@ -423,21 +422,23 @@ and the appearance settings.
   is a locked block that moves with ↑/↓ and is restored by **Reset to
   default**. Blocks a viewer adds beside the regions draw too, but
   their Actions do not run there yet.
-- **Navigation host.** `Shell/AppNav.tsx` (drawn by the `nav` region) draws the
-  classic `Nav` or `ShellNavHost.tsx`, by the preference in
-  `Nav/navVariant.ts` / `useNavVariant.tsx`. Two saved values decide it: the
-  interface mode `thingtime.settings.interface.mode` (`native`, the default,
-  or `builder`) and the Builder style `thingtime.settings.nav.variant`.
-  `resolveNavPreference` is the one rule: native draws Classic; builder draws
-  the saved style, or Command when none is saved; a saved Builder style with
-  no saved mode counts as builder, so earlier choices are kept. Choosing
-  Classic saves only the mode, so the Builder style returns on switching back.
-  The navbar drawn is cached in `tt-nav-variant` for the first paint. The
-  desktop app stays classic. Every later Builder rebuild of a native surface
-  (the drawer next) reads the same mode; do not add a second switch.
+- **Navigation host.** `Shell/AppNav.tsx` (drawn by the `nav` region) draws
+  `ShellNavHost.tsx` with the chosen Builder navbar, or in the desktop app the
+  classic `Nav`, which sits inline in the window titlebar. The preference is in
+  `Nav/navVariant.ts` / `useNavVariant.tsx`: the Builder style
+  `thingtime.settings.nav.variant`, saved with the interface mode
+  `thingtime.settings.interface.mode`. `resolveNavPreference` is the one rule:
+  the mode is always `builder`, and the navbar is the saved Builder style, or
+  Halo (`DEFAULT_BUILDER_NAV_VARIANT`) when none is saved. A `native` mode or
+  `classic` style saved before 22 December 2026 is ignored. The native code
+  stays in the repo: the desktop app draws it, and pages show their native
+  layout until the Builder module arrives. The chosen navbar is cached in
+  `tt-nav-variant` for the first paint. Every Builder rebuild of a native
+  surface reads the same mode together with `useElectronDesktop`; do not add a
+  second switch.
   **Same on all my devices** (Settings → Appearance → Navigation style,
   `Nav/InterfaceSyncHost.tsx` + `interfaceSync.ts`) is off by default: each
-  device keeps its own choice. Turning it on writes this device's mode and
+  device keeps its own choice. Turning it on writes this device's mode (always `builder`) and
   Builder style to one private `settings-config` Thing (`surface:
   'interface'`, api.things 1.70.0, fenced with `expectedUpdatedAt`) and sets
   the local `settings.interface.sync` to `account`; while on, every change
@@ -534,7 +535,7 @@ and the appearance settings.
   migration diagnostic or a loaded diagnostic) `/thing/:id` draws
   `schemas/thingtimeApp/thingPageComponent.ts` (classes `ttt-`) around the
   native panels. `routes/thing.tsx` is the seam: it builds each part once,
-  shows the native layout in native mode, and in Builder mode loads
+  shows the native layout in the desktop app, and elsewhere loads
   `Shell/ShellPageHost.tsx` lazily with the native layout as the Suspense
   fallback.
   - **Data.** `shell.thing.*` (`ShellThingScope` in `shellScope.ts`): the
@@ -564,7 +565,7 @@ and the appearance settings.
   `/profile` and `/profile/:username` draw
   `schemas/thingtimeApp/profilePageComponent.ts` (classes `ttp-`) around the
   native parts. `Profile/ProfilePage.tsx` is the seam: it builds each part once,
-  shows the native layout in native mode, and in Builder mode loads
+  shows the native layout in the desktop app, and elsewhere loads
   `Shell/ShellPageHost.tsx` (`page="profile"`) lazily with the native layout as
   the Suspense fallback. The Edit profile modal stays outside the host.
   - **One host.** `ShellPageHost` serves every rebuilt page (Thing page,
@@ -620,7 +621,7 @@ and the appearance settings.
   `/things` library view draws `schemas/thingtimeApp/thingsPageComponent.ts`
   (classes `ttk-`) around the native parts. `Things/ThingsPage.tsx` is the
   seam: it builds each part once, wraps the native JSX in
-  `renderLayout(withOverlays)`, and in Builder mode loads `ShellPageHost`
+  `renderLayout(withOverlays)`, and elsewhere loads `ShellPageHost`
   (`page="things"`) lazily with the native layout as the Suspense fallback.
   Dialogs, drawers and context menus (`overlays`) render once, outside the
   host. Device sync and device pages, the Builder library (`builderMode`) and
@@ -652,8 +653,8 @@ and the appearance settings.
 - **Builder feed page.** In Builder Thingtime (not the desktop app) the home
   feed (`/feed`) draws `schemas/thingtimeApp/feedPageComponent.ts` (classes
   `ttf-`) around the native parts. `Feed/Feed.tsx` is the seam: it builds each
-  part once, keeps the native JSX in `renderNative(withHelp)`, and in Builder
-  mode loads `ShellPageHost` (`page="feed"`) lazily with the native layout as
+  part once, keeps the native JSX in `renderNative(withHelp)`, and elsewhere
+  loads `ShellPageHost` (`page="feed"`) lazily with the native layout as
   the Suspense fallback. The shortcut help modal stays outside the host.
   Pagination, refresh, optimistic posts, reaction overlays, engagement and view
   reporting are the same code in both modes: `FeedBuilderLayout` (in
@@ -714,7 +715,7 @@ and the appearance settings.
   `/messages` draws `schemas/thingtimeApp/messagesPageComponent.ts` (classes
   `ttm-`) around the native Messenger parts. `Messenger/MessengerPage.tsx` is
   the seam: it builds the Lopu-chats checkbox, the list and the conversation
-  once, draws the native layout in native mode, and in Builder mode loads
+  once, draws the native layout in the desktop app, and elsewhere loads
   `ShellPageHost` (`page="messages"`) lazily with the native layout as the
   Suspense fallback. The dialogs (new chat, new Space, Space settings, AI apps,
   chat details) stay outside the host, so they open the same in both layouts.
@@ -777,7 +778,7 @@ and the appearance settings.
   (classes `ttnt-`) around the native controls and rows.
   `Notifications/NotificationsPage.tsx` is the seam: it builds the search box,
   the type menu and the two day fields once, draws the native layout in
-  native mode, and in Builder mode loads `ShellPageHost`
+  the desktop app, and elsewhere loads `ShellPageHost`
   (`page="notifications"`) lazily with the native layout as the Suspense
   fallback.
   - **Data.** `shell.notificationsPage.*` (`ShellNotificationsPageScope`;
@@ -818,7 +819,7 @@ and the appearance settings.
   `ttse-`) around the native inputs and cards. `Search/SearchPage.tsx` is the
   seam: it builds the query box, the three menus, the schema finder, the
   filter rows and the subspace, person and result cards once, draws the
-  native layout in native mode, and in Builder mode loads `ShellPageHost`
+  native layout in the desktop app, and elsewhere loads `ShellPageHost`
   (`page="search"`) lazily with the native layout as the Suspense fallback.
   - **Data.** `shell.searchPage.*` (`ShellSearchPageScope`): `busy`,
     `filtersOn`, `schemasOpen`, `schemaSort` (`recent`, `popular`), `schemas`
@@ -855,7 +856,7 @@ and the appearance settings.
   (classes `ttco-`) around the native query box and cards.
   `ComponentsLibrary/ComponentsBrowsePage.tsx` is the seam: it builds the
   query box, the catalog importer, the scroll sentinel and each card once,
-  draws the native layout in native mode, and in Builder mode loads
+  draws the native layout in the desktop app, and elsewhere loads
   `ShellPageHost` (`page="components"`, page key `thingtime-components`)
   lazily with the native layout as the Suspense fallback. Only `/components`
   is rebuilt; `/components/:key` and its docs stay native.
@@ -896,7 +897,7 @@ and the appearance settings.
   (classes `ttlp-`) around the native conversations list and chat.
   `Lopu/LopuPage.tsx` is the seam: it builds the conversations list, the chat
   surface and the phone's conversations sheet once, draws the native layout in
-  native mode and in voice mode (`/lopu/voice` stays native), and in Builder
+  the desktop app and in voice mode (`/lopu/voice` stays native), and in Builder
   chat mode loads `ShellPageHost` (`page="lopu"`) lazily with the native
   layout as the Suspense fallback. The sheet is a dialog outside the page.
   - **Data.** `shell.lopuPage.*` (`ShellLopuPageScope`; `shell.lopu` is the

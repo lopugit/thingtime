@@ -35,7 +35,7 @@ const localStyle = (thingtime: any): InterfaceStyle => {
 };
 
 const applyStyle = (style: InterfaceStyle, setThingtime: SetThingtime) => {
-	writeNavVariantCache(style.mode === 'builder' ? style.builderVariant : 'classic');
+	writeNavVariantCache(style.builderVariant);
 	setThingtime?.(NAV_VARIANT_SETTING_PATH, style.builderVariant, SAVE);
 	setThingtime?.(INTERFACE_MODE_SETTING_PATH, style.mode, SAVE);
 };

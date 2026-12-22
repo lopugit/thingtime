@@ -165,7 +165,7 @@ async function browserAcceptance() {
    if (width === 390) {
     await page.evaluate(() => scrollTo(0, 0));
     assert.equal(await page.locator('.lopuLauncher').isVisible(), false, 'Duplicate floating launcher cannot cover mobile inventory controls');
-    const navLopu = page.locator('.nav-lopu-button'); await navLopu.focus(); await page.keyboard.press('Enter');
+    const navLopu = page.locator('.nav-lopu-button, .ttShellNav [data-tt-action-inputs*="lopu.toggle"]'); await navLopu.focus(); await page.keyboard.press('Enter');
     await page.getByRole('complementary', { name: 'Lopu assistant', exact: true }).waitFor();
     await page.getByRole('complementary', { name: 'Lopu assistant', exact: true }).getByRole('button', { name: 'Close (Esc)', exact: true }).click();
     await page.getByRole('complementary', { name: 'Lopu assistant', exact: true }).waitFor({ state: 'hidden' });

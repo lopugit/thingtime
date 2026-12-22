@@ -327,6 +327,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-22: **Halo is the default navbar.** Everyone now gets Builder
+  Thingtime, drawn with the Halo navbar until they choose Command or Orbit in
+  the logo menu's **Navigation** section or Settings → Appearance →
+  Navigation style. Classic and **Switch to native Thingtime** are no longer
+  offered, and a saved native mode is ignored: that account keeps its saved
+  Builder style, or gets Halo. The native code stays in the repo, and the Mac
+  desktop app keeps the classic navbar in its titlebar. **Claude (AI)**
 - 2026-12-18: **A saved app layout missing a region is repaired, not
   replaced.** When a viewer's `thingtime-app` copy lacks a region (a newer
   build added one), `acceptAppLayout` puts that region next to its built-in

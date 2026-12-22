@@ -871,7 +871,7 @@ export const DEFAULT_SHELL_SCOPE: ShellScope = Object.freeze({
 	pageMenu: { open: false },
 	account: { signedIn: false, name: 'Login', initial: 'L', href: '/login' },
 	edit: { toggleable: false, active: false, editorAvailable: false, editorActive: false },
-	preferences: { navVariant: DEFAULT_NAV_VARIANT, interfaceMode: 'native', themePreset: 'Thingtime', drawerDirection: 'left' }
+	preferences: { navVariant: DEFAULT_NAV_VARIANT, interfaceMode: 'builder', themePreset: 'Thingtime', drawerDirection: 'left' }
 }) as ShellScope;
 
 /** The classic bell's badge text: '' at 0, the count, "9+" past nine. */

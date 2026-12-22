@@ -15477,6 +15477,12 @@ separate from deterministic discovery/lease tests.
       on the first open, with no spinner.
 - [x] 2026-12-17: At 360 px the classic navbar shows one brand mark (the logo,
       right-most), no 🦄 beside it; the menu's Thingtime section has Home.
+- [ ] 22 December 2026: Halo is the default navbar. A fresh browser profile
+      shows Halo; the page menu's **Navigation** section lists only Halo,
+      Command and Orbit, with no native switch; a profile that had saved native
+      mode now shows its saved Builder style, or Halo when it had none; the Mac
+      desktop app still shows the classic titlebar navbar. This replaces every
+      **Switch to native Thingtime** and Classic step in the older checks below.
 - [x] 2026-12-17: Interface switch and navigation picker. Local isolated
       stack, signed out and signed in, 1280 and 360 px. A first visit draws
       Classic. The menu's Thingtime section ends with **Switch to Builder

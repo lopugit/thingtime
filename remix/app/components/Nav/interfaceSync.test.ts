@@ -18,7 +18,14 @@ test('only this account’s interface configs are read, with a safe style', () =
 	assert.equal(projectInterfaceConfig({ ...config('a', '1'), author: { id: 'someone' } }, owner), null);
 	assert.equal(projectInterfaceConfig({ ...config('a', '1'), crystal: { surface: 'drawer', settings: {} } }, owner), null);
 	assert.equal(projectInterfaceConfig({ ...config('a', '1'), thingtime: ['data'] }, owner), null);
-	assert.deepEqual(normalizeInterfaceStyle({ mode: 'other', builderVariant: 'classic' }), { mode: 'native', builderVariant: 'command' });
+	assert.deepEqual(normalizeInterfaceStyle({ mode: 'other', builderVariant: 'classic' }), { mode: 'builder', builderVariant: 'halo' });
+	assert.deepEqual(normalizeInterfaceStyle(null), { mode: 'builder', builderVariant: 'halo' });
+});
+
+test('a config saved in native mode reads as Builder Thingtime with its Builder style', () => {
+	assert.deepEqual(normalizeInterfaceStyle({ mode: 'native', builderVariant: 'orbit' }), { mode: 'builder', builderVariant: 'orbit' });
+	const saved = projectInterfaceConfig(config('a', '2026-12-01', { mode: 'native', builderVariant: 'orbit' }), owner);
+	assert.deepEqual([saved?.mode, saved?.builderVariant], ['builder', 'orbit']);
 });
 
 test('every device picks the oldest config, so racing devices converge', () => {
@@ -32,7 +39,7 @@ test('the transport lists every page, fences writes and reports conflicts', asyn
 	const replies: Response[] = [
 		Response.json({ ok: true, things: [config('b', '2026-12-02'), { id: 'x', author: { id: owner }, thingtime: ['settings-config'], crystal: { surface: 'drawer' }, updatedAt: '1' }], nextCursor: 'next' }),
 		Response.json({ ok: true, things: [config('a', '2026-12-01')], nextCursor: null }),
-		Response.json({ ok: true, thing: config('a', '2026-12-01', { mode: 'native', builderVariant: 'halo' }) }),
+		Response.json({ ok: true, thing: config('a', '2026-12-01', { mode: 'builder', builderVariant: 'halo' }) }),
 		Response.json({ ok: false, error: 'stale' }, { status: 409 })
 	];
 	const fetcher = (async (url: string, init: RequestInit) => {
@@ -48,9 +55,9 @@ test('the transport lists every page, fences writes and reports conflicts', asyn
 	assert.equal((calls[0].init.headers as Record<string, string>)['X-Thingtime-Expected-Actor'], owner);
 	assert.equal((calls[0].init.headers as Record<string, string>)['X-Thingtime-Expected-Data-Plane'], 'plane-1');
 
-	const updated = await transport.update(found!, { mode: 'native', builderVariant: 'halo' });
-	assert.deepEqual([updated.mode, updated.builderVariant], ['native', 'halo']);
-	assert.deepEqual(JSON.parse(String(calls[2].init.body)), { id: 'a', crystal: { settings: { mode: 'native', builderVariant: 'halo' } }, expectedUpdatedAt: '2026-12-01-u' });
+	const updated = await transport.update(found!, { mode: 'builder', builderVariant: 'halo' });
+	assert.deepEqual([updated.mode, updated.builderVariant], ['builder', 'halo']);
+	assert.deepEqual(JSON.parse(String(calls[2].init.body)), { id: 'a', crystal: { settings: { mode: 'builder', builderVariant: 'halo' } }, expectedUpdatedAt: '2026-12-01-u' });
 
 	await assert.rejects(transport.update(updated, { mode: 'builder', builderVariant: 'orbit' }), InterfaceConfigConflict);
 });

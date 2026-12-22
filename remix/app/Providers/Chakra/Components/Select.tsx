@@ -1,4 +1,5 @@
-import { QUIET_FIELD_SX } from './quiet';
+import { QUIET_SELECT_PICKER_SUPPORTS } from '~/theme/quiet';
+import { QUIET_FIELD_SIZES, QUIET_FIELD_SX } from './quiet';
 
 // The size table owns the select's radius, so the field look is applied without one.
 const { borderRadius: _fieldRadius, ...FIELD } = QUIET_FIELD_SX;
@@ -16,11 +17,10 @@ export const ChakraSelect = {
     },
     icon: { width: '14px', color: 'tt.text' }
   },
+  // Same single field size as Input; `xs` keeps its tighter corner.
   sizes: {
     xs: { field: { borderRadius: 'var(--tt-radius-xs, 6px)' } },
-    sm: { field: { borderRadius: 'var(--tt-radius-sm, 8px)' } },
-    md: { field: { borderRadius: 'var(--tt-radius-sm, 8px)' } },
-    lg: { field: { borderRadius: 'var(--tt-radius-sm, 8px)' } }
+    ...QUIET_FIELD_SIZES
   },
   variants: {
     // Named "outline" because that is Chakra's default variant; it renders the
@@ -28,7 +28,11 @@ export const ChakraSelect = {
     outline: {
       field: {
         ...FIELD,
-        '> option, > optgroup': { bg: 'tt.card', color: 'tt.ink' },
+        // Chakra resets `appearance`, which would opt this select out of the shared open list
+        // (QUIET_SELECT_PICKER_RULES). Opt back in; Chakra draws the chevron, so the generated one is hidden.
+        [QUIET_SELECT_PICKER_SUPPORTS]: { appearance: 'base-select', alignItems: 'center', '&::picker-icon': { display: 'none' } },
+        // The system list takes the option colours from here.
+        '@supports not (appearance: base-select)': { '> option, > optgroup': { bg: 'tt.card', color: 'tt.ink' } },
         paddingInlineStart: '12px',
         paddingInlineEnd: '32px'
       }

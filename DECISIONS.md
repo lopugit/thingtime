@@ -125,7 +125,7 @@ These patterns show up again and again — default to them when unsure:
   wrap their child blocks so the DOM is exactly what the hand-written root
   drew. One registry (`components/Shell/AppLayoutHost.tsx`) maps each region
   key to its component and keeps its gate (popup, password screens, signed-in
-  owner) in code. Native Thingtime always draws the built-in layout; Builder
+  owner) in code. The desktop app always draws the built-in layout; Builder
   Thingtime draws the viewer's own copy (the Thingtime app's `app` page).
   Regions only draw in the root, never inside a page.
 - **A saved app layout is repaired, never replaced, when it lacks a region
@@ -154,6 +154,20 @@ These patterns show up again and again — default to them when unsure:
   the kind, owner, audience and verdict so the flag can still be judged and
   overridden; the excerpt, file name, label and text are withheld, and a
   deleted Thing counts as hidden.
+
+**Halo is the default navbar (2026-12-22)**
+- **Halo is the default, and native Thingtime is no longer offered.** Owner:
+  "I LOVE the halo builder nav, can we make it the default for thingtime
+  please? keep the options in the context menu to change when you want though,
+  and you can remove the "native" option, but keep the code in the repo", and
+  "Have to take into account the electron mac app which puts the nav inline
+  with the top bar". Everyone gets Builder Thingtime with Halo until they
+  choose Command or Orbit in the logo menu or Settings → Appearance. Classic
+  and the native switch are gone from every menu, and a saved native mode is
+  ignored, keeping any saved Builder style. The native code stays in the repo.
+  The desktop app keeps the classic navbar, because it sits inside the window
+  titlebar. This supersedes "native stays the default" and "switch to native"
+  in the decisions of 18 December below.
 
 **Builder Thingtime pages (2026-12-18)**
 - **All of Thingtime becomes customisable as Builder pages, one surface at a

@@ -15,8 +15,8 @@ import {
 
 const SAVE = { ignoreUndoRedo: true, namespace: 'nav' } as const;
 
-// Interface mode and navigation style, persisted at thingtime.settings.interface.mode
-// and thingtime.settings.nav.variant the same way as the Lopu position: out of
+// Navigation style (and the interface mode saved with it), persisted at
+// thingtime.settings.nav.variant and thingtime.settings.interface.mode the same way as the Lopu position: out of
 // the undo timeline, broadcast across tabs, and the navbar they resolve to is
 // mirrored into the synchronous cache that paints the first frame.
 export const useNavVariant = () => {
@@ -38,14 +38,15 @@ export const useNavVariant = () => {
 			const next = normalizeNavVariant(value);
 			const choice = navVariantChoice(next);
 			writeNavVariantCache(next);
-			if (choice.builderVariant) setThingtime?.(NAV_VARIANT_SETTING_PATH, choice.builderVariant, SAVE);
+			setThingtime?.(NAV_VARIANT_SETTING_PATH, choice.builderVariant, SAVE);
 			setThingtime?.(INTERFACE_MODE_SETTING_PATH, choice.mode, SAVE);
-			pushInterfaceStyle({ mode: choice.mode, builderVariant: choice.builderVariant || builderVariant });
+			pushInterfaceStyle(choice);
 		},
-		[setThingtime, builderVariant]
+		[setThingtime]
 	);
 
-	const setMode = React.useCallback((value: InterfaceMode) => setVariant(value === 'builder' ? builderVariant : 'classic'), [setVariant, builderVariant]);
+	// Native mode is no longer drawn: any mode saves builder with the chosen style.
+	const setMode = React.useCallback((_value: InterfaceMode) => setVariant(builderVariant), [setVariant, builderVariant]);
 
 	return { variant, setVariant, mode, setMode, builderVariant, loading };
 };
