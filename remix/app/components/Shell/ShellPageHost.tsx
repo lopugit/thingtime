@@ -9,8 +9,8 @@ import { PageActionSurface } from '../Builder/PageActionSurface';
 import { WebpageBlocksRenderer } from '../Builder/WebpageBlocksRenderer';
 import { useLopu } from '../Lopu/useLopu';
 import { runShellCommand, type ShellCommandHandlers } from './shellCommands';
-import { FEED_PAGE_SLOT_NAMES, LEGACY_ROW_SLOT_NAMES, MESSAGES_PAGE_SLOT_NAMES, NOTIFICATIONS_PAGE_SLOT_NAMES, PROFILE_PAGE_SLOT_NAMES, SEARCH_PAGE_SLOT_NAMES, ShellCommandContext, ShellPageScopeContext, ShellSlotContext, ShellTrustContext, THING_PAGE_SLOT_NAMES, THINGS_PAGE_SLOT_NAMES, type ShellCommandRunner, type ShellPageScope, type ShellSlots } from './shellContext';
-import { FEED_PAGE_KEY, MESSAGES_PAGE_KEY, NOTIFICATIONS_PAGE_KEY, PROFILE_PAGE_KEY, SEARCH_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, defaultFeedPageDocument, defaultMessagesPageDocument, defaultNotificationsPageDocument, defaultProfilePageDocument, defaultSearchPageDocument, defaultSettingsPageDocument, defaultThingPageDocument, defaultThingsPageDocument, feedPageDocumentCacheKey, messagesPageDocumentCacheKey, notificationsPageDocumentCacheKey, searchPageDocumentCacheKey, profilePageDocumentCacheKey, settingsPageDocumentCacheKey, settingsPageKeyFor, thingPageDocumentCacheKey, thingsPageDocumentCacheKey, type ShellNavDocument } from './shellNavDocument';
+import { COMPONENTS_PAGE_SLOT_NAMES, FEED_PAGE_SLOT_NAMES, MESSAGES_PAGE_SLOT_NAMES, NOTIFICATIONS_PAGE_SLOT_NAMES, PROFILE_PAGE_SLOT_NAMES, SEARCH_PAGE_SLOT_NAMES, ShellCommandContext, ShellPageScopeContext, ShellSlotContext, ShellTrustContext, THING_PAGE_SLOT_NAMES, THINGS_PAGE_SLOT_NAMES, type ShellCommandRunner, type ShellPageScope, type ShellSlots } from './shellContext';
+import { COMPONENTS_PAGE_KEY, componentsPageDocumentCacheKey, defaultComponentsPageDocument, FEED_PAGE_KEY, MESSAGES_PAGE_KEY, NOTIFICATIONS_PAGE_KEY, PROFILE_PAGE_KEY, SEARCH_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, defaultFeedPageDocument, defaultMessagesPageDocument, defaultNotificationsPageDocument, defaultProfilePageDocument, defaultSearchPageDocument, defaultSettingsPageDocument, defaultThingPageDocument, defaultThingsPageDocument, feedPageDocumentCacheKey, messagesPageDocumentCacheKey, notificationsPageDocumentCacheKey, searchPageDocumentCacheKey, profilePageDocumentCacheKey, settingsPageDocumentCacheKey, settingsPageKeyFor, thingPageDocumentCacheKey, thingsPageDocumentCacheKey, type ShellNavDocument } from './shellNavDocument';
 import { rememberShellPage } from './shellPageMemory';
 import { useShellDocument } from './useShellDocument';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
@@ -20,8 +20,8 @@ import { SETTINGS_TABS, type SettingsTab } from '../Settings/settingsTabs';
 // A Builder page drawn in place of a native page's layout (the Thing page in
 // routes/thing.tsx, the profile in Profile/ProfilePage.tsx, the Things library
 // in Things/ThingsPage.tsx, the feed in Feed/Feed.tsx, Messages in
-// Messenger/MessengerPage.tsx, the Lopu page's chat mode in Lopu/LopuPage.tsx,
-// each settings category in
+// Messenger/MessengerPage.tsx, the Components library in
+// ComponentsLibrary/ComponentsBrowsePage.tsx, each settings category in
 // Settings/SettingsContent.tsx): the code-defined
 // Component, or the viewer's own saved page for that key. The native page
 // keeps loading, caching and permissions, and loads this host lazily in
@@ -55,7 +55,7 @@ const SETTINGS_PAGES = Object.fromEntries(
 ) as Record<`settings-${SettingsTab}`, PageRow>;
 
 // Each page: its host class, saved page key, cache key, built-in page and slots.
-const PAGES: Record<'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'notifications' | 'search' | 'lopu' | `settings-${SettingsTab}`, PageRow> = {
+const PAGES: Record<'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'notifications' | 'search' | 'components' | `settings-${SettingsTab}`, PageRow> = {
 	thing: { className: 'ttShellThingPage', pageKey: THING_PAGE_KEY, cacheKeyFor: thingPageDocumentCacheKey, fallback: defaultThingPageDocument, slotNames: THING_PAGE_SLOT_NAMES },
 	profile: { className: 'ttShellProfilePage', pageKey: PROFILE_PAGE_KEY, cacheKeyFor: profilePageDocumentCacheKey, fallback: defaultProfilePageDocument, slotNames: PROFILE_PAGE_SLOT_NAMES },
 	things: { className: 'ttShellThingsPage', pageKey: THINGS_PAGE_KEY, cacheKeyFor: thingsPageDocumentCacheKey, fallback: defaultThingsPageDocument, slotNames: THINGS_PAGE_SLOT_NAMES },
@@ -63,7 +63,7 @@ const PAGES: Record<'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'noti
 	messages: { className: 'ttShellMessagesPage', pageKey: MESSAGES_PAGE_KEY, cacheKeyFor: messagesPageDocumentCacheKey, fallback: defaultMessagesPageDocument, slotNames: [...MESSAGES_PAGE_SLOT_NAMES, ...LEGACY_ROW_SLOT_NAMES] },
 	notifications: { className: 'ttShellNotificationsPage', pageKey: NOTIFICATIONS_PAGE_KEY, cacheKeyFor: notificationsPageDocumentCacheKey, fallback: defaultNotificationsPageDocument, slotNames: [...NOTIFICATIONS_PAGE_SLOT_NAMES, ...LEGACY_ROW_SLOT_NAMES] },
 	search: { className: 'ttShellSearchPage', pageKey: SEARCH_PAGE_KEY, cacheKeyFor: searchPageDocumentCacheKey, fallback: defaultSearchPageDocument, slotNames: SEARCH_PAGE_SLOT_NAMES },
-	lopu: { className: 'ttShellLopuPage', pageKey: LOPU_PAGE_KEY, cacheKeyFor: lopuPageDocumentCacheKey, fallback: defaultLopuPageDocument, slotNames: LOPU_PAGE_SLOT_NAMES },
+	components: { className: 'ttShellComponentsPage', pageKey: COMPONENTS_PAGE_KEY, cacheKeyFor: componentsPageDocumentCacheKey, fallback: defaultComponentsPageDocument, slotNames: COMPONENTS_PAGE_SLOT_NAMES },
 	...SETTINGS_PAGES
 };
 

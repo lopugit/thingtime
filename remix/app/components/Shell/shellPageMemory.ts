@@ -1,7 +1,7 @@
 import React from 'react';
 
 import type { ShellPageScope } from './shellContext';
-import { DEFAULT_SHELL_FEED, DEFAULT_SHELL_LOPU_PAGE, DEFAULT_SHELL_MESSAGES, DEFAULT_SHELL_NOTIFICATIONS_PAGE, DEFAULT_SHELL_SEARCH_PAGE, DEFAULT_SHELL_PROFILE, DEFAULT_SHELL_SETTINGS, DEFAULT_SHELL_THING, DEFAULT_SHELL_THINGS, EXAMPLE_SHELL_FEED, EXAMPLE_SHELL_LOPU_PAGE, EXAMPLE_SHELL_MESSAGES, EXAMPLE_SHELL_NOTIFICATIONS_PAGE, EXAMPLE_SHELL_SEARCH_PAGE, EXAMPLE_SHELL_PROFILE, EXAMPLE_SHELL_SETTINGS, EXAMPLE_SHELL_THING, EXAMPLE_SHELL_THINGS, type ShellScope } from './shellScope';
+import { DEFAULT_SHELL_FEED, DEFAULT_SHELL_MESSAGES, DEFAULT_SHELL_NOTIFICATIONS_PAGE, DEFAULT_SHELL_SEARCH_PAGE, DEFAULT_SHELL_COMPONENTS_PAGE, DEFAULT_SHELL_PROFILE, DEFAULT_SHELL_SETTINGS, DEFAULT_SHELL_THING, DEFAULT_SHELL_THINGS, EXAMPLE_SHELL_FEED, EXAMPLE_SHELL_MESSAGES, EXAMPLE_SHELL_NOTIFICATIONS_PAGE, EXAMPLE_SHELL_SEARCH_PAGE, EXAMPLE_SHELL_COMPONENTS_PAGE, EXAMPLE_SHELL_PROFILE, EXAMPLE_SHELL_SETTINGS, EXAMPLE_SHELL_THING, EXAMPLE_SHELL_THINGS, type ShellScope } from './shellScope';
 
 // The Builder canvas draws a Thing page, profile, Things page, feed, settings or Messages template with
 // example data, so every section is there to select. "Show my data" swaps in
@@ -35,7 +35,7 @@ export const rememberShellPage = (viewerId: string, scope: ShellPageScope): void
 	if (scope.messages) next.messages = scope.messages;
 	if (scope.notificationsPage) next.notificationsPage = scope.notificationsPage;
 	if (scope.searchPage) next.searchPage = scope.searchPage;
-	if (scope.lopuPage) next.lopuPage = scope.lopuPage;
+	if (scope.componentsPage) next.componentsPage = scope.componentsPage;
 	if (scope.settings) next.settings = scope.settings;
 	// The pages rebuild their scope on every render; publish only real changes.
 	if (memory.viewerId === viewerId && JSON.stringify(next) === JSON.stringify(pages)) return;
@@ -71,7 +71,7 @@ export const useCanvasShellScope = (shell: ShellScope, editing: boolean, viewerI
 			messages: shell.messages === DEFAULT_SHELL_MESSAGES ? mine.messages || EXAMPLE_SHELL_MESSAGES : shell.messages,
 			notificationsPage: shell.notificationsPage === DEFAULT_SHELL_NOTIFICATIONS_PAGE ? mine.notificationsPage || EXAMPLE_SHELL_NOTIFICATIONS_PAGE : shell.notificationsPage,
 			searchPage: shell.searchPage === DEFAULT_SHELL_SEARCH_PAGE ? mine.searchPage || EXAMPLE_SHELL_SEARCH_PAGE : shell.searchPage,
-			lopuPage: shell.lopuPage === DEFAULT_SHELL_LOPU_PAGE ? mine.lopuPage || EXAMPLE_SHELL_LOPU_PAGE : shell.lopuPage,
+			componentsPage: shell.componentsPage === DEFAULT_SHELL_COMPONENTS_PAGE ? mine.componentsPage || EXAMPLE_SHELL_COMPONENTS_PAGE : shell.componentsPage,
 			settings: shell.settings === DEFAULT_SHELL_SETTINGS ? mine.settings || EXAMPLE_SHELL_SETTINGS : shell.settings
 		};
 	}, [shell, editing, remembered]);

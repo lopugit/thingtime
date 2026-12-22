@@ -899,36 +899,47 @@ and the appearance settings.
     their inputs, the pressed and busy states, hover and press, the query
     icon, slots and the card keys, example data, block expansion and the
     render policy.
-- **Builder Lopu page.** In Builder Thingtime (not the desktop app) `/lopu`
-  and `/lopu/:chatId` draw `schemas/thingtimeApp/lopuPageComponent.ts`
-  (classes `ttlp-`) around the native conversations list and chat.
-  `Lopu/LopuPage.tsx` is the seam: it builds the conversations list, the chat
-  surface and the phone's conversations sheet once, draws the native layout in
-  native mode and in voice mode (`/lopu/voice` stays native), and in Builder
-  chat mode loads `ShellPageHost` (`page="lopu"`) lazily with the native
-  layout as the Suspense fallback. The sheet is a dialog outside the page.
-  - **Data.** `shell.lopuPage.*` (`ShellLopuPageScope`; `shell.lopu` is the
-    navbar's Lopu button): `signedIn`, `status` (the model/verification
-    line), `chatHref`, `voiceHref`, `sidebarOpen` and `has.<part>`. The phone
-    layout follows `shell.mobile`, the native page's breakpoint. The editor
-    shows `EXAMPLE_SHELL_LOPU_PAGE`.
-  - **Commands.** `lopu.mode {mode}` (Chat and Voice, links with their
-    hrefs), `lopu.sidebar` (show or hide the conversations column),
-    `lopu.conversations` (the phone's conversations sheet), `lopu.login` and
-    `lopu.register`. `lopu.toggle` stays the navbar's button.
-  - **Slots.** `lopu-conversations` (desktop, while the column is open) and
-    `lopu-chat` (thread, composer, model and attachment pickers, streaming).
-    The eyebrow, title, status, the 🦄 avatar (ring and disc), Chat | Voice,
-    the toggles, the phone header, the column frames and the signed-out
-    welcome (each of its five lines, Sign in, Create an account) are editable
+- **Builder Components page.** In Builder Thingtime (not the desktop app)
+  `/components` draws `schemas/thingtimeApp/componentsPageComponent.ts`
+  (classes `ttco-`) around the native query box and cards.
+  `ComponentsLibrary/ComponentsBrowsePage.tsx` is the seam: it builds the
+  query box, the catalog importer, the scroll sentinel and each card once,
+  draws the native layout in native mode, and in Builder mode loads
+  `ShellPageHost` (`page="components"`, page key `thingtime-components`)
+  lazily with the native layout as the Suspense fallback. Only `/components`
+  is rebuilt; `/components/:key` and its docs stay native.
+  - **Data.** `shell.componentsPage.*` (`ShellComponentsPageScope`): `busy`
+    (first page loading), `moreBusy`, `signedIn`, `view` (`grid`, `feed`,
+    `columns`, `name`), `sort` (`newest`, `popular`, `oldest`), `scope`
+    (`all`, `mine`, `library`), `lib` (one flag per library filter), `count`
+    (the count line), `cards` (family keys), `empty` (`visible` plus one flag
+    per message), `more` (`visible`) and `has.<part>`. The editor shows
+    `EXAMPLE_SHELL_COMPONENTS_PAGE`.
+  - **Commands.** `components.submit`, `components.schemas` (the 💎 Schemas
+    button), `components.lib {lib}`, `components.view {view}`,
+    `components.sort {sort}`, `components.scope {scope}` (needs an account)
+    and `components.more` (Load more). Each handler checks its input against
+    the native option lists.
+  - **Slots.** `components-importer` (administrators only),
+    `components-query` (wrapped in its own form, so Enter still searches),
+    `components-sentinel` (infinite scroll; the native page keeps the
+    sentinel element in state so the observer follows it into the Builder
+    page) and `components-card`, repeated by a keyed `ttEach` (one native
+    `ComponentCard` each, with its live preview, args, schema, reactions,
+    library and version saving). The header, the Schemas button, the search
+    field and Search button, each library, view, sort and show pill, the count
+    line, the card list, the three empty messages and Load more are editable
     blocks.
-  - **Keyboard.** The native page passes the visual viewport to the phone
-    layout as `--tt-lopu-page-height` and `--tt-lopu-page-bottom`, so the
-    composer stays above an open keyboard; the template falls back to `100dvh`.
-  - **Parity.** `lopuPageComponent.test.ts` checks the rules, commands and
-    their inputs, Chat's `aria-current`, the toggle's label and pressed
-    state, slots, example data, editable text, block expansion and the render
-    policy.
+  - **Card list.** One block for every view: `data-user-view` on the column
+    and the list picks the layout (grid `repeat(auto-fill, minmax(340px,
+    1fr))`, feed column, or 1/2/3 newspaper columns at Chakra's md and xl), so
+    the feed's narrower column and every layout are restyled in one place.
+    In columns each card's slot is a block with `break-inside: avoid`.
+  - **Parity.** `componentsPageComponent.test.ts` checks the rules, commands
+    and their inputs, the library labels against `COMPONENT_LIBRARY_LABELS`,
+    the pressed and busy states, pill hover and press, the view layouts,
+    slots and the card key,
+    example data, block expansion, the query icon and the render policy.
 - **Reordering a templated list (`ttReorder`).** Template schema 1.11.0. On an
   element that holds one keyed `ttEach`, `ttReorder: { action, inputs?, handle? }`
   lets a visitor hold and drag a row; the drop runs `action` once with `ids`,
