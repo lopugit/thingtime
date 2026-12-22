@@ -498,3 +498,6 @@ These patterns show up again and again — default to them when unsure:
   which no app-data grant covers. An app "feed" is a namespace search.
 
 _Add new entries as decisions are made. Keep the "why" — that's the valuable part._
+
+**API easter eggs**
+- **The teapot route stays unlisted.** `/api/v1/teapot` (RFC 2324, always 418) and its `-docs` twin are registered and self-describing, but deliberately omitted from the `/docs/api` listing so curious explorers discover them. The special case in the dispatcher preserves the convention without advertising the egg. (claude-todo/10)
