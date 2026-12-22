@@ -98,18 +98,5 @@ if (unsigned) {
   for (const target of [path.join(staging, 'Contents/PlugIns/ThingtimePasswordProvider.appex'), staging]) run('/usr/bin/codesign', ['--force', '--sign', '-', '--timestamp=none', target]);
 }
 run('/usr/bin/codesign', ['--verify', '--deep', '--strict', staging]);
-await verifyPasswordProvider(staging, { unsigned, teamIdentifier: unsigned ? undefined : team, signingIdentity: unsigned ? undefined : identity, isolatedIdentity });
+await verifyPasswordProvider(staging, { unsigned, teamIdentifier: unsigned ? undefined : team, signingIdentity: unsigned ? undefined : identity });
 console.log('Thingtime credential provider built and verified.');
-
-if (buildFixture) {
-  if (hostProfile || providerProfile) throw Error('The isolated fixture requires automatic private provisioning.');
-  run('xcodebuild', ['-project', 'ThingtimePasswords.xcodeproj', '-scheme', 'ThingtimePasswordFixture', '-configuration', 'Release',
-    '-derivedDataPath', path.join(buildDir, 'release'), ...settings, 'THINGTIME_PASSWORD_FIXTURE_CONDITION=THINGTIME_PASSWORD_DEVELOPMENT_FIXTURE', 'build']);
-  const builtFixture = path.join(buildDir, 'release/Build/Products/Release/Thingtime Password Fixture.app');
-  await verifyIsolatedPasswordFixture(builtFixture, isolatedIdentity, identity);
-  const stagedFixture = path.join(path.dirname(staging), 'Thingtime Password Fixture.app');
-  await rm(stagedFixture, { recursive: true, force: true });
-  run('/usr/bin/ditto', [builtFixture, stagedFixture]);
-  await verifyIsolatedPasswordFixture(stagedFixture, isolatedIdentity, identity);
-  console.log('Separate isolated credential-store fixture built and verified.');
-}

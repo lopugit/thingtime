@@ -107,6 +107,8 @@ targets:
         com.apple.developer.associated-domains:
           - webcredentials:thingtime.com
     dependencies:
+      - package: ThingtimePasswordCore
+      - target: ThingtimePasswordProvider
       - package: AppleFileSync
       - target: ThingtimeWatch
         embed: true

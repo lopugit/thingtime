@@ -33,11 +33,7 @@ export function assertPasswordProviderIconCatalog(renditions) {
   }
 }
 
-export async function verifyPasswordProvider(app, { unsigned = false, teamIdentifier, signingIdentity, isolatedIdentity } = {}) {
-  if (isolatedIdentity) {
-    isolatedIdentity = validateIsolatedPasswordIdentity(isolatedIdentity);
-    if (!signingIdentity) throw Error('Select the exact isolated helper signing identity.');
-  }
+export async function verifyPasswordProvider(app, { unsigned = false, teamIdentifier, signingIdentity } = {}) {
   const bundles = [
     [app, isolatedIdentity?.hostIdentifier || 'com.thingtime.passwords'],
     [path.join(app, 'Contents/PlugIns/ThingtimePasswordProvider.appex'), isolatedIdentity?.providerIdentifier || 'com.thingtime.passwords.provider']

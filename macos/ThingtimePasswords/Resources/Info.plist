@@ -37,12 +37,6 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
-	<key>CFBundleURLTypes</key>
-	<array><dict>
-		<key>CFBundleTypeRole</key><string>Editor</string>
-		<key>CFBundleURLName</key><string>$(THINGTIME_PASSWORD_HOST_BUNDLE_ID).authenticator</string>
-		<key>CFBundleURLSchemes</key><array><string>$(THINGTIME_PASSWORD_URL_SCHEME)</string></array>
-	</dict></array>
 	<key>LSUIElement</key>
 	<true/>
 	<key>ThingtimePasswordKeychainGroup</key>

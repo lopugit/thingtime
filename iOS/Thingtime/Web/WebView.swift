@@ -68,20 +68,10 @@ struct WebView: UIViewRepresentable {
         // A destination switch always drops the previous origin's widget content
         // and detaches its queued uploads, even when a widget tap is delivered in
         // the same update. Widget navigation alone stays within the same origin.
-        if rootChanged {
-            context.coordinator.pendingNativeScanOrigin = nil
-            NativeDeferredUpload.shared.disarm()
-            MobileDeviceBackgroundPresence.shared.destinationChanged()
-            context.coordinator.mobileLocation.invalidate()
-            MobileDeviceAlerts.shared.stop()
-            WidgetStore.clear(); context.coordinator.resetChatActivity()
-            context.coordinator.configureShareComposer(configuration: webView.configuration, origin: url)
-            context.coordinator.shareComposer?.webView = webView
-        }
+        if rootChanged { WidgetStore.clear(); context.coordinator.resetChatActivity(); context.coordinator.passwordBridge.clear() }
         context.coordinator.mobileDevice.suspend()
         context.coordinator.mobileFolders.suspend()
         context.coordinator.fileExports.suspend()
-        context.coordinator.fileReplicas.suspend()
         context.coordinator.cancelVoice()
         if rootChanged { context.coordinator.suspendRecordingUploads() }
         context.coordinator.loadedRootURL = url
