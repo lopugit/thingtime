@@ -10179,8 +10179,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.76.0: Webpage element blocks keep value (text runs), part and wrap
     // (expanded ttUse/ttSlot/ttLet) and the tt-effect / tt-dialog tags.
     // 1.77.0: Webpage native blocks keep an optional children list of blocks (frames, as in the app layout).
-    featureVersion: '1.77.0',
-    contractVersion: '1.77.0',
+    featureVersion: '1.78.0',
+    contractVersion: '1.78.0',
 
 
     group: 'things',
@@ -10190,7 +10190,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     endpoint: '/api/v1/things',
     summary: 'One endpoint for every thing: create, read, update/upsert, and delete posts, comments, reactions, and shares. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries. Optional gallery and per-attachment styling is saved in mediaLayout.',
     detail:
-      'Version 1.77.0 keeps an optional children list on Webpage native blocks, validated like any other block list: a frame native, such as the Thingtime app layout\'s page frame, wraps its child blocks. ' +
+      'Version 1.78.0 synchronizes eligible owner attachments across posts. Version 1.77.0 keeps an optional children list on Webpage native blocks, validated like any other block list: a frame native, such as the Thingtime app layout\'s page frame, wraps its child blocks. ' +
       "Version 1.75.0 accepts an optional post crystal.width. 'full' lets the post span the page's content area in feeds, profiles, subspaces and its own page, so an attached interactive Thing or wide media gets the whole window; absent, null or 'column' keeps the reading column and is not stored. Post projections return width as 'full' or null. Any other value is refused with 400. Comments ignore it. " +
       'Version 1.70.0 accepts settings-config Things: a named, private set of preferences for one surface (crystal name, surface, optional schemaVersion and JSON settings). Devices that follow the same configuration ID write with expectedUpdatedAt and converge on it; ordinary ownership, ACL and storage checks apply. ' +
       'Version 1.69.1 accepts empty or cleared Webpage text/HTML blocks and preserves complete text without truncation. Access checks and render sanitization remain enforced. ' +
@@ -12417,13 +12417,13 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.35.0: optional post crystal.width ('full' or null), as api.things 1.75.0.
     // 1.36.0: expanded template blocks (value, part, wrap, tt-effect, tt-dialog), as api.things 1.76.0.
     // 1.37.0: Webpage native blocks keep an optional children list, as api.things 1.77.0.
-    featureVersion: '1.37.0',
-    contractVersion: '1.37.0',
+    featureVersion: '1.38.0',
+    contractVersion: '1.38.0',
 
     group: 'things',
     title: 'Update thing',
     endpoint: '/api/v1/things/update',
-    summary: 'Updates one of the current user things — crystal payload, acl audience, or tags. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries. Optional gallery and per-attachment styling is saved in mediaLayout.',
+    summary: 'Version 1.38.0 recomputes eligible attached Thing audiences across posts. Updates one of the current user things — crystal payload, acl audience, or tags. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries. Optional gallery and per-attachment styling is saved in mediaLayout.',
     notes: [BUILDER_FAST_PAGES_NOTE, BUILDER_PITFALLS_NOTE, 'Version 1.36.0 accepts the same expanded template blocks (value, part, wrap, tt-effect, tt-dialog) as api.things 1.76.0.', "Version 1.35.0 accepts a post crystal patch { width: 'full' } to let the post span the page, and { width: null } to return it to the reading column, as api.things 1.75.0.", 'Version 1.34.0 accepts the same child templates, expressions, tt-effect and tt-style additions as api.things 1.74.0.', BUILDER_PARITY_NOTE, 'Version 1.33.0 accepts the same component-block props and ttEach before/after nodes as api.things 1.73.0.', BUILDER_LISTS_NOTE, 'Version 1.30.1 accepts empty or cleared text/HTML blocks and preserves complete text without truncation. Optional null values retain their existing empty/default semantics; access checks and render sanitization remain enforced.', 'Version 1.30 accepts the same editable tt-pdf / tt-pdf-page element blocks under ordinary CAS, media dependency and ACL validation.', 'Version 1.29.0 validates and preserves saved Component/Webpage source retainOnInputChange for existing non-ID input names.', 'Version 1.28.0 validates and preserves v5 folder-backup uploadPolicy without implying CPU, scan or download support.', 'Version 1.21.0 validates and preserves optional v4 Photos upload pacing, hourly budget and notification cadence on private File Sync configurations.', 'Version 1.20.0 removes the application JSON body-size ceiling for authenticated shared-content writes after authorization and rate admission.', "Version1.19 accepts the same new authored intrinsic boundaries and expanded typed input descriptors through normal CAS/ACL validation. Rich-text latest-save capture and menu actions use existing authorized Action execution.", 'Saved tt-mapbox element children form an editable marker template, including ordinary saved Component references resolved through the canonical ACL-checked composition. Each marker receives point and item data scopes. data-tt-reveal on an authored element reveals its own container when the bound value changes.'],
 
     detail:
