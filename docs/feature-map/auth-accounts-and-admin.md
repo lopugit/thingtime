@@ -836,6 +836,39 @@ When adding a new poller, register it through `activityInterval` or
 switch to the catalogue and check it before starting native or server loops.
 Tests: `npm --prefix remix run test:automation`.
 
+## User badges
+
+Admins give saved badge Things to users; recipients choose which ones show.
+
+| Concern | Path |
+| --- | --- |
+| Assign, unassign, visibility, batched list | `app/api/utils/badges/userBadges.ts` |
+| Route (`api.user-badges` 1.0.0) | `app/routes/api/v1/users/badges/_badges.tsx` |
+| Audience-checked batch reads by id | `readReferencedThings` in `app/api/utils/things/things.ts` |
+| Render Component parsing | `app/components/Thingtime/renderComponentDeclaration.ts` |
+| Badge slot beside a name (`UserBadges`, `NameWithBadges`) | `app/components/Badges/UserBadges.tsx` |
+| Batched, cached client reads (`useUserBadges`) | `app/components/Badges/userBadgesStore.ts`, `userBadgesCore.ts` |
+| "Show user badges" preference, "Your badges", admin modal | `app/components/Badges/userBadgePreferences.ts`, `OwnBadges.tsx`, `AdminUserBadges.tsx` |
+| Display-only drawing of a resolved Component | `app/components/Thingtime/RenderComponentDisplay.tsx` |
+| Slot mounts | `app/components/Feed/PostCard.tsx` (header, shared original, comment), `app/components/Profile/ProfilePage.tsx` (native header, Builder slot `profile-badges`) |
+
+Badge designs are saved Things (a Thing with a render Component, or a
+Component). Source holds no badge design, name or preset list. To show badges
+on a new surface, mount `<UserBadges userId />` after the name; do not add a
+badge field to an author projection.
+
+Assignments are protected, home-pinned `user-badge` rows (FUNDAMENTALS §3): root
+`targetId` is the recipient and `uniqueKeys` dedupes (user, badge). They grant
+nothing. `readReferencedThings` runs `canViewInherited` for the current viewer
+without link capability, so a row naming an unlisted Thing does not disclose
+it; use it, not `getThings` or `findViewableThing`, whenever a record merely
+names another Thing. GET accepts a session or anonymous caller. `assign` and
+`unassign` need `requireAdmin`; `visibility` needs the session user to be the
+row's `targetId`, admins included. No token scope can grant these writes, so
+the permissions table has no row for them. Run `test:user-badges`,
+`test:api-capabilities` and `scripts/verify-user-badges.mjs`, then the "User
+badges" checklist in `TESTING.md`.
+
 ## Agent token requests
 
 An agent that can only open links asks a user for a personal access token at

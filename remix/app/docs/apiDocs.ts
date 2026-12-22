@@ -13034,6 +13034,77 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
+    id: 'user-badges', featureVersion: '1.0.0', contractVersion: '1.0.0',
+    group: 'social',
+    title: 'User badges',
+    endpoint: '/api/v1/users/badges',
+    summary: 'Read the badges shown beside people\u2019s names; admins assign them, recipients show or hide their own.',
+    detail:
+      'A badge is any Thing the caller can read that declares a render Component (crystal.renderComponent, saved ' +
+      'reference or embedded definition), or a Component Thing itself. Designs are saved Things, never part of the ' +
+      'platform source. GET takes any number of user ids and answers each valid one with its assignments in the order ' +
+      'they were given, plus one deduplicated badges map holding the display data (thing) and resolved Component ' +
+      '(render, args, savedArgs, name) needed to draw them. A Component Thing used directly has an empty thing, so it ' +
+      'draws with its own defaults. Every read checks the badge Thing and its Component for the current viewer: a ' +
+      'missing, private, unlisted or invalid one is omitted, because an assignment never grants access. Hidden badges ' +
+      'are omitted unless includeHidden=1 is sent by their recipient or an admin. POST { action: "assign" } and ' +
+      '{ action: "unassign" } are admin-only; POST { action: "visibility" } belongs to the recipient alone. Each ' +
+      'assignment is one protected user-badge Thing that the generic Things API refuses.',
+    auth: {
+      mode: 'optional',
+      description: 'GET works logged out. POST requires a signed-in session: an admin to assign or unassign, the recipient to show or hide. Scoped tokens read the logged-out view and cannot POST.'
+    },
+    methods: ['GET', 'POST'],
+    steps: [
+      'GET ?userIds=<id>,<id> for the badges of several people in one request; malformed ids are ignored.',
+      'Look up each users[userId][n].badgeId in badges and draw badges[badgeId].component with badges[badgeId].thing.',
+      'Add includeHidden=1 on your own id to manage badges you have hidden (hidden: true marks them).',
+      'POST { action: "assign", userId | username, badgeId } as an admin. Repeats return the same assignment with created: false; warnings says when other people cannot see the badge.',
+      'POST { action: "unassign", userId | username, badgeId } or { action: "unassign", id } as an admin.',
+      'POST { action: "visibility", id, hidden: true | false } as the recipient.',
+      'Handle 400 invalid input or a Thing that cannot be drawn, 401 signed out, 403 not allowed, 404 unknown user, Thing or assignment, 429 rate-limited.'
+    ],
+    requestExamples: [
+      { name: 'Read badges', description: 'Badges for two people.', method: 'GET', query: { userIds: '664f1c2a9d3e5b0012345678,664f1c2a9d3e5b0087654321' } },
+      { name: 'Assign a badge', description: 'Give one saved Thing to one person (admin).', method: 'POST', body: { action: 'assign', username: 'ada-lovelace', badgeId: 'c0ffee12-dddd-4ddd-8ddd-000000000004' } },
+      { name: 'Hide my badge', description: 'Stop showing one of your own badges.', method: 'POST', body: { action: 'visibility', id: 'c0ffee12-eeee-4eee-8eee-000000000005', hidden: true } }
+    ],
+    responseExamples: [
+      {
+        status: 200,
+        description: 'Badges for the requested people; an empty list means none.',
+        body: {
+          ok: true,
+          users: {
+            '664f1c2a9d3e5b0012345678': [{ id: 'c0ffee12-eeee-4eee-8eee-000000000005', badgeId: 'c0ffee12-dddd-4ddd-8ddd-000000000004' }],
+            '664f1c2a9d3e5b0087654321': []
+          },
+          badges: {
+            'c0ffee12-dddd-4ddd-8ddd-000000000004': {
+              id: 'c0ffee12-dddd-4ddd-8ddd-000000000004',
+              name: 'Example',
+              description: 'An example badge',
+              thing: { name: 'Example', description: 'An example badge', label: 'Ex' },
+              component: { name: 'Example drawing', args: [{ name: 'label', type: 'text' }], render: { tag: 'span', children: ['{label}'] } }
+            }
+          }
+        }
+      },
+      {
+        status: 200,
+        description: 'Assigned (admin).',
+        body: {
+          ok: true,
+          assignment: { id: 'c0ffee12-eeee-4eee-8eee-000000000005', userId: '664f1c2a9d3e5b0012345678', badgeId: 'c0ffee12-dddd-4ddd-8ddd-000000000004', hidden: false },
+          created: true,
+          warnings: []
+        }
+      },
+      { status: 200, description: 'Unassigned (admin).', body: { ok: true, removed: true } },
+      { status: 403, description: 'Someone else\u2019s badge.', body: { ok: false, error: 'Only the person who has this badge can show or hide it' } }
+    ]
+  }),
+  endpoint({
     id: 'users-follow', featureVersion: '1.1.0', contractVersion: '1.1.0',
     group: 'social',
     title: 'Read or change a follow',
