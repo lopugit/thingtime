@@ -3,6 +3,7 @@ import { avatarIdentityStories } from './AvatarIdentityStories';
 import { brandMarkStories } from './BrandMarkStories';
 import { iconStories } from './IconStories';
 import { rainbowMotionStories } from './RainbowMotionStories';
+import { userBadgesStories } from './UserBadgesStories';
 
 // Identity group: how Thingtime looks like ITSELF — the dual icon language,
 // the rainbow avatar circles, the rainbow/motion system, and the brand marks.
@@ -496,6 +497,64 @@ export const identityEntries: DesignSystemEntry[] = [
 			'Done — the title-prefix convention ships in root-data.server.ts + root.tsx, mirrored by statusEnvironment.ts for /status.',
 			'Done — /branding offers SVG + PNG export with per-side padding and optional baked background from the same builder (brandingExport.ts).',
 			'Next — favicon generation from LOGO_ICON_MATRIX via buildLogoSvg(pixelWidth) so the tab icon is derived, not a checked-in bitmap.'
+		]
+	},
+	{
+		slug: 'user-badges',
+		title: 'User badges',
+		status: 'Adopted',
+		summary: 'Small badges beside a person’s name. A badge is a saved Thing drawn by its saved Component, so its look is edited in Thingtime and never in source.',
+		notes: 'Admins assign badges from the Badges control on a profile. The person who has a badge can hide it in Settings → Profile, and every viewer can turn badges off in Settings → Appearance.',
+		anatomy: [
+			'Name: shortens first when space runs out.',
+			'Badge row: directly after the name, outside its link and before any subspace flair.',
+			'Badge: the Component’s own drawing, for display only. It sets nothing but a font size, so a badge sized in em follows the name.'
+		],
+		stories: userBadgesStories,
+		propTables: [
+			{
+				title: '<UserBadges/>',
+				source: 'remix/app/components/Badges/UserBadges.tsx',
+				rows: [
+					{ name: 'userId', type: 'string | null | undefined', description: 'Whose badges to show. Without an id nothing is drawn or requested.' },
+					{ name: 'size', type: "'sm' | 'xs'", defaultValue: "'sm'", description: 'Font size of the slot: 12px or 10px.' }
+				]
+			},
+			{
+				title: '<NameWithBadges/>',
+				source: 'remix/app/components/Badges/UserBadges.tsx',
+				rows: [
+					{ name: 'userId / size', type: 'as above', description: 'Passed to UserBadges.' },
+					{ name: 'children', type: 'ReactNode', description: 'The name, with its link if it has one.' }
+				]
+			}
+		],
+		guidelines: {
+			intro: 'Put the slot after a person’s name and let the badge’s own Component decide everything else.',
+			dos: [
+				'Use NameWithBadges wherever a Thingtime user’s name heads a post, comment or profile.',
+				'Size badge Components in em so they fit both sizes.',
+				'Handle reduced motion inside the badge’s own styles.'
+			],
+			donts: [
+				'Don’t define a badge’s name, colour or design in source.',
+				'Don’t place the slot inside the name’s link or give a badge a click action.',
+				'Don’t use container: true on a badge’s tt-style root: size containment collapses it to no width inline.'
+			]
+		},
+		accessibility: [
+			'Each badge is one image to a screen reader, labelled with the badge’s name.',
+			'The name and description also show as a tooltip.',
+			'Badges are not focusable, so they add no tab stops to a feed.'
+		],
+		keyboard: [{ keys: '—', action: 'Badges are for display only and add no keyboard surface.' }],
+		tokens: [
+			{ token: '--tt-surface-alt', usedFor: 'The sample badge in these stories', preview: 'color' },
+			{ token: '--tt-ink', usedFor: 'Names and the sample badge’s label', preview: 'color' }
+		],
+		adoption: [
+			'Done: post headers, shared originals, comment rows, and native and Builder profile pages.',
+			'Done: Settings → Profile → Your badges, and the admin Badges control on profiles.'
 		]
 	}
 ];

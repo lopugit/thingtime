@@ -1046,3 +1046,8 @@ test('run grants and scopes are registered on both manifests and older clients s
   assert.equal(operation?.feature, 'api.actions-run-scope');
   assert.deepEqual(operation?.methods, ['GET', 'POST']);
 });
+
+test('both manifests advertise user badges', () => {
+  assert.equal(createApiCapabilitiesManifest().features['api.user-badges'], '1.0.0');
+  assert.equal(thingtimeCapabilityManifest('https://badges.test').features['api.user-badges']?.version, '1.0.0');
+});

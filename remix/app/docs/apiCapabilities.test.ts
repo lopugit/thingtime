@@ -1457,3 +1457,17 @@ test('device deletion negotiates the additive disconnect contract on both manife
   const client = readFileSync(new URL('../hooks/useApi.tsx', import.meta.url), 'utf8');
   assert.match(client, /requireThingtimeCapability\('api\.devices-disconnect', '1\.1\.0'/);
 });
+
+test('user badges publish one contract for reads, assignment and visibility', () => {
+  const feature = 'api.user-badges';
+  const source = createApiCapabilitiesManifest(Object.keys(routeModules));
+  const runtime = thingtimeCapabilityManifest('https://badges.test');
+  assert.ok(Object.keys(routeModules).includes('v1/users/badges'), 'registered in the Nitro import map');
+  assert.equal(source.features[feature], '1.0.0');
+  assert.equal(runtime.features[feature].version, '1.0.0');
+  assert.equal(capabilitySatisfies(runtime.features[feature].version, '1.0.0'), true);
+  for (const old of [undefined, '0.9.0', '2.0.0']) assert.equal(capabilitySatisfies(old, '1.0.0'), false);
+  const operation = runtime.operations.find((row: { feature: string }) => row.feature === feature);
+  assert.equal(operation?.path, '/api/v1/users/badges');
+  assert.deepEqual([...operation!.methods].sort(), ['GET', 'POST']);
+});
