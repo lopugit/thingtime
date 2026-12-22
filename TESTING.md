@@ -7776,6 +7776,62 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       all of this: `node scripts/verify-pat-tokens.mjs <nitro base url>`
       (companion to `scripts/verify-app-namespaces.mjs`).
 
+## User badges (`/api/v1/users/badges`, `api/utils/badges/userBadges.ts`)
+
+A badge is any Thing the viewer can read that declares a render Component, or a
+Component itself. Assignments are protected `user-badge` Things. Automated
+coverage: `npm --prefix remix run test:user-badges`. Live API check on a local
+or test server (never production):
+`TT_VERIFY_ADMIN_USER=<user> TT_VERIFY_ADMIN_PASS=<pass> node remix/scripts/verify-user-badges.mjs <nitro base url>`.
+
+- [ ] As an admin, assign a public badge Thing to a user. It appears for a
+      logged-out visitor, and assigning it again returns the same assignment
+      (`created: false`) instead of a second badge.
+- [ ] Assign a badge whose Thing, or whose referenced Component, is private or
+      unlisted (`tt:hidden`). The response carries a plain-language warning, and
+      other viewers never receive the badge, its id or its data. An assignment
+      must not act as a link that opens an unlisted Thing.
+- [ ] A badge with an embedded render definition and a Component Thing used
+      directly both draw. A Component draws with its own argument defaults, not
+      with its own `name` or `args` as data. A Thing with no render Component, a
+      `null` one or a missing reference is refused with 400.
+- [ ] The recipient hides a badge: it disappears for everyone, including the
+      recipient's normal view, and stays listed for the recipient (and admins)
+      with `includeHidden=1`. Other callers sending `includeHidden=1` learn
+      nothing. Showing it again restores its original position.
+- [ ] Another user, and an admin who is not the recipient, get 403 for
+      `visibility`. A non-admin gets 403 for `assign` and `unassign`; a
+      signed-out caller gets 401.
+- [ ] Make a public badge Thing or its Component private, then reload as
+      another user: the badge disappears without removing the assignment.
+- [ ] `/api/v1/things` refuses to create a `user-badge`, and reading an
+      assignment's id through `/api/v1/things?id=` is 404 even for its owner.
+- [ ] A page with many authors sends batched requests; every valid requested id
+      is a key in `users` (empty when there are none) and malformed ids are
+      ignored.
+
+Badge slot and controls (`components/Badges/`):
+
+- [ ] A badge shows after the name in the feed header, a shared original, a
+      comment at every depth and the profile header (Classic and Builder
+      interface), at 360 px and desktop, in light and dark themes. Nothing
+      shifts while badges load, and a user with no badge shows no gap.
+- [ ] A 48-character name at 360 px: the name truncates first, the badge stays
+      whole and the row never scrolls sideways.
+- [ ] Settings → Appearance → **Show user badges** off removes every badge in
+      this browser and sends no badge requests; on restores them.
+- [ ] Settings → **Your badges** lists your own badges, hidden ones included.
+      Hide and Show update at once, and a failed save rolls back with a Lopu
+      toast.
+- [ ] As an admin on a profile, **Badges** opens the modal: paste a Thing ID or
+      Thing link, Assign, read the warning for a non-public badge, Remove. The
+      name updates without a reload.
+- [ ] A badge whose saved Component throws or is invalid draws nothing and the
+      post card still renders. An animated badge stops moving with reduced
+      motion turned on.
+- [ ] An origin without `api.user-badges` draws no badges and sends no badge
+      requests after the first capability check.
+
 ## Admin dashboard, subscription tiers & ownership links (`/admin`, `api/utils/subscriptions/`, `api/utils/accounts/accountLinks.ts`)
 
 - [ ] `/admin` → Moderation lists flags (unreviewed first) with status badges;
