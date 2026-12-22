@@ -12,6 +12,26 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-22: **Agents that can only open links can now upload files.**
+  `/api/v1/files/upload-get?payload={"token":…,"requestId":…,"filename":…,"text":…}`
+  saves a private file to My Things. Use `data` for base64 bytes, and `part` and
+  `parts` for files too long for one link. Parts can arrive in any order, every
+  link is safe to open again, and the reply includes the file's SHA-256. The
+  token needs Create (`things.create`). Before, uploads needed a full sign-in
+  and a direct PUT to storage, so a token or a link could not do it. New
+  `api.files-upload` 1.0.0; `api.user-request-token-status` 1.1.0 adds a ready
+  `uploadFile` link. See `docs/agent-get-requests.md`. **Claude (AI)**
+- 2026-12-22: **The profile page is one Builder block per section, with a
+  new look.** In Builder Thingtime the profile was a single Component block.
+  It is now five (page states, header, activity graph, composer, posts), so
+  a block you add in the Builder can sit above, below or between any of them
+  and span the full width. The native parts stay mounted through the same
+  slots. Both layouts share the redesign: an edge-to-edge banner on phones,
+  a larger overlapping avatar with **Share** and **Edit profile** beside it,
+  a calendar "Joined" line and a **Posts** tab with a rainbow underline. A
+  copy saved before this keeps its single block until **Reset to default**.
+  See `docs/feature-map/ui-shell-menus-and-design-system.md` → Builder
+  profile page. **Claude (AI)**
 - 2026-12-22: **Routes can be ordered with constraints, for any number of
   stops.** `POST /api/v1/maps` `optimize` (`api.maps` 1.3.0) accepts
   priorities, service and buffer minutes, arrival windows, before/after rules,
@@ -348,6 +368,20 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   offered, and an account that was on native (the old default)
   gets Halo; one that had chosen Command or Orbit keeps it. The native code stays in the repo, and the Mac
   desktop app keeps the classic navbar in its titlebar. **Claude (AI)**
+- 2026-12-23: **User badges API.** `/api/v1/users/badges` (`api.user-badges`
+  1.0.0) lets admins give saved badge Things to users. A badge is any Thing with
+  a render Component, or a Component itself, so designs stay editable Things and
+  none are in source. Each assignment is a protected `user-badge` Thing in the
+  home collection, using existing indexes. Reads are batched and re-check the
+  badge and its Component for each viewer, so private and unlisted Things are
+  not disclosed. Only the recipient can hide or show a badge. **Claude (AI)**
+- 2026-12-23: **User badges beside names.** A shared `<UserBadges userId />`
+  slot draws a user's badges through the ordinary Component renderer in post
+  headers, comments and both profile interfaces (Builder slot
+  `profile-badges`). Reads are batched and cached per viewer. Settings adds
+  "Show user badges" (this browser) and "Your badges" (recipient hide or
+  show); admins assign from a "Badges" control on a profile. **Claude (AI)**
+
 - 2026-12-22: **Comments can be edited, and they use the full editor by
   default.** Comment actions (⋯) → Edit opens the full editor on your own
   comments and replies, in a thread or on the comment's own page, so you can

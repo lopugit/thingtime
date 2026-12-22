@@ -121,9 +121,12 @@ export const ERROR_LOG_THINGTIME = 'error-log';
 export const MONGODB_CONNECTION_SNAPSHOT_THINGTIME = 'mongodb-connection-snapshot';
 export const MONGODB_CONNECTION_SNAPSHOT_ID_PREFIX = 'mongodb-connection-snapshot-';
 export const ERROR_LOG_ID_PREFIX = 'error-log-';
+// Parts of a file sent through POST /api/v1/files/upload, until the last arrives.
+export const FILE_UPLOAD_STAGING_THINGTIME = 'file-upload-staging';
+export const FILE_UPLOAD_STAGING_ID_PREFIX = 'file-upload-staging-';
 // One root expiry policy for disposable control Things; excludes content and
 // invitations whose expiry must perform cleanup/refunds before deletion.
-export const EPHEMERAL_CONTROL_THINGTIMES = ['session-resource-grant', 'migration-diagnostic', ERROR_LOG_THINGTIME, 'device-sync-control', MONGODB_CONNECTION_SNAPSHOT_THINGTIME] as const;
+export const EPHEMERAL_CONTROL_THINGTIMES = ['session-resource-grant', 'migration-diagnostic', ERROR_LOG_THINGTIME, 'device-sync-control', MONGODB_CONNECTION_SNAPSHOT_THINGTIME, FILE_UPLOAD_STAGING_THINGTIME] as const;
 export const MIGRATION_DIAGNOSTIC_THINGTIME = 'migration-diagnostic';
 export const MIGRATION_DIAGNOSTIC_ID_PREFIX = 'migration-diagnostic-';
 
@@ -2357,6 +2360,13 @@ const mongodbConnectionSnapshotSchema: ThingtimeSchema = {
   example: { source: { purpose: 'home', status: 'ready', pools: [] } }
 };
 
+const fileUploadStagingSchema: ThingtimeSchema = {
+  id: FILE_UPLOAD_STAGING_THINGTIME, version: 1, kind: 'crystal', collection: null,
+  title: 'File upload part', summary: 'A temporary part of a file being uploaded in several requests.',
+  detail: 'Owner-bound home control Thing, never readable through any API. One head row per upload holds its filename, part count and running totals; each part row holds its bytes as secure BinData. Rows are removed when the file is saved, or by the shared root TTL 24 hours after the first part. The saved file itself is an ordinary file Thing.',
+  createdVia: 'POST /api/v1/files/upload', fields: [], example: {}
+};
+
 const errorLogSchema: ThingtimeSchema = {
   id: ERROR_LOG_THINGTIME, version: 1, kind: 'crystal', collection: null,
   title: 'Error log', summary: 'A redacted server error, searchable by current admins in /things?logs=1.',
@@ -2586,6 +2596,34 @@ const accountLinkSchema: ThingtimeSchema = {
     targetId: '664f1c2a9d3e5b0087654321',
     role: 'owner',
     createdBy: '664f1c2a9d3e5b0000000001'
+  }
+};
+
+const userBadgeSchema: ThingtimeSchema = {
+  id: 'user-badge',
+  version: 1,
+  kind: 'crystal',
+  collection: null,
+  title: 'User badge',
+  summary: 'One badge given to one user (admin-assigned; PROTECTED).',
+  detail:
+    'A relational assignment row: the root targetId is the recipient, and badgeId names the saved Thing that ' +
+    'draws the badge. Any Thing with a render Component, or a Component itself, can be a badge, so designs are ' +
+    'ordinary editable Things and this row holds none of them. Written only through /api/v1/users/badges: admins ' +
+    'assign and unassign, and only the recipient chooses whether a badge is hidden. The row grants no access to ' +
+    'the badge Thing or its Component. The generic things CRUD refuses this kind end to end.',
+  createdVia: 'POST /api/v1/users/badges',
+  fields: [
+    { name: 'userId', type: 'id', required: true, description: 'The recipient (same as the root targetId).' },
+    { name: 'badgeId', type: 'id', required: true, description: 'The Thing that draws the badge.' },
+    { name: 'hidden', type: 'boolean', required: true, description: 'True when the recipient hides this badge from their name.' },
+    { name: 'userBadgeKey', type: 'string', required: true, description: 'Dedup identity (<userId>:<badgeId>), unique through root uniqueKeys.' }
+  ],
+  example: {
+    userId: '664f1c2a9d3e5b0012345678',
+    badgeId: 'c0ffee12-dddd-4ddd-8ddd-000000000004',
+    hidden: false,
+    userBadgeKey: '664f1c2a9d3e5b0012345678:c0ffee12-dddd-4ddd-8ddd-000000000004'
   }
 };
 
@@ -4345,11 +4383,14 @@ export const PROTECTED_THINGTIME = [
   'subscription-tier',
   'subscription',
   'account-link',
+  // admin-assigned badges (api/utils/badges/): a forged row would self-award one
+  'user-badge',
 	'app-storage',
 	'service-quota',
   MIGRATION_DIAGNOSTIC_THINGTIME,
   ERROR_LOG_THINGTIME,
   MONGODB_CONNECTION_SNAPSHOT_THINGTIME,
+  FILE_UPLOAD_STAGING_THINGTIME,
 	'moderationFlag',
   ...CI_CONTROL_THINGTIME,
   ...EXTERNAL_CONNECTION_THINGTIME,
@@ -4700,11 +4741,13 @@ export const thingtimeSchemas: ThingtimeSchema[] = [
   subscriptionTierSchema,
   subscriptionSchema,
   accountLinkSchema,
+  userBadgeSchema,
   appStorageLedgerSchema,
 	serviceQuotaSchema,
   migrationDiagnosticSchema,
   errorLogSchema,
   mongodbConnectionSnapshotSchema,
+  fileUploadStagingSchema,
   // the Lopu model catalog (protected, seeded by api/utils/ai/models.ts)
   aiModelSchema,
   // Lopu credits + usage accounting (protected, api/utils/lopu/accounting.ts)

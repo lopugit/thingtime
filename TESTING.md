@@ -7647,6 +7647,18 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       integrations and crypto `-get` twins 403 `get_layer_refused`. Replies
       are `private, no-store`, `no-referrer` and `noindex`. Run
       `test:agent-requests` (unit) plus the real-API flow below.
+- [ ] File upload by link (`api.files-upload` 1.0.0): using only GET requests
+      and an allowGet token with Create, open `files/upload-get` links for a
+      text file, a binary file whose base64 contains `+` and `/`, and a file
+      larger than 8 MiB in shuffled parts. Each reply lists the missing parts
+      and the last one returns `done: true`. Download each file as the owner
+      and compare SHA-256. Opening any link again returns the same file and
+      never a second one; changed content under the same `requestId` 409s, a
+      wrong `sha256` 422s and saves nothing. The file shows in My Things as
+      private. A fenced token can upload, but sees no other file.
+      Public-only tokens, tokens without Create, app grants and accounts
+      without private uploads are refused. No `file-upload-staging` rows remain
+      afterwards. Run `test:agent-requests`.
 - [ ] Token read fence (`sandboxReads`, `api.tokens` 1.2.0): a fenced
       token reads, lists and searches only things it created or was granted
       (`tt:token/<jti>` rows); the owner's other private and public things
@@ -7753,6 +7765,62 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       actor resolution so it never consumes a PAT use. One command re-checks
       all of this: `node scripts/verify-pat-tokens.mjs <nitro base url>`
       (companion to `scripts/verify-app-namespaces.mjs`).
+
+## User badges (`/api/v1/users/badges`, `api/utils/badges/userBadges.ts`)
+
+A badge is any Thing the viewer can read that declares a render Component, or a
+Component itself. Assignments are protected `user-badge` Things. Automated
+coverage: `npm --prefix remix run test:user-badges`. Live API check on a local
+or test server (never production):
+`TT_VERIFY_ADMIN_USER=<user> TT_VERIFY_ADMIN_PASS=<pass> node remix/scripts/verify-user-badges.mjs <nitro base url>`.
+
+- [ ] As an admin, assign a public badge Thing to a user. It appears for a
+      logged-out visitor, and assigning it again returns the same assignment
+      (`created: false`) instead of a second badge.
+- [ ] Assign a badge whose Thing, or whose referenced Component, is private or
+      unlisted (`tt:hidden`). The response carries a plain-language warning, and
+      other viewers never receive the badge, its id or its data. An assignment
+      must not act as a link that opens an unlisted Thing.
+- [ ] A badge with an embedded render definition and a Component Thing used
+      directly both draw. A Component draws with its own argument defaults, not
+      with its own `name` or `args` as data. A Thing with no render Component, a
+      `null` one or a missing reference is refused with 400.
+- [ ] The recipient hides a badge: it disappears for everyone, including the
+      recipient's normal view, and stays listed for the recipient (and admins)
+      with `includeHidden=1`. Other callers sending `includeHidden=1` learn
+      nothing. Showing it again restores its original position.
+- [ ] Another user, and an admin who is not the recipient, get 403 for
+      `visibility`. A non-admin gets 403 for `assign` and `unassign`; a
+      signed-out caller gets 401.
+- [ ] Make a public badge Thing or its Component private, then reload as
+      another user: the badge disappears without removing the assignment.
+- [ ] `/api/v1/things` refuses to create a `user-badge`, and reading an
+      assignment's id through `/api/v1/things?id=` is 404 even for its owner.
+- [ ] A page with many authors sends batched requests; every valid requested id
+      is a key in `users` (empty when there are none) and malformed ids are
+      ignored.
+
+Badge slot and controls (`components/Badges/`):
+
+- [ ] A badge shows after the name in the feed header, a shared original, a
+      comment at every depth and the profile header (Classic and Builder
+      interface), at 360 px and desktop, in light and dark themes. Nothing
+      shifts while badges load, and a user with no badge shows no gap.
+- [ ] A 48-character name at 360 px: the name truncates first, the badge stays
+      whole and the row never scrolls sideways.
+- [ ] Settings → Appearance → **Show user badges** off removes every badge in
+      this browser and sends no badge requests; on restores them.
+- [ ] Settings → **Your badges** lists your own badges, hidden ones included.
+      Hide and Show update at once, and a failed save rolls back with a Lopu
+      toast.
+- [ ] As an admin on a profile, **Badges** opens the modal: paste a Thing ID or
+      Thing link, Assign, read the warning for a non-public badge, Remove. The
+      name updates without a reload.
+- [ ] A badge whose saved Component throws or is invalid draws nothing and the
+      post card still renders. An animated badge stops moving with reduced
+      motion turned on.
+- [ ] An origin without `api.user-badges` draws no badges and sends no badge
+      requests after the first capability check.
 
 ## Admin dashboard, subscription tiers & ownership links (`/admin`, `api/utils/subscriptions/`, `api/utils/accounts/accountLinks.ts`)
 
@@ -16549,6 +16617,18 @@ separate from deterministic discovery/lease tests.
       join line; off again restores the example. The same for the Thing page
       (the last Thing opened). An expanded profile page shows the example
       data too, not raw `{shell.profile.name}` bindings.
+- [x] 2026-12-22: Profile page, one block per section. Settings → Appearance
+      → **Customise profile page in Builder** shows five separate blocks on
+      the canvas (page states, header, activity graph, composer, posts), each
+      with example content or a dashed label. Hover the activity block → **+**
+      → **Heading** adds a block between the activity graph and the composer;
+      **Save**, open `/profile` in Builder Thingtime: the heading spans the
+      full page width between those two sections and the sections stay in the
+      712px column. Native against Builder at 1024 and 375 px, own profile
+      (banner, avatar, bio, posts) and a visitor's view: same positions,
+      sizes and colours. Signed out, loading and `/profile/nobody-here` draw
+      once. Midnight theme: the avatar ring and the Posts tab hairline follow
+      the page colour. No sideways scroll at 375 px.
 
 ## ChatGPT plan connections (local/self-hosted)
 

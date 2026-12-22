@@ -579,6 +579,18 @@ and the appearance settings.
   shows the native layout in the desktop app, and elsewhere loads
   `Shell/ShellPageHost.tsx` (`page="profile"`) lazily with the native layout as
   the Suspense fallback. The Edit profile modal stays outside the host.
+  - **One block per section.** The page is five Component blocks, in
+    `THINGTIME_PROFILE_SECTIONS` order: `profile-status` (signed out, not
+    found, loading), `profile-header` (banner, avatar, name, bio, counts,
+    actions), `profile-activity`, `profile-composer` and `profile-posts`.
+    `profilePageBlocks` builds the same list for the built-in document
+    (`shellNavDocument.ts`) and the app suite, so a block added in the Builder
+    sits above, below or between sections and spans the full width. Each
+    section centres itself in the 712px column (`.ttp-section`) and draws
+    nothing unless its state applies. The page frame (navigation clearance,
+    page colour, full height) is `frame()` in `ProfilePage.tsx`, shared by
+    both layouts. A copy saved before 22 December 2026 keeps its single
+    `profile` Component until **Reset to default**.
   - **One host.** `ShellPageHost` serves every rebuilt page (Thing page,
     profile, Things library, feed, Messages, the notification history, search, the schemas page, the Lopu page, each settings category): `page` picks the saved
     page key, cache key, built-in Component and slot names. A new page adds one
