@@ -1,3 +1,29 @@
+## Local workflow steps bundle: Lopu replies on a dev stack (2026-12-19)
+
+Dev loads `remix/node_modules/.nitro/workflow/steps.mjs` with Node's native
+ESM loader, so every import left external there must be loadable by plain
+Node. `remix/patches/@workflow__builders@4.1.6.patch` makes the bundler inline
+JSON. Run `npm --prefix remix run test:dependencies`, which includes
+`scripts/workflow-step-bundle.test.mjs` and runs without tsx.
+
+- [x] 2026-12-19: the dev steps bundle has no external `.json` import and
+      loads natively with `runLopuPart` registered. The test fails on the
+      unpatched builder.
+- [x] 2026-12-19: on a local dev stack (`LOPU_CHAT_PROVIDER=test`, a
+      disposable local admin account with local test credits), `/lopu`
+      streams one complete reply at 1280 and 360 px in native mode and, with
+      PR #1714, in Builder mode. `runLopuPart` completes on its first
+      attempt, and there is no `ERR_IMPORT_ATTRIBUTE_MISSING` in the log.
+- [x] 2026-12-19: after `npm run build`, the production step function
+      (`.vercel/output/functions/.well-known/workflow/v1/step.func/index.js`)
+      still inlines `data-by-emoji.json` and has no external JSON import.
+- [x] 2026-12-22: a checkout installed before the patch, then
+      `pnpm install --frozen-lockfile --offline`, has
+      `@workflow+builders@4.1.6_patch_hash=…` without the patch.
+      `node scripts/ensure-dependencies.js --check` reports
+      `unpatched: @workflow/builders@4.1.6`; a plain run forces one relink,
+      after which the marker is present and the steps-bundle test passes.
+
 ## Builder lists, scrolling and transitions (2026-12-12)
 
 Run `npm --prefix remix run test:builder-lists:browser`, `test:components`,

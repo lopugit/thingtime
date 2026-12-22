@@ -336,6 +336,20 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   the copy with the same regions in place and lists them ("Added since your
   copy was made: …"); Save keeps them, nothing is written on open. The
   "newer built-in version" note and Reset are unchanged. **Claude (AI)**
+- 2026-12-19: **Lopu replies stream on a local dev stack again.** In dev,
+  `workflow/nitro` loads the generated workflow steps bundle with Node's
+  native ESM loader. `@workflow/builders` left JSON imports external there
+  and dropped `with { type: 'json' }`, and Node also rejects named JSON
+  imports. So every local step, including Lopu's `runLopuPart`, failed with
+  `ERR_IMPORT_ATTRIBUTE_MISSING`. A pnpm patch (`remix/patches/`,
+  vercel/workflow#3157, #4442) makes the steps bundler inline JSON, as the
+  production build already does. `test:dependencies` now builds the bundle the
+  way dev does and loads it natively. The dependency check that dev, build,
+  lint and worktree bootstrap run now also confirms every pnpm patch is
+  applied and forces one relink when it is not: an `--offline` install on a
+  checkout installed before the patch linked the patched folder with the
+  original files (22 Dec).
+  [PR #1718 notes](../PRs/1718-claude-workflow-json-imports--inline-json-in-the-local-workflow-steps-bundle-so-lopu-replies-stream-on-dev.md) **Claude (AI)**
 - 2026-12-18: **A fresh deep-link load stays on its section.** Opening a link
   such as `/settings#lopu-credits` in a tab that had shown another page
   scrolled to the section and then jumped back to the top a second later,
