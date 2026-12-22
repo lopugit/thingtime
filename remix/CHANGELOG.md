@@ -106,6 +106,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-18: **Builder Thingtime: Messages Chats rows are editable row
+  templates.** On the Builder Messages page the Chats list's title, New
+  group, Message requests and each conversation's avatar, name, time,
+  preview and unread dot are now their own blocks; the people search and
+  profile photos stay native. Spaces and pages saved before keep the native
+  list.
+  [PR #1704 notes](../PRs/1704-claude-builder-chats-rows--editable-row-templates-messages-chats-rows.md).
+  **Claude (AI)**
 - 2026-12-18: **Builder Thingtime: notification rows are editable row
   templates.** On the Builder notifications page each notification's avatar,
   type emoji, headline, detail, picture, time, category and Unread are now
@@ -115,7 +123,6 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   whole native rows.
   [PR #1703 notes](../PRs/1703-claude-builder-row-templates--editable-row-templates-notification-rows.md).
   **Claude (AI)**
-
 - 2026-12-18: **The app layout is a Builder page.** `root.tsx` keeps only the
   providers and renders one Builder page, the Thingtime app's layout
   (`schemas/thingtimeApp/appLayout.ts`), through the Builder renderer: one
@@ -129,7 +136,6 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   blocks keep a `children` list on the server (`api.things` 1.77.0,
   `api.things-update` 1.37.0). Parity checked side by side at 1280 and 360 px,
   signed in and out, light and dark, in both interfaces. **Claude (AI)**
-
 - 2026-12-18: **Builder Thingtime: dark buttons hover like native.** The
   feed, settings and Thing page Builder templates now turn the theme's text
   colour on hover and press, as native Chakra buttons do. One test checks

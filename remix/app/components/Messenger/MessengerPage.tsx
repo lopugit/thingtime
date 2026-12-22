@@ -11,7 +11,9 @@ import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { ChatDetailsDrawer } from './ChatDetailsDrawer';
 import { AiConnectionsModal } from './AiConnectionsModal';
 import { ChatView } from './ChatView';
-import { InboxSidebar } from './InboxSidebar';
+import { InboxSearchInput, InboxSearchResults, InboxSidebar, useInboxSearch } from './InboxSidebar';
+import { chatAvatarMembers, chatRowFields, inboxConversations } from './chatRowFields';
+import { PresentedImage } from '../Media/PresentedImage';
 import {
   BrowseChannelsModal,
   CommunityCreateModal,
@@ -179,6 +181,14 @@ export const MessengerPage = () => {
     </Flex>
   );
 
+  const openRequests = () => {
+    setShowRequests(true);
+    setSelectedChatId(null);
+    setSearchParams({}, { replace: true });
+  };
+  // The Builder page's own people search (the native inbox keeps its own).
+  const search = useInboxSearch(api, true);
+
 	const sidebar =
 		mode === 'slack' ? (
     <SlackSidebar
@@ -252,11 +262,7 @@ export const MessengerPage = () => {
       selectedChatId={selectedChatId}
       requestsCount={requestsCount}
       onSelectChat={selectChat}
-      onOpenRequests={() => {
-        setShowRequests(true);
-        setSelectedChatId(null);
-        setSearchParams({}, { replace: true });
-      }}
+      onOpenRequests={openRequests}
       onNewGroup={() => setModal({ kind: 'new-group' })}
       onStartDm={startDm}
     />
@@ -450,6 +456,63 @@ export const MessengerPage = () => {
           onLeft={() => selectChat(null)}
         />
       ) : null}
-    </Flex>
+    </>
+  );
+
+  if (interfaceMode !== 'builder' || electron) return renderNative(modals);
+
+  // Builder Thingtime: the same parts in the viewer's Messages page. Until its
+  // module arrives the native layout shows, so the page is never empty.
+  const chatRows = inboxConversations(visibleChats).map((chat) => chatRowFields(chat, userId, selectedChatId));
+  const messagesScope: ShellMessagesScope = {
+    mode,
+    show: { list: !!showSidebar, conversation: !!showMain },
+    empty: { visible: !mainPane, icon: emptyIcon, text: emptyText },
+    chats: { requests: requestsCount > 0 ? String(requestsCount) : '', rows: chatRows, empty: !chatRows.length },
+    has: {
+      lopuToggle: true,
+      list: true,
+      search: mode === 'messenger',
+      results: mode === 'messenger' && (search.results.length > 0 || search.offerLopu),
+      conversation: !!mainPane
+    }
+  };
+  // A person's photo in a Chats row: `<chat id>~1` or `~2`, drawn with its own crop.
+  const chatPhoto = (key: string) => {
+    const cut = key.lastIndexOf('~');
+    const chat = visibleChats.find((item) => item.id === key.slice(0, cut));
+    const profile = chat ? chatAvatarMembers(chat, userId)[Number(key.slice(cut + 1)) - 1] : null;
+    return profile?.avatarUrl ? <PresentedImage src={profile.avatarUrl} presentation={profile.avatarPresentation} alt={profile.displayName || profile.username} /> : null;
+  };
+  return (
+    <>
+      <React.Suspense fallback={renderNative(null)}>
+        <ShellPageHost
+          page="messages"
+          scope={{ messages: messagesScope }}
+          parts={{
+            'messages-lopu-toggle': lopuToggle,
+            'messages-list': sidebar,
+            'messages-search': <InboxSearchInput search={search} lopu />,
+            'messages-search-results': <InboxSearchResults search={search} onStartDm={startDm} onStartLopu={startLopu} />,
+            'messages-conversation': mainPane
+          }}
+          keyedParts={{ 'messages-chat-photo': chatPhoto }}
+          handlers={{
+            'messages.mode': ({ input }) => {
+              if (input.mode === 'slack' || input.mode === 'messenger') switchMode(input.mode);
+            },
+            'messages.ai': () => setAiConnectionsOpen(true),
+            'messages.open': ({ input }) => {
+              const chat = visibleChats.find((item) => item.id === input.id);
+              if (chat) selectChat(chat);
+            },
+            'messages.requests': openRequests,
+            'messages.new-group': () => setModal({ kind: 'new-group' })
+          }}
+        />
+      </React.Suspense>
+      {modals}
+    </>
   );
 };
