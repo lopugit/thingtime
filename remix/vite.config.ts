@@ -1,4 +1,6 @@
 import { createReadStream, existsSync, statSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { extname, isAbsolute, join, normalize, relative } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
@@ -77,6 +79,42 @@ const previewFreshnessHtmlPlugin = (): Plugin => ({
         injectTo: 'head-prepend' as const
       }
     ];
+  }
+});
+
+// Desktop web-bundle hot updates (electron/lib/web-bundle-update.cjs) read
+// /desktop-web-bundle.json from the selected origin: every emitted client file
+// with its SHA-256. Bump desktopContract only with a matching Desktop change,
+// when a newer client would break an older installed app.
+const desktopWebBundleManifestPlugin = (): Plugin => ({
+  name: 'thingtime-desktop-web-bundle-manifest',
+  apply: 'build',
+  generateBundle: {
+    order: 'post',
+    handler(_options, bundle) {
+      const files: Record<string, { sha256: string; size: number }> = {};
+      for (const output of Object.values(bundle)) {
+        // Source maps are for debugging only; Desktop never needs to download them.
+        if (output.fileName.endsWith('.map')) continue;
+        const source = output.type === 'chunk' ? output.code : output.source;
+        const bytes = typeof source === 'string' ? Buffer.from(source) : Buffer.from(source);
+        files[`/${output.fileName}`] = { sha256: createHash('sha256').update(bytes).digest('hex'), size: bytes.length };
+      }
+      if (!files['/index.html']) return;
+      let gitCommit = process.env.VERCEL_GIT_COMMIT_SHA || null;
+      if (!gitCommit) {
+        try {
+          gitCommit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+        } catch {
+          gitCommit = null;
+        }
+      }
+      this.emitFile({
+        type: 'asset',
+        fileName: 'desktop-web-bundle.json',
+        source: `${JSON.stringify({ schemaVersion: 1, desktopContract: 1, builtAt: new Date().toISOString(), gitCommit, files })}\n`
+      });
+    }
   }
 });
 
@@ -303,5 +341,5 @@ export default defineConfig({
       '/api': forwardHostProxy(localApiTarget)
     }
   },
-  plugins: [credentialReviewFrameGuard, automaticRoutePreviewsPlugin(), librarySandboxPlugin(),previewFreshnessHtmlPlugin(), react(), designDocsStaticPlugin(), embedBundleDevPlugin()]
+  plugins: [credentialReviewFrameGuard, automaticRoutePreviewsPlugin(), librarySandboxPlugin(),previewFreshnessHtmlPlugin(), react(), designDocsStaticPlugin(), embedBundleDevPlugin(), desktopWebBundleManifestPlugin()]
 });

@@ -110,6 +110,27 @@ These patterns show up again and again — default to them when unsure:
   and the HTML docs carry their text for non-JS clients. The wider React
   parity audit and roadmap is `docs/builder-react-parity.md`.
 
+**The app layout is a Builder page (2026-12-18)**
+- **The root draws one Builder page, the Thingtime app; native and Builder
+  parts are both blocks of it.** Owner: "Instead of having a layout file with
+  all the native React components, it just renders the builder component with
+  the ThingTime app. Everything renders the same, like with the native nav,
+  and it's switchable to the builder nav. All the components are now defined
+  in a builder app, with builder pages, layouts, and component ordering. The
+  components are either the existing native components just rendered through
+  builder, or they're builder components." `root.tsx` keeps only the
+  providers; the layout is `schemas/thingtimeApp/appLayout.ts`, one native
+  block per region (every global host, the navbar, the page, the footer and
+  the drawer), and frame regions (the shell, the page scroll, the page area)
+  wrap their child blocks so the DOM is exactly what the hand-written root
+  drew. One registry (`components/Shell/AppLayoutHost.tsx`) maps each region
+  key to its component and keeps its gate (popup, password screens, signed-in
+  owner) in code. Native Thingtime always draws the built-in layout; Builder
+  Thingtime draws the viewer's own copy (the Thingtime app's `app` page) when
+  it still has every region exactly once, and the built-in one otherwise, so
+  no edit can lose the page, the navigation or a host. Regions only draw in
+  the root, never inside a page.
+
 **Moderation and privacy (2026-12-13)**
 - **Moderators only see public and link-shared content.** Owner: "Private
   content should stay private, only content which is accessible via a public
@@ -210,6 +231,35 @@ These patterns show up again and again — default to them when unsure:
   pink (`colorScheme="pink"`), because native Search does, so no theme
   (Contrast included) changes them yet; moving both layouts to the theme
   accent (`--tt-accent`) is one later change.
+- **Components: the library's frame is a Builder page; the query box and the
+  cards stay native.** In Builder Thingtime `/components` draws one page
+  (`thingtime-components`): the header, the 💎 Schemas button, the search
+  field and Search button, each library, view, sort and show pill, the count
+  line, the card list, the empty messages and Load more are editable blocks.
+  Each pill is its own block, not a list built from data, so a person can drop
+  or reorder a single filter. The query box, the administrators' catalog
+  importer, the scroll sentinel and each component card are native parts in
+  slots. The cards stay native because each holds a live preview, an args
+  editor, the schema view, reactions, an audience picker and save flows; a
+  row template does not fit them. The card list is one block whose layout
+  follows the chosen view, so grid, feed and columns are restyled in one
+  place. No "New component" button was added, because native has none.
+  `/components/:key` and its docs stay native. Native stays the default;
+  **Customise Components page in Builder** opens the page.
+- **Lopu: the chat page's frame is a Builder page; the conversations and the
+  chat stay native.** In Builder Thingtime `/lopu` draws one page
+  (`thingtime-lopu`): the header (eyebrow, 🦄 avatar, title, status), Chat |
+  Voice, the conversations toggle, the phone header row, the column frames
+  and the signed-out welcome are editable blocks. The conversations list and
+  the chat (thread, composer, model and attachment pickers, streaming) are
+  native parts in slots, and the phone's conversations sheet is a dialog
+  outside the page. Only chat mode is rebuilt: `/lopu/voice` keeps its native
+  page. The avatar is blocks, not a slot, so its ring and emoji can be
+  restyled. The phone layout follows the shell's own mobile flag (the native
+  breakpoint), so each width has one DOM, not two hidden by CSS. Native stays
+  the default; **Customise Lopu page in Builder** opens the page. Template CSS
+  may now set `-webkit-line-clamp`, `-webkit-box-orient` (a one-line clamp,
+  Chakra's `noOfLines`) and `-webkit-tap-highlight-color`.
 
 **App platform (full-power app namespaces — `TODO/claude-todo/16-full-power-app-namespaces.md`, 2026-07-29)**
 - **Namespace = server-stamped scalar root `appId`, NOT the acl.** Users can

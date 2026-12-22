@@ -393,7 +393,7 @@ mod tests {
             .is_none());
         // A writer can now migrate while the existing reader keeps its current policy.
         let writer = IndexDatabase::open(&database).unwrap();
-        assert_eq!(writer.status().unwrap().schema_version, 4);
+        assert_eq!(writer.status().unwrap().schema_version, 7);
         assert_eq!(
             reader
                 .query(&QueryRequest {

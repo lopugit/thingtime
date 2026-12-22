@@ -335,12 +335,81 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   choice picked most recently wins. An account with no saved style yet takes
   it from the first device that loads, except that a device that never picked
   a style never overwrites one that did. **Claude (AI)**
+- 2026-12-19: **Builder Thingtime: the Components library is a Builder
+  page.** In Builder Thingtime (not the desktop app) `/components` draws its
+  own page from the Thingtime app. The header, the 💎 Schemas button, the
+  search field and Search button, each library, view, sort and show pill, the
+  count line, the card list's layout, the empty messages and Load more are
+  individually editable blocks; the query box, the administrators' catalog
+  importer, the scroll sentinel and each component card stay native in named
+  slots. Native stays the default. Settings → Appearance → **Customise
+  Components page in Builder** opens the page. Also fixed: a card's **Add to
+  library** now turns into **In my library** at once; it used to keep its old
+  label until the list reloaded.
+  [PR #1716 notes](../PRs/1716-claude-builder-components-page--components-library-as-a-builder-page.md).
+  **Claude (AI)**
+- 2026-12-20: Add a manual, independently gated publisher for the Hobby
+  production gateway, with Hobby-only alias assignment and rollback.
+  **Codex (AI)**
+
+- 2026-12-19: Document the planned account-scoped Hobby production gateway
+  and its bootstrap and verification requirements. **Codex (AI)**
+
+- 2026-12-19: Fix Builder saves in the Mac app when it uses a separate API
+  origin. Storage checks and the conditional Thing update use the same selected
+  API, so Save and Visit can publish through the desktop gateway. **Codex (AI)**
+
+- 2026-12-18: Document the Hobby production-source deploy check, dedicated
+  test alias, independent publishing and vault-backed configuration. **Codex (AI)**
+
+- 2026-11-25: Add explicit per-profile Hobby production, development and PR
+  pilot lanes with authority-local data enrollment, exact alias and Vercel
+  environment checks, and same-origin protected Admin manifest access. The
+  public domain remains on the existing publisher. See the
+  [gateway runbook](../docs/environment-api-gateway.md). **Codex (AI)**
+- 2026-12-19: **The Lopu page is a Builder page in Builder Thingtime.**
+  `/lopu` draws the viewer's `thingtime-lopu` page around the native
+  conversations list and chat; the header, avatar, Chat | Voice, the
+  conversations toggle, the phone header and the signed-out welcome are
+  editable blocks. Voice mode, the desktop app and native mode keep the native
+  page. Template CSS may now set a one-line clamp and the tap highlight.
+  [PR #1714 notes](../PRs/1714-claude-builder-lopu-page--lopu-page-as-a-builder-page.md) **Claude (AI)**
+
+- 2026-12-18: **The app layout is a Builder page.** `root.tsx` keeps only the
+  providers and renders one Builder page, the Thingtime app's layout
+  (`schemas/thingtimeApp/appLayout.ts`), through the Builder renderer: one
+  native block per region (every global host, the navbar, the page, the
+  footer, the drawer), with frame regions wrapping their child blocks so the
+  page's DOM is unchanged. `components/Shell/AppLayoutHost.tsx` maps each
+  region to its component and keeps its gate in code. Native Thingtime draws
+  the built-in layout; Builder Thingtime draws the viewer's own `thingtime-app`
+  page when it keeps every region once, and the built-in layout otherwise.
+  Settings → Appearance gains **Customise app layout in Builder**. Native
+  blocks keep a `children` list on the server (`api.things` 1.77.0,
+  `api.things-update` 1.37.0). Parity checked side by side at 1280 and 360 px,
+  signed in and out, light and dark, in both interfaces. **Claude (AI)**
+
 - 2026-12-18: **Builder Thingtime: dark buttons hover like native.** The
   feed, settings and Thing page Builder templates now turn the theme's text
   colour on hover and press, as native Chakra buttons do. One test checks
   every ink-filled block in every Thingtime app Component.
   [PR #1702 notes](../PRs/1702-claude-builder-dark-hover--builder-dark-buttons-hover-like-native.md).
   **Claude (AI)**
+- 2026-12-18: **New public downloads page at `/downloads`.** It lists every
+  installable Thingtime app by platform (macOS, Windows, Linux, iOS and iPadOS,
+  Android, Browser and extensions, Developer tools). Thingtime Desktop,
+  Thingtime Recovery, Commander and Thingtime Widgets show their latest
+  version with one Download button and a collapsed list of every published
+  version (date, size, architecture, the commit it was built from and a
+  download link). Apps with no public build say "Not available yet" and have
+  no link. The page detects the visitor's device and opens that section first.
+  The release list comes from the new `GET /api/v1/downloads` (`api.downloads`
+  1.0.0), which reads GitHub releases at request time and caches the result
+  (`s-maxage=300, stale-while-revalidate=86400`); links go straight to GitHub
+  release assets. The landing page's "Works everywhere" row gains Mac and
+  Downloads chips, and `/downloads` is in the sitemap, the site footer, the
+  drawer's Home menu and the marketing footer, with `SoftwareApplication`
+  JSON-LD for each Mac app. (Claude (AI))
 - 2026-12-18: **Builder Thingtime: search is a Builder page.** In Builder
   Thingtime (not the desktop app) `/search` draws its own page from the
   Thingtime app. The query frame and Search button, the filter buttons, the
@@ -352,6 +421,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   the notifications page now hover like native too.
   [PR #1701 notes](../PRs/1701-claude-builder-search-page--search-page-as-a-builder-page.md).
   **Claude (AI)**
+- 2026-12-18: **Desktop loads newer web builds without a restart.** The Vite
+  build now writes `/desktop-web-bundle.json` (every client file with its
+  SHA-256). Desktop downloads newer builds from the selected https origin in
+  the background, verifies each file, and serves them on the next refresh or
+  navigation. Settings → Thingtime desktop → "Load web updates automatically"
+  turns it off. See `electron/README.md` "Automatic web updates". (Claude (AI))
 - 2026-12-18: **Builder Thingtime: the notification history is a Builder
   page.** In Builder Thingtime (not the desktop app) `/notifications` draws its
   own page from the Thingtime app. The header, category chips, Unread only, the
@@ -576,6 +651,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   **Claude (AI)**
 - 2026-12-15: Importing a Builder app keeps it launchable. `POST /api/v1/things/import` now points an imported app folder's `metadata.entryPointThingId` at the imported copy of its entry page instead of the source ID, which the importer cannot read (`api.things-import` 1.15.1).
 - 2026-12-14: Quiet surfaces, all themes. A browser audit of every route in the Thingtime, Fable, Prism and Midnight themes led to darker `--tt-muted` and `--tt-faint` tokens (muted at least 4.5:1 on a card and 4:1 on the wash, faint at least 3.5:1 on the wash, pinned in `quiet.test.ts`), borderless Chakra menus and popovers, 36px wash search fields on Things, Builder, Search, Components and Schemas, a borderless long text editor, and the last tall buttons, bordered cards and hard-coded radii on docs, admin, settings, branding, history and Messenger. See `docs/design/QUIET_SURFACES.md`.
+- 2026-12-15: **Only `main` replaces the stable Mac app; everything else
+  installs as a separate app.** `install:local`, the in-app updater and
+  Thingtime Recovery now refuse any build that is not a clean build of freshly
+  fetched `origin/main` or a notarized main release. Each refusal names the
+  branch and commit. **Install as separate app** (`install:local --separate`,
+  Settings → Desktop, Recovery) installs branch, PR and local builds as
+  `Thingtime (<name>).app` with their own bundle identifier, data, ports and
+  no system-wide helpers. The desktop versions panel uses Quiet surfaces.
+  See `electron/README.md` (Stable app: main only; Separate apps). — Claude (AI)
 - 2026-12-14: Quiet surfaces polish. Buttons and page controls are one size (32px tall, 12px horizontal padding; fields 36px), the control radius is 8px (`--tt-radius-sm`) and the row wash 6px, and the remaining borders on cards, chips, panels and selected states became the shared shadow edge or a tint. Text on a wash now uses `--tt-text` or `--tt-ink` (placeholders included), tick boxes and radios have a visible edge, and one-of-many switches use the new `QUIET.segmented`/`segment`/`segmentOn` recipes. `docs/design/QUIET_SURFACES.md`, the design-system gallery and `AI_ALL.md` describe the rules.
 - 2026-12-13: **Quiet surfaces is the one design system for the web app.**
   The Chakra theme renders `outline` buttons as a borderless wash, `solid` as

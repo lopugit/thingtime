@@ -44,6 +44,8 @@ public enum ThingtimeNodeXPCRequestAccess: Equatable, Sendable {
     case permissionMutation
     case folderSync
     case localAIProxy
+    /// Saves this Mac's device-stored Things to the paired account with the node's own credential.
+    case deviceThings
     case forbidden
 }
 
@@ -70,6 +72,7 @@ public enum ThingtimeNodeXPCRequestPolicy {
     public static func access(for method: String) -> ThingtimeNodeXPCRequestAccess {
         if method == "folder-sync.request" { return .folderSync }
         if method == "local-ai-proxy.manage" { return .localAIProxy }
+        if method == "device-things.save" { return .deviceThings }
         if onboardingReads.contains(method) { return .onboardingRead }
         if pairingMutations.contains(method) { return .pairingMutation }
         if permissionMutations.contains(method) { return .permissionMutation }
@@ -89,6 +92,7 @@ public enum ThingtimeNodeXPCRequestPolicy {
 
 	public static func bridgeResponseTimeoutSeconds(for method: String) -> TimeInterval {
 		if method == "folder-sync.request" { return 5 * 60 }
+		if method == "device-things.save" { return 60 }
 		let confirmation = confirmationTimeoutSeconds(for: method)
 		if confirmation > 0 { return confirmation + bridgeResponseGraceSeconds }
 		return access(for: method) == .onboardingRead ? 15 : bridgeResponseGraceSeconds

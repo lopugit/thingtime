@@ -36,6 +36,15 @@ Object shards. Run `npm --prefix cloudflare/api test`,
 `npm --prefix cloudflare/router test` and `test:api-capabilities`. See
 `cloudflare/api/README.md`.
 
+Device Things use `api.devices-node-things` 1.0.0:
+`POST /api/v1/devices/node/things` takes a paired device credential only
+(`resolveDeviceActor`, rate bucket `devices.liveSync`) and saves that Mac's
+device Things, events, notes and names to its own account
+(`api/utils/devices/deviceThings.ts`). No token scope can grant it, so it has no
+permissions-table row. Run `test:thing-storage:integration` and
+`node --import tsx --test app/api/utils/devices/deviceThings.test.ts`; see
+[unified Timeline](../unified-timeline.md#files-on-this-mac--2026-12-20).
+
 Private diagnostics use `api.devices-diagnostics` and
 `api.devices-node-diagnostics` 1.0.0: home-only, private owner management and
 narrow paired safe-event append. The service owns live-session/pairing fences,
@@ -269,6 +278,20 @@ signing and completing only the original reservation. Optional v4 Photos policy
 requires `api.things` 1.53.0 and `api.things-update` 1.21.0. The import map and registry describe the route;
 `test:api-capabilities` checks negotiation and `test:files:transfer-admissions`
 exercises the built API. See [transfer admissions](../file-sync-transfer-admissions.md).
+
+## Public downloads catalog
+
+`GET /api/v1/downloads` (`api.downloads` 1.0.0, route
+`app/routes/api/v1/downloads/_downloads.tsx`) is public and identical for every
+caller. `app/api/utils/downloads/releases.ts` holds the product list
+(`DOWNLOAD_PRODUCTS`: platform, copy, install steps, and either a GitHub tag
+prefix plus asset pattern, a real link, or an unavailable reason), pages through
+the GitHub releases API, drops drafts and pre-releases, and keeps a 5-minute
+in-instance cache that also serves stale data when GitHub fails. The route sets
+`s-maxage=300, stale-while-revalidate=86400`. Asset URLs must start with
+`https://github.com/`. To list a newly published app, add one product row; the
+page at `/downloads` (`app/routes/downloads.tsx`) needs no change. Tests:
+`app/api/utils/downloads/releases.test.ts` (in `test:api-capabilities`).
 
 ## Private device observations and locate actions
 

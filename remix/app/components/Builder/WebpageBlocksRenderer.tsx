@@ -37,6 +37,8 @@ import { BuilderEditing, ComponentDialog, NativeControlsEnabled } from './Native
 import { defaultsFromArgs, sanitizeArgSpecs, resolveTemplate, resolveLetScope, templateScope } from '../ComponentsLibrary/componentTemplate';
 import { type TtActionConfirmHandler, type TtActionUnownedHandler } from '../Actions/useTtActionClicks';
 import { LiveTemplate, useThingSource } from './liveComponent';
+import { showsSharedCopyPrompt } from './sourceFailure';
+import { SharedSourceCopyPrompt } from './SharedSourceCopyPrompt';
 import { htmlToNode } from './htmlToNode';
 import { EditorHistory } from '../Editor/editorHistory';
 import { RICH_HTML_SX } from './richHtmlStyles';
@@ -761,6 +763,17 @@ const ComponentBlockView = ({
 		[specs, valuesKey]
 	);
 	const source = useBlockSource({ ...block, source: block.source ?? crystal?.source }, argValues, interactive, held);
+	const runtime = useWebpageRuntime();
+	// A template that mentions the state draws its own message for it.
+	const templateHandlesState = React.useMemo(() => JSON.stringify(crystal?.render ?? null).includes('not-installed'), [crystal?.render]);
+	const copyPrompt = showsSharedCopyPrompt({
+		state: source.scope.state,
+		sharedPage: !!runtime.sharedRun,
+		canCopy: !!runtime.install,
+		pageId: runtime.pageId,
+		editing: !!chrome,
+		templateHandlesState
+	});
 	const resolved = React.useMemo(() => {
 		if (!crystal?.render) return null;
 		const authored = componentTextOverrides(crystal.render, block.args, chrome?.seamlessMode === 'edit');
@@ -836,6 +849,7 @@ const ComponentBlockView = ({
 			confirm={confirm}
 			onDoubleClickCapture={handleDoubleClick}
 		>
+			{copyPrompt ? <SharedSourceCopyPrompt /> : null}
 			{argEdit ? (
 				<Box
 					className="ttArgEditPopover"
@@ -901,9 +915,11 @@ export type WebpageBlocksRendererProps = {
 	// own (demo surfaces install the suite, then re-run); see useTtActionClicks
 	onTtActionUnowned?: TtActionUnownedHandler;
 	confirm?: TtActionConfirmHandler;
-	// how native blocks render (site pages pass the app screen; builders pass
-	// a placeholder; /p/ pages omit → native blocks render nothing)
-	renderNative?: (key: string, block: WebpageBlock) => React.ReactNode;
+	// how native blocks render (site pages pass the app screen; the app layout
+	// passes its regions; builders pass a placeholder; /p/ pages omit → native
+	// blocks render nothing). `children` is the native block's own child blocks,
+	// drawn: a frame native (the app layout's page frame) wraps them.
+	renderNative?: (key: string, block: WebpageBlock, children?: React.ReactNode) => React.ReactNode;
 	chrome?: BuilderChrome | null;
 	// full-bleed surfaces (the in-place site editor): root-level non-native
 	// blocks center at this readable width while native screens span full
@@ -1291,9 +1307,11 @@ const BlockView = (
 			/>
 		);
 	} else if (block.type === 'native') {
-		body = renderNative ? renderNative(block.native || '', block) : null;
+		const nativeChildren = block.children?.length ? <BlockList {...props} blocks={block.children} containerId={block.id} parentDirection="column" /> : undefined;
+		body = renderNative ? renderNative(block.native || '', block, nativeChildren) : null;
 		if (!body && chrome) {
 			body = (
+				<>
 				<Flex
 					alignItems="center"
 					columnGap={2}
@@ -1305,8 +1323,10 @@ const BlockView = (
 					fontFamily="var(--tt-font-mono, ui-monospace, monospace)"
 					fontSize="12px"
 				>
-					🖥 native screen · {block.native} (renders on its site page)
+					🖥 native screen · {block.native} (Thingtime draws it here)
 				</Flex>
+				{nativeChildren ? <Flex flexDirection="column" rowGap={2} paddingLeft={4} marginTop={2}>{nativeChildren}</Flex> : null}
+				</>
 			);
 		}
 	} else if (block.type === 'container') {

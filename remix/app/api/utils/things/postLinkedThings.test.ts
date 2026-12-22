@@ -48,3 +48,16 @@ test('canonical attached links preserve private, moderation and PAT visibility f
   rows[1].acl = ['tt:user'];
   assert.deepEqual((await resolvePostLinkedThings(['hidden'], null, lookup)), [], 'removing link audience revokes the embed');
 });
+
+test('attached Things follow the union of current post readers without sharing edit grants', async () => {
+  const { combinedPostAudience } = await import('./things');
+  const pub = ['tt:all'], priv = ['tt:user'];
+  assert.deepEqual(combinedPostAudience([pub, pub]), pub);
+  assert.deepEqual(combinedPostAudience([priv, pub]), pub);
+  assert.deepEqual(combinedPostAudience([priv, priv]), priv);
+  assert.deepEqual(combinedPostAudience([pub, priv]), pub);
+  assert.deepEqual(combinedPostAudience([]), priv);
+  assert.deepEqual(combinedPostAudience([['tt:custom', 'tt:user/alice/write'], ['tt:userFriends']]),
+    ['tt:custom', 'tt:user/alice', 'tt:userFriends']);
+  assert.deepEqual(combinedPostAudience([['tt:all', '-tt:user/alice']]), priv);
+});
