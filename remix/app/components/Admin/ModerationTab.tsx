@@ -1,6 +1,5 @@
 import React from 'react';
-import { Box, Button, Flex, Link, Select, Spinner, Table, Tbody, Td, Text, Th, Thead, Tr } from '@chakra-ui/react';
-import { Link as RouterLink, useParams } from 'react-router';
+import { Badge, Box, Button, Flex, Select, Spinner, Table, Tbody, Td, Text, Th, Thead, Tr } from '@chakra-ui/react';
 
 import {
 	MODERATION_MEDIA_PROVIDER_OPTIONS,
@@ -11,22 +10,13 @@ import {
 } from '~/api/utils/moderation/moderationSettingsCore';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { useApi } from '~/hooks/useApi';
-import { CARD_STYLES } from '~/theme/card';
-import { adminModerationReviewPath } from './adminRoutesCore';
-import { ModerationSubjectView } from './ModerationSubjectView';
-import { canonicalThingHref } from './moderationSubjectCore';
 
 // /admin → Moderation: the AI-moderation settings + the NSFW/TOS review
 // queue. Rows are moderationFlag things written by the analysis pipelines
 // (api/utils/moderation) for media uploads AND post/comment text; actions
 // override the verdict on the target's protected moderation stamp. Admins can
 // open raw media (the content route serves blocked bytes to admins only) or
-// read the stored text excerpt to judge the evidence. Each row opens its
-// review page (/admin/moderation/<thingId>: the Thing, where it is used and its
-// related Things) and links to the Thing's own page. Moderators only see the
-// content of public and link-shared Things: for everything else the server
-// withholds the excerpt and file name (contentHidden) and no raw media link
-// is offered.
+// read the stored text excerpt to judge the evidence.
 
 type ModerationFlagRow = {
 	id: string;
@@ -41,21 +31,10 @@ type ModerationFlagRow = {
 	attachmentOwnerId: string;
 	attachmentName: string;
 	attachmentPurpose: string | null;
-	// Not public or shared by link: excerpt and attachmentName are withheld.
-	contentHidden?: boolean;
 	reviewedBy: string | null;
 	reviewedAt: string | null;
 	createdAt: string | null;
 };
-
-const HIDDEN_ROW_TITLE = 'Content hidden: not public or shared by link';
-
-const rowTitle = (row: ModerationFlagRow): string =>
-	row.contentHidden
-		? HIDDEN_ROW_TITLE
-		: row.targetKind === 'text'
-			? `“${(row.excerpt || '').slice(0, 60) || row.attachmentId}”`
-			: row.attachmentName || row.attachmentId;
 
 type ModerationOverview = {
 	flags: ModerationFlagRow[];
@@ -64,34 +43,9 @@ type ModerationOverview = {
 	effective?: { media: string; text: string };
 };
 
-const MONO = 'var(--tt-font-mono, ui-monospace, Menlo, monospace)';
-
-const eyebrow = {
-	fontFamily: MONO,
-	fontSize: '10px',
-	fontWeight: 600,
-	letterSpacing: '0.08em',
-	textTransform: 'uppercase' as const,
-	color: 'var(--tt-muted, #9a9aa6)'
-};
-
-// House status pattern: token-colored dot + mono uppercase label.
-const statusColor = (status: string) =>
-	status === 'blocked'
-		? 'var(--tt-danger, #d6455a)'
-		: status === 'nsfw'
-			? 'var(--tt-warning, #ffbc48)'
-			: status === 'clear'
-				? 'var(--tt-positive, #2f8f4f)'
-				: 'var(--tt-faint, #b6b6c0)';
-
-// The canonical page for a queue row's Thing: /media/<id> for uploads, the
-// post page for post/comment text, the universal Thing page otherwise.
-const rowThingHref = (row: ModerationFlagRow) =>
-	canonicalThingHref({ id: row.attachmentId, kinds: [row.targetKind === 'text' ? row.attachmentPurpose || 'post' : 'attachment'] });
+const statusColor = (status: string) => (status === 'blocked' ? 'red' : status === 'nsfw' ? 'orange' : status === 'clear' ? 'green' : 'gray');
 
 export const ModerationTab = () => {
-	const { item: subjectId } = useParams();
 	const api = useApi();
 	const apiRef = React.useRef(api);
 	apiRef.current = api;
@@ -191,21 +145,18 @@ export const ModerationTab = () => {
 	const mediaNote = MODERATION_MEDIA_PROVIDER_OPTIONS.find((option) => option.id === settingsDraft?.mediaProvider)?.note;
 	const textNote = MODERATION_TEXT_PROVIDER_OPTIONS.find((option) => option.id === settingsDraft?.textProvider)?.note;
 
-	// The queue stays mounted (and keeps its loaded rows) behind a review page.
-	if (subjectId) return <ModerationSubjectView id={subjectId} onReviewed={() => void refresh()} />;
-
 	return (
 		<Box>
-			<Box {...CARD_STYLES} p={4} mb={4}>
-				<Text sx={eyebrow} mb={1}>
+			<Box border="1px solid var(--tt-border, #2a2a30)" borderRadius="var(--tt-radius-md, 12px)" p={3} mb={4}>
+				<Text fontWeight={600} fontSize="sm" mb={1}>
 					AI moderation settings
 				</Text>
-				<Text fontSize="xs" color="var(--tt-text, #5a5a66)" mb={3}>
+				<Text fontSize="xs" opacity={0.65} mb={3}>
 					Which AI analyzes each surface. Choices here override the server env default; “Default” follows the environment’s API keys.
 				</Text>
 				<Flex columnGap={6} rowGap={3} flexWrap="wrap">
 					<Box minW="260px" flex="1">
-						<Text fontSize="xs" fontWeight={600} color="var(--tt-ink, #16161a)" mb={1}>
+						<Text fontSize="xs" fontWeight={600} mb={1}>
 							Media uploads (images){effective ? ` — running: ${effective.media}` : ''}
 						</Text>
 						<Select
@@ -223,13 +174,13 @@ export const ModerationTab = () => {
 							))}
 						</Select>
 						{mediaNote ? (
-							<Text fontSize="xs" color="var(--tt-muted, #9a9aa6)" mt={1}>
+							<Text fontSize="xs" opacity={0.6} mt={1}>
 								{mediaNote}
 							</Text>
 						) : null}
 					</Box>
 					<Box minW="260px" flex="1">
-						<Text fontSize="xs" fontWeight={600} color="var(--tt-ink, #16161a)" mb={1}>
+						<Text fontSize="xs" fontWeight={600} mb={1}>
 							Post & comment text{effective ? ` — running: ${effective.text}` : ''}
 						</Text>
 						<Select
@@ -247,7 +198,7 @@ export const ModerationTab = () => {
 							))}
 						</Select>
 						{textNote ? (
-							<Text fontSize="xs" color="var(--tt-muted, #9a9aa6)" mt={1}>
+							<Text fontSize="xs" opacity={0.6} mt={1}>
 								{textNote}
 							</Text>
 						) : null}
@@ -255,7 +206,7 @@ export const ModerationTab = () => {
 				</Flex>
 			</Box>
 			<Flex alignItems="center" columnGap={3} rowGap={2} flexWrap="wrap" mb={3}>
-				<Text fontSize="sm" color="var(--tt-text, #5a5a66)">
+				<Text fontSize="sm" opacity={0.75}>
 					{overview
 						? `${overview.counts.flags} flag(s) · ${overview.counts.unanalyzedReady} attachment(s) + ${overview.counts.unmoderatedText} text post(s) awaiting analysis`
 						: '…'}
@@ -268,7 +219,7 @@ export const ModerationTab = () => {
 				</Button>
 			</Flex>
 			{error ? (
-				<Text fontSize="sm" color="var(--tt-danger, #d6455a)" mb={3}>
+				<Text fontSize="sm" color="var(--tt-danger, #e5484d)" mb={3}>
 					{error}
 				</Text>
 			) : null}
@@ -277,24 +228,11 @@ export const ModerationTab = () => {
 					<Spinner />
 				</Flex>
 			) : overview && overview.flags.length === 0 ? (
-				<Text fontSize="sm" color="var(--tt-muted, #9a9aa6)" py={4}>
+				<Text fontSize="sm" opacity={0.6} py={4}>
 					No moderation flags 🎉 — flagged uploads will appear here for review.
 				</Text>
 			) : overview ? (
-				<Box
-					overflowX="auto"
-					{...CARD_STYLES}
-					sx={{
-						'& th': {
-							fontFamily: MONO,
-							fontSize: '10px',
-							letterSpacing: '0.08em',
-							color: 'var(--tt-muted, #9a9aa6)',
-							borderColor: 'var(--tt-border-light, #f0f0f2)'
-						},
-						'& td': { borderColor: 'var(--tt-border-light, #f0f0f2)' }
-					}}
-				>
+				<Box overflowX="auto">
 					<Table size="sm" minW="880px">
 						<Thead>
 							<Tr>
@@ -310,47 +248,19 @@ export const ModerationTab = () => {
 							{overview.flags.map((row) => (
 								<Tr key={row.id}>
 									<Td>
-										<Link
-											as={RouterLink}
-											to={adminModerationReviewPath(row.attachmentId)}
-											display="block"
-											fontWeight={600}
-											fontSize="sm"
-											color={row.contentHidden ? 'var(--tt-muted, #9a9aa6)' : 'var(--tt-ink, #16161a)'}
-											fontStyle={row.contentHidden ? 'italic' : undefined}
-											noOfLines={1}
-											maxW="220px"
-											title={
-												row.contentHidden
-													? `${HIDDEN_ROW_TITLE}. Moderators only see public and link-shared content. Review ${row.attachmentId}: where it’s used and its related Things`
-													: `Review ${row.targetKind === 'text' ? row.excerpt || row.attachmentId : row.attachmentName || row.attachmentId}: where it’s used and its related Things`
-											}
-										>
-											{rowTitle(row)}
-										</Link>
-										<Text fontSize="xs" color="var(--tt-muted, #9a9aa6)">
+										<Text fontWeight={600} fontSize="sm" noOfLines={1} maxW="220px" title={row.targetKind === 'text' ? row.excerpt || row.attachmentId : row.attachmentName}>
+											{row.targetKind === 'text' ? `“${(row.excerpt || '').slice(0, 60) || row.attachmentId}”` : row.attachmentName || row.attachmentId}
+										</Text>
+										<Text fontSize="xs" opacity={0.6}>
 											{row.targetKind === 'text' ? `${row.attachmentPurpose || 'post'} text` : row.attachmentPurpose || 'unknown'} · owner{' '}
-											{row.attachmentOwnerId.slice(0, 8)}… ·{' '}
-											<Link as={RouterLink} to={rowThingHref(row)} textDecoration="underline" whiteSpace="nowrap" title="Open this Thing’s own page (normal access rules apply)">
-												Thing page
-											</Link>
+											{row.attachmentOwnerId.slice(0, 8)}…
 										</Text>
 									</Td>
 									<Td>
-										<Flex alignItems="center" columnGap={1.5}>
-											<Box width="7px" height="7px" borderRadius="2px" flexShrink={0} background={statusColor(row.status)} />
-											<Text
-												fontFamily={MONO}
-												fontSize="10px"
-												fontWeight={600}
-												letterSpacing="0.06em"
-												textTransform="uppercase"
-												color="var(--tt-muted, #9a9aa6)"
-											>
-												{row.status}
-											</Text>
-										</Flex>
-										<Text fontFamily={MONO} fontSize="10px" color="var(--tt-muted, #9a9aa6)">
+										<Badge colorScheme={statusColor(row.status)} fontSize="0.65em">
+											{row.status}
+										</Badge>
+										<Text fontSize="10px" opacity={0.6}>
 											{row.provider || '—'}
 										</Text>
 									</Td>
@@ -366,10 +276,7 @@ export const ModerationTab = () => {
 										{row.reviewedBy ? `✅ ${new Date(row.reviewedAt || '').toLocaleDateString()}` : '—'}
 									</Td>
 									<Td whiteSpace="nowrap">
-										<Button as={RouterLink} to={adminModerationReviewPath(row.attachmentId)} size="xs" variant="ghost" mr={1} title="The Thing, where it’s used and its related Things">
-											Review
-										</Button>
-										{row.targetKind === 'attachment' && !row.contentHidden ? (
+										{row.targetKind === 'attachment' ? (
 											<Button
 												as="a"
 												href={`/api/v1/attachments/content?id=${encodeURIComponent(row.attachmentId)}`}
@@ -389,14 +296,7 @@ export const ModerationTab = () => {
 										<Button size="xs" variant="outline" mr={1} isLoading={busy === `${row.id}:nsfw`} onClick={() => review(row, 'nsfw')}>
 											NSFW
 										</Button>
-										<Button
-											size="xs"
-											variant="outline"
-											color="var(--tt-danger, #d6455a)"
-											_hover={{ background: 'rgba(214, 69, 90, 0.12)' }}
-											isLoading={busy === `${row.id}:block`}
-											onClick={() => review(row, 'block')}
-										>
+										<Button size="xs" colorScheme="red" variant="outline" isLoading={busy === `${row.id}:block`} onClick={() => review(row, 'block')}>
 											Block
 										</Button>
 									</Td>
