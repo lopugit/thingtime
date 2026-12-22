@@ -172,8 +172,19 @@ export function useCommander(): CommanderState {
       setActiveView(null);
       setQuery('');
     };
+    // Another app opened the launcher with a search (com.thingtime.commander://search).
+    const handleSearch = (event: Event) => {
+      const detail = (event as CustomEvent<unknown>).detail;
+      if (typeof detail !== 'string') return;
+      setActiveView(null);
+      setQuery(detail);
+    };
     window.addEventListener('commander:launcher-opened', handleLauncherOpened);
-    return () => window.removeEventListener('commander:launcher-opened', handleLauncherOpened);
+    window.addEventListener('commander:search', handleSearch);
+    return () => {
+      window.removeEventListener('commander:launcher-opened', handleLauncherOpened);
+      window.removeEventListener('commander:search', handleSearch);
+    };
   }, [rememberRecentSearch, setActiveView, setQuery]);
 
   useEffect(() => {

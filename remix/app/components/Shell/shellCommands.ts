@@ -93,6 +93,13 @@ export const SHELL_COMMANDS = [
 	'components.sort',
 	'components.scope',
 	'components.more',
+	// The Lopu page: Chat or Voice ({mode}), show or hide the conversations
+	// column, open the conversations sheet (mobile), Sign in and Create an account.
+	'lopu.mode',
+	'lopu.sidebar',
+	'lopu.conversations',
+	'lopu.login',
+	'lopu.register',
 	'settings.tab',
 	'settings.login'
 ] as const;

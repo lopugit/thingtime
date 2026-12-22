@@ -103,6 +103,24 @@ try {
   tab.on('request', request => { if (new URL(request.url()).pathname === '/api/v1/things/search') searchRequests.push(JSON.parse(request.postData() || '{}')); });
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
     await tab.setViewportSize(viewport);
+    await tab.goto(origin + '/builder?view=grid');
+    const badge = label => tab.locator('button[aria-pressed]').filter({ hasText: label });
+    const item = thing => tab.locator(`[data-thing-id="${thing.id}"]`).getByTestId('thing-title-link');
+    await item(appA).waitFor();
+    await item(pageA).waitFor();
+    await item(componentA).waitFor();
+    assert.equal(await item(nestedFolder).count(), 0);
+    assert.equal(await badge('◫ All').getAttribute('aria-pressed'), 'true');
+    assert.equal(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    if (process.env.TT_BUILDER_EVIDENCE_DIR) await tab.screenshot({ path: join(process.env.TT_BUILDER_EVIDENCE_DIR, `kinds-${viewport.width}.png`), fullPage: true });
+    await tab.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await badge('▦ Apps').click();
+    await item(pageA).waitFor({ state: 'hidden' });
+    await item(appB).waitFor();
+    await badge('🧩 Components').click();
+    await item(componentA).waitFor();
+    await badge('◫ All').click();
+    await item(pageB).waitFor();
     for (const view of ['grid', 'list', 'columns']) {
       await tab.goto(origin + `/builder?kind=apps&view=${view}`);
       const row = tab.locator(`[data-thing-id="${appA.id}"]`);
@@ -136,13 +154,14 @@ try {
       assert.equal(new URL(tab.url()).searchParams.get('folder'), appA.id);
       assert.equal(new URL(tab.url()).searchParams.get('q'), 'Shared');
     }
-    for (const name of [/components$/i, /data$/i, /actions$/i, /schemas$/i, /All app items$/]) {
-      await tab.getByRole('button', { name }).click();
+    for (const name of [/components$/i, /data$/i, /actions$/i, /schemas$/i, /◫ All$/]) {
+      await badge(name).click();
       assert.equal(new URL(tab.url()).searchParams.get('folder'), appA.id);
       assert.equal(new URL(tab.url()).searchParams.get('q'), 'Shared');
       assert.equal(await tab.getByText('Shared Beta page', { exact: true }).count(), 0);
     }
     await tab.getByRole('button', { name: /pages$/i }).click();
+    await item(pageA).waitFor();
     await tab.getByRole('button', { name: 'Newest first', exact: true }).click();
     await tab.getByRole('menuitem', { name: /Name A–Z/ }).click();
     await tab.getByRole('button', { name: 'Group', exact: true }).click();
@@ -187,7 +206,7 @@ try {
     await tab.waitForURL(url => url.searchParams.get('folder') === appA.id);
     await tab.goForward();
     await tab.waitForURL(url => url.searchParams.get('folder') === nestedFolder.id);
-    await tab.getByRole('button', { name: 'All apps', exact: true }).click();
+    await tab.getByRole('button', { name: 'Builder', exact: true }).click();
     await tab.getByTestId('thing-title-link').filter({ hasText: 'Beta acceptance app' }).waitFor();
     assert.equal(new URL(tab.url()).searchParams.has('folder'), false);
   }

@@ -1,5 +1,6 @@
 import React from 'react';
 import { COLLECTION_SIZES, collectionWindow, type CollectionSize } from './collectionWindow';
+import { sentinelShouldLoadMore } from '../../hooks/useLoadMoreSentinel';
 
 export type CollectionFilter<T> = { key: string; label: string; value: (item: T) => string; options?: { value: string; label: string }[] };
 export function CollectionSizeSelect({
@@ -176,16 +177,17 @@ export function CollectionList<T>({
 	const revealMore = React.useCallback(() => setVisible((value) => value + 10), []);
 	React.useEffect(() => {
 		if (size !== 'infinite' || !more || loading || error || !sentinel.current || typeof IntersectionObserver === 'undefined') return;
+		const target = sentinel.current;
 		const observer = new IntersectionObserver(
 			(entries) => {
-				if (entries.some((entry) => entry.isIntersecting)) {
+				if (sentinelShouldLoadMore(entries, target, 100)) {
 					observer.disconnect();
 					revealMore();
 				}
 			},
 			{ rootMargin: '100px' }
 		);
-		observer.observe(sentinel.current);
+		observer.observe(target);
 		return () => observer.disconnect();
 	}, [size, more, loading, error, window.end, revealMore]);
 	return (

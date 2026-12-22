@@ -66,8 +66,12 @@ final class CommanderAppDelegate: NSObject, NSApplicationDelegate {
   }
 
   func application(_ application: NSApplication, open urls: [URL]) {
-    for url in urls where CommanderOAuthCallback.isValid(url) {
-      receiveOAuthCallback(url)
+    for url in urls {
+      if CommanderOAuthCallback.isValid(url) {
+        receiveOAuthCallback(url)
+      } else if let query = CommanderSearchLink.query(url) {
+        showMostRecentLauncher(query: query)
+      }
     }
   }
 
@@ -313,14 +317,15 @@ final class CommanderAppDelegate: NSObject, NSApplicationDelegate {
     _ = try? createLauncher(show: true, screen: activeScreen())
   }
 
-  private func showMostRecentLauncher() {
+  private func showMostRecentLauncher(query: String? = nil) {
     guard let launcher = launcher(for: .open) else {
-      _ = try? createLauncher(show: true, screen: activeScreen())
+      let created = try? createLauncher(show: query == nil, screen: activeScreen())
+      if let query { created?.show(on: activeScreen(), query: query) }
       return
     }
     markRecent(launcher.id)
-    if launcher.isPinned && launcher.isVisible { launcher.focus() }
-    else { launcher.show(on: activeScreen()) }
+    if query == nil && launcher.isPinned && launcher.isVisible { launcher.focus() }
+    else { launcher.show(on: activeScreen(), query: query) }
   }
 
   private func toggleMostRecentLauncher() {

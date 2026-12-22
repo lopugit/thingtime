@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { LUCIDE_ICONS, LUCIDE_FOR_EMOJI } from '~/theme/icons';
-import { buildThingsBackgroundMenu, buildThingsItemMenu } from './thingsMenuModel';
+import { buildThingsBackgroundMenu, buildThingsDeviceMenu, buildThingsItemMenu } from './thingsMenuModel';
 import type { ThingsThing } from './thingsCore';
 
 const component = {
@@ -91,4 +91,30 @@ test('New page is offered in writable browser menus and omitted in pickers and a
   assert.deepEqual(pageActions(true, true).map(action => action.label), ['New page']);
   assert.equal(pageActions(true, false).length, 0);
   assert.equal(pageActions(false, true).length, 0);
+});
+
+test('the browse background menu leads with Paste and offers uploads wherever it can create', () => {
+  const options = { clipboardCount: 0, itemCount: 0, sort: 'newest', groupBy: 'none', view: 'grid', displayMode: 'name', allowNewPage: true } as const;
+  const create = buildThingsBackgroundMenu(options).sections[0].actions.map(action => action.command);
+  assert.equal(create[0], 'paste');
+  assert.ok(create.includes('upload'));
+  const readOnly = buildThingsBackgroundMenu({ ...options, allowCreation: false }).sections.flatMap(section => section.actions).map(action => action.command);
+  assert.ok(!readOnly.includes('upload') && !readOnly.includes('paste'));
+});
+
+test('device menus put Delete after navigation and pin actions, independently of pin availability', () => {
+  for (const pinState of [undefined, { pinned: true }, { pinned: false }]) {
+    const menu = buildThingsDeviceMenu({ deviceId: 'device', canDelete: true, pinState });
+    assert.equal(menu.sections.at(-1)?.id, 'danger');
+    assert.equal(menu.sections.at(-1)?.actions[0]?.command, 'delete');
+  }
+  assert.ok(!buildThingsDeviceMenu({ deviceId: 'device', canDelete: false }).sections.some(section => section.id === 'danger'));
+});
+
+test('all ordinary Things browser kinds share the owned Delete action', () => {
+  for (const kind of ['folder', 'attachment', 'file', 'post', 'data', 'schema', 'component', 'webpage', 'action', 'comment', 'chat-archive', 'theme', 'feed-algorithm']) {
+    const thing = { id: 'owned', thingtime: [kind], author: { id: 'owner' }, crystal: {} } as any;
+    assert.ok(commands({ thing, actCount: 1, clipboardCount: 0, ownerId: 'owner' }).includes('delete'), kind);
+    assert.ok(!commands({ thing, actCount: 1, clipboardCount: 0, ownerId: 'other' }).includes('delete'), kind);
+  }
 });

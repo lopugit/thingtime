@@ -1,5 +1,16 @@
 # UI shell, menus and design system
 
+## Shared top navigation
+
+`Nav/Nav.tsx` renders the default native toolbar on web and app installs. Back and Forward
+use router history, Refresh reloads the current document, and Search opens
+Commander. The account, notifications and editor controls follow the same
+signed-in and route rules on every platform. Compact widths adjust spacing and
+account text. Electron's `GlobalStyles.tsx` titlebar styles reserve space for the
+window controls and keep the shared toolbar clickable. On phones, the page menu
+provides Home. The optional Halo, Command and Orbit Builder navs already expose
+Refresh through the registered `page.reload` shell command.
+
 ## Contextual AI waterfall selection
 
 `AI/AiWaterfallSelector.tsx` matches its opening configuration to the saved
@@ -471,8 +482,9 @@ and the appearance settings.
   **Customise profile page in Builder** for `thingtime-profile`,
   **Customise Things page in Builder** for `thingtime-things`,
   **Customise Messages in Builder** for `thingtime-messages`,
-  **Customise notifications in Builder** for `thingtime-notifications`, and
-  **Customise search in Builder** for `thingtime-search`.
+  **Customise notifications in Builder** for `thingtime-notifications`,
+  **Customise search in Builder** for `thingtime-search`, and
+  **Customise Lopu page in Builder** for `thingtime-lopu`.
 - **Builder drawer.** In Builder Thingtime (interface mode `builder`, not the
   desktop app) the drawer panel and the drawer hover popup draw
   `schemas/thingtimeApp/drawerComponent.ts` (classes `ttd-`) in place of the
@@ -550,7 +562,7 @@ and the appearance settings.
   `Shell/ShellPageHost.tsx` (`page="profile"`) lazily with the native layout as
   the Suspense fallback. The Edit profile modal stays outside the host.
   - **One host.** `ShellPageHost` serves every rebuilt page (Thing page,
-    profile, Things library, feed, Messages, the notification history, search, each settings category): `page` picks the saved
+    profile, Things library, feed, Messages, the notification history, search, the Lopu page, each settings category): `page` picks the saved
     page key, cache key, built-in Component and slot names. A new page adds one
     row to its `PAGES` table, a scope in `shellScope.ts`, slot names in
     `shellContext.tsx` and commands in `shellCommands.ts`. A slot repeated by
@@ -821,6 +833,36 @@ and the appearance settings.
     the pressed and busy states, pill hover and press, the view layouts,
     slots and the card key,
     example data, block expansion, the query icon and the render policy.
+- **Builder Lopu page.** In Builder Thingtime (not the desktop app) `/lopu`
+  and `/lopu/:chatId` draw `schemas/thingtimeApp/lopuPageComponent.ts`
+  (classes `ttlp-`) around the native conversations list and chat.
+  `Lopu/LopuPage.tsx` is the seam: it builds the conversations list, the chat
+  surface and the phone's conversations sheet once, draws the native layout in
+  native mode and in voice mode (`/lopu/voice` stays native), and in Builder
+  chat mode loads `ShellPageHost` (`page="lopu"`) lazily with the native
+  layout as the Suspense fallback. The sheet is a dialog outside the page.
+  - **Data.** `shell.lopuPage.*` (`ShellLopuPageScope`; `shell.lopu` is the
+    navbar's Lopu button): `signedIn`, `status` (the model/verification
+    line), `chatHref`, `voiceHref`, `sidebarOpen` and `has.<part>`. The phone
+    layout follows `shell.mobile`, the native page's breakpoint. The editor
+    shows `EXAMPLE_SHELL_LOPU_PAGE`.
+  - **Commands.** `lopu.mode {mode}` (Chat and Voice, links with their
+    hrefs), `lopu.sidebar` (show or hide the conversations column),
+    `lopu.conversations` (the phone's conversations sheet), `lopu.login` and
+    `lopu.register`. `lopu.toggle` stays the navbar's button.
+  - **Slots.** `lopu-conversations` (desktop, while the column is open) and
+    `lopu-chat` (thread, composer, model and attachment pickers, streaming).
+    The eyebrow, title, status, the 🦄 avatar (ring and disc), Chat | Voice,
+    the toggles, the phone header, the column frames and the signed-out
+    welcome (each of its five lines, Sign in, Create an account) are editable
+    blocks.
+  - **Keyboard.** The native page passes the visual viewport to the phone
+    layout as `--tt-lopu-page-height` and `--tt-lopu-page-bottom`, so the
+    composer stays above an open keyboard; the template falls back to `100dvh`.
+  - **Parity.** `lopuPageComponent.test.ts` checks the rules, commands and
+    their inputs, Chat's `aria-current`, the toggle's label and pressed
+    state, slots, example data, editable text, block expansion and the render
+    policy.
 - **Reordering a templated list (`ttReorder`).** Template schema 1.11.0. On an
   element that holds one keyed `ttEach`, `ttReorder: { action, inputs?, handle? }`
   lets a visitor hold and drag a row; the drop runs `action` once with `ids`,
@@ -894,6 +936,19 @@ refused push stays visible on that branch; it does not turn healthy History read
 into an error. Unknown outcomes retain the original request identity.
 Draft recovery uses the account-scoped `TimelineProvider` queue independently
 of an open modal. See [contract and acceptance](../unified-timeline.md).
+On the Mac app, `/history` also renders `MacFileHistory` ("Files on this Mac"):
+Commander's on-device file record history, read newest first through the
+`thingtime-desktop:file-history` bridge (`electron/lib/commander-file-history.cjs`,
+which runs Commander's indexer with `serve --reader`). Nothing is uploaded;
+row text comes from `macFileHistoryText.ts`. The same history is the first
+Timeline source: the Mac app publishes a registry of sources
+(`electron/lib/timeline-sources.cjs`, `thingtime-desktop:timeline-sources`),
+History discovers them (`desktopTimelineSources.ts`) and merges their events
+about device-stored Things (`store: "device:<id>"`, `remix/app/timeline/sources.ts`,
+`useTimelineSources.ts`) into every look. Selecting one opens
+`DeviceThingDetail.tsx` (path, size, This Thing's history, Reveal in Finder,
+Open in Commander, notes and names kept on the Mac). Each source has its own
+toolbar switch (`hide=`); **Source → This device** shows only them.
 
 The compact Commander trigger opens shortcuts, recents, remote search and
 commands in one surface. Builder page/component menus share `BuilderThingMenu`;
@@ -1135,6 +1190,18 @@ fields retain their menu and validation focus; click propagation is irrelevant.
 Actual slot replacement, disable and unmount end the binding. `scripts/routes-map.browser.mjs` covers same-popup refresh, conditional controls, replacement/disable,
 keyboard focus and iframe ownership; the real API authored-control fixture
 retains ordinary/rich form submission coverage.
+
+## Shared pages whose sources need the owner's account
+
+On a `/p/` page the viewer does not own, a live Component whose source comes
+back `not-installed` (`Builder/sourceFailure.ts`: the server prepares browser
+Actions only for their owner) shows one quiet line and a **Copy to my Builder**
+button under that Component (`Builder/SharedSourceCopyPrompt.tsx`, wired in
+`ComponentBlockView` in `WebpageBlocksRenderer.tsx`). The button opens the
+page's own copy dialog (`useCopyPage` through `runtime.install`).
+`showsSharedCopyPrompt` decides when: not for owners, seeded suites (reserved `webpage-` ids; `runtime.source` is `system` for every unowned page), Builder
+editing, other states, or a template whose render mentions `not-installed`
+(it draws its own message). Unit test: `sourceFailure.test.ts`.
 
 ## Inert previews during reviewed creation
 
