@@ -83,9 +83,9 @@ function PostThingMenuSession({ post, mediaThing, isOwner, canModerate, canRepor
       ...(flairs === null ? [{ id: 'loading', label: 'Loading flairs…', icon: '🏷️', disabled: true }] : [])
     ] }] } }] });
   }
-  return <PersistedThingMenu id={post.id} initialThing={post} label={mediaThing ? 'Media options' : 'Post options'} openHref={openHref}
+  return <PersistedThingMenu id={post.id} initialThing={post} label={mediaThing ? 'Media options' : post.thingtime.includes('comment') ? 'Comment actions' : 'Post options'} openHref={openHref}
     onOpen={onOpen} onRenamed={handlers.rename} extensions={extensions} capabilities={{ edit: isOwner && !mediaThing, delete: isOwner && !mediaThing,
-      share: isOwner && !mediaThing && !localOnly ? { submenu: { title: 'Share / permissions', sections: [privacy] } } : false }}
+      share: isOwner && !mediaThing && !post.thingtime.includes('comment') ? { submenu: { title: 'Share / permissions', sections: [privacy] } } : false }}
     onAction={({ action }) => {
       const command = action.command;
       if (command === 'save-template') { void saveTemplate(); }
