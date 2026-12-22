@@ -256,7 +256,7 @@ describe('PersistentStore Thingtime defaults', () => {
       const store = new PersistentStore();
       await store.load();
       expect(store.snapshot().settings.indexing).toMatchObject({
-        version: 5,
+        version: 6,
         enabled: true,
         roots: ['/'],
         respectGitIgnore: true,

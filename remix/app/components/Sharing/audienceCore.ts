@@ -1,3 +1,4 @@
+import { embeddedApp } from '../Builder/appParticipation';
 import { isFolderThing } from '../../schemas/folderThing';
 // One audience vocabulary for every Thing surface. Posts, Builder pages,
 // components, folders and generic data Things all persist the same ACL
@@ -65,6 +66,7 @@ export const thingPath = (thing: Pick<LinkableThing, 'id' | 'thingtime' | 'cryst
 	const id = encodeURIComponent(thing.id);
 	if (thing.thingtime.includes('attachment')) return `/media/${id}`;
 	if (thing.thingtime.includes('comment')) return `/post/${id}`;
+	if (embeddedApp(thing)) return universalThingLink(thing.id);
 	if (isFolderThing(thing)) return `/things?folder=${id}`;
 	if (thing.thingtime.includes('post')) return `/post/${id}`;
 	if (thing.thingtime.includes('action')) return `/actions/${id}`;

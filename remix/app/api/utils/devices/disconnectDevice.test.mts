@@ -11,7 +11,7 @@ mock.module(new URL('../mongodb/collections.ts', import.meta.url).href, {
 		getHomeThingsCollection: async () => ({
 			findOne: async (query: any, options: any) => {
 				assert.equal(options.session, transaction);
-				return rows.find((row) => row.ownerId === query.ownerId && row.shareId === query.shareId && query.thingtime === 'device') ?? null;
+				return rows.find((row) => row.ownerId === query.ownerId && row.shareId === query.shareId && query.thingtime === row.kind) ?? null;
 			}
 		}),
 		getSessionsCollection: async () => ({
@@ -29,6 +29,16 @@ mock.module(new URL('../mongodb/collections.ts', import.meta.url).href, {
 		}),
 		withHomeMongoTransaction: async (work: any) => work(transaction)
 	}
+});
+mock.module(new URL('../storage/accountedThings.ts', import.meta.url).href, {
+  namedExports: {
+    HOME_ACCOUNTED_STORAGE_OPTIONS: { accountedPlane: 'home' },
+    deleteAccountedThing: async (_things: any, filter: any, options: any) => {
+      assert.deepEqual(options, { session: transaction, accountedPlane: 'home' });
+      assert.equal(filter.thingtime, 'device');
+      rows = rows.filter(row => row.ownerId !== filter.ownerId || row.shareId !== filter.shareId || row.kind !== 'device');
+    }
+  }
 });
 mock.module(new URL('../auth/getCurrentUser.ts', import.meta.url).href, { namedExports: { getCurrentUser: async () => user } });
 mock.module(new URL('../rateLimit/enforce.ts', import.meta.url).href, {
@@ -49,8 +59,9 @@ beforeEach(() => {
 	limit = { allowed: true };
 	writes = 0;
 	rows = [
-		{ ownerId: 'owner', shareId: 'device' },
-		{ ownerId: 'other', shareId: 'foreign' }
+		{ ownerId: 'owner', shareId: 'device', kind: 'device' },
+		{ ownerId: 'owner', shareId: 'file', kind: 'file' },
+		{ ownerId: 'other', shareId: 'foreign', kind: 'device' }
 	];
 	records = [
 		{ userId: 'owner', deviceId: 'device', purpose: 'device' },
@@ -89,7 +100,7 @@ test('disconnect revokes every matching credential and preserves other accounts,
 	assert.deepEqual(rows, before);
 });
 test('unknown and foreign devices, extra owner IDs and malformed inputs never mutate sessions', async () => {
-	for (const body of [null, [], {}, { deviceId: 'device', ownerId: 'other' }, { deviceId: ' device' }, { deviceId: 1 }]) {
+	for (const body of [null, [], {}, { deviceId: 'device', ownerId: 'other' }, { deviceId: 'device', deleteDevice: false }, { deviceId: ' device' }, { deviceId: 1 }]) {
 		const result = await disconnectDevice('owner', body);
 		assert.equal(result.ok, false);
 		if (!result.ok) assert.equal(result.status, 400);
@@ -119,4 +130,16 @@ test('route refuses missing/full-account mismatch, wrong method and rate-limit f
 	privateResponse(response);
 	assert.equal(response.headers.get('Retry-After'), '60');
 	assert.equal(writes, 0);
+});
+
+test('delete removes only the owned device and revokes its credentials in the home transaction', async () => {
+  const body = { deviceId: 'device', deleteDevice: true };
+  const response = await action({ request: request(body) });
+  privateResponse(response);
+  assert.deepEqual(await response.json(), { ok: true, deviceId: 'device', disconnected: true, deleted: true });
+  assert.deepEqual(rows.map(row => row.shareId), ['file', 'foreign']);
+  assert.deepEqual(records.map(row => !!row.revokedAt), [true, true, false, false, false]);
+  assert.equal((await action({ request: request(body) })).status, 404);
+  assert.equal((await action({ request: request({ ...body, deviceId: 'foreign' }) })).status, 404);
+  assert.equal(writes, 1);
 });

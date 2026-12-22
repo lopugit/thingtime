@@ -53,6 +53,7 @@ export const action = async ({ request }: { request: Request }) => {
       ...(body && typeof body === 'object' && 'folderId' in body ? { folderId: body.folderId } : {})
     },
     {
+      ownerPostWrite: actor.kind === 'user',
       replaceCrystal: body?.replaceCrystal === true,
       expectedAclRevision: body?.expectedAclRevision,
       expectedUpdatedAt: body?.expectedUpdatedAt

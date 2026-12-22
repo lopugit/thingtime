@@ -345,6 +345,7 @@ const VisibilityChip = ({ thing }: { thing: ThingsThing }) => {
 // Grid view — Drive-style tiles ('name') that become a gallery in 'preview'.
 
 export const ThingsGridView = ({
+  leading,
   singleColumn = false,
   items,
   handlers,
@@ -365,8 +366,11 @@ export const ThingsGridView = ({
   handlers: ThingsItemHandlers;
   displayMode: ThingsDisplayMode;
   schemaRenderFor?: SchemaRenderLookup;
+  /** Rendered as the first tile, before devices and items (the add card). */
+  leading?: React.ReactNode;
 } & ThingsDevicePresentation) => (
 	<Grid gap={3} templateColumns={singleColumn ? 'minmax(0, 1fr)' : `repeat(auto-fill, minmax(min(100%, ${displayMode === 'preview' ? '230px' : handlers.compact ? '110px' : '150px'}), 1fr))`}>
+		{leading}
 		{devices.map((state) =>
 			state.summary ? (
 				<Box key={`device:${state.deviceId}`} minWidth={0} data-pin-id={devicePinControlFor?.(state)?.pinned ? state.deviceId : undefined} sx={PIN_DROP_SX}>
@@ -455,6 +459,7 @@ export const ThingsGridView = ({
 // List view — the columns layout (name, kind, audience, tags, updated).
 
 export const ThingsListView = ({
+  leading,
   items,
   handlers,
   onToggleAll,
@@ -479,8 +484,11 @@ export const ThingsListView = ({
   hideHeader?: boolean;
   displayMode: ThingsDisplayMode;
   schemaRenderFor?: SchemaRenderLookup;
+  /** Rendered above the list (the add card). */
+  leading?: React.ReactNode;
 } & ThingsDevicePresentation) => (
-	<Flex direction="column" gap={devices.length && items.length ? 3 : 0}>
+	<Flex direction="column" gap={(devices.length && items.length) || leading ? 3 : 0}>
+		{leading}
 		{devices.length ? (
 			<Box {...CARD_STYLES} overflow="hidden" padding={0}>
 				{devices.map((state) =>
@@ -634,7 +642,8 @@ export const ThingsColumnsView = ({
 	onDeviceContextMenu,
 	deviceFooter,
 	deviceSetup,
-  devicePinControlFor
+  devicePinControlFor,
+  leading
 }: {
   // folder ids by depth; index 0 is always null (the root)
   path: (string | null)[];
@@ -648,6 +657,8 @@ export const ThingsColumnsView = ({
   onNewFolder?: (parentId: string | null) => void;
   displayMode: ThingsDisplayMode;
   schemaRenderFor?: SchemaRenderLookup;
+  /** Rendered first in the root column, before devices and items (the add card). */
+  leading?: React.ReactNode;
 } & ThingsDevicePresentation) => (
 	<Flex {...CARD_STYLES} alignItems="stretch" minHeight="320px" overflowX="auto" padding={0} sx={{ WebkitOverflowScrolling: 'touch' }}>
     {path.map((folderId, depth) => {
@@ -667,6 +678,7 @@ export const ThingsColumnsView = ({
           sx={{ '&:last-of-type': { borderRight: 'none' } }}
           width={['85vw', '260px']}
         >
+					{depth === 0 && leading ? <Box paddingX={2} paddingY={1}>{leading}</Box> : null}
 					{depth === 0
 						? devices.map((state) =>
 								state.summary ? (

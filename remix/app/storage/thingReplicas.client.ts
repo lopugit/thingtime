@@ -106,7 +106,7 @@ export async function queueStoredThingUpdate(scope: Omit<ReplicaScope, 'deviceId
 
 /** The usual owner edit must not fall through to cloud when a new or
  * missing device copy has no locally cached copy of a paused policy. */
-export async function checkGenericCloudThingUpdate(scope: Omit<ReplicaScope, 'deviceId'>, id: string,
+export async function checkGenericCloudThingUpdate(scope: Omit<ReplicaScope, 'deviceId'> & { rendererOrigin?: string }, id: string,
   check: () => void, onIdentityChange: () => void, signal?: AbortSignal,
   transport = { fetch, requireCapability: requireThingtimeCapability }): Promise<string | null | undefined> {
   if (scope.dataPlane !== 'home') return;
@@ -128,7 +128,7 @@ export async function checkGenericCloudThingUpdate(scope: Omit<ReplicaScope, 'de
         !Object.prototype.hasOwnProperty.call(manifest.features, 'api.things-storage-policy')) return;
     throw error;
   }
-  const client = createThingStorageClient({ origin: scope.apiOrigin, ownerId: scope.ownerId, dataPlane: 'home' },
+  const client = createThingStorageClient({ origin: scope.apiOrigin, rendererOrigin: scope.rendererOrigin, ownerId: scope.ownerId, dataPlane: 'home' },
     { signal: lifetime, assertCurrent: check, onIdentityChange }, transport);
   let current: ThingStoragePolicyResponse;
   try { current = await client.read(id); }

@@ -115,6 +115,7 @@ function emptyPersistedState() {
 	return {
 		autoStartNodeOnLaunch: true,
 		autoUpdateApp: true,
+		autoUpdateWeb: true,
 		nodePanelDismissals: {},
 		customEndpoints: [],
 		customMenuBarIconPath: null,
@@ -145,6 +146,7 @@ function normalizePersistedState(value) {
 	}
 	state.autoStartNodeOnLaunch = typeof value.autoStartNodeOnLaunch === 'boolean' ? value.autoStartNodeOnLaunch : true;
 	state.autoUpdateApp = typeof value.autoUpdateApp === 'boolean' ? value.autoUpdateApp : true;
+	state.autoUpdateWeb = typeof value.autoUpdateWeb === 'boolean' ? value.autoUpdateWeb : true;
 	state.selectedEndpointId = typeof value.selectedEndpointId === 'string' ? value.selectedEndpointId : null;
 	if (typeof value.selectedEndpointLabel === 'string') {
 		try {
@@ -252,6 +254,7 @@ class DesktopSettingsStore {
 		return {
 			autoStartNodeOnLaunch: this.state.autoStartNodeOnLaunch,
 			autoUpdateApp: this.state.autoUpdateApp,
+			autoUpdateWeb: this.state.autoUpdateWeb,
 			customMenuBarIconConfigured: Boolean(this.state.customMenuBarIconPath && fs.existsSync(this.state.customMenuBarIconPath)),
 			endpointProfiles: profiles.map(({ id, label, source, url }) => ({ id, label, source, url })),
 			menuBarIcons: MENU_BAR_ICONS,
@@ -377,6 +380,15 @@ class DesktopSettingsStore {
 		return this.enqueue(async () => {
 			if (typeof enabled !== 'boolean') throw new Error('Choose whether Thingtime should start its managed node when the app launches.');
 			this.state.autoStartNodeOnLaunch = enabled;
+			await this.persist();
+			return this.snapshot();
+		});
+	}
+
+	async setAutoUpdateWeb(enabled) {
+		return this.enqueue(async () => {
+			if (typeof enabled !== 'boolean') throw new Error('Choose whether Thingtime should load web updates automatically.');
+			this.state.autoUpdateWeb = enabled;
 			await this.persist();
 			return this.snapshot();
 		});
