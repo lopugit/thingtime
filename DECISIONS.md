@@ -217,6 +217,21 @@ These patterns show up again and again — default to them when unsure:
   pink (`colorScheme="pink"`), because native Search does, so no theme
   (Contrast included) changes them yet; moving both layouts to the theme
   accent (`--tt-accent`) is one later change.
+- **Components: the library's frame is a Builder page; the query box and the
+  cards stay native.** In Builder Thingtime `/components` draws one page
+  (`thingtime-components`): the header, the 💎 Schemas button, the search
+  field and Search button, each library, view, sort and show pill, the count
+  line, the card list, the empty messages and Load more are editable blocks.
+  Each pill is its own block, not a list built from data, so a person can drop
+  or reorder a single filter. The query box, the administrators' catalog
+  importer, the scroll sentinel and each component card are native parts in
+  slots. The cards stay native because each holds a live preview, an args
+  editor, the schema view, reactions, an audience picker and save flows; a
+  row template does not fit them. The card list is one block whose layout
+  follows the chosen view, so grid, feed and columns are restyled in one
+  place. No "New component" button was added, because native has none.
+  `/components/:key` and its docs stay native. Native stays the default;
+  **Customise Components page in Builder** opens the page.
 - **Lopu: the chat page's frame is a Builder page; the conversations and the
   chat stay native.** In Builder Thingtime `/lopu` draws one page
   (`thingtime-lopu`): the header (eyebrow, 🦄 avatar, title, status), Chat |

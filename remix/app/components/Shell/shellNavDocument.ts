@@ -6,6 +6,7 @@ import { thingtimeMessagesPageComponent } from '~/schemas/thingtimeApp/messagesP
 import { thingtimeNotificationsPageComponent } from '~/schemas/thingtimeApp/notificationsPageComponent';
 import { thingtimeProfilePageComponent } from '~/schemas/thingtimeApp/profilePageComponent';
 import { thingtimeSearchPageComponent } from '~/schemas/thingtimeApp/searchPageComponent';
+import { thingtimeComponentsPageComponent } from '~/schemas/thingtimeApp/componentsPageComponent';
 import { thingtimeSettingsPageComponents } from '~/schemas/thingtimeApp/settingsPageComponents';
 import { thingtimeThingsPageComponent } from '~/schemas/thingtimeApp/thingsPageComponent';
 import { thingtimeThingPageComponent } from '~/schemas/thingtimeApp/thingPageComponent';
@@ -84,6 +85,11 @@ export const SEARCH_PAGE_KEY = 'thingtime-search';
 
 export const defaultSearchPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeSearchPageComponent, 'shell-search');
 
+// The Components library's: suiteAppPageKey('thingtime', 'components').
+export const COMPONENTS_PAGE_KEY = 'thingtime-components';
+
+export const defaultComponentsPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeComponentsPageComponent, 'shell-components');
+
 // The Lopu page's: suiteAppPageKey('thingtime', 'lopu').
 export const LOPU_PAGE_KEY = 'thingtime-lopu';
 
@@ -123,6 +129,7 @@ export const feedPageDocumentCacheKey = (viewerId: string, dataPlane: string): s
 export const messagesPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-messages:${dataPlane}:${viewerId}`;
 export const notificationsPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-notifications:${dataPlane}:${viewerId}`;
 export const searchPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-search:${dataPlane}:${viewerId}`;
+export const componentsPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-components:${dataPlane}:${viewerId}`;
 export const lopuPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-lopu:${dataPlane}:${viewerId}`;
 export const settingsPageDocumentCacheKey =
 	(tab: SettingsTab) =>
