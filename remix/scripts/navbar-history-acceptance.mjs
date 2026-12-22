@@ -37,21 +37,27 @@ try {
 
       const page = await context.newPage();
       await page.goto(origin, { waitUntil: 'domcontentloaded' });
-      const nav = page.locator('.thingtimeTopNav nav');
+      // The desktop app keeps the classic titlebar navbar; everywhere else a fresh profile draws Halo.
+      const halo = host !== 'macOS';
+      const wide = !halo || width >= 768;
+      const nav = page.locator(halo ? '.ttShellNav[data-nav-variant="halo"] nav' : '.thingtimeTopNav nav');
       const back = nav.getByRole('button', { name: 'Back', exact: true });
       const forward = nav.getByRole('button', { name: 'Forward', exact: true });
       const refresh = nav.getByRole('button', { name: 'Refresh', exact: true });
-      const menu = page.getByRole('button', { name: 'Open menu', exact: true });
-      const search = nav.getByRole('button', { name: 'Open Commander search', exact: true });
+      const menu = page.getByRole('button', { name: halo ? 'Open the drawer' : 'Open menu', exact: true });
+      const search = nav.getByRole('button', { name: halo ? 'Search or run a command' : 'Open Commander search', exact: true });
       const login = nav.getByRole('link', { name: /login/i });
-      const home = nav.getByRole('link', { name: 'Home', exact: true });
+      const home = nav.getByRole(halo ? 'button' : 'link', { name: 'Home', exact: true });
       const account = signedIn ? nav.getByRole('link', { name: user.displayName }) : login;
       const bell = nav.getByRole('button', { name: 'Notifications', exact: true });
-      const lopu = nav.getByRole('button', { name: 'Talk to Lopu' });
+      const lopu = nav.getByRole('button', { name: halo ? 'Ask Lopu' : 'Talk to Lopu' });
       if (host === 'macOS') await page.locator('html.thingtime-electron-desktop').waitFor();
       if (ios) await page.locator('html.thingtime-native-webview').waitFor();
 
-      const boxes = await Promise.all([menu, back, forward, refresh, ...(width >= 768 ? [home] : []), search, account, ...(signedIn ? [bell] : []), lopu].map(async control => {
+      const boxes = await Promise.all((halo
+        ? [menu, ...(wide ? [home, back, forward, refresh] : []), search, lopu, ...(signedIn ? [bell] : []), account]
+        : [menu, back, forward, refresh, home, search, account, ...(signedIn ? [bell] : []), lopu]
+      ).map(async control => {
         await control.waitFor();
         return control.boundingBox();
       }));
@@ -60,35 +66,38 @@ try {
         assert.ok(boxes[i - 1].x + boxes[i - 1].width <= boxes[i].x + 1, 'Navbar controls must not overlap');
       }
 
-      if (width < 768) assert.equal(await home.count(), 0, 'The page menu supplies Home at phone widths');
+      if (!wide) for (const control of [home, back, forward, refresh]) assert.equal(await control.count(), 0, 'The page menu supplies Home and history at phone widths');
 
       const press = control => ios ? control.tap() : control.click();
+      const goBack = () => wide ? press(back) : page.goBack();
+      const goForward = () => wide ? press(forward) : page.goForward();
       const path = signedIn ? '/profile' : '/login';
       await press(account);
       await page.waitForURL(`${origin}${path}`);
-      if (ios) await back.tap();
+      if (!wide || ios) await goBack();
       else {
         await back.focus();
         await back.press('Enter');
       }
       await page.waitForURL(`${origin}/`);
-      await press(forward);
+      await goForward();
       await page.waitForURL(`${origin}${path}`);
       const timeOrigin = await page.evaluate(() => performance.timeOrigin);
-      await Promise.all([page.waitForEvent('load'), press(refresh)]);
+      await Promise.all([page.waitForEvent('load'), wide ? press(refresh) : page.reload()]);
       assert.equal(page.url(), `${origin}${path}`);
       await account.waitFor();
-      await press(back);
+      await goBack();
       await page.waitForURL(`${origin}/`);
-      await press(forward);
+      await goForward();
       await page.waitForURL(`${origin}${path}`);
       assert.ok(await page.evaluate(previous => performance.timeOrigin > previous, timeOrigin));
       assert.equal(await page.evaluate(() => performance.getEntriesByType('navigation')[0].type), 'reload');
 
       await page.goto(origin, { waitUntil: 'domcontentloaded' });
       await press(menu);
-      const close = page.getByRole('button', { name: 'Close menu', exact: true });
-      await press(close);
+      // Halo's drawer button toggles; by keyboard, because the open drawer moves the bar on a phone.
+      if (halo) await menu.press('Enter');
+      else await press(page.getByRole('button', { name: 'Close menu', exact: true }));
       await press(search);
       const dialog = page.getByRole('dialog').filter({ visible: true }).first();
       await dialog.waitFor();

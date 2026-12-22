@@ -1114,7 +1114,6 @@ export const ComponentsBrowsePage = () => {
     <Input
       _placeholder={{ color: 'var(--tt-text, #5a5a66)' }}
       border="none"
-      fontSize="md"
       height="100%"
       onChange={(event) => setQ(event.target.value)}
       outline="none"

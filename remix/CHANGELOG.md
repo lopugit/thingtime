@@ -427,6 +427,19 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   (`ttTemplates`/`ttUse`/`ttSlot`) are deprecated in the docs, schema 1.12.0,
   Lopu and `AI_ALL.md`. Code: `remix/app/components/Builder/componentElements.ts`,
   `ComponentElementChrome.tsx`. — **Claude (AI)**
+- 2026-12-22: **One control of each kind.** Every dropdown, text field, search
+  field, tick box, switch and button now has one look and one size. In Chrome
+  and Edge an open dropdown is a Thingtime card with a check on the chosen
+  option; Safari and Firefox keep the system list. The search fields on Things,
+  Builder, the feed filters, Messages, Algorithms and the demo library lost
+  their own borders, fills and corner sizes. **Claude (AI)**
+- 2026-12-22: **Halo is the default navbar.** Everyone now gets Builder
+  Thingtime, drawn with the Halo navbar until they choose Command or Orbit in
+  the logo menu's **Navigation** section or Settings → Appearance →
+  Navigation style. Classic and **Switch to native Thingtime** are no longer
+  offered, and an account that was on native (the old default)
+  gets Halo; one that had chosen Command or Orbit keeps it. The native code stays in the repo, and the Mac
+  desktop app keeps the classic navbar in its titlebar. **Claude (AI)**
 - 2026-12-23: **User badges API.** `/api/v1/users/badges` (`api.user-badges`
   1.0.0) lets admins give saved badge Things to users. A badge is any Thing with
   a render Component, or a Component itself, so designs stay editable Things and

@@ -11,20 +11,38 @@ import {
 import { colors } from './colors';
 import { space } from './space';
 import { ChakraButton } from './Components/Button';
-import { ChakraAlert, ChakraBadge, ChakraCheckbox, ChakraInput, ChakraMenu, ChakraPopover, ChakraRadio, ChakraTextarea } from './Components/quiet';
+import { ChakraAlert, ChakraBadge, ChakraCheckbox, ChakraInput, ChakraMenu, ChakraPopover, ChakraRadio, ChakraTextarea, QUIET_SWITCH_SIZES } from './Components/quiet';
 import { ChakraSelect } from './Components/Select';
-import { QUIET_DETAILS_RULES } from '~/theme/quiet';
+import {
+  QUIET_DETAILS_RULES,
+  QUIET_SELECT_PICKER_RULES,
+  QUIET_SELECT_PICKER_SUPPORTS,
+  QUIET_SELECT_RULES,
+  QUIET_SELECT_TOUCH_RULES,
+  QUIET_TICK_RULES,
+  type QuietStyleRule
+} from '~/theme/quiet';
 import { TRANSFER_MENU_Z } from '~/components/Things/transferLayers';
 
+// Document-level quiet rules as a Chakra global-styles object.
+const globalRules = (rules: QuietStyleRule[]) =>
+  Object.fromEntries(
+    rules.map((rule) => [
+      rule.selector,
+      Object.fromEntries(
+        Object.entries(rule.declarations).map(([key, value]) => [key.replace(/-([a-z])/g, (_match, letter: string) => letter.toUpperCase()), value])
+      )
+    ])
+  );
+
 // Quiet surfaces, rule 4: no native disclosure triangle anywhere in the app.
-const quietDetailsGlobal = Object.fromEntries(
-  QUIET_DETAILS_RULES.map((rule) => [
-    rule.selector,
-    Object.fromEntries(
-      Object.entries(rule.declarations).map(([key, value]) => [key.replace(/-([a-z])/g, (_match, letter: string) => letter.toUpperCase()), value])
-    )
-  ])
-);
+const quietDetailsGlobal = globalRules(QUIET_DETAILS_RULES);
+
+// One dropdown: every <select> gets the field look, and its open list where the browser can style it.
+const quietSelectGlobal = {
+  ...globalRules(QUIET_SELECT_RULES),
+  [QUIET_SELECT_PICKER_SUPPORTS]: { ...globalRules(QUIET_SELECT_PICKER_RULES), '@media (pointer: coarse)': globalRules(QUIET_SELECT_TOUCH_RULES) }
+};
 
 export const theme = extendTheme({
   colors,
@@ -47,6 +65,8 @@ export const theme = extendTheme({
   styles: {
     global: {
       ...quietDetailsGlobal,
+      ...quietSelectGlobal,
+      ...globalRules(QUIET_TICK_RULES),
       // make all elements padding and margin animate
       '*': {
         transition: 'padding 0.2s ease, margin 0.2s ease-out'
@@ -100,6 +120,7 @@ export const theme = extendTheme({
     Popover: ChakraPopover,
     Select: ChakraSelect,
     Switch: {
+      sizes: QUIET_SWITCH_SIZES,
       baseStyle: {
         track: {
           background: 'grays.medium',

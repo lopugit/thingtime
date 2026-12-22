@@ -2,7 +2,7 @@
 // The values mirror QUIET.field / QUIET.chip / QUIET_STATES in ~/theme/quiet;
 // `quiet.test.ts` asserts the two stay in step.
 
-import { quietStatusText, quietStatusTint } from '~/theme/quiet';
+import { QUIET_FIELD_HEIGHT, quietStatusText, quietStatusTint } from '~/theme/quiet';
 
 const INK = 'var(--tt-ink, #16161a)';
 const TEXT = 'var(--tt-text, #5a5a66)';
@@ -34,7 +34,18 @@ export const QUIET_FIELD_SX = {
   _readOnly: { boxShadow: 'none' }
 } as const;
 
+// One field size: `sm` and `md` are the same 36px field with 14px text (QUIET_FIELD_HEIGHT),
+// so a form never mixes field heights. `xs` stays for dense inline rows; `lg` is unused.
+const FIELD_SIZE = {
+  '--input-height': QUIET_FIELD_HEIGHT,
+  '--input-font-size': '14px',
+  '--input-padding': '12px',
+  '--input-border-radius': 'var(--tt-radius-sm, 8px)'
+} as const;
+export const QUIET_FIELD_SIZES = { sm: { field: FIELD_SIZE, group: FIELD_SIZE }, md: { field: FIELD_SIZE, group: FIELD_SIZE } } as const;
+
 export const ChakraInput = {
+  sizes: QUIET_FIELD_SIZES,
   variants: {
     outline: {
       field: QUIET_FIELD_SX,
@@ -44,6 +55,7 @@ export const ChakraInput = {
 };
 
 export const ChakraTextarea = {
+  sizes: { sm: FIELD_SIZE, md: FIELD_SIZE },
   variants: {
     outline: QUIET_FIELD_SX
   }
@@ -51,8 +63,15 @@ export const ChakraTextarea = {
 
 // A tick box or radio has no fill until chosen, so its edge must be visible (3:1) on a card.
 const CONTROL_EDGE = { control: { borderColor: TEXT } };
-export const ChakraCheckbox = { baseStyle: CONTROL_EDGE };
-export const ChakraRadio = { baseStyle: CONTROL_EDGE };
+// One tick-box and radio size: 16px with a 14px label, whichever of `sm` or `md` a caller names.
+const TICK_LABEL = { label: { fontSize: '14px' } };
+export const ChakraCheckbox = {
+  baseStyle: CONTROL_EDGE,
+  sizes: { sm: { control: { '--checkbox-size': 'sizes.4' }, icon: { fontSize: '2xs' }, ...TICK_LABEL }, md: TICK_LABEL }
+};
+export const ChakraRadio = { baseStyle: CONTROL_EDGE, sizes: { sm: { control: { width: '4', height: '4' }, ...TICK_LABEL }, md: TICK_LABEL } };
+// One switch size.
+export const QUIET_SWITCH_SIZES = { sm: { container: { '--switch-track-width': '1.875rem', '--switch-track-height': 'sizes.4' } } } as const;
 
 // Menus and popovers are frames: the popover shadow carries their edge, so no border.
 // Theme tokens for fill and text, so a menu is not a white sheet with light text in a dark theme.
