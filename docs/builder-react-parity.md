@@ -60,7 +60,7 @@ Legend: ✅ available · 🟡 partial · ❌ missing · 🆕 shipped with PR #16
 | `onClick` | `ttAction` (Action or `$ui`) | ✅ |
 | `onChange` / `onInput` with debounce | `$ui` fields; `tt-change` with `inputPath`, `debounceMs`, `queryKey` | ✅ |
 | `onKeyDown` with key matching | ✨ `tt-effect` `on: "key"` with chords (`mod+k`, `shift+?`, `Escape`), page-wide or `target: "self"`, field-aware | ✨ |
-| `onFocus` / `onBlur` / `onScroll` | ✨ `$ui blur`; focus/blur/scroll *triggers* are not offered yet | 🟡 → P2 |
+| `onFocus` / `onBlur` / `onScroll` | `$ui focus`, `$ui blur` and `$ui scroll` ops exist (by element id); focus/blur/scroll *event triggers* for `tt-effect` are not offered yet | 🟡 → P2 |
 | Drag and drop | `tt-drag` / `tt-drop` with grouped inputs | ✅ |
 | `IntersectionObserver` triggers | ✨ `tt-effect` `on: "visible" \| "hidden"` (`rootMargin`, `threshold`, `once`) | ✨ |
 | Forms, identity, retries | `tt-form` (identity, revision, resetKey, completion), native constraints, server validation | ✅ |
