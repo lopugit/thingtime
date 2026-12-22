@@ -561,7 +561,8 @@ export const EXAMPLE_SHELL_SEARCH_PAGE: ShellSearchPageScope = Object.freeze({
 
 // The Components library (/components; ComponentsLibrary/ComponentsBrowsePage.tsx).
 // Only its page host fills it. The catalog importer, the query box and the
-// infinite-scroll sentinel are slots; each card repeats one keyed slot.
+// infinite-scroll sentinel are slots; each card is a row template whose live
+// parts (preview, args and schema, the emoji picker, the save panel) are keyed slots.
 export const COMPONENTS_PAGE_PARTS = ['importer', 'query', 'sentinel'] as const;
 export type ComponentsPagePart = (typeof COMPONENTS_PAGE_PARTS)[number];
 export const COMPONENTS_PAGE_VIEWS = ['grid', 'feed', 'columns'] as const;
@@ -569,6 +570,40 @@ export const COMPONENTS_PAGE_SORTS = ['newest', 'popular', 'oldest'] as const;
 export const COMPONENTS_PAGE_SCOPES = ['all', 'mine', 'library'] as const;
 // The library filters, in the native row's order.
 export const COMPONENTS_PAGE_LIBRARIES = ['all', 'antd', 'bootstrap', 'mui', 'shadcn', 'untitled', 'daisyui', 'reactflow', 'thingtime'] as const;
+
+// One component card (ComponentsLibrary/componentCardFields.ts), drawn by the
+// page's row template one field per block.
+export type ShellComponentsCard = {
+	// The card's key: its family, or the component on ungrouped pages.
+	id: string;
+	// The shown design's name, linking to its page (the owner's own opens in the Builder).
+	title: string;
+	href: string;
+	docsHref: string;
+	// "Ant Design"; "🏛 Platform" or "🌱 Community"; "input".
+	library: string;
+	origin: string;
+	category: string;
+	// The version past the first (3 draws "v3"; 0 hides it) and how many saved versions (0 hides it).
+	version: number;
+	versions: number;
+	// The author ("Thingtime" for platform components), a temporary account's detail ('' otherwise) and the age ("5m").
+	author: string;
+	authorDetail: string;
+	time: string;
+	description: string;
+	// The family's designs click-through, shown for two or more; each carries
+	// its card's id for `components.design`.
+	designs: { visible: boolean; count: number; items: { card: string; id: string; label: string; active: boolean }[] };
+	// The reaction pills (`components.react`); `mine` when the viewer reacted.
+	reactions: { card: string; token: string; count: number; mine: boolean }[];
+	// Attribution tags ("Made by …") first, with a sparkle.
+	tags: { tag: string; attribution: boolean }[];
+	// In the viewer's library: "In my library" instead of "Add to library".
+	saved: boolean;
+	// The save-version panel is open (the `components-card-save` slot shows).
+	versionOpen: boolean;
+};
 
 export type ShellComponentsPageScope = {
 	// The first page is loading (the Search button's spinner).
@@ -584,7 +619,7 @@ export type ShellComponentsPageScope = {
 	lib: Record<(typeof COMPONENTS_PAGE_LIBRARIES)[number], boolean>;
 	// "12 components", "3 of yours", "2 in your library".
 	count: string;
-	cards: { id: string }[];
+	cards: ShellComponentsCard[];
 	// Nothing to show; one flag per message (it depends on what is shown).
 	empty: { visible: boolean; all: boolean; mine: boolean; library: boolean };
 	more: { visible: boolean };
@@ -616,7 +651,62 @@ export const EXAMPLE_SHELL_COMPONENTS_PAGE: ShellComponentsPageScope = Object.fr
 	...DEFAULT_SHELL_COMPONENTS_PAGE,
 	signedIn: true,
 	count: '42 components',
-	cards: [{ id: 'example-card-1' }, { id: 'example-card-2' }, { id: 'example-card-3' }],
+	cards: [
+		{
+			id: 'example-card-1',
+			title: 'Toggle',
+			href: '/components/toggle',
+			docsHref: '/components/toggle/docs',
+			library: 'Ant Design',
+			origin: '🏛 Platform',
+			category: 'input',
+			version: 2,
+			versions: 3,
+			author: 'Thingtime',
+			authorDetail: '',
+			time: '3d',
+			description: 'A switch with a label, drawn three ways.',
+			designs: {
+				visible: true,
+				count: 3,
+				items: [
+					{ card: 'example-card-1', id: 'example-design-1', label: 'Ant Design', active: true },
+					{ card: 'example-card-1', id: 'example-design-2', label: 'Bootstrap', active: false },
+					{ card: 'example-card-1', id: 'example-design-3', label: 'MUI', active: false }
+				]
+			},
+			reactions: [
+				{ card: 'example-card-1', token: '❤️', count: 3, mine: true },
+				{ card: 'example-card-1', token: '✨', count: 1, mine: false }
+			],
+			tags: [
+				{ tag: 'Made by Thingtime', attribution: true },
+				{ tag: 'input', attribution: false }
+			],
+			saved: false,
+			versionOpen: true
+		},
+		{
+			id: 'example-card-2',
+			title: 'Pricing card',
+			href: '/components/pricing-card',
+			docsHref: '/components/pricing-card/docs',
+			library: 'shadcn/ui',
+			origin: '🌱 Community',
+			category: 'marketing',
+			version: 0,
+			versions: 1,
+			author: 'Ada',
+			authorDetail: 'guest',
+			time: '5m',
+			description: '',
+			designs: { visible: false, count: 1, items: [] },
+			reactions: [],
+			tags: [],
+			saved: true,
+			versionOpen: false
+		}
+	],
 	empty: { visible: true, all: true, mine: false, library: false },
 	more: { visible: true },
 	has: Object.fromEntries(COMPONENTS_PAGE_PARTS.map((part) => [part, true])) as Record<ComponentsPagePart, boolean>

@@ -16015,6 +16015,46 @@ separate from deterministic discovery/lease tests.
       (0 of 40); scrolling to the end fetches it once in each. Two **Load
       more** clicks in one task fetch the next page once (3 runs, native and
       Builder); with the old guard, twice.
+- [x] 2026-12-22: Builder Components page, each card is a row template.
+      Local stack, a fresh test identity registered through the API; two
+      reactions, a library save and a second account's reactions added
+      through `POST /api/v1/things/react` and `/save`. Captured at 1280 and
+      360 px, Thingtime and Midnight, signed out and in, Feed, Columns,
+      Mine, Library, Ant Design, Oldest, a card with Args, Schema and Save
+      version open, and the "+ react" picker open (23 states; reaction keys
+      sorted in the capture, because the browse API returns them in no fixed
+      order):
+      - Native interface, main's card against the refactor (state moved to
+        the page): 0 of 23 states differ in any measured box, text or colour;
+        0 pixels on 21, 1 pixel of anti-aliasing on two 360 px shots (the
+        same pixel differs between two captures of the same code).
+      - Builder interface, the whole native card in its slot against the row
+        template: 22 of 23 states show 0 differing boxes and 0 pixels in at
+        least one of two captures. In the last (picker open, Midnight,
+        360 px) only the origin badge and the next design pill sit 1 px
+        apart (204 or 205 px). That, and whether the emoji picker has faded
+        in under a fixed clock, also changes between two captures of the
+        same code.
+      No sideways scroll, no page errors. Behaviour in Builder (11 of 11):
+      **Bootstrap** in the designs click-through swaps the badge, the
+      pressed pill and the preview, and the title then opens
+      `?design=bootstrap`; the first design brings the family back with its
+      reactions; a reaction pill toggles (❤️ 2 → 1 and back); **+ react**
+      opens the picker, an emoji adds a pill and closes it, and the pill
+      removes it again; **Args** opens and typing in an arg re-renders the
+      preview; **Schema** opens the definition; switching to native keeps
+      Args and Schema open and the typed value, and back again; **Add to
+      library** turns into the dark **In my library** and back; **Save
+      version** opens the panel (name "Sample tile 17 v2", audience, Save to
+      my Things) and closes it; the title and **Docs** open the card's page
+      and its docs. A Builder page saved before the template (the seeded
+      account's) still draws the whole native card in each `components-card`
+      slot, inside its saved `display: contents` wrapper.
+- [ ] Builder Components card rows, not yet checked: Settings → Appearance
+      → **Customise Components page in Builder** with the new card blocks
+      (expand, edit one card field, save, reload); actually saving a version
+      from the Builder card; a temporary account's author detail; the
+      desktop app (keeps the native page).
 - [x] 2026-12-19: Builder Lopu page (`/lopu`). Local isolated stack, one
       signed-in test identity (not verified for Lopu, so the chat shows the
       invite-only state; no prompt was sent) and signed out. Builder interface

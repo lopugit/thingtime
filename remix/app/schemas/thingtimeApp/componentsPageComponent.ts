@@ -13,9 +13,19 @@
 //     the empty message and which parts have something to show);
 //   • each control sends a shell command (`$ui` op `command`);
 //   • the live parts are slots (`data-user-shell-slot`): the admins' catalog
-//     importer, the query box and the infinite-scroll sentinel. Each card
-//     repeats one slot, keyed by `data-user-shell-key`, and draws the native
-//     card (live preview, args, schema, reactions, library and version saving).
+//     importer, the query box and the infinite-scroll sentinel;
+//   • each card is a row template: `ttEach` over `shell.componentsPage.cards`
+//     (ComponentsLibrary/componentCardFields.ts) draws the title link, the
+//     library, origin, version and saved-versions badges, author and time, the
+//     description, the designs click-through (`components.design`), the
+//     reaction pills (`components.react`), the tags, Add to library
+//     (`components.library`), Save version (`components.version`) and Docs as
+//     their own blocks. The live parts stay native in slots keyed by
+//     `data-user-shell-key`: the preview (`components-card-preview`), the args
+//     and schema expanders (`components-card-editor`), the emoji picker
+//     (`components-card-react`) and the save-version panel
+//     (`components-card-save`). Pages saved before the template keep their
+//     whole-card `components-card` slot.
 //   • the card list is one block that lays itself out by the chosen view
 //     (`data-user-view`): a grid, a feed column or newspaper columns.
 //
@@ -59,6 +69,8 @@ const CARD = 'var(--tt-card, #ffffff)';
 const WASH = 'var(--tt-surface-alt, #f5f5f7)';
 const WASH_HOVER = 'var(--tt-surface-hover, #ececee)';
 const MONO = 'var(--tt-font-mono, monospace)';
+// Chakra's neutral solid hover: the theme's text colour (darkButtonHover.test.ts).
+const SOLID_HOVER = 'var(--tt-text, #5a5a66)';
 // Chakra's own solid variant for `colorScheme="pink"`, which native Search
 // uses: a fixed pink that no theme changes.
 // shortcut: matches native for parity; move both to --tt-accent once native uses the theme's accent.
@@ -86,7 +98,29 @@ const ICONS = {
 		),
 	rows: () => svg([el('rect', { width: 18, height: 18, x: 3, y: 3, rx: 2 }), path('M21 9H3'), path('M21 15H3')], 13),
 	columns: () => svg([el('rect', { width: 18, height: 18, x: 3, y: 3, rx: 2 }), path('M9 3v18'), path('M15 3v18')], 13),
-	library: () => svg([path('m16 6 4 14'), path('M12 6v14'), path('M8 8v12'), path('M4 4v16')], 13)
+	library: (size = 13) => svg([path('m16 6 4 14'), path('M12 6v14'), path('M8 8v12'), path('M4 4v16')], size),
+	save: () =>
+		svg(
+			[
+				path('M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z'),
+				path('M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7'),
+				path('M7 3v4a1 1 0 0 0 1 1h7')
+			],
+			14
+		),
+	book: () => svg([path('M12 7v14'), path('M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z')], 14),
+	sparkles: () =>
+		svg(
+			[
+				path(
+					'M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z'
+				),
+				path('M20 2v4'),
+				path('M22 4h-4'),
+				el('circle', { cx: 4, cy: 20, r: 2 })
+			],
+			10
+		)
 };
 /** Chakra's leftIcon: the icon before the label, 0.5rem apart. */
 const iconStart = (icon: Node): Node => el('span', { className: 'ttco-icon-start', 'aria-hidden': 'true' }, [icon]);
@@ -132,6 +166,15 @@ const RULES: Rule[] = [
 	{ selector: '.ttco-ghost', declarations: { background: 'transparent', color: MUTED } },
 	{ selector: '.ttco-ghost:hover', declarations: { background: WASH } },
 	{ selector: '.ttco-ghost:active', declarations: { background: WASH_HOVER } },
+	// plain ghost (Docs): text-coloured.
+	{ selector: '.ttco-plain', declarations: { background: 'transparent', color: TEXT } },
+	{ selector: '.ttco-plain:hover', declarations: { background: WASH } },
+	{ selector: '.ttco-plain:active', declarations: { background: WASH_HOVER } },
+	// solid: ink fill. Chakra merges its own solid hover (bg ttInk.600, the
+	// theme's text colour) with the theme's dimming, so hover and press show it.
+	{ selector: '.ttco-solid', declarations: { background: INK, color: CARD } },
+	{ selector: '.ttco-solid:hover', declarations: { background: SOLID_HOVER, opacity: '0.85' } },
+	{ selector: '.ttco-solid:active', declarations: { background: SOLID_HOVER, opacity: '0.75' } },
 	// The filter pills: ink when chosen, the wash otherwise. Native's own hover
 	// background replaces the theme's hover dimming, so only pressing dims them.
 	{ selector: '.ttco-pill', declarations: { height: '28px', 'min-width': '32px', padding: '0 12px', 'border-radius': '9999px', background: WASH, color: TEXT } },
@@ -157,9 +200,37 @@ const RULES: Rule[] = [
 	{ selector: '.ttco-cards[data-user-view="columns"]', declarations: { display: 'block', 'column-count': '1', 'column-gap': '12px' } },
 	{ selector: '.ttco-cards[data-user-view="columns"]', minWidth: MD, declarations: { 'column-count': '2' } },
 	{ selector: '.ttco-cards[data-user-view="columns"]', minWidth: XL, declarations: { 'column-count': '3' } },
-	// A card is the list's own item; in columns it is a block that does not split.
-	{ selector: '.ttco-card', declarations: { display: 'contents' } },
-	{ selector: '.ttco-cards[data-user-view="columns"] .ttco-card', declarations: { display: 'block', 'margin-bottom': '12px', 'break-inside': 'avoid' } },
+	// One card (ComponentsBrowsePage.tsx ComponentCard): a column of rows that
+	// never splits across newspaper columns.
+	{ selector: '.ttco-card', declarations: { display: 'flex', 'flex-direction': 'column', 'row-gap': '12px', 'column-gap': '12px', padding: '16px', 'border-radius': 'var(--tt-radius-lg, 16px)', background: CARD, 'box-shadow': 'var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))', 'break-inside': 'avoid', 'white-space': 'pre-wrap' } },
+	{ selector: '.ttco-cards[data-user-view="columns"] .ttco-card', declarations: { 'margin-bottom': '12px' } },
+	{ selector: '.ttco-card-head', declarations: { display: 'flex', 'align-items': 'center', 'flex-wrap': 'wrap', 'column-gap': '8px', 'row-gap': '8px' } },
+	{ selector: '.ttco-card-title', declarations: { margin: '0', color: INK, 'font-size': '16px', 'font-weight': '700', 'text-decoration': 'none' } },
+	{ selector: '.ttco-card-title:hover', declarations: { 'text-decoration': 'underline' } },
+	// Chakra Badge: the library on the wash, the rest faint.
+	{ selector: '.ttco-badge', declarations: { display: 'inline-block', margin: '0', padding: '0 8px', 'border-radius': '999px', color: FAINT, 'font-size': '10px', 'font-weight': '700', 'white-space': 'nowrap', 'vertical-align': 'middle' } },
+	{ selector: '.ttco-badge-library', declarations: { 'border-radius': '9999px', background: WASH, color: TEXT } },
+	{ selector: '.ttco-byline', declarations: { margin: '0', color: FAINT, 'font-size': '11px' } },
+	{ selector: '.ttco-description', declarations: { margin: '0', color: TEXT, 'font-size': '14px', 'line-height': '1.55' } },
+	{ selector: '.ttco-card-row', declarations: { display: 'flex', 'align-items': 'center', 'flex-wrap': 'wrap', 'column-gap': '6px', 'row-gap': '6px' } },
+	{ selector: '.ttco-card-actions', declarations: { display: 'flex', 'flex-wrap': 'wrap', 'column-gap': '8px', 'row-gap': '8px' } },
+	// Chakra's unstyled Button, as native draws the design and reaction pills: no padding, the inherited line height.
+	{ selector: '.ttco-chip', declarations: { 'min-width': '0', margin: '0', padding: '0', 'border-width': '0', 'border-radius': '9999px', background: WASH, color: 'inherit', 'font-family': 'inherit', 'line-height': 'inherit', 'white-space': 'nowrap', 'vertical-align': 'middle', cursor: 'pointer', outline: 'none', transition: 'background-color .2s, color .2s, opacity .2s, box-shadow .2s' } },
+	{ selector: '.ttco-chip:focus-visible', declarations: { outline: '2px solid var(--tt-accent, hotpink)', 'outline-offset': '2px', 'box-shadow': 'none' } },
+	// The designs click-through: ink on the shown design.
+	{ selector: '.ttco-design', declarations: { height: '22px', color: TEXT, 'font-size': '10px', 'font-weight': '600' } },
+	{ selector: '.ttco-design:hover', declarations: { background: WASH_HOVER } },
+	{ selector: '.ttco-design[aria-pressed="true"]', declarations: { background: INK, color: CARD } },
+	// A reaction: the emoji and its count; the viewer's own sits on the darker wash.
+	{ selector: '.ttco-reaction', declarations: { height: '26px', 'font-size': '12px', 'font-weight': '600' } },
+	{ selector: '.ttco-reaction[aria-pressed="true"]', declarations: { background: WASH_HOVER } },
+	{ selector: '.ttco-reaction-face', declarations: { display: 'flex', 'align-items': 'center', 'column-gap': '4px' } },
+	{ selector: '.ttco-reaction-token', declarations: { margin: '0', 'font-size': '13px' } },
+	{ selector: '.ttco-reaction-count', declarations: { margin: '0', color: MUTED, 'font-size': '11px' } },
+	// A tag; attribution ("Made by …") is darker and bolder, with a sparkle.
+	{ selector: '.ttco-tag', declarations: { display: 'flex', 'align-items': 'center', 'column-gap': '4px', padding: '1px 8px', 'border-radius': '9999px', background: WASH, color: TEXT, 'font-weight': '400' } },
+	{ selector: '.ttco-tag-attribution', declarations: { background: WASH_HOVER, color: INK, 'font-weight': '600' } },
+	{ selector: '.ttco-tag-text', declarations: { margin: '0', 'font-size': '10px' } },
 	{ selector: '.ttco-empty', declarations: { padding: '40px', color: MUTED, 'text-align': 'center' } },
 	{ selector: '.ttco-empty-text', declarations: { margin: '0' } },
 	{ selector: '.ttco-more', declarations: { 'align-self': 'center' } },
@@ -226,16 +297,88 @@ const views = (): Node =>
 		)
 	]);
 
-const cards = (): Node =>
-	el('div', { className: 'ttco-cards', 'data-user-view': '{shell.componentsPage.view.name}' }, [
-		{
-			ttEach: {
-				arg: 'shell.componentsPage.cards',
-				keyField: 'id',
-				node: el('div', { className: 'ttco-card', 'data-user-shell-slot': 'components-card', 'data-user-shell-key': '{item.id}' }, [el('p', { className: 'ttco-placeholder' }, ['🧩 A component card'])])
-			}
-		}
+/** One of a card's live parts, keyed by the card; its label shows in the Builder. */
+const cardSlot = (name: string, label: string): Node =>
+	el('div', { className: 'ttco-part', 'data-user-shell-slot': name, 'data-user-shell-key': '{item.id}' }, [el('p', { className: 'ttco-placeholder' }, [label])]);
+
+// One component card, each field its own block (see componentCardFields).
+// Inside the designs and reactions lists `item` is the design or reaction;
+// each carries its card's id as `card`.
+const card = (): Node =>
+	el('div', { className: 'ttco-card' }, [
+		el('div', { className: 'ttco-card-head' }, [
+			el('a', { href: '{item.href}', className: 'ttco-card-title' }, ['{item.title}']),
+			el('span', { className: 'ttco-badge ttco-badge-library' }, ['{item.library}']),
+			el('span', { className: 'ttco-badge' }, ['{item.origin}', ' · ', '{item.category}']),
+			when('item.version', el('span', { className: 'ttco-badge' }, ['v', '{item.version}'])),
+			when('item.versions', el('span', { className: 'ttco-badge' }, ['{item.versions}', ' saved version', { ttIf: { arg: 'item.versions', equals: 1, then: '', else: 's' } }])),
+			el('div', { className: 'ttco-spacer' }),
+			el('p', { className: 'ttco-byline' }, ['{item.author}', when('item.authorDetail', ' · {item.authorDetail}'), ' · ', '{item.time}'])
+		]),
+		when('item.description', el('p', { className: 'ttco-description' }, ['{item.description}'])),
+		when(
+			'item.designs.visible',
+			el('div', { className: 'ttco-card-row' }, [
+				el('p', { className: 'ttco-label' }, ['designs ({item.designs.count})']),
+				{
+					ttEach: {
+						arg: 'item.designs.items',
+						keyField: 'id',
+						node: act(el('button', { type: 'button', className: 'ttco-chip ttco-design', 'aria-pressed': pressed('item.active') }, ['{item.label}']), 'components.design', { id: '{item.card}', design: '{item.id}' })
+					}
+				}
+			])
+		),
+		cardSlot('components-card-preview', '🖼 Live preview'),
+		cardSlot('components-card-editor', 'Args and schema'),
+		el('div', { className: 'ttco-card-row' }, [
+			{
+				ttEach: {
+					arg: 'item.reactions',
+					keyField: 'token',
+					node: act(
+						el('button', { type: 'button', className: 'ttco-chip ttco-reaction', 'aria-pressed': pressed('item.mine') }, [
+							el('div', { className: 'ttco-reaction-face' }, [el('p', { className: 'ttco-reaction-token' }, ['{item.token}']), el('p', { className: 'ttco-reaction-count' }, ['{item.count}'])])
+						]),
+						'components.react',
+						{ id: '{item.card}', token: '{item.token}' }
+					)
+				}
+			},
+			cardSlot('components-card-react', '+ react')
+		]),
+		when(
+			'item.tags',
+			el('div', { className: 'ttco-card-row' }, [
+				el('p', { className: 'ttco-label' }, ['tags']),
+				{
+					ttEach: {
+						arg: 'item.tags',
+						keyField: 'tag',
+						node: el('div', { className: { ttIf: { arg: 'item.attribution', then: 'ttco-tag ttco-tag-attribution', else: 'ttco-tag' } } }, [
+							when('item.attribution', ICONS.sparkles()),
+							el('p', { className: 'ttco-tag-text' }, ['{item.tag}'])
+						])
+					}
+				}
+			])
+		),
+		el('div', { className: 'ttco-card-actions' }, [
+			act(
+				el('button', { type: 'button', className: { ttIf: { arg: 'item.saved', then: 'ttco-button ttco-solid', else: 'ttco-button ttco-quiet' } } }, [
+					iconStart(ICONS.library(14)),
+					when('item.saved', 'In my library', 'Add to library')
+				]),
+				'components.library',
+				{ id: '{item.id}' }
+			),
+			button('ttco-quiet', [iconStart(ICONS.save()), 'Save version'], 'components.version', { id: '{item.id}' }),
+			el('a', { href: '{item.docsHref}', className: 'ttco-button ttco-plain' }, [iconStart(ICONS.book()), 'Docs'])
+		]),
+		when('item.versionOpen', cardSlot('components-card-save', 'Version name, audience and Save to my Things'))
 	]);
+
+const cards = (): Node => el('div', { className: 'ttco-cards', 'data-user-view': '{shell.componentsPage.view.name}' }, [{ ttEach: { arg: 'shell.componentsPage.cards', keyField: 'id', node: card() } }]);
 
 const empty = (): Node =>
 	when(
@@ -250,7 +393,8 @@ const empty = (): Node =>
 export const thingtimeComponentsPageComponent: ShellComponentDef = {
 	key: THINGTIME_COMPONENTS_PAGE_KEY,
 	name: 'Components page',
-	description: 'The Thingtime Components library: the header, the query field, the library, view, sort and show pills, the count and the card list, with the query box and each card in place.',
+	description:
+		'The Thingtime Components library: the header, the query field, the library, view, sort and show pills, the count and the card list, each card drawn block by block around its live preview, args and schema, emoji picker and save panel.',
 	args: [],
 	render: el('tt-style', { rules: RULES }, [
 		el('div', { className: 'ttco-shell' }, [
