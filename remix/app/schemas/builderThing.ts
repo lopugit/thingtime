@@ -20,7 +20,9 @@ export function withBuilderThingKind(thingtime: readonly string[], crystal?: Rec
   return kinds;
 }
 
-/** An edit can add provenance, but cannot change its stored content schemas. */
+/** An edit can add provenance, but cannot change its stored content schemas.
+ * One exception: a quick-box comment (exactly ['comment'], text only) may become
+ * the ['post','comment'] shape so its author can add formatting and attachments. */
 export function builderThingUpdateKinds(current: readonly string[], requested: unknown): string[] | null {
   if (requested === undefined) return [...current];
   if (!Array.isArray(requested) || requested.some(kind => typeof kind !== 'string' || !kind.trim())) return null;
@@ -28,6 +30,8 @@ export function builderThingUpdateKinds(current: readonly string[], requested: u
   const content = (kinds: readonly string[]) => kinds.filter(kind => kind !== BUILDER_THING_KIND);
   const before = content(current);
   const after = content(next);
+  const richerComment = before.length === 1 && before[0] === 'comment' && after.length === 2 && after.includes('post') && after.includes('comment');
+  if (richerComment) return ['post', 'comment'];
   if (before.length !== after.length || before.some(kind => !after.includes(kind))) return null;
   return [...new Set([...current, ...(next.includes(BUILDER_THING_KIND) ? [BUILDER_THING_KIND] : [])])];
 }

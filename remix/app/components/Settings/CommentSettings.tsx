@@ -18,6 +18,12 @@ export function useCommentRows(): SettingsRowsSection {
 				switch: { checked: preferences.openByDefault, onChange: (openByDefault) => writeCommentPreferences({ openByDefault }) }
 			},
 			{
+				id: 'fullEditor',
+				label: 'Use the full editor',
+				hint: 'Write comments and replies with formatting, photos, files, @mentions and tags. Turn off for a quick one-line box that sends with Enter.',
+				switch: { checked: preferences.fullEditor, onChange: (fullEditor) => writeCommentPreferences({ fullEditor }) }
+			},
+			{
 				id: 'initialCount',
 				label: 'Comments shown at first',
 				hint: 'The latest comments show first. “Show previous comments” reveals five more at a time.',

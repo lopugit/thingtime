@@ -1,4 +1,5 @@
 import { isFolderThing } from '../../../schemas/folderThing';
+import { PublicError } from '../errors/safeError';
 /** Owner-side organization only. This is not an input to generic Thing CRUD:
  * the dedicated writer must re-read both records and apply this patch with
  * a source-version fence in the same transaction. No content/ACL is copied. */
@@ -33,23 +34,23 @@ export const prepareManagedPlacement = (
     source.appId != null || source.sandbox != null || source.sandboxSpace != null || source.targetId != null ||
     !(source.updatedAt instanceof Date) || !Number.isFinite(source.updatedAt.getTime()) ||
     !Number.isFinite(now.getTime())) {
-    throw new Error('Only owned standalone managed content can be filed');
+    throw new PublicError('Only owned standalone managed content can be filed');
   }
   if (source.thingtime[0] === 'chat-archive' && (source.archiveVersion !== 1 ||
     source.archiveRootId !== source.shareId || (source.archiveDeleting !== undefined && source.archiveDeleting !== false))) {
-    throw new Error('Only complete archive roots can be filed');
+    throw new PublicError('Only complete archive roots can be filed');
   }
   if (source.thingtime[0] === 'attachment' &&
     (!['recording', 'file'].includes(String(source.attachmentPurpose)) || source.attachmentState !== 'ready' ||
       source.attachmentImportDraft === true || source.attachmentExpiresAt != null ||
       source.attachmentLinked === true || source.attachmentProfileSlot != null)) {
-    throw new Error('Only durable standalone files and recordings can be filed');
+    throw new PublicError('Only durable standalone files and recordings can be filed');
   }
   if (folder && (folder.ownerId !== ownerId || folder.shareId === source.shareId ||
     folder.thingtime.length !== 1 || !isFolderThing(folder) ||
     !(folder.updatedAt instanceof Date) || !Number.isFinite(folder.updatedAt.getTime()) ||
     folder.appId != null || folder.sandbox != null || folder.sandboxSpace != null)) {
-    throw new Error('Choose a folder in your own Thingtime library');
+    throw new PublicError('Choose a folder in your own Thingtime library');
   }
   return { folderId: folder?.shareId ?? null, updatedAt: new Date(Math.max(now.getTime(), source.updatedAt.getTime() + 1)) };
 };

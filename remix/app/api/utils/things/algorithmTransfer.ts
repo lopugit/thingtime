@@ -2,6 +2,7 @@ import { deleteAlgorithm, getOwnedAlgorithmTransfer, importAlgorithmTransfer } f
 import { parseAlgorithmTransfer } from '../algorithms/algorithmTransferCore';
 import type { JsonValue, TransferThing } from '../../../utils/thingTransfer/format';
 import { readManagedContentFolder } from './managedPlacement';
+import { PublicError } from '../errors/safeError';
 
 export const isTransferAlgorithm = (thing: Pick<TransferThing, 'thingtime'>): boolean =>
   thing.thingtime.length === 1 && thing.thingtime[0] === 'feed-algorithm';
@@ -16,7 +17,7 @@ export const readTransferAlgorithm = async (ownerId: string | undefined, id: str
 
 export const validateTransferAlgorithm = (thing: TransferThing): void => {
   if (!isTransferAlgorithm(thing) || thing.targetId || thing.extended != null || thing.tags?.length) {
-    throw new Error('Algorithm transfers cannot contain child relationships or extra Thing fields');
+    throw new PublicError('Algorithm transfers cannot contain child relationships or extra Thing fields');
   }
   parseAlgorithmTransfer(thing.crystal);
 };

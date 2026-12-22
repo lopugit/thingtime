@@ -251,6 +251,9 @@ Run `npm --prefix remix run test:subscriptions`, `test:components`,
       all) and import the archive into another account: every Thing and file
       arrives. Set Things per export or import to 10 on a test tier: the export and
       the import are refused with that number, and nothing is written.
+- [ ] Stop the database during an export and during an import: the client sees
+      only "Export failed" or "Import failed", and the full error is in the admin
+      error logs. A refused file still gets its own message.
 - [ ] Save a post draft over 512 KB with more than 4,096 attachments and a
       long name, reload and reopen it: nothing is missing. A draft over 16 MB
       says MongoDB's per-document size and keeps the local edits.
@@ -5536,6 +5539,25 @@ email whose link points at the attacker.
       real intent (💬 open, comment-box focus, full composer, reveal) and never
       for a card that only rendered open. Check desktop and 390px mobile,
       scrolling the feed to the bottom.
+- [ ] EDIT A COMMENT: as the author, open Comment actions (⋯) → Edit on a
+      one-line comment, a comment with formatting and media, a nested reply, a
+      reply in a drilled-in thread, and on the comment's own `/post/:id` page.
+      Each opens the full editor pre-filled, without circle, subspace, title or
+      flair controls. Add a photo, an @mention and a #tag, save, then reload:
+      same id, target, reactions and reply count, and the new body everywhere
+      the comment shows. Close with X: the comment is unchanged and the edit
+      stays as your private draft for next time. Block the PATCH: the editor
+      keeps the text and offers a safe retry. Another account, a guest and a comment that is
+      still sending get no Edit.
+- [ ] FULL COMMENT EDITOR BY DEFAULT: on `/post/:id` the full editor is ready
+      under the comments. In a feed, "Write a comment… 💬" opens it with the
+      caret in place, and Reply 💬 opens one under that comment. Cmd/Ctrl+Enter
+      sends and leaves no extra paragraph. Opening Reply on another comment
+      closes an empty reply editor and keeps one with text. Settings → Things →
+      Comments → "Use the full editor" off brings back the one-line box, where
+      Enter sends and ⤢ moves the typed text into the full editor. A draft
+      saved from the one-line box appears in the full editor, never lost.
+      Desktop and 390px, light and dark.
 
 - [ ] EMOJI COMBINATIONS: paste more than 12 emoji and more than 80 code
       points into the full picker on a post and a comment. Add remains visible;
@@ -17485,7 +17507,14 @@ separate from deterministic discovery/lease tests.
   temporary search results must not survive reload in Things or localStorage.
 - Optimize two or more known points; compare displayed order, line, distance
   and duration with the provider response. Non-roundtrip keeps endpoints fixed.
-  Mapbox v1 exceeds its provider limit at 13 stops and must explain that limit.
+  Two to 12 plain stops report `solver: 'mapbox-optimization-v1'`; a 13th stop
+  or any constraint reports `thingtime-route-order` with a schedule.
+- [ ] Order a constrained route (`test:maps` covers the solver): add a priority,
+  service and buffer minutes, an arrival window and a before/after rule. Check
+  the rule holds, early arrivals wait, an impossible window appears in
+  `violations`, and a rule loop returns 400 naming its stops. Repeat with
+  `costSource:'straight'` and confirm no Mapbox request is made. With more
+  than 25 different addresses, check the drawn line has no gaps.
 - Open the saved page at desktop/mobile widths, scroll fully, open all controls,
   and individually edit nested labels, inputs, buttons, row fields and map props.
   After expanding source-backed Components into editable blocks and saving,
@@ -19516,3 +19545,8 @@ the direct Thing and both post embeds anonymously. Make one post private and
 confirm public access remains. Make both private and confirm anonymous access
 ends. Publish one again, then detach or delete it and verify access ends again.
 Repeat with another author's private Thing and confirm it never becomes public.
+- Include active `staging` and its branch-bound domain. Check that the selected
+  capability manifest reports each actual deployment origin. Production must
+  retain every cron schedule in `vercel.json` and Sydney function placement;
+  Preview/custom targets must have no production schedules. Root config alone
+  is insufficient for prebuilt metadata: inspect Vercel's accepted fields.
