@@ -123,6 +123,18 @@ Browser tests find Playwright in `MCP/node_modules` or at
       `ttUse` card inside a keyed `ttEach` draws each row, and changing a
       page-state key that only the template reads redraws those rows (never a
       stale memoised row). Covered by `childTemplates.test.ts`.
+- [ ] Regression class (2026-12): rows passed through `ttUse` props were
+      deep-copied on every draw, so every keyed row redrew when one row's
+      `$ui` state, a page-state key or one refetched row changed (500–600 ms
+      at 360 px, CPU 4×, 60 rows). Open one row's details and change one row's
+      select on a board that passes `result.rows` through props: only that
+      row redraws (React Profiler), for direct `ttEach`, `ttUse` props, slot
+      `bind` and `ttLet`. Covered by `childTemplates.test.ts` and
+      `benchmark:builder-lists --mode props`.
+- [ ] One Action result is announced once: the Lopu toast is the live region
+      (Chakra's wrapper); the inline Action result panel and the toast card
+      add no second `role="status"`/`aria-live`. Covered by
+      `ActionResult.test.ts`.
 - [ ] A template cannot read the caller's names (only `props` and page
       context); slot content uses the caller's `item`; a self-using template
       stops at 32 levels.
@@ -166,6 +178,13 @@ Browser tests find Playwright in `MCP/node_modules` or at
       `/docs/template-schema.json` (with `$defs.ttUse`) return 200.
 
 ## Fast Builder pages: typing, filters and lists (2026-12-11)
+
+- [ ] With the desktop renderer and its selected API on different origins, edit
+      a heading in a saved Builder page. Save, reload, and confirm the exact
+      Thing contains the edit. Restore through **Visit** and verify the original
+      heading after reload. The storage-policy read and the conditional Thing
+      write must use the selected API origin. A paused policy or a change of
+      endpoint must still prevent the cloud write.
 
 Run `npm --prefix remix run test:webpages`, `test:large-pages:browser` and
 `node --import tsx --test app/components/ComponentsLibrary/componentTemplate.test.ts`
@@ -508,7 +527,7 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
 
 ## Builder app browser (2026-10-28)
 
-- [ ] At `/builder`, verify All apps is the default and app folders can be created and edited with name, description, upload-first icon and structured metadata. Reload and compare with exact Thing reads.
+- [ ] At `/builder`, verify All is selected by default and shows apps alongside pages, components, data, actions and schemas. Switch from Apps to Components and back to All without reloading. Verify app folders can be created and edited with name, description, upload-first icon and structured metadata. Reload and compare with exact Thing reads.
 - [ ] Assign a saved Component, Webpage, Action, Schema and data Thing to an app. Confirm each remains independently accessible under its original ACL, and ungrouped items remain in their global type views.
 - [ ] Exercise app/type filters, cursor-backed Load more search results, folder navigation, single and bulk assignment, and page editing at desktop and narrow mobile widths, including opened menus and dialogs and full-page scroll.
 - [ ] Verify `GET /api/v1/things?folder=root&builderApp=true` paginates before ACL projection and rejects anonymous, other-owner and non-root use; protected OAuth `appId` is unchanged.
@@ -2029,6 +2048,25 @@ persisted; every check is client-side.
   switches reset account-owned component state. OTP challenges stay mounted.
 - [ ] Check recovery at desktop and 390px, scroll top to bottom, and keyboard
   focus both buttons: no clipping, overlap or horizontal overflow.
+
+## Things paste, attachments and add card
+
+- [ ] On `/things` at desktop and 390px: the add card (four nav-logo squares
+  in the theme accent) is the first item in every view: the first grid tile,
+  the first list row, the top of the root column in Columns, the first result
+  in search (grid, list and columns) and the first item in Archived. With
+  pinned Things in the folder, the card is the first pinned item, above every
+  pin; unpin them all and it returns to the top of the list. It
+  opens the New menu; the New menu has **Attachments, files and folders**,
+  which opens the system picker (iOS: Photo Library / Take Photo / Choose
+  Files). Uploads show progress, then save in the browsed folder; a picked
+  folder's sub-folders appear as folders. Retry after a failed upload.
+- [ ] **Paste** opens the paste dialog. Paste copied Things (JSON) → import
+  dialog; a copied photo or file → upload; plain text → "Save pasted text".
+  Clipboard denial points to the tap-and-hold target instead of failing.
+- [ ] On a touch device, press and hold empty browse space: the background
+  menu opens with Paste first and no text-selection callout; holding a card
+  or button does not open it. Scrolling does not trigger it.
 
 ## Inherited Thing context menus
 
@@ -3973,6 +4011,19 @@ email whose link points at the attacker.
 
 ## Post and comment attachments (`remix/app/components/Attachments/`)
 
+- [ ] Post one PDF (including one uploaded as `application/octet-stream`
+      with a `.pdf` name) and open the post on iPhone and desktop. The PDF
+      shows its icon, filename and download row above the page viewer, the
+      viewer loads its first page (never a blank box), and tapping the row
+      downloads the PDF. Repeat with a cached post opened from the feed.
+      `node scripts/file-media.browser.mjs` covers the late-metadata case.
+
+- [ ] On a post with exactly one stored file, choose **Download file** and
+      **Share download link** from the post menu. Both download the file
+      itself under its own name (no ZIP), in a browser and with
+      `curl -L`. A post with two files, or one file plus linked media,
+      still downloads one ZIP.
+
 - [ ] On iPhone, open the attachment pencil, choose **Contain** from Fit,
       pause after the native picker closes, then change a second setting and
       press **Save details**. Verify both changes survive post save and reload.
@@ -4010,9 +4061,15 @@ email whose link points at the attacker.
       version, method, expiry, signature, or missing/changed Range must fail.
       Range-only URLs must never serve a whole object or a clamped range.
 - [ ] Download all: at desktop and narrow mobile widths, posts and comments
-      with multiple stored attachments show no inline `Download all` pill or
-      bulk-download control in their media lightbox. Open the post/comment ⋯
-      context menu and choose **Files → Download all files (N files)**. This
+      with multiple stored attachments show no inline `Download all` pill under
+      their gallery. Their media popup shows a **Download all** button beside
+      the copy-link buttons (wrapping below them at 375px); it saves the same
+      ZIP as the menu. A message, Lopu chat or chat-archive gallery with two or
+      more stored files shows the same button, which saves each file in turn
+      (toast "Saving N files"; Chrome asks once to allow multiple downloads)
+      and every file arrives. One stored file shows no button. Open the
+      post/comment ⋯ context menu and choose
+      **Files → Download all files (N files)**. This
       fetches `GET /api/v1/attachments/archive?id=<post>&manifest=1` first,
       then saves `<post opener>.zip`; unzip it and confirm every stored
       file is present in gallery order with duplicate names suffixed ` (2)`,
@@ -5673,8 +5730,9 @@ email whose link points at the attacker.
       Refresh loads a new document at the same URL.
       For a browser regression, set `THINGTIME_WEB_URL` to the task-owned
       loopback Vite shell and run `PLAYWRIGHT_MODULE=<installed entry> node
-      remix/scripts/navbar-history-acceptance.mjs`. The runner verifies desktop
-      Chrome and the iOS bridge layout at 390, 375, and 320px.
+      remix/scripts/navbar-history-acceptance.mjs`. The runner verifies desktop Chrome,
+      the macOS titlebar layout, and the iOS bridge layout at 390, 375, and
+      320px, with fixture accounts for signed-in and signed-out states.
 
 ## Profile page (`remix/app/components/Profile/ProfilePage.tsx`)
 
@@ -6710,6 +6768,60 @@ halves.
 - [ ] Commander instant new apps (12 December 2026 regression): an app dragged out of a still-mounted disk image must
       reach root search within about a second even though the mount requested a full rescan, and scheduled full scans
       that keep failing must back off instead of restarting each minute (see `Commander/docs/TESTING.md`).
+- [x] Commander record history (20 December 2026): deleting or changing an indexed file must never discard its
+      record. `cargo test -p commander-indexer --lib history_keeps_every_record` covers added, changed and removed
+      events, unchanged rescans and overlapping sources adding nothing, and paging through the `history` operation.
+- [ ] Device Things in History (20 December 2026): in the Thingtime Mac app with Commander installed, open History →
+      Everything. Mac file changes appear among account changes in List, Cards, Line and Frames as "Added/Changed/
+      Removed on this Mac · Kept on this device · not synced", and the toolbar has a "Files on this Mac" switch
+      (`hide=commander-files`). Click a file change: the detail shows path, type, size and modified time (before → after
+      for a change). This Thing's history lists only that file; Reveal in Finder selects it in Finder; Open in Commander
+      opens Commander searching for its path. Add a note and a version name, reload: both remain, and
+      `device-things.json` in the app profile holds them; nothing reaches the account. No horizontal scroll at 375 px.
+      Compare: on a file's oldest version press Compare from this version, then select its newest; the panel lists
+      Size, Modified and Indexed as Then / Selected. Comparing a removal with a later version shows State Removed → On
+      this device; a different file or an account Thing says "Choose two versions of the same Thing."
+      Automated: `node --import tsx --test app/timeline/sources.test.ts` in `remix`, `node --test
+      test/timeline-sources.test.cjs` in `electron`, `swift test --filter CommanderSearchLinkTests` in
+      `Commander/hosts/macos`.
+- [ ] Device Things saved to the account (21 December 2026): in the Thingtime Mac app, paired with the signed-in
+      account, open History, select a Commander folder's change and press Sync this folder. The Storage row must say
+      "Saved to your account with everything inside it", and /things must show the folder with its subfolders and
+      files nested (files as Things of type file, "contents on this device"). Change a file inside it: within five
+      minutes History shows one "Changed on this Mac" card marked "Synced to your account", never a second
+      "Edited Thing" card for the same change. Press Keep on this device: the account copy's storage choice becomes
+      Keep on this device, and a later file change stays "Kept on this device · not synced" while the account copy
+      and its history stay. Sync with cloud resumes. Rename the account Thing, change the file again: the name stays.
+      A file saved alone goes to the account root. On another device or the web the account copies show by file name.
+      No horizontal scroll at 375 px. Automated: `npm --prefix remix run test:thing-storage:integration`, `node
+      --import tsx --test app/api/utils/devices/deviceThings.test.ts app/timeline/sources.test.ts` in `remix`,
+      `node --test test/timeline-sources.test.cjs` in `electron`, `swift test --filter WireCodecTests` in
+      `macos/ThingtimeNode`, `cargo test -p commander-indexer --lib history_under_a_folder`.
+- [ ] Commander ignore presets and history (20 December 2026): in Commander → Search → Custom ignore list, tick and
+      untick macOS, Windows and Linux system files; each adds or removes only its own rules and other rules stay. After
+      upgrading, an untouched default list must show macOS system files ticked once; unticking it must survive a restart.
+      In Thingtime History → Files on this Mac, `/private/var` and cache paths must be gone, and "Include files
+      Commander's ignore rules skip" must bring them back. Automated: `cargo test -p commander-indexer --lib
+      history_follows_the_current_ignore_rules os_ignore_presets`, `npx vitest run` in `Commander/packages/protocol`
+      and `Commander/apps/desktop-ui`.
+- [ ] Files on this Mac in History (20 December 2026): in the Thingtime Mac app, open History and expand "Files on
+      this Mac". Create, edit and delete a disposable file under a Commander root: after reopening the section it must
+      list Removed, Changed and Added for that file, newest first, with the time Commander saw each, and Show more must
+      continue the list. With Commander missing, not yet indexed or too old to page newest first, the section must say
+      so instead of showing an empty list. The section must not appear in a browser. Automated:
+      `node --test electron/test/commander-file-history.test.cjs` (real indexer), `cargo test -p commander-indexer
+      --lib history_keeps_every_record` and `node --import tsx --test remix/app/components/Timeline/macFileHistoryText.test.ts`.
+- [x] Commander live-save cost (20 December 2026): a live save must not scan every record. Pruning an ejected drive
+      during a live save reads `source_status` and deletes by `source_id`; only a full scan sweeps the table.
+      `cargo test -p commander-indexer --lib a_live_save_prunes_a_disconnected_source` covers the eject case. On a
+      1M-record index a live save took 0.14 s before and 0.006 s after; on the 16.6 GB installed index the live writer
+      had run at about 90% CPU from this scan alone.
+- [x] Commander resumable full scans (20 December 2026): a full scan that reaches its timeout must keep its progress
+      and finish over later runs, and live saves must not wait for it or be undone by it.
+      `cargo test -p commander-indexer --lib stopped_full_scan full_scan_never` and `--test resume` cover resume within
+      and across processes and the publication guards; the daemon's `finishes a full scan over later runs` and
+      `saves live file, child directory and app events while the full writer is stopped` integration tests cover a
+      250 ms timeout finishing 20,000 files and a new file saved during a held scan.
 - [ ] Commander live updates (12 December 2026 regressions): a file created while Commander was closed must be indexed
       from the macOS change journal on relaunch without a full scan; mounting a drive must index only that drive; and
       changing a timeout or schedule must never hide saved results; a full scan that times out must not drop the
@@ -8290,6 +8402,17 @@ default` unsets it, and runtime usage reports the effective cap. A custom
 
 ## Thingtime desktop mesh packaging (`electron/`, `MCP/`, `macos/ThingtimeNode/`)
 
+- [ ] Stable app is main only (2026-12-15, after a branch build replaced it on
+      13 December): build a branch and run `install:local`. It must refuse and
+      name the branch and commit, and `~/Applications/Thingtime.app` must keep
+      its signature, `metadata.json` commit and running process. Then run
+      `install:local --separate`: `Thingtime (<name>).app` opens beside the
+      stable app with its own bundle identifier, profile under
+      `Thingtime Separate Apps/<name>/`, ports and no Node helper or Share
+      extension, while the stable app keeps running on 28630-28632. In
+      Settings → Desktop and Thingtime Recovery, a PR or unsigned release shows
+      **Install as separate app** and no **Install**; Recovery's installer
+      refuses `installDesktop` for it. A main release still shows **Install**.
 - [ ] Desktop release pipeline: after a merge to `main` (web-only included),
       the `Electron App Release` run succeeds and publishes a new
       `electron-v*` release with the desktop ZIP and Recovery ZIP. Its signed
@@ -8528,8 +8651,13 @@ default` unsets it, and runtime usage reports the effective cap. A custom
       the 52px titlebar background: Commander, nav controls, Lopu notification
       text, and the notification's 28px close target remain selectable,
       hoverable, and clickable. The titlebar order is drawer, Back, Forward,
-      home, search, account, notifications; Back/Forward must traverse real
-      renderer history. Kill or delay the async desktop-info response once:
+      Refresh, Home, search, account, and notifications. Back and Forward must
+      traverse renderer history. Refresh must reload the current URL, preserve
+      the signed-in session, and leave Back and Forward usable. Compare with
+      desktop Chrome and a narrow mobile webview: each control appears once,
+      search opens Commander, and compact account text leaves room for all
+      controls at 320 CSS px. Check signed-out and editor routes too. Kill or
+      delay the async desktop-info response once:
       the preload platform hint must still apply Electron titlebar mode on the
       first paint, without a missing drawer/history row or right-side account
       regression.
@@ -8938,6 +9066,16 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       each run. Mobile (375px): rows wrap, no horizontal scroll.
 
 ## Things page (`/things`, `remix/app/components/Things/`, `/api/v1/things/bulk`)
+- [ ] Open a disposable device's menu in Grid and List, including search and
+  pinned results. Delete opens a confirmation. Cancel keeps the device. Confirm
+  removes the entry after refresh, revokes its credential, and keeps local and
+  cloud files. Check the confirmation at desktop and mobile widths.
+- [ ] Open Delete from ordinary owned Things and an imported chat archive.
+  Refuse deletion of another owner's Things and keep virtual History folders
+  and archive-only metadata under their own lifecycle controls.
+- [ ] In the Files browser, confirm that Delete moves synced files and linked
+      device entries to Trash and follows the device’s normal approval flow.
+
 
 - [ ] In grid, list and columns (names and previews), one ordinary click on a
       Thing, folder, file or device opens it. Clicking its title behaves the
@@ -9629,6 +9767,11 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       reuse generated test sessions across runs instead of exhausting the
       signup budget; that file contains test credentials and must never be
       published. The fixture writes it with owner-only file permissions.
+- [ ] As a member, open a page shared with you whose Component reads a
+      browser-runtime Action source. That Component shows one line, "This part
+      loads with its owner's account…", and a Copy to my Builder button that
+      opens the copy dialog; the owner, Builder edit mode, a seeded suite and a
+      template that draws `state === 'not-installed'` itself show no line.
 - [ ] Hidden-link media: page/post-bound attachments accept the current root
       key and group audience; missing/wrong/revoked keys and removed group
       membership fail closed, including cache validation. Shared HTML, Chakra,
@@ -10734,6 +10877,14 @@ approval; `access.test.ts` — the reservation matrix) and
 - Run `cd remix && node --import tsx scripts/audit-things-indexes.mts`; source-plan replay must work without database credentials, include Mongo's `_id_`, and preserve exact key order, unique/partial/sparse/TTL options.
 - Run `pnpm --dir remix run test:collections`. The unused emoji lookup must not be recreated; protected `uniqueKeys_1` must stay unique and the legacy unique ancestor must not be blindly retired.
 - Before any live index retirement, compare exact production/develop index definitions with the source inventory, preserve unknown indexes, and prove the actual query and concurrent-write paths. A low count alone is not acceptance. See `docs/architecture/thing-index-consolidation.md` for the full rollout gates.
+
+### Desktop web-bundle updates (2026-12-18)
+
+- [ ] `node --test electron/test/web-bundle-update.test.cjs` passes: newer build applies, older build, checksum mismatch and other `desktopContract` are refused, the setting and origin switch fall back to the bundle, and the previous build's assets stay served.
+- [ ] After `npm --prefix remix run build:client`, every entry in `remix/dist/desktop-web-bundle.json` matches its file's SHA-256 and size, and no `.map` file is listed.
+- [ ] The production origin serves `/desktop-web-bundle.json` as JSON (not the SPA shell).
+- [ ] In the installed app, after a main deploy and up to 15 minutes, a refresh shows the new build: the document's `X-Thingtime-Web-Bundle` response header names the deployed commit. An in-app navigation reloads the window once.
+- [ ] With "Load web updates automatically" off, or the local API on, the next refresh serves the installed bundle.
 
 ### Desktop permission recovery
 
@@ -12831,6 +12982,7 @@ Manual (signed in, after `POST /api/v1/admin/webpages/seed-demos`):
 - [ ] In the signed installed Mac app, test strict upload/two-way scans containing a symbolic link, hardlink or special file. Show the validated relative path and reason; never label an errored transfer ready or seal a partial strict capture. Verify targets outside the grant are never read and account/grant changes reject stale diagnostics.
 - [ ] With Mac file access 1.8 and backup mode with deletion propagation disabled, index supported entries and review every skipped observation in the paged Backup coverage panel. Confirm partial completion never claims a full backup, excluded subtrees are not opened, and earlier cloud copies/baseline facts survive unreadable root/subtree gaps.
 - [x] Regression: send the actual scoped `suspend` RPC during an active request while a backup waits to seal; the request cancels while the same background generation completes. Accept provisional supported-count retractions after path collisions while still pinning the final sealed page count.
+- [x] Regression: a strict backup seal must refuse a file that changed after it was checked, even when native file events arrive late on a busy Mac. Run `cargo test -p commander-indexer --lib seal_refuses_an_already_checked_file_changed_while_verifying_later_rows` repeatedly while another shell creates and deletes thousands of files (the old 100 ms grace failed 24 of 25 runs; the seal now waits for its own barrier file's event and fails closed after 10 s).
 - [ ] Quit and reopen the installed Mac app after a completed window load; no destroyed-window cleanup alert should appear, and admitted sync work should resume. Automated regression destroys the window getter before cleanup and verifies all captured WebContents listeners are removed.
 - [ ] Leave the connection screen, close/reopen the Mac window, disconnect/reconnect the network and restart the renderer during native indexing. Reuse the admitted capture and confirmed operation receipts. A helper restart may restart one native generation automatically; repeated failures require attention. Explicit Stop must remain paused after reopening.
 - [ ] Edit nested coverage title, skip path/reason/scope and paging controls in Builder, save/reload, and check desktop/mobile top-to-bottom layout with multiple skip pages. Logout or an origin/root change must fence journal reads. Verify the skipped ledger is published only after its complete generation is durable.
@@ -15808,6 +15960,35 @@ separate from deterministic discovery/lease tests.
       page), community schemas from another account (the local stack has
       none, so the community chip and **more…** were only seen on the editor
       canvas), and a `?schema=` deep link from `/schemas`.
+- [x] 2026-12-19: Builder Lopu page (`/lopu`). Local isolated stack, one
+      signed-in test identity (not verified for Lopu, so the chat shows the
+      invite-only state; no prompt was sent) and signed out. Builder interface
+      on both sides, main's `LopuPage.tsx` against the Builder page, fixed
+      clock: 1280 and 360 px, signed out and signed in, Thingtime and Midnight
+      (8 states), plus the conversations column hidden at 1280 and the
+      conversations sheet open at 360. Box snapshots (text, colours, fonts,
+      radii, shadows, aria) and screenshots: 0 px differ on all 10. With the
+      sheet open the snapshot lists fewer items, because the sheet is now
+      outside the page root; the screenshot is identical. Native interface,
+      main's page against this branch's refactor: 0 px differ on the same 10
+      (one closed-sidebar capture first differed by 1,454 px mid-transition;
+      a recapture was identical). No sideways scroll, no page errors.
+      Behaviour on the Builder page: **Voice** opens `/lopu/voice` (native
+      voice page) without a reload and Back returns; **Chat** stays; the
+      conversations toggle hides and shows the column; at 360 px
+      **Conversations** opens the sheet and Escape closes it; signed out,
+      **Create an account** opens `/register` and **Sign in to chat with
+      Lopu** opens `/login`, both without a reload. Settings → Appearance →
+      **Customise Lopu page in Builder** opens the page with both slots
+      labelled. After **Expand into editable blocks** (100 blocks), editing
+      the desktop eyebrow's text and, separately, the conversations toggle's
+      CSS (pink, 4px corners), then **Save**: `/lopu` shows both, also after
+      a reload, and the edited toggle still hides and shows the column.
+      **Reset to default** puts both back.
+- [ ] Builder Lopu page, not yet checked: the desktop app (keeps the native
+      page), a verified account with a real thread (streaming, a long thread
+      scrolling, the model and attachment pickers open), the iOS keyboard
+      resizing the phone layout, and a theme that changes `LOPU_UI` colours.
 - [x] 2026-12-18: Dark buttons on rebuilt Builder pages hover like native.
       Chakra's neutral solid Button merges its own hover (`bg: ttInk.600`,
       the theme's text colour) with the theme's dimming, so a native dark
@@ -17821,7 +18002,7 @@ the isolated real-API/browser command and the metadata-only session boundary.
       on desktop/mobile: the live page opens. Browse and Edit app remain explicit.
 - [ ] Browse into each app; type a query, change every kind/view/display/sort/group
       chip, then Back/Forward/reload. The folder and query persist; no other app's
-      records appear. All apps is the explicit route back to the global catalogue.
+      records appear. The Builder breadcrumb is the explicit route back to the global catalogue.
 - [ ] Remove entry metadata: primary activation browses contents. Missing,
       inaccessible, invalid and cyclic/folder targets show a clear recoverable
       error; access to the app never grants target access. No navigation runs an
@@ -18707,6 +18888,12 @@ claim to protect irreversible work; inspect run logs before manual recovery.
   [the gateway runbook](docs/environment-api-gateway.md). Check a wrong project,
   disabled profile, custom database selection and cross-site write remain
   refused. Confirm zero user-configured Vercel env vars and zero pilot crons.
+- [ ] For the Hobby production mirror, verify its own gateway descriptor,
+  expected Vercel project and exact test alias. Compare its MongoDB host and
+  replica set with Pro. Confirm Pro still owns `thingtime.com` and that Hobby
+  has no Pro gateway enrollment, Pro alias or scheduled jobs. Verify the
+  separate Hobby workflow cannot block Pro publishing. Until the Hobby
+  gateway is ready, verify the existing test alias still uses preview data.
 
 ## Synced drawer layouts — 2 December 2026
 
@@ -18830,3 +19017,15 @@ and do not prove cross-device sync.
   - An administrator `POST /api/v1/admin/migrations/remediate` still runs,
     and clears the hold once the outcome is no longer `needs-repair`.
   - A held lease still reports `busy`.
+
+## Uploaded file audience
+
+- In Things on mobile and desktop, upload a disposable MP4. Share with Anyone with the link, open the copied link signed out and play the video. Repeat with Public. Set Private, then verify fresh signed-out requests for the file and media fail. Replace the shared file through sync and check that the replacement starts private.
+- Run `node scripts/test-cloud-inventory-pages.mjs --empty-files` from remix for real handler, replica and storage checks, including previous-version denial.
+
+### Post attachment audience
+Attach the same private Builder app to two public posts from its owner. Check
+the direct Thing and both post embeds anonymously. Make one post private and
+confirm public access remains. Make both private and confirm anonymous access
+ends. Publish one again, then detach or delete it and verify access ends again.
+Repeat with another author's private Thing and confirm it never becomes public.

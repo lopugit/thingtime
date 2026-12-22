@@ -60,6 +60,9 @@ public enum RecoveryInstaller {
         guard let cachedBundle = try cache.bundle(at: plan.sourceApp) else {
             throw RecoveryError.invalidPlan("The selected recovery bundle is missing its cache metadata.")
         }
+        if plan.action == .installDesktop, let refusal = RecoveryStablePolicy.stableRefusal(entry: cachedBundle.entry, appURL: plan.sourceApp) {
+            throw RecoveryError.operationFailed(refusal)
+        }
         let trust = verificationTrust(for: cachedBundle)
         try verify(plan.sourceApp, component: component, trust: trust, signingContext: signingContext)
         try waitForExit(plan.waitForPID)

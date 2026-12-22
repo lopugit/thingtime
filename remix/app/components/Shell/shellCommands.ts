@@ -90,6 +90,13 @@ export const SHELL_COMMANDS = [
 	'search.open-schemas',
 	'search.view',
 	'search.more',
+	// The Lopu page: Chat or Voice ({mode}), show or hide the conversations
+	// column, open the conversations sheet (mobile), Sign in and Create an account.
+	'lopu.mode',
+	'lopu.sidebar',
+	'lopu.conversations',
+	'lopu.login',
+	'lopu.register',
 	'settings.tab',
 	'settings.login'
 ] as const;

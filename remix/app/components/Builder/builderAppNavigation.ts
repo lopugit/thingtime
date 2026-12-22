@@ -1,3 +1,4 @@
+import { embeddedApp } from './appParticipation';
 import { isBuilderApp, thingLiveHref, type ThingsThing } from '../Things/thingsCore';
 
 export const builderAppLaunchHref = (thing: ThingsThing): string | null =>
@@ -26,6 +27,7 @@ export async function resolveBuilderAppEntryPoint(id: string, get: (id: string) 
   const response = await get(id);
   const app: ThingsThing | undefined = response?.thing;
   if (!response?.ok || !app || !isBuilderApp(app)) throw new Error('This app is unavailable.');
+  if (embeddedApp(app)) return `/thing/${encodeURIComponent(app.id)}`;
   const targetId = builderAppEntryPointId(app);
   if (!targetId) return `/builder?folder=${encodeURIComponent(app.id)}&kind=all`;
   const target = await get(targetId).catch(() => { throw new Error('The app entry point could not be read. Retry or browse the app.'); });
