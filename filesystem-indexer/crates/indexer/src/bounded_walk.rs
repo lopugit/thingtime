@@ -2,6 +2,7 @@
 use super::{source_walker, IndexSource, IndexerError, ResourceGovernor};
 use ignore::{DirEntry, WalkState};
 use rusqlite::{params, Connection, OptionalExtension};
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -78,6 +79,19 @@ fn frontier_owner(suffix: &str) -> Option<i32> {
     pid.parse().ok().filter(|pid| *pid > 0)
 }
 
+/// Whether a process with this ID is running.
+pub(super) fn process_alive(pid: i64) -> bool {
+    #[cfg(unix)]
+    {
+        i32::try_from(pid).is_ok_and(process_exists)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = pid;
+        false
+    }
+}
+
 #[cfg(unix)]
 fn process_exists(pid: i32) -> bool {
     use rustix::io::Errno;
@@ -88,6 +102,20 @@ fn process_exists(pid: i32) -> bool {
     !matches!(rustix::process::test_kill_process(pid), Err(Errno::SRCH))
 }
 
+/// Saved progress that lets a stopped walk continue where it left off.
+pub(super) struct Resume<'a> {
+    /// Queue of directories still to visit, kept between attempts.
+    pub frontier: PathBuf,
+    /// Directories an interrupted attempt already finished; not revisited.
+    pub finished: HashSet<PathBuf>,
+    /// Reports a directory whose entries were all visited or queued, after
+    /// every entry the visitor received for it.
+    pub finished_directory: Arc<dyn Fn(&Path) + Send + Sync>,
+    /// Returns once everything the current queue item produced is saved.
+    pub item_saved: &'a dyn Fn() -> Result<(), IndexerError>,
+}
+
+#[cfg(test)]
 pub(super) fn walk(
     root: &Path,
     source: &IndexSource,
@@ -96,26 +124,97 @@ pub(super) fn walk(
     excluded: Vec<PathBuf>,
     visitor: Visitor,
 ) -> Result<(), IndexerError> {
+    walk_resumable(root, source, governor, directory, excluded, visitor, None)
+}
+
+/// Directories entered but not yet left, innermost last. Entries arrive in
+/// depth-first order, so an entry no deeper than an open directory closes it.
+struct OpenDirectories {
+    stack: Mutex<Vec<(usize, PathBuf)>>,
+    finished: Arc<dyn Fn(&Path) + Send + Sync>,
+}
+
+impl OpenDirectories {
+    fn visit(&self, depth: usize) {
+        let mut stack = self.stack.lock().unwrap();
+        while stack.last().is_some_and(|(open, _)| *open >= depth) {
+            let (_, path) = stack.pop().unwrap();
+            (self.finished)(&path);
+        }
+    }
+}
+
+pub(super) fn walk_resumable(
+    root: &Path,
+    source: &IndexSource,
+    governor: Arc<ResourceGovernor>,
+    directory: &Path,
+    excluded: Vec<PathBuf>,
+    visitor: Visitor,
+    resume: Option<Resume<'_>>,
+) -> Result<(), IndexerError> {
     remove_abandoned_frontiers(directory);
-    // The owner's process ID lets a later walk recognize this file as leaked
-    // if this process is killed before the file's destructor runs.
-    let scratch = tempfile::Builder::new()
-        .prefix(&format!("{FRONTIER_PREFIX}{}-", std::process::id()))
-        .tempfile_in(directory)?;
-    let frontier = Connection::open(scratch.path())?;
-    frontier.execute_batch(
-        "PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF;
-         PRAGMA cache_size=-2048; PRAGMA mmap_size=0; PRAGMA temp_store=FILE;
-         BEGIN;
-         CREATE TABLE frontier(id INTEGER PRIMARY KEY, path TEXT NOT NULL, depth INTEGER NOT NULL);",
-    )?;
-    frontier.execute(
-        "INSERT INTO frontier(path, depth) VALUES (?1, 0)",
-        [super::path_text(root)?],
-    )?;
-    let frontier = Arc::new(Mutex::new(frontier));
     let mut excluded = excluded;
-    excluded.push(scratch.path().to_owned());
+    let mut scratch = None;
+    let frontier = match &resume {
+        Some(resume) => {
+            // Committed as it changes, so a killed walk keeps its queue.
+            let frontier = Connection::open(&resume.frontier)?;
+            frontier.execute_batch(
+                "PRAGMA journal_mode=WAL; PRAGMA synchronous=OFF;
+                 PRAGMA cache_size=-2048; PRAGMA mmap_size=0; PRAGMA temp_store=FILE;
+                 CREATE TABLE IF NOT EXISTS frontier(
+                   id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, depth INTEGER NOT NULL);
+                 CREATE TABLE IF NOT EXISTS started(id INTEGER PRIMARY KEY);",
+            )?;
+            let started: bool =
+                frontier.query_row("SELECT EXISTS(SELECT 1 FROM started)", [], |row| row.get(0))?;
+            if !started {
+                frontier.execute_batch("BEGIN;")?;
+                frontier.execute(
+                    "INSERT INTO frontier(path, depth) VALUES (?1, 0)",
+                    [super::path_text(root)?],
+                )?;
+                frontier.execute_batch("INSERT INTO started(id) VALUES (1); COMMIT;")?;
+            }
+            frontier
+        }
+        None => {
+            // The owner's process ID lets a later walk recognize this file as
+            // leaked if this process is killed before its destructor runs.
+            let file = tempfile::Builder::new()
+                .prefix(&format!("{FRONTIER_PREFIX}{}-", std::process::id()))
+                .tempfile_in(directory)?;
+            let frontier = Connection::open(file.path())?;
+            frontier.execute_batch(
+                "PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF;
+                 PRAGMA cache_size=-2048; PRAGMA mmap_size=0; PRAGMA temp_store=FILE;
+                 BEGIN;
+                 CREATE TABLE frontier(id INTEGER PRIMARY KEY, path TEXT NOT NULL, depth INTEGER NOT NULL);",
+            )?;
+            frontier.execute(
+                "INSERT INTO frontier(path, depth) VALUES (?1, 0)",
+                [super::path_text(root)?],
+            )?;
+            excluded.push(file.path().to_owned());
+            scratch = Some(file);
+            frontier
+        }
+    };
+    let _scratch = scratch;
+    let frontier = Arc::new(Mutex::new(frontier));
+    let finished = Arc::new(
+        resume
+            .as_ref()
+            .map(|resume| resume.finished.clone())
+            .unwrap_or_default(),
+    );
+    let open = resume.as_ref().map(|resume| {
+        Arc::new(OpenDirectories {
+            stack: Mutex::new(Vec::new()),
+            finished: Arc::clone(&resume.finished_directory),
+        })
+    });
     let stopped = Arc::new(AtomicBool::new(false));
     let failure = Arc::new(Mutex::new(None));
     loop {
@@ -135,10 +234,15 @@ pub(super) fn walk(
         let Some((id, path, base_depth)) = next else {
             break;
         };
-        frontier
-            .lock()
-            .unwrap()
-            .execute("DELETE FROM frontier WHERE id=?1", [id])?;
+        if resume.is_none() {
+            frontier
+                .lock()
+                .unwrap()
+                .execute("DELETE FROM frontier WHERE id=?1", [id])?;
+        }
+        if let Some(open) = &open {
+            open.stack.lock().unwrap().clear();
+        }
         let remaining = source.max_depth.map(|max| max.saturating_sub(base_depth));
         let depth = governor
             .effective()
@@ -160,6 +264,8 @@ pub(super) fn walk(
         let root_filter = root.to_owned();
         let source_filter = source.clone();
         let excluded_filter = excluded.clone();
+        let finished_filter = Arc::clone(&finished);
+        let open_filter = open.clone();
         // The single-handle path uses the parallel walker's pre-enqueue filter.
         // Returning false means neither files nor directories enter its deque.
         builder.filter_entry(move |entry| {
@@ -167,6 +273,12 @@ pub(super) fn walk(
                 return !single_handle;
             }
             if excluded_filter.iter().any(|path| entry.path() == path) {
+                return false;
+            }
+            if let Some(open) = &open_filter {
+                open.visit(entry.depth());
+            }
+            if finished_filter.contains(entry.path()) {
                 return false;
             }
             let actual_depth = base_depth + entry.depth();
@@ -227,14 +339,29 @@ pub(super) fn walk(
                 };
                 let enqueue = (|| -> Result<(), IndexerError> {
                     frontier_filter.lock().unwrap().execute(
-                        "INSERT INTO frontier(path, depth) VALUES (?1, ?2)",
+                        "INSERT OR IGNORE INTO frontier(path, depth) VALUES (?1, ?2)",
                         params![queue_path, actual_depth],
                     )?;
                     Ok(())
                 })();
-                if let Err(error) = enqueue {
-                    *failure_filter.lock().unwrap() = Some(error);
-                    stopped_filter.store(true, Ordering::Relaxed);
+                match enqueue {
+                    // Queued for its own item: finished as far as this one goes.
+                    Ok(()) => {
+                        if let Some(open) = &open_filter {
+                            (open.finished)(entry.path());
+                        }
+                    }
+                    Err(error) => {
+                        *failure_filter.lock().unwrap() = Some(error);
+                        stopped_filter.store(true, Ordering::Relaxed);
+                    }
+                }
+            } else if !single_handle && entry.file_type().is_some_and(|kind| kind.is_dir()) {
+                if let Some(open) = &open_filter {
+                    open.stack
+                        .lock()
+                        .unwrap()
+                        .push((entry.depth(), entry.path().to_owned()));
                 }
             }
             !single_handle
@@ -278,6 +405,17 @@ pub(super) fn walk(
                     break;
                 }
             }
+        }
+        if let Some(resume) = &resume {
+            if stopped.load(Ordering::Relaxed) {
+                break;
+            }
+            // The item leaves the queue only after its records are saved.
+            (resume.item_saved)()?;
+            frontier
+                .lock()
+                .unwrap()
+                .execute("DELETE FROM frontier WHERE id=?1", [id])?;
         }
     }
     let failure = failure.lock().unwrap().take();

@@ -1,3 +1,4 @@
+import { attachmentContentVersion } from './contentFingerprint';
 import { linkedSubspaceId, subspaceMessagingAccess } from '../messenger/subspaceAccess';
 import { withFoundPostGrant } from '../things/foundPosts';
 import { subspaceAttachmentTargetAllows } from '../subspaces/subspaceMediaCore';
@@ -26,6 +27,8 @@ type AttachmentTargetAclDoc = {
 };
 
 export type AttachmentAccessDocument = {
+	objectKey?: string;
+	objectVersionId?: string;
 	shareId: string;
 	ownerId: string;
 	targetId?: string;
@@ -272,6 +275,19 @@ export const createCanViewHomeAttachmentTarget = (overrides: Partial<AttachmentT
 		}
 		if (attachment.attachmentPurpose === 'emoji') {
 			return canViewEmojiAttachment(things, viewer, attachment, dependencies.memberFilter);
+		}
+		if (attachment.attachmentPurpose === 'file') {
+			// Old versions can retain their targetId for History. Only the live
+			// attachment and exact object version inherit the file audience.
+			if (!attachment.objectKey || !attachment.objectVersionId) return false;
+			const lookup = async (shareId: string) => await things.findOne({ shareId } as any) as ThingDoc | null;
+			const file = await lookup(targetId);
+			if (!file || !exactThingtime(file.thingtime, ['file']) || file.ownerId !== attachment.ownerId ||
+				file.targetId != null || file.appId != null || file.crystal?.trashed !== false || file.crystal.symbolicLink) return false;
+			const content = file.crystal.content as { attachmentId?: string; version?: string } | undefined;
+			if (content?.attachmentId !== attachment.shareId ||
+				content.version !== attachmentContentVersion(attachment.shareId, attachment.objectKey, attachment.objectVersionId)) return false;
+			return canViewInherited(file, withThingLink(viewer, targetId), lookup, things);
 		}
 		if (attachment.attachmentPurpose !== undefined && attachment.attachmentPurpose !== 'post') return false;
 		// post-purpose media binds to top-level posts AND to webpages (builder

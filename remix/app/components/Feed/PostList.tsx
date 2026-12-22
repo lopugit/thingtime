@@ -3,6 +3,7 @@ import { Box, Button, Center, Flex, Skeleton, SkeletonCircle, SkeletonText, Text
 
 import { PostCard } from './PostCard';
 import { useViewTracking } from './useViewTracking';
+import { useLoadMoreSentinel } from '~/hooks/useLoadMoreSentinel';
 import type { EngagementEvent, PostChange, PublicPost } from './feedTypes';
 
 // The feed column: PostCards + an IntersectionObserver sentinel for infinite
@@ -99,40 +100,8 @@ export const PostRow = React.memo(function PostRow({
   );
 });
 
-// Infinite scroll: calls onLoadMore when the returned ref's element comes
-// within 600px of the viewport, unless a page is loading, there is no next
-// page or the list is inactive. The Builder feed (Feed.tsx) draws its sentinel
-// in a slot, so the observer starts whenever the element mounts.
-export const useLoadMoreSentinel = ({ loading, hasMore, active = true, onLoadMore }: { loading: boolean; hasMore: boolean; active?: boolean; onLoadMore: () => void }) => {
-  const [sentinel, setSentinel] = React.useState<HTMLDivElement | null>(null);
-
-  // refs so the observer callback always sees fresh state without re-wiring
-  const loadMoreRef = React.useRef(onLoadMore);
-  loadMoreRef.current = onLoadMore;
-  const stateRef = React.useRef({ loading, hasMore, active });
-  stateRef.current = { loading, hasMore, active };
-
-  React.useEffect(() => {
-    if (!sentinel) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (!entry.isIntersecting) return;
-          if (!stateRef.current.active || stateRef.current.loading || !stateRef.current.hasMore) return;
-          loadMoreRef.current();
-        });
-      },
-      { rootMargin: '600px 0px' }
-    );
-
-    observer.observe(sentinel);
-
-    return () => observer.disconnect();
-  }, [sentinel]);
-
-  return setSentinel;
-};
+// The shared infinite-scroll sentinel; Feed.tsx imports it from here.
+export { useLoadMoreSentinel };
 
 export const PostList = (props: PostListProps) => {
   const { posts, loading, hasMore, onLoadMore, onPostChanged, onEngagement, emptyLabel, focusedPostId, expandAllComments, active = true } = props;
