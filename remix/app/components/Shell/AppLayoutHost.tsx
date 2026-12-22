@@ -2,6 +2,7 @@ import React from 'react';
 import { Outlet, ScrollRestoration } from 'react-router';
 import { Box } from '@chakra-ui/react';
 import { Analytics } from '@vercel/analytics/react';
+import { scrollRestorationKey } from './scrollRestorationKey';
 
 import { WebpageBlocksRenderer } from '../Builder/WebpageBlocksRenderer';
 import { CurrentPageBuilderToggle } from '../Builder/CurrentPageBuilder';
@@ -161,7 +162,7 @@ export const APP_REGION_COMPONENTS: Record<AppRegionKey, Region> = {
 	// App-wide confetti canvas + easter eggs (🥚 party mode, window.tt).
 	confetti: region('confetti', (app) => !app.standalone, () => <ConfettiCanvas />),
 	'easter-eggs': region('easter-eggs', (app) => app.mounted && !app.standalone, () => <EasterEggs />),
-	'scroll-restoration': region('scroll-restoration', always, () => <ScrollRestoration />),
+	'scroll-restoration': region('scroll-restoration', always, () => <ScrollRestoration getKey={scrollRestorationKey} />),
 	analytics: region('analytics', (app) => app.mounted, () => <VercelAnalytics />)
 };
 
