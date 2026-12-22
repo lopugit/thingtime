@@ -462,6 +462,17 @@ original bytes; portable exports/imports retain the immutable file purpose.
 `test:attachments` covers file lifecycle and access alongside recordings.
 The minimum origin contracts are listed in [remote-files.md](../remote-files.md).
 
+### Upload in the request body or a link (2026-12-22)
+
+`POST /api/v1/files/upload` (`api.files-upload` 1.0.0) and its `-get` twin accept
+text or base64 bytes, whole or as numbered parts, from a session or a PAT with
+`things.create`. `api/utils/files/linkUpload.ts` stages parts as ephemeral
+`file-upload-staging` control Things, PUTs the bytes to storage from the server
+through `fetchStoredObject`, and finishes with `cloudFiles.commit`. File and
+operation ids derive from owner, token and `requestId`, so every retry returns
+the same file. Run `test:files`. See
+[agent GET requests](../agent-get-requests.md#uploading-a-file-with-links).
+
 ## Account drafts and templates
 
 See [account-drafts-and-templates.md](account-drafts-and-templates.md) for the

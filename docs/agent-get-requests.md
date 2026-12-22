@@ -6,7 +6,7 @@ POST, PATCH or DELETE. Two features let them use Thingtime anyway:
 1. **The `-get` layer** (`api.get-layer` 1.0.0). Every documented
    `/api/v1/<endpoint>` also answers `GET /api/v1/<endpoint>-get?payload=…`.
 2. **Agent token requests** (`api.user-request-token` 1.1.0,
-   `api.user-request-token-status` 1.0.0, `api.tokens-requests` 1.1.0). An
+   `api.user-request-token-status` 1.1.0, `api.tokens-requests` 1.1.0). An
    agent asks a user for a token with one link. The user gets a notification
    on every device, ticks what the token may do, and the agent collects the
    token.
@@ -26,7 +26,7 @@ No separate credential type or authorization path exists.
    GET /api/v1/user-request-token-status-get?payload={"secret":"<secret>"}
    → { status: "pending" }
    → { status: "denied" }
-   → { status: "approved", token, tokenInfo, usage: { whoAmI, listThings, createThing } }
+   → { status: "approved", token, tokenInfo, usage: { whoAmI, listThings, createThing, uploadFile } }
 
 3. Use the token on any endpoint:
    GET /api/v1/tokens/self-get?payload={"token":"<token>"}
@@ -87,6 +87,56 @@ Twin registration: `apiV1GetRouteKeys` in `remix/app/docs/apiDocs.ts` feeds
 Nitro's explicit route table, and `remix/server/routes/api/[...].ts` serves
 `-get` paths through `serveGetLayer`. Documenting an endpoint registers its
 twin.
+
+## Uploading a file with links
+
+`GET /api/v1/files/upload-get?payload=…` (`api.files-upload` 1.0.0) saves a file
+whose bytes travel in the link. The token needs `things.create` (Create), and
+the account must be approved for private uploads. The file appears as a private
+file at the top level of the owner's My Things.
+
+```text
+Text file, one link:
+  {"token":"<token>","requestId":"notes-1","filename":"notes.md","text":"# Hello"}
+  → { done: true, file: { id, name, size }, sha256, url }
+
+Binary file, one link (base64 or base64url):
+  {"token":"<token>","requestId":"dot-1","filename":"dot.png","data":"iVBORw0KGgo…"}
+
+Larger file, numbered parts in any order:
+  {"token":"<token>","requestId":"photo-1","filename":"photo.jpg","part":1,"parts":3,"data":"…"}
+  → { done: false, received: 1, parts: 3, missing: [2, 3], missingCount: 2, expiresAt }
+  … the link that completes the set returns done: true with the file.
+```
+
+- Choose one new `requestId` per file. Keep `requestId`, `filename`, `parts` and
+  `sha256` the same on every part. Parts can be different sizes.
+- Every link is safe to open again. The same content returns the same file;
+  different content under a used `requestId` is refused with 409. When a reply
+  says `retryable: true`, or never arrives, open the same link again.
+- Optional `sha256` (hex, whole file) makes the server check the content. A
+  mismatch saves nothing and returns 422 with the hash it received.
+- Percent-encode the JSON, or base64url-encode the whole payload. In `text`, an
+  unescaped `+` arrives as a space, so it must be `%2B`. `data` tolerates it.
+- File size is limited only by account storage. Link length is limited by the
+  network: on 22 December 2026 thingtime.com accepted links of 32,000
+  characters and its host refused 48,000 with 414. Many agent tools accept
+  less, so parts of about 20,000 characters or fewer are safe. The same
+  endpoint accepts a normal JSON POST with about 4 MB per part.
+- Each link spends one token use and counts toward the account's upload parts
+  per minute. An agent sending a large file needs a token without a small
+  `maxUses`.
+- Links are recorded in logs and browser history. Do not upload secrets this way.
+
+A token fenced to its own things is granted the new file, so it can read the
+file's details later. Public-only and hidden-only tokens are refused, because
+the file starts private; app grants are refused too. The bytes themselves are
+downloaded by the owner's session, not by a token.
+
+How it works: `api/utils/files/linkUpload.ts` keeps parts of a multi-part file
+as `file-upload-staging` control Things for up to 24 hours. The part that
+completes the set runs the normal attachment lifecycle (quota, checksums, type
+detection, moderation) and the normal file commit, then removes the parts.
 
 ## For users: approving a request
 
@@ -169,6 +219,7 @@ the same switch ("Reads only its granted things 🙈").
 | Permissions table (single source) | `remix/app/api/utils/auth/permissions.ts` |
 | Token scope catalog and tick-box helpers | `remix/app/api/utils/auth/patScopes.ts` |
 | Capability admission for PATs | `remix/app/api/utils/auth/scopedUser.ts`, `patTokens.ts` (`resolvePatCapabilityActor`) |
+| File upload by link | `remix/app/api/utils/files/linkUpload.ts`, `routes/api/v1/files/upload/` |
 | Request presets and parsing (pure) | `remix/app/api/utils/agents/tokenRequestCore.ts` |
 | Request storage, decisions, token issue | `remix/app/api/utils/agents/tokenRequests.ts` |
 | Routes | `routes/api/v1/user-request-token/`, `user-request-token-status/`, `tokens/requests/` |
@@ -188,6 +239,7 @@ request control state".
 - `test:pat-scopes`: the permissions table against every screen and guard,
   capability exactness and the tick-box helpers.
 - `test:desktop-oauth`: PAT capability admission (`scopedUser.test.mjs`).
+- `test:files`: file upload parsing, parts, retries, refusals and the link route.
 - `test:notifications`, `test:things`.
 - Manual and real-API checks: TESTING.md, "`-get` layer", "Token read fence"
   and "Agent token requests".

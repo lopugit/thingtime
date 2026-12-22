@@ -12,6 +12,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-22: **Agents that can only open links can now upload files.**
+  `/api/v1/files/upload-get?payload={"token":…,"requestId":…,"filename":…,"text":…}`
+  saves a private file to My Things. Use `data` for base64 bytes, and `part` and
+  `parts` for files too long for one link. Parts can arrive in any order, every
+  link is safe to open again, and the reply includes the file's SHA-256. The
+  token needs Create (`things.create`). Before, uploads needed a full sign-in
+  and a direct PUT to storage, so a token or a link could not do it. New
+  `api.files-upload` 1.0.0; `api.user-request-token-status` 1.1.0 adds a ready
+  `uploadFile` link. See `docs/agent-get-requests.md`. **Claude (AI)**
 - 2026-12-15: **The Thingtime Mac app now updates itself.** When it runs
   from `~/Applications/Thingtime.app`, it checks GitHub about a minute after
   launch and then every four hours for a newer release built from `main`. It
