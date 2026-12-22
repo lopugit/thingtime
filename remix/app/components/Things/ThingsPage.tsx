@@ -1362,6 +1362,13 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
       const targets = shareThings;
       if (!targets.length) return false;
       try {
+        if (recursive || targets.some(thing => thing.thingtime.includes('file'))) {
+          await Promise.all([
+            requireThingtimeCapability('api.things-bulk', '1.12.0'),
+            requireThingtimeCapability('api.attachment-content', '1.20.0'),
+            requireThingtimeCapability('api.files', '1.13.2')
+          ]);
+        }
         const resp = await apiRef.current.v1.things.bulk({
           op: 'share',
           ids: targets.map((thing) => thing.id),
