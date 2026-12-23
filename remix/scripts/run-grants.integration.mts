@@ -228,6 +228,22 @@ assert.deepEqual((await run(member, list.id)).data.result, [{ id: madeId, crysta
 assert.equal((await run(owner, list.id, {}, {})).data.result[0].ownerId, owner.id, 'the owner’s own search is unchanged');
 passed('reads return approved fields only, and search applies the scope before paging');
 
+// A search by folder: written in the program, or named by an approved rule.
+const shelf = await create(owner, 'folder', { name: 'Shelf' });
+const shelved = await data(owner, taskSchema, { title: 'Shelved', priority: 'low', secret: 'x' }, { folderId: shelf.id });
+const inFolder = async (folderId: string) => act('In folder', ['folder'], [{ op: 'things.search', schema: taskSchema.id, folderId }, { op: 'return', value: '$step.1' }], reader);
+const literalFolder = await inFolder(shelf.id), chosenFolder = await inFolder('$input.folder');
+for (const action of [literalFolder, chosenFolder]) { await grant(action.id, [`tt:user/${member.username}`]); await approve(action.id, { read: [{ schemaId: taskSchema.id, fields: ['title'] }] }); }
+const onShelf = [{ id: shelved.id, crystal: { title: 'Shelved' } }];
+assert.deepEqual((await run(member, literalFolder.id, { folder: '' })).data.result, onShelf);
+for (const chosen of [shelf.id, randomUUID()]) await failed(chosenFolder.id, /not approved searching by "folderId"/, { folder: chosen });
+assert.ok((await run(member, chosenFolder.id, { folder: '' })).data.result.length > 1, 'no folder is the approved search');
+await approve(chosenFolder.id, { read: [{ schemaId: taskSchema.id, folderId: shelf.id, fields: ['title'] }] });
+assert.deepEqual((await run(member, chosenFolder.id, { folder: shelf.id })).data.result, onShelf);
+await failed(chosenFolder.id, /not approved searching by "folderId"/, { folder: folder.id });
+assert.equal((await run(owner, chosenFolder.id, { folder: shelf.id }, {})).data.result.length, 1, 'the owner’s own search is unchanged');
+passed('a delegated search uses only a folder that the owner approved');
+
 // ── authored failure, changed program, refused programs ─────────────────────
 const says = await act('Says no', ['why'], [{ op: 'fail', message: '$input.why' }]);
 await grant(says.id, [`tt:user/${member.username}`]);
