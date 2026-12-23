@@ -155,6 +155,8 @@
     "test:quiet-surfaces:browser": "node scripts/quiet-surfaces.browser.mjs",
     "test:builder-pitfalls:browser": "node scripts/test-builder-pitfalls-ui.mjs",
     "benchmark:builder-lists": "node scripts/benchmark-builder-lists.mjs",
+    "check:builder-rerenders": "node --import tsx scripts/check-builder-rerenders.mjs",
+    "test:builder-rerenders:browser": "node scripts/test-builder-rerenders-ui.mjs",
     "test:rate-limit": "node --import tsx --test app/api/utils/rateLimit/*.test.ts app/api/utils/subscriptions/tierCatalog.test.ts && node --experimental-test-module-mocks --import tsx --test app/api/utils/networkProbeAccess.test.mts app/api/utils/subscriptions/tierCatalogStore.test.mts",
     "test:root-data": "node --import tsx --test app/root-data.server.test.ts server/utils/apiFallback.test.ts app/utils/rootDataRecovery.test.ts app/utils/sessionRecovery.test.ts app/utils/rootDataLoader.test.ts",
     "test:social-previews": "node --import tsx --test app/api/utils/meta/socialPreview.test.ts app/api/utils/meta/socialMeta.test.ts app/api/utils/meta/socialCard.test.ts app/api/utils/meta/socialCardImages.test.ts app/api/utils/meta/publicWebpageContent.test.ts app/utils/automaticRoutePreview.test.ts && node --test scripts/generate-route-previews.test.mjs",

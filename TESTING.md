@@ -377,6 +377,9 @@ Run `npm --prefix remix run test:webpages`, `test:large-pages:browser` and
 `node --import tsx --test app/components/ComponentsLibrary/componentTemplate.test.ts`
 from `remix/`. See [fast Builder pages](docs/builder-performance.md).
 
+- [ ] `npm --prefix remix run test:builder-rerenders:browser` passes. For a
+      changed page, run `check:builder-rerenders` on its export for each key a
+      control writes: only the Components that read the key redraw.
 - [ ] On a page with a filters component and a 50+ card list component, open
       DevTools with a 4–6× CPU slowdown at 360px. Type a word into a page-state
       text field the list does not read (for example a profile name): every

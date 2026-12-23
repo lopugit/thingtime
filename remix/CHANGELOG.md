@@ -477,6 +477,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-24: **A re-render checker for Builder pages.**
+  `check:builder-rerenders` mounts an exported page in the real renderer,
+  changes one page-state key and lists every Component React rendered again; it
+  fails when one outside `--allow` did. `--lint-only` flags templates that read
+  `query` whole. Guide: `docs/builder-performance.md`. **Claude (AI)**
 - 2026-12-18: **Component arguments take any Thing value.** A Component's
   `crystal.args` no longer needs a type from a fixed list: `type` is an
   optional input hint, and an argument's default, the Component's saved value

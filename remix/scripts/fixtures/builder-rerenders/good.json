@@ -1,0 +1,390 @@
+{
+	"format": "thingtime.transfer",
+	"version": 1,
+	"roots": [
+		"garden-page"
+	],
+	"files": [],
+	"things": [
+		{
+			"id": "garden-page",
+			"thingtime": [
+				"webpage"
+			],
+			"crystal": {
+				"name": "Synthetic garden",
+				"blocks": [
+					{
+						"id": "controls-block",
+						"type": "component",
+						"component": "garden-controls"
+					},
+					{
+						"id": "list-block",
+						"type": "component",
+						"component": "garden-list",
+						"source": {
+							"action": "garden-plants"
+						}
+					},
+					{
+						"id": "map-block",
+						"type": "component",
+						"component": "garden-map"
+					}
+				]
+			}
+		},
+		{
+			"id": "garden-controls",
+			"thingtime": [
+				"component"
+			],
+			"crystal": {
+				"name": "Garden controls",
+				"componentKey": "garden-controls",
+				"render": {
+					"tag": "fieldset",
+					"children": [
+						{
+							"tag": "select",
+							"props": {
+								"aria-label": "Bed",
+								"value": "{query.bed}"
+							},
+							"ttAction": "$ui",
+							"ttActionInputs": {
+								"op": "set",
+								"scope": "page",
+								"key": "bed"
+							},
+							"children": [
+								{
+									"tag": "option",
+									"props": {
+										"value": ""
+									},
+									"children": [
+										"Any bed"
+									]
+								},
+								{
+									"tag": "option",
+									"props": {
+										"value": "north"
+									},
+									"children": [
+										"north"
+									]
+								},
+								{
+									"tag": "option",
+									"props": {
+										"value": "south"
+									},
+									"children": [
+										"south"
+									]
+								},
+								{
+									"tag": "option",
+									"props": {
+										"value": "east"
+									},
+									"children": [
+										"east"
+									]
+								}
+							]
+						}
+					]
+				}
+			}
+		},
+		{
+			"id": "garden-list",
+			"thingtime": [
+				"component"
+			],
+			"crystal": {
+				"name": "Plant list",
+				"componentKey": "garden-list",
+				"render": {
+					"tag": "ul",
+					"children": [
+						{
+							"ttEach": {
+								"arg": "result.items",
+								"where": [
+									{
+										"path": "bed",
+										"valueArg": "query.bed"
+									}
+								],
+								"node": {
+									"tag": "li",
+									"children": [
+										"{item.name} ({item.bed})"
+									]
+								}
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"id": "garden-map",
+			"thingtime": [
+				"component"
+			],
+			"crystal": {
+				"name": "Garden map",
+				"componentKey": "garden-map",
+				"render": {
+					"tag": "figure",
+					"children": [
+						{
+							"tag": "svg",
+							"props": {
+								"viewBox": "0 0 100 60",
+								"role": "img",
+								"aria-label": "Garden map"
+							},
+							"children": [
+								{
+									"tag": "circle",
+									"props": {
+										"cx": 8,
+										"cy": 20,
+										"r": 3
+									}
+								},
+								{
+									"tag": "circle",
+									"props": {
+										"cx": 24,
+										"cy": 20,
+										"r": 3
+									}
+								},
+								{
+									"tag": "circle",
+									"props": {
+										"cx": 40,
+										"cy": 20,
+										"r": 3
+									}
+								},
+								{
+									"tag": "circle",
+									"props": {
+										"cx": 56,
+										"cy": 20,
+										"r": 3
+									}
+								},
+								{
+									"tag": "circle",
+									"props": {
+										"cx": 72,
+										"cy": 20,
+										"r": 3
+									}
+								},
+								{
+									"tag": "circle",
+									"props": {
+										"cx": 88,
+										"cy": 20,
+										"r": 3
+									}
+								},
+								{
+									"tag": "circle",
+									"props": {
+										"cx": 8,
+										"cy": 42,
+										"r": 3
+									}
+								},
+								{
+									"tag": "circle",
+									"props": {
+										"cx": 24,
+										"cy": 42,
+										"r": 3
+									}
+								},
+								{
+									"tag": "circle",
+									"props": {
+										"cx": 40,
+										"cy": 42,
+										"r": 3
+									}
+								},
+								{
+									"tag": "circle",
+									"props": {
+										"cx": 56,
+										"cy": 42,
+										"r": 3
+									}
+								},
+								{
+									"tag": "circle",
+									"props": {
+										"cx": 72,
+										"cy": 42,
+										"r": 3
+									}
+								},
+								{
+									"tag": "circle",
+									"props": {
+										"cx": 88,
+										"cy": 42,
+										"r": 3
+									}
+								}
+							]
+						},
+						{
+							"tag": "figcaption",
+							"children": [
+								"Selected pin: {query.pin}"
+							]
+						}
+					]
+				}
+			}
+		}
+	],
+	"actionResults": {
+		"garden-plants": {
+			"items": [
+				{ "id": "plant-1", "name": "Plant 1", "bed": "north" },
+				{ "id": "plant-2", "name": "Plant 2", "bed": "south" },
+				{ "id": "plant-3", "name": "Plant 3", "bed": "east" },
+				{ "id": "plant-4", "name": "Plant 4", "bed": "north" },
+				{ "id": "plant-5", "name": "Plant 5", "bed": "south" },
+				{ "id": "plant-6", "name": "Plant 6", "bed": "east" },
+				{ "id": "plant-7", "name": "Plant 7", "bed": "north" },
+				{ "id": "plant-8", "name": "Plant 8", "bed": "south" },
+				{ "id": "plant-9", "name": "Plant 9", "bed": "east" },
+				{ "id": "plant-10", "name": "Plant 10", "bed": "north" },
+				{ "id": "plant-11", "name": "Plant 11", "bed": "south" },
+				{ "id": "plant-12", "name": "Plant 12", "bed": "east" },
+				{ "id": "plant-13", "name": "Plant 13", "bed": "north" },
+				{ "id": "plant-14", "name": "Plant 14", "bed": "south" },
+				{ "id": "plant-15", "name": "Plant 15", "bed": "east" },
+				{ "id": "plant-16", "name": "Plant 16", "bed": "north" },
+				{ "id": "plant-17", "name": "Plant 17", "bed": "south" },
+				{ "id": "plant-18", "name": "Plant 18", "bed": "east" },
+				{ "id": "plant-19", "name": "Plant 19", "bed": "north" },
+				{ "id": "plant-20", "name": "Plant 20", "bed": "south" },
+				{ "id": "plant-21", "name": "Plant 21", "bed": "east" },
+				{ "id": "plant-22", "name": "Plant 22", "bed": "north" },
+				{ "id": "plant-23", "name": "Plant 23", "bed": "south" },
+				{ "id": "plant-24", "name": "Plant 24", "bed": "east" },
+				{ "id": "plant-25", "name": "Plant 25", "bed": "north" },
+				{ "id": "plant-26", "name": "Plant 26", "bed": "south" },
+				{ "id": "plant-27", "name": "Plant 27", "bed": "east" },
+				{ "id": "plant-28", "name": "Plant 28", "bed": "north" },
+				{ "id": "plant-29", "name": "Plant 29", "bed": "south" },
+				{ "id": "plant-30", "name": "Plant 30", "bed": "east" },
+				{ "id": "plant-31", "name": "Plant 31", "bed": "north" },
+				{ "id": "plant-32", "name": "Plant 32", "bed": "south" },
+				{ "id": "plant-33", "name": "Plant 33", "bed": "east" },
+				{ "id": "plant-34", "name": "Plant 34", "bed": "north" },
+				{ "id": "plant-35", "name": "Plant 35", "bed": "south" },
+				{ "id": "plant-36", "name": "Plant 36", "bed": "east" },
+				{ "id": "plant-37", "name": "Plant 37", "bed": "north" },
+				{ "id": "plant-38", "name": "Plant 38", "bed": "south" },
+				{ "id": "plant-39", "name": "Plant 39", "bed": "east" },
+				{ "id": "plant-40", "name": "Plant 40", "bed": "north" },
+				{ "id": "plant-41", "name": "Plant 41", "bed": "south" },
+				{ "id": "plant-42", "name": "Plant 42", "bed": "east" },
+				{ "id": "plant-43", "name": "Plant 43", "bed": "north" },
+				{ "id": "plant-44", "name": "Plant 44", "bed": "south" },
+				{ "id": "plant-45", "name": "Plant 45", "bed": "east" },
+				{ "id": "plant-46", "name": "Plant 46", "bed": "north" },
+				{ "id": "plant-47", "name": "Plant 47", "bed": "south" },
+				{ "id": "plant-48", "name": "Plant 48", "bed": "east" },
+				{ "id": "plant-49", "name": "Plant 49", "bed": "north" },
+				{ "id": "plant-50", "name": "Plant 50", "bed": "south" },
+				{ "id": "plant-51", "name": "Plant 51", "bed": "east" },
+				{ "id": "plant-52", "name": "Plant 52", "bed": "north" },
+				{ "id": "plant-53", "name": "Plant 53", "bed": "south" },
+				{ "id": "plant-54", "name": "Plant 54", "bed": "east" },
+				{ "id": "plant-55", "name": "Plant 55", "bed": "north" },
+				{ "id": "plant-56", "name": "Plant 56", "bed": "south" },
+				{ "id": "plant-57", "name": "Plant 57", "bed": "east" },
+				{ "id": "plant-58", "name": "Plant 58", "bed": "north" },
+				{ "id": "plant-59", "name": "Plant 59", "bed": "south" },
+				{ "id": "plant-60", "name": "Plant 60", "bed": "east" },
+				{ "id": "plant-61", "name": "Plant 61", "bed": "north" },
+				{ "id": "plant-62", "name": "Plant 62", "bed": "south" },
+				{ "id": "plant-63", "name": "Plant 63", "bed": "east" },
+				{ "id": "plant-64", "name": "Plant 64", "bed": "north" },
+				{ "id": "plant-65", "name": "Plant 65", "bed": "south" },
+				{ "id": "plant-66", "name": "Plant 66", "bed": "east" },
+				{ "id": "plant-67", "name": "Plant 67", "bed": "north" },
+				{ "id": "plant-68", "name": "Plant 68", "bed": "south" },
+				{ "id": "plant-69", "name": "Plant 69", "bed": "east" },
+				{ "id": "plant-70", "name": "Plant 70", "bed": "north" },
+				{ "id": "plant-71", "name": "Plant 71", "bed": "south" },
+				{ "id": "plant-72", "name": "Plant 72", "bed": "east" },
+				{ "id": "plant-73", "name": "Plant 73", "bed": "north" },
+				{ "id": "plant-74", "name": "Plant 74", "bed": "south" },
+				{ "id": "plant-75", "name": "Plant 75", "bed": "east" },
+				{ "id": "plant-76", "name": "Plant 76", "bed": "north" },
+				{ "id": "plant-77", "name": "Plant 77", "bed": "south" },
+				{ "id": "plant-78", "name": "Plant 78", "bed": "east" },
+				{ "id": "plant-79", "name": "Plant 79", "bed": "north" },
+				{ "id": "plant-80", "name": "Plant 80", "bed": "south" },
+				{ "id": "plant-81", "name": "Plant 81", "bed": "east" },
+				{ "id": "plant-82", "name": "Plant 82", "bed": "north" },
+				{ "id": "plant-83", "name": "Plant 83", "bed": "south" },
+				{ "id": "plant-84", "name": "Plant 84", "bed": "east" },
+				{ "id": "plant-85", "name": "Plant 85", "bed": "north" },
+				{ "id": "plant-86", "name": "Plant 86", "bed": "south" },
+				{ "id": "plant-87", "name": "Plant 87", "bed": "east" },
+				{ "id": "plant-88", "name": "Plant 88", "bed": "north" },
+				{ "id": "plant-89", "name": "Plant 89", "bed": "south" },
+				{ "id": "plant-90", "name": "Plant 90", "bed": "east" },
+				{ "id": "plant-91", "name": "Plant 91", "bed": "north" },
+				{ "id": "plant-92", "name": "Plant 92", "bed": "south" },
+				{ "id": "plant-93", "name": "Plant 93", "bed": "east" },
+				{ "id": "plant-94", "name": "Plant 94", "bed": "north" },
+				{ "id": "plant-95", "name": "Plant 95", "bed": "south" },
+				{ "id": "plant-96", "name": "Plant 96", "bed": "east" },
+				{ "id": "plant-97", "name": "Plant 97", "bed": "north" },
+				{ "id": "plant-98", "name": "Plant 98", "bed": "south" },
+				{ "id": "plant-99", "name": "Plant 99", "bed": "east" },
+				{ "id": "plant-100", "name": "Plant 100", "bed": "north" },
+				{ "id": "plant-101", "name": "Plant 101", "bed": "south" },
+				{ "id": "plant-102", "name": "Plant 102", "bed": "east" },
+				{ "id": "plant-103", "name": "Plant 103", "bed": "north" },
+				{ "id": "plant-104", "name": "Plant 104", "bed": "south" },
+				{ "id": "plant-105", "name": "Plant 105", "bed": "east" },
+				{ "id": "plant-106", "name": "Plant 106", "bed": "north" },
+				{ "id": "plant-107", "name": "Plant 107", "bed": "south" },
+				{ "id": "plant-108", "name": "Plant 108", "bed": "east" },
+				{ "id": "plant-109", "name": "Plant 109", "bed": "north" },
+				{ "id": "plant-110", "name": "Plant 110", "bed": "south" },
+				{ "id": "plant-111", "name": "Plant 111", "bed": "east" },
+				{ "id": "plant-112", "name": "Plant 112", "bed": "north" },
+				{ "id": "plant-113", "name": "Plant 113", "bed": "south" },
+				{ "id": "plant-114", "name": "Plant 114", "bed": "east" },
+				{ "id": "plant-115", "name": "Plant 115", "bed": "north" },
+				{ "id": "plant-116", "name": "Plant 116", "bed": "south" },
+				{ "id": "plant-117", "name": "Plant 117", "bed": "east" },
+				{ "id": "plant-118", "name": "Plant 118", "bed": "north" },
+				{ "id": "plant-119", "name": "Plant 119", "bed": "south" },
+				{ "id": "plant-120", "name": "Plant 120", "bed": "east" }
+			]
+		}
+	}
+}
