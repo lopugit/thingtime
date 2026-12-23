@@ -50,7 +50,7 @@ export function usesAuthoredControls(value: unknown): boolean {
 	return hasAuthoredNode(value, ({ tag, chakra, props, inputs }) => {
 		if (tag === 'tt-rich-text' || tag === 'tt-menu') return true;
 		if ((tag === 'tt-mapbox' || chakra === 'Mapbox') && props && typeof props === 'object' &&
-			['markerScale', 'markerScaleWithZoom', 'markerScaleReferenceZoom', 'markerGroupPath'].some(key => key in props)) return true;
+			['markerScale', 'markerScaleWithZoom', 'markerScaleReferenceZoom', 'markerGroupPath', 'markerOrderPath', 'routeColor', 'routeSegments'].some(key => key in props)) return true;
 		return Array.isArray(inputs) && inputs.length > 16;
 	});
 }

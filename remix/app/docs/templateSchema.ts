@@ -14,7 +14,7 @@ import { SHELL_COMMANDS, SHELL_PREFERENCES } from '../components/Shell/shellComm
 // type, default and example an author needs is here, so nobody has to read a
 // minified bundle to find them.
 
-export const TEMPLATE_SCHEMA_VERSION = '1.12.0';
+export const TEMPLATE_SCHEMA_VERSION = '1.13.0';
 export const TEMPLATE_SCHEMA_PATH = '/docs/template-schema.json';
 
 const scopePath = { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z0-9_-]+)*$', description: 'A dotted scope path: an argument (pageSize), page state (query.limit), a source result (result.items), a row value (item.price) or a $ui value.' };
@@ -59,7 +59,7 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 			type: 'object',
 			required: ['tag'],
 			properties: {
-				tag: { type: 'string', description: 'An allowlisted HTML/SVG tag or a tt-* control (tt-carousel, tt-collection, tt-style, tt-effect, tt-form, tt-select, tt-change, tt-dialog, tt-menu, tt-upload, tt-mapbox, …). tt-style props: $defs/ttStyleProps; tt-effect props: $defs/ttEffectProps.' },
+				tag: { type: 'string', description: 'An allowlisted HTML/SVG tag or a tt-* control (tt-carousel, tt-collection, tt-style, tt-effect, tt-form, tt-select, tt-change, tt-dialog, tt-menu, tt-upload, tt-mapbox, …). tt-style props: $defs/ttStyleProps; tt-effect props: $defs/ttEffectProps; tt-mapbox line and marker-order props: $defs/ttMapboxProps.' },
 				ttTemplates: { type: 'object', deprecated: true, propertyNames: templateName, additionalProperties: node, description: 'Deprecated: do not author new ones. Named child templates for this element and everything inside it (see $defs/ttTemplates). Put them on the root element of a saved Component.' },
 				props: {
 					type: 'object',
@@ -198,6 +198,31 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 				inFields: { type: 'boolean', default: false, description: 'key: also fire while typing in a field (Escape always does).' }
 			},
 			examples: [{ on: 'key', keys: ['mod+k'], preventDefault: true, run: { op: 'focus', target: 'search' } }, { on: 'visible', rootMargin: '600px', once: true, run: { op: 'set', scope: 'page', key: 'limit', value: 'all' } }]
+		},
+		ttMapboxProps: {
+			type: 'object',
+			description: 'Schema 1.13.0. Line and marker-order props of tt-mapbox; every value may be a binding. Other map props: /docs/builder.',
+			properties: {
+				routeColor: { type: 'string', description: 'Route line colour: hex, rgb(), hsl() or var(--name) holding one of those. Anything else keeps the default colour.', examples: ['#167d8d', 'var(--route)'] },
+				routeSegments: {
+					type: 'array',
+					description: 'Lines drawn in list order, later ones on top. When at least one can be drawn they replace the single route line.',
+					items: {
+						type: 'object', anyOf: [{ required: ['geometry'] }, { required: ['points'] }],
+						properties: {
+							id: { type: ['string', 'number'], description: 'Optional label for authors; it does not affect drawing.' },
+							geometry: { type: 'object', description: 'A GeoJSON LineString, or a Feature holding one.' },
+							points: { type: 'array', description: 'At least two [longitude, latitude] pairs or records with coordinates.' },
+							color: { type: 'string', description: 'As routeColor; falls back to routeColor, then the default.' },
+							width: { type: 'number', exclusiveMinimum: 0, default: 5, description: 'Pixels, held between 0.5 and 64.' },
+							opacity: { type: 'number', minimum: 0, maximum: 1, default: 1 },
+							dashed: { type: 'boolean', default: false }
+						}
+					},
+					examples: [[{ id: 'mon', points: [[144.96, -37.81], [144.99, -37.83]], color: '#c4513c', dashed: true }]]
+				},
+				markerOrderPath: { type: 'string', pattern: '^(point|item)(\\.[A-Za-z0-9_-]+)+$', description: 'Path of a number in {point,item}; higher draws on top. Unset counts as 0, true as 1.', examples: ['item.zIndex', 'point.selected'] }
+			}
 		},
 		ttStyleProps: {
 			type: 'object',
