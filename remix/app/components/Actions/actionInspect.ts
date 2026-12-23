@@ -1,4 +1,4 @@
-import { actionHttpEndpoint } from '~/schemas/browserActions';
+import { actionHttpEndpoint, usesAppDataFolder } from '~/schemas/browserActions';
 import { DEFAULT_FEATURE_LIMITS, isUnlimited, tighterLimit, type FeatureLimits, type LimitValue } from '~/api/utils/subscriptions/featureLimits';
 import {
 	actionRunLimits,
@@ -14,6 +14,7 @@ import {
 
 export type ActionCrystal = {
 	runtime?: 'server' | 'browser';
+	appData?: boolean;
 	name?: string;
 	description?: string;
 	actionKey?: string;
@@ -299,3 +300,9 @@ export const actionCannotAccess = (
 	}
 	return list;
 };
+
+/** One line when an Action uses the runner's own data folder for its app. */
+export const appDataLine = (crystal: ActionCrystal): string | null =>
+	crystal.appData === true ? 'Saves and reads only in the private data folder that the person running it has for this app. Run it from the app’s page.'
+		: usesAppDataFolder(crystal.steps) ? 'Uses the private data folder that the person running it has for this app. Run it from the app’s page.'
+			: null;

@@ -1,4 +1,4 @@
-import { BROWSER_ACTION_LEGACY_LIMITS } from './browserActions';
+import { BROWSER_ACTION_LEGACY_LIMITS, usesAppDataFolder } from './browserActions';
 // Cursor pagination is authored data, shared by every browser request program.
 // Paths address response data only; they never select an API destination.
 export type ActionRequestPagination = {
@@ -46,8 +46,10 @@ const containsExpression = (value: unknown, names: string[], depth = 0): boolean
 	if (!Array.isArray(value) && Array.isArray((value as any).ttExpr) && names.includes((value as any).ttExpr[0])) return true;
 	return Object.values(value).some((entry) => containsExpression(entry, names, depth + 1));
 };
-export const browserActionMinimumVersion = (program: Record<string, unknown>): '1.7.0' | '1.8.0' | '1.9.0' | '1.11.0' | '1.40.0' =>
-	containsExpression(program.steps, ['encodeURIComponent'])
+export const browserActionMinimumVersion = (program: Record<string, unknown>): '1.7.0' | '1.8.0' | '1.9.0' | '1.11.0' | '1.40.0' | '1.51.0' =>
+	usesAppDataFolder(program.steps)
+		? '1.51.0'
+		: containsExpression(program.steps, ['encodeURIComponent'])
 		? '1.40.0'
 		: containsExpression(program.steps, ['indexBy', 'groupBy'])
 		? '1.11.0'

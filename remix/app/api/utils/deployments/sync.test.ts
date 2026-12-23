@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import {
   collectRemoteThings,
+  withoutAppWrittenPushes,
   contentKey,
   modeForProfile,
   modeForThing,
@@ -314,4 +315,11 @@ test('ordering preserves every op exactly once', () => {
   const ordered = orderOps(ops, never);
   assert.equal(ordered.length, ops.length);
   assert.deepEqual([...ordered.map((entry) => entry.source.id)].sort(), ['a', 'b', 'c', 'd']);
+});
+
+test('Things that an app wrote never use up the operations of a pass', () => {
+  const op = (id: string, direction: 'push' | 'pull', appData?: true) => ({ direction, conflict: false, source: { id, thingtime: ['data'], ...(appData ? { appData } : {}) } }) as any;
+  const written = Array.from({ length: 60 }, (_, index) => op(`w${index}`, 'push', true));
+  const { ops, held } = withoutAppWrittenPushes([...written, op('mine', 'push'), op('theirs', 'pull', true)]);
+  assert.deepEqual([ops.map((entry) => entry.source.id), held], [['mine', 'theirs'], 60]);
 });

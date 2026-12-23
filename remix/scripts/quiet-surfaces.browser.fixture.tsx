@@ -1,7 +1,7 @@
 /** The real quiet-surfaces design-system stories outside the app shell; synthetic page, real components and recipes. */
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { MemoryRouter } from 'react-router';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 import { Badge, Button, Input, Select, Textarea } from '@chakra-ui/react';
 import { ChakraWrapper } from '../app/Providers/Chakra/ChakraWrapper';
 import { SettingsSection } from '../app/components/Settings/SettingsSection';
@@ -32,12 +32,10 @@ function ThemeSample() {
   <Select data-sample="select" aria-label="Sort"><option>Newest</option><option>Name</option></Select>
   <div><Badge data-sample="badge" variant="outline">Shared</Badge></div>
   <details data-sample="details"><summary>People and groups</summary><p>Alice, Bob</p></details>
-  <MemoryRouter>
-   <div data-sample="settings">
-    <SettingsSection eyebrow="Notifications" description="Email and push">First body</SettingsSection>
-    <SettingsSection eyebrow="Privacy" description="Who can see you">Second body</SettingsSection>
-   </div>
-  </MemoryRouter>
+  <div data-sample="settings">
+   <SettingsSection eyebrow="Notifications" description="Email and push">First body</SettingsSection>
+   <SettingsSection eyebrow="Privacy" description="Who can see you">Second body</SettingsSection>
+  </div>
  </section>;
 }
 
@@ -55,4 +53,6 @@ function Fixture() {
   <footer>End of fixture</footer>
  </main>;
 }
-createRoot(document.getElementById('root')!).render(<ChakraWrapper><Fixture /></ChakraWrapper>);
+// The app's own router kind: the customised field rows read the signed-in viewer from the root route.
+const router = createMemoryRouter([{ id: 'root', path: '/', element: <ChakraWrapper><Fixture /></ChakraWrapper> }]);
+createRoot(document.getElementById('root')!).render(<RouterProvider router={router} />);

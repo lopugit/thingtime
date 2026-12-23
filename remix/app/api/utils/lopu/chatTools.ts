@@ -290,6 +290,7 @@ export const LOPU_TOOL_DEFINITIONS: readonly LopuToolDefinition[] = [
         pageKey: { type: 'string', description: 'optional lowercase-dashed stable key (serves at /p/<pageKey>)' },
         description: { type: 'string' },
         previewBg: { type: 'string', description: 'optional CSS background for the canvas' },
+        viewport: { type: 'string', enum: ['app'], description: 'optional: "app" fills the screen under the top bar with no footer and no page scrolling (maps, boards, chats); give the inner blocks that need it overflow: auto. Omit for an ordinary scrolling page' },
         blocks: { type: 'array', items: blockSchema },
         public: { type: 'boolean', description: 'publish for everyone (default: private)' },
         open: { type: 'boolean', description: 'open the page in the builder after creating it' }
@@ -735,13 +736,16 @@ export const validateLopuToolInput = (name: string, raw: unknown): LopuToolValid
       if (isError(description)) return fail(description.error);
       const previewBg = optionalString(input.previewBg, 'previewBg', 200);
       if (isError(previewBg)) return fail(previewBg.error);
+      const viewport = optionalString(input.viewport, 'viewport', 20);
+      if (isError(viewport)) return fail(viewport.error);
+      if (viewport && viewport !== 'app') return fail('viewport must be "app" or left out');
       const blocks = blocksInput(input.blocks, 'blocks');
       if (isError(blocks)) return fail(blocks.error);
       const isPublic = optionalBoolean(input.public, 'public');
       if (isError(isPublic)) return fail(isPublic.error);
       const open = optionalBoolean(input.open, 'open');
       if (isError(open)) return fail(open.error);
-      return { ok: true, input: { name: pageName, pageKey, description, previewBg, blocks, public: isPublic === true, open: open === true } };
+      return { ok: true, input: { name: pageName, pageKey, description, previewBg, viewport, blocks, public: isPublic === true, open: open === true } };
     }
     case 'patch_page': {
       const target = validatePatchTarget(input.target);
@@ -1293,7 +1297,7 @@ const runCreatePage = async (
   deps: ServerDeps,
   ctx: LopuToolContext,
   callId: string,
-  input: { name: string; pageKey?: string; description?: string; previewBg?: string; blocks: WebpageBlock[]; public: boolean; open: boolean }
+  input: { name: string; pageKey?: string; description?: string; previewBg?: string; viewport?: string; blocks: WebpageBlock[]; public: boolean; open: boolean }
 ): Promise<LopuToolResult> =>
   withPageLock(ctx, async () => {
     // normalise ids the same way patch_page does (duplicates / bad slugs are
@@ -1305,7 +1309,8 @@ const runCreatePage = async (
       blocks: normalised.blocks,
       ...(input.pageKey ? { pageKey: input.pageKey } : {}),
       ...(input.description ? { description: input.description } : {}),
-      ...(input.previewBg ? { previewBg: input.previewBg } : {})
+      ...(input.previewBg ? { previewBg: input.previewBg } : {}),
+      ...(input.viewport ? { viewport: input.viewport } : {})
     };
     const validated = validateThingtimeCrystal(['webpage'], crystal);
     if (validated.ok === false) return { ok: false, error: validated.error };

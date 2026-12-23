@@ -11,6 +11,7 @@ export type CollectionSource = {
 	totalPath: string;
 	offsetInput?: string;
 	limitInput?: string;
+	retainOnInputChange?: string[];
 };
 export type CollectionPage = {
 	items: Record<string, any>[];
@@ -28,6 +29,18 @@ const path = (value: unknown, fallback: string) => {
 	return text;
 };
 
+/** View-only inputs whose changes may keep the previous result on screen. ID
+ * inputs never qualify, so opening another record cannot paint the old one. */
+export const retainedInputNames = (value: unknown): string[] =>
+	Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string' && !/id$/i.test(name)) : [];
+
+/** What a collection reads apart from its retained inputs: rows may stay on
+ * screen only while this is unchanged. */
+export const collectionTarget = (source: CollectionSource): CollectionSource => {
+	const retained = new Set(source.retainOnInputChange);
+	return { ...source, inputs: Object.fromEntries(Object.entries(source.inputs).filter(([name]) => !retained.has(name))) };
+};
+
 /** A saved Action supplies each page; the collection never supplies API authority. */
 export function collectionSource(value: unknown): CollectionSource | null {
 	if (value === undefined || value === null) return null;
@@ -42,7 +55,8 @@ export function collectionSource(value: unknown): CollectionSource | null {
 	const offsetInput = value.offsetInput === undefined ? undefined : path(value.offsetInput, 'offset');
 	const limitInput = value.limitInput === undefined ? undefined : path(value.limitInput, 'limit');
 	if ((offsetInput && !safePart(offsetInput)) || (limitInput && !safePart(limitInput)) || (limitInput && !offsetInput)) throw new Error('Invalid collection offset input.');
-	return { action: value.action, inputs, cursorInput, offsetInput, limitInput, itemsPath: path(value.itemsPath, 'items'), cursorPath: path(value.cursorPath, 'nextCursor'), itemKey: path(value.itemKey, 'id'), totalPath: path(value.totalPath, 'total') };
+	const retained = retainedInputNames(value.retainOnInputChange);
+	return { action: value.action, inputs, cursorInput, offsetInput, limitInput, itemsPath: path(value.itemsPath, 'items'), cursorPath: path(value.cursorPath, 'nextCursor'), itemKey: path(value.itemKey, 'id'), totalPath: path(value.totalPath, 'total'), ...(retained.length ? { retainOnInputChange: retained } : {}) };
 }
 
 export function appendCollectionPage(source: CollectionSource, result: unknown, previous?: CollectionPage): CollectionPage {

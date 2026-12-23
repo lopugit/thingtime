@@ -360,7 +360,7 @@ export async function runAccountRestoreStep(ctx: BackupEngineContext, deps: Acco
    if (typeof schema === 'string') crystal.schema = map(await get('resolve', 'schema', schema)).slice(0, 60);
   }
   const record: OrdinaryRestoreCreation = { sourceId: id, input: { shareId: map(id), thingtime: value.kinds, crystal, extended: value.value.extended ?? null,
-   tags: value.value.tags ?? [], geo: value.value.geo ?? null, acl: ['tt:user'], folderId: id === state.sourceRootId || value.value.folderId == null ? state.destination.rootId : map(value.value.folderId) } };
+   tags: value.value.tags ?? [], geo: value.value.geo ?? null, acl: ['tt:user'], folderId: id === state.sourceRootId || value.value.folderId == null ? state.destination.rootId : map(value.value.folderId) }, ...(value.value.appWritten === true ? { appWritten: true as const } : {}) };
   const blob = await index.blob(record); await set(blob, 'intent', state.intent++);
   state.graphBytes = (BigInt(state.graphBytes) + BigInt(blob.bytes + 1)).toString(); return save();
  }

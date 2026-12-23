@@ -862,6 +862,7 @@ const conversionSemanticFields = [
 	'acl',
 	'targetId',
 	'tags',
+	'appWritten',
 	'uniqueKeys',
 	'secure',
 	'secureVersion',

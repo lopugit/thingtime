@@ -143,14 +143,28 @@ saved snapshot stays searchable through the current rules (`read_policy.rs`) rat
 On macOS the daemon runs `commander-indexer watch`, a JSON-lines child process around one FSEvents stream on the
 configured roots (or `/`, which also covers every mounted volume). It writes `started` (the current event ID, whether
 history is being replayed, and each volume's device and FSEvents UUID), `changes` batches of `[eventId, flags, path]`,
-and `mounted` with the new volumes after a mount. It stops when its input closes. The watcher worker feeds those
+and `mounted` with the new volumes after a mount. It stops when its input closes. On a busy Mac most changes happen in
+ignored folders, so the child also receives the index roots and custom ignore rules and drops every change that all of
+its roots would ignore (`event_filter.rs`). Such a batch names only the folders in `ignored`, which the backup inventory
+uses, and `through`, the last event ID it covers, so the saved position still advances. Git ignore rules are applied
+later, when a path is observed or saved. The watcher worker feeds those
 paths through the same coalescing as plain notifications. A mount or unmount only reconciles the volume list: a newly
 mounted drive is indexed as one path delta of that drive alone (with the full-scan timeout), and an ejected drive's
 sources are pruned. Drives whose history is unavailable (read-only disk images, network shares) are still indexed on
 mount. macOS reports a mount only beneath a watched path, so when no recursive subscription covers `/Volumes` (for
 example a root of `/Volumes/Backup` without `/`), the worker also watches the `/Volumes` folder itself, not its
 contents, and the daemon compares its root set once a minute as a last resort. A dropped subtree rescans that subtree;
-a dropped root, an event-ID wrap or a moved root falls back to a full scan.
+a dropped root, an event-ID wrap or a moved root falls back to a full scan. When macOS only dropped this process's copy
+of some changes because it fell behind (`UserDropped` on a root), the worker reads the journal again from the last
+delivered change instead, and owes a full scan only after five attempts in a row make no progress.
+
+Work per change stays small and bounded. The worker keeps up to 20,000 exact changed paths before it widens a burst to
+its folder, and never widens to a disk, a volume or a folder above the home folder: that owes a full scan, which is
+cheaper than one urgent save of everything. The daemon queues up to 50,000 paths and saves at most 1,024 at a time. Only
+batches of up to 256 paths are also observed into the live overlay, while it holds fewer than 4,096 entries, and a
+changed folder is looked into for about 4,096 paths; application bundles always are. Everything else becomes searchable
+with its live save. Overlay entries are compared with the saved index at most every five seconds, also during a full
+scan, and leave memory once they match.
 
 The daemon saves `filesystem-events.json` beside the index (owner-only, written atomically): the last saved event ID,
 the content fingerprint, whether a full scan is still owed and each volume's UUID. Each queued path carries the
@@ -211,16 +225,21 @@ History's **Open in Commander** uses. History starts at the migration, so files 
 `<index>.scan/<family>.sqlite3` and its directory queue in `<index>.scan/<family>.frontier`, committed every 250 ms and
 at every progress report, and records each directory it has finished. A scan stopped by its timeout, a crash or a
 quit continues from there on the next run with the same settings; changed settings start a new round. Publication is
-also resumable: rows go into `records` in committed chunks of 5,000 with a cursor, and the last chunk commits with
-the deletions and counts. While a round is open, live saves write their changed paths to `record_touched`, and the
+also resumable: rows go into `records` in committed chunks of 1,000 with a cursor. Each chunk writes only rows that
+differ, deletes rows in its range that the scan did not find, and reads only its own range, so a full scan that finds
+nothing new writes almost nothing. The last chunk commits with the counts. While a round is open, live saves write their changed paths to `record_touched`, and the
 full scan's publication leaves those paths as the live saves wrote them: it skips staged rows under them, never
 overwrites a row newer than the round, and deletes only rows older than it. The daemon saves live changes on a second
 writer process with its own timeout, so new files are indexed in seconds while a full scan runs. A full scan that times
 out after saving progress is retried after the base one-minute delay instead of the doubling backoff, so any timeout
-eventually completes the scan. Schema 7 adds `ignore_policy`: every index request records, per source root, the custom
+eventually completes the scan. Looking for apps walks the whole disk too, so a retry does not repeat it once that part
+of the owed scan has finished. Schema 7 adds `ignore_policy`: every index request records, per source root, the custom
 ignore rules it ran with (written only when they change). `history` reads skip rows whose path those rules now ignore,
 unless `includeIgnored` is set, so adding a rule hides its paths from Timeline without deleting any history; removing the
-rule shows them again. A read stops after 100,000 rows and returns `next`, so a long ignored run cannot stall a page.
+rule shows them again. Schema 8 keeps ejected disks out of the history: a source on a volume that is no longer mounted
+leaves the index without `removed` rows, and a path that returns continues its history, so an unchanged file adds nothing
+and a different one is `changed`. A file deleted from the disk while it was away is therefore not recorded as `removed`.
+A source the user removes, or a file deleted on a mounted disk, still is. A read stops after 100,000 rows and returns `next`, so a long ignored run cannot stall a page.
 
 The custom ignore list offers multi-select presets for macOS, Windows and Linux system files (logs, caches, temporary
 files; `INDEXING_IGNORE_PRESETS` in `packages/protocol`). Ticking adds the preset's missing rules, unticking removes
@@ -235,7 +254,8 @@ rebuild runs; legacy totals are unmeasured until full reconciliation. This polic
 partial refresh status independent of total index size. `changedPaths` restricts traversal and generation cleanup to
 changed branches, preserving inherited ignore, package and mount boundaries. Notifications coalesce for the settle
 delay (750 ms by default) with a deadline of four times that delay (3–40 s), remain queued during writes and widen to
-parent subtrees under a burst. An unnamed event requests full reconciliation but never discards the exact paths
+parent subtrees under a large burst. The full-scan writer runs below normal priority, so other programs go first when
+the processor is busy; live saves and search run at normal priority. An unnamed event requests full reconciliation but never discards the exact paths
 reported with or after it: an app copied out of a just-mounted disk image is still observed and committed when a
 full rescan is slow, deferred or fails. A replaced
 subscription is drained before it closes. Failed path deltas are retried with bounded backoff, and a scheduled full scan

@@ -111,7 +111,7 @@ test('child preparation negotiates URI-expression support before transport and a
  let calls = 0;
  const transport = (async (_url, init) => {
   calls++;
-  assert.equal(JSON.parse(String(init?.body)).executionVersion, '1.40.0');
+  assert.equal(JSON.parse(String(init?.body)).executionVersion, '1.51.0');
   return Response.json({ok:true,status:'prepared'});
  }) as typeof fetch;
  const unsupported = createBrowserActionHost(() => 'actor', transport, async (feature, minimum) => {

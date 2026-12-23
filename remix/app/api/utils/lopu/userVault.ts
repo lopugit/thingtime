@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes, randomUUID } from 'node:crypto';
 
 import { getThingsCollection } from '../mongodb/collections';
+import { trustedOwnData } from '../things/appDataMembership';
 import { createThing, deletePost, isFail, updateThing } from '../things/things';
 import { ACL_OWNER } from '~/schemas/registry';
 import {
@@ -118,7 +119,7 @@ const ownVaultDoc = async (ownerId: string, id: unknown): Promise<StoredVaultDoc
 	if (!shareId) return null;
 	return (await (
 		await getThingsCollection()
-	).findOne({ shareId, ownerId, thingtime: 'data', 'crystal.systemType': LOPU_USER_VAULT_SYSTEM_TYPE } as any)) as StoredVaultDoc | null;
+	).findOne({ shareId, ownerId, thingtime: 'data', ...trustedOwnData(), 'crystal.systemType': LOPU_USER_VAULT_SYSTEM_TYPE } as any)) as StoredVaultDoc | null;
 };
 
 const assertGroup = async (ownerId: string, groupId: unknown): Promise<string | null> => {
@@ -138,7 +139,7 @@ export const listUserVault = async (ownerId: string) => {
 		await getThingsCollection()
 	)
 		.find(
-			{ ownerId, thingtime: 'data', 'crystal.systemType': LOPU_USER_VAULT_SYSTEM_TYPE } as any,
+			{ ownerId, thingtime: 'data', ...trustedOwnData(), 'crystal.systemType': LOPU_USER_VAULT_SYSTEM_TYPE } as any,
 			{
 				projection: {
 					shareId: 1,
@@ -299,7 +300,7 @@ export const deleteUserVaultRecord = async (ownerId: string, id: unknown) => {
 	if (doc.crystal.recordKind === 'group') {
 		const child = await (
 			await getThingsCollection()
-		).findOne({ ownerId, thingtime: 'data', 'crystal.systemType': LOPU_USER_VAULT_SYSTEM_TYPE, 'crystal.groupId': doc.shareId } as any, { projection: { shareId: 1 } });
+		).findOne({ ownerId, thingtime: 'data', ...trustedOwnData(), 'crystal.systemType': LOPU_USER_VAULT_SYSTEM_TYPE, 'crystal.groupId': doc.shareId } as any, { projection: { shareId: 1 } });
 		if (child) throw new Error('Move or delete the entries in this environment first.');
 	}
 	const result = await deletePost({ id: ownerId }, doc.shareId);
@@ -345,7 +346,7 @@ export const listUserVaultProviders = async (ownerId: string): Promise<PublicVau
 	const docs = (await (
 		await getThingsCollection()
 	)
-		.find({ ownerId, thingtime: 'data', 'crystal.systemType': LOPU_USER_VAULT_SYSTEM_TYPE, 'crystal.recordKind': 'provider' } as any, { projection: VAULT_PROVIDER_LIST_PROJECTION })
+		.find({ ownerId, thingtime: 'data', ...trustedOwnData(), 'crystal.systemType': LOPU_USER_VAULT_SYSTEM_TYPE, 'crystal.recordKind': 'provider' } as any, { projection: VAULT_PROVIDER_LIST_PROJECTION })
 		.sort({ 'crystal.name': 1 })
 		.limit(200)
 		.toArray()) as unknown as StoredVaultDoc[];
@@ -359,7 +360,7 @@ export const hasUserVaultProvider = async (ownerId: string, id: unknown): Promis
 	if (!shareId) return false;
 	const doc = await (
 		await getThingsCollection()
-	).findOne({ shareId, ownerId, thingtime: 'data', 'crystal.systemType': LOPU_USER_VAULT_SYSTEM_TYPE, 'crystal.recordKind': 'provider' } as any, {
+	).findOne({ shareId, ownerId, thingtime: 'data', ...trustedOwnData(), 'crystal.systemType': LOPU_USER_VAULT_SYSTEM_TYPE, 'crystal.recordKind': 'provider' } as any, {
 		projection: { shareId: 1 }
 	});
 	return !!doc;

@@ -188,6 +188,109 @@ therefore also removes the agreements for the page itself, for its folders and
 for every page now in the same app, so none comes back after a later move.
 Agreeing for an app replaces the agreement for the page alone.
 
+### Private app data folder
+
+A saved Action with `appData: true` works only in one private folder of the
+person who runs it (`api.actions-run` 1.51.0,
+`app/api/utils/actions/appDataRun.ts`). This is the visitor's own authority,
+not the owner's: the program belongs to the app's author, and the Things belong
+to the visitor.
+
+- **Folder.** `app/api/utils/things/appDataFolder.ts` makes it when the visitor
+  agrees, with acl `['tt:user']` and the root key
+  `viewerAppData:<sha256(viewerId, appRootId, appOwnerId)>`, so two first runs
+  share one folder, and another account that takes over a deleted app's public
+  id gets another folder. The app root is found as described above. `crystal.metadata.appData`
+  is a label for the library; nothing trusts it. A person who runs the app they
+  own gets their folder without being asked.
+- **Confinement.** The executor's policy forces the folder on create, adds it
+  to every search and checks it on every get and update. Request, Vault, child
+  and loop steps cannot be saved on such an Action. A Thing that is moved out
+  leaves the app's reach.
+- **Plain values.** The author wrote the program, so a template it saved could
+  put the person's values into an address that the browser loads. A confined
+  write refuses `renderComponent`, an object `render` and a schema that has a
+  template, for the author's own runs too. Whatever is already in the folder,
+  at any depth, is returned with `appData: true`, and Thingtime's own views of a
+  Thing (its page, card, preview and list row) draw it with `ThingView plain`:
+  labelled text, with no template, media or link.
+- **Rows in a template.** A page's own template that lists such Things through a
+  source, a collection or an Action draws them as that template says, including
+  in an image address. The server only labels each row: `appData: true`, and for
+  its owner `appWritten: { rootId }` with the app that wrote it. The rule is that
+  a marked row is active only inside that app. Nothing enforces it in templates
+  yet: a value loses its label once a template, `ttExpr` or `ttLet` builds a
+  string from it. That is milestone M5b of the plan. Until then, do not list a
+  schema that another person's app also writes in a template that puts its values
+  in addresses.
+- **The author's page can send what is typed on it.** The folder is private, but
+  the page is the author's program. What a visitor types there is page state, and
+  the author's template can put page state in an address of the author's
+  choosing, such as an image URL. The same holds for any row that such a page
+  draws; today a page of another person gets no rows back from the folder. The
+  agreement says so in plain words before the first save: "This app is made by
+  @author. What you enter in it is shown by their app and could be sent to them."
+  Confining the output of such pages is M5b.
+- **Mark.** Every Thing that a confined run creates or changes gets the root
+  field `appWritten: { rootId, rootOwnerId }`. The server writes it; no input
+  can set or remove it, and database queries cannot read it. It stays when the
+  Thing is moved, edited, copied, forked, exported and imported (as
+  `appWritten: true`, without the app's id), backed up and restored, recovered
+  from History or pulled from a linked deployment. A linked deployment gets no
+  marked Thing, because an ordinary write cannot carry the mark. For the same
+  reason the undo of a delete through MCP leaves a marked Thing out and points to
+  its History, which recovers it with the mark. A marked Thing
+  has `appData: true` wherever it is, so a Thing that leaves the folder still
+  draws as plain text, also when its schema gets a template later.
+- **Trust.** Only the owner's own signed-in, same-origin session clears the
+  mark, with
+  `POST /api/v1/things/bulk { op: 'trust', ids }` (`api.things-bulk` 1.13.0),
+  and only after the Thing left the folder. The route refuses tokens, service
+  accounts and other sites. A browser Action sends its requests from that same
+  session, so its runtime, in the browser and on the server, refuses this one
+  request (`refusedActionRequest` in `app/schemas/browserActions.ts`). Script
+  that already runs as Thingtime in the owner's browser is outside this limit.
+  Trusting a Thing also covers its older versions, so a restore from History
+  can bring back content that the app wrote, without the mark.
+- **No authority.** A person's own `data` Things are also settings,
+  memberships and credential entries in some parts of Thingtime. Every query
+  that reads them so spreads `trustedOwnData()` from
+  `app/api/utils/things/appDataMembership.ts`: service workspaces, Vault
+  entries, model waterfalls, voice settings, the match of `things.ensure`,
+  webpage activation and run grants. A Capability that an app wrote does not
+  start. Add it to each new reader of that sort; `appDataMembership.test.ts`
+  lists them.
+- **Plain data only.** A confined write creates `data` Things in the folder and
+  nothing else: not a data Thing that acts as a folder, and not a change to a
+  Builder block. Identity fields in the values are only values.
+- **Shared data.** A confined write needs the folder, and the Thing it changes,
+  to be readable by their owner only, counting inherited and relational access.
+  Otherwise a program could copy private rows into a Thing its author can read.
+- **Agreement.** Purpose `app-data` of `api.things-app-consent` 1.1.0. It is
+  checked before the run and before every step, with the person's groups read
+  again each time. A step that already started when access ends still finishes,
+  inside the person's own folder. Taking it back keeps the
+  folder. Deleting the folder makes the next press ask again.
+- **Export.** Records in the folder can name definitions the visitor cannot
+  read, such as the author's private schema. Exporting the person's own folder,
+  or a Thing in it, leaves those out with the `schemaId` that names them, still includes the readable ones, and
+  says so (`definitionsSkipped`, `api.things-export` 1.19.0). The folder is
+  recognised by its root key, never by its label. Every other export still
+  stops at an unavailable dependency.
+- **Nothing is reported to the page.** For another person's page the answer is
+  the same on success and failure, there is no busy state, message or refresh,
+  and no unread notification. The outcome is in the visitor's own run record;
+  only Thingtime's toast shows it. Do not add a field, event or state that
+  depends on the outcome until the viewer-result fence of milestone 6 exists.
+- **Run records.** Each person keeps at most 50 run records per Action. They
+  are control rows, outside storage accounting, so nobody's quota pays for them
+  and nothing is refunded. They do not count towards the size limit of a
+  delete. After the delete of the Action is saved, everyone's records for it
+  are deleted in batches of 1,000, so a delete that fails keeps them.
+- **Relative reference.** `$app.dataFolderId` in an Action the runner owns is
+  the same folder, in both runtimes. It is resolved from the `page` the caller
+  has open and cannot be sent as an input.
+
 ### Choosing what is included
 
 `GET` and `POST /api/v1/things/share-items` (`api.things-share-items` 1.0.0,
