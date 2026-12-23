@@ -208,6 +208,12 @@ to the visitor.
 - **Agreement.** Purpose `app-data` of `api.things-app-consent` 1.1.0. It is
   checked before the run and before every step. Taking it back keeps the
   folder. Deleting the folder makes the next press ask again.
+- **Export.** Records in the folder can name definitions the visitor cannot
+  read, such as the author's private schema. Exporting the person's own folder,
+  or a Thing in it, leaves those out, still includes the readable ones, and
+  says so (`definitionsSkipped`, `api.things-export` 1.19.0). The folder is
+  recognised by its root key, never by its label. Every other export still
+  stops at an unavailable dependency.
 - **Nothing is reported to the page.** For another person's page the answer is
   the same on success and failure, there is no busy state, message or refresh,
   and no unread notification. The outcome is in the visitor's own run record;

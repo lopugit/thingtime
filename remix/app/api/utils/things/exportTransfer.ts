@@ -1,6 +1,7 @@
 import { PublicError } from '../errors/safeError';
 import { transferFailure } from './transferFailure';
 import { findViewableThing, listThings, toPublicThings, isFail, fail, type Viewer, type ThingDoc, type PublicThing } from './things';
+import { inOwnAppDataFolder } from './appDataFolder';
 import { resolveSharedComposition, type SharedComposition } from '../actions/sharedComposition';
 import { rewriteComposition } from '../actions/forkCompositionCore';
 import { compositionAttachmentIds } from '../actions/compositionMediaCore';
@@ -47,6 +48,8 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
   const compositions = new Map<string, SharedComposition>();
   const authorizedRoots = new Map<string, string>();
   const emojiSources = new Map<string, TransferEmojiSource>();
+  // The app's own definitions a person's app data refers to but they cannot read.
+  let definitionsSkipped = false;
   const archives = new Map<string, OwnedChatArchive>();
   const liveEmojiSources = new Map<string, Map<string, TransferEmojiSource>>();
   // A runaway guard on time, not size: the host ends a request at 300 s.
@@ -106,7 +109,12 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
         if (canForkThing(thing) && (input.includeDependencies !== false || input.includeFiles !== false)) {
           const composition = await deps.resolve(viewer, id, { contentRoot: true });
           if (isFail(composition)) throw composition;
-          if (input.includeDependencies !== false && [...composition.requiredReferences].some((ref) => !composition.references.has(ref))) throw new PublicError('A referenced dependency is unavailable; repair its sharing before exporting');
+          if (input.includeDependencies !== false && [...composition.requiredReferences].some((ref) => !composition.references.has(ref))) {
+            // Someone else's private schema must not hold a person's own app data
+            // back, and only its author can share it. Every other export stops.
+            if (!await inOwnAppDataFolder(doc, viewer, (folder) => deps.read(folder, viewer))) throw new PublicError('A referenced dependency is unavailable; repair its sharing before exporting');
+            definitionsSkipped = true;
+          }
           compositions.set(id, composition);
           const included = input.includeDependencies === false ? [composition.root] : [...composition.docs.values()];
           for (const projected of await deps.project(included, viewer)) {
@@ -269,6 +277,6 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
     check();
     const refusal = transferLimitRefusal(plan, limits);
     if (refusal) throw fail(413, refusal);
-    return { ok: true as const, plan };
+    return { ok: true as const, plan, ...(definitionsSkipped ? { definitionsSkipped } : {}) };
   } catch (error) { return transferFailure(error, 422, 'Export failed', signal); }
 };

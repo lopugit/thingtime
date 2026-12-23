@@ -18,7 +18,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   who runs it. The first press asks once per app, storage is theirs, and the
   author cannot read it. Another person's page is told nothing about the
   outcome; Thingtime's own message links to the folder. Actions you own can use
-  `$app.dataFolderId`, so a copied app starts with an empty folder. See
+  `$app.dataFolderId`, so a copied app starts with an empty folder. Exporting
+  that folder leaves out app definitions the person cannot read, and says so. See
   [relational access](../docs/relational-access.md#private-app-data-folder). — Claude (AI)
 - 2026-12-23: **Sharing says what is really shared, and Stop stays stopped.**
   In a folder, **Choose what is included** names the shared page that already

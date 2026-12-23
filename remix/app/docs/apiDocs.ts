@@ -14313,8 +14313,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   endpoint({
     id: 'things-export',
     // 1.16.1: private backup coordinator Things remain inaccessible through generic exact, inherited and export reads.
-    featureVersion: '1.18.0',
-    contractVersion: '1.18.0',
+    featureVersion: '1.19.0',
+    contractVersion: '1.19.0',
     // 1.12.0: include shared emoji content referenced by authorized live history.
     // Standalone emoji exports remain owner-only; stored bytes keep current gates.
     // 1.11.1: preserve the canonical ISO crystal edit/deletion timestamps.
@@ -14342,7 +14342,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // file identifies the authorized download and never enters the archive.
     endpoint: '/api/v1/things/export',
     summary: 'Read authorized content, folder descendants, app dependencies and file/link descriptors, including bounded annotations. Owned/public themes use dedicated readers. Feed algorithms use owner-only home-plane reads, including legacy profiles: exports contain name, emoji, exact weights, eventCount and lastTrainedAt, never shared status, lineage or active selection. Algorithm files contain private interest weights; public preview links do not authorize full export.',
-    detail: 'Version 1.18 takes its request size and its Things, file and byte counts from the subscription tier (unlimited on every tier); the portable archive has no size limit and writes ZIP64 when it passes 4 GB or 65,535 entries. See docs/tier-feature-limits.md. ' +
+    detail: 'Version 1.19 lets a person export their own app data folder, or a Thing in it, when it refers to app definitions they cannot read, such as its author’s private schema. Those definitions are left out, readable ones are still included, and the response carries definitionsSkipped: true. Every other export still stops when a required dependency is unavailable. ' +
+      'Version 1.18 takes its request size and its Things, file and byte counts from the subscription tier (unlimited on every tier); the portable archive has no size limit and writes ZIP64 when it passes 4 GB or 65,535 entries. See docs/tier-feature-limits.md. ' +
       'Version 1.15.1 accepts the passive builder-thing provenance marker alongside an otherwise supported standalone content root for shared dependency, media, action, copy and export traversal. The marker alone, unknown/control kinds, target-attached roots and inaccessible audiences remain refused. Standalone files export through the protected attachment adapter. Their portable crystal includes recordingFileId and optional filePurpose=file, preserving the original immutable purpose and bytes. ' +
       'Read-only POST. Owned standalone recordings use an attachment Thing with only crystal.recordingFileId and exactly one required stored byte entry. Its plan-only sourceId identifies the authenticated content download; sourceId never enters portable files. includeFiles=false fails for recordings. Reuses live Thing and composition audience checks, canonicalizes executable aliases, and drains folder pagination. File metadata uses the same live moderation, audience and object-state gates as downloads. No ownership, ACL, tokens, object keys or signed URLs are exported. Clients download stored files through the normal content endpoint and compute checksums. Optional links contain validated external URLs, mediaKind and owner annotations; attachmentOrder preserves mixed gallery order. Linked bytes are never fetched. Flagged linked media, inaccessible dependencies, unsupported managed records and bounds violations fail explicitly rather than truncating.',
     auth: { mode: 'optional', description: 'Session or anonymous public/keyed content access. Folder enumeration requires ownership. App tokens and PATs are not supported.' },

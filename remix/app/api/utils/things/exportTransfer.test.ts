@@ -3,6 +3,7 @@ import test from 'node:test';
 import { exportTransferPlan } from './exportTransfer';
 import { importTransfer } from './importTransfer';
 import type { ThingDoc } from './things';
+import { thingUniqueKey } from '../mongodb/uniqueKeys';
 import type { SharedComposition } from '../actions/sharedComposition';
 
 const doc = (id: string, kinds = ['note'], crystal: Record<string, unknown> = {}): ThingDoc => ({ shareId: id, ownerId: 'owner', thingtime: kinds, crystal, acl: ['tt:user'], extended: ['kept', { value: 3 }], tags: [] } as unknown as ThingDoc);
@@ -113,6 +114,32 @@ test('unreadable roots and required dependencies fail without a partial export',
   const result = await exportTransferPlan(null, { ids: ['page'] }, undefined, { read: async () => root, project, resolve: async () => graph });
   assert.equal(result.ok, false);
   assert.match((result as any).error, /unavailable/);
+});
+
+test('only the exporter’s own app data folder leaves unreadable app definitions out, and says so', async () => {
+  const folder = { ...doc('data', ['folder']), uniqueKeys: [thingUniqueKey('viewerAppData', 'hash')] } as ThingDoc;
+  const nested = { ...doc('nested', ['folder']), folderId: 'data' } as ThingDoc;
+  const record = { ...doc('entry', ['data'], { title: 'Mine' }), folderId: 'nested' } as ThingDoc;
+  const readable = doc('open-schema', ['schema']);
+  const plan = (docs: ThingDoc[], viewer = 'owner') => {
+    const all = new Map(docs.map((item) => [item.shareId, item]));
+    const root = all.get('entry')!;
+    const graph = composition(root, [readable]);
+    graph.references.set('entry:schema:open', readable);
+    graph.requiredReferences.add('entry:schema:open').add('entry:schema:private');
+    return exportTransferPlan({ id: viewer }, { ids: ['entry'], includeFiles: false, includeLinks: false }, undefined, { read: async (id) => all.get(String(id)) || null, project, resolve: async () => graph });
+  };
+  const own = await plan([folder, nested, record]);
+  assert.ok(own.ok); if (!own.ok) return;
+  assert.equal(own.definitionsSkipped, true);
+  assert.deepEqual(own.plan.things.map((item) => item.id).sort(), ['entry', 'open-schema'], 'a readable definition still comes along');
+  const labelled = { ...doc('data', ['folder'], { metadata: { appData: true } }) } as ThingDoc;
+  for (const refused of [
+    await plan([labelled, nested, record]),
+    await plan([folder, nested, record], 'someone-else'),
+    await plan([{ ...folder, ownerId: 'someone-else' } as ThingDoc, nested, record]),
+    await plan([{ ...folder, folderId: 'nested', uniqueKeys: [] } as unknown as ThingDoc, nested, record])
+  ]) { assert.equal(refused.ok, false); assert.match((refused as any).error, /unavailable/); }
 });
 
 test('mixed gallery ordering and independent link/file inclusion survive export planning', async () => {

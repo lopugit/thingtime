@@ -79,6 +79,9 @@ server Action with `appData: true`:
 - [ ] **Stop** keeps the folder, and the next press asks again. So does the
       next press after deleting the folder, and a new folder is made.
 - [ ] The Action page has one line that says it uses the runner's folder.
+- [ ] Export the folder with the default options while the app's schema is
+      private: the file downloads, and the dialog stays open with one line that
+      says the app's own definitions are not included.
 - [ ] Desktop and 390 px, light and dark, and keyboard only.
 
 ## Editing Components in place (2026-12-18)

@@ -181,11 +181,13 @@ for (const who of [{ token }, { ...visitor, character }, temporary]) {
 }
 passed('tokens, Characters and temporary accounts are refused');
 
-// Export is the ordinary route. The author's private schema is not theirs to
-// export, so they leave dependencies out.
-const exported = await send(visitor, '/api/v1/things/export', { ids: [folderId], includeChildren: true, includeDependencies: false });
+// Export is the ordinary route with its ordinary options. The author's private
+// schema is not theirs to export, so it stays out and the export says so.
+const exported = await send(visitor, '/api/v1/things/export', { ids: [folderId], includeChildren: true });
 assert.equal(exported.status, 200, exported.text.slice(0, 200));
 assert.ok(exported.text.includes('Home'), 'the folder exports with its contents');
+assert.equal(exported.data.definitionsSkipped, true);
+assert.ok(exported.data.plan.things.every((thing: { thingtime: string[] }) => !thing.thingtime.includes('schema')), 'the author’s private schema is not exported');
 
 // ── stop, delete, copy, app deletion ────────────────────────────────────────
 await good(visitor, '/api/v1/things/app-consent', { root: page.id, purpose: 'app-data', agreed: false });

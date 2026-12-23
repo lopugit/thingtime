@@ -21,6 +21,22 @@ export const findAppDataFolder = async (things: any, viewerId: string, root: App
 	return doc ? { id: doc.shareId } : null;
 };
 
+const isAppDataRoot = (doc: ThingDoc, viewerId: string): boolean =>
+	doc.ownerId === viewerId && ((doc as { uniqueKeys?: { buffer: Uint8Array }[] }).uniqueKeys || [])
+		.some((key) => Buffer.from(key.buffer).toString('utf8').startsWith('viewerAppData:'));
+
+/** Whether this is the person's own Thing in (or is) one of their app data
+ * folders, judged by the server's key and never by the editable folder label. */
+export const inOwnAppDataFolder = async (doc: ThingDoc, viewer: Viewer, read: (id: string) => Promise<ThingDoc | null>): Promise<boolean> => {
+	const seen = new Set<string>();
+	for (let next: ThingDoc | null = doc; viewer && next && next.ownerId === viewer.id && !seen.has(next.shareId);) {
+		if (isAppDataRoot(next, viewer.id)) return true;
+		seen.add(next.shareId);
+		next = next.folderId ? await read(next.folderId) : null;
+	}
+	return false;
+};
+
 const nameOf = (doc: ThingDoc | null): string => {
 	const crystal = (doc?.crystal || {}) as Record<string, unknown>;
 	const name = [crystal.name, crystal.title].find((value) => typeof value === 'string' && value.trim());
