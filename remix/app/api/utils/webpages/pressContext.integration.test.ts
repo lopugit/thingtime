@@ -181,6 +181,19 @@ test('a press uses the approved references of its page', { skip: !base }, async 
 			const theirs = await component('argument', { render: root(go('{chosen}')), args: [{ name: 'chosen', type: 'string' }] }, ['tt:all'], editor);
 			await runsFor(own.id, (await page([block(theirs.id, { chosen: own.id })])).id, 'own');
 		});
+		for (const [who, account] of Object.entries({ visitor, editor })) await t.test(`another author's page never uses an Action that only its ${who} can read`, async () => {
+			const { data } = await request('/api/v1/things', 'POST', { thingtime: ['action'], acl: ['tt:user'], crystal: { name: 'theirs', actionKey: `${key}-${who}`, version: 1, capabilities: [], steps: [{ op: 'return', value: 'theirs' }] } }, account);
+			created.push({ id: data.thing.id, account });
+			for (const reference of [data.thing.id, `${key}-${who}`]) {
+				const card = await component(`names-${who}-${created.length}`, { render: root(go(reference)), source: { action: reference } }, editable);
+				const home = await page([block(card.id), { id: 'go', type: 'element', tag: 'button', text: 'Go', source: { action: reference }, props: { 'data-tt-action': reference } }], editable);
+				for (const sharedRoot of [card.id, home.id]) for (const how of [{}, { delegated: true, requestId: randomUUID() }, { delegated: true, load: true }]) {
+					const { status } = await request('/api/v1/actions/run', 'POST', { action: reference, inputs: {}, sharedRoot, ...how }, account);
+					assert.equal(status, 404, JSON.stringify(how));
+				}
+			}
+			assert.equal((await request(`/api/v1/actions/runs?action=${data.thing.id}&limit=50`, 'GET', undefined, account)).data.runs.length, 0);
+		});
 		await t.test('a visitor uses a literal shared reference, and nothing outside the shared page', async () => {
 			const literal = await component('literal', { render: root(go(own.id)) }, editable);
 			const { status, data } = await visit(own.id, literal.id);
