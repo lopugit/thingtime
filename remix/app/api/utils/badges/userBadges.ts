@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { hasRenderComponent, referencedRenderComponent, renderComponentDeclaration, renderRootOf } from '~/components/Thingtime/renderComponentDeclaration';
 import { ACL_OWNER, COLLECTION_SCHEMA_VERSIONS } from '~/schemas/registry';
 import { findUserById, findUserByUsername } from '../auth/users';
-import { getHomeThingsCollection } from '../mongodb/collections';
+import { getHomeThingsCollection, getThingsCollection } from '../mongodb/collections';
 import { thingUniqueKey, thingUniqueKeyFilter } from '../mongodb/uniqueKeys';
 import { readReferencedThings, type ReferencedThing, type Viewer } from '../things/things';
 
@@ -20,6 +20,7 @@ const fail = (status: number, error: string): Fail => ({ ok: false, status, erro
 export const USER_BADGE_THINGTIME = 'user-badge';
 const KEY_FIELD = 'userBadgeKey';
 const ID_CHUNK = 500;
+const CANDIDATE_PAGE = 20;
 
 export type BadgeAssignment = { id: string; userId: string; badgeId: string; hidden: boolean };
 export type PublicBadge = {
@@ -121,6 +122,52 @@ export const listBadgesForUsers = async (input: {
     if (badges.has(row.badgeId)) users.get(row.userId)?.push({ id: row.id, badgeId: row.badgeId, ...(row.hidden ? { hidden: true as const } : {}) });
   }
   return { ok: true, users: Object.fromEntries(users), badges: Object.fromEntries(badges) };
+};
+
+// What an admin can pick from: their own Things that reference a render
+// Component, plus every badge someone already has. Callers must have passed
+// requireAdmin; `admin` is that verified viewer. Ordered by id, so the existing
+// ownerId+shareId and shareId indexes serve each page without a sort, and the
+// cursor is the last id returned.
+export const listBadgeCandidates = async (input: {
+  admin: NonNullable<Viewer>;
+  q?: string | null;
+  cursor?: string | null;
+}): Promise<Fail | { ok: true; badges: PublicBadge[]; nextCursor: string | null }> => {
+  if (input.cursor && !validId(input.cursor)) return fail(400, 'cursor is not valid');
+  const q = (input.q ?? '').trim().toLowerCase();
+  const matches = (badge: PublicBadge) =>
+    !q || [badge.name, badge.description, badge.thing.label].some((value) => typeof value === 'string' && value.toLowerCase().includes(q));
+
+  const after = { $gt: input.cursor || '' };
+  const assigned = (await (await getHomeThingsCollection()).distinct('crystal.badgeId', { thingtime: USER_BADGE_THINGTIME })).filter(validId);
+  const rows = (await getThingsCollection())
+    .find({
+      $or: [
+        { ownerId: input.admin.id, shareId: after, 'crystal.renderComponent.id': { $exists: true } },
+        { shareId: { $in: assigned, ...after } }
+      ]
+    })
+    .project({ shareId: 1 })
+    .sort({ shareId: 1 })
+    .batchSize(ID_CHUNK);
+
+  const badges: PublicBadge[] = [];
+  let ids: string[] = [];
+  const resolve = async () => {
+    const found = await readBadges(input.admin, ids);
+    badges.push(...ids.flatMap((id) => found.get(id) ?? []).filter(matches));
+    ids = [];
+  };
+  // One more than a page tells whether another page exists.
+  for await (const row of rows) {
+    ids.push(String(row.shareId));
+    if (ids.length > CANDIDATE_PAGE) await resolve();
+    if (badges.length > CANDIDATE_PAGE) break;
+  }
+  if (ids.length) await resolve();
+  const page = badges.slice(0, CANDIDATE_PAGE);
+  return { ok: true, badges: page, nextCursor: badges.length > page.length ? page[page.length - 1].id : null };
 };
 
 const findRecipientId = async (input: { userId?: unknown; username?: unknown }): Promise<string | Fail> => {

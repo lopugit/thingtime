@@ -215,7 +215,7 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
   assert.equal(manifest.features['api.integration-ci-progress']?.version, '1.0.0');
   assert.equal(manifest.features['api.things-search']?.version, '1.9.0');
   assert.equal(manifest.features['api.things-share']?.version, '1.6.0');
-  assert.equal(manifest.features['api.users-profile']?.version, '1.3.0');
+  assert.equal(manifest.features['api.users-profile']?.version, '1.4.0');
   // subspaces + up/down votes: posts/comments gained title/subspace/flair/
   // subspaceMod/votes and the feeds honour subspace fences (1.2.0, additive);
   // round 2 S3 — user flairs: posts + comments carry authorFlair, the
@@ -728,9 +728,9 @@ test('both manifests publish credential import and each transport and approval o
 
 test('exact geocoding and batch suggestions publish the additive Maps contract', () => {
   const required = '1.1.0';
-  assert.equal(createApiCapabilitiesManifest().features['api.maps'], '1.4.0');
-  assert.equal(thingtimeCapabilityManifest('https://maps.test').features['api.maps'].version, '1.4.0');
-  for (const version of ['1.1.0', '1.1.1', '1.2.0', '1.3.0', '1.4.0']) assert.equal(capabilitySatisfies(version, required), true);
+  assert.equal(createApiCapabilitiesManifest().features['api.maps'], '1.5.0');
+  assert.equal(thingtimeCapabilityManifest('https://maps.test').features['api.maps'].version, '1.5.0');
+  for (const version of ['1.1.0', '1.1.1', '1.2.0', '1.3.0', '1.4.0', '1.5.0']) assert.equal(capabilitySatisfies(version, required), true);
   for (const version of [undefined, '1.0.0', '2.0.0']) assert.equal(capabilitySatisfies(version, required), false);
 });
 
@@ -898,7 +898,7 @@ test('auth sessions and public profiles advertise optional saved image presentat
     'api.auth-temporary': '1.1.0',
     'api.auth-logout': '1.2.1',
     'api.auth-accounts-remove': '1.1.1',
-    'api.users-profile': '1.3.0',
+    'api.users-profile': '1.4.0',
     'api.auth-accounts': '1.1.0',
     'api.auth-accounts-owned': '1.1.1',
   })) {
@@ -1036,8 +1036,8 @@ test('sign-in aliases publish one contract the Settings client requires', () => 
 });
 
 test('both manifests advertise user badges', () => {
-  assert.equal(createApiCapabilitiesManifest().features['api.user-badges'], '1.0.0');
-  assert.equal(thingtimeCapabilityManifest('https://badges.test').features['api.user-badges']?.version, '1.0.0');
+  assert.equal(createApiCapabilitiesManifest().features['api.user-badges'], '1.1.0');
+  assert.equal(thingtimeCapabilityManifest('https://badges.test').features['api.user-badges']?.version, '1.1.0');
 });
 
 test('run grants and scopes are registered on both manifests and older clients still negotiate', () => {

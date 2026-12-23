@@ -4,12 +4,14 @@ import { getCurrentUser } from '~/api/utils/auth/getCurrentUser';
 import { findUserByUsername, toPublicProfile, updateUserProfile } from '~/api/utils/auth/users';
 import { isSameOriginAttachmentRequest } from '~/api/utils/attachments/attachmentResponses';
 import { getSharedTheme } from '~/api/utils/themes/themes';
-import { countPublicPosts } from '~/api/utils/things/things';
+import { countPublicPosts, viewerOf } from '~/api/utils/things/things';
 import { foldIdentifiedViews } from '~/api/utils/things/views';
+import { visibleProfilePageId } from '~/api/utils/webpages/webpages';
 
 // GET /api/v1/users/profile?username= — a user's public profile (safe
 // projection: never email, verification, or storage) + their public post count +
-// the theme they're wearing ("wear my theme", claude-todo/10 ✨).
+// the theme they're wearing ("wear my theme", claude-todo/10 ✨) + the id of
+// their saved profile page when this viewer may open it (customPageId).
 //
 // Injected like the action below (and the attachment/moderation loaders): the
 // worn-theme gate is a privacy boundary on an anonymous endpoint, so it needs
@@ -21,6 +23,8 @@ type ProfileLoaderDependencies = {
 	findUser: typeof findUserByUsername;
 	countPosts: typeof countPublicPosts;
 	getWornTheme: typeof getSharedTheme;
+	// Reads the store and the session, so only the live loader below supplies it.
+	getCustomPageId?: (ownerId: string, request: Request) => Promise<string | null>;
 };
 
 const defaultLoaderDependencies: ProfileLoaderDependencies = {
@@ -53,16 +57,20 @@ export const createProfileLoader = (overrides: Partial<ProfileLoaderDependencies
 		const activeThemeId = typeof user.meta?.activeThemeId === 'string' ? user.meta.activeThemeId : null;
 		const worn = activeThemeId ? await dependencies.getWornTheme(activeThemeId) : null;
 
+		const customPageId = (await dependencies.getCustomPageId?.(String(user._id), request)) ?? null;
+
 		return json({
 			ok: true,
-			profile: toPublicProfile(user),
+			profile: { ...toPublicProfile(user), customPageId },
 			postCount,
 			wornTheme: worn ? { id: worn.id, name: worn.name } : null
 		});
 	};
 };
 
-export const loader = createProfileLoader();
+export const loader = createProfileLoader({
+	getCustomPageId: async (ownerId, request) => visibleProfilePageId(ownerId, viewerOf(await getCurrentUser(request)))
+});
 
 // Keep this mutation body bounded. Existing data:image values remain readable,
 // but new profile image writes use http(s) links or managed S3 attachments.
