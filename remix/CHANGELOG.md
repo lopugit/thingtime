@@ -24,6 +24,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   `api.actions-run-scope` 1.0.0, `api.actions-run` 1.49.0 (`delegated`),
   `api.actions-runs` 1.1.0 (`mode`, `runBy`). See
   `docs/relational-access.md`. **Claude (AI)**
+- 2026-12-23: **A long route can be split into working days.** `POST
+  /api/v1/maps` `optimize` (`api.maps` 1.5.0) accepts an optional `days` object
+  with working hours or minutes per day, a break and a most-days limit. Each
+  day leaves from the start point. Stops that no day can take come back in
+  `unassigned` with a reason. Without `days` nothing changes. See
+  `docs/maps.md`. **Claude (AI)**
 - 2026-12-23: **Address suggestions can favour a country or a place.**
   `POST /api/v1/maps` `suggest` (`api.maps` 1.4.0) accepts an optional
   `country` (one two-letter code or a list) and `proximity` (`{lat,lng}`), for

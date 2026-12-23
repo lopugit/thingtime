@@ -193,7 +193,15 @@ Rules, strict priorities and a fixed end hold across days: `before` is on an
 earlier day, or earlier the same day. A fixed end is the last stop of the last
 day. Arrival windows apply on whichever day the stop lands and are hard here: a
 stop that would be late moves to another day. With `fixedStart:false` the solver
-picks one start point and uses it for every day.
+picks one start point and uses it for every day. When stops have windows it
+compares first plans from several starts (every possible one up to
+about 95 stops, a few likely ones beyond that), so a start that opens late does not hold up the first day.
+
+With `maxDays`, a fixed end keeps its place: stops before it are left out to
+make room, unless a rule needs them first or the start stop leaves too little
+time. In `strict` mode, once a stop is left out for `max-days`, no stop of a
+less important level is placed. In `prefer` mode priorities stay a soft pull,
+so a prioritised stop can still be left out while others are placed.
 
 `routeDays.ts` orders the whole route first, cuts it where a day is full, then
 moves and swaps stops between days and reorders each day while that lowers the

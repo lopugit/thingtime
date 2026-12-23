@@ -60,6 +60,7 @@ const check = (input: RouteProblem, rules: RouteDayRules, plan: RouteDayPlan, la
 	if (input.priorityMode === 'strict') {
 		const tiers = order.filter(index => index !== order[0] && !(input.fixedEnd && index === last)).map(index => input.stops[index].priority ?? 99);
 		assert.deepEqual(tiers, [...tiers].sort((a, b) => a - b), `${label}: strict`);
+		for (const { stop, reason } of plan.unassigned) if (reason === 'max-days' && !(input.fixedEnd && stop === last)) assert.ok((tiers.at(-1) ?? 0) <= (input.stops[stop].priority ?? 99), `${label}: nothing less important placed`);
 	}
 };
 
@@ -111,7 +112,7 @@ test('hours, windows, rules, priorities, breaks and ends hold on random routes',
 			if (!findRouteConflict({ stops: stops as RouteStop[], rules: [...rules, rule], ...shape })) rules.push(rule);
 		}
 		const input = problem(stops.map(() => [random() * 4000, random() * 4000]), { ...shape, rules }, stops);
-		const days = hours({ returnToStart: shape.roundtrip, breakSeconds: seed % 5 ? 0 : 1800, maxDays: seed % 6 ? Infinity : 2 });
+		const days = hours({ returnToStart: shape.roundtrip, breakSeconds: seed % 5 ? 0 : 1800, maxDays: seed % 6 && seed % 8 ? Infinity : 2 });
 		const plan = planRouteDays(input, days, { ...steady, budgetMs: 50 });
 		check(input, days, plan, `seed ${seed}`);
 		for (const { reason } of plan.unassigned) reasons.add(reason);
@@ -172,4 +173,36 @@ test('the work guard changes no plan, and stops one that holds the server', () =
 	const tripping = { ...counting, step: () => { if (++steps > inOrder + 10) throw new WorkGuardError('time'); } };
 	assert.throws(() => planRouteDays(input, hours(), { ...steady, guard: tripping }), WorkGuardError);
 	check(input, hours(), planRouteDays(input, hours(), { ...steady, budgetMs: 0 }), 'spent budget');
+});
+
+test('a free start is chosen with the windows in mind', () => {
+	const at = (stops: Partial<RouteStop>[], maxDays = Infinity) => planRouteDays(problem(stops.map(() => [0, 0]), { fixedStart: false }, stops.map(stop => ({ serviceSeconds: HOUR, ...stop }))), hours({ maxDays }), steady);
+	const late = { windowStart: 15 * HOUR, windowEnd: 16 * HOUR };
+	const pair = at([late, { windowStart: 7 * HOUR, windowEnd: 9 * HOUR }]);
+	assert.deepEqual(pair.days.map(ids), [[1, 0]]);
+	const four = at([late, {}, {}, {}], 1);
+	assert.deepEqual([four.days.length, four.unassigned], [1, []]);
+});
+
+test('reordering a day runs under the work guard', () => {
+	const input = problem(Array.from({ length: 6 }, () => [0, 0]));
+	let seen = false;
+	const guard = { step: () => { seen ||= /\breorder\b/.test(new Error().stack!); }, allocate: () => {}, resume: () => {} };
+	planRouteDays(input, hours(), { ...steady, guard });
+	assert.ok(seen);
+});
+
+test('a limit on days keeps the fixed end and never skips a strict priority for a lesser one', () => {
+	const work = { serviceSeconds: 5 * HOUR };
+	const at = (stops: Partial<RouteStop>[], options: Partial<RouteProblem>, maxDays = 1) => planRouteDays(problem([[0, 0], ...stops.map((): [number, number] => [0, 0])], options, [{}, ...stops]), hours({ maxDays }), steady);
+	const ended = at([work, work, work], { fixedEnd: true });
+	assert.deepEqual([ended.days.map(ids), ended.unassigned], [[[0, 1, 3]], [{ stop: 2, reason: 'max-days' }]]);
+	const strict = at([{ serviceSeconds: 6 * HOUR, priority: 1 }, { serviceSeconds: 6 * HOUR, priority: 1 }, { serviceSeconds: HOUR, priority: 2 }], { priorityMode: 'strict' });
+	assert.deepEqual([strict.days.map(ids), strict.unassigned.map(({ stop }) => stop)], [[[0, 1]], [2, 3]]);
+	// A stop no day could ever take holds nobody back.
+	const hopeless = at([{ serviceSeconds: 11 * HOUR, priority: 1 }, { serviceSeconds: HOUR, priority: 2 }], { priorityMode: 'strict' });
+	assert.deepEqual([hopeless.days.map(ids), hopeless.unassigned], [[[0, 2]], [{ stop: 1, reason: 'too-long' }]]);
+	// A rule that the end depends on is kept while room is made.
+	const ruled = at([work, { serviceSeconds: 4 * HOUR }, work], { fixedEnd: true, rules: [[2, 3]] });
+	assert.ok(ruled.days[0].visits.some(visit => visit.stop === 3));
 });

@@ -24,17 +24,57 @@ const CLOCK_EVERY = 256;
 const REORDER_SHARE = 8;
 // One step here costs about four of orderRoute()'s units, so the counted limit is met before the clock.
 const TRIAL_WORK = 4;
+// Trying start points takes at most this part of the budget.
+const START_SHARE = 4;
+
+/** Compares scores by their first difference. */
+const lower = (score: number[], than: number[]) => {
+	const differs = score.findIndex((value, at) => Math.abs(value - than[at]) > EPSILON);
+	return differs >= 0 && score[differs] < than[differs];
+};
+
+type Options = { budgetMs?: number; now?: () => number; guard?: WorkGuard; inputOrder?: number[] };
 
 /**
  * Assumes findRouteConflict() returned null. Inside a day, arrival windows are hard: a stop that
  * would be late goes to another day. `inputOrder` decides ties, as in orderRoute().
  */
-export function planRouteDays(problem: RouteProblem, days: RouteDayRules, { budgetMs = ROUTE_ORDER_BUDGET_MS, now = Date.now, guard, inputOrder = problem.stops.map((_, index) => index) }: { budgetMs?: number; now?: () => number; guard?: WorkGuard; inputOrder?: number[] } = {}): RouteDayPlan {
+export function planRouteDays(problem: RouteProblem, days: RouteDayRules, options: Options = {}): RouteDayPlan {
+	const { budgetMs = ROUTE_ORDER_BUDGET_MS, now = Date.now, guard } = options;
+	const { stops, rules, fixedStart, fixedEnd } = problem;
+	const n = stops.length;
+	// Windows are times of day, so they mean nothing in one long route; the days below apply them.
+	const order = orderRoute({ ...problem, departAt: days.start, roundtrip: days.returnToStart, stops: stops.map(stop => ({ ...stop, windowStart: undefined, windowEnd: undefined })) }, { budgetMs, now, guard });
+	if (fixedStart || stops.every(stop => stop.windowStart === undefined && stop.windowEnd === undefined)) return planFrom(problem, days, order, options);
+
+	// The start is free, and that order ignored the windows: a start that opens late would hold up
+	// the first day. Compare first plans from other starts and search on from the best one.
+	const follows = new Set(rules.map(([, second]) => second));
+	const level = (index: number) => problem.priorityMode === 'strict' ? stops[index].priority ?? Infinity : 0;
+	const starts = order.filter(index => !follows.has(index) && !(fixedEnd && index === n - 1) && level(index) === level(order[0]));
+	const closing = (index: number) => stops[index].windowEnd ?? Infinity;
+	const soonest = starts.reduce((a, b) => closing(b) < closing(a) ? b : a, starts[0]);
+	const open = starts.find(index => (stops[index].windowStart ?? 0) <= days.start && closing(index) === Infinity);
+	const tries = Math.max(3, Math.floor(budgetMs / START_SHARE * WORK_PER_MS / (TRIAL_WORK * n * n)));
+	const deadline = now() + budgetMs / START_SHARE;
+	let best = order;
+	let bestScore: number[] | null = null;
+	for (const start of [...new Set([order[0], soonest, open ?? order[0], ...starts])].slice(0, tries)) {
+		if (bestScore && now() > deadline) break;
+		const from = [start, ...order.filter(index => index !== start)];
+		const score = planFrom(problem, days, from, options, true);
+		if (!bestScore || lower(score, bestScore)) { best = from; bestScore = score; }
+	}
+	return planFrom(problem, days, best, options);
+}
+
+/** Plans the days from `order`, whose first stop is the start point. `firstOnly` scores the first plan: unassigned, days, cost. */
+function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], options: Options, firstOnly: true): number[];
+function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], options: Options): RouteDayPlan;
+function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], { budgetMs = ROUTE_ORDER_BUDGET_MS, now = Date.now, guard, inputOrder = problem.stops.map((_, index) => index) }: Options, firstOnly = false): RouteDayPlan | number[] {
 	const { seconds, meters, stops, rules, fixedEnd } = problem;
 	const n = stops.length;
 	const strict = problem.priorityMode === 'strict';
-	// Windows are times of day, so they mean nothing in one long route; the days below apply them.
-	const order = orderRoute({ ...problem, departAt: days.start, roundtrip: days.returnToStart, stops: stops.map(stop => ({ ...stop, windowStart: undefined, windowEnd: undefined })) }, { budgetMs, now, guard });
 	const home = order[0];
 	const base = stops[home].location;
 	const service = stops.map(stop => (stop.serviceSeconds ?? 0) + (stop.bufferSeconds ?? 0));
@@ -172,10 +212,31 @@ export function planRouteDays(problem: RouteProblem, days: RouteDayRules, { budg
 		plan.pop();
 		return false;
 	};
+	/** Strict: with a more important stop left out, this one has to wait too. A fixed end is no priority level. */
+	const outranked = (index: number, unplaced: number[]) => unplaced.length > 0 && tier[index] < Infinity && tier[unplaced[0]] < tier[index];
+	// `left` keeps the order of `candidates`, so its first stop has the most important level.
 	const placeLeft = () => {
-		const count = left.length;
-		left = left.filter(index => !insert(index) && !open(index));
-		return left.length < count;
+		const kept: number[] = [];
+		for (const index of left) if (outranked(index, kept) || (!insert(index) && !open(index))) kept.push(index);
+		const placed = kept.length < left.length;
+		left = kept;
+		return placed;
+	};
+	/** Makes room for a fixed end on the last allowed day by taking out the stops before it. */
+	const reserveEnd = () => {
+		const end = n - 1;
+		if (!fixedEnd || left.at(-1) !== end) return;
+		const needed = new Set([end]);
+		for (const index of needed) for (const prior of before[index]) needed.add(prior);
+		if ([...needed].some(index => index !== end && dayOf[index] < 0)) return;
+		const day = plan.length - 1;
+		const list = [...plan[day], end];
+		for (let spot = list.length - 2; spot >= 0 && run(day, list) === Infinity; spot--) if (!needed.has(list[spot])) list.splice(spot, 1);
+		if (run(day, list) === Infinity) return;
+		for (const index of plan[day]) dayOf[index] = -1;
+		store(day, list);
+		left = candidates.filter(index => dayOf[index] < 0);
+		placeLeft();
 	};
 	/** First plan: cut the long route where the day is full, or put every stop in its cheapest place. */
 	const build = (cut: boolean) => {
@@ -183,11 +244,12 @@ export function planRouteDays(problem: RouteProblem, days: RouteDayRules, { budg
 		for (const index of candidates) {
 			guard?.step();
 			const last = plan.length - 1;
-			if (before[index].some(prior => dayOf[prior] < 0)) left.push(index);
+			if (outranked(index, left) || before[index].some(prior => dayOf[prior] < 0)) left.push(index);
 			else if (cut && run(last, [...plan[last], index]) < Infinity) store(last, [...plan[last], index]);
 			else if ((cut || !insert(index)) && !open(index)) left.push(index);
 		}
 		placeLeft();
+		reserveEnd();
 	};
 
 	let work = 0;
@@ -249,7 +311,7 @@ export function planRouteDays(problem: RouteProblem, days: RouteDayRules, { budg
 			...problem, departAt: days.start, roundtrip: days.returnToStart, fixedStart: true, fixedEnd: tier[list.at(-1)!] === Infinity,
 			stops: members.map((index, spot) => spot || (!day && homeVisited) ? stops[index] : { location: base }),
 			rules: list.flatMap(index => after[index].filter(later => dayOf[later] === day).map((later): [number, number] => [spots.get(index)!, spots.get(later)!]))
-		}, { budgetMs: budgetMs / REORDER_SHARE / plan.length, now, worked: units => { work += units; }, ...(rank ? { inputOrder: [0, ...[...list].sort((a, b) => rank[a] - rank[b]).map(index => spots.get(index)!)] } : {}) }).slice(1).map(spot => members[spot]);
+		}, { budgetMs: budgetMs / REORDER_SHARE / plan.length, now, guard, worked: units => { work += units; }, ...(rank ? { inputOrder: [0, ...[...list].sort((a, b) => rank[a] - rank[b]).map(index => spots.get(index)!)] } : {}) }).slice(1).map(spot => members[spot]);
 		if (found.every((index, spot) => index === list[spot]) || run(day, found) > cost[day] + atMost) return false;
 		store(day, found);
 		return true;
@@ -272,6 +334,10 @@ export function planRouteDays(problem: RouteProblem, days: RouteDayRules, { budg
 	// With windows the cut can open needless days, so fewer days win. Without, less driving wins,
 	// but never for an extra day.
 	const windowed = candidates.some(index => opens[index] > days.start || closes[index] < days.end);
+	if (firstOnly) {
+		const scores = [true, false].map(cut => { build(cut); return [reasons.size + left.length, plan.length, total()]; });
+		return lower(scores[1], scores[0]) ? scores[1] : scores[0];
+	}
 	let best = { plan, left, total: Infinity };
 	for (const cut of [true, false]) {
 		if (!cut && stopNow()) break;

@@ -228,23 +228,29 @@ async function roadCosts(places: MapCoordinate[], profile: MapboxProfile, key: s
 	return costs;
 }
 
-/** One line along the roads through `path`, in order. */
-async function roadGeometry(path: MapCoordinate[], profile: MapboxProfile, key: string, transport: typeof fetch, signal?: AbortSignal): Promise<MapCoordinate[]> {
-	const points = path.filter((point, index) => !index || point.join() !== path[index - 1].join());
-	if (points.length < 2) return [points[0], points[0]];
+/** One line along the roads through each path, in order. All paths share one set of provider jobs. */
+async function roadGeometry(paths: MapCoordinate[][], profile: MapboxProfile, key: string, transport: typeof fetch, signal?: AbortSignal): Promise<MapCoordinate[][]> {
 	const jobs: ((signal: AbortSignal) => Promise<MapCoordinate[]>)[] = [];
-	for (let start = 0; start < points.length - 1; start += DIRECTIONS_COORDINATES - 1) {
-		const part = points.slice(start, start + DIRECTIONS_COORDINATES);
-		jobs.push(async (jobSignal: AbortSignal) => {
-			const data = await providerJson(`/directions/v5/mapbox/${profile}/${part.map(point => point.join(',')).join(';')}`, { geometries: 'geojson', overview: 'full', steps: 'false' }, key, transport, jobSignal);
-			if (data?.code === 'NoRoute' || data?.code === 'NoSegment') return fail(422, 'Mapbox could not find a route between some of these stops.');
-			const line = data?.routes?.[0]?.geometry;
-			if (data?.code !== 'Ok' || line?.type !== 'LineString' || !Array.isArray(line.coordinates) || line.coordinates.length < 2 || !line.coordinates.every(coordinate)) return fail(502, 'Mapbox returned an incomplete route line.');
-			return line.coordinates as MapCoordinate[];
-		});
-	}
-	const lines = await providerJobs(jobs, signal);
-	return lines.flatMap((line, index) => index && line[0].join() === lines[index - 1].at(-1)!.join() ? line.slice(1) : line);
+	const parts = paths.map(path => {
+		const points = path.filter((point, index) => !index || point.join() !== path[index - 1].join());
+		const first = jobs.length;
+		for (let start = 0; start < points.length - 1; start += DIRECTIONS_COORDINATES - 1) {
+			const part = points.slice(start, start + DIRECTIONS_COORDINATES);
+			jobs.push(async (jobSignal: AbortSignal) => {
+				const data = await providerJson(`/directions/v5/mapbox/${profile}/${part.map(point => point.join(',')).join(';')}`, { geometries: 'geojson', overview: 'full', steps: 'false' }, key, transport, jobSignal);
+				if (data?.code === 'NoRoute' || data?.code === 'NoSegment') return fail(422, 'Mapbox could not find a route between some of these stops.');
+				const line = data?.routes?.[0]?.geometry;
+				if (data?.code !== 'Ok' || line?.type !== 'LineString' || !Array.isArray(line.coordinates) || line.coordinates.length < 2 || !line.coordinates.every(coordinate)) return fail(502, 'Mapbox returned an incomplete route line.');
+				return line.coordinates as MapCoordinate[];
+			});
+		}
+		return { start: points[0], first, end: jobs.length };
+	});
+	const answers = await providerJobs(jobs, signal);
+	return parts.map(({ start, first, end }) => {
+		const lines = answers.slice(first, end);
+		return lines.length ? lines.flatMap((line, index) => index && line[0].join() === lines[index - 1].at(-1)!.join() ? line.slice(1) : line) : [start, start];
+	});
 }
 
 function clockSeconds(value: unknown, label: string): number {
@@ -383,11 +389,12 @@ async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[]
 	const order = visits.map(visit => visit.stop);
 	const roundtrips = days ? days.returnToStart : roundtrip;
 	const pathOf = (run: RouteDay) => [...(run.from === undefined ? [] : [run.from]), ...run.visits.map(visit => visit.stop)];
-	const lines = await providerJobs(runs.map(run => async (runSignal: AbortSignal) => {
+	const paths = runs.map(run => {
 		const path = pathOf(run).map(index => stops[index].coordinates);
 		if (roundtrips) path.push(path[0]);
-		return road ? roadGeometry(path, profile, key, transport, runSignal) : path.length > 1 ? path : [path[0], path[0]];
-	}), signal);
+		return path.length > 1 ? path : [path[0], path[0]];
+	});
+	const lines = road ? await roadGeometry(paths, profile, key, transport, signal) : paths;
 	const coordinates = lines.length ? lines.flat() : [stops[0].coordinates, stops[0].coordinates];
 	const orderedStopIds = order.map(index => stops[index].id);
 	const inDay = (day: number) => days ? { day } : {};
