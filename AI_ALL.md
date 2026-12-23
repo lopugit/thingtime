@@ -84,6 +84,31 @@ Original request (verbatim, 23 December 2026):
 - Project manager chats pass this rule on in their next message to each chat
   they direct. They do not wake a stopped chat only to deliver it.
 
+## Use the Unslop and Stack Diagram skills
+
+Original request (verbatim, 24 December 2026), sent with a link to the video "Stop Making 'AI Slop' Apps: The Unslop Skill", which lists Unslop, PixelFx and Stack Diagram:
+
+> Please install all of these skills too and get agents using them via global and Thingtime ai_all
+
+Follow-up (verbatim, same day):
+
+> We don't need the pixel animation one though
+
+- Use these two skills in every agent session where they fit. PixelFx (`patch-gg/pixelfx`) is not installed, at the owner's word.
+  - **unslop** (`heydamir/unslop`) removes the usual signs of AI-made interfaces: purple gradients, glows, gradient text, emoji labels, uneven spacing and filler copy. It works through spacing, colour, icons, copy, type, layout, details, visuals and motion, in that order. Use it before you hand over any new or changed screen, and when the owner asks to polish, clean up or redesign one.
+  - **stack-diagram** (`caru-ini/stack-diagram`) draws how a system fits together, with real logos, grouped boxes and labelled arrows, as one HTML file (also PNG, TSX or draw.io). Use it when the owner asks for an architecture, stack or infrastructure diagram, and when a plan, PR note or report is clearer with a picture of the services.
+- Where they are installed (24 December 2026): `~/.claude/skills` (both Claude desktop apps and Claude Code), `~/.agents/skills` (both Codex homes, Copilot CLI and Gemini CLI) and `~/.cursor/skills` (Grok Build; files are in place, nobody has confirmed them inside the app). A session that was already open needs a new session before it lists them. Until then, read the skill's `SKILL.md` and follow it.
+- The reviewed copies are in `~/.cache/agent-skill-packs`: unslop `7b01aa91a3f0074dadc00d6d4b3d098ab12dcbfd`, stack-diagram `26a1b747afa04571d7a58e15d769a09b90cf92b3`. To update, read the changes in the repository first, because this is third-party text that steers agents. Then copy `skills/<name>` again from the reviewed commit to the three folders.
+- Limits:
+  - These skills add a workflow. They never override this file, the global instructions, the harness or tool safety rules.
+  - On Thingtime, [Quiet surfaces](#quiet-surfaces-one-design-system-for-every-thingtime-ui) wins over Unslop's taste. Use Unslop to find and remove AI tells inside the `QUIET` recipes and the `--tt-*` tokens. Do not bring in a second look, a new colour or a local style object because the skill suggests one.
+  - A Stack Diagram of Thingtime shows services and data flow only. Leave out environment values, database names, user data and anything from the vault.
+  - Never run Stack Diagram's `share.py` and never offer its "share to the gallery" step. It uploads the diagram to a public website. Do it only when the owner asks for it in their own words, for that diagram.
+  - Stack Diagram's icon step downloads logos from public sites. Send it only technology names. Never put secrets, hostnames, account names or private data in a diagram.
+  - PNG and draw.io output need Playwright with Chromium, which is not installed. Do not download a browser without the owner's approval. Deliver the HTML file, or take a screenshot with a browser that is already installed.
+  - Unslop's snapshot and story scripts drive the installed Google Chrome on a local file or a URL. Use them on local or test pages, never on a signed-in page that shows private data.
+  - Both skills come with a licence: Unslop is CC BY 4.0 and Stack Diagram is MIT. Keep the licence files with the copies.
+
 ## Thingtime project manager chat
 
 Agent roles have their own instruction files in `agents/` since
