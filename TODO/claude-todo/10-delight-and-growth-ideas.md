@@ -51,16 +51,16 @@ systems. Reusable whimsy exports (from the review):
   today. Make 🧙 clickable: each click casts a spell — confetti at the cursor +
   a Lopu toast with a rotating incantation ("✨ Levio-thing-sa"). _(`Footer.tsx`
   icon row.)_
-- 🔮 **Lopu's 11:11 make-a-wish musing.** The musing endpoint already computes the
+- ✅ **Lopu's 11:11 make-a-wish musing.** The musing endpoint already computes the
   visitor's local time (`formatLocalTime`, `_musing.tsx` L8) with no RNG. At 11:11
   and midnight, swap in a special "make a wish 🌠" musing slot. Zero UI work,
   test==live because it keys off the same tz param. _(`_musing.tsx` +
   `fallbacks.ts`.)_
-- 🔮 **Ultra-rare Icon rolls + secret names.** `Icon.tsx` already coin-flips
+- ✅ **Ultra-rare Icon rolls + secret names.** `Icon.tsx` already coin-flips
   🌳/🌀 for `thingtime`. Add a 1-in-100 🦄 roll, secret names (`lopu`→🦄,
   `wish`→🌠) before the 🤷‍♂️ fallback, and date-aware seasonals (`thingtime` on
   Dec 25 → 🎄, deterministic-by-date). _(`Icon.tsx`.)_
-- 🔮 **API personality: `/api/v1/teapot` + a Lopu 404.** Replace the dispatcher's
+- ✅ **API personality: `/api/v1/teapot` + a Lopu 404.** Replace the dispatcher's
   bare `Not found` with `{ok:false, error:'Lopu looked everywhere 🤷‍♂️'}` and
   register a hidden `teapot` key answering **418** with a brew-time haiku (+ a real
   `-docs` twin). Rewards devs exploring the self-describing API. _(`[...].ts` 404;
@@ -85,7 +85,7 @@ systems. Reusable whimsy exports (from the review):
   Apply + Copy-link, reusing the preset-card preview. Thingtime's most demoable
   feature, made a page. _(`ThemeStudio` preview extract, `themes/shared` list mode,
   new route.)_
-- **"Wear my theme" on profiles** _(S)_. `user.activeThemeId` already syncs and
+- ✅ **"Wear my theme" on profiles** _(S)_. `user.activeThemeId` already syncs and
   `applyThemeDoc` already applies shared themes. Show the profile owner's active
   public theme as a rainbow chip on `ProfilePage`; one click previews Thingtime
   through their eyes, with a Lopu keep/revert toast. Profiles become theme
@@ -101,7 +101,7 @@ systems. Reusable whimsy exports (from the review):
   union), and honour membership in the visibility query. This is the missing social
   graph. _(`ProfilePage`, `feedTypes` `CIRCLE_META`, new `users/circles`,
   `things.ts` visibility.)_
-- **Waitlist welcome fortune** _(S)_. Joining already fires confetti but the API
+- ✅ **Waitlist welcome fortune** _(S)_. Joining already fires confetti but the API
   replies a bare `{ok:true}`. Return a fortune from `FALLBACK_MUSINGS`
   (time-rotated, deterministic) and surface it in the Lopu toast — first contact
   becomes a gift. Optional: also return the joiner's position + a `?via=<code>`
