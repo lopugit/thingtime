@@ -231,7 +231,7 @@ struct WebView: UIViewRepresentable {
                 "lopuVoiceVersion": "1.3.0",
                 "lopuChatActivityVersion": "1.0.0",
                 "notificationsVersion": "1.0.0",
-                "devicePairingVersion": "1.1.0",
+                "devicePairingVersion": "1.3.0",
                 "deviceLocationVersion": "1.1.0",
                 "fileAccessVersion": MobileFolderBridge.accessVersion,
                 "filePhotoAutomationVersion": MobileFolderBridge.photoAutomationVersion,

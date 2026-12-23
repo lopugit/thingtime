@@ -89,6 +89,8 @@ if (process.argv?.includes('--thingtime-native-password-approval')) {
 	nodeCompletePairing: (request) => ipcRenderer.invoke('thingtime-desktop:node-complete-pairing', request),
 	nodeResumePairing: (request) => ipcRenderer.invoke('thingtime-desktop:node-resume-pairing', request),
 	nodeUnpair: (request) => ipcRenderer.invoke('thingtime-desktop:node-unpair', request),
+	nodeCheckIn: () => ipcRenderer.invoke('thingtime-desktop:node-check-in'),
+	nodeForgetDevice: (request) => ipcRenderer.invoke('thingtime-desktop:node-forget-device', request),
 	nodeGetPermissions: () => ipcRenderer.invoke('thingtime-desktop:node-permissions'),
 	nodeOpenPermissionSettings: (request) => ipcRenderer.invoke('thingtime-desktop:node-open-permission-settings', request),
 	nodeAddProject: () => ipcRenderer.invoke('thingtime-desktop:node-add-project'),

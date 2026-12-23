@@ -1776,6 +1776,19 @@ persisted; every check is client-side.
   names wrap and action groups fit without horizontal overflow. This fixture
   proves UI behavior only; signed-in native picker acceptance is separate.
 
+- [ ] Device connection settings: on a Mac, phone and other device page, expand
+  **Connection settings**. Verify pairing, last check-in, automatic reports and
+  type at 390px and desktop. Cancel and confirm **Unpair**; focus moves to Cancel
+  and back. From a phone or the Mac app, **Take over** another entry: its ID,
+  folders and history stay, its name and type become this device's, the old
+  hardware gets 401, and this device's earlier entry shows Not paired. **Repair**
+  keeps the ID. A plain browser explains why neither is offered. Turn **Commands
+  and status** off and relaunch, sleep/wake and refocus the Mac app: last check-in
+  updates with no polling. The saved layout must pass `settingsDocumentBlocks`
+  (an uppercase block ID once blanked the section). Run `test:devices`,
+  `deviceConnection.test.ts` and `scripts/device-details.browser.mjs`; with a
+  disposable local account, `scripts/device-identity.integration.mts` relinks one
+  entry twice through the real API.
 - [ ] Mobile presence: with a saved pairing and no sync jobs, stay on Home, Things overview and device detail for over 45 seconds; verify last-seen remains fresh. Background/foreground, reconnect networking and navigate routes; verify automatic recovery without a second pairing. Switch account/origin during a pending check and verify cancellation; revoke the credential and verify only explicit pairing can restore it. Run `node --import tsx --test app/components/Devices/mobileDevicePresence.test.ts` from `remix/`.
 - [ ] iOS background presence: on native pairing contract 1.1.0, enable Mobile
   device connection in Activity manager and verify foreground identity before
@@ -1791,7 +1804,7 @@ persisted; every check is client-side.
   actual iOS-scheduled wake: record physical-device delivery separately. Scheduling
   is discretionary, not a 15-minute guarantee or an always-online promise.
 - [ ] Muted device contact status: compare API `lastSeenAt` with grey "Last seen
-  2m 5s ago" labels in grid/list, device dashboard, expanded Node & pairing,
+  2m 5s ago" labels in grid/list, device dashboard, expanded Node service,
   connectors and desktop node controls at 390px and desktop widths. Scroll each
   surface fully and reload. Offline/stale/degraded machine states must not render
   the alarming degraded badge or duplicate contact lines; unknown/invalid/future
