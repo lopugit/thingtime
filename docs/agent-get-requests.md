@@ -216,7 +216,7 @@ The read limits (`sandboxReads` and the audience) also hold inside an Action
 run. A token runs only the Actions it can read. A search in a run covers the
 Things the token can read, and `things.ensure` keeps a row of the token's own
 when it cannot read the shared one. To let a limited token run an Action, share
-the Action with the token.
+the Action and the schemas it uses with the token.
 
 ## Where the code lives
 

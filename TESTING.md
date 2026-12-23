@@ -8068,6 +8068,7 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       round-trip.
 - [ ] Tokens in Action runs (`api.actions-run` 1.52.1): a token runs only the
       Actions it can read, and a run reads what the token's own list reads.
+      An Action and its schemas are shared with the token separately.
       Run `node --experimental-test-module-mocks --import tsx --test
       app/api/utils/things/tokenReadable.test.mts`, and against a disposable
       stack `tokenActionReads.integration.test.ts` with `TT_SHARED_TEST_URL`.
