@@ -223,7 +223,7 @@ Native authenticator link intake: shared Swift `AuthenticatorSetup.swift` and
 `Host/AuthenticatorSetupBridge.swift`; macOS `PasswordSetupEditor.swift`; iOS
 `WebView.swift`. The narrow native bridge 1.0.0 requires compatible `api.passwords`
 1.2+ and verifies current home-plane owner, origin and document before transient
-one-use delivery. `PasswordAuthenticatorSetup.tsx` composes editable
+one-use delivery. `PasswordAuthenticatorSetup.tsx` (a hook the page calls) composes editable
 `PasswordWorkspaceControls` setup blocks into the existing controlled draft;
 Save remains the canonical encrypted-vault operation. No new API route or scope.
 See `password-manager.md` for packaging, separate sign-in and acceptance, Swift
@@ -235,7 +235,9 @@ See `password-manager.md` for packaging, separate sign-in and acceptance, Swift
 `Thingtime/ThingFields.tsx` draws view mode (flush rows, press a row to copy) and
 edit mode (handle, label, value, remove, "add another field", sections).
 `Thingtime/thingMods.ts` derives the shape (title, field list, field types,
-scalars) from the schema; adding a field type or scalar is a schema change in
+scalars) from the schema. A viewer's own `thingtime-fields` page can redraw the
+rows (see "Builder field rows" in `ui-shell-menus-and-design-system.md`); it
+gets names and types, never a value. Adding a field type or scalar is a schema change in
 `schemas/registry.ts`, not a renderer change. `PasswordManager.tsx` owns the
 view/edit/cancel state and folds the generator, confirmation, icon and
 authenticator tools into `QuietDisclosure` rows. Copy uses the already-authorized

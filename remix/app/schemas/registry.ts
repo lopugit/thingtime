@@ -3,7 +3,7 @@ import { isCssPropertyName, isSafeWebpageCssValue, normalizeCssPropertyName } fr
 import { pageCollectionBinding } from './pageCollections';
 import { THING_METADATA_KIND } from '../utils/thingMetadata.ts';
 import { THING_DEVICE_STORAGE_POLICY_KIND, THING_STORAGE_POLICY_INDEX_KIND, THING_STORAGE_POLICY_KIND } from '../utils/thingStoragePolicy.ts';
-import { MAX_STORABLE_NESTING } from './storableLimits';
+import { MAX_STORABLE_NESTING, storableNestingError } from './storableLimits';
 import { BUILDER_THING_KIND, withBuilderThingKind } from './builderThing';
 import { renderComponentDeclaration } from '../components/Thingtime/renderComponentDeclaration';
 import { validateMediaPipeline } from '../webPlatform/mediaPipeline';
@@ -24,7 +24,7 @@ import { copyActionJson } from './actionJsonInput.ts';
 import { TIMELINE_EVENT_KIND, TIMELINE_LINK_KIND } from '../timeline/contract.ts';
 import { parseBrowserExpressionLimits } from './browserActions';
 import { parseActionRequestPagination } from './actionRequestPagination';
-import { BROWSER_ACTION_OPS, actionHttpEndpoint, isActionHttpEndpoint } from './browserActions';
+import { APP_DATA_FOLDER_REF, BROWSER_ACTION_OPS, actionHttpEndpoint, isActionHttpEndpoint } from './browserActions';
 import { postThingReferences } from '../components/Feed/postThingReferences.ts';
 import { isActionLookupProvider } from './actionLookups';
 // Thingtime Schemas — the single source of truth for the shapes Thingtime data
@@ -1503,15 +1503,17 @@ const componentSchema: ThingtimeSchema = {
 			type: 'record',
 			required: false,
 			description:
-				`Ordered arg descriptor list: { name, type (${COMPONENT_ARG_TYPES.join('/')}), ` +
-				'label?, description?, default, values? (enum), min?/max? (number), maxLength? (string) }. ' +
-				'The /components tester renders one input per descriptor.'
+				'Ordered list of the arguments the Component takes: { name, label?, description?, default? }. ' +
+				'An argument value is any Thing value: text, a number, yes/no, a Thing of named values or a list; ' +
+				'templates read it as {name}, ttArg "name" or a path into it ({person.name}). ' +
+				`An optional type (${COMPONENT_ARG_TYPES.join('/')}) is an input hint with values? (enum), min?/max? (number) and maxLength? (string). ` +
+				'Builder and the /components tester show one editor per argument.'
 		},
 		{
 			name: 'savedArgs',
 			type: 'record',
 			required: false,
-			description: 'Scalar arg-value snapshot a saved version renders with (keys mirror arg names).'
+			description: 'Argument values a saved version renders with (keys mirror arg names; any Thing value).'
 		},
 		{
 			name: 'render',
@@ -1576,6 +1578,7 @@ const webpageSchema: ThingtimeSchema = {
 		{ name: 'version', type: 'number', required: false, min: 1, description: 'Version counter for saved instances of a pageKey.' },
 		{ name: 'forkOf', type: 'string', required: false, description: 'shareId of the webpage this one was forked from (provenance only).' },
 		{ name: 'previewBg', type: 'string', required: false, description: 'Optional CSS background for the page canvas.' },
+		{ name: 'viewport', type: 'string', required: false, description: '"app" fills the area under the top bar, hides the footer and lets only the page’s own blocks scroll. Absent: an ordinary scrolling page.' },
 		{ name: 'activationAction', type: 'record', required: false, description: 'Optional owner-only Action to run when a saved private page opens or its configured civil date changes.' },
 		{
 			name: 'blocks',
@@ -1713,6 +1716,7 @@ const actionSchema: ThingtimeSchema = {
 		{ name: 'name', type: 'string', required: true, description: 'Display name, e.g. "Create customer".' },
 		{ name: 'description', type: 'string', required: false, description: 'What this action does and when to run it.' },
 		{ name: 'runtime', type: 'string', required: false, description: 'server (default) or browser. Browser programs use request steps with the current session.' },
+		{ name: 'appData', type: 'boolean', required: false, description: 'true keeps every Thing this Action creates, reads or changes inside the runner’s private folder for this app. Runs only from the app’s page. Server runtime; data steps only.' },
 		{ name: 'actionKey', type: 'string', required: false, max: MAX_ACTION_KEY_CHARS, description: 'Stable slug identity (lowercase-dashed) other actions can invoke by key.' },
 		{ name: 'category', type: 'string', required: false, description: 'Catalog category, e.g. customers, invoices, utilities.' },
 		{ name: 'version', type: 'number', required: false, min: 1, description: 'Version counter for saved revisions of an actionKey.' },
@@ -5069,6 +5073,13 @@ const sanitizePostCrystal = (
 	}
 	const width = input.width === 'full' ? 'full' : null;
 
+	// Attached Things. 'bare' draws them without a surface, padding or title
+	// row; 'card', null and '' all mean the standard frame and drop the key.
+	if (input.thingFrame !== undefined && input.thingFrame !== null && input.thingFrame !== '' && input.thingFrame !== 'card' && input.thingFrame !== 'bare') {
+		return fail(400, 'thingFrame must be bare or card');
+	}
+	const thingFrame = input.thingFrame === 'bare' ? 'bare' : null;
+
 	// Subspace vocabulary (title / subspaceId / flairId). Shape-only here — the
 	// registry is pure; whether the author may post into that subspace with
 	// that flair is decided by api/utils/subspaces/gate.ts on every write.
@@ -5105,6 +5116,7 @@ const sanitizePostCrystal = (
 			thing,
 			...(layout.mediaLayout ? { mediaLayout: layout.mediaLayout } : {}),
 			...(width ? { width } : {}),
+			...(thingFrame ? { thingFrame } : {}),
 			...(title ? { title } : {}),
 			...(subspaceId ? { subspaceId } : {}),
 			...(flairId ? { flairId } : {})
@@ -5654,6 +5666,39 @@ const sanitizeComponentArgScalar = (value: unknown): string | number | boolean |
 	return null;
 };
 
+// An argument value is a general Thing value: text, a finite number, yes/no,
+// a Thing of named values, or a list of values. It is stored as data and the
+// renderer reads it as data, never as template code. No fixed list of types.
+const ARG_VALUE_RESERVED_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+export const sanitizeComponentArgValue = (value: unknown): { ok: true; value: unknown; error?: undefined } | { ok: false; value?: undefined; error: string } => {
+	const visit = (current: unknown, depth = 0): unknown => {
+		if (current === null || typeof current === 'string' || typeof current === 'boolean') return current;
+		if (typeof current === 'number') {
+			if (!Number.isFinite(current)) throw new Error('numbers must be finite');
+			return current;
+		}
+		if (typeof current === 'object' && depth >= MAX_STORABLE_NESTING) throw new Error(`can hold at most ${MAX_STORABLE_NESTING} nested levels, the most MongoDB stores`);
+		if (Array.isArray(current)) return current.map((entry) => visit(entry, depth + 1));
+		if (typeof current === 'object' && Object.getPrototypeOf(current) === Object.prototype) {
+			const out: Record<string, unknown> = {};
+			for (const [key, entry] of Object.entries(current as Record<string, unknown>)) {
+				if (ARG_VALUE_RESERVED_KEYS.has(key)) throw new Error(`"${key}" is not a property name`);
+				if (key.includes('\u0000')) throw new Error('property names can’t contain null bytes');
+				if (entry !== undefined) out[key] = visit(entry, depth + 1);
+			}
+			return out;
+		}
+		throw new Error('values must be text, numbers, yes/no, Things or lists');
+	};
+	try {
+		return { ok: true, value: visit(value) };
+	} catch (error) {
+		// A JSON body this deep already parsed, so a RangeError is the
+		// runtime's own stack, not a Thingtime limit.
+		return { ok: false, error: error instanceof RangeError ? 'is nested deeper than this server can read' : error instanceof Error ? error.message : 'is not a value' };
+	}
+};
+
 const sanitizeComponentArgs = (input: unknown): { ok: true; args: Record<string, unknown>[] } | Fail => {
 	if (!Array.isArray(input)) return fail(400, 'Component args must be a list of arg descriptors');
 	const args: Record<string, unknown>[] = [];
@@ -5668,11 +5713,12 @@ const sanitizeComponentArgs = (input: unknown): { ok: true; args: Record<string,
 		const lower = name.toLowerCase();
 		if (seen.has(lower)) return fail(400, `Duplicate component arg: ${name}`);
 		seen.add(lower);
-		const type = typeof raw.type === 'string' ? raw.type : '';
-		if (!(COMPONENT_ARG_TYPES as readonly string[]).includes(type)) {
-			return fail(400, `Component arg ${name} has an unknown type (expected ${COMPONENT_ARG_TYPES.join('/')})`);
+		// type is an optional input hint; an argument without one holds any value.
+		if (raw.type !== undefined && raw.type !== null && (typeof raw.type !== 'string' || !COMPONENT_ARG_NAME_PATTERN.test(raw.type))) {
+			return fail(400, `Component arg ${name} type must be a short word such as ${COMPONENT_ARG_TYPES.join('/')}, or left out`);
 		}
-		const arg: Record<string, unknown> = { name, type };
+		const type = typeof raw.type === 'string' ? raw.type : '';
+		const arg: Record<string, unknown> = type ? { name, type } : { name };
 		if (typeof raw.label === 'string' && raw.label.trim()) arg.label = raw.label.trim();
 		if (typeof raw.description === 'string' && raw.description.trim()) {
 			arg.description = raw.description.trim();
@@ -5690,10 +5736,10 @@ const sanitizeComponentArgs = (input: unknown): { ok: true; args: Record<string,
 			}
 			arg.values = values;
 		}
-		if (raw.default !== undefined) {
-			const fallback = sanitizeComponentArgScalar(raw.default);
-			if (fallback === null && raw.default !== null) return fail(400, `Arg ${name} default must be a string, number, or boolean`);
-			if (fallback !== null) arg.default = fallback;
+		if (raw.default !== undefined && raw.default !== null) {
+			const fallback = sanitizeComponentArgValue(raw.default);
+			if (!fallback.ok) return fail(400, `Arg ${name} default ${fallback.error}`);
+			arg.default = fallback.value;
 		}
 		if (typeof raw.min === 'number' && Number.isFinite(raw.min)) arg.min = raw.min;
 		if (typeof raw.max === 'number' && Number.isFinite(raw.max)) arg.max = raw.max;
@@ -5841,7 +5887,7 @@ const sanitizeComponentCrystal = (input: Record<string, unknown>): { ok: true; c
 
 	if (input.savedArgs !== undefined && input.savedArgs !== null) {
 		if (typeof input.savedArgs !== 'object' || Array.isArray(input.savedArgs)) {
-			return fail(400, 'savedArgs must be an object of scalar arg values');
+			return fail(400, 'savedArgs must be an object of arg values');
 		}
 		const savedArgs: Record<string, unknown> = {};
 		const entries = Object.entries(input.savedArgs as Record<string, unknown>);
@@ -5849,9 +5895,10 @@ const sanitizeComponentCrystal = (input: Record<string, unknown>): { ok: true; c
 			if (!COMPONENT_ARG_NAME_PATTERN.test(key) || key.length > MAX_COMPONENT_ARG_NAME_CHARS) {
 				return fail(400, `savedArgs key "${key.slice(0, 40)}" is not a valid arg name`);
 			}
-			const scalar = sanitizeComponentArgScalar(value);
-			if (scalar === null && value !== null) return fail(400, `savedArgs.${key} must be a string, number, or boolean`);
-			if (scalar !== null) savedArgs[key] = scalar;
+			if (value === null || value === undefined) continue;
+			const checked = sanitizeComponentArgValue(value);
+			if (!checked.ok) return fail(400, `savedArgs.${key} ${checked.error}`);
+			savedArgs[key] = checked.value;
 		}
 		if (Object.keys(savedArgs).length) crystal.savedArgs = savedArgs;
 	}
@@ -5988,7 +6035,7 @@ const sanitizeWebpageBlock = (
 		for (const field of ['args', 'argBindings'] as const) {
 			if (raw[field] === undefined || raw[field] === null) continue;
 			if (typeof raw[field] !== 'object' || Array.isArray(raw[field])) {
-				return fail(400, `Block ${id} ${field} must be an object of scalar arg values`);
+				return fail(400, `Block ${id} ${field} must be an object of arg values`);
 			}
 			const args: Record<string, unknown> = {};
 			const entries = Object.entries(raw[field] as Record<string, unknown>);
@@ -5999,9 +6046,17 @@ const sanitizeWebpageBlock = (
 				if (!COMPONENT_ARG_NAME_PATTERN.test(key) || key.length > MAX_COMPONENT_ARG_NAME_CHARS) {
 					return fail(400, `Block ${id} arg key "${key.slice(0, 40)}" is not a valid arg name`);
 				}
-				const scalar = sanitizeComponentArgScalar(value);
-				if (scalar === null && value !== null) return fail(400, `Block ${id} arg ${key} must be a string, number, or boolean`);
-				if (scalar !== null) args[key] = scalar;
+				if (value === null || value === undefined) continue;
+				// Bindings are scope paths and literals; argument values are any Thing value.
+				if (field === 'argBindings') {
+					const scalar = sanitizeComponentArgScalar(value);
+					if (scalar === null) return fail(400, `Block ${id} arg binding ${key} must be a string, number, or boolean`);
+					args[key] = scalar;
+					continue;
+				}
+				const checked = sanitizeComponentArgValue(value);
+				if (!checked.ok) return fail(400, `Block ${id} arg ${key} ${checked.error}`);
+				args[key] = checked.value;
 			}
 			if (Object.keys(args).length) block[field] = args;
 		}
@@ -6296,6 +6351,11 @@ const sanitizeWebpageCrystal = (input: Record<string, unknown>): { ok: true; cry
 		crystal.previewBg = previewBg;
 	}
 
+	if (input.viewport !== undefined && input.viewport !== null && input.viewport !== '') {
+		if (input.viewport !== 'app') return fail(400, 'viewport must be "app" or absent');
+		crystal.viewport = 'app';
+	}
+
 	if (input.activationAction !== undefined && input.activationAction !== null) {
 		const activationAction = parseWebpageActivation(input.activationAction);
 		if (!activationAction) return fail(400, 'Invalid webpage activation Action');
@@ -6334,7 +6394,13 @@ export type ActionRef =
 	// the current element inside an `each` step or a list lambda — $item, $item.path
 	| { kind: 'item'; path: string[] }
 	// its 0-based position — $index
-	| { kind: 'index' };
+	| { kind: 'index' }
+	// the runner's own data folder for the app this run was started from — $app.dataFolderId
+	| { kind: 'app'; field: 'dataFolderId' };
+
+// What a run with somebody else's program or authority may do: data steps on
+// the runner's own Things, and nothing that leaves them.
+export const CONFINED_ACTION_OPS = ['return', 'compute', 'fail', 'things.get', 'things.search', 'things.create', 'things.update'] as const;
 
 const parseRefPath = (value: string, segments: string[]): string[] | Fail => {
 	for (const segment of segments) {
@@ -6381,7 +6447,11 @@ export const parseActionRef = (value: string): ActionRef | null | Fail => {
 		if (!Array.isArray(path)) return path;
 		return { kind: 'item', path };
 	}
-	return fail(400, `Unknown reference root "${value.slice(0, 80)}" (expected $input, $step, $now, $viewer, $item, or $index)`);
+	if (parts[0] === 'app') {
+		if (value !== APP_DATA_FOLDER_REF) return fail(400, `Invalid app reference "${value.slice(0, 80)}" (expected ${APP_DATA_FOLDER_REF})`);
+		return { kind: 'app', field: 'dataFolderId' };
+	}
+	return fail(400, `Unknown reference root "${value.slice(0, 80)}" (expected $input, $step, $now, $viewer, $app, $item, or $index)`);
 };
 
 // Where a value sits when it is validated: `itemDepth` > 0 means $item /
@@ -6983,6 +7053,19 @@ export const sanitizeActionCrystal = (input: Record<string, unknown>): { ok: tru
 		if (steps.steps.some((step) => !(BROWSER_ACTION_OPS as readonly string[]).includes(step.op))) return fail(400, 'Browser actions use HTTP requests, computations, child actions and returns');
 	} else if (steps.steps.some((step) => step.op === 'http.request')) return fail(400, 'HTTP request steps require the browser runtime');
 
+	// Every Thing this program touches stays in the runner's app data folder.
+	if (input.appData !== undefined && input.appData !== null) {
+		if (typeof input.appData !== 'boolean') return fail(400, 'appData must be true or false');
+		if (input.appData) {
+			if (input.runtime === 'browser') return fail(400, 'An Action that keeps its data in the app data folder uses the server runtime');
+			for (const [index, step] of steps.steps.entries()) {
+				if (!(CONFINED_ACTION_OPS as readonly string[]).includes(step.op)) return fail(400, `Step ${index + 1} uses ${step.op}, which an Action with appData cannot do (allowed: ${CONFINED_ACTION_OPS.join(', ')})`);
+				if (step.op === 'things.search' && step.scope !== undefined && step.scope !== 'own') return fail(400, `Step ${index + 1} searches outside the app data folder`);
+			}
+			crystal.appData = true;
+		}
+	}
+
 	// $input refs must point at declared inputs — a ref to an undeclared input
 	// would always resolve to undefined and is certainly an authoring mistake.
 	const declaredInputs = new Set(inputs.map((descriptor) => String(descriptor.name)));
@@ -7392,8 +7475,13 @@ export const validateThingtimeCrystal = (
   // allowlist. Keep explicit null as an unavailable renderer (not permission
   // to infer one); PATCH omission preserves the existing declaration, while a
   // replacement crystal may omit it. This pointer grants no Component access.
+  // A post or comment has a standard card to fall back to, so null clears its
+  // design there: the stored crystal then has no key at all.
   if (Object.prototype.hasOwnProperty.call(input, 'renderComponent')) {
-    if (input.renderComponent === null) merged.renderComponent = null;
+    if (input.renderComponent === null) {
+      if (contentIds.includes('post') || contentIds.includes('comment')) delete merged.renderComponent;
+      else merged.renderComponent = null;
+    }
     else {
       const declaration = renderComponentDeclaration(input);
       if (!declaration || declaration.kind === 'invalid') return fail(400, 'renderComponent must reference a Component id or embed a render template');
@@ -7410,5 +7498,24 @@ export const validateThingtimeCrystal = (
       }
     }
   }
+  // The Thing's own values for its render Component's arguments. Same presence
+  // rules as renderComponent; {} and null both clear.
+  if (input.renderArgs !== undefined) {
+    if (input.renderArgs === null) delete merged.renderArgs;
+    else {
+      if (typeof input.renderArgs !== 'object' || Array.isArray(input.renderArgs)) return fail(400, 'renderArgs must be an object of Component argument values');
+      const names = Object.keys(input.renderArgs);
+      const invalid = names.find(name => !COMPONENT_ARG_NAME_PATTERN.test(name));
+      if (invalid !== undefined) return fail(400, `renderArgs names must match ${COMPONENT_ARG_NAME_PATTERN} (got "${invalid.slice(0, 40)}")`);
+      const values = sanitizeDataValue(input.renderArgs, { path: 'renderArgs', depth: 2, unboundedContent: true });
+      if (values.ok === false) return values;
+      if (names.length) merged.renderArgs = values.value;
+      else delete merged.renderArgs;
+    }
+  }
+  // Checked on the merged value because typed kinds only bound their own parts,
+  // and MongoDB refuses the whole document mid-write.
+  const nestingError = storableNestingError(merged);
+  if (nestingError) return fail(400, nestingError);
   return { ok: true, thingtime: withBuilderThingKind(ids, merged), crystal: merged, requiresTarget };
 };

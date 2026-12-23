@@ -34,6 +34,14 @@ test('draft fallback reads another safe scope path only when the draft is absent
 	assert.ok(JSON.stringify(large).length <= MAX_RESOLVED_CHARS + 256);
 });
 
+test('a ttArg fallback is a path, never literal text; ttExpr coalesce gives default words', () => {
+	for (const fallback of ['Map point', 'e.g. a title', '{result.value}', '']) assert.equal(resolveTemplate({ ttArg: 'title', fallback }, { result: { value: 'Saved' } }), undefined, fallback);
+	const words = { ttExpr: ['coalesce', '{title}', 'Map point'] };
+	assert.equal(resolveTemplate(words, {}), 'Map point');
+	assert.equal(resolveTemplate(words, { title: '' }), 'Map point');
+	assert.equal(resolveTemplate(words, { title: 'Depot' }), 'Depot');
+});
+
 test('Builder nested ttArg and ttFormat share the existing text expansion ceiling', () => {
 	const scope = { result: { payload: { text: 'x'.repeat(MAX_RESOLVED_CHARS * 2) } } };
 	for (const leaf of [{ ttArg: 'result.payload' }, { ttFormat: { arg: 'result.payload', kind: 'json' } }]) {
@@ -358,7 +366,8 @@ test('arg lookups never reach Object.prototype', () => {
 
 test('sanitizeArgSpecs and defaultsFromArgs survive junk input', () => {
 	assert.deepEqual(sanitizeArgSpecs(null), []);
-	assert.deepEqual(sanitizeArgSpecs([{ name: 'a' }, 3, null, { type: 'string' }]), []);
+	// A descriptor needs a name; with no type it is an argument holding any value.
+	assert.deepEqual(sanitizeArgSpecs([{ name: 'a' }, 3, null, { type: 'string' }, { name: 'b', type: 7 }]), [{ name: 'a' }]);
 	const specs = sanitizeArgSpecs([{ name: 'label', type: 'string', default: 'hi' }]);
 	assert.equal(specs.length, 1);
 	assert.deepEqual(defaultsFromArgs(specs), { label: 'hi' });
@@ -584,6 +593,20 @@ test('a template names the page-state keys it reads, or none can be ruled out', 
 	assert.equal(keys({ ttArg: { arg: 'query.{item.key}' } }), null, 'a computed key');
 	assert.equal(keys({ tag: 'p', children: ['Type a search query'] }), null, 'the word in authored text only costs a redraw');
 	assert.equal(keys({ ttMap: { arg: 'item.kind', values: { query: 'x' } } }), null, 'an object key named query');
+	const button = (ttActionInputs: unknown) => ({ tag: 'button', ttAction: '$ui', ttActionInputs, children: ['Sort'] });
+	const sort = { op: 'query', scope: 'page', merge: true, params: { sort: 'price' } };
+	assert.deepEqual(keys(button(sort)), [], 'the operation name of a $ui step reads nothing');
+	assert.deepEqual(keys(button({ op: 'batch', steps: [sort, { op: 'set', key: 'open', value: true }] })), [], 'nor in a batch');
+	assert.deepEqual(keys({ tag: 'tt-effect', props: { on: 'mount', run: [sort] } }), [], 'nor in a tt-effect');
+	assert.deepEqual(keys({ type: 'element', tag: 'button', props: { 'data-tt-action': '$ui', 'data-tt-action-inputs': sort } }), [], 'nor on an element block');
+	assert.deepEqual(keys(button({ ...sort, params: { sort: '{query.next}' } })), ['next'], 'what the step sends is still read');
+	assert.equal(keys(button({ ...sort, params: '{query}' })), null);
+	assert.equal(keys(button({ ...sort, params: { ttArg: { arg: 'query' } } })), null);
+	assert.equal(keys(button({ ...sort, params: { op: 'query' } })), null, 'only the step itself has an operation');
+	assert.equal(keys(button({ op: 'set', key: 'query', value: 1 })), null);
+	assert.equal(keys({ ttLet: { bind: { op: 'query' }, node: '{op.a}' } }), null, 'a binding named op');
+	assert.equal(keys({ tag: 'p', props: { op: 'query' } }), null, 'op outside a $ui step');
+	assert.equal(keys({ ttEach: { arg: 'items', where: { path: 'a', valueArg: 'query' }, node: 'x' } }), null, 'valueArg: "query"');
 	const shared = { tag: 'span', children: ['{query.a}'] };
 	assert.deepEqual(keys({ tag: 'div', children: [shared, shared] }), ['a'], 'a shared subtree is read once');
 	assert.equal(keys({ tag: 'div', children: Array.from({ length: 250_000 }, () => 'x') }), null, 'a template too big to scan');

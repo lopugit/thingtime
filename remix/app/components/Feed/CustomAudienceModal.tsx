@@ -18,6 +18,7 @@ import {
 import { AUDIENCE_SHARE_OPTIONS } from '~/api/utils/auth/permissions';
 import { useApi } from '~/hooks/useApi';
 import { useLopu } from '~/components/Lopu/useLopu';
+import { GroupsInGroup, plusGroups } from '~/components/Sharing/GroupsInGroup';
 import { DRAWER_MODAL_OVERLAY_Z, DRAWER_MODAL_Z } from '~/components/Nav/Drawer/useDrawer';
 
 // The custom-audience picker 🎭 — composes a tt:custom acl visually: a
@@ -28,7 +29,7 @@ import { DRAWER_MODAL_OVERLAY_Z, DRAWER_MODAL_Z } from '~/components/Nav/Drawer/
 // reusable group or grant an existing one.
 
 type MiniUser = { id: string; username: string; displayName?: string | null; avatarUrl?: string | null };
-type MiniGroup = { id: string; name: string; memberCount?: number };
+type MiniGroup = { id: string; name: string; description?: string; memberCount?: number; memberGroups?: { id: string; name: string }[] };
 type Cap = 'read' | 'comment' | 'write';
 type Baseline = 'private' | 'hidden' | 'public';
 
@@ -120,6 +121,7 @@ export const CustomAudienceModal = (props: {
     groups: []
   });
   const [groupName, setGroupName] = React.useState('');
+  const [groupDescription, setGroupDescription] = React.useState('');
   const [savingGroup, setSavingGroup] = React.useState(false);
   const [groupSaveError, setGroupSaveError] = React.useState<{ message: string; groupId?: string; memberIds: string[] } | null>(null);
 
@@ -250,12 +252,13 @@ export const CustomAudienceModal = (props: {
     setSavingGroup(true);
     setGroupSaveError(null);
     try {
-      const resp = await api.v1.groups.createWithMembers({ name, memberIds });
+      const resp = await api.v1.groups.createWithMembers({ name, memberIds, ...(groupDescription.trim() ? { description: groupDescription.trim() } : {}) });
       if (resp?.group) {
         const group = { ...resp.group, members: resolved };
         setSources((prev) => ({ ...prev, groups: [group, ...prev.groups] }));
         addGroup(group);
         setGroupName('');
+        setGroupDescription('');
         lopu({ title: `Group “${group.name}” saved 👥`, description: 'Reuse it on any thing — edits to the group follow everywhere.', status: 'success' });
       }
     } catch (err: any) {
@@ -352,23 +355,31 @@ export const CustomAudienceModal = (props: {
             {/* groups */}
             <Box>
               <Text fontSize="xs" fontWeight={600} color={MUTED} marginBottom={1}>
-                Groups 👥
+                Groups and roles 👥
               </Text>
               <Flex columnGap={1} rowGap={1} flexWrap="wrap">
                 {sources.groups
                   .filter((group) => !selectedGroupIds.has(group.id))
                   .map((group) => (
-                    <Button key={group.id} size="xs" variant="outline" onClick={() => addGroup(group)}>
+                    <Button key={group.id} size="xs" variant="outline" title={group.description} onClick={() => addGroup(group)}>
                       👥 {group.name}
-                      {typeof group.memberCount === 'number' ? ` · ${group.memberCount}` : ''}
+                      {typeof group.memberCount === 'number' ? ` · ${group.memberCount}${plusGroups(group)}` : ''}
                     </Button>
                   ))}
                 <Input
                   size="xs"
                   width="150px"
                   value={groupName}
-                  placeholder="New group name…"
+                  placeholder="New group or role…"
                   onChange={(event) => setGroupName(event.target.value)}
+                />
+                <Input
+                  size="xs"
+                  width="190px"
+                  aria-label="What it is for (optional)"
+                  value={groupDescription}
+                  placeholder="What it is for (optional)"
+                  onChange={(event) => setGroupDescription(event.target.value)}
                 />
                 <Button size="xs" variant="ghost" isLoading={savingGroup} onClick={handleCreateGroup} isDisabled={!users.length}>
                   Save selection as group ➕
@@ -382,6 +393,7 @@ export const CustomAudienceModal = (props: {
                   </Button>
                 </Flex>
               )}
+              <GroupsInGroup groups={sources.groups} onSaved={(saved) => setSources((prev) => ({ ...prev, groups: saved }))} />
             </Box>
 
             {/* the selection, with per-entry capabilities */}

@@ -59,10 +59,11 @@ export const forkComposition = async (viewer: Viewer, composition: SharedComposi
 		// Discover render positions, including every persisted component instance.
 		// This is only a copy plan: copyFile freshly authorizes each source against
 		// the real shared root and pins its exact stored version before S3 writes.
-		const mediaFor = (doc: typeof docs[number], crystal = doc.crystal || {}, copied?: Map<string, Record<string, any>>, replacements = files): Set<string> => {
+		const mediaFor = (doc: typeof docs[number], crystal = doc.crystal || {}, copied?: Map<string, Record<string, any>>, replacements = files, every = false): Set<string> => {
 			const found = new Set<string>();
 			for (const context of composition.contexts.get(doc.shareId) || [undefined]) {
 				for (const id of compositionAttachmentIds(doc.thingtime, crystal, {
+					every,
 					args: context && rewriteCopiedAttachmentReferences(context, replacements, { attachmentIds: true }),
 					component: (ref) => {
 						const source = composition.references.get(`${doc.shareId}:component:${ref}`)
@@ -80,6 +81,10 @@ export const forkComposition = async (viewer: Viewer, composition: SharedComposi
 			targets.set(file.id, file.targetId);
 		}
 		for (const doc of docs) for (const id of mediaFor(doc)) if (!targets.has(id)) targets.set(id, doc.shareId);
+		// A file at a position that gives visitors nothing is copied when this
+		// person can read it themselves, and otherwise left as it is.
+		const optional = new Set<string>();
+		for (const doc of docs) for (const id of mediaFor(doc, undefined, undefined, undefined, true)) if (!targets.has(id)) { targets.set(id, doc.shareId); optional.add(id); }
 		const perTarget = new Map<string, number>();
 		for (const target of targets.values()) perTarget.set(target, (perTarget.get(target) || 0) + 1);
 		if ([...perTarget.values()].some((count) => count > MAX_ATTACHMENTS_PER_TARGET)) return fail(422, 'A copied Thing has too many files');
@@ -96,13 +101,14 @@ export const forkComposition = async (viewer: Viewer, composition: SharedComposi
 		const plannedIds = new Map([...targets.keys()].map((id, index) => [id, `fork-file-${index}-${suffix}`]));
 		const planned = rewriteMedia(plannedIds);
 		for (const doc of docs) for (const id of mediaFor(doc, planned.get(doc.shareId), planned, plannedIds)) {
-			if (targets.has(id)) return fail(422, 'A templated file reference cannot yet be copied independently');
+			if (targets.has(id) && !optional.has(id)) return fail(422, 'A templated file reference cannot yet be copied independently');
 		}
 		for (const id of targets.keys()) {
 			if (abort.signal.aborted) throw new Error('The copy timed out');
 			const target = composition.docs.get(targets.get(id)!);
 			const purpose = target?.thingtime.includes('comment') ? 'comment' : 'post';
 			const result = await deps.copyFile({ ...viewer, sharedRoot: composition.root.shareId }, id, abort.signal, purpose);
+			if (isFail(result) && optional.has(id) && [403, 404].includes(result.status)) continue;
 			if (isFail(result)) throw new Error(result.error);
 			files.set(id, result.id);
 			ids.set(id, result.id);
@@ -133,7 +139,7 @@ export const forkComposition = async (viewer: Viewer, composition: SharedComposi
 			// Copies belong to a private library, not the source community.
 			if (doc.thingtime.includes('post')) { delete crystal.subspaceId; delete crystal.flairId; }
 			const result = await deps.create(viewer.id, { ...(comment ? { targetId: ids.get(doc.targetId!) } : {}), shareId: ids.get(doc.shareId), thingtime: doc.thingtime, crystal, extended: doc.extended, acl: ['tt:user'], tags: doc.tags }, viewer, null,
-				{ postAttachments: { hasAny: inspected.hasAny, hasVisual: inspected.hasVisual },
+				{ appWritten: doc.appWritten, postAttachments: { hasAny: inspected.hasAny, hasVisual: inspected.hasVisual },
 					...(boundFiles.length ? { afterInsert: (comment ? deps.bindComment : deps.bind)(boundFiles) } : {}) });
 			if (isFail(result)) throw new Error(result.error);
 			created.push(result.doc.shareId);

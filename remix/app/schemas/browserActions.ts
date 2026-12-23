@@ -1,4 +1,11 @@
 import type { FeatureLimitsWire } from '../api/utils/subscriptions/featureLimits';
+
+export const APP_DATA_FOLDER_REF = '$app.dataFolderId';
+
+/** True when a program reads $app.dataFolderId anywhere, so the runtime has to find the folder first. */
+export const usesAppDataFolder = (value: unknown): boolean =>
+	value === APP_DATA_FOLDER_REF || (!!value && typeof value === 'object' && Object.values(value).some(usesAppDataFolder));
+
 // API requests are ordinary configurable Action steps, not app-specific commands.
 // Credentials and caller identity remain outside the saved program.
 export const BROWSER_ACTION_OPS = ['http.request', 'compute', 'fail', 'return', 'actions.invoke', 'each'] as const;
@@ -7,6 +14,10 @@ export const isActionHttpPath = (value: unknown): value is string =>
 	typeof value === 'string' && /^\/api\/v1\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/.test(value) && value.length <= 240;
 export const actionHttpEndpoint = (method: unknown, path: unknown): string | null =>
 	typeof method === 'string' && (ACTION_HTTP_METHODS as readonly string[]).includes(method) && isActionHttpPath(path) ? `${method} ${path}` : null;
+/** Why an Action may not send this request, or null. Trusting what an app wrote is
+ * the owner's own decision, so no program makes it for them. */
+export const refusedActionRequest = (path: unknown, body: unknown): string | null =>
+	path === '/api/v1/things/bulk' && (body as { op?: unknown } | null | undefined)?.op === 'trust' ? 'An Action cannot trust a Thing that an app wrote. Its owner does that' : null;
 export const isActionHttpEndpoint = (value: unknown): value is string => {
 	if (typeof value !== 'string') return false;
 	const [method, path, extra] = value.split(' ');
@@ -22,6 +33,8 @@ export type PreparedBrowserAction = {
 	program: Record<string, any>;
 	inputs: Record<string, unknown>;
 	featureLimits?: FeatureLimitsWire;
+	/** The runner's own folder for the app it was started from ($app.dataFolderId). */
+	app?: { dataFolderId: string };
 };
 
 // What the first browser protocol could run. A saved knob above these needs a

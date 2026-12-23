@@ -21,7 +21,10 @@ export function thingContentSnapshotValue(doc: any) {
 	return {
 		thingtime: doc.thingtime ?? ['data'], crystal: doc.crystal ?? null, extended: doc.extended ?? null,
 		tags: doc.tags ?? [], acl: doc.acl ?? ['tt:user'], folderId: doc.folderId ?? null, targetId: doc.targetId ?? null,
-		geo: doc.geo ?? null
+		geo: doc.geo ?? null,
+		// Present only on what an app's run wrote, so a recovery or a restore keeps
+		// the mark. Which app it was is not content.
+		...(doc.appWritten ? { appWritten: true } : {})
 	};
 }
 /** Trusted serialization projection only. Preserve the caller's raw document

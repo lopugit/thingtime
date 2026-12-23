@@ -65,47 +65,52 @@ export const useFullBleed = (enabled: boolean) => {
 	return ref;
 };
 
-// Per-browser preference (Settings → Things → Posts), read synchronously so
-// the first paint already has the final width.
-export const POST_WIDTH_PREFERENCE_KEY = 'tt-post-full-width-v1';
-const CHANGE_EVENT = 'tt-post-full-width';
-
 type PreferenceStorage = Pick<Storage, 'getItem' | 'setItem'>;
 const browserStorage = (): PreferenceStorage | null => (typeof window === 'undefined' ? null : window.localStorage);
-let memory: boolean | null = null;
 
-export const readFullWidthPosts = (storage: PreferenceStorage | null = browserStorage()): boolean => {
-	if (memory !== null) return memory;
-	try {
-		return storage?.getItem(POST_WIDTH_PREFERENCE_KEY) !== 'off';
-	} catch {
-		return true;
-	}
-};
-
-export const writeFullWidthPosts = (on: boolean, storage: PreferenceStorage | null = browserStorage()): boolean => {
-	try {
-		if (!storage) throw new Error('no storage');
-		storage.setItem(POST_WIDTH_PREFERENCE_KEY, on ? 'on' : 'off');
-		memory = null;
-	} catch {
-		// storage disabled: this tab keeps the choice in memory
-		memory = on;
-	}
-	if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(CHANGE_EVENT));
-	return on;
-};
-
-const subscribe = (listener: () => void) => {
-	const onStorage = (event: StorageEvent) => {
-		if (event.key === null || event.key === POST_WIDTH_PREFERENCE_KEY) listener();
+// A per-browser on/off choice about posts (Settings → Things), on by default
+// and read synchronously so the first paint already has the final layout.
+export const postPreference = (key: string, changeEvent: string) => {
+	let memory: boolean | null = null;
+	const read = (storage: PreferenceStorage | null = browserStorage()): boolean => {
+		if (memory !== null) return memory;
+		try {
+			return storage?.getItem(key) !== 'off';
+		} catch {
+			return true;
+		}
 	};
-	window.addEventListener(CHANGE_EVENT, listener);
-	window.addEventListener('storage', onStorage);
-	return () => {
-		window.removeEventListener(CHANGE_EVENT, listener);
-		window.removeEventListener('storage', onStorage);
+	const write = (on: boolean, storage: PreferenceStorage | null = browserStorage()): boolean => {
+		try {
+			if (!storage) throw new Error('no storage');
+			storage.setItem(key, on ? 'on' : 'off');
+			memory = null;
+		} catch {
+			// storage disabled: this tab keeps the choice in memory
+			memory = on;
+		}
+		if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(changeEvent));
+		return on;
 	};
+	const subscribe = (listener: () => void) => {
+		const onStorage = (event: StorageEvent) => {
+			if (event.key === null || event.key === key) listener();
+		};
+		window.addEventListener(changeEvent, listener);
+		window.addEventListener('storage', onStorage);
+		return () => {
+			window.removeEventListener(changeEvent, listener);
+			window.removeEventListener('storage', onStorage);
+		};
+	};
+	const usePreference = (): boolean => React.useSyncExternalStore(subscribe, () => read(), () => true);
+	return { read, write, usePreference };
 };
 
-export const useFullWidthPosts = (): boolean => React.useSyncExternalStore(subscribe, () => readFullWidthPosts(), () => true);
+export const POST_WIDTH_PREFERENCE_KEY = 'tt-post-full-width-v1';
+export const { read: readFullWidthPosts, write: writeFullWidthPosts, usePreference: useFullWidthPosts } = postPreference(POST_WIDTH_PREFERENCE_KEY, 'tt-post-full-width');
+
+// Not in postDesign.ts, which the server imports: this needs React.
+// "Show custom post designs" (Settings → Things → Post designs).
+export const POST_DESIGN_PREFERENCE_KEY = 'tt-post-designs-v1';
+export const { read: readPostDesigns, write: writePostDesigns, usePreference: usePostDesigns } = postPreference(POST_DESIGN_PREFERENCE_KEY, 'tt-post-designs');

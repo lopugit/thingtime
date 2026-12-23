@@ -1,0 +1,22 @@
+#!/bin/sh
+# Refuse a push that drops most of graphify-out. On 23 December 2026 a merge
+# commit deleted all 3,325 files and reached main unnoticed.
+set -eu
+
+remote=$1
+count() { git ls-tree -r --name-only "$1" -- graphify-out | wc -l | tr -d ' '; }
+
+while read -r local_ref local_sha _remote_ref _remote_sha; do
+  # An all-zero hash deletes the remote branch: nothing to check.
+  case $local_sha in *[!0]*) ;; *) continue ;; esac
+  # Compare with where the branch left main, so a branch cut while main has no
+  # graphify-out can still be pushed.
+  base=$(git merge-base "$local_sha" "refs/remotes/$remote/main" 2>/dev/null) || continue
+  before=$(count "$base")
+  after=$(count "$local_sha")
+  if [ $((after * 2)) -lt "$before" ]; then
+    echo "pre-push: $local_ref has $after files in graphify-out, main had $before." >&2
+    echo "Restore the folder from main (agents/lead-dev/README.md), then push again." >&2
+    exit 1
+  fi
+done

@@ -396,6 +396,32 @@ These patterns show up again and again — default to them when unsure:
   native pages. Reference docs navigates inside the app in Builder mode (the
   native link reloads the page). Native stays the default; **Customise
   schemas in Builder** opens the page.
+- **Passwords: the Builder page arranges the manager's parts and never sees
+  what they hold (23 December 2026).** In Builder Thingtime `/passwords` draws
+  one page (`thingtime-passwords`). Every region of the password manager was
+  already a set of editable layouts, and people may have saved their own. So
+  the new page places those regions as slots. Copying them into the page would
+  have ignored those saved layouts. The notices, the columns and the open
+  entry's card are blocks. The page's scope (`shell.passwords`) holds layout
+  state only: `unconfigured`, `error`, `view` and which parts have content. A
+  Component on a page can read the whole scope, so no entry, draft, username,
+  vault name or id, search text or import preview may go in it. The page is
+  not remembered for the Builder canvas either, because the error text can
+  come from the server. A test builds the scope from a state full of marked
+  values and fails if one appears. The page has no commands of its own.
+- **Docs: only the docs home is a Builder page, and all of it is blocks
+  (23 December 2026).** In Builder Thingtime `/docs` draws one page
+  (`thingtime-docs`): the header, six topic cards, the Reference map's seven
+  rows and "On this page". The docs navigation, the docs search and every other
+  docs page stay native, because they come from the code's registries and
+  should not differ between people. Each card and row is its own set of blocks,
+  not one repeated template, because each is authored text that a person may
+  want to change alone. The page reads only five public counts (`shell.docs`),
+  which the route passes in so the shell does not load the registries. The
+  native page keeps the same text for the desktop app and for the moment before
+  the Builder module arrives, and a test fails if the two differ. "On this
+  page" links go through the router so that Back works. The cost is that such a
+  link clears an active docs search, which the native link keeps.
 - **Components: the library's frame is a Builder page; the query box and the
   cards stay native.** In Builder Thingtime `/components` draws one page
   (`thingtime-components`): the header, the 💎 Schemas button, the search

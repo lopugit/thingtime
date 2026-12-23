@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { adoptsRefresh, COMPONENT_CONFLICT_MESSAGE, componentWrites, hasPendingEdits, loadWebpageClient, mergeSavedWebpage, pageNeedsSave, resolveWebpageClient, saveComponentRender, withComponentFence, type ResolvedWebpage } from './useWebpage';
+import { adoptsRefresh, COMPONENT_CONFLICT_MESSAGE, componentWrites, hasPendingEdits, loadWebpageClient, mergeSavedWebpage, pageNeedsSave, requireAppPageRuntime, resolveWebpageClient, saveComponentEdit, withComponentFence, type ResolvedWebpage } from './useWebpage';
 import { readFileSync } from 'node:fs';
 import { APP_LAYOUT_PAGE_KEY } from '~/schemas/thingtimeApp/appLayout';
 import { MAX_WEBPAGE_ROUTE_CHARS } from '~/schemas/registry';
 import { THINGTIME_CAPABILITY_MANIFEST_PATH } from '~/api/utils/capabilities/capabilityContract';
 import { capabilitySatisfies } from '~/api/utils/capabilities/capabilityContract';
+import { APP_PAGE_RUNTIME_REQUIREMENTS } from '~/schemas/authoredControls';
 import { BUILDER_SAVE_REQUIREMENTS } from './webpageBlocks';
 
 test('Builder save negotiates the corrected empty-value write contracts', () => {
@@ -50,6 +51,20 @@ const withFetch = async <T,>(
 };
 
 const okResponse = () => Promise.resolve(Response.json({ ok: true, page: null, source: null, components: [], refs: {} }));
+
+test('saving an app page, map padding or a map tap needs a runtime that knows them', async () => {
+	const map = (props: Record<string, unknown>) => [{ tag: 'div', children: [{ tag: 'tt-mapbox', props }] }];
+	// The mocked origin has api.webpages-resolve 1.13.0.
+	await withFetch(okResponse, async () => {
+		const refused = /api\.webpages-resolve|newer|update/i;
+		await assert.rejects(requireAppPageRuntime('app', []), refused);
+		await assert.rejects(requireAppPageRuntime(null, map({ fitPadding: 0 })), refused);
+		await assert.rejects(requireAppPageRuntime(undefined, [[], [{ componentId: 'c', edit: { render: map({ onMapClick: { op: 'set', key: 'a' } }) } }]]), refused);
+		await requireAppPageRuntime(null, map({ zoom: 4 }));
+	});
+	assert.equal(capabilitySatisfies('1.33.0', APP_PAGE_RUNTIME_REQUIREMENTS['api.webpages-resolve']), false);
+	assert.equal(capabilitySatisfies('1.34.0', APP_PAGE_RUNTIME_REQUIREMENTS['api.webpages-resolve']), true);
+});
 
 test('temporary resolve failures are retryable, not missing pages', async () => {
 	for (const status of [408, 429, 500, 502, 503]) {
@@ -158,17 +173,26 @@ test('a Component-only save still writes a renamed page, a new audience and a re
 	assert.equal(pageNeedsSave(page, { name: 'Home', acl: ['tt:owner'] }), false);
 	assert.equal(pageNeedsSave(page, { name: 'New name' }), true);
 	assert.equal(pageNeedsSave(page, { acl: ['tt:public'] }), true);
+	assert.equal(pageNeedsSave(page, { viewport: null }), false);
+	assert.equal(pageNeedsSave(page, { viewport: 'app' }), true);
+	const appPage = { ...page, crystal: { ...page.crystal, viewport: 'app' as const } };
+	assert.equal(pageNeedsSave(appPage, { name: 'Home' }), false);
+	assert.equal(pageNeedsSave(appPage, { viewport: 'app' }), false);
+	assert.equal(pageNeedsSave(appPage, { viewport: null }), true);
 	assert.equal(pageNeedsSave({ ...page, crystal: { ...page.crystal, pageKey: APP_LAYOUT_PAGE_KEY } }), true);
 });
 
 test('a refused or failed Component write comes back as a result, never a rejection', async () => {
-	const bodies: Record<string, unknown>[] = [];
-	const saved = await saveComponentRender(async (body) => { bodies.push(body); return { ok: true, thing: { updatedAt: 'b' } }; }, 'c1', { tag: 'p' }, 'a');
+	const bodies: unknown[] = [];
+	const saved = await saveComponentEdit(async (body) => { bodies.push(body); return { ok: true, thing: { updatedAt: 'b' } }; }, 'c1', { render: { tag: 'p' } }, 'a');
 	assert.deepEqual(saved, { ok: true, thing: { updatedAt: 'b' } });
-	assert.deepEqual(bodies, [{ id: 'c1', crystal: { render: { tag: 'p' } }, expectedUpdatedAt: 'a' }]);
-	assert.deepEqual(await saveComponentRender(async () => ({ ok: false, error: 'Changed elsewhere' }), 'c1', {}), { ok: false, error: 'Component not saved: Changed elsewhere' });
-	assert.deepEqual(await saveComponentRender(async () => { throw new Error('Failed to fetch'); }, 'c1', {}), { ok: false, error: 'Component not saved: Failed to fetch' });
-	assert.deepEqual(await saveComponentRender(async () => Promise.reject({ error: 'Forbidden' }), 'c1', {}), { ok: false, error: 'Component not saved: Forbidden' });
+	assert.deepEqual(bodies[0], { id: 'c1', crystal: { render: { tag: 'p' } }, expectedUpdatedAt: 'a' });
+	// an arguments edit writes only the arguments
+	await saveComponentEdit(async (body) => { bodies.push(body); return { ok: true }; }, 'c1', { args: [{ name: 'person' }] });
+	assert.deepEqual(bodies[1], { id: 'c1', crystal: { args: [{ name: 'person' }] } });
+	assert.deepEqual(await saveComponentEdit(async () => ({ ok: false, error: 'Changed elsewhere' }), 'c1', {}), { ok: false, error: 'Component not saved: Changed elsewhere' });
+	assert.deepEqual(await saveComponentEdit(async () => { throw new Error('Failed to fetch'); }, 'c1', {}), { ok: false, error: 'Component not saved: Failed to fetch' });
+	assert.deepEqual(await saveComponentEdit(async () => Promise.reject({ error: 'Forbidden' }), 'c1', {}), { ok: false, error: 'Component not saved: Forbidden' });
 });
 
 test('pending Component edits keep a background refresh from adopting a newer save fence', () => {
@@ -186,11 +210,11 @@ test('a Component edit is fenced on the version it started from', async () => {
 	// a Component with no stored version keeps "no fence", it does not pick one up later
 	assert.deepEqual(withComponentFence(withComponentFence({}, 'c2', undefined), 'c2', '2026-12-02T00:00:00.000Z'), { c2: undefined });
 
-	const writes = componentWrites({ c1: { tag: 'p' } }, fences);
-	assert.deepEqual(writes, [{ componentId: 'c1', render: { tag: 'p' }, expectedUpdatedAt: '2026-12-01T00:00:00.000Z' }]);
+	const writes = componentWrites({ c1: { render: { tag: 'p' } } }, fences);
+	assert.deepEqual(writes, [{ componentId: 'c1', edit: { render: { tag: 'p' } }, expectedUpdatedAt: '2026-12-01T00:00:00.000Z' }]);
 	// the write carries the old fence, so the server answers 409 instead of overwriting
 	const sent: any[] = [];
-	const result = await saveComponentRender(async (body) => { sent.push(body); return { ok: false, error: 'This Thing changed since you opened it.' }; }, writes[0].componentId, writes[0].render, writes[0].expectedUpdatedAt);
+	const result = await saveComponentEdit(async (body) => { sent.push(body); return { ok: false, error: 'This Thing changed since you opened it.' }; }, writes[0].componentId, writes[0].edit, writes[0].expectedUpdatedAt);
 	assert.equal(sent[0].expectedUpdatedAt, '2026-12-01T00:00:00.000Z');
 	assert.deepEqual(result, { ok: false, error: 'Component not saved: This Thing changed since you opened it.' });
 });
@@ -199,8 +223,8 @@ test('a conflict on a Component save says what happened and how to get out', asy
 	const expected = { ok: false, error: COMPONENT_CONFLICT_MESSAGE };
 	assert.match(COMPONENT_CONFLICT_MESSAGE, /changed somewhere else/);
 	assert.match(COMPONENT_CONFLICT_MESSAGE, /Discard/);
-	assert.deepEqual(await saveComponentRender(async () => ({ ok: false, status: 409, error: 'Thing changed after the preview' }), 'c1', {}, 'x'), expected);
-	assert.deepEqual(await saveComponentRender(async () => { throw Object.assign(new Error('Thing changed after the preview'), { status: 409 }); }, 'c1', {}, 'x'), expected);
+	assert.deepEqual(await saveComponentEdit(async () => ({ ok: false, status: 409, error: 'Thing changed after the preview' }), 'c1', {}, 'x'), expected);
+	assert.deepEqual(await saveComponentEdit(async () => { throw Object.assign(new Error('Thing changed after the preview'), { status: 409 }); }, 'c1', {}, 'x'), expected);
 });
 
 test('a refresh replaces the draft only when no page or Component edit is pending', () => {
@@ -220,7 +244,7 @@ test('save, refresh and both editors go through the tested helpers', () => {
 	const hook = read('./useWebpage.ts');
 	const save = hook.slice(hook.indexOf('const save = React.useCallback'), hook.indexOf('const resetToDefault'));
 	assert.match(save, /componentWrites\(componentEditsRef\.current, componentFencesRef\.current\)/);
-	assert.match(save, /saveComponentRender\([^;]*expectedUpdatedAt\)/);
+	assert.match(save, /saveComponentEdit\([^;]*expectedUpdatedAt\)/);
 	assert.match(save, /if \(!resp\.ok\) return resp;/);
 	assert.match(save, /componentEdits\.length && !dirtyRef\.current && resolved\?\.source === 'user' && page && !pageNeedsSave\(page, options\)/);
 	assert.doesNotMatch(save, /stored\?\.updatedAt\);/);

@@ -1,6 +1,6 @@
 # Run grants, per-item sharing and roles
 
-Status: proposed, 2026-12-23. M1 is built on `claude/run-grants-m1` and waiting for review; nothing later is built. Evidence: [app sharing](../NOTES/app-sharing-2026-12-22.md)
+Status: proposed, 2026-12-23. M1 is merged. M2 is built on `claude/run-grants-m2-reads` and waiting for review. M5 is built on `claude/app-data-folder-m5`, on top of M2, and waiting for review; M3, M4 and M6 are not built. Evidence: [app sharing](../NOTES/app-sharing-2026-12-22.md)
 and [shared page viewer reads](../NOTES/shared-page-viewer-reads-2026-12-18.md). Checklist: [58](../TODO/claude-todo/58-run-grants-and-item-sharing.md).
 Line numbers were read at `521700ea6e`; check them again before building. Paths are under `remix/app/`, and these short names are used:
 `registry` = `schemas/registry.ts`, `relAcl` = `api/utils/things/relationalAcl.ts`, `things` = `api/utils/things/things.ts`,
@@ -55,7 +55,7 @@ Changing members changes only member rows. The viewer's groups are resolved live
 
 - **Caps:** none on members or groups. The number 100 in `groups.ts:32` is a processing batch. The limits of 100 in `audienceSources` (`:294`, `:300`) only shorten suggestion lists. Nothing to remove.
 - **Indexes:** none needed (`groups.ts:19`).
-- **Missing: groups inside a role.** Members can only be users (`groups.ts:51`). M1 and M2 cover this by ticking several groups. M4 adds a member row whose target is another group of the same owner, expanded on read with a visited set so cycles end.
+- **Done 23 December 2026: groups inside a role.** Before this, members could only be users, and M1 and M2 covered it by ticking several groups. M4 adds a member row whose target is another group of the same owner, expanded on read with a visited set so cycles end.
 - **Missing: wording.** The picker says "Groups". It should say "Groups and roles", with an optional `crystal.description` on the group.
 - **Rejected:** password vault grants have fixed Manager/Edit/View levels (`api/utils/passwords/vaults.ts`). Subspace `ROLE_RANK` is a fixed ranking (`api/utils/subspaces/subspaceCore.ts:547`). Neither is owner-defined, and both rank permissions.
 
@@ -199,7 +199,7 @@ New capability row `actions.run.shared` ("Run Actions other people shared with y
 
 ### M4. Child Actions, loops, delete and groups inside roles
 
-A child must belong to the same owner, be a literal id, be included in the hash, and stay inside the parent's scope. `each` follows the same rule. `things.delete` needs its own tick and rule. Nested groups as in section B.
+A child must belong to the same owner, be a literal id, be included in the hash, and stay inside the parent's scope. `each` follows the same rule. `things.delete` needs its own tick and rule. Nested groups as in section B (done 23 December 2026).
 **Tests:** a child with a wider scope gains nothing; an edited child stops the parent; group cycles end; removing an inner member revokes access.
 **Stop if:** a child's authority cannot be reduced to an intersection of both scopes.
 
@@ -208,6 +208,16 @@ A child must belong to the same owner, be a literal id, be included in the hash,
 The folder, consent and confinement in section E. New exact permission row only if a token may use it; the default is account sessions only.
 **Tests:** two simultaneous first runs make one folder; a page-supplied folder id is ignored; the author, `tt:inherit` and a moderator cannot read it; quota is charged to the visitor; export, delete, revoke, fork and app deletion behave as listed; the page state is identical on success and failure.
 **Stop if:** any authored template can observe the outcome.
+
+### M5b. Output confinement for pages run from another author
+
+M5 keeps the author from *reading* the folder. It does not keep the author's page from *sending* what the visitor types on it, or a row it draws: a template can build an image address from those values. M5 says so in the agreement and in `docs/relational-access.md`. This milestone closes it, together with the rule that a row an app wrote is active only inside that app. Two options:
+
+- **Restrict remote loads.** A page that another person authored loads images, media, styles and frames only from Thingtime and from addresses that are literal in the saved page. Simple to check and explain. It breaks pages that build an address from ordinary public data.
+- **Taint addresses.** Values from page state, inputs and marked rows carry a label through templates, `ttExpr` and `ttLet`. A labelled value may not end up in `src`, `srcset`, `poster`, `data`, a CSS `url()` or a link that loads without a click. Text and clickable links stay. Precise, but every expression has to keep the label.
+
+**Tests:** an attack suite with one case per loading attribute, for typed values, for own rows and for rows of another app; ordinary pages by the same author draw as before.
+**Stop if:** one case makes a request with a visitor's value.
 
 ### M6. Show the visitor's data inside the app
 
@@ -234,6 +244,10 @@ Each has a default that will be built if there is no answer.
    Recommendation: visitor chooses, never the app. **Default: private, with ordinary sharing available to the visitor.**
 6. **Is a write-only first version of private app data useful for Routes?** People could save places but would open them in Things, not inside Routes, until M6. *Ship M5 alone:* earlier, but awkward. *Wait for M6:* one complete release, later.
    Recommendation: build M5, keep it off for Routes until M6. **Default: that.**
+7. **How strict should pages by other people be about sending what you type?** Today the agreement warns you that the author's page could send it to them. *Restrict remote loads:* such a page shows only Thingtime's own and fixed images; easy to trust, but some pages lose pictures. *Taint addresses:* pages keep their pictures and only addresses built from your values are blocked; more work, and slower to finish. *Warning only:* nothing breaks.
+   Recommendation: taint addresses, with restricted loads as a switch for the visitor. **Default: the warning until M5b ships.**
+8. **May people see and leave the groups that hold them?** A member cannot see or leave a group that another account added them to. Letting them leave means showing people which private lists hold them. *No:* your lists stay private. *Yes:* people control which lists they are in.
+   No recommendation. **Default: no change until you decide.**
 
 ## Index lines
 

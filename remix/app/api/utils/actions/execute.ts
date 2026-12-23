@@ -3,7 +3,7 @@ import { contentExecutionHeld, type ContentExecutionHold } from '../things/conte
 import { validateRunInputs } from './actionInputs';
 import { browserActionMinimumVersion } from '~/schemas/actionRequestPagination';
 import { capabilitySatisfies } from '../capabilities/capabilityContract';
-import type { PreparedBrowserAction } from '~/schemas/browserActions';
+import { usesAppDataFolder, type PreparedBrowserAction } from '~/schemas/browserActions';
 import { runLookup } from './lookup';
 import { revealUserVaultValue } from '../lopu/userVault';
 import { randomUUID } from 'node:crypto';
@@ -44,14 +44,20 @@ import {
 	getThing,
 	isFail,
 	updateThing,
+	type AppWritten,
 	type Fail,
+	type ThingDoc,
 	type Viewer
 } from '../things/things';
+import { appDataMarks, type AppDataMark } from '../things/appDataMembership';
 import { emitSystemNotification } from '../notifications/notifications';
 import { RUN_REVIEW_NEEDED, actionProgramHash } from './runScope';
 import { bindPacks } from './packs/index';
 import type { SharedComposition } from './sharedComposition';
 import { sharedOperationAllowed } from './sharedCompositionCore';
+
+/** The mark that a projected Thing already carries, for the row that a program returns. */
+const markOf = ({ appData, appWritten }: AppDataMark): AppDataMark => ({ ...(appData ? { appData } : {}), ...(appWritten ? { appWritten } : {}) });
 
 // The Action Thing executor — the run-time half of the bounded-execution
 // contract (save-time lives in registry.ts sanitizeActionCrystal).
@@ -101,10 +107,10 @@ export type ActionRunTraceEntry = {
 // Trusted server-side policy only. No HTTP request can supply these hooks.
 export type ActionOperationPolicy = {
   step: (operation: string) => Promise<void>;
-  create: (schemaId: string, values: Record<string, unknown>, step: string) => Promise<{ acl: string[]; shareId?: string; crystal?: Record<string, unknown>; folderId?: string | null }>;
+  create: (schemaId: string, values: Record<string, unknown>, step: string) => Promise<{ acl: string[]; shareId?: string; crystal?: Record<string, unknown>; folderId?: string | null; appWritten?: AppWritten }>;
   access: (id: string, operation: 'read' | 'update' | 'delete') => Promise<void>;
   /** A returned revision becomes the write's precondition. */
-  update: (id: string, values: Record<string, unknown>, current: ActionTarget) => Promise<{ expectedUpdatedAt: string } | void>;
+  update: (id: string, values: Record<string, unknown>, current: ActionTarget) => Promise<{ expectedUpdatedAt: string; appWritten?: AppWritten } | void>;
   /** Returned clauses join the query before sort, skip and limit. `fields` are the crystal fields it filters or sorts by. */
   search: (schema: unknown, scope: unknown, fields: string[]) => Promise<Record<string, unknown>[] | void>;
   /** Cuts a target to what the program may read, before any later step sees it. */
@@ -115,9 +121,26 @@ export type ActionTarget = { id: string; crystal: unknown; folderId?: string | n
 /** One run with the owner's authority, requested by another person
  * (delegatedRun.ts). Data operations belong to the owner; `visitor` is only
  * named: in `$viewer`, in History and on the owner's run record. */
-export type DelegatedRunContext = { actionId: string; program: string; visitor: { id: string; username: string | null } };
+export type DelegatedRunContext = { actionId: string; program: string; visitor: { id: string; username: string | null }; /** A page opened; nobody pressed anything. */ load?: true };
+
+/** The app this run was started from (appDataRun.ts), worked out by the server
+ * from the opened page. No request field can supply a folder. */
+export type AppRunContext = {
+	/** The runner's own data folder for that app, made on first use. */
+	folder: () => Promise<Fail | { ok: true; folderId: string }>;
+	/** Keeps every data step of an Action with `appData` inside that folder. */
+	confine: (folderId: string) => ActionOperationPolicy;
+	/** Somebody else's Action, as the opened page includes it, and the schemas it names. */
+	included?: { action: ThingDoc; references: Map<string, ThingDoc> };
+	/** Lets the caller name the run before it starts. */
+	runId?: string;
+	/** The caller asked for a confined run, so an Action without `appData` is refused. */
+	required?: boolean;
+};
+const APP_PAGE_NEEDED = 'This Action uses your app data folder, so run it from its app’s page while signed in with your full account';
 
 type ActionBudget = {
+	app?: AppRunContext & { folderId?: string };
 	operationPolicy?: ActionOperationPolicy;
 	assertAuthorized?: () => Promise<void>;
 	// who `$viewer` names when it is not the account the data operations use
@@ -161,6 +184,8 @@ export type RunActionResult =
 	| {
 			ok: true;
 			runId: string;
+			/** Set only when this run is missing from the run history. */
+			runSaved?: false;
 			status: 'ok' | 'error';
 			actionId: string;
 			result: unknown;
@@ -220,14 +245,16 @@ const capabilityOf = (capabilities: ActionCapabilityEntry[], capability: string)
 const resolveActionProgram = async (
 	viewer: Viewer,
 	reference: string,
-	options?: { ownedOnly?: boolean; privateRevision?: string; shared?: SharedComposition; parentId?: string }
+	options?: { ownedOnly?: boolean; privateRevision?: string; shared?: SharedComposition; parentId?: string; included?: ThingDoc }
 ): Promise<Fail | ActionProgram> => {
 	if (!viewer) return fail(401, 'Running actions requires signing in');
 	const trimmed = typeof reference === 'string' ? reference.trim() : '';
 	if (!trimmed) return fail(400, 'Which action? Pass its id or actionKey');
 
 	let doc: { id: string; ownerId?: string; crystal: Record<string, unknown>; executionHold?: ContentExecutionHold; executionHeld?: boolean } | null = null;
-	if (options?.shared) {
+	if (options?.included) {
+		doc = { id: options.included.shareId, ownerId: options.included.ownerId, crystal: options.included.crystal || {}, executionHold: (options.included as any).executionHold };
+	} else if (options?.shared) {
 		const included = options.parentId
 			? options.shared.children.get(`${options.parentId}:${trimmed}`)
 			: options.shared.actions.get(trimmed);
@@ -308,6 +335,7 @@ type StepScope = {
 	// index n-1 = the (JSON-safe) result of step n
 	steps: unknown[];
 	viewer: { id: string; username: string | null };
+	appFolderId?: string;
 	expressions: ExpressionContext;
 };
 
@@ -337,6 +365,7 @@ const resolveValue = (value: unknown, scope: StepScope, lambda?: ExpressionLambd
 			return Object.prototype.hasOwnProperty.call(scope.inputs, ref.name) ? scope.inputs[ref.name] : undefined;
 		}
 		if (ref.kind === 'viewer') return scope.viewer[ref.field];
+		if (ref.kind === 'app') return scope.appFolderId ?? runError(APP_PAGE_NEEDED);
 		if (ref.kind === 'item') {
 			if (!lambda) return runError(`${value.slice(0, 40)} is only bound inside an each step or a list lambda`);
 			return ref.path.length ? resolvePath(lambda.item, ref.path) : lambda.item;
@@ -496,10 +525,22 @@ const executeProgram = async (
 	const depth = budget.stack.length - 1;
 	if (depth > budget.depthUsed) budget.depthUsed = depth;
 	try {
+		if (depth && program.crystal.appData === true) runError(APP_PAGE_NEEDED);
+		if (budget.app && !budget.app.folderId && usesAppDataFolder(program.steps)) {
+			const folder = await budget.app.folder();
+			if (isFail(folder)) runError(`Your app data folder is not available: ${folder.error}`);
+			else budget.app.folderId = folder.folderId;
+		}
+		// Schemas come from the opened app when the program is somebody else's.
+		const schemaOf = async (ref: string): Promise<ResolvedSchema & { doc?: ThingDoc }> => {
+			const doc = (budget.shared?.references ?? budget.app?.included?.references)?.get(`${program.id}:schema:${ref}`);
+			return doc ? { id: doc.shareId, name: typeof doc.crystal?.name === 'string' ? doc.crystal.name : ref, doc } : resolveSchemaRef(viewer, ref);
+		};
 		const scope: StepScope = {
 			inputs,
 			steps: [],
 			viewer: budget.actor ?? { id: viewer!.id, username: viewer!.username ?? null },
+			appFolderId: budget.app?.folderId,
 			expressions: {
 				resolve: (value, lambda) => resolveValue(value, scope, lambda),
 				budget: budget.expressionNodes,
@@ -627,7 +668,7 @@ const executeProgram = async (
 					);
 					if (ensured.ok === false) return runError(`Step ${entry.label} ensure failed: ${ensured.error}`);
 					const doc = ensured.doc;
-					return { id: doc.shareId, crystal: doc.crystal, schema: schema.name, schemaId: schema.id };
+					return { id: doc.shareId, crystal: doc.crystal, schema: schema.name, schemaId: schema.id, ...(await appDataMarks(await getThingsCollection(), [doc as any], viewer?.id))(doc as any) };
 				};
 				if (step.each === undefined) {
 					const result = await ensure(prepare(label));
@@ -650,7 +691,7 @@ const executeProgram = async (
 					note = `${results.length} items`;
 				}
 			} else if (step.op === 'things.create') {
-				const schema = await resolveSchemaRef(viewer, String(step.schema));
+				const schema = await schemaOf(String(step.schema));
 				// Save-time coverage proves the program's OWN declaration; this
 				// re-check is what binds a child frame to the inherited envelope.
 				const createScope = capabilityOf(effective, 'things.create');
@@ -681,12 +722,14 @@ const executeProgram = async (
 						// can clobber them (SchemaThingForm posture)
 						crystal: { ...(values as Record<string, unknown>), ...policyCreate?.crystal, schema: schema.name, schemaId: schema.id }
 					},
-					viewer
+					viewer,
+					null,
+					{ ...(schema.doc ? { includedSchema: schema.doc } : {}), appWritten: policyCreate?.appWritten }
 				);
 				if (isFail(created)) runError(`Step ${label} create failed: ${created.error}`);
 				const doc = (created as { ok: true; doc: { shareId: string; crystal?: unknown; createdAt?: Date } }).doc;
 				target = doc.shareId;
-				scope.steps[index] = { id: doc.shareId, crystal: doc.crystal || values, schema: schema.name, schemaId: schema.id };
+				scope.steps[index] = { id: doc.shareId, crystal: doc.crystal || values, schema: schema.name, schemaId: schema.id, ...(policyCreate?.appWritten ? { appData: true, appWritten: { rootId: policyCreate.appWritten.rootId } } : {}) };
 			} else if (step.op === 'things.get') {
 				const id = resolveValue(step.id, scope);
 				if (typeof id !== 'string' || !id.trim()) runError(`Step ${label} id resolved to a non-string`);
@@ -694,10 +737,10 @@ const executeProgram = async (
 				if (step.ownedFolderId !== undefined && budget.shared) runError(`Step ${label} owned-folder reads require the owning session`);
 				const included = budget.shared?.data.get(String(id));
 				const got = included
-					? { ok: true as const, thing: { id: included.shareId, thingtime: included.thingtime, crystal: included.crystal } }
+					? { ok: true as const, thing: { id: included.shareId, thingtime: included.thingtime, crystal: included.crystal, ...(await appDataMarks(await getThingsCollection(), [included], null))(included) } }
 					: await getThing(viewer, String(id));
 				if (got.ok === false) runError(`Step ${label} get failed: ${got.error}`);
-				const thing = (got as { ok: true; thing: { id: string; thingtime: string[]; crystal: unknown; author?: { id?: string } | null; folderId?: string | null } }).thing;
+				const thing = (got as { ok: true; thing: AppDataMark & { id: string; thingtime: string[]; crystal: unknown; author?: { id?: string } | null; folderId?: string | null } }).thing;
 				const crystal = budget.operationPolicy?.project ? budget.operationPolicy.project(thing) : thing.crystal;
 				if (!isDataThing(thing.thingtime)) {
 					runError(`Step ${label} read "${thing.id}" is not a data thing — actions read and write Data Things only`);
@@ -713,7 +756,7 @@ const executeProgram = async (
 					}
 				}
 				target = thing.id;
-				scope.steps[index] = { id: thing.id, thingtime: thing.thingtime, crystal, ...(step.ownedFolderId !== undefined ? { ownedFolderVerified: true } : {}) };
+				scope.steps[index] = { id: thing.id, thingtime: thing.thingtime, crystal, ...markOf(thing), ...(step.ownedFolderId !== undefined ? { ownedFolderVerified: true } : {}) };
 			} else if (step.op === 'things.search') {
 				const policyClauses = await budget.operationPolicy?.search(step.schema, step.scope, [
 					...Object.keys((step.where as Record<string, unknown>) || {}),
@@ -744,10 +787,7 @@ const executeProgram = async (
 				if (typeof step.schema === 'string') {
 					// Resolve the schema through this program's freshly authorized
 					// stored edge, without changing the search's account/ACL scope.
-					const included = budget.shared?.references.get(`${program.id}:schema:${step.schema}`);
-					const schema = included
-						? { id: included.shareId, name: typeof included.crystal?.name === 'string' ? included.crystal.name : step.schema }
-						: await resolveSchemaRef(viewer, step.schema);
+					const schema = await schemaOf(step.schema);
 					clauses.push({ $or: [{ 'crystal.schemaId': schema.id }, { 'crystal.schema': schema.name }] });
 				}
 				// A scoped things.read capability constrains the QUERY too — a bare
@@ -800,11 +840,11 @@ const executeProgram = async (
 				}
 				if (budget.operationPolicy && !policyClauses) for (const doc of docs) await budget.operationPolicy.access(String(doc.shareId), 'read');
 				note = `${docs.length} match${docs.length === 1 ? '' : 'es'}${scopeKind === 'own' ? '' : ` (${scopeKind})`}`;
-				const project = budget.operationPolicy?.project;
+				const project = budget.operationPolicy?.project, appMark = await appDataMarks(things, docs as any, viewer?.id);
 				// A projecting policy lends approved fields only: like things.get, no owner id or dates.
 				scope.steps[index] = docs.map((doc: any) => project
-					? { id: doc.shareId, crystal: project({ id: doc.shareId, crystal: doc.crystal, folderId: doc.folderId }) }
-					: { id: doc.shareId, crystal: doc.crystal || {}, createdAt: doc.createdAt, ownerId: doc.ownerId });
+					? { id: doc.shareId, crystal: project({ id: doc.shareId, crystal: doc.crystal, folderId: doc.folderId }), ...appMark(doc) }
+					: { id: doc.shareId, crystal: doc.crystal || {}, createdAt: doc.createdAt, ownerId: doc.ownerId, ...appMark(doc) });
 			} else if (step.op === 'things.update') {
 				const id = resolveValue(step.id, scope);
 				if (typeof id !== 'string' || !id.trim()) runError(`Step ${label} id resolved to a non-string`);
@@ -844,9 +884,9 @@ const executeProgram = async (
 				else delete patch.schemaId;
 				const updated = await updateThing(viewer, String(id), { crystal: patch }, precondition || {});
 				if (isFail(updated)) runError(`Step ${label} update failed: ${updated.error}`);
-				const thing = (updated as { ok: true; thing: { id: string; crystal: unknown; folderId?: string | null } }).thing;
+				const thing = (updated as { ok: true; thing: AppDataMark & { id: string; crystal: unknown; folderId?: string | null } }).thing;
 				target = thing.id;
-				scope.steps[index] = { id: thing.id, crystal: budget.operationPolicy?.project ? budget.operationPolicy.project(thing, values as Record<string, unknown>) : thing.crystal };
+				scope.steps[index] = { id: thing.id, crystal: budget.operationPolicy?.project ? budget.operationPolicy.project(thing, values as Record<string, unknown>) : thing.crystal, ...markOf(thing) };
 			} else if (step.op === 'things.delete') {
 				const id = resolveValue(step.id, scope);
 				if (typeof id !== 'string' || !id.trim()) runError(`Step ${label} id resolved to a non-string`);
@@ -922,22 +962,29 @@ const capBytes = (value: unknown, maxBytes: number): unknown => {
 	return jsonBytes(value) <= maxBytes ? value ?? null : { truncated: true, bytes: jsonBytes(value) };
 };
 
-const writeRunRecord = async (
+export const writeRunRecord = async (
 	viewer: Viewer,
 	actionId: string,
 	crystal: Record<string, unknown>,
 	runId: string
-): Promise<string> => {
-	const things = await getThingsCollection();
+): Promise<boolean> => {
+	// The runner's inputs and result can be in the error text, so only its kind is logged.
+	const lost = (error: any) => {
+		console.error('[actions] a run record could not be saved', { actionId, runId, reason: String(error?.name || 'Error'), code: error?.code ?? null });
+		return false;
+	};
+	let things: Awaited<ReturnType<typeof getThingsCollection>>;
+	try { things = await getThingsCollection(); }
+	catch (error) { return lost(error); }
 	// Direct insert (newThingDoc posture): action-run is PROTECTED, so
 	// createThing refuses it by design. storageClass control = operational
 	// telemetry (CI-event precedent), hard-capped by the byte limits above.
-	await things
+	const saved = await things
 		.insertOne({
 			...newThingDoc('action-run', { ownerId: viewer!.id, targetId: actionId, crystal, shareId: runId }),
 			storageClass: 'control'
 		} as any)
-		.catch(() => null); // a failed audit write must not mask the run result
+		.then(() => true, lost); // a failed audit write must not mask the run result
 
 	// The record lands at the END of the run, so the action it names can have
 	// been deleted at any point WHILE the program was executing (a run gets up
@@ -966,7 +1013,7 @@ const writeRunRecord = async (
 		const parent = await things.findOne({ shareId: actionId } as any, { projection: { _id: 1 } });
 		if (!parent) {
 			await things.deleteOne({ shareId: runId, thingtime: 'action-run' } as any);
-			return runId;
+			return false;
 		}
 	} catch {
 		// best-effort like the insert — never mask the run result
@@ -1002,7 +1049,7 @@ const writeRunRecord = async (
 	} catch {
 		// leave the surplus for the next run to prune
 	}
-	return runId;
+	return saved;
 };
 
 // ── entry point ─────────────────────────────────────────────────────────────
@@ -1029,11 +1076,13 @@ export const inspectActionProgram = async (viewer: Viewer, reference: string): P
 	};
 };
 
+export const newActionRunId = (key: string = randomUUID()): string => `${ACTION_RESERVED_ID_PREFIX}run-${key}`;
+
 const executeActionRun = async (
 	viewer: Viewer,
 	request: { action?: unknown; inputs?: unknown; source?: unknown; execution?: unknown; executionVersion?: unknown },
 	shared?: SharedComposition,
-	context?: { firstPartyActorId?: string; activation?: { actionRevision: string; dayInput?: string }; browserOnly?: boolean; assertAuthorized?: () => Promise<void>; operationPolicy?: ActionOperationPolicy; delegated?: DelegatedRunContext }
+	context?: { firstPartyActorId?: string; activation?: { actionRevision: string; dayInput?: string }; browserOnly?: boolean; assertAuthorized?: () => Promise<void>; operationPolicy?: ActionOperationPolicy; delegated?: DelegatedRunContext; app?: AppRunContext }
 ): Promise<RunActionResult> => {
 	// Shared programs receive neither the author's nor the visitor's private
 	// account authority. Only stored composition reads are added below.
@@ -1048,8 +1097,13 @@ const executeActionRun = async (
 		return fail(403, 'Page activation requires the current owning account and saved opt-in');
 	const delegated = context?.delegated;
 	const ownedOnly = request.source === 'component' || activation || !!delegated;
-	const program = await resolveActionProgram(viewer, typeof request.action === 'string' ? request.action : '', { ownedOnly, privateRevision: activation ? context?.activation?.actionRevision : undefined, shared });
+	const app = shared ? undefined : context?.app;
+	const program = await resolveActionProgram(viewer, typeof request.action === 'string' ? request.action : '', { ownedOnly, privateRevision: activation ? context?.activation?.actionRevision : undefined, shared, included: app?.included?.action });
 	if (isFail(program)) return program;
+	// `appData` is a promise about where data goes, so it never runs without its folder.
+	const confined = program.crystal.appData === true;
+	if (confined && (!app || activation || delegated)) return fail(409, APP_PAGE_NEEDED);
+	if (!confined && app?.required) return fail(409, 'This Action does not keep its data in an app data folder');
 	// Run exactly the program the owner approved, even if it changed a moment ago.
 	if (delegated && (program.id !== delegated.actionId || actionProgramHash(program.crystal) !== delegated.program))
 		return fail(409, RUN_REVIEW_NEEDED);
@@ -1082,11 +1136,25 @@ const executeActionRun = async (
 		if (request.execution !== 'browser') return fail(409, 'This Action runs in the browser. Use a client supporting api.actions-run 1.7.0');
 		if (browserActionMinimumVersion(program.crystal) !== '1.7.0' && !capabilitySatisfies(typeof request.executionVersion === 'string' ? request.executionVersion : undefined, browserActionMinimumVersion(program.crystal)))
 			return fail(409, `This Action needs a client supporting api.actions-run ${browserActionMinimumVersion(program.crystal)} for its configured limits`);
+		// The client never chooses the folder: it is worked out here from the opened page.
+		let appFolderId: string | undefined;
+		if (usesAppDataFolder(program.steps)) {
+			if (!app) return fail(409, APP_PAGE_NEEDED);
+			const folder = await app.folder();
+			if (isFail(folder)) return folder;
+			appFolderId = folder.folderId;
+		}
 		// This is preparation, not execution. Do not record a successful run.
-		return { ok: true, status: 'prepared', execution: 'browser', actionId: program.id, viewer: { id: viewer.id, username: viewer.username }, program: program.crystal, inputs: validated.inputs, featureLimits: featureLimitsToWire(tier) };
+		return { ok: true, status: 'prepared', execution: 'browser', actionId: program.id, viewer: { id: viewer.id, username: viewer.username }, program: program.crystal, inputs: validated.inputs, featureLimits: featureLimitsToWire(tier), ...(appFolderId ? { app: { dataFolderId: appFolderId } } : {}) };
 	}
 
-	const runId = shared ? `shared-run-${randomUUID()}` : `${ACTION_RESERVED_ID_PREFIX}run-${randomUUID()}`;
+	let appFolderId: string | undefined;
+	if (confined && app) {
+		const folder = await app.folder();
+		if (isFail(folder)) return folder;
+		appFolderId = folder.folderId;
+	}
+	const runId = shared ? `shared-run-${randomUUID()}` : app?.runId ?? newActionRunId();
 	let admission: Awaited<ReturnType<typeof actionTimelineRecorder.begin>> | null = null;
 	if (!shared) {
 		try { admission = await actionTimelineRecorder.begin(viewer.id, program.id, runId, program.name); }
@@ -1098,7 +1166,8 @@ const executeActionRun = async (
 	const startedAt = new Date();
 	const budget: ActionBudget = {
 		assertAuthorized: context?.assertAuthorized,
-		operationPolicy: context?.operationPolicy,
+		operationPolicy: appFolderId ? app!.confine(appFolderId) : context?.operationPolicy,
+		app: app && { ...app, folderId: appFolderId },
 		actor: delegated?.visitor,
 		// Unlimited time still ends with the host's own request limit.
 		deadline: Date.now() + (tighterLimit(limits.timeoutMs, HOST_RUN_MS) as number),
@@ -1143,9 +1212,9 @@ const executeActionRun = async (
 
 	// The bounded debug cache is supplementary. Canonical Timeline outcomes
 	// survive pruning/deleting this cache and omit its sensitive runtime data.
-	if (!shared) await writeRunRecord(viewer, program.id, {
+	const recorded = shared || await writeRunRecord(viewer, program.id, {
 		status,
-		...(delegated ? { mode: 'delegated', runBy: delegated.visitor } : {}),
+		...(delegated ? { mode: 'delegated', runBy: delegated.visitor } : appFolderId ? { mode: 'app-data', folderId: appFolderId } : {}),
 		startedAt: startedAt.toISOString(),
 		durationMs,
 		opsUsed: budget.opsUsed,
@@ -1155,7 +1224,7 @@ const executeActionRun = async (
 		inputs: capBytes(validated.inputs, RUN_RECORD_INPUT_BYTES),
 		result: budget.usedLookup ? { omitted: 'External lookup results are transient' } : capBytes(result, RUN_RECORD_RESULT_BYTES),
 		trace: budget.trace
-	}, runId).catch(() => runId);
+	}, runId);
 
 	// Save every ordinary run, including successful component refreshes.
 	// Quiet delivery never means missing history. Await the non-throwing writer
@@ -1166,12 +1235,14 @@ const executeActionRun = async (
 			typeof program.crystal.actionKey === 'string' && program.crystal.actionKey.trim() ? program.crystal.actionKey.trim() : program.id;
 		const opsLabel = `${budget.opsUsed} op${budget.opsUsed === 1 ? '' : 's'}`;
 		await emitSystemNotification({
-			historyOnly: ownedOnly && status === 'ok',
+			// A page opening must not ring the owner's bell each time, even when it fails.
+			// Somebody else's page can show an unread count, so its app-data runs never change one.
+			historyOnly: (ownedOnly && status === 'ok') || !!delegated?.load || !!app?.included,
 			recipientId: viewer.id,
 			type: 'action-run',
 			title: status === 'ok' ? `Action “${program.name}” finished ✅` : `Action “${program.name}” failed 🌧️`,
 			preview: status === 'ok' ? `${durationMs} ms · ${opsLabel}` : errorMessage || 'The run stopped with an error.',
-			href: `/actions/${encodeURIComponent(actionKey)}`,
+			href: app?.included && appFolderId ? `/things?folder=${encodeURIComponent(appFolderId)}` : `/actions/${encodeURIComponent(actionKey)}`,
 			targetId: runId,
 			outcome: status
 		}).catch(() => {});
@@ -1180,6 +1251,7 @@ const executeActionRun = async (
 	return {
 		ok: true,
 		runId,
+		...(recorded ? {} : { runSaved: false as const }),
 		...(history ? { history } : {}),
 		status,
 		actionId: program.id,
@@ -1209,7 +1281,9 @@ export type ActionRunSummary = {
 	opsUsed: number | null;
 	error: string | null;
 	// set when another person ran it with the owner's authority
-	mode?: 'delegated';
+	mode?: 'delegated' | 'app-data';
+	// set when the run kept its data in the runner's own app data folder
+	folderId?: string;
 	runBy?: { id: string; username: string | null };
 	trace: ActionRunTraceEntry[];
 	result: unknown;
@@ -1223,12 +1297,13 @@ export type ActionRunSummary = {
 // the shared child index).
 export const listActionRuns = async (
 	viewer: Viewer,
-	query: { action?: string | null; limit?: number }
+	query: { action?: string | null; run?: string | null; limit?: number }
 ): Promise<Fail | { ok: true; runs: ActionRunSummary[] }> => {
 	if (!viewer) return fail(401, 'Sign in to see your action runs');
 	const limit = Math.max(1, Math.min(Number(query.limit) || 20, MAX_ACTION_RUN_HISTORY));
 	const filter: Record<string, unknown> = { ownerId: viewer.id, thingtime: 'action-run' };
 	if (typeof query.action === 'string' && query.action.trim()) filter.targetId = query.action.trim();
+	if (typeof query.run === 'string' && query.run.trim()) filter.shareId = query.run.trim();
 	const things = await getThingsCollection();
 	const docs = await things
 		.find(filter as any)
@@ -1248,6 +1323,7 @@ export const listActionRuns = async (
 				opsUsed: typeof crystal.opsUsed === 'number' ? crystal.opsUsed : null,
 				error: typeof crystal.error === 'string' ? crystal.error : null,
 				...(crystal.mode === 'delegated' ? { mode: 'delegated' as const, runBy: crystal.runBy as ActionRunSummary['runBy'] } : {}),
+				...(crystal.mode === 'app-data' ? { mode: 'app-data' as const, ...(typeof crystal.folderId === 'string' ? { folderId: crystal.folderId } : {}) } : {}),
 				trace: Array.isArray(crystal.trace) ? (crystal.trace as ActionRunTraceEntry[]) : [],
 				result: crystal.result ?? null,
 				inputs: crystal.inputs ?? null,

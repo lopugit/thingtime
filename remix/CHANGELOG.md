@@ -26,6 +26,109 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   complete plan, with `budgetReached` when the search ended early. Requests
   without the new fields get the same plan as before. See `docs/maps.md`.
   **Claude (AI)**
+- 2026-12-24: **Shared pages find every Action and file reference.** Saving,
+  copying and backing up a shared Component or page now read references from
+  every position a control can be written in. Only the owner adds a control
+  whose Action is chosen by a value, or changes that value. APIs: `api.things` 1.84.1,
+  `api.things-update` 1.44.1, `api.things-fork` 1.9.1. **Claude (AI)**
+- 2026-12-23: **Put a group inside another group.** In the custom audience
+  picker, **Groups inside a group** lets you tick other groups and roles of
+  yours as members. Everyone in them then gets what the outer group is given,
+  including runs, and loses it as soon as the link is broken. Shared password
+  vaults still count direct members only. APIs: `api.groups` 1.4.0
+  (`memberGroupIds`, `addMemberGroupIds`, `removeMemberGroupIds`,
+  `memberGroups`), `api.groups-audience-sources` 1.2.0. Release note: older
+  code on the same database (an old preview, or a rollback) does not know
+  nested groups. There a `memberIds` replacement also deletes the nested links
+  and `memberCount` counts them as people. Access fails closed. **Claude (AI)**
+- 2026-12-24: **A Component redraws only for the page state it reads.** A
+  select, collection, dialog or effect inside a saved Component no longer
+  redraws when an unrelated page-state key changes, and neither does a control
+  that uses `$ui` `op: "query"`. Components whose keys did not change no longer
+  build or serialise their data either. `tt-change` and `tt-mapbox` still
+  redraw on every change. `test:builder-rerenders:browser` checks a page with
+  one Component of each kind. **Claude (AI)**
+- 2026-12-23: **An app can save in each person's own private folder.** A server
+  Action with `appData: true` works only in one private folder of the person
+  who runs it. The first press asks once per app, storage is theirs, and the
+  author cannot read it. Another person's page is told nothing about the
+  outcome; Thingtime's own message links to the folder. Actions you own can use
+  `$app.dataFolderId`, so a copied app starts with an empty folder. Exporting
+  that folder leaves out app definitions the person cannot read, and says so.
+  Things in the folder are shown as plain values, and a program cannot save a
+  template there or write to anything the person has shared. What an app wrote
+  keeps a server-side mark after it is moved, copied, exported or recovered: it
+  stays plain and never counts as a setting or a membership until the owner
+  trusts it (`api.things-bulk` 1.13.0, `op: 'trust'`). The question also says who
+  made the app, and that what a person enters is shown by it and could be sent
+  to its author. See
+  [relational access](../docs/relational-access.md#private-app-data-folder). — Claude (AI)
+- 2026-12-23: **Devices and device pages can stay live without polling Vercel.**
+  A Cloudflare Worker (`cloudflare/live`) holds one idle socket per connected
+  Mac and open device page and sends cues only. The Mac runs remote commands
+  when told to, and reports each minute only while a device page is open. Off
+  until the Worker is deployed and `mac.live` is turned on. The scheduler
+  Worker's entry file, which could not start, is fixed too. — *Claude (AI)*
+- 2026-12-23: **You can redesign how password entries and Thing data look, in
+  the Builder.** Settings → Appearance has two new links, **Customise password
+  entries in Builder** and **Customise Thing data in Builder**. Each opens your
+  own copy of those rows as ordinary blocks; one condition can draw a type, a
+  schema or a single field its own way. Nothing changes until you save a copy,
+  and the default copy looks and works the same as the built-in rows. Your
+  layout never receives a saved value: the app draws values itself, so masking,
+  copying, checks and saving are unchanged. Builder template schema 1.16.0.
+- 2026-12-23: **A Builder page can fill the screen like an app.** Tick **Fill the
+  screen (app page)** in the page's Builder settings, or save the Webpage with
+  `viewport: "app"`. The page then gets exactly the area under the top bar, with
+  no footer and no page scrolling, and its own blocks scroll. It is off by
+  default and existing pages are unchanged. `tt-mapbox` also gains `fitPadding`
+  (space kept clear around fitted points, such as under a sheet) and
+  `onMapClick` (`$ui` steps for a tap on the map itself). Guide:
+  `/docs/builder/app-pages`. APIs: `api.things` 1.83.0, `api.things-update`
+  1.43.0, `api.webpages-resolve` 1.34.0; template schema 1.15.0. **Claude (AI)**
+- 2026-12-24: **A list keeps its rows while a sort or filter reloads.** A
+  `tt-collection` whose own `source` lists an input in `retainOnInputChange`
+  dropped that field, so its rows disappeared until the new request finished.
+  It now keeps them, as block and Component sources already do. An input that
+  is not listed, an ID input or a different viewer still clears them. The
+  Builder guide also says plainly that a `ttArg` `fallback` is a path, and that
+  `ttExpr` `coalesce` gives default words. **Claude (AI)**
+- 2026-12-23: **Sharing says what is really shared, and Stop stays stopped.**
+  In a folder, **Choose what is included** names the shared page that already
+  hands a part out, ticks Read by real access, shows public, link and circle
+  audiences and exclusions, and says how many parts were saved when a later one
+  fails. Stopping page loads holds when the page changes app, and the choice is
+  kept per account. Kept answers of runs are small, limited to 50 per Action
+  and dropped when access is removed. A press whose result is unknown is never
+  sent as a new one unless you ask. **Claude (AI)**
+- 2026-12-23: **Your own edits can leave other people's access on.** A new tick
+  under **Who can run this**, off by default, keeps it when the new program
+  still fits what you approved. Any other edit pauses runs as before. API:
+  `api.actions-run-scope` 1.1.0 (`keep`). **Claude (AI)**
+- 2026-12-23: **Pressing again after a lost answer cannot run it twice.** A
+  press on someone else's page carries an id, and the server runs each id once.
+  API: `api.actions-run` 1.50.0 (`requestId`). **Claude (AI)**
+- 2026-12-23: **Choose what is included when you share.** The share dialog of a
+  page, Component, Action or folder you own has a new **Choose what is
+  included** section. Tick people, groups and roles, then tick Read, Comment,
+  Edit and Run for each part. Parts the page already shows are ticked and
+  locked. Everything is saved together or not at all. Groups can say what they
+  are for. APIs: `api.things-share-items` 1.0.0, `api.groups` 1.3.0
+  (`description`). See `docs/relational-access.md`. **Claude (AI)**
+- 2026-12-23: **A shared page can load rows its owner approved.** On an Action
+  that only reads, the owner can tick **May load when the page opens**. A
+  visitor who may run it is asked once per app and told that the owner will see
+  that they opened it; **Stop** takes it back. Only the ticked fields are
+  returned. Without both, pages load exactly as before and nobody is named.
+  Controls that run for the owner now say so before the first press. APIs:
+  `api.things-app-consent` 1.0.0, `api.actions-run` 1.50.0 (`load`),
+  `api.actions-run-scope` 1.1.0 (`load`), `api.webpages-resolve` 1.33.0
+  (`delegation`). See `docs/relational-access.md`. **Claude (AI)**
+- 2026-12-23: **Maps can colour their route and put a marker on top.**
+  `tt-mapbox` takes `routeColor`, `routeSegments` (several lines, each with its
+  own colour, width, opacity and dashes) and `markerOrderPath` (a higher number
+  draws on top). Maps without them look the same as before. See
+  `docs/maps.md`. — Claude (AI)
 - 2026-12-23: **Every device has Connection settings, and a paired Mac no longer
   looks disconnected.** The collapsed section on each device page shows pairing,
   the last check-in, whether automatic status reports are on, and the type. It
@@ -36,6 +139,19 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   wakes, reconnects or comes to the front, without polling. The phone apps need a
   new build for Repair and Take over. APIs: `api.devices` 1.17.0,
   `api.devices-pairing` 1.2.0 (`deviceId`), `api.devices-pairing-claim` 1.3.0.
+- 2026-12-23: **You choose how your post looks on other people's
+  timelines.** The post composer has an **Appearance** row, and your own
+  posts have ⋯ → **Appearance…**. Pick any saved Component as the post's
+  design, fill in its arguments and watch the preview. The text, attachments
+  and action row stay the real ones, placed where the design puts them, and
+  the author row and ⋯ menu always stay above it. **Full width** spans the page and **Borderless attached
+  Things** draws an attached Thing with no frame or padding. A designed or
+  full-width post is never wider or taller than the window; it scrolls
+  inside. Viewers can turn designs off in Settings → Things → Post designs, or
+  for one card in its ⋯ menu.
+  Posts without a design are unchanged. New post fields `renderArgs` and
+  `thingFrame`; `api.things` 1.82.0, `api.things-update` 1.42.0. See
+  [PRs/1763-claude-post-design-switcher--post-designs-draw-a-post-through-a-saved-component.md](../PRs/1763-claude-post-design-switcher--post-designs-draw-a-post-through-a-saved-component.md).
   **Claude (AI)**
 - 2026-12-23: **You can let other people run one of your Actions.** An Action
   you own has a new **Who can run this** section, on its page and in the share
@@ -73,6 +189,16 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   as it scrolls, at most once a frame, and `target: "self"` watches the
   scrolling elements inside the effect. An origin that does not advertise
   1.32.0 is refused before a page that uses them is saved or resolved. **Grok (AI)**
+
+- 2026-12-23: **The profile sharing switch says what it shares.** "Show my
+  customised profile to visitors" now states that the page and what it names
+  (its Components, its Actions and any data picked by ID) become readable,
+  and that lists and searches still show only what each visitor may see. A
+  new real-API test (`profileCustomPage.integration.test.ts`) puts list,
+  read-by-id and delete Actions on a shared profile page and checks that a
+  signed-out visitor and another signed-in user get no private rows from the
+  list, only the one named row, and no writes. No behaviour changed.
+  **Claude (AI)**
 
 - 2026-12-23: **A customised profile can be shown to visitors.** Settings →
   Appearance → **Show my customised profile to visitors** (off by default)
@@ -431,6 +557,43 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-24: **Pinned items load in the desktop app.** The Things page showed
+  "The selected sync server changed." there, because the page named its own
+  local address as the server. Reads, writes, storage settings and metadata now
+  name the server the app forwards to. A request that names a different server
+  is still refused. — Claude (AI)
+- 2026-12-24: **A re-render checker for Builder pages.**
+  `check:builder-rerenders` mounts an exported page in the real renderer,
+  changes one page-state key and lists every Component React rendered again; it
+  fails when one outside `--allow` did. `--lint-only` flags templates that read
+  `query` whole. Guide: `docs/builder-performance.md`. **Claude (AI)**
+- 2026-12-23: **Agents use find-skills and frontend-design where they apply.**
+  The repo instructions say when to load each skill, that a skill search never
+  stops the work, and that Quiet surfaces wins inside the product.
+  **Claude (AI)**
+- 2026-12-23: **A page nested too deep says so instead of failing.** MongoDB
+  stores at most 180 nested levels per document. Saving a page, Component or
+  app-data value past that now answers 400 with the bound, not 500, and leaves
+  the saved version unchanged. APIs: `api.things` 1.82.1, `api.things-update`
+  1.42.1, `api.app-data` 1.0.1. **Claude (AI)**
+- 2026-12-18: **Component arguments take any Thing value.** A Component's
+  `crystal.args` no longer needs a type from a fixed list: `type` is an
+  optional input hint, and an argument's default, the Component's saved value
+  and each page block's `args` value can be text, a number, yes/no, an object
+  or a list, read as `{person.name}` or `ttEach arg: "person.langs"`. Element
+  blocks take `args` too, and a plain text block now draws `{tokens}` from
+  its own arguments. The Builder inspector shows an **Arguments**
+  section on Component and element blocks with a Text / Number / Yes/no /
+  Thing / List value editor, and the Component's owner can add and remove
+  arguments there (saved with Save). **Make its own Component** on an
+  element inside a deprecated `ttTemplates` part turns that part into a
+  private Component with arguments and replaces each use in the parent with
+  ordinary elements that draw the same output. A value never carries an
+  Action: one shaped like an element is drawn without its Action, reorder or
+  source, so sharing and a collaborator's save always see every Action a
+  Component can run. Discovery now also visits every item a sorted, filtered
+  or keyed list can show. `api.things` 1.81.0 and
+  `api.things-update` 1.41.0; template schema 1.13.0. (Claude (AI))
 - 2026-12-23: **The Thing data editor is lighter and its draft notices are
   one line.** Field names, values and the value-type picker are small and
   thin (10px names, 12px values at weight 300) with even spacing around them, and "Add field" no
@@ -439,7 +602,26 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   buttons; older drafts sit behind "N older". The idle status sentences are
   gone: the foot of the editor only speaks when a draft is saving, saved or
   has a problem.
+- 2026-12-23: **Graphify works without AI.** AI doc extraction is off at the
+  owner's request; `scripts/graphify update .` covers code and docs.
+  `.graphifyignore` skips the React copies and generated bundles in
+  `docs/design`, which made up a third of the graph. (#1789)
 
+- 2026-12-23: **Desktop releases build again.** The installer that ships inside
+  Thingtime for Mac could start `git`, which on a Mac without developer tools
+  makes macOS ask to install them. A release test refused that, so every
+  desktop release from `main` stopped. The installer now starts `git` only in a
+  source checkout. **Claude (AI)**
+- 2026-12-23: **You can change your docs home.** On the web `/docs` is now
+  drawn by a saved Builder page. Settings → Appearance → **Customise docs home
+  in Builder** opens your copy. Change or move the header, any topic card, any
+  Reference map row and "On this page", or add your own blocks. The page looks
+  and works as before until you change it, and the counts stay live. The docs
+  navigation, the docs search and every other docs page are unchanged. The
+  desktop app keeps its own layout. Keyboard focus now shows on the Reference
+  map's rows and on the "On this page" links. See
+  [the PR note](../PRs/1784-claude-builder-docs-page--docs-home-as-a-builder-page.md).
+  **Claude (AI)**
 - 2026-12-23: **Definitions are edited on their own page, with a nested
   field editor.** The "Edit definition" dialog is gone. Builder Components,
   Actions, Schemas, Data and every other generically writable Thing now open
@@ -456,6 +638,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   and Timeline history. The Action program composer and Timeline branch edits
   use the same rows. See `docs/feature-map/things-and-folders.md` → Thing data
   editor and `docs/design/QUIET_SURFACES.md` → Nested field rows.
+- 2026-12-23: **You can change the layout of your passwords page.** On the web
+  `/passwords` is now drawn by a saved Builder page. Settings → Appearance →
+  **Customise passwords page in Builder** opens your copy. Move the toolbar,
+  confirmation settings, vaults, search, list and open entry, change the
+  columns and the notices, or add your own blocks. The parts keep any layouts
+  you already saved for them. The page looks and works as before until you
+  change it. Your entries, drafts and vaults are never passed to the page's
+  Components. The desktop app keeps its own layout. See
+  [the PR note](../PRs/1775-claude-builder-passwords-page--passwords-page-as-a-builder-page.md).
   **Claude (AI)**
 - 2026-12-22: **A stuck iOS shell is no longer a blank white screen.** The
   native web view covers a destination that never opened with Try again, which

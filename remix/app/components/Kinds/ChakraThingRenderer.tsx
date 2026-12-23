@@ -153,6 +153,9 @@ const ALLOWED_COMPONENTS: Record<string, React.ElementType> = {
 // components that never take children
 const CHILDLESS_COMPONENTS = new Set(['Image', 'Divider', 'Spinner', 'Progress', 'StatArrow', 'Spacer', 'AlertIcon']);
 
+/** Whether a node with this component name draws its props and children in place. */
+export const drawsChakraChildren = (name: string): boolean => Object.prototype.hasOwnProperty.call(ALLOWED_COMPONENTS, name) && !CHILDLESS_COMPONENTS.has(name);
+
 // props that reach into React/Chakra internals or swap the rendered element,
 // and the internal keyed-row marker (only renderNode sets it, never a template)
 const BLOCKED_PROPS = new Set(['as', 'ref', 'key', 'children', 'dangerouslySetInnerHTML', '__css', 'apply', TEMPLATE_ROW_ATTRIBUTE]);

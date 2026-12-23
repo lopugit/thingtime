@@ -1,10 +1,9 @@
 import { workspaceMapKeys } from './maps';
-import { createHash } from 'node:crypto';
 import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
 import { createThing, getThing, updateThing, viewerOf } from '../things/things';
 import type { PublicUser } from '../auth/users';
 import { findUserByUsername } from '../auth/users';
-import { loadWorkspaceAccess, MAX_WORKSPACE_RECORDS, workspaceCanWrite, type WorkspaceAccess } from './access';
+import { loadWorkspaceAccess, MAX_WORKSPACE_RECORDS, serviceMemberId, serviceStableId as stableId, workspaceCanWrite, type WorkspaceAccess } from './access';
 import {
 	SERVICE_FIELDS,
 	SERVICE_KINDS,
@@ -27,7 +26,6 @@ const check = (result: any) => {
 	if (result?.ok === false) throw new WorkspaceError(result.status || 400, result.error);
 	return result;
 };
-const stableId = (root: string, part: string) => 'service-' + createHash('sha256').update(`${root}:${part}`).digest('hex').slice(0, 40);
 const id = (value: unknown) => {
 	if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{1,160}$/.test(value)) throw new WorkspaceError(400, 'A valid id is required');
 	return value;
@@ -97,7 +95,7 @@ export async function initializeWorkspace(user: PublicUser, input: any) {
 	}
 	const config: ServiceWorkspaceConfig = { version: 1, name, timeZone, folders };
 	await createOnce(user.id, {
-		shareId: stableId(rootId, `member:${user.id}`),
+		shareId: serviceMemberId(rootId, user.id),
 		thingtime: ['data'],
 		folderId: folders.member,
 		crystal: {
@@ -188,7 +186,7 @@ export async function saveWorkspaceRecord(user: PublicUser, input: any) {
 		if (userId === access.ownerId) throw new WorkspaceError(400, 'The workspace owner is always an Admin');
 		values.userId = userId;
 		values.username = String(account.username);
-		recordId = stableId(access.rootId, `member:${userId}`);
+		recordId = serviceMemberId(access.rootId, userId);
 	}
 	const existing = access.records.find((r) => r.id === recordId);
 	if (

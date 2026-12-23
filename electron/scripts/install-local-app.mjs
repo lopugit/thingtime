@@ -39,6 +39,8 @@ const separateCommand = 'corepack pnpm@10.12.1 --dir electron run install:local 
  * checkout, so only signed main releases can replace the stable app there.
  */
 export function fetchOriginMain(root = repoRoot) {
+	// git is a developer-tool shim: without a checkout it would only make macOS ask to install the tools.
+	if (!existsSync(join(root, '.git'))) return null;
 	const fetched = spawnSync('git', ['-C', root, 'fetch', '--quiet', 'origin', '+refs/heads/main:refs/remotes/origin/main'], {
 		stdio: ['ignore', 'ignore', 'pipe'], timeout: 120_000
 	});

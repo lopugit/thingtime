@@ -10,6 +10,15 @@ accounting migrations and device pairing; negotiate both diagnostics 1.0 feature
 on the exact origin. Custom database contexts are explicitly unavailable.
 See [the contract and isolated fixture verification](docs/private-device-diagnostics.md).
 
+### Live link for devices (optional)
+
+Without it, devices report when they start, wake or reconnect. To keep them
+live without polling, deploy [`cloudflare/live`](cloudflare/live/README.md) to
+your own Cloudflare account, then turn on **Live link (low cost)** at
+`/admin/automation`. It needs `JWT_PRIVATE_KEY` on the server and no secret on
+Cloudflare. A non-production server names its Worker with
+`THINGTIME_LIVE_ORIGIN=<worker origin>`.
+
 ### Private device location history and locate actions
 
 Paired devices can opt into private location observations, retained with

@@ -1,8 +1,11 @@
 import { json } from '~/api/http';
 
+import { pageAppData } from '~/api/utils/actions/appDataRun';
+import { pageDelegation } from '~/api/utils/actions/delegatedRun';
+import { resolveSharedComposition, type SharedComposition } from '~/api/utils/actions/sharedComposition';
 import { getCurrentUser } from '~/api/utils/auth/getCurrentUser';
 import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
-import { readWebpageActivationCutoff, withLinkKeys } from '~/api/utils/things/things';
+import { readWebpageActivationCutoff, type Fail, withFriendIds, withLinkKeys } from '~/api/utils/things/things';
 import { resolveWebpage } from '~/api/utils/webpages/webpages';
 import { isPrivateActivationPage, parseWebpageActivation } from '~/schemas/webpageActivation';
 
@@ -44,6 +47,19 @@ export const loader = async ({ request }: { request: Request }) => {
 			const activationSchedule = await readWebpageActivationCutoff({ id: user.id, username: user.username }, binding.cutoffTime);
 			return json({ ...result, activationSchedule }, { headers: { 'Cache-Control': 'private, no-store' } });
 		}
+	}
+	// What this visitor may run here: with the page owner's authority, and on their
+	// own app data folder. Display only.
+	if (page?.author?.id && user?.accountKind === 'user' && !user.temporary && !user.isCharacter && page.author.id !== user.id) {
+		const visitor = { id: user.id, username: user.username }, opened = { id: page.id, ownerId: page.author.id };
+		const viewer = await withFriendIds(withLinkKeys(visitor, [(params.get('key') || '').trim()]));
+		let composition: Promise<Fail | SharedComposition> | undefined;
+		const compose = () => (composition ??= resolveSharedComposition(viewer, page.id, { contentRoot: true }));
+		const [delegation, appData] = await Promise.all([
+			pageDelegation(visitor, opened, compose).catch(() => null), // the page still opens without it
+			pageAppData(viewer!, opened, compose).catch(() => null)
+		]);
+		if (delegation || appData) return json({ ...result, ...(delegation ? { delegation } : {}), ...(appData ? { appData } : {}) }, { headers: { 'Cache-Control': 'private, no-store' } });
 	}
 	return json(result);
 };

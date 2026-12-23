@@ -105,7 +105,8 @@ Bind a source input to page state only when the server has to do the work:
 another page of results, a server-side search, or a different record. List
 every view-only input (filters, sort, view) in the source's
 `retainOnInputChange`, so the previous authorized result stays on screen while
-the next one loads. Singular ID inputs such as `taskId` stay excluded, and
+the next one loads. This works the same on a block or Component source and on
+a `tt-collection`'s own `source`. Singular ID inputs such as `taskId` stay excluded, and
 identity or access changes still clear protected results.
 
 ```json
@@ -171,9 +172,56 @@ interaction should paint within about 100 ms; Interaction to Next Paint under
 200 ms counts as good. `npm --prefix remix run test:large-pages:browser`
 checks the synthetic large page.
 
+### 10. Prove which Components redraw
+
+The re-render checker mounts a saved page in the real renderer, changes one
+page-state key through an ordinary input, and lists every Component that React
+rendered again:
+
+```sh
+npm --prefix remix run check:builder-rerenders -- --page garden.json --key bed --value north \
+  --allow garden-controls,garden-list
+npm --prefix remix run check:builder-rerenders -- --page garden.json --lint-only
+```
+
+**Input.** `--page` is a Builder export (`thingtime.transfer` JSON): a `things`
+list with one `webpage` and its `component` Things. A folder works too: every
+`.json` file in it is merged. The checker has no account and no network, so add
+the data of source-bound blocks to the file as an extra top-level
+`actionResults: { "<source.action>": <result> }`. Remove that key before you
+import the file into Builder. `remix/scripts/fixtures/builder-rerenders/` holds
+one page that passes and one that fails. The checker needs Playwright
+(`npm --prefix MCP install`).
+
+**Output.**
+
+- `UNEXPECTED` lines are Components that rendered but are not in `--allow`.
+  Any of them makes the exit code 1. Exit code 2 means the check could not run.
+- Renders are React Profiler commits inside what the Component draws. The DOM
+  line counts mutation records and the Components they landed in. A Component
+  can render without changing the DOM: it still cost time.
+- *React work on the whole page* also includes the small wrapper of every
+  Component, which runs on each page-state change to compare its keys.
+- *Reads "query" whole* gives the Component or block and the path to change to
+  an exact `{query.<key>}` (rule 1). It is a warning here and a failure with
+  `--lint-only`.
+- *Not checked, never drawn* names Components that were hidden, for example in
+  a condition. The result says nothing about them.
+- `--json` prints the same report as one JSON object.
+
+**When to use `--allow`.** List the Components that must follow the key: the
+control that shows its value and the lists it filters. Name them by block ID,
+Component ID or `componentKey`. Do not add a Component only to make the check
+pass. The exception today is a Component with `tt-change` or `tt-mapbox`: that
+control subscribes to the whole page runtime, so it renders on every page-state
+change even when nothing in the Component reads the key. Other native controls
+(`tt-select`, `tt-collection`, `tt-dialog`, `tt-effect`) and a `$ui` control
+with `op: "query"` redraw only for the keys their Component reads.
+
 ## Checklist before saving a page
 
 - [ ] Page-state reads are exact `query.<key>` paths; no template reads `query` whole.
+- [ ] `check:builder-rerenders` passes for each key a control writes, with only its readers in `--allow`.
 - [ ] Controls and each long list live in separate components.
 - [ ] Filtering, search, sorting and counts use `where` / `search` / `sort` over the loaded result.
 - [ ] Every view-only source input is listed in `retainOnInputChange`; typed input that reaches a source is debounced.
@@ -199,7 +247,21 @@ This section is for people changing the framework.
 - **Redraw only on those keys.** `LiveTemplate` in
   `app/components/Builder/liveComponent.tsx` builds its memo key from the
   template's own `query` keys. An unrelated page-state change leaves the
-  resolved tree as it is, and the memoized `HtmlThingRenderer` skips it.
+  resolved tree as it is, and the memoized `HtmlThingRenderer` skips it. The
+  scope is neither built nor serialised again for such a change, and the scope
+  and `$ui` handler that native controls read from context stay the same
+  objects.
+- **The `op` of a `$ui` step is not a read.** `uiStepsOf` finds the steps in a
+  control's inputs, in a batch and in a `tt-effect`'s `run`; the word `query`
+  as their `op` names an operation. Anywhere else the word still counts.
+- **Page state travels apart.** `PageActionSurface` provides page state in
+  `PageQueryScope`, and the rest of the page's scope in `ComponentDataScope`.
+  React marks every reader below a changed provider, also one that a nearer
+  provider shields, so a page scope that changed with each key would redraw
+  every native control. A block or control that can sit directly on a page
+  reads its scope with `useDataScope()`, which puts the two together; reading
+  `ComponentDataScope` itself there misses `query`. A control that needs the
+  runtime but no page state uses `useStableWebpageRuntime()`.
 - **Keyed, memoised rows.** The resolver tags each keyed `ttEach` row with its
   item's identity (`templateRows.ts`, a WeakMap so the tree keeps its shape)
   and reuses an unchanged row from the component's `TemplateRowCache` when its
@@ -248,7 +310,8 @@ This section is for people changing the framework.
   template images to `loading="lazy"` and `decoding="async"` unless the
   author sets `loading`.
 - **Sources.** `retainOnInputChange` keeps the prior result for listed
-  non-ID inputs (`useThingSource` in `liveComponent.tsx`).
+  non-ID inputs (`useThingSource` in `liveComponent.tsx`, and
+  `useCollectionSource` for a collection's own `source`).
 
 Rules for framework code:
 
@@ -340,6 +403,7 @@ node --import tsx --test app/components/ComponentsLibrary/componentTemplate.test
   app/components/Kinds/HtmlThingRenderer.test.ts app/components/Builder/liveFilters.test.tsx
 npm run test:webpages
 npm run test:large-pages:browser   # real browser: live filters, type-then-Clear, 600-card typing
+npm run test:builder-rerenders:browser   # the re-render checker on a page that passes, one that fails, and one of each native control
 ```
 
 The manual checklist is *Fast Builder pages* in [TESTING.md](../TESTING.md).

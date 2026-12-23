@@ -3,13 +3,13 @@ import { useDataPlane } from '~/hooks/useDataPlane';
 import { useCharacterScope } from '../Characters/CharacterScope';
 import { useApi } from '~/hooks/useApi';
 import { NativeControlsEnabled } from './NativeComponentControls';
-import { appendCollectionPage, collectionOffsetPage, collectionSource, type CollectionPage } from './collectionSource';
+import { appendCollectionPage, collectionOffsetPage, collectionSource, collectionTarget, type CollectionPage } from './collectionSource';
 import { sourceFailure } from './sourceFailure';
-import { clearSourceCache, readSourceCache, useWebpageRuntime, writeSourceCache } from './webpageRuntime';
+import { clearSourceCache, readSourceCache, useStableWebpageRuntime, writeSourceCache } from './webpageRuntime';
 
 /** Same viewer/shared read boundary and cache as ordinary Component sources. */
 export function useCollectionSource(raw: unknown) {
-	const runtime = useWebpageRuntime();
+	const runtime = useStableWebpageRuntime();
 	const enabled = React.useContext(NativeControlsEnabled);
 	const api = useApi();
 	const apiRef = React.useRef(api);
@@ -27,6 +27,10 @@ export function useCollectionSource(raw: unknown) {
 	const cacheId = `collection:${source?.action || ''}`;
 	// eslint-disable-next-line react-hooks/exhaustive-deps -- opaque access/config boundary
 	const identity = React.useMemo(() => ({}), [runtime.identity, key, active]);
+	const targetKey = source ? JSON.stringify([collectionTarget(source), dataPlane, character?.id ?? null]) : key;
+	// Same access and same records apart from the inputs in retainOnInputChange.
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- opaque access/target boundary
+	const target = React.useMemo(() => ({}), [runtime.identity, targetKey, active]);
 	const identitySerial = React.useRef({ identity, revision: 0 });
 	if (identitySerial.current.identity !== identity) identitySerial.current = { identity, revision: identitySerial.current.revision + 1 };
 	const [retry, setRetry] = React.useState(0);
@@ -42,9 +46,16 @@ export function useCollectionSource(raw: unknown) {
 		} catch { return undefined; }
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- identity includes config and runtime access
 	}, [identity]);
-	type State = { identity: object; token: object | null; page?: CollectionPage; loading: boolean; error: string; terminal?: boolean; firstFailed?: boolean };
-	const [stored, setStored] = React.useState<State>({ identity, token: null, page: initial, loading: false, error: '' });
-	const state: State = stored.identity === identity ? stored : { identity, token: null, page: initial, loading: false, error: '' };
+	// `retained`: the page belongs to an earlier value of a retained input.
+	type State = { identity: object; target: object; retained?: boolean; token: object | null; page?: CollectionPage; loading: boolean; error: string; terminal?: boolean; firstFailed?: boolean };
+	const [stored, setStored] = React.useState<State>({ identity, target, token: null, page: initial, loading: false, error: '' });
+	const carry = (old: State): Pick<State, 'page' | 'retained'> =>
+		old.identity === identity
+			? { page: old.page, retained: old.retained }
+			: !initial && old.target === target && old.page
+			? { page: old.page, retained: true }
+			: { page: initial };
+	const state: State = stored.identity === identity ? stored : { identity, target, token: null, ...carry(stored), loading: false, error: '' };
 	const inFlight = React.useRef<object | null>(null);
 	const refusedToken = React.useRef<object | null>(null);
 	const [offsetStored, setOffsetStored] = React.useState<{ token: object; pages: Record<string, Record<string, any>[]>; loading: boolean; error: string }>({ token, pages: {}, loading: false, error: '' });
@@ -57,7 +68,7 @@ export function useCollectionSource(raw: unknown) {
 	const run = React.useCallback(async (previous?: CollectionPage) => {
 		if (!source || !active || inFlight.current === token || refusedToken.current === token) return;
 		inFlight.current = token;
-		setStored((old) => ({ identity, token, page: old.identity === identity ? old.page : initial, loading: true, error: '' }));
+		setStored((old) => ({ identity, target, token, ...carry(old), loading: true, error: '' }));
 		const stale = () => current.current !== token || refusedToken.current === token;
 		const fail = (error: unknown, terminal = false) => {
 			const failure = sourceFailure(error, !!runtime.sharedRun);
@@ -66,14 +77,14 @@ export function useCollectionSource(raw: unknown) {
 				clearSourceCache(runtime.viewer.id, runtime.pageId, cacheId);
 				setOffsetStored({ token, pages: {}, loading: false, error: '' });
 			}
-			setStored((old) => ({ identity, page: old.identity === identity ? old.page : initial, token, loading: false, terminal, firstFailed: !previous || failure.clear, error: failure.error || 'Install this app to load its records.', ...(failure.clear ? { page: undefined } : {}) }));
+			setStored((old) => ({ identity, target, ...carry(old), token, loading: false, terminal, firstFailed: !previous || failure.clear, error: failure.error || 'Install this app to load its records.', ...(failure.clear ? { page: undefined } : {}) }));
 		};
 		try {
 			const inputs = { ...source.inputs, ...(previous ? { [source.cursorInput]: previous.cursor } : {}) };
 			const loadKey = JSON.stringify({ a: source.action, i: inputs, t: 0, l: 0, ...((retry || attempts.current) ? { retry, attempt: attempts.current } : {}) });
 			const response: any = await runtime.load(loadKey, () => runtime.sharedRun
 				? runtime.sharedRun(source.action, inputs)
-				: apiRef.current.v1.actions.run({ action: source.action, inputs, source: 'component' }));
+				: apiRef.current.v1.actions.run({ action: source.action, inputs, source: 'component', page: runtime.pageId }));
 			if (stale()) return;
 			if (response?.status !== 'ok') { attempts.current += 1; fail(response); return; }
 			let page: CollectionPage;
@@ -83,7 +94,7 @@ export function useCollectionSource(raw: unknown) {
 				if (response.cache === 'no-store') clearSourceCache(runtime.viewer.id, runtime.pageId, cacheId);
 				else if (!previous) writeSourceCache(runtime.viewer.id, runtime.pageId, cacheId, response.result, key);
 			}
-			setStored({ identity, token, page, loading: false, error: '' });
+			setStored({ identity, target, token, page, loading: false, error: '' });
 		} catch (error) {
 			if (!stale()) { attempts.current += 1; fail(error); }
 		} finally {
@@ -117,7 +128,7 @@ export function useCollectionSource(raw: unknown) {
 			if (failure.clear) {
 				refusedToken.current = token;
 				clearSourceCache(runtime.viewer.id, runtime.pageId, cacheId);
-				setStored({ identity, token, loading: false, error: failure.error || 'Access to these records was denied.', terminal: false, firstFailed: true });
+				setStored({ identity, target, token, loading: false, error: failure.error || 'Access to these records was denied.', terminal: false, firstFailed: true });
 			}
 			setOffsetStored(old => ({ token, pages: !failure.clear && old.token === token ? old.pages : {}, loading: false, error: prefetch && !failure.clear ? '' : failure.error || 'Could not load this page.' }));
 		};
@@ -125,7 +136,7 @@ export function useCollectionSource(raw: unknown) {
 			const inputs = { ...source.inputs, [source.offsetInput]: offset, [source.limitInput]: limit };
 			delete inputs[source.cursorInput];
 			const loadKey = JSON.stringify({ a: source.action, i: inputs, t: 0, l: 0, ...(offsetAttempts.current ? { attempt: offsetAttempts.current } : {}) });
-			const response: any = await runtime.load(loadKey, () => runtime.sharedRun ? runtime.sharedRun(source.action, inputs) : apiRef.current.v1.actions.run({ action: source.action, inputs, source: 'component' }));
+			const response: any = await runtime.load(loadKey, () => runtime.sharedRun ? runtime.sharedRun(source.action, inputs) : apiRef.current.v1.actions.run({ action: source.action, inputs, source: 'component', page: runtime.pageId }));
 			if (current.current !== token || refusedToken.current === token) return;
 			if (response?.status !== 'ok') { fail(response); return; }
 			const page = collectionOffsetPage(source, response.result, offset, limit);
@@ -143,7 +154,7 @@ export function useCollectionSource(raw: unknown) {
 		error: config.error || (!enabled ? '' : !active && source ? 'Sign in to load these records.' : refreshing ? '' : state.error),
 		hasMore: active && !state.terminal && (!!state.page?.cursor || !!state.error),
 		loadMore,
-		loadPage: source?.offsetInput && source.limitInput && active && !state.firstFailed ? loadPage : undefined,
+		loadPage: source?.offsetInput && source.limitInput && active && !state.firstFailed && !state.retained ? loadPage : undefined,
 		pageData: offsetState.pages,
 		pageLoading: offsetState.loading,
 		pageError: offsetState.error,

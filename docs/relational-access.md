@@ -86,11 +86,12 @@ protected `acl-entry` rows, with its own `runAclGeneration`, `runAclRevision`
 and `runAclEntryCount` on the root. It never grants or needs view, comment or
 write access, audience readers never match its rows, and replacing a whole
 `acl` leaves it alone. Entries are `tt:user/<username>` or `tt:group/<id>`
-only; the group must belong to the Action's owner. Only a full account session
+only; the group must belong to the Action's owner. People in a group nested in it
+are included. Only a full account session
 of the owner manages this family: tokens, apps and custom databases get 403.
 
 A grant alone runs nothing. The owner also approves a **run scope** through
-`/api/v1/actions/run-scope` (`api.actions-run-scope` 1.0.0): lists of `read`,
+`/api/v1/actions/run-scope` (`api.actions-run-scope` 1.1.0): lists of `read`,
 `create` and `update` rules naming schema, folder or exact ids, and fields. An
 empty list allows nothing. The scope is saved with a hash of the reviewed
 steps, inputs, capabilities, limits and runtime, so any program edit pauses
@@ -118,9 +119,233 @@ could not finish"; the owner's run record keeps the detail and names the
 visitor in `runBy`. Timeline names the visitor as the actor on the owner's
 Things. Page loads, refreshes and activations never send `delegated`.
 
+### Keeping access after the owner's own edits
+
+The owner can tick "Keep access after my own edits when the new program still
+fits the approved scope" (`keep` on the run scope, off by default). It is a
+convenience, not a wider permission: every run is still held to the scope.
+
+`updateThing` calls `keepRunsAfterOwnEdit` only when `ownProgramEdit` says the
+request is the owner's own full session on Thingtime itself. The approval then
+moves to the new program if all of these hold:
+
+- the program before the edit was exactly the approved one;
+- it has no step that other people may not run; and
+- each step names a schema and fields that one approved rule covers. A step
+  whose schema or fields only the run decides does not fit.
+
+Otherwise the approval stays on the old program, which pauses runs. So does
+every edit through a token, an app, Lopu, a Character, a collaborator, `PUT`,
+an import or History. The approved rules never change, only the program hash
+and the revision, and the write is compare-and-set on the revision that was
+read.
+
+### One run per request id
+
+`requestId` beside `delegated` (`api.actions-run` 1.50.0) makes a retry safe.
+The server claims a receipt for this visitor, Action and id before the first
+step and stores what the visitor was shown afterwards. The same id again
+returns that answer and runs nothing, after checking access again. Other
+inputs, a run still going, an end nobody recorded and a scope approved since
+then each answer 409 with a `reason`: `request-id-reused`, `result-unknown` or
+`already-ran`. The page sends one id per press. It keeps the id while the
+result is not known, until the inputs change or the visitor says they want to
+send it again.
+
+A receipt is the visitor's own protected row, with the Action as its target.
+It stores the answer only up to 4 KB; a retry of a larger one is told that it
+already ran. Kept answers are dropped when a run grant is removed or the scope
+is saved again. After each run the visitor's receipts older than 30 days go,
+and all but their newest 50 finished ones for that Action. Deleting the Action
+deletes its receipts.
+
+### Reads when a shared page opens
+
+A delegated run normally needs a press. One kind may start by itself: a run
+whose approved scope only reads. Three yeses are needed, and each is checked
+before the run and again before every step.
+
+1. The owner ticks "May load when the page opens" for that Action. It is saved
+   as `load` on the run scope, is off by default, and the server refuses it
+   when the scope creates or updates anything.
+2. The page and the Action have the same owner.
+3. The visitor agreed once for the app, through
+   `POST /api/v1/things/app-consent` (`api.things-app-consent` 1.0.0).
+
+If one is missing, the request is the ordinary read-only shared run. No run
+record is written and the owner is not told who visited.
+
+The agreement is a protected `acl-entry` row **owned by the visitor**, with
+`crystal { family: 'consent', purpose, appOwnerId, pageId? }` and `targetId` set to the
+app root (`app/api/utils/things/appConsent.ts`). It grants nothing: no audience,
+token or run reader matches its family. The app root is the page's top-level
+Builder app folder, or the page itself. The server works it out; a page never
+sends it. Other features add their own entry to `APP_CONSENT_PURPOSES`.
+Deleting the app root deletes its agreements.
+
+A page can move to another app, and a folder can stop being one. Withdrawing
+therefore also removes the agreements for the page itself, for its folders and
+for every page now in the same app, so none comes back after a later move.
+Agreeing for an app replaces the agreement for the page alone.
+
+### Private app data folder
+
+A saved Action with `appData: true` works only in one private folder of the
+person who runs it (`api.actions-run` 1.51.0,
+`app/api/utils/actions/appDataRun.ts`). This is the visitor's own authority,
+not the owner's: the program belongs to the app's author, and the Things belong
+to the visitor.
+
+- **Folder.** `app/api/utils/things/appDataFolder.ts` makes it when the visitor
+  agrees, with acl `['tt:user']` and the root key
+  `viewerAppData:<sha256(viewerId, appRootId, appOwnerId)>`, so two first runs
+  share one folder, and another account that takes over a deleted app's public
+  id gets another folder. The app root is found as described above. `crystal.metadata.appData`
+  is a label for the library; nothing trusts it. A person who runs the app they
+  own gets their folder without being asked.
+- **Confinement.** The executor's policy forces the folder on create, adds it
+  to every search and checks it on every get and update. Request, Vault, child
+  and loop steps cannot be saved on such an Action. A Thing that is moved out
+  leaves the app's reach.
+- **Plain values.** The author wrote the program, so a template it saved could
+  put the person's values into an address that the browser loads. A confined
+  write refuses `renderComponent`, an object `render` and a schema that has a
+  template, for the author's own runs too. Whatever is already in the folder,
+  at any depth, is returned with `appData: true`, and Thingtime's own views of a
+  Thing (its page, card, preview and list row) draw it with `ThingView plain`:
+  labelled text, with no template, media or link.
+- **Rows in a template.** A page's own template that lists such Things through a
+  source, a collection or an Action draws them as that template says, including
+  in an image address. The server only labels each row: `appData: true`, and for
+  its owner `appWritten: { rootId }` with the app that wrote it. The rule is that
+  a marked row is active only inside that app. Nothing enforces it in templates
+  yet: a value loses its label once a template, `ttExpr` or `ttLet` builds a
+  string from it. That is milestone M5b of the plan. Until then, do not list a
+  schema that another person's app also writes in a template that puts its values
+  in addresses.
+- **The author's page can send what is typed on it.** The folder is private, but
+  the page is the author's program. What a visitor types there is page state, and
+  the author's template can put page state in an address of the author's
+  choosing, such as an image URL. The same holds for any row that such a page
+  draws; today a page of another person gets no rows back from the folder. The
+  agreement says so in plain words before the first save: "This app is made by
+  @author. What you enter in it is shown by their app and could be sent to them."
+  Confining the output of such pages is M5b.
+- **Mark.** Every Thing that a confined run creates or changes gets the root
+  field `appWritten: { rootId, rootOwnerId }`. The server writes it; no input
+  can set or remove it, and database queries cannot read it. It stays when the
+  Thing is moved, edited, copied, forked, exported and imported (as
+  `appWritten: true`, without the app's id), backed up and restored, recovered
+  from History or pulled from a linked deployment. A linked deployment gets no
+  marked Thing, because an ordinary write cannot carry the mark. For the same
+  reason the undo of a delete through MCP leaves a marked Thing out and points to
+  its History, which recovers it with the mark. A marked Thing
+  has `appData: true` wherever it is, so a Thing that leaves the folder still
+  draws as plain text, also when its schema gets a template later.
+- **Trust.** Only the owner's own signed-in, same-origin session clears the
+  mark, with
+  `POST /api/v1/things/bulk { op: 'trust', ids }` (`api.things-bulk` 1.13.0),
+  and only after the Thing left the folder. The route refuses tokens, service
+  accounts and other sites. A browser Action sends its requests from that same
+  session, so its runtime, in the browser and on the server, refuses this one
+  request (`refusedActionRequest` in `app/schemas/browserActions.ts`). Script
+  that already runs as Thingtime in the owner's browser is outside this limit.
+  Trusting a Thing also covers its older versions, so a restore from History
+  can bring back content that the app wrote, without the mark.
+- **No authority.** A person's own `data` Things are also settings,
+  memberships and credential entries in some parts of Thingtime. Every query
+  that reads them so spreads `trustedOwnData()` from
+  `app/api/utils/things/appDataMembership.ts`: service workspaces, Vault
+  entries, model waterfalls, voice settings, the match of `things.ensure`,
+  webpage activation and run grants. A Capability that an app wrote does not
+  start. Add it to each new reader of that sort; `appDataMembership.test.ts`
+  lists them.
+- **Plain data only.** A confined write creates `data` Things in the folder and
+  nothing else: not a data Thing that acts as a folder, and not a change to a
+  Builder block. Identity fields in the values are only values.
+- **Shared data.** A confined write needs the folder, and the Thing it changes,
+  to be readable by their owner only, counting inherited and relational access.
+  Otherwise a program could copy private rows into a Thing its author can read.
+- **Agreement.** Purpose `app-data` of `api.things-app-consent` 1.1.0. It is
+  checked before the run and before every step, with the person's groups read
+  again each time. A step that already started when access ends still finishes,
+  inside the person's own folder. Taking it back keeps the
+  folder. Deleting the folder makes the next press ask again.
+- **Export.** Records in the folder can name definitions the visitor cannot
+  read, such as the author's private schema. Exporting the person's own folder,
+  or a Thing in it, leaves those out with the `schemaId` that names them, still includes the readable ones, and
+  says so (`definitionsSkipped`, `api.things-export` 1.19.0). The folder is
+  recognised by its root key, never by its label. Every other export still
+  stops at an unavailable dependency.
+- **Nothing is reported to the page.** For another person's page the answer is
+  the same on success and failure, there is no busy state, message or refresh,
+  and no unread notification. The outcome is in the visitor's own run record;
+  only Thingtime's toast shows it. Do not add a field, event or state that
+  depends on the outcome until the viewer-result fence of milestone 6 exists.
+- **Run records.** Each person keeps at most 50 run records per Action. They
+  are control rows, outside storage accounting, so nobody's quota pays for them
+  and nothing is refunded. They do not count towards the size limit of a
+  delete. After the delete of the Action is saved, everyone's records for it
+  are deleted in batches of 1,000, so a delete that fails keeps them.
+- **Relative reference.** `$app.dataFolderId` in an Action the runner owns is
+  the same folder, in both runtimes. It is resolved from the `page` the caller
+  has open and cannot be sent as an input.
+
+### Choosing what is included
+
+`GET` and `POST /api/v1/things/share-items` (`api.things-share-items` 1.0.0,
+`app/api/utils/things/shareItems.ts`) list the parts of a parent Thing and
+change several of them together. Only the owner's own session may use it. The
+parts come from three places:
+
+- **Stored references** of a page or Component, from the same traversal that
+  serves shared pages. `includedByRoot` means that everyone who can open the
+  parent already gets the part, whatever its own audience says. The screen
+  shows it ticked and locked.
+- **Folder children**, in pages of 25. A folder never lends its audience to
+  what is inside, but a shared page in the same app does. `includedBy` names
+  each shared Thing of the app that hands the part out, with who can open it.
+  `mayBeIncluded` says that not everything could be checked (at most 40 shared
+  Things and three seconds), or that shared rows bring in their kind.
+- **Approved scopes** of the owner's Actions: one line per rule with a count,
+  because Things found by a search are named nowhere in the page.
+
+Read is ticked for what a person or group can really open, by the same rule the
+server uses. A row says when everyone, link holders or a circle can open it,
+and names exclusions as "Blocked on the Thing itself"; those are changed on the
+Thing.
+
+Something another person owns is listed and cannot be ticked. A save sends the
+revision of each part it changes. All changes run in one transaction: one stale
+revision answers 409 and nothing is saved. Things whose audience was never
+stored as rows have no revision, so the list derives one from the stored
+audience. Comment and Edit need `tt:custom`, which makes everyone else
+read-only; the save is refused unless it adds that entry by name, and the
+screen says so first. A save too large for one transaction changes nothing and
+the owner may send it 20 parts at a time. If a later part fails, the screen says
+how many were saved and offers the rest.
+
+The `requestId` of a save is stored in a protected row owned by the sender
+(`crystal.family: 'receipt'`, `app/api/utils/things/requestReceipt.ts`), so a
+retry returns the first answer. It is pruned like the receipt of a run and goes
+with the parent Thing.
+
 ## Other growing authorization collections
 
-Groups already store members as relational Things. Group/member admission
+Groups already store members as relational Things. A member can also be another
+group of the same owner: everyone in the inner group then counts as a member of
+the outer one for `tt:group/<id>` audiences and run grants, through any number
+of levels. This is resolved on every read, so removing a person or a nested
+group, or deleting either group, ends access on the next request, and groups
+that contain each other do not loop. The whole chain is read in one aggregation,
+so its depth, which another account may choose, adds no round trip per level;
+the group roots are then checked 100 at a time. If that lookup fails, for
+example because one chain exceeds MongoDB's memory limit, each owner's groups
+are looked up alone: an owner whose lookup fails gives its direct groups only,
+and every other owner's nested groups still count. Older code
+on the same database does not know nested rows: a `memberIds` replacement there
+deletes them, its `memberCount` counts them as people, and they grant nothing.
+Group/member admission
 ceilings and the truncated group-membership read are removed; validation,
 writes and profile projection operate in batches. Social follow/friend edges, reactions
 and subspace memberships likewise remain relational without count ceilings.

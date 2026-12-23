@@ -6,8 +6,10 @@ import { isKindSafeForUntrusted, resolveKindRender } from '../Kinds';
 import type { KindRenderer, PollRenderPollContext } from '../Kinds';
 import { PersistedThingSubject } from './ContextMenu/PersistedThingSubject';
 import { Thingtime } from './Thingtime';
+import { ThingNested } from './ThingNested';
 import { ThingRenderComponent } from './ThingRenderComponent';
 import { hasRenderComponent } from './renderComponentCore';
+import type { NestedValue } from './nestedValue';
 import { useThingtime } from './useThingtime';
 
 import { ThingtimeContext } from '~/Providers/ThingtimeProvider';
@@ -234,9 +236,19 @@ export type ThingViewProps = {
 	// live poll wiring for poll things (server tally + optimistic vote handler,
 	// supplied by PostCard) — passed through to the kind renderer's context
 	poll?: PollRenderPollContext;
+	// Another person's program may have written this Thing (an app data folder):
+	// show its values as text, with no template, kind renderer, media or link,
+	// because any address it holds could carry the values to that person.
+	plain?: boolean;
+	// no surface, radius or padding around the data tree (a post's bare frame)
+	bare?: boolean;
 };
 
-export const ThingView = (props: ThingViewProps) => {
+export const ThingView = (props: ThingViewProps) => props.plain
+	? <Box data-thing-plain maxWidth="100%"><ThingNested thing={(props.thing ?? {}) as NestedValue} /></Box>
+	: <DrawnThing {...props} />;
+
+const DrawnThing = (props: ThingViewProps) => {
 	const { thing, label, compact, poll } = props;
 	const { events } = useThingtime();
 
@@ -298,10 +310,10 @@ export const ThingView = (props: ThingViewProps) => {
 	return (
 		<Box position="relative" maxWidth="100%">
 			<Box
-				borderRadius="var(--tt-radius-md, 12px)"
-				background="var(--tt-surface, #fafafb)"
-				paddingX={3}
-				paddingY={2}
+				borderRadius={props.bare ? undefined : 'var(--tt-radius-md, 12px)'}
+				background={props.bare ? undefined : 'var(--tt-surface, #fafafb)'}
+				paddingX={props.bare ? 0 : 3}
+				paddingY={props.bare ? 0 : 2}
 				maxWidth="100%"
 				maxHeight="560px"
 				overflow="auto"

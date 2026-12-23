@@ -15,6 +15,10 @@ import { DEFAULT_FEATURE_LIMITS, exceedsLimit, type FeatureLimits } from '~/api/
 import { FeatureLimitsContext } from './featureLimitsContext';
 import { isSelectionKey, localQueryParams, reducePageSelection, reducePageState, type PageSelection } from '../Actions/localUiAction';
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
+import type { PageDelegation } from '~/api/utils/actions/delegatedRun';
+import type { PageAppData } from '~/api/utils/actions/appDataRun';
+import { PageAppDataContext, usePageAppData, type AppDataPress } from './pageAppData';
+import { PageDelegationContext, loadsForOwner, pressIsSettled, usePageDelegation } from './pageDelegation';
 import { scrollToTarget } from '../Kinds/reveal';
 import { changedKeys, persistModeOf, readPersistedPageState, writePersistedPageState, type PersistMode, type PersistedPageState } from './persistedPageState';
 
@@ -83,8 +87,13 @@ export type WebpageRuntime = {
 	// same version share one request (a page with three cards bound to
 	// `today` runs the action once, not three times)
 	load: (key: string, fetcher: () => Promise<unknown>) => Promise<unknown>;
-	/** `click` marks a person's own press: only that may run with the Action owner's authority, never a page load or refresh. */
+	/** `click` marks a person's own press, which may run with the Action owner's authority.
+	 * A page load or refresh asks for that only for reads the owner allowed to load,
+	 * after this visitor agreed (pageDelegation.tsx). */
 	sharedRun?: (action: string, inputs: Record<string, unknown>, options?: { click?: boolean }) => Promise<any>;
+	/** A press that uses the visitor's own data folder for somebody else's app. It
+	 * answers nothing: no template may learn how it ended (pageAppData.tsx). */
+	appDataPress?: (action: string) => AppDataPress | undefined;
 };
 
 const INERT_VIEWER: WebpageRuntimeViewer = { signedIn: false, id: null, username: null, displayName: null };
@@ -115,10 +124,25 @@ const INERT_RUNTIME: WebpageRuntime = {
 	load: (_key, fetcher) => fetcher()
 };
 
+/** The runtime without what an ordinary page-state change replaces. */
+export type StableWebpageRuntime = Omit<WebpageRuntime, 'query' | 'selection'>;
 const WebpageRuntimeContext = React.createContext<WebpageRuntime>(INERT_RUNTIME);
+const StableWebpageRuntimeContext = React.createContext<StableWebpageRuntime>(INERT_RUNTIME);
 const NO_PERSISTED_STATE: PersistedPageState = { values: {}, modes: new Map() };
 
 export const useWebpageRuntime = (): WebpageRuntime => React.useContext(WebpageRuntimeContext);
+/** For controls that read no page state: they stay as drawn when it changes. */
+export const useStableWebpageRuntime = (): StableWebpageRuntime => React.useContext(StableWebpageRuntimeContext);
+/** For callbacks: one object per page visit and access, holding the page state
+ * on screen. A callback kept across a navigation still acts on its own visit. */
+export const useVisitRuntime = (): WebpageRuntime => {
+	const runtime = useWebpageRuntime();
+	const stable = useStableWebpageRuntime();
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- page state is written below
+	const visit = React.useMemo(() => ({ ...runtime }), [stable]);
+	React.useInsertionEffect(() => { Object.assign(visit, { query: runtime.query, selection: runtime.selection }); });
+	return visit;
+};
 
 const QUERY_KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_-]{0,39}$/;
 
@@ -178,6 +202,8 @@ export const WebpageRuntimeProvider = ({
 	shared = false,
 	linkKey,
 	limits = DEFAULT_FEATURE_LIMITS,
+	delegation: resolvedDelegation,
+	appData: resolvedAppData,
 	children
 }: {
 	pageId: string | null;
@@ -189,6 +215,10 @@ export const WebpageRuntimeProvider = ({
 	linkKey?: string;
 	// The page owner's tier limits, from the resolve response.
 	limits?: FeatureLimits;
+	// What this visitor may run for the page's owner, from the resolve response.
+	delegation?: PageDelegation | null;
+	// Which of the page's Actions use the visitor's own data folder.
+	appData?: PageAppData | null;
 	children: React.ReactNode;
 	enabled?: boolean;
 }) => {
@@ -228,10 +258,15 @@ export const WebpageRuntimeProvider = ({
 	}, [enabled, hash, location.key]);
 	const runtimeSearch = pageRuntimeSearch(location.pathname, location.search);
 	const addressQuery = React.useMemo(() => queryScopeOf(runtimeSearch, limits), [runtimeSearch, limits]);
+	const delegation = usePageDelegation(shared && viewer.signedIn ? resolvedDelegation : null, pageId, viewer.id ?? null, linkKey);
+	const appData = usePageAppData(shared && viewer.signedIn ? resolvedAppData : null, pageId, viewer.id ?? null, linkKey);
+	const appDataPress = appData?.pressFor;
+	// Agreeing or stopping starts a new identity, so rows never outlive the choice.
+	const agreed = !!delegation?.agreed;
 	// The bearer key participates only in this private dependency boundary.
 	// It is never a template value or a persistent cache key.
 	// eslint-disable-next-line react-hooks/exhaustive-deps -- intentional opaque access-context token
-	const identity = React.useMemo(() => ({ key: ++nextRuntimeKey }), [viewer.id, characterId, dataPlane, pageId, pageKey, source, shared, linkKey, enabled]);
+	const identity = React.useMemo(() => ({ key: ++nextRuntimeKey }), [viewer.id, characterId, dataPlane, pageId, pageKey, source, shared, linkKey, enabled, agreed]);
 	// An explicit route transition (even a back/forward visit to the same
 	// URL) starts a new page selection. Local updates leave the route alone.
 	// eslint-disable-next-line react-hooks/exhaustive-deps -- opaque route generation
@@ -329,21 +364,46 @@ export const WebpageRuntimeProvider = ({
 			return next ? { identity: queryIdentity, values: Object.fromEntries(next), manual } : current;
 		});
 	}, [enabled, pageId, queryIdentity, urlQuery, limits]);
+	// A press whose answer was lost keeps its id, so pressing again cannot do it twice.
+	const unanswered = React.useRef<{ press: string; id: string } | null>(null);
+	const [unknownPress, setUnknownPress] = React.useState<{ action: string; id: string } | null>(null);
+	React.useEffect(() => setUnknownPress(null), [viewer.id, pageId]);
 	const sharedRun = React.useCallback(
 		async (action: string, inputs: Record<string, unknown>, options?: { click?: boolean }) => {
-			await requireThingtimeCapability('api.actions-run', '1.38.1');
+			const load = !options?.click && viewer.signedIn && loadsForOwner(delegation, action);
+			await requireThingtimeCapability('api.actions-run', load ? '1.50.0' : '1.38.1');
+			const press = options?.click && viewer.signedIn ? JSON.stringify([viewer.id, pageId, action, inputs]) : null;
+			const requestId = press && (unanswered.current?.press === press ? unanswered.current.id : crypto.randomUUID());
+			if (press && requestId) {
+				unanswered.current = { press, id: requestId };
+				setUnknownPress(null);
+			}
 			const response = await fetch('/api/v1/actions/run', {
 				method: 'POST',
 				credentials: 'include',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ action, inputs, sharedRoot: pageId, ...(options?.click && viewer.signedIn ? { delegated: true } : {}), ...(linkKey ? { key: linkKey } : {}) })
+				body: JSON.stringify({ action, inputs, sharedRoot: pageId, ...(requestId ? { delegated: true, requestId } : load ? { delegated: true, load: true } : {}), ...(linkKey ? { key: linkKey } : {}) })
 			});
 			const data = await response.json();
+			if (requestId && unanswered.current?.id === requestId) {
+				if (pressIsSettled(response.status, data?.reason)) unanswered.current = null;
+				else if (data?.reason) setUnknownPress({ action, id: requestId });
+			}
 			if (!response.ok || !data?.ok) throw Object.assign(new Error(typeof data?.error === 'string' ? data.error : 'Shared control failed'), { status: response.status });
 			return data;
 		},
-		[pageId, linkKey, viewer.signedIn]
+		[pageId, linkKey, viewer.id, viewer.signedIn, delegation]
 	);
+	const shownDelegation = React.useMemo(() => delegation && {
+		...delegation,
+		unknown: unknownPress && {
+			name: delegation.actions.find((entry) => entry.refs.includes(unknownPress.action))?.name ?? 'This',
+			sendAgain: () => {
+				if (unanswered.current?.id === unknownPress.id) unanswered.current = null;
+				setUnknownPress(null);
+			}
+		}
+	}, [delegation, unknownPress]);
 
 	const refresh = React.useCallback(() => {
 		setVersion((current) => current + 1);
@@ -390,7 +450,7 @@ export const WebpageRuntimeProvider = ({
 		}
 	}, [installing]);
 
-	const value = React.useMemo<WebpageRuntime>(
+	const stable = React.useMemo<StableWebpageRuntime>(
 		() => ({
 			identity,
 			pageId,
@@ -398,10 +458,8 @@ export const WebpageRuntimeProvider = ({
 			suiteKey,
 			source,
 			viewer,
-			query,
 			setPageQuery,
 			updatePageState,
-			selection,
 			updatePageSelection,
 			applyActivationQuery,
 			version,
@@ -412,7 +470,8 @@ export const WebpageRuntimeProvider = ({
 			report,
 			install: onInstall ? install : null,
 			load,
-			sharedRun: shared && pageId ? sharedRun : undefined
+			sharedRun: shared && pageId ? sharedRun : undefined,
+			appDataPress
 		}),
 		[
 			identity,
@@ -421,10 +480,8 @@ export const WebpageRuntimeProvider = ({
 			suiteKey,
 			source,
 			viewer,
-			query,
 			setPageQuery,
 			updatePageState,
-			selection,
 			updatePageSelection,
 			applyActivationQuery,
 			version,
@@ -437,13 +494,18 @@ export const WebpageRuntimeProvider = ({
 			onInstall,
 			load,
 			shared,
-			sharedRun
+			sharedRun,
+			appDataPress
 		]
 	);
+	const value = React.useMemo<WebpageRuntime>(() => ({ ...stable, query, selection }), [stable, query, selection]);
 
 	return (
 		<FeatureLimitsContext.Provider value={limits}>
+		<StableWebpageRuntimeContext.Provider value={enabled ? stable : INERT_RUNTIME}>
 		<WebpageRuntimeContext.Provider value={enabled ? value : INERT_RUNTIME}>
+		<PageDelegationContext.Provider value={enabled ? shownDelegation : null}>
+		<PageAppDataContext.Provider value={enabled ? appData : null}>
 			<ComponentDragBoundary resetKey={identity}>
 			{shared ? (
 				<SharedMediaProvider linkKey={linkKey} sharedRoot={pageId || undefined}>
@@ -453,7 +515,10 @@ export const WebpageRuntimeProvider = ({
 				children
 			)}
 			</ComponentDragBoundary>
+		</PageAppDataContext.Provider>
+		</PageDelegationContext.Provider>
 		</WebpageRuntimeContext.Provider>
+		</StableWebpageRuntimeContext.Provider>
 		</FeatureLimitsContext.Provider>
 	);
 };

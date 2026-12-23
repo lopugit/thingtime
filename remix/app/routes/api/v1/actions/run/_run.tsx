@@ -4,6 +4,9 @@ import { getScopedActor } from '~/api/utils/auth/scopedUser';
 import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
 import { runAction } from '~/api/utils/actions/execute';
 import { runDelegatedAction } from '~/api/utils/actions/delegatedRun';
+import { ownAppContext, runAppDataAction } from '~/api/utils/actions/appDataRun';
+import { getThingsCollection } from '~/api/utils/mongodb/collections';
+import { validRequestId } from '~/api/utils/things/requestReceipt';
 import { isCustomMongoEndpointActive } from '~/api/utils/mongodb/endpoint';
 import { getThing, isFail, readWebpageActivationCutoff, viewerOf, withFriendIds, withLinkKeys } from '~/api/utils/things/things';
 import { resolveSharedComposition } from '~/api/utils/actions/sharedComposition';
@@ -33,6 +36,18 @@ export const action = async ({ request }: { request: Request }) => {
 	// signed-in account the owner chose gets one, and only when it asks.
 	const delegated = body?.delegated;
 	if (delegated !== undefined && typeof delegated !== 'boolean') return json({ ok: false, error: 'delegated must be true or false' }, { status: 400 });
+	// The page opened by itself: no one pressed anything. Such a run needs the
+	// owner's page-load approval and the visitor's agreement for this app.
+	const load = body?.load;
+	if (load !== undefined && (typeof load !== 'boolean' || (load && (!delegated || !sharedRoot)))) return json({ ok: false, error: 'load must be true or false, with delegated and sharedRoot' }, { status: 400 });
+	// The opened page. The server works out its app, and the runner's own data
+	// folder for that app, from the stored page; no folder can be sent.
+	const page = body?.page, appData = body?.appData;
+	if (page !== undefined && (typeof page !== 'string' || !page || page.length > 128)) return json({ ok: false, error: 'page must be a page id' }, { status: 400 });
+	if (appData !== undefined && (typeof appData !== 'boolean' || (appData && (!page || sharedRoot !== undefined || delegated || body?.source === 'activation' || body?.execution !== undefined))))
+		return json({ ok: false, error: 'appData must be true or false, with page and without sharedRoot, delegated, activation or browser execution' }, { status: 400 });
+	const requestId = body?.requestId;
+	if (requestId !== undefined && (!(delegated || appData) || !validRequestId(requestId))) return json({ ok: false, error: 'requestId must be 1 to 128 characters, with delegated or appData' }, { status: 400 });
 	if (delegated && body?.source === 'activation') return json({ ok: false, error: 'Page activation cannot run an Action for someone else' }, { status: 400 });
 	if (!user && (!sharedRoot || delegated)) return json({ ok: false, error: 'Sign in to run actions' }, { status: 401 });
 	if (delegated && actor?.kind !== 'account') return json({ ok: false, error: 'Running another person’s Action requires your full account session' }, { status: 403 });
@@ -112,13 +127,26 @@ export const action = async ({ request }: { request: Request }) => {
 		if (ordinary && actionId) {
 			const perAction = await enforceRateLimit(request, 'actions.run', `user:${user.id}:action:${actionId}`);
 			if (!perAction.allowed) return json({ ok: false, error: 'This Action is running very fast — take a breather ⚡' }, rateLimitedResponseInit(perAction));
-			const run = await runDelegatedAction({ id: user.id, username: user.username }, { action: actionId, inputs: body?.inputs });
+			const run = await runDelegatedAction({ id: user.id, username: user.username }, { action: actionId, inputs: body?.inputs, requestId, ...(load && shared ? { loadedBy: shared.root } : {}) });
 			if (run.ok === false) {
-				if (run.granted || !shared) return json({ ok: false, error: run.error }, { status: run.status });
+				if (run.granted || !shared) return json({ ok: false, error: run.error, ...(run.reason ? { reason: run.reason } : {}) }, { status: run.status });
 			} else return json(run, { headers: { 'Cache-Control': 'private, no-store' } });
 		} else if (!shared) return json({ ok: false, error: 'Which action? Pass its id' }, { status: 400 });
 	}
-	const result = await runAction(user ? viewerOf(user, pat) : null, { action: body?.action, inputs: body?.inputs, source: body?.source, execution: body?.execution, executionVersion: body?.executionVersion }, shared, { firstPartyActorId: actor?.kind === 'account' ? user?.id : undefined });
+	const fullAccount = !!user && actor?.kind === 'account' && user.accountKind === 'user' && !user.temporary && !user.isCharacter;
+	if (appData && user) {
+		if (!fullAccount || !isSameOriginAttachmentRequest(request)) return json({ ok: false, error: 'Using an app data folder requires your full account on Thingtime' }, { status: 403 });
+		const own = await (await getThingsCollection()).findOne({ shareId: page, ownerId: user.id } as any, { projection: { _id: 1 } });
+		if (!own) {
+			const actionId = typeof body?.action === 'string' ? body.action.trim() : '';
+			const perAction = await enforceRateLimit(request, 'actions.run', `user:${user.id}:action:${actionId.slice(0, 128)}`);
+			if (!perAction.allowed) return json({ ok: false, error: 'This Action is running very fast — take a breather ⚡' }, rateLimitedResponseInit(perAction));
+			const run = await runAppDataAction(viewer!, { page, action: actionId, inputs: body?.inputs, requestId });
+			return run.ok === false ? json({ ok: false, error: run.error, ...(run.reason ? { reason: run.reason } : {}) }, { status: run.status }) : json(run, { headers: { 'Cache-Control': 'private, no-store' } });
+		}
+	}
+	const app = fullAccount && page && !shared ? { ...ownAppContext(viewerOf(user)!, page), required: !!appData } : undefined;
+	const result = await runAction(user ? viewerOf(user, pat) : null, { action: body?.action, inputs: body?.inputs, source: body?.source, execution: body?.execution, executionVersion: body?.executionVersion }, shared, { firstPartyActorId: actor?.kind === 'account' ? user?.id : undefined, app });
 	if (result.ok === false) return json({ ok: false, error: result.error }, { status: result.status });
 	return json(result, { headers: { 'Cache-Control': 'private, no-store' } });
 };

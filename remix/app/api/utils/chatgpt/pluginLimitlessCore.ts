@@ -191,8 +191,11 @@ export const buildLimitlessMutationPreview = ({
       return { ok: false, error: `thing_changed:${operation.id}` };
     }
     if (operation.action === 'delete') {
-      previewItems.push({ ...operation, expectedUpdatedAt, before, after: null, summary: `Delete Thing ${operation.id}` });
-      inverseOperations.push({ action: 'create', id: operation.id, thing: restorableThing(before!) });
+      // Creating it again would lose the server's mark on what an app wrote.
+      const recoverOnly = before!.appData === true;
+      previewItems.push({ ...operation, expectedUpdatedAt, before, after: null,
+        summary: `Delete Thing ${operation.id}${recoverOnly ? ' (an app wrote it: undo cannot bring it back, recover it from History)' : ''}` });
+      if (!recoverOnly) inverseOperations.push({ action: 'create', id: operation.id, thing: restorableThing(before!) });
       continue;
     }
 
@@ -290,6 +293,8 @@ export const compileThingtimeCapability = ({
   if (!thingtime.includes('data') || crystal.schema !== 'Thingtime Capability' || crystal.capabilityVersion !== 1) {
     return { ok: false, error: 'Thing is not a Thingtime Capability v1 data Thing' };
   }
+  // An app may have chosen these operations, so the owner has to trust them first.
+  if (thing.appData === true) return { ok: false, error: 'An app wrote this Capability. Trust it in Thingtime before you start it' };
   const name = typeof crystal.name === 'string' && crystal.name.trim() ? crystal.name.trim().slice(0, 120) : String(thing.id || 'Capability');
   const resolved = resolveWorkflowValue(crystal.operations, inputs);
   if (resolved.ok === false) return { ok: false, error: resolved.error };

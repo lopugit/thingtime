@@ -45,6 +45,15 @@ permissions-table row. Run `test:thing-storage:integration` and
 `node --import tsx --test app/api/utils/devices/deviceThings.test.ts`; see
 [unified Timeline](../unified-timeline.md#files-on-this-mac--2026-12-20).
 
+The live link uses `api.live-ticket` 1.0.0: `POST /api/v1/live/ticket` returns a
+one-minute ticket for a paired device or a signed-in person, and
+`nudgeLive` (`api/utils/live/liveLink.ts`) tells the
+[Worker](../../cloudflare/live/README.md) that a command or device changed. Call
+it after a successful write; it never fails the request. Pages listen through
+`useLiveLink` (`app/live/`), Macs through `LiveLink.swift`. Switch `mac.live`,
+default off. Run `node --import tsx --test app/live/*.test.ts
+app/api/utils/live/*.test.ts` and `npm test` in `cloudflare/live`.
+
 Private diagnostics use `api.devices-diagnostics` and
 `api.devices-node-diagnostics` 1.0.0: home-only, private owner management and
 narrow paired safe-event append. The service owns live-session/pairing fences,
@@ -434,10 +443,18 @@ allowlist and validates embedded definitions through the canonical Component
 sanitizer. `api.things` 1.42.0 and `api.things-update` 1.13.0 advertise it through
 both generated manifests. The first-party create/PATCH/PUT client negotiates
 1.42.0 when it sends a declaration. Omitted PATCH metadata survives content
-edits; `null` remains an explicit unavailable renderer; replacement omission
-removes the declaration. Malformed declarations fail validation. Saved pointers
+edits; `null` clears the declaration (the key is removed, and readers treat an
+older stored `null` as absent); replacement omission removes it too. Malformed declarations fail validation. Saved pointers
 never grant Component/dependency access. `renderComponentDeclaration.ts` shares
 the declaration grammar and root-over-nested post precedence with rendering.
+`renderArgs` sits beside it with the same presence rules: the Thing's own JSON
+values for the Component's arguments, where `null` or `{}` removes the key. Posts
+and rich comments also accept `thingFrame: 'bare'` (attached Things without a
+surface, padding or title row). `api.things` 1.82.0 and `api.things-update`
+1.42.0 advertise both; post and comment projections return `renderComponent`,
+`renderArgs` and `thingFrame` through `postDesignOf` in `things.ts`, all null
+for a body removed by moderators. The client contract is
+`components/Feed/postDesign.ts` (`POST_DESIGN_REQUIREMENTS`).
 Run `test:schemas`, `test:feed`, `test:api-capabilities` and the isolated
 `subspace-messages-acceptance.mjs` typed-post/comment persistence checks.
 

@@ -7,12 +7,17 @@ import { APP_SUITE_LIST } from '~/schemas/appSuites/index';
 import { suiteAppPageKey } from '~/schemas/behaviourSuites';
 import { defaultSettingsPageDocument, settingsPageDocumentCacheKey, settingsPageKeyFor } from './shellNavDocument';
 import { COMPONENTS_PAGE_KEY, componentsPageDocumentCacheKey, defaultComponentsPageDocument } from './shellNavDocument';
+import { FIELDS_PAGE_KEY, NESTED_PAGE_KEY, defaultFieldsDocument, defaultNestedDocument, fieldsDocumentCacheKey, nestedDocumentCacheKey } from './shellNavDocument';
+import { thingtimeFieldsComponent, thingtimeNestedComponent } from '../../schemas/thingtimeApp/fieldRowsComponents';
 import { acceptOwnerProfile, ownerProfileDocumentCacheKey, profilePageSharing } from './shellNavDocument';
-import { DRAWER_PAGE_KEY, FEED_PAGE_KEY, LOPU_PAGE_KEY, MESSAGES_PAGE_KEY, NOTIFICATIONS_PAGE_KEY, PROFILE_PAGE_KEY, SCHEMAS_PAGE_KEY, SEARCH_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, acceptResolvedNav, defaultDrawerDocument, defaultFeedPageDocument, defaultLopuPageDocument, defaultMessagesPageDocument, defaultNavDocument, defaultNotificationsPageDocument, defaultProfilePageDocument, defaultSchemasPageDocument, defaultSearchPageDocument, defaultThingPageDocument, defaultThingsPageDocument, drawerDocumentCacheKey, feedPageDocumentCacheKey, lopuPageDocumentCacheKey, messagesPageDocumentCacheKey, navComponentRef, notificationsPageDocumentCacheKey, navDocumentCacheKey, profilePageDocumentCacheKey, schemasPageDocumentCacheKey, searchPageDocumentCacheKey, thingPageDocumentCacheKey, thingsPageDocumentCacheKey } from './shellNavDocument';
+import { DOCS_PAGE_KEY, defaultDocsPageDocument, docsPageDocumentCacheKey } from './shellNavDocument';
+import { DRAWER_PAGE_KEY, FEED_PAGE_KEY, LOPU_PAGE_KEY, MESSAGES_PAGE_KEY, NOTIFICATIONS_PAGE_KEY, PASSWORDS_PAGE_KEY, PROFILE_PAGE_KEY, SCHEMAS_PAGE_KEY, SEARCH_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, acceptResolvedNav, defaultDrawerDocument, defaultFeedPageDocument, defaultLopuPageDocument, defaultMessagesPageDocument, defaultNavDocument, defaultNotificationsPageDocument, defaultPasswordsPageDocument, defaultProfilePageDocument, defaultSchemasPageDocument, defaultSearchPageDocument, defaultThingPageDocument, defaultThingsPageDocument, drawerDocumentCacheKey, feedPageDocumentCacheKey, lopuPageDocumentCacheKey, messagesPageDocumentCacheKey, navComponentRef, notificationsPageDocumentCacheKey, navDocumentCacheKey, passwordsPageDocumentCacheKey, profilePageDocumentCacheKey, schemasPageDocumentCacheKey, searchPageDocumentCacheKey, thingPageDocumentCacheKey, thingsPageDocumentCacheKey } from './shellNavDocument';
+import { thingtimeDocsPageComponent } from '../../schemas/thingtimeApp/docsPageComponent';
 import { thingtimeFeedPageComponent } from '../../schemas/thingtimeApp/feedPageComponent';
 import { thingtimeLopuPageComponent } from '../../schemas/thingtimeApp/lopuPageComponent';
 import { thingtimeMessagesPageComponent } from '../../schemas/thingtimeApp/messagesPageComponent';
 import { thingtimeNotificationsPageComponent } from '../../schemas/thingtimeApp/notificationsPageComponent';
+import { thingtimePasswordsPageComponent } from '../../schemas/thingtimeApp/passwordsPageComponent';
 import { thingtimeSchemasPageComponent } from '../../schemas/thingtimeApp/schemasPageComponent';
 import { thingtimeSearchPageComponent } from '../../schemas/thingtimeApp/searchPageComponent';
 import { thingtimeComponentsPageComponent } from '../../schemas/thingtimeApp/componentsPageComponent';
@@ -240,6 +245,20 @@ test('the Lopu document is one Component block over the code-defined page, on th
 	assert.notEqual(lopuPageDocumentCacheKey('a', 'home'), searchPageDocumentCacheKey('a', 'home'));
 });
 
+test('the passwords document is one Component block over the code-defined page, on the suite\'s passwords page', () => {
+	const document = defaultPasswordsPageDocument();
+	assert.equal(document.pageId, null);
+	assert.equal((document.blocks[0] as { component?: string }).component, 'app-thingtime-passwords');
+	assert.equal(document.componentsByRef['app-thingtime-passwords']?.crystal?.render, thingtimePasswordsPageComponent.render);
+	const suite = APP_SUITE_LIST.find((entry) => entry.key === THINGTIME_APP_KEY)!;
+	assert.equal(suiteAppPageKey(suite, 'passwords'), PASSWORDS_PAGE_KEY);
+	assert.ok(suite.components?.some((component) => component.key === thingtimePasswordsPageComponent.key));
+	const page = { id: 'page-11', author: { id: 'viewer' }, crystal: { pageKey: PASSWORDS_PAGE_KEY, blocks: [] } };
+	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', PASSWORDS_PAGE_KEY)?.pageId, 'page-11');
+	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', SEARCH_PAGE_KEY), null);
+	assert.notEqual(passwordsPageDocumentCacheKey('a', 'home'), searchPageDocumentCacheKey('a', 'home'));
+});
+
 test("another person's profile page is accepted only from its owner", () => {
 	const crystal = { pageKey: PROFILE_PAGE_KEY, blocks: [{ id: 'a', type: 'component' }] };
 	// The resolver reports source 'system' for a page the viewer does not own.
@@ -273,4 +292,36 @@ test('the profile sharing switch reads the page audience', () => {
 	assert.equal(profilePageSharing(['-tt:all', 'tt:userFriends', 'tt:user']), 'custom');
 	assert.equal(profilePageSharing(['tt:custom', 'tt:all']), 'custom');
 	assert.equal(profilePageSharing(['tt:inherit']), 'custom');
+});
+
+test('the docs home document is one Component block over the code-defined page, on the suite\'s docs page', () => {
+	const document = defaultDocsPageDocument();
+	assert.equal(document.pageId, null);
+	assert.equal((document.blocks[0] as { component?: string }).component, 'app-thingtime-docs');
+	assert.equal(document.componentsByRef['app-thingtime-docs']?.crystal?.render, thingtimeDocsPageComponent.render);
+	const suite = APP_SUITE_LIST.find((entry) => entry.key === THINGTIME_APP_KEY)!;
+	assert.equal(suiteAppPageKey(suite, 'docs'), DOCS_PAGE_KEY);
+	assert.ok(suite.components?.some((component) => component.key === thingtimeDocsPageComponent.key));
+	const page = { id: 'page-12', author: { id: 'viewer' }, crystal: { pageKey: DOCS_PAGE_KEY, blocks: [] } };
+	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', DOCS_PAGE_KEY)?.pageId, 'page-12');
+	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', SEARCH_PAGE_KEY), null);
+	assert.notEqual(docsPageDocumentCacheKey('a', 'home'), searchPageDocumentCacheKey('a', 'home'));
+});
+
+test('the field rows are two Component pages of the suite, drawn only from the viewer\'s own copy', () => {
+	const suite = APP_SUITE_LIST.find((entry) => entry.key === THINGTIME_APP_KEY)!;
+	for (const [document, component, key, id] of [
+		[defaultFieldsDocument(), thingtimeFieldsComponent, FIELDS_PAGE_KEY, 'fields'],
+		[defaultNestedDocument(), thingtimeNestedComponent, NESTED_PAGE_KEY, 'nested']
+	] as const) {
+		assert.equal(document.pageId, null);
+		assert.equal((document.blocks[0] as { component?: string }).component, `app-thingtime-${id}`);
+		assert.equal(document.componentsByRef[`app-thingtime-${id}`]?.crystal?.render, component.render);
+		assert.equal(suiteAppPageKey(suite, id), key);
+		assert.ok(suite.components?.some((entry) => entry.key === component.key));
+		const page = { id: 'page-12', author: { id: 'viewer' }, crystal: { pageKey: key, blocks: [] } };
+		assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', key)?.pageId, 'page-12');
+		assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'someone-else', key), null);
+	}
+	assert.notEqual(fieldsDocumentCacheKey('a', 'home'), nestedDocumentCacheKey('a', 'home'));
 });

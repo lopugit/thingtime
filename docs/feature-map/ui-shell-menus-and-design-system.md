@@ -275,6 +275,7 @@ JSON-LD comes from `downloadsSoftwareApplications` in
 | Toasts / notifications | `app/components/Lopu/useLopu.tsx` (`useLopu()`, `useLopuStream()`) — never raw Chakra `useToast` or `alert()` |
 | Layering (z-index) | `app/components/Things/transferLayers.ts` and the shared layer constants; never ad-hoc z-index escalation |
 | Page shell, nav clearance, drawers | `app/components/Layout/Main.tsx`, `app/components/Nav/*` (`--tt-nav-clearance`, safe-area vars) |
+| App pages (Webpage `viewport: "app"`) | `app/components/Layout/AppPageFrame.tsx` sizes the frame and hides the footer; `Builder/LiveWebpage.tsx` mounts it; the tick box is in `Builder/BuilderDrawer.tsx`. Test: `test:app-page:browser` |
 | App layout (what the root draws) | `app/schemas/thingtimeApp/appLayout.ts` (regions, frames, the built-in layout, `acceptAppLayout`) and `app/components/Shell/AppLayoutHost.tsx` (the region registry, each region's gate, and the host the root renders). `app/root.tsx` keeps only the providers and the values the gates read. Tests: `schemas/thingtimeApp/appLayout.test.ts` (`test:schemas`), `Shell/appLayoutRender.test.ts` (`test:nav`). |
 | Vercel Analytics | The `analytics` region in `Shell/AppLayoutHost.tsx` draws `VercelAnalytics`: `<Analytics />` on the web, nothing in the desktop app. Vercel serves `/_vercel/insights/*` only to its own deployments; the desktop app's local server answered the script with the HTML shell ("Unexpected token '<'" on every full load). Test: `Shell/vercelAnalytics.test.ts` (`test:nav`). |
 | Password surfaces | `app/root.tsx` keeps `/passwords/provider` in the focused authorization shell (the `popup` gate in `Shell/AppLayoutHost.tsx`); `/passwords` and `/settings/passwords` retain navigation while hiding floating assistant/developer launchers that can cover narrow credential controls. |
@@ -501,8 +502,10 @@ and the appearance settings.
   **Customise Messages in Builder** for `thingtime-messages`,
   **Customise notifications in Builder** for `thingtime-notifications`,
   **Customise search in Builder** for `thingtime-search`,
-  **Customise schemas in Builder** for `thingtime-schemas`, and
-  **Customise Lopu page in Builder** for `thingtime-lopu`.
+  **Customise schemas in Builder** for `thingtime-schemas`,
+  **Customise Lopu page in Builder** for `thingtime-lopu`,
+  **Customise passwords page in Builder** for `thingtime-passwords`, and
+  **Customise docs home in Builder** for `thingtime-docs`.
 - **Builder drawer.** In Builder Thingtime (interface mode `builder`, not the
   desktop app) the drawer panel and the drawer hover popup draw
   `schemas/thingtimeApp/drawerComponent.ts` (classes `ttd-`) in place of the
@@ -591,6 +594,13 @@ and the appearance settings.
     page colour, full height) is `frame()` in `ProfilePage.tsx`, shared by
     both layouts. A copy saved before 22 December 2026 keeps its single
     `profile` Component until **Reset to default**.
+  - **A shared profile page lends no account authority.** It shares the
+    page and what the page names: its Components, its Actions and a data
+    Thing an Action reads by id (the shared-composition rule of every `/p/`
+    page). A list or search on it runs as nobody, so the owner's other
+    private rows never reach a visitor, and nothing on it writes. The switch
+    text says so; `profileCustomPage.integration.test.ts` checks a visitor
+    and a signed-out reader.
   - **Shown to visitors when the owner shares it.** The audience of the
     owner's saved profile page is the only switch: Settings → Appearance →
     **Show my customised profile to visitors** (`NavStyleSettings.tsx`) sets
@@ -612,7 +622,7 @@ and the appearance settings.
     the next read. Tests: `profileCustomPage.integration.test.ts`,
     `shellNavDocument.test.ts`, `shellCommands.test.ts`, `navVariant.test.ts`.
   - **One host.** `ShellPageHost` serves every rebuilt page (Thing page,
-    profile, Things library, feed, Messages, the notification history, search, the schemas page, the Lopu page, each settings category): `page` picks the saved
+    profile, Things library, feed, Messages, the notification history, search, the schemas page, the Lopu page, the passwords page, the docs home, each settings category): `page` picks the saved
     page key, cache key, built-in Component and slot names. A new page adds one
     row to its `PAGES` table, a scope in `shellScope.ts`, slot names in
     `shellContext.tsx` and commands in `shellCommands.ts`. A slot repeated by
@@ -696,6 +706,34 @@ and the appearance settings.
     of Chakra's spinner. `thingsPageComponent.test.ts` checks the rules,
     commands, slots, the kind list, the background marker, the example data and
     the render policy.
+- **Builder field rows.** Password entries and Thing data are drawn by
+  `<Thingtime mods={{ layout: 'fields' | 'nested' }}>`. The built-in rows
+  (`Thingtime/ThingFields.tsx`, `ThingNested.tsx`) stay the default. A viewer's
+  own page `thingtime-fields` or `thingtime-nested` replaces them; its starting
+  point is `schemas/thingtimeApp/fieldRowsComponents.ts` (classes `ttfr-`).
+  - **Seam.** `Thingtime/OwnRows.tsx` (`WithOwnRows`) loads `OwnRowsProbe.tsx`
+    lazily and hands the layout `{document, Host}` only when a saved copy
+    exists, so nobody else loads `ShellPageHost` for a row. It is off inside
+    Builder editing and in the desktop app. It never swaps rows while someone
+    is typing. `BlockErrorBoundary` puts the built-in rows back if a copy fails.
+  - **Data.** `shell.fields` and `shell.nested`
+    (`Shell/shellFieldRowsScope.ts`, filled by `Thingtime/fieldRowsScope.ts`):
+    names, types and which controls apply. **No saved value is ever in either
+    scope or in a command's input**; `fieldRowsScope.test.ts` fails if one is.
+    Titles, chips, link addresses and values are drawn only in slots.
+    `shell.nested.rows` is the open tree flattened, one entry per visible row.
+  - **Commands.** `fields.copy`, `fields.reveal`, `fields.menu`,
+    `fields.remove`, `fields.json`, `fields.add`, `fields.add-section`,
+    `fields.reorder`, `nested.toggle`, `nested.menu`, `nested.add`,
+    `nested.indent`, `nested.expand` and `nested.collapse`. They call the same
+    functions as the built-in buttons, so reveal, masking, validation and saving
+    are one path. `useRowMenu` opens one native menu at the pressed button.
+  - **Slots.** `FIELDS_SLOT_NAMES` and `NESTED_SLOT_NAMES` in
+    `Shell/shellContext.tsx`, keyed by the row's id.
+  - **Customise.** Settings → Appearance → **Customise password entries in
+    Builder** and **Customise Thing data in Builder**.
+  - **Tests.** `fieldRowsComponents.test.ts`, `fieldRowsScope.test.ts` and
+    `test:field-rows:browser` (pixels, every control, typing speed).
 - **Builder feed page.** In Builder Thingtime (not the desktop app) the home
   feed (`/feed`) draws `schemas/thingtimeApp/feedPageComponent.ts` (classes
   `ttf-`) around the native parts. `Feed/Feed.tsx` is the seam: it builds each
@@ -1129,6 +1167,75 @@ and the appearance settings.
     their inputs, Chat's `aria-current`, the toggle's label and pressed
     state, slots, example data, editable text, block expansion and the render
     policy.
+- **Builder passwords page.** In Builder Thingtime (not the desktop app)
+  `/passwords` draws `schemas/thingtimeApp/passwordsPageComponent.ts` (classes
+  `ttpw-`, page key `thingtime-passwords`) around the password manager's
+  native parts. `Passwords/PasswordManager.tsx` (`PasswordManagerScope`) is the
+  seam: it builds each region once, draws the native layout in the desktop
+  app, and elsewhere loads `ShellPageHost` (`page="passwords"`) lazily with
+  the native layout as the Suspense fallback. The dialogs (new vault, vault
+  settings, import and export) mount once outside both layouts. The page for
+  a signed-out or temporary person stays native.
+  - **It arranges, it does not copy.** Every region is already a set of
+    editable layouts (`Settings/SettingsDocumentHost.tsx`), and people may
+    have changed theirs. So the page only places the regions. To change what
+    a region looks like, change its own layout.
+  - **Data: layout state only.** `shell.passwords.*` (`ShellPasswordsScope`,
+    built by `passwordsPageScope`): `unconfigured` (the server has no
+    encryption key), `error` (the error text), `view` (`rail`, `entry` or
+    `list`) and `has.<part>`. Any Component on the page can read this scope,
+    so an entry, a draft, a username, a vault name or id, the search text and
+    an import preview must never be added to it. `shellPasswordsScope.test.ts`
+    fails if one is. `shellPageMemory.ts` never remembers this page, so the
+    Builder canvas always shows `EXAMPLE_SHELL_PASSWORDS`.
+  - **No commands.** The parts carry their own controls.
+  - **Slots.** `passwords-toolbar`, `passwords-setup` (an authenticator setup
+    from the native app), `passwords-verification`, `passwords-passkey`,
+    `passwords-vaults`, `passwords-vault-header`, `passwords-filters`,
+    `passwords-list`, `passwords-status` and `passwords-editor` (the open
+    entry). The two notices, the columns and the open entry's card are
+    editable blocks.
+  - **Each slot appears once and never moves.** React mounts a portal again
+    when its container changes, which would drop text a person has not saved.
+    The columns change through `data-user-view="{shell.passwords.view}"` and
+    CSS. Do not put a slot in two `ttIf` branches here.
+  - **Focus and sticky.** The open entry mounts a moment after it opens, so
+    `OpenedEntryFocus` sits inside the editor and moves focus once for each
+    opened entry. The vault rail's `position: sticky` stays on the native
+    `aside`, because page styles refuse `position`; its column stretches to
+    the full row. The rail does not stick today in either layout:
+    `mainFlexRoot` (`Layout/Main.tsx`) has `overflow: hidden`.
+  - **Parity.** `passwordsPageComponent.test.ts` checks the rules, that no
+    rule reaches a native part, that the page holds no command, the slots,
+    example data, editable text, block expansion and the render policy.
+- **Builder docs home.** In Builder Thingtime (not the desktop app) `/docs`
+  draws `schemas/thingtimeApp/docsPageComponent.ts` (classes `ttdo-`, page key
+  `thingtime-docs`). `routes/docs/index.tsx` is the seam: it draws
+  `NativeDocsIndex` in the desktop app, and elsewhere loads `ShellPageHost`
+  (`page="docs"`) lazily with that native layout as the Suspense fallback.
+  `DocsLayout.tsx` (the docs navigation, the docs search and the phone bar) and
+  every other docs page stay native. Signed-out visitors get the built-in page.
+  - **All blocks.** The header, the six topic cards, the Reference map's seven
+    rows and "On this page" are ordinary blocks. Each card and row is written
+    out, not repeated from a list, so each is edited on its own. The page has
+    no slots and no commands: every control is a link.
+  - **Data.** `shell.docs` (`ShellDocsScope`): `endpoints`, `schemas`,
+    `mockups`, `designSystem` and `concepts`, the live counts in the Reference
+    map. The route reads the registries and passes the numbers in, because the
+    registries are heavy and the shell modules must not load them. The Builder
+    canvas shows `EXAMPLE_SHELL_DOCS`; the page is not remembered.
+  - **Anchors.** The card ids (`api-reference`, `design-system` and the rest)
+    are on the cards, so `/docs#design-system` works. "On this page" links are
+    written `/docs#<id>`, not `#<id>`: `ComponentLink` follows a plain `#<id>`
+    without a history entry, so Back would leave the docs home.
+  - **"On this page" does not stick.** The native one does not either, because
+    `DocsLayout.tsx` and `mainFlexRoot` (`Layout/Main.tsx`) clip their
+    overflow. The native `top: 96px` still moves it down by 96px, so the
+    Builder page has 96px of padding there.
+  - **Copy lives in two files.** Change the native page and the Component
+    together. `docsPageComponent.test.ts` fails when a text, link or card id
+    differs. It also checks the rules, the counts ("entry" or "entries"),
+    block expansion and the render policy.
 - **Reordering a templated list (`ttReorder`).** Template schema 1.11.0. On an
   element that holds one keyed `ttEach`, `ttReorder: { action, inputs?, handle? }`
   lets a visitor hold and drag a row; the drop runs `action` once with `ids`,

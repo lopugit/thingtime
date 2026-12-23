@@ -16,9 +16,13 @@ import { COLLECTION_SCHEMA_VERSIONS, ACL_OWNER } from '~/schemas/registry';
 //                  (their data, their storage), targetId = the MEMBER's user
 //                  id, crystal.groupId = the group's shareId. Mirroring the
 //                  friend-doc shape keeps every query on existing indexes:
-//                  a viewer's memberships resolve by (thingtime, targetId) —
-//                  exactly how friendIdsOf resolves — so NO new index is
+//                  a viewer's memberships resolve on the { targetId, thingtime,
+//                  createdAt, shareId } index, so NO new index is
 //                  needed (the local 64-index budget stays untouched).
+//                  A group inside a group is the same row with the INNER
+//                  group's id in targetId and crystal.memberGroupId; both
+//                  groups have one owner. groupIdsOf expands these rows on
+//                  every read. Code here that means "people" excludes them.
 //
 // Both kinds are PROTECTED_THINGTIME: only these utils (via /api/v1/groups)
 // mint or delete them; the generic things CRUD refuses them, and deleting a
@@ -37,8 +41,13 @@ const fail = (status: number, error: string): Fail => ({ ok: false, status, erro
 export type PublicGroup = {
   id: string;
   name: string;
+  /** What this role is for, in the owner's words. */
+  description?: string;
+  /** People only, and only direct ones. */
   memberCount: number;
   members: FeedAuthor[];
+  /** Groups directly inside this one. Their people count as members too. */
+  memberGroups: { id: string; name: string }[];
   createdAt: string;
   updatedAt: string;
 };
@@ -47,6 +56,9 @@ const sanitizeName = (value: unknown): string | Fail => {
   if (typeof value !== 'string' || !value.trim()) return fail(400, 'Groups need a name');
   return value.trim();
 };
+
+const sanitizeDescription = (value: unknown): string | null | Fail =>
+  value === undefined || value === null ? null : typeof value === 'string' ? value.trim() || null : fail(400, 'A group description must be text');
 
 // member ids must be real users (and never the owner — they're implicit)
 const sanitizeMemberIds = async (ownerId: string, value: unknown): Promise<string[] | Fail> => {
@@ -68,13 +80,47 @@ const sanitizeMemberIds = async (ownerId: string, value: unknown): Promise<strin
 
 // Removal must also work after an account has been deleted. Do not require a
 // live user for that side of the delta, but reject malformed input explicitly.
-const normalizeMemberIds = (value: unknown): string[] | Fail => {
-  if (!Array.isArray(value) || value.some((id) => typeof id !== 'string' || !id.trim())) return fail(400, 'removeMemberIds must be a list of user ids');
+const normalizeIds = (value: unknown, field: string, what: 'user' | 'group'): string[] | Fail => {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.some((id) => typeof id !== 'string' || !id.trim())) return fail(400, `${field} must be a list of ${what} ids`);
   return [...new Set(value.map((id: string) => id.trim()))];
 };
 
-const memberIdsByGroup = async (ownerId: string, groupIds: string[]): Promise<Map<string, string[]>> => {
-  const map = new Map<string, string[]>();
+// One message for a missing group and for somebody else's, so an id cannot be probed.
+const unknownGroup = (id: string) => fail(400, `Unknown group id: ${id}`);
+
+const sanitizeMemberGroupIds = async (ownerId: string, value: unknown, field: string, self?: string): Promise<string[] | Fail> => {
+  const wanted = normalizeIds(value, field, 'group');
+  if (!Array.isArray(wanted)) return wanted;
+  if (self && wanted.includes(self)) return fail(400, 'A group cannot be a member of itself');
+  const things = await getThingsCollection();
+  for (let offset = 0; offset < wanted.length; offset += GROUP_BATCH_SIZE) {
+    const batch = wanted.slice(offset, offset + GROUP_BATCH_SIZE);
+    const roots = await things.find({ thingtime: 'group', ownerId, shareId: { $in: batch } } as any).project({ shareId: 1 }).toArray();
+    const found = new Set(roots.map((root: any) => String(root.shareId)));
+    const missing = batch.find((id) => !found.has(id));
+    if (missing) return unknownGroup(missing);
+  }
+  return wanted;
+};
+
+/** Hold every newly nested group in the transaction that nests it, so a
+ * concurrent delete cannot leave a row that names a group which is gone. */
+const fenceMemberGroups = async (things: any, ownerId: string, ids: string[], session: any): Promise<Fail | null> => {
+  const authorizationFence = randomUUID();
+  for (let offset = 0; offset < ids.length; offset += GROUP_BATCH_SIZE) {
+    const batch = ids.slice(offset, offset + GROUP_BATCH_SIZE), filter = { thingtime: 'group', ownerId, shareId: { $in: batch } };
+    const { matchedCount } = await things.updateMany(filter, { $set: { authorizationFence } }, { session });
+    if (matchedCount === batch.length) continue;
+    const found = new Set((await things.find(filter, { session }).project({ shareId: 1 }).toArray()).map((root: any) => String(root.shareId)));
+    return unknownGroup(batch.find((id) => !found.has(id)) ?? batch[0]);
+  }
+  return null;
+};
+
+type DirectMembers = { users: string[]; groups: string[] };
+const directMembersByGroup = async (ownerId: string, groupIds: string[]): Promise<Map<string, DirectMembers>> => {
+  const map = new Map<string, DirectMembers>();
   if (!groupIds.length) return map;
   const things = await getThingsCollection();
   for (let offset = 0; offset < groupIds.length; offset += GROUP_BATCH_SIZE) {
@@ -86,28 +132,38 @@ const memberIdsByGroup = async (ownerId: string, groupIds: string[]): Promise<Ma
     for (const doc of docs as any[]) {
       const groupId = String(doc.crystal?.groupId || '');
       if (!groupId) continue;
-      const list = map.get(groupId) || [];
-      list.push(String(doc.targetId));
-      map.set(groupId, list);
+      const direct = map.get(groupId) || { users: [], groups: [] };
+      (doc.crystal.memberGroupId === undefined ? direct.users : direct.groups).push(String(doc.targetId));
+      map.set(groupId, direct);
     }
   }
   return map;
 };
 
 const projectGroups = async (ownerId: string, docs: any[]): Promise<PublicGroup[]> => {
-  const members = await memberIdsByGroup(ownerId, docs.map((doc) => String(doc.shareId)));
-  const ids = [...new Set([...members.values()].flat())];
+  const members = await directMembersByGroup(ownerId, docs.map((doc) => String(doc.shareId)));
+  const names = new Map<string, string>(docs.map((doc) => [String(doc.shareId), String(doc.crystal?.name || 'Group')]));
+  const unnamed = [...new Set([...members.values()].flatMap((direct) => direct.groups))].filter((id) => !names.has(id));
+  const things = await getThingsCollection();
+  for (let offset = 0; offset < unnamed.length; offset += GROUP_BATCH_SIZE) {
+    const roots = await things.find({ thingtime: 'group', ownerId, shareId: { $in: unnamed.slice(offset, offset + GROUP_BATCH_SIZE) } } as any)
+      .project({ shareId: 1, crystal: 1 }).toArray();
+    for (const root of roots as any[]) names.set(String(root.shareId), String(root.crystal?.name || 'Group'));
+  }
+  const ids = [...new Set([...members.values()].flatMap((direct) => direct.users))];
   const profiles = new Map<string, FeedAuthor>();
   for (let offset = 0; offset < ids.length; offset += GROUP_BATCH_SIZE) {
     for (const [id, profile] of await resolveProfiles(ids.slice(offset, offset + GROUP_BATCH_SIZE))) profiles.set(id, profile);
   }
   return docs.map((doc) => {
-    const ids = members.get(String(doc.shareId)) || [];
+    const { users: ids, groups } = members.get(String(doc.shareId)) || { users: [], groups: [] };
     return {
       id: String(doc.shareId),
-      name: String(doc.crystal?.name || 'Group'),
+      name: names.get(String(doc.shareId))!,
+      ...(typeof doc.crystal?.description === 'string' ? { description: doc.crystal.description } : {}),
       memberCount: ids.length,
       members: ids.map((id) => profiles.get(id)).filter((entry): entry is FeedAuthor => !!entry),
+      memberGroups: groups.flatMap((id) => (names.has(id) ? [{ id, name: names.get(id)! }] : [])),
       createdAt: new Date(doc.createdAt).toISOString(),
       updatedAt: new Date(doc.updatedAt).toISOString()
     };
@@ -138,28 +194,70 @@ export async function fenceOwnedGroup(ownerId: string, groupId: string, session:
   return result.matchedCount === 1;
 }
 
-const memberDoc = (ownerId: string, groupId: string, userId: string, now: Date) => ({
+// People and nested groups are separate lists over one kind of row.
+type MemberKind = 'user' | 'group';
+const memberFilter = (ownerId: string, groupId: string, kind: MemberKind) =>
+  ({ thingtime: 'group-member', ownerId, 'crystal.groupId': groupId, 'crystal.memberGroupId': { $exists: kind === 'group' } }) as any;
+
+const memberDoc = (ownerId: string, groupId: string, memberId: string, kind: MemberKind, now: Date) => ({
   shareId: randomUUID(),
   schemaVersion: THINGS_SCHEMA_VERSION,
   thingtime: ['group-member'],
-  crystal: { groupId },
+  crystal: { groupId, ...(kind === 'group' ? { memberGroupId: memberId } : {}) },
   extended: null,
   ownerId,
-  targetId: userId,
+  targetId: memberId,
   acl: [ACL_OWNER],
   tags: [],
   createdAt: now,
   updatedAt: now
 });
 
+const insertMembers = async (things: any, session: any, ownerId: string, groupId: string, ids: string[], kind: MemberKind, now: Date) => {
+  for (let offset = 0; offset < ids.length; offset += GROUP_BATCH_SIZE) {
+    await insertAccountedThings(things, ids.slice(offset, offset + GROUP_BATCH_SIZE).map((id) => memberDoc(ownerId, groupId, id, kind, now)) as any, { session });
+  }
+};
+
+type MemberChange = { replacement?: string[]; additions: string[]; removals: string[] };
+/** What a change really adds and removes, against the rows that exist now. */
+const resolveMemberChange = async (things: any, session: any, ownerId: string, groupId: string, kind: MemberKind, change: MemberChange) => {
+  const filter = memberFilter(ownerId, groupId, kind);
+  let toRemove = change.removals, toAdd = change.additions;
+  if (change.replacement) {
+    const currentDocs = await things.find(filter, { session }).project({ targetId: 1 }).batchSize(GROUP_BATCH_SIZE).toArray();
+    const current = new Set<string>(currentDocs.map((row: any) => String(row.targetId)));
+    const wanted = new Set(change.replacement);
+    toRemove = [...current].filter((id) => !wanted.has(id));
+    toAdd = change.replacement.filter((id) => !current.has(id));
+  } else if (toAdd.length) {
+    const existing = await things.find({ ...filter, targetId: { $in: toAdd } }, { session }).project({ targetId: 1 }).batchSize(GROUP_BATCH_SIZE).toArray();
+    const have = new Set(existing.map((row: any) => String(row.targetId)));
+    toAdd = toAdd.filter((id) => !have.has(id));
+  }
+  return { toAdd, toRemove };
+};
+
+const writeMemberChange = async (things: any, session: any, ownerId: string, groupId: string, kind: MemberKind, { toAdd, toRemove }: { toAdd: string[]; toRemove: string[] }, now: Date) => {
+  const filter = memberFilter(ownerId, groupId, kind);
+  for (let offset = 0; offset < toRemove.length; offset += GROUP_BATCH_SIZE) {
+    await deleteAccountedThings(things, { ...filter, targetId: { $in: toRemove.slice(offset, offset + GROUP_BATCH_SIZE) } }, { session });
+  }
+  await insertMembers(things, session, ownerId, groupId, toAdd, kind, now);
+};
+
 export const createGroup = async (
   ownerId: string,
-  input: { name?: unknown; memberIds?: unknown }
+  input: { name?: unknown; description?: unknown; memberIds?: unknown; memberGroupIds?: unknown }
 ): Promise<Fail | { ok: true; group: PublicGroup }> => {
   const name = sanitizeName(input.name);
   if (typeof name !== 'string') return name;
+  const description = sanitizeDescription(input.description);
+  if (description && typeof description !== 'string') return description;
   const memberIds = await sanitizeMemberIds(ownerId, input.memberIds);
   if (!Array.isArray(memberIds)) return memberIds;
+  const memberGroupIds = await sanitizeMemberGroupIds(ownerId, input.memberGroupIds, 'memberGroupIds');
+  if (!Array.isArray(memberGroupIds)) return memberGroupIds;
 
   const things = await getThingsCollection();
 
@@ -168,7 +266,7 @@ export const createGroup = async (
     shareId: randomUUID(),
     schemaVersion: THINGS_SCHEMA_VERSION,
     thingtime: ['group'],
-    crystal: { name },
+    crystal: { name, ...(description ? { description } : {}) },
     extended: null,
     ownerId,
     targetId: null,
@@ -177,16 +275,19 @@ export const createGroup = async (
     createdAt: now,
     updatedAt: now
   };
-  await withMongoTransaction(async (session) => {
+  const refused = await withMongoTransaction(async (session) => {
+    const gone = await fenceMemberGroups(things, ownerId, memberGroupIds, session);
+    if (gone) return gone;
     await insertAccountedThing(things, doc as any, { session });
-    for (let offset = 0; offset < memberIds.length; offset += GROUP_BATCH_SIZE) {
-      await insertAccountedThings(things, memberIds.slice(offset, offset + GROUP_BATCH_SIZE).map((userId) => memberDoc(ownerId, doc.shareId, userId, now)) as any, { session });
-    }
+    await insertMembers(things, session, ownerId, doc.shareId, memberIds, 'user', now);
+    await insertMembers(things, session, ownerId, doc.shareId, memberGroupIds, 'group', now);
+    return null;
   });
+  if (refused) return refused;
   return { ok: true, group: (await projectGroups(ownerId, [doc]))[0] };
 };
 
-// The legacy memberIds field replaces the whole list. Delta fields below are
+// memberIds and memberGroupIds each replace their own whole list. Delta fields below are
 // additive, idempotent and independently batchable by clients. Every group
 // mutation writes its root in the same transaction as its member rows, so
 // concurrent changes to the same group conflict and the driver retries from
@@ -194,24 +295,35 @@ export const createGroup = async (
 export const updateGroup = async (
   ownerId: string,
   id: unknown,
-  input: { name?: unknown; memberIds?: unknown; addMemberIds?: unknown; removeMemberIds?: unknown }
-): Promise<Fail | { ok: true; group: PublicGroup } | { ok: true; membership: { id: string; memberCount: number } }> => {
+  input: {
+    name?: unknown; description?: unknown; memberIds?: unknown; addMemberIds?: unknown; removeMemberIds?: unknown;
+    memberGroupIds?: unknown; addMemberGroupIds?: unknown; removeMemberGroupIds?: unknown;
+  }
+): Promise<Fail | { ok: true; group: PublicGroup } | { ok: true; membership: { id: string; memberCount: number; memberGroupCount: number } }> => {
   if (typeof id !== 'string' || !id.trim()) return fail(404, 'Group not found');
   const things = await getThingsCollection();
   const groupId = id.trim();
   // Do not disclose member validation details for another owner's group.
   if (!await things.findOne({ shareId: groupId, thingtime: 'group', ownerId } as any)) return fail(404, 'Group not found');
-  if (input.memberIds !== undefined && (input.addMemberIds !== undefined || input.removeMemberIds !== undefined)) {
-    return fail(400, 'Choose memberIds replacement or member deltas');
+  const isDelta = [input.addMemberIds, input.removeMemberIds, input.addMemberGroupIds, input.removeMemberGroupIds].some((value) => value !== undefined);
+  if (isDelta && (input.memberIds !== undefined || input.memberGroupIds !== undefined)) {
+    return fail(400, 'Choose memberIds and memberGroupIds replacement or member deltas');
   }
   const replacement = input.memberIds === undefined ? undefined : await sanitizeMemberIds(ownerId, input.memberIds);
   if (replacement !== undefined && !Array.isArray(replacement)) return replacement;
-  const replacementIds = replacement as string[] | undefined;
   const additions = input.addMemberIds === undefined ? [] : await sanitizeMemberIds(ownerId, input.addMemberIds);
   if (!Array.isArray(additions)) return additions;
-  const removals = input.removeMemberIds === undefined ? [] : normalizeMemberIds(input.removeMemberIds);
+  const removals = normalizeIds(input.removeMemberIds, 'removeMemberIds', 'user');
   if (!Array.isArray(removals)) return removals;
   if (additions.some((id) => removals.includes(id))) return fail(400, 'A member cannot be added and removed together');
+  const groupReplacement = input.memberGroupIds === undefined ? undefined : await sanitizeMemberGroupIds(ownerId, input.memberGroupIds, 'memberGroupIds', groupId);
+  if (groupReplacement !== undefined && !Array.isArray(groupReplacement)) return groupReplacement;
+  // Not looked up: a removal may name a group that is gone.
+  const groupRemovals = normalizeIds(input.removeMemberGroupIds, 'removeMemberGroupIds', 'group');
+  if (!Array.isArray(groupRemovals)) return groupRemovals;
+  const groupAdditions = await sanitizeMemberGroupIds(ownerId, input.addMemberGroupIds, 'addMemberGroupIds', groupId);
+  if (!Array.isArray(groupAdditions)) return groupAdditions;
+  if (groupAdditions.some((id) => groupRemovals.includes(id))) return fail(400, 'A group cannot be added and removed together');
   const now = new Date();
   const patch: Record<string, any> = { updatedAt: now };
   if (input.name !== undefined) {
@@ -219,43 +331,37 @@ export const updateGroup = async (
     if (typeof name !== 'string') return name;
     patch['crystal.name'] = name;
   }
+  if (input.description !== undefined) {
+    const description = sanitizeDescription(input.description);
+    if (description && typeof description !== 'string') return description;
+    patch['crystal.description'] = description;
+  }
 
+  // Refusals returned above; without strict null checks TypeScript keeps Fail here.
+  const people = replacement as string[] | undefined, nested = groupReplacement as string[] | undefined;
   const outcome = await withMongoTransaction(async (session) => {
+    // Refuse before the first write: returning commits. A concurrent change to
+    // this group still conflicts on the root below and retries from here.
+    const groupChange = await resolveMemberChange(things, session, ownerId, groupId, 'group', { replacement: nested, additions: groupAdditions, removals: groupRemovals });
+    const gone = await fenceMemberGroups(things, ownerId, groupChange.toAdd, session);
+    if (gone) return gone;
     const rootFilter = { shareId: groupId, thingtime: 'group', ownerId } as any;
     const rootUpdate = await updateAccountedThing(things, rootFilter, { $set: patch }, { session });
     if (!rootUpdate.matchedCount) return fail(404, 'Group not found');
     const updated = await things.findOne(rootFilter, { session });
     if (!updated) return fail(404, 'Group not found');
-    let toRemove = removals, toAdd = additions;
-    if (replacementIds !== undefined) {
-      const currentDocs = await things.find({ thingtime: 'group-member', ownerId, 'crystal.groupId': groupId } as any, { session })
-        .project({ targetId: 1 }).batchSize(GROUP_BATCH_SIZE).toArray();
-      const current = new Set<string>(currentDocs.map((row: any) => String(row.targetId)));
-      const wanted = new Set(replacementIds);
-      toRemove = [...current].filter((memberId) => !wanted.has(memberId));
-      toAdd = replacementIds.filter((memberId) => !current.has(memberId));
-    } else if (additions.length) {
-      const existing = await things.find({ thingtime: 'group-member', ownerId, 'crystal.groupId': groupId, targetId: { $in: additions } } as any, { session })
-        .project({ targetId: 1 }).batchSize(GROUP_BATCH_SIZE).toArray();
-      const have = new Set(existing.map((row: any) => String(row.targetId)));
-      toAdd = additions.filter((memberId) => !have.has(memberId));
-    }
-    if (toRemove.length) {
-      for (let offset = 0; offset < toRemove.length; offset += GROUP_BATCH_SIZE) {
-        await deleteAccountedThings(things, { thingtime: 'group-member', ownerId, 'crystal.groupId': groupId, targetId: { $in: toRemove.slice(offset, offset + GROUP_BATCH_SIZE) } } as any, { session });
-      }
-    }
-    if (toAdd.length) {
-      for (let offset = 0; offset < toAdd.length; offset += GROUP_BATCH_SIZE) {
-        await insertAccountedThings(things, toAdd.slice(offset, offset + GROUP_BATCH_SIZE).map((userId) => memberDoc(ownerId, groupId, userId, now)) as any, { session });
-      }
-    }
+    const change = await resolveMemberChange(things, session, ownerId, groupId, 'user', { replacement: people, additions, removals });
+    await writeMemberChange(things, session, ownerId, groupId, 'user', change, now);
+    await writeMemberChange(things, session, ownerId, groupId, 'group', groupChange, now);
     return { ok: true as const, doc: updated };
   });
   if (outcome.ok === false) return fail(outcome.status, outcome.error);
-  if (input.addMemberIds !== undefined || input.removeMemberIds !== undefined) {
-    const memberCount = await things.countDocuments({ thingtime: 'group-member', ownerId, 'crystal.groupId': groupId } as any);
-    return { ok: true, membership: { id: groupId, memberCount } };
+  if (isDelta) {
+    const [memberCount, memberGroupCount] = await Promise.all([
+      things.countDocuments(memberFilter(ownerId, groupId, 'user')),
+      things.countDocuments(memberFilter(ownerId, groupId, 'group'))
+    ]);
+    return { ok: true, membership: { id: groupId, memberCount, memberGroupCount } };
   }
   return { ok: true, group: (await projectGroups(ownerId, [outcome.doc]))[0] };
 };
@@ -269,6 +375,8 @@ export const deleteGroup = async (ownerId: string, id: unknown): Promise<Fail | 
     if (!removed.deletedCount) return fail(404, 'Group not found');
     // targetId carries the member, so the generic group cascade cannot see these.
     await deleteAccountedThings(things, { thingtime: 'group-member', ownerId, 'crystal.groupId': groupId } as any, { session });
+    // Rows that put this group inside another one.
+    await deleteAccountedThings(things, { thingtime: 'group-member', ownerId, targetId: groupId, 'crystal.memberGroupId': groupId } as any, { session });
     return { ok: true };
   });
 };

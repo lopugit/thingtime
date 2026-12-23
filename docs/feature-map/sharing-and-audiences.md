@@ -30,6 +30,14 @@ for migration, concurrency, reporting recovery and verification.
 | Run grants: who may run one Action (`runGrantAllows`, `sanitizeRunEntries`) | `app/api/utils/things/relationalAcl.ts` |
 | Run scope: what those runs may touch (grammar, program hash, saved row) | `app/api/utils/actions/runScope.ts`, `app/routes/api/v1/actions/run-scope` |
 | Delegated run policy, authorization and owner review | `app/api/utils/actions/delegatedRun.ts`, `app/routes/api/v1/actions/run` |
+| Keep runs on after the owner's own edit | `app/api/utils/actions/ownProgramEdit.ts`, `keepRunsAfterOwnEdit` in `delegatedRun.ts` |
+| Private app data folder of each visitor, and the confined run | `app/api/utils/things/appDataFolder.ts`, `app/api/utils/actions/appDataRun.ts`, `app/components/Builder/pageAppData.tsx` |
+| Mark on what an app wrote, and `trustedOwnData()` for every reader that treats a data Thing as authority | `app/api/utils/things/appDataMembership.ts`, `trustAppWritten` in `things.ts` (bulk op `trust`) |
+| Agreed once per app (visitor + app root + purpose) | `app/api/utils/things/appConsent.ts`, `app/routes/api/v1/things/app-consent` |
+| Choose what is included: parts of a parent, all-or-nothing save | `app/api/utils/things/shareItems.ts`, `app/routes/api/v1/things/share-items`, `app/components/Sharing/ShareItems.tsx`, `shareItemsCore.ts` |
+| People, groups and roles ticks shared by the quiet share screens | `app/components/Sharing/WhoTicks.tsx` |
+| One write per request id | `app/api/utils/things/requestReceipt.ts` |
+| What a visitor may run on an open page, the notice and its Stop control | `pageDelegation` in `delegatedRun.ts`, `app/components/Builder/pageDelegation.tsx` |
 | Shared compositions (pages/components embedding media), collaborator writes | `app/api/utils/actions/sharedComposition.ts`, `compositionMediaCore.ts`, `forkCompositionCore.ts` |
 | Fork / private copy of shared Things | `app/components/Sharing/forkThingCore.ts`, `ForkSharedThingButton.tsx`, `app/routes/api/v1/things/fork` |
 | Shared-link context in the client (`key`, `sharedRoot`) | `app/components/Sharing/SharedMedia.tsx`, `sharedMediaCore.ts` |
@@ -74,9 +82,21 @@ for migration, concurrency, reporting recovery and verification.
 - `test:run-grants:integration` runs grants, scopes, refusals and the
   no-change table through the real API on the disposable `timeline-rs` replica
   set (setup in TESTING.md, "Run grants").
+- `test:app-data-folder:integration` — the private app data folder, on the same set-up.
 - `npm --prefix remix run test:acl` (inherit chains), `test:feed`
   (`hiddenLinkContract.test.ts`, audience stacking), `test:actions`
   (shared compositions), `test:things`.
+- One traversal, `walkStoredTemplate` in `componentTemplate.ts`, finds the
+  references of a stored template for save checks, copies and backups. When the
+  renderer gains a position, add it there and to
+  `app/api/utils/webpages/referencePositions.fixture.ts`. `test:webpages` draws,
+  finds and copies every row of that table. `sharedReferencePositions` and
+  `sharedComposition` (`.integration.test.ts`, same folder) check saves, runs and
+  copies through the real API: set `TT_SHARED_TEST_URL` to a local dev stack on
+  its own disposable replica set. A shared editor's save also compares the
+  controls whose Action is chosen by a value, and those values
+  (`computedActionKeys` in `sharedCompositionCore.ts`): only the owner adds or
+  changes them.
 - `npm --prefix remix run test:acl:relational` includes validator readiness,
   monotonic timestamps, generation races and protected metadata checks. The
   isolated mixed-runtime HTTP checks are in `scripts/agent-reporting-acceptance.mjs`.
@@ -124,6 +144,19 @@ This keeps private Character-authored platform logs readable by the administrato
 who owns their audience group and rejects orphaned memberships after deletion.
 Run `socialLimits.test.mts` and the built `platform-reporting-acceptance.mjs`
 fixture for the owner/member/stranger and group-removal boundaries.
+
+A group can be a member of another group of the same owner (`memberGroupIds`,
+`addMemberGroupIds`, `removeMemberGroupIds` on `/api/v1/groups`). The row is an
+ordinary `group-member` with the inner group's id in `targetId` and
+`crystal.memberGroupId`. `groupIdsOf` in `app/api/utils/users/social.ts` walks
+up from the groups a viewer joined with one `$graphLookup`, then checks the
+owner and the live group at every step in memory, and stops at a group it has
+already counted. Code that reads
+`group-member` rows as people must exclude rows with `crystal.memberGroupId`.
+Password vaults use their own resolver (`app/api/utils/passwords/access.ts`)
+and count direct members only. The editor is **Groups inside a group** in the
+custom audience picker (`app/components/Sharing/GroupsInGroup.tsx`). End to
+end: `test:groups:nested:integration`.
 
 ## Password vault sharing
 

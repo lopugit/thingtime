@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { appendCollectionPage, collectionOffsetPage, collectionSource, indexCollectionRows } from './collectionSource';
+import { appendCollectionPage, collectionOffsetPage, collectionSource, collectionTarget, indexCollectionRows } from './collectionSource';
 
 const source = collectionSource({ action: 'read-page' })!;
 test('empty pages retain their cursor and older rows append with stable-key deduplication', () => {
@@ -50,4 +50,18 @@ test('keyed projection preserves all exact rows and ignores unsafe keys', () => 
 	assert.deepEqual(index.a, [rows[0], rows[2]]);
 	assert.deepEqual(index.b, [rows[1]]);
 	assert.equal(index.constructor, undefined);
+});
+
+test('a collection source keeps retainOnInputChange, and only listed non-ID inputs leave its target', () => {
+	const read = (inputs: Record<string, unknown>, retainOnInputChange: unknown = ['sort']) =>
+		collectionSource({ action: 'read', inputs, ...(retainOnInputChange === undefined ? {} : { retainOnInputChange }) })!;
+	const target = (inputs: Record<string, unknown>, retain?: unknown) => JSON.stringify(collectionTarget(read(inputs, retain)));
+	assert.deepEqual(read({ sort: 'new', group: 'a' }).retainOnInputChange, ['sort']);
+	assert.equal(target({ sort: 'new', group: 'a' }), target({ sort: 'old', group: 'a' }));
+	assert.equal(target({ sort: 'new', group: 'a' }), target({ group: 'a' }), 'a listed input that appears later is still view-only');
+	assert.notEqual(target({ sort: 'new', group: 'a' }), target({ sort: 'new', group: 'b' }));
+	assert.notEqual(target({ taskId: 'a' }, ['taskId']), target({ taskId: 'b' }, ['taskId']), 'an ID input always names another target');
+	for (const none of [null, 'sort', [], [1], ['taskId']]) assert.equal('retainOnInputChange' in read({ sort: 'new' }, none), false);
+	assert.equal('retainOnInputChange' in collectionSource({ action: 'read' })!, false);
+	assert.deepEqual(read({ sort: 'new', group: 'a' }).inputs, { sort: 'new', group: 'a' }, 'the read itself still sends every input');
 });

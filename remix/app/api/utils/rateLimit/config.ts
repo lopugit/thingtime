@@ -376,6 +376,7 @@ export const RATE_LIMIT_DEFAULTS: RateLimitConfig = {
 	// closed at the routes; state/command/event budgets are deliberately roomy
 	// enough for a live desktop while still bounding stuck pollers and replays.
 	'devices.read': { limit: 240, windowMs: 60_000, enabled: true },
+	'live.ticket': { limit: 60, windowMs: 10 * 60_000, enabled: true },
 	'devices.pairing': { limit: 20, windowMs: 3_600_000, enabled: true },
 	'devices.pairing.claim': { limit: 30, windowMs: 15 * 60_000, enabled: true },
 	'devices.state': { limit: 240, windowMs: 60_000, enabled: true },

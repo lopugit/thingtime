@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mapboxMarkerVisual, scaleMapboxMarker, updateMapboxOverlay } from './mapboxOverlay';
-import { mapboxPoints } from './mapboxData';
+import { mapboxColor, mapboxPoints, mapboxRoute, mapboxRouteSegments } from './mapboxData';
+import { groupMapboxMarkers, mapboxMarkerOrder } from './mapboxGrouping';
 
 test('moving excluded points stay visible without changing fitted destination bounds', () => {
 	const document = markerDocument();
@@ -20,6 +21,16 @@ test('moving excluded points stay visible without changing fitted destination bo
 	assert.deepEqual(fitted, [[[145, -37]], [[145, -37]]]);
 	updateMapboxOverlay(map, gl, [], { document, points: mapboxPoints([{ coordinates: [146, -39], fitBounds: false }]), route: null, center: [145, -37], zoom: 10, fitBounds: true });
 	assert.equal(fitted.length, 2, 'an excluded-only overlay does not move the camera');
+});
+
+test('fitPadding reaches the SDK camera; absent keeps the original 42px', () => {
+	const fitted: unknown[] = [];
+	const map = { getSource: () => null, getContainer: () => ({ clientWidth: 1000, clientHeight: 800 }), fitBounds: (_bounds: unknown, options: { padding: unknown }) => fitted.push(options.padding) };
+	const gl = { LngLatBounds: class { extend() {} isEmpty() { return false; } } };
+	const data = { document: markerDocument(), points: [], route: null, center: [145, -37] as [number, number], zoom: 10, fitBounds: true };
+	updateMapboxOverlay(map, gl, [], data);
+	updateMapboxOverlay(map, gl, [], { ...data, fitPadding: { top: 10, right: 20, bottom: 300, left: 40 } });
+	assert.deepEqual(fitted, [{ top: 42, right: 42, bottom: 42, left: 42 }, { top: 10, right: 20, bottom: 300, left: 40 }]);
 });
 
 class MarkerNode {
@@ -65,7 +76,7 @@ test('changing stops and route updates a loaded map without replacing it', () =>
 		assert.equal(first.length, 1);
 		assert.deepEqual(calls, ['add-source', 'add-layer', 'add-pin', 'fit-bounds']);
 		calls.length = 0;
-		const second = updateMapboxOverlay(map, gl, first, { points: [{ id: 'b', coordinates: [145, -38], label: 'B' }], route, center: [144, -37], zoom: 10, fitBounds: true });
+		const second = updateMapboxOverlay(map, gl, first, { points: [{ id: 'b', coordinates: [145, -38], label: 'B' }], route: { ...route, geometry: { ...route.geometry, coordinates: [[144, -37], [146, -38]] } }, center: [144, -37], zoom: 10, fitBounds: true });
 		assert.equal(second.length, 1);
 		assert.deepEqual(calls, ['remove-pin', 'set-data', 'add-pin', 'fit-bounds']);
 		calls.length = 0;
@@ -197,4 +208,135 @@ test('default keyed marker retains anchor and focused button when associated mem
 	const button = markerButton(first[0].getElement()); button.focus();
 	const next = updateMapboxOverlay({ getSource: () => null }, gl, first, { ...base, points: groupMapboxMarkers([original, { ...original, id: 'second' }], 'item.association') });
 	assert.equal(created, 1); assert.equal(next[0], first[0]); assert.equal(markerButton(next[0].getElement()), button); assert.equal(document.activeElement, button);
+});
+
+function lineMap() {
+	const layers: any[] = [], sources = new Map<string, any>(), calls: string[] = [], fitted: unknown[][] = [];
+	const canvas = { style: { isolation: '' } };
+	return {
+		layers, sources, calls, fitted, canvas,
+		getCanvasContainer: () => canvas,
+		getSource: (id: string) => sources.get(id),
+		addSource(id: string, source: any) { assert.ok(!sources.has(id)); calls.push(`add:${id}`); sources.set(id, { ...source, setData(data: unknown) { calls.push(`data:${id}`); this.data = data; } }); },
+		addLayer(layer: any) { layers.push({ ...layer, paint: { ...layer.paint } }); },
+		removeLayer(id: string) { calls.push(`remove:${id}`); layers.splice(layers.findIndex(layer => layer.id === id), 1); },
+		removeSource(id: string) { assert.ok(!layers.some(layer => layer.source === id), 'layer goes before its source'); sources.delete(id); },
+		setPaintProperty(id: string, name: string, value: unknown) { calls.push(`paint:${id}:${name}`); layers.find(layer => layer.id === id).paint[name] = value; },
+		fitBounds: (bounds: { coordinates: unknown[] }) => fitted.push(bounds.coordinates)
+	};
+}
+const lineGl = {
+	LngLatBounds: class { coordinates: unknown[] = []; extend(value: unknown) { this.coordinates.push(value); } isEmpty() { return !this.coordinates.length; } },
+	Marker: class { element: MarkerNode; constructor(options: { element: MarkerNode }) { this.element = options.element; } getElement() { return this.element; } setLngLat() { return this; } addTo() { return this; } remove() {} }
+};
+const line = (...coordinates: [number, number][]) => ({ type: 'Feature' as const, properties: {} as Record<string, never>, geometry: { type: 'LineString' as const, coordinates } });
+const lineData = { document: markerDocument(), points: [], route: line([144, -37], [145, -38]), center: [144, -37] as [number, number], zoom: 10, fitBounds: false };
+
+test('route colours accept only plain colours in a form the SDK can parse', () => {
+	const variables: Record<string, string> = { '--day': ' #0a7 ', '--bad': 'url(x)' };
+	const read = (name: string) => variables[name] ?? '';
+	for (const [input, expected] of [
+		['#c4513c', '#c4513c'], ['#0A7', '#0A7'], ['#0a7f', 'rgba(0,170,119,1)'], ['#00000080', 'rgba(0,0,0,0.502)'],
+		['rgb(1, 2, 3)', 'rgba(1,2,3,1)'], ['rgba(1,2,3,.5)', 'rgba(1,2,3,.5)'], ['rgb(1 2 3 / 50%)', 'rgba(1,2,3,50%)'],
+		['hsl(200deg 50% 40%)', 'hsla(200,50%,40%,1)'], ['hsl(200 50 40)', 'hsla(200,50%,40%,1)'], ['var(--day)', '#0a7']
+	]) assert.equal(mapboxColor(input, read), expected, input);
+	for (const input of [undefined, null, 7, {}, ['#fff'], '', '#12', '#12345', 'url(https://example.test/x)', 'rgb(1,2)', '#fff;background:url(x)', 'expression(1)', 'var(--missing)', 'var(--bad)', 'var(--day, url(x))'])
+		assert.equal(mapboxColor(input, read), undefined, String(input));
+	assert.equal(mapboxColor('var(--day)'), undefined);
+	const long = 'rgb(' + '1'.repeat(50_000), started = performance.now();
+	assert.equal(mapboxColor(long), undefined);
+	assert.equal(mapboxColor('var(--long)', () => long), undefined);
+	assert.ok(performance.now() - started < 100, 'long text is refused without scanning it');
+});
+
+test('the single route line keeps its default paint and recolours in place', () => {
+	const map = lineMap();
+	updateMapboxOverlay(map, lineGl, [], lineData);
+	assert.deepEqual(map.layers, [{ id: 'tt-route', type: 'line', source: 'tt-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#2d677a', 'line-width': 5 } }]);
+	const color = () => map.layers[0].paint['line-color'];
+	updateMapboxOverlay(map, lineGl, [], { ...lineData, lineColor: '#c4513c' });
+	assert.equal(color(), '#c4513c');
+	updateMapboxOverlay(map, lineGl, [], { ...lineData, lineColor: '#c4513c', routeColor: 'var(--day)', readVariable: () => '#123456' });
+	assert.equal(color(), '#123456');
+	updateMapboxOverlay(map, lineGl, [], { ...lineData, lineColor: '#c4513c', routeColor: 'url(x)' });
+	assert.equal(color(), '#c4513c');
+	assert.deepEqual(map.calls.filter(call => !call.startsWith('paint:')), ['add:tt-route'], 'colour changes never touch the source');
+	map.calls.length = 0;
+	updateMapboxOverlay(map, lineGl, [], { ...lineData, lineColor: '#c4513c' });
+	assert.deepEqual(map.calls, []);
+});
+
+test('segments normalize author input and skip lines that cannot be drawn', () => {
+	const geometry = { type: 'LineString', coordinates: [[144, -37], [145, -38]] };
+	assert.deepEqual(mapboxRouteSegments([
+		{ id: 'a', geometry, color: '#111111', width: '8', opacity: 0.5, dashed: true },
+		{ id: 'a', points: [[1, 2], { coordinates: [3, 4] }, null, ['x', 1]], width: -1, opacity: 'x' },
+		{ id: 'short', points: [[1, 2]] }, null, { geometry: line([5, 6], [7, 8]) }
+	]), [
+		{ route: line([144, -37], [145, -38]), color: '#111111', width: 8, opacity: 0.5, dashed: true },
+		{ route: line([1, 2], [3, 4]) },
+		{ route: line([5, 6], [7, 8]) }
+	]);
+	const elevated = { type: 'LineString', coordinates: [[1, 2, 30], [3, 4, 50]] };
+	assert.deepEqual(mapboxRoute(elevated), line([1, 2], [3, 4]));
+	assert.deepEqual(mapboxRouteSegments([{ geometry: elevated }, { points: [[1, 2, 30], { coordinates: [3, 4, 50] }] }]), [{ route: line([1, 2], [3, 4]) }, { route: line([1, 2], [3, 4]) }]);
+	for (const coordinates of [[], [[9, 9]]]) assert.deepEqual(mapboxRouteSegments([{ geometry: { type: 'LineString', coordinates }, points: [[1, 2], [3, 4]] }]), [{ route: line([1, 2], [3, 4]) }], 'short geometry falls back to points');
+	assert.deepEqual(mapboxRouteSegments([{ geometry, width: 1e300, opacity: 4 }, { geometry, width: 0.01, opacity: -1 }]).map(({ width, opacity }) => [width, opacity]), [[64, 1], [0.5, 0]]);
+	for (const value of [undefined, null, {}, 'x', []]) assert.deepEqual(mapboxRouteSegments(value), []);
+	assert.equal(mapboxRouteSegments(Array.from({ length: 500 }, () => ({ geometry }))).length, 500);
+});
+
+test('segments share one source and layer, update in place and leave nothing behind', () => {
+	const map = lineMap();
+	const draw = (value: unknown, extra = {}) => { map.calls.length = 0; updateMapboxOverlay(map, lineGl, [], { ...lineData, routeSegments: mapboxRouteSegments(value), ...extra }); };
+	const id = 'tt-route-segments';
+	const drawn = () => map.sources.get(id).data.features.map(({ properties }: any) => properties);
+	const a = { id: 'a', points: [[1, 2], [3, 4]], color: '#111111' }, b = { id: 'b', points: [[3, 4], [5, 6]], color: 'nope' }, c = { id: 'c', points: [[5, 6], [7, 8]], width: 9, opacity: 0.4, dashed: true };
+	draw([]);
+	assert.deepEqual([...map.sources.keys()], ['tt-route']);
+	draw([a, b], { routeColor: '#222222', fitBounds: true });
+	assert.deepEqual(map.calls, ['remove:tt-route', `add:${id}`]);
+	assert.deepEqual(map.layers.map(layer => [layer.id, layer.layout['line-sort-key'], layer.paint]), [[id, ['get', 'order'], { 'line-color': ['get', 'color'], 'line-width': ['get', 'width'], 'line-opacity': ['get', 'opacity'] }]]);
+	assert.deepEqual(drawn(), [{ order: 0, color: '#111111', width: 5, opacity: 1, dashed: false }, { order: 1, color: '#222222', width: 5, opacity: 1, dashed: false }]);
+	assert.deepEqual(map.fitted, [[[144, -37], [145, -38], [1, 2], [3, 4], [3, 4], [5, 6]]]);
+	draw([a, b], { routeColor: '#222222' });
+	assert.deepEqual(map.calls, [], 'unchanged segments are left alone');
+	draw([c, a, b]);
+	assert.deepEqual(map.calls, [`data:${id}`, `paint:${id}:line-dasharray`], 'a new order is one data update');
+	assert.deepEqual(drawn().map((line: any) => [line.order, line.color, line.width, line.opacity, line.dashed]), [[0, '#2d677a', 9, 0.4, true], [1, '#111111', 5, 1, false], [2, '#2d677a', 5, 1, false]]);
+	draw([a]);
+	assert.equal(map.layers[0].paint['line-dasharray'], undefined);
+	draw(Array.from({ length: 5000 }, (_, index) => ({ ...a, id: index })));
+	assert.equal(map.layers.length, 1); assert.equal(map.sources.size, 1); assert.equal(drawn().length, 5000);
+	draw(undefined);
+	assert.deepEqual([...map.sources.keys()], ['tt-route']);
+	draw(undefined, { route: null });
+	assert.equal(map.layers.length + map.sources.size, 0);
+});
+
+test('marker order stacks composed and default markers, then clears', () => {
+	const map = lineMap(), document = markerDocument();
+	const points = [['a', 5], ['b', -2], ['c', undefined], ['d', 1.5], ['e', 5]].map(([id, order]) => ({ id: String(id), label: '', coordinates: [1, 2] as [number, number], ...(order === undefined ? {} : { order: Number(order) }) }));
+	const markerElements = new Map(['a', 'b'].map(id => [JSON.stringify(['', id]), document.createElement('div')]));
+	const data = { ...lineData, document, route: null, points, markerElements };
+	const layers = (pins: any[]) => pins.map(pin => pin.getElement().style.zIndex);
+	let pins = updateMapboxOverlay(map, lineGl, [], data);
+	assert.deepEqual(layers(pins), ['3', '0', '1', '2', '3']);
+	assert.equal(map.canvas.style.isolation, 'isolate');
+	pins = updateMapboxOverlay(map, lineGl, pins, { ...data, points: points.map(({ order: _order, ...point }) => ({ ...point, selected: point.id === 'd', ...(point.id === 'e' ? { group: 'route' as const } : {}) })) });
+	assert.deepEqual(layers(pins), ['', '', '', '2', '1'], 'today’s stacking without orders');
+	assert.equal(map.canvas.style.isolation, '');
+});
+
+test('marker order reads the bound path like markerGroupPath', () => {
+	const [first, second, plain] = mapboxPoints([
+		{ id: 'a', coordinates: [1, 2], place: 'x', zIndex: 2 }, { id: 'b', coordinates: [1, 2], place: 'x', zIndex: '7', selected: true }, { id: 'c', coordinates: [1, 2], zIndex: 'top' }
+	]);
+	assert.equal(mapboxMarkerOrder(first, 'item.zIndex'), 2);
+	assert.equal(mapboxMarkerOrder(second, 'point.selected'), 1);
+	assert.equal(mapboxMarkerOrder(plain, 'item.zIndex'), undefined);
+	for (const path of [undefined, '', 'zIndex', 'item.__proto__', 'item.missing']) assert.equal(mapboxMarkerOrder(first, path), undefined);
+	const [group] = groupMapboxMarkers([first, second], 'item.place');
+	assert.equal(mapboxMarkerOrder(group, 'item.zIndex'), 7, 'a shared marker uses its highest member');
+	assert.equal(mapboxMarkerOrder(group, 'point.selected'), 1);
 });

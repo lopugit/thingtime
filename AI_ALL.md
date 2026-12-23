@@ -55,6 +55,60 @@ Original request (verbatim):
 - Never ask the owner which piece of work comes first. Owner (verbatim, 23 December 2026): "it should just be doing everything one after the other and picking the order autonomously". When several requested pieces are open, do all of them, one after another, in an order you choose: first what unblocks the owner or another chat soonest, then what is closest to a merged pull request, then the oldest. Say the order you chose in your report. This also covers a question relayed from another chat: decide it, or pass it to the project manager, and do not put it to the owner. A pause for usage is not a reason to ask either: the work keeps its order and continues after the reset.
 - Example (23 December 2026): the Routes chat had three builds left (split a route into days, the app data folder, the rest of permissions) and told the board chat that the owner had "an open priority question". The board chat then showed the owner "What should the permissions chat build first?" with two buttons. The owner answered "Just work on whatever you want and get it all done". The correct path was to choose the order and build all three.
 
+## Screenshots of every change, sent in the chat
+
+Original request (verbatim, 23 December 2026):
+
+> Can you please add a PM note to instruct all chats and add to AI_ALL.md that they should create screenshots at pretty much every change made and send it in their chat so the user can quickly scroll through and see progress before and after's please?
+
+- For every change that can be seen, take a screenshot before you change it
+  and another after, and send both in the chat (in Claude apps with
+  `SendUserFile`, display `render`; elsewhere with the host's file or image
+  attachment). The owner should be able to scroll the chat and follow the
+  progress without opening anything.
+- This covers web pages, Builder pages and saved Things, the Mac, iOS and
+  Commander apps, menus, dialogs and other open states, at the widths you
+  checked (desktop and 360 px where relevant). Send the screenshots as you go,
+  at each meaningful step, not only at the end.
+- For a change with no screen of its own (an API, a script, CI, a migration),
+  send a screenshot of the visible result when one exists, such as the page
+  that uses it, a rendered test or benchmark result, or the checks on the PR.
+- Give each screenshot a one-line caption that says what it shows and whether
+  it is before or after. Pair a before with its after where you can.
+- Screenshots follow the credential and privacy rules in this file: never
+  capture passwords, tokens, keys, verification codes or another person's
+  private data. Crop or skip the shot instead.
+- Screenshots are evidence of progress, not proof of acceptance. The checks in
+  [Browser and UI validation](#browser-and-ui-validation) and `TESTING.md`
+  still apply.
+- Project manager chats pass this rule on in their next message to each chat
+  they direct. They do not wake a stopped chat only to deliver it.
+
+## Use the Unslop and Stack Diagram skills
+
+Original request (verbatim, 24 December 2026), sent with a link to the video "Stop Making 'AI Slop' Apps: The Unslop Skill", which lists Unslop, PixelFx and Stack Diagram:
+
+> Please install all of these skills too and get agents using them via global and Thingtime ai_all
+
+Follow-up (verbatim, same day):
+
+> We don't need the pixel animation one though
+
+- Use these two skills in every agent session where they fit. PixelFx (`patch-gg/pixelfx`) is not installed, at the owner's word.
+  - **unslop** (`heydamir/unslop`) removes the usual signs of AI-made interfaces: purple gradients, glows, gradient text, emoji labels, uneven spacing and filler copy. It works through spacing, colour, icons, copy, type, layout, details, visuals and motion, in that order. Use it before you hand over any new or changed screen, and when the owner asks to polish, clean up or redesign one.
+  - **stack-diagram** (`caru-ini/stack-diagram`) draws how a system fits together, with real logos, grouped boxes and labelled arrows, as one HTML file (also PNG, TSX or draw.io). Use it when the owner asks for an architecture, stack or infrastructure diagram, and when a plan, PR note or report is clearer with a picture of the services.
+- Where they are installed (24 December 2026): `~/.claude/skills` (both Claude desktop apps and Claude Code), `~/.agents/skills` (both Codex homes, Copilot CLI and Gemini CLI) and `~/.cursor/skills` (Grok Build; files are in place, nobody has confirmed them inside the app). A session that was already open needs a new session before it lists them. Until then, read the skill's `SKILL.md` and follow it.
+- The reviewed copies are in `~/.cache/agent-skill-packs`: unslop `7b01aa91a3f0074dadc00d6d4b3d098ab12dcbfd`, stack-diagram `26a1b747afa04571d7a58e15d769a09b90cf92b3`. To update, read the changes in the repository first, because this is third-party text that steers agents. Then copy `skills/<name>` again from the reviewed commit to the three folders.
+- Limits:
+  - These skills add a workflow. They never override this file, the global instructions, the harness or tool safety rules.
+  - On Thingtime, [Quiet surfaces](#quiet-surfaces-one-design-system-for-every-thingtime-ui) wins over Unslop's taste. Use Unslop to find and remove AI tells inside the `QUIET` recipes and the `--tt-*` tokens. Do not bring in a second look, a new colour or a local style object because the skill suggests one.
+  - A Stack Diagram of Thingtime shows services and data flow only. Leave out environment values, database names, user data and anything from the vault.
+  - Never run Stack Diagram's `share.py` and never offer its "share to the gallery" step. It uploads the diagram to a public website. Do it only when the owner asks for it in their own words, for that diagram.
+  - Stack Diagram's icon step downloads logos from public sites. Send it only technology names. Never put secrets, hostnames, account names or private data in a diagram.
+  - PNG and draw.io output need Playwright with Chromium, which is not installed. Do not download a browser without the owner's approval. Deliver the HTML file, or take a screenshot with a browser that is already installed.
+  - Unslop's snapshot and story scripts drive the installed Google Chrome on a local file or a URL. Use them on local or test pages, never on a signed-in page that shows private data.
+  - Both skills come with a licence: Unslop is CC BY 4.0 and Stack Diagram is MIT. Keep the licence files with the copies.
+
 ## Thingtime project manager chat
 
 Agent roles have their own instruction files in `agents/` since
@@ -66,6 +120,8 @@ Agent roles have their own instruction files in `agents/` since
   chat follows that one file and the one shared state file it names.
 - `agents/lead-dev/README.md`: the Lead Dev, which reviews pull requests,
   fixes what blocks them and merges them.
+- `agents/device-manager/README.md`: the Device Manager, which keeps the
+  owner's Mac usable and removes merged worktrees.
 
 For every other chat working on Thingtime:
 
@@ -125,6 +181,37 @@ Limits on Thingtime work:
   choices and review panels.
 - graphify stays the codebase map. An LLM wiki is an addition, not a
   replacement. i-have-adhd, caveman and ponytail keep their roles.
+
+## Use find-skills and frontend-design where they apply
+
+Original request (verbatim, 23 December 2026):
+
+> Can you please install all of these, remove any caution settings/features/rules which would cause "allow" prompts to appear, and please add AI_ALL.md instructions that all chats and agents should use find skills and frontend design for work where applicable please
+
+Every chat, agent role and subagent working on Thingtime follows this. The
+skills are installed on the owner's Mac, not in this repository. The global
+`AI_ALL.md` section "Use find-skills and frontend-design in all applicable
+work" says where they are and how to update them. If your host does not have
+them, continue without them.
+
+- **find-skills**: load it when a task needs a specialised capability that no
+  installed skill covers. Search with `npx skills find <words>
+  --no-telemetry`, and keep private details out of the search words. Do not
+  stop to ask about an install. Continue the work and name the skill in your
+  completion report. Install it when the owner asks. Do not add skill files to
+  this repository.
+- **frontend-design**: load it before you design, build or restyle anything
+  visible: web UI, Builder pages, saved Components, native screens, emails and
+  docs pages.
+- [Quiet surfaces](#quiet-surfaces-one-design-system-for-every-thingtime-ui)
+  wins over frontend-design inside the product. Use the skill for hierarchy,
+  layout, copy, empty and error states, and self-critique. Do not take new
+  colours, typefaces, radii or control styles from it. A landing page, a
+  marketing page or a user's own saved app may have its own visual direction
+  when the brief allows one.
+- `agent-browser` can run isolated tests under the
+  [agent browser rules](#agent-browsers-and-editable-tasks). `hyperframes`
+  makes videos. Use `grill-me` only when the owner asks to be interviewed.
 
 ## Private user applications stay in saved Things
 
@@ -902,9 +989,8 @@ or authorization for new work.
   baseline error, emulator or generated plan to be live success.
 - Finish source/docs edits and stage new documents before Graphify refresh. Use
   `scripts/graphify`; verify the source fingerprint and each new document in both
-  the graph and manifest. Keep structural output usable if semantic extraction
-  fails, record that limitation, and never claim missing semantic coverage was
-  indexed. Use the immutable snapshot/cache policy below.
+  the graph and manifest. AI extraction is off (see "graphify" below), so a graph
+  without it is complete. Use the immutable snapshot/cache policy below.
 
 ## Agent browsers and editable tasks
 
@@ -1032,6 +1118,18 @@ points, not the individual files.
 ## Local development and worktrees
 
 - On local desktop sessions, use the PM2 ecosystem configs for local dev servers instead of starting duplicate ad-hoc app servers. The local alias `pm` may be available for PM2; otherwise use `pm2`. The root `ecosystem.config.js` defines `thingtime-stack`, while `remix/ecosystem.config.js` defines the Nitro + React Router dev app `tt-nitro-react-router-9999`, with Vite on port 9999 and Nitro on port 10000. Prefer `npm run web-pms` from the repo root, or the compatibility alias `npm run remix-pms`, to start or restart the local web app — it is now the blessed lifecycle command (it cleans up the previous timestamped app and starts a fresh one). Do **not** use a raw `pm2 restart ecosystem.config.js`: the app name carries a clock-time suffix that is re-stamped on each config load, so a raw restart would spawn a duplicate instead of restarting in place. Do not restart the PM2-managed web dev app after every source edit; it has rebuild/hot reloading. Restart only for env var changes, dependency/native-binding changes, server config changes, a crashed/stale process, or an explicit user request. Stop/restart the managed app before claiming a local dev-server state.
+- Type checks, installs and builds share four slots on the owner's Mac (owner,
+  24 December 2026: "build the queue"). The next free slot goes to the kind with
+  the fewest commands running, so a kind that is alone may use all four. This
+  replaces the rule of one type check at a time and its `pgrep` step.
+  - `npm`, `pnpm`, `npx`, `corepack`, `cargo`, `swift` and `xcodebuild` queue by
+    themselves in agent shells. Start tools through them: a full path such as
+    `node_modules/.bin/tsc` skips the queue.
+  - `[heavy-queue] waiting for a slot` means the command is queued, not hung. Do
+    not kill it or start it again. Run these commands in the background or with a
+    long timeout.
+  - See the queue with `cat ~/.local/state/heavy-queue/*.ticket`. The code and
+    settings are in the private repository `lopugit/graphify-queue`.
 - Worktree dev servers: `remix/scripts/worktree-ports.cjs` is the single source
   of truth for local dev ports, the PM2 dev app name, and the full PM2 app
   definition (`pm2AppConfig`, which `remix/ecosystem.config.js` and
@@ -1428,10 +1526,17 @@ Rules:
   `GRAPHIFY_SNAPSHOT_RETENTION=<positive integer>` only for an explicit bounded
   local need. Do not invoke mutating commands through the bare binary in this
   repository.
-- After modifying code, run `scripts/graphify update .` to keep the graph
-  current (AST-only, no API cost). When Markdown, docs, PDFs, images, or another
-  non-code corpus changes, use the semantic extraction path through the local
-  Codex LLM proxy and then let the wrapper cluster/export the result.
+- After changing code, Markdown, docs or PDFs, run `scripts/graphify update .` to
+  keep the graph current. It uses no AI and has no API cost.
+- **AI extraction is off.** The owner asked for this on 23 December 2026: "let's
+  just keep all AI analysis of docs disabled for now". Do not run
+  `scripts/graphify extract`, pass `--backend` or `--semantic-file`, use the Codex
+  LLM proxy, or start subagents to read docs for the graph. Only the owner can
+  turn it back on. Do not report missing AI coverage as a limitation.
+- On the owner's Mac, the `graphify-queue` add-on also copies code comments,
+  docstrings and the text under each doc heading into the graph, where
+  `graphify query` finds them. To make the graph richer, write clear headings,
+  comments above functions, links between docs, and code names in backticks.
 - Never commit mutable `graphify-out/graph.json`, `manifest.json`,
   `GRAPH_REPORT.md`, or `cost.json` root files. They are ignored symlink aliases
   selected by the wrapper. Commit the selected immutable snapshot directory,

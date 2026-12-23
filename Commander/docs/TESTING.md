@@ -84,6 +84,18 @@
       had the preset ticked gains them once. Run a backup with live updates on. `select count(*) from record_history
       where path >= '/Volumes/<disk>/' and path < '/Volumes/<disk>0'` must grow by a few rows at most, not by the
       number of files in the backup, and Commander's Node process must return to idle afterwards.
+- [ ] Low resource use (23 December 2026): with the installed app, live updates on and other programs busy (a build, a
+      package install, several agents), sum the CPU time of the Commander Node process and its `commander-indexer`
+      children over at least five minutes (`ps -axo pid,ppid,time,rss,command`). They must stay a small fraction of one
+      core together, and the Node process must not keep growing. `filesystem-events.json` must stay `reconciled: true`
+      after the first full scan instead of returning to "More changes arrived than can be saved one by one" or "Some
+      changes were reported without the paths they affected". Create a
+      file while this runs: it must be searchable within seconds. Writing many files inside an ignored folder such as
+      `node_modules` must not add work for the Node process. Automated: `event_filter.rs`, `tests/watch.rs`,
+      `a_full_scan_that_finds_nothing_new_rewrites_nothing` and `filesystemChanges.test.ts`.
+- [ ] Ejected disks (23 December 2026): index a disposable disk image containing two files, eject it, and mount it again
+      after changing one of them. Its results disappear and return, and `record_history` gains no `removed` rows and
+      only one `changed` row for the file that differs.
 - [ ] File history in Thingtime (20 December 2026): with this Commander installed, the Thingtime Mac app's History page
       must list the disposable file's Removed, Changed and Added rows newest first under "Files on this Mac". An older
       Commander that cannot page newest first must be reported as needing an update, not as an empty history.

@@ -46,7 +46,8 @@ export interface WebpageBlock {
 	css?: Record<string, string>;
 	// component
 	component?: string;
-	args?: Record<string, string | number | boolean>;
+	// argument values: any Thing value (componentArguments.ts)
+	args?: Record<string, unknown>;
 	argBindings?: Record<string, string | number | boolean>;
 	// container
 	direction?: WebpageContainerDirection;
@@ -95,11 +96,16 @@ export interface WebpageCrystal {
 	version?: number;
 	forkOf?: string;
 	previewBg?: string;
+	/** 'app' fills the screen under the top bar; absent is an ordinary scrolling page. */
+	viewport?: 'app';
 	activationAction?: WebpageActivation;
 	// the behaviour suite (installable app bundle) this page belongs to
 	suiteKey?: string;
 	blocks: WebpageBlock[];
 }
+
+/** Page settings saved beside the blocks. An absent key keeps the saved value; viewport null clears it. */
+export type WebpageSaveOptions = { name?: string; acl?: string[]; viewport?: 'app' | null };
 
 export const MAX_BLOCKS = Number.POSITIVE_INFINITY;
 export const MAX_BLOCK_DEPTH = Number.POSITIVE_INFINITY;

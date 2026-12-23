@@ -1,3 +1,4 @@
+import { WithOwnRows } from './OwnRows';
 import { ThingFields } from './ThingFields';
 import { ThingNested } from './ThingNested';
 import React from 'react';
@@ -164,10 +165,10 @@ type ThingtimeComponentProps = ThingtimeProps & any;
 // global Thing store, context-menu exports, window.meta, undo history and
 // persistent caches.
 export const Thingtime = (args: ThingtimeComponentProps = {}) => args.mods?.layout === 'fields'
-  ? <ThingFields thing={args.thing ?? args.value ?? {}} schema={args.schema} edit={args.edit === true} disabled={args.disabled === true} copyable={args.copyable !== false}
-      locked={args.locked} options={args.options} labels={args.labels} leading={args.leading} selectedId={args.selectedId} onChange={args.onChange} />
+  ? <WithOwnRows page="fields">{own => <ThingFields own={own} thing={args.thing ?? args.value ?? {}} schema={args.schema} edit={args.edit === true} disabled={args.disabled === true} copyable={args.copyable !== false}
+      locked={args.locked} options={args.options} labels={args.labels} leading={args.leading} selectedId={args.selectedId} onChange={args.onChange} />}</WithOwnRows>
   : args.mods?.layout === 'nested'
-    ? <ThingNested thing={args.thing ?? args.value ?? {}} schema={args.schema} edit={args.edit === true} disabled={args.disabled === true} indent={args.mods.indent} label={args.label} onChange={args.onChange} />
+    ? <WithOwnRows page="nested">{own => <ThingNested own={own} thing={args.thing ?? args.value ?? {}} schema={args.schema} edit={args.edit === true} disabled={args.disabled === true} indent={args.mods.indent} label={args.label} onChange={args.onChange} />}</WithOwnRows>
     : <ThingtimeTree {...args} />;
 // Exported so the embed bundle can draw the tree without carrying the fields
 // renderer: every third-party host page downloads that bundle.

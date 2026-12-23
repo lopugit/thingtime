@@ -11,7 +11,9 @@ type MarkerAppearance = {
 };
 export type LngLat = [number, number];
 export type MapboxMarkerGroup = { key: string | number; count: number; selected: boolean; members: Array<{ point: MapboxPoint; item: Record<string, unknown> }> };
-export type MapboxPoint = { overlayKey?: string; markerGroup?: MapboxMarkerGroup; id: string; coordinates: LngLat; label: string; markerLabel?: string; color?: string; selected?: boolean; fitBounds?: boolean; group?: 'favourite' | 'route'; appearance?: MarkerAppearance; item?: Record<string, unknown> };
+export type MapboxRoute = { type: 'Feature'; properties: Record<string, never>; geometry: { type: 'LineString'; coordinates: LngLat[] } };
+export type MapboxRouteSegment = { route: MapboxRoute; color?: string; width?: number; opacity?: number; dashed?: boolean };
+export type MapboxPoint = { overlayKey?: string; markerGroup?: MapboxMarkerGroup; id: string; coordinates: LngLat; label: string; markerLabel?: string; color?: string; selected?: boolean; fitBounds?: boolean; group?: 'favourite' | 'route'; order?: number; appearance?: MarkerAppearance; item?: Record<string, unknown> };
 
 export function publicMapboxToken(value: unknown): string | null {
 	const token = value && typeof value === 'object' ? (value as Record<string, unknown>).publicToken : null;
@@ -119,6 +121,28 @@ export function mapboxHeight(value: unknown): number | string {
 	return 420;
 }
 
+export type MapboxPadding = { top: number; right: number; bottom: number; left: number };
+const DEFAULT_FIT_PADDING = 42;
+const MAX_FIT_PADDING = 4096;
+
+/** Pixels kept clear around fitted points. A side that is missing or not a number keeps the default. */
+export function mapboxFitPadding(value: unknown): MapboxPadding {
+	const side = (input: unknown, fallback: number) => {
+		const parsed = typeof input === 'number' || (typeof input === 'string' && input.trim()) ? Number(input) : NaN;
+		return Number.isFinite(parsed) ? Math.min(MAX_FIT_PADDING, Math.max(0, parsed)) : fallback;
+	};
+	const sides = value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
+	const every = side(value, DEFAULT_FIT_PADDING);
+	return { top: side(sides?.top, every), right: side(sides?.right, every), bottom: side(sides?.bottom, every), left: side(sides?.left, every) };
+}
+
+/** The SDK ignores a fit whose padding leaves no map, so shrink it to leave a tenth of each axis. */
+export function boundMapboxPadding(padding: MapboxPadding, width: number, height: number): MapboxPadding {
+	const ratio = (used: number, size: number) => (size > 0 && used > size * 0.9 ? (size * 0.9) / used : 1);
+	const x = ratio(padding.left + padding.right, width), y = ratio(padding.top + padding.bottom, height);
+	return { top: padding.top * y, right: padding.right * x, bottom: padding.bottom * y, left: padding.left * x };
+}
+
 /** Only the active route may consume a live, in-memory Navigation result. */
 export function activeMapboxNavigation(value: unknown, routeId: unknown): Record<string, any> | null {
 	return value && typeof value === 'object' && !Array.isArray(value) && typeof routeId === 'string' && routeId &&
@@ -172,13 +196,62 @@ export function mapboxOrderedRoutePoints(value: unknown, navigation: Record<stri
 	});
 }
 
-export function mapboxRoute(value: unknown): { type: 'Feature'; properties: Record<string, never>; geometry: { type: 'LineString'; coordinates: LngLat[] } } | null {
+/** GeoJSON positions may carry elevation after longitude and latitude. */
+const withoutElevation = (position: unknown): unknown => Array.isArray(position) && position.length > 2 ? position.slice(0, 2) : position;
+
+export function mapboxRoute(value: unknown): MapboxRoute | null {
 	const candidate = value && typeof value === 'object' ? value as Record<string, unknown> : null;
 	const geometry = candidate?.type === 'Feature' ? candidate.geometry : candidate;
 	if (!geometry || typeof geometry !== 'object') return null;
 	const line = geometry as { type?: unknown; coordinates?: unknown };
-	if (line.type !== 'LineString' || !Array.isArray(line.coordinates) || !line.coordinates.every(validCoordinates)) return null;
-	return { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line.coordinates } };
+	if (line.type !== 'LineString' || !Array.isArray(line.coordinates)) return null;
+	const coordinates = line.coordinates.map(withoutElevation);
+	return coordinates.every(validCoordinates) ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } } : null;
+}
+
+const numeric = (value: unknown) => typeof value === 'number' || (typeof value === 'string' && value.trim()) ? Number(value) : NaN;
+
+/** Author-supplied lines in list order. Lines that cannot be drawn are skipped. */
+export function mapboxRouteSegments(value: unknown): MapboxRouteSegment[] {
+	if (!Array.isArray(value)) return [];
+	return value.flatMap((entry) => {
+		const input = asRecord(entry);
+		let route = mapboxRoute(input.geometry);
+		if ((route?.geometry.coordinates.length ?? 0) < 2 && Array.isArray(input.points)) {
+			const points = input.points.map((point) => withoutElevation(Array.isArray(point) ? point : asRecord(point).coordinates));
+			route = mapboxRoute({ type: 'LineString', coordinates: points.filter(validCoordinates) });
+		}
+		if (!route || route.geometry.coordinates.length < 2) return [];
+		const width = numeric(input.width), opacity = numeric(input.opacity);
+		return [{
+			route,
+			...(typeof input.color === 'string' ? { color: input.color } : {}),
+			...(Number.isFinite(width) && width > 0 ? { width: Math.min(64, Math.max(0.5, width)) } : {}),
+			...(Number.isFinite(opacity) ? { opacity: Math.min(1, Math.max(0, opacity)) } : {}),
+			...(input.dashed === true || input.dashed === 'true' ? { dashed: true } : {})
+		}];
+	});
+}
+
+const colorNumber = '[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)';
+const colorFunction = new RegExp(`^(rgb|hsl)a?\\(\\s*(${colorNumber}%?)(?:deg)?(?:\\s*,\\s*|\\s+)(${colorNumber}%?)(?:\\s*,\\s*|\\s+)(${colorNumber}%?)(?:\\s*[,/]\\s*(${colorNumber}%?))?\\s*\\)$`, 'i');
+/** A plain hex, rgb() or hsl() colour, or a var(--x) that holds one. The SDK
+ * parser only knows short hex and comma syntax, so other forms are rewritten. */
+export function mapboxColor(value: unknown, readVariable?: (name: string) => string): string | undefined {
+	// Longer than any plain colour: never hand unbounded text to a pattern.
+	if (typeof value !== 'string' || value.length > 100) return undefined;
+	const variable = /^\s*var\(\s*(--[\w-]+)\s*\)\s*$/.exec(value);
+	const color = (variable ? readVariable?.(variable[1]) ?? '' : value).trim();
+	if (color.length > 100) return undefined;
+	if (/^#(?:[a-f0-9]{3}|[a-f0-9]{6})$/i.test(color)) return color;
+	if (/^#(?:[a-f0-9]{4}|[a-f0-9]{8})$/i.test(color)) {
+		const [red, green, blue, alpha] = (color.length === 5 ? [...color.slice(1)].map((digit) => digit + digit) : color.slice(1).match(/../g)!).map((pair) => parseInt(pair, 16));
+		return `rgba(${red},${green},${blue},${Number((alpha / 255).toFixed(3))})`;
+	}
+	const parts = colorFunction.exec(color);
+	if (!parts) return undefined;
+	const kind = parts[1].toLowerCase(), percent = (part: string) => kind === 'hsl' && !part.endsWith('%') ? `${part}%` : part;
+	return `${kind}a(${parts[2]},${percent(parts[3])},${percent(parts[4])},${parts[5] ?? '1'})`;
 }
 
 export function mapboxStyle(value: unknown): string {

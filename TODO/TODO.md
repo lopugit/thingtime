@@ -1,6 +1,6 @@
 # TODO
 
-[58 — Run grants, per-item sharing and roles](claude-todo/58-run-grants-and-item-sharing.md) — milestone 1 built, waiting for security review; run ticks per Action for people and groups, then per-item sharing and private app data.
+[58 — Run grants, per-item sharing and roles](claude-todo/58-run-grants-and-item-sharing.md) — milestone 1 is live, and milestones 2 and 5 are built, waiting for review; run ticks per Action, per-item sharing and reads on page load, then tokens and private app data.
 
 [57 — Shared Rust index/sync](claude-todo/57-shared-rust-index-sync.md) — active P0 migration across discovery and sync workflows.
 

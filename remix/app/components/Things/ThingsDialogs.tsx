@@ -26,6 +26,8 @@ import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { RenderThing } from '~/components/Kinds';
+import { ShareItems } from '~/components/Sharing/ShareItems';
+import { canForkThing } from '~/components/Sharing/forkThingCore';
 import { RunAccess } from '~/components/Actions/RunAccess';
 import { ThingAudienceControl } from '~/components/Sharing/ThingAudienceControl';
 import { ThingView } from '~/components/Thingtime/ThingView';
@@ -334,6 +336,9 @@ export const ShareDialog = ({
           <Flex direction="column" gap={4}>
             <ThingAudienceControl acl={acl} onChange={setAcl} testId="things-share-audience" />
             {single && single.thingtime.includes('action') && !!user?.id && single.author?.id === user.id && <RunAccess actionId={single.id} first />}
+            {single && !!user?.id && single.author?.id === user.id && (isFolder(single) || canForkThing(single)) && (
+              <ShareItems root={{ id: single.id, name: thingDisplayName(single) }} first={!single.thingtime.includes('action')} />
+            )}
             {folderCount > 0 && (
               <Box>
                 <Checkbox
@@ -488,7 +493,7 @@ export const PreviewModal = ({
               ))}
             </Flex>
             <Box overflow="hidden">
-              {fileMediaReference(thing) ? <ThingFilePreview thing={thing} /> : previewAttachment ? (
+              {thing.appData ? <ThingView plain thing={thing.crystal} /> : fileMediaReference(thing) ? <ThingFilePreview thing={thing} /> : previewAttachment ? (
                 // Post/comment attachments are Things too: quick look shows
                 // the file itself (decoded text, media or PDF), not its fields.
                 <OpenFilePreviews>
