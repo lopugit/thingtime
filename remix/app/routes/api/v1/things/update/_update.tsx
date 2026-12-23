@@ -3,6 +3,7 @@ import { JSON_BODY_WITHOUT_APPLICATION_LIMIT, json } from '~/api/http';
 import { actorCors, actorPat, actorUser, resolveActor } from '~/api/utils/auth/resolveActor';
 import { appDataPreflight, readJsonBodyWithCors } from '~/api/utils/apps/cors';
 import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
+import { ownProgramEdit } from '~/api/utils/actions/ownProgramEdit';
 import { updateThing, viewerOf } from '~/api/utils/things/things';
 
 // POST /api/v1/things/update — { id, crystal?, extended?, visibility?, tags? }
@@ -54,6 +55,7 @@ export const action = async ({ request }: { request: Request }) => {
     },
     {
       ownerPostWrite: actor.kind === 'user',
+      ownProgramEdit: ownProgramEdit(request, actor, user),
       replaceCrystal: body?.replaceCrystal === true,
       expectedAclRevision: body?.expectedAclRevision,
       expectedUpdatedAt: body?.expectedUpdatedAt

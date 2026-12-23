@@ -3,6 +3,8 @@ import { checkFeatureLimits, exceedsLimit, featureLimitRefusal, isUnlimited, typ
 import { jsonByteLength, measureDefinition } from '../../../schemas/definitionMeasurements';
 import { HOST_RUN_MS } from '../../../utils/workGuard';
 import type { GrantFamily } from './relationalAcl';
+import { accessRowsOf } from './appConsent';
+import { forgetAnswers } from './requestReceipt';
 import { ACL_ENTRY_KIND, aclMarkerClause, aclWithoutMarkersClause, legacyAclFence, nextAclUpdatedAt, validRelationalAclRoot, aclEntryId, aclEntryPrefix, aclSubject, assertRelationalAclSnapshot, evaluatedAcl, hasRelationalAclEntries, grantBaseline, grantFields, grantFamilyMatch, sanitizeRunEntries, legacyTokenAcl, tokenGrantAllows, partitionAcl, prepareRelationalAcls, prepareTokenReadGrants, tokenReadFenceBlocks, tokenReadFenceOf, tokenReadProven, readAllThingAclEntries as readStoredAclEntries, relationalAclCandidateStages, replaceRelationalAcl, rootAcl } from './relationalAcl';
 import { eligibleLibraryArchive, libraryArchiveMatch, libraryArchiveNeedsMinimalPresentation, minimalLibraryArchivePresentation } from './libraryArchiveEligibility';
 import { isDiagnosticContent, isManagedDebugFolder } from '../devices/deviceDiagnosticIdentity';
@@ -3235,6 +3237,7 @@ const mutateThingAclEntries = async (viewer: Viewer, id: string, input: readonly
       }
       if (operations.length) await things.bulkWrite(operations, { session, ordered: true });
     }
+    if (family === 'run' && remove) await forgetAnswers(things, id, session);
     (doc as any)[fields.count] = count;
     (doc as any)[fields.revision] = randomUUID();
     // Touching the exact root serializes grants with replacements/deletion.
@@ -5585,7 +5588,7 @@ const deleteThingCandidatesInSession = async (docs: ThingDoc[], session: any): P
 		if (removed) {
       if (thingtimeOf(removed).includes(ACL_ENTRY_KIND) === false) {
         removed.acl = await readStoredAclEntries(things, removed, session); delete removed.aclGeneration;
-        await things.deleteMany({ thingtime: ACL_ENTRY_KIND, targetId: removed.shareId, ownerId: removed.ownerId }, { session });
+        await things.deleteMany(accessRowsOf(removed) as any, { session });
       }
       await syncPostAudience(things, session, removed, null);
       deleted.push(removed);
@@ -5692,7 +5695,7 @@ const deleteDrainedRootAtomically = async (deleteFilter: Record<string, any>, ac
 		if (!deleted) return { state: 'missing' };
     await syncPostAudience(things, session, deleted, null);
     deleted.acl = await readStoredAclEntries(things, deleted, session); delete deleted.aclGeneration;
-    await things.deleteMany({ thingtime: ACL_ENTRY_KIND, targetId: deleted.shareId, ownerId: deleted.ownerId }, { session });
+    await things.deleteMany(accessRowsOf(deleted) as any, { session });
 		await applyDeletedStorageDeltas([deleted], session);
 		if (deleted.ownerId !== 'system' && storageSandboxState(deleted) !== 'sandbox') await recordThingMutation(things, deleted, null, capture, session);
 		return { state: 'deleted', doc: deleted };
@@ -5939,11 +5942,14 @@ export type UpdateThingInput = {
 // Only bulk share constructs this patch. Never accept a file crystal through PATCH/PUT.
 const fileAudiencePatch = Symbol('fileAudiencePatch');
 
+/** One saved edit of an Action by its owner: the program as it was and as it is. */
+export type UpdatedAction = { shareId: string; ownerId: string; before: Record<string, unknown>; after: Record<string, unknown> };
+
 export const updateThing = async (
   viewerInput: string | Viewer,
   shareId: unknown,
   input: UpdateThingInput,
-  options: { ownerPostWrite?: boolean; replaceCrystal?: boolean; recordsOwnHistory?: boolean; expectedUpdatedAt?: unknown; expectedAclRevision?: string | null; storageCloudWrite?: { expectedRevision: string | null; attachmentIds?: readonly unknown[] }; timeline?: { expectedHeadId: string; capture: ThingMutationCapture; beforeCommit?: (transaction: ThingWriteTransaction) => Promise<void> } } = {},
+  options: { ownerPostWrite?: boolean; ownProgramEdit?: (edit: UpdatedAction) => Promise<void>; replaceCrystal?: boolean; recordsOwnHistory?: boolean; expectedUpdatedAt?: unknown; expectedAclRevision?: string | null; storageCloudWrite?: { expectedRevision: string | null; attachmentIds?: readonly unknown[] }; timeline?: { expectedHeadId: string; capture: ThingMutationCapture; beforeCommit?: (transaction: ThingWriteTransaction) => Promise<void> } } = {},
   app: AppLens = null
 ): Promise<Fail | { ok: true; thing: PublicThing; post: PublicPost | null }> => {
   const viewer = asViewer(viewerInput);
@@ -6436,6 +6442,13 @@ export const updateThing = async (
 	) {
 		queueTextModeration(doc.shareId);
 	}
+
+  // `after` holds the program read above plus this edit and nothing else: a
+  // change somebody else saved in between was replaced by this write.
+  if (options.ownProgramEdit && !app && !viewer.pat && doc.ownerId === viewer.id && !doc.appId && thingtime.includes('action')) {
+    // The edit is saved either way; without this other people's runs stay paused.
+    await options.ownProgramEdit({ shareId: doc.shareId, ownerId: doc.ownerId, before: crystalOf(doc), after: validated.crystal }).catch(() => {});
+  }
 
   const thing = (await toPublicThings([updated], viewer))[0];
   if (app) {

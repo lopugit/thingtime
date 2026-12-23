@@ -115,7 +115,7 @@ export type ActionTarget = { id: string; crystal: unknown; folderId?: string | n
 /** One run with the owner's authority, requested by another person
  * (delegatedRun.ts). Data operations belong to the owner; `visitor` is only
  * named: in `$viewer`, in History and on the owner's run record. */
-export type DelegatedRunContext = { actionId: string; program: string; visitor: { id: string; username: string | null } };
+export type DelegatedRunContext = { actionId: string; program: string; visitor: { id: string; username: string | null }; /** A page opened; nobody pressed anything. */ load?: true };
 
 type ActionBudget = {
 	operationPolicy?: ActionOperationPolicy;
@@ -1166,7 +1166,8 @@ const executeActionRun = async (
 			typeof program.crystal.actionKey === 'string' && program.crystal.actionKey.trim() ? program.crystal.actionKey.trim() : program.id;
 		const opsLabel = `${budget.opsUsed} op${budget.opsUsed === 1 ? '' : 's'}`;
 		await emitSystemNotification({
-			historyOnly: ownedOnly && status === 'ok',
+			// A page opening must not ring the owner's bell each time, even when it fails.
+			historyOnly: (ownedOnly && status === 'ok') || !!delegated?.load,
 			recipientId: viewer.id,
 			type: 'action-run',
 			title: status === 'ok' ? `Action “${program.name}” finished ✅` : `Action “${program.name}” failed 🌧️`,

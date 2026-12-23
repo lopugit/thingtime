@@ -1,4 +1,5 @@
 import type { RunScope } from '~/api/utils/actions/runScope';
+import type { ShareChange } from '~/components/Sharing/shareItemsCore';
 import { hasPostMediaStyling, POST_MEDIA_STYLE_REQUIREMENTS } from '~/schemas/attachmentPresentation';
 import { postThingReferences } from '~/components/Feed/postThingReferences';
 import { POST_FULL_WIDTH_REQUIREMENTS } from '~/components/Feed/postWidth';
@@ -1352,6 +1353,16 @@ export function useApi() {
           return asyncFetcher.submit({ ...args, operation: 'remove' }, { ...options, action: '/api/v1/things/acl', errorContext: 'remove Thing access' });
         }, [asyncFetcher])
       },
+      shareItems: {
+        list: useCallback(async (args: { root: string; cursor?: string }, options?: ThingRequestOptions) => {
+          await requireThingtimeCapability('api.things-share-items', '1.0.0', options?.expectedApiOrigin);
+          return getJson(`/api/v1/things/share-items${toQuery(args)}`, options);
+        }, [getJson]),
+        apply: useCallback(async (args: { root: string; requestId: string; changes: ShareChange[] }, options?: ThingRequestOptions) => {
+          await requireThingtimeCapability('api.things-share-items', '1.0.0', options?.expectedApiOrigin);
+          return asyncFetcher.submit(args, { ...options, action: '/api/v1/things/share-items', errorContext: 'save what is included' });
+        }, [asyncFetcher])
+      },
       pins: {
         get: useCallback(async (args: { path: string[]; cursor?: string; revision?: string }, options?: ThingRequestOptions): Promise<ThingBrowserPins> => {
           const actor = options?.expectedActor ?? actionActor.current, plane = options?.expectedDataPlane ?? planeRef.current;
@@ -1997,7 +2008,7 @@ export function useApi() {
         [asyncFetcher]
       ),
       updateMembers: groupMemberBatches,
-      createWithMembers: useCallback(async (args: { name: string; memberIds: string[] }) => {
+      createWithMembers: useCallback(async (args: { name: string; description?: string; memberIds: string[] }) => {
         const actor = actionActor.current, plane = planeRef.current, origin = window.location.origin;
         const generation = rootIdentity.read().generation;
         const guard = () => {
@@ -2007,10 +2018,10 @@ export function useApi() {
         };
         if (!actor) throw new DOMException('Sign in before editing a group', 'AbortError');
         guard();
-        await requireThingtimeCapability('api.groups', '1.2.0', origin);
+        await requireThingtimeCapability('api.groups', args.description ? '1.3.0' : '1.2.0', origin);
         guard();
         const options = { action: '/api/v1/groups', expectedActor: actor, expectedDataPlane: plane, expectedApiOrigin: origin };
-        const created = await asyncFetcher.submit({ name: args.name }, options);
+        const created = await asyncFetcher.submit({ name: args.name, ...(args.description ? { description: args.description } : {}) }, options);
         const groupId = created?.group?.id;
         if (!groupId) throw new Error('Group creation outcome is uncertain. Check the original account before retrying.');
         try {
@@ -2300,8 +2311,8 @@ export function useApi() {
           await requireThingtimeCapability('api.actions-run-scope', '1.0.0', options?.expectedApiOrigin);
           return getJson(`/api/v1/actions/run-scope${toQuery(args)}`, options);
         }, [getJson]),
-        save: useCallback(async (args: { action: string; program: string; expectedRevision: string | null; scope: RunScope }, options?: ThingRequestOptions) => {
-          await requireThingtimeCapability('api.actions-run-scope', '1.0.0', options?.expectedApiOrigin);
+        save: useCallback(async (args: { action: string; program: string; expectedRevision: string | null; scope: RunScope; load?: boolean; keep?: boolean }, options?: ThingRequestOptions) => {
+          await requireThingtimeCapability('api.actions-run-scope', '1.1.0', options?.expectedApiOrigin);
           return asyncFetcher.submit(args, { ...options, action: '/api/v1/actions/run-scope', errorContext: 'save run access' });
         }, [asyncFetcher])
       }

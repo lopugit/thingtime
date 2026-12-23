@@ -11,6 +11,7 @@ import { ComponentStyle } from '../Builder/ComponentStyle';
 import { ComponentCollection } from '../Builder/ComponentCollection';
 import { ComponentDragSource, ComponentDropTarget } from '../Builder/ComponentDrag';
 import { Link, useInRouterContext, useLocation } from 'react-router';
+import { useRunsForOwner } from '../Builder/pageDelegation';
 import { useWebpageRuntime } from '../Builder/webpageRuntime';
 import { componentPageHref, componentNavigationState } from '../Builder/componentNavigation';
 import { ComponentAttachments, ComponentMedia } from '../Builder/ComponentAttachments';
@@ -301,6 +302,8 @@ type RenderState = {
 	// false once a finite tier limit on drawn elements or levels is reached
 	take: (depth: number) => boolean;
 	mediaUrl: (url: string) => string;
+	// Controls on a shared page that run with its owner's authority.
+	runsFor?: ReadonlyMap<string, string>;
 	// Inside a carousel slide that is next up: load now, after what is visible.
 	neighbour?: boolean;
 	// A windowed row's root element, so its slot can watch and measure it.
@@ -480,6 +483,8 @@ const renderNode = (node: HtmlThingNode, key: React.Key, depth: number, state: R
 	// in a live ttReorder list it also names the row's item.
 	if (rowKeyOf(node) !== undefined) props[TEMPLATE_ROW_ATTRIBUTE] = (state.reorderRows && rowItemKeyOf(node)) || '';
 	if (state.displayOnly) { delete props['data-tt-action']; delete props['data-tt-action-inputs']; delete props[MODIFIER_ACTION_INPUTS]; delete props[ACTION_BATCH_ATTRIBUTE]; for (const name of REORDER_PROPS) delete props[name]; }
+	const runsFor = state.runsFor?.get(String(props['data-tt-action'] ?? ''));
+	if (runsFor) { props['aria-description'] = runsFor; props.title ??= runsFor; }
 	applyRenderMode(props, state.editing ? 'edit' : state.live && !state.displayOnly ? 'live' : 'static');
 	if (props.style) props.style = mapStyleMediaUrls(props.style, state.mediaUrl);
 	for (const field of ['src', 'poster', 'href']) if (typeof props[field] === 'string') props[field] = state.mediaUrl(props[field]);
@@ -552,7 +557,7 @@ const KeyedRow = React.memo(
 	},
 	(before, after) =>
 		before.node === after.node && before.depth === after.depth && before.state.budget.unlimited && after.state.budget.unlimited &&
-		before.state.displayOnly === after.state.displayOnly && before.state.mediaUrl === after.state.mediaUrl &&
+		before.state.displayOnly === after.state.displayOnly && before.state.mediaUrl === after.state.mediaUrl && before.state.runsFor === after.state.runsFor &&
 		before.state.neighbour === after.state.neighbour && before.state.rootRef === after.state.rootRef && before.state.live === after.state.live &&
 		before.state.editing === after.state.editing && before.state.reorderRows === after.state.reorderRows
 );
@@ -633,10 +638,11 @@ export const HtmlThingRenderer = React.memo(function HtmlThingRenderer({ node }:
 	const editing = React.useContext(BuilderEditing);
 	const mediaUrl = useSharedMediaUrl();
 	const limits = useFeatureLimits();
+	const runsFor = useRunsForOwner();
 	return React.useMemo(() => {
 		const budget = new DrawBudget(limits);
-		return <>{renderNode(node, 0, 0, { budget, take: budget.part(''), mediaUrl, displayOnly, live, editing })}</>;
-	}, [node, displayOnly, mediaUrl, limits, live, editing]);
+		return <>{renderNode(node, 0, 0, { budget, take: budget.part(''), mediaUrl, runsFor, displayOnly, live, editing })}</>;
+	}, [node, displayOnly, mediaUrl, limits, runsFor, live, editing]);
 });
 
 // Authored images may keep a local fallback while a source loads or fails.

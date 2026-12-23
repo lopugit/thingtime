@@ -22,11 +22,41 @@ Manual, with two synthetic accounts, one group and a synthetic board that has
       detail of yours is shown to them.
 - [ ] Your run history names who ran it, and Timeline names them as the actor.
 - [ ] Opening or refreshing the shared page creates no run record.
+- [ ] Go offline after pressing "Create task", then press it again online: one
+      Thing exists, not two.
+- [ ] Tick **May load when the page opens** on an Action that only reads. The
+      tick is not offered once a create or change rule is ticked.
+- [ ] The member opens the page: a line says the owner will see that they
+      opened it. Before **Agree and load**, no owner row shows and no run is
+      recorded. After it, rows show with only the ticked fields.
+- [ ] **Stop** clears those rows at once, and a reload does not bring them back.
+- [ ] Controls the member may run say "Runs for @owner" before the first press.
 - [ ] Edit a step: the next click says the owner needs to review it. Save the
       ticks again and it works. Renaming the Action does not pause it.
+- [ ] Tick **Keep access after my own edits…** and save. Change a value your
+      ticks already cover: the member's next click works. Set a field you did
+      not tick: the next click says the owner needs to review it. An edit by
+      someone with Edit access always pauses it.
 - [ ] Remove the member from the group: the next click fails.
 - [ ] A saved rule the ticks cannot show appears as its own tick and survives
       saving unchanged.
+- [ ] Share dialog of a page or folder you own: **Choose what is included** is
+      collapsed. Its rows cannot be ticked until a person, group or role is.
+- [ ] A part the page uses shows Read ticked and locked with "Included because
+      this page uses it". Another person's part has no ticks and says why.
+- [ ] In a folder, a Component that a shared page there uses says "Included
+      because “page” uses it", and Read is locked for people who can open that
+      page. A public part says "Everyone can open it", and a person excluded on
+      the Thing shows as blocked and cannot be ticked.
+- [ ] Agree on a page, move it into an app, agree, press **Stop**, move it out:
+      it still asks. Switch account on the same page: the choice is not carried.
+- [ ] Ticking Edit ticks and locks Read and Comment. On a part that others can
+      open, a line says that everyone else will only be able to read it.
+- [ ] Change one part in a second tab, then save here: nothing is saved, the
+      message names the part, and the list shows the new state.
+- [ ] A folder lists what is inside, **Show more** loads the next page, and a
+      folder inside it opens with **Open** and returns with **Back to**.
+- [ ] A new group can say what it is for, and the text shows beside its tick.
 - [ ] Desktop and 390 px, light and dark, and keyboard only: every tick has a
       visible focus ring, and long names wrap.
 ## Editing Components in place (2026-12-18)
