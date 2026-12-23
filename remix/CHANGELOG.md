@@ -20,6 +20,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   that folder; before, the field was dropped without a word. It only narrows a
   search. APIs: `api.actions-run` 1.52.0, `api.things` 1.85.0,
   `api.things-update` 1.45.0. **Claude (AI)**
+- 2026-12-24: **One rule for what a shared page includes.** A shared page reads
+  only what both its authors and its visitor may read. Your own private parts and
+  other people's public Components work as before. If a page uses another
+  person's Component that shows Things you cannot open, that part now says
+  "Thing not found": ask its author to share those Things with you. APIs:
+  `api.actions-run` 1.51.1, `api.webpages-resolve` 1.36.1, `api.things` 1.84.3,
+  `api.things-fork` 1.9.3, `api.things-export` 1.19.1,
+  `api.attachment-content` 1.20.1, `api.attachment-archive` 1.1.1. **Claude (AI)**
 - 2026-12-24: **An imported app uses its own Things.** When you import an app
   from a file, the requests, conditions and calculations in its Actions now
   point at the imported Things and the imported folder. Before, they kept the
