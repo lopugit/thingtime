@@ -1347,7 +1347,9 @@ in the **Thing data** section of `/thing/<id>`.
   edits, schema hints). `mods.indent` fixes the Indent choice; otherwise the
   viewer's is remembered. The Action program composer
   (`Actions/ActionProgramComposer.tsx`) and `TimelineBranchEditor.tsx` use the
-  same layout. Authorization is unchanged: the page shows Edit to the owner
+  same layout. A viewer's own `thingtime-nested` page can redraw the rows (see
+  "Builder field rows" in `ui-shell-menus-and-design-system.md`). Authorization
+  is unchanged: the page shows Edit to the owner
   and the server re-checks every save.
 - Entry points all navigate instead of opening a dialog: **Edit definition**
   in `Builder/BuilderThingMenu.tsx`, the `edit-definition` command in

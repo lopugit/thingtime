@@ -2,6 +2,7 @@ import { DEFAULT_NAV_VARIANT, type InterfaceMode, type NavVariant } from '../Nav
 import { SETTINGS_PAGE_ITEMS, hasSettingRows, settingRowsLayout, settingsHairlines } from '../Settings/settingsPageItems';
 import { settingRowFields, type ShellSettingsRow } from '../Settings/settingsRows';
 import { SETTINGS_TABS, settingsTabHref } from '../Settings/settingsTabs';
+import { DEFAULT_SHELL_FIELDS, DEFAULT_SHELL_NESTED, type ShellFieldsScope, type ShellNestedScope } from './shellFieldRowsScope';
 
 // The `shell` template scope: what an app-shell navbar needs to draw itself.
 // Every field is plain data. Outside the app shell (a test, an embed, a
@@ -1130,6 +1131,8 @@ export type ShellScope = {
 	componentsPage: ShellComponentsPageScope;
 	lopuPage: ShellLopuPageScope;
 	settings: ShellSettingsScope;
+	fields: ShellFieldsScope;
+	nested: ShellNestedScope;
 	// busy: one of Lopu's turns is still running (the classic button's activity badge).
 	lopu: { open: boolean; available: boolean; busy: boolean };
 	// badge: the classic bell's badge text; label: its spoken name.
@@ -1160,6 +1163,8 @@ export const DEFAULT_SHELL_SCOPE: ShellScope = Object.freeze({
 	componentsPage: DEFAULT_SHELL_COMPONENTS_PAGE,
 	lopuPage: DEFAULT_SHELL_LOPU_PAGE,
 	settings: DEFAULT_SHELL_SETTINGS,
+	fields: DEFAULT_SHELL_FIELDS,
+	nested: DEFAULT_SHELL_NESTED,
 	lopu: { open: false, available: false, busy: false },
 	notifications: { unread: 0, hasUnread: false, badge: '', label: 'Notifications' },
 	pageMenu: { open: false },
@@ -1243,6 +1248,8 @@ export const buildShellScope = (inputs: ShellScopeInputs): ShellScope => {
 		componentsPage: DEFAULT_SHELL_COMPONENTS_PAGE,
 		lopuPage: DEFAULT_SHELL_LOPU_PAGE,
 		settings: DEFAULT_SHELL_SETTINGS,
+		fields: DEFAULT_SHELL_FIELDS,
+		nested: DEFAULT_SHELL_NESTED,
 		// The classic badge sits on the Lopu button, which does not draw where Lopu is unavailable.
 		lopu: { open: inputs.lopuOpen, available: inputs.lopuAvailable, busy: inputs.lopuAvailable && inputs.lopuBusy },
 		notifications: { unread, hasUnread: unread > 0, badge: notificationsBadge(unread), label: notificationsLabel(unread) },

@@ -13,6 +13,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-23: **You can redesign how password entries and Thing data look, in
+  the Builder.** Settings → Appearance has two new links, **Customise password
+  entries in Builder** and **Customise Thing data in Builder**. Each opens your
+  own copy of those rows as ordinary blocks; one condition can draw a type, a
+  schema or a single field its own way. Nothing changes until you save a copy,
+  and the default copy looks and works the same as the built-in rows. Your
+  layout never receives a saved value: the app draws values itself, so masking,
+  copying, checks and saving are unchanged. Builder template schema 1.13.0.
+  **Claude (AI)**
 - 2026-12-23: **You can let other people run one of your Actions.** An Action
   you own has a new **Who can run this** section, on its page and in the share
   dialog. Tick people or groups, then tick exactly what their runs may read,

@@ -10,8 +10,8 @@ import { WebpageBlocksRenderer } from '../Builder/WebpageBlocksRenderer';
 import { WebpageRuntimeProvider } from '../Builder/webpageRuntime';
 import { useLopu } from '../Lopu/useLopu';
 import { runShellCommand, type ShellCommandHandlers } from './shellCommands';
-import { COMPONENTS_PAGE_SLOT_NAMES, FEED_PAGE_SLOT_NAMES, LEGACY_ROW_SLOT_NAMES, LOPU_PAGE_SLOT_NAMES, MESSAGES_PAGE_SLOT_NAMES, NOTIFICATIONS_PAGE_SLOT_NAMES, PROFILE_PAGE_SLOT_NAMES, SCHEMAS_PAGE_SLOT_NAMES, SEARCH_PAGE_SLOT_NAMES, ShellCommandContext, ShellPageScopeContext, ShellSlotContext, ShellTrustContext, THING_PAGE_SLOT_NAMES, THINGS_PAGE_SLOT_NAMES, type ShellCommandRunner, type ShellPageScope, type ShellSlots } from './shellContext';
-import { COMPONENTS_PAGE_KEY, componentsPageDocumentCacheKey, defaultComponentsPageDocument, FEED_PAGE_KEY, LOPU_PAGE_KEY, MESSAGES_PAGE_KEY, NOTIFICATIONS_PAGE_KEY, PROFILE_PAGE_KEY, SCHEMAS_PAGE_KEY, SEARCH_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, defaultFeedPageDocument, defaultLopuPageDocument, defaultMessagesPageDocument, defaultNotificationsPageDocument, defaultProfilePageDocument, defaultSchemasPageDocument, defaultSearchPageDocument, defaultSettingsPageDocument, defaultThingPageDocument, defaultThingsPageDocument, feedPageDocumentCacheKey, lopuPageDocumentCacheKey, messagesPageDocumentCacheKey, notificationsPageDocumentCacheKey, schemasPageDocumentCacheKey, searchPageDocumentCacheKey, profilePageDocumentCacheKey, settingsPageDocumentCacheKey, settingsPageKeyFor, thingPageDocumentCacheKey, thingsPageDocumentCacheKey, type ShellNavDocument } from './shellNavDocument';
+import { COMPONENTS_PAGE_SLOT_NAMES, FEED_PAGE_SLOT_NAMES, FIELDS_SLOT_NAMES, NESTED_SLOT_NAMES, LEGACY_ROW_SLOT_NAMES, LOPU_PAGE_SLOT_NAMES, MESSAGES_PAGE_SLOT_NAMES, NOTIFICATIONS_PAGE_SLOT_NAMES, PROFILE_PAGE_SLOT_NAMES, SCHEMAS_PAGE_SLOT_NAMES, SEARCH_PAGE_SLOT_NAMES, ShellCommandContext, ShellPageScopeContext, ShellSlotContext, ShellTrustContext, THING_PAGE_SLOT_NAMES, THINGS_PAGE_SLOT_NAMES, type ShellCommandRunner, type ShellPageScope, type ShellSlots } from './shellContext';
+import { COMPONENTS_PAGE_KEY, componentsPageDocumentCacheKey, defaultComponentsPageDocument, defaultFieldsDocument, defaultNestedDocument, fieldsDocumentCacheKey, nestedDocumentCacheKey, FIELDS_PAGE_KEY, NESTED_PAGE_KEY, FEED_PAGE_KEY, LOPU_PAGE_KEY, MESSAGES_PAGE_KEY, NOTIFICATIONS_PAGE_KEY, PROFILE_PAGE_KEY, SCHEMAS_PAGE_KEY, SEARCH_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, defaultFeedPageDocument, defaultLopuPageDocument, defaultMessagesPageDocument, defaultNotificationsPageDocument, defaultProfilePageDocument, defaultSchemasPageDocument, defaultSearchPageDocument, defaultSettingsPageDocument, defaultThingPageDocument, defaultThingsPageDocument, feedPageDocumentCacheKey, lopuPageDocumentCacheKey, messagesPageDocumentCacheKey, notificationsPageDocumentCacheKey, schemasPageDocumentCacheKey, searchPageDocumentCacheKey, profilePageDocumentCacheKey, settingsPageDocumentCacheKey, settingsPageKeyFor, thingPageDocumentCacheKey, thingsPageDocumentCacheKey, type ShellNavDocument } from './shellNavDocument';
 import { rememberShellPage } from './shellPageMemory';
 import { useShellDocument } from './useShellDocument';
 import type { FeatureLimits } from '~/api/utils/subscriptions/featureLimits';
@@ -27,7 +27,8 @@ import { SETTINGS_TABS, type SettingsTab } from '../Settings/settingsTabs';
 // Schemas/SchemasBrowsePage.tsx, the Components library in
 // ComponentsLibrary/ComponentsBrowsePage.tsx, the Lopu page's chat mode in Lopu/LopuPage.tsx,
 // each settings category in
-// Settings/SettingsContent.tsx): the code-defined
+// Settings/SettingsContent.tsx, a viewer's own field rows in
+// Thingtime/ThingFields.tsx and ThingNested.tsx): the code-defined
 // Component, or the viewer's own saved page for that key. The native page
 // keeps loading, caching and permissions, and loads this host lazily in
 // Builder Thingtime only.
@@ -60,7 +61,7 @@ const SETTINGS_PAGES = Object.fromEntries(
 ) as Record<`settings-${SettingsTab}`, PageRow>;
 
 // Each page: its host class, saved page key, cache key, built-in page and slots.
-const PAGES: Record<'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'notifications' | 'search' | 'schemas' | 'components' | 'lopu' | `settings-${SettingsTab}`, PageRow> = {
+const PAGES: Record<'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'notifications' | 'search' | 'schemas' | 'components' | 'lopu' | 'fields' | 'nested' | `settings-${SettingsTab}`, PageRow> = {
 	thing: { className: 'ttShellThingPage', pageKey: THING_PAGE_KEY, cacheKeyFor: thingPageDocumentCacheKey, fallback: defaultThingPageDocument, slotNames: THING_PAGE_SLOT_NAMES },
 	profile: { className: 'ttShellProfilePage', pageKey: PROFILE_PAGE_KEY, cacheKeyFor: profilePageDocumentCacheKey, fallback: defaultProfilePageDocument, slotNames: PROFILE_PAGE_SLOT_NAMES },
 	things: { className: 'ttShellThingsPage', pageKey: THINGS_PAGE_KEY, cacheKeyFor: thingsPageDocumentCacheKey, fallback: defaultThingsPageDocument, slotNames: THINGS_PAGE_SLOT_NAMES },
@@ -71,6 +72,8 @@ const PAGES: Record<'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'noti
 	schemas: { className: 'ttShellSchemasPage', pageKey: SCHEMAS_PAGE_KEY, cacheKeyFor: schemasPageDocumentCacheKey, fallback: defaultSchemasPageDocument, slotNames: [...SCHEMAS_PAGE_SLOT_NAMES, ...LEGACY_ROW_SLOT_NAMES] },
 	components: { className: 'ttShellComponentsPage', pageKey: COMPONENTS_PAGE_KEY, cacheKeyFor: componentsPageDocumentCacheKey, fallback: defaultComponentsPageDocument, slotNames: [...COMPONENTS_PAGE_SLOT_NAMES, ...LEGACY_ROW_SLOT_NAMES] },
 	lopu: { className: 'ttShellLopuPage', pageKey: LOPU_PAGE_KEY, cacheKeyFor: lopuPageDocumentCacheKey, fallback: defaultLopuPageDocument, slotNames: LOPU_PAGE_SLOT_NAMES },
+	fields: { className: 'ttShellFields', pageKey: FIELDS_PAGE_KEY, cacheKeyFor: fieldsDocumentCacheKey, fallback: defaultFieldsDocument, slotNames: FIELDS_SLOT_NAMES },
+	nested: { className: 'ttShellNested', pageKey: NESTED_PAGE_KEY, cacheKeyFor: nestedDocumentCacheKey, fallback: defaultNestedDocument, slotNames: NESTED_SLOT_NAMES },
 	...SETTINGS_PAGES
 };
 
@@ -89,6 +92,8 @@ export type ShellPageHostProps = {
 	menus?: Partial<Record<string, (key: string) => BlockMenuSpec | null>>;
 	// Another person's shared page, drawn in place of the viewer's own and never trusted.
 	foreign?: { document: ShellNavDocument; limits?: FeatureLimits };
+	// The viewer's own page, when the caller already resolved it (Thingtime/CustomRowsHost.tsx).
+	own?: ShellNavDocument;
 };
 
 // The execution fieldset sizes to its content by default; let long content wrap.
@@ -110,11 +115,11 @@ const forwardPartClick = (event: React.MouseEvent) => {
 	if (control instanceof HTMLElement) control.click();
 };
 
-export default function ShellPageHost({ page, scope, parts, keyedParts, handlers, menus, foreign }: ShellPageHostProps) {
+export default function ShellPageHost({ page, scope, parts, keyedParts, handlers, menus, foreign, own }: ShellPageHostProps) {
 	const { className, pageKey, cacheKeyFor, fallback, slotNames } = PAGES[page];
 	const fallbackDocument = React.useMemo(() => fallback(), [fallback]);
-	const ownDocument = useShellDocument(pageKey, cacheKeyFor, fallbackDocument, !foreign);
-	const pageDocument = foreign?.document || ownDocument;
+	const ownDocument = useShellDocument(pageKey, cacheKeyFor, fallbackDocument, !foreign && !own);
+	const pageDocument = foreign?.document || own || ownDocument;
 	const lopu = useLopu();
 	const outerRun = React.useContext(ShellCommandContext);
 	const outerSlots = React.useContext(ShellSlotContext);

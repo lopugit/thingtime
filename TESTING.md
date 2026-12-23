@@ -12966,6 +12966,17 @@ Manual (signed in, after `POST /api/v1/admin/webpages/seed-demos`):
   `THINGTIME_TEST_PLAYWRIGHT_MODULE=<dir>/node_modules/playwright/index.mjs`
   when Playwright is not installed in the repo) and the `field-rows` screens
   in `test:quiet-surfaces:browser`.
+- [ ] Your own field rows: run `npm --prefix remix run test:field-rows:browser
+  -- <evidence-dir>` (`pixels`, `actions` or `speed` as a second argument runs
+  one part; `TT_PLAYWRIGHT_MODULE` picks an installed Playwright). It compares
+  the built-in rows with a saved default copy at 900 and 360 px in light and
+  Midnight, runs every control in both, and times typing with 391 rows open.
+  Then by hand with a synthetic account: Settings → Appearance → **Customise
+  password entries in Builder**, change one row, save, and open an entry. Your
+  row draws; a secret stays out of the page until **Show**; Copy, Edit, Cancel
+  and Save work as before. Delete the page: the built-in rows return after a
+  reload. Repeat with **Customise Thing data in Builder** on `/thing/<id>`. An
+  account with no copy must not request `ShellPageHost` for a row.
 - [ ] Password copy: in an authorized synthetic entry in view mode, press a
   field row (**Copy <label>**) by mouse and keyboard while masked and shown.
   Verify the exact current value is written, the visibility state is unchanged

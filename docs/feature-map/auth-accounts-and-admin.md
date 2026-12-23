@@ -235,7 +235,9 @@ See `password-manager.md` for packaging, separate sign-in and acceptance, Swift
 `Thingtime/ThingFields.tsx` draws view mode (flush rows, press a row to copy) and
 edit mode (handle, label, value, remove, "add another field", sections).
 `Thingtime/thingMods.ts` derives the shape (title, field list, field types,
-scalars) from the schema; adding a field type or scalar is a schema change in
+scalars) from the schema. A viewer's own `thingtime-fields` page can redraw the
+rows (see "Builder field rows" in `ui-shell-menus-and-design-system.md`); it
+gets names and types, never a value. Adding a field type or scalar is a schema change in
 `schemas/registry.ts`, not a renderer change. `PasswordManager.tsx` owns the
 view/edit/cancel state and folds the generator, confirmation, icon and
 authenticator tools into `QuietDisclosure` rows. Copy uses the already-authorized
