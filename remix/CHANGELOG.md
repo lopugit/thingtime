@@ -13,6 +13,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **A copied app uses its own Things.** When you copy an app, the
+  requests, conditions and calculations in its Actions now point at the copied
+  Things. Before, they kept the original's ids, so lists stayed empty and saves
+  were refused. APIs: `api.things-fork` 1.9.2. **Claude (AI)**
 - 2026-12-24: **A Component can scroll inside a fixed-height column again.** The
   hidden wrapper around every Component and page no longer draws a box, so an
   author's flex or grid container reaches the Component and a long list in it

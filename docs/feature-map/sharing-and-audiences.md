@@ -97,6 +97,11 @@ for migration, concurrency, reporting recovery and verification.
   controls whose Action is chosen by a value, and those values
   (`computedActionKeys` in `sharedCompositionCore.ts`): only the owner adds or
   changes them.
+- A private copy rewrites references by kind (`rewriteComposition`) and then the
+  values in Action steps by exact id (`rewriteCopiedActionIds`), both in
+  `actions/forkCompositionCore.ts`. A new step field that holds a value is
+  covered by itself; a new field with a fixed vocabulary goes in
+  `FIXED_STEP_FIELDS`. Rows and ids outside the copy stay as written.
 - `npm --prefix remix run test:acl:relational` includes validator readiness,
   monotonic timestamps, generation races and protected metadata checks. The
   isolated mixed-runtime HTTP checks are in `scripts/agent-reporting-acceptance.mjs`.
