@@ -1,4 +1,4 @@
-# PR #PRNUM: Passwords page as a Builder page
+# PR #1775: Passwords page as a Builder page
 
 Branch `claude/builder-passwords-page`, from `main`.
 
@@ -44,6 +44,9 @@ module arrives.
 - The page's scope holds layout state only, because any Component on a page can
   read the whole scope. `shellPasswordsScope.test.ts` builds it from a state
   full of marked values and fails if one appears.
+- A button that a person adds to the page cannot collect the entry form.
+  `gatherFormFields` (`Builder/webpageRuntime.tsx`) skips every field inside a
+  slot, and `webpageRuntime.test.ts` covers that.
 - The page is not remembered for the Builder canvas. The error text can come
   from the server, so the canvas always shows the example.
 - Each slot appears once and keeps its place in every state. A slot that moved
