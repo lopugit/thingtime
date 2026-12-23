@@ -16829,6 +16829,29 @@ separate from deterministic discovery/lease tests.
       sizes and colours. Signed out, loading and `/profile/nobody-here` draw
       once. Midnight theme: the avatar ring and the Posts tab hairline follow
       the page colour. No sideways scroll at 375 px.
+- [x] 2026-12-23: Customised profile shown to visitors. Owner: Settings →
+      Appearance → **Show my customised profile to visitors** is off after
+      installing the profile page and disabled ("Customise your profile page
+      first.") before. Turn it on: the saved profile page's audience becomes
+      public. A second browser (another host or a private window), signed out
+      and in the native interface, opens `/profile/<owner>`: the host carries
+      the owner's page id in `data-shell-page`, the five sections draw, and
+      the only buttons are Share, Follow, Add friend and Advanced (no Edit
+      profile, Log out or Resend). Same for a signed-in visitor at 375 px,
+      no sideways scroll. Visitor: **Show other people's profile layouts**
+      off returns that profile to the visitor's own layout at once; on
+      brings the owner's back. Owner turns the switch off: after a reload
+      `GET /api/v1/users/profile` answers `customPageId: null`, resolving the
+      page id is 404, the visitor sees their own layout and the
+      `tt-shell-profile-of:` cache entry is gone. An older saved copy still
+      shows "A newer built-in version of this page is available." in the
+      Builder's Page panel, and **Use the new version** keeps the audience.
+      Run `TT_FUNCTIONAL_TEST_URL=<local origin> npm --prefix remix run
+      test:webpages` for `profileCustomPage.integration.test.ts`.
+- [x] 2026-12-23: Electron development lane. `dev:parallel` without a
+      workspace uses the production API (`/api/v1/health/nitro` reports
+      `origin: https://thingtime.com`). Read that before any write there and
+      never register a test account in it.
 
 ## ChatGPT plan connections (local/self-hosted)
 

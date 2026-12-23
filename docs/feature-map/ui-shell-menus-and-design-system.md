@@ -591,6 +591,26 @@ and the appearance settings.
     page colour, full height) is `frame()` in `ProfilePage.tsx`, shared by
     both layouts. A copy saved before 22 December 2026 keeps its single
     `profile` Component until **Reset to default**.
+  - **Shown to visitors when the owner shares it.** The audience of the
+    owner's saved profile page is the only switch: Settings → Appearance →
+    **Show my customised profile to visitors** (`NavStyleSettings.tsx`) sets
+    it to public or owner-only with the same bulk share call as the Builder
+    share dialog. `GET /api/v1/users/profile` then answers `customPageId`
+    (`visibleProfilePageId` in `api/utils/webpages/webpages.ts`: the canonical
+    `canViewInherited` check for this viewer, `null` for no page, a private
+    page, a hidden-link page or a held page). `Shell/useOwnerProfileDocument.tsx`
+    loads that id through `/api/v1/webpages/resolve`, accepts it only when the
+    profile's owner wrote it (`acceptOwnerProfile`), and caches it per viewer
+    and owner (`tt-shell-profile-of:`). `ProfilePage.tsx` passes it to
+    `ShellPageHost` as `foreign`, in every interface mode except Electron.
+    A foreign page is never trusted (`ShellTrustContext` false), runs in the
+    shared `/p/<id>` runtime (sources, Actions and media authorised through
+    the page, read only, no suite state), and gets only
+    `visitorProfileHandlers` (no edit, log out or resend). The viewer can
+    turn it off with **Show other people's profile layouts**
+    (`settings.interface.profileLayout`: `owner` | `mine`). Revoking shows on
+    the next read. Tests: `profileCustomPage.integration.test.ts`,
+    `shellNavDocument.test.ts`, `shellCommands.test.ts`, `navVariant.test.ts`.
   - **One host.** `ShellPageHost` serves every rebuilt page (Thing page,
     profile, Things library, feed, Messages, the notification history, search, the schemas page, the Lopu page, each settings category): `page` picks the saved
     page key, cache key, built-in Component and slot names. A new page adds one

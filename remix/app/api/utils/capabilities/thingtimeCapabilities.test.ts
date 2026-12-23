@@ -215,7 +215,7 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
   assert.equal(manifest.features['api.integration-ci-progress']?.version, '1.0.0');
   assert.equal(manifest.features['api.things-search']?.version, '1.9.0');
   assert.equal(manifest.features['api.things-share']?.version, '1.6.0');
-  assert.equal(manifest.features['api.users-profile']?.version, '1.3.0');
+  assert.equal(manifest.features['api.users-profile']?.version, '1.4.0');
   // subspaces + up/down votes: posts/comments gained title/subspace/flair/
   // subspaceMod/votes and the feeds honour subspace fences (1.2.0, additive);
   // round 2 S3 — user flairs: posts + comments carry authorFlair, the
@@ -898,7 +898,7 @@ test('auth sessions and public profiles advertise optional saved image presentat
     'api.auth-temporary': '1.1.0',
     'api.auth-logout': '1.2.1',
     'api.auth-accounts-remove': '1.1.1',
-    'api.users-profile': '1.3.0',
+    'api.users-profile': '1.4.0',
     'api.auth-accounts': '1.1.0',
     'api.auth-accounts-owned': '1.1.1',
   })) {

@@ -150,6 +150,12 @@ export type ShellCommandHandler = (context: ShellCommandContext) => void;
 
 export type ShellCommandHandlers = Partial<Record<ShellHandledCommand, ShellCommandHandler>>;
 
+// The profile commands another person's page may run; edit, log out and resend act on the viewer's own account.
+const VISITOR_PROFILE_COMMANDS = ['profile.share', 'profile.theme', 'profile.filters.toggle', 'profile.go'] as const;
+
+export const visitorProfileHandlers = (handlers: ShellCommandHandlers): ShellCommandHandlers =>
+	Object.fromEntries(VISITOR_PROFILE_COMMANDS.flatMap((name) => (handlers[name] ? [[name, handlers[name]]] : [])));
+
 export const isShellCommandName = (value: unknown): value is ShellCommandName => typeof value === 'string' && (SHELL_COMMANDS as readonly string[]).includes(value);
 
 // Preferences a navbar may change, each with the only values it accepts. They
