@@ -39,8 +39,12 @@
 
   1. Using a saved Component from another Thing inside a template
      (cross-Thing `tt-component`).
-  2. Builder editing for the new operators. Expanding such a component into
-     blocks currently refuses with an error rather than losing anything.
+  2. ~~Builder editing for the new operators.~~ Shipped 2026-12-18
+     (Expand into editable blocks expands `ttTemplates`, `ttUse`, `ttSlot`,
+     `ttLet`, `ttExpr`/`ttCount`/`ttArg`, `ttEach` before/after/empty,
+     `tt-effect` and `tt-dialog`; needs `api.things` 1.76.0,
+     `api.things-update` 1.36.0 and `api.webpages-resolve` 1.29.0).
+     See [`docs/builder-react-parity.md`](../docs/builder-react-parity.md).
   3. Optimistic updates.
   4. ~~Focus, blur and scroll triggers.~~ Shipped 2026-12-22
      (`tt-effect` `on: "focus" | "blur" | "scroll"`, `api.webpages-resolve` 1.32.0).
