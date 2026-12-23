@@ -12756,15 +12756,16 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'groups',
-    // 1.3.0: optional description.
-    featureVersion: '1.3.0', contractVersion: '1.3.0',
+    // 1.3.0: optional description. 1.4.0: groups inside a group.
+    featureVersion: '1.4.0', contractVersion: '1.4.0',
     group: 'things',
     title: 'Audience groups',
     endpoint: '/api/v1/groups',
     summary: 'Reusable "share with these people" lists for custom-audience things.',
     detail:
+      'Version 1.4.0 lets a group be a member of another group of the same owner. Send memberGroupIds on POST, memberGroupIds on PATCH to replace the whole nested list, or addMemberGroupIds / removeMemberGroupIds on PATCH as idempotent deltas. Everyone in the inner group then counts as a member of the outer group for tt:group/<id> audiences and run grants, through any number of levels. Removing the inner group or a person in it, or deleting either group, ends that access on the next request. Groups may contain each other: resolution stops at a group it has already counted. A group cannot contain itself, and an id that is missing or belongs to someone else is refused with the same 400. The nested lists must be arrays: memberGroupIds: null answers 400, while memberIds: null means an empty list. Each group returns memberGroups, its direct nested groups as { id, name }; memberCount and members stay the direct people only, and a delta also returns memberGroupCount. Only the owner of a group may nest groups in it, and only groups that they own. Nesting grants this: a member of an inner group counts as a member of every outer group above it, for audience checks and run grants, within the same owner. Nesting does not grant this: shared password vaults and home-group checks count direct members only, and nothing crosses from one owner to another. ' +
       'Version 1.3.0 adds an optional description on POST and PATCH (null clears it), returned with the group, so a group can say what the role is for. ' +
-      'Groups power the custom visibility picker: make one once, then grant it on any thing with an acl entry tt:group/<group id> (optionally suffixed /comment or /write for capabilities — see the things endpoint). GET lists your groups with member profiles; POST { name, memberIds? } creates one (members are user ids); PATCH { id, name?, memberIds? } renames or REPLACES the member list whole for compatibility. PATCH { id, addMemberIds?, removeMemberIds? } applies an idempotent member delta and returns { membership: { id, memberCount } } so clients can send arbitrarily many members in successive bounded requests without returning the entire group each time. Replacement and delta fields cannot be mixed. DELETE { id } removes the group and its memberships. Members are stored relationally as group-member things (FUNDAMENTALS §3) so membership checks ride existing indexes. Group and membership totals have no product ceiling; group and member rows use the normal content storage accounting and subscription admission. Group writes serialize through the group root in one transaction; deleting a group retires every tt:group acl entry that referenced it (the entries become inert).',
+      'Groups power the custom visibility picker: make one once, then grant it on any thing with an acl entry tt:group/<group id> (optionally suffixed /comment or /write for capabilities — see the things endpoint). GET lists your groups with member profiles; POST { name, memberIds? } creates one (members are user ids); PATCH { id, name?, memberIds? } renames or REPLACES the member list whole for compatibility. PATCH { id, addMemberIds?, removeMemberIds? } applies an idempotent member delta and returns { membership: { id, memberCount, memberGroupCount } } so clients can send arbitrarily many members in successive bounded requests without returning the entire group each time. Replacement and delta fields cannot be mixed. DELETE { id } removes the group and its memberships. Members are stored relationally as group-member things (FUNDAMENTALS §3) so membership checks ride existing indexes. Group and membership totals have no product ceiling; group and member rows use the normal content storage accounting and subscription admission. Group writes serialize through the group root in one transaction; deleting a group retires every tt:group acl entry that referenced it (the entries become inert).',
     auth: { mode: 'session', description: 'Full session only — tokens and apps cannot manage your audience groups.' },
     methods: ['GET', 'POST', 'PATCH', 'DELETE'],
     steps: [
@@ -12780,15 +12781,18 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       { name: 'Replace members', description: 'Member list replaces whole.', method: 'PATCH', body: { id: '<group id>', memberIds: ['<user id>'] } },
       { name: 'Add members', description: 'Add one transport batch without replacing others.', method: 'PATCH', body: { id: '<group id>', addMemberIds: ['<user id>'] } },
       { name: 'Remove members', description: 'Remove one transport batch without replacing others.', method: 'PATCH', body: { id: '<group id>', removeMemberIds: ['<user id>'] } },
+      { name: 'Nest a group', description: 'Everyone in the inner group becomes a member too.', method: 'PATCH', body: { id: '<group id>', addMemberGroupIds: ['<inner group id>'] } },
       { name: 'Delete', description: 'Group + memberships.', method: 'DELETE', body: { id: '<group id>' } }
     ],
     responseExamples: [
       {
         status: 201,
         description: 'Created.',
-        body: { ok: true, group: { id: 'group-uuid', name: 'Study group 📚', memberCount: 2, members: [] } }
+        body: { ok: true, group: { id: 'group-uuid', name: 'Study group 📚', memberCount: 2, members: [], memberGroups: [] } }
       },
-      { status: 400, description: 'Unknown member.', body: { ok: false, error: 'Unknown member user id: …' } }
+      { status: 200, description: 'Member delta applied.', body: { ok: true, membership: { id: 'group-uuid', memberCount: 2, memberGroupCount: 1 } } },
+      { status: 400, description: 'Unknown member.', body: { ok: false, error: 'Unknown member user id: …' } },
+      { status: 400, description: 'A nested group that is missing or not yours.', body: { ok: false, error: 'Unknown group id: …' } }
     ],
     notes: [
       'Group membership updates propagate live: acl entries reference the group by id, and the read path resolves the viewer’s memberships per request.',
@@ -12797,13 +12801,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'groups-audience-sources',
-    featureVersion: '1.1.0', contractVersion: '1.1.0',
+    // 1.2.0: each group carries memberGroups.
+    featureVersion: '1.2.0', contractVersion: '1.2.0',
     group: 'things',
     title: 'Audience sources',
     endpoint: '/api/v1/groups/audience-sources',
     summary: 'Everything the custom-audience picker prefills: friends, connections, recent people, groups.',
     detail:
-      'GET returns { friends, connections, recents, groups } for the signed-in user — friends are accepted friendships, connections are people you follow, recents are owners of things you recently engaged with (comments, reactions, saves, shares), and groups are your audience groups with member profiles. One call, viewer-private, no-store. Use /api/v1/users/search to find anyone outside these lists.',
+      'GET returns { friends, connections, recents, groups } for the signed-in user — friends are accepted friendships, connections are people you follow, recents are owners of things you recently engaged with (comments, reactions, saves, shares), and groups are your audience groups with member profiles and memberGroups (the groups directly inside each one). One call, viewer-private, no-store. Use /api/v1/users/search to find anyone outside these lists.',
     auth: { mode: 'session', description: 'Full session only — this is your private social context.' },
     methods: ['GET'],
     steps: ['GET, then render the sections; search fills the gaps.'],

@@ -131,6 +131,19 @@ who owns their audience group and rejects orphaned memberships after deletion.
 Run `socialLimits.test.mts` and the built `platform-reporting-acceptance.mjs`
 fixture for the owner/member/stranger and group-removal boundaries.
 
+A group can be a member of another group of the same owner (`memberGroupIds`,
+`addMemberGroupIds`, `removeMemberGroupIds` on `/api/v1/groups`). The row is an
+ordinary `group-member` with the inner group's id in `targetId` and
+`crystal.memberGroupId`. `groupIdsOf` in `app/api/utils/users/social.ts` walks
+up from the groups a viewer joined with one `$graphLookup`, then checks the
+owner and the live group at every step in memory, and stops at a group it has
+already counted. Code that reads
+`group-member` rows as people must exclude rows with `crystal.memberGroupId`.
+Password vaults use their own resolver (`app/api/utils/passwords/access.ts`)
+and count direct members only. The editor is **Groups inside a group** in the
+custom audience picker (`app/components/Sharing/GroupsInGroup.tsx`). End to
+end: `test:groups:nested:integration`.
+
 ## Password vault sharing
 
 Password vaults and individual password items are shared through their own

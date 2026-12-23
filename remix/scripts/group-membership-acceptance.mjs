@@ -60,7 +60,7 @@ try {
   await waitFor(async () => { try { return (await fetch(origin + '/.well-known/thingtime-capabilities.json')).ok; } catch { return false; } }, 'built API');
   const manifest = (await request('/.well-known/thingtime-capabilities.json')).data;
   assert.equal(manifest.origin, origin);
-  assert.equal(manifest.features['api.groups'].version, '1.2.0');
+  assert.equal(manifest.features['api.groups'].version, '1.4.0');
   const owner = await register('batchowner');
   const outsider = await register('batchoutsider');
   console.log(JSON.stringify({ event: 'registered-owner-and-outsider' }));

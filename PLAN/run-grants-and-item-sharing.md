@@ -55,7 +55,7 @@ Changing members changes only member rows. The viewer's groups are resolved live
 
 - **Caps:** none on members or groups. The number 100 in `groups.ts:32` is a processing batch. The limits of 100 in `audienceSources` (`:294`, `:300`) only shorten suggestion lists. Nothing to remove.
 - **Indexes:** none needed (`groups.ts:19`).
-- **Missing: groups inside a role.** Members can only be users (`groups.ts:51`). M1 and M2 cover this by ticking several groups. M4 adds a member row whose target is another group of the same owner, expanded on read with a visited set so cycles end.
+- **Done 23 December 2026: groups inside a role.** Before this, members could only be users, and M1 and M2 covered it by ticking several groups. M4 adds a member row whose target is another group of the same owner, expanded on read with a visited set so cycles end.
 - **Missing: wording.** The picker says "Groups". It should say "Groups and roles", with an optional `crystal.description` on the group.
 - **Rejected:** password vault grants have fixed Manager/Edit/View levels (`api/utils/passwords/vaults.ts`). Subspace `ROLE_RANK` is a fixed ranking (`api/utils/subspaces/subspaceCore.ts:547`). Neither is owner-defined, and both rank permissions.
 
@@ -199,7 +199,7 @@ New capability row `actions.run.shared` ("Run Actions other people shared with y
 
 ### M4. Child Actions, loops, delete and groups inside roles
 
-A child must belong to the same owner, be a literal id, be included in the hash, and stay inside the parent's scope. `each` follows the same rule. `things.delete` needs its own tick and rule. Nested groups as in section B.
+A child must belong to the same owner, be a literal id, be included in the hash, and stay inside the parent's scope. `each` follows the same rule. `things.delete` needs its own tick and rule. Nested groups as in section B (done 23 December 2026).
 **Tests:** a child with a wider scope gains nothing; an edited child stops the parent; group cycles end; removing an inner member revokes access.
 **Stop if:** a child's authority cannot be reduced to an intersection of both scopes.
 
@@ -234,6 +234,8 @@ Each has a default that will be built if there is no answer.
    Recommendation: visitor chooses, never the app. **Default: private, with ordinary sharing available to the visitor.**
 6. **Is a write-only first version of private app data useful for Routes?** People could save places but would open them in Things, not inside Routes, until M6. *Ship M5 alone:* earlier, but awkward. *Wait for M6:* one complete release, later.
    Recommendation: build M5, keep it off for Routes until M6. **Default: that.**
+7. **May people see and leave the groups that hold them?** A member cannot see or leave a group that another account added them to. Letting them leave means showing people which private lists hold them. *No:* your lists stay private. *Yes:* people control which lists they are in.
+   No recommendation. **Default: no change until you decide.**
 
 ## Index lines
 

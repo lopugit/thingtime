@@ -13,6 +13,8 @@ import { StorageMutationError } from '~/api/utils/storage/storageCore';
 // POST   /api/v1/groups { name, description?, memberIds? }        — create
 // PATCH  /api/v1/groups { id, name?, description?, memberIds? }   — rename / replace members
 // PATCH  /api/v1/groups { id, addMemberIds?, removeMemberIds? } — idempotent delta
+// Groups of the same owner can be members too: memberGroupIds on POST and
+// PATCH, addMemberGroupIds / removeMemberGroupIds on PATCH, same rules.
 // DELETE /api/v1/groups { id } (or ?id=)            — delete (removes members)
 
 export const loader = async ({ request }: { request: Request }) => {
@@ -42,7 +44,7 @@ export const action = async ({ request }: { request: Request }) => {
 
   try {
     if (method === 'POST') {
-      const result = await createGroup(user.id, { name: body?.name, description: body?.description, memberIds: body?.memberIds });
+      const result = await createGroup(user.id, { name: body?.name, description: body?.description, memberIds: body?.memberIds, memberGroupIds: body?.memberGroupIds });
       if (result.ok === false) return json({ ok: false, error: result.error }, { status: result.status });
       return json({ ok: true, group: result.group }, { status: 201 });
     }
@@ -50,7 +52,8 @@ export const action = async ({ request }: { request: Request }) => {
     if (method === 'PATCH') {
       const result = await updateGroup(user.id, body?.id, {
         name: body?.name, description: body?.description, memberIds: body?.memberIds,
-        addMemberIds: body?.addMemberIds, removeMemberIds: body?.removeMemberIds
+        addMemberIds: body?.addMemberIds, removeMemberIds: body?.removeMemberIds, memberGroupIds: body?.memberGroupIds,
+        addMemberGroupIds: body?.addMemberGroupIds, removeMemberGroupIds: body?.removeMemberGroupIds
       });
       if (result.ok === false) return json({ ok: false, error: result.error }, { status: result.status });
       return json(result);

@@ -85,6 +85,19 @@ Manual, with two synthetic accounts, one group and a synthetic board that has
 - [ ] A folder lists what is inside, **Show more** loads the next page, and a
       folder inside it opens with **Open** and returns with **Back to**.
 - [ ] A new group can say what it is for, and the text shows beside its tick.
+
+### Groups inside a group
+
+Automated, on a loopback server with a disposable replica set and at least three
+free sign-ups (10 per 15 minutes):
+`NESTED_GROUPS_TEST_BASE=http://127.0.0.1:<api port> npm --prefix remix run test:groups:nested:integration`.
+
+- [ ] In the custom audience picker, open **Groups inside a group**, choose
+      Outer, tick Inner and save. A member of Inner can now open a Thing shared
+      with Outer; an outsider cannot. Untick Inner, remove the member from Inner,
+      or delete either group: access ends on the next request. Put Outer inside
+      Inner as well: pages still load. Outer's own people count does not change,
+      and a password vault shared with Outer stays closed to Inner's members.
 - [ ] Desktop and 390 px, light and dark, and keyboard only: every tick has a
       visible focus ring, and long names wrap.
 ## Editing Components in place (2026-12-18)

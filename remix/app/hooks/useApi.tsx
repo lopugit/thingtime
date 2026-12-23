@@ -76,7 +76,7 @@ import { ATTACHMENT_ARCHIVE_REQUIREMENTS, attachmentArchiveUrl } from '~/compone
 import { postLopuReply, type LopuReplyBody } from '~/components/Lopu/lopuChatStream';
 import { recordApiCall } from './apiRequestLog';
 import { useAsyncFetcher } from './useAsyncFetcher';
-import { applyGroupMemberBatches } from './groupMemberBatches';
+import { applyGroupMemberBatches, applyNestedGroupBatches } from './groupMemberBatches';
 import { clearLocalCachePrefix } from './localCache';
 import { clearSignedInPageState } from '~/components/Builder/persistedPageState';
 import { createApiFailure, readApiResponsePayload, ThingtimeApiError } from './apiFailure';
@@ -189,7 +189,7 @@ export function useApi() {
   actionActor.current = actionUser?.id;
 
   const groupMemberBatches = useCallback(async (
-    args: { id: string; addMemberIds?: string[]; removeMemberIds?: string[] },
+    args: { id: string; addMemberIds?: string[]; removeMemberIds?: string[]; addMemberGroupIds?: string[]; removeMemberGroupIds?: string[] },
     scope?: { actor: string; plane: string | null; origin: string; guard: () => void }
   ) => {
     const actor = scope?.actor ?? actionActor.current, plane = scope?.plane ?? planeRef.current;
@@ -202,17 +202,24 @@ export function useApi() {
     });
     if (!actor) throw new DOMException('Sign in before editing a group', 'AbortError');
     guard();
-    await requireThingtimeCapability('api.groups', '1.2.0', origin);
+    const { addMemberGroupIds, removeMemberGroupIds, ...people } = args;
+    const nested = !!(addMemberGroupIds?.length || removeMemberGroupIds?.length);
+    await requireThingtimeCapability('api.groups', nested ? '1.4.0' : '1.2.0', origin);
     guard();
     const options = { action: '/api/v1/groups', method: 'PATCH', expectedActor: actor, expectedDataPlane: plane, expectedApiOrigin: origin };
-    return applyGroupMemberBatches(args, {
+    const deps = {
       guard,
-      submit: (body) => asyncFetcher.submit(body, options),
+      submit: (body: any) => asyncFetcher.submit(body, options),
       read: async () => {
         const groups = await getJson('/api/v1/groups', { expectedActor: actor, expectedDataPlane: plane, expectedApiOrigin: origin });
         return groups?.groups?.find((entry: any) => entry.id === args.id);
       }
-    });
+    };
+    if (nested) {
+      const result = await applyNestedGroupBatches({ id: args.id, addMemberGroupIds, removeMemberGroupIds }, deps);
+      if (!people.addMemberIds?.length && !people.removeMemberIds?.length) return result;
+    }
+    return applyGroupMemberBatches(people, deps);
   }, [asyncFetcher, getJson]);
 
   const v1 = {

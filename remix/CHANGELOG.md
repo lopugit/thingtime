@@ -13,6 +13,16 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-23: **Put a group inside another group.** In the custom audience
+  picker, **Groups inside a group** lets you tick other groups and roles of
+  yours as members. Everyone in them then gets what the outer group is given,
+  including runs, and loses it as soon as the link is broken. Shared password
+  vaults still count direct members only. APIs: `api.groups` 1.4.0
+  (`memberGroupIds`, `addMemberGroupIds`, `removeMemberGroupIds`,
+  `memberGroups`), `api.groups-audience-sources` 1.2.0. Release note: older
+  code on the same database (an old preview, or a rollback) does not know
+  nested groups. There a `memberIds` replacement also deletes the nested links
+  and `memberCount` counts them as people. Access fails closed. **Claude (AI)**
 - 2026-12-23: **Sharing says what is really shared, and Stop stays stopped.**
   In a folder, **Choose what is included** names the shared page that already
   hands a part out, ticks Read by real access, shows public, link and circle
