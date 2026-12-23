@@ -88,15 +88,26 @@ pack is, where it is installed, how to update it and its full limits. Do not
 copy pack code into this repository. If your host does not have a pack,
 continue without it.
 
+Full gstack is installed for Claude Code and Codex, by owner approval on 23
+December 2026. In Codex its skills start with `gstack-`, such as
+`$gstack-review`. Other hosts have only the text skill `gstack-digest`.
+
 | Role | Packs and skills to use |
 | --- | --- |
-| Project manager (`agents/PM/`) | `gstack-digest` premise and alternatives questions to test a feature idea. pstack `reframe` and `principle-attack-the-premise` for a direction question. Matt Pocock's `to-spec` and `to-tickets` to shape work. |
-| Lead Dev, also called Lead Engineer (`agents/lead-dev/`) | Matt Pocock's `code-review` for each pull request, with the `gstack-digest` review checklist. pstack `interrogate` and `blast-radius` for a risky or wide change. |
-| Feature chats and their subagents | Matt Pocock's `diagnosing-bugs`, `tdd`, `codebase-design`, `prototype` and `pr`. pstack `poteto-mode` playbooks for large bugs, performance, refactoring and visual parity. |
+| Project manager (`agents/PM/`) | gstack `/office-hours` to test a feature idea and `/plan-ceo-review` to question a plan's scope. pstack `reframe` and `principle-attack-the-premise` for a direction question. Matt Pocock's `to-spec` and `to-tickets` to shape work. |
+| Lead Dev, also called Lead Engineer (`agents/lead-dev/`) | Matt Pocock's `code-review` for each pull request, with gstack `/review`. pstack `interrogate` and `blast-radius` for a risky or wide change. |
+| Feature chats and their subagents | gstack `/plan-eng-review` for a large plan and `/freeze` to keep edits in one folder. Matt Pocock's `diagnosing-bugs`, `tdd`, `codebase-design`, `prototype` and `pr`. pstack `poteto-mode` playbooks for large bugs, performance, refactoring and visual parity. |
 | Any role doing research | Matt Pocock's `research`, saved in `NOTES/`. `llm-wiki` only when the owner asks for a wiki. |
 
 Limits on Thingtime work:
 
+- Do not use `/gstack-ship` or another gstack skill to push, merge or deploy.
+  Follow the pull request rules in this file. gstack must not bump versions
+  or write its own changelog here.
+- gstack's second-provider review must never receive secrets, credentials,
+  vault contents or private user data. Skip that review when a diff has any.
+- gstack's guard hook can ask before, or refuse, a destructive command. Do not
+  reword a command to get past it. Use a safer one or leave it for the owner.
 - The packs never override this file, `FUNDAMENTALS.md`, `agents/` or the
   harness. "Get it done", verification, security, the permissions table and
   the pull request rules still apply. Answer a skill's interview questions
