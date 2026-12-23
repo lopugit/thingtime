@@ -466,7 +466,17 @@ that owner's matching device sessions in the home transaction while retaining
 Things/files. Both routes use the import map and docs registry. Native
 `ThingtimeAPIClient.verifyFileSyncIdentity` negotiates the optional identity
 feature and selects the exact local credential. `device-identity.integration.mts`
-checks real signed pairing, privacy, owner-only disconnect and no claim revival.
+checks real signed pairing, privacy, owner-only disconnect, no claim revival, and
+repair/take over of one entry.
+
+`api.devices-pairing` 1.2.0 accepts an optional owned `deviceId` and echoes it;
+completing that claim runs `relinkDevice()` in `devices/devices.ts`. The entry
+keeps its ID, folders, history and permission mode; its descriptor and
+capabilities are replaced, earlier device sessions are revoked, live state rows
+are dropped and unfinished commands are cancelled. `api.devices` 1.17.0 adds
+`connected`: whether any device credential is still valid, apart from `online`.
+Clients must check the echoed `deviceId`, because an older server ignores it and
+would add another device. Run `test:devices` (`relinkDevice.test.mts`).
 Character agent discovery uses `remix/scripts/character-coordination-preflight.ts`
 and the shared `capabilityContract.ts` SemVer/origin contract. Run
 `npm --prefix remix run characters:preflight -- --origin <selected-origin>` and

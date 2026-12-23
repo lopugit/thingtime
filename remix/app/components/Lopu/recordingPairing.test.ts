@@ -11,8 +11,8 @@ const response = () => ({ ok: true, ownerId, pairing: { pairingSecret: `ttpair_$
 test('setup requires the exact origin, owner-binding revision and active pairing route', () => {
 	const manifest = thingtimeCapabilityManifest(origin);
 	assert.equal(supportsRecordingPairing(manifest, origin), true);
-	assert.equal(manifest.features['api.devices-pairing'].version, '1.1.0');
-	assert.equal(createApiCapabilitiesManifest().features['api.devices-pairing'], '1.1.0');
+	assert.equal(manifest.features['api.devices-pairing'].version, '1.2.0');
+	assert.equal(createApiCapabilitiesManifest().features['api.devices-pairing'], '1.2.0');
 	for (const invalid of [
 		{ ...manifest, origin: 'https://other.invalid' }, { ...manifest, schemaVersion: 2 }, { ...manifest, operations: [] },
 		{ ...manifest, features: { ...manifest.features, 'api.devices-pairing': { version: '1.0.0' } } },

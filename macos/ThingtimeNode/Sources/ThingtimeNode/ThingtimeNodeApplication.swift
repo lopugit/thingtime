@@ -1,6 +1,7 @@
 import AppKit
 import Darwin
 import Foundation
+import Network
 import Security
 import ThingtimeNodeCore
 import AppleFileSync
@@ -315,7 +316,10 @@ private actor MultiAccountControlPlaneRuntime {
         let scheduler: ControlPlaneScheduler
         let liveSync: LiveAISyncCoordinator
         let flushTask: Task<Void, Never>
+        let checkIn: @Sendable () async -> NodeCheckIn
     }
+    private var checkInTask: Task<[NodeCheckIn], Never>?
+    private var checkInStartedAt = ContinuousClock.now
     /// Whether the administrator's `mac.node` Automation switch let the
     /// command and status loops run at the last check.
     private var commandsRunning = false
@@ -351,6 +355,7 @@ private actor MultiAccountControlPlaneRuntime {
     }
 
     func reconcile() async throws {
+        checkInTask = nil
         let credentials = try await credentialStore.loadAll()
         let desired = Dictionary(uniqueKeysWithValues: credentials.map { ($0.deviceID, $0) })
         try await location.reconcilePairings(Set(desired.keys))
@@ -400,18 +405,21 @@ private actor MultiAccountControlPlaneRuntime {
         let desktopChat = desktopChat
         let controllerRelay = controllerRelay
         let location = location
+        let heartbeat: @Sendable () async -> DeviceHeartbeat = {
+            await DeviceHeartbeat(
+                deviceID: deviceID,
+                telemetry: telemetry.snapshot(),
+                connector: connector.health(),
+                connectorProjects: connector.cachedProjectReferences(),
+                additionalConnectors: desktopChat.connectorStates()
+            )
+        }
         let scheduler = ControlPlaneScheduler(
             client: client,
             hooks: ControlPlaneSchedulerHooks(
                 makeHeartbeat: {
                     await location.publish(client: client, deviceID: deviceID)
-                    return await DeviceHeartbeat(
-                        deviceID: deviceID,
-                        telemetry: telemetry.snapshot(),
-                        connector: connector.health(),
-                        connectorProjects: connector.cachedProjectReferences(),
-                        additionalConnectors: desktopChat.connectorStates()
-                    )
+                    return await heartbeat()
                 },
                 dispatchCommand: { command in
                     let response = await controllerRelay.dispatch(command)
@@ -454,7 +462,8 @@ private actor MultiAccountControlPlaneRuntime {
             refreshToken: credential.refreshToken,
             scheduler: scheduler,
             liveSync: liveSync,
-            flushTask: flushTask
+            flushTask: flushTask,
+            checkIn: { await NodeCheckIn.send(deviceID: deviceID) { try await client.sendHeartbeat(heartbeat()) } }
         )
         if await ThingtimeAutomationSwitches.shared.isEnabled("mac.node", origin: baseURL) {
             await scheduler.start()
@@ -475,6 +484,38 @@ private actor MultiAccountControlPlaneRuntime {
             if enabled { await runtime.scheduler.start() } else { await runtime.scheduler.stop() }
         }
         ThingtimeNodeLog.lifecycle.info("Remote commands and status reports turned \(enabled ? "on" : "off", privacy: .public) by Admin → Automation.")
+    }
+
+    /// Sends one status report per paired device. Requests within 15 seconds
+    /// share a report. A single named device is always checked afresh.
+    func checkIn(_ deviceID: String? = nil) async -> [NodeCheckIn] {
+        if let deviceID {
+            guard let runtime = accounts[deviceID] else { return [] }
+            return [await runtime.checkIn()]
+        }
+        if let checkInTask, ContinuousClock.now - checkInStartedAt < .seconds(15) { return await checkInTask.value }
+        let reports = accounts.sorted(by: { $0.key < $1.key }).map(\.value.checkIn)
+        let task = Task {
+            await withTaskGroup(of: NodeCheckIn.self) { group in
+                for report in reports { group.addTask { await report() } }
+                return await group.reduce(into: [NodeCheckIn]()) { $0.append($1) }.sorted { $0.deviceID < $1.deviceID }
+            }
+        }
+        checkInTask = task
+        checkInStartedAt = ContinuousClock.now
+        let results = await task.value
+        // A failed report must not block the retry that follows a reconnect.
+        if checkInTask == task, results.contains(where: { $0.outcome == .failed }) { checkInTask = nil }
+        ThingtimeNodeLog.lifecycle.info(
+            "Status report: \(results.map(\.outcome.rawValue).joined(separator: ", "), privacy: .public)"
+        )
+        return results
+    }
+
+    /// Reports status on a real event (start, wake, reconnect, pairing). The
+    /// repeating loop already reports when the `mac.node` switch is on.
+    func checkInAfterEvent() async {
+        if !commandsRunning { _ = await checkIn() }
     }
 
     private func stopAccount(_ deviceID: String, revoke: Bool = false) async {
@@ -499,7 +540,8 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private var connectorRuntime: ConnectorRuntime?
     private var desktopChatRuntime: DesktopChatRuntime?
     private var controlPlaneRuntime: MultiAccountControlPlaneRuntime?
-    private var wakeObserver: NSObjectProtocol?
+    private var wakeObservers: [NSObjectProtocol] = []
+    private let networkMonitor = NWPathMonitor()
     private var liveSyncEventTask: Task<Void, Never>?
     private var desktopChatEventTask: Task<Void, Never>?
     private var listener: NSXPCListener?
@@ -577,7 +619,9 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
                     if try await pairing.status().paired == false {
                         await desktopChat.clearActiveSessions()
                     }
-                }
+                    Task { await controlPlaneRuntime.checkInAfterEvent() }
+                },
+                checkIn: { await controlPlaneRuntime.checkIn($0) }
             )
             self.controller = controller
             connectorRuntime = connector
@@ -592,6 +636,11 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
                 self.listener = listener
                 self.listenerDelegate = delegate
             }
+            let networkMonitor = networkMonitor
+            networkMonitor.pathUpdateHandler = { path in
+                guard path.status == .satisfied else { return }
+                Task { await controlPlaneRuntime.checkInAfterEvent() }
+            }
             liveSyncEventTask = Task {
                 do {
                     await controllerRelay.install(controller)
@@ -602,6 +651,8 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
                     )
                     return
                 }
+                // Reports the current path at once, then again after each reconnect.
+                networkMonitor.start(queue: .main)
                 let events = await connector.events()
                 if connectorConfiguration != nil {
                     do {
@@ -626,10 +677,13 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             // No timer re-checks the Automation switch: the Mac waking up is
             // the cue to apply an administrator's change.
-            wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
-                forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
-            ) { _ in
-                Task { await controlPlaneRuntime.applyAutomationSwitch() }
+            wakeObservers = [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification].map { name in
+                NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { _ in
+                    Task {
+                        await controlPlaneRuntime.applyAutomationSwitch()
+                        await controlPlaneRuntime.checkInAfterEvent()
+                    }
+                }
             }
             refreshStatus(nil)
             ThingtimeNodeLog.lifecycle.info("Thingtime Node started")
@@ -641,6 +695,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         listener?.invalidate()
+        networkMonitor.cancel()
         liveSyncEventTask?.cancel()
         desktopChatEventTask?.cancel()
         let controlPlaneRuntime = controlPlaneRuntime

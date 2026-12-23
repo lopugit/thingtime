@@ -1497,6 +1497,34 @@ async function nodeUnpair(event, request) {
 	return thingtimeNode.status();
 }
 
+// One status report per paired account. It never fetches remote commands.
+async function nodeCheckIn(event) {
+	requireMacNode(event);
+	const reports = await thingtimeNode.request('node.check-in');
+	return {
+		devices: (Array.isArray(reports) ? reports : []).map((report) => ({ deviceId: report?.deviceID, outcome: report?.outcome }))
+	};
+}
+
+// Removes this Mac's saved key for a device the account already disconnected.
+// The helper re-checks that itself, so other accounts stay paired.
+async function nodeForgetDevice(event, request) {
+	requireMacNode(event);
+	const deviceId = typeof request?.deviceId === 'string' ? request.deviceId : '';
+	if (!deviceId) throw new ThingtimeNodeBridgeError('invalid_request', 'Forgetting a device requires its id.');
+	await thingtimeNode.request('pairing.forget', { deviceID: deviceId }, `forget-${crypto.randomUUID()}`);
+	return thingtimeNode.status();
+}
+
+const FOCUS_CHECK_IN_MS = 5 * 60_000;
+let lastFocusCheckIn = -Infinity;
+app.on('browser-window-focus', () => {
+	if (isolatedMode || process.platform !== 'darwin' || !desktopActivities.nodeEnabled()) return;
+	if (Date.now() - lastFocusCheckIn < FOCUS_CHECK_IN_MS) return;
+	lastFocusCheckIn = Date.now();
+	void thingtimeNode.request('node.check-in').catch(() => {});
+});
+
 async function nodeGetPermissions(event) {
 	requireMacNode(event);
 	return normalizePermissions(await thingtimeNode.request('permissions.preflight'));
@@ -2485,6 +2513,8 @@ ipcMain.handle('thingtime-desktop:node-begin-pairing', (event) => nodeBeginPairi
 ipcMain.handle('thingtime-desktop:node-complete-pairing', (event, request) => nodeCompletePairing(event, request));
 ipcMain.handle('thingtime-desktop:node-resume-pairing', (event, request) => nodeResumePairing(event, request));
 ipcMain.handle('thingtime-desktop:node-unpair', (event, request) => nodeUnpair(event, request));
+ipcMain.handle('thingtime-desktop:node-check-in', (event) => nodeCheckIn(event));
+ipcMain.handle('thingtime-desktop:node-forget-device', (event, request) => nodeForgetDevice(event, request));
 ipcMain.handle('thingtime-desktop:node-permissions', (event) => nodeGetPermissions(event));
 ipcMain.handle('thingtime-desktop:node-open-permission-settings', (event, request) => nodeOpenPermissionSettings(event, request));
 ipcMain.handle('thingtime-desktop:node-add-project', (event) => nodeAddProject(event));

@@ -29,6 +29,7 @@ public protocol DeviceCredentialStore: Sendable {
     func loadAll() async throws -> [DeviceCredential]
     func save(_ credential: DeviceCredential) async throws
     func delete() async throws
+    func delete(deviceID: String) async throws
     func loadPendingPairingClaim() async throws -> PendingPairingClaim?
     func savePendingPairingClaim(_ claim: PendingPairingClaim) async throws
     func deletePendingPairingClaim() async throws
@@ -38,6 +39,10 @@ public extension DeviceCredentialStore {
     func loadAll() async throws -> [DeviceCredential] {
         if let credential = try await load() { return [credential] }
         return []
+    }
+
+    func delete(deviceID: String) async throws {
+        if try await load()?.deviceID == deviceID { try await delete() }
     }
 }
 
@@ -95,6 +100,11 @@ public final class KeychainDeviceCredentialStore: DeviceCredentialStore, @unchec
     public func delete() async throws {
         try delete(account: account)
         if let legacyAccount { try delete(account: legacyAccount) }
+    }
+
+    public func delete(deviceID: String) async throws {
+        let remaining = try await loadAll().filter { $0.deviceID != deviceID }
+        if remaining.isEmpty { try await delete() } else { try saveCredentials(remaining, account: account) }
     }
 
     public func loadPendingPairingClaim() async throws -> PendingPairingClaim? {
@@ -237,6 +247,7 @@ public actor InMemoryDeviceCredentialStore: DeviceCredentialStore {
         }
     }
     public func delete() async throws { credentials = [] }
+    public func delete(deviceID: String) async throws { credentials.removeAll { $0.deviceID == deviceID } }
     public func loadPendingPairingClaim() async throws -> PendingPairingClaim? { pendingPairingClaim }
     public func savePendingPairingClaim(_ claim: PendingPairingClaim) async throws { pendingPairingClaim = claim }
     public func deletePendingPairingClaim() async throws { pendingPairingClaim = nil }
@@ -525,6 +536,12 @@ public actor PairingManager {
         try await store.deletePendingPairingClaim()
         try await store.delete()
         return PairingStatus(paired: false, deviceID: nil)
+    }
+
+    /// Removes one device entry's credential and keeps every other account.
+    public func forget(deviceID: String) async throws -> PairingStatus {
+        try await store.delete(deviceID: deviceID)
+        return try await status()
     }
 
     private static func normalized(_ device: PairingDeviceDescriptor) throws -> PairingDeviceDescriptor {

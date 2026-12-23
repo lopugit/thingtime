@@ -1374,3 +1374,23 @@ export const decodeDeviceEventCursor = (value: unknown): DeviceEventCursor | nul
 		return null;
 	}
 };
+
+export const DEVICE_COMMAND_TERMINAL_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+export const deviceSessionSendRedactionFields = (command: any, now: Date): Record<string, unknown> => {
+	if (command?.crystal?.kind === 'filesystem' && typeof command.crystal.input?.data === 'string') {
+    return { 'crystal.input.data': '', 'crystal.inputRedactedAt': now, 'crystal.controlBytes': deviceControlEventLogicalBytes({ kind: 'filesystem', input: { ...command.crystal.input, data: '' } }) };
+  }
+	if (command?.crystal?.kind !== 'session.send') return {};
+	const input = command.crystal?.input && typeof command.crystal.input === 'object' ? (command.crystal.input as Record<string, unknown>) : {};
+	const text = typeof input.text === 'string' ? input.text : '';
+	return {
+		'crystal.input.text': '',
+		'crystal.controlBytes': deviceControlEventLogicalBytes({ kind: 'session.send', input: { ...input, text: '' } }),
+		...(text
+			? {
+					'crystal.inputTextHash': devicePayloadHash(text),
+					'crystal.inputRedactedAt': now
+			  }
+			: {})
+	};
+};
