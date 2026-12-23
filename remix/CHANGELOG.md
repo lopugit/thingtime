@@ -13,6 +13,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-23: **Sharing says what is really shared, and Stop stays stopped.**
+  In a folder, **Choose what is included** names the shared page that already
+  hands a part out, ticks Read by real access, shows public, link and circle
+  audiences and exclusions, and says how many parts were saved when a later one
+  fails. Stopping page loads holds when the page changes app, and the choice is
+  kept per account. Kept answers of runs are small, limited to 50 per Action
+  and dropped when access is removed. A press whose result is unknown is never
+  sent as a new one unless you ask. **Claude (AI)**
 - 2026-12-23: **Your own edits can leave other people's access on.** A new tick
   under **Who can run this**, off by default, keeps it when the new program
   still fits what you approved. Any other edit pauses runs as before. API:

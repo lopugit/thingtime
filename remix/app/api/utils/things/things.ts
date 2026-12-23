@@ -4,6 +4,7 @@ import { jsonByteLength, measureDefinition } from '../../../schemas/definitionMe
 import { HOST_RUN_MS } from '../../../utils/workGuard';
 import type { GrantFamily } from './relationalAcl';
 import { accessRowsOf } from './appConsent';
+import { forgetAnswers } from './requestReceipt';
 import { ACL_ENTRY_KIND, aclMarkerClause, aclWithoutMarkersClause, legacyAclFence, nextAclUpdatedAt, validRelationalAclRoot, aclEntryId, aclEntryPrefix, aclSubject, assertRelationalAclSnapshot, evaluatedAcl, hasRelationalAclEntries, grantBaseline, grantFields, grantFamilyMatch, sanitizeRunEntries, legacyTokenAcl, tokenGrantAllows, partitionAcl, prepareRelationalAcls, prepareTokenReadGrants, tokenReadFenceBlocks, tokenReadFenceOf, tokenReadProven, readAllThingAclEntries as readStoredAclEntries, relationalAclCandidateStages, replaceRelationalAcl, rootAcl } from './relationalAcl';
 import { eligibleLibraryArchive, libraryArchiveMatch, libraryArchiveNeedsMinimalPresentation, minimalLibraryArchivePresentation } from './libraryArchiveEligibility';
 import { isDiagnosticContent, isManagedDebugFolder } from '../devices/deviceDiagnosticIdentity';
@@ -3236,6 +3237,7 @@ const mutateThingAclEntries = async (viewer: Viewer, id: string, input: readonly
       }
       if (operations.length) await things.bulkWrite(operations, { session, ordered: true });
     }
+    if (family === 'run' && remove) await forgetAnswers(things, id, session);
     (doc as any)[fields.count] = count;
     (doc as any)[fields.revision] = randomUUID();
     // Touching the exact root serializes grants with replacements/deletion.

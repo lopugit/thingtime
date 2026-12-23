@@ -1,4 +1,5 @@
 import type { ShareItem, ShareRule } from '~/api/utils/things/shareItems';
+import { aclAllows } from '~/schemas/registry';
 
 // Pure state for "Choose what is included": what each tick means, and the
 // exact entries one save adds and removes.
@@ -18,13 +19,52 @@ export const savedLevel = (item: ShareItem, subject: string): ShareLevel | null 
 const levelOf = (item: ShareItem, draft: ItemDraft | undefined, subject: string) => (draft && subject in draft.levels ? draft.levels[subject] : savedLevel(item, subject));
 const runsOf = (item: ShareItem, draft: ItemDraft | undefined, subject: string) => draft?.run[subject] ?? !!item.run?.entries.includes(subject);
 
+// What one person or group can open is decided by the rule the server uses.
+const allows = (entries: readonly string[], subject: string): boolean => aclAllows([...entries], subject.startsWith('tt:group/')
+	? { id: 'visitor', groupIds: new Set([subject.slice('tt:group/'.length)]) }
+	: { id: 'visitor', username: subject.slice('tt:user/'.length) }, 'owner');
+const ownEntries = (subject: string) => new Set((['read', 'comment', 'write'] as const).map((level) => entryOf(subject, level)));
+/** An exclusion saved on the Thing: no grant given here can get past it. */
+export const isBlocked = (item: ShareItem, subject: string): boolean => !!item.audience && !allows([...item.audience.entries, subject], subject);
+/** Why a subject can open it without a tick of its own, or null. */
+const readsAnyway = (item: ShareItem, subject: string): string | null => {
+	const by = item.includedBy.find(({ entries }) => allows(entries, subject));
+	if (by) return `Included because “${by.name}” uses it`;
+	const own = ownEntries(subject);
+	return !isBlocked(item, subject) && allows((item.audience?.entries ?? []).filter((entry) => !own.has(entry)), subject) ? 'Everyone can already open it' : null;
+};
+
+/** Who else can open it, set on the Thing itself. */
+export const audienceText = (item: ShareItem): string | null => {
+	const entries = item.audience?.entries ?? [];
+	const open = aclAllows(entries, null, 'owner') ? ['Everyone can open it'] : [
+		entries.includes('tt:hidden') && 'Anyone with the link can open it',
+		entries.includes('tt:userFriends') && 'Your friends can open it',
+		entries.includes('tt:userFamily') && 'Your family circle can open it'
+	].filter(Boolean);
+	return open.length ? `${open.join('. ')}.` : null;
+};
+export const blockedSubjects = (item: ShareItem): string[] =>
+	[...new Set((item.audience?.entries ?? []).flatMap((entry) => /^-(tt:(?:user|group)\/[^/]+)/.exec(entry)?.[1] ?? []))];
+export const includedText = (item: ShareItem): string | null => {
+	if (item.includedByRoot) return 'Included because this page uses it. Everyone who can open the page can see it.';
+	if (item.includedBy.length) return `Included because ${item.includedBy.map(({ name }) => `“${name}”`).join(', ')} ${item.includedBy.length === 1 ? 'uses' : 'use'} it. Everyone who can open ${item.includedBy.length === 1 ? 'that' : 'one of those'} can see it.`;
+	return item.mayBeIncluded ? 'May be included by a page or another shared Thing here. Open “Choose what is included” there to be sure.' : null;
+};
+
 export const levelTick = (item: ShareItem, draft: ItemDraft | undefined, subjects: readonly string[], option: ShareLevel): TickState => {
 	if (option === 'read' && item.includedByRoot) return { checked: true, mixed: false, locked: true, why: 'Included because this page uses it' };
-	const ranks = subjects.map((subject) => rank(levelOf(item, draft, subject)));
-	const having = ranks.filter((value) => value >= RANK[option]).length;
-	const checked = !!ranks.length && having === ranks.length;
-	const stronger = checked && ranks.every((value) => value > RANK[option]);
-	return { checked, mixed: having > 0 && !checked, locked: stronger, ...(stronger ? { why: 'Part of the stronger tick' } : {}) };
+	const states = subjects.map((subject) => {
+		const anyway = option === 'read' ? readsAnyway(item, subject) : null, blocked = isBlocked(item, subject);
+		const level = blocked ? 0 : rank(levelOf(item, draft, subject));
+		const why = anyway ?? (blocked ? 'Blocked on the Thing itself' : level > RANK[option] ? 'Part of the stronger tick' : null);
+		return { has: !!anyway || level >= RANK[option], blocked: blocked && !anyway, why };
+	});
+	const having = states.filter((state) => state.has).length, open = states.filter((state) => !state.blocked);
+	// A blocked person keeps the box from being full, but it can still be cleared for the rest.
+	const checked = !!open.length && open.every((state) => state.has);
+	const why = states.length && states.every((state) => state.why) ? states[0].why! : undefined;
+	return { checked, mixed: having > 0 && having < states.length, locked: !!why, ...(why ? { why } : {}) };
 };
 export const runTick = (item: ShareItem, draft: ItemDraft | undefined, subjects: readonly string[]): TickState => {
 	const having = subjects.filter((subject) => runsOf(item, draft, subject)).length;
@@ -35,6 +75,7 @@ const emptyDraft: ItemDraft = { levels: {}, run: {} };
 export const setLevel = (item: ShareItem, draft: ItemDraft = emptyDraft, subjects: readonly string[], option: ShareLevel, on: boolean): ItemDraft => {
 	const levels = { ...draft.levels };
 	for (const subject of subjects) {
+		if (isBlocked(item, subject)) continue;
 		const now = levelOf(item, draft, subject), saved = savedLevel(item, subject);
 		if (on && rank(now) < RANK[option]) levels[subject] = option;
 		// Unticking goes back to what was saved below it, and never leaves more than that.
@@ -85,6 +126,18 @@ export const shareChanges = (items: ReadonlyMap<string, ShareItem>, drafts: Shar
 		};
 		return change.audience || change.run ? [change] : [];
 	});
+
+/** Sends the changes in order, `size` at a time, and stops at the first part
+ * that fails: what was sent before it stays saved. */
+export const saveInParts = async (changes: ShareChange[], size: number, send: (part: ShareChange[]) => Promise<unknown>): Promise<{ saved: number; failure?: unknown }> => {
+	let saved = 0;
+	while (saved < changes.length) {
+		const part = changes.slice(saved, saved + size);
+		try { await send(part); } catch (failure) { return { saved, failure }; }
+		saved += part.length;
+	}
+	return { saved };
+};
 
 const VERB = { read: 'can read', create: 'can create', update: 'can change' } as const;
 export const ruleText = (rule: ShareRule): string => {

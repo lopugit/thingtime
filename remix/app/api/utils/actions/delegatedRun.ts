@@ -5,13 +5,13 @@ import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
 import { contentExecutionHeld } from '../things/contentExecutionGate';
 import { appRootOf, hasAppConsent } from '../things/appConsent';
 import { runGrantAllows } from '../things/relationalAcl';
-import { claimReceipt, finishReceipt, readReceipt, receiptBody, releaseReceipt } from '../things/requestReceipt';
+import { claimReceipt, finishReceipt, keptAnswer, pruneReceipts, readReceipt, receiptBody, releaseReceipt } from '../things/requestReceipt';
 import type { ThingDoc, UpdatedAction } from '../things/things';
 import { groupIdsOf } from '../users/social';
 import { resolveSchemaRef, runAction, type ActionOperationPolicy, type ActionTarget } from './execute';
 import type { SharedComposition } from './sharedComposition';
 import {
-	RUN_REVIEW_NEEDED, allowsField, matchingRules, mayLoad, readRunScope, reviewableProgram, ruleClause, runScopeRefusal, sanitizeRunScope, writeRunScope,
+	ORDINARY, RUN_REVIEW_NEEDED, allowsField, matchingRules, mayLoad, readRunScope, reviewableProgram, ruleClause, runScopeRefusal, sanitizeRunScope, writeRunScope,
 	type RunCreateRule, type RunScope, type RunTargetRule, type SavedRunScope
 } from './runScope';
 
@@ -30,9 +30,6 @@ const COULD_NOT_FINISH = 'This Action could not finish';
 const OUT_OF_SCOPE = 'That Thing is not available to this Action. It can only use Things its owner owns and has approved';
 
 export type DelegatedVisitor = { id: string; username: string };
-
-/** Owned, ordinary Things only: no app, sandbox, hidden or archived rows. */
-const ORDINARY = { appId: null, sandbox: { $ne: true }, sandboxSpace: null, sandboxExpiresAt: null, libraryArchived: { $ne: true }, libraryHidden: { $ne: true } };
 
 const quoted = (fields: string[]): string => fields.map((field) => `"${field.slice(0, 80)}"`).join(', ');
 
@@ -120,7 +117,9 @@ const authorize = async (visitor: DelegatedVisitor, actionId: string, loadedBy?:
 };
 
 type DelegatedOutcome = { ok: true; runId: string; status: 'ok' | 'error'; mode: 'delegated'; result: unknown; error?: string };
-export type DelegatedRunResult = (Fail & { granted: boolean }) | DelegatedOutcome;
+/** Why a repeated request id got no answer, for the page that sent it. */
+export type RepeatReason = 'result-unknown' | 'already-ran' | 'request-id-reused';
+export type DelegatedRunResult = (Fail & { granted: boolean; reason?: RepeatReason }) | DelegatedOutcome;
 
 export const runDelegatedAction = async (visitor: DelegatedVisitor, request: { action: string; inputs?: unknown; loadedBy?: ThingDoc; requestId?: string }): Promise<DelegatedRunResult> => {
 	const authorized = await authorize(visitor, request.action, request.loadedBy);
@@ -133,15 +132,16 @@ export const runDelegatedAction = async (visitor: DelegatedVisitor, request: { a
 	// nobody saw is reported as unknown and never repeated.
 	const { requestId } = request, purpose = `run:${action.shareId}`;
 	if (requestId) {
-		const refuse = (error: string) => ({ ...fail(409, error), granted: true });
+		const refuse = (reason: RepeatReason, error: string) => ({ ...fail(409, error), granted: true, reason });
 		const body = receiptBody(request.inputs ?? null);
-		if (!await claimReceipt(things, visitor.id, purpose, requestId, { body })) {
+		if (!await claimReceipt(things, visitor.id, purpose, requestId, action.shareId, { body })) {
 			const receipt = await readReceipt(things, visitor.id, purpose, requestId);
-			if (receipt && receipt.body !== body) return refuse('This request id was already used with other inputs');
-			const earlier = receipt?.outcome as { revision: string; run: DelegatedOutcome } | undefined;
-			if (!earlier) return refuse('This was already sent and its result is not known. Check whether it worked before trying again.');
+			if (receipt && receipt.body !== body) return refuse('request-id-reused', 'This request id was already used with other inputs');
+			const earlier = receipt?.outcome as { revision: string; answer?: DelegatedOutcome } | undefined;
+			if (!earlier) return refuse('result-unknown', 'This was already sent and its result is not known. Check whether it worked before trying again.');
 			// Its fields were approved under another scope: say it ran, show nothing.
-			return earlier.revision === revision ? earlier.run : refuse('This already ran. What it may show you has changed since then.');
+			if (earlier.revision !== revision) return refuse('already-ran', 'This already ran. What it may show you has changed since then.');
+			return earlier.answer ?? refuse('already-ran', 'This already ran. Its answer was not kept.');
 		}
 	}
 	const policy = delegatedPolicy(scope, async (id) => {
@@ -167,7 +167,10 @@ export const runDelegatedAction = async (visitor: DelegatedVisitor, request: { a
 		...(result.status === 'error' ? { error: result.authoredFailure && result.error ? result.error : COULD_NOT_FINISH } : {})
 	};
 	// The run is over either way; without this a retry says the result is unknown.
-	if (requestId) await finishReceipt(things, visitor.id, purpose, requestId, { revision, run }).catch(() => {});
+	if (requestId) {
+		await finishReceipt(things, visitor.id, purpose, requestId, { revision, ...keptAnswer(run) }).catch(() => {});
+		await pruneReceipts(things, visitor.id, action.shareId);
+	}
 	return run;
 };
 

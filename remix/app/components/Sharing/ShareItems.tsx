@@ -8,7 +8,7 @@ import { QuietButton, QuietDisclosure, QuietSection } from '~/components/Quiet';
 import { useApi } from '~/hooks/useApi';
 import { quietStyle } from '~/theme/quiet';
 import { Tick, WhoTicks, readShareSources, type ShareSources } from './WhoTicks';
-import { customNotice, levelTick, ruleText, runTick, setLevel, setRun, shareChanges, type ItemDraft, type ShareChange, type ShareDrafts } from './shareItemsCore';
+import { audienceText, blockedSubjects, customNotice, includedText, levelTick, ruleText, runTick, saveInParts, setLevel, setRun, shareChanges, type ItemDraft, type ShareChange, type ShareDrafts } from './shareItemsCore';
 
 // "Choose what is included": tick who, then tick what each part of the parent
 // gives them. Saved together or not at all (api/utils/things/shareItems.ts).
@@ -18,10 +18,11 @@ type Listed = { items: ShareItem[]; nextCursor: string | null };
 const PART = 20;
 const errorText = (error: any): string => error?.error || error?.message || 'Could not load what is included';
 
-const ItemRow = (props: { item: ShareItem; first: boolean; draft?: ItemDraft; subjects: string[]; onDraft: (draft: ItemDraft) => void; onOpen: () => void }) => {
-	const { item, first, draft, subjects, onDraft, onOpen } = props;
+const ItemRow = (props: { item: ShareItem; first: boolean; draft?: ItemDraft; subjects: string[]; nameOf: (subject: string) => string; onDraft: (draft: ItemDraft) => void; onOpen: () => void }) => {
+	const { item, first, draft, subjects, nameOf, onDraft, onOpen } = props;
 	const nobody = !subjects.length;
 	const notice = customNotice(item, draft);
+	const audience = audienceText(item), included = includedText(item), blocked = blockedSubjects(item);
 	const detail = item.rule ? ruleText(item.rule) : [
 		item.kind,
 		item.source === 'dependency' && item.usedBy ? `used by “${item.usedBy.name}”` : '',
@@ -34,6 +35,8 @@ const ItemRow = (props: { item: ShareItem; first: boolean; draft?: ItemDraft; su
 					<span style={quietStyle('rowTitle', { whiteSpace: 'normal', overflowWrap: 'anywhere' })}>{item.rule ? `Through “${item.usedBy?.name}”` : item.name}</span>
 					<span style={quietStyle('rowHint')}>{detail}</span>
 					{item.reason && <span style={quietStyle('rowHint')}>{item.reason}.</span>}
+					{audience && <span style={quietStyle('rowHint')}>{audience}</span>}
+					{!!blocked.length && <span style={quietStyle('rowHint')}>Blocked on the Thing itself: {blocked.map(nameOf).join(', ')}.</span>}
 				</span>
 				{item.kind === 'folder' && item.source === 'folder' && <QuietButton weight="buttonPlain" aria-label={`Open ${item.name}`} onClick={onOpen}>Open</QuietButton>}
 			</Flex>
@@ -46,7 +49,7 @@ const ItemRow = (props: { item: ShareItem; first: boolean; draft?: ItemDraft; su
 					{item.run && <Tick {...runTick(item, draft, subjects)} disabled={nobody} onChange={(on) => onDraft(setRun(draft, subjects, on))}>{RUN_SHARE_OPTION.label}</Tick>}
 				</Flex>
 			)}
-			{item.includedByRoot && <p style={quietStyle('rowHint')}>Included because this page uses it. Everyone who can open the page can see it.</p>}
+			{included && <p style={quietStyle('rowHint')}>{included}</p>}
 			{item.run && !item.run.ready && (!!item.run.entries.length || Object.values(draft?.run ?? {}).some(Boolean)) && (
 				<p style={quietStyle('rowHint')}>Nobody can run it until you choose what runs may do, under “Who can run this” on the Action.</p>
 			)}
@@ -105,6 +108,8 @@ const ShareItemsForm = ({ root }: { root: Folder }) => {
 
 	const changes = shareChanges(items, drafts);
 	const subjects = [...chosen];
+	const nameOf = (subject: string) => subject.startsWith('tt:user/') ? `@${subject.slice('tt:user/'.length)}`
+		: `“${sources.groups.find((group) => group.id === subject.slice('tt:group/'.length))?.name ?? 'Deleted group'}”`;
 	const send = async (part: ShareChange[]) => {
 		const body = JSON.stringify(part);
 		// The same changes keep their id, so trying again after a lost answer is safe.
@@ -114,17 +119,16 @@ const ShareItemsForm = ({ root }: { root: Folder }) => {
 	const save = async (parts: boolean) => {
 		setBusy(true);
 		setError('');
-		let failed = false;
-		try {
-			for (let offset = 0; offset < changes.length; offset += parts ? PART : changes.length) await send(changes.slice(offset, offset + (parts ? PART : changes.length)));
+		const outcome = await saveInParts(changes, parts ? PART : changes.length, send);
+		const failure = outcome.failure as any, partly = !!failure && outcome.saved > 0;
+		if (!failure) {
 			setInParts(false);
 			lopu({ title: 'Sharing saved', status: 'success' });
-		} catch (failure: any) {
-			failed = true;
-			setError(errorText(failure));
-			setInParts(!!failure?.tooLarge || failure?.status === 413);
+		} else {
+			setError(partly ? `${outcome.saved} of ${changes.length} saved; the rest were not.` : errorText(failure));
+			setInParts(parts || !!failure.tooLarge || failure.status === 413);
 			// Show what the server has now. Ticks stay, compared with the fresh list.
-			if (failure?.status !== 409 && !parts) return setBusy(false);
+			if (failure.status !== 409 && !parts) return setBusy(false);
 		}
 		// Fresh revisions for every list that was opened.
 		try {
@@ -142,9 +146,9 @@ const ShareItemsForm = ({ root }: { root: Folder }) => {
 				setLists((previous) => ({ ...previous, [id]: { items: fresh, nextCursor: next } }));
 			}
 			// Only now, so a saved tick never flickers back to its old state.
-			if (!failed) setDrafts({});
-		} catch (failure) {
-			if (alive.current) setError(errorText(failure));
+			if (!failure) setDrafts({});
+		} catch (reloading) {
+			if (alive.current && !partly) setError(errorText(reloading));
 		} finally {
 			if (alive.current) setBusy(false);
 		}
@@ -161,19 +165,19 @@ const ShareItemsForm = ({ root }: { root: Folder }) => {
 				{!subjects.length && !!list.items.length && <p style={quietStyle('rowHint')}>Tick a person, group or role above to change these.</p>}
 				{!list.items.length && <p style={quietStyle('rowHint')}>Nothing else comes with this.</p>}
 				{list.items.map((item, index) => (
-					<ItemRow key={item.id} item={item} first={!index} draft={drafts[item.id]} subjects={subjects}
+					<ItemRow key={item.id} item={item} first={!index} draft={drafts[item.id]} subjects={subjects} nameOf={nameOf}
 						onDraft={(draft) => setDrafts((previous) => ({ ...previous, [item.id]: draft }))}
 						onOpen={() => { setPath((previous) => [...previous, { id: item.id, name: item.name }]); if (!lists[item.id]) void load(item.id); }} />
 				))}
 				{list.nextCursor && <QuietButton weight="buttonPlain" disabled={busy} onClick={() => void load(here.id, list.nextCursor!)}>Show more</QuietButton>}
-				{list.items.some((item) => item.source === 'folder') && <p style={quietStyle('rowHint')}>Sharing a page also includes what that page uses, even when it is not ticked here. Share the page itself to see its parts.</p>}
+				{list.items.some((item) => item.source === 'folder') && <p style={quietStyle('rowHint')}>Sharing a page also includes what that page uses, even when it is not ticked here. A page kept somewhere else can include these too.</p>}
 			</QuietSection>
 			{error && <Box role="alert" color="var(--tt-danger)" marginTop={3}>{error}</Box>}
 			<Flex marginTop={4} gap={3} align="center" wrap="wrap">
 				<QuietButton weight="buttonQuiet" disabled={busy || !changes.length} aria-busy={busy} onClick={() => void save(false)}>
 					{changes.length ? `Save ${changes.length} ${changes.length === 1 ? 'part' : 'parts'}` : 'Save parts'}
 				</QuietButton>
-				{inParts && <QuietButton weight="buttonQuiet" disabled={busy} onClick={() => void save(true)}>Save {PART} at a time</QuietButton>}
+				{inParts && <QuietButton weight="buttonQuiet" disabled={busy} onClick={() => void save(true)}>{error.includes('the rest were not') ? 'Save the rest' : `Save ${PART} at a time`}</QuietButton>}
 			</Flex>
 		</Box>
 	);

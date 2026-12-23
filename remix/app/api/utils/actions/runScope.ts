@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { ACL_OWNER, COLLECTION_SCHEMA_VERSIONS, sanitizeActionCrystal } from '~/schemas/registry';
 import { canonicalJsonBytes } from '../../../utils/canonicalJsonStream';
 import { ACL_ENTRY_KIND } from '../things/relationalAcl';
+import { forgetAnswers } from '../things/requestReceipt';
 
 // What other people's runs of one Action may touch, as approved by its owner.
 //
@@ -14,6 +15,9 @@ import { ACL_ENTRY_KIND } from '../things/relationalAcl';
 
 type Fail = { ok: false; status: number; error: string };
 const fail = (status: number, error: string): Fail => ({ ok: false, status, error });
+
+/** Owned, ordinary Things only: no app, sandbox, hidden or archived rows. */
+export const ORDINARY = { appId: null, sandbox: { $ne: true }, sandboxSpace: null, sandboxExpiresAt: null, libraryArchived: { $ne: true }, libraryHidden: { $ne: true } };
 
 export const RUN_REVIEW_NEEDED = 'The owner needs to review this Action';
 
@@ -145,7 +149,10 @@ export const writeRunScope = async (
 	const stale = fail(409, 'The approved scope changed. Reload it and review it again.');
 	if (expectedRevision !== null) {
 		const saved = await things.updateOne({ ...runScopeRow(action), 'crystal.revision': expectedRevision }, { $set: { crystal, updatedAt: now } });
-		return saved.matchedCount ? { ok: true, scope: { ...scope, revision, program } } : stale;
+		if (!saved.matchedCount) return stale;
+		// Kept answers were cut to the old scope.
+		await forgetAnswers(things, action.shareId).catch(() => {});
+		return { ok: true, scope: { ...scope, revision, program } };
 	}
 	try {
 		await things.insertOne({

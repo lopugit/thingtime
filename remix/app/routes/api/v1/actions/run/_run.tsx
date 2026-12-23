@@ -121,7 +121,7 @@ export const action = async ({ request }: { request: Request }) => {
 			if (!perAction.allowed) return json({ ok: false, error: 'This Action is running very fast — take a breather ⚡' }, rateLimitedResponseInit(perAction));
 			const run = await runDelegatedAction({ id: user.id, username: user.username }, { action: actionId, inputs: body?.inputs, requestId, ...(load && shared ? { loadedBy: shared.root } : {}) });
 			if (run.ok === false) {
-				if (run.granted || !shared) return json({ ok: false, error: run.error }, { status: run.status });
+				if (run.granted || !shared) return json({ ok: false, error: run.error, ...(run.reason ? { reason: run.reason } : {}) }, { status: run.status });
 			} else return json(run, { headers: { 'Cache-Control': 'private, no-store' } });
 		} else if (!shared) return json({ ok: false, error: 'Which action? Pass its id' }, { status: 400 });
 	}

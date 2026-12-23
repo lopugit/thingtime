@@ -10,20 +10,32 @@ import { quietStyle } from '~/theme/quiet';
 // decides every run again (api/utils/actions/delegatedRun.ts); this only shows
 // it and chooses which requests to send.
 
-export type PageDelegationState = PageDelegation & { choose: (agreed: boolean) => Promise<void> };
+/** A press that was sent, but whose result nobody knows. */
+export type UnknownPress = { name: string; sendAgain: () => void };
+export type PageDelegationState = PageDelegation & { choose: (agreed: boolean) => Promise<void>; unknown?: UnknownPress | null };
 export const PageDelegationContext = React.createContext<PageDelegationState | null>(null);
 
 /** True when an automatic source may ask for the owner's rows. */
 export const loadsForOwner = (delegation: PageDelegation | null | undefined, ref: string): boolean =>
 	!!delegation?.agreed && delegation.actions.some((action) => action.load && action.ready && action.refs.includes(ref));
 
-export const usePageDelegation = (delegation: PageDelegation | null | undefined, pageId: string | null, linkKey?: string): PageDelegationState | null => {
+/** False while a press may still be running or may have worked: pressing again
+ * must then send the same request id, so it cannot do the work twice. */
+export const pressIsSettled = (status: number, reason?: unknown): boolean => status < 500 && reason !== 'result-unknown';
+
+type Choice = { viewer: string | null; page: string | null; agreed: boolean };
+/** A choice made on this visit counts for that account and page only. */
+export const agreedNow = (delegation: PageDelegation, chosen: Choice | null, viewer: string | null, page: string | null): boolean =>
+	chosen && chosen.viewer === viewer && chosen.page === page ? chosen.agreed : delegation.agreed;
+
+export const usePageDelegation = (delegation: PageDelegation | null | undefined, pageId: string | null, viewerId: string | null, linkKey?: string): PageDelegationState | null => {
 	// The visitor's own choice on this visit wins over an older page response.
-	const [chosen, setChosen] = React.useState<{ page: string; agreed: boolean } | null>(null);
+	const [chosen, setChosen] = React.useState<Choice | null>(null);
+	React.useEffect(() => setChosen(null), [viewerId]);
 	const choose = React.useCallback(async (agreed: boolean) => {
 		if (!pageId) return;
 		// Stop at once; start only after the server has saved the agreement.
-		if (!agreed) setChosen({ page: pageId, agreed });
+		if (!agreed) setChosen({ viewer: viewerId, page: pageId, agreed });
 		await requireThingtimeCapability('api.things-app-consent', '1.0.0');
 		const response = await fetch('/api/v1/things/app-consent', {
 			method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
@@ -31,9 +43,9 @@ export const usePageDelegation = (delegation: PageDelegation | null | undefined,
 		});
 		const data = await response.json().catch(() => null);
 		if (!response.ok || !data?.ok) throw new Error(typeof data?.error === 'string' ? data.error : 'Could not save this. Try again.');
-		setChosen({ page: pageId, agreed });
-	}, [pageId, linkKey]);
-	return React.useMemo(() => delegation ? { ...delegation, agreed: chosen?.page === pageId ? chosen.agreed : delegation.agreed, choose } : null, [delegation, chosen, pageId, choose]);
+		setChosen({ viewer: viewerId, page: pageId, agreed });
+	}, [pageId, viewerId, linkKey]);
+	return React.useMemo(() => delegation ? { ...delegation, agreed: agreedNow(delegation, chosen, viewerId, pageId), choose } : null, [delegation, chosen, viewerId, pageId, choose]);
 };
 
 /** Controls that run for the page's owner, by the name the control uses. */
@@ -52,7 +64,7 @@ export const PageDelegationNotice = () => {
 	const [busy, setBusy] = React.useState(false);
 	const [error, setError] = React.useState('');
 	if (!delegation) return null;
-	const { owner, agreed, actions, choose } = delegation;
+	const { owner, agreed, actions, choose, unknown } = delegation;
 	const loads = actions.some((action) => action.load && action.ready);
 	const pressed = actions.filter((action) => action.ready && !action.load).map((action) => action.name);
 	const paused = actions.filter((action) => !action.ready).map((action) => action.name);
@@ -73,6 +85,15 @@ export const PageDelegationNotice = () => {
 							<span style={quietStyle('rowHint')}>{agreed ? `@${owner} can see that you open this.` : `To load them when this app opens, agree once. @${owner} will see that you opened this.`}</span>
 						</span>
 						<QuietButton weight="buttonQuiet" disabled={busy} aria-busy={busy} onClick={() => void set(!agreed)}>{agreed ? 'Stop' : 'Agree and load'}</QuietButton>
+					</QuietRow>
+				)}
+				{unknown && (
+					<QuietRow first={!loads}>
+						<span role="status" style={quietStyle('rowCopy')}>
+							<span style={quietStyle('rowTitle')}>“{unknown.name}” was sent, but its result is not known</span>
+							<span style={quietStyle('rowHint')}>Check whether it worked first. Sending it again can do it twice.</span>
+						</span>
+						<QuietButton weight="buttonQuiet" onClick={unknown.sendAgain}>Let me send it again</QuietButton>
 					</QuietRow>
 				)}
 				{!!pressed.length && <p style={quietStyle('rowHint', { padding: '8px 0' })}>Runs for @{owner} when you press it: {pressed.join(', ')}. @{owner} sees that you ran it.</p>}
