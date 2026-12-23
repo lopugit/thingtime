@@ -13034,7 +13034,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
-    id: 'user-badges', featureVersion: '1.0.0', contractVersion: '1.0.0',
+    id: 'user-badges', featureVersion: '1.1.0', contractVersion: '1.1.0',
     group: 'social',
     title: 'User badges',
     endpoint: '/api/v1/users/badges',
@@ -13047,18 +13047,21 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       '(render, args, savedArgs, name) needed to draw them. A Component Thing used directly has an empty thing, so it ' +
       'draws with its own defaults. Every read checks the badge Thing and its Component for the current viewer: a ' +
       'missing, private, unlisted or invalid one is omitted, because an assignment never grants access. Hidden badges ' +
-      'are omitted unless includeHidden=1 is sent by their recipient or an admin. POST { action: "assign" } and ' +
+      'are omitted unless includeHidden=1 is sent by their recipient or an admin. GET ?candidates=1 is admin-only and ' +
+      'pages through the badges that admin can assign: their own Things that reference a render Component, and every ' +
+      'badge someone already has, leaving out any the admin cannot read or that cannot be drawn. POST { action: "assign" } and ' +
       '{ action: "unassign" } are admin-only; POST { action: "visibility" } belongs to the recipient alone. Each ' +
       'assignment is one protected user-badge Thing that the generic Things API refuses.',
     auth: {
       mode: 'optional',
-      description: 'GET works logged out. POST requires a signed-in session: an admin to assign or unassign, the recipient to show or hide. Scoped tokens read the logged-out view and cannot POST.'
+      description: 'GET works logged out, except candidates=1, which requires an admin session. POST requires a signed-in session: an admin to assign or unassign, the recipient to show or hide. Scoped tokens read the logged-out view and cannot list candidates or POST.'
     },
     methods: ['GET', 'POST'],
     steps: [
       'GET ?userIds=<id>,<id> for the badges of several people in one request; malformed ids are ignored.',
       'Look up each users[userId][n].badgeId in badges and draw badges[badgeId].component with badges[badgeId].thing.',
       'Add includeHidden=1 on your own id to manage badges you have hidden (hidden: true marks them).',
+      'GET ?candidates=1&q=<text>&cursor=<nextCursor> as an admin for the badges you can assign, ordered by id. q matches name, description or label in any letter case; nextCursor is null on the last page.',
       'POST { action: "assign", userId | username, badgeId } as an admin. Repeats return the same assignment with created: false; warnings says when other people cannot see the badge.',
       'POST { action: "unassign", userId | username, badgeId } or { action: "unassign", id } as an admin.',
       'POST { action: "visibility", id, hidden: true | false } as the recipient.',
@@ -13066,6 +13069,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ],
     requestExamples: [
       { name: 'Read badges', description: 'Badges for two people.', method: 'GET', query: { userIds: '664f1c2a9d3e5b0012345678,664f1c2a9d3e5b0087654321' } },
+      { name: 'Find badges to assign', description: 'Badges matching a word (admin).', method: 'GET', query: { candidates: '1', q: 'example' } },
       { name: 'Assign a badge', description: 'Give one saved Thing to one person (admin).', method: 'POST', body: { action: 'assign', username: 'ada-lovelace', badgeId: 'c0ffee12-dddd-4ddd-8ddd-000000000004' } },
       { name: 'Hide my badge', description: 'Stop showing one of your own badges.', method: 'POST', body: { action: 'visibility', id: 'c0ffee12-eeee-4eee-8eee-000000000005', hidden: true } }
     ],
@@ -13088,6 +13092,23 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
               component: { name: 'Example drawing', args: [{ name: 'label', type: 'text' }], render: { tag: 'span', children: ['{label}'] } }
             }
           }
+        }
+      },
+      {
+        status: 200,
+        description: 'Badges to assign (admin).',
+        body: {
+          ok: true,
+          badges: [
+            {
+              id: 'c0ffee12-dddd-4ddd-8ddd-000000000004',
+              name: 'Example',
+              description: 'An example badge',
+              thing: { name: 'Example', description: 'An example badge', label: 'Ex' },
+              component: { name: 'Example drawing', args: [{ name: 'label', type: 'text' }], render: { tag: 'span', children: ['{label}'] } }
+            }
+          ],
+          nextCursor: null
         }
       },
       {

@@ -17,6 +17,8 @@ import {
 import { useLopu } from '../Lopu/useLopu';
 import type { Community, CommunityChannel } from './messengerTypes';
 import type { MessengerApi } from './useMessengerApi';
+import { NameWithBadges } from '~/components/Badges/UserBadges';
+import { badgeUserId } from '~/components/Badges/userBadgesCore';
 import { getUserDisplayName, getUserIdentityDetail } from '~/utils/userIdentity';
 import { LOPU_CONTACT, matchesLopuContact } from './lopuContact';
 import { aiProviderAvatar } from './messengerTypes';
@@ -253,14 +255,16 @@ export const NewChatModal = ({
         {(lopuPicked ? [] : results)
           .filter((person) => !picked.some((p) => p.id === person.id))
           .map((person) => (
-            <Flex key={person.id} align="center" justify="space-between" fontSize="13px">
-              <Box>
-                {getUserDisplayName(person)}{' '}
-                <Box as="span" color="var(--tt-muted, #9a9aa6)" fontSize="11px">
-                  {getUserIdentityDetail(person)}
+            <Flex key={person.id} align="center" justify="space-between" gap={2} fontSize="13px">
+              <NameWithBadges userId={badgeUserId(person)} size="xs">
+                <Box overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap">
+                  {getUserDisplayName(person)}{' '}
+                  <Box as="span" color="var(--tt-muted, #9a9aa6)" fontSize="11px">
+                    {getUserIdentityDetail(person)}
+                  </Box>
                 </Box>
-              </Box>
-              <Button size="xs" onClick={() => setPicked((prev) => [...prev, person])}>
+              </NameWithBadges>
+              <Button size="xs" flexShrink={0} onClick={() => setPicked((prev) => [...prev, person])}>
                 Add
               </Button>
             </Flex>

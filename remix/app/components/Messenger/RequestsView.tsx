@@ -2,7 +2,8 @@ import React from 'react';
 import { Box, Button, Flex } from '@chakra-ui/react';
 
 import { useLopu } from '../Lopu/useLopu';
-import { chatDisplayName, type ChatSummary } from './messengerTypes';
+import { NameWithBadges } from '~/components/Badges/UserBadges';
+import { chatDisplayName, directPersonId, type ChatSummary } from './messengerTypes';
 import type { MessengerApi } from './useMessengerApi';
 
 // Message requests, FB-style: two buckets — people who follow you, and
@@ -76,9 +77,11 @@ export const RequestsView = ({
             borderBottom="1px solid var(--tt-border-light, #f0f0f2)"
           >
             <Box flex={1} minWidth={0}>
-              <Box fontWeight={600} fontSize="13.5px" overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap">
-                {chatDisplayName(chat, viewerId)}
-              </Box>
+              <NameWithBadges userId={directPersonId(chat, viewerId)} size="xs">
+                <Box fontWeight={600} fontSize="13.5px" overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap">
+                  {chatDisplayName(chat, viewerId)}
+                </Box>
+              </NameWithBadges>
               <Box fontSize="12px" color="var(--tt-muted, #9a9aa6)" overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap">
 								{chat.lastMessage?.text || (chat.lastMessage?.attachmentCount ? '📎 Attachment' : 'Wants to chat with you')}
               </Box>
