@@ -110,6 +110,20 @@ try {
   const afterUnlisted = await list('', recipient.cookie);
   check('an unlisted badge is not disclosed', shown(afterUnlisted, badgeId) && !shown(afterUnlisted, unlistedId) && !afterUnlisted.body?.badges?.[unlistedId]);
 
+  const candidates = (query, cookie) => api(`/api/v1/users/badges?candidates=1${query}`, { cookie });
+  check('signed-out candidates is 401', (await candidates('')).status === 401);
+  check('non-admin candidates is 403', (await candidates('', recipient.cookie)).status === 403);
+  const offered = [];
+  for (let cursor = ''; cursor !== null; ) {
+    const page = await candidates(`&q=VERIFY%20badge&cursor=${encodeURIComponent(cursor)}`, adminCookie);
+    if (page.status !== 200) break;
+    offered.push(...page.body.badges);
+    cursor = page.body.nextCursor;
+  }
+  check('an admin finds their badges, once each and ready to draw',
+    [badgeId, unlistedId].every((id) => offered.filter((entry) => entry.id === id && entry.component?.render?.tag === 'span').length === 1));
+  check('a search without matches is empty', (await candidates(`&q=none-${suffix}`, adminCookie)).body?.badges?.length === 0);
+
   const visibility = (hidden, cookie) => badges({ action: 'visibility', id: assignment?.id, hidden }, cookie);
   check('another user cannot hide it', (await visibility(true, bystander.cookie)).status === 403);
   check('an admin cannot hide it', (await visibility(true, adminCookie)).status === 403);

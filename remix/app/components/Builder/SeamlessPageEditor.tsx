@@ -37,13 +37,24 @@ import { componentTextOverrides } from './componentTextOverrides';
 import { VIEWPORT_PRESETS, boundViewportDimension, type BuilderViewportSize } from './BuilderViewport';
 import { matchingTextArg, type SeamlessMode } from './seamlessMode';
 import { openThingHistory } from '~/components/Timeline/TimelineHost';
+import { useCurrentUser } from '~/hooks/useCurrentUser';
+import { canEditComponent, editableText, elementTrail, isRepeated, nodeAt, nodeKind, nodeLabel, updateNodeAt, withNodeText, type ComponentElementSelection } from './componentElements';
+import { ComponentElementChrome, drawnCopies, pickTemplateElement, type SelectionLevel } from './ComponentElementChrome';
 
 const EDITOR_MODES = ['builder', 'edit', 'layout', 'view'] as const;
 const PAGE_POPUP_MODIFIERS = [{ name: 'preventOverflow', options: { altAxis: true, tether: false, padding: 12 } }];
 const modeLabel = (mode: SeamlessMode) => mode[0].toUpperCase() + mode.slice(1);
+const SELECTION_LEVEL_KEY = 'tt-builder-selection-level';
+const readSelectionLevel = (): SelectionLevel => {
+	try {
+		return window.localStorage.getItem(SELECTION_LEVEL_KEY) === 'elements' ? 'elements' : 'components';
+	} catch {
+		return 'components';
+	}
+};
 
 const HELP = {
-	edit: 'Click text to edit, drag the pink handles to arrange, or use + to add blocks. Save publishes your changes.',
+	edit: 'Click a component to select it, then click inside it to pick one of its elements. Click selected text to edit it, drag the pink handles to arrange, or use + to add blocks. Save publishes your changes.',
 	view: 'Use the live page. Forms, links and actions work normally; the inspector stays available.',
 	builder: 'Build with sample arguments and no page data runtime. Switch to View to use live data.',
 	layout: 'Select blocks, drag their handles, or use + to insert. Page actions pause while arranging.'
@@ -75,6 +86,27 @@ export default function SeamlessPageEditor({
 	const builder = useBuilderChrome(draft, { enabled: mode !== 'view' && !draft.branch?.locked, onInspect: inspectBlock });
 	const chromeRef = React.useRef(builder.chrome);
 	chromeRef.current = builder.chrome;
+	// The element selected inside a component block, and whether clicks pick
+	// whole components first or elements straight away.
+	const [element, setElement] = React.useState<ComponentElementSelection | null>(null);
+	const [selectionLevel, setSelectionLevelState] = React.useState<SelectionLevel>(readSelectionLevel);
+	const setSelectionLevel = (level: SelectionLevel) => {
+		setSelectionLevelState(level);
+		try {
+			window.localStorage.setItem(SELECTION_LEVEL_KEY, level);
+		} catch {
+			// private browsing keeps the choice for this visit
+		}
+	};
+	const elementRef = React.useRef(element);
+	elementRef.current = element;
+	const levelRef = React.useRef(selectionLevel);
+	levelRef.current = selectionLevel;
+	const user = useCurrentUser();
+	const userRef = React.useRef(user);
+	userRef.current = user;
+	// An element belongs to its selected component block.
+	if (element && builder.selectedId !== element.blockId) setElement(null);
 	const chrome = React.useMemo<BuilderChrome>(
 		() => ({
 			seamlessMode: mode,
@@ -136,6 +168,33 @@ export default function SeamlessPageEditor({
 	const lopu = useLopu();
 	const navigate = useNavigate();
 
+	// The component and template behind the selected element.
+	const elementBlock = element ? findBlock(draft.blocks, element.blockId) : null;
+	const elementComponent = elementBlock?.type === 'component' ? draft.componentsByRef[elementBlock.component || ''] : null;
+	const elementRender = elementComponent?.crystal?.render;
+	const elementChip = element && elementComponent
+		? `${nodeKind(element.path) === 'subcomponent' ? 'Subcomponent' : nodeKind(element.path) === 'root' ? 'Component root' : 'Element'} · ${nodeLabel(nodeAt(elementRender, element.path))}${isRepeated(element.path) ? ' · each item' : ''}`
+		: '';
+	// Escape steps out: element → its parent element → the component → nothing.
+	React.useEffect(() => {
+		const page = surface.current;
+		if (!page || mode !== 'edit' || !element) return;
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key !== 'Escape' || (event.target as HTMLElement | null)?.isContentEditable) return;
+			const target = event.target as HTMLElement | null;
+			if (target?.closest?.('input, textarea, select, [role="dialog"], [role="menu"]')) return;
+			event.preventDefault();
+			event.stopPropagation();
+			// Esc walks visible elements only, so the outline always follows.
+			const above = elementTrail(elementRender, element.path).filter((path) => path !== element.path);
+			const parent = above[above.length - 1] ?? null;
+			setElement(parent ? { ...element, path: parent, index: 0 } : null);
+		};
+		const owner = page.ownerDocument;
+		owner.addEventListener('keydown', onKey, true);
+		return () => owner.removeEventListener('keydown', onKey, true);
+	}, [mode, element, elementRender, surface]);
+
 	React.useEffect(() => {
 		const page = surface.current;
 		if (!page || mode !== 'edit') return;
@@ -160,36 +219,74 @@ export default function SeamlessPageEditor({
 			// Edit clicks cannot submit, navigate, or invoke an action.
 			event.preventDefault();
 			event.stopPropagation();
-			controls.onSelect(id, frame);
+			let editTarget = target;
+			let commit: ((value: string) => void) | null = null;
+			const blockEdit = (patch: (value: string) => Partial<WebpageBlock>) => (value: string) => {
+				const active = current.current.draft;
+				active.setBlocks(updateBlock(active.blocks, id, patch(value)));
+			};
+			if (block.type === 'component') {
+				// First click selects the component; a click inside the selected
+				// component (or any click at the Elements level) picks the element
+				// under the pointer; a click on the selected element edits its text.
+				const picked = pickTemplateElement(target, levelRef.current, controls.selectedId);
+				controls.onSelect(id, frame);
+				if (!picked) {
+					setElement(null);
+					return;
+				}
+				const previous = elementRef.current;
+				const again = previous?.blockId === id && previous.path === picked.path;
+				const index = drawnCopies(page, id, picked.path).indexOf(picked.node);
+				setElement({ blockId: id, path: picked.path, index: Math.max(0, index) });
+				if (!again) return;
+				const component = latest.componentsByRef[block.component || ''];
+				const text = editableText(nodeAt(component?.crystal?.render, picked.path));
+				if (component && text !== null && latest.editComponentRender && canEditComponent(component, userRef.current?.id) && picked.node.textContent === text) {
+					editTarget = picked.node;
+					commit = (value) => {
+						const active = current.current.draft;
+						const latestComponent = active.componentsByRef[block.component || ''];
+						if (latestComponent) active.editComponentRender?.(latestComponent.id, updateNodeAt(latestComponent.crystal?.render, picked.path, (node) => withNodeText(node, value)));
+					};
+				} else {
+					// Wording on a component this page cannot change stays per page:
+					// a label override or a matching text arg on this block.
+					const specs = sanitizeArgSpecs(component?.crystal?.args);
+					const values = { ...defaultsFromArgs(specs), ...component?.crystal?.savedArgs, ...block.args };
+					const original = target.textContent || '';
+					const labelKey = target.getAttribute('data-tt-label-key');
+					const literal = componentTextOverrides(component?.crystal?.render, block.args).labels.find(
+						(label) => label.key === labelKey && label.text === original
+					);
+					const arg = literal?.key || matchingTextArg(specs, values, original);
+					if (arg) commit = blockEdit((value) => ({ args: { ...findBlock(current.current.draft.blocks, id)?.args, [arg]: value } }));
+				}
+			} else {
+				controls.onSelect(id, frame);
+				setElement(null);
+				const original = target.textContent || '';
+				if (block.type === 'text' && !block.html && original === block.text) commit = blockEdit((value) => ({ text: value }));
+				else if ((block.type === 'text' || block.type === 'html') && block.html) {
+					const document = new DOMParser().parseFromString(block.html, 'text/html');
+					const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+					const matches: Node[] = [];
+					while (walker.nextNode()) if (walker.currentNode.textContent === original) matches.push(walker.currentNode);
+					if (matches.length === 1)
+						commit = blockEdit((value) => {
+							matches[0].textContent = value;
+							return { html: document.body.innerHTML };
+						});
+				}
+			}
+			if (!commit) return;
+			const commitEdit = commit;
+			((target: HTMLElement) => {
 			// Keep native controls and data-bound values intact. Editable text
 			// must map unambiguously to authored text or a declared string arg.
 			if (target.closest('input, textarea, select, video, audio') || target.children.length) return;
 			const original = target.textContent || '';
 			if (!original.trim()) return;
-			let patch: ((value: string) => Partial<WebpageBlock>) | null = null;
-			if (block.type === 'text' && !block.html && original === block.text) patch = (value) => ({ text: value });
-			else if ((block.type === 'text' || block.type === 'html') && block.html) {
-				const document = new DOMParser().parseFromString(block.html, 'text/html');
-				const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-				const matches: Node[] = [];
-				while (walker.nextNode()) if (walker.currentNode.textContent === original) matches.push(walker.currentNode);
-				if (matches.length === 1)
-					patch = (value) => {
-						matches[0].textContent = value;
-						return { html: document.body.innerHTML };
-					};
-			} else if (block.type === 'component') {
-				const component = latest.componentsByRef[block.component || ''];
-				const specs = sanitizeArgSpecs(component?.crystal?.args);
-				const values = { ...defaultsFromArgs(specs), ...component?.crystal?.savedArgs, ...block.args };
-				const labelKey = target.getAttribute('data-tt-label-key');
-				const literal = componentTextOverrides(component?.crystal?.render, block.args).labels.find(
-					(label) => label.key === labelKey && label.text === original
-				);
-				const arg = literal?.key || matchingTextArg(specs, values, original);
-				if (arg) patch = (value) => ({ args: { ...findBlock(current.current.draft.blocks, id)?.args, [arg]: value } });
-			}
-			if (!patch) return;
 			const originalNodes = Array.from(target.childNodes, (node) => ({ node, value: node.nodeValue }));
 			const previousEditable = target.getAttribute('contenteditable');
 			const previousLabel = target.getAttribute('aria-label');
@@ -216,10 +313,7 @@ export default function SeamlessPageEditor({
 				target.removeEventListener('keydown', keydown);
 				target.removeEventListener('paste', paste);
 				finishEdit.current = null;
-				if (!cancel && value !== original) {
-					const active = current.current.draft;
-					active.setBlocks(updateBlock(active.blocks, id, patch!(value)));
-				}
+				if (!cancel && value !== original) commitEdit(value);
 			};
 			const blur = () => finish();
 			const keydown = (key: KeyboardEvent) => {
@@ -276,6 +370,7 @@ export default function SeamlessPageEditor({
 			range.selectNodeContents(target);
 			selection?.removeAllRanges();
 			selection?.addRange(range);
+			})(editTarget);
 		};
 		page.addEventListener('click', onClick, true);
 		return () => {
@@ -590,6 +685,17 @@ export default function SeamlessPageEditor({
 									</MenuList>
 								</Portal>
 							</Menu>
+							{mode === 'edit' ? (
+								<Flex role="group" aria-label="Clicks select" gap="3px" data-testid="builder-selection-level">
+									{(['components', 'elements'] as const).map((level) => (
+										<Button key={level} size="sm" aria-pressed={selectionLevel === level} variant={selectionLevel === level ? 'solid' : 'ghost'}
+											title={level === 'components' ? 'Click selects a whole component. Click inside the selected component to pick an element.' : 'Click selects the element under the pointer, inside any component.'}
+											onClick={() => setSelectionLevel(level)}>
+											{level === 'components' ? 'Components' : 'Elements'}
+										</Button>
+									))}
+								</Flex>
+							) : null}
 							<Button size="sm" variant="outline" aria-expanded={drawerOpen} onClick={() => setDrawerOpen(!drawerOpen)}>
 								Inspector
 							</Button>
@@ -615,6 +721,8 @@ export default function SeamlessPageEditor({
 							audienceAcl={displayedAcl}
 							onAudienceAcl={changeAcl}
 							onUploadToBlock={builder.uploadToBlock}
+							element={mode === 'edit' ? element : null}
+							onElement={setElement}
 							helpText={draft.branch ? 'Edit this branch and save to your account. Published content stays unchanged. Recorded component definitions are used when available; live data and actions are paused.' : HELP[mode]}
 							footerSpace="var(--tt-builder-toolbar-clearance, 160px)"
 						/>
@@ -623,6 +731,8 @@ export default function SeamlessPageEditor({
 				</>,
 				pageHost
 			)}
+			<ComponentElementChrome surface={surface} enabled={mode === 'edit'} level={selectionLevel} selectedBlockId={builder.selectedId}
+				element={mode === 'edit' ? element : null} label={elementChip} />
 		</>
 	);
 }

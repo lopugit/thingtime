@@ -14,7 +14,7 @@ joins and transactional generations; `aclBaseline` stores the finite logical
 audience while `acl` protects older readers. Legacy API projections still return
 complete ACL arrays. The
 owner-only `/api/v1/things/acl` route pages and atomically adds/removes grants
-under `api.things-acl` 1.0.0. See [relational access](../relational-access.md)
+under `api.things-acl` 1.1.0 (`run` family since 1.1.0). See [relational access](../relational-access.md)
 for migration, concurrency, reporting recovery and verification.
 
 | Concern | Path |
@@ -27,6 +27,9 @@ for migration, concurrency, reporting recovery and verification.
 | Custom audiences UI (compose `tt:custom` ACLs) | `app/components/Feed/CustomAudienceModal.tsx` |
 | Audience group membership (transactional add/remove batches, legacy replacement, owner session fence) | `app/routes/api/v1/groups/_groups.tsx`, `app/api/utils/groups/groups.ts`, `app/hooks/useApi.tsx` (`groups.createWithMembers` / `groups.updateMembers`), `app/hooks/groupMemberBatches.ts` |
 | Audience labels, share paths (`sharePathForThing`, `thingPath`) | `app/components/Sharing/audienceCore.ts` |
+| Run grants: who may run one Action (`runGrantAllows`, `sanitizeRunEntries`) | `app/api/utils/things/relationalAcl.ts` |
+| Run scope: what those runs may touch (grammar, program hash, saved row) | `app/api/utils/actions/runScope.ts`, `app/routes/api/v1/actions/run-scope` |
+| Delegated run policy, authorization and owner review | `app/api/utils/actions/delegatedRun.ts`, `app/routes/api/v1/actions/run` |
 | Shared compositions (pages/components embedding media), collaborator writes | `app/api/utils/actions/sharedComposition.ts`, `compositionMediaCore.ts`, `forkCompositionCore.ts` |
 | Fork / private copy of shared Things | `app/components/Sharing/forkThingCore.ts`, `ForkSharedThingButton.tsx`, `app/routes/api/v1/things/fork` |
 | Shared-link context in the client (`key`, `sharedRoot`) | `app/components/Sharing/SharedMedia.tsx`, `sharedMediaCore.ts` |
@@ -41,6 +44,9 @@ for migration, concurrency, reporting recovery and verification.
   because its target is viewable when the child carries its own ACL.
 - Attachments: the target's ACL via `canViewHomeAttachmentTarget` (see
   [attachments-and-media.md](attachments-and-media.md)).
+- Running another person's Action with their authority: `runDelegatedAction`
+  only. The executor's viewer is then the owner, so every Thing must pass
+  `delegatedPolicy`; never add an operation without a check there.
 - Engagement on `tt:custom` Things needs the comment capability; shared editing
   needs write. Saves are private bookmarks and exempt.
 
@@ -60,10 +66,14 @@ for migration, concurrency, reporting recovery and verification.
 
 - Post menu privacy submenu and hidden-link toast: `app/components/Feed/PostThingMenu.tsx`, `PostCard.tsx` (`handleVisibilityChange`).
 - `/things` share dialog (folder audience, optional recursive apply): `app/components/Things/ThingsDialogs.tsx` `ShareDialog`.
+- "Who can run this" on one owned Action (Action page and `ShareDialog`): `app/components/Actions/RunAccess.tsx`, `runAccessCore.ts`. Its label comes from the `share` column of the permissions table.
 - Audience chip text: `audienceDescription` in `audienceCore.ts`.
 
 ## Tests
 
+- `test:run-grants:integration` runs grants, scopes, refusals and the
+  no-change table through the real API on the disposable `timeline-rs` replica
+  set (setup in TESTING.md, "Run grants").
 - `npm --prefix remix run test:acl` (inherit chains), `test:feed`
   (`hiddenLinkContract.test.ts`, audience stacking), `test:actions`
   (shared compositions), `test:things`.

@@ -2,6 +2,7 @@ import React from 'react';
 import { LopuMarkdown } from '~/components/Lopu/LopuMarkdown';
 import { Box, Center, Flex, Text } from '@chakra-ui/react';
 
+import { UserBadges } from '~/components/Badges/UserBadges';
 import { ProfileAvatarCircle } from '~/components/Profile/ProfilePage';
 import { RAINBOW } from '~/theme/rainbow';
 import { type NotificationItem } from './notificationCore';
@@ -63,13 +64,13 @@ export const NotificationRow = (props: {
         </Box>
       </Box>
       <Box minWidth={0} flex="1" whiteSpace="normal">
-        <Text fontSize="xs" color={INK} overflowWrap="anywhere">
+        <Text as="div" fontSize="xs" color={INK} overflowWrap="anywhere">
           {row.actor ? (
             <>
               <Text as="span" fontWeight={700}>
                 {row.actor}
               </Text>{' '}
-              {row.text}
+              <UserBadges userId={row.actorId} size="xs" /> {row.text}
             </>
           ) : (
             <Text as="span" fontWeight={600}>

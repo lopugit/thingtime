@@ -42,9 +42,7 @@
 (() => {
   const guard = 'tt-chunk-reload';
   let handled = false;
-  const showRecovery = () => {
-    const root = document.getElementById('root');
-    if (!root || root.hasChildNodes()) return;
+  const createRecovery = (message) => {
     const surface = document.createElement('main');
     surface.id = 'tt-boot-recovery';
     surface.setAttribute('role', 'alert');
@@ -55,7 +53,7 @@
     title.textContent = 'Thingtime could not start';
     title.style.cssText = 'font-size:24px;line-height:1.25;margin:0 0 16px';
     const description = document.createElement('p');
-    description.textContent = 'A required app file did not load. Try again when your connection is ready.';
+    description.textContent = message;
     const retry = document.createElement('button');
     retry.type = 'button';
     retry.textContent = 'Try again';
@@ -63,7 +61,12 @@
     retry.addEventListener('click', () => window.location.reload());
     content.append(title, description, retry);
     surface.append(content);
-    root.append(surface);
+    return surface;
+  };
+  const showRecovery = () => {
+    const root = document.getElementById('root');
+    if (!root || root.hasChildNodes()) return;
+    root.append(createRecovery('A required app file did not load. Try again when your connection is ready.'));
   };
 
   window.addEventListener('error', (event) => {
@@ -86,6 +89,30 @@
       // manual retry only instead of risking an automatic reload loop.
     }
     if (root) showRecovery();
-    else document.addEventListener('DOMContentLoaded', showRecovery, { once: true });
+    else document.addEventListener('DOMContentLoaded', () => showRecovery(), { once: true });
   }, true);
+
+  // The router paints an empty hydrate surface while /api/root-data is in
+  // flight, so a hung load is not an empty root and the script-error path
+  // never runs. Past the root loader's own retries, that is a stuck start.
+  // Anything else in the root is a real page, even one without text.
+  const isBlank = (root) => !root.hasChildNodes() || Boolean(root.querySelector(':scope > [data-tt-hydrate-fallback]'));
+  const revealBlankShell = () => {
+    if (handled) return;
+    const root = document.getElementById('root');
+    if (!root || !isBlank(root)) return;
+    handled = true;
+    // React may still own the root and finish late: cover it, never edit it,
+    // and step aside as soon as the real page paints.
+    const surface = createRecovery('Thingtime did not finish opening. Try again when your connection is ready.');
+    surface.style.cssText += ';position:fixed;inset:0;overflow:auto;z-index:2147483647';
+    document.body.append(surface);
+    const observer = new MutationObserver(() => {
+      if (isBlank(root)) return;
+      observer.disconnect();
+      surface.remove();
+    });
+    observer.observe(root, { childList: true });
+  };
+  setTimeout(revealBlankShell, 25000);
 })();

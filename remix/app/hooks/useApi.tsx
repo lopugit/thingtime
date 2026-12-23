@@ -1,3 +1,4 @@
+import type { RunScope } from '~/api/utils/actions/runScope';
 import { hasPostMediaStyling, POST_MEDIA_STYLE_REQUIREMENTS } from '~/schemas/attachmentPresentation';
 import { postThingReferences } from '~/components/Feed/postThingReferences';
 import { POST_FULL_WIDTH_REQUIREMENTS } from '~/components/Feed/postWidth';
@@ -17,11 +18,12 @@ import { CONTENT_EXECUTION_READ_REQUIREMENTS } from '~/backups/contentCreation';
 import { BACKUP_WORKSPACE_PATH, BACKUP_WORKSPACE_REQUIREMENTS, type BackupWorkspaceCatalog, type BackupWorkspaceEntry, type BackupWorkspacePage, type BackupWorkspaceReview, type BackupWorkspaceCommand } from '~/backups/workspace';
 import type { BackupJobView } from '~/backups/workflow';
 import { BACKUP_DESTINATIONS_PATH, BACKUP_DESTINATIONS_REQUIREMENTS, type BackupDestinationsResult } from '~/backups/destinations';
-import { AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, MAP_POINTS_SOURCE_REQUIREMENTS, PAGE_COLLECTION_REQUIREMENTS, LIST_WINDOW_REQUIREMENTS, usesListWindows, BUILDER_PARITY_REQUIREMENTS, usesBuilderParity, EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS, usesExpandedTemplateBlocks, PASSIVE_SOURCE_REQUIREMENTS, SOURCE_INPUT_REFERENCE_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesMapPointsSource, usesPageCollections, usesPassiveSource, usesSourceInputReferences } from '~/schemas/authoredControls';
+import { AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, MAP_POINTS_SOURCE_REQUIREMENTS, PAGE_COLLECTION_REQUIREMENTS, LIST_WINDOW_REQUIREMENTS, usesListWindows, BUILDER_PARITY_REQUIREMENTS, usesBuilderParity, EFFECT_POINTER_REQUIREMENTS, usesEffectPointerTriggers, EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS, usesExpandedTemplateBlocks, PASSIVE_SOURCE_REQUIREMENTS, SOURCE_INPUT_REFERENCE_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesMapPointsSource, usesPageCollections, usesPassiveSource, usesSourceInputReferences } from '~/schemas/authoredControls';
 import { SIGN_IN_ALIASES_BASE_VERSION, SIGN_IN_ALIASES_FEATURE, SIGN_IN_ALIASES_PATH, SIGN_IN_ALIASES_VERSION } from '~/api/utils/auth/signInAliasNames';
 import { CONNECTOR_PROTECTIONS_FEATURE, CONNECTOR_PROTECTIONS_PATH, CONNECTOR_PROTECTIONS_VERSION, type ConnectorConfirmationPatch } from '~/api/utils/chatgpt/connectorProtections';
 import { isBuilderThing } from '~/schemas/builderThing';
 import { hasRenderComponent, THING_PRESENTATION_REQUIREMENTS } from '../components/Thingtime/renderComponentDeclaration';
+import { requireMediaSizeWriteCapability } from '~/webPlatform/mediaSizeRequirements';
 import { hasLiveSourceBinding } from '~/schemas/liveSources';
 import { FILE_SYNC_REQUIREMENTS } from '~/fileSync/configuration';
 import { THING_STORAGE_CLOUD_WRITE_REQUIREMENTS } from '~/utils/thingStoragePolicy';
@@ -64,7 +66,7 @@ import { patScopesIncludeCapability } from '~/api/utils/auth/patScopes';
 import { AI_COMPLETION_REQUIREMENTS, type AiCompletionInput } from '~/api/utils/ai/completionCore';
 import { AI_MODEL_CHECK_REQUIREMENTS, type AiModelCheckOutcome, type AiModelCheckTarget } from '~/api/utils/ai/modelCheckCore';
 
-import type { UserBadgesResponse } from '~/components/Badges/userBadgesCore';
+import type { UserBadgeCandidatesResponse, UserBadgesResponse } from '~/components/Badges/userBadgesCore';
 import { buildActionRunBody } from '~/components/Actions/actionRunRequest';
 import { flushAttachmentDraftCleanups } from '~/components/Attachments/attachmentDraftCleanup';
 import type { AttachmentUploadPurpose } from '~/components/Attachments/attachmentTypes';
@@ -244,7 +246,8 @@ export function useApi() {
     drafts: useCallback((input?: Record<string, unknown>, query?: Record<string, string>) => draftRequest(actionActor.current || '', input, query), []),
     webpages: {
       resolveComponents: useCallback(async (scope: { ownerId: string; dataPlane: string }, blocks: unknown[], options?: { signal?: AbortSignal }) => {
-        await requireThingtimeCapability('api.webpages-resolve', usesComponentArgumentBindings(blocks)
+        await requireThingtimeCapability('api.webpages-resolve', usesEffectPointerTriggers(blocks)
+          ? EFFECT_POINTER_REQUIREMENTS['api.webpages-resolve'] : usesComponentArgumentBindings(blocks)
           ? COMPONENT_ARGUMENT_BINDING_REQUIREMENTS['api.webpages-resolve'] : usesExpandedWebpageAuthoring(blocks)
             ? EXPANDED_WEBPAGE_AUTHORING_REQUIREMENTS['api.webpages-resolve'] : CONTENT_EXECUTION_READ_REQUIREMENTS['api.webpages-resolve']);
         return asyncFetcher.submit({ blocks }, { action: `/api/v1/webpages/resolve${toQuery({ ownerId: scope.ownerId, dataPlane: scope.dataPlane })}`, expectedActor: scope.ownerId, expectedDataPlane: scope.dataPlane, signal: options?.signal });
@@ -1336,16 +1339,16 @@ export function useApi() {
     },
     things: {
       acl: {
-        list: useCallback(async (args: { id: string; cursor?: string; limit?: number }, options?: ThingRequestOptions) => {
-          await requireThingtimeCapability('api.things-acl', '1.0.0', options?.expectedApiOrigin);
+        list: useCallback(async (args: { id: string; family?: 'run'; cursor?: string; limit?: number }, options?: ThingRequestOptions) => {
+          await requireThingtimeCapability('api.things-acl', args.family ? '1.1.0' : '1.0.0', options?.expectedApiOrigin);
           return getJson(`/api/v1/things/acl${toQuery(args)}`, options);
         }, [getJson]),
-        add: useCallback(async (args: { id: string; entries: string[]; expectedAclRevision?: string | null }, options?: ThingRequestOptions) => {
-          await requireThingtimeCapability('api.things-acl', '1.0.0', options?.expectedApiOrigin);
+        add: useCallback(async (args: { id: string; family?: 'run'; entries: string[]; expectedAclRevision?: string | null }, options?: ThingRequestOptions) => {
+          await requireThingtimeCapability('api.things-acl', args.family ? '1.1.0' : '1.0.0', options?.expectedApiOrigin);
           return asyncFetcher.submit({ ...args, operation: 'add' }, { ...options, action: '/api/v1/things/acl', errorContext: 'add Thing access' });
         }, [asyncFetcher]),
-        remove: useCallback(async (args: { id: string; entries: string[]; expectedAclRevision?: string | null }, options?: ThingRequestOptions) => {
-          await requireThingtimeCapability('api.things-acl', '1.0.0', options?.expectedApiOrigin);
+        remove: useCallback(async (args: { id: string; family?: 'run'; entries: string[]; expectedAclRevision?: string | null }, options?: ThingRequestOptions) => {
+          await requireThingtimeCapability('api.things-acl', args.family ? '1.1.0' : '1.0.0', options?.expectedApiOrigin);
           return asyncFetcher.submit({ ...args, operation: 'remove' }, { ...options, action: '/api/v1/things/acl', errorContext: 'remove Thing access' });
         }, [asyncFetcher])
       },
@@ -1522,6 +1525,7 @@ export function useApi() {
       }, []),
       update: useCallback(
         async (args, options?: ThingRequestOptions) => {
+          await requireMediaSizeWriteCapability(args?.crystal, 'update', requireThingtimeCapability);
           const expectedDataPlane = options?.expectedDataPlane === undefined ? planeRef.current : options.expectedDataPlane;
           const expectedActor = options?.expectedActor ?? args?.expectedActor;
           const storageOwner = expectedActor ?? actionActor.current, generation = rootIdentity.read().generation;
@@ -1698,6 +1702,7 @@ export function useApi() {
           if (isBuilderThing(args)) await requireThingtimeCapability('api.things', '1.46.0');
           if (usesPdfBlocks(args?.crystal)) { await requireThingtimeCapability('api.things', PDF_BUILDER_REQUIREMENTS['api.things']); await requireThingtimeCapability('api.things-update', PDF_BUILDER_REQUIREMENTS['api.things-update']); }
           if (hasRenderComponent(args?.crystal)) await requireThingtimeCapability('api.things', THING_PRESENTATION_REQUIREMENTS['api.things']);
+          await requireMediaSizeWriteCapability(args?.crystal, 'upsert', requireThingtimeCapability);
           return asyncFetcher.submit(
             {
               id: args?.id,
@@ -1720,6 +1725,7 @@ export function useApi() {
           if (hasPostMediaStyling(args?.mediaLayout ?? args?.crystal?.mediaLayout)) await requireActiveThingtimeCapability('api.things', POST_MEDIA_STYLE_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
           if (postThingReferences(args?.thing ?? args?.crystal?.thing).length) await requireActiveThingtimeCapability('api.things', '1.78.0', options?.expectedApiOrigin);
           if ((args?.width ?? args?.crystal?.width) === 'full') await requireActiveThingtimeCapability('api.things', POST_FULL_WIDTH_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
+          await requireMediaSizeWriteCapability(args?.crystal, 'create', requireThingtimeCapability);
           const expectedDataPlane = options?.expectedDataPlane === undefined ? planeRef.current : options.expectedDataPlane;
           const expectedActor = options?.expectedActor ?? args?.expectedActor;
           if (usesExpandedAuthoredCollections(args?.thingtime,args?.crystal)) await requireAuthoredCollectionCapability(options?.expectedApiOrigin);
@@ -2141,10 +2147,17 @@ export function useApi() {
       )
     },
     users: {
-      // badges beside people's names: list is public; assign/unassign are admin
-      // only; setVisibility is the recipient's own choice
+      // badges beside people's names: list is public; candidates/assign/unassign
+      // are admin only; setVisibility is the recipient's own choice
       badges: {
         list: useCallback(async (args: { userIds: string[]; includeHidden?: boolean }) => listUserBadges(args, character ? { characterId: character.id } : undefined), [character]),
+        candidates: useCallback(
+          async (args: { q?: string; cursor?: string }): Promise<UserBadgeCandidatesResponse> => {
+            await requireThingtimeCapability('api.user-badges', '1.1.0');
+            return getJson(`/api/v1/users/badges${toQuery({ ...args, candidates: 1 })}`);
+          },
+          [getJson]
+        ),
         assign: useCallback(
           async (args: { userId?: string; username?: string; badgeId: string }) => {
             await requireThingtimeCapability('api.user-badges', '1.0.0');
@@ -2280,7 +2293,18 @@ export function useApi() {
         } : undefined));
       }, [asyncFetcher]),
       // your own run records — { action, limit }
-      runs: useCallback(async (args) => getJson(`/api/v1/actions/runs${toQuery(args)}`), [])
+      runs: useCallback(async (args) => getJson(`/api/v1/actions/runs${toQuery(args)}`), []),
+      // what other people's runs of your Action may touch
+      runScope: {
+        get: useCallback(async (args: { action: string }, options?: ThingRequestOptions) => {
+          await requireThingtimeCapability('api.actions-run-scope', '1.0.0', options?.expectedApiOrigin);
+          return getJson(`/api/v1/actions/run-scope${toQuery(args)}`, options);
+        }, [getJson]),
+        save: useCallback(async (args: { action: string; program: string; expectedRevision: string | null; scope: RunScope }, options?: ThingRequestOptions) => {
+          await requireThingtimeCapability('api.actions-run-scope', '1.0.0', options?.expectedApiOrigin);
+          return asyncFetcher.submit(args, { ...options, action: '/api/v1/actions/run-scope', errorContext: 'save run access' });
+        }, [asyncFetcher])
+      }
       // creation rides the unified path: things.create({ thingtime: ['action'], crystal })
     },
     waitlist: {
