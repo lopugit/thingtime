@@ -44,8 +44,8 @@ const spread = (from: number, before: number[][], take: (index: number) => boole
 };
 
 /**
- * Tiered: `aim` is the level at which each stop is planned for its own sake: 0 for a stop with
- * dates, otherwise its priority. `planned` is the more important level of a stop that waits for it,
+ * Tiered: `aim` is the level at which each stop is planned for its own sake: its priority, and
+ * for a stop with dates one below 0, so those come first, in the same order. `planned` is the more important level of a stop that waits for it,
  * if there is one. The ends of the route belong to the first of these levels; what has to come
  * before a fixed end has the priority of that end.
  */
@@ -55,7 +55,7 @@ function planLevels({ stops, rules, fixedStart, fixedEnd, priorityMode }: RouteP
 	const before: number[][] = stops.map(() => []);
 	for (const [prior, index] of rules) before[index].push(prior);
 	const planned: number[] = new Array(stops.length);
-	const aim = own.map((level, index) => isDated(stops[index]) ? 0 : level);
+	const aim = own.map((level, index) => level && isDated(stops[index]) ? -1 / level : level);
 	for (const index of own.map((_, at) => at).sort((a, b) => aim[a] - aim[b])) spread(index, before, at => planned[at] === undefined && (planned[at] = aim[index], true));
 	const first = planned.reduce((least, level, index) => ends.includes(index) ? least : Math.min(least, level), Number.MAX_VALUE);
 	for (const index of ends) aim[index] = planned[index] = first;
@@ -223,10 +223,12 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], {
 	const { own, aim, planned } = planLevels({ ...problem, rules: rules.filter(([, second]) => !reasons.has(second)) });
 	// For stops with dates and everything that has to come before them: the last day that will do.
 	const dueBy: number[] = new Array(n).fill(Infinity);
-	for (const index of candidates.filter(candidate => isDated(stops[candidate]))) {
-		const due = Math.min(stops[index].onDays?.at(-1) ?? Infinity, stops[index].lastDay ?? Infinity, dayCount - 1, Number.MAX_SAFE_INTEGER);
-		spread(index, before, prior => prior !== home && dueBy[prior] > due && ((dueBy[prior] = due), true));
-	}
+	const setDue = (members: number[]) => {
+		for (const index of members.filter(member => isDated(stops[member]))) {
+			const due = Math.min(stops[index].onDays?.at(-1) ?? Infinity, stops[index].lastDay ?? Infinity, dayCount - 1, Number.MAX_SAFE_INTEGER);
+			spread(index, before, prior => prior !== home && dueBy[prior] > due && ((dueBy[prior] = due), true));
+		}
+	};
 	const turn = new Int32Array(n);
 	order.forEach((index, at) => { turn[index] = fixedEnd && index === n - 1 ? n : at; });
 	/** Stops with dates by importance, then the others; the tightest dates first. Strict levels come before all of that. */
@@ -328,20 +330,16 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], {
 		if (best) store(...best as [number, number[]]);
 		return !!best;
 	};
-	/** The fixed end moves along when a day is added after it. Strict levels are all placed before it. */
-	const carriesEnd = (position: number) => fixedEnd && !strict && position === plan.length && dayOf[n - 1] >= 0;
 	/** The first unused day, up to `until`, that this stop can open. */
 	const unused = (index: number, until = Infinity) => {
 		for (let day = next(index, 0); day <= until && day <= lastDay[index] && day < Infinity; day = next(index, day + 1)) {
 			if (nth.includes(day)) continue;
 			guard?.step();
 			const position = nth.filter(used => used < day).length;
-			const end = carriesEnd(position) && index !== n - 1;
 			if (before[index].every(prior => (prior === home && homeIdle) || (dayOf[prior] < 0 ? lifted.has(prior) : dayOf[prior] < position))
-				&& after[index].every(later => dayOf[later] < 0 || dayOf[later] >= position || (end && later === n - 1))
-				&& (end || (tierBefore(position) <= tier[index] && tier[index] <= tierFrom(position)))
-				&& run(day, end ? [index, n - 1] : [index], false) < Infinity
-				&& (!end || price(position - 1, plan[position - 1].slice(0, -1)) < Infinity)) return day;
+				&& after[index].every(later => dayOf[later] < 0 || dayOf[later] >= position)
+				&& tierBefore(position) <= tier[index] && tier[index] <= tierFrom(position)
+				&& run(day, [index], false) < Infinity) return day;
 			// Without hours of their own, all days up to the next one in use are the same.
 			if (!days.each) {
 				if (position === nth.length) break;
@@ -354,11 +352,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], {
 		if (scheduled) {
 			if (number === Infinity) return false;
 			const position = nth.filter(day => day < number).length;
-			const lists = plan.slice();
-			const end = carriesEnd(position) && index !== n - 1;
-			if (end) lists[position - 1] = lists[position - 1].slice(0, -1);
-			lists.splice(position, 0, end ? [index, n - 1] : [index]);
-			load(lists, left, [...nth.slice(0, position), number, ...nth.slice(position)]);
+			load([...plan.slice(0, position), [index], ...plan.slice(position)], left, [...nth.slice(0, position), number, ...nth.slice(position)]);
 			return true;
 		}
 		if (plan.length >= dayCount) return false;
@@ -370,12 +364,20 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], {
 		return false;
 	};
 	/** Places a stop. Days are taken into use in order: none is opened, or joined, past an unused one. */
-	const settle = (index: number) => {
+	const settle = (index: number): boolean => {
 		if (!scheduled) return insert(index) || open(index);
 		for (const until of new Set([dueBy[index], Infinity])) {
 			const day = unused(index, until);
 			if (insert(index, 0, Math.min(day, until + 1)) || open(index, day)) return true;
 		}
+		const end = n - 1;
+		if (!fixedEnd || index === end || dayOf[end] < 0) return false;
+		// A fixed end goes to a later place when that lets this stop in.
+		const restore = save();
+		store(dayOf[end], plan[dayOf[end]].slice(0, -1));
+		dayOf[end] = -1;
+		if (settle(index) && settle(end)) return true;
+		restore();
 		return false;
 	};
 	const listsOf = (some: number[]) => [...new Set(some)].map((day): [number, number[]] => [day, plan[day]]);
@@ -398,7 +400,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], {
 			if (!may(index, number)) continue;
 			const away = [...new Set(inTheWay(index, day))];
 			if (away.includes(home)) continue;
-			const movable = plan[day].filter(out => tier[out] < Infinity).sort((a, b) => service[b] - service[a]);
+			const movable = [...plan[day]].sort((a, b) => service[b] - service[a]);
 			const groups = [...(away.length ? [[]] : []), ...movable.map(out => [out]), ...movable.flatMap((out, spot) => movable.slice(spot + 1).map(other => [out, other])), ...movable.slice(2).flatMap((_, more) => [movable.slice(0, more + 3), movable.slice(-more - 3)])];
 			for (const group of groups) {
 				if (work > limit || stopNow()) return false;
@@ -460,27 +462,19 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], {
 		left = kept.filter(index => dayOf[index] < 0);
 		return placed;
 	};
-	/** Makes room for a fixed end on the last allowed day by taking out stops before it: those without dates first, then the least important. */
+	/** Makes room for a fixed end on the last allowed day by taking out the stops before it. */
 	const reserveEnd = () => {
 		const end = n - 1;
-		if (!fixedEnd || left.at(-1) !== end || !plan.length) return;
-		const needed = new Set([end]);
-		for (const index of needed) for (const prior of before[index]) needed.add(prior);
-		if ([...needed].some(index => index !== end && dayOf[index] < 0)) return;
+		if (scheduled || !fixedEnd || left.at(-1) !== end) return;
+		const needed = spread(end, before, () => true);
+		if (needed.some(index => index !== end && dayOf[index] < 0)) return;
 		const day = plan.length - 1;
 		const list = [...plan[day], end];
-		// Past the first level it is an ordinary stop, which more important ones do not make room for.
-		const weakest = [...plan[day]].reverse().filter(index => !needed.has(index) && (stage === aim[end] || (!isDated(stops[index]) && own[index] >= own[end]))).sort((a, b) => own[b] - own[a]);
-		for (const every of [false, true]) for (const index of weakest) {
-			if (price(day, list) < Infinity) break;
-			if (list.includes(index) && (every || !isDated(stops[index])) && !after[index].some(later => list.includes(later))) list.splice(list.indexOf(index), 1);
-		}
+		for (let spot = list.length - 2; spot >= 0 && price(day, list) === Infinity; spot--) if (!needed.includes(list[spot])) list.splice(spot, 1);
 		if (price(day, list) === Infinity) return;
-		const open = new Set([...left, ...plan[day]]);
 		for (const index of plan[day]) dayOf[index] = -1;
 		store(day, list);
-		left = candidates.filter(index => open.has(index) && dayOf[index] < 0);
-		if (scheduled) left.sort(byImportance);
+		left = candidates.filter(index => dayOf[index] < 0);
 		placeLeft();
 	};
 	/** First plan: cut the long route where the day is full, or put every stop in its cheapest place. */
@@ -495,7 +489,24 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], {
 		}
 		left = left.filter(index => dayOf[index] < 0);
 		placeLeft();
-		if (members.at(-1) === n - 1) reserveEnd();
+		reserveEnd();
+	};
+	/**
+	 * Puts every stop in its cheapest place, a fixed end first: it moves along, so a stop that leaves
+	 * no room for it is the one that stays out, and never a more important one. An end that waits
+	 * for stops of less important levels does not take them along before its own level.
+	 */
+	const buildScheduled = (members: number[]) => {
+		const end = n - 1;
+		const start = save();
+		const needed = members.at(-1) === end && tier[end] === Infinity ? spread(end, before, prior => dayOf[prior] < 0).slice(1).sort((a, b) => turn[a] - turn[b]) : [];
+		if (!needed.length || own[end] <= stage) return build(false, tier[members.at(-1)!] === Infinity ? [end, ...members] : members);
+		build(false, members);
+		if (dayOf[end] >= 0 || needed.some(index => dayOf[index] < 0)) return;
+		const without = save();
+		start();
+		build(false, [...needed, end, ...members]);
+		if (dayOf[end] < 0) without();
 	};
 	// The level that is being planned.
 	let stage = 0;
@@ -615,6 +626,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], {
 		price(day, plan[day], out);
 		return out;
 	};
+	const lastDated = Math.max(...levels.filter(level => level < 0));
 	/** Less important stops may move the stops of this level only as far as the tolerance. */
 	const protect = (level: number) => plan.forEach((_, day) => {
 		for (const { stop, arrive } of scheduleOf(day).visits) {
@@ -653,6 +665,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], {
 		return [...[...new Set(own)].sort((a, b) => a - b).map(importance => missing.filter(index => own[index] === importance).length), plan.length, total()];
 	};
 	const planLevel = (members: number[]) => {
+		setDue(members);
 		if (scheduled) members.sort(byImportance);
 		// With windows the cut can open needless days, so fewer days win. Without, less driving wins,
 		// but never for an extra day.
@@ -663,21 +676,23 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], {
 		for (const cut of plan.flat().length || varied || members.some(index => dueBy[index] < Infinity || before[index].some(prior => aim[prior] > aim[index])) ? [false] : [true, false]) {
 			if (best && !firstOnly && stopNow()) break;
 			if (best) start();
-			build(cut, members);
-			if (!firstOnly) do improve(); while (left.length && placeLeft());
+			if (scheduled && !cut) buildScheduled(members); else build(cut, members);
+			// More stops with dates follow: only improve now when that may let one more in.
+			if (!firstOnly && (stage >= 0 || stage === lastDated || left.length)) do improve(); while (left.length && placeLeft());
+			const unplaced = left.length + (left.at(-1) === n - 1 && fixedEnd ? n : 0);
 			const cheaper = !best || total() < best.total - EPSILON;
 			const shorter = best ? plan.length - best.days : 0;
-			const better = !best ? -1 : left.length - best.unplaced || (windowed || firstOnly ? shorter || (cheaper ? -1 : 0) : shorter <= 0 && cheaper ? -1 : 0);
-			if (better < 0) best = { restore: save(), unplaced: left.length, days: plan.length, total: total() };
+			const better = !best ? -1 : unplaced - best.unplaced || (windowed || firstOnly ? shorter || (cheaper ? -1 : 0) : shorter <= 0 && cheaper ? -1 : 0);
+			if (better < 0) best = { restore: save(), unplaced, days: plan.length, total: total() };
 		}
 		best!.restore();
 	};
 	if (scheduled) load(homeIdle ? [] : [[]], [], homeIdle ? [] : [homeDay as number]); else load([[]], []);
 	for (const level of levels) {
 		stage = level;
-		// A fixed end that had to wait for others gets a second chance at its own level.
-		const members = candidates.filter(index => (aim[index] === level || (tier[index] === Infinity && own[index] === level)) && dayOf[index] < 0);
-		if (members.length) {
+		// A fixed end that has to wait for others is tried again with every level.
+		const members = candidates.filter(index => (aim[index] === level || tier[index] === Infinity) && dayOf[index] < 0);
+		if (members.some(index => aim[index] === level || own[index] === level)) {
 			left = left.filter(index => !members.includes(index));
 			if (tiered) {
 				// Half of what is left, whatever levels follow: they change nothing above them.

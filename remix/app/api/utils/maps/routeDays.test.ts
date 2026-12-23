@@ -385,6 +385,24 @@ test('tiered: a stop that is only there for another one leaves with it', () => {
 	assert.deepEqual(at([job(11, { priority: 1 }), job(1), job(0)], [], { fixedEnd: true }).ids, [[0, 2, 3]]);
 });
 
+test('tiered: a fixed end keeps out the least important stop, not one that happens to share its day', () => {
+	const minutes = (count: number, more: Partial<RouteStop> = {}) => job(count / 60, more);
+	const at = (stops: Parameters<typeof schedule>[0], each: RouteHours[], options: Partial<RouteProblem> = {}) => schedule(stops, { priorityMode: 'tiered', fixedEnd: true, ...options }, { each, maxDays: each.length });
+	const short = free(2, [{ end: 12 * HOUR }, { end: 12 * HOUR }]);
+	const high = minutes(200, { priority: 1, onDays: [0, 1] });
+	const two = at([high, minutes(200, { priority: 9, onDays: [0] }), minutes(200)], short);
+	assert.deepEqual([two.ids, two.unassigned], [[[0, 1], [3]], [{ stop: 2, reason: 'date' }]]);
+	assert.deepEqual(at([high, minutes(200)], short).ids, [[0, 1], [2]]);
+	// Undated stops go first, even with the more important level.
+	assert.deepEqual(at([minutes(200, { priority: 1 }), high, minutes(200)], short).unassigned, [{ stop: 1, reason: 'max-days' }]);
+	// What waits for the stop that is left out, or was only there for it, makes no difference.
+	const waits = at([minutes(150, { priority: 2, onDays: [0] }), minutes(30, { priority: 3, onDays: [0] }), minutes(180), minutes(200)], free(1, [{ end: 15 * HOUR }]), { rules: [[3, 2]] });
+	assert.deepEqual([waits.ids, waits.unassigned], [[[0, 1, 4]], [{ stop: 2, reason: 'rule' }, { stop: 3, reason: 'max-days' }]]);
+	// An end that waits for a less important stop is no more important than that one.
+	assert.deepEqual(at([minutes(200, { priority: 1, onDays: [0] }), minutes(200, { priority: 5, onDays: [0] }), minutes(60)], free(1, [{ end: 14 * HOUR }]), { rules: [[2, 3]] }).unassigned, [{ stop: 3, reason: 'max-days' }]);
+	assert.deepEqual(at([minutes(200, { priority: 5, onDays: [0] }), minutes(200, { priority: 5, onDays: [0] }), minutes(60)], free(1, [{ end: 14 * HOUR }]), { rules: [[2, 3]] }).ids, [[0, 2, 3]]);
+});
+
 test('tiered: stops trade days when that is the only way to fit one more', () => {
 	const place = (stops: Parameters<typeof schedule>[0], each: RouteHours[], options: Partial<RouteProblem> = {}) => schedule(stops, { priorityMode: 'tiered', ...options }, { each, maxDays: each.length }).unassigned;
 	// Three hours are left on each day; the last job needs six on one of them.
@@ -433,10 +451,16 @@ test('schedules hold every hard constraint on random routes in every mode', () =
 
 test('tiered: lower levels push no stop out, or past its place without them and the tolerance', () => {
 	const isDated = (stop: RouteStop) => stop.onDays !== undefined || stop.firstDay !== undefined || stop.lastDay !== undefined;
-	for (let seed = 1; seed <= 16 * FUZZ; seed++) {
+	for (let seed = 1; seed <= 24 * FUZZ; seed++) {
 		const tolerance = { days: seed % 3, ...(seed % 4 ? {} : { seconds: 600 }) };
-		// Half of the routes have more work than days.
-		const { input, rules } = randomSchedule(seed, 10 + seed % 12, seed % 4 < 2 ? 5 : 1, seed % 2 ? 0.25 : 0, { tolerance });
+		const fixedEnd = seed % 3 === 0;
+		// Half of the routes have more work than days, and so do most of the dates before a fixed end.
+		const { input, rules } = randomSchedule(seed, 10 + seed % 12, seed % 4 < 2 ? 5 : fixedEnd ? 2 : 1, fixedEnd ? 0.7 : seed % 2 ? 0.25 : 0, { tolerance, fixedEnd });
+		const end = fixedEnd ? input.stops.length - 1 : 0;
+		// A fixed end has no dates of its own.
+		if (fixedEnd) for (const field of ['onDays', 'firstDay', 'lastDay'] as const) delete input.stops[end][field];
+		// Long jobs, a few to a day, so making room for the end is a choice between them.
+		if (fixedEnd) for (const stop of input.stops) if (stop.serviceSeconds) stop.serviceSeconds *= 4;
 		if (findRouteConflict(input)) continue;
 		// Little time, so the search stops halfway: the answer still has to be the same on top.
 		const options = { ...steady, budgetMs: seed % 5 ? 200 : 5 };
@@ -444,17 +468,17 @@ test('tiered: lower levels push no stop out, or past its place without them and 
 		const everyone = input.stops.map((_, index) => index);
 		const plan = planRouteDays(input, rules, options);
 		const final = places(plan, everyone);
-		// Level 0: the dated stops alone, which no other stop may push out.
-		for (const level of [0, 1, 2]) {
-			const wanted = new Set(everyone.filter(index => !index || (input.stops[index].priority ?? 9) <= level || isDated(input.stops[index])));
+		// Level 0: the dated stops alone, which no other stop may push out. Below that: those of the first level alone.
+		for (const level of [-1, 0, 1, 2]) {
+			const wanted = new Set(everyone.filter(index => !index || index === end || (isDated(input.stops[index]) ? level >= 0 || input.stops[index].priority === 1 : (input.stops[index].priority ?? 9) <= level)));
 			for (const index of wanted) for (const [before, after] of input.rules) if (after === index) wanted.add(before);
 			const members = everyone.filter(index => wanted.has(index));
 			const rest = input.rules.filter(rule => rule.every(index => wanted.has(index))).map(([before, after]): [number, number] => [members.indexOf(before), members.indexOf(after)]);
 			const best = places(planRouteDays({ ...input, rules: rest, stops: members.map(index => input.stops[index]) }, rules, options), members);
 			for (const index of members) {
 				const reference = best.get(index);
-				if (!level && reference && isDated(input.stops[index])) assert.ok(final.has(index), `seed ${seed}: dated stop ${index} keeps a place`);
-				if (!index || !reference || input.stops[index].priority !== level) continue;
+				if (level < 1 && reference && isDated(input.stops[index]) && (!level || input.stops[index].priority === 1)) assert.ok(final.has(index), `seed ${seed}: dated stop ${index} keeps a place`);
+				if (!index || index === end || !reference || input.stops[index].priority !== level) continue;
 				const place = final.get(index);
 				assert.ok(place && place.day <= reference.day + tolerance.days, `seed ${seed}: day of stop ${index} of level ${level}`);
 				if (place.day === reference.day) assert.ok(place.arrive <= reference.arrive + (tolerance.seconds ?? Infinity) + 1e-6, `seed ${seed}: arrival at stop ${index} of level ${level}`);
