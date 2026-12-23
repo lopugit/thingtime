@@ -1576,6 +1576,7 @@ const webpageSchema: ThingtimeSchema = {
 		{ name: 'version', type: 'number', required: false, min: 1, description: 'Version counter for saved instances of a pageKey.' },
 		{ name: 'forkOf', type: 'string', required: false, description: 'shareId of the webpage this one was forked from (provenance only).' },
 		{ name: 'previewBg', type: 'string', required: false, description: 'Optional CSS background for the page canvas.' },
+		{ name: 'viewport', type: 'string', required: false, description: '"app" fills the area under the top bar, hides the footer and lets only the page’s own blocks scroll. Absent: an ordinary scrolling page.' },
 		{ name: 'activationAction', type: 'record', required: false, description: 'Optional owner-only Action to run when a saved private page opens or its configured civil date changes.' },
 		{
 			name: 'blocks',
@@ -6294,6 +6295,11 @@ const sanitizeWebpageCrystal = (input: Record<string, unknown>): { ok: true; cry
 			return fail(400, 'previewBg must be a short CSS background value');
 		}
 		crystal.previewBg = previewBg;
+	}
+
+	if (input.viewport !== undefined && input.viewport !== null && input.viewport !== '') {
+		if (input.viewport !== 'app') return fail(400, 'viewport must be "app" or absent');
+		crystal.viewport = 'app';
 	}
 
 	if (input.activationAction !== undefined && input.activationAction !== null) {

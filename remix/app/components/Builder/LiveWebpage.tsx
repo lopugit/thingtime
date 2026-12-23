@@ -10,6 +10,7 @@ import { useCurrentUser } from '~/hooks/useCurrentUser';
 // suites, so a cold load of /p/pokeworld knows the page belongs to an app
 import { ALL_SUITES } from '~/schemas/appSuites/index';
 import { isSafeCssText } from '../Kinds/safeUrl';
+import { APP_PAGE_CHAIN_SX, APP_PAGE_SURFACE_SX, AppPageFrame } from '../Layout/AppPageFrame';
 import { PageShell } from '../Layout/PageShell';
 import { WebpageBlocksRenderer, type BuilderChrome } from './WebpageBlocksRenderer';
 import { ReleasedBuilderCapability } from './ReleasedBuilderCapability';
@@ -92,6 +93,11 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 	const page = draft.resolved?.page || null;
 	const executionHeld = useContentExecutionHeld(page?.executionHeld);
 	const isOwner = !!user?.id && page?.author?.id === user.id;
+	// The Builder's tick box previews in View mode before the page is saved.
+	const [fillScreenDraft, setFillScreenDraft] = React.useState<{ pageId?: string; value: boolean } | null>(null);
+	const fillScreen = !draft.branch && fillScreenDraft && fillScreenDraft.pageId === page?.id ? fillScreenDraft.value : page?.crystal?.viewport === 'app';
+	const changeFillScreen = (value: boolean) =>
+		draft.branch ? draft.branch.updateMetadata({ viewport: value ? 'app' : null }) : setFillScreenDraft({ pageId: page?.id, value });
 	// The navigation logo's page menu offers this page's Edit: its Builder, as
 	// any saved webpage's own menu offers it (owner only, thingBuilderHref).
 	useNavThingEditAction(
@@ -108,6 +114,11 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 				? 'builder'
 				: 'view'
 			: null;
+	// An app page keeps the ordinary scrolling canvas while it is being edited
+	// and in the padded container preview. A device-size preview fills its own
+	// frame; only the page itself locks the document.
+	const appPage = fillScreen && (!editorMode || editorMode === 'view') && !(editorMode && viewport?.presentation === 'container');
+	const appFrame = appPage && !(editorMode && viewport);
 	const changeMode = (mode: SeamlessMode) => {
 		setSearchParams(
 			(previous) => {
@@ -318,13 +329,15 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 				width="100%"
 				minWidth={0}
 				boxSizing="border-box"
-				minHeight="100vh"
+				minHeight={appFrame ? 0 : '100vh'}
+				flex={appFrame ? '1 1 0' : undefined}
 				background={previewBg}
 				paddingTop={standalone ? 0 : 'calc(var(--thingtime-safe-area-top, 0px) + var(--tt-nav-clearance, 54px))'}
 				paddingBottom={standalone ? '22px' : editorMode ? 'var(--tt-builder-toolbar-clearance, 160px)' : 0}
 				whiteSpace="normal"
 			>
-				<Box width="100%" minWidth={0} boxSizing="border-box" flex="1">
+				{appFrame ? <AppPageFrame /> : null}
+				<Box width="100%" minWidth={0} boxSizing="border-box" flex="1" sx={appFrame ? APP_PAGE_CHAIN_SX : undefined}>
 					{sourcedCutoff ? <RefreshWebpageActivationSchedule refresh={draft.refresh} /> : null}
 					{activation && page?.updatedAt ? <WebpageActivation binding={activation} revision={page.updatedAt} scheduleRevision={schedule?.revision}
 						refreshSchedule={sourcedCutoff ? draft.refresh : undefined} /> : sourcedCutoff && !draft.loading ? (
@@ -370,6 +383,10 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 							background={previewBg}
 							width="100%"
 							minHeight={standalone ? 'calc(100dvh - 22px)' : 'calc(100dvh - var(--tt-nav-clearance, 54px))'}
+							{...(appPage ? {
+								...(appFrame ? { flex: '1 1 0', minHeight: 0 } : { height: 'calc(100dvh - var(--tt-nav-clearance, 54px))', minHeight: 0 }),
+								display: 'flex', flexDirection: 'column' as const, overflow: 'auto', sx: APP_PAGE_SURFACE_SX
+							} : {})}
 							marginX="auto"
 							minWidth={0}
 							data-testid="seamless-page"
@@ -405,6 +422,8 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 								onChrome={setEditorChrome}
 								viewport={viewport}
 								onViewport={setViewport}
+								fillScreen={fillScreen}
+								onFillScreen={changeFillScreen}
 							/>
 						</React.Suspense>
 					)}

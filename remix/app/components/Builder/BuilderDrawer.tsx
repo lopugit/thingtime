@@ -1071,6 +1071,9 @@ export const BuilderDrawer = (props: {
 	onPageName: (next: string) => void;
 	audienceAcl: string[];
 	onAudienceAcl: (next: string[]) => void;
+	// the page's "Fill the screen" setting; hosts that never draw one omit it
+	fillScreen?: boolean;
+	onFillScreen?: (next: boolean) => void;
 	onSaved?: (id: string) => void;
 	// dual-region site editing (page + global drafts share one drawer):
 	// onSaveAll saves every dirty draft, anyDirty drives the Save state, and
@@ -1096,6 +1099,8 @@ export const BuilderDrawer = (props: {
 		onPageName,
 		audienceAcl,
 		onAudienceAcl,
+		fillScreen,
+		onFillScreen,
 		onSaved,
 		onSaveAll,
 		anyDirty,
@@ -1123,7 +1128,7 @@ export const BuilderDrawer = (props: {
 	const handleSave = async () => {
 		setSaving(true);
 		// A save that rejects must still clear the spinner and show its error.
-		const result = await (onSaveAll ? onSaveAll() : draft.save({ name: pageName, ...(mode === 'page' ? { acl: audienceAcl } : {}) }))
+		const result = await (onSaveAll ? onSaveAll() : draft.save({ name: pageName, ...(mode === 'page' ? { acl: audienceAcl } : {}), ...(onFillScreen ? { viewport: fillScreen ? 'app' as const : null } : {}) }))
 			.catch((err: any) => ({ ok: false as const, error: err?.error || err?.message || 'Save failed' }))
 			.finally(() => setSaving(false));
 		if (result.ok) {
@@ -1289,6 +1294,20 @@ export const BuilderDrawer = (props: {
 									: 'Saving forks this page into your Things — only you see your version.'}
 							</Text>
 						)}
+						{onFillScreen ? (
+							<Box>
+								<Checkbox size="sm" isChecked={!!fillScreen} isDisabled={draft.branch?.locked} aria-describedby="builder-fill-screen-help" data-testid="builder-fill-screen"
+									onChange={(event) => {
+										onFillScreen(event.target.checked);
+										setMetaDirty(true);
+									}}>
+									Fill the screen (app page)
+								</Checkbox>
+								<Text id="builder-fill-screen-help" color="var(--tt-muted, #9a9aa6)" fontSize="xs" lineHeight="1.6">
+									Hides the footer and stops the page itself scrolling. Give the blocks that need it their own scrolling.
+								</Text>
+							</Box>
+						) : null}
 						{mode === 'page' && pageId && source === 'user' && !draft.branch ? (
 							<Flex alignItems="center" gap={2} minWidth={0}>
 								<Box

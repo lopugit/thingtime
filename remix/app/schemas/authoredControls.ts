@@ -45,6 +45,9 @@ function hasAuthoredNode(value: unknown, matches: (node: Record<string, unknown>
 	return false;
 }
 
+/** Older writers drop a Webpage's viewport field without an error. */
+export const APP_VIEWPORT_REQUIREMENTS = { 'api.things': '1.83.0', 'api.things-update': '1.41.0' } as const;
+
 /** Compatibility discovery only. Stored composition still owns access. */
 export function usesAuthoredControls(value: unknown): boolean {
 	return hasAuthoredNode(value, ({ tag, chakra, props, inputs }) => {

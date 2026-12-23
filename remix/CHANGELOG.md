@@ -13,6 +13,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-23: **A Builder page can fill the screen like an app.** Tick **Fill the
+  screen (app page)** in the page's Builder settings, or save the Webpage with
+  `viewport: "app"`. The page then gets exactly the area under the top bar, with
+  no footer and no page scrolling, and its own blocks scroll. It is off by
+  default and existing pages are unchanged. `tt-mapbox` also gains `fitPadding`
+  (space kept clear around fitted points, such as under a sheet) and
+  `onMapClick` (`$ui` steps for a tap on the map itself). Guide:
+  `/docs/builder/app-pages`. APIs: `api.things` 1.83.0, `api.things-update`
+  1.41.0, `api.webpages-resolve` 1.33.0; template schema 1.15.0. **Claude (AI)**
 - 2026-12-23: **Every device has Connection settings, and a paired Mac no longer
   looks disconnected.** The collapsed section on each device page shows pairing,
   the last check-in, whether automatic status reports are on, and the type. It

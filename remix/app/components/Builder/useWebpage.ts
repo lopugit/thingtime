@@ -2,7 +2,7 @@ import { featureLimitsFromWire, type FeatureLimits } from '~/api/utils/subscript
 import { isCivilTime } from '~/schemas/civilDates';
 import { CONTENT_EXECUTION_READ_REQUIREMENTS } from '~/backups/contentCreation';
 import { requiresCollectionPagingContract } from './savedCollectionContract';
-import { AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, PAGE_COLLECTION_REQUIREMENTS, LIST_WINDOW_REQUIREMENTS, usesListWindows, BUILDER_PARITY_REQUIREMENTS, usesBuilderParity, EFFECT_POINTER_REQUIREMENTS, usesEffectPointerTriggers, EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS, usesExpandedTemplateBlocks, PASSIVE_SOURCE_REQUIREMENTS, SOURCE_INPUT_REFERENCE_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesPageCollections, usesPassiveSource, usesSourceInputReferences } from '~/schemas/authoredControls';
+import { APP_VIEWPORT_REQUIREMENTS, AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, PAGE_COLLECTION_REQUIREMENTS, LIST_WINDOW_REQUIREMENTS, usesListWindows, BUILDER_PARITY_REQUIREMENTS, usesBuilderParity, EFFECT_POINTER_REQUIREMENTS, usesEffectPointerTriggers, EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS, usesExpandedTemplateBlocks, PASSIVE_SOURCE_REQUIREMENTS, SOURCE_INPUT_REFERENCE_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesPageCollections, usesPassiveSource, usesSourceInputReferences } from '~/schemas/authoredControls';
 import { hasLiveSourceBinding } from '~/schemas/liveSources';
 import { BUILDER_SAVE_REQUIREMENTS, requiresEditableBlockContract, requiresEditableIntrinsicContract } from './webpageBlocks';
 import { bindingsForBlocks } from '../../timeline/componentBindings';
@@ -20,7 +20,7 @@ import {
 	type LopuSavedThingLike
 } from '../Lopu/lopuBuildBridge';
 import { buildComponentsByRef, type ComponentsByRef, type ComponentThingLike } from './WebpageBlocksRenderer';
-import type { WebpageBlock, WebpageCrystal } from './webpageBlocks';
+import type { WebpageBlock, WebpageCrystal, WebpageSaveOptions } from './webpageBlocks';
 import { useTimelineDraft } from '~/timeline/useTimelineDraft';
 import { repairAppLayoutBlocks } from '~/schemas/thingtimeApp/appLayout';
 import type { TimelineEvent } from '~/timeline/contract';
@@ -179,7 +179,7 @@ export const mergeSavedWebpage = (prev: ResolvedWebpage | null, thing: LopuSaved
 
 export type UseWebpageDraft = {
 	editorScope?: string;
-	branch?: { id: string; name: string; locked: boolean; notice: string; canRefresh: () => boolean; componentNotice?: string; useCurrentComponents?: boolean; setUseCurrentComponents?: (value: boolean) => void; retryComponents?: () => void; updateMetadata: (patch: { name?: string; acl?: string[] }) => void };
+	branch?: { id: string; name: string; locked: boolean; notice: string; canRefresh: () => boolean; componentNotice?: string; useCurrentComponents?: boolean; setUseCurrentComponents?: (value: boolean) => void; retryComponents?: () => void; updateMetadata: (patch: WebpageSaveOptions) => void };
 	history?: { error: string; saving: boolean; recoverable: TimelineEvent[]; recover: (event: TimelineEvent) => Promise<void>; dismiss: (event: TimelineEvent) => Promise<void> };
 	loading: boolean;
 	error: boolean;
@@ -202,7 +202,7 @@ export type UseWebpageDraft = {
 	// App layout regions the saved copy lacks, shown in place until the viewer
 	// saves (a newer build added them); Save stays enabled while any are listed.
 	repaired?: string[];
-	save: (options?: { name?: string; acl?: string[] }) => Promise<{ ok: boolean; id?: string; thing?: Record<string, any>; error?: string }>;
+	save: (options?: WebpageSaveOptions) => Promise<{ ok: boolean; id?: string; thing?: Record<string, any>; error?: string }>;
 	// discard the viewer's personalised site doc (site targets only)
 	resetToDefault: () => Promise<{ ok: boolean; error?: string }>;
 	discardDraft: () => void;
@@ -215,9 +215,10 @@ const openedBlocks = (crystal: Record<string, any> | null | undefined): WebpageB
 
 // A page with clean blocks still needs a save when the owner renamed it, changed
 // who can see it, or opened a layout copy that gained missing regions on load.
-export const pageNeedsSave = (page: { crystal: WebpageCrystal; acl?: string[] }, options?: { name?: string; acl?: string[] }) =>
+export const pageNeedsSave = (page: { crystal: WebpageCrystal; acl?: string[] }, options?: WebpageSaveOptions) =>
 	(!!options?.name && options.name !== page.crystal.name) ||
 	(!!options?.acl && JSON.stringify(options.acl) !== JSON.stringify(page.acl)) ||
+	(options?.viewport !== undefined && (options.viewport || undefined) !== page.crystal.viewport) ||
 	!!repairAppLayoutBlocks(page.crystal)?.added.length;
 
 // Unsaved Component template edits count as a dirty draft: a background refresh
@@ -462,7 +463,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 	};
 
 	const save = React.useCallback(
-		async (options?: { name?: string; acl?: string[] }) => {
+		async (options?: WebpageSaveOptions) => {
 			if (scopeRef.current !== scopeKey) return { ok: false, error: 'Page or account changed' };
 			const generation = generationRef.current;
 			const editRevision = editRevisionRef.current;
@@ -502,12 +503,14 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 			// existed to inherit it from (fresh deployments before the admin seed)
 			const siteRoute = crystalBase.siteRoute || (target.kind === 'path' ? target.path : undefined);
 			const pageKey = crystalBase.pageKey || (target.kind === 'global' ? 'site-global' : undefined);
+			const viewport = options?.viewport === undefined ? crystalBase.viewport : options.viewport;
 			const crystal: WebpageCrystal = {
 				name: options?.name || crystalBase.name || 'Untitled page',
 				...(crystalBase.description ? { description: crystalBase.description } : {}),
 				...(pageKey ? { pageKey } : {}),
 				...(siteRoute ? { siteRoute } : {}),
 				...(crystalBase.previewBg ? { previewBg: crystalBase.previewBg } : {}),
+				...(viewport ? { viewport } : {}),
 				...(resolved?.source === 'user' && crystalBase.activationAction ? { activationAction: crystalBase.activationAction } : {}),
 				version: (Number(crystalBase.version) || 0) + 1,
 				...(resolved?.source === 'user'
@@ -523,6 +526,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 				// Empty/cleared blocks and complete text must reach a compatible write gate.
 				const writeFeature = resolved?.source === 'user' && page ? 'api.things-update' : 'api.things';
 				await requireThingtimeCapability(writeFeature, BUILDER_SAVE_REQUIREMENTS[writeFeature]);
+				if (viewport) await requireThingtimeCapability(writeFeature, APP_VIEWPORT_REQUIREMENTS[writeFeature]);
 				if (usesComponentArgumentBindings(blocks)) await requireThingtimeCapability('api.webpages-resolve', COMPONENT_ARGUMENT_BINDING_REQUIREMENTS['api.webpages-resolve']);
 				else if (usesSourceInputReferences(blocks)) await requireThingtimeCapability('api.webpages-resolve', SOURCE_INPUT_REFERENCE_REQUIREMENTS['api.webpages-resolve']);
 				else if (usesPageCollections(blocks)) await requireThingtimeCapability('api.webpages-resolve', PAGE_COLLECTION_REQUIREMENTS['api.webpages-resolve']);

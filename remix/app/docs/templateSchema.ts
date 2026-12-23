@@ -14,7 +14,7 @@ import { SHELL_COMMANDS, SHELL_PREFERENCES } from '../components/Shell/shellComm
 // type, default and example an author needs is here, so nobody has to read a
 // minified bundle to find them.
 
-export const TEMPLATE_SCHEMA_VERSION = '1.12.0';
+export const TEMPLATE_SCHEMA_VERSION = '1.15.0';
 export const TEMPLATE_SCHEMA_PATH = '/docs/template-schema.json';
 
 const scopePath = { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z0-9_-]+)*$', description: 'A dotted scope path: an argument (pageSize), page state (query.limit), a source result (result.items), a row value (item.price) or a $ui value.' };
@@ -59,7 +59,7 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 			type: 'object',
 			required: ['tag'],
 			properties: {
-				tag: { type: 'string', description: 'An allowlisted HTML/SVG tag or a tt-* control (tt-carousel, tt-collection, tt-style, tt-effect, tt-form, tt-select, tt-change, tt-dialog, tt-menu, tt-upload, tt-mapbox, …). tt-style props: $defs/ttStyleProps; tt-effect props: $defs/ttEffectProps.' },
+				tag: { type: 'string', description: 'An allowlisted HTML/SVG tag or a tt-* control (tt-carousel, tt-collection, tt-style, tt-effect, tt-form, tt-select, tt-change, tt-dialog, tt-menu, tt-upload, tt-mapbox, …). tt-style props: $defs/ttStyleProps; tt-effect props: $defs/ttEffectProps; tt-mapbox camera and tap props: $defs/ttMapboxProps.' },
 				ttTemplates: { type: 'object', deprecated: true, propertyNames: templateName, additionalProperties: node, description: 'Deprecated: do not author new ones. Named child templates for this element and everything inside it (see $defs/ttTemplates). Put them on the root element of a saved Component.' },
 				props: {
 					type: 'object',
@@ -176,6 +176,24 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 				ttSlot: { ...templateName, description: '"default" (children) or a slots key.' },
 				bind: { type: 'object', additionalProperties: node, description: 'Render slot: values the caller reads as {slot.name}, worked out in the template’s scope.' },
 				fallback: { ...node, description: 'Drawn when the caller gave no content.' }
+			}
+		},
+		ttMapboxProps: {
+			type: 'object',
+			description: 'Camera and tap props of tt-mapbox (api.webpages-resolve 1.33.0). Sources, markers and selection: /docs/builder/map-marker-scale-and-association and /docs/builder/troubleshooting.',
+			properties: {
+				fitBounds: { type: 'boolean', default: true, description: 'Move the camera to show every point and the route.' },
+				fitPadding: {
+					default: 42,
+					description: 'Pixels kept clear around the fitted points, e.g. under a bottom sheet. One number for every side, or an object of sides; a missing or invalid side is 42. Values are clamped to 0–4096 and shrunk when they would leave no map. A binding such as "{query.sheetHeight}" works, and a new value fits again.',
+					anyOf: [{ type: ['number', 'string'] }, { type: 'object', properties: Object.fromEntries(['top', 'right', 'bottom', 'left'].map((side) => [side, { type: ['number', 'string'] }])) }],
+					examples: [24, { top: 16, bottom: '{query.sheetHeight}' }]
+				},
+				onMapClick: {
+					description: '$ui steps run when the visitor taps the map itself, not a marker or a map control; never an Action. Also offer a button for the same change: the map background cannot be pressed from the keyboard.',
+					anyOf: [{ $ref: '#/$defs/uiOperation' }, { type: 'array', maxItems: MAX_BATCH_STEPS, items: { $ref: '#/$defs/uiOperation' } }],
+					examples: [{ op: 'set', scope: 'page', key: 'selected', value: '' }]
+				}
 			}
 		},
 		ttEffectProps: {

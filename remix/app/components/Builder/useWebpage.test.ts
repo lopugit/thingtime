@@ -158,6 +158,12 @@ test('a Component-only save still writes a renamed page, a new audience and a re
 	assert.equal(pageNeedsSave(page, { name: 'Home', acl: ['tt:owner'] }), false);
 	assert.equal(pageNeedsSave(page, { name: 'New name' }), true);
 	assert.equal(pageNeedsSave(page, { acl: ['tt:public'] }), true);
+	assert.equal(pageNeedsSave(page, { viewport: null }), false);
+	assert.equal(pageNeedsSave(page, { viewport: 'app' }), true);
+	const appPage = { ...page, crystal: { ...page.crystal, viewport: 'app' as const } };
+	assert.equal(pageNeedsSave(appPage, { name: 'Home' }), false);
+	assert.equal(pageNeedsSave(appPage, { viewport: 'app' }), false);
+	assert.equal(pageNeedsSave(appPage, { viewport: null }), true);
 	assert.equal(pageNeedsSave({ ...page, crystal: { ...page.crystal, pageKey: APP_LAYOUT_PAGE_KEY } }), true);
 });
 
