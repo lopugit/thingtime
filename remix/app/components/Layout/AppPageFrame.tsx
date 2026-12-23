@@ -21,13 +21,13 @@ export const AppPageFrame = () => <Global styles={APP_PAGE_FRAME_CSS} />;
 
 const FILL = { display: 'flex', flexDirection: 'column', flex: '1 1 0', minHeight: 0 } as const;
 
-/** Passes the frame's height through LiveWebpage's wrappers (the execution
- * boundary's fieldset and the preview's box) to the page's own surface. */
-export const APP_PAGE_CHAIN_SX = { ...FILL, '& > fieldset, & > fieldset > div': FILL } as const;
+/** Passes the frame's height through the preview's box to the page's own
+ * surface. The execution boundary's fieldset between them draws no box. */
+export const APP_PAGE_CHAIN_SX = { ...FILL, '& > fieldset > div': FILL } as const;
 
 /** The block tree fills the surface, and a block with a height passes it to its
  * saved Component's own root. Under an unsized block 100% stays automatic. */
 export const APP_PAGE_SURFACE_SX = {
 	'& > *': { flex: '1 1 0', minHeight: 0 },
-	'& fieldset[data-tt-execution-held], & fieldset[data-tt-execution-held] > [data-live]': { height: '100%' }
+	'& fieldset[data-tt-execution-held] > [data-live]': { height: '100%' }
 } as const;

@@ -13,6 +13,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **A Component can scroll inside a fixed-height column again.** The
+  hidden wrapper around every Component and page no longer draws a box, so an
+  author's flex or grid container reaches the Component and a long list in it
+  scrolls. Held content is still disabled and keeps its drafts. **Claude (AI)**
 - 2026-12-24: **Shared pages find every Action and file reference.** Saving,
   copying and backing up a shared Component or page now read references from
   every position a control can be written in. Only the owner adds a control
