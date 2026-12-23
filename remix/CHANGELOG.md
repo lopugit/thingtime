@@ -13,11 +13,6 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
-### Graphify works without AI (2026-12-23)
-
-- AI doc extraction is off at the owner's request. `scripts/graphify update .` covers code and docs.
-- `.graphifyignore` skips the React copies and generated bundles in `docs/design`, which made up a third of the graph.
-
 - 2026-12-23: **Every device has Connection settings, and a paired Mac no longer
   looks disconnected.** The collapsed section on each device page shows pairing,
   the last check-in, whether automatic status reports are on, and the type. It
@@ -422,6 +417,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 ---
 
 ## [Unreleased]
+
+- 2026-12-23: **Graphify works without AI.** AI doc extraction is off at the
+  owner's request; `scripts/graphify update .` covers code and docs.
+  `.graphifyignore` skips the React copies and generated bundles in
+  `docs/design`, which made up a third of the graph. (#1789)
 
 - 2026-12-23: **Definitions are edited on their own page, with a nested
   field editor.** The "Edit definition" dialog is gone. Builder Components,
