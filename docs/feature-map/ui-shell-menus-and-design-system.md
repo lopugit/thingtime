@@ -502,8 +502,9 @@ and the appearance settings.
   **Customise notifications in Builder** for `thingtime-notifications`,
   **Customise search in Builder** for `thingtime-search`,
   **Customise schemas in Builder** for `thingtime-schemas`,
-  **Customise Lopu page in Builder** for `thingtime-lopu`, and
-  **Customise passwords page in Builder** for `thingtime-passwords`.
+  **Customise Lopu page in Builder** for `thingtime-lopu`,
+  **Customise passwords page in Builder** for `thingtime-passwords`, and
+  **Customise docs home in Builder** for `thingtime-docs`.
 - **Builder drawer.** In Builder Thingtime (interface mode `builder`, not the
   desktop app) the drawer panel and the drawer hover popup draw
   `schemas/thingtimeApp/drawerComponent.ts` (classes `ttd-`) in place of the
@@ -593,7 +594,7 @@ and the appearance settings.
     both layouts. A copy saved before 22 December 2026 keeps its single
     `profile` Component until **Reset to default**.
   - **One host.** `ShellPageHost` serves every rebuilt page (Thing page,
-    profile, Things library, feed, Messages, the notification history, search, the schemas page, the Lopu page, the passwords page, each settings category): `page` picks the saved
+    profile, Things library, feed, Messages, the notification history, search, the schemas page, the Lopu page, the passwords page, the docs home, each settings category): `page` picks the saved
     page key, cache key, built-in Component and slot names. A new page adds one
     row to its `PAGES` table, a scope in `shellScope.ts`, slot names in
     `shellContext.tsx` and commands in `shellCommands.ts`. A slot repeated by
@@ -1110,6 +1111,34 @@ and the appearance settings.
   - **Parity.** `passwordsPageComponent.test.ts` checks the rules, that no
     rule reaches a native part, that the page holds no command, the slots,
     example data, editable text, block expansion and the render policy.
+- **Builder docs home.** In Builder Thingtime (not the desktop app) `/docs`
+  draws `schemas/thingtimeApp/docsPageComponent.ts` (classes `ttdo-`, page key
+  `thingtime-docs`). `routes/docs/index.tsx` is the seam: it draws
+  `NativeDocsIndex` in the desktop app, and elsewhere loads `ShellPageHost`
+  (`page="docs"`) lazily with that native layout as the Suspense fallback.
+  `DocsLayout.tsx` (the docs navigation, the docs search and the phone bar) and
+  every other docs page stay native. Signed-out visitors get the built-in page.
+  - **All blocks.** The header, the six topic cards, the Reference map's seven
+    rows and "On this page" are ordinary blocks. Each card and row is written
+    out, not repeated from a list, so each is edited on its own. The page has
+    no slots and no commands: every control is a link.
+  - **Data.** `shell.docs` (`ShellDocsScope`): `endpoints`, `schemas`,
+    `mockups`, `designSystem` and `concepts`, the live counts in the Reference
+    map. The route reads the registries and passes the numbers in, because the
+    registries are heavy and the shell modules must not load them. The Builder
+    canvas shows `EXAMPLE_SHELL_DOCS`; the page is not remembered.
+  - **Anchors.** The card ids (`api-reference`, `design-system` and the rest)
+    are on the cards, so `/docs#design-system` works. "On this page" links are
+    written `/docs#<id>`, not `#<id>`: `ComponentLink` follows a plain `#<id>`
+    without a history entry, so Back would leave the docs home.
+  - **"On this page" does not stick.** The native one does not either, because
+    `DocsLayout.tsx` and `mainFlexRoot` (`Layout/Main.tsx`) clip their
+    overflow. The native `top: 96px` still moves it down by 96px, so the
+    Builder page has 96px of padding there.
+  - **Copy lives in two files.** Change the native page and the Component
+    together. `docsPageComponent.test.ts` fails when a text, link or card id
+    differs. It also checks the rules, the counts ("entry" or "entries"),
+    block expansion and the render policy.
 - **Reordering a templated list (`ttReorder`).** Template schema 1.11.0. On an
   element that holds one keyed `ttEach`, `ttReorder: { action, inputs?, handle? }`
   lets a visitor hold and drag a row; the drop runs `action` once with `ids`,
