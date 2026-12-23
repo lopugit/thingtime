@@ -100,6 +100,36 @@ free sign-ups (10 per 15 minutes):
       and a password vault shared with Outer stays closed to Inner's members.
 - [ ] Desktop and 390 px, light and dark, and keyboard only: every tick has a
       visible focus ring, and long names wrap.
+## Copy this app: a whole app without its data (2026-12-24)
+
+Automated: `test:actions` (the rule for definitions and rows, the refusal list,
+the copy), `test:webpages` (`copyApp.test.ts`), `test:things` (the menus) and
+`test:copy-app:integration`. The last one uses the set-up of "Run grants" below
+with `COPY_APP_TEST_BASE` and 2 accounts. Copies are limited to 12 per minute.
+`COPY_APP_PARTS=300` also times a larger copy.
+
+Manual, with two synthetic accounts, an app folder with two pages, an Action
+that nothing uses, a saved row in the folder and a page with a daily automatic
+run:
+
+- [ ] **Copy this app** is on the menu of the app folder and of its pages: in
+      Things, on `/thing/<id>`, in the Builder's page settings and in the
+      navigation logo's page menu on `/p/<id>`. It is not on a Component, on an
+      ordinary folder or on several selected Things.
+- [ ] The dialog counts the parts, says that saved data stays behind and leaves
+      the automatic runs unticked. **Copy app** opens the copied page.
+- [ ] The copy is a new private folder that has the unused Action and no rows.
+      Save something: it lands in a new app data folder, and the original does
+      not change.
+- [ ] Copy the copy: the second copy is empty too.
+- [ ] Take one Action out of the sharing. The dialog says "1 Action in this app
+      is not shared with you." without its name, offers only **Close**, and
+      nothing is written.
+- [ ] Signed out, the menu item leads to sign-in. Going back while the dialog is
+      open closes it.
+- [ ] Desktop and 360 px, light and dark, and keyboard only: one frame, one
+      primary button, a visible focus ring, and a long refusal list scrolls.
+
 ## App data folder: each person's own data (2026-12-23)
 
 Automated: `test:acl:relational`, `test:actions`, `test:webpages` and

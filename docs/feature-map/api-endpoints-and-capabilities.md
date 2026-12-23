@@ -591,6 +591,9 @@ Stored map source Actions are discovered through shared composition
 (`api.actions-run` 1.39.0) and retargeted to their copied IDs in private copies
 (`api.things-fork` 1.8.0). Map inputs and runtime row values do not grant access.
 
+`scope: "app"` on the same endpoint copies a whole app without its rows
+(`api.things-fork` 1.10.0). See [Copy a whole app](../copy-an-app.md).
+
 ## Where the code lives
 
 | Concern | Path |

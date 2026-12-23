@@ -40,6 +40,7 @@ for migration, concurrency, reporting recovery and verification.
 | What a visitor may run on an open page, the notice and its Stop control | `pageDelegation` in `delegatedRun.ts`, `app/components/Builder/pageDelegation.tsx` |
 | Shared compositions (pages/components embedding media), collaborator writes | `app/api/utils/actions/sharedComposition.ts`, `compositionMediaCore.ts`, `forkCompositionCore.ts` |
 | Fork / private copy of shared Things | `app/components/Sharing/forkThingCore.ts`, `ForkSharedThingButton.tsx`, `app/routes/api/v1/things/fork` |
+| Copy a whole app without its rows ([guide](../copy-an-app.md)) | `app/api/utils/actions/forkApp.ts`, `forkAppCore.ts` (the definition and row rule), `app/components/Builder/copyApp.ts`, `CopyAppHost.tsx` |
 | Shared-link context in the client (`key`, `sharedRoot`) | `app/components/Sharing/SharedMedia.tsx`, `sharedMediaCore.ts` |
 | Canonical link copying (never leaks legacy keys) | `app/components/Thingtime/ContextMenu/thingEntityLink.ts` |
 
@@ -83,6 +84,7 @@ for migration, concurrency, reporting recovery and verification.
   no-change table through the real API on the disposable `timeline-rs` replica
   set (setup in TESTING.md, "Run grants").
 - `test:app-data-folder:integration` — the private app data folder, on the same set-up.
+- `test:copy-app:integration` — one person copies another's app, on the same set-up.
 - `npm --prefix remix run test:acl` (inherit chains), `test:feed`
   (`hiddenLinkContract.test.ts`, audience stacking), `test:actions`
   (shared compositions), `test:things`.

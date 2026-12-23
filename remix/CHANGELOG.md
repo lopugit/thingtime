@@ -13,6 +13,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **Copy a whole app in one step.** Pages and app folders you can
+  read now have **Copy this app**. It copies every page, Component, Action and
+  schema into a new private app folder, also the ones that no page uses, and
+  leaves the saved data with its owner. Automatic runs stay off unless you tick
+  them. If a part is not shared with you, nothing is copied and a list says what
+  is missing. Guide: `docs/copy-an-app.md`. APIs: `api.things-fork` 1.10.0.
+  **Claude (AI)**
 - 2026-12-24: **An imported app uses its own Things.** When you import an app
   from a file, the requests, conditions and calculations in its Actions now
   point at the imported Things and the imported folder. Before, they kept the
