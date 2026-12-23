@@ -3,6 +3,7 @@ import type { ShareChange } from '~/components/Sharing/shareItemsCore';
 import { hasPostMediaStyling, POST_MEDIA_STYLE_REQUIREMENTS } from '~/schemas/attachmentPresentation';
 import { postThingReferences } from '~/components/Feed/postThingReferences';
 import { POST_FULL_WIDTH_REQUIREMENTS } from '~/components/Feed/postWidth';
+import { POST_DESIGN_REQUIREMENTS } from '~/components/Feed/postDesign';
 import { DEVICE_DIAGNOSTIC_REQUIREMENTS } from '~/devices/deviceDiagnostics';
 import { DeviceDebugScopeError } from '~/utils/deviceDebugScope';
 import { usesPdfBlocks, PDF_BUILDER_REQUIREMENTS } from '../components/Attachments/pdfControlContract';
@@ -1562,6 +1563,7 @@ export function useApi() {
           if (hasPostMediaStyling(args?.crystal?.mediaLayout)) await requireActiveThingtimeCapability('api.things-update', POST_MEDIA_STYLE_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
           if (postThingReferences(args?.crystal?.thing).length) await requireActiveThingtimeCapability('api.things-update', '1.38.0', options?.expectedApiOrigin);
           if (args?.crystal?.width === 'full') await requireActiveThingtimeCapability('api.things-update', POST_FULL_WIDTH_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
+          if (args?.crystal?.renderArgs !== undefined || args?.crystal?.thingFrame === 'bare') await requireActiveThingtimeCapability('api.things-update', POST_DESIGN_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
           let confirmStorageCloudWrite: (() => Promise<string | null | undefined>) | undefined;
           let storageApiOrigin = origin;
           if (origin && typeof args?.id === 'string' && !character && !options?.characterId && storageOwner &&
@@ -1742,6 +1744,7 @@ export function useApi() {
           if (hasPostMediaStyling(args?.mediaLayout ?? args?.crystal?.mediaLayout)) await requireActiveThingtimeCapability('api.things', POST_MEDIA_STYLE_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
           if (postThingReferences(args?.thing ?? args?.crystal?.thing).length) await requireActiveThingtimeCapability('api.things', '1.78.0', options?.expectedApiOrigin);
           if ((args?.width ?? args?.crystal?.width) === 'full') await requireActiveThingtimeCapability('api.things', POST_FULL_WIDTH_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
+          if (args?.renderArgs !== undefined || args?.crystal?.renderArgs !== undefined || (args?.thingFrame ?? args?.crystal?.thingFrame) === 'bare') await requireActiveThingtimeCapability('api.things', POST_DESIGN_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
           await requireMediaSizeWriteCapability(args?.crystal, 'create', requireThingtimeCapability);
           const expectedDataPlane = options?.expectedDataPlane === undefined ? planeRef.current : options.expectedDataPlane;
           const expectedActor = options?.expectedActor ?? args?.expectedActor;
@@ -1764,7 +1767,7 @@ export function useApi() {
           if (args?.thingtime?.includes('reaction')) await requireThingtimeCapability('api.things', '1.46.2');
           if (isBuilderThing(args)) await requireThingtimeCapability('api.things', '1.46.0');
           if (usesPdfBlocks(args?.crystal)) { await requireThingtimeCapability('api.things', PDF_BUILDER_REQUIREMENTS['api.things']); await requireThingtimeCapability('api.things-update', PDF_BUILDER_REQUIREMENTS['api.things-update']); }
-          if (hasRenderComponent(args?.crystal)) await requireThingtimeCapability('api.things', THING_PRESENTATION_REQUIREMENTS['api.things']);
+          if (args?.renderComponent !== undefined || hasRenderComponent(args?.crystal)) await requireThingtimeCapability('api.things', THING_PRESENTATION_REQUIREMENTS['api.things']);
           if (args?.thingtime?.includes('file-sync')) await requireThingtimeCapability('api.things', FILE_SYNC_REQUIREMENTS['api.things']);
           if (args?.thing?.kind === 'thing-collection' || args?.crystal?.thing?.kind === 'thing-collection') await requireThingtimeCapability('api.things', '1.27.0');
 					if (Array.isArray(args?.attachmentIds) && args.attachmentIds.length > 25) await requireThingtimeCapability('api.things', '1.19.0');

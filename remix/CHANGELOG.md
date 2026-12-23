@@ -59,6 +59,19 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   wakes, reconnects or comes to the front, without polling. The phone apps need a
   new build for Repair and Take over. APIs: `api.devices` 1.17.0,
   `api.devices-pairing` 1.2.0 (`deviceId`), `api.devices-pairing-claim` 1.3.0.
+- 2026-12-23: **You choose how your post looks on other people's
+  timelines.** The post composer has an **Appearance** row, and your own
+  posts have ⋯ → **Appearance…**. Pick any saved Component as the post's
+  design, fill in its arguments and watch the preview. The text, attachments
+  and action row stay the real ones, placed where the design puts them, and
+  the author row and ⋯ menu always stay above it. **Full width** spans the page and **Borderless attached
+  Things** draws an attached Thing with no frame or padding. A designed or
+  full-width post is never wider or taller than the window; it scrolls
+  inside. Viewers can turn designs off in Settings → Things → Post designs, or
+  for one card in its ⋯ menu.
+  Posts without a design are unchanged. New post fields `renderArgs` and
+  `thingFrame`; `api.things` 1.82.0, `api.things-update` 1.42.0. See
+  [PRs/1763-claude-post-design-switcher--post-designs-draw-a-post-through-a-saved-component.md](../PRs/1763-claude-post-design-switcher--post-designs-draw-a-post-through-a-saved-component.md).
   **Claude (AI)**
 - 2026-12-23: **You can let other people run one of your Actions.** An Action
   you own has a new **Who can run this** section, on its page and in the share

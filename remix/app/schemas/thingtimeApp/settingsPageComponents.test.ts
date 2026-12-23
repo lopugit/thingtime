@@ -188,6 +188,7 @@ test('Settings rows: each row is its label, hint and switch as blocks, or a nati
 		'mentions',
 		'comments',
 		'postWidth',
+		'postDesigns',
 		'subspaces',
 		'mediaCache',
 		'filePreviews',

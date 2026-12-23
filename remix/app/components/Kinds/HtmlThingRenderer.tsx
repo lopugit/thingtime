@@ -18,7 +18,7 @@ import { ComponentAttachments, ComponentMedia } from '../Builder/ComponentAttach
 import { ComponentDiscussion } from '../Builder/ComponentDiscussion';
 import { ComponentMap } from '../Builder/ComponentMap';
 import { ComponentMapbox } from '../Builder/Maps/ComponentMapbox';
-import { ComponentDialog, ComponentForm, ComponentCountdown, NativeControlsEnabled, ComponentDisplayOnly, BuilderEditing } from '../Builder/NativeComponentControls';
+import { ComponentDialog, ComponentForm, ComponentCountdown, NativeControlsEnabled, ComponentDisplayOnly, ComponentInFlowOnly, BuilderEditing } from '../Builder/NativeComponentControls';
 import { ComponentUpload } from '../Builder/ComponentUpload';
 import { ComponentEffect } from '../Builder/ComponentEffect';
 import { useContentExecutionHeld } from '../Builder/ContentExecutionHold';
@@ -43,6 +43,7 @@ import { DrawBudget } from './drawBudget';
 import { PreloadingImage, type ImagePreload } from './PreloadingImage';
 import { ProgressiveRows } from './ProgressiveRows';
 
+import { isInFlowPosition } from '../Builder/componentStyleRules';
 import { applyNoOpener, isEventHandlerProp, isSafeCssText, isSafeUrl } from './safeUrl';
 import { allowsAuthoredHtmlAttribute, applyRenderMode, authoredHtmlPropValue, type HtmlRenderMode } from './htmlRenderPolicy';
 import { LinkPreviewCard } from '../LinkPreview/LinkPreviewCard';
@@ -298,6 +299,7 @@ const REORDER_PROPS = ['data-tt-reorder', 'data-tt-reorder-inputs', 'data-tt-reo
 
 type RenderState = {
 	displayOnly?: boolean;
+	inFlowOnly?: boolean;
 	budget: DrawBudget;
 	// false once a finite tier limit on drawn elements or levels is reached
 	take: (depth: number) => boolean;
@@ -486,6 +488,7 @@ const renderNode = (node: HtmlThingNode, key: React.Key, depth: number, state: R
 	const runsFor = state.runsFor?.get(String(props['data-tt-action'] ?? ''));
 	if (runsFor) { props['aria-description'] = runsFor; props.title ??= runsFor; }
 	applyRenderMode(props, state.editing ? 'edit' : state.live && !state.displayOnly ? 'live' : 'static');
+	if (state.inFlowOnly && props.style && !isInFlowPosition((props.style as React.CSSProperties).position ?? 'static')) delete (props.style as React.CSSProperties).position;
 	if (props.style) props.style = mapStyleMediaUrls(props.style, state.mediaUrl);
 	for (const field of ['src', 'poster', 'href']) if (typeof props[field] === 'string') props[field] = state.mediaUrl(props[field]);
 	if (tag === 'option') return <HtmlSelectOption key={key} props={props}>{renderChildren(node.children, depth + 1, state)}</HtmlSelectOption>;
@@ -634,6 +637,7 @@ function HtmlCarousel({ node, depth, state }: { node: Exclude<HtmlThingNode, str
 export const HtmlThingRenderer = React.memo(function HtmlThingRenderer({ node }: { node: HtmlThingNode }) {
 	const held = useContentExecutionHeld();
 	const displayOnly = React.useContext(ComponentDisplayOnly) || held;
+	const inFlowOnly = React.useContext(ComponentInFlowOnly);
 	const live = React.useContext(NativeControlsEnabled);
 	const editing = React.useContext(BuilderEditing);
 	const mediaUrl = useSharedMediaUrl();
@@ -641,8 +645,8 @@ export const HtmlThingRenderer = React.memo(function HtmlThingRenderer({ node }:
 	const runsFor = useRunsForOwner();
 	return React.useMemo(() => {
 		const budget = new DrawBudget(limits);
-		return <>{renderNode(node, 0, 0, { budget, take: budget.part(''), mediaUrl, runsFor, displayOnly, live, editing })}</>;
-	}, [node, displayOnly, mediaUrl, limits, runsFor, live, editing]);
+		return <>{renderNode(node, 0, 0, { budget, take: budget.part(''), mediaUrl, runsFor, displayOnly, inFlowOnly, live, editing })}</>;
+	}, [node, displayOnly, inFlowOnly, mediaUrl, limits, runsFor, live, editing]);
 });
 
 // Authored images may keep a local fallback while a source loads or fails.

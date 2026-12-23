@@ -249,7 +249,7 @@ const ClampedNumberInput = ({
 	);
 };
 
-const ArgField = ({
+export const ArgField = ({
 	spec,
 	value,
 	onChange

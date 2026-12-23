@@ -63,6 +63,13 @@ test('Component bindings receive current Thing fields and explicit thing alias w
   assert.ok(markup.includes('x'.repeat(20000)));
 });
 
+test("a Thing's renderArgs override the Component's defaults and saved arguments, never the Thing's own fields", () => {
+  const component = { args: [{ name: 'a', type: 'string', default: 'default a' }, { name: 'b', type: 'string', default: 'default b' }, { name: 'c', type: 'string', default: 'default c' }],
+    savedArgs: { b: 'saved b', c: 'saved c' }, render: { tag: 'p', children: ['{a}|{b}|{c}|{text}'] } };
+  const node = renderComponentNode(component, { text: 'body', renderArgs: { c: 'chosen c', text: 'not the body' } });
+  assert.match(renderToStaticMarkup(React.createElement(HtmlThingRenderer, { node: node as HtmlThingNode })), /default a\|saved b\|chosen c\|body/);
+});
+
 test('Component templates preserve empty fields and sanitize author markup through the canonical renderer', () => {
   for (const text of ['', '  \n\t']) {
     const node = renderComponentNode(template, { text }) as HtmlThingNode;

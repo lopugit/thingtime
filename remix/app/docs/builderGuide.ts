@@ -180,6 +180,34 @@ export const fastPageBlocksExample = [
 	{ id: 'list', type: 'component', component: 'van-list', source: { action: 'list-vans' } }
 ];
 
+/** A complete post design, written with ordinary elements (/docs/builder/post-designs). */
+export const postDesignExample = {
+	name: 'Poster post',
+	category: 'post',
+	args: [
+		{ name: 'accent', type: 'color', label: 'Accent colour', default: '#0f766e' },
+		{ name: 'showTime', type: 'boolean', label: 'Show the time', default: true }
+	],
+	render: {
+		tag: 'article',
+		props: { style: { display: 'grid', gap: '16px', padding: '24px', borderTop: '6px solid {accent}' } },
+		children: [
+			{
+				tag: 'header',
+				props: { style: { display: 'flex', alignItems: 'center', gap: '12px' } },
+				children: [
+					{ ttIf: { arg: 'post.title', then: { tag: 'h2', props: { style: { flex: '1', minWidth: '0', margin: '0', fontSize: '32px' } }, children: ['{post.title}'] } } },
+					{ ttIf: { arg: 'showTime', then: { tag: 'small', children: ['{post.time}'] } } }
+				]
+			},
+			{ tag: 'div', props: { 'data-user-post-part': 'text' }, children: ['{post.text}'] },
+			{ ttIf: { arg: 'post.hasMedia', then: { tag: 'div', props: { 'data-user-post-part': 'media' } } } },
+			{ ttIf: { arg: 'post.hasThings', then: { tag: 'div', props: { 'data-user-post-part': 'things' } } } },
+			{ tag: 'footer', props: { 'data-user-post-part': 'actions' } }
+		]
+	}
+};
+
 export const builderGuideSections = [
 	{
 		id: 'authored-rich-text-and-context-menus',
@@ -451,6 +479,23 @@ export const builderGuideSections = [
 			{ title: 'Download the shown list as CSV', value: { tag: 'button', props: { type: 'button' }, ttAction: '$ui', ttActionInputs: { op: 'download', filename: 'vans', type: 'text/csv', text: { ttExpr: ['join', { ttExpr: ['map', '{result.items}', { ttExpr: ['concat', '$item.make', ',', '$item.model', ',', '$item.price'] }] }, '\n'] } }, children: ['Download CSV'] } },
 			{ title: 'Play a clip', value: { tag: 'button', props: { type: 'button' }, ttAction: '$ui', ttActionInputs: { op: 'media', target: 'walkaround', action: 'toggle' }, children: ['Play / pause'] } }
 		]
+	},
+	{
+		id: 'post-designs',
+		title: 'Post designs: choose how a post is drawn',
+		paragraphs: [
+			'A post design is a saved Component that draws a post in place of the standard card on every timeline. The author chooses it under Appearance while making or editing a post, or later with Appearance… in the post’s menu. Any saved Component can be used. Those with category "post", a post part or a {post.…} binding are listed first, under Post designs.',
+			'The template reads the post as post, text values only: post.id, post.href, post.type, post.title, post.text, post.createdAt (ISO date), post.time (short label such as 5m), post.tags (a list), post.isShare, post.isComment, post.hasMedia, post.hasThings, post.author.name, post.author.username, post.author.handle, post.author.href, post.author.avatar, post.author.initial, post.counts.reactions, post.counts.comments, post.counts.shares and post.counts.views.',
+			'Post parts put the real, working pieces of the post inside your layout. Give an ordinary element the prop data-user-post-part with one name: title, text (text and rich text), media (photos, gallery and files), things (attached Things), tags, body (text, media, Things, listing and tags together) or actions (reactions, comment, share, save and views). The element keeps its own tag, class and style. Its children are the fallback shown where there is no real part, such as the Builder canvas and previews.',
+			'The author row (avatar, names, time and audience) and the post’s ⋯ menu are always the standard ones, drawn above the design and outside it, so every post names its real author and can be reported. A design cannot place or hide them: an element with one of the older part names header, avatar or menu is emptied and hidden. The actions are always drawn too. When a design has no actions part, or has it inside an element that is or may be hidden (display: none, hidden, zero opacity or size, a closed dialog, a tt-style rule that hides something), the actions appear below the design.',
+			'A design stays inside its own box. Position fixed, sticky and absolute are dropped, and anything that reaches past the box is clipped.',
+			'Give the Component args to let the author adjust it for each post: each argument is a field under Appearance. The values are stored on the post as renderArgs { name: value }, and a value equal to its default is not stored. The template reads the argument defaults, then the Component’s savedArgs, then the post’s renderArgs. As in any Component that draws a Thing, the post’s own stored fields are bindings too, such as {title} and {text}; an argument with the same name wins.',
+			'Keep a copy in this post (on by default) stores renderComponent { name, args, render } in the post, so everyone who can see the post sees the design, and later edits to the Component do not change it. With it off the post stores renderComponent { id }: viewers need access to that Component, and later edits to it change the post.',
+			'Two options work with or without a design. width: "full" spans the page’s content area, and thingFrame: "bare" draws attached Things with no frame, padding or title row. A designed or full-width post is never larger than the window (100vw wide, 100dvh high); taller content scrolls inside it.',
+			'Designs are display-only. The Component’s source and Actions never run for a viewer; interaction comes from the post parts and from links. Write the design as ordinary elements so each one stays selectable in the Builder.',
+			'Saving renderArgs or thingFrame needs api.things 1.82.0 to create and api.things-update 1.42.0 to edit.'
+		],
+		examples: [{ title: 'A complete post design with two arguments', value: postDesignExample }]
 	},
 	{
 		id: 'app-shell',
