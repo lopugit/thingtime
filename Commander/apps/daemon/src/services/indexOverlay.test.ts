@@ -119,6 +119,42 @@ describe('live index overlay', () => {
     overlay.clear();
   });
 
+  // Regression (23 Dec 2026): a changed folder made the overlay read every file
+  // inside it, however many, while the save doing the same was already queued.
+  it('looks at a bounded number of files inside a changed folder and removes none it did not reach', async () => {
+    const total = 20_000;
+    const file = (index: number) => `/big/${String(index).padStart(6, '0')}.txt`;
+    const record = (itemPath: string) => ({ path: itemPath, name: path.basename(itemPath), kind: 'file' });
+    let listed = 0;
+    const overlay = new IndexOverlay(
+      async (_configuration, paths) =>
+        ({
+          observations: paths.map((itemPath) =>
+            itemPath === '/big'
+              ? { path: itemPath, descend: true, record: { ...record(itemPath), kind: 'directory' } }
+              : { path: itemPath, record: record(itemPath) },
+          ),
+        }) as never,
+      async () => ({ entries: [] }) as never,
+      () => undefined,
+      async (_configuration, _directory, after, limit) => {
+        const start = after ? Number(path.basename(after, '.txt')) + 1 : 0;
+        const paths = Array.from({ length: Math.min(limit, total - start) }, (_, index) =>
+          file(start + index),
+        );
+        listed += paths.length;
+        return { paths, nextAfter: start + paths.length < total ? paths.at(-1) : null } as never;
+      },
+    );
+    const configuration = { sources: [] } as IndexConfiguration;
+    await overlay.apply(configuration, [file(total - 1)]);
+    await overlay.apply(configuration, ['/big']);
+    expect(listed).toBeGreaterThan(1_000);
+    expect(listed).toBeLessThan(5_000);
+    expect(overlay.resolve(file(total - 1))).toMatchObject({ path: file(total - 1) });
+    overlay.clear();
+  });
+
   it('observes a new exact path while an older descendant page is intentionally paused', async () => {
     const temporary = await realpath(await mkdtemp(path.join(os.tmpdir(), 'commander-overlay-priority-')));
     const root = path.join(temporary, 'root');

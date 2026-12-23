@@ -142,6 +142,50 @@ fn replays_offline_changes_then_streams_live_ones_until_input_closes() {
     assert!(second.close().success());
 }
 
+/// Regression (23 Dec 2026): three quarters of all changes on a busy Mac were
+/// inside ignored folders, and every one of them was observed and saved.
+#[test]
+fn changes_inside_ignored_folders_are_summarized_instead_of_listed() {
+    let temp = TempDir::new().expect("tempdir");
+    let root = std::fs::canonicalize(temp.path()).expect("root");
+    let ignored = root.join("node_modules/package");
+    std::fs::create_dir_all(&ignored).expect("ignored folder");
+    std::thread::sleep(Duration::from_millis(1000));
+
+    let watch = Watch::start(json!({
+        "paths": [root],
+        "latencyMs": 10,
+        "sources": [root],
+        "ignores": [{ "kind": "glob", "pattern": "**/node_modules/**" }],
+    }));
+    let checkpoint = watch.next()["currentEventId"].as_u64().expect("event id");
+    for index in 0..50 {
+        std::fs::write(ignored.join(format!("{index}.js")), "x").expect("ignored change");
+    }
+    let kept = root.join("kept.txt");
+    std::fs::write(&kept, "x").expect("kept change");
+    let kept = kept.to_string_lossy().into_owned();
+    let ignored = ignored.to_string_lossy().into_owned();
+    let (mut listed, mut folders, mut through) = (Vec::new(), Vec::new(), checkpoint);
+    while !listed.contains(&kept) || !folders.contains(&ignored) {
+        let line = watch.next();
+        // The position covers dropped changes too, so none of them replays.
+        through = through.max(line["through"].as_u64().expect("position"));
+        for event in line["events"].as_array().expect("events") {
+            listed.push(event[2].as_str().expect("path").to_owned());
+        }
+        for folder in line["ignored"].as_array().into_iter().flatten() {
+            folders.push(folder.as_str().expect("folder").to_owned());
+        }
+    }
+    assert!(through > checkpoint);
+    assert!(
+        !listed.iter().any(|path| path.contains("node_modules")),
+        "{listed:?}"
+    );
+    assert!(watch.close().success());
+}
+
 #[test]
 fn refuses_an_invalid_request() {
     let mut child = Command::new(env!("CARGO_BIN_EXE_commander-indexer"))

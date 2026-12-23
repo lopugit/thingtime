@@ -318,7 +318,8 @@ and when the system reports lost changes; the command catalogue refreshes each m
 watch` child follows the FSEvents change journal for every mounted drive and records the last saved event in
 `filesystem-events.json`, so a relaunch replays what changed while Commander was closed instead of rescanning. A
 newly mounted drive is indexed by itself. Live updates refresh affected subtrees after the settle delay (750 ms by
-default), with a deadline of four times that delay during continuous activity, and save with their own timeout. Events
+default), with a deadline of four times that delay during continuous activity, and save with their own timeout. Changes
+inside ignored folders are dropped as they arrive, and full scans write only what differs, at low priority. Events
 arriving during a scan are coalesced and processed afterward. New or removed application bundles notify after about
 150 ms and appear in search as soon as their metadata is observed, even while a full rescan is pending or failing;
 without the change journal the standard application folders are also swept every minute. A scheduled full scan that
