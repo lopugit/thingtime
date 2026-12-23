@@ -16,6 +16,8 @@ import { FeatureLimitsContext } from './featureLimitsContext';
 import { isSelectionKey, localQueryParams, reducePageSelection, reducePageState, type PageSelection } from '../Actions/localUiAction';
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 import type { PageDelegation } from '~/api/utils/actions/delegatedRun';
+import type { PageAppData } from '~/api/utils/actions/appDataRun';
+import { PageAppDataContext, usePageAppData, type AppDataPress } from './pageAppData';
 import { PageDelegationContext, loadsForOwner, pressIsSettled, usePageDelegation } from './pageDelegation';
 import { scrollToTarget } from '../Kinds/reveal';
 import { changedKeys, persistModeOf, readPersistedPageState, writePersistedPageState, type PersistMode, type PersistedPageState } from './persistedPageState';
@@ -89,6 +91,9 @@ export type WebpageRuntime = {
 	 * A page load or refresh asks for that only for reads the owner allowed to load,
 	 * after this visitor agreed (pageDelegation.tsx). */
 	sharedRun?: (action: string, inputs: Record<string, unknown>, options?: { click?: boolean }) => Promise<any>;
+	/** A press that uses the visitor's own data folder for somebody else's app. It
+	 * answers nothing: no template may learn how it ended (pageAppData.tsx). */
+	appDataPress?: (action: string) => AppDataPress | undefined;
 };
 
 const INERT_VIEWER: WebpageRuntimeViewer = { signedIn: false, id: null, username: null, displayName: null };
@@ -183,6 +188,7 @@ export const WebpageRuntimeProvider = ({
 	linkKey,
 	limits = DEFAULT_FEATURE_LIMITS,
 	delegation: resolvedDelegation,
+	appData: resolvedAppData,
 	children
 }: {
 	pageId: string | null;
@@ -196,6 +202,8 @@ export const WebpageRuntimeProvider = ({
 	limits?: FeatureLimits;
 	// What this visitor may run for the page's owner, from the resolve response.
 	delegation?: PageDelegation | null;
+	// Which of the page's Actions use the visitor's own data folder.
+	appData?: PageAppData | null;
 	children: React.ReactNode;
 	enabled?: boolean;
 }) => {
@@ -236,6 +244,8 @@ export const WebpageRuntimeProvider = ({
 	const runtimeSearch = pageRuntimeSearch(location.pathname, location.search);
 	const addressQuery = React.useMemo(() => queryScopeOf(runtimeSearch, limits), [runtimeSearch, limits]);
 	const delegation = usePageDelegation(shared && viewer.signedIn ? resolvedDelegation : null, pageId, viewer.id ?? null, linkKey);
+	const appData = usePageAppData(shared && viewer.signedIn ? resolvedAppData : null, pageId, viewer.id ?? null, linkKey);
+	const appDataPress = appData?.pressFor;
 	// Agreeing or stopping starts a new identity, so rows never outlive the choice.
 	const agreed = !!delegation?.agreed;
 	// The bearer key participates only in this private dependency boundary.
@@ -447,7 +457,8 @@ export const WebpageRuntimeProvider = ({
 			report,
 			install: onInstall ? install : null,
 			load,
-			sharedRun: shared && pageId ? sharedRun : undefined
+			sharedRun: shared && pageId ? sharedRun : undefined,
+			appDataPress
 		}),
 		[
 			identity,
@@ -472,7 +483,8 @@ export const WebpageRuntimeProvider = ({
 			onInstall,
 			load,
 			shared,
-			sharedRun
+			sharedRun,
+			appDataPress
 		]
 	);
 
@@ -480,6 +492,7 @@ export const WebpageRuntimeProvider = ({
 		<FeatureLimitsContext.Provider value={limits}>
 		<WebpageRuntimeContext.Provider value={enabled ? value : INERT_RUNTIME}>
 		<PageDelegationContext.Provider value={enabled ? shownDelegation : null}>
+		<PageAppDataContext.Provider value={enabled ? appData : null}>
 			<ComponentDragBoundary resetKey={identity}>
 			{shared ? (
 				<SharedMediaProvider linkKey={linkKey} sharedRoot={pageId || undefined}>
@@ -489,6 +502,7 @@ export const WebpageRuntimeProvider = ({
 				children
 			)}
 			</ComponentDragBoundary>
+		</PageAppDataContext.Provider>
 		</PageDelegationContext.Provider>
 		</WebpageRuntimeContext.Provider>
 		</FeatureLimitsContext.Provider>

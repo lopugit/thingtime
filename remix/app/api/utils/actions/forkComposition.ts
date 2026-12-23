@@ -133,7 +133,7 @@ export const forkComposition = async (viewer: Viewer, composition: SharedComposi
 			// Copies belong to a private library, not the source community.
 			if (doc.thingtime.includes('post')) { delete crystal.subspaceId; delete crystal.flairId; }
 			const result = await deps.create(viewer.id, { ...(comment ? { targetId: ids.get(doc.targetId!) } : {}), shareId: ids.get(doc.shareId), thingtime: doc.thingtime, crystal, extended: doc.extended, acl: ['tt:user'], tags: doc.tags }, viewer, null,
-				{ postAttachments: { hasAny: inspected.hasAny, hasVisual: inspected.hasVisual },
+				{ appWritten: doc.appWritten, postAttachments: { hasAny: inspected.hasAny, hasVisual: inspected.hasVisual },
 					...(boundFiles.length ? { afterInsert: (comment ? deps.bindComment : deps.bind)(boundFiles) } : {}) });
 			if (isFail(result)) throw new Error(result.error);
 			created.push(result.doc.shareId);

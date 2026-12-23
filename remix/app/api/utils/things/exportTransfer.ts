@@ -1,6 +1,8 @@
 import { PublicError } from '../errors/safeError';
 import { transferFailure } from './transferFailure';
 import { findViewableThing, listThings, toPublicThings, isFail, fail, type Viewer, type ThingDoc, type PublicThing } from './things';
+import { inOwnAppDataFolder } from './appDataFolder';
+import { isAppWritten } from './appDataMembership';
 import { resolveSharedComposition, type SharedComposition } from '../actions/sharedComposition';
 import { rewriteComposition } from '../actions/forkCompositionCore';
 import { compositionAttachmentIds } from '../actions/compositionMediaCore';
@@ -25,12 +27,13 @@ import { readLiveChatArchiveTransfer } from './liveChatArchiveTransfer';
 
 const defaults = { read: findViewableThing, readArchive: readOwnedChatArchive, readLiveArchive: readLiveChatArchiveTransfer, readTheme: readTransferTheme, readAlgorithm: readTransferAlgorithm, readRecording: readTransferRecording, readEmoji: readTransferEmoji, list: listThings, resolve: resolveSharedComposition, project: toPublicThings, bound: listForkBoundMedia, describe: describeAttachmentTransfer };
 
-const content = (thing: PublicThing): TransferThing => ({
+const content = (thing: PublicThing, stored?: ThingDoc): TransferThing => ({
   id: thing.id, thingtime: thing.thingtime, crystal: thing.crystal,
   ...(thing.extended === undefined ? {} : { extended: thing.extended as JsonValue }),
   ...(thing.tags === undefined ? {} : { tags: thing.tags }),
   ...(thing.folderId ? { folderId: thing.folderId } : {}),
-  ...(thing.targetId ? { targetId: thing.targetId } : {})
+  ...(thing.targetId ? { targetId: thing.targetId } : {}),
+  ...(stored && isAppWritten(stored) ? { appWritten: true as const } : {})
 });
 
 export const exportTransferPlan = async (viewer: Viewer, input: {
@@ -47,6 +50,8 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
   const compositions = new Map<string, SharedComposition>();
   const authorizedRoots = new Map<string, string>();
   const emojiSources = new Map<string, TransferEmojiSource>();
+  // The app's own definitions a person's app data refers to but they cannot read.
+  let definitionsSkipped = false;
   const archives = new Map<string, OwnedChatArchive>();
   const liveEmojiSources = new Map<string, Map<string, TransferEmojiSource>>();
   // A runaway guard on time, not size: the host ends a request at 300 s.
@@ -101,16 +106,27 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
         if (!doc) throw fail(404, 'Thing not found');
         const thing = (await deps.project([doc], viewer))[0];
         if (isProtectedThingtime(thing.thingtime)) throw new PublicError('This managed Thing needs its dedicated export workflow');
-        docs.set(id, content(thing));
+        docs.set(id, content(thing, doc));
         stored.set(id, doc);
         if (canForkThing(thing) && (input.includeDependencies !== false || input.includeFiles !== false)) {
           const composition = await deps.resolve(viewer, id, { contentRoot: true });
           if (isFail(composition)) throw composition;
-          if (input.includeDependencies !== false && [...composition.requiredReferences].some((ref) => !composition.references.has(ref))) throw new PublicError('A referenced dependency is unavailable; repair its sharing before exporting');
+          if (input.includeDependencies !== false && [...composition.requiredReferences].some((ref) => !composition.references.has(ref))) {
+            // Someone else's private schema must not hold a person's own app data
+            // back, and only its author can share it. Every other export stops.
+            if (!(isAppWritten(doc) && doc.ownerId === viewer?.id) && !await inOwnAppDataFolder(doc, viewer, (folder) => deps.read(folder, viewer))) throw new PublicError('A referenced dependency is unavailable; repair its sharing before exporting');
+            definitionsSkipped = true;
+          }
           compositions.set(id, composition);
           const included = input.includeDependencies === false ? [composition.root] : [...composition.docs.values()];
           for (const projected of await deps.project(included, viewer)) {
-            const portable = content(projected);
+            const portable = content(projected, composition.docs.get(projected.id));
+            // An import checks this link, so one that the exporter cannot read would refuse the whole file. The schema's name stays.
+            const schemaRef = `${portable.id}:schema:${portable.crystal?.schemaId}`;
+            if (composition.requiredReferences.has(schemaRef) && !composition.references.has(schemaRef)) {
+              const { schemaId: _unreadable, ...crystal } = portable.crystal;
+              portable.crystal = crystal;
+            }
             if (input.includeDependencies !== false) portable.crystal = rewriteComposition(portable.thingtime, portable.crystal,
               (kind, ref) => composition.references.get(`${portable.id}:${kind}:${ref}`)?.shareId || ref,
               composition.contexts.get(portable.id));
@@ -269,6 +285,6 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
     check();
     const refusal = transferLimitRefusal(plan, limits);
     if (refusal) throw fail(413, refusal);
-    return { ok: true as const, plan };
+    return { ok: true as const, plan, ...(definitionsSkipped ? { definitionsSkipped } : {}) };
   } catch (error) { return transferFailure(error, 422, 'Export failed', signal); }
 };

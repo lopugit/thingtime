@@ -48,6 +48,8 @@ export type OrdinaryRestoreReview = {
 export type OrdinaryRestoreCreation = {
 	sourceId: string;
 	input: CreateThingInput;
+	/** An app's run wrote the source, so the restored Thing keeps the mark. */
+	appWritten?: true;
 };
 const validateReview = (input: OrdinaryRestoreReview) => {
 	if (!input || Object.keys(input).sort().join(',') !== 'count,destination,format,graphHash,operationId,referenceDomain,reviewHash,sourceSealHash' ||
@@ -99,7 +101,7 @@ async function preflightGraph(review: OrdinaryRestoreReview, records: () => Asyn
 		const expected = await ordinaryRestoreGraphHash((async function* () {
 			for await (const record of records()) {
 				signal?.throwIfAborted();
-				if (!record || Object.keys(record).sort().join(',') !== 'input,sourceId' || typeof record.sourceId !== 'string' || !record.sourceId ||
+				if (!record || Object.keys(record).filter(key => key !== 'appWritten' || record.appWritten !== true).sort().join(',') !== 'input,sourceId' || typeof record.sourceId !== 'string' || !record.sourceId ||
 					!record.input || Object.keys(record.input).some(key => !['shareId', 'thingtime', 'crystal', 'extended', 'tags', 'acl', 'folderId', 'geo'].includes(key)) ||
 					record.input.shareId !== ordinaryRestoreTargetId(review, record.sourceId) ||
 					typeof record.input.folderId !== 'string' || !record.input.folderId) conflict('The reviewed graph must name an explicit contained destination');
@@ -239,6 +241,7 @@ export async function executeOrdinaryRestoreTransaction(
 				(record.input.acl != null && backupJson(record.input.acl) !== '["tt:user"]')) conflict('This graph requires an unsupported restore writer');
 			updateRecordDigest(digest, record); count++;
 			const created = await createThing(ownerId, { ...record.input, acl: ['tt:user'] }, viewer, null, {
+				...(record.appWritten ? { appWritten: {} } : {}),
 				transaction: { session, afterCommit: effect => effects.push(effect) },
 				timelineCapture: { id: 'restore-created-' + hash([review.operationId, record.sourceId]), operationId: review.operationId,
 					actorId: ownerId, source: 'api', now, label: 'Restored selected content' }
@@ -399,6 +402,7 @@ export async function openReviewedOrdinaryRestoreWriter(request: Request, input:
 				}
 				if (checkpoint.phase !== 'restoring' || checkpoint.applied !== ordinal) conflict('Creation effect order changed');
 				const result = await createThing(ownerId, { ...record.input, acl: ['tt:user'] }, viewer, null, {
+					...(record.appWritten ? { appWritten: {} } : {}),
 					transaction: { session, afterCommit: effect => effects.push(effect) }, executionHold: hold,
 					timelineCapture: { id: 'restore-created-' + hash([review.operationId, record.sourceId]), operationId: review.operationId,
 						actorId: ownerId, source: 'api', now: new Date(), label: 'Restored selected content' }
@@ -419,7 +423,7 @@ export async function openReviewedOrdinaryRestoreWriter(request: Request, input:
 				const doc = await things.findOne({ shareId: ordinaryRestoreTargetId(review, sourceId), ownerId }, { session });
 				if (!doc || doc.appId != null || doc.sandbox != null || doc.sandboxSpace != null) conflict('Restored content was removed or changed ownership before completion');
 				return { sourceId, input: { shareId: doc.shareId, thingtime: doc.thingtime, crystal: doc.crystal,
-					extended: doc.extended ?? null, tags: doc.tags ?? [], acl: rootAcl(doc), folderId: doc.folderId ?? null, geo: doc.geo ?? null } } as OrdinaryRestoreCreation;
+					extended: doc.extended ?? null, tags: doc.tags ?? [], acl: rootAcl(doc), folderId: doc.folderId ?? null, geo: doc.geo ?? null }, ...(doc.appWritten ? { appWritten: true } : {}) } as OrdinaryRestoreCreation;
 			});
 		},
 		async complete(epoch: number, chain: string) {

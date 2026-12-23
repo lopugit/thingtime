@@ -19,6 +19,21 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   when told to, and reports each minute only while a device page is open. Off
   until the Worker is deployed and `mac.live` is turned on. The scheduler
   Worker's entry file, which could not start, is fixed too. — *Claude (AI)*
+- 2026-12-23: **An app can save in each person's own private folder.** A server
+  Action with `appData: true` works only in one private folder of the person
+  who runs it. The first press asks once per app, storage is theirs, and the
+  author cannot read it. Another person's page is told nothing about the
+  outcome; Thingtime's own message links to the folder. Actions you own can use
+  `$app.dataFolderId`, so a copied app starts with an empty folder. Exporting
+  that folder leaves out app definitions the person cannot read, and says so.
+  Things in the folder are shown as plain values, and a program cannot save a
+  template there or write to anything the person has shared. What an app wrote
+  keeps a server-side mark after it is moved, copied, exported or recovered: it
+  stays plain and never counts as a setting or a membership until the owner
+  trusts it (`api.things-bulk` 1.13.0, `op: 'trust'`). The question also says who
+  made the app, and that what a person enters is shown by it and could be sent
+  to its author. See
+  [relational access](../docs/relational-access.md#private-app-data-folder). — Claude (AI)
 - 2026-12-23: **You can redesign how password entries and Thing data look, in
   the Builder.** Settings → Appearance has two new links, **Customise password
   entries in Builder** and **Customise Thing data in Builder**. Each opens your
@@ -36,6 +51,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   `onMapClick` (`$ui` steps for a tap on the map itself). Guide:
   `/docs/builder/app-pages`. APIs: `api.things` 1.83.0, `api.things-update`
   1.43.0, `api.webpages-resolve` 1.34.0; template schema 1.15.0. **Claude (AI)**
+- 2026-12-24: **A list keeps its rows while a sort or filter reloads.** A
+  `tt-collection` whose own `source` lists an input in `retainOnInputChange`
+  dropped that field, so its rows disappeared until the new request finished.
+  It now keeps them, as block and Component sources already do. An input that
+  is not listed, an ID input or a different viewer still clears them. The
+  Builder guide also says plainly that a `ttArg` `fallback` is a path, and that
+  `ttExpr` `coalesce` gives default words. **Claude (AI)**
 - 2026-12-23: **Sharing says what is really shared, and Stop stays stopped.**
   In a folder, **Choose what is included** names the shared page that already
   hands a part out, ticks Read by real access, shows public, link and circle
@@ -500,6 +522,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-24: **A re-render checker for Builder pages.**
+  `check:builder-rerenders` mounts an exported page in the real renderer,
+  changes one page-state key and lists every Component React rendered again; it
+  fails when one outside `--allow` did. `--lint-only` flags templates that read
+  `query` whole. Guide: `docs/builder-performance.md`. **Claude (AI)**
 - 2026-12-23: **A page nested too deep says so instead of failing.** MongoDB
   stores at most 180 nested levels per document. Saving a page, Component or
   app-data value past that now answers 400 with the bound, not 500, and leaves

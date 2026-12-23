@@ -136,3 +136,24 @@ test('workflow expansion preserves large editable block trees and deep own-prope
   assert.deepEqual(page?.crystal, { blocks: [...tree, { id: 'binding', type: 'text', text: 'bound' }] });
   assert.equal(normalizeLimitlessMutationOperations([{ action: 'update', id: 'allowed', patch: { id: 'different' } }]).ok, false);
 });
+
+test('a Capability that an app wrote does not start until its owner trusts it', () => {
+  const thing = { id: 'c', thingtime: ['data'], crystal: { schema: 'Thingtime Capability', capabilityVersion: 1, name: 'Tidy', operations: [] } };
+  const refused = compileThingtimeCapability({ thing: { ...thing, appData: true }, inputs: {} });
+  assert.match(refused.ok === false ? refused.error : '', /An app wrote this Capability/);
+  const own = compileThingtimeCapability({ thing, inputs: {} });
+  assert.doesNotMatch(own.ok === false ? own.error : '', /An app wrote/);
+});
+
+test('a delete offers no undo for what an app wrote, because creating it again would lose the mark', () => {
+  const at = '2026-12-24T00:00:00.000Z';
+  const row = (id: string, extra = {}) => ({ id, thingtime: ['data'], crystal: { title: id }, updatedAt: at, ...extra });
+  const built = buildLimitlessMutationPreview({
+    accountId: 'account', operations: [{ action: 'delete', id: 'own' }, { action: 'delete', id: 'written' }, { action: 'update', id: 'edited', patch: { tags: ['x'] } }],
+    beforeById: new Map([['own', row('own')], ['written', row('written', { appData: true })], ['edited', row('edited', { appData: true })]])
+  });
+  assert.ok(built.ok);
+  if (!built.ok) return;
+  assert.deepEqual(built.value.inverseOperations.map((operation) => [operation.action, operation.id]), [['update', 'edited'], ['create', 'own']]);
+  assert.match(built.value.operations[1].summary, /recover it from History/);
+});

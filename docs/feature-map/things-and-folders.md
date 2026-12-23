@@ -1320,8 +1320,10 @@ real media instead of the content-reference data tree. Tests live in
 | `where`, `search`, `sort`, `ttCount` | `app/components/ComponentsLibrary/listSelection.ts` |
 | Page state from `$ui` with `scope: "page"` | `Actions/localUiAction.ts`, `Builder/webpageRuntime.tsx` |
 | `tt-carousel`, image `preload` | `Builder/ComponentCarousel.tsx`, `Kinds/PreloadingImage.tsx` |
+| Which Components redraw for one page-state key | `scripts/check-builder-rerenders.mjs` (`check:builder-rerenders`), page side `scripts/builder-rerenders.browser.tsx` |
 
-Run `test:components`, `test:webpages` and `test:large-pages:browser`.
+Run `test:components`, `test:webpages`, `test:large-pages:browser` and
+`test:builder-rerenders:browser`.
 
 ## Thing data editor (nested fields)
 
