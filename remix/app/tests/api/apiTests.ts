@@ -2031,6 +2031,15 @@ export const apiTests: ApiTestDefinition[] = [
     expect: expectJson([401, 403], (body) => body?.ok === false && typeof body?.error === 'string', 'Non-admin badge assignment was rejected.')
   },
   {
+    id: 'user-badges-candidates-guarded',
+    name: 'Badge candidates are admin-only',
+    description: 'Listing the badges to assign requires an admin session.',
+    group: 'social',
+    method: 'GET',
+    path: '/api/v1/users/badges?candidates=1',
+    expect: expectJson([401, 403], (body) => body?.ok === false && typeof body?.error === 'string', 'Non-admin badge candidate read was rejected.')
+  },
+  {
     id: 'auth-accounts-owned-guarded',
     name: 'Owned accounts need a session',
     description: 'Listing owned accounts anonymously is rejected.',

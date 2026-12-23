@@ -1036,8 +1036,8 @@ test('sign-in aliases publish one contract the Settings client requires', () => 
 });
 
 test('both manifests advertise user badges', () => {
-  assert.equal(createApiCapabilitiesManifest().features['api.user-badges'], '1.0.0');
-  assert.equal(thingtimeCapabilityManifest('https://badges.test').features['api.user-badges']?.version, '1.0.0');
+  assert.equal(createApiCapabilitiesManifest().features['api.user-badges'], '1.1.0');
+  assert.equal(thingtimeCapabilityManifest('https://badges.test').features['api.user-badges']?.version, '1.1.0');
 });
 
 test('run grants and scopes are registered on both manifests and older clients still negotiate', () => {

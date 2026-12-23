@@ -12,6 +12,8 @@ export type UserBadgeDefinition = {
 };
 type UserBadgeRow = { id: string; badgeId: string; hidden?: boolean };
 export type UserBadgesResponse = { ok: boolean; users: Record<string, UserBadgeRow[]>; badges: Record<string, UserBadgeDefinition> };
+/** One page of the badges an admin can assign. */
+export type UserBadgeCandidatesResponse = { ok: boolean; badges: UserBadgeDefinition[]; nextCursor: string | null };
 
 /** One badge of one person: the assignment, and the badge it names. */
 export type UserBadge = { assignmentId: string; hidden: boolean; badge: UserBadgeDefinition };

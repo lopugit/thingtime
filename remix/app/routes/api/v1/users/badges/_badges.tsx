@@ -2,7 +2,7 @@ import { json, readJsonBody } from '~/api/http';
 
 import { getCurrentUser } from '~/api/utils/auth/getCurrentUser';
 import { requireAdmin } from '~/api/utils/auth/requireAdmin';
-import { assignUserBadge, listBadgesForUsers, setUserBadgeVisibility, unassignUserBadge } from '~/api/utils/badges/userBadges';
+import { assignUserBadge, listBadgeCandidates, listBadgesForUsers, setUserBadgeVisibility, unassignUserBadge } from '~/api/utils/badges/userBadges';
 import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
 import { viewerOf } from '~/api/utils/things/things';
 
@@ -13,12 +13,26 @@ const headers = { 'Cache-Control': 'private, no-store' };
 // GET /api/v1/users/badges?userIds=<id>,<id>&includeHidden=1 — the badges shown
 // beside these users' names, with everything needed to draw them. Works logged
 // out. Scoped tokens resolve to no session here and get the anonymous view.
+// GET ?candidates=1&q=<text>&cursor=<nextCursor> — the badges an admin can
+// assign; the same admin session gate as assigning.
 export const loader = async ({ request }: { request: Request }) => {
   const user = await getCurrentUser(request);
   const limit = await enforceRateLimit(request, 'users.badges', user ? `user:${user.id}` : null);
   if (!limit.allowed) return json({ ok: false, error: 'Too many badge reads. Try again shortly.' }, rateLimitedResponseInit(limit));
 
   const params = new URL(request.url).searchParams;
+  if (params.get('candidates') === '1') {
+    const gate = await requireAdmin(request);
+    if ('error' in gate) return json({ ok: false, error: gate.error.message }, { status: gate.error.status, headers });
+    const candidates = await listBadgeCandidates({
+      admin: { id: gate.user.id, username: gate.user.username },
+      q: params.get('q'),
+      cursor: params.get('cursor')
+    });
+    return candidates.ok === false
+      ? json({ ok: false, error: candidates.error }, { status: candidates.status, headers })
+      : json(candidates, { headers });
+  }
   const result = await listBadgesForUsers({
     viewer: viewerOf(user),
     isAdmin: user?.isAdmin === true,

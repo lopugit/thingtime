@@ -459,6 +459,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   Builder pages gain the keyed slots `messages-chat-badges` and
   `notifications-row-badges`; a customised page saved without them shows no
   badge there. **Claude (AI)**
+- 2026-12-23: **Badge picker for admins.** The profile **Badges** dialog now
+  searches and lists the badges an admin can assign, each drawn by its own
+  Component; pasting a Thing ID or link still works. It reads the admin-only
+  `GET /api/v1/users/badges?candidates=1` (`api.user-badges` 1.1.0).
+  **Claude (AI)**
 
 - 2026-12-22: **Comments can be edited, and they use the full editor by
   default.** Comment actions (⋯) → Edit opens the full editor on your own
