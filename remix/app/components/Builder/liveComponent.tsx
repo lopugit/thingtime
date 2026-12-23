@@ -580,7 +580,9 @@ export const LiveTemplate = ({
 				<ComponentDataScope.Provider value={liveScope}>
 					<ComponentUploadEnabled.Provider value={interactive && !runtime.sharedRun}>
 						<Box
-							display={panelOpen ? 'none' : undefined}
+							// Contains authored margins and floats, and may shrink in a row.
+							display={panelOpen ? 'none' : 'flow-root'}
+							minWidth={0}
 							onPointerDownCapture={interactive ? onPress : undefined}
 							onClickCapture={onComponentAction}
 							onMouseDownCapture={onComponentAction}

@@ -550,9 +550,9 @@ and the appearance settings.
     `thingtime-drawer`, as for a navbar. Deleting that page restores the
     built-in drawer; an archived page still resolves and stays in use.
   - **Layout in the popup.** `ShellDrawerHost` makes every wrapper between the
-    host and the authored root a flex column. The execution `fieldset` gets
-    `display: contents`: a fieldset's inner box never shrinks, which pushed the
-    footer out of the hover popup (a `max-height`, no fixed height).
+    host and the authored root a flex column. The execution `fieldset`
+    (`Builder/ContentExecutionHold.tsx`) is `display: contents` everywhere, so
+    it needs no rule here.
   - **Attributes.** `Kinds/htmlRenderPolicy.ts` drops any attribute it does not
     allow. A template marks state with `aria-*`, `data-user-*` or a class;
     `drawerComponent.test.ts` fails on any other attribute or `[attr]` selector.

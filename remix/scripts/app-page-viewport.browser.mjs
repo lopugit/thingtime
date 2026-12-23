@@ -169,6 +169,25 @@ async function exercise(context, profile) {
 	assert.ok(ordinary.document > ordinary.view && ordinary.scrolled > 0 && ordinary.footer > 0, 'a page without viewport still scrolls and keeps its footer');
 	assert.equal(ordinary.listScrolls, false);
 
+	// The execution wrapper is no box in the author's layout: a Component that is
+	// the flexible part of a fixed-height column scrolls inside itself.
+	for (const [display, kind] of [['flex', 'ordinary'], ['grid', 'ordinary'], ['flex', 'app']]) {
+		await open(`/p/fixture-app?boxed=${display}&${kind}`);
+		const name = `${profile} ${display} Component on an ${kind} page`;
+		const box = await page.evaluate(() => {
+			const list = document.querySelector('#fixture-list'), column = document.querySelector('#fixture-column').getBoundingClientRect();
+			return { column: column.height, bottom: column.bottom, listBottom: list.getBoundingClientRect().bottom, scrollHeight: list.scrollHeight, clientHeight: list.clientHeight, wide: document.documentElement.scrollWidth > innerWidth };
+		});
+		console.log(name, JSON.stringify(box));
+		if (screenshots) await page.screenshot({ path: join(screenshots, `${profile}-boxed-${display}-${kind}.png`) });
+		assert.ok(box.scrollHeight > box.clientHeight + 1, `${name}: the list scrolls inside itself`);
+		near(box.column, 400, `${name}: the column keeps its height`);
+		near(box.listBottom, box.bottom, `${name}: the list ends with the column`);
+		assert.equal(box.wide, false, `${name}: no sideways scrolling`);
+		await page.locator('#fixture-list').evaluate((list) => list.scrollTo(0, list.scrollHeight));
+		assert.ok(await page.getByText('Row 60', { exact: true }).evaluate((row) => row.getBoundingClientRect().bottom <= document.querySelector('#fixture-column').getBoundingClientRect().bottom + 1), `${name}: the last row can be reached`);
+	}
+
 	await open('/builder?mode=view');
 	const preview = await measure();
 	assert.equal(preview.document, preview.view, 'Builder View previews the locked page');
