@@ -52,10 +52,20 @@ export const WORK_PER_MS = 10_000;
 const CLOCK_EVERY = 256;
 export const EPSILON = 1e-6;
 
+/** How many of these ascending numbers are below `value`: the place of the first one that is not. */
+export function firstFrom(numbers: number[], value: number): number {
+	let [low, high] = [0, numbers.length];
+	while (low < high) {
+		const middle = (low + high) >> 1;
+		if (numbers[middle] < value) low = middle + 1; else high = middle;
+	}
+	return low;
+}
+
 /** The first day from `from` on that the stop's dates allow, or Infinity. */
 export function nextAllowedDay({ firstDay = 0, lastDay = Infinity, onDays }: RouteStop, from: number): number {
 	const earliest = Math.max(from, firstDay);
-	const day = onDays ? onDays.find(value => value >= earliest) ?? Infinity : earliest;
+	const day = onDays ? onDays[firstFrom(onDays, earliest)] ?? Infinity : earliest;
 	return day <= lastDay ? day : Infinity;
 }
 

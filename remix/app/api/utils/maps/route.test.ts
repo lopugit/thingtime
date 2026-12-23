@@ -146,6 +146,53 @@ test('optimize accepts hundreds of stops in one private, uncached reply', async 
 	assert.equal(body.solver, 'thingtime-route-order');
 });
 
+test('a long chain of rules with a level for every stop gets a plan, never a refusal', async t => {
+	const count = 200;
+	const dates = Array.from({ length: 30 }, (_, day) => new Date(Date.UTC(2027, 0, 4 + day)).toISOString().slice(0, 10));
+	// The last stop of the chain is the most important, so it needs all the others.
+	const stops = Array.from({ length: count }, (_, index) => ({ id: `s${index}`, coordinates: [10 + (index * 37 % 101) / 100, (index * 53 % 97) / 100] as [number, number], serviceMinutes: 20, ...(index ? { priority: count - index } : {}) }));
+	const input: ScheduleInput = { stops, rules: stops.slice(2).map(({ id }, index) => ({ before: `s${index + 1}`, after: id })), priorityMode: 'tiered', days: { dayStart: '08:00', dayEnd: '17:00', dates } };
+	const check = (plan: Awaited<ReturnType<typeof mapboxOptimize>>) => {
+		assert.deepEqual(verifySchedulePlanIndependently(input, plan), []);
+		assert.equal(plan.orderedStopIds.length + (plan.unassigned?.length ?? 0), count);
+		// The start of the chain fills the days, whatever its levels: the rest has to wait for it.
+		assert.deepEqual(plan.orderedStopIds, stops.slice(0, plan.orderedStopIds.length).map(({ id }) => id));
+		assert.ok(plan.orderedStopIds.length > 40);
+	};
+	check(await mapboxOptimize('owner', { costSource: 'straight', ...input }));
+	let clock = 0;
+	const slow = t.mock.method(Date, 'now', () => clock += 1_000);
+	const plan = await mapboxOptimize('owner', { costSource: 'straight', ...input });
+	slow.mock.restore();
+	check(plan);
+	assert.equal(plan.budgetReached, true);
+});
+
+test('days.dates needs a free day, and a stop without dates of its own has none', async () => {
+	const stops = [{ id: 'depot', coordinates: [144, -37] }, { id: 'a', coordinates: [144, -37], serviceMinutes: 60, dates: [] }];
+	const reply = async (days: object) => {
+		const response = await mapRoute(request({ operation: 'optimize', costSource: 'straight', stops, days: { dayStart: '08:00', dayEnd: '10:00', ...days } }), mapOperation, dependencies);
+		return [response.status, await response.json()] as const;
+	};
+	for (const more of [{}, { startDate: '2027-01-04' }]) {
+		const [status, body] = await reply({ dates: [], ...more });
+		assert.equal(status, 400);
+		assert.match(body.error, /days\.dates needs at least one free day/);
+	}
+	for (const days of [{ dates: ['2027-01-04'] }, { dates: null }, {}]) assert.deepEqual((await reply(days))[1].orderedStopIds, ['depot', 'a']);
+});
+
+test('dates are read in time that grows with their number, not with stops times dates times days', async () => {
+	const dates = Array.from({ length: 3000 }, (_, day) => new Date(Date.UTC(2027, 0, 4 + day)).toISOString().slice(0, 10));
+	const stops = Array.from({ length: 50 }, (_, index) => ({ id: `s${index}`, coordinates: [10 + index / 100, 0] as [number, number], serviceMinutes: 20, ...(index ? { dates } : {}) }));
+	// Time this process worked, so other work on the machine does not count. It took 13 s once.
+	const started = process.cpuUsage();
+	const plan = await mapboxOptimize('owner', { costSource: 'straight', stops, days: { dayStart: '08:00', dayEnd: '17:00', dates } });
+	const { user, system } = process.cpuUsage(started);
+	assert.equal(plan.orderedStopIds.length, 50);
+	assert.ok((user + system) / 1000 < 5_000, `${(user + system) / 1000} ms`);
+});
+
 test('a clock that runs out ends the search, never the plan', async t => {
 	const dates = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-01-11', '2027-01-12'];
 	const stops = Array.from({ length: 60 }, (_, index) => ({

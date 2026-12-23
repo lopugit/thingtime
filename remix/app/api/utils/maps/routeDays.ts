@@ -68,7 +68,7 @@ const lower = (score: number[], than: number[]) => {
 	return differs >= 0 && score[differs] < than[differs];
 };
 
-type Options = { budgetMs?: number; now?: () => number; guard?: WorkGuard; inputOrder?: number[]; ranOut?: () => void };
+type Options = { budgetMs?: number; now?: () => number; guard?: WorkGuard; inputOrder?: number[]; ranOut?: () => void; worked?: (work: number) => void };
 
 /**
  * Assumes findRouteConflict() returned null. Inside a day, arrival windows are hard: a stop that
@@ -113,10 +113,12 @@ export function planRouteDays(problem: RouteProblem, days: RouteDayRules, option
 	const deadline = now() + budgetMs / START_SHARE;
 	let best = order;
 	let bestScore: number[] | null = null;
+	let spent = 0;
 	for (const start of [...new Set([order[0], soonest, open ?? order[0], ...starts])].slice(0, tries)) {
+		if (spent > budgetMs / START_SHARE * WORK_PER_MS) break;
 		if (bestScore && now() > deadline) { ranOut?.(); break; }
 		const from = [start, ...order.filter(index => index !== start)];
-		const score = planFrom(problem, days, from, { ...options, ranOut: undefined }, true);
+		const score = planFrom(problem, days, from, { ...options, ranOut: undefined, worked: work => { spent += work; } }, true);
 		if (!bestScore || lower(score, bestScore)) { best = from; bestScore = score; }
 	}
 	return planFrom(problem, days, best, options);
@@ -125,7 +127,7 @@ export function planRouteDays(problem: RouteProblem, days: RouteDayRules, option
 /** Plans the days from `order`, whose first stop is the start point. `firstOnly` scores the first plan of the first level: unassigned stops by importance, days, cost. */
 function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], options: Options, firstOnly: true): number[];
 function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], options: Options): RouteDayPlan;
-function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], { budgetMs = ROUTE_ORDER_BUDGET_MS, now = Date.now, guard, inputOrder = problem.stops.map((_, index) => index), ranOut }: Options, firstOnly = false): RouteDayPlan | number[] {
+function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], { budgetMs = ROUTE_ORDER_BUDGET_MS, now = Date.now, guard, inputOrder = problem.stops.map((_, index) => index), ranOut, worked }: Options, firstOnly = false): RouteDayPlan | number[] {
 	const { seconds, meters, stops, rules, fixedEnd, tolerance = { days: 0 } } = problem;
 	const n = stops.length;
 	const strict = problem.priorityMode === 'strict';
@@ -200,6 +202,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], {
 
 	/** The first day this stop can have to itself, or why there is none. */
 	const alone = (index: number): number | UnassignedReason => {
+		if (next(index, 0) === Infinity) return 'date';
 		const room = allHours.map((_, day) => run(day, index === home ? [] : [index], index === home) < Infinity);
 		if (!room.includes(true)) {
 			const { location } = stops[index];
@@ -209,15 +212,23 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], {
 		while (day < Infinity && !(room[day] ?? room[0])) day = next(index, day + 1);
 		return day < Infinity ? day : 'date';
 	};
-	// Stops no day can take, whatever else happens.
+	/** Could another stop take the break of a day before this one begins? Requests without a schedule field keep their 1.5.0 replies, which do not ask. */
+	const restedBefore = (index: number) => (scheduled || !!days.each) && allHours.some(({ start, end, breakSeconds }, day) => {
+		const { location } = stops[index];
+		const begin = Math.max(opens[index], start + seconds[base][location], start + (end - start) / 2 + breakSeconds);
+		return breakSeconds > 0 && (!days.each || next(index, day) === day) && begin <= closes[index] + EPSILON && begin + service[index] + homeward(location) <= end + EPSILON;
+	});
+	// Stops no day can take, whatever else happens, and those that need another stop to take the break.
 	const reasons = new Map<number, UnassignedReason>();
+	const needsBreak = new Map<number, UnassignedReason>();
 	const homeDay = alone(home);
 	const homeVisited = typeof homeDay === 'number';
 	if (!homeVisited) reasons.set(home, homeDay);
 	for (const index of order.slice(1)) {
 		const day = alone(index);
-		if (typeof day === 'string') reasons.set(index, day);
+		if (typeof day === 'string' && !restedBefore(index)) reasons.set(index, day);
 		else if (before[index].some(prior => reasons.has(prior))) reasons.set(index, 'rule');
+		else if (typeof day === 'string') needsBreak.set(index, day);
 	}
 	const candidates = order.slice(1).filter(index => !reasons.has(index));
 	const { own, aim, planned } = planLevels({ ...problem, rules: rules.filter(([, second]) => !reasons.has(second)) });
@@ -358,7 +369,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], {
 		if (plan.length >= dayCount) return false;
 		const day = plan.push([]) - 1;
 		nth[day] = day;
-		if (allowed([[day, [index]]], index)) { store(day, [index]); return true; }
+		if (price(day, [index]) < Infinity && allowed([[day, [index]]], index)) { store(day, [index]); return true; }
 		plan.pop();
 		nth.pop();
 		return false;
@@ -437,25 +448,29 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], {
 		for (let depth = 0; scheduled && depth < plan.length && work < limit; depth++) if (squeeze(index, depth, limit)) return true;
 		return false;
 	};
+	// The stop that kept out the last group. Until something is placed, whatever waits for it stays out too.
+	let blocked = -1;
 	/** Places a stop together with everything that has to come before it, or nothing at all. */
 	const placeWithPrior = (index: number) => {
 		// A fixed end is placed ahead of its own level, but does not take others along before that.
 		if (!scheduled || (tier[index] === Infinity && own[index] > stage)) return place(index);
 		const needed = new Set([index]);
 		for (const later of needed) for (const prior of before[later]) if (dayOf[prior] < 0) needed.add(prior);
-		if (needed.size === 1) return place(index);
-		const restore = save();
-		if ([...needed].sort((a, b) => turn[a] - turn[b]).every(place)) return true;
-		restore();
-		return false;
+		if (needed.has(blocked)) return false;
+		const restore = needed.size > 1 && save();
+		const failed = [...needed].sort((a, b) => turn[a] - turn[b]).find(stop => !place(stop));
+		blocked = failed ?? -1;
+		if (failed !== undefined && restore) restore();
+		return failed === undefined;
 	};
-	/** Strict: with a more important stop left out, this one has to wait too. A fixed end is no priority level, and a full date holds nobody back. */
+	/** Strict: with a more important stop left out, this one has to wait too. A fixed end is no priority level, and neither a full date nor a day without the right break holds anybody back. */
 	const outranked = (index: number, unplaced: number[]) => {
-		const first = unplaced.find(other => !isDated(stops[other]));
+		const first = unplaced.find(other => !isDated(stops[other]) && !needsBreak.has(other));
 		return first !== undefined && tier[index] < Infinity && tier[first] < tier[index];
 	};
 	// `left` keeps the order of `candidates`, so its first stop has the most important level.
 	const placeLeft = () => {
+		blocked = -1;
 		const kept: number[] = [];
 		for (const index of left) if (dayOf[index] < 0 && (outranked(index, kept) || !placeWithPrior(index))) kept.push(index);
 		const placed = kept.length < left.length;
@@ -479,6 +494,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], {
 	};
 	/** First plan: cut the long route where the day is full, or put every stop in its cheapest place. */
 	const build = (cut: boolean, members: number[]) => {
+		blocked = -1;
 		for (const index of members) {
 			guard?.step();
 			const last = plan.length - 1;
@@ -703,7 +719,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], {
 				exhausted = false;
 			}
 			planLevel(members);
-			if (firstOnly) return score(level);
+			if (firstOnly) { worked?.(work); return score(level); }
 			if (scheduled) tidy();
 			sortAlike(level);
 		}
@@ -712,7 +728,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], {
 	if (firstOnly) return score(0);
 	if (!plan.length) load([[]], left, [homeVisited ? homeDay : 0]);
 
-	for (const index of left) reasons.set(index, before[index].some(prior => dayOf[prior] < 0) ? 'rule' : isDated(stops[index]) ? 'date' : 'max-days');
+	for (const index of left) reasons.set(index, before[index].some(prior => dayOf[prior] < 0) ? 'rule' : needsBreak.get(index) ?? (isDated(stops[index]) ? 'date' : 'max-days'));
 	if (plan.length === 1 && !plan[0].length && !homeVisited) plan = [];
 	// Listed days without work are only shown before a day that has some.
 	const shown = days.each && plan.length ? Array.from({ length: nth.at(-1)! + 1 }, (_, number) => nth.indexOf(number)) : plan.map((_, day) => day);

@@ -1,7 +1,7 @@
 import { revealUserVaultValue } from '../lopu/userVault';
 import { freeHeapBytes } from '../serverWorkGuard';
 import { planRouteDays, type RouteDay, type RouteDayRules, type RouteHours } from './routeDays';
-import { findRouteConflict, orderRoute, scheduleRoute, type RouteConflict, type RouteProblem, type RouteStop } from './routeOrder';
+import { findRouteConflict, firstFrom, orderRoute, scheduleRoute, type RouteConflict, type RouteProblem, type RouteStop } from './routeOrder';
 import { HOST_RUN_MS, WorkGuardError, createWorkGuard, type WorkGuard } from '~/utils/workGuard';
 import { MAPBOX_PROFILES, type MapCoordinate, type MapStop, type MapboxProfile } from '~/schemas/maps';
 
@@ -268,7 +268,7 @@ const inMinutes = (seconds: number) => tenths(seconds / 60);
 
 const STOP_CONSTRAINTS = ['priority', 'serviceMinutes', 'bufferMinutes', 'window'] as const;
 const ROUTE_CONSTRAINTS = ['rules', 'departAt', 'priorityMode', 'priorityTolerance', 'costSource', 'fixedStart', 'fixedEnd', 'days'] as const;
-/** An empty list of dates sets nothing, like a missing field. */
+/** In the fields of a stop an empty list of dates sets nothing, like a missing field. */
 const unset = (value: unknown) => absent(value) || (Array.isArray(value) && !value.length);
 const dateField = (stop: any) => (['dates', 'earliestDate', 'latestDate'] as const).find(name => !unset(stop[name]));
 
@@ -314,7 +314,7 @@ function dayOptions(value: any, departAt: number, roundtrip: boolean): DayOption
 	if (absent(value)) return null;
 	if (typeof value !== 'object' || Array.isArray(value)) return fail(400, 'Days must be an object with working hours or minutes per day.');
 	const { maxDays, startDate, skipWeekdays } = value;
-	const listed = unset(value.dates) ? null : freeDays(value, departAt);
+	const listed = absent(value.dates) ? null : freeDays(value, departAt);
 	const hours = listed ? listed.each[0] : dayHours(value, departAt);
 	if (!absent(maxDays) && !(Number.isSafeInteger(maxDays) && maxDays >= 1)) return fail(400, 'The most days must be a whole number from 1.');
 	const first = absent(startDate) ? null : dateNumber(startDate, 'The start date');
@@ -329,6 +329,7 @@ function dayOptions(value: any, departAt: number, roundtrip: boolean): DayOption
 /** The listed free days in order, each with its own hours. */
 function freeDays(days: any, departAt: number): { each: RouteHours[]; calendar: Calendar } {
 	if (!Array.isArray(days.dates)) return fail(400, 'days.dates must be a list of dates.');
+	if (!days.dates.length) return fail(400, 'days.dates needs at least one free day. Leave it out to plan without dates.');
 	for (const other of ['startDate', 'skipWeekdays']) if (!unset(days[other])) return fail(400, `days.${other} cannot be used together with days.dates.`);
 	const listed = days.dates.map((entry: any) => {
 		const own = typeof entry === 'object' && entry && !Array.isArray(entry) ? entry : { date: entry };
@@ -338,7 +339,7 @@ function freeDays(days: any, departAt: number): { each: RouteHours[]; calendar: 
 	const twice = numbers.find((number, index) => number === numbers[index + 1]);
 	if (twice !== undefined) return fail(400, `days.dates lists ${dateText(twice)} more than once.`);
 	const each = listed.map(({ own, number }: { own: any; number: number }) => dayHours({ ...days, ...Object.fromEntries(Object.entries(own).filter(([, set]) => !absent(set))) }, departAt, ` on ${dateText(number)}`));
-	return { each, calendar: { dateOf: day => dateText(numbers[day]), daysBefore: date => numbers.filter(number => number < date).length } };
+	return { each, calendar: { dateOf: day => dateText(numbers[day]), daysBefore: date => firstFrom(numbers, date) } };
 }
 /** Every day from `first` on except the skipped weekdays, counted in whole weeks: dates can be far apart. */
 function workingDays(first: number, skipped: number[]): Calendar {

@@ -314,6 +314,30 @@ test('tiered: every level is protected from the ones below it, and rules still h
 	assert.deepEqual(ended.ids.map(day => day.length), [3, 2]);
 });
 
+test('a stop with no date left says so, whatever else is wrong with it', () => {
+	const last = 6 * HOUR;
+	const stops = [job(15, { onDays: [] }), job(1, { onDays: [5], windowEnd: last }), job(1, { firstDay: 2, windowEnd: last }), job(15), job(1, { windowEnd: last })];
+	for (const priorityMode of ['tiered', 'prefer', 'strict'] as const) {
+		assert.deepEqual(schedule(stops, { priorityMode }, { each: free(2), maxDays: 2 }).unassigned.map(({ reason }) => reason), ['date', 'date', 'date', 'too-long', 'window']);
+	}
+});
+
+test('a stop that only fits when an earlier one takes the break is kept', () => {
+	const day = { start: 8 * HOUR, end: 14.5 * HOUR, breakSeconds: HOUR / 2 };
+	const first = job(3, { windowStart: 9 * HOUR });
+	const late = job(1, { windowStart: 13.3 * HOUR, windowEnd: 15 * HOUR });
+	for (const priorityMode of ['tiered', 'prefer', 'strict'] as const) for (const each of [undefined, [day]]) {
+		const at = (stops: Partial<RouteStop>[]) => schedule(stops, { priorityMode }, { ...day, each, maxDays: 1 });
+		// Without a schedule field the reply stays what it was in 1.5.0.
+		if (priorityMode !== 'tiered' && !each) { assert.deepEqual(at([first, late]).unassigned, [{ stop: 2, reason: 'window' }]); continue; }
+		assert.deepEqual(at([first, late]).ids, [[0, 1, 2]], priorityMode);
+		assert.deepEqual(at([late, first]).ids, [[0, 2, 1]], priorityMode);
+		// Without that stop, or without a wait that is long enough, it is the window that keeps it out, and nobody else.
+		assert.deepEqual(at([late]).unassigned, [{ stop: 1, reason: 'window' }]);
+		assert.deepEqual(at([{ ...late, priority: 1 }, job(1, { windowStart: 13 * HOUR, windowEnd: 13 * HOUR, priority: 2 })]).unassigned, [{ stop: 1, reason: 'window' }], priorityMode);
+	}
+});
+
 test('tiered: a must-do date comes before every priority', () => {
 	const tiered = { priorityMode: 'tiered' as const };
 	const stops = [job(6, { priority: 1 }), job(6, { priority: 3, onDays: [0] })];
