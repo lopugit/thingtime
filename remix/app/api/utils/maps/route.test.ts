@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { mapRoute } from './route';
 import { mapboxBrowserConfig, mapboxOptimize, MapsError } from './mapbox';
@@ -190,4 +191,32 @@ test('maxMinutesPerDay alone starts at departAt, and what does not fit is listed
 	assert.equal(body.totals.serviceMinutes, 180);
 	const start = JSON.parse((await optimize({ stops: stops.map(stop => ({ ...stop, serviceMinutes: 121 })), days: { maxMinutesPerDay: 120 } })).text);
 	assert.deepEqual([start.days, start.orderedStopIds, start.unassigned.length], [[], [], 5]);
+});
+
+/** Synthetic jobs with every 1.5.0 constraint. */
+const jobs = (count: number) => Array.from({ length: count }, (_, index) => ({
+	id: `j${index * 7 % count}`, coordinates: [145 + (index * 37 % 101) / 500, -37.8 - (index * 53 % 89) / 600],
+	...(index ? { serviceMinutes: 20 + index % 4 * 10 } : {}), ...(index % 6 === 1 ? { bufferMinutes: 5 } : {}),
+	...(index % 5 === 2 ? { priority: 1 + index % 3 } : {}), ...(index % 7 === 3 ? { window: { start: '08:00', end: '12:00' } } : {})
+}));
+
+test('prefer and strict requests without the 1.6.0 fields answer byte for byte as 1.5.0 did', async () => {
+	// Few enough to finish well before the search's clock, so a slow machine answers the same.
+	const stops = jobs(13);
+	const days = { dayStart: '07:00', dayEnd: '12:00', breakMinutes: 30, startDate: '2027-01-07', skipWeekdays: [0, 6] };
+	const rules = [{ before: stops[9].id, after: stops[4].id }, { before: stops[12].id, after: stops[7].id }];
+	const cases: [object, string][] = [
+		[{}, 'db2bcf410e1fdc1b'],
+		[{ priorityMode: 'strict', roundtrip: false }, '03d2b724265f488d'],
+		[{ rules, fixedStart: false }, '355559151b8bbb41'],
+		[{ days }, '6da253b9cf705f6a'],
+		[{ days, priorityMode: 'strict', roundtrip: false }, '07acf4857abcc3f4'],
+		[{ days: { ...days, maxDays: 2 }, rules }, 'f037be3ccf909c06'],
+		[{ days: { maxMinutesPerDay: 200 }, fixedStart: false, departAt: '09:30' }, 'e0860c2f71f54c26']
+	];
+	for (const [input, expected] of cases) {
+		const { status, text } = await optimize({ stops, ...input });
+		assert.equal(status, 200);
+		assert.equal(createHash('sha256').update(text).digest('hex').slice(0, 16), expected, `${JSON.stringify(input)} now answers ${text}`);
+	}
 });
