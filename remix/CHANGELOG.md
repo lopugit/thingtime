@@ -13,6 +13,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **A token runs only the Actions it can read.** An access token
+  with read limits keeps them inside an Action run: searches, schemas by name
+  and `things.ensure` follow the same rule as the Things list. Tokens without
+  read limits and signed-in accounts work as before. To let a limited token run
+  an Action, share the Action with it. API: `api.actions-run` 1.51.2.
+  **Claude (AI)**
 - 2026-12-24: **One rule for what a shared page includes.** A shared page reads
   only what both its authors and its visitor may read. Your own private parts and
   other people's public Components work as before. If a page uses another

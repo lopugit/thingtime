@@ -1457,6 +1457,13 @@ Status and usage links use `resolvePublicOrigin(request)`, never the internal
 Nitro origin. Run `test:agent-requests` and `test:api-capabilities`. See
 [agent GET requests](../agent-get-requests.md).
 
+`api.actions-run` 1.51.2: a token runs only the Actions it can read. Direct
+queries in Action steps go through `findTokenReadable` (`things/things.ts`),
+which adds the token clause and row check of the Things list and keeps one
+plain query for everyone without a read limit. Use it for any new step that
+queries Things itself. Tests: `tokenReadable.test.mts` and
+`auth/tokenActionReads.integration.test.ts`.
+
 `files/upload` (`api.files-upload` 1.0.0) takes file bytes inside the JSON body,
 so its `-get` twin lets a link-only agent upload. It has no `loader` export on
 purpose: the `-get` layer then treats bare arguments as the POST body.
