@@ -2,14 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { resolveTemplate } from '../../../components/ComponentsLibrary/componentTemplate';
-import { blockForms, blockValueForms, computedForms, computedSourceForms, controlForms, fileForms, sourceForms, valueForms } from './referencePositions.fixture';
+import { blockForms, blockValueForms, computedForms, computedSourceForms, controlForms, fileForms, markerBlockForms, markerBlockValueForms, markerFileForms, markerForms, markerValueForms, sharedMarkerBlockForms, sharedMarkerForms, sourceForms, valueForms } from './referencePositions.fixture';
 
 // Opt-in real API regression, like sharedComposition.integration.test.ts: set
 // TT_SHARED_TEST_URL to a dev stack on its own disposable MongoDB replica set.
 // Reference discovery covers every position a control can be written in.
 const base = process.env.TT_SHARED_TEST_URL;
 const root = (nodes: unknown[]) => ({ tag: 'div', children: nodes });
-const componentForms = (ref: string) => ({ ...controlForms(ref), ...sourceForms(ref) });
+const componentForms = (ref: string) => ({ ...controlForms(ref), ...sourceForms(ref), ...markerForms(ref) });
+const everyForm = (ref: string) => ({ ...componentForms(ref), ...sharedMarkerForms(ref) });
+const pageForms = (ref: string) => ({ ...blockForms(ref), ...markerBlockForms(ref), ...sharedMarkerBlockForms(ref) });
+const pageValueForms = (value: string, card: string) => ({ ...blockValueForms(value, card), ...markerBlockValueForms(value, card) });
 
 test('find every reference in shared Components and pages', { skip: !base }, async (t) => {
 	assert.ok(['localhost', '127.0.0.1'].includes(new URL(base!).hostname));
@@ -61,7 +64,7 @@ test('find every reference in shared Components and pages', { skip: !base }, asy
 		const page = await create(['webpage'], { name: 'Positions', blocks: [] }, editable);
 		const file = `/api/v1/attachments/content?id=positions-${key}`;
 
-		for (const [name, { node, args = {} }] of Object.entries(componentForms(own.crystal.actionKey))) await t.test(`Component, ${name}: a new reference needs access`, async () => {
+		for (const [name, { node, args = {} }] of Object.entries(everyForm(own.crystal.actionKey))) await t.test(`Component, ${name}: a new reference needs access`, async () => {
 			const crystal = { render: root(['Text', node]), savedArgs: args };
 			assert.equal((await save(shared.id, crystal, writer.cookie)).status, 403);
 			assert.equal((await save(shared.id, crystal, owner.cookie)).status, 200, 'The owner may save it');
@@ -69,19 +72,19 @@ test('find every reference in shared Components and pages', { skip: !base }, asy
 			assert.equal(edit.status, 200, `A stored reference does not block an unrelated edit: ${edit.data.error}`);
 			assert.equal((await save(shared.id, empty, owner.cookie)).status, 200);
 		});
-		for (const [name, { node, args = {} }] of Object.entries(componentForms(open.id))) await t.test(`Component, ${name}: a readable Action may be added`, async () => {
+		for (const [name, { node, args = {} }] of Object.entries(everyForm(open.id))) await t.test(`Component, ${name}: a readable Action may be added`, async () => {
 			const added = await save(shared.id, { render: root(['Text', node]), savedArgs: args }, writer.cookie);
 			assert.equal(added.status, 200, added.data.error);
 			assert.equal((await save(shared.id, empty, owner.cookie)).status, 200);
 		});
-		for (const [name, blocks] of Object.entries(blockForms(own.id))) await t.test(`Page, ${name}: a new reference needs access`, async () => {
+		for (const [name, blocks] of Object.entries(pageForms(own.id))) await t.test(`Page, ${name}: a new reference needs access`, async () => {
 			assert.equal((await save(page.id, { blocks }, writer.cookie)).status, 403);
 			assert.equal((await save(page.id, { blocks }, owner.cookie)).status, 200);
 			const edit = await save(page.id, { blocks: [...blocks, { id: 'note', type: 'text', text: 'Changed' }] }, writer.cookie);
 			assert.equal(edit.status, 200, edit.data.error);
 			assert.equal((await save(page.id, { blocks: [] }, owner.cookie)).status, 200);
 		});
-		for (const [name, { node, args = {} }] of Object.entries(fileForms(file))) await t.test(`File, ${name}: a new reference needs access`, async () => {
+		for (const [name, { node, args = {} }] of Object.entries({ ...fileForms(file), ...markerFileForms(file) })) await t.test(`File, ${name}: a new reference needs access`, async () => {
 			const crystal = { render: root(['Text', node]), savedArgs: args };
 			assert.equal((await save(shared.id, crystal, writer.cookie)).status, 403);
 			assert.equal((await save(shared.id, crystal, owner.cookie)).status, 200);
@@ -100,8 +103,8 @@ test('find every reference in shared Components and pages', { skip: !base }, asy
 			assert.equal(edit.status, 200, `A stored one does not block an unrelated edit: ${edit.data.error}`);
 			assert.equal((await save(shared.id, empty, owner.cookie)).status, 200);
 		});
-		for (const [name, crystal] of Object.entries(valueForms(own.crystal.actionKey))) await t.test(`Component, ${name}: a value that chooses an Action needs access`, async () => {
-			const stored = valueForms('none')[name];
+		for (const [name, crystal] of Object.entries({ ...valueForms(own.crystal.actionKey, open.id), ...markerValueForms(own.crystal.actionKey, open.id) })) await t.test(`Component, ${name}: a value that chooses an Action needs access`, async () => {
+			const stored = { ...valueForms('none', open.id), ...markerValueForms('none', open.id) }[name];
 			assert.equal((await save(shared.id, stored, owner.cookie)).status, 200);
 			assert.equal((await save(shared.id, crystal, writer.cookie)).status, 403);
 			const edit = await save(shared.id, { ...stored, render: { ...stored.render, children: ['Changed text', ...stored.render.children] } }, writer.cookie);
@@ -109,9 +112,26 @@ test('find every reference in shared Components and pages', { skip: !base }, asy
 			assert.equal((await save(shared.id, crystal, owner.cookie)).status, 200);
 			assert.equal((await save(shared.id, { ...empty, args: [] }, owner.cookie)).status, 200);
 		});
+		await t.test('Component, argument with a fallback: only the owner changes the value, even to a readable Action', async () => {
+			const chosen = valueForms(open.id, open.id)['argument with a fallback'];
+			assert.equal((await save(shared.id, valueForms('none', open.id)['argument with a fallback'], owner.cookie)).status, 200);
+			const changed = await save(shared.id, chosen, writer.cookie);
+			assert.equal(changed.status, 403);
+			assert.match(changed.data.error, byValue);
+			assert.equal((await save(shared.id, chosen, owner.cookie)).status, 200);
+			assert.equal((await save(shared.id, { ...empty, args: [] }, owner.cookie)).status, 200);
+		});
+		for (const [name, crystal] of Object.entries(markerValueForms(own.crystal.actionKey, open.id))) await t.test(`Component, ${name}: only the owner adds a marker control whose Action comes from the point`, async () => {
+			const added = await save(shared.id, crystal, writer.cookie);
+			assert.equal(added.status, 403);
+			assert.match(added.data.error, byValue);
+			assert.equal((await save(shared.id, crystal, owner.cookie)).status, 200);
+			assert.equal((await run(own.id, shared.id, viewer.cookie)).status, 404, 'Point data gives a visitor nothing');
+			assert.equal((await save(shared.id, { ...empty, args: [] }, owner.cookie)).status, 200);
+		});
 		const card = await component('chosen', { render: root([{ tag: 'button', ttAction: '{chosen}', children: ['Go'] }]), args: [{ name: 'chosen', type: 'string' }] }, editable);
-		for (const [name, blocks] of Object.entries(blockValueForms(own.crystal.actionKey, card.id))) await t.test(`Page, ${name}: a value that chooses an Action needs access`, async () => {
-			const stored = blockValueForms('none', card.id)[name];
+		for (const [name, blocks] of Object.entries(pageValueForms(own.crystal.actionKey, card.id))) await t.test(`Page, ${name}: a value that chooses an Action needs access`, async () => {
+			const stored = pageValueForms('none', card.id)[name];
 			assert.equal((await save(page.id, { blocks: stored }, owner.cookie)).status, 200);
 			assert.equal((await save(page.id, { blocks }, writer.cookie)).status, 403);
 			const edit = await save(page.id, { blocks: [...stored, { id: 'note', type: 'text', text: 'Changed' }] }, writer.cookie);
@@ -134,6 +154,11 @@ test('find every reference in shared Components and pages', { skip: !base }, asy
 			for (const [name, { node, args = {} }] of Object.entries(componentForms(own.id))) {
 				assert.equal((await save(shared.id, { render: root([node]), savedArgs: args }, owner.cookie)).status, 200);
 				assert.equal((await run(own.id, shared.id, viewer.cookie)).status, 404, name);
+			}
+			// A marker's own button is a child like any other, before and after.
+			for (const [name, { node, args = {} }] of Object.entries(sharedMarkerForms(own.id))) {
+				assert.equal((await save(shared.id, { render: root([node]), savedArgs: args }, owner.cookie)).status, 200);
+				assert.equal((await run(own.id, shared.id, viewer.cookie)).data.result, 'own', name);
 			}
 			assert.equal((await save(shared.id, { render: root([{ tag: 'button', ttAction: own.id, children: ['Go'] }]), savedArgs: {} }, owner.cookie)).status, 200);
 			assert.equal((await run(own.id, shared.id, viewer.cookie)).data.result, 'own');
@@ -159,7 +184,7 @@ test('find every reference in shared Components and pages', { skip: !base }, asy
 			assert.equal((await save(shared.id, empty, owner.cookie)).status, 200);
 		});
 
-		for (const [name, { node, args = {} }] of Object.entries(componentForms(own.id))) await t.test(`Copy, ${name}: the copy uses the copied Action`, async () => {
+		for (const [name, { node, args = {} }] of Object.entries(everyForm(own.id))) await t.test(`Copy, ${name}: the copy uses the copied Action`, async () => {
 			const source = await component(`copy-${created.length}`, { render: root([node]), savedArgs: args }, ['tt:user']);
 			const copy = await request('/api/v1/things/fork', 'POST', { id: source.id }, owner.cookie);
 			assert.equal(copy.status, 200, copy.data.error);
@@ -170,7 +195,7 @@ test('find every reference in shared Components and pages', { skip: !base }, asy
 			assert.ok(drawn.includes(copiedAction), drawn);
 			assert.ok(!drawn.includes(own.id), drawn);
 		});
-		for (const [name, blocks] of Object.entries(blockForms(own.id))) await t.test(`Copy, ${name}: the copy uses the copied Action`, async () => {
+		for (const [name, blocks] of Object.entries(pageForms(own.id))) await t.test(`Copy, ${name}: the copy uses the copied Action`, async () => {
 			const source = await create(['webpage'], { name: 'Copied positions', blocks });
 			const copy = await request('/api/v1/things/fork', 'POST', { id: source.id }, owner.cookie);
 			assert.equal(copy.status, 200, copy.data.error);

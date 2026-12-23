@@ -277,6 +277,60 @@ and dialogs retain viewport positioning. Empty marker-anchor space leaves neighb
 surface available for pointer input. Use native or authored action targets for
 marker interactions.
 
+The children of a `tt-mapbox` are its marker, drawn once for each point. This
+works in both places a map can be written:
+
+- **On a page**, child blocks of a `tt-mapbox` element block. A child may be a
+  saved Component block.
+- **Inside a Component's `render` tree**, `children` of the `tt-mapbox` node.
+  They are ordinary elements: `ttIf`, `ttExpr`, `ttEach`, `ttAction` and named
+  fields work as they do elsewhere in the Component. A Component cannot place
+  another saved Component yet, in a marker or anywhere else in its tree.
+
+```json
+{ "tag": "tt-mapbox", "props": { "pointsSource": { "action": "list-stops" } }, "children": [
+  { "tag": "strong", "children": ["{point.label}"] },
+  { "tag": "button", "ttAction": "visit-stop", "ttActionInputs": { "stop": "{point.id}" }, "children": ["Visit"] }
+] }
+```
+
+A marker reads `point`, `item`, `markerGroup` and `map`, plus everything the
+Component or page around it can read. Those four names always mean the marker's
+own point: an outer row's `item` or an argument called `point` is not visible
+there, also when the map sits in a menu trigger, in a dialog part or in an older
+child template with a slot. A child template used inside a marker sees only its
+`props`, as everywhere, so pass it `{point.id}`. A map without children keeps the
+default pins.
+
+Each marker is its own form. A button in a marker sends its static inputs, then
+the named fields around the map, then its own marker's fields, each beating the
+one before; fields in other markers are never sent, and in a keyed list row the
+static inputs also beat every field outside that row. A row inside a marker beats
+the marker, and a marker inside a row beats the row. Enter in a marker's field
+presses that marker's button, and a required field in another marker does not
+stop it. A button outside every marker reads the whole form, markers included.
+
+- On a page, the fields around the map count only when a `fieldset` holds them
+  and the map. Without one, the marker alone is the form.
+- Radio buttons with the same `name` in one form are one group for the browser,
+  so choosing one in a marker clears the choice in another. Keyed list rows have
+  the same limit. Put the point in the name, or give each marker its own form
+  with another control, such as a `select`.
+
+Marker children give no new access. Reference discovery reads the saved children
+in a Component and in page blocks, and a name that comes from point data, or from
+an argument called `point`, `item`, `markerGroup` or `map`, grants nothing. Write
+Actions and files literally. In a shared Component or page, a marker reference is
+checked on save and rebound in a copy like any other: the marker rows of
+`referencePositions.fixture.ts` list the positions. Only the owner adds a marker
+control whose Action comes from the point, or changes the point data it reads. In Edit the map shows the marker
+once, without a point, and each element is selected and edited in place.
+
+The markers of one map share one time allowance and one tier budget. If the
+template takes too long, the markers that do not fit wait for one **Keep drawing**
+button below the map. Known limit: every zoom step works out all markers again
+and starts a new allowance, so keep marker templates light.
+
 Optional `markerGroupPath` reads an explicit key from `{point,item}`. Equal
 nonempty string/finite-number keys associate visuals; missing keys and unrelated
 colocated points remain independent. `markerGroup` supplies `key`, `count`,

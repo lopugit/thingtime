@@ -13,6 +13,22 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **Your own map markers work inside a Component.** The children of
+  a `tt-mapbox` written in a Component's `render` tree now draw once per point,
+  with `point`, `item`, `markerGroup` and `map`, as page blocks already did.
+  Before, they were dropped and default pins showed. A marker is its own form,
+  in a Component and on a page: its button never sends or waits for a field in
+  another marker. A slow marker template shows one **Keep drawing** below the
+  map. Reference discovery takes nothing from point data, and only the owner of
+  a shared Component or page adds a marker control whose Action comes from the
+  point, or changes that data. Template schema 1.16.0, `api.things` 1.84.2,
+  `api.things-update` 1.44.2. **Claude (AI)**
+- 2026-12-24: **Enter in a list row runs that row's button.** In a keyed
+  `ttEach` row, Enter pressed the first Action button of the whole Component or
+  fieldset, so typing in one row could run another row's Action. It now looks in
+  the field's own row or map marker first, then in the rest of the form, and
+  skips the buttons of other rows. A `$ui` `query` step with `form: true` also
+  reads its own row's field when rows share a name. **Claude (AI)**
 - 2026-12-24: **A Component can scroll inside a fixed-height column again.** The
   hidden wrapper around every Component and page no longer draws a box, so an
   author's flex or grid container reaches the Component and a long list in it
