@@ -1327,7 +1327,8 @@ Saved private page activation uses `schemas/webpageActivation.ts`,
 `components/Builder/WebpageActivation.tsx` and the existing Actions run
 route. The route verifies the exact private owner/page/revision/action/date
 and uses the literal saved inputs; the viewer protects manual page query
-selection and keeps preview/edit/shared execution inert. See
+selection and keeps preview/edit/shared execution inert. `$app.dataFolderId`
+comes from the same `ownAppContext` as a run pressed on the page. See
 [Builder Actions](../builder-browser-actions.md#run-an-action-when-a-private-page-opens).
 
 ## Anthropic Console API-key mode

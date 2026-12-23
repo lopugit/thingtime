@@ -92,6 +92,16 @@ export function usesPageCollections(value: unknown): boolean {
 		(op === 'things.get' && ownedFolderId !== undefined));
 }
 
+/** folderId on a things.search step. Older servers drop it without a word, and
+ * the saved search would then cover more than its author wrote. */
+export const FOLDER_SEARCH_REQUIREMENTS = {
+	'api.things': '1.85.0',
+	'api.things-update': '1.45.0'
+} as const;
+
+export const usesFolderSearch = (crystal: unknown): boolean =>
+	hasAuthoredNode((crystal as Record<string, unknown> | null | undefined)?.steps, ({ op, folderId }) => op === 'things.search' && !!folderId);
+
 /** Keyed/windowed ttEach, before/after pagers, virtualize, $ui scroll/focus/
  * batch, per-item state, query merge and component-block reveal props
  * (docs/builder-lists-and-scrolling.md). */
