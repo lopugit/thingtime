@@ -16858,6 +16858,33 @@ separate from deterministic discovery/lease tests.
       sticks at 64 px in both.
 - [ ] Builder passwords page, not yet checked: the real desktop app (keeps the
       native page), an authenticator setup sent by a native app, and passkeys.
+- [x] 2026-12-23: Builder docs home (`/docs`). Production build, local isolated
+      stack, fixed clock, signed out and signed in. 1280, 1680 (three columns)
+      and 360 px, Thingtime and Midnight, plus the pointer on a card button and
+      on a Reference map row at 1280 px. Builder page against the native
+      layout: 0 to 5 px differ on all 20 comparisons, with the moving navbar
+      hidden. Native layout, main's page against this branch: 0 px on all 10.
+      Check 1680 px: the native "On this page" sits 96px lower than its place
+      in the code suggests (`position: sticky` in a box that never scrolls).
+- [x] 2026-12-23: Builder docs home, behaviour, signed out and signed in: the
+      six card buttons and seven rows open their page without a reload, and
+      Back returns to `/docs`. Each "On this page" link puts its card at the
+      top of the window; Back, Forward and a second click on the same link
+      work. A fresh load of `/docs#design-system` shows that card at the top,
+      and it stays there when the Builder module arrives late. Tab visits all
+      18 links in page order, and Enter opens one. Command-click opens a new
+      tab. The docs search still shows results. No sideways scroll, and no
+      console message that the native page does not have.
+- [x] 2026-12-23: Builder docs home, module held back: the native layout shows.
+      With a stand-in for the desktop app's bridge the native layout stays and
+      the module is never requested.
+- [x] 2026-12-23: Builder docs home, editing. Settings → Appearance →
+      **Customise docs home in Builder**, then **Elements**. Click a card's
+      heading, click again and type, then the same on one Reference map row.
+      **Save**: `/docs` shows both after a reload, the other rows are unchanged
+      and the card's button still works. **Reset to default** restores the page.
+- [ ] Builder docs home, not yet checked: the real desktop app (keeps the
+      native page), Safari and Firefox, a real phone, and a screen reader.
 - [x] 2026-12-18: Dark buttons on rebuilt Builder pages hover like native.
       Chakra's neutral solid Button merges its own hover (`bg: ttInk.600`,
       the theme's text colour) with the theme's dimming, so a native dark

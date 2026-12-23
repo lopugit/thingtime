@@ -1,3 +1,4 @@
+import React from 'react';
 import {
   Badge,
   Box,
@@ -15,24 +16,60 @@ import {
 import { ArrowRight, Boxes, Component, Gem, ServerCog, Shapes, Sparkles } from 'lucide-react';
 import { Link as RouterLink } from 'react-router';
 
+import { isBuilderNavVariant, readNavVariantCache } from '~/components/Nav/navVariant';
+import { useNavVariant } from '~/components/Nav/useNavVariant';
+import { useElectronDesktop } from '~/components/Shell/ShellProvider';
+import type { ShellDocsScope } from '~/components/Shell/shellScope';
 import { apiEndpointDocs } from '~/docs/apiDocs';
 import { thingtimeSchemas } from '~/schemas/registry';
+import { isElectronDesktop } from '~/utils/electronBridge';
 
 import { designEntries } from './designEntries';
 import { designSystemEntries } from './design-system/entries';
 import { conceptEntries } from './concepts/entries';
 
+// The page draws from its Builder page in Builder Thingtime (never in the
+// desktop app). The Builder runtime loads only then, and starts loading as soon
+// as this chunk does.
+const loadShellPageHost = () => import('~/components/Shell/ShellPageHost');
+if (typeof window !== 'undefined' && isBuilderNavVariant(readNavVariantCache()) && !isElectronDesktop()) void loadShellPageHost();
+const ShellPageHost = React.lazy(loadShellPageHost);
+
+// The Reference map's live counts, which both layouts show.
+const counts: ShellDocsScope = {
+  endpoints: apiEndpointDocs.length,
+  schemas: thingtimeSchemas.length,
+  mockups: designEntries.length,
+  designSystem: designSystemEntries.length,
+  concepts: conceptEntries.length
+};
+
 const referenceLinks = [
   { label: 'Limitless MCP Lab', to: '/docs/mcp', detail: 'Live contract, five workflows, embedded review UI' },
-  { label: 'API reference', to: '/docs/api', detail: `${apiEndpointDocs.length} endpoints with JSON -docs routes` },
+  { label: 'API reference', to: '/docs/api', detail: `${counts.endpoints} endpoints with JSON -docs routes` },
   { label: 'Login with Thingtime', to: '/docs/embed', detail: 'Embed SDK, permission scopes, SSO userinfo' },
-  { label: 'Thingtime Schemas', to: '/docs/schemas', detail: `${thingtimeSchemas.length} schemas across root, crystal, and collection kinds` },
-  { label: 'Design mockups', to: '/docs/design', detail: `${designEntries.length} standalone bundles` },
-  { label: 'Design system', to: '/docs/design-system', detail: `${designSystemEntries.length} component ${designSystemEntries.length === 1 ? 'entry' : 'entries'}` },
-  { label: 'Data viewer concepts', to: '/docs/concepts', detail: `${conceptEntries.length} live concepts + kind renderers` }
+  { label: 'Thingtime Schemas', to: '/docs/schemas', detail: `${counts.schemas} schemas across root, crystal, and collection kinds` },
+  { label: 'Design mockups', to: '/docs/design', detail: `${counts.mockups} standalone bundles` },
+  { label: 'Design system', to: '/docs/design-system', detail: `${counts.designSystem} component ${counts.designSystem === 1 ? 'entry' : 'entries'}` },
+  { label: 'Data viewer concepts', to: '/docs/concepts', detail: `${counts.concepts} live concepts + kind renderers` }
 ];
 
 export default function DocsIndex() {
+  const { mode: interfaceMode } = useNavVariant();
+  const electron = useElectronDesktop();
+
+  // Until the Builder page's module arrives the native layout shows, so the page is never empty.
+  return interfaceMode !== 'builder' || electron ? (
+    <NativeDocsIndex />
+  ) : (
+    <React.Suspense fallback={<NativeDocsIndex />}>
+      <ShellPageHost page="docs" scope={{ docs: counts }} handlers={{}} parts={{}} />
+    </React.Suspense>
+  );
+}
+
+// Its copy, links and card ids match schemas/thingtimeApp/docsPageComponent.ts.
+function NativeDocsIndex() {
   return (
     <Grid templateColumns={{ base: '1fr', '2xl': 'minmax(0, 1fr) 260px' }} columnGap={8} rowGap={8}>
       <Stack spacing={8} minW={0}>
