@@ -219,6 +219,7 @@
     "test:groups:nested:integration": "node --import tsx scripts/nested-groups.integration.mts",
     "test:run-grants:integration": "node --import tsx scripts/run-grants.integration.mts",
     "test:app-data-folder:integration": "node --import tsx scripts/app-data-folder.integration.mts",
+    "test:copy-app:integration": "node --import tsx scripts/copy-app.integration.mts",
     "test:timeline:action-outcomes": "node --import tsx scripts/timeline-action-outcomes.integration.mts",
     "test:timeline:related": "node --import tsx scripts/timeline-related.integration.mts",
     "build:draft": "vite build --config vite.draft.config.ts",
