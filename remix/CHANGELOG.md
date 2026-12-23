@@ -477,6 +477,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-23: **A page nested too deep says so instead of failing.** MongoDB
+  stores at most 180 nested levels per document. Saving a page, Component or
+  app-data value past that now answers 400 with the bound, not 500, and leaves
+  the saved version unchanged. APIs: `api.things` 1.82.1, `api.things-update`
+  1.42.1, `api.app-data` 1.0.1. **Claude (AI)**
 - 2026-12-18: **Component arguments take any Thing value.** A Component's
   `crystal.args` no longer needs a type from a fixed list: `type` is an
   optional input hint, and an argument's default, the Component's saved value
