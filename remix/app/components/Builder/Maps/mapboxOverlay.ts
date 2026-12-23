@@ -1,10 +1,14 @@
 import { applyMapboxMarkerScale } from './mapboxScale';
 import { characterMediaUrl } from '../../Characters/characterMedia';
-import type { LngLat, MapboxPoint } from './mapboxData';
+import { mapboxColor, type LngLat, type MapboxPoint, type MapboxRoute, type MapboxRouteSegment } from './mapboxData';
 
 export type MapboxOverlayData = {
 	points: MapboxPoint[];
-	route: { type: 'Feature'; properties: Record<string, never>; geometry: { type: 'LineString'; coordinates: LngLat[] } } | null;
+	route: MapboxRoute | null;
+	// Drawn instead of route when there is at least one.
+	routeSegments?: MapboxRouteSegment[];
+	routeColor?: unknown;
+	readVariable?: (name: string) => string;
 	center: LngLat;
 	zoom: number;
 	fitBounds: boolean;
@@ -95,6 +99,62 @@ function renderMarker(node: HTMLElement, point: MapboxPoint, characterId?: strin
 	}
 }
 
+type DrawnLine = { data: string; paint: Record<string, unknown> };
+const drawnLines = new WeakMap<object, Map<string, DrawnLine>>();
+const linePaint = ['line-color', 'line-width', 'line-opacity', 'line-dasharray'];
+/** One source and layer per line, reused by ID; only what changed reaches the SDK. */
+function updateRouteLines(map: any, data: MapboxOverlayData) {
+	const fallback = mapboxColor(data.routeColor, data.readVariable) ?? (data.lineColor || '#2d677a');
+	const segments: Array<Omit<MapboxRouteSegment, 'key'> & { id: string }> = data.routeSegments?.length
+		? data.routeSegments.map(({ key, ...segment }) => ({ ...segment, id: `tt-route:${key}` }))
+		: data.route ? [{ id: 'tt-route', route: data.route }] : [];
+	const previous = drawnLines.get(map) ?? new Map<string, DrawnLine>();
+	const next = new Map<string, DrawnLine>();
+	const wanted = new Set(segments.map(({ id }) => id));
+	for (const id of previous.keys()) if (!wanted.has(id)) {
+		map.removeLayer(id);
+		map.removeSource(id);
+	}
+	for (const segment of segments) {
+		const { id } = segment, prior = previous.get(id), geometry = JSON.stringify(segment.route);
+		const paint: Record<string, unknown> = {
+			'line-color': mapboxColor(segment.color, data.readVariable) ?? fallback, 'line-width': segment.width ?? 5,
+			...(segment.opacity === undefined ? {} : { 'line-opacity': segment.opacity }),
+			...(segment.dashed ? { 'line-dasharray': [2, 3] } : {})
+		};
+		if (!prior) {
+			map.addSource(id, { type: 'geojson', data: segment.route });
+			map.addLayer({ id, type: 'line', source: id, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint });
+		} else {
+			if (prior.data !== geometry) map.getSource(id).setData(segment.route);
+			// An undefined value restores the SDK default.
+			for (const name of linePaint) if (String(prior.paint[name]) !== String(paint[name])) map.setPaintProperty(id, name, paint[name]);
+		}
+		next.set(id, { data: geometry, paint });
+	}
+	// New layers land on top, so only a changed relative order needs moves.
+	const stacked = [...[...previous.keys()].filter((id) => wanted.has(id)), ...[...next.keys()].filter((id) => !previous.has(id))];
+	if ([...next.keys()].some((id, index) => id !== stacked[index])) for (const id of next.keys()) map.moveLayer(id);
+	drawnLines.set(map, next);
+}
+
+const markerLevel = (point: MapboxPoint) => point.selected ? 2 : point.group === 'route' ? 1 : 0;
+/** Ranks replace raw orders: CSS needs whole numbers, and a negative one would
+ * hide a marker behind the map canvas. Equal orders keep their usual stacking. */
+function markerRanks(data: MapboxOverlayData): Map<string, number> | null {
+	if (!data.points.some((point) => point.order !== undefined)) return null;
+	const entries = data.points.map((point) => {
+		const key = mapboxPointKey(point);
+		return { key, order: point.order ?? 0, level: data.markerElements?.has(key) ? 0 : markerLevel(point) };
+	}).sort((a, b) => a.order - b.order || a.level - b.level);
+	let rank = 0;
+	return new Map(entries.map((entry, index) => {
+		const before = entries[index - 1];
+		if (before && (before.order !== entry.order || before.level !== entry.level)) rank++;
+		return [entry.key, rank];
+	}));
+}
+
 /** Change a loaded map's overlays in place. Its SDK instance and token stay intact. */
 export function updateMapboxOverlay(map: any, gl: any, oldPins: any[], data: MapboxOverlayData): any[] {
 	const document = data.document ?? globalThis.document;
@@ -109,24 +169,18 @@ export function updateMapboxOverlay(map: any, gl: any, oldPins: any[], data: Map
 		else if (element && defaultButtons.has(element) && defaultKeys.has(element.getAttribute('data-tt-map-point'))) retainedDefaults.set(element.getAttribute('data-tt-map-point'), pin);
 		else pin.remove();
 	}
-	if (data.route) {
-		const source = map.getSource('tt-route');
-		if (source) source.setData(data.route);
-		else {
-			map.addSource('tt-route', { type: 'geojson', data: data.route });
-			map.addLayer({ id: 'tt-route', type: 'line', source: 'tt-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': data.lineColor || '#2d677a', 'line-width': 5 } });
-		}
-		if (data.lineColor) map.setPaintProperty?.('tt-route', 'line-color', data.lineColor);
-	} else if (map.getSource('tt-route')) {
-		map.removeLayer('tt-route');
-		map.removeSource('tt-route');
-	}
+	updateRouteLines(map, data);
+	const ranks = markerRanks(data);
+	// Keeps high ranks under the map controls and inside the map's own box.
+	const canvas = map.getCanvasContainer?.();
+	if (canvas) canvas.style.isolation = ranks ? 'isolate' : '';
 	const bounds = new gl.LngLatBounds();
 	const pins = data.points.map((point) => {
 		const key = mapboxPointKey(point);
 		const custom = data.markerElements?.get(key);
 		if (custom) {
 			custom.setAttribute('data-tt-map-point', key);
+			custom.style.zIndex = ranks ? String(ranks.get(key)) : '';
 			mapboxMarkerVisual(custom);
 			scaleMapboxMarker(custom, data.markerScale ?? 1);
 			const pin = retained.get(custom) ?? new gl.Marker({ element: custom }).setLngLat(point.coordinates).addTo(map);
@@ -157,7 +211,7 @@ export function updateMapboxOverlay(map: any, gl: any, oldPins: any[], data: Map
 		node.append(face);
 		if (face.getAttribute('aria-label')) node.setAttribute('aria-label', face.getAttribute('aria-label')!);
 		node.style.cssText = 'display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;border:0;background:transparent;color:inherit;cursor:pointer';
-		anchor.style.zIndex = point.selected ? '2' : point.group === 'route' ? '1' : '';
+		anchor.style.zIndex = ranks ? String(ranks.get(key)) : String(markerLevel(point) || '');
 		node.onclick = () => data.onSelect?.(point);
 		const ariaLabel = node.getAttribute?.('aria-label');
 		const pin = prior ?? new gl.Marker({ element: anchor }).setLngLat(point.coordinates).addTo(map);
@@ -175,7 +229,8 @@ export function updateMapboxOverlay(map: any, gl: any, oldPins: any[], data: Map
 	});
 	const fittedPoints = (data.fitPoints ?? data.points).filter(point => point.fitBounds !== false);
 	for (const point of fittedPoints) bounds.extend(point.coordinates);
-	for (const coordinate of data.route?.geometry.coordinates || []) bounds.extend(coordinate);
-	if (data.fitBounds && !bounds.isEmpty()) map.fitBounds(bounds, { padding: 42, maxZoom: fittedPoints.length + (data.route?.geometry.coordinates.length || 0) === 1 ? 15 : 17, duration: 0 });
+	const lineCoordinates = [data.route, ...(data.routeSegments ?? []).map(({ route }) => route)].flatMap((route) => route?.geometry.coordinates ?? []);
+	for (const coordinate of lineCoordinates) bounds.extend(coordinate);
+	if (data.fitBounds && !bounds.isEmpty()) map.fitBounds(bounds, { padding: 42, maxZoom: fittedPoints.length + lineCoordinates.length === 1 ? 15 : 17, duration: 0 });
 	return pins;
 }

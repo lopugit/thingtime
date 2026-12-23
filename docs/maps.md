@@ -249,3 +249,33 @@ minimum-target CSS variable for the same separation. Transient optimized stop
 IDs reorder resolved members within the complete itinerary's existing slots;
 unresolved rows retain a slot, and explicit source markerLabel values remain
 authoritative. Optimization does not persist rank or coordinates implicitly.
+
+## Route lines and marker order
+
+`routeColor` sets the colour of the route line: hex, `rgb()`, `hsl()` or a
+`var(--name)` read from the map element when the line is drawn. Any other value
+keeps the default colour. A theme change alone does not redraw the line; the
+next data update reads the variable again.
+
+`routeSegments` draws several lines in list order:
+
+```json
+[{ "id": "mon", "points": [[144.96, -37.81], [144.99, -37.83]], "color": "#c4513c" },
+ { "id": "tue", "geometry": { "type": "LineString", "coordinates": [[144.99, -37.83], [145.01, -37.8]] }, "width": 4, "opacity": 0.7, "dashed": true }]
+```
+
+`color` falls back to `routeColor`, then the default. Segments that cannot be
+drawn are skipped; if at least one can be drawn, segments replace the single
+line. Camera fitting uses the usual points and route plus every segment. Each
+segment has its own map source and layer, keyed by `id` (or list position), so
+updates touch only what changed. There is no segment limit.
+
+`markerOrderPath` names a number in the `{point,item}` scope, like
+`markerGroupPath`: `"item.zIndex"`, or `"point.selected"` to raise the selected
+marker. Higher draws on top, no order counts as 0, and equal orders keep their
+usual stacking. A shared marker takes its members' highest order. The map turns
+orders into ranks, so negative, fractional and very large numbers are safe and
+markers stay below the map controls.
+
+These props are additive presentation. An older client ignores them and draws
+the default line and stacking; no API version changes.

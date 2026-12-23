@@ -13,6 +13,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-23: **Maps can colour their route and put a marker on top.**
+  `tt-mapbox` takes `routeColor`, `routeSegments` (several lines, each with its
+  own colour, width, opacity and dashes) and `markerOrderPath` (a higher number
+  draws on top). Maps without them look the same as before. See
+  `docs/maps.md`. — Claude (AI)
 - 2026-12-23: **You can let other people run one of your Actions.** An Action
   you own has a new **Who can run this** section, on its page and in the share
   dialog. Tick people or groups, then tick exactly what their runs may read,

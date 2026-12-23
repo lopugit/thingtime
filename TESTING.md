@@ -17704,6 +17704,11 @@ separate from deterministic discovery/lease tests.
   must disappear immediately. Selection alone makes no Navigation request.
   Resize the map-first layout and open drawers on desktop and narrow mobile;
   the canvas, attribution and controls must stay within the available bounds.
+- Set `routeSegments` with two coloured lines, one dashed: both draw in list
+  order. Reorder, recolour and remove one; no old line stays. Clear the list
+  and the single line returns. An invalid `routeColor` keeps the default.
+- Overlap two composed markers and bind `markerOrderPath` to `point.selected`:
+  the selected one draws on top, and zoom controls stay above every marker.
 - On the deployed origin, open a saved map after a successful public-token
   `browser-config` response. Confirm the Mapbox JS and CSS load from same-origin
   Vite assets, the style/tiles load from approved Mapbox service hosts, the
