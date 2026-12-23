@@ -1,7 +1,7 @@
 // Orders the stops of one route. Pure and dependency-free: no I/O, no provider,
 // no stop limit. Times are seconds from midnight; indexes refer to `stops`.
 
-import type { WorkGuard } from '~/utils/workGuard';
+import { isOutOfTime, type WorkGuard } from '~/utils/workGuard';
 
 export type RouteStop = {
 	/** Row/column of this stop in the matrices. Stops at one address share it. */
@@ -12,6 +12,11 @@ export type RouteStop = {
 	windowEnd?: number;
 	/** 1 is the most important. Absent means no priority. */
 	priority?: number;
+	/** Only days from `firstDay` to `lastDay`, counted from 0. Used by planRouteDays() alone. */
+	firstDay?: number;
+	lastDay?: number;
+	/** Only these days, in order. An empty list is a stop that no day can take. */
+	onDays?: number[];
 };
 export type RouteProblem = {
 	seconds: number[][];
@@ -23,17 +28,20 @@ export type RouteProblem = {
 	fixedEnd: boolean;
 	roundtrip: boolean;
 	departAt: number;
-	priorityMode: 'prefer' | 'strict';
+	/** `tiered` only changes how planRouteDays() fills the days: inside a day the order is the cheapest one. */
+	priorityMode: 'prefer' | 'strict' | 'tiered';
+	/** Tiered: how much later than its best place a stop may end up for a less important one. */
+	tolerance?: { days: number; seconds?: number };
 };
 export type RouteVisit = { stop: number; arrive: number; start: number; depart: number; wait: number; late: number; travel: number; meters: number };
 export type RouteSchedule = { visits: RouteVisit[]; returnLeg: { travel: number; meters: number } | null; finish: number };
-export type RouteConflict = { kind: 'cycle' | 'fixed-start' | 'fixed-end' | 'priority'; stops: number[] };
+export type RouteConflict = { kind: 'cycle' | 'fixed-start' | 'fixed-end' | 'priority' | 'date'; stops: number[] };
 
-/** Bounds improvement only; placing every stop first is covered by `guard`. Well inside SERVER_HOLD_MS. */
+/** Bounds improvement only: every stop is placed first, for as long as `guard` allows. */
 export const ROUTE_ORDER_BUDGET_MS = 1_500;
 // Objective weights, all relative to one second of travel. Lateness dominates,
 // so windows are met whenever the search can find a way to meet them.
-const LATE_WEIGHT = 1_000;
+export const LATE_WEIGHT = 1_000;
 export const WAIT_WEIGHT = 0.2;
 // A priority-1 stop reached one second sooner is worth one second of travel,
 // priority 2 half of that, and so on.
@@ -43,6 +51,23 @@ export const priorityWeight = (priority: number) => 1 / priority;
 export const WORK_PER_MS = 10_000;
 const CLOCK_EVERY = 256;
 export const EPSILON = 1e-6;
+
+/** How many of these ascending numbers are below `value`: the place of the first one that is not. */
+export function firstFrom(numbers: number[], value: number): number {
+	let [low, high] = [0, numbers.length];
+	while (low < high) {
+		const middle = (low + high) >> 1;
+		if (numbers[middle] < value) low = middle + 1; else high = middle;
+	}
+	return low;
+}
+
+/** The first day from `from` on that the stop's dates allow, or Infinity. */
+export function nextAllowedDay({ firstDay = 0, lastDay = Infinity, onDays }: RouteStop, from: number): number {
+	const earliest = Math.max(from, firstDay);
+	const day = onDays ? onDays[firstFrom(onDays, earliest)] ?? Infinity : earliest;
+	return day <= lastDay ? day : Infinity;
+}
 
 /** The first reason no order can satisfy the hard constraints, or null. */
 export function findRouteConflict({ stops, rules, fixedStart, fixedEnd, priorityMode }: Pick<RouteProblem, 'stops' | 'rules' | 'fixedStart' | 'fixedEnd' | 'priorityMode'>): RouteConflict | null {
@@ -71,6 +96,17 @@ export function findRouteConflict({ stops, rules, fixedStart, fixedEnd, priority
 		if (priorityMode === 'strict' && !(fixedStart && first === 0) && !(fixedEnd && second === last)
 			&& (stops[first].priority ?? Infinity) > (stops[second].priority ?? Infinity)) return { kind: 'priority', stops: [first, second] };
 	}
+	// `ready` lists every stop after the stops that must come before it. A stop no day can take is
+	// left out of the plan later; it contradicts nothing.
+	const soonest = stops.map(stop => nextAllowedDay(stop, 0));
+	const cause = stops.map((_, index) => index);
+	for (const index of ready) {
+		if (soonest[index] === Infinity) continue;
+		for (const prior of before[index]) if (soonest[prior] < Infinity && soonest[prior] > soonest[index]) { soonest[index] = soonest[prior]; cause[index] = cause[prior]; }
+		if (cause[index] === index) continue;
+		soonest[index] = nextAllowedDay(stops[index], soonest[index]);
+		if (soonest[index] === Infinity) return { kind: 'date', stops: [cause[index], index] };
+	}
 	return null;
 }
 
@@ -96,9 +132,10 @@ export function scheduleRoute(problem: RouteProblem, order: number[]): RouteSche
 /**
  * Assumes findRouteConflict() returned null. Returns stop indexes in visiting order.
  * `inputOrder` is the order the caller already has: it wins every tie. It defaults to 0..n-1.
- * `worked` receives the units of search work spent.
+ * `worked` receives the units of search work spent. `ranOut` is called when the clock ended the search
+ * before that work was done, so an unhurried machine may find a better answer.
  */
-export function orderRoute(problem: RouteProblem, { budgetMs = ROUTE_ORDER_BUDGET_MS, now = Date.now, guard, inputOrder = problem.stops.map((_, index) => index), worked }: { budgetMs?: number; now?: () => number; guard?: WorkGuard; inputOrder?: number[]; worked?: (units: number) => void } = {}): number[] {
+export function orderRoute(problem: RouteProblem, { budgetMs = ROUTE_ORDER_BUDGET_MS, now = Date.now, guard, inputOrder = problem.stops.map((_, index) => index), worked, ranOut }: { budgetMs?: number; now?: () => number; guard?: WorkGuard; inputOrder?: number[]; worked?: (units: number) => void; ranOut?: () => void } = {}): number[] {
 	const { seconds, stops, rules, fixedStart, fixedEnd, roundtrip, departAt } = problem;
 	const n = stops.length;
 	const strict = problem.priorityMode === 'strict';
@@ -106,7 +143,7 @@ export function orderRoute(problem: RouteProblem, { budgetMs = ROUTE_ORDER_BUDGE
 	const service = stops.map(stop => (stop.serviceSeconds ?? 0) + (stop.bufferSeconds ?? 0));
 	const opens = stops.map(stop => stop.windowStart ?? 0);
 	const closes = stops.map(stop => stop.windowEnd ?? Infinity);
-	const pull = stops.map(stop => strict || stop.priority === undefined ? 0 : priorityWeight(stop.priority));
+	const pull = stops.map(stop => problem.priorityMode !== 'prefer' || stop.priority === undefined ? 0 : priorityWeight(stop.priority));
 	const tier = stops.map(stop => strict ? stop.priority ?? Infinity : 0);
 	const after: number[][] = stops.map(() => []);
 	const before: number[][] = stops.map(() => []);
@@ -307,7 +344,15 @@ export function orderRoute(problem: RouteProblem, { budgetMs = ROUTE_ORDER_BUDGE
 	let best: number[] = [];
 	let bestTotal = Infinity;
 	const keepBest = () => { if (total < bestTotal - EPSILON) { best = route.slice(); bestTotal = total; return true; } return false; };
-	for (const start of hasDeadlines ? [greedy(false), greedy(true)] : [greedy(false)]) { load(start); improve(); keepBest(); }
+	for (const urgent of hasDeadlines ? [false, true] : [false]) {
+		try { load(greedy(urgent)); } catch (error) {
+			if (!best.length || !isOutOfTime(error)) throw error;
+			exhausted = true;
+			break;
+		}
+		improve();
+		keepBest();
+	}
 
 	// Local optima: swap two random neighbouring runs of the best route and repair.
 	// The generator is seeded, so one request always explores the same way.
@@ -333,6 +378,7 @@ export function orderRoute(problem: RouteProblem, { budgetMs = ROUTE_ORDER_BUDGE
 		if (keepBest()) stale = 0;
 	}
 	worked?.(work);
+	if (exhausted) ranOut?.();
 
 	const noWorse = (cost: number, than: number) => cost <= than + Math.max(EPSILON, than * 1e-9);
 	const rank = new Int32Array(n);
@@ -357,13 +403,19 @@ export function orderRoute(problem: RouteProblem, { budgetMs = ROUTE_ORDER_BUDGE
 	};
 	load(best);
 	// Every swap removes one inversion of the input order, so this ends.
-	for (let moved = true; moved;) {
-		moved = false;
-		for (let k = low + 1; k <= high; k++) {
-			let at = k;
-			for (; at > low && canSettle(at); at--) { guard?.step(); [route[at - 1], route[at]] = [route[at], route[at - 1]]; }
-			if (at < k) { moved = true; measure(); }
+	try {
+		for (let moved = true; moved;) {
+			moved = false;
+			for (let k = low + 1; k <= high; k++) {
+				let at = k;
+				for (; at > low && canSettle(at); at--) { guard?.step(); [route[at - 1], route[at]] = [route[at], route[at - 1]]; }
+				if (at < k) { moved = true; measure(); }
+			}
 		}
+	} catch (error) {
+		// Every swap leaves a complete route behind.
+		if (!isOutOfTime(error)) throw error;
+		ranOut?.();
 	}
 	return route;
 }

@@ -29,6 +29,20 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   the field's own row or map marker first, then in the rest of the form, and
   skips the buttons of other rows. A `$ui` `query` step with `form: true` also
   reads its own row's field when rows share a name. **Claude (AI)**
+- 2026-12-24: **A route can be planned on the days you are free.** `POST
+  /api/v1/maps` `optimize` (`api.maps` 1.6.0) accepts `days.dates`, a list of free
+  days that can each have their own hours. A stop can have must-do dates
+  (`dates`, `earliestDate`, `latestDate`), and the new `priorityMode: 'tiered'`
+  fills the days level by level: a lower-priority job may be done between two
+  higher ones, but moves none of them to another day unless `priorityTolerance`
+  allows it. The reply shows the date of each stop, the free minutes of each
+  day, and how much a stop was delayed by less important ones. A stop without
+  room on its dates is returned as `unassigned` with reason `date`. A large route
+  gets a complete plan, with `budgetReached` when the search ended early. One
+  request holds the server for at most 15 seconds, also with thousands of free
+  days, and is only refused when it has no complete plan by then. Requests
+  without the new fields get the same plan as before. See `docs/maps.md`.
+  **Claude (AI)**
 - 2026-12-24: **A Component can scroll inside a fixed-height column again.** The
   hidden wrapper around every Component and page no longer draws a box, so an
   author's flex or grid container reaches the Component and a long list in it
