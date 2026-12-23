@@ -205,11 +205,13 @@ turn with the time for one combined run.
 1. Fetch `origin/main` and create a branch from it in a new worktree:
    `claude/lead-eng-train-<date><letter>`. Title the pull request "Merge
    train: ...".
-2. Merge each ready pull request's head into the branch with a merge commit
-   (`git merge --no-ff`), oldest first, parents before the pull requests
-   stacked on them. Record each pull request number and head commit in the
-   state file as it goes in. `agents/lead-dev/merge-train.sh` does this and
-   stops at the first conflict it cannot resolve.
+2. Read the full diff of each pull request, and list the files that more than
+   one of them changes. Then merge them one at a time with
+   `git merge --no-commit`, read the merged result and the list of deleted
+   files, and commit. Note each head commit in the state file as it goes in.
+   Do not use a script to merge branches. The owner asked for this on
+   23 December 2026: "I'd rather you analyzed all branches and made merges via
+   looking at changes yourself not using a script?"
 3. Resolve conflicts between the pull requests by keeping both changes. If a
    conflict needs a decision about what a feature should do, leave that pull
    request out of the batch and tell its chat.
