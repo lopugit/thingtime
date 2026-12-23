@@ -18182,10 +18182,14 @@ separate from deterministic discovery/lease tests.
 - [ ] A slow server still answers with a plan (`test:maps`): when the clock ends
   the search, every stop is still placed or `unassigned` and the reply has
   `budgetReached: true`. Only too little memory, or no first complete plan after
-  15 seconds, answers 503 `{ok:false,error}`. There is no maximum number of stops
+  285 seconds, answers 503 `{ok:false,error}`. There is no maximum number of stops
   or dates.
-- [ ] One route never holds the server for longer than those 15 seconds
-  (`test:maps`): send 1,500 stops with 20,000 `days.dates` that share their hours
+- [ ] One route never holds up other requests (`test:maps`, and `test:maps-built`
+  on the built server): while 3,000 stops with 50,000 `days.dates` that each have
+  their own hours are planned, small routes and other pages are answered at once,
+  and the large route gets a plan. A client that leaves, an error in the
+  calculation and a second person with a large route leave the server running.
+- [ ] Many dates with the same hours stay cheap (`test:maps`): send 1,500 stops with 20,000 `days.dates` that share their hours
   and expect a plan in a few seconds. Work on every stop and every date happens
   once for each different set of hours, and calls `guard.step()`.
 - [ ] Optimize about 50 half-hour stops with `days: {dayStart:'07:00',

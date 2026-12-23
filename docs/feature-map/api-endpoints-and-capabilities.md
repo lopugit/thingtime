@@ -1195,6 +1195,13 @@ stop are must-do dates; `priorityMode:'tiered'` plans level by level and
 days. `test:maps` compares every level with a plan that leaves the lower ones
 out; `MAPS_FUZZ=25` runs that on more random routes. See [Maps](../maps.md).
 
+`api.maps` 1.7.0 calculates routes in a thread, so a long plan no longer holds up
+other requests and may take up to 285 seconds. `routeCalculation.ts` is the pure
+calculation, `routeWorker.ts` the thread, and `routePlanner.ts` decides where a
+route is calculated and who has the next turn. Import `routeWorker.ts` only with
+`import()`: the bundle needs it as a file of its own. Run `test:maps-built` after
+`NITRO_PRESET=node-server npm run build:server`.
+
 `api.things` 1.49.0 also adds ordered authenticated `ids` JSON-array exact reads
 on the existing GET endpoint. Missing/denied/protected positions are null;
 canonical ACLs and projections are shared with single reads. This remains a

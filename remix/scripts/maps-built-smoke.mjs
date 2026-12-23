@@ -74,7 +74,7 @@ try {
 		}
 		assert(primary, 'Disposable MongoDB replica did not become primary');
 	} finally { await client.close(); }
-	const app = start(process.execPath, ['.output/server/index.mjs'], env);
+	const app = start(process.execPath, [process.env.THINGTIME_TEST_SERVER || '.output/server/index.mjs'], env);
 	let ready = false;
 	for (let attempt = 0; attempt < 100; attempt++) {
 		if (app.child.exitCode !== null) throw new Error(`Built Nitro exited: ${app.log()}`);
@@ -82,10 +82,10 @@ try {
 		await delay(200);
 	}
 	assert(ready, `Built Nitro did not start: ${app.log()}`);
-	const request = async (path, { method = 'GET', body, cookie, status = 200 } = {}) => {
+	const request = async (path, { method = 'GET', body, cookie, status = 200, signal = AbortSignal.timeout(30000) } = {}) => {
 		const response = await fetch(origin + path, {
 			method, headers: { Origin: origin, ...(body ? { 'Content-Type': 'application/json' } : {}), ...(cookie ? { Cookie: cookie } : {}) },
-			...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(30000)
+			...(body ? { body: JSON.stringify(body) } : {}), signal
 		});
 		const data = await response.json();
 		assert.equal(response.status, status, `${method} ${path}: ${JSON.stringify(data)}`);
@@ -93,11 +93,11 @@ try {
 	};
 	const manifest = (await request('/.well-known/thingtime-capabilities.json')).data;
 	assert.equal(manifest.origin, origin);
-	assert.equal(manifest.features['api.maps'].version, '1.6.0');
+	assert.equal(manifest.features['api.maps'].version, '1.7.0');
 	// Compatible with what this smoke uses: the same major, and at least 1.50.
 	const [major, minor] = manifest.features['api.things'].version.split('.').map(Number);
 	assert(major === 1 && minor >= 50, `api.things ${manifest.features['api.things'].version}`);
-	console.log('Built manifest: api.maps 1.6.0, api.things from 1.50.0, exact origin');
+	console.log('Built manifest: api.maps 1.7.0, api.things from 1.50.0, exact origin');
 	const anonymous = await request('/api/v1/maps', { method: 'POST', body: { operation: 'browser-config', vaultId: 'synthetic-vault' }, status: 401 });
 	assert.equal(anonymous.response.headers.get('cache-control'), 'private, no-store');
 	console.log('Anonymous maps request: 401, private/no-store');
@@ -167,6 +167,43 @@ try {
 	const invalidParent = await request('/api/v1/things?thingtime=data&parentId=%24ne', { cookie, status: 400 });
 	assert.equal(invalidParent.data.ok, false);
 	console.log('Parent groups: exact intersection, two-page cursor, schema-free data, owner isolation, operator-shaped ID refusal');
+	// Every date has hours of its own, which is the slowest kind of plan.
+	const clock = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+	const route = (count, dates) => ({
+		operation: 'optimize', costSource: 'straight', priorityMode: 'tiered',
+		stops: Array.from({ length: count }, (_, index) => ({ id: `s${index}`, coordinates: [144 + (index * 37 % 101) / 100, -37 + (index * 53 % 97) / 100], serviceMinutes: 20, ...(index ? { priority: 1 + index % 3 } : {}) })),
+		days: { dayStart: '08:00', dayEnd: '17:00', dates: Array.from({ length: dates }, (_, day) => ({ date: new Date(Date.UTC(2027, 0, 1 + day)).toISOString().slice(0, 10), dayStart: clock(360 + day % 240), dayEnd: clock(900 + Math.floor(day / 240) % 300) })) }
+	});
+	const optimize = (body, asCookie = cookie, signal = AbortSignal.timeout(120000)) => request('/api/v1/maps', { method: 'POST', cookie: asCookie, body, signal });
+	const planned = ({ data }) => data.orderedStopIds.length + (data.unassigned?.length ?? 0);
+	const began = performance.now();
+	let largeDone = false;
+	// About half a minute of calculation. This got 503 when the server planned it itself.
+	const large = optimize(route(3000, 50000), cookie, AbortSignal.timeout(290000)).then((reply) => { largeDone = true; return reply; });
+	large.catch(() => {});
+	let [answered, slowest] = [0, 0];
+	while (!largeDone) {
+		const asked = performance.now();
+		// A thread plans the first of these, and the server itself the second.
+		if (answered < 6) assert.equal(planned(await optimize(route(answered % 2 ? 8 : 40, 10), answered % 4 < 2 ? secondCookie : cookie)), answered % 2 ? 8 : 40);
+		else await request('/.well-known/thingtime-capabilities.json');
+		slowest = Math.max(slowest, performance.now() - asked);
+		if (!largeDone) answered++;
+		await delay(100);
+	}
+	assert.equal(planned(await large), 3000);
+	const took = performance.now() - began;
+	assert(answered >= 6, `Only ${answered} requests were answered during ${Math.round(took)} ms of planning`);
+	assert(slowest < took / 2, `A request waited ${Math.round(slowest)} ms during ${Math.round(took)} ms of planning`);
+	console.log(`Large route: planned in ${Math.round(took)} ms while ${answered} other requests were answered, the slowest in ${Math.round(slowest)} ms`);
+	const leaves = new AbortController();
+	const left = optimize(route(1500, 12000), cookie, leaves.signal);
+	setTimeout(() => leaves.abort(), 300);
+	await assert.rejects(left, { name: 'AbortError' });
+	const pair = await Promise.all([optimize(route(600, 2000)), optimize(route(600, 2000), secondCookie)]);
+	assert.deepEqual(pair.map(planned), [600, 600]);
+	assert.equal(app.child.exitCode, null);
+	console.log('Large routes: a client that left, then two people at once, on one running server');
 	const makeApp = async (name, asCookie = cookie) => {
 		const result = await request('/api/v1/things', { method: 'POST', cookie: asCookie, body: { thingtime: ['folder'], folderId: null, acl: ['tt:user'], crystal: { name, description: `${name} workspace`, builderApp: true, metadata: { owner: name } } } });
 		return result.data.thing.id;

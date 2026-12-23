@@ -13,6 +13,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **Planning a large route no longer holds up the server.** `POST
+  /api/v1/maps` `optimize` (`api.maps` 1.7.0) calculates in a thread of its own,
+  so other requests are answered meanwhile. A calculation may take up to 285
+  seconds instead of 15, so 3,000 stops with 50,000 free days get a plan instead
+  of 503. People with large routes take turns, and an error in a calculation
+  fails that request only. Plans are the same as before. See `docs/maps.md`.
+  **Claude (AI)**
 - 2026-12-24: **Your own map markers work inside a Component.** The children of
   a `tt-mapbox` written in a Component's `render` tree now draw once per point,
   with `point`, `item`, `markerGroup` and `map`, as page blocks already did.
