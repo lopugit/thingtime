@@ -320,7 +320,7 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
   assert.equal(manifest.features['api.notifications-record']?.version, '1.0.0');
   assert.equal(manifest.features['api.things-update']?.version, '1.40.0');
 
-  assert.equal(manifest.features['api.devices-pairing']?.version, '1.1.0');
+  assert.equal(manifest.features['api.devices-pairing']?.version, '1.2.0');
   assert.ok(manifest.operations.some((operation) => operation.path === THINGTIME_CAPABILITY_MANIFEST_PATH));
   const operationPaths = new Set(manifest.operations.map((operation) => operation.path));
   for (const route of apiV1RouteKeys) assert.equal(operationPaths.has(`/api/${route}`), true, route);
@@ -586,9 +586,9 @@ test('Characters negotiate management and acting identities on both manifests', 
 test('full Mac capability lists negotiate additive device contracts', () => {
   const manifest = thingtimeCapabilityManifest('https://preview.example.test');
   for (const [feature, current, minimum] of [
-    ['api.devices', '1.16.0', '1.10.0'],
+    ['api.devices', '1.17.0', '1.10.0'],
     ['api.devices-node-state', '1.15.2', '1.15.0'],
-    ['api.devices-pairing-claim', '1.2.0', '1.0.0']
+    ['api.devices-pairing-claim', '1.3.0', '1.0.0']
   ]) {
     assert.equal(manifest.features[feature]?.version, current);
     assert.equal(capabilitySatisfies(current, minimum), true);
@@ -601,7 +601,7 @@ test('full Mac capability lists negotiate additive device contracts', () => {
 test('host resource telemetry negotiates both additive device contracts', () => {
   const manifest = thingtimeCapabilityManifest('https://devices.test');
   for (const feature of ['api.devices', 'api.devices-node-state']) {
-    const current = feature === 'api.devices' ? '1.16.0' : '1.15.2';
+    const current = feature === 'api.devices' ? '1.17.0' : '1.15.2';
     assert.equal(manifest.features[feature]?.version, current);
     assert.equal(createApiCapabilitiesManifest().features[feature], current);
     for (const version of ['1.14.0', '1.14.1', '1.15.0']) assert(capabilitySatisfies(version, '1.14.0'));

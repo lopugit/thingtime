@@ -95,9 +95,11 @@ final class ThingtimeAPIClientTests: XCTestCase {
     }
 
     private func waitForIdentityQueue(_ admission: FileSyncIdentityAdmission, count: Int = 1) async throws {
-        for _ in 0..<10_000 {
+        // Wall-clock, not a yield count: a loaded Mac burns yields before URLSession answers.
+        let deadline = ContinuousClock.now + .seconds(60)
+        while ContinuousClock.now < deadline {
             if await admission.queuedForTesting == count { return }
-            await Task.yield()
+            try await Task.sleep(for: .milliseconds(2))
         }
         XCTFail("Identity did not reach admission"); throw CancellationError()
     }

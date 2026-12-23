@@ -27,6 +27,11 @@ final class WireCodecTests: XCTestCase {
         for method in ["pairing.claim", "pairing.resume", "pairing.unpair"] {
             XCTAssertEqual(ThingtimeNodeXPCRequestPolicy.access(for: method), .pairingMutation)
         }
+        for method in ["node.check-in", "pairing.forget"] {
+            XCTAssertEqual(ThingtimeNodeXPCRequestPolicy.access(for: method), .connectionMaintenance)
+            XCTAssertEqual(ThingtimeNodeXPCRequestPolicy.confirmationTimeoutSeconds(for: method), 0)
+            XCTAssertEqual(ThingtimeNodeXPCRequestPolicy.bridgeResponseTimeoutSeconds(for: method), 60)
+        }
         XCTAssertEqual(ThingtimeNodeXPCRequestPolicy.access(for: "permissions.request"), .permissionMutation)
         for method in [
             "telemetry.snapshot",

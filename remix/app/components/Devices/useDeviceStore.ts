@@ -393,7 +393,7 @@ export const publicDeviceToSummary = (device: PublicDevice): DeviceSummary => {
 		// the launch-agent lifecycle. "degraded" keeps queueable server commands
 		// honest while the transport is offline.
 		serviceStatus: device.online ? 'running' : 'degraded',
-		pairingStatus: 'paired',
+		pairingStatus: device.connected === false ? 'revoked' : 'paired',
 		transportStatus: device.online ? 'online' : 'offline',
 		revision,
 		lastSeenAt: device.lastSeenAt,

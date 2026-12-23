@@ -40,6 +40,7 @@ public enum ThingtimeNodeXPC {
 
 public enum ThingtimeNodeXPCRequestAccess: Equatable, Sendable {
     case onboardingRead
+    case connectionMaintenance
     case pairingMutation
     case permissionMutation
     case folderSync
@@ -62,6 +63,9 @@ public enum ThingtimeNodeXPCRequestPolicy {
         "pairing.status",
         "pairing.begin"
     ]
+    /// Status reports, and removal of a credential the account already
+    /// refuses. Neither can grant or end access, so neither asks for presence.
+    private static let connectionMaintenance: Set<String> = ["node.check-in", "pairing.forget"]
     private static let pairingMutations: Set<String> = [
         "pairing.claim",
         "pairing.resume",
@@ -74,6 +78,7 @@ public enum ThingtimeNodeXPCRequestPolicy {
         if method == "local-ai-proxy.manage" { return .localAIProxy }
         if method == "device-things.save" { return .deviceThings }
         if onboardingReads.contains(method) { return .onboardingRead }
+        if connectionMaintenance.contains(method) { return .connectionMaintenance }
         if pairingMutations.contains(method) { return .pairingMutation }
         if permissionMutations.contains(method) { return .permissionMutation }
         return .forbidden
@@ -92,7 +97,7 @@ public enum ThingtimeNodeXPCRequestPolicy {
 
 	public static func bridgeResponseTimeoutSeconds(for method: String) -> TimeInterval {
 		if method == "folder-sync.request" { return 5 * 60 }
-		if method == "device-things.save" { return 60 }
+		if method == "device-things.save" || access(for: method) == .connectionMaintenance { return 60 }
 		let confirmation = confirmationTimeoutSeconds(for: method)
 		if confirmation > 0 { return confirmation + bridgeResponseGraceSeconds }
 		return access(for: method) == .onboardingRead ? 15 : bridgeResponseGraceSeconds
