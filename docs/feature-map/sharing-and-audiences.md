@@ -86,6 +86,17 @@ for migration, concurrency, reporting recovery and verification.
 - `npm --prefix remix run test:acl` (inherit chains), `test:feed`
   (`hiddenLinkContract.test.ts`, audience stacking), `test:actions`
   (shared compositions), `test:things`.
+- One traversal, `walkStoredTemplate` in `componentTemplate.ts`, finds the
+  references of a stored template for save checks, copies and backups. When the
+  renderer gains a position, add it there and to
+  `app/api/utils/webpages/referencePositions.fixture.ts`. `test:webpages` draws,
+  finds and copies every row of that table. `sharedReferencePositions` and
+  `sharedComposition` (`.integration.test.ts`, same folder) check saves, runs and
+  copies through the real API: set `TT_SHARED_TEST_URL` to a local dev stack on
+  its own disposable replica set. A shared editor's save also compares the
+  controls whose Action is chosen by a value, and those values
+  (`computedActionKeys` in `sharedCompositionCore.ts`): only the owner adds or
+  changes them.
 - `npm --prefix remix run test:acl:relational` includes validator readiness,
   monotonic timestamps, generation races and protected metadata checks. The
   isolated mixed-runtime HTTP checks are in `scripts/agent-reporting-acceptance.mjs`.
@@ -133,6 +144,19 @@ This keeps private Character-authored platform logs readable by the administrato
 who owns their audience group and rejects orphaned memberships after deletion.
 Run `socialLimits.test.mts` and the built `platform-reporting-acceptance.mjs`
 fixture for the owner/member/stranger and group-removal boundaries.
+
+A group can be a member of another group of the same owner (`memberGroupIds`,
+`addMemberGroupIds`, `removeMemberGroupIds` on `/api/v1/groups`). The row is an
+ordinary `group-member` with the inner group's id in `targetId` and
+`crystal.memberGroupId`. `groupIdsOf` in `app/api/utils/users/social.ts` walks
+up from the groups a viewer joined with one `$graphLookup`, then checks the
+owner and the live group at every step in memory, and stops at a group it has
+already counted. Code that reads
+`group-member` rows as people must exclude rows with `crystal.memberGroupId`.
+Password vaults use their own resolver (`app/api/utils/passwords/access.ts`)
+and count direct members only. The editor is **Groups inside a group** in the
+custom audience picker (`app/components/Sharing/GroupsInGroup.tsx`). End to
+end: `test:groups:nested:integration`.
 
 ## Password vault sharing
 

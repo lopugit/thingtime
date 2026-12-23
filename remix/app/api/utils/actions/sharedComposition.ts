@@ -1,6 +1,7 @@
 import { getThingsCollection } from '../mongodb/collections';
 import { batchedThingLookup, withThingLink, canViewInherited, fail, isFail, toPublicThings, type Fail, type ThingDoc, type Viewer } from '../things/things';
-import { compositionReferences } from './sharedCompositionCore';
+import { compositionReferences, computedActionKeys } from './sharedCompositionCore';
+import type { ComputedActions } from '~/components/ComponentsLibrary/componentTemplate';
 import { canForkThing } from '~/components/Sharing/forkThingCore';
 import { compositionAttachmentIds } from './compositionMediaCore';
 import { accountFeatureLimits } from '../subscriptions/accountFeatureLimits';
@@ -8,10 +9,18 @@ import { exceedsLimit, featureLimitRefusal } from '../subscriptions/featureLimit
 import { SERVER_HOLD_MS, SHARED_READ_MS, WorkGuardError } from '../../../utils/workGuard';
 import { canViewHomeAttachmentTarget, type AttachmentAccessDocument } from '../attachments/attachmentAccess';
 
-export const validateSharedReferenceAdditions = async (viewer: Viewer, doc: ThingDoc, crystal: Record<string, unknown>): Promise<Fail | null> => {
-	const before = new Set(compositionReferences(doc.thingtime || [], doc.crystal || {}).map(({ kind, ref }) => `${kind}:${ref}`));
+/** Everything a collaborator's save adds has to be something they can already use.
+ * What a visitor is given is compared first, then every position a control or a
+ * file can be written in, so moving a stored reference from a position that gives
+ * visitors nothing to one that does still counts as adding it. */
+export const validateSharedReferenceAdditions = async (viewer: Viewer, doc: ThingDoc, crystal: Record<string, unknown>): Promise<Fail | null> =>
+	(await validateAdditions(viewer, doc, crystal, false)) ?? validateAdditions(viewer, doc, crystal, true);
+
+const validateAdditions = async (viewer: Viewer, doc: ThingDoc, crystal: Record<string, unknown>, every: boolean): Promise<Fail | null> => {
+	const found = (value: Record<string, unknown>) => compositionReferences(doc.thingtime || [], value).filter((reference) => every || !reference.unshared);
+	const before = new Set(found(doc.crystal || {}).map(({ kind, ref }) => `${kind}:${ref}`));
 	const collection = await getThingsCollection();
-	for (const { kind, ref, optional } of compositionReferences(doc.thingtime || [], crystal)) {
+	for (const { kind, ref, optional } of found(crystal)) {
 		if (kind === 'component' || before.has(`${kind}:${ref}`)) continue;
 		const child = await collection.findOne({ thingtime: kind, $or: [{ shareId: ref }, ...(kind === 'action' ? [{ ownerId: doc.ownerId, 'crystal.actionKey': ref }] : kind === 'schema' ? [{ ownerId: { $in: [doc.ownerId, 'system'] }, 'crystal.name': ref }] : [])] } as any,
 			{ sort: { 'crystal.version': -1, updatedAt: -1 } }) as unknown as ThingDoc | null;
@@ -21,10 +30,17 @@ export const validateSharedReferenceAdditions = async (viewer: Viewer, doc: Thin
 	// A page's args are interpreted by its stored components. Compare the same
 	// contained render contexts on both sides, not raw argument URL strings.
 	const lookupCache = new Map<string, Promise<ThingDoc | null>>();
-	const previous = await resolveCompositionFromRoot(viewer, doc, collection, lookupCache);
+	const previous = await resolveCompositionFromRoot(viewer, doc, collection, lookupCache, every);
 	if (isFail(previous)) return previous;
-	const next = await resolveCompositionFromRoot(viewer, { ...doc, crystal }, collection, lookupCache);
+	const next = await resolveCompositionFromRoot(viewer, { ...doc, crystal }, collection, lookupCache, every);
 	if (isFail(next)) return next;
+	try {
+		const stored = previous.computed && computedActionKeys(previous.computed);
+		if (stored && next.computed) for (const key of computedActionKeys(next.computed)) if (!stored.has(key)) return fail(403, 'The Action of this control is chosen by a value, so only the owner can add it or change that value. Ask the owner to do it, or name an Action you can use directly on the control.');
+	} catch (error) {
+		if (error instanceof WorkGuardError) return fail(422, 'This is too complex to check for shared editing. The owner can still save it.');
+		throw error;
+	}
 	for (const ref of next.requiredReferences) {
 		if (!previous.requiredReferences.has(ref) && !next.references.has(ref)) return fail(403, 'A new dependency is unavailable to this composition');
 	}
@@ -41,8 +57,8 @@ export const validateSharedReferenceAdditions = async (viewer: Viewer, doc: Thin
 	// A definition whose files cannot all be read is refused, never half checked.
 	const media = async (root: ThingDoc) => {
 		try {
-			if (!root.thingtime.includes('webpage')) return compositionAttachmentIds(root.thingtime || [], root.crystal || {});
-			return new Set(compositionMediaBoundaries(root === doc ? previous : next, true).keys());
+			if (!root.thingtime.includes('webpage')) return compositionAttachmentIds(root.thingtime || [], root.crystal || {}, { every });
+			return new Set(compositionMediaBoundaries(root === doc ? previous : next, true, every).keys());
 		} catch {
 			return fail(422, 'This is too complex to check for shared editing. The owner can still save it.');
 		}
@@ -51,7 +67,7 @@ export const validateSharedReferenceAdditions = async (viewer: Viewer, doc: Thin
 	if (isFail(previousMedia)) return previousMedia;
 	const nextMedia = await media({ ...doc, crystal });
 	if (isFail(nextMedia)) return nextMedia;
-	const mediaBoundaries = compositionMediaBoundaries(next);
+	const mediaBoundaries = compositionMediaBoundaries(next, false, every);
 	for (const id of nextMedia) {
 		if (previousMedia.has(id)) continue;
 		const attachment = await collection.findOne({ shareId: id, thingtime: 'attachment' } as any) as unknown as ThingDoc | null;
@@ -76,6 +92,8 @@ export type SharedComposition = {
 	contexts: Map<string, (Record<string, unknown> | undefined)[]>;
 	/** Freshly authorized audience roots, never execution identities. */
 	boundaries: Map<string, Set<ThingDoc>>;
+	/** Filled only for the save check. */
+	computed?: ComputedActions;
 };
 
 // Rebuilt per invocation: a revoked link/group grant cannot keep using an
@@ -94,11 +112,13 @@ export const resolveSharedComposition = async (viewer: Viewer, id: string, optio
 // Internal only: reads pass the freshly authorized stored root above. The
 // write validator passes its already-authorized before/after draft solely to
 // compare dependencies; no request can supply a replacement root to reads.
+// Only that comparison passes `every`, which treats an unshared reference like
+// any other. Reads follow one with the viewer's own access and nothing more.
 const resolveCompositionFromRoot = async (
 	viewer: Viewer, root: ThingDoc, collection: Awaited<ReturnType<typeof getThingsCollection>>,
-	cache = new Map<string, Promise<ThingDoc | null>>()
+	cache = new Map<string, Promise<ThingDoc | null>>(), every = false
 ): Promise<SharedComposition | Fail> => {
-	const result: SharedComposition = { root, actions: new Map(), children: new Map(), data: new Map(), docs: new Map([[root.shareId, root]]), references: new Map(), requiredReferences: new Set(), contexts: new Map(), boundaries: new Map([[root.shareId, new Set([root])]]) };
+	const result: SharedComposition = { root, actions: new Map(), children: new Map(), data: new Map(), docs: new Map([[root.shareId, root]]), references: new Map(), requiredReferences: new Set(), contexts: new Map(), boundaries: new Map([[root.shareId, new Set([root])]]), ...(every ? { computed: { keys: [], feeds: new Map() } } : {}) };
 	if (root.thingtime.includes('action')) {
 		result.actions.set(root.shareId, root);
 		if (typeof root.crystal?.actionKey === 'string') result.actions.set(root.crystal.actionKey, root);
@@ -124,7 +144,7 @@ const resolveCompositionFromRoot = async (
 		const started = performance.now();
 		let references: ReturnType<typeof compositionReferences>;
 		try {
-			references = compositionReferences(parent.thingtime || [], parent.crystal || {}, args);
+			references = compositionReferences(parent.thingtime || [], parent.crystal || {}, args, undefined, result.computed);
 		} catch (error) {
 			if (error instanceof WorkGuardError) return tooSlow();
 			throw error;
@@ -133,7 +153,8 @@ const resolveCompositionFromRoot = async (
 		for (const reference of references) {
 			if (scanned > SERVER_HOLD_MS || Date.now() > until) return tooSlow();
 			const { kind, ref } = reference;
-			if (!reference.optional) result.requiredReferences.add(`${parent.shareId}:${kind}:${ref}`);
+			const unshared = !!reference.unshared && !every;
+			if (!reference.optional && !unshared) result.requiredReferences.add(`${parent.shareId}:${kind}:${ref}`);
 			const queries: Record<string, unknown>[] = [{ shareId: ref, thingtime: kind }];
 			if (kind === 'component') queries.push({ shareId: `component-${ref}`, ownerId: 'system', thingtime: kind });
 			if (kind !== 'data') queries.push({ ownerId: parent.ownerId, thingtime: kind, [`crystal.${kind === 'schema' ? 'name' : `${kind}Key`}`]: ref });
@@ -148,7 +169,7 @@ const resolveCompositionFromRoot = async (
 				// Same-author descendants inherit the current audience. A foreign
 				// public/group-readable node starts its own boundary; its authored
 				// children work exactly as when that node is opened independently.
-				const inherited = boundary && parent.ownerId === boundary.ownerId && found.ownerId === boundary.ownerId && found.shareId !== boundary.shareId;
+				const inherited = !unshared && boundary && parent.ownerId === boundary.ownerId && found.ownerId === boundary.ownerId && found.shareId !== boundary.shareId;
 				const candidate = inherited ? { ...found, acl: ['tt:inherit'], aclGeneration: undefined, aclBaseline: undefined, aclBaselineVersion: undefined, targetId: boundary.shareId } : found;
 				if (await canViewInherited(candidate, viewer, (target) => boundary && target === boundary.shareId ? Promise.resolve(boundary) : lookup(target))) {
 					child = found;
@@ -162,7 +183,7 @@ const resolveCompositionFromRoot = async (
 			boundaries.add(childBoundary!);
 			result.boundaries.set(child.shareId, boundaries);
 			result.references.set(`${parent.shareId}:${kind}:${ref}`, child);
-			if (kind === 'action') {
+			if (kind === 'action' && !reference.unshared) {
 				result.children.set(`${parent.shareId}:${ref}`, child);
 				if (!parent.thingtime.includes('action')) {
 					const existing = result.actions.get(ref);
@@ -184,14 +205,15 @@ const resolveCompositionFromRoot = async (
 	return result;
 };
 
-const compositionMediaBoundaries = (composition: SharedComposition, includeUntrusted = false): Map<string, Set<ThingDoc>> => {
+const compositionMediaBoundaries = (composition: SharedComposition, includeUntrusted = false, every = false): Map<string, Set<ThingDoc>> => {
 	const ids = new Map<string, Set<ThingDoc>>();
 	for (const doc of composition.docs.values()) {
 		// Writes inspect all rendered page overrides, but discovery alone never
 		// assigns an audience. Foreign override IDs retain an empty grant set.
 		if (includeUntrusted && doc.thingtime.includes('webpage')) {
 			for (const id of compositionAttachmentIds(doc.thingtime, doc.crystal || {}, {
-				component: (ref) => composition.references.get(`${doc.shareId}:component:${ref}`)?.crystal
+				component: (ref) => composition.references.get(`${doc.shareId}:component:${ref}`)?.crystal,
+				every
 			})) if (!ids.has(id)) ids.set(id, new Set());
 		}
 		const boundaries = [...(composition.boundaries.get(doc.shareId) || [])].filter((boundary) => boundary.ownerId === doc.ownerId);
@@ -199,6 +221,7 @@ const compositionMediaBoundaries = (composition: SharedComposition, includeUntru
 		const media = new Set<string>();
 		const options = {
 			found: media,
+			every,
 			component: (ref: string) => {
 				const child = composition.references.get(`${doc.shareId}:component:${ref}`);
 				// A foreign template does not acquire authority to select unrelated
