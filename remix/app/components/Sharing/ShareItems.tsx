@@ -114,20 +114,18 @@ const ShareItemsForm = ({ root }: { root: Folder }) => {
 	const save = async (parts: boolean) => {
 		setBusy(true);
 		setError('');
+		let failed = false;
 		try {
 			for (let offset = 0; offset < changes.length; offset += parts ? PART : changes.length) await send(changes.slice(offset, offset + (parts ? PART : changes.length)));
 			setInParts(false);
 			lopu({ title: 'Sharing saved', status: 'success' });
-			setDrafts({});
 		} catch (failure: any) {
+			failed = true;
 			setError(errorText(failure));
 			setInParts(!!failure?.tooLarge || failure?.status === 413);
 			// Show what the server has now. Ticks stay, compared with the fresh list.
-			if (failure?.status !== 409 && !parts) return;
-		} finally {
-			if (alive.current) setBusy(false);
+			if (failure?.status !== 409 && !parts) return setBusy(false);
 		}
-		const failed = parts ? 'Some parts may be saved. ' : '';
 		// Fresh revisions for every list that was opened.
 		try {
 			for (const id of Object.keys(lists)) {
@@ -143,7 +141,13 @@ const ShareItemsForm = ({ root }: { root: Folder }) => {
 				if (!alive.current) return;
 				setLists((previous) => ({ ...previous, [id]: { items: fresh, nextCursor: next } }));
 			}
-		} catch (failure) { if (alive.current) setError(failed + errorText(failure)); }
+			// Only now, so a saved tick never flickers back to its old state.
+			if (!failed) setDrafts({});
+		} catch (failure) {
+			if (alive.current) setError(errorText(failure));
+		} finally {
+			if (alive.current) setBusy(false);
+		}
 	};
 
 	return (
