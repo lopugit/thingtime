@@ -8,7 +8,9 @@ import { suiteAppPageKey } from '~/schemas/behaviourSuites';
 import { defaultSettingsPageDocument, settingsPageDocumentCacheKey, settingsPageKeyFor } from './shellNavDocument';
 import { COMPONENTS_PAGE_KEY, componentsPageDocumentCacheKey, defaultComponentsPageDocument } from './shellNavDocument';
 import { acceptOwnerProfile, ownerProfileDocumentCacheKey, profilePageSharing } from './shellNavDocument';
+import { DOCS_PAGE_KEY, defaultDocsPageDocument, docsPageDocumentCacheKey } from './shellNavDocument';
 import { DRAWER_PAGE_KEY, FEED_PAGE_KEY, LOPU_PAGE_KEY, MESSAGES_PAGE_KEY, NOTIFICATIONS_PAGE_KEY, PASSWORDS_PAGE_KEY, PROFILE_PAGE_KEY, SCHEMAS_PAGE_KEY, SEARCH_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, acceptResolvedNav, defaultDrawerDocument, defaultFeedPageDocument, defaultLopuPageDocument, defaultMessagesPageDocument, defaultNavDocument, defaultNotificationsPageDocument, defaultPasswordsPageDocument, defaultProfilePageDocument, defaultSchemasPageDocument, defaultSearchPageDocument, defaultThingPageDocument, defaultThingsPageDocument, drawerDocumentCacheKey, feedPageDocumentCacheKey, lopuPageDocumentCacheKey, messagesPageDocumentCacheKey, navComponentRef, notificationsPageDocumentCacheKey, navDocumentCacheKey, passwordsPageDocumentCacheKey, profilePageDocumentCacheKey, schemasPageDocumentCacheKey, searchPageDocumentCacheKey, thingPageDocumentCacheKey, thingsPageDocumentCacheKey } from './shellNavDocument';
+import { thingtimeDocsPageComponent } from '../../schemas/thingtimeApp/docsPageComponent';
 import { thingtimeFeedPageComponent } from '../../schemas/thingtimeApp/feedPageComponent';
 import { thingtimeLopuPageComponent } from '../../schemas/thingtimeApp/lopuPageComponent';
 import { thingtimeMessagesPageComponent } from '../../schemas/thingtimeApp/messagesPageComponent';
@@ -288,4 +290,18 @@ test('the profile sharing switch reads the page audience', () => {
 	assert.equal(profilePageSharing(['-tt:all', 'tt:userFriends', 'tt:user']), 'custom');
 	assert.equal(profilePageSharing(['tt:custom', 'tt:all']), 'custom');
 	assert.equal(profilePageSharing(['tt:inherit']), 'custom');
+});
+
+test('the docs home document is one Component block over the code-defined page, on the suite\'s docs page', () => {
+	const document = defaultDocsPageDocument();
+	assert.equal(document.pageId, null);
+	assert.equal((document.blocks[0] as { component?: string }).component, 'app-thingtime-docs');
+	assert.equal(document.componentsByRef['app-thingtime-docs']?.crystal?.render, thingtimeDocsPageComponent.render);
+	const suite = APP_SUITE_LIST.find((entry) => entry.key === THINGTIME_APP_KEY)!;
+	assert.equal(suiteAppPageKey(suite, 'docs'), DOCS_PAGE_KEY);
+	assert.ok(suite.components?.some((component) => component.key === thingtimeDocsPageComponent.key));
+	const page = { id: 'page-12', author: { id: 'viewer' }, crystal: { pageKey: DOCS_PAGE_KEY, blocks: [] } };
+	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', DOCS_PAGE_KEY)?.pageId, 'page-12');
+	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', SEARCH_PAGE_KEY), null);
+	assert.notEqual(docsPageDocumentCacheKey('a', 'home'), searchPageDocumentCacheKey('a', 'home'));
 });

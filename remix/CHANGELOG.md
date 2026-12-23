@@ -482,6 +482,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   changes one page-state key and lists every Component React rendered again; it
   fails when one outside `--allow` did. `--lint-only` flags templates that read
   `query` whole. Guide: `docs/builder-performance.md`. **Claude (AI)**
+- 2026-12-23: **A page nested too deep says so instead of failing.** MongoDB
+  stores at most 180 nested levels per document. Saving a page, Component or
+  app-data value past that now answers 400 with the bound, not 500, and leaves
+  the saved version unchanged. APIs: `api.things` 1.82.1, `api.things-update`
+  1.42.1, `api.app-data` 1.0.1. **Claude (AI)**
 - 2026-12-18: **Component arguments take any Thing value.** A Component's
   `crystal.args` no longer needs a type from a fixed list: `type` is an
   optional input hint, and an argument's default, the Component's saved value
@@ -513,6 +518,16 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   `.graphifyignore` skips the React copies and generated bundles in
   `docs/design`, which made up a third of the graph. (#1789)
 
+- 2026-12-23: **You can change your docs home.** On the web `/docs` is now
+  drawn by a saved Builder page. Settings → Appearance → **Customise docs home
+  in Builder** opens your copy. Change or move the header, any topic card, any
+  Reference map row and "On this page", or add your own blocks. The page looks
+  and works as before until you change it, and the counts stay live. The docs
+  navigation, the docs search and every other docs page are unchanged. The
+  desktop app keeps its own layout. Keyboard focus now shows on the Reference
+  map's rows and on the "On this page" links. See
+  [the PR note](../PRs/1784-claude-builder-docs-page--docs-home-as-a-builder-page.md).
+  **Claude (AI)**
 - 2026-12-23: **Definitions are edited on their own page, with a nested
   field editor.** The "Edit definition" dialog is gone. Builder Components,
   Actions, Schemas, Data and every other generically writable Thing now open
