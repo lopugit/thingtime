@@ -105,7 +105,8 @@ Bind a source input to page state only when the server has to do the work:
 another page of results, a server-side search, or a different record. List
 every view-only input (filters, sort, view) in the source's
 `retainOnInputChange`, so the previous authorized result stays on screen while
-the next one loads. Singular ID inputs such as `taskId` stay excluded, and
+the next one loads. This works the same on a block or Component source and on
+a `tt-collection`'s own `source`. Singular ID inputs such as `taskId` stay excluded, and
 identity or access changes still clear protected results.
 
 ```json
@@ -248,7 +249,8 @@ This section is for people changing the framework.
   template images to `loading="lazy"` and `decoding="async"` unless the
   author sets `loading`.
 - **Sources.** `retainOnInputChange` keeps the prior result for listed
-  non-ID inputs (`useThingSource` in `liveComponent.tsx`).
+  non-ID inputs (`useThingSource` in `liveComponent.tsx`, and
+  `useCollectionSource` for a collection's own `source`).
 
 Rules for framework code:
 
