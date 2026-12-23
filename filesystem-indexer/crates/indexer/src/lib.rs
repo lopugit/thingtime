@@ -671,11 +671,20 @@ impl IndexDatabase {
                 size: None,
                 score: 0,
             };
+            // The same boundary a scan has: a mount point is listed, but what
+            // is on that filesystem belongs only to a source of its own.
+            let on_source_filesystem = |path: &Path| {
+                configuration.sources.iter().any(|source| {
+                    path.starts_with(&source.root)
+                        && bounded_walk::same_device(&source.root, path).unwrap_or(false)
+                })
+            };
             let descend = entry
                 .as_ref()
                 .is_some_and(|entry| entry.file_type().is_some_and(|kind| kind.is_dir()))
                 && !skip_children
-                && policy.allows_container(&container)?;
+                && policy.allows_container(&container)?
+                && on_source_filesystem(changed);
             let record = candidate.map(|candidate| IndexRecord {
                 path: candidate.path,
                 name: candidate.name,
@@ -686,7 +695,13 @@ impl IndexDatabase {
                 score: 0,
             });
             let record = match record {
-                Some(record) if policy.allows_path(&record)? => Some(record),
+                Some(record)
+                    if policy.allows_path(&record)?
+                        && (configuration.sources.iter().any(|s| s.root == *changed)
+                            || changed.parent().is_some_and(on_source_filesystem)) =>
+                {
+                    Some(record)
+                }
                 _ => None,
             };
             observations.push(PathObservation {
@@ -3941,6 +3956,48 @@ mod tests {
         fs::remove_dir_all(root.join("changed")).unwrap();
         db.index(&config).unwrap();
         assert_eq!(db.status().unwrap().kinds[1].count, 1);
+    }
+
+    // An index never holds what is on a filesystem mounted inside a source, so
+    // observing it would leave entries that can never be confirmed or retired.
+    #[cfg(unix)]
+    #[test]
+    fn observation_stops_at_a_filesystem_mounted_inside_a_source() {
+        let temp = TempDir::new().unwrap();
+        let database = database(&temp);
+        let root = PathBuf::from("/");
+        let mounted = PathBuf::from("/dev");
+        let inside = mounted.join(if cfg!(target_os = "macos") {
+            "fd"
+        } else {
+            "pts"
+        });
+        assert!(!bounded_walk::same_device(&root, &inside).unwrap());
+        let observe = |sources: &[&Path]| {
+            let mut config = configuration(sources[0], vec![IndexKind::Directory]);
+            for source in &sources[1..] {
+                config
+                    .sources
+                    .extend(configuration(source, vec![IndexKind::Directory]).sources);
+            }
+            database
+                .observe(&config, &[mounted.clone(), inside.clone()])
+                .unwrap()
+                .observations
+                .into_iter()
+                .map(|entry| (entry.record.is_some(), entry.descend))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            observe(&[&root]),
+            [(true, false), (false, false)],
+            "like a scan: the mount point is listed, its contents are not"
+        );
+        assert_eq!(
+            observe(&[&root, &mounted]),
+            [(true, true), (true, true)],
+            "a mounted disk that is a source of its own is observed in full"
+        );
     }
 
     #[test]
