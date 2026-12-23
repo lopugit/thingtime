@@ -1,19 +1,33 @@
 // The settings categories' sections, in order: the one list both the native
 // settings (Settings/SettingsContent.tsx) and the Builder settings pages
 // (schemas/thingtimeApp/settingsPageComponents.ts) draw, so the two never drift.
-// A section's title and description live here; its controls are native.
+// A section's title and description live here; its controls are native, or
+// (`rows`) its rows are data (settingsRows.ts) both layouts draw.
 
 import type { SettingsTab } from './settingsTabs';
 
-/** A section (its title and description, and native controls), or a part a component draws whole. */
+/**
+ * A section (its title and description, and native controls), or a part a
+ * component draws whole. A section with `rows` draws its rows (label, hint,
+ * switch) as blocks in a Builder page; it was a part until the row templates,
+ * so a page saved before still draws the whole native section in its slot.
+ * `bodySlot`: it was a section, not a part, so a page saved before has its
+ * title around the slot, and the slot draws only its rows.
+ * `rows: true` sets each row apart by the section's gap; `'packed'` stacks
+ * them in one column with no gap; `'dense'` is a compact list of switches
+ * under a heading row. `title`: its title changes with the device
+ * (`entry.title`), so a Builder page reads it from `shell.settings.title.<id>`.
+ */
 export type SettingsPageItem =
-	| { id: string; eyebrow: string; description: string; summary?: true; anchor?: string; open?: true }
+	| { id: string; eyebrow: string; description: string; summary?: true; anchor?: string; open?: true; rows?: SettingsRowsLayout; title?: true; bodySlot?: true }
 	| { id: string; part: string; bare: boolean };
 
 // `bare`: the part's outer element is a settings section, so a section right
 // before or after it gets the hairline the native list draws between two
 // adjacent sections. A part wrapped in its own box breaks that, as do anchored
 // sections (wrapped in their anchor, so a deep link scrolls to them).
+export type SettingsRowsLayout = true | 'packed' | 'dense';
+
 const part = (id: string, label: string, bare = true): SettingsPageItem => ({ id, part: label, bare });
 
 export const SETTINGS_PAGE_ITEMS: Record<SettingsTab, SettingsPageItem[]> = {
@@ -32,15 +46,27 @@ export const SETTINGS_PAGE_ITEMS: Record<SettingsTab, SettingsPageItem[]> = {
 	characters: [{ id: 'characters', eyebrow: 'Characters', description: 'Private identities for you and your agents.', open: true }],
 	email: [part('email', 'Email', false)],
 	profile: [
-		{ id: 'privacy', eyebrow: 'Privacy', description: 'Choose what other people can see on your profile and when you view their posts.', summary: true },
+		{ id: 'privacy', eyebrow: 'Privacy', description: 'Choose what other people can see on your profile and when you view their posts.', summary: true, rows: 'packed', bodySlot: true },
 		{ id: 'profile', eyebrow: 'Profile', description: 'How you show up on your profile page and in the feed.' }
 	],
 	things: [
-		part('things', 'Builder and this device'),
-		part('mentions', 'Mentions'),
-		part('comments', 'Comments'),
-		part('postWidth', 'Post width'),
-		part('subspaces', 'Subspaces'),
+		{ id: 'builderMode', eyebrow: 'Builder', description: '', summary: true, rows: true },
+		{ id: 'thisDevice', eyebrow: 'This Mac', description: 'Local connection, folder access and privacy settings.', rows: true, title: true },
+		{
+			id: 'mentions',
+			eyebrow: 'Mentions',
+			description: 'Type @ and a name in posts, comments, rich text, messages and other text fields to tag someone. Preferences for this browser.',
+			summary: true,
+			rows: true
+		},
+		{ id: 'comments', eyebrow: 'Comments', description: 'How post conversations appear in your feed, profiles, subspaces and search. Preferences for this browser.', summary: true, rows: true },
+		{ id: 'postWidth', eyebrow: 'Post width', description: 'Authors can let a post span the whole page, so a game or wide media gets all the room. Preference for this browser.', summary: true, rows: true },
+		{
+			id: 'subspaces',
+			eyebrow: 'Subspaces 🪐',
+			description: 'Reddit-style communities. Up/down votes are a separate, focused reaction beside the emoji reactions — these switches only change what this browser shows.',
+			rows: true
+		},
 		{
 			id: 'algorithms',
 			eyebrow: 'Feed algorithms',
@@ -50,15 +76,21 @@ export const SETTINGS_PAGE_ITEMS: Record<SettingsTab, SettingsPageItem[]> = {
 		part('desktop', 'Desktop app')
 	],
 	appearance: [
-		part('mediaCache', 'Media & downloads'),
-		part('filePreviews', 'File previews'),
-		part('linkPreviews', 'Link previews'),
+		{ id: 'mediaCache', eyebrow: 'Media & downloads', description: 'Preferences for this browser. Reuse media when revisiting pages and load smaller image previews first.', rows: true },
+		{ id: 'filePreviews', eyebrow: 'File previews', description: 'Preferences for this browser. Open untyped and encoded files in place instead of only downloading them.', summary: true, rows: true },
+		{
+			id: 'linkPreviews',
+			eyebrow: 'Link previews',
+			description: 'Preferences for this browser. Links in posts, comments and rich text show a preview card, and video links play right in Thingtime.',
+			summary: true,
+			rows: true
+		},
 		part('navLogo', 'Navigation logo'),
-		{ id: 'appearance', eyebrow: 'Appearance', description: 'Colours, type, shadows, and the look of Thingtime.', summary: true },
+		{ id: 'appearance', eyebrow: 'Appearance', description: 'Colours, type, shadows, and the look of Thingtime.', summary: true, rows: 'packed', bodySlot: true },
 		{ id: 'drawerLayouts', eyebrow: 'Drawer layouts', description: 'Sync your drawer across devices, or switch between saved layouts.' },
-		{ id: 'drawer', eyebrow: 'Drawer', description: 'Choose how the navigation menu looks and behaves.' },
+		{ id: 'drawer', eyebrow: 'Drawer', description: 'Choose how the navigation menu looks and behaves.', rows: 'packed', bodySlot: true },
 		{ id: 'drawerItems', eyebrow: 'Custom drawer items', description: 'Add links and Things to your drawer.' },
-		{ id: 'drawerClose', eyebrow: 'Close menu after click', description: 'Choose which navigation items close the drawer on desktop and mobile.' }
+		{ id: 'drawerClose', eyebrow: 'Close menu after click', description: 'Choose which navigation items close the drawer on desktop and mobile.', rows: 'dense', bodySlot: true }
 	],
 	notifications: [
 		part('notifications', 'Notifications'),
@@ -69,7 +101,7 @@ export const SETTINGS_PAGE_ITEMS: Record<SettingsTab, SettingsPageItem[]> = {
 		}
 	],
 	security: [
-		{ id: 'security', eyebrow: 'Security', description: 'Extra checks between a password and a session.', summary: true },
+		{ id: 'security', eyebrow: 'Security', description: 'Extra checks between a password and a session.', summary: true, rows: 'packed', bodySlot: true },
 		{
 			id: 'signInAliases',
 			eyebrow: 'Sign-in aliases',
@@ -105,7 +137,9 @@ export const SETTINGS_PAGE_ITEMS: Record<SettingsTab, SettingsPageItem[]> = {
 			eyebrow: 'Lopu 🦄',
 			description:
 				'Your Thingtime assistant: the floating bubble, how its chat window sits, whether its builder edits paint live, its voice, and the model it thinks with.',
-			anchor: 'lopu'
+			anchor: 'lopu',
+			rows: 'packed',
+			bodySlot: true
 		},
 		{ id: 'lopuPrompt', eyebrow: 'Lopu prompt', description: 'Shared guidance and your personal instructions.' }
 	],
@@ -124,8 +158,34 @@ const kebab = (id: string) => id.replace(/[A-Z]/g, (letter) => `-${letter.toLowe
 /** The slot a section's controls (or a whole part) fill. */
 export const settingsSlotName = (id: string): `settings-${string}` => `settings-${kebab(id)}`;
 
-/** Every settings slot, across all categories. */
-export const SETTINGS_PAGE_SLOT_NAMES: readonly `settings-${string}`[] = Object.values(SETTINGS_PAGE_ITEMS).flatMap((items) => items.map((item) => settingsSlotName(item.id)));
+/**
+ * Parts since split into sections, by their old id: a page saved before the
+ * split still has the part's slot, which draws those sections whole.
+ */
+export const SETTINGS_SPLIT_PARTS: Readonly<Record<string, { tab: SettingsTab; sections: readonly string[] }>> = {
+	things: { tab: 'things', sections: ['builderMode', 'thisDevice'] }
+};
+
+/** A row's native part (no label) and a row's native control, each keyed `<section>~<row>`. */
+export const SETTINGS_ROW_SLOT_NAMES = ['settings-row', 'settings-row-control'] as const;
+
+/** Every settings slot, across all categories (a rows section's own slot holds the whole section, for pages saved before). */
+export const SETTINGS_PAGE_SLOT_NAMES: readonly `settings-${string}`[] = [...Object.values(SETTINGS_PAGE_ITEMS).flatMap((items) => items.map((item) => settingsSlotName(item.id))), ...Object.keys(SETTINGS_SPLIT_PARTS).map(settingsSlotName), ...SETTINGS_ROW_SLOT_NAMES];
+
+/** Whether a section draws its rows (settingsRows.ts). */
+export const hasSettingRows = (item: SettingsPageItem): boolean => !('part' in item) && !!item.rows;
+
+/** A section or part by its id, in any category. */
+export const settingsPageItem = (id: string): SettingsPageItem | undefined =>
+	Object.values(SETTINGS_PAGE_ITEMS)
+		.flat()
+		.find((item) => item.id === id);
+
+/** How a section lays out its rows (none: it has no rows). */
+export const settingRowsLayout = (id: string): SettingsRowsLayout | undefined => {
+	const item = settingsPageItem(id);
+	return item && !('part' in item) ? item.rows : undefined;
+};
 
 const isBare = (item: SettingsPageItem) => ('part' in item ? item.bare : !item.anchor);
 

@@ -4,6 +4,7 @@ import test from 'node:test';
 // @ts-ignore Node 24 executes this TypeScript test directly and requires the .ts extension.
 import {
   builtinSchemaForKey,
+  claimNextPage,
   parseSchemaDetailKey,
   schemaDetailKeyFor,
   schemaDetailPath,
@@ -60,4 +61,16 @@ test('parseSchemaDetailKey: an unknown builtin names nothing, anything else is a
   assert.deepEqual(parseSchemaDetailKey('schema-app-pokeworld-trainer'), { origin: 'community', id: 'schema-app-pokeworld-trainer' });
   assert.deepEqual(parseSchemaDetailKey('a1b2c3'), { origin: 'community', id: 'a1b2c3' });
   assert.equal(builtinSchemaForKey('a1b2c3'), null);
+});
+
+test('claimNextPage: the marker and Load more firing together fetch the next page once', () => {
+  // Seen on /schemas in the Builder interface: scrolling to Load more fired the
+  // infinite-scroll marker, and the click about 20 ms later asked for the same
+  // page again before the page re-rendered with loading set.
+  const state = { nextCursor: 'page-2', loading: false };
+  assert.equal(claimNextPage(state), 'page-2');
+  assert.equal(claimNextPage(state), null);
+  assert.equal(state.loading, true);
+  assert.equal(claimNextPage({ nextCursor: null, loading: false }), null);
+  assert.equal(claimNextPage({ nextCursor: 'page-2', loading: true }), null);
 });

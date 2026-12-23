@@ -51,6 +51,11 @@ test('edits can add Builder identity without changing or removing content schema
   assert.deepEqual(builderThingUpdateKinds(['data', marker], ['data']), ['data', marker]);
   assert.deepEqual(builderThingUpdateKinds(['component', marker], ['component']), ['component', marker]);
   assert.deepEqual(builderThingUpdateKinds(['data'], undefined), ['data']);
+  // the one content change: a text-only comment may gain the post shape
+  assert.deepEqual(builderThingUpdateKinds(['comment'], ['post', 'comment']), ['post', 'comment']);
+  for (const [current, requested] of [[['post', 'comment'], ['comment']], [['comment'], ['post']], [['comment'], ['comment', 'share']],
+    [['comment', 'reaction'], ['post', 'comment']], [['post'], ['post', 'comment']], [['data'], ['post', 'comment']]])
+    assert.equal(builderThingUpdateKinds(current, requested), null, `${current} to ${requested}`);
   for (const requested of [null, [], ['schema', marker], [marker], ['data', 'post'], ['data', 12]]) assert.equal(builderThingUpdateKinds(['data'], requested), null);
 });
 
