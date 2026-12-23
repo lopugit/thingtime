@@ -37,6 +37,17 @@ one copy remains.**
 New worktrees are the main growth: about 24 a day, each 2 to 6 GB by `du`.
 Every run therefore removes the merged, clean ones promptly.
 
+## Load
+
+- One full TypeScript type check (`tsc --noEmit`) uses about 3.3 GB of memory
+  and a CPU core. The owner agreed on 23 December 2026 that agent chats run one
+  at a time. The rule for every chat is in `AI_ALL.md`, "Local development and
+  worktrees".
+- Graphify already queues its rebuilds. Waiting ones use almost no CPU, so many
+  `graphify` processes do not mean that graphify is the cause.
+- Name the busiest processes with their working folder before blaming a tool,
+  and check this role's own background commands first.
+
 ## Thresholds
 
 | Free space | What to do |
@@ -146,10 +157,14 @@ deleting any of it needs the owner.
 
 - Build output can be made again from source. Rollback copies, test evidence
   and signed builds may be the only copy, so look inside before asking.
-- `ThingtimeFolderInventories` is a product bug. Two `inventory.sqlite` files
-  from October 2026 hold nearly all of it. The code deletes such an old
-  per-job database only when the same job starts again, so a job that never
-  runs again keeps its file for good.
+- `ThingtimeFolderInventories` no longer grows. Two `inventory.sqlite` files
+  from October 2026 hold nearly all of it, and the engine that wrote them was
+  replaced on 4 November 2026. They are file lists: path, size, version and
+  fingerprint for about 3.7 million entries each. Commander's own history
+  starts on 20 December 2026, so these lists are probably the only record of
+  that time. The owner's rule is to keep the history of indexed files unless he
+  asks to clear it. Do not add code that deletes them, and do not call them
+  regenerable.
 
 ## A run
 
@@ -184,6 +199,11 @@ removing worktrees.
 
 ## Working with the other roles
 
+- Never wake another chat. Only the agent chats (project manager, Lead
+  Engineer and this one) and the route planner chat are continued
+  automatically. This is an owner rule of 23 December 2026, passed on by the
+  project manager. A message to an idle chat starts a turn, so message only
+  chats that are already working, and put a rule for everyone in `AI_ALL.md`.
 - The project manager relays owner decisions and says which chats are live. Its
   priority and usage rules in `agents/PM/README.md` apply here.
 - The Lead Engineer owns the worktrees of its merge trains. Leave them until it
@@ -217,3 +237,11 @@ Add an entry when something goes wrong.
   sleep after 1 minute, so running unplugged is still a risk.
 - **`du` overstates worktrees** (23 December 2026). Files can share storage
   between worktrees. Report the change in `df`, not the sum from `du`.
+- **This role caused load itself** (23 December 2026). A survey ran `git fetch`
+  in an old clone. It downloaded 5.9 GB and used 2.8 GB of memory for 13
+  minutes in the background. Give every fetch a time limit, and check for your
+  own running commands before you end a turn.
+- **A cache can hold the only copy** (23 December 2026). This file first called
+  the October inventories a product bug with disposable data. The code comment
+  says "disposable" too. Reading the tables showed file history that nothing
+  else has. Read the contents and the owner's rules before proposing a clean-up.
