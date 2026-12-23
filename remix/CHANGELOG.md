@@ -13,6 +13,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-23: **Devices and device pages can stay live without polling Vercel.**
+  A Cloudflare Worker (`cloudflare/live`) holds one idle socket per connected
+  Mac and open device page and sends cues only. The Mac runs remote commands
+  when told to, and reports each minute only while a device page is open. Off
+  until the Worker is deployed and `mac.live` is turned on. The scheduler
+  Worker's entry file, which could not start, is fixed too. — *Claude (AI)*
 - 2026-12-23: **Every device has Connection settings, and a paired Mac no longer
   looks disconnected.** The collapsed section on each device page shows pairing,
   the last check-in, whether automatic status reports are on, and the type. It

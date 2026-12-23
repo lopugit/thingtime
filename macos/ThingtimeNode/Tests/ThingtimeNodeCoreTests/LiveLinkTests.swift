@@ -90,4 +90,22 @@ final class LiveLinkTests: XCTestCase {
         let events = await log.events
         XCTAssertFalse(events.contains(.connected))
     }
+
+    /// Opt-in: the real socket against `wrangler dev` (cloudflare/live/README.md).
+    func testLocalWorker() async throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let url = env["LIVE_URL"].flatMap(URL.init(string:)), let name = env["LIVE_PROTOCOL"], let token = env["LIVE_TICKET"] else {
+            throw XCTSkip("Set LIVE_URL, LIVE_PROTOCOL and LIVE_TICKET from a local /api/v1/live/ticket reply.")
+        }
+        let log = Log()
+        let link = LiveLink(ticket: { LiveTicket(url: url, protocolName: name, ticket: token) }, onEvent: { await log.add($0) })
+        await link.restart()
+        try await eventually("a page is watching") {
+            let events = await log.events
+            return events.contains(.connected) && events.contains(.watched(true))
+        }
+        await link.stop()
+        let events = await log.events
+        print("EVENTS", events)
+    }
 }

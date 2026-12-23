@@ -977,12 +977,51 @@ export const useDeviceStore = ({ userId, selectedDeviceId = null, enabled = true
 		[active, api, notifyError, ownerId]
 	);
 
-	useEffect(() => {
-		if (!active) return;
+	// While the live link is up it says which device changed and one read
+	// follows, so the two repeating loops below stay off.
+	const [live, setLive] = useState<LivePresence>({});
+	const liveRef = useRef(live);
+	liveRef.current = live;
+	const changedRef = useRef(new Set<string>());
+	const changedTimerRef = useRef<number | null>(null);
+	const readChanged = () => {
+		changedTimerRef.current = null;
+		const changed = [...changedRef.current];
+		changedRef.current.clear();
+		if (selectedDeviceId && changed.includes(selectedDeviceId)) void refreshDevice(selectedDeviceId, { quiet: true });
+		if (changed.some((id) => id !== selectedDeviceId)) void refreshList();
+	};
+	const readChangedRef = useRef(readChanged);
+	readChangedRef.current = readChanged;
+	const readAllRef = useRef(() => {});
+	readAllRef.current = () => {
 		void refreshList();
+		if (selectedDeviceId) void refreshDevice(selectedDeviceId, { quiet: true });
+	};
+	const linked = useLiveLink(active ? ownerId : null, (message: LiveMessage) => {
+		setLive((previous) => applyLiveMessage(previous, message));
+		const changed = message.type === 'changed' ? message.deviceId : message.type === 'presence' && !storeRef.current.states[message.deviceId] ? message.deviceId : null;
+		if (!changed) return;
+		changedRef.current.add(changed);
+		// Several nudges for one action become one read.
+		changedTimerRef.current ??= window.setTimeout(() => readChangedRef.current(), 400);
+	});
+	useEffect(() => {
+		if (!linked) setLive({});
+		// Anything that changed while the link was down.
+		else readAllRef.current();
+	}, [linked, ownerId]);
+	useEffect(() => () => { if (changedTimerRef.current !== null) window.clearTimeout(changedTimerRef.current); }, []);
+
+	useEffect(() => {
+		if (active) void refreshList();
+	}, [active, refreshList]);
+
+	useEffect(() => {
+		if (!active || linked) return;
 		const timer = activityInterval('timer:components/Devices/useDeviceStore:1', 'Device list', () => refreshList(), LIST_REFRESH_MS);
 		return () => clearActivityInterval(timer);
-	}, [active, refreshList]);
+	}, [active, linked, refreshList]);
 
 	useEffect(() => {
 		if (!active || !selectedDeviceId) return;
@@ -990,7 +1029,7 @@ export const useDeviceStore = ({ userId, selectedDeviceId = null, enabled = true
 	}, [active, refreshDevice, selectedDeviceId]);
 
 	useEffect(() => {
-		if (!active || !ownerId || !selectedDeviceId) return;
+		if (!active || linked || !ownerId || !selectedDeviceId) return;
 		return activityManager.register({id:'device.events',title:'Device live events',kind:'event',detail:'Long-polls only the selected device. Disabling aborts the active request and its retry loop.'}, () => {
 		const controller = new AbortController();
 		let cancelled = false;
@@ -1056,36 +1095,7 @@ export const useDeviceStore = ({ userId, selectedDeviceId = null, enabled = true
 			controller.abort();
 		};
 		});
-	}, [active, api, notifyError, ownerId, refreshDevice, selectedDeviceId]);
-
-	// The live link replaces both loops above while they are switched off: it
-	// says which device changed, and one read follows.
-	const [live, setLive] = useState<LivePresence>({});
-	const liveRef = useRef(live);
-	liveRef.current = live;
-	const changedRef = useRef(new Set<string>());
-	const changedTimerRef = useRef<number | null>(null);
-	const readChanged = () => {
-		changedTimerRef.current = null;
-		const changed = [...changedRef.current];
-		changedRef.current.clear();
-		if (selectedDeviceId && changed.includes(selectedDeviceId)) void refreshDevice(selectedDeviceId, { quiet: true });
-		if (changed.some((id) => id !== selectedDeviceId)) void refreshList();
-	};
-	const readChangedRef = useRef(readChanged);
-	readChangedRef.current = readChanged;
-	const linked = useLiveLink(active ? ownerId : null, (message: LiveMessage) => {
-		setLive((previous) => applyLiveMessage(previous, message));
-		const changed = message.type === 'changed' ? message.deviceId : message.type === 'presence' && !storeRef.current.states[message.deviceId] ? message.deviceId : null;
-		if (!changed) return;
-		changedRef.current.add(changed);
-		// Several nudges for one action become one read.
-		changedTimerRef.current ??= window.setTimeout(() => readChangedRef.current(), 400);
-	});
-	useEffect(() => {
-		if (!linked) setLive({});
-	}, [linked, ownerId]);
-	useEffect(() => () => { if (changedTimerRef.current !== null) window.clearTimeout(changedTimerRef.current); }, []);
+	}, [active, api, linked, notifyError, ownerId, refreshDevice, selectedDeviceId]);
 
 	const visibleStore = useMemo(() => {
 		const current = store.ownerId === ownerId ? store : seedStore(ownerId, selectedDeviceId);

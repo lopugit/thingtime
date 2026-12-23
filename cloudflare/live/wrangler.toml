@@ -4,7 +4,7 @@
 # Vercel to learn whether there is something to do. It stores no content and
 # needs no secret: it verifies Thingtime's tickets with the public JWKS.
 name = "thingtime-live"
-main = "src/index.js"
+main = "src/worker.js"
 # Keep at or below the runtime bundled with the pinned wrangler so `wrangler dev` matches production.
 compatibility_date = "2025-10-11"
 account_id = "c4c10efa6c608143e219a875305aa82c"
