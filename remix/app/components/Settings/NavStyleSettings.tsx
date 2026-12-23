@@ -120,7 +120,7 @@ type OwnProfilePage = { status: 'loading' | 'missing' | 'error' } | { status: 'r
 
 const SHARING_HINTS = {
 	private: 'Visitors see your profile in their own layout.',
-	public: 'Anyone who can see your profile sees your layout. The page and the Components it uses become readable by them.',
+	public: 'Anyone who can see your profile sees your layout. The page and what it names (its Components, its Actions and any data picked by ID) become readable by them. Lists and searches still show only what each visitor may see.',
 	custom: 'Shared with a custom audience'
 };
 

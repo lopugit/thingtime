@@ -16889,6 +16889,16 @@ separate from deterministic discovery/lease tests.
       Builder's Page panel, and **Use the new version** keeps the audience.
       Run `TT_FUNCTIONAL_TEST_URL=<local origin> npm --prefix remix run
       test:webpages` for `profileCustomPage.integration.test.ts`.
+- [x] 2026-12-23: Shared profile page and the owner's data. On the owner's
+      shared profile page put a Component whose source is an Action that
+      lists the owner's rows (`things.search`, scope `own`), one that reads a
+      private row by its id (`things.get`), and a button that deletes a row.
+      A signed-out visitor and another signed-in user see no rows from the
+      list, do see the one row the Action names by id, cannot run the delete
+      and cannot read either row directly or through `sharedRoot`. The
+      switch text says the page shares what it names and that lists and
+      searches show only what each visitor may see. Covered by the second
+      test in `profileCustomPage.integration.test.ts`.
 - [x] 2026-12-23: Electron development lane. `dev:parallel` without a
       workspace uses the production API (`/api/v1/health/nitro` reports
       `origin: https://thingtime.com`). Read that before any write there and

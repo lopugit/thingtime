@@ -591,6 +591,13 @@ and the appearance settings.
     page colour, full height) is `frame()` in `ProfilePage.tsx`, shared by
     both layouts. A copy saved before 22 December 2026 keeps its single
     `profile` Component until **Reset to default**.
+  - **A shared profile page lends no account authority.** It shares the
+    page and what the page names: its Components, its Actions and a data
+    Thing an Action reads by id (the shared-composition rule of every `/p/`
+    page). A list or search on it runs as nobody, so the owner's other
+    private rows never reach a visitor, and nothing on it writes. The switch
+    text says so; `profileCustomPage.integration.test.ts` checks a visitor
+    and a signed-out reader.
   - **Shown to visitors when the owner shares it.** The audience of the
     owner's saved profile page is the only switch: Settings → Appearance →
     **Show my customised profile to visitors** (`NavStyleSettings.tsx`) sets
