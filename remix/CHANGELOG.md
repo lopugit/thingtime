@@ -513,6 +513,16 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   makes macOS ask to install them. A release test refused that, so every
   desktop release from `main` stopped. The installer now starts `git` only in a
   source checkout. **Claude (AI)**
+- 2026-12-23: **You can change your docs home.** On the web `/docs` is now
+  drawn by a saved Builder page. Settings → Appearance → **Customise docs home
+  in Builder** opens your copy. Change or move the header, any topic card, any
+  Reference map row and "On this page", or add your own blocks. The page looks
+  and works as before until you change it, and the counts stay live. The docs
+  navigation, the docs search and every other docs page are unchanged. The
+  desktop app keeps its own layout. Keyboard focus now shows on the Reference
+  map's rows and on the "On this page" links. See
+  [the PR note](../PRs/1784-claude-builder-docs-page--docs-home-as-a-builder-page.md).
+  **Claude (AI)**
 - 2026-12-23: **Definitions are edited on their own page, with a nested
   field editor.** The "Edit definition" dialog is gone. Builder Components,
   Actions, Schemas, Data and every other generically writable Thing now open
