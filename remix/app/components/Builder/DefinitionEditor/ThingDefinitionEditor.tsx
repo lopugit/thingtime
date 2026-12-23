@@ -22,11 +22,11 @@ import { useTimelineSession } from '~/timeline/TimelineProvider';
 type DefinitionThing = { id: string; author?: { id: string }; thingtime: string[]; crystal: Record<string, any>; updatedAt: string; timelineHeadId?: string };
 type Mode = 'fields' | 'source';
 const DANGER = 'var(--tt-danger, #d6455a)';
-const note = quietStyle('rowHint', { 'font-size': '12px', 'line-height': '16px' });
+const note = quietStyle('rowHint', { 'font-size': '11px', 'font-weight': '300', 'line-height': '14px' });
 // An unsaved draft is one slim line: a lit dot, how long ago, and two small actions.
-const draftLine = { display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, minHeight: '28px', paddingLeft: '4px', fontSize: '12px', lineHeight: '16px', color: 'var(--tt-text, #5a5a66)' } as const;
-const draftDot = (lit: boolean) => ({ width: '6px', height: '6px', flexShrink: 0, borderRadius: '50%', background: lit ? 'var(--tt-accent, hotpink)' : 'color-mix(in srgb, var(--tt-text, #5a5a66) 35%, transparent)', boxShadow: lit ? '0 0 0 3px color-mix(in srgb, var(--tt-accent, hotpink) 22%, transparent)' : undefined });
-const draftAction = (...extra: Parameters<typeof quietSx>[1][]) => quietSx('buttonPlain', { 'min-height': '24px', padding: '0 6px', 'font-size': '12px', 'font-weight': '500' }, ...extra);
+const draftLine = { display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, minHeight: '24px', paddingLeft: '4px', fontSize: '11px', fontWeight: 300, lineHeight: '14px', color: 'var(--tt-text, #5a5a66)' } as const;
+const draftDot = (lit: boolean) => ({ width: '5px', height: '5px', flexShrink: 0, borderRadius: '50%', background: lit ? 'var(--tt-accent, hotpink)' : 'color-mix(in srgb, var(--tt-text, #5a5a66) 35%, transparent)', boxShadow: lit ? '0 0 0 3px color-mix(in srgb, var(--tt-accent, hotpink) 22%, transparent)' : undefined });
+const draftAction = (...extra: Parameters<typeof quietSx>[1][]) => quietSx('buttonPlain', { 'min-height': '24px', padding: '0 6px', 'font-size': '11px', 'font-weight': '400', color: 'var(--tt-text, #5a5a66)' }, ...extra);
 
 /** The schema that names a Thing's expected fields: its first content kind's. */
 export const thingDataSchema = (thingtime: readonly string[] | undefined) => {
@@ -142,7 +142,7 @@ function Editor({ id, actor, onClose, onSaved, initialMode = 'fields' }: React.C
     <Box as="span" aria-hidden sx={draftDot(index === 0)} />
     <Box as="span" minWidth={0} title={new Date(event.occurredAt).toLocaleString()}>Unsaved draft · {timeAgo(event.occurredAt)}</Box>
     <Box as="button" type="button" sx={draftAction({ color: 'var(--tt-ink, #16161a)', 'margin-left': 'auto' })} onClick={() => { const value = event.after?.value as any; if (typeof value?.source === 'string') { if (value.baseUpdatedAt !== thing?.updatedAt) { setError('This Thing changed since the draft. Open History to compare before merging.'); return; } void changeSource(value.source)?.then(() => draft.dismissRecovery(event)).catch(() => {}); } }}>Restore</Box>
-    <Box as="button" type="button" sx={draftAction({ padding: '0', width: '24px' })} aria-label="Dismiss this draft" title="Dismiss" onClick={() => void draft.dismissRecovery(event)}><X size={14} aria-hidden /></Box>
+    <Box as="button" type="button" sx={draftAction({ padding: '0', width: '24px' })} aria-label="Dismiss this draft" title="Dismiss" onClick={() => void draft.dismissRecovery(event)}><X size={11} strokeWidth={1.5} aria-hidden /></Box>
    </Box>)}
    {recoverable.length > 1 ? <Box as="button" type="button" sx={draftAction({ 'justify-self': 'start', 'margin-left': '12px' })} aria-expanded={olderDrafts} onClick={() => setOlderDrafts(!olderDrafts)}>{olderDrafts ? 'Hide older drafts' : `${recoverable.length - 1} older`}</Box> : null}
   </Box> : null}

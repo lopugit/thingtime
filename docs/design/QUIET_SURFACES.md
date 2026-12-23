@@ -126,11 +126,14 @@ program composer and Timeline branch edits. Do not write a JSON form by hand.
   hovered) and a ⋯ menu (Move up, Move down, Duplicate, Remove). A Thing or
   List ends with an "Add field" / "Add item" row that offers the schema's
   missing fields first and then every value type.
-- A tree shows many rows at once, so its type is one step smaller and lighter
-  than a form's: names are 11px regular in `--tt-text`, values 14px regular in
-  ink, the value type and toolbar 12px in `--tt-text`. Nothing in a row is bold.
-- An unsaved draft is one 28px line above the rows: a lit accent dot, "Unsaved
-  draft · 4m" (the full date is the tooltip), **Restore** and a ✕. Only the
+- A tree shows many rows at once, so its type is small and thin, like a
+  password manager's field list: names are 11px regular in `--tt-text`, values
+  13px at weight 300 in ink (regular where the theme font has no 300), the
+  value type and toolbar 11px in `--tt-text`, rows 40px. Nothing in a row is
+  bold, and row icons are 14px with a 1.5 stroke.
+- An unsaved draft is one 24px, 11px line above the rows: a lit accent dot,
+  "Unsaved draft · 4m" (the full date is the tooltip), a regular-weight
+  **Restore** and an 11px ✕. Only the
   newest shows; the rest sit behind "N older". No draft is dropped.
 - Depth is never a box. With **Indent** on, nested rows sit behind one guide
   hairline. With Indent off they stay flush on one more layer of shading, under

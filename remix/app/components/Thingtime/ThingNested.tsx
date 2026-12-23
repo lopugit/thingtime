@@ -40,18 +40,21 @@ const GUIDE = 'var(--tt-border, #e4e4e8)';
 /** Each open level adds one more layer of this, so depth reads without an inset. */
 const DEPTH_SHADE = 'color-mix(in srgb, var(--tt-ink, #16161a) 4%, transparent)';
 
-// A tree shows many rows at once, so its type is one step smaller and lighter than a
-// form's: quiet names, regular-weight values, and controls that recede until used.
+// A tree shows many rows at once, so its type is small and thin, like a password
+// manager's field list: quiet names, light values, and controls that recede until used.
+// Weight 300 draws where the theme font ships it and falls back to regular elsewhere.
 const QUIET_TEXT = 'var(--tt-text, #5a5a66)';
 const labelSx = quietStyle('fieldLabel', { 'font-size': '11px', 'font-weight': '400', 'line-height': '14px', color: QUIET_TEXT });
-const valueSx = quietStyle('fieldValue', { 'font-size': '14px', 'line-height': '20px' });
+const valueSx = quietStyle('fieldValue', { 'font-size': '13px', 'font-weight': '300', 'line-height': '18px' });
 const labelInputSx = quietStyle(bareInput, labelSx);
 const valueInputSx = quietStyle(bareInput, valueSx);
-const hint = quietStyle('rowHint', { 'font-size': '12px', 'line-height': '16px' });
-const caps = quietStyle('sectionLabel', { 'font-size': '11px', 'font-weight': '500', 'line-height': '14px', color: QUIET_TEXT });
-const plainSmall = (...extra: Parameters<typeof quietSx>[1][]) => quietSx('buttonPlain', { 'font-size': '12px', 'font-weight': '500', 'min-height': '28px', color: QUIET_TEXT }, ...extra);
+const hint = quietStyle('rowHint', { 'font-size': '11px', 'font-weight': '300', 'line-height': '14px' });
+const caps = quietStyle('sectionLabel', { 'font-size': '11px', 'font-weight': '400', 'line-height': '14px', color: QUIET_TEXT });
+const plainSmall = (...extra: Parameters<typeof quietSx>[1][]) => quietSx('buttonPlain', { 'font-size': '11px', 'font-weight': '400', 'min-height': '24px', padding: '0 6px', color: QUIET_TEXT }, ...extra);
 // The value type recedes beside its value: the same dropdown, small and without a fill until hovered.
-const typeSelectSx = { width: 'auto', flexShrink: 0, alignSelf: 'center', minHeight: '28px', padding: '0 6px', fontSize: '12px', color: QUIET_TEXT, background: 'transparent' } as const;
+const typeSelectSx = { width: 'auto', flexShrink: 0, alignSelf: 'center', minHeight: '24px', padding: '0 4px', fontSize: '11px', fontWeight: 300, color: QUIET_TEXT, background: 'transparent', gap: '4px', '&::picker-icon': { flex: '0 0 10px', width: '10px', height: '10px' } } as const;
+const rowSx = { ...editRowSx, minHeight: '40px', padding: '0 4px 0 12px' };
+const smallIcon = { ...iconButton, width: '28px', minWidth: '28px', minHeight: '28px', '& svg': { width: '14px', height: '14px', strokeWidth: 1.5 } };
 
 type Tree = {
 	edit: boolean;
@@ -124,8 +127,8 @@ function AddRow({ parentKey, value, divided }: { parentKey: string; value: Neste
 	// A list whose schema names its items starts each new item in that shape.
 	const item = list ? nestedHintAt(tree.fields, [...path, value.length]) : null;
 	return <Box sx={divided ? quietStyle('rowDivider') : undefined}><Menu isLazy placement="bottom-start">
-		<MenuButton type="button" disabled={tree.disabled} sx={quietSx('buttonPlain', { width: '100%', 'justify-content': 'flex-start', padding: '0 12px', color: QUIET_TEXT, 'font-size': '13px', 'font-weight': '400' })}>
-			<Box as="span" display="flex" alignItems="center" gap="6px"><Plus size={14} aria-hidden />{list ? 'Add item' : 'Add field'}</Box>
+		<MenuButton type="button" disabled={tree.disabled} sx={quietSx('buttonPlain', { width: '100%', 'justify-content': 'flex-start', padding: '0 12px', color: QUIET_TEXT, 'font-size': '12px', 'font-weight': '300', 'min-height': '28px' })}>
+			<Box as="span" display="flex" alignItems="center" gap="6px"><Plus size={12} strokeWidth={1.5} aria-hidden />{list ? 'Add item' : 'Add field'}</Box>
 		</MenuButton>
 		<Portal><MenuList sx={menuList}>
 			{known.length > 0 && <MenuGroup title="From the schema">
@@ -176,14 +179,14 @@ const Node = React.memo(function Node({ value, parentKey, name, position, siblin
 	const body = open ? <NestedBlock path={path}><Children value={value as NestedValue[]} pathKey={pathKey} depth={depth + 1} /></NestedBlock> : null;
 
 	if (!tree.edit) {
-		if (!container) return <Box sx={quietStyle('row', { display: 'grid', gap: '0', padding: '5px 0', 'align-content': 'center' })} data-thing-nested-row={type}>
+		if (!container) return <Box sx={quietStyle('row', { display: 'grid', gap: '0', 'min-height': '40px', padding: '4px 0', 'align-content': 'center' })} data-thing-nested-row={type}>
 			<Box as="span" sx={labelSx}>{label}</Box>
 			<Box as="span" sx={quietStyle(valueSx, { 'white-space': 'pre-wrap' }, value === null ? { color: QUIET_TEXT } : false)}>{display(value)}</Box>
 		</Box>;
 		return <>
 			<Box as="button" type="button" sx={quietSx('disclosure')} aria-expanded={open} data-thing-nested-row={type} onClick={() => tree.toggle(pathKey, depth)}>
 				<Box as="span" sx={quietStyle('rowCopy', { gap: '0' })}>
-					<Box as="span" sx={quietStyle(valueSx, { 'font-weight': '500' })}>{label}</Box>
+					<Box as="span" sx={quietStyle(valueSx, { 'font-weight': '400' })}>{label}</Box>
 					<Box as="span" sx={hint}>{NESTED_TYPES[type].label} · {nestedSummary(value)}</Box>
 				</Box>
 				<QuietChevron open={open} />
@@ -195,8 +198,8 @@ const Node = React.memo(function Node({ value, parentKey, name, position, siblin
 	// An open `object` or `record` in a schema holds a Thing or a List.
 	const mismatch = !!schema && type !== 'empty' && type !== schema.type && !(container && ['object', 'record'].includes(schema.schemaType));
 	return <>
-		<Box sx={{ ...editRowSx, padding: '0 4px 0 12px' }} data-thing-nested-row={type}>
-			<Box display="grid" flex="1 1 0" minWidth={0} padding="5px 0">
+		<Box sx={rowSx} data-thing-nested-row={type}>
+			<Box display="grid" flex="1 1 0" minWidth={0} padding="4px 0">
 				{inList ? <Box as="span" sx={labelSx}>{label}</Box>
 					: <NameInput name={name} path={path} disabled={tree.disabled} autoFocus={tree.focusKey === pathKey} onCommit={next => tree.rename(path, next)} />}
 				{container ? <Box as="span" sx={hint}>{nestedSummary(value)}</Box>
@@ -210,7 +213,7 @@ const Node = React.memo(function Node({ value, parentKey, name, position, siblin
 				{NESTED_TYPE_IDS.map(id => <option key={id} value={id}>{NESTED_TYPES[id].label}</option>)}
 			</Box>
 			<Menu isLazy placement="bottom-end">
-				<MenuButton type="button" disabled={tree.disabled} aria-label={`More for ${label}`} title="Move, copy or remove" sx={iconButton}><MoreHorizontal size={16} aria-hidden /></MenuButton>
+				<MenuButton type="button" disabled={tree.disabled} aria-label={`More for ${label}`} title="Move, copy or remove" sx={smallIcon}><MoreHorizontal size={14} strokeWidth={1.5} aria-hidden /></MenuButton>
 				<Portal><MenuList sx={menuList}>
 					<MenuItem isDisabled={position === 0} onClick={() => tree.act(root => moveNestedValue(root, path, -1))}>Move up</MenuItem>
 					<MenuItem isDisabled={position === siblings - 1} onClick={() => tree.act(root => moveNestedValue(root, path, 1))}>Move down</MenuItem>
@@ -220,8 +223,8 @@ const Node = React.memo(function Node({ value, parentKey, name, position, siblin
 				</MenuList></Portal>
 			</Menu>
 			{/* Wider than a phone, a value row keeps the chevron's place so the type pickers line up. */}
-			{container ? <Box as="button" type="button" sx={iconButton} aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${label}`} onClick={() => tree.toggle(pathKey, depth)}><QuietChevron open={open} /></Box>
-				: <Box aria-hidden display={{ base: 'none', sm: 'block' }} width="32px" flexShrink={0} />}
+			{container ? <Box as="button" type="button" sx={smallIcon} aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${label}`} onClick={() => tree.toggle(pathKey, depth)}><QuietChevron open={open} /></Box>
+				: <Box aria-hidden display={{ base: 'none', sm: 'block' }} width="28px" flexShrink={0} />}
 		</Box>
 		{body}
 	</>;
@@ -286,11 +289,11 @@ export function ThingNested({ thing, schema, edit = false, disabled = false, ind
 			</Box>}
 			<Box sx={edit ? quietStyle('fieldRows') : quietStyle('section', { gap: '0' })} role="group" aria-label={label}>
 				{container ? <Children value={thing} pathKey="[]" depth={0} />
-					: edit ? <Box sx={{ ...editRowSx, padding: '0 4px 0 12px' }}><Box display="grid" flex="1 1 0" minWidth={0} padding="5px 0">
+					: edit ? <Box sx={rowSx}><Box display="grid" flex="1 1 0" minWidth={0} padding="4px 0">
 						<Box as="span" sx={labelSx}>{label}</Box>
 						<ValueInput value={thing} type={rootType} label={label} hint={null} disabled={disabled} onChange={next => act(() => next)} />
 					</Box></Box>
-						: <Box sx={quietStyle('row', { display: 'grid', gap: '0', padding: '5px 0' })}>
+						: <Box sx={quietStyle('row', { display: 'grid', gap: '0', 'min-height': '40px', padding: '4px 0' })}>
 							<Box as="span" sx={labelSx}>{label}</Box>
 							<Box as="span" sx={quietStyle(valueSx, { 'white-space': 'pre-wrap' })}>{display(thing)}</Box>
 						</Box>}
