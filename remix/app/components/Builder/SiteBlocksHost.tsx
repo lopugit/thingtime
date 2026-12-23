@@ -249,7 +249,7 @@ const SiteBlocksView = ({ path, children }: { path: string; children: React.Reac
 			{hasInjectedAbove ? (
 				// content already starts below the fixed nav, so the page's own
 				// clearance would be pure gap — shrink it for the whole subtree
-				<Box width="100%" sx={{ '--tt-nav-clearance': '12px' }}>
+				<Box className="ttSiteBlocksPage" width="100%" sx={{ '--tt-nav-clearance': '12px' }}>
 					{children}
 				</Box>
 			) : (

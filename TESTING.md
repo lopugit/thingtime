@@ -233,6 +233,31 @@ for numbers. See [Builder lists, scrolling and state](docs/builder-lists-and-scr
       `#tt-readable-docs`. Browsers get the static CDN shell by design, so check
       readable HTML with `curl`, not Chrome.
 
+## App pages, map padding and map taps (2026-12-23)
+
+Run `test:app-page:browser`, `test:webpages`, `test:maps` and
+`test:agent-overview` from `remix/`. The browser test draws the real page host,
+page frame and footer at 1280px and 360px with a synthetic page and map SDK.
+
+- [ ] A Webpage with `viewport: "app"` never scrolls the document
+      (`documentElement.scrollHeight === innerHeight`), shows no footer, starts
+      under the top bar, ends at the bottom edge (or above a navbar's bottom
+      dock), and its inner list scrolls. Check `/p/`, `/t/` (which has no page
+      frame, so a blank page is the failure) and a page made of one full-height
+      Component. A block that a saved app layout puts beside the page frame can
+      still be scrolled to.
+- [ ] Moving from an app page to any other page restores scrolling and the footer.
+- [ ] A page without `viewport` looks and scrolls as before.
+- [ ] Builder, Page, **Fill the screen (app page)** is off by default. Ticking it
+      shows in View before saving, survives Save and reload, and unticking
+      clears it. Edit and Layout keep the scrolling canvas.
+- [ ] `fitPadding` keeps fitted points clear of a sheet and refits when its
+      page-state value changes. `onMapClick` runs on the map background, never
+      on a marker, even when its label reads the selection and redraws.
+- [ ] Tick the box, close and reopen the Inspector: Save still works, and
+      Discard unticks it. Saving to a server below `api.webpages-resolve` 1.34.0
+      is refused with a message.
+
 ## Builder pitfalls: selects, form scope, refresh, remembered filters (2026-12-13)
 
 Run `test:builder-pitfalls:browser`, `test:seo`, `test:api-capabilities` and
