@@ -155,6 +155,7 @@
     "test:field-rows:browser": "node scripts/field-rows.browser.mjs",
     "test:quiet-surfaces:browser": "node scripts/quiet-surfaces.browser.mjs",
     "test:builder-pitfalls:browser": "node scripts/test-builder-pitfalls-ui.mjs",
+    "test:app-page:browser": "node scripts/app-page-viewport.browser.mjs",
     "benchmark:builder-lists": "node scripts/benchmark-builder-lists.mjs",
     "test:rate-limit": "node --import tsx --test app/api/utils/rateLimit/*.test.ts app/api/utils/subscriptions/tierCatalog.test.ts && node --experimental-test-module-mocks --import tsx --test app/api/utils/networkProbeAccess.test.mts app/api/utils/subscriptions/tierCatalogStore.test.mts",
     "test:root-data": "node --import tsx --test app/root-data.server.test.ts server/utils/apiFallback.test.ts app/utils/rootDataRecovery.test.ts app/utils/sessionRecovery.test.ts app/utils/rootDataLoader.test.ts",
