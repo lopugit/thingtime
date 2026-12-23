@@ -55,6 +55,35 @@ Original request (verbatim):
 - Never ask the owner which piece of work comes first. Owner (verbatim, 23 December 2026): "it should just be doing everything one after the other and picking the order autonomously". When several requested pieces are open, do all of them, one after another, in an order you choose: first what unblocks the owner or another chat soonest, then what is closest to a merged pull request, then the oldest. Say the order you chose in your report. This also covers a question relayed from another chat: decide it, or pass it to the project manager, and do not put it to the owner. A pause for usage is not a reason to ask either: the work keeps its order and continues after the reset.
 - Example (23 December 2026): the Routes chat had three builds left (split a route into days, the app data folder, the rest of permissions) and told the board chat that the owner had "an open priority question". The board chat then showed the owner "What should the permissions chat build first?" with two buttons. The owner answered "Just work on whatever you want and get it all done". The correct path was to choose the order and build all three.
 
+## Screenshots of every change, sent in the chat
+
+Original request (verbatim, 23 December 2026):
+
+> Can you please add a PM note to instruct all chats and add to AI_ALL.md that they should create screenshots at pretty much every change made and send it in their chat so the user can quickly scroll through and see progress before and after's please?
+
+- For every change that can be seen, take a screenshot before you change it
+  and another after, and send both in the chat (in Claude apps with
+  `SendUserFile`, display `render`; elsewhere with the host's file or image
+  attachment). The owner should be able to scroll the chat and follow the
+  progress without opening anything.
+- This covers web pages, Builder pages and saved Things, the Mac, iOS and
+  Commander apps, menus, dialogs and other open states, at the widths you
+  checked (desktop and 360 px where relevant). Send the screenshots as you go,
+  at each meaningful step, not only at the end.
+- For a change with no screen of its own (an API, a script, CI, a migration),
+  send a screenshot of the visible result when one exists, such as the page
+  that uses it, a rendered test or benchmark result, or the checks on the PR.
+- Give each screenshot a one-line caption that says what it shows and whether
+  it is before or after. Pair a before with its after where you can.
+- Screenshots follow the credential and privacy rules in this file: never
+  capture passwords, tokens, keys, verification codes or another person's
+  private data. Crop or skip the shot instead.
+- Screenshots are evidence of progress, not proof of acceptance. The checks in
+  [Browser and UI validation](#browser-and-ui-validation) and `TESTING.md`
+  still apply.
+- Project manager chats pass this rule on in their next message to each chat
+  they direct. They do not wake a stopped chat only to deliver it.
+
 ## Thingtime project manager chat
 
 Agent roles have their own instruction files in `agents/` since
