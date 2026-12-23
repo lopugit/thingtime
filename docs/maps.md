@@ -140,10 +140,10 @@ that contradict a fixed end or a strict priority return 400 naming the stops.
 Windows are soft: the search strongly avoids lateness and reports what remains.
 The solver is a heuristic (nearest-neighbour start, 2-opt, Or-opt, then seeded
 restarts), so it returns a good order rather than a proven optimum. Its time
-budget bounds improvement only. Pricing and first placing the stops has no stop
-limit, but returns 503 if it would hold the shared server for more than five
-seconds or use up its memory. Otherwise every stop is placed. The same request
-and travel times give the same order unless a slow server reaches that budget.
+budget bounds improvement only: every stop is placed first, however many there
+are. `budgetReached: true` in the reply means that a slow server ended the
+improvement early (see [time budget](#time-budget)). Without it, the same request
+and travel times give the same order.
 
 Results are stable for ties. An input order that is already as good comes back
 unchanged, so optimising `orderedStopIds` again returns the same order. Stops
@@ -179,7 +179,7 @@ The reply adds:
 | `reason` | The stop is left out because |
 | --- | --- |
 | `too-long` | Its drive, service, buffer and the break are longer than a day. |
-| `window` | Its arrival window cannot be met inside the hours, even alone. |
+| `window` | Its arrival window cannot be met inside the hours when it is the only stop of a day. |
 | `rule` | A stop that must come before it is unassigned. |
 | `max-days` | It did not fit in `maxDays` days, or on the listed free days. |
 | `date` | None of its dates is a day of the plan, or it has no room on them (1.6.0). |
@@ -231,7 +231,9 @@ replaces `startDate` and `skipWeekdays`; sending both returns 400. An entry is
 An entry may set `dayStart`, `dayEnd`, `maxMinutesPerDay` and `breakMinutes`. A
 field it leaves out keeps the value from `days`. A day ends at the earlier of
 `dayEnd` and `dayStart` plus `maxMinutesPerDay`. With `maxDays`, only the
-earliest dates are used. A repeated or invalid date returns 400.
+earliest dates are used. A repeated or invalid date returns 400, and so does an
+empty list: a plan needs at least one free day. Leave `dates` out to plan without
+dates.
 
 The days are used from the first one on. A free day without stops is returned
 with an empty `stopIds`, but only before a day that has some.
@@ -240,14 +242,14 @@ with an empty `stopIds`, but only before a day that has some.
 
 | `stops[]` field | Meaning |
 | --- | --- |
-| `dates` | The stop is done on one of these dates. An empty list sets nothing. |
+| `dates` | The stop is done on one of these dates. An empty list counts as absent, unlike an empty `days.dates`. |
 | `earliestDate`, `latestDate` | Not before, and not after, this date. |
 
 The fields combine, and each counts on its own. They need `days.dates` or
 `days.startDate`, and a fixed start or end cannot have them; otherwise the reply
 is 400. They are hard: a stop is never put on another date. When no allowed date
 is a day of the plan, or the allowed days are full, the stop is `unassigned`
-with reason `date`. Two stops whose rule contradicts their dates return 400.
+with reason `date`, also when it is too long or its window is closed. Two stops whose rule contradicts their dates return 400.
 
 With `startDate`, a stop can have a date far ahead. Working days without stops
 are then left out of `days`, so read the `date` of a day instead of counting
@@ -277,14 +279,23 @@ that plan.
 - A rule that puts a less important stop before a more important one is fine
   here. The first one is planned early, together with the stop that waits for it.
   When the two do not fit, it goes back to its own level.
-- The start point, and a fixed end, are planned with the first level.
+- The start point, and a fixed end, are planned with the first level. When there is
+  no room for the end, the least important stop stays out: one without dates
+  first, then the one with dates that has the least important level. An end that
+  a rule puts after a less important stop is planned together with that stop.
 - Without `days` the route is one long day. `priorityTolerance.minutes` applies
   and `days` does nothing. Windows are soft there, as in the other modes: a
   stop can be late, and `violations` lists it.
 
-In `strict` mode levels still come one after another across the days, so a stop
-whose dates do not agree with that order is left out with reason `date`. In
-`prefer` mode stops with dates are placed first, then the others.
+In `strict` mode the order of the levels comes before the dates: levels still
+come one after another across the days, so a stop whose dates do not agree with
+that is left out with reason `date`. In `prefer` mode stops with dates are placed
+first, then the others.
+
+A stop may only fit when another one takes the break of the day before it: a
+visit at 13:20 on a day that ends at 14:35, for example. A request with one of
+the fields of this section gets such a stop planned. One without them still gets
+it back as `unassigned`, as in 1.5.0.
 
 #### Reply
 
@@ -294,19 +305,30 @@ whose dates do not agree with that order is left out with reason `date`. In
 - `priorityDelay:{days, minutes}` on a `schedule` entry that less important stops
   made later than its best place. Absent when there is no delay. `minutes` is 0
   when the stop moved to another day.
+- `budgetReached:true` when a slow server ended the search early; see
+  [time budget](#time-budget). It is the only one of these fields that a request
+  without a schedule field can also get. Absent otherwise.
 
 ### Time budget
 
-The solver has no limit on stops, days or levels. Its budget is 5 seconds for one
-request: a calculation that holds the server longer is refused with 503. Inside
-that it searches for at most 3.4 seconds: 1.5 on the order of the whole route,
-0.4 on choosing a start point when `fixedStart` is false, and 1.5 on the days. The
-levels of a `tiered` plan share that time. Working out the travel times and giving
-every stop its first place come on top.
+The solver has no limit on stops, days or levels. It searches for at most 3.4
+seconds: 1.5 on the order of the whole route, 0.4 on choosing a start point when
+`fixedStart` is false, and 1.5 on the days. The levels of a `tiered` plan share
+that time. Working out the travel times and giving every stop its first place come
+on top, and always finish.
 
 The search is counted as work rather than measured by the clock, so the same
 request gives the same plan. On a server that is too slow for that, the clock
-stops the search, and the plan can differ.
+stops the search and the reply says `budgetReached: true`. That plan is complete
+and keeps every rule, but asking again later can give a better one, and what is
+promised about best places then only holds for the plans the solver got to
+compare.
+
+Running out of time never refuses a request that can be planned. 503 is left for
+two cases: too little free memory for the travel table, from roughly 8,000
+different locations on, and a calculation of 285 seconds, just before the host
+would cut the request off. One calculation holds its server process until it is
+done.
 
 Measured on an Apple silicon Mac that was also doing other work, on 24 December
 2026, 12 runs for each number: `costSource:'straight'`, three levels, a third of
@@ -318,9 +340,7 @@ the stops dated, a tenth with a window, and 15 to 63 free days.
 | 350 | 0.8 to 1.4 s | 0.6 to 1.6 s | 1.2 to 1.8 s | 1.1 to 1.6 s | 0.7 to 1.6 s | 2.0 to 3.8 s |
 | 500 | 0.8 to 1.2 s | 0.8 to 1.2 s | 1.5 to 2.1 s | 1.1 to 1.8 s | 1.3 to 1.9 s | 2.1 to 3.8 s |
 
-An earlier run, with more other work on the same Mac, took 4.7 seconds for 500
-stops in `strict` mode with a free start. That is the slowest combination, and the
-first one that a busy server would refuse.
+@@BIG@@
 
 The plan is a heuristic. It checks every hard rule, but on a full calendar it can
 miss a way to fit one more stop.

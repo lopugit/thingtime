@@ -21,8 +21,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   higher ones, but moves none of them to another day unless `priorityTolerance`
   allows it. The reply shows the date of each stop, the free minutes of each
   day, and how much a stop was delayed by less important ones. A stop without
-  room on its dates is returned as `unassigned` with reason `date`. Requests
-  without these fields get the same reply as before. See `docs/maps.md`.
+  room on its dates is returned as `unassigned` with reason `date`. A large route
+  is no longer refused when planning takes more than five seconds: it gets a
+  complete plan, with `budgetReached` when the search ended early. Requests
+  without the new fields get the same plan as before. See `docs/maps.md`.
   **Claude (AI)**
 - 2026-12-23: **Every device has Connection settings, and a paired Mac no longer
   looks disconnected.** The collapsed section on each device page shows pairing,

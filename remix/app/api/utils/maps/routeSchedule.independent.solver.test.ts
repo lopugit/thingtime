@@ -8,7 +8,7 @@ import { explainViolations, isDated, solveReferences, verifySchedulePlanIndepend
 // >>> REPOINT HERE: the module with the optimize operation, called as (ownerId, request) and answering the reply. <<<
 const SOLVER: { module: string; name: string } = { module: './mapbox.ts', name: 'mapboxOptimize' };
 
-// The budget in docs/maps.md. The server refuses a plan that takes longer.
+// Far above the times in docs/maps.md. The server never refuses a plan for its time.
 const TIME_BUDGET_MS = 5_000;
 // Wall-clock time depends on what else runs: the time is always reported, but only MAPS_TIMING=1 asserts it.
 const CHECK_TIMING = process.env.MAPS_TIMING === '1';

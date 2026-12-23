@@ -17852,9 +17852,11 @@ separate from deterministic discovery/lease tests.
   `violations`, and a rule loop returns 400 naming its stops. Repeat with
   `costSource:'straight'` and confirm no Mapbox request is made. With more
   than 25 different addresses, check the drawn line has no gaps.
-- [ ] A stop list too large to price or place within the server hold time
-  answers 503 `{ok:false,error}`, including when every stop shares one address
-  (`test:maps`). There is no maximum number of stops.
+- [ ] A slow server never refuses a route it can plan (`test:maps`): when the
+  clock ends the search, every stop is still placed or `unassigned` and the reply
+  has `budgetReached: true`. Only too little memory, or a calculation the host
+  would cut off, answers 503 `{ok:false,error}`. There is no maximum number of
+  stops.
 - [ ] Optimize about 50 half-hour stops with `days: {dayStart:'07:00',
   dayEnd:'17:00'}` (`test:maps`): every day ends by 17:00 including the drive
   back, every stop is in one day or in `unassigned` with a reason, and the same
@@ -17864,7 +17866,9 @@ separate from deterministic discovery/lease tests.
   (`test:maps`): each day has the date and hours you listed, stops with dates are
   on an allowed date or `unassigned` with reason `date`, and a priority 3 stop
   between two priority 2 stops never moves one of them to another day. The
-  delayed stop shows `priorityDelay`. Send the same request to a server that
+  delayed stop shows `priorityDelay`. Add `fixedEnd:true` with too much work: the
+  stop left out is the least important one, undated before dated. An empty
+  `days.dates` returns 400. Send the same request to a server that
   only has `api.maps` 1.5.0: the client must not offer these fields there.
   `MAPS_FUZZ=25` runs the random checks on 25 times as many routes.
   `MAPS_TIMING=1` also fails when 200, 350 or 500 stops take 5 seconds.

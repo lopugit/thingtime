@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { mapRoute } from './route';
 import { mapboxBrowserConfig, mapboxOptimize, MapsError } from './mapbox';
+import { apiEndpointDocs } from '../../../docs/apiDocs';
 import { SERVER_HOLD_MS, createWorkGuard } from '../../../utils/workGuard';
 import { verifySchedulePlanIndependently, type ScheduleInput } from './routeSchedule.independent.verifier';
 import { mapOperation } from '../../../routes/api/v1/maps/_maps';
@@ -152,7 +153,7 @@ test('a long chain of rules with a level for every stop gets a plan, never a ref
 	// The last stop of the chain is the most important, so it needs all the others.
 	const stops = Array.from({ length: count }, (_, index) => ({ id: `s${index}`, coordinates: [10 + (index * 37 % 101) / 100, (index * 53 % 97) / 100] as [number, number], serviceMinutes: 20, ...(index ? { priority: count - index } : {}) }));
 	const input: ScheduleInput = { stops, rules: stops.slice(2).map(({ id }, index) => ({ before: `s${index + 1}`, after: id })), priorityMode: 'tiered', days: { dayStart: '08:00', dayEnd: '17:00', dates } };
-	const check = (plan: Awaited<ReturnType<typeof mapboxOptimize>>) => {
+	const check = (plan: any) => {
 		assert.deepEqual(verifySchedulePlanIndependently(input, plan), []);
 		assert.equal(plan.orderedStopIds.length + (plan.unassigned?.length ?? 0), count);
 		// The start of the chain fills the days, whatever its levels: the rest has to wait for it.
@@ -162,10 +163,19 @@ test('a long chain of rules with a level for every stop gets a plan, never a ref
 	check(await mapboxOptimize('owner', { costSource: 'straight', ...input }));
 	let clock = 0;
 	const slow = t.mock.method(Date, 'now', () => clock += 1_000);
-	const plan = await mapboxOptimize('owner', { costSource: 'straight', ...input });
+	const plan: any = await mapboxOptimize('owner', { costSource: 'straight', ...input });
 	slow.mock.restore();
 	check(plan);
 	assert.equal(plan.budgetReached, true);
+});
+
+test('the schedule example in the API docs is a real answer', async () => {
+	const { requestExamples, responseExamples } = apiEndpointDocs.find(({ id }) => id === 'maps')!;
+	const sent = requestExamples!.find(({ body }: any) => body?.priorityMode === 'tiered')!;
+	const shown = responseExamples!.find(({ description }) => description?.startsWith('Plan on free days'))!;
+	const response = await mapRoute(request(sent.body), mapOperation, dependencies);
+	// The example leaves parts out, but changes none.
+	(assert as any).partialDeepStrictEqual(await response.json(), shown.body);
 });
 
 test('days.dates needs a free day, and a stop without dates of its own has none', async () => {
@@ -210,7 +220,7 @@ test('a clock that runs out ends the search, never the plan', async t => {
 		let clock = 0;
 		// Every look at the clock takes a second: far too slow for the search, and longer in all than SERVER_HOLD_MS.
 		const slow = t.mock.method(Date, 'now', () => clock += 1_000);
-		const plan = await mapboxOptimize('owner', { costSource: 'straight', ...input });
+		const plan: any = await mapboxOptimize('owner', { costSource: 'straight', ...input });
 		slow.mock.restore();
 		assert.ok(clock > SERVER_HOLD_MS);
 		assert.equal(plan.budgetReached, true);
