@@ -7048,6 +7048,7 @@ halves.
 - [ ] Commander ignore presets and history (20 December 2026): in Commander → Search → Custom ignore list, tick and
       untick macOS, Windows and Linux system files; each adds or removes only its own rules and other rules stay. After
       upgrading, an untouched default list must show macOS system files ticked once; unticking it must survive a restart.
+      The macOS preset includes Time Machine backups (23 December 2026): a backup must not add its files to the index.
       In Thingtime History → Files on this Mac, `/private/var` and cache paths must be gone, and "Include files
       Commander's ignore rules skip" must bring them back. Automated: `cargo test -p commander-indexer --lib
       history_follows_the_current_ignore_rules os_ignore_presets`, `npx vitest run` in `Commander/packages/protocol`
