@@ -123,7 +123,7 @@ test('cached root uses the same structural placement contract without removing s
 
 
 test('owner activation opens legacy and explicitly marked Builder Things without changing permalinks', () => {
-  const expected = { webpage: '/builder?page=owned', component: '/builder?thing=owned', action: '/builder?thing=owned', schema: '/builder?thing=owned' };
+  const expected = { webpage: '/builder?page=owned', component: '/thing/owned?edit=data', action: '/thing/owned?edit=data', schema: '/thing/owned?edit=data' };
   for (const [kind, href] of Object.entries(expected)) {
     const thing = { ...makeThing('owned', kind), author: { id: 'owner' } };
     assert.equal(thingOpenHref(thing, 'things', 'owner'), href);
@@ -133,7 +133,7 @@ test('owner activation opens legacy and explicitly marked Builder Things without
     assert.ok(!thingLink(thing).startsWith('/builder'));
   }
   const data = { ...makeThing('saved data/1', 'data'), thingtime: ['data', 'builder-thing'], author: { id: 'owner' } };
-  assert.equal(thingOpenHref(data, 'feed', 'owner'), '/builder?thing=saved%20data%2F1');
+  assert.equal(thingOpenHref(data, 'feed', 'owner'), '/thing/saved%20data%2F1?edit=data');
   assert.equal(thingBuilderHref({ ...data, thingtime: ['data'] }, 'owner'), null);
   assert.equal(thingBuilderHref({ ...data, author: null }, 'owner'), null);
   assert.equal(thingBuilderHref({ ...data, thingtime: ['folder', 'builder-thing'] }, 'owner'), '/builder?folder=saved%20data%2F1&kind=all');

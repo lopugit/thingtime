@@ -115,9 +115,9 @@ test('componentCardHref: the deep link, the shown design and the owner’s Build
 	// Two renditions of one library: the design id; otherwise the library.
 	assert.equal(componentCardHref(family, other), '/components/card?design=card-b');
 	assert.equal(componentCardHref(family, antd, null, '/docs'), '/components/card/docs?design=chakra');
-	// The owner's own component opens in the Builder; Docs stays on the docs page.
+	// The owner's own component opens in its page editor; Docs stays on the docs page.
 	const mine = source({ id: 'mine', author: { id: 'u1', username: 'ada', displayName: null, avatarUrl: null } });
-	assert.equal(componentCardHref(mine, mine, 'u1'), '/builder?thing=mine');
+	assert.equal(componentCardHref(mine, mine, 'u1'), '/thing/mine?edit=data');
 	assert.equal(componentCardHref(mine, mine, 'u1', '/docs'), `/components/${encodeURIComponent(mine.familyKey || mine.componentKey || mine.id)}/docs`);
 	assert.equal(componentCardHref(mine, mine, 'u2'), `/components/${encodeURIComponent(mine.familyKey || mine.componentKey || mine.id)}`);
 });
