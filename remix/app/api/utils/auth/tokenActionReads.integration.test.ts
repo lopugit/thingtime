@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
+import { AGENT_TOKEN_PRESETS } from '../agents/tokenRequestCore';
 
 // An Action started with an access token reads what that token reads. For every
 // token kind the reference is the token's own direct read of the same Thing
@@ -38,7 +39,6 @@ const FLAGS = [
 	{ name: 'sandboxReads', onlyCreatedThings: false, sandboxReads: true },
 	{ name: 'both flags', onlyCreatedThings: true, sandboxReads: true }
 ];
-const RULING = { todo: 'pending decision' };
 
 test('an Action reads what its access token reads', { skip: !base }, async (t) => {
 	const owner = await signUp(), other = await signUp(), key = `reads-${randomUUID().slice(0, 8)}`;
@@ -121,7 +121,9 @@ test('an Action reads what its access token reads', { skip: !base }, async (t) =
 			for (const name of NAMES) await t.test(`a ${name} schema by name`, async () => {
 				const known = await run({ op: 'things.search', schema: `${key}-${name}`, limit: 5 }), unknown = await run({ op: 'things.search', schema: `${key}-absent`, limit: 5 });
 				assert.equal(did(unknown), false);
-				assert.equal(did(known), await reads(schemas[name].id), JSON.stringify(known));
+				const may = await reads(schemas[name].id);
+				assert.equal(did(known), may, JSON.stringify(known));
+				if (!may) assert.equal(String(known.error).replace(`${key}-${name}`, ''), String(unknown.error).replace(`${key}-absent`, ''));
 			});
 			await t.test('ensure with matchFields', async () => {
 				const ensure = (title: string) => run({ op: 'things.ensure', schema: mine.id, key: title, values: { title }, matchFields: ['title'] });
@@ -132,6 +134,28 @@ test('an Action reads what its access token reads', { skip: !base }, async (t) =
 					assert.equal(did(data) && data.result.id === existing.id, may, `${name}: ${JSON.stringify(data)}`);
 					// A row the token may not read answers like a row that does not exist.
 					if (!may) assert.deepEqual([did(data), data.error], [did(absent), absent.error], name);
+				}
+			});
+			await t.test('ensure with a key', async () => {
+				const action = (await program([{ op: 'things.ensure', schema: mine.id, key: '$input.key', values: { title: 'kept' } }, { op: 'return', value: '$step.1' }], [{ name: 'key', type: 'text' }])).id;
+				const ensure = async (value: string, auth: Auth = token) => (await request('/api/v1/actions/run', 'POST', { action, inputs: { key: value } }, auth)).data;
+				const existing = await ensure('common', owner), may = await reads(existing.result.id);
+				const [first, absent] = [await ensure('common'), await ensure('absent')];
+				assert.deepEqual([did(first), first.error, Object.keys(first.result || {}).sort()], [did(absent), absent.error, Object.keys(absent.result || {}).sort()]);
+				if (!did(first)) return;
+				assert.equal(first.result.id === existing.result.id, may);
+				assert.equal(await reads(first.result.id), true);
+				assert.equal((await ensure('common')).result.id, first.result.id, 'the second run returns the same row');
+				assert.equal((await ensure('common', owner)).result.id, existing.result.id, 'the owner keeps the first row');
+				await ensure('race', owner);
+				const raced = await Promise.all(Array.from({ length: 4 }, () => ensure('race')));
+				assert.equal(new Set(raced.map((data) => data.result?.id)).size, 1, JSON.stringify(raced.map((data) => data.error)));
+			});
+			await t.test('export takes no token', async () => {
+				for (const name of NAMES) {
+					const [withToken, signedOut] = [await request('/api/v1/things/export', 'POST', { ids: [things[name]] }, token), await request('/api/v1/things/export', 'POST', { ids: [things[name]] }, {})];
+					assert.deepEqual([withToken.status, withToken.data.ok, withToken.data.error], [signedOut.status, signedOut.data.ok, signedOut.data.error], name);
+					assert.equal(withToken.data.ok === true, name !== 'private', JSON.stringify(withToken.data));
 				}
 			});
 			await t.test('the list of runs is not for tokens', async () => {
@@ -146,18 +170,82 @@ test('an Action reads what its access token reads', { skip: !base }, async (t) =
 					assert.deepEqual([page.status, page.data.ok], [signedOut.status, signedOut.data.ok], `resolve ${name}`);
 				}
 			});
-			for (const name of NAMES) {
-				const may = await reads(actions[name].id), ran = async (body: Json) => did((await start(body)).data);
-				await t.test(`the owner’s ${name} Action by id`, async () => {
-					assert.equal(await ran({ action: actions[name].id }), may);
-					assert.equal(did(await run({ op: 'actions.invoke', action: actions[name].id, inputs: {} })), may);
-				});
-				await t.test(`the owner’s ${name} Action from a control`, may ? {} : RULING, async () => assert.equal(await ran({ action: actions[name].id, source: 'component' }), may));
-				await t.test(`the owner’s ${name} Action by key`, may ? {} : RULING, async () => {
-					assert.equal(await ran({ action: `${key}-${name}` }), may);
-					assert.equal(did(await run({ op: 'actions.invoke', action: `${key}-${name}`, inputs: {} })), may);
-				});
-			}
+			for (const name of NAMES) await t.test(`the owner’s ${name} Action`, async () => {
+				const may = await reads(actions[name].id), id = actions[name].id, byKey = `${key}-${name}`;
+				// One refusal, whether the Action is unreadable or does not exist.
+				const same = async (known: Json, absent: Json, ref: string, none: string) => {
+					const [one, two] = [await start({ ...known }), await start({ ...absent })];
+					assert.equal(did(one.data), may, JSON.stringify(one.data));
+					if (!may) assert.deepEqual([one.status, String(one.data.error).replace(ref, '')], [two.status, String(two.data.error).replace(none, '')]);
+				};
+				const none = randomUUID();
+				await same({ action: id }, { action: none }, id, none);
+				await same({ action: byKey }, { action: `${key}-absent` }, byKey, `${key}-absent`);
+				await same({ action: id, source: 'component' }, { action: none, source: 'component' }, id, none);
+				await same({ action: byKey, source: 'component' }, { action: `${key}-absent`, source: 'component' }, byKey, `${key}-absent`);
+				for (const ref of [id, byKey]) assert.equal(did(await run({ op: 'actions.invoke', action: ref, inputs: {} })), may, `invoke ${ref}`);
+			});
+			await t.test('the token’s own Action by id, by key and from a control', async () => {
+				const own = await program([{ op: 'return', value: 'own' }]);
+				for (const action of [own.id, own.crystal.actionKey]) for (const source of [undefined, 'component']) assert.equal((await start({ action, source })).data.result, 'own', `${action} ${source}`);
+			});
 		});
 	}
+
+	const mint = async (body: Json) => {
+		const { data } = await request('/api/v1/tokens', 'POST', { name: 'Reads', expiresInMs: 3_600_000, ...body }, owner);
+		assert.ok(data.token, JSON.stringify(data));
+		return { auth: { Authorization: `Bearer ${data.token}` }, id: data.tokenInfo.id as string };
+	};
+	const grant = async (thing: Json, tokens: { id: string }[]) => {
+		const { data } = await request('/api/v1/things', 'PATCH', { id: thing.id, tokenAcl: tokens.map(({ id }) => `tt:token/${id}`) }, owner);
+		assert.equal(data.ok, true, JSON.stringify(data));
+	};
+	const runs = async (body: Json, auth: Auth) => (await request('/api/v1/actions/run', 'POST', body, auth)).data;
+
+	await t.test('two tokens keep a row each', async () => {
+		const tokens = [await mint({ scopes: ['things', 'actions.run'], sandboxReads: true }), await mint({ scopes: ['things', 'actions.run'], sandboxReads: true })];
+		const action = await save(owner, 'action', { name: 'Ensure', actionKey: `${key}-ensure`, version: 1, capabilities: [{ capability: 'things.read' }, { capability: 'things.create' }], steps: [{ op: 'things.ensure', schema: schema.id, key: 'one', values: { title: 'one' } }, { op: 'return', value: '$step.1.id' }] }, AUDIENCES.private);
+		await grant(action, tokens); await grant(schema, tokens);
+		const ids = [];
+		for (const round of [0, 1]) for (const [index, { auth }] of tokens.entries()) {
+			const data = await runs({ action: action.id }, auth);
+			assert.equal(data.status, 'ok', JSON.stringify(data));
+			ids.push(data.result);
+			assert.equal(data.result, ids[index], `round ${round}`);
+		}
+		assert.notEqual(ids[0], ids[1]);
+	});
+	await t.test('ensure still stops at a readable row that does not fit', async () => {
+		const { auth } = await mint({ scopes: ['things', 'actions.run'], visibility: 'private' });
+		const other = await save(owner, 'schema', { name: `${key}-other`, fields: titled }, AUDIENCES.private);
+		const crystal = (of: Json) => ({ name: 'Fit', actionKey: `${key}-fit`, version: 1, capabilities: [{ capability: 'things.read' }, { capability: 'things.create' }], steps: [{ op: 'things.ensure', schema: of.id, key: 'fit', values: { title: 'x' } }] });
+		const action = await save(owner, 'action', crystal(schemas.private), AUDIENCES.private);
+		assert.equal((await runs({ action: action.id }, owner)).status, 'ok');
+		assert.equal((await request('/api/v1/things', 'PATCH', { id: action.id, crystal: crystal(other) }, owner)).data.ok, true);
+		assert.match(String((await runs({ action: action.id }, auth)).error), /unavailable or incompatible/);
+	});
+	await t.test('agent presets with the Run actions permission added', async (t) => {
+		for (const preset of AGENT_TOKEN_PRESETS) await t.test(preset.id, async () => {
+			assert.equal(preset.scopes.includes('actions.run'), false, 'the owner adds actions.run by hand');
+			const token = await mint({ scopes: [...preset.scopes, 'actions.run'], onlyCreatedThings: preset.onlyCreatedThings, sandboxReads: preset.sandboxReads });
+			const picked = await save(owner, 'action', { name: 'Picked', actionKey: `${key}-picked-${preset.id}`, version: 1, capabilities: [], steps: [{ op: 'return', value: 'picked' }] }, AUDIENCES.private);
+			if (preset.needsThings) await grant(picked, [token]);
+			const expected = preset.sandboxReads && !preset.needsThings ? undefined : 'picked';
+			for (const body of [{ action: picked.id }, { action: picked.crystal.actionKey }, { action: picked.id, source: 'component' }]) assert.equal((await runs(body, token.auth)).result ?? undefined, expected, JSON.stringify(body));
+		});
+	});
+	await t.test('a run neither returns nor stores a Vault value', async (t) => {
+		const value = `synthetic-${randomUUID()}`;
+		const saved = await request('/api/v1/lopu/vault', 'POST', { action: 'save-secret', name: 'Synthetic', key: 'SYNTHETIC', value }, owner);
+		if (!saved.data.entry) return t.skip('Vault is not configured on this stack');
+		const { auth } = await mint({ scopes: ['things', 'actions.run'], onlyCreatedThings: true, sandboxReads: true });
+		// The query is too long on purpose, so the step stops before any provider call.
+		const action = await save(auth, 'action', { name: 'Lookup', actionKey: `${key}-lookup`, version: 1, inputs: [{ name: 'q', type: 'text' }], capabilities: [{ capability: 'lookup', providers: ['google-geocoding'] }], steps: [{ op: 'lookup', provider: 'google-geocoding', credentialId: saved.data.entry.id, query: '$input.q' }, { op: 'return', value: '$step.1' }] }, AUDIENCES.private);
+		const data = await runs({ action: action.id, inputs: { q: 'x'.repeat(501) } }, auth);
+		assert.equal(data.status, 'error', JSON.stringify(data));
+		const stored = await request(`/api/v1/actions/runs?action=${action.id}`, 'GET', undefined, owner);
+		assert.equal(stored.data.runs.length, 1);
+		assert.equal(JSON.stringify([data, stored.data]).includes(value), false);
+	});
 });

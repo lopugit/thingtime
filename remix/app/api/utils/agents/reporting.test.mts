@@ -5,6 +5,7 @@ import { StorageMutationError } from '../storage/storageCore';
 let docs: any[] = [], characters: any[] = [], calls = 0, revoked = false, missingScope = false, disabled = false, member = true, customPlane = false, publicSpace = false, wrongAccount = false, badSchema = false, crashAfterWrite = false;
 let grantFailureAt: string | null = null;
 let grantCalls = 0;
+let runViewer: any = null;
 let snapshotConflicts = 0, projectionConflicts = 0, stableReadDenied = false;
 let postModeration: string | undefined, projectionOverride: Record<string, unknown> | null, createPostCalls: number, updatePostCalls: number;
 const owner = { _id: 'owner', id: 'owner', username: 'owner' };
@@ -99,6 +100,7 @@ mock.module('../things/things', { namedExports: {
   }
 } });
 mock.module('../actions/execute', { namedExports: { runAction: async (viewer: any, request: any, _shared: any, context: any) => {
+  runViewer = viewer;
   calls++; await context.assertAuthorized();
   if (disabled) characters[0].meta.character.disabled = true;
   if (request.action === 'action-updateWorkItem') {
@@ -148,6 +150,13 @@ test('get independently reads back Character-authored private rows visible to th
   reset(); await prepare(); const created = await report(); assert.equal(created.ok, true);
   const read = await agentReporting(request(), body('get')); assert.equal(read.ok, true); assert.equal(read.records.length, 1); assert.equal(read.records[0].author.id, characters[0]._id);
   assert.equal((await agentReporting(request(), body('get', { recordIds: ['overview'] }))).ok, false);
+});
+test('a report runs the saved Action by id as the task Character, not with the reporting token', async () => {
+  for (const sandboxReads of [false, true]) {
+    reset(); Object.assign(pat, { sandboxReads }); runViewer = null;
+    try { await prepare(); assert.equal((await report()).ok, true); } finally { delete (pat as any).sandboxReads; }
+    assert.deepEqual(runViewer, { id: characters[0]._id, username: characters[0].username });
+  }
 });
 test('revocation before a step and disabled Character after a write fence completion', async () => {
   reset(); await prepare(); revoked = true; assert.equal((await report()).ok, false); assert.equal(calls, 0);
