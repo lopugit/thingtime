@@ -16,6 +16,7 @@ import type { BuilderNavVariant } from '../Nav/navVariant';
 import type { SettingsTab } from '../Settings/settingsTabs';
 import type { ComponentThingLike, ComponentsByRef } from '../Builder/WebpageBlocksRenderer';
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { audienceOfAcl } from '../Sharing/audienceCore';
 
 // What an app-shell surface (the navbar, the drawer body) draws: a Builder
 // page document (blocks plus the Components they reference). With no saved
@@ -117,16 +118,32 @@ type ResolvedNavPage = {
 	componentsByRef: ComponentsByRef;
 };
 
-/** The resolved page, only when it is the viewer's own copy of this surface.
- * A system-seeded copy, someone else's page or a held page returns null and
- * the code-defined Component stays. */
-export const acceptResolvedNav = (resolved: ResolvedNavPage | null, viewerId: string, pageKey: string): ShellNavDocument | null => {
+const acceptPageBy = (resolved: ResolvedNavPage | null, authorId: string, pageKey: string): ShellNavDocument | null => {
 	const page = resolved?.page;
-	if (!page || resolved.source !== 'user' || page.executionHeld) return null;
-	if (page.author?.id !== viewerId || typeof page.id !== 'string' || page.crystal?.pageKey !== pageKey) return null;
+	if (!page || page.executionHeld) return null;
+	if (!authorId || page.author?.id !== authorId || typeof page.id !== 'string' || page.crystal?.pageKey !== pageKey) return null;
 	const blocks = page.crystal.blocks;
 	if (!Array.isArray(blocks)) return null;
 	return { pageId: page.id, blocks: blocks as WebpageBlock[], componentsByRef: resolved.componentsByRef || {} };
+};
+
+/** The resolved page, only when it is the viewer's own copy of this surface.
+ * A system-seeded copy, someone else's page or a held page returns null and
+ * the code-defined Component stays. */
+export const acceptResolvedNav = (resolved: ResolvedNavPage | null, viewerId: string, pageKey: string): ShellNavDocument | null =>
+	resolved?.source === 'user' ? acceptPageBy(resolved, viewerId, pageKey) : null;
+
+/** Another person's profile page, only when that person wrote it. The resolver
+ * answers source 'system' for any page the viewer does not own, so the author
+ * decides: a system-seeded page has none. */
+export const acceptOwnerProfile = (resolved: ResolvedNavPage | null, ownerId: string): ShellNavDocument | null => acceptPageBy(resolved, ownerId, PROFILE_PAGE_KEY);
+
+/** Who the viewer's own profile page is shared with, as its settings switch
+ * shows it. An inherited audience is not known here, so it counts as custom. */
+export const profilePageSharing = (acl: readonly string[] | undefined): 'public' | 'private' | 'custom' => {
+	if (acl?.includes('tt:inherit')) return 'custom';
+	const audience = audienceOfAcl(acl);
+	return audience === 'public' || audience === 'private' ? audience : 'custom';
 };
 
 export const navDocumentCacheKey = (viewerId: string, dataPlane: string, variant: BuilderNavVariant): string => `tt-shell-nav:${dataPlane}:${viewerId}:${variant}`;
@@ -135,6 +152,9 @@ export const drawerDocumentCacheKey = (viewerId: string, dataPlane: string): str
 
 export const thingPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-thing:${dataPlane}:${viewerId}`;
 export const profilePageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-profile:${dataPlane}:${viewerId}`;
+// Another person's profile page, as this viewer may read it.
+export const OWNER_PROFILE_CACHE_PREFIX = 'tt-shell-profile-of:';
+export const ownerProfileDocumentCacheKey = (viewerId: string | null, ownerId: string, dataPlane: string): string => `${OWNER_PROFILE_CACHE_PREFIX}${dataPlane}:${viewerId || 'anon'}:${ownerId}`;
 export const thingsPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-things:${dataPlane}:${viewerId}`;
 export const feedPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-feed:${dataPlane}:${viewerId}`;
 export const messagesPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-messages:${dataPlane}:${viewerId}`;

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 
 const { spawn } = require('node:child_process');
-const { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } = require('node:fs');
+const { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, utimesSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 
@@ -130,6 +130,27 @@ test('a patched dependency linked with its original files is reported unpatched'
 		rmSync(missing, { recursive: true, force: true });
 	}
 	assert.deepEqual(unpatchedDependencies({ baseDir: path.join(tmpdir(), 'tt-no-such-checkout') }), []);
+});
+
+// Reproduced 22 Dec 2026 on the Windows runner: pnpm keeps 60 characters there,
+// so the folder is `@scope+pkg@1.2.3_pa_<hash>` and a patched install read as unpatched.
+test('a patched folder that pnpm shortened is still found', () => {
+	const directory = mkdtempSync(path.join(tmpdir(), 'tt-shortened-'));
+	try {
+		fakeInstall(directory, { patched: true });
+		const store = path.join(directory, 'node_modules', '.pnpm');
+		const short = `@scope+pkg@1.2.3_pa_${'a1'.repeat(16)}`;
+		renameSync(path.join(store, '@scope+pkg@1.2.3_patch_hash=abc'), path.join(store, short));
+		assert.deepEqual(unpatchedDependencies({ baseDir: directory }), []);
+		writeFileSync(path.join(store, short, 'node_modules', '@scope', 'pkg', 'dist', 'index.js'), 'const a = 1;\n');
+		assert.deepEqual(unpatchedDependencies({ baseDir: directory }), ['@scope/pkg@1.2.3']);
+		// another package that only shares the kept start is not this one
+		mkdirSync(path.join(store, `@scope+pkg@1.2.3_pa_${'b2'.repeat(16)}`, 'node_modules', 'other'), { recursive: true });
+		writeFileSync(path.join(store, short, 'node_modules', '@scope', 'pkg', 'dist', 'index.js'), '// Thingtime patch: the fix\n');
+		assert.deepEqual(unpatchedDependencies({ baseDir: directory }), []);
+	} finally {
+		rmSync(directory, { recursive: true, force: true });
+	}
 });
 
 test('an unpatched dependency forces one relink, since a plain install keeps the files', () => {

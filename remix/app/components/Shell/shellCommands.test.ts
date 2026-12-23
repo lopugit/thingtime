@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { effectSteps } from '../Actions/effectTriggers';
 import { isGestureOnly } from '../Actions/localUiEffects';
-import { SHELL_COMMANDS, SHELL_PREFERENCES, checkShellPreference, runShellCommand, type ShellCommandTools, type ShellNotice } from './shellCommands';
+import { SHELL_COMMANDS, SHELL_PREFERENCES, checkShellPreference, runShellCommand, visitorProfileHandlers, type ShellCommandTools, type ShellNotice } from './shellCommands';
 
 const harness = (overrides: Partial<ShellCommandTools> = {}) => {
 	const notices: ShellNotice[] = [];
@@ -93,4 +93,17 @@ test('the drawer commands are registered, and with no drawer handlers they only 
 	const outside = harness({ handlers: { 'drawer.toggle': () => {} } });
 	for (const name of drawer) assert.equal(runShellCommand({ op: 'command', name, list: 'top', ids: [] }, null, outside.tools), 'unavailable', name);
 	assert.equal(outside.notices.length, drawer.length);
+});
+
+test("another person's profile page cannot edit, log out or resend for the visitor", () => {
+	const all = harness().tools.handlers;
+	const handlers = visitorProfileHandlers(all);
+	assert.deepEqual(Object.keys(handlers).sort(), ['profile.filters.toggle', 'profile.go', 'profile.share', 'profile.theme']);
+	assert.equal(handlers['profile.share'], all['profile.share']);
+	for (const name of ['profile.edit', 'profile.logout', 'profile.resend']) {
+		const { tools, calls } = harness({ handlers });
+		assert.equal(runShellCommand({ op: 'command', name }, null, tools), 'unavailable', name);
+		assert.deepEqual(calls, []);
+	}
+	assert.deepEqual(visitorProfileHandlers({}), {});
 });
