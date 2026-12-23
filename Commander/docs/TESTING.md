@@ -80,6 +80,10 @@
       system files is ticked; untick it, restart Commander and confirm it stays unticked. Search for a file under
       `/private/var` before and after the next full scan: it must leave search, and
       `sqlite3 -readonly <index> "select count(*) from ignore_policy"` must list each root.
+- [ ] Time Machine disks (23 December 2026): the macOS preset lists four Time Machine rules, and an upgraded install that
+      had the preset ticked gains them once. Run a backup with live updates on. `select count(*) from record_history
+      where path >= '/Volumes/<disk>/' and path < '/Volumes/<disk>0'` must grow by a few rows at most, not by the
+      number of files in the backup, and Commander's Node process must return to idle afterwards.
 - [ ] File history in Thingtime (20 December 2026): with this Commander installed, the Thingtime Mac app's History page
       must list the disposable file's Removed, Changed and Added rows newest first under "Files on this Mac". An older
       Commander that cannot page newest first must be reported as needing an update, not as an empty history.

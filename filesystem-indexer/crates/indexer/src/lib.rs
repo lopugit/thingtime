@@ -3740,6 +3740,10 @@ mod tests {
                     "**/.DocumentRevisions-V100/**",
                     "**/.TemporaryItems/**",
                     ".DS_Store",
+                    "/Volumes/*/????-??-??-??????.{backup,previous,inprogress,interrupted}/**",
+                    "/Volumes/.timemachine/**",
+                    "/Volumes/com.apple.TimeMachine.localsnapshots/**",
+                    "**/Backups.backupdb/**",
                 ],
                 &[
                     "/private/var/log/system.log",
@@ -3749,6 +3753,10 @@ mod tests {
                     "/Library/Logs/DiagnosticReports/x.ips",
                     "/Volumes/Backup/.Spotlight-V100/store",
                     "/Users/me/Documents/.DS_Store",
+                    "/Volumes/Time Machine 4TB/2026-12-22-203425.previous",
+                    "/Volumes/Time Machine 4TB/2026-12-23-200312.inprogress/Data/a.txt",
+                    "/Volumes/.timemachine/ABC/2026-12-22-203425.backup/Data/a.txt",
+                    "/Volumes/Old/Backups.backupdb/Mac/Latest/a.txt",
                 ],
                 &[
                     "/Applications/Safari.app",
@@ -3757,6 +3765,7 @@ mod tests {
                     "/Users/me/Documents/report.pdf",
                     "/Users/me/Library/Mobile Documents/notes.txt",
                     "/Volumes/Backup/photos/a.jpg",
+                    "/Volumes/Photos/2026-12-22-203425/a.jpg",
                 ],
             ),
             (
