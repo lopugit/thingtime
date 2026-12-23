@@ -104,7 +104,9 @@ free sign-ups (10 per 15 minutes):
 
 Automated: `test:acl:relational`, `test:actions`, `test:webpages` and
 `test:app-data-folder:integration`. The last one uses the set-up of "Run
-grants" above and 2 accounts.
+grants" above and 4 accounts. A search step must never drop a condition it does
+not know: `searchFolder.test.mts` compares the query of every kind of run with
+and without `folderId`.
 
 Manual, with two synthetic accounts and a public page that has a button for a
 server Action with `appData: true`:
@@ -137,6 +139,12 @@ server Action with `appData: true`:
 - [ ] Share the folder with somebody and press the button: nothing is saved,
       and only the visitor's toast says why.
 - [ ] The Action page has one line that says it uses the runner's folder.
+- [ ] Put an `activationAction` on a private page of an app, with a server
+      Action that uses `things.ensure` with `folderId: "$app.dataFolderId"`.
+      Open the page: the row is in the app's data folder, and opening the page
+      again makes no second row or folder.
+- [ ] Give a `things.search` step a `folderId`: the list shows only rows
+      directly in that folder. Clear the value: it shows every row again.
 - [ ] Export the folder with the default options while the app's schema is
       private: the file downloads, and the dialog stays open with one line that
       says the app's own definitions are not included.

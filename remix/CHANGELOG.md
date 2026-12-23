@@ -13,6 +13,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **An app can fill its own data folder when a page opens, and look
+  in one folder only.** An Action that a private page runs by itself now knows
+  `$app.dataFolderId`, the same folder as a button on that page. A
+  `things.search` step keeps `folderId` and returns only the rows directly in
+  that folder; before, the field was dropped without a word. It only narrows a
+  search. APIs: `api.actions-run` 1.52.0, `api.things` 1.85.0,
+  `api.things-update` 1.45.0. **Claude (AI)**
 - 2026-12-24: **An imported app uses its own Things.** When you import an app
   from a file, the requests, conditions and calculations in its Actions now
   point at the imported Things and the imported folder. Before, they kept the
