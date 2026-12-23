@@ -103,13 +103,22 @@ test('find every reference in shared Components and pages', { skip: !base }, asy
 			assert.equal(edit.status, 200, `A stored one does not block an unrelated edit: ${edit.data.error}`);
 			assert.equal((await save(shared.id, empty, owner.cookie)).status, 200);
 		});
-		for (const [name, crystal] of Object.entries({ ...valueForms(own.crystal.actionKey), ...markerValueForms(own.crystal.actionKey, open.id) })) await t.test(`Component, ${name}: a value that chooses an Action needs access`, async () => {
-			const stored = { ...valueForms('none'), ...markerValueForms('none', open.id) }[name];
+		for (const [name, crystal] of Object.entries({ ...valueForms(own.crystal.actionKey, open.id), ...markerValueForms(own.crystal.actionKey, open.id) })) await t.test(`Component, ${name}: a value that chooses an Action needs access`, async () => {
+			const stored = { ...valueForms('none', open.id), ...markerValueForms('none', open.id) }[name];
 			assert.equal((await save(shared.id, stored, owner.cookie)).status, 200);
 			assert.equal((await save(shared.id, crystal, writer.cookie)).status, 403);
 			const edit = await save(shared.id, { ...stored, render: { ...stored.render, children: ['Changed text', ...stored.render.children] } }, writer.cookie);
 			assert.equal(edit.status, 200, edit.data.error);
 			assert.equal((await save(shared.id, crystal, owner.cookie)).status, 200);
+			assert.equal((await save(shared.id, { ...empty, args: [] }, owner.cookie)).status, 200);
+		});
+		await t.test('Component, argument with a fallback: only the owner changes the value, even to a readable Action', async () => {
+			const chosen = valueForms(open.id, open.id)['argument with a fallback'];
+			assert.equal((await save(shared.id, valueForms('none', open.id)['argument with a fallback'], owner.cookie)).status, 200);
+			const changed = await save(shared.id, chosen, writer.cookie);
+			assert.equal(changed.status, 403);
+			assert.match(changed.data.error, byValue);
+			assert.equal((await save(shared.id, chosen, owner.cookie)).status, 200);
 			assert.equal((await save(shared.id, { ...empty, args: [] }, owner.cookie)).status, 200);
 		});
 		for (const [name, crystal] of Object.entries(markerValueForms(own.crystal.actionKey, open.id))) await t.test(`Component, ${name}: only the owner adds a marker control whose Action comes from the point`, async () => {

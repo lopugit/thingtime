@@ -117,7 +117,7 @@ export const computedSourceForms = (ref: string): Record<string, Json> => ({
 
 /** Stored controls that take their Action from a value: the same Component with
  * another value. */
-export const valueForms = (value: string): Record<string, Json> => {
+export const valueForms = (value: string, spare = 'spare'): Record<string, Json> => {
 	const chosen = button({ ttAction: '{chosen}' });
 	const crystal = (node: Json, extra: Json = {}): Json => ({ render: { tag: 'div', children: [node] }, args: [], savedArgs: {}, ...extra });
 	return {
@@ -126,6 +126,7 @@ export const valueForms = (value: string): Record<string, Json> => {
 		'saved argument in an expression': crystal(written({ ttExpr: ['concat', { ttArg: 'chosen' }, ''] }), { savedArgs: { chosen: value } }),
 		'derived name': crystal({ ttLet: { bind: { chosen: value }, node: chosen } }),
 		'derived name, second step': crystal({ ttLet: { bind: { first: value, chosen: '{first}' }, node: chosen } }),
+		'argument with a fallback': crystal({ ttLet: { bind: { chosen: value }, node: written({ ttArg: 'chosen', fallback: 'spare' }) } }, { savedArgs: { spare } }),
 		'derived list': crystal({ ttLet: { bind: { rows: [{ chosen: value }] }, node: { ttEach: { arg: 'rows', node: button({ ttAction: '{item.chosen}' }) } } } }),
 		'template prop': crystal(template(button({ ttAction: '{props.chosen}' }), { props: { chosen: value } })),
 		'slot binding': crystal(template({ ttSlot: 'default', bind: { chosen: value } }, { children: [button({ ttAction: '{slot.chosen}' })] }))
