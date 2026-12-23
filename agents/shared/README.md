@@ -215,6 +215,9 @@ The usage rules are in `agents/PM/README.md` and apply to every role.
   priority questions, which chat does what, and usage.
 - The Lead Dev decides code and merge matters: whether a pull request is
   correct and safe, what must change before it merges, and the merge order.
+- The Device Manager (`agents/device-manager/README.md`) looks after the
+  owner's Mac: free disk space, merged worktrees, caches and leftover
+  processes. It deletes only duplicate data. Send it disk and load problems.
 - A product or design question that comes up in a review goes to the project
   manager. A code or merge problem that comes up in a project-manager run
   goes to the Lead Dev. Each passes it on once, by message, and records it.
