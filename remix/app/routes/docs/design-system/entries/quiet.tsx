@@ -2,6 +2,7 @@ import type { DesignSystemEntry } from '../entries';
 import { buttonWeightsStories } from './ButtonWeightsStories';
 import { disclosureRowsStories } from './DisclosureRowsStories';
 import { fieldRowsStories } from './FieldRowsStories';
+import { fieldsAndDropdownsStories } from './FieldsAndDropdownsStories';
 import { listRowsStories } from './ListRowsStories';
 import { quietSurfacesStories } from './QuietSurfacesStories';
 
@@ -435,6 +436,70 @@ export const quietEntries: DesignSystemEntry[] = [
 			'Done: thingMods.test.ts (in test:passwords) reads the layout’s shape from the registered schema; test:passwords:editor-ui exercises view, edit, cancel, add field and reorder at desktop and phone widths.',
 			'Next: other Things whose schema has an ordered { label, type, value } list.',
 			'Later: nested objects and open records, which still use the JSON tree.'
+		]
+	},
+	{
+		slug: 'fields-and-dropdowns',
+		title: 'Fields and dropdowns',
+		status: 'Adopted',
+		summary:
+			'One control of each kind: one dropdown, one text field, one search field, one tick box, one switch and one button size. Use the plain control and pass no size, variant or background. The theme gives the Chakra and the raw HTML versions the same look.',
+		notes:
+			'Dropdowns stay native <select> elements, so keyboard, touch, forms and assistive technology work as the browser intends. Where the browser supports customisable selects, the theme also draws the open list. Safari and Firefox show the system list.',
+		anatomy: [
+			'Field and dropdown: --tt-surface-alt wash, no border, 36px tall, 14px text, 12px inset, 8px radius (--tt-radius-sm).',
+			'Open list: a --tt-card card with the popover shadow, 36px rows (44px on touch) and a trailing check on the chosen option.',
+			'Search field: the text field with a 16px search icon in an InputLeftElement.',
+			'Tick box and radio: 16px, 14px label. Switch: one size.',
+			'Button: 32px tall. size="xs" is an alias of size="sm".'
+		],
+		stories: fieldsAndDropdownsStories,
+		propTables: [
+			{
+				title: 'Shared rules',
+				source: QUIET_SOURCE,
+				rows: [
+					{ name: 'QUIET_SELECT_RULES', type: 'QuietStyleRule[]', description: 'The closed dropdown, for every single-choice <select> in the document.' },
+					{ name: 'QUIET_SELECT_PICKER_RULES', type: 'QuietStyleRule[]', description: 'The open list, applied inside QUIET_SELECT_PICKER_SUPPORTS.' },
+					{ name: 'QUIET_TICK_RULES', type: 'QuietStyleRule[]', description: 'Every raw tick box and radio.' }
+				]
+			}
+		],
+		guidelines: {
+			intro: 'A form should look like one form. Take the control as it comes and spend the effort on the label.',
+			dos: [
+				'Use a Chakra Select or a plain <select> for a single choice.',
+				'Set width, flex and margin on a field; leave its height, text size, fill and radius to the theme.',
+				'Give every control a label or an aria-label.'
+			],
+			donts: [
+				'Don’t build a styled dropdown by hand from a button and a menu.',
+				'Don’t pass a size, variant, background or radius to a field.',
+				'Don’t give one page’s search field its own look.'
+			]
+		},
+		accessibility: [
+			'Every control is native, so its role, state and value are announced without extra ARIA.',
+			'Focus is the same 2px accent outline on fields, dropdowns and buttons.',
+			'The chosen option has a check and a heavier weight, so colour is not the only signal.'
+		],
+		keyboard: [
+			{ keys: 'Space', action: 'Opens a focused dropdown; toggles a tick box or switch.' },
+			{ keys: 'Arrow keys', action: 'Move through the open list.' },
+			{ keys: 'Escape', action: 'Closes the open list without changing the choice.' }
+		],
+		tokens: [
+			{ token: '--tt-surface-alt', usedFor: 'Field and dropdown fill', preview: 'color' },
+			{ token: '--tt-surface-hover', usedFor: 'Field hover and the highlighted option', preview: 'color' },
+			{ token: '--tt-card', usedFor: 'Open list', preview: 'color' },
+			{ token: '--tt-ink', usedFor: 'Values and the ticked box', preview: 'color' },
+			{ token: '--tt-accent', usedFor: 'Focus outline', preview: 'color' },
+			{ token: '--tt-radius-sm', usedFor: 'Field radius', preview: 'radius' }
+		],
+		adoption: [
+			'Done: the Chakra theme and the document rules cover Chakra and raw controls.',
+			'Done: page search fields use the plain field.',
+			'Later: marketing pages keep their own trend themes.'
 		]
 	}
 ];

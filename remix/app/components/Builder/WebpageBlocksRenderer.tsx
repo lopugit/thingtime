@@ -23,6 +23,7 @@ import { createPortal } from 'react-dom';
 import { BuilderOverlayHost } from './BuilderOverlayHost';
 import { blockChromePath, canAddBlockChildren, ownsBlockTarget, blockChromePosition, blockChromeBottomInset, shouldReleaseBlockChromePin, blockChromeSelectionState } from './blockChromePath';
 import { componentTextOverrides } from './componentTextOverrides';
+import { stampTemplateNodes } from './componentElements';
 import { builderPoint, builderRect } from './builderCoordinates';
 import { useSharedMediaUrl } from '../Sharing/SharedMedia';
 import { mapCssMediaUrls } from '../Sharing/renderMediaCore';
@@ -60,6 +61,8 @@ export type ComponentThingLike = {
 	executionHeld?: boolean;
 	id: string;
 	crystal: Record<string, any>;
+	author?: { id?: string; username?: string } | null;
+	updatedAt?: string;
 };
 
 export type ComponentsByRef = Record<string, ComponentThingLike | null>;
@@ -776,7 +779,10 @@ const ComponentBlockView = ({
 	});
 	const resolved = React.useMemo(() => {
 		if (!crystal?.render) return null;
-		const authored = componentTextOverrides(crystal.render, block.args, chrome?.seamlessMode === 'edit');
+		// Builder modes mark each template element with its path, so it can be
+		// selected and edited in place inside the Component.
+		const editing = !!chrome?.seamlessMode && chrome.seamlessMode !== 'view';
+		const authored = componentTextOverrides(editing ? stampTemplateNodes(crystal.render) : crystal.render, block.args, chrome?.seamlessMode === 'edit');
 		return authored.render;
 	}, [crystal?.render, block.args, chrome?.seamlessMode]);
 

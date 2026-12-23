@@ -148,7 +148,7 @@ const ShellCommands = ({ onPageMenuOpenChange, children }: { onPageMenuOpenChang
 		} satisfies ShellCommandHandlers,
 		setPreference: (key: ShellPreferenceKey, value: string) => {
 			if (key === 'nav.variant') setVariant(value);
-			else if (key === 'interface.mode') setMode(value === 'builder' ? 'builder' : 'native');
+			else if (key === 'interface.mode') setMode('builder');
 			else if (key === 'drawer.direction') setDirection(value === 'right' ? 'right' : 'left');
 			else if (key === 'theme.preset') {
 				// Same as Settings, Appearance: a preset also clears the saved active theme.
