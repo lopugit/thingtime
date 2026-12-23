@@ -254,6 +254,11 @@ A row is reused when `TemplateRowCache` holds an entry for its list node,
 enclosing row path and key whose item is the same object and whose
 `templateReads` dependencies are `Object.is`-equal. Rows resolved with finite
 tier budgets, in data positions or for server discovery are never cached.
+A row holds the entries of the keyed lists nested in it, so they live exactly
+as long as it does: draws that reuse the row without looking inside do not age
+them, and they go when it leaves the list. A nested row's `itemState` counts as
+a read of `itemStates` for the row around it, so changing one stop's state
+resolves the enclosing days again but reuses every other stop.
 `KeyedRow` skips rendering while the node is the same object and nothing
 counts drawn elements.
 

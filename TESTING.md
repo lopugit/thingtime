@@ -389,6 +389,12 @@ Browser tests find Playwright in `MCP/node_modules` or at
       `ttUse` card inside a keyed `ttEach` draws each row, and changing a
       page-state key that only the template reads redraws those rows (never a
       stale memoised row). Covered by `childTemplates.test.ts`.
+- [ ] Regression class (2026-12): a keyed list inside a row of another keyed
+      list (days, then stops) forgot its rows while the outer rows were reused,
+      so the next change redrew all of them, and a nested row's own
+      `{itemState.<key>}` could stay as first drawn. Change a page-state key
+      the list does not read a few times, then fold one stop: it folds, and
+      only that stop redraws. Covered by `listWindow.test.ts`.
 - [ ] Regression class (2026-12): rows passed through `ttUse` props were
       deep-copied on every draw, so every keyed row redrew when one row's
       `$ui` state, a page-state key or one refetched row changed (500–600 ms
