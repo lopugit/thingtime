@@ -249,6 +249,8 @@ to the visitor.
   session, so its runtime, in the browser and on the server, refuses this one
   request (`refusedActionRequest` in `app/schemas/browserActions.ts`). Script
   that already runs as Thingtime in the owner's browser is outside this limit.
+  Trusting a Thing also covers its older versions, so a restore from History
+  can bring back content that the app wrote, without the mark.
 - **No authority.** A person's own `data` Things are also settings,
   memberships and credential entries in some parts of Thingtime. Every query
   that reads them so spreads `trustedOwnData()` from

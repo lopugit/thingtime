@@ -1,0 +1,36 @@
+// Runs the re-render checker, as an author would, on a synthetic page that
+// passes and on one where the map reads the changed key and the notes read
+// `query` whole. Usage: npm run test:builder-rerenders:browser
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { resolve } from 'node:path';
+
+const root = resolve(import.meta.dirname, '..');
+const run = (page, ...flags) => {
+	const { status, stdout, stderr } = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/check-builder-rerenders.mjs', '--page', `scripts/fixtures/builder-rerenders/${page}.json`, '--json', ...flags], { cwd: root, encoding: 'utf8', env: { ...process.env, INIT_CWD: root } });
+	assert.notEqual(status, 2, stderr);
+	return { status, ...JSON.parse(stdout) };
+};
+const change = ['--key', 'bed', '--value', 'north', '--allow', 'garden-controls,list-block'];
+const blocks = (report, allowed) => report.rerendered.filter((entry) => entry.allowed === allowed).map(({ block }) => block);
+
+const good = run('good', ...change);
+assert.equal(good.status, 0);
+assert.deepEqual([blocks(good, true), blocks(good, false)], [['controls-block', 'list-block'], []], 'only the readers of the key redraw; --allow takes a Component or a block id');
+assert.deepEqual([good.notDrawn, good.missingActions, good.errors, good.wholeQueryReads], [[], [], [], []], 'every Component was drawn with its data');
+assert.deepEqual(good.mutations.hosts, ['list-block'], 'the list is the only Component whose DOM changed');
+assert.ok(good.mutations.records >= 80, 'the 80 filtered-out rows leave the page');
+
+const bad = run('bad', ...change);
+assert.equal(bad.status, 1);
+assert.deepEqual(blocks(bad, false), ['map-block', 'notes-block']);
+assert.deepEqual(bad.mutations.hosts, ['list-block', 'map-block'], 'the notes redraw without touching the DOM, which only the Profiler can show');
+
+// Without --allow, the readers themselves are reported too.
+assert.equal(run('good', '--key', 'bed').status, 1);
+
+assert.equal(run('good', '--lint-only').status, 0);
+const lint = run('bad', '--lint-only');
+assert.equal(lint.status, 1);
+assert.deepEqual(lint.wholeQueryReads, [{ component: 'garden-notes', path: 'render.children[0]', text: 'State: {query}' }]);
+console.log(JSON.stringify({ ok: true, good: good.rerendered.length, bad: bad.rerendered.length }));

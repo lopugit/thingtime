@@ -46,7 +46,7 @@ try {
  await mkdir(evidence, { recursive: true });
  await esbuild.build({
   entryPoints: [join(root, 'scripts/quiet-surfaces.browser.fixture.tsx')], bundle: true, format: 'esm', platform: 'browser', target: 'esnext',
-  outfile: join(build, 'fixture.js'), tsconfig: join(root, 'tsconfig.json'), define: { 'process.env.NODE_ENV': '"development"' }, logLevel: 'error'
+  outfile: join(build, 'fixture.js'), tsconfig: join(root, 'tsconfig.json'), define: { 'process.env.NODE_ENV': '"development"' }, loader: { '.wasm': 'file' }, logLevel: 'error'
  });
  const js = await readFile(join(build, 'fixture.js'));
  server = createServer((request, response) => {
@@ -73,13 +73,17 @@ try {
   try {
    await page.goto(origin + (theme ? `?theme=${theme}` : ''));
    await page.getByText('End of fixture', { exact: true }).waitFor();
+   // Drawn from the saved template, not the built-in rows it falls back to.
+   await story(page, 'field-rows-customised').getByText('Called', { exact: true }).waitFor();
    let audits = await readAudits(page);
-   assert.equal(audits.length, 12);
+   assert.equal(audits.length, 15);
    if (process.env.TT_QUIET_SURFACES_PRINT) console.log(name, JSON.stringify(audits));
 
    // every "after" screen is inside the budget; every "before" screen is over it somewhere
    for (const audit of audits) {
     if (QUIET_LABEL.test(audit.label)) assert.ok(within(audit), `within budget: ${JSON.stringify(audit)}`);
+    // Indent on puts nested rows behind a guide line; everything else keeps the budget.
+    else if (/^Nested/.test(audit.label)) assert.ok(within({ ...audit, textInset: 0 }), `within budget: ${JSON.stringify(audit)}`);
     else if (LOUD_LABEL.test(audit.label)) assert.ok(!within(audit), `over budget: ${JSON.stringify(audit)}`);
     else assert.fail(`unlabelled screen ${audit.label}`);
    }
@@ -208,7 +212,7 @@ try {
    await editing.getByLabel('Field label', { exact: true }).fill('recovery email');
    assert.equal(await editing.getByLabel('recovery email', { exact: true }).count(), 1);
 
-   for (const id of ['vault-settings', 'empty-state', 'recipe-sheet', 'disclosure-row', 'fold-or-show', 'quiet-details', 'weights', 'moments', 'states', 'password-list', 'row-anatomy', 'chips', 'field-rows-reading', 'field-rows-editing']) {
+   for (const id of ['vault-settings', 'empty-state', 'recipe-sheet', 'disclosure-row', 'fold-or-show', 'quiet-details', 'weights', 'moments', 'states', 'password-list', 'row-anatomy', 'chips', 'field-rows-reading', 'field-rows-editing', 'field-rows-customised']) {
     await story(page, id).scrollIntoViewIfNeeded();
     await story(page, id).screenshot({ path: join(evidence, `${name}-${id}.png`) });
    }

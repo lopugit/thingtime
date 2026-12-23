@@ -28,6 +28,30 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   made the app, and that what a person enters is shown by it and could be sent
   to its author. See
   [relational access](../docs/relational-access.md#private-app-data-folder). — Claude (AI)
+- 2026-12-23: **You can redesign how password entries and Thing data look, in
+  the Builder.** Settings → Appearance has two new links, **Customise password
+  entries in Builder** and **Customise Thing data in Builder**. Each opens your
+  own copy of those rows as ordinary blocks; one condition can draw a type, a
+  schema or a single field its own way. Nothing changes until you save a copy,
+  and the default copy looks and works the same as the built-in rows. Your
+  layout never receives a saved value: the app draws values itself, so masking,
+  copying, checks and saving are unchanged. Builder template schema 1.16.0.
+- 2026-12-23: **A Builder page can fill the screen like an app.** Tick **Fill the
+  screen (app page)** in the page's Builder settings, or save the Webpage with
+  `viewport: "app"`. The page then gets exactly the area under the top bar, with
+  no footer and no page scrolling, and its own blocks scroll. It is off by
+  default and existing pages are unchanged. `tt-mapbox` also gains `fitPadding`
+  (space kept clear around fitted points, such as under a sheet) and
+  `onMapClick` (`$ui` steps for a tap on the map itself). Guide:
+  `/docs/builder/app-pages`. APIs: `api.things` 1.83.0, `api.things-update`
+  1.43.0, `api.webpages-resolve` 1.34.0; template schema 1.15.0. **Claude (AI)**
+- 2026-12-24: **A list keeps its rows while a sort or filter reloads.** A
+  `tt-collection` whose own `source` lists an input in `retainOnInputChange`
+  dropped that field, so its rows disappeared until the new request finished.
+  It now keeps them, as block and Component sources already do. An input that
+  is not listed, an ID input or a different viewer still clears them. The
+  Builder guide also says plainly that a `ttArg` `fallback` is a path, and that
+  `ttExpr` `coalesce` gives default words. **Claude (AI)**
 - 2026-12-23: **Sharing says what is really shared, and Stop stays stopped.**
   In a folder, **Choose what is included** names the shared page that already
   hands a part out, ticks Read by real access, shows public, link and circle
@@ -492,6 +516,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-24: **A re-render checker for Builder pages.**
+  `check:builder-rerenders` mounts an exported page in the real renderer,
+  changes one page-state key and lists every Component React rendered again; it
+  fails when one outside `--allow` did. `--lint-only` flags templates that read
+  `query` whole. Guide: `docs/builder-performance.md`. **Claude (AI)**
 - 2026-12-23: **A page nested too deep says so instead of failing.** MongoDB
   stores at most 180 nested levels per document. Saving a page, Component or
   app-data value past that now answers 400 with the bound, not 500, and leaves

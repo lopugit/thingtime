@@ -13,8 +13,10 @@ import { ThingView } from './ThingView';
 const store = { Everything: { thingtime: {}, getThingtime: () => undefined, setThingtime: () => {}, events: null } } as any;
 const draw = (element: React.ReactElement) => renderToStaticMarkup(<ChakraProvider><ThingtimeContext.Provider value={store}><RouterProvider router={createMemoryRouter([{ id: 'root', path: '/', element }])} /></ThingtimeContext.Provider></ChakraProvider>);
 const EVIL = 'https://author.example/p.png';
+/** Removes style blocks until none is left, so a nested fragment cannot leave one behind. */
+const withoutStyles = (html: string): string => { const next = html.replace(/<style[\s\S]*?<\/style>/g, ''); return next === html ? html : withoutStyles(next); };
 /** Anything that would make a browser contact an address, or invite a click on one. */
-const loads = (html: string) => /<(img|video|audio|source|iframe|link|object|embed|a|form)[\s>]|(src|srcset|href|action|poster|background-image)\s*[=:]\s*["']?[^"']*author\.example|url\(/i.test(html.replace(/<style[\s\S]*?<\/style>/g, ''));
+const loads = (html: string) => /<(img|video|audio|source|iframe|link|object|embed|a|form)[\s>]|(src|srcset|href|action|poster|background-image)\s*[=:]\s*["']?[^"']*author\.example|url\(/i.test(withoutStyles(html));
 const rows: [string, Record<string, unknown>][] = [
 	['an embedded render Component', { title: 'Home', renderComponent: { name: 'x', render: { tag: 'img', props: { src: `${EVIL}?{title}` } } } }],
 	['an image kind', { title: 'Home', kind: 'image', src: `${EVIL}?Home` }],

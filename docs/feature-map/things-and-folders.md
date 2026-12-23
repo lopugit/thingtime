@@ -1320,8 +1320,10 @@ real media instead of the content-reference data tree. Tests live in
 | `where`, `search`, `sort`, `ttCount` | `app/components/ComponentsLibrary/listSelection.ts` |
 | Page state from `$ui` with `scope: "page"` | `Actions/localUiAction.ts`, `Builder/webpageRuntime.tsx` |
 | `tt-carousel`, image `preload` | `Builder/ComponentCarousel.tsx`, `Kinds/PreloadingImage.tsx` |
+| Which Components redraw for one page-state key | `scripts/check-builder-rerenders.mjs` (`check:builder-rerenders`), page side `scripts/builder-rerenders.browser.tsx` |
 
-Run `test:components`, `test:webpages` and `test:large-pages:browser`.
+Run `test:components`, `test:webpages`, `test:large-pages:browser` and
+`test:builder-rerenders:browser`.
 
 ## Thing data editor (nested fields)
 
@@ -1349,7 +1351,9 @@ in the **Thing data** section of `/thing/<id>`.
   edits, schema hints). `mods.indent` fixes the Indent choice; otherwise the
   viewer's is remembered. The Action program composer
   (`Actions/ActionProgramComposer.tsx`) and `TimelineBranchEditor.tsx` use the
-  same layout. Authorization is unchanged: the page shows Edit to the owner
+  same layout. A viewer's own `thingtime-nested` page can redraw the rows (see
+  "Builder field rows" in `ui-shell-menus-and-design-system.md`). Authorization
+  is unchanged: the page shows Edit to the owner
   and the server re-checks every save.
 - Entry points all navigate instead of opening a dialog: **Edit definition**
   in `Builder/BuilderThingMenu.tsx`, the `edit-definition` command in
