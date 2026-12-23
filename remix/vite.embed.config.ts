@@ -7,9 +7,10 @@ export default defineConfig({
 	publicDir: false,
 	plugins: [react()],
 	resolve: {
-		alias: {
-			'~': fileURLToPath(new URL('./app', import.meta.url))
-		},
+		alias: [
+			{ find: '~', replacement: fileURLToPath(new URL('./app', import.meta.url)) },
+			{ find: /^\.\/OwnRowsProbe$/, replacement: fileURLToPath(new URL('./app/embed/noOwnRows.ts', import.meta.url)) }
+		],
 		tsconfigPaths: true
 	},
 	build: {

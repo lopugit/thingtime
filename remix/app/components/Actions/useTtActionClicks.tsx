@@ -296,6 +296,22 @@ export const useTtActionClicks = (options?: {
 			}
 			const invalid = Array.from(group.querySelectorAll<HTMLInputElement>('input, select, textarea')).find((field) => mine(field) && !field.checkValidity());
 			if (invalid) { invalid.reportValidity(); return; }
+			const press = batchValue === null ? runtimeRef.current.appDataPress?.(action) : undefined;
+			if (press) {
+				// Nothing about this press reaches the control, the component or the page
+				// again: no busy state, no report, no refresh. Thingtime's toast says how it ended.
+				const pressed = identityRef.current;
+				const here = () => mountedRef.current && pressed === identityRef.current && control.isConnected;
+				busy.active = true;
+				void (async () => {
+					const fields = await captureComponentFormFields(group, gatherFormFields, here);
+					const rowFields = row ? await captureComponentFormFields(row, gatherFormFields, here) : null;
+					if (here()) { notifyComponentControlActivation(control); press(rowFields ? { ...fields, ...inputs, ...rowFields } : { ...inputs, ...fields }); }
+				})()
+					.catch((error) => { if (here()) lopuRef.current({ title: 'Check the form', description: messageOf(error), status: 'error' }); })
+					.finally(() => { busy.active = false; });
+				return;
+			}
 			busy.active = true;
 			const identity = identityRef.current;
 			const runRuntime = runtimeRef.current;
@@ -327,7 +343,7 @@ export const useTtActionClicks = (options?: {
 					if (!mountedRef.current || identity !== identityRef.current) return;
 					const run = (values: Record<string, unknown>) => {
 						if (!mountedRef.current || identity !== identityRef.current) throw new Error('Account or page changed.');
-						return runRuntime.sharedRun ? runRuntime.sharedRun(action, values, { click: true }) : runApi.v1.actions.run({ action, inputs: values, source: 'component' });
+						return runRuntime.sharedRun ? runRuntime.sharedRun(action, values, { click: true }) : runApi.v1.actions.run({ action, inputs: values, source: 'component', page: runRuntime.pageId });
 					};
 					notifyComponentControlActivation(control);
 					// source: 'component' NARROWS server-side resolution to actions

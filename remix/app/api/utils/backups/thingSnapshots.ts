@@ -51,7 +51,7 @@ export function parseBackupThingSnapshot(input: unknown): TimelineSnapshot {
  * state (including its encoded Date/cycle representation) remains exact data. */
 function streamSnapshot(input: any): TimelineSnapshot {
 	if (!input || Object.keys(input).sort().join(',') !== 'adapter,value,version' || input.adapter !== 'thing-content' || input.version !== 1 ||
-		!input.value || Object.keys(input.value).sort().join(',') !== 'acl,crystal,extended,folderId,geo,tags,targetId,thingtime')
+		!input.value || Object.keys(input.value).filter((key) => key !== 'appWritten' || input.value.appWritten !== true).sort().join(',') !== 'acl,crystal,extended,folderId,geo,tags,targetId,thingtime')
 		throw Error('Invalid ordinary Thing backup snapshot');
 	const value = input.value;
 	if (!Array.isArray(value.thingtime) || !value.thingtime.length ||

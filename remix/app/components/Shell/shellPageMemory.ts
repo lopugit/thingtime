@@ -1,6 +1,7 @@
 import React from 'react';
 
 import type { ShellPageScope } from './shellContext';
+import { DEFAULT_SHELL_FIELDS, DEFAULT_SHELL_NESTED, EXAMPLE_SHELL_FIELDS, EXAMPLE_SHELL_NESTED } from './shellFieldRowsScope';
 import { DEFAULT_SHELL_DOCS, DEFAULT_SHELL_FEED, DEFAULT_SHELL_LOPU_PAGE, DEFAULT_SHELL_MESSAGES, DEFAULT_SHELL_NOTIFICATIONS_PAGE, DEFAULT_SHELL_PASSWORDS, DEFAULT_SHELL_SCHEMAS_PAGE, DEFAULT_SHELL_SEARCH_PAGE, DEFAULT_SHELL_COMPONENTS_PAGE, DEFAULT_SHELL_PROFILE, DEFAULT_SHELL_SETTINGS, DEFAULT_SHELL_THING, DEFAULT_SHELL_THINGS, EXAMPLE_SHELL_DOCS, EXAMPLE_SHELL_FEED, EXAMPLE_SHELL_LOPU_PAGE, EXAMPLE_SHELL_MESSAGES, EXAMPLE_SHELL_NOTIFICATIONS_PAGE, EXAMPLE_SHELL_PASSWORDS, EXAMPLE_SHELL_SCHEMAS_PAGE, EXAMPLE_SHELL_SEARCH_PAGE, EXAMPLE_SHELL_COMPONENTS_PAGE, EXAMPLE_SHELL_PROFILE, EXAMPLE_SHELL_SETTINGS, EXAMPLE_SHELL_THING, EXAMPLE_SHELL_THINGS, type ShellScope } from './shellScope';
 
 // The Builder canvas draws a Thing page, profile, Things page, feed, settings or Messages template with
@@ -80,7 +81,10 @@ export const useCanvasShellScope = (shell: ShellScope, editing: boolean, viewerI
 			lopuPage: shell.lopuPage === DEFAULT_SHELL_LOPU_PAGE ? mine.lopuPage || EXAMPLE_SHELL_LOPU_PAGE : shell.lopuPage,
 			passwords: shell.passwords === DEFAULT_SHELL_PASSWORDS ? EXAMPLE_SHELL_PASSWORDS : shell.passwords,
 			docs: shell.docs === DEFAULT_SHELL_DOCS ? EXAMPLE_SHELL_DOCS : shell.docs,
-			settings: shell.settings === DEFAULT_SHELL_SETTINGS ? mine.settings || EXAMPLE_SHELL_SETTINGS : shell.settings
+			settings: shell.settings === DEFAULT_SHELL_SETTINGS ? mine.settings || EXAMPLE_SHELL_SETTINGS : shell.settings,
+			// Always the example: the names inside a password entry are not remembered.
+			fields: shell.fields === DEFAULT_SHELL_FIELDS ? EXAMPLE_SHELL_FIELDS : shell.fields,
+			nested: shell.nested === DEFAULT_SHELL_NESTED ? EXAMPLE_SHELL_NESTED : shell.nested
 		};
 	}, [shell, editing, remembered]);
 };

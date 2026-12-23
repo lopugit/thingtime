@@ -131,3 +131,15 @@ test('URI components survive saved JSON, validation and browser evaluation at or
  for(let i=0;i<20;i++) nested = {ttExpr:['encodeURIComponent',nested]};
  assert.equal(sanitizeActionCrystal(program([{op:'return',value:nested}])).ok, true);
 });
+
+test('an Action cannot trust what an app wrote, also when the operation is computed', async () => {
+	const bulk = (op: unknown) => {
+		const value = program([{ op: 'http.request', method: 'POST', path: '/api/v1/things/bulk', feature: 'api.things-bulk', minimumVersion: '1.13.0', body: { op, ids: ['one'] } }]);
+		return prepared({ ...value, capabilities: [{ capability: 'http.request', endpoints: ['POST /api/v1/things/bulk'] }] });
+	};
+	const sent: unknown[] = [], recording = host({ request: async (step) => { sent.push((step.body as any).op); return { ok: true }; } });
+	for (const op of ['trust', '$input.query', { ttConcat: ['tr', 'ust'] }]) await assert.rejects(executeBrowserAction({ ...bulk(op), inputs: { query: 'trust' } }, recording), /cannot trust/);
+	assert.deepEqual(sent, []);
+	await executeBrowserAction(bulk('move'), recording);
+	assert.deepEqual(sent, ['move'], 'other operations are unchanged');
+});

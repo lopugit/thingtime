@@ -10,7 +10,7 @@
 // The `app` page is the app's whole layout (thingtimeApp/appLayout.ts):
 // one native block per region, which the root draws in Builder Thingtime.
 // The `nav-<style>` pages and the `drawer`, `thing`, `profile`, `things`,
-// `feed`, `messages`, `notifications`, `search`, `schemas`, `components`, `lopu`, `passwords`, `docs` and `settings-<category>` pages are what the app shell
+// `feed`, `messages`, `notifications`, `search`, `schemas`, `components`, `lopu`, `passwords`, `docs`, `fields`, `nested` and `settings-<category>` pages are what the app shell
 // draws in place of the classic navigation, the native drawer body, the native
 // Thing page, the native profile, the native Things library, the native feed,
 // the native Messenger, the native notification history, the native search page, the native schemas page, the native Components library, the native Lopu chat page, the native password manager's layout, the native docs home and the native settings (components/Shell): each holds one Component block (the profile page one per section, so blocks can go between them), so a viewer who installs
@@ -22,6 +22,7 @@ import type { BehaviourSuite, SuiteRefs } from '../behaviourSuites';
 import type { DemoBlock, DemoBlockCtx } from '../webpageDemos';
 import { thingtimeDrawerComponent } from '../thingtimeApp/drawerComponent';
 import { thingtimeFeedPageComponent } from '../thingtimeApp/feedPageComponent';
+import { thingtimeFieldRowsComponents, thingtimeFieldsComponent, thingtimeNestedComponent } from '../thingtimeApp/fieldRowsComponents';
 import { thingtimeMessagesPageComponent } from '../thingtimeApp/messagesPageComponent';
 import { thingtimeNotificationsPageComponent } from '../thingtimeApp/notificationsPageComponent';
 import { thingtimeSchemasPageComponent } from '../thingtimeApp/schemasPageComponent';
@@ -122,6 +123,7 @@ export const thingtimeSuite: BehaviourSuite = {
 		{ key: thingtimeLopuPageComponent.key, name: thingtimeLopuPageComponent.name, description: thingtimeLopuPageComponent.description, args: [], render: () => thingtimeLopuPageComponent.render },
 		{ key: thingtimePasswordsPageComponent.key, name: thingtimePasswordsPageComponent.name, description: thingtimePasswordsPageComponent.description, args: [], render: () => thingtimePasswordsPageComponent.render },
 		{ key: thingtimeDocsPageComponent.key, name: thingtimeDocsPageComponent.name, description: thingtimeDocsPageComponent.description, args: [], render: () => thingtimeDocsPageComponent.render },
+		...thingtimeFieldRowsComponents.map((definition) => ({ key: definition.key, name: definition.name, description: definition.description, args: [], render: () => definition.render })),
 		...SETTINGS_TABS.map(({ id }) => {
 			const definition = thingtimeSettingsPageComponents[id];
 			return { key: definition.key, name: definition.name, description: definition.description, args: [], render: () => definition.render };
@@ -239,6 +241,18 @@ export const thingtimeSuite: BehaviourSuite = {
 			name: 'Docs home',
 			description: 'The docs home (/docs) as the app shell draws it. Edit this page to change its cards, the Reference map and On this page; the docs navigation, the docs search and every other docs page stay native.',
 			blocks: (ctx, refs) => [component(ctx, refs, 'docs', thingtimeDocsPageComponent.key)]
+		},
+		{
+			key: thingtimeFieldsComponent.key,
+			name: 'Field rows',
+			description: 'The labelled rows of a password entry, reading and editing. Edit this page to change how your entries look; each value and its inputs stay native, so nothing here can read them.',
+			blocks: (ctx, refs) => [component(ctx, refs, 'fields', thingtimeFieldsComponent.key)]
+		},
+		{
+			key: thingtimeNestedComponent.key,
+			name: 'Thing data rows',
+			description: "A Thing's data as nested rows, wherever Thingtime shows or edits it. Edit this page to change how the rows look, for every field or for one schema, type or name; each value and its inputs stay native.",
+			blocks: (ctx, refs) => [component(ctx, refs, 'nested', thingtimeNestedComponent.key)]
 		},
 		...SETTINGS_TABS.map(({ id, label }) => ({
 			key: settingsPageKey(id),

@@ -34,6 +34,14 @@ test('draft fallback reads another safe scope path only when the draft is absent
 	assert.ok(JSON.stringify(large).length <= MAX_RESOLVED_CHARS + 256);
 });
 
+test('a ttArg fallback is a path, never literal text; ttExpr coalesce gives default words', () => {
+	for (const fallback of ['Map point', 'e.g. a title', '{result.value}', '']) assert.equal(resolveTemplate({ ttArg: 'title', fallback }, { result: { value: 'Saved' } }), undefined, fallback);
+	const words = { ttExpr: ['coalesce', '{title}', 'Map point'] };
+	assert.equal(resolveTemplate(words, {}), 'Map point');
+	assert.equal(resolveTemplate(words, { title: '' }), 'Map point');
+	assert.equal(resolveTemplate(words, { title: 'Depot' }), 'Depot');
+});
+
 test('Builder nested ttArg and ttFormat share the existing text expansion ceiling', () => {
 	const scope = { result: { payload: { text: 'x'.repeat(MAX_RESOLVED_CHARS * 2) } } };
 	for (const leaf of [{ ttArg: 'result.payload' }, { ttFormat: { arg: 'result.payload', kind: 'json' } }]) {

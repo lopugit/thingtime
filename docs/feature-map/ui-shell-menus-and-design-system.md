@@ -286,6 +286,7 @@ JSON-LD comes from `downloadsSoftwareApplications` in
 | Toasts / notifications | `app/components/Lopu/useLopu.tsx` (`useLopu()`, `useLopuStream()`) — never raw Chakra `useToast` or `alert()` |
 | Layering (z-index) | `app/components/Things/transferLayers.ts` and the shared layer constants; never ad-hoc z-index escalation |
 | Page shell, nav clearance, drawers | `app/components/Layout/Main.tsx`, `app/components/Nav/*` (`--tt-nav-clearance`, safe-area vars) |
+| App pages (Webpage `viewport: "app"`) | `app/components/Layout/AppPageFrame.tsx` sizes the frame and hides the footer; `Builder/LiveWebpage.tsx` mounts it; the tick box is in `Builder/BuilderDrawer.tsx`. Test: `test:app-page:browser` |
 | App layout (what the root draws) | `app/schemas/thingtimeApp/appLayout.ts` (regions, frames, the built-in layout, `acceptAppLayout`) and `app/components/Shell/AppLayoutHost.tsx` (the region registry, each region's gate, and the host the root renders). `app/root.tsx` keeps only the providers and the values the gates read. Tests: `schemas/thingtimeApp/appLayout.test.ts` (`test:schemas`), `Shell/appLayoutRender.test.ts` (`test:nav`). |
 | Vercel Analytics | The `analytics` region in `Shell/AppLayoutHost.tsx` draws `VercelAnalytics`: `<Analytics />` on the web, nothing in the desktop app. Vercel serves `/_vercel/insights/*` only to its own deployments; the desktop app's local server answered the script with the HTML shell ("Unexpected token '<'" on every full load). Test: `Shell/vercelAnalytics.test.ts` (`test:nav`). |
 | Password surfaces | `app/root.tsx` keeps `/passwords/provider` in the focused authorization shell (the `popup` gate in `Shell/AppLayoutHost.tsx`); `/passwords` and `/settings/passwords` retain navigation while hiding floating assistant/developer launchers that can cover narrow credential controls. |
@@ -716,6 +717,34 @@ and the appearance settings.
     of Chakra's spinner. `thingsPageComponent.test.ts` checks the rules,
     commands, slots, the kind list, the background marker, the example data and
     the render policy.
+- **Builder field rows.** Password entries and Thing data are drawn by
+  `<Thingtime mods={{ layout: 'fields' | 'nested' }}>`. The built-in rows
+  (`Thingtime/ThingFields.tsx`, `ThingNested.tsx`) stay the default. A viewer's
+  own page `thingtime-fields` or `thingtime-nested` replaces them; its starting
+  point is `schemas/thingtimeApp/fieldRowsComponents.ts` (classes `ttfr-`).
+  - **Seam.** `Thingtime/OwnRows.tsx` (`WithOwnRows`) loads `OwnRowsProbe.tsx`
+    lazily and hands the layout `{document, Host}` only when a saved copy
+    exists, so nobody else loads `ShellPageHost` for a row. It is off inside
+    Builder editing and in the desktop app. It never swaps rows while someone
+    is typing. `BlockErrorBoundary` puts the built-in rows back if a copy fails.
+  - **Data.** `shell.fields` and `shell.nested`
+    (`Shell/shellFieldRowsScope.ts`, filled by `Thingtime/fieldRowsScope.ts`):
+    names, types and which controls apply. **No saved value is ever in either
+    scope or in a command's input**; `fieldRowsScope.test.ts` fails if one is.
+    Titles, chips, link addresses and values are drawn only in slots.
+    `shell.nested.rows` is the open tree flattened, one entry per visible row.
+  - **Commands.** `fields.copy`, `fields.reveal`, `fields.menu`,
+    `fields.remove`, `fields.json`, `fields.add`, `fields.add-section`,
+    `fields.reorder`, `nested.toggle`, `nested.menu`, `nested.add`,
+    `nested.indent`, `nested.expand` and `nested.collapse`. They call the same
+    functions as the built-in buttons, so reveal, masking, validation and saving
+    are one path. `useRowMenu` opens one native menu at the pressed button.
+  - **Slots.** `FIELDS_SLOT_NAMES` and `NESTED_SLOT_NAMES` in
+    `Shell/shellContext.tsx`, keyed by the row's id.
+  - **Customise.** Settings → Appearance → **Customise password entries in
+    Builder** and **Customise Thing data in Builder**.
+  - **Tests.** `fieldRowsComponents.test.ts`, `fieldRowsScope.test.ts` and
+    `test:field-rows:browser` (pixels, every control, typing speed).
 - **Builder feed page.** In Builder Thingtime (not the desktop app) the home
   feed (`/feed`) draws `schemas/thingtimeApp/feedPageComponent.ts` (classes
   `ttf-`) around the native parts. `Feed/Feed.tsx` is the seam: it builds each

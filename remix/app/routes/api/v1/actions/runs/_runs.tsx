@@ -4,8 +4,8 @@ import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit
 import { listActionRuns } from '~/api/utils/actions/execute';
 import { viewerOf } from '~/api/utils/things/things';
 
-// GET /api/v1/actions/runs?action=<id>&limit=<n> — the viewer's own run
-// records, newest first. action-run things are PROTECTED (invisible to the
+// GET /api/v1/actions/runs?action=<id>&run=<runId>&limit=<n> — the viewer's own
+// run records, newest first; `run` picks one. action-run things are PROTECTED (invisible to the
 // generic reads), so history has this dedicated read model.
 export const loader = async ({ request }: { request: Request }) => {
 	const user = await getCurrentUser(request);
@@ -17,6 +17,7 @@ export const loader = async ({ request }: { request: Request }) => {
 	const params = new URL(request.url).searchParams;
 	const result = await listActionRuns(viewerOf(user), {
 		action: params.get('action'),
+		run: params.get('run'),
 		limit: params.get('limit') ? Number(params.get('limit')) : undefined
 	});
 	if (result.ok === false) return json({ ok: false, error: result.error }, { status: result.status });

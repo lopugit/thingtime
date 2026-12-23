@@ -1,6 +1,24 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { activeMapboxNavigation, mapboxFavouritePoints, mapboxHeight, markerSelection, mapboxOrderedRoutePoints, mapboxPoints, mapboxRoute, mapboxStyle, publicMapboxToken, validCoordinates } from './mapboxData';
+import { activeMapboxNavigation, boundMapboxPadding, mapboxFavouritePoints, mapboxFitPadding, mapboxHeight, markerSelection, mapboxOrderedRoutePoints, mapboxPoints, mapboxRoute, mapboxStyle, publicMapboxToken, validCoordinates } from './mapboxData';
+
+test('fitPadding accepts one number or sides, clamps each and defaults the rest', () => {
+	const every = (side: number) => ({ top: side, right: side, bottom: side, left: side });
+	assert.deepEqual(mapboxFitPadding(undefined), every(42));
+	assert.deepEqual(mapboxFitPadding(0), every(0));
+	assert.deepEqual(mapboxFitPadding('60'), every(60), 'a page-state value arrives as text');
+	assert.deepEqual(mapboxFitPadding(-5), every(0));
+	assert.deepEqual(mapboxFitPadding(1e9), every(4096));
+	for (const invalid of [NaN, Infinity, '', 'wide', null, true, [10]]) assert.deepEqual(mapboxFitPadding(invalid), every(42));
+	assert.deepEqual(mapboxFitPadding({ top: 10, bottom: '320', left: -1, right: 'x' }), { top: 10, right: 42, bottom: 320, left: 0 });
+});
+
+test('padding larger than the map shrinks in proportion so the SDK can still fit', () => {
+	const padding = { top: 100, right: 42, bottom: 800, left: 42 };
+	assert.deepEqual(boundMapboxPadding(padding, 360, 1200), padding);
+	assert.deepEqual(boundMapboxPadding(padding, 360, 500), { top: 50, right: 42, bottom: 400, left: 42 });
+	assert.deepEqual(boundMapboxPadding(padding, 0, 0), padding, 'an unmeasured map keeps the authored value');
+});
 
 test('explicit source ordinals survive omitted invalid-coordinate points and remain authoritative', () => {
 	const points = mapboxOrderedRoutePoints({

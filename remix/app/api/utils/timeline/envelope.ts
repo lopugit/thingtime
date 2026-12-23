@@ -58,7 +58,7 @@ export function timelinePayloadBytes(doc: Envelope): number | null {
 			if (snapshot.adapter === TIMELINE_SNAPSHOT_PARTS_ADAPTER && snapshot.version === 1) { total += parseTimelineSnapshotReference(snapshot.value).retainedBytes; continue; }
 			const value = snapshot.value as any;
 			const keys = ['thingtime', 'crystal', 'extended', 'tags', 'acl', 'folderId', 'targetId', 'geo'];
-			if (snapshot.adapter !== 'thing-content' || snapshot.version !== 1 || !value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== keys.length || keys.some(key => !Object.prototype.hasOwnProperty.call(value, key))) {
+			if (snapshot.adapter !== 'thing-content' || snapshot.version !== 1 || !value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== keys.length + (value.appWritten === true ? 1 : 0) || keys.some(key => !Object.prototype.hasOwnProperty.call(value, key))) {
 				// Other adapters pay for their entire payload. Arbitrary keys can
 				// never hide unmetered data behind the ordinary-content projection.
 				total += Buffer.byteLength(JSON.stringify(snapshot)); continue;

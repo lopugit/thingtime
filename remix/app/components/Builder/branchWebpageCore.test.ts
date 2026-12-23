@@ -41,6 +41,14 @@ test('visual changes preserve complete content metadata, false/zero values and i
 		})
 	);
 });
+test('a branch sets, keeps and clears the page viewport without touching other fields', () => {
+	const app = updateBranchWebpage(source, { viewport: 'app' });
+	assert.equal(branchWebpageCrystal(app).viewport, 'app');
+	assert.equal(branchWebpageCrystal(updateBranchWebpage(app, { name: 'Renamed' })).viewport, 'app');
+	const cleared = branchWebpageCrystal(updateBranchWebpage(app, { viewport: null }));
+	assert.equal('viewport' in cleared, false);
+	assert.equal(cleared.suiteKey, 'suite');
+});
 test('branch Builder links retain account, source and named branch identity independently of the head revision', () => {
 	const href = branchBuilderHref('branch-177abf25-b322-4ac0-9707-a59c36e7bcd5', 'page', 'owner', 'home');
 	const url = new URL(href, 'https://thingtime.test');

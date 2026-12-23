@@ -240,9 +240,13 @@ export const importTransfer = async (
         shareId: ids.get(thing.id), thingtime: thing.thingtime, crystal, extended: thing.extended, tags: thing.tags,
         acl: ['tt:user'], targetId: thing.targetId ? ids.get(thing.targetId) : undefined,
         folderId: thing.folderId ? ids.get(thing.folderId) : input.folderId ?? null
-      }, viewer, null, bound.length && inspected && !isFail(inspected) ? {
-        postAttachments: { hasAny: inspected.hasAny, hasVisual: inspected.hasVisual }, afterInsert: deps.bindFiles(bound)
-      } : {});
+      }, viewer, null, {
+        // The file names no app, so the mark comes back without one.
+        ...(thing.appWritten ? { appWritten: {} } : {}),
+        ...(bound.length && inspected && !isFail(inspected) ? {
+          postAttachments: { hasAny: inspected.hasAny, hasVisual: inspected.hasVisual }, afterInsert: deps.bindFiles(bound)
+        } : {})
+      });
       if (isFail(result)) throw result;
       created.push(result.doc.shareId);
     }
