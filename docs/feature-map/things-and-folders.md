@@ -77,6 +77,12 @@ scalar match can reuse an accessible existing Data Thing with the same
 owner and schema before a new key is created. Existing rows retain their
 fields, placement and audience.
 
+A `folderId` on a `things.search` step limits it to rows directly in that
+folder. The step grammar is in `app/schemas/registry.ts`, the query in
+`app/api/utils/actions/execute.ts`, and `usesFolderSearch` in
+`app/schemas/authoredControls.ts` stops the client from saving one on a server
+that would drop it. Test: `app/api/utils/actions/searchFolder.test.mts`.
+
 ## Derived Thing metadata
 
 `ThingMetadataPanel.tsx` sits at the top of Thing detail pages. Its individually

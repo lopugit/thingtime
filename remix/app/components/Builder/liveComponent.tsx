@@ -40,7 +40,7 @@ import { templateUsesShell, useShellCommand, useShellScope } from '../Shell/shel
 import { useCanvasShellScope } from '../Shell/shellPageMemory';
 import { EXAMPLE_POST_DESIGN_SCOPE } from '../Feed/postDesign';
 import { clickTtActionForEnter, useTtActionClicks, type TtActionConfirmHandler, type TtActionUnownedHandler } from '../Actions/useTtActionClicks';
-import { clearSourceCache, readSourceCache, useVisitRuntime, useWebpageRuntime, writeSourceCache } from './webpageRuntime';
+import { clearSourceCache, readSourceCache, useRuntimeReading, useVisitRuntime, useWebpageRuntime, writeSourceCache } from './webpageRuntime';
 
 // The ONE live-component path. A component thing renders live in exactly
 // one way everywhere — inside a builder page (ComponentBlockView), on its own
@@ -136,7 +136,8 @@ export const useThingSource = ({
 }): { scope: ThingSourceScope; refetch: () => void } => {
 	const held = useContentExecutionHeld(executionHeld);
 	interactive = interactive && !held;
-	const runtime = useWebpageRuntime();
+	// Inputs a map has already resolved read no page state here.
+	const runtime = useRuntimeReading(!resolvedInputs);
 	const api = useApi();
 	const dataPlane = useDataPlane();
 	const character = useCharacterScope();

@@ -425,6 +425,7 @@ test('an imported app reads and writes its own Things, and so does an import of 
     { op: 'things.get', id: x('coalesce', '$input.row', ids.list), ownedFolderId: ids.folder },
     { op: 'compute', value: { [ids.list]: `/things?folder=${ids.folder}&schemaId=${ids.list}`, other: outside }, when: x('ne', '$input.folder', ids.folder) },
     { op: 'things.create', schema: ids.list, values: { folder: ids.folder, page: ids.page } },
+    { op: 'things.search', folderId: ids.folder },
     { op: 'return', value: [`$step.2.${ids.list}`, `${list}-old`] }
   ], { inputs: [{ name: 'row', type: 'string' }, { name: 'folder', type: 'string', default: ids.folder }], capabilities: [{ capability: 'things.read' }, { capability: 'things.create', schemas: [ids.list] }] });
   const app = (ids: { folder: string; list: string; page: string; action: string }): ThingTransfer => transfer([

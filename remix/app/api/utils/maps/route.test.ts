@@ -4,7 +4,8 @@ import test from 'node:test';
 import { mapRoute } from './route';
 import { mapboxBrowserConfig, mapboxOptimize, MapsError } from './mapbox';
 import { apiEndpointDocs } from '../../../docs/apiDocs';
-import { ROUTE_HOLD_MS, SERVER_HOLD_MS, createWorkGuard } from '../../../utils/workGuard';
+import { HOST_RUN_MS, SERVER_HOLD_MS, createWorkGuard, type WorkGuard } from '../../../utils/workGuard';
+import { calculateRoute, type RouteWork } from './routeCalculation';
 import { verifySchedulePlanIndependently, type ScheduleInput } from './routeSchedule.independent.verifier';
 import { mapOperation } from '../../../routes/api/v1/maps/_maps';
 import { sessionPurposeCanActAsAccount } from '../auth/credentialPurpose';
@@ -14,6 +15,8 @@ const request = (body: unknown, contentType = 'application/json') => new Request
 });
 const allowed = async () => ({ allowed: true, limit: 60, remaining: 59, resetAt: new Date().toISOString() });
 const user = { id: 'owner-1', temporary: false } as any;
+/** Calculates in this process, where a test holds the clock. */
+const here = (guard: WorkGuard = createWorkGuard({ holdMs: HOST_RUN_MS })) => async (_owner: string, work: RouteWork) => calculateRoute(work, guard);
 const dependencies = { getCurrentUser: async () => user, enforceRateLimit: allowed as any };
 
 test('maps requires a full account before any Vault or provider work', async () => {
@@ -163,9 +166,9 @@ test('a long chain of rules with a level for every stop gets a plan, never a ref
 	check(await mapboxOptimize('owner', { costSource: 'straight', ...input }));
 	let clock = 0;
 	// Only the search is out of time: the guard has a clock of its own.
-	const guard = createWorkGuard({ holdMs: ROUTE_HOLD_MS, now: () => 0 });
+	const guard = createWorkGuard({ holdMs: HOST_RUN_MS, now: () => 0 });
 	const slow = t.mock.method(Date, 'now', () => clock += 1_000);
-	const plan: any = await mapboxOptimize('owner', { costSource: 'straight', ...input }, fetch, undefined, undefined, guard);
+	const plan: any = await mapboxOptimize('owner', { costSource: 'straight', ...input }, fetch, undefined, undefined, here(guard));
 	slow.mock.restore();
 	check(plan);
 	assert.equal(plan.budgetReached, true);
@@ -220,14 +223,14 @@ test('a clock that runs out ends the search, never the plan', async t => {
 	for (const input of requests) {
 		// A clock that stands still: a busy machine must not reach the limit here.
 		const still = t.mock.method(Date, 'now', () => 0);
-		assert.equal('budgetReached' in await mapboxOptimize('owner', { costSource: 'straight', ...input }), false);
+		assert.equal('budgetReached' in await mapboxOptimize('owner', { costSource: 'straight', ...input }, fetch, undefined, undefined, here()), false);
 		still.mock.restore();
 		let clock = 0;
-		// Every look at the clock takes a second, until 10 s: past the time for searching, inside ROUTE_HOLD_MS.
+		// Every look at the clock takes a second, until 10 s: past the time for searching, inside HOST_RUN_MS.
 		const slow = t.mock.method(Date, 'now', () => clock = Math.min(clock + 1_000, 10_000));
-		const plan: any = await mapboxOptimize('owner', { costSource: 'straight', ...input });
+		const plan: any = await mapboxOptimize('owner', { costSource: 'straight', ...input }, fetch, undefined, undefined, here());
 		slow.mock.restore();
-		assert.ok(clock > SERVER_HOLD_MS && clock < ROUTE_HOLD_MS);
+		assert.ok(clock > SERVER_HOLD_MS && clock < HOST_RUN_MS);
 		assert.equal(plan.budgetReached, true);
 		assert.deepEqual(verifySchedulePlanIndependently(input, plan), []);
 		assert.equal(plan.orderedStopIds.length + (plan.unassigned?.length ?? 0), stops.length);
@@ -242,7 +245,7 @@ test('optimize answers 503 when the work guard trips while pricing or first plac
 		const held = createWorkGuard({ holdMs: SERVER_HOLD_MS, now: () => clock += SERVER_HOLD_MS + 1 });
 		const full = createWorkGuard({ holdMs: SERVER_HOLD_MS, freeBytes: () => 0 });
 		for (const [guard, message] of [[held, /in time/], [full, /free memory/]] as const) {
-			const response = await mapRoute(request({ operation: 'optimize', costSource: 'straight', stops }), (ownerId, input, signal) => mapboxOptimize(ownerId, input, fetch, undefined, signal, guard), dependencies);
+			const response = await mapRoute(request({ operation: 'optimize', costSource: 'straight', stops }), (ownerId, input, signal) => mapboxOptimize(ownerId, input, fetch, undefined, signal, here(guard)), dependencies);
 			assert.equal(response.status, 503);
 			assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
 			const body = await response.json();

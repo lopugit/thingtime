@@ -289,7 +289,17 @@ to the visitor.
   are deleted in batches of 1,000, so a delete that fails keeps them.
 - **Relative reference.** `$app.dataFolderId` in an Action the runner owns is
   the same folder, in both runtimes. It is resolved from the `page` the caller
-  has open and cannot be sent as an input.
+  has open and cannot be sent as an input. An activation run
+  (`api.actions-run` 1.52.0) gets the folder of its own saved page, the same one
+  that a control pressed on that page gets; a `page` in that request is not
+  used. An `appData` Action is still refused there, so nothing confined runs
+  without a press.
+- **Search in one folder.** `folderId` on a `things.search` step keeps only the
+  rows directly in that folder. The executor adds it to the conditions that the
+  run already has: the owner or public scope, a shared run's empty account, an
+  approved run scope, or the folder of a confined run. It can therefore only
+  leave rows out. `searchFolder.test.mts` compares the query with and without it
+  for each kind of run.
 
 ### Choosing what is included
 

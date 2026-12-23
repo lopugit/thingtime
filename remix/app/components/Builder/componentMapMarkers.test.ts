@@ -9,7 +9,7 @@ import { compositionAttachmentIds } from '../../api/utils/actions/compositionMed
 import { compositionReferences, iterateStoredCompositionReferences } from '../../api/utils/actions/sharedCompositionCore';
 import { rewriteComposition } from '../../api/utils/actions/forkCompositionCore';
 import { sanitizeWebpageBlocks } from '../../schemas/registry';
-import { markerTemplateOf, resolveDrawing } from '../ComponentsLibrary/componentTemplate';
+import { MARKER_MEMO, markerReadsMap, markerTemplateOf, resolveDrawing, type MarkerMemo } from '../ComponentsLibrary/componentTemplate';
 import { everyFeatureLimit } from '../../api/utils/subscriptions/featureLimits';
 import { HEAVY, drawn } from '../Kinds/KeepDrawing';
 import { HtmlThingRenderer } from '../Kinds/HtmlThingRenderer';
@@ -95,18 +95,24 @@ test('the markers of a map share one finite tier budget, and drawing one again n
 	assert.equal(size('9'), first);
 });
 
-test('the markers of a map share one time allowance, which starts again after a pause', async () => {
+test('the markers of a map share one time allowance, which starts again after a pause', async (t) => {
+	// The test holds the clock: each marker takes 10 ms, and a pause takes none.
+	let clock = 0;
+	t.mock.method(Date, 'now', () => clock);
 	const heavy = map([{ tag: 'p', props: { title: { ttRepeat: { count: 2_000, node: '{point.id}' } } } }]);
 	const template = templateIn(resolveDrawing(heavy, scope, { holdMs: 40 }))!;
-	const pass = () => Array.from({ length: 200 }, (_, index) => drawn(() => template.draw(marker(String(index)), String(index))) === HEAVY);
-	const started = performance.now();
-	const held = pass();
-	assert.equal(held[0], false);
-	assert.ok(held.lastIndexOf(false) < held.indexOf(true), 'once the allowance is used, the rest wait');
-	assert.ok(performance.now() - started < 2_000);
-	assert.notEqual(drawn(() => template.draw(marker('last'), 'last', true)), HEAVY);
-	await new Promise((resolve) => setTimeout(resolve));
-	assert.equal(pass()[0], false);
+	const waits = (id: string, patient = false) => {
+		const held = drawn(() => template.draw(marker(id), id, patient)) === HEAVY;
+		clock += 10;
+		return held;
+	};
+	const pass = () => Array.from({ length: 8 }, (_, index) => waits(String(index)));
+	const used = [false, false, false, false, false, true, true, true];
+	assert.deepEqual(pass(), used, 'once the 40 ms are used, the rest wait');
+	assert.equal(waits('more'), true, 'time alone does not start the allowance again');
+	assert.equal(waits('last', true), false, 'a patient marker does not wait');
+	await null;
+	assert.deepEqual(pass(), used, 'after a pause the whole allowance is back');
 });
 
 test('a map in a menu trigger, a dialog part or a child template draws per point too', () => {
@@ -229,4 +235,46 @@ test('Builder Edit can select each element of a marker', () => {
 	const markup = drawComponent(stamped);
 	const template = markup.slice(markup.indexOf('Map marker template'));
 	for (const tag of ['h3', 'em', 'p', 'button']) assert.match(template, new RegExp(`<${tag}[^>]*data-tt-node=`), tag);
+});
+
+test('a marker follows the zoom unless its template cannot read the map', () => {
+	const reads = (...children: unknown[]) => markerReadsMap(children);
+	for (const template of ['{map.zoom}', '{map}', { ttArg: 'map.zoom' }, { ttIf: { arg: 'map.markerScale', op: 'gt', value: 1, then: 'big' } }, { ttExpr: ['round', '{map.zoom}'] }, { tag: 'tt-collection', props: { itemsPath: 'map' } }])
+		assert.equal(reads(template), true, JSON.stringify(template));
+	// Words, the function of that name and other values' members are no reads.
+	assert.equal(reads('Open map', '{point.map}', { ttExpr: ['map', '{item.visits}', '$item.minutes'] }), false);
+	// What cannot be read here counts as a read.
+	assert.equal(reads({ ttSlot: 'default' }), true);
+	assert.equal(reads(Array.from({ length: 200_001 }, () => 'x')), true);
+	const block = [{ id: 'card', type: 'component', component: 'card' }];
+	assert.equal(markerReadsMap(block), true);
+	assert.equal(markerReadsMap(block, () => ({ tag: 'p', children: ['{point.id}'] })), false);
+	assert.equal(markerReadsMap(block, () => ({ tag: 'p', children: ['{map.zoom}'] })), true);
+});
+
+test('a marker is worked out again only when a value it reads changes, and by itself', () => {
+	const inner = [{ tag: 'p', children: ['{item.crystal.note} {owner}', { ttExpr: ['concat', '{point.id}', '!'] }] }];
+	const node = map(inner);
+	const memos: Record<string, MarkerMemo> = { one: { expressions: new WeakMap() }, two: { expressions: new WeakMap() } };
+	const given = { one: marker('one'), two: marker('two') };
+	const draw = (id: 'one' | 'two', outer: Record<string, unknown>, point: Record<string, unknown> = given[id]) =>
+		templateIn(resolveDrawing(node, { ...scope, ...outer }) as any)!.draw({ ...point, [MARKER_MEMO]: memos[id] }, id) as unknown[];
+	const one = draw('one', {});
+	const two = draw('two', {});
+	assert.equal(draw('one', { unread: 1 }), one);
+	assert.equal(draw('two', { unread: 1 }), two);
+	assert.match(JSON.stringify(draw('one', { owner: 'kim' })), /Note one kim","one!/);
+	assert.match(JSON.stringify(draw('one', {}, { ...given.one, item: { crystal: { note: 'New' } } })), /New sam","one!/);
+	// A marker with slot content from outside it is always worked out.
+	const slotted = { tag: 'section', ttTemplates: { pin: { tag: 'section', children: [{ tag: 'tt-mapbox', children: [{ ttSlot: 'default' }] }] } }, children: [{ ttUse: 'pin', children: ['{owner}'] }] };
+	const pin = (owner: string) => markerTemplateOf((resolveDrawing(slotted, { ...scope, owner }) as any).children[0].children[0].children)!.draw({ ...given.one, [MARKER_MEMO]: memos.one }, 'one');
+	assert.deepEqual([pin('sam'), pin('kim')], [['sam'], ['kim']]);
+});
+
+test('a changed child template draws every marker again', () => {
+	const children = [{ ttUse: 'card', props: { id: '{point.id}' } }];
+	const memo: MarkerMemo = { expressions: new WeakMap() };
+	const draw = (word: string) => JSON.stringify(markerTemplateOf((resolveDrawing({ tag: 'section', ttTemplates: { card: { tag: 'p', children: [`${word} {props.id}`] } }, children: [{ tag: 'tt-mapbox', children }] }, scope) as any).children[0].children)!.draw({ ...marker('one'), [MARKER_MEMO]: memo }, 'one'));
+	assert.match(draw('Old'), /Old one/);
+	assert.match(draw('New'), /New one/);
 });

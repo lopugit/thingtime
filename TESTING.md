@@ -104,7 +104,9 @@ free sign-ups (10 per 15 minutes):
 
 Automated: `test:acl:relational`, `test:actions`, `test:webpages` and
 `test:app-data-folder:integration`. The last one uses the set-up of "Run
-grants" above and 2 accounts.
+grants" above and 4 accounts. A search step must never drop a condition it does
+not know: `searchFolder.test.mts` compares the query of every kind of run with
+and without `folderId`.
 
 Manual, with two synthetic accounts and a public page that has a button for a
 server Action with `appData: true`:
@@ -137,6 +139,12 @@ server Action with `appData: true`:
 - [ ] Share the folder with somebody and press the button: nothing is saved,
       and only the visitor's toast says why.
 - [ ] The Action page has one line that says it uses the runner's folder.
+- [ ] Put an `activationAction` on a private page of an app, with a server
+      Action that uses `things.ensure` with `folderId: "$app.dataFolderId"`.
+      Open the page: the row is in the app's data folder, and opening the page
+      again makes no second row or folder.
+- [ ] Give a `things.search` step a `folderId`: the list shows only rows
+      directly in that folder. Clear the value: it shows every row again.
 - [ ] Export the folder with the default options while the app's schema is
       private: the file downloads, and the dialog stays open with one line that
       says the app's own definitions are not included.
@@ -791,6 +799,10 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
   shared writer who adds a private `ttAction` or image inside a marker must get
   403; `sharedReferencePositions.integration.test.ts` checks every other
   position there. Run `test:maps` and `test:component-map-markers:browser` (synthetic SDK, no token).
+- [ ] After a change to maps, marker scope, `templateReads`, `rowReads` or the
+  expression memo, run `test:map-marker-redraws:browser`: an unread key and a zoom
+  redraw no marker, and after random changes to points, page state, item state
+  and zoom no marker shows old content.
 
 ## Linux and Windows native password bridge
 
@@ -18215,10 +18227,14 @@ separate from deterministic discovery/lease tests.
 - [ ] A slow server still answers with a plan (`test:maps`): when the clock ends
   the search, every stop is still placed or `unassigned` and the reply has
   `budgetReached: true`. Only too little memory, or no first complete plan after
-  15 seconds, answers 503 `{ok:false,error}`. There is no maximum number of stops
+  285 seconds, answers 503 `{ok:false,error}`. There is no maximum number of stops
   or dates.
-- [ ] One route never holds the server for longer than those 15 seconds
-  (`test:maps`): send 1,500 stops with 20,000 `days.dates` that share their hours
+- [ ] One route never holds up other requests (`test:maps`, and `test:maps-built`
+  on the built server): while 3,000 stops with 50,000 `days.dates` that each have
+  their own hours are planned, small routes and other pages are answered at once,
+  and the large route gets a plan. A client that leaves, an error in the
+  calculation and a second person with a large route leave the server running.
+- [ ] Many dates with the same hours stay cheap (`test:maps`): send 1,500 stops with 20,000 `days.dates` that share their hours
   and expect a plan in a few seconds. Work on every stop and every date happens
   once for each different set of hours, and calls `guard.step()`.
 - [ ] Optimize about 50 half-hour stops with `days: {dayStart:'07:00',
