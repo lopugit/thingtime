@@ -304,7 +304,39 @@ IDs reorder resolved members within the complete itinerary's existing slots;
 unresolved rows retain a slot, and explicit source markerLabel values remain
 authoritative. Optimization does not persist rank or coordinates implicitly.
 
-## Camera padding and map taps (api.webpages-resolve 1.33.0)
+## Route lines and marker order
+
+`routeColor` sets the colour of the route line: hex, `rgb()`, `hsl()` or a
+`var(--name)` read from the map element when the line is drawn. Any other value
+keeps the default colour. A theme change alone does not redraw the line; the
+next data update reads the variable again.
+
+`routeSegments` draws several lines in list order:
+
+```json
+[{ "id": "mon", "points": [[144.96, -37.81], [144.99, -37.83]], "color": "#c4513c" },
+ { "id": "tue", "geometry": { "type": "LineString", "coordinates": [[144.99, -37.83], [145.01, -37.8]] }, "width": 4, "opacity": 0.7, "dashed": true }]
+```
+
+`color` falls back to `routeColor`, then the default. Segments that cannot be
+drawn are skipped; if at least one can be drawn, segments replace the single
+line. Camera fitting uses the usual points and route plus every segment.
+Coordinates may carry elevation, which is ignored. A `geometry` with fewer
+than two positions falls back to `points`. `width` is held between 0.5 and
+64 px and `opacity` between 0 and 1. All segments share one map source and
+layer, so there is no segment limit; `id` is an optional label for authors.
+
+`markerOrderPath` names a number in the `{point,item}` scope, like
+`markerGroupPath`: `"item.zIndex"`, or `"point.selected"` to raise the selected
+marker. Higher draws on top, no order counts as 0, and equal orders keep their
+usual stacking. A shared marker takes its members' highest order. The map turns
+orders into ranks, so negative, fractional and very large numbers are safe and
+markers stay below the map controls.
+
+These props are additive presentation. An older client ignores them and draws
+the default line and stacking; no API version changes.
+
+## Camera padding and map taps (api.webpages-resolve 1.34.0)
 
 `tt-mapbox` accepts `fitPadding`, the pixels kept clear around fitted points:
 one number for every side, or `{ top, right, bottom, left }`. A missing or

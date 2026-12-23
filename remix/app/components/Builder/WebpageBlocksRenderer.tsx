@@ -942,8 +942,13 @@ const SourceBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock }
  const inheritedScope = React.useContext(ComponentDataScope);
  const args = resolveBlockArguments(props.block, inheritedScope);
  const source = useBlockSource(props.block, args, !!props.interactive);
- const block = { ...props.block, source: undefined, args: undefined, argBindings: undefined };
  const scope = { ...args, ...source.scope };
+ // A plain text block draws its {tokens} from its own arguments; while it is
+ // being typed in on the canvas it keeps the authored text.
+ const typing = !!props.chrome && !props.chrome.seamlessMode && props.chrome.selectedId === props.block.id;
+ const text = props.block.type === 'text' && !props.block.html && typeof props.block.text === 'string' && props.block.text.includes('{') && !typing
+  ? resolveTemplate(props.block.text, { ...inheritedScope, ...scope }) : props.block.text;
+ const block = { ...props.block, text: typeof text === 'string' ? text : props.block.text, source: undefined, args: undefined, argBindings: undefined };
  const binding = props.block.source?.collection;
  const data = React.useMemo(() => binding && Array.isArray(source.scope.result) ? indexCollectionRows(source.scope.result, binding.groupBy) : undefined, [binding, source.scope.result]);
  const parentPage = inheritedScope.page as { collections?: Record<string, unknown> } | undefined;

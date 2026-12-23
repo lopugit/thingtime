@@ -73,7 +73,7 @@ async function exercise(context, profile) {
 	await page.addInitScript(installSdk);
 	await page.route(origin + '/api/**', (route) => route.fulfill({ json: { ok: true, publicToken: 'pk.fixture' } }));
 	await page.route('**/vendor/mapbox-gl/**', (route) => route.fulfill({ contentType: route.request().url().endsWith('.css') ? 'text/css' : 'text/javascript', body: '' }));
-	await page.route('**/.well-known/thingtime-capabilities.json', (route) => route.fulfill({ json: { schemaVersion: 1, origin, features: { ...version('api.maps', '1.5.0'), ...version('api.webpages-resolve', '1.33.0'), ...version('api.actions-run', '1.46.0') } } }));
+	await page.route('**/.well-known/thingtime-capabilities.json', (route) => route.fulfill({ json: { schemaVersion: 1, origin, features: { ...version('api.maps', '1.5.0'), ...version('api.webpages-resolve', '1.34.0'), ...version('api.actions-run', '1.46.0') } } }));
 	const open = async (path) => {
 		await page.goto(origin + path);
 		try { await page.getByText('Row 1', { exact: true }).waitFor(); }
