@@ -4,6 +4,7 @@ import { getThingsCollection } from '../mongodb/collections';
 import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
 import { contentExecutionHeld } from '../things/contentExecutionGate';
 import { appRootOf, hasAppConsent } from '../things/appConsent';
+import { trustedOwnData } from '../things/appDataMembership';
 import { runGrantAllows } from '../things/relationalAcl';
 import { claimReceipt, finishReceipt, keptAnswer, pruneReceipts, readReceipt, receiptBody, releaseReceipt } from '../things/requestReceipt';
 import type { ThingDoc, UpdatedAction } from '../things/things';
@@ -81,7 +82,7 @@ export const delegatedPolicy = (scope: RunScope, load: (id: string) => Promise<T
 				const hidden = fields.filter((field) => !scope.read.some((rule) => allowsField(rule, field)));
 				refuse(scope.read.length && hidden.length ? `The owner has not approved searching by ${quoted(hidden)}` : 'The owner has not approved this search');
 			}
-			return [ORDINARY, { $or: rules.map(ruleClause) }];
+			return [ORDINARY, trustedOwnData(), { $or: rules.map(ruleClause) }];
 		},
 		project: (thing, written) => {
 			const crystal = (thing.crystal || {}) as Record<string, unknown>;
@@ -145,7 +146,7 @@ export const runDelegatedAction = async (visitor: DelegatedVisitor, request: { a
 		}
 	}
 	const policy = delegatedPolicy(scope, async (id) => {
-		const doc = await things.findOne({ ...ORDINARY, shareId: id, thingtime: 'data', ownerId: owner.id } as any) as unknown as ThingDoc | null;
+		const doc = await things.findOne({ ...ORDINARY, ...trustedOwnData(), shareId: id, thingtime: 'data', ownerId: owner.id } as any) as unknown as ThingDoc | null;
 		return doc && !isProtectedThingtime(doc.thingtime || []) ? doc : null;
 	});
 	const result = await runAction(owner, { action: action.shareId, inputs: request.inputs }, undefined, {

@@ -10,6 +10,7 @@ import { getThingsCollection, withMongoTransaction } from '../mongodb/collection
 import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
 import { StorageMutationError } from '../storage/storageCore';
 import { appRootOf } from './appConsent';
+import { trustedOwnData } from './appDataMembership';
 import { readAllThingAclEntries, rootAcl } from './relationalAcl';
 import { claimReceipt, pruneReceipts, readReceipt, receiptBody, validRequestId } from './requestReceipt';
 import { addThingAclEntries, removeThingAclEntries, withFriendIds, type ThingDoc, type ThingWriteTransaction } from './things';
@@ -108,7 +109,7 @@ const scopeItems = async (things: any, action: ThingDoc): Promise<ShareItem[]> =
 		const schema = rule.schemaId ? named.get(rule.schemaId) ?? 'a deleted kind' : null;
 		const folder = rule.folderId ? named.get(rule.folderId) ?? 'a deleted folder' : null;
 		const count = operation === 'create' ? null
-			: await things.countDocuments({ ownerId: action.ownerId, thingtime: 'data', $and: [ORDINARY, ruleClause(rule)] }, { maxTimeMS: 2_000 }).catch(() => null);
+			: await things.countDocuments({ ownerId: action.ownerId, thingtime: 'data', $and: [ORDINARY, trustedOwnData(), ruleClause(rule)] }, { maxTimeMS: 2_000 }).catch(() => null);
 		return {
 			id: `${action.shareId}:${operation}:${index}`, kind: 'rule', name: schema ?? 'Things', source: 'scope', usedBy: { id: action.shareId, name: nameOf(action) },
 			neededToRender: false, includedByRoot: false, includedBy: [], mayBeIncluded: false, canShare: false, reason: 'Only runs of this Action reach these. Change it under “Who can run this” on the Action.',

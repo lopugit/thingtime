@@ -77,8 +77,9 @@ test('update refuses unapproved fields, combined rules and a changed Thing', asy
 test('search puts the scope inside the query and refuses hidden filter fields', async () => {
   const search = policy({ read: [{ schemaId: 'tasks', fields: ['title'] }, { folderId: 'f', fields: ['title', 'secret'] }] });
   const both = await search.search('tasks', 'own', ['title']) as any[];
-  assert.deepEqual(both[1], { $or: [{ 'crystal.schemaId': 'tasks' }, { folderId: 'f' }] });
-  assert.deepEqual((await search.search('tasks', 'own', ['secret']) as any[])[1], { $or: [{ folderId: 'f' }] }, 'only rules that may see the field');
+  assert.deepEqual(both[1], { appWritten: { $exists: false } }, 'nothing that an app wrote');
+  assert.deepEqual(both[2], { $or: [{ 'crystal.schemaId': 'tasks' }, { folderId: 'f' }] });
+  assert.deepEqual((await search.search('tasks', 'own', ['secret']) as any[])[2], { $or: [{ folderId: 'f' }] }, 'only rules that may see the field');
   await assert.rejects(search.search('tasks', 'own', ['priority']), /"priority"/);
   await assert.rejects(policy({}).search('tasks', 'own', []), /not approved/, 'an empty list allows nothing');
 });

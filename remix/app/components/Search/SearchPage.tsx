@@ -418,7 +418,7 @@ const StandardThingResult = React.memo(function StandardThingResult({
           <ExternalLink size={11} />
         </Flex>
       </Flex>
-      <ThingView subjectId={thing.id} label={label} thing={thing.crystal} />
+      <ThingView plain={thing.appData} subjectId={thing.id} label={label} thing={thing.crystal} />
     </Box>
   );
 });

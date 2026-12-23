@@ -145,6 +145,16 @@ program composer and Timeline branch edits. Do not write a JSON form by hand.
   row), the choices of an enum, and its missing fields as shortcuts. It never
   limits what can be added, because the base item is a general Thing.
 
+### Customised field rows
+
+Both layouts are also Builder pages (`thingtime-fields` and `thingtime-nested`,
+Components in `remix/app/schemas/thingtimeApp/fieldRowsComponents.ts`). The
+built-in rows draw until a viewer saves a copy; the default Component matches
+them pixel for pixel (`test:field-rows:browser`). When you change a row in
+`ThingFields.tsx` or `ThingNested.tsx`, change the Component in the same commit.
+The live example is **Customised: your own rows** under Field rows at
+`/docs/design-system`.
+
 ## One system, three entry points
 
 The recipes are the single definition. Everything else is a way to reach them:

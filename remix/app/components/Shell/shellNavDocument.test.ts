@@ -7,6 +7,8 @@ import { APP_SUITE_LIST } from '~/schemas/appSuites/index';
 import { suiteAppPageKey } from '~/schemas/behaviourSuites';
 import { defaultSettingsPageDocument, settingsPageDocumentCacheKey, settingsPageKeyFor } from './shellNavDocument';
 import { COMPONENTS_PAGE_KEY, componentsPageDocumentCacheKey, defaultComponentsPageDocument } from './shellNavDocument';
+import { FIELDS_PAGE_KEY, NESTED_PAGE_KEY, defaultFieldsDocument, defaultNestedDocument, fieldsDocumentCacheKey, nestedDocumentCacheKey } from './shellNavDocument';
+import { thingtimeFieldsComponent, thingtimeNestedComponent } from '../../schemas/thingtimeApp/fieldRowsComponents';
 import { acceptOwnerProfile, ownerProfileDocumentCacheKey, profilePageSharing } from './shellNavDocument';
 import { DOCS_PAGE_KEY, defaultDocsPageDocument, docsPageDocumentCacheKey } from './shellNavDocument';
 import { DRAWER_PAGE_KEY, FEED_PAGE_KEY, LOPU_PAGE_KEY, MESSAGES_PAGE_KEY, NOTIFICATIONS_PAGE_KEY, PASSWORDS_PAGE_KEY, PROFILE_PAGE_KEY, SCHEMAS_PAGE_KEY, SEARCH_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, acceptResolvedNav, defaultDrawerDocument, defaultFeedPageDocument, defaultLopuPageDocument, defaultMessagesPageDocument, defaultNavDocument, defaultNotificationsPageDocument, defaultPasswordsPageDocument, defaultProfilePageDocument, defaultSchemasPageDocument, defaultSearchPageDocument, defaultThingPageDocument, defaultThingsPageDocument, drawerDocumentCacheKey, feedPageDocumentCacheKey, lopuPageDocumentCacheKey, messagesPageDocumentCacheKey, navComponentRef, notificationsPageDocumentCacheKey, navDocumentCacheKey, passwordsPageDocumentCacheKey, profilePageDocumentCacheKey, schemasPageDocumentCacheKey, searchPageDocumentCacheKey, thingPageDocumentCacheKey, thingsPageDocumentCacheKey } from './shellNavDocument';
@@ -304,4 +306,22 @@ test('the docs home document is one Component block over the code-defined page, 
 	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', DOCS_PAGE_KEY)?.pageId, 'page-12');
 	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', SEARCH_PAGE_KEY), null);
 	assert.notEqual(docsPageDocumentCacheKey('a', 'home'), searchPageDocumentCacheKey('a', 'home'));
+});
+
+test('the field rows are two Component pages of the suite, drawn only from the viewer\'s own copy', () => {
+	const suite = APP_SUITE_LIST.find((entry) => entry.key === THINGTIME_APP_KEY)!;
+	for (const [document, component, key, id] of [
+		[defaultFieldsDocument(), thingtimeFieldsComponent, FIELDS_PAGE_KEY, 'fields'],
+		[defaultNestedDocument(), thingtimeNestedComponent, NESTED_PAGE_KEY, 'nested']
+	] as const) {
+		assert.equal(document.pageId, null);
+		assert.equal((document.blocks[0] as { component?: string }).component, `app-thingtime-${id}`);
+		assert.equal(document.componentsByRef[`app-thingtime-${id}`]?.crystal?.render, component.render);
+		assert.equal(suiteAppPageKey(suite, id), key);
+		assert.ok(suite.components?.some((entry) => entry.key === component.key));
+		const page = { id: 'page-12', author: { id: 'viewer' }, crystal: { pageKey: key, blocks: [] } };
+		assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', key)?.pageId, 'page-12');
+		assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'someone-else', key), null);
+	}
+	assert.notEqual(fieldsDocumentCacheKey('a', 'home'), nestedDocumentCacheKey('a', 'home'));
 });
