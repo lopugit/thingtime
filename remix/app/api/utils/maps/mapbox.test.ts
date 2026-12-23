@@ -282,6 +282,32 @@ test('the schedule, legs, totals and violations follow the constraints', async (
 	assert.deepEqual(strict.orderedStopIds, ['home', 'c', 'b', 'a', 'end']);
 });
 
+test('each day has its own road line from the start point', async () => {
+	const seen = { matrix: [], directions: [] as number[] };
+	const stops = [0, 1, 2, -1, -2].map((at, index) => ({ id: `s${index}`, coordinates: [at, 0], ...(index ? { serviceMinutes: 60 } : {}) }));
+	const result = await plan({ stops, fixedEnd: false, days: { dayStart: '07:00', dayEnd: '10:10', returnToStart: true } }, roads(seen));
+	assert.equal(result.days.length, 2);
+	assert.deepEqual(seen.directions, [4, 4]);
+	for (const day of result.days) assert.deepEqual([day.geometry.coordinates[0], day.geometry.coordinates.at(-1)], [[0, 0], [0, 0]]);
+	assert.deepEqual(result.geometry.coordinates, result.days.flatMap((day: any) => day.geometry.coordinates));
+});
+
+test('all days together stay within the provider concurrency', async () => {
+	let flying = 0;
+	let peak = 0;
+	const network = roads({ matrix: [], directions: [] });
+	const transport = (async (url: URL, init: RequestInit) => {
+		peak = Math.max(peak, ++flying);
+		await new Promise(resolve => setTimeout(resolve, 5));
+		flying--;
+		return network(url, init);
+	}) as typeof fetch;
+	const stops = line(201).map((stop, index) => ({ ...stop, coordinates: [index / 1000, 0], ...(index ? { serviceMinutes: 10 } : {}) }));
+	const result = await plan({ stops, fixedEnd: false, days: { maxMinutesPerDay: 600, returnToStart: true } }, transport);
+	assert.ok(result.days.length > 3 && result.days.some((day: any) => day.stopIds.length > 24));
+	assert.equal(peak, 6);
+});
+
 test('straight costs need neither a credential nor a provider', async () => {
 	const never = (async () => assert.fail('no provider call')) as typeof fetch;
 	const result: any = await mapboxOptimize('owner-1', { costSource: 'straight', roundtrip: false, stops: line(3) }, never, async () => assert.fail('no credential read'));
