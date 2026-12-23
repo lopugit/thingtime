@@ -33,8 +33,8 @@ const readCurrent = () => current;
 // The drawer host fills `shell.drawer` for its own subtree only, so the
 // navbar and pages keep the cheap defaults and do not redraw with the menu.
 export const ShellDrawerScopeContext = React.createContext<ShellDrawerScope | null>(null);
-// Likewise `shell.thing`, `shell.profile`, `shell.things`, `shell.feed`, `shell.messages`, `shell.notificationsPage`, `shell.searchPage`, `shell.schemasPage`, `shell.componentsPage`, `shell.lopuPage`, `shell.passwords` and `shell.settings`, filled by their page host only.
-export type ShellPageScope = Partial<Pick<ShellScope, 'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'notificationsPage' | 'searchPage' | 'schemasPage' | 'componentsPage' | 'lopuPage' | 'passwords' | 'settings'>>;
+// Likewise `shell.thing`, `shell.profile`, `shell.things`, `shell.feed`, `shell.messages`, `shell.notificationsPage`, `shell.searchPage`, `shell.schemasPage`, `shell.componentsPage`, `shell.lopuPage`, `shell.passwords`, `shell.docs` and `shell.settings`, filled by their page host only.
+export type ShellPageScope = Partial<Pick<ShellScope, 'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'notificationsPage' | 'searchPage' | 'schemasPage' | 'componentsPage' | 'lopuPage' | 'passwords' | 'docs' | 'settings'>>;
 export const ShellPageScopeContext = React.createContext<ShellPageScope | null>(null);
 
 /** The live `shell` scope; the default when `enabled` is false. */
