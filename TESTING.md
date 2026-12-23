@@ -402,6 +402,9 @@ Run `npm --prefix remix run test:webpages`, `test:large-pages:browser` and
 `node --import tsx --test app/components/ComponentsLibrary/componentTemplate.test.ts`
 from `remix/`. See [fast Builder pages](docs/builder-performance.md).
 
+- [ ] `npm --prefix remix run test:builder-rerenders:browser` passes. For a
+      changed page, run `check:builder-rerenders` on its export for each key a
+      control writes: only the Components that read the key redraw.
 - [ ] On a page with a filters component and a 50+ card list component, open
       DevTools with a 4–6× CPU slowdown at 360px. Type a word into a page-state
       text field the list does not read (for example a profile name): every
@@ -1189,7 +1192,10 @@ See [the runbook](docs/agent-browsers.md) for commands and evidence boundaries.
       At desktop and mobile widths, verify same-page URL filters preserve the
       input and focus, Enter applies the query, permitted refreshes retain
       content, stale responses cannot win, and cached results survive reload.
-      Changing the selected target or viewer must clear the old result and
+      A `tt-collection` whose own source lists the filter in
+      `retainOnInputChange` keeps its row elements, with one loading indicator
+      and no empty message, until the new rows land.
+      Changing the selected target or viewer must clear the old result, rows and
       local draft before the replacement can render.
 - [ ] Use an external `AGENT_OVERVIEW_AUTHORED_THINGS` JSON fixture to identify
       disposable local saved Things. Keep it outside Git and verify selected
