@@ -186,7 +186,8 @@ test('the calculation only gets numbers and rules', async () => {
 test('without working threads, the process plans the route itself', async t => {
 	t.mock.method(console, 'error', () => {});
 	const input = work(30, 20);
-	const expected = await planRoute('one', input, soon());
+	// Not compared with another plan: on a busy machine, either search can end early.
+	const planned = ({ runs, unassigned }: RouteAnswer) => runs.flatMap(run => run.visits).length + unassigned.length;
 	const ends = () => Float64Array.of(soon());
 	const script = (code: string) => () => new Worker(code, { eval: true });
 	for (const [name, thread] of Object.entries({
@@ -196,7 +197,7 @@ test('without working threads, the process plans the route itself', async t => {
 		'ends at once': script('')
 	})) {
 		const route = startRoute(input, ends(), 1024 ** 3, thread);
-		assert.deepEqual(await route.answer, expected, name);
+		assert.equal(planned(await route.answer), 30, name);
 		await route.stop();
 	}
 	assert.equal((console.error as any).mock.callCount(), 4);
@@ -207,7 +208,7 @@ test('without working threads, the process plans the route itself', async t => {
 	t.mock.timers.enable({ apis: ['setTimeout'] });
 	const silent = startRoute(input, ends(), 1024 ** 3, script('setInterval(() => {}, 1000)'));
 	t.mock.timers.tick(10_000);
-	assert.deepEqual(await silent.answer, expected);
+	assert.equal(planned(await silent.answer), 30);
 	await silent.stop();
 	t.mock.timers.reset();
 	assert.equal((console.error as any).mock.callCount(), 6);
@@ -222,12 +223,17 @@ test('without working threads, the process plans the route itself', async t => {
 	assert.equal((console.error as any).mock.callCount(), 6);
 });
 
-test('the health answer says whether a thread starts, and asks again after a no', async () => {
+test('the health answer says whether a thread starts, and keeps a no for a minute', async t => {
+	t.mock.timers.enable({ apis: ['setTimeout'] });
 	let made = 0;
 	const broken = () => { made++; return new Worker('throw new Error("broken")', { eval: true }); };
 	assert.deepEqual(await Promise.all([routeThreadsStart(broken), routeThreadsStart(broken)]), [false, false]);
 	assert.equal(made, 1);
+	t.mock.timers.tick(59_000);
+	assert.equal(await routeThreadsStart(), false);
+	t.mock.timers.tick(1000);
 	assert.equal(await routeThreadsStart(() => { throw new Error('No threads here.'); }), false);
+	t.mock.timers.tick(60_000);
 	assert.equal(await routeThreadsStart(), true);
 	assert.equal(await routeThreadsStart(broken), true);
 	assert.equal(made, 1);

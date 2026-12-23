@@ -91,7 +91,7 @@ export function startRoute(work: RouteWork, ends: Float64Array, heapBytes: numbe
 
 let starts: Promise<boolean> | null = null;
 
-/** Whether this server can start a route thread. Asked once, and again after a "no". */
+/** Whether this server can start a route thread. A "no" is asked again after a minute. */
 export function routeThreadsStart(thread = startThread) {
 	if (import.meta.url === (globalThis as { __nitro_main__?: string }).__nitro_main__) return Promise.resolve(false);
 	return starts ??= new Promise<boolean>(resolve => {
@@ -101,14 +101,16 @@ export function routeThreadsStart(thread = startThread) {
 			clearTimeout(slow);
 			worker.removeAllListeners();
 			worker.on('error', () => {});
-			if (!yes) starts = null;
 			resolve(yes);
 			void worker.terminate();
 		}
 		worker.once('message', () => done(true));
 		worker.on('error', () => done(false));
 		worker.once('exit', () => done(false));
-	}).catch(() => { starts = null; return false; });
+	}).catch(() => false).then(yes => {
+		if (!yes) setTimeout(() => { starts = null; }, 60_000).unref();
+		return yes;
+	});
 }
 
 if (workerData === ROUTE_THREAD) {
