@@ -942,7 +942,7 @@ export const ComponentDetailPage = ({ docsFocus = false }: { docsFocus?: boolean
                 data-testid="component-preview"
               >
                 <ContentExecutionBoundary held={executionHeld}>
-                <Box maxWidth="100%" sx={{ '& > *': { maxWidth: '100%' } }}>
+                <Box width="100%" minWidth={0} sx={{ '& > *': { maxWidth: '100%' } }}>
                   {isChakraThingNode(resolved) ? (
                     <ChakraThingRenderer node={resolved as ChakraThingNode} />
                   ) : (
