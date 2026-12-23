@@ -66,9 +66,9 @@ test('what a shared page includes', { skip: !base && 'Set TT_SHARED_TEST_URL to 
 		}
 	};
 	// The same words as for an id that does not exist.
-	const missing = async (root: Thing, reference: Thing, account: Account | undefined = visitor) => {
+	const missing = async (root: Thing, reference: Thing, account: Account | null = visitor) => {
 		for (const how of account ? ways() : [{}]) {
-			const { status, data } = await run(root.id, reference.id, account, how);
+			const { status, data } = await run(root.id, reference.id, account ?? undefined, how);
 			assert.deepEqual([status, data.status, data.error], [200, 'error', 'Step 1 get failed: Thing not found'], JSON.stringify(how));
 		}
 	};
@@ -144,7 +144,7 @@ test('what a shared page includes', { skip: !base && 'Set TT_SHARED_TEST_URL to 
 
 	await t.test('a child Action, once and for each row', async () => {
 		const own = await reads(visitor, mine.id, nobody);
-		for (const step of [{ op: 'actions.invoke', action: own.id }, { op: 'each', in: [1], action: own.id }]) {
+		for (const step of [{ op: 'actions.invoke', action: own.id }, { op: 'each', list: [1], action: own.id }]) {
 			const parent = await action(author, [step, { op: 'return', value: '$step.1' }], everyone);
 			const { data } = await run((await page([go(parent.id)], everyone)).id, parent.id, visitor);
 			assert.equal(data.status, 'error');
@@ -161,7 +161,7 @@ test('what a shared page includes', { skip: !base && 'Set TT_SHARED_TEST_URL to 
 		const lent = await note(keeper, 'lent', only(author, visitor)), read = await reads(author, lent.id, nobody);
 		const plain = await page([go(read.id)], everyone), drawn = await page([go(read.id), part(await card(maker, undefined, everyone))], everyone);
 		await includes(plain, read, 'lent', visitor);
-		await missing(plain, read, undefined);
+		await missing(plain, read, null);
 		await missing(drawn, read);
 	});
 
@@ -209,7 +209,7 @@ test('what a shared page includes', { skip: !base && 'Set TT_SHARED_TEST_URL to 
 		await includes(await page([go(read.id), part(await card(maker, undefined, team))], team), read, 'for the team', visitor);
 	});
 
-	await t.test('steps that search, change, call out or use a browser', async () => {
+	await t.test('steps that search or change, a browser Action and page activation', async () => {
 		const search = await action(author, [{ op: 'things.search', schema: schema.id }, { op: 'return', value: '$step.1' }], everyone);
 		const found = await run((await page([go(search.id)], everyone)).id, search.id, visitor);
 		assert.equal(found.data.status, 'ok', found.data.error);
@@ -217,7 +217,8 @@ test('what a shared page includes', { skip: !base && 'Set TT_SHARED_TEST_URL to 
 		const update = await save(author, 'action', { name: 'Update', actionKey: `${key}-u`, version: 1, capabilities: [{ capability: 'things.update', schemas: [schema.id] }], steps: [{ op: 'things.update', id: mine.id, values: { title: 'changed' } }] }, everyone);
 		assert.match((await run((await page([go(update.id)], everyone)).id, update.id, visitor)).data.error, /changes saved data/);
 		const read = await reads(author, mine.id, everyone), home = await page([go(read.id)], everyone);
-		assert.equal((await run(home.id, read.id, visitor, { execution: 'browser', executionVersion: 1 })).data.status, 'error');
+		const browser = await save(author, 'action', { name: 'Browser', actionKey: `${key}-b`, version: 1, runtime: 'browser', capabilities: [{ capability: 'http.request', endpoints: ['GET /api/v1/things'] }], steps: [{ op: 'http.request', method: 'GET', path: '/api/v1/things', feature: 'api.things', minimumVersion: '1.49.0', query: { id: mine.id } }, { op: 'return', value: '$step.1' }] }, everyone);
+		assert.equal((await run((await page([go(browser.id)], everyone)).id, browser.id, visitor, { execution: 'browser', executionVersion: '1.51.0' })).status, 403);
 		assert.equal((await run(home.id, read.id, visitor, { source: 'activation' })).status, 403);
 		assert.equal((await request(`/api/v1/things?id=${mine.id}&sharedRoot=${home.id}`, 'GET', undefined, visitor)).status, 404);
 	});
