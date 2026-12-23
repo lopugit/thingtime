@@ -2,6 +2,27 @@
 
 Newest first. Each line is something that went wrong or cost time.
 
+## 23 December 2026
+
+- Before each merge commit, count the files under `graphify-out` and list the
+  files that the merge deletes. One train deleted every Graphify file, and a
+  later merge almost did.
+- `git rm --cached` stops when other files are still in conflict. Resolve
+  those first, or the index ends up half changed.
+- `merge=union` can leave both versions of a changed entry in
+  `remix/CHANGELOG.md`. Look for duplicates after each merge.
+- List every open pull request that has auto-merge on before starting a train.
+  One that lands meanwhile puts the train behind.
+- When a shared component changes its layout, open every route that uses it.
+- When a limit of the work guard goes up, check that one request cannot hold
+  the server for that long. Other people's requests wait meanwhile.
+- When work moves into a thread, a clock that a test holds no longer reaches
+  it. The test then fails only on a busy machine.
+- A test that compares two results of a search with a time limit needs a held
+  clock. Otherwise one of them can stop early.
+- When a pull request depends on something the host may not support, give it a
+  fallback, and a public health field that says whether it works there.
+
 ## 22 December 2026: the second train
 
 - Check what a CI run does before calling it a duplicate. The extra CodeQL

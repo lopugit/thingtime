@@ -10,9 +10,9 @@ import { scrollBehavior, scrollBlock, useReveal } from '../Kinds/reveal';
 import { BlockErrorBoundary } from './BlockErrorBoundary';
 import { contentSlot } from './contentSlots';
 import { ComponentCollection, RowItemKey } from './ComponentCollection';
-import { ComponentDataScope, PAGE_QUERY, useDataScope } from './ComponentSelect';
+import { ComponentDataScope, PAGE_QUERY, pageQueryIn, useDataScope } from './ComponentSelect';
 import { ComponentInstanceIdentity } from './componentInstanceIdentity';
-import { useWebpageRuntime } from './webpageRuntime';
+import { useRuntimeReading, useWebpageRuntime } from './webpageRuntime';
 import React from 'react';
 import { templateUsesShell, useShellScope } from '../Shell/shellContext';
 import { useCanvasShellScope } from '../Shell/shellPageMemory';
@@ -35,7 +35,7 @@ import { ReorderSlot } from '../Kinds/TemplateReorder';
 import { TEMPLATE_ROW_ATTRIBUTE } from './componentFormFields';
 import { ComponentUploadEnabled } from './ComponentUpload';
 import { BuilderEditing, ComponentDialog, NativeControlsEnabled } from './NativeComponentControls';
-import { defaultsFromArgs, markerScope, sanitizeArgSpecs, resolveDrawnValue, resolveTemplate, resolveLetScope, templateScope } from '../ComponentsLibrary/componentTemplate';
+import { defaultsFromArgs, markerReadsMap, markerScope, templateQueryKeys, sanitizeArgSpecs, resolveDrawnValue, resolveTemplate, resolveLetScope, templateScope } from '../ComponentsLibrary/componentTemplate';
 import { type TtActionConfirmHandler, type TtActionUnownedHandler } from '../Actions/useTtActionClicks';
 import { LiveTemplate, useKept, useThingSource } from './liveComponent';
 import { showsSharedCopyPrompt } from './sourceFailure';
@@ -1012,7 +1012,10 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
  const scope = useDataScope();
  const caller = React.useContext(TemplateCallerScope);
  const rowItemKey = React.useContext(RowItemKey);
- const runtime = useWebpageRuntime();
+ // Only a condition and a child template read page state apart from the scope.
+ const markerQuery = pageQueryIn(React.useContext(ComponentDataScope));
+ const runtime = useRuntimeReading(!markerQuery && (block.type === 'condition' || (!!block.wrap && 'ttUse' in block.wrap)));
+ const pageQuery = markerQuery ?? runtime.query;
  const formatNow = useFormatClock(block.format, scope);
  const editing = !!chrome && chrome.seamlessMode !== 'view';
  // Parts (ttEach before/after/empty, tt-dialog trigger/close) draw in their
@@ -1061,6 +1064,14 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
  const childSlot = reorderable ? 'list' : block.type === 'collection' ? (reorderSlot === 'list' ? 'row' : attributes.templateEach === true ? 'keyed' : null)
   : block.type === 'condition' || block.wrap ? reorderSlot : null;
  const children = childSlot === reorderSlot ? blockChildren : <ReorderSlot.Provider value={childSlot}>{blockChildren}</ReorderSlot.Provider>;
+ // The same for what a map draws per point, with the page state those blocks
+ // name. A Component among them follows page state by itself.
+ // eslint-disable-next-line react-hooks/exhaustive-deps -- rowBlocks stands for the blocks and how they are drawn
+ const marker = React.useMemo(() => (block.tag === 'tt-mapbox' ? <>{children}</> : null), [rowBlocks, block.tag, childSlot === reorderSlot]);
+ const markerReads = React.useMemo(() => (block.tag === 'tt-mapbox' ? {
+  map: markerReadsMap(block.children, ref => { const crystal = props.componentsByRef[ref]?.crystal; return crystal && [crystal.render, crystal.args, crystal.savedArgs]; }),
+  query: templateQueryKeys(block.children)
+ } : undefined), [block.tag, block.children, props.componentsByRef]);
  const rowKey = (reorderSlot === 'row' || reorderSlot === 'keyed') && block.type === 'element' && !block.wrap && block.value === undefined && rowItemKey !== undefined ? (reorderSlot === 'row' ? rowItemKey : '') : undefined;
  const emptyBox = editing && !block.children && !block.text && !block.format && attributes.transparent !== true && EMPTY_BOX_TAGS.has(block.tag || 'div');
  const editorProps: Record<string, any> = {
@@ -1092,7 +1103,7 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
   let inner: Record<string, unknown> | undefined = scope;
   let frame = caller;
   if ('ttUse' in wrap) {
-   inner = templateScope(runtime.pageId ? { ...scope, query: runtime.query } : scope, wrap.props === undefined ? {} : resolveDrawnValue(wrap.props, scope));
+   inner = templateScope(runtime.pageId ? { ...scope, query: pageQuery } : scope, wrap.props === undefined ? {} : resolveDrawnValue(wrap.props, scope));
    frame = { scope, outer: caller };
   } else if ('ttSlot' in wrap) {
    inner = caller ? (wrap.bind === undefined ? caller.scope : { ...caller.scope, slot: resolveDrawnValue(wrap.bind, scope) }) : undefined;
@@ -1110,7 +1121,7 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
   // Page conditions see the selected page runtime's bounded URL query. Keep
   // inherited Component data intact; an inert Builder/preview runtime must not
   // replace a nested Component's own query scope with an empty object.
-  const conditionScope = runtime.pageId ? { ...scope, query: runtime.query } : scope;
+  const conditionScope = runtime.pageId ? { ...scope, query: pageQuery } : scope;
   const matches = resolveTemplate({ ttIf: { ...block.condition, then: 'yes', else: 'no' } }, conditionScope) === 'yes';
   if (!editing) return matches === !!block.condition?.negate ? null : <>{children}</>;
   return <div {...editorProps} style={{ ...editorProps.style, ...(editing ? { padding: '4px', border: '1px dashed var(--tt-border, #ddd)' } : { display: 'contents' }) }}>
@@ -1135,10 +1146,12 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
   </NativeControlsEnabled.Provider>;
  }
  const slot = contentSlot(props.contentSlots, attributes['data-tt-content-slot']);
+ // Slot content from outside the marker may read anything, so it follows everything.
  const text = block.value !== undefined ? (valueLabel(resolveTemplate(block.value, scope)) || valueLabel(block.value)) : block.format ? resolveTemplate({ ttFormat: block.format }, { ...scope, clock: { now: formatNow } }) : resolveTemplate(block.text || '', scope);
  const element = <HtmlBlockElement tag={block.tag || 'div'} attributes={{ ...attributes, ...(editing && ['details', 'dialog'].includes(block.tag || '') ? { open: true } : {}) }} editorProps={editorProps}
   mode={editing ? 'edit' : props.interactive && !held ? 'live' : 'static'}
-  markerContent={block.tag === 'tt-mapbox' && block.children?.length ? (caller ? <MarkerCaller>{children}</MarkerCaller> : children) : undefined}>
+  markerContent={block.tag === 'tt-mapbox' && block.children?.length ? (caller ? <MarkerCaller>{children}</MarkerCaller> : marker) : undefined}
+  markerReads={caller ? undefined : markerReads}>
   {typeof text === 'string' || typeof text === 'number' ? (editing && !text && block.text ? block.text : text) : null}{block.children || emptyBox ? children : null}{slot ? slot({ scope, editing }) : null}
  </HtmlBlockElement>;
  if (block.tag === 'tt-upload') return <ComponentUploadEnabled.Provider value={!!props.interactive && !editing && runtime.source === 'user' && !runtime.sharedRun}>{element}</ComponentUploadEnabled.Provider>;
