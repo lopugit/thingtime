@@ -1,4 +1,5 @@
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { constants, setPriority } from 'node:os';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
 
@@ -183,6 +184,8 @@ export interface FileSystemIndexerClientOptions {
   reader?: boolean;
   requestTimeoutMs?: number;
   indexTimeoutMs?: number;
+  /** Runs the indexer after ordinary programs when the processor is busy. */
+  lowPriority?: boolean;
   /** Primarily useful for test harnesses or a platform launcher wrapper. */
   prefixArguments?: string[];
 }
@@ -402,6 +405,13 @@ export class FileSystemIndexerClient {
     });
     this.#stderrBytes = 0;
     this.#process = child;
+    if (this.#options.lowPriority && child.pid !== undefined) {
+      try {
+        setPriority(child.pid, constants.priority.PRIORITY_BELOW_NORMAL);
+      } catch {
+        // It already exited, or the system refused: it runs as usual.
+      }
+    }
     createInterface({ input: child.stdout }).on('line', (line) => {
       if (this.#process === child) this.#receive(line);
     });

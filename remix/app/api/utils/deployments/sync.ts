@@ -93,6 +93,8 @@ export type NormalizedThing = {
   targetId: string | null;
   tags: string[];
   updatedAt: string;
+  /** An app wrote it, or it is in an app's folder, on the side it comes from. */
+  appData?: true;
 };
 
 export type SyncOp = {
@@ -128,7 +130,8 @@ export const normalize = (thing: PublicThing | RemoteThing): NormalizedThing => 
   acl: Array.isArray((thing as any).acl) ? (thing as any).acl : [],
   targetId: thing.targetId ?? null,
   tags: Array.isArray(thing.tags) ? thing.tags : [],
-  updatedAt: thing.updatedAt || thing.createdAt || ''
+  updatedAt: thing.updatedAt || thing.createdAt || '',
+  ...((thing as { appData?: unknown }).appData === true ? { appData: true as const } : {})
 });
 
 // mode for a thing: first path rule naming one of its kinds wins, then the
@@ -241,6 +244,14 @@ export const orderOps = (ops: SyncOp[], destinationHas: (direction: 'push' | 'pu
   return [...ordered, ...pending];
 };
 
+/** An ordinary write cannot carry the mark of what an app wrote, so a pushed copy
+ * would be trusted over there. Left out before the run is counted, so these
+ * never use up the operations of a pass. */
+export const withoutAppWrittenPushes = (ops: SyncOp[]): { ops: SyncOp[]; held: number } => {
+  const kept = ops.filter((op) => op.direction !== 'push' || !op.source.appData);
+  return { ops: kept, held: ops.length - kept.length };
+};
+
 export const runDeploymentSync = async (
   user: PublicUser,
   link: SavedDeploymentLink,
@@ -324,7 +335,7 @@ export const runDeploymentSync = async (
   const localById = new Map(localScan.things.map((thing) => [thing.id, thing]));
   const remoteById = new Map(remoteScan.things.map((thing) => [thing.id, thing]));
 
-  const ops: SyncOp[] = [];
+  const candidates: SyncOp[] = [];
   const allIds = new Set([...localById.keys(), ...remoteById.keys()]);
   for (const id of allIds) {
     const local = localById.get(id);
@@ -333,11 +344,11 @@ export const runDeploymentSync = async (
     if (mode === 'off') continue;
 
     if (local && !remote) {
-      if (mode === 'push' || mode === 'two-way') ops.push({ direction: 'push', source: local, conflict: false });
+      if (mode === 'push' || mode === 'two-way') candidates.push({ direction: 'push', source: local, conflict: false });
       continue;
     }
     if (!local && remote) {
-      if (mode === 'pull' || mode === 'two-way') ops.push({ direction: 'pull', source: remote, conflict: false });
+      if (mode === 'pull' || mode === 'two-way') candidates.push({ direction: 'pull', source: remote, conflict: false });
       continue;
     }
     if (!local || !remote) continue;
@@ -347,9 +358,9 @@ export const runDeploymentSync = async (
       continue;
     }
     if (mode === 'push') {
-      ops.push({ direction: 'push', source: local, conflict: false });
+      candidates.push({ direction: 'push', source: local, conflict: false });
     } else if (mode === 'pull') {
-      ops.push({ direction: 'pull', source: remote, conflict: false });
+      candidates.push({ direction: 'pull', source: remote, conflict: false });
     } else {
       // two-way: both changed since they diverged — newest edit wins
       const localTime = Date.parse(local.updatedAt) || 0;
@@ -358,13 +369,15 @@ export const runDeploymentSync = async (
         unchanged += 1; // indistinguishable — leave both alone rather than guess
         continue;
       }
-      ops.push(
+      candidates.push(
         localTime > remoteTime
           ? { direction: 'push', source: local, conflict: true }
           : { direction: 'pull', source: remote, conflict: true }
       );
     }
   }
+  const { ops, held } = withoutAppWrittenPushes(candidates);
+  if (held) pushError(`push: ${held} ${held === 1 ? 'Thing that an app wrote stays' : 'Things that an app wrote stay'} here. Move one out of the app’s data folder first, then trust it, to push it`);
   planned += ops.length;
 
   const ordered = orderOps(ops, (direction, id) =>
@@ -404,7 +417,7 @@ export const runDeploymentSync = async (
         opsSettled += 1;
         if (op.conflict) conflictsResolved += 1;
       } else {
-        const result = await upsertThing(user.id, putBodyFor(op.source) as any, viewer);
+        const result = await upsertThing(user.id, putBodyFor(op.source) as any, viewer, null, op.source.appData ? { appWritten: {} } : {});
         if (result.ok === false) {
           if (result.status === 409) unchanged += 1;
           else if (result.status === 404) {

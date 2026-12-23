@@ -137,7 +137,26 @@ export const SHELL_COMMANDS = [
 	'lopu.register',
 	'settings.tab',
 	'settings.login',
-	'settings.switch'
+	'settings.switch',
+	// Field rows, for the row ({id}) or section ({section}) named: copy, show or
+	// hide, the move and type menu, remove, switch a structured value's editor,
+	// add a field or a section, and a dropped row. They change only the open
+	// draft, never while it is read only.
+	'fields.copy',
+	'fields.reveal',
+	'fields.menu',
+	'fields.remove',
+	'fields.json',
+	'fields.add',
+	'fields.add-section',
+	'fields.reorder',
+	// A Thing's nested rows: open or close one, its menu, add a field or item, and the toolbar.
+	'nested.toggle',
+	'nested.menu',
+	'nested.add',
+	'nested.indent',
+	'nested.expand',
+	'nested.collapse'
 ] as const;
 
 export type ShellCommandName = (typeof SHELL_COMMANDS)[number];

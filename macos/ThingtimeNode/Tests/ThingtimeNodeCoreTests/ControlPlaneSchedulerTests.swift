@@ -7,6 +7,8 @@ private actor TestControlPlaneClient: ControlPlaneClient {
 
     var heartbeatCount = 0
     var leaseCount = 0
+    var leaseFailures = 0
+    func failLeases(_ count: Int) { leaseFailures = count }
     var leaseWaits: [Int] = []
     var leaseHeartbeatCount = 0
     var leaseHeartbeatCounts: [String: Int] = [:]
@@ -43,6 +45,7 @@ private actor TestControlPlaneClient: ControlPlaneClient {
     func leaseCommands(_ request: CommandLeaseRequest) async throws -> CommandLeaseBatch {
         leaseCount += 1
         leaseWaits.append(request.waitSeconds)
+        if leaseFailures > 0 { leaseFailures -= 1; throw Failure.heartbeat }
         return batches.isEmpty ? .init(commands: []) : batches.removeFirst()
     }
 
@@ -164,6 +167,27 @@ final class ControlPlaneSchedulerTests: XCTestCase {
         XCTAssertEqual(reports.count, 1)
         XCTAssertEqual(reports.first?.commandID, "command-1")
         XCTAssertEqual(reports.first?.status, .succeeded)
+    }
+
+    func testDrainRetriesAFailedClaimRunsEverythingAndReportsOnce() async throws {
+        let commands = (1 ... 3).map {
+            LeasedCommand(commandID: "command-\($0)", leaseID: "lease-\($0)", method: "connector.send", parameters: .object([:]), leaseExpiresAt: Date().addingTimeInterval(30))
+        }
+        let client = TestControlPlaneClient(batches: commands.map { CommandLeaseBatch(commands: [$0]) })
+        await client.failLeases(2)
+        let scheduler = ControlPlaneScheduler(client: client, hooks: .init(
+            makeHeartbeat: { self.heartbeat(at: Date()) },
+            dispatchCommand: { .success(id: $0.leaseID, result: .bool(true)) }
+        ), maximumConcurrentCommands: 1)
+        await scheduler.drain(retries: [.milliseconds(1), .milliseconds(1)])
+        let reports = await client.reports.map(\.commandID), heartbeats = await client.heartbeatCount
+        XCTAssertEqual(reports, ["command-1", "command-2", "command-3"])
+        XCTAssertEqual(heartbeats, 1)
+        await client.failLeases(9)
+        await scheduler.drain(retries: [.milliseconds(1)])
+        let left = await client.leaseFailures, after = await client.heartbeatCount
+        XCTAssertEqual(left, 7, "a lasting failure stops")
+        XCTAssertEqual(after, 1)
     }
 
     func testLongRunningDispatchRenewsLeaseAndStopsRenewingAfterCompletion() async throws {

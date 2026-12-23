@@ -6,12 +6,14 @@ import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit
 import { bulkThings } from '~/api/utils/things/things';
 import { isSameOriginAttachmentRequest } from '~/api/utils/attachments/attachmentResponses';
 
-// POST /api/v1/things/bulk — { op: 'move'|'copy'|'delete'|'share', ids: [...],
+// POST /api/v1/things/bulk — { op: 'move'|'copy'|'delete'|'share'|'archive'|
+// 'restore'|'trust', ids: [...],
 // folderId?, acl?, recursive? } — multi-select operations for /things. Each id
 // runs through the same single-item path as the dedicated endpoints (never a
 // second code path), with a per-item ok/error result so one bad id doesn't
 // fail the batch. Folder copies and recursive shares walk the subtree through
-// those same paths (bounded, honest per-item counts).
+// those same paths (bounded, honest per-item counts). archive, restore and
+// trust need the person's own same-origin session, never a service account.
 export const action = async ({ request }: { request: Request }) => {
   const user = await getCurrentUser(request);
   if (!user) {
@@ -28,15 +30,14 @@ export const action = async ({ request }: { request: Request }) => {
   }
 
   const body = await readJsonBody(request, tierBodyBudget(await accountFeatureLimits(user)));
-  const libraryPlacement = body?.op === 'archive' || body?.op === 'restore';
   const fetchSite = request.headers.get('Sec-Fetch-Site')?.toLowerCase();
   const sameOrigin = isSameOriginAttachmentRequest(request) && (!fetchSite || fetchSite === 'same-origin' || fetchSite === 'none');
   // getCurrentUser is the unscoped account-session resolver; PATs and app
   // credentials cannot resolve on this route.
-  const libraryOwnerId = libraryPlacement && user.accountKind === 'user' &&
-    !user.temporary && sameOrigin ? user.id : undefined;
+  const ownSessionId = user.accountKind === 'user' && !user.temporary && sameOrigin ? user.id : undefined;
   const result = await bulkThings({ id: user.id, username: user.username }, body, {}, {
-    libraryOwnerId,
+    libraryOwnerId: ownSessionId,
+    trustOwnerId: ownSessionId,
     archiveOwnerId: user.accountKind === 'user' && sameOrigin ? user.id : undefined
   });
 

@@ -434,7 +434,7 @@ export function createVersionService(overrides: Partial<typeof dependencies> = {
 						{ ...(plan.content as any), shareId: source.event.thingId, thingtime: recovery.thingtime },
 						{ id: ownerId },
 						null,
-						{ transaction, timelineCapture: capture }
+						{ transaction, timelineCapture: capture, ...(recovery.appWritten ? { appWritten: {} } : {}) }
 					);
 					if (created.ok === false) reject(created.status, created.error);
 					const committed = await existing(session);

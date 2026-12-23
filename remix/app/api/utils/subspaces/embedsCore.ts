@@ -28,6 +28,7 @@ export const decodeEmbedCursor = (value: unknown): SubspaceEmbedCursor | null =>
 // head never leave this boundary.
 export const publicEmbedThing = (thing: PublicThing): PublicThing => ({
   id: thing.id,
+  ...(thing.appData ? { appData: true as const } : {}),
   thingtime: thing.thingtime,
   author: thing.author,
   visibility: thing.visibility,

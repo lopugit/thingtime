@@ -1,3 +1,4 @@
+import { nudgeLive, nudgeLiveAfter } from '../live/liveLink';
 import { assertDeviceOperation, deviceMongoOptions, retryDeviceSnapshot, type DeviceOperationOptions } from './devicePolling';
 import { deviceFolderIdentity } from '../../../fileSync/deviceFolders';
 import { mongoDataPlane } from '../mongodb/dataPlane';
@@ -260,6 +261,8 @@ export const appendDeviceEvent = async (
 	},
 	session: any
 ): Promise<void> => {
+	// Open pages show what these events describe.
+	nudgeLiveAfter(session, fields.ownerId, fields.deviceId);
 	const things = await getHomeThingsCollection();
 	const eventType = typeof fields.eventType === 'string' ? fields.eventType.trim() : '';
 	const resourceId = fields.resourceId == null ? null : String(fields.resourceId).trim();
@@ -677,6 +680,8 @@ const completeDevicePairingClaim = async (input: CompleteDevicePairingInput): Pr
 		throw error;
 	}
 
+	// The hardware this entry belonged to loses its socket with its credential.
+	if (targetDeviceId) nudgeLive(ownerId, 'revoked', deviceId);
 	return { ok: true, device: minimalPublicDevice(device), credentialStored: true };
 };
 

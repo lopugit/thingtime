@@ -45,6 +45,15 @@ permissions-table row. Run `test:thing-storage:integration` and
 `node --import tsx --test app/api/utils/devices/deviceThings.test.ts`; see
 [unified Timeline](../unified-timeline.md#files-on-this-mac--2026-12-20).
 
+The live link uses `api.live-ticket` 1.0.0: `POST /api/v1/live/ticket` returns a
+one-minute ticket for a paired device or a signed-in person, and
+`nudgeLive` (`api/utils/live/liveLink.ts`) tells the
+[Worker](../../cloudflare/live/README.md) that a command or device changed. Call
+it after a successful write; it never fails the request. Pages listen through
+`useLiveLink` (`app/live/`), Macs through `LiveLink.swift`. Switch `mac.live`,
+default off. Run `node --import tsx --test app/live/*.test.ts
+app/api/utils/live/*.test.ts` and `npm test` in `cloudflare/live`.
+
 Private diagnostics use `api.devices-diagnostics` and
 `api.devices-node-diagnostics` 1.0.0: home-only, private owner management and
 narrow paired safe-event append. The service owns live-session/pairing fences,

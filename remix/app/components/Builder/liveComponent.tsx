@@ -314,7 +314,7 @@ export const useThingSource = ({
 					return runtime.load(shareKey, () =>
 					runtime.sharedRun
 						? runtime.sharedRun(source.action, pageInputs)
-						: apiRef.current.v1.actions.run({ action: source.action, inputs: pageInputs, source: 'component' })
+						: apiRef.current.v1.actions.run({ action: source.action, inputs: pageInputs, source: 'component', page: runtime.pageId })
 					) as Promise<any>;
 				};
 				if (cursorPages) {

@@ -493,7 +493,7 @@ export const PreviewModal = ({
               ))}
             </Flex>
             <Box overflow="hidden">
-              {fileMediaReference(thing) ? <ThingFilePreview thing={thing} /> : previewAttachment ? (
+              {thing.appData ? <ThingView plain thing={thing.crystal} /> : fileMediaReference(thing) ? <ThingFilePreview thing={thing} /> : previewAttachment ? (
                 // Post/comment attachments are Things too: quick look shows
                 // the file itself (decoded text, media or PDF), not its fields.
                 <OpenFilePreviews>
