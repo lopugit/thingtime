@@ -41,20 +41,20 @@ const spaced = (code: string) => code.length > 3 ? `${code.slice(0, Math.ceil(co
 const webUrl = (value: string) => { try { const url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(value) ? value : `https://${value}`); return ['http:', 'https:'].includes(url.protocol) && url.hostname.includes('.') ? url.href : ''; } catch { return ''; } };
 
 // `font` comes first so the recipe's own size and weight still apply after it.
-const bareInput = { font: 'inherit', width: '100%', 'min-width': '0', margin: '0', padding: '0', border: '0', outline: '0', background: 'transparent', resize: 'none', display: 'block' } as const;
-const labelInputSx = quietStyle(bareInput, 'fieldLabel');
-const valueInputSx = quietStyle(bareInput, 'fieldValue');
+export const bareInput = { font: 'inherit', width: '100%', 'min-width': '0', margin: '0', padding: '0', border: '0', outline: '0', background: 'transparent', resize: 'none', display: 'block' } as const;
+export const labelInputSx = quietStyle(bareInput, 'fieldLabel');
+export const valueInputSx = quietStyle(bareInput, 'fieldValue');
 const sectionCaps = quietStyle('sectionLabel', { 'font-size': '11px', 'font-weight': '700', 'line-height': '16px', 'letter-spacing': '0.05em', 'text-transform': 'uppercase', margin: '16px 0 2px' });
-const iconButton = quietSx('buttonPlain', { padding: '0', width: '32px', 'min-width': '32px', 'flex-shrink': '0', color: 'var(--tt-text, #5a5a66)' });
+export const iconButton = quietSx('buttonPlain', { padding: '0', width: '32px', 'min-width': '32px', 'flex-shrink': '0', color: 'var(--tt-text, #5a5a66)' });
 // One row of a group in edit mode: the row lights up, not the input inside it.
-const editRowSx = { display: 'flex', alignItems: 'center', gap: '4px', minWidth: 0, minHeight: '48px', padding: '0 4px 0 2px', borderRadius: 'var(--tt-radius-sm, 8px)', '&:focus-within': { background: CARD, outline: '2px solid var(--tt-accent, hotpink)', outlineOffset: '-2px' } };
+export const editRowSx = { display: 'flex', alignItems: 'center', gap: '4px', minWidth: 0, minHeight: '48px', padding: '0 4px 0 2px', borderRadius: 'var(--tt-radius-sm, 8px)', '&:focus-within': { background: CARD, outline: '2px solid var(--tt-accent, hotpink)', outlineOffset: '-2px' } };
 const rowCopy = { display: 'grid', flex: '1 1 0', minWidth: 0, padding: '5px 0', cursor: 'text' };
-const hint = quietStyle('rowHint');
+export const hint = quietStyle('rowHint');
 /** The row just added from outside (a scanned QR code) keeps the field-group selection glow until the entry closes. */
 const selectedSx = { '&[data-tt-selected="true"]': { ...QUIET_STATES.fieldGroup?.selected, 'border-radius': 'var(--tt-radius-sm, 8px)' } };
 const added = (field: ThingField) => field.addedAt ? `Added ${new Date(field.addedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}` : '';
 const chip = quietStyle('chip');
-const menuList = { minWidth: '200px', maxHeight: 'min(60vh, 420px)', overflowY: 'auto', fontSize: '14px', zIndex: 'popover' } as const;
+export const menuList = { minWidth: '200px', maxHeight: 'min(60vh, 420px)', overflowY: 'auto', fontSize: '14px', zIndex: 'popover' } as const;
 
 function useOneTimeCode(secret: string | undefined) {
   const [state, setState] = React.useState<{ code: string; remaining: number } | 'invalid' | null>(null);
