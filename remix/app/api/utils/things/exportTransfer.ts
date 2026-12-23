@@ -119,6 +119,12 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
           const included = input.includeDependencies === false ? [composition.root] : [...composition.docs.values()];
           for (const projected of await deps.project(included, viewer)) {
             const portable = content(projected);
+            // An import checks this link, so one that the exporter cannot read would refuse the whole file. The schema's name stays.
+            const schemaRef = `${portable.id}:schema:${portable.crystal?.schemaId}`;
+            if (composition.requiredReferences.has(schemaRef) && !composition.references.has(schemaRef)) {
+              const { schemaId: _unreadable, ...crystal } = portable.crystal;
+              portable.crystal = crystal;
+            }
             if (input.includeDependencies !== false) portable.crystal = rewriteComposition(portable.thingtime, portable.crystal,
               (kind, ref) => composition.references.get(`${portable.id}:${kind}:${ref}`)?.shareId || ref,
               composition.contexts.get(portable.id));

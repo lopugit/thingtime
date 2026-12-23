@@ -159,6 +159,8 @@ import { resolveAppScopedAcl } from '../apps/namespace';
 import { resolveViewStats } from './views';
 import { emitNotification, emitNotificationsBulk, type NotificationActor } from '../notifications/notifications';
 import { emitMentionNotifications } from '../notifications/mentions';
+import { deleteRunRows } from './actionRunRows';
+import { appDataThingIds } from './appDataMembership';
 import { followerIdsOf, friendIdsOf, groupIdsOf } from '../users/social';
 import { ANONYMOUS_USER_NAME } from '~/utils/userIdentity';
 
@@ -522,6 +524,8 @@ export type PublicSubspaceMod = {
 export type PublicThing = {
   /** Derived server envelope state; authored content cannot set it. */
   executionHeld?: boolean;
+  /** Derived: a data Thing inside an app data folder. Draw its values as plain text only. */
+  appData?: true;
   creationProgress?: { phase: 'planning' | 'restoring' | 'complete'; planned: number; applied: number; count: number };
   fileSyncOrigin?: FileSyncUploadOrigin;
   // Owner-only immutable revision id, used to branch locally without a race.
@@ -3075,7 +3079,8 @@ export const toPublicThings = async (docs: ThingDoc[], viewerInput: string | Vie
   const projectedAcls = await readProjectedAcls(await getThingsCollection(), docs);
   const viewer = asViewer(viewerInput);
   const archiveProjection = includeLibraryArchive && !!viewer?.id && !viewer.pat && !isCustomMongoEndpointActive();
-  const [profiles, audiences, executionStates] = await Promise.all([resolveProfiles(docs.map((doc) => doc.ownerId)), resolveAudience ? resolvePublicAudiences(docs, viewer) : Promise.resolve(new Map<string, ResolvedAudience>()), contentExecutionStates(docs)]);
+  const [profiles, audiences, executionStates, appDataIds] = await Promise.all([resolveProfiles(docs.map((doc) => doc.ownerId)), resolveAudience ? resolvePublicAudiences(docs, viewer) : Promise.resolve(new Map<string, ResolvedAudience>()), contentExecutionStates(docs),
+    getThingsCollection().then((things) => appDataThingIds(things, docs))]);
   return Promise.all(docs.map(async (doc) => {
     // token grants are owner-facing management data, not audience — only the
     // owner's own credentials (session or their tokens) see them
@@ -3089,6 +3094,7 @@ export const toPublicThings = async (docs: ThingDoc[], viewerInput: string | Vie
     return {
       id: doc.shareId,
       ...(executionStates.has(doc.shareId) ? { executionHeld: executionStates.get(doc.shareId) } : {}),
+      ...(appDataIds.has(doc.shareId) ? { appData: true as const } : {}),
       ...(viewer?.id === doc.ownerId && (doc as any).creationCheckpoint ? { creationProgress: {
         phase: (doc as any).creationCheckpoint.phase, planned: (doc as any).creationCheckpoint.planned,
         applied: (doc as any).creationCheckpoint.applied, count: (doc as any).creationCheckpoint.count
@@ -5869,6 +5875,7 @@ export const deleteThing = async (
 				const oldRootStillExists = await things.findOne({ _id: (initial as any)._id } as any);
 				return oldRootStillExists ? fail(409, 'Thing changed while it was being deleted — try again') : { ok: true };
 			}
+			if (thingtimeOf(anchoredRoot).includes('action')) await deleteRunRows(things, anchoredRoot.shareId);
 			const descendants = await discoverCascadeDescendants(anchoredRoot);
 			const attachmentTargets = attachmentCascadeCleanupTargets(descendants);
 			if (attachmentTargets.length) {

@@ -461,7 +461,7 @@ function GenericThingPage() {
 	const isSchema = kinds.includes('schema');
 	const isData = kinds.includes('data');
 	const attachment = attachmentFromThing(thing);
-	const fileMedia = thing ? fileMediaReference(thing as MediaThing) : null;
+	const fileMedia = thing && !thing.appData ? fileMediaReference(thing as MediaThing) : null;
 	// The API's attachment post projection exists for the interaction-focused
 	// `/media/:id` route. It is the attachment coerced into a post-shaped
 	// projection, not the attachment's parent post, so it must never become a
@@ -668,7 +668,7 @@ function GenericThingPage() {
 
 	// a data thing's schema render template: the /things Previews cache paints
 	// it instantly, the schema fetch reconciles (null = fetched, has none)
-	const schemaId = thing && isData ? schemaIdOf({ thingtime: kinds, crystal: thing.crystal || {} }) : null;
+	const schemaId = thing && isData && !thing.appData ? schemaIdOf({ thingtime: kinds, crystal: thing.crystal || {} }) : null;
 	const schemaContext = schemaId && thing && !identity.pending ? JSON.stringify([window.location.origin, requestKey, schemaId, identity.generation]) : null;
 	const [schemaRender, setSchemaRender] = React.useState<{ context: string; generation: number; template: Record<string, unknown> | null; owned: boolean; verified: boolean; executionHeld: boolean } | null>(null);
 	React.useEffect(() => {
@@ -764,7 +764,7 @@ function GenericThingPage() {
 	);
 
 	const previewBody = thing ? (
-		isComponent ? (
+		thing.appData ? <ThingView plain thing={thing.crystal} /> : isComponent ? (
 			<>
 				<ComponentLive
 					thing={thing}

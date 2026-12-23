@@ -82,7 +82,7 @@ const ThingPreviewBox = ({
   fallback: React.ReactNode;
   schemaRender?: Record<string, unknown> | null;
 }) => {
-  if (isFolder(thing) || thing.libraryArchivePresentation === 'metadata') return <>{fallback}</>;
+  if (isFolder(thing) || thing.appData || thing.libraryArchivePresentation === 'metadata') return <>{fallback}</>;
   if (fileMediaReference(thing)) return <ThingFilePreview thing={thing} thumbnail fallback={fallback} />;
   let body: React.ReactNode;
   if (schemaRender) {
@@ -393,7 +393,7 @@ export const ThingsGridView = ({
     {items.map((thing) => {
       const selected = handlers.selected.has(thing.id);
       const iconBlock = <ThingIconDisplay thing={thing} />;
-      const thumbnail = fileMediaReference(thing) ? <ThingFilePreview thing={thing} thumbnail fallback={iconBlock} /> : iconBlock;
+      const thumbnail = !thing.appData && fileMediaReference(thing) ? <ThingFilePreview thing={thing} thumbnail fallback={iconBlock} /> : iconBlock;
       return (
         <Flex
           key={thing.id}

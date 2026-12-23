@@ -20,6 +20,8 @@ export type ThingsAuthor = {
 // PublicThing as the /things page consumes it (see api/utils/things/things.ts)
 export type ThingsThing = {
   executionHeld?: boolean;
+  /** Inside an app data folder: another person's program may have written it, so show plain values only. */
+  appData?: true;
   inode?: import('~/api/utils/devices/deviceFilesystemCore').FilesystemEntry & { deviceId: string };
   audience?: ResolvedAudience;
   id: string;

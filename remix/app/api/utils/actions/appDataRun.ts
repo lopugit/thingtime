@@ -6,7 +6,8 @@ import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
 import { appRootOf, hasAppConsent } from '../things/appConsent';
 import { appNameFor, ensureAppDataFolder, findAppDataFolder } from '../things/appDataFolder';
 import { contentExecutionHeld } from '../things/contentExecutionGate';
-import { claimReceipt, finishReceipt, pruneReceipts } from '../things/requestReceipt';
+import { hasRelationalAclEntries, rootAcl } from '../things/relationalAcl';
+import { claimReceipt, finishReceipt, pruneReceipts, readReceipt, receiptBody } from '../things/requestReceipt';
 import { canViewInherited, fail, isFail, withThingLink, type Fail, type ThingDoc, type Viewer } from '../things/things';
 import { ORDINARY, actionProgramHash } from './runScope';
 import { newActionRunId, runAction, writeRunRecord, type ActionOperationPolicy, type AppRunContext } from './execute';
@@ -24,11 +25,45 @@ import { resolveSharedComposition, type SharedComposition } from './sharedCompos
 type Account = NonNullable<Viewer>;
 const OUTSIDE = 'That Thing is not in your data folder for this app';
 
+const SHARED = 'Your data for this app is shared with somebody, so this Action cannot write there';
+const TEMPLATE = 'An Action with appData cannot save a Thing with its own template or a schema that has one';
+
+/** Nobody but the owner can read it, by its own audience or an inherited one. */
+const ownerOnly = (doc: ThingDoc): boolean => {
+	const acl = rootAcl(doc);
+	return acl.length === 1 && acl[0] === ACL_OWNER && !hasRelationalAclEntries(doc);
+};
+
+/** A template can put the values beside it into an address that a browser loads. */
+const hasTemplate = (values: unknown): boolean => {
+	const left = [values];
+	while (left.length) {
+		const value = left.pop();
+		if (!value || typeof value !== 'object') continue;
+		if (Object.hasOwn(value, 'renderComponent') || (Object.hasOwn(value, 'render') && typeof (value as { render: unknown }).render === 'object')) return true;
+		for (const inner of Object.values(value)) left.push(inner);
+	}
+	return false;
+};
+
+export type AppDataReads = {
+	/** One of the runner's own ordinary data Things. */
+	thing: (id: string) => Promise<ThingDoc | null>;
+	folder: () => Promise<ThingDoc | null>;
+	/** A schema that somebody wrote a template for. */
+	templated: (schemaId: string) => Promise<boolean>;
+};
+
 /** Only the runner's own data Things that are directly in this folder now. */
-export const appDataPolicy = (folderId: string, load: (id: string) => Promise<ThingDoc | null>): ActionOperationPolicy => {
+export const appDataPolicy = (folderId: string, reads: AppDataReads): ActionOperationPolicy => {
 	const refuse = (message: string): never => { throw new Error(message); };
+	const writable = async (values: unknown, schemaId: unknown): Promise<void> => {
+		const folder = await reads.folder();
+		if (!folder || !ownerOnly(folder)) refuse(SHARED);
+		if (hasTemplate(values) || (typeof schemaId === 'string' && await reads.templated(schemaId))) refuse(TEMPLATE);
+	};
 	const inside = async (id: string): Promise<ThingDoc> => {
-		const doc = await load(id);
+		const doc = await reads.thing(id);
 		// Missing, another person's and outside the folder all answer the same.
 		return doc && doc.folderId === folderId ? doc : refuse(OUTSIDE);
 	};
@@ -38,9 +73,16 @@ export const appDataPolicy = (folderId: string, load: (id: string) => Promise<Th
 			if (operation === 'delete') refuse('This Action cannot delete Things');
 			await inside(id);
 		},
-		create: async () => ({ acl: [ACL_OWNER], folderId }),
-		update: async (id, _values, current) => {
-			const updatedAt = new Date((await inside(id)).updatedAt).toISOString();
+		create: async (schemaId, values) => {
+			await writable(values, schemaId);
+			return { acl: [ACL_OWNER], folderId };
+		},
+		update: async (id, values, current) => {
+			const doc = await inside(id);
+			// Sharing it now changes its revision, so the write below fails.
+			if (!ownerOnly(doc)) refuse(SHARED);
+			await writable({ ...doc.crystal, ...values }, doc.crystal?.schemaId);
+			const updatedAt = new Date(doc.updatedAt).toISOString();
 			if (!current.updatedAt || new Date(current.updatedAt).toISOString() !== updatedAt) refuse('That Thing changed while this Action was running. Try again.');
 			return { expectedUpdatedAt: updatedAt };
 		},
@@ -50,11 +92,18 @@ export const appDataPolicy = (folderId: string, load: (id: string) => Promise<Th
 	};
 };
 
-const confineTo = (runnerId: string) => (folderId: string): ActionOperationPolicy => appDataPolicy(folderId, async (id) => {
-	const things = await getThingsCollection();
-	const doc = await things.findOne({ ...ORDINARY, shareId: id, thingtime: 'data', ownerId: runnerId } as any) as unknown as ThingDoc | null;
-	return doc && !isProtectedThingtime(doc.thingtime || []) ? doc : null;
-});
+const confineTo = (runnerId: string) => (folderId: string): ActionOperationPolicy => {
+	const one = async (query: Record<string, unknown>) => (await getThingsCollection()).findOne(query as any) as unknown as Promise<ThingDoc | null>;
+	return appDataPolicy(folderId, {
+		thing: async (id) => {
+			const doc = await one({ ...ORDINARY, shareId: id, thingtime: 'data', ownerId: runnerId });
+			return doc && !isProtectedThingtime(doc.thingtime || []) ? doc : null;
+		},
+		folder: () => one({ shareId: folderId, thingtime: 'folder', ownerId: runnerId }),
+		// The runner's own schemas count too, so an author sees the refusal that others will get.
+		templated: async (schemaId) => !!await one({ shareId: schemaId, thingtime: 'schema', ownerId: { $ne: 'system' }, 'crystal.render': { $type: 'object' } })
+	});
+};
 
 /** The app around one of the runner's own pages. Nothing is read until an
  * Action needs the folder, so other runs from the page do no extra work. */
@@ -107,11 +156,21 @@ export const runAppDataAction = async (
 	const runId = newActionRunId(requestId && createHash('sha256').update(JSON.stringify([viewer.id, purpose, requestId])).digest('hex')
 		.slice(0, 32).replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-'));
 	const accepted: AppDataAccepted = { ok: true, mode: 'app-data', status: 'accepted', runId };
-	// The same press sent twice runs once and names the same run.
-	if (requestId && !await claimReceipt(things, viewer.id, purpose, requestId, action.shareId, { body: '' })) return accepted;
-
 	const program = actionProgramHash(action.crystal!), startedAt = new Date().toISOString();
-	const linked = withThingLink(viewer, page.shareId);
+	const refused = (error: string, id: string) => writeRunRecord(viewer, action.shareId, {
+		status: 'error', mode: 'app-data', folderId: folder.id, startedAt, durationMs: 0, opsUsed: 0, error, inputs: null, result: null, trace: []
+	}, id).catch(() => id);
+	// The same press sent twice runs once and names the same run. Another request
+	// under a used id does not run; only the runner's own history says so.
+	const body = receiptBody(request.inputs ?? null);
+	if (requestId && !await claimReceipt(things, viewer.id, purpose, requestId, action.shareId, { body })) {
+		const first = await readReceipt(things, viewer.id, purpose, requestId);
+		if (first && first.body !== body) await refused('This request id was already used with other inputs, so nothing ran', newActionRunId());
+		return accepted;
+	}
+
+	// Without the sets loaded for this request, so each check reads the runner's groups and friends again.
+	const reader = () => withThingLink({ ...viewer, groupIds: undefined, friendIds: undefined, subspaceRoles: undefined }, page.shareId);
 	const same = (now: ThingDoc | null, before: ThingDoc) => !!now && new Date(now.updatedAt).getTime() === new Date(before.updatedAt).getTime();
 	const result = await runAction(viewer, { action: action.shareId, inputs: request.inputs }, undefined, {
 		app: { runId, included: { action, references: composition.references }, folder: async () => ({ ok: true, folderId: folder.id }), confine: confineTo(viewer.id) },
@@ -123,15 +182,13 @@ export const runAppDataAction = async (
 				findAppDataFolder(things, viewer.id, app),
 				hasAppConsent(things, viewer.id, app, 'app-data')
 			]);
-			if (!same(nowPage, page) || !await canViewInherited(nowPage!, linked) || !nowAction || nowAction.crystal?.appData !== true || actionProgramHash(nowAction.crystal) !== program ||
+			if (!same(nowPage, page) || !await canViewInherited(nowPage!, reader()) || !nowAction || nowAction.crystal?.appData !== true || actionProgramHash(nowAction.crystal) !== program ||
 				await contentExecutionHeld(nowAction as any) || nowFolder?.id !== folder.id || !agreed) throw new Error('This app, or your agreement with it, changed while the Action was running');
 		}
 	}).catch((): Fail => fail(500, 'This Action could not finish'));
 	// Refused before its first step, so the executor kept no record: the runner's
 	// history says why, and the page still hears the same answer.
-	if (result.ok === false) await writeRunRecord(viewer, action.shareId, {
-		status: 'error', mode: 'app-data', folderId: folder.id, startedAt, durationMs: 0, opsUsed: 0, error: result.error, inputs: null, result: null, trace: []
-	}, runId).catch(() => runId);
+	if (result.ok === false) await refused(result.error, runId);
 	if (requestId) {
 		await finishReceipt(things, viewer.id, purpose, requestId, {}).catch(() => {});
 		await pruneReceipts(things, viewer.id, action.shareId);

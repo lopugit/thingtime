@@ -4,6 +4,7 @@ import { ACL_OWNER } from '~/schemas/registry';
 import { getThingsCollection } from '../mongodb/collections';
 import { thingUniqueKey } from '../mongodb/uniqueKeys';
 import { appRootOf, type AppRoot } from './appConsent';
+import { isAppDataRoot } from './appDataMembership';
 import { canViewInherited, createThing, isFail, type Fail, type ThingDoc, type Viewer } from './things';
 
 // One private folder per person per app, for the data that app keeps for them.
@@ -12,25 +13,23 @@ import { canViewInherited, createThing, isFail, type Fail, type ThingDoc, type V
 // rename, move, export, share and delete it. Only its unique key ties it to the
 // app, and only the server writes that key, so no page, input or copied Thing
 // can name another folder. A copied app is another root and gets its own folder.
+// An author chooses the public id of a Thing, so the key holds the app's owner
+// too: another account that takes over a deleted app's id gets another folder.
 
 const folderKey = (viewerId: string, root: AppRoot) =>
-	thingUniqueKey('viewerAppData', createHash('sha256').update(JSON.stringify([viewerId, root.id])).digest('hex'));
+	thingUniqueKey('viewerAppData', createHash('sha256').update(JSON.stringify([viewerId, root.id, root.ownerId])).digest('hex'));
 
 export const findAppDataFolder = async (things: any, viewerId: string, root: AppRoot): Promise<{ id: string } | null> => {
 	const doc = await things.findOne({ uniqueKeys: folderKey(viewerId, root), ownerId: viewerId, thingtime: 'folder' }, { projection: { shareId: 1 } });
 	return doc ? { id: doc.shareId } : null;
 };
 
-const isAppDataRoot = (doc: ThingDoc, viewerId: string): boolean =>
-	doc.ownerId === viewerId && ((doc as { uniqueKeys?: { buffer: Uint8Array }[] }).uniqueKeys || [])
-		.some((key) => Buffer.from(key.buffer).toString('utf8').startsWith('viewerAppData:'));
-
 /** Whether this is the person's own Thing in (or is) one of their app data
  * folders, judged by the server's key and never by the editable folder label. */
 export const inOwnAppDataFolder = async (doc: ThingDoc, viewer: Viewer, read: (id: string) => Promise<ThingDoc | null>): Promise<boolean> => {
 	const seen = new Set<string>();
 	for (let next: ThingDoc | null = doc; viewer && next && next.ownerId === viewer.id && !seen.has(next.shareId);) {
-		if (isAppDataRoot(next, viewer.id)) return true;
+		if (isAppDataRoot(next)) return true;
 		seen.add(next.shareId);
 		next = next.folderId ? await read(next.folderId) : null;
 	}
