@@ -6,7 +6,7 @@ import { sharedNow } from '../serverWorkGuard';
 import { mapboxOptimize, MapsError } from './mapbox';
 import type { RouteAnswer, RouteWork } from './routeCalculation';
 import { createRoutePlanner, planRoute } from './routePlanner';
-import { startRoute } from './routeWorker';
+import { routeThreadsStart, startRoute } from './routeWorker';
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const work = (count: number, dates = 0): RouteWork => ({
@@ -220,4 +220,15 @@ test('without working threads, the process plans the route itself', async t => {
 	await left.stop();
 	await gone;
 	assert.equal((console.error as any).mock.callCount(), 6);
+});
+
+test('the health answer says whether a thread starts, and asks again after a no', async () => {
+	let made = 0;
+	const broken = () => { made++; return new Worker('throw new Error("broken")', { eval: true }); };
+	assert.deepEqual(await Promise.all([routeThreadsStart(broken), routeThreadsStart(broken)]), [false, false]);
+	assert.equal(made, 1);
+	assert.equal(await routeThreadsStart(() => { throw new Error('No threads here.'); }), false);
+	assert.equal(await routeThreadsStart(), true);
+	assert.equal(await routeThreadsStart(broken), true);
+	assert.equal(made, 1);
 });

@@ -98,6 +98,8 @@ try {
 	const [major, minor] = manifest.features['api.things'].version.split('.').map(Number);
 	assert(major === 1 && minor >= 50, `api.things ${manifest.features['api.things'].version}`);
 	console.log('Built manifest: api.maps 1.7.0, api.things from 1.50.0, exact origin');
+	assert.equal((await request('/api/v1/health/nitro')).data.routeThreads, 'yes');
+	console.log('Health: route threads start on this server');
 	const anonymous = await request('/api/v1/maps', { method: 'POST', body: { operation: 'browser-config', vaultId: 'synthetic-vault' }, status: 401 });
 	assert.equal(anonymous.response.headers.get('cache-control'), 'private, no-store');
 	console.log('Anonymous maps request: 401, private/no-store');

@@ -89,6 +89,28 @@ export function startRoute(work: RouteWork, ends: Float64Array, heapBytes: numbe
 	return { answer, stop };
 }
 
+let starts: Promise<boolean> | null = null;
+
+/** Whether this server can start a route thread. Asked once, and again after a "no". */
+export function routeThreadsStart(thread = startThread) {
+	if (import.meta.url === (globalThis as { __nitro_main__?: string }).__nitro_main__) return Promise.resolve(false);
+	return starts ??= new Promise<boolean>(resolve => {
+		const worker = thread();
+		const slow = setTimeout(done, 3000, false);
+		function done(yes: boolean) {
+			clearTimeout(slow);
+			worker.removeAllListeners();
+			worker.on('error', () => {});
+			if (!yes) starts = null;
+			resolve(yes);
+			void worker.terminate();
+		}
+		worker.once('message', () => done(true));
+		worker.on('error', () => done(false));
+		worker.once('exit', () => done(false));
+	}).catch(() => { starts = null; return false; });
+}
+
 if (workerData === ROUTE_THREAD) {
 	parentPort!.on('message', ({ work, ends, heapBytes }: Task) => {
 		const used = () => getHeapStatistics().used_heap_size;

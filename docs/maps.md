@@ -334,6 +334,8 @@ When a thread does not start, or does not report within 10 seconds, the server
 process plans the route itself. It then holds up other requests for at most 15
 seconds, and the server log says `A route thread did not start`. A thread that
 breaks later fails only the route it was calculating.
+`GET /api/v1/health/nitro` says in `routeThreads` whether a thread starts on that
+server: `yes` or `no`.
 
 A request may take 285 seconds, because the host ends it at 300. When every stop
 has been looked at by then, the reply is the best plan so far with

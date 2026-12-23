@@ -5048,14 +5048,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'health-nitro',
-    contractVersion: '1.4.0',
-    featureVersion: '1.4.0',
+    contractVersion: '1.5.0',
+    featureVersion: '1.5.0',
     group: 'health',
     title: 'Nitro health',
     endpoint: '/api/v1/health/nitro',
     summary: 'Reports Nitro API runtime and critical storage-accounting readiness.',
     detail:
-      'Use this endpoint to confirm the API server is alive, verify that account storage ledgers match the current accounting version, and compare local versus remote runtime status. Version 1.4: a storage recovery job whose worker lease expired reports recovering (the due-work engine resumes it at lease expiry), not migration-required; and a local read that finds migration-required starts the opt-in, non-destructive remediation after the response (at most once per instance per 15 minutes) instead of waiting for a controller or administrator. The response shape is unchanged. Version 1.3 verifies canonical billable source stamps as well as ledgers. It reports degraded with storageAccounting.state recovering for trusted pending accounting, or migration-required for missing, malformed or legacy state. Both remain unready for releases until reconciliation finishes. Trusted unlimited accounts may queue at most 100 MiB of gross positive deltas transactionally during recovery; this is a pending-work budget, not a file-size limit. Finite uncertain usage and invalid identities or allowances remain closed. Unknown usage is never zero. Version 1.2 adds testEnvironment {mode: "isolated-agent-test", sessionId, version: "1.0.0"} only on a configured isolated agent backend. In that mode missing test authentication, a mismatched local replica set, or any fallback origin refuses all API requests with 503 before reading request bodies. This marker validates configuration only: the native manager must independently verify the enforced container boundary for browser, backend and database.',
+      'Use this endpoint to confirm the API server is alive, verify that account storage ledgers match the current accounting version, and compare local versus remote runtime status. Version 1.5 adds routeThreads (yes or no): whether this server can start the thread that plans large routes; with no, the server process plans them itself. It does not change ok or state. Version 1.4: a storage recovery job whose worker lease expired reports recovering (the due-work engine resumes it at lease expiry), not migration-required; and a local read that finds migration-required starts the opt-in, non-destructive remediation after the response (at most once per instance per 15 minutes) instead of waiting for a controller or administrator. The response shape is unchanged. Version 1.3 verifies canonical billable source stamps as well as ledgers. It reports degraded with storageAccounting.state recovering for trusted pending accounting, or migration-required for missing, malformed or legacy state. Both remain unready for releases until reconciliation finishes. Trusted unlimited accounts may queue at most 100 MiB of gross positive deltas transactionally during recovery; this is a pending-work budget, not a file-size limit. Finite uncertain usage and invalid identities or allowances remain closed. Unknown usage is never zero. Version 1.2 adds testEnvironment {mode: "isolated-agent-test", sessionId, version: "1.0.0"} only on a configured isolated agent backend. In that mode missing test authentication, a mismatched local replica set, or any fallback origin refuses all API requests with 503 before reading request bodies. This marker validates configuration only: the native manager must independently verify the enforced container boundary for browser, backend and database.',
     auth: {
       mode: 'none',
       description: 'Public health endpoint.'
@@ -5065,7 +5065,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'Remote checks never follow redirects and share a single 3.5-second deadline through body consumption and legacy fallback. An exact HTTP 302 Vercel SSO challenge bound to the complete requested URL on an allowed first-party or configured target reports authentication required without fetching the challenge; arbitrary vercel.app targets do not qualify. A 401/403 from this deployment\'s exact platform-generated branch or deployment origin returns a redacted authentication-required status; no credential bypass is sent, and other targets remain ordinary unavailable results.',
       'Call without query parameters for current runtime status.',
       'Pass target or origin query parameters to check a remote Thingtime runtime when supported.',
-      'Read service, state, runtime, nodeEnv, responseMs, and storageAccounting.',
+      'Read service, state, runtime, nodeEnv, responseMs, routeThreads, and storageAccounting.',
       'If storageAccounting.state is recovering, allow the leased worker to drain and recheck until ready. For migration-required, recheck after a minute: an auto-remediable migration runs on its own; otherwise use the named canonical migration from the admin console. Never mark an unknown ledger ready.',
       'Use this before deeper API tests to separate server availability from endpoint behavior.'
     ],
@@ -5085,6 +5085,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
           service: 'nitro',
           state: 'ready',
           runtime: 'nitro',
+          routeThreads: 'yes',
           storageAccounting: {
             state: 'ready',
             expectedVersion: USER_STORAGE_ACCOUNTING_VERSION,

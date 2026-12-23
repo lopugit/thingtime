@@ -56,7 +56,7 @@ function createLane(now: () => number, crowded: () => boolean) {
 }
 
 const defaults = {
-	load: () => import('./routeWorker'), now: sharedNow, freeBytes: freeHeapBytes,
+	load: (): Promise<Pick<typeof import('./routeWorker'), 'startRoute'>> => import('./routeWorker'), now: sharedNow, freeBytes: freeHeapBytes,
 	/** Whether what waits, and everything else, fills half of the heap. */
 	crowded: () => freeHeapBytes() < getHeapStatistics().heap_size_limit / 2
 };

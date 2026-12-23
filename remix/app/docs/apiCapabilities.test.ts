@@ -566,7 +566,7 @@ test('admin preview dispatch publishes its protected-controller contract version
 
 test('storage-aware health and the corrected email environment gate publish their contract updates', () => {
 	const manifest = createApiCapabilitiesManifest();
-	assert.equal(manifest.features['api.health-nitro'], '1.4.0');
+	assert.equal(manifest.features['api.health-nitro'], '1.5.0');
 	assert.equal(manifest.features['api.lopu-recordings-run'], '1.9.0');
 	assert.equal(manifest.features['api.email-config'], '1.0.1');
 });
@@ -759,7 +759,7 @@ test('run chat advertises both origin-scoped contracts and rejects incompatible 
 test('agent testing and task installation negotiate their additive contracts', () => {
   const legacy = createApiCapabilitiesManifest(), manifest = thingtimeCapabilityManifest('https://thingtime.test');
   for (const [feature, minimum, previous] of [
-    ['api.health-nitro', '1.4.0', '1.2.0'],
+    ['api.health-nitro', '1.5.0', '1.2.0'],
     ['api.lopu-recordings-run', '1.9.0', '1.5.0'],
     ['api.webpages-suites-install', '1.8.0', '1.4.0']
   ]) {
@@ -1381,7 +1381,7 @@ test('post view stats: the author viewer list and view-reporting preference nego
 test('health protection diagnostics use compatible corrective versions on both manifests', () => {
   const docs = createApiCapabilitiesManifest(Object.keys(routeModules));
   const runtime = thingtimeCapabilityManifest('https://health.test');
-  for (const [feature, version] of Object.entries({ 'api.health-frontend': '1.0.2', 'api.health-mongodb': '1.0.4', 'api.health-nitro': '1.4.0', 'api.health-vercel': '1.0.2' })) {
+  for (const [feature, version] of Object.entries({ 'api.health-frontend': '1.0.2', 'api.health-mongodb': '1.0.4', 'api.health-nitro': '1.5.0', 'api.health-vercel': '1.0.2' })) {
     assert.equal(docs.features[feature], version);
     assert.equal(runtime.features[feature].version, version);
 
@@ -1439,7 +1439,7 @@ test('every Builder authoring endpoint carries the fast-pages guidance', () => {
 test('event-driven due work publishes its run contract and the legacy run route delegates to it', () => {
   const source = createApiCapabilitiesManifest(Object.keys(routeModules));
   const runtime = thingtimeCapabilityManifest('https://due-work.example');
-  for (const [feature, version] of Object.entries({ 'api.automation-due-work': '1.1.0', 'api.lopu-recordings-run': '1.9.0', 'api.health-nitro': '1.4.0' })) {
+  for (const [feature, version] of Object.entries({ 'api.automation-due-work': '1.1.0', 'api.lopu-recordings-run': '1.9.0', 'api.health-nitro': '1.5.0' })) {
     assert.equal(source.features[feature], version, feature);
     assert.equal(runtime.features[feature]?.version, version, feature);
   }

@@ -1021,6 +1021,8 @@ opaque-origin policy and CDN loader.
 `api.storage-accounting` 1.0.0 publishes shared deferred-accounting semantics
 from the canonical shared-feature registry to both manifests.
 `api.health-nitro` 1.3.0 adds honest recovering state and source-stamp checks;
+1.5.0 adds `routeThreads`, whether this server can start the thread that plans large
+routes (`routeThreadsStart` in `maps/routeWorker.ts`);
 `api.lopu-recordings-run` 1.6.0 adds aggregate storageRecovery outcomes on the
 existing protected scheduler. Both manifests derive versions from apiDocs.ts.
 The dispatcher records allowlisted storage failure codes without logging response
