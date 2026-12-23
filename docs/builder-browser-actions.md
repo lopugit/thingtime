@@ -102,6 +102,13 @@ An id of a Thing that was not copied stays as written and gives the copy no
 access. A schema that only a request names is not copied. List it in the
 `schemas` of a `things.read` capability on the Action to copy it as well.
 
+An import of an exported app follows the same rule (`api.things-import`
+**1.16.1**). A file holds the app's folder, so a folder id in a step, also as
+`ownedFolderId`, then names the imported folder. A copy leaves the folder behind
+and keeps that id as written. In a file written by hand, do not use the name of
+a Thing kind, such as `folder` or `data`, as an id: steps use those words as
+ordinary values, so they stay as written. Ids of chat archive records stay too.
+
 The protocol is `api.actions-run` **1.7.0**, `api.things` **1.28.0** and
 `api.things-update` **1.5.0**. Older run clients receive a refusal for browser
 programs. Ordinary server programs retain their existing execution/history.

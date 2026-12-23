@@ -15,6 +15,7 @@ import { ComponentDataScope, useDataScope } from './ComponentSelect';
 import { useCollectionSource } from './useCollectionSource';
 import { ComponentLocalControl, NativeControlsEnabled } from './NativeComponentControls';
 import { templateEachRowScope } from './templateBlocks';
+import { RowPath, rowPathOf } from './usePersistedItemStates';
 
 // How many collections this one sits inside (the collectionDepth tier setting).
 const Nesting = React.createContext(0);
@@ -44,10 +45,11 @@ const sameValues = (a: readonly unknown[], b: readonly unknown[]) => a.length ==
 // the row with it, even under a child template that hides `itemKey`.
 export const RowItemKey = React.createContext<string | undefined>(undefined);
 const ExpandedRow = React.memo(
-	function ExpandedRow({ scope, depth, render }: { scope: Record<string, unknown>; depth: number; blocks: unknown; render: (scope: Record<string, unknown>) => React.ReactNode }) {
-		return <Nesting.Provider value={depth + 1}><ComponentDataScope.Provider value={scope}><RowItemKey.Provider value={typeof scope.itemKey === 'string' ? scope.itemKey : undefined}>{render(scope)}</RowItemKey.Provider></ComponentDataScope.Provider></Nesting.Provider>;
+	function ExpandedRow({ scope, itemKey, depth, render }: { scope: Record<string, unknown>; itemKey: unknown; depth: number; blocks: unknown; render: (scope: Record<string, unknown>) => React.ReactNode }) {
+		const path = rowPathOf(React.useContext(RowPath), itemKey);
+		return <Nesting.Provider value={depth + 1}><ComponentDataScope.Provider value={scope}><RowPath.Provider value={path}><RowItemKey.Provider value={typeof scope.itemKey === 'string' ? scope.itemKey : undefined}>{render(scope)}</RowItemKey.Provider></RowPath.Provider></ComponentDataScope.Provider></Nesting.Provider>;
 	},
-	(before, after) => before.blocks !== undefined && before.blocks === after.blocks && before.scope === after.scope && before.depth === after.depth
+	(before, after) => before.blocks !== undefined && before.blocks === after.blocks && before.scope === after.scope && before.itemKey === after.itemKey && before.depth === after.depth
 );
 
 function TemplateRow({ template, scope, resolve }: { template: unknown; scope: Record<string, unknown>; resolve: (template: unknown, scope: Record<string, unknown>) => unknown }) {
@@ -107,6 +109,7 @@ export function ComponentCollection({
 }: Record<string, unknown>) {
 	const scope = useDataScope(),
 		depth = React.useContext(Nesting),
+		rowPath = React.useContext(RowPath),
 		limits = useFeatureLimits(),
 		parentTag = React.useContext(AuthoredParentTag);
 	const paged = useCollectionSource(source);
@@ -183,7 +186,7 @@ export function ComponentCollection({
 			const rowScope = rowScopeOf(index);
 			const key = keys?.[index] ?? (templateEach === true ? index : String((repeated[index] as Record<string, unknown>)?.id ?? index));
 			const render = typeof renderItem === 'function' ? (renderItem as (scope: Record<string, unknown>) => React.ReactNode) : (scope: Record<string, unknown>) => <TemplateRow template={itemTemplate} scope={scope} resolve={resolveRow} />;
-			return <ExpandedRow key={key} scope={rowScope} depth={depth} blocks={typeof renderItem === 'function' ? rowBlocks : undefined} render={render} />;
+			return <ExpandedRow key={key} scope={rowScope} itemKey={templateEach === true ? keys?.[index] : (repeated[index] as Record<string, unknown>)?.id} depth={depth} blocks={typeof renderItem === 'function' ? rowBlocks : undefined} render={render} />;
 		};
 		const placeholder = repeated.length > ALL_AT_ONCE ? listPlaceholder(parentTag || 'div') : undefined;
 		const rows = placeholder ? <ProgressiveRows count={repeated.length} rowCost={60} placeholder={placeholder} render={row} keyOf={keys ? (index) => keys[index] ?? index : undefined} /> : repeated.map((_, index) => row(index));
@@ -265,11 +268,11 @@ export function ComponentCollection({
 								};
 								return (
 									<Nesting.Provider key={String(item?.id ?? index)} value={depth + 1}>
-										<ComponentDataScope.Provider value={rowScope}>
+										<ComponentDataScope.Provider value={rowScope}><RowPath.Provider value={rowPathOf(rowPath, item?.id)}>
 											<div style={{ display: 'contents' }} ref={rowKey(item) === selection ? reveal : undefined} data-tt-collection-selected={rowKey(item) === selection || undefined}>
 											{typeof renderItem === 'function' ? renderItem(rowScope) : <TemplateRow template={itemTemplate} scope={rowScope} resolve={resolveRow} />}
 											</div>
-										</ComponentDataScope.Provider>
+										</RowPath.Provider></ComponentDataScope.Provider>
 									</Nesting.Provider>
 								);
 							})}

@@ -14,6 +14,8 @@
 // row (found once per template by templateReads) is unchanged. The renderers
 // memoise on node identity, so an unchanged card is neither resolved nor
 // rendered again when a filter, a sort or an unrelated page-state key changes.
+// A row owns the caches of the lists nested in it, so they live as long as it
+// does: also through draws that reuse the row without looking inside.
 
 const ROW_KEYS = new WeakMap<object, string>();
 
@@ -61,6 +63,14 @@ export const markRow = (resolved: unknown, key: string, itemKey?: string): void 
 	for (const node of resolved) if (node && typeof node === 'object') tag(node, position++ ? `#${position - 1}` : '');
 };
 
+const rowNodes = (resolved: unknown): object[] => (Array.isArray(resolved) ? resolved : [resolved]).filter((node): node is object => !!node && typeof node === 'object');
+/** The keys a row's own nodes carry before an enclosing row adds its key. */
+export const rowKeysOf = (resolved: unknown): (string | undefined)[] => rowNodes(resolved).map(rowKeyOf);
+/** Give a reused row those keys back, so an enclosing row that resolves again
+ * adds its key once more instead of on top of the last time. */
+export const restoreRowKeys = (resolved: unknown, keys: readonly (string | undefined)[]): void =>
+	rowNodes(resolved).forEach((node, index) => { if (keys[index] !== undefined) ROW_KEYS.set(node, keys[index]!); });
+
 // A short, stable number per ttEach template node, so two lists in one parent
 // never share a React key.
 let lists = 0;
@@ -103,6 +113,8 @@ export const templateReads = (template: unknown): readonly string[] | null => {
 	const add = (path: string, shadowed: ReadonlySet<string>) => {
 		const root = path.split('.', 1)[0];
 		if (!shadowed.has(root)) paths.add(path);
+		// A nested row's own state comes from the component's item states.
+		else if (root === 'itemState') paths.add(ITEM_STATES_SCOPE);
 	};
 	const stack: { value: unknown; shadowed: ReadonlySet<string> }[] = [{ value: template, shadowed: new Set() }];
 	const seen = new Set<object>();
@@ -155,12 +167,15 @@ export const templateReads = (template: unknown): readonly string[] | null => {
 
 // ── The cache ───────────────────────────────────────────────────────────────
 
-type RowEntry = { item: unknown; deps: unknown[]; output: unknown; cost: number; used: number };
-type RowTable = { swept: number; rows: Map<string, RowEntry> };
+/** The rows of one list: `draws` counts the resolves that reached the list. */
+type RowTable = { swept: number; draws: number; rows: Map<string, RowEntry> };
+/** What holds row caches: the component's cache, or the row a list is nested in. */
+type RowOwner = { tables?: WeakMap<object, RowTable> };
+type RowEntry = RowOwner & { item: unknown; deps: unknown[]; output: unknown; keys: (string | undefined)[]; cost: number; used: number };
 
-export class TemplateRowCache {
+export class TemplateRowCache implements RowOwner {
 	private generation = 0;
-	private tables = new WeakMap<object, RowTable>();
+	tables?: WeakMap<object, RowTable>;
 	// Lists that have drawn progressively at least once. They keep every row in
 	// one keyed container from then on, so a row can move between the first
 	// screen and the rest without being rebuilt.
@@ -171,25 +186,26 @@ export class TemplateRowCache {
 	contain(list: string): void {
 		this.contained.add(list);
 	}
-	/** One resolve of the component: rows unused for two resolves are dropped. */
+	/** One resolve of the component. */
 	nextGeneration(): void {
 		this.generation += 1;
 	}
-	get current(): number {
-		return this.generation;
-	}
-	table(node: object): Map<string, RowEntry> {
-		let table = this.tables.get(node);
-		if (!table) this.tables.set(node, (table = { swept: this.generation, rows: new Map() }));
+	/** The rows of the list drawn from `node`. Those unused for two draws of
+	 * this list are dropped, with every list nested in them. */
+	table(node: object, owner: RowOwner = this): RowTable {
+		const tables = (owner.tables ??= new WeakMap());
+		let table = tables.get(node);
+		if (!table) tables.set(node, (table = { swept: this.generation, draws: 0, rows: new Map() }));
 		if (table.swept < this.generation) {
 			table.swept = this.generation;
-			for (const [key, entry] of table.rows) if (entry.used < this.generation - 1) table.rows.delete(key);
+			table.draws += 1;
+			for (const [key, entry] of table.rows) if (entry.used < table.draws - 1) table.rows.delete(key);
 		}
-		return table.rows;
+		return table;
 	}
 }
 
-export type { RowEntry };
+export type { RowEntry, RowOwner, RowTable };
 
 /** The outside values a row depends on, in templateReads order. */
 export const rowDeps = (reads: readonly string[], read: (path: string) => unknown): unknown[] => {

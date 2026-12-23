@@ -151,6 +151,7 @@
     "test:quota": "node --import tsx --test app/api/utils/things/quotaCore.test.ts",
     "test:large-pages:browser": "node scripts/test-large-pages-ui.mjs",
     "test:builder-lists:browser": "node scripts/test-builder-lists-ui.mjs",
+    "test:builder-item-state:browser": "node scripts/test-builder-item-state-ui.mjs",
     "test:builder-parity:browser": "node scripts/test-builder-parity-ui.mjs",
     "test:field-rows:browser": "node scripts/field-rows.browser.mjs",
     "test:quiet-surfaces:browser": "node scripts/quiet-surfaces.browser.mjs",
