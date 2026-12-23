@@ -13,6 +13,10 @@ background and prune superseded portable snapshots after successful activation.
 They never commit or push. Logs go to the repository Git directory as
 `graphify-cas.log`.
 
+`pre-push` refuses a push whose branch has less than half of the
+`graphify-out` files that `main` had where the branch started. A merge deleted
+the whole folder that way on 23 December 2026.
+
 `post-checkout` also bootstraps a freshly created *linked* worktree once: when
 `remix/node_modules/.pnpm` is missing it runs
 `node remix/scripts/worktree-bootstrap.cjs --quiet` in the background (relink

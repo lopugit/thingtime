@@ -286,7 +286,8 @@ Each pass, fetch both and record
   the one on `main`, and look at the list of deleted files. On 23 December
   2026 train #1776 deleted all 3,325 files of `graphify-out`: after a source
   conflict, the step that puts the folder back had refused, and nobody
-  noticed.
+  noticed. The hook `.githooks/pre-push` now refuses such a push, so never
+  push with hooks turned off.
 - A commit count is not drift. Promotion and graph commits keep `develop`
   hundreds of commits apart while both trees are the same.
 
