@@ -277,6 +277,46 @@ test('optimize plans listed free days with must-do dates and priority levels', a
 	assert.deepEqual((await optimize({ ...tiered, priorityTolerance: { minutes: 10 } })).orderedStopIds, ['depot', 'near', 'far', 'low']);
 	const days = await optimize({ ...tiered, days: { dayStart: '07:00', dayEnd: '08:00', dates: ['2027-01-07', '2027-01-08'] } });
 	assert.deepEqual(days.days.map(({ stopIds }: any) => stopIds), [['depot', 'near', 'low', 'far']]);
+	// Without days a window can be missed, as in the other modes: the stop is late, not left out.
+	const late = line.map(entry => entry.id === 'far' ? { ...entry, window: { end: '08:01' } } : entry);
+	for (const priorityMode of ['tiered', 'prefer']) {
+		const missed = await optimize({ ...tiered, stops: late, priorityMode });
+		assert.deepEqual([missed.orderedStopIds.length, missed.schedule.filter(({ lateMinutes }: any) => lateMinutes > 0).map(({ id }: any) => id)], [4, ['far']]);
+	}
+});
+
+test('a date changes only the hours it names, and a day of tolerance is the next free day', async () => {
+	const optimize = async (input: object) => {
+		const response = await mapRoute(request({ operation: 'optimize', costSource: 'straight', ...input }), mapOperation, dependencies);
+		const body = await response.json();
+		assert.equal(response.status, 200, body.error);
+		return body;
+	};
+	const stop = (id: string, more: object = {}) => ({ id, coordinates: [144, -37], ...more });
+	// One job of an hour on each day; the rest of the day is free.
+	const dates = ['2027-01-04', { date: '2027-01-05', dayEnd: '10:00' }, { date: '2027-01-06', maxMinutesPerDay: 90 }, { date: '2027-01-07', dayStart: '12:00' }, { date: '2027-01-08', breakMinutes: 0 }, { date: '2027-01-11', dayEnd: '15:00', maxMinutesPerDay: 600 }];
+	const hours = await optimize({
+		stops: [stop('depot'), ...dates.map((entry: any) => stop(`job ${entry.date ?? entry}`, { serviceMinutes: 60, dates: [entry.date ?? entry] }))],
+		days: { dayStart: '08:00', dayEnd: '18:00', maxMinutesPerDay: 480, breakMinutes: 30, dates }
+	});
+	assert.deepEqual(hours.days.map(({ start, freeMinutes, break: rest }: any) => [start, freeMinutes, !!rest]), [
+		['08:00', 390, true], ['08:00', 30, true], ['08:00', 0, true], ['12:00', 270, true], ['08:00', 420, false], ['08:00', 330, true]
+	]);
+
+	// The long job only fits on the first date, so the important one moves to the next free day, months later.
+	const slip = (priorityTolerance?: object, count = 1) => optimize({
+		stops: [stop('depot'), stop('long', { serviceMinutes: 420 }), ...Array.from({ length: count }, (_, index) => stop(`first ${index}`, { serviceMinutes: 120, priority: 1 }))], priorityMode: 'tiered', priorityTolerance,
+		days: { dayStart: '08:00', dayEnd: '10:00', dates: [{ date: '2027-01-04', dayEnd: '16:00' }, '2027-03-01', '2027-06-01'] }
+	});
+	assert.deepEqual((await slip()).unassigned, [{ stopId: 'long', reason: 'max-days' }]);
+	const moved = await slip({ days: 1 });
+	assert.deepEqual(moved.schedule.map(({ id, date, priorityDelay }: any) => [id, date, priorityDelay]), [['depot', '2027-01-04', undefined], ['long', '2027-01-04', undefined], ['first 0', '2027-03-01', { days: 1, minutes: 0 }]]);
+	// Two of them need two days of tolerance.
+	assert.deepEqual([(await slip({ days: 1 }, 2)).unassigned.length, (await slip({ days: 2 }, 2)).unassigned.length], [1, 0]);
+
+	// Dates that leave no day are no mistake in the request.
+	const none = await optimize({ stops: [stop('depot'), stop('a', { earliestDate: '2027-01-05', latestDate: '2027-01-04' }), stop('b', { dates: ['2027-02-01'] })], days: { maxMinutesPerDay: 60, dates: ['2027-01-04', '2027-01-05'] } });
+	assert.deepEqual(none.unassigned, [{ stopId: 'a', reason: 'date' }, { stopId: 'b', reason: 'date' }]);
 });
 
 test('must-do dates count working days the same way the plan does', async () => {
