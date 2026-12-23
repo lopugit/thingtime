@@ -10405,6 +10405,12 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       runs do not change, and a copy uses its own Actions. A control whose Action
       is chosen by a value: only the owner adds it or changes that value (403
       with what to do), and every other edit beside it gets 200.
+- [ ] A shared page includes only what its authors and its visitor can read. Run
+      `sharedMembership.integration.test.ts` on the same stack: a page's own
+      private parts, a public Component and group-shared Things still work for a
+      visitor, a private Thing of somebody else gives "Thing not found", and the
+      other parts of the page still draw for the visitor, the author and a
+      signed-out visitor. Remove one author's access: the next run stops.
 - [ ] A copied app uses its own Things. The same integration test copies a small
       app as a second account, then copies the copy: requests, expressions and
       argument defaults in its Actions hold the copied ids, rows are saved under
