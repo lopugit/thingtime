@@ -50,6 +50,16 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   scrolling elements inside the effect. An origin that does not advertise
   1.32.0 is refused before a page that uses them is saved or resolved. **Grok (AI)**
 
+- 2026-12-23: **The profile sharing switch says what it shares.** "Show my
+  customised profile to visitors" now states that the page and what it names
+  (its Components, its Actions and any data picked by ID) become readable,
+  and that lists and searches still show only what each visitor may see. A
+  new real-API test (`profileCustomPage.integration.test.ts`) puts list,
+  read-by-id and delete Actions on a shared profile page and checks that a
+  signed-out visitor and another signed-in user get no private rows from the
+  list, only the one named row, and no writes. No behaviour changed.
+  **Claude (AI)**
+
 - 2026-12-23: **A customised profile can be shown to visitors.** Settings →
   Appearance → **Show my customised profile to visitors** (off by default)
   makes the owner's saved profile page public; visitors, signed in or not and
