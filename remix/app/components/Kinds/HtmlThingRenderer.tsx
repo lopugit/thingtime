@@ -11,13 +11,14 @@ import { ComponentStyle } from '../Builder/ComponentStyle';
 import { ComponentCollection } from '../Builder/ComponentCollection';
 import { ComponentDragSource, ComponentDropTarget } from '../Builder/ComponentDrag';
 import { Link, useInRouterContext, useLocation } from 'react-router';
+import { useRunsForOwner } from '../Builder/pageDelegation';
 import { useWebpageRuntime } from '../Builder/webpageRuntime';
 import { componentPageHref, componentNavigationState } from '../Builder/componentNavigation';
 import { ComponentAttachments, ComponentMedia } from '../Builder/ComponentAttachments';
 import { ComponentDiscussion } from '../Builder/ComponentDiscussion';
 import { ComponentMap } from '../Builder/ComponentMap';
 import { ComponentMapbox } from '../Builder/Maps/ComponentMapbox';
-import { ComponentDialog, ComponentForm, ComponentCountdown, NativeControlsEnabled, ComponentDisplayOnly, BuilderEditing } from '../Builder/NativeComponentControls';
+import { ComponentDialog, ComponentForm, ComponentCountdown, NativeControlsEnabled, ComponentDisplayOnly, ComponentInFlowOnly, BuilderEditing } from '../Builder/NativeComponentControls';
 import { ComponentUpload } from '../Builder/ComponentUpload';
 import { ComponentEffect } from '../Builder/ComponentEffect';
 import { useContentExecutionHeld } from '../Builder/ContentExecutionHold';
@@ -42,6 +43,7 @@ import { DrawBudget } from './drawBudget';
 import { PreloadingImage, type ImagePreload } from './PreloadingImage';
 import { ProgressiveRows } from './ProgressiveRows';
 
+import { isInFlowPosition } from '../Builder/componentStyleRules';
 import { applyNoOpener, isEventHandlerProp, isSafeCssText, isSafeUrl } from './safeUrl';
 import { allowsAuthoredHtmlAttribute, applyRenderMode, authoredHtmlPropValue, type HtmlRenderMode } from './htmlRenderPolicy';
 import { LinkPreviewCard } from '../LinkPreview/LinkPreviewCard';
@@ -297,10 +299,13 @@ const REORDER_PROPS = ['data-tt-reorder', 'data-tt-reorder-inputs', 'data-tt-reo
 
 type RenderState = {
 	displayOnly?: boolean;
+	inFlowOnly?: boolean;
 	budget: DrawBudget;
 	// false once a finite tier limit on drawn elements or levels is reached
 	take: (depth: number) => boolean;
 	mediaUrl: (url: string) => string;
+	// Controls on a shared page that run with its owner's authority.
+	runsFor?: ReadonlyMap<string, string>;
 	// Inside a carousel slide that is next up: load now, after what is visible.
 	neighbour?: boolean;
 	// A windowed row's root element, so its slot can watch and measure it.
@@ -480,7 +485,10 @@ const renderNode = (node: HtmlThingNode, key: React.Key, depth: number, state: R
 	// in a live ttReorder list it also names the row's item.
 	if (rowKeyOf(node) !== undefined) props[TEMPLATE_ROW_ATTRIBUTE] = (state.reorderRows && rowItemKeyOf(node)) || '';
 	if (state.displayOnly) { delete props['data-tt-action']; delete props['data-tt-action-inputs']; delete props[MODIFIER_ACTION_INPUTS]; delete props[ACTION_BATCH_ATTRIBUTE]; for (const name of REORDER_PROPS) delete props[name]; }
+	const runsFor = state.runsFor?.get(String(props['data-tt-action'] ?? ''));
+	if (runsFor) { props['aria-description'] = runsFor; props.title ??= runsFor; }
 	applyRenderMode(props, state.editing ? 'edit' : state.live && !state.displayOnly ? 'live' : 'static');
+	if (state.inFlowOnly && props.style && !isInFlowPosition((props.style as React.CSSProperties).position ?? 'static')) delete (props.style as React.CSSProperties).position;
 	if (props.style) props.style = mapStyleMediaUrls(props.style, state.mediaUrl);
 	for (const field of ['src', 'poster', 'href']) if (typeof props[field] === 'string') props[field] = state.mediaUrl(props[field]);
 	if (tag === 'option') return <HtmlSelectOption key={key} props={props}>{renderChildren(node.children, depth + 1, state)}</HtmlSelectOption>;
@@ -552,7 +560,7 @@ const KeyedRow = React.memo(
 	},
 	(before, after) =>
 		before.node === after.node && before.depth === after.depth && before.state.budget.unlimited && after.state.budget.unlimited &&
-		before.state.displayOnly === after.state.displayOnly && before.state.mediaUrl === after.state.mediaUrl &&
+		before.state.displayOnly === after.state.displayOnly && before.state.mediaUrl === after.state.mediaUrl && before.state.runsFor === after.state.runsFor &&
 		before.state.neighbour === after.state.neighbour && before.state.rootRef === after.state.rootRef && before.state.live === after.state.live &&
 		before.state.editing === after.state.editing && before.state.reorderRows === after.state.reorderRows
 );
@@ -629,14 +637,16 @@ function HtmlCarousel({ node, depth, state }: { node: Exclude<HtmlThingNode, str
 export const HtmlThingRenderer = React.memo(function HtmlThingRenderer({ node }: { node: HtmlThingNode }) {
 	const held = useContentExecutionHeld();
 	const displayOnly = React.useContext(ComponentDisplayOnly) || held;
+	const inFlowOnly = React.useContext(ComponentInFlowOnly);
 	const live = React.useContext(NativeControlsEnabled);
 	const editing = React.useContext(BuilderEditing);
 	const mediaUrl = useSharedMediaUrl();
 	const limits = useFeatureLimits();
+	const runsFor = useRunsForOwner();
 	return React.useMemo(() => {
 		const budget = new DrawBudget(limits);
-		return <>{renderNode(node, 0, 0, { budget, take: budget.part(''), mediaUrl, displayOnly, live, editing })}</>;
-	}, [node, displayOnly, mediaUrl, limits, live, editing]);
+		return <>{renderNode(node, 0, 0, { budget, take: budget.part(''), mediaUrl, runsFor, displayOnly, inFlowOnly, live, editing })}</>;
+	}, [node, displayOnly, inFlowOnly, mediaUrl, limits, runsFor, live, editing]);
 });
 
 // Authored images may keep a local fallback while a source loads or fails.

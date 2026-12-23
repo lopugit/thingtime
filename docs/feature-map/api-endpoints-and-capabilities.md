@@ -434,10 +434,18 @@ allowlist and validates embedded definitions through the canonical Component
 sanitizer. `api.things` 1.42.0 and `api.things-update` 1.13.0 advertise it through
 both generated manifests. The first-party create/PATCH/PUT client negotiates
 1.42.0 when it sends a declaration. Omitted PATCH metadata survives content
-edits; `null` remains an explicit unavailable renderer; replacement omission
-removes the declaration. Malformed declarations fail validation. Saved pointers
+edits; `null` clears the declaration (the key is removed, and readers treat an
+older stored `null` as absent); replacement omission removes it too. Malformed declarations fail validation. Saved pointers
 never grant Component/dependency access. `renderComponentDeclaration.ts` shares
 the declaration grammar and root-over-nested post precedence with rendering.
+`renderArgs` sits beside it with the same presence rules: the Thing's own JSON
+values for the Component's arguments, where `null` or `{}` removes the key. Posts
+and rich comments also accept `thingFrame: 'bare'` (attached Things without a
+surface, padding or title row). `api.things` 1.82.0 and `api.things-update`
+1.42.0 advertise both; post and comment projections return `renderComponent`,
+`renderArgs` and `thingFrame` through `postDesignOf` in `things.ts`, all null
+for a body removed by moderators. The client contract is
+`components/Feed/postDesign.ts` (`POST_DESIGN_REQUIREMENTS`).
 Run `test:schemas`, `test:feed`, `test:api-capabilities` and the isolated
 `subspace-messages-acceptance.mjs` typed-post/comment persistence checks.
 

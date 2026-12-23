@@ -102,7 +102,7 @@ export function nestedScope({ value: root, fields, schema, label, edit, disabled
 		const key = nestedPathKey(path), list = Array.isArray(value);
 		const entries: [string | number, NestedValue][] = list ? value.map((item, index) => [index, item]) : Object.entries(value as { [key: string]: NestedValue });
 		entries.forEach(([step, child], index) => node(child, [...path, step], depth, index > 0));
-		if (edit) push({ id: `${key}+`, kind: 'add', name: list ? 'add item' : 'add field', path: trail(path), divided: entries.length > 0 }, depth);
+		if (edit) push({ id: `${key}+`, kind: 'add', name: list ? 'Add item' : 'Add field', path: trail(path), divided: entries.length > 0 }, depth);
 		else if (!entries.length) push({ id: `${key}-`, kind: 'none', name: list ? 'No items yet.' : 'No fields yet.', path: trail(path) }, depth);
 	};
 	const node = (value: NestedValue, path: NestedPath, depth: number, divided: boolean) => {

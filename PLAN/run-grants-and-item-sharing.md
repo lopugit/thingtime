@@ -1,6 +1,6 @@
 # Run grants, per-item sharing and roles
 
-Status: proposed, 2026-12-23. M1 is built on `claude/run-grants-m1` and waiting for review; nothing later is built. Evidence: [app sharing](../NOTES/app-sharing-2026-12-22.md)
+Status: proposed, 2026-12-23. M1 is merged. M2 is built on `claude/run-grants-m2-reads` and waiting for review; nothing later is built. Evidence: [app sharing](../NOTES/app-sharing-2026-12-22.md)
 and [shared page viewer reads](../NOTES/shared-page-viewer-reads-2026-12-18.md). Checklist: [58](../TODO/claude-todo/58-run-grants-and-item-sharing.md).
 Line numbers were read at `521700ea6e`; check them again before building. Paths are under `remix/app/`, and these short names are used:
 `registry` = `schemas/registry.ts`, `relAcl` = `api/utils/things/relationalAcl.ts`, `things` = `api/utils/things/things.ts`,

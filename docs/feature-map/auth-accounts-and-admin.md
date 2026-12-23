@@ -223,7 +223,7 @@ Native authenticator link intake: shared Swift `AuthenticatorSetup.swift` and
 `Host/AuthenticatorSetupBridge.swift`; macOS `PasswordSetupEditor.swift`; iOS
 `WebView.swift`. The narrow native bridge 1.0.0 requires compatible `api.passwords`
 1.2+ and verifies current home-plane owner, origin and document before transient
-one-use delivery. `PasswordAuthenticatorSetup.tsx` composes editable
+one-use delivery. `PasswordAuthenticatorSetup.tsx` (a hook the page calls) composes editable
 `PasswordWorkspaceControls` setup blocks into the existing controlled draft;
 Save remains the canonical encrypted-vault operation. No new API route or scope.
 See `password-manager.md` for packaging, separate sign-in and acceptance, Swift

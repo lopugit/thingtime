@@ -183,7 +183,7 @@ try {
 			await page.getByRole('button', { name: 'More for role copy' }).click();
 			await page.getByRole('menuitem', { name: 'Remove' }).click();
 			await page.waitForFunction(() => !('role copy' in window.fieldRows.value.render.props));
-			await page.getByRole('button', { name: 'add field' }).last().click();
+			await page.getByRole('button', { name: 'Add field' }).last().click();
 			await page.getByRole('menuitem', { name: /^mode/ }).click();
 			await page.waitForFunction(() => window.fieldRows.value.mode === 'list');
 			await page.getByRole('button', { name: 'Indent on' }).click();

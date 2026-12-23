@@ -168,7 +168,7 @@ export const EXAMPLE_SHELL_NESTED: ShellNestedScope = Object.freeze({
 		nested(['columns'], 'text', 'Text', { divided: true, schemaType: 'number', mismatch: 'The schema expects number here.' }),
 		nested(['render'], 'thing', 'Thing', { ...holder, divided: true }),
 		nested(['render', 'tag'], 'text', 'Text'),
-		{ ...nested(['render', 'add'], '', ''), id: '["render"]+', kind: 'add', name: 'add field', divided: true, editing: true },
+		{ ...nested(['render', 'add'], '', ''), id: '["render"]+', kind: 'add', name: 'Add field', divided: true, editing: true },
 		// Reading rows, and the lines a flush or empty Thing shows.
 		nested(['title'], 'text', 'Text', { editing: false, divided: true, after: true }),
 		nested(['args'], 'list', 'List', { ...holder, summary: '2 items', editing: false, divided: true }),

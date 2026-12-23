@@ -4,6 +4,9 @@ import { CharacterComposer } from '~/components/Characters/CharacterComposer';
 import { useAccountDraft } from '~/drafts/useAccountDraft';
 import { DraftPicker, DraftSaveStatus } from '~/drafts/DraftPicker';
 import { PostThingPicker } from './PostThingPicker';
+import { PostAppearanceRow } from './PostDesignPicker';
+import { postDesignScope, type PostPresentation } from './postDesign';
+import { draftPost, presentationFields, presentationOf } from './postDesignChoices';
 import { composePostThing, postThingDraft, postThingReferences, type PostThingReference } from './postThingReferences';
 import React from 'react';
 import { Box, Button, Flex, IconButton, Input, Modal, ModalContent, ModalOverlay, Select, Text } from '@chakra-ui/react';
@@ -269,6 +272,11 @@ const AccountPostComposer = (props: PostComposerProps) => {
 	const [layoutSpans, setLayoutSpans] = React.useState<Record<string, MediaLayoutSpan>>(
 		editPost?.mediaLayout?.mode === 'grid' && editPost.mediaLayout.spans ? { ...editPost.mediaLayout.spans } : {}
 	);
+	// how the post is drawn on every timeline (Feed/postDesign.ts); comments and
+	// shares keep the standard card
+	const canDesign = attachmentPurpose === 'post' && !editPost?.isShare;
+	const [presentation, setPresentation] = React.useState<PostPresentation>(() => presentationOf(editPost));
+	const designFields = canDesign ? presentationFields(presentation, editPost) : {};
   const [posting, setPosting] = React.useState(false);
 	const [submissionUncertain, setSubmissionUncertain] = React.useState(!!props.initialSubmission);
 	const [mediaDefaults, setMediaDefaults] = React.useState(editPost?.mediaLayout?.mediaDefaults);
@@ -281,7 +289,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
 			return next;
 		});
 	}, []);
-	const presentation = React.useMemo(() => ({ mediaDefaults, mediaStyles, onStyle: setAttachmentStyle }), [mediaDefaults, mediaStyles, setAttachmentStyle]);
+	const attachmentPresentation = React.useMemo(() => ({ mediaDefaults, mediaStyles, onStyle: setAttachmentStyle }), [mediaDefaults, mediaStyles, setAttachmentStyle]);
 	const [attachmentSnapshot, setAttachmentSnapshot] = React.useState<AttachmentComposerSnapshot>(EMPTY_ATTACHMENT_SNAPSHOT);
 
   // the thing edits in a bottom-sheet modal (nested comment composers can't
@@ -556,7 +564,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
   const draftSnapshot = JSON.stringify({
     photosOn, marketOn, thingOn, pickedThings, pollOn, pollOptions, postEditorValue: postEditorDraft || postEditorValue,
     title, price, currency, category, condition, listingLocation, tagsInput, visibility, customAcl,
-    postTitle, subspaceId, flairId, layoutMode, layoutPattern, layoutColumns, layoutSpans, mediaDefaults, mediaStyles,
+    postTitle, subspaceId, flairId, layoutMode, layoutPattern, layoutColumns, layoutSpans, mediaDefaults, mediaStyles, presentation,
     thing: getThingtime(draftPath) ?? null, attachments: [...draftAttachments, ...attachmentSnapshot.attachments],
     editAttachments, legacyImages, pendingSubmission: pendingPostSubmissionRef.current
   });
@@ -580,6 +588,8 @@ const AccountPostComposer = (props: PostComposerProps) => {
       setPostTitle(value.postTitle || ''); setSubspaceId(subspace?.id || value.subspaceId || null); setFlairId(value.flairId || null);
       setLayoutMode(value.layoutMode === 'masonry' ? 'auto' : value.layoutMode || 'auto'); setLayoutPattern(value.layoutPattern || [1, 2]); setLayoutColumns(value.layoutColumns || 3); setLayoutSpans(value.layoutSpans || {});
       setMediaDefaults(value.mediaDefaults); setMediaStyles(value.mediaStyles || {});
+      // a draft from before designs existed must not clear an edited post's design
+      setPresentation(presentationOf(value.presentation || editPost));
       setDraftAttachments(value.attachments || []); setLegacyImages(value.legacyImages || []);
       if (isEdit && value.editAttachments) setEditAttachments(value.editAttachments);
       setAttachmentSnapshot(EMPTY_ATTACHMENT_SNAPSHOT);
@@ -628,6 +638,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
 		setSubmissionUncertain(false);
 		setMediaDefaults(undefined);
 		setMediaStyles({});
+		setPresentation({});
     setExpanded(isComment);
     setDraftAttachments([]);
     setLegacyImages([]);
@@ -770,7 +781,8 @@ const AccountPostComposer = (props: PostComposerProps) => {
 							images: canonicalImages,
 							listing: canonicalListing,
 							thing: canonicalThing,
-							mediaLayout: canonicalMediaLayout
+							mediaLayout: canonicalMediaLayout,
+							...designFields
 						},
 						tags: canonicalTags,
 						visibility,
@@ -803,6 +815,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
 		if (apiType === 'thingtime') currentPayload.thing = canonicalThing;
 		if (showListing) currentPayload.listing = canonicalListing;
 		if (canonicalMediaLayout) currentPayload.mediaLayout = canonicalMediaLayout;
+		Object.assign(currentPayload, designFields);
 
 		if (!pendingPostSubmissionRef.current && currentPostShareId && (isComment || currentCommittedExpectation)) {
 			pendingPostSubmissionRef.current = {
@@ -918,6 +931,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
 						listing: canonicalListing,
 						thing: canonicalThing,
 						mediaLayout: editedLayout,
+						...designFields,
 						// empty/null clear — the sanitizer drops the keys, so a post can
 						// lose its title or leave its subspace from here
 						...(inThread ? {} : {
@@ -1390,7 +1404,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
       lands in the grid, field clears for the next one). */}
       {(showPhotos || attachmentSnapshot.attachments.length > 0 || draftAttachments.length > 0) && (
         <Flex display={showPhotos ? "flex" : "none"} flexDirection="column" rowGap={2}>
-          <AttachmentPresentationContext.Provider value={presentation}>
+          <AttachmentPresentationContext.Provider value={attachmentPresentation}>
           <Eyebrow>Photos {type !== 'image' ? '(optional) ' : ''}🖼️</Eyebrow>
 
 					{user && (
@@ -1560,6 +1574,12 @@ const AccountPostComposer = (props: PostComposerProps) => {
           </Flex>
         )}
       </Flex>
+
+      {canDesign && user && <PostAppearanceRow value={presentation} onChange={setPresentation} preview={postDesignScope(draftPost({
+        id: editPost?.id || '', type: type === 'poll' ? 'thingtime' : type, title: postTitle.trim(), text, tags: parsedTags, author: user,
+        attachments: composerAttachments, images: legacyImages, thing: thingOn || pollOn ? {} : null,
+        createdAt: editPost?.createdAt || new Date().toISOString()
+      }), '')} />}
 
       {/* footer: subspace destination + flair + circle + post (comments
       inherit the thread's circle) */}

@@ -122,9 +122,21 @@ program composer and Timeline branch edits. Do not write a JSON form by hand.
   trailing chevron.
 - Editing: the whole tree sits on one `fieldRows` wash. A row holds the name
   input over the value input, then the value type (Text, Number, Yes / No,
-  Thing, List, Empty; a plain theme dropdown with only layout set) and a ⋯ menu (Move up, Move down, Duplicate, Remove). A
-  Thing or List ends with an "add field" / "add item" row that offers the
-  schema's missing fields first and then every value type.
+  Thing, List, Empty; the theme dropdown, small and without a fill until
+  hovered) and a ⋯ menu (Move up, Move down, Duplicate, Remove). A Thing or
+  List ends with an "Add field" / "Add item" row that offers the schema's
+  missing fields first and then every value type.
+- A tree shows many rows at once, so its type is small and thin, like a
+  password manager's field list: names are 10px regular in `--tt-text`, values
+  12px at weight 300 in ink (regular where the theme font has no 300), the
+  value type and toolbar 11px in `--tt-text`. Small type needs air: every row
+  has 10px above the name, 4px between name and value, and 10px below, so a
+  one-line row is 52px. Nothing in a row is
+  bold, and row icons are 14px with a 1.5 stroke.
+- An unsaved draft is one 24px, 11px line above the rows: a lit accent dot,
+  "Unsaved draft · 4m" (the full date is the tooltip), a regular-weight
+  **Restore** and an 11px ✕. Only the
+  newest shows; the rest sit behind "N older". No draft is dropped.
 - Depth is never a box. With **Indent** on, nested rows sit behind one guide
   hairline. With Indent off they stay flush on one more layer of shading, under
   a breadcrumb label ("render › props"). The viewer's choice is remembered;

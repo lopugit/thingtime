@@ -76,7 +76,6 @@ Use the repository wrapper for mutations and queries:
 
 ```sh
 scripts/graphify update .
-scripts/graphify extract . --backend openai
 scripts/graphify query "conflict resolver Graphify refresh"
 scripts/graphify ensure
 scripts/graphify fingerprint
@@ -90,6 +89,10 @@ private semantic cache from immutable variants, validates the graph/manifest pai
 the report and HTML, finalizes an immutable snapshot, and refreshes ignored
 root aliases. Plain `graphify query` continues to work after activation because
 those aliases expose the selected snapshot at Graphify's conventional paths.
+
+AI extraction has been switched off since 23 December 2026 at the owner's request.
+`scripts/graphify update .` covers code and docs without it. The rest of this
+section describes the `extract` path for when the owner turns it back on.
 
 For a change that touches documentation, scope semantic work to the changed
 documents instead of also retrying historical files that lack a semantic
@@ -182,8 +185,7 @@ listener for the protected controller of the same name on `github-actions`.
   default branch and Graphify 0.9.89 (structural update, no model spend), and
   Lopu pushes one `graphify-out/`-only commit with a lease. A newer push during
   the rebuild wins; that head gets its own check.
-- Semantic re-extraction of changed Markdown still needs the semantic path
-  above; the automatic lane keeps earlier semantic coverage.
+- The automatic lane never uses AI. It keeps any earlier semantic coverage.
 
 ## Retention
 

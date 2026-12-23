@@ -542,7 +542,13 @@ final class CommanderWebViewTests: XCTestCase {
         let exterior = NSPoint(x: bottom.frame.midX, y: bottom.frame.minY + 1)
         controller.setCustomWindowResizeHandling(false)
         panel.display()
-        try await Task.sleep(for: .milliseconds(50))
+        // WindowServer applies the new input area later; a busy Mac needs more
+        // than a fixed pause.
+        for _ in 0..<40 {
+          try await Task.sleep(for: .milliseconds(50))
+          if NSWindow.windowNumber(at: panel.convertPoint(toScreen: exterior),
+                                   belowWindowWithWindowNumber: 0) != panel.windowNumber { break }
+        }
         XCTAssertTrue(content.resizeHandles.allSatisfy(\.isHidden))
         XCTAssertNotEqual(NSWindow.windowNumber(at: panel.convertPoint(toScreen: exterior),
                                                belowWindowWithWindowNumber: 0), panel.windowNumber,

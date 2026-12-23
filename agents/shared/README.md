@@ -142,6 +142,51 @@ another agent's message. These wait for the owner, in the chat that asked:
 
 Each role lists what it is holding for the owner in its report.
 
+### The destructive-command guard
+
+Since 22 December 2026 a gstack hook checks the shell commands of every
+Claude Code chat on the owner's Mac. It asks the owner before a force push
+(`--force-with-lease` included), `git worktree remove --force` and a delete
+outside scratch folders, and it refuses the most dangerous commands. A
+question stops an unattended chat until the owner answers it.
+
+- Do not write commands that trigger it. Clean a worktree first, then remove
+  it without `--force`.
+- Never switch the guard off, change its settings or work around it. Only the
+  owner may do that. List a step it stops in your report.
+
+Commands that ask the owner, and so stop an unattended chat (checked by the
+project manager on 23 December 2026):
+
+- `git checkout -- <path>`, `git checkout --theirs -- <path>` and
+  `git restore --source=... -- <path>`
+- `git reset --hard`, `git clean -fd` and `git stash drop`
+- `rm -rf` of a folder inside the repository, or of any path that holds a
+  variable
+- `git push --force-with-lease` and `git worktree remove --force`
+- `mongosh ... dropDatabase()` and `docker rm -f`
+
+Use commands that keep the data recoverable:
+
+- Commit before you discard changes.
+- Use `git merge --abort` instead of `git reset --hard`.
+- Use `git rm -r` for tracked generated folders.
+- Use literal `/tmp/...` paths for scratch files and test databases. Stop the
+  test `mongod` and remove its literal folder instead of dropping a database.
+
+The guard reads the command line, not the contents of a script. Never put a
+command from the first list in a script file: that goes around the guard, even
+when nobody means it to. Never reword a command only to avoid the guard. Leave
+a step that needs one of these commands to the owner, and name it in the
+report. Put this section in the brief of every subagent.
+
+### Before you report a leaked secret
+
+Read the match with the secret masked, and check that the user and the host
+are real. On 23 December 2026 an alert about a database password turned out
+to be a made-up example in a review comment: its host had no DNS record. If
+the check leaves any doubt, report it as a real leak.
+
 ### Questions to the owner
 
 Every question to the owner stands alone. It says what the thing is and where
@@ -215,6 +260,9 @@ The usage rules are in `agents/PM/README.md` and apply to every role.
   priority questions, which chat does what, and usage.
 - The Lead Dev decides code and merge matters: whether a pull request is
   correct and safe, what must change before it merges, and the merge order.
+- The Device Manager (`agents/device-manager/README.md`) looks after the
+  owner's Mac: free disk space, merged worktrees, caches and leftover
+  processes. It deletes only duplicate data. Send it disk and load problems.
 - A product or design question that comes up in a review goes to the project
   manager. A code or merge problem that comes up in a project-manager run
   goes to the Lead Dev. Each passes it on once, by message, and records it.

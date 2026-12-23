@@ -3,6 +3,7 @@ import { thingtimeDrawerComponent } from '~/schemas/thingtimeApp/drawerComponent
 import { thingtimeFeedPageComponent } from '~/schemas/thingtimeApp/feedPageComponent';
 import { thingtimeFieldsComponent, thingtimeNestedComponent } from '~/schemas/thingtimeApp/fieldRowsComponents';
 import { thingtimeLopuPageComponent } from '~/schemas/thingtimeApp/lopuPageComponent';
+import { thingtimePasswordsPageComponent } from '~/schemas/thingtimeApp/passwordsPageComponent';
 import { thingtimeMessagesPageComponent } from '~/schemas/thingtimeApp/messagesPageComponent';
 import { thingtimeNotificationsPageComponent } from '~/schemas/thingtimeApp/notificationsPageComponent';
 import { THINGTIME_PROFILE_SECTIONS, profilePageBlocks } from '~/schemas/thingtimeApp/profilePageComponent';
@@ -108,6 +109,11 @@ export const LOPU_PAGE_KEY = 'thingtime-lopu';
 
 export const defaultLopuPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeLopuPageComponent, 'shell-lopu');
 
+// The password manager's: suiteAppPageKey('thingtime', 'passwords').
+export const PASSWORDS_PAGE_KEY = 'thingtime-passwords';
+
+export const defaultPasswordsPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimePasswordsPageComponent, 'shell-passwords');
+
 // The field rows': suiteAppPageKey('thingtime', 'fields') and suiteAppPageKey('thingtime', 'nested').
 export const FIELDS_PAGE_KEY = 'thingtime-fields';
 export const NESTED_PAGE_KEY = 'thingtime-nested';
@@ -171,6 +177,7 @@ export const searchPageDocumentCacheKey = (viewerId: string, dataPlane: string):
 export const schemasPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-schemas:${dataPlane}:${viewerId}`;
 export const componentsPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-components:${dataPlane}:${viewerId}`;
 export const lopuPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-lopu:${dataPlane}:${viewerId}`;
+export const passwordsPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-passwords:${dataPlane}:${viewerId}`;
 export const fieldsDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-fields:${dataPlane}:${viewerId}`;
 export const nestedDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-nested:${dataPlane}:${viewerId}`;
 export const settingsPageDocumentCacheKey =

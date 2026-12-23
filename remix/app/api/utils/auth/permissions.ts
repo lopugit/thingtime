@@ -9,8 +9,9 @@
 //                  PAT_SCOPE_CATALOG from it).
 //   app column   → "Login with Thingtime" app consent and /api/v1/oauth/scopes
 //                  (apps/scopes.ts derives APP_SCOPE_CATALOG from it).
-//   share column → sharing one Thing: the audience picker (CustomAudienceModal)
-//                  and "Who can run this" (Actions/RunAccess.tsx).
+//   share column → sharing one Thing: the audience picker (CustomAudienceModal),
+//                  "Who can run this" (Actions/RunAccess.tsx) and "Choose
+//                  what is included" (Sharing/ShareItems.tsx).
 //
 // Route guards only accept ids from this table (TokenPermissionId,
 // CapabilityPermissionId), so a route cannot check a permission nobody can

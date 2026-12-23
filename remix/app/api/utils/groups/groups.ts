@@ -37,6 +37,8 @@ const fail = (status: number, error: string): Fail => ({ ok: false, status, erro
 export type PublicGroup = {
   id: string;
   name: string;
+  /** What this role is for, in the owner's words. */
+  description?: string;
   memberCount: number;
   members: FeedAuthor[];
   createdAt: string;
@@ -47,6 +49,9 @@ const sanitizeName = (value: unknown): string | Fail => {
   if (typeof value !== 'string' || !value.trim()) return fail(400, 'Groups need a name');
   return value.trim();
 };
+
+const sanitizeDescription = (value: unknown): string | null | Fail =>
+  value === undefined || value === null ? null : typeof value === 'string' ? value.trim() || null : fail(400, 'A group description must be text');
 
 // member ids must be real users (and never the owner — they're implicit)
 const sanitizeMemberIds = async (ownerId: string, value: unknown): Promise<string[] | Fail> => {
@@ -106,6 +111,7 @@ const projectGroups = async (ownerId: string, docs: any[]): Promise<PublicGroup[
     return {
       id: String(doc.shareId),
       name: String(doc.crystal?.name || 'Group'),
+      ...(typeof doc.crystal?.description === 'string' ? { description: doc.crystal.description } : {}),
       memberCount: ids.length,
       members: ids.map((id) => profiles.get(id)).filter((entry): entry is FeedAuthor => !!entry),
       createdAt: new Date(doc.createdAt).toISOString(),
@@ -154,10 +160,12 @@ const memberDoc = (ownerId: string, groupId: string, userId: string, now: Date) 
 
 export const createGroup = async (
   ownerId: string,
-  input: { name?: unknown; memberIds?: unknown }
+  input: { name?: unknown; description?: unknown; memberIds?: unknown }
 ): Promise<Fail | { ok: true; group: PublicGroup }> => {
   const name = sanitizeName(input.name);
   if (typeof name !== 'string') return name;
+  const description = sanitizeDescription(input.description);
+  if (description && typeof description !== 'string') return description;
   const memberIds = await sanitizeMemberIds(ownerId, input.memberIds);
   if (!Array.isArray(memberIds)) return memberIds;
 
@@ -168,7 +176,7 @@ export const createGroup = async (
     shareId: randomUUID(),
     schemaVersion: THINGS_SCHEMA_VERSION,
     thingtime: ['group'],
-    crystal: { name },
+    crystal: { name, ...(description ? { description } : {}) },
     extended: null,
     ownerId,
     targetId: null,
@@ -194,7 +202,7 @@ export const createGroup = async (
 export const updateGroup = async (
   ownerId: string,
   id: unknown,
-  input: { name?: unknown; memberIds?: unknown; addMemberIds?: unknown; removeMemberIds?: unknown }
+  input: { name?: unknown; description?: unknown; memberIds?: unknown; addMemberIds?: unknown; removeMemberIds?: unknown }
 ): Promise<Fail | { ok: true; group: PublicGroup } | { ok: true; membership: { id: string; memberCount: number } }> => {
   if (typeof id !== 'string' || !id.trim()) return fail(404, 'Group not found');
   const things = await getThingsCollection();
@@ -218,6 +226,11 @@ export const updateGroup = async (
     const name = sanitizeName(input.name);
     if (typeof name !== 'string') return name;
     patch['crystal.name'] = name;
+  }
+  if (input.description !== undefined) {
+    const description = sanitizeDescription(input.description);
+    if (description && typeof description !== 'string') return description;
+    patch['crystal.description'] = description;
   }
 
   const outcome = await withMongoTransaction(async (session) => {

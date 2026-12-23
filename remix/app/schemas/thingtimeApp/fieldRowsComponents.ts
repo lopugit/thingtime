@@ -42,11 +42,11 @@ const flag = (arg: string) => ({ ttIf: { arg, then: true, else: false } });
 const either = (arg: string, then: string, otherwise: string) => ({ ttIf: { arg, then, else: otherwise } });
 const each = (arg: string, node: Node, keyField = 'id'): Node => ({ ttEach: { arg, keyField, node } });
 
-const svg = (size: number, shapes: Node[], className = 'ttfr-icon'): Node =>
-	el('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', className }, shapes);
+const svg = (size: number, shapes: Node[], className = 'ttfr-icon', strokeWidth = 2): Node =>
+	el('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', className }, shapes);
 const line = (d: string): Node => el('path', { d });
 const dot = (cx: number, r = 1): Node => el('circle', { cx, cy: 12, r });
-const plus = () => svg(16, [line('M5 12h14'), line('M12 5v14')]);
+const plus = (size = 16, strokeWidth = 2) => svg(size, [line('M5 12h14'), line('M12 5v14')], 'ttfr-icon', strokeWidth);
 const down = () => svg(16, [line('m6 9 6 6 6-6')]);
 const eye = () => svg(16, [line('M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0'), dot(12, 3)]);
 const eyeOff = () =>
@@ -74,7 +74,6 @@ const SHARED_RULES: Rule[] = [
 	rule('.ttfr-label', { display: 'inline' }, QUIET.fieldLabel),
 	rule('.ttfr-hint', QUIET.rowHint),
 	rule('.ttfr-danger', { color: DANGER }),
-	rule('.ttfr-caps', QUIET.sectionLabel, { 'font-size': '11px', 'font-weight': '700', 'line-height': '16px', 'letter-spacing': '0.05em', 'text-transform': 'uppercase' }),
 
 	rule('.ttfr-icon-button', ICON_BUTTON),
 	rule('.ttfr-icon-button:hover:not(:disabled)', { background: WASH }),
@@ -97,17 +96,14 @@ const SHARED_RULES: Rule[] = [
 
 const button = (className: string, label: string, command: string, inputs: Record<string, unknown>, children: Node[], attrs: Record<string, unknown> = {}): Record<string, unknown> =>
 	act(el('button', { type: 'button', className, 'aria-label': label, title: label, ...attrs }, children), command, inputs);
-const addButton = (label: string, page: 'fields' | 'nested', inputs: Record<string, unknown>): Node =>
-	act(
-		el('button', { type: 'button', className: 'ttfr-add', 'aria-haspopup': 'menu', disabled: flag(`shell.${page}.disabled`) }, [el('span', { className: 'ttfr-add-label' }, [plus(), label]), down()]),
-		`${page}.add`,
-		inputs
-	);
+const addButton = (page: 'fields' | 'nested', inputs: Record<string, unknown>, children: Node[]): Node =>
+	act(el('button', { type: 'button', className: 'ttfr-add', 'aria-haspopup': 'menu', disabled: flag(`shell.${page}.disabled`) }, children), `${page}.add`, inputs);
 
 // ── labelled rows ───────────────────────────────────────────────────────────
 
 const FIELDS_RULES: Rule[] = [
 	...SHARED_RULES,
+	rule('.ttfr-caps', QUIET.sectionLabel, { 'font-size': '11px', 'font-weight': '700', 'line-height': '16px', 'letter-spacing': '0.05em', 'text-transform': 'uppercase' }),
 	rule('.ttfr-read', { display: 'grid', 'min-width': '0' }),
 	rule('.ttfr-edit', { display: 'grid', gap: '12px', 'min-width': '0' }),
 	rule('.ttfr-head', { display: 'flex', 'align-items': 'center', gap: '12px', 'min-width': '0' }),
@@ -204,7 +200,7 @@ const editing = (): Node =>
 					...el('div', { className: 'ttfr-list' }, [each('item.rows', editRow())]),
 					ttReorder: { action: '$ui', inputs: { op: 'command', name: 'fields.reorder', section: '{item.id}' }, handle: '.ttfr-handle' }
 				},
-				when('shell.fields.has.types', el('div', { className: either('item.filled', 'ttfr-divided', '') }, [addButton('add another field', 'fields', { section: '{item.id}' })]))
+				when('shell.fields.has.types', el('div', { className: either('item.filled', 'ttfr-divided', '') }, [addButton('fields', { section: '{item.id}' }, [el('span', { className: 'ttfr-add-label' }, [plus(), 'add another field']), down()])]))
 			])
 		),
 		when(
@@ -237,11 +233,21 @@ export const thingtimeFieldsComponent: ShellComponentDef = {
 
 // ── nested rows ─────────────────────────────────────────────────────────────
 
+// A tree shows many rows at once, so its type is small and thin and its controls recede.
+const NESTED_VALUE = { ...QUIET.fieldValue, 'font-size': '12px', 'font-weight': '300', 'line-height': '16px' };
 const NESTED_RULES: Rule[] = [
 	...SHARED_RULES,
+	rule('.ttfr-label', { 'font-size': '10px', 'font-weight': '400', 'line-height': '12px', 'letter-spacing': '0.02em', color: TEXT }),
+	rule('.ttfr-hint', { 'font-size': '11px', 'font-weight': '300', 'line-height': '16px' }),
+	rule('.ttfr-caps', QUIET.sectionLabel, { 'font-size': '11px', 'font-weight': '400', 'line-height': '14px', color: TEXT }),
+	rule('.ttfr-plain', { 'font-size': '11px', 'font-weight': '400', 'min-height': '24px', padding: '0 6px', color: TEXT }),
+	rule('.ttfr-icon-button', { width: '28px', 'min-width': '28px', 'min-height': '28px' }),
+	rule('.ttfr-add', { 'justify-content': 'flex-start', 'font-size': '11px', 'font-weight': '300', 'min-height': '40px', color: TEXT }),
+	rule('.ttfr-add-label', { gap: '6px' }),
+	// Even air: the same 10px above the name and below the value, 4px between them.
+	rule('.ttfr-copy', { gap: '4px', padding: '10px 0' }),
 	rule('.ttfr-tree', { display: 'grid', gap: '8px', 'min-width': '0' }),
 	rule('.ttfr-toolbar', { display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'center', gap: '4px' }),
-	rule('.ttfr-toolbar .ttfr-plain', { 'min-height': '28px' }),
 	rule('.ttfr-toolbar .ttfr-on', { background: WASH }),
 	rule('.ttfr-data', { 'min-width': '0' }),
 	// One line of the tree: its guides (or depth shades), then the row.
@@ -266,22 +272,22 @@ const NESTED_RULES: Rule[] = [
 	rule('.ttfr-trail', { padding: '8px 0 0' }),
 	rule('.ttfr-rows .ttfr-trail', { padding: '8px 12px 0' }),
 	rule('.ttfr-note', { padding: '8px 0' }),
-	rule('.ttfr-leaf', QUIET.row, { display: 'grid', gap: '0', padding: '5px 0', 'align-content': 'center' }),
+	rule('.ttfr-leaf', QUIET.row, { display: 'grid', gap: '4px', 'min-height': '52px', padding: '10px 0', 'align-content': 'center' }),
 	rule('.ttfr-group', QUIET.disclosure),
 	rule('.ttfr-group:hover:not(:disabled)', { background: WASH }),
 	rule('.ttfr-group:focus-visible', FOCUS),
-	rule('.ttfr-group-copy', QUIET.rowCopy, { gap: '0' }),
-	rule('.ttfr-group-name', QUIET.fieldValue, { 'font-weight': '600' }),
+	rule('.ttfr-group-copy', QUIET.rowCopy, { gap: '4px' }),
+	rule('.ttfr-group-name', NESTED_VALUE, { 'font-weight': '400' }),
 	rule('.ttfr-chevron', QUIET.chevron),
 	rule('.ttfr-chevron-open', QUIET.chevronOpen),
-	rule('.ttfr-rows .ttfr-row', { padding: '0 4px 0 12px' }),
+	rule('.ttfr-rows .ttfr-row', { 'min-height': '52px', padding: '0 4px 0 12px' }),
 	// Wider than a phone, a value row keeps the chevron's place so the type pickers line up.
-	rule('.ttfr-gap', { display: 'none', width: '32px', 'flex-shrink': '0' }),
+	rule('.ttfr-gap', { display: 'none', width: '28px', 'flex-shrink': '0' }),
 	{ ...rule('.ttfr-gap', { display: 'block' }), minWidth: SM }
 ];
 
-const chevron = (): Node => svg(24, [line('m9 18 6-6-6-6')], 'ttfr-chevron');
-const chevronOpen = (): Node => svg(24, [line('m9 18 6-6-6-6')], 'ttfr-chevron ttfr-chevron-open');
+const chevron = (strokeWidth = 2): Node => svg(24, [line('m9 18 6-6-6-6')], 'ttfr-chevron', strokeWidth);
+const chevronOpen = (strokeWidth = 2): Node => svg(24, [line('m9 18 6-6-6-6')], 'ttfr-chevron ttfr-chevron-open', strokeWidth);
 
 const readLeaf = (): Node => el('div', { className: 'ttfr-leaf' }, [el('span', { className: 'ttfr-label' }, ['{item.name}']), slot('nested-value', 'Its value', '{item.id}')]);
 const readGroup = (): Node =>
@@ -303,10 +309,10 @@ const editNested = (): Node =>
 		]),
 		when('item.child', [
 			slot('nested-type', '{item.typeLabel}', '{item.id}'),
-			button('ttfr-icon-button ttfr-menu', 'More for {item.name}', 'nested.menu', { id: '{item.id}' }, [svg(16, [dot(12), dot(19), dot(5)])], { title: 'Move, copy or remove', 'aria-haspopup': 'menu', disabled: flag('shell.nested.disabled') }),
+			button('ttfr-icon-button ttfr-menu', 'More for {item.name}', 'nested.menu', { id: '{item.id}' }, [svg(14, [dot(12), dot(19), dot(5)], 'ttfr-icon', 1.5)], { title: 'Move, copy or remove', 'aria-haspopup': 'menu', disabled: flag('shell.nested.disabled') }),
 			when(
 				'item.group',
-				button('ttfr-icon-button', '{item.toggleLabel}', 'nested.toggle', { id: '{item.id}' }, [when('item.open', chevronOpen(), chevron())], { 'aria-expanded': pressed('item.open') }),
+				button('ttfr-icon-button', '{item.toggleLabel}', 'nested.toggle', { id: '{item.id}' }, [when('item.open', chevronOpen(1.5), chevron(1.5))], { 'aria-expanded': pressed('item.open') }),
 				el('span', { className: 'ttfr-gap', 'aria-hidden': 'true' })
 			)
 		])
@@ -319,7 +325,7 @@ const nestedLine = (): Node =>
 		el('div', { className: { ttIf: { arg: 'item.after', then: either('item.divided', 'ttfr-cell ttfr-divided ttfr-after', 'ttfr-cell ttfr-after'), else: either('item.divided', 'ttfr-cell ttfr-divided', 'ttfr-cell') } } }, [
 			is('item.kind', 'trail', el('p', { className: 'ttfr-caps ttfr-trail' }, ['{item.path}'])),
 			is('item.kind', 'none', el('p', { className: 'ttfr-hint ttfr-note' }, ['{item.name}'])),
-			is('item.kind', 'add', addButton('{item.name}', 'nested', { id: '{item.id}' })),
+			is('item.kind', 'add', addButton('nested', { id: '{item.id}' }, [el('span', { className: 'ttfr-add-label' }, [plus(12, 1.5), '{item.name}'])])),
 			is('item.kind', 'field', when('item.editing', editNested(), when('item.group', readGroup(), readLeaf())))
 		])
 	]);

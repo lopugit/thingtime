@@ -1047,6 +1047,47 @@ export const EXAMPLE_SHELL_LOPU_PAGE: ShellLopuPageScope = Object.freeze({
 	has: Object.fromEntries(LOPU_PAGE_PARTS.map((part) => [part, true])) as Record<LopuPagePart, boolean>
 }) as ShellLopuPageScope;
 
+// The password manager (/passwords; Passwords/PasswordManager.tsx). Only its page
+// host fills it, and with layout state only: any Component on the page can read
+// this, so an entry, a draft, a vault and everything typed or imported stay out.
+// Every region is a slot. shellPageMemory.ts never remembers it.
+export const PASSWORDS_PAGE_PARTS = ['toolbar', 'setup', 'verification', 'passkey', 'vaults', 'vaultHeader', 'filters', 'list', 'status', 'editor'] as const;
+export type PasswordsPagePart = (typeof PASSWORDS_PAGE_PARTS)[number];
+
+export type ShellPasswordsScope = {
+	// The server has no encryption key, so an entry cannot be saved.
+	unconfigured: boolean;
+	// What went wrong last, as the page shows it.
+	error: string;
+	// 'rail': vaults beside the list. 'entry': an entry is open beside both. 'list': neither.
+	view: 'rail' | 'entry' | 'list';
+	has: Record<PasswordsPagePart, boolean>;
+};
+
+/** The page's scope from the manager's state. It copies nothing out of the open entry. */
+export const passwordsPageScope = (state: { configured: boolean | null; error: string; vaultSupport: boolean; rail: boolean; setup: boolean; draft: object | null }): ShellPasswordsScope => ({
+	unconfigured: state.configured === false,
+	error: state.error,
+	view: state.rail ? 'rail' : state.draft ? 'entry' : 'list',
+	has: { toolbar: true, setup: state.setup, verification: true, passkey: true, vaults: state.vaultSupport, vaultHeader: state.vaultSupport, filters: true, list: true, status: true, editor: !!state.draft }
+});
+
+export const DEFAULT_SHELL_PASSWORDS: ShellPasswordsScope = Object.freeze({
+	unconfigured: false,
+	error: '',
+	view: 'list',
+	has: Object.fromEntries(PASSWORDS_PAGE_PARTS.map((part) => [part, false])) as Record<PasswordsPagePart, boolean>
+}) as ShellPasswordsScope;
+
+// What the Builder canvas shows while the page is being edited: an open entry,
+// both notices and every native part's label.
+export const EXAMPLE_SHELL_PASSWORDS: ShellPasswordsScope = Object.freeze({
+	unconfigured: true,
+	error: 'Passwords could not be loaded. Please try again.',
+	view: 'entry',
+	has: Object.fromEntries(PASSWORDS_PAGE_PARTS.map((part) => [part, true])) as Record<PasswordsPagePart, boolean>
+}) as ShellPasswordsScope;
+
 // The settings (the /settings page and the drawer's settings popup;
 // Settings/SettingsContent.tsx). Only its page host fills it. Section and part
 // ids are Settings/settingsPageItems.ts's; each section's controls are a slot.
@@ -1130,6 +1171,7 @@ export type ShellScope = {
 	schemasPage: ShellSchemasPageScope;
 	componentsPage: ShellComponentsPageScope;
 	lopuPage: ShellLopuPageScope;
+	passwords: ShellPasswordsScope;
 	settings: ShellSettingsScope;
 	fields: ShellFieldsScope;
 	nested: ShellNestedScope;
@@ -1162,6 +1204,7 @@ export const DEFAULT_SHELL_SCOPE: ShellScope = Object.freeze({
 	schemasPage: DEFAULT_SHELL_SCHEMAS_PAGE,
 	componentsPage: DEFAULT_SHELL_COMPONENTS_PAGE,
 	lopuPage: DEFAULT_SHELL_LOPU_PAGE,
+	passwords: DEFAULT_SHELL_PASSWORDS,
 	settings: DEFAULT_SHELL_SETTINGS,
 	fields: DEFAULT_SHELL_FIELDS,
 	nested: DEFAULT_SHELL_NESTED,
@@ -1247,6 +1290,7 @@ export const buildShellScope = (inputs: ShellScopeInputs): ShellScope => {
 		schemasPage: DEFAULT_SHELL_SCHEMAS_PAGE,
 		componentsPage: DEFAULT_SHELL_COMPONENTS_PAGE,
 		lopuPage: DEFAULT_SHELL_LOPU_PAGE,
+		passwords: DEFAULT_SHELL_PASSWORDS,
 		settings: DEFAULT_SHELL_SETTINGS,
 		fields: DEFAULT_SHELL_FIELDS,
 		nested: DEFAULT_SHELL_NESTED,
