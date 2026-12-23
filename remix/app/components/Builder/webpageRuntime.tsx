@@ -83,7 +83,8 @@ export type WebpageRuntime = {
 	// same version share one request (a page with three cards bound to
 	// `today` runs the action once, not three times)
 	load: (key: string, fetcher: () => Promise<unknown>) => Promise<unknown>;
-	sharedRun?: (action: string, inputs: Record<string, unknown>) => Promise<any>;
+	/** `click` marks a person's own press: only that may run with the Action owner's authority, never a page load or refresh. */
+	sharedRun?: (action: string, inputs: Record<string, unknown>, options?: { click?: boolean }) => Promise<any>;
 };
 
 const INERT_VIEWER: WebpageRuntimeViewer = { signedIn: false, id: null, username: null, displayName: null };
@@ -329,19 +330,19 @@ export const WebpageRuntimeProvider = ({
 		});
 	}, [enabled, pageId, queryIdentity, urlQuery, limits]);
 	const sharedRun = React.useCallback(
-		async (action: string, inputs: Record<string, unknown>) => {
+		async (action: string, inputs: Record<string, unknown>, options?: { click?: boolean }) => {
 			await requireThingtimeCapability('api.actions-run', '1.38.1');
 			const response = await fetch('/api/v1/actions/run', {
 				method: 'POST',
 				credentials: 'include',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ action, inputs, sharedRoot: pageId, ...(linkKey ? { key: linkKey } : {}) })
+				body: JSON.stringify({ action, inputs, sharedRoot: pageId, ...(options?.click && viewer.signedIn ? { delegated: true } : {}), ...(linkKey ? { key: linkKey } : {}) })
 			});
 			const data = await response.json();
 			if (!response.ok || !data?.ok) throw Object.assign(new Error(typeof data?.error === 'string' ? data.error : 'Shared control failed'), { status: response.status });
 			return data;
 		},
-		[pageId, linkKey]
+		[pageId, linkKey, viewer.signedIn]
 	);
 
 	const refresh = React.useCallback(() => {

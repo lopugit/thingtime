@@ -138,6 +138,43 @@ test('batch input and permanent selection checks cannot bypass validation or rev
 	await assert.rejects(mapboxGeocode('owner-1', input, (async () => Response.json({ batch: [] })) as typeof fetch, reveal), (error: any) => error.status === 502);
 });
 
+test('suggest passes country and proximity to Mapbox and is unchanged without them', async () => {
+	const sent = async (more: object) => {
+		const urls: string[] = [];
+		const bodies: any[] = [];
+		const transport = (async (url: URL, init: RequestInit) => {
+			urls.push(url.search);
+			if (init.body) bodies.push(...JSON.parse(String(init.body)));
+			return Response.json({ features: [], batch: [{ features: [] }] });
+		}) as typeof fetch;
+		await mapboxGeocode('owner-1', { vaultId: 'vault-1', query: 'Example', ...more }, transport, reveal);
+		await mapboxGeocode('owner-1', { vaultId: 'vault-1', queries: [{ id: 'one', query: 'Example' }], ...more }, transport, reveal);
+		return { forward: urls[0], batch: bodies[0] };
+	};
+	const plain = '?q=Example&autocomplete=true&permanent=false&limit=8&types=address%2Cstreet%2Cplace%2Clocality';
+	const token = '&access_token=sk.synthetic-token';
+	const batch = { q: 'Example', autocomplete: true, limit: 8, types: ['address', 'street', 'place', 'locality'] };
+	for (const none of [{}, { country: null, proximity: null }, { country: '' }]) assert.deepEqual(await sent(none), { forward: plain + token, batch });
+	assert.deepEqual(await sent({ country: 'AU' }), { forward: `${plain}&country=au${token}`, batch: { ...batch, country: 'au' } });
+	assert.deepEqual(await sent({ proximity: { lat: -37.81, lng: 144.96 } }), { forward: `${plain}&proximity=144.96%2C-37.81${token}`, batch: { ...batch, proximity: [144.96, -37.81] } });
+	assert.deepEqual(await sent({ country: ['AU', 'nz'], proximity: { lat: 0, lng: 0 } }), { forward: `${plain}&country=au%2Cnz&proximity=0%2C0${token}`, batch: { ...batch, country: 'au,nz', proximity: [0, 0] } });
+});
+
+test('invalid country or proximity is a 400 naming the field, before the credential is read', async () => {
+	const invalid = [
+		...['aus', 'a', 'au,nz', 'a1', 'au\n', 36, {}, [], ['au', ''], ['au', null]].map(country => ({ country })),
+		...['144,-37', 7, {}, [144, -37], { lat: -37 }, { lat: '-37', lng: 144 }, { lat: 91, lng: 0 }, { lat: 0, lng: -181 }, { lat: NaN, lng: 0 }, { lat: 0, lng: Infinity }].map(proximity => ({ proximity }))
+	];
+	for (const input of invalid) {
+		await assert.rejects(mapboxGeocode('owner-1', { vaultId: 'vault-1', query: 'Example', ...input }, (async () => assert.fail('no provider call')) as typeof fetch, async () => assert.fail('no credential read')), (error: any) => {
+			assert.ok(error instanceof MapsError, JSON.stringify(input));
+			assert.equal(error.status, 400);
+			assert.ok(error.message.startsWith(Object.keys(input)[0]));
+			return true;
+		});
+	}
+});
+
 test('cancelled address batches never publish a partial success or start a further chunk', async () => {
 	const controller = new AbortController();
 	let calls = 0;
@@ -159,4 +196,147 @@ test('cancellation during the last batch or single result cannot publish success
    return Response.json({ features: [], batch: [{ features: [] }] });
   }) as typeof fetch, reveal, controller.signal), (error: any) => error.status === 499);
  }
+});
+
+// A synthetic road network: 1 degree of longitude is 1,000 s and 10,000 m.
+const roads = (seen: { matrix: { coordinates: number; elements: number }[]; directions: number[] }) => (async (url: URL, init: RequestInit) => {
+	assert.equal(url.origin, 'https://api.mapbox.com');
+	assert.equal(init.redirect, 'error');
+	const [, kind, points] = /^\/(directions-matrix\/v1|directions\/v5)\/mapbox\/[a-z-]+\/(.+)$/.exec(decodeURIComponent(url.pathname))!;
+	const coordinates = points.split(';').map(point => point.split(',').map(Number));
+	if (kind === 'directions/v5') {
+		assert.equal(url.searchParams.get('geometries'), 'geojson');
+		seen.directions.push(coordinates.length);
+		return Response.json({ code: 'Ok', routes: [{ geometry: { type: 'LineString', coordinates } }] });
+	}
+	assert.equal(url.searchParams.get('annotations'), 'duration,distance');
+	const pick = (name: string) => (url.searchParams.get(name)?.split(';').map(Number) ?? coordinates.map((_, index) => index)).map(index => coordinates[index]);
+	const rows = pick('sources'), columns = pick('destinations');
+	seen.matrix.push({ coordinates: coordinates.length, elements: rows.length * columns.length });
+	const table = (scale: number) => rows.map(from => columns.map(to => Math.abs(from[0] - to[0]) * scale));
+	return Response.json({ code: 'Ok', durations: table(1000), distances: table(10_000) });
+}) as typeof fetch;
+const line = (count: number) => Array.from({ length: count }, (_, index) => ({ id: `s${index}`, coordinates: [index, 0] }));
+const plan = (input: any, transport: typeof fetch = roads({ matrix: [], directions: [] })) => mapboxOptimize('owner-1', { vaultId: 'vault-1', roundtrip: false, ...input }, transport, reveal) as Promise<any>;
+
+test('12 plain stops keep the Optimization v1 request; a 13th or any constraint uses the route solver', async () => {
+	const paths: string[] = [];
+	const transport = (async (url: URL, init: RequestInit) => {
+		paths.push(url.pathname.split('/')[1]);
+		if (!url.pathname.startsWith('/optimized-trips/')) return roads({ matrix: [], directions: [] })(url, init);
+		assert.deepEqual([...url.searchParams.keys()], ['geometries', 'overview', 'steps', 'source', 'destination', 'roundtrip', 'access_token']);
+		return Response.json({ code: 'Ok', trips: [{ geometry: { type: 'LineString', coordinates: [[0, 0], [11, 0]] }, distance: 1, duration: 1 }], waypoints: line(12).map((_, index) => ({ waypoint_index: index })) });
+	}) as typeof fetch;
+	const blank = line(12).map(stop => ({ ...stop, priority: null, window: undefined }));
+	const plain = await plan({ stops: blank }, transport);
+	assert.equal(plain.solver, 'mapbox-optimization-v1');
+	assert.equal(plain.schedule, undefined);
+	assert.deepEqual(paths.splice(0), ['optimized-trips']);
+	for (const input of [{ stops: line(13) }, { stops: line(12), departAt: '09:00' }, { stops: line(12).map(stop => ({ ...stop, serviceMinutes: 0 })) }]) {
+		assert.equal((await plan(input, transport)).solver, 'thingtime-route-order');
+		assert.deepEqual(paths.splice(0), ['directions-matrix', 'directions']);
+	}
+});
+
+test('a road matrix prices each address once, in provider-sized blocks that cover every pair exactly once', async () => {
+	for (const [count, profile, most] of [[25, 'driving', 25], [26, 'driving', 24], [61, 'walking', 24], [157, 'cycling', 24], [23, 'driving-traffic', 10]] as const) {
+		const seen = { matrix: [] as { coordinates: number; elements: number }[], directions: [] as number[] };
+		const shuffled = line(count).map((stop, index) => ({ ...stop, coordinates: [(index * 7) % count, 0] }));
+		const units = shuffled.map(stop => ({ ...stop, id: `${stop.id}-unit` }));
+		const result = await plan({ stops: [...shuffled, ...units], profile, costSource: 'road', fixedEnd: false }, roads(seen));
+		assert.equal(seen.matrix.reduce((sum, request) => sum + request.elements, 0), count * count);
+		assert.ok(seen.matrix.every(request => request.coordinates <= most && request.elements > 1));
+		assert.equal(new Set(result.orderedStopIds).size, count * 2);
+		assert.equal(result.durationSeconds, (count - 1) * 1000);
+		assert.equal(result.distanceMeters, (count - 1) * 10_000);
+	}
+});
+
+test('route lines are joined from 25-point Directions requests with shared ends', async () => {
+	const seen = { matrix: [], directions: [] as number[] };
+	const result = await plan({ stops: line(60) }, roads(seen));
+	assert.deepEqual([...seen.directions].sort((a, b) => b - a), [25, 25, 12]);
+	assert.deepEqual(result.geometry, { type: 'LineString', coordinates: line(60).map(stop => stop.coordinates) });
+	const loop = await plan({ stops: line(3), roundtrip: true, departAt: '08:00' });
+	assert.deepEqual(loop.geometry.coordinates.at(-1), [0, 0]);
+	assert.equal(loop.legs.length, 3);
+	const single = await plan({ stops: line(2).map(stop => ({ ...stop, coordinates: [5, 5] })), departAt: '08:00' }, (async () => assert.fail('one address needs no provider')) as typeof fetch);
+	assert.deepEqual(single.geometry.coordinates, [[5, 5], [5, 5]]);
+});
+
+test('the schedule, legs, totals and violations follow the constraints', async () => {
+	const stop = (id: string, at: number, more = {}) => ({ id, coordinates: [at, 0], ...more });
+	const result = await plan({ departAt: '23:30', stops: [
+		stop('home', 0), stop('a', 0.6, { serviceMinutes: 10, bufferMinutes: 5, window: { start: '24:00' } }), stop('b', 1.2, { window: { end: '23:35' } }), stop('end', 1.8)
+	], rules: [{ before: 'a', after: 'b' }] });
+	assert.deepEqual(result.orderedStopIds, ['home', 'a', 'b', 'end']);
+	assert.deepEqual(result.schedule[1], { id: 'a', arrive: '23:40', start: '24:00', depart: '24:15', waitMinutes: 20, lateMinutes: 0, travelMinutesFromPrevious: 10, distanceMetersFromPrevious: 6000 });
+	assert.equal(result.schedule[2].arrive, '24:25');
+	assert.deepEqual(result.violations, [{ type: 'window', stopId: 'b', lateMinutes: 50 }]);
+	assert.deepEqual(result.legs[0], { from: 'home', to: 'a', travelMinutes: 10, distanceMeters: 6000 });
+	assert.deepEqual(result.totals, { travelMinutes: 30, serviceMinutes: 10, bufferMinutes: 5, waitMinutes: 20, lateMinutes: 50, finish: '24:35', distanceMeters: 18000 });
+	assert.equal(result.durationSeconds, 1800);
+	assert.equal(result.costSource, 'road');
+	assert.equal(result.cachePolicy, 'transient');
+	const strict = await plan({ priorityMode: 'strict', stops: [stop('home', 0), stop('a', 1), stop('b', 2, { priority: 2 }), stop('c', 3, { priority: 1 }), stop('end', 4)] });
+	assert.deepEqual(strict.orderedStopIds, ['home', 'c', 'b', 'a', 'end']);
+});
+
+test('straight costs need neither a credential nor a provider', async () => {
+	const never = (async () => assert.fail('no provider call')) as typeof fetch;
+	const result: any = await mapboxOptimize('owner-1', { costSource: 'straight', roundtrip: false, stops: line(3) }, never, async () => assert.fail('no credential read'));
+	assert.deepEqual(result.geometry.coordinates, [[0, 0], [1, 0], [2, 0]]);
+	// 1 degree at the equator is 111.195 km; 1.3 detour at 40 km/h.
+	assert.ok(Math.abs(result.legs[0].distanceMeters - 144_553.6) < 1);
+	assert.ok(Math.abs(result.legs[0].travelMinutes - 216.8) < 0.11);
+	assert.equal(result.costSource, 'straight');
+	assert.doesNotMatch(result.notice, /Mapbox/);
+});
+
+test('route solver provider failures keep the provider error shape and never switch cost source', async () => {
+	const rejects = (transport: any, status: number, message?: RegExp, count = 13) => assert.rejects(plan({ stops: line(count) }, transport), (error: any) => {
+		assert.ok(error instanceof MapsError);
+		assert.equal(error.status, status);
+		assert.doesNotMatch(error.message, /SECRET|synthetic-token/);
+		if (message) assert.match(error.message, message);
+		return true;
+	});
+	await rejects(async () => new Response('SECRET', { status: 503 }), 502);
+	await rejects(async () => new Response('SECRET', { status: 429 }), 429, /Try again shortly/);
+	await rejects(async () => new Response('SECRET', { status: 429 }), 429, /100 different locations and needs 81 /, 100);
+	const table = (cell: unknown) => line(13).map(() => line(13).map(() => cell));
+	await rejects(async () => Response.json({ code: 'Ok', durations: table(null), distances: table(1) }), 422);
+	await rejects(async () => Response.json({ code: 'NoRoute' }), 422);
+	for (const cell of [-1, 'x']) await rejects(async () => Response.json({ code: 'Ok', durations: table(cell), distances: table(1) }), 502);
+	await rejects(async () => Response.json({ code: 'Ok', durations: table(1).slice(1), distances: table(1) }), 502);
+	await rejects(async (url: URL, init: RequestInit) => url.pathname.startsWith('/directions/') ? Response.json({ code: 'Ok', routes: [] }) : roads({ matrix: [], directions: [] })(url, init), 502);
+	const controller = new AbortController();
+	let calls = 0;
+	await assert.rejects(mapboxOptimize('owner-1', { vaultId: 'vault-1', stops: line(100) }, (async () => { calls++; controller.abort(); throw new Error('aborted'); }) as typeof fetch, reveal, controller.signal), (error: any) => error.status === 499);
+	assert.ok(calls <= 6);
+});
+
+test('ties keep the input order, and optimising the answer again returns the same answer', async () => {
+	// 51 stops, IDs in no useful order: every third address holds a cluster of units.
+	const street = Array.from({ length: 51 }, (_, index) => ({ id: `s${index * 37 % 51}`, coordinates: [index < 20 ? 20 : index < 30 ? 7 : index, index % 4 && index >= 30 ? 1 : 0], serviceMinutes: 5 }));
+	const cluster = street.slice(3, 9).map(stop => stop.id);
+	const solve = (stops: any[], more: object) => mapboxOptimize('owner-1', { costSource: 'straight', fixedStart: false, fixedEnd: false, ...more, stops }) as Promise<any>;
+	const again = (ids: string[]) => ids.map(id => street.find(stop => stop.id === id)!);
+	for (const roundtrip of [true, false]) for (const fixedStart of [true, false]) for (const rules of [[], [{ before: cluster[4], after: cluster[1] }]]) {
+		const options = { roundtrip, fixedStart, rules };
+		const first = await solve(street, options);
+		const ids: string[] = first.orderedStopIds;
+		for (const { before, after } of rules) assert.ok(ids.indexOf(before) < ids.indexOf(after));
+		const place = (id: string) => again([id])[0].coordinates.join();
+		const input = (id: string) => street.findIndex(stop => stop.id === id);
+		for (let k = 1; k < ids.length; k++) {
+			if (place(ids[k - 1]) !== place(ids[k]) || input(ids[k - 1]) < input(ids[k])) continue;
+			assert.ok(rules.some(rule => rule.before === ids[k - 1] && rule.after === ids[k]), `${ids[k - 1]} before ${ids[k]}`);
+		}
+		assert.deepEqual(first.schedule.map((visit: any) => visit.id), ids);
+		assert.deepEqual(first.legs.map((leg: any) => leg.from), roundtrip ? ids : ids.slice(0, -1));
+		const second = await solve(again(ids), options);
+		assert.deepEqual(second.orderedStopIds, ids);
+		assert.deepEqual(second.schedule, first.schedule);
+	}
 });

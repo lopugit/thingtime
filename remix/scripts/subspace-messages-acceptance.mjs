@@ -421,12 +421,13 @@ async function browserAcceptance() {
   };
   const pageBuilder = page.getByRole('button', { name: 'Builder on current page', exact: true });
   const togglePageBuilder = async active => {
-    await page.getByRole('button', { name: 'Open menu', exact: true }).click();
+    const drawerButton = page.getByRole('button', { name: /^(Open menu|Open the drawer)$/ }).first();
+    await drawerButton.click();
     if (!await pageBuilder.isVisible()) await enableGlobalBuilderMode(page);
     await pageBuilder.waitFor();
     assert.equal(await pageBuilder.getAttribute('aria-pressed'), String(!active));
     await pageBuilder.press('Enter');
-    await page.getByRole('button', { name: 'Open menu', exact: true }).waitFor();
+    await drawerButton.waitFor();
   };
   const assertLayoutControls = async active => {
     for (const key of ['subspace-view-controls', 'subspace-display-feed', 'subspace-display-sidebar']) {

@@ -27,6 +27,8 @@ export const RATE_LIMIT_DEFAULTS: RateLimitConfig = {
   'attachments.start': { limit: 60, windowMs: 60_000, enabled: true },
   'attachments.parts': { limit: 600, windowMs: 60_000, enabled: true },
   'attachments.complete': { limit: 60, windowMs: 60_000, enabled: true },
+  // files sent inside a JSON body or -get link: a large file is many small parts
+  'files.upload': { limit: 600, windowMs: 60_000, enabled: true },
   'files.sync-transfer-admit': { limit: 120, windowMs: 60_000, enabled: true },
   'attachments.delete': { limit: 120, windowMs: 60_000, enabled: true },
   // owner title/description edits (POST /api/v1/attachments/annotate) — small
@@ -145,6 +147,10 @@ export const RATE_LIMIT_DEFAULTS: RateLimitConfig = {
   // like the other public reads (anonymous callers key by IP)
   'users.relationships': { limit: 120, windowMs: 60_000, enabled: true },
   'users.connections': { limit: 120, windowMs: 60_000, enabled: true },
+  // user badges (/api/v1/users/badges): one batched public read per page of
+  // names, and rare admin assignments / recipient show-hide toggles
+  'users.badges': { limit: 240, windowMs: 60_000, enabled: true },
+  'users.badges.write': { limit: 60, windowMs: 60_000, enabled: true },
   // profile activity heatmap (/api/v1/users/activity) — one aggregation of
   // day-counts per profile view, bounded like the other public reads
   'users.activity': { limit: 120, windowMs: 60_000, enabled: true },

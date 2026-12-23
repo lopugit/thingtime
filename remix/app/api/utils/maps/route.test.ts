@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mapRoute } from './route';
-import { mapboxBrowserConfig, MapsError } from './mapbox';
+import { mapboxBrowserConfig, mapboxOptimize, MapsError } from './mapbox';
+import { SERVER_HOLD_MS, createWorkGuard } from '../../../utils/workGuard';
 import { mapOperation } from '../../../routes/api/v1/maps/_maps';
 import { sessionPurposeCanActAsAccount } from '../auth/credentialPurpose';
 
@@ -59,4 +60,69 @@ test('maps uses owner identity for Vault lookup, rejects another owner ID and re
 
 test('maps operation dispatch rejects unsupported operation without provider call', async () => {
 	assert.throws(() => mapOperation('owner-1', { operation: 'forbidden' }, new AbortController().signal), (error: any) => error instanceof MapsError && error.status === 400);
+});
+
+test('optimize refuses invalid constraints with a readable 400 before any provider work', async () => {
+	const stops = ['a', 'b', 'c', 'd'].map((id, index) => ({ id, coordinates: [index, 0] }));
+	const change = (more: object) => stops.map((stop, index) => index === 1 ? { ...stop, ...more } : stop);
+	const cases: [object, RegExp][] = [
+		[{ stops: stops.slice(1, 2) }, /at least 2 stops/],
+		[{ stops: change({ coordinates: [181, 0] }) }, /valid coordinates/],
+		[{ stops: change({ id: 'a' }) }, /unique/],
+		[{ stops: change({ priority: 0 }) }, /Priority for stop b/],
+		[{ stops: change({ priority: 1.5 }) }, /Priority for stop b/],
+		[{ stops: change({ serviceMinutes: -1 }) }, /Service minutes for stop b/],
+		[{ stops: change({ bufferMinutes: '5' }) }, /Buffer minutes for stop b/],
+		[{ stops: change({ window: '09:00' }) }, /window for stop b/],
+		[{ stops: change({ window: { start: '9am' } }) }, /window start for stop b/],
+		[{ stops: change({ window: { end: '09:60' } }) }, /window end for stop b/],
+		[{ stops: change({ window: { start: '10:00', end: '09:00' } }) }, /ends before it starts/],
+		[{ stops, departAt: '24:00' }, /before 24:00/],
+		[{ stops, priorityMode: 'hard' }, /prefer or strict/],
+		[{ stops, costSource: 'guess' }, /road or straight/],
+		[{ stops, fixedStart: 'yes' }, /true or false/],
+		[{ stops, rules: {} }, /Rules must be a list/],
+		[{ stops, rules: [{ before: 'a' }] }, /before and an after/],
+		[{ stops, rules: [{ before: 'a', after: 'zz' }] }, /zz, which is not on this route/],
+		[{ stops, rules: [{ before: 'b', after: 'c' }, { before: 'c', after: 'b' }] }, /loop: (b → c → b|c → b → c)\./],
+		[{ stops, rules: [{ before: 'b', after: 'a' }] }, /a is the fixed start/],
+		[{ stops, roundtrip: false, rules: [{ before: 'd', after: 'b' }] }, /d is the fixed end/],
+		[{ stops: change({ priority: 1 }), priorityMode: 'strict', rules: [{ before: 'c', after: 'b' }] }, /strict priorities visit b first/]
+	];
+	for (const [input, message] of cases) {
+		const response = await mapRoute(request({ operation: 'optimize', ...input }), mapOperation, dependencies);
+		const body = await response.json();
+		assert.equal(response.status, 400, JSON.stringify(input));
+		assert.match(body.error, message);
+	}
+});
+
+test('optimize accepts hundreds of stops in one private, uncached reply', async () => {
+	const stops = Array.from({ length: 1000 }, (_, index) => ({ id: `stop-${index}-${'x'.repeat(100)}`, coordinates: [144 + (index * 37 % 1000) / 1000, -37], serviceMinutes: 5 }));
+	const response = await mapRoute(request({ operation: 'optimize', costSource: 'straight', stops }), mapOperation, dependencies);
+	assert.equal(response.status, 200);
+	assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
+	const body = await response.json();
+	assert.equal(new Set(body.orderedStopIds).size, 1000);
+	assert.equal(body.schedule.length, 1000);
+	assert.equal(body.solver, 'thingtime-route-order');
+});
+
+test('optimize answers 503 when the work guard trips while pricing or first placing stops', async () => {
+	const apart = Array.from({ length: 60 }, (_, index) => ({ id: `s${index}`, coordinates: [index, 0] }));
+	const together = apart.map(stop => ({ ...stop, coordinates: [144, -37] }));
+	for (const stops of [apart, together]) {
+		let clock = 0;
+		const held = createWorkGuard({ holdMs: SERVER_HOLD_MS, now: () => clock += SERVER_HOLD_MS + 1 });
+		const full = createWorkGuard({ holdMs: SERVER_HOLD_MS, freeBytes: () => 0 });
+		for (const [guard, message] of [[held, /in time/], [full, /free memory/]] as const) {
+			const response = await mapRoute(request({ operation: 'optimize', costSource: 'straight', stops }), (ownerId, input, signal) => mapboxOptimize(ownerId, input, fetch, undefined, signal, guard), dependencies);
+			assert.equal(response.status, 503);
+			assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
+			const body = await response.json();
+			assert.deepEqual(Object.keys(body), ['ok', 'error']);
+			assert.equal(body.ok, false);
+			assert.match(body.error, message);
+		}
+	}
 });

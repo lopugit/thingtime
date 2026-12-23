@@ -8,7 +8,7 @@ import { WebpageRuntimeProvider } from '../app/components/Builder/webpageRuntime
 
 // Synthetic, account-independent page for the React-parity Builder primitives
 // (docs/builder-react-parity.md): child templates with props and slots,
-// ttExpr/ttLet, tt-effect (key, visible, interval, change, loop guard), $ui
+// ttExpr/ttLet, tt-effect (key, visible, interval, change, focus, blur, scroll, loop guards), $ui
 // dialog/blur/download, remembered page state and tt-style conditions and
 // keyframes. Driven by scripts/test-builder-parity-ui.mjs on a 360px phone.
 
@@ -105,14 +105,31 @@ const footer = {
 	]
 };
 
+// ── Focus, blur and scroll effects ──────────────────────────────────────────
+const on = (trigger: string, key: string, props: Record<string, unknown> = {}, children: unknown[] = []) => ({ tag: 'tt-effect', props: { on: trigger, run: { op: 'increment', key }, ...props }, children });
+const scroller = (id: string, children: unknown[] = []) => ({ tag: 'div', props: { id, style: { height: 100, overflow: 'auto' } }, children: [{ tag: 'div', props: { id: `${id}-start`, style: { height: 500 } }, children: ['Start'] }, { tag: 'div', props: { id: `${id}-end`, style: { height: 500 } }, children: ['End'] }, ...children] });
+const watchers = {
+	tag: 'section', props: { className: 'watchers' }, children: [
+		on('focus', 'entered', {}, [on('blur', 'left', {}, [{ tag: 'input', props: { id: 'first', 'aria-label': 'First' } }, { tag: 'input', props: { id: 'second', 'aria-label': 'Second' } }])]),
+		on('scroll', 'anywhere'),
+		on('scroll', 'half', { threshold: 0.5 }),
+		on('scroll', 'inner', { target: 'self', threshold: 0.8 }, [scroller('box')]),
+		// Scrolls its own box to the other end each time it scrolls.
+		{ tag: 'tt-effect', props: { on: 'mount', run: { op: 'set', key: 'to', value: 'runaway-end' } } },
+		{ tag: 'tt-effect', props: { on: 'scroll', target: 'self', run: [{ op: 'increment', key: 'runaway' }, { op: 'cycle', key: 'to', values: ['runaway-start', 'runaway-end'] }, { op: 'scroll', target: '{to}', behavior: 'auto', block: 'nearest' }] }, children: [scroller('runaway')] },
+		...['entered', 'left', 'anywhere', 'half', 'inner', 'runaway'].map((key) => ({ tag: 'p', props: { className: `count-${key}` }, children: [`{${key}}`] }))
+	]
+};
+
 const blocks = [
 	{ id: 'controls', type: 'component', component: 'controls' },
 	{ id: 'effects', type: 'component', component: 'effects' },
 	{ id: 'list', type: 'component', component: 'list', source: { action: 'list-vans' } },
-	{ id: 'footer', type: 'component', component: 'footer' }
+	{ id: 'footer', type: 'component', component: 'footer' },
+	{ id: 'watchers', type: 'component', component: 'watchers' }
 ] as any;
 const componentsByRef = Object.fromEntries(
-	Object.entries({ controls, effects, list, footer }).map(([id, render]) => [id, { id, crystal: { name: id, render } }])
+	Object.entries({ controls, effects, list, footer, watchers }).map(([id, render]) => [id, { id, crystal: { name: id, render } }])
 ) as any;
 const router = createMemoryRouter([{ id: 'root', path: '/p/:id', element: (
 	<ChakraProvider>

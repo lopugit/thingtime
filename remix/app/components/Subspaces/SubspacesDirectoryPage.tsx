@@ -197,10 +197,8 @@ export const SubspacesDirectoryPage = () => {
 
 				<Flex alignItems="center" columnGap={2} rowGap={2} flexWrap="wrap">
 					<Input
-						size="sm"
 						flex="1"
 						minWidth="180px"
-						borderRadius={RADIUS_MD}
 						placeholder="Search subspaces 🔍"
 						value={query}
 						onChange={(event) => {

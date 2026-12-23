@@ -38,7 +38,7 @@ import { VIEWPORT_PRESETS, boundViewportDimension, type BuilderViewportSize } fr
 import { matchingTextArg, type SeamlessMode } from './seamlessMode';
 import { openThingHistory } from '~/components/Timeline/TimelineHost';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
-import { editableText, elementTrail, isRepeated, nodeAt, nodeKind, nodeLabel, updateNodeAt, withNodeText, type ComponentElementSelection } from './componentElements';
+import { canEditComponent, editableText, elementTrail, isRepeated, nodeAt, nodeKind, nodeLabel, updateNodeAt, withNodeText, type ComponentElementSelection } from './componentElements';
 import { ComponentElementChrome, drawnCopies, pickTemplateElement, type SelectionLevel } from './ComponentElementChrome';
 
 const EDITOR_MODES = ['builder', 'edit', 'layout', 'view'] as const;
@@ -241,9 +241,8 @@ export default function SeamlessPageEditor({
 				setElement({ blockId: id, path: picked.path, index: Math.max(0, index) });
 				if (!again) return;
 				const component = latest.componentsByRef[block.component || ''];
-				const ownerId = component?.author?.id;
 				const text = editableText(nodeAt(component?.crystal?.render, picked.path));
-				if (component && text !== null && latest.editComponentRender && (!ownerId || ownerId === userRef.current?.id) && picked.node.textContent === text) {
+				if (component && text !== null && latest.editComponentRender && canEditComponent(component, userRef.current?.id) && picked.node.textContent === text) {
 					editTarget = picked.node;
 					commit = (value) => {
 						const active = current.current.draft;

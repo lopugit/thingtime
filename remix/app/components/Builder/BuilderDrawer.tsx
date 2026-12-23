@@ -2,7 +2,7 @@ import { LIVE_SOURCES } from '~/schemas/liveSources';
 import {
 	appendChild,
 	canRearrange,
-	cssToStyle,
+	applyAttributeEdits, applyCssToStyle, canEditComponent, classText,
 	duplicateNode,
 	childNodePaths,
 	isTemplateNode,
@@ -19,6 +19,7 @@ import {
 	parentElementPath,
 	removeNode,
 	styleToCss,
+	withEditedProps,
 	TEMPLATE_NODE_ATTRIBUTE,
 	updateNodeAt,
 	withNodeText,
@@ -483,8 +484,7 @@ const TemplateElementInspector = ({ draft, component, element, onElement }: {
 	const [converting, setConverting] = React.useState(false);
 	const render = component.crystal?.render;
 	const node = nodeAt(render, element.path);
-	const ownerId = component.author?.id;
-	const editable = !!draft.editComponentRender && (!ownerId || ownerId === user?.id);
+	const editable = !!draft.editComponentRender && canEditComponent(component, user?.id);
 	const select = (path: string | null) => onElement?.(path ? { ...element, path, index: 0 } : null);
 	const attempt = (edit: () => { render: unknown; path?: string | null }) => {
 		if (!editable) return;
@@ -499,11 +499,7 @@ const TemplateElementInspector = ({ draft, component, element, onElement }: {
 	};
 	const change = (update: (current: Record<string, any>) => Record<string, any>) => attempt(() => ({ render: updateNodeAt(render, element.path, update) }));
 	const setProps = (update: (props: Record<string, any>) => Record<string, any>) =>
-		change((current) => {
-			const props = Object.fromEntries(Object.entries(update({ ...current.props })).filter(([, value]) => value !== undefined && value !== ''));
-			const { props: _old, ...rest } = current;
-			return Object.keys(props).length ? { ...rest, props } : rest;
-		});
+		change((current) => withEditedProps(current, update));
 	if (!isTemplateNode(node))
 		return <Text fontSize="xs" color="var(--tt-muted, #9a9aa6)">This element is no longer in the component. Click another one.</Text>;
 	const kind = nodeKind(element.path);
@@ -580,8 +576,12 @@ const TemplateElementInspector = ({ draft, component, element, onElement }: {
 						</FieldRow>
 					) : null}
 					<FieldRow label="Class">
-						<Input {...inputStyles} aria-label="Element class" value={String(node.props?.className ?? node.props?.class ?? '')}
-							onChange={(event) => setProps((props) => ({ ...props, class: undefined, className: event.target.value }))} />
+						{classText(node.props) === null ? (
+							<Text fontSize="xs" color="var(--tt-text, #5a5a66)">Set by a binding, so it is not edited here.</Text>
+						) : (
+							<Input {...inputStyles} aria-label="Element class" value={classText(node.props) ?? ''}
+								onChange={(event) => setProps((props) => ({ ...props, class: undefined, className: event.target.value }))} />
+						)}
 					</FieldRow>
 					<HtmlAttributeEditor
 						key={`${element.path}-attributes`}
@@ -592,15 +592,11 @@ const TemplateElementInspector = ({ draft, component, element, onElement }: {
 						isAllowed={(name) => name !== 'style' && allowsAuthoredHtmlAttribute(authoredHtmlPropName(name), tag)}
 						value={attributes}
 						onChange={(next) =>
-							setProps((props) => {
-								for (const name of Object.keys(attributes)) if (!Object.prototype.hasOwnProperty.call(next, name)) delete props[authoredHtmlPropName(name)];
-								for (const [name, value] of Object.entries(next)) props[authoredHtmlPropName(name)] = value;
-								return props;
-							})
+							setProps((props) => applyAttributeEdits(props, attributes, next, authoredHtmlPropName))
 						}
 					/>
 					<CssPropertyEditor key={`${element.path}-css`} value={styleToCss(node.props?.style)} tagName={tag}
-						onChange={(css) => setProps((props) => ({ ...props, style: Object.keys(css).length ? cssToStyle(css) : undefined }))} />
+						onChange={(css) => setProps((props) => ({ ...props, style: applyCssToStyle(props.style, css) }))} />
 					</>}
 					{inside.length ? (
 						<FieldRow label="Inside">
@@ -683,8 +679,7 @@ const ComponentArgumentsSection = ({ draft, block, component, specs, patch }: {
 	patch: (fields: Partial<WebpageBlock>) => void;
 }) => {
 	const user = useCurrentUser();
-	const ownerId = component.author?.id;
-	const canDefine = !!draft.editComponentArgs && (!ownerId || ownerId === user?.id);
+	const canDefine = !!draft.editComponentArgs && canEditComponent(component, user?.id);
 	const saved = (component.crystal?.savedArgs || {}) as Record<string, unknown>;
 	const own = (name: string) => Object.prototype.hasOwnProperty.call(block.args || {}, name);
 	const valueOf = (spec: ComponentArgSpec) => (own(spec.name) ? block.args![spec.name] : saved[spec.name] ?? spec.default ?? '');
@@ -1246,10 +1241,10 @@ export const BuilderDrawer = (props: {
 
 	const handleSave = async () => {
 		setSaving(true);
-		const result = onSaveAll
-			? await onSaveAll()
-			: await draft.save({ name: pageName, ...(mode === 'page' ? { acl: audienceAcl } : {}) });
-		setSaving(false);
+		// A save that rejects must still clear the spinner and show its error.
+		const result = await (onSaveAll ? onSaveAll() : draft.save({ name: pageName, ...(mode === 'page' ? { acl: audienceAcl } : {}) }))
+			.catch((err: any) => ({ ok: false as const, error: err?.error || err?.message || 'Save failed' }))
+			.finally(() => setSaving(false));
 		if (result.ok) {
 			setMetaDirty(false);
 			lopu({ title: draft.branch ? 'Branch changes saved on this device' : mode === 'site' ? 'Your page is saved — this is your Thingtime now 🧱✨' : 'Page saved ✨', status: 'success' });

@@ -15,6 +15,7 @@ import {
   Text
 } from '@chakra-ui/react';
 
+import { AUDIENCE_SHARE_OPTIONS } from '~/api/utils/auth/permissions';
 import { useApi } from '~/hooks/useApi';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { DRAWER_MODAL_OVERLAY_Z, DRAWER_MODAL_Z } from '~/components/Nav/Drawer/useDrawer';
@@ -33,11 +34,7 @@ type Baseline = 'private' | 'hidden' | 'public';
 
 type Selected<T> = T & { cap: Cap };
 
-const CAP_OPTIONS: Array<{ id: Cap; label: string }> = [
-  { id: 'read', label: '👁️ Read' },
-  { id: 'comment', label: '💬 Comment' },
-  { id: 'write', label: '✏️ Edit' }
-];
+const CAP_OPTIONS: ReadonlyArray<{ id: Cap; label: string }> = AUDIENCE_SHARE_OPTIONS;
 
 const BASELINES: Array<{ id: Baseline; label: string; hint: string }> = [
   { id: 'private', label: '🔒 Only these people', hint: 'Nobody outside your picks can even see it' },

@@ -162,7 +162,8 @@ export const nodeLabel = (node: unknown): string => {
 	if (key === 'ttUse') return `Use ${String((node as Node).ttUse)}`;
 	if (key) return WRAPPER_LABELS[key] || key;
 	if (!isElementNode(node)) return 'element';
-	const name = String(node.props?.className ?? node.props?.class ?? '').trim().split(/\s+/)[0];
+	const className = node.props?.className ?? node.props?.class;
+	const name = typeof className === 'string' ? className.trim().split(/\s+/)[0] : '';
 	return name ? `${node.tag}.${name}` : node.tag;
 };
 
@@ -235,14 +236,71 @@ export function appendChild(render: unknown, path: string, child: Node): { rende
 }
 
 // Template styles are React style objects; the CSS editor speaks CSS names.
+const cssName = (key: string) => (key.startsWith('--') ? key : key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`));
 export const styleToCss = (style: unknown): Record<string, string> =>
 	style && typeof style === 'object' && !Array.isArray(style)
 		? Object.fromEntries(
 				Object.entries(style as Record<string, unknown>)
 					.filter(([, value]) => typeof value === 'string' || typeof value === 'number')
-					.map(([key, value]) => [key.startsWith('--') ? key : key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`), String(value)])
+					.map(([key, value]) => [cssName(key), String(value)])
 		  )
 		: {};
 
 export const cssToStyle = (css: Record<string, string>): Record<string, string> =>
 	Object.fromEntries(Object.entries(css).map(([key, value]) => [key.startsWith('--') ? key : key.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase()), value]));
+
+// The CSS editor shows only plain values. Write back just the keys it changed:
+// untouched values keep their type (a number stays a number) and bound or
+// nested values it never showed stay in place.
+export const applyCssToStyle = (style: unknown, css: Record<string, string>): Record<string, unknown> | undefined => {
+	const original = style && typeof style === 'object' && !Array.isArray(style) ? (style as Record<string, unknown>) : {};
+	const shown = styleToCss(original);
+	const next: Record<string, unknown> = {};
+	for (const [key, value] of Object.entries(original)) {
+		const name = cssName(key);
+		if (!(name in shown)) next[key] = value;
+		else if (name in css) next[key] = css[name] === shown[name] ? value : css[name];
+	}
+	for (const [name, value] of Object.entries(css)) if (!(name in shown)) Object.assign(next, cssToStyle({ [name]: value }));
+	return Object.keys(next).length ? next : undefined;
+};
+
+// Props after an inspector edit. Only `undefined` and an empty class are
+// dropped: `value=""` and `alt=""` mean something and must survive.
+export const withEditedProps = <T extends { props?: Record<string, any> }>(node: T, update: (props: Record<string, any>) => Record<string, any>): T => {
+	const props = Object.fromEntries(Object.entries(update({ ...node.props })).filter(([name, value]) => value !== undefined && !(name === 'className' && value === '')));
+	const { props: _old, ...rest } = node;
+	return (Object.keys(props).length ? { ...rest, props } : rest) as T;
+};
+
+// A Component is edited in place only by its author. Platform Components
+// have no author, so they take the per-page override path instead.
+export const canEditComponent = (component: { author?: { id?: string } | null } | null | undefined, userId: string | null | undefined) =>
+	!!userId && component?.author?.id === userId;
+
+// The class as text, or null when it is bound to an expression or a list:
+// the Class field then stays locked so typing cannot replace the binding.
+export const classText = (props: Record<string, any> | undefined): string | null => {
+	const value = props?.className ?? props?.class;
+	return value === undefined || value === null ? '' : typeof value === 'string' ? value : null;
+};
+
+// Writes only what changed in the attribute editor: `shown` is what the
+// editor displayed (every value as text), `next` what it now holds. An
+// untouched number stays a number, and an untouched binding stays a binding.
+export const applyAttributeEdits = (
+	props: Record<string, any>,
+	shown: Record<string, string>,
+	next: Record<string, string>,
+	propName: (attribute: string) => string
+) => {
+	const result = { ...props };
+	for (const name of Object.keys(shown)) if (!Object.prototype.hasOwnProperty.call(next, name)) delete result[propName(name)];
+	for (const [name, value] of Object.entries(next)) {
+		if (Object.prototype.hasOwnProperty.call(shown, name) && shown[name] === value) continue;
+		const key = propName(name);
+		if (result[key] != null && typeof result[key] === 'object') continue;
+		result[key] = value;
+	}
+	return result;
+};

@@ -88,3 +88,14 @@ test('React-parity Builder syntax is detected and negotiates the 1.23 runtime an
 		assert.equal(capabilitySatisfies('2.0.0', minimum), false);
 	}
 });
+
+test('focus, blur and scroll effects ask for the runtime that knows them', async () => {
+	const { EFFECT_POINTER_REQUIREMENTS, usesEffectPointerTriggers } = await import('./authoredControls');
+	assert.equal(usesEffectPointerTriggers({ render: { tag: 'tt-effect', props: { on: 'scroll', threshold: 0.5, run: { op: 'set', key: 'more' } } } }), true);
+	assert.equal(usesEffectPointerTriggers({ render: { tag: 'tt-effect', props: { on: 'focus', run: { op: 'set', key: 'used' } } } }), true);
+	assert.equal(usesEffectPointerTriggers({ render: { tag: 'tt-effect', props: { on: 'mount', run: { op: 'focus', target: 'q' } } } }), false);
+	assert.equal(usesEffectPointerTriggers({ render: { tag: 'button', props: { on: 'scroll' } } }), false);
+	assert.equal(EFFECT_POINTER_REQUIREMENTS['api.webpages-resolve'], '1.32.0');
+	assert.equal(capabilitySatisfies('1.32.0', EFFECT_POINTER_REQUIREMENTS['api.webpages-resolve']), true);
+	assert.equal(capabilitySatisfies('1.31.0', EFFECT_POINTER_REQUIREMENTS['api.webpages-resolve']), false);
+});

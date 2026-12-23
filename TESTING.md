@@ -22,6 +22,37 @@
 - [x] 2026-12-18: At 360 px the Arguments section and the Thing / List editors fit with
       no horizontal scroll.
 
+## Run grants: who can run an Action (2026-12-23)
+
+Automated: `test:acl:relational`, `test:actions`, `test:pat-scopes` and
+`test:run-grants:integration`. The last one uses only the real API on a
+disposable database. Start a replica set with `mongod --port 20337
+--replSet timeline-rs --bind_ip 127.0.0.1 --dbpath <new empty folder>`,
+initiate it, start this checkout with that `MONGODB_CONNECTION_STRING` and a
+random `JWT_SECRET`, then set `RUN_GRANTS_TEST_BASE` to the API's loopback
+address. Sign-up allows 10 accounts in 15 minutes and each run uses 3.
+
+Manual, with two synthetic accounts, one group and a synthetic board that has
+"Create task" and "Change priority":
+
+- [ ] The Action page and the share dialog of an Action you own show **Who can
+      run this**, collapsed. Another person's Action does not show it.
+- [ ] Nothing is ticked at first. Fields appear only after their operation is
+      ticked, and folders of a create rule untick each other.
+- [ ] Tick the group on "Create task" only. The member's click creates one
+      private Thing owned by you. "Change priority" is refused from the page
+      and by a direct request.
+- [ ] The visitor's message says it ran for its owner. No trace, ids or error
+      detail of yours is shown to them.
+- [ ] Your run history names who ran it, and Timeline names them as the actor.
+- [ ] Opening or refreshing the shared page creates no run record.
+- [ ] Edit a step: the next click says the owner needs to review it. Save the
+      ticks again and it works. Renaming the Action does not pause it.
+- [ ] Remove the member from the group: the next click fails.
+- [ ] A saved rule the ticks cannot show appears as its own tick and survives
+      saving unchanged.
+- [ ] Desktop and 390 px, light and dark, and keyboard only: every tick has a
+      visible focus ring, and long names wrap.
 ## Editing Components in place (2026-12-18)
 
 - [x] 2026-12-18: In Edit with **Components** selected, the first click on a
@@ -54,6 +85,39 @@
       select `tt-style`, the row part, `tt-effect` and **Repeat**; editing
       their **Settings** (effect steps, repeat count) redraws at once and
       saves to the Component with the template kept.
+- [ ] 2026-12-23: On an element of your own Component, `<option value="">Any</option>`
+      or `<img alt="">`: change its class. The empty `value` / `alt` is still
+      saved. Clearing the class removes only the class.
+- [ ] 2026-12-23: On an element whose style has a number and a bound value
+      (`{ padding: 8, color: { ttMap: … } }`): change one CSS property. The
+      number stays a number and the bound colour stays.
+- [ ] 2026-12-23: Edit a Component element, then rename the page or change
+      who can see it, and Save: the Component, the new name and the new
+      audience are all saved. A Component edit alone writes no new page
+      version.
+- [ ] 2026-12-23: Make a Component save fail (edit it in a second tab first,
+      or go offline): Save stops spinning and shows "Component not saved: …";
+      the edit stays in the draft.
+- [ ] 2026-12-23: With a Component edit pending and nothing else changed, a
+      second tab saves the same Component; after a background refresh the
+      first tab's Save is refused (409) instead of overwriting it.
+- [ ] 2026-12-23: On a platform (library) Component, such as one placed from
+      the Components catalog that you did not write, double-click text in
+      Elements mode: the text is changed for this page only, the inspector
+      offers no template edit, and Save writes the page.
+- [ ] 2026-12-23: Start editing your own Component, let Lopu or a second tab
+      save a newer version of it, then keep typing and Save: the save is
+      refused with a conflict; the newer version is not overwritten.
+- [ ] 2026-12-23: An element whose class is bound to an expression shows "Set
+      by a binding" instead of a Class field; the binding is unchanged after
+      other edits.
+- [ ] 2026-12-23: On an element with `width={80}` and a bound `href`, change
+      `title` in the attribute editor: in the saved Component `width` is
+      still the number 80 and `href` is still the binding.
+- [ ] 2026-12-23: With an unsaved Component edit, reload the tab: the
+      browser asks before leaving. After Save or Discard it does not.
+- [ ] 2026-12-23: With an unsaved Component edit, **Reset to default**: the
+      Component edit is gone and Save is not offered for it.
 
 ## Local workflow steps bundle: Lopu replies on a dev stack (2026-12-19)
 
@@ -236,6 +300,12 @@ Browser tests find Playwright in `MCP/node_modules` or at
       that rewrites its own deps stops after 50 runs with a console warning.
       Effects never run in the Builder editor, and automatic triggers never
       copy, download, toast or navigate.
+- [ ] `tt-effect` `focus` and `blur` fire when focus enters or leaves the
+      children, not when it moves between them. `scroll` keeps running through
+      several seconds of ordinary scrolling, also a phone fling; the first
+      scroll may jump past `threshold`; `target: "self"` hears a scrolling
+      child. Only an effect whose own step scrolls stops itself, after 50 runs.
+      Covered by `npm --prefix remix run test:builder-parity:browser`.
 - [ ] `$ui dialog` opens and closes a `tt-dialog` with an `id` and
       `trigger: false`; a dialog with `closeDisabled` stays open on close
       while saving. `$ui media` toggles a video; `$ui download` saves CSV text
@@ -308,6 +378,9 @@ Run `npm --prefix remix run test:subscriptions`, `test:components`,
       all) and import the archive into another account: every Thing and file
       arrives. Set Things per export or import to 10 on a test tier: the export and
       the import are refused with that number, and nothing is written.
+- [ ] Stop the database during an export and during an import: the client sees
+      only "Export failed" or "Import failed", and the full error is in the admin
+      error logs. A refused file still gets its own message.
 - [ ] Save a post draft over 512 KB with more than 4,096 attachments and a
       long name, reload and reopen it: nothing is missing. A draft over 16 MB
       says MongoDB's per-document size and keeps the local edits.
@@ -1108,6 +1181,10 @@ fixture boundary, coverage, stream recovery and Builder acceptance.
       decode outputs: compare dimensions, alpha, orientation, frames, delays and
       loops, including optimized delta rectangles. Duplicate two compressor instances; each native file label must target its own input. JPEG transparency requires an explicit background. APNG, layered or
       multi-page images, unsupported SVG and invalid files fail clearly.
+- [ ] Select a non-image file whose first 4096 bytes are `<!--` followed by many
+      repetitions of `--><!--`. The SVG header test must refuse it immediately
+      and the tab must stay responsive, never backtrack exponentially.
+      Regression coverage: `test:web-platform`.
 - [ ] Cancel while image codecs load and while encoding; stale jobs cannot
       publish a preview/download. Asset loading fetches public same-origin WASM
       only; selected bytes never enter a request. The worker still denies network.
@@ -2403,6 +2480,9 @@ persisted; every check is client-side.
   preserved; persistent failure shows a reachable manual retry, not a blank
   root or reload loop. Storage-denied sessions offer manual retry only.
   Existing rendered content and unrelated resource errors remain untouched.
+  Hold `/api/root-data` for over 25 seconds: Try again covers the blank page
+  with a readable message (never `[object Event]`) and leaves when the page
+  paints. A page of only images, canvas or filled inputs is never covered.
   Run `test:preview-build`; opt into its real Chrome tests with
   `TT_SHARED_PLAYWRIGHT_PATH` and `TT_SHARED_CHROME_PATH`.
   Record the actual browser version, not just the application bundle name.
@@ -3522,6 +3602,13 @@ email whose link points at the attacker.
 
 ## iOS web destination drawer
 
+- [ ] Open a destination that cannot load: the shell shows Try again, which
+      retries that address, and Open Thingtime.com, which switches the drawer to
+      Thingtime.com and clears the old widgets and detaches its queued uploads.
+      With a page and an unsaved draft open, go offline and tap a link: the page
+      and draft stay. End the web process on `/post/<id>`: that post reloads, and
+      ending it again within a minute shows Try again instead of a reload loop.
+      Run `WebViewLoadFailureTests`.
 - [ ] At a phone-width native WebView destination, open the web app navigation
       drawer from the top-left menu icon. The same fixed icon used by mobile web
       stays inside the drawer header while the page and top nav move aside; no
@@ -7701,6 +7788,18 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       integrations and crypto `-get` twins 403 `get_layer_refused`. Replies
       are `private, no-store`, `no-referrer` and `noindex`. Run
       `test:agent-requests` (unit) plus the real-API flow below.
+- [ ] File upload by link (`api.files-upload` 1.0.0): using only GET requests
+      and an allowGet token with Create, open `files/upload-get` links for a
+      text file, a binary file whose base64 contains `+` and `/`, and a file
+      larger than 8 MiB in shuffled parts. Each reply lists the missing parts
+      and the last one returns `done: true`. Download each file as the owner
+      and compare SHA-256. Opening any link again returns the same file and
+      never a second one; changed content under the same `requestId` 409s, a
+      wrong `sha256` 422s and saves nothing. The file shows in My Things as
+      private. A fenced token can upload, but sees no other file.
+      Public-only tokens, tokens without Create, app grants and accounts
+      without private uploads are refused. No `file-upload-staging` rows remain
+      afterwards. Run `test:agent-requests`.
 - [ ] Token read fence (`sandboxReads`, `api.tokens` 1.2.0): a fenced
       token reads, lists and searches only things it created or was granted
       (`tt:token/<jti>` rows); the owner's other private and public things
@@ -7807,6 +7906,62 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       actor resolution so it never consumes a PAT use. One command re-checks
       all of this: `node scripts/verify-pat-tokens.mjs <nitro base url>`
       (companion to `scripts/verify-app-namespaces.mjs`).
+
+## User badges (`/api/v1/users/badges`, `api/utils/badges/userBadges.ts`)
+
+A badge is any Thing the viewer can read that declares a render Component, or a
+Component itself. Assignments are protected `user-badge` Things. Automated
+coverage: `npm --prefix remix run test:user-badges`. Live API check on a local
+or test server (never production):
+`TT_VERIFY_ADMIN_USER=<user> TT_VERIFY_ADMIN_PASS=<pass> node remix/scripts/verify-user-badges.mjs <nitro base url>`.
+
+- [ ] As an admin, assign a public badge Thing to a user. It appears for a
+      logged-out visitor, and assigning it again returns the same assignment
+      (`created: false`) instead of a second badge.
+- [ ] Assign a badge whose Thing, or whose referenced Component, is private or
+      unlisted (`tt:hidden`). The response carries a plain-language warning, and
+      other viewers never receive the badge, its id or its data. An assignment
+      must not act as a link that opens an unlisted Thing.
+- [ ] A badge with an embedded render definition and a Component Thing used
+      directly both draw. A Component draws with its own argument defaults, not
+      with its own `name` or `args` as data. A Thing with no render Component, a
+      `null` one or a missing reference is refused with 400.
+- [ ] The recipient hides a badge: it disappears for everyone, including the
+      recipient's normal view, and stays listed for the recipient (and admins)
+      with `includeHidden=1`. Other callers sending `includeHidden=1` learn
+      nothing. Showing it again restores its original position.
+- [ ] Another user, and an admin who is not the recipient, get 403 for
+      `visibility`. A non-admin gets 403 for `assign` and `unassign`; a
+      signed-out caller gets 401.
+- [ ] Make a public badge Thing or its Component private, then reload as
+      another user: the badge disappears without removing the assignment.
+- [ ] `/api/v1/things` refuses to create a `user-badge`, and reading an
+      assignment's id through `/api/v1/things?id=` is 404 even for its owner.
+- [ ] A page with many authors sends batched requests; every valid requested id
+      is a key in `users` (empty when there are none) and malformed ids are
+      ignored.
+
+Badge slot and controls (`components/Badges/`):
+
+- [ ] A badge shows after the name in the feed header, a shared original, a
+      comment at every depth and the profile header (Classic and Builder
+      interface), at 360 px and desktop, in light and dark themes. Nothing
+      shifts while badges load, and a user with no badge shows no gap.
+- [ ] A 48-character name at 360 px: the name truncates first, the badge stays
+      whole and the row never scrolls sideways.
+- [ ] Settings → Appearance → **Show user badges** off removes every badge in
+      this browser and sends no badge requests; on restores them.
+- [ ] Settings → **Your badges** lists your own badges, hidden ones included.
+      Hide and Show update at once, and a failed save rolls back with a Lopu
+      toast.
+- [ ] As an admin on a profile, **Badges** opens the modal: paste a Thing ID or
+      Thing link, Assign, read the warning for a non-public badge, Remove. The
+      name updates without a reload.
+- [ ] A badge whose saved Component throws or is invalid draws nothing and the
+      post card still renders. An animated badge stops moving with reduced
+      motion turned on.
+- [ ] An origin without `api.user-badges` draws no badges and sends no badge
+      requests after the first capability check.
 
 ## Admin dashboard, subscription tiers & ownership links (`/admin`, `api/utils/subscriptions/`, `api/utils/accounts/accountLinks.ts`)
 
@@ -10055,6 +10210,13 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       `pnpm --dir remix run test:theme` and
       `pnpm --dir remix run test:quiet-surfaces:browser` (synthetic page, real
       stories; it does not cover the /docs shell or any product surface).
+- [ ] One control of each kind (22 December 2026): in Chrome, open a dropdown
+      such as "Post as" on a post. The list is a rounded card with a check on
+      the chosen option, and arrow keys, Enter and Escape work. Safari and
+      Firefox show the system list. On Settings pages fields are 36px tall and
+      buttons 32px; raw tick boxes are 16px. The search fields on /things,
+      /builder, /search, /components, /algorithms, /builder/demos, /messages
+      and the feed filters are all a grey wash with no border, 36px tall.
 - [ ] Quiet surfaces sizes and contrast (14 December 2026): on Settings, Password manager, Things, Feed, Subspaces and Connections every text button is 32px tall and every field 36px; no card, chip or selected item has a border; a search placeholder and the unselected options of a sort switch on a grey wash are `--tt-text`, not muted grey; an unticked tick box has a visible edge in the default and Midnight themes.
 - [ ] Quiet surfaces in every theme (14 December 2026): switch Settings → Appearance through Thingtime, Fable, Prism, Midnight and Contrast and open Feed, Things, Schemas, Messages (open a chat), Builder (open a page in the editor), a Things context menu and the post composer. Muted grey text (hints, counts, timestamps, section labels) stays readable on the page and on a grey wash; menus and popovers have no border; search fields are 36px with a `--tt-text` placeholder; the long text editor is a borderless wash field.
 - [ ] Contrast theme (18 December 2026): pick Contrast in Settings → Appearance, then the Commander theme command and the Builder settings page. Contrast is offered in all three, the accent buttons have white text on a deeper pink, and Thingtime is still the default for a new account. Open a paired device's quick view and full page on Things in each theme: the drawer has no bordered cards and its labels are readable.
@@ -10578,6 +10740,22 @@ a label. Browse cards and `/things` tiles are LINKS, never armed controls.
       selections and switch accounts while saving. Requests wait for saves;
       a refusal cancels that send and stale responses cannot overwrite newer
       choices or another account. Regression coverage: `test:lopu-ui`.
+- [ ] Keep create, rename and delete requests pending while switching accounts,
+      including switching away and back. Late successes and failures must not
+      restore the previous account's chats, provider choice, messages, notices
+      or cache. The new account can load chats immediately; an old completion
+      cannot release its pending credential-save fence. Try a queued send whose
+      explicit credential has disappeared or become unavailable: it must stop
+      with an error before sending, even when the prior choice used credits.
+- [ ] While a rename or delete is pending, save a personal credential in another
+      chat, select it and load a new message. Refuse the earlier mutation; only
+      its own title or removed entry returns. The confirmed credential, later
+      selection, message and cached list survive. A successful rename response
+      containing older chat metadata must not restore a credit-backed choice.
+- [ ] Delete a selected chat with a different credential from the account's
+      new-chat default, then send a new message: the default handles it. Refuse
+      deletion and verify the prior chat/choice return only if no later draft
+      settings or selection have changed.
 - [ ] At desktop and 390px, scroll defaults and open chat settings top to bottom;
       select credentials/models, reopen and reload. Edit nested label/control
       blocks with Builder, save, reload and confirm credential actions still
@@ -15612,6 +15790,12 @@ separate from deterministic discovery/lease tests.
       on the first open, with no spinner.
 - [x] 2026-12-17: At 360 px the classic navbar shows one brand mark (the logo,
       right-most), no 🦄 beside it; the menu's Thingtime section has Home.
+- [ ] 22 December 2026: Halo is the default navbar. A fresh browser profile
+      shows Halo; the page menu's **Navigation** section lists only Halo,
+      Command and Orbit, with no native switch; a profile that had saved native
+      mode now shows Halo, and one that had chosen Command or Orbit keeps it; the Mac
+      desktop app still shows the classic titlebar navbar. This replaces every
+      **Switch to native Thingtime** and Classic step in the older checks below.
 - [x] 2026-12-17: Interface switch and navigation picker. Local isolated
       stack, signed out and signed in, 1280 and 360 px. A first visit draws
       Classic. The menu's Thingtime section ends with **Switch to Builder
@@ -16590,6 +16774,18 @@ separate from deterministic discovery/lease tests.
       join line; off again restores the example. The same for the Thing page
       (the last Thing opened). An expanded profile page shows the example
       data too, not raw `{shell.profile.name}` bindings.
+- [x] 2026-12-22: Profile page, one block per section. Settings → Appearance
+      → **Customise profile page in Builder** shows five separate blocks on
+      the canvas (page states, header, activity graph, composer, posts), each
+      with example content or a dashed label. Hover the activity block → **+**
+      → **Heading** adds a block between the activity graph and the composer;
+      **Save**, open `/profile` in Builder Thingtime: the heading spans the
+      full page width between those two sections and the sections stay in the
+      712px column. Native against Builder at 1024 and 375 px, own profile
+      (banner, avatar, bio, posts) and a visitor's view: same positions,
+      sizes and colours. Signed out, loading and `/profile/nobody-here` draw
+      once. Midnight theme: the avatar ring and the Posts tab hairline follow
+      the page colour. No sideways scroll at 375 px.
 
 ## ChatGPT plan connections (local/self-hosted)
 
@@ -17547,9 +17743,27 @@ separate from deterministic discovery/lease tests.
 - Type an address, choose one explicit suggestion, then save using permanent
   geocoding with the exact selected ID. A changed match must refuse saving;
   temporary search results must not survive reload in Things or localStorage.
+- Suggest with `country: 'au'`: every result is in Australia.
+- Suggest a common street name with `proximity: {lat,lng}`: nearby results rank
+  first. Without either input, results are as before.
+- Send `country: 'aus'` or `proximity: {lat: 91, lng: 0}`: each returns 400
+  naming the field, with no provider request.
 - Optimize two or more known points; compare displayed order, line, distance
   and duration with the provider response. Non-roundtrip keeps endpoints fixed.
-  Mapbox v1 exceeds its provider limit at 13 stops and must explain that limit.
+  Two to 12 plain stops report `solver: 'mapbox-optimization-v1'`; a 13th stop
+  or any constraint reports `thingtime-route-order` with a schedule.
+- [ ] Order a constrained route (`test:maps` covers the solver): add a priority,
+  service and buffer minutes, an arrival window and a before/after rule. Check
+  the rule holds, early arrivals wait, an impossible window appears in
+  `violations`, and a rule loop returns 400 naming its stops. Repeat with
+  `costSource:'straight'` and confirm no Mapbox request is made. With more
+  than 25 different addresses, check the drawn line has no gaps.
+- [ ] A stop list too large to price or place within the server hold time
+  answers 503 `{ok:false,error}`, including when every stop shares one address
+  (`test:maps`). There is no maximum number of stops.
+- [ ] Optimize more than 12 stops with several at one address, then optimize the
+  returned order again: the second reply has the same order, and the stops at
+  one address keep their input order.
 - Open the saved page at desktop/mobile widths, scroll fully, open all controls,
   and individually edit nested labels, inputs, buttons, row fields and map props.
   After expanding source-backed Components into editable blocks and saving,
@@ -19580,3 +19794,17 @@ the direct Thing and both post embeds anonymously. Make one post private and
 confirm public access remains. Make both private and confirm anonymous access
 ends. Publish one again, then detach or delete it and verify access ends again.
 Repeat with another author's private Thing and confirm it never becomes public.
+- Include active `staging` and its branch-bound domain. Check that the selected
+  capability manifest reports each actual deployment origin. Production must
+  retain every cron schedule in `vercel.json` and Sydney function placement;
+  Preview/custom targets must have no production schedules. Root config alone
+  is insufficient for prebuilt metadata: inspect Vercel's accepted fields.
+
+### Local media maximum output size regression (2026-10-23)
+
+- Bind optional `output.maxOutputSize` and `output.maxOutputUnit` to separate editable fields. Blank keeps prior behavior; KB/MB use decimal units. Save/reload preserves both fields.
+- Run `test:web-platform`, `test:api-capabilities`, and `test:vercel-config`. Image codec checks compare actual Blob bytes to the target, exercise lossless PNG dimension reduction, alpha, animation frames/timing, malformed limits and impossible targets.
+- In isolated Chrome, encode MP4 and WebM with retained audio under a target. Independently probe the downloaded bytes, full duration and audio; compare actual bytes with the requested maximum. Retry a one-byte target and confirm no preview/download exists. Cancel, replace the source, change settings and clear; stale work must never publish.
+- Saved-page acceptance includes desktop/mobile Builder field editing, full-page scroll and the real deployed image/video action path. Unit/build success alone is not production acceptance.
+
+- Observed 2026-10-23 isolated Chrome acceptance (OS-enforced loopback sandbox): WebP 51,050 ≤ 60 KB, PNG 20,962 ≤ 30 KB (both alpha retained), animated WebP 4,934 ≤ 6 KB (4 frames, 250 ms, loop 0), MP4 154,136 and WebM 165,697 ≤ 200 KB / 0.2 MB. Independent probes retained AAC/Opus audio and full 4.07/4.02 s duration. One-byte/negative limits exposed no download; blank, cancel, legacy controls and desktop/mobile checks passed. These are synthetic fixture results, not saved production-page acceptance.

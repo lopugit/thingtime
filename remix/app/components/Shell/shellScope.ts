@@ -125,9 +125,9 @@ export const EXAMPLE_SHELL_THING: ShellThingScope = Object.freeze({
 }) as ShellThingScope;
 
 // The profile page (/profile, /profile/:username; Shell/ShellPageHost.tsx).
-// Only its page host fills it. The banner, picture, bio, relationship counts,
+// Only its page host fills it. The banner, picture, badges, bio, relationship counts,
 // activity, search filters, composer and posts are slots.
-export const PROFILE_PAGE_PARTS = ['banner', 'avatar', 'bio', 'relationships', 'heatmap', 'filters', 'composer', 'posts'] as const;
+export const PROFILE_PAGE_PARTS = ['banner', 'avatar', 'badges', 'bio', 'relationships', 'heatmap', 'filters', 'composer', 'posts'] as const;
 export type ProfilePagePart = (typeof PROFILE_PAGE_PARTS)[number];
 
 export type ShellProfileScope = {
@@ -191,7 +191,9 @@ export const EXAMPLE_SHELL_PROFILE: ShellProfileScope = Object.freeze({
 	worn: { visible: true, label: 'Wearing "Midnight" 🌈', title: 'Your active theme — open the Theme Studio' },
 	self: true,
 	resend: true,
-	filters: { visible: true, open: false, active: false, label: 'Advanced 🔬' }
+	filters: { visible: true, open: false, active: false, label: 'Advanced 🔬' },
+	// Each native part draws its example on the canvas (no bio: the placeholder line shows; the filters start closed).
+	has: { ...DEFAULT_SHELL_PROFILE.has, banner: true, avatar: true, relationships: true, heatmap: true, composer: true, posts: true }
 }) as ShellProfileScope;
 
 // The Things library (/things; Shell/ShellPageHost.tsx). Only its page host
@@ -1047,7 +1049,7 @@ export const DEFAULT_SHELL_SCOPE: ShellScope = Object.freeze({
 	pageMenu: { open: false },
 	account: { signedIn: false, name: 'Login', initial: 'L', href: '/login' },
 	edit: { toggleable: false, active: false, editorAvailable: false, editorActive: false },
-	preferences: { navVariant: DEFAULT_NAV_VARIANT, interfaceMode: 'native', themePreset: 'Thingtime', drawerDirection: 'left' }
+	preferences: { navVariant: DEFAULT_NAV_VARIANT, interfaceMode: 'builder', themePreset: 'Thingtime', drawerDirection: 'left' }
 }) as ShellScope;
 
 /** The classic bell's badge text: '' at 0, the count, "9+" past nine. */

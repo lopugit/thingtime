@@ -395,7 +395,6 @@ const CategoryPages = ({ category, published, busy, setState }: { category: stri
 		<Box p={3} data-testid="admin-marketing-pages">
 			<Flex gap={2} align="center" marginBottom={2} flexWrap="wrap">
 				<Input
-					size="sm"
 					maxWidth="320px"
 					value={filter}
 					onChange={(event) => {
@@ -404,7 +403,6 @@ const CategoryPages = ({ category, published, busy, setState }: { category: stri
 					}}
 					placeholder={`Filter ${pages.length.toLocaleString()} pages…`}
 					aria-label="Filter pages"
-					background="var(--tt-card, #ffffff)"
 				/>
 				<Text fontSize="xs" fontFamily={MONO} color="var(--tt-muted, #777783)">
 					{filtered.length - unpublishedMatches.length} of {filtered.length} shown pages published

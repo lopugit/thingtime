@@ -26,6 +26,7 @@ import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { RenderThing } from '~/components/Kinds';
+import { RunAccess } from '~/components/Actions/RunAccess';
 import { ThingAudienceControl } from '~/components/Sharing/ThingAudienceControl';
 import { ThingView } from '~/components/Thingtime/ThingView';
 import { ThingComments } from './ThingComments';
@@ -267,6 +268,7 @@ export const ShareDialog = ({
 }) => {
   const api = useApi();
   const lopu = useLopu();
+  const user = useCurrentUser();
 
   const single = things.length === 1 ? things[0] : null;
   const folderCount = things.filter(isFolder).length;
@@ -331,6 +333,7 @@ export const ShareDialog = ({
         <ModalBody>
           <Flex direction="column" gap={4}>
             <ThingAudienceControl acl={acl} onChange={setAcl} testId="things-share-audience" />
+            {single && single.thingtime.includes('action') && !!user?.id && single.author?.id === user.id && <RunAccess actionId={single.id} first />}
             {folderCount > 0 && (
               <Box>
                 <Checkbox

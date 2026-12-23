@@ -61,7 +61,7 @@ Legend: ✅ available · 🟡 partial · ❌ missing · 🆕 shipped with PR #16
 | `onClick` | `ttAction` (Action or `$ui`) | ✅ |
 | `onChange` / `onInput` with debounce | `$ui` fields; `tt-change` with `inputPath`, `debounceMs`, `queryKey` | ✅ |
 | `onKeyDown` with key matching | ✨ `tt-effect` `on: "key"` with chords (`mod+k`, `shift+?`, `Escape`), page-wide or `target: "self"`, field-aware | ✨ |
-| `onFocus` / `onBlur` / `onScroll` | ✨ `$ui blur`; focus/blur/scroll *triggers* are not offered yet | 🟡 → P2 |
+| `onFocus` / `onBlur` / `onScroll` | ✨ `tt-effect` `on: "focus" | "blur" | "scroll"` (`api.webpages-resolve` 1.32.0). Scroll `threshold` is a fraction of the range; `0` runs as it scrolls, at most once a frame; `target: "self"` watches the scrolling elements inside it. Automatic, so gesture-only steps are skipped | ✨ |
 | Drag and drop | `tt-drag` / `tt-drop` with grouped inputs | ✅ |
 | `IntersectionObserver` triggers | ✨ `tt-effect` `on: "visible" \| "hidden"` (`rootMargin`, `threshold`, `once`) | ✨ |
 | Forms, identity, retries | `tt-form` (identity, revision, resetKey, completion), native constraints, server validation | ✅ |
@@ -168,7 +168,8 @@ Also shipped: P1 persisted page state, template expressions,
 effects and `tt-in-view` (as `tt-effect` `visible`/`hidden`); the slots half of
 `tt-component`; P2 key maps and blur, media control and download (as text),
 `tt-style` media/container/keyframes/colour scheme, and suite-level shared
-state. What remains (tracked as a Priority 1 item in
+state. Focus, blur and scroll triggers shipped 22 December 2026
+(`api.webpages-resolve` 1.32.0). What remains (tracked as a Priority 1 item in
 [`TODO/TODO.md`](../TODO/TODO.md)):
 
 ### P1
@@ -186,21 +187,19 @@ state. What remains (tracked as a Priority 1 item in
 
 2. Optimistic `$ui` patch on an Action (`optimistic: { … }`) applied at once
    and reverted on failure.
-3. Focus, blur and scroll *triggers* for `tt-effect` (`on: "focus" | "blur" | "scroll"`
-   with thresholds), built on the same `$ui`-only, gesture-aware rules.
-4. Field rules: `tt-form` `rules: [{ name, op, value | valueArg, message }]`
+3. Field rules: `tt-form` `rules: [{ name, op, value | valueArg, message }]`
    with inline messages and `aria-invalid`.
-5. `$ui measure` into a local key, and `$ui download` of a same-origin
+4. `$ui measure` into a local key, and `$ui download` of a same-origin
    authorized attachment (the current `download` saves text only).
-6. Visitor-writable Things: an Action capability for anonymous or
+5. Visitor-writable Things: an Action capability for anonymous or
    any-signed-in writers into a dedicated schema, with rate limits, quota,
    moderation and owner review. Needs a security review before building.
 
 ### P3
 
-7. Nested layout routes for `/p/` suites (`layout` page with an outlet
+6. Nested layout routes for `/p/` suites (`layout` page with an outlet
    block) and typed dynamic segments.
-8. Drawer, tooltip and lightbox presets as saved Components (not native
+7. Drawer, tooltip and lightbox presets as saved Components (not native
    code) composed from `tt-dialog`, `tt-carousel`, `tt-style` and `ttTemplates`.
 
 Each item needs: the canonical contract and validator, capability version,
@@ -212,7 +211,7 @@ with CPU throttling, and Builder editing as individual blocks.
 
 - `tt-effect` runs `$ui` steps only. An effect never runs an Action, so no
   write or read happens as the visitor without their gesture. Automatic
-  triggers (mount, change, interval, visible, hidden) also skip gesture-only
+  triggers (mount, change, interval, visible, hidden, focus, blur, scroll) also skip gesture-only
   steps: copy, download, toast, search, back and query navigation. A key
   press is the visitor's gesture, so key effects may run every `$ui` step.
 - `ttExpr` refuses every server-only function pack. `random`, `randomInt`,

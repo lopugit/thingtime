@@ -22,15 +22,17 @@ export async function enableGlobalBuilderMode(page) {
 /** Enter Builder through the same control available to the user. */
 export async function enableCurrentPageBuilder(page) {
   const toggle = page.getByRole('button', { name: 'Builder on current page', exact: true });
-  const openMenu = page.getByRole('button', { name: 'Open menu', exact: true });
+  // The Builder navbars name their drawer button the same whether open or closed.
+  const openMenu = page.getByRole('button', { name: /^(Open menu|Open the drawer)$/ });
   if (!await toggle.isVisible()) await enableGlobalBuilderMode(page);
   await toggle.or(openMenu).first().waitFor({ timeout: 60000 });
   const openedMenu = !await toggle.isVisible();
-  if (openedMenu) await openMenu.click();
+  if (openedMenu) await openMenu.first().click();
   await toggle.waitFor();
   if (await toggle.getAttribute('aria-pressed') !== 'true') {
     await toggle.press('Enter');
   } else if (openedMenu) {
-    await page.getByRole('button', { name: 'Close menu', exact: true }).click();
+    // By keyboard: the open drawer can cover or move the navbar on a phone.
+    await page.getByRole('button', { name: /^(Close menu|Open the drawer)$/ }).first().press('Enter');
   }
 }

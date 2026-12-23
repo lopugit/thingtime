@@ -3,7 +3,7 @@ import test from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { chordMatches, effectInput, effectSpec, effectSteps, MIN_INTERVAL_MS, parseChord, typingTarget } from './effectTriggers';
+import { chordMatches, effectBurstStopped, effectInput, effectSpec, effectSteps, focusStayedInside, MIN_INTERVAL_MS, parseChord, scrollCrossed, scrollRatio, stepsScroll, typingTarget } from './effectTriggers';
 import { isGestureOnly, isLocalEffect } from './localUiEffects';
 import { resolveTemplate } from '../ComponentsLibrary/componentTemplate';
 import { HtmlThingRenderer } from '../Kinds/HtmlThingRenderer';
@@ -39,6 +39,9 @@ test('tt-effect runs only $ui steps; automatic triggers skip gesture-only steps'
 		'no Action, nested batch, clipboard, download, toast or navigation runs by itself'
 	);
 	assert.equal(effectSteps(steps, 'key').length, 9, 'a key press is the visitor’s own gesture');
+	for (const on of ['focus', 'blur', 'scroll'] as const) {
+		assert.deepEqual(effectSteps(steps, on).map((step) => step.op), ['set', 'query', 'scroll'], `${on} is automatic`);
+	}
 	assert.equal(effectSpec({ on: 'mount', run: { op: 'copy', value: 'x' } }), null, 'nothing left to run');
 	assert.equal(effectSpec({ on: 'key', run: { op: 'focus', target: 'q' } }), null, 'a key effect needs keys');
 	assert.ok(isGestureOnly({ op: 'query', params: {} }));
@@ -61,7 +64,29 @@ test('tt-effect options are normalised and bounded', () => {
 	assert.equal(visible.threshold, 1);
 	assert.equal(effectSpec({ on: 'visible', rootMargin: 'calc(1px)', run: { op: 'set', key: 'x' } })!.rootMargin, undefined);
 	assert.equal(effectSpec({ on: 'key', keys: 'Escape', target: 'self', run: { op: 'blur' } })!.scope, 'self');
+	const scrolled = effectSpec({ on: 'scroll', threshold: 2, target: 'self', once: true, run: { op: 'set', key: 'end', value: true } })!;
+	assert.equal(scrolled.on, 'scroll');
+	assert.equal(scrolled.threshold, 1);
+	assert.equal(scrolled.scope, 'self');
+	assert.equal(scrolled.once, true);
+	assert.equal(scrollRatio(50, 200), 0.25);
+	assert.equal(scrollRatio(10, 0), 0);
+	assert.deepEqual(scrollCrossed(false, 0.9, 0.8), { next: true, fire: true });
+	assert.deepEqual(scrollCrossed(true, 0.95, 0.8), { next: true, fire: false });
+	assert.deepEqual(scrollCrossed(true, 0.2, 0), { next: true, fire: true });
+	assert.ok(stepsScroll([{ op: 'set', key: 'x' }, { op: 'scroll', target: 'top' }]));
+	assert.ok(stepsScroll([{ op: 'slide', carousel: 'hero' }]));
+	assert.ok(!stepsScroll([{ op: 'set', key: 'x' }, { op: 'focus', target: 'q', preventScroll: true }]));
+	assert.equal(focusStayedInside({ contains: (node) => node === inside }, inside), true);
+	assert.equal(focusStayedInside({ contains: () => false }, outside), false);
+	assert.equal(focusStayedInside(null, outside), false);
+	const recent = [Date.now()];
+	assert.equal(effectBurstStopped(recent, Date.now(), 2), false);
+	assert.equal(effectBurstStopped(recent, Date.now(), 2), true);
 });
+
+const inside = { nodeType: 1 } as unknown as Node;
+const outside = { nodeType: 1 } as unknown as Node;
 
 test('key chords match like keyboard shortcuts', () => {
 	const modK = parseChord('mod+k')!;
@@ -89,7 +114,8 @@ test('tt-effect resolves its bound steps and renders its children unchanged', ()
 		tag: 'div',
 		children: [
 			{ tag: 'tt-effect', props: { on: 'change', deps: '{query.sort}', run: { op: 'scroll', target: '{target}' } }, children: [{ tag: 'p', children: ['Results'] }] },
-			{ tag: 'tt-effect', props: { on: 'visible', once: true, run: { op: 'set', scope: 'page', key: 'max', value: 'all' } } }
+			{ tag: 'tt-effect', props: { on: 'visible', once: true, run: { op: 'set', scope: 'page', key: 'max', value: 'all' } } },
+			{ tag: 'tt-effect', props: { on: 'focus', once: true, run: { op: 'set', scope: 'page', key: 'used', value: true } }, children: [{ tag: 'input', props: { id: 'note' } }] }
 		]
 	};
 	const resolved = resolveTemplate(template, { target: 'results', query: { sort: 'price' } }) as { children: { props: Record<string, unknown> }[] };
@@ -103,5 +129,7 @@ test('tt-effect resolves its bound steps and renders its children unchanged', ()
 	);
 	assert.ok(markup.includes('<p>Results</p>'));
 	assert.ok(markup.includes('data-tt-effect="visible"'), 'the visibility marker is observable');
+	assert.ok(markup.includes('data-tt-effect="focus"'), 'focus watches the children');
+	assert.ok(markup.includes('id="note"'));
 	assert.ok(markup.includes('aria-hidden="true"'));
 });
