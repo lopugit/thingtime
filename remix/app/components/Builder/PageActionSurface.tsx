@@ -9,6 +9,7 @@ import { LOCAL_UI_ACTION, localFieldInput, reduceLocalUi } from '../Actions/loca
 import { runPageUi } from './pageUi';
 import { useShellCommand, useShellScope } from '../Shell/shellContext';
 import { ownsAuthoredControl } from './authoredControlOwnership';
+import { MAP_POINT_ATTRIBUTE } from './componentFormFields';
 import { ComponentDataScope, PAGE_QUERY, PageQueryScope } from './ComponentSelect';
 import { ComponentLocalControl } from './NativeComponentControls';
 import { deferredUiFieldAck } from '../Kinds/HtmlThingRenderer';
@@ -27,10 +28,14 @@ export const isExpandedPageControl = (target: { closest: (selector: string) => E
 export const isExpandedPageAction = (target: { closest: (selector: string) => Element | null } | null): boolean =>
 	isExpandedPageControl(target) && !!target?.closest('[data-tt-action]');
 
-/** A page-level fallback must never collect fields from unrelated rows. */
+/** A page-level fallback must never collect fields from unrelated rows. A map
+ * marker is its own form, as it is inside a Component. */
 export const expandedActionGroup = (control: HTMLElement, boundary: HTMLElement): HTMLElement => {
-	const group = control.closest<HTMLElement>('[data-tt-action-group]');
-	return group && ownsAuthoredControl(boundary, group) ? group : control;
+	for (const selector of ['[data-tt-action-group]', `[${MAP_POINT_ATTRIBUTE}]`]) {
+		const group = control.closest<HTMLElement>(selector);
+		if (group && ownsAuthoredControl(boundary, group)) return group;
+	}
+	return control;
 };
 
 const NO_VALUES: Record<string, unknown> = {};

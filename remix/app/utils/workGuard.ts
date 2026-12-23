@@ -7,6 +7,8 @@
 
 /** Longest one calculation may hold a shared server process without a pause. */
 export const SERVER_HOLD_MS = 5_000;
+/** Longest planning one route may hold it: about 3.4 s of searching, and the first plan of thousands of stops. */
+export const ROUTE_HOLD_MS = 15_000;
 /** Reading a saved page's references happens on every visit, so it stops sooner. */
 export const SERVER_SCAN_MS = 1_000;
 /** Longest a visit waits while a page's saved references are looked up. */
@@ -25,6 +27,9 @@ export class WorkGuardError extends Error {
 		this.name = 'WorkGuardError';
 	}
 }
+
+/** Whether this is a guard that ran out of time. Work that already has an answer can then give that one. */
+export const isOutOfTime = (error: unknown) => error instanceof WorkGuardError && error.reason === 'time';
 
 export type WorkGuard = { step: () => void; allocate: (bytes: number) => void; resume: () => void };
 

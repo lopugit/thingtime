@@ -768,6 +768,16 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
   focus/drafts survive data updates and vanish with removed or inaccessible
   points. Scroll the detail container down before selection and verify the
   authored reveal target becomes visible without navigation or focus theft.
+- Write a `tt-mapbox` with children inside a Component's `render` tree. Verify
+  one marker per point with that point's text, `$ui` and saved-Action buttons
+  that send their own point and fields, drafts kept when page state changes,
+  default pins without children, and the same markers after expansion into
+  blocks. In Edit, select an element inside the marker and change it. Press
+  Enter in the second marker's field: the second marker's Action must run. An
+  empty required field in one marker must not stop another marker's button. A
+  shared writer who adds a private `ttAction` or image inside a marker must get
+  403; `sharedReferencePositions.integration.test.ts` checks every other
+  position there. Run `test:maps` and `test:component-map-markers:browser` (synthetic SDK, no token).
 
 ## Linux and Windows native password bridge
 
@@ -18175,13 +18185,30 @@ separate from deterministic discovery/lease tests.
   `violations`, and a rule loop returns 400 naming its stops. Repeat with
   `costSource:'straight'` and confirm no Mapbox request is made. With more
   than 25 different addresses, check the drawn line has no gaps.
-- [ ] A stop list too large to price or place within the server hold time
-  answers 503 `{ok:false,error}`, including when every stop shares one address
-  (`test:maps`). There is no maximum number of stops.
+- [ ] A slow server still answers with a plan (`test:maps`): when the clock ends
+  the search, every stop is still placed or `unassigned` and the reply has
+  `budgetReached: true`. Only too little memory, or no first complete plan after
+  15 seconds, answers 503 `{ok:false,error}`. There is no maximum number of stops
+  or dates.
+- [ ] One route never holds the server for longer than those 15 seconds
+  (`test:maps`): send 1,500 stops with 20,000 `days.dates` that share their hours
+  and expect a plan in a few seconds. Work on every stop and every date happens
+  once for each different set of hours, and calls `guard.step()`.
 - [ ] Optimize about 50 half-hour stops with `days: {dayStart:'07:00',
   dayEnd:'17:00'}` (`test:maps`): every day ends by 17:00 including the drive
   back, every stop is in one day or in `unassigned` with a reason, and the same
   request without `days` answers as before.
+- [ ] Optimize with four `days.dates`, one of them with an earlier `dayEnd`, two
+  stops with must-do dates, and `priorityMode:'tiered'` with three levels
+  (`test:maps`): each day has the date and hours you listed, stops with dates are
+  on an allowed date or `unassigned` with reason `date`, and a priority 3 stop
+  between two priority 2 stops never moves one of them to another day. The
+  delayed stop shows `priorityDelay`. Add `fixedEnd:true` with too much work: the
+  stop left out is the least important one, undated before dated. An empty
+  `days.dates` returns 400. Send the same request to a server that
+  only has `api.maps` 1.5.0: the client must not offer these fields there.
+  `MAPS_FUZZ=25` runs the random checks on 25 times as many routes.
+  `MAPS_TIMING=1` also fails when 200, 350 or 500 stops take 5 seconds.
 - [ ] Optimize more than 12 stops with several at one address, then optimize the
   returned order again: the second reply has the same order, and the stops at
   one address keep their input order.

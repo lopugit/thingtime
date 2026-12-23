@@ -6,7 +6,7 @@ import {
 	defaultsFromArgs,
 	sanitizeArgSpecs
 } from '../../../components/ComponentsLibrary/componentTemplate';
-import { iterateStoredTemplateNodes, visitStoredTemplate, componentScopeValue, storedReferenceText, StoredReferenceUnsupportedError, TEMPLATE_WRAPPER_KEYS } from '../../../components/ComponentsLibrary/componentTemplate';
+import { iterateStoredTemplateNodes, visitStoredTemplate, componentScopeValue, isMapNode, markerScope, storedReferenceText, StoredReferenceUnsupportedError, TEMPLATE_WRAPPER_KEYS } from '../../../components/ComponentsLibrary/componentTemplate';
 import { copiedMediaRefs, copiedMediaUrl } from '../../../components/Sharing/copiedMediaRefs';
 import type { WorkGuard } from '../../../utils/workGuard';
 import { serverScanGuard } from '../serverWorkGuard';
@@ -163,8 +163,6 @@ export const compositionAttachmentIds = (kinds: string[], crystal: Record<string
 		for (const child of [
 			node.node !== undefined && node.ttTemplates !== undefined ? node.node : undefined,
 			node.fallback !== undefined && (node.ttUse !== undefined || node.ttSlot !== undefined) ? node.fallback : undefined,
-			node.children,
-			node.rawChildren,
 			node.ttMerge,
 			node.ttIf?.then,
 			node.ttIf?.else,
@@ -179,6 +177,9 @@ export const compositionAttachmentIds = (kinds: string[], crystal: Record<string
 			node.onError
 		])
 			render(child, depth + 1, mode, scope);
+		const inner = isMapNode(node) ? markerScope(scope) : scope;
+		render(node.children, depth + 1, mode, inner);
+		render(node.rawChildren, depth + 1, mode, inner);
 		if (node.ttMap?.values && typeof node.ttMap.values === 'object')
 			Object.values(node.ttMap.values).forEach((child) => render(child, depth + 1, mode, scope));
 	};

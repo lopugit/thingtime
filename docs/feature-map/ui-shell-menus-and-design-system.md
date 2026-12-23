@@ -198,6 +198,17 @@ without navigation or stealing focus. No private app definition is bundled.
 Clients authoring this composition require `api.things` 1.48.0,
 `api.things-update` 1.17.0 and `api.webpages-resolve` 1.10.0.
 
+The same children work on a `tt-mapbox` node inside a Component's `render` tree.
+`componentTemplate.ts` keeps them as a `MarkerTemplate` instead of resolving them
+once, and `HtmlThingRenderer.tsx` (`MarkerContent`) resolves them per marker from
+`ComponentDataScope`. `markerScope` unbinds `point`, `item`, `markerGroup` and
+`map` for reference and media discovery, so an argument with one of those names
+is never read as a marker's grant. `componentFormFields.ts` holds what a control
+in a row or marker sends and which button Enter presses. Tests:
+`Builder/componentMapMarkers.test.ts`, `Builder/mapMarkerForms.test.ts` (both in
+`test:maps`) and
+`test:component-map-markers:browser`.
+
 Settings → Connections → Thingtime connector confirmations
 (`#connector-confirmations`) uses SettingsDocumentHost with independently editable labels, native inputs and
 status blocks; TransientBlockHost binds state and actions. Ten individual

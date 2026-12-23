@@ -202,3 +202,28 @@ test('an input order that is already as good is returned unchanged', () => {
 		if (input.roundtrip) assert.deepEqual(orderRoute(input, { ...steady, inputOrder: [...order].reverse() }), [...order].reverse());
 	}
 });
+
+test('out of time after the first complete order, the best order so far is the answer', () => {
+	// Thirty stops at five addresses, some with a window, so there are two starting orders and much to put in input order.
+	const count = 30;
+	const input: RouteProblem = {
+		seconds: Array.from({ length: 5 }, (_, a) => Array.from({ length: 5 }, (_, b) => Math.abs(a - b) * 100)), meters: Array.from({ length: 5 }, () => new Array(5).fill(1)),
+		stops: Array.from({ length: count }, (_, index) => ({ location: index * 7 % 5, serviceSeconds: 60, ...(index % 6 === 5 ? { windowEnd: 8 * 3600 + 900 } : {}) })),
+		rules: [], fixedStart: true, fixedEnd: false, roundtrip: true, departAt: 8 * 3600, priorityMode: 'prefer'
+	};
+	const attempt = (last: number) => {
+		let steps = 0;
+		let ranOut = false;
+		const step = () => { if (++steps > last) throw new WorkGuardError('time'); };
+		try { return { order: orderRoute(input, { budgetMs: 5, now: () => 0, inputOrder: input.stops.map((_, index) => index ? count - index : 0), guard: { step, allocate: () => {}, resume: () => {} }, ranOut: () => { ranOut = true; } }), steps, ranOut }; }
+		catch (error) { if (error instanceof WorkGuardError) return null; throw error; }
+	};
+	const whole = attempt(Infinity)!;
+	const outcomes = Array.from({ length: whole.steps }, (_, last) => attempt(last));
+	const first = outcomes.findIndex(Boolean);
+	assert.ok(first > 0 && first < whole.steps / 2 + 1, `first order after ${first} of ${whole.steps} steps`);
+	for (const outcome of outcomes.slice(first)) {
+		assert.equal(outcome?.ranOut, true);
+		assert.deepEqual(outcome.order.slice().sort((a, b) => a - b), input.stops.map((_, index) => index));
+	}
+});

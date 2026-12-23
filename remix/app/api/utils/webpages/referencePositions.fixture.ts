@@ -117,7 +117,7 @@ export const computedSourceForms = (ref: string): Record<string, Json> => ({
 
 /** Stored controls that take their Action from a value: the same Component with
  * another value. */
-export const valueForms = (value: string): Record<string, Json> => {
+export const valueForms = (value: string, spare = 'spare'): Record<string, Json> => {
 	const chosen = button({ ttAction: '{chosen}' });
 	const crystal = (node: Json, extra: Json = {}): Json => ({ render: { tag: 'div', children: [node] }, args: [], savedArgs: {}, ...extra });
 	return {
@@ -126,6 +126,7 @@ export const valueForms = (value: string): Record<string, Json> => {
 		'saved argument in an expression': crystal(written({ ttExpr: ['concat', { ttArg: 'chosen' }, ''] }), { savedArgs: { chosen: value } }),
 		'derived name': crystal({ ttLet: { bind: { chosen: value }, node: chosen } }),
 		'derived name, second step': crystal({ ttLet: { bind: { first: value, chosen: '{first}' }, node: chosen } }),
+		'argument with a fallback': crystal({ ttLet: { bind: { chosen: value }, node: written({ ttArg: 'chosen', fallback: 'spare' }) } }, { savedArgs: { spare } }),
 		'derived list': crystal({ ttLet: { bind: { rows: [{ chosen: value }] }, node: { ttEach: { arg: 'rows', node: button({ ttAction: '{item.chosen}' }) } } } }),
 		'template prop': crystal(template(button({ ttAction: '{props.chosen}' }), { props: { chosen: value } })),
 		'slot binding': crystal(template({ ttSlot: 'default', bind: { chosen: value } }, { children: [button({ ttAction: '{slot.chosen}' })] }))
@@ -144,3 +145,72 @@ export const blockValueForms = (value: string, card: string): Record<string, Jso
 		'block template prop': [{ id: 'around', type: 'element', tag: 'div', wrap: { ttUse: 'part', props: { chosen: value } }, children: [{ ...control, props: { 'data-tt-action': '{props.chosen}' } }] }]
 	};
 };
+
+// ---------------------------------------------------------------------------
+// The same positions inside a map marker: the children of a tt-mapbox, drawn
+// once per point with that point as `point` and `item`.
+const mapped = (child: unknown, props: Json = {}): Json => ({ tag: 'tt-mapbox', props, children: [child] });
+const mapBlock = (children: Json[], props: Json = {}): Json[] => [{ id: 'map', type: 'element', tag: 'tt-mapbox', props, children }];
+const wrapped = <T extends { node: Json; args?: Json }>(forms: Record<string, T>): Record<string, { node: Json; args?: Json }> =>
+	Object.fromEntries(Object.entries(forms).map(([name, form]) => [`marker, ${name}`, { ...form, node: mapped(form.node) }]));
+/** The point the marker tests draw with. */
+export const markerPoint = (chosen: string): Json => ({ id: 'one', label: chosen, chosen, coordinates: [0, 0] });
+
+/** Marker controls that a page's visitors are given nothing from. */
+export const markerForms = (ref: string): Record<string, { node: Json; args?: Json }> => ({
+	// The other two need the Chakra renderer, which draws no map.
+	...wrapped(Object.fromEntries(Object.entries(controlForms(ref)).filter(([name]) => !['Chakra attribute, mixed case', 'Chakra menu trigger'].includes(name)))),
+	'map in a dialog trigger': { node: { tag: 'tt-dialog', props: { triggerContent: mapped(button({ ttAction: ref })) }, children: ['Text'] } },
+	'map in a template prop': { node: template({ tag: 'div', children: [{ ttArg: 'props.map' }] }, { props: { map: mapped(button({ ttAction: ref })) } }) }
+});
+
+/** Marker controls that visitors use like any other child of the Component. */
+export const sharedMarkerForms = (ref: string): Record<string, { node: Json; args?: Json }> => {
+	const control = button({ ttAction: ref });
+	return {
+		'marker button': { node: mapped(control) },
+		'marker button, upper-case tag': { node: { ...mapped(control), tag: 'TT-MAPBOX' } },
+		'marker button, saved argument': { node: mapped(button({ ttAction: '{chosen}' })), args: { chosen: ref } },
+		'marker button, condition': { node: mapped({ ttIf: { arg: 'point.never', then: '', else: control } }) },
+		'marker button, list row': { node: mapped({ ttEach: { arg: 'rows', node: control } }), args: { rows: ['one'] } },
+		'marker reorder': { node: mapped({ tag: 'ul', ttReorder: { action: ref }, children: [] }) },
+		'marker slot content': { node: template(mapped({ ttSlot: 'default' }), { children: control }) }
+	};
+};
+
+/** Page blocks inside a map block, for the two groups above. */
+export const markerBlockForms = (ref: string): Record<string, Json[]> =>
+	Object.fromEntries(Object.entries(blockForms(ref)).map(([name, blocks]) => [`marker, ${name}`, mapBlock(blocks)]));
+export const sharedMarkerBlockForms = (ref: string): Record<string, Json[]> => ({
+	'marker block button': mapBlock([{ id: 'go', type: 'element', tag: 'button', text: 'Go', props: { 'data-tt-action': ref } }])
+});
+
+export const markerFileForms = (url: string): Record<string, { node: Json; args?: Json }> => ({
+	...wrapped(fileForms(url)),
+	'marker image': { node: mapped({ tag: 'img', props: { src: url, alt: 'File' } }) },
+	'marker image, point data': { node: mapped({ tag: 'img', props: { src: '{item.chosen}', alt: 'File' } }, { points: [markerPoint(url)] }) }
+});
+
+/** Marker controls whose Action comes from the point. `spare` is what the saved
+ * arguments offer under the same names. */
+export const markerValueForms = (value: string, spare = 'spare'): Record<string, Json> => {
+	const chosen = button({ ttAction: '{item.chosen}' }), label = button({ ttAction: '{point.label}' }), points = [markerPoint(value)];
+	const crystal = (node: Json, savedArgs: Json = {}): Json => ({ render: { tag: 'div', children: [node] }, args: [], savedArgs });
+	return {
+		'point data': crystal(mapped(chosen, { points })),
+		'point data, written attribute': crystal(mapped(written({ ttArg: 'item.chosen' }), { points })),
+		'point data, dialog trigger': crystal(mapped({ tag: 'tt-dialog', props: { triggerContent: chosen }, children: ['Text'] }, { points })),
+		'point data, saved argument': crystal(mapped(chosen, { points: { ttArg: 'stops' } }), { stops: points }),
+		'point data, argument called map': crystal(mapped(chosen, { points: { ttArg: 'map.stops' } }), { map: { stops: points } }),
+		'point data, argument called point': crystal(mapped(label, { points }), { point: { label: spare } }),
+		'point data, merged props': crystal(mapped(chosen, { ttMerge: [{}, { points }] })),
+		'point data, saved props': crystal(mapped(chosen, { ttArg: 'settings' }), { settings: { points } }),
+		'point data, argument fallback': crystal(mapped(written({ ttArg: 'item.chosen', fallback: 'spare' }), { points }), { spare }),
+		'point data, slot content': crystal(template(mapped({ ttSlot: 'default' }, { points }), { children: label }), { point: { label: spare } })
+	};
+};
+/** The same on a page. `card` draws `{chosen}`. */
+export const markerBlockValueForms = (value: string, card: string): Record<string, Json[]> => ({
+	'block point data': mapBlock([{ id: 'go', type: 'element', tag: 'button', text: 'Go', props: { 'data-tt-action': '{item.chosen}' } }], { points: [markerPoint(value)] }),
+	'block point data, component argument': mapBlock([{ id: 'card', type: 'component', component: card, args: { chosen: '{item.chosen}' } }], { points: [markerPoint(value)] })
+});
