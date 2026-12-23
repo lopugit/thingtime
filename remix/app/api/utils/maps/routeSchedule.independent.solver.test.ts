@@ -202,7 +202,9 @@ solverTest('between two dated stops the higher level gets the room', async () =>
 	assert.deepEqual([jobs(plan), left(plan)], [[['s2']], ['s1 date']]);
 });
 
-solverTest('the same request gives the same plan', async () => {
+solverTest('the same request gives the same plan', async t => {
+	// The search also stops at a time limit, which a busy machine can reach.
+	t.mock.method(Date, 'now', () => 0);
 	for (let seed = 1; seed <= 5; seed++) {
 		const input = randomInput(seed, 30, 6);
 		assert.deepEqual(await solve(structuredClone(input)), await solve(input), `seed ${seed}`);

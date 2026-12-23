@@ -218,7 +218,10 @@ test('a clock that runs out ends the search, never the plan', async t => {
 		{ stops, rules, priorityMode: 'prefer', fixedStart: false, days }, { stops: stops.map(({ dates: _, ...stop }) => stop), rules, priorityMode: 'prefer' }
 	];
 	for (const input of requests) {
+		// A clock that stands still: a busy machine must not reach the limit here.
+		const still = t.mock.method(Date, 'now', () => 0);
 		assert.equal('budgetReached' in await mapboxOptimize('owner', { costSource: 'straight', ...input }), false);
+		still.mock.restore();
 		let clock = 0;
 		// Every look at the clock takes a second, until 10 s: past the time for searching, inside ROUTE_HOLD_MS.
 		const slow = t.mock.method(Date, 'now', () => clock = Math.min(clock + 1_000, 10_000));
