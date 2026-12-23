@@ -13,6 +13,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-23: **You can redesign how password entries and Thing data look, in
+  the Builder.** Settings → Appearance has two new links, **Customise password
+  entries in Builder** and **Customise Thing data in Builder**. Each opens your
+  own copy of those rows as ordinary blocks; one condition can draw a type, a
+  schema or a single field its own way. Nothing changes until you save a copy,
+  and the default copy looks and works the same as the built-in rows. Your
+  layout never receives a saved value: the app draws values itself, so masking,
+  copying, checks and saving are unchanged. Builder template schema 1.16.0.
 - 2026-12-23: **A Builder page can fill the screen like an app.** Tick **Fill the
   screen (app page)** in the page's Builder settings, or save the Webpage with
   `viewport: "app"`. The page then gets exactly the area under the top bar, with

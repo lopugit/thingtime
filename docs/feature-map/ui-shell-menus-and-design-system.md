@@ -706,6 +706,34 @@ and the appearance settings.
     of Chakra's spinner. `thingsPageComponent.test.ts` checks the rules,
     commands, slots, the kind list, the background marker, the example data and
     the render policy.
+- **Builder field rows.** Password entries and Thing data are drawn by
+  `<Thingtime mods={{ layout: 'fields' | 'nested' }}>`. The built-in rows
+  (`Thingtime/ThingFields.tsx`, `ThingNested.tsx`) stay the default. A viewer's
+  own page `thingtime-fields` or `thingtime-nested` replaces them; its starting
+  point is `schemas/thingtimeApp/fieldRowsComponents.ts` (classes `ttfr-`).
+  - **Seam.** `Thingtime/OwnRows.tsx` (`WithOwnRows`) loads `OwnRowsProbe.tsx`
+    lazily and hands the layout `{document, Host}` only when a saved copy
+    exists, so nobody else loads `ShellPageHost` for a row. It is off inside
+    Builder editing and in the desktop app. It never swaps rows while someone
+    is typing. `BlockErrorBoundary` puts the built-in rows back if a copy fails.
+  - **Data.** `shell.fields` and `shell.nested`
+    (`Shell/shellFieldRowsScope.ts`, filled by `Thingtime/fieldRowsScope.ts`):
+    names, types and which controls apply. **No saved value is ever in either
+    scope or in a command's input**; `fieldRowsScope.test.ts` fails if one is.
+    Titles, chips, link addresses and values are drawn only in slots.
+    `shell.nested.rows` is the open tree flattened, one entry per visible row.
+  - **Commands.** `fields.copy`, `fields.reveal`, `fields.menu`,
+    `fields.remove`, `fields.json`, `fields.add`, `fields.add-section`,
+    `fields.reorder`, `nested.toggle`, `nested.menu`, `nested.add`,
+    `nested.indent`, `nested.expand` and `nested.collapse`. They call the same
+    functions as the built-in buttons, so reveal, masking, validation and saving
+    are one path. `useRowMenu` opens one native menu at the pressed button.
+  - **Slots.** `FIELDS_SLOT_NAMES` and `NESTED_SLOT_NAMES` in
+    `Shell/shellContext.tsx`, keyed by the row's id.
+  - **Customise.** Settings → Appearance → **Customise password entries in
+    Builder** and **Customise Thing data in Builder**.
+  - **Tests.** `fieldRowsComponents.test.ts`, `fieldRowsScope.test.ts` and
+    `test:field-rows:browser` (pixels, every control, typing speed).
 - **Builder feed page.** In Builder Thingtime (not the desktop app) the home
   feed (`/feed`) draws `schemas/thingtimeApp/feedPageComponent.ts` (classes
   `ttf-`) around the native parts. `Feed/Feed.tsx` is the seam: it builds each
