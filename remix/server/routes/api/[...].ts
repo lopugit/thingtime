@@ -289,6 +289,7 @@ export const routeModules: Record<string, () => Promise<RouteModule>> = {
   'v1/oauth/shared': () => import('../../../app/routes/api/v1/oauth/shared/_shared'),
   'v1/oauth/userinfo': () => import('../../../app/routes/api/v1/oauth/userinfo/_userinfo'),
   'v1/actions/run': () => import('../../../app/routes/api/v1/actions/run/_run'),
+  'v1/things/app-consent': () => import('../../../app/routes/api/v1/things/app-consent/_app-consent'),
   'v1/actions/run-scope': () => import('../../../app/routes/api/v1/actions/run-scope/_run-scope'),
   'v1/actions/runs': () => import('../../../app/routes/api/v1/actions/runs/_runs'),
   'v1/marketing/publications': () => import('../../../app/routes/api/v1/marketing/publications/_publications'),

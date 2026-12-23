@@ -30,6 +30,8 @@ for migration, concurrency, reporting recovery and verification.
 | Run grants: who may run one Action (`runGrantAllows`, `sanitizeRunEntries`) | `app/api/utils/things/relationalAcl.ts` |
 | Run scope: what those runs may touch (grammar, program hash, saved row) | `app/api/utils/actions/runScope.ts`, `app/routes/api/v1/actions/run-scope` |
 | Delegated run policy, authorization and owner review | `app/api/utils/actions/delegatedRun.ts`, `app/routes/api/v1/actions/run` |
+| Agreed once per app (visitor + app root + purpose) | `app/api/utils/things/appConsent.ts`, `app/routes/api/v1/things/app-consent` |
+| What a visitor may run on an open page, the notice and its Stop control | `pageDelegation` in `delegatedRun.ts`, `app/components/Builder/pageDelegation.tsx` |
 | Shared compositions (pages/components embedding media), collaborator writes | `app/api/utils/actions/sharedComposition.ts`, `compositionMediaCore.ts`, `forkCompositionCore.ts` |
 | Fork / private copy of shared Things | `app/components/Sharing/forkThingCore.ts`, `ForkSharedThingButton.tsx`, `app/routes/api/v1/things/fork` |
 | Shared-link context in the client (`key`, `sharedRoot`) | `app/components/Sharing/SharedMedia.tsx`, `sharedMediaCore.ts` |

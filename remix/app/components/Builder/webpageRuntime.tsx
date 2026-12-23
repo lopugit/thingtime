@@ -15,6 +15,8 @@ import { DEFAULT_FEATURE_LIMITS, exceedsLimit, type FeatureLimits } from '~/api/
 import { FeatureLimitsContext } from './featureLimitsContext';
 import { isSelectionKey, localQueryParams, reducePageSelection, reducePageState, type PageSelection } from '../Actions/localUiAction';
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
+import type { PageDelegation } from '~/api/utils/actions/delegatedRun';
+import { PageDelegationContext, loadsForOwner, usePageDelegation } from './pageDelegation';
 import { scrollToTarget } from '../Kinds/reveal';
 import { changedKeys, persistModeOf, readPersistedPageState, writePersistedPageState, type PersistMode, type PersistedPageState } from './persistedPageState';
 
@@ -83,7 +85,9 @@ export type WebpageRuntime = {
 	// same version share one request (a page with three cards bound to
 	// `today` runs the action once, not three times)
 	load: (key: string, fetcher: () => Promise<unknown>) => Promise<unknown>;
-	/** `click` marks a person's own press: only that may run with the Action owner's authority, never a page load or refresh. */
+	/** `click` marks a person's own press, which may run with the Action owner's authority.
+	 * A page load or refresh asks for that only for reads the owner allowed to load,
+	 * after this visitor agreed (pageDelegation.tsx). */
 	sharedRun?: (action: string, inputs: Record<string, unknown>, options?: { click?: boolean }) => Promise<any>;
 };
 
@@ -178,6 +182,7 @@ export const WebpageRuntimeProvider = ({
 	shared = false,
 	linkKey,
 	limits = DEFAULT_FEATURE_LIMITS,
+	delegation: resolvedDelegation,
 	children
 }: {
 	pageId: string | null;
@@ -189,6 +194,8 @@ export const WebpageRuntimeProvider = ({
 	linkKey?: string;
 	// The page owner's tier limits, from the resolve response.
 	limits?: FeatureLimits;
+	// What this visitor may run for the page's owner, from the resolve response.
+	delegation?: PageDelegation | null;
 	children: React.ReactNode;
 	enabled?: boolean;
 }) => {
@@ -228,10 +235,13 @@ export const WebpageRuntimeProvider = ({
 	}, [enabled, hash, location.key]);
 	const runtimeSearch = pageRuntimeSearch(location.pathname, location.search);
 	const addressQuery = React.useMemo(() => queryScopeOf(runtimeSearch, limits), [runtimeSearch, limits]);
+	const delegation = usePageDelegation(shared && viewer.signedIn ? resolvedDelegation : null, pageId, linkKey);
+	// Agreeing or stopping starts a new identity, so rows never outlive the choice.
+	const agreed = !!delegation?.agreed;
 	// The bearer key participates only in this private dependency boundary.
 	// It is never a template value or a persistent cache key.
 	// eslint-disable-next-line react-hooks/exhaustive-deps -- intentional opaque access-context token
-	const identity = React.useMemo(() => ({ key: ++nextRuntimeKey }), [viewer.id, characterId, dataPlane, pageId, pageKey, source, shared, linkKey, enabled]);
+	const identity = React.useMemo(() => ({ key: ++nextRuntimeKey }), [viewer.id, characterId, dataPlane, pageId, pageKey, source, shared, linkKey, enabled, agreed]);
 	// An explicit route transition (even a back/forward visit to the same
 	// URL) starts a new page selection. Local updates leave the route alone.
 	// eslint-disable-next-line react-hooks/exhaustive-deps -- opaque route generation
@@ -331,18 +341,19 @@ export const WebpageRuntimeProvider = ({
 	}, [enabled, pageId, queryIdentity, urlQuery, limits]);
 	const sharedRun = React.useCallback(
 		async (action: string, inputs: Record<string, unknown>, options?: { click?: boolean }) => {
-			await requireThingtimeCapability('api.actions-run', '1.38.1');
+			const load = !options?.click && viewer.signedIn && loadsForOwner(delegation, action);
+			await requireThingtimeCapability('api.actions-run', load ? '1.50.0' : '1.38.1');
 			const response = await fetch('/api/v1/actions/run', {
 				method: 'POST',
 				credentials: 'include',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ action, inputs, sharedRoot: pageId, ...(options?.click && viewer.signedIn ? { delegated: true } : {}), ...(linkKey ? { key: linkKey } : {}) })
+				body: JSON.stringify({ action, inputs, sharedRoot: pageId, ...(options?.click && viewer.signedIn ? { delegated: true } : load ? { delegated: true, load: true } : {}), ...(linkKey ? { key: linkKey } : {}) })
 			});
 			const data = await response.json();
 			if (!response.ok || !data?.ok) throw Object.assign(new Error(typeof data?.error === 'string' ? data.error : 'Shared control failed'), { status: response.status });
 			return data;
 		},
-		[pageId, linkKey, viewer.signedIn]
+		[pageId, linkKey, viewer.signedIn, delegation]
 	);
 
 	const refresh = React.useCallback(() => {
@@ -444,6 +455,7 @@ export const WebpageRuntimeProvider = ({
 	return (
 		<FeatureLimitsContext.Provider value={limits}>
 		<WebpageRuntimeContext.Provider value={enabled ? value : INERT_RUNTIME}>
+		<PageDelegationContext.Provider value={enabled ? delegation : null}>
 			<ComponentDragBoundary resetKey={identity}>
 			{shared ? (
 				<SharedMediaProvider linkKey={linkKey} sharedRoot={pageId || undefined}>
@@ -453,6 +465,7 @@ export const WebpageRuntimeProvider = ({
 				children
 			)}
 			</ComponentDragBoundary>
+		</PageDelegationContext.Provider>
 		</WebpageRuntimeContext.Provider>
 		</FeatureLimitsContext.Provider>
 	);

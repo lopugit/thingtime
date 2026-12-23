@@ -23,7 +23,13 @@ export type RunTargetRule = { schemaId?: string; folderId?: string; ids?: string
 export type RunCreateRule = { schemaId: string; folderId: string | null; fields: RunScopeFields };
 /** Rules in one list are alternatives. An empty list allows nothing. */
 export type RunScope = { read: RunTargetRule[]; create: RunCreateRule[]; update: RunTargetRule[] };
-export type SavedRunScope = RunScope & { revision: string; program: string };
+/** What the owner allows beside the rules. Off unless saved as on.
+ * `load`: the Action may run when a shared page opens, not only on a press. */
+export type RunScopeOptions = { load: boolean };
+export type SavedRunScope = RunScope & RunScopeOptions & { revision: string; program: string };
+
+/** Only a scope that reads, and changes nothing, may run without a press. */
+export const mayLoad = (scope: RunScope): boolean => scope.read.length > 0 && !scope.create.length && !scope.update.length;
 
 const PROGRAM_KEYS = ['runtime', 'inputs', 'steps', 'capabilities', 'limits'] as const;
 
@@ -117,17 +123,17 @@ const runScopeRow = (action: { shareId: string; ownerId: string }) => ({
 export const readRunScope = async (things: any, action: { shareId: string; ownerId: string }): Promise<SavedRunScope | null> => {
 	const row = await things.findOne(runScopeRow(action), { projection: { crystal: 1 } });
 	if (!row) return null;
-	const { read, create, update, revision, program } = row.crystal;
+	const { read, create, update, load, revision, program } = row.crystal;
 	// A row this version cannot read allows nothing.
 	const parsed = sanitizeRunScope({ read, create, update });
-	return parsed.ok && text(revision) && text(program) ? { ...parsed.scope, revision, program } : null;
+	return parsed.ok && text(revision) && text(program) ? { ...parsed.scope, load: load === true && mayLoad(parsed.scope), revision, program } : null;
 };
 
 /** Compare-and-set on the revision the owner reviewed; null means none was saved yet. */
 export const writeRunScope = async (
 	things: any,
 	action: { shareId: string; ownerId: string },
-	scope: RunScope,
+	scope: RunScope & RunScopeOptions,
 	program: string,
 	expectedRevision: string | null
 ): Promise<Fail | { ok: true; scope: SavedRunScope }> => {

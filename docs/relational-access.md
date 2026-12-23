@@ -90,7 +90,7 @@ only; the group must belong to the Action's owner. Only a full account session
 of the owner manages this family: tokens, apps and custom databases get 403.
 
 A grant alone runs nothing. The owner also approves a **run scope** through
-`/api/v1/actions/run-scope` (`api.actions-run-scope` 1.0.0): lists of `read`,
+`/api/v1/actions/run-scope` (`api.actions-run-scope` 1.1.0): lists of `read`,
 `create` and `update` rules naming schema, folder or exact ids, and fields. An
 empty list allows nothing. The scope is saved with a hash of the reviewed
 steps, inputs, capabilities, limits and runtime, so any program edit pauses
@@ -117,6 +117,30 @@ and its own `fail` message. Any other error is reported to them as "This Action
 could not finish"; the owner's run record keeps the detail and names the
 visitor in `runBy`. Timeline names the visitor as the actor on the owner's
 Things. Page loads, refreshes and activations never send `delegated`.
+
+### Reads when a shared page opens
+
+A delegated run normally needs a press. One kind may start by itself: a run
+whose approved scope only reads. Three yeses are needed, and each is checked
+before the run and again before every step.
+
+1. The owner ticks "May load when the page opens" for that Action. It is saved
+   as `load` on the run scope, is off by default, and the server refuses it
+   when the scope creates or updates anything.
+2. The page and the Action have the same owner.
+3. The visitor agreed once for the app, through
+   `POST /api/v1/things/app-consent` (`api.things-app-consent` 1.0.0).
+
+If one is missing, the request is the ordinary read-only shared run. No run
+record is written and the owner is not told who visited.
+
+The agreement is a protected `acl-entry` row **owned by the visitor**, with
+`crystal { family: 'consent', purpose, appOwnerId }` and `targetId` set to the
+app root (`app/api/utils/things/appConsent.ts`). It grants nothing: no audience,
+token or run reader matches its family. The app root is the page's top-level
+Builder app folder, or the page itself. The server works it out; a page never
+sends it. Other features add their own entry to `APP_CONSENT_PURPOSES`.
+Deleting the app root deletes its agreements.
 
 ## Other growing authorization collections
 

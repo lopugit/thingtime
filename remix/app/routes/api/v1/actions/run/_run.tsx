@@ -33,6 +33,10 @@ export const action = async ({ request }: { request: Request }) => {
 	// signed-in account the owner chose gets one, and only when it asks.
 	const delegated = body?.delegated;
 	if (delegated !== undefined && typeof delegated !== 'boolean') return json({ ok: false, error: 'delegated must be true or false' }, { status: 400 });
+	// The page opened by itself: no one pressed anything. Such a run needs the
+	// owner's page-load approval and the visitor's agreement for this app.
+	const load = body?.load;
+	if (load !== undefined && (typeof load !== 'boolean' || (load && (!delegated || !sharedRoot)))) return json({ ok: false, error: 'load must be true or false, with delegated and sharedRoot' }, { status: 400 });
 	if (delegated && body?.source === 'activation') return json({ ok: false, error: 'Page activation cannot run an Action for someone else' }, { status: 400 });
 	if (!user && (!sharedRoot || delegated)) return json({ ok: false, error: 'Sign in to run actions' }, { status: 401 });
 	if (delegated && actor?.kind !== 'account') return json({ ok: false, error: 'Running another person’s Action requires your full account session' }, { status: 403 });
@@ -112,7 +116,7 @@ export const action = async ({ request }: { request: Request }) => {
 		if (ordinary && actionId) {
 			const perAction = await enforceRateLimit(request, 'actions.run', `user:${user.id}:action:${actionId}`);
 			if (!perAction.allowed) return json({ ok: false, error: 'This Action is running very fast — take a breather ⚡' }, rateLimitedResponseInit(perAction));
-			const run = await runDelegatedAction({ id: user.id, username: user.username }, { action: actionId, inputs: body?.inputs });
+			const run = await runDelegatedAction({ id: user.id, username: user.username }, { action: actionId, inputs: body?.inputs, ...(load && shared ? { loadedBy: shared.root } : {}) });
 			if (run.ok === false) {
 				if (run.granted || !shared) return json({ ok: false, error: run.error }, { status: run.status });
 			} else return json(run, { headers: { 'Cache-Control': 'private, no-store' } });

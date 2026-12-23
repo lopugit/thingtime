@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { draftFromReview, entryChanges, scopeFromDraft } from './runAccessCore';
+import { draftFromReview, entryChanges, savedFromDraft, scopeFromDraft } from './runAccessCore';
 
 const option = (schemaId: string) => ({ schemaId, schema: schemaId, fields: ['title', 'status'], folders: [{ id: 'f1', name: 'One' }, { id: 'f2', name: 'Two' }] });
 const options = { read: [option('tasks')], create: [option('tasks')], update: [option('tasks')] };
@@ -8,7 +8,7 @@ const saved = (scope: any) => ({ options, scope: { revision: 'r', program: 'p', 
 
 test('nothing is ticked for the owner', () => {
   const draft = draftFromReview({ options, scope: null });
-  assert.deepEqual(draft, { ticks: {}, other: [] });
+  assert.deepEqual(draft, { ticks: {}, other: [], load: false });
   assert.deepEqual(scopeFromDraft(options, draft), { read: [], create: [], update: [] });
 });
 
@@ -30,4 +30,12 @@ test('unticking a kept rule removes it, and people change by exact entry', () =>
   draft.other[0].on = false;
   assert.deepEqual(scopeFromDraft(options, draft).read, []);
   assert.deepEqual(entryChanges(['a', 'b'], new Set(['b', 'c'])), { add: ['c'], remove: ['a'] });
+});
+
+test('page loading is kept only while the scope reads and changes nothing', () => {
+  const read = [{ schemaId: 'tasks', fields: ['title'] }], update = [{ schemaId: 'tasks', fields: ['title'] }];
+  assert.equal(savedFromDraft(options, draftFromReview(saved({ read, load: true }))).load, true);
+  assert.equal(savedFromDraft(options, draftFromReview(saved({ read }))).load, false, 'off until ticked');
+  assert.equal(savedFromDraft(options, draftFromReview(saved({ read, update, load: true }))).load, false);
+  assert.equal(savedFromDraft(options, draftFromReview(saved({ load: true }))).load, false);
 });

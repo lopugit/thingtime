@@ -22,6 +22,13 @@ Manual, with two synthetic accounts, one group and a synthetic board that has
       detail of yours is shown to them.
 - [ ] Your run history names who ran it, and Timeline names them as the actor.
 - [ ] Opening or refreshing the shared page creates no run record.
+- [ ] Tick **May load when the page opens** on an Action that only reads. The
+      tick is not offered once a create or change rule is ticked.
+- [ ] The member opens the page: a line says the owner will see that they
+      opened it. Before **Agree and load**, no owner row shows and no run is
+      recorded. After it, rows show with only the ticked fields.
+- [ ] **Stop** clears those rows at once, and a reload does not bring them back.
+- [ ] Controls the member may run say "Runs for @owner" before the first press.
 - [ ] Edit a step: the next click says the owner needs to review it. Save the
       ticks again and it works. Renaming the Action does not pause it.
 - [ ] Remove the member from the group: the next click fails.

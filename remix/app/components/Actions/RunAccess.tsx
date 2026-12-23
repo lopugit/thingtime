@@ -8,7 +8,7 @@ import { QuietButton, QuietDisclosure, QuietSection } from '~/components/Quiet';
 import { readCompleteThingAcl } from '~/hooks/thingAclPages';
 import { useApi } from '~/hooks/useApi';
 import { quietStyle } from '~/theme/quiet';
-import { RUN_OPERATIONS, draftFromReview, entryChanges, scopeFromDraft, tickKey, tickOf, type RunDraft, type RunOperation, type RunTick } from './runAccessCore';
+import { RUN_OPERATIONS, draftFromReview, entryChanges, mayLoad, savedFromDraft, scopeFromDraft, tickKey, tickOf, type RunDraft, type RunOperation, type RunTick } from './runAccessCore';
 
 // "Who can run this": the owner ticks people and groups, then exactly what
 // their runs may read, create and change. Nothing is ticked for them. The
@@ -64,7 +64,7 @@ const RunAccessForm = ({ actionId }: { actionId: string }) => {
 	apiRef.current = api;
 	const lopu = useLopu();
 	const [loaded, setLoaded] = React.useState<Loaded | null>(null);
-	const [draft, setDraft] = React.useState<RunDraft>({ ticks: {}, other: [] });
+	const [draft, setDraft] = React.useState<RunDraft>({ ticks: {}, other: [], load: false });
 	const [chosen, setChosen] = React.useState<ReadonlySet<string>>(new Set());
 	const [found, setFound] = React.useState<Person[]>([]);
 	const [query, setQuery] = React.useState('');
@@ -128,11 +128,11 @@ const RunAccessForm = ({ actionId }: { actionId: string }) => {
 		setError('');
 		try {
 			const v1 = apiRef.current.v1;
-			const scope = scopeFromDraft(review.options, draft);
+			const { load: onLoad, ...scope } = savedFromDraft(review.options, draft);
 			const saved = review.scope;
-			const changed = !saved || !review.current || JSON.stringify(scope) !== JSON.stringify({ read: saved.read, create: saved.create, update: saved.update });
+			const changed = !saved || !review.current || saved.load !== onLoad || JSON.stringify(scope) !== JSON.stringify({ read: saved.read, create: saved.create, update: saved.update });
 			// The scope goes first, so nobody can ever run it before it is approved.
-			if (!review.reason && changed) await v1.actions.runScope.save({ action: actionId, program: review.program, expectedRevision: saved?.revision ?? null, scope });
+			if (!review.reason && changed) await v1.actions.runScope.save({ action: actionId, program: review.program, expectedRevision: saved?.revision ?? null, scope, load: onLoad });
 			const { add, remove } = entryChanges(loaded.entries, chosen);
 			let revision = loaded.revision;
 			// Removals first: a failure part way leaves fewer people with access.
@@ -149,6 +149,7 @@ const RunAccessForm = ({ actionId }: { actionId: string }) => {
 		}
 	};
 
+	const loadable = mayLoad(scopeFromDraft(review.options, draft));
 	const nothing = RUN_OPERATIONS.every((operation) => !review.options[operation].length) && !draft.other.length;
 	return (
 		<Box>
@@ -192,6 +193,14 @@ const RunAccessForm = ({ actionId }: { actionId: string }) => {
 							This Action does not say which kind of Things it will {review.undeclared.map((operation) => OPERATION_TITLE[operation].toLowerCase()).join(' or ')}. Add schemas to its capabilities to tick them here.
 						</p>
 					)}
+				</QuietSection>
+			)}
+			{!review.reason && loadable && (
+				<QuietSection css={{ marginTop: '20px' }} label="When a shared page opens">
+					<Tick checked={draft.load} onChange={(load) => setDraft((previous) => ({ ...previous, load }))}>May load when the page opens</Tick>
+					<p style={quietStyle('rowHint')}>
+						Without this, it runs only when someone presses a control. With it, people you ticked are asked once per app, and told you will see that they opened the page. It still returns only the fields ticked above.
+					</p>
 				</QuietSection>
 			)}
 			{error && <Box role="alert" color="var(--tt-danger)" marginTop={3}>{error}</Box>}
