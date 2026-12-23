@@ -1232,6 +1232,9 @@ export const BuilderDrawer = (props: {
 	// name/visibility edits live here (not in the block draft), so they mark
 	// the page saveable on their own
 	const [metaDirty, setMetaDirty] = React.useState(false);
+	// Compared with the saved page, so closing the drawer cannot lose the change.
+	const savedFillScreen = draft.resolved?.page?.crystal?.viewport === 'app';
+	const fillScreenDirty = !!onFillScreen && !!fillScreen !== savedFillScreen;
 	const selected = selectedId ? findBlock(draft.blocks, selectedId) : null;
 	const source = draft.resolved?.source || null;
 	const pageId = draft.resolved?.page?.id || null;
@@ -1416,10 +1419,7 @@ export const BuilderDrawer = (props: {
 						{onFillScreen ? (
 							<Box>
 								<Checkbox size="sm" isChecked={!!fillScreen} isDisabled={draft.branch?.locked} aria-describedby="builder-fill-screen-help" data-testid="builder-fill-screen"
-									onChange={(event) => {
-										onFillScreen(event.target.checked);
-										setMetaDirty(true);
-									}}>
+									onChange={(event) => onFillScreen(event.target.checked)}>
 									Fill the screen (app page)
 								</Checkbox>
 								<Text id="builder-fill-screen-help" color="var(--tt-muted, #9a9aa6)" fontSize="xs" lineHeight="1.6">
@@ -1460,21 +1460,24 @@ export const BuilderDrawer = (props: {
 
 				{mode === 'page' && !draft.branch ? <SuitePageControls draft={draft} /> : null}
 				{!props.hideTransfer && !draft.branch && <ThingTransferControls id={pageId} linkKey={draft.resolved?.page?.linkKey}
-					disabledReason={!pageId || source !== 'user' || draft.dirty || metaDirty || anyDirty ? 'Save this page before copying or downloading its saved content.' : undefined} />}
+					disabledReason={!pageId || source !== 'user' || draft.dirty || metaDirty || fillScreenDirty || anyDirty ? 'Save this page before copying or downloading its saved content.' : undefined} />}
 				<Flex columnGap={2}>
 					<Button
 						size="sm"
 						onClick={handleSave}
 						onMouseDown={draft.branch ? event => event.preventDefault() : undefined}
 						isLoading={saving}
-						isDisabled={!!draft.branch?.locked || (anyDirty !== undefined ? !anyDirty && !metaDirty : !draft.dirty && !metaDirty && !draft.repaired?.length && source === 'user')}
+						isDisabled={!!draft.branch?.locked || (anyDirty !== undefined ? !anyDirty && !metaDirty && !fillScreenDirty : !draft.dirty && !metaDirty && !fillScreenDirty && !draft.repaired?.length && source === 'user')}
 						data-testid="builder-save"
 						flex={1}
 					>
 						{draft.branch ? 'Save to branch' : source === 'user' ? 'Save' : mode === 'site' ? 'Save my version' : 'Save page'}
 					</Button>
-					{draft.dirty ? (
-						<Button size="sm" variant="outline" onClick={draft.discardDraft} isDisabled={draft.branch?.locked} data-testid="builder-discard">
+					{draft.dirty || fillScreenDirty ? (
+						<Button size="sm" variant="outline" onClick={() => {
+							if (draft.dirty) draft.discardDraft();
+							if (fillScreenDirty) onFillScreen?.(savedFillScreen);
+						}} isDisabled={draft.branch?.locked} data-testid="builder-discard">
 							Discard
 						</Button>
 					) : null}

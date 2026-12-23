@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { adoptsRefresh, COMPONENT_CONFLICT_MESSAGE, componentWrites, hasPendingEdits, loadWebpageClient, mergeSavedWebpage, pageNeedsSave, resolveWebpageClient, saveComponentEdit, withComponentFence, type ResolvedWebpage } from './useWebpage';
+import { adoptsRefresh, COMPONENT_CONFLICT_MESSAGE, componentWrites, hasPendingEdits, loadWebpageClient, mergeSavedWebpage, pageNeedsSave, requireAppPageRuntime, resolveWebpageClient, saveComponentEdit, withComponentFence, type ResolvedWebpage } from './useWebpage';
 import { readFileSync } from 'node:fs';
 import { APP_LAYOUT_PAGE_KEY } from '~/schemas/thingtimeApp/appLayout';
 import { MAX_WEBPAGE_ROUTE_CHARS } from '~/schemas/registry';
 import { THINGTIME_CAPABILITY_MANIFEST_PATH } from '~/api/utils/capabilities/capabilityContract';
 import { capabilitySatisfies } from '~/api/utils/capabilities/capabilityContract';
+import { APP_PAGE_RUNTIME_REQUIREMENTS } from '~/schemas/authoredControls';
 import { BUILDER_SAVE_REQUIREMENTS } from './webpageBlocks';
 
 test('Builder save negotiates the corrected empty-value write contracts', () => {
@@ -50,6 +51,20 @@ const withFetch = async <T,>(
 };
 
 const okResponse = () => Promise.resolve(Response.json({ ok: true, page: null, source: null, components: [], refs: {} }));
+
+test('saving an app page, map padding or a map tap needs a runtime that knows them', async () => {
+	const map = (props: Record<string, unknown>) => [{ tag: 'div', children: [{ tag: 'tt-mapbox', props }] }];
+	// The mocked origin has api.webpages-resolve 1.13.0.
+	await withFetch(okResponse, async () => {
+		const refused = /api\.webpages-resolve|newer|update/i;
+		await assert.rejects(requireAppPageRuntime('app', []), refused);
+		await assert.rejects(requireAppPageRuntime(null, map({ fitPadding: 0 })), refused);
+		await assert.rejects(requireAppPageRuntime(undefined, [[], [{ componentId: 'c', edit: { render: map({ onMapClick: { op: 'set', key: 'a' } }) } }]]), refused);
+		await requireAppPageRuntime(null, map({ zoom: 4 }));
+	});
+	assert.equal(capabilitySatisfies('1.33.0', APP_PAGE_RUNTIME_REQUIREMENTS['api.webpages-resolve']), false);
+	assert.equal(capabilitySatisfies('1.34.0', APP_PAGE_RUNTIME_REQUIREMENTS['api.webpages-resolve']), true);
+});
 
 test('temporary resolve failures are retryable, not missing pages', async () => {
 	for (const status of [408, 429, 500, 502, 503]) {

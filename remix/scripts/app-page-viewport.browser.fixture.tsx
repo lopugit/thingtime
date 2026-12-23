@@ -9,7 +9,7 @@ import type { UseWebpageDraft } from '../app/components/Builder/useWebpage';
 import type { WebpageBlock } from '../app/components/Builder/webpageBlocks';
 
 // A synthetic page inside the real page frame and footer (Main.tsx): a toolbar,
-// a long list and a map. ?ordinary draws the same blocks without `viewport`.
+// a long list and a map. As in AppLayoutHost, /t/ pages get no frame at all. ?ordinary draws the same blocks without `viewport`.
 const ui = (inputs: Record<string, unknown>) => ({ 'data-tt-action': '$ui', 'data-tt-action-inputs': inputs });
 const blocks: WebpageBlock[] = [{
 	id: 'app', type: 'element', tag: 'section', css: { display: 'flex', 'flex-direction': 'column', height: '100%' }, children: [
@@ -34,13 +34,23 @@ const component = { id: 'fixture-component', crystal: { name: 'List', componentK
 		{ tag: 'div', props: { id: 'fixture-list', style: { flex: 1, minHeight: 0, overflow: 'auto' } }, children: Array.from({ length: 60 }, (_, index) => ({ tag: 'p', children: [`Row ${index + 1}`] })) }
 	]
 } } };
+// A map in a Component whose marker label reads the selection the marker sets.
+const mapComponent = { id: 'fixture-map', crystal: { name: 'Map', componentKey: 'fixture-map', args: [{ name: 'chosen', default: 'none' }, { name: 'tapped', default: 'no' }], render: {
+	tag: 'div', children: [
+		{ tag: 'tt-mapbox', props: { vaultId: 'fixture-vault', title: 'Component map', height: 200, onSelectState: 'chosen', onMapClick: { op: 'set', key: 'tapped', value: 'yes' },
+			points: [{ id: 'one', coordinates: [145, -37], label: 'Stop {chosen}' }] } },
+		{ tag: 'p', children: ['Chosen {chosen}, background {tapped}'] },
+		{ tag: 'p', children: ['Row 1'] }
+	]
+} } };
+const mapBlocks: WebpageBlock[] = [{ id: 'app', type: 'component', component: 'fixture-map' }];
 const componentBlocks: WebpageBlock[] = [{ id: 'app', type: 'component', component: 'fixture-list', css: { height: '100%' } }];
 
 function Fixture() {
 	const search = new URLSearchParams(useLocation().search);
 	const single = search.has('component');
-	const drawn = single ? componentBlocks : blocks;
-	const componentsByRef = single ? { 'fixture-list': component } : {};
+	const drawn = search.has('map') ? mapBlocks : single ? componentBlocks : blocks;
+	const componentsByRef = { 'fixture-list': component, 'fixture-map': mapComponent };
 	const draft = {
 		resolved: {
 			page: {
@@ -58,9 +68,11 @@ function Fixture() {
 }
 
 const page = <MainFrame><MainContent><Fixture /></MainContent><MainFooter /></MainFrame>;
+// A viewer's saved app layout can put its own block beside the page frame.
+const LayoutBlock = () => new URLSearchParams(useLocation().search).has('layoutblock') ? <div id="layout-block" style={{ height: 120 }}>Layout block</div> : null;
 const router = createBrowserRouter([{
 	id: 'root', loader: () => ({ user: { id: 'fixture-owner', accountKind: 'user' }, dataPlane: 'home' }),
-	children: [{ path: '/p/:id', element: page }, { path: '/t/:id', element: page }, { path: '/builder', element: page },
+	children: [{ path: '/p/:id', element: <>{page}<LayoutBlock /></> }, { path: '/t/:id', element: <Fixture /> }, { path: '/builder', element: page },
 		{ path: '/elsewhere', element: <MainFrame><MainContent><h1>Another page</h1></MainContent><MainFooter /></MainFrame> }]
 }]);
 (window as any).fixtureNavigate = (to: string) => router.navigate(to);

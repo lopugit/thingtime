@@ -245,9 +245,11 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 					applyDataRef.current();
 				});
 				// A press on a marker reaches the map too; it selects, it does not dismiss.
-				map.on('click', (event: { originalEvent?: { target?: unknown } }) => {
-					const target = event.originalEvent?.target as Element | undefined;
-					if (live && !target?.closest?.('[data-tt-map-point]')) onMapClickRef.current();
+				// The path is fixed when the press starts: selecting may already have
+				// redrawn the marker and detached the pressed element.
+				map.on('click', (event: { originalEvent?: Event }) => {
+					const onMarker = event.originalEvent?.composedPath().some((node) => (node as Partial<Element>).hasAttribute?.('data-tt-map-point'));
+					if (live && !onMarker) onMapClickRef.current();
 				});
 				map.on('error', () => { if (live) setError('Map tiles could not load.'); });
 			} catch {

@@ -99,6 +99,8 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 	const fillScreen = !draft.branch && fillScreenDraft && fillScreenDraft.pageId === page?.id ? fillScreenDraft.value : page?.crystal?.viewport === 'app';
 	const changeFillScreen = (value: boolean) =>
 		draft.branch ? draft.branch.updateMetadata({ viewport: value ? 'app' : null }) : setFillScreenDraft({ pageId: page?.id, value });
+	// A save, here or elsewhere, that changes the stored choice replaces the draft.
+	React.useEffect(() => setFillScreenDraft(null), [page?.crystal?.viewport]);
 	// The navigation logo's page menu offers this page's Edit: its Builder, as
 	// any saved webpage's own menu offers it (owner only, thingBuilderHref).
 	useNavThingEditAction(
@@ -117,7 +119,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 			: null;
 	// An app page keeps the ordinary scrolling canvas while it is being edited
 	// and in the padded container preview. A device-size preview fills its own
-	// frame; only the page itself locks the document.
+	// frame; only the page itself resizes the page frame.
 	const appPage = fillScreen && (!editorMode || editorMode === 'view') && !(editorMode && viewport?.presentation === 'container');
 	const appFrame = appPage && !(editorMode && viewport);
 	const changeMode = (mode: SeamlessMode) => {
@@ -332,9 +334,10 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 				minWidth={0}
 				boxSizing="border-box"
 				minHeight={appFrame ? 0 : '100vh'}
-				flex={appFrame ? '1 1 0' : undefined}
+				// A /t/ page has no page frame around it to take its height from.
+				{...(appFrame ? (standalone ? { height: '100dvh' } : { flex: '1 1 0' }) : {})}
 				background={previewBg}
-				paddingTop={standalone ? 0 : 'calc(var(--thingtime-safe-area-top, 0px) + var(--tt-nav-clearance, 54px))'}
+				paddingTop={standalone ? (appFrame ? 'var(--thingtime-safe-area-top, 0px)' : 0) : 'calc(var(--thingtime-safe-area-top, 0px) + var(--tt-nav-clearance, 54px))'}
 				paddingBottom={standalone ? '22px' : editorMode ? 'var(--tt-builder-toolbar-clearance, 160px)' : 0}
 				whiteSpace="normal"
 			>

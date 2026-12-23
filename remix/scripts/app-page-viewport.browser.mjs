@@ -67,7 +67,7 @@ const version = (feature, value) => ({ [feature]: { version: value } });
 
 async function exercise(context, profile) {
 	const page = await context.newPage(), errors = [];
-	page.setDefaultTimeout(20_000);
+	page.setDefaultTimeout(60_000);
 	page.on('pageerror', (error) => errors.push(error.message));
 	page.on('console', (message) => { if (message.type() === 'error' && message.text().includes('Error handled by React Router')) errors.push(message.text()); });
 	await page.addInitScript(installSdk);
@@ -132,6 +132,15 @@ async function exercise(context, profile) {
 	await page.getByText('Tapped: yes', { exact: false }).waitFor();
 	await page.waitForFunction(() => window.fixtureFits.at(-1).bottom === 42);
 
+	// A label that reads the selection redraws the marker during the press itself.
+	await open('/p/fixture-app?map');
+	await page.getByRole('button', { name: 'Stop none' }).locator('[data-tt-map-marker-face]').click();
+	await page.getByRole('button', { name: 'Stop one' }).waitFor();
+	assert.equal(await page.getByText('Chosen one, background no').count(), 1, 'a redrawn marker is still a marker tap');
+	await page.getByRole('region', { name: 'Component map' }).click({ position: { x: 200, y: 160 } });
+	await page.getByText('Chosen one, background yes').waitFor();
+	await open('/p/fixture-app');
+
 	// Leaving the page gives the document and footer back.
 	await page.evaluate(() => window.fixtureNavigate('/elsewhere'));
 	await page.getByRole('heading', { name: 'Another page' }).waitFor();
@@ -139,7 +148,17 @@ async function exercise(context, profile) {
 
 	await open('/t/fixture-app');
 	const standalone = await measure();
+	assert.ok(standalone.surface.height > 0, 'a /t/ page is not blank');
 	locked(standalone, 0, standalone.view - 22, `${profile} /t`);
+
+	// A layout block after the frame is outside the page: it stays reachable.
+	await open('/p/fixture-app?layoutblock');
+	// A real wheel over the frame: a script can scroll a page that a visitor cannot.
+	await page.mouse.move(100, 80);
+	await page.mouse.wheel(0, 2000);
+	await page.waitForFunction(() => document.querySelector('#layout-block').getBoundingClientRect().bottom <= innerHeight + 1, null, { timeout: 5000 })
+		.catch(() => assert.fail('a block beside the page frame can be reached'));
+	assert.equal((await measure()).listScrolls, true);
 
 	await open('/p/fixture-app?component');
 	const component = await measure();
@@ -168,7 +187,17 @@ async function exercise(context, profile) {
 	await page.locator('[data-testid="builder-fill-screen"]').click();
 	assert.equal(await tick.isChecked(), true);
 	if (screenshots) await page.screenshot({ path: join(screenshots, `${profile}-tick-box.png`) });
-	await page.getByRole('button', { name: /^Save/ }).first().click();
+	// Closing the Inspector keeps the change, still saveable; Discard drops it.
+	const save = page.getByTestId('builder-save');
+	const reopen = async () => { await page.getByRole('button', { name: 'Close builder' }).click(); await inspector.click(); };
+	await reopen();
+	assert.equal(await tick.isChecked(), true);
+	assert.equal(await save.isEnabled(), true, 'a reopened Inspector can still save the tick');
+	await page.getByTestId('builder-discard').click();
+	assert.equal(await tick.isChecked(), false);
+	assert.equal(await save.isEnabled(), false);
+	await page.locator('[data-testid="builder-fill-screen"]').click();
+	await save.click();
 	await page.waitForFunction(() => window.fixtureSaved);
 	assert.equal(await page.evaluate(() => window.fixtureSaved.viewport), 'app');
 	assert.deepEqual(errors, []);

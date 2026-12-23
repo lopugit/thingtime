@@ -3,7 +3,7 @@ import type { PageDelegation } from '~/api/utils/actions/delegatedRun';
 import { isCivilTime } from '~/schemas/civilDates';
 import { CONTENT_EXECUTION_READ_REQUIREMENTS } from '~/backups/contentCreation';
 import { requiresCollectionPagingContract } from './savedCollectionContract';
-import { APP_VIEWPORT_REQUIREMENTS, AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, PAGE_COLLECTION_REQUIREMENTS, LIST_WINDOW_REQUIREMENTS, usesListWindows, BUILDER_PARITY_REQUIREMENTS, usesBuilderParity, EFFECT_POINTER_REQUIREMENTS, usesEffectPointerTriggers, EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS, usesExpandedTemplateBlocks, THING_ARGUMENT_REQUIREMENTS, usesThingArguments, PASSIVE_SOURCE_REQUIREMENTS, SOURCE_INPUT_REFERENCE_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesPageCollections, usesPassiveSource, usesSourceInputReferences } from '~/schemas/authoredControls';
+import { APP_PAGE_RUNTIME_REQUIREMENTS, usesAppPageRuntime, APP_VIEWPORT_REQUIREMENTS, AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, PAGE_COLLECTION_REQUIREMENTS, LIST_WINDOW_REQUIREMENTS, usesListWindows, BUILDER_PARITY_REQUIREMENTS, usesBuilderParity, EFFECT_POINTER_REQUIREMENTS, usesEffectPointerTriggers, EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS, usesExpandedTemplateBlocks, THING_ARGUMENT_REQUIREMENTS, usesThingArguments, PASSIVE_SOURCE_REQUIREMENTS, SOURCE_INPUT_REFERENCE_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesPageCollections, usesPassiveSource, usesSourceInputReferences } from '~/schemas/authoredControls';
 import { hasLiveSourceBinding } from '~/schemas/liveSources';
 import { BUILDER_SAVE_REQUIREMENTS, requiresEditableBlockContract, requiresEditableIntrinsicContract } from './webpageBlocks';
 import { bindingsForBlocks } from '../../timeline/componentBindings';
@@ -253,6 +253,12 @@ export const hasPendingEdits = (dirty: boolean, componentEdits: Record<string, u
 // result, never as a rejection, so Save can stop and show it.
 export const COMPONENT_CONFLICT_MESSAGE = 'Component not saved: it changed somewhere else after you started editing. Discard your draft to load the newer version.';
 
+/** Refuses a save whose page or edited Components need a newer page runtime than
+ * the selected origin has. */
+export const requireAppPageRuntime = async (viewport: 'app' | null | undefined, authored: unknown): Promise<void> => {
+	if (viewport || usesAppPageRuntime(authored)) await requireThingtimeCapability('api.webpages-resolve', APP_PAGE_RUNTIME_REQUIREMENTS['api.webpages-resolve']);
+};
+
 export const saveComponentEdit = async (
 	update: (body: Record<string, unknown>) => Promise<any>,
 	componentId: string,
@@ -484,6 +490,14 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 			// Component template edits save to their own Component Things first;
 			// a refused write leaves the page and the rest of the draft unsaved.
 			const componentEdits = componentWrites(componentEditsRef.current, componentFencesRef.current);
+			const viewport = options?.viewport === undefined ? page?.crystal?.viewport : options.viewport;
+			// Checked before the first write, so a refusal leaves nothing half saved.
+			try {
+				await requireAppPageRuntime(viewport, [blocks, componentEdits]);
+			} catch (err: any) {
+				return { ok: false, error: err?.error || err?.message || 'Save failed' };
+			}
+			if (generation !== generationRef.current) return { ok: false, error: 'Page or account changed while preparing the save.' };
 			for (const { componentId, edit, expectedUpdatedAt } of componentEdits) {
 				const stored = Object.values(componentsRef.current).find((component) => component?.id === componentId);
 				const update = async (body: Record<string, unknown>) => {
@@ -517,7 +531,6 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 			// existed to inherit it from (fresh deployments before the admin seed)
 			const siteRoute = crystalBase.siteRoute || (target.kind === 'path' ? target.path : undefined);
 			const pageKey = crystalBase.pageKey || (target.kind === 'global' ? 'site-global' : undefined);
-			const viewport = options?.viewport === undefined ? crystalBase.viewport : options.viewport;
 			const crystal: WebpageCrystal = {
 				name: options?.name || crystalBase.name || 'Untitled page',
 				...(crystalBase.description ? { description: crystalBase.description } : {}),
