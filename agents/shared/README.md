@@ -149,6 +149,38 @@ question stops an unattended chat until the owner answers it.
 - Never switch the guard off, change its settings or work around it. Only the
   owner may do that. List a step it stops in your report.
 
+Commands that ask the owner, and so stop an unattended chat (checked by the
+project manager on 23 December 2026):
+
+- `git checkout -- <path>`, `git checkout --theirs -- <path>` and
+  `git restore --source=... -- <path>`
+- `git reset --hard`, `git clean -fd` and `git stash drop`
+- `rm -rf` of a folder inside the repository, or of any path that holds a
+  variable
+- `git push --force-with-lease` and `git worktree remove --force`
+- `mongosh ... dropDatabase()` and `docker rm -f`
+
+Use commands that keep the data recoverable:
+
+- Commit before you discard changes.
+- Use `git merge --abort` instead of `git reset --hard`.
+- Use `git rm -r` for tracked generated folders.
+- Use literal `/tmp/...` paths for scratch files and test databases. Stop the
+  test `mongod` and remove its literal folder instead of dropping a database.
+
+The guard reads the command line, not the contents of a script. Never put a
+command from the first list in a script file: that goes around the guard, even
+when nobody means it to. Never reword a command only to avoid the guard. Leave
+a step that needs one of these commands to the owner, and name it in the
+report. Put this section in the brief of every subagent.
+
+### Before you report a leaked secret
+
+Read the match with the secret masked, and check that the user and the host
+are real. On 23 December 2026 an alert about a database password turned out
+to be a made-up example in a review comment: its host had no DNS record. If
+the check leaves any doubt, report it as a real leak.
+
 ### Questions to the owner
 
 Every question to the owner stands alone. It says what the thing is and where
