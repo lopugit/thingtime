@@ -300,6 +300,8 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
 		[deviceStore.devices]
 	);
 	const localNode = useLocalThingtimeNode(deviceParam, deviceStore.refreshList, deviceStore.loading ? undefined : currentAccountDeviceIds);
+	const refreshLocalNode = localNode.refresh, refreshDeviceList = deviceStore.refreshList;
+	const refreshDeviceConnection = useCallback(() => Promise.all([refreshLocalNode({ quiet: true }), refreshDeviceList()]), [refreshLocalNode, refreshDeviceList]);
 	const localBattery = useLocalDeviceBattery(
 		user?.id,
 		deviceParam,
@@ -2172,6 +2174,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
 				onAction={onDeviceAction}
 				onClose={closeDevice}
 				onContextMenu={onDeviceContextMenu}
+				onConnectionChanged={refreshDeviceConnection}
 				onPermissionModeChange={setDevicePermissionMode}
 				presentation="page"
 				screenAvailability="not-installed"
@@ -2470,6 +2473,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
 				onAction={onDeviceAction}
 				onClose={closeDevice}
 				onContextMenu={onDeviceContextMenu}
+				onConnectionChanged={refreshDeviceConnection}
 				onPermissionModeChange={setDevicePermissionMode}
 				screenAvailability="not-installed"
 				state={deviceStore.selectedState}

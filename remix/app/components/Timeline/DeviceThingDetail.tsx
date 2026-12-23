@@ -5,8 +5,7 @@ import type { HistoryCard } from '../../timeline/browserModel';
 import type { TimelineEvent } from '../../timeline/contract';
 import { deviceComparison, sizeLabel, type DeviceThing, type DeviceThingStorage, type TimelineSource } from '../../timeline/sources';
 import { HistoryChangeBox } from './TimelineCompareNow';
-import { createThingStorageClient } from '../Things/thingStorageClient';
-import { ThingtimeApiError } from '../../hooks/apiFailure';
+import { setAccountCloudSync } from '../../timeline/accountCloudSync';
 import { HistoryMessages } from './TimelineMessages';
 import { VersionNameBadge } from './TimelineEventBrowser';
 
@@ -14,24 +13,6 @@ type State = { path?: string; kind?: string; size?: number | null; modifiedAt?: 
 const stateOf = (snapshot: TimelineEvent['before']) => (snapshot?.value ?? null) as State | null;
 const when = (value: string | null | undefined) => (value ? new Date(value).toLocaleString() : '—');
 const bytes = (value: number | null | undefined) => (typeof value === 'number' ? sizeLabel(value) : '—');
-
-/** Sets cloud sync on the account copy, if there is one: the same switch as
- * Sync with cloud / Keep on this device on any other Thing. */
-async function setAccountCloudSync(ownerId: string, thingId: string, cloudSync: boolean) {
-	const client = createThingStorageClient(
-		{ origin: window.location.origin, ownerId, dataPlane: 'home' },
-		{ signal: AbortSignal.timeout(30_000), assertCurrent: () => {}, onIdentityChange: () => {} }
-	);
-	let current;
-	try {
-		current = await client.read(thingId);
-	} catch (error) {
-		if (error instanceof ThingtimeApiError && error.status === 404) return;
-		throw error;
-	}
-	if (current.policy.cloudSync === cloudSync) return;
-	await client.save({ id: thingId, expectedSourceRevision: current.source.revision, expectedPolicyRevision: current.policy.revision, policy: { cloudSync } });
-}
 
 function storageText(storage: DeviceThingStorage | undefined, folder: boolean) {
 	if (!storage) return 'On this device only. Saving to your account copies its record and history, never its contents.';

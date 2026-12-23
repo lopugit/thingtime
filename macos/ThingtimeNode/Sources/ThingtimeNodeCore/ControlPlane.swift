@@ -236,6 +236,38 @@ public protocol ControlPlaneClient: Sendable {
     func reportCommand(_ report: CommandExecutionReport) async throws
 }
 
+/// The outcome of one status report for one paired device entry.
+public struct NodeCheckIn: Codable, Equatable, Sendable {
+    public enum Outcome: String, Codable, Sendable {
+        case reported
+        /// The account no longer accepts this credential: the device was
+        /// unpaired, deleted, or taken over by another machine.
+        case revoked
+        case failed
+    }
+
+    public let deviceID: String
+    public let outcome: Outcome
+
+    public init(deviceID: String, outcome: Outcome) {
+        self.deviceID = deviceID
+        self.outcome = outcome
+    }
+
+    /// Sends one status report. It never asks for remote commands, so it is
+    /// safe while the administrator's `mac.node` switch is off.
+    public static func send(deviceID: String, _ report: @Sendable () async throws -> Void) async -> NodeCheckIn {
+        do {
+            try await report()
+            return NodeCheckIn(deviceID: deviceID, outcome: .reported)
+        } catch ThingtimeAPIClientError.rejected(status: 401) {
+            return NodeCheckIn(deviceID: deviceID, outcome: .revoked)
+        } catch {
+            return NodeCheckIn(deviceID: deviceID, outcome: .failed)
+        }
+    }
+}
+
 public struct ControlPlaneSchedulerHooks: Sendable {
     public let makeHeartbeat: @Sendable () async throws -> DeviceHeartbeat
     public let dispatchCommand: @Sendable (LeasedCommand) async -> NodeResponse
