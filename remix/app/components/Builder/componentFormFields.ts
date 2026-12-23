@@ -10,25 +10,32 @@ export function registerComponentFormField(element: HTMLElement, flush: () => Pr
 	return () => { if (fields.get(element) === flush) fields.delete(element); };
 }
 
-export async function flushComponentFormFields(root: HTMLElement, current: () => boolean = () => true, keep: KeepField = () => true): Promise<SavedFields> {
+async function flushEach(root: HTMLElement, current: () => boolean, keep: KeepField = () => true): Promise<{ element: HTMLElement; values: SavedFields }[]> {
 	const nodes = [...(root.matches('[data-tt-form-field]') ? [root] : []), ...Array.from(root.querySelectorAll<HTMLElement>('[data-tt-form-field]'))].filter(keep);
 	const pending = nodes.map(element => ({ element, flush: fields.get(element) })).filter(entry => !!entry.flush);
 	if (!current()) throw new Error('The form changed before it could be saved.');
 	const saved = await Promise.all(pending.map(async ({ element, flush }) => {
 		const values = await flush!();
 		if (!current() || !root.contains(element) || fields.get(element) !== flush) throw new Error('The form changed while it was being saved.');
-		return values || {};
+		return { element, values: values || {} };
 	}));
 	if (!current()) throw new Error('The form changed while it was being saved.');
-	return Object.assign({}, ...saved);
+	return saved;
+}
+
+export async function flushComponentFormFields(root: HTMLElement, current: () => boolean = () => true, keep?: KeepField): Promise<SavedFields> {
+	return Object.assign({}, ...(await flushEach(root, current, keep)).map(({ values }) => values));
 }
 
 /** Freeze ordinary inputs at the original activation; only registered controls
- * may replace their values after their awaited latest-save boundary. */
-export async function captureComponentFormFields(root: HTMLElement, gather: GatherFields, current: () => boolean, keep?: KeepField): Promise<Record<string, unknown>> {
-	const snapshot = gather(root, keep);
-	const saved = await flushComponentFormFields(root, current, keep);
-	return { ...snapshot, ...saved };
+ * may replace their values after their awaited latest-save boundary. Answers
+ * one set of fields for the root and one for each scope inside it, all read
+ * before the first wait. Each registered control saves once. */
+export async function captureComponentFormFields(root: HTMLElement, gather: GatherFields, current: () => boolean, keep?: KeepField, inside: (HTMLElement | null)[] = []): Promise<SavedFields[]> {
+	const scopes = [root, ...inside];
+	const snapshots = scopes.map((scope) => scope ? gather(scope, keep) : {});
+	const saved = await flushEach(root, current, keep);
+	return scopes.map((scope, index) => Object.assign({}, snapshots[index], ...saved.filter(({ element }) => scope?.contains(element)).map(({ values }) => values)));
 }
 
 /** Marks the element a keyed ttEach row draws as (HtmlThingRenderer). Not an
@@ -66,9 +73,7 @@ export const formFieldsOf = (control: Element): KeepField => {
  * of the group. In a row, the static inputs beat fields outside that row. */
 export async function captureActionInputs(control: HTMLElement, group: HTMLElement, inputs: SavedFields, gather: GatherFields, current: () => boolean): Promise<SavedFields> {
 	const row = rowFormScope(control, group), marker = scopeInside(MARKER, control, group);
-	const keep = formFieldsOf(control);
-	const capture = (scope: HTMLElement | null) => scope ? captureComponentFormFields(scope, gather, current, keep) : {};
-	const fields = await capture(group), markerFields = await capture(marker), rowFields = await capture(row);
+	const [fields, markerFields, rowFields] = await captureComponentFormFields(group, gather, current, formFieldsOf(control), [marker, row]);
 	if (!row) return { ...inputs, ...fields, ...markerFields };
 	return marker && row.contains(marker) ? { ...fields, ...inputs, ...rowFields, ...markerFields } : { ...fields, ...markerFields, ...inputs, ...rowFields };
 }

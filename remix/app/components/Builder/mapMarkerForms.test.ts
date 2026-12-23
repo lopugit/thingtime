@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { clickTtActionForEnter } from '../Actions/useTtActionClicks';
-import { captureActionInputs, formFieldsOf } from './componentFormFields';
+import { captureActionInputs, formFieldsOf, registerComponentFormField } from './componentFormFields';
 import { expandedActionGroup } from './PageActionSurface';
 import { gatherFormFields } from './webpageRuntime';
 
@@ -102,6 +102,17 @@ test('field precedence for a marker button, a row button and a button outside bo
 	// A button outside every marker still reads the whole group.
 	const save = button();
 	assert.deepEqual(await sent(save, el('div', {}, marker(field('note', 'typed')), save), { note: '' }), { note: 'typed' });
+});
+
+for (const [name, scope] of Object.entries({ 'a map marker': marker, 'a keyed list row': row })) test(`a button in ${name} sends what its fields held at the press, not what is typed while the group saves`, async () => {
+	const press = button(), note = field('note', 'at the press'), rich = el('div', { 'data-tt-form-field': '' });
+	let finish!: () => void;
+	const unregister = registerComponentFormField(rich as never, () => new Promise((resolve) => { finish = () => resolve({ story: 'saved' }); }));
+	const pending = sent(press, el('div', {}, rich, scope(note, press)), { stop: 'one' });
+	note.attributes.value = 'typed later';
+	finish();
+	assert.deepEqual(await pending, { stop: 'one', story: 'saved', note: 'at the press' });
+	unregister();
 });
 
 test('a required field in another marker does not count for this one', () => {
