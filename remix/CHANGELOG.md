@@ -557,6 +557,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   `.graphifyignore` skips the React copies and generated bundles in
   `docs/design`, which made up a third of the graph. (#1789)
 
+- 2026-12-23: **Desktop releases build again.** The installer that ships inside
+  Thingtime for Mac could start `git`, which on a Mac without developer tools
+  makes macOS ask to install them. A release test refused that, so every
+  desktop release from `main` stopped. The installer now starts `git` only in a
+  source checkout. **Claude (AI)**
 - 2026-12-23: **You can change your docs home.** On the web `/docs` is now
   drawn by a saved Builder page. Settings → Appearance → **Customise docs home
   in Builder** opens your copy. Change or move the header, any topic card, any
