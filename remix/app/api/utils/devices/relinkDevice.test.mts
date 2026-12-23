@@ -28,8 +28,8 @@ const updateRows = (rows: any[], query: any, update: any, all = false) => {
 };
 let sessions: any[], things: any[];
 const collection = (rows: () => any[]) => ({
-	findOne: async (query: any) => rows().find((row) => matches(row, query)) ?? null,
-	find: (query: any) => { const cursor: any = { toArray: async () => rows().filter((row) => matches(row, query)) }; for (const step of ['sort', 'limit', 'skip', 'project']) cursor[step] = () => cursor; return cursor; },
+	findOne: async (query: any) => structuredClone(rows().find((row) => matches(row, query)) ?? null),
+	find: (query: any) => { const cursor: any = { toArray: async () => structuredClone(rows().filter((row) => matches(row, query))) }; for (const step of ['sort', 'limit', 'skip', 'project']) cursor[step] = () => cursor; return cursor; },
 	insertOne: async (row: any, options: any) => { if (row.purpose !== 'device-pairing') assert.equal(options?.session, transaction); rows().push(row); },
 	updateOne: async (query: any, update: any) => updateRows(rows(), query, update),
 	updateMany: async (query: any, update: any, options: any) => { assert.equal(options.session, transaction); return updateRows(rows(), query, update, true); },
