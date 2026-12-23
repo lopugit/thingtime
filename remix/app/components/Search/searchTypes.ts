@@ -23,6 +23,8 @@ export type SearchThing = {
   tags: string[];
   createdAt: string;
   updatedAt: string;
+  /** Inside an app data folder: show plain values only. */
+  appData?: true;
   // Present only when the server actually ran Mongo text relevance ranking.
   rankScore?: number;
 };

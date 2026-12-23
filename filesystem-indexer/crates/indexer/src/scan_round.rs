@@ -261,7 +261,10 @@ fn configuration_key(configuration: &IndexConfiguration) -> Result<String, Index
     let mut key = configuration.clone();
     key.changed_paths.clear();
     key.resource_limits = IndexResourceLimits::default();
+    // The prefix names the publication method: a round another method began
+    // publishing is started again rather than finished by this one.
     serde_json::to_string(&key)
+        .map(|key| format!("2:{key}"))
         .map_err(|error| IndexerError::new("invalid_configuration", error.to_string()))
 }
 

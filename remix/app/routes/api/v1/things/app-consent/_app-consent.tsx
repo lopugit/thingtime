@@ -5,8 +5,9 @@ import { getThingsCollection } from '~/api/utils/mongodb/collections';
 import { isCustomMongoEndpointActive } from '~/api/utils/mongodb/endpoint';
 import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
 import { accountFeatureLimits } from '~/api/utils/subscriptions/accountFeatureLimits';
+import { ensureAppDataFolder } from '~/api/utils/things/appDataFolder';
 import { appRootOf, isAppConsentPurpose, setAppConsent } from '~/api/utils/things/appConsent';
-import { canViewInherited, viewerOf, withFriendIds, withLinkKeys, withThingLink, type ThingDoc } from '~/api/utils/things/things';
+import { canViewInherited, isFail, viewerOf, withFriendIds, withLinkKeys, withThingLink, type ThingDoc } from '~/api/utils/things/things';
 
 // POST /api/v1/things/app-consent — the signed-in visitor agrees, once per app,
 // to one named purpose, or takes that back. The server works out which app the
@@ -30,6 +31,12 @@ export const action = async ({ request }: { request: Request }) => {
 	// Taking it back always works, also after access to the page ended, and never
 	// says whether the page exists.
 	if (body.agreed && (!page || !await canViewInherited(page, viewer))) return refuse(404, 'Page not found');
+	// Agreeing to app data makes the visitor's private folder. Taking it back leaves
+	// the folder and everything in it.
+	if (body.agreed && body.purpose === 'app-data') {
+		const folder = await ensureAppDataFolder(viewer, page!);
+		if (isFail(folder)) return refuse(folder.status, folder.error);
+	}
 	if (page) await setAppConsent(things, user.id, await appRootOf(things, page), body.purpose, body.agreed, page);
 	return json({ ok: true, purpose: body.purpose, agreed: body.agreed }, { headers });
 };

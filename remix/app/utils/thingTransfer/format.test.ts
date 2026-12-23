@@ -42,6 +42,16 @@ test('rejects ownership, ACLs, tokens and raw database metadata at the record bo
   }
 });
 
+test('the app mark is true or absent, and names no app', () => {
+  const value = fixture();
+  Object.assign(value.things[0], { appWritten: true });
+  assert.equal(validateTransfer(value).things[0].appWritten, true);
+  for (const mark of [false, null, { rootId: 'app' }]) {
+    Object.assign(value.things[0], { appWritten: mark });
+    assert.throws(() => validateTransfer(value), /Invalid app mark/);
+  }
+});
+
 test('rejects unsupported formats, duplicate IDs, missing roots and missing relations', () => {
   for (const mutate of [
     (v: any) => { v.version = 2; },

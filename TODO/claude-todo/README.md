@@ -1,6 +1,6 @@
 # 🧠 Thingtime × Claude — Feature To-Do
 
-[58 — Run grants, per-item sharing and roles](58-run-grants-and-item-sharing.md) — milestone 1 is live and milestone 2 is built, waiting for review; run ticks per Action, per-item sharing and reads on page load, then tokens and private app data.
+[58 — Run grants, per-item sharing and roles](58-run-grants-and-item-sharing.md) — milestone 1 is live, and milestones 2 and 5 are built, waiting for review; run ticks per Action, per-item sharing and reads on page load, then tokens and private app data.
 
 [57 — Shared Rust index/sync](57-shared-rust-index-sync.md) — in progress; shared database, native cutover and verified recovery.
 

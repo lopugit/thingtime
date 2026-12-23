@@ -12,7 +12,8 @@ export function createBrowserActionHost(
 	actor: () => string | undefined,
 	transport: typeof fetch = fetch,
 	requireCapability = requireThingtimeCapability,
-	scope?: { signal?: AbortSignal; expectedDataPlane?: string | null; currentDataPlane: () => string | null }
+	scope?: { signal?: AbortSignal; expectedDataPlane?: string | null; currentDataPlane: () => string | null },
+	page?: string
 ): BrowserActionHost {
 	const assertIdentity = (id: string) => {
 		scope?.signal?.throwIfAborted();
@@ -46,7 +47,7 @@ export function createBrowserActionHost(
 		return data;
 	};
 	return { assertIdentity, request, prepare: async (action, inputs, id, signal) => {
-		const response: any = await request({ path: '/api/v1/actions/run', method: 'POST', feature: 'api.actions-run', minimumVersion: '1.40.0', maxResultBytes: null, query: {}, body: { action, inputs, source: 'component', execution: 'browser', executionVersion: '1.40.0' } }, id, signal);
+		const response: any = await request({ path: '/api/v1/actions/run', method: 'POST', feature: 'api.actions-run', minimumVersion: '1.40.0', maxResultBytes: null, query: {}, body: { action, inputs, source: 'component', execution: 'browser', executionVersion: '1.51.0', ...(page ? { page } : {}) } }, id, signal);
 		if (response.status !== 'prepared') throw new Error('Use a browser Action when composing browser flows');
 		return response;
 	} };

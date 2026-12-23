@@ -9,6 +9,7 @@ import {
 } from '../mongodb/collections';
 
 import { hashPassword } from './passwords';
+import { nudgeLive } from '../live/liveLink';
 import { revokedSessionPipeline } from './sessions';
 import { consumeSingleUseToken, createSingleUseToken, type ConsumeTokenResult } from './singleUseTokens';
 import { findUserById, readUserVaultKey, setUserPasswordHash } from './users';
@@ -77,5 +78,6 @@ export const applyPasswordReset = async (userId: string, password: string): Prom
     // in-flight 2FA login started against it should not be completable
     (await getAuthOtpsCollection()).deleteMany({ userId, consumedAt: null })
   ]);
+  nudgeLive(userId, 'revoked');
   return true;
 };

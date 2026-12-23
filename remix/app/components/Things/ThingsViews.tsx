@@ -30,7 +30,7 @@ import {
   formatWhen,
   interpolateRenderTree,
   isFolder,
-  isBuilderApp,
+  isAppDataFolder, isBuilderApp,
   primaryKindOf,
   thingDisplayName,
   thingBuilderHref,
@@ -82,7 +82,7 @@ const ThingPreviewBox = ({
   fallback: React.ReactNode;
   schemaRender?: Record<string, unknown> | null;
 }) => {
-  if (isFolder(thing) || thing.libraryArchivePresentation === 'metadata') return <>{fallback}</>;
+  if (isFolder(thing) || thing.appData || thing.libraryArchivePresentation === 'metadata') return <>{fallback}</>;
   if (fileMediaReference(thing)) return <ThingFilePreview thing={thing} thumbnail fallback={fallback} />;
   let body: React.ReactNode;
   if (schemaRender) {
@@ -323,12 +323,12 @@ const selectionStyles = (selected: boolean) =>
 
 const KindChip = ({ thing }: { thing: ThingsThing }) => (
 	<Text color="var(--tt-muted, #9a9aa6)" fontFamily="var(--tt-font-mono, monospace)" fontSize="10px" textTransform="uppercase">
-    {isBuilderApp(thing) ? 'app' : primaryKindOf(thing)}
+    {isBuilderApp(thing) ? 'app' : isAppDataFolder(thing) ? 'app data' : primaryKindOf(thing)}
   </Text>
 );
 
 const ThingIconDisplay = ({ thing, size = 34 }: { thing: ThingsThing; size?: number }) =>
-  isBuilderApp(thing) && typeof thing.crystal.iconUrl === 'string' && thing.crystal.iconUrl
+  !thing.appData && isBuilderApp(thing) && typeof thing.crystal.iconUrl === 'string' && thing.crystal.iconUrl
     ? <Image alt="" src={thing.crystal.iconUrl} boxSize={`${size}px`} borderRadius="8px" objectFit="cover" />
     : <Text fontSize={`${size}px`} lineHeight="1.1">{thingIcon(thing)}</Text>;
 
@@ -393,7 +393,7 @@ export const ThingsGridView = ({
     {items.map((thing) => {
       const selected = handlers.selected.has(thing.id);
       const iconBlock = <ThingIconDisplay thing={thing} />;
-      const thumbnail = fileMediaReference(thing) ? <ThingFilePreview thing={thing} thumbnail fallback={iconBlock} /> : iconBlock;
+      const thumbnail = !thing.appData && fileMediaReference(thing) ? <ThingFilePreview thing={thing} thumbnail fallback={iconBlock} /> : iconBlock;
       return (
         <Flex
           key={thing.id}

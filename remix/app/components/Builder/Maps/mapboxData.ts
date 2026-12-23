@@ -121,6 +121,28 @@ export function mapboxHeight(value: unknown): number | string {
 	return 420;
 }
 
+export type MapboxPadding = { top: number; right: number; bottom: number; left: number };
+const DEFAULT_FIT_PADDING = 42;
+const MAX_FIT_PADDING = 4096;
+
+/** Pixels kept clear around fitted points. A side that is missing or not a number keeps the default. */
+export function mapboxFitPadding(value: unknown): MapboxPadding {
+	const side = (input: unknown, fallback: number) => {
+		const parsed = typeof input === 'number' || (typeof input === 'string' && input.trim()) ? Number(input) : NaN;
+		return Number.isFinite(parsed) ? Math.min(MAX_FIT_PADDING, Math.max(0, parsed)) : fallback;
+	};
+	const sides = value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
+	const every = side(value, DEFAULT_FIT_PADDING);
+	return { top: side(sides?.top, every), right: side(sides?.right, every), bottom: side(sides?.bottom, every), left: side(sides?.left, every) };
+}
+
+/** The SDK ignores a fit whose padding leaves no map, so shrink it to leave a tenth of each axis. */
+export function boundMapboxPadding(padding: MapboxPadding, width: number, height: number): MapboxPadding {
+	const ratio = (used: number, size: number) => (size > 0 && used > size * 0.9 ? (size * 0.9) / used : 1);
+	const x = ratio(padding.left + padding.right, width), y = ratio(padding.top + padding.bottom, height);
+	return { top: padding.top * y, right: padding.right * x, bottom: padding.bottom * y, left: padding.left * x };
+}
+
 /** Only the active route may consume a live, in-memory Navigation result. */
 export function activeMapboxNavigation(value: unknown, routeId: unknown): Record<string, any> | null {
 	return value && typeof value === 'object' && !Array.isArray(value) && typeof routeId === 'string' && routeId &&

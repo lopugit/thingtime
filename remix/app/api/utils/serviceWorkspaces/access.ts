@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { trustedOwnData } from '../things/appDataMembership';
 import { hasRelationalAclEntries, rootAcl } from '../things/relationalAcl';
 import { attachmentIsBlocked, attachmentModerationStatus } from '../moderation/moderationCore';
 import { getThingsCollection } from '../mongodb/collections';
@@ -48,6 +50,9 @@ export async function loadWorkspaceAccess(rootId: string, viewer: Viewer): Promi
 	cache.set(rootId, result);
 	return result;
 }
+/** Ids inside a workspace come from its root, so they name one place only. */
+export const serviceStableId = (root: string, part: string) => 'service-' + createHash('sha256').update(`${root}:${part}`).digest('hex').slice(0, 40);
+export const serviceMemberId = (root: string, userId: string) => serviceStableId(root, `member:${userId}`);
 async function readAccess(rootId: string, viewerId: string): Promise<WorkspaceAccess | null> {
 	const things = await getThingsCollection();
 	const root = (await things.findOne({ shareId: rootId, thingtime: 'folder' } as any)) as any;
@@ -59,8 +64,12 @@ async function readAccess(rootId: string, viewerId: string): Promise<WorkspaceAc
 	let member: ServiceRecord | null = null;
 	let role: ServiceRole = 'Admin';
 	if (viewerId !== ownerId) {
+		// The workspace gives a member row this id, and no app can choose an id or
+		// remove its mark. Where the owner files the row does not matter.
 		const membership = (await things.findOne({
 			ownerId,
+			shareId: serviceMemberId(rootId, viewerId),
+			...trustedOwnData(),
 			thingtime: 'data',
 			'crystal.workspaceId': rootId,
 			'crystal.recordType': 'member',
@@ -78,7 +87,7 @@ async function readAccess(rootId: string, viewerId: string): Promise<WorkspaceAc
 		role = member.values.role;
 	}
 	const docs = await things
-		.find({ ownerId, thingtime: 'data', 'crystal.workspaceId': rootId })
+		.find({ ownerId, thingtime: 'data', ...trustedOwnData(), 'crystal.workspaceId': rootId })
 		.limit(MAX_WORKSPACE_RECORDS + 1)
 		.toArray();
 	if (docs.length > MAX_WORKSPACE_RECORDS) throw new Error('Workspace record limit exceeded. Contact support to expand this workspace.');
@@ -86,6 +95,7 @@ async function readAccess(rootId: string, viewerId: string): Promise<WorkspaceAc
 		.filter(
 			(doc: any) =>
 				isServiceKind(doc.crystal?.recordType) &&
+				(doc.crystal.recordType !== 'member' || doc.shareId === serviceMemberId(rootId, String(doc.crystal.values?.userId))) &&
 				!attachmentIsBlocked(doc) &&
 				(viewerId === ownerId ||
 					(attachmentModerationStatus(doc) !== 'pending' && (doc.crystal.recordType === 'member' || workspaceRootFor(doc) === rootId)))

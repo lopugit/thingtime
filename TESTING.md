@@ -87,6 +87,48 @@ Manual, with two synthetic accounts, one group and a synthetic board that has
 - [ ] A new group can say what it is for, and the text shows beside its tick.
 - [ ] Desktop and 390 px, light and dark, and keyboard only: every tick has a
       visible focus ring, and long names wrap.
+## App data folder: each person's own data (2026-12-23)
+
+Automated: `test:acl:relational`, `test:actions`, `test:webpages` and
+`test:app-data-folder:integration`. The last one uses the set-up of "Run
+grants" above and 2 accounts.
+
+Manual, with two synthetic accounts and a public page that has a button for a
+server Action with `appData: true`:
+
+- [ ] Owner: the button works as any other, and its result reaches the page.
+- [ ] Another account: the first press asks, naming the app and its author, and
+      says that what you enter could be sent to them. **Not now** saves nothing. **Agree** saves in a new private folder, and Thingtime's toast
+      links to it.
+- [ ] Make the Action fail: the toast says so. The button, the page and the
+      answer of `/api/v1/actions/run` are the same as after a success, with no
+      busy state, message or refresh.
+- [ ] The folder shows **app data** in Things. The app's author cannot open it.
+- [ ] **Stop** keeps the folder, and the next press asks again. So does the
+      next press after deleting the folder, and a new folder is made.
+- [ ] Put a data Thing with a `renderComponent` that holds an image address in
+      the folder (as its owner). Its page, preview and card show plain values,
+      and the network log has no request to that address.
+- [ ] Move a Thing that the app saved out of the folder, copy it, and export
+      and import it: each one still shows plain values. After
+      `POST /api/v1/things/bulk` with `{ op: 'trust' }` the named one draws as
+      an ordinary Thing, and the others do not.
+- [ ] Let an app save a `member` record for its author's account in a person's
+      folder: the author cannot open that person's service workspace. A member
+      whom the owner added keeps access after the owner moves the member's row
+      to another folder.
+- [ ] Delete a marked Thing through the MCP: the preview says to recover it from
+      History, and undo does not create it again.
+- [ ] A browser Action that posts `{ op: 'trust' }` to `/api/v1/things/bulk` is
+      refused before a request is sent.
+- [ ] Share the folder with somebody and press the button: nothing is saved,
+      and only the visitor's toast says why.
+- [ ] The Action page has one line that says it uses the runner's folder.
+- [ ] Export the folder with the default options while the app's schema is
+      private: the file downloads, and the dialog stays open with one line that
+      says the app's own definitions are not included.
+- [ ] Desktop and 390 px, light and dark, and keyboard only.
+
 ## Editing Components in place (2026-12-18)
 
 - [x] 2026-12-18: In Edit with **Components** selected, the first click on a
@@ -233,6 +275,31 @@ for numbers. See [Builder lists, scrolling and state](docs/builder-lists-and-scr
       `#tt-readable-docs`. Browsers get the static CDN shell by design, so check
       readable HTML with `curl`, not Chrome.
 
+## App pages, map padding and map taps (2026-12-23)
+
+Run `test:app-page:browser`, `test:webpages`, `test:maps` and
+`test:agent-overview` from `remix/`. The browser test draws the real page host,
+page frame and footer at 1280px and 360px with a synthetic page and map SDK.
+
+- [ ] A Webpage with `viewport: "app"` never scrolls the document
+      (`documentElement.scrollHeight === innerHeight`), shows no footer, starts
+      under the top bar, ends at the bottom edge (or above a navbar's bottom
+      dock), and its inner list scrolls. Check `/p/`, `/t/` (which has no page
+      frame, so a blank page is the failure) and a page made of one full-height
+      Component. A block that a saved app layout puts beside the page frame can
+      still be scrolled to.
+- [ ] Moving from an app page to any other page restores scrolling and the footer.
+- [ ] A page without `viewport` looks and scrolls as before.
+- [ ] Builder, Page, **Fill the screen (app page)** is off by default. Ticking it
+      shows in View before saving, survives Save and reload, and unticking
+      clears it. Edit and Layout keep the scrolling canvas.
+- [ ] `fitPadding` keeps fitted points clear of a sheet and refits when its
+      page-state value changes. `onMapClick` runs on the map background, never
+      on a marker, even when its label reads the selection and redraws.
+- [ ] Tick the box, close and reopen the Inspector: Save still works, and
+      Discard unticks it. Saving to a server below `api.webpages-resolve` 1.34.0
+      is refused with a message.
+
 ## Builder pitfalls: selects, form scope, refresh, remembered filters (2026-12-13)
 
 Run `test:builder-pitfalls:browser`, `test:seo`, `test:api-capabilities` and
@@ -377,6 +444,9 @@ Run `npm --prefix remix run test:webpages`, `test:large-pages:browser` and
 `node --import tsx --test app/components/ComponentsLibrary/componentTemplate.test.ts`
 from `remix/`. See [fast Builder pages](docs/builder-performance.md).
 
+- [ ] `npm --prefix remix run test:builder-rerenders:browser` passes. For a
+      changed page, run `check:builder-rerenders` on its export for each key a
+      control writes: only the Components that read the key redraw.
 - [ ] On a page with a filters component and a 50+ card list component, open
       DevTools with a 4–6× CPU slowdown at 360px. Type a word into a page-state
       text field the list does not read (for example a profile name): every
@@ -1164,7 +1234,10 @@ See [the runbook](docs/agent-browsers.md) for commands and evidence boundaries.
       At desktop and mobile widths, verify same-page URL filters preserve the
       input and focus, Enter applies the query, permitted refreshes retain
       content, stale responses cannot win, and cached results survive reload.
-      Changing the selected target or viewer must clear the old result and
+      A `tt-collection` whose own source lists the filter in
+      `retainOnInputChange` keeps its row elements, with one loading indicator
+      and no empty message, until the new rows land.
+      Changing the selected target or viewer must clear the old result, rows and
       local draft before the replacement can render.
 - [ ] Use an external `AGENT_OVERVIEW_AUTHORED_THINGS` JSON fixture to identify
       disposable local saved Things. Keep it outside Git and verify selected
@@ -1834,6 +1907,11 @@ persisted; every check is client-side.
   names wrap and action groups fit without horizontal overflow. This fixture
   proves UI behavior only; signed-in native picker acceptance is separate.
 
+- [ ] Live link (`mac.live` on, `mac.node` off): with a device page open, the
+  Mac reads as connected, a remote command runs at once, and the idle page makes
+  no repeated API calls. Close the page; the Mac's reports stop. Unpair; its
+  link closes. Put the Mac to sleep; the page shows it offline within three
+  minutes. Local steps: `cloudflare/live/README.md`.
 - [ ] Device connection settings: on a Mac, phone and other device page, expand
   **Connection settings**. Verify pairing, last check-in, automatic reports and
   type at 390px and desktop. Cancel and confirm **Unpair**; focus moves to Cancel
@@ -13092,6 +13170,17 @@ Manual (signed in, after `POST /api/v1/admin/webpages/seed-demos`):
   `THINGTIME_TEST_PLAYWRIGHT_MODULE=<dir>/node_modules/playwright/index.mjs`
   when Playwright is not installed in the repo) and the `field-rows` screens
   in `test:quiet-surfaces:browser`.
+- [ ] Your own field rows: run `npm --prefix remix run test:field-rows:browser
+  -- <evidence-dir>` (`pixels`, `actions` or `speed` as a second argument runs
+  one part; `TT_PLAYWRIGHT_MODULE` picks an installed Playwright). It compares
+  the built-in rows with a saved default copy at 900 and 360 px in light and
+  Midnight, runs every control in both, and times typing with 391 rows open.
+  Then by hand with a synthetic account: Settings → Appearance → **Customise
+  password entries in Builder**, change one row, save, and open an entry. Your
+  row draws; a secret stays out of the page until **Show**; Copy, Edit, Cancel
+  and Save work as before. Delete the page: the built-in rows return after a
+  reload. Repeat with **Customise Thing data in Builder** on `/thing/<id>`. An
+  account with no copy must not request `ShellPageHost` for a row.
 - [ ] Password copy: in an authorized synthetic entry in view mode, press a
   field row (**Copy <label>**) by mouse and keyboard while masked and shown.
   Verify the exact current value is written, the visibility state is unchanged
@@ -16854,6 +16943,33 @@ separate from deterministic discovery/lease tests.
       sticks at 64 px in both.
 - [ ] Builder passwords page, not yet checked: the real desktop app (keeps the
       native page), an authenticator setup sent by a native app, and passkeys.
+- [x] 2026-12-23: Builder docs home (`/docs`). Production build, local isolated
+      stack, fixed clock, signed out and signed in. 1280, 1680 (three columns)
+      and 360 px, Thingtime and Midnight, plus the pointer on a card button and
+      on a Reference map row at 1280 px. Builder page against the native
+      layout: 0 to 5 px differ on all 20 comparisons, with the moving navbar
+      hidden. Native layout, main's page against this branch: 0 px on all 10.
+      Check 1680 px: the native "On this page" sits 96px lower than its place
+      in the code suggests (`position: sticky` in a box that never scrolls).
+- [x] 2026-12-23: Builder docs home, behaviour, signed out and signed in: the
+      six card buttons and seven rows open their page without a reload, and
+      Back returns to `/docs`. Each "On this page" link puts its card at the
+      top of the window; Back, Forward and a second click on the same link
+      work. A fresh load of `/docs#design-system` shows that card at the top,
+      and it stays there when the Builder module arrives late. Tab visits all
+      18 links in page order, and Enter opens one. Command-click opens a new
+      tab. The docs search still shows results. No sideways scroll, and no
+      console message that the native page does not have.
+- [x] 2026-12-23: Builder docs home, module held back: the native layout shows.
+      With a stand-in for the desktop app's bridge the native layout stays and
+      the module is never requested.
+- [x] 2026-12-23: Builder docs home, editing. Settings → Appearance →
+      **Customise docs home in Builder**, then **Elements**. Click a card's
+      heading, click again and type, then the same on one Reference map row.
+      **Save**: `/docs` shows both after a reload, the other rows are unchanged
+      and the card's button still works. **Reset to default** restores the page.
+- [ ] Builder docs home, not yet checked: the real desktop app (keeps the
+      native page), Safari and Firefox, a real phone, and a screen reader.
 - [x] 2026-12-18: Dark buttons on rebuilt Builder pages hover like native.
       Chakra's neutral solid Button merges its own hover (`bg: ttInk.600`,
       the theme's text colour) with the theme's dimming, so a native dark
@@ -18890,6 +19006,11 @@ the isolated real-API/browser command and the metadata-only session boundary.
 - Include an owned Component and another account's private Component. The owned
   definition is captured; the inaccessible one remains explicitly unavailable.
   Large/deep trees must not bypass Component ACLs, CAS or transactional history.
+- Save a typed Thing (page, Component) past MongoDB's 180-level nesting, through
+  create and update. It answers a clear 400 that names the 179-level crystal
+  bound, never a 500, and the stored Thing is unchanged; exactly 179 levels save
+  and read back. `test:schemas` (`storableNesting.test.ts`) covers the bound for
+  page, Component and data crystals, and the acceptance above covers the real API.
 - Compare/restore Components nested inside containers, elements, collections and
   inactive conditions. Match stable block IDs, preserve duplicate-ID refusal,
   reject ancestor cycles and permit reused objects/lists in separate positions.

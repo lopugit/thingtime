@@ -9,8 +9,10 @@ import type { ThingDoc } from './things';
 // out, and no audience, token or run check can match it. It grants nothing by
 // itself: each feature checks it beside its own permission checks.
 
-/** Add a purpose here when another feature needs its own agreement. */
-export const APP_CONSENT_PURPOSES = ['page-load'] as const;
+/** Add a purpose here when another feature needs its own agreement.
+ * `page-load`: the app owner's rows may load when the page opens.
+ * `app-data`: the app may use the visitor's own private data folder for it. */
+export const APP_CONSENT_PURPOSES = ['page-load', 'app-data'] as const;
 export type AppConsentPurpose = (typeof APP_CONSENT_PURPOSES)[number];
 export const isAppConsentPurpose = (value: unknown): value is AppConsentPurpose => APP_CONSENT_PURPOSES.includes(value as AppConsentPurpose);
 export type AppRoot = { id: string; ownerId: string };
