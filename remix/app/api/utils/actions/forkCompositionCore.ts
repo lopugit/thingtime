@@ -1,5 +1,6 @@
-import { storedComponentScope, visitStoredBlocks, blockActionTemplate, type CompositionReference } from './sharedCompositionCore';
-import { visitStoredMapSourceActions, visitStoredTemplateActions } from '../../../components/ComponentsLibrary/componentTemplate';
+import { storedComponentScope, visitStoredBlocks, blockTemplates, type CompositionReference } from './sharedCompositionCore';
+import { serverScanGuard } from '../serverWorkGuard';
+import { visitStoredTemplate, type StoredTemplateAction, type StoredTemplateNode } from '../../../components/ComponentsLibrary/componentTemplate';
 
 // Rewrite executable references, not arbitrary text containing an id. All
 // copied ids are allocated before writing, so cycles and forward references
@@ -11,80 +12,50 @@ export const rewriteComposition = (
 	contexts: (Record<string, unknown> | undefined)[] = [undefined]
 ): Record<string, any> => {
 	const crystal = JSON.parse(JSON.stringify(original));
-	if (kinds.includes('component') || kinds.includes('schema')) {
-		for (const args of contexts)
-			visitStoredTemplateActions(crystal.render, kinds.includes('component') ? storedComponentScope(crystal, args) : {}, (action, node, raw) => {
-				if (action === raw && typeof node.ttAction === 'string' && !node.ttAction.includes('{')) return;
-				const copied = map('action', action);
-				if (copied === action) return;
-				const refs = Array.isArray(node.ttActionRefs) ? node.ttActionRefs : [];
-				node.ttActionRefs = [[raw, copied], ...refs.filter((entry) => Array.isArray(entry) && entry[0] !== raw)];
-			});
-	}
 	const field = (object: any, name: string, kind: CompositionReference['kind']) => {
 		if (object && typeof object[name] === 'string') object[name] = map(kind, object[name]);
 	};
-	const mapSources = (props: unknown) => visitStoredMapSourceActions(props, (action, source) => {
-		source.action = map('action', action);
-	});
-	const render = (node: any): void => {
-		if (!node || typeof node !== 'object') return;
-		if (Array.isArray(node)) {
-			node.forEach((child) => render(child));
-			return;
-		}
-		if (typeof node.ttAction === 'string' && !/[{}$]/.test(node.ttAction)) field(node, 'ttAction', 'action');
-		if (node.tag === 'tt-dialog' || node.chakra === 'Dialog') field(node.props, 'closeOnAction', 'action');
-		if (node.tag === 'tt-mapbox') mapSources(node.props);
-		if (node.tag === 'tt-collection' || node.chakra === 'Collection') {
-			field(node.props?.source, 'action', 'action');
-			const row = node.props?.itemTemplate;
-			render(row && typeof row === 'object' && 'ttTemplate' in row ? row.ttTemplate : row);
-		}
-		render(node.children);
-		render(node.rawChildren);
-		render(node.ttMerge);
-		if (node.ttTemplates && typeof node.ttTemplates === 'object' && !Array.isArray(node.ttTemplates)) {
-			Object.values(node.ttTemplates).forEach((body) => render(body));
-			render(node.node);
-		}
-		if (node.ttUse !== undefined || node.ttSlot !== undefined) render(node.fallback);
-		if (node.ttUse !== undefined && node.slots && typeof node.slots === 'object' && !Array.isArray(node.slots)) Object.values(node.slots).forEach((content) => render(content));
-		for (const part of [node.ttIf?.then, node.ttIf?.else, node.ttRepeat?.node, node.ttEach?.node, node.ttEach?.empty, node.ttEach?.before, node.ttEach?.after, node.ttMap?.default, node.ttLet?.node, node.ttLet?.onError, node.onError])
-			render(part);
-		if (node.ttMap?.values && typeof node.ttMap.values === 'object') Object.values(node.ttMap.values).forEach((child) => render(child));
+	const guard = serverScanGuard();
+	// Repeats, contexts and a rewritten key all revisit the same record.
+	const rewritten = new WeakMap<object, Set<string>>();
+	const once = (record: object, name: string): boolean => {
+		const names = rewritten.get(record) ?? new Set<string>();
+		rewritten.set(record, names);
+		return !names.has(name) && !!names.add(name);
 	};
+	/** A key written out is replaced where it stands. One made from arguments, or
+	 * a ttReorder spec, is rebound through the record's own ttActionRefs. */
+	const rebind = ({ action, raw, node, key }: StoredTemplateAction, spec: boolean): void => {
+		if (!once(node, `${key} ${raw}`)) return;
+		const copied = map('action', action);
+		if (copied === action) return;
+		once(node, `${key} ${copied}`);
+		if (!spec && action === raw && typeof node[key] === 'string' && node[key].trim() === raw) { node[key] = copied; return; }
+		const refs: any[] = Array.isArray(node.ttActionRefs) ? node.ttActionRefs : [];
+		node.ttActionRefs = [[raw, copied], ...refs.filter((entry) => Array.isArray(entry) && entry[0] !== raw)];
+	};
+	const specs = new WeakSet<object>();
+	const rewrite = (step: StoredTemplateNode | StoredTemplateAction): void => {
+		if ('raw' in step) { rebind(step, specs.has(step.node)); return; }
+		const { node } = step;
+		if (node.ttReorder && typeof node.ttReorder === 'object') specs.add(node.ttReorder);
+		if ((String(node.tag).toLowerCase() === 'tt-dialog' || node.chakra === 'Dialog') && node.props && once(node.props, 'closeOnAction')) field(node.props, 'closeOnAction', 'action');
+	};
+	if (kinds.includes('component') || kinds.includes('schema'))
+		for (const args of contexts) visitStoredTemplate(crystal.render, kinds.includes('component') ? storedComponentScope(crystal, args) : {}, rewrite, guard);
 	if (kinds.includes('webpage')) visitStoredBlocks(crystal.blocks, (block, scope) => {
 		if (block.type === 'component') field(block, 'component', 'component');
 		field(block.source, 'action', 'action');
-		if (block.type === 'collection') field(block.props?.source, 'action', 'action');
-		if (block.type !== 'element') return;
-		const template = blockActionTemplate(block);
-		visitStoredTemplateActions(template, scope, (action, node, raw) => {
-			if (node !== template && node !== template.ttReorder) return; // Literal map sources are rewritten in their own fields.
-			const copied = map('action', action);
-			if (copied === action) return;
-			if (node === template.ttReorder) {
-				// The stored spec carries its own refs, as a template's ttReorder does.
-				const refs = Array.isArray(node.ttActionRefs) ? node.ttActionRefs : [];
-				node.ttActionRefs = [[raw, copied], ...refs.filter((entry: any) => Array.isArray(entry) && entry[0] !== raw)];
-				return;
-			}
-			if (typeof block.props['data-tt-action'] === 'string' && !/[{}$]/.test(block.props['data-tt-action'])) {
-				block.props['data-tt-action'] = copied;
-			} else {
-				const refs = Array.isArray(block.props['data-tt-action-refs']) ? block.props['data-tt-action-refs'] : [];
-				block.props['data-tt-action-refs'] = [[raw, copied], ...refs.filter((entry: any) => Array.isArray(entry) && entry[0] !== raw)];
-			}
-		});
-		if (block.tag === 'tt-mapbox') mapSources(block.props);
-		if (block.tag === 'tt-dialog') field(block.props, 'closeOnAction', 'action');
+		for (const template of blockTemplates(block)) visitStoredTemplate(template, scope, (step) => {
+			if (!('raw' in step) || step.node !== template || step.key !== 'ttAction') { rewrite(step); return; }
+			// The block's own Action is stored as attributes, not as template keys.
+			const stored = { ttAction: block.props['data-tt-action'], ttActionRefs: block.props['data-tt-action-refs'] };
+			rebind({ ...step, node: stored }, false);
+			step.node.ttAction = block.props['data-tt-action'] = stored.ttAction;
+			if (stored.ttActionRefs) block.props['data-tt-action-refs'] = stored.ttActionRefs;
+		}, guard);
 	});
-	if (kinds.includes('component')) {
-		render(crystal.render);
-		field(crystal.source, 'action', 'action');
-	}
-	if (kinds.includes('schema')) render(crystal.render);
+	if (kinds.includes('component')) field(crystal.source, 'action', 'action');
 	if (kinds.includes('action')) {
 		for (const step of crystal.steps || []) {
 			if (step.op === 'actions.invoke' || step.op === 'each') field(step, 'action', 'action');

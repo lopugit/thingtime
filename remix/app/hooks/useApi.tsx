@@ -76,14 +76,14 @@ import { ATTACHMENT_ARCHIVE_REQUIREMENTS, attachmentArchiveUrl } from '~/compone
 import { postLopuReply, type LopuReplyBody } from '~/components/Lopu/lopuChatStream';
 import { recordApiCall } from './apiRequestLog';
 import { useAsyncFetcher } from './useAsyncFetcher';
-import { applyGroupMemberBatches } from './groupMemberBatches';
+import { applyGroupMemberBatches, applyNestedGroupBatches } from './groupMemberBatches';
 import { clearLocalCachePrefix } from './localCache';
 import { clearSignedInPageState } from '~/components/Builder/persistedPageState';
 import { createApiFailure, readApiResponsePayload, ThingtimeApiError } from './apiFailure';
 import { buildThingCommentRequestPayload, buildThingCreateRequestPayload } from './thingsRequestPayload';
 import { withExportDeadline } from '~/utils/thingTransfer/exportDeadline';
 import { HOST_REQUEST_MS } from '~/utils/workGuard';
-import { getElectronBridge, selectedDesktopApiOrigin } from '~/utils/electronBridge';
+import { getElectronBridge, requestApiOrigin, selectedDesktopApiOrigin } from '~/utils/electronBridge';
 
 const refreshRootData = () => {
   window.dispatchEvent(new Event('thingtime:root-data-refresh'));
@@ -98,10 +98,11 @@ const getJsonRequest = async (url: string, options?: ThingRequestOptions) => {
   const started = performance.now();
   let response: Response;
   try {
+    const expectedApiOrigin = options?.expectedApiOrigin && await requestApiOrigin(options.expectedApiOrigin);
     response = await fetch(url, { credentials: 'include', signal: options?.signal,
-      ...(options?.expectedApiOrigin ? { redirect: 'error' as const, cache: 'no-store' as const } : {}),
-      headers: { ...(options?.expectedApiOrigin ? { 'X-Thingtime-Expected-Api-Origin': options.expectedApiOrigin } : {}), ...(options?.expectedDataPlane ? { [EXPECTED_DATA_PLANE_HEADER]: options.expectedDataPlane } : {}), ...(options?.expectedActor ? { 'X-Thingtime-Expected-Actor': options.expectedActor } : {}), ...(options?.characterId ? { [CHARACTER_HEADER]: options.characterId } : {}) } });
-    if (options?.expectedApiOrigin && (response.redirected || (options.expectedApiOrigin !== window.location.origin && response.headers.get('x-thingtime-api-fallback') !== options.expectedApiOrigin))) {
+      ...(expectedApiOrigin ? { redirect: 'error' as const, cache: 'no-store' as const } : {}),
+      headers: { ...(expectedApiOrigin ? { 'X-Thingtime-Expected-Api-Origin': expectedApiOrigin } : {}), ...(options?.expectedDataPlane ? { [EXPECTED_DATA_PLANE_HEADER]: options.expectedDataPlane } : {}), ...(options?.expectedActor ? { 'X-Thingtime-Expected-Actor': options.expectedActor } : {}), ...(options?.characterId ? { [CHARACTER_HEADER]: options.characterId } : {}) } });
+    if (expectedApiOrigin && (response.redirected || (expectedApiOrigin !== window.location.origin && response.headers.get('x-thingtime-api-fallback') !== expectedApiOrigin))) {
       await response.body?.cancel().catch(() => {});
       throw Error('The selected API server changed.');
     }
@@ -189,7 +190,7 @@ export function useApi() {
   actionActor.current = actionUser?.id;
 
   const groupMemberBatches = useCallback(async (
-    args: { id: string; addMemberIds?: string[]; removeMemberIds?: string[] },
+    args: { id: string; addMemberIds?: string[]; removeMemberIds?: string[]; addMemberGroupIds?: string[]; removeMemberGroupIds?: string[] },
     scope?: { actor: string; plane: string | null; origin: string; guard: () => void }
   ) => {
     const actor = scope?.actor ?? actionActor.current, plane = scope?.plane ?? planeRef.current;
@@ -202,17 +203,24 @@ export function useApi() {
     });
     if (!actor) throw new DOMException('Sign in before editing a group', 'AbortError');
     guard();
-    await requireThingtimeCapability('api.groups', '1.2.0', origin);
+    const { addMemberGroupIds, removeMemberGroupIds, ...people } = args;
+    const nested = !!(addMemberGroupIds?.length || removeMemberGroupIds?.length);
+    await requireThingtimeCapability('api.groups', nested ? '1.4.0' : '1.2.0', origin);
     guard();
     const options = { action: '/api/v1/groups', method: 'PATCH', expectedActor: actor, expectedDataPlane: plane, expectedApiOrigin: origin };
-    return applyGroupMemberBatches(args, {
+    const deps = {
       guard,
-      submit: (body) => asyncFetcher.submit(body, options),
+      submit: (body: any) => asyncFetcher.submit(body, options),
       read: async () => {
         const groups = await getJson('/api/v1/groups', { expectedActor: actor, expectedDataPlane: plane, expectedApiOrigin: origin });
         return groups?.groups?.find((entry: any) => entry.id === args.id);
       }
-    });
+    };
+    if (nested) {
+      const result = await applyNestedGroupBatches({ id: args.id, addMemberGroupIds, removeMemberGroupIds }, deps);
+      if (!people.addMemberIds?.length && !people.removeMemberIds?.length) return result;
+    }
+    return applyGroupMemberBatches(people, deps);
   }, [asyncFetcher, getJson]);
 
   const v1 = {

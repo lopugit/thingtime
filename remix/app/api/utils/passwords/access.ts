@@ -67,7 +67,9 @@ export const vaultDomain = (vault: any): KeyDomain => ({ subject: vaultSubject(v
 
 /** Audience groups are resolved on the HOME data plane only. A custom data-plane
  * endpoint can never mint memberships that unlock credentials. Group owners are
- * implicit members; orphaned or re-owned memberships grant nothing. */
+ * implicit members; orphaned or re-owned memberships grant nothing. Direct
+ * membership only, on purpose: unlike users/social.ts groupIdsOf this never
+ * follows a group inside a group, so nesting cannot widen vault access. */
 export async function homeGroupIdsOf(userId: string): Promise<string[]> {
   const things = await getHomeThingsCollection();
   const [owned, memberships] = await Promise.all([
@@ -87,8 +89,9 @@ export async function homeGroupIdsOf(userId: string): Promise<string[]> {
 export async function homeGroup(groupId: string) {
   return (await getHomeThingsCollection()).findOne({ thingtime: 'group', shareId: groupId } as any, { projection: { shareId: 1, ownerId: 1, crystal: 1 } });
 }
+/** People only: a group nested in this one gives its members no vault access. */
 export async function homeGroupMemberCount(group: any) {
-  return 1 + await (await getHomeThingsCollection()).countDocuments({ thingtime: 'group-member', ownerId: String(group.ownerId), 'crystal.groupId': String(group.shareId) } as any);
+  return 1 + await (await getHomeThingsCollection()).countDocuments({ thingtime: 'group-member', ownerId: String(group.ownerId), 'crystal.groupId': String(group.shareId), 'crystal.memberGroupId': { $exists: false } } as any);
 }
 export async function isHomeGroupMember(group: any, userId: string) {
   if (String(group.ownerId) === userId) return true;

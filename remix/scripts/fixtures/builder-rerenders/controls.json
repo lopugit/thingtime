@@ -1,0 +1,521 @@
+{
+	"format": "thingtime.transfer",
+	"version": 1,
+	"roots": [
+		"greenhouse-page"
+	],
+	"files": [],
+	"things": [
+		{
+			"id": "greenhouse-page",
+			"thingtime": [
+				"webpage"
+			],
+			"crystal": {
+				"name": "Synthetic greenhouse",
+				"blocks": [
+					{
+						"id": "text-block",
+						"type": "component",
+						"component": "greenhouse-text",
+						"source": {
+							"action": "greenhouse-seeds"
+						}
+					},
+					{
+						"id": "rows-block",
+						"type": "component",
+						"component": "greenhouse-rows",
+						"source": {
+							"action": "greenhouse-seeds"
+						}
+					},
+					{
+						"id": "carousel-block",
+						"type": "component",
+						"component": "greenhouse-carousel",
+						"source": {
+							"action": "greenhouse-seeds"
+						}
+					},
+					{
+						"id": "menu-block",
+						"type": "component",
+						"component": "greenhouse-menu",
+						"source": {
+							"action": "greenhouse-seeds"
+						}
+					},
+					{
+						"id": "field-block",
+						"type": "component",
+						"component": "greenhouse-field",
+						"source": {
+							"action": "greenhouse-seeds"
+						}
+					},
+					{
+						"id": "collection-block",
+						"type": "component",
+						"component": "greenhouse-collection",
+						"source": {
+							"action": "greenhouse-seeds"
+						}
+					},
+					{
+						"id": "effect-block",
+						"type": "component",
+						"component": "greenhouse-effect",
+						"source": {
+							"action": "greenhouse-seeds"
+						}
+					},
+					{
+						"id": "op-query-block",
+						"type": "component",
+						"component": "greenhouse-op-query",
+						"source": {
+							"action": "greenhouse-seeds"
+						}
+					},
+					{
+						"id": "change-block",
+						"type": "component",
+						"component": "greenhouse-change",
+						"source": {
+							"action": "greenhouse-seeds"
+						}
+					},
+					{
+						"id": "map-block",
+						"type": "component",
+						"component": "greenhouse-map",
+						"source": {
+							"action": "greenhouse-seeds"
+						}
+					},
+					{
+						"id": "seed-section",
+						"type": "element",
+						"tag": "section",
+						"source": {
+							"action": "greenhouse-seeds",
+							"passive": true
+						},
+						"children": [
+							{
+								"id": "select-block",
+								"type": "component",
+								"component": "greenhouse-select",
+								"source": {
+									"action": "greenhouse-seeds"
+								}
+							},
+							{
+								"id": "dialog-block",
+								"type": "component",
+								"component": "greenhouse-dialog",
+								"source": {
+									"action": "greenhouse-seeds"
+								}
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"id": "greenhouse-text",
+			"thingtime": [
+				"component"
+			],
+			"crystal": {
+				"name": "Welcome text",
+				"componentKey": "greenhouse-text",
+				"render": {
+					"tag": "section",
+					"children": [
+						{
+							"tag": "p",
+							"children": [
+								"Every bed is watered at dawn."
+							]
+						}
+					]
+				}
+			}
+		},
+		{
+			"id": "greenhouse-rows",
+			"thingtime": [
+				"component"
+			],
+			"crystal": {
+				"name": "Seed rows",
+				"componentKey": "greenhouse-rows",
+				"render": {
+					"tag": "ul",
+					"children": [
+						{
+							"ttEach": {
+								"arg": "result.items",
+								"where": [
+									{
+										"path": "season",
+										"valueArg": "query.season"
+									}
+								],
+								"node": {
+									"tag": "li",
+									"children": [
+										"{item.name}"
+									]
+								}
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"id": "greenhouse-carousel",
+			"thingtime": [
+				"component"
+			],
+			"crystal": {
+				"name": "Photo carousel",
+				"componentKey": "greenhouse-carousel",
+				"render": {
+					"tag": "section",
+					"children": [
+						{
+							"tag": "tt-carousel",
+							"props": {
+								"name": "garden-photos",
+								"label": "Garden photos"
+							},
+							"children": [
+								{
+									"tag": "p",
+									"children": [
+										"Pond"
+									]
+								},
+								{
+									"tag": "p",
+									"children": [
+										"Shed"
+									]
+								}
+							]
+						}
+					]
+				}
+			}
+		},
+		{
+			"id": "greenhouse-menu",
+			"thingtime": [
+				"component"
+			],
+			"crystal": {
+				"name": "More menu",
+				"componentKey": "greenhouse-menu",
+				"render": {
+					"tag": "section",
+					"children": [
+						{
+							"tag": "tt-menu",
+							"props": {
+								"label": "More"
+							},
+							"children": [
+								{
+									"tag": "button",
+									"props": {
+										"type": "button"
+									},
+									"children": [
+										"Print the plan"
+									]
+								}
+							]
+						}
+					]
+				}
+			}
+		},
+		{
+			"id": "greenhouse-field",
+			"thingtime": [
+				"component"
+			],
+			"crystal": {
+				"name": "Notes field",
+				"componentKey": "greenhouse-field",
+				"render": {
+					"tag": "section",
+					"children": [
+						{
+							"tag": "input",
+							"props": {
+								"aria-label": "Notes",
+								"value": "{query.notes}"
+							},
+							"ttAction": "$ui",
+							"ttActionInputs": {
+								"op": "set",
+								"scope": "page",
+								"key": "notes"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"id": "greenhouse-select",
+			"thingtime": [
+				"component"
+			],
+			"crystal": {
+				"name": "Seed select",
+				"componentKey": "greenhouse-select",
+				"render": {
+					"tag": "section",
+					"children": [
+						{
+							"tag": "tt-select",
+							"props": {
+								"title": "Seed",
+								"name": "seed",
+								"optionsPath": "result.items",
+								"labelPath": "name",
+								"compact": true
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"id": "greenhouse-collection",
+			"thingtime": [
+				"component"
+			],
+			"crystal": {
+				"name": "Seed collection",
+				"componentKey": "greenhouse-collection",
+				"args": [
+					{
+						"name": "filter",
+						"type": "string",
+						"default": "query.season"
+					}
+				],
+				"render": {
+					"tag": "section",
+					"children": [
+						{
+							"tag": "tt-collection",
+							"props": {
+								"label": "Seeds",
+								"itemsPath": "result.items",
+								"where": [
+									{
+										"path": "season",
+										"valueArg": "{filter}"
+									}
+								],
+								"itemTemplate": {
+									"tag": "p",
+									"children": [
+										"A seed"
+									]
+								}
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"id": "greenhouse-dialog",
+			"thingtime": [
+				"component"
+			],
+			"crystal": {
+				"name": "Help dialog",
+				"componentKey": "greenhouse-dialog",
+				"render": {
+					"tag": "section",
+					"children": [
+						{
+							"tag": "tt-dialog",
+							"props": {
+								"name": "Open help",
+								"title": "Help"
+							},
+							"children": [
+								{
+									"tag": "p",
+									"children": [
+										"Water in the morning."
+									]
+								}
+							]
+						}
+					]
+				}
+			}
+		},
+		{
+			"id": "greenhouse-effect",
+			"thingtime": [
+				"component"
+			],
+			"crystal": {
+				"name": "Season effect",
+				"componentKey": "greenhouse-effect",
+				"render": {
+					"tag": "section",
+					"children": [
+						{
+							"tag": "p",
+							"children": [
+								"Season changes seen: {seen}"
+							]
+						},
+						{
+							"tag": "tt-effect",
+							"props": {
+								"on": "change",
+								"deps": [
+									"{query.season}"
+								],
+								"run": {
+									"op": "increment",
+									"key": "seen"
+								}
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"id": "greenhouse-op-query",
+			"thingtime": [
+				"component"
+			],
+			"crystal": {
+				"name": "Sort button",
+				"componentKey": "greenhouse-op-query",
+				"render": {
+					"tag": "section",
+					"children": [
+						{
+							"tag": "button",
+							"props": {
+								"type": "button"
+							},
+							"ttAction": "$ui",
+							"ttActionInputs": {
+								"op": "query",
+								"scope": "page",
+								"merge": true,
+								"params": {
+									"sort": "name"
+								}
+							},
+							"children": [
+								"Sort by name"
+							]
+						}
+					]
+				}
+			}
+		},
+		{
+			"id": "greenhouse-change",
+			"thingtime": [
+				"component"
+			],
+			"crystal": {
+				"name": "Live filter",
+				"componentKey": "greenhouse-change",
+				"render": {
+					"tag": "section",
+					"children": [
+						{
+							"tag": "tt-change",
+							"props": {
+								"queryKey": "season"
+							},
+							"children": [
+								{
+									"tag": "input",
+									"props": {
+										"aria-label": "Season"
+									}
+								}
+							]
+						}
+					]
+				}
+			}
+		},
+		{
+			"id": "greenhouse-map",
+			"thingtime": [
+				"component"
+			],
+			"crystal": {
+				"name": "Garden map",
+				"componentKey": "greenhouse-map",
+				"render": {
+					"tag": "section",
+					"children": [
+						{
+							"tag": "tt-mapbox",
+							"props": {
+								"title": "Garden map",
+								"center": [
+									10,
+									10
+								],
+								"zoom": 4
+							}
+						}
+					]
+				}
+			}
+		}
+	],
+	"actionResults": {
+		"greenhouse-seeds": {
+			"items": [
+				{
+					"id": "seed-1",
+					"name": "Basil",
+					"season": "summer"
+				},
+				{
+					"id": "seed-2",
+					"name": "Kale",
+					"season": "winter"
+				},
+				{
+					"id": "seed-3",
+					"name": "Pea",
+					"season": "summer"
+				},
+				{
+					"id": "seed-4",
+					"name": "Leek",
+					"season": "winter"
+				}
+			]
+		}
+	}
+}
