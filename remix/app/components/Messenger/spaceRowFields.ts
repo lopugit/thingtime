@@ -4,7 +4,7 @@
 // so the two show the same values.
 
 import { spaceDirectMessages } from './conversationVisibility';
-import { chatDisplayName, isLopuAiSource, type ChatSummary, type Community } from './messengerTypes';
+import { chatDisplayName, directPersonId, isLopuAiSource, type ChatSummary, type Community } from './messengerTypes';
 import type { ShellSpaceRow, ShellSpacesScope } from '~/components/Shell/shellScope';
 import { blockMenuModel, type BlockMenuSpec } from '~/components/Shell/blockMenuCore';
 
@@ -50,6 +50,7 @@ export const channelRowFields = (chat: ChatSummary, selectedChatId: string | nul
 	id: chat.id,
 	prefix: '#',
 	name: chat.name || '',
+	personId: '',
 	unread: unreadBadge(chat.unreadCount),
 	active: chat.id === selectedChatId
 });
@@ -58,6 +59,7 @@ export const directRowFields = (chat: ChatSummary, viewerId: string | null, sele
 	id: chat.id,
 	prefix: '',
 	name: `${isLopuAiSource(chat.externalSource) ? '🦄 ' : chat.chatType === 'group' ? '👥 ' : ''}${chatDisplayName(chat, viewerId)}`,
+	personId: directPersonId(chat, viewerId),
 	unread: unreadBadge(chat.unreadCount),
 	active: chat.id === selectedChatId
 });

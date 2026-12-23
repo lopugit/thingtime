@@ -7923,6 +7923,12 @@ Badge slot and controls (`components/Badges/`):
       comment at every depth and the profile header (Classic and Builder
       interface), at 360 px and desktop, in light and dark themes. Nothing
       shifts while badges load, and a user with no badge shows no gap.
+- [ ] A badge also shows after a person's name in search, message authors (Spaces
+      and Chats), people found in Messages, direct-message rows and the open
+      conversation's title, chat members, notifications (page and bell), the
+      post viewers list, friend requests and subspace moderators, in the Classic
+      and Builder interfaces. Groups, channels, AI chats, Lopu's notes and mod
+      teams show none. A page of names sends one badge request per 50 people.
 - [ ] A 48-character name at 360 px: the name truncates first, the badge stays
       whole and the row never scrolls sideways.
 - [ ] Settings → Appearance → **Show user badges** off removes every badge in
@@ -7933,6 +7939,11 @@ Badge slot and controls (`components/Badges/`):
 - [ ] As an admin on a profile, **Badges** opens the modal: paste a Thing ID or
       Thing link, Assign, read the warning for a non-public badge, Remove. The
       name updates without a reload.
+- [ ] In the same dialog, the picker lists your own badges and any already
+      assigned, drawn by their Components. Search by name, description or label,
+      Load more, and Assign (the row then reads **Assigned**) with the keyboard
+      alone. Offline, one inline error with a working Retry shows and the last
+      list stays. At 360 px long names truncate and nothing scrolls sideways.
 - [ ] A badge whose saved Component throws or is invalid draws nothing and the
       post card still renders. An animated badge stops moving with reduced
       motion turned on.

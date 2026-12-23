@@ -814,7 +814,9 @@ and the appearance settings.
     `messages-search-results` (the people search; `useInboxSearch` in
     `Messenger/InboxSidebar.tsx` is shared with the native inbox),
     `messages-chat-photo` (a person's photo in a Chats row, keyed
-    `<chat id>~1` or `~2`, so it keeps its crop), `messages-spaces-add` (＋),
+    `<chat id>~1` or `~2`, so it keeps its crop), `messages-chat-badges` (the
+    other person's badges after a direct message's name in Chats or Spaces,
+    keyed by chat id, shown when the row has a `personId`), `messages-spaces-add` (＋),
     `messages-space-settings` (⚙️), `messages-section-menu` (an admin
     section's ⋯, keyed by section id) and `messages-conversation` (the open
     chat, requests or a Space's overview). The three menus are exported from
@@ -878,7 +880,8 @@ and the appearance settings.
     `notifications.settings` and `notifications.login`.
   - **Slots.** `notifications-search`, `notifications-type`,
     `notifications-since`, `notifications-until`, and the keyed
-    `notifications-row-body` (a rich-text body). The header, chips, Unread
+    `notifications-row-badges` (the actor's badges, shown when the row has an
+    `actorId`) and `notifications-row-body` (a rich-text body). The header, chips, Unread
     only, the summary, Mark all read, the error, loading and empty messages,
     Load older, the footnote and the signed-out card are editable blocks.
   - **Row template.** A keyed `ttEach` over `rows` draws each notification:

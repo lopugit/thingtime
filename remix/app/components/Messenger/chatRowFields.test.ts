@@ -26,6 +26,7 @@ const chat = (overrides: Partial<ChatSummary>): ChatSummary =>
 test('a direct message: the other person, their letter, and the last line with its author', () => {
 	const row = chatRowFields(chat({ unreadCount: 2, lastMessage: { authorId: 'ada', text: 'see you at 6', createdAt: now } as ChatSummary['lastMessage'] }), VIEWER, null);
 	assert.equal(row.name, 'Ada');
+	assert.equal(row.personId, 'ada');
 	assert.equal(row.preview, 'Ada: see you at 6');
 	assert.equal(row.unread, true);
 	assert.equal(row.active, false);
@@ -48,6 +49,7 @@ test('an unnamed group: two people (a photo and a letter), the viewer as You, mu
 		'chat-1'
 	);
 	assert.equal(row.name, '👥 Ada, Bo, Cy');
+	assert.equal(row.personId, '', 'a group is not one person');
 	assert.equal(row.preview, 'You: 📎 Attachment');
 	assert.equal(row.muted, true);
 	assert.equal(row.active, true);
@@ -58,11 +60,13 @@ test('an unnamed group: two people (a photo and a letter), the viewer as You, mu
 test('AI chats show their disc; empty chats their glyph; a missing profile still shows as ?', () => {
 	const lopu = chatRowFields(chat({ externalSource: { access: 'lopu', provider: 'lopu', label: 'Lopu' } as unknown as ChatSummary['externalSource'] }), VIEWER, null);
 	assert.deepEqual([lopu.avatar, lopu.source, lopu.glyph, lopu.sourceLabel, lopu.firstLetter], ['source', 'lopu', '🦄', 'Lopu', '']);
+	assert.equal(lopu.personId, '', 'an AI chat is not a person');
 	const claude = chatRowFields(chat({ externalSource: { access: 'imported', provider: 'claude', label: 'Claude' } as unknown as ChatSummary['externalSource'] }), VIEWER, null);
 	assert.deepEqual([claude.source, claude.glyph], ['claude', '✦']);
 	const alone = chatRowFields(chat({ chatType: 'group', name: 'Plans', members: [member(VIEWER, 'Me')] }), VIEWER, null);
 	assert.deepEqual([alone.avatar, alone.glyph, alone.name, alone.preview, alone.time], ['none', '💬', 'Plans', 'Say hi 👋', '']);
 	const ghost = chatRowFields(chat({ members: [member(VIEWER, 'Me'), member('gone', null)] }), VIEWER, null);
+	assert.equal(ghost.personId, '');
 	assert.deepEqual([ghost.avatar, ghost.firstLetter], ['one', '?']);
 	const deleted = chatRowFields(chat({ lastMessage: { authorId: 'ada', deleted: true, createdAt: now } as ChatSummary['lastMessage'] }), VIEWER, null);
 	assert.equal(deleted.preview, 'Message deleted');
