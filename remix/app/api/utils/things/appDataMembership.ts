@@ -16,6 +16,16 @@ export const trustedOwnData = () => ({ appWritten: { $exists: false } });
 /** The same rule for a row that is already read. */
 export const isAppWritten = (doc: { appWritten?: unknown }): boolean => doc.appWritten !== undefined;
 
+/** What a read says about such a Thing: never trust it, and, for its owner only,
+ * which app wrote it. Another reader would learn which apps the owner uses. */
+export type AppDataMark = { appData?: true; appWritten?: { rootId: string } };
+export const appDataMarks = async (things: any, docs: readonly (Doc & Pick<ThingDoc, 'ownerId'>)[], viewerId: string | null | undefined): Promise<(doc: Doc & Pick<ThingDoc, 'ownerId'>) => AppDataMark> => {
+	const ids = await appDataThingIds(things, docs);
+	return (doc) => ids.has(doc.shareId)
+		? { appData: true, ...(viewerId && viewerId === doc.ownerId && doc.appWritten?.rootId ? { appWritten: { rootId: doc.appWritten.rootId } } : {}) }
+		: {};
+};
+
 const FOLDERS_PER_READ = 500;
 
 /** Which of these data Things an app wrote, or are anywhere inside an app data

@@ -97,8 +97,8 @@ Manual, with two synthetic accounts and a public page that has a button for a
 server Action with `appData: true`:
 
 - [ ] Owner: the button works as any other, and its result reaches the page.
-- [ ] Another account: the first press asks, naming the app. **Not now** saves
-      nothing. **Agree** saves in a new private folder, and Thingtime's toast
+- [ ] Another account: the first press asks, naming the app and its author, and
+      says that what you enter could be sent to them. **Not now** saves nothing. **Agree** saves in a new private folder, and Thingtime's toast
       links to it.
 - [ ] Make the Action fail: the toast says so. The button, the page and the
       answer of `/api/v1/actions/run` are the same as after a success, with no
@@ -114,7 +114,13 @@ server Action with `appData: true`:
       `POST /api/v1/things/bulk` with `{ op: 'trust' }` the named one draws as
       an ordinary Thing, and the others do not.
 - [ ] Let an app save a `member` record for its author's account in a person's
-      folder: the author cannot open that person's service workspace.
+      folder: the author cannot open that person's service workspace. A member
+      whom the owner added keeps access after the owner moves the member's row
+      to another folder.
+- [ ] Delete a marked Thing through the MCP: the preview says to recover it from
+      History, and undo does not create it again.
+- [ ] A browser Action that posts `{ op: 'trust' }` to `/api/v1/things/bulk` is
+      refused before a request is sent.
 - [ ] Share the folder with somebody and press the button: nothing is saved,
       and only the visitor's toast says why.
 - [ ] The Action page has one line that says it uses the runner's folder.

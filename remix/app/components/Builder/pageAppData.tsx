@@ -30,7 +30,7 @@ type Ended = { status?: string; error?: string | null } | null | undefined;
 /** What the toast says. `run` is the visitor's own run record, when it could be read. */
 export const appDataToast = (name: string, app: string, run: Ended): { title: string; description: string; status: 'success' | 'error' | 'info' } =>
 	!run ? { title: `“${name}” was sent`, description: 'Thingtime could not read how it ended. Check your data folder before you press it again.', status: 'info' }
-		: run.status === 'ok' ? { title: `“${name}” finished`, description: `Your data for “${app}” is in your own folder. The app’s page cannot see it.`, status: 'success' }
+		: run.status === 'ok' ? { title: `“${name}” finished`, description: `Your data for “${app}” is in your own folder.`, status: 'success' }
 			: { title: `“${name}” did not finish`, description: run.error || 'It stopped with an error.', status: 'error' };
 
 const post = async (path: string, body: unknown): Promise<{ status: number; ok: boolean; data: any }> => {
@@ -117,6 +117,10 @@ export const usePageAppData = (resolved: PageAppData | null | undefined, pageId:
 	}, [resolved, agreed, asking, scope, pressFor, choose, dismiss, run]);
 };
 
+/** Said wherever a person lets an app keep data: the author's templates draw what is typed on the page. */
+export const appDataAuthorNotice = (by: string): string =>
+	`This app is made by ${by ? `@${by}` : 'another person'}. What you enter in it is shown by their app and could be sent to them.`;
+
 /** The one-time question, and the way to take the answer back. */
 export const PageAppDataNotice = () => {
 	const state = React.useContext(PageAppDataContext);
@@ -142,7 +146,7 @@ export const PageAppDataNotice = () => {
 						<QuietRow first>
 							<span style={quietStyle('rowCopy')}>
 								<span style={quietStyle('rowTitle')}>“{info.app}” saves in your own data folder</span>
-								<span style={quietStyle('rowHint')}>Only you can see it. After you stop, the folder and everything in it stay yours.</span>
+								<span style={quietStyle('rowHint')}>Only you can open it. {appDataAuthorNotice(info.by)} After you stop, the folder and everything in it stay yours.</span>
 							</span>
 							<QuietButton weight="buttonQuiet" disabled={busy} aria-busy={busy} onClick={() => void save(() => choose(false))}>Stop</QuietButton>
 						</QuietRow>
@@ -156,7 +160,8 @@ export const PageAppDataNotice = () => {
 						<AlertDialogHeader fontSize="md">Let “{info.app}” save in your account?</AlertDialogHeader>
 						<AlertDialogBody fontSize="sm">
 							<Text>Thingtime makes one private folder in your Things for this app. “{asking?.name}” and this app’s other buttons can add, read and change Things in that folder, and nowhere else.</Text>
-							<Text marginTop={3}>Only you can see the folder. What you save counts towards your storage. You can stop at any time.</Text>
+							<Text marginTop={3}>{appDataAuthorNotice(info.by)}</Text>
+							<Text marginTop={3}>Only you can open the folder. What you save counts towards your storage. You can stop at any time.</Text>
 							{error && <Text role="alert" marginTop={3} color="var(--tt-danger)">{error}</Text>}
 						</AlertDialogBody>
 						<AlertDialogFooter columnGap={2}>

@@ -5,6 +5,7 @@ import { ACL_OWNER, isProtectedThingtime } from '~/schemas/registry';
 import { getThingsCollection } from '../mongodb/collections';
 import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
 import { appRootOf, hasAppConsent, type AppRoot } from '../things/appConsent';
+import { findUserById } from '../auth/users';
 import { appNameFor, ensureAppDataFolder, findAppDataFolder } from '../things/appDataFolder';
 import { contentExecutionHeld } from '../things/contentExecutionGate';
 import { hasRelationalAclEntries, rootAcl } from '../things/relationalAcl';
@@ -208,7 +209,8 @@ export const runAppDataAction = async (
 
 /** What Thingtime's own controls need to know about an opened page. Display
  * only: every run is checked again. */
-export type PageAppData = { app: string; agreed: boolean; folderId: string | null; actions: { id: string; name: string; refs: string[] }[] };
+/** `by` is the username of the page's author, whose program and templates these are. */
+export type PageAppData = { app: string; by: string; agreed: boolean; folderId: string | null; actions: { id: string; name: string; refs: string[] }[] };
 
 export const pageAppData = async (viewer: Account, page: { id: string; ownerId: string }, compose: () => Promise<Fail | SharedComposition>): Promise<PageAppData | null> => {
 	if (page.ownerId === viewer.id || page.ownerId === 'system' || isCustomMongoEndpointActive()) return null;
@@ -220,9 +222,9 @@ export const pageAppData = async (viewer: Account, page: { id: string; ownerId: 
 	const actions = [...appDataActions(composition)].map(([action, refs]) => ({ id: action.shareId, name: typeof action.crystal?.name === 'string' ? action.crystal.name : 'Action', refs }));
 	if (!actions.length) return null;
 	const root = await appRootOf(things, composition.root);
-	const [folder, agreed, app] = await Promise.all([
+	const [folder, agreed, app, author] = await Promise.all([
 		findAppDataFolder(things, viewer.id, root), hasAppConsent(things, viewer.id, root, 'app-data'),
-		appNameFor(things, withThingLink(viewer, composition.root.shareId), composition.root, root)
+		appNameFor(things, withThingLink(viewer, composition.root.shareId), composition.root, root), findUserById(page.ownerId)
 	]);
-	return { app, agreed: agreed && !!folder, folderId: folder?.id ?? null, actions };
+	return { app, by: author?.username ?? '', agreed: agreed && !!folder, folderId: folder?.id ?? null, actions };
 };

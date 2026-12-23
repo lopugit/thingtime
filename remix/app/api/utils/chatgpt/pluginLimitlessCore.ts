@@ -191,8 +191,11 @@ export const buildLimitlessMutationPreview = ({
       return { ok: false, error: `thing_changed:${operation.id}` };
     }
     if (operation.action === 'delete') {
-      previewItems.push({ ...operation, expectedUpdatedAt, before, after: null, summary: `Delete Thing ${operation.id}` });
-      inverseOperations.push({ action: 'create', id: operation.id, thing: restorableThing(before!) });
+      // Creating it again would lose the server's mark on what an app wrote.
+      const recoverOnly = before!.appData === true;
+      previewItems.push({ ...operation, expectedUpdatedAt, before, after: null,
+        summary: `Delete Thing ${operation.id}${recoverOnly ? ' (an app wrote it: undo cannot bring it back, recover it from History)' : ''}` });
+      if (!recoverOnly) inverseOperations.push({ action: 'create', id: operation.id, thing: restorableThing(before!) });
       continue;
     }
 

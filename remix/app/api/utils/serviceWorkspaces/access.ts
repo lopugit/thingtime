@@ -64,12 +64,11 @@ async function readAccess(rootId: string, viewerId: string): Promise<WorkspaceAc
 	let member: ServiceRecord | null = null;
 	let role: ServiceRole = 'Admin';
 	if (viewerId !== ownerId) {
-		// A row that an app wrote or that lies elsewhere is not a membership: the
-		// owner adds a member through the workspace, which files it here by this id.
+		// The workspace gives a member row this id, and no app can choose an id or
+		// remove its mark. Where the owner files the row does not matter.
 		const membership = (await things.findOne({
 			ownerId,
 			shareId: serviceMemberId(rootId, viewerId),
-			folderId: config.folders.member,
 			...trustedOwnData(),
 			thingtime: 'data',
 			'crystal.workspaceId': rootId,
@@ -96,7 +95,7 @@ async function readAccess(rootId: string, viewerId: string): Promise<WorkspaceAc
 		.filter(
 			(doc: any) =>
 				isServiceKind(doc.crystal?.recordType) &&
-				(doc.crystal.recordType !== 'member' || (doc.folderId === config.folders.member && doc.shareId === serviceMemberId(rootId, String(doc.crystal.values?.userId)))) &&
+				(doc.crystal.recordType !== 'member' || doc.shareId === serviceMemberId(rootId, String(doc.crystal.values?.userId))) &&
 				!attachmentIsBlocked(doc) &&
 				(viewerId === ownerId ||
 					(attachmentModerationStatus(doc) !== 'pending' && (doc.crystal.recordType === 'member' || workspaceRootFor(doc) === rootId)))

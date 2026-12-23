@@ -124,6 +124,12 @@ assert.deepEqual([early.status, early.data.reason], [409, 'agree-first']);
 assert.equal((await run({}, save)).status, 401);
 assert.equal((await send({ cookie: visitor.cookie }, '/api/v1/actions/run', { action: save.id, sharedRoot: page.id })).status, 409);
 assert.equal((await agree({})).status, 401);
+{
+	const rows = (await run(author, list)).data.result, asThing = await read(author, kept.id);
+	assert.ok(rows.length && rows.every((row: any) => row.appData === true && row.appWritten.rootId === app.id), 'rows for a template say which app wrote them');
+	assert.deepEqual([asThing.appData, asThing.appWritten], [true, { rootId: app.id }]);
+	assert.deepEqual((await run(author, get, { id: rows[0].id })).data.result.appWritten, { rootId: app.id });
+}
 await used(author); // The first read of an account makes its Debug folder.
 const usedBefore = await used(author);
 assert.ok((await Promise.all([agree(visitor), agree(visitor)])).every((answer) => answer.status === 200 && !('folderId' in answer.data)));
@@ -258,6 +264,8 @@ assert.equal(await marked(roaming.id), true);
 assert.equal((await bulk(visitor, 'trust', [roaming.id])).ok, true);
 assert.deepEqual([await marked(roaming.id), await marked(back.roots[0])], [undefined, true], 'only the named Thing is trusted');
 assert.equal((await bulk(visitor, 'trust', [roaming.id])).ok, true, 'again is no error');
+const crossSite = await fetch(base + '/api/v1/things/bulk', { method: 'POST', headers: { Cookie: visitor.cookie, Origin: 'https://elsewhere.invalid', 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'trust', ids: [back.roots[0]] }) });
+assert.equal(crossSite.status, 403, 'not from another site');
 passed('only the owner’s own session can say that a Thing is trusted');
 
 // ── content that an app writes never gives anybody access ──────────────────
@@ -286,6 +294,11 @@ assert.equal(await opens(), 404, 'also when trusted: the workspace itself did no
 assert.deepEqual((await good(visitor, `${workspaces}?rootId=${workspace}`)).records.filter((entry: any) => entry.kind === 'member').length, 1, 'the owner’s list shows the owner only');
 await good(visitor, workspaces, { operation: 'save', rootId: workspace, kind: 'member', id: 'new-member', values: { username: author.username, role: 'Employee' } });
 assert.equal(await opens(), 200, 'the workspace’s own way still works');
+const realMember = (await inside(visitor, members.id)).find((thing) => thing.crystal.values?.userId === author.id && thing.id !== forgedMember.id);
+await good(visitor, '/api/v1/things/update', { id: realMember.id, folderId: null });
+assert.equal(await opens(), 200, 'a real member keeps access when the owner files the row elsewhere');
+await good(visitor, workspaces, { operation: 'archive', rootId: workspace, id: realMember.id, expectedUpdatedAt: (await read(visitor, realMember.id)).updatedAt });
+assert.equal(await opens(), 404, 'and the owner can still remove them');
 passed('a membership row that an app writes gives nobody access to a service workspace');
 
 for (const action of files) assert.match((await grab(action)).error, /plain Things only, not a folder/);

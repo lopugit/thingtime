@@ -161,7 +161,7 @@ import { resolveViewStats } from './views';
 import { emitNotification, emitNotificationsBulk, type NotificationActor } from '../notifications/notifications';
 import { emitMentionNotifications } from '../notifications/mentions';
 import { deleteRunRows } from './actionRunRows';
-import { appDataThingIds, isAppWritten, trustedOwnData } from './appDataMembership';
+import { appDataMarks, appDataThingIds, isAppWritten, trustedOwnData, type AppDataMark } from './appDataMembership';
 import { followerIdsOf, friendIdsOf, groupIdsOf } from '../users/social';
 import { ANONYMOUS_USER_NAME } from '~/utils/userIdentity';
 
@@ -535,11 +535,9 @@ export type PublicSubspaceMod = {
 };
 
 // Generic projection for non-post things (and the unified read endpoint).
-export type PublicThing = {
+export type PublicThing = AppDataMark & {
   /** Derived server envelope state; authored content cannot set it. */
   executionHeld?: boolean;
-  /** Derived: a data Thing inside an app data folder. Draw its values as plain text only. */
-  appData?: true;
   creationProgress?: { phase: 'planning' | 'restoring' | 'complete'; planned: number; applied: number; count: number };
   fileSyncOrigin?: FileSyncUploadOrigin;
   // Owner-only immutable revision id, used to branch locally without a race.
@@ -3117,8 +3115,8 @@ export const toPublicThings = async (docs: ThingDoc[], viewerInput: string | Vie
   const projectedAcls = await readProjectedAcls(await getThingsCollection(), docs);
   const viewer = asViewer(viewerInput);
   const archiveProjection = includeLibraryArchive && !!viewer?.id && !viewer.pat && !isCustomMongoEndpointActive();
-  const [profiles, audiences, executionStates, appDataIds] = await Promise.all([resolveProfiles(docs.map((doc) => doc.ownerId)), resolveAudience ? resolvePublicAudiences(docs, viewer) : Promise.resolve(new Map<string, ResolvedAudience>()), contentExecutionStates(docs),
-    getThingsCollection().then((things) => appDataThingIds(things, docs))]);
+  const [profiles, audiences, executionStates, appMark] = await Promise.all([resolveProfiles(docs.map((doc) => doc.ownerId)), resolveAudience ? resolvePublicAudiences(docs, viewer) : Promise.resolve(new Map<string, ResolvedAudience>()), contentExecutionStates(docs),
+    getThingsCollection().then((things) => appDataMarks(things, docs, viewer?.id))]);
   return Promise.all(docs.map(async (doc) => {
     // token grants are owner-facing management data, not audience — only the
     // owner's own credentials (session or their tokens) see them
@@ -3132,7 +3130,7 @@ export const toPublicThings = async (docs: ThingDoc[], viewerInput: string | Vie
     return {
       id: doc.shareId,
       ...(executionStates.has(doc.shareId) ? { executionHeld: executionStates.get(doc.shareId) } : {}),
-      ...(appDataIds.has(doc.shareId) ? { appData: true as const } : {}),
+      ...appMark(doc),
       ...(viewer?.id === doc.ownerId && (doc as any).creationCheckpoint ? { creationProgress: {
         phase: (doc as any).creationCheckpoint.phase, planned: (doc as any).creationCheckpoint.planned,
         applied: (doc as any).creationCheckpoint.applied, count: (doc as any).creationCheckpoint.count
@@ -6605,9 +6603,11 @@ export const setLibraryArchive = async (ownerId: string, id: string, action: 'ar
 };
 
 /** The owner says that they trust a Thing which an app wrote, so it draws and
- * works like their other Things again. Only their own signed-in session gets
- * here: no Action, run grant, token or app can. While the Thing is still in the
- * app's folder, the app could write it again, so it has to move out first. */
+ * works like their other Things again. The route proves their own signed-in,
+ * same-origin session (`context.trustOwnerId`), so no token, app or run grant
+ * gets here. Such a request can also come from a browser Action, and the Action
+ * runtime refuses to send it (`refusedActionRequest`). While the Thing is still
+ * in the app's folder, the app could write it again, so it has to move out first. */
 const trustAppWritten = async (viewer: NonNullable<Viewer>, id: string): Promise<Fail | { ok: true }> => {
   const things = await getThingsCollection();
   const doc = await things.findOne({ shareId: id, ownerId: viewer.id } as any) as unknown as ThingDoc | null;
@@ -6689,7 +6689,7 @@ export const bulkThings = async (
   viewerInput: string | Viewer,
   input: BulkThingsInput,
   placementDependencies: { collection?: typeof getThingsCollection; moveRecording?: typeof moveManagedContent } = {},
-  context: { archiveOwnerId?: string; libraryOwnerId?: string } = {}
+  context: { archiveOwnerId?: string; libraryOwnerId?: string; trustOwnerId?: string } = {}
 ): Promise<Fail | { ok: true; op: BulkOp; results: BulkItemResult[]; succeeded: number; failed: number }> => {
   const viewer = asViewer(viewerInput);
   if (!viewer?.id) return fail(401, 'Unauthorized');
@@ -6700,6 +6700,8 @@ export const bulkThings = async (
   if (archivePlacement && (context.libraryOwnerId !== viewer.id || viewer.pat || isCustomMongoEndpointActive())) {
     return fail(403, 'Archiving requires the library owner in their home Things library');
   }
+
+  if (op === 'trust' && (context.trustOwnerId !== viewer.id || viewer.pat)) return fail(403, 'Only your own signed-in session can trust a Thing');
 
   if (!Array.isArray(input.ids) || !input.ids.length) return fail(400, 'ids must be a non-empty list of thing ids');
   if (input.ids.some((entry) => typeof entry !== 'string' || !entry.trim())) return fail(400, 'ids must be a non-empty list of thing ids');

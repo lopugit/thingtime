@@ -210,21 +210,45 @@ to the visitor.
   put the person's values into an address that the browser loads. A confined
   write refuses `renderComponent`, an object `render` and a schema that has a
   template, for the author's own runs too. Whatever is already in the folder,
-  at any depth, is returned with `appData: true`, and every view draws it with
-  `ThingView plain`: labelled text, with no template, media or link.
+  at any depth, is returned with `appData: true`, and Thingtime's own views of a
+  Thing (its page, card, preview and list row) draw it with `ThingView plain`:
+  labelled text, with no template, media or link.
+- **Rows in a template.** A page's own template that lists such Things through a
+  source, a collection or an Action draws them as that template says, including
+  in an image address. The server only labels each row: `appData: true`, and for
+  its owner `appWritten: { rootId }` with the app that wrote it. The rule is that
+  a marked row is active only inside that app. Nothing enforces it in templates
+  yet: a value loses its label once a template, `ttExpr` or `ttLet` builds a
+  string from it. That is milestone M5b of the plan. Until then, do not list a
+  schema that another person's app also writes in a template that puts its values
+  in addresses.
+- **The author's page can send what is typed on it.** The folder is private, but
+  the page is the author's program. What a visitor types there is page state, and
+  the author's template can put page state in an address of the author's
+  choosing, such as an image URL. The same holds for any row that such a page
+  draws; today a page of another person gets no rows back from the folder. The
+  agreement says so in plain words before the first save: "This app is made by
+  @author. What you enter in it is shown by their app and could be sent to them."
+  Confining the output of such pages is M5b.
 - **Mark.** Every Thing that a confined run creates or changes gets the root
   field `appWritten: { rootId, rootOwnerId }`. The server writes it; no input
   can set or remove it, and database queries cannot read it. It stays when the
   Thing is moved, edited, copied, forked, exported and imported (as
   `appWritten: true`, without the app's id), backed up and restored, recovered
   from History or pulled from a linked deployment. A linked deployment gets no
-  marked Thing, because an ordinary write cannot carry the mark. A marked Thing
+  marked Thing, because an ordinary write cannot carry the mark. For the same
+  reason the undo of a delete through MCP leaves a marked Thing out and points to
+  its History, which recovers it with the mark. A marked Thing
   has `appData: true` wherever it is, so a Thing that leaves the folder still
   draws as plain text, also when its schema gets a template later.
-- **Trust.** Only the owner's own signed-in session clears the mark, with
+- **Trust.** Only the owner's own signed-in, same-origin session clears the
+  mark, with
   `POST /api/v1/things/bulk { op: 'trust', ids }` (`api.things-bulk` 1.13.0),
-  and only after the Thing left the folder. Tokens, Actions and run grants
-  cannot.
+  and only after the Thing left the folder. The route refuses tokens, service
+  accounts and other sites. A browser Action sends its requests from that same
+  session, so its runtime, in the browser and on the server, refuses this one
+  request (`refusedActionRequest` in `app/schemas/browserActions.ts`). Script
+  that already runs as Thingtime in the owner's browser is outside this limit.
 - **No authority.** A person's own `data` Things are also settings,
   memberships and credential entries in some parts of Thingtime. Every query
   that reads them so spreads `trustedOwnData()` from

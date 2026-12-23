@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 
 import { thingUniqueKey } from '../mongodb/uniqueKeys';
-import { appDataThingIds, trustedOwnData } from './appDataMembership';
+import { appDataMarks, appDataThingIds, trustedOwnData } from './appDataMembership';
 
 const folder = (shareId: string, folderId: string | null, key?: string, crystal = {}) => ({ shareId, folderId, thingtime: ['folder'], crystal, uniqueKeys: key ? [thingUniqueKey(key as any, 'hash')] : [] });
 const rows = [
@@ -64,4 +64,11 @@ test('every reader that treats a person’s own data Thing as authority leaves o
 		for (const line of lines) assert.match(line, /trustedOwnData\(\)/, `${path}: ${line.trim()}`);
 	}
 	assert.match(source('things/things.ts'), /includes\('data'\) \|\| isAppWritten\(doc\)/, 'webpage activation');
+});
+
+test('a read says which app wrote a row to its owner only', async () => {
+	const row: any = { shareId: 'a', ownerId: 'me', thingtime: ['data'], appWritten: { rootId: 'app', rootOwnerId: 'them' } }, own: any = { shareId: 'b', ownerId: 'me', thingtime: ['data'] };
+	const none = { find: () => ({ toArray: async () => [] }) };
+	const mine = await appDataMarks(none, [row, own], 'me'), theirs = await appDataMarks(none, [row], 'them');
+	assert.deepEqual([mine(row), mine(own), theirs(row)], [{ appData: true, appWritten: { rootId: 'app' } }, {}, { appData: true }]);
 });

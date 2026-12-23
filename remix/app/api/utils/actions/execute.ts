@@ -49,11 +49,15 @@ import {
 	type ThingDoc,
 	type Viewer
 } from '../things/things';
+import { appDataMarks, type AppDataMark } from '../things/appDataMembership';
 import { emitSystemNotification } from '../notifications/notifications';
 import { RUN_REVIEW_NEEDED, actionProgramHash } from './runScope';
 import { bindPacks } from './packs/index';
 import type { SharedComposition } from './sharedComposition';
 import { sharedOperationAllowed } from './sharedCompositionCore';
+
+/** The mark that a projected Thing already carries, for the row that a program returns. */
+const markOf = ({ appData, appWritten }: AppDataMark): AppDataMark => ({ ...(appData ? { appData } : {}), ...(appWritten ? { appWritten } : {}) });
 
 // The Action Thing executor — the run-time half of the bounded-execution
 // contract (save-time lives in registry.ts sanitizeActionCrystal).
@@ -664,7 +668,7 @@ const executeProgram = async (
 					);
 					if (ensured.ok === false) return runError(`Step ${entry.label} ensure failed: ${ensured.error}`);
 					const doc = ensured.doc;
-					return { id: doc.shareId, crystal: doc.crystal, schema: schema.name, schemaId: schema.id };
+					return { id: doc.shareId, crystal: doc.crystal, schema: schema.name, schemaId: schema.id, ...(await appDataMarks(await getThingsCollection(), [doc as any], viewer?.id))(doc as any) };
 				};
 				if (step.each === undefined) {
 					const result = await ensure(prepare(label));
@@ -725,7 +729,7 @@ const executeProgram = async (
 				if (isFail(created)) runError(`Step ${label} create failed: ${created.error}`);
 				const doc = (created as { ok: true; doc: { shareId: string; crystal?: unknown; createdAt?: Date } }).doc;
 				target = doc.shareId;
-				scope.steps[index] = { id: doc.shareId, crystal: doc.crystal || values, schema: schema.name, schemaId: schema.id };
+				scope.steps[index] = { id: doc.shareId, crystal: doc.crystal || values, schema: schema.name, schemaId: schema.id, ...(policyCreate?.appWritten ? { appData: true, appWritten: { rootId: policyCreate.appWritten.rootId } } : {}) };
 			} else if (step.op === 'things.get') {
 				const id = resolveValue(step.id, scope);
 				if (typeof id !== 'string' || !id.trim()) runError(`Step ${label} id resolved to a non-string`);
@@ -733,10 +737,10 @@ const executeProgram = async (
 				if (step.ownedFolderId !== undefined && budget.shared) runError(`Step ${label} owned-folder reads require the owning session`);
 				const included = budget.shared?.data.get(String(id));
 				const got = included
-					? { ok: true as const, thing: { id: included.shareId, thingtime: included.thingtime, crystal: included.crystal } }
+					? { ok: true as const, thing: { id: included.shareId, thingtime: included.thingtime, crystal: included.crystal, ...(await appDataMarks(await getThingsCollection(), [included], null))(included) } }
 					: await getThing(viewer, String(id));
 				if (got.ok === false) runError(`Step ${label} get failed: ${got.error}`);
-				const thing = (got as { ok: true; thing: { id: string; thingtime: string[]; crystal: unknown; author?: { id?: string } | null; folderId?: string | null } }).thing;
+				const thing = (got as { ok: true; thing: AppDataMark & { id: string; thingtime: string[]; crystal: unknown; author?: { id?: string } | null; folderId?: string | null } }).thing;
 				const crystal = budget.operationPolicy?.project ? budget.operationPolicy.project(thing) : thing.crystal;
 				if (!isDataThing(thing.thingtime)) {
 					runError(`Step ${label} read "${thing.id}" is not a data thing — actions read and write Data Things only`);
@@ -752,7 +756,7 @@ const executeProgram = async (
 					}
 				}
 				target = thing.id;
-				scope.steps[index] = { id: thing.id, thingtime: thing.thingtime, crystal, ...(step.ownedFolderId !== undefined ? { ownedFolderVerified: true } : {}) };
+				scope.steps[index] = { id: thing.id, thingtime: thing.thingtime, crystal, ...markOf(thing), ...(step.ownedFolderId !== undefined ? { ownedFolderVerified: true } : {}) };
 			} else if (step.op === 'things.search') {
 				const policyClauses = await budget.operationPolicy?.search(step.schema, step.scope, [
 					...Object.keys((step.where as Record<string, unknown>) || {}),
@@ -836,11 +840,11 @@ const executeProgram = async (
 				}
 				if (budget.operationPolicy && !policyClauses) for (const doc of docs) await budget.operationPolicy.access(String(doc.shareId), 'read');
 				note = `${docs.length} match${docs.length === 1 ? '' : 'es'}${scopeKind === 'own' ? '' : ` (${scopeKind})`}`;
-				const project = budget.operationPolicy?.project;
+				const project = budget.operationPolicy?.project, appMark = await appDataMarks(things, docs as any, viewer?.id);
 				// A projecting policy lends approved fields only: like things.get, no owner id or dates.
 				scope.steps[index] = docs.map((doc: any) => project
-					? { id: doc.shareId, crystal: project({ id: doc.shareId, crystal: doc.crystal, folderId: doc.folderId }) }
-					: { id: doc.shareId, crystal: doc.crystal || {}, createdAt: doc.createdAt, ownerId: doc.ownerId });
+					? { id: doc.shareId, crystal: project({ id: doc.shareId, crystal: doc.crystal, folderId: doc.folderId }), ...appMark(doc) }
+					: { id: doc.shareId, crystal: doc.crystal || {}, createdAt: doc.createdAt, ownerId: doc.ownerId, ...appMark(doc) });
 			} else if (step.op === 'things.update') {
 				const id = resolveValue(step.id, scope);
 				if (typeof id !== 'string' || !id.trim()) runError(`Step ${label} id resolved to a non-string`);
@@ -880,9 +884,9 @@ const executeProgram = async (
 				else delete patch.schemaId;
 				const updated = await updateThing(viewer, String(id), { crystal: patch }, precondition || {});
 				if (isFail(updated)) runError(`Step ${label} update failed: ${updated.error}`);
-				const thing = (updated as { ok: true; thing: { id: string; crystal: unknown; folderId?: string | null } }).thing;
+				const thing = (updated as { ok: true; thing: AppDataMark & { id: string; crystal: unknown; folderId?: string | null } }).thing;
 				target = thing.id;
-				scope.steps[index] = { id: thing.id, crystal: budget.operationPolicy?.project ? budget.operationPolicy.project(thing, values as Record<string, unknown>) : thing.crystal };
+				scope.steps[index] = { id: thing.id, crystal: budget.operationPolicy?.project ? budget.operationPolicy.project(thing, values as Record<string, unknown>) : thing.crystal, ...markOf(thing) };
 			} else if (step.op === 'things.delete') {
 				const id = resolveValue(step.id, scope);
 				if (typeof id !== 'string' || !id.trim()) runError(`Step ${label} id resolved to a non-string`);

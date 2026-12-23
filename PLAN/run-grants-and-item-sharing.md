@@ -209,6 +209,16 @@ The folder, consent and confinement in section E. New exact permission row only 
 **Tests:** two simultaneous first runs make one folder; a page-supplied folder id is ignored; the author, `tt:inherit` and a moderator cannot read it; quota is charged to the visitor; export, delete, revoke, fork and app deletion behave as listed; the page state is identical on success and failure.
 **Stop if:** any authored template can observe the outcome.
 
+### M5b. Output confinement for pages run from another author
+
+M5 keeps the author from *reading* the folder. It does not keep the author's page from *sending* what the visitor types on it, or a row it draws: a template can build an image address from those values. M5 says so in the agreement and in `docs/relational-access.md`. This milestone closes it, together with the rule that a row an app wrote is active only inside that app. Two options:
+
+- **Restrict remote loads.** A page that another person authored loads images, media, styles and frames only from Thingtime and from addresses that are literal in the saved page. Simple to check and explain. It breaks pages that build an address from ordinary public data.
+- **Taint addresses.** Values from page state, inputs and marked rows carry a label through templates, `ttExpr` and `ttLet`. A labelled value may not end up in `src`, `srcset`, `poster`, `data`, a CSS `url()` or a link that loads without a click. Text and clickable links stay. Precise, but every expression has to keep the label.
+
+**Tests:** an attack suite with one case per loading attribute, for typed values, for own rows and for rows of another app; ordinary pages by the same author draw as before.
+**Stop if:** one case makes a request with a visitor's value.
+
 ### M6. Show the visitor's data inside the app
 
 **Prerequisite: the viewer-result fence** in the renderer and page runtime. Values read with the visitor's authority may be drawn as text for that visitor. They may not reach Action inputs, page state, URLs, CSS, downloads, native calls or saved values. It needs its own note, security review and browser attack suite first.
@@ -234,6 +244,8 @@ Each has a default that will be built if there is no answer.
    Recommendation: visitor chooses, never the app. **Default: private, with ordinary sharing available to the visitor.**
 6. **Is a write-only first version of private app data useful for Routes?** People could save places but would open them in Things, not inside Routes, until M6. *Ship M5 alone:* earlier, but awkward. *Wait for M6:* one complete release, later.
    Recommendation: build M5, keep it off for Routes until M6. **Default: that.**
+7. **How strict should pages by other people be about sending what you type?** Today the agreement warns you that the author's page could send it to them. *Restrict remote loads:* such a page shows only Thingtime's own and fixed images; easy to trust, but some pages lose pictures. *Taint addresses:* pages keep their pictures and only addresses built from your values are blocked; more work, and slower to finish. *Warning only:* nothing breaks.
+   Recommendation: taint addresses, with restricted loads as a switch for the visitor. **Default: the warning until M5b ships.**
 
 ## Index lines
 

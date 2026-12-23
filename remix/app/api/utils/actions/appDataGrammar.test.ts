@@ -4,7 +4,7 @@ import test from 'node:test';
 import { usesAppDataFolder } from '~/schemas/browserActions';
 import { parseActionRef, sanitizeActionCrystal } from '~/schemas/registry';
 import { appDataLine } from '~/components/Actions/actionInspect';
-import { appDataToast } from '~/components/Builder/pageAppData';
+import { appDataAuthorNotice, appDataToast } from '~/components/Builder/pageAppData';
 import { isAppDataFolder } from '~/components/Things/thingsCore';
 import { linkHolderCanSee } from '../moderation/moderatorVisibility';
 import { runScopeRefusal } from './runScope';
@@ -45,6 +45,7 @@ test('Thingtime’s own message says how the run ended', () => {
 	assert.equal(appDataToast('Save', 'Places', { status: 'ok' }).status, 'success');
 	assert.deepEqual(appDataToast('Save', 'Places', { status: 'error', error: 'No title' }), { title: '“Save” did not finish', description: 'No title', status: 'error' });
 	assert.equal(appDataToast('Save', 'Places', null).status, 'info');
+	assert.equal(appDataAuthorNotice('sam'), 'This app is made by @sam. What you enter in it is shown by their app and could be sent to them.');
 });
 
 test('a moderator cannot see the folder or what is in it', async () => {

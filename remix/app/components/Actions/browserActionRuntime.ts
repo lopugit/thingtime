@@ -5,6 +5,7 @@ import { actionRunLimits, parseActionRef, sanitizeActionCrystal } from '~/schema
 import { UNLIMITED, exceedsLimit, featureLimitsFromWire, isUnlimited, tighterLimit, type LimitValue } from '~/api/utils/subscriptions/featureLimits';
 import {
 	actionHttpEndpoint,
+	refusedActionRequest,
 	type BrowserExpressionLimits,
 	type PreparedBrowserAction
 } from '~/schemas/browserActions';
@@ -180,13 +181,16 @@ export async function executeBrowserAction(prepared: PreparedBrowserAction, host
 						const started = now();
 						const pageTrace: BrowserActionTrace = { step: `${trace.step}.page.${page}`, op: step.op, ms: 0, status: 'error' };
 						try {
+							const body = resolve(step.body);
+							const refused = refusedActionRequest(step.path, body);
+							if (refused) refuse(refused);
 							const response = await bounded(
 								host.request(
 									{
 										path: step.path,
 										method: step.method,
 										query,
-										...(step.body === undefined ? {} : { body: resolve(step.body) }),
+										...(step.body === undefined ? {} : { body }),
 										feature: step.feature,
 										minimumVersion: step.minimumVersion,
 										maxResultBytes: limits.maxResultBytes,
