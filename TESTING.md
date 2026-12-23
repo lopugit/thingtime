@@ -7039,10 +7039,13 @@ halves.
       minutes History shows one "Changed on this Mac" card marked "Synced to your account", never a second
       "Edited Thing" card for the same change. Press Keep on this device: the account copy's storage choice becomes
       Keep on this device, and a later file change stays "Kept on this device · not synced" while the account copy
-      and its history stay. Sync with cloud resumes. Rename the account Thing, change the file again: the name stays.
+      and its history stay. Sync with cloud resumes. Do both in the Mac app connected to https://thingtime.com, not only
+      in the web app: the app's page has its own local origin, and naming that origin made Keep on this device fail with
+      "Thing storage request did not complete." Rename the account Thing, change the file again: the name stays.
       A file saved alone goes to the account root. On another device or the web the account copies show by file name.
       No horizontal scroll at 375 px. Automated: `npm --prefix remix run test:thing-storage:integration`, `node
-      --import tsx --test app/api/utils/devices/deviceThings.test.ts app/timeline/sources.test.ts` in `remix`,
+      --import tsx --test app/api/utils/devices/deviceThings.test.ts app/timeline/sources.test.ts
+      app/timeline/accountCloudSync.test.ts` in `remix`,
       `node --test test/timeline-sources.test.cjs` in `electron`, `swift test --filter WireCodecTests` in
       `macos/ThingtimeNode`, `cargo test -p commander-indexer --lib history_under_a_folder`.
 - [ ] Commander ignore presets and history (20 December 2026): in Commander → Search → Custom ignore list, tick and
