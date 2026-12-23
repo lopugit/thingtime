@@ -17,7 +17,7 @@ export const BUILDER_FAST_PAGES_NOTE =
 /** Common Builder pitfalls for agents (/docs/builder/pitfalls; select and
  * row-scope runtime fixes in webpages-resolve 1.25.0, defaultValue and
  * Chakra-style row scope in 1.26.0, defaultChecked in 1.27.0, Builder edit
- * mode in 1.28.0). */
+ * mode in 1.28.0, focus/blur/scroll tt-effect in 1.32.0). */
 export const BUILDER_PITFALLS_NOTE =
   'Common pitfalls & best practices for agents (/docs/builder/pitfalls; read before authoring): ' +
   'make a filter select\'s All/Any option first with value "" (or add defaultValue: "best" beside value: "{query.sort}") so a missing key, "" and Reset show a readable default; ' +
@@ -26,7 +26,7 @@ export const BUILDER_PITFALLS_NOTE =
   'every Action run refreshes every load/interval source on the page (manual and live need $refresh), so keep the controls and display of one Thing in one Component or one shared source; ' +
   'put persist on filter steps only, never pg/lim, apply presets by patching every filter key and resetting pg, and show "Showing {list.from}–{list.to} of {list.total}" with a Reset; ' +
   'page one keyed ttEach with maxArg/pageArg, a before pager using query merge and an after pager using a $ui batch of query merge and scroll to the list heading; ' +
-  'autoFocus, autoPlay, disabled, inert and draggable stay saved but are off while you edit in the Builder, so check them in View or on the live page.';
+  'autoFocus, autoPlay, disabled, inert and draggable stay saved but are off while you edit in the Builder, so check them in View or on the live page; focus, blur and scroll tt-effect triggers require api.webpages-resolve 1.32.0 (automatic, skip gesture-only $ui);';
 
 /** Builder list, scrolling and state additions (webpages-resolve 1.22.0,
  * things 1.73.0, things-update 1.33.0). */
