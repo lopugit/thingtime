@@ -1,4 +1,4 @@
-import { visitStoredBlocks, iterateStoredBlocks, storedComponentScope } from './sharedCompositionCore';
+import { visitStoredBlocks, iterateStoredBlocks, storedComponentScope, blockTemplates } from './sharedCompositionCore';
 import { literalAttachmentId, mapCssMediaUrls, isRenderMediaStyleProp, mapStyleMediaUrls } from '../../../components/Sharing/renderMediaCore';
 import { visitAuthoredHtmlMedia } from './authoredHtmlMedia';
 import {
@@ -6,7 +6,7 @@ import {
 	defaultsFromArgs,
 	sanitizeArgSpecs
 } from '../../../components/ComponentsLibrary/componentTemplate';
-import { iterateStoredTemplateNodes, componentScopeValue, storedReferenceText, StoredReferenceUnsupportedError, TEMPLATE_WRAPPER_KEYS } from '../../../components/ComponentsLibrary/componentTemplate';
+import { iterateStoredTemplateNodes, visitStoredTemplate, componentScopeValue, storedReferenceText, StoredReferenceUnsupportedError, TEMPLATE_WRAPPER_KEYS } from '../../../components/ComponentsLibrary/componentTemplate';
 import { copiedMediaRefs, copiedMediaUrl } from '../../../components/Sharing/copiedMediaRefs';
 import type { WorkGuard } from '../../../utils/workGuard';
 import { serverScanGuard } from '../serverWorkGuard';
@@ -19,6 +19,9 @@ export type CompositionMediaOptions = {
 	guard?: WorkGuard;
 	/** Filled as ids are found, for a caller that keeps a stopped scan's finds. */
 	found?: Set<string>;
+	/** Also every address the template holds where a drawn value can come from:
+	 * for checking a save and planning a copy, never for giving a visitor access. */
+	every?: boolean;
 };
 
 /** Every attachment a saved definition draws, however many there are. Throws when
@@ -179,6 +182,17 @@ export const compositionAttachmentIds = (kinds: string[], crystal: Record<string
 		if (node.ttMap?.values && typeof node.ttMap.values === 'object')
 			Object.values(node.ttMap.values).forEach((child) => render(child, depth + 1, mode, scope));
 	};
+	const held = (value: unknown): void => {
+		guard.step();
+		if (typeof value === 'string') { url(value); mapCssMediaUrls(value, cssUrl); }
+		else if (value && typeof value === 'object') Object.values(value).forEach(held);
+	};
+	const everywhere = (template: unknown, scope: Record<string, unknown>): void => {
+		if (options.every) visitStoredTemplate(template, scope, (step) => {
+			if ('raw' in step) return;
+			for (const value of [step.node.props, step.node.bind, step.node.ttLet?.bind]) if (value) { held(value); held(resolveStored(value, step.scope)); }
+		}, guard);
+	};
 	const blocks = (nodes: unknown): void => visitStoredBlocks(nodes, (block,scope) => {
    mapStyleMediaUrls(block.css,cssUrl);
    if (block.type === 'media') url(block.src);
@@ -186,8 +200,9 @@ export const compositionAttachmentIds = (kinds: string[], crystal: Record<string
    if (block.type === 'text' || block.type === 'html') visitAuthoredHtmlMedia(block.html,url);
    if (block.type === 'component' && typeof block.component === 'string') {
     const component=options.component?.(block.component);
-    if(component) for(const id of compositionAttachmentIds(['component'],component,{args:block.args,guard})) ids.add(id);
+    if(component) for(const id of compositionAttachmentIds(['component'],component,{args:block.args,guard,every:options.every})) ids.add(id);
    }
+   for (const template of blockTemplates(block)) everywhere(template, scope);
    if(block.type === 'element') {
     render({tag:block.tag,props:block.props});
     render({tag:block.tag,props:block.props},0,'stored',scope);
@@ -205,6 +220,7 @@ export const compositionAttachmentIds = (kinds: string[], crystal: Record<string
 		// against only persisted args, never query/action/viewer runtime values.
 		resolvedRoot = false;
 		render(crystal.render);
+		everywhere(crystal.render, kinds.includes('component') ? storedScope : {});
 		if (kinds.includes('component')) {
 			render(crystal.render, 0, 'stored');
 			// The full resolver already applied root bindings once. Partial props

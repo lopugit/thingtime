@@ -212,12 +212,11 @@ one page that passes and one that fails. The checker needs Playwright
 **When to use `--allow`.** List the Components that must follow the key: the
 control that shows its value and the lists it filters. Name them by block ID,
 Component ID or `componentKey`. Do not add a Component only to make the check
-pass. The exception today is a Component with a native control such as
-`tt-select`, `tt-collection`, `tt-mapbox`, `tt-dialog`, `tt-change` or
-`tt-effect`: that control renders on every page-state change even when nothing
-in the Component reads the key. A `$ui` control with `op: "query"` also makes
-its Component redraw every time, because the operation's name counts as the
-word `query`; use `op: "set"` or `op: "patch"` with `scope: "page"` instead.
+pass. The exception today is a Component with `tt-change` or `tt-mapbox`: that
+control subscribes to the whole page runtime, so it renders on every page-state
+change even when nothing in the Component reads the key. Other native controls
+(`tt-select`, `tt-collection`, `tt-dialog`, `tt-effect`) and a `$ui` control
+with `op: "query"` redraw only for the keys their Component reads.
 
 ## Checklist before saving a page
 
@@ -248,7 +247,21 @@ This section is for people changing the framework.
 - **Redraw only on those keys.** `LiveTemplate` in
   `app/components/Builder/liveComponent.tsx` builds its memo key from the
   template's own `query` keys. An unrelated page-state change leaves the
-  resolved tree as it is, and the memoized `HtmlThingRenderer` skips it.
+  resolved tree as it is, and the memoized `HtmlThingRenderer` skips it. The
+  scope is neither built nor serialised again for such a change, and the scope
+  and `$ui` handler that native controls read from context stay the same
+  objects.
+- **The `op` of a `$ui` step is not a read.** `uiStepsOf` finds the steps in a
+  control's inputs, in a batch and in a `tt-effect`'s `run`; the word `query`
+  as their `op` names an operation. Anywhere else the word still counts.
+- **Page state travels apart.** `PageActionSurface` provides page state in
+  `PageQueryScope`, and the rest of the page's scope in `ComponentDataScope`.
+  React marks every reader below a changed provider, also one that a nearer
+  provider shields, so a page scope that changed with each key would redraw
+  every native control. A block or control that can sit directly on a page
+  reads its scope with `useDataScope()`, which puts the two together; reading
+  `ComponentDataScope` itself there misses `query`. A control that needs the
+  runtime but no page state uses `useStableWebpageRuntime()`.
 - **Keyed, memoised rows.** The resolver tags each keyed `ttEach` row with its
   item's identity (`templateRows.ts`, a WeakMap so the tree keeps its shape)
   and reuses an unchanged row from the component's `TemplateRowCache` when its
@@ -390,7 +403,7 @@ node --import tsx --test app/components/ComponentsLibrary/componentTemplate.test
   app/components/Kinds/HtmlThingRenderer.test.ts app/components/Builder/liveFilters.test.tsx
 npm run test:webpages
 npm run test:large-pages:browser   # real browser: live filters, type-then-Clear, 600-card typing
-npm run test:builder-rerenders:browser   # the re-render checker on a page that passes and one that fails
+npm run test:builder-rerenders:browser   # the re-render checker on a page that passes, one that fails, and one of each native control
 ```
 
 The manual checklist is *Fast Builder pages* in [TESTING.md](../TESTING.md).

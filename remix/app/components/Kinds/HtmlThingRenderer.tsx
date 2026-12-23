@@ -12,7 +12,7 @@ import { ComponentCollection } from '../Builder/ComponentCollection';
 import { ComponentDragSource, ComponentDropTarget } from '../Builder/ComponentDrag';
 import { Link, useInRouterContext, useLocation } from 'react-router';
 import { useRunsForOwner } from '../Builder/pageDelegation';
-import { useWebpageRuntime } from '../Builder/webpageRuntime';
+import { useStableWebpageRuntime } from '../Builder/webpageRuntime';
 import { componentPageHref, componentNavigationState } from '../Builder/componentNavigation';
 import { ComponentAttachments, ComponentMedia } from '../Builder/ComponentAttachments';
 import { ComponentDiscussion } from '../Builder/ComponentDiscussion';
@@ -357,7 +357,7 @@ function ComponentLink({ href, children, ...props }: Record<string, any>) {
 
 function RoutedComponentLink({ href, children, ...props }: Record<string, any>) {
 	const location = useLocation();
-	const { pageId } = useWebpageRuntime();
+	const { pageId } = useStableWebpageRuntime();
 	const to = componentPageHref(pageId, location, href);
 	return <Link {...props} to={to} state={componentNavigationState(pageId, location, to)}>{children}</Link>;
 }

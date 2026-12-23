@@ -158,7 +158,7 @@ test('collection discovery follows authored row controls while refusing row-data
 		}
 	};
 	assert.deepEqual(compositionReferences(['component'], crystal), [{ kind: 'action', ref: 'save' }]);
-	assert.deepEqual(compositionReferences(['component'], { render: { tag: 'div', props: crystal.render.props } }), []);
+	assert.deepEqual(compositionReferences(['component'], { render: { tag: 'div', props: crystal.render.props } }), [{ kind: 'action', ref: 'save', unshared: true }], 'Only a collection shares its row controls');
 	assert.deepEqual(compositionReferences(['component'], { render: { tag: 'tt-dialog', props: { closeOnAction: 'private' } } }), []);
 });
 

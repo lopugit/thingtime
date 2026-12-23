@@ -7,6 +7,24 @@ import { useFeatureLimits } from './featureLimitsContext';
 // Native controls can page a reference into already-authorized source data
 // without expanding thousands of option nodes in the template resolver.
 export const ComponentDataScope = React.createContext<Record<string, unknown>>({});
+// Page blocks get their page state apart from the rest of their scope, which
+// then stays the same object. React marks every reader of a context below a
+// changed provider, also a reader that a nearer provider shields, so one
+// changing page scope would redraw the native controls of every Component.
+export const PAGE_QUERY = Symbol('page query');
+export const PageQueryScope = React.createContext<unknown>(undefined);
+/** The scope around this block, with the page state when a page provides it. */
+export const useDataScope = (): Record<string, unknown> => {
+	const scope = React.useContext(ComponentDataScope);
+	const paged = PAGE_QUERY in scope;
+	const query = paged ? React.use(PageQueryScope) : undefined;
+	return React.useMemo(() => {
+		if (!paged) return scope;
+		const whole: Record<string | symbol, unknown> = { ...scope, query };
+		delete whole[PAGE_QUERY];
+		return whole;
+	}, [scope, paged, query]);
+};
 export function selectionPatch(fills: unknown, item: unknown): Record<string, string | number | boolean> {
 	const values: Record<string, string | number | boolean> = {};
 	if (!Array.isArray(fills) || !item || typeof item !== 'object' || Array.isArray(item)) return values;
@@ -68,7 +86,7 @@ export function ComponentSelect({
 	stateScope?: unknown;
 }) {
 	const enabled = React.useContext(NativeControlsEnabled),
-		scope = React.useContext(ComponentDataScope);
+		scope = useDataScope();
 	const onLocal = React.useContext(ComponentLocalControl);
 	const limits = useFeatureLimits();
 	const [selected, setSelected] = React.useState(typeof value === 'string' ? value : '');

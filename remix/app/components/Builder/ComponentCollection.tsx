@@ -11,7 +11,7 @@ import { HEAVY, KeepDrawing, drawn } from '../Kinds/KeepDrawing';
 import { ProgressiveRows } from '../Kinds/ProgressiveRows';
 import { exceedsLimit, isUnlimited, type FeatureLimits } from '~/api/utils/subscriptions/featureLimits';
 import { AuthoredParentTag, useFeatureLimits } from './featureLimitsContext';
-import { ComponentDataScope } from './ComponentSelect';
+import { ComponentDataScope, useDataScope } from './ComponentSelect';
 import { useCollectionSource } from './useCollectionSource';
 import { ComponentLocalControl, NativeControlsEnabled } from './NativeComponentControls';
 import { templateEachRowScope } from './templateBlocks';
@@ -105,7 +105,7 @@ export function ComponentCollection({
 	search,
 	sort
 }: Record<string, unknown>) {
-	const scope = React.useContext(ComponentDataScope),
+	const scope = useDataScope(),
 		depth = React.useContext(Nesting),
 		limits = useFeatureLimits(),
 		parentTag = React.useContext(AuthoredParentTag);
