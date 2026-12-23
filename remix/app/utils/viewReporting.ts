@@ -17,7 +17,7 @@
 // each negotiate their own feature on the selected origin.
 export const VIEW_STATS_REQUIREMENTS = {
 	'api.things-views': '1.1.0',
-	'api.users-profile': '1.3.0'
+	'api.users-profile': '1.4.0'
 } as const;
 
 export const VIEW_REPORTING_MODES = ['standard', 'anonymous', 'none'] as const;

@@ -87,7 +87,22 @@ test('optimize refuses invalid constraints with a readable 400 before any provid
 		[{ stops, rules: [{ before: 'b', after: 'c' }, { before: 'c', after: 'b' }] }, /loop: (b → c → b|c → b → c)\./],
 		[{ stops, rules: [{ before: 'b', after: 'a' }] }, /a is the fixed start/],
 		[{ stops, roundtrip: false, rules: [{ before: 'd', after: 'b' }] }, /d is the fixed end/],
-		[{ stops: change({ priority: 1 }), priorityMode: 'strict', rules: [{ before: 'c', after: 'b' }] }, /strict priorities visit b first/]
+		[{ stops: change({ priority: 1 }), priorityMode: 'strict', rules: [{ before: 'c', after: 'b' }] }, /strict priorities visit b first/],
+		[{ stops, days: '07:00' }, /Days must be an object/],
+		[{ stops, days: { dayStart: '07:00' } }, /dayEnd time or maxMinutesPerDay/],
+		[{ stops, days: { dayEnd: '5pm' } }, /The day end must be a time/],
+		[{ stops, days: { dayStart: '24:00', dayEnd: '25:00' } }, /day start must be before 24:00/],
+		[{ stops, days: { dayStart: '17:00', dayEnd: '07:00' } }, /after the day start/],
+		[{ stops, days: { dayStart: '07:00', dayEnd: '31:01' } }, /longer than 24 hours/],
+		[{ stops, days: { maxMinutesPerDay: 0 } }, /Minutes per day/],
+		[{ stops, days: { maxMinutesPerDay: 1441 } }, /Minutes per day/],
+		[{ stops, days: { maxMinutesPerDay: 60, breakMinutes: -1 } }, /Break minutes/],
+		[{ stops, days: { maxMinutesPerDay: 60, breakMinutes: 60 } }, /shorter than the working day/],
+		[{ stops, days: { maxMinutesPerDay: 60, returnToStart: 'yes' } }, /returnToStart must be true or false/],
+		[{ stops, days: { maxMinutesPerDay: 60, maxDays: 0 } }, /most days/],
+		[{ stops, days: { maxMinutesPerDay: 60, startDate: '2027-02-30' } }, /start date/],
+		[{ stops, days: { maxMinutesPerDay: 60, skipWeekdays: [7] } }, /Skipped weekdays/],
+		[{ stops, days: { maxMinutesPerDay: 60, skipWeekdays: [0, 1, 2, 3, 4, 5, 6] } }, /At least one weekday/]
 	];
 	for (const [input, message] of cases) {
 		const response = await mapRoute(request({ operation: 'optimize', ...input }), mapOperation, dependencies);
@@ -125,4 +140,54 @@ test('optimize answers 503 when the work guard trips while pricing or first plac
 			assert.match(body.error, message);
 		}
 	}
+});
+
+const optimize = async (input: object) => {
+	const response = await mapRoute(request({ operation: 'optimize', costSource: 'straight', ...input }), mapOperation, dependencies);
+	return { status: response.status, text: await response.text() };
+};
+
+test('without days the reply is exactly the 1.4.0 reply', async () => {
+	const stops = [{ id: 'depot', coordinates: [144.96, -37.81] }, { id: 'keys', coordinates: [144.97, -37.82], serviceMinutes: 5 }, { id: 'job', coordinates: [144.98, -37.8], serviceMinutes: 40, bufferMinutes: 10, window: { start: '09:00', end: '11:00' } }];
+	const { text } = await optimize({ stops, departAt: '08:30' });
+	assert.equal(text, '{"ok":true,"orderedStopIds":["depot","keys","job"],"geometry":{"type":"LineString","coordinates":[[144.96,-37.81],[144.97,-37.82],[144.98,-37.8],[144.96,-37.81]]},"distanceMeters":7653.9,"durationSeconds":688.8,"schedule":[{"id":"depot","arrive":"08:30","start":"08:30","depart":"08:30","waitMinutes":0,"lateMinutes":0,"travelMinutesFromPrevious":0,"distanceMetersFromPrevious":0},{"id":"keys","arrive":"08:33","start":"08:33","depart":"08:38","waitMinutes":0,"lateMinutes":0,"travelMinutesFromPrevious":2.8,"distanceMetersFromPrevious":1842.2},{"id":"job","arrive":"08:42","start":"09:00","depart":"09:50","waitMinutes":17.6,"lateMinutes":0,"travelMinutesFromPrevious":4.7,"distanceMetersFromPrevious":3108.5}],"legs":[{"from":"depot","to":"keys","travelMinutes":2.8,"distanceMeters":1842.2},{"from":"keys","to":"job","travelMinutes":4.7,"distanceMeters":3108.5},{"from":"job","to":"depot","travelMinutes":4.1,"distanceMeters":2703.2}],"totals":{"travelMinutes":11.5,"serviceMinutes":45,"bufferMinutes":10,"waitMinutes":17.6,"lateMinutes":0,"finish":"09:54","distanceMeters":7653.9},"violations":[],"costSource":"straight","solver":"thingtime-route-order","cachePolicy":"transient","notice":"Times and distances are straight-line estimates, not road directions."}');
+	assert.equal((await optimize({ stops, departAt: '08:30', days: null })).text, text);
+});
+
+test('days split 51 jobs into labelled working days that add up', async () => {
+	const stops = Array.from({ length: 52 }, (_, index) => ({ id: `s${index}`, coordinates: [145 + (index % 6) * 0.03 + (index * 7 % 11) / 2000, -37.8 - (index % 5) * 0.02], ...(index ? { serviceMinutes: 30 } : {}) }));
+	const { status, text } = await optimize({ stops, days: { dayStart: '07:00', dayEnd: '17:00', breakMinutes: 30, startDate: '2027-01-07', skipWeekdays: [0, 6] } });
+	assert.equal(status, 200);
+	const body = JSON.parse(text);
+	assert.deepEqual(body.unassigned, []);
+	assert.deepEqual(body.days.map((day: any) => day.stopIds).flat(), body.orderedStopIds);
+	assert.equal(new Set(body.orderedStopIds).size, 52);
+	// Thursday, Friday, then the weekend is passed over.
+	assert.deepEqual(body.days.slice(0, 3).map((day: any) => day.date), ['2027-01-07', '2027-01-08', '2027-01-11']);
+	const minutes = (time: string) => Number(time.slice(0, -3)) * 60 + Number(time.slice(-2));
+	for (const [index, day] of body.days.entries()) {
+		assert.equal(day.index, index);
+		assert.equal(day.start, '07:00');
+		assert.ok(day.end <= '17:00');
+		assert.equal(minutes(day.break.end) - minutes(day.break.start), 30);
+		assert.ok(Math.abs(minutes(day.end) - 420 - day.travelMinutes - day.serviceMinutes - day.bufferMinutes - day.waitMinutes - 30) < 1.1);
+		assert.deepEqual(body.schedule.filter((visit: any) => visit.day === index).map((visit: any) => visit.id), day.stopIds);
+		const legs = body.legs.filter((leg: any) => leg.day === index);
+		assert.equal(legs[0].from, 's0');
+		assert.equal(legs.at(-1).to, 's0');
+		assert.deepEqual([day.geometry.coordinates[0], day.geometry.coordinates.at(-1)], [stops[0].coordinates, stops[0].coordinates]);
+	}
+	assert.ok(Math.abs(body.days.reduce((sum: number, day: any) => sum + day.distanceMeters, 0) - body.totals.distanceMeters) < 1);
+	assert.equal(body.totals.finish, body.days.at(-1).end);
+});
+
+test('maxMinutesPerDay alone starts at departAt, and what does not fit is listed', async () => {
+	const stops = ['base', 'a', 'b', 'c', 'huge'].map(id => ({ id, coordinates: [145, -37], serviceMinutes: id === 'base' ? 0 : id === 'huge' ? 121 : 60 }));
+	const body = JSON.parse((await optimize({ stops, departAt: '09:00', roundtrip: false, fixedEnd: false, days: { maxMinutesPerDay: 120 } })).text);
+	assert.deepEqual(body.days.map((day: any) => [day.start, day.end, day.stopIds]), [['09:00', '11:00', ['base', 'a', 'b']], ['09:00', '10:00', ['c']]]);
+	assert.ok(!('date' in body.days[0]) && !('break' in body.days[0]));
+	assert.deepEqual(body.unassigned, [{ stopId: 'huge', reason: 'too-long' }]);
+	assert.equal(body.totals.serviceMinutes, 180);
+	const start = JSON.parse((await optimize({ stops: stops.map(stop => ({ ...stop, serviceMinutes: 121 })), days: { maxMinutesPerDay: 120 } })).text);
+	assert.deepEqual([start.days, start.orderedStopIds, start.unassigned.length], [[], [], 5]);
 });

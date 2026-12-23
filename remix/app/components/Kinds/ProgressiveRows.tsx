@@ -21,8 +21,10 @@ type Placeholder = 'div' | 'li' | 'tr';
 const NEAR_SCREEN = '200% 100% 200% 100%';
 const VALUES_PER_STEP = 1500;
 const MOST_ROWS_PER_STEP = 200;
-// A step aims to finish inside a frame or two; quicker steps grow, slower shrink.
-const STEP_TARGET_MS = 24;
+// Quicker steps grow, slower ones shrink. React yields inside a step, so this is
+// not a freeze. Smaller steps cost more than they save: each one repaints the
+// page, and waits up to 200 ms for idle while anything on it is animating.
+const STEP_TARGET_MS = 120;
 const LARGEST_STEP = 2000;
 const BACKGROUND_BUSY_MS = 60_000;
 const MEMORY_SHARE = 0.8;

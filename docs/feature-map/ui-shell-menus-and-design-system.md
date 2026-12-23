@@ -591,6 +591,26 @@ and the appearance settings.
     page colour, full height) is `frame()` in `ProfilePage.tsx`, shared by
     both layouts. A copy saved before 22 December 2026 keeps its single
     `profile` Component until **Reset to default**.
+  - **Shown to visitors when the owner shares it.** The audience of the
+    owner's saved profile page is the only switch: Settings → Appearance →
+    **Show my customised profile to visitors** (`NavStyleSettings.tsx`) sets
+    it to public or owner-only with the same bulk share call as the Builder
+    share dialog. `GET /api/v1/users/profile` then answers `customPageId`
+    (`visibleProfilePageId` in `api/utils/webpages/webpages.ts`: the canonical
+    `canViewInherited` check for this viewer, `null` for no page, a private
+    page, a hidden-link page or a held page). `Shell/useOwnerProfileDocument.tsx`
+    loads that id through `/api/v1/webpages/resolve`, accepts it only when the
+    profile's owner wrote it (`acceptOwnerProfile`), and caches it per viewer
+    and owner (`tt-shell-profile-of:`). `ProfilePage.tsx` passes it to
+    `ShellPageHost` as `foreign`, in every interface mode except Electron.
+    A foreign page is never trusted (`ShellTrustContext` false), runs in the
+    shared `/p/<id>` runtime (sources, Actions and media authorised through
+    the page, read only, no suite state), and gets only
+    `visitorProfileHandlers` (no edit, log out or resend). The viewer can
+    turn it off with **Show other people's profile layouts**
+    (`settings.interface.profileLayout`: `owner` | `mine`). Revoking shows on
+    the next read. Tests: `profileCustomPage.integration.test.ts`,
+    `shellNavDocument.test.ts`, `shellCommands.test.ts`, `navVariant.test.ts`.
   - **One host.** `ShellPageHost` serves every rebuilt page (Thing page,
     profile, Things library, feed, Messages, the notification history, search, the schemas page, the Lopu page, each settings category): `page` picks the saved
     page key, cache key, built-in Component and slot names. A new page adds one
@@ -598,6 +618,9 @@ and the appearance settings.
     `shellContext.tsx` and commands in `shellCommands.ts`. A slot repeated by
     `ttEach` carries `data-user-shell-key`; the host fills each instance from
     `keyedParts[name](key)`.
+    The host renders again for every batch of slots that appears, so it keeps
+    the page's blocks between renders and remembers the scope only when it
+    changes: a long list draws in steps, and each step would repeat that work.
   - **Clicks inside a native part.** `ShellPageHost` draws parts through
     portals, so React bubbles their clicks through the host, not through the
     blocks around the slot. A plain click inside a part (text, a picture)
@@ -935,10 +958,11 @@ and the appearance settings.
     render policy.
 - **Builder schemas page.** In Builder Thingtime (not the desktop app)
   `/schemas` draws `schemas/thingtimeApp/schemasPageComponent.ts` (classes
-  `ttsc-`) around the native query box, Schema builder and schema cards.
-  `Schemas/SchemasBrowsePage.tsx` is the seam: it builds the query box, the
-  Schema builder, the infinite-scroll marker and each card once, draws the
-  native layout in native mode, and in Builder mode loads `ShellPageHost`
+  `ttsc-`) around the native query box, Schema builder and each card's live
+  parts. `Schemas/SchemasBrowsePage.tsx` is the seam: it builds the query
+  box, the Schema builder, the infinite-scroll marker and each card's live
+  parts once, draws the native layout in native mode, and in Builder mode
+  loads `ShellPageHost`
   (`page="schemas"`) lazily with the native layout as the Suspense fallback.
   The create-a-Thing dialog (`SchemaThingForm`) mounts once outside both
   layouts. `/schemas/:key`, `/docs/schemas` and the Schema builder itself
@@ -947,29 +971,63 @@ and the appearance settings.
     (the Show pills), `busy` (Search's spinner), `loading` (Load more's
     spinner), `view` (`name`, `feed`, `grid`, `columns`), `sort` (`newest`,
     `popular`, `oldest`), `show` (`all`, `mine`, `library`), `creating`,
-    `count` (the count line), `cards` (ids), `empty` (`visible`, `text`),
-    `more` (`visible`) and `has.<part>`. The column reads
-    `data-user-view="{shell.schemasPage.view.name}"`, so the feed is 760px
-    wide and the grid and columns 1180px. The editor shows
-    `EXAMPLE_SHELL_SCHEMAS_PAGE`.
+    `count` (the count line), `cards` (`ShellSchemasCard`, below), `empty`
+    (`visible`, `text`), `more` (`visible`) and `has.<part>`. The column
+    and the card list read `data-user-view="{shell.schemasPage.view.name}"`,
+    so the feed is 760px wide and the grid and columns 1180px, and the one
+    card list lays itself out as a column, a grid or newspaper columns. The
+    editor shows `EXAMPLE_SHELL_SCHEMAS_PAGE` (a community fork with every
+    row, and a platform schema made through its own route, with Docs).
+  - **Card rows.** Each card is a row template (`ttEach` over
+    `shell.schemasPage.cards`, keyed by `id`). `Schemas/schemaCardFields.ts`
+    turns a card source and its own state into the fields both the native
+    card and the template draw: `id`, `title`, `href`, `origin`,
+    `platform`, `uses`, `forked`, `author`, `authorDetail`, `time`,
+    `description`, `inherits[]`, `fields[]` (the first 8 until opened),
+    `fieldsMore`, `creatable`, `create` (`via`, `thingtime`, `target`,
+    `crystal`), `adds[]`, `community`, `searchable` and `docsHref`. A card's
+    own state (`SchemaCardUi`: the opened field list and the emoji picker)
+    lives in the page per card key, so switching the interface keeps it;
+    untouched cards share `INITIAL_SCHEMA_CARD_UI`. Card sources are made
+    once per entry, and the live parts are memoized, so a change in one
+    card does not re-render the others.
+  - **Long list.** All the cards are drawn, a step at a time. The feed is a
+    plain block with margins: a flex column measured every card again at each
+    step. `KeepHeight` (`SchemasBrowsePage.tsx`) keeps the last height for
+    this tab (`tt-schemas-height` in session storage) until the rows fill it,
+    so a reload or a step back lands where the viewer was.
   - **Commands.** `schemas.submit`, `schemas.view {view}`, `schemas.sort
     {sort}`, `schemas.show {show}` (ignored signed out), `schemas.create`
     (open or close the Schema builder), `schemas.docs` (the Reference docs
-    link, a client-side navigation) and `schemas.more` (Load more).
+    link, a client-side navigation) and `schemas.more` (Load more). On a
+    card, each `{id}` checked against the cards on the page
+    (`commandCard`): `schemas.open` (the title link and the card's top
+    part, like native's linked region), `schemas.fields` ("+N more" and
+    "show less"), `schemas.create-thing` (not the root Thing schema) and
+    `schemas.search-things` (only a schema with fields). Docs is a plain
+    link.
   - **Slots.** `schemas-query` (wrapped in its own form, so Enter still
     searches), `schemas-builder` (while open), `schemas-sentinel` (the
     infinite-scroll marker; the page observes whichever layout's marker is
-    mounted) and `schemas-card`, one keyed slot per schema in each of the
-    feed, grid and columns containers. The title, intro, Reference docs, the
-    query frame, Search, the view/sort/show labels and pills, Create a
-    Schema, the count line, the three containers, the empty card and Load
+    mounted), and per card, keyed by `data-user-shell-key`:
+    `schemas-card-sample` (the live sample render),
+    `schemas-card-reactions` (the pills and "+ react" with its emoji
+    picker, community schemas), `schemas-card-library` (Add to library)
+    and `schemas-card-fork` (Fork, into the Schema builder). The whole-card
+    `schemas-card` slot is in `LEGACY_ROW_SLOT_NAMES`, filled only for
+    Builder pages saved before the row template. The title, intro,
+    Reference docs, the query frame, Search, the view/sort/show labels and
+    pills, Create a Schema, the count line, the card list, every card
+    field, Create a thing, Search things, Docs, the empty card and Load
     more are editable blocks.
   - **Colours.** Search and Create a Schema use Chakra's fixed pink, like
     native `colorScheme="pink"`; a `shortcut:` note names `--tt-accent`.
   - **Parity.** `schemasPageComponent.test.ts` checks the rules, commands and
-    their inputs, the pressed, expanded and busy states, the view width,
-    slots and the card keys, example data, editable text, block expansion
-    and the render policy.
+    their inputs (each card command names its card), the pressed, expanded
+    and busy states, the view width, slots and the card keys, the card
+    template's fields and keyed lists, example data, editable text, block
+    expansion and the render policy; `schemaCardFields.test.ts` checks the
+    card fields for community, platform and root schemas.
 - **Builder Components page.** In Builder Thingtime (not the desktop app)
   `/components` draws `schemas/thingtimeApp/componentsPageComponent.ts`
   (classes `ttco-`) around the native query box and cards.
