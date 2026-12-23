@@ -34,15 +34,15 @@ export const ROUTE_ORDER_BUDGET_MS = 1_500;
 // Objective weights, all relative to one second of travel. Lateness dominates,
 // so windows are met whenever the search can find a way to meet them.
 const LATE_WEIGHT = 1_000;
-const WAIT_WEIGHT = 0.2;
+export const WAIT_WEIGHT = 0.2;
 // A priority-1 stop reached one second sooner is worth one second of travel,
 // priority 2 half of that, and so on.
-const priorityWeight = (priority: number) => 1 / priority;
+export const priorityWeight = (priority: number) => 1 / priority;
 // The work limit counts moves weighed and legs walked, so an unhurried machine gives the same
 // answer every time. The clock is only the backstop for a slow one.
-const WORK_PER_MS = 10_000;
+export const WORK_PER_MS = 10_000;
 const CLOCK_EVERY = 256;
-const EPSILON = 1e-6;
+export const EPSILON = 1e-6;
 
 /** The first reason no order can satisfy the hard constraints, or null. */
 export function findRouteConflict({ stops, rules, fixedStart, fixedEnd, priorityMode }: Pick<RouteProblem, 'stops' | 'rules' | 'fixedStart' | 'fixedEnd' | 'priorityMode'>): RouteConflict | null {
@@ -96,8 +96,9 @@ export function scheduleRoute(problem: RouteProblem, order: number[]): RouteSche
 /**
  * Assumes findRouteConflict() returned null. Returns stop indexes in visiting order.
  * `inputOrder` is the order the caller already has: it wins every tie. It defaults to 0..n-1.
+ * `worked` receives the units of search work spent.
  */
-export function orderRoute(problem: RouteProblem, { budgetMs = ROUTE_ORDER_BUDGET_MS, now = Date.now, guard, inputOrder = problem.stops.map((_, index) => index) }: { budgetMs?: number; now?: () => number; guard?: WorkGuard; inputOrder?: number[] } = {}): number[] {
+export function orderRoute(problem: RouteProblem, { budgetMs = ROUTE_ORDER_BUDGET_MS, now = Date.now, guard, inputOrder = problem.stops.map((_, index) => index), worked }: { budgetMs?: number; now?: () => number; guard?: WorkGuard; inputOrder?: number[]; worked?: (units: number) => void } = {}): number[] {
 	const { seconds, stops, rules, fixedStart, fixedEnd, roundtrip, departAt } = problem;
 	const n = stops.length;
 	const strict = problem.priorityMode === 'strict';
@@ -331,6 +332,7 @@ export function orderRoute(problem: RouteProblem, { budgetMs = ROUTE_ORDER_BUDGE
 		improve();
 		if (keepBest()) stale = 0;
 	}
+	worked?.(work);
 
 	const noWorse = (cost: number, than: number) => cost <= than + Math.max(EPSILON, than * 1e-9);
 	const rank = new Int32Array(n);
