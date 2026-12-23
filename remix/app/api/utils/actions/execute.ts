@@ -112,8 +112,8 @@ export type ActionOperationPolicy = {
   access: (id: string, operation: 'read' | 'update' | 'delete') => Promise<void>;
   /** A returned revision becomes the write's precondition. */
   update: (id: string, values: Record<string, unknown>, current: ActionTarget) => Promise<{ expectedUpdatedAt: string; appWritten?: AppWritten } | void>;
-  /** Returned clauses join the query before sort, skip and limit. `fields` are the crystal fields it filters or sorts by. */
-  search: (schema: unknown, scope: unknown, fields: string[]) => Promise<Record<string, unknown>[] | void>;
+  /** Returned clauses join the query before sort, skip and limit. `fields` are the crystal fields it filters or sorts by. `folderId` is a folder chosen at run time, not one written in the program. */
+  search: (schema: unknown, scope: unknown, fields: string[], folderId?: string) => Promise<Record<string, unknown>[] | void>;
   /** Cuts a target to what the program may read, before any later step sees it. */
   project?: (target: ActionTarget, written?: Record<string, unknown>) => Record<string, unknown>;
 };
@@ -754,11 +754,14 @@ const executeProgram = async (
 				target = thing.id;
 				scope.steps[index] = { id: thing.id, thingtime: thing.thingtime, crystal, ...markOf(thing), ...(step.ownedFolderId !== undefined ? { ownedFolderVerified: true } : {}) };
 			} else if (step.op === 'things.search') {
+				const folder = step.folderId === undefined ? null : resolveValue(step.folderId, scope) ?? null;
+				if (folder !== null && typeof folder !== 'string') runError(`Step ${label} folderId resolved to a non-string`);
+				const folderId = String(folder ?? '').trim();
 				const policyClauses = await budget.operationPolicy?.search(step.schema, step.scope, [
 					...Object.keys((step.where as Record<string, unknown>) || {}),
 					...Object.keys((step.match as Record<string, unknown>) || {}),
 					...(step.sort && !['createdAt', 'updatedAt'].includes((step.sort as { field: string }).field) ? [(step.sort as { field: string }).field] : [])
-				]);
+				], parseActionRef(String(step.folderId ?? '')) ? folderId : '');
 				// Scope 'own' (default) = YOUR OWN data things; 'public' = tt:all
 				// data things of ONE schema from ANYONE; 'system' = tt:all data
 				// things of ONE schema that the SEED owns (the sanitizer requires
@@ -811,9 +814,7 @@ const executeProgram = async (
 				}
 				// folderId: rows directly in that folder. It joins every other
 				// condition, so it can only leave rows out, never let one in.
-				const folderId = step.folderId === undefined ? null : resolveValue(step.folderId, scope) ?? null;
-				if (folderId !== null && typeof folderId !== 'string') runError(`Step ${label} folderId resolved to a non-string`);
-				if (typeof folderId === 'string' && folderId.trim()) clauses.push({ folderId: folderId.trim() });
+				if (folderId) clauses.push({ folderId });
 				const filter: Record<string, unknown> = {
 					thingtime: 'data',
 					...(scopeKind === 'public'
