@@ -5903,6 +5903,14 @@ Needs at least one saved Component whose render tree has
   file as another account. Open the imported app from its card: it opens the
   imported page, not "The app entry point could not be read". The folder's
   `metadata.entryPointThingId` is the imported page's ID.
+- [ ] An imported app uses its own Things. `sharedReferencePositions.integration.test.ts`
+  exports a small app in a folder as one account, imports it as another, then
+  exports and imports that import: requests, expressions, argument defaults and
+  `ownedFolderId` hold the imported ids, rows are saved under the imported
+  schema, the original's Things keep their `updatedAt`, and a private id that is
+  not in the file is still refused. `importTransfer.test.ts` covers ids chosen
+  by the author of a file (words, kinds, `constructor`), an invalid program, a
+  theme and a chat archive.
 
 ## Post engagement row & comment threads (`remix/app/components/Feed/PostCard.tsx`)
 
@@ -10401,6 +10409,12 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       runs do not change, and a copy uses its own Actions. A control whose Action
       is chosen by a value: only the owner adds it or changes that value (403
       with what to do), and every other edit beside it gets 200.
+- [ ] A copied app uses its own Things. The same integration test copies a small
+      app as a second account, then copies the copy: requests, expressions and
+      argument defaults in its Actions hold the copied ids, rows are saved under
+      the copied schema, the original's Things keep their `updatedAt`, and a
+      private id that was not copied is still refused. `test:actions` has one
+      row per place a step can hold an id.
 - [ ] Shared component media supplied through argument defaults or savedArgs
       renders signed out with the root context at desktop/mobile widths.
       Saved values override defaults; replacing one removes the old grant.

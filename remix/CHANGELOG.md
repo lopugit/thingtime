@@ -18,6 +18,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   markers do not read and zooming no longer redraw them, and each marker keeps
   its own worked-out values. What markers show is the same as before.
   **Claude (AI)**
+- 2026-12-24: **An imported app uses its own Things.** When you import an app
+  from a file, the requests, conditions and calculations in its Actions now
+  point at the imported Things and the imported folder. Before, they kept the
+  original's ids, so lists stayed empty and saves were refused. APIs:
+  `api.things-import` 1.16.1. **Claude (AI)**
+- 2026-12-24: **A copied app uses its own Things.** When you copy an app, the
+  requests, conditions and calculations in its Actions now point at the copied
+  Things. Before, they kept the original's ids, so lists stayed empty and saves
+  were refused. APIs: `api.things-fork` 1.9.2. **Claude (AI)**
 - 2026-12-24: **Cards can remember that you folded them.** `persist` and
   `persistScope` now also work on a `$ui` step with `item`, so one card's state
   survives a reload for the same viewer, page and list. A card that is filtered

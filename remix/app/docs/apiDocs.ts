@@ -14415,10 +14415,13 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.15.0: Things, files and bytes per import are tier settings, unlimited on every tier.
     // 1.15.1: an imported Builder app folder opens at its imported entry page.
     // 1.16.0: optional appWritten: true on a Thing.
-    featureVersion: '1.16.0',
-    contractVersion: '1.16.0',
+    // 1.16.1: an imported Action's step values and argument defaults use the imported Things' ids.
+    featureVersion: '1.16.1',
+    contractVersion: '1.16.1',
     notes: [
       'Imported webpages preserve editable content and omit any optional automatic Action opt-in.',
+      'Version 1.16.1 points the steps of imported browser and server Actions at the imported Things, by the same rule as api.things-fork 1.9.2: only the exact id of a Thing in the same manifest changes, as a whole string, a path segment, a query value, an object key, or a generated id with no id character on either side. ' +
+      'An app folder in the manifest counts, also as ownedFolderId. Action keys, schema names, saved rows and every other id stay as written, and an id that stays gives no access. An id that is the name of a Thing kind, such as folder, and the ids of chat archive records also stay as written in steps.',
       'Version 1.16.0 accepts appWritten: true on a Thing in the plan, which api.things-export 1.19.0 writes for a Thing that an app’s Action wrote. The imported Thing keeps appData: true until its owner trusts it. ' +
       'In 1.15.1, a folder whose metadata.entryPointThingId (or entryPageId) names a Thing in the same import points at the fresh copy, so an imported Builder app opens at its own page. An entry outside the import keeps its ID and stays subject to the reader\'s normal access check.',
       'Historical participants may carry avatarPreset lopu, chatgpt or claude instead of avatarFileId, never on self. Messages may carry toolHistory with at most 20 display-only {name, ok, summary} receipts (80/240 character limits). Extra fields and deleted-message receipts are rejected. These fields survive private storage and re-export; they never authorize tools or resolve live accounts.',
@@ -14444,14 +14447,16 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     id: 'things-fork',
     // 1.4.0: root render media bindings preserve split-fragment template behavior.
     // 1.9.1: a copy rebinds Actions and files at every position a control can be written in.
-    featureVersion: '1.9.1',
-    contractVersion: '1.9.1',
+    // 1.9.2: a copied Action's step values and argument defaults use the copied Things' ids.
+    featureVersion: '1.9.2',
+    contractVersion: '1.9.2',
 
     group: 'things',
     title: 'Copy a shared composition',
     endpoint: '/api/v1/things/fork',
     summary: 'Create an independent private copy of readable standalone content, including pages, components, actions, schema controls and data with extended content and bound post-purpose file galleries; independently readable foreign components include their authored same-author children. Bound files keep their copied home target and gallery order, even when also embedded elsewhere. Linked gallery entries become new private quota-accounted records with the same validated external URL and annotations; external bytes are never fetched, stored or redirected by the content endpoint. Flagged linked media cannot be re-minted as unflagged. Non-post purposes are excluded and unavailable or unsupported files fail the copy instead of silently dropping a gallery.',
-    detail: 'Version 1.9.1 also copies and rebinds the Actions and files the caller can read themselves at positions that give visitors nothing, such as a dialog trigger. ' +
+    detail: 'Version 1.9.2 points the steps of copied browser and server Actions at the copied Things: request paths, queries and bodies, conditions, expressions, messages, child inputs, and argument defaults and choices. Only the exact id of a Thing copied in the same request changes, when it is a whole string, a path segment, a query value, an object key, or a generated id with no id character on either side. Action keys, schema names, saved rows and every other id stay as written, and an id that stays gives the copy no access. ' +
+      'Version 1.9.1 also copies and rebinds the Actions and files the caller can read themselves at positions that give visitors nothing, such as a dialog trigger. ' +
       'Version 1.9 copies an app of any size: copiedThings and sharedDependencies are subscription-tier settings and every tier is unlimited. See docs/tier-feature-limits.md. ' +
       'Forked webpages omit the optional automatic Action opt-in. Version 1.8.1 accepts the passive builder-thing provenance marker alongside an otherwise supported standalone content root for shared dependency, media, action, copy and export traversal. The marker alone, unknown/control kinds, target-attached roots and inaccessible audiences remain refused. Unlisted targets and shared roots accept their canonical id without a secret key; existing identity, engagement, write, scope and moderation rules still apply. ' +
       'Revalidates the root audience and traverses stored component, action, schema and data references, including saved component arguments and every persisted page instance. Copies readable relational comments and nested replies in parent-first order (up to 512 Things, files and comments; larger copies fail without truncation), including comments on media and each nested gallery. Creates fresh caller-owned private Things through normal quota and schema gates. Rewrites executable references and capability scopes to copied ids; never edits the original or overwrites a prior fork. Templated controls retain their editable arguments and receive a bounded ttActionRefs array of [original resolved reference, copied id] pairs on the authored control node. The renderer applies the first matching pair once after ttAction interpolation, never to labels or inputs, and strips the marker from rendered output. Unused pairs are not access grants. Deferred tt-collection/Collection itemTemplate controls participate in stored dependency discovery and copying; row runtime values never grant authority. Version 1.8 also rewrites literal map source Actions to their copied IDs without changing map input data. Dialog closeOnAction references follow copied actions without independently granting access. Forks of forks rebind to their own actions. Missing dependencies fail before writes. Failed writes trigger best-effort cleanup of exact newly created ids; a cleanup failure is reported explicitly. Repeated successful calls create separate copies.',
