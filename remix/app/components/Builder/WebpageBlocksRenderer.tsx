@@ -847,6 +847,8 @@ const ComponentBlockView = ({
 	return (
 		<LiveTemplate
 			argumentKey={JSON.stringify(Object.keys(block.argBindings || {}).map(name => [name, boundArgs[name]]))}
+			stateId={markerInstance ? null : `block:${block.id}`}
+			suiteStateId={`component:${component.id}`}
 			executionHeld={held}
 			render={resolved}
 			scope={{ ...(markerInstance ? inheritedScope : {}), ...argValues, ...source.scope, ...(inheritedScope.page ? { page: inheritedScope.page } : {}) }}
@@ -940,6 +942,7 @@ export type WebpageBlocksRendererProps = {
 
 const SourceBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock }) => {
  const inheritedScope = useDataScope();
+ const markerInstance = React.useContext(ComponentInstanceIdentity);
  const args = resolveBlockArguments(props.block, inheritedScope);
  const source = useBlockSource(props.block, args, !!props.interactive);
  const scope = { ...args, ...source.scope };
@@ -964,7 +967,7 @@ const SourceBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock }
    <BlockView {...props} block={block} />
   </ComponentDataScope.Provider>
  );
- return <LiveTemplate render={{ tag: 'span' }} scope={scope}
+ return <LiveTemplate render={{ tag: 'span' }} scope={scope} stateId={markerInstance ? null : `block:${props.block.id}`}
   argumentKey={JSON.stringify(Object.keys(props.block.argBindings || {}).map(name => [name, args[name]]))}
   interactive={!!props.interactive && (!props.chrome || props.chrome.seamlessMode === 'view')}
   confirm={props.confirm} onUnowned={props.onTtActionUnowned}>
