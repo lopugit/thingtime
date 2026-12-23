@@ -63,7 +63,7 @@ try {
   }, 'built Nitro HTTP server');
   const manifest = (await api('/.well-known/thingtime-capabilities.json')).data;
   assert.equal(manifest.origin, origin);
-  if (process.env.EXPECT_LARGE_PAGE_FAILURE !== '1') for (const [feature, version] of Object.entries({ 'api.things': '1.49.2', 'api.things-update': '1.18.1', 'api.timeline': '1.19.1' })) assert.equal(manifest.features[feature].version, version);
+  if (process.env.EXPECT_LARGE_PAGE_FAILURE !== '1') for (const [feature, version] of Object.entries({ 'api.things': '1.82.1', 'api.things-update': '1.42.1', 'api.timeline': '1.21.0' })) assert.equal(manifest.features[feature].version, version);
   const owner = await register(), other = await register(); assert(owner.cookie && other.cookie);
   const component = (label) => ({ name: label, componentKey: label, version: 1, args: [], render: { tag: 'p', children: 'Synthetic component' } });
   const ownComponent = (await api('/api/v1/things', { cookie: owner.cookie, body: { thingtime: ['component'], crystal: component('synthetic-owned'), visibility: 'private' } })).data.thing;
@@ -96,7 +96,28 @@ try {
     assert.deepEqual(final.crystal.blocks, nested.data.thing.crystal.blocks); assert.equal(final.crystal.version, 3);
     const preview = await api(`/api/v1/timeline?${scope}`, { cookie: owner.cookie, body: { command: 'preview-version', mode: 'restore', eventId: event.id, choices: {}, componentMode: 'recorded', componentChoices: {} } });
     assert.equal(preview.data.ok, true);
-    console.log(JSON.stringify({ ok: true, blocks: blocks.length, nesting: 30, realApi: true, disposableReplica: true }));
+    // MongoDB stores 180 levels per document, one of which is the Thing itself.
+    // Crystal, blocks and the leaf block are levels 1-3; each container adds two.
+    const atBound = leaf => {
+      let nest = [{ id: 'bound-text', type: 'text', text: 'Synthetic row at the bound', ...leaf }];
+      for (let index = 0; index < 88; index++) nest = [{ id: `bound-${index}`, type: 'container', direction: 'column', children: nest }];
+      return nest;
+    };
+    const bound = (await api('/api/v1/things/update', { cookie: owner.cookie, body: { id: page.id, expectedUpdatedAt: final.updatedAt, crystal: { ...original, version: 4, blocks: atBound() } } })).data.thing;
+    const boundPage = (await api(`/api/v1/things?id=${encodeURIComponent(page.id)}`, { cookie: owner.cookie })).data.thing;
+    assert.deepEqual(boundPage.crystal.blocks, atBound()); assert.equal(boundPage.crystal.version, 4);
+    const boundHistory = (await api(`/api/v1/timeline?${scope}&thingId=${page.id}`, { cookie: owner.cookie })).data.entries;
+    // A list entry carries only a receipt for large content; the export reads the saved version back.
+    const saved = (await api(`/api/v1/timeline?${scope}&eventId=${boundHistory[0].event.id}&export=1`, { cookie: owner.cookie })).data.export;
+    assert.deepEqual(saved.content.value.crystal, boundPage.crystal);
+    const past = { ...original, version: 5, blocks: atBound({ css: { color: 'red' } }) };
+    const tooDeep = /^MongoDB can store at most 179 nested levels per crystal; this one has 180 /;
+    const refused = await api('/api/v1/things/update', { cookie: owner.cookie, status: 400, body: { id: page.id, expectedUpdatedAt: bound.updatedAt, crystal: past } });
+    assert.match(refused.data.error, tooDeep);
+    const refusedCreate = await api('/api/v1/things', { cookie: owner.cookie, status: 400, body: { thingtime: ['webpage'], crystal: past, visibility: 'private' } });
+    assert.match(refusedCreate.data.error, tooDeep);
+    assert.deepEqual((await api(`/api/v1/things?id=${encodeURIComponent(page.id)}`, { cookie: owner.cookie })).data.thing, boundPage);
+    console.log(JSON.stringify({ ok: true, blocks: blocks.length, nesting: 30, boundLevels: 179, realApi: true, disposableReplica: true }));
   }
 } finally {
   await client?.close().catch(() => {});
