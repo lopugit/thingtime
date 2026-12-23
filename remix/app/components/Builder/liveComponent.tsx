@@ -15,7 +15,7 @@ import { ContentExecutionBoundary, useContentExecutionHeld } from './ContentExec
 import { useLocation, useNavigate } from 'react-router';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
-import { LOCAL_UI_ACTION, localFieldInput, reduceLocalUi } from '../Actions/localUiAction';
+import { ITEM_STATES, LOCAL_UI_ACTION, localFieldInput, reduceLocalUi } from '../Actions/localUiAction';
 import { isUnlimited } from '~/api/utils/subscriptions/featureLimits';
 import { useFeatureLimits } from './featureLimitsContext';
 import { CarouselPositions, ComponentCarousels } from './ComponentCarousel';
@@ -35,6 +35,7 @@ import { HtmlThingRenderer, deferredUiFieldAck, type HtmlThingNode } from '../Ki
 import { TemplateRowCache, createTemplateResolver, shareUnchanged, defaultsFromArgs, resolveDrawing, sanitizeArgSpecs, templateQueryKeys, type ComponentArgSpec } from '../ComponentsLibrary/componentTemplate';
 import { sameDeps } from '../ComponentsLibrary/templateRows';
 import { runPageUi } from './pageUi';
+import { WHOLE_LIST, useKeepItemStates, usePersistedItemStates, type WholeList } from './usePersistedItemStates';
 import { templateUsesShell, useShellCommand, useShellScope } from '../Shell/shellContext';
 import { useCanvasShellScope } from '../Shell/shellPageMemory';
 import { EXAMPLE_POST_DESIGN_SCOPE } from '../Feed/postDesign';
@@ -103,7 +104,11 @@ export type ThingSourceScope = {
 	installing: boolean;
 	installAvailable: boolean;
 	hasSource: boolean;
+	[WHOLE_LIST]?: WholeList;
 };
+
+/** When each answer was asked for; blocks that share a load share the answer. */
+const askedAt = new WeakMap<object, number>();
 
 export const useThingSource = ({
 	source,
@@ -167,6 +172,7 @@ export const useThingSource = ({
 			status: (!active ? 'inert' : !canRun ? 'signed-out' : cached === undefined ? 'loading' : 'ok') as ThingSourceState,
 			result: cached,
 			error: null as string | null,
+			wholeList: undefined as WholeList | undefined,
 			refreshing: active && canRun
 		};
 	}, [runtime.identity, sourceIdentity, binding, active, canRun, runtime.sharedRun, runtime.viewer.id, runtime.pageId, cacheId, liveSourceValid, source?.refresh]);
@@ -311,11 +317,14 @@ export const useThingSource = ({
 				const run = (cursor?: string) => {
 					const pageInputs = cursor ? { ...inputs, [cursorPages?.cursorInput || 'cursor']: cursor } : inputs;
 					const shareKey = JSON.stringify({ a: source.action, i: pageInputs, t: tick, l: local });
-					return runtime.load(shareKey, () =>
-					runtime.sharedRun
-						? runtime.sharedRun(source.action, pageInputs)
-						: apiRef.current.v1.actions.run({ action: source.action, inputs: pageInputs, source: 'component', page: runtime.pageId })
-					) as Promise<any>;
+					return runtime.load(shareKey, async () => {
+						const began = Date.now();
+						const answer = await (runtime.sharedRun
+							? runtime.sharedRun(source.action, pageInputs)
+							: apiRef.current.v1.actions.run({ action: source.action, inputs: pageInputs, source: 'component', page: runtime.pageId }));
+						if (answer && typeof answer === 'object') askedAt.set(answer, began);
+						return answer;
+					}) as Promise<any>;
 				};
 				if (cursorPages) {
 					await requireThingtimeCapability('api.webpages-resolve', collectionMinimum || MAP_POINTS_SOURCE_REQUIREMENTS['api.webpages-resolve']);
@@ -333,7 +342,12 @@ export const useThingSource = ({
 						if (response.cache === 'no-store') clearSourceCache(viewerId, pageId, cacheId);
 						else writeSourceCache(viewerId, pageId, cacheId, response.result ?? null, binding);
 					}
-				setState((current) => ({ ...initial, status: 'ok', result: shareUnchanged(current.result, response.result ?? null), error: null, refreshing: false }));
+				// Only the Action knows that nothing is missing from its answer, and
+				// only for inputs that no visit, filter or argument filled in.
+				const began = askedAt.get(response);
+				const wholeList = began && response.result?.listComplete === true && inputsKey === JSON.stringify(source.inputs ?? {})
+					? { began, from: `${binding}${runtime.sharedRun ? ':shared' : ''}` } : undefined;
+				setState((current) => ({ ...initial, status: 'ok', result: shareUnchanged(current.result, response.result ?? null), error: null, refreshing: false, wholeList }));
 				} else {
 					fail(response);
 				}
@@ -380,7 +394,8 @@ export const useThingSource = ({
 			query: runtime.query,
 			installing: runtime.installing,
 			installAvailable: !!runtime.install,
-			hasSource: !!source
+			hasSource: !!source,
+			[WHOLE_LIST]: state.wholeList
 		}),
 		[state, sourceIdentity, runtime.last, runtime.viewer, runtime.query, runtime.installing, runtime.install, source, interactive, active, canRun]
 	);
@@ -424,7 +439,6 @@ export const useKept = <T extends object>(next: T): T => {
 	return kept.current;
 };
 const RUNTIME_SCOPE_KEYS = new Set(['result', 'state', 'refreshing', 'targetIdentity', 'error', 'last', 'viewer', 'query', 'shell', 'installing', 'installAvailable', 'hasSource', 'pending', 'pendingAction', 'page']);
-const NO_VALUES: Record<string, unknown> = {};
 
 // Resolve + draw + (optionally) arm. Keep every args/tester UI OUTSIDE this
 // element: the click wrapper reads named fields from the control's closest
@@ -435,6 +449,8 @@ export const LiveTemplate = ({
 	render,
 	scope,
 	argumentKey,
+	stateId = 'component',
+	suiteStateId = stateId ?? '',
 	resolved: alreadyResolved = false,
 	interactive,
 	onUnowned,
@@ -449,6 +465,10 @@ export const LiveTemplate = ({
 	resolved?: boolean;
 	scope: Record<string, unknown>;
 	argumentKey?: string;
+	/** Names this place on its page, and across its suite, for item state that
+	 * a step persists. Null: it has no name that survives a reload. */
+	stateId?: string | null;
+	suiteStateId?: string;
 	interactive: boolean;
 	onUnowned?: TtActionUnownedHandler;
 	confirm?: TtActionConfirmHandler;
@@ -481,8 +501,12 @@ export const LiveTemplate = ({
 	);
 	// eslint-disable-next-line react-hooks/exhaustive-deps -- opaque local state generation
 	const identity = React.useMemo(() => ({}), [runtime.identity, draftKey]);
-	const [local, setLocal] = React.useState<{ identity: object; values: Record<string, unknown>; outcome?: ControlResult }>({ identity, values: {} });
-	const active = local.identity === identity ? local : { identity, values: NO_VALUES, outcome: undefined };
+	const itemStates = usePersistedItemStates(identity, stateId, suiteStateId);
+	const { values: initialValues, note: noteItemState } = itemStates;
+	const [local, setLocal] = React.useState<{ identity: object; values: Record<string, unknown>; outcome?: ControlResult }>({ identity, values: initialValues });
+	const active = local.identity === identity ? local : { identity, values: initialValues, outcome: undefined };
+	const listed = React.useMemo(() => [render, baseScope, inheritedScope.result], [render, baseScope, inheritedScope.result]);
+	useKeepItemStates(itemStates, active.values[ITEM_STATES], (scope as { [WHOLE_LIST]?: WholeList })[WHOLE_LIST], listed);
 	const [pending, setPending] = React.useState<{ identity: object; action: string | null }>({ identity, action: null });
 	React.useEffect(() => { if (held) setPending({ identity, action: null }); }, [held, identity]);
 	const heldRef = React.useRef(held);
@@ -500,11 +524,12 @@ export const LiveTemplate = ({
 		// Native adapters may retain a callback across an async event.
 		if (heldRef.current) return;
 		if (runPageUi(input, origin, { runtime: visitRuntime, carousels, navigate, location, lopu, limits, command }, run)) return;
-		setLocal((previous) => ({
-			...(previous.identity === identity ? previous : { identity, values: {} }),
-			values: reduceLocalUi(previous.identity === identity ? previous.values : {}, baseScope, input, limits)
-		}));
-	}, [visitRuntime, carousels, navigate, location, lopu, limits, command, identity, baseScope]);
+		noteItemState(input);
+		setLocal((previous) => {
+			const current = previous.identity === identity ? previous : { identity, values: initialValues };
+			return { ...current, values: reduceLocalUi(current.values, baseScope, input, limits) };
+		});
+	}, [visitRuntime, carousels, navigate, location, lopu, limits, command, identity, initialValues, noteItemState, baseScope]);
 	const onTtAction = useTtActionClicks({
 		identity,
 		executionHeld: held,
@@ -512,7 +537,7 @@ export const LiveTemplate = ({
 		confirm,
 		onLocal,
 		onPending: (action) => setPending((previous) => action !== null || previous.identity === identity ? { identity, action } : previous),
-		onResult: (outcome) => setLocal((previous) => ({ ...(previous.identity === identity ? previous : { identity, values: {} }), outcome }))
+		onResult: (outcome) => setLocal((previous) => ({ ...(previous.identity === identity ? previous : { identity, values: initialValues }), outcome }))
 	});
 	const pendingAction = pending.identity === identity ? pending.action : null;
 	const pressed = React.useRef<Element | null>(null);

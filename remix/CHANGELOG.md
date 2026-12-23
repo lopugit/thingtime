@@ -22,6 +22,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   requests, conditions and calculations in its Actions now point at the copied
   Things. Before, they kept the original's ids, so lists stayed empty and saves
   were refused. APIs: `api.things-fork` 1.9.2. **Claude (AI)**
+- 2026-12-24: **Cards can remember that you folded them.** `persist` and
+  `persistScope` now also work on a `$ui` step with `item`, so one card's state
+  survives a reload for the same viewer, page and list. A card that is filtered
+  out, on another page or missing from a failed or partial load keeps it; a
+  source Action that returns `listComplete: true` lets deleted items go. Lists
+  inside lists also keep their unchanged rows: changing one inner row redraws
+  only that row, and its new state always shows. Template schema 1.17.0,
+  `api.webpages-resolve` 1.36.0. **Claude (AI)**
 - 2026-12-24: **Your own map markers work inside a Component.** The children of
   a `tt-mapbox` written in a Component's `render` tree now draw once per point,
   with `point`, `item`, `markerGroup` and `map`, as page blocks already did.

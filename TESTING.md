@@ -389,6 +389,12 @@ Browser tests find Playwright in `MCP/node_modules` or at
       `ttUse` card inside a keyed `ttEach` draws each row, and changing a
       page-state key that only the template reads redraws those rows (never a
       stale memoised row). Covered by `childTemplates.test.ts`.
+- [ ] Regression class (2026-12): a keyed list inside a row of another keyed
+      list (days, then stops) forgot its rows while the outer rows were reused,
+      so the next change redrew all of them, and a nested row's own
+      `{itemState.<key>}` could stay as first drawn. Change a page-state key
+      the list does not read a few times, then fold one stop: it folds, and
+      only that stop redraws. Covered by `listWindow.test.ts`.
 - [ ] Regression class (2026-12): rows passed through `ttUse` props were
       deep-copied on every draw, so every keyed row redrew when one row's
       `$ui` state, a page-state key or one refetched row changed (500–600 ms
@@ -425,6 +431,13 @@ Browser tests find Playwright in `MCP/node_modules` or at
       scroll may jump past `threshold`; `target: "self"` hears a scrolling
       child. Only an effect whose own step scrolls stops itself, after 50 runs.
       Covered by `npm --prefix remix run test:builder-parity:browser`.
+- [ ] A card folded with `item` and `persist: "local"` is folded in the first
+      draw after a reload, for the same viewer, page and list only. It stays
+      folded after paging, filtering, a failed or partial load and a change in
+      another tab. After an answer with `listComplete: true` that no longer has
+      the item, its entry is gone. Restoring draws no row twice. Covered by
+      `npm --prefix remix run test:builder-item-state:browser` and
+      `persistedPageState.test.ts`.
 - [ ] `$ui dialog` opens and closes a `tt-dialog` with an `id` and
       `trigger: false`; a dialog with `closeDisabled` stays open on close
       while saving. `$ui media` toggles a video; `$ui download` saves CSV text
