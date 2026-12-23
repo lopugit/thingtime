@@ -18,10 +18,10 @@ const when = (id: string, arg: string, ...children: WebpageBlock[]): WebpageBloc
 });
 const button = (id: string, text: string, operation: string, css: Record<string, string>): WebpageBlock =>
 	el(id, 'button', text, { type: 'button', disabled: '{connection.disabled}', 'data-tt-action': '$transient', 'data-tt-action-inputs': { operation } }, css);
-const row = (id: string, label: string, first = false): WebpageBlock =>
+const row = (id: string, label: string, first = false, value = id): WebpageBlock =>
 	el(`${id}-row`, 'div', undefined, undefined, { ...QUIET.row, ...(first ? {} : QUIET.rowDivider), 'justify-content': 'space-between', 'flex-wrap': 'wrap' }, [
 		el(`${id}-label`, 'span', label, undefined, { ...QUIET.rowHint, flex: '0 0 auto' }),
-		el(`${id}-value`, 'span', `{connection.${id}}`, undefined, { ...QUIET.rowTitle, 'text-align': 'right' })
+		el(`${id}-value`, 'span', `{connection.${value}}`, undefined, { ...QUIET.rowTitle, 'text-align': 'right' })
 	]);
 const actions = { display: 'flex', 'flex-wrap': 'wrap', gap: '8px', 'align-items': 'center' };
 
@@ -29,7 +29,7 @@ export const deviceConnectionBlocks: WebpageBlock[] = [
 	el('section', 'section', undefined, { 'aria-label': 'Connection settings', 'aria-busy': '{connection.disabled}' }, { display: 'grid', gap: '12px', 'min-width': '0' }, [
 		el('facts', 'div', undefined, undefined, QUIET.section, [
 			row('pairing', 'Pairing', true),
-			row('lastCheckIn', 'Last check-in'),
+			row('last-check-in', 'Last check-in', false, 'lastCheckIn'),
 			row('reporting', 'Automatic status reports'),
 			row('type', 'Type')
 		]),

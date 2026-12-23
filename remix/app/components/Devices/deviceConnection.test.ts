@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { settingsDocumentBlocks } from '../Settings/settingsDocument';
+import { deviceConnectionBlocks } from './deviceConnectionBlocks';
 import test from 'node:test';
 import { deviceConnectionView, offlineDeviceExplanation } from './deviceConnection';
 import type { DeviceSummary } from './deviceTypes';
@@ -34,4 +36,15 @@ test('a confirmation replaces the actions and names what changes', () => {
 	const result = view({ isThisDevice: false, host: 'mobile', confirm: 'take-over' });
 	assert.deepEqual([result.idle, result.confirmTakeOver, result.confirmUnpair], [false, true, false]);
 	assert.match(result.takeOverText, /Studio Mac.*this phone.*signed out/s);
+});
+
+test('the shipped layout is a valid settings document and reads only fields the view has', () => {
+	assert.doesNotThrow(() => settingsDocumentBlocks(deviceConnectionBlocks));
+	const view = deviceConnectionView({
+		summary: { id: 'mac', name: 'Mac', platform: 'macos' } as any, now: 0, host: 'browser', isThisDevice: false,
+		reportingEnabled: true, isAdmin: false, confirm: null, busy: '', error: ''
+	});
+	const known = new Set([...Object.keys(view), 'syncHref']);
+	const used = [...JSON.stringify(deviceConnectionBlocks).matchAll(/connection\.([A-Za-z]+)/g)].map((match) => match[1]);
+	assert.deepEqual(used.filter((name) => !known.has(name)), []);
 });
