@@ -1,5 +1,7 @@
 # Thingtime notes
 
+[Run grants for tokens and connected apps](run-grants-tokens-code-reading-2026-12-24.md) — how a run is admitted, how permissions are matched, who may manage run access and what run records hold today; evidence for M3 of the run grants plan (2026-12-24).
+
 [Community direct messages never appear in a community](community-direct-messages-gap-2026-12-19.md) — `createChat` sets `communityId` only on channels and New message sends none, so a community's Direct messages section is always empty; what would close it (2026-12-19).
 
 [Saving device Things to the account](device-things-save-to-account-2026-12-20.md) — how Mac file records (device-stored Things) move to the account with the same id, using the existing storage choices (2026-12-20); built in #1737 (2026-12-21).

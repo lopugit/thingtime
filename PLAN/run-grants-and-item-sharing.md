@@ -1,7 +1,7 @@
 # Run grants, per-item sharing and roles
 
-Status: proposed, 2026-12-23. M1 is merged. M2 is built on `claude/run-grants-m2-reads` and waiting for review. M5 is built on `claude/app-data-folder-m5`, on top of M2, and waiting for review; M3, M4 and M6 are not built. Evidence: [app sharing](../NOTES/app-sharing-2026-12-22.md)
-and [shared page viewer reads](../NOTES/shared-page-viewer-reads-2026-12-18.md). Checklist: [58](../TODO/claude-todo/58-run-grants-and-item-sharing.md).
+Status: proposed, 2026-12-23. M1, M2 and M5 are merged. M3 is planned in detail below and not built; M4, M5b and M6 are not built. Evidence: [app sharing](../NOTES/app-sharing-2026-12-22.md),
+[shared page viewer reads](../NOTES/shared-page-viewer-reads-2026-12-18.md) and [tokens and connected apps](../NOTES/run-grants-tokens-code-reading-2026-12-24.md). Checklist: [58](../TODO/claude-todo/58-run-grants-and-item-sharing.md).
 Line numbers were read at `521700ea6e`; check them again before building. Paths are under `remix/app/`, and these short names are used:
 `registry` = `schemas/registry.ts`, `relAcl` = `api/utils/things/relationalAcl.ts`, `things` = `api/utils/things/things.ts`,
 `execute` = `api/utils/actions/execute.ts`, `comp` = `api/utils/actions/sharedComposition.ts`, `compCore` = `api/utils/actions/sharedCompositionCore.ts`.
@@ -193,9 +193,84 @@ Optional `requestId` with a receipt in root `uniqueKeys`, so a retry cannot crea
 
 ### M3. Tokens, connected apps and the visitor's own record
 
-New capability row `actions.run.shared` ("Run Actions other people shared with you"), exact and unticked, on token and app screens. Guards accept it for delegated runs. The one `thingtime` MCP gets `family: run` on its existing sharing tool. Visitors can list their own delegated runs without the owner's data.
-**Tests:** a token with only `actions.run` is refused; a token with the new row succeeds; sandboxed and audience-fenced tokens are refused; the permissions-table test covers every screen.
-**Stop if:** any token issued earlier gains reach.
+A visitor may let their own token or connected app press a button that an owner shared with them. It needs a new tick, so nothing that exists today can do it. Every visitor also gets a list of what they ran for other people, without the owner's data.
+Code reading, with line numbers at `a9a1d60fd8`: [tokens and connected apps](../NOTES/run-grants-tokens-code-reading-2026-12-24.md). Choices marked **(assumption)** are defaults that the owner has not confirmed; see G.
+
+**Permission row.** One new row in `api/utils/auth/permissions.ts`, directly after `actions.run`:
+
+| Column | Value |
+| --- | --- |
+| `key`, title | `actions.run.shared`, "Run Actions other people shared with you" |
+| Description | "Run Actions that other people let you run. They use the owner's data, inside what the owner approved. The owner sees that you ran it and what was sent. Does not work with a token limited to its own things or to one audience." |
+| `token` | `{ id: 'actions.run.shared', capability: true }` |
+| `app` | `{ id: 'actions.run.shared', kind: 'capability', exact: true }` |
+| `share` | none; the share screens already have "Run", which chooses who may run |
+| `startsOff` | `true`, a new optional field of the table |
+
+- The row is exact. `actions.run`, `things` and every `account.*` permission do not include it, and it includes none of them. The dot in the id does not make it a child.
+- `startsOff` means: never ticked for the person, also when an app or agent asked for it **(assumption, question 10)**. The screens mark it "asked for" and leave it unticked. One exception stays as it is: a permission that an app *requires* is shown ticked and locked, and the person can cancel. The screens read the field from the table; no screen names the id.
+- The token minter, agent-request popup, MCP connection page, app consent and `/api/v1/oauth/scopes` get the row from the table. On the MCP connection page the tick does nothing until an MCP tool can run Actions, as with `actions.run` today.
+
+**Guards and routes**
+
+1. `api/utils/auth/scopedUser.ts`: new `getScopedActorOfAny(request, ['actions.run', 'actions.run.shared'])`. It returns the same actor plus which of the ids it holds, and spends one use of a use-limited token. An account session holds both. Sandbox app tokens stay refused, and the `Origin` check for apps stays. Two calls to `getScopedActor` would spend two uses.
+2. `api/utils/auth/patTokens.ts`: the resolver behind it accepts "any of these" for typed `CapabilityPermissionId` values. A second function checks an admitted capability token again without spending a use. It reuses the no-spend mode that `revalidateThingsActor` has.
+3. `routes/api/v1/actions/run/_run.tsx` replaces the single check at line 53, in this order:
+   - not delegated, and the credential lacks `actions.run`: treated as signed out, as today. A token that holds only the new id does spend a use on such a request;
+   - delegated, and the credential lacks `actions.run.shared`: 403 that names the missing permission;
+   - delegated, and the token has `onlyCreatedThings`, `sandboxReads` or a `visibility` other than `all`: 403, because those limits cannot apply to another person's data;
+   - delegated by a credential, with `sharedRoot` or `load`: 400. A credential names one exact Action id. It never falls back to a shared run and never runs because a page opened.
+4. `api/utils/actions/delegatedRun.ts`: `runDelegatedAction` takes an optional credential check and calls it inside `assertAuthorized`, so revoking the token or the app stops the run before its next step. Steps already done stay done, as with a revoked grant.
+5. `api/utils/http/getLayerServe.ts`: a delegated run is refused through a GET link **(assumption, question 12)**. The run route cannot see that a request came from a link, so the layer must refuse it.
+6. `api/utils/apps/scopes.ts`, `sanitizeGrantedScopes`: when an older login window sends no choice, optional `startsOff` rows are left out. If the app *requires* one, the call gets 400 instead of a silent grant.
+
+The grant, the approved scope, the program hash, the rate limits per person and the refused operations stay as they are. So does everything M5 added: an Action with `appData: true` never runs for others, a credential never gets an app data run, `trustedOwnData()` stays in the policy, and `POST /api/v1/things/bulk { op: 'trust' }` stays closed to tokens. M3 adds no second marker or helper for any of these.
+
+**Screens.** `components/OAuth/AuthorizePage.tsx` and `components/AgentRequests/agentRequestView.ts` read `startsOff`. In the minter and the popup, this permission and the three limits above cannot be on together. Ticking a limit unticks the permission. While a limit is on, the permission stays off and says why.
+The screen never switches a limit off by itself, because that would widen the rest of the token. "Who can run this" says that people may use their own apps and tokens **(assumption, question 11)**.
+
+**The visitor's own record**
+
+- After a delegated run that started from a press or a credential, `delegatedRun.ts` writes a second record owned by the visitor, with `writeRunRecord` and `newActionRunId`. Runs because a page opened are left out; the agreement already says that the owner sees them.
+- It has `mode: 'shared'`. `delegated` keeps meaning "someone else ran mine", and `app-data` keeps meaning "my own folder". The built-in schema lists all three and `folderId`; today it lists only `delegated`.
+- Kept: Action id and name, the owner's username, status, start time, duration, the visitor's own inputs (today's size cap) and the error text the visitor was shown. Not kept: return value, trace, target ids, operation counts, scope, program and the owner's full error **(assumption, question 13)**.
+- `GET /api/v1/actions/runs` gains an optional `mode` filter. It stays for account sessions only; no token or app may read the list.
+- It shows as one collapsed section, "Actions you ran for other people", on `components/Actions/ActionsPage.tsx`, with the disclosure and row recipes from `theme/quiet.ts`.
+- A failed write never changes the visitor's answer. A repeated `requestId` adds no second record. The newest 50 per Action stay, and the records go when the owner deletes the Action, as for every run record. Timeline does not replace them, because it keeps the run under the owner.
+
+**The MCP sharing tool: a conflict, and how M3 resolves it.** This plan promised `family: run` on `share_thingtime_thing`. The code says the opposite in two places: the ACL route refuses the run family for every token, for changes and for reading (`_acl.ts:42`, `:55`), and `mutateThingAclEntries` refuses it again (`things:3226`). An MCP connection is a token, so the tool could only ever get 403.
+The tool also calls `/api/v1/things/share`, which makes a repost, not the ACL route.
+
+- **Resolution: keep the rule. M3 does not add `family: run` to MCP (assumption, question 9).** Choosing who may use the owner's authority stays a press by the signed-in owner. The trade-off: an assistant can explain how to share an Action, but the owner has to do it on the Action page.
+- If the owner says yes, it is a separate last pull request with its own security review. It adds an exact row, `actions.share-run` ("Choose who can run your Actions"), with a `token` column, `startsOff`, and no `app` column, because the ACL route refuses every app. Both refusals above then accept a token without limits that holds the literal id, plus `things.update` to change or `things.read` to list.
+  Approving the scope stays closed to tokens. The tool would pass the ACL route's general payload (`id`, `family`, `operation`, `entries`, `expectedAclRevision`), not a switch for this one feature, and keep its confirmation setting. No new tool and no second MCP server.
+  `permissions.test.ts` says every token capability is also an app capability; that line would become "exact wherever it is offered", and the guard scan must find the new check.
+
+**Pull requests.** A: the visitor's record and the optional credential check in `delegatedRun.ts`. B, after A: the row, guards, route rules and screens together, because the table test fails for a row that gates no route. C only after a yes to question 9.
+
+**Versions:** MINOR for `api.actions-run` (1.52.0), `api.actions-runs` (1.3.0), `api.tokens` (1.4.0), `api.tokens-requests`, `api.user-request-token` and `api.user-request-token-status` (1.2.0), `api.oauth-scopes` and `api.oauth-authorize` (1.2.0), `api.oauth-desktop-authorize` (1.4.0), `api.oauth-sandbox` (its first own number, 1.1.0) and `api.get-layer` (1.1.0).
+`hooks/useApi.tsx` asks for `api.tokens` 1.4.0 before it mints a token with the new row, and for `api.actions-runs` 1.3.0 before it sends `mode`. C would add MINOR for `api.things-acl`, `api.chatgpt-mcp` and `chatgpt.things.write`. `api.things`, `api.things-update` and `api.webpages-resolve` do not change.
+Also update `docs/agent-get-requests.md` and `docs/feature-map/auth-accounts-and-admin.md`.
+
+**Tests**
+
+- *The permissions table covers every screen:* minter, popup, MCP page and app list offer exactly their column; the guard scan knows `getScopedActorOfAny` and finds both ids; a `startsOff` row is unticked on every screen, also when asked for. The comment at `permissions.test.ts:62` is corrected: the share id `run` is never a token or app id, and running for others has its own exact row.
+- *No token issued earlier gains reach:* a fixed list of every id that existed before M3, each preset, and the default and legacy lists do not cover the new id, for tokens and for apps. Through the real API, a token with every other permission gets 403 for a delegated run.
+- *A token with only `actions.run` is refused* with 403, and the owner's Things and run records do not change.
+- *A token with the new row succeeds:* one Thing, owned by the owner; the owner's record names the visitor and no token or app. The same token on the visitor's own Action gets 401.
+- *Sandboxed and audience-fenced tokens are refused:* `onlyCreatedThings`, `sandboxReads` and each narrower `visibility` get 403. A sandbox app token is refused.
+- *Exact id only:* `sharedRoot` or `load` from a credential gets 400 and writes no record. A GET link is refused before it reaches the route.
+- *Uses and retries:* a token with one use completes one run, and the next gets 401. One `requestId` through two tokens of one person makes one Thing and one record in each list.
+- *Revoking:* the grant (404), a program edit (409) and the token (401) each stop the next run. A unit test revokes the token between two steps; the second step does not happen.
+- *The visitor's record:* its keys are compared exactly, and the whole answer is searched for a private marker value and for ids of the owner's Things. A token with every permission gets 401 on the list. The record goes when the Action is deleted.
+- *M5 still holds:* an `appData` Action, an app data run and `op: 'trust'` are refused for a token with every permission.
+- *Run access stays with the owner's session:* the existing refusals in `scripts/run-grants.integration.mts:271-273` stay unchanged. The one at line 269 keeps its 403 and gets the new wording.
+
+**Manual acceptance:** the minter, popup, consent, MCP page and the new section on the Actions page at desktop and 360 px, light and dark. The row starts unticked everywhere, also when asked for.
+
+**Deliberately left out:** `family: run` on the MCP tool; an MCP tool that runs Actions; tokens that read the run list; runs through a shared page or on page load by a credential; a switch per Action that refuses tokens; the name of the token or app in the owner's record; a list of "Actions I may run"; cross-origin headers on the run route.
+
+**Stop if:** any token or app consent issued earlier gains reach; the permissions-table test has to be loosened for `actions.run.shared`; a delegated request from a credential can end as an ordinary shared run; a revoked credential can take another step; or the visitor's record holds anything that is not on the list above.
 
 ### M4. Child Actions, loops, delete and groups inside roles
 
@@ -246,6 +321,19 @@ Each has a default that will be built if there is no answer.
    Recommendation: build M5, keep it off for Routes until M6. **Default: that.**
 7. **How strict should pages by other people be about sending what you type?** Today the agreement warns you that the author's page could send it to them. *Restrict remote loads:* such a page shows only Thingtime's own and fixed images; easy to trust, but some pages lose pictures. *Taint addresses:* pages keep their pictures and only addresses built from your values are blocked; more work, and slower to finish. *Warning only:* nothing breaks.
    Recommendation: taint addresses, with restricted loads as a switch for the visitor. **Default: the warning until M5b ships.**
+
+Question 8, about leaving groups, belongs to groups inside roles (M4) and is added by that change. Questions 9 to 13 belong to M3.
+
+9. **May an assistant or token choose who can run your Actions?** This plan first said yes for the Thingtime MCP. The code says never. *No:* only you, signed in, add or remove people. *Yes:* an assistant can do it for you with its own separate tick. If it misunderstands, or is misled by something it read, it could add the wrong person to an Action you already approved.
+   Recommendation: no for now; you can add it later without changing existing tokens. **Default: no.**
+10. **May an app or agent have "Run Actions other people shared with you" ticked in advance because it asked for it?** Other permissions that it asks for are ticked today. *No:* it is shown as asked for, and you tick it. *Yes:* one press less, but easy to miss that it reaches other people's data. An app may still say that it cannot work without the permission; then it is shown locked, and you can cancel.
+    Recommendation: no. **Default: no.**
+11. **When you let someone run your Action, may they use their own apps and tokens for it?** *Yes:* the same limits apply to them as when they press the button, and "Who can run this" says so. *Only with a tick per Action:* you decide each time, with one more choice to understand. In both cases you see who ran it, not which app.
+    Recommendation: yes, because an app can do nothing there that the person cannot do. **Default: yes, stated on the screen.**
+12. **May a token run another person's Action through a plain link?** Agents that can only open links use this for your own Actions. *No:* a link can be opened twice or by a preview, and here it would change someone else's Things. *Yes:* those agents can press shared buttons too.
+    Recommendation: no. **Default: refused, with a message that names the ordinary route.**
+13. **What should your own list of "Actions you ran for other people" keep?** *What you sent:* you can look back at it, and it goes when the owner deletes the Action. *Only name, time and result:* less is stored, but you cannot see what you sent.
+    Recommendation: keep what you sent, never what the Action returned. **Default: that.**
 
 ## Index lines
 

@@ -25,7 +25,7 @@ Status: milestone 1 is merged and live. Milestone 2 is built and waiting for rev
 
 ## Later milestones
 
-- [ ] M3 — Tokens, connected apps and the visitor's own list of runs.
+- [ ] M3 — Tokens, connected apps and the visitor's own list of runs. Planned in detail, not built: [plan, M3](../../PLAN/run-grants-and-item-sharing.md#m3-tokens-connected-apps-and-the-visitors-own-record). `family: run` on the MCP sharing tool waits for question 9.
 - [ ] M4 — Child Actions, loops, delete, and groups inside roles.
 - [x] M5 — Private app data folder for each visitor, write-only: folder, agreement, confined runs and `$app.dataFolderId`. Built; review, merge and deployment remain. Off for Routes until M6.
 - [ ] M6 — Show the visitor's data inside the app, after a viewer-result fence and its own security review.
