@@ -266,9 +266,11 @@ next data update reads the variable again.
 
 `color` falls back to `routeColor`, then the default. Segments that cannot be
 drawn are skipped; if at least one can be drawn, segments replace the single
-line. Camera fitting uses the usual points and route plus every segment. Each
-segment has its own map source and layer, keyed by `id` (or list position), so
-updates touch only what changed. There is no segment limit.
+line. Camera fitting uses the usual points and route plus every segment.
+Coordinates may carry elevation, which is ignored. A `geometry` with fewer
+than two positions falls back to `points`. `width` is held between 0.5 and
+64 px and `opacity` between 0 and 1. All segments share one map source and
+layer, so there is no segment limit; `id` is an optional label for authors.
 
 `markerOrderPath` names a number in the `{point,item}` scope, like
 `markerGroupPath`: `"item.zIndex"`, or `"point.selected"` to raise the selected

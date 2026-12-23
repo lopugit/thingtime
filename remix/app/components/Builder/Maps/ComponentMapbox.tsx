@@ -133,14 +133,17 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 	const originalMarkers = [...favouritePoints, ...mapboxPoints(points), ...mapboxPoints(extraPoints.scope.result), ...routePoints];
 	const markers = groupMapboxMarkers(originalMarkers, markerGroupPath);
 	const line = mapboxRoute(navigation?.geometry ?? route);
-	const segments = mapboxRouteSegments(routeSegments);
+	// Zoom frames re-render this component; large segment lists must not be reworked.
+	const segments = React.useMemo(() => mapboxRouteSegments(routeSegments), [routeSegments]);
+	const segmentsKey = React.useMemo(() => JSON.stringify(segments), [segments]);
 	// Original rows belong to the authored portal scope. The SDK overlay only
 	// needs normalized fields and should not refresh for unrelated row changes.
 	const overlayPoint = ({ item: _item, markerGroup: _group, ...point }: MapboxPoint) => point;
-	const dataKey = JSON.stringify({ points: markers.map(point => ({ ...overlayPoint(point), order: mapboxMarkerOrder(point, markerOrderPath) })), route: line, ...(segments.length ? { routeSegments: segments } : {}), ...(typeof routeColor === 'string' ? { routeColor } : {}), center: origin, zoom: scale, fitBounds: fitBounds !== false, fitPoints: (routePoints.length ? routePoints : originalMarkers).filter(point => point.fitBounds !== false).map(overlayPoint), ...(routePoints.length || navigation ? { lineColor: '#c4513c' } : {}) });
+	const dataKey = JSON.stringify({ points: markers.map(point => ({ ...overlayPoint(point), order: mapboxMarkerOrder(point, markerOrderPath) })), route: line, ...(typeof routeColor === 'string' ? { routeColor } : {}), center: origin, zoom: scale, fitBounds: fitBounds !== false, fitPoints: (routePoints.length ? routePoints : originalMarkers).filter(point => point.fitBounds !== false).map(overlayPoint), ...(routePoints.length || navigation ? { lineColor: '#c4513c' } : {}) });
 	// The load callback always reads the newest data, even if props change while the SDK loads.
-	const dataRef = React.useRef<MapboxOverlayData>(JSON.parse(dataKey));
-	dataRef.current = JSON.parse(dataKey);
+	const data = React.useMemo<MapboxOverlayData>(() => ({ ...JSON.parse(dataKey), ...(segments.length ? { routeSegments: segments } : {}) }), [dataKey, segments]);
+	const dataRef = React.useRef(data);
+	dataRef.current = data;
 	const label = typeof title === 'string' && title.trim() ? title : 'Map';
 	const onSelectRef = React.useRef<(point: MapboxPoint) => void>(() => {});
 	onSelectRef.current = (point) => {
@@ -257,7 +260,7 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 		};
 	}, [enabled, id, style, characterId, composedMarkers]);
 
-	React.useEffect(() => { applyDataRef.current(); }, [dataKey, composedMarkers]);
+	React.useEffect(() => { applyDataRef.current(); }, [dataKey, segmentsKey, composedMarkers]);
 	React.useLayoutEffect(() => { for (const pin of pinsRef.current) { const anchor = pin.getElement?.(); if (anchor) scaleMapboxMarker(anchor, markerScaling.markerScale); } }, [markerScaling.markerScale]);
 	const focusKey = JSON.stringify(focusPoint);
 	React.useEffect(() => {

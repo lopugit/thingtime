@@ -210,11 +210,11 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 					items: {
 						type: 'object', anyOf: [{ required: ['geometry'] }, { required: ['points'] }],
 						properties: {
-							id: { type: ['string', 'number'], description: 'Stable key; default: the list position.' },
+							id: { type: ['string', 'number'], description: 'Optional label for authors; it does not affect drawing.' },
 							geometry: { type: 'object', description: 'A GeoJSON LineString, or a Feature holding one.' },
 							points: { type: 'array', description: 'At least two [longitude, latitude] pairs or records with coordinates.' },
 							color: { type: 'string', description: 'As routeColor; falls back to routeColor, then the default.' },
-							width: { type: 'number', exclusiveMinimum: 0, default: 5, description: 'Pixels.' },
+							width: { type: 'number', exclusiveMinimum: 0, default: 5, description: 'Pixels, held between 0.5 and 64.' },
 							opacity: { type: 'number', minimum: 0, maximum: 1, default: 1 },
 							dashed: { type: 'boolean', default: false }
 						}

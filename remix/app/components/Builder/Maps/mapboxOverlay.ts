@@ -99,43 +99,48 @@ function renderMarker(node: HTMLElement, point: MapboxPoint, characterId?: strin
 	}
 }
 
-type DrawnLine = { data: string; paint: Record<string, unknown> };
-const drawnLines = new WeakMap<object, Map<string, DrawnLine>>();
+type DrawnLine = { id: string; data: string; paint: Record<string, unknown> };
+const drawnLines = new WeakMap<object, DrawnLine>();
 const linePaint = ['line-color', 'line-width', 'line-opacity', 'line-dasharray'];
-/** One source and layer per line, reused by ID; only what changed reaches the SDK. */
+/** The single route, or every segment, is one source and one layer, so the
+ * layer count never grows with the data. Only what changed reaches the SDK. */
 function updateRouteLines(map: any, data: MapboxOverlayData) {
-	const fallback = mapboxColor(data.routeColor, data.readVariable) ?? (data.lineColor || '#2d677a');
-	const segments: Array<Omit<MapboxRouteSegment, 'key'> & { id: string }> = data.routeSegments?.length
-		? data.routeSegments.map(({ key, ...segment }) => ({ ...segment, id: `tt-route:${key}` }))
-		: data.route ? [{ id: 'tt-route', route: data.route }] : [];
-	const previous = drawnLines.get(map) ?? new Map<string, DrawnLine>();
-	const next = new Map<string, DrawnLine>();
-	const wanted = new Set(segments.map(({ id }) => id));
-	for (const id of previous.keys()) if (!wanted.has(id)) {
-		map.removeLayer(id);
-		map.removeSource(id);
+	const colors = new Map<unknown, string | undefined>();
+	const color = (value: unknown) => {
+		if (!colors.has(value)) colors.set(value, mapboxColor(value, data.readVariable));
+		return colors.get(value);
+	};
+	const fallback = color(data.routeColor) ?? (data.lineColor || '#2d677a');
+	const segments = data.routeSegments ?? [];
+	const id = segments.length ? 'tt-route-segments' : 'tt-route';
+	const source = segments.length ? {
+		type: 'FeatureCollection',
+		features: segments.map((segment, order) => ({ ...segment.route, properties: {
+			order, color: color(segment.color) ?? fallback, width: segment.width ?? 5, opacity: segment.opacity ?? 1, dashed: !!segment.dashed
+		} }))
+	} : data.route;
+	const paint: Record<string, unknown> = segments.length ? {
+		'line-color': ['get', 'color'], 'line-width': ['get', 'width'], 'line-opacity': ['get', 'opacity'],
+		...(segments.some((segment) => segment.dashed) ? { 'line-dasharray': ['case', ['get', 'dashed'], ['literal', [2, 3]], ['literal', [1, 0]]] } : {})
+	} : { 'line-color': fallback, 'line-width': 5 };
+	let prior = drawnLines.get(map);
+	if (prior && (!source || prior.id !== id)) {
+		map.removeLayer(prior.id);
+		map.removeSource(prior.id);
+		drawnLines.delete(map);
+		prior = undefined;
 	}
-	for (const segment of segments) {
-		const { id } = segment, prior = previous.get(id), geometry = JSON.stringify(segment.route);
-		const paint: Record<string, unknown> = {
-			'line-color': mapboxColor(segment.color, data.readVariable) ?? fallback, 'line-width': segment.width ?? 5,
-			...(segment.opacity === undefined ? {} : { 'line-opacity': segment.opacity }),
-			...(segment.dashed ? { 'line-dasharray': [2, 3] } : {})
-		};
-		if (!prior) {
-			map.addSource(id, { type: 'geojson', data: segment.route });
-			map.addLayer({ id, type: 'line', source: id, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint });
-		} else {
-			if (prior.data !== geometry) map.getSource(id).setData(segment.route);
-			// An undefined value restores the SDK default.
-			for (const name of linePaint) if (String(prior.paint[name]) !== String(paint[name])) map.setPaintProperty(id, name, paint[name]);
-		}
-		next.set(id, { data: geometry, paint });
+	if (!source) return;
+	const serialized = JSON.stringify(source);
+	if (!prior) {
+		map.addSource(id, { type: 'geojson', data: source });
+		map.addLayer({ id, type: 'line', source: id, layout: { 'line-cap': 'round', 'line-join': 'round', ...(segments.length ? { 'line-sort-key': ['get', 'order'] } : {}) }, paint });
+	} else {
+		if (prior.data !== serialized) map.getSource(id).setData(source);
+		// An undefined value restores the SDK default.
+		for (const name of linePaint) if (JSON.stringify(prior.paint[name]) !== JSON.stringify(paint[name])) map.setPaintProperty(id, name, paint[name]);
 	}
-	// New layers land on top, so only a changed relative order needs moves.
-	const stacked = [...[...previous.keys()].filter((id) => wanted.has(id)), ...[...next.keys()].filter((id) => !previous.has(id))];
-	if ([...next.keys()].some((id, index) => id !== stacked[index])) for (const id of next.keys()) map.moveLayer(id);
-	drawnLines.set(map, next);
+	drawnLines.set(map, { id, data: serialized, paint });
 }
 
 const markerLevel = (point: MapboxPoint) => point.selected ? 2 : point.group === 'route' ? 1 : 0;
