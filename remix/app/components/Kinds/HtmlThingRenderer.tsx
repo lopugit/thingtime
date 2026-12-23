@@ -438,7 +438,7 @@ const renderNode = (node: HtmlThingNode, key: React.Key, depth: number, state: R
 	if (tag === 'tt-select') return <ComponentSelect key={key} {...node.props} />;
 	if (tag === 'tt-rich-text') return <ComponentRichText key={key} {...node.props} />;
 	if (tag === 'tt-map') return <ComponentMap key={key} {...node.props} />;
-	if (tag === 'tt-mapbox') return <ComponentMapbox key={key} {...node.props} markerContent={markerContentOf(node.children, depth + 1, { ...state, rootRef: undefined })} />;
+	if (tag === 'tt-mapbox') return <HtmlMapbox key={key} node={node} depth={depth + 1} state={state} />;
 	if (tag === 'tt-form')
 		return (
 			<ComponentForm
@@ -617,19 +617,31 @@ function DeferredRows({ list, depth, state }: { list: DeferredList; depth: numbe
 
 // The children of a tt-mapbox are its marker. The map draws this once per point,
 // with that point in ComponentDataScope. No children: the map's default pins.
-const markerContentOf = (children: HtmlThingNode[] | HtmlThingNode | undefined, depth: number, state: RenderState): React.ReactNode => {
-	const template = markerTemplateOf(children);
-	if (template) return <MarkerContent template={template} depth={depth} state={state} />;
-	return children === undefined || children === null || (Array.isArray(children) && !children.length) ? undefined : <>{renderChildren(children, depth, state)}</>;
-};
+function HtmlMapbox({ node, depth, state }: { node: Exclude<HtmlThingNode, string | number>; depth: number; state: RenderState }) {
+	const template = markerTemplateOf(node.children);
+	const [held, setHeld] = React.useState<MarkerTemplate | null>(null);
+	const [patient, setPatient] = React.useState(false);
+	// Kept while only `held` changes, so showing the control draws no marker again.
+	const map = React.useMemo(() => {
+		const { children } = node;
+		const content = template
+			? <MarkerContent template={template} depth={depth} state={state} patient={patient} onHeld={setHeld} />
+			: children === undefined || children === null || (Array.isArray(children) && !children.length) ? undefined : <>{renderChildren(children, depth, state)}</>;
+		return <ComponentMapbox {...node.props} markerContent={content} />;
+	}, [node, template, depth, state, patient]);
+	return <>{map}{held && held === template && !patient ? <KeepDrawing onContinue={() => setPatient(true)} /> : null}</>;
+}
 
-function MarkerContent({ template, depth, state }: { template: MarkerTemplate; depth: number; state: RenderState }) {
+// The markers of one map share one time allowance. Those that do not fit wait
+// for the one "Keep drawing" beside the map.
+function MarkerContent({ template, depth, state, patient, onHeld }: { template: MarkerTemplate; depth: number; state: RenderState; patient: boolean; onHeld: (template: MarkerTemplate) => void }) {
 	const id = React.useId();
 	const point = React.useContext(ComponentDataScope);
-	const [patient, setPatient] = React.useState(false);
-	const content = drawn(() => template.draw('point' in point ? point : {}, patient));
-	if (content === HEAVY) return <KeepDrawing onContinue={() => setPatient(true)} />;
-	return <>{renderChildren(content as HtmlThingNode[], depth, { ...state, take: state.budget.part(`marker:${id}`) })}</>;
+	const content = drawn(() => template.draw('markerGroup' in point ? point : {}, id, patient));
+	const heavy = content === HEAVY;
+	React.useLayoutEffect(() => { if (heavy) onHeld(template); }, [heavy, template, onHeld]);
+	React.useEffect(() => () => template.release(id), [template, id]);
+	return heavy ? null : <>{renderChildren(content as HtmlThingNode[], depth, { ...state, take: state.budget.part(`marker:${id}`) })}</>;
 }
 
 // Each child is a slide. A repeated list stays unresolved until a slide shows.

@@ -203,8 +203,10 @@ The same children work on a `tt-mapbox` node inside a Component's `render` tree.
 once, and `HtmlThingRenderer.tsx` (`MarkerContent`) resolves them per marker from
 `ComponentDataScope`. `markerScope` unbinds `point`, `item`, `markerGroup` and
 `map` for reference and media discovery, so an argument with one of those names
-is never read as a marker's grant. `rowFormScope` treats a marker as its own
-form. Tests: `Builder/componentMapMarkers.test.ts` (in `test:maps`) and
+is never read as a marker's grant. `componentFormFields.ts` holds what a control
+in a row or marker sends and which button Enter presses. Tests:
+`Builder/componentMapMarkers.test.ts`, `Builder/mapMarkerForms.test.ts` (both in
+`test:maps`) and
 `test:component-map-markers:browser`.
 
 Settings → Connections → Thingtime connector confirmations

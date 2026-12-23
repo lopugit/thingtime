@@ -555,11 +555,12 @@ export const writeSourceCache = (viewerId: string | null, pageId: string | null,
 
 // Read one bounded form group. Explicit empty text clears saved values;
 // disabled controls and native file/password contents never become action inputs.
-export const gatherFormFields = (root: HTMLElement | null): Record<string, unknown> => {
+export const gatherFormFields = (root: HTMLElement | null, keep: (field: Element) => boolean = () => true): Record<string, unknown> => {
 	const out: Record<string, unknown> = {};
 	if (!root) return out;
 	const fields = root.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input[name], select[name], textarea[name]');
 	fields.forEach((field) => {
+		if (!keep(field)) return;
 		// The viewer's own shell slot content (their logo) is not the page's to read.
 		if (isTransientBlockTarget(field) || field.closest?.(`[${SHELL_SLOT_CONTENT_ATTRIBUTE}]`)) return;
 		const name = field.getAttribute('name') || '';

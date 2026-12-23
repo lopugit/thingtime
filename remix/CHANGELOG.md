@@ -16,9 +16,17 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 - 2026-12-24: **Your own map markers work inside a Component.** The children of
   a `tt-mapbox` written in a Component's `render` tree now draw once per point,
   with `point`, `item`, `markerGroup` and `map`, as page blocks already did.
-  Before, they were dropped and default pins showed. A marker's button sends
-  that marker's own fields, and sharing checks take nothing from point data.
+  Before, they were dropped and default pins showed. A marker is its own form,
+  in a Component and on a page: its button never sends or waits for a field in
+  another marker. A slow marker template shows one **Keep drawing** below the
+  map. Reference discovery takes nothing from point data.
   Template schema 1.16.0; no API change. **Claude (AI)**
+- 2026-12-24: **Enter in a list row runs that row's button.** In a keyed
+  `ttEach` row, Enter pressed the first Action button of the whole Component or
+  fieldset, so typing in one row could run another row's Action. It now looks in
+  the field's own row or map marker first, then in the rest of the form, and
+  skips the buttons of other rows. A `$ui` `query` step with `form: true` also
+  reads its own row's field when rows share a name. **Claude (AI)**
 - 2026-12-23: **Sharing says what is really shared, and Stop stays stopped.**
   In a folder, **Choose what is included** names the shared page that already
   hands a part out, ticks Read by real access, shows public, link and circle

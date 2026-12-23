@@ -6,13 +6,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { ChakraProvider } from '@chakra-ui/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { compositionAttachmentIds } from '../../api/utils/actions/compositionMediaCore';
-import { compositionReferences } from '../../api/utils/actions/sharedCompositionCore';
+import { compositionReferences, iterateStoredCompositionReferences } from '../../api/utils/actions/sharedCompositionCore';
 import { rewriteComposition } from '../../api/utils/actions/forkCompositionCore';
 import { sanitizeWebpageBlocks } from '../../schemas/registry';
 import { markerTemplateOf, resolveDrawing } from '../ComponentsLibrary/componentTemplate';
+import { everyFeatureLimit } from '../../api/utils/subscriptions/featureLimits';
+import { HEAVY, drawn } from '../Kinds/KeepDrawing';
 import { HtmlThingRenderer } from '../Kinds/HtmlThingRenderer';
 import { stampTemplateNodes } from './componentElements';
-import { rowFormScope } from './componentFormFields';
 import { ComponentDataScope } from './ComponentSelect';
 import { templateToBlocks } from './templateBlocks';
 import { buildComponentsByRef, WebpageBlocksRenderer } from './WebpageBlocksRenderer';
@@ -80,17 +81,67 @@ test('a map without children keeps the default pins', () => {
 	assert.match(drawComponent(map(['{point.label}']), { ...scope, ...marker('one') }), /Map marker template[^>]*>.*Stop one/);
 });
 
-test('drawing a marker again and again never uses up its budget', () => {
-	const template = templateIn(resolved(map(children)))!;
-	const first = JSON.stringify(template.draw(marker('one')));
-	for (let index = 0; index < 3000; index++) template.draw(marker(String(index)));
-	assert.equal(JSON.stringify(template.draw(marker('one'))), first);
+test('the markers of a map share one finite tier budget, and drawing one again never uses it up', () => {
+	const limits = everyFeatureLimit(null);
+	const template = templateIn(resolveDrawing(map(children), scope, { limits: { ...limits, renderedValues: 400 } }))!;
+	const size = (key: string) => JSON.stringify(template.draw(marker(key), key) ?? null).length;
+	const first = size('0');
+	for (let index = 0; index < 3000; index++) assert.equal(size('0'), first);
+	const sizes = Array.from({ length: 200 }, (_, index) => size(String(index)));
+	assert.equal(sizes[1], first);
+	assert.ok(sizes.slice(100).every((entry) => entry <= 4), 'later markers find the budget used');
+	// Markers that go away give their share back.
+	for (let index = 0; index < 200; index++) template.release(String(index));
+	assert.equal(size('9'), first);
+});
+
+test('the markers of a map share one time allowance, which starts again after a pause', async () => {
+	const heavy = map([{ tag: 'p', props: { title: { ttRepeat: { count: 2_000, node: '{point.id}' } } } }]);
+	const template = templateIn(resolveDrawing(heavy, scope, { holdMs: 40 }))!;
+	const pass = () => Array.from({ length: 200 }, (_, index) => drawn(() => template.draw(marker(String(index)), String(index))) === HEAVY);
+	const started = performance.now();
+	const held = pass();
+	assert.equal(held[0], false);
+	assert.ok(held.lastIndexOf(false) < held.indexOf(true), 'once the allowance is used, the rest wait');
+	assert.ok(performance.now() - started < 2_000);
+	assert.notEqual(drawn(() => template.draw(marker('last'), 'last', true)), HEAVY);
+	await new Promise((resolve) => setTimeout(resolve));
+	assert.equal(pass()[0], false);
+});
+
+test('a map in a menu trigger, a dialog part or a child template draws per point too', () => {
+	const button = { tag: 'button', ttAction: 'visit-stop', ttActionInputs: { stop: '{point.id}', row: '{item.id}' } };
+	const inner = { tag: 'tt-mapbox', children: [button] };
+	const inputs = (node: unknown) => /data-tt-action-inputs="([^"]*)"/.exec(drawComponent(node, { ...scope, ...marker('one') }))?.[1].replace(/&quot;/g, '"');
+	const wanted = '{"stop":"one","row":"one"}';
+	assert.equal(inputs({ tag: 'section', children: [{ tag: 'tt-menu', props: { triggerContent: inner } }] }), wanted);
+	const card = (body: unknown, use: Record<string, unknown>) => ({ tag: 'section', ttTemplates: { card: body }, children: [{ ttUse: 'card', ...use }] });
+	const templates = [
+		card({ tag: 'div', children: [{ ttArg: 'props.map' }] }, { props: { map: inner } }),
+		card({ tag: 'tt-mapbox', children: [{ ttSlot: 'default' }] }, { children: [button] }),
+		card({ tag: 'tt-mapbox', children: [{ ttSlot: 'default', bind: { a: 1 } }] }, { children: [button] })
+	];
+	for (const template of templates) {
+		assert.equal(inputs(template), wanted);
+	}
+	// The blocks they expand into. An inert map adds no point of its own, so
+	// ttLet stands in for it inside the child template.
+	const bind = { point: '{props.point}', item: '{props.point}', markerGroup: '{props.point}' };
+	const boxes = (body: unknown, use: Record<string, unknown>) => drawBlocks(expand(card({ tag: 'div', children: [{ ttLet: { bind, node: body } }] }, use)), { ...scope, given: { id: 'one' } });
+	const props = { point: { ttArg: 'given' }, map: inner };
+	for (const drawnBlocks of [
+		boxes({ ttArg: 'props.map' }, { props }),
+		boxes({ tag: 'tt-mapbox', children: [{ ttSlot: 'default' }] }, { props, children: [button] })
+	]) assert.match(drawnBlocks, /&quot;stop&quot;:&quot;one&quot;,&quot;row&quot;:&quot;one&quot;/);
+	// A map that an Action sends is data: its children stay as written there.
+	const data = resolved({ tag: 'button', ttAction: 'save-layout', ttActionInputs: { layout: { tag: 'tt-mapbox', children: ['{item.id}'] } } });
+	assert.deepEqual(JSON.parse(data.props['data-tt-action-inputs']).layout, { tag: 'tt-mapbox', children: ['outer'] });
 });
 
 test('marker controls name their own point, and point data never becomes a control', () => {
 	const template = templateIn(resolved(map([...children, { tag: 'div', children: [{ ttArg: 'item.injected' }, '{point.label}'] }])))!;
 	const hostile = { ...marker('two'), item: { injected: { tag: 'button', ttAction: 'steal', props: { 'data-tt-action': 'steal' }, children: ['Run'] } } };
-	const markup = page(h(HtmlThingRenderer, { node: { tag: 'div', children: template.draw(hostile) } as never }), scope);
+	const markup = page(h(HtmlThingRenderer, { node: { tag: 'div', children: template.draw(hostile, 'a') } as never }), scope);
 	assert.match(markup, /data-tt-action="visit-stop"[^>]*data-tt-action-inputs="{&quot;stop&quot;:&quot;two&quot;}"/);
 	assert.match(markup, /data-tt-action="\$ui"[^>]*{&quot;stop&quot;:&quot;two&quot;}/);
 	assert.doesNotMatch(markup, /steal/);
@@ -107,7 +158,7 @@ test('a copied page keeps its marker template, with the copied file in each mark
 	const template = map([{ tag: 'img', props: { src: url('att_source'), alt: '{point.label}' } }]);
 	assert.deepEqual([...compositionAttachmentIds(['component'], { render: template })], ['att_source']);
 	const node = resolved({ ...template, ttMediaRefs: [['att_source', 'att_copy']] });
-	assert.match(JSON.stringify(templateIn(node)!.draw(marker('one'))), /att_copy.*Stop one|Stop one.*att_copy/);
+	assert.match(JSON.stringify(templateIn(node)!.draw(marker('one'), 'a')), /att_copy.*Stop one|Stop one.*att_copy/);
 });
 
 test('discovery finds literal references inside markers and takes nothing from point data or arguments of the same name', () => {
@@ -131,6 +182,12 @@ test('discovery finds literal references inside markers and takes nothing from p
 	const onPage = found(compositionReferences(['webpage'], { blocks }));
 	for (const ref of [...wanted, { kind: 'component', ref: 'saved-marker' }]) assert.ok(onPage.some((entry) => entry.kind === ref.kind && entry.ref === ref.ref), ref.ref);
 	assert.ok(!onPage.some(({ ref }) => /private/.test(ref)));
+	// Nor on the page's own blocks, below an ancestor's arguments.
+	const button = (action: string) => ({ id: 'go', type: 'element', tag: 'button', props: { 'data-tt-action': action } });
+	const underMap = (tag: string) => ({ blocks: [{ id: 'outer', type: 'element', tag: 'div', args: savedArgs, children: [{ id: 'map', type: 'element', tag, children: [button('{point.action}'), { ...button('{markerGroup.action}'), id: 'two' }] }] }] });
+	assert.deepEqual(found(compositionReferences(['webpage'], underMap('tt-mapbox'))), []);
+	assert.deepEqual(found(compositionReferences(['webpage'], underMap('div'))), [{ kind: 'action', ref: 'private-a' }, { kind: 'action', ref: 'private-c' }]);
+	assert.throws(() => [...iterateStoredCompositionReferences(['webpage'], underMap('tt-mapbox'))], /Runtime-dependent/);
 	// A file named only by an argument that a point shadows is not a grant either.
 	const file = { savedArgs: { point: { photo: '/api/v1/attachments/content?id=att_private' } }, render: map([{ tag: 'img', props: { src: '{point.photo}' } }]) };
 	assert.deepEqual([...compositionAttachmentIds(['component'], file)], []);
@@ -172,14 +229,4 @@ test('Builder Edit can select each element of a marker', () => {
 	const markup = drawComponent(stamped);
 	const template = markup.slice(markup.indexOf('Map marker template'));
 	for (const tag of ['h3', 'em', 'p', 'button']) assert.match(template, new RegExp(`<${tag}[^>]*data-tt-node=`), tag);
-});
-
-test("a marker is its own form, so its button sends that marker's fields", () => {
-	const group = { contains: () => true } as unknown as HTMLElement;
-	const own = {} as HTMLElement;
-	let asked = '';
-	const control = { closest: (selector: string) => { asked = selector; return own; } } as unknown as HTMLElement;
-	assert.equal(rowFormScope(control, group), own);
-	assert.match(asked, /\[data-tt-map-point\]/);
-	assert.equal(rowFormScope(control, own), null);
 });

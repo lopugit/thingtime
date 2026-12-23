@@ -1,7 +1,7 @@
 import { PublicError } from '../errors/safeError';
 import { serverScanGuard } from '../serverWorkGuard';
 import type { WorkGuard } from '../../../utils/workGuard';
-import { defaultsFromArgs, sanitizeArgSpecs, visitStoredTemplateActions, iterateStoredTemplateActions, StoredReferenceUnsupportedError } from '../../../components/ComponentsLibrary/componentTemplate';
+import { defaultsFromArgs, isMapNode, markerScope, sanitizeArgSpecs, visitStoredTemplateActions, iterateStoredTemplateActions, StoredReferenceUnsupportedError } from '../../../components/ComponentsLibrary/componentTemplate';
 
 // Only executable, persisted references form composition edges. Runtime input
 // and arbitrary metadata never grant read authority.
@@ -76,10 +76,12 @@ export function visitStoredBlocks(nodes: unknown, visit: (block: Record<string, 
 /** The stored scope an expanded ttUse / ttSlot / ttLet block gives its
  * children, as discovery sees the template operator: a template body has its
  * props and slot values unbound (its references must be literal), slot
- * content is visited in the caller's scope, ttLet names are unbound. */
+ * content is visited in the caller's scope, ttLet names are unbound. Inside a
+ * map marker the point's names are unbound too: an argument called `point` is
+ * not what the marker reads. */
 export function wrappedChildFrame(block: Record<string, any>, scope: Record<string, unknown>, callers: Record<string, unknown>[]): { scope: Record<string, unknown>; callers: Record<string, unknown>[] } {
  const wrap = block.type === 'element' && block.wrap && typeof block.wrap === 'object' ? block.wrap : undefined;
- if (!wrap) return { scope, callers };
+ if (!wrap) return isMapNode(block) ? { scope: markerScope(scope), callers: callers.map(caller => markerScope(caller)) } : { scope, callers };
  if ('ttUse' in wrap) return { scope: { props: undefined, slot: undefined }, callers: [...callers, scope] };
  if ('ttSlot' in wrap) return { scope: { ...(callers[callers.length - 1] ?? scope), slot: undefined }, callers: callers.slice(0, -1) };
  const names = wrap.ttLet?.bind && typeof wrap.ttLet.bind === 'object' ? Object.keys(wrap.ttLet.bind) : [];

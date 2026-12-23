@@ -35,7 +35,7 @@ import { ReorderSlot } from '../Kinds/TemplateReorder';
 import { TEMPLATE_ROW_ATTRIBUTE } from './componentFormFields';
 import { ComponentUploadEnabled } from './ComponentUpload';
 import { BuilderEditing, ComponentDialog, NativeControlsEnabled } from './NativeComponentControls';
-import { defaultsFromArgs, sanitizeArgSpecs, resolveTemplate, resolveLetScope, templateScope } from '../ComponentsLibrary/componentTemplate';
+import { defaultsFromArgs, markerScope, sanitizeArgSpecs, resolveDrawnValue, resolveTemplate, resolveLetScope, templateScope } from '../ComponentsLibrary/componentTemplate';
 import { type TtActionConfirmHandler, type TtActionUnownedHandler } from '../Actions/useTtActionClicks';
 import { LiveTemplate, useThingSource } from './liveComponent';
 import { showsSharedCopyPrompt } from './sourceFailure';
@@ -975,6 +975,14 @@ const EMPTY_BOX_TAGS = new Set(['div', 'section', 'article', 'aside', 'header', 
 // caller frame around it (slot content that forwards an outer slot).
 type TemplateCaller = { scope: Record<string, unknown>; outer: TemplateCaller | null };
 const TemplateCallerScope = React.createContext<TemplateCaller | null>(null);
+// Slot content drawn inside a map marker reads that marker's own point.
+const callerInMarker = (caller: TemplateCaller | null, point: Record<string, unknown>): TemplateCaller | null =>
+ caller && { scope: markerScope(caller.scope, point), outer: callerInMarker(caller.outer, point) };
+const MarkerCaller = ({ children }: { children: React.ReactNode }) => {
+ const point = React.useContext(ComponentDataScope);
+ const caller = React.useContext(TemplateCallerScope);
+ return <TemplateCallerScope.Provider value={React.useMemo(() => callerInMarker(caller, 'markerGroup' in point ? point : {}), [caller, point])}>{children}</TemplateCallerScope.Provider>;
+};
 // A text run draws its value the way a template child draws: text bare, a
 // node through the template renderer, a list as its entries.
 const drawValue = (value: unknown): React.ReactNode => {
@@ -1075,10 +1083,10 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
   let inner: Record<string, unknown> | undefined = scope;
   let frame = caller;
   if ('ttUse' in wrap) {
-   inner = templateScope(runtime.pageId ? { ...scope, query: runtime.query } : scope, wrap.props === undefined ? {} : resolveTemplate(wrap.props, scope));
+   inner = templateScope(runtime.pageId ? { ...scope, query: runtime.query } : scope, wrap.props === undefined ? {} : resolveDrawnValue(wrap.props, scope));
    frame = { scope, outer: caller };
   } else if ('ttSlot' in wrap) {
-   inner = caller ? (wrap.bind === undefined ? caller.scope : { ...caller.scope, slot: resolveTemplate(wrap.bind, scope) }) : undefined;
+   inner = caller ? (wrap.bind === undefined ? caller.scope : { ...caller.scope, slot: resolveDrawnValue(wrap.bind, scope) }) : undefined;
    frame = caller?.outer ?? null;
   } else inner = resolveLetScope(wrap.ttLet, scope);
   const drawn = inner ? <TemplateCallerScope.Provider value={frame}><ComponentDataScope.Provider value={inner}>{children}</ComponentDataScope.Provider></TemplateCallerScope.Provider>
@@ -1088,7 +1096,7 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
    <small style={{ color: 'var(--tt-muted)' }}>{wrapLabel(wrap)}</small>{drawn}
   </div>;
  }
- if (block.value !== undefined && !editing) return <>{drawValue(resolveTemplate(block.value, scope))}</>;
+ if (block.value !== undefined && !editing) return <>{drawValue(resolveDrawnValue(block.value, scope))}</>;
  if (block.type === 'condition') {
   // Page conditions see the selected page runtime's bounded URL query. Keep
   // inherited Component data intact; an inert Builder/preview runtime must not
@@ -1121,7 +1129,7 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
  const text = block.value !== undefined ? (valueLabel(resolveTemplate(block.value, scope)) || valueLabel(block.value)) : block.format ? resolveTemplate({ ttFormat: block.format }, { ...scope, clock: { now: formatNow } }) : resolveTemplate(block.text || '', scope);
  const element = <HtmlBlockElement tag={block.tag || 'div'} attributes={{ ...attributes, ...(editing && ['details', 'dialog'].includes(block.tag || '') ? { open: true } : {}) }} editorProps={editorProps}
   mode={editing ? 'edit' : props.interactive && !held ? 'live' : 'static'}
-  markerContent={block.tag === 'tt-mapbox' && block.children?.length ? children : undefined}>
+  markerContent={block.tag === 'tt-mapbox' && block.children?.length ? (caller ? <MarkerCaller>{children}</MarkerCaller> : children) : undefined}>
   {typeof text === 'string' || typeof text === 'number' ? (editing && !text && block.text ? block.text : text) : null}{block.children || emptyBox ? children : null}{slot ? slot({ scope, editing }) : null}
  </HtmlBlockElement>;
  if (block.tag === 'tt-upload') return <ComponentUploadEnabled.Provider value={!!props.interactive && !editing && runtime.source === 'user' && !runtime.sharedRun}>{element}</ComponentUploadEnabled.Provider>;

@@ -678,9 +678,11 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
   one marker per point with that point's text, `$ui` and saved-Action buttons
   that send their own point and fields, drafts kept when page state changes,
   default pins without children, and the same markers after expansion into
-  blocks. In Edit, select an element inside the marker and change it. A shared
-  writer who adds a private Action or file inside a marker must get 403. Run
-  `test:maps` and `test:component-map-markers:browser` (synthetic SDK, no token).
+  blocks. In Edit, select an element inside the marker and change it. Press
+  Enter in the second marker's field: the second marker's Action must run. An
+  empty required field in one marker must not stop another marker's button. A
+  shared writer who adds a private `ttAction` or image inside a marker must get
+  403 (other positions are not covered yet). Run `test:maps` and `test:component-map-markers:browser` (synthetic SDK, no token).
 
 ## Linux and Windows native password bridge
 

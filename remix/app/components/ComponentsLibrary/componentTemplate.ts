@@ -97,13 +97,27 @@ export const deferredListOf = (node: unknown): DeferredList | null => {
  * argument called `point` is never the marker's. */
 const MARKER_NAMES = ['point', 'item', 'markerGroup', 'map'] as const;
 export const isMapNode = (node: Record<string, unknown>): boolean => typeof node.tag === 'string' && node.tag.toLowerCase() === 'tt-mapbox';
-export const markerScope = (scope: ComponentScope, point: ComponentScope = {}): ComponentScope => ({ ...scope, ...Object.fromEntries(MARKER_NAMES.map((name) => [name, point[name]])) });
+export const markerScope = (scope: ComponentScope, point: ComponentScope = {}): ComponentScope => {
+	const inner: ComponentScope = { ...scope, ...Object.fromEntries(MARKER_NAMES.map((name) => [name, point[name]])) };
+	// Slot content drawn in here reads its caller's scope, with this point.
+	const closure = hidden<SlotClosure>(scope, SLOTS);
+	return closure ? withHidden(inner, [[SLOTS, { ...closure, scope: markerScope(closure.scope, point) } satisfies SlotClosure]]) : inner;
+};
 
 /** A map's children, resolved once per point when that marker draws. Only the
  * resolver can make one, so stored markup cannot forge it. */
 export class MarkerTemplate {
-	constructor(readonly draw: (point: ComponentScope, patient?: boolean) => unknown) {}
+	constructor(
+		/** `key` names the marker, so drawing it again replaces its own count.
+		 * Throws WorkGuardError when the map's markers hold the tab, unless patient. */
+		readonly draw: (point: ComponentScope, key: string, patient?: boolean) => unknown,
+		/** The marker is gone: give back what it used of a finite tier budget. */
+		readonly release: (key: string) => void
+	) {}
 }
+/** What a map's children become: a MarkerTemplate ('point'), the tree with no
+ * point to read ('none': discovery, plain text), or the data an Action sends. */
+type MarkerMode = 'point' | 'none' | 'sent';
 const MARKER_TEMPLATE_TAG = 'tt-marker-template';
 export const markerTemplateOf = (node: unknown): MarkerTemplate | null => {
 	const template = isPlainObject(node) && node.tag === MARKER_TEMPLATE_TAG && isPlainObject(node.props) ? node.props.template : null;
@@ -345,6 +359,7 @@ type ResolveBudget = {
 	/** The keys of the rows this resolve is inside, so a nested list keeps one
 	 * cache line per outer row. */
 	rowPath: string;
+	markers: MarkerMode;
 };
 
 const spent = (budget: ResolveBudget): boolean => (!isUnlimited(budget.left) && budget.left <= 0) || (!isUnlimited(budget.chars) && budget.chars <= 0);
@@ -370,6 +385,16 @@ const asInputs = <T>(budget: ResolveBudget, work: () => T): T => {
 		return asData(budget, work);
 	} finally {
 		budget.inputs -= 1;
+	}
+};
+/** Inputs an Action sends: JSON, so a map in them keeps its children as written. */
+const asSent = <T>(budget: ResolveBudget, work: () => T): T => {
+	const { markers } = budget;
+	budget.markers = 'sent';
+	try {
+		return asInputs(budget, work);
+	} finally {
+		budget.markers = markers;
 	}
 };
 const asDrawn = <T>(budget: ResolveBudget, work: () => T): T => {
@@ -596,6 +621,7 @@ const resolveScopeValue = (value: unknown, budget: ResolveBudget, depth = 0, anc
 		copiedValues += shared.cost;
 		return shared.out;
 	}
+	if (value instanceof MarkerTemplate) return value;
 	const before = copiedValues;
 	const cuts = cycleCuts;
 	spendValue(budget);
@@ -809,18 +835,48 @@ const letScope = (spec: Record<string, unknown>, scope: ComponentScope, budget: 
 
 const resolveMarkers = (children: unknown, scope: ComponentScope, budget: ResolveBudget): unknown => {
 	if (children === undefined || children === null || (Array.isArray(children) && !children.length)) return children;
-	// Discovery and props resolve now, with no point to read.
-	if (budget.slice === null || budget.data) return resolveNode(children, markerScope(scope), budget);
+	// A collection's row template is resolved again for each row.
+	if (markerTemplateOf(children)) return children;
+	if (budget.markers !== 'point') return resolveNode(children, budget.markers === 'sent' ? scope : markerScope(scope), budget);
 	const { guard, finish } = budget;
-	// Each draw counts from the budget as it is here, so drawing a marker again
-	// (a zoom, a new row) never uses it up. The row cache is keyed by list row,
-	// not by point, so markers leave it alone.
-	const own: ResolveBudget = { ...budget, slice: DRAW_SLICE, rows: budget.rows + 1, rowCache: undefined };
-	const draw = (point: ComponentScope, patient = false) => {
+	// All markers drawn in one go share one time allowance, however many points
+	// there are. The next one starts after the tab had its turn.
+	let drawing = false;
+	const pass: WorkGuard = { ...guard, resume: () => {
+		if (drawing) return;
+		drawing = true;
 		guard.resume();
-		return finish(resolveNode(children, markerScope(scope, point), { ...own, guard: patient ? UNGUARDED : guard }));
+		queueMicrotask(() => { drawing = false; });
+	} };
+	// The row cache is keyed by list row, not by point, so markers leave it alone.
+	const base: ResolveBudget = { ...budget, slice: DRAW_SLICE, data: 0, drawn: 0, inputs: 0, rows: budget.rows + 1, rowCache: undefined };
+	// Markers count on the component's own finite tier budget. Drawing one again
+	// (a zoom, a new row) first gives back what it used.
+	const used = new Map<string, { left: number; chars: number }>();
+	const release = (key: string) => {
+		const own = used.get(key);
+		used.delete(key);
+		if (own && !isUnlimited(budget.left)) budget.left += own.left;
+		if (own && !isUnlimited(budget.chars)) budget.chars += own.chars;
 	};
-	return { tag: MARKER_TEMPLATE_TAG, props: { template: new MarkerTemplate(draw) } };
+	const draw = (point: ComponentScope, key: string, patient = false) => {
+		release(key);
+		const mine = { left: 0, chars: 0 };
+		used.set(key, mine);
+		const count = (name: 'left' | 'chars', value: LimitValue) => {
+			const before = budget[name];
+			if (!isUnlimited(before) && !isUnlimited(value)) mine[name] += before - value;
+			budget[name] = value;
+		};
+		const own: ResolveBudget = {
+			...base, guard: patient ? UNGUARDED : pass,
+			get left() { return budget.left; }, set left(value) { count('left', value); },
+			get chars() { return budget.chars; }, set chars(value) { count('chars', value); }
+		};
+		own.guard.resume();
+		return finish(resolveNode(children, markerScope(scope, point), own));
+	};
+	return { tag: MARKER_TEMPLATE_TAG, props: { template: new MarkerTemplate(draw, release) } };
 };
 
 const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBudget): unknown => {
@@ -1037,7 +1093,7 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 				budget.parent = parent;
 			}
 		} else if (DRAWN_PROPS.has(key) && !budget.inputs) resolved = asDrawn(budget, () => resolveNode(value, scope, budget));
-		else if (key === 'data-tt-action-inputs') resolved = asInputs(budget, () => resolveNode(value, scope, budget));
+		else if (key === 'data-tt-action-inputs') resolved = asSent(budget, () => resolveNode(value, scope, budget));
 		else resolved = asData(budget, () => resolveNode(value, scope, budget));
 		if (resolved === undefined) continue;
 		if (key === 'props' && (!budget.inputs || 'tag' in template || 'chakra' in template) && isPlainObject(resolved) && !AUTHORED.has(resolved) && !CLEANED.has(resolved)) resolved = withoutControls(resolved);
@@ -1063,7 +1119,7 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 			AUTHORED.add(props);
 			props['data-tt-action'] = action;
 			if (template.ttActionInputs !== undefined) {
-				const inputs = asInputs(budget, () => resolveNode(template.ttActionInputs, scope, budget));
+				const inputs = asSent(budget, () => resolveNode(template.ttActionInputs, scope, budget));
 				if (isPlainObject(inputs)) {
 					try {
 						props['data-tt-action-inputs'] = JSON.stringify(inputs);
@@ -1088,7 +1144,7 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 			AUTHORED.add(props);
 			props['data-tt-reorder'] = action;
 			if (reorder.inputs !== undefined) {
-				const inputs = asInputs(budget, () => resolveNode(reorder.inputs, scope, budget));
+				const inputs = asSent(budget, () => resolveNode(reorder.inputs, scope, budget));
 				if (isPlainObject(inputs)) {
 					try {
 						props['data-tt-reorder-inputs'] = JSON.stringify(inputs);
@@ -1129,13 +1185,15 @@ export type TemplateResolverOptions = {
 	/** Draw a live surface progressively instead of resolving everything now. */
 	progressive?: boolean;
 	guard?: WorkGuard;
+	/** Draw a map's children per point ('point', what progressive does too). */
+	markers?: MarkerMode;
 	/** Reuse unchanged keyed rows across resolves of one live component. */
 	rowCache?: TemplateRowCache;
 };
 
 const UNGUARDED: WorkGuard = { step: () => {}, allocate: () => {}, resume: () => {} };
-const startBudget = ({ limits = DEFAULT_FEATURE_LIMITS, guard = createWorkGuard({ holdMs: BROWSER_HOLD_MS }), progressive = false, preserveUnboundTokens, rowCache }: TemplateResolverOptions): ResolveBudget => ({
-	left: limits.renderedValues, chars: limits.renderedChars, limits, guard, slice: progressive ? DRAW_SLICE : null, data: 0, drawn: 0, inputs: 0, rows: 0, finish: (tree) => tree, rowPath: '',
+const startBudget = ({ limits = DEFAULT_FEATURE_LIMITS, guard = createWorkGuard({ holdMs: BROWSER_HOLD_MS }), progressive = false, markers = progressive ? 'point' : 'none', preserveUnboundTokens, rowCache }: TemplateResolverOptions): ResolveBudget => ({
+	left: limits.renderedValues, chars: limits.renderedChars, limits, guard, slice: progressive ? DRAW_SLICE : null, data: 0, drawn: 0, inputs: 0, rows: 0, finish: (tree) => tree, rowPath: '', markers,
 	...(preserveUnboundTokens ? { preserveUnboundTokens } : {}),
 	...(rowCache ? { rowCache } : {})
 });
@@ -1159,6 +1217,10 @@ export const createTemplateResolver = (options: TemplateResolverOptions = {}) =>
 };
 
 export const resolveTemplate = (template: unknown, scope: ComponentScope = {}): unknown => createTemplateResolver()(template, scope);
+
+/** resolveTemplate for a value an expanded block draws: a map in it keeps its
+ * marker for the renderer to draw per point. */
+export const resolveDrawnValue = (template: unknown, scope: ComponentScope = {}): unknown => createTemplateResolver({ markers: 'point' })(template, scope);
 
 /** An expanded ttLet block's scope for its children (undefined: draw onError). */
 export const resolveLetScope = (spec: unknown, scope: ComponentScope = {}): ComponentScope | undefined =>

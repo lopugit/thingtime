@@ -297,14 +297,39 @@ works in both places a map can be written:
 A marker reads `point`, `item`, `markerGroup` and `map`, plus everything the
 Component or page around it can read. Those four names always mean the marker's
 own point: an outer row's `item` or an argument called `point` is not visible
-there. A map without children keeps the default pins. Each marker is its own
-form, like a list row: its button sends that marker's fields first, then the
-button's own inputs, then other fields in the form.
+there, also when the map sits in a menu trigger, in a dialog part or in an older
+child template with a slot. A child template used inside a marker sees only its
+`props`, as everywhere, so pass it `{point.id}`. A map without children keeps the
+default pins.
 
-Marker children give no new access. Sharing checks read the saved children like
-any others, so an Action or file named there must be written literally; a name
-that comes from point data grants nothing. In Edit the map shows the marker
+Each marker is its own form. A button in a marker sends its static inputs, then
+the named fields around the map, then its own marker's fields, each beating the
+one before; fields in other markers are never sent, and in a keyed list row the
+static inputs also beat every field outside that row. A row inside a marker beats
+the marker, and a marker inside a row beats the row. Enter in a marker's field
+presses that marker's button, and a required field in another marker does not
+stop it. A button outside every marker reads the whole form, markers included.
+
+- On a page, the fields around the map count only when a `fieldset` holds them
+  and the map. Without one, the marker alone is the form.
+- Radio buttons with the same `name` in one form are one group for the browser,
+  so choosing one in a marker clears the choice in another. Keyed list rows have
+  the same limit. Put the point in the name, or give each marker its own form
+  with another control, such as a `select`.
+
+Marker children give no new access. Reference discovery reads the saved children
+in a Component and in page blocks, and a name that comes from point data, or from
+an argument called `point`, `item`, `markerGroup` or `map`, grants nothing. Write
+Actions and files literally. Tests cover a shared writer who adds a private
+`ttAction` or image inside a marker, in a Component and as page blocks, and a
+private Component as a page marker: each is refused. They do not cover every
+position a reference can take inside a marker. In Edit the map shows the marker
 once, without a point, and each element is selected and edited in place.
+
+The markers of one map share one time allowance and one tier budget. If the
+template takes too long, the markers that do not fit wait for one **Keep drawing**
+button below the map. Known limit: every zoom step works out all markers again
+and starts a new allowance, so keep marker templates light.
 
 Optional `markerGroupPath` reads an explicit key from `{point,item}`. Equal
 nonempty string/finite-number keys associate visuals; missing keys and unrelated
