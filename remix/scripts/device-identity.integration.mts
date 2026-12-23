@@ -44,32 +44,16 @@ const privateHeaders = (r: Response) => {
 	assert.equal(r.headers.get('Pragma'), 'no-cache');
 	assert.equal(r.headers.get('X-Content-Type-Options'), 'nosniff');
 };
-const identityPath = '/api/v1/devices/node/identity';
-let deviceId: string | undefined;
-const deviceName = 'Identity acceptance ' + randomUUID();
-try {
-	await api('/api/v1/login', { username: fixture.username, password: fixture.password }, true);
-	assert.equal((await api('/api/v1/auth/me', undefined, true)).user.id, fixture.userId);
-	const manifest = await api('/.well-known/thingtime-capabilities.json');
-	assert.equal(manifest.features['api.devices-node-identity'].version, '1.0.0');
-	for (const browser of [false, true]) {
-		const response = await request(identityPath, undefined, undefined, browser);
-		assert.equal(response.status, 401);
-		privateHeaders(response);
-		assert.equal((await response.json()).ok, false);
-	}
-	const invalid = await request(identityPath, undefined, 'ttnode_' + randomBytes(32).toString('base64url'));
-	assert.equal(invalid.status, 401);
-	privateHeaders(invalid);
-	const { pairing } = await api('/api/v1/devices/pairing', {}, true);
+/** A signed completion body for a new device, or for the existing `target`. */
+async function signedClaim(device: Record<string, string>, target?: string) {
+	const { pairing } = await api('/api/v1/devices/pairing', target ? { deviceId: target } : {}, true);
 	const { privateKey, publicKey: key } = generateKeyPairSync('ed25519');
 	const publicKey = key.export({ type: 'spki', format: 'der' }).subarray(-32).toString('base64url');
 	const nonce = randomBytes(32).toString('base64url'),
 		credential = 'ttnode_' + randomBytes(32).toString('base64url');
 	const prepared = await api('/api/v1/devices/pairing/claim', { op: 'prepare', pairingSecret: pairing.pairingSecret, publicKey, nonce });
 	const { pairingId, serverNonce } = prepared.proof;
-	const device = { name: deviceName, platform: 'macos', model: 'Acceptance', osVersion: 'test', appVersion: '1.0.0' },
-		capabilities: string[] = [];
+	const capabilities: string[] = [];
 	const fields = [
 		'thingtime-device-pairing-claim-v1',
 		pairingId,
@@ -101,6 +85,26 @@ try {
 		capabilities,
 		proof: { pairingId, publicKey, nonce, serverNonce, signature }
 	};
+	return { claim, credential };
+}
+const identityPath = '/api/v1/devices/node/identity';
+let deviceId: string | undefined;
+const deviceName = 'Identity acceptance ' + randomUUID();
+try {
+	await api('/api/v1/login', { username: fixture.username, password: fixture.password }, true);
+	assert.equal((await api('/api/v1/auth/me', undefined, true)).user.id, fixture.userId);
+	const manifest = await api('/.well-known/thingtime-capabilities.json');
+	assert.equal(manifest.features['api.devices-node-identity'].version, '1.0.0');
+	for (const browser of [false, true]) {
+		const response = await request(identityPath, undefined, undefined, browser);
+		assert.equal(response.status, 401);
+		privateHeaders(response);
+		assert.equal((await response.json()).ok, false);
+	}
+	const invalid = await request(identityPath, undefined, 'ttnode_' + randomBytes(32).toString('base64url'));
+	assert.equal(invalid.status, 401);
+	privateHeaders(invalid);
+	const { claim, credential } = await signedClaim({ name: deviceName, platform: 'macos', model: 'Acceptance', osVersion: 'test', appVersion: '1.0.0' });
 	const claimed = await api('/api/v1/devices/pairing/claim', claim);
 	deviceId = claimed.device.id;
 	for (const path of [identityPath, identityPath + '?ownerId=foreign&deviceId=other']) {
@@ -132,8 +136,30 @@ try {
 	assert.equal(replay.status, 409);
 	assert.equal((await api('/api/v1/auth/me', undefined, true)).user.id, fixture.userId);
 	assert.equal((await api('/api/v1/devices?id=' + deviceId, undefined, true)).device.id, deviceId);
+	// Repair and take over: other hardware becomes this entry, which keeps its
+	// id, and only the newest credential works.
+	assert.equal((await api('/api/v1/devices?id=' + deviceId, undefined, true)).device.connected, false);
+	const missing = await request('/api/v1/devices/pairing', { deviceId: randomUUID() }, undefined, true);
+	assert.equal(missing.status, 404);
+	const count = (await api('/api/v1/devices', undefined, true)).devices.length;
+	let previous = credential;
+	for (const [platform, name] of [
+		['ios', deviceName + ' phone'],
+		['macos', deviceName + ' mac']
+	]) {
+		const next = await signedClaim({ name, platform, model: 'Relinked', osVersion: 'test 2', appVersion: '2.0.0' }, deviceId);
+		const relinked = await api('/api/v1/devices/pairing/claim', next.claim);
+		assert.equal(relinked.device.id, deviceId);
+		assert.equal((await api('/api/v1/devices/pairing/claim', next.claim)).device.id, deviceId);
+		const { device } = await api('/api/v1/devices?id=' + deviceId, undefined, true);
+		assert.deepEqual([device.name, device.platform, device.model, device.connected], [name, platform, 'Relinked', true]);
+		assert.equal((await request(identityPath, undefined, previous)).status, 401);
+		assert.equal((await request(identityPath, undefined, next.credential)).status, 200);
+		previous = next.credential;
+	}
+	assert.equal((await api('/api/v1/devices', undefined, true)).devices.length, count);
 	console.log(
-		'PASS live route/capability, anonymous and browser-cookie refusal, invalid token, signed pairing, exact identity/projection, caller-ID refusal, owner-only disconnect, revocation, repeated disconnect, no claim resurrection, retained device history/browser session, private headers.'
+		'PASS live route/capability, anonymous and browser-cookie refusal, invalid token, signed pairing, exact identity/projection, caller-ID refusal, owner-only disconnect, revocation, repeated disconnect, no claim resurrection, retained device history/browser session, repair and take over of one entry, private headers.'
 	);
 } catch (error) {
 	console.error('Acceptance failure:', error);

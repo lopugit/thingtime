@@ -144,6 +144,8 @@ export type PublicDevice = {
 	appVersion: string | null;
 	capabilities: string[];
 	pairedAt: string;
+	/** False once every credential is revoked. Absent before api.devices 1.17. */
+	connected?: boolean;
 	online: boolean;
 	lastSeenAt: string | null;
 	lastSyncAt: string | null;

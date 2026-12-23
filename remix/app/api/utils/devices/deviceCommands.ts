@@ -10,6 +10,8 @@ import { thingUniqueKeyFilter } from '../mongodb/uniqueKeys';
 import {
 	DEVICE_APPROVAL_STATUSES,
 	DEVICE_COMMAND_STATUSES,
+	DEVICE_COMMAND_TERMINAL_RETENTION_MS,
+	deviceSessionSendRedactionFields,
 	canTransitionDeviceCommand,
 	deviceCommandRequiresApproval,
 	decideDeviceLease,
@@ -31,7 +33,7 @@ import { DEVICE_CONNECTOR_FRESHNESS_MS, appendDeviceEvent, deviceConnectorIsFres
 
 export const DEVICE_COMMAND_LEASE_MS = 30_000;
 export const DEVICE_COMMAND_HEARTBEAT_INTERVAL_MS = 10_000;
-export const DEVICE_COMMAND_TERMINAL_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+export { DEVICE_COMMAND_TERMINAL_RETENTION_MS, deviceSessionSendRedactionFields };
 const MAX_PENDING_COMMANDS_PER_DEVICE = 512;
 const MAX_PENDING_COMMAND_BYTES_PER_DEVICE = 1024 * 1024;
 const MAX_COMMANDS_PAGE = 200;
@@ -59,25 +61,6 @@ export const availableDeviceApprovalSlot = (values: unknown[]): number | null =>
 		if (!used.has(slot)) return slot;
 	}
 	return null;
-};
-
-export const deviceSessionSendRedactionFields = (command: any, now: Date): Record<string, unknown> => {
-	if (command?.crystal?.kind === 'filesystem' && typeof command.crystal.input?.data === 'string') {
-    return { 'crystal.input.data': '', 'crystal.inputRedactedAt': now, 'crystal.controlBytes': deviceControlEventLogicalBytes({ kind: 'filesystem', input: { ...command.crystal.input, data: '' } }) };
-  }
-	if (command?.crystal?.kind !== 'session.send') return {};
-	const input = command.crystal?.input && typeof command.crystal.input === 'object' ? (command.crystal.input as Record<string, unknown>) : {};
-	const text = typeof input.text === 'string' ? input.text : '';
-	return {
-		'crystal.input.text': '',
-		'crystal.controlBytes': deviceControlEventLogicalBytes({ kind: 'session.send', input: { ...input, text: '' } }),
-		...(text
-			? {
-					'crystal.inputTextHash': devicePayloadHash(text),
-					'crystal.inputRedactedAt': now
-			  }
-			: {})
-	};
 };
 
 const iso = (value: unknown): string | null => {
