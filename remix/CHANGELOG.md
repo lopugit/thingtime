@@ -14,10 +14,9 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
 - 2026-12-24: **Maps with many markers stay quick.** A marker draws again only
-  when something it shows can have changed. Typing in another field, a filter the
-  markers do not read and zooming no longer redraw them, and each marker keeps
-  its own worked-out values. What markers show is the same as before.
-  **Claude (AI)**
+  when something it reads can have changed. A filter the markers do not read and
+  zooming no longer redraw them, nor does typing elsewhere in the Component that
+  holds the map. What markers show is the same as before. **Claude (AI)**
 - 2026-12-24: **An imported app uses its own Things.** When you import an app
   from a file, the requests, conditions and calculations in its Actions now
   point at the imported Things and the imported folder. Before, they kept the

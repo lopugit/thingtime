@@ -95,18 +95,24 @@ test('the markers of a map share one finite tier budget, and drawing one again n
 	assert.equal(size('9'), first);
 });
 
-test('the markers of a map share one time allowance, which starts again after a pause', async () => {
+test('the markers of a map share one time allowance, which starts again after a pause', async (t) => {
+	// The test holds the clock: each marker takes 10 ms, and a pause takes none.
+	let clock = 0;
+	t.mock.method(Date, 'now', () => clock);
 	const heavy = map([{ tag: 'p', props: { title: { ttRepeat: { count: 2_000, node: '{point.id}' } } } }]);
 	const template = templateIn(resolveDrawing(heavy, scope, { holdMs: 40 }))!;
-	const pass = () => Array.from({ length: 200 }, (_, index) => drawn(() => template.draw(marker(String(index)), String(index))) === HEAVY);
-	const started = performance.now();
-	const held = pass();
-	assert.equal(held[0], false);
-	assert.ok(held.lastIndexOf(false) < held.indexOf(true), 'once the allowance is used, the rest wait');
-	assert.ok(performance.now() - started < 2_000);
-	assert.notEqual(drawn(() => template.draw(marker('last'), 'last', true)), HEAVY);
-	await new Promise((resolve) => setTimeout(resolve));
-	assert.equal(pass()[0], false);
+	const waits = (id: string, patient = false) => {
+		const held = drawn(() => template.draw(marker(id), id, patient)) === HEAVY;
+		clock += 10;
+		return held;
+	};
+	const pass = () => Array.from({ length: 8 }, (_, index) => waits(String(index)));
+	const used = [false, false, false, false, false, true, true, true];
+	assert.deepEqual(pass(), used, 'once the 40 ms are used, the rest wait');
+	assert.equal(waits('more'), true, 'time alone does not start the allowance again');
+	assert.equal(waits('last', true), false, 'a patient marker does not wait');
+	await null;
+	assert.deepEqual(pass(), used, 'after a pause the whole allowance is back');
 });
 
 test('a map in a menu trigger, a dialog part or a child template draws per point too', () => {
