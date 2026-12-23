@@ -232,7 +232,8 @@ full scan's publication leaves those paths as the live saves wrote them: it skip
 overwrites a row newer than the round, and deletes only rows older than it. The daemon saves live changes on a second
 writer process with its own timeout, so new files are indexed in seconds while a full scan runs. A full scan that times
 out after saving progress is retried after the base one-minute delay instead of the doubling backoff, so any timeout
-eventually completes the scan. Schema 7 adds `ignore_policy`: every index request records, per source root, the custom
+eventually completes the scan. Looking for apps walks the whole disk too, so a retry does not repeat it once that part
+of the owed scan has finished. Schema 7 adds `ignore_policy`: every index request records, per source root, the custom
 ignore rules it ran with (written only when they change). `history` reads skip rows whose path those rules now ignore,
 unless `includeIgnored` is set, so adding a rule hides its paths from Timeline without deleting any history; removing the
 rule shows them again. Schema 8 keeps ejected disks out of the history: a source on a volume that is no longer mounted

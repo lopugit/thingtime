@@ -240,6 +240,11 @@ export class IndexingService {
   /** No known change is missing from the index; false while a full scan is owed. */
   #reconciled = true;
   #reconcileGeneration = 0;
+  /**
+   * The reconcile generation whose full scan has done its apps part. Finding
+   * apps walks the whole disk, so a retry after a timeout must not repeat it.
+   */
+  #applicationsScannedFor: number | undefined;
   #fullScanReason: string | undefined;
   #caughtUpAtMs: number | undefined;
   #policyGeneration = 0;
@@ -291,14 +296,17 @@ export class IndexingService {
     // Exact-path observations and bounded descendant batches never queue ahead
     // of interactive search or contend with the canonical SQLite writer.
     this.#metadataReader = new FileSystemIndexerClient({ ...clientOptions, reader: true });
-    this.#writer = new FileSystemIndexerClient({
-      ...clientOptions,
-      lowPriority: true,
+    this.#writer = this.#newWriter(options.binaryPath, false);
+    this.#liveWriter = this.#newWriter(options.binaryPath, true);
+  }
+
+  /** Full scans give way to other programs; saves of live changes do not. */
+  #newWriter(binaryPath: string, live: boolean): FileSystemIndexerClient {
+    return new FileSystemIndexerClient({
+      binaryPath,
+      databasePath: this.#databasePath,
       indexTimeoutMs: COMMANDER_INDEX_TIMEOUT_MS,
-    });
-    this.#liveWriter = new FileSystemIndexerClient({
-      ...clientOptions,
-      indexTimeoutMs: COMMANDER_INDEX_TIMEOUT_MS,
+      lowPriority: !live,
     });
   }
 
@@ -562,6 +570,7 @@ export class IndexingService {
       // The full scan indexed the volumes it took over.
       for (const changed of run.subsumedPaths?.keys() ?? []) this.#volumeScanPaths.delete(changed);
       if (run.scope === 'all') {
+        this.#applicationsScannedFor = undefined;
         this.#automaticBackoff.clear();
         if (run.reconcileGeneration === this.#reconcileGeneration) {
           this.#reconciled = true;
@@ -755,8 +764,11 @@ export class IndexingService {
             )
           ).filter((changed): changed is string => changed !== undefined)
         : undefined;
-      if (!applicationChanges || applicationChanges.length)
+      const generation = this.#reconcileGeneration;
+      if (applicationChanges ? applicationChanges.length : this.#applicationsScannedFor !== generation) {
         await this.#indexApplications(applicationChanges, lane);
+        if (!applicationChanges) this.#applicationsScannedFor = generation;
+      }
       if (this.#settings.enabled) await this.#indexFilesystem(['file', 'directory'], changedPaths, lane);
       return;
     }
@@ -899,11 +911,7 @@ export class IndexingService {
         else this.#writer = undefined;
         await writer.close();
         if (this.#binaryPath) {
-          const replacement = new FileSystemIndexerClient({
-            binaryPath: this.#binaryPath,
-            databasePath: this.#databasePath,
-            indexTimeoutMs: COMMANDER_INDEX_TIMEOUT_MS,
-          });
+          const replacement = this.#newWriter(this.#binaryPath, live);
           if (live) this.#liveWriter = replacement;
           else this.#writer = replacement;
         }
