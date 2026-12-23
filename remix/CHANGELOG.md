@@ -28,6 +28,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   code on the same database (an old preview, or a rollback) does not know
   nested groups. There a `memberIds` replacement also deletes the nested links
   and `memberCount` counts them as people. Access fails closed. **Claude (AI)**
+- 2026-12-24: **A Component redraws only for the page state it reads.** A
+  select, collection, dialog or effect inside a saved Component no longer
+  redraws when an unrelated page-state key changes, and neither does a control
+  that uses `$ui` `op: "query"`. Components whose keys did not change no longer
+  build or serialise their data either. `tt-change` and `tt-mapbox` still
+  redraw on every change. `test:builder-rerenders:browser` checks a page with
+  one Component of each kind. **Claude (AI)**
 - 2026-12-23: **An app can save in each person's own private folder.** A server
   Action with `appData: true` works only in one private folder of the person
   who runs it. The first press asks once per app, storage is theirs, and the

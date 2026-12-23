@@ -459,7 +459,13 @@ from `remix/`. See [fast Builder pages](docs/builder-performance.md).
 
 - [ ] `npm --prefix remix run test:builder-rerenders:browser` passes. For a
       changed page, run `check:builder-rerenders` on its export for each key a
-      control writes: only the Components that read the key redraw.
+      control writes: only the Components that read the key redraw. A Component
+      with `tt-change` or `tt-mapbox` is the one exception.
+- [ ] On a page with a `tt-select`, a filtered `tt-collection`, a `tt-dialog`
+      and a `tt-effect`, change a page-state key they read: each follows it.
+      Change one they do not read: an open list, dialog or "Show more" stays as
+      it is. Repeat with the same controls as Builder blocks directly on the
+      page, and with a saved Component inside a section that has its own source.
 - [ ] On a page with a filters component and a 50+ card list component, open
       DevTools with a 4–6× CPU slowdown at 360px. Type a word into a page-state
       text field the list does not read (for example a profile name): every

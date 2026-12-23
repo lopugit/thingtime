@@ -9,10 +9,10 @@ import { LOCAL_UI_ACTION, localFieldInput, reduceLocalUi } from '../Actions/loca
 import { runPageUi } from './pageUi';
 import { useShellCommand, useShellScope } from '../Shell/shellContext';
 import { ownsAuthoredControl } from './authoredControlOwnership';
-import { ComponentDataScope } from './ComponentSelect';
+import { ComponentDataScope, PAGE_QUERY, PageQueryScope } from './ComponentSelect';
 import { ComponentLocalControl } from './NativeComponentControls';
 import { deferredUiFieldAck } from '../Kinds/HtmlThingRenderer';
-import { useWebpageRuntime } from './webpageRuntime';
+import { useVisitRuntime, useWebpageRuntime } from './webpageRuntime';
 import {
 	clickTtActionForEnter,
 	useTtActionClicks,
@@ -33,6 +33,8 @@ export const expandedActionGroup = (control: HTMLElement, boundary: HTMLElement)
 	return group && ownsAuthoredControl(boundary, group) ? group : control;
 };
 
+const NO_VALUES: Record<string, unknown> = {};
+
 export const PageActionSurface = ({
 	actionEnabled,
 	onUnowned,
@@ -48,6 +50,7 @@ export const PageActionSurface = ({
 	const held = useContentExecutionHeld();
 	actionEnabled = actionEnabled && !held;
 	const runtime = useWebpageRuntime();
+	const visitRuntime = useVisitRuntime();
 	const limits = useFeatureLimits();
 	const [carousels] = React.useState(() => new CarouselPositions());
 	const parentScope = React.useContext(ComponentDataScope);
@@ -59,21 +62,27 @@ export const PageActionSurface = ({
 	// eslint-disable-next-line react-hooks/exhaustive-deps -- opaque local state generation
 	const identity = React.useMemo(() => ({}), [runtime.identity, location.key]);
 	const [local, setLocal] = React.useState<{ identity: object; values: Record<string, unknown> }>({ identity, values: {} });
-	const values = local.identity === identity ? local.values : {};
+	const values = local.identity === identity ? local.values : NO_VALUES;
 	const heldRef = React.useRef(held);
 	heldRef.current = held;
-	const onLocal = (input: Record<string, unknown>, origin?: Element | null) => {
+	const onLocal = React.useCallback(function run(input: Record<string, unknown>, origin?: Element | null) {
 		// Native adapters may retain a callback across an async event.
 		if (heldRef.current) return;
-		if (runPageUi(input, origin, { runtime, carousels, navigate, location, lopu, limits, command }, onLocal)) return;
+		if (runPageUi(input, origin, { runtime: visitRuntime, carousels, navigate, location, lopu, limits, command }, run)) return;
 		setLocal((previous) => ({ identity, values: reduceLocalUi(previous.identity === identity ? previous.values : {}, parentScope, input, limits) }));
-	};
+	}, [visitRuntime, carousels, navigate, location, lopu, limits, command, identity, parentScope]);
 	const onAction = useTtActionClicks({ onUnowned, confirm, onLocal, fallbackGroup: expandedActionGroup });
 	const onPageAction = actionEnabled ? (event: React.MouseEvent<HTMLDivElement>) => {
 		if (isExpandedPageAction(event.target as Element)) onAction(event);
 	} : undefined;
+	const { pageId, last, viewer, selection, query } = runtime;
+	const scope = React.useMemo(
+		() => ({ ...parentScope, shell, ...values, ...(pageId ? { [PAGE_QUERY]: true, last, viewer, page: { id: pageId, selection } } : {}) }),
+		[parentScope, shell, values, pageId, last, viewer, selection]
+	);
+	const parentQuery = React.useContext(PageQueryScope);
 	return <ComponentCarousels.Provider value={carousels}><ComponentLocalControl.Provider value={actionEnabled ? onLocal : null}>
-		<ComponentDataScope.Provider value={{ ...parentScope, shell, ...values, ...(runtime.pageId ? { query: runtime.query, last: runtime.last, viewer: runtime.viewer, page: { id: runtime.pageId, selection: runtime.selection } } : {}) }}>
+		<PageQueryScope.Provider value={pageId ? query : parentQuery}><ComponentDataScope.Provider value={scope}>
 		<Box key={runtime.identity.key}
 		{...props}
 		ref={surfaceRef}
@@ -94,6 +103,6 @@ export const PageActionSurface = ({
 			if (isExpandedPageControl(event.target as Element)) clickTtActionForEnter(event, true);
 		} : undefined}
 		/>
-		</ComponentDataScope.Provider>
+		</ComponentDataScope.Provider></PageQueryScope.Provider>
 	</ComponentLocalControl.Provider></ComponentCarousels.Provider>;
 };

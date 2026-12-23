@@ -4,7 +4,7 @@ import { LongTextEditor, type LongTextEditorHandle, type LongTextBlockTypes } fr
 import { getEditorJsValueSignature, type EditorJsDoc } from '../Editor/editorJsValue';
 import { RichTextBlocks } from '../Kinds/kindRenderersMedia';
 import { ComponentDisplayOnly, NativeControlsEnabled } from './NativeComponentControls';
-import { useWebpageRuntime } from './webpageRuntime';
+import { useStableWebpageRuntime } from './webpageRuntime';
 import { registerComponentFormField } from './componentFormFields';
 import { observeFirstVisibleEditor } from './componentRichTextVisibility';
 import {
@@ -36,7 +36,7 @@ export function ComponentRichText(props: Props) {
 	const enabled = React.useContext(NativeControlsEnabled);
 	const displayOnly = React.useContext(ComponentDisplayOnly);
 	const interactive = enabled && !displayOnly;
-	const runtime = useWebpageRuntime();
+	const runtime = useStableWebpageRuntime();
 	let document: EditorJsDoc;
 	try {
 		document = componentRichTextDocument(props.value);
