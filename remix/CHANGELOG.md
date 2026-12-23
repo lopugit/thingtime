@@ -19,6 +19,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   when told to, and reports each minute only while a device page is open. Off
   until the Worker is deployed and `mac.live` is turned on. The scheduler
   Worker's entry file, which could not start, is fixed too. — *Claude (AI)*
+- 2026-12-23: **A Builder page can fill the screen like an app.** Tick **Fill the
+  screen (app page)** in the page's Builder settings, or save the Webpage with
+  `viewport: "app"`. The page then gets exactly the area under the top bar, with
+  no footer and no page scrolling, and its own blocks scroll. It is off by
+  default and existing pages are unchanged. `tt-mapbox` also gains `fitPadding`
+  (space kept clear around fitted points, such as under a sheet) and
+  `onMapClick` (`$ui` steps for a tap on the map itself). Guide:
+  `/docs/builder/app-pages`. APIs: `api.things` 1.83.0, `api.things-update`
+  1.43.0, `api.webpages-resolve` 1.34.0; template schema 1.15.0. **Claude (AI)**
 - 2026-12-23: **Sharing says what is really shared, and Stop stays stopped.**
   In a folder, **Choose what is included** names the shared page that already
   hands a part out, ticks Read by real access, shows public, link and circle
@@ -483,6 +492,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-23: **A page nested too deep says so instead of failing.** MongoDB
+  stores at most 180 nested levels per document. Saving a page, Component or
+  app-data value past that now answers 400 with the bound, not 500, and leaves
+  the saved version unchanged. APIs: `api.things` 1.82.1, `api.things-update`
+  1.42.1, `api.app-data` 1.0.1. **Claude (AI)**
 - 2026-12-18: **Component arguments take any Thing value.** A Component's
   `crystal.args` no longer needs a type from a fixed list: `type` is an
   optional input hint, and an argument's default, the Component's saved value

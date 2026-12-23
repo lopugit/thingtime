@@ -3,7 +3,7 @@ import { parseTimelineBranchLookup } from '../../timeline/branches';
 import type { TimelineSnapshot } from '../../timeline/contract';
 import { isDataPlane } from '../../utils/dataPlane';
 import { sanitizeWebpageBlocks } from '../../schemas/registry';
-import type { WebpageBlock, WebpageCrystal } from './webpageBlocks';
+import type { WebpageBlock, WebpageCrystal, WebpageSaveOptions } from './webpageBlocks';
 
 export function branchWebpageCrystal(snapshot: TimelineSnapshot): WebpageCrystal {
 	const value = branchEditableSnapshot(snapshot).value as Record<string, any>;
@@ -14,9 +14,10 @@ export function branchWebpageCrystal(snapshot: TimelineSnapshot): WebpageCrystal
 	if (checked.ok === false) throw new Error(checked.error);
 	return { ...crystal, blocks: checked.blocks } as WebpageCrystal;
 }
-export function updateBranchWebpage(snapshot: TimelineSnapshot, patch: { blocks?: WebpageBlock[]; name?: string; acl?: string[] }): TimelineSnapshot {
+export function updateBranchWebpage(snapshot: TimelineSnapshot, patch: WebpageSaveOptions & { blocks?: WebpageBlock[] }): TimelineSnapshot {
 	const basis = branchEditableSnapshot(snapshot);
-	const crystal = branchWebpageCrystal(basis);
+	const { viewport: savedViewport, ...crystal } = branchWebpageCrystal(basis);
+	const viewport = patch.viewport === undefined ? savedViewport : patch.viewport;
 	const next = branchEditableSnapshot({
 		...basis,
 		value: {
@@ -24,6 +25,7 @@ export function updateBranchWebpage(snapshot: TimelineSnapshot, patch: { blocks?
 			...(patch.acl === undefined ? {} : { acl: patch.acl }),
 			crystal: {
 				...crystal,
+				...(viewport ? { viewport } : {}),
 				...(patch.name === undefined ? {} : { name: patch.name }),
 				...(patch.blocks === undefined ? {} : { blocks: patch.blocks })
 			}

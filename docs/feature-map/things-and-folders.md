@@ -150,6 +150,8 @@ as a failed save. Types, cycles, storage admission and access checks still apply
 `validateThingtimeCrystal` preserves explicit `renderComponent` metadata across
 typed and data Thing writes. See [the presentation contract](api-endpoints-and-capabilities.md)
 for saved/embedded definitions, PATCH/replacement semantics and tests.
+It also refuses, with 400, any crystal nested past the 179 levels MongoDB can
+store (`schemas/storableLimits.ts`; `test:schemas`, `storableNesting.test.ts`).
 
 Server Action admission/outcomes use `api/utils/timeline/actionOutcome.ts` and
 shared `timeline/actionOutcome.ts`, called from the canonical server executor.

@@ -22,6 +22,7 @@ import {
 } from './namespace';
 import type { AppNamespaceScope } from './namespace';
 import { ACL_OWNER, COLLECTION_SCHEMA_VERSIONS, MAX_APP_DATA_KEY_CHARS, MAX_APP_DATA_VALUE_BYTES } from '~/schemas/registry';
+import { storableNestingError } from '~/schemas/storableLimits';
 
 // Per-(user, app) key/value storage for embedded apps — each entry is its own
 // atomic `things` doc (thingtime ['app-data'], crystal { appId, key, value }),
@@ -216,6 +217,8 @@ export const setAppData = async (
   if (serialized === undefined || Buffer.byteLength(serialized, 'utf8') > MAX_APP_DATA_VALUE_BYTES) {
     return fail(400, `value must be JSON up to ${MAX_APP_DATA_VALUE_BYTES / 1024} KiB`);
   }
+  const nestingError = storableNestingError({ value });
+  if (nestingError) return fail(400, nestingError);
 
   const things = await getThingsCollection();
   const filter = { thingtime: 'app-data', ownerId, 'crystal.appId': appId, 'crystal.key': key };

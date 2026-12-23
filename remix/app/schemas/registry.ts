@@ -3,7 +3,7 @@ import { isCssPropertyName, isSafeWebpageCssValue, normalizeCssPropertyName } fr
 import { pageCollectionBinding } from './pageCollections';
 import { THING_METADATA_KIND } from '../utils/thingMetadata.ts';
 import { THING_DEVICE_STORAGE_POLICY_KIND, THING_STORAGE_POLICY_INDEX_KIND, THING_STORAGE_POLICY_KIND } from '../utils/thingStoragePolicy.ts';
-import { MAX_STORABLE_NESTING } from './storableLimits';
+import { MAX_STORABLE_NESTING, storableNestingError } from './storableLimits';
 import { BUILDER_THING_KIND, withBuilderThingKind } from './builderThing';
 import { renderComponentDeclaration } from '../components/Thingtime/renderComponentDeclaration';
 import { validateMediaPipeline } from '../webPlatform/mediaPipeline';
@@ -1578,6 +1578,7 @@ const webpageSchema: ThingtimeSchema = {
 		{ name: 'version', type: 'number', required: false, min: 1, description: 'Version counter for saved instances of a pageKey.' },
 		{ name: 'forkOf', type: 'string', required: false, description: 'shareId of the webpage this one was forked from (provenance only).' },
 		{ name: 'previewBg', type: 'string', required: false, description: 'Optional CSS background for the page canvas.' },
+		{ name: 'viewport', type: 'string', required: false, description: '"app" fills the area under the top bar, hides the footer and lets only the page’s own blocks scroll. Absent: an ordinary scrolling page.' },
 		{ name: 'activationAction', type: 'record', required: false, description: 'Optional owner-only Action to run when a saved private page opens or its configured civil date changes.' },
 		{
 			name: 'blocks',
@@ -6349,6 +6350,11 @@ const sanitizeWebpageCrystal = (input: Record<string, unknown>): { ok: true; cry
 		crystal.previewBg = previewBg;
 	}
 
+	if (input.viewport !== undefined && input.viewport !== null && input.viewport !== '') {
+		if (input.viewport !== 'app') return fail(400, 'viewport must be "app" or absent');
+		crystal.viewport = 'app';
+	}
+
 	if (input.activationAction !== undefined && input.activationAction !== null) {
 		const activationAction = parseWebpageActivation(input.activationAction);
 		if (!activationAction) return fail(400, 'Invalid webpage activation Action');
@@ -7483,5 +7489,9 @@ export const validateThingtimeCrystal = (
       else delete merged.renderArgs;
     }
   }
+  // Checked on the merged value because typed kinds only bound their own parts,
+  // and MongoDB refuses the whole document mid-write.
+  const nestingError = storableNestingError(merged);
+  if (nestingError) return fail(400, nestingError);
   return { ok: true, thingtime: withBuilderThingKind(ids, merged), crystal: merged, requiresTarget };
 };
