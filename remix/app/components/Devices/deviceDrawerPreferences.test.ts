@@ -15,6 +15,7 @@ test('device drawer preferences collapse every section by default', () => {
 	assert.equal(preferences.drawerWidth, null);
 	assert.deepEqual(preferences.sections, {
 		overview: false,
+		connection: false,
 		watch: false,
 		node: false,
 		permissions: false,

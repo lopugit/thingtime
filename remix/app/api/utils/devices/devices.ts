@@ -7,7 +7,7 @@ import { isDevicePlatform } from '../../../devices/platform';
 import { normalizeCapabilities, safeCapabilities } from './deviceCapabilities';
 
 import { COLLECTION_SCHEMA_VERSIONS } from '~/schemas/registry';
-import { createSession, type SessionDoc } from '../auth/sessions';
+import { createSession, revokedSessionPipeline, type SessionDoc } from '../auth/sessions';
 import { getHomeThingsCollection, getSessionsCollection, withHomeMongoTransaction } from '../mongodb/collections';
 import { thingUniqueKeyFilter, thingUniqueKeys } from '../mongodb/uniqueKeys';
 import { deleteAccountedThings, insertAccountedThing, updateAccountedThing } from '../storage/accountedThings';
@@ -27,11 +27,13 @@ import {
 import {
 	decodeDeviceEventCursor,
 	decideDeviceRevision,
+	DEVICE_COMMAND_TERMINAL_RETENTION_MS,
 	DEVICE_PERMISSION_MODES,
 	deviceControlEventLogicalBytes,
 	deviceFail,
 	deviceHash,
 	devicePayloadHash,
+	deviceSessionSendRedactionFields,
 	deviceSnapshotHash,
 	encodeDeviceEventCursor,
 	normalizeDeviceConnectors,
@@ -147,6 +149,8 @@ export type PublicDevice = {
 	appVersion: string | null;
 	capabilities: string[];
 	pairedAt: string;
+	/** Whether any live credential can still act as this device. */
+	connected: boolean;
 	online: boolean;
 	lastSeenAt: string | null;
 	lastSyncAt: string | null;
@@ -304,6 +308,84 @@ export const appendDeviceEvent = async (
 	}
 };
 
+/**
+ * Points an existing device Thing at the hardware completing this claim. The
+ * device keeps its id, folders, history, Things and permission mode; its name,
+ * type and capabilities come from the new hardware. Everything that described
+ * or controlled the previous hardware ends: credentials, live state,
+ * connectors and unfinished commands.
+ */
+const relinkDevice = async (
+	fields: { ownerId: string; deviceId: string; descriptor: DeviceDescriptor; capabilities: string[]; now: Date; idempotencyKey: string },
+	session: any
+): Promise<any> => {
+	const { ownerId, deviceId, descriptor, capabilities, now } = fields;
+	const things = await getHomeThingsCollection();
+	const previous = await deviceOwnedBy(ownerId, deviceId, session);
+	if (!previous) throw Object.assign(new Error('relink_target_missing'), { status: 404 });
+	const crystal = { ...descriptor, capabilities, pairedAt: now };
+	await updateAccountedThing(
+		things,
+		{ _id: previous._id } as any,
+		{ $set: { ...Object.fromEntries(Object.entries(crystal).map(([key, value]) => [`crystal.${key}`, value])), updatedAt: now } },
+		{ ...HOME_ACCOUNTING, session }
+	);
+	await (
+		await getSessionsCollection()
+	).updateMany({ userId: ownerId, purpose: 'device', 'meta.deviceId': deviceId, revokedAt: null }, revokedSessionPipeline(now), { session });
+	// The new hardware counts its own state revisions, so old rows would make
+	// its first reports look stale.
+	await deleteAccountedThings(
+		things,
+		{ thingtime: { $in: ['device-state', 'device-connector'] }, ownerId, targetId: deviceId } as any,
+		{ ...HOME_ACCOUNTING, session }
+	);
+	const unfinished = await things
+		.find(
+			{ thingtime: 'device-command', ownerId, targetId: deviceId, 'crystal.status': { $in: ['queued', 'claimed', 'running', 'needs-approval'] } } as any,
+			{ session }
+		)
+		.toArray();
+	const expiresAt = new Date(now.getTime() + DEVICE_COMMAND_TERMINAL_RETENTION_MS);
+	for (const command of unfinished as any[]) {
+		await things.updateOne(
+			{ _id: command._id },
+			{
+				$set: {
+					'crystal.status': 'cancelled',
+					'crystal.completedAt': now,
+					'crystal.error': 'This device was reconnected before the command finished.',
+					'crystal.leaseHash': null,
+					'crystal.leaseExpiresAt': null,
+					'crystal.expiresAt': expiresAt,
+					'crystal.deviceTtlAt': expiresAt,
+					...deviceSessionSendRedactionFields(command, now),
+					updatedAt: now
+				}
+			},
+			{ session }
+		);
+	}
+	await appendDeviceEvent(
+		{
+			ownerId,
+			deviceId,
+			eventType: 'device.relinked',
+			resourceId: deviceId,
+			payload: {
+				name: descriptor.name,
+				platform: descriptor.platform,
+				previousName: String(previous.crystal?.name ?? ''),
+				previousPlatform: String(previous.crystal?.platform ?? ''),
+				cancelledCommands: unfinished.length
+			},
+			idempotencyKey: fields.idempotencyKey
+		},
+		session
+	);
+	return { ...previous, crystal: { ...previous.crystal, ...crystal } };
+};
+
 type PrepareDevicePairingInput = {
 	op?: unknown;
 	pairingSecret?: unknown;
@@ -336,6 +418,7 @@ export const minimalPublicDevice = (doc: any): PublicDevice => ({
 	appVersion: typeof doc.crystal?.appVersion === 'string' ? doc.crystal.appVersion : null,
 	capabilities: safeCapabilities(doc.crystal?.capabilities),
 	pairedAt: iso(doc.crystal?.pairedAt) || new Date(doc.createdAt).toISOString(),
+	connected: true,
 	online: false,
 	lastSeenAt: null,
 	lastSyncAt: null,
@@ -513,10 +596,11 @@ const completeDevicePairingClaim = async (input: CompleteDevicePairingInput): Pr
 		return deviceFail(410, 'Pairing challenge expired');
 	}
 
-	const deviceId = randomUUID();
+	const targetDeviceId = typeof pairing.meta?.targetDeviceId === 'string' ? pairing.meta.targetDeviceId : null;
+	const deviceId = targetDeviceId ?? randomUUID();
 	const ownerId = String(pairing.userId);
 	const now = new Date();
-	const device = newDeviceThing('device', {
+	let device: any = newDeviceThing('device', {
 		shareId: deviceId,
 		ownerId,
 		crystal: {
@@ -549,10 +633,17 @@ const completeDevicePairingClaim = async (input: CompleteDevicePairingInput): Pr
 				{ session }
 			);
 			if (!consumed.modifiedCount) throw Object.assign(new Error('pairing_claim_race'), { status: 409 });
-			await insertAccountedThing(await getHomeThingsCollection(), device, {
-				...HOME_ACCOUNTING,
-				session
-			});
+			if (targetDeviceId) {
+				device = await relinkDevice(
+					{ ownerId, deviceId, descriptor, capabilities, now, idempotencyKey: `relinked:${pairing.jti}` },
+					session
+				);
+			} else {
+				await insertAccountedThing(await getHomeThingsCollection(), device, {
+					...HOME_ACCOUNTING,
+					session
+				});
+			}
 			await createSession(ownerId, {
 				purpose: 'device',
 				expiresAt: new Date(now.getTime() + DEVICE_SESSION_LIFETIME_MS),
@@ -566,7 +657,7 @@ const completeDevicePairingClaim = async (input: CompleteDevicePairingInput): Pr
 					createdVia: 'device-pairing'
 				}
 			});
-			await appendDeviceEvent(
+			if (!targetDeviceId) await appendDeviceEvent(
 				{
 					ownerId,
 					deviceId,
@@ -579,6 +670,7 @@ const completeDevicePairingClaim = async (input: CompleteDevicePairingInput): Pr
 			);
 		});
 	} catch (error: any) {
+		if (error?.message === 'relink_target_missing') return deviceFail(404, 'The device to reconnect no longer exists');
 		if (error?.status === 409 || error?.message === 'pairing_claim_race') {
 			return completeDevicePairingClaim(input);
 		}
@@ -721,6 +813,7 @@ export const listDevices = async (
 	for (const doc of commands as any[]) commandCounts.set(String(doc.targetId), (commandCounts.get(String(doc.targetId)) ?? 0) + 1);
 	const approvalCounts = new Map<string, number>();
 	for (const doc of approvals as any[]) approvalCounts.set(String(doc.targetId), (approvalCounts.get(String(doc.targetId)) ?? 0) + 1);
+	const connectedDevices = new Set<string>();
 	const lastSeenByDevice = new Map<string, Date>();
 	const lastSyncByDevice = new Map<
 		string,
@@ -729,6 +822,7 @@ export const listDevices = async (
 	for (const session of liveSessions as any[]) {
 		if (session.expiresAt && new Date(session.expiresAt).getTime() <= Date.now()) continue;
 		const id = typeof session.meta?.deviceId === 'string' ? session.meta.deviceId : '';
+		if (id) connectedDevices.add(id);
 		const lastSeenAt = session.meta?.lastSeenAt ? new Date(session.meta.lastSeenAt) : null;
 		if (!id || !lastSeenAt || !Number.isFinite(lastSeenAt.getTime())) continue;
 		const previous = lastSeenByDevice.get(id);
@@ -780,6 +874,7 @@ export const listDevices = async (
 		return {
 			...base,
 			...(origin ? { rootFolderId: await deviceFolderIdentity({ origin, ownerId, deviceId: base.id, dataPlane: mongoDataPlane() }, 'root') } : {}),
+			connected: connectedDevices.has(base.id),
 			online: !!lastSeenAt && Date.now() - lastSeenAt.getTime() <= ONLINE_WINDOW_MS,
 			lastSeenAt: lastSeenAt?.toISOString() ?? null,
 			lastSyncAt: lastSync?.at.toISOString() ?? null,

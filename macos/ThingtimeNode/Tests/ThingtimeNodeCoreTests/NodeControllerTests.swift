@@ -116,6 +116,58 @@ final class NodeControllerTests: XCTestCase {
         XCTAssertEqual(conflict.error?.code, ThingtimeNodeError.commandConflict.code)
     }
 
+    func testForgetRemovesOnlyACredentialTheAccountAlreadyRefuses() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ThingtimeNodeForgetTests-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
+        let telemetry = TestDeviceTelemetry()
+        let store = InMemoryDeviceCredentialStore(credentials: ["device-old", "device-live"].map {
+            DeviceCredential(deviceID: $0, refreshToken: $0, signingPrivateKey: Data([1]), signingPublicKey: Data([2]))
+        })
+        let send: @Sendable (String) async -> NodeCheckIn = { id in
+            await NodeCheckIn.send(deviceID: id) {
+                if id == "device-old" { throw ThingtimeAPIClientError.rejected(status: 401) }
+            }
+        }
+        let controller = ThingtimeNodeController(
+            journal: try CommandJournal(fileURL: directory.appendingPathComponent("journal.json")),
+            pairing: PairingManager(store: store),
+            connector: ConnectorRuntime(configuration: nil),
+            telemetry: telemetry,
+            actionExecutor: SafeActionExecutor(telemetry: telemetry),
+            checkIn: { id in
+                if let id { return [await send(id)] }
+                return [await send("device-live"), await send("device-old")]
+            }
+        )
+
+        let report = await controller.handle(NodeRequest(method: "node.check-in"))
+        XCTAssertEqual(try report.result?.decode([NodeCheckIn].self), [
+            NodeCheckIn(deviceID: "device-live", outcome: .reported),
+            NodeCheckIn(deviceID: "device-old", outcome: .revoked)
+        ])
+
+        for (command, device) in [("forget-live", "device-live"), ("forget-unknown", "device-unknown")] {
+            let refused = await controller.handle(NodeRequest(
+                commandId: command, method: "pairing.forget", parameters: .object(["deviceID": .string(device)])
+            ))
+            XCTAssertFalse(refused.ok)
+        }
+        let forgotten = await controller.handle(NodeRequest(
+            commandId: "forget-old", method: "pairing.forget", parameters: .object(["deviceID": .string("device-old")])
+        ))
+        XCTAssertTrue(forgotten.ok)
+        let remaining = try await store.loadAll().map(\.deviceID)
+        XCTAssertEqual(remaining, ["device-live"])
+    }
+
+    func testCheckInSeparatesARevokedPairingFromAnUnreachableServer() async {
+        let offline = await NodeCheckIn.send(deviceID: "device") { throw URLError(.notConnectedToInternet) }
+        XCTAssertEqual(offline.outcome, .failed)
+        let busy = await NodeCheckIn.send(deviceID: "device") { throw ThingtimeAPIClientError.rejected(status: 503) }
+        XCTAssertEqual(busy.outcome, .failed)
+    }
+
 	func testLockedOrUnapprovedLeasedMachineControlsFailClosedBeforeSideEffects() async throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("ThingtimeNodeLeasedMachineControlTests-\(UUID().uuidString)", isDirectory: true)
