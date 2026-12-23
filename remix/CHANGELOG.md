@@ -13,6 +13,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **Maps with many markers stay quick.** A marker draws again only
+  when something it shows can have changed. Typing in another field, a filter the
+  markers do not read and zooming no longer redraw them, and each marker keeps
+  its own worked-out values. What markers show is the same as before.
+  **Claude (AI)**
 - 2026-12-24: **Cards can remember that you folded them.** `persist` and
   `persistScope` now also work on a `$ui` step with `item`, so one card's state
   survives a reload for the same viewer, page and list. A card that is filtered

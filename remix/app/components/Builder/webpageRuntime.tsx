@@ -133,6 +133,13 @@ const NO_PERSISTED_STATE: PersistedPageState = { values: {}, modes: new Map() };
 export const useWebpageRuntime = (): WebpageRuntime => React.useContext(WebpageRuntimeContext);
 /** For controls that read no page state: they stay as drawn when it changes. */
 export const useStableWebpageRuntime = (): StableWebpageRuntime => React.useContext(StableWebpageRuntimeContext);
+/** For a reader that needs page state only sometimes: while it does not, its
+ * `query` and `selection` are empty and page state leaves it as drawn. */
+export const useRuntimeReading = (pageState: boolean): WebpageRuntime => {
+	const stable = useStableWebpageRuntime();
+	const whole = pageState ? React.use(WebpageRuntimeContext) : null;
+	return React.useMemo(() => whole ?? { ...stable, query: INERT_RUNTIME.query, selection: INERT_RUNTIME.selection }, [whole, stable]);
+};
 /** For callbacks: one object per page visit and access, holding the page state
  * on screen. A callback kept across a navigation still acts on its own visit. */
 export const useVisitRuntime = (): WebpageRuntime => {

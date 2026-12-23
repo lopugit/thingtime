@@ -1,7 +1,7 @@
 import React from 'react';
 import { ComponentLocalControl, NativeControlsEnabled, ComponentDisplayOnly } from './NativeComponentControls';
 import { componentChangeInputs } from './componentChangeInputs';
-import { useWebpageRuntime } from './webpageRuntime';
+import { useStableWebpageRuntime } from './webpageRuntime';
 
 /** Convert a field change to the same delegated Action path as a button. */
 export function ComponentChange({
@@ -18,7 +18,7 @@ export function ComponentChange({
 	const displayOnly = React.useContext(ComponentDisplayOnly);
 	const enabled = React.useContext(NativeControlsEnabled) && !displayOnly;
 	const local = React.useContext(ComponentLocalControl);
-	const { setPageQuery } = useWebpageRuntime();
+	const { setPageQuery } = useStableWebpageRuntime();
 	const usesQuery = typeof queryKey === 'string' && queryKey.length > 0;
 	const button = React.useRef<HTMLButtonElement>(null);
 	const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
