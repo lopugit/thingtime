@@ -330,6 +330,11 @@ planned in the process itself, because that takes a few milliseconds. The thread
 gets coordinates, numbers and rules, and no stop IDs or keys. The local
 development server has no such threads: there, a route holds up other requests.
 
+When a thread does not start, or does not report within 10 seconds, the server
+process plans the route itself. It then holds up other requests for at most 15
+seconds, and the server log says `A route thread did not start`. A thread that
+breaks later fails only the route it was calculating.
+
 A request may take 285 seconds, because the host ends it at 300. When every stop
 has been looked at by then, the reply is the best plan so far with
 `budgetReached: true`. Only a request without such a first complete plan gets

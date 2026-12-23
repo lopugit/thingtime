@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Worker } from 'node:worker_threads';
 import { HOST_RUN_MS, WorkGuardError } from '../../../utils/workGuard';
 import { sharedNow } from '../serverWorkGuard';
 import { mapboxOptimize, MapsError } from './mapbox';
 import type { RouteAnswer, RouteWork } from './routeCalculation';
 import { createRoutePlanner, planRoute } from './routePlanner';
+import { startRoute } from './routeWorker';
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const work = (count: number, dates = 0): RouteWork => ({
@@ -180,4 +182,42 @@ test('the calculation only gets numbers and rules', async () => {
 	await assert.rejects(mapboxOptimize('owner-1', { vaultId: 'vault-1', stops, days: { dayStart: '08:00', dayEnd: '17:00', dates: ['2027-01-04'] } }, roads, async () => 'sk.synthetic', undefined, async (_owner, work) => { seen = work; throw new Error('enough'); }), /enough/);
 	assert.doesNotMatch(JSON.stringify(seen), /private|owner|vault|synthetic|2027/);
 	assert.deepEqual(structuredClone(seen), seen);
+});
+test('without working threads, the process plans the route itself', async t => {
+	t.mock.method(console, 'error', () => {});
+	const input = work(30, 20);
+	const expected = await planRoute('one', input, soon());
+	const ends = () => Float64Array.of(soon());
+	const script = (code: string) => () => new Worker(code, { eval: true });
+	for (const [name, thread] of Object.entries({
+		'cannot be made': () => { throw new Error('No threads here.'); },
+		'has no file': () => new Worker('/missing/route-worker.mjs'),
+		'breaks while it loads': script('throw new Error("broken")'),
+		'ends at once': script('')
+	})) {
+		const route = startRoute(input, ends(), 1024 ** 3, thread);
+		assert.deepEqual(await route.answer, expected, name);
+		await route.stop();
+	}
+	assert.equal((console.error as any).mock.callCount(), 4);
+	// It then holds the process no longer than before there were threads.
+	await assert.rejects(startRoute(input, Float64Array.of(sharedNow()), 1024 ** 3, () => { throw new Error('No threads here.'); }).answer, WorkGuardError);
+
+	// A thread that stays silent.
+	t.mock.timers.enable({ apis: ['setTimeout'] });
+	const silent = startRoute(input, ends(), 1024 ** 3, script('setInterval(() => {}, 1000)'));
+	t.mock.timers.tick(10_000);
+	assert.deepEqual(await silent.answer, expected);
+	await silent.stop();
+	t.mock.timers.reset();
+	assert.equal((console.error as any).mock.callCount(), 6);
+
+	// Once a thread works, an error in it fails the route, and a stopped route is not planned again here.
+	const later = startRoute(input, ends(), 1024 ** 3, script('require("node:worker_threads").parentPort.postMessage("ready"); setTimeout(() => { throw new Error("broke later"); }, 20)'));
+	await assert.rejects(later.answer, /broke later/);
+	const left = startRoute(input, ends(), 1024 ** 3, script('setInterval(() => {}, 1000)'));
+	const gone = assert.rejects(left.answer, /ended without an answer/);
+	await left.stop();
+	await gone;
+	assert.equal((console.error as any).mock.callCount(), 6);
 });
