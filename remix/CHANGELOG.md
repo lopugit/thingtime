@@ -13,6 +13,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **Your own map markers work inside a Component.** The children of
+  a `tt-mapbox` written in a Component's `render` tree now draw once per point,
+  with `point`, `item`, `markerGroup` and `map`, as page blocks already did.
+  Before, they were dropped and default pins showed. A marker's button sends
+  that marker's own fields, and sharing checks take nothing from point data.
+  Template schema 1.16.0; no API change. **Claude (AI)**
 - 2026-12-23: **Sharing says what is really shared, and Stop stays stopped.**
   In a folder, **Choose what is included** names the shared page that already
   hands a part out, ticks Read by real access, shows public, link and circle

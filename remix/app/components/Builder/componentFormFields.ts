@@ -38,8 +38,9 @@ export const TEMPLATE_ROW_ATTRIBUTE = 'data-tt-row';
  * Such a row is the control's own form: its fields beat the control's static
  * ttActionInputs, which beat same-named fields elsewhere in the group. So a
  * row's Delete with `{ pname: "{item.n}" }` deletes that row, whatever is
- * typed in a "Save as" box named pname beside the list. */
+ * typed in a "Save as" box named pname beside the list. A map marker (the
+ * data-tt-map-point element the map places) is its own form the same way. */
 export const rowFormScope = (control: HTMLElement, group: HTMLElement): HTMLElement | null => {
-	const row = control.closest<HTMLElement>(`[${TEMPLATE_ROW_ATTRIBUTE}]`);
+	const row = control.closest<HTMLElement>(`[${TEMPLATE_ROW_ATTRIBUTE}], [data-tt-map-point]`);
 	return row && row !== group && group.contains(row) ? row : null;
 };

@@ -597,6 +597,21 @@ test('shared page audience includes its author components, never a foreign priva
 			} }, stranger);
 			assert.equal(refused.response.status, 403, 'Shared writers cannot hide private-media additions in inactive property branches');
 		}
+		// The marker inside a map is no quieter place to add a dependency than any
+		// other element, in a Component or as the page's own blocks.
+		const markerPage = await create(owner, ['webpage'], { name: 'Marker page', pageKey: `${key}-markers`, version: 1, blocks: [{ id: 'map', type: 'element', tag: 'tt-mapbox' }] }, ['tt:custom', `tt:group/${groupId}/write`]);
+		for (const marker of [
+			{ inside: { tag: 'button', ttAction: unrelatedAction.id }, block: { id: 'marker', type: 'element', tag: 'button', props: { 'data-tt-action': unrelatedAction.id } } },
+			{ inside: { tag: 'img', props: { src: mediaSource('guessed-marker') } }, block: { id: 'marker', type: 'element', tag: 'img', props: { src: mediaSource('guessed-marker') } } },
+			{ block: { id: 'marker', type: 'component', component: untouched.id } }
+		]) {
+			if (marker.inside) {
+				const refused = await request('/api/v1/things', 'PATCH', { id: component.id, crystal: { render: { tag: 'tt-mapbox', children: [marker.inside] } } }, stranger);
+				assert.equal(refused.response.status, 403, 'A shared writer cannot add a private dependency inside a map marker');
+			}
+			const refused = await request('/api/v1/things', 'PATCH', { id: markerPage.id, crystal: { blocks: [{ id: 'map', type: 'element', tag: 'tt-mapbox', children: [marker.block] }] } }, stranger);
+			assert.equal(refused.response.status, 403, 'The same marker is refused as page blocks');
+		}
 		for (const crystal of [
 			{ savedArgs: { picture: mediaSource('guessed-saved') } },
 			{ args: [{ name: 'picture', type: 'string', default: mediaSource('guessed-default') }], savedArgs: {} }
@@ -604,6 +619,8 @@ test('shared page audience includes its author components, never a foreign priva
 			const refused = await request('/api/v1/things', 'PATCH', { id: component.id, crystal }, stranger);
 			assert.equal(refused.response.status, 403, 'A non-owner cannot add private media through stored component arguments');
 		}
+		const harmless = await request('/api/v1/things', 'PATCH', { id: component.id, crystal: { render: { tag: 'tt-mapbox', children: [{ tag: 'p', children: ['{point.label}'] }] } } }, stranger);
+		assert.equal(harmless.response.status, 200, harmless.data.error);
 		assert.equal((await request('/api/v1/groups', 'PATCH', { id: groupId, memberIds: [] }, owner)).response.status, 200);
 		assert.equal((await request(url, 'GET', undefined, stranger)).response.status, 404);
 		assert.equal((await request(sharedSchemaUrl, 'GET', undefined, stranger)).response.status, 404);

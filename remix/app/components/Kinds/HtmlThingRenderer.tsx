@@ -33,7 +33,7 @@ import {
 	HTML_ALLOWED_TAGS as ALLOWED_TAGS,
 	HTML_VOID_TAGS as VOID_TAGS
 } from './htmlRenderPolicy';
-import { deferredListOf, rowItemKeyOf, rowKeyOf, type DeferredList } from '../ComponentsLibrary/componentTemplate';
+import { deferredListOf, markerTemplateOf, rowItemKeyOf, rowKeyOf, type DeferredList, type MarkerTemplate } from '../ComponentsLibrary/componentTemplate';
 import { REORDER_SKIP_TAGS, TemplateReorder } from './TemplateReorder';
 import { VirtualRows } from './VirtualRows';
 import { scrollToTarget, targetId, useReveal } from './reveal';
@@ -42,6 +42,8 @@ import { AuthoredParentTag, useFeatureLimits } from '../Builder/featureLimitsCon
 import { DrawBudget } from './drawBudget';
 import { PreloadingImage, type ImagePreload } from './PreloadingImage';
 import { ProgressiveRows } from './ProgressiveRows';
+import { HEAVY, KeepDrawing, drawn } from './KeepDrawing';
+import { ComponentDataScope } from '../Builder/ComponentSelect';
 
 import { isInFlowPosition } from '../Builder/componentStyleRules';
 import { applyNoOpener, isEventHandlerProp, isSafeCssText, isSafeUrl } from './safeUrl';
@@ -436,7 +438,7 @@ const renderNode = (node: HtmlThingNode, key: React.Key, depth: number, state: R
 	if (tag === 'tt-select') return <ComponentSelect key={key} {...node.props} />;
 	if (tag === 'tt-rich-text') return <ComponentRichText key={key} {...node.props} />;
 	if (tag === 'tt-map') return <ComponentMap key={key} {...node.props} />;
-	if (tag === 'tt-mapbox') return <ComponentMapbox key={key} {...node.props} />;
+	if (tag === 'tt-mapbox') return <ComponentMapbox key={key} {...node.props} markerContent={markerContentOf(node.children, depth + 1, { ...state, rootRef: undefined })} />;
 	if (tag === 'tt-form')
 		return (
 			<ComponentForm
@@ -611,6 +613,23 @@ function DeferredRows({ list, depth, state }: { list: DeferredList; depth: numbe
 	const windowed = React.useCallback((index: number, rootRef: (element: Element | null) => void) => renderDeferredRow(list, index, depth, state, true, rootRef), [list, depth, state]);
 	if (list.virtual) return <VirtualRows count={list.count} keyOf={keyOf ?? ((index) => index)} placeholder={list.placeholder} estimate={list.virtual.estimate} overscan={list.virtual.overscan} render={windowed} />;
 	return <ProgressiveRows count={list.count} rowCost={list.rowCost} placeholder={list.placeholder} render={render} keyOf={keyOf} initial={list.ready?.length} />;
+}
+
+// The children of a tt-mapbox are its marker. The map draws this once per point,
+// with that point in ComponentDataScope. No children: the map's default pins.
+const markerContentOf = (children: HtmlThingNode[] | HtmlThingNode | undefined, depth: number, state: RenderState): React.ReactNode => {
+	const template = markerTemplateOf(children);
+	if (template) return <MarkerContent template={template} depth={depth} state={state} />;
+	return children === undefined || children === null || (Array.isArray(children) && !children.length) ? undefined : <>{renderChildren(children, depth, state)}</>;
+};
+
+function MarkerContent({ template, depth, state }: { template: MarkerTemplate; depth: number; state: RenderState }) {
+	const id = React.useId();
+	const point = React.useContext(ComponentDataScope);
+	const [patient, setPatient] = React.useState(false);
+	const content = drawn(() => template.draw('point' in point ? point : {}, patient));
+	if (content === HEAVY) return <KeepDrawing onContinue={() => setPatient(true)} />;
+	return <>{renderChildren(content as HtmlThingNode[], depth, { ...state, take: state.budget.part(`marker:${id}`) })}</>;
 }
 
 // Each child is a slide. A repeated list stays unresolved until a slide shows.

@@ -674,6 +674,13 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
   focus/drafts survive data updates and vanish with removed or inaccessible
   points. Scroll the detail container down before selection and verify the
   authored reveal target becomes visible without navigation or focus theft.
+- Write a `tt-mapbox` with children inside a Component's `render` tree. Verify
+  one marker per point with that point's text, `$ui` and saved-Action buttons
+  that send their own point and fields, drafts kept when page state changes,
+  default pins without children, and the same markers after expansion into
+  blocks. In Edit, select an element inside the marker and change it. A shared
+  writer who adds a private Action or file inside a marker must get 403. Run
+  `test:maps` and `test:component-map-markers:browser` (synthetic SDK, no token).
 
 ## Linux and Windows native password bridge
 

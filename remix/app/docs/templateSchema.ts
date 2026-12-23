@@ -14,7 +14,7 @@ import { SHELL_COMMANDS, SHELL_PREFERENCES } from '../components/Shell/shellComm
 // type, default and example an author needs is here, so nobody has to read a
 // minified bundle to find them.
 
-export const TEMPLATE_SCHEMA_VERSION = '1.14.0';
+export const TEMPLATE_SCHEMA_VERSION = '1.16.0';
 export const TEMPLATE_SCHEMA_PATH = '/docs/template-schema.json';
 
 const scopePath = { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z0-9_-]+)*$', description: 'A dotted scope path: an argument (pageSize), page state (query.limit), a source result (result.items), a row value (item.price) or a $ui value.' };
@@ -201,7 +201,7 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 		},
 		ttMapboxProps: {
 			type: 'object',
-			description: 'Schema 1.13.0. Line and marker-order props of tt-mapbox; every value may be a binding. Other map props: /docs/builder.',
+			description: 'Schema 1.13.0. Line and marker-order props of tt-mapbox; every value may be a binding. Schema 1.16.0: the children of a tt-mapbox node inside a Component are its marker, drawn once per point with point, item, markerGroup and map in scope; without children the map shows default pins. Other map props: /docs/builder.',
 			properties: {
 				routeColor: { type: 'string', description: 'Route line colour: hex, rgb(), hsl() or var(--name) holding one of those. Anything else keeps the default colour.', examples: ['#167d8d', 'var(--route)'] },
 				routeSegments: {

@@ -277,6 +277,35 @@ and dialogs retain viewport positioning. Empty marker-anchor space leaves neighb
 surface available for pointer input. Use native or authored action targets for
 marker interactions.
 
+The children of a `tt-mapbox` are its marker, drawn once for each point. This
+works in both places a map can be written:
+
+- **On a page**, child blocks of a `tt-mapbox` element block. A child may be a
+  saved Component block.
+- **Inside a Component's `render` tree**, `children` of the `tt-mapbox` node.
+  They are ordinary elements: `ttIf`, `ttExpr`, `ttEach`, `ttAction` and named
+  fields work as they do elsewhere in the Component. A Component cannot place
+  another saved Component yet, in a marker or anywhere else in its tree.
+
+```json
+{ "tag": "tt-mapbox", "props": { "pointsSource": { "action": "list-stops" } }, "children": [
+  { "tag": "strong", "children": ["{point.label}"] },
+  { "tag": "button", "ttAction": "visit-stop", "ttActionInputs": { "stop": "{point.id}" }, "children": ["Visit"] }
+] }
+```
+
+A marker reads `point`, `item`, `markerGroup` and `map`, plus everything the
+Component or page around it can read. Those four names always mean the marker's
+own point: an outer row's `item` or an argument called `point` is not visible
+there. A map without children keeps the default pins. Each marker is its own
+form, like a list row: its button sends that marker's fields first, then the
+button's own inputs, then other fields in the form.
+
+Marker children give no new access. Sharing checks read the saved children like
+any others, so an Action or file named there must be written literally; a name
+that comes from point data grants nothing. In Edit the map shows the marker
+once, without a point, and each element is selected and edited in place.
+
 Optional `markerGroupPath` reads an explicit key from `{point,item}`. Equal
 nonempty string/finite-number keys associate visuals; missing keys and unrelated
 colocated points remain independent. `markerGroup` supplies `key`, `count`,

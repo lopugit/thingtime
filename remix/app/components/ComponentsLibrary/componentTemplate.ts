@@ -92,6 +92,24 @@ export const deferredListOf = (node: unknown): DeferredList | null => {
 	return list instanceof DeferredList ? list : null;
 };
 
+/** The names a tt-mapbox gives each marker (ComponentMapbox). Its children read
+ * them per point, so everywhere else they are unbound: an outer `item` or an
+ * argument called `point` is never the marker's. */
+const MARKER_NAMES = ['point', 'item', 'markerGroup', 'map'] as const;
+export const isMapNode = (node: Record<string, unknown>): boolean => typeof node.tag === 'string' && node.tag.toLowerCase() === 'tt-mapbox';
+export const markerScope = (scope: ComponentScope, point: ComponentScope = {}): ComponentScope => ({ ...scope, ...Object.fromEntries(MARKER_NAMES.map((name) => [name, point[name]])) });
+
+/** A map's children, resolved once per point when that marker draws. Only the
+ * resolver can make one, so stored markup cannot forge it. */
+export class MarkerTemplate {
+	constructor(readonly draw: (point: ComponentScope, patient?: boolean) => unknown) {}
+}
+const MARKER_TEMPLATE_TAG = 'tt-marker-template';
+export const markerTemplateOf = (node: unknown): MarkerTemplate | null => {
+	const template = isPlainObject(node) && node.tag === MARKER_TEMPLATE_TAG && isPlainObject(node.props) ? node.props.template : null;
+	return template instanceof MarkerTemplate ? template : null;
+};
+
 /** Keys that make a template node a wrapper rather than an element. */
 export const TEMPLATE_WRAPPER_KEYS = ['ttArg', 'ttMap', 'ttIf', 'ttFormat', 'ttCount', 'ttMerge', 'ttRepeat', 'ttEach', 'ttExpr', 'ttLet', 'ttTemplates', 'ttUse', 'ttSlot'] as const;
 
@@ -789,6 +807,22 @@ const letScope = (spec: Record<string, unknown>, scope: ComponentScope, budget: 
 	return inner;
 };
 
+const resolveMarkers = (children: unknown, scope: ComponentScope, budget: ResolveBudget): unknown => {
+	if (children === undefined || children === null || (Array.isArray(children) && !children.length)) return children;
+	// Discovery and props resolve now, with no point to read.
+	if (budget.slice === null || budget.data) return resolveNode(children, markerScope(scope), budget);
+	const { guard, finish } = budget;
+	// Each draw counts from the budget as it is here, so drawing a marker again
+	// (a zoom, a new row) never uses it up. The row cache is keyed by list row,
+	// not by point, so markers leave it alone.
+	const own: ResolveBudget = { ...budget, slice: DRAW_SLICE, rows: budget.rows + 1, rowCache: undefined };
+	const draw = (point: ComponentScope, patient = false) => {
+		guard.resume();
+		return finish(resolveNode(children, markerScope(scope, point), { ...own, guard: patient ? UNGUARDED : guard }));
+	};
+	return { tag: MARKER_TEMPLATE_TAG, props: { template: new MarkerTemplate(draw) } };
+};
+
 const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBudget): unknown => {
 	// A finite tier budget that is used up drops this subtree (arrays skip
 	// undefined entries and the object branch skips undefined keys, so the
@@ -998,7 +1032,7 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 		} else if (key === 'children' || key === 'rawChildren') {
 			budget.parent = tag;
 			try {
-				resolved = resolveNode(value, scope, budget);
+				resolved = tag === 'tt-mapbox' ? resolveMarkers(value, scope, budget) : resolveNode(value, scope, budget);
 			} finally {
 				budget.parent = parent;
 			}
@@ -1346,8 +1380,9 @@ export const visitStoredTemplateActions = (
 			const raw = substitute(reorder.action, current, budget).trim();
 			if (raw && raw.length <= 128 && !/[{}$\s]/.test(raw)) visit(actionReference(reorder, raw), reorder, raw);
 		}
-		child(node.children);
-		child(node.rawChildren);
+		const inner = isMapNode(node) ? markerScope(current) : current;
+		child(node.children, inner);
+		child(node.rawChildren, inner);
 	};
 	walk(template, scope);
 };
@@ -1442,7 +1477,8 @@ export function* iterateStoredTemplateNodes(template: unknown, scope: ComponentS
 				const row = value.props.itemTemplate;
 				yield* one(isPlainObject(row) && 'ttTemplate' in row ? row.ttTemplate : row, { ...current, item: undefined, index: undefined, collection: undefined }, opaque);
 			}
-			yield* one(value.children, current, opaque); yield* one(value.rawChildren, current, opaque);
+			const inner = !opaque && isMapNode(value) ? markerScope(current) : current;
+			yield* one(value.children, inner, opaque); yield* one(value.rawChildren, inner, opaque);
 		};
 		if (!Array.isArray(value)) yield { node: value, scope: current, opaque };
 		stack.push({ values: children(), owner: value });
