@@ -130,8 +130,7 @@ expanded Builder collections keep progressive drawing.
 A `ttEach` expanded into individually editable blocks becomes a `collection`
 block that keeps `keyField`, `maxItems`, `maxArg`, `offset`, `offsetArg` and
 `pageArg`, keys its rows, binds the same `list` values and reuses an unchanged
-row's scope. `before`/`after` cannot be expanded yet: put the pager in its own
-block that reads the same page-state keys.
+row's scope. `before`, `after` and `empty` expand into editable part blocks that draw around the rows (with `list` in scope) exactly as the template does.
 
 ## Scrolling
 
