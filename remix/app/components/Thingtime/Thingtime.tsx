@@ -1,4 +1,5 @@
 import { ThingFields } from './ThingFields';
+import { ThingNested } from './ThingNested';
 import React from 'react';
 import ContentEditable from 'react-contenteditable';
 import * as Chakras from '@chakra-ui/react';
@@ -165,7 +166,9 @@ type ThingtimeComponentProps = ThingtimeProps & any;
 export const Thingtime = (args: ThingtimeComponentProps = {}) => args.mods?.layout === 'fields'
   ? <ThingFields thing={args.thing ?? args.value ?? {}} schema={args.schema} edit={args.edit === true} disabled={args.disabled === true} copyable={args.copyable !== false}
       locked={args.locked} options={args.options} labels={args.labels} leading={args.leading} selectedId={args.selectedId} onChange={args.onChange} />
-  : <ThingtimeTree {...args} />;
+  : args.mods?.layout === 'nested'
+    ? <ThingNested thing={args.thing ?? args.value ?? {}} schema={args.schema} edit={args.edit === true} disabled={args.disabled === true} indent={args.mods.indent} label={args.label} onChange={args.onChange} />
+    : <ThingtimeTree {...args} />;
 // Exported so the embed bundle can draw the tree without carrying the fields
 // renderer: every third-party host page downloads that bundle.
 export const ThingtimeTree = (args: ThingtimeComponentProps = {}) => {

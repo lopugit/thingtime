@@ -62,6 +62,7 @@ import { PersistedThingMenu } from '~/components/Thingtime/ContextMenu/Persisted
 import { ScheduledTaskPanel } from '~/components/Lopu/ScheduledTaskPanel';
 import { attachmentFromThing, directAttachmentReferences } from '~/components/Things/thingAttachmentDetailCore';
 import { canKeepThingAfterReadFailure, thingDetailSections } from '~/components/Things/thingDetailSectionsCore';
+import { ThingDataPanel } from '~/components/Things/ThingDataPanel';
 import { isBuilderNavVariant, readNavVariantCache } from '~/components/Nav/navVariant';
 import { useNavVariant } from '~/components/Nav/useNavVariant';
 import { useElectronDesktop } from '~/components/Shell/ShellProvider';
@@ -311,7 +312,7 @@ export default function ThingPage() {
 
 function GenericThingPage() {
 	const { id = '' } = useParams();
-	const [searchParams] = useSearchParams();
+	const [searchParams, setSearchParams] = useSearchParams();
 	const linkKey = (searchParams.get('key') || '').trim();
 	const navigate = useNavigate();
 	const api = useApi();
@@ -365,7 +366,14 @@ function GenericThingPage() {
 	// inspecting a Thing's exact shape. They are independent so either one (or
 	// both) can stay visible without another route or mode switch.
 	const [showPreview, setShowPreview] = React.useState(true);
-	const [showData, setShowData] = React.useState(false);
+	// `?edit=data` opens the Thing data section with its editor: where "Edit
+	// definition" on a Component or Action lands.
+	const wantsEdit = searchParams.get('edit') === 'data';
+	const [showData, setShowData] = React.useState(wantsEdit);
+	const [editingId, setEditingId] = React.useState<string | null>(wantsEdit ? id : null);
+	React.useEffect(() => {
+		if (wantsEdit) { setShowData(true); setEditingId(id); }
+	}, [wantsEdit, id]);
 
 	// Hide prior-account data synchronously during the render that observes an
 	// identity change; the effect below then aborts the old request and refetches.
@@ -711,6 +719,15 @@ function GenericThingPage() {
 		  )
 		: '';
 	const detail = diagnostic?.detail || genericDetail;
+	const canEditData = isThingOwner && !diagnostic && !isMetadataThing;
+	const setEditingData = (editing: boolean) => {
+		setEditingId(editing ? id : null);
+		// Leaving the editor also leaves the link that opened it, so a reload stays out.
+		if (!editing && wantsEdit) setSearchParams(current => { const next = new URLSearchParams(current); next.delete('edit'); return next; }, { replace: true });
+	};
+	const dataPanel = (heading: string | null) => (
+		<ThingDataPanel thing={diagnostic ? null : thing as { id: string; crystal?: unknown } | null} detail={detail} heading={heading} canEdit={canEditData} editing={canEditData && editingId === id} onEditing={setEditingData} onSaved={refreshThing} />
+	);
 	const sections = thingDetailSections({ hasThing: !!thing, showPreview: showPreview && !isMetadataThing, showData });
 	const primaryKind = kinds[0] || 'thing';
 	const displayName = thing ? thingDisplayName({ thingtime: kinds, crystal: thing.crystal || {} }) : '';
@@ -1133,27 +1150,7 @@ function GenericThingPage() {
 					    bring it back. */}
 					{sections.detail ? (
 						<Box {...CARD_STYLES} p={{ base: 4, md: 6 }} minW={0}>
-							<Flex align="center" justify="space-between" gap={3} mb={3}>
-								<Heading as="h2" fontSize="md">
-									{diagnostic ? 'Full redacted error' : 'Thing data'}
-								</Heading>
-							</Flex>
-							<Box
-								as="pre"
-								m={0}
-								p={{ base: 3, md: 4 }}
-								borderRadius="var(--tt-radius-lg, 14px)"
-								bg="var(--tt-surface-alt, #f5f5f7)"
-								color="var(--tt-ink, #16161a)"
-								fontFamily="mono"
-								fontSize={{ base: '11px', md: '12px' }}
-								lineHeight="1.65"
-								overflowX="auto"
-								overflowWrap="anywhere"
-								whiteSpace="pre-wrap"
-							>
-								{detail}
-							</Box>
+							{dataPanel(diagnostic ? 'Full redacted error' : 'Thing data')}
 						</Box>
 					) : null}
 
@@ -1230,7 +1227,7 @@ function GenericThingPage() {
 					'thing-file-preview': filePreviewPart,
 					'thing-post': postPart,
 					'thing-preview': previewSection(null),
-					'thing-data': sections.detail ? detail : null,
+					'thing-data': sections.detail ? dataPanel(null) : null,
 					'thing-scheduled': scheduledPart,
 					'thing-comments': commentsPart
 				}}

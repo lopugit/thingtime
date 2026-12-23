@@ -412,6 +412,23 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-23: **Definitions are edited on their own page, with a nested
+  field editor.** The "Edit definition" dialog is gone. Builder Components,
+  Actions, Schemas, Data and every other generically writable Thing now open
+  their `/thing/<id>` page, where the **Thing data** section shows the saved
+  data as **Fields** or **Source** and gives its owner an inline **Edit**
+  (`/thing/<id>?edit=data` opens it directly; old `/builder?thing=<id>` links
+  redirect). Fields is a new nested layout of the Thingtime primitive,
+  `<Thingtime mods={{ layout: 'nested' }} />`: every value has a name, a value
+  type (Text, Number, Yes / No, Thing, List, Empty) and an input for that
+  type, at any depth, with add, rename, move, duplicate and remove. Nested
+  fields can be inset behind a guide line or kept flush under a breadcrumb
+  (**Indent**), and the schema names the expected type and choices without
+  limiting what can be added. Saving keeps the version guard, account drafts
+  and Timeline history. The Action program composer and Timeline branch edits
+  use the same rows. See `docs/feature-map/things-and-folders.md` → Thing data
+  editor and `docs/design/QUIET_SURFACES.md` → Nested field rows.
+  **Claude (AI)**
 - 2026-12-22: **A stuck iOS shell is no longer a blank white screen.** The
   native web view covers a destination that never opened with Try again, which
   retries the address that failed. A failed link leaves the open page as it
