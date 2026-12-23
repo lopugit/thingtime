@@ -16,32 +16,30 @@ app of its own.
 
 **A definition is copied.** A definition is a page, Component, Action or schema
 that is in the app's folder at any depth, or that one of those uses. It comes
-along also when nothing uses it, except when it is archived.
+along also when nothing uses it, except when it is archived or in an archived
+folder. An archived part still comes along when something uses it.
 
-**A row is not copied.** A data Thing is a row when any of these is true:
+**Saved data is not copied.** Every data Thing is saved data. Its schema, its
+folder and who wrote it make no difference, and neither does an Action that
+names it by id, such as a settings Thing. Its id stays as written in the copy
+and gives no access: it works only for a Thing that you may already read. The
+dialog says how many there are, so you know to choose your own.
 
-- it is in an app data folder, which holds what the app saves for one person;
-- an app wrote it;
-- its schema belongs to the app;
-- the person who copies cannot read its schema.
+A folder is copied when it holds a definition or when a part names it, for
+example an Action that saves in it. It arrives empty. If you cannot read that
+folder, yours is called "Folder", because its name is private.
 
-A row stays behind also when an Action names it by id, such as a settings row.
-The id stays as written in the copy and gives no access. The dialog says how
-many there are, so you know to choose your own.
-
-A data Thing that a page uses and that is none of these, such as a saved picture
-list, is part of the app and is copied. A folder is copied when it holds a
-definition or when an Action saves into it. It arrives without rows.
-
-`appDataMembership` and `appWritten` decide the first two rules, and
-`selectAppProgram` in `app/api/utils/actions/forkAppCore.ts` the others.
+`selectAppProgram` in `app/api/utils/actions/forkAppCore.ts` holds this rule.
 
 ## What the copy is
 
 - A new folder at the top level of your Things, with a new id for every part,
   you as the owner and only you as the audience.
 - Every id, page address and folder in the pages, Components, Actions and
-  schemas points at the copy. Links to other places are not changed.
+  schemas points at the copy, also inside a longer text and in object keys such
+  as `{result.<schema id>.title}`. Links to other places are not changed. An id
+  that somebody chose, such as `board`, can be an ordinary word, so in a text it
+  changes only inside an address such as `/p/board`.
 - Your app data folder is made when your copy first saves something, so the copy
   starts empty. You can copy the copy.
 - Files that a page shows are copied too, and count towards your storage.
@@ -62,6 +60,11 @@ private, the list only says that some parts are private. The author can share
 the missing parts: the share dialog of the folder has **Choose what is
 included**.
 
+An app that is shared by link is copied from its folder. The link to the folder
+also opens the parts in it that are shared by link, and nothing that is private.
+A link to one page opens only that page, so a copy that starts there is refused
+and the answer names the link as the cause.
+
 Sharing is checked before the copy starts, again before the first part is saved
 and once more after the last one. If the author stops sharing in between, the
 parts that were already saved are removed.
@@ -69,7 +72,11 @@ parts that were already saved are removed.
 ## Limits
 
 There is no fixed limit on the number of parts. An administrator can set one per
-account tier (`copiedThings`, unlimited by default). One copy may take three
-minutes, because the host ends a longer request; a copy that needs more is
-stopped and removed. On a development machine 309 parts took 17 seconds. Copies
-share the rate limit of 12 per minute with page installs.
+account tier (`copiedThings`, unlimited by default). One copy may take two
+minutes. The host ends a request after five, and removing a copy that did not
+finish needs time too. A copy that needs more is stopped and removed. On a
+development machine 309 parts took 17 seconds.
+
+Copies share the rate limit of 12 requests per minute with page installs. The
+dialog sends one request to count the parts and one to copy, so it can make
+about 6 copies per minute.

@@ -105,7 +105,7 @@ free sign-ups (10 per 15 minutes):
 Automated: `test:actions` (the rule for definitions and rows, the refusal list,
 the copy), `test:webpages` (`copyApp.test.ts`), `test:things` (the menus) and
 `test:copy-app:integration`. The last one uses the set-up of "Run grants" below
-with `COPY_APP_TEST_BASE` and 2 accounts. Copies are limited to 12 per minute.
+with `COPY_APP_TEST_BASE` and 3 accounts. Copies are limited to 12 per minute.
 `COPY_APP_PARTS=300` also times a larger copy.
 
 Manual, with two synthetic accounts, an app folder with two pages, an Action
@@ -122,6 +122,17 @@ run:
       Save something: it lands in a new app data folder, and the original does
       not change.
 - [ ] Copy the copy: the second copy is empty too.
+- [ ] No data Thing is in the copy: not a row whose schema is archived, not one
+      whose schema is only a label, and not one without a schema.
+- [ ] A Component that shows `{result.<schema id>.title}` shows the title in the
+      copy, and a page text with a full page id names the copied page.
+- [ ] Archive a folder of the app that holds a private draft. The copy works and
+      leaves the draft out. A part in that folder that a page uses comes along.
+- [ ] An Action that saves in a private subfolder saves in a folder of the copy,
+      and that folder is not called what the author called it.
+- [ ] Share the app folder by link, with everything in it. A second person can
+      copy it from the folder. From one of its pages the dialog says that some
+      parts are shared only by link.
 - [ ] Take one Action out of the sharing. The dialog says "1 Action in this app
       is not shared with you." without its name, offers only **Close**, and
       nothing is written.

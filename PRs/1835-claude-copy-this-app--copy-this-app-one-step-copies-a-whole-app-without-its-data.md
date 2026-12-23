@@ -7,9 +7,10 @@ Pull request #1835, branch `claude/copy-this-app`, 24 December 2026.
 **Copy this app** makes a private app for you out of any app you can read. One request copies every page, Component, Action and schema of the app into a new folder, also the ones that no page uses, and none of the saved data.
 
 - **API:** `POST /api/v1/things/fork` accepts `scope: "app"`, with `preview: true` (reads only) and `activation: true` (keep the page's automatic runs on). Without `scope` the endpoint does what it did. `api.things-fork` goes from 1.9.2 to **1.10.0** in both manifests.
-- **The rule for data:** a page, Component, Action or schema is part of the app. A data Thing is a row, and stays behind, when it is in an app data folder, when an app wrote it, when its schema belongs to the app, or when the copier cannot read its schema. A row stays behind also when an Action names it by id. `forkAppCore.ts` holds the rule and `forkAppCore.test.ts` checks it.
-- **The copy:** a new top-level app folder with new ids, the copier as owner and a private audience. The existing copy rules rewrite the ids; page addresses and folders inside the app are pointed at the copy as well. The copier's app data folder is made on first use, so the copy starts empty.
+- **The rule for data:** a page, Component, Action or schema is part of the app. Every data Thing is saved data and stays behind, whatever its schema or folder is, also when an Action names it by id. `forkAppCore.ts` holds the rule and `forkAppCore.test.ts` checks it.
+- **The copy:** a new top-level app folder with new ids, the copier as owner and a private audience. The existing copy rules rewrite the ids; page addresses, folders, and ids inside longer texts and object keys are pointed at the copy as well. The copier's app data folder is made on first use, so the copy starts empty.
 - **Refusal:** if the copier cannot read every part, nothing is written and the answer is a list such as "2 Actions in this app are not shared with you." Private parts are counted, never named.
+- **Shared by link:** the link to the app's folder is enough to copy an app whose parts are all shared by link. From one of its pages the copy is refused, and the answer says that the link is the cause.
 - **UI:** one shared Thing action, `copy-app`, on pages and app folders: in Things, on a Thing's own page, in the Builder's page settings and in the navigation logo's page menu. All of them open one dialog with one primary button.
 - **Guide:** `docs/copy-an-app.md`.
 
@@ -37,11 +38,13 @@ Copying a page follows only the ids it can reach. A second person who wanted a w
 
 - An archived part comes along only when something still uses it.
 - When the app's folder itself is private, the copy is allowed if every part is readable. Otherwise the answer only says that some parts are private.
-- A data Thing that a page uses and that is not a row, such as a saved list, is copied as it is today.
+- No data Thing is copied, also not one that has nothing to do with the app's schemas. The dialog promises that saved data stays, and a simple rule cannot miss a case. Copying one page keeps its own, older rule.
+- A folder that an Action saves in and the copier cannot read becomes an empty folder called "Folder". Its real name is private.
+- An unused Action that names a missing schema still stops the copy, for the owner too, because the task asks to refuse instead of leaving a part out silently.
 - Automatic runs are off by default because they run as the copier. One tick covers all pages. A start time that the original reads from a settings row is not copied.
 - Comment threads are not copied with a whole app.
 - A page outside an app folder counts as an app of its own and gets a new app folder.
-- There is no fixed limit on parts. One copy may take three minutes, because the host ends a longer request; after that it is stopped and removed. A copy that continues over several requests is left out.
+- There is no fixed limit on parts. One copy may take two minutes, the same as copying one Thing; after that it is stopped and removed, which needs time before the host ends the request at five minutes. A copy that continues over several requests is left out.
 - If the connection ends before the answer, the dialog asks you to look for the new app before you try again, so nobody makes two copies by accident.
 
 No shared function in `sharedComposition*.ts` or the run route was changed.
