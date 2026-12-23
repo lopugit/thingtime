@@ -1,7 +1,7 @@
 # Graph Report - source  (2026-12-23)
 
 ## Corpus Check
-- 6582 files · ~11,718,973 words
+- 6582 files · ~11,718,983 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 126 file(s) not represented in the graph (top: (none) 36, .css 18, .plist 11)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `79c301d8`
+- Built from commit: `31c8c85c`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -7990,14 +7990,14 @@ Nodes (3): repository, type, url
   docs/feature-map/attachments-and-media.md · relation: conceptually_related_to
 - `/api/v1/ai/connections endpoint` → `Canonical Thingtime Timeline history`  [AMBIGUOUS]
   MCP/README.md · relation: conceptually_related_to
-- `Graphify Knowledge Graph Workflow` → `Mobile File Sync Changelog Entries`  [AMBIGUOUS]
-  remix/CHANGELOG.md · relation: conceptually_related_to
 - `Graphify Hook Preservation and Local/Vercel Branch Awareness` → `Fresh Worktree Bootstrap and Relative Hooks Path`  [AMBIGUOUS]
   AI_ALL.md · relation: conceptually_related_to
 - `Thingtime Commander Raycast Extension` → `Command Icon Image`  [AMBIGUOUS]
   Commander/extensions/raycast/assets/command-icon.png · relation: references
 - `Device Model Identification` → `Private Saved Map Composition Things`  [AMBIGUOUS]
   NOTES/device-location-history.md · relation: conceptually_related_to
+- `Graphify Knowledge Graph Workflow` → `Mobile File Sync Changelog Entries`  [AMBIGUOUS]
+  remix/CHANGELOG.md · relation: conceptually_related_to
 - `Thingtime Pink Logo Master (SVG)` → `Thingtime Confetti Tile Pattern 2048x2048`  [AMBIGUOUS]
   remix/public/branding/presskit/thingtime-confetti-pattern-2048x2048.png · relation: conceptually_related_to
 
@@ -8010,13 +8010,13 @@ Nodes (3): repository, type, url
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Password Manager` connect `mobileFolders.client.ts` to `API endpoints and capabilities`, `ref_react`, `MobileFolderReader`, `SyncStaging`, `things-and-folders.md`, `getHomeThingsCollection`, `FileSyncOwnerScope`, `MobileSyncConnections.tsx`, `.store`, `.run`, `useThingtime`, `PasswordManager.tsx`, `OfflineDocumentsProvider`, `.performFolderRequest`?**
-  _High betweenness centrality (0.108) - this node is a cross-community bridge._
+  _High betweenness centrality (0.110) - this node is a cross-community bridge._
 - **What connects `next/core-web-vitals`, `@commander/protocol`, `esbuild` to the rest of the system?**
   _3684 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `RemoteDeviceSync.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.018558714998914694 - nodes in this community are weakly interconnected._
 - **Why does `FileSyncOwnerScope` connect `FileSyncOwnerScope` to `Mac download staging stream (2026-10-17)`, `NativeBackgroundPhotoUpload`, `mobileFolders.client.ts`, `ManagedFileReplica`, `NativePhotoBackupSummaries`, `.performFolderRequest`, `PhotoLibraryReader`, `MobileFolderReader`, `.sameOrigin`, `MobileDeviceDiagnosticOutboxTests`, `Sendable`, `Foundation`, `.run`, `LiDARUploadOutbox`, `MobileFolderInventory`, `NativeDeferredUpload`, `NativeDeferredUploadClient`, `Error`, `MobileDeviceDiagnostics`?**
-  _High betweenness centrality (0.079) - this node is a cross-community bridge._
+  _High betweenness centrality (0.080) - this node is a cross-community bridge._
 - **Should `json` be split into smaller, more focused modules?**
   _Cohesion score 0.0157920896837153 - nodes in this community are weakly interconnected._
 
