@@ -289,9 +289,12 @@ export class IndexOverlay {
           if (!observation.record && !observation.descend) {
             // One removed parent supersedes every older live child beneath it.
             // Keep its prefix tombstone until persistent readback is empty.
+            // Most deletions hide nothing here, so only walk the overlay while
+            // it still holds something beneath this path.
             let checked = 0;
             for (const child of this.#entries.keys()) {
               if (generation !== this.#generation) return;
+              if (!this.#descendantCounts.has(observation.path)) break;
               if (
                 child !== observation.path &&
                 (this.#entries.get(child)?.epoch ?? 0) <= epoch &&
@@ -353,12 +356,14 @@ export class IndexOverlay {
         directories.push(directory);
     }
     if (generation !== this.#generation) return;
+    // Only trees with overlay entries beneath them can hide a deleted child.
+    const occupiedTrees = completeTrees.filter((root) => this.#descendantCounts.has(root));
     let visited = 0;
-    for (const [itemPath, entry] of this.#entries) {
+    for (const [itemPath, entry] of occupiedTrees.length ? this.#entries : []) {
       if (generation !== this.#generation) return;
       if (
         entry.epoch < epoch &&
-        completeTrees.some((root) => within(itemPath, root)) &&
+        occupiedTrees.some((root) => within(itemPath, root)) &&
         !unavailableTrees.some((root) => within(itemPath, root))
       ) {
         this.#setEntry(itemPath, { epoch });

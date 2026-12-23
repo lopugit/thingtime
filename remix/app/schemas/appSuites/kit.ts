@@ -200,7 +200,7 @@ export const failWhen = (when: unknown, message: unknown): Node => ({ op: 'fail'
 // ── page helpers ────────────────────────────────────────────────────────────
 export const boundBlock = (ctx: DemoBlockCtx, refs: SuiteRefs, id: string, component: string, action: string, inputs?: Record<string, string | number | boolean>, extra: Partial<DemoBlock> = {}): DemoBlock =>
 	({ id: ctx.id(id), type: 'component', component: refs.component(component), source: { action: refs.actionKey(action), ...(inputs ? { inputs } : {}) }, ...extra }) as DemoBlock;
-export const componentBlock = (ctx: DemoBlockCtx, refs: SuiteRefs, id: string, component: string, args?: Record<string, string | number | boolean>, extra: Partial<DemoBlock> = {}): DemoBlock =>
+export const componentBlock = (ctx: DemoBlockCtx, refs: SuiteRefs, id: string, component: string, args?: Record<string, unknown>, extra: Partial<DemoBlock> = {}): DemoBlock =>
 	({ id: ctx.id(id), type: 'component', component: refs.component(component), ...(args ? { args } : {}), ...extra }) as DemoBlock;
 // every app page: the nav component (an `active` arg) above the page body,
 // centred in a readable column

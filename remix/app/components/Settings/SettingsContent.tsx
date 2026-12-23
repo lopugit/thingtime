@@ -13,6 +13,7 @@ import { useShowUserBadges, writeShowUserBadges } from '~/components/Badges/user
 import { useUserBadgesState } from '~/components/Badges/userBadgesStore';
 import { useCommentRows } from './CommentSettings';
 import { usePostWidthRows } from './PostWidthSettings';
+import { usePostDesignRows } from './PostDesignSettings';
 import { useLinkPreviewRows } from './LinkPreviewSettings';
 import { NavLogoSettings } from './NavLogoSettings';
 import { useNavStyleRow, useProfileLayoutRows } from './NavStyleSettings';
@@ -612,6 +613,7 @@ export const SettingsContent = ({
 		mentions: useMentionRows(),
 		comments: useCommentRows(),
 		postWidth: usePostWidthRows(),
+		postDesigns: usePostDesignRows(),
 		subspaces: useSubspacePreferenceRows(),
 		mediaCache: useMediaCacheRows(),
 		filePreviews: useFilePreviewRows(),
@@ -750,6 +752,8 @@ export const SettingsContent = ({
 		comments: rowsEntry('comments', true),
 		// full-width posts — let a post span the page (per-browser)
 		postWidth: rowsEntry('postWidth', true),
+		// custom post designs, or the standard card for every post (per-browser)
+		postDesigns: rowsEntry('postDesigns', true),
 		// subspaces — vote pills + default sort (per-browser preferences)
 		subspaces: rowsEntry('subspaces', true),
 		algorithms: { has: !!user, body: user && <AlgorithmManager key={user.id} /> },

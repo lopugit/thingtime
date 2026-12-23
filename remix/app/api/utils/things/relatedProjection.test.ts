@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { canView, withThingLink, canViewInherited, resolvePublicAudiences, layeredPostCommentCounts, RELATED_CHILD_PROJECTION, viewerOf, visibleRelatedModerationClause, appShapeProjections, type ThingDoc, type FeedAuthor } from './things.ts';
+import { canView, withThingLink, canViewInherited, resolvePublicAudiences, layeredPostCommentCounts, RELATED_CHILD_PROJECTION, viewerOf, visibleRelatedModerationClause, postDesignOf, appShapeProjections, type ThingDoc, type FeedAuthor } from './things.ts';
 
 test('app author projection keeps avatar presentation within the avatar grant', async () => {
   const presentation = { zoom: 140, attributes: { alt: 'Public avatar description' } };
@@ -20,6 +20,15 @@ test('app author projection keeps avatar presentation within the avatar grant', 
 test('related child projection preserves rich comment media layouts', () => {
   assert.equal(RELATED_CHILD_PROJECTION['crystal.mediaLayout'], 1);
   assert.equal(RELATED_CHILD_PROJECTION['crystal.richText'], 1);
+});
+
+test('post and comment projections carry the author design, and hide it with a removed body', () => {
+  for (const key of ['renderComponent', 'renderArgs', 'thingFrame'] as const) assert.equal(RELATED_CHILD_PROJECTION[`crystal.${key}`], 1);
+  const design = { renderComponent: { id: 'saved-component' }, renderArgs: { accent: 'teal' }, thingFrame: 'bare' };
+  const none = { renderComponent: null, renderArgs: null, thingFrame: null };
+  assert.deepEqual(postDesignOf({ text: 'body', ...design }), design);
+  assert.deepEqual(postDesignOf({ text: 'body' }), none);
+  assert.deepEqual(postDesignOf(design, true), none);
 });
 
 test('an unavailable audience proof does not revoke exact owner authority or bypass other guards', () => {

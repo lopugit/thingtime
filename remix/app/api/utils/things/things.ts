@@ -3,6 +3,8 @@ import { checkFeatureLimits, exceedsLimit, featureLimitRefusal, isUnlimited, typ
 import { jsonByteLength, measureDefinition } from '../../../schemas/definitionMeasurements';
 import { HOST_RUN_MS } from '../../../utils/workGuard';
 import type { GrantFamily } from './relationalAcl';
+import { accessRowsOf } from './appConsent';
+import { forgetAnswers } from './requestReceipt';
 import { ACL_ENTRY_KIND, aclMarkerClause, aclWithoutMarkersClause, legacyAclFence, nextAclUpdatedAt, validRelationalAclRoot, aclEntryId, aclEntryPrefix, aclSubject, assertRelationalAclSnapshot, evaluatedAcl, hasRelationalAclEntries, grantBaseline, grantFields, grantFamilyMatch, sanitizeRunEntries, legacyTokenAcl, tokenGrantAllows, partitionAcl, prepareRelationalAcls, prepareTokenReadGrants, tokenReadFenceBlocks, tokenReadFenceOf, tokenReadProven, readAllThingAclEntries as readStoredAclEntries, relationalAclCandidateStages, replaceRelationalAcl, rootAcl } from './relationalAcl';
 import { eligibleLibraryArchive, libraryArchiveMatch, libraryArchiveNeedsMinimalPresentation, minimalLibraryArchivePresentation } from './libraryArchiveEligibility';
 import { isDiagnosticContent, isManagedDebugFolder } from '../devices/deviceDiagnosticIdentity';
@@ -20,6 +22,7 @@ import { newThingMutationCapture, recordThingMutation, recordFolderPlacement, ty
 import { lockFolderDestination, MAX_FOLDER_DEPTH } from './folderPlacement';
 import { isFolderThing, folderThingMatch } from '../../../schemas/folderThing';
 import { postThingReferences, type PostThingReference } from '../../../components/Feed/postThingReferences';
+import { postRenderArgsOf, type PostRenderArgs, type PostRenderComponent, type PostThingFrame } from '../../../components/Feed/postDesign';
 import type { ResolvedAudience } from '~/components/Sharing/audienceCore';
 import { FOUND_POST_KIND, FOUND_POST_PREFIX, foundPostViewerId, foundPostGrantMatches, withFoundPostGrant, loadFoundPostsForAuthor, rememberFoundPost } from './foundPosts';
 import { ownerLibraryMatch, ownerLibraryRootMatch } from './ownerLibraryQuery';
@@ -383,6 +386,11 @@ export type PublicComment = {
 	mediaLayout: PostMediaLayout | null;
 	// owner-chosen feed width: 'full' spans the content area, null = reading column
 	width?: 'full' | null;
+	// how the author chose to draw it (Feed/postDesign.ts): the render Component
+	// as stored, its argument values, and frameless attached Things
+	renderComponent?: PostRenderComponent | null;
+	renderArgs?: PostRenderArgs | null;
+	thingFrame?: PostThingFrame;
   listing: MarketplaceListing | null;
   thing: Record<string, any> | null;
   tags: string[];
@@ -439,6 +447,11 @@ export type PublicPost = {
 	mediaLayout: PostMediaLayout | null;
 	// owner-chosen feed width: 'full' spans the content area, null = reading column
 	width?: 'full' | null;
+	// how the author chose to draw it (Feed/postDesign.ts): the render Component
+	// as stored, its argument values, and frameless attached Things
+	renderComponent?: PostRenderComponent | null;
+	renderArgs?: PostRenderArgs | null;
+	thingFrame?: PostThingFrame;
   listing: MarketplaceListing | null;
   // thingtime posts: the free-form structured thing under crystal.thing
   thing: Record<string, any> | null;
@@ -1204,6 +1217,13 @@ const crystalOf = (doc: ThingDoc): Record<string, any> => {
 // crystal.mediaLayout is sanitized on write; surface it as-is (null = masonry)
 // crystal.width is sanitized on write: 'full' or absent (the reading column)
 const postWidthOf = (crystal: Record<string, any>): 'full' | null => (crystal.width === 'full' ? 'full' : null);
+// Sanitized on write too: renderComponent, renderArgs and thingFrame. A hidden
+// body hides its design, which can carry the author's text.
+export const postDesignOf = (crystal: Record<string, any>, hidden = false): { renderComponent: PostRenderComponent | null; renderArgs: PostRenderArgs | null; thingFrame: PostThingFrame } => ({
+	renderComponent: (!hidden && (crystal.renderComponent as PostRenderComponent)) || null,
+	renderArgs: hidden ? null : postRenderArgsOf(crystal.renderArgs),
+	thingFrame: !hidden && crystal.thingFrame === 'bare' ? 'bare' : null
+});
 const mediaLayoutOf = (crystal: Record<string, any>): PostMediaLayout | null =>
 	crystal.mediaLayout && typeof crystal.mediaLayout === 'object' && !Array.isArray(crystal.mediaLayout)
 		? (crystal.mediaLayout as PostMediaLayout)
@@ -2130,6 +2150,9 @@ export type CreatePostInput = {
   thing?: unknown;
 	mediaLayout?: unknown;
 	width?: unknown;
+	renderComponent?: unknown;
+	renderArgs?: unknown;
+	thingFrame?: unknown;
   // subspace vocabulary (api/utils/subspaces): headline, destination, flair
   title?: unknown;
   subspaceId?: unknown;
@@ -2168,6 +2191,10 @@ export const createPost = async (
 			thing: input.thing,
 			mediaLayout: input.mediaLayout,
 			width: input.width,
+			// an own renderComponent key is a declaration, even when undefined
+			...(input.renderComponent !== undefined ? { renderComponent: input.renderComponent } : {}),
+			renderArgs: input.renderArgs,
+			thingFrame: input.thingFrame,
 			title: input.title,
 			subspaceId: input.subspaceId,
 			flairId: input.flairId
@@ -2296,6 +2323,9 @@ export const RELATED_CHILD_PROJECTION = {
   // feed or permalink reload; without it mediaLayoutOf() silently falls back
   // to masonry.
   'crystal.mediaLayout': 1,
+  'crystal.renderComponent': 1,
+  'crystal.renderArgs': 1,
+  'crystal.thingFrame': 1,
   'crystal.listing': 1,
   'crystal.thing': 1,
   'crystal.emoji': 1,
@@ -2828,6 +2858,7 @@ export const toPublicPosts = async (docs: ThingDoc[], viewerInput: string | View
       images: (commentCrystal.images as string[]) || [],
 			attachments: attachmentsByTarget.get(comment.id) || [],
 			mediaLayout: mediaLayoutOf(commentCrystal),
+			...postDesignOf(commentCrystal),
       listing: (commentCrystal.listing as MarketplaceListing) || null,
       thing:
         commentCrystal.thing && typeof commentCrystal.thing === 'object' && !Array.isArray(commentCrystal.thing)
@@ -2943,6 +2974,7 @@ export const toPublicPosts = async (docs: ThingDoc[], viewerInput: string | View
 			attachments: redacted ? [] : attachmentsByTarget.get(doc.shareId) || [],
 			mediaLayout: mediaLayoutOf(crystal),
 			width: redacted ? null : postWidthOf(crystal),
+			...postDesignOf(crystal, redacted),
       listing: redacted ? null : (crystal.listing as MarketplaceListing) || null,
       thing: !redacted && crystal.thing && typeof crystal.thing === 'object' && !Array.isArray(crystal.thing) ? (crystal.thing as Record<string, any>) : null,
       ...(postThingReferences(crystal.thing).length ? { linkedThings: postThingReferences(crystal.thing).map(reference => ({ ...reference, thing: redacted ? null : linkedById.get(reference.id) || null })) } : {}),
@@ -3051,7 +3083,7 @@ const toPublicDiscussionPage = async (
       text: hidden ? '' : String(crystal.text || ''),
       richText: !hidden && crystal.richText && typeof crystal.richText === 'object' && !Array.isArray(crystal.richText) ? crystal.richText as Record<string, any> : null,
       images: hidden ? [] : (crystal.images as string[]) || [], attachments: thing.attachments,
-      mediaLayout: hidden ? null : mediaLayoutOf(crystal), width: hidden ? null : postWidthOf(crystal), listing: hidden ? null : (crystal.listing as MarketplaceListing) || null,
+      mediaLayout: hidden ? null : mediaLayoutOf(crystal), width: hidden ? null : postWidthOf(crystal), ...postDesignOf(crystal, hidden), listing: hidden ? null : (crystal.listing as MarketplaceListing) || null,
       thing: !hidden && crystal.thing && typeof crystal.thing === 'object' && !Array.isArray(crystal.thing) ? crystal.thing as Record<string, any> : null,
       ...(!hidden && postThingReferences(crystal.thing).length ? { linkedThings: postThingReferences(crystal.thing).map(ref => ({ ...ref, thing: linked.get(ref.id) || null })) } : {}),
       tags: hidden ? [] : thing.tags, title: !hidden && typeof crystal.title === 'string' ? crystal.title : null,
@@ -3235,6 +3267,7 @@ const mutateThingAclEntries = async (viewer: Viewer, id: string, input: readonly
       }
       if (operations.length) await things.bulkWrite(operations, { session, ordered: true });
     }
+    if (family === 'run' && remove) await forgetAnswers(things, id, session);
     (doc as any)[fields.count] = count;
     (doc as any)[fields.revision] = randomUUID();
     // Touching the exact root serializes grants with replacements/deletion.
@@ -5257,6 +5290,7 @@ export const addComment = async (
 		attachments: options.attachments || [],
 		mediaLayout: mediaLayoutOf(crystal),
 		width: postWidthOf(crystal),
+		...postDesignOf(crystal),
     listing: (crystal.listing as MarketplaceListing) || null,
     thing: crystal.thing && typeof crystal.thing === 'object' && !Array.isArray(crystal.thing) ? (crystal.thing as Record<string, any>) : null,
     tags: doc.tags || [],
@@ -5585,7 +5619,7 @@ const deleteThingCandidatesInSession = async (docs: ThingDoc[], session: any): P
 		if (removed) {
       if (thingtimeOf(removed).includes(ACL_ENTRY_KIND) === false) {
         removed.acl = await readStoredAclEntries(things, removed, session); delete removed.aclGeneration;
-        await things.deleteMany({ thingtime: ACL_ENTRY_KIND, targetId: removed.shareId, ownerId: removed.ownerId }, { session });
+        await things.deleteMany(accessRowsOf(removed) as any, { session });
       }
       await syncPostAudience(things, session, removed, null);
       deleted.push(removed);
@@ -5692,7 +5726,7 @@ const deleteDrainedRootAtomically = async (deleteFilter: Record<string, any>, ac
 		if (!deleted) return { state: 'missing' };
     await syncPostAudience(things, session, deleted, null);
     deleted.acl = await readStoredAclEntries(things, deleted, session); delete deleted.aclGeneration;
-    await things.deleteMany({ thingtime: ACL_ENTRY_KIND, targetId: deleted.shareId, ownerId: deleted.ownerId }, { session });
+    await things.deleteMany(accessRowsOf(deleted) as any, { session });
 		await applyDeletedStorageDeltas([deleted], session);
 		if (deleted.ownerId !== 'system' && storageSandboxState(deleted) !== 'sandbox') await recordThingMutation(things, deleted, null, capture, session);
 		return { state: 'deleted', doc: deleted };
@@ -5939,11 +5973,14 @@ export type UpdateThingInput = {
 // Only bulk share constructs this patch. Never accept a file crystal through PATCH/PUT.
 const fileAudiencePatch = Symbol('fileAudiencePatch');
 
+/** One saved edit of an Action by its owner: the program as it was and as it is. */
+export type UpdatedAction = { shareId: string; ownerId: string; before: Record<string, unknown>; after: Record<string, unknown> };
+
 export const updateThing = async (
   viewerInput: string | Viewer,
   shareId: unknown,
   input: UpdateThingInput,
-  options: { ownerPostWrite?: boolean; replaceCrystal?: boolean; recordsOwnHistory?: boolean; expectedUpdatedAt?: unknown; expectedAclRevision?: string | null; storageCloudWrite?: { expectedRevision: string | null; attachmentIds?: readonly unknown[] }; timeline?: { expectedHeadId: string; capture: ThingMutationCapture; beforeCommit?: (transaction: ThingWriteTransaction) => Promise<void> } } = {},
+  options: { ownerPostWrite?: boolean; ownProgramEdit?: (edit: UpdatedAction) => Promise<void>; replaceCrystal?: boolean; recordsOwnHistory?: boolean; expectedUpdatedAt?: unknown; expectedAclRevision?: string | null; storageCloudWrite?: { expectedRevision: string | null; attachmentIds?: readonly unknown[] }; timeline?: { expectedHeadId: string; capture: ThingMutationCapture; beforeCommit?: (transaction: ThingWriteTransaction) => Promise<void> } } = {},
   app: AppLens = null
 ): Promise<Fail | { ok: true; thing: PublicThing; post: PublicPost | null }> => {
   const viewer = asViewer(viewerInput);
@@ -6436,6 +6473,13 @@ export const updateThing = async (
 	) {
 		queueTextModeration(doc.shareId);
 	}
+
+  // `after` holds the program read above plus this edit and nothing else: a
+  // change somebody else saved in between was replaced by this write.
+  if (options.ownProgramEdit && !app && !viewer.pat && doc.ownerId === viewer.id && !doc.appId && thingtime.includes('action')) {
+    // The edit is saved either way; without this other people's runs stay paused.
+    await options.ownProgramEdit({ shareId: doc.shareId, ownerId: doc.ownerId, before: crystalOf(doc), after: validated.crystal }).catch(() => {});
+  }
 
   const thing = (await toPublicThings([updated], viewer))[0];
   if (app) {

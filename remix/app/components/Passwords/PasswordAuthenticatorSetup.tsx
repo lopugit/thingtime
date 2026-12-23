@@ -8,8 +8,10 @@ type Draft = { id: string; revision: number; entry: PasswordEntry };
 type Props = { ownerId: string; draft: Draft | null; busy: boolean; configured: boolean | null; onSetup: (value: string, previous: Draft | null) => void };
 
 /** The seed travels only from the native inbox into the current editor draft.
- * Builder receives status and actions, never the URI or secret. */
-export function PasswordAuthenticatorSetup(props: Props) {
+ * Builder receives status and actions, never the URI or secret. A hook, so the
+ * session belongs to the page: ending it cancels the waiting setup, and the
+ * place its controls draw in can move between the native and Builder layouts. */
+export function usePasswordAuthenticatorSetup(props: Props): React.ReactElement | null {
   const plane = useDataPlane(), current = React.useRef(props);
   current.current = props;
   const consuming = React.useRef(false);

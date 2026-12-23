@@ -92,6 +92,9 @@ const KEYFRAME_OFFSET = /^(from|to|(?:100|\d{1,2})(?:\.\d{1,3})?%)$/;
 // touch buttons turn off the tap flash. Other prefixed properties stay out.
 const VENDOR_PROPERTIES = new Set(['-webkit-background-clip', '-webkit-text-fill-color', '-webkit-box-orient', '-webkit-line-clamp', '-webkit-tap-highlight-color']);
 
+/** The only positions untrusted CSS may use where it must stay in its own box. */
+export const isInFlowPosition = (value: unknown): boolean => /^(static|relative)(\s*!important)?$/i.test(String(value).trim());
+
 // One declaration, or null when it could escape its block, load a resource or
 // leave the instance's containment.
 function declaration(key: string, value: unknown, limits: StyleLimits, animations: ReadonlyMap<string, string>): string | null {
@@ -110,7 +113,7 @@ function declaration(key: string, value: unknown, limits: StyleLimits, animation
 	if (!closesEveryString(value) || !balancesEveryBlock(value)) return null;
 	// Match the renderer's containment boundary. Untrusted CSS cannot
 	// place a viewport overlay over the surrounding Thingtime controls.
-	if (key === 'position' && !/^(static|relative)(\s*!important)?$/i.test(value.trim())) return null;
+	if (key === 'position' && !isInFlowPosition(value)) return null;
 	if (['z-index', 'behavior', '-moz-binding'].includes(key)) return null;
 	// An animation names this instance's own keyframes by their authored name.
 	const named = animations.size && (key === 'animation' || key === 'animation-name') ? value.replace(/(^|[\s,])([A-Za-z_][A-Za-z0-9_-]*)(?=$|[\s,])/g, (whole, before: string, word: string) => before + (animations.get(word) ?? word)) : value;
