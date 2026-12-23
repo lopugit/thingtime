@@ -104,7 +104,8 @@ export function templateToBlocks(template: unknown, id: (kind: string) => string
    delete props[prop];
   }
   const children = Array.isArray(node.children) ? node.children : node.children == null ? [] : [node.children];
-  const textOnly = !parts.length && children.every(scalar);
+  // A map's text child is its marker, so it stays a child block.
+  const textOnly = !parts.length && children.every(scalar) && !(node.tag === 'tt-mapbox' && children.length);
   return [{ id: id(node.tag), type: 'element', tag: node.tag, props,
    ...(textOnly ? { text: children.join('') } : { children: [...parts, ...childBlocks(children, at)] }) }];
  };

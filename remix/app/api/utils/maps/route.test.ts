@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { mapRoute } from './route';
 import { mapboxBrowserConfig, mapboxOptimize, MapsError } from './mapbox';
-import { SERVER_HOLD_MS, createWorkGuard } from '../../../utils/workGuard';
+import { apiEndpointDocs } from '../../../docs/apiDocs';
+import { ROUTE_HOLD_MS, SERVER_HOLD_MS, createWorkGuard } from '../../../utils/workGuard';
+import { verifySchedulePlanIndependently, type ScheduleInput } from './routeSchedule.independent.verifier';
 import { mapOperation } from '../../../routes/api/v1/maps/_maps';
 import { sessionPurposeCanActAsAccount } from '../auth/credentialPurpose';
 
@@ -102,7 +105,28 @@ test('optimize refuses invalid constraints with a readable 400 before any provid
 		[{ stops, days: { maxMinutesPerDay: 60, maxDays: 0 } }, /most days/],
 		[{ stops, days: { maxMinutesPerDay: 60, startDate: '2027-02-30' } }, /start date/],
 		[{ stops, days: { maxMinutesPerDay: 60, skipWeekdays: [7] } }, /Skipped weekdays/],
-		[{ stops, days: { maxMinutesPerDay: 60, skipWeekdays: [0, 1, 2, 3, 4, 5, 6] } }, /At least one weekday/]
+		[{ stops, days: { maxMinutesPerDay: 60, skipWeekdays: [0, 1, 2, 3, 4, 5, 6] } }, /At least one weekday/],
+		[{ stops, days: { maxMinutesPerDay: 60, dates: '2027-01-04' } }, /days\.dates must be a list/],
+		[{ stops, days: { maxMinutesPerDay: 60, dates: ['2027-01-04', '2027-02-30'] } }, /Every date in days\.dates/],
+		[{ stops, days: { maxMinutesPerDay: 60, dates: [{ dayEnd: '12:00' }] } }, /Every date in days\.dates/],
+		[{ stops, days: { maxMinutesPerDay: 60, dates: ['2027-01-05', '2027-01-04', { date: '2027-01-05' }] } }, /2027-01-05 more than once/],
+		[{ stops, days: { maxMinutesPerDay: 60, dates: ['2027-01-04'], startDate: '2027-01-04' } }, /days\.startDate cannot be used together with days\.dates/],
+		[{ stops, days: { maxMinutesPerDay: 60, dates: ['2027-01-04'], skipWeekdays: [0] } }, /days\.skipWeekdays cannot be used together with days\.dates/],
+		[{ stops, days: { dates: [{ date: '2027-01-04', dayEnd: '12:00' }, '2027-01-05'] } }, /dayEnd time or maxMinutesPerDay on 2027-01-05/],
+		[{ stops, days: { dayStart: '07:00', dayEnd: '15:00', dates: [{ date: '2027-01-04', dayEnd: '06:00' }] } }, /day end on 2027-01-04 must be after the day start/],
+		[{ stops: change({ dates: ['2027-01-04'] }) }, /dates for stop b needs dated days/],
+		[{ stops: change({ earliestDate: '2027-01-04' }), days: { maxMinutesPerDay: 60 } }, /earliestDate for stop b needs dated days/],
+		[{ stops: change({ latestDate: '2027-01-04' }), days: { maxMinutesPerDay: 60 } }, /latestDate for stop b needs dated days/],
+		[{ stops: change({ dates: '2027-01-04' }), days: { maxMinutesPerDay: 60, startDate: '2027-01-04' } }, /dates for stop b must be a list/],
+		[{ stops: change({ dates: ['4 Jan'] }), days: { maxMinutesPerDay: 60, startDate: '2027-01-04' } }, /dates for stop b must be a date/],
+		[{ stops: change({ latestDate: '2027-13-01' }), days: { maxMinutesPerDay: 60, startDate: '2027-01-04' } }, /latestDate for stop b must be a date/],
+		[{ stops: stops.map(stop => stop.id === 'a' ? { ...stop, dates: ['2027-01-04'] } : stop), days: { maxMinutesPerDay: 60, startDate: '2027-01-04' } }, /Stop a is the fixed start, so it cannot have dates/],
+		[{ stops: stops.map(stop => stop.id === 'd' ? { ...stop, latestDate: '2027-01-04' } : stop), fixedEnd: true, days: { maxMinutesPerDay: 60, startDate: '2027-01-04' } }, /Stop d is the fixed end, so it cannot have latestDate/],
+		[{ stops: stops.map(stop => ({ ...stop, ...(stop.id === 'b' ? { earliestDate: '2027-01-06' } : stop.id === 'd' ? { dates: ['2027-01-04', '2027-01-05'] } : {}) })), rules: [{ before: 'b', after: 'c' }, { before: 'c', after: 'd' }], days: { maxMinutesPerDay: 60, dates: ['2027-01-04', '2027-01-05', '2027-01-06'] } }, /b before d, but every date of b is after the last date of d/],
+		[{ stops, priorityTolerance: { days: 1 } }, /only works with priorityMode tiered/],
+		[{ stops, priorityMode: 'tiered', priorityTolerance: 1 }, /priorityTolerance must be an object/],
+		[{ stops, priorityMode: 'tiered', priorityTolerance: { days: 0.5 } }, /priorityTolerance\.days/],
+		[{ stops, priorityMode: 'tiered', priorityTolerance: { minutes: -1 } }, /priorityTolerance\.minutes/]
 	];
 	for (const [input, message] of cases) {
 		const response = await mapRoute(request({ operation: 'optimize', ...input }), mapOperation, dependencies);
@@ -121,6 +145,93 @@ test('optimize accepts hundreds of stops in one private, uncached reply', async 
 	assert.equal(new Set(body.orderedStopIds).size, 1000);
 	assert.equal(body.schedule.length, 1000);
 	assert.equal(body.solver, 'thingtime-route-order');
+});
+
+test('a long chain of rules with a level for every stop gets a plan, never a refusal', async t => {
+	const count = 200;
+	const dates = Array.from({ length: 30 }, (_, day) => new Date(Date.UTC(2027, 0, 4 + day)).toISOString().slice(0, 10));
+	// The last stop of the chain is the most important, so it needs all the others.
+	const stops = Array.from({ length: count }, (_, index) => ({ id: `s${index}`, coordinates: [10 + (index * 37 % 101) / 100, (index * 53 % 97) / 100] as [number, number], serviceMinutes: 20, ...(index ? { priority: count - index } : {}) }));
+	const input: ScheduleInput = { stops, rules: stops.slice(2).map(({ id }, index) => ({ before: `s${index + 1}`, after: id })), priorityMode: 'tiered', days: { dayStart: '08:00', dayEnd: '17:00', dates } };
+	const check = (plan: any) => {
+		assert.deepEqual(verifySchedulePlanIndependently(input, plan), []);
+		assert.equal(plan.orderedStopIds.length + (plan.unassigned?.length ?? 0), count);
+		// The start of the chain fills the days, whatever its levels: the rest has to wait for it.
+		assert.deepEqual(plan.orderedStopIds, stops.slice(0, plan.orderedStopIds.length).map(({ id }) => id));
+		assert.ok(plan.orderedStopIds.length > 40);
+	};
+	check(await mapboxOptimize('owner', { costSource: 'straight', ...input }));
+	let clock = 0;
+	// Only the search is out of time: the guard has a clock of its own.
+	const guard = createWorkGuard({ holdMs: ROUTE_HOLD_MS, now: () => 0 });
+	const slow = t.mock.method(Date, 'now', () => clock += 1_000);
+	const plan: any = await mapboxOptimize('owner', { costSource: 'straight', ...input }, fetch, undefined, undefined, guard);
+	slow.mock.restore();
+	check(plan);
+	assert.equal(plan.budgetReached, true);
+});
+
+test('the schedule example in the API docs is a real answer', async () => {
+	const { requestExamples, responseExamples } = apiEndpointDocs.find(({ id }) => id === 'maps')!;
+	const sent = requestExamples!.find(({ body }: any) => body?.priorityMode === 'tiered')!;
+	const shown = responseExamples!.find(({ description }) => description?.startsWith('Plan on free days'))!;
+	const response = await mapRoute(request(sent.body), mapOperation, dependencies);
+	// The example leaves parts out, but changes none.
+	(assert as any).partialDeepStrictEqual(await response.json(), shown.body);
+});
+
+test('days.dates needs a free day, and a stop without dates of its own has none', async () => {
+	const stops = [{ id: 'depot', coordinates: [144, -37] }, { id: 'a', coordinates: [144, -37], serviceMinutes: 60, dates: [] }];
+	const reply = async (days: object) => {
+		const response = await mapRoute(request({ operation: 'optimize', costSource: 'straight', stops, days: { dayStart: '08:00', dayEnd: '10:00', ...days } }), mapOperation, dependencies);
+		return [response.status, await response.json()] as const;
+	};
+	for (const more of [{}, { startDate: '2027-01-04' }]) {
+		const [status, body] = await reply({ dates: [], ...more });
+		assert.equal(status, 400);
+		assert.match(body.error, /days\.dates needs at least one free day/);
+	}
+	for (const days of [{ dates: ['2027-01-04'] }, { dates: null }, {}]) assert.deepEqual((await reply(days))[1].orderedStopIds, ['depot', 'a']);
+});
+
+test('dates are read in time that grows with their number, not with stops times dates times days', async () => {
+	const dates = Array.from({ length: 3000 }, (_, day) => new Date(Date.UTC(2027, 0, 4 + day)).toISOString().slice(0, 10));
+	const stops = Array.from({ length: 50 }, (_, index) => ({ id: `s${index}`, coordinates: [10 + index / 100, 0] as [number, number], serviceMinutes: 20, ...(index ? { dates } : {}) }));
+	// Time this process worked, so other work on the machine does not count. It took 13 s once.
+	const started = process.cpuUsage();
+	const plan = await mapboxOptimize('owner', { costSource: 'straight', stops, days: { dayStart: '08:00', dayEnd: '17:00', dates } });
+	const { user, system } = process.cpuUsage(started);
+	assert.equal(plan.orderedStopIds.length, 50);
+	assert.ok((user + system) / 1000 < 5_000, `${(user + system) / 1000} ms`);
+});
+
+test('a clock that runs out ends the search, never the plan', async t => {
+	const dates = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-01-11', '2027-01-12'];
+	const stops = Array.from({ length: 60 }, (_, index) => ({
+		id: `s${index}`, coordinates: [10 + (index * 37 % 60) / 300, (index * 23 % 60) / 300] as [number, number],
+		...(index ? { serviceMinutes: 20 } : {}), ...(index % 3 ? { priority: index % 3 } : {}), ...(index % 5 === 1 ? { dates: [dates[index % 6]] } : {})
+	}));
+	const rules = [{ before: 's7', after: 's8' }, { before: 's20', after: 's10' }];
+	const days = { dayStart: '08:00', dayEnd: '17:00', dates };
+	const requests: ScheduleInput[] = [
+		{ stops, rules, priorityMode: 'tiered', days }, { stops, rules, priorityMode: 'prefer', days }, { stops, priorityMode: 'strict', days },
+		{ stops, rules, priorityMode: 'prefer', fixedStart: false, days }, { stops: stops.map(({ dates: _, ...stop }) => stop), rules, priorityMode: 'prefer' }
+	];
+	for (const input of requests) {
+		// A clock that stands still: a busy machine must not reach the limit here.
+		const still = t.mock.method(Date, 'now', () => 0);
+		assert.equal('budgetReached' in await mapboxOptimize('owner', { costSource: 'straight', ...input }), false);
+		still.mock.restore();
+		let clock = 0;
+		// Every look at the clock takes a second, until 10 s: past the time for searching, inside ROUTE_HOLD_MS.
+		const slow = t.mock.method(Date, 'now', () => clock = Math.min(clock + 1_000, 10_000));
+		const plan: any = await mapboxOptimize('owner', { costSource: 'straight', ...input });
+		slow.mock.restore();
+		assert.ok(clock > SERVER_HOLD_MS && clock < ROUTE_HOLD_MS);
+		assert.equal(plan.budgetReached, true);
+		assert.deepEqual(verifySchedulePlanIndependently(input, plan), []);
+		assert.equal(plan.orderedStopIds.length + (plan.unassigned?.length ?? 0), stops.length);
+	}
 });
 
 test('optimize answers 503 when the work guard trips while pricing or first placing stops', async () => {
@@ -190,4 +301,123 @@ test('maxMinutesPerDay alone starts at departAt, and what does not fit is listed
 	assert.equal(body.totals.serviceMinutes, 180);
 	const start = JSON.parse((await optimize({ stops: stops.map(stop => ({ ...stop, serviceMinutes: 121 })), days: { maxMinutesPerDay: 120 } })).text);
 	assert.deepEqual([start.days, start.orderedStopIds, start.unassigned.length], [[], [], 5]);
+});
+
+/** Synthetic jobs with every 1.5.0 constraint. */
+const jobs = (count: number) => Array.from({ length: count }, (_, index) => ({
+	id: `j${index * 7 % count}`, coordinates: [145 + (index * 37 % 101) / 500, -37.8 - (index * 53 % 89) / 600],
+	...(index ? { serviceMinutes: 20 + index % 4 * 10 } : {}), ...(index % 6 === 1 ? { bufferMinutes: 5 } : {}),
+	...(index % 5 === 2 ? { priority: 1 + index % 3 } : {}), ...(index % 7 === 3 ? { window: { start: '08:00', end: '12:00' } } : {})
+}));
+
+test('prefer and strict requests without the 1.6.0 fields answer byte for byte as 1.5.0 did', async () => {
+	// Few enough to finish well before the search's clock, so a slow machine answers the same.
+	const stops = jobs(13);
+	const days = { dayStart: '07:00', dayEnd: '12:00', breakMinutes: 30, startDate: '2027-01-07', skipWeekdays: [0, 6] };
+	const rules = [{ before: stops[9].id, after: stops[4].id }, { before: stops[12].id, after: stops[7].id }];
+	const cases: [object, string][] = [
+		[{}, 'db2bcf410e1fdc1b'],
+		[{ priorityMode: 'strict', roundtrip: false }, '03d2b724265f488d'],
+		[{ rules, fixedStart: false }, '355559151b8bbb41'],
+		[{ days }, '6da253b9cf705f6a'],
+		[{ days, priorityMode: 'strict', roundtrip: false }, '07acf4857abcc3f4'],
+		[{ days: { ...days, maxDays: 2 }, rules }, 'f037be3ccf909c06'],
+		[{ days: { maxMinutesPerDay: 200 }, fixedStart: false, departAt: '09:30' }, 'e0860c2f71f54c26']
+	];
+	for (const [input, expected] of cases) {
+		const { status, text } = await optimize({ stops, ...input });
+		assert.equal(status, 200);
+		assert.equal(createHash('sha256').update(text).digest('hex').slice(0, 16), expected, `${JSON.stringify(input)} now answers ${text}`);
+	}
+});
+
+test('optimize plans listed free days with must-do dates and priority levels', async () => {
+	const optimize = async (input: object) => {
+		const response = await mapRoute(request({ operation: 'optimize', costSource: 'straight', ...input }), mapOperation, dependencies);
+		const body = await response.json();
+		assert.equal(response.status, 200, body.error);
+		return body;
+	};
+	const stop = (id: string, more: object = {}) => ({ id, coordinates: [144, -37], ...more });
+	const listed = await optimize({
+		stops: [stop('depot'), stop('a', { serviceMinutes: 150, dates: ['2027-01-07'] }), stop('b', { serviceMinutes: 150 }), stop('c', { serviceMinutes: 150, latestDate: '2026-12-31' }), stop('d', { serviceMinutes: 150, dates: [] })],
+		days: { dayStart: '07:00', dayEnd: '15:00', breakMinutes: 30, dates: ['2027-01-08', '2027-01-07', { date: '2027-01-01', dayEnd: '10:00' }, { date: '2027-01-02', dayEnd: '08:00', breakMinutes: 0 }] }
+	});
+	assert.deepEqual(listed.days.map(({ index, date, stopIds, start, end, freeMinutes }: any) => [index, date, stopIds, start, end, freeMinutes]), [
+		[0, '2027-01-01', ['depot', 'b'], '07:00', '10:00', 0], [1, '2027-01-02', [], '07:00', '07:00', 60], [2, '2027-01-07', ['a', 'd'], '07:00', '12:30', 150]
+	]);
+	assert.deepEqual(listed.schedule.map(({ id, day, date }: any) => [id, day, date]), [['depot', 0, '2027-01-01'], ['b', 0, '2027-01-01'], ['a', 2, '2027-01-07'], ['d', 2, '2027-01-07']]);
+	assert.deepEqual(listed.unassigned, [{ stopId: 'c', reason: 'date' }]);
+	assert.ok(listed.schedule.every((visit: object) => !('priorityDelay' in visit)));
+
+	// The same words with a start date: skipped weekdays are no working days, and unused days are not listed.
+	const from = await optimize({
+		stops: [stop('depot'), stop('sat', { dates: ['2027-01-09'] }), stop('mon', { dates: ['2027-01-09', '2027-01-11'] }), stop('later', { earliestDate: '2030-01-05' }), stop('any')],
+		days: { maxMinutesPerDay: 480, startDate: '2027-01-08', skipWeekdays: [0, 6] }
+	});
+	assert.deepEqual(from.days.map(({ date, stopIds }: any) => [date, stopIds]), [['2027-01-08', ['depot', 'any']], ['2027-01-11', ['mon']], ['2030-01-07', ['later']]]);
+	assert.deepEqual(from.unassigned, [{ stopId: 'sat', reason: 'date' }]);
+
+	const line = [stop('depot'), stop('low', { coordinates: [144.1, -37], serviceMinutes: 20 }), stop('near', { coordinates: [144.05, -37], priority: 1 }), stop('far', { coordinates: [144.15, -37], priority: 1 })];
+	const tiered = { stops: line, priorityMode: 'tiered', roundtrip: false, fixedEnd: false };
+	const oneDay = await optimize(tiered);
+	assert.deepEqual([oneDay.orderedStopIds, 'days' in oneDay], [['depot', 'near', 'low', 'far'], false]);
+	assert.deepEqual(oneDay.schedule.map(({ priorityDelay }: any) => priorityDelay), [undefined, undefined, undefined, { days: 0, minutes: 20 }]);
+	assert.deepEqual((await optimize({ ...tiered, priorityTolerance: { minutes: 10 } })).orderedStopIds, ['depot', 'near', 'far', 'low']);
+	const days = await optimize({ ...tiered, days: { dayStart: '07:00', dayEnd: '08:00', dates: ['2027-01-07', '2027-01-08'] } });
+	assert.deepEqual(days.days.map(({ stopIds }: any) => stopIds), [['depot', 'near', 'low', 'far']]);
+	// Without days a window can be missed, as in the other modes: the stop is late, not left out.
+	const late = line.map(entry => entry.id === 'far' ? { ...entry, window: { end: '08:01' } } : entry);
+	for (const priorityMode of ['tiered', 'prefer']) {
+		const missed = await optimize({ ...tiered, stops: late, priorityMode });
+		assert.deepEqual([missed.orderedStopIds.length, missed.schedule.filter(({ lateMinutes }: any) => lateMinutes > 0).map(({ id }: any) => id)], [4, ['far']]);
+	}
+});
+
+test('a date changes only the hours it names, and a day of tolerance is the next free day', async () => {
+	const optimize = async (input: object) => {
+		const response = await mapRoute(request({ operation: 'optimize', costSource: 'straight', ...input }), mapOperation, dependencies);
+		const body = await response.json();
+		assert.equal(response.status, 200, body.error);
+		return body;
+	};
+	const stop = (id: string, more: object = {}) => ({ id, coordinates: [144, -37], ...more });
+	// One job of an hour on each day; the rest of the day is free.
+	const dates = ['2027-01-04', { date: '2027-01-05', dayEnd: '10:00' }, { date: '2027-01-06', maxMinutesPerDay: 90 }, { date: '2027-01-07', dayStart: '12:00' }, { date: '2027-01-08', breakMinutes: 0 }, { date: '2027-01-11', dayEnd: '15:00', maxMinutesPerDay: 600 }];
+	const hours = await optimize({
+		stops: [stop('depot'), ...dates.map((entry: any) => stop(`job ${entry.date ?? entry}`, { serviceMinutes: 60, dates: [entry.date ?? entry] }))],
+		days: { dayStart: '08:00', dayEnd: '18:00', maxMinutesPerDay: 480, breakMinutes: 30, dates }
+	});
+	assert.deepEqual(hours.days.map(({ start, freeMinutes, break: rest }: any) => [start, freeMinutes, !!rest]), [
+		['08:00', 390, true], ['08:00', 30, true], ['08:00', 0, true], ['12:00', 270, true], ['08:00', 420, false], ['08:00', 330, true]
+	]);
+
+	// The long job only fits on the first date, so the important one moves to the next free day, months later.
+	const slip = (priorityTolerance?: object, count = 1) => optimize({
+		stops: [stop('depot'), stop('long', { serviceMinutes: 420 }), ...Array.from({ length: count }, (_, index) => stop(`first ${index}`, { serviceMinutes: 120, priority: 1 }))], priorityMode: 'tiered', priorityTolerance,
+		days: { dayStart: '08:00', dayEnd: '10:00', dates: [{ date: '2027-01-04', dayEnd: '16:00' }, '2027-03-01', '2027-06-01'] }
+	});
+	assert.deepEqual((await slip()).unassigned, [{ stopId: 'long', reason: 'max-days' }]);
+	const moved = await slip({ days: 1 });
+	assert.deepEqual(moved.schedule.map(({ id, date, priorityDelay }: any) => [id, date, priorityDelay]), [['depot', '2027-01-04', undefined], ['long', '2027-01-04', undefined], ['first 0', '2027-03-01', { days: 1, minutes: 0 }]]);
+	// Two of them need two days of tolerance.
+	assert.deepEqual([(await slip({ days: 1 }, 2)).unassigned.length, (await slip({ days: 2 }, 2)).unassigned.length], [1, 0]);
+
+	// Dates that leave no day are no mistake in the request.
+	const none = await optimize({ stops: [stop('depot'), stop('a', { earliestDate: '2027-01-05', latestDate: '2027-01-04' }), stop('b', { dates: ['2027-02-01'] })], days: { maxMinutesPerDay: 60, dates: ['2027-01-04', '2027-01-05'] } });
+	assert.deepEqual(none.unassigned, [{ stopId: 'a', reason: 'date' }, { stopId: 'b', reason: 'date' }]);
+});
+
+test('must-do dates count working days the same way the plan does', async () => {
+	// Every date for six weeks, against every set of skipped weekdays that leaves one.
+	const day = (offset: number) => new Date(Date.UTC(2027, 1, 20 + offset)).toISOString().split('T')[0];
+	const dates = Array.from({ length: 42 }, (_, offset) => day(offset));
+	for (const skipWeekdays of [[], [0], [0, 6], [1, 2, 3, 4, 5], [0, 1, 2, 3, 5, 6], [3, 3]]) {
+		const stops = [{ id: 'depot', coordinates: [144, -37] }, ...dates.map((date, index) => ({ id: date, coordinates: [144, -37], ...(index % 3 ? { dates: [date] } : { earliestDate: date, latestDate: date }) }))];
+		const response = await mapRoute(request({ operation: 'optimize', costSource: 'straight', stops, days: { maxMinutesPerDay: 60, startDate: day(2), skipWeekdays } }), mapOperation, dependencies);
+		const body = await response.json();
+		const works = dates.filter((date, index) => index >= 2 && !skipWeekdays.includes(new Date(date).getUTCDay()));
+		assert.deepEqual(body.days.map(({ date, stopIds }: any) => [date, stopIds.filter((id: string) => id !== 'depot')]), works.map(date => [date, [date]]));
+		assert.deepEqual(body.unassigned.map(({ stopId, reason }: any) => [stopId, reason]), dates.filter(date => !works.includes(date)).map(date => [date, 'date']));
+	}
 });
