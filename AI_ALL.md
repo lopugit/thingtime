@@ -904,9 +904,8 @@ or authorization for new work.
   baseline error, emulator or generated plan to be live success.
 - Finish source/docs edits and stage new documents before Graphify refresh. Use
   `scripts/graphify`; verify the source fingerprint and each new document in both
-  the graph and manifest. Keep structural output usable if semantic extraction
-  fails, record that limitation, and never claim missing semantic coverage was
-  indexed. Use the immutable snapshot/cache policy below.
+  the graph and manifest. AI extraction is off (see "graphify" below), so a graph
+  without it is complete. Use the immutable snapshot/cache policy below.
 
 ## Agent browsers and editable tasks
 
@@ -1436,10 +1435,17 @@ Rules:
   `GRAPHIFY_SNAPSHOT_RETENTION=<positive integer>` only for an explicit bounded
   local need. Do not invoke mutating commands through the bare binary in this
   repository.
-- After modifying code, run `scripts/graphify update .` to keep the graph
-  current (AST-only, no API cost). When Markdown, docs, PDFs, images, or another
-  non-code corpus changes, use the semantic extraction path through the local
-  Codex LLM proxy and then let the wrapper cluster/export the result.
+- After changing code, Markdown, docs or PDFs, run `scripts/graphify update .` to
+  keep the graph current. It uses no AI and has no API cost.
+- **AI extraction is off.** The owner asked for this on 23 December 2026: "let's
+  just keep all AI analysis of docs disabled for now". Do not run
+  `scripts/graphify extract`, pass `--backend` or `--semantic-file`, use the Codex
+  LLM proxy, or start subagents to read docs for the graph. Only the owner can
+  turn it back on. Do not report missing AI coverage as a limitation.
+- On the owner's Mac, the `graphify-queue` add-on also copies code comments,
+  docstrings and the text under each doc heading into the graph, where
+  `graphify query` finds them. To make the graph richer, write clear headings,
+  comments above functions, links between docs, and code names in backticks.
 - Never commit mutable `graphify-out/graph.json`, `manifest.json`,
   `GRAPH_REPORT.md`, or `cost.json` root files. They are ignored symlink aliases
   selected by the wrapper. Commit the selected immutable snapshot directory,

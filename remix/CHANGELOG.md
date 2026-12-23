@@ -503,6 +503,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   buttons; older drafts sit behind "N older". The idle status sentences are
   gone: the foot of the editor only speaks when a draft is saving, saved or
   has a problem.
+- 2026-12-23: **Graphify works without AI.** AI doc extraction is off at the
+  owner's request; `scripts/graphify update .` covers code and docs.
+  `.graphifyignore` skips the React copies and generated bundles in
+  `docs/design`, which made up a third of the graph. (#1789)
 
 - 2026-12-23: **Definitions are edited on their own page, with a nested
   field editor.** The "Edit definition" dialog is gone. Builder Components,
