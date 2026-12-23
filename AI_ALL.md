@@ -1118,12 +1118,18 @@ points, not the individual files.
 ## Local development and worktrees
 
 - On local desktop sessions, use the PM2 ecosystem configs for local dev servers instead of starting duplicate ad-hoc app servers. The local alias `pm` may be available for PM2; otherwise use `pm2`. The root `ecosystem.config.js` defines `thingtime-stack`, while `remix/ecosystem.config.js` defines the Nitro + React Router dev app `tt-nitro-react-router-9999`, with Vite on port 9999 and Nitro on port 10000. Prefer `npm run web-pms` from the repo root, or the compatibility alias `npm run remix-pms`, to start or restart the local web app — it is now the blessed lifecycle command (it cleans up the previous timestamped app and starts a fresh one). Do **not** use a raw `pm2 restart ecosystem.config.js`: the app name carries a clock-time suffix that is re-stamped on each config load, so a raw restart would spawn a duplicate instead of restarting in place. Do not restart the PM2-managed web dev app after every source edit; it has rebuild/hot reloading. Restart only for env var changes, dependency/native-binding changes, server config changes, a crashed/stale process, or an explicit user request. Stop/restart the managed app before claiming a local dev-server state.
-- Run one full TypeScript type check at a time on the owner's Mac. Each uses
-  about 3.3 GB of memory and a CPU core, and parallel ones from several chats
-  made the Mac very slow (owner agreed, 23 December 2026). Run
-  `pgrep -f 'bin/tsc --noEmi[t]'` first. If it prints a process ID, do other
-  work and look again; after 15 minutes, run yours anyway. Never skip a check
-  because of this rule.
+- Type checks, installs and builds share four slots on the owner's Mac (owner,
+  24 December 2026: "build the queue"). The next free slot goes to the kind with
+  the fewest commands running, so a kind that is alone may use all four. This
+  replaces the rule of one type check at a time and its `pgrep` step.
+  - `npm`, `pnpm`, `npx`, `corepack`, `cargo`, `swift` and `xcodebuild` queue by
+    themselves in agent shells. Start tools through them: a full path such as
+    `node_modules/.bin/tsc` skips the queue.
+  - `[heavy-queue] waiting for a slot` means the command is queued, not hung. Do
+    not kill it or start it again. Run these commands in the background or with a
+    long timeout.
+  - See the queue with `cat ~/.local/state/heavy-queue/*.ticket`. The code and
+    settings are in the private repository `lopugit/graphify-queue`.
 - Worktree dev servers: `remix/scripts/worktree-ports.cjs` is the single source
   of truth for local dev ports, the PM2 dev app name, and the full PM2 app
   definition (`pm2AppConfig`, which `remix/ecosystem.config.js` and
