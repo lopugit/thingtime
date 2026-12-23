@@ -13,6 +13,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **An imported app uses its own Things.** When you import an app
+  from a file, the requests, conditions and calculations in its Actions now
+  point at the imported Things and the imported folder. Before, they kept the
+  original's ids, so lists stayed empty and saves were refused. APIs:
+  `api.things-import` 1.16.1. **Claude (AI)**
 - 2026-12-24: **A copied app uses its own Things.** When you copy an app, the
   requests, conditions and calculations in its Actions now point at the copied
   Things. Before, they kept the original's ids, so lists stayed empty and saves

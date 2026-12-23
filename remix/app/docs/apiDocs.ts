@@ -14415,10 +14415,13 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.15.0: Things, files and bytes per import are tier settings, unlimited on every tier.
     // 1.15.1: an imported Builder app folder opens at its imported entry page.
     // 1.16.0: optional appWritten: true on a Thing.
-    featureVersion: '1.16.0',
-    contractVersion: '1.16.0',
+    // 1.16.1: an imported Action's step values and argument defaults use the imported Things' ids.
+    featureVersion: '1.16.1',
+    contractVersion: '1.16.1',
     notes: [
       'Imported webpages preserve editable content and omit any optional automatic Action opt-in.',
+      'Version 1.16.1 points the steps of imported browser and server Actions at the imported Things, by the same rule as api.things-fork 1.9.2: only the exact id of a Thing in the same manifest changes, as a whole string, a path segment, a query value, an object key, or a generated id with no id character on either side. ' +
+      'An app folder in the manifest counts, also as ownedFolderId. Action keys, schema names, saved rows and every other id stay as written, and an id that stays gives no access. An id that is the name of a Thing kind, such as folder, and the ids of chat archive records also stay as written in steps.',
       'Version 1.16.0 accepts appWritten: true on a Thing in the plan, which api.things-export 1.19.0 writes for a Thing that an app’s Action wrote. The imported Thing keeps appData: true until its owner trusts it. ' +
       'In 1.15.1, a folder whose metadata.entryPointThingId (or entryPageId) names a Thing in the same import points at the fresh copy, so an imported Builder app opens at its own page. An entry outside the import keeps its ID and stays subject to the reader\'s normal access check.',
       'Historical participants may carry avatarPreset lopu, chatgpt or claude instead of avatarFileId, never on self. Messages may carry toolHistory with at most 20 display-only {name, ok, summary} receipts (80/240 character limits). Extra fields and deleted-message receipts are rejected. These fields survive private storage and re-export; they never authorize tools or resolve live accounts.',

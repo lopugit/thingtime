@@ -5886,6 +5886,14 @@ Needs at least one saved Component whose render tree has
   file as another account. Open the imported app from its card: it opens the
   imported page, not "The app entry point could not be read". The folder's
   `metadata.entryPointThingId` is the imported page's ID.
+- [ ] An imported app uses its own Things. `sharedReferencePositions.integration.test.ts`
+  exports a small app in a folder as one account, imports it as another, then
+  exports and imports that import: requests, expressions, argument defaults and
+  `ownedFolderId` hold the imported ids, rows are saved under the imported
+  schema, the original's Things keep their `updatedAt`, and a private id that is
+  not in the file is still refused. `importTransfer.test.ts` covers ids chosen
+  by the author of a file (words, kinds, `constructor`), an invalid program, a
+  theme and a chat archive.
 
 ## Post engagement row & comment threads (`remix/app/components/Feed/PostCard.tsx`)
 
