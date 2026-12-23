@@ -1,6 +1,7 @@
-import { json } from '~/api/http';
+import { json, readJsonBody } from '~/api/http';
 import { getCurrentUser } from '~/api/utils/auth/getCurrentUser';
 import { createDevicePairingSession } from '~/api/utils/devices/deviceAuth';
+import { deviceExistsForOwner } from '~/api/utils/devices/devices';
 import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
 
 export const action = async ({ request }: { request: Request }) => {
@@ -16,5 +17,10 @@ export const action = async ({ request }: { request: Request }) => {
 		for (const [key, value] of Object.entries(headers)) limitedHeaders.set(key, value);
 		return json({ ok: false, error: 'Pairing is temporarily unavailable or moving too quickly' }, { ...init, headers: limitedHeaders });
 	}
-	return json({ ok: true, ownerId: user.id, pairing: await createDevicePairingSession(user.id) }, { headers });
+	const targetDeviceId = (await readJsonBody(request, 4 * 1024))?.deviceId;
+	if (targetDeviceId === undefined) return json({ ok: true, ownerId: user.id, pairing: await createDevicePairingSession(user.id) }, { headers });
+	if (typeof targetDeviceId !== 'string' || !targetDeviceId || targetDeviceId.length > 160 || targetDeviceId !== targetDeviceId.trim())
+		return json({ ok: false, error: 'deviceId must name one of your devices' }, { status: 400, headers });
+	if (!(await deviceExistsForOwner(user.id, targetDeviceId))) return json({ ok: false, error: 'Device not found' }, { status: 404, headers });
+	return json({ ok: true, ownerId: user.id, deviceId: targetDeviceId, pairing: await createDevicePairingSession(user.id, targetDeviceId) }, { headers });
 };

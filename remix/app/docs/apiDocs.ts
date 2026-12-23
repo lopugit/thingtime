@@ -157,14 +157,14 @@ const deviceEndpointDocs: ApiEndpointDoc[] = [
  }),
 	endpoint({
 		id: 'devices',
-		contractVersion: '1.16.0',
-		featureVersion: '1.16.0',
+		contractVersion: '1.17.0',
+		featureVersion: '1.17.0',
 		group: 'devices',
 		title: 'Paired devices',
 		endpoint: '/api/v1/devices',
 		summary: 'Lists safe paired-device summaries or one detailed device mirror, including iOS and Android.',
 		detail:
-			'Version 1.16 adds an origin/account/content-plane scoped rootFolderId normal-folder reference; GET devices-folders checks whether it exists, POST materializes it on explicit navigation or a new connection save. It never grants native file access. Version 1.15 accepts an optional closed descriptorPatch containing required model and optional osVersion/appVersion. It updates only this credential-bound device metadata atomically with a newer complete state revision; omitted fields are preserved. Owner, name, platform and serial fields are forbidden. ' +
+			'Version 1.17 adds connected, which is false once every credential for the device is revoked or expired; online still means it reported within the last 45 seconds. Version 1.16 adds an origin/account/content-plane scoped rootFolderId normal-folder reference; GET devices-folders checks whether it exists, POST materializes it on explicit navigation or a new connection save. It never grants native file access. Version 1.15 accepts an optional closed descriptorPatch containing required model and optional osVersion/appVersion. It updates only this credential-bound device metadata atomically with a newer complete state revision; omitted fields are preserved. Owner, name, platform and serial fields are forbidden. ' +
 			'Version 1.14 includes optional state.resources with owner-only CPU utilization, physical memory, startup disk capacity, disk read/write rates and network throughput measurements. Missing metrics are omitted. Version 1.13 adds iOS and Android platform summaries; platform labels grant no capabilities. Version 1.12 adds optional iconDataUrl (64px PNG thumbnail) and iconSource (menu-bar or application fallback) on each menu item. Returns protected dedicated projections for the caller’s computers and Apple Watches. Watch summaries include bounded last-sync health, the number of Things created by that Watch, and up to ten recent created Things. Version 1.11 preserves up to 128 device capability identifiers in owner projections. Version 1.10 includes optional owner-only state.menuBar inventory: status, collection time, permission coverage, items, owning app/executable paths, PID, bundle ID, geometry, resident memory bytes and cumulative process CPU seconds. Memory and CPU belong to the whole process, not an individual icon. Generic /things never exposes protected device state or credentials. Responses are private/no-store.',
 		auth: { mode: 'session-or-bearer', description: 'Full Thingtime user session.' },
 		methods: ['GET'],
@@ -328,18 +328,21 @@ const deviceEndpointDocs: ApiEndpointDoc[] = [
 	}),
 	endpoint({
 		id: 'devices-pairing',
-		featureVersion: '1.1.0',
-		contractVersion: '1.1.0',
+		featureVersion: '1.2.0',
+		contractVersion: '1.2.0',
 		group: 'devices',
 		title: 'Create device pairing challenge',
 		endpoint: '/api/v1/devices/pairing',
-		summary: 'Creates one strong, short-lived, single-use pairing challenge.',
+		summary: 'Creates one strong, short-lived, single-use pairing challenge, for a new device or to reconnect an existing one.',
 		detail:
-			'Returns the only copy of a 256-bit pairing secret. Thingtime stores only its domain-separated SHA-256 hash in a TTL-reaped scoped session. Version 1.1.0 adds ownerId so clients discard a challenge if the signed-in account changed while creating it. Responses are private and no-store. Transfer secrets only to your intended computer; never persist them in browser storage, URLs or logs.',
+			'Version 1.2.0 accepts an optional deviceId naming a device you own. The computer or phone that completes that challenge takes over the existing device instead of adding another; the response echoes deviceId so a client can tell the server understood it. An unknown or foreign device returns 404. Returns the only copy of a 256-bit pairing secret. Thingtime stores only its domain-separated SHA-256 hash in a TTL-reaped scoped session. Version 1.1.0 adds ownerId so clients discard a challenge if the signed-in account changed while creating it. Responses are private and no-store. Transfer secrets only to your intended computer; never persist them in browser storage, URLs or logs.',
 		auth: { mode: 'session-or-bearer', description: 'Full Thingtime user session; fail-closed rate limited.' },
 		methods: ['POST'],
-		steps: ['Create a challenge.', 'Transfer the secret to the local node over the QR/deep-link pairing channel.'],
-		requestExamples: [{ name: 'Pair computer', description: 'Create one challenge.', method: 'POST' }],
+		steps: ['Create a challenge, with deviceId to repair or take over an existing device.', 'Transfer the secret to the local node over the QR/deep-link pairing channel.'],
+		requestExamples: [
+			{ name: 'Pair computer', description: 'Create one challenge.', method: 'POST' },
+			{ name: 'Reconnect a device', description: 'Create a challenge that relinks one existing device.', method: 'POST', body: { deviceId: 'device-id' } }
+		],
 		responseExamples: [
 			{
 				status: 200,
@@ -350,14 +353,14 @@ const deviceEndpointDocs: ApiEndpointDoc[] = [
 	}),
 	endpoint({
 		id: 'devices-pairing-claim',
-		contractVersion: '1.2.0',
-		featureVersion: '1.2.0',
+		contractVersion: '1.3.0',
+		featureVersion: '1.3.0',
 		group: 'devices',
 		title: 'Claim device pairing',
 		endpoint: '/api/v1/devices/pairing/claim',
 		summary: 'Atomically pairs one node with a locally generated opaque credential.',
 		detail:
-			'Accepts macos, windows, linux, watchos, ios and android descriptors. The node generates a ttnode_ credential with at least 256 random bits and retains it in Keychain or an equivalent OS vault. Thingtime stores only its hash. The existing prepare/complete Ed25519 proof binds both nonces, descriptor and capabilities. Device creation, quota admission, credential session creation and challenge consumption commit together. Exact retries recover; changed retries return 409. Version 1.2 also preserves up to 128 capability identifiers, each normalized to at most 100 characters.',
+			'Accepts macos, windows, linux, watchos, ios and android descriptors. The node generates a ttnode_ credential with at least 256 random bits and retains it in Keychain or an equivalent OS vault. Thingtime stores only its hash. The existing prepare/complete Ed25519 proof binds both nonces, descriptor and capabilities. Device creation, quota admission, credential session creation and challenge consumption commit together. Exact retries recover; changed retries return 409. Version 1.3 completes a challenge created for an existing device by relinking it: the device keeps its id, folders, history, Things and permission mode, takes the new name, platform, model and capabilities, and in the same transaction its earlier credentials, live state, connectors and unfinished commands end. The request body is unchanged. Version 1.2 also preserves up to 128 capability identifiers, each normalized to at most 100 characters.',
 		auth: { mode: 'none', description: 'One-time pairing secret in the JSON body; fail-closed IP rate limit.' },
 		methods: ['POST'],
 		steps: [

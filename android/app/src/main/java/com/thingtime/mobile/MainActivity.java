@@ -42,7 +42,7 @@ public final class MainActivity extends Activity {
           };
           window.thingtimeDeviceTransport.onmessage = event => { try { receive(event.data instanceof ArrayBuffer ? {type:"mobile-files-read-frame",payload:{frame:event.data}} : JSON.parse(event.data)); } catch {} };
           window.thingtimeNativeBridge = {
-            version:'1.4.0', platform:'android', isNativeWebView:true, browserReturnVersion:'1.0.0', devicePairingVersion:'1.0.0', fileUploadVersion:'1.3.0', fileAccessVersion:'__ACCESS_VERSION__', fileStagingVersion:'__STAGING_VERSION__', filePublicationVersion:'1.1.0', fileTrashVersion:'1.2.0', fileVersionsVersion:'1.0.0', fileExportVersion:'1.0.0',
+            version:'1.4.0', platform:'android', isNativeWebView:true, browserReturnVersion:'1.0.0', devicePairingVersion:'1.3.0', fileUploadVersion:'1.3.0', fileAccessVersion:'__ACCESS_VERSION__', fileStagingVersion:'__STAGING_VERSION__', filePublicationVersion:'1.1.0', fileTrashVersion:'1.2.0', fileVersionsVersion:'1.0.0', fileExportVersion:'1.0.0',
             postMessage:message => window.thingtimeDeviceTransport.postMessage(JSON.stringify(message)),
             __BINARY_METHOD__
             onMessage:listener => { listeners.add(listener); return () => listeners.delete(listener); },
@@ -125,6 +125,8 @@ public final class MainActivity extends Activity {
         String action=payload.getString("action");
         if("suspend".equals(action)) { if(id.equals(runningRequest)) cancel(); return; }
         if(!action.equals("status") && !action.equals("pair")) return;
+        String relinkDeviceId=payload.has("relinkDeviceId")?payload.getString("relinkDeviceId"):null;
+        if(relinkDeviceId!=null && (!action.equals("pair") || relinkDeviceId.isEmpty() || relinkDeviceId.length()>160)) return;
         JSONObject base=new JSONObject().put("requestId",id).put("ownerId",scope.owner).put("origin",scope.origin);
         if(runningRequest!=null) { if(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) reply.postMessage(new JSONObject().put("type","mobile-device-result").put("payload",base.put("error","Another device request is running. Try again shortly.")).toString()); return; }
         long operation=generation.incrementAndGet(); runningRequest=id;
@@ -132,7 +134,7 @@ public final class MainActivity extends Activity {
         worker.execute(()-> {
             try {
                 PairingEngine engine=new PairingEngine(new KeystoreDeviceStore(this),new DeviceHttpTransport(url->CookieManager.getInstance().getCookie(url),check),check);
-                JSONObject result=action.equals("pair")?engine.pair(scope,new JSONObject().put("name",Build.MODEL).put("model",Build.MANUFACTURER+" "+Build.MODEL).put("osVersion",Build.VERSION.RELEASE).put("appVersion",BuildConfig.VERSION_NAME)):engine.status(scope);
+                JSONObject result=action.equals("pair")?engine.pair(scope,new JSONObject().put("name",Build.MODEL).put("model",Build.MANUFACTURER+" "+Build.MODEL).put("osVersion",Build.VERSION.RELEASE).put("appVersion",BuildConfig.VERSION_NAME),relinkDeviceId):engine.status(scope);
                 check.run(); base.put("state",result.getString("state")); if(result.has("deviceId")) base.put("deviceId",result.get("deviceId"));
             } catch(java.util.concurrent.CancellationException cancelled) { return; }
             catch(Exception error) { try { base.put("error",error instanceof PairingEngine.Failure?error.getMessage():"Device connection could not be checked. Retry to resume saved work."); } catch(Exception ignored) { } }

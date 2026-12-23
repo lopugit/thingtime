@@ -49,6 +49,17 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   own colour, width, opacity and dashes) and `markerOrderPath` (a higher number
   draws on top). Maps without them look the same as before. See
   `docs/maps.md`. — Claude (AI)
+- 2026-12-23: **Every device has Connection settings, and a paired Mac no longer
+  looks disconnected.** The collapsed section on each device page shows pairing,
+  the last check-in, whether automatic status reports are on, and the type. It
+  has **Check now**, **Repair**, **Take over** and **Unpair**. Take over makes the
+  device you are on use that entry: it keeps the folders, history and Things, and
+  its name, type and status become those of this device. With **Commands and
+  status** off in Admin → Automation, the Mac now checks in when Thingtime starts,
+  wakes, reconnects or comes to the front, without polling. The phone apps need a
+  new build for Repair and Take over. APIs: `api.devices` 1.17.0,
+  `api.devices-pairing` 1.2.0 (`deviceId`), `api.devices-pairing-claim` 1.3.0.
+  **Claude (AI)**
 - 2026-12-23: **You can let other people run one of your Actions.** An Action
   you own has a new **Who can run this** section, on its page and in the share
   dialog. Tick people or groups, then tick exactly what their runs may read,
@@ -471,6 +482,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   Component can run. Discovery now also visits every item a sorted, filtered
   or keyed list can show. `api.things` 1.81.0 and
   `api.things-update` 1.41.0; template schema 1.13.0. (Claude (AI))
+- 2026-12-23: **The Thing data editor is lighter and its draft notices are
+  one line.** Field names, values and the value-type picker are small and
+  thin (10px names, 12px values at weight 300) with even spacing around them, and "Add field" no
+  longer shouts. The default fonts now load weight 300. An unsaved draft shows as
+  "Unsaved draft · 4m" with **Restore** and a ✕ instead of a full date and two
+  buttons; older drafts sit behind "N older". The idle status sentences are
+  gone: the foot of the editor only speaks when a draft is saving, saved or
+  has a problem.
 
 - 2026-12-23: **Definitions are edited on their own page, with a nested
   field editor.** The "Edit definition" dialog is gone. Builder Components,

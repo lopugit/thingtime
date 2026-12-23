@@ -225,7 +225,9 @@ rule shows them again. A read stops after 100,000 rows and returns `next`, so a 
 The custom ignore list offers multi-select presets for macOS, Windows and Linux system files (logs, caches, temporary
 files; `INDEXING_IGNORE_PRESETS` in `packages/protocol`). Ticking adds the preset's missing rules, unticking removes
 exactly its rules, and every rule stays editable. Settings version 6 adds the host platform's preset once to a list that
-still holds the built-in defaults; a list the user changed, emptied or later unticked is left alone. No preset rule
+still holds the built-in defaults; a list the user changed, emptied or later unticked is left alone. Version 7 adds Time
+Machine backups to the macOS preset, and to saved lists that have that preset ticked. A backup disk mounts and ejects
+around every backup, so indexing it recorded millions of files as added and then removed. No preset rule
 matches an application directory, because application sources use the same list. Pre-fingerprint caches
 use a bounded-result eligibility policy in `read_policy.rs`: exact active source membership, current custom/hidden/Git
 rules and filesystem existence. A known content-fingerprint mismatch is served through the same policy while its
