@@ -42,9 +42,9 @@ export const BUILDER_LISTS_NOTE =
  * things-update 1.34.0; random template expressions in webpages-resolve 1.24.0). */
 export const BUILDER_PARITY_NOTE =
   'Builder composition, effects and state (docs/builder-react-parity.md, /docs/builder/composition, /docs/builder/expressions, /docs/builder/effects, /docs/builder/element-controls, /docs/builder/persisted-state, /docs/builder/style-cascade, /docs/builder/react-equivalents, JSON Schema /docs/template-schema.json): ' +
-  'ttTemplates { name: node } with node, and ttUse "name" with props, slots and children, draw named child templates that see only props and page context (query, page, viewer, last, clock, itemStates); ttSlot "name" draws caller content in the caller scope, bind adds slot values (render slots); recursion stops at 32 levels. ' +
+  'ttTemplates/ttUse/ttSlot are deprecated (do not author new ones; write parts as ordinary elements so each is editable in the Builder). ttTemplates { name: node } with node, and ttUse "name" with props, slots and children, draw named child templates that see only props and page context (query, page, viewer, last, clock, itemStates); ttSlot "name" draws caller content in the caller scope, bind adds slot values (render slots); recursion stops at 32 levels. ' +
   'ttExpr [fn, ...args] computes a value from the closed expression catalogue (math, text, dates, lists with $item lambdas, conditionals) with onError; ttLet { bind, node } names derived values; ttIf.expr tests one. Results are memoised on the values they read, except random, randomInt, chance and randomPick, which give a fresh value each time their node is drawn (every list row gets its own; a redraw rolls again); server-pack functions are refused. ' +
-  'tt-effect { on: mount | change | interval | visible | hidden | key, run: $ui step(s), deps, debounceMs, intervalMs, times, once, rootMargin, threshold, keys ["Escape","mod+k"], target: page | self, preventDefault, inFields } runs $ui steps only, never an Action; automatic triggers skip copy, download, toast and navigation; a change effect that loops stops after 50 runs a second. ' +
+  'tt-effect { on: mount | change | interval | visible | hidden | focus | blur | scroll | key, run: $ui step(s), deps, debounceMs, intervalMs, times, once, rootMargin, threshold, keys ["Escape","mod+k"], target: page | self, preventDefault, inFields } runs $ui steps only, never an Action; automatic triggers (including focus, blur and scroll) skip copy, download, toast and navigation; a change effect that loops stops after 50 runs a second, a scroll effect after 50 of its own runs in 3 seconds. ' +
   '$ui adds blur { target? }, media { target, action: play | pause | toggle | restart | seek | mute | unmute | toggleMute, time }, dialog { target, action: open | close | toggle } (tt-dialog takes id and trigger: false) and download { filename, text, type: text/plain | text/csv | text/tab-separated-values | text/markdown | text/calendar | application/json }. ' +
   'Page-state changes take persist: "local" | "session" (persistScope: "suite" shares across an app suite; persist: false forgets) and survive reloads for signed-out visitors; the address always wins and sign-out clears signed-in copies. ' +
   'tt-style rules take minWidth, containerMinWidth/containerMaxWidth (with container: true on the tt-style), colorScheme dark | light and reducedMotion; keyframes { name: { from|to|N%: declarations } } are scoped to the instance and animation names are rewritten. ' +
@@ -6430,7 +6430,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
 		auth: {
 			mode: 'session-or-bearer',
 			description:
-				'Requires a full revocable user session (httpOnly cookie or its Bearer session JWT), or a paired Watch credential with watch.things.create for post-purpose uploads. PAT, app, and service-account tokens are rejected.'
+				'Requires a full revocable user session (httpOnly cookie or its Bearer session JWT), or a paired Watch credential with watch.things.create for post-purpose uploads. PAT, app, and service-account tokens are rejected. A PAT, or an agent that can only open links, uploads files with /api/v1/files/upload instead.'
 		},
 		methods: ['POST'],
 		steps: [
@@ -6844,6 +6844,39 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     requestExamples: [{ name: 'Prepare', description: 'Bounded original operations.', method: 'POST', body: { phase: 'prepare', descriptor: { version: 1, batchId: 'original UUID', scope: {}, configuration: {}, members: [] }, digest: 'sha256 canonical descriptor', checksums: [] } }],
     responseExamples: [{ status: 200, description: 'Ordered independent results; inspect every status before recording progress.', body: { ok: true, version: 1, batchId: 'original UUID', digest: 'sha256', results: [] } }]
   }),
+	endpoint({
+		id: 'files-upload', contractVersion: '1.0.0', featureVersion: '1.0.0', group: 'attachments',
+		title: 'Upload a file with one request or link',
+		endpoint: '/api/v1/files/upload',
+		summary: 'Save a file whose bytes travel inside the JSON body, so it also works through a -get link.',
+		detail:
+			'For agents that cannot send a PUT, headers or a binary body. POST { requestId, filename, text } for text, or { requestId, filename, data } with base64 or base64url bytes; the same fields work as GET /api/v1/files/upload-get?payload={"token":"…","requestId":"…","filename":"…","text":"…"}. The file is saved as a private file Thing at the top level of My Things, using the normal storage quota, checksums, type detection and moderation. ' +
+			'A larger file is sent as numbered parts: add part (from 1) and parts (the total) and keep requestId, filename, parts and sha256 the same on every part. Parts may arrive in any order and any size; the reply lists what is missing, and the part that completes the set saves the file. Parts wait up to 24 hours and count against the account storage that is left. ' +
+			'Every call is safe to repeat: the same requestId and content returns the same file, and different content under a used requestId is refused with 409. The file size is limited only by account storage. The length of one link is limited by the network: thingtime.com accepts links of about 32,000 characters and many agent tools accept fewer, so keep each part near 20,000 characters or less. A POST can carry about 4 MB per part. ' +
+			'Links are recorded in logs and browser history, so do not send secrets this way.',
+		auth: {
+			mode: 'session-or-bearer',
+			description: 'A full user session or a personal access token with things.create (Create), on an account approved for private uploads. Public-only and hidden-only tokens are refused because uploaded files start private. App grants, device and service credentials are refused.'
+		},
+		methods: ['POST'],
+		steps: [
+			'Choose a new requestId for each file. Reuse it for every part and every retry of that file.',
+			'Send text for plain text or data for base64. In a link, percent-encode the JSON (a + must be %2B) or base64url-encode the whole payload.',
+			'done:true returns the saved file, its SHA-256 and its page url. done:false returns received, parts, missing (the first 50 part numbers), missingCount and expiresAt: send the missing parts.',
+			'Optionally send sha256 (hex, whole file). A mismatch saves nothing and returns 422 with the hash that was received.',
+			'When a reply has retryable:true, or no reply arrives, open the same link again.'
+		],
+		requestExamples: [
+			{ name: 'Upload a text file', description: 'One request, one file.', method: 'POST', body: { requestId: 'notes-2026-12-22', filename: 'notes.md', text: '# Notes\nHello' } },
+			{ name: 'Upload part 1 of 2', description: 'Base64 bytes of a larger file. Send part 2 with the same requestId, filename and parts.', method: 'POST', body: { requestId: 'photo-1', filename: 'photo.png', part: 1, parts: 2, data: 'iVBORw0KGgo=' } }
+		],
+		responseExamples: [
+			{ status: 200, description: 'The file is saved.', body: { ok: true, done: true, file: { id: '3bda8208-625c-4f5d-941f-348020021848', name: 'notes.md', size: 13 }, sha256: '<hex SHA-256>', url: 'https://thingtime.com/thing/3bda8208-625c-4f5d-941f-348020021848' } },
+			{ status: 200, description: 'Waiting for more parts.', body: { ok: true, done: false, received: 1, parts: 2, missing: [2], missingCount: 1, expiresAt: '2026-12-23T00:00:00.000Z' } },
+			{ status: 403, description: 'The account is not approved for private uploads.', body: { ok: false, code: 'private_uploads_not_approved', error: 'Private file and media uploads are awaiting admin approval for this account' } },
+			{ status: 409, description: 'The requestId belongs to another file.', body: { ok: false, error: 'This requestId is already used for another file. Use a new requestId' } }
+		]
+	}),
 	endpoint({
     id: 'files', contractVersion: '1.13.2', featureVersion: '1.13.2', notes: ['Version 1.13.2 resets the audience to private on file publication, including relational grants.', 'Version 1.13.1 queues concurrent exact-path observations in FIFO order with two active snapshots; queueing shares the original 20-second deadline and honors cancellation without opening a workspace. Capacity alone no longer returns a transient failure.', 'Version 1.13.0 adds a terminal no-effect receipt for an original file publication identity. Version 1.12.0 removes the application JSON body-size ceiling for authenticated shared-content writes. Authorization and rate admission precede incremental fatal UTF-8/JSON decoding; storage accounting and protocol constraints remain authoritative.'],
     group: 'attachments', title: 'Inventory folders and recover file versions',
@@ -10179,8 +10212,10 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.76.0: Webpage element blocks keep value (text runs), part and wrap
     // (expanded ttUse/ttSlot/ttLet) and the tt-effect / tt-dialog tags.
     // 1.77.0: Webpage native blocks keep an optional children list of blocks (frames, as in the app layout).
-    featureVersion: '1.78.0',
-    contractVersion: '1.78.0',
+    // 1.79.0: a text-only ['comment'] Thing may be updated to ['post','comment'].
+    // 1.80.0: optional media output maxOutputSize and maxOutputUnit; blank keeps no target.
+    featureVersion: '1.80.0',
+    contractVersion: '1.80.0',
 
 
     group: 'things',
@@ -10190,6 +10225,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     endpoint: '/api/v1/things',
     summary: 'One endpoint for every thing: create, read, update/upsert, and delete posts, comments, reactions, and shares. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries. Optional gallery and per-attachment styling is saved in mediaLayout.',
     detail:
+      'Version 1.80.0 adds optional media output maxOutputSize and maxOutputUnit (bytes, decimal KB or MB), normalized to exact bytes. Blank keeps output size without a target; a chosen target must be met by the complete encoded bytes before preview/download. ' +
+      "Version 1.79.0 lets an update change a text-only comment (thingtime exactly ['comment']) to thingtime ['post', 'comment'], so its author can add rich text and attachments. The comment keeps its id, target, inherited audience, reactions and replies; every other content-kind change is still refused with 400. " +
       'Version 1.78.0 synchronizes eligible owner attachments across posts. Version 1.77.0 keeps an optional children list on Webpage native blocks, validated like any other block list: a frame native, such as the Thingtime app layout\'s page frame, wraps its child blocks. ' +
       "Version 1.75.0 accepts an optional post crystal.width. 'full' lets the post span the page's content area in feeds, profiles, subspaces and its own page, so an attached interactive Thing or wide media gets the whole window; absent, null or 'column' keeps the reading column and is not stored. Post projections return width as 'full' or null. Any other value is refused with 400. Comments ignore it. " +
       'Version 1.70.0 accepts settings-config Things: a named, private set of preferences for one surface (crystal name, surface, optional schemaVersion and JSON settings). Devices that follow the same configuration ID write with expectedUpdatedAt and converge on it; ordinary ownership, ACL and storage checks apply. ' +
@@ -12368,13 +12405,13 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       metadata: { id: null, targetId: 'source_thing', sourceHash: 'a'.repeat(64), canonicalVersion: 1, jsonBytes: 128, attachedBytes: 0, knownAttachedBytes: 0, attachmentCount: 0, unavailableAttachmentCount: 0 } } }]
   }),
   endpoint({
-    id: 'things-acl', featureVersion: '1.0.0', contractVersion: '1.0.0', group: 'things',
+    id: 'things-acl', featureVersion: '1.1.0', contractVersion: '1.1.0', group: 'things',
     title: 'Thing access entries', endpoint: '/api/v1/things/acl',
-    summary: 'Page or atomically add and remove audience or token access entries of an owned Thing.',
-    detail: 'GET id, cursor, optional limit and family (audience by default, or token) returns entries, nextCursor and revision for that family. Pages are fenced to one ACL revision; start again after a conflict. POST id, family, operation add or remove, entries, and optional expectedAclRevision changes only those entries in the selected family. Token entries use tt:token/<id> subjects; audience and token revisions are independent. No total entry ceiling applies. Subject grants live in protected relational Things and authorization queries only matching subjects. Owner-only management preserves personal-token audience and creation restrictions, selected data plane and storage admission; app tokens are refused. Legacy full ACL reads and replacement remain compatible. The revision changes after every ACL mutation. These operations never expose raw protected ACL documents.',
+    summary: 'Page or atomically add and remove audience, token or run access entries of an owned Thing.',
+    detail: 'Version 1.1.0 adds family run for an owned Action: who may run it with the owner’s authority. Run entries are tt:user/<username> or tt:group/<group id> for a group the same owner owns, with no capability suffix. Run access never grants reading, commenting or editing, and none of those grant it; it does nothing until the owner approves a scope through api.actions-run-scope. The run family needs the owner’s full session: personal access tokens and app tokens are refused. GET id, cursor, optional limit and family (audience by default, token, or run) returns entries, nextCursor and revision for that family. Pages are fenced to one ACL revision; start again after a conflict. POST id, family, operation add or remove, entries, and optional expectedAclRevision changes only those entries in the selected family. Token entries use tt:token/<id> subjects; audience, token and run revisions are independent. No total entry ceiling applies. Subject grants live in protected relational Things and authorization queries only matching subjects. Owner-only management preserves personal-token audience and creation restrictions, selected data plane and storage admission; app tokens are refused. Legacy full ACL reads and replacement remain compatible. The revision changes after every ACL mutation. These operations never expose raw protected ACL documents.',
     auth: { mode: 'session-or-bearer', description: 'Authenticated Thing owner with things.read for GET or things.update for POST; private/no-store.' },
     methods: ['GET', 'POST'],
-    steps: ['Negotiate api.things-acl 1.0.0 at the selected origin.', 'Page all entries needed for editing and retain the returned revision.', 'Add or remove exact entries, optionally fencing the mutation with expectedAclRevision.'],
+    steps: ['Negotiate api.things-acl 1.0.0 at the selected origin, or 1.1.0 for the run family.', 'Page all entries needed for editing and retain the returned revision.', 'Add or remove exact entries, optionally fencing the mutation with expectedAclRevision.'],
     requestExamples: [{ name: 'Read access entries', description: 'First page for an owned Thing.', method: 'GET', query: { id: '<thing-id>' } }, { name: 'Grant read access', description: 'Add one exact grant without rewriting other entries.', method: 'POST', body: { id: '<thing-id>', operation: 'add', entries: ['tt:user/alex'] } }],
     responseExamples: [{ status: 200, description: 'Access page.', body: { ok: true, entries: ['tt:user'], nextCursor: null, revision: '<revision>' } }, { status: 409, description: 'ACL changed; reload before replacement.' }]
   }),
@@ -12417,16 +12454,19 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.35.0: optional post crystal.width ('full' or null), as api.things 1.75.0.
     // 1.36.0: expanded template blocks (value, part, wrap, tt-effect, tt-dialog), as api.things 1.76.0.
     // 1.37.0: Webpage native blocks keep an optional children list, as api.things 1.77.0.
-    featureVersion: '1.38.0',
-    contractVersion: '1.38.0',
+    // 1.39.0: a text-only ['comment'] Thing may be updated to ['post','comment'], as api.things 1.79.0.
+    // 1.40.0: optional media output maxOutputSize and maxOutputUnit, as api.things 1.80.0.
+    featureVersion: '1.40.0',
+    contractVersion: '1.40.0',
 
     group: 'things',
     title: 'Update thing',
     endpoint: '/api/v1/things/update',
     summary: 'Version 1.38.0 recomputes eligible attached Thing audiences across posts. Updates one of the current user things — crystal payload, acl audience, or tags. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries. Optional gallery and per-attachment styling is saved in mediaLayout.',
-    notes: [BUILDER_FAST_PAGES_NOTE, BUILDER_PITFALLS_NOTE, 'Version 1.36.0 accepts the same expanded template blocks (value, part, wrap, tt-effect, tt-dialog) as api.things 1.76.0.', "Version 1.35.0 accepts a post crystal patch { width: 'full' } to let the post span the page, and { width: null } to return it to the reading column, as api.things 1.75.0.", 'Version 1.34.0 accepts the same child templates, expressions, tt-effect and tt-style additions as api.things 1.74.0.', BUILDER_PARITY_NOTE, 'Version 1.33.0 accepts the same component-block props and ttEach before/after nodes as api.things 1.73.0.', BUILDER_LISTS_NOTE, 'Version 1.30.1 accepts empty or cleared text/HTML blocks and preserves complete text without truncation. Optional null values retain their existing empty/default semantics; access checks and render sanitization remain enforced.', 'Version 1.30 accepts the same editable tt-pdf / tt-pdf-page element blocks under ordinary CAS, media dependency and ACL validation.', 'Version 1.29.0 validates and preserves saved Component/Webpage source retainOnInputChange for existing non-ID input names.', 'Version 1.28.0 validates and preserves v5 folder-backup uploadPolicy without implying CPU, scan or download support.', 'Version 1.21.0 validates and preserves optional v4 Photos upload pacing, hourly budget and notification cadence on private File Sync configurations.', 'Version 1.20.0 removes the application JSON body-size ceiling for authenticated shared-content writes after authorization and rate admission.', "Version1.19 accepts the same new authored intrinsic boundaries and expanded typed input descriptors through normal CAS/ACL validation. Rich-text latest-save capture and menu actions use existing authorized Action execution.", 'Saved tt-mapbox element children form an editable marker template, including ordinary saved Component references resolved through the canonical ACL-checked composition. Each marker receives point and item data scopes. data-tt-reveal on an authored element reveals its own container when the bound value changes.'],
+    notes: [BUILDER_FAST_PAGES_NOTE, BUILDER_PITFALLS_NOTE, "Version 1.39.0 accepts thingtime ['post', 'comment'] on a text-only ['comment'] Thing, as api.things 1.79.0.", 'Version 1.36.0 accepts the same expanded template blocks (value, part, wrap, tt-effect, tt-dialog) as api.things 1.76.0.', "Version 1.35.0 accepts a post crystal patch { width: 'full' } to let the post span the page, and { width: null } to return it to the reading column, as api.things 1.75.0.", 'Version 1.34.0 accepts the same child templates, expressions, tt-effect and tt-style additions as api.things 1.74.0.', BUILDER_PARITY_NOTE, 'Version 1.33.0 accepts the same component-block props and ttEach before/after nodes as api.things 1.73.0.', BUILDER_LISTS_NOTE, 'Version 1.30.1 accepts empty or cleared text/HTML blocks and preserves complete text without truncation. Optional null values retain their existing empty/default semantics; access checks and render sanitization remain enforced.', 'Version 1.30 accepts the same editable tt-pdf / tt-pdf-page element blocks under ordinary CAS, media dependency and ACL validation.', 'Version 1.29.0 validates and preserves saved Component/Webpage source retainOnInputChange for existing non-ID input names.', 'Version 1.28.0 validates and preserves v5 folder-backup uploadPolicy without implying CPU, scan or download support.', 'Version 1.21.0 validates and preserves optional v4 Photos upload pacing, hourly budget and notification cadence on private File Sync configurations.', 'Version 1.20.0 removes the application JSON body-size ceiling for authenticated shared-content writes after authorization and rate admission.', "Version1.19 accepts the same new authored intrinsic boundaries and expanded typed input descriptors through normal CAS/ACL validation. Rich-text latest-save capture and menu actions use existing authorized Action execution.", 'Saved tt-mapbox element children form an editable marker template, including ordinary saved Component references resolved through the canonical ACL-checked composition. Each marker receives point and item data scopes. data-tt-reveal on an authored element reveals its own container when the bound value changes.'],
 
     detail:
+      'Version 1.40.0 accepts optional validated media maxOutputSize/maxOutputUnit settings; no local file bytes are saved. ' +
       'Version 1.32 reads component, page, schema and Action sizes from the owner’s subscription tier. Every tier is unlimited; a finite value refuses with 413. See docs/tier-feature-limits.md. ' +
       'Version 1.27 preserves explicit scalar argBindings on editable blocks. Bindings read the parent data scope, merge after literal args, and grant no dependency access. ' +
       'Existing avatar projections may include optional avatarPresentation for a styled source. ' +
@@ -12824,13 +12864,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
-    id: 'user-request-token-status', contractVersion: '1.0.0', featureVersion: '1.0.0',
+    // 1.1.0: usage.uploadFile, a ready-to-open file upload link — additive.
+    id: 'user-request-token-status', contractVersion: '1.1.0', featureVersion: '1.1.0',
     group: 'tokens',
     title: 'Agent token request status',
     endpoint: '/api/v1/user-request-token-status',
     summary: 'Poll an agent token request with its secret; the approved token arrives here.',
     detail:
-      'GET ?secret=<poll secret> (through the -get layer: /api/v1/user-request-token-status-get?payload={"secret":"…"}) or POST { secret }. Answers { status: "pending", pollAfterMs } while the owner decides, { status: "denied" } after a denial, or { status: "approved", token, tokenType: "Bearer", tokenInfo, usage } once approved — usage holds ready-to-open -get links (who am I, list things, create a thing). The token can be collected again with the same secret until the answer expires (24 hours after the decision); each reply re-signs the same revocable token, so revoking it in Settings stops every copy at once. When the owner later revokes or the token expires, the reply says approved with token null and tokenStatus naming why. Responses are never cached.',
+      'GET ?secret=<poll secret> (through the -get layer: /api/v1/user-request-token-status-get?payload={"secret":"…"}) or POST { secret }. Answers { status: "pending", pollAfterMs } while the owner decides, { status: "denied" } after a denial, or { status: "approved", token, tokenType: "Bearer", tokenInfo, usage } once approved — usage holds ready-to-open -get links (who am I, list things, create a thing, and since 1.1.0 upload a file). The token can be collected again with the same secret until the answer expires (24 hours after the decision); each reply re-signs the same revocable token, so revoking it in Settings stops every copy at once. When the owner later revokes or the token expires, the reply says approved with token null and tokenStatus naming why. Responses are never cached.',
     auth: { mode: 'none', description: 'The poll secret from /api/v1/user-request-token is the authorization.' },
     methods: ['GET', 'POST'],
     steps: ['Poll every pollAfterMs.', 'Stop on approved (keep the token) or denied.', '404 means the request expired — ask again.'],
@@ -12846,7 +12887,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
         body: {
           ok: true, requestId: 'request-uuid', kind: 'token', status: 'approved', expiresAt: '2026-12-06T00:00:00.000Z', token: 'eyJhbGciOi…', tokenType: 'Bearer', tokenStatus: 'active',
           tokenInfo: { id: 'jti-uuid', name: 'Research agent', scopes: ['things'], onlyCreatedThings: true, sandboxReads: true, allowGet: true, status: 'active' },
-          usage: { whoAmI: 'https://thingtime.com/api/v1/tokens/self-get?payload=…' }
+          usage: { whoAmI: 'https://thingtime.com/api/v1/tokens/self-get?payload=…', uploadFile: 'https://thingtime.com/api/v1/files/upload-get?payload=…' }
         }
       },
       { status: 200, description: 'Denied.', body: { ok: true, requestId: 'request-uuid', kind: 'token', status: 'denied', expiresAt: '2026-12-06T00:00:00.000Z' } },
@@ -12990,6 +13031,98 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
           users: [{ id: '664f…', username: 'lopu', displayName: 'Lopu', bio: 'Making Thingtime 🦄', avatarUrl: null }]
         }
       }
+    ]
+  }),
+  endpoint({
+    id: 'user-badges', featureVersion: '1.1.0', contractVersion: '1.1.0',
+    group: 'social',
+    title: 'User badges',
+    endpoint: '/api/v1/users/badges',
+    summary: 'Read the badges shown beside people\u2019s names; admins assign them, recipients show or hide their own.',
+    detail:
+      'A badge is any Thing the caller can read that declares a render Component (crystal.renderComponent, saved ' +
+      'reference or embedded definition), or a Component Thing itself. Designs are saved Things, never part of the ' +
+      'platform source. GET takes any number of user ids and answers each valid one with its assignments in the order ' +
+      'they were given, plus one deduplicated badges map holding the display data (thing) and resolved Component ' +
+      '(render, args, savedArgs, name) needed to draw them. A Component Thing used directly has an empty thing, so it ' +
+      'draws with its own defaults. Every read checks the badge Thing and its Component for the current viewer: a ' +
+      'missing, private, unlisted or invalid one is omitted, because an assignment never grants access. Hidden badges ' +
+      'are omitted unless includeHidden=1 is sent by their recipient or an admin. GET ?candidates=1 is admin-only and ' +
+      'pages through the badges that admin can assign: their own Things that reference a render Component, and every ' +
+      'badge someone already has, leaving out any the admin cannot read or that cannot be drawn. POST { action: "assign" } and ' +
+      '{ action: "unassign" } are admin-only; POST { action: "visibility" } belongs to the recipient alone. Each ' +
+      'assignment is one protected user-badge Thing that the generic Things API refuses.',
+    auth: {
+      mode: 'optional',
+      description: 'GET works logged out, except candidates=1, which requires an admin session. POST requires a signed-in session: an admin to assign or unassign, the recipient to show or hide. Scoped tokens read the logged-out view and cannot list candidates or POST.'
+    },
+    methods: ['GET', 'POST'],
+    steps: [
+      'GET ?userIds=<id>,<id> for the badges of several people in one request; malformed ids are ignored.',
+      'Look up each users[userId][n].badgeId in badges and draw badges[badgeId].component with badges[badgeId].thing.',
+      'Add includeHidden=1 on your own id to manage badges you have hidden (hidden: true marks them).',
+      'GET ?candidates=1&q=<text>&cursor=<nextCursor> as an admin for the badges you can assign, ordered by id. q matches name, description or label in any letter case; nextCursor is null on the last page.',
+      'POST { action: "assign", userId | username, badgeId } as an admin. Repeats return the same assignment with created: false; warnings says when other people cannot see the badge.',
+      'POST { action: "unassign", userId | username, badgeId } or { action: "unassign", id } as an admin.',
+      'POST { action: "visibility", id, hidden: true | false } as the recipient.',
+      'Handle 400 invalid input or a Thing that cannot be drawn, 401 signed out, 403 not allowed, 404 unknown user, Thing or assignment, 429 rate-limited.'
+    ],
+    requestExamples: [
+      { name: 'Read badges', description: 'Badges for two people.', method: 'GET', query: { userIds: '664f1c2a9d3e5b0012345678,664f1c2a9d3e5b0087654321' } },
+      { name: 'Find badges to assign', description: 'Badges matching a word (admin).', method: 'GET', query: { candidates: '1', q: 'example' } },
+      { name: 'Assign a badge', description: 'Give one saved Thing to one person (admin).', method: 'POST', body: { action: 'assign', username: 'ada-lovelace', badgeId: 'c0ffee12-dddd-4ddd-8ddd-000000000004' } },
+      { name: 'Hide my badge', description: 'Stop showing one of your own badges.', method: 'POST', body: { action: 'visibility', id: 'c0ffee12-eeee-4eee-8eee-000000000005', hidden: true } }
+    ],
+    responseExamples: [
+      {
+        status: 200,
+        description: 'Badges for the requested people; an empty list means none.',
+        body: {
+          ok: true,
+          users: {
+            '664f1c2a9d3e5b0012345678': [{ id: 'c0ffee12-eeee-4eee-8eee-000000000005', badgeId: 'c0ffee12-dddd-4ddd-8ddd-000000000004' }],
+            '664f1c2a9d3e5b0087654321': []
+          },
+          badges: {
+            'c0ffee12-dddd-4ddd-8ddd-000000000004': {
+              id: 'c0ffee12-dddd-4ddd-8ddd-000000000004',
+              name: 'Example',
+              description: 'An example badge',
+              thing: { name: 'Example', description: 'An example badge', label: 'Ex' },
+              component: { name: 'Example drawing', args: [{ name: 'label', type: 'text' }], render: { tag: 'span', children: ['{label}'] } }
+            }
+          }
+        }
+      },
+      {
+        status: 200,
+        description: 'Badges to assign (admin).',
+        body: {
+          ok: true,
+          badges: [
+            {
+              id: 'c0ffee12-dddd-4ddd-8ddd-000000000004',
+              name: 'Example',
+              description: 'An example badge',
+              thing: { name: 'Example', description: 'An example badge', label: 'Ex' },
+              component: { name: 'Example drawing', args: [{ name: 'label', type: 'text' }], render: { tag: 'span', children: ['{label}'] } }
+            }
+          ],
+          nextCursor: null
+        }
+      },
+      {
+        status: 200,
+        description: 'Assigned (admin).',
+        body: {
+          ok: true,
+          assignment: { id: 'c0ffee12-eeee-4eee-8eee-000000000005', userId: '664f1c2a9d3e5b0012345678', badgeId: 'c0ffee12-dddd-4ddd-8ddd-000000000004', hidden: false },
+          created: true,
+          warnings: []
+        }
+      },
+      { status: 200, description: 'Unassigned (admin).', body: { ok: true, removed: true } },
+      { status: 403, description: 'Someone else\u2019s badge.', body: { ok: false, error: 'Only the person who has this badge can show or hide it' } }
     ]
   }),
   endpoint({
@@ -14237,8 +14370,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     id: 'actions-run',
     // 1.34.0 adds owned XPath evaluator, compiled expression and result objects.
     // 1.34.1 retains trusted mutation provenance; 1.35.0 adds native traversal and reusable synchronous data callbacks.
-    featureVersion: '1.48.0',
-    contractVersion: '1.48.0',
+    // 1.49.0: delegated runs with the Action owner's authority inside an approved scope.
+    featureVersion: '1.49.0',
+    contractVersion: '1.49.0',
 
     notes: [BUILDER_FAST_PAGES_NOTE, BUILDER_PITFALLS_NOTE, 'Version1.42 combines full shared-content Data values with the authored-descriptor contract introduced independently in1.41. Clients requiring complete shared values reject1.41-only origins.', "Version1.41 accepts typed Action descriptors above the former fixed count while retaining names, type validation, scoped capabilities and serialized input/execution budgets. Saved rich-text forms await their latest Editor.js snapshot before confirmation/dispatch."],
     group: 'actions',
@@ -14246,6 +14380,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     endpoint: '/api/v1/actions/run',
     summary: 'Execute one action thing inside its declared capability + budget envelope. OAuth callers must explicitly approve actions.run, including declared action side effects and costs.',
     detail:
+      'Version 1.49 adds delegated: true. A signed-in account the owner chose (api.things-acl family run) runs that exact Action with the owner’s authority, limited to the scope the owner approved (api.actions-run-scope): owned Data Things only, server steps return, compute, fail, things.get, things.search (own), things.create and things.update. The grant, the approved program and the scope are checked again before every step. With sharedRoot the Action is resolved through that page, and a visitor without a grant keeps the ordinary read-only shared run; without sharedRoot, action must be the exact id and a missing grant answers 404. An edited or unapproved Action answers 409. New Things are private to the owner. $viewer names the visitor, History names the visitor as the actor, and the run record belongs to the owner with mode delegated and runBy. The response has only runId, status, mode and result; an error is the program’s own fail text or a general message. Signed-out callers get 401; app tokens, personal access tokens, temporary accounts, Characters and custom databases are refused. Omitting delegated changes nothing. ' +
       'Version 1.47 makes every run limit (time, operations, depth, child runs, input, result, search, list and calculation sizes) a subscription-tier setting, and every tier is unlimited. limits saved on an Action still hold it back. An each step without max runs every item. The complete result is returned; run history keeps a shortened copy of a very large one. See docs/tier-feature-limits.md. ' +
       'Version 1.46 supports optional ownedFolderId on things.get, requiring the resolved Data Thing to be owned by the invoker and in that exact folder. A successful guarded read adds ownedFolderVerified:true. Shared-root execution refuses the predicate. ' +
       'Version 1.45 adds ordered things.ensure batches and civilDateRange. Owner activation permits batch keys only from its trusted civil-date range. An owner-private cutoff source requires its resolved activationScheduleRevision and is rechecked before writes. An outdated schedule is refused before execution with 409 and reason activation-schedule-changed. ' +
@@ -14333,7 +14468,40 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
+    id: 'actions-run-scope',
+    featureVersion: '1.0.0',
+    contractVersion: '1.0.0',
+    group: 'actions',
+    title: 'Approve what shared runs may touch',
+    endpoint: '/api/v1/actions/run-scope',
+    summary: 'Read or save what other people’s runs of your Action may read, create and update.',
+    detail:
+      'A run grant (api.things-acl family run) says who may run an owned Action with its owner’s authority. This scope says what those runs may touch, and it is bound to the exact program the owner reviewed: any edit to the runtime, inputs, steps, capabilities or limits pauses shared runs until the owner saves the scope again. Without a saved scope nobody else can run the Action. ' +
+      'GET returns program (the hash to send back), reason (why this program cannot be shared, or null), scope, current, and options: the schemas, fields and folders each operation could use, nothing preselected. undeclared lists operations whose schema the program does not name; approve those by folderId or ids. ' +
+      'POST replaces the whole scope. read and update are lists of { schemaId?, folderId?, ids?, fields } with at least one condition; create is a list of { schemaId, folderId or null, fields }. Conditions in one rule all apply, rules in a list are alternatives, fields is a list of names or "*", a folder covers its direct children, and an empty list allows nothing. A step that uses a field outside the scope is refused by name, never trimmed. Browser Actions and the steps http.request, lookup, things.ensure, things.delete, actions.invoke, each and public or system searches cannot be shared this way.',
+    auth: { mode: 'session', description: 'The Action owner’s full session on Thingtime storage. App tokens, personal access tokens, temporary accounts and Characters are refused.' },
+    methods: ['GET', 'POST'],
+    steps: [
+      'Negotiate api.actions-run-scope 1.0.0 at the selected origin.',
+      'GET with action=<action id> and show the owner every option unticked, or the saved scope.',
+      'POST the approved scope with the program and scope revision from GET. A 409 means either changed: read again.',
+      'Then grant people or groups through /api/v1/things/acl with family run.'
+    ],
+    requestExamples: [
+      { name: 'Review an Action', description: 'What there is to approve.', method: 'GET', query: { action: '<action-id>' } },
+      { name: 'Approve one kind of task', description: 'New tasks go in one folder; runs may set the title only.', method: 'POST',
+        body: { action: '<action-id>', program: '<program from GET>', expectedRevision: null, scope: { read: [], create: [{ schemaId: '<schema-id>', folderId: '<folder-id>', fields: ['title'] }], update: [] } } }
+    ],
+    responseExamples: [
+      { status: 200, description: 'The saved scope.', body: { ok: true, actionId: '<action-id>', scope: { revision: '<revision>', program: '<program>', read: [], create: [{ schemaId: '<schema-id>', folderId: '<folder-id>', fields: ['title'] }], update: [] } } },
+      { status: 409, description: 'The Action or its scope changed.', body: { ok: false, error: 'This Action changed. Reload it and review it again.' } }
+    ]
+  }),
+  endpoint({
     id: 'actions-runs',
+    // 1.1.0: mode and runBy on runs another person started with your authority.
+    featureVersion: '1.1.0',
+    contractVersion: '1.1.0',
     group: 'actions',
     title: 'List action runs',
     endpoint: '/api/v1/actions/runs',
@@ -14343,6 +14511,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'history has this dedicated read model: the signed-in caller’s own runs, optionally filtered to one action ' +
       'via action=<shareId>, newest first, limit ≤ 50. Each run carries status, startedAt, durationMs, budget ' +
       'usage, a size-capped echo of the inputs and result, and the per-step trace the /actions inspector renders. ' +
+      'Version 1.1.0 adds mode "delegated" and runBy { id, username } to runs another person started with your authority. ' +
       'The trail is retained, not permanent: the executor keeps the newest 50 records per action per owner and ' +
       'prunes older ones after each run, and deleting the action deletes its run records with it — so treat run ' +
       'details as a rolling window rather than a permanent log. New server executions also journal redacted durable outcomes in canonical Timeline; those records survive deletion and are read through /api/v1/timeline.',
@@ -14486,14 +14655,18 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.30.0: id=<pageKey> also opens a page shared with the viewer, with the
     // same audience check as its id, when only one owner's visible pages carry
     // that key; a page found by key gets no exact-link grant.
-    contractVersion: '1.30.0',
-    featureVersion: '1.30.0',
+    // 1.31.0: optional media output maxOutputSize and maxOutputUnit, as api.things 1.80.0.
+    // 1.32.0: tt-effect on focus, blur and scroll. Automatic, so they skip
+    // gesture-only $ui steps. scroll threshold is a fraction of the range.
+    contractVersion: '1.32.0',
+    featureVersion: '1.32.0',
     group: 'webpages',
     title: 'Resolve a webpage',
     endpoint: '/api/v1/webpages/resolve',
     summary: 'Resolve one block-based webpage plus every component thing its blocks reference — the read model behind /p/ pages, the builder, and site pages.',
-    notes: [BUILDER_FAST_PAGES_NOTE, BUILDER_PITFALLS_NOTE, 'Version 1.30.0 resolves id=<pageKey> to a page shared with the viewer after the viewer\'s own and system pages, with the same audience check as opening it by id; when visible pages from two owners carry the key, neither resolves (use the id). A page found by key gets no exact-link grant.', 'Version 1.29.0 draws the blocks Builder makes when it expands a Component that uses the React-parity operators exactly as the Component draws: a value text run draws bare (a span only while editing); ttEach before/after/empty part blocks draw around a window with items, with list in scope; tt-dialog trigger/close part blocks draw in the dialog\'s trigger and close button; a ttUse wrap draws its children with only props and page context, a ttSlot wrap draws its children in the caller\'s scope (plus slot from bind), a ttLet wrap adds its names or draws onError; a tt-effect block draws nothing of its own; a tt-style block is its own style box. Clients that save such blocks should require it on the selected origin.', 'Version 1.28.0 allows autoFocus on any focusable element and autoPlay on video and audio, as in React (HTML imports map autofocus and autoplay). They act only on a live page: not in previews, cards or display-only embeds. While you edit in the Builder, autoFocus, autoPlay, disabled, inert and draggable stay saved and shown in block settings with an "Off while you edit here" note, but are not applied, so they cannot take focus, start playback, or stop the Builder selecting, dragging or text-editing a block. They apply in View and on the live page. The Builder already shows hidden blocks and opens details and dialogs while you edit, and runs no tt-effect or data-tt-reveal scrolling.', 'Version 1.27.0 adds a defaultChecked prop on checkbox and radio inputs, as in React: it ticks the input when there is no checked. In Component templates an exact binding such as checked: "{query.awd}" to a missing value now leaves a boolean attribute (checked, disabled, hidden, required, selected, open, …) out, as Webpage blocks already did, instead of reading as present; so an unset key no longer ticks a checkbox or disables a button, and defaultChecked applies. A real false or true wins, and an unticked $ui checkbox stores false. Literal markup keeps its HTML meaning: an imported <input checked> stays ticked. Template props take React prop names 1:1; 1.27.0 also allows autoCorrect and capture on inputs (autoCorrect on textareas) and label on options. pattern, srcSet, form, list and popoverTarget stay refused (autoFocus followed in 1.28.0).', 'Version 1.26.0 adds a defaultValue prop on input, select and textarea template fields, as in React: a field with no value starts with it, and a single select that also has a value shows the defaultValue option whenever no option matches the value (a missing or "" page-state key, an older preset), instead of its first option; an option matching the value always wins. On text fields an empty value is real text, so defaultValue only stands in for a missing value. It also makes keyed ttEach rows in Chakra-style templates their own form scope, as 1.25.0 did for HTML rows. Saved Things do not change.', 'Version 1.25.0 fixes two runtime pitfalls. A single select whose bound value is missing, empty or matches no option now shows its first enabled option on every draw (after Reset or a preset load too) instead of a blank. A ttAction button inside a keyed ttEach row treats the row as its own form: the row\'s named fields beat the button\'s ttActionInputs, which beat same-named fields elsewhere in its fieldset or Component, and fields outside the row only fill keys the button leaves unset. Before, a same-named field such as a Save box outside the row overrode the row\'s own id. Buttons outside rows keep the old rule (named fields in the group win). Authoring is unchanged; a fieldset per form and per row works on every runtime.', 'Version 1.24.0 lets template expressions (ttExpr, ttLet, ttIf.expr) call random, randomInt, chance and randomPick. An expression that calls one is worked out afresh each time its node is drawn rather than memoised, so every list row gets its own value and a redraw rolls again; keyed rows keep their value until the row itself redraws. Pages that use them still draw on older runtimes, showing onError where a random call appears. Saving is unchanged.', 'Version 1.23.0 is the Builder runtime for child templates (ttTemplates/ttUse/ttSlot), ttExpr/ttLet, tt-effect, $ui blur/media/dialog/download, persisted page and suite state, and tt-style breakpoints, container queries, colour scheme, reduced motion and keyframes. Clients that save templates using them should require it on the selected origin; older runtimes do not draw the new wrappers, ignore tt-effect and the new $ui operations, and keep page state in memory only.', BUILDER_PARITY_NOTE, 'Version 1.22.0 is the Builder runtime for keyed and windowed lists, itemState, $ui scroll/focus/batch, query merge, in-page #id links and component-block data-tt-reveal. Clients that save templates using them should require it on the selected origin; older runtimes ignore the new keys and draw every item.', BUILDER_LISTS_NOTE, 'Version 1.20.1 accepts empty or cleared text/HTML blocks and preserves complete text without truncation. Optional null values retain their existing empty/default semantics; access checks and render sanitization remain enforced.', 'Version 1.20 preserves saved source retainOnInputChange through authorized Webpage/Component resolution.', "Version1.12 resolves individually editable tt-rich-text and context-enabled tt-menu children through the canonical Component/dependency renderer. Inert previews never activate editors or Actions.", 'Saved tt-mapbox element children form an editable marker template, including ordinary saved Component references resolved through the canonical ACL-checked composition. Each marker receives point and item data scopes. data-tt-reveal on an authored element reveals its own container when the bound value changes.'],
+    notes: [BUILDER_FAST_PAGES_NOTE, BUILDER_PITFALLS_NOTE, 'Version 1.32.0 runs tt-effect on focus, blur and scroll as well as the earlier triggers. They are automatic: they run $ui steps only and skip copy, download, toast and navigation. Focus and blur watch the effect’s children (moving between them is neither a focus nor a blur). Scroll watches the window, or the scrolling elements inside the effect when target is "self"; threshold above 0 fires when the position crosses that fraction of the scroll range, also in one jump, and 0 runs as it scrolls, at most once a frame. once stops after the first run. An effect whose own steps keep moving the focus or the scroll stops after 50 runs in a second for focus and blur, or in 3 seconds for scroll; the visitor’s own scrolling does not count. Clients that save these triggers should require 1.32.0 on the selected origin; older runtimes treat an unknown on as mount.', 'Version 1.30.0 resolves id=<pageKey> to a page shared with the viewer after the viewer\'s own and system pages, with the same audience check as opening it by id; when visible pages from two owners carry the key, neither resolves (use the id). A page found by key gets no exact-link grant.', 'Version 1.29.0 draws the blocks Builder makes when it expands a Component that uses the React-parity operators exactly as the Component draws: a value text run draws bare (a span only while editing); ttEach before/after/empty part blocks draw around a window with items, with list in scope; tt-dialog trigger/close part blocks draw in the dialog\'s trigger and close button; a ttUse wrap draws its children with only props and page context, a ttSlot wrap draws its children in the caller\'s scope (plus slot from bind), a ttLet wrap adds its names or draws onError; a tt-effect block draws nothing of its own; a tt-style block is its own style box. Clients that save such blocks should require it on the selected origin.', 'Version 1.28.0 allows autoFocus on any focusable element and autoPlay on video and audio, as in React (HTML imports map autofocus and autoplay). They act only on a live page: not in previews, cards or display-only embeds. While you edit in the Builder, autoFocus, autoPlay, disabled, inert and draggable stay saved and shown in block settings with an "Off while you edit here" note, but are not applied, so they cannot take focus, start playback, or stop the Builder selecting, dragging or text-editing a block. They apply in View and on the live page. The Builder already shows hidden blocks and opens details and dialogs while you edit, and runs no tt-effect or data-tt-reveal scrolling.', 'Version 1.27.0 adds a defaultChecked prop on checkbox and radio inputs, as in React: it ticks the input when there is no checked. In Component templates an exact binding such as checked: "{query.awd}" to a missing value now leaves a boolean attribute (checked, disabled, hidden, required, selected, open, …) out, as Webpage blocks already did, instead of reading as present; so an unset key no longer ticks a checkbox or disables a button, and defaultChecked applies. A real false or true wins, and an unticked $ui checkbox stores false. Literal markup keeps its HTML meaning: an imported <input checked> stays ticked. Template props take React prop names 1:1; 1.27.0 also allows autoCorrect and capture on inputs (autoCorrect on textareas) and label on options. pattern, srcSet, form, list and popoverTarget stay refused (autoFocus followed in 1.28.0).', 'Version 1.26.0 adds a defaultValue prop on input, select and textarea template fields, as in React: a field with no value starts with it, and a single select that also has a value shows the defaultValue option whenever no option matches the value (a missing or "" page-state key, an older preset), instead of its first option; an option matching the value always wins. On text fields an empty value is real text, so defaultValue only stands in for a missing value. It also makes keyed ttEach rows in Chakra-style templates their own form scope, as 1.25.0 did for HTML rows. Saved Things do not change.', 'Version 1.25.0 fixes two runtime pitfalls. A single select whose bound value is missing, empty or matches no option now shows its first enabled option on every draw (after Reset or a preset load too) instead of a blank. A ttAction button inside a keyed ttEach row treats the row as its own form: the row\'s named fields beat the button\'s ttActionInputs, which beat same-named fields elsewhere in its fieldset or Component, and fields outside the row only fill keys the button leaves unset. Before, a same-named field such as a Save box outside the row overrode the row\'s own id. Buttons outside rows keep the old rule (named fields in the group win). Authoring is unchanged; a fieldset per form and per row works on every runtime.', 'Version 1.24.0 lets template expressions (ttExpr, ttLet, ttIf.expr) call random, randomInt, chance and randomPick. An expression that calls one is worked out afresh each time its node is drawn rather than memoised, so every list row gets its own value and a redraw rolls again; keyed rows keep their value until the row itself redraws. Pages that use them still draw on older runtimes, showing onError where a random call appears. Saving is unchanged.', 'Version 1.23.0 is the Builder runtime for child templates (ttTemplates/ttUse/ttSlot), ttExpr/ttLet, tt-effect, $ui blur/media/dialog/download, persisted page and suite state, and tt-style breakpoints, container queries, colour scheme, reduced motion and keyframes. Clients that save templates using them should require it on the selected origin; older runtimes do not draw the new wrappers, ignore tt-effect and the new $ui operations, and keep page state in memory only.', BUILDER_PARITY_NOTE, 'Version 1.22.0 is the Builder runtime for keyed and windowed lists, itemState, $ui scroll/focus/batch, query merge, in-page #id links and component-block data-tt-reveal. Clients that save templates using them should require it on the selected origin; older runtimes ignore the new keys and draw every item.', BUILDER_LISTS_NOTE, 'Version 1.20.1 accepts empty or cleared text/HTML blocks and preserves complete text without truncation. Optional null values retain their existing empty/default semantics; access checks and render sanitization remain enforced.', 'Version 1.20 preserves saved source retainOnInputChange through authorized Webpage/Component resolution.', "Version1.12 resolves individually editable tt-rich-text and context-enabled tt-menu children through the canonical Component/dependency renderer. Inert previews never activate editors or Actions.", 'Saved tt-mapbox element children form an editable marker template, including ordinary saved Component references resolved through the canonical ACL-checked composition. Each marker receives point and item data scopes. data-tt-reveal on an authored element reveals its own container when the bound value changes.'],
     detail:
+      'Version 1.31.0 resolves optional media maximum output size and decimal unit settings for individually editable controls. ' +
       'Version 1.21 returns featureLimits, the page owner’s drawing limits: the text "unlimited", or a record of numbers and nulls where null is unlimited. Page, component and draft-preview sizes and per-minute page loads are subscription-tier settings and every tier is unlimited, so the former 192-KiB request and 4-MiB response caps no longer apply. See docs/tier-feature-limits.md. ' +
       'Version 1.20 preserves source retainOnInputChange for explicitly listed non-ID filter inputs without changing source authority. ' +
       'Version 1.19 preserves explicit scalar argBindings on editable blocks. Bindings read the parent data scope, merge after literal args, and grant no dependency access. ' +
@@ -14578,15 +14751,15 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     ]
   }),
   endpoint({
-    id: 'maps', contractVersion: '1.2.0', featureVersion: '1.2.0', group: 'maps',
+    id: 'maps', contractVersion: '1.4.0', featureVersion: '1.4.0', group: 'maps',
     title: 'Mapbox maps and route optimization', endpoint: '/api/v1/maps',
     summary: 'Owner-scoped Mapbox address search, selected permanent geocoding, route optimization and public browser map configuration.',
-    detail: 'Version 1.2 adds optional authored markerScale, actual-zoom scaling, explicit markerGroupPath visual grouping and original itinerary ordinals; these do not change provider requests or storage rules. Version 1.1 adds optional autocomplete:boolean on suggest (true by default, always false for permanent requests), optional allowlisted featureType/accuracy/matchCode metadata on suggestions, and alternative queries:[{id,query,expectedId?}] batch inputs in place of query. Batch replies return results:[{id,suggestions}] with the same cachePolicy; IDs remain in input order, duplicate addresses share provider work, and all inputs are validated before Vault access. Provider calls use processing chunks without a product item cap. Errors or cancellation return no partial batch. Permanent batches require each expectedId to match its fresh selected result. The same full-owner/Vault/origin boundaries and storage terms apply. POST operation suggest, optimize or browser-config with an owned Vault entry reference. Fixed Mapbox destinations only; no caller URLs, credentials or headers. Suggest returns transient address candidates; permanent:true requires expectedId from the selected candidate and a matching fresh permanent result. Account entitlement and Mapbox storage conditions still apply. Optimize accepts 2–12 stops (the Optimization v1 provider constraint), unique stop IDs and longitude/latitude pairs, driving, driving-traffic, walking or cycling, and roundtrip. A non-roundtrip keeps the first and last input stops fixed. Returns optimized stop IDs, GeoJSON, distance and duration for the current view only. Mapbox standard terms prohibit caching Navigation API results. browser-config returns only an owned public pk token for the Mapbox SDK, never a secret sk token. Responses are private/no-store; clients must not persist tokens or temporary provider results. Each operation is explicit and may incur provider usage charges. Negotiate api.maps 1.2.0 on the selected origin.',
+    detail: 'Version 1.4 adds two optional suggest inputs, applied to query and to every entry of queries: country, one two-letter ISO 3166-1 code or a list of them (any case), returns only results from those countries; proximity {lat,lng} ranks results near that point first. Invalid values return 400 naming the field; without them the search is unchanged. Send the same values with permanent:true so the selected result still matches. An optimize request that would hold the server too long returns 503. Results of the thingtime-route-order solver are stable for ties: stops at one address keep their input order when that costs nothing, and an order that is already as good comes back unchanged. Version 1.3 lets optimize order any number of stops (at least 2) under constraints. Optional per stop: priority (whole number from 1, lower is earlier), serviceMinutes, bufferMinutes and an arrival window {start,end} as HH:MM; arriving early waits, arriving after end is late. Optional per request: rules [{before,after}] by stop ID, departAt (default 08:00), priorityMode prefer (default, a soft pull) or strict (each priority level finishes before the next), costSource road (default) or straight, fixedStart (default true) and fixedEnd (default true unless roundtrip). Rules and strict priorities always hold; unknown IDs, loops and rules that contradict a fixed end or strict priority return 400 naming the stops. More than 12 stops or any of these fields selects the thingtime-route-order solver, which adds schedule, legs, totals, violations, costSource and solver to the reply; otherwise the request still goes to Mapbox Optimization v1 (solver mapbox-optimization-v1). The solver is a heuristic: a good order, not a proven optimum. Clock times past midnight keep counting, so 25:10 is 01:10 the next day. Provider usage for a road request with L different coordinates: L×L billed Matrix elements, in one request up to 25 coordinates (10 for driving-traffic) and otherwise ceil(L/12) squared (ceil(L/5) squared), plus one Directions request per 24 legs. Mapbox default Matrix quotas are 60 requests a minute (30 for driving-traffic), so about 84 different coordinates (25 for driving-traffic) fit at once and larger road requests return 429 without a higher Mapbox quota. straight makes no provider call and needs no vaultId. Version 1.2 adds optional authored markerScale, actual-zoom scaling, explicit markerGroupPath visual grouping and original itinerary ordinals; these do not change provider requests or storage rules. Version 1.1 adds optional autocomplete:boolean on suggest (true by default, always false for permanent requests), optional allowlisted featureType/accuracy/matchCode metadata on suggestions, and alternative queries:[{id,query,expectedId?}] batch inputs in place of query. Batch replies return results:[{id,suggestions}] with the same cachePolicy; IDs remain in input order, duplicate addresses share provider work, and all inputs are validated before Vault access. Provider calls use processing chunks without a product item cap. Errors or cancellation return no partial batch. Permanent batches require each expectedId to match its fresh selected result. The same full-owner/Vault/origin boundaries and storage terms apply. POST operation suggest, optimize or browser-config with an owned Vault entry reference. Fixed Mapbox destinations only; no caller URLs, credentials or headers. Suggest returns transient address candidates; permanent:true requires expectedId from the selected candidate and a matching fresh permanent result. Account entitlement and Mapbox storage conditions still apply. Optimize accepts 2 or more stops, unique stop IDs and longitude/latitude pairs, driving, driving-traffic, walking or cycling, and roundtrip. By default a non-roundtrip keeps the first and last input stops fixed. Returns optimized stop IDs, GeoJSON, distance and duration for the current view only; the order of your own stop IDs is your plan and may be saved. Mapbox standard terms prohibit caching Navigation API results. browser-config returns only an owned public pk token for the Mapbox SDK, never a secret sk token. Responses are private/no-store; clients must not persist tokens or temporary provider results. Each operation is explicit and may incur provider usage charges. Negotiate api.maps 1.4.0 on the selected origin.',
     auth: { mode: 'session', description: 'Full signed-in owner account; Vault references grant no access to another owner.' },
     methods: ['POST'],
-    steps: ['Save a Mapbox token in your private Vault.', 'Negotiate api.maps 1.2.0.', 'Call an explicit operation with that Vault entry ID.', 'Render temporary results without persistence.'],
-    requestExamples: [{ name: 'Find addresses in one operation', description: 'Batch IDs correlate each result; exact-address queries may disable autocomplete.', method: 'POST', body: { operation: 'suggest', vaultId: '<owned-vault-entry-id>', autocomplete: false, queries: [{ id: 'one', query: 'Federation Square Melbourne' }, { id: 'two', query: 'Flinders Street Station Melbourne' }] } }, { name: 'Find an address', description: 'A Vault entry reference, not a token.', method: 'POST', body: { operation: 'suggest', vaultId: '<owned-vault-entry-id>', query: 'Federation Square Melbourne' } }],
-    responseExamples: [{ status: 200, description: 'Transient address candidates', body: { ok: true, suggestions: [], cachePolicy: 'transient' } }, { status: 401, description: 'Sign in required', body: { ok: false, error: 'Sign in with a full account to use Maps.' } }, { status: 409, description: 'Selected address changed or provider unavailable', body: { ok: false, error: 'Map request could not be completed.' } }]
+    steps: ['Save a Mapbox token in your private Vault.', 'Negotiate api.maps 1.4.0.', 'Call an explicit operation with that Vault entry ID.', 'Render temporary results without persistence.'],
+    requestExamples: [{ name: 'Order stops with constraints', description: 'Service time, an arrival window, a priority and a must-come-first rule.', method: 'POST', body: { operation: 'optimize', vaultId: '<owned-vault-entry-id>', profile: 'driving', roundtrip: true, departAt: '08:30', stops: [{ id: 'depot', coordinates: [144.96, -37.81] }, { id: 'keys', coordinates: [144.97, -37.82], serviceMinutes: 5 }, { id: 'job', coordinates: [144.98, -37.8], serviceMinutes: 40, bufferMinutes: 10, priority: 1, window: { start: '09:00', end: '11:00' } }], rules: [{ before: 'keys', after: 'job' }] } }, { name: 'Find addresses in one operation', description: 'Batch IDs correlate each result; exact-address queries may disable autocomplete.', method: 'POST', body: { operation: 'suggest', vaultId: '<owned-vault-entry-id>', autocomplete: false, queries: [{ id: 'one', query: 'Federation Square Melbourne' }, { id: 'two', query: 'Flinders Street Station Melbourne' }] } }, { name: 'Find an address near a place', description: 'Results from Australia only, nearest to Melbourne first.', method: 'POST', body: { operation: 'suggest', vaultId: '<owned-vault-entry-id>', query: '12 High Street', country: 'au', proximity: { lat: -37.81, lng: 144.96 } } }, { name: 'Find an address', description: 'A Vault entry reference, not a token.', method: 'POST', body: { operation: 'suggest', vaultId: '<owned-vault-entry-id>', query: 'Federation Square Melbourne' } }],
+    responseExamples: [{ status: 200, description: 'Ordered route with constraints (shortened)', body: { ok: true, orderedStopIds: ['depot', 'keys', 'job'], geometry: { type: 'LineString', coordinates: [[144.96, -37.81], [144.97, -37.82]] }, distanceMeters: 7400, durationSeconds: 1080, schedule: [{ id: 'keys', arrive: '08:36', start: '08:36', depart: '08:41', waitMinutes: 0, lateMinutes: 0, travelMinutesFromPrevious: 6, distanceMetersFromPrevious: 2300 }], legs: [{ from: 'depot', to: 'keys', travelMinutes: 6, distanceMeters: 2300 }], totals: { travelMinutes: 18, serviceMinutes: 45, bufferMinutes: 10, waitMinutes: 12, lateMinutes: 0, finish: '09:55', distanceMeters: 7400 }, violations: [], costSource: 'road', solver: 'thingtime-route-order', cachePolicy: 'transient' } }, { status: 400, description: 'Rules that cannot all hold', body: { ok: false, error: 'These rules form a loop: a → b → a.' } }, { status: 200, description: 'Transient address candidates', body: { ok: true, suggestions: [], cachePolicy: 'transient' } }, { status: 401, description: 'Sign in required', body: { ok: false, error: 'Sign in with a full account to use Maps.' } }, { status: 409, description: 'Selected address changed or provider unavailable', body: { ok: false, error: 'Map request could not be completed.' } }]
   }),
   endpoint({
     id: 'library-request', contractVersion: '1.2.0', featureVersion: '1.2.0', group: 'library',
@@ -14750,7 +14923,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     requestExamples: [
       { name: 'Install Pokeworld', description: 'Every page, control, and program of the game into your things.', method: 'POST', body: { key: 'pokeworld' } },
       { name: 'Install missing site form dependencies', description: 'Preserves customized Actions and controls.', method: 'POST', body: { key: 'site-forms', onlyMissing: true } },
-      { name: 'Reset one app page to its built-in version', description: 'Rewrites the profile page and its Component; every other part stays as you saved it.', method: 'POST', body: { key: 'thingtime', pages: ['profile'] } },
+      { name: 'Reset one app page to its built-in version', description: 'Rewrites the profile page and the Components it draws; every other part stays as you saved it.', method: 'POST', body: { key: 'thingtime', pages: ['profile'] } },
       { name: 'Install the guestbook demo suite', description: 'A single-page behaviour suite.', method: 'POST', body: { key: 'guestbook' } }
     ],
     responseExamples: [

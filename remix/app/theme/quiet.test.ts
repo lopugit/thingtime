@@ -6,9 +6,14 @@ import { BUILTIN_THEMES, themeToCssVars } from './tokens';
 import {
 	QUIET,
 	QUIET_BUDGET,
+	QUIET_FIELD_HEIGHT,
 	QUIET_MARKER_RULE,
 	QUIET_REGION_INSET,
+	QUIET_SELECT_PICKER_RULES,
+	QUIET_SELECT_RULES,
+	QUIET_SELECT_TOUCH_RULES,
 	QUIET_STATES,
+	QUIET_TICK_RULES,
 	QUIET_CONTROL_HEIGHT,
 	quietStateRules,
 	quietStatusText,
@@ -201,4 +206,24 @@ test('status text (half status colour, half ink) reads at 4.5:1 on a card and on
 			assert.ok(contrast(ink, tint) >= 4.5, `${theme.name} ink on ${name} tint`);
 		}
 	}
+});
+
+test('the document-wide select and tick-box rules have zero specificity and skip list boxes', () => {
+	const selects = [...QUIET_SELECT_RULES, ...QUIET_SELECT_PICKER_RULES, ...QUIET_SELECT_TOUCH_RULES];
+	for (const { selector } of [...selects, ...QUIET_TICK_RULES]) assert.ok(selector.startsWith(':where('), selector);
+	for (const { selector } of selects) {
+		assert.ok(selector.includes(':not([multiple])'), selector);
+		assert.ok(selector.includes(':not([size])'), selector);
+	}
+	assert.equal(QUIET_TICK_RULES[0].declarations.width, '16px');
+	assert.equal(QUIET_TICK_RULES[0].declarations.height, '16px');
+});
+
+test('a dropdown is a borderless field whose open list is customisable', () => {
+	const [trigger] = QUIET_SELECT_RULES;
+	assert.equal(trigger.declarations.border, '0');
+	assert.equal(trigger.declarations['min-height'], QUIET_FIELD_HEIGHT);
+	const select = trigger.selector;
+	const base = QUIET_SELECT_PICKER_RULES.find((rule) => rule.declarations.appearance === 'base-select');
+	assert.deepEqual(base?.selector.split(', '), [select, `${select}::picker(select)`]);
 });

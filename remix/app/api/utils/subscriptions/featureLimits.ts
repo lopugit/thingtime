@@ -251,6 +251,7 @@ export const TIER_RATE_LIMITS: Record<string, FeatureLimitField> = {
 	'timeline.write': 'historyWritesPerMinute',
 	'attachments.start': 'uploadStartsPerMinute',
 	'attachments.parts': 'uploadPartsPerMinute',
+	'files.upload': 'uploadPartsPerMinute',
 	'attachments.complete': 'uploadCompletionsPerMinute',
 	'attachments.link': 'linkedMediaPerMinute',
 	'attachments.annotate': 'mediaEditsPerMinute',

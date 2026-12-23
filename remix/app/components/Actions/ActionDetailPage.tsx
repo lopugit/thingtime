@@ -26,6 +26,7 @@ import { readLocalCache } from '~/hooks/localCache';
 import { CARD_STYLES } from '~/theme/card';
 import { ActionChip } from './ActionChip';
 import { opChipTone } from './ActionsPage';
+import { RunAccess } from './RunAccess';
 import {
 	ACTION_LIMIT_LABELS,
 	actionCannotAccess,
@@ -71,6 +72,7 @@ type RunRecord = {
 	durationMs: number | null;
 	opsUsed: number | null;
 	error: string | null;
+	runBy?: { username: string | null };
 	trace: { step: string; op: string; ms: number; target?: string }[];
 };
 
@@ -581,6 +583,11 @@ export const ActionDetailPage = () => {
 								</Text>
 							</Box>
 						) : null}
+						{ownsAction ? (
+							<Box {...CARD_STYLES} px={{ base: 4, md: 5 }} py={2}>
+								<RunAccess actionId={action.id} first />
+							</Box>
+						) : null}
 						{user ? <RunPanel action={action} key={`${action.id}:${user.id}`} onRan={loadRuns} /> : null}
 
 						<Box {...CARD_STYLES} p={{ base: 4, md: 5 }}>
@@ -598,7 +605,7 @@ export const ActionDetailPage = () => {
 												{record.startedAt ? new Date(record.startedAt).toLocaleString() : '—'}
 											</Text>
 											<Text color={MUTED} fontSize="xs">
-												{record.durationMs}ms · {record.opsUsed} ops
+												{record.durationMs}ms · {record.opsUsed} ops{record.runBy ? ` · run by @${record.runBy.username || 'unknown'}` : ''}
 											</Text>
 											{record.error ? (
 												<Text color="var(--tt-danger, #e5484d)" fontSize="xs" overflowWrap="anywhere">

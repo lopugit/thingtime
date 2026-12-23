@@ -26,7 +26,7 @@ try {
 		tsconfig: join(root, 'tsconfig.json'), define: { 'process.env.NODE_ENV': '"production"' }, loader: { '.wasm': 'file' }, logLevel: 'error',
 		plugins: [{ name: 'synthetic-account', setup(build) {
 			const mock = (filter, contents) => build.onLoad({ filter }, () => ({ contents, loader: 'tsx', resolveDir: root }));
-			mock(/hooks\/useApi\.tsx?$/, `export const useApi=()=>window.largePageFixture.api;`);
+			mock(/hooks\/useApi\.tsx?$/, `export const useApi=()=>window.largePageFixture.api; export const listUserBadges=async()=>({});`);
 			mock(/hooks\/useCurrentUser\.tsx?$/, `const user={id:'synthetic-viewer'}; export const useCurrentUser=()=>user;`);
 			mock(/hooks\/useDataPlane\.tsx?$/, `export const useDataPlane=()=>'synthetic';`);
 			mock(/Characters\/CharacterScope\.tsx?$/, `export const useCharacterScope=()=>null; export const CHARACTER_HEADER='X-Thingtime-Character'; export const CharacterScope=({children})=>children;`);

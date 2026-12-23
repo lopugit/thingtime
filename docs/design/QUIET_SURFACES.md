@@ -4,7 +4,7 @@ Rules and recipes for sheets, settings and lists. Read this before authoring or
 restyling one, including Builder block files (`*Blocks.ts`).
 
 - Live pages: `/docs/design-system?component=quiet-surfaces`, `disclosure-rows`,
-  `button-weights`, `list-rows`, `field-rows`
+  `button-weights`, `list-rows`, `field-rows`, `fields-and-dropdowns`
 - Recipes: [`remix/app/theme/quiet.ts`](../../remix/app/theme/quiet.ts)
 - Status: **Proposed**. The recipes, docs and checks exist; no product surface
   has been moved onto them yet. The adoption list is at the end.
@@ -264,6 +264,31 @@ like on things filters and settings button nav for all page controls").
 - Control radius is 8px (`--tt-radius-sm`) and the row wash 6px
   (`--tt-radius-xs`) at the default radius scale.
 
+## One control of each kind
+
+Added 22 December 2026. Use the plain control and pass no `size`, `variant`,
+background, border or radius. Set only layout: width, flex and margin. The live
+example is `/docs/design-system?component=fields-and-dropdowns`.
+
+- **Dropdown.** A native `<select>` or a Chakra `Select`. Never build a styled
+  dropdown by hand. The theme draws the closed field, and the open list where
+  the browser supports customisable selects (Chrome and Edge). Safari and
+  Firefox show the system list. A `multiple` or `size` select is a list box and
+  keeps the browser's look.
+- **Field.** 36px tall with 14px text. Chakra `sm` and `md` are the same size.
+- **Button.** 32px tall. `size="xs"` is only an alias of `sm`, kept for old
+  callers.
+- **Tick box and radio.** A Chakra `Checkbox` or `Radio`, or the raw input. All
+  are 16px.
+- **Switch.** One size, the Chakra `Switch`.
+- **Search field.** A plain Chakra `Input`. For an icon, use `InputGroup` with
+  `InputLeftElement`. When the field shares its wash with a submit button, as on
+  `/search`, the wash belongs to the wrapper and the input inside is `unstyled`.
+
+The rules are `QUIET_SELECT_RULES`, `QUIET_SELECT_PICKER_RULES`,
+`QUIET_SELECT_TOUCH_RULES` and `QUIET_TICK_RULES` in `quiet.ts`. They have zero
+specificity, so a saved Builder block with its own style keeps it.
+
 ## Adoption
 
 Applied across the web app on 13 December 2026:
@@ -278,7 +303,6 @@ Still open:
 
 - Native shells (iOS, macOS, Android, Commander) draw their own chrome and are
   not covered by these recipes.
-- Dense toolbars keep Chakra's `xs` button height.
 - Marketing and landing pages keep the selectable `MK` trend themes, whose
   hard borders and shadows are brand styling. Real controls on those pages
   still follow the button weights.

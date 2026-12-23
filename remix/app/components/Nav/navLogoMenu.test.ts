@@ -4,7 +4,7 @@ import test from 'node:test';
 import { settingsDocumentBlocks } from '../Settings/settingsDocument.ts';
 import { NAV_LOGO_SQUARES, NAV_LOGO_THEME_FILL, navLogoBlocks, navLogoSquareFill, setNavLogoSquareFill } from './navLogoBlocks.ts';
 import { buildNavPageMenu, navPagePlace, navThingEditSection } from './navPageMenu.ts';
-import { NAV_VARIANTS, NAV_VARIANT_LABELS, type NavPreference } from './navVariant.ts';
+import { NAV_VARIANT_LABELS, NAV_VARIANT_OPTIONS, type NavPreference } from './navVariant.ts';
 import { builderThingMenuSections } from '../Thingtime/ContextMenu/builderThingMenu.ts';
 import { buildThingEntityMenu } from '../Thingtime/ContextMenu/thingEntityMenu.ts';
 import { UNKNOWN_ICON, iconEmoji } from '../Icon/Icon.tsx';
@@ -12,7 +12,6 @@ import { drawerBuiltinNodes } from './Drawer/drawerMenu.tsx';
 
 const ids = (model: ReturnType<typeof buildNavPageMenu>) => model.sections.flatMap((section) => section.actions.map((action) => action.id));
 const action = (model: ReturnType<typeof buildNavPageMenu>, id: string) => model.sections.flatMap((section) => section.actions).find((candidate) => candidate.id === id);
-const NATIVE: NavPreference = { mode: 'native', variant: 'classic', builderVariant: 'orbit' };
 const BUILDER: NavPreference = { mode: 'builder', variant: 'halo', builderVariant: 'halo' };
 
 test('the logo document is four separately editable squares that survive the settings sanitizer', () => {
@@ -167,36 +166,34 @@ test('every action id is unique within its menu, on every kind of page', () => {
 	}
 });
 
-test('the Thingtime section switches between native and Builder Thingtime for everyone, naming the navbar it draws', () => {
+test('no page offers a native interface switch or the Classic navbar', () => {
 	for (const signedIn of [false, true]) {
 		for (const pathname of ['/', '/feed', '/p/abc', '/login', '/settings/appearance']) {
-			const native = buildNavPageMenu({ pathname, signedIn, navigation: NATIVE });
-			const toggle = action(native, 'toggle-interface-mode');
-			assert.deepEqual([toggle?.command, toggle?.label, toggle?.hint, toggle?.icon], ['toggle-interface-mode', 'Switch to Builder Thingtime', 'Uses Orbit navigation', '🧱'], pathname);
-			// It sits last in Thingtime, right above the Navigation list.
-			assert.equal(native.sections.find((section) => section.id === 'thingtime')?.actions.slice(-1)[0]?.id, 'toggle-interface-mode', pathname);
-			const builder = action(buildNavPageMenu({ pathname, signedIn, navigation: BUILDER }), 'toggle-interface-mode');
-			assert.deepEqual([builder?.label, builder?.hint, builder?.icon], ['Switch to native Thingtime', 'Uses Classic navigation. Keeps Halo', '⚛️'], pathname);
+			const model = buildNavPageMenu({ pathname, signedIn, navigation: BUILDER });
+			assert.equal(action(model, 'toggle-interface-mode'), undefined, pathname);
+			assert.equal(action(model, 'nav-variant-classic'), undefined, pathname);
+			const actions = model.sections.flatMap((section) => section.actions);
+			assert.ok(!actions.some((entry) => entry.command === 'toggle-interface-mode' || entry.payload === 'classic' || /native Thingtime|Classic/.test(`${entry.label} ${entry.hint || ''}`)), pathname);
 		}
 	}
-	assert.equal(action(buildNavPageMenu({ pathname: '/', signedIn: false, navigation: { mode: 'native', variant: 'classic', builderVariant: 'command' } }), 'toggle-interface-mode')?.hint, 'Uses Command navigation');
 });
 
-test('the Navigation section lists every navbar in order with the drawn one checked', () => {
-	for (const navigation of [NATIVE, BUILDER, { mode: 'builder', variant: 'command', builderVariant: 'command' } satisfies NavPreference]) {
-		const model = buildNavPageMenu({ pathname: '/feed', signedIn: false, navigation });
+test('the Navigation section lists Halo, Command and Orbit in order with the drawn one checked', () => {
+	assert.deepEqual([...NAV_VARIANT_OPTIONS], ['halo', 'command', 'orbit']);
+	for (const variant of NAV_VARIANT_OPTIONS) {
+		const model = buildNavPageMenu({ pathname: '/feed', signedIn: false, navigation: { mode: 'builder', variant, builderVariant: variant } });
 		assert.deepEqual(model.sections.slice(-2).map((section) => section.id), ['thingtime', 'navigation']);
 		const section = model.sections.find((candidate) => candidate.id === 'navigation');
 		assert.equal(section?.label, 'Navigation');
-		assert.deepEqual(section?.actions.map((entry) => [entry.id, entry.command, entry.label, entry.payload]), NAV_VARIANTS.map((variant) => [`nav-variant-${variant}`, 'set-nav-variant', NAV_VARIANT_LABELS[variant], variant]));
-		assert.deepEqual(section?.actions.map((entry) => entry.hint), NAV_VARIANTS.map((variant) => (variant === 'classic' ? 'Native Thingtime' : 'Builder Thingtime')));
+		assert.deepEqual(section?.actions.map((entry) => [entry.id, entry.command, entry.label, entry.payload]), NAV_VARIANT_OPTIONS.map((option) => [`nav-variant-${option}`, 'set-nav-variant', NAV_VARIANT_LABELS[option], option]));
+		assert.ok(section?.actions.every((entry) => entry.icon === '🧱' && entry.hint === undefined));
 		// Every item is a radio item; exactly the drawn navbar is checked.
 		assert.ok(section?.actions.every((entry) => typeof entry.selected === 'boolean'));
-		assert.deepEqual(section?.actions.filter((entry) => entry.selected).map((entry) => entry.payload), [navigation.variant]);
+		assert.deepEqual(section?.actions.filter((entry) => entry.selected).map((entry) => entry.payload), [variant]);
 	}
 });
 
-test('the desktop app, which always draws Classic, gets no interface switch or navbar list', () => {
+test('the desktop app, which always draws its titlebar navbar, gets no navbar list', () => {
 	for (const navigation of [null, undefined]) {
 		const model = buildNavPageMenu({ pathname: '/feed', signedIn: true, navigation });
 		assert.ok(!ids(model).includes('toggle-interface-mode'));

@@ -19,7 +19,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { transferIntent } from '~/utils/thingTransfer/intent';
 import { thingBrowseHref, readThingsLocation, writeThingsLocation, type ThingsLocationState } from './thingsLocation';
 
-import { Box, Button, Flex, Input, Menu, MenuButton, MenuItem, MenuList, MenuDivider, MenuOptionGroup, MenuItemOption, Portal, Spinner, Text } from '@chakra-ui/react';
+import { Box, Button, Flex, Input, InputGroup, InputLeftElement, InputRightElement, Menu, MenuButton, MenuItem, MenuList, MenuDivider, MenuOptionGroup, MenuItemOption, Portal, Spinner, Text } from '@chakra-ui/react';
 import { ArrowUpDown, Columns3, Eye, FolderDown, FolderOpen, LayoutGrid, Layers, Package, Plus, Rows3, Settings, Search as SearchIcon, Tag, X } from 'lucide-react';
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router';
 
@@ -29,7 +29,6 @@ import { archiveDownloadLabel } from '~/components/Attachments/attachmentUiCore'
 import { useAttachmentArchive } from '~/components/Attachments/useAttachmentArchive';
 import { sendRecordingThingToLopu } from '~/components/Lopu/recordingThingHandoff';
 import { useIsMobileViewport } from '~/components/Nav/Drawer/useDrawer';
-import { Rainbow } from '~/components/Rainbow/Rainbow';
 import { BuilderAppDialog } from '~/components/Builder/BuilderAppDialog';
 import { BuilderAssignDialog } from '~/components/Builder/BuilderAssignDialog';
 import { DeviceDetailsDrawer } from '~/components/Devices/DeviceDetailsDrawer';
@@ -2258,39 +2257,24 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
     && visiblePinIds(pins, mainPinPath, pinnedCandidatesFor(folderId), folderId === null ? allVisibleDevices : []).length > 0;
   const listAddCard = addCardInPins ? null : addCard;
   const searchBox = (
-        <Box borderRadius="var(--tt-radius-sm, 8px)" height="40px" overflow="hidden" padding="2px" position="relative" width="100%">
-          <Rainbow instant opacity={0.6} position="absolute" repeats={2} thickness={10} />
-          <Flex
-            alignItems="center"
-            background="var(--tt-card, #ffffff)"
-            borderRadius="var(--tt-radius-xs, 6px)"
-            gap={2}
-            height="100%"
-            paddingX={3}
-            position="relative"
-            width="100%"
-            zIndex={1}
-          >
-            <SearchIcon color="var(--tt-faint, #b6b6c0)" size={16} />
-            <Input
-              _placeholder={{ color: 'var(--tt-text, #5a5a66)' }}
-              border="none"
-              fontSize="14px"
-              height="100%"
-              onChange={(event) => setQ(event.target.value)}
-              padding={0}
-							id="thingtime-things-search"
-                            placeholder={builderMode ? 'Search this Builder view…' : archiveOnly ? 'Search archived Things…' : 'Search all your things and computers…'}
-              value={q}
-              variant="unstyled"
-            />
-            {q && (
-              <Box as="button" color="var(--tt-faint, #b6b6c0)" onClick={() => setQ('')} type="button">
-                <X size={14} />
-              </Box>
-            )}
-          </Flex>
-        </Box>
+    <InputGroup>
+      <InputLeftElement pointerEvents="none">
+        <SearchIcon color="var(--tt-text, #5a5a66)" size={16} />
+      </InputLeftElement>
+      <Input
+        id="thingtime-things-search"
+        onChange={(event) => setQ(event.target.value)}
+        placeholder={builderMode ? 'Search this Builder view…' : archiveOnly ? 'Search archived Things…' : 'Search all your things and computers…'}
+        value={q}
+      />
+      {q && (
+        <InputRightElement>
+          <Box as="button" aria-label="Clear search" color="var(--tt-text, #5a5a66)" onClick={() => setQ('')} type="button">
+            <X size={14} />
+          </Box>
+        </InputRightElement>
+      )}
+    </InputGroup>
   );
   const sortMenu = (
             <Menu placement="bottom-start">

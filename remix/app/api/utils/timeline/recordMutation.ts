@@ -55,7 +55,7 @@ export const newThingMutationCapture = (actorId: string, source?: TimelineEvent[
 	// Explicit internal captures (restore/merge, for example) retain their own
 	// identity contract. Ordinary writes inherit only trusted executor context.
 	const context = source === undefined ? timelineMutationContext(actorId) : null;
-	return { id: randomUUID(), operationId: context?.operationId ?? randomUUID(), actorId,
+	return { id: randomUUID(), operationId: context?.operationId ?? randomUUID(), actorId: context?.attributedTo ?? actorId,
 		source: source ?? context?.source ?? 'api', now: new Date() };
 };
 

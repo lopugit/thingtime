@@ -2,6 +2,7 @@ import type { TransferThing } from '../../../utils/thingTransfer/format';
 import { compositionReferences } from '../actions/sharedCompositionCore';
 import { compositionAttachmentIds } from '../actions/compositionMediaCore';
 import { bindCopiedTemplateMedia, rewriteCopiedAttachmentReferences } from '../actions/forkMediaCore';
+import { PublicError } from '../errors/safeError';
 
 /** Portable transfers contain canonical IDs, not live audience/lookup state.
  * Reconstruct only persisted component instances from the supplied content.
@@ -21,7 +22,7 @@ export const rewriteTransferMedia = (things: TransferThing[], copies: ReadonlyMa
       const key = JSON.stringify(args) || 'default';
       const values = contexts.get(ref.ref)!;
       if (!values.has(key)) {
-        if (++count > 512) throw new Error('The transfer has too many persisted component instances');
+        if (++count > 512) throw new PublicError('The transfer has too many persisted component instances');
         values.set(key, args);
       }
     }
@@ -41,7 +42,7 @@ export const rewriteTransferMedia = (things: TransferThing[], copies: ReadonlyMa
   // A complete file copy must not keep rendering any replaced source ID.
   // Run before creating Things so an unsupported template cannot leave a shell.
   for (const thing of things) for (const id of mediaFor(thing)) {
-    if (copies.has(id)) throw new Error('A templated file reference could not be imported independently');
+    if (copies.has(id)) throw new PublicError('A templated file reference could not be imported independently');
   }
   return crystals;
 };

@@ -2,7 +2,7 @@
 import {
 	COLLECTION_SCHEMA_VERSIONS,
 	DEVICE_CONTROL_THINGTIME,
-	MIGRATION_DIAGNOSTIC_THINGTIME, ERROR_LOG_THINGTIME, MONGODB_CONNECTION_SNAPSHOT_THINGTIME, STORAGE_PENDING_THINGTIME, STORAGE_RECOVERY_THINGTIME,
+	MIGRATION_DIAGNOSTIC_THINGTIME, ERROR_LOG_THINGTIME, MONGODB_CONNECTION_SNAPSHOT_THINGTIME, FILE_UPLOAD_STAGING_THINGTIME, STORAGE_PENDING_THINGTIME, STORAGE_RECOVERY_THINGTIME,
 	USER_STORAGE_ACCOUNTING_VERSION
 } from '../../../schemas/registry.ts';
 // @ts-ignore Node 24's direct TypeScript test runner requires the extension.
@@ -142,6 +142,8 @@ export const CONTROL_PLANE_STORAGE_THINGTIMES = [
 	'lopu-recording-job',
 	'lopu-recording-reminder',
   'account-link',
+  // which saved badge Thing an admin gave to which user (api/utils/badges/)
+  'user-badge',
   // the Lopu model catalog: system-owned control docs seeded from code
   // (api/utils/ai/models.ts), never user content
   'ai-model',
@@ -183,7 +185,7 @@ export const CONTROL_PLANE_STORAGE_THINGTIMES = [
   'subscription-tier',
   'user',
 	'waitlist',
-	MIGRATION_DIAGNOSTIC_THINGTIME, ERROR_LOG_THINGTIME, MONGODB_CONNECTION_SNAPSHOT_THINGTIME
+	MIGRATION_DIAGNOSTIC_THINGTIME, ERROR_LOG_THINGTIME, MONGODB_CONNECTION_SNAPSHOT_THINGTIME, FILE_UPLOAD_STAGING_THINGTIME
 ] as const;
 const CONTROL_PLANE_THINGTIMES = new Set<string>(CONTROL_PLANE_STORAGE_THINGTIMES);
 
