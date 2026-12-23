@@ -1,4 +1,5 @@
 import React from 'react';
+import { ThingValueField } from './ThingValueField';
 import {
   Badge,
   Box,
@@ -54,6 +55,7 @@ import {
 import { commandCard, componentCardFields, componentCardHref, initialCardUi, type ComponentCardUi } from './componentCardFields';
 import {
   coerceArgValue,
+  hasInputHint,
   defaultsFromArgs,
   resolvePreview,
   type ComponentArgSpec,
@@ -171,10 +173,11 @@ const ArgInput = ({
   onChange
 }: {
   spec: ComponentArgSpec;
-  value: string | number | boolean | undefined;
-  onChange: (spec: ComponentArgSpec, raw: string | boolean) => void;
+  value: unknown;
+  onChange: (spec: ComponentArgSpec, raw: unknown) => void;
 }) => {
   const label = spec.label || spec.name;
+  if (!hasInputHint(spec)) return <ThingValueField label={label} path={spec.name} value={value ?? ''} onChange={(next) => onChange(spec, next)} />;
   const inputProps = {
     fontSize: '13px',
     size: 'sm' as const
@@ -287,7 +290,7 @@ const CardEditor = React.memo(({ family, ui, actions }: CardPartProps) => {
   const source = ui.active ?? family;
   const { patch } = actions;
   const onArgChange = React.useCallback(
-    (spec: ComponentArgSpec, raw: string | boolean) => patch(family, (current) => ({ values: { ...current.values, [spec.name]: coerceArgValue(spec, raw) } })),
+    (spec: ComponentArgSpec, raw: unknown) => patch(family, (current) => ({ values: { ...current.values, [spec.name]: coerceArgValue(spec, raw) } })),
     [patch, family]
   );
   const systemFields = React.useMemo(systemThingFields, []);
@@ -987,7 +990,7 @@ export const ComponentsBrowsePage = () => {
         lopuRef.current({ title: 'Give your version a name 🌱', status: 'info' });
         return false;
       }
-      const savedArgs: Record<string, string | number | boolean> = {};
+      const savedArgs: Record<string, unknown> = {};
       for (const spec of source.args) {
         const value = values[spec.name];
         if (value !== undefined) savedArgs[spec.name] = value;

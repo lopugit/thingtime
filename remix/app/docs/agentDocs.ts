@@ -68,13 +68,14 @@ export const llmsText = (origin: string): string =>
 		'',
 		'## React-style building blocks (summary)',
 		'',
+		'- Component arguments: crystal.args [{ name, label?, description?, default? }] names them; each page block sets its own args { name: value } (any Thing value: text, number, yes/no, an object or a list) and reads them as {name}, {person.name} or ttEach arg "person.langs". type is only an optional input hint. Element blocks take args too.',
 		'- Child templates (deprecated: do not author new ttTemplates/ttUse/ttSlot; write parts as ordinary elements so each is editable in the Builder): ttTemplates { name: node } on the root element; ttUse "name" with props, slots and children; ttSlot (with bind for render slots) inside. A template sees only props and page context.',
 		'- Derived values: ttExpr [fn, ...args] over the closed expression catalogue, memoised on what it reads; ttLet { bind, node }; ttIf.expr.',
 		'- Effects: tt-effect { on: mount | change | interval | visible | hidden | focus | blur | scroll | key, run: $ui step(s) }. $ui only, never an Action; automatic triggers skip copy, download, toast and navigation.',
 		'- Element refs: $ui focus, blur, scroll, media (play/pause/seek/mute), dialog (open/close) and download (text the page already has).',
 		'- Remembered state: persist: "local" | "session" on a page-state $ui step (persistScope: "suite" shares it across an app suite); the address wins key by key, and remembered keys it does not mention still apply.',
 		'- Styles: tt-style rules with maxWidth/minWidth, container queries, colorScheme, reducedMotion and scoped keyframes.',
-		`- More: ${origin}/docs/builder/composition.md, ${origin}/docs/builder/expressions.md, ${origin}/docs/builder/effects.md, ${origin}/docs/builder/element-controls.md, ${origin}/docs/builder/persisted-state.md, ${origin}/docs/builder/react-equivalents.md`,
+		`- More: ${origin}/docs/builder/arguments.md, ${origin}/docs/builder/composition.md, ${origin}/docs/builder/expressions.md, ${origin}/docs/builder/effects.md, ${origin}/docs/builder/element-controls.md, ${origin}/docs/builder/persisted-state.md, ${origin}/docs/builder/react-equivalents.md`,
 		''
 	].join('\n');
 
