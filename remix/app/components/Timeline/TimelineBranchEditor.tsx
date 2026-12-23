@@ -1,6 +1,6 @@
 import React from 'react';
 import { Box, Button, Flex, Heading, Text } from '@chakra-ui/react';
-import { DefinitionValueEditor } from '../Builder/DefinitionEditor/DefinitionValueEditor';
+import { Thingtime } from '../Thingtime/Thingtime';
 import { useTimelineSession } from '../../timeline/TimelineProvider';
 import { timelineScopeKey } from '../../timeline/contract';
 import type { TimelineBranchEntry } from '../../timeline/branches';
@@ -45,10 +45,13 @@ function BranchEditor({ target, onClose, connection }: Props & { connection: Non
 			) : null}
 			{draft.snapshot ? (
 				<fieldset disabled={draft.locked} style={{ border: 0, padding: 0, minWidth: 0 }}>
-					<DefinitionValueEditor
-						value={(draft.snapshot.value as any).crystal}
+					<Thingtime
+						mods={{ layout: 'nested' }}
+						thing={(draft.snapshot.value as any).crystal}
 						label="Branch fields"
-						onChange={(crystal) => {
+						edit
+						disabled={draft.locked}
+						onChange={(crystal: any) => {
 							try {
 								setError('');
 								draft.change(branchCrystalSnapshot(draft.snapshot!, crystal));

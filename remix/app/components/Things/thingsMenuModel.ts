@@ -77,7 +77,7 @@ export const buildThingsItemMenu = ({ thing, actCount, clipboardCount, ownerId, 
   }, [
     ...builderThingMenuSections(thing, ownerId, actCount),
     ...(builderMode && thing.thingtime.includes('component') && actCount === 1 && thing.author?.id === ownerId
-      ? [{ id: 'builder-definition', actions: [{ id: 'edit-definition', command: 'edit-definition', label: 'Edit definition…', icon: '✏️', lucide: 'pencil' }] }]
+      ? [{ id: 'builder-definition', actions: [{ id: 'edit-definition', command: 'edit-definition', label: 'Edit definition', icon: '✏️', lucide: 'pencil' }] }]
       : []),
     ...(!folder && !archive ? [{ id: 'preview', actions: [{ id: 'preview', command: 'preview', label: 'Preview', icon: '👀', lucide: 'eye' }] }] : []),
     ...(files ? [files] : []),

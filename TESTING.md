@@ -531,7 +531,17 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
 - [ ] Assign a saved Component, Webpage, Action, Schema and data Thing to an app. Confirm each remains independently accessible under its original ACL, and ungrouped items remain in their global type views.
 - [ ] Exercise app/type filters, cursor-backed Load more search results, folder navigation, single and bulk assignment, and page editing at desktop and narrow mobile widths, including opened menus and dialogs and full-page scroll.
 - [ ] Verify `GET /api/v1/things?folder=root&builderApp=true` paginates before ACL projection and rejects anonymous, other-owner and non-root use; protected OAuth `appId` is unchanged.
-- [ ] From a Component in each Builder type/app view, open its item menu and Edit definition. Edit and save a field, reload, and confirm exact Thing readback. Verify another owner's Component has no edit command. Open app metadata in two tabs; save in one, then confirm the stale tab is refused rather than overwriting it.
+- [ ] From a Component in each Builder type/app view, open its item menu and Edit definition. It opens `/thing/<id>?edit=data` with the Thing data editor showing, not a dialog. Edit and save a field, reload, and confirm exact Thing readback. Verify another owner's Component has no edit command. Open app metadata in two tabs; save in one, then confirm the stale tab is refused rather than overwriting it.
+
+## Thing data editor
+
+- [ ] Open an owned Component, Action, Schema and Data Thing at `/thing/<id>`, switch on Thing data, and check Fields and Source both show the saved data. Fields is the default; the choice survives a reload. Another owner's public Thing shows the same views with no Edit button, and `/thing/<id>?edit=data` on it stays read-only.
+- [ ] Press Edit. In Fields mode rename a field, change a value's type (Text → Number → Yes / No → Thing → List → Empty and back), edit a value of each type, add a field and a list item at two depths, then Move up, Move down, Duplicate and Remove. A reserved name (`__proto__`), an empty name and a duplicate name are refused inline and the old name is kept. Save, reload and compare with an exact Thing read.
+- [ ] Switch Indent off and on: off shows nested fields flush under a breadcrumb such as "render › props", on shows them behind one guide line. Expand all and Collapse all work, and the Indent choice survives a reload. No row is boxed inside another box at any depth.
+- [ ] In Source mode, type invalid JSON: Save is disabled, the error is named, and Fields is unavailable until the JSON parses. Leave the page with unsaved edits, come back, and confirm the draft is restored. Save the Thing in a second tab, then confirm the first tab's stale draft is refused rather than written over the newer version.
+- [ ] Check every former dialog entry point lands on the page editor: Builder item menu → Edit definition, the Builder Things list → Edit definition, an Action's page → Edit definition, the navigation logo's page menu, opening an owned Component from Builder, and an old `/builder?thing=<id>` link.
+- [ ] Repeat at 360px and on desktop, in a light and a dark theme, and in the Builder Thingtime interface. Long names and long values wrap, the type picker and ⋯ menu stay on screen, Save stays reachable at the end of a long definition, and nothing scrolls sideways.
+- [ ] New Action → full program, and a Timeline branch checkout, edit their fields with the same nested rows.
 
 ## iOS incoming share sheet
 

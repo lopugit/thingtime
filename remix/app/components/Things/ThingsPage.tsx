@@ -31,7 +31,6 @@ import { sendRecordingThingToLopu } from '~/components/Lopu/recordingThingHandof
 import { useIsMobileViewport } from '~/components/Nav/Drawer/useDrawer';
 import { Rainbow } from '~/components/Rainbow/Rainbow';
 import { BuilderAppDialog } from '~/components/Builder/BuilderAppDialog';
-import { ThingDefinitionEditor } from '~/components/Builder/DefinitionEditor/ThingDefinitionEditor';
 import { BuilderAssignDialog } from '~/components/Builder/BuilderAssignDialog';
 import { DeviceDetailsDrawer } from '~/components/Devices/DeviceDetailsDrawer';
 import { deviceViewMode } from '~/components/Devices/deviceNavigation';
@@ -93,6 +92,7 @@ import {
   thingShareLink,
   thingOpenHref,
   thingBuilderHref,
+  thingDataEditHref,
   thingLiveHref,
   thingsCacheKey
 } from './thingsCore';
@@ -445,9 +445,8 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
   useEffect(() => setDeviceToDelete(null), [user?.id]);
   const [previewThing, setPreviewThing] = useState<ThingsThing | null>(null);
   const [builderAppDialog, setBuilderAppDialog] = useState<ThingsThing | 'new' | null>(null);
-  const [definitionThingId, setDefinitionThingId] = useState<string | null>(null);
 
-	const dialogOpen = importOpen || pasteOpen || !!upload || !!pastedText || !!exportIds.length || newFolderOpen || !!renameThing || moveOpen || assignOpen || !!builderAppDialog || !!definitionThingId || !!shareThings.length || !!deleteThings.length || !!pendingDeviceDelete || !!previewThing || !!deviceParam;
+	const dialogOpen = importOpen || pasteOpen || !!upload || !!pastedText || !!exportIds.length || newFolderOpen || !!renameThing || moveOpen || assignOpen || !!builderAppDialog || !!shareThings.length || !!deleteThings.length || !!pendingDeviceDelete || !!previewThing || !!deviceParam;
 
   // ------------------------------------------------------------------ data
 
@@ -1610,7 +1609,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
         case 'open-builder': { const href = thingBuilderHref(thing, user?.id); if (href) navigate(href); break; }
         case 'open-live': { const href = thingLiveHref(thing); if (href) navigate(href); break; }
         case 'edit-definition':
-          if (builderMode && thing.thingtime.includes('component') && thing.author?.id === user?.id) setDefinitionThingId(thing.id);
+          if (builderMode && thing.thingtime.includes('component') && thing.author?.id === user?.id) navigate(thingDataEditHref(thing.id));
           break;
         case 'download':
           setExportIds(group.map((entry) => entry.id));
@@ -2511,7 +2510,6 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
       <NewFolderDialog isOpen={newFolderOpen} onClose={() => setNewFolderOpen(false)} onCreate={createFolder} />
       {builderMode && <BuilderAssignDialog isOpen={assignOpen} onClose={() => setAssignOpen(false)} onAssign={moveConfirmed} />}
       {builderMode && <BuilderAppDialog isOpen={builderAppDialog !== null} app={builderAppDialog === 'new' ? null : builderAppDialog} onClose={() => setBuilderAppDialog(null)} onSave={saveBuilderApp} />}
-      {builderMode && definitionThingId && <ThingDefinitionEditor id={definitionThingId} onClose={() => setDefinitionThingId(null)} onSaved={() => refreshAfterMutation([folderId])} />}
       <RenameDialog onClose={() => setRenameThing(null)} onRename={renameApplied} thing={renameThing} />
       <MoveDialog
         count={selectedThings.length || (previewThing ? 1 : 0)}
