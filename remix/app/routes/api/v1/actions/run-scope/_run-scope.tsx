@@ -38,6 +38,6 @@ export const action = async ({ request }: { request: Request }) => {
 	if (user instanceof Response) return user;
 	const body = await readJsonBody(request, tierBodyBudget(await accountFeatureLimits(user)));
 	if (!body || typeof body.action !== 'string' || !body.action) return refuse(400, 'Which action? Pass its id');
-	const result = await saveRunScope({ id: user.id, username: user.username }, { action: body.action, program: body.program, expectedRevision: body.expectedRevision, scope: body.scope, load: body.load });
+	const result = await saveRunScope({ id: user.id, username: user.username }, { action: body.action, program: body.program, expectedRevision: body.expectedRevision, scope: body.scope, load: body.load, keep: body.keep });
 	return result.ok === false ? refuse(result.status, result.error) : json(result, { headers });
 };

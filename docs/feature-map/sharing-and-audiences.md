@@ -30,6 +30,7 @@ for migration, concurrency, reporting recovery and verification.
 | Run grants: who may run one Action (`runGrantAllows`, `sanitizeRunEntries`) | `app/api/utils/things/relationalAcl.ts` |
 | Run scope: what those runs may touch (grammar, program hash, saved row) | `app/api/utils/actions/runScope.ts`, `app/routes/api/v1/actions/run-scope` |
 | Delegated run policy, authorization and owner review | `app/api/utils/actions/delegatedRun.ts`, `app/routes/api/v1/actions/run` |
+| Keep runs on after the owner's own edit | `app/api/utils/actions/ownProgramEdit.ts`, `keepRunsAfterOwnEdit` in `delegatedRun.ts` |
 | Agreed once per app (visitor + app root + purpose) | `app/api/utils/things/appConsent.ts`, `app/routes/api/v1/things/app-consent` |
 | Choose what is included: parts of a parent, all-or-nothing save | `app/api/utils/things/shareItems.ts`, `app/routes/api/v1/things/share-items`, `app/components/Sharing/ShareItems.tsx`, `shareItemsCore.ts` |
 | People, groups and roles ticks shared by the quiet share screens | `app/components/Sharing/WhoTicks.tsx` |

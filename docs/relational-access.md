@@ -118,6 +118,27 @@ could not finish"; the owner's run record keeps the detail and names the
 visitor in `runBy`. Timeline names the visitor as the actor on the owner's
 Things. Page loads, refreshes and activations never send `delegated`.
 
+### Keeping access after the owner's own edits
+
+The owner can tick "Keep access after my own edits when the new program still
+fits the approved scope" (`keep` on the run scope, off by default). It is a
+convenience, not a wider permission: every run is still held to the scope.
+
+`updateThing` calls `keepRunsAfterOwnEdit` only when `ownProgramEdit` says the
+request is the owner's own full session on Thingtime itself. The approval then
+moves to the new program if all of these hold:
+
+- the program before the edit was exactly the approved one;
+- it has no step that other people may not run; and
+- each step names a schema and fields that one approved rule covers. A step
+  whose schema or fields only the run decides does not fit.
+
+Otherwise the approval stays on the old program, which pauses runs. So does
+every edit through a token, an app, Lopu, a Character, a collaborator, `PUT`,
+an import or History. The approved rules never change, only the program hash
+and the revision, and the write is compare-and-set on the revision that was
+read.
+
 ### One run per request id
 
 `requestId` beside `delegated` (`api.actions-run` 1.50.0) makes a retry safe.

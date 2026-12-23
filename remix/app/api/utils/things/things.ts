@@ -5940,11 +5940,14 @@ export type UpdateThingInput = {
 // Only bulk share constructs this patch. Never accept a file crystal through PATCH/PUT.
 const fileAudiencePatch = Symbol('fileAudiencePatch');
 
+/** One saved edit of an Action by its owner: the program as it was and as it is. */
+export type UpdatedAction = { shareId: string; ownerId: string; before: Record<string, unknown>; after: Record<string, unknown> };
+
 export const updateThing = async (
   viewerInput: string | Viewer,
   shareId: unknown,
   input: UpdateThingInput,
-  options: { ownerPostWrite?: boolean; replaceCrystal?: boolean; recordsOwnHistory?: boolean; expectedUpdatedAt?: unknown; expectedAclRevision?: string | null; storageCloudWrite?: { expectedRevision: string | null; attachmentIds?: readonly unknown[] }; timeline?: { expectedHeadId: string; capture: ThingMutationCapture; beforeCommit?: (transaction: ThingWriteTransaction) => Promise<void> } } = {},
+  options: { ownerPostWrite?: boolean; ownProgramEdit?: (edit: UpdatedAction) => Promise<void>; replaceCrystal?: boolean; recordsOwnHistory?: boolean; expectedUpdatedAt?: unknown; expectedAclRevision?: string | null; storageCloudWrite?: { expectedRevision: string | null; attachmentIds?: readonly unknown[] }; timeline?: { expectedHeadId: string; capture: ThingMutationCapture; beforeCommit?: (transaction: ThingWriteTransaction) => Promise<void> } } = {},
   app: AppLens = null
 ): Promise<Fail | { ok: true; thing: PublicThing; post: PublicPost | null }> => {
   const viewer = asViewer(viewerInput);
@@ -6437,6 +6440,13 @@ export const updateThing = async (
 	) {
 		queueTextModeration(doc.shareId);
 	}
+
+  // `after` holds the program read above plus this edit and nothing else: a
+  // change somebody else saved in between was replaced by this write.
+  if (options.ownProgramEdit && !app && !viewer.pat && doc.ownerId === viewer.id && !doc.appId && thingtime.includes('action')) {
+    // The edit is saved either way; without this other people's runs stay paused.
+    await options.ownProgramEdit({ shareId: doc.shareId, ownerId: doc.ownerId, before: crystalOf(doc), after: validated.crystal }).catch(() => {});
+  }
 
   const thing = (await toPublicThings([updated], viewer))[0];
   if (app) {

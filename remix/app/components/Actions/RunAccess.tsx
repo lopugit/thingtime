@@ -50,7 +50,7 @@ const RunAccessForm = ({ actionId }: { actionId: string }) => {
 	apiRef.current = api;
 	const lopu = useLopu();
 	const [loaded, setLoaded] = React.useState<Loaded | null>(null);
-	const [draft, setDraft] = React.useState<RunDraft>({ ticks: {}, other: [], load: false });
+	const [draft, setDraft] = React.useState<RunDraft>({ ticks: {}, other: [], load: false, keep: false });
 	const [chosen, setChosen] = React.useState<ReadonlySet<string>>(new Set());
 	const [error, setError] = React.useState('');
 	const [busy, setBusy] = React.useState(false);
@@ -90,11 +90,11 @@ const RunAccessForm = ({ actionId }: { actionId: string }) => {
 		setError('');
 		try {
 			const v1 = apiRef.current.v1;
-			const { load: onLoad, ...scope } = savedFromDraft(review.options, draft);
+			const { load: onLoad, keep, ...scope } = savedFromDraft(review.options, draft);
 			const saved = review.scope;
-			const changed = !saved || !review.current || saved.load !== onLoad || JSON.stringify(scope) !== JSON.stringify({ read: saved.read, create: saved.create, update: saved.update });
+			const changed = !saved || !review.current || saved.load !== onLoad || saved.keep !== keep || JSON.stringify(scope) !== JSON.stringify({ read: saved.read, create: saved.create, update: saved.update });
 			// The scope goes first, so nobody can ever run it before it is approved.
-			if (!review.reason && changed) await v1.actions.runScope.save({ action: actionId, program: review.program, expectedRevision: saved?.revision ?? null, scope, load: onLoad });
+			if (!review.reason && changed) await v1.actions.runScope.save({ action: actionId, program: review.program, expectedRevision: saved?.revision ?? null, scope, load: onLoad, keep });
 			const { add, remove } = entryChanges(loaded.entries, chosen);
 			let revision = loaded.revision;
 			// Removals first: a failure part way leaves fewer people with access.
@@ -150,6 +150,12 @@ const RunAccessForm = ({ actionId }: { actionId: string }) => {
 					<p style={quietStyle('rowHint')}>
 						Without this, it runs only when someone presses a control. With it, people you ticked are asked once per app, and told you will see that they opened the page. It still returns only the fields ticked above.
 					</p>
+				</QuietSection>
+			)}
+			{!review.reason && (
+				<QuietSection css={{ marginTop: '20px' }} label="When you edit this Action">
+					<Tick checked={draft.keep} onChange={(keep) => setDraft((previous) => ({ ...previous, keep }))}>Keep access after my own edits when the new program still fits the approved scope</Tick>
+					<p style={quietStyle('rowHint')}>Without this, every edit pauses other people’s runs until you save here again. An edit by anyone or anything else always does.</p>
 				</QuietSection>
 			)}
 			{error && <Box role="alert" color="var(--tt-danger)" marginTop={3}>{error}</Box>}

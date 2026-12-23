@@ -33,14 +33,18 @@ Manual, with two synthetic accounts, one group and a synthetic board that has
 - [ ] Controls the member may run say "Runs for @owner" before the first press.
 - [ ] Edit a step: the next click says the owner needs to review it. Save the
       ticks again and it works. Renaming the Action does not pause it.
+- [ ] Tick **Keep access after my own edits…** and save. Change a value your
+      ticks already cover: the member's next click works. Set a field you did
+      not tick: the next click says the owner needs to review it. An edit by
+      someone with Edit access always pauses it.
 - [ ] Remove the member from the group: the next click fails.
 - [ ] A saved rule the ticks cannot show appears as its own tick and survives
       saving unchanged.
 - [ ] Share dialog of a page or folder you own: **Choose what is included** is
       collapsed. Its rows cannot be ticked until a person, group or role is.
-- [ ] A part the page uses shows View ticked and locked with "Included because
+- [ ] A part the page uses shows Read ticked and locked with "Included because
       this page uses it". Another person's part has no ticks and says why.
-- [ ] Ticking Edit ticks and locks View and Comment. On a part that others can
+- [ ] Ticking Edit ticks and locks Read and Comment. On a part that others can
       open, a line says that everyone else will only be able to read it.
 - [ ] Change one part in a second tab, then save here: nothing is saved, the
       message names the part, and the list shows the new state.

@@ -6,7 +6,7 @@ import { contentExecutionHeld } from '../things/contentExecutionGate';
 import { appRootOf, hasAppConsent } from '../things/appConsent';
 import { runGrantAllows } from '../things/relationalAcl';
 import { claimReceipt, finishReceipt, readReceipt, receiptBody, releaseReceipt } from '../things/requestReceipt';
-import type { ThingDoc } from '../things/things';
+import type { ThingDoc, UpdatedAction } from '../things/things';
 import { groupIdsOf } from '../users/social';
 import { resolveSchemaRef, runAction, type ActionOperationPolicy, type ActionTarget } from './execute';
 import type { SharedComposition } from './sharedComposition';
@@ -230,21 +230,64 @@ const ownedAction = async (owner: DelegatedVisitor, actionId: string) => {
 	return { things, action };
 };
 
+type Capabilities = { capability: string; schemas?: string[] }[];
+/** What one step does to Things. fields is null when only the run decides them. */
+const usesOf = (step: Record<string, any>, capabilities: Capabilities): { operation: keyof RunScope; refs: string[]; fields: string[] | null } | null => {
+	const operation = step.op === 'things.create' ? 'create' : step.op === 'things.update' ? 'update' : ['things.get', 'things.search'].includes(step.op) ? 'read' : null;
+	if (!operation) return null;
+	return {
+		operation, refs: typeof step.schema === 'string' ? [step.schema] : capabilities.find((entry) => entry.capability === `things.${operation}`)?.schemas ?? [],
+		fields: operation === 'read'
+			? [...Object.keys(step.where || {}), ...Object.keys(step.match || {}), ...(step.sort && !['createdAt', 'updatedAt'].includes(step.sort.field) ? [step.sort.field] : [])]
+			: step.values && typeof step.values === 'object' && !Array.isArray(step.values) && !step.values.ttExpr ? Object.keys(step.values) : null
+	};
+};
+
+/** Every step names a schema and fields that one approved rule covers. Anything
+ * that cannot be shown to fit does not. Runs are held to the scope regardless. */
+const programFitsScope = async (owner: DelegatedVisitor, crystal: Record<string, unknown>, scope: RunScope): Promise<boolean> => {
+	if (runScopeRefusal(crystal)) return false;
+	for (const step of (crystal.steps || []) as Record<string, any>[]) {
+		const uses = usesOf(step, (crystal.capabilities || []) as Capabilities);
+		if (!uses) continue;
+		if (!uses.refs.length) return false;
+		for (const ref of uses.refs) {
+			const schemaId = await resolveSchemaRef(owner, ref).then((schema) => schema.id, () => null);
+			const rules = scope[uses.operation] as { schemaId?: string; fields: string[] | '*' }[];
+			if (!schemaId || !rules.some((rule) => rule.schemaId === schemaId && (uses.fields ? uses.fields.every((field) => allowsField(rule, field)) : rule.fields === '*'))) return false;
+		}
+	}
+	return true;
+};
+
+/** After the owner's own edit: keep runs on when the owner asked for that, the
+ * program before the edit was the approved one, and the new one still fits. The
+ * caller proves it was the owner (ownProgramEdit.ts). Every other case leaves
+ * the approval on the old program, which pauses runs. */
+export const keepRunsAfterOwnEdit = async (owner: DelegatedVisitor, edit: UpdatedAction): Promise<void> => {
+	if (edit.ownerId !== owner.id) return;
+	const things = await getThingsCollection();
+	const scope = await readRunScope(things, edit);
+	if (!scope?.keep) return;
+	const [before, after] = [reviewableProgram(edit.before), reviewableProgram(edit.after)];
+	if (before.ok === false || after.ok === false || before.program !== scope.program || after.program === scope.program) return;
+	if (!await programFitsScope(owner, after.crystal, scope)) return;
+	const { revision, program: _program, ...rules } = scope;
+	await writeRunScope(things, edit, rules, after.program, revision);
+};
+
 const reviewOptions = async (owner: DelegatedVisitor, crystal: Record<string, unknown>) => {
 	const things = await getThingsCollection();
 	const steps = (crystal.steps || []) as Record<string, any>[];
-	const capabilities = (crystal.capabilities || []) as { capability: string; schemas?: string[] }[];
+	const capabilities = (crystal.capabilities || []) as Capabilities;
 	const options: RunScopeReview['options'] = { read: [], create: [], update: [] };
 	const undeclared = new Set<keyof RunScope>();
 	const wanted = { read: new Map<string, Set<string>>(), create: new Map<string, Set<string>>(), update: new Map<string, Set<string>>() };
 	for (const step of steps) {
-		const operation = step.op === 'things.create' ? 'create' : step.op === 'things.update' ? 'update' : ['things.get', 'things.search'].includes(step.op) ? 'read' : null;
-		if (!operation) continue;
-		const refs = typeof step.schema === 'string' ? [step.schema] : capabilities.find((entry) => entry.capability === `things.${operation}`)?.schemas ?? [];
+		const uses = usesOf(step, capabilities);
+		if (!uses) continue;
+		const { operation, refs } = uses, literal = uses.fields ?? [];
 		if (!refs.length) undeclared.add(operation);
-		const literal = operation === 'read'
-			? [...Object.keys(step.where || {}), ...Object.keys(step.match || {}), ...(step.sort && !['createdAt', 'updatedAt'].includes(step.sort.field) ? [step.sort.field] : [])]
-			: step.values && typeof step.values === 'object' && !Array.isArray(step.values) && !step.values.ttExpr ? Object.keys(step.values) : [];
 		for (const ref of refs) {
 			const fields = wanted[operation].get(ref) ?? new Set<string>();
 			literal.forEach((field) => fields.add(field));
@@ -285,14 +328,14 @@ export const reviewRunScope = async (owner: DelegatedVisitor, actionId: string):
 
 export const saveRunScope = async (
 	owner: DelegatedVisitor,
-	input: { action: string; program: unknown; expectedRevision: unknown; scope: unknown; load?: unknown }
+	input: { action: string; program: unknown; expectedRevision: unknown; scope: unknown; load?: unknown; keep?: unknown }
 ): Promise<Fail | { ok: true; actionId: string; scope: SavedRunScope }> => {
 	const parsed = sanitizeRunScope(input.scope);
 	if (parsed.ok === false) return parsed;
 	if (typeof input.program !== 'string' || (input.expectedRevision !== null && typeof input.expectedRevision !== 'string'))
 		return fail(400, 'Pass the program and revision you reviewed');
-	const load = input.load ?? false;
-	if (typeof load !== 'boolean') return fail(400, 'load must be true or false');
+	const load = input.load ?? false, keep = input.keep ?? false;
+	if (typeof load !== 'boolean' || typeof keep !== 'boolean') return fail(400, 'load and keep must be true or false');
 	if (load && !mayLoad(parsed.scope)) return fail(400, 'Only an Action that reads, and creates or changes nothing, may load when the page opens');
 	const { things, action } = await ownedAction(owner, input.action);
 	if (!action) return fail(404, 'Action not found');
@@ -302,6 +345,6 @@ export const saveRunScope = async (
 	if (reason) return fail(422, reason);
 	const { program, expectedRevision } = input;
 	if (reviewed.program !== program) return fail(409, 'This Action changed. Reload it and review it again.');
-	const saved = await writeRunScope(things, action, { ...parsed.scope, load }, reviewed.program, expectedRevision as string | null);
+	const saved = await writeRunScope(things, action, { ...parsed.scope, load, keep }, reviewed.program, expectedRevision as string | null);
 	return saved.ok === false ? saved : { ok: true, actionId: action.shareId, scope: saved.scope };
 };

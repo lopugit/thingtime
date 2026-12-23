@@ -24,8 +24,10 @@ export type RunCreateRule = { schemaId: string; folderId: string | null; fields:
 /** Rules in one list are alternatives. An empty list allows nothing. */
 export type RunScope = { read: RunTargetRule[]; create: RunCreateRule[]; update: RunTargetRule[] };
 /** What the owner allows beside the rules. Off unless saved as on.
- * `load`: the Action may run when a shared page opens, not only on a press. */
-export type RunScopeOptions = { load: boolean };
+ * `load`: the Action may run when a shared page opens, not only on a press.
+ * `keep`: the owner's own edit of the program does not pause it while the new
+ * program still fits the rules (keepRunsAfterOwnEdit in delegatedRun.ts). */
+export type RunScopeOptions = { load: boolean; keep: boolean };
 export type SavedRunScope = RunScope & RunScopeOptions & { revision: string; program: string };
 
 /** Only a scope that reads, and changes nothing, may run without a press. */
@@ -123,10 +125,10 @@ const runScopeRow = (action: { shareId: string; ownerId: string }) => ({
 export const readRunScope = async (things: any, action: { shareId: string; ownerId: string }): Promise<SavedRunScope | null> => {
 	const row = await things.findOne(runScopeRow(action), { projection: { crystal: 1 } });
 	if (!row) return null;
-	const { read, create, update, load, revision, program } = row.crystal;
+	const { read, create, update, load, keep, revision, program } = row.crystal;
 	// A row this version cannot read allows nothing.
 	const parsed = sanitizeRunScope({ read, create, update });
-	return parsed.ok && text(revision) && text(program) ? { ...parsed.scope, load: load === true && mayLoad(parsed.scope), revision, program } : null;
+	return parsed.ok && text(revision) && text(program) ? { ...parsed.scope, load: load === true && mayLoad(parsed.scope), keep: keep === true, revision, program } : null;
 };
 
 /** Compare-and-set on the revision the owner reviewed; null means none was saved yet. */

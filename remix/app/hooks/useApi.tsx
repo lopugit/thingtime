@@ -2304,7 +2304,7 @@ export function useApi() {
           await requireThingtimeCapability('api.actions-run-scope', '1.0.0', options?.expectedApiOrigin);
           return getJson(`/api/v1/actions/run-scope${toQuery(args)}`, options);
         }, [getJson]),
-        save: useCallback(async (args: { action: string; program: string; expectedRevision: string | null; scope: RunScope; load?: boolean }, options?: ThingRequestOptions) => {
+        save: useCallback(async (args: { action: string; program: string; expectedRevision: string | null; scope: RunScope; load?: boolean; keep?: boolean }, options?: ThingRequestOptions) => {
           await requireThingtimeCapability('api.actions-run-scope', '1.1.0', options?.expectedApiOrigin);
           return asyncFetcher.submit(args, { ...options, action: '/api/v1/actions/run-scope', errorContext: 'save run access' });
         }, [asyncFetcher])

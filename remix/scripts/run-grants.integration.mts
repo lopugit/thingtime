@@ -518,6 +518,64 @@ passed('shared pages');
 	passed('included parts: three sources, locked rows match real access, all or nothing, one run per request id, roles');
 }
 
+// ── the owner's own edits ───────────────────────────────────────────────────
+{
+	const program = (fields: string[], extra: any[] = []) => ({
+		steps: [{ op: 'things.create', schema: taskSchema.id, values: Object.fromEntries(fields.map((field) => [field, '$input.title'])) }, ...extra, { op: 'return', value: { made: '$step.1.id' } }]
+	});
+	const mine = await act('Keep me', ['title'], program(['title']).steps, [{ capability: 'things.create', schemas: [taskSchema.id, noteSchema.id] }, { capability: 'things.read', schemas: [taskSchema.id] }]);
+	const scope = { ...empty, create: [{ schemaId: taskSchema.id, folderId: null, fields: ['title', 'priority'] }] };
+	const save = async (keep?: unknown) => {
+		const current = await review(mine.id);
+		return call(owner, '/api/v1/actions/run-scope', { action: mine.id, program: current.program, expectedRevision: current.scope?.revision ?? null, scope, ...(keep === undefined ? {} : { keep }) });
+	};
+	const edit = (crystal: any, who: any = owner, path = '/api/v1/things', method = 'PATCH') => call(who, path, { id: mine.id, crystal }, method);
+	const state = async () => { const { current, scope: saved } = await review(mine.id); return [current, saved.keep]; };
+	const pauses = async (message: string, change: () => Promise<Call>) => {
+		assert.equal((await save(true)).status, 200);
+		assert.deepEqual(await state(), [true, true]);
+		const result = await change();
+		assert.equal(result.data.ok, true, `${message} ${result.status} ${result.data.error}`);
+		assert.deepEqual(await state(), [false, true], message);
+		assert.equal((await run(member, mine.id, { title: 'x' })).status, 409, message);
+		assert.equal((await edit(program(['title']))).status, 200);
+	};
+	assert.equal((await grant(mine.id, [`tt:group/${role.id}`])).status, 200);
+	assert.equal((await save('yes')).status, 400);
+	assert.equal((await save()).data.scope.keep, false, 'off unless ticked');
+	assert.equal((await edit(program(['title', 'priority']))).status, 200);
+	assert.deepEqual(await state(), [false, false], 'without the tick every edit pauses');
+
+	assert.equal((await save(true)).data.scope.keep, true);
+	const before = (await review(mine.id)).scope;
+	assert.equal((await edit(program(['title']))).status, 200);
+	const after = (await review(mine.id)).scope;
+	assert.notEqual(after.program, before.program);
+	assert.notEqual(after.revision, before.revision);
+	assert.deepEqual({ ...after, program: '', revision: '' }, { ...before, program: '', revision: '' }, 'the approved rules did not move');
+	assert.equal((await run(member, mine.id, { title: 'Kept' })).data.status, 'ok');
+	assert.equal((await edit({ ...program(['priority']), replaceCrystal: false }, owner, '/api/v1/things/update', 'POST')).status, 200);
+	assert.deepEqual(await state(), [true, true], 'the other first-party edit route');
+
+	await pauses('a field outside the scope', () => edit(program(['title', 'secret'])));
+	await pauses('an operation outside the scope', () => edit(program(['title'], [{ op: 'things.search', schema: taskSchema.id }])));
+	await pauses('a schema outside the scope', () => edit({ steps: [{ op: 'things.create', schema: noteSchema.id, values: { title: '$input.title' } }, { op: 'return', value: 1 }] }));
+	await pauses('values only the run decides', () => edit({ steps: [{ op: 'things.create', schema: taskSchema.id, values: { ttExpr: ['merge', { title: '$input.title' }] } }, { op: 'return', value: 1 }] }));
+	await pauses('a request from another website', async () => {
+		const response = await fetch(base + '/api/v1/things', { method: 'PATCH', headers: { Cookie: owner.cookie, Origin: 'https://example.invalid', 'Content-Type': 'application/json' }, body: JSON.stringify({ id: mine.id, crystal: program(['priority']) }) });
+		return { status: response.status, data: await response.json(), headers: response.headers };
+	});
+	await pauses('the owner’s own token', () => edit(program(['priority']), { token: ownerToken }));
+	await good(owner, '/api/v1/things', { id: mine.id, acl: ['tt:custom', 'tt:user', `tt:user/${member.username}/write`] }, 'PATCH');
+	await pauses('a person with edit access', () => edit(program(['priority']), member));
+	// Somebody else's program is never carried along by the owner's next edit.
+	assert.equal((await save(true)).status, 200);
+	assert.equal((await edit(program(['priority']), member)).status, 200);
+	assert.equal((await edit({ name: 'Renamed', ...program(['title', 'priority']) })).status, 200);
+	assert.deepEqual(await state(), [false, true]);
+	passed('own edits: kept only when ticked, only from the owner, only when it fits');
+}
+
 // ── concurrency, revocation, removal, deletion ──────────────────────────────
 const users = Array.from({ length: 12 }, (_, index) => `tt:user/rg-concurrent-${index}`);
 const concurrent = await Promise.all(users.map(async (entry) => { for (let attempt = 0; attempt < 40; attempt += 1) { const result = await grant(list.id, [entry]); if (result.status === 200) return true; } return false; }));

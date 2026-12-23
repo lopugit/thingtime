@@ -12,7 +12,7 @@ export type RunOperation = keyof RunScope;
 export const RUN_OPERATIONS: readonly RunOperation[] = ['read', 'create', 'update'];
 export type RunTick = { on: boolean; fields: string[]; folders: string[] };
 export type OtherRule = { operation: RunOperation; rule: RunTargetRule | RunCreateRule; on: boolean };
-export type RunDraft = { ticks: Record<string, RunTick>; other: OtherRule[]; load: boolean };
+export type RunDraft = { ticks: Record<string, RunTick>; other: OtherRule[]; load: boolean; keep: boolean };
 
 export const tickKey = (operation: RunOperation, schemaId: string): string => `${operation}:${schemaId}`;
 const OFF: RunTick = { on: false, fields: [], folders: [] };
@@ -21,7 +21,7 @@ export const tickOf = (draft: RunDraft, operation: RunOperation, schemaId: strin
 const sameFields = (left: unknown, right: unknown): boolean => JSON.stringify(left) === JSON.stringify(right);
 
 export const draftFromReview = (review: Pick<RunScopeReview, 'options' | 'scope'>): RunDraft => {
-	const draft: RunDraft = { ticks: {}, other: [], load: !!review.scope?.load };
+	const draft: RunDraft = { ticks: {}, other: [], load: !!review.scope?.load, keep: !!review.scope?.keep };
 	for (const operation of RUN_OPERATIONS) {
 		const saved = (review.scope?.[operation] ?? []) as (RunTargetRule | RunCreateRule)[];
 		const shown = new Set<RunTargetRule | RunCreateRule>();
@@ -56,7 +56,7 @@ export const scopeFromDraft = (options: RunScopeReview['options'], draft: RunDra
 /** The draft's scope as the server saves it; page loading needs a scope that only reads. */
 export const savedFromDraft = (options: RunScopeReview['options'], draft: RunDraft): RunScope & RunScopeOptions => {
 	const scope = scopeFromDraft(options, draft);
-	return { ...scope, load: draft.load && mayLoad(scope) };
+	return { ...scope, load: draft.load && mayLoad(scope), keep: draft.keep };
 };
 
 /** What to add and remove so the saved run entries become exactly `next`. */

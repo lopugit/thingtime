@@ -13,12 +13,16 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-23: **Your own edits can leave other people's access on.** A new tick
+  under **Who can run this**, off by default, keeps it when the new program
+  still fits what you approved. Any other edit pauses runs as before. API:
+  `api.actions-run-scope` 1.1.0 (`keep`). **Claude (AI)**
 - 2026-12-23: **Pressing again after a lost answer cannot run it twice.** A
   press on someone else's page carries an id, and the server runs each id once.
   API: `api.actions-run` 1.50.0 (`requestId`). **Claude (AI)**
 - 2026-12-23: **Choose what is included when you share.** The share dialog of a
   page, Component, Action or folder you own has a new **Choose what is
-  included** section. Tick people, groups and roles, then tick View, Comment,
+  included** section. Tick people, groups and roles, then tick Read, Comment,
   Edit and Run for each part. Parts the page already shows are ticked and
   locked. Everything is saved together or not at all. Groups can say what they
   are for. APIs: `api.things-share-items` 1.0.0, `api.groups` 1.3.0
