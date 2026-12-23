@@ -14,7 +14,15 @@ const store = { Everything: { thingtime: {}, getThingtime: () => undefined, setT
 const draw = (element: React.ReactElement) => renderToStaticMarkup(<ChakraProvider><ThingtimeContext.Provider value={store}><RouterProvider router={createMemoryRouter([{ id: 'root', path: '/', element }])} /></ThingtimeContext.Provider></ChakraProvider>);
 const EVIL = 'https://author.example/p.png';
 /** Removes style blocks until none is left, so a nested fragment cannot leave one behind. */
-const withoutStyles = (html: string): string => { const next = html.replace(/<style[\s\S]*?<\/style>/g, ''); return next === html ? html : withoutStyles(next); };
+const withoutStyles = (html: string): string => {
+	let text = html;
+	let previous: string;
+	do {
+		previous = text;
+		text = text.replace(/<style[\s\S]*?<\/style>/g, '');
+	} while (text !== previous);
+	return text;
+};
 /** Anything that would make a browser contact an address, or invite a click on one. */
 const loads = (html: string) => /<(img|video|audio|source|iframe|link|object|embed|a|form)[\s>]|(src|srcset|href|action|poster|background-image)\s*[=:]\s*["']?[^"']*author\.example|url\(/i.test(withoutStyles(html));
 const rows: [string, Record<string, unknown>][] = [
