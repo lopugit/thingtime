@@ -28,6 +28,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   made the app, and that what a person enters is shown by it and could be sent
   to its author. See
   [relational access](../docs/relational-access.md#private-app-data-folder). — Claude (AI)
+- 2026-12-23: **Devices and device pages can stay live without polling Vercel.**
+  A Cloudflare Worker (`cloudflare/live`) holds one idle socket per connected
+  Mac and open device page and sends cues only. The Mac runs remote commands
+  when told to, and reports each minute only while a device page is open. Off
+  until the Worker is deployed and `mac.live` is turned on. The scheduler
+  Worker's entry file, which could not start, is fixed too. — *Claude (AI)*
 - 2026-12-23: **You can redesign how password entries and Thing data look, in
   the Builder.** Settings → Appearance has two new links, **Customise password
   entries in Builder** and **Customise Thing data in Builder**. Each opens your

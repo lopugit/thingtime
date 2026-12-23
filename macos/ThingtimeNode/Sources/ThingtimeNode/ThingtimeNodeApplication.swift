@@ -317,6 +317,8 @@ private actor MultiAccountControlPlaneRuntime {
         let liveSync: LiveAISyncCoordinator
         let flushTask: Task<Void, Never>
         let checkIn: @Sendable () async -> NodeCheckIn
+        let live: LiveLink
+        let watcher: LiveStatusReporter
     }
     private var checkInTask: Task<[NodeCheckIn], Never>?
     private var checkInStartedAt = ContinuousClock.now
@@ -458,12 +460,29 @@ private actor MultiAccountControlPlaneRuntime {
                 }
             }
         }
+        let checkIn: @Sendable () async -> NodeCheckIn = {
+            await NodeCheckIn.send(deviceID: deviceID) { try await client.sendHeartbeat(heartbeat()) }
+        }
+        let watcher = LiveStatusReporter {
+            _ = await checkIn()
+            // Also collects a command whose cue was lost.
+            Task { await scheduler.drain() }
+        }
+        let live = LiveLink(ticket: { try await client.liveTicket(deviceID: deviceID) }) { event in
+            switch event {
+            // Not awaited: a long command must not hold up the next cue.
+            case .connected, .commands: Task { await scheduler.drain() }
+            case let .watched(on): await watcher.set(on)
+            }
+        }
         accounts[deviceID] = AccountRuntime(
             refreshToken: credential.refreshToken,
             scheduler: scheduler,
             liveSync: liveSync,
             flushTask: flushTask,
-            checkIn: { await NodeCheckIn.send(deviceID: deviceID) { try await client.sendHeartbeat(heartbeat()) } }
+            checkIn: checkIn,
+            live: live,
+            watcher: watcher
         )
         if await ThingtimeAutomationSwitches.shared.isEnabled("mac.node", origin: baseURL) {
             await scheduler.start()
@@ -471,6 +490,17 @@ private actor MultiAccountControlPlaneRuntime {
         } else {
             commandsRunning = false
             ThingtimeNodeLog.lifecycle.info("Remote commands and status reports are off (Admin → Automation → Mac Thingtime Node).")
+        }
+        await linkAccounts()
+    }
+
+    /// Opens a fresh live link for every account while the repeating loop is
+    /// off and `mac.live` is on; closes them otherwise.
+    private func linkAccounts() async {
+        let liveOn = await ThingtimeAutomationSwitches.shared.isEnabled("mac.live", origin: baseURL)
+        let enabled = liveOn && !commandsRunning
+        for runtime in accounts.values {
+            if enabled { await runtime.live.restart() } else { await runtime.live.stop() }
         }
     }
 
@@ -480,6 +510,8 @@ private actor MultiAccountControlPlaneRuntime {
         let enabled = await ThingtimeAutomationSwitches.shared.isEnabled("mac.node", origin: baseURL)
         guard enabled != commandsRunning else { return }
         commandsRunning = enabled
+        // `checkInAfterEvent` follows every wake and opens the link again.
+        if enabled { for runtime in accounts.values { await runtime.live.stop() } }
         for runtime in accounts.values {
             if enabled { await runtime.scheduler.start() } else { await runtime.scheduler.stop() }
         }
@@ -515,7 +547,14 @@ private actor MultiAccountControlPlaneRuntime {
     /// Reports status on a real event (start, wake, reconnect, pairing). The
     /// repeating loop already reports when the `mac.node` switch is on.
     func checkInAfterEvent() async {
-        if !commandsRunning { _ = await checkIn() }
+        guard !commandsRunning else { return }
+        _ = await checkIn()
+        await linkAccounts()
+    }
+
+    /// Tells pages this Mac is going, rather than leaving a silent socket.
+    func closeLinksForSleep() async {
+        for runtime in accounts.values { await runtime.live.stop() }
     }
 
     private func stopAccount(_ deviceID: String, revoke: Bool = false) async {
@@ -523,6 +562,8 @@ private actor MultiAccountControlPlaneRuntime {
         if revoke { try? await location.revoke(deviceID: deviceID) }
         else { await location.suspend() }
         runtime.flushTask.cancel()
+        await runtime.live.stop()
+        await runtime.watcher.set(false)
         await runtime.scheduler.stop()
         await runtime.flushTask.value
     }
@@ -685,6 +726,9 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
                     }
                 }
             }
+            wakeObservers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { _ in
+                Task { await controlPlaneRuntime.closeLinksForSleep() }
+            })
             refreshStatus(nil)
             ThingtimeNodeLog.lifecycle.info("Thingtime Node started")
         } catch {

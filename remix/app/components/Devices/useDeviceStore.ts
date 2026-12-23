@@ -3,10 +3,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useLopu } from '~/components/Lopu/useLopu';
 import { clearLocalCache, readLocalCache, writeLocalCache } from '~/hooks/localCache';
+import type { LiveMessage } from '~/live/liveLink';
+import { useLiveLink } from '~/live/useLiveLink';
 import { apiErrorMessage, hasUnknownMutationOutcome } from '~/hooks/apiFailure';
 
 import { readDeviceDetailCache, readDeviceListCache, writeDeviceDetailCache, writeDeviceListCache } from './deviceCache';
 import { createDeviceRuntimeState, deviceActionPolicy, reconcileDeviceCommand } from './deviceCore';
+import { applyLiveMessage, withLivePresence, type LivePresence } from './deviceLivePresence';
 import { readDeviceResources } from './deviceResourceMetrics';
 import type { DeviceActionControl, DeviceActionIntent, DeviceControlResolver } from './DeviceStateGrid';
 import type {
@@ -974,12 +977,60 @@ export const useDeviceStore = ({ userId, selectedDeviceId = null, enabled = true
 		[active, api, notifyError, ownerId]
 	);
 
+	// While the live link is up it says which device changed and one read
+	// follows, so the two repeating loops below stay off.
+	const [live, setLive] = useState<LivePresence>({});
+	const liveRef = useRef(live);
+	liveRef.current = live;
+	const changedRef = useRef(new Set<string>());
+	const changedTimerRef = useRef<number | null>(null);
+	// A read already under way may have started before the change, so read after it.
+	const readDeviceAgain = async (deviceId: string) => {
+		await detailRequestsRef.current.get(deviceId);
+		await refreshDevice(deviceId, { quiet: true });
+	};
+	const readListAgain = async () => {
+		await listRequestRef.current?.promise;
+		await refreshList();
+	};
+	const readChanged = () => {
+		changedTimerRef.current = null;
+		const changed = [...changedRef.current];
+		changedRef.current.clear();
+		if (selectedDeviceId && changed.includes(selectedDeviceId)) void readDeviceAgain(selectedDeviceId);
+		if (changed.some((id) => id !== selectedDeviceId)) void readListAgain();
+	};
+	const readChangedRef = useRef(readChanged);
+	readChangedRef.current = readChanged;
+	const readAllRef = useRef(() => {});
+	readAllRef.current = () => {
+		void readListAgain();
+		if (selectedDeviceId) void readDeviceAgain(selectedDeviceId);
+	};
+	const linked = useLiveLink(active ? ownerId : null, (message: LiveMessage) => {
+		setLive((previous) => applyLiveMessage(previous, message));
+		const changed = message.type === 'changed' ? message.deviceId : message.type === 'presence' && !storeRef.current.states[message.deviceId] ? message.deviceId : null;
+		if (!changed) return;
+		changedRef.current.add(changed);
+		// Several nudges for one action become one read.
+		changedTimerRef.current ??= window.setTimeout(() => readChangedRef.current(), 400);
+	});
 	useEffect(() => {
-		if (!active) return;
-		void refreshList();
+		if (!linked) setLive({});
+		// Anything that changed while the link was down.
+		else readAllRef.current();
+	}, [linked, ownerId]);
+	useEffect(() => () => { if (changedTimerRef.current !== null) window.clearTimeout(changedTimerRef.current); }, []);
+
+	useEffect(() => {
+		if (active) void refreshList();
+	}, [active, refreshList]);
+
+	useEffect(() => {
+		if (!active || linked) return;
 		const timer = activityInterval('timer:components/Devices/useDeviceStore:1', 'Device list', () => refreshList(), LIST_REFRESH_MS);
 		return () => clearActivityInterval(timer);
-	}, [active, refreshList]);
+	}, [active, linked, refreshList]);
 
 	useEffect(() => {
 		if (!active || !selectedDeviceId) return;
@@ -987,7 +1038,7 @@ export const useDeviceStore = ({ userId, selectedDeviceId = null, enabled = true
 	}, [active, refreshDevice, selectedDeviceId]);
 
 	useEffect(() => {
-		if (!active || !ownerId || !selectedDeviceId) return;
+		if (!active || linked || !ownerId || !selectedDeviceId) return;
 		return activityManager.register({id:'device.events',title:'Device live events',kind:'event',detail:'Long-polls only the selected device. Disabling aborts the active request and its retry loop.'}, () => {
 		const controller = new AbortController();
 		let cancelled = false;
@@ -1053,9 +1104,12 @@ export const useDeviceStore = ({ userId, selectedDeviceId = null, enabled = true
 			controller.abort();
 		};
 		});
-	}, [active, api, notifyError, ownerId, refreshDevice, selectedDeviceId]);
+	}, [active, api, linked, notifyError, ownerId, refreshDevice, selectedDeviceId]);
 
-	const visibleStore = store.ownerId === ownerId ? store : seedStore(ownerId, selectedDeviceId);
+	const visibleStore = useMemo(() => {
+		const current = store.ownerId === ownerId ? store : seedStore(ownerId, selectedDeviceId);
+		return { ...current, states: withLivePresence(current.states, live) };
+	}, [live, ownerId, selectedDeviceId, store]);
 	const devices = useMemo(
 		() =>
 			Object.values(visibleStore.states)
@@ -1133,7 +1187,7 @@ export const useDeviceStore = ({ userId, selectedDeviceId = null, enabled = true
 	const executeAction = useCallback(
 		async (intent: DeviceActionIntent): Promise<void> => {
 			if (!active || !ownerId) return;
-			const state = storeRef.current.ownerId === ownerId ? storeRef.current.states[intent.deviceId] : null;
+			const state = storeRef.current.ownerId === ownerId ? withLivePresence(storeRef.current.states, liveRef.current)[intent.deviceId] : null;
 			if (!state) return;
 			rotateToken(intent.deviceId, intent.action);
 

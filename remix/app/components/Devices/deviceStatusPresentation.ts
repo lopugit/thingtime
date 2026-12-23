@@ -24,7 +24,8 @@ export function deviceLastSeenLabel(lastSeenAt: string | null | undefined, now =
 	return `Last seen ${parts.join(' ')} ago`;
 }
 
-export function resolvedDevicePresence(summary: Pick<DeviceSummary, 'lastSeenAt' | 'transportStatus'>, now = Date.now()) {
+export function resolvedDevicePresence(summary: Pick<DeviceSummary, 'lastSeenAt' | 'transportStatus' | 'liveLink'>, now = Date.now()) {
+	if (summary.liveLink) return 'online';
 	const presence = deriveDevicePresence(summary.lastSeenAt, now);
 	if (summary.transportStatus === 'offline') return 'offline';
 	if (summary.transportStatus === 'connecting' || summary.transportStatus === 'backoff') return presence === 'offline' ? 'offline' : 'stale';
