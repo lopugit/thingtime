@@ -3,6 +3,8 @@ import { useAccountDraft } from '~/drafts/useAccountDraft';
 import { DraftSaveStatus } from '~/drafts/DraftPicker';
 import React from 'react';
 import { Box, Flex, Text } from '@chakra-ui/react';
+import { X } from 'lucide-react';
+import { timeAgo } from '~/components/Feed/feedTypes';
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { getThingtimeSchema, validateThingtimeCrystal } from '~/schemas/registry';
@@ -20,7 +22,11 @@ import { useTimelineSession } from '~/timeline/TimelineProvider';
 type DefinitionThing = { id: string; author?: { id: string }; thingtime: string[]; crystal: Record<string, any>; updatedAt: string; timelineHeadId?: string };
 type Mode = 'fields' | 'source';
 const DANGER = 'var(--tt-danger, #d6455a)';
-const note = quietStyle('rowHint');
+const note = quietStyle('rowHint', { 'font-size': '12px', 'line-height': '16px' });
+// An unsaved draft is one slim line: a lit dot, how long ago, and two small actions.
+const draftLine = { display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, minHeight: '28px', paddingLeft: '4px', fontSize: '12px', lineHeight: '16px', color: 'var(--tt-text, #5a5a66)' } as const;
+const draftDot = (lit: boolean) => ({ width: '6px', height: '6px', flexShrink: 0, borderRadius: '50%', background: lit ? 'var(--tt-accent, hotpink)' : 'color-mix(in srgb, var(--tt-text, #5a5a66) 35%, transparent)', boxShadow: lit ? '0 0 0 3px color-mix(in srgb, var(--tt-accent, hotpink) 22%, transparent)' : undefined });
+const draftAction = (...extra: Parameters<typeof quietSx>[1][]) => quietSx('buttonPlain', { 'min-height': '24px', padding: '0 6px', 'font-size': '12px', 'font-weight': '500' }, ...extra);
 
 /** The schema that names a Thing's expected fields: its first content kind's. */
 export const thingDataSchema = (thingtime: readonly string[] | undefined) => {
@@ -40,6 +46,7 @@ function Editor({ id, actor, onClose, onSaved, initialMode = 'fields' }: React.C
  const [source, setSource] = React.useState('');
  const [draftBase, setDraftBase] = React.useState<string | null>(null);
  const [mode, setMode] = React.useState<Mode>(initialMode);
+ const [olderDrafts, setOlderDrafts] = React.useState(false);
  const [error, setError] = React.useState('');
  const [saving, setSaving] = React.useState(false);
  const active = React.useRef(true);
@@ -117,26 +124,38 @@ function Editor({ id, actor, onClose, onSaved, initialMode = 'fields' }: React.C
   } catch (failure: any) { if (active.current) setError(failure?.error || failure?.message || 'Could not save'); }
   finally { pending.current = false; if (active.current) setSaving(false); }
  };
+ // Newest first: the lit line is the draft most likely wanted; older ones stay one tap away.
+ const recoverable = [...draft.recoverable].sort((a, b) => String(b.occurredAt).localeCompare(String(a.occurredAt)));
  const segment = (value: Mode, label: string, disabled = false) => <Box as="button" type="button" sx={quietSx(mode === value ? 'segmentOn' : 'segment')} aria-pressed={mode === value} disabled={disabled} onClick={() => setMode(value)}>{label}</Box>;
  return <Box display="grid" gap="12px" minW={0} data-thing-data-editor={mode} aria-busy={!thing && !error ? true : undefined}>
   <Flex gap="8px" wrap="wrap" align="center">
    <Flex sx={quietStyle('segmented')} role="group" aria-label="Edit as">{segment('fields', 'Fields', !!parseError || !thing)}{segment('source', 'Source')}</Flex>
    <Box as="button" type="button" sx={quietSx('buttonPlain')} onClick={() => openThingHistory(id, thing?.thingtime)}>History</Box>
    <Flex marginLeft="auto" gap="8px" align="center" wrap="wrap" justify="flex-end">
-    <DraftSaveStatus status={accountDraft.status} error={accountDraft.error} retry={accountDraft.retry} />
     <Box as="button" type="button" sx={quietSx('buttonPlain')} disabled={saving} onClick={() => { if (!pending.current) onClose(); }}>Cancel</Box>
     <Box as="button" type="button" sx={quietSx('buttonPrimary')} aria-busy={saving || undefined} disabled={saving || !thing || !!parseError || !parsed || staleDraft} onClick={() => void save()}>{saving ? 'Saving…' : 'Save'}</Box>
    </Flex>
   </Flex>
   {staleDraft ? <Flex role="alert" gap="8px" wrap="wrap" align="center"><Text fontSize="sm">This saved Thing changed since your draft, or its original version is unknown. Your draft is preserved. Open History to compare.</Text><Box as="button" type="button" sx={quietSx('buttonQuiet')} disabled={saving} onClick={() => void selectSavedVersion()}>Use latest saved version</Box></Flex> : null}
-  {draft.recoverable.map(event => <Flex key={event.id} gap="8px" wrap="wrap" align="center"><Text fontSize="sm">Unsaved draft · {new Date(event.occurredAt).toLocaleString()}</Text><Box as="button" type="button" sx={quietSx('buttonQuiet')} onClick={() => { const value = event.after?.value as any; if (typeof value?.source === 'string') { if (value.baseUpdatedAt !== thing?.updatedAt) { setError('This Thing changed since the draft. Open History to compare before merging.'); return; } void changeSource(value.source)?.then(() => draft.dismissRecovery(event)).catch(() => {}); } }}>Recover draft</Box><Box as="button" type="button" sx={quietSx('buttonPlain')} onClick={() => void draft.dismissRecovery(event)}>Dismiss</Box></Flex>)}
+  {recoverable.length ? <Box display="grid" role="group" aria-label="Unsaved drafts">
+   {(olderDrafts ? recoverable : recoverable.slice(0, 1)).map((event, index) => <Box key={event.id} sx={draftLine}>
+    <Box as="span" aria-hidden sx={draftDot(index === 0)} />
+    <Box as="span" minWidth={0} title={new Date(event.occurredAt).toLocaleString()}>Unsaved draft · {timeAgo(event.occurredAt)}</Box>
+    <Box as="button" type="button" sx={draftAction({ color: 'var(--tt-ink, #16161a)', 'margin-left': 'auto' })} onClick={() => { const value = event.after?.value as any; if (typeof value?.source === 'string') { if (value.baseUpdatedAt !== thing?.updatedAt) { setError('This Thing changed since the draft. Open History to compare before merging.'); return; } void changeSource(value.source)?.then(() => draft.dismissRecovery(event)).catch(() => {}); } }}>Restore</Box>
+    <Box as="button" type="button" sx={draftAction({ padding: '0', width: '24px' })} aria-label="Dismiss this draft" title="Dismiss" onClick={() => void draft.dismissRecovery(event)}><X size={14} aria-hidden /></Box>
+   </Box>)}
+   {recoverable.length > 1 ? <Box as="button" type="button" sx={draftAction({ 'justify-self': 'start', 'margin-left': '12px' })} aria-expanded={olderDrafts} onClick={() => setOlderDrafts(!olderDrafts)}>{olderDrafts ? 'Hide older drafts' : `${recoverable.length - 1} older`}</Box> : null}
+  </Box> : null}
   {thing ? <fieldset disabled={saving} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>{mode === 'source' || parseError
    ? <Box as="textarea" aria-label="Thing data source" spellCheck={false} autoCapitalize="off" autoCorrect="off" rows={Math.min(40, Math.max(12, source.split('\n').length + 1))} value={source}
       onChange={(event: React.ChangeEvent<HTMLTextAreaElement>) => changeSource(event.target.value)}
       sx={quietSx('field', { display: 'block', width: '100%', height: 'auto', padding: '12px', resize: 'vertical', 'font-family': "var(--tt-font-mono, ui-monospace, Menlo, monospace)", 'font-size': '13px', 'line-height': '1.6', 'white-space': 'pre', 'overflow-wrap': 'normal', 'overflow-x': 'auto' })} />
    : <Thingtime mods={{ layout: 'nested' }} thing={parsed} schema={schema} edit disabled={saving} label="Thing data" onChange={(value: any) => { const text = JSON.stringify(value, null, 2); edited.current = { source: text, value }; changeSource(text); }} />}</fieldset>
    : error ? null : <Text sx={note} role="status">Opening…</Text>}
-  {thing ? <Text role="status" sx={draft.error ? { ...note, color: DANGER } : note}>{draft.error || (draft.saving ? 'Saving draft on this device…' : draft.ready ? 'Draft history saves on this device and syncs to your Timeline.' : 'Connecting Timeline…')}</Text> : null}
+  {thing ? <Flex gap="8px" wrap="wrap" align="center" minHeight="16px">
+   <DraftSaveStatus status={accountDraft.status} error={accountDraft.error} retry={accountDraft.retry} />
+   {draft.error || draft.saving || !draft.ready ? <Text role="status" sx={draft.error ? { ...note, color: DANGER } : note}>{draft.error || (draft.saving ? 'Saving on this device…' : 'Connecting Timeline…')}</Text> : null}
+  </Flex> : null}
   {parseError || error ? <Text role="alert" color={DANGER} fontSize="sm" overflowWrap="anywhere">{parseError || error}</Text> : null}
  </Box>;
 }
