@@ -13,6 +13,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **One rule for what a shared page includes.** A shared page reads
+  only what both its authors and its visitor may read. Your own private parts and
+  other people's public Components work as before. If a page uses another
+  person's Component that shows Things you cannot open, that part now says
+  "Thing not found": ask its author to share those Things with you. APIs:
+  `api.actions-run` 1.51.1, `api.webpages-resolve` 1.35.1, `api.things` 1.84.3,
+  `api.things-fork` 1.9.3, `api.attachment-content` 1.20.1. **Claude (AI)**
 - 2026-12-24: **A copied app uses its own Things.** When you copy an app, the
   requests, conditions and calculations in its Actions now point at the copied
   Things. Before, they kept the original's ids, so lists stayed empty and saves

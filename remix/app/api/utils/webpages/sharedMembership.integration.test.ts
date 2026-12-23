@@ -117,6 +117,7 @@ test('what a shared page includes', { skip: !base && 'Set TT_SHARED_TEST_URL to 
 		const open = await card(visitor, '{go}', everyone, { args: [{ name: 'go', type: 'string' }] });
 		await notIncluded(await page([part(open, { go: own.id })], everyone), own.id);
 		await notIncluded(await page([part(open, { go: own.crystal.actionKey })], everyone), own.crystal.actionKey);
+		await notIncluded(await card(author, '{go}', everyone, { args: [{ name: 'go', type: 'string' }], savedArgs: { go: own.id } }), own.id);
 	});
 
 	await t.test('a value on the page chooses the reference', async () => {
@@ -132,6 +133,10 @@ test('what a shared page includes', { skip: !base && 'Set TT_SHARED_TEST_URL to 
 	const said = await reads(visitor, mine.id, everyone), open = await card(visitor, undefined, everyone, { source: { action: said.id } });
 	await t.test('a public Action that names its own author’s private Thing', async () => missing(await card(author, undefined, everyone, { source: { action: said.id } }), said));
 	await t.test('a public Component whose Action names its author’s private Thing', async () => missing(await page([part(open)], everyone), said));
+	await t.test('a public Component whose private Action names its author’s private Thing', async () => {
+		const inner = await reads(visitor, mine.id, nobody);
+		await missing(await page([part(await card(visitor, inner.id, everyone))], everyone), inner);
+	});
 	const kept = await note(writer, 'kept', only(visitor)), shared = await reads(writer, kept.id, everyone);
 	await t.test('four people: page, Component, Action and visitor', async () => missing(await page([part(await card(maker, shared.id, everyone))], everyone), shared));
 	await t.test('an author’s private Action that calls another person’s', async () => {
@@ -178,8 +183,32 @@ test('what a shared page includes', { skip: !base && 'Set TT_SHARED_TEST_URL to 
 		for (const account of [visitor, author, undefined]) {
 			const { status, data } = await request(`/api/v1/webpages/resolve?id=${home.id}`, 'GET', undefined, account);
 			assert.deepEqual([status, data.refs[own.id], data.refs[shown.id]], [200, null, shown.id], account?.name);
-			await missing(home, stored, account);
+			await missing(home, stored, account ?? null);
 		}
+	});
+
+	await t.test('a private id and an unknown id get one answer', async () => {
+		const own = await reads(visitor, mine.id, nobody), unknown = randomUUID();
+		const home = await page([go(own.id), go(unknown)], everyone);
+		const answers = async (id: string) => [
+			...await Promise.all(ways().map((how) => run(home.id, id, visitor, how))),
+			await request(`/api/v1/things?id=${id}&sharedRoot=${home.id}`, 'GET', undefined, visitor)
+		].map(({ status, data }) => [status, data]);
+		assert.deepEqual(await answers(own.id), await answers(unknown));
+	});
+
+	await t.test('a Component drawn in a post', async () => {
+		const post = async (component: Thing) => {
+			const { data } = await request('/api/v1/things', 'POST', { thingtime: ['post'], acl: everyone, crystal: { type: 'thingtime', thing: { kind: 'thing-collection', items: [{ id: component.id, mode: 'interactive' }] } } }, author);
+			assert.ok(data.thing, data.error);
+			created.push([data.thing.id, author]);
+			return data.thing as Thing;
+		};
+		const text = await note(author, 'posted', nobody), read = await reads(author, text.id, nobody), stored = await reads(author, mine.id, everyone);
+		await includes(await card(author, read.id, everyone), read, 'posted', visitor);
+		await missing(await card(author, stored.id, everyone), stored);
+		const shown = await post(await card(author, read.id, everyone));
+		assert.equal((await request(`/api/v1/things?id=${shown.id}`, 'GET', undefined, visitor)).status, 200);
 	});
 
 	// Ordinary pages, the same before and after.
