@@ -234,7 +234,10 @@ export const friendIdsOf = async (userId: string): Promise<Set<string>> => {
 // The viewer's audience-group memberships — the preload behind tt:group/<id>
 // acl entries (AclViewer.groupIds), shaped exactly like friendIdsOf: member
 // docs carry targetId = the MEMBER's user id (api/utils/groups), so one query
-// on the existing (thingtime, targetId) access pattern answers.
+// on the existing { targetId, thingtime, createdAt, shareId } index answers.
+// Groups inside groups add one aggregation on the same index, whatever the
+// depth. Password vaults do NOT use this; they count direct membership only
+// (passwords/access.ts).
 export const groupIdsOf = async (userId: string): Promise<Set<string>> => {
   const things = await getThingsCollection();
   // Group owners are implicit members: creation deliberately omits an owner
@@ -243,20 +246,85 @@ export const groupIdsOf = async (userId: string): Promise<Set<string>> => {
     things.find({ thingtime: 'group', ownerId: userId } as any).project({ shareId: 1 }).batchSize(100).toArray(),
     things.find({ thingtime: 'group-member', targetId: userId } as any).project({ ownerId: 1, crystal: 1 }).batchSize(100).toArray()
   ]);
-  const ids = new Set<string>(owned.map((doc: any) => String(doc.shareId)));
-  const memberOwners = new Map<string, string>();
-  for (const row of memberships as any[]) {
-    if (typeof row.crystal?.groupId === 'string') memberOwners.set(row.crystal.groupId, String(row.ownerId));
-  }
-  const candidates = [...memberOwners.keys()];
+  // Every verified group with its owner. Also the visited set, so cycles end.
+  const owners = new Map<string, string>(owned.map((doc: any) => [String(doc.shareId), userId]));
   // An orphan/stale membership cannot revive a deleted or differently owned
   // group. Batch root checks through the existing unique shareId index.
-  for (let offset = 0; offset < candidates.length; offset += 100) {
-    const roots = await things.find({ thingtime: 'group', shareId: { $in: candidates.slice(offset, offset + 100) } } as any)
-      .project({ shareId: 1, ownerId: 1 }).batchSize(100).toArray();
-    for (const root of roots as any[]) if (memberOwners.get(String(root.shareId)) === String(root.ownerId)) ids.add(String(root.shareId));
+  const rootOwners = async (ids: string[]): Promise<Map<string, string>> => {
+    const found = new Map<string, string>(), wanted = ids.filter((id) => !owners.has(id));
+    for (let offset = 0; offset < wanted.length; offset += 100) {
+      const roots = await things.find({ thingtime: 'group', shareId: { $in: wanted.slice(offset, offset + 100) } } as any)
+        .project({ shareId: 1, ownerId: 1 }).batchSize(100).toArray();
+      for (const root of roots as any[]) found.set(String(root.shareId), String(root.ownerId));
+    }
+    return found;
+  };
+  const direct = new Map<string, string>();
+  for (const row of memberships as any[]) {
+    if (typeof row.crystal?.groupId === 'string') direct.set(row.crystal.groupId, String(row.ownerId));
   }
-  return ids;
+  const verified: string[] = [];
+  const verify = (id: string, ownerId: string) => { owners.set(id, ownerId); verified.push(id); };
+  for (const [id, ownerId] of await rootOwners([...direct.keys()])) if (direct.get(id) === ownerId) verify(id, ownerId);
+  // Anything above an owned group is owned too, so it is already here, and a
+  // viewer who joined no group pays no further query.
+  if (!verified.length) return new Set(owners.keys());
+  // A group can be a member of another group of the same owner. The depth is
+  // chosen by whoever built those groups, never by this viewer, so the server
+  // walks the whole chain in one aggregation. One start document carries every
+  // joined id; $unwind keeps each result small.
+  const walk = (ids: string[]) => things.aggregate([
+    { $match: { thingtime: 'group', shareId: ids[0] } },
+    { $limit: 1 },
+    { $graphLookup: {
+      from: things.collectionName,
+      startWith: { $literal: ids },
+      connectFromField: 'crystal.groupId',
+      connectToField: 'targetId',
+      restrictSearchWithMatch: { thingtime: 'group-member', 'crystal.memberGroupId': { $exists: true } },
+      as: 'link'
+    } },
+    { $unwind: '$link' },
+    { $project: { _id: 0, ownerId: '$link.ownerId', targetId: '$link.targetId', crystal: '$link.crystal' } }
+  ]).toArray();
+  let links: any[] = [];
+  try {
+    links = await walk([...verified]);
+  } catch (error) {
+    // One owner's chain can exceed MongoDB's $graphLookup memory limit. Walk each
+    // owner alone, so that owner loses only its own nested grants.
+    console.warn('[groups] nested group lookup failed; retrying per owner:', (error as any)?.codeName || (error as Error)?.name);
+    const byOwner = new Map<string, string[]>();
+    for (const id of verified) {
+      const ownerId = owners.get(id)!, ids = byOwner.get(ownerId);
+      if (ids) ids.push(id);
+      else byOwner.set(ownerId, [id]);
+    }
+    for (const ids of byOwner.values()) {
+      try {
+        for (const row of await walk(ids)) links.push(row);
+      } catch { /* Fails closed: this owner's direct groups still count. */ }
+    }
+  }
+  const outerOf = new Map<string, { id: string; ownerId: string }[]>(), claimed = new Set<string>();
+  for (const row of links) {
+    const inner = row.targetId, id = row.crystal?.groupId;
+    if (typeof id !== 'string' || id === inner || row.crystal.memberGroupId !== inner) continue;
+    claimed.add(id);
+    const outer = { id, ownerId: String(row.ownerId) }, known = outerOf.get(inner);
+    if (known) known.push(outer);
+    else outerOf.set(inner, [outer]);
+  }
+  const roots = await rootOwners([...claimed]);
+  // The aggregation checks no owner, so a link counts only once its inner group
+  // is verified. The list grows while it is read, until nothing new is added.
+  for (const inner of verified) {
+    const ownerId = owners.get(inner)!;
+    for (const outer of outerOf.get(inner) || []) {
+      if (!owners.has(outer.id) && outer.ownerId === ownerId && roots.get(outer.id) === ownerId) verify(outer.id, ownerId);
+    }
+  }
+  return new Set(owners.keys());
 };
 
 // ---------------------------------------------------------------------------

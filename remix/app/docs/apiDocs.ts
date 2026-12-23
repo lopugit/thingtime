@@ -10239,10 +10239,11 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.82.0: common crystal.renderArgs, post crystal.thingFrame ('bare'), and the post projection's
     // renderComponent, renderArgs and thingFrame.
     // 1.82.1: a crystal nested deeper than MongoDB stores answers 400 for every kind, not 500.
+    // 1.84.1: a shared editor's save checks references at every position a control can be written in.
     // 1.84.0: appData Actions, and appData: true on a data Thing that an app wrote or that is in its data folder.
     // 1.83.0: Webpages keep an optional viewport ('app').
-    featureVersion: '1.84.0',
-    contractVersion: '1.84.0',
+    featureVersion: '1.84.1',
+    contractVersion: '1.84.1',
 
 
     group: 'things',
@@ -10252,6 +10253,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     endpoint: '/api/v1/things',
     summary: 'One endpoint for every thing: create, read, update/upsert, and delete posts, comments, reactions, and shares. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries. Optional gallery and per-attachment styling is saved in mediaLayout.',
     detail:
+      'Version 1.84.1: the reference check on a shared editor\'s save covers every position a control, a source or a file can be written in. Adding a reference the editor cannot already use answers 403; references already stored never block another edit. Only the owner can add a control whose Action is chosen by a value, or change that value; a shared editor gets 403 with what to do. ' +
       'Version 1.84.0 accepts appData: true on a server Action and the reference $app.dataFolderId in Action steps. An appData Action may use only return, compute, fail, things.get, things.search of own Things, things.create and things.update; saving any other step is refused. A data Thing inside an app data folder, or one that such an Action wrote, is returned with appData: true: show its values as plain text only, with no template, media or link, because another person’s program may have written it. To its owner, a Thing that an Action wrote also carries appWritten: { rootId }, the id of the app that wrote it, when it is known. Rows that Actions, page sources and collections return carry the same two fields. A page’s own template still draws a row as the template says, so leave marked rows of another app out of image, style and link addresses. The mark of a written Thing stays when it is moved, edited, copied, exported and imported, or recovered. No write can set or remove it; the owner removes it with op trust of /api/v1/things/bulk. Until then Thingtime never reads such a Thing as a setting, membership, credential entry or Capability, and run grants do not reach it. ' +
       'Version 1.83.0 accepts an optional Webpage crystal.viewport. "app" makes the live page fill the area under the Thingtime top bar: no footer, no document scrolling, and only the page’s own blocks scroll. Absent, null or "" is an ordinary scrolling page and is not stored; any other value is refused with 400. ' +
       'Version 1.82.1: crystals nest at most 179 levels (the crystal is level 1; each object or list inside it adds one) because MongoDB stores at most 180 per document; a deeper crystal of any kind answers 400 with that bound, and nothing is stored. ' +
@@ -12527,16 +12529,17 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.41.0: Component arguments holding any Thing value, as api.things 1.81.0.
     // 1.42.0: crystal.renderArgs and post crystal.thingFrame, as api.things 1.82.0.
     // 1.42.1: a crystal nested deeper than MongoDB stores answers 400, as api.things 1.82.1.
+    // 1.44.1: the reference check on a shared editor's save, as api.things 1.84.1.
     // 1.44.0: appData Actions, as api.things 1.84.0.
     // 1.43.0: Webpages keep an optional viewport ('app'), as api.things 1.83.0.
-    featureVersion: '1.44.0',
-    contractVersion: '1.44.0',
+    featureVersion: '1.44.1',
+    contractVersion: '1.44.1',
 
     group: 'things',
     title: 'Update thing',
     endpoint: '/api/v1/things/update',
     summary: 'Version 1.38.0 recomputes eligible attached Thing audiences across posts. Updates one of the current user things — crystal payload, acl audience, or tags. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries. Optional gallery and per-attachment styling is saved in mediaLayout.',
-    notes: [BUILDER_FAST_PAGES_NOTE, BUILDER_PITFALLS_NOTE, 'Version 1.42.1: crystals nest at most 179 levels (the crystal is level 1; each object or list inside it adds one) because MongoDB stores at most 180 per document; a deeper crystal of any kind answers 400 with that bound, and the stored Thing is unchanged.', "Version 1.42.0 accepts crystal.renderArgs (Component argument values; null or {} clears it by removing the key, omission preserves) and post crystal.thingFrame ('bare', or null for the standard frame), as api.things 1.82.0.", 'Version 1.41.0 accepts the same Component arguments holding any Thing value (untyped descriptors, Thing/list defaults, savedArgs and block args) as api.things 1.81.0.', "Version 1.39.0 accepts thingtime ['post', 'comment'] on a text-only ['comment'] Thing, as api.things 1.79.0.", 'Version 1.36.0 accepts the same expanded template blocks (value, part, wrap, tt-effect, tt-dialog) as api.things 1.76.0.', "Version 1.35.0 accepts a post crystal patch { width: 'full' } to let the post span the page, and { width: null } to return it to the reading column, as api.things 1.75.0.", 'Version 1.34.0 accepts the same child templates, expressions, tt-effect and tt-style additions as api.things 1.74.0.', BUILDER_PARITY_NOTE, 'Version 1.33.0 accepts the same component-block props and ttEach before/after nodes as api.things 1.73.0.', BUILDER_LISTS_NOTE, 'Version 1.30.1 accepts empty or cleared text/HTML blocks and preserves complete text without truncation. Optional null values retain their existing empty/default semantics; access checks and render sanitization remain enforced.', 'Version 1.30 accepts the same editable tt-pdf / tt-pdf-page element blocks under ordinary CAS, media dependency and ACL validation.', 'Version 1.29.0 validates and preserves saved Component/Webpage source retainOnInputChange for existing non-ID input names.', 'Version 1.28.0 validates and preserves v5 folder-backup uploadPolicy without implying CPU, scan or download support.', 'Version 1.21.0 validates and preserves optional v4 Photos upload pacing, hourly budget and notification cadence on private File Sync configurations.', 'Version 1.20.0 removes the application JSON body-size ceiling for authenticated shared-content writes after authorization and rate admission.', "Version1.19 accepts the same new authored intrinsic boundaries and expanded typed input descriptors through normal CAS/ACL validation. Rich-text latest-save capture and menu actions use existing authorized Action execution.", 'Saved tt-mapbox element children form an editable marker template, including ordinary saved Component references resolved through the canonical ACL-checked composition. Each marker receives point and item data scopes. data-tt-reveal on an authored element reveals its own container when the bound value changes.'],
+    notes: [BUILDER_FAST_PAGES_NOTE, BUILDER_PITFALLS_NOTE, 'Version 1.44.1: the reference check on a shared editor\'s save covers every position a control, a source or a file can be written in. Adding a reference the editor cannot already use answers 403; references already stored never block another edit. Only the owner can add a control whose Action is chosen by a value, or change that value; a shared editor gets 403 with what to do.', 'Version 1.42.1: crystals nest at most 179 levels (the crystal is level 1; each object or list inside it adds one) because MongoDB stores at most 180 per document; a deeper crystal of any kind answers 400 with that bound, and the stored Thing is unchanged.', "Version 1.42.0 accepts crystal.renderArgs (Component argument values; null or {} clears it by removing the key, omission preserves) and post crystal.thingFrame ('bare', or null for the standard frame), as api.things 1.82.0.", 'Version 1.41.0 accepts the same Component arguments holding any Thing value (untyped descriptors, Thing/list defaults, savedArgs and block args) as api.things 1.81.0.', "Version 1.39.0 accepts thingtime ['post', 'comment'] on a text-only ['comment'] Thing, as api.things 1.79.0.", 'Version 1.36.0 accepts the same expanded template blocks (value, part, wrap, tt-effect, tt-dialog) as api.things 1.76.0.', "Version 1.35.0 accepts a post crystal patch { width: 'full' } to let the post span the page, and { width: null } to return it to the reading column, as api.things 1.75.0.", 'Version 1.34.0 accepts the same child templates, expressions, tt-effect and tt-style additions as api.things 1.74.0.', BUILDER_PARITY_NOTE, 'Version 1.33.0 accepts the same component-block props and ttEach before/after nodes as api.things 1.73.0.', BUILDER_LISTS_NOTE, 'Version 1.30.1 accepts empty or cleared text/HTML blocks and preserves complete text without truncation. Optional null values retain their existing empty/default semantics; access checks and render sanitization remain enforced.', 'Version 1.30 accepts the same editable tt-pdf / tt-pdf-page element blocks under ordinary CAS, media dependency and ACL validation.', 'Version 1.29.0 validates and preserves saved Component/Webpage source retainOnInputChange for existing non-ID input names.', 'Version 1.28.0 validates and preserves v5 folder-backup uploadPolicy without implying CPU, scan or download support.', 'Version 1.21.0 validates and preserves optional v4 Photos upload pacing, hourly budget and notification cadence on private File Sync configurations.', 'Version 1.20.0 removes the application JSON body-size ceiling for authenticated shared-content writes after authorization and rate admission.', "Version1.19 accepts the same new authored intrinsic boundaries and expanded typed input descriptors through normal CAS/ACL validation. Rich-text latest-save capture and menu actions use existing authorized Action execution.", 'Saved tt-mapbox element children form an editable marker template, including ordinary saved Component references resolved through the canonical ACL-checked composition. Each marker receives point and item data scopes. data-tt-reveal on an authored element reveals its own container when the bound value changes.'],
 
     detail:
       'Version 1.44.0 validates appData: true and $app.dataFolderId on Actions, as api.things 1.84.0 does. ' +
@@ -12792,15 +12795,16 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'groups',
-    // 1.3.0: optional description.
-    featureVersion: '1.3.0', contractVersion: '1.3.0',
+    // 1.3.0: optional description. 1.4.0: groups inside a group.
+    featureVersion: '1.4.0', contractVersion: '1.4.0',
     group: 'things',
     title: 'Audience groups',
     endpoint: '/api/v1/groups',
     summary: 'Reusable "share with these people" lists for custom-audience things.',
     detail:
+      'Version 1.4.0 lets a group be a member of another group of the same owner. Send memberGroupIds on POST, memberGroupIds on PATCH to replace the whole nested list, or addMemberGroupIds / removeMemberGroupIds on PATCH as idempotent deltas. Everyone in the inner group then counts as a member of the outer group for tt:group/<id> audiences and run grants, through any number of levels. Removing the inner group or a person in it, or deleting either group, ends that access on the next request. Groups may contain each other: resolution stops at a group it has already counted. A group cannot contain itself, and an id that is missing or belongs to someone else is refused with the same 400. The nested lists must be arrays: memberGroupIds: null answers 400, while memberIds: null means an empty list. Each group returns memberGroups, its direct nested groups as { id, name }; memberCount and members stay the direct people only, and a delta also returns memberGroupCount. Only the owner of a group may nest groups in it, and only groups that they own. Nesting grants this: a member of an inner group counts as a member of every outer group above it, for audience checks and run grants, within the same owner. Nesting does not grant this: shared password vaults and home-group checks count direct members only, and nothing crosses from one owner to another. ' +
       'Version 1.3.0 adds an optional description on POST and PATCH (null clears it), returned with the group, so a group can say what the role is for. ' +
-      'Groups power the custom visibility picker: make one once, then grant it on any thing with an acl entry tt:group/<group id> (optionally suffixed /comment or /write for capabilities — see the things endpoint). GET lists your groups with member profiles; POST { name, memberIds? } creates one (members are user ids); PATCH { id, name?, memberIds? } renames or REPLACES the member list whole for compatibility. PATCH { id, addMemberIds?, removeMemberIds? } applies an idempotent member delta and returns { membership: { id, memberCount } } so clients can send arbitrarily many members in successive bounded requests without returning the entire group each time. Replacement and delta fields cannot be mixed. DELETE { id } removes the group and its memberships. Members are stored relationally as group-member things (FUNDAMENTALS §3) so membership checks ride existing indexes. Group and membership totals have no product ceiling; group and member rows use the normal content storage accounting and subscription admission. Group writes serialize through the group root in one transaction; deleting a group retires every tt:group acl entry that referenced it (the entries become inert).',
+      'Groups power the custom visibility picker: make one once, then grant it on any thing with an acl entry tt:group/<group id> (optionally suffixed /comment or /write for capabilities — see the things endpoint). GET lists your groups with member profiles; POST { name, memberIds? } creates one (members are user ids); PATCH { id, name?, memberIds? } renames or REPLACES the member list whole for compatibility. PATCH { id, addMemberIds?, removeMemberIds? } applies an idempotent member delta and returns { membership: { id, memberCount, memberGroupCount } } so clients can send arbitrarily many members in successive bounded requests without returning the entire group each time. Replacement and delta fields cannot be mixed. DELETE { id } removes the group and its memberships. Members are stored relationally as group-member things (FUNDAMENTALS §3) so membership checks ride existing indexes. Group and membership totals have no product ceiling; group and member rows use the normal content storage accounting and subscription admission. Group writes serialize through the group root in one transaction; deleting a group retires every tt:group acl entry that referenced it (the entries become inert).',
     auth: { mode: 'session', description: 'Full session only — tokens and apps cannot manage your audience groups.' },
     methods: ['GET', 'POST', 'PATCH', 'DELETE'],
     steps: [
@@ -12816,15 +12820,18 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       { name: 'Replace members', description: 'Member list replaces whole.', method: 'PATCH', body: { id: '<group id>', memberIds: ['<user id>'] } },
       { name: 'Add members', description: 'Add one transport batch without replacing others.', method: 'PATCH', body: { id: '<group id>', addMemberIds: ['<user id>'] } },
       { name: 'Remove members', description: 'Remove one transport batch without replacing others.', method: 'PATCH', body: { id: '<group id>', removeMemberIds: ['<user id>'] } },
+      { name: 'Nest a group', description: 'Everyone in the inner group becomes a member too.', method: 'PATCH', body: { id: '<group id>', addMemberGroupIds: ['<inner group id>'] } },
       { name: 'Delete', description: 'Group + memberships.', method: 'DELETE', body: { id: '<group id>' } }
     ],
     responseExamples: [
       {
         status: 201,
         description: 'Created.',
-        body: { ok: true, group: { id: 'group-uuid', name: 'Study group 📚', memberCount: 2, members: [] } }
+        body: { ok: true, group: { id: 'group-uuid', name: 'Study group 📚', memberCount: 2, members: [], memberGroups: [] } }
       },
-      { status: 400, description: 'Unknown member.', body: { ok: false, error: 'Unknown member user id: …' } }
+      { status: 200, description: 'Member delta applied.', body: { ok: true, membership: { id: 'group-uuid', memberCount: 2, memberGroupCount: 1 } } },
+      { status: 400, description: 'Unknown member.', body: { ok: false, error: 'Unknown member user id: …' } },
+      { status: 400, description: 'A nested group that is missing or not yours.', body: { ok: false, error: 'Unknown group id: …' } }
     ],
     notes: [
       'Group membership updates propagate live: acl entries reference the group by id, and the read path resolves the viewer’s memberships per request.',
@@ -12833,13 +12840,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'groups-audience-sources',
-    featureVersion: '1.1.0', contractVersion: '1.1.0',
+    // 1.2.0: each group carries memberGroups.
+    featureVersion: '1.2.0', contractVersion: '1.2.0',
     group: 'things',
     title: 'Audience sources',
     endpoint: '/api/v1/groups/audience-sources',
     summary: 'Everything the custom-audience picker prefills: friends, connections, recent people, groups.',
     detail:
-      'GET returns { friends, connections, recents, groups } for the signed-in user — friends are accepted friendships, connections are people you follow, recents are owners of things you recently engaged with (comments, reactions, saves, shares), and groups are your audience groups with member profiles. One call, viewer-private, no-store. Use /api/v1/users/search to find anyone outside these lists.',
+      'GET returns { friends, connections, recents, groups } for the signed-in user — friends are accepted friendships, connections are people you follow, recents are owners of things you recently engaged with (comments, reactions, saves, shares), and groups are your audience groups with member profiles and memberGroups (the groups directly inside each one). One call, viewer-private, no-store. Use /api/v1/users/search to find anyone outside these lists.',
     auth: { mode: 'session', description: 'Full session only — this is your private social context.' },
     methods: ['GET'],
     steps: ['GET, then render the sections; search fills the gaps.'],
@@ -14432,14 +14440,16 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   endpoint({
     id: 'things-fork',
     // 1.4.0: root render media bindings preserve split-fragment template behavior.
-    featureVersion: '1.9.0',
-    contractVersion: '1.9.0',
+    // 1.9.1: a copy rebinds Actions and files at every position a control can be written in.
+    featureVersion: '1.9.1',
+    contractVersion: '1.9.1',
 
     group: 'things',
     title: 'Copy a shared composition',
     endpoint: '/api/v1/things/fork',
     summary: 'Create an independent private copy of readable standalone content, including pages, components, actions, schema controls and data with extended content and bound post-purpose file galleries; independently readable foreign components include their authored same-author children. Bound files keep their copied home target and gallery order, even when also embedded elsewhere. Linked gallery entries become new private quota-accounted records with the same validated external URL and annotations; external bytes are never fetched, stored or redirected by the content endpoint. Flagged linked media cannot be re-minted as unflagged. Non-post purposes are excluded and unavailable or unsupported files fail the copy instead of silently dropping a gallery.',
-    detail: 'Version 1.9 copies an app of any size: copiedThings and sharedDependencies are subscription-tier settings and every tier is unlimited. See docs/tier-feature-limits.md. ' +
+    detail: 'Version 1.9.1 also copies and rebinds the Actions and files the caller can read themselves at positions that give visitors nothing, such as a dialog trigger. ' +
+      'Version 1.9 copies an app of any size: copiedThings and sharedDependencies are subscription-tier settings and every tier is unlimited. See docs/tier-feature-limits.md. ' +
       'Forked webpages omit the optional automatic Action opt-in. Version 1.8.1 accepts the passive builder-thing provenance marker alongside an otherwise supported standalone content root for shared dependency, media, action, copy and export traversal. The marker alone, unknown/control kinds, target-attached roots and inaccessible audiences remain refused. Unlisted targets and shared roots accept their canonical id without a secret key; existing identity, engagement, write, scope and moderation rules still apply. ' +
       'Revalidates the root audience and traverses stored component, action, schema and data references, including saved component arguments and every persisted page instance. Copies readable relational comments and nested replies in parent-first order (up to 512 Things, files and comments; larger copies fail without truncation), including comments on media and each nested gallery. Creates fresh caller-owned private Things through normal quota and schema gates. Rewrites executable references and capability scopes to copied ids; never edits the original or overwrites a prior fork. Templated controls retain their editable arguments and receive a bounded ttActionRefs array of [original resolved reference, copied id] pairs on the authored control node. The renderer applies the first matching pair once after ttAction interpolation, never to labels or inputs, and strips the marker from rendered output. Unused pairs are not access grants. Deferred tt-collection/Collection itemTemplate controls participate in stored dependency discovery and copying; row runtime values never grant authority. Version 1.8 also rewrites literal map source Actions to their copied IDs without changing map input data. Dialog closeOnAction references follow copied actions without independently granting access. Forks of forks rebind to their own actions. Missing dependencies fail before writes. Failed writes trigger best-effort cleanup of exact newly created ids; a cleanup failure is reported explicitly. Repeated successful calls create separate copies.',
 

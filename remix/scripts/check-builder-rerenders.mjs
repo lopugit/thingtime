@@ -22,7 +22,7 @@ import { join, resolve } from 'node:path';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { parseArgs } from 'node:util';
-import { templateQueryKeys } from '../app/components/ComponentsLibrary/componentTemplate.ts';
+import { templateQueryKeys, uiStepsOf } from '../app/components/ComponentsLibrary/componentTemplate.ts';
 
 const QUIET_MS = 1_000, SETTLE_MS = 60_000;
 const root = resolve(import.meta.dirname, '..'), require = createRequire(join(root, 'package.json'));
@@ -43,13 +43,17 @@ const readPage = async (path) => {
 
 // The renderer's own rule decides, one string at a time, so each finding has a path.
 const lint = ({ blocks, components }) => {
-	const found = [];
+	const found = [], steps = new Set();
 	const walk = (owner, value, path) => {
 		if (typeof value === 'string') { if (templateQueryKeys(value) === null) found.push({ ...owner, path, text: value.length > 80 ? `${value.slice(0, 80)}…` : value }); }
 		else if (Array.isArray(value)) value.forEach((entry, index) => walk(owner, entry, `${path}[${index}]`));
-		else if (value && typeof value === 'object') for (const [key, entry] of Object.entries(value)) {
-			if (templateQueryKeys(key) === null) found.push({ ...owner, path: `${path}.${key}`, text: key });
-			walk(owner, entry, `${path}.${key}`);
+		else if (value && typeof value === 'object') {
+			for (const step of uiStepsOf(value)) steps.add(step);
+			for (const [key, entry] of Object.entries(value)) {
+				if (key === 'op' && entry === 'query' && steps.has(value)) continue;
+				if (templateQueryKeys(key) === null) found.push({ ...owner, path: `${path}.${key}`, text: key });
+				walk(owner, entry, `${path}.${key}`);
+			}
 		}
 	};
 	// Only the values of source inputs are templates: `query` is a fine input name.

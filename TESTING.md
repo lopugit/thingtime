@@ -85,6 +85,19 @@ Manual, with two synthetic accounts, one group and a synthetic board that has
 - [ ] A folder lists what is inside, **Show more** loads the next page, and a
       folder inside it opens with **Open** and returns with **Back to**.
 - [ ] A new group can say what it is for, and the text shows beside its tick.
+
+### Groups inside a group
+
+Automated, on a loopback server with a disposable replica set and at least three
+free sign-ups (10 per 15 minutes):
+`NESTED_GROUPS_TEST_BASE=http://127.0.0.1:<api port> npm --prefix remix run test:groups:nested:integration`.
+
+- [ ] In the custom audience picker, open **Groups inside a group**, choose
+      Outer, tick Inner and save. A member of Inner can now open a Thing shared
+      with Outer; an outsider cannot. Untick Inner, remove the member from Inner,
+      or delete either group: access ends on the next request. Put Outer inside
+      Inner as well: pages still load. Outer's own people count does not change,
+      and a password vault shared with Outer stays closed to Inner's members.
 - [ ] Desktop and 390 px, light and dark, and keyboard only: every tick has a
       visible focus ring, and long names wrap.
 ## App data folder: each person's own data (2026-12-23)
@@ -446,7 +459,13 @@ from `remix/`. See [fast Builder pages](docs/builder-performance.md).
 
 - [ ] `npm --prefix remix run test:builder-rerenders:browser` passes. For a
       changed page, run `check:builder-rerenders` on its export for each key a
-      control writes: only the Components that read the key redraw.
+      control writes: only the Components that read the key redraw. A Component
+      with `tt-change` or `tt-mapbox` is the one exception.
+- [ ] On a page with a `tt-select`, a filtered `tt-collection`, a `tt-dialog`
+      and a `tt-effect`, change a page-state key they read: each follows it.
+      Change one they do not read: an open list, dialog or "Show more" stays as
+      it is. Repeat with the same controls as Builder blocks directly on the
+      page, and with a saved Component inside a section that has its own source.
 - [ ] On a page with a filters component and a 50+ card list component, open
       DevTools with a 4–6× CPU slowdown at 360px. Type a word into a page-state
       text field the list does not read (for example a profile name): every
@@ -10343,6 +10362,13 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       private media refs. Negotiate `api.attachment-content >= 1.2.0`; forward
       `sharedRoot` plus the key only to the exact first-party content endpoint.
       Explicit audio downloads use the same context without persisting its URL.
+- [ ] Reference discovery covers every position a control, a source or a file
+      can be written in. Run `sharedReferencePositions.integration.test.ts`
+      against a disposable local stack: a shared editor adding a reference they
+      cannot use gets 403, the owner and unrelated edits get 200, a visitor's
+      runs do not change, and a copy uses its own Actions. A control whose Action
+      is chosen by a value: only the owner adds it or changes that value (403
+      with what to do), and every other edit beside it gets 200.
 - [ ] Shared component media supplied through argument defaults or savedArgs
       renders signed out with the root context at desktop/mobile widths.
       Saved values override defaults; replacing one removes the old grant.

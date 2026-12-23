@@ -5,11 +5,11 @@ import { useApi } from '~/hooks/useApi';
 import { NativeControlsEnabled } from './NativeComponentControls';
 import { appendCollectionPage, collectionOffsetPage, collectionSource, collectionTarget, type CollectionPage } from './collectionSource';
 import { sourceFailure } from './sourceFailure';
-import { clearSourceCache, readSourceCache, useWebpageRuntime, writeSourceCache } from './webpageRuntime';
+import { clearSourceCache, readSourceCache, useStableWebpageRuntime, writeSourceCache } from './webpageRuntime';
 
 /** Same viewer/shared read boundary and cache as ordinary Component sources. */
 export function useCollectionSource(raw: unknown) {
-	const runtime = useWebpageRuntime();
+	const runtime = useStableWebpageRuntime();
 	const enabled = React.useContext(NativeControlsEnabled);
 	const api = useApi();
 	const apiRef = React.useRef(api);
