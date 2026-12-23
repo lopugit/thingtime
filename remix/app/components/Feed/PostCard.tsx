@@ -1,4 +1,5 @@
 import { NameWithBadges } from '~/components/Badges/UserBadges';
+import { badgeUserId } from '~/components/Badges/userBadgesCore';
 import { PostAsSelect } from '~/components/Characters/PostAsSelect';
 import { PostLinkedThings } from './PostLinkedThings';
 import { CollectionList } from '~/components/Collections/CollectionList';
@@ -279,8 +280,6 @@ const notifyCommentAdded = (callback?: () => void | Promise<unknown>) => {
 };
 
 const authorName = (author: FeedAuthor | null) => (author ? getUserDisplayName(author) : 'Anonymous 👻');
-// A synced post's author is not a Thingtime user, so nobody's badges belong there.
-const badgeUserId = (author: FeedAuthor | null) => (author && !author.external ? author.id : null);
 
 // The author's USER flair in the post's subspace (api/utils/subspaces — a
 // template they picked or custom text a mod allowed): a small pill right
