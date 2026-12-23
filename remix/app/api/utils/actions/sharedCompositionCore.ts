@@ -5,7 +5,10 @@ import { defaultsFromArgs, sanitizeArgSpecs, visitStoredTemplateActions, iterate
 
 // Only executable, persisted references form composition edges. Runtime input
 // and arbitrary metadata never grant read authority.
-export type CompositionReference = { kind: 'component' | 'action' | 'data' | 'schema'; ref: string; optional?: true; args?: Record<string, unknown> };
+export type CompositionReference = { kind: 'component' | 'action' | 'data' | 'schema'; ref: string; optional?: true; args?: Record<string, unknown>;
+	/** Checked when a collaborator saves and followed by a copy with the reader's
+	 * own access. It gives a page's visitors nothing. */
+	unshared?: true };
 const literal = (value: unknown): value is string => typeof value === 'string' && !!value.trim() && value.length <= 128 && !/[{}$\s]/.test(value);
 
 export const storedComponentScope = (crystal: Record<string, any>, args?: Record<string, unknown>): Record<string, unknown> => {
@@ -18,14 +21,15 @@ export const storedComponentScope = (crystal: Record<string, any>, args?: Record
 
 export const compositionReferences = (kinds: string[], crystal: Record<string, any>, args?: Record<string, unknown>, guard: WorkGuard = serverScanGuard()): CompositionReference[] => {
 	const refs = new Map<string, CompositionReference>();
-	const add = (kind: CompositionReference['kind'], ref: unknown, optional = false) => {
+	const add = (kind: CompositionReference['kind'], ref: unknown, optional = false, unshared = false) => {
 		if (!literal(ref)) return;
 		const key = `${kind}:${ref}`;
-		if (refs.has(key) && !refs.get(key)?.optional) return;
-		refs.set(key, { kind, ref, ...(optional ? { optional: true as const } : {}) });
+		const known = refs.get(key);
+		refs.set(key, { kind, ref, ...(optional && (!known || known.optional) ? { optional: true as const } : {}), ...(unshared && (!known || known.unshared) ? { unshared: true as const } : {}) });
 	};
 	const source = (value: any) => add('action', value?.action);
-	const render = () => visitStoredTemplateActions(crystal.render, kinds.includes('component') ? storedComponentScope(crystal, args) : {}, (ref) => add('action', ref), guard);
+	const template = (value: unknown, scope: Record<string, unknown>) => visitStoredTemplateActions(value, scope, (ref, _node, _raw, found) => add('action', ref, false, found.unshared), guard);
+	const render = () => template(crystal.render, kinds.includes('component') ? storedComponentScope(crystal, args) : {});
 	if (kinds.includes('webpage')) visitStoredBlocks(crystal.blocks, (block, scope) => {
   if (block.type === 'component' && literal(block.component)) {
    const blockArgs = block.args && typeof block.args === 'object' && !Array.isArray(block.args) ? block.args : undefined;
@@ -33,7 +37,7 @@ export const compositionReferences = (kinds: string[], crystal: Record<string, a
   }
   source(block.source);
   if (block.type === 'collection') source(block.props?.source);
-  if (block.type === 'element') visitStoredTemplateActions(blockActionTemplate(block), scope, ref => add('action',ref), guard);
+  for (const value of blockTemplates(block)) template(value, scope);
  });
 	if (kinds.includes('component')) { source(crystal.source); render(); }
 	if (kinds.includes('schema')) render();
@@ -87,6 +91,19 @@ export function wrappedChildFrame(block: Record<string, any>, scope: Record<stri
 }
 // An element block keeps its ttReorder spec ({ action, inputs, handle, ttActionRefs }) whole in data-tt-reorder.
 export const blockActionTemplate = (block: Record<string,any>) => ({tag:block.tag,props:block.props,ttAction:block.props?.['data-tt-action'],ttActionRefs:block.props?.['data-tt-action-refs'],ttReorder:block.props?.['data-tt-reorder']});
+/** Everything a page block resolves as a template: its element, what an expanded
+ * ttUse or ttSlot hands on, and what a computed value draws when it fails. */
+export const blockTemplates = (block: Record<string, any>): Record<string, any>[] => {
+	if (block.type !== 'element') return [{ props: block.props }];
+	const { wrap, value } = block;
+	return [
+		blockActionTemplate(block),
+		...(wrap?.ttUse !== undefined ? [{ ttUse: wrap.ttUse, props: wrap.props }] : []),
+		...(wrap?.ttSlot !== undefined ? [{ ttSlot: wrap.ttSlot, bind: wrap.bind }] : []),
+		// ttTemplate: a position visitors are given nothing from.
+		...(value?.ttExpr !== undefined ? [{ ttTemplate: value.onError }] : [])
+	];
+};
 
 export function* iterateStoredBlocks(nodes: unknown, signal?: AbortSignal): Generator<{ block: Record<string, any>; scope: Record<string, unknown> } | null> {
 	const stack: { items: Iterator<any>; scope: Record<string, unknown>; callers: Record<string, unknown>[]; owner?: object }[] = [];
@@ -116,7 +133,7 @@ export function* iterateStoredCompositionReferences(kinds: string[], crystal: Re
 		yield { kind, ref: value, ...(optional ? { optional: true as const } : {}) };
 	};
 	const render = function* (value: unknown, scope: Record<string, unknown>): Generator<CompositionReference | null> {
-		for (const step of iterateStoredTemplateActions(value, scope, options.signal)) yield step ? { kind: 'action', ref: step.action } : null;
+		for (const step of iterateStoredTemplateActions(value, scope, options.signal)) yield step ? { kind: 'action', ref: step.action, ...(step.unshared ? { unshared: true as const } : {}) } : null;
 	};
 	if (kinds.includes('webpage')) for (const step of iterateStoredBlocks(crystal.blocks, options.signal)) {
 		if (!step) { yield null; continue; }
@@ -126,7 +143,7 @@ export function* iterateStoredCompositionReferences(kinds: string[], crystal: Re
 		}
 		yield* ref('action', block.source?.action);
 		if (block.type === 'collection') yield* ref('action', block.props?.source?.action);
-		if (block.type === 'element') yield* render(blockActionTemplate(block), scope);
+		for (const template of blockTemplates(block)) yield* render(template, scope);
 	}
 	if (kinds.includes('component')) { yield* ref('action', crystal.source?.action); yield* render(crystal.render, storedComponentScope(crystal, options.args)); }
 	if (kinds.includes('schema')) yield* render(crystal.render, {});

@@ -375,13 +375,16 @@ const asDrawn = <T>(budget: ResolveBudget, work: () => T): T => {
 const AUTHORED = new WeakSet<object>();
 /** ttMerge results: free of control keys from data, though not all authored. */
 const CLEANED = new WeakSet<object>();
-const CONTROL_PROP = /^data-tt-(?:action|reorder|modifier-action)/;
+// Attribute names ignore case in a page, so these do too.
+const CONTROL_PROP = /^data-tt-(?:action|reorder|modifier-action)/i;
+/** The attributes that name the Action a control runs. */
+const ACTION_PROP = /^data-tt-(?:action|reorder)$/i;
 // Data inside a row template is resolved once more, so there template operators
 // are dropped too.
-const ROW_CONTROL_PROP = /^(?:tt[A-Z]|data-tt-(?:action|reorder|modifier-action))/;
+const ROW_CONTROL_PROP = { test: (key: string): boolean => /^tt[A-Z]/.test(key) || CONTROL_PROP.test(key) };
 const MAP_SOURCES = ['favouritesSource', 'routeSource', 'pointsSource'];
 const SOURCE_PROPS = new Set(['source', ...MAP_SOURCES]);
-const DRAWN_PROPS = new Set(['itemTemplate', 'triggerContent', 'closeContent']);
+export const DRAWN_PROPS = new Set(['itemTemplate', 'triggerContent', 'closeContent']);
 const isAuthored = (value: unknown): boolean => value === null || typeof value !== 'object' || AUTHORED.has(value);
 
 /** Drop the Action sources of a node's props that came from data. */
@@ -1010,6 +1013,17 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 		spendChars(budget, key.length);
 		out[key] = resolved;
 	}
+	// A copy's ttActionRefs also rebind the Action keys written on the record
+	// itself: a control attribute, or a source's `action`.
+	if (Array.isArray(template.ttActionRefs))
+		for (const key of Object.keys(out)) {
+			const raw = out[key];
+			if (typeof raw !== 'string' || !(key === 'action' || ACTION_PROP.test(key))) continue;
+			const action = actionReference(template, raw.trim());
+			if (action === raw.trim()) continue;
+			spendChars(budget, action.length);
+			out[key] = action;
+		}
 	// ttAction: '<actionKey-or-id>' on a node marks it as a runnable control.
 	// It resolves to data-tt-action / data-tt-action-inputs attributes (the
 	// ONLY two data-* props the sanitising renderers allowlist); an
@@ -1069,7 +1083,7 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 	// otherwise. Single images keep the browser default.
 	if (budget.slice !== null && budget.rows && (tag === 'img' || tag === 'chakra:Image') && isPlainObject(out.props) && out.props.loading === undefined)
 		out.props = { loading: 'lazy', ...(tag === 'img' ? { decoding: 'async' } : {}), ...out.props };
-	if (out.tag === 'tt-mapbox' && isPlainObject(out.props) && 'pointsSource' in out.props) {
+	if (tag === 'tt-mapbox' && isPlainObject(out.props) && 'pointsSource' in out.props) {
 		const authoredSource = isPlainObject(template.props) ? template.props.pointsSource : undefined;
 		// Only the persisted literal Action may be invoked. The map resolves
 		// its ordinary input values against its own live scope.
@@ -1188,14 +1202,6 @@ export const literalMapSourceAction = (source: unknown): string | undefined => {
 	return typeof action === 'string' && action && action.length <= 128 && !/[{}$\s]/.test(action) ? action : undefined;
 };
 
-export const visitStoredMapSourceActions = (props: unknown, visit: (action: string, source: Record<string, unknown>) => void): void => {
-	if (!isPlainObject(props)) return;
-	for (const source of [props.favouritesSource, props.routeSource, props.pointsSource]) {
-		const action = literalMapSourceAction(source);
-		if (action && isPlainObject(source)) visit(action, source);
-	}
-};
-
 const showsAnyItem = (spec: Record<string, unknown>): boolean => paginates(spec) || ['where', 'search', 'sort'].some((key) => spec[key] !== undefined);
 /** The stored items a ttEach can draw. A keyed list whose key is only known at
  * run time can draw the list under any key. */
@@ -1204,152 +1210,6 @@ const storedListValues = (spec: Record<string, unknown>, scope: ComponentScope):
 	if (spec.keyArg === undefined || !isPlainObject(value)) return listValues(value);
 	const key = argValue(scope, String(spec.keyArg));
 	return key === undefined ? Object.values(value).flatMap(listValues) : listValues(keyedScopeValue(scope, String(spec.arg), spec.keyArg));
-};
-
-// Visit executable positions in every authored branch, using the same token,
-// repeat and own-property semantics as rendering. Arguments are data, never
-// new template syntax. The caller supplies persisted scope only. Unknown loop
-// values get one unbound visit so literal controls remain discoverable without
-// inventing item/index values from visitor input. The server passes its guard.
-export const visitStoredTemplateActions = (
-	template: unknown,
-	scope: ComponentScope,
-	visit: (action: string, node: Record<string, unknown>, raw: string) => void,
-	guard?: WorkGuard
-): void => {
-	const budget = startBudget({ guard, preserveUnboundTokens: true });
-	const walk = (value: unknown, current: ComponentScope, depth = 0): void => {
-		if (spent(budget) || !value || typeof value !== 'object') return;
-		spendValue(budget);
-		if (Array.isArray(value)) {
-			for (const child of value) {
-				if (spent(budget)) break;
-				walk(child, current, depth + 1);
-			}
-			return;
-		}
-		const node = value as Record<string, unknown>;
-		const child = (next: unknown, nextScope = current) => walk(next, nextScope, depth + 1);
-		if ('ttArg' in node) return;
-		if ('ttMap' in node) {
-			const spec = isPlainObject(node.ttMap) ? node.ttMap : {};
-			child(spec.default);
-			if (isPlainObject(spec.values))
-				for (const branch of Object.values(spec.values)) {
-					if (spent(budget)) break;
-					child(branch);
-				}
-			return;
-		}
-		if ('ttIf' in node) {
-			const spec = isPlainObject(node.ttIf) ? node.ttIf : {};
-			child(spec.then);
-			child(spec.else);
-			return;
-		}
-		if ('ttFormat' in node || 'ttCount' in node) return;
-		if ('ttExpr' in node) {
-			child(node.onError);
-			return;
-		}
-		if ('ttLet' in node) {
-			// Bound names are worked out at run time, so discovery visits the
-			// node with them unbound, like an unknown loop value.
-			const spec = isPlainObject(node.ttLet) ? node.ttLet : {};
-			const names = isPlainObject(spec.bind) ? Object.keys(spec.bind) : [];
-			child(spec.onError);
-			child(spec.node, { ...current, ...Object.fromEntries(names.map((name) => [name, undefined])) });
-			return;
-		}
-		if ('ttTemplates' in node) {
-			// A template's props, slot values and page context are run-time
-			// values: discovery visits each body once with them unbound. Action
-			// references inside a template are therefore literal; a control the
-			// caller chooses belongs in a slot, which is visited where it is used.
-			const unbound = { props: undefined, slot: undefined };
-			for (const [, body] of templateDefinitions(node.ttTemplates)) {
-				if (spent(budget)) break;
-				child(body, unbound);
-			}
-			child(templatesBody(node));
-			return;
-		}
-		if ('ttUse' in node) {
-			child(node.fallback);
-			for (const content of Object.values(slotsOf(node))) {
-				if (spent(budget)) break;
-				child(content, { ...current, slot: undefined });
-			}
-			return;
-		}
-		if ('ttSlot' in node) {
-			child(node.fallback);
-			return;
-		}
-		if ('ttMerge' in node) {
-			child(node.ttMerge);
-			return;
-		}
-		if ('ttRepeat' in node) {
-			const spec = isPlainObject(node.ttRepeat) ? node.ttRepeat : {};
-			const raw = spec.arg !== undefined ? argValue(current, String(spec.arg)) : spec.count;
-			const count = repeatCount(raw, spec.max, budget.limits.repeatItems);
-			if (!count) child(spec.node, { ...current, index: undefined, n: undefined });
-			for (let index = 0; index < count && !spent(budget); index++) child(spec.node, { ...current, index, n: index + 1 });
-			return;
-		}
-		if ('ttEach' in node) {
-			const spec = isPlainObject(node.ttEach) ? node.ttEach : {};
-			const list = storedListValues(spec, current);
-			// A window (offsetArg, maxArg, pageArg...) or a selection (where, search,
-			// sort) can show any item at run time, so discovery visits every one, and
-			// the pager nodes around them.
-			const items = showsAnyItem(spec) ? list : list.slice(0, listLength(list.length, spec.max, budget.limits.listItems));
-			child(spec.empty);
-			child(spec.before, { ...current, list: undefined, total: undefined });
-			child(spec.after, { ...current, list: undefined, total: undefined });
-			if (!items.length)
-				child(spec.node, { ...current, item: undefined, index: undefined, collection: undefined, n: undefined, count: undefined, first: undefined, last: undefined });
-			for (let index = 0; index < items.length && !spent(budget); index++)
-				child(spec.node, {
-					...current,
-					item: items[index],
-					index,
-					n: index + 1,
-					count: items.length,
-					first: index === 0,
-					last: index === items.length - 1
-				});
-			return;
-		}
-		if (node.tag === 'tt-mapbox')
-			visitStoredMapSourceActions(node.props, action => visit(action, { ttAction: action }, action));
-		if ((node.tag === 'tt-collection' || node.chakra === 'Collection') && isPlainObject(node.props)) {
-			// Collection reads declare a literal saved Action, like a block source.
-			// Runtime rows/inputs cannot add authority or change this dependency.
-			const sourceAction = isPlainObject(node.props.source) ? node.props.source.action : undefined;
-			if (typeof sourceAction === 'string' && sourceAction && sourceAction.length <= 128 && !/[{}$\s]/.test(sourceAction))
-				visit(sourceAction, { ttAction: sourceAction }, sourceAction);
-			const row = node.props.itemTemplate;
-			// Only this control resolves its row template a second time. Row data
-			// is runtime input and must never become an inherited authority grant.
-			child(isPlainObject(row) && 'ttTemplate' in row ? row.ttTemplate : row, { ...current, item: undefined, index: undefined, collection: undefined });
-		}
-		if (typeof node.ttAction === 'string') {
-			const raw = substitute(node.ttAction, current, budget).trim();
-			if (raw && raw.length <= 128 && !/[{}$\s]/.test(raw)) visit(actionReference(node, raw), node, raw);
-		}
-		// A ttReorder Action is visited with its spec as the node, so a copy's
-		// ttActionRefs land on the spec the renderer reads them from.
-		const reorder = node.ttReorder;
-		if (isPlainObject(reorder) && typeof reorder.action === 'string') {
-			const raw = substitute(reorder.action, current, budget).trim();
-			if (raw && raw.length <= 128 && !/[{}$\s]/.test(raw)) visit(actionReference(reorder, raw), reorder, raw);
-		}
-		child(node.children);
-		child(node.rawChildren);
-	};
-	walk(template, scope);
 };
 
 export class StoredReferenceUnsupportedError extends Error {
@@ -1361,91 +1221,177 @@ export class StoredReferenceUnsupportedError extends Error {
 		Object.defineProperty(this, 'reference', { value: reference, enumerable: false });
 	}
 }
-export type StoredTemplateNode = { node: Record<string, any>; scope: ComponentScope; opaque: boolean };
+/** `unshared`: a position that is checked when a collaborator saves and rebound
+ * in a copy, but that gives a page's visitors nothing. */
+export type StoredTemplateNode = { node: Record<string, any>; scope: ComponentScope; opaque: boolean; unshared: boolean };
+/** An Action a stored template can run. `node[key]` holds its text, and `node`
+ * is the record whose ttActionRefs rebind it in a copy. */
+export type StoredTemplateAction = { action: string; raw: string; node: Record<string, any>; key: string; unshared: boolean };
 
-/** Worker traversal of the stored program, not a render/preview expansion.
- * Iterator frames retain ancestry, not an array of expanded output. Null steps
- * let a disk-backed consumer yield/check authority even in reference-free trees.
- * Renderer limits above remain unchanged. Runtime values are never invented. */
-export function* iterateStoredTemplateNodes(template: unknown, scope: ComponentScope = {}, signal?: AbortSignal): Generator<StoredTemplateNode | null> {
-	type Frame = { values: Iterator<{ value: any; scope: ComponentScope; opaque: boolean }>; owner?: object };
+const literalAction = (raw: string): boolean => !!raw && raw.length <= 128 && !/[{}$\s]/.test(raw);
+// Data a control sends or a condition compares, never something it draws.
+const DATA_KEYS = new Set(['ttActionInputs', 'ttActionRefs', 'ttMediaRefs', 'data-tt-action-inputs', 'data-tt-reorder-inputs']);
+
+/** The one traversal of a stored template: every place the resolver above reads
+ * a control, a source or a drawn node from, in every authored branch, with the
+ * same wrapper precedence. Arguments are data, never new template syntax, and
+ * values known only at run time stay unbound. It is a walk of the stored
+ * program, not a render: iterator frames retain ancestry, not expanded output,
+ * and null steps let a disk-backed consumer yield.
+ *
+ * With a `budget` (server discovery) an Action key that is still bound after the
+ * saved arguments are filled in is not a reference. Without one (backups) it
+ * throws StoredReferenceUnsupportedError, as does output that cannot be known. */
+export function* walkStoredTemplate(template: unknown, scope: ComponentScope = {}, { signal, budget }: { signal?: AbortSignal; budget?: ResolveBudget } = {}): Generator<StoredTemplateNode | StoredTemplateAction | null> {
+	// 'values' is data a template may draw from at any depth (ttUse props, a slot
+	// bind); 'props', 'source' and 'action' are what a wrapper there resolves to.
+	type Position = 'node' | 'values' | 'props' | 'source' | 'action';
+	type Part = { value: any; scope: ComponentScope; position: Position; opaque: boolean; unshared: boolean; holder?: Record<string, any>; key?: string; shares?: readonly string[]; row?: boolean; quiet?: boolean };
 	const active = new WeakSet<object>();
-	const one = function* (value: unknown, scope: ComponentScope, opaque = false) { yield { value, scope, opaque }; };
-	const stack: Frame[] = [{ values: one(template, scope) }];
+	const stack: { parts: Iterator<Part>; owner?: object }[] = [{ parts: [{ value: template, scope, position: 'node', opaque: false, unshared: false } as Part].values() }];
+	const parts = function* (part: Part): Generator<Part> {
+		const { value, scope: current, position, opaque, holder, key } = part;
+		let { unshared } = part;
+		const next = (child: unknown, childScope = current, more: Partial<Part> = {}): Part => ({ value: child, scope: childScope, position, opaque, unshared, holder, key, ...more });
+		if (Array.isArray(value)) { if (position === 'node' || position === 'values') for (const child of value) yield next(child); return; }
+		if (!opaque) {
+			if ('ttTemplate' in value) { yield next(value.ttTemplate, current, { unshared: unshared || !part.row }); return; }
+			if ('ttArg' in value) {
+				if (position !== 'action' && (budget || position !== 'node')) return;
+				const selected = argValue(current, String(value.ttArg)) ?? (position === 'action' && typeof value.fallback === 'string' ? argValue(current, value.fallback) : undefined);
+				if (selected === undefined && !budget) throw new StoredReferenceUnsupportedError('Runtime-dependent stored render output');
+				yield next(selected, current, { opaque: true }); return;
+			}
+			if ('ttMap' in value) {
+				yield next(value.ttMap?.default);
+				if (isPlainObject(value.ttMap?.values)) for (const branch of Object.keys(value.ttMap.values)) yield next(value.ttMap.values[branch]);
+				return;
+			}
+			if ('ttIf' in value) { yield next(value.ttIf?.then); yield next(value.ttIf?.else); return; }
+			const formatted = 'ttFormat' in value || 'ttCount' in value;
+			unshared ||= formatted;
+			if ('ttExpr' in value) { yield next(value.onError); return; }
+			if ('ttLet' in value) {
+				// Bound names are worked out at run time, so the node is visited with
+				// them unbound, like an unknown loop value.
+				const names = isPlainObject(value.ttLet?.bind) ? Object.keys(value.ttLet.bind) : [];
+				yield next(value.ttLet?.onError);
+				yield next(value.ttLet?.node, { ...current, ...Object.fromEntries(names.map((name) => [name, undefined])) });
+				return;
+			}
+			if ('ttTemplates' in value) {
+				// A template's props, slot values and page context are run-time
+				// values: each body is visited once with them unbound.
+				for (const [, body] of templateDefinitions(value.ttTemplates)) yield next(body, { props: undefined, slot: undefined });
+				if (!templatesHost(value)) { yield next(value.node); return; }
+			}
+			if ('ttUse' in value) {
+				yield next(value.fallback);
+				for (const content of Object.values(slotsOf(value))) yield next(content, { ...current, slot: undefined });
+				yield next(value.props, current, { position: 'values', unshared: true });
+				return;
+			}
+			if ('ttSlot' in value) { yield next(value.fallback); yield next(value.bind, current, { position: 'values', unshared: true }); return; }
+			if (formatted) return;
+			if ('ttMerge' in value) {
+				if (!budget && position === 'node') throw new StoredReferenceUnsupportedError('Stored render merge needs an exact output adapter');
+				if (Array.isArray(value.ttMerge)) for (const merged of value.ttMerge) yield next(merged);
+				return;
+			}
+			if ('ttRepeat' in value) {
+				const spec = isPlainObject(value.ttRepeat) ? value.ttRepeat : {}, raw = spec.arg !== undefined ? argValue(current, String(spec.arg)) : spec.count;
+				let count = budget ? repeatCount(raw, spec.max, budget.limits.repeatItems) : Math.max(0, Math.round(Number(raw) || 0));
+				if (!budget && Number(spec.max) > 0) count = Math.min(count, Number(spec.max));
+				if (!Number.isSafeInteger(count)) throw new StoredReferenceUnsupportedError('Non-finite stored repeat');
+				if (!count) yield next(spec.node, { ...current, index: undefined, n: undefined });
+				for (let index = 0; index < count; index++) yield next(spec.node, { ...current, index, n: index + 1 });
+				return;
+			}
+			if ('ttEach' in value) {
+				const spec = isPlainObject(value.ttEach) ? value.ttEach : {};
+				// A window (offsetArg, maxArg, pageArg...) or a selection (where, search,
+				// sort) can show any item at run time, so every one is visited, and the
+				// pager nodes around them.
+				const raw = budget ? storedListValues(spec, current) : keyedScopeValue(current, String(spec.arg), spec.keyArg);
+				const keys = isPlainObject(raw) ? Object.keys(raw) : null;
+				const total = Array.isArray(raw) ? raw.length : keys?.length ?? 0;
+				const count = showsAnyItem(spec) ? total : budget ? listLength(total, spec.max, budget.limits.listItems) : Number(spec.max) > 0 ? Math.min(total, Math.trunc(Number(spec.max))) : total;
+				yield next(spec.empty);
+				yield next(spec.before, { ...current, list: undefined, total: undefined });
+				yield next(spec.after, { ...current, list: undefined, total: undefined });
+				if (!count) yield next(spec.node, { ...current, item: undefined, index: undefined, collection: undefined, n: undefined, count: undefined, first: undefined, last: undefined });
+				for (let index = 0; index < count; index++) yield next(spec.node, { ...current, item: keys ? { key: keys[index], value: raw[keys[index]] } : raw[index], index, n: index + 1, count, first: index === 0, last: index === count - 1, ...(spec.keyArg === undefined || budget ? {} : { total, remaining: total - count }) });
+				return;
+			}
+		}
+		if (position === 'action') return;
+		if (position === 'source') { yield next(value.action, current, { position: 'action', holder: value, key: 'action', quiet: true }); return; }
+		if (position !== 'node') {
+			for (const [name, entry] of Object.entries(value)) {
+				if (ACTION_PROP.test(name)) {
+					// The same text as the element's ttAction, which draws this attribute.
+					if (!opaque && !(typeof entry === 'string' && name === 'data-tt-action' && holder?.ttAction === entry)) yield next(entry, current, { position: 'action', holder: value, key: name, unshared: true });
+				}
+				else if (SOURCE_PROPS.has(name) && !opaque) yield next(entry, current, { position: 'source', unshared: unshared || !(part.shares?.includes(name) && literalMapSourceAction(entry)) });
+				else if (DRAWN_PROPS.has(name) && position === 'props') {
+					// Only a collection resolves its row template a second time, per item.
+					const row = !!part.shares?.includes(name);
+					yield next(entry, name === 'itemTemplate' ? { ...current, item: undefined, index: undefined, collection: undefined } : current, { position: 'node', unshared: unshared || !row, row });
+				}
+			}
+			if (position === 'props') return;
+		}
+		if (!opaque && typeof value.ttAction === 'string') yield next(value.ttAction, current, { position: 'action', holder: value, key: 'ttAction' });
+		// A ttReorder Action is held by its spec, where the resolver reads its refs.
+		if (!opaque && isPlainObject(value.ttReorder) && typeof value.ttReorder.action === 'string') yield next(value.ttReorder.action, current, { position: 'action', holder: value.ttReorder, key: 'action' });
+		if (position === 'values') {
+			for (const [name, entry] of Object.entries(value)) if (!DATA_KEYS.has(name)) yield next(entry);
+			return;
+		}
+		yield next(value.props, current, { position: 'props', holder: value, shares: value.tag === 'tt-mapbox' ? MAP_SOURCES : value.tag === 'tt-collection' || value.chakra === 'Collection' ? ['source', 'itemTemplate'] : undefined });
+		yield next(value.children);
+		yield next(value.rawChildren);
+	};
 	while (stack.length) {
 		signal?.throwIfAborted();
-		const frame = stack[stack.length - 1], next = frame.values.next();
-		if (next.done) { stack.pop(); if (frame.owner) active.delete(frame.owner); continue; }
-		const { value, scope: current, opaque } = next.value;
+		if (budget && spent(budget)) return;
+		const frame = stack[stack.length - 1], step = frame.parts.next();
+		if (step.done) { stack.pop(); if (frame.owner) active.delete(frame.owner); continue; }
+		const part = step.value, { value, position, holder, key } = part;
 		yield null;
+		if (position === 'action' && holder && key && (typeof value === 'string' || typeof value === 'number')) {
+			const raw = (part.opaque ? String(value) : budget ? substitute(String(value), part.scope, budget) : storedReferenceText(String(value), part.scope)).trim();
+			if (literalAction(raw)) yield { action: actionReference(holder, raw), raw, node: holder, key, unshared: part.unshared };
+			else if (!budget && !part.quiet && (raw.includes('{') || key === 'ttAction' || isReorderSpec(holder))) throw new StoredReferenceUnsupportedError('Runtime-dependent executable Action reference');
+			continue;
+		}
 		if (!value || typeof value !== 'object') continue;
+		if (budget) spendValue(budget);
 		if (active.has(value)) throw new StoredReferenceUnsupportedError('Cyclic stored template value');
+		if (!Array.isArray(value) && (position === 'node' || position === 'values')) yield { node: value, scope: part.scope, opaque: part.opaque, unshared: part.unshared };
 		active.add(value);
-		const children = function* (): Generator<{ value: any; scope: ComponentScope; opaque: boolean }> {
-			if (Array.isArray(value)) { for (const child of value) yield* one(child, current, opaque); return; }
-			if (!opaque) {
-				if ('ttArg' in value) {
-					const selected = argValue(current, String(value.ttArg));
-					if (selected === undefined) throw new StoredReferenceUnsupportedError('Runtime-dependent stored render output');
-					yield* one(selected, current, true); return;
-				}
-				if ('ttMap' in value) {
-					yield* one(value.ttMap?.default, current);
-					if (isPlainObject(value.ttMap?.values)) for (const key of Object.keys(value.ttMap.values)) yield* one(value.ttMap.values[key], current);
-					return;
-				}
-				if ('ttIf' in value) { yield* one(value.ttIf?.then, current); yield* one(value.ttIf?.else, current); return; }
-				if ('ttFormat' in value || 'ttCount' in value) return;
-				if ('ttExpr' in value) { yield* one(value.onError, current); return; }
-				if ('ttLet' in value) {
-					const names = isPlainObject(value.ttLet?.bind) ? Object.keys(value.ttLet.bind) : [];
-					yield* one(value.ttLet?.onError, current);
-					yield* one(value.ttLet?.node, { ...current, ...Object.fromEntries(names.map((name) => [name, undefined])) });
-					return;
-				}
-				if ('ttTemplates' in value) {
-					for (const [, body] of templateDefinitions(value.ttTemplates)) yield* one(body, { props: undefined, slot: undefined });
-					yield* one(templatesBody(value), current);
-					return;
-				}
-				if ('ttUse' in value) {
-					yield* one(value.fallback, current);
-					for (const content of Object.values(slotsOf(value))) yield* one(content, { ...current, slot: undefined });
-					return;
-				}
-				if ('ttSlot' in value) { yield* one(value.fallback, current); return; }
-				if ('ttMerge' in value) throw new StoredReferenceUnsupportedError('Stored render merge needs an exact output adapter');
-				if ('ttRepeat' in value) {
-					const spec = value.ttRepeat ?? {}, raw = spec.arg !== undefined ? argValue(current, String(spec.arg)) : spec.count;
-					let count = Math.max(0, Math.round(Number(raw) || 0));
-					if (Number(spec.max) > 0) count = Math.min(count, Number(spec.max));
-					if (!Number.isSafeInteger(count)) throw new StoredReferenceUnsupportedError('Non-finite stored repeat');
-					if (!count) yield* one(spec.node, { ...current, index: undefined, n: undefined });
-					for (let index = 0; index < count; index++) yield* one(spec.node, { ...current, index, n: index + 1 });
-					return;
-				}
-				if ('ttEach' in value) {
-					const spec = value.ttEach ?? {}, raw = keyedScopeValue(current, String(spec.arg), spec.keyArg);
-					const keys = isPlainObject(raw) ? Object.keys(raw) : null;
-					const total = Array.isArray(raw) ? raw.length : keys?.length ?? 0;
-					let count = total;
-					if (Number(spec.max) > 0 && !showsAnyItem(spec)) count = Math.min(count, Math.trunc(Number(spec.max)));
-					yield* one(spec.empty, current);
-					yield* one(spec.before, { ...current, list: undefined, total: undefined });
-					yield* one(spec.after, { ...current, list: undefined, total: undefined });
-					if (!count) yield* one(spec.node, { ...current, item: undefined, index: undefined, collection: undefined, n: undefined, count: undefined, first: undefined, last: undefined });
-					for (let index = 0; index < count; index++) yield* one(spec.node, { ...current, item: keys ? { key: keys[index], value: raw[keys[index]] } : raw[index], index, n: index + 1, count, first: index === 0, last: index === count - 1, ...(spec.keyArg === undefined ? {} : { total, remaining: total - count }) });
-					return;
-				}
-			}
-			if ((value.tag === 'tt-collection' || value.chakra === 'Collection') && isPlainObject(value.props)) {
-				const row = value.props.itemTemplate;
-				yield* one(isPlainObject(row) && 'ttTemplate' in row ? row.ttTemplate : row, { ...current, item: undefined, index: undefined, collection: undefined }, opaque);
-			}
-			yield* one(value.children, current, opaque); yield* one(value.rawChildren, current, opaque);
-		};
-		if (!Array.isArray(value)) yield { node: value, scope: current, opaque };
-		stack.push({ values: children(), owner: value });
+		stack.push({ parts: parts(part), owner: value });
+	}
+}
+
+/** Server discovery: the same walk with the renderer's own limits and a guard. */
+export const visitStoredTemplate = (template: unknown, scope: ComponentScope, visit: (step: StoredTemplateNode | StoredTemplateAction) => void, guard?: WorkGuard): void => {
+	for (const step of walkStoredTemplate(template, scope, { budget: startBudget({ guard, preserveUnboundTokens: true }) })) if (step) visit(step);
+};
+export const visitStoredTemplateActions = (template: unknown, scope: ComponentScope, visit: (action: string, node: Record<string, any>, raw: string, found: StoredTemplateAction) => void, guard?: WorkGuard): void =>
+	visitStoredTemplate(template, scope, (step) => { if ('raw' in step) visit(step.action, step.node, step.raw, step); }, guard);
+
+/** Worker traversals of the same walk; see walkStoredTemplate. */
+export function* iterateStoredTemplateNodes(template: unknown, scope: ComponentScope = {}, signal?: AbortSignal): Generator<StoredTemplateNode | null> {
+	for (const step of walkStoredTemplate(template, scope, { signal })) {
+		if (!step) yield null;
+		else if (!('raw' in step)) yield step;
+	}
+}
+export function* iterateStoredTemplateActions(template: unknown, scope: ComponentScope, signal?: AbortSignal): Generator<StoredTemplateAction | null> {
+	for (const step of walkStoredTemplate(template, scope, { signal })) {
+		if (!step) yield null;
+		else if ('raw' in step) yield step;
 	}
 }
 
@@ -1463,32 +1409,6 @@ export function storedReferenceText(template: string, scope: ComponentScope, max
 	text += template.slice(offset);
 	if (text.length > maximum) throw new StoredReferenceUnsupportedError('Stored reference text exceeds its protocol identity size');
 	return text;
-}
-
-export function* iterateStoredTemplateActions(template: unknown, scope: ComponentScope, signal?: AbortSignal): Generator<{ action: string; node: Record<string, any>; raw: string } | null> {
-	for (const step of iterateStoredTemplateNodes(template, scope, signal)) {
-		if (!step) { yield null; continue; }
-		const { node, scope: current, opaque } = step;
-		if (opaque || TEMPLATE_WRAPPER_KEYS.some(key => key in node)) continue;
-		const actions: { action: string; node: Record<string, any>; raw: string }[] = [];
-		if (node.tag === 'tt-mapbox') visitStoredMapSourceActions(node.props, action => actions.push({ action, node: { ttAction: action }, raw: action }));
-		if ((node.tag === 'tt-collection' || node.chakra === 'Collection') && typeof node.props?.source?.action === 'string') {
-			const action = node.props.source.action;
-			if (!/[{}$\s]/.test(action) && action.length <= 128) actions.push({ action, node: { ttAction: action }, raw: action });
-		}
-		for (const action of actions) yield action;
-		// The node's ttAction, then its ttReorder Action (whose spec holds its refs).
-		const reorder = isPlainObject(node.ttReorder) ? (node.ttReorder as Record<string, any>) : null;
-		for (const [owner, text] of [[node, node.ttAction], [reorder, reorder?.action]] as const) {
-			if (!owner || typeof text !== 'string') continue;
-			const raw = storedReferenceText(text, current).trim();
-			if (!raw || /[{}$\s]/.test(raw)) throw new StoredReferenceUnsupportedError('Runtime-dependent executable Action reference');
-			// Same first-match mapping semantics, without the renderer's 512-pair cap.
-			const mapped = Array.isArray(owner.ttActionRefs) ? owner.ttActionRefs.find((pair: any) => Array.isArray(pair) && pair[0] === raw)?.[1] : undefined;
-			const action = typeof mapped === 'string' && mapped && mapped.length <= 128 && !/[{}$\s]/.test(mapped) ? mapped : raw;
-			yield { action, node: owner, raw };
-		}
-	}
 }
 
 // ---------------------------------------------------------------------------

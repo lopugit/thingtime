@@ -10264,6 +10264,11 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       private media refs. Negotiate `api.attachment-content >= 1.2.0`; forward
       `sharedRoot` plus the key only to the exact first-party content endpoint.
       Explicit audio downloads use the same context without persisting its URL.
+- [ ] Reference discovery covers every position a control, a source or a file
+      can be written in. Run `sharedReferencePositions.integration.test.ts`
+      against a disposable local stack: a shared editor adding a reference they
+      cannot use gets 403, the owner and unrelated edits get 200, a visitor's
+      runs do not change, and a copy uses its own Actions.
 - [ ] Shared component media supplied through argument defaults or savedArgs
       renders signed out with the root context at desktop/mobile widths.
       Saved values override defaults; replacing one removes the old grant.

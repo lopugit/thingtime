@@ -13,6 +13,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **Shared pages find every Action and file reference.** Saving,
+  copying and backing up a shared Component or page now read references from
+  every position a control can be written in. APIs: `api.things` 1.82.2,
+  `api.things-update` 1.42.2, `api.things-fork` 1.9.1. **Claude (AI)**
 - 2026-12-23: **Sharing says what is really shared, and Stop stays stopped.**
   In a folder, **Choose what is included** names the shared page that already
   hands a part out, ticks Read by real access, shows public, link and circle
