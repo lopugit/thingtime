@@ -57,7 +57,7 @@ export function useRenderComponent(thing: unknown) {
  * and its clicks and submits do not reach the card around it. */
 export function RenderComponentFrame({ executionHeld, children }: { executionHeld?: boolean; children: React.ReactNode }) {
   return <ContentExecutionBoundary held={executionHeld}>
-    <Box minW={0} maxW="100%" overflowWrap="anywhere" onClick={event => event.stopPropagation()} onSubmit={event => { event.preventDefault(); event.stopPropagation(); }}>
+    <Box display="flow-root" minW={0} w="100%" overflowWrap="anywhere" onClick={event => event.stopPropagation()} onSubmit={event => { event.preventDefault(); event.stopPropagation(); }}>
       {children}
     </Box>
   </ContentExecutionBoundary>;

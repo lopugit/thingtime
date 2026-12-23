@@ -963,7 +963,7 @@ function GenericThingPage() {
 		>
 			<Box width="100%" minW={0} data-live={interactive ? 'true' : 'false'} data-preview-fullwidth={isWebpage ? 'true' : undefined}>
 				{head}
-				<ContentExecutionBoundary held={previewHeld}><Box minW={0} width="100%">{previewBody}</Box></ContentExecutionBoundary>
+				<ContentExecutionBoundary held={previewHeld}><Box display="flow-root" minW={0} width="100%">{previewBody}</Box></ContentExecutionBoundary>
 			</Box>
 		</WebpageRuntimeProvider>
 	) : null;

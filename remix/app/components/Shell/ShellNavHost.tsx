@@ -16,7 +16,7 @@ import { useShellDocument } from './useShellDocument';
 // nothing extra. The layer follows the drawer exactly as Nav.tsx does.
 
 // Every wrapper between this layer and the authored root (block frames, the
-// execution fieldset, the Component's data-live box, the tt-style container
+// Component's data-live box, the tt-style container
 // and any container blocks of a saved page) fills the layer, draws nothing and
 // lets clicks through; the authored bars turn pointer events back on. The
 // tt-style wrapper stays a block: it is the size container the rules query.
@@ -29,7 +29,7 @@ const LAYER_SX = {
 	[`& .ttShellNavSurface *:has(${AUTHORED}):not(${AUTHORED}):not(${AUTHORED} *)`]: FILL_LAYER,
 	// The known wrappers, kept as a separate rule so a browser without :has()
 	// still applies it (an unknown selector would drop the whole list).
-	[`& .ttShellNavSurface > *:not(${AUTHORED}), & fieldset[data-tt-execution-held]:not(${AUTHORED} *), & [data-live]:not(${AUTHORED} *), & [data-tt-style]:not(${AUTHORED} *)`]: FILL_LAYER
+	[`& .ttShellNavSurface > *:not(${AUTHORED}), & [data-live]:not(${AUTHORED} *), & [data-tt-style]:not(${AUTHORED} *)`]: FILL_LAYER
 };
 
 /** The viewer's saved navbar page; the code-defined navbar until (and unless) one exists. */

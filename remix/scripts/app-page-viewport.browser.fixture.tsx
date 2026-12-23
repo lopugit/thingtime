@@ -45,11 +45,19 @@ const mapComponent = { id: 'fixture-map', crystal: { name: 'Map', componentKey: 
 } } };
 const mapBlocks: WebpageBlock[] = [{ id: 'app', type: 'component', component: 'fixture-map' }];
 const componentBlocks: WebpageBlock[] = [{ id: 'app', type: 'component', component: 'fixture-list', css: { height: '100%' } }];
+// The same Component as the flexible part of a fixed-height column on a page.
+const boxed = (css: Record<string, string>): WebpageBlock[] => [{
+	id: 'column', type: 'element', tag: 'section', props: { id: 'fixture-column' }, css: { display: 'flex', 'flex-direction': 'column', height: '400px' }, children: [
+		{ id: 'title', type: 'element', tag: 'p', text: 'Fixed column' },
+		{ id: 'part', type: 'component', component: 'fixture-list', css: { flex: '1', 'min-height': '0', ...css } }
+	]
+}];
 
 function Fixture() {
 	const search = new URLSearchParams(useLocation().search);
 	const single = search.has('component');
-	const drawn = search.has('map') ? mapBlocks : single ? componentBlocks : blocks;
+	const display = search.get('boxed');
+	const drawn = display ? boxed(display === 'grid' ? { display, 'grid-template-rows': 'minmax(0, 1fr)' } : { display }) : search.has('map') ? mapBlocks : single ? componentBlocks : blocks;
 	const componentsByRef = { 'fixture-list': component, 'fixture-map': mapComponent };
 	const draft = {
 		resolved: {
