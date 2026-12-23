@@ -93,10 +93,10 @@ export const MESSAGES_PAGE_SLOT_NAMES = ['messages-lopu-toggle', 'messages-searc
 export const NOTIFICATIONS_PAGE_SLOT_NAMES = ['notifications-search', 'notifications-type', 'notifications-since', 'notifications-until', 'notifications-row-badges', 'notifications-row-body'] as const;
 // Whole native rows or lists, filled only for Builder pages saved before their
 // row templates; the default pages draw each row's fields as blocks instead.
-export const LEGACY_ROW_SLOT_NAMES = ['notifications-row', 'messages-list', 'components-card'] as const;
+export const LEGACY_ROW_SLOT_NAMES = ['notifications-row', 'messages-list', 'schemas-card', 'components-card'] as const;
 export const SEARCH_PAGE_SLOT_NAMES = ['search-query', 'search-mode', 'search-kind', 'search-sort', 'search-schema-find', 'search-filters', 'search-subspace', 'search-person', 'search-result'] as const;
-// The schemas browse page's; `schemas-card` repeats, one per schema, keyed by data-user-shell-key.
-export const SCHEMAS_PAGE_SLOT_NAMES = ['schemas-query', 'schemas-builder', 'schemas-card', 'schemas-sentinel'] as const;
+// The schemas browse page's; the `schemas-card-*` parts repeat, one per schema card, keyed by data-user-shell-key.
+export const SCHEMAS_PAGE_SLOT_NAMES = ['schemas-query', 'schemas-builder', 'schemas-sentinel', 'schemas-card-sample', 'schemas-card-reactions', 'schemas-card-library', 'schemas-card-fork'] as const;
 // The Components library's. Each card is a row template; its live parts repeat,
 // one per card, keyed by data-user-shell-key: the preview, the args and schema
 // expanders, the emoji picker and the save-version panel.
