@@ -1488,6 +1488,9 @@ export type CreateThingHooks = {
 	sourceDeviceId?: string;
 	/** Trusted device route only: allows ids `<deviceStore>:<32 hex>` for that store. */
 	deviceStore?: string;
+	/** Trusted app-data runs only: a schema the opened app already includes for
+	 * this person, so they can save with it without opening it by itself. */
+	includedSchema?: ThingDoc;
 };
 
 // audience for a new thing: explicit acl > legacy visibility name > default
@@ -1524,13 +1527,13 @@ const resolveInputAcl = (input: { acl?: unknown; visibility?: unknown }): string
 // writer can see, and the display name is overwritten from that schema, so no
 // client can attribute its data to a schema under a mismatched schemaId/name
 // pair. Mutates `crystal` in place; a data thing with no schemaId is untouched.
-const resolveDataSchemaProvenance = async (thingtime: string[], crystal: Record<string, unknown>, asOwner: Viewer, session?: any): Promise<{ ok: true } | Fail> => {
+const resolveDataSchemaProvenance = async (thingtime: string[], crystal: Record<string, unknown>, asOwner: Viewer, session?: any, included?: ThingDoc): Promise<{ ok: true } | Fail> => {
   if (!thingtime.includes('data') || crystal.schemaId === undefined) return { ok: true };
   const rawSchemaId = crystal.schemaId;
   if (typeof rawSchemaId !== 'string' || !rawSchemaId.trim()) {
     return fail(400, 'crystal.schemaId must be a schema thing id');
   }
-  const schemaThing = await findViewableThing(rawSchemaId.trim(), asOwner, session);
+  const schemaThing = included?.shareId === rawSchemaId.trim() ? included : await findViewableThing(rawSchemaId.trim(), asOwner, session);
   if (!schemaThing || !thingtimeOf(schemaThing).includes('schema')) {
     return fail(400, 'crystal.schemaId does not resolve to a schema you can see');
   }
@@ -1584,7 +1587,7 @@ export const createThing = async (
     return fail(403, `${validated.thingtime.join('+')} things are first-party surfaces — not available to app tokens`);
   }
 
-  const provenance = await resolveDataSchemaProvenance(validated.thingtime, validated.crystal, asOwner, hooks.transaction?.session);
+  const provenance = await resolveDataSchemaProvenance(validated.thingtime, validated.crystal, asOwner, hooks.transaction?.session, hooks.includedSchema);
   if (isFail(provenance)) return provenance;
 
   // subspace posting gate (api/utils/subspaces/gate.ts): membership, ban,

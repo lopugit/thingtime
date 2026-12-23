@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 
-import { ACL_OWNER, COLLECTION_SCHEMA_VERSIONS, sanitizeActionCrystal } from '~/schemas/registry';
+import { ACL_OWNER, COLLECTION_SCHEMA_VERSIONS, CONFINED_ACTION_OPS, sanitizeActionCrystal } from '~/schemas/registry';
 import { canonicalJsonBytes } from '../../../utils/canonicalJsonStream';
 import { ACL_ENTRY_KIND } from '../things/relationalAcl';
 
@@ -43,13 +43,12 @@ export const actionProgramHash = (crystal: Record<string, unknown>): string => {
 	return hash.digest('hex');
 };
 
-const DELEGATED_OPS = ['return', 'compute', 'fail', 'things.get', 'things.search', 'things.create', 'things.update'];
-
 /** Why other people cannot run this program with the owner's authority, or null. */
 export const runScopeRefusal = (crystal: Record<string, unknown>): string | null => {
 	if (crystal.runtime === 'browser') return 'This Action runs in the browser, so other people cannot run it for you';
+	if (crystal.appData === true) return 'This Action already saves in each person’s own app data folder, so it never runs as you for others';
 	for (const [index, step] of ((crystal.steps || []) as Record<string, unknown>[]).entries()) {
-		if (!DELEGATED_OPS.includes(String(step.op))) return `Step ${index + 1} uses ${String(step.op)}, which other people cannot run for you`;
+		if (!(CONFINED_ACTION_OPS as readonly string[]).includes(String(step.op))) return `Step ${index + 1} uses ${String(step.op)}, which other people cannot run for you`;
 		if (step.op === 'things.search' && step.scope !== undefined && step.scope !== 'own') return `Step ${index + 1} searches outside your own Things, which other people cannot run for you`;
 	}
 	return null;

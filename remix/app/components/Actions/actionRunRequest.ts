@@ -24,6 +24,9 @@ export type ActionRunArgs = {
 	// forwarded verbatim rather than filtered against a value allowlist, so a
 	// later source cannot vanish the same way this one did.
 	source?: unknown;
+	// The opened page. The server works out the app from it for $app.dataFolderId
+	// and for Actions with appData; it is never an Action input.
+	page?: unknown;
 	execution?: unknown;
 	activationPageId?: unknown;
 	activationPageRevision?: unknown;
@@ -34,6 +37,7 @@ export type ActionRunArgs = {
 export const buildActionRunBody = (args?: ActionRunArgs | null): Record<string, unknown> => {
 	const body: Record<string, unknown> = { action: args?.action, inputs: args?.inputs };
 	if (typeof args?.source === 'string' && args.source) body.source = args.source;
+	if (typeof args?.page === 'string' && args.page && args.source !== 'activation') body.page = args.page;
 	if (args?.source === 'activation') {
 		delete body.inputs;
 		body.activationPageId = args.activationPageId;
@@ -41,6 +45,6 @@ export const buildActionRunBody = (args?: ActionRunArgs | null): Record<string, 
 		if (args.activationScheduleRevision !== undefined) body.activationScheduleRevision = args.activationScheduleRevision;
 		body.activationOnceKey = args.activationOnceKey;
 	}
-	if (args?.execution === 'browser') { body.execution = 'browser'; body.executionVersion = '1.40.0'; }
+	if (args?.execution === 'browser') { body.execution = 'browser'; body.executionVersion = '1.51.0'; }
 	return body;
 };

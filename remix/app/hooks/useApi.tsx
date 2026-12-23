@@ -2294,7 +2294,7 @@ export function useApi() {
         options?.signal?.throwIfAborted();
         return finishBrowserAction(retained, createBrowserActionHost(() => actionActor.current, undefined, undefined, args?.source === 'activation' ? {
           signal: options?.signal, expectedDataPlane: expectedPlane, currentDataPlane: () => planeRef.current
-        } : undefined));
+        } : undefined, typeof args?.page === 'string' ? args.page : undefined));
       }, [asyncFetcher]),
       // your own run records — { action, limit }
       runs: useCallback(async (args) => getJson(`/api/v1/actions/runs${toQuery(args)}`), []),

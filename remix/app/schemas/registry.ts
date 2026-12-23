@@ -24,7 +24,7 @@ import { copyActionJson } from './actionJsonInput.ts';
 import { TIMELINE_EVENT_KIND, TIMELINE_LINK_KIND } from '../timeline/contract.ts';
 import { parseBrowserExpressionLimits } from './browserActions';
 import { parseActionRequestPagination } from './actionRequestPagination';
-import { BROWSER_ACTION_OPS, actionHttpEndpoint, isActionHttpEndpoint } from './browserActions';
+import { APP_DATA_FOLDER_REF, BROWSER_ACTION_OPS, actionHttpEndpoint, isActionHttpEndpoint } from './browserActions';
 import { postThingReferences } from '../components/Feed/postThingReferences.ts';
 import { isActionLookupProvider } from './actionLookups';
 // Thingtime Schemas — the single source of truth for the shapes Thingtime data
@@ -1713,6 +1713,7 @@ const actionSchema: ThingtimeSchema = {
 		{ name: 'name', type: 'string', required: true, description: 'Display name, e.g. "Create customer".' },
 		{ name: 'description', type: 'string', required: false, description: 'What this action does and when to run it.' },
 		{ name: 'runtime', type: 'string', required: false, description: 'server (default) or browser. Browser programs use request steps with the current session.' },
+		{ name: 'appData', type: 'boolean', required: false, description: 'true keeps every Thing this Action creates, reads or changes inside the runner’s private folder for this app. Runs only from the app’s page. Server runtime; data steps only.' },
 		{ name: 'actionKey', type: 'string', required: false, max: MAX_ACTION_KEY_CHARS, description: 'Stable slug identity (lowercase-dashed) other actions can invoke by key.' },
 		{ name: 'category', type: 'string', required: false, description: 'Catalog category, e.g. customers, invoices, utilities.' },
 		{ name: 'version', type: 'number', required: false, min: 1, description: 'Version counter for saved revisions of an actionKey.' },
@@ -6334,7 +6335,13 @@ export type ActionRef =
 	// the current element inside an `each` step or a list lambda — $item, $item.path
 	| { kind: 'item'; path: string[] }
 	// its 0-based position — $index
-	| { kind: 'index' };
+	| { kind: 'index' }
+	// the runner's own data folder for the app this run was started from — $app.dataFolderId
+	| { kind: 'app'; field: 'dataFolderId' };
+
+// What a run with somebody else's program or authority may do: data steps on
+// the runner's own Things, and nothing that leaves them.
+export const CONFINED_ACTION_OPS = ['return', 'compute', 'fail', 'things.get', 'things.search', 'things.create', 'things.update'] as const;
 
 const parseRefPath = (value: string, segments: string[]): string[] | Fail => {
 	for (const segment of segments) {
@@ -6381,7 +6388,11 @@ export const parseActionRef = (value: string): ActionRef | null | Fail => {
 		if (!Array.isArray(path)) return path;
 		return { kind: 'item', path };
 	}
-	return fail(400, `Unknown reference root "${value.slice(0, 80)}" (expected $input, $step, $now, $viewer, $item, or $index)`);
+	if (parts[0] === 'app') {
+		if (value !== APP_DATA_FOLDER_REF) return fail(400, `Invalid app reference "${value.slice(0, 80)}" (expected ${APP_DATA_FOLDER_REF})`);
+		return { kind: 'app', field: 'dataFolderId' };
+	}
+	return fail(400, `Unknown reference root "${value.slice(0, 80)}" (expected $input, $step, $now, $viewer, $app, $item, or $index)`);
 };
 
 // Where a value sits when it is validated: `itemDepth` > 0 means $item /
@@ -6982,6 +6993,19 @@ export const sanitizeActionCrystal = (input: Record<string, unknown>): { ok: tru
 	if (input.runtime === 'browser') {
 		if (steps.steps.some((step) => !(BROWSER_ACTION_OPS as readonly string[]).includes(step.op))) return fail(400, 'Browser actions use HTTP requests, computations, child actions and returns');
 	} else if (steps.steps.some((step) => step.op === 'http.request')) return fail(400, 'HTTP request steps require the browser runtime');
+
+	// Every Thing this program touches stays in the runner's app data folder.
+	if (input.appData !== undefined && input.appData !== null) {
+		if (typeof input.appData !== 'boolean') return fail(400, 'appData must be true or false');
+		if (input.appData) {
+			if (input.runtime === 'browser') return fail(400, 'An Action that keeps its data in the app data folder uses the server runtime');
+			for (const [index, step] of steps.steps.entries()) {
+				if (!(CONFINED_ACTION_OPS as readonly string[]).includes(step.op)) return fail(400, `Step ${index + 1} uses ${step.op}, which an Action with appData cannot do (allowed: ${CONFINED_ACTION_OPS.join(', ')})`);
+				if (step.op === 'things.search' && step.scope !== undefined && step.scope !== 'own') return fail(400, `Step ${index + 1} searches outside the app data folder`);
+			}
+			crystal.appData = true;
+		}
+	}
 
 	// $input refs must point at declared inputs — a ref to an undeclared input
 	// would always resolve to undefined and is certainly an authoring mistake.

@@ -32,7 +32,7 @@ const OUT_OF_SCOPE = 'That Thing is not available to this Action. It can only us
 export type DelegatedVisitor = { id: string; username: string };
 
 /** Owned, ordinary Things only: no app, sandbox, hidden or archived rows. */
-const ORDINARY = { appId: null, sandbox: { $ne: true }, sandboxSpace: null, sandboxExpiresAt: null, libraryArchived: { $ne: true }, libraryHidden: { $ne: true } };
+export const ORDINARY = { appId: null, sandbox: { $ne: true }, sandboxSpace: null, sandboxExpiresAt: null, libraryArchived: { $ne: true }, libraryHidden: { $ne: true } };
 
 const quoted = (fields: string[]): string => fields.map((field) => `"${field.slice(0, 80)}"`).join(', ');
 
