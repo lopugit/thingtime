@@ -1463,9 +1463,10 @@ test('user badges publish one contract for reads, assignment and visibility', ()
   const source = createApiCapabilitiesManifest(Object.keys(routeModules));
   const runtime = thingtimeCapabilityManifest('https://badges.test');
   assert.ok(Object.keys(routeModules).includes('v1/users/badges'), 'registered in the Nitro import map');
-  assert.equal(source.features[feature], '1.0.0');
-  assert.equal(runtime.features[feature].version, '1.0.0');
-  assert.equal(capabilitySatisfies(runtime.features[feature].version, '1.0.0'), true);
+  assert.equal(source.features[feature], '1.1.0');
+  assert.equal(runtime.features[feature].version, '1.1.0');
+  for (const minimum of ['1.0.0', '1.1.0']) assert.equal(capabilitySatisfies(runtime.features[feature].version, minimum), true);
+  assert.equal(capabilitySatisfies('1.0.0', '1.1.0'), false, 'an older server has no candidate list');
   for (const old of [undefined, '0.9.0', '2.0.0']) assert.equal(capabilitySatisfies(old, '1.0.0'), false);
   const operation = runtime.operations.find((row: { feature: string }) => row.feature === feature);
   assert.equal(operation?.path, '/api/v1/users/badges');

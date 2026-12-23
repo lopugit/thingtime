@@ -7,6 +7,8 @@ import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { RAINBOW } from '~/theme/rainbow';
+import { NameWithBadges } from '~/components/Badges/UserBadges';
+import { badgeUserId } from '~/components/Badges/userBadgesCore';
 import { getUserDisplayName, getUserIdentityDetail } from '~/utils/userIdentity';
 import type { PublicProfile } from '~/components/Feed/feedTypes';
 
@@ -371,12 +373,16 @@ export const RelationshipControls = (props: RelationshipControlsProps) => {
           <Flex flexDirection="column" rowGap={2}>
             {requests.map((from) => (
               <Flex key={from.id} alignItems="center" columnGap={2} flexWrap="wrap">
-                <Text fontSize="sm" color={INK} fontWeight={600} flex="1" minWidth="120px">
-                  {getUserDisplayName(from)}{' '}
-                  <Text as="span" fontWeight={400} color={MUTED}>
-                    {getUserIdentityDetail(from)}
-                  </Text>
-                </Text>
+                <Box flex="1" minWidth="120px">
+                  <NameWithBadges userId={badgeUserId(from)} size="xs">
+                    <Text fontSize="sm" color={INK} fontWeight={600} isTruncated>
+                      {getUserDisplayName(from)}{' '}
+                      <Text as="span" fontWeight={400} color={MUTED}>
+                        {getUserIdentityDetail(from)}
+                      </Text>
+                    </Text>
+                  </NameWithBadges>
+                </Box>
                 <Button
                   size="xs"
                   isDisabled={busy}

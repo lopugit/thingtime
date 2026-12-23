@@ -28,6 +28,8 @@ test('notification row fields: a person, unread, with a detail line', () => {
 	assert.equal(row.photo, '');
 	assert.equal(row.initial, 'A');
 	assert.ok(row.actor);
+	assert.equal(row.actorId, 'u1');
+	assert.equal(notificationRowFields(base({ type: 'subspace-ban', actorId: 'space', actorUsername: null })).actorId, '', 'a mod team is not a person');
 	assert.ok(row.label.endsWith(' (unread)'));
 	assert.equal(row.detail, 'Love this');
 	assert.equal(row.rich, false);
@@ -48,6 +50,7 @@ test('notification row fields: a read note from Lopu with a rich body and the te
 		base({ type: 'system', category: 'system', readAt: '2026-12-18T02:00:00.000Z', actorAvatarUrl: 'https://example.com/a.png', richText: '**hi**', image: NOTIFICATION_TEST_IMAGE } as Partial<NotificationItem>)
 	);
 	assert.equal(row.system, true);
+	assert.equal(row.actorId, '');
 	assert.equal(row.photo, '');
 	assert.equal(row.initial, '');
 	assert.equal(row.rich, true);

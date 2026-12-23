@@ -5,7 +5,8 @@ import { ChevronRight } from 'lucide-react';
 import { useBlockMenu } from '../Shell/BlockMenu';
 import type { BlockMenuSpec } from '../Shell/blockMenuCore';
 import { spaceDirectMessages } from './conversationVisibility';
-import { chatDisplayName, isLopuAiSource, type ChatSummary, type Community } from './messengerTypes';
+import { NameWithBadges } from '~/components/Badges/UserBadges';
+import { chatDisplayName, directPersonId, isLopuAiSource, type ChatSummary, type Community } from './messengerTypes';
 import { activeCommunity, channelMenu, isCommunityAdmin, sectionKey, spaceSections } from './spaceRowFields';
 
 const UnreadBadge = ({ count }: { count: number }) =>
@@ -276,8 +277,12 @@ export const SlackSidebar = (props: SlackSidebarProps) => {
               unread={chat.unreadCount}
               onClick={() => props.onSelectChat(chat)}
             >
-              {isLopuAiSource(chat.externalSource) ? '🦄 ' : chat.chatType === 'group' ? '👥 ' : ''}
-              {chatDisplayName(chat, props.viewerId)}
+              <NameWithBadges userId={directPersonId(chat, props.viewerId)} size="xs">
+                <Box overflow="hidden" textOverflow="ellipsis">
+                  {isLopuAiSource(chat.externalSource) ? '🦄 ' : chat.chatType === 'group' ? '👥 ' : ''}
+                  {chatDisplayName(chat, props.viewerId)}
+                </Box>
+              </NameWithBadges>
             </RowButton>
           ))}
         </Box>

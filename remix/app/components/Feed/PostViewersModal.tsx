@@ -17,6 +17,8 @@ import {
 import { Link } from 'react-router';
 import { EyeOff } from 'lucide-react';
 
+import { NameWithBadges } from '~/components/Badges/UserBadges';
+import { badgeUserId } from '~/components/Badges/userBadgesCore';
 import { useApi } from '~/hooks/useApi';
 import { DRAWER_MODAL_OVERLAY_Z, DRAWER_MODAL_Z } from '~/components/Nav/Drawer/useDrawer';
 import { getUserDisplayName, getUserIdentityDetail } from '~/utils/userIdentity';
@@ -64,6 +66,23 @@ const SORTS: Array<{ id: ViewerSort; label: string }> = [
   { id: 'recent', label: 'Recent' },
   { id: 'views', label: 'Most views' }
 ];
+
+/** A viewer's name, linked to their profile unless their account is temporary, with their badges. */
+export const ViewerName = ({ user, onNavigate }: { user: ViewerRow['user']; onNavigate: () => void }) => {
+  const text = { fontSize: 'sm', fontWeight: 600, color: INK, noOfLines: 1, wordBreak: 'break-all' } as const;
+  const name = getUserDisplayName(user);
+  return (
+    <NameWithBadges userId={badgeUserId(user)} size="xs">
+      {user.temporary ? (
+        <Text {...text}>{name}</Text>
+      ) : (
+        <Text as={Link} to={`/profile/${user.username}`} onClick={onNavigate} {...text} _hover={{ textDecoration: 'underline' }}>
+          {name}
+        </Text>
+      )}
+    </NameWithBadges>
+  );
+};
 
 // per-session memory cache: account | post | sort → last loaded list
 const CACHE_MAX = 40;
@@ -266,7 +285,6 @@ export const PostViewersModal = ({
             {/* named viewers */}
             <Flex as="ul" flexDirection="column" listStyleType="none" margin={0} padding={0} data-testid="post-viewers-list">
               {(state?.viewers || []).map((row) => {
-                const href = row.user.temporary ? null : `/profile/${row.user.username}`;
                 const name = getUserDisplayName(row.user);
                 return (
                   <Flex
@@ -281,24 +299,7 @@ export const PostViewersModal = ({
                   >
                     <Avatar size="sm" name={name} src={row.user.avatarUrl || undefined} flexShrink={0} />
                     <Flex flexDirection="column" minWidth={0} flex={1}>
-                      {href ? (
-                        <Text
-                          as={Link}
-                          to={href}
-                          onClick={onClose}
-                          fontSize="sm"
-                          fontWeight={600}
-                          color={INK}
-                          noOfLines={1}
-                          _hover={{ textDecoration: 'underline' }}
-                        >
-                          {name}
-                        </Text>
-                      ) : (
-                        <Text fontSize="sm" fontWeight={600} color={INK} noOfLines={1}>
-                          {name}
-                        </Text>
-                      )}
+                      <ViewerName user={row.user} onNavigate={onClose} />
                       <Text fontSize="xs" color={MUTED} noOfLines={1}>
                         {getUserIdentityDetail(row.user)}
                         {row.lastViewedAt ? ` · last viewed ${timeAgo(row.lastViewedAt)}` : ''}
