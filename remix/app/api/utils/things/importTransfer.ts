@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { PublicError } from '../errors/safeError';
 import { transferFailure } from './transferFailure';
 import { moveManagedContent } from './managedPlacement';
-import { isProtectedThingtime } from '../../../schemas/registry';
+import { getThingtimeSchema, isProtectedThingtime, sanitizeActionCrystal } from '../../../schemas/registry';
 import { orderedTransferAttachments, serializeTransfer, transferAnnotations, transferLimitRefusal, validateTransfer, type ThingTransfer, type TransferThing } from '../../../utils/thingTransfer/format';
 import { DEFAULT_FEATURE_LIMITS, type FeatureLimits } from '../subscriptions/featureLimits';
 import { HOST_RUN_MS } from '../../../utils/workGuard';
-import { rewriteComposition } from '../actions/forkCompositionCore';
+import { copiedThingId, rewriteComposition, rewriteCopiedActionIds } from '../actions/forkCompositionCore';
 import { rewriteTransferMedia } from './transferMediaCore';
 import { annotateAttachment, linkAttachment, deleteAttachment, createReadyAttachmentPostInsertHook, inspectReadyAttachmentsForPost, prepareAttachmentCascadeForThing } from '../attachments/attachments';
 import { attachmentStore, commitRecordingImport } from '../attachments/attachmentStore';
@@ -102,7 +102,7 @@ export const importTransfer = async (
     !manifest.files.some((file) => file.id === original) || typeof copied !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(copied)
   ) || new Set(fileMap.values()).size !== fileMap.size) return fail(400, 'Upload every file once before importing');
   const files = fileMap as Map<string, string>;
-  const ids = new Map(manifest.things.map((thing) => [thing.id, deps.uuid()]));
+  const ids = new Map(manifest.things.map((thing) => [thing.id, copiedThingId(deps.uuid())]));
   const created: string[] = [];
   const createdThemes = new Set<string>();
   const createdAlgorithms = new Set<string>();
@@ -215,12 +215,23 @@ export const importTransfer = async (
         if (isFail(annotated)) throw annotated;
       }
     }
+    // What the steps of an imported Action can be pointed at. Every one of these
+    // ids is final now, except in chat archives, which are written last. The name
+    // of a kind, such as "folder", is an ordinary value in a request, not an id.
+    const stepIds = new Map([...ids].filter(([id]) => !getThingtimeSchema(id)));
+    for (const thing of ordered.filter(isTransferChatArchive)) stepIds.delete(thing.id);
     for (const thing of ordered) {
       check();
       if (dedicatedTransfer(thing)) continue;
-      const crystal = rewriteComposition(thing.thingtime, crystals.get(thing.id)!, (_kind, id) => ids.get(id) || id);
+      let crystal = rewriteComposition(thing.thingtime, crystals.get(thing.id)!, (_kind, id) => ids.get(id) || id);
       for (const key of ['componentKey', 'actionKey', 'pageKey']) if (typeof crystal[key] === 'string') crystal[key] = `${crystal[key].slice(0, 48)}-${suffix}`;
       if (thing.thingtime.includes('schema') && typeof crystal.name === 'string') crystal.name = `${crystal.name.slice(0, 48)}-${suffix}`;
+      if (thing.thingtime.includes('action')) {
+        // The file is untrusted: only a valid program is walked, and the create
+        // below refuses any other with its own message.
+        const program = sanitizeActionCrystal(crystal);
+        if (program.ok === true) crystal = { ...crystal, ...rewriteCopiedActionIds(program.crystal, stepIds) };
+      }
       // A Builder app folder opens at its entry page. Point it at the imported
       // copy; an entry outside this import keeps its ID and stays subject to
       // the reader's normal access check.

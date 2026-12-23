@@ -83,6 +83,9 @@ const ROW_FIELDS = new Set(['where', 'match', 'values']);
 // word such as "save", so on its own it never counts inside a longer text.
 const GENERATED_ID = /^(?=.*\d)[\w-]{20,}$/;
 
+/** A new Thing's id. An Action may use an id as an object key, and its keys start with a letter. */
+export const copiedThingId = (uuid: string): string => uuid.replace(/^\d/, (digit) => 'abcdef'[Number(digit) % 6]);
+
 /** Point the values in a copied Action's steps at the Things copied with it.
  * `ids` holds only those Things, by exact id: an Action key or a schema name is
  * an ordinary word here, and any other id stays as written. An id counts when it
@@ -90,6 +93,8 @@ const GENERATED_ID = /^(?=.*\d)[\w-]{20,}$/;
  * id character on either side. */
 export const rewriteCopiedActionIds = (crystal: Record<string, any>, ids: ReadonlyMap<string, string>): Record<string, any> => {
 	const generated = (id: string): string => (GENERATED_ID.test(id) && ids.get(id)) || id;
+	// An imported theme, algorithm or emoji can have an id that is no valid key.
+	const objectKey = (id: string): string => (/^\d/.test(generated(id)) ? id : generated(id));
 	// A percent escape is matched first, so its hex digits never join an id.
 	const text = (value: string): string => ids.get(value) ?? value.replace(/%[0-9a-f]{2}|[\w-]+/gi, (token, at: number) => {
 		const inUrl = at > 0 && '/='.includes(value[at - 1]) && '/?&#'.includes(value.charAt(at + token.length));
@@ -101,7 +106,7 @@ export const rewriteCopiedActionIds = (crystal: Record<string, any>, ids: Readon
 		if (!value || typeof value !== 'object') return value;
 		// The first entry of an expression is its function, never a value.
 		if (Array.isArray(value.ttExpr) && Object.keys(value).length === 1) return { ttExpr: [value.ttExpr[0], ...walk(value.ttExpr.slice(1))] };
-		return Object.fromEntries(Object.entries(value).map(([key, entry]) => [rowFields ? key : generated(key), walk(entry)]));
+		return Object.fromEntries(Object.entries(value).map(([key, entry]) => [rowFields ? key : objectKey(key), walk(entry)]));
 	};
 	// A path is literal and has to stay equal to its declared endpoint, so both
 	// follow one rule. A word in a path is part of the route.

@@ -240,7 +240,7 @@ test('external avatar export requires the bounded-download contract on both mani
 
 test('emoji transfer, library and move capabilities reject pre-support origins', () => {
   const manifest = thingtimeCapabilityManifest('https://thingtime.test');
-  for (const [feature, version] of [['api.things-export', '1.19.0'], ['api.things-import', '1.16.0'], ['api.things', '1.38.0'], ['api.things-bulk', '1.13.0']]) {
+  for (const [feature, version] of [['api.things-export', '1.19.0'], ['api.things-import', '1.16.1'], ['api.things', '1.38.0'], ['api.things-bulk', '1.13.0']]) {
 
     assert.equal(manifest.features[feature].version, feature === 'api.things' ? '1.84.1' : version);
 
