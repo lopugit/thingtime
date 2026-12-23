@@ -42,6 +42,10 @@ impl EventFilter {
         if path.parent() == Some(Path::new("/Volumes")) {
             return false;
         }
+        // macOS can name only a folder for changes anywhere below it.
+        if self.roots.iter().any(|root| root.starts_with(&path)) {
+            return false;
+        }
         let mut contained = false;
         for index in 0..self.roots.len() {
             if !path.starts_with(&self.roots[index]) {
@@ -156,6 +160,8 @@ mod tests {
         let mut nested = filter(&["/", "/Users/me/Library/Notes"], &["Library/**"]);
         assert!(!nested.ignores(Path::new("/Users/me/Library/Notes/today.md")));
         assert!(nested.ignores(Path::new("/Users/me/Library/Other/today.md")));
+        // The ignored folder above that source can stand for changes in it.
+        assert!(!nested.ignores(Path::new("/Users/me/Library")));
         // A rule anchored to the disk's root does not speak for a volume.
         let mut volumes = filter(&["/"], &["Volumes/Work/**"]);
         assert!(!volumes.ignores(Path::new("/Volumes/Work/new.txt")));
