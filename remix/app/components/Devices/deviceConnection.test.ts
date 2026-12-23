@@ -41,7 +41,7 @@ test('a confirmation replaces the actions and names what changes', () => {
 test('the shipped layout is a valid settings document and reads only fields the view has', () => {
 	assert.doesNotThrow(() => settingsDocumentBlocks(deviceConnectionBlocks));
 	const view = deviceConnectionView({
-		summary: { id: 'mac', name: 'Mac', platform: 'macos' } as any, now: 0, host: 'browser', isThisDevice: false,
+		summary: { id: 'mac', name: 'Mac', platform: 'macos' } as any, now: 0, host: null, isThisDevice: false,
 		reportingEnabled: true, isAdmin: false, confirm: null, busy: '', error: ''
 	});
 	const known = new Set([...Object.keys(view), 'syncHref']);
