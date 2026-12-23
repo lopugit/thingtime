@@ -339,17 +339,23 @@ export const WebpageRuntimeProvider = ({
 			return next ? { identity: queryIdentity, values: Object.fromEntries(next), manual } : current;
 		});
 	}, [enabled, pageId, queryIdentity, urlQuery, limits]);
+	// A press whose answer was lost keeps its id, so pressing again cannot do it twice.
+	const unanswered = React.useRef<{ press: string; id: string } | null>(null);
 	const sharedRun = React.useCallback(
 		async (action: string, inputs: Record<string, unknown>, options?: { click?: boolean }) => {
 			const load = !options?.click && viewer.signedIn && loadsForOwner(delegation, action);
 			await requireThingtimeCapability('api.actions-run', load ? '1.50.0' : '1.38.1');
+			const press = options?.click && viewer.signedIn ? JSON.stringify([pageId, action, inputs]) : null;
+			const requestId = press && (unanswered.current?.press === press ? unanswered.current.id : crypto.randomUUID());
+			if (press && requestId) unanswered.current = { press, id: requestId };
 			const response = await fetch('/api/v1/actions/run', {
 				method: 'POST',
 				credentials: 'include',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ action, inputs, sharedRoot: pageId, ...(options?.click && viewer.signedIn ? { delegated: true } : load ? { delegated: true, load: true } : {}), ...(linkKey ? { key: linkKey } : {}) })
+				body: JSON.stringify({ action, inputs, sharedRoot: pageId, ...(requestId ? { delegated: true, requestId } : load ? { delegated: true, load: true } : {}), ...(linkKey ? { key: linkKey } : {}) })
 			});
 			const data = await response.json();
+			if (response.status < 500 && unanswered.current?.id === requestId) unanswered.current = null;
 			if (!response.ok || !data?.ok) throw Object.assign(new Error(typeof data?.error === 'string' ? data.error : 'Shared control failed'), { status: response.status });
 			return data;
 		},

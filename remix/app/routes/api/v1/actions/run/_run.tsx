@@ -4,6 +4,7 @@ import { getScopedActor } from '~/api/utils/auth/scopedUser';
 import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
 import { runAction } from '~/api/utils/actions/execute';
 import { runDelegatedAction } from '~/api/utils/actions/delegatedRun';
+import { validRequestId } from '~/api/utils/things/requestReceipt';
 import { isCustomMongoEndpointActive } from '~/api/utils/mongodb/endpoint';
 import { getThing, isFail, readWebpageActivationCutoff, viewerOf, withFriendIds, withLinkKeys } from '~/api/utils/things/things';
 import { resolveSharedComposition } from '~/api/utils/actions/sharedComposition';
@@ -37,6 +38,8 @@ export const action = async ({ request }: { request: Request }) => {
 	// owner's page-load approval and the visitor's agreement for this app.
 	const load = body?.load;
 	if (load !== undefined && (typeof load !== 'boolean' || (load && (!delegated || !sharedRoot)))) return json({ ok: false, error: 'load must be true or false, with delegated and sharedRoot' }, { status: 400 });
+	const requestId = body?.requestId;
+	if (requestId !== undefined && (!delegated || !validRequestId(requestId))) return json({ ok: false, error: 'requestId must be 1 to 128 characters, with delegated' }, { status: 400 });
 	if (delegated && body?.source === 'activation') return json({ ok: false, error: 'Page activation cannot run an Action for someone else' }, { status: 400 });
 	if (!user && (!sharedRoot || delegated)) return json({ ok: false, error: 'Sign in to run actions' }, { status: 401 });
 	if (delegated && actor?.kind !== 'account') return json({ ok: false, error: 'Running another person’s Action requires your full account session' }, { status: 403 });
@@ -116,7 +119,7 @@ export const action = async ({ request }: { request: Request }) => {
 		if (ordinary && actionId) {
 			const perAction = await enforceRateLimit(request, 'actions.run', `user:${user.id}:action:${actionId}`);
 			if (!perAction.allowed) return json({ ok: false, error: 'This Action is running very fast — take a breather ⚡' }, rateLimitedResponseInit(perAction));
-			const run = await runDelegatedAction({ id: user.id, username: user.username }, { action: actionId, inputs: body?.inputs, ...(load && shared ? { loadedBy: shared.root } : {}) });
+			const run = await runDelegatedAction({ id: user.id, username: user.username }, { action: actionId, inputs: body?.inputs, requestId, ...(load && shared ? { loadedBy: shared.root } : {}) });
 			if (run.ok === false) {
 				if (run.granted || !shared) return json({ ok: false, error: run.error }, { status: run.status });
 			} else return json(run, { headers: { 'Cache-Control': 'private, no-store' } });

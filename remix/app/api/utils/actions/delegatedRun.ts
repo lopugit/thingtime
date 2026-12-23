@@ -5,6 +5,7 @@ import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
 import { contentExecutionHeld } from '../things/contentExecutionGate';
 import { appRootOf, hasAppConsent } from '../things/appConsent';
 import { runGrantAllows } from '../things/relationalAcl';
+import { claimReceipt, finishReceipt, readReceipt, receiptBody, releaseReceipt } from '../things/requestReceipt';
 import type { ThingDoc } from '../things/things';
 import { groupIdsOf } from '../users/social';
 import { resolveSchemaRef, runAction, type ActionOperationPolicy, type ActionTarget } from './execute';
@@ -118,17 +119,31 @@ const authorize = async (visitor: DelegatedVisitor, actionId: string, loadedBy?:
 	return { ok: true, action, owner: { id: action.ownerId, username: owner.username }, scope, program: scope.program, revision: scope.revision };
 };
 
-export type DelegatedRunResult =
-	| (Fail & { granted: boolean })
-	| { ok: true; runId: string; status: 'ok' | 'error'; mode: 'delegated'; result: unknown; error?: string };
+type DelegatedOutcome = { ok: true; runId: string; status: 'ok' | 'error'; mode: 'delegated'; result: unknown; error?: string };
+export type DelegatedRunResult = (Fail & { granted: boolean }) | DelegatedOutcome;
 
-export const runDelegatedAction = async (visitor: DelegatedVisitor, request: { action: string; inputs?: unknown; loadedBy?: ThingDoc }): Promise<DelegatedRunResult> => {
+export const runDelegatedAction = async (visitor: DelegatedVisitor, request: { action: string; inputs?: unknown; loadedBy?: ThingDoc; requestId?: string }): Promise<DelegatedRunResult> => {
 	const authorized = await authorize(visitor, request.action, request.loadedBy);
 	// A page that cannot load this way keeps its ordinary read-only run.
 	if (authorized.ok === false && request.loadedBy) return { ...authorized, granted: false };
 	if (authorized.ok === false) return authorized;
 	const { action, owner, scope, program, revision } = authorized;
 	const things = await getThingsCollection();
+	// One run per request id. Claimed before the first step, so a run whose end
+	// nobody saw is reported as unknown and never repeated.
+	const { requestId } = request, purpose = `run:${action.shareId}`;
+	if (requestId) {
+		const refuse = (error: string) => ({ ...fail(409, error), granted: true });
+		const body = receiptBody(request.inputs ?? null);
+		if (!await claimReceipt(things, visitor.id, purpose, requestId, { body })) {
+			const receipt = await readReceipt(things, visitor.id, purpose, requestId);
+			if (receipt && receipt.body !== body) return refuse('This request id was already used with other inputs');
+			const earlier = receipt?.outcome as { revision: string; run: DelegatedOutcome } | undefined;
+			if (!earlier) return refuse('This was already sent and its result is not known. Check whether it worked before trying again.');
+			// Its fields were approved under another scope: say it ran, show nothing.
+			return earlier.revision === revision ? earlier.run : refuse('This already ran. What it may show you has changed since then.');
+		}
+	}
 	const policy = delegatedPolicy(scope, async (id) => {
 		const doc = await things.findOne({ ...ORDINARY, shareId: id, thingtime: 'data', ownerId: owner.id } as any) as unknown as ThingDoc | null;
 		return doc && !isProtectedThingtime(doc.thingtime || []) ? doc : null;
@@ -141,14 +156,19 @@ export const runDelegatedAction = async (visitor: DelegatedVisitor, request: { a
 			if (current.ok === false || current.revision !== revision || current.program !== program) throw new Error('Access to this Action changed while it was running');
 		}
 	});
+	// The executor refuses only before the first step, so these may be tried again.
+	if (requestId && (result.ok === false || result.status === 'prepared')) await releaseReceipt(things, visitor.id, purpose, requestId);
 	// Only the program's own words and its return value reach the visitor. The
 	// owner sees the full error and trace on the run record.
 	if (result.ok === false) return { ...fail(result.status, result.status === 400 || result.error === RUN_REVIEW_NEEDED ? result.error : COULD_NOT_FINISH), granted: true };
 	if (result.status === 'prepared') return { ...fail(409, RUN_REVIEW_NEEDED), granted: true };
-	return {
+	const run: DelegatedOutcome = {
 		ok: true, runId: result.runId, status: result.status, mode: 'delegated', result: result.result,
 		...(result.status === 'error' ? { error: result.authoredFailure && result.error ? result.error : COULD_NOT_FINISH } : {})
 	};
+	// The run is over either way; without this a retry says the result is unknown.
+	if (requestId) await finishReceipt(things, visitor.id, purpose, requestId, { revision, run }).catch(() => {});
+	return run;
 };
 
 /** What a visitor may do through one opened page. For display only: every run is

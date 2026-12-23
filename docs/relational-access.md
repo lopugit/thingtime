@@ -118,6 +118,17 @@ could not finish"; the owner's run record keeps the detail and names the
 visitor in `runBy`. Timeline names the visitor as the actor on the owner's
 Things. Page loads, refreshes and activations never send `delegated`.
 
+### One run per request id
+
+`requestId` beside `delegated` (`api.actions-run` 1.50.0) makes a retry safe.
+The server claims a receipt for this visitor, Action and id before the first
+step and stores what the visitor was shown afterwards. The same id again
+returns that answer and runs nothing, after checking access again. Other
+inputs, a run still going, an end nobody recorded and a scope approved since
+then each answer 409. The page sends one id per press, and keeps it only when
+the answer to that press was lost. Receipts are the visitor's own protected
+rows and are removed after 30 days, when they send their next one.
+
 ### Reads when a shared page opens
 
 A delegated run normally needs a press. One kind may start by itself: a run

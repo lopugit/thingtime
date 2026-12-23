@@ -22,6 +22,8 @@ Manual, with two synthetic accounts, one group and a synthetic board that has
       detail of yours is shown to them.
 - [ ] Your run history names who ran it, and Timeline names them as the actor.
 - [ ] Opening or refreshing the shared page creates no run record.
+- [ ] Go offline after pressing "Create task", then press it again online: one
+      Thing exists, not two.
 - [ ] Tick **May load when the page opens** on an Action that only reads. The
       tick is not offered once a create or change rule is ticked.
 - [ ] The member opens the page: a line says the owner will see that they

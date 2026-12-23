@@ -493,6 +493,22 @@ passed('shared pages');
 	assert.deepEqual(raced.map((result) => result.status).sort(), [200, 409]);
 	assert.equal((await read(member, row.id)).status, 404);
 
+	// A retry of a delegated run cannot create twice.
+	await approve(make.id, { create: [{ schemaId: taskSchema.id, folderId: null, fields: '*' }] });
+	assert.equal((await grant(make.id, [helpers])).status, 200);
+	const once = { delegated: true, requestId: randomUUID() }, onceTitle = `once ${randomUUID()}`;
+	const made = async () => (await good(owner, `/api/v1/actions/runs?action=${make.id}`)).runs.length;
+	const tries = await Promise.all([run(member, make.id, { title: onceTitle }, once), run(member, make.id, { title: onceTitle }, once)]);
+	const won = tries.find((result) => result.status === 200)!;
+	assert.equal(won.data.status, 'ok', JSON.stringify(tries.map((result) => result.data)));
+	assert.ok(tries.every((result) => result === won || result.status === 409 || result.data.runId === won.data.runId));
+	assert.deepEqual((await run(member, make.id, { title: onceTitle }, once)).data, won.data, 'the same answer again');
+	assert.equal(await made(), 1);
+	assert.equal((await run(member, make.id, { title: 'other' }, once)).status, 409);
+	assert.equal((await run(member, make.id, { title: 'x' }, { requestId: 'no-delegated' })).status, 400);
+	assert.equal((await run(member, make.id, { title: 'x' }, { delegated: true, requestId: '' })).status, 400);
+	assert.equal(await made(), 1);
+
 	// A role can say what it is for.
 	const described = (await good(owner, '/api/v1/groups', { name: 'Editors', description: ' May fix typos ' })).group;
 	assert.equal(described.description, 'May fix typos');

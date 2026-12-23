@@ -6,7 +6,7 @@ import { reviewableProgram } from './runScope';
 // unfinished creation, and access that changes while the program is running.
 
 const crystal = { name: 'A', actionKey: 'a', inputs: [], capabilities: [], steps: [{ op: 'return', value: 1 }] };
-const state = { custom: false, held: false, granted: true, reads: 0, runs: [] as any[], agreed: false };
+const state = { custom: false, held: false, granted: true, reads: 0, runs: [] as any[], agreed: false, answer: null as any };
 const scopeRow = { crystal: { family: 'run-scope', program: (reviewableProgram(crystal) as any).program, revision: 'r1', read: [], create: [], update: [] } };
 const action = { shareId: 'act', ownerId: 'owner', thingtime: ['action'], crystal, runAclGeneration: 'g', runAclRevision: 'r' };
 mock.module('../mongodb/endpoint', { namedExports: { isCustomMongoEndpointActive: () => state.custom } });
@@ -14,9 +14,17 @@ mock.module('../mongodb/collections', { namedExports: { getThingsCollection: asy
 mock.module('../things/contentExecutionGate', { namedExports: { contentExecutionHeld: async () => state.held } });
 mock.module('../things/relationalAcl', { namedExports: { runGrantAllows: async () => state.granted } });
 mock.module('../things/appConsent', { namedExports: { appRootOf: async () => ({ id: 'app', ownerId: 'owner' }), hasAppConsent: async () => state.agreed } });
+const receipts = new Map<string, any>();
+mock.module('../things/requestReceipt', { namedExports: {
+	receiptBody: (value: unknown) => JSON.stringify(value),
+	claimReceipt: async (_: any, user: string, purpose: string, id: string, receipt: any) => { const key = [user, purpose, id].join(); if (receipts.has(key)) return false; receipts.set(key, { ...receipt }); return true; },
+	readReceipt: async (_: any, ...key: string[]) => receipts.get(key.join()) ?? null,
+	finishReceipt: async (_: any, user: string, purpose: string, id: string, outcome: unknown) => { receipts.get([user, purpose, id].join()).outcome = outcome; },
+	releaseReceipt: async (_: any, ...key: string[]) => { receipts.delete(key.join()); }
+} });
 mock.module('../auth/users', { namedExports: { findUserById: async () => ({ username: 'olive' }) } });
 mock.module('../users/social', { namedExports: { groupIdsOf: async () => new Set() } });
-mock.module('./execute', { namedExports: { resolveSchemaRef: async () => null, runAction: async (...args: any[]) => { state.runs.push(args); return { ok: true, status: 'ok', runId: 'run', result: 1, trace: ['private'], targets: ['private'] }; } } });
+mock.module('./execute', { namedExports: { resolveSchemaRef: async () => null, runAction: async (...args: any[]) => { state.runs.push(args); if (state.answer) return state.answer(); return { ok: true, status: 'ok', runId: 'run', result: 1, trace: ['private'], targets: ['private'] }; } } });
 const { runDelegatedAction } = await import('./delegatedRun');
 const visitor = { id: 'bob-id', username: 'bob' };
 const attempt = () => runDelegatedAction(visitor, { action: 'act' }) as Promise<any>;
@@ -53,6 +61,35 @@ test('a page load needs the owner’s tick, the visitor’s agreement and the pa
   await refusedLoad('not agreed');
   assert.equal(state.runs.length, before + 1);
   delete saved.load; saved.read = []; state.runs.length = 0;
+});
+
+test('one run per request id, whatever happened to the answer', async () => {
+  const send = (requestId: string, inputs: unknown = { title: 'x' }) => runDelegatedAction(visitor, { action: 'act', inputs, requestId }) as Promise<any>;
+  const first = await send('one');
+  assert.deepEqual(await send('one'), first);
+  assert.equal(state.runs.length, 1, 'the second answer came from the receipt');
+  assert.match((await send('one', { title: 'y' })).error, /other inputs/);
+  scopeRow.crystal.revision = 'r9';
+  assert.match((await send('one')).error, /already ran/, 'nothing is shown under a changed scope');
+  scopeRow.crystal.revision = 'r1';
+  state.granted = false;
+  assert.equal((await send('one')).status, 404, 'a receipt is not access');
+  state.granted = true;
+  let finish = () => {};
+  state.answer = () => new Promise((resolve) => { finish = () => resolve({ ok: true, status: 'ok', runId: 'slow', result: 2 }); });
+  const slow = send('two');
+  while (state.runs.length < 2) await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual([(await send('two')).status, state.runs.length], [409, 2], 'still running');
+  finish(); await slow;
+  state.answer = () => { throw new Error('connection lost'); };
+  await assert.rejects(send('three'));
+  assert.match((await send('three')).error, /not known/);
+  assert.equal(state.runs.length, 3, 'an unknown end is never repeated');
+  state.answer = () => ({ ok: false, status: 400, error: 'title is required' });
+  assert.equal((await send('four')).status, 400);
+  state.answer = null;
+  assert.equal((await send('four')).ok, true, 'refused before any step: the id is still free');
+  state.runs.length = 0;
 });
 
 test('the program runs as its owner, and access is checked again during the run', async () => {
