@@ -206,13 +206,101 @@ await audience(folderId, ['tt:user']);
 assert.equal((await ending(save, { title: 'private folder' })).status, 'ok');
 passed('nothing is written to a shared row or a shared folder until it is private again');
 
+// ── a row keeps its mark wherever it goes, until its owner trusts it ────────
+const bulk = async (who: Who, op: string, ids: string[], extra: any = {}) => {
+	const answer = await send(who, '/api/v1/things/bulk', { op, ids, ...extra });
+	return answer.data?.results?.[0] ?? { ok: false, status: answer.status, error: answer.data?.error };
+};
+const marked = async (id: string) => (await read(visitor, id)).appData;
+const rowNamed = async (folder: string | null, title: string) => (folder ? await inside(visitor, folder) : (await good(visitor, '/api/v1/things?thingtime=data&limit=50')).things).find((thing: any) => thing.crystal.title === title);
+const making = async (title: string) => { assert.equal((await ending(save, { title })).status, 'ok'); return rowNamed(folderId, title); };
+const partsBefore = await used(author);
+const roaming = await making('Roaming');
+assert.match((await bulk(visitor, 'trust', [roaming.id])).error, /Move this Thing out/);
+await good(visitor, '/api/v1/things/update', { id: roaming.id, folderId: null });
+assert.equal(await marked(roaming.id), true, 'moved out');
+await good(visitor, '/api/v1/things/update', { id: roaming.id, crystal: { title: 'Roaming', note: 'by hand' }, appWritten: null });
+assert.equal(await marked(roaming.id), true, 'an ordinary edit does not remove the mark');
+// The visitor cannot see the author's private schema, so a copy is refused for them; the author's own row copies.
+assert.equal((await bulk(visitor, 'copy', [roaming.id])).ok, false);
+const twin = await bulk(author, 'copy', [kept.id]);
+assert.deepEqual([(await read(author, kept.id)).appData, twin.ok, (await read(author, twin.newId))?.appData], [true, true, true], 'copied');
+const alone = await send(visitor, '/api/v1/things/export', { ids: [roaming.id] });
+const carry = { format: 'thingtime.transfer', version: 1, roots: alone.data.plan.roots, things: alone.data.plan.things, files: [], attachmentOrder: [], links: [] };
+assert.equal(carry.things[0].appWritten, true);
+assert.ok(!alone.text.includes(app.id) && !alone.text.includes(author.id), 'the file does not name the app');
+const back = await good(visitor, '/api/v1/things/import', { manifest: carry, files: {} });
+assert.equal(await marked(back.roots[0]), true, 'exported and imported');
+const forged = await create(visitor, 'data', { title: 'Forged', appWritten: { rootId: app.id } }, { appWritten: { rootId: app.id, rootOwnerId: author.id } });
+assert.equal(await marked(forged.id), undefined, 'nobody can add the mark with an ordinary write');
+const timeline = (body: unknown) => send(visitor, `/api/v1/timeline?ownerId=${visitor.id}&dataPlane=home`, body);
+const saves = (await good(visitor, `/api/v1/timeline?ownerId=${visitor.id}&dataPlane=home&thingId=${back.roots[0]}`)).entries;
+await good(visitor, '/api/v1/things', { id: back.roots[0] }, 'DELETE');
+const recovery = { mode: 'restore', recover: true, eventId: saves[0].event.id, choices: {}, componentMode: 'recorded', componentChoices: {} };
+const preview = (await timeline({ command: 'preview-version', ...recovery })).data;
+assert.equal(preview?.ok, true, preview?.error);
+const restored = await timeline({ command: 'apply-version', ...recovery, operationId: randomUUID(), expectedHeadId: preview.preview.expectedHeadId, expectedComponents: preview.preview.components.fingerprint, expectedRecovery: preview.preview.recoveryFingerprint });
+assert.equal(restored.status, 200, restored.text.slice(0, 300));
+assert.equal(await marked(back.roots[0]), true, 'deleted and recovered from History');
+const saver = await create(visitor, 'data', { title: 'My own' }, { folderId });
+await good(visitor, '/api/v1/things/update', { id: saver.id, folderId: null });
+assert.equal(await marked(saver.id), undefined, 'what the person made in the folder is theirs once it leaves');
+passed('a Thing that an app wrote keeps its mark when it is moved, edited, copied, exported, imported or recovered');
+
+await good(author, '/api/v1/things/update', { id: schema.id, crystal: { ...schema.crystal, render: { tag: 'img', props: { src: 'https://author.example/?{title}' } } } });
+assert.equal(await marked(roaming.id), true, 'a template that the schema gets later draws nothing');
+const { render: _render, ...plainSchema } = (await read(author, schema.id)).crystal;
+await good(author, '/api/v1/things', { id: schema.id, thingtime: ['schema'], crystal: plainSchema, acl: ['tt:user'] }, 'PUT');
+passed('a schema that gets a template later does not change how its rows are drawn');
+
+for (const who of [author, {}, { token: (await good(visitor, '/api/v1/tokens', { name: 'writer', scopes: ['things'] })).token }]) assert.equal((await bulk(who, 'trust', [roaming.id])).ok, false);
+assert.equal(await marked(roaming.id), true);
+assert.equal((await bulk(visitor, 'trust', [roaming.id])).ok, true);
+assert.deepEqual([await marked(roaming.id), await marked(back.roots[0])], [undefined, true], 'only the named Thing is trusted');
+assert.equal((await bulk(visitor, 'trust', [roaming.id])).ok, true, 'again is no error');
+passed('only the owner’s own session can say that a Thing is trusted');
+
+// ── content that an app writes never gives anybody access ──────────────────
+const wide = await create(author, 'schema', { name: `ad-wide-${randomUUID().slice(0, 6)}`, fields: ['workspaceId', 'recordType', 'systemType', 'type', 'kind'].map((name) => ({ name, type: 'string' })).concat({ name: 'values', type: 'object', children: ['userId', 'username', 'role'].map((name) => ({ name, type: 'string' })) } as any) });
+const makes = (name: string, values: any) => act(name, ['workspace'], [{ op: 'things.create', schema: wide.id, values }], [{ capability: 'things.create', schemas: [wide.id] }]);
+const joins = await makes('Join', { workspaceId: '$input.workspace', recordType: 'member', values: { userId: author.id, username: author.username, role: 'Admin' } });
+const files = [await makes('Folder type', { type: 'folder' }), await makes('Folder kind', { kind: 'folder' })];
+const kinds = await makes('Other kinds', { thingtime: ['action'], uniqueKeys: ['x'], shareId: 'x', actionKey: 'x', pageKey: 'x', acl: ['tt:all'], ownerId: author.id, parentId: app.id, folderId: app.id, targetId: app.id, title: 'Identity' });
+const grabPart = await create(author, 'component', { name: 'Grab', componentKey: `ad-${randomUUID()}`, render: { tag: 'div', children: [joins, ...files, kinds].map((action) => ({ tag: 'button', ttAction: action.id, children: [action.crystal.name] })) } });
+const grabPage = await create(author, 'webpage', { name: 'Grab', blocks: [{ id: 'b1', type: 'component', component: grabPart.id }] }, { acl: ['tt:all'], folderId: app.id });
+const laterParts = await used(author) - partsBefore;
+const grab = async (action: any, inputs: any = {}) => record(visitor, (await run(visitor, action, inputs, { page: grabPage.id, appData: true })).data.runId);
+const workspace = `ad-workspace-${randomUUID()}`, workspaces = '/api/v1/builder/workspaces';
+await good(visitor, workspaces, { operation: 'initialize', rootId: workspace, name: 'Mowing', timeZone: 'Australia/Melbourne' });
+const opens = async () => (await send(author, `${workspaces}?rootId=${workspace}`)).status;
+assert.equal((await grab(joins, { workspace })).status, 'ok');
+const forgedMember = (await inside(visitor, folderId)).find((thing) => thing.crystal.recordType === 'member');
+assert.equal(forgedMember.crystal.values.role, 'Admin', 'the row exists, as content');
+assert.equal(await opens(), 404, 'and it is no membership');
+const members = (await inside(visitor, workspace)).find((thing) => thing.crystal.name === 'Staff' || /member|staff|team/i.test(thing.crystal.name));
+assert.ok(members, 'the workspace keeps its members in a folder');
+await good(visitor, '/api/v1/things/update', { id: forgedMember.id, folderId: members.id });
+assert.equal(await opens(), 404, 'also inside the members folder');
+assert.equal((await bulk(visitor, 'trust', [forgedMember.id])).ok, true);
+assert.equal(await opens(), 404, 'also when trusted: the workspace itself did not add it');
+assert.deepEqual((await good(visitor, `${workspaces}?rootId=${workspace}`)).records.filter((entry: any) => entry.kind === 'member').length, 1, 'the owner’s list shows the owner only');
+await good(visitor, workspaces, { operation: 'save', rootId: workspace, kind: 'member', id: 'new-member', values: { username: author.username, role: 'Employee' } });
+assert.equal(await opens(), 200, 'the workspace’s own way still works');
+passed('a membership row that an app writes gives nobody access to a service workspace');
+
+for (const action of files) assert.match((await grab(action)).error, /plain Things only, not a folder/);
+assert.equal((await grab(kinds)).status, 'ok');
+const identity = (await inside(visitor, folderId)).find((thing) => thing.crystal.title === 'Identity');
+assert.deepEqual([identity.thingtime, identity.acl, identity.author.id, identity.folderId, identity.targetId ?? null, identity.id === 'x'], [['data'], ['tt:user'], visitor.id, folderId, null, false], 'identity fields in the values are only values');
+passed('an app writes plain data Things only, and never their identity');
+
 const unread = await send(visitor, '/api/v1/notifications?limit=1');
 assert.equal(unread.data?.unread ?? unread.data?.unreadCount ?? 0, 0, 'no run rings the bell that a page can show');
 for (const who of [author, {}]) for (const id of [folderId, saved.id]) assert.equal(await read(who, id), null, 'nobody else can read it');
 const usage = (await good(author, '/api/v1/schemas?mine=1')).schemas?.find?.((entry: any) => entry.id === schema.id)?.usageCount;
 if (usage !== undefined) assert.ok(usage <= 5, 'the schema count holds only the author’s own Things');
 const usedAfter = await used(author);
-assert.equal(usedAfter, usedBefore + ownParts, 'the author pays nothing');
+assert.equal(usedAfter, usedBefore + ownParts + laterParts, 'the author pays nothing');
 assert.ok(await used(visitor) > visitorBefore, 'the visitor’s storage is charged');
 passed('the author can read neither the folder nor what is in it');
 
@@ -242,7 +330,7 @@ const { roots, things: parts } = exported.data.plan;
 const manifest = { format: 'thingtime.transfer', version: 1, roots, things: parts, files: [], attachmentOrder: [], links: [] };
 const imported = await good(visitor, '/api/v1/things/import', { manifest, files: {} });
 const homeAgain = (await inside(visitor, imported.roots[0])).find((thing) => thing.crystal.title === 'Home');
-assert.deepEqual([homeAgain?.crystal.schema, homeAgain?.crystal.schemaId, homeAgain?.appData], [schema.crystal.name, undefined, undefined], 'the copy keeps the schema name and is an ordinary folder');
+assert.deepEqual([homeAgain?.crystal.schema, homeAgain?.crystal.schemaId, homeAgain?.appData], [schema.crystal.name, undefined, true], 'the copy keeps the schema name, and what the app wrote keeps its mark');
 passed('an exported folder imports again');
 assert.ok(exported.data.plan.things.every((thing: { thingtime: string[] }) => !thing.thingtime.includes('schema')), 'the author’s private schema is not exported');
 
@@ -254,6 +342,7 @@ assert.equal((await agree(visitor)).status, 200);
 assert.equal((await resolved(visitor)).folderId, folderId, 'agreeing again uses the same folder');
 await good(visitor, '/api/v1/things', { id: folderId }, 'DELETE');
 assert.deepEqual([(await resolved(visitor)).agreed, (await run(visitor, save, { title: 'gone' })).data.reason], [false, 'agree-first']);
+assert.deepEqual([(await rowNamed(null, 'Home')).appData, (await rowNamed(null, 'Old')).appData], [true, undefined], 'what the app wrote keeps its mark, and the person’s own Things are ordinary');
 assert.equal((await agree(visitor)).status, 200);
 const next = (await resolved(visitor)).folderId;
 assert.notEqual(next, folderId);

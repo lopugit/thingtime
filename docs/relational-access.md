@@ -211,8 +211,31 @@ to the visitor.
   write refuses `renderComponent`, an object `render` and a schema that has a
   template, for the author's own runs too. Whatever is already in the folder,
   at any depth, is returned with `appData: true`, and every view draws it with
-  `ThingView plain`: labelled text, with no template, media or link. A Thing
-  that the person moves or copies out of the folder is an ordinary Thing again.
+  `ThingView plain`: labelled text, with no template, media or link.
+- **Mark.** Every Thing that a confined run creates or changes gets the root
+  field `appWritten: { rootId, rootOwnerId }`. The server writes it; no input
+  can set or remove it, and database queries cannot read it. It stays when the
+  Thing is moved, edited, copied, forked, exported and imported (as
+  `appWritten: true`, without the app's id), backed up and restored, recovered
+  from History or pulled from a linked deployment. A linked deployment gets no
+  marked Thing, because an ordinary write cannot carry the mark. A marked Thing
+  has `appData: true` wherever it is, so a Thing that leaves the folder still
+  draws as plain text, also when its schema gets a template later.
+- **Trust.** Only the owner's own signed-in session clears the mark, with
+  `POST /api/v1/things/bulk { op: 'trust', ids }` (`api.things-bulk` 1.13.0),
+  and only after the Thing left the folder. Tokens, Actions and run grants
+  cannot.
+- **No authority.** A person's own `data` Things are also settings,
+  memberships and credential entries in some parts of Thingtime. Every query
+  that reads them so spreads `trustedOwnData()` from
+  `app/api/utils/things/appDataMembership.ts`: service workspaces, Vault
+  entries, model waterfalls, voice settings, the match of `things.ensure`,
+  webpage activation and run grants. A Capability that an app wrote does not
+  start. Add it to each new reader of that sort; `appDataMembership.test.ts`
+  lists them.
+- **Plain data only.** A confined write creates `data` Things in the folder and
+  nothing else: not a data Thing that acts as a folder, and not a change to a
+  Builder block. Identity fields in the values are only values.
 - **Shared data.** A confined write needs the folder, and the Thing it changes,
   to be readable by their owner only, counting inherited and relational access.
   Otherwise a program could copy private rows into a Thing its author can read.
@@ -234,9 +257,9 @@ to the visitor.
   depends on the outcome until the viewer-result fence of milestone 6 exists.
 - **Run records.** Each person keeps at most 50 run records per Action. They
   are control rows, outside storage accounting, so nobody's quota pays for them
-  and nothing is refunded. Deleting the Action deletes everyone's records and
-  request receipts for it first, in batches of 1,000, so they do not count
-  towards the size limit of the delete.
+  and nothing is refunded. They do not count towards the size limit of a
+  delete. After the delete of the Action is saved, everyone's records for it
+  are deleted in batches of 1,000, so a delete that fails keeps them.
 - **Relative reference.** `$app.dataFolderId` in an Action the runner owns is
   the same folder, in both runtimes. It is resolved from the `page` the caller
   has open and cannot be sent as an input.

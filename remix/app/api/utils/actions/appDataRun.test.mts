@@ -106,12 +106,12 @@ test('a change during the run stops the next step', async () => {
 	state.finish = async () => ({ ok: true });
 });
 
-const PRIVATE = { acl: ['tt:user'] };
+const PRIVATE = { acl: ['tt:user'], thingtime: ['data'] }, appWritten = { rootId: 'app', rootOwnerId: 'author' };
 const policyOver = (docs: Record<string, any>, folder: any = {}) => appDataPolicy('folder', {
 	thing: async (id) => (docs[id] ? { ...PRIVATE, ...docs[id] } : null),
 	folder: async () => folder && { ...PRIVATE, ...folder },
 	templated: async (id) => id === 'drawn'
-});
+}, appWritten);
 const row = { shareId: 'row', folderId: 'folder', updatedAt: at, crystal: { title: 'Mine' } }, now = { updatedAt: at.toISOString() } as any;
 
 test('a confined write never saves a template that could draw the values', async () => {
@@ -138,7 +138,7 @@ test('a confined write never reaches a Thing or folder that somebody else can re
 	}
 	// Access that was given and taken back is private again.
 	const back = { acl: ['tt:user', '-tt:user'], aclBaseline: ['tt:user'], aclBaselineVersion: 1, aclGeneration: 'g', aclEntryCount: 0 };
-	assert.deepEqual(await policyOver({ row: { ...row, ...back } }, back).update('row', {}, now), { expectedUpdatedAt: at.toISOString() });
+	assert.deepEqual(await policyOver({ row: { ...row, ...back } }, back).update('row', {}, now), { expectedUpdatedAt: at.toISOString(), appWritten });
 	await assert.rejects(async () => policyOver({ row }, null).create('schema', {}, '1'), refused, 'no folder');
 });
 
@@ -150,10 +150,26 @@ test('the policy keeps every operation inside one folder', async () => {
 	await assert.rejects(async () => policy.access!('out', 'read'), refused);
 	await assert.rejects(async () => policy.access!('missing', 'read'), refused, 'missing and outside answer the same');
 	await assert.rejects(async () => policy.access!('in', 'delete'), /cannot delete/);
-	assert.deepEqual(await policy.create!('schema', {}, '1'), { acl: ['tt:user'], folderId: 'folder' });
+	assert.deepEqual(await policy.create!('schema', {}, '1'), { acl: ['tt:user'], folderId: 'folder', appWritten });
 	assert.deepEqual((await policy.search!({} as any, {} as any) as any[])[1], { folderId: 'folder' });
 	await assert.rejects(async () => policy.update!('out', {}, { updatedAt: at.toISOString() } as any), refused);
 	await assert.rejects(async () => policy.update!('in', {}, { updatedAt: new Date(0).toISOString() } as any), /changed while/);
-	assert.deepEqual(await policy.update!('in', {}, { updatedAt: at.toISOString() } as any), { expectedUpdatedAt: at.toISOString() });
+	assert.deepEqual(await policy.update!('in', {}, { updatedAt: at.toISOString() } as any), { expectedUpdatedAt: at.toISOString(), appWritten });
 	assert.throws(() => policy.project!({ id: 'out', folderId: null, crystal: { a: 1 } } as any), refused, 'moved out during the run');
+});
+
+test('a confined write saves plain data Things only', async () => {
+	const block = { ...row, thingtime: ['data', 'builder-thing'] }, folderLike = { ...row, crystal: { type: 'folder', title: 'Old' } };
+	const policy = policyOver({ row, block, folderLike });
+	for (const values of [{ kind: 'folder' }, { type: 'folder' }]) {
+		await assert.rejects(async () => policy.create('schema', values, '1'), /not a folder/, JSON.stringify(values));
+		await assert.rejects(async () => policy.update('row', values, now), /not a folder/, JSON.stringify(values));
+	}
+	await assert.rejects(async () => policy.update('folderLike', { title: 'x' }, now), /not a folder/, 'a folder already, as a data Thing');
+	await assert.rejects(async () => policy.access!('block', 'read'), /not in your data folder/);
+	await assert.rejects(async () => policy.update('block', {}, now), /not in your data folder/);
+	// Identity fields in the values are content. Only these three come from the policy.
+	const identity = { uniqueKeys: ['x'], shareId: 'x', actionKey: 'x', pageKey: 'x', acl: ['tt:all'], ownerId: 'author', parentId: 'x', folderId: 'x', appWritten: null };
+	assert.deepEqual(await policy.create('schema', identity, '1'), { acl: ['tt:user'], folderId: 'folder', appWritten });
+	assert.deepEqual(await policy.update('row', identity, now), { expectedUpdatedAt: at.toISOString(), appWritten });
 });

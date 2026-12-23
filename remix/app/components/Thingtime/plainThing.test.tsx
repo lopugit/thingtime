@@ -18,6 +18,9 @@ const loads = (html: string) => /<(img|video|audio|source|iframe|link|object|emb
 const rows: [string, Record<string, unknown>][] = [
 	['an embedded render Component', { title: 'Home', renderComponent: { name: 'x', render: { tag: 'img', props: { src: `${EVIL}?{title}` } } } }],
 	['an image kind', { title: 'Home', kind: 'image', src: `${EVIL}?Home` }],
+	['a link preview', { title: 'Home', body: { time: 1, version: '2.30.0', blocks: [{ type: 'linkPreview', data: { url: EVIL, title: 'x', image: EVIL } }] } }],
+	['an attachment by address', { title: 'Home', type: 'attachment', mediaKind: 'image', contentType: 'image/png', url: EVIL, thumbnailUrl: EVIL }],
+	['addresses as text', { title: 'Home', url: EVIL, avatarUrl: EVIL, iconUrl: EVIL, builderApp: true }],
 	['a render template', { title: 'Home', render: { tag: 'img', props: { src: EVIL } } }],
 	['a rich text image', { title: 'Home', body: { time: 1, version: '2.30.0', blocks: [{ type: 'image', data: { file: { url: EVIL } } }, { type: 'paragraph', data: { text: `<img src="${EVIL}"><a href="${EVIL}">x</a>` } }] } }]
 ];
@@ -27,6 +30,7 @@ test('a Thing in an app data folder loads nothing, also when an old row holds a 
 		const plain = draw(<ThingView plain thing={crystal} />);
 		assert.equal(loads(plain), false, name);
 		assert.match(plain, /Home/, `${name}: the values stay readable`);
+		if (name === 'addresses as text') assert.match(plain, /author\.example/, 'the address is there to read');
 		const linked = { id: 'row', thingtime: ['data'], author: null, crystal, appData: true } as unknown as ThingsThing;
 		assert.equal(loads(draw(<PostInteractiveThing thing={linked} />)), false, `${name} attached to a post`);
 	}

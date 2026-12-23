@@ -51,5 +51,5 @@ export async function readDeletedThingState(things: any, ownerId: string, thingI
 	)
 		return refuse('This item needs recovery through its own editor.');
 	if (value.targetId !== null) return refuse('Attached interactions need recovery through their parent Thing.');
-	return { entry, snapshot, thingtime: value.thingtime as string[] };
+	return { entry, snapshot, thingtime: value.thingtime as string[], appWritten: value.appWritten === true };
 }

@@ -44,6 +44,7 @@ import {
 	getThing,
 	isFail,
 	updateThing,
+	type AppWritten,
 	type Fail,
 	type ThingDoc,
 	type Viewer
@@ -102,10 +103,10 @@ export type ActionRunTraceEntry = {
 // Trusted server-side policy only. No HTTP request can supply these hooks.
 export type ActionOperationPolicy = {
   step: (operation: string) => Promise<void>;
-  create: (schemaId: string, values: Record<string, unknown>, step: string) => Promise<{ acl: string[]; shareId?: string; crystal?: Record<string, unknown>; folderId?: string | null }>;
+  create: (schemaId: string, values: Record<string, unknown>, step: string) => Promise<{ acl: string[]; shareId?: string; crystal?: Record<string, unknown>; folderId?: string | null; appWritten?: AppWritten }>;
   access: (id: string, operation: 'read' | 'update' | 'delete') => Promise<void>;
   /** A returned revision becomes the write's precondition. */
-  update: (id: string, values: Record<string, unknown>, current: ActionTarget) => Promise<{ expectedUpdatedAt: string } | void>;
+  update: (id: string, values: Record<string, unknown>, current: ActionTarget) => Promise<{ expectedUpdatedAt: string; appWritten?: AppWritten } | void>;
   /** Returned clauses join the query before sort, skip and limit. `fields` are the crystal fields it filters or sorts by. */
   search: (schema: unknown, scope: unknown, fields: string[]) => Promise<Record<string, unknown>[] | void>;
   /** Cuts a target to what the program may read, before any later step sees it. */
@@ -179,6 +180,8 @@ export type RunActionResult =
 	| {
 			ok: true;
 			runId: string;
+			/** Set only when this run is missing from the run history. */
+			runSaved?: false;
 			status: 'ok' | 'error';
 			actionId: string;
 			result: unknown;
@@ -717,7 +720,7 @@ const executeProgram = async (
 					},
 					viewer,
 					null,
-					schema.doc ? { includedSchema: schema.doc } : {}
+					{ ...(schema.doc ? { includedSchema: schema.doc } : {}), appWritten: policyCreate?.appWritten }
 				);
 				if (isFail(created)) runError(`Step ${label} create failed: ${created.error}`);
 				const doc = (created as { ok: true; doc: { shareId: string; crystal?: unknown; createdAt?: Date } }).doc;
@@ -960,17 +963,24 @@ export const writeRunRecord = async (
 	actionId: string,
 	crystal: Record<string, unknown>,
 	runId: string
-): Promise<string> => {
-	const things = await getThingsCollection();
+): Promise<boolean> => {
+	// The runner's inputs and result can be in the error text, so only its kind is logged.
+	const lost = (error: any) => {
+		console.error('[actions] a run record could not be saved', { actionId, runId, reason: String(error?.name || 'Error'), code: error?.code ?? null });
+		return false;
+	};
+	let things: Awaited<ReturnType<typeof getThingsCollection>>;
+	try { things = await getThingsCollection(); }
+	catch (error) { return lost(error); }
 	// Direct insert (newThingDoc posture): action-run is PROTECTED, so
 	// createThing refuses it by design. storageClass control = operational
 	// telemetry (CI-event precedent), hard-capped by the byte limits above.
-	await things
+	const saved = await things
 		.insertOne({
 			...newThingDoc('action-run', { ownerId: viewer!.id, targetId: actionId, crystal, shareId: runId }),
 			storageClass: 'control'
 		} as any)
-		.catch(() => null); // a failed audit write must not mask the run result
+		.then(() => true, lost); // a failed audit write must not mask the run result
 
 	// The record lands at the END of the run, so the action it names can have
 	// been deleted at any point WHILE the program was executing (a run gets up
@@ -999,7 +1009,7 @@ export const writeRunRecord = async (
 		const parent = await things.findOne({ shareId: actionId } as any, { projection: { _id: 1 } });
 		if (!parent) {
 			await things.deleteOne({ shareId: runId, thingtime: 'action-run' } as any);
-			return runId;
+			return false;
 		}
 	} catch {
 		// best-effort like the insert — never mask the run result
@@ -1035,7 +1045,7 @@ export const writeRunRecord = async (
 	} catch {
 		// leave the surplus for the next run to prune
 	}
-	return runId;
+	return saved;
 };
 
 // ── entry point ─────────────────────────────────────────────────────────────
@@ -1198,7 +1208,7 @@ const executeActionRun = async (
 
 	// The bounded debug cache is supplementary. Canonical Timeline outcomes
 	// survive pruning/deleting this cache and omit its sensitive runtime data.
-	if (!shared) await writeRunRecord(viewer, program.id, {
+	const recorded = shared || await writeRunRecord(viewer, program.id, {
 		status,
 		...(delegated ? { mode: 'delegated', runBy: delegated.visitor } : appFolderId ? { mode: 'app-data', folderId: appFolderId } : {}),
 		startedAt: startedAt.toISOString(),
@@ -1210,7 +1220,7 @@ const executeActionRun = async (
 		inputs: capBytes(validated.inputs, RUN_RECORD_INPUT_BYTES),
 		result: budget.usedLookup ? { omitted: 'External lookup results are transient' } : capBytes(result, RUN_RECORD_RESULT_BYTES),
 		trace: budget.trace
-	}, runId).catch(() => runId);
+	}, runId);
 
 	// Save every ordinary run, including successful component refreshes.
 	// Quiet delivery never means missing history. Await the non-throwing writer
@@ -1237,6 +1247,7 @@ const executeActionRun = async (
 	return {
 		ok: true,
 		runId,
+		...(recorded ? {} : { runSaved: false as const }),
 		...(history ? { history } : {}),
 		status,
 		actionId: program.id,

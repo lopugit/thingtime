@@ -136,3 +136,11 @@ test('workflow expansion preserves large editable block trees and deep own-prope
   assert.deepEqual(page?.crystal, { blocks: [...tree, { id: 'binding', type: 'text', text: 'bound' }] });
   assert.equal(normalizeLimitlessMutationOperations([{ action: 'update', id: 'allowed', patch: { id: 'different' } }]).ok, false);
 });
+
+test('a Capability that an app wrote does not start until its owner trusts it', () => {
+  const thing = { id: 'c', thingtime: ['data'], crystal: { schema: 'Thingtime Capability', capabilityVersion: 1, name: 'Tidy', operations: [] } };
+  const refused = compileThingtimeCapability({ thing: { ...thing, appData: true }, inputs: {} });
+  assert.match(refused.ok === false ? refused.error : '', /An app wrote this Capability/);
+  const own = compileThingtimeCapability({ thing, inputs: {} });
+  assert.doesNotMatch(own.ok === false ? own.error : '', /An app wrote/);
+});

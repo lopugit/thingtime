@@ -56,11 +56,11 @@ export function PostInteractiveThing({ thing, compact, bare }: { thing: ThingsTh
   const owner = !!user?.id && thing.author?.id === user.id;
   const component = thing.thingtime.includes('component');
   const webpage = thing.thingtime.includes('webpage');
+  if (thing.appData) return <ThingView plain thing={thing.crystal} />;
   if (app && !thing.executionHeld) return <WebpageRuntimeProvider key={JSON.stringify([user?.id, plane, thing.id, thing.updatedAt])}
     pageId={thing.id} pageKey={null} suiteKey={null} source={owner ? 'user' : 'system'} shared={!owner}>
     <EmbeddedApp thing={thing} definition={app} />
   </WebpageRuntimeProvider>;
-  if (thing.appData) return <ThingView plain thing={thing.crystal} />;
   if (!component && !webpage) return <ThingView subjectId={thing.id} thing={thingPresentationData(thing.crystal)} compact={compact} bare={bare} />;
   // Reuse the canonical runtime: visitors execute only the shared read-only
   // composition, and owner mutations still go through the action confirmation.

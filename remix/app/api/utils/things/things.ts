@@ -161,7 +161,7 @@ import { resolveViewStats } from './views';
 import { emitNotification, emitNotificationsBulk, type NotificationActor } from '../notifications/notifications';
 import { emitMentionNotifications } from '../notifications/mentions';
 import { deleteRunRows } from './actionRunRows';
-import { appDataThingIds } from './appDataMembership';
+import { appDataThingIds, isAppWritten, trustedOwnData } from './appDataMembership';
 import { followerIdsOf, friendIdsOf, groupIdsOf } from '../users/social';
 import { ANONYMOUS_USER_NAME } from '~/utils/userIdentity';
 
@@ -255,6 +255,9 @@ export type ThingDoc = {
   // Private library placement. Never accepted from content CRUD.
   libraryArchived?: true;
   executionHold?: ContentExecutionHold;
+  /** Server only: an app's run wrote this row (things/appDataMembership.ts). An
+   * empty value means that the app is no longer known, as after an import. */
+  appWritten?: AppWritten;
   tags?: string[];
   // Token grants: tt:token/<id> entries naming the personal-access-token
   // sessions (auth/patTokens.ts) whose sandboxed mutations may touch this
@@ -1496,10 +1499,14 @@ type CreateThingResult = Fail | { ok: true; doc: ThingDoc; rootSubspaceId?: stri
 /** Trusted API-utils composition only; never accepted from HTTP input. The
  * enclosing writer owns commit/retry and runs effects after successful commit. */
 export type ThingWriteTransaction = { session: any; afterCommit: (effect: () => Promise<void>) => void };
+/** The app whose run wrote a Thing. Never read from input and never sent out. */
+export type AppWritten = { rootId?: string; rootOwnerId?: string };
 export type CreateThingHooks = {
   ownerPostWrite?: boolean;
 	/** Trusted creation coordinator only; never copied from input/snapshots. */
 	executionHold?: ContentExecutionHold;
+	/** Trusted: an app's run writes this Thing, or it copies one that an app wrote. */
+	appWritten?: AppWritten;
 	uniqueKeys?: Binary[];
 	transaction?: ThingWriteTransaction;
 	timelineCapture?: ThingMutationCapture;
@@ -1809,6 +1816,7 @@ export const createThing = async (
     createdAt: now,
     updatedAt: now,
 		...(hooks.executionHold ? { executionHold: contentExecutionHold(hooks.executionHold) } : {}),
+		...(hooks.appWritten ? { appWritten: hooks.appWritten } : {}),
 		...(hooks.uniqueKeys?.length ? { uniqueKeys: hooks.uniqueKeys } : {}),
 		...(app ? appNamespaceStamp(app, sizeBytes) : {}),
 		...(hooks?.sourceDeviceId ? { sourceDeviceId: hooks.sourceDeviceId } : {})
@@ -1979,14 +1987,14 @@ export const ensureOwnedDataThing = async (
 	if (existing) return existing;
 	if (match) {
 		// The Action grammar validates plain field names and scalar equality.
-		// The match never adopts a foreign schema, app, sandbox or owner row,
+		// The match never adopts a foreign schema, app, sandbox or owner row, or one that an app wrote,
 		// and never attaches a protected key to manually authored content.
 		const entries = Object.entries(match);
 		const matches = Object.fromEntries(entries.map(([field, value]) => [`crystal.${field}`, { $eq: value }]));
 		// An indexed scalar equality can also match an array element. The
 		// expression requires equality to the whole field before adoption.
 		const exact = entries.map(([field, value]) => ({ $eq: [`$crystal.${field}`, { $literal: value }] }));
-		const candidate = await things.findOne({ ownerId, thingtime: 'data', 'crystal.schemaId': schema.id,
+		const candidate = await things.findOne({ ownerId, thingtime: 'data', ...trustedOwnData(), 'crystal.schemaId': schema.id,
 			appId: null, sandboxSpace: null, sandboxExpiresAt: null, ...matches, $expr: { $and: exact } }, { sort: { createdAt: 1, shareId: 1 } }) as ThingDoc | null;
 		if (candidate) {
 			if (genericThingReadBlocked(candidate) || await contentExecutionHeld(candidate) || !(await canViewInherited(candidate, viewer)))
@@ -3774,7 +3782,7 @@ export const readWebpageActivationCutoff = async (
 ): Promise<{ cutoffTime: string; revision: string } | null> => {
 	if (!viewer?.id) return null;
 	const doc = await findThing(source.thingId, session);
-	if (!doc || doc.shareId !== source.thingId || doc.ownerId !== viewer.id || !thingtimeOf(doc).includes('data') ||
+	if (!doc || doc.shareId !== source.thingId || doc.ownerId !== viewer.id || !thingtimeOf(doc).includes('data') || isAppWritten(doc) ||
 		crystalOf(doc).schemaId !== source.schemaId || !isPrivateActivationPage(aclOf(doc)) || hasRelationalAclEntries(doc) || genericThingReadBlocked(doc) ||
 		doc.appId != null || doc.sandboxSpace != null || doc.sandboxExpiresAt != null || await patSandboxBlocks(viewer, doc, session) ||
 		!(await canViewInherited(doc, viewer)) || await contentExecutionHeld(doc, undefined, session)) return null;
@@ -5412,7 +5420,8 @@ const cascadeAttachmentFilter = async (parentIds: string[]) => ({
 			// Poll votes cascade for the same reason: a vote carries acl
 			// ['tt:inherit'] and exists only for the poll it targets, so it is
 			// visible exactly when the poll is and must go when the poll goes.
-			thingtime: { $in: [...CASCADE_CHILD_THINGTIME, 'vote'], $nin: ['share'] }
+			// An Action's run rows go in batches after its delete commits (actionRunRows.ts).
+			thingtime: { $in: [...CASCADE_CHILD_THINGTIME, 'vote'], $nin: ['share', 'action-run'] }
 		},
 		...await legacyThingReadsRequired() ? [{
 			parentId: { $in: parentIds },
@@ -5906,7 +5915,6 @@ export const deleteThing = async (
 				const oldRootStillExists = await things.findOne({ _id: (initial as any)._id } as any);
 				return oldRootStillExists ? fail(409, 'Thing changed while it was being deleted — try again') : { ok: true };
 			}
-			if (thingtimeOf(anchoredRoot).includes('action')) await deleteRunRows(things, anchoredRoot.shareId);
 			const descendants = await discoverCascadeDescendants(anchoredRoot);
 			const attachmentTargets = attachmentCascadeCleanupTargets(descendants);
 			if (attachmentTargets.length) {
@@ -5940,6 +5948,9 @@ export const deleteThing = async (
 			if (rootResult.state === 'deleted') {
 				await refundDeletedNamespaceDocs([rootResult.doc]);
 				await clearSubspaceReportsFor(rootResult.doc, deletedCommentIds);
+				// Only now: a delete that fails keeps the history of an Action that remains.
+				// Rows that a failure here leaves are private to the people who ran it.
+				if (thingtimeOf(rootResult.doc).includes('action')) await deleteRunRows(things, rootResult.doc.shareId).catch((error) => console.error('[things] run rows remain after a delete', { actionId: rootResult.doc.shareId, reason: error?.name }));
   return { ok: true };
 			}
 
@@ -5990,7 +6001,7 @@ export const updateThing = async (
   viewerInput: string | Viewer,
   shareId: unknown,
   input: UpdateThingInput,
-  options: { ownerPostWrite?: boolean; ownProgramEdit?: (edit: UpdatedAction) => Promise<void>; replaceCrystal?: boolean; recordsOwnHistory?: boolean; expectedUpdatedAt?: unknown; expectedAclRevision?: string | null; storageCloudWrite?: { expectedRevision: string | null; attachmentIds?: readonly unknown[] }; timeline?: { expectedHeadId: string; capture: ThingMutationCapture; beforeCommit?: (transaction: ThingWriteTransaction) => Promise<void> } } = {},
+  options: { ownerPostWrite?: boolean; appWritten?: AppWritten; ownProgramEdit?: (edit: UpdatedAction) => Promise<void>; replaceCrystal?: boolean; recordsOwnHistory?: boolean; expectedUpdatedAt?: unknown; expectedAclRevision?: string | null; storageCloudWrite?: { expectedRevision: string | null; attachmentIds?: readonly unknown[] }; timeline?: { expectedHeadId: string; capture: ThingMutationCapture; beforeCommit?: (transaction: ThingWriteTransaction) => Promise<void> } } = {},
   app: AppLens = null
 ): Promise<Fail | { ok: true; thing: PublicThing; post: PublicPost | null }> => {
   const viewer = asViewer(viewerInput);
@@ -6312,6 +6323,7 @@ export const updateThing = async (
     ...(needsAclFloorUpgrade ? { aclWriteFenceAfter: now } : {}),
     ...(nextLinkKey ? { linkKey: nextLinkKey } : {}),
     updatedAt: now,
+    ...(options.appWritten ? { appWritten: options.appWritten } : {}),
     ...(nextSubspacePrivate === true ? { subspacePrivate: true } : {}),
 		...(storageScope ? { appId: storageScope.appId } : {}),
 		...(isBillable || storageScope ? { sizeBytes: newSize } : {}),
@@ -6506,7 +6518,9 @@ export const upsertThing = async (
   ownerId: string,
   input: CreateThingInput,
   viewer: Viewer = null,
-  app: AppLens = null
+  app: AppLens = null,
+  /** Trusted: the Thing comes from a place where an app wrote it. */
+  hooks: Pick<CreateThingHooks, 'appWritten'> = {}
 ): Promise<Fail | { ok: true; created: boolean; thing: PublicThing; post: PublicPost | null }> => {
   const shareId = sanitizeShareId(input.shareId);
   if (isFail(shareId)) return shareId;
@@ -6514,7 +6528,7 @@ export const upsertThing = async (
 
   const existing = await findThing(shareId);
   if (!existing) {
-    const created = await createThing(ownerId, { ...input, shareId }, viewer, app);
+    const created = await createThing(ownerId, { ...input, shareId }, viewer, app, hooks);
     if (isFail(created)) return created;
     const projectViewer = viewer && viewer.id === ownerId ? viewer : { id: ownerId };
     const thing = (await toPublicThings([created.doc], projectViewer))[0];
@@ -6539,7 +6553,7 @@ export const upsertThing = async (
   if (thingtimeProvided && !builderThingUpdateKinds(thingtimeOf(existing), input.thingtime)) {
     return fail(400, 'A thing’s content schemas cannot be changed');
   }
-  const updated = await updateThing(viewer || ownerId, shareId, { ...input, thingtime: thingtimeProvided ? input.thingtime : undefined } as UpdateThingInput, { replaceCrystal: true }, app);
+  const updated = await updateThing(viewer || ownerId, shareId, { ...input, thingtime: thingtimeProvided ? input.thingtime : undefined } as UpdateThingInput, { replaceCrystal: true, ...hooks }, app);
   if (isFail(updated)) return updated;
   return { ok: true, created: false, thing: updated.thing, post: updated.post };
 };
@@ -6590,7 +6604,22 @@ export const setLibraryArchive = async (ownerId: string, id: string, action: 'ar
   return { ok: true as const, id, ownerId, libraryArchived: action === 'archive' };
 };
 
-const BULK_OPS = ['move', 'copy', 'delete', 'share', 'archive', 'restore'] as const;
+/** The owner says that they trust a Thing which an app wrote, so it draws and
+ * works like their other Things again. Only their own signed-in session gets
+ * here: no Action, run grant, token or app can. While the Thing is still in the
+ * app's folder, the app could write it again, so it has to move out first. */
+const trustAppWritten = async (viewer: NonNullable<Viewer>, id: string): Promise<Fail | { ok: true }> => {
+  const things = await getThingsCollection();
+  const doc = await things.findOne({ shareId: id, ownerId: viewer.id } as any) as unknown as ThingDoc | null;
+  if (!doc || genericThingReadBlocked(doc) || viewer.pat) return fail(404, 'Thing not found');
+  if ((await appDataThingIds(things, [{ ...doc, appWritten: undefined }])).size)
+    return fail(409, 'Move this Thing out of the app’s data folder first');
+  if (!isAppWritten(doc)) return { ok: true };
+  const result = await things.updateOne({ shareId: id, ownerId: viewer.id, folderId: doc.folderId ?? null, updatedAt: doc.updatedAt } as any, { $unset: { appWritten: '' } });
+  return result.matchedCount ? { ok: true } : fail(409, 'This Thing changed. Refresh and try again.');
+};
+
+const BULK_OPS = ['move', 'copy', 'delete', 'share', 'archive', 'restore', 'trust'] as const;
 export type BulkOp = (typeof BULK_OPS)[number];
 
 export type BulkThingsInput = {
@@ -6666,7 +6695,7 @@ export const bulkThings = async (
   if (!viewer?.id) return fail(401, 'Unauthorized');
 
   const op = typeof input.op === 'string' ? (input.op as BulkOp) : null;
-  if (!op || !BULK_OPS.includes(op)) return fail(400, 'op must be move, copy, delete, share, archive, or restore');
+  if (!op || !BULK_OPS.includes(op)) return fail(400, 'op must be move, copy, delete, share, archive, restore, or trust');
   const archivePlacement = op === 'archive' || op === 'restore';
   if (archivePlacement && (context.libraryOwnerId !== viewer.id || viewer.pat || isCustomMongoEndpointActive())) {
     return fail(403, 'Archiving requires the library owner in their home Things library');
@@ -6723,7 +6752,9 @@ export const bulkThings = async (
         tags: doc.tags || [],
         folderId: destination
       },
-      viewer
+      viewer,
+      null,
+      { appWritten: doc.appWritten }
     );
   };
 
@@ -6736,6 +6767,11 @@ export const bulkThings = async (
     }
     if (archivePlacement) {
       const result = await setLibraryArchive(viewer.id, id, op as 'archive' | 'restore', placementDependencies.collection || getThingsCollection);
+      results.push(isFail(result) ? { id, ok: false, error: result.error } : { id, ok: true });
+      continue;
+    }
+    if (op === 'trust') {
+      const result = await trustAppWritten(viewer, id);
       results.push(isFail(result) ? { id, ok: false, error: result.error } : { id, ok: true });
       continue;
     }

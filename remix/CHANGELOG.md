@@ -21,7 +21,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   `$app.dataFolderId`, so a copied app starts with an empty folder. Exporting
   that folder leaves out app definitions the person cannot read, and says so.
   Things in the folder are shown as plain values, and a program cannot save a
-  template there or write to anything the person has shared. See
+  template there or write to anything the person has shared. What an app wrote
+  keeps a server-side mark after it is moved, copied, exported or recovered: it
+  stays plain and never counts as a setting or a membership until the owner
+  trusts it (`api.things-bulk` 1.13.0, `op: 'trust'`). See
   [relational access](../docs/relational-access.md#private-app-data-folder). — Claude (AI)
 - 2026-12-23: **Sharing says what is really shared, and Stop stays stopped.**
   In a folder, **Choose what is included** names the shared page that already

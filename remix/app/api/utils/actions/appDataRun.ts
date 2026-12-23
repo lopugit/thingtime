@@ -1,14 +1,15 @@
 import { createHash } from 'node:crypto';
 
+import { isFolderThing } from '~/schemas/folderThing';
 import { ACL_OWNER, isProtectedThingtime } from '~/schemas/registry';
 import { getThingsCollection } from '../mongodb/collections';
 import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
-import { appRootOf, hasAppConsent } from '../things/appConsent';
+import { appRootOf, hasAppConsent, type AppRoot } from '../things/appConsent';
 import { appNameFor, ensureAppDataFolder, findAppDataFolder } from '../things/appDataFolder';
 import { contentExecutionHeld } from '../things/contentExecutionGate';
 import { hasRelationalAclEntries, rootAcl } from '../things/relationalAcl';
 import { claimReceipt, finishReceipt, pruneReceipts, readReceipt, receiptBody } from '../things/requestReceipt';
-import { canViewInherited, fail, isFail, withThingLink, type Fail, type ThingDoc, type Viewer } from '../things/things';
+import { canViewInherited, fail, isFail, withThingLink, type AppWritten, type Fail, type ThingDoc, type Viewer } from '../things/things';
 import { ORDINARY, actionProgramHash } from './runScope';
 import { newActionRunId, runAction, writeRunRecord, type ActionOperationPolicy, type AppRunContext } from './execute';
 import { resolveSharedComposition, type SharedComposition } from './sharedComposition';
@@ -27,6 +28,8 @@ const OUTSIDE = 'That Thing is not in your data folder for this app';
 
 const SHARED = 'Your data for this app is shared with somebody, so this Action cannot write there';
 const TEMPLATE = 'An Action with appData cannot save a Thing with its own template or a schema that has one';
+
+const FOLDER = 'An Action with appData saves plain Things only, not a folder';
 
 /** Nobody but the owner can read it, by its own audience or an inherited one. */
 const ownerOnly = (doc: ThingDoc): boolean => {
@@ -55,9 +58,10 @@ export type AppDataReads = {
 };
 
 /** Only the runner's own data Things that are directly in this folder now. */
-export const appDataPolicy = (folderId: string, reads: AppDataReads): ActionOperationPolicy => {
+export const appDataPolicy = (folderId: string, reads: AppDataReads, appWritten: AppWritten = {}): ActionOperationPolicy => {
 	const refuse = (message: string): never => { throw new Error(message); };
-	const writable = async (values: unknown, schemaId: unknown): Promise<void> => {
+	const writable = async (values: Record<string, unknown>, schemaId: unknown): Promise<void> => {
+		if (isFolderThing({ thingtime: ['data'], crystal: values })) refuse(FOLDER);
 		const folder = await reads.folder();
 		if (!folder || !ownerOnly(folder)) refuse(SHARED);
 		if (hasTemplate(values) || (typeof schemaId === 'string' && await reads.templated(schemaId))) refuse(TEMPLATE);
@@ -65,7 +69,7 @@ export const appDataPolicy = (folderId: string, reads: AppDataReads): ActionOper
 	const inside = async (id: string): Promise<ThingDoc> => {
 		const doc = await reads.thing(id);
 		// Missing, another person's and outside the folder all answer the same.
-		return doc && doc.folderId === folderId ? doc : refuse(OUTSIDE);
+		return doc && doc.folderId === folderId && doc.thingtime?.length === 1 ? doc : refuse(OUTSIDE);
 	};
 	return {
 		step: async () => {},
@@ -75,7 +79,7 @@ export const appDataPolicy = (folderId: string, reads: AppDataReads): ActionOper
 		},
 		create: async (schemaId, values) => {
 			await writable(values, schemaId);
-			return { acl: [ACL_OWNER], folderId };
+			return { acl: [ACL_OWNER], folderId, appWritten };
 		},
 		update: async (id, values, current) => {
 			const doc = await inside(id);
@@ -84,7 +88,7 @@ export const appDataPolicy = (folderId: string, reads: AppDataReads): ActionOper
 			await writable({ ...doc.crystal, ...values }, doc.crystal?.schemaId);
 			const updatedAt = new Date(doc.updatedAt).toISOString();
 			if (!current.updatedAt || new Date(current.updatedAt).toISOString() !== updatedAt) refuse('That Thing changed while this Action was running. Try again.');
-			return { expectedUpdatedAt: updatedAt };
+			return { expectedUpdatedAt: updatedAt, appWritten };
 		},
 		search: async () => [ORDINARY, { folderId }],
 		// A Thing moved out since the check is out of reach.
@@ -92,7 +96,7 @@ export const appDataPolicy = (folderId: string, reads: AppDataReads): ActionOper
 	};
 };
 
-const confineTo = (runnerId: string) => (folderId: string): ActionOperationPolicy => {
+const confineTo = (runnerId: string, app: () => AppRoot) => (folderId: string): ActionOperationPolicy => {
 	const one = async (query: Record<string, unknown>) => (await getThingsCollection()).findOne(query as any) as unknown as Promise<ThingDoc | null>;
 	return appDataPolicy(folderId, {
 		thing: async (id) => {
@@ -102,18 +106,24 @@ const confineTo = (runnerId: string) => (folderId: string): ActionOperationPolic
 		folder: () => one({ shareId: folderId, thingtime: 'folder', ownerId: runnerId }),
 		// The runner's own schemas count too, so an author sees the refusal that others will get.
 		templated: async (schemaId) => !!await one({ shareId: schemaId, thingtime: 'schema', ownerId: { $ne: 'system' }, 'crystal.render': { $type: 'object' } })
-	});
+	}, { rootId: app().id, rootOwnerId: app().ownerId });
 };
 
 /** The app around one of the runner's own pages. Nothing is read until an
  * Action needs the folder, so other runs from the page do no extra work. */
-export const ownAppContext = (viewer: Account, pageId: string): AppRunContext => ({
-	folder: async () => {
-		const page = await (await getThingsCollection()).findOne({ shareId: pageId, ownerId: viewer.id, thingtime: 'webpage' } as any) as unknown as ThingDoc | null;
-		return page ? ensureAppDataFolder(viewer, page) : fail(404, 'Open this Action from one of your own pages');
-	},
-	confine: confineTo(viewer.id)
-});
+export const ownAppContext = (viewer: Account, pageId: string): AppRunContext => {
+	let app: AppRoot = { id: pageId, ownerId: viewer.id };
+	return {
+		folder: async () => {
+			const page = await (await getThingsCollection()).findOne({ shareId: pageId, ownerId: viewer.id, thingtime: 'webpage' } as any) as unknown as ThingDoc | null;
+			if (!page) return fail(404, 'Open this Action from one of your own pages');
+			const made = await ensureAppDataFolder(viewer, page);
+			if (made.ok) app = made.root;
+			return made;
+		},
+		confine: confineTo(viewer.id, () => app)
+	};
+};
 
 /** The page author's own Actions on this page that ask for the folder. */
 const appDataActions = ({ root, actions }: SharedComposition): Map<ThingDoc, string[]> => {
@@ -159,7 +169,7 @@ export const runAppDataAction = async (
 	const program = actionProgramHash(action.crystal!), startedAt = new Date().toISOString();
 	const refused = (error: string, id: string) => writeRunRecord(viewer, action.shareId, {
 		status: 'error', mode: 'app-data', folderId: folder.id, startedAt, durationMs: 0, opsUsed: 0, error, inputs: null, result: null, trace: []
-	}, id).catch(() => id);
+	}, id);
 	// The same press sent twice runs once and names the same run. Another request
 	// under a used id does not run; only the runner's own history says so.
 	const body = receiptBody(request.inputs ?? null);
@@ -173,7 +183,7 @@ export const runAppDataAction = async (
 	const reader = () => withThingLink({ ...viewer, groupIds: undefined, friendIds: undefined, subspaceRoles: undefined }, page.shareId);
 	const same = (now: ThingDoc | null, before: ThingDoc) => !!now && new Date(now.updatedAt).getTime() === new Date(before.updatedAt).getTime();
 	const result = await runAction(viewer, { action: action.shareId, inputs: request.inputs }, undefined, {
-		app: { runId, included: { action, references: composition.references }, folder: async () => ({ ok: true, folderId: folder.id }), confine: confineTo(viewer.id) },
+		app: { runId, included: { action, references: composition.references }, folder: async () => ({ ok: true, folderId: folder.id }), confine: confineTo(viewer.id, () => app) },
 		// Read again before every step: the page, the Action, the agreement and the folder.
 		assertAuthorized: async () => {
 			const [nowPage, nowAction, nowFolder, agreed] = await Promise.all([

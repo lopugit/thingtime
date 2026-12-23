@@ -32,6 +32,7 @@ for migration, concurrency, reporting recovery and verification.
 | Delegated run policy, authorization and owner review | `app/api/utils/actions/delegatedRun.ts`, `app/routes/api/v1/actions/run` |
 | Keep runs on after the owner's own edit | `app/api/utils/actions/ownProgramEdit.ts`, `keepRunsAfterOwnEdit` in `delegatedRun.ts` |
 | Private app data folder of each visitor, and the confined run | `app/api/utils/things/appDataFolder.ts`, `app/api/utils/actions/appDataRun.ts`, `app/components/Builder/pageAppData.tsx` |
+| Mark on what an app wrote, and `trustedOwnData()` for every reader that treats a data Thing as authority | `app/api/utils/things/appDataMembership.ts`, `trustAppWritten` in `things.ts` (bulk op `trust`) |
 | Agreed once per app (visitor + app root + purpose) | `app/api/utils/things/appConsent.ts`, `app/routes/api/v1/things/app-consent` |
 | Choose what is included: parts of a parent, all-or-nothing save | `app/api/utils/things/shareItems.ts`, `app/routes/api/v1/things/share-items`, `app/components/Sharing/ShareItems.tsx`, `shareItemsCore.ts` |
 | People, groups and roles ticks shared by the quiet share screens | `app/components/Sharing/WhoTicks.tsx` |

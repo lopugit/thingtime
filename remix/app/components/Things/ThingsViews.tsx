@@ -328,7 +328,7 @@ const KindChip = ({ thing }: { thing: ThingsThing }) => (
 );
 
 const ThingIconDisplay = ({ thing, size = 34 }: { thing: ThingsThing; size?: number }) =>
-  isBuilderApp(thing) && typeof thing.crystal.iconUrl === 'string' && thing.crystal.iconUrl
+  !thing.appData && isBuilderApp(thing) && typeof thing.crystal.iconUrl === 'string' && thing.crystal.iconUrl
     ? <Image alt="" src={thing.crystal.iconUrl} boxSize={`${size}px`} borderRadius="8px" objectFit="cover" />
     : <Text fontSize={`${size}px`} lineHeight="1.1">{thingIcon(thing)}</Text>;
 

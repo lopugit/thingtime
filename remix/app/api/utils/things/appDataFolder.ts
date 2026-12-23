@@ -50,19 +50,19 @@ export const appNameFor = async (things: any, viewer: Viewer, page: ThingDoc, ro
 };
 
 /** The person's folder for the app that holds this stored page, made on first use. */
-export const ensureAppDataFolder = async (viewer: NonNullable<Viewer>, page: ThingDoc): Promise<Fail | { ok: true; folderId: string; created: boolean }> => {
+export const ensureAppDataFolder = async (viewer: NonNullable<Viewer>, page: ThingDoc): Promise<Fail | { ok: true; folderId: string; created: boolean; root: AppRoot }> => {
 	const things = await getThingsCollection();
 	const root = await appRootOf(things, page);
 	const existing = await findAppDataFolder(things, viewer.id, root);
-	if (existing) return { ok: true, folderId: existing.id, created: false };
+	if (existing) return { ok: true, folderId: existing.id, created: false, root };
 	const name = await appNameFor(things, viewer, page, root);
 	const created = await createThing(viewer.id, {
 		thingtime: ['folder'],
 		acl: [ACL_OWNER],
 		crystal: { name, description: `Your own data for “${name}”. Only you can see it unless you share it.`, metadata: { appData: true } }
 	}, viewer, null, { uniqueKeys: [folderKey(viewer.id, root)] });
-	if (!isFail(created)) return { ok: true, folderId: created.doc.shareId, created: true };
+	if (!isFail(created)) return { ok: true, folderId: created.doc.shareId, created: true, root };
 	// The unique index lets one of two simultaneous first runs win; the other uses its folder.
 	const winner = await findAppDataFolder(things, viewer.id, root);
-	return winner ? { ok: true, folderId: winner.id, created: false } : created;
+	return winner ? { ok: true, folderId: winner.id, created: false, root } : created;
 };

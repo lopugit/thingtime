@@ -109,6 +109,12 @@ server Action with `appData: true`:
 - [ ] Put a data Thing with a `renderComponent` that holds an image address in
       the folder (as its owner). Its page, preview and card show plain values,
       and the network log has no request to that address.
+- [ ] Move a Thing that the app saved out of the folder, copy it, and export
+      and import it: each one still shows plain values. After
+      `POST /api/v1/things/bulk` with `{ op: 'trust' }` the named one draws as
+      an ordinary Thing, and the others do not.
+- [ ] Let an app save a `member` record for its author's account in a person's
+      folder: the author cannot open that person's service workspace.
 - [ ] Share the folder with somebody and press the button: nothing is saved,
       and only the visitor's toast says why.
 - [ ] The Action page has one line that says it uses the runner's folder.

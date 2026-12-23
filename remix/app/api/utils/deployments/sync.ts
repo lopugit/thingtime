@@ -93,6 +93,8 @@ export type NormalizedThing = {
   targetId: string | null;
   tags: string[];
   updatedAt: string;
+  /** An app wrote it, or it is in an app's folder, on the side it comes from. */
+  appData?: true;
 };
 
 export type SyncOp = {
@@ -128,7 +130,8 @@ export const normalize = (thing: PublicThing | RemoteThing): NormalizedThing => 
   acl: Array.isArray((thing as any).acl) ? (thing as any).acl : [],
   targetId: thing.targetId ?? null,
   tags: Array.isArray(thing.tags) ? thing.tags : [],
-  updatedAt: thing.updatedAt || thing.createdAt || ''
+  updatedAt: thing.updatedAt || thing.createdAt || '',
+  ...((thing as { appData?: unknown }).appData === true ? { appData: true as const } : {})
 });
 
 // mode for a thing: first path rule naming one of its kinds wins, then the
@@ -380,6 +383,12 @@ export const runDeploymentSync = async (
       // `remaining`, same as ops left by MAX_SYNC_OPS_PER_RUN
       if (syncBudgetSpent(opsSettled, Date.now() - startedAtMs)) break;
       executed += 1;
+      if (op.direction === 'push' && op.source.appData) {
+        // An ordinary write cannot carry the mark, so the copy over there would be trusted.
+        pushError(`push ${op.source.id}: an app wrote this Thing, so it stays here until you trust it`);
+        opsSettled += 1;
+        continue;
+      }
       if (op.direction === 'push') {
         const result = await remotePutThing(link.baseUrl, link.token, putBodyFor(op.source));
         if (isFail(result)) {
@@ -404,7 +413,7 @@ export const runDeploymentSync = async (
         opsSettled += 1;
         if (op.conflict) conflictsResolved += 1;
       } else {
-        const result = await upsertThing(user.id, putBodyFor(op.source) as any, viewer);
+        const result = await upsertThing(user.id, putBodyFor(op.source) as any, viewer, null, op.source.appData ? { appWritten: {} } : {});
         if (result.ok === false) {
           if (result.status === 409) unchanged += 1;
           else if (result.status === 404) {
