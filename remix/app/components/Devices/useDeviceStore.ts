@@ -3,10 +3,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useLopu } from '~/components/Lopu/useLopu';
 import { clearLocalCache, readLocalCache, writeLocalCache } from '~/hooks/localCache';
+import type { LiveMessage } from '~/live/liveLink';
+import { useLiveLink } from '~/live/useLiveLink';
 import { apiErrorMessage, hasUnknownMutationOutcome } from '~/hooks/apiFailure';
 
 import { readDeviceDetailCache, readDeviceListCache, writeDeviceDetailCache, writeDeviceListCache } from './deviceCache';
 import { createDeviceRuntimeState, deviceActionPolicy, reconcileDeviceCommand } from './deviceCore';
+import { applyLiveMessage, withLivePresence, type LivePresence } from './deviceLivePresence';
 import { readDeviceResources } from './deviceResourceMetrics';
 import type { DeviceActionControl, DeviceActionIntent, DeviceControlResolver } from './DeviceStateGrid';
 import type {
@@ -1055,7 +1058,39 @@ export const useDeviceStore = ({ userId, selectedDeviceId = null, enabled = true
 		});
 	}, [active, api, notifyError, ownerId, refreshDevice, selectedDeviceId]);
 
-	const visibleStore = store.ownerId === ownerId ? store : seedStore(ownerId, selectedDeviceId);
+	// The live link replaces both loops above while they are switched off: it
+	// says which device changed, and one read follows.
+	const [live, setLive] = useState<LivePresence>({});
+	const liveRef = useRef(live);
+	liveRef.current = live;
+	const changedRef = useRef(new Set<string>());
+	const changedTimerRef = useRef<number | null>(null);
+	const readChanged = () => {
+		changedTimerRef.current = null;
+		const changed = [...changedRef.current];
+		changedRef.current.clear();
+		if (selectedDeviceId && changed.includes(selectedDeviceId)) void refreshDevice(selectedDeviceId, { quiet: true });
+		if (changed.some((id) => id !== selectedDeviceId)) void refreshList();
+	};
+	const readChangedRef = useRef(readChanged);
+	readChangedRef.current = readChanged;
+	const linked = useLiveLink(active ? ownerId : null, (message: LiveMessage) => {
+		setLive((previous) => applyLiveMessage(previous, message));
+		const changed = message.type === 'changed' ? message.deviceId : message.type === 'presence' && !storeRef.current.states[message.deviceId] ? message.deviceId : null;
+		if (!changed) return;
+		changedRef.current.add(changed);
+		// Several nudges for one action become one read.
+		changedTimerRef.current ??= window.setTimeout(() => readChangedRef.current(), 400);
+	});
+	useEffect(() => {
+		if (!linked) setLive({});
+	}, [linked, ownerId]);
+	useEffect(() => () => { if (changedTimerRef.current !== null) window.clearTimeout(changedTimerRef.current); }, []);
+
+	const visibleStore = useMemo(() => {
+		const current = store.ownerId === ownerId ? store : seedStore(ownerId, selectedDeviceId);
+		return { ...current, states: withLivePresence(current.states, live) };
+	}, [live, ownerId, selectedDeviceId, store]);
 	const devices = useMemo(
 		() =>
 			Object.values(visibleStore.states)
@@ -1133,7 +1168,7 @@ export const useDeviceStore = ({ userId, selectedDeviceId = null, enabled = true
 	const executeAction = useCallback(
 		async (intent: DeviceActionIntent): Promise<void> => {
 			if (!active || !ownerId) return;
-			const state = storeRef.current.ownerId === ownerId ? storeRef.current.states[intent.deviceId] : null;
+			const state = storeRef.current.ownerId === ownerId ? withLivePresence(storeRef.current.states, liveRef.current)[intent.deviceId] : null;
 			if (!state) return;
 			rotateToken(intent.deviceId, intent.action);
 

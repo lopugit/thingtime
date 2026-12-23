@@ -1,3 +1,4 @@
+import { nudgeLive } from '../live/liveLink';
 import { assertDeviceOperation, deviceMongoOptions, retryDeviceSnapshot, type DeviceOperationOptions } from './devicePolling';
 import { deviceFolderIdentity } from '../../../fileSync/deviceFolders';
 import { mongoDataPlane } from '../mongodb/dataPlane';
@@ -1056,8 +1057,10 @@ const writeDeviceState = async (
 export const updateDeviceState = async (ownerId: string, deviceId: string, input: UpdateDeviceStateInput,
 	options: DeviceOperationOptions = {}) => {
 	const budget = { ...options, deadlineAt: options.deadlineAt ?? Date.now() + 25_000 };
-	return await retryDeviceSnapshot(() => writeDeviceState(ownerId, deviceId, input, budget), budget)
+	const result = await retryDeviceSnapshot(() => writeDeviceState(ownerId, deviceId, input, budget), budget)
 		?? deviceFail(409, 'Device state changed concurrently. Retry the latest snapshot.');
+	if (result.ok) nudgeLive(ownerId, 'device', deviceId);
+	return result;
 };
 
 export type PublicDeviceEvent = {

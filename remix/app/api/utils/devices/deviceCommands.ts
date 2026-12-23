@@ -5,6 +5,8 @@ import { normalizeDeviceScriptResult, type DeviceScriptResult } from './deviceSc
 import { normalizeFilesystemInput, normalizeFilesystemResult, type FilesystemResult } from './deviceFilesystemCore';
 import { randomBytes } from 'node:crypto';
 
+import { nudgeLive } from '../live/liveLink';
+
 import { getHomeThingsCollection, withHomeMongoTransaction } from '../mongodb/collections';
 import { thingUniqueKeyFilter } from '../mongodb/uniqueKeys';
 import {
@@ -428,6 +430,7 @@ export const createDeviceCommand = async (
 		const raced = await things.findOne(thingUniqueKeyFilter('deviceUniqueKey', prepared.commandKey) as any);
 		return raced ? reconcileCommand(raced, prepared.payloadHash) : deviceFail(409, 'Command creation raced; retry');
 	}
+	if (prepared.doc.crystal.status === 'queued' && options.deliveryChannel !== 'apns') nudgeLive(ownerId, 'commands', deviceId);
 	return { ok: true, command: publicDeviceCommand(prepared.doc), idempotent: false };
 };
 
@@ -710,6 +713,7 @@ export const reportDeviceCommand = async (
 			session
 		);
 	});
+	nudgeLive(ownerId, 'device', deviceId);
 	return { ok: true, command: publicDeviceCommand(updated), idempotent: false };
 };
 
@@ -1124,6 +1128,7 @@ export const decideDeviceApproval = async (
 		return deviceFail(409, 'This approval changed, expired, or its command is no longer awaiting this decision');
 	}
 	await resumeApprovedDevicePush(ownerId,updated);
+	nudgeLive(ownerId, 'commands', String(updated.targetId));
 	return { ok: true, approval: publicApproval(updated), idempotent: false };
 };
 

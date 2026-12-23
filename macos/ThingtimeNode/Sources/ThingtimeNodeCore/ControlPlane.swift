@@ -480,13 +480,29 @@ public actor ControlPlaneScheduler {
             && command.parameters.objectValue?["delivery"]?.stringValue == "queue"
     }
 
-    /// Returns how many commands the poll leased.
-    private func pollAndSchedule(waitSeconds: Int) async throws -> Int {
-        let heartbeat = try await hooks.makeHeartbeat()
+    /// Runs every waiting command now, then reports the state they left behind.
+    /// Used when the live link says a command is waiting; nothing repeats.
+    public func drain() async {
         do {
-            try await client.sendHeartbeat(heartbeat)
+            var ran = false
+            while try await pollAndSchedule(waitSeconds: 0, reportsStatus: false) > 0 { ran = true }
+            guard ran else { return }
+            for command in trackedCommands.values { await command.task.value }
+            try await client.sendHeartbeat(hooks.makeHeartbeat())
         } catch {
-            hooks.reportError(error)
+            if !Task.isCancelled { hooks.reportError(error) }
+        }
+    }
+
+    /// Returns how many commands the poll leased.
+    private func pollAndSchedule(waitSeconds: Int, reportsStatus: Bool = true) async throws -> Int {
+        let heartbeat = try await hooks.makeHeartbeat()
+        if reportsStatus {
+            do {
+                try await client.sendHeartbeat(heartbeat)
+            } catch {
+                hooks.reportError(error)
+            }
         }
         try Task.checkCancellation()
         let available = maximumConcurrentCommands - trackedCommands.count

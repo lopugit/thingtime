@@ -51,6 +51,7 @@ private actor DeviceCapabilityCache {
     private var scripts = false
     private var displayPower = false
     private var deviceThings = false
+    private var liveLink = false
     func isFresh() -> Bool { checkedAt.map { Date().timeIntervalSince($0) < 300 } ?? false }
     func supportsBatteryDetails() -> Bool { batteryDetails }
     func supportsFileSyncIdentity() -> Bool { fileSyncIdentity }
@@ -59,9 +60,11 @@ private actor DeviceCapabilityCache {
     func supportsScripts() -> Bool { scripts }
     func supportsDisplayPower() -> Bool { displayPower }
     func supportsDeviceThings() -> Bool { deviceThings }
+    func supportsLiveLink() -> Bool { liveLink }
     func accept(
         supportsBatteryDetails: Bool, supportsFileSyncIdentity: Bool, supportsMenuBar: Bool,
-        supportsResources: Bool, supportsScripts: Bool, supportsDisplayPower: Bool, supportsDeviceThings: Bool = false
+        supportsResources: Bool, supportsScripts: Bool, supportsDisplayPower: Bool, supportsDeviceThings: Bool = false,
+        supportsLiveLink: Bool = false
     ) {
         batteryDetails = supportsBatteryDetails
         fileSyncIdentity = supportsFileSyncIdentity
@@ -70,6 +73,7 @@ private actor DeviceCapabilityCache {
         scripts = supportsScripts
         displayPower = supportsDisplayPower
         deviceThings = supportsDeviceThings
+        liveLink = supportsLiveLink
         checkedAt = Date()
     }
 }
@@ -253,7 +257,8 @@ public final class ThingtimeAPIClient: ControlPlaneClient, @unchecked Sendable {
             supportsResources: Self.supportsResources(data, origin: baseURL),
             supportsScripts: Self.supportsScripts(data, origin: baseURL),
             supportsDisplayPower: Self.compatibleManifest(data, origin: baseURL, requirements: ["api.devices-node-commands": "1.12.0"]),
-            supportsDeviceThings: Self.compatibleManifest(data, origin: baseURL, requirements: ["api.devices-node-things": "1.0.0"])
+            supportsDeviceThings: Self.compatibleManifest(data, origin: baseURL, requirements: ["api.devices-node-things": "1.0.0"]),
+            supportsLiveLink: Self.compatibleManifest(data, origin: baseURL, requirements: ["api.live-ticket": "1.0.0"])
         )
     }
 
@@ -794,6 +799,30 @@ public final class ThingtimeAPIClient: ControlPlaneClient, @unchecked Sendable {
             throw ThingtimeAPIClientError.rejected(status: response.statusCode)
         }
         return try decoder.decode(Response.self, from: data)
+    }
+
+    /// A one-minute ticket for this device's own live socket. Nil when the live
+    /// link is off, the server has none, or this device is no longer paired.
+    public func liveTicket(deviceID: String) async throws -> LiveTicket? {
+        struct Response: Decodable {
+            let ok: Bool
+            let enabled: Bool
+            let url: URL?
+            let `protocol`: String?
+            let ticket: String?
+        }
+        try await requireCapabilities()
+        guard await capabilityCache.supportsLiveLink() else { return nil }
+        let credential = try await requireCredential(deviceID: deviceID)
+        do {
+            let response: Response = try await send(path: "api/v1/live/ticket", body: [String: String](), credential: credential.refreshToken)
+            guard response.ok, response.enabled else { return nil }
+            guard let url = response.url, url.scheme == "wss" || (url.scheme == "ws" && baseURL.scheme == "http"),
+                  let name = response.protocol, let ticket = response.ticket else { throw ThingtimeAPIClientError.invalidResponse }
+            return LiveTicket(url: url, protocolName: name, ticket: ticket)
+        } catch ThingtimeAPIClientError.rejected(status: 401) {
+            return nil
+        }
     }
 
     /// Saves device-stored Things (records only, never file contents) with this device's own credential.

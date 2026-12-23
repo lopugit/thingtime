@@ -1,6 +1,7 @@
 import { json, readJsonBody } from '~/api/http';
 import { getCurrentUser } from '~/api/utils/auth/getCurrentUser';
 import { disconnectDevice } from '~/api/utils/devices/disconnectDevice';
+import { nudgeLive } from '~/api/utils/live/liveLink';
 import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
 
 const headers = { 'Cache-Control': 'private, no-store', Pragma: 'no-cache', 'X-Content-Type-Options': 'nosniff' };
@@ -20,5 +21,6 @@ export const action = async ({ request }: { request: Request }) => {
 		return json({ ok: false, error: 'Device connection changes are moving too quickly' }, { ...init, headers: responseHeaders });
 	}
 	const result = await disconnectDevice(user.id, await readJsonBody(request, 4 * 1024));
+	if (result.ok) nudgeLive(user.id, 'revoked', result.deviceId);
 	return json(result, { status: result.ok === false ? result.status : 200, headers });
 };

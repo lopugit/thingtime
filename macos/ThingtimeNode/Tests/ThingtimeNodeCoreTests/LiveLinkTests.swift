@@ -1,0 +1,93 @@
+import XCTest
+@testable import ThingtimeNodeCore
+
+private final class FakeConnection: LiveConnection, @unchecked Sendable {
+    private let stream: AsyncStream<String>
+    private let continuation: AsyncStream<String>.Continuation
+    private let lock = NSLock()
+    private var code: Int?
+    private var sentTexts: [String] = []
+    init() { (stream, continuation) = AsyncStream.makeStream() }
+    var sent: [String] { lock.withLock { sentTexts } }
+    var closeCode: Int? { lock.withLock { code } }
+    func send(_ text: String) async throws { lock.withLock { sentTexts.append(text) } }
+    func receive() async throws -> String? { for await text in stream { return text }; return nil }
+    func close() { continuation.finish() }
+    func push(_ text: String) { continuation.yield(text) }
+    func end(_ value: Int) { lock.withLock { code = value }; continuation.finish() }
+}
+
+private actor Log {
+    var events: [LiveEvent] = []
+    var tickets = 0
+    var delays: [Duration] = []
+    func add(_ event: LiveEvent) { events.append(event) }
+    func addTicket() -> Int { tickets += 1; return tickets }
+    func addDelay(_ delay: Duration) { delays.append(delay) }
+}
+
+final class LiveLinkTests: XCTestCase {
+    private let ticket = LiveTicket(url: URL(string: "wss://live.example/connect")!, protocolName: "p", ticket: "t")
+
+    private func eventually(_ message: String, _ condition: () async -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(60)
+        while await !condition() {
+            guard ContinuousClock.now < deadline else { return XCTFail(message) }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
+    func testMessagesAreOnlyKnownCues() {
+        XCTAssertEqual(LiveEvent.parse(#"{"type":"wake","topic":"commands"}"#), .commands)
+        XCTAssertEqual(LiveEvent.parse(#"{"type":"watch","on":true}"#), .watched(true))
+        for text in ["pong", "{}", #"{"type":"wake","topic":"other"}"#, #"{"type":"watch"}"#, #"{"type":"changed"}"#] { XCTAssertNil(LiveEvent.parse(text), text) }
+    }
+
+    func testOneSocketDeliversCuesAndAReplacedOneStaysClosed() async throws {
+        let log = Log(), connection = FakeConnection(), ticket = ticket
+        let link = LiveLink(ticket: { _ = await log.addTicket(); return ticket }, connect: { _ in connection }, onEvent: { await log.add($0) })
+        await link.restart()
+        connection.push("pong")
+        connection.push(#"{"type":"watch","on":true}"#)
+        connection.push(#"{"type":"wake","topic":"commands"}"#)
+        try await eventually("cues arrive") { await log.events == [.connected, .watched(true), .commands] }
+        XCTAssertEqual(connection.sent, ["ping"])
+        connection.end(LiveLink.closeReplaced)
+        try await eventually("watching ends with the socket") { await log.events.last == .watched(false) }
+        await link.stop()
+        let tickets = await log.tickets
+        XCTAssertEqual(tickets, 1)
+    }
+
+    func testFailuresBackOffAndNoTicketStops() async throws {
+        let log = Log()
+        let link = LiveLink(
+            ticket: { if await log.addTicket() < 4 { throw ThingtimeAPIClientError.rejected(status: 503) }; return nil },
+            connect: { _ in FakeConnection() },
+            sleep: { await log.addDelay($0) },
+            onEvent: { await log.add($0) }
+        )
+        await link.restart()
+        try await eventually("asks until told no") { await log.tickets == 4 }
+        await link.stop()
+        let delays = await log.delays, tickets = await log.tickets
+        XCTAssertEqual(tickets, 4)
+        XCTAssertEqual(delays.count, 3)
+        XCTAssertEqual([0, 1, 2, 30].map { LiveLink.retryDelay(failures: $0, spread: 1) }, [.seconds(5), .seconds(10), .seconds(20), .seconds(3600)])
+    }
+
+    func testASilentSocketIsReplaced() async throws {
+        let log = Log(), ticket = ticket
+        let link = LiveLink(
+            ticket: { await log.addTicket() < 3 ? ticket : nil },
+            connect: { _ in FakeConnection() },
+            sleep: { _ in await Task.yield() },
+            onEvent: { await log.add($0) }
+        )
+        await link.restart()
+        try await eventually("reconnects without an answer") { await log.tickets == 3 }
+        await link.stop()
+        let events = await log.events
+        XCTAssertFalse(events.contains(.connected))
+    }
+}
