@@ -155,12 +155,66 @@ driving-traffic, 4.8 km/h walking or 15 km/h cycling. It calls no provider and
 needs no `vaultId`; its line joins the stops directly. A `road` failure is
 returned as an error and never switches to `straight`.
 
+### Working days (api.maps 1.5.0)
+
+An optional `days` object on `optimize` splits the route into days. Each day
+leaves from the start point. It also selects Thingtime's own solver.
+
+| `days` field | Meaning |
+| --- | --- |
+| `dayStart` | `HH:MM`; defaults to `departAt`, and replaces it when both are sent. |
+| `dayEnd` | `HH:MM`, after `dayStart` and at most 24 hours later. |
+| `maxMinutesPerDay` | Longest day, up to 1440. With `dayEnd`, the earlier bound applies. One of the two is required. |
+| `breakMinutes` | One break per day, inside the hours. It follows the first stop finished in the second half of the available day, or the last stop of a shorter day. |
+| `returnToStart` | Drive back each day, inside the hours. Defaults to `roundtrip`. |
+| `maxDays` | Most days to use. Absent means no limit. |
+| `startDate`, `skipWeekdays` | `YYYY-MM-DD` and weekday numbers, 0 (Sunday) to 6. They only label days with dates; `skipWeekdays` does nothing without `startDate`. |
+
+The reply adds:
+
+- `days:[{index, date?, stopIds, start, end, travelMinutes, serviceMinutes, bufferMinutes, waitMinutes, distanceMeters, break?:{start,end}, geometry}]`. `index` counts from 0. `start` is when the day begins and `end` is when it is over, including the drive back. `geometry` is that day's own line.
+- `day` on every `schedule` and `legs` entry. Times are within that day.
+- `unassigned:[{stopId, reason}]`.
+
+| `reason` | The stop is left out because |
+| --- | --- |
+| `too-long` | Its drive, service, buffer and the break are longer than a day. |
+| `window` | Its arrival window cannot be met inside the hours, even alone. |
+| `rule` | A stop that must come before it is unassigned. |
+| `max-days` | It did not fit in `maxDays` days. |
+
+Every stop is in exactly one day or in `unassigned`. The start stop is visited
+once, on day 0; later days only leave from it. `orderedStopIds`, `totals` and
+the top-level distances cover the placed stops of all days, and `totals.finish`
+is the end of the last day. Without `returnToStart`, the top-level `geometry`
+jumps from one day's last stop to the start point, so draw `days[].geometry`.
+
+Rules, strict priorities and a fixed end hold across days: `before` is on an
+earlier day, or earlier the same day. A fixed end is the last stop of the last
+day. Arrival windows apply on whichever day the stop lands and are hard here: a
+stop that would be late moves to another day. With `fixedStart:false` the solver
+picks one start point and uses it for every day. When stops have windows it
+compares first plans from several starts (every possible one up to
+about 95 stops, a few likely ones beyond that), so a start that opens late does not hold up the first day.
+
+With `maxDays`, a fixed end keeps its place: stops before it are left out to
+make room, unless a rule needs them first or the start stop leaves too little
+time. In `strict` mode, once a stop is left out for `max-days`, no stop of a
+less important level is placed. In `prefer` mode priorities stay a soft pull,
+so a prioritised stop can still be left out while others are placed.
+
+`routeDays.ts` orders the whole route first, cuts it where a day is full, then
+moves and swaps stops between days and reorders each day while that lowers the
+cost. It never drives more than that first cut, unless soft priorities or
+windows ask for it. The day search has its own 1.5 second budget.
+
 ### Provider usage of one `road` request
 
 Stops at identical coordinates share one table row. For `L` different
 coordinates Mapbox bills `L × L` Matrix elements, sent as one request up to 25
 coordinates (10 for `driving-traffic`) and otherwise `ceil(L/12)²` requests
-(`ceil(L/5)²`). The line takes one Directions request per 24 legs. 50 different
+(`ceil(L/5)²`). The line takes one Directions request per 24 legs, counted
+separately for each day when `days` is sent. 50 different
 addresses are 2,500 elements in 25 requests; 300 are 90,000 elements in 625.
 Mapbox's default Matrix quota is 60 requests a minute (30 for
 `driving-traffic`), so about 84 different coordinates (25 with traffic) fit

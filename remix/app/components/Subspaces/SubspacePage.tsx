@@ -13,6 +13,8 @@ import { PostList } from '~/components/Feed/PostList';
 import { mergeReactionOverlays } from '~/components/Feed/reactionOverlay';
 import type { PostChange, PublicPost } from '~/components/Feed/feedTypes';
 import { SubspaceIcon } from './SubspaceCard';
+import { NameWithBadges } from '~/components/Badges/UserBadges';
+import { badgeUserId } from '~/components/Badges/userBadgesCore';
 import { useSubspacePrefs } from './useSubspacePrefs';
 import { useDataPlane } from '~/hooks/useDataPlane';
 import { useSubspaceViewPrefs } from './useSubspaceViewPrefs';
@@ -251,10 +253,12 @@ export const SubspaceSidebar = (props: { subspace: PublicSubspace; moderators: {
 					)}
 					{moderators.map((mod) => (
 						<Flex key={mod.userId} alignItems="center" columnGap={2} fontSize="sm">
-							<Text as={Link} to={mod.profile?.username ? `/profile/${mod.profile.username}` : '#'} color={INK} fontWeight={600} _hover={{ textDecoration: 'underline' }}>
-								{mod.profile?.displayName || mod.profile?.username || 'Someone'}
-							</Text>
-							<Text as="span" fontSize="10px" fontWeight={700} letterSpacing="0.06em" textTransform="uppercase" color={MUTED}>
+							<NameWithBadges userId={badgeUserId(mod.profile)} size="xs">
+								<Text as={Link} to={mod.profile?.username ? `/profile/${mod.profile.username}` : '#'} display="block" color={INK} fontWeight={600} isTruncated _hover={{ textDecoration: 'underline' }}>
+									{mod.profile?.displayName || mod.profile?.username || 'Someone'}
+								</Text>
+							</NameWithBadges>
+							<Text as="span" flexShrink={0} fontSize="10px" fontWeight={700} letterSpacing="0.06em" textTransform="uppercase" color={MUTED}>
 								{mod.role === 'owner' ? '👑 owner' : '🎩 mod'}
 							</Text>
 						</Flex>
