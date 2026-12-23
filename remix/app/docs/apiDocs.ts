@@ -406,6 +406,19 @@ const deviceEndpointDocs: ApiEndpointDoc[] = [
             { status: 200, description: 'Device deleted; files and history retained.', body: { ok: true, deviceId: 'device-id', disconnected: true, deleted: true } }]
     }),
 	endpoint({
+		id: 'live-ticket', featureVersion: '1.0.0', contractVersion: '1.0.0', group: 'devices',
+		title: 'Open a live link', endpoint: '/api/v1/live/ticket',
+		summary: 'Returns a one-minute ticket for the caller\'s own live socket, which replaces repeated checks with nudges.',
+		detail: 'POST with no body. The credential fixes the owner and role: a signed-in session becomes a viewer, and a ttnode_ credential becomes its own device. {ok:true,enabled:false} means the administrator\'s mac.live switch is off or this deployment has no live link; do not retry on a timer. Otherwise open a WebSocket to url with the subprotocols [protocol, ticket]; never put the ticket in a URL. Ask for a new ticket for each connection. Send the text ping at most once a minute to keep the socket open; any other message closes it. Devices receive {type:"wake",topic:"commands"} (claim once) and {type:"watch",on} (an open page is watching). Viewers receive {type:"devices",devices:[{deviceId,online,at}]}, {type:"presence",deviceId,online,at} and {type:"changed",topic,deviceId}. Messages carry no content and grant nothing: read the change through the ordinary API. Close code 4000 means a newer connection replaced this one, so do not reconnect; 4001 means the device was unpaired, so ask for one new ticket and stop if it returns 401.',
+		auth: { mode: 'session-or-bearer', description: 'A full signed-in account, or a scoped ttnode_ device credential for its own device.' },
+		methods: ['POST'], steps: ['Read enabled before connecting.', 'Connect while the page is visible or the device is awake, and back off after failures.', 'Fetch through the ordinary API after a nudge.'],
+		requestExamples: [{ name: 'Ticket', description: 'Open this caller\'s live link.', method: 'POST' }],
+		responseExamples: [
+			{ description: 'Live link on', status: 200, body: { ok: true, enabled: true, url: 'wss://thingtime.com/__live/connect', protocol: 'thingtime-live.v1', ticket: 'eyJ…' } },
+			{ description: 'Live link off', status: 200, body: { ok: true, enabled: false } }
+		]
+	}),
+	endpoint({
 		id: 'devices-node-identity', featureVersion: '1.0.0', contractVersion: '1.0.0', group: 'devices',
 		title: 'Read paired device identity', endpoint: '/api/v1/devices/node/identity',
 		summary: 'Returns only the owner and device fixed by a live device credential.',

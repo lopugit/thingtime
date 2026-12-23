@@ -54,6 +54,15 @@ describe('background filesystem inventory', () => {
         if (done) break;
       }
       expect(attempts).toBeGreaterThan(1);
+      // Regression (24 Dec 2026): a timed-out scan gets a new process, which
+      // must give way to other programs just like the first one.
+      const { stdout } = await promisify(execFile)('ps', ['-axww', '-o', 'nice=,command='], {
+        maxBuffer: 16 * 1024 * 1024,
+      });
+      const processes = stdout.split('\n').filter((line) => line.includes(databasePath));
+      expect(
+        processes.some((line) => line.trim().startsWith(`${os.constants.priority.PRIORITY_BELOW_NORMAL} `)),
+      ).toBe(true);
       const status = await service.status();
       expect(status.kinds.find((entry) => entry.kind === 'file')?.count).toBe(20_000);
       console.info('Timed-out full scan finished after attempts', attempts);

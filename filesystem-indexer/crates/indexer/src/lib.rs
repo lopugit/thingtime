@@ -30,17 +30,19 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 pub mod backup;
 pub mod backup_ignore;
 mod bounded_walk;
+mod event_filter;
 mod list_children;
 mod read_policy;
 mod resources;
 mod scan_round;
+pub use event_filter::EventFilter;
 use read_policy::ReadPolicy;
 use scan_round::{ScanRound, SourceScan};
 
 use resources::{validate_resource_limits, ResourceGovernor};
 pub use resources::{EffectiveResourceLimits, IndexResourceLimits, IndexResourceUsage};
 
-const SCHEMA_VERSION: i64 = 7;
+const SCHEMA_VERSION: i64 = 8;
 /// History rows read per query while skipping ignored paths.
 const HISTORY_SCAN_BATCH: usize = 1_000;
 /// Most rows one history request reads; a page cut short still returns `next`.
@@ -1195,7 +1197,7 @@ impl IndexDatabase {
             root_text: &root_text,
             matcher,
             max_entries,
-            changed_paths: changed_paths.clone(),
+            changed_paths: ChangedPaths::new(&changed_paths),
             governor: Arc::clone(&governor),
             stage: if resume.is_some() {
                 scan_round::STAGE
@@ -1246,20 +1248,34 @@ impl IndexDatabase {
             )?,
             None => None,
         };
+        let kinds = normalized_kinds(&source.kinds)
+            .into_iter()
+            .map(|kind| format!("'{}'", kind.as_str()))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let mut touched_through = 0_i64;
         let (transaction, generation) = loop {
             let transaction = self
                 .connection
                 .transaction_with_behavior(TransactionBehavior::Immediate)?;
             let generation = next_generation(&transaction)?;
             let mut through = None;
+            let after = published.clone().unwrap_or_default();
             if let Some(since) = since_generation {
                 // Live saves since this scan began observed their paths later
                 // than the scan may have; leave those paths as they saved them.
+                // Each chunk only looks at the saves made since the last one.
                 let touched = transaction
-                    .prepare("SELECT DISTINCT path FROM main.record_touched WHERE generation > ?1")?
-                    .query_map([since], |row| row.get::<_, String>(0))?
+                    .prepare(
+                        "SELECT rowid, path FROM main.record_touched
+                         WHERE rowid > ?1 AND generation > ?2 ORDER BY rowid",
+                    )?
+                    .query_map([touched_through, since], |row| {
+                        Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
+                    })?
                     .collect::<Result<Vec<_>, _>>()?;
-                for path in touched {
+                for (rowid, path) in touched {
+                    touched_through = rowid;
                     let prefix = format!("{}/", path.trim_end_matches('/'));
                     transaction.execute(
                         &format!(
@@ -1271,45 +1287,67 @@ impl IndexDatabase {
                 through = transaction
                     .query_row(
                         &format!(
-                            "SELECT path, kind FROM {stage}
-                             WHERE ?1 IS NULL OR (path, kind) > (?1, ?2)
+                            "SELECT path, kind FROM {stage} WHERE (path, kind) > (?1, ?2)
                              ORDER BY path, kind LIMIT 1 OFFSET {}",
                             PUBLISH_CHUNK - 1
                         ),
-                        params![
-                            published.as_ref().map(|row| &row.0),
-                            published.as_ref().map(|row| &row.1)
-                        ],
+                        params![after.0, after.1],
                         |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
                     )
                     .optional()?;
             }
+            // Plain bounds, so each chunk reads its own range of the stage and
+            // the index instead of everything staged so far.
+            // Every path sorts before U+10FFFF, so the last chunk has no end.
+            let last = through
+                .clone()
+                .unwrap_or_else(|| ("\u{10ffff}".to_owned(), String::new()));
+            // Most of a full scan finds nothing new. Rewriting those rows cost
+            // gigabytes of disk writes per scan, so only differences are saved.
             transaction.execute(
                 &format!(
                     "INSERT INTO main.records
                        (source_id, path, name, parent, kind, modified_at_ms, size, generation)
                      SELECT ?1, path, name, parent, kind, modified_at_ms, size, ?2
                      FROM {stage}
-                     WHERE (?4 IS NULL OR (path, kind) > (?4, ?5))
-                       AND (?6 IS NULL OR (path, kind) <= (?6, ?7))
+                     WHERE (path, kind) > (?4, ?5) AND (path, kind) <= (?6, ?7)
                      ON CONFLICT(source_id, path, kind) DO UPDATE SET
                        name = excluded.name,
                        parent = excluded.parent,
                        modified_at_ms = excluded.modified_at_ms,
                        size = excluded.size,
                        generation = excluded.generation
-                     WHERE ?3 IS NULL OR records.generation <= ?3"
+                     WHERE ?3 IS NULL OR (records.generation <= ?3 AND (
+                       records.name IS NOT excluded.name
+                       OR records.parent IS NOT excluded.parent
+                       OR records.modified_at_ms IS NOT excluded.modified_at_ms
+                       OR records.size IS NOT excluded.size))"
                 ),
                 params![
                     source.id,
                     generation,
                     since_generation,
-                    published.as_ref().map(|row| &row.0),
-                    published.as_ref().map(|row| &row.1),
-                    through.as_ref().map(|row: &(String, String)| &row.0),
-                    through.as_ref().map(|row: &(String, String)| &row.1),
+                    after.0,
+                    after.1,
+                    last.0,
+                    last.1,
                 ],
             )?;
+            if let Some(since) = since_generation {
+                // Rows in this range that the scan did not find are gone. Rows
+                // written after the scan began are live saves it did not see.
+                transaction.execute(
+                    &format!(
+                        "DELETE FROM main.records
+                         WHERE source_id = ?1 AND kind IN ({kinds}) AND generation <= ?2
+                           AND (path, kind) > (?3, ?4) AND (path, kind) <= (?5, ?6)
+                           AND NOT EXISTS (
+                             SELECT 1 FROM {stage} AS staged
+                             WHERE staged.path = records.path AND staged.kind = records.kind)"
+                    ),
+                    params![source.id, since, after.0, after.1, last.0, last.1],
+                )?;
+            }
             let Some(through) = through else {
                 break (transaction, generation);
             };
@@ -1340,12 +1378,12 @@ impl IndexDatabase {
         let scan_warning = report.diagnostics.first().map(String::as_str);
 
         for kind in normalized_kinds(&source.kinds) {
-            if changed_paths.is_empty() {
-                // Rows written after the scan began are live saves it did not see.
+            if since_generation.is_some() {
+                // Each published chunk already removed its own absent rows.
+            } else if changed_paths.is_empty() {
                 transaction.execute(
-                    "DELETE FROM records WHERE source_id = ?1 AND kind = ?2 AND generation <> ?3
-                     AND (?4 IS NULL OR generation <= ?4)",
-                    params![source.id, kind.as_str(), generation, since_generation],
+                    "DELETE FROM records WHERE source_id = ?1 AND kind = ?2 AND generation <> ?3",
+                    params![source.id, kind.as_str(), generation],
                 )?;
             } else {
                 for changed in &changed_paths {
@@ -1436,26 +1474,37 @@ impl IndexDatabase {
                     .join(", ");
                 format!("source_id LIKE ?1 AND source_id NOT IN ({placeholders})")
             };
-            if configuration.changed_paths.is_empty() {
-                // A full scan sweeps every record, including any without status.
-                transaction.execute(
-                    &format!("DELETE FROM records WHERE {selection}"),
-                    params_from_iter(values.iter()),
-                )?;
-            } else {
-                // A live save runs every few seconds: find absent sources in the
-                // small status table and delete them through the source index,
-                // instead of scanning millions of records each time.
-                let absent = transaction
-                    .prepare(&format!(
-                        "SELECT DISTINCT source_id FROM source_status WHERE {selection}"
-                    ))?
-                    .query_map(params_from_iter(values.iter()), |row| {
-                        row.get::<_, String>(0)
-                    })?
-                    .collect::<Result<Vec<_>, _>>()?;
-                for source_id in absent {
-                    transaction.execute("DELETE FROM records WHERE source_id = ?1", [source_id])?;
+            // Step through the source index one source at a time instead of
+            // reading millions of records to find the few absent ones. This
+            // also finds sources that have records but no status.
+            let absent = transaction
+                .prepare(&format!(
+                    "WITH RECURSIVE present(source_id) AS (
+                       SELECT min(source_id) FROM records
+                       UNION ALL
+                       SELECT (SELECT min(source_id) FROM records WHERE source_id > present.source_id)
+                       FROM present WHERE present.source_id IS NOT NULL
+                     )
+                     SELECT source_id FROM present WHERE {selection}"
+                ))?
+                .query_map(params_from_iter(values.iter()), |row| {
+                    row.get::<_, String>(0)
+                })?
+                .collect::<Result<Vec<_>, _>>()?;
+            for source_id in absent {
+                // An ejected disk's files left with it; they were not removed.
+                let root = source_id.strip_prefix(prefix.as_str()).unwrap_or_default();
+                let quiet = on_ejected_volume(root);
+                if quiet {
+                    transaction.execute(
+                        "INSERT OR REPLACE INTO metadata(key, value) VALUES (?1, 1)",
+                        [QUIET_HISTORY_KEY],
+                    )?;
+                }
+                transaction.execute("DELETE FROM records WHERE source_id = ?1", [source_id])?;
+                if quiet {
+                    transaction
+                        .execute("DELETE FROM metadata WHERE key = ?1", [QUIET_HISTORY_KEY])?;
                 }
             }
             transaction.execute(
@@ -1893,6 +1942,10 @@ fn initialize_schema(connection: &Connection) -> Result<(), IndexerError> {
         migrate_ignore_policy(connection)?;
         schema_version = 7;
     }
+    if schema_version == 7 {
+        migrate_quiet_history(connection)?;
+        schema_version = 8;
+    }
     if schema_version != SCHEMA_VERSION {
         return Err(IndexerError::new(
             "unsupported_schema",
@@ -2021,6 +2074,66 @@ fn migrate_record_history(connection: &Connection) -> Result<(), IndexerError> {
         return Err(error.into());
     }
     Ok(())
+}
+
+/// Marks deletions that say nothing about the files, such as an ejected disk
+/// leaving the index. Only ever set inside the transaction that deletes them.
+const QUIET_HISTORY_KEY: &str = "history_quiet";
+
+// An ejected disk leaves the index, but its files were not removed, and they
+// are not new when it returns. Deletions can be marked quiet, and a path that
+// comes back continues its history: unchanged adds nothing, different is a
+// change. Existing history rows are untouched.
+fn migrate_quiet_history(connection: &Connection) -> Result<(), IndexerError> {
+    retry_database_busy(|| connection.execute_batch("BEGIN IMMEDIATE;"))?;
+    let version: i64 = connection.query_row(
+        "SELECT value FROM metadata WHERE key = 'schema_version'",
+        [],
+        |row| row.get(0),
+    )?;
+    if version >= 8 {
+        connection.execute_batch("COMMIT;")?;
+        return Ok(());
+    }
+    let now = "CAST(unixepoch('subsec') * 1000 AS INTEGER)";
+    let latest = "SELECT max(id) FROM record_history WHERE path = new.path AND kind = new.kind";
+    let result = connection.execute_batch(&format!(
+        "DROP TRIGGER IF EXISTS record_history_insert;
+         DROP TRIGGER IF EXISTS record_history_delete;
+         CREATE TRIGGER record_history_insert AFTER INSERT ON records
+         WHEN NOT EXISTS (
+           SELECT 1 FROM records WHERE path = new.path AND kind = new.kind AND rowid <> new.rowid
+         ) AND NOT EXISTS (
+           SELECT 1 FROM record_history WHERE id = ({latest}) AND event <> 'removed'
+             AND modified_at_ms IS new.modified_at_ms AND size IS new.size
+         ) BEGIN
+           INSERT INTO record_history(path, kind, event, modified_at_ms, size, indexed_at_ms)
+           VALUES (new.path, new.kind,
+             CASE WHEN EXISTS (
+               SELECT 1 FROM record_history WHERE id = ({latest}) AND event <> 'removed'
+             ) THEN 'changed' ELSE 'added' END,
+             new.modified_at_ms, new.size, {now});
+         END;
+         CREATE TRIGGER record_history_delete AFTER DELETE ON records
+         WHEN NOT EXISTS (SELECT 1 FROM records WHERE path = old.path AND kind = old.kind)
+           AND NOT EXISTS (SELECT 1 FROM metadata WHERE key = '{QUIET_HISTORY_KEY}')
+         BEGIN
+           INSERT INTO record_history(path, kind, event, modified_at_ms, size, indexed_at_ms)
+           VALUES (old.path, old.kind, 'removed', old.modified_at_ms, old.size, {now});
+         END;
+         UPDATE metadata SET value = 8 WHERE key = 'schema_version';
+         COMMIT;"
+    ));
+    if let Err(error) = result {
+        let _ = connection.execute_batch("ROLLBACK;");
+        return Err(error.into());
+    }
+    Ok(())
+}
+
+/// Whether a source sits on a mounted volume that is no longer there.
+fn on_ejected_volume(root: &str) -> bool {
+    event_filter::volume_of(Path::new(root)).is_some_and(|volume| !volume.exists())
 }
 
 /// Paths live saves wrote while a full scan was in progress; see scan_round.
@@ -2163,12 +2276,43 @@ struct ScanContext<'a> {
     root_text: &'a str,
     matcher: Arc<CustomIgnoreMatcher>,
     max_entries: Option<usize>,
-    changed_paths: Vec<PathBuf>,
+    changed_paths: ChangedPaths,
     governor: Arc<ResourceGovernor>,
     /// Table receiving candidate rows.
     stage: &'static str,
     /// Saved progress of a full scan, committed as the walk goes.
     resume: Option<SourceScan>,
+}
+
+/// The paths a live save covers, looked up by the folders above each entry
+/// so the cost per entry does not grow with the number of changes.
+struct ChangedPaths {
+    /// Empty when everything is covered: a full scan.
+    changed: HashSet<PathBuf>,
+    above: HashSet<PathBuf>,
+}
+
+impl ChangedPaths {
+    fn new(paths: &[PathBuf]) -> Self {
+        Self {
+            changed: paths.iter().cloned().collect(),
+            above: paths
+                .iter()
+                .flat_map(|path| path.ancestors().skip(1))
+                .map(Path::to_owned)
+                .collect(),
+        }
+    }
+
+    /// `path` changed, or lies inside something that did.
+    fn contains(&self, path: &Path) -> bool {
+        self.changed.is_empty() || path.ancestors().any(|above| self.changed.contains(above))
+    }
+
+    /// Something changed inside `path`.
+    fn leads_to(&self, path: &Path) -> bool {
+        self.above.contains(path)
+    }
 }
 
 /// Shared traversal configuration for search indexing and backup capture.
@@ -2267,7 +2411,6 @@ fn scan_and_store(
                 let governor = Arc::clone(&walker_governor);
                 let kinds = kinds.clone();
                 let root = root_owned.clone();
-                let changed_paths = changed_paths.clone();
                 Arc::new(
                     move |entry: Result<ignore::DirEntry, ignore::Error>, depth| {
                         if cancelled.load(Ordering::Relaxed) {
@@ -2290,17 +2433,10 @@ fn scan_and_store(
                         if root == Path::new("/") && path == Path::new("/System/Volumes/Data") {
                             return WalkState::Skip;
                         }
-                        if !changed_paths.is_empty()
-                            && !changed_paths.iter().any(|changed| {
-                                path.starts_with(changed) || changed.starts_with(path)
-                            })
-                        {
+                        let within_change = changed_paths.contains(path);
+                        if !within_change && !changed_paths.leads_to(path) {
                             return WalkState::Skip;
                         }
-                        let within_change = changed_paths.is_empty()
-                            || changed_paths
-                                .iter()
-                                .any(|changed| path.starts_with(changed));
                         let relative = path.strip_prefix(&root).unwrap_or(path);
                         if depth > 0 && matcher.is_match(path, relative) {
                             let _ = sender.send(ScanMessage::Skipped);
@@ -2511,7 +2647,7 @@ fn scan_and_store(
 }
 
 /// Rows a full scan publishes per committed chunk.
-const PUBLISH_CHUNK: usize = 5_000;
+const PUBLISH_CHUNK: usize = 1_000;
 
 /// How much work a stopped full scan can lose. Small, so even a short
 /// timeout leaves progress behind. Each progress report also commits, so a
@@ -4362,6 +4498,110 @@ mod tests {
             .expect("query");
         assert_eq!(records.records.len(), 1);
         assert_eq!(records.records[0].name, "boot.txt");
+    }
+
+    /// Regression (23 Dec 2026): every full scan rewrote all of its rows, and
+    /// each chunk it published read the whole stage again.
+    #[test]
+    fn a_full_scan_that_finds_nothing_new_rewrites_nothing() {
+        let temp = TempDir::new().unwrap();
+        let root = tree(&temp, 8, 8);
+        let config = IndexConfiguration {
+            prune_source_prefixes: vec!["fixture".to_owned()],
+            ..configuration(&root, vec![IndexKind::File, IndexKind::Directory])
+        };
+        let mut db = database(&temp);
+        db.index(&config).unwrap();
+        let rows = |db: &IndexDatabase| -> Vec<(String, i64)> {
+            db.connection
+                .prepare("SELECT path, generation FROM records ORDER BY path")
+                .unwrap()
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+                .unwrap()
+                .collect::<Result<_, _>>()
+                .unwrap()
+        };
+        let before = rows(&db);
+        assert!(before.len() > 64);
+        db.index(&config).unwrap();
+        assert_eq!(rows(&db), before);
+
+        // Differences are still saved, and what is gone still leaves.
+        let gone = before
+            .iter()
+            .map(|(path, _)| PathBuf::from(path))
+            .find(|path| path.is_file())
+            .unwrap();
+        fs::remove_file(&gone).unwrap();
+        fs::write(root.join("new.txt"), "new").unwrap();
+        db.index(&config).unwrap();
+        let after = rows(&db);
+        assert_eq!(after.len(), before.len());
+        assert!(!after.iter().any(|(path, _)| Path::new(path) == gone));
+        assert!(after.iter().any(|(path, _)| path.ends_with("/new.txt")));
+    }
+
+    /// Regression (23 Dec 2026): ejecting a disk recorded every file on it as
+    /// removed, and connecting it again recorded them all as added.
+    #[test]
+    fn an_ejected_disk_leaves_the_index_without_recording_removals() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path().join("root");
+        fs::create_dir(&root).unwrap();
+        fs::write(root.join("kept.txt"), "x").unwrap();
+        let mut db = database(&temp);
+        let volume = "/Volumes/commander-test-ejected-disk";
+        let insert = |db: &IndexDatabase, source: &str, path: &str, size: i64| {
+            db.connection
+                .execute(
+                    "INSERT INTO records(source_id, path, name, parent, kind, modified_at_ms, size, generation)
+                     VALUES (?1, ?2, 'a.txt', '/', 'file', 1, ?3, 1)",
+                    params![source, path, size],
+                )
+                .unwrap();
+        };
+        let events = |db: &IndexDatabase, path: &str| -> Vec<String> {
+            db.connection
+                .prepare("SELECT event FROM record_history WHERE path = ?1 ORDER BY id")
+                .unwrap()
+                .query_map([path], |row| row.get(0))
+                .unwrap()
+                .collect::<Result<_, _>>()
+                .unwrap()
+        };
+        let source = format!("fixture:{volume}");
+        let file = format!("{volume}/a.txt");
+        let config = IndexConfiguration {
+            prune_source_prefixes: vec!["fixture:".to_owned()],
+            ..configuration(&root, vec![IndexKind::File])
+        };
+        insert(&db, &source, &file, 1);
+        insert(&db, "fixture:/not-a-volume", "/not-a-volume/a.txt", 1);
+        db.index(&config).unwrap();
+        let left: i64 = db
+            .connection
+            .query_row(
+                "SELECT count(*) FROM records WHERE name = 'a.txt'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(left, 0, "neither source is searchable any more");
+        assert_eq!(events(&db, &file), ["added"]);
+        // Any other source that goes away still records what left the index.
+        assert_eq!(events(&db, "/not-a-volume/a.txt"), ["added", "removed"]);
+
+        // Connected again: the same file is not new, a different one changed.
+        insert(&db, &source, &file, 1);
+        assert_eq!(events(&db, &file), ["added"]);
+        db.index(&config).unwrap();
+        insert(&db, &source, &file, 2);
+        assert_eq!(events(&db, &file), ["added", "changed"]);
+        // Removing one file from a connected disk is still a removal.
+        db.connection
+            .execute("DELETE FROM records WHERE path = ?1", [&file])
+            .unwrap();
+        assert_eq!(events(&db, &file), ["added", "changed", "removed"]);
     }
 
     #[test]
