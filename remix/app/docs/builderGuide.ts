@@ -517,6 +517,23 @@ export const builderGuideSections = [
 		]
 	},
 	{
+		id: 'app-pages',
+		title: 'App pages: fill the screen',
+		paragraphs: [
+			'A map, board, chat or inbox usually wants the whole screen. Tick “Fill the screen (app page)” in the page’s Builder settings, or save the Webpage with viewport: "app" (api.things 1.83.0, api.things-update 1.43.0). The live page then gets exactly the area under the top bar: the footer is hidden and the document does not scroll. Leave viewport out for an ordinary scrolling page; that is the default. Builder’s Edit and Layout modes keep the scrolling canvas, and View shows the result.',
+			'Give the root block (or the one Component block) height: 100% and make it a flex column. Give the part that should scroll flex: 1, min-height: 0 and overflow: auto. When one block is a saved Component, its own root element also needs height: 100%. Content taller than the page that no block scrolls still scrolls inside the page area, so nothing is out of reach.',
+			'You do not need to measure the top bar. If you position something against the window, --tt-nav-clearance is the bar’s height, --thingtime-safe-area-top and --thingtime-safe-area-bottom are the device’s safe areas, and --tt-shell-inset-bottom is a navbar’s bottom dock. The page reaches the bottom edge of the screen, so pad bottom controls with var(--thingtime-safe-area-bottom, 0px).',
+			'On tt-mapbox, fitPadding keeps fitted points clear of what covers the map: one number for every side, or { top, right, bottom, left }. A missing side is 42 pixels, and a page-state value such as "{query.sheetHeight}" fits again when it changes. onMapClick runs $ui steps when the visitor taps the map itself rather than a marker, for example to close a sheet. It never runs an Action. Offer a button for the same change, because the map background cannot be pressed from the keyboard.'
+		],
+		example: {
+			name: 'Map and list', viewport: 'app', version: 1,
+			blocks: [{ id: 'app', type: 'element', tag: 'section', css: { height: '100%', display: 'flex', 'flex-direction': 'column' }, children: [
+				{ id: 'map', type: 'element', tag: 'tt-mapbox', props: { vaultId: 'YOUR_VAULT_ENTRY_ID', height: '45dvh', fitPadding: { bottom: '{query.sheetHeight}' }, onMapClick: { op: 'set', scope: 'page', key: 'selected', value: '' } } },
+				{ id: 'list', type: 'element', tag: 'div', css: { flex: '1', 'min-height': '0', overflow: 'auto' }, children: [{ id: 'first', type: 'element', tag: 'p', text: 'First stop' }] }
+			] }]
+		}
+	},
+	{
 		id: 'persisted-state',
 		title: 'Remember page state across visits, and share it across a suite',
 		paragraphs: [
