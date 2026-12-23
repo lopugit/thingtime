@@ -9,6 +9,7 @@ import { newThingDoc } from '../messenger/shared';
 import { insertAccountedThing } from '../storage/accountedThings';
 import { bindReadyAttachmentsToTarget } from '../attachments/attachmentStore';
 import { lockFolderDestination } from './folderPlacement';
+import { PublicError } from '../errors/safeError';
 
 const defaults = {
   collection: getHomeThingsCollection, transaction: withHomeMongoTransaction,
@@ -16,7 +17,7 @@ const defaults = {
   custom: isCustomMongoEndpointActive, uuid: randomUUID, now: () => new Date()
 };
 const validId = (id: unknown): id is string => typeof id === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(id);
-const reject = (message: string): never => { throw new Error(message); };
+const reject = (message: string): never => { throw new PublicError(message); };
 
 export type ChatArchiveImportResources = {
   /** Fresh post-purpose uploads/links already prepared by the transfer service. */

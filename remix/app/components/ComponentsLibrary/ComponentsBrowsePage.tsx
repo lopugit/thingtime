@@ -1,4 +1,3 @@
-import { thingBuilderHref } from '../Things/thingsCore';
 import React from 'react';
 import {
   Badge,
@@ -27,16 +26,15 @@ import { isSafeCssText } from '~/components/Kinds/safeUrl';
 import { EmojiPicker } from '~/components/Emoji/EmojiPicker';
 import { useOutsideTapClose } from '~/hooks/useOutsideTapClose';
 import { useRecentReactions } from '~/components/Emoji/useRecentReactions';
-import { timeAgo } from '~/components/Feed/feedTypes';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { ThingAudienceControl } from '~/components/Sharing/ThingAudienceControl';
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
+import { LOAD_MORE_MARGIN_PX, claimNextPage, sentinelShouldLoadMore } from '~/hooks/useLoadMoreSentinel';
 import { getThingtimeSchema } from '~/schemas/registry';
 import type { SchemaThingField } from '~/schemas/registry';
 import { describeSchemaField } from '~/schemas/tools';
-import { getUserDisplayName, getUserIdentityDetail } from '~/utils/userIdentity';
 import { isBuilderNavVariant, readNavVariantCache } from '~/components/Nav/navVariant';
 import { useNavVariant } from '~/components/Nav/useNavVariant';
 import { useElectronDesktop } from '~/components/Shell/ShellProvider';
@@ -49,14 +47,11 @@ import {
   collapseEntriesByFamily,
   deepLinkKeyFor,
   entryToCardSource,
-  isAttributionTag,
-  LOAD_MORE_MARGIN_PX,
-  shouldLoadMore,
   type BrowseComponentEntry,
   type BrowseComponentsResponse,
-  type ComponentCardSource,
-  type ComponentDesignRef
+  type ComponentCardSource
 } from './componentBrowseTypes';
+import { commandCard, componentCardFields, componentCardHref, initialCardUi, type ComponentCardUi } from './componentCardFields';
 import {
   coerceArgValue,
   defaultsFromArgs,
@@ -242,217 +237,64 @@ const ArgInput = ({
 
 // ---------------------------------------------------------------------------
 // One component card.
+//
+// Its own state (the shown design, arg values, the open expanders and the save
+// panel) lives in the page, per card key (componentCardFields.ts
+// ComponentCardUi), so the native card and Builder Thingtime's row template
+// with its native parts share it, and switching the interface keeps it.
 
-type ComponentCardProps = {
-  source: ComponentCardSource;
-  onReact: (source: ComponentCardSource, token: string) => void;
-  onSave: (source: ComponentCardSource) => void;
-  onSaveVersion: (source: ComponentCardSource, values: ComponentArgValues, name: string, acl: string[]) => Promise<boolean>;
-  loadFamily: (key: string) => Promise<BrowseComponentEntry[]>;
+export type ComponentCardActions = {
+  patch: (family: ComponentCardSource, patch: Partial<ComponentCardUi> | ((ui: ComponentCardUi) => Partial<ComponentCardUi>)) => void;
+  switchDesign: (family: ComponentCardSource, designId: string) => void;
+  react: (source: ComponentCardSource, token: string) => void;
+  save: (source: ComponentCardSource) => void;
+  openVersion: (family: ComponentCardSource) => void;
+  submitVersion: (family: ComponentCardSource) => void;
 };
+
+type CardPartProps = { family: ComponentCardSource; ui: ComponentCardUi; actions: ComponentCardActions };
 
 // in-card buttons keep working in place: a click on one never reaches the
 // card's link targets
 const stop = (event: React.SyntheticEvent) => event.stopPropagation();
 
-const ComponentCard = React.memo(({ source: family, onReact, onSave, onSaveVersion, loadFamily }: ComponentCardProps) => {
-  const user = useCurrentUser();
-  // `active` is the design currently on the card — the family's representative
-  // until the designs click-through swaps in a sibling rendition. The rest of
-  // the card body reads it through the `source` alias.
-  const [active, setActive] = React.useState(family);
-  // saved versions reopen with their snapshot; fresh cards start from defaults
-  const [values, setValues] = React.useState<ComponentArgValues>(() => ({
-    ...defaultsFromArgs(family.args),
-    ...(family.savedArgs || {})
-  }));
-  const source = active;
-  const entry = active.entry;
+// the preview stays an inert render; a real anchor stretched over it is the
+// click/keyboard target that opens the dedicated page. The card parts are
+// memoized: the Builder template draws them one slot each, so typing in one
+// card must not re-render every other card's preview.
+const CardPreview = React.memo(({ source, values, href }: { source: ComponentCardSource; values: ComponentArgValues; href: string }) => (
+  <Box position="relative" data-testid="component-card-preview">
+    <ComponentPreview source={source} values={values} />
+    <Box
+      aria-label={`Open ${source.name}`}
+      as={Link}
+      borderRadius="var(--tt-radius-md, 12px)"
+      bottom={0}
+      left={0}
+      position="absolute"
+      right={0}
+      to={href}
+      top={0}
+      _focusVisible={{ boxShadow: '0 0 0 2px var(--tt-link, #4c7dff)', outline: 'none' }}
+      data-testid="component-card-open"
+    />
+  </Box>
+));
+CardPreview.displayName = 'CardPreview';
 
-  // new page data re-keys the card — reset the active design and tester
-  React.useEffect(() => {
-    setActive(family);
-    setValues({ ...defaultsFromArgs(family.args), ...(family.savedArgs || {}) });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [family.key]);
-  // a save or a reaction patches the family; keep the shown design in step
-  React.useEffect(() => {
-    setActive((prev) => (prev.id === family.id ? family : prev));
-  }, [family]);
-
-  const switchDesign = React.useCallback(
-    async (design: ComponentDesignRef) => {
-      if (design.id === active.id) return;
-      const entries = await loadFamily(deepLinkKeyFor(family));
-      const nextEntry = entries.find((candidate) => candidate.id === design.id);
-      const nextSource = nextEntry ? entryToCardSource(nextEntry) : null;
-      if (!nextSource) return;
-      nextSource.designs = family.designs;
-      nextSource.key = family.key;
-      setActive(nextSource);
-      // args are shared across a family — keep the user's tweaks through a switch
-      setValues((prev) => ({ ...defaultsFromArgs(nextSource.args), ...(nextSource.savedArgs || {}), ...prev }));
-    },
-    [active.id, loadFamily, family]
+// The Args tester and the schema behind its quiet expander.
+const CardEditor = React.memo(({ family, ui, actions }: CardPartProps) => {
+  const source = ui.active ?? family;
+  const { patch } = actions;
+  const onArgChange = React.useCallback(
+    (spec: ComponentArgSpec, raw: string | boolean) => patch(family, (current) => ({ values: { ...current.values, [spec.name]: coerceArgValue(spec, raw) } })),
+    [patch, family]
   );
-  const [argsOpen, setArgsOpen] = React.useState(false);
-  const [schemaOpen, setSchemaOpen] = React.useState(false);
-  const [versionOpen, setVersionOpen] = React.useState(false);
-  const [versionName, setVersionName] = React.useState('');
-  const [versionAcl, setVersionAcl] = React.useState<string[]>(['tt:user']);
-  const [savingVersion, setSavingVersion] = React.useState(false);
-  const { recent } = useRecentReactions();
-  const [pickerOpen, setPickerOpen] = React.useState(false);
-  // outside-tap close (NOT closeOnBlur): dismissing the mobile keyboard blurs
-  // the emoji search field and must not close the picker
-  const pickerContentRef = useOutsideTapClose<HTMLElement>(pickerOpen, () => setPickerOpen(false));
-
-  const onArgChange = React.useCallback((spec: ComponentArgSpec, raw: string | boolean) => {
-    setValues((prev) => ({ ...prev, [spec.name]: coerceArgValue(spec, raw) }));
-  }, []);
-
   const systemFields = React.useMemo(systemThingFields, []);
-  const reactionEntries = Object.entries(entry?.reactionCounts || {}).filter(([, count]) => count > 0);
-  const libraryLabel = COMPONENT_LIBRARY_LABELS[source.library] || source.library;
-
-  // The card's dedicated page: the family's deep-link key, plus ?design=
-  // when the click-through swapped in a sibling rendition (by library, or by
-  // id when the family holds two renditions of one library — the same rule
-  // the page's own design switcher writes).
-  const pageHref = (suffix = '') => {
-    const editor = !suffix && thingBuilderHref(source.entry, user?.id);
-    if (editor) return editor;
-    const base = `/components/${encodeURIComponent(deepLinkKeyFor(family))}${suffix}`;
-    if (active.id === family.id) return base;
-    const sameLibrary = family.designs.filter((design) => design.library === active.library).length;
-    return `${base}?design=${encodeURIComponent(sameLibrary > 1 ? active.id : active.library)}`;
-  };
-
-  const openVersionPanel = () => {
-    setVersionName(`${source.name} v${(entry?.usageCount || 0) + 2}`);
-    setVersionAcl(['tt:user']);
-    setVersionOpen((open) => !open);
-  };
-
-  const submitVersion = async () => {
-    setSavingVersion(true);
-    const ok = await onSaveVersion(source, values, versionName, versionAcl);
-    setSavingVersion(false);
-    if (ok) setVersionOpen(false);
-  };
+  const { argsOpen, schemaOpen, values } = ui;
 
   return (
-    <Flex
-      background="var(--tt-card, #ffffff)"
-      boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))"
-      borderRadius="var(--tt-radius-lg, 16px)"
-      direction="column"
-      gap={3}
-      padding={4}
-      sx={{ breakInside: 'avoid' }}
-    >
-      <Flex align="center" gap={2} wrap="wrap">
-        {/* a real link: middle-click, keyboard, and "open in new tab" all work */}
-        <Text
-          as={Link}
-          color="var(--tt-ink, #16161a)"
-          fontSize="md"
-          fontWeight={700}
-          to={pageHref()}
-          _hover={{ textDecoration: 'underline' }}
-          data-testid="component-card-title"
-        >
-          {source.name}
-        </Text>
-        <Badge
-          background="var(--tt-surface-alt, #f5f5f7)"
-          borderRadius="full"
-          color="var(--tt-text, #5a5a66)"
-          fontSize="10px"
-          paddingX={2}
-          textTransform="none"
-        >
-          {libraryLabel}
-        </Badge>
-        <Badge background="transparent" color="var(--tt-faint, #b6b6c0)" fontSize="10px" textTransform="none">
-          {source.origin === 'platform' ? '🏛 Platform' : '🌱 Community'} · {source.category}
-        </Badge>
-        {source.version !== null && source.version > 1 && (
-          <Badge background="transparent" color="var(--tt-faint, #b6b6c0)" fontSize="10px" textTransform="none">
-            v{source.version}
-          </Badge>
-        )}
-        {entry && entry.usageCount > 0 && (
-          <Badge background="transparent" color="var(--tt-faint, #b6b6c0)" fontSize="10px" textTransform="none">
-            {entry.usageCount} saved version{entry.usageCount === 1 ? '' : 's'}
-          </Badge>
-        )}
-        <Box flex={1} />
-        {entry && (
-          <Text color="var(--tt-faint, #b6b6c0)" fontSize="11px">
-            {entry.author ? getUserDisplayName(entry.author) : 'Thingtime'}
-            {entry.author?.temporary ? ` · ${getUserIdentityDetail(entry.author)}` : ''} · {timeAgo(entry.createdAt)}
-          </Text>
-        )}
-      </Flex>
-
-      {source.description && (
-        <Text color="var(--tt-text, #33333c)" fontSize="sm" lineHeight="1.55">
-          {source.description}
-        </Text>
-      )}
-
-      {/* the family's designs click-through — one functional component, many looks */}
-      {family.designs.length > 1 && (
-        <Flex align="center" gap={1.5} wrap="wrap">
-          <Text {...monoLabel}>designs ({family.designs.length})</Text>
-          {family.designs.map((design) => {
-            const activeDesign = design.id === active.id;
-            return (
-              <Button
-                background={activeDesign ? 'var(--tt-ink, #16161a)' : 'var(--tt-surface-alt, #f5f5f7)'}
-                borderRadius="full"
-                color={activeDesign ? 'var(--tt-card, #ffffff)' : 'var(--tt-text, #5a5a66)'}
-                fontSize="10px"
-                fontWeight={600}
-                height="22px"
-                key={design.id}
-                minWidth={0}
-                onClick={(event) => {
-                  stop(event);
-                  switchDesign(design);
-                }}
-                paddingX={2}
-                size="xs"
-                variant="unstyled"
-                _hover={{ background: activeDesign ? 'var(--tt-ink, #16161a)' : 'var(--tt-surface-hover, #ececee)' }}
-              >
-                {COMPONENT_LIBRARY_LABELS[design.library] || design.library}
-              </Button>
-            );
-          })}
-        </Flex>
-      )}
-
-      {/* the preview stays an inert render; a real anchor stretched over it
-          is the click/keyboard target that opens the dedicated page */}
-      <Box position="relative" data-testid="component-card-preview">
-        <ComponentPreview source={source} values={values} />
-        <Box
-          aria-label={`Open ${source.name}`}
-          as={Link}
-          borderRadius="var(--tt-radius-md, 12px)"
-          bottom={0}
-          left={0}
-          position="absolute"
-          right={0}
-          to={pageHref()}
-          top={0}
-          _focusVisible={{ boxShadow: '0 0 0 2px var(--tt-link, #4c7dff)', outline: 'none' }}
-          data-testid="component-card-open"
-        />
-      </Box>
-
+    <>
       {source.args.length > 0 && (
         <Flex direction="column" gap={2}>
           <Button
@@ -463,7 +305,7 @@ const ComponentCard = React.memo(({ source: family, onReact, onSave, onSaveVersi
             leftIcon={<SlidersHorizontal size={13} />}
             onClick={(event) => {
               stop(event);
-              setArgsOpen((open) => !open);
+              patch(family, (current) => ({ argsOpen: !current.argsOpen }));
             }}
             rightIcon={<QuietChevron open={argsOpen} />}
             size="xs"
@@ -480,7 +322,7 @@ const ComponentCard = React.memo(({ source: family, onReact, onSave, onSaveVersi
                 alignSelf="flex-start"
                 color="var(--tt-muted, #9a9aa6)"
                 fontSize="11px"
-                onClick={() => setValues(defaultsFromArgs(source.args))}
+                onClick={() => patch(family, { values: defaultsFromArgs(source.args) })}
                 size="xs"
                 variant="link"
               >
@@ -501,7 +343,7 @@ const ComponentCard = React.memo(({ source: family, onReact, onSave, onSaveVersi
           leftIcon={<Braces size={13} />}
           onClick={(event) => {
             stop(event);
-            setSchemaOpen((open) => !open);
+            patch(family, (current) => ({ schemaOpen: !current.schemaOpen }));
           }}
           rightIcon={<QuietChevron open={schemaOpen} />}
           size="xs"
@@ -616,116 +458,256 @@ const ComponentCard = React.memo(({ source: family, onReact, onSave, onSaveVersi
           </Flex>
         )}
       </Flex>
+    </>
+  );
+});
+CardEditor.displayName = 'CardEditor';
 
-      {entry && (
+// "+ react": the emoji picker for a reaction the card does not show yet.
+const CardReactPicker = React.memo(({ family, ui, actions }: CardPartProps) => {
+  const source = ui.active ?? family;
+  const { patch } = actions;
+  const { recent } = useRecentReactions();
+  // outside-tap close (NOT closeOnBlur): dismissing the mobile keyboard blurs
+  // the emoji search field and must not close the picker
+  const pickerContentRef = useOutsideTapClose<HTMLElement>(ui.pickerOpen, () => patch(family, { pickerOpen: false }));
+  return (
+    <Popover isLazy isOpen={ui.pickerOpen} onClose={() => patch(family, { pickerOpen: false })} placement="top-start" closeOnBlur={false}>
+      <PopoverTrigger>
+        <Button
+          background="var(--tt-surface-alt, #f5f5f7)"
+          borderRadius="full"
+          color="var(--tt-text, #5a5a66)"
+          height="26px"
+          onClick={(event) => {
+            stop(event);
+            patch(family, (current) => ({ pickerOpen: !current.pickerOpen }));
+          }}
+          paddingX={2}
+          size="xs"
+          variant="unstyled"
+        >
+          <Flex align="center" gap={1}>
+            <Plus size={12} /> react
+          </Flex>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent ref={pickerContentRef as any} border="0" boxShadow="var(--tt-shadow-popover, 0 12px 32px rgba(0, 0, 0, 0.12))" width="320px">
+        <PopoverBody padding={2}>
+          <EmojiPicker
+            activeTokens={source.entry.viewerReactions}
+            autoFocus
+            onPick={(token) => {
+              patch(family, { pickerOpen: false });
+              actions.react(source, token);
+            }}
+            recent={recent}
+          />
+        </PopoverBody>
+      </PopoverContent>
+    </Popover>
+  );
+});
+CardReactPicker.displayName = 'CardReactPicker';
+
+// Save version: a name, who can use it, and Save to my Things.
+const CardSavePanel = React.memo(({ family, ui, actions }: CardPartProps) => {
+  const source = ui.active ?? family;
+  const { patch } = actions;
+  return (
+    <Flex align="center" gap={2} wrap="wrap">
+      <Input
+        flex={1}
+        fontSize="13px"
+        minWidth="180px"
+        onChange={(event) => patch(family, { versionName: event.target.value })}
+        placeholder="Version name"
+        size="sm"
+        value={ui.versionName}
+      />
+      <Box flex="1 1 260px" minWidth="220px">
+        <ThingAudienceControl
+          acl={ui.versionAcl}
+          label="Who can use this version?"
+          onChange={(acl) => patch(family, { versionAcl: acl })}
+          testId={`component-version-audience-${source.id}`}
+        />
+      </Box>
+      <Button colorScheme="pink" isLoading={ui.savingVersion} onClick={() => actions.submitVersion(family)} size="sm">
+        Save to my Things
+      </Button>
+    </Flex>
+  );
+});
+CardSavePanel.displayName = 'CardSavePanel';
+
+type ComponentCardProps = CardPartProps & { viewerId: string | null };
+
+const ComponentCard = React.memo(({ family, ui, actions, viewerId }: ComponentCardProps) => {
+  // `source` is the design currently on the card — the family's representative
+  // until the designs click-through swaps in a sibling rendition.
+  const source = ui.active ?? family;
+  // The Builder page's row template draws these same fields.
+  const card = componentCardFields(family, ui, viewerId);
+
+  return (
+    <Flex
+      background="var(--tt-card, #ffffff)"
+      boxShadow="var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))"
+      borderRadius="var(--tt-radius-lg, 16px)"
+      direction="column"
+      gap={3}
+      padding={4}
+      sx={{ breakInside: 'avoid' }}
+    >
+      <Flex align="center" gap={2} wrap="wrap">
+        {/* a real link: middle-click, keyboard, and "open in new tab" all work */}
+        <Text
+          as={Link}
+          color="var(--tt-ink, #16161a)"
+          fontSize="md"
+          fontWeight={700}
+          to={card.href}
+          _hover={{ textDecoration: 'underline' }}
+          data-testid="component-card-title"
+        >
+          {card.title}
+        </Text>
+        <Badge
+          background="var(--tt-surface-alt, #f5f5f7)"
+          borderRadius="full"
+          color="var(--tt-text, #5a5a66)"
+          fontSize="10px"
+          paddingX={2}
+          textTransform="none"
+        >
+          {card.library}
+        </Badge>
+        <Badge background="transparent" color="var(--tt-faint, #b6b6c0)" fontSize="10px" textTransform="none">
+          {card.origin} · {card.category}
+        </Badge>
+        {card.version > 0 && (
+          <Badge background="transparent" color="var(--tt-faint, #b6b6c0)" fontSize="10px" textTransform="none">
+            v{card.version}
+          </Badge>
+        )}
+        {card.versions > 0 && (
+          <Badge background="transparent" color="var(--tt-faint, #b6b6c0)" fontSize="10px" textTransform="none">
+            {card.versions} saved version{card.versions === 1 ? '' : 's'}
+          </Badge>
+        )}
+        <Box flex={1} />
+        <Text color="var(--tt-faint, #b6b6c0)" fontSize="11px">
+          {card.author}
+          {card.authorDetail ? ` · ${card.authorDetail}` : ''} · {card.time}
+        </Text>
+      </Flex>
+
+      {card.description && (
+        <Text color="var(--tt-text, #33333c)" fontSize="sm" lineHeight="1.55">
+          {card.description}
+        </Text>
+      )}
+
+      {/* the family's designs click-through — one functional component, many looks */}
+      {card.designs.visible && (
         <Flex align="center" gap={1.5} wrap="wrap">
-          {reactionEntries.map(([token, count]) => {
-            const mine = entry.viewerReactions.includes(token);
-            return (
-              <Button
-                background={mine ? 'var(--tt-surface-hover, #ececee)' : 'var(--tt-surface-alt, #f5f5f7)'}
-                borderRadius="full"
-                height="26px"
-                key={token}
-                minWidth={0}
-                onClick={(event) => {
-                  stop(event);
-                  onReact(source, token);
-                }}
-                paddingX={2}
-                size="xs"
-                variant="unstyled"
-              >
-                <Flex align="center" gap={1}>
-                  <Text fontSize="13px">{token}</Text>
-                  <Text color="var(--tt-muted, #9a9aa6)" fontSize="11px">
-                    {count}
-                  </Text>
-                </Flex>
-              </Button>
-            );
-          })}
-          <Popover isLazy isOpen={pickerOpen} onClose={() => setPickerOpen(false)} placement="top-start" closeOnBlur={false}>
-            <PopoverTrigger>
-              <Button
-                background="var(--tt-surface-alt, #f5f5f7)"
-                borderRadius="full"
-                color="var(--tt-text, #5a5a66)"
-                height="26px"
-                onClick={(event) => {
-                  stop(event);
-                  setPickerOpen((open) => !open);
-                }}
-                paddingX={2}
-                size="xs"
-                variant="unstyled"
-              >
-                <Flex align="center" gap={1}>
-                  <Plus size={12} /> react
-                </Flex>
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent ref={pickerContentRef as any} border="0" boxShadow="var(--tt-shadow-popover, 0 12px 32px rgba(0, 0, 0, 0.12))" width="320px">
-              <PopoverBody padding={2}>
-                <EmojiPicker
-                  activeTokens={entry.viewerReactions}
-                  autoFocus
-                  onPick={(token) => {
-                    setPickerOpen(false);
-                    onReact(source, token);
-                  }}
-                  recent={recent}
-                />
-              </PopoverBody>
-            </PopoverContent>
-          </Popover>
+          <Text {...monoLabel}>designs ({card.designs.count})</Text>
+          {card.designs.items.map((design) => (
+            <Button
+              background={design.active ? 'var(--tt-ink, #16161a)' : 'var(--tt-surface-alt, #f5f5f7)'}
+              borderRadius="full"
+              color={design.active ? 'var(--tt-card, #ffffff)' : 'var(--tt-text, #5a5a66)'}
+              fontSize="10px"
+              fontWeight={600}
+              height="22px"
+              key={design.id}
+              minWidth={0}
+              onClick={(event) => {
+                stop(event);
+                actions.switchDesign(family, design.id);
+              }}
+              paddingX={2}
+              size="xs"
+              variant="unstyled"
+              _hover={{ background: design.active ? 'var(--tt-ink, #16161a)' : 'var(--tt-surface-hover, #ececee)' }}
+            >
+              {design.label}
+            </Button>
+          ))}
         </Flex>
       )}
 
-      {source.tags.length > 0 && (
+      <CardPreview href={card.href} source={source} values={ui.values} />
+
+      <CardEditor actions={actions} family={family} ui={ui} />
+
+      <Flex align="center" gap={1.5} wrap="wrap">
+        {card.reactions.map(({ token, count, mine }) => (
+          <Button
+            background={mine ? 'var(--tt-surface-hover, #ececee)' : 'var(--tt-surface-alt, #f5f5f7)'}
+            borderRadius="full"
+            height="26px"
+            key={token}
+            minWidth={0}
+            onClick={(event) => {
+              stop(event);
+              actions.react(source, token);
+            }}
+            paddingX={2}
+            size="xs"
+            variant="unstyled"
+          >
+            <Flex align="center" gap={1}>
+              <Text fontSize="13px">{token}</Text>
+              <Text color="var(--tt-muted, #9a9aa6)" fontSize="11px">
+                {count}
+              </Text>
+            </Flex>
+          </Button>
+        ))}
+        <CardReactPicker actions={actions} family={family} ui={ui} />
+      </Flex>
+
+      {card.tags.length > 0 && (
         <Flex align="center" gap={1.5} wrap="wrap">
           <Text {...monoLabel}>tags</Text>
-          {[...source.tags].sort((a, b) => Number(isAttributionTag(b)) - Number(isAttributionTag(a))).map((tag) => {
-            const attribution = isAttributionTag(tag);
-            return (
-              <Flex
-                align="center"
-                background={attribution ? 'var(--tt-surface-hover, #ececee)' : 'var(--tt-surface-alt, #f5f5f7)'}
-                borderRadius="full"
-                color={attribution ? 'var(--tt-ink, #16161a)' : 'var(--tt-text, #5a5a66)'}
-                fontWeight={attribution ? 600 : 400}
-                gap={1}
-                key={tag}
-                paddingX={2}
-                paddingY="1px"
-              >
-                {attribution && <Sparkles size={10} />}
-                <Text fontSize="10px">{tag}</Text>
-              </Flex>
-            );
-          })}
+          {card.tags.map(({ tag, attribution }) => (
+            <Flex
+              align="center"
+              background={attribution ? 'var(--tt-surface-hover, #ececee)' : 'var(--tt-surface-alt, #f5f5f7)'}
+              borderRadius="full"
+              color={attribution ? 'var(--tt-ink, #16161a)' : 'var(--tt-text, #5a5a66)'}
+              fontWeight={attribution ? 600 : 400}
+              gap={1}
+              key={tag}
+              paddingX={2}
+              paddingY="1px"
+            >
+              {attribution && <Sparkles size={10} />}
+              <Text fontSize="10px">{tag}</Text>
+            </Flex>
+          ))}
         </Flex>
       )}
 
       <Flex gap={2} wrap="wrap">
-        {entry && (
-          <Button
-            leftIcon={<Library size={14} />}
-            onClick={(event) => {
-              stop(event);
-              onSave(source);
-            }}
-            size="xs"
-            variant={entry.saved ? 'solid' : 'outline'}
-          >
-            {entry.saved ? 'In my library' : 'Add to library'}
-          </Button>
-        )}
+        <Button
+          leftIcon={<Library size={14} />}
+          onClick={(event) => {
+            stop(event);
+            actions.save(source);
+          }}
+          size="xs"
+          variant={card.saved ? 'solid' : 'outline'}
+        >
+          {card.saved ? 'In my library' : 'Add to library'}
+        </Button>
         <Button
           leftIcon={<Save size={14} />}
           onClick={(event) => {
             stop(event);
-            openVersionPanel();
+            actions.openVersion(family);
           }}
           size="xs"
           variant="outline"
@@ -733,35 +715,12 @@ const ComponentCard = React.memo(({ source: family, onReact, onSave, onSaveVersi
           Save version
         </Button>
         {/* the dedicated page, landing on its docs section — a real link */}
-        <Button as={Link} leftIcon={<BookOpen size={14} />} onClick={stop} size="xs" to={pageHref('/docs')} variant="ghost" data-testid="component-card-docs">
+        <Button as={Link} leftIcon={<BookOpen size={14} />} onClick={stop} size="xs" to={card.docsHref} variant="ghost" data-testid="component-card-docs">
           Docs
         </Button>
       </Flex>
 
-      {versionOpen && (
-        <Flex align="center" gap={2} wrap="wrap">
-          <Input
-            flex={1}
-            fontSize="13px"
-            minWidth="180px"
-            onChange={(event) => setVersionName(event.target.value)}
-            placeholder="Version name"
-            size="sm"
-            value={versionName}
-          />
-          <Box flex="1 1 260px" minWidth="220px">
-            <ThingAudienceControl
-              acl={versionAcl}
-              label="Who can use this version?"
-              onChange={setVersionAcl}
-              testId={`component-version-audience-${source.id}`}
-            />
-          </Box>
-          <Button colorScheme="pink" isLoading={savingVersion} onClick={submitVersion} size="sm">
-            Save to my Things
-          </Button>
-        </Flex>
-      )}
+      {ui.versionOpen && <CardSavePanel actions={actions} family={family} ui={ui} />}
     </Flex>
   );
 });
@@ -900,6 +859,7 @@ export const ComponentsBrowsePage = () => {
   // (collapse is then the identity), q-search pages collapse client-side over
   // the loaded entries.
   const sources = React.useMemo(() => collapseEntriesByFamily(entries), [entries]);
+  const sourceByKey = React.useMemo(() => new Map(sources.map((source) => [source.key, source])), [sources]);
 
   // family design rosters hydrate lazily on first switch, cached per key
   const familyCacheRef = React.useRef(new Map<string, BrowseComponentEntry[]>());
@@ -915,6 +875,31 @@ export const ComponentsBrowsePage = () => {
       lopuRef.current({ title: err?.error || 'Couldn’t load this component’s designs 🌈', status: 'error' });
       return [];
     }
+  }, []);
+
+  // ---- each card's own state -----------------------------------------------
+
+  const [cardUi, setCardUi] = React.useState<Record<string, ComponentCardUi>>({});
+  // A card nobody has touched shows its initial state, made once per key like
+  // a component's own useState initializer (its values stay one object).
+  const freshUiRef = React.useRef(new Map<string, ComponentCardUi>());
+  const uiFor = (family: ComponentCardSource): ComponentCardUi => {
+    const touched = cardUi[family.key];
+    if (touched) return touched;
+    let fresh = freshUiRef.current.get(family.key);
+    if (!fresh) {
+      fresh = initialCardUi(family);
+      freshUiRef.current.set(family.key, fresh);
+    }
+    return fresh;
+  };
+  const uiForRef = React.useRef(uiFor);
+  uiForRef.current = uiFor;
+  const patchCard = React.useCallback<ComponentCardActions['patch']>((family, patch) => {
+    setCardUi((prev) => {
+      const base = prev[family.key] ?? freshUiRef.current.get(family.key) ?? initialCardUi(family);
+      return { ...prev, [family.key]: { ...base, ...(typeof patch === 'function' ? patch(base) : patch) } };
+    });
   }, []);
 
   // ---- actions ------------------------------------------------------------
@@ -1037,13 +1022,55 @@ export const ComponentsBrowsePage = () => {
     [user, patchEntry]
   );
 
+  // The designs click-through: show one of the family's designs.
+  const switchDesign = React.useCallback(
+    async (family: ComponentCardSource, designId: string) => {
+      const current = uiForRef.current(family).active ?? family;
+      if (designId === current.id || !family.designs.some((design) => design.id === designId)) return;
+      const entries = await loadFamily(deepLinkKeyFor(family));
+      const nextEntry = entries.find((candidate) => candidate.id === designId);
+      const nextSource = nextEntry ? entryToCardSource(nextEntry) : null;
+      if (!nextSource) return;
+      nextSource.designs = family.designs;
+      nextSource.key = family.key;
+      // args are shared across a family — keep the user's tweaks through a switch
+      patchCard(family, (ui) => ({
+        active: nextSource.id === family.id ? null : nextSource,
+        values: { ...defaultsFromArgs(nextSource.args), ...(nextSource.savedArgs || {}), ...ui.values }
+      }));
+    },
+    [loadFamily, patchCard]
+  );
+
+  const openVersion = React.useCallback(
+    (family: ComponentCardSource) => {
+      const source = uiForRef.current(family).active ?? family;
+      patchCard(family, (ui) => ({ versionName: `${source.name} v${(source.entry?.usageCount || 0) + 2}`, versionAcl: ['tt:user'], versionOpen: !ui.versionOpen }));
+    },
+    [patchCard]
+  );
+
+  const submitVersion = React.useCallback(
+    async (family: ComponentCardSource) => {
+      const ui = uiForRef.current(family);
+      patchCard(family, { savingVersion: true });
+      const ok = await handleSaveVersion(ui.active ?? family, ui.values, ui.versionName, ui.versionAcl);
+      patchCard(family, ok ? { savingVersion: false, versionOpen: false } : { savingVersion: false });
+    },
+    [handleSaveVersion, patchCard]
+  );
+
+  const cardActions = React.useMemo<ComponentCardActions>(
+    () => ({ patch: patchCard, switchDesign, react: handleReact, save: handleSave, openVersion, submitVersion }),
+    [patchCard, switchDesign, handleReact, handleSave, openVersion, submitVersion]
+  );
+
   // ---- infinite scroll ----------------------------------------------------
 
   const loadMoreRef = React.useRef<() => void>(() => {});
   loadMoreRef.current = () => {
-    if (stateRef.current.nextCursor && !stateRef.current.loading) {
-      runBrowse({ cursor: stateRef.current.nextCursor });
-    }
+    const cursor = claimNextPage(stateRef.current);
+    if (cursor) runBrowse({ cursor });
   };
   // The sentinel is state, not a ref: in Builder Thingtime it moves from the
   // native fallback into the Builder page, and the observer follows it.
@@ -1052,7 +1079,7 @@ export const ComponentsBrowsePage = () => {
     if (!sentinel || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
       (observed) => {
-        if (shouldLoadMore(observed, sentinel.getBoundingClientRect().top, window.innerHeight)) loadMoreRef.current();
+        if (sentinelShouldLoadMore(observed, sentinel)) loadMoreRef.current();
       },
       { rootMargin: `${LOAD_MORE_MARGIN_PX}px 0px` }
     );
@@ -1067,15 +1094,9 @@ export const ComponentsBrowsePage = () => {
     runBrowse();
   };
 
-  const cardFor = (source: ComponentCardSource) => (
-    <ComponentCard
-      key={source.key}
-      loadFamily={loadFamily}
-      onReact={handleReact}
-      onSave={handleSave}
-      onSaveVersion={handleSaveVersion}
-      source={source}
-    />
+  const viewerId = user?.id ?? null;
+  const cardFor = (family: ComponentCardSource) => (
+    <ComponentCard actions={cardActions} family={family} key={family.key} ui={uiFor(family)} viewerId={viewerId} />
   );
 
   const countLabel = total !== null ? `${total}${totalCapped ? '+' : ''}` : entries.length ? String(entries.length) : '…';
@@ -1093,7 +1114,6 @@ export const ComponentsBrowsePage = () => {
     <Input
       _placeholder={{ color: 'var(--tt-text, #5a5a66)' }}
       border="none"
-      fontSize="md"
       height="100%"
       onChange={(event) => setQ(event.target.value)}
       outline="none"
@@ -1262,7 +1282,7 @@ export const ComponentsBrowsePage = () => {
     scope: exclusiveFlags(COMPONENTS_PAGE_SCOPES, scope),
     lib: exclusiveFlags(LIB_FILTERS, lib),
     count: countText,
-    cards: sources.map(({ key }) => ({ id: key })),
+    cards: sources.map((family) => componentCardFields(family, uiFor(family), viewerId)),
     empty: { visible: showEmpty, all: scope === 'all', mine: scope === 'mine', library: scope === 'library' },
     more: { visible: !!nextCursor },
     has: { importer: !!user?.isAdmin, query: true, sentinel: true }
@@ -1283,9 +1303,30 @@ export const ComponentsBrowsePage = () => {
           'components-sentinel': sentinelBox
         }}
         keyedParts={{
+          // The row template's live parts, each for one card.
+          'components-card-preview': (key) => {
+            const family = sourceByKey.get(key);
+            if (!family) return null;
+            const ui = uiFor(family);
+            const source = ui.active ?? family;
+            return <CardPreview href={componentCardHref(family, source, viewerId)} source={source} values={ui.values} />;
+          },
+          'components-card-editor': (key) => {
+            const family = sourceByKey.get(key);
+            return family ? <CardEditor actions={cardActions} family={family} ui={uiFor(family)} /> : null;
+          },
+          'components-card-react': (key) => {
+            const family = sourceByKey.get(key);
+            return family ? <CardReactPicker actions={cardActions} family={family} ui={uiFor(family)} /> : null;
+          },
+          'components-card-save': (key) => {
+            const family = sourceByKey.get(key);
+            return family && uiFor(family).versionOpen ? <CardSavePanel actions={cardActions} family={family} ui={uiFor(family)} /> : null;
+          },
+          // A whole native card: only Builder pages saved before the row template use it.
           'components-card': (key) => {
-            const source = sources.find((entry) => entry.key === key);
-            return source ? cardFor(source) : null;
+            const family = sourceByKey.get(key);
+            return family ? cardFor(family) : null;
           }
         }}
         handlers={{
@@ -1308,7 +1349,26 @@ export const ComponentsBrowsePage = () => {
             const next = oneOf(COMPONENTS_PAGE_SCOPES, input.scope);
             if (next && user) setAndRun({ scope: next });
           },
-          'components.more': () => loadMoreRef.current()
+          'components.more': () => loadMoreRef.current(),
+          'components.design': ({ input }) => {
+            const family = commandCard(sources, input);
+            if (family && typeof input.design === 'string') void switchDesign(family, input.design);
+          },
+          'components.react': ({ input }) => {
+            // Only a reaction the card shows: its pills are the only ones the template draws.
+            const family = commandCard(sources, input);
+            const source = family && (uiFor(family).active ?? family);
+            const token = input.token;
+            if (source && typeof token === 'string' && Object.prototype.hasOwnProperty.call(source.entry.reactionCounts, token) && source.entry.reactionCounts[token] > 0) handleReact(source, token);
+          },
+          'components.library': ({ input }) => {
+            const family = commandCard(sources, input);
+            if (family) handleSave(uiFor(family).active ?? family);
+          },
+          'components.version': ({ input }) => {
+            const family = commandCard(sources, input);
+            if (family) openVersion(family);
+          }
         }}
       />
     </React.Suspense>

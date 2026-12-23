@@ -27,10 +27,10 @@ test('Builder offers definition editing only for an owned, single Component', ()
 test('Builder navigation appears on recognized Things throughout the library and keeps ownership and bulk scope', () => {
   const base = { thing: component, actCount: 1, clipboardCount: 0, ownerId: 'owner' };
   const actions = buildThingsItemMenu(base).sections.flatMap(section => section.actions);
-  assert.equal(actions.find(action => action.command === 'open-builder')?.href, '/builder?thing=component-1');
+  assert.equal(actions.find(action => action.command === 'open-builder')?.href, '/thing/component-1?edit=data');
   assert.equal(actions.find(action => action.command === 'open-live')?.href, '/thing/component-1');
   assert.equal(actions.find(action => action.command === 'inspect')?.href, '/thing/component-1?from=things');
-  assert.equal(actions.find(action => action.command === 'open')?.href, '/builder?thing=component-1');
+  assert.equal(actions.find(action => action.command === 'open')?.href, '/thing/component-1?edit=data');
   assert.ok(!commands({ ...base, ownerId: 'other' }).includes('open-builder'));
   assert.ok(commands({ ...base, ownerId: 'other' }).includes('open-live'));
   assert.ok(!commands({ ...base, actCount: 2 }).includes('open-builder'));

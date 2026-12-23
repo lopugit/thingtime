@@ -2,21 +2,25 @@ import React from 'react';
 
 import { useThingtime } from '~/components/Thingtime/useThingtime';
 import { pushInterfaceStyle } from './InterfaceSyncHost';
+import { INTERFACE_CHOSEN_AT_SETTING_PATH } from './interfaceSync';
 import {
 	INTERFACE_MODE_SETTING_PATH,
 	NAV_VARIANT_SETTING_PATH,
+	PROFILE_LAYOUT_SETTING_PATH,
 	navVariantChoice,
 	normalizeNavVariant,
+	normalizeProfileLayout,
 	readNavVariantCache,
 	resolveNavPreference,
 	writeNavVariantCache,
-	type InterfaceMode
+	type InterfaceMode,
+	type ProfileLayout
 } from './navVariant';
 
 const SAVE = { ignoreUndoRedo: true, namespace: 'nav' } as const;
 
-// Interface mode and navigation style, persisted at thingtime.settings.interface.mode
-// and thingtime.settings.nav.variant the same way as the Lopu position: out of
+// Navigation style (and the interface mode saved with it), persisted at
+// thingtime.settings.nav.variant and thingtime.settings.interface.mode the same way as the Lopu position: out of
 // the undo timeline, broadcast across tabs, and the navbar they resolve to is
 // mirrored into the synchronous cache that paints the first frame.
 export const useNavVariant = () => {
@@ -35,19 +39,33 @@ export const useNavVariant = () => {
 
 	const setVariant = React.useCallback(
 		(value: unknown) => {
+			// Classic is no longer offered: an old saved page asking for it keeps the current style.
+			if (value === 'classic') return;
 			const next = normalizeNavVariant(value);
 			const choice = navVariantChoice(next);
 			writeNavVariantCache(next);
-			if (choice.builderVariant) setThingtime?.(NAV_VARIANT_SETTING_PATH, choice.builderVariant, SAVE);
+			setThingtime?.(NAV_VARIANT_SETTING_PATH, choice.builderVariant, SAVE);
 			setThingtime?.(INTERFACE_MODE_SETTING_PATH, choice.mode, SAVE);
-			pushInterfaceStyle({ mode: choice.mode, builderVariant: choice.builderVariant || builderVariant });
+			// The newest choice wins across devices (interfaceSync.ts), so stamp it.
+			const chosenAt = new Date().toISOString();
+			setThingtime?.(INTERFACE_CHOSEN_AT_SETTING_PATH, chosenAt, SAVE);
+			pushInterfaceStyle({ mode: choice.mode, builderVariant: choice.builderVariant, chosenAt });
 		},
-		[setThingtime, builderVariant]
+		[setThingtime]
 	);
 
-	const setMode = React.useCallback((value: InterfaceMode) => setVariant(value === 'builder' ? builderVariant : 'classic'), [setVariant, builderVariant]);
+	// Native mode is no longer drawn: any mode saves builder with the chosen style.
+	const setMode = React.useCallback((_value: InterfaceMode) => setVariant(builderVariant), [setVariant, builderVariant]);
 
 	return { variant, setVariant, mode, setMode, builderVariant, loading };
+};
+
+/** Whose layout other people's profiles use; `ready` once the saved choice is known. */
+export const useProfileLayout = () => {
+	const { thingtime, setThingtime, loading } = useThingtime();
+	const stored = thingtime?.settings?.interface?.profileLayout;
+	const setLayout = React.useCallback((value: ProfileLayout) => setThingtime?.(PROFILE_LAYOUT_SETTING_PATH, value, SAVE), [setThingtime]);
+	return { layout: normalizeProfileLayout(stored), setLayout, ready: !loading || typeof stored !== 'undefined' };
 };
 
 // Mounted once under ThingtimeProvider so the first-paint cache follows the

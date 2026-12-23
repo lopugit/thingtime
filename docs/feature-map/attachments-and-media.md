@@ -462,6 +462,17 @@ original bytes; portable exports/imports retain the immutable file purpose.
 `test:attachments` covers file lifecycle and access alongside recordings.
 The minimum origin contracts are listed in [remote-files.md](../remote-files.md).
 
+### Upload in the request body or a link (2026-12-22)
+
+`POST /api/v1/files/upload` (`api.files-upload` 1.0.0) and its `-get` twin accept
+text or base64 bytes, whole or as numbered parts, from a session or a PAT with
+`things.create`. `api/utils/files/linkUpload.ts` stages parts as ephemeral
+`file-upload-staging` control Things, PUTs the bytes to storage from the server
+through `fetchStoredObject`, and finishes with `cloudFiles.commit`. File and
+operation ids derive from owner, token and `requestId`, so every retry returns
+the same file. Run `test:agent-requests`. See
+[agent GET requests](../agent-get-requests.md#uploading-a-file-with-links).
+
 ## Account drafts and templates
 
 See [account-drafts-and-templates.md](account-drafts-and-templates.md) for the
@@ -1025,3 +1036,13 @@ No API or capability change. Tests: `encodedFileCore.test.ts` (in
 ### Production PDF worker initialization — 2026-11-14
 
 `pdfRuntime.client.getPdfRuntime()` sets the self-hosted worker on the executed loading path. Keep this inside the called initializer: the app’s `sideEffects: false` package contract allows production bundlers to drop setup beside re-exports. `build:client` verifies emitted worker initialization; `test:file-media:production-build` renders a synthetic PDF from the emitted Vite chunks under production CSP with a real worker. The reusable synthetic bytes live in `scripts/pdf-fixture.mjs`; existing desktop/mobile media fixtures use the same document.
+
+### Maximum local output bytes (2026-10-23)
+
+Optional authored `maxOutputSize` / `maxOutputUnit` normalize to worker
+`maxOutputBytes`. `mediaSizeBudget.ts` reserves audio/overhead and adjusts video
+retries from actual bytes. `imagePipeline.ts` retries whole-frame quality and
+dimensions. `hostMediaPipeline.ts` independently fences oversized completions
+before preview/download. Things 1.80.0, update 1.40.0 and webpage resolve 1.31.0
+cover the saved contract. Run the media/image and size-budget tests through
+`test:web-platform`; see the maximum-size checklist in TESTING.md.

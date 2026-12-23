@@ -10,8 +10,10 @@ const moduleFailure = { target: { tagName: 'SCRIPT', type: 'module', src: 'https
 const createRuntime = ({ stored = new Map(), content = false, denied = false, bodyReady = true } = {}) => {
 	const listeners = new Map();
 	let reloads = 0;
-	const element = () => ({ style: {}, children: [], setAttribute() {}, addEventListener(name, handler) { this[name] = handler; }, append(...children) { this.children.push(...children); } });
-	const root = { ...element(), hasChildNodes() { return content || this.children.length > 0; } };
+	let deadline, mutate;
+	const element = () => ({ style: {}, children: [], setAttribute() {}, addEventListener(name, handler) { this[name] = handler; }, append(...children) { this.children.push(...children); }, remove() { body.children = body.children.filter((child) => child !== this); } });
+	const body = { children: [], append(...children) { this.children.push(...children); } };
+	const root = { ...element(), hasChildNodes: () => content || root.fallback || root.children.length > 0, querySelector: () => root.fallback ? {} : null };
 	const location = { href: 'https://app.test/p/fixture?key=not-logged', origin: 'https://app.test', hostname: 'app.test', reload() { reloads++; } };
 	const window = {
 		location,
@@ -22,10 +24,13 @@ const createRuntime = ({ stored = new Map(), content = false, denied = false, bo
 		},
 		addEventListener: (name, handler) => listeners.set(name, handler)
 	};
-	const document = { createElement: element, getElementById: () => bodyReady ? root : null, addEventListener: (name, handler) => listeners.set(name, handler) };
-	vm.runInNewContext(source, { window, document, URL, Date });
-	return { root, stored, listeners, reloads: () => reloads, fail: (event = moduleFailure) => listeners.get('error')(event), bodyReady: () => { bodyReady = true; listeners.get('DOMContentLoaded')?.(); } };
+	const document = { body, createElement: element, getElementById: () => bodyReady ? root : null, addEventListener: (name, handler) => listeners.set(name, handler) };
+	class MutationObserver { constructor(callback) { mutate = callback; } observe() {} disconnect() {} }
+	vm.runInNewContext(source, { window, document, URL, Date, MutationObserver, setTimeout: (handler, delay) => { assert.equal(delay, 25000); deadline = handler; } });
+	return { root, body, deadline: () => deadline(), mutate: () => mutate(), stored, listeners, reloads: () => reloads, fail: (event = moduleFailure) => listeners.get('error')(event), bodyReady: () => { bodyReady = true; listeners.get('DOMContentLoaded')?.({ type: 'DOMContentLoaded' }); } };
 };
+
+const describe = (surface) => surface.children[0].children[1].textContent;
 
 test('entry and lazy chunk recovery share a durable one-reload guard', () => {
 	const stale = readFileSync(new URL('../app/utils/staleChunkRecovery.ts', import.meta.url), 'utf8');
@@ -75,6 +80,37 @@ test('an early error waits for the root without overwriting rendered content', (
 	assert.equal(runtime.root.children.length, 0);
 	runtime.bodyReady();
 	assert.equal(runtime.root.children[0].id, 'tt-boot-recovery');
+	assert.equal(describe(runtime.root.children[0]), 'A required app file did not load. Try again when your connection is ready.');
+});
+
+test('a start that never finishes is covered without touching the root, and uncovered when it paints', () => {
+	for (const surface of ['empty', 'hydrate']) {
+		const runtime = createRuntime();
+		runtime.root.fallback = surface === 'hydrate';
+		runtime.deadline();
+		assert.equal(runtime.root.children.length, 0, 'React may still own the root');
+		assert.equal(runtime.body.children[0].id, 'tt-boot-recovery');
+		assert.equal(describe(runtime.body.children[0]), 'Thingtime did not finish opening. Try again when your connection is ready.');
+		runtime.mutate();
+		assert.equal(runtime.body.children.length, 1, 'still blank');
+		runtime.root.fallback = false;
+		runtime.root.children.push({ id: 'app' });
+		runtime.mutate();
+		assert.equal(runtime.body.children.length, 0);
+	}
+});
+
+test('a page with no text is left alone after the start deadline', () => {
+	const runtime = createRuntime({ content: true });
+	runtime.deadline();
+	assert.equal(runtime.body.children.length, 0);
+	assert.equal(runtime.root.children.length, 0);
+});
+
+test('the router marks its blank surface for the start deadline', () => {
+	const routes = readFileSync(new URL('../app/routes.tsx', import.meta.url), 'utf8');
+	assert.match(routes, /const HydrateFallback = \(\) => \(\s*<div data-tt-hydrate-fallback=""/);
+	assert.match(source, /\[data-tt-hydrate-fallback\]/);
 });
 
 test('the early recovery script is loaded before the application module', () => {

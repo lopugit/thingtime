@@ -35,6 +35,8 @@ export const ChakraButton = {
     fontWeight: 600,
     _focusVisible: QUIET_FOCUS_SX
   },
+  // One button size: `xs` is the same 32px button as `sm`, so a row never mixes button heights.
+  sizes: { xs: { h: 8, minW: 8, fontSize: 'sm', px: 3 } },
   variants: {
     // Chakra's solid variant hardcodes white text; in dark themes --tt-ink is
     // near-white, so pair the ink background with the card color instead.

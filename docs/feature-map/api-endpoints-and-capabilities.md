@@ -53,7 +53,9 @@ manifests derive registered routes. `api.auth-me` 1.3 adds non-failing provision
 Things 1.68/Things-update 1.30 retain private managed-folder boundaries. See
 [the contract](../private-device-diagnostics.md); run diagnostic, schema, owner
 query, capability suites and the built API diagnostics fixture.
-Relational access uses `api.things-acl` 1.0.0 at
+Run scopes use `api.actions-run-scope` 1.0.0 at `/api/v1/actions/run-scope`
+(owner GET review; POST approve).
+Relational access uses `api.things-acl` 1.1.0 at
 `/api/v1/things/acl` (owner GET pages; POST add/remove). `api.things` 1.65.0
 and `api.things-update` 1.29.0 add ACL revision metadata and optional
 replacement fencing while preserving complete legacy ACL projections.
@@ -974,7 +976,7 @@ installation. No image-byte HTTP endpoint is introduced.
 
 ## Mapbox provider integration
 
-`POST /api/v1/maps` negotiates `api.maps` 1.0.0. `api/utils/maps/route.ts`
+`POST /api/v1/maps` negotiates `api.maps` 1.5.0. `api/utils/maps/route.ts`
 uses full-account authorization, owner-scoped Vault references and operation
 rate limits; `mapbox.ts` fixes provider destinations and redacts responses.
 Register `_maps.tsx` in Nitro and the canonical docs registry. Run `test:maps`
@@ -1143,6 +1145,20 @@ owner/Vault-scoped suggest operation. Batch inputs are validated before key
 access, duplicate addresses share provider calls, processing chunks are not a
 product cap, and failures never return partial results. Permanent results retain
 the exact expected-selection and storage-policy contract. See [Maps](../maps.md).
+
+`api.maps` 1.3.0 lets `optimize` order any number of stops with priorities,
+service and buffer minutes, arrival windows, before/after rules and fixed ends.
+`routeOrder.ts` is the pure solver; `mapbox.ts` builds its travel table (Mapbox
+Matrix, or straight-line estimates) and the Directions line. Up to 12 stops
+without constraints still use Mapbox Optimization v1. Run `test:maps`.
+
+`api.maps` 1.4.0 adds optional `country` (one two-letter code or a list) and
+`proximity` (`{lat,lng}`) to `suggest`, for single, batch and permanent lookups.
+Both absent sends the same provider request as before.
+
+`api.maps` 1.5.0 adds optional `days` to `optimize`: working hours split the
+route into days, and stops that cannot be placed come back in `unassigned`.
+`routeDays.ts` is the pure day solver on top of `routeOrder.ts`.
 
 `api.things` 1.49.0 also adds ordered authenticated `ids` JSON-array exact reads
 on the existing GET endpoint. Missing/denied/protected positions are null;
@@ -1394,7 +1410,7 @@ request carries passwords, secrets or a sign-in ceremony.
 Agents ask a user for a token with the anonymous
 `user-request-token` (`api.user-request-token` 1.1.0: `presets` and `scopes`
 lists), poll `user-request-token-status` (`api.user-request-token-status`
-1.0.0), and the owner decides through `tokens/requests` (`api.tokens-requests`
+1.1.0), and the owner decides through `tokens/requests` (`api.tokens-requests`
 1.1.0: any combination of rules plus explicit scopes, full session only).
 `api.tokens` 1.2.0 adds `sandboxReads` and 1.3.0 the feature capability scopes
 (`actions.run`, `lopu.chat`, `lopu.voice`, `lopu.recordings`); notifications
@@ -1405,6 +1421,10 @@ features and `actions-run` took a minor bump. Logic is in `api/utils/agents/toke
 Status and usage links use `resolvePublicOrigin(request)`, never the internal
 Nitro origin. Run `test:agent-requests` and `test:api-capabilities`. See
 [agent GET requests](../agent-get-requests.md).
+
+`files/upload` (`api.files-upload` 1.0.0) takes file bytes inside the JSON body,
+so its `-get` twin lets a link-only agent upload. It has no `loader` export on
+purpose: the `-get` layer then treats bare arguments as the POST body.
 
 ## Tier feature limits
 

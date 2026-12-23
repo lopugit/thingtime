@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { PERMISSION_ROWS } from './permissions.ts';
+import { AUDIENCE_SHARE_OPTIONS, PERMISSION_ROWS, RUN_SHARE_OPTION } from './permissions.ts';
 import { PAT_SCOPE_CATALOG } from './patScopes.ts';
 import { APP_SCOPE_CATALOG } from '../apps/scopes.ts';
 import { draftScopeRows, initialApprovalDraft } from '../../../components/AgentRequests/agentRequestView.ts';
@@ -13,6 +13,7 @@ import { renderConnectionPage } from '../chatgpt/pluginCore.ts';
 // keeps its own list, when a guard checks a permission nobody can grant, or
 // when a capability row is enforced by nothing.
 
+const appRoot = fileURLToPath(new URL('../../../', import.meta.url));
 const tokenIds = PERMISSION_ROWS.flatMap((row) => (row.token ? [row.token.id] : []));
 const capabilityIds = PERMISSION_ROWS.flatMap((row) => (row.token?.capability ? [row.token.id] : []));
 const appIds = PERMISSION_ROWS.flatMap((row) => (row.app ? [row.app.id] : []));
@@ -48,8 +49,18 @@ test('app consent offers exactly the app column, in table order', () => {
   assert.deepEqual(APP_SCOPE_CATALOG.map((scope) => scope.id), appIds);
 });
 
+test('share screens offer exactly the share column', () => {
+  const shareIds = PERMISSION_ROWS.flatMap((row) => (row.share ? [row.share.id] : []));
+  assert.deepEqual([...AUDIENCE_SHARE_OPTIONS.map((option) => option.id), RUN_SHARE_OPTION.id].sort(), [...shareIds].sort());
+  assert.equal(new Set(shareIds).size, shareIds.length);
+  const audience = readFileSync(join(appRoot, 'components/Feed/CustomAudienceModal.tsx'), 'utf8');
+  assert.match(audience, /CAP_OPTIONS[^=]*= AUDIENCE_SHARE_OPTIONS;/, 'the audience picker derives its list');
+  assert.match(readFileSync(join(appRoot, 'components/Actions/RunAccess.tsx'), 'utf8'), /RUN_SHARE_OPTION/);
+  // Running with someone else's authority is never a token or app grant.
+  assert.equal(tokenIds.includes('run' as never) || appIds.includes('run' as never), false);
+});
+
 // ── Guards ─────────────────────────────────────────────────────────────────
-const appRoot = fileURLToPath(new URL('../../../', import.meta.url));
 const sources = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
   const path = join(dir, name);
   if (statSync(path).isDirectory()) return sources(path);

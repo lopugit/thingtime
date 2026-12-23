@@ -129,8 +129,6 @@ const RULES: Rule[] = [
 	{ selector: '.ttt-data-card', declarations: { padding: '16px' } },
 	{ selector: '.ttt-data-card', minWidth: MD, declarations: { padding: '24px' } },
 	{ selector: '.ttt-data-head', declarations: { display: 'flex', 'align-items': 'center', 'justify-content': 'space-between', gap: '12px', 'margin-bottom': '12px' } },
-	{ selector: '.ttt-data', declarations: { margin: '0', padding: '12px', 'border-radius': 'var(--tt-radius-lg, 14px)', background: WASH, color: INK, 'font-family': MONO, 'font-size': '11px', 'line-height': '1.65', 'overflow-x': 'auto', 'overflow-wrap': 'anywhere', 'white-space': 'pre-wrap' } },
-	{ selector: '.ttt-data', minWidth: MD, declarations: { padding: '16px', 'font-size': '12px' } },
 
 	{ selector: '.ttt-button, .ttt-spinner, .ttt-switch, .ttt-thumb', reducedMotion: true, declarations: { animation: 'none', transition: 'none' } }
 ];
@@ -219,7 +217,7 @@ const data = (): Node =>
 		'shell.thing.has.data',
 		el('div', { className: 'ttt-card ttt-data-card' }, [
 			el('div', { className: 'ttt-data-head' }, [el('h2', { className: 'ttt-h2' }, ['Thing data'])]),
-			el('pre', { className: 'ttt-data', 'data-user-shell-slot': 'thing-data' })
+			el('div', { className: 'ttt-data-slot', 'data-user-shell-slot': 'thing-data' })
 		])
 	);
 

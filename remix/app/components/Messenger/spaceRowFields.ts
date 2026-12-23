@@ -4,8 +4,9 @@
 // so the two show the same values.
 
 import { spaceDirectMessages } from './conversationVisibility';
-import { chatDisplayName, isLopuAiSource, type ChatSummary, type Community } from './messengerTypes';
+import { chatDisplayName, directPersonId, isLopuAiSource, type ChatSummary, type Community } from './messengerTypes';
 import type { ShellSpaceRow, ShellSpacesScope } from '~/components/Shell/shellScope';
+import { blockMenuModel, type BlockMenuSpec } from '~/components/Shell/blockMenuCore';
 
 export type SpaceSection = { id: string | null; name: string; channels: ChatSummary[] };
 
@@ -33,7 +34,14 @@ export const spaceSections = (community: Community | null, chats: ChatSummary[])
 export const sectionKey = (section: { id: string | null }): string => section.id || 'root';
 
 /** A channel's right-click menu; none for an AI app's channel. */
-export const channelMenuItems = (chat: ChatSummary): { id: 'rename'; label: string }[] => (chat.externalSource ? [] : [{ id: 'rename', label: '✏️ Rename channel' }]);
+export const channelMenuItems = (chat: ChatSummary): { id: 'rename'; label: string; icon: string }[] =>
+	chat.externalSource ? [] : [{ id: 'rename', label: 'Rename channel', icon: '✏️' }];
+
+/** A channel row's menu, in the native sidebar and the Builder page alike; none for a channel that can't be renamed. */
+export const channelMenu = (chat: ChatSummary, onRename: (chat: ChatSummary) => void): BlockMenuSpec | null => {
+	const items = channelMenuItems(chat);
+	return items.length ? { title: `#${chat.name}`, model: blockMenuModel(items), onAction: ({ action }) => action.id === 'rename' && onRename(chat) } : null;
+};
 
 /** "3", "99+" or '' for none. */
 export const unreadBadge = (count: number): string => (count > 99 ? '99+' : count > 0 ? String(count) : '');
@@ -42,6 +50,7 @@ export const channelRowFields = (chat: ChatSummary, selectedChatId: string | nul
 	id: chat.id,
 	prefix: '#',
 	name: chat.name || '',
+	personId: '',
 	unread: unreadBadge(chat.unreadCount),
 	active: chat.id === selectedChatId
 });
@@ -50,6 +59,7 @@ export const directRowFields = (chat: ChatSummary, viewerId: string | null, sele
 	id: chat.id,
 	prefix: '',
 	name: `${isLopuAiSource(chat.externalSource) ? '🦄 ' : chat.chatType === 'group' ? '👥 ' : ''}${chatDisplayName(chat, viewerId)}`,
+	personId: directPersonId(chat, viewerId),
 	unread: unreadBadge(chat.unreadCount),
 	active: chat.id === selectedChatId
 });

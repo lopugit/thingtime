@@ -1,17 +1,20 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { partClickControl } from './shellPartClicks';
-import { PointerMenu, type PointerMenuItem, type PointerMenuState } from './PointerMenu';
+import { useBlockMenu } from './BlockMenu';
+import type { BlockMenuSpec } from './blockMenuCore';
 import { Box } from '@chakra-ui/react';
 
 import { PageActionSurface } from '../Builder/PageActionSurface';
 import { WebpageBlocksRenderer } from '../Builder/WebpageBlocksRenderer';
+import { WebpageRuntimeProvider } from '../Builder/webpageRuntime';
 import { useLopu } from '../Lopu/useLopu';
 import { runShellCommand, type ShellCommandHandlers } from './shellCommands';
-import { COMPONENTS_PAGE_SLOT_NAMES, FEED_PAGE_SLOT_NAMES, LEGACY_ROW_SLOT_NAMES, LOPU_PAGE_SLOT_NAMES, MESSAGES_PAGE_SLOT_NAMES, NOTIFICATIONS_PAGE_SLOT_NAMES, PROFILE_PAGE_SLOT_NAMES, SEARCH_PAGE_SLOT_NAMES, ShellCommandContext, ShellPageScopeContext, ShellSlotContext, ShellTrustContext, THING_PAGE_SLOT_NAMES, THINGS_PAGE_SLOT_NAMES, type ShellCommandRunner, type ShellPageScope, type ShellSlots } from './shellContext';
-import { COMPONENTS_PAGE_KEY, componentsPageDocumentCacheKey, defaultComponentsPageDocument, FEED_PAGE_KEY, LOPU_PAGE_KEY, MESSAGES_PAGE_KEY, NOTIFICATIONS_PAGE_KEY, PROFILE_PAGE_KEY, SEARCH_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, defaultFeedPageDocument, defaultLopuPageDocument, defaultMessagesPageDocument, defaultNotificationsPageDocument, defaultProfilePageDocument, defaultSearchPageDocument, defaultSettingsPageDocument, defaultThingPageDocument, defaultThingsPageDocument, feedPageDocumentCacheKey, lopuPageDocumentCacheKey, messagesPageDocumentCacheKey, notificationsPageDocumentCacheKey, searchPageDocumentCacheKey, profilePageDocumentCacheKey, settingsPageDocumentCacheKey, settingsPageKeyFor, thingPageDocumentCacheKey, thingsPageDocumentCacheKey, type ShellNavDocument } from './shellNavDocument';
+import { COMPONENTS_PAGE_SLOT_NAMES, FEED_PAGE_SLOT_NAMES, LEGACY_ROW_SLOT_NAMES, LOPU_PAGE_SLOT_NAMES, MESSAGES_PAGE_SLOT_NAMES, NOTIFICATIONS_PAGE_SLOT_NAMES, PROFILE_PAGE_SLOT_NAMES, SCHEMAS_PAGE_SLOT_NAMES, SEARCH_PAGE_SLOT_NAMES, ShellCommandContext, ShellPageScopeContext, ShellSlotContext, ShellTrustContext, THING_PAGE_SLOT_NAMES, THINGS_PAGE_SLOT_NAMES, type ShellCommandRunner, type ShellPageScope, type ShellSlots } from './shellContext';
+import { COMPONENTS_PAGE_KEY, componentsPageDocumentCacheKey, defaultComponentsPageDocument, FEED_PAGE_KEY, LOPU_PAGE_KEY, MESSAGES_PAGE_KEY, NOTIFICATIONS_PAGE_KEY, PROFILE_PAGE_KEY, SCHEMAS_PAGE_KEY, SEARCH_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, defaultFeedPageDocument, defaultLopuPageDocument, defaultMessagesPageDocument, defaultNotificationsPageDocument, defaultProfilePageDocument, defaultSchemasPageDocument, defaultSearchPageDocument, defaultSettingsPageDocument, defaultThingPageDocument, defaultThingsPageDocument, feedPageDocumentCacheKey, lopuPageDocumentCacheKey, messagesPageDocumentCacheKey, notificationsPageDocumentCacheKey, schemasPageDocumentCacheKey, searchPageDocumentCacheKey, profilePageDocumentCacheKey, settingsPageDocumentCacheKey, settingsPageKeyFor, thingPageDocumentCacheKey, thingsPageDocumentCacheKey, type ShellNavDocument } from './shellNavDocument';
 import { rememberShellPage } from './shellPageMemory';
 import { useShellDocument } from './useShellDocument';
+import type { FeatureLimits } from '~/api/utils/subscriptions/featureLimits';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { SETTINGS_PAGE_SLOT_NAMES } from '../Settings/settingsPageItems';
 import { SETTINGS_TABS, type SettingsTab } from '../Settings/settingsTabs';
@@ -19,7 +22,9 @@ import { SETTINGS_TABS, type SettingsTab } from '../Settings/settingsTabs';
 // A Builder page drawn in place of a native page's layout (the Thing page in
 // routes/thing.tsx, the profile in Profile/ProfilePage.tsx, the Things library
 // in Things/ThingsPage.tsx, the feed in Feed/Feed.tsx, Messages in
-// Messenger/MessengerPage.tsx, the Components library in
+// Messenger/MessengerPage.tsx, the schemas browse page in
+// Schemas/SchemasBrowsePage.tsx, the Lopu page's chat mode in Lopu/LopuPage.tsx,
+// Schemas/SchemasBrowsePage.tsx, the Components library in
 // ComponentsLibrary/ComponentsBrowsePage.tsx, the Lopu page's chat mode in Lopu/LopuPage.tsx,
 // each settings category in
 // Settings/SettingsContent.tsx): the code-defined
@@ -33,8 +38,10 @@ import { SETTINGS_TABS, type SettingsTab } from '../Settings/settingsTabs';
 // page's context, so a previewed Component's controls never run with this
 // page's trust, and their clicks never reach its command handler.
 //
-// A block marked `data-user-shell-menu="<name>"` opens that page's native menu
-// on right-click, for the block's `data-user-shell-key` (a channel's Rename).
+// A block marked `data-user-shell-menu="<name>"` opens that page's menu of that
+// name for the block's `data-user-shell-key` (a channel's Rename): on
+// right-click, a touch long-press, the context-menu key or Shift+F10
+// (`BlockMenu.tsx`).
 
 type PageRow = {
 	className: string;
@@ -53,7 +60,7 @@ const SETTINGS_PAGES = Object.fromEntries(
 ) as Record<`settings-${SettingsTab}`, PageRow>;
 
 // Each page: its host class, saved page key, cache key, built-in page and slots.
-const PAGES: Record<'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'notifications' | 'search' | 'components' | 'lopu' | `settings-${SettingsTab}`, PageRow> = {
+const PAGES: Record<'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'notifications' | 'search' | 'schemas' | 'components' | 'lopu' | `settings-${SettingsTab}`, PageRow> = {
 	thing: { className: 'ttShellThingPage', pageKey: THING_PAGE_KEY, cacheKeyFor: thingPageDocumentCacheKey, fallback: defaultThingPageDocument, slotNames: THING_PAGE_SLOT_NAMES },
 	profile: { className: 'ttShellProfilePage', pageKey: PROFILE_PAGE_KEY, cacheKeyFor: profilePageDocumentCacheKey, fallback: defaultProfilePageDocument, slotNames: PROFILE_PAGE_SLOT_NAMES },
 	things: { className: 'ttShellThingsPage', pageKey: THINGS_PAGE_KEY, cacheKeyFor: thingsPageDocumentCacheKey, fallback: defaultThingsPageDocument, slotNames: THINGS_PAGE_SLOT_NAMES },
@@ -61,7 +68,8 @@ const PAGES: Record<'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'noti
 	messages: { className: 'ttShellMessagesPage', pageKey: MESSAGES_PAGE_KEY, cacheKeyFor: messagesPageDocumentCacheKey, fallback: defaultMessagesPageDocument, slotNames: [...MESSAGES_PAGE_SLOT_NAMES, ...LEGACY_ROW_SLOT_NAMES] },
 	notifications: { className: 'ttShellNotificationsPage', pageKey: NOTIFICATIONS_PAGE_KEY, cacheKeyFor: notificationsPageDocumentCacheKey, fallback: defaultNotificationsPageDocument, slotNames: [...NOTIFICATIONS_PAGE_SLOT_NAMES, ...LEGACY_ROW_SLOT_NAMES] },
 	search: { className: 'ttShellSearchPage', pageKey: SEARCH_PAGE_KEY, cacheKeyFor: searchPageDocumentCacheKey, fallback: defaultSearchPageDocument, slotNames: SEARCH_PAGE_SLOT_NAMES },
-	components: { className: 'ttShellComponentsPage', pageKey: COMPONENTS_PAGE_KEY, cacheKeyFor: componentsPageDocumentCacheKey, fallback: defaultComponentsPageDocument, slotNames: COMPONENTS_PAGE_SLOT_NAMES },
+	schemas: { className: 'ttShellSchemasPage', pageKey: SCHEMAS_PAGE_KEY, cacheKeyFor: schemasPageDocumentCacheKey, fallback: defaultSchemasPageDocument, slotNames: [...SCHEMAS_PAGE_SLOT_NAMES, ...LEGACY_ROW_SLOT_NAMES] },
+	components: { className: 'ttShellComponentsPage', pageKey: COMPONENTS_PAGE_KEY, cacheKeyFor: componentsPageDocumentCacheKey, fallback: defaultComponentsPageDocument, slotNames: [...COMPONENTS_PAGE_SLOT_NAMES, ...LEGACY_ROW_SLOT_NAMES] },
 	lopu: { className: 'ttShellLopuPage', pageKey: LOPU_PAGE_KEY, cacheKeyFor: lopuPageDocumentCacheKey, fallback: defaultLopuPageDocument, slotNames: LOPU_PAGE_SLOT_NAMES },
 	...SETTINGS_PAGES
 };
@@ -77,14 +85,18 @@ export type ShellPageHostProps = {
 	keyedParts?: Partial<Record<string, (key: string) => React.ReactNode>>;
 	// Each handler validates its own input; unknown commands go to the app shell.
 	handlers: ShellCommandHandlers;
-	// Right-click menus by name: the items for a key, or none for the browser's own menu.
-	menus?: Partial<Record<string, (key: string) => ShellPageMenu | null>>;
+	// Block menus by name: the menu for a key, or none for the browser's own menu.
+	menus?: Partial<Record<string, (key: string) => BlockMenuSpec | null>>;
+	// Another person's shared page, drawn in place of the viewer's own and never trusted.
+	foreign?: { document: ShellNavDocument; limits?: FeatureLimits };
 };
 
-export type ShellPageMenu = { items: PointerMenuItem[]; onSelect: (id: string) => void };
-
 // The execution fieldset sizes to its content by default; let long content wrap.
-const HOST_SX = { '& fieldset[data-tt-execution-held]': { minWidth: 0, margin: 0, padding: 0, border: 0 } };
+// A long-press on a block with a menu opens the menu, not the phone's callout.
+const HOST_SX = {
+	'& fieldset[data-tt-execution-held]': { minWidth: 0, margin: 0, padding: 0, border: 0 },
+	'& [data-user-shell-menu]': { WebkitTouchCallout: 'none' }
+};
 
 // A keyed slot's anchor id: its name and key.
 const KEY_SEPARATOR = '\u0000';
@@ -98,10 +110,11 @@ const forwardPartClick = (event: React.MouseEvent) => {
 	if (control instanceof HTMLElement) control.click();
 };
 
-export default function ShellPageHost({ page, scope, parts, keyedParts, handlers, menus }: ShellPageHostProps) {
+export default function ShellPageHost({ page, scope, parts, keyedParts, handlers, menus, foreign }: ShellPageHostProps) {
 	const { className, pageKey, cacheKeyFor, fallback, slotNames } = PAGES[page];
 	const fallbackDocument = React.useMemo(() => fallback(), [fallback]);
-	const pageDocument = useShellDocument(pageKey, cacheKeyFor, fallbackDocument);
+	const ownDocument = useShellDocument(pageKey, cacheKeyFor, fallbackDocument, !foreign);
+	const pageDocument = foreign?.document || ownDocument;
 	const lopu = useLopu();
 	const outerRun = React.useContext(ShellCommandContext);
 	const outerSlots = React.useContext(ShellSlotContext);
@@ -151,20 +164,28 @@ export default function ShellPageHost({ page, scope, parts, keyedParts, handlers
 	const latestRef = React.useRef({ handlers, outerRun, lopu, menus });
 	latestRef.current = { handlers, outerRun, lopu, menus };
 
-	const [menu, setMenu] = React.useState<PointerMenuState | null>(null);
-	const openMenu = React.useCallback((event: React.MouseEvent) => {
-		const block = event.target instanceof Element ? event.target.closest(`[${SHELL_MENU_ATTRIBUTE}]`) : null;
-		const found = block ? latestRef.current.menus?.[block.getAttribute(SHELL_MENU_ATTRIBUTE) || '']?.(block.getAttribute(SHELL_KEY_ATTRIBUTE) || '') : null;
-		if (!found?.items.length) return;
-		event.preventDefault();
-		setMenu({ x: event.clientX, y: event.clientY, ...found });
-	}, []);
+	const blockMenu = useBlockMenu((target) => {
+		const block = target.closest(`[${SHELL_MENU_ATTRIBUTE}]`);
+		return block ? latestRef.current.menus?.[block.getAttribute(SHELL_MENU_ATTRIBUTE) || '']?.(block.getAttribute(SHELL_KEY_ATTRIBUTE) || '') ?? null : null;
+	});
 
 	// The Builder canvas can show this page's data in place of its example.
 	const viewerId = useCurrentUser()?.id;
 	React.useEffect(() => {
-		if (viewerId) rememberShellPage(viewerId, scope);
-	});
+		if (viewerId && !foreign) rememberShellPage(viewerId, scope);
+	}, [viewerId, scope, foreign]);
+
+	// Kept between renders: a long list adds slots a step at a time, and each step
+	// renders this host again. Its data reaches the page through the contexts below.
+	const { blocks, componentsByRef } = pageDocument;
+	const pageBlocks = React.useMemo(
+		() => (
+			<PageActionSurface actionEnabled>
+				<WebpageBlocksRenderer blocks={blocks} componentsByRef={componentsByRef} interactive chrome={null} bare />
+			</PageActionSurface>
+		),
+		[blocks, componentsByRef]
+	);
 
 	const run = React.useCallback<ShellCommandRunner>((input, origin, trusted) => {
 		const current = latestRef.current;
@@ -178,15 +199,21 @@ export default function ShellPageHost({ page, scope, parts, keyedParts, handlers
 
 	return (
 		<>
-			<Box className={className} data-shell-page={pageDocument.pageId || undefined} width="100%" minW={0} sx={HOST_SX} onContextMenu={openMenu}>
-				{/* The code-defined page and the viewer's own saved page are trusted like the navbar. */}
-				<ShellTrustContext.Provider value={true}>
+			<Box className={className} data-shell-page={pageDocument.pageId || undefined} width="100%" minW={0} sx={HOST_SX} {...blockMenu.triggerProps}>
+				{/* The code-defined page and the viewer's own saved page are trusted like the navbar; another person's page is not. */}
+				<ShellTrustContext.Provider value={!foreign}>
 					<ShellCommandContext.Provider value={run}>
 						<ShellSlotContext.Provider value={slots}>
 							<ShellPageScopeContext.Provider value={scope}>
-								<PageActionSurface actionEnabled>
-									<WebpageBlocksRenderer blocks={pageDocument.blocks} componentsByRef={pageDocument.componentsByRef} interactive chrome={null} bare />
-								</PageActionSurface>
+								{foreign ? (
+									// The shared runtime of /p/<id>: its sources, Actions and media are authorised through this page and read only.
+									// No suite key, so a page cannot read or change filters saved for the viewer's own Thingtime pages.
+									<WebpageRuntimeProvider key={`${pageDocument.pageId}:${viewerId || ''}`} pageId={pageDocument.pageId} pageKey={pageKey} suiteKey={null} source="system" shared limits={foreign.limits}>
+										{pageBlocks}
+									</WebpageRuntimeProvider>
+								) : (
+									pageBlocks
+								)}
 							</ShellPageScopeContext.Provider>
 						</ShellSlotContext.Provider>
 					</ShellCommandContext.Provider>
@@ -200,7 +227,7 @@ export default function ShellPageHost({ page, scope, parts, keyedParts, handlers
 					return anchor && part !== null && part !== undefined && part !== false ? <React.Fragment key={id}>{createPortal(part, anchor)}</React.Fragment> : null;
 				})}
 			</span>
-			<PointerMenu menu={menu} onClose={() => setMenu(null)} />
+			{blockMenu.menu}
 		</>
 	);
 }

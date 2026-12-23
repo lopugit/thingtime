@@ -16,7 +16,7 @@ try {
   const mock=(filter,contents)=>build.onLoad({filter},()=>({contents,loader:'tsx',resolveDir:root}));
   mock(/Attachments\/AttachmentComposer\.tsx$/,`import React from 'react'; export const AttachmentComposer=React.forwardRef((props,ref)=>{React.useImperativeHandle(ref,()=>({markCommitted:()=>{}})); return <input type="file" aria-label="Synthetic upload picker" disabled={props.disabled} onChange={()=>window.restoreFixture.calls.push('upload-select')} />;});`);
   mock(/ContextMenu\/ThingActionMenuButton\.tsx$/,`export const ThingActionMenuButton=()=>null;`);
-  mock(/hooks\/useApi\.tsx?$/,`export const useApi=()=>window.restoreFixture.api;`);
+  mock(/hooks\/useApi\.tsx?$/,`export const useApi=()=>window.restoreFixture.api; export const listUserBadges=async()=>({});`);
   mock(/hooks\/useCurrentUser\.tsx?$/,`export const useCurrentUser=()=>({id:'isolated-viewer'});`);
   mock(/hooks\/useDataPlane\.tsx?$/,`export const useDataPlane=()=> 'isolated-test';`);
   mock(/Characters\/CharacterScope\.tsx?$/,`export const useCharacterScope=()=>null; export const CHARACTER_HEADER='X-Thingtime-Character'; export const CharacterScope=({children})=>children;`);

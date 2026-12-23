@@ -4,7 +4,8 @@ import { thingtimeFeedPageComponent } from '~/schemas/thingtimeApp/feedPageCompo
 import { thingtimeLopuPageComponent } from '~/schemas/thingtimeApp/lopuPageComponent';
 import { thingtimeMessagesPageComponent } from '~/schemas/thingtimeApp/messagesPageComponent';
 import { thingtimeNotificationsPageComponent } from '~/schemas/thingtimeApp/notificationsPageComponent';
-import { thingtimeProfilePageComponent } from '~/schemas/thingtimeApp/profilePageComponent';
+import { THINGTIME_PROFILE_SECTIONS, profilePageBlocks } from '~/schemas/thingtimeApp/profilePageComponent';
+import { thingtimeSchemasPageComponent } from '~/schemas/thingtimeApp/schemasPageComponent';
 import { thingtimeSearchPageComponent } from '~/schemas/thingtimeApp/searchPageComponent';
 import { thingtimeComponentsPageComponent } from '~/schemas/thingtimeApp/componentsPageComponent';
 import { thingtimeSettingsPageComponents } from '~/schemas/thingtimeApp/settingsPageComponents';
@@ -15,6 +16,7 @@ import type { BuilderNavVariant } from '../Nav/navVariant';
 import type { SettingsTab } from '../Settings/settingsTabs';
 import type { ComponentThingLike, ComponentsByRef } from '../Builder/WebpageBlocksRenderer';
 import type { WebpageBlock } from '../Builder/webpageBlocks';
+import { audienceOfAcl } from '../Sharing/audienceCore';
 
 // What an app-shell surface (the navbar, the drawer body) draws: a Builder
 // page document (blocks plus the Components they reference). With no saved
@@ -58,7 +60,12 @@ export const defaultThingPageDocument = (): ShellNavDocument => shellComponentDo
 // The profile page's: suiteAppPageKey('thingtime', 'profile').
 export const PROFILE_PAGE_KEY = 'thingtime-profile';
 
-export const defaultProfilePageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeProfilePageComponent, 'shell-profile');
+// One Component block per section, so a block can sit between any two.
+export const defaultProfilePageDocument = (): ShellNavDocument => ({
+	pageId: null,
+	blocks: profilePageBlocks((name) => `shell-profile-${name}`, thingtimeComponentKey) as WebpageBlock[],
+	componentsByRef: Object.assign({}, ...THINGTIME_PROFILE_SECTIONS.map((definition) => shellComponentDocument(definition, '').componentsByRef))
+});
 
 // The Things library's: suiteAppPageKey('thingtime', 'things').
 export const THINGS_PAGE_KEY = 'thingtime-things';
@@ -85,6 +92,11 @@ export const SEARCH_PAGE_KEY = 'thingtime-search';
 
 export const defaultSearchPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeSearchPageComponent, 'shell-search');
 
+// The schemas browse page's: suiteAppPageKey('thingtime', 'schemas').
+export const SCHEMAS_PAGE_KEY = 'thingtime-schemas';
+
+export const defaultSchemasPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeSchemasPageComponent, 'shell-schemas');
+
 // The Components library's: suiteAppPageKey('thingtime', 'components').
 export const COMPONENTS_PAGE_KEY = 'thingtime-components';
 
@@ -106,16 +118,32 @@ type ResolvedNavPage = {
 	componentsByRef: ComponentsByRef;
 };
 
-/** The resolved page, only when it is the viewer's own copy of this surface.
- * A system-seeded copy, someone else's page or a held page returns null and
- * the code-defined Component stays. */
-export const acceptResolvedNav = (resolved: ResolvedNavPage | null, viewerId: string, pageKey: string): ShellNavDocument | null => {
+const acceptPageBy = (resolved: ResolvedNavPage | null, authorId: string, pageKey: string): ShellNavDocument | null => {
 	const page = resolved?.page;
-	if (!page || resolved.source !== 'user' || page.executionHeld) return null;
-	if (page.author?.id !== viewerId || typeof page.id !== 'string' || page.crystal?.pageKey !== pageKey) return null;
+	if (!page || page.executionHeld) return null;
+	if (!authorId || page.author?.id !== authorId || typeof page.id !== 'string' || page.crystal?.pageKey !== pageKey) return null;
 	const blocks = page.crystal.blocks;
 	if (!Array.isArray(blocks)) return null;
 	return { pageId: page.id, blocks: blocks as WebpageBlock[], componentsByRef: resolved.componentsByRef || {} };
+};
+
+/** The resolved page, only when it is the viewer's own copy of this surface.
+ * A system-seeded copy, someone else's page or a held page returns null and
+ * the code-defined Component stays. */
+export const acceptResolvedNav = (resolved: ResolvedNavPage | null, viewerId: string, pageKey: string): ShellNavDocument | null =>
+	resolved?.source === 'user' ? acceptPageBy(resolved, viewerId, pageKey) : null;
+
+/** Another person's profile page, only when that person wrote it. The resolver
+ * answers source 'system' for any page the viewer does not own, so the author
+ * decides: a system-seeded page has none. */
+export const acceptOwnerProfile = (resolved: ResolvedNavPage | null, ownerId: string): ShellNavDocument | null => acceptPageBy(resolved, ownerId, PROFILE_PAGE_KEY);
+
+/** Who the viewer's own profile page is shared with, as its settings switch
+ * shows it. An inherited audience is not known here, so it counts as custom. */
+export const profilePageSharing = (acl: readonly string[] | undefined): 'public' | 'private' | 'custom' => {
+	if (acl?.includes('tt:inherit')) return 'custom';
+	const audience = audienceOfAcl(acl);
+	return audience === 'public' || audience === 'private' ? audience : 'custom';
 };
 
 export const navDocumentCacheKey = (viewerId: string, dataPlane: string, variant: BuilderNavVariant): string => `tt-shell-nav:${dataPlane}:${viewerId}:${variant}`;
@@ -124,11 +152,15 @@ export const drawerDocumentCacheKey = (viewerId: string, dataPlane: string): str
 
 export const thingPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-thing:${dataPlane}:${viewerId}`;
 export const profilePageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-profile:${dataPlane}:${viewerId}`;
+// Another person's profile page, as this viewer may read it.
+export const OWNER_PROFILE_CACHE_PREFIX = 'tt-shell-profile-of:';
+export const ownerProfileDocumentCacheKey = (viewerId: string | null, ownerId: string, dataPlane: string): string => `${OWNER_PROFILE_CACHE_PREFIX}${dataPlane}:${viewerId || 'anon'}:${ownerId}`;
 export const thingsPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-things:${dataPlane}:${viewerId}`;
 export const feedPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-feed:${dataPlane}:${viewerId}`;
 export const messagesPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-messages:${dataPlane}:${viewerId}`;
 export const notificationsPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-notifications:${dataPlane}:${viewerId}`;
 export const searchPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-search:${dataPlane}:${viewerId}`;
+export const schemasPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-schemas:${dataPlane}:${viewerId}`;
 export const componentsPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-components:${dataPlane}:${viewerId}`;
 export const lopuPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-lopu:${dataPlane}:${viewerId}`;
 export const settingsPageDocumentCacheKey =

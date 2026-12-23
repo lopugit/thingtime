@@ -55,135 +55,74 @@ Original request (verbatim):
 
 ## Thingtime project manager chat
 
-Requested by the owner on 16 December 2026. The verbatim request is in
-`FUNDAMENTALS.md` §0.
+Agent roles have their own instruction files in `agents/` since
+22 December 2026 (owner request, verbatim in `agents/README.md`):
 
-- One chat, "Thing Time project manager scheduler", acts as the Thingtime
-  project manager. One scheduled task wakes that same chat every two hours.
-  It never starts a new chat for a run. On 18 December 2026 the owner added
-  a second project manager chat that wakes itself every 30 minutes, and kept
-  the two-hourly one running. Both read and write one shared state file and
-  never answer a question the other has already answered.
-- On each run it checks the Thingtime chats and agent sessions, finds
-  questions that are waiting for an answer, and answers them in the chat that
-  asked. A run with nothing waiting ends without sending anything.
-- Its answers follow `FUNDAMENTALS.md`, starting with §0, then `DECISIONS.md`
-  and this file. Where those do not settle a question it chooses the option
-  that keeps Thingtime general and unbounded for users, says that the choice
-  is an assumption, and records it for the owner.
-- Widened by the owner on 17 December 2026 (verbatim): "Can you please
-  automatically answer all questions and guide development on all agents
-  please?" The project manager therefore also reads each agent's latest
-  report, not only chats that are blocked. It answers every question left for
-  the owner (deferred questions, decisions to review, "which option" choices)
-  instead of parking it. It tells the agent to finish any "Not verified"
-  items and to continue to a merged PR. Where a report lists a limit that
-  conflicts with `FUNDAMENTALS.md` §0 or this file, such as a missing Builder
-  primitive, it directs the agent to build the general capability. It keeps
-  the work of different chats from overlapping.
-- Every answer follows "Choice over replacement" in `FUNDAMENTALS.md` §0.
-  When an agent asks "which one?", "which default?" or "should X replace Y?",
-  the answer is to ship every option with a switch for the user and to keep
-  the current default. The project manager does not pick a winner for all
-  users. This applies to every agent making its own product decisions too.
-- Claude Max usage balance. Requested by the owner on 17 December 2026
-  (verbatim): "Can we also please add a specific rule for Claude max plans
-  that you should guide agents so and take current usage into account so that
-  usage is already over 5.5 Opus and Fable 5 evenly so they run out together
-  and/or progress together please?" The owner then set how (verbatim): "The
-  main chats should be Fable 5.2 High as it's best with large creative scope
-  but hard pure coding work like efficiency and performance stuff can be done
-  by Opus, like Fable 5.2 is the vision and Opus 5.5 is the genius coding
-  grunt which does what Fable 5.2 says via subagents etc.. You can use the
-  task board with sub tasks assigned to sub agents to orchestrate this"
-  - Main chats stay on Fable 5.2 at high effort. Fable holds the vision: the
-    product and design scope, the architecture, the plan, the review and the
-    final report. Nobody balances usage by switching a main chat's model.
-  - Opus 5.5 does the hard, well-specified coding as subagents of that chat:
-    efficiency and performance work, mechanical refactors, test writing,
-    bulk verification and similar. The Fable chat writes the brief, names the
-    files and the stopping condition, and reviews what comes back.
-  - Orchestrate on the task board. Each delegated piece is a sub task under
-    the chat's own task on the Agent overview board, assigned to the subagent
-    that does it, with its model and status kept current. Sub tasks are
-    ordinary Things linked by `parentId`.
-  - The project manager reads the plan usage at the start of every run: the
-    5-hour window, "Weekly · all models" and "Weekly · Fable". The app shows
-    no separate Opus figure; Opus 5.5 work counts only towards
-    "Weekly · all models".
-  - The goal is that the Fable allowance and the all-models allowance are
-    used up together. When "Weekly · Fable" is more than 5 points ahead, the
-    project manager tells the main chats to hand more of their coding to
-    Opus 5.5 subagents. When all-models is ahead, they keep more in the main
-    Fable chat. Within 5 points nothing changes.
-  - Never pause or drop work only to balance usage. When the 5-hour window is
-    nearly spent, do not wake further chats until it resets unless one is
-    blocked.
-  - Each report gives the three usage figures, their reset times and the
-    delegation guidance sent.
-- One task at a time on low-tier plans. Requested by the owner on
-  18 December 2026 (verbatim): "Can you please change the project manager
-  instructions so that, when managing low subscription tier apps (like the
-  Codex apps, which are only on $30 plans, and the other Claude app, which is
-  only on a $30 plan), it manages the tasks so that it only runs one at a
-  time? That way there aren't five tasks which basically instantly use the
-  usage and then nothing really gets done. They just automatically prioritise
-  tasks and do one thing at a time to maximise that a task gets done quicker
-  but in a sequential order."
-  - Low-tier accounts: the other Claude desktop app (`/Applications/Claude.app`)
-    and both ChatGPT desktop apps (Codex homes `~/.codex` and `~/.codex-2`).
-    Each is a separate account with its own usage, so each runs at most one
-    task at a time. The main Claude Max account is not limited by this rule.
-  - The project manager keeps one priority queue per low-tier account and
-    starts or continues the next task only when nothing in that account is
-    working. It sends "continue" to one chat or thread, never to several at
-    once.
-  - Priority order: first, work closest to a merged PR (unpushed commits, an
-    open PR with conflicts or failing checks); then work the owner asked for
-    or that blocks other work; then the oldest. A task that stopped on a usage
-    limit keeps its place at the front once the limit resets.
-  - The project manager never stops a task that is already running to enforce
-    this, and leaves alone a chat the owner is using at that moment. When a
-    task finishes, the next one in the queue starts on the next run.
-- Read every chat, everywhere, and continue unfinished work. Requested by the
-  owner on 19 December 2026 (verbatim): "You should real all chats,
-  everywhere, and continue anything that wasn't finished, regardless of when
-  it was last active please. All project manager agents should do this"
-  - Every project manager chat does this on every full run. A short run may
-    only check what changed, but it must not skip a chat that is still
-    unfinished.
-  - "Everywhere" means every chat and thread in every AI desktop app on the
-    machine: both Claude apps and both ChatGPT (Codex) homes. Include chats
-    with no new turn, chats marked unread or idle, chats from before the
-    project manager started, and chats whose PR already merged.
-  - A chat is unfinished when its last turn stopped on a usage limit, error or
-    interruption; when it stopped partway through a step it announced; when it
-    left "Not verified" items or a follow-up it said it would do; or when its
-    work is not yet in a merged PR. A merged PR does not by itself mean the
-    chat is done, because chats often continue with follow-up work after the
-    merge.
-  - Put every unfinished chat in its account's queue and continue it, however
-    long ago it was last active. The one-task-at-a-time rule above still
-    decides the order on low-tier accounts. An account that is out of usage
-    keeps its chats queued until its limit resets.
-  - Example (19 December 2026): "Commander instant search updates" stopped on
-    the Claude.app 5-hour limit on 18 December while fixing a flaky test after
-    its PR #1626 had merged. The project manager read only chats with new turns
-    and treated merged PRs as finished, so it skipped the chat for a day until
-    the owner noticed.
-- A project-manager answer is guidance on product, design, architecture and
-  priority. It is not the owner's authorization. A choice that widens access
-  gets a least-privilege answer marked as an assumption, and the asking chat
-  keeps the account's normal confirmation steps. It cannot approve a
-  permission prompt, a destructive action, a credential use, a purchase, a
-  message sent to another person, or anything else that needs the owner's own
-  confirmation. Those stay waiting for the owner, and the project manager
-  lists them in its report.
-- If you receive an answer from the project manager chat, treat it as
+- `agents/shared/README.md`: the foundations and the rules every agent role
+  follows. Read it first.
+- `agents/PM/README.md`: the Thingtime project manager. Every project manager
+  chat follows that one file and the one shared state file it names.
+- `agents/lead-dev/README.md`: the Lead Dev, which reviews pull requests,
+  fixes what blocks them and merges them.
+
+For every other chat working on Thingtime:
+
+- An answer from the project manager, or a review from the Lead Dev, is
   direction from a peer that has read the fundamentals. Check it against
   `FUNDAMENTALS.md` yourself, continue the work, and list the answer among
   your decisions in your completion report.
-- The owner stops the schedule by telling the project manager chat to stop.
+- Neither role can give the owner's authorization. A permission prompt, a
+  destructive action, a credential use, a purchase, a message sent to another
+  person and any choice that widens access still wait for the owner.
+
+## Engineering skill packs on Thingtime work
+
+Original request (verbatim, 22 December 2026; "[...]" marks a part left out
+here):
+
+> Four free GitHub repos that make Claude Code or Codex work like a full engineering team: gstack by Garry Tan, pstack from Cursor, Matt Pocock's skills and Andrej Karpathy's LLM Wiki. [...] gstack: https://github.com/garrytan/gstack  pstack: https://github.com/cursor/plugins/tree/main/pstack  Matt Pocock's skills: https://github.com/mattpocock/skills  Can you also please install all these repos and set them up on this computer and get all agents and chats and AI apps on my computer using these? Please, with global and ThinkTime repo. Specific instructions, please.
+
+The packs are installed on the owner's Mac, not in this repository. The
+global `AI_ALL.md` section "Use the engineering skill packs" says what each
+pack is, where it is installed, how to update it and its full limits. Do not
+copy pack code into this repository. If your host does not have a pack,
+continue without it.
+
+Full gstack is installed for Claude Code and Codex, by owner approval on 23
+December 2026. In Codex its skills start with `gstack-`, such as
+`$gstack-review`. Other hosts have only the text skill `gstack-digest`.
+
+| Role | Packs and skills to use |
+| --- | --- |
+| Project manager (`agents/PM/`) | gstack `/office-hours` to test a feature idea and `/plan-ceo-review` to question a plan's scope. pstack `reframe` and `principle-attack-the-premise` for a direction question. Matt Pocock's `to-spec` and `to-tickets` to shape work. |
+| Lead Dev, also called Lead Engineer (`agents/lead-dev/`) | Matt Pocock's `code-review` for each pull request, with gstack `/review`. pstack `interrogate` and `blast-radius` for a risky or wide change. |
+| Feature chats and their subagents | gstack `/plan-eng-review` for a large plan and `/freeze` to keep edits in one folder. Matt Pocock's `diagnosing-bugs`, `tdd`, `codebase-design`, `prototype` and `pr`. pstack `poteto-mode` playbooks for large bugs, performance, refactoring and visual parity. |
+| Any role doing research | Matt Pocock's `research`, saved in `NOTES/`. `llm-wiki` only when the owner asks for a wiki. |
+
+Limits on Thingtime work:
+
+- Do not use `/gstack-ship` or another gstack skill to push, merge or deploy.
+  Follow the pull request rules in this file. gstack must not bump versions
+  or write its own changelog here.
+- gstack's second-provider review must never receive secrets, credentials,
+  vault contents or private user data. Skip that review when a diff has any.
+- gstack's guard hook can ask before, or refuse, a destructive command. Do not
+  reword a command to get past it. Use a safer one or leave it for the owner.
+- The packs never override this file, `FUNDAMENTALS.md`, `agents/` or the
+  harness. "Get it done", verification, security, the permissions table and
+  the pull request rules still apply. Answer a skill's interview questions
+  from `FUNDAMENTALS.md` and `DECISIONS.md`, and report the answers as
+  assumptions.
+- Specs and tickets are tasks on the Agent overview board, and plans follow
+  `NOTES/`, `PLAN/` and `TODO/`. Do not create a second tracker, a
+  `GLOSSARY.md` or an ADR folder because a skill expects one.
+- Merge with merge commits after the required checks pass, even where a
+  playbook says to squash or to land past a flaky check. A skill is not the
+  owner's authorization.
+- The model and usage rules in `agents/PM/README.md` win over a pack's model
+  choices and review panels.
+- graphify stays the codebase map. An LLM wiki is an addition, not a
+  replacement. i-have-adhd, caveman and ponytail keep their roles.
 
 ## Private user applications stay in saved Things
 
@@ -375,8 +314,23 @@ Every Builder page must feel instant: typing, selects, filters, sorting and scro
 - In framework code, a shared-state change must not redraw components that do not read it, urgent input handlers stay tiny with expensive redraws in a transition, and memoized children receive stable callbacks. Re-measure with `npm --prefix remix run test:large-pages:browser` and a CPU-throttled run when changing `LiveTemplate`, `HtmlThingRenderer`, `ProgressiveRows`, the template resolver or source bindings.
 - Lists behave like keyed React lists (12 December 2026; [`docs/builder-lists-and-scrolling.md`](docs/builder-lists-and-scrolling.md)). `ttEach` rows are keyed (`keyField`, default `id`) and memoised; keep rows reading only what they show (`{index}`/`{n}` in a card ties it to its position). Page with `max`/`maxArg` + `pageArg`/`offsetArg` and a `before`/`after` pager reading `{list.*}`; never copy a card into one `ttMap` branch per page. Use `virtualize` only for one very long continuous list. Per-card state is `$ui` with `item: "{itemKey}"`, read as `{itemState.<key>}`. Scroll with `<a href="#id">`, `$ui` `scroll`/`focus`/`batch`, and `data-tt-reveal` on any node or block.
 - Every page-state change (fields, selects, checkboxes, profile/pager buttons, Clear, `tt-change queryKey`) already runs as a React transition; do not add controlled inputs or synchronous page-wide redraws around them. Benchmark list work with `npm --prefix remix run benchmark:builder-lists` (`--root <checkout of main>` for the before numbers) and `test:builder-lists:browser`.
-- React-style building blocks (13 December 2026; [`docs/builder-react-parity.md`](docs/builder-react-parity.md), `/docs/builder/react-equivalents`). Reuse markup inside a Component with `ttTemplates` on its root element plus `ttUse` (`props`, `slots`, `children`) and `ttSlot` (`bind` for render slots); a template sees only props and page context, and Action keys inside it must be literal, so caller-chosen controls go in slots. Derive totals and groupings with `ttExpr`/`ttLet` (memoised) rather than copying lists. Use `tt-effect` for mount/change/interval/visibility/shortcut behaviour; it runs `$ui` steps only. Drive elements with `$ui` `blur`/`media`/`dialog`/`download`, remember filters with `persist` (`persistScope: "suite"` for app-level state), and use `tt-style` `minWidth`, container queries, `colorScheme`, `reducedMotion` and `keyframes`. Expanding a Component into blocks keeps these operators as fields on ordinary element blocks (`value` for a text run, `part` for `ttEach` before/after/empty and `tt-dialog` trigger/close, `wrap` for `ttUse`/`ttSlot`/`ttLet`), so each part stays individually editable and renders 1:1; it still refuses a self-using or unused template, an element `onError` and `ttMerge`. Never flatten them by hand.
+- React-style building blocks (13 December 2026; [`docs/builder-react-parity.md`](docs/builder-react-parity.md), `/docs/builder/react-equivalents`). Reuse markup inside a Component with `ttTemplates` on its root element plus `ttUse` (`props`, `slots`, `children`) and `ttSlot` (`bind` for render slots); a template sees only props and page context, and Action keys inside it must be literal, so caller-chosen controls go in slots. Derive totals and groupings with `ttExpr`/`ttLet` (memoised) rather than copying lists. Use `tt-effect` for mount/change/interval/visibility/shortcut behaviour; it runs `$ui` steps only. Drive elements with `$ui` `blur`/`media`/`dialog`/`download`, remember filters with `persist` (`persistScope: "suite"` for app-level state), and use `tt-style` `minWidth`, container queries, `colorScheme`, `reducedMotion` and `keyframes`. Element blocks keep these operators as fields (for pages expanded before Expand was retired on 18 December 2026, and for the expansion code app suites still use) (`value` for a text run, `part` for `ttEach` before/after/empty and `tt-dialog` trigger/close, `wrap` for `ttUse`/`ttSlot`/`ttLet`), so each part stays individually editable and renders 1:1; it still refuses a self-using or unused template, an element `onError` and `ttMerge`. Never flatten them by hand.
+- Child templates are deprecated (18 December 2026; see [Components are always-expanded blocks](#components-are-always-expanded-blocks-no-templates-no-expand)). The `ttTemplates`/`ttUse`/`ttSlot` guidance above describes existing pages only; do not author new ones.
 - Agents can read every Builder doc without JavaScript: `/llms.txt`, `/docs/builder.md`, `/docs/builder/<section>.md`, `/docs/template-schema.json`. When you add or change Builder syntax, update `app/docs/builderGuide.ts` (which feeds `/docs/builder`, docs search, Lopu and those endpoints), `app/docs/templateSchema.ts`, the API notes in `app/docs/apiDocs.ts`, the MCP and Lopu hints, and the parity roadmap [`docs/builder-react-parity.md`](docs/builder-react-parity.md).
+
+## Components are always-expanded blocks: no templates, no Expand
+
+Original request (verbatim, 18 December 2026):
+
+> What is this "templates" system?
+>
+> Ahhhhh I see, yes "templates" is kind of what I wanted components to be, you can pretty much merge the templates and components functionality, (or are "templates") native source code "builder components"? 😮 We don't want that ! 😮 Can you add a thingtime repo AI_ALL.md instruction not to use templates and to deprecate the templates feature because we will move away from hardcoded templates? templates and components will merge, so that components and even "element" blocks can have "arguments" assigned to them which appear in builder inspector and other component editor places, I see what was intended for this system but all blocks should appear and be editable by default, the "expand into builder blocks" feature should be deprecated too and all components should essentially function as templates but with them being always "expanded" and never having to "expand", does that make sense? ❤️❤️❤️❤️❤️❤️❤️❤️
+
+- Do not author new child templates (`ttTemplates`, `ttUse`, `ttSlot`) in Component or Webpage Things, through Builder, Lopu, the API, MCP or any generator. They hide parts of a Component from the Builder. Existing saved Things that use them keep rendering; do not break them, and migrate them to ordinary elements when you touch them for other work.
+- Write every part of a Component as ordinary elements in its `render` tree. In Edit the Builder selects and edits each element in place inside the Component (Components | Elements switch, then the element inspector), so no part needs to be hidden or expanded. Repeated content stays one `ttEach` row node: editing it changes every copy.
+- "Expand into editable blocks" is retired from the inspector. Do not add another conversion that copies a Component into page blocks to make it editable; editing must work on the Component itself, with changes saved to the Component Thing.
+- The direction is to merge templates into Components: Components, and element blocks too, take arguments that show in the Builder inspector and every other Component editor. Build towards that general contract; do not add new hidden or hard-coded template mechanisms.
+- When a reusable part is needed today, place it as its own saved Component block on the page, or repeat its elements in the Component where each stays editable.
 
 ## Agent credential and end-to-end authentication workflows
 
@@ -502,6 +456,14 @@ Original requests (verbatim, 13 December 2026):
   `--tt-text`, never `--tt-muted` or `--tt-faint`; a placeholder is `--tt-text`
   at regular weight. A one-of-many switch uses `QUIET.segmented` with
   `segment`/`segmentOn`: the chosen option is a card-colour fill in ink.
+- There is one control of each kind. A dropdown is a native `<select>` or a
+  Chakra `Select`; never hand-roll a styled one. The theme also draws the open
+  list where the browser allows it; Safari and Firefox show the system list.
+- Pass no `size`, `variant`, background, border or radius to a field, dropdown,
+  tick box or switch. Fields are 36px with 14px text, tick boxes are 16px, and
+  a button's `size="xs"` is only an alias of the 32px `sm`.
+- A search field is a plain Chakra `Input`, with `InputGroup` and
+  `InputLeftElement` when it has an icon. Do not give one page its own look.
 - These rules work with
   [Compact, collapsible multi-section interfaces](#compact-collapsible-multi-section-interfaces):
   sections still fold, using the disclosure row instead of a bordered

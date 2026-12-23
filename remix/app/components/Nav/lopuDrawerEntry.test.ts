@@ -171,7 +171,7 @@ test('both settings surfaces and the admin panel mount the Lopu sections', () =>
 	// Lopu sections once where they live, and that both surfaces mount it.
 	const settingsContent = read('components/Settings/SettingsContent.tsx');
 	assert.ok(SETTINGS_PAGE_ITEMS.lopu.some((item) => item.id === 'lopu' && 'eyebrow' in item && item.eyebrow === 'Lopu 🦄'));
-	assert.match(settingsContent, /<LopuSettingsRows/);
+	assert.match(settingsContent, /useLopuSettingRows\(\)/);
 	assert.match(read('components/Nav/Drawer/UserSettingsModal.tsx'), /<SettingsContent\s/);
 	assert.match(read('components/Settings/SettingsPage.tsx'), /<SettingsContent\s/);
 	assert.match(read('components/Admin/AdminPanel.tsx'), /<LopuModelsEditor \/>/);

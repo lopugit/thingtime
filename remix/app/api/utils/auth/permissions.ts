@@ -9,6 +9,8 @@
 //                  PAT_SCOPE_CATALOG from it).
 //   app column   → "Login with Thingtime" app consent and /api/v1/oauth/scopes
 //                  (apps/scopes.ts derives APP_SCOPE_CATALOG from it).
+//   share column → sharing one Thing: the audience picker (CustomAudienceModal)
+//                  and "Who can run this" (Actions/RunAccess.tsx).
 //
 // Route guards only accept ids from this table (TokenPermissionId,
 // CapabilityPermissionId), so a route cannot check a permission nobody can
@@ -45,6 +47,12 @@ export type PermissionRow = {
     /** Privacy-expanding leaf: an ancestor grant never covers it. */
     readonly exact?: true;
   };
+  /** Offered when sharing one Thing with people or groups. Never a token or app grant. */
+  readonly share?: {
+    readonly id: 'read' | 'comment' | 'write' | 'run';
+    readonly emoji: string;
+    readonly label: string;
+  };
 };
 
 // Order is display order on every screen (each screen keeps the rows it offers).
@@ -66,11 +74,12 @@ export const PERMISSIONS = [
     title: 'Read & scan',
     description: 'List, get, search and browse your things, feed, and recent reactions.',
     token: { id: 'things.read' },
-    app: { id: 'account.things.read', kind: 'capability', title: 'Read & scan Things', description: 'List, get, search and browse your things, feed, and recent reactions. Applies to your account, beyond individually selected Things.' } },
+    app: { id: 'account.things.read', kind: 'capability', title: 'Read & scan Things', description: 'List, get, search and browse your things, feed, and recent reactions. Applies to your account, beyond individually selected Things.' },
+    share: { id: 'read', emoji: '👁️', label: 'Read' } },
   { key: 'things.create',
     emoji: '✨',
     title: 'Create',
-    description: 'Push new things — posts, data things, anything with a crystal.',
+    description: 'Push new things — posts, data things, private file uploads, anything with a crystal.',
     token: { id: 'things.create' },
     app: { id: 'account.things.create', kind: 'capability', title: 'Create Things', description: 'Push new things — posts, data things, anything with a crystal. Applies to your account, beyond individually selected Things.' } },
   { key: 'things.update',
@@ -78,7 +87,8 @@ export const PERMISSIONS = [
     title: 'Update',
     description: 'Edit existing things (PATCH). Upserts (PUT) also need Create.',
     token: { id: 'things.update' },
-    app: { id: 'account.things.update', kind: 'capability', title: 'Update Things', description: 'Edit existing things (PATCH). Upserts (PUT) also need Create. Applies to your account, beyond individually selected Things.' } },
+    app: { id: 'account.things.update', kind: 'capability', title: 'Update Things', description: 'Edit existing things (PATCH). Upserts (PUT) also need Create. Applies to your account, beyond individually selected Things.' },
+    share: { id: 'write', emoji: '✏️', label: 'Edit' } },
   { key: 'things.delete',
     emoji: '🗑️',
     title: 'Delete',
@@ -90,7 +100,8 @@ export const PERMISSIONS = [
     title: 'Comment',
     description: 'Comment on visible things.',
     token: { id: 'things.comment' },
-    app: { id: 'account.things.comment', kind: 'capability', title: 'Comment Things', description: 'Comment on visible things. Applies to your account, beyond individually selected Things.' } },
+    app: { id: 'account.things.comment', kind: 'capability', title: 'Comment Things', description: 'Comment on visible things. Applies to your account, beyond individually selected Things.' },
+    share: { id: 'comment', emoji: '💬', label: 'Comment' } },
   { key: 'things.react',
     emoji: '❤️',
     title: 'React',
@@ -126,7 +137,8 @@ export const PERMISSIONS = [
     title: 'Run actions',
     description: 'Run actions as you, including their declared writes, external calls, and usage costs.',
     token: { id: 'actions.run', capability: true },
-    app: { id: 'actions.run', kind: 'capability', exact: true } },
+    app: { id: 'actions.run', kind: 'capability', exact: true },
+    share: { id: 'run', emoji: '⚡', label: 'Run' } },
   { key: 'lopu.chat',
     emoji: '💬',
     title: 'Chat with Lopu',
@@ -201,3 +213,12 @@ export type CapabilityPermissionId = Extract<Row, { token: { capability: true } 
 export type AppPermissionId = Extract<Row, { app: object }>['app']['id'];
 
 export const PERMISSION_ROWS: readonly PermissionRow[] = PERMISSIONS;
+
+const shareWording = (id: NonNullable<PermissionRow['share']>['id']) => {
+  const share = PERMISSION_ROWS.find((row) => row.share?.id === id)!.share!;
+  return { label: `${share.emoji} ${share.label}` };
+};
+/** What an audience entry on any Thing can grant, weakest first. */
+export const AUDIENCE_SHARE_OPTIONS = (['read', 'comment', 'write'] as const).map((id) => ({ id, ...shareWording(id) }));
+/** Running an Action with its owner's authority: its own grant, implied by nothing above. */
+export const RUN_SHARE_OPTION = { id: 'run' as const, ...shareWording('run') };

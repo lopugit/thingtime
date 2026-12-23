@@ -99,6 +99,22 @@ export const SHELL_COMMANDS = [
 	'search.open-schemas',
 	'search.view',
 	'search.more',
+	// The schemas browse page: search, the view, sort and show pills, open
+	// the Schema builder, the reference docs and Load more; on a card (`id`),
+	// open its page, show every field, create a thing and search things.
+	'schemas.submit',
+	'schemas.view',
+	'schemas.sort',
+	'schemas.show',
+	'schemas.create',
+	'schemas.docs',
+	'schemas.more',
+	'schemas.open',
+	'schemas.fields',
+	'schemas.create-thing',
+	'schemas.search-things',
+	// The Components library: search, the Schemas button, the library, view,
+	// sort and show pills, and Load more.
 	'components.submit',
 	'components.schemas',
 	'components.lib',
@@ -106,6 +122,12 @@ export const SHELL_COMMANDS = [
 	'components.sort',
 	'components.scope',
 	'components.more',
+	// One card ({id}, its key): show a design ({design}), toggle a reaction
+	// ({token}), add to or remove from the library, open the save-version panel.
+	'components.design',
+	'components.react',
+	'components.library',
+	'components.version',
 	// The Lopu page: Chat or Voice ({mode}), show or hide the conversations
 	// column, open the conversations sheet (mobile), Sign in and Create an account.
 	'lopu.mode',
@@ -114,7 +136,8 @@ export const SHELL_COMMANDS = [
 	'lopu.login',
 	'lopu.register',
 	'settings.tab',
-	'settings.login'
+	'settings.login',
+	'settings.switch'
 ] as const;
 
 export type ShellCommandName = (typeof SHELL_COMMANDS)[number];
@@ -126,6 +149,12 @@ export type ShellCommandContext = { input: Record<string, unknown>; origin: Elem
 export type ShellCommandHandler = (context: ShellCommandContext) => void;
 
 export type ShellCommandHandlers = Partial<Record<ShellHandledCommand, ShellCommandHandler>>;
+
+// The profile commands another person's page may run; edit, log out and resend act on the viewer's own account.
+const VISITOR_PROFILE_COMMANDS = ['profile.share', 'profile.theme', 'profile.filters.toggle', 'profile.go'] as const;
+
+export const visitorProfileHandlers = (handlers: ShellCommandHandlers): ShellCommandHandlers =>
+	Object.fromEntries(VISITOR_PROFILE_COMMANDS.flatMap((name) => (handlers[name] ? [[name, handlers[name]]] : [])));
 
 export const isShellCommandName = (value: unknown): value is ShellCommandName => typeof value === 'string' && (SHELL_COMMANDS as readonly string[]).includes(value);
 

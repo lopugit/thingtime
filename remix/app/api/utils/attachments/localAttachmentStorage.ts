@@ -640,17 +640,17 @@ export const handleLocalAttachmentStorageRequest = async (request: Request, conf
 	return getLocalAttachmentStorage(config).handleRequest(request);
 };
 
-// Server-side readers (image previews, byte proxying, archives, moderation)
+// Server-side callers (image previews, byte proxying, archives, moderation)
 // resolve signed URLs through this helper so a local URL is served in-process
 // while real S3 URLs still go over the network. Abort signals and timeouts
 // behave like fetch(): an aborted signal rejects, a later abort ends the body.
-export const fetchStoredObject = (url: string, init: { method?: string; headers?: HeadersInit; signal?: AbortSignal | null; redirect?: RequestRedirect } = {}): Promise<Response> => {
+export const fetchStoredObject = (url: string, init: { method?: string; headers?: HeadersInit; body?: BodyInit; signal?: AbortSignal | null; redirect?: RequestRedirect } = {}): Promise<Response> => {
 	const query = localStorageQuery(url);
 	if (query !== null) {
 		if (init.signal?.aborted) return Promise.reject(abortError(init.signal));
 		return handleLocalAttachmentStorageRequest(
-			new Request(`http://local-attachments.invalid${LOCAL_ATTACHMENT_STORAGE_PATH}${query}`, { method: init.method || 'GET', headers: init.headers, signal: init.signal ?? undefined })
+			new Request(`http://local-attachments.invalid${LOCAL_ATTACHMENT_STORAGE_PATH}${query}`, { method: init.method || 'GET', headers: init.headers, body: init.body, signal: init.signal ?? undefined })
 		);
 	}
-	return fetch(url, { method: init.method, headers: init.headers, signal: init.signal ?? undefined, redirect: init.redirect });
+	return fetch(url, { method: init.method, headers: init.headers, body: init.body, signal: init.signal ?? undefined, redirect: init.redirect });
 };

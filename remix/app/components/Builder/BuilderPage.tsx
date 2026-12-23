@@ -3,7 +3,8 @@ import { BuilderAppEntryPoint } from './BuilderAppEntryPoint';
 import { BranchWebpage } from './BranchWebpage';
 import React from 'react';
 import { Box, Flex, Text } from '@chakra-ui/react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Navigate, useNavigate, useSearchParams } from 'react-router';
+import { thingDataEditHref } from '../Things/thingsCore';
 
 import LiveWebpage from './LiveWebpage';
 import { isSafeCssText } from '../Kinds/safeUrl';
@@ -13,7 +14,6 @@ import { BuilderDrawer, InspectorReopenPill, useBuilderDrawerWidth } from './Bui
 import { useBuilderChrome } from './useBuilderChrome';
 import { useWebpageDraft } from './useWebpage';
 import { countBlocks } from './webpageBlocks';
-import { ThingDefinitionEditor } from './DefinitionEditor/ThingDefinitionEditor';
 import { ThingsPage } from '~/components/Things/ThingsPage';
 
 // /builder — create and edit block-based webpages. Without ?page= it lists
@@ -176,12 +176,13 @@ const BuilderCanvas = ({ pageId }: { pageId: string }) => {
 };
 
 export const BuilderPage = () => {
-	const [searchParams, setSearchParams] = useSearchParams();
+	const [searchParams] = useSearchParams();
 	const pageId = searchParams.get('page');
 	const thingId = searchParams.get('thing');
 	const appId = searchParams.get('app');
 	if (appId) return <BuilderAppEntryPoint id={appId} />;
-	if (thingId) return <><ThingsPage builderMode /><ThingDefinitionEditor id={thingId} requireBuilder onClose={() => { const next = new URLSearchParams(searchParams); next.delete('thing'); setSearchParams(next); }} /></>;
+	// Definitions are edited on their own Thing page; links saved before that still land there.
+	if (thingId) return <Navigate replace to={thingDataEditHref(thingId)} />;
 	if (searchParams.has('branchId')) return <BranchWebpage pageId={pageId || ''} />;
 	if (!pageId) {
 		const showDefaults = !searchParams.has('folder') && [null, 'apps'].includes(searchParams.get('kind'));

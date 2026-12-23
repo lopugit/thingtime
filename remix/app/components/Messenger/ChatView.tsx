@@ -11,9 +11,11 @@ import { AgentLiveActivity } from './AgentLiveActivity';
 import { EmojiUploadModal } from './EmojiUploadModal';
 import { MessageList } from './MessageList';
 import { emitMessengerRefresh, mergeEmojiMap, pushCustomRecent, readEmojiMap, readMessages, writeMessages } from './messengerCache';
+import { NameWithBadges } from '~/components/Badges/UserBadges';
 import { getUserDisplayName } from '~/utils/userIdentity';
 import {
   chatDisplayName,
+  directPersonId,
 	externalSourceAvatar,
 	isLiveAiSource,
 	isLopuAiSource,
@@ -427,14 +429,16 @@ export const ChatView = (props: ChatViewProps) => {
           </Button>
         ) : null}
         <Box minWidth={0} flex={1}>
-          <Box fontWeight={700} fontSize="15px" overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap">
-            {title}
-            {chatSummary.externalSource ? (
-              <Box as="span" fontSize="10px" fontWeight={600} color="var(--tt-muted, #777782)" marginLeft={2}>
-                {externalSourceAvatar(chatSummary.externalSource).glyph} {chatSummary.externalSource.label}
-              </Box>
-            ) : null}
-          </Box>
+          <NameWithBadges userId={directPersonId({ ...chatSummary, members }, userId)} size="xs">
+            <Box fontWeight={700} fontSize="15px" overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap">
+              {title}
+              {chatSummary.externalSource ? (
+                <Box as="span" fontSize="10px" fontWeight={600} color="var(--tt-muted, #777782)" marginLeft={2}>
+                  {externalSourceAvatar(chatSummary.externalSource).glyph} {chatSummary.externalSource.label}
+                </Box>
+              ) : null}
+            </Box>
+          </NameWithBadges>
           {mode === 'slack' && chatSummary.chatType === 'channel' ? (
             editingTopic ? (
               <Input

@@ -23,6 +23,8 @@ export type PublicProfile = {
   avatarPresentation?: ImagePresentation;
   bannerPresentation?: ImagePresentation;
   createdAt: string;
+  // The owner's saved profile page, when this viewer may open it.
+  customPageId?: string | null;
 };
 
 // Lean author embed on posts/comments — identity only (the API never sends

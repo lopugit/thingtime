@@ -58,8 +58,9 @@ const lazyRoute = (load: () => Promise<{ default: ComponentType<any> }>) => asyn
 // Deliberately an empty surface rather than a spinner or skeleton: the
 // optimistic-render house rule says never flash a loading state, so this only
 // holds the page background steady until the real screen takes over.
+// `public/tt-boot.js` finds a start that never finishes by this attribute.
 const HydrateFallback = () => (
-  <div style={{ minHeight: '100vh', background: 'var(--chakra-colors-chakra-body-bg, transparent)' }} />
+  <div data-tt-hydrate-fallback="" style={{ minHeight: '100vh', background: 'var(--chakra-colors-chakra-body-bg, transparent)' }} />
 );
 
 const fetchJson = async <T,>(url: string, init: RequestInit = {}) => {

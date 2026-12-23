@@ -48,10 +48,10 @@ test('the community switcher, the active community, its sections and channels in
 			['root', 'Channels', true, false, ['general']]
 		]
 	);
-	assert.deepEqual(spaces.sections[0].channels[0], { id: 'launch', prefix: '#', name: 'launch', unread: '99+', active: false });
+	assert.deepEqual(spaces.sections[0].channels[0], { id: 'launch', prefix: '#', name: 'launch', personId: '', unread: '99+', active: false });
 	assert.equal(spaces.sections[1].channels[0].active, true);
 	// Only the community's own direct messages.
-	assert.deepEqual(spaces.dms, [{ id: 'dm', prefix: '', name: 'Ada', unread: '1', active: false }]);
+	assert.deepEqual(spaces.dms, [{ id: 'dm', prefix: '', name: 'Ada', personId: 'ada', unread: '1', active: false }]);
 });
 
 test('a folded section, a member (no section menus) and an AI app community (no Add channel)', () => {
@@ -73,7 +73,7 @@ test('no communities: the empty message, no sections and no direct messages', ()
 });
 
 test('a channel offers Rename on right-click unless an AI app runs it; unread counts cap at 99+', () => {
-	assert.deepEqual(channelMenuItems(chat({ chatType: 'channel' })), [{ id: 'rename', label: '✏️ Rename channel' }]);
+	assert.deepEqual(channelMenuItems(chat({ chatType: 'channel' })), [{ id: 'rename', label: 'Rename channel', icon: '✏️' }]);
 	assert.deepEqual(channelMenuItems(chat({ chatType: 'channel', externalSource: { provider: 'chatgpt', label: 'ChatGPT' } as ChatSummary['externalSource'] })), []);
 	assert.deepEqual([0, 3, 99, 100].map(unreadBadge), ['', '3', '99', '99+']);
 });

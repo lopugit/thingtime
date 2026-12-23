@@ -1,3 +1,126 @@
+## Run grants: who can run an Action (2026-12-23)
+
+Automated: `test:acl:relational`, `test:actions`, `test:pat-scopes` and
+`test:run-grants:integration`. The last one uses only the real API on a
+disposable database. Start a replica set with `mongod --port 20337
+--replSet timeline-rs --bind_ip 127.0.0.1 --dbpath <new empty folder>`,
+initiate it, start this checkout with that `MONGODB_CONNECTION_STRING` and a
+random `JWT_SECRET`, then set `RUN_GRANTS_TEST_BASE` to the API's loopback
+address. Sign-up allows 10 accounts in 15 minutes and each run uses 3.
+
+Manual, with two synthetic accounts, one group and a synthetic board that has
+"Create task" and "Change priority":
+
+- [ ] The Action page and the share dialog of an Action you own show **Who can
+      run this**, collapsed. Another person's Action does not show it.
+- [ ] Nothing is ticked at first. Fields appear only after their operation is
+      ticked, and folders of a create rule untick each other.
+- [ ] Tick the group on "Create task" only. The member's click creates one
+      private Thing owned by you. "Change priority" is refused from the page
+      and by a direct request.
+- [ ] The visitor's message says it ran for its owner. No trace, ids or error
+      detail of yours is shown to them.
+- [ ] Your run history names who ran it, and Timeline names them as the actor.
+- [ ] Opening or refreshing the shared page creates no run record.
+- [ ] Edit a step: the next click says the owner needs to review it. Save the
+      ticks again and it works. Renaming the Action does not pause it.
+- [ ] Remove the member from the group: the next click fails.
+- [ ] A saved rule the ticks cannot show appears as its own tick and survives
+      saving unchanged.
+- [ ] Desktop and 390 px, light and dark, and keyboard only: every tick has a
+      visible focus ring, and long names wrap.
+## Editing Components in place (2026-12-18)
+
+- [x] 2026-12-18: In Edit with **Components** selected, the first click on a
+      post in the Post kit selects the whole Component; a second click on the
+      post text picks the `p.pk-text` element, outlines all three repeated
+      copies and shows the path Post · Quiet › section.pk › div.pk-list ›
+      article.pk-card › p.pk-text.
+- [x] 2026-12-18: Changing that element's text in the inspector updates all
+      three posts at once, not the other designs. **Save** writes the
+      Component Thing (no `data-tt-node` saved); `/p/post-kit` shows the change
+      after reload.
+- [x] 2026-12-18: With **Elements** selected the first click picks the `h1`;
+      a second click types over its literal text, Enter commits, Save stores
+      it in the Component, not as a page label override.
+- [x] 2026-12-18: Duplicate, Move down, Delete and Add inside → Text work on
+      the selected element; Esc steps element → parent → component.
+- [x] 2026-12-18: At 360 px the toolbar (with the Components | Elements
+      switch) fits with no horizontal scroll.
+- [x] 2026-12-18: Another user's public Component on your page: the inspector
+      says it belongs to them and its fields are disabled. Typing over its text
+      on the canvas saves a per-page label override (`ttLabel_*` on the page
+      block) and the Component is unchanged; a direct
+      `POST /api/v1/things/update` on it is refused (404).
+- [x] 2026-12-18: A branch draft (History → Try a variation → Open in
+      Builder): the inspector says Components cannot be edited from this draft
+      and its fields are disabled.
+- [x] 2026-12-18: Parts that draw no box of their own are reached in place: on
+      a Component with a `tt-style` root, a `ttTemplates` row part drawn by
+      `ttRepeat` + `ttUse` and a `tt-effect`, the path and the **Inside** list
+      select `tt-style`, the row part, `tt-effect` and **Repeat**; editing
+      their **Settings** (effect steps, repeat count) redraws at once and
+      saves to the Component with the template kept.
+- [ ] 2026-12-23: On an element of your own Component, `<option value="">Any</option>`
+      or `<img alt="">`: change its class. The empty `value` / `alt` is still
+      saved. Clearing the class removes only the class.
+- [ ] 2026-12-23: On an element whose style has a number and a bound value
+      (`{ padding: 8, color: { ttMap: … } }`): change one CSS property. The
+      number stays a number and the bound colour stays.
+- [ ] 2026-12-23: Edit a Component element, then rename the page or change
+      who can see it, and Save: the Component, the new name and the new
+      audience are all saved. A Component edit alone writes no new page
+      version.
+- [ ] 2026-12-23: Make a Component save fail (edit it in a second tab first,
+      or go offline): Save stops spinning and shows "Component not saved: …";
+      the edit stays in the draft.
+- [ ] 2026-12-23: With a Component edit pending and nothing else changed, a
+      second tab saves the same Component; after a background refresh the
+      first tab's Save is refused (409) instead of overwriting it.
+- [ ] 2026-12-23: On a platform (library) Component, such as one placed from
+      the Components catalog that you did not write, double-click text in
+      Elements mode: the text is changed for this page only, the inspector
+      offers no template edit, and Save writes the page.
+- [ ] 2026-12-23: Start editing your own Component, let Lopu or a second tab
+      save a newer version of it, then keep typing and Save: the save is
+      refused with a conflict; the newer version is not overwritten.
+- [ ] 2026-12-23: An element whose class is bound to an expression shows "Set
+      by a binding" instead of a Class field; the binding is unchanged after
+      other edits.
+- [ ] 2026-12-23: On an element with `width={80}` and a bound `href`, change
+      `title` in the attribute editor: in the saved Component `width` is
+      still the number 80 and `href` is still the binding.
+- [ ] 2026-12-23: With an unsaved Component edit, reload the tab: the
+      browser asks before leaving. After Save or Discard it does not.
+- [ ] 2026-12-23: With an unsaved Component edit, **Reset to default**: the
+      Component edit is gone and Save is not offered for it.
+
+## Local workflow steps bundle: Lopu replies on a dev stack (2026-12-19)
+
+Dev loads `remix/node_modules/.nitro/workflow/steps.mjs` with Node's native
+ESM loader, so every import left external there must be loadable by plain
+Node. `remix/patches/@workflow__builders@4.1.6.patch` makes the bundler inline
+JSON. Run `npm --prefix remix run test:dependencies`, which includes
+`scripts/workflow-step-bundle.test.mjs` and runs without tsx.
+
+- [x] 2026-12-19: the dev steps bundle has no external `.json` import and
+      loads natively with `runLopuPart` registered. The test fails on the
+      unpatched builder.
+- [x] 2026-12-19: on a local dev stack (`LOPU_CHAT_PROVIDER=test`, a
+      disposable local admin account with local test credits), `/lopu`
+      streams one complete reply at 1280 and 360 px in native mode and, with
+      PR #1714, in Builder mode. `runLopuPart` completes on its first
+      attempt, and there is no `ERR_IMPORT_ATTRIBUTE_MISSING` in the log.
+- [x] 2026-12-19: after `npm run build`, the production step function
+      (`.vercel/output/functions/.well-known/workflow/v1/step.func/index.js`)
+      still inlines `data-by-emoji.json` and has no external JSON import.
+- [x] 2026-12-22: a checkout installed before the patch, then
+      `pnpm install --frozen-lockfile --offline`, has
+      `@workflow+builders@4.1.6_patch_hash=…` without the patch.
+      `node scripts/ensure-dependencies.js --check` reports
+      `unpatched: @workflow/builders@4.1.6`; a plain run forces one relink,
+      after which the marker is present and the steps-bundle test passes.
+
 ## Builder lists, scrolling and transitions (2026-12-12)
 
 Run `npm --prefix remix run test:builder-lists:browser`, `test:components`,
@@ -153,6 +276,12 @@ Browser tests find Playwright in `MCP/node_modules` or at
       that rewrites its own deps stops after 50 runs with a console warning.
       Effects never run in the Builder editor, and automatic triggers never
       copy, download, toast or navigate.
+- [ ] `tt-effect` `focus` and `blur` fire when focus enters or leaves the
+      children, not when it moves between them. `scroll` keeps running through
+      several seconds of ordinary scrolling, also a phone fling; the first
+      scroll may jump past `threshold`; `target: "self"` hears a scrolling
+      child. Only an effect whose own step scrolls stops itself, after 50 runs.
+      Covered by `npm --prefix remix run test:builder-parity:browser`.
 - [ ] `$ui dialog` opens and closes a `tt-dialog` with an `id` and
       `trigger: false`; a dialog with `closeDisabled` stays open on close
       while saving. `$ui media` toggles a video; `$ui download` saves CSV text
@@ -225,6 +354,9 @@ Run `npm --prefix remix run test:subscriptions`, `test:components`,
       all) and import the archive into another account: every Thing and file
       arrives. Set Things per export or import to 10 on a test tier: the export and
       the import are refused with that number, and nothing is written.
+- [ ] Stop the database during an export and during an import: the client sees
+      only "Export failed" or "Import failed", and the full error is in the admin
+      error logs. A refused file still gets its own message.
 - [ ] Save a post draft over 512 KB with more than 4,096 attachments and a
       long name, reload and reopen it: nothing is missing. A draft over 16 MB
       says MongoDB's per-document size and keeps the local edits.
@@ -531,7 +663,18 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
 - [ ] Assign a saved Component, Webpage, Action, Schema and data Thing to an app. Confirm each remains independently accessible under its original ACL, and ungrouped items remain in their global type views.
 - [ ] Exercise app/type filters, cursor-backed Load more search results, folder navigation, single and bulk assignment, and page editing at desktop and narrow mobile widths, including opened menus and dialogs and full-page scroll.
 - [ ] Verify `GET /api/v1/things?folder=root&builderApp=true` paginates before ACL projection and rejects anonymous, other-owner and non-root use; protected OAuth `appId` is unchanged.
-- [ ] From a Component in each Builder type/app view, open its item menu and Edit definition. Edit and save a field, reload, and confirm exact Thing readback. Verify another owner's Component has no edit command. Open app metadata in two tabs; save in one, then confirm the stale tab is refused rather than overwriting it.
+- [ ] From a Component in each Builder type/app view, open its item menu and Edit definition. It opens `/thing/<id>?edit=data` with the Thing data editor showing, not a dialog. Edit and save a field, reload, and confirm exact Thing readback. Verify another owner's Component has no edit command. Open app metadata in two tabs; save in one, then confirm the stale tab is refused rather than overwriting it.
+
+## Thing data editor
+
+- [ ] Open an owned Component, Action, Schema and Data Thing at `/thing/<id>`, switch on Thing data, and check Fields and Source both show the saved data. Fields is the default; the choice survives a reload. Another owner's public Thing shows the same views with no Edit button, and `/thing/<id>?edit=data` on it stays read-only.
+- [ ] Press Edit. In Fields mode rename a field, change a value's type (Text → Number → Yes / No → Thing → List → Empty and back), edit a value of each type, add a field and a list item at two depths, then Move up, Move down, Duplicate and Remove. A reserved name (`__proto__`), an empty name and a duplicate name are refused inline and the old name is kept. Save, reload and compare with an exact Thing read.
+- [ ] Switch Indent off and on: off shows nested fields flush under a breadcrumb such as "render › props", on shows them behind one guide line. Expand all and Collapse all work, and the Indent choice survives a reload. No row is boxed inside another box at any depth.
+- [ ] In Source mode, type invalid JSON: Save is disabled, the error is named, and Fields is unavailable until the JSON parses. Leave the page with unsaved edits, come back, and confirm the draft is restored. Save the Thing in a second tab, then confirm the first tab's stale draft is refused rather than written over the newer version.
+- [ ] Check every former dialog entry point lands on the page editor: Builder item menu → Edit definition, the Builder Things list → Edit definition, an Action's page → Edit definition, the navigation logo's page menu, opening an owned Component from Builder, and an old `/builder?thing=<id>` link.
+- [ ] Repeat at 360px and on desktop, in a light and a dark theme, and in the Builder Thingtime interface. Long names and long values wrap, long text values grow with their content, the type picker and ⋯ menu stay on screen, Cancel and Save sit in the editor's toolbar, and nothing scrolls sideways. Click an add-field or ⋯ menu item the moment the menu opens and confirm the item is chosen.
+- [ ] New Action → full program, and a Timeline branch checkout, edit their fields with the same nested rows.
+- [ ] Type into a value in a Thing with several hundred fields at 360px with a 4× CPU slowdown. Only the edited row and its parents redraw; sibling rows must not (`nestedRenameProblem` is read through the tree, not passed to each row).
 
 ## iOS incoming share sheet
 
@@ -1025,6 +1168,10 @@ fixture boundary, coverage, stream recovery and Builder acceptance.
       decode outputs: compare dimensions, alpha, orientation, frames, delays and
       loops, including optimized delta rectangles. Duplicate two compressor instances; each native file label must target its own input. JPEG transparency requires an explicit background. APNG, layered or
       multi-page images, unsupported SVG and invalid files fail clearly.
+- [ ] Select a non-image file whose first 4096 bytes are `<!--` followed by many
+      repetitions of `--><!--`. The SVG header test must refuse it immediately
+      and the tab must stay responsive, never backtrack exponentially.
+      Regression coverage: `test:web-platform`.
 - [ ] Cancel while image codecs load and while encoding; stale jobs cannot
       publish a preview/download. Asset loading fetches public same-origin WASM
       only; selected bytes never enter a request. The worker still denies network.
@@ -2027,6 +2174,19 @@ persisted; every check is client-side.
   recovery. Thirty seconds of stable successful app rendering clears the guard.
   With session storage blocked, automatic reload stays off and Try again/Reload
   page still work.
+- [ ] Remove a screen's code chunk after a deploy (or hide it on a local
+  server) and open that screen: after the one guarded reload the error screen
+  reads "A newer version of Thingtime is available" with a single Reload
+  button, and none of the session copy, Try again or desktop-connection help.
+  Any other root failure still shows "We couldn’t load your session".
+- [x] 2026-12-19: Built output on a local server with the `/branding_old`
+  chunk hidden, headless Chromium: a direct load at 1280 and 360 px and a
+  stale tab navigating client-side all end on "A newer version of Thingtime
+  is available" with one Reload button, no horizontal overflow; 3 loads, then
+  none (the session back-off is unchanged). `RootRecovery.test.tsx` renders
+  the three browsers' chunk-error messages and a session error.
+  With the chunk restored, clicking Reload loads `/branding_old` once and
+  draws it; the message does not return.
 
 - [ ] Keep an unsaved draft and an expanded panel open, fail both background
   `/api/root-data` reads, and return to the tab: the same page and component
@@ -2307,6 +2467,9 @@ persisted; every check is client-side.
   preserved; persistent failure shows a reachable manual retry, not a blank
   root or reload loop. Storage-denied sessions offer manual retry only.
   Existing rendered content and unrelated resource errors remain untouched.
+  Hold `/api/root-data` for over 25 seconds: Try again covers the blank page
+  with a readable message (never `[object Event]`) and leaves when the page
+  paints. A page of only images, canvas or filled inputs is never covered.
   Run `test:preview-build`; opt into its real Chrome tests with
   `TT_SHARED_PLAYWRIGHT_PATH` and `TT_SHARED_CHROME_PATH`.
   Record the actual browser version, not just the application bundle name.
@@ -3161,6 +3324,26 @@ function — `remix/scripts/patch-vercel-output.mjs`).
 - [ ] A normal browser load of `/post/<id>`, `/profile/<username>`, and
       `/p/<id>` still renders the SPA (the injected head block must not break
       the shell).
+- [ ] A missing script, stylesheet, source map or build asset
+      (`/assets/<anything>`; `*.js`, `*.mjs`, `*.css`, `*.map` at the root,
+      under `/_vercel/` or under a `public/` folder) answers 404 `text/plain`
+      with `Cache-Control: no-store`, never the HTML shell with 200, from a
+      browser user agent and from curl:
+      `curl -sI https://<origin>/assets/missing-0a1b2c3d.js`. A full load of
+      `/profile/<name>.js` still draws the profile page. A 200 shell is
+      parsed as the script ("Unexpected token '<'") and can be cached as the
+      file. `npm --prefix remix run test:agent-docs:built` checks the compiled
+      Nitro function; `verify:vercel-output` checks the route sits after the
+      filesystem and API routes and before every page shell.
+- [x] 2026-12-19: Built output on a local server that routes like the Vercel
+      config, with the `/branding_old` route chunk hidden, headless Chromium:
+      the chunk answers 404 and a dynamic `import()` of it rejects with
+      "Failed to fetch dynamically imported module", which the stale-chunk
+      guard recognises. A direct load and a stale tab navigating client-side
+      both reload once through `tt-chunk-reload`, then once more through the
+      root error page's session recovery (`tt-session-recovery-reload`, its
+      own back-off), then stop: 3 loads within 0.5 s, none in the next 60 s.
+      Baseline with nothing hidden: 1 load.
 
 ## Emailed-link origin trust (`remix/app/api/utils/auth/appOrigin.ts`)
 
@@ -3406,6 +3589,13 @@ email whose link points at the attacker.
 
 ## iOS web destination drawer
 
+- [ ] Open a destination that cannot load: the shell shows Try again, which
+      retries that address, and Open Thingtime.com, which switches the drawer to
+      Thingtime.com and clears the old widgets and detaches its queued uploads.
+      With a page and an unsaved draft open, go offline and tap a link: the page
+      and draft stay. End the web process on `/post/<id>`: that post reloads, and
+      ending it again within a minute shows Try again instead of a reload loop.
+      Run `WebViewLoadFailureTests`.
 - [ ] At a phone-width native WebView destination, open the web app navigation
       drawer from the top-left menu icon. The same fixed icon used by mobile web
       stays inside the drawer header while the page and top nav move aside; no
@@ -5477,6 +5667,25 @@ email whose link points at the attacker.
       real intent (💬 open, comment-box focus, full composer, reveal) and never
       for a card that only rendered open. Check desktop and 390px mobile,
       scrolling the feed to the bottom.
+- [ ] EDIT A COMMENT: as the author, open Comment actions (⋯) → Edit on a
+      one-line comment, a comment with formatting and media, a nested reply, a
+      reply in a drilled-in thread, and on the comment's own `/post/:id` page.
+      Each opens the full editor pre-filled, without circle, subspace, title or
+      flair controls. Add a photo, an @mention and a #tag, save, then reload:
+      same id, target, reactions and reply count, and the new body everywhere
+      the comment shows. Close with X: the comment is unchanged and the edit
+      stays as your private draft for next time. Block the PATCH: the editor
+      keeps the text and offers a safe retry. Another account, a guest and a comment that is
+      still sending get no Edit.
+- [ ] FULL COMMENT EDITOR BY DEFAULT: on `/post/:id` the full editor is ready
+      under the comments. In a feed, "Write a comment… 💬" opens it with the
+      caret in place, and Reply 💬 opens one under that comment. Cmd/Ctrl+Enter
+      sends and leaves no extra paragraph. Opening Reply on another comment
+      closes an empty reply editor and keeps one with text. Settings → Things →
+      Comments → "Use the full editor" off brings back the one-line box, where
+      Enter sends and ⤢ moves the typed text into the full editor. A draft
+      saved from the one-line box appears in the full editor, never lost.
+      Desktop and 390px, light and dark.
 
 - [ ] EMOJI COMBINATIONS: paste more than 12 emoji and more than 80 code
       points into the full picker on a post and a comment. Add remains visible;
@@ -7566,6 +7775,18 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       integrations and crypto `-get` twins 403 `get_layer_refused`. Replies
       are `private, no-store`, `no-referrer` and `noindex`. Run
       `test:agent-requests` (unit) plus the real-API flow below.
+- [ ] File upload by link (`api.files-upload` 1.0.0): using only GET requests
+      and an allowGet token with Create, open `files/upload-get` links for a
+      text file, a binary file whose base64 contains `+` and `/`, and a file
+      larger than 8 MiB in shuffled parts. Each reply lists the missing parts
+      and the last one returns `done: true`. Download each file as the owner
+      and compare SHA-256. Opening any link again returns the same file and
+      never a second one; changed content under the same `requestId` 409s, a
+      wrong `sha256` 422s and saves nothing. The file shows in My Things as
+      private. A fenced token can upload, but sees no other file.
+      Public-only tokens, tokens without Create, app grants and accounts
+      without private uploads are refused. No `file-upload-staging` rows remain
+      afterwards. Run `test:agent-requests`.
 - [ ] Token read fence (`sandboxReads`, `api.tokens` 1.2.0): a fenced
       token reads, lists and searches only things it created or was granted
       (`tt:token/<jti>` rows); the owner's other private and public things
@@ -7672,6 +7893,73 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       actor resolution so it never consumes a PAT use. One command re-checks
       all of this: `node scripts/verify-pat-tokens.mjs <nitro base url>`
       (companion to `scripts/verify-app-namespaces.mjs`).
+
+## User badges (`/api/v1/users/badges`, `api/utils/badges/userBadges.ts`)
+
+A badge is any Thing the viewer can read that declares a render Component, or a
+Component itself. Assignments are protected `user-badge` Things. Automated
+coverage: `npm --prefix remix run test:user-badges`. Live API check on a local
+or test server (never production):
+`TT_VERIFY_ADMIN_USER=<user> TT_VERIFY_ADMIN_PASS=<pass> node remix/scripts/verify-user-badges.mjs <nitro base url>`.
+
+- [ ] As an admin, assign a public badge Thing to a user. It appears for a
+      logged-out visitor, and assigning it again returns the same assignment
+      (`created: false`) instead of a second badge.
+- [ ] Assign a badge whose Thing, or whose referenced Component, is private or
+      unlisted (`tt:hidden`). The response carries a plain-language warning, and
+      other viewers never receive the badge, its id or its data. An assignment
+      must not act as a link that opens an unlisted Thing.
+- [ ] A badge with an embedded render definition and a Component Thing used
+      directly both draw. A Component draws with its own argument defaults, not
+      with its own `name` or `args` as data. A Thing with no render Component, a
+      `null` one or a missing reference is refused with 400.
+- [ ] The recipient hides a badge: it disappears for everyone, including the
+      recipient's normal view, and stays listed for the recipient (and admins)
+      with `includeHidden=1`. Other callers sending `includeHidden=1` learn
+      nothing. Showing it again restores its original position.
+- [ ] Another user, and an admin who is not the recipient, get 403 for
+      `visibility`. A non-admin gets 403 for `assign` and `unassign`; a
+      signed-out caller gets 401.
+- [ ] Make a public badge Thing or its Component private, then reload as
+      another user: the badge disappears without removing the assignment.
+- [ ] `/api/v1/things` refuses to create a `user-badge`, and reading an
+      assignment's id through `/api/v1/things?id=` is 404 even for its owner.
+- [ ] A page with many authors sends batched requests; every valid requested id
+      is a key in `users` (empty when there are none) and malformed ids are
+      ignored.
+
+Badge slot and controls (`components/Badges/`):
+
+- [ ] A badge shows after the name in the feed header, a shared original, a
+      comment at every depth and the profile header (Classic and Builder
+      interface), at 360 px and desktop, in light and dark themes. Nothing
+      shifts while badges load, and a user with no badge shows no gap.
+- [ ] A badge also shows after a person's name in search, message authors (Spaces
+      and Chats), people found in Messages, direct-message rows and the open
+      conversation's title, chat members, notifications (page and bell), the
+      post viewers list, friend requests and subspace moderators, in the Classic
+      and Builder interfaces. Groups, channels, AI chats, Lopu's notes and mod
+      teams show none. A page of names sends one badge request per 50 people.
+- [ ] A 48-character name at 360 px: the name truncates first, the badge stays
+      whole and the row never scrolls sideways.
+- [ ] Settings → Appearance → **Show user badges** off removes every badge in
+      this browser and sends no badge requests; on restores them.
+- [ ] Settings → **Your badges** lists your own badges, hidden ones included.
+      Hide and Show update at once, and a failed save rolls back with a Lopu
+      toast.
+- [ ] As an admin on a profile, **Badges** opens the modal: paste a Thing ID or
+      Thing link, Assign, read the warning for a non-public badge, Remove. The
+      name updates without a reload.
+- [ ] In the same dialog, the picker lists your own badges and any already
+      assigned, drawn by their Components. Search by name, description or label,
+      Load more, and Assign (the row then reads **Assigned**) with the keyboard
+      alone. Offline, one inline error with a working Retry shows and the last
+      list stays. At 360 px long names truncate and nothing scrolls sideways.
+- [ ] A badge whose saved Component throws or is invalid draws nothing and the
+      post card still renders. An animated badge stops moving with reduced
+      motion turned on.
+- [ ] An origin without `api.user-badges` draws no badges and sends no badge
+      requests after the first capability check.
 
 ## Admin dashboard, subscription tiers & ownership links (`/admin`, `api/utils/subscriptions/`, `api/utils/accounts/accountLinks.ts`)
 
@@ -9920,6 +10208,13 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       `pnpm --dir remix run test:theme` and
       `pnpm --dir remix run test:quiet-surfaces:browser` (synthetic page, real
       stories; it does not cover the /docs shell or any product surface).
+- [ ] One control of each kind (22 December 2026): in Chrome, open a dropdown
+      such as "Post as" on a post. The list is a rounded card with a check on
+      the chosen option, and arrow keys, Enter and Escape work. Safari and
+      Firefox show the system list. On Settings pages fields are 36px tall and
+      buttons 32px; raw tick boxes are 16px. The search fields on /things,
+      /builder, /search, /components, /algorithms, /builder/demos, /messages
+      and the feed filters are all a grey wash with no border, 36px tall.
 - [ ] Quiet surfaces sizes and contrast (14 December 2026): on Settings, Password manager, Things, Feed, Subspaces and Connections every text button is 32px tall and every field 36px; no card, chip or selected item has a border; a search placeholder and the unselected options of a sort switch on a grey wash are `--tt-text`, not muted grey; an unticked tick box has a visible edge in the default and Midnight themes.
 - [ ] Quiet surfaces in every theme (14 December 2026): switch Settings → Appearance through Thingtime, Fable, Prism, Midnight and Contrast and open Feed, Things, Schemas, Messages (open a chat), Builder (open a page in the editor), a Things context menu and the post composer. Muted grey text (hints, counts, timestamps, section labels) stays readable on the page and on a grey wash; menus and popovers have no border; search fields are 36px with a `--tt-text` placeholder; the long text editor is a borderless wash field.
 - [ ] Contrast theme (18 December 2026): pick Contrast in Settings → Appearance, then the Commander theme command and the Builder settings page. Contrast is offered in all three, the accent buttons have white text on a deeper pink, and Thingtime is still the default for a new account. Open a paired device's quick view and full page on Things in each theme: the drawer has no bordered cards and its labels are readable.
@@ -10443,6 +10738,22 @@ a label. Browse cards and `/things` tiles are LINKS, never armed controls.
       selections and switch accounts while saving. Requests wait for saves;
       a refusal cancels that send and stale responses cannot overwrite newer
       choices or another account. Regression coverage: `test:lopu-ui`.
+- [ ] Keep create, rename and delete requests pending while switching accounts,
+      including switching away and back. Late successes and failures must not
+      restore the previous account's chats, provider choice, messages, notices
+      or cache. The new account can load chats immediately; an old completion
+      cannot release its pending credential-save fence. Try a queued send whose
+      explicit credential has disappeared or become unavailable: it must stop
+      with an error before sending, even when the prior choice used credits.
+- [ ] While a rename or delete is pending, save a personal credential in another
+      chat, select it and load a new message. Refuse the earlier mutation; only
+      its own title or removed entry returns. The confirmed credential, later
+      selection, message and cached list survive. A successful rename response
+      containing older chat metadata must not restore a credit-backed choice.
+- [ ] Delete a selected chat with a different credential from the account's
+      new-chat default, then send a new message: the default handles it. Refuse
+      deletion and verify the prior chat/choice return only if no later draft
+      settings or selection have changed.
 - [ ] At desktop and 390px, scroll defaults and open chat settings top to bottom;
       select credentials/models, reopen and reload. Edit nested label/control
       blocks with Builder, save, reload and confirm credential actions still
@@ -15477,6 +15788,12 @@ separate from deterministic discovery/lease tests.
       on the first open, with no spinner.
 - [x] 2026-12-17: At 360 px the classic navbar shows one brand mark (the logo,
       right-most), no 🦄 beside it; the menu's Thingtime section has Home.
+- [ ] 22 December 2026: Halo is the default navbar. A fresh browser profile
+      shows Halo; the page menu's **Navigation** section lists only Halo,
+      Command and Orbit, with no native switch; a profile that had saved native
+      mode now shows Halo, and one that had chosen Command or Orbit keeps it; the Mac
+      desktop app still shows the classic titlebar navbar. This replaces every
+      **Switch to native Thingtime** and Classic step in the older checks below.
 - [x] 2026-12-17: Interface switch and navigation picker. Local isolated
       stack, signed out and signed in, 1280 and 360 px. A first visit draws
       Classic. The menu's Thingtime section ends with **Switch to Builder
@@ -15504,6 +15821,13 @@ separate from deterministic discovery/lease tests.
       DOM tag/id/class tree to depth 9. Native and Builder interface: 48 of 48
       pairs have the same DOM, and pixels match except a 0.01% band on signed-in
       `/things` that also differs between two runs of the same code.
+- [x] 2026-12-19: The desktop app loads no script that only Vercel serves.
+      Dev lane (`dev:parallel --workspace=…`), CDP: open `/`, `/things` and
+      `/settings` and list every non-document response with `text/html`.
+      Before the fix `/_vercel/insights/script.js` came back as the HTML shell
+      on each load, with an "Unexpected token '<'" page error; after it there
+      are no HTML responses and no page errors. The web app still loads Vercel
+      Analytics (`thingtime.com/_vercel/insights/script.js` is JavaScript).
 - [x] 2026-12-18: Settings → Appearance → **Customise app layout in Builder**
       installs the app (only missing pages) and opens `thingtime-app`. The
       block picker lists every region, nested under its frame; each is a
@@ -15749,6 +16073,23 @@ separate from deterministic discovery/lease tests.
       status, loading, empty state, Load more); after **Expand into editable
       blocks** the title row and the **Grid** label inside its pill select on
       their own.
+- [ ] Builder Things page, not yet checked: Copy and Cut putting the paste
+      pill up (the hidden Browser pane cannot write the clipboard: "Document
+      is not focused", natively too), Load more with more than one page of
+      Things, the Midnight theme, and the desktop app (keeps the native page).
+- [x] 2026-12-18: Interface style on all my devices, on by default (two
+      separate browser contexts as two devices, one test identity registered
+      through the API, local isolated stack). Device A's switch is on with no
+      action and its first load saves one account style (native). A picks
+      Orbit: the saved style becomes Orbit with a `chosenAt` stamp. A new
+      device B loads with its switch on and takes Orbit without overwriting
+      the stamp. B turns the switch off and picks Halo: the account keeps
+      Orbit, A still shows Orbit, B keeps Halo after a reload with its switch
+      off. A turns its switch off and keeps Orbit. B turns it on again: Halo
+      becomes the account's, newer stamp, and A (off) keeps Orbit. With the
+      account style deleted, device C (never picked a style) loads first and
+      saves the default; device D, holding an unstamped Halo, then loads and
+      its Halo wins, and C takes Halo on reload.
 - [x] 2026-12-18: Builder Things page with more than one page and the
       clipboard. Local isolated stack, signed in, Builder Thingtime, headless
       Chromium with clipboard permission (the hidden Browser pane cannot write
@@ -15928,10 +16269,38 @@ separate from deterministic discovery/lease tests.
       moving a channel's unread count before its name and saving changes every
       live channel row, also after a reload, rows still open and right-click
       Rename still works.
+- [x] 2026-12-19: Block menus open from the mouse, a touch and the
+      keyboard. Local stack, Messages → Spaces, native and Builder layouts,
+      with identical results, and no page errors:
+      - Right-click `#design` shows the shared context menu (header
+        `#design`, **✏️ Rename channel**). The item opens the rename dialog
+        holding `design`.
+      - Focus `#launch` and press Shift+F10: the menu opens with focus on its
+        item. Escape closes it, focus returns to `#launch`, and the
+        conversation does not change. The context-menu key opens it too.
+      - Right-clicking a community button (no menu) opens no menu.
+      - Touch (CDP touch events): an 800 ms press opens one menu without
+        opening the channel. Tapping Rename opens the dialog. An 80 ms tap
+        opens the channel and no menu.
+      - A `dragstart` is cancelled while the press is held and once the menu
+        has opened, and allowed again after lifting.
+      - At 390 px the menu sits inside the screen (no horizontal scroll).
+- [ ] Block menus, not yet checked: a real phone (iOS has no contextmenu
+      event; Android fires its own, which the press claims), a menu drawn
+      from a native part (`node`, no user yet), and the desktop app.
+- [x] 2026-12-19: Builder Spaces rows at 360 px (touch, mobile), native and
+      Builder layouts, identical results, no page errors. A disposable local
+      account made both communities through the API:
+      - An 80-character community name (the server's limit) shows on one line
+        with an ellipsis (311 px of 533). The page stays 360 px wide.
+      - An AI app's community (`POST /api/v1/ai/connections`, one imported
+        project and conversation) has no Add channel. Its channel row has no
+        menu: Shift+F10 opens none, and a long-press opens the conversation
+        and its imported message.
 - [ ] Builder Spaces rows, not yet checked: direct messages inside a
-      community (the API does not scope a new chat to one locally), an AI
-      app's community (no Add channel, no Rename), a long community name, and
-      the desktop app.
+      community. None can exist yet: `createChat` sets `communityId` only on
+      channels, and New message sends none, so no API route or UI makes one.
+      Also the desktop app.
 - [x] 2026-12-18: Builder notifications page (`/notifications`). Local
       isolated stack. Through the API a second test identity followed the
       owner, reacted to 24 of their posts and commented on 6, the owner sent
@@ -16025,10 +16394,128 @@ separate from deterministic discovery/lease tests.
       **Expand into editable blocks** (128 blocks), moving the sort menu
       before the kind menu and **Save**, `/search` draws sort first, also
       after a reload, and it still sorts. **Reset to default** puts it back.
+- [x] 2026-12-19: Builder search page with another account's schema.
+      Local stack. A second test identity (registered through the API)
+      published a public schema with two fields and two public data Things
+      that follow it. The first account then ran each step below in both the
+      native and the Builder layout, with no page errors:
+      - **Search by schema**: typing the name in **find a schema…** shows its
+        chip with `@<author> · 2`. Picking it shows **Refine <name>**, and
+        Search lists both data Things.
+      - A cold load of `/search?schema=<id>`, with the cached search cleared
+        first, shows the same header and results, then strips `?schema=`.
+      - `/schemas/<id>` → **Search things** does the same within the same
+        document.
+      - A dead `?schema=` shows the "isn’t visible from here" toast and drops
+        the parameter.
 - [ ] Builder search page, not yet checked: the desktop app (keeps the native
+      page) and the community chips' **more…** page with more than one page of
+      schemas.
       page), community schemas from another account (the local stack has
       none, so the community chip and **more…** were only seen on the editor
       canvas), and a `?schema=` deep link from `/schemas`.
+- [x] 2026-12-19: Builder schemas page (`/schemas`). Local isolated stack;
+      one community schema made through the API beside the 127 platform
+      schemas. Captured at 1280 and 360 px on a fixed clock: the feed, grid
+      and columns views (feed and columns also in Midnight), Popular, Mine,
+      Library, the Schema builder open (light and Midnight), no matches,
+      signed out (light and Midnight), and **Load more** at the bottom
+      (signed in, and signed out in Midnight), 30 shots per run. **Load
+      more** shows because the browse reply is given a made-up next cursor.
+      - Native interface, main's `SchemasBrowsePage.tsx` against the
+        refactor: 0 pixels on 17 of 18 shots; the 360 px Load more shot
+        differs by 497 pixels of nav and footer anti-aliasing.
+      - Builder interface, main's page against the Builder page: the same
+        boxes and computed styles on all 30 shots, and 0 pixels on 27. The
+        360 px grid differs by 717 single pixels on glyph edges (two
+        captures of one side differ by 0), and the Load more shots differ
+        only in the Lopu notice for the refused made-up cursor.
+      No sideways scroll, no page errors. Hovered, pressed and focused in
+      light and Midnight, **Feed**, **Grid**, **Search**, **Create a
+      Schema**, **Reference docs** and **Load more** match: a chosen pill
+      keeps its ink on hover, and any pill dims to 75% while pressed.
+      Native and Builder behave the same: Enter in the query box and the
+      **Search** button search, a query with no matches shows the empty
+      text, **Grid**/**Columns**/**Feed** widen and narrow the column,
+      **Popular**/**Oldest**/**Newest** sort, **Mine** and **Library** show
+      their counts and empty texts, **Create a Schema** opens and closes the
+      Schema builder, **Load more** asks for the next page, and **Reference
+      docs** opens `/docs/schemas`. Settings → Appearance → **Customise
+      schemas in Builder** opens the page with every part labelled and two
+      example cards. After **Expand into editable blocks** (109 blocks),
+      the intro text and **Create a Schema**'s CSS were edited separately
+      and saved: `/schemas` shows both, also after a reload, and the edited
+      button still opens and closes the Schema builder. **Reset to default**
+      puts it back.
+- [ ] Builder schemas page: scroll down until the infinite-scroll marker
+      fires, then press **Load more** straight away. The network panel shows
+      one request for the next page, not two (`claimNextPage`).
+- [ ] Builder schemas page, not yet checked: the desktop app (keeps the
+      native page), a real second page from the server (the local stack
+      returns every schema in one page), schemas from many other accounts,
+      and publishing from the Schema builder while the Builder page is
+      showing. In the native interface the capture script cannot scroll the
+      page's own scroller, so its Load more shots show the top of the page.
+- [ ] Builder interface, found while checking `/schemas`: the window scroll
+      jumps back to the top once, about 5 seconds after a page loads,
+      because the app layout's `ScrollRestoration` runs again. Main's
+      schemas page does the same, so it is not caused by the schemas page.
+- [x] 2026-12-22: Builder schemas page, each card is a row template. Local
+      stack, fresh test identities registered through the API; one community
+      schema with 10 fields and a fork origin, 19 more, two reactions and a
+      library save added through the API beside the platform schemas (147
+      cards). Captured at 1280 and 360 px, Thingtime and Midnight, signed out
+      and in: Feed, Grid, Columns, Mine, Library, a search, "+2 more" open,
+      a hovered card and the emoji picker open (22 states; the Builder
+      captures wait until every row is drawn):
+      - Native interface, the old card against the refactor: 0 differing
+        boxes and 0 pixels on 21 states. In the picker state the emoji
+        picker differs (its fade and the order of recent emojis).
+      - Builder interface, the whole native card in its slot against the row
+        template: 0 differing boxes, texts or colours and 0 pixels on all 22.
+      No sideways scroll, no page errors. Behaviour (12 of 12 in Builder, 11
+      of 11 native): a reaction pill toggles; **+ react** opens the picker,
+      an emoji adds a pill and the pill removes it; **Add to library** turns
+      into **In my library** and back; "+2 more" and an open picker survive
+      switching the interface; **Fork** opens the Schema builder with a copy;
+      **Create a thing** opens its dialog; the title, the card's top part and
+      **Search things** navigate; cmd-click on the title opens a new tab;
+      **Docs** opens the schema's anchor.
+- [x] 2026-12-22: Builder schemas page, one card's change re-renders no other
+      card's native parts: with 147 cards on the page, toggling a reaction,
+      "+2 more" and opening the picker give 0 renders in the other 146
+      cards, in Builder and in native.
+- [x] 2026-12-22: Builder schema card rows in the real Builder: Settings →
+      Appearance → **Customise schemas in Builder** on a fresh test account.
+      **Expand into editable blocks** gives 202 blocks. The card title block
+      was given `color: rgb(255, 0, 128)`; the field-name block was selected
+      on its own (its own text, an empty CSS box). Save sent PATCH 200. After
+      a fresh load of the Builder the title kept its CSS, and `/schemas` drew
+      147 pink titles; the 12 behaviour checks passed on that page. **Reset
+      to default** restored it.
+- [x] 2026-12-22: A schemas page saved in the Builder before the row template
+      still draws 147 whole native cards in its `schemas-card` slots, and
+      "+2 more" opens in them.
+- [x] 2026-12-23: Builder schema card rows, production build, 147 cards, timed
+      in turn with the whole-card slot, in Classic, Command and Halo. 1280 px:
+      first screen 1.8 to 2.0 s against 2.2 to 2.4 s, all cards 2.8 s. 360 px
+      with a 4x slower CPU: first screen 8.5 to 9.3 s against 11.8 to 13.7 s,
+      all cards 13.7 to 16.7 s. Repeat this when a long list, `ShellPageHost`,
+      a page-wide `:has()` rule or a looping animation changes: an attribute
+      selector on `class` behind `html:has()` restyles every element each time
+      anything is added, and an animated `background-position` leaves a slow
+      device no idle time.
+- [x] 2026-12-23: Command's line and Halo's rim, frozen at the same moments as
+      before the change, at 1280 and 360 px: same boxes, colours within 7 of
+      255.
+- [x] 2026-12-23: Builder schemas page, scroll position: jump to the bottom
+      while the cards are still being drawn, reload halfway, and reload again
+      before the cards are back. Each time the same card is on screen.
+- [x] 2026-12-23: With a Builder drawer, a device drawer, a device page or a
+      mobile control workspace open, the Lopu launcher and the dev kit hide
+      at 1280 and 360 px as before, and return when it closes.
+- [ ] Builder schema card rows, not yet checked: a temporary account's author
+      detail; a real phone; the desktop app (keeps the native page).
 - [x] 2026-12-19: Builder Components page (`/components`). Local isolated
       stack, a fresh test identity registered through the API, four
       components seeded through `POST /api/v1/things` (Ant Design, MUI,
@@ -16101,6 +16588,72 @@ separate from deterministic discovery/lease tests.
       loads fetch page two, while scrolling and **Load more** still do.
 - [ ] Builder Components page, not yet checked: the desktop app (keeps the
       native page).
+- [x] 2026-12-22: The Components page on the shared sentinel check
+      (`hooks/useLoadMoreSentinel.ts`). Local stack, signed in: 10 loads
+      each in Builder and native at 1280 and 360 px fetch page two 0 times
+      (0 of 40); scrolling to the end fetches it once in each. Two **Load
+      more** clicks in one task fetch the next page once (3 runs, native and
+      Builder); with the old guard, twice.
+- [x] 2026-12-22: Builder Components page, each card is a row template.
+      Local stack, a fresh test identity registered through the API; two
+      reactions, a library save and a second account's reactions added
+      through `POST /api/v1/things/react` and `/save`. Captured at 1280 and
+      360 px, Thingtime and Midnight, signed out and in, Feed, Columns,
+      Mine, Library, Ant Design, Oldest, a card with Args, Schema and Save
+      version open, and the "+ react" picker open (23 states; reaction keys
+      sorted in the capture, because the browse API returns them in no fixed
+      order):
+      - Native interface, main's card against the refactor (state moved to
+        the page): 0 of 23 states differ in any measured box, text or colour;
+        0 pixels on 21, 1 pixel of anti-aliasing on two 360 px shots (the
+        same pixel differs between two captures of the same code).
+      - Builder interface, the whole native card in its slot against the row
+        template: 22 of 23 states show 0 differing boxes and 0 pixels in at
+        least one of two captures. In the last (picker open, Midnight,
+        360 px) only the origin badge and the next design pill sit 1 px
+        apart (204 or 205 px). That, and whether the emoji picker has faded
+        in under a fixed clock, also changes between two captures of the
+        same code.
+      No sideways scroll, no page errors. Behaviour in Builder (11 of 11):
+      **Bootstrap** in the designs click-through swaps the badge, the
+      pressed pill and the preview, and the title then opens
+      `?design=bootstrap`; the first design brings the family back with its
+      reactions; a reaction pill toggles (❤️ 2 → 1 and back); **+ react**
+      opens the picker, an emoji adds a pill and closes it, and the pill
+      removes it again; **Args** opens and typing in an arg re-renders the
+      preview; **Schema** opens the definition; switching to native keeps
+      Args and Schema open and the typed value, and back again; **Add to
+      library** turns into the dark **In my library** and back; **Save
+      version** opens the panel (name "Sample tile 17 v2", audience, Save to
+      my Things) and closes it; the title and **Docs** open the card's page
+      and its docs. A Builder page saved before the template (the seeded
+      account's) still draws the whole native card in each `components-card`
+      slot, inside its saved `display: contents` wrapper.
+- [x] 2026-12-22: Builder Components page, typing in one card's Args
+      re-renders only that card's preview: 5 characters with 20 cards on
+      the page give 10 preview renders in Builder mode, the same as native
+      (200 before the card parts were memoized).
+- [x] 2026-12-22: Builder Components card rows in the real Builder:
+      Settings → Appearance → **Customise Components page in Builder** on a
+      fresh test account. After Expand, each card part is its own block. The
+      card title block was given `color: rgb(255, 0, 128)`, and the tag chip
+      block was then selected on its own (its own text, an empty CSS box).
+      Save sent PATCH 200. After a fresh load of the Builder, the title block
+      still had the CSS. The live `/components` page in Builder mode drew the
+      pink title on all 40 loaded cards. On that customised page, the design
+      switch, reactions, "+ react", Args re-render, Schema, the interface
+      switch, Add to library and Save version open/close all still work.
+      **Reset to default** then restored the page. Customise installs the
+      Thingtime app suite, whose own component Things are newest and push
+      the seeded families to page 2 in both interfaces.
+- [x] 2026-12-22: Builder Components card, **Save version** submitted from
+      the Builder card: POST 200, the panel closes, the toast shows and the
+      count goes up by one at once. Reading back the exact id gives the name,
+      `componentKey`, `forkOf` and audience. After a reload, the Builder and
+      native cards show the same count, and **Mine** lists the version in
+      both interfaces.
+- [ ] Builder Components card rows, not yet checked: a temporary account's
+      author detail; the desktop app (keeps the native page).
 - [x] 2026-12-19: Builder Lopu page (`/lopu`). Local isolated stack, one
       signed-in test identity (not verified for Lopu, so the chat shows the
       invite-only state; no prompt was sent) and signed out. Builder interface
@@ -16157,6 +16710,101 @@ separate from deterministic discovery/lease tests.
 - [ ] Builder settings pages, not yet checked: the desktop app (keeps the
       native settings). The cold-load `/settings#lopu-credits` jump back to the
       top is fixed separately in PR #1699 (scroll restoration keyed by URL).
+- [x] 2026-12-19: Builder settings rows. Local stack, an account with no
+      saved settings pages. Each row of Mentions, Comments, Post width and
+      Subspaces (Things) and Media & downloads, File previews and Link
+      previews (Appearance) was captured as an element at 1280 and 360 px,
+      native against Builder, in the default and Midnight themes: identical
+      (0 levels). Two exceptions at 360 px, the switch of one row in Mentions
+      and one in File previews, differ by anti-aliasing only (at most 37
+      levels on the thumb's edge); their geometry matches to 0.01 px.
+      Each opened section, compared 1 px down (the native hairline is the
+      section's top border; the Builder draws it as its own line), is
+      identical too. Two small differences remain: Comments and Post width
+      at 1280 px (at most 8 levels on the summary chevron). Behaviour matches
+      line by line in both layouts:
+      - a switch flips, its summary updates, and the setting is kept after a
+        reload
+      - turning off Play videos inline disables Show players (opacity 0.4,
+        not-allowed), and clicking it changes nothing
+      - click a label, Tab focuses that row's switch, Space flips it
+      - the Comments select changes the summary
+      - Clear media cache works
+      - colours are on `#58ca70`, off `#7e7e8a`
+      An account whose settings pages were saved before still draws each of
+      these sections whole and natively in its slot, identical to native. In
+      the editor (Appearance page) the example shows each kind of row. Moving
+      a Link previews row's hint above its label and saving changes every
+      Link previews row and no other section, also after a reload, and the
+      switches still work. Reset afterwards.
+      `scripts/encoded-file.browser.mjs` (renders `FilePreviewSettings`)
+      passes on desktop and mobile with `TT_PLAYWRIGHT_MODULE` and
+      `TT_CHROMIUM_EXECUTABLE` set.
+- [x] 2026-12-19: Builder settings rows for the mixed sections (Privacy,
+      Builder, This Mac, Appearance, Drawer, Close menu after click,
+      Security). Local stack, an account with no saved settings pages. Each
+      opened section was captured as an element at 1280 and 360 px, native
+      against Builder, in the default theme and Midnight at 1280, with the
+      fixed and sticky bars hidden:
+      - Privacy, Builder and Security: identical (0 levels). At 360 px,
+        Privacy differs by 14 pixels and Security by colour rounding (at
+        most 4 levels).
+      - This Mac, Drawer, Close menu after click: identical 1 px down (the
+        native hairline is the section's top border), except anti-aliasing
+        on the switch edges (Close menu after click: 83 pixels over 86
+        switches, at most 40 levels; Drawer: 10 pixels, at most 19).
+      - Appearance: the Navigation style row is taller in Builder Thingtime
+        because it shows the Customise buttons there; aligned at the bottom,
+        the rows under it are identical.
+      In Builder Thingtime: Motion, Search closes drawer, a top item and a
+      child item of Close menu after click, Hide email on profile and
+      Builder mode each flip and flip back; the theme picker in its row
+      changes the theme; the Lopu messages and Private views selects are in
+      their rows; `#view-reporting` is the row's id; Email 2FA is disabled
+      while the email is unverified; Reset and the passkeys list are there;
+      the Things page says This Mac. No page errors. An account whose
+      settings pages were saved before draws each of these sections in its
+      old slot at the native height and pixels (only the rows in the slot
+      for the ones that were sections; Builder and This Mac both in the old
+      Things slot). In the editor the Appearance page expands into 217
+      blocks with the dense list's heading, rows and small switch each
+      selectable; moving the dense heading's hint above its label and saving
+      changes Close menu after click only, also after a reload, and the
+      switches still toggle. Reset afterwards.
+      Lopu, on a new local account with no saved settings pages (opening
+      the editor saves copies of every settings page for that account):
+      - Builder draws 17 template rows at native height (1507 px at 1280,
+        2082 at 360). Only switch-edge pixels differ (16 at 1280, at most
+        18 levels; 29 at 360).
+      - Floating Lopu icon, Enter sends and Hear me out flip and flip back,
+        with their switches' own names. Network inspector hides and shows
+        the Inspector detail row.
+      - The dock buttons, Dock behavior select and silence input work in
+        their rows. The Voice transcription heading and AI defaults are
+        native rows.
+      - Open 🦄 goes to `/lopu`; `/settings/lopu#lopu` opens the section.
+      - An account whose Lopu page was saved before draws the rows in the
+        old slot, identical to native.
+      `/settings/lopu` never reaches network idle in Playwright, in both
+      layouts; wait for load instead. The request it waits on is the
+      `aiTasks.worker.ts` SharedWorker script: it loads at once (200 in
+      1 ms), but its body goes to the worker, so Playwright never sees it
+      finish. The worker fetches only when a page posts a task to it; it
+      is not a long-poll, and in production it is a static asset.
+- [x] 2026-12-19 — Builder settings rows in the drawer's settings popup
+      (`?settings=<tab>`, the same `SettingsContent`), new local account, both
+      layouts, every section of every tab opened, viewport 1280 and 360 px
+      wide (4000 tall so each section fits the 90vh popup):
+      - No horizontal overflow on any tab. Every section is pixel-identical,
+        allowing the known 1 px hairline shift, except Appearance, which
+        has Builder's own navigation style buttons. Invitations at 1280
+        keeps 533 anti-aliased pixels round its select text.
+      - In Builder: a tab click changes `?settings=`, Motion and a Close menu
+        after click switch flip and flip back, and Open 🦄 goes to `/lopu`
+        and closes the popup. Native behaves the same.
+- [ ] Builder settings rows, not yet checked: the desktop app (This Mac's node cards,
+      folder access and connection panel switch only draw there, as does
+      the polling that now runs only while the Things tab shows).
 - [x] 2026-12-18: Interface style on all my devices. Settings → Appearance →
       Navigation style → **Same on all my devices** is off for a new account.
       Turn it on: one private `settings-config` Thing (`surface: interface`)
@@ -16180,6 +16828,41 @@ separate from deterministic discovery/lease tests.
       join line; off again restores the example. The same for the Thing page
       (the last Thing opened). An expanded profile page shows the example
       data too, not raw `{shell.profile.name}` bindings.
+- [x] 2026-12-22: Profile page, one block per section. Settings → Appearance
+      → **Customise profile page in Builder** shows five separate blocks on
+      the canvas (page states, header, activity graph, composer, posts), each
+      with example content or a dashed label. Hover the activity block → **+**
+      → **Heading** adds a block between the activity graph and the composer;
+      **Save**, open `/profile` in Builder Thingtime: the heading spans the
+      full page width between those two sections and the sections stay in the
+      712px column. Native against Builder at 1024 and 375 px, own profile
+      (banner, avatar, bio, posts) and a visitor's view: same positions,
+      sizes and colours. Signed out, loading and `/profile/nobody-here` draw
+      once. Midnight theme: the avatar ring and the Posts tab hairline follow
+      the page colour. No sideways scroll at 375 px.
+- [x] 2026-12-23: Customised profile shown to visitors. Owner: Settings →
+      Appearance → **Show my customised profile to visitors** is off after
+      installing the profile page and disabled ("Customise your profile page
+      first.") before. Turn it on: the saved profile page's audience becomes
+      public. A second browser (another host or a private window), signed out
+      and in the native interface, opens `/profile/<owner>`: the host carries
+      the owner's page id in `data-shell-page`, the five sections draw, and
+      the only buttons are Share, Follow, Add friend and Advanced (no Edit
+      profile, Log out or Resend). Same for a signed-in visitor at 375 px,
+      no sideways scroll. Visitor: **Show other people's profile layouts**
+      off returns that profile to the visitor's own layout at once; on
+      brings the owner's back. Owner turns the switch off: after a reload
+      `GET /api/v1/users/profile` answers `customPageId: null`, resolving the
+      page id is 404, the visitor sees their own layout and the
+      `tt-shell-profile-of:` cache entry is gone. An older saved copy still
+      shows "A newer built-in version of this page is available." in the
+      Builder's Page panel, and **Use the new version** keeps the audience.
+      Run `TT_FUNCTIONAL_TEST_URL=<local origin> npm --prefix remix run
+      test:webpages` for `profileCustomPage.integration.test.ts`.
+- [x] 2026-12-23: Electron development lane. `dev:parallel` without a
+      workspace uses the production API (`/api/v1/health/nitro` reports
+      `origin: https://thingtime.com`). Read that before any write there and
+      never register a test account in it.
 
 ## ChatGPT plan connections (local/self-hosted)
 
@@ -17137,9 +17820,31 @@ separate from deterministic discovery/lease tests.
 - Type an address, choose one explicit suggestion, then save using permanent
   geocoding with the exact selected ID. A changed match must refuse saving;
   temporary search results must not survive reload in Things or localStorage.
+- Suggest with `country: 'au'`: every result is in Australia.
+- Suggest a common street name with `proximity: {lat,lng}`: nearby results rank
+  first. Without either input, results are as before.
+- Send `country: 'aus'` or `proximity: {lat: 91, lng: 0}`: each returns 400
+  naming the field, with no provider request.
 - Optimize two or more known points; compare displayed order, line, distance
   and duration with the provider response. Non-roundtrip keeps endpoints fixed.
-  Mapbox v1 exceeds its provider limit at 13 stops and must explain that limit.
+  Two to 12 plain stops report `solver: 'mapbox-optimization-v1'`; a 13th stop
+  or any constraint reports `thingtime-route-order` with a schedule.
+- [ ] Order a constrained route (`test:maps` covers the solver): add a priority,
+  service and buffer minutes, an arrival window and a before/after rule. Check
+  the rule holds, early arrivals wait, an impossible window appears in
+  `violations`, and a rule loop returns 400 naming its stops. Repeat with
+  `costSource:'straight'` and confirm no Mapbox request is made. With more
+  than 25 different addresses, check the drawn line has no gaps.
+- [ ] A stop list too large to price or place within the server hold time
+  answers 503 `{ok:false,error}`, including when every stop shares one address
+  (`test:maps`). There is no maximum number of stops.
+- [ ] Optimize about 50 half-hour stops with `days: {dayStart:'07:00',
+  dayEnd:'17:00'}` (`test:maps`): every day ends by 17:00 including the drive
+  back, every stop is in one day or in `unassigned` with a reason, and the same
+  request without `days` answers as before.
+- [ ] Optimize more than 12 stops with several at one address, then optimize the
+  returned order again: the second reply has the same order, and the stops at
+  one address keep their input order.
 - Open the saved page at desktop/mobile widths, scroll fully, open all controls,
   and individually edit nested labels, inputs, buttons, row fields and map props.
   After expanding source-backed Components into editable blocks and saving,
@@ -19170,3 +19875,17 @@ the direct Thing and both post embeds anonymously. Make one post private and
 confirm public access remains. Make both private and confirm anonymous access
 ends. Publish one again, then detach or delete it and verify access ends again.
 Repeat with another author's private Thing and confirm it never becomes public.
+- Include active `staging` and its branch-bound domain. Check that the selected
+  capability manifest reports each actual deployment origin. Production must
+  retain every cron schedule in `vercel.json` and Sydney function placement;
+  Preview/custom targets must have no production schedules. Root config alone
+  is insufficient for prebuilt metadata: inspect Vercel's accepted fields.
+
+### Local media maximum output size regression (2026-10-23)
+
+- Bind optional `output.maxOutputSize` and `output.maxOutputUnit` to separate editable fields. Blank keeps prior behavior; KB/MB use decimal units. Save/reload preserves both fields.
+- Run `test:web-platform`, `test:api-capabilities`, and `test:vercel-config`. Image codec checks compare actual Blob bytes to the target, exercise lossless PNG dimension reduction, alpha, animation frames/timing, malformed limits and impossible targets.
+- In isolated Chrome, encode MP4 and WebM with retained audio under a target. Independently probe the downloaded bytes, full duration and audio; compare actual bytes with the requested maximum. Retry a one-byte target and confirm no preview/download exists. Cancel, replace the source, change settings and clear; stale work must never publish.
+- Saved-page acceptance includes desktop/mobile Builder field editing, full-page scroll and the real deployed image/video action path. Unit/build success alone is not production acceptance.
+
+- Observed 2026-10-23 isolated Chrome acceptance (OS-enforced loopback sandbox): WebP 51,050 ≤ 60 KB, PNG 20,962 ≤ 30 KB (both alpha retained), animated WebP 4,934 ≤ 6 KB (4 frames, 250 ms, loop 0), MP4 154,136 and WebM 165,697 ≤ 200 KB / 0.2 MB. Independent probes retained AAC/Opus audio and full 4.07/4.02 s duration. One-byte/negative limits exposed no download; blank, cancel, legacy controls and desktop/mobile checks passed. These are synthetic fixture results, not saved production-page acceptance.

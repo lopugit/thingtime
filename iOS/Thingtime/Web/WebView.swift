@@ -14,6 +14,9 @@ struct WebView: UIViewRepresentable {
     @Binding var widgetPath: String?
     @Binding var authenticatorSetup: AuthenticatorSetupDelivery?
     @Binding var lidarRequest: UUID?
+    /// Selects Thingtime.com as the destination, so leaving a failed one runs
+    /// the same teardown as picking it in the drawer.
+    var openProduction: () -> Void = {}
 
     func makeCoordinator() -> Coordinator {
         Coordinator()
@@ -58,12 +61,14 @@ struct WebView: UIViewRepresentable {
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.applyThingtimeScrollInsets(forceSafeAreaUpdate: true)
         context.coordinator.loadedRootURL = url
+        context.coordinator.openProduction = openProduction
         webView.load(URLRequest(url: url))
         return webView
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {
         let rootChanged = context.coordinator.loadedRootURL != url
+        context.coordinator.openProduction = openProduction
         if rootChanged { context.coordinator.authenticatorSetup.cancel() }
         // Consume a pending widget request even when it cannot resolve, so a stale
         // value cannot suppress the teardown for a later destination change.
@@ -91,6 +96,7 @@ struct WebView: UIViewRepresentable {
         // and detaches its queued uploads, even when a widget tap is delivered in
         // the same update. Widget navigation alone stays within the same origin.
         if rootChanged {
+            context.coordinator.showsPage = false
             context.coordinator.pendingNativeScanOrigin = nil
             MobileDeviceDiagnostics.shared.suspendAuthorization()
             NativeDeferredUpload.shared.disarm()
@@ -116,6 +122,15 @@ struct WebView: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
         weak var webView: WKWebView?
         var loadedRootURL: URL?
+        var openProduction: () -> Void = {}
+        /// The web view shows a page from the selected destination, so a failed
+        /// navigation leaves something usable (and maybe unsaved) on screen.
+        var showsPage = false
+        private var failedURL: URL?
+        private var reloadedProcess = false
+        private var pageFinishedAt: Date?
+        var now: () -> Date = { Date() }
+        private var failureOverlay: UIView?
         var shareComposer: ShareComposerBridge?
         func configureShareComposer(configuration: WKWebViewConfiguration, origin: URL) {
             configuration.userContentController.removeScriptMessageHandler(forName: ShareComposerBridge.name, contentWorld: .page)
@@ -176,6 +191,7 @@ struct WebView: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+            hideLoadFailure()
             authenticatorSetup.navigationStarted()
             lidar.invalidate()
             // A background refresh may construct the initial web scene. Only a
@@ -229,6 +245,115 @@ struct WebView: UIViewRepresentable {
             ]
             capabilities["filePhotoContinuationVersion"] = MobileFolderBridge.photoContinuationVersion
             sendToWeb(type: "native-ready", payload: capabilities)
+            pageFinishedAt = pageFinishedAt ?? now()
+            hideLoadFailure()
+        }
+
+        func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+            showsPage = true
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            let ns = error as NSError
+            if ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled { return }
+            showsPage = false
+            failedURL = ns.userInfo[NSURLErrorFailingURLErrorKey] as? URL
+            showLoadFailure(on: webView, message: "Thingtime didn't open. Check your connection and try again.")
+        }
+
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            // The page the person was on is still there; do not cover it.
+            if showsPage { return }
+            self.webView(webView, didFail: navigation, withError: error)
+        }
+
+        // A jetsam-killed web process otherwise stays white. One reload, then a
+        // visible way back. Only a page that then stayed up for a minute earns
+        // another reload, so one that dies after loading cannot loop.
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            let stayedUp = pageFinishedAt.map { now().timeIntervalSince($0) >= 60 } ?? false
+            showsPage = false
+            pageFinishedAt = nil
+            failedURL = webView.url
+            if !reloadedProcess || stayedUp, let target = failedURL ?? loadedRootURL {
+                reloadedProcess = true
+                hideLoadFailure()
+                webView.load(URLRequest(url: target))
+                return
+            }
+            showLoadFailure(on: webView, message: "The page was interrupted. Try again.")
+        }
+
+        private func hideLoadFailure() {
+            failureOverlay?.removeFromSuperview()
+            failureOverlay = nil
+        }
+
+        private func showLoadFailure(on webView: WKWebView, message: String) {
+            hideLoadFailure()
+            let overlay = UIView()
+            overlay.translatesAutoresizingMaskIntoConstraints = false
+            overlay.backgroundColor = .systemBackground
+            overlay.accessibilityIdentifier = "thingtime-load-failure"
+            overlay.accessibilityViewIsModal = true
+
+            let title = UILabel()
+            title.text = "Thingtime didn't open"
+            title.font = .preferredFont(forTextStyle: .title2)
+            title.adjustsFontForContentSizeCategory = true
+            title.numberOfLines = 0
+            title.textColor = .label
+
+            let detail = UILabel()
+            detail.text = message
+            detail.font = .preferredFont(forTextStyle: .body)
+            detail.adjustsFontForContentSizeCategory = true
+            detail.numberOfLines = 0
+            detail.textColor = .secondaryLabel
+
+            let retry = UIButton(type: .system)
+            retry.setTitle("Try again", for: .normal)
+            retry.titleLabel?.font = .preferredFont(forTextStyle: .headline)
+            retry.accessibilityIdentifier = "thingtime-load-retry"
+            retry.addTarget(self, action: #selector(retryFailedLoad), for: .touchUpInside)
+
+            let stack = UIStackView(arrangedSubviews: [title, detail, retry])
+            let host = (loadedRootURL ?? webView.url)?.host?.lowercased()
+            if host != "thingtime.com" && host != "www.thingtime.com" {
+                let production = UIButton(type: .system)
+                production.setTitle("Open Thingtime.com", for: .normal)
+                production.titleLabel?.font = .preferredFont(forTextStyle: .body)
+                production.accessibilityIdentifier = "thingtime-load-production"
+                production.addTarget(self, action: #selector(openProductionHome), for: .touchUpInside)
+                stack.addArrangedSubview(production)
+            }
+            stack.axis = .vertical
+            stack.alignment = .leading
+            stack.spacing = 12
+            stack.translatesAutoresizingMaskIntoConstraints = false
+            overlay.addSubview(stack)
+            webView.addSubview(overlay)
+            NSLayoutConstraint.activate([
+                overlay.topAnchor.constraint(equalTo: webView.topAnchor),
+                overlay.leadingAnchor.constraint(equalTo: webView.leadingAnchor),
+                overlay.trailingAnchor.constraint(equalTo: webView.trailingAnchor),
+                overlay.bottomAnchor.constraint(equalTo: webView.bottomAnchor),
+                stack.leadingAnchor.constraint(equalTo: overlay.safeAreaLayoutGuide.leadingAnchor, constant: 24),
+                stack.trailingAnchor.constraint(equalTo: overlay.safeAreaLayoutGuide.trailingAnchor, constant: -24),
+                stack.centerYAnchor.constraint(equalTo: overlay.centerYAnchor)
+            ])
+            failureOverlay = overlay
+        }
+
+        @objc private func retryFailedLoad() {
+            guard let webView else { return }
+            hideLoadFailure()
+            guard let target = failedURL ?? loadedRootURL else { return }
+            webView.load(URLRequest(url: target))
+        }
+
+        @objc private func openProductionHome() {
+            openProduction()
         }
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {

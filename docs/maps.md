@@ -51,7 +51,7 @@ so an unconditional map does not need a source wrapper. Place route-bound forms
 and record panels in their own source subtrees. Inert Builder previews retain
 their inherited inspection scope and do not execute the sources.
 
-Builder's **Expand into editable blocks** converts guarded `tt-form`, `tt-select`,
+Builder edits every element of a Component in place (Expand into editable blocks was retired on 18 December 2026; pages expanded earlier keep the blocks described here). Expansion converted guarded `tt-form`, `tt-select`,
 `tt-style`, `tt-change`, `tt-mapbox`, `tt-collection` and repeated `ttEach` nodes
 into normal nested blocks. Each form field, button and repeated-card template
 child keeps its own selection identity. Expansion retains the Component's source
@@ -60,7 +60,7 @@ Action and arguments; saving these intrinsic blocks negotiates `api.things`
 
 ## Provider contract
 
-Negotiate origin-scoped `api.maps` 1.1.0 before `POST /api/v1/maps`.
+Negotiate origin-scoped `api.maps` before `POST /api/v1/maps`.
 Every operation uses the current full-account session and an owned `vaultId`.
 Never put an API token in a saved page, Action, query string or source file.
 
@@ -71,6 +71,12 @@ Never put an API token in a saved page, Action, query string or source file.
   include allowlisted `featureType`, `accuracy`, and `matchCode` metadata when
   supplied by the provider; absence is unknown, never proof of an exact match.
   The saved app decides how to present or select ambiguous candidates.
+- `suggest` also takes two optional inputs since 1.4.0. `country` is one
+  two-letter ISO 3166-1 code or a list of them, and only returns results from
+  those countries. `proximity` is `{lat,lng}` and ranks nearby results first.
+  They apply to `query` and to every entry of `queries`. Null and empty strings
+  count as absent; other invalid values return 400 naming the field. Repeat the
+  same values on the permanent lookup, so the selected result still matches.
 - For multiple address lookups, `suggest` accepts `queries:[{id,query,expectedId?}]`
   instead of `query`, returning `results:[{id,suggestions}]` in caller order.
   IDs must be unique. Repeated address strings share a provider lookup, and the
@@ -83,9 +89,10 @@ Never put an API token in a saved page, Action, query string or source file.
   closed. Permanent Geocoding entitlement, billing and provider conditions apply.
 - `optimize`: `stops` of `{id,coordinates:[longitude,latitude]}`, `profile`
   (`driving`, `driving-traffic`, `walking`, `cycling`) and `roundtrip`.
-  Mapbox Optimization v1 accepts 2–12 stops. Larger catalogues are valid, but
-  this provider cannot optimize them in one request. Do not split a route and
-  claim global optimization. A non-roundtrip fixes first and last stops.
+  Two or more stops, with no maximum. By default the first stop stays first,
+  and a non-roundtrip also keeps the last stop last. Up to 12 stops without
+  constraints use Mapbox Optimization v1; see
+  [Route ordering](#route-ordering-with-constraints-apimaps-130) for the rest.
   The result has `orderedStopIds`, GeoJSON `geometry`, `distanceMeters`,
   `durationSeconds` and `cachePolicy:'transient'`.
 
@@ -94,11 +101,134 @@ URLs and caller-supplied headers are refused. Failures never expose tokens or
 upstream bodies. Responses are private/no-store. Browser programs must avoid
 source-result persistence for temporary geocodes and optimization output.
 
+## Route ordering with constraints (api.maps 1.3.0)
+
+`optimize` orders any number of stops. Every field here is optional; null and
+empty values count as absent.
+
+| Field | Meaning |
+| --- | --- |
+| `stops[].priority` | Whole number from 1; lower is earlier. Absent means none. |
+| `stops[].serviceMinutes` | Time spent at the stop. |
+| `stops[].bufferMinutes` | Slack after the stop, before leaving. |
+| `stops[].window` | Arrival window `{start?, end?}` as `HH:MM`. Arriving early waits until `start`; arriving after `end` is late. |
+| `rules` | `[{before, after}]` stop IDs; `before` is always visited first. |
+| `departAt` | Route start, `08:00` by default. |
+| `priorityMode` | `prefer` (default) pulls prioritised stops earlier as a soft cost. `strict` finishes each priority level before the next, then the rest. |
+| `costSource` | `road` (default) or `straight`. |
+| `fixedStart`, `fixedEnd` | Keep the first or last requested stop in place. `fixedStart` defaults to true, `fixedEnd` to true unless `roundtrip`. |
+
+More than 12 stops, or any of these fields, selects Thingtime's own solver
+(`api/utils/maps/routeOrder.ts`, `solver:'thingtime-route-order'`). Other
+requests still use Mapbox Optimization v1 (`solver:'mapbox-optimization-v1'`),
+whose reply has no schedule.
+
+The solver adds to the reply:
+
+- `schedule:[{id, arrive, start, depart, waitMinutes, lateMinutes, travelMinutesFromPrevious, distanceMetersFromPrevious}]` in visiting order.
+- `legs:[{from, to, travelMinutes, distanceMeters}]`, including the leg home of a roundtrip.
+- `totals:{travelMinutes, serviceMinutes, bufferMinutes, waitMinutes, lateMinutes, finish, distanceMeters}`. `finish` is the return to the start for a roundtrip, otherwise the departure from the last stop.
+- `violations:[{type:'window', stopId, lateMinutes}]`, `costSource` and `solver`.
+
+Clock times keep counting past midnight: `25:10` is 01:10 the next day. Window
+times accept the same form. Clock times round to the minute and minute values
+to a tenth. `distanceMeters` and `durationSeconds` cover travel only and
+come from the same travel table as the schedule.
+
+Rules and strict priorities always hold. Unknown stop IDs, loops, and rules
+that contradict a fixed end or a strict priority return 400 naming the stops.
+Windows are soft: the search strongly avoids lateness and reports what remains.
+The solver is a heuristic (nearest-neighbour start, 2-opt, Or-opt, then seeded
+restarts), so it returns a good order rather than a proven optimum. Its time
+budget bounds improvement only. Pricing and first placing the stops has no stop
+limit, but returns 503 if it would hold the shared server for more than five
+seconds or use up its memory. Otherwise every stop is placed. The same request
+and travel times give the same order unless a slow server reaches that budget.
+
+Results are stable for ties. An input order that is already as good comes back
+unchanged, so optimising `orderedStopIds` again returns the same order. Stops
+at identical coordinates keep their input order unless a rule, a priority, a
+fixed end, a window or extra waiting makes another order better.
+
+`straight` uses great-circle distance × 1.3 at 40 km/h driving, 30 km/h
+driving-traffic, 4.8 km/h walking or 15 km/h cycling. It calls no provider and
+needs no `vaultId`; its line joins the stops directly. A `road` failure is
+returned as an error and never switches to `straight`.
+
+### Working days (api.maps 1.5.0)
+
+An optional `days` object on `optimize` splits the route into days. Each day
+leaves from the start point. It also selects Thingtime's own solver.
+
+| `days` field | Meaning |
+| --- | --- |
+| `dayStart` | `HH:MM`; defaults to `departAt`, and replaces it when both are sent. |
+| `dayEnd` | `HH:MM`, after `dayStart` and at most 24 hours later. |
+| `maxMinutesPerDay` | Longest day, up to 1440. With `dayEnd`, the earlier bound applies. One of the two is required. |
+| `breakMinutes` | One break per day, inside the hours. It follows the first stop finished in the second half of the available day, or the last stop of a shorter day. |
+| `returnToStart` | Drive back each day, inside the hours. Defaults to `roundtrip`. |
+| `maxDays` | Most days to use. Absent means no limit. |
+| `startDate`, `skipWeekdays` | `YYYY-MM-DD` and weekday numbers, 0 (Sunday) to 6. They only label days with dates; `skipWeekdays` does nothing without `startDate`. |
+
+The reply adds:
+
+- `days:[{index, date?, stopIds, start, end, travelMinutes, serviceMinutes, bufferMinutes, waitMinutes, distanceMeters, break?:{start,end}, geometry}]`. `index` counts from 0. `start` is when the day begins and `end` is when it is over, including the drive back. `geometry` is that day's own line.
+- `day` on every `schedule` and `legs` entry. Times are within that day.
+- `unassigned:[{stopId, reason}]`.
+
+| `reason` | The stop is left out because |
+| --- | --- |
+| `too-long` | Its drive, service, buffer and the break are longer than a day. |
+| `window` | Its arrival window cannot be met inside the hours, even alone. |
+| `rule` | A stop that must come before it is unassigned. |
+| `max-days` | It did not fit in `maxDays` days. |
+
+Every stop is in exactly one day or in `unassigned`. The start stop is visited
+once, on day 0; later days only leave from it. `orderedStopIds`, `totals` and
+the top-level distances cover the placed stops of all days, and `totals.finish`
+is the end of the last day. Without `returnToStart`, the top-level `geometry`
+jumps from one day's last stop to the start point, so draw `days[].geometry`.
+
+Rules, strict priorities and a fixed end hold across days: `before` is on an
+earlier day, or earlier the same day. A fixed end is the last stop of the last
+day. Arrival windows apply on whichever day the stop lands and are hard here: a
+stop that would be late moves to another day. With `fixedStart:false` the solver
+picks one start point and uses it for every day. When stops have windows it
+compares first plans from several starts (every possible one up to
+about 95 stops, a few likely ones beyond that), so a start that opens late does not hold up the first day.
+
+With `maxDays`, a fixed end keeps its place: stops before it are left out to
+make room, unless a rule needs them first or the start stop leaves too little
+time. In `strict` mode, once a stop is left out for `max-days`, no stop of a
+less important level is placed. In `prefer` mode priorities stay a soft pull,
+so a prioritised stop can still be left out while others are placed.
+
+`routeDays.ts` orders the whole route first, cuts it where a day is full, then
+moves and swaps stops between days and reorders each day while that lowers the
+cost. It never drives more than that first cut, unless soft priorities or
+windows ask for it. The day search has its own 1.5 second budget.
+
+### Provider usage of one `road` request
+
+Stops at identical coordinates share one table row. For `L` different
+coordinates Mapbox bills `L × L` Matrix elements, sent as one request up to 25
+coordinates (10 for `driving-traffic`) and otherwise `ceil(L/12)²` requests
+(`ceil(L/5)²`). The line takes one Directions request per 24 legs, counted
+separately for each day when `days` is sent. 50 different
+addresses are 2,500 elements in 25 requests; 300 are 90,000 elements in 625.
+Mapbox's default Matrix quota is 60 requests a minute (30 for
+`driving-traffic`), so about 84 different coordinates (25 with traffic) fit
+at once. A larger `road` request gets 429 unless the account has a higher
+quota, and requests already answered are still billed. Use `straight` there.
+The table uses one travel time per pair for the whole day.
+
 ## Storage and attribution
 
 Mapbox Product Terms dated 20 October 2026, section 2.10.1, prohibit caching
-Navigation API results. Standard integration therefore does not store optimized
-order, geometry or estimates. Saved user-entered addresses, contacts, groups and
+Navigation API results. Standard integration therefore does not store provider
+geometry, distances, durations or schedules built from them. The returned
+ordering of the caller's own stop IDs is the caller's plan and may be saved.
+Saved user-entered addresses, contacts, groups and
 chosen stop order are separate user content. A route cache needs a provider
 contract permitting retention; never relabel provider output as user content.
 
@@ -109,6 +239,8 @@ require Google Maps, so do not mix that provider's results into this Mapbox map.
 Keep SDK attribution and navigation safety guidance visible.
 
 Sources: [Mapbox Optimization v1](https://docs.mapbox.com/api/navigation/optimization-v1/),
+[Matrix](https://docs.mapbox.com/api/navigation/matrix/),
+[Directions](https://docs.mapbox.com/api/navigation/directions/),
 [Product Terms](https://www.mapbox.com/legal/service-terms),
 [Geocoding API](https://docs.mapbox.com/api/search/geocoding/),
 [Geocoding storage](https://docs.mapbox.com/help/dive-deeper/understand-temporary-vs-permanent-geocoding/),

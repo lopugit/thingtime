@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { exportTransferPlan } from './exportTransfer';
+import { importTransfer } from './importTransfer';
 import type { ThingDoc } from './things';
 import type { SharedComposition } from '../actions/sharedComposition';
 
@@ -140,4 +141,25 @@ test('live file denial fails, while authorized linked galleries retain URL metad
   assert.deepEqual(linked.plan.attachmentOrder, ['file']);
   assert.deepEqual(linked.plan.links, [{ id: 'file', targetId: 'note', url: 'https://example.com', mediaKind: 'file' }]);
   assert.deepEqual(linked.plan.files, []);
+});
+
+test('import and export hide unexpected failures from the client and keep authored refusals', async () => {
+  const secret = 'connect ECONNREFUSED db-internal.example:27017';
+  const broken = async () => { throw Object.assign(new Error(secret), { name: 'MongoServerSelectionError' }); };
+  assert.deepEqual(await exportTransferPlan({ id: 'owner' }, { ids: ['note'] }, undefined, { read: broken }),
+    { ok: false, status: 422, error: 'Export failed' });
+  const manifest = { format: 'thingtime.transfer', version: 1, roots: ['note'], files: [],
+    things: [{ id: 'note', thingtime: ['note'], crystal: { name: 'Note' } }] };
+  assert.deepEqual(await importTransfer({ id: 'owner' }, { manifest }, undefined, { create: broken }),
+    { ok: false, status: 400, error: 'Import failed' });
+
+  // A plain Error is not proof of an authored message, so the class decides.
+  const emoji = { read: async () => doc('smile', ['custom-emoji']),
+    readEmoji: async () => ({ thing: { id: 'smile', thingtime: ['custom-emoji'], crystal: { name: 'smile', emojiFileId: 'pending' } } }) };
+  assert.match((await exportTransferPlan({ id: 'owner' }, { ids: ['smile'], includeFiles: false }, undefined, emoji) as any).error, /download a ZIP with files included/);
+  assert.match((await importTransfer({ id: 'owner' }, { manifest: { ...manifest, surprise: true } }) as any).error, /Unsupported transfer field: surprise/);
+  // An attachment refusal keeps its retry hint.
+  assert.deepEqual(await exportTransferPlan({ id: 'owner' }, { ids: ['note'] }, undefined, {
+    read: async () => { throw { ok: false, status: 409, error: 'Still storing', code: 'upload_initializing', retryable: true, stack: secret }; }
+  }), { ok: false, status: 409, error: 'Still storing', code: 'upload_initializing', retryable: true });
 });

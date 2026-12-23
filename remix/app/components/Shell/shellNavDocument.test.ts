@@ -7,16 +7,18 @@ import { APP_SUITE_LIST } from '~/schemas/appSuites/index';
 import { suiteAppPageKey } from '~/schemas/behaviourSuites';
 import { defaultSettingsPageDocument, settingsPageDocumentCacheKey, settingsPageKeyFor } from './shellNavDocument';
 import { COMPONENTS_PAGE_KEY, componentsPageDocumentCacheKey, defaultComponentsPageDocument } from './shellNavDocument';
-import { DRAWER_PAGE_KEY, FEED_PAGE_KEY, LOPU_PAGE_KEY, MESSAGES_PAGE_KEY, NOTIFICATIONS_PAGE_KEY, PROFILE_PAGE_KEY, SEARCH_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, acceptResolvedNav, defaultDrawerDocument, defaultFeedPageDocument, defaultLopuPageDocument, defaultMessagesPageDocument, defaultNavDocument, defaultNotificationsPageDocument, defaultProfilePageDocument, defaultSearchPageDocument, defaultThingPageDocument, defaultThingsPageDocument, drawerDocumentCacheKey, feedPageDocumentCacheKey, lopuPageDocumentCacheKey, messagesPageDocumentCacheKey, navComponentRef, notificationsPageDocumentCacheKey, navDocumentCacheKey, profilePageDocumentCacheKey, searchPageDocumentCacheKey, thingPageDocumentCacheKey, thingsPageDocumentCacheKey } from './shellNavDocument';
+import { acceptOwnerProfile, ownerProfileDocumentCacheKey, profilePageSharing } from './shellNavDocument';
+import { DRAWER_PAGE_KEY, FEED_PAGE_KEY, LOPU_PAGE_KEY, MESSAGES_PAGE_KEY, NOTIFICATIONS_PAGE_KEY, PROFILE_PAGE_KEY, SCHEMAS_PAGE_KEY, SEARCH_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, acceptResolvedNav, defaultDrawerDocument, defaultFeedPageDocument, defaultLopuPageDocument, defaultMessagesPageDocument, defaultNavDocument, defaultNotificationsPageDocument, defaultProfilePageDocument, defaultSchemasPageDocument, defaultSearchPageDocument, defaultThingPageDocument, defaultThingsPageDocument, drawerDocumentCacheKey, feedPageDocumentCacheKey, lopuPageDocumentCacheKey, messagesPageDocumentCacheKey, navComponentRef, notificationsPageDocumentCacheKey, navDocumentCacheKey, profilePageDocumentCacheKey, schemasPageDocumentCacheKey, searchPageDocumentCacheKey, thingPageDocumentCacheKey, thingsPageDocumentCacheKey } from './shellNavDocument';
 import { thingtimeFeedPageComponent } from '../../schemas/thingtimeApp/feedPageComponent';
 import { thingtimeLopuPageComponent } from '../../schemas/thingtimeApp/lopuPageComponent';
 import { thingtimeMessagesPageComponent } from '../../schemas/thingtimeApp/messagesPageComponent';
 import { thingtimeNotificationsPageComponent } from '../../schemas/thingtimeApp/notificationsPageComponent';
+import { thingtimeSchemasPageComponent } from '../../schemas/thingtimeApp/schemasPageComponent';
 import { thingtimeSearchPageComponent } from '../../schemas/thingtimeApp/searchPageComponent';
 import { thingtimeComponentsPageComponent } from '../../schemas/thingtimeApp/componentsPageComponent';
 import { settingsPageKey, thingtimeSettingsPageComponents } from '../../schemas/thingtimeApp/settingsPageComponents';
 import { SETTINGS_TABS } from '../Settings/settingsTabs';
-import { thingtimeProfilePageComponent } from '../../schemas/thingtimeApp/profilePageComponent';
+import { THINGTIME_PROFILE_SECTIONS } from '../../schemas/thingtimeApp/profilePageComponent';
 import { thingtimeThingsPageComponent } from '../../schemas/thingtimeApp/thingsPageComponent';
 import { thingtimeThingPageComponent } from '../../schemas/thingtimeApp/thingPageComponent';
 
@@ -91,14 +93,15 @@ test('the Thing page document is one Component block over the code-defined page,
 	assert.notEqual(thingPageDocumentCacheKey('a', 'home'), drawerDocumentCacheKey('a', 'home'));
 });
 
-test('the profile document is one Component block over the code-defined page, on the suite\'s profile page', () => {
+test('the profile document is one Component block per section over the code-defined sections, on the suite\'s profile page', () => {
 	const document = defaultProfilePageDocument();
 	assert.equal(document.pageId, null);
-	assert.equal((document.blocks[0] as { component?: string }).component, 'app-thingtime-profile');
-	assert.equal(document.componentsByRef['app-thingtime-profile']?.crystal?.render, thingtimeProfilePageComponent.render);
+	assert.deepEqual(document.blocks.map((block) => (block as { component?: string }).component), THINGTIME_PROFILE_SECTIONS.map((section) => `app-thingtime-${section.key}`));
+	assert.equal(new Set(document.blocks.map((block) => block.id)).size, THINGTIME_PROFILE_SECTIONS.length);
+	for (const section of THINGTIME_PROFILE_SECTIONS) assert.equal(document.componentsByRef[`app-thingtime-${section.key}`]?.crystal?.render, section.render);
 	const suite = APP_SUITE_LIST.find((entry) => entry.key === THINGTIME_APP_KEY)!;
 	assert.equal(suiteAppPageKey(suite, 'profile'), PROFILE_PAGE_KEY);
-	assert.ok(suite.components?.some((component) => component.key === thingtimeProfilePageComponent.key));
+	for (const section of THINGTIME_PROFILE_SECTIONS) assert.ok(suite.components?.some((component) => component.key === section.key));
 	const page = { id: 'page-4', author: { id: 'viewer' }, crystal: { pageKey: PROFILE_PAGE_KEY, blocks: [] } };
 	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', PROFILE_PAGE_KEY)?.pageId, 'page-4');
 	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', THING_PAGE_KEY), null);
@@ -195,6 +198,20 @@ test('the search document is one Component block over the code-defined page, on 
 	assert.notEqual(searchPageDocumentCacheKey('a', 'home'), notificationsPageDocumentCacheKey('a', 'home'));
 });
 
+test('the schemas document is one Component block over the code-defined page, on the suite\'s schemas page', () => {
+	const document = defaultSchemasPageDocument();
+	assert.equal(document.pageId, null);
+	assert.equal((document.blocks[0] as { component?: string }).component, 'app-thingtime-schemas');
+	assert.equal(document.componentsByRef['app-thingtime-schemas']?.crystal?.render, thingtimeSchemasPageComponent.render);
+	const suite = APP_SUITE_LIST.find((entry) => entry.key === THINGTIME_APP_KEY)!;
+	assert.equal(suiteAppPageKey(suite, 'schemas'), SCHEMAS_PAGE_KEY);
+	assert.ok(suite.components?.some((component) => component.key === thingtimeSchemasPageComponent.key));
+	const page = { id: 'page-11', author: { id: 'viewer' }, crystal: { pageKey: SCHEMAS_PAGE_KEY, blocks: [] } };
+	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', SCHEMAS_PAGE_KEY)?.pageId, 'page-11');
+	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', SEARCH_PAGE_KEY), null);
+	assert.notEqual(schemasPageDocumentCacheKey('a', 'home'), searchPageDocumentCacheKey('a', 'home'));
+});
+
 test('the Components document is one Component block over the code-defined page, on the suite\'s components page', () => {
 	const document = defaultComponentsPageDocument();
 	assert.equal(document.pageId, null);
@@ -221,4 +238,39 @@ test('the Lopu document is one Component block over the code-defined page, on th
 	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', LOPU_PAGE_KEY)?.pageId, 'page-11');
 	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', SEARCH_PAGE_KEY), null);
 	assert.notEqual(lopuPageDocumentCacheKey('a', 'home'), searchPageDocumentCacheKey('a', 'home'));
+});
+
+test("another person's profile page is accepted only from its owner", () => {
+	const crystal = { pageKey: PROFILE_PAGE_KEY, blocks: [{ id: 'a', type: 'component' }] };
+	// The resolver reports source 'system' for a page the viewer does not own.
+	const shared = (page: Record<string, unknown> = {}) => resolved({ source: 'system' }, { author: { id: 'owner' }, crystal, ...page });
+	assert.deepEqual(acceptOwnerProfile(shared(), 'owner'), { pageId: 'page-1', blocks: crystal.blocks, componentsByRef: {} });
+	assert.equal(acceptOwnerProfile(shared({ author: { id: 'someone-else' } }), 'owner'), null);
+	// A system-seeded page has no author.
+	assert.equal(acceptOwnerProfile(shared({ author: null }), 'owner'), null);
+	assert.equal(acceptOwnerProfile(shared({ author: { id: '' } }), ''), null);
+	assert.equal(acceptOwnerProfile(shared({ crystal: { ...crystal, pageKey: THING_PAGE_KEY } }), 'owner'), null);
+	assert.equal(acceptOwnerProfile(shared({ executionHeld: true }), 'owner'), null);
+	assert.equal(acceptOwnerProfile(shared({ crystal: { pageKey: PROFILE_PAGE_KEY } }), 'owner'), null);
+	assert.equal(acceptOwnerProfile(shared({ id: undefined }), 'owner'), null);
+	assert.equal(acceptOwnerProfile(null, 'owner'), null);
+	// It never passes as the visitor's own page.
+	assert.equal(acceptResolvedNav(shared(), 'viewer', PROFILE_PAGE_KEY), null);
+});
+
+test("another person's cached profile page is keyed by viewer, owner and data plane, apart from the viewer's own", () => {
+	const key = ownerProfileDocumentCacheKey('viewer', 'owner', 'home');
+	assert.equal(key, 'tt-shell-profile-of:home:viewer:owner');
+	assert.equal(ownerProfileDocumentCacheKey(null, 'owner', 'home'), 'tt-shell-profile-of:home:anon:owner');
+	const others = [ownerProfileDocumentCacheKey('b', 'owner', 'home'), ownerProfileDocumentCacheKey('viewer', 'b', 'home'), ownerProfileDocumentCacheKey('viewer', 'owner', 'eu'), profilePageDocumentCacheKey('viewer', 'home'), profilePageDocumentCacheKey('owner', 'home')];
+	assert.ok(!others.includes(key));
+});
+
+test('the profile sharing switch reads the page audience', () => {
+	assert.equal(profilePageSharing(['tt:user']), 'private');
+	assert.equal(profilePageSharing(['tt:all']), 'public');
+	assert.equal(profilePageSharing(['tt:hidden', 'tt:user']), 'custom');
+	assert.equal(profilePageSharing(['-tt:all', 'tt:userFriends', 'tt:user']), 'custom');
+	assert.equal(profilePageSharing(['tt:custom', 'tt:all']), 'custom');
+	assert.equal(profilePageSharing(['tt:inherit']), 'custom');
 });

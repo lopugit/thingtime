@@ -248,6 +248,8 @@ export const ALLOWED_PROPS = new Set([
 	'data-tt-private-text',
 	// Inert editor address, validated against the authored template before editing.
 	'data-tt-label-key',
+	// Builder edit chrome: an element's path in its Component template.
+	'data-tt-node',
 	// Inert state flag ("true"/"false") read only by the QUIET selected-state styles.
 	'data-tt-selected'
 ]);

@@ -4,6 +4,8 @@ import { Box, Button, Flex, Image } from '@chakra-ui/react';
 import { ThingActionMenuButton } from '../Thingtime/ContextMenu/ThingActionMenuButton';
 import { buildThingEntityMenu } from '../Thingtime/ContextMenu/thingEntityMenu';
 
+import { NameWithBadges } from '~/components/Badges/UserBadges';
+import { badgeUserId } from '~/components/Badges/userBadgesCore';
 import { ReactionControl } from '../Feed/ReactionControl';
 import { PostAttachments } from '../Attachments/PostAttachments';
 import { timeAgo } from '../Feed/feedTypes';
@@ -136,6 +138,8 @@ export const MessageRow = (props: MessageRowProps) => {
       : message.author
         ? getUserDisplayName(message.author)
         : 'Someone';
+  // Imported and AI authors are not Thingtime users.
+  const badgesOf = message.externalSource ? null : badgeUserId(member?.profile || message.author);
   // @mentions link to profiles; custom :emoji: tokens render inside the rest
   // (your own bubble is accent-coloured, so its mentions inherit the bubble's text colour)
   const bodyText = message.deleted ? null : (
@@ -308,7 +312,11 @@ export const MessageRow = (props: MessageRowProps) => {
           <Box maxWidth="min(72%, 480px)" minWidth={0}>
             {!isMine && !grouped ? (
               <Box fontSize="11px" color="var(--tt-muted, #9a9aa6)" marginBottom="2px" marginLeft={2}>
-                {displayName}
+                <NameWithBadges userId={badgesOf} size="xs">
+                  <Box overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap" title={displayName}>
+                    {displayName}
+                  </Box>
+                </NameWithBadges>
               </Box>
             ) : null}
             {quotedReply}
@@ -369,12 +377,15 @@ export const MessageRow = (props: MessageRowProps) => {
         <Box flex={1} minWidth={0}>
           {!grouped ? (
             <Flex align="baseline" gap={2}>
-              <Box fontWeight={700} fontSize="13.5px">
-                {displayName}
-              </Box>
+              <NameWithBadges userId={badgesOf} size="xs">
+                <Box fontWeight={700} fontSize="13.5px" overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap" title={displayName}>
+                  {displayName}
+                </Box>
+              </NameWithBadges>
               {message.externalSource ? (
                 <Box
                   as="span"
+                  flexShrink={0}
                   fontSize="9px"
                   lineHeight="16px"
                   paddingX="6px"
@@ -385,7 +396,7 @@ export const MessageRow = (props: MessageRowProps) => {
                   {isLopuAiSource(message.externalSource) ? 'assistant' : 'imported'}
                 </Box>
               ) : null}
-              <Box fontSize="11px" color="var(--tt-faint, #b9b9c3)">
+              <Box fontSize="11px" color="var(--tt-faint, #b9b9c3)" flexShrink={0}>
                 {timeAgo(message.createdAt)}
               </Box>
             </Flex>

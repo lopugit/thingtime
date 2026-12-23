@@ -1,5 +1,7 @@
 import { Box, Flex, Text } from '@chakra-ui/react';
 
+import { NameWithBadges } from '~/components/Badges/UserBadges';
+import { badgeUserId } from '~/components/Badges/userBadgesCore';
 import type { CurrentUser } from '~/hooks/useCurrentUser';
 import { RAINBOW } from '~/theme/rainbow';
 import { getUserDisplayName, getUserIdentityDetail } from '~/utils/userIdentity';
@@ -23,9 +25,11 @@ export const UserCard = ({ user, children }: { user: NonNullable<CurrentUser>; c
       <Text fontSize="3xl" lineHeight={1}>
         🦄
       </Text>
-      <Text fontSize="xl" fontWeight="700" wordBreak="break-word">
-        {getUserDisplayName(user)}
-      </Text>
+      <NameWithBadges userId={badgeUserId(user)}>
+        <Text fontSize="xl" fontWeight="700" wordBreak="break-word">
+          {getUserDisplayName(user)}
+        </Text>
+      </NameWithBadges>
       <Text fontSize="sm" color="gray.500" wordBreak="break-word">
         {getUserIdentityDetail(user)}
       </Text>

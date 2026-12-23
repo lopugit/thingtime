@@ -4,8 +4,10 @@ import { openSharePreview } from '~/components/Sharing/sharePreviewLink';
 import React from 'react';
 import { Box, Button, Center, Flex, Text } from '@chakra-ui/react';
 import { Link, useNavigate } from 'react-router';
-import { SlidersHorizontal } from 'lucide-react';
+import { CalendarDays, Share, SlidersHorizontal } from 'lucide-react';
 
+import { AdminUserBadges } from '~/components/Badges/AdminUserBadges';
+import { NameWithSlot, UserBadges } from '~/components/Badges/UserBadges';
 import { ActivityHeatmap } from './ActivityHeatmap';
 import { EditProfileModal } from './EditProfileModal';
 import { RelationshipControls } from './RelationshipControls';
@@ -32,7 +34,9 @@ import type { PostChange, PublicPost, PublicProfile } from '~/components/Feed/fe
 import { LOGIN_TO_CLAIM_LABEL, getUserDisplayName, getUserIdentityDetail, getUserMention } from '~/utils/userIdentity';
 import { MentionText } from '~/components/Mentions/MentionText';
 import { isBuilderNavVariant, readNavVariantCache } from '~/components/Nav/navVariant';
-import { useNavVariant } from '~/components/Nav/useNavVariant';
+import { useNavVariant, useProfileLayout } from '~/components/Nav/useNavVariant';
+import { visitorProfileHandlers, type ShellCommandHandlers } from '~/components/Shell/shellCommands';
+import { useOwnerProfileDocument } from '~/components/Shell/useOwnerProfileDocument';
 import { useElectronDesktop } from '~/components/Shell/ShellProvider';
 import { isElectronDesktop } from '~/utils/electronBridge';
 
@@ -70,7 +74,7 @@ const formatJoined = (iso: string): string | null => {
 
 // Banner strip: image when a URL is set, animated rainbow fallback otherwise.
 // Shared with EditProfileModal's live preview.
-export const ProfileBanner = (props: { bannerUrl: string | null; presentation?: ImagePresentation | null; height: string | string[]; radius?: string }) => {
+export const ProfileBanner = (props: { bannerUrl: string | null; presentation?: ImagePresentation | null; height: string | string[]; radius?: string | string[] }) => {
   const src = (props.bannerUrl || '').trim();
 
   return (
@@ -93,7 +97,7 @@ export const ProfileBanner = (props: { bannerUrl: string | null; presentation?: 
 
 // Avatar circle: image when a URL is set, rainbow initial otherwise (the
 // UserAvatarCircle idiom, sized). Shared with EditProfileModal's live preview.
-export const ProfileAvatarCircle = (props: { avatarUrl: string | null; presentation?: ImagePresentation | null; name: string; size: string; fontSize?: string; borderWidth?: string }) => {
+export const ProfileAvatarCircle = (props: { avatarUrl: string | null; presentation?: ImagePresentation | null; name: string; size: string | string[]; fontSize?: string; borderWidth?: string; ringColor?: string }) => {
   const src = (props.avatarUrl || '').trim();
   const initial = (props.name || '?').trim().charAt(0).toUpperCase() || '?';
 
@@ -104,7 +108,7 @@ export const ProfileAvatarCircle = (props: { avatarUrl: string | null; presentat
       height={props.size}
       borderRadius="999px"
       overflow="hidden"
-      border={props.borderWidth ? `${props.borderWidth} solid var(--tt-card, #ffffff)` : undefined}
+      border={props.borderWidth ? `${props.borderWidth} solid ${props.ringColor || 'var(--tt-card, #ffffff)'}` : undefined}
       background={src ? 'var(--tt-surface-alt, #f5f5f7)' : RAINBOW}
       color="white"
       fontFamily="heading"
@@ -115,6 +119,31 @@ export const ProfileAvatarCircle = (props: { avatarUrl: string | null; presentat
     </Center>
   );
 };
+
+// A section: the 680px column, edge to edge on a phone and with a 16px gutter
+// from sm. INSET is the one text inset; GUTTER keeps native cards off a phone's edge.
+const SECTION = { width: '100%', maxWidth: '712px', marginX: 'auto', paddingX: [0, 4] };
+const INSET = [4, 6];
+const GUTTER = [4, 0];
+const BANNER_RADIUS = ['0', 'var(--tt-radius-lg, 16px)'];
+const QUIET_HOVER = { bg: 'var(--tt-surface-hover, #ececee)' };
+const RAINBOW_BUTTON = {
+  color: 'white',
+  fontFamily: 'heading',
+  fontWeight: '600',
+  background: RAINBOW,
+  backgroundSize: 'calc(100px + 200%)',
+  sx: { animation: RAINBOW_ANIM },
+  _hover: { opacity: 0.9 },
+  _active: { opacity: 0.75 },
+  borderRadius: 'var(--tt-radius-sm, 8px)'
+};
+
+const RainbowTitle = (props: { children: React.ReactNode }) => (
+  <Box as="h1" fontFamily="heading" fontSize="2xl" fontWeight={700} letterSpacing="-0.02em" background={RAINBOW_TEXT} backgroundSize="calc(100px + 200%)" sx={{ WebkitBackgroundClip: 'text', backgroundClip: 'text', WebkitTextFillColor: 'transparent', animation: RAINBOW_ANIM }}>
+    {props.children}
+  </Box>
+);
 
 const Eyebrow = (props: { children: React.ReactNode }) => (
 	<Text fontFamily="mono" fontSize="10px" fontWeight={600} letterSpacing="0.08em" textTransform="uppercase" color="var(--tt-muted, #9a9aa6)">
@@ -434,15 +463,30 @@ export const ProfilePage = (props: ProfilePageProps) => {
     });
   };
 
+  // Another person's profile draws the layout they share, unless the viewer
+  // turned that off. The server decides who may read it (customPageId).
+  const profileLayout = useProfileLayout();
+  const showsOwnerLayout = !isSelf && !!username && !electron && profileLayout.layout !== 'mine';
+  const remoteProfile = remote.status === 'loaded' ? remote.profile : null;
+  const customPageId = (showsOwnerLayout && remoteProfile?.customPageId) || null;
+  const layoutKnown = showsOwnerLayout && profileLayout.ready;
+  const ownerPage = useOwnerProfileDocument(layoutKnown ? customPageId : null, layoutKnown ? remoteProfile?.id || null : null);
+  const ownerPagePending = !!customPageId && (!profileLayout.ready || ownerPage.pending);
+  const foreign = ownerPage.document ? { document: ownerPage.document, limits: ownerPage.limits } : undefined;
+  React.useEffect(() => {
+    if (customPageId) void loadShellPageHost();
+  }, [customPageId]);
+
   // What the page shows: signed out with no username, no such profile, still
   // loading someone else's profile, or the profile.
-  const pageState = !user && !username ? 'anonymous' : !isSelf && remote.status === 'missing' ? 'missing' : !isSelf && remote.status !== 'loaded' ? 'loading' : 'ready';
+  const pageState = !user && !username ? 'anonymous' : !isSelf && remote.status === 'missing' ? 'missing' : !isSelf && (remote.status !== 'loaded' || ownerPagePending) ? 'loading' : 'ready';
 
   const profile =
     pageState !== 'ready'
       ? null
       : isSelf && user
         ? {
+            id: user.id,
             username: user.username,
             displayName: user.displayName,
             temporary: user.temporary,
@@ -469,10 +513,18 @@ export const ProfilePage = (props: ProfilePageProps) => {
   const advancedLabel = appliedAdvanced ? 'Advanced · on 🔬' : 'Advanced 🔬';
 
   // The native parts, shared by both layouts.
-  const bannerPart = profile ? <ProfileBanner bannerUrl={profile.bannerUrl} presentation={profile.bannerPresentation} height={['140px', '220px']} /> : null;
-  const avatarPart = profile ? <ProfileAvatarCircle avatarUrl={profile.avatarUrl} presentation={profile.avatarPresentation} name={getUserDisplayName(profile)} size="96px" borderWidth="4px" /> : null;
+  const bannerPart = profile ? <ProfileBanner bannerUrl={profile.bannerUrl} presentation={profile.bannerPresentation} height={['140px', '220px']} radius={BANNER_RADIUS} /> : null;
+  const avatarPart = profile ? <ProfileAvatarCircle avatarUrl={profile.avatarUrl} presentation={profile.avatarPresentation} name={getUserDisplayName(profile)} size={['88px', '120px']} fontSize="4xl" borderWidth="4px" ringColor="var(--tt-surface, #fafafb)" /> : null;
   const bioPart = profile?.bio ? <MentionText text={profile.bio} /> : null;
-  const relationshipsPart = profile && !temporaryProfile ? <RelationshipControls username={profile.username} isSelf={isSelf} /> : null;
+  const badgesPart = profile && !temporaryProfile ? <UserBadges userId={profile.id} /> : null;
+  // The admin's badge control rides with the counts, so saved profile pages show it too.
+  const relationshipsPart =
+    profile && !temporaryProfile ? (
+      <>
+        <RelationshipControls username={profile.username} isSelf={isSelf} />
+        {user?.isAdmin && <AdminUserBadges key={profile.id} userId={profile.id} label={getUserDisplayName(profile)} />}
+      </>
+    ) : null;
   const heatmapPart = profile && !temporaryProfile ? <ActivityHeatmap username={profile.username} /> : null;
   const filtersPart =
     profile && !temporaryProfile && advancedFilters.open ? (
@@ -494,329 +546,266 @@ export const ProfilePage = (props: ProfilePageProps) => {
     if (profile) openSharePreview(`/profile/${encodeURIComponent(profile.username)}`);
   };
 
+  const loadingView = (
+    <Box {...SECTION}>
+      <Box width="100%" height={['140px', '220px']} mt={[0, 4]} borderRadius={BANNER_RADIUS} background="var(--tt-surface-alt, #f5f5f7)" />
+      <Text mt={4} px={INSET} fontSize="sm" color="var(--tt-muted, #9a9aa6)">
+        Loading profile ⏳
+      </Text>
+    </Box>
+  );
+
+  // The native layout: the same sections, top to bottom, as the Builder page
+  // (schemas/thingtimeApp/profilePageComponent.ts). Keep the two in step.
   const renderNative = (): React.ReactNode => {
-    // logged-out visitor with no username param — hero copied verbatim from the
-    // previous routes/profile.tsx
+    // logged-out visitor with no username param
     if (!user && !username) {
       return (
-			<Flex minHeight="100vh" width="100%" align="center" justify="center" direction="column" gap={4} background="var(--tt-surface, #fafafb)">
-				<Box fontFamily="heading" fontSize="xs" fontWeight="600" letterSpacing="0.14em" textTransform="uppercase" color="var(--tt-muted, #9a9aa6)">
-            Thingtime · Profile
-          </Box>
-          <Box
-            as="h1"
-            fontFamily="heading"
-            fontSize="2xl"
-            fontWeight="700"
-            letterSpacing="-0.02em"
-            background={RAINBOW_TEXT}
-            backgroundSize="calc(100px + 200%)"
-            sx={{
-              WebkitBackgroundClip: 'text',
-              backgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
-              animation: 'var(--tt-rainbow-anim, moving-rainbow 5s linear infinite)'
-            }}
-          >
-            You're not logged in ✨
-          </Box>
-          <Text color="var(--tt-text, #5a5a66)">Log in to see your things.</Text>
-          <Link to="/login">
-            <Button
-              mt={2}
-              color="white"
-              fontFamily="heading"
-              fontWeight="600"
-              background={RAINBOW}
-              backgroundSize="calc(100px + 200%)"
-              sx={{ animation: 'var(--tt-rainbow-anim, moving-rainbow 5s linear infinite)' }}
-              _hover={{ opacity: 0.9 }}
-              borderRadius="var(--tt-radius-sm, 8px)"
-            >
-              Log in 🗝️ →
-            </Button>
-          </Link>
-        </Flex>
+        <Box {...SECTION}>
+          <Flex minHeight="calc(100vh - 200px)" width="100%" align="center" justify="center" direction="column" textAlign="center" gap={4} px={4}>
+            <Box fontFamily="heading" fontSize="xs" fontWeight="600" letterSpacing="0.14em" textTransform="uppercase" color="var(--tt-muted, #9a9aa6)">
+              Thingtime · Profile
+            </Box>
+            <RainbowTitle>You're not logged in ✨</RainbowTitle>
+            <Text color="var(--tt-text, #5a5a66)">Log in to see your things.</Text>
+            <Link to="/login">
+              <Button mt={2} {...RAINBOW_BUTTON}>
+                Log in 🗝️ →
+              </Button>
+            </Link>
+          </Flex>
+        </Box>
       );
     }
 
-    const pageShell = (children: React.ReactNode) => (
-      <Flex
-        minHeight="100vh"
-        width="100%"
-        direction="column"
-        align="center"
-        background="var(--tt-surface, #fafafb)"
-        paddingTop="calc(var(--thingtime-safe-area-top, 0px) + var(--tt-nav-clearance, 54px))"
-        paddingBottom={16}
-      >
-        <Flex direction="column" width={['100%', '680px']} px={4} pt={[4, 6]}>
-          {children}
-        </Flex>
-      </Flex>
-    );
-
     // public mode — profile not found
     if (!isSelf && remote.status === 'missing') {
-      return pageShell(
-        <Flex direction="column" align="center" textAlign="center" gap={4} pt={[12, 20]}>
-          <Eyebrow>Thingtime · Profile</Eyebrow>
-          <Box
-            as="h1"
-            fontFamily="heading"
-            fontSize="2xl"
-            fontWeight={700}
-            letterSpacing="-0.02em"
-            background={RAINBOW_TEXT}
-            backgroundSize="calc(100px + 200%)"
-            sx={{
-              WebkitBackgroundClip: 'text',
-              backgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
-              animation: RAINBOW_ANIM
-            }}
-          >
-            Profile not found 🌫️
-          </Box>
-          <Text color="var(--tt-text, #5a5a66)">No one goes by @{username} here (yet).</Text>
-          <Link to="/feed">
-            <Button
-              size="sm"
-              variant="outline"
-              _hover={{ bg: 'var(--tt-surface-alt, #f5f5f7)' }}
-              borderRadius="var(--tt-radius-sm, 8px)"
-            >
-              Back to the feed 🌈
-            </Button>
-          </Link>
-        </Flex>
+      return (
+        <Box {...SECTION}>
+          <Flex direction="column" align="center" textAlign="center" gap={4} px={4} pt={[16, '104px']}>
+            <Eyebrow>Thingtime · Profile</Eyebrow>
+            <RainbowTitle>Profile not found 🌫️</RainbowTitle>
+            <Text color="var(--tt-text, #5a5a66)">No one goes by @{username} here (yet).</Text>
+            <Link to="/feed">
+              <Button variant="outline" _hover={QUIET_HOVER}>
+                Back to the feed 🌈
+              </Button>
+            </Link>
+          </Flex>
+        </Box>
       );
     }
 
     // public mode — still loading
-    if (!isSelf && remote.status !== 'loaded') {
-      return pageShell(
-        <>
-				<Box width="100%" height={['140px', '220px']} borderRadius="var(--tt-radius-lg, 16px)" background="var(--tt-surface-alt, #f5f5f7)" />
-          <Text mt={4} px={[4, 6]} fontSize="sm" color="var(--tt-muted, #9a9aa6)">
-            Loading profile ⏳
-          </Text>
-        </>
-      );
-    }
+    if (pageState === 'loading') return loadingView;
 
     if (!profile) return null;
 
-    return pageShell(
+    return (
       <>
-        {bannerPart}
+        {/* Header: banner, picture, name, details and actions. */}
+        <Box {...SECTION}>
+          <Box pt={[0, 4]}>{bannerPart}</Box>
 
-        <Flex px={[4, 6]} marginTop="-48px" position="relative" zIndex={1}>
-          {avatarPart}
-        </Flex>
-
-        <Box px={[4, 6]} pt={3} whiteSpace="normal">
-          <Text fontFamily="heading" fontSize="2xl" fontWeight={700} letterSpacing="-0.02em" color="var(--tt-ink, #16161a)">
-            {getUserDisplayName(profile)}
-          </Text>
-          <Text fontSize="sm" color="var(--tt-muted, #9a9aa6)">
-            {getUserIdentityDetail(profile)}
-          </Text>
-          {isSelf && user && !temporaryProfile && user.hideEmailOnProfile === false && (
-            <Text mt={1} fontSize="sm" color="var(--tt-text, #5a5a66)">
-              {user.email} {user.emailVerified ? '✅' : '· ✉️ unverified'}
-            </Text>
-          )}
-
-          {profile.bio ? (
-            <Text mt={3} fontSize="sm" color="var(--tt-text, #5a5a66)" whiteSpace="pre-wrap">
-              {bioPart}
-            </Text>
-          ) : isSelf && !temporaryProfile ? (
-            <Text mt={3} fontSize="sm" color="var(--tt-muted, #9a9aa6)">
-              No bio yet ✍️
-            </Text>
-          ) : null}
-
-          {metaParts.length > 0 && (
-            <Text mt={2} fontSize="xs" color="var(--tt-muted, #9a9aa6)">
-              {metaParts.join(' · ')}
-            </Text>
-          )}
-
-          {/* follower/following/friend counts + follow/friend actions (and the
-          pending friend-request inbox on your own profile) */}
-          {relationshipsPart}
-          {!temporaryProfile && <Button mt={3} variant="outline" size="sm" onClick={shareProfile}>Share link & customise preview</Button>}
-
-          {wornTheme && (
-            <Box
-              as="button"
-              type="button"
-              onClick={handleWornChipClick}
-              mt={3}
-              p="1.5px"
-              borderRadius="999px"
-              background={RAINBOW}
-              backgroundSize="calc(100px + 200%)"
-              sx={{ animation: RAINBOW_ANIM }}
-              cursor="pointer"
-              display="inline-flex"
-              title={
-                isSelf
-                  ? 'Your active theme — open the Theme Studio'
-                  : tryingOn
-                    ? 'Take their theme off'
-                    : 'Preview Thingtime through their eyes'
-              }
-            >
-              <Flex
-                alignItems="center"
-                columnGap="6px"
-                px={3}
-                py="5px"
-                borderRadius="999px"
-                background="var(--tt-card, #fff)"
-                fontSize="13px"
-                fontWeight={600}
-                color="var(--tt-text, #5a5a66)"
-                transition="background 140ms ease"
-                _hover={{ background: 'var(--tt-surface-alt, #f5f5f7)' }}
-              >
-                {isSelf
-                  ? `Wearing "${wornTheme.name}" 🌈`
-                  : tryingOn
-                    ? `Wearing "${wornTheme.name}" ✓ — take it off`
-                    : `Wearing "${wornTheme.name}" 🌈 — try it on`}
-              </Flex>
-            </Box>
-          )}
-
-          {isSelf && user?.temporary ? (
-            <Flex mt={4} columnGap={2} rowGap={2} flexWrap="wrap">
-              <Link to="/login">
-                <Button
-                  size="sm"
-                  color="white"
-                  fontFamily="heading"
-                  fontWeight="600"
-                  background={RAINBOW}
-                  backgroundSize="calc(100px + 200%)"
-                  sx={{ animation: RAINBOW_ANIM }}
-                  _hover={{ opacity: 0.9 }}
-                  borderRadius="var(--tt-radius-sm, 8px)"
-                >
-                  {LOGIN_TO_CLAIM_LABEL}
-                </Button>
-              </Link>
-              <Link to="/register">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  _hover={{ bg: 'var(--tt-surface-alt, #f5f5f7)' }}
-                  borderRadius="var(--tt-radius-sm, 8px)"
-                >
-                  Create account
-                </Button>
-              </Link>
+          <Flex px={INSET} alignItems="flex-start" justifyContent="space-between" columnGap={3} minHeight="44px" position="relative">
+            <Flex flexShrink={0} marginTop={['-44px', '-60px']}>
+              {avatarPart}
             </Flex>
-          ) : isSelf && user ? (
-            <Flex mt={4} columnGap={2} rowGap={2} flexWrap="wrap">
-              <Button
-                size="sm"
-                onClick={() => setEditOpen(true)}
-                color="white"
-                fontFamily="heading"
-                fontWeight="600"
-                background={RAINBOW}
-                backgroundSize="calc(100px + 200%)"
-                sx={{ animation: RAINBOW_ANIM }}
-                _hover={{ opacity: 0.9 }}
-                borderRadius="var(--tt-radius-sm, 8px)"
-              >
-                Edit profile ✏️
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => navigate('/settings')}
-                _hover={{ bg: 'var(--tt-surface-alt, #f5f5f7)' }}
-                borderRadius="var(--tt-radius-sm, 8px)"
-              >
-                All settings ⚙️
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={handleLogout}
-                _hover={{ bg: 'var(--tt-surface-alt, #f5f5f7)' }}
-                borderRadius="var(--tt-radius-sm, 8px)"
-              >
-                Log out 🗝️
-              </Button>
-              {!user.emailVerified && !user.temporary && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={handleResend}
-                  color="var(--tt-rainbow-5, #a555e8)"
-                  _hover={{ bg: 'var(--tt-surface-alt, #f5f5f7)' }}
-                  borderRadius="var(--tt-radius-sm, 8px)"
-                >
-                  Resend verification email 📬
+            <Flex flexWrap="wrap" justifyContent="flex-end" gap={2} pt={3} marginLeft="auto">
+              {!temporaryProfile && (
+                <Button variant="outline" _hover={QUIET_HOVER} leftIcon={<Share size={14} />} iconSpacing="6px" title="Share link & customise preview" onClick={shareProfile}>
+                  Share
+                </Button>
+              )}
+              {isSelf && user && !user.temporary && (
+                <Button onClick={() => setEditOpen(true)} {...RAINBOW_BUTTON}>
+                  Edit profile ✏️
                 </Button>
               )}
             </Flex>
-          ) : null}
+          </Flex>
+
+          <Box px={INSET} pt={3} whiteSpace="normal">
+            <NameWithSlot slot={badgesPart}>
+              <Text as="h1" fontFamily="heading" fontSize="2xl" fontWeight={800} lineHeight={1.2} letterSpacing="-0.02em" color="var(--tt-ink, #16161a)" overflowWrap="anywhere">
+                {getUserDisplayName(profile)}
+              </Text>
+            </NameWithSlot>
+            <Text mt="2px" fontSize="15px" color="var(--tt-muted, #9a9aa6)" overflowWrap="anywhere">
+              {getUserIdentityDetail(profile)}
+            </Text>
+            {isSelf && user && !temporaryProfile && user.hideEmailOnProfile === false && (
+              <Text mt={1} fontSize="sm" color="var(--tt-text, #5a5a66)">
+                {user.email} {user.emailVerified ? '✅' : '· ✉️ unverified'}
+              </Text>
+            )}
+
+            {profile.bio ? (
+              <Text mt={3} fontSize="15px" lineHeight={1.45} color="var(--tt-ink, #16161a)" whiteSpace="pre-wrap" overflowWrap="anywhere">
+                {bioPart}
+              </Text>
+            ) : isSelf && !temporaryProfile ? (
+              <Text mt={3} fontSize="15px" lineHeight={1.45} color="var(--tt-muted, #9a9aa6)">
+                No bio yet ✍️
+              </Text>
+            ) : null}
+
+            {metaParts.length > 0 && (
+              <Flex as="p" mt="10px" alignItems="center" columnGap="6px" fontSize="13px" color="var(--tt-muted, #9a9aa6)">
+                <CalendarDays size={14} style={{ flexShrink: 0 }} aria-hidden="true" />
+                {metaParts.join(' · ')}
+              </Flex>
+            )}
+
+            {/* follower/following/friend counts + follow/friend actions (and the
+            pending friend-request inbox on your own profile) */}
+            {relationshipsPart}
+
+            {wornTheme && (
+              <Box as="button" type="button" onClick={handleWornChipClick} mt={3} p="1.5px" borderRadius="999px" background={RAINBOW} backgroundSize="calc(100px + 200%)" sx={{ animation: RAINBOW_ANIM }} cursor="pointer" display="inline-flex" title={wornTitle}>
+                <Flex
+                  alignItems="center"
+                  columnGap="6px"
+                  px={3}
+                  py="5px"
+                  borderRadius="999px"
+                  background="var(--tt-card, #fff)"
+                  fontSize="13px"
+                  fontWeight={600}
+                  color="var(--tt-text, #5a5a66)"
+                  transition="background 140ms ease"
+                  _hover={{ background: 'var(--tt-surface-alt, #f5f5f7)' }}
+                >
+                  {wornLabel}
+                </Flex>
+              </Box>
+            )}
+
+            {isSelf && user?.temporary ? (
+              <Flex mt={4} gap={2} flexWrap="wrap">
+                <Link to="/login">
+                  <Button {...RAINBOW_BUTTON}>{LOGIN_TO_CLAIM_LABEL}</Button>
+                </Link>
+                <Link to="/register">
+                  <Button variant="outline" _hover={QUIET_HOVER}>
+                    Create account
+                  </Button>
+                </Link>
+              </Flex>
+            ) : isSelf && user ? (
+              <Flex mt={4} gap={2} flexWrap="wrap">
+                <Button variant="outline" onClick={() => navigate('/settings')} _hover={QUIET_HOVER}>
+                  All settings ⚙️
+                </Button>
+                <Button variant="outline" onClick={handleLogout} _hover={QUIET_HOVER}>
+                  Log out 🗝️
+                </Button>
+                {!user.emailVerified && !user.temporary && (
+                  <Button variant="outline" onClick={handleResend} color="var(--tt-rainbow-5, #a555e8)" _hover={QUIET_HOVER}>
+                    Resend verification email 📬
+                  </Button>
+                )}
+              </Flex>
+            ) : null}
+          </Box>
         </Box>
 
-        {/* contribution heatmap of this profile's viewer-visible things — renders
-        nothing until counts exist, so profiles with no visible activity keep
-        their current layout */}
-        {heatmapPart}
+        {/* Activity: the contribution heatmap of this profile's viewer-visible
+        things — renders nothing until counts exist. */}
+        {heatmapPart && <Box {...SECTION}>{heatmapPart}</Box>}
 
-        <Box mt={8}>
-          <Flex mb={3} px={[4, 6]} alignItems="center" columnGap={2}>
-            <Eyebrow>Posts</Eyebrow>
+        {/* Composer, on your own profile. */}
+        {composerPart && (
+          <Box {...SECTION}>
+            <Box pt={6} px={GUTTER}>
+              {composerPart}
+            </Box>
+          </Box>
+        )}
+
+        {/* Posts: one tab over a hairline, the advanced search, the list. */}
+        <Box {...SECTION}>
+          <Flex mt={6} px={INSET} alignItems="center" columnGap={2} borderBottom="1px solid var(--tt-border-light, #ececef)">
+            <Flex as="h2" direction="column" height="48px">
+              <Flex flex="1" alignItems="center" pt="3px" fontFamily="heading" fontSize="15px" fontWeight={700} color="var(--tt-ink, #16161a)">
+                Posts
+              </Flex>
+              <Box height="3px" borderRadius="3px 3px 0 0" background={RAINBOW} backgroundSize="calc(100px + 200%)" sx={{ animation: RAINBOW_ANIM }} aria-hidden="true" />
+            </Flex>
             {!temporaryProfile && (
               <Button
-                size="xs"
                 variant="outline"
                 marginLeft="auto"
-                fontWeight={600}
                 color={advancedFilters.open || appliedAdvanced ? 'var(--tt-ink, #16161a)' : 'var(--tt-text, #5a5a66)'}
-                borderRadius="var(--tt-radius-sm, 8px)"
-                background={advancedFilters.open ? 'var(--tt-surface-alt, #f5f5f7)' : 'var(--tt-card, #ffffff)'}
-                _hover={{ background: 'var(--tt-surface-alt, #f5f5f7)' }}
-                leftIcon={<SlidersHorizontal size={12} />}
+                background={advancedFilters.open ? 'var(--tt-surface-hover, #ececee)' : undefined}
+                _hover={QUIET_HOVER}
+                leftIcon={<SlidersHorizontal size={14} />}
+                iconSpacing="6px"
+                aria-expanded={advancedFilters.open}
                 onClick={() => advancedFilters.toggle()}
               >
-                {appliedAdvanced ? 'Advanced · on 🔬' : 'Advanced 🔬'}
+                {advancedLabel}
               </Button>
             )}
           </Flex>
 
-          {filtersPart && <Box mb={4}>{filtersPart}</Box>}
+          {filtersPart && (
+            <Box pt={4} px={GUTTER}>
+              {filtersPart}
+            </Box>
+          )}
 
-          {composerPart && <Box mb={4}>{composerPart}</Box>}
-
-          {postsPart}
+          <Box pt={4} px={GUTTER}>
+            {postsPart}
+          </Box>
         </Box>
-
-        {editModal}
       </>
     );
   };
 
-  if (interfaceMode !== 'builder' || electron) return renderNative();
+  // The page frame, shared by both layouts: full height, the page colour and
+  // room for the navigation. Sections (and any Builder block between them)
+  // span its full width.
+  const frame = (children: React.ReactNode) => (
+    <Flex minHeight="100vh" width="100%" direction="column" background="var(--tt-surface, #fafafb)" paddingTop="calc(var(--thingtime-safe-area-top, 0px) + var(--tt-nav-clearance, 54px))" paddingBottom={16}>
+      {children}
+    </Flex>
+  );
 
-  // Builder Thingtime: the same parts in the viewer's profile page. Until its
+  const handlers: ShellCommandHandlers = {
+    'profile.edit': () => setEditOpen(true),
+    'profile.logout': () => void handleLogout(),
+    'profile.resend': () => void handleResend(),
+    'profile.share': shareProfile,
+    'profile.theme': () => void handleWornChipClick(),
+    'profile.filters.toggle': () => advancedFilters.toggle(),
+    'profile.go': ({ input }) => {
+      const target = input.to === 'login' ? '/login' : input.to === 'register' ? '/register' : input.to === 'feed' ? '/feed' : input.to === 'settings' ? '/settings' : null;
+      if (target) navigate(target);
+    }
+  };
+
+  // Until it is known whether the owner shares a layout, the plain loading
+  // view stands in, so the viewer's own Builder page never flashes first.
+  if (!foreign && (interfaceMode !== 'builder' || electron || (showsOwnerLayout && pageState === 'loading')))
+    return (
+      <>
+        {frame(renderNative())}
+        {editModal}
+      </>
+    );
+
+  // Builder Thingtime: the same parts in the viewer's profile page, or in the
+  // layout the profile's owner shares (in every interface mode). Until its
   // module arrives the native layout shows, so the page is never empty.
   return (
     <>
-      <React.Suspense fallback={renderNative()}>
+      {frame(
+      <React.Suspense fallback={foreign ? loadingView : renderNative()}>
         <ShellPageHost
+          key={foreign ? 'owner' : 'mine'}
           page="profile"
+          foreign={foreign}
           scope={{
             profile: {
               anonymous: pageState === 'anonymous',
@@ -826,7 +815,7 @@ export const ProfilePage = (props: ProfilePageProps) => {
               username: username || '',
               name: profile ? getUserDisplayName(profile) : '',
               identity: profile ? getUserIdentityDetail(profile) : '',
-              email: { visible: !!(profile && isSelf && user && !temporaryProfile && user.hideEmailOnProfile === false), text: user ? `${user.email} ${user.emailVerified ? '✅' : '· ✉️ unverified'}` : '' },
+              email: { visible: !!(profile && isSelf && user && !temporaryProfile && user.hideEmailOnProfile === false), text: isSelf && user ? `${user.email} ${user.emailVerified ? '✅' : '· ✉️ unverified'}` : '' },
               bioPlaceholder: !!(profile && !profile.bio && isSelf && !temporaryProfile),
               meta: { visible: !!profile && metaParts.length > 0, text: metaParts.join(' · ') },
               share: !!profile && !temporaryProfile,
@@ -838,6 +827,7 @@ export const ProfilePage = (props: ProfilePageProps) => {
               has: {
                 banner: !!bannerPart,
                 avatar: !!avatarPart,
+                badges: !!badgesPart,
                 bio: !!bioPart,
                 relationships: !!relationshipsPart,
                 heatmap: !!heatmapPart,
@@ -850,6 +840,7 @@ export const ProfilePage = (props: ProfilePageProps) => {
           parts={{
             'profile-banner': bannerPart,
             'profile-avatar': avatarPart,
+            'profile-badges': badgesPart,
             'profile-bio': bioPart,
             'profile-relationships': relationshipsPart,
             'profile-heatmap': heatmapPart,
@@ -857,20 +848,10 @@ export const ProfilePage = (props: ProfilePageProps) => {
             'profile-composer': composerPart,
             'profile-posts': postsPart
           }}
-          handlers={{
-            'profile.edit': () => setEditOpen(true),
-            'profile.logout': () => void handleLogout(),
-            'profile.resend': () => void handleResend(),
-            'profile.share': shareProfile,
-            'profile.theme': () => void handleWornChipClick(),
-            'profile.filters.toggle': () => advancedFilters.toggle(),
-            'profile.go': ({ input }) => {
-              const target = input.to === 'login' ? '/login' : input.to === 'register' ? '/register' : input.to === 'feed' ? '/feed' : input.to === 'settings' ? '/settings' : null;
-              if (target) navigate(target);
-            }
-          }}
+          handlers={foreign ? visitorProfileHandlers(handlers) : handlers}
         />
       </React.Suspense>
+      )}
       {editModal}
     </>
   );

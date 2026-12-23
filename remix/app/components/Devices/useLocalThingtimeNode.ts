@@ -91,7 +91,9 @@ const localActionErrorMessage = (error: unknown, fallback: string): string => {
 export const useLocalThingtimeNode = (
 	selectedDeviceId?: string | null,
 	onPaired?: () => void | Promise<void>,
-	currentAccountDeviceIds?: readonly string[]
+	currentAccountDeviceIds?: readonly string[],
+	// Off: no status reads or polling (settings ask only while the Things tab shows).
+	enabled = true
 ) => {
 	const lopu = useLopu();
 	const lopuRef = useRef(lopu);
@@ -163,12 +165,12 @@ export const useLocalThingtimeNode = (
 	}, []);
 
 	useEffect(() => {
-		if (!bridge?.nodeGetStatus) return;
+		if (!enabled || !bridge?.nodeGetStatus) return;
 		void refresh();
-	}, [bridge?.nodeGetStatus, refresh, selectedDeviceId]);
+	}, [enabled, bridge?.nodeGetStatus, refresh, selectedDeviceId]);
 
 	useEffect(() => {
-		if (!bridge?.nodeGetStatus || typeof window === 'undefined') return;
+		if (!enabled || !bridge?.nodeGetStatus || typeof window === 'undefined') return;
 		const refreshAfterSettings = () => {
 			if (document.visibilityState === 'visible') return refresh({ quiet: true });
 		};
@@ -180,7 +182,7 @@ export const useLocalThingtimeNode = (
 			activityEvents(window, 'events:components/Devices/useLocalThingtimeNode', 'useLocalThingtimeNode').removeEventListener('focus', refreshAfterSettings);
 			activityEvents(document, 'events:components/Devices/useLocalThingtimeNode', 'useLocalThingtimeNode').removeEventListener('visibilitychange', refreshAfterSettings);
 		};
-	}, [bridge?.nodeGetStatus, refresh]);
+	}, [enabled, bridge?.nodeGetStatus, refresh]);
 
 	useEffect(
 		() => () => {

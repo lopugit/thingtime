@@ -1,6 +1,7 @@
 // Real-browser checks for the React-parity Builder primitives: child
 // templates (props isolation, slots, render in keyed rows), ttExpr/ttLet,
-// tt-effect (key chords, visibility, interval, change and its loop guard),
+// tt-effect (key chords, visibility, interval, change, focus, blur, scroll and
+// the loop guards),
 // $ui dialog/blur/download, remembered page state (persist, URL wins) and
 // tt-style container/colour-scheme conditions and scoped keyframes. Synthetic
 // data only (scripts/builder-parity.browser.tsx), on a 360px phone.
@@ -32,7 +33,7 @@ try {
 		tsconfig: join(root, 'tsconfig.json'), define: { 'process.env.NODE_ENV': '"production"' }, loader: { '.wasm': 'file' }, logLevel: 'error',
 		plugins: [{ name: 'synthetic-account', setup(build) {
 			const mock = (filter, contents) => build.onLoad({ filter }, () => ({ contents, loader: 'tsx', resolveDir: root }));
-			mock(/hooks\/useApi\.tsx?$/, `export const useApi=()=>window.parityFixture.api;`);
+			mock(/hooks\/useApi\.tsx?$/, `export const useApi=()=>window.parityFixture.api; export const listUserBadges=async()=>({});`);
 			mock(/hooks\/useCurrentUser\.tsx?$/, `const user={id:'synthetic-viewer'}; export const useCurrentUser=()=>user;`);
 			mock(/hooks\/useDataPlane\.tsx?$/, `export const useDataPlane=()=>'synthetic';`);
 			mock(/Characters\/CharacterScope\.tsx?$/, `export const useCharacterScope=()=>null; export const CHARACTER_HEADER='X-Thingtime-Character'; export const CharacterScope=({children})=>children;`);
@@ -167,6 +168,57 @@ try {
 	await page.locator('.card').first().waitFor();
 	await settled(() => page.locator('select[aria-label="Sort"]').inputValue(), 'make', 'the address wins over the remembered value');
 	assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'no horizontal overflow');
+
+	// Focus and blur fire when focus enters or leaves the group, not between its fields.
+	const count = (key) => async () => Number(await page.locator(`.count-${key}`).innerText());
+	await page.evaluate(() => scrollTo(0, 0));
+	await page.locator('#first').focus();
+	await settled(count('entered'), 1, 'focus enters the group');
+	await page.locator('#second').focus();
+	await page.locator('#first').focus();
+	await page.waitForTimeout(100);
+	assert.deepEqual([await count('entered')(), await count('left')()], [1, 0], 'moving between fields is neither a focus nor a blur');
+	await page.locator('#search').focus();
+	await settled(count('left'), 1, 'blur when focus leaves the group');
+	await page.locator('#second').focus();
+	await settled(count('entered'), 2, 'focus enters again');
+
+	// Scroll: one jump crosses a threshold, once per crossing.
+	await page.goto(`${origin}/`);
+	await page.locator('.card').first().waitFor();
+	assert.equal(await count('half')(), 0);
+	await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+	await settled(count('half'), 1, 'the first scroll may jump past the threshold');
+	assert.equal(await count('inner')(), 0, 'target self ignores the page');
+	const pageRuns = await count('anywhere')();
+	await page.evaluate(() => { document.querySelector('#box').scrollTop = 1000; });
+	await settled(count('inner'), 1, 'target self hears a scroller inside it');
+	assert.equal(await count('anywhere')(), pageRuns, 'a page effect ignores inner scrollers');
+
+	// Two seconds of ordinary scrolling never trips the loop guard.
+	const scrolled = await page.evaluate(async () => {
+		const end = performance.now() + 2_000;
+		let frames = 0;
+		while (performance.now() < end) {
+			scrollTo(0, 200 + (frames++ % 2) * 40);
+			await new Promise(requestAnimationFrame);
+		}
+		return frames;
+	});
+	assert.ok(scrolled > 60, `the page scrolled for ${scrolled} frames`);
+	await page.waitForTimeout(200);
+	const afterScrolling = await count('anywhere')();
+	assert.ok(afterScrolling > pageRuns + 50 && afterScrolling <= pageRuns + scrolled + 1, `at most one run a frame: ${afterScrolling - pageRuns} in ${scrolled}`);
+	await page.evaluate(() => scrollTo(0, 900));
+	await settled(count('anywhere'), afterScrolling + 1, 'and the effect still runs');
+
+	// An effect whose own step keeps scrolling stops at 50 runs.
+	assert.equal(warnings.filter((warning) => warning.includes('scrolling kept firing')).length, 0);
+	await page.evaluate(() => { document.querySelector('#runaway').scrollTop = 10; });
+	await settled(count('runaway'), 50, 'a scroll effect that scrolls itself stops at 50 runs');
+	await page.waitForTimeout(300);
+	assert.equal(await count('runaway')(), 50, 'and stays stopped');
+	assert.equal(warnings.filter((warning) => warning.includes('scrolling kept firing')).length, 1, 'one console warning');
 
 	assert.deepEqual(errors, []);
 	console.log(JSON.stringify({ ok: true, apple, csvLines: csv.split('\n').length }));

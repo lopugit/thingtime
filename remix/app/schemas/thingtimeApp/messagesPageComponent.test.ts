@@ -16,8 +16,8 @@ import { thingtimeMessagesPageComponent } from './messagesPageComponent';
 // pick a community, fold a section, open a channel or direct message, add a
 // channel, start a direct message, and create or join a community.
 const NATIVE_COMMANDS = ['messages.mode', 'messages.ai', 'messages.new-group', 'messages.requests', 'messages.open', 'messages.community', 'messages.section', 'messages.add-channel', 'messages.new-dm', 'messages.create-community', 'messages.join-community'];
-// Slots repeated inside each row (a Chats photo, a Spaces section's ⋯), rather than page parts.
-const ROW_SLOTS = ['messages-chat-photo', 'messages-section-menu'];
+// Slots repeated inside each row (a Chats photo, a person's badges, a Spaces section's ⋯), rather than page parts.
+const ROW_SLOTS = ['messages-chat-photo', 'messages-chat-badges', 'messages-section-menu'];
 
 const root = thingtimeMessagesPageComponent.render as Record<string, any>;
 
@@ -128,6 +128,19 @@ test('Messages page: each conversation in Chats is a row template that draws eve
 	for (const kind of ['source', 'one', 'two']) assert.ok(rows.some((example) => example.avatar === kind), `no ${kind} example`);
 	assert.ok(rows.some((example) => example.unread) && rows.some((example) => example.active) && rows.some((example) => example.muted) && rows.some((example) => example.firstPhoto));
 	assert.equal(new Set(rows.map((example) => example.id)).size, rows.length);
+});
+
+test('Messages page: badges follow the name in a direct message, keyed by the chat', () => {
+	for (const arg of ['shell.messages.chats.rows', 'shell.messages.spaces.dms']) {
+		let row: unknown;
+		walk(root, (node) => {
+			if (node.ttEach?.arg === arg) row = node.ttEach.node;
+		});
+		const json = JSON.stringify(row);
+		assert.match(json, /"ttIf":\{"arg":"item\.personId","then":\{"tag":"div","props":\{[^}]*"data-user-shell-slot":"messages-chat-badges","data-user-shell-key":"\{item\.id\}"/, arg);
+		assert.ok(json.indexOf('{item.name}') < json.indexOf('messages-chat-badges'), `${arg}: the badges come before the name`);
+	}
+	assert.ok(EXAMPLE_SHELL_MESSAGES.chats.rows.some((row) => row.personId) && EXAMPLE_SHELL_MESSAGES.spaces.dms.some((row) => row.personId));
 });
 
 test('Messages page: the Spaces / Chats switch marks the current mode pressed', () => {

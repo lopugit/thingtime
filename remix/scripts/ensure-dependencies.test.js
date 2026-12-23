@@ -4,11 +4,11 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 
 const { spawn } = require('node:child_process');
-const { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync } = require('node:fs');
+const { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, utimesSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 
-const { brokenToolNames, directDependencyNames, ensureDependencies, parseToolNames, withInstallLock } = require('./ensure-dependencies.js');
+const { brokenToolNames, directDependencyNames, ensureDependencies, parseToolNames, patchMarkers, unpatchedDependencies, withInstallLock } = require('./ensure-dependencies.js');
 
 const silentLogger = {
 	log() {},
@@ -60,6 +60,7 @@ test('forces a relink when a tool is broken despite complete direct links', () =
 		tools: ['eslint'],
 		findMissing: () => [],
 		findBrokenTools: () => (repaired ? [] : ['eslint']),
+		findUnpatched: () => [],
 		install: (options) => {
 			installs.push(options);
 			repaired = true;
@@ -80,6 +81,7 @@ test('check-only mode reports broken tools without mutating dependencies', () =>
 				tools: ['eslint'],
 				findMissing: () => [],
 				findBrokenTools: () => ['eslint'],
+				findUnpatched: () => [],
 				install: () => {
 					installed = true;
 				},
@@ -88,6 +90,94 @@ test('check-only mode reports broken tools without mutating dependencies', () =>
 		/unusable tools: eslint/
 	);
 	assert.equal(installed, false);
+});
+
+// Reproduced 22 Dec 2026: install before a patch existed, then
+// `pnpm install --frozen-lockfile --offline` (or --prefer-offline) once it
+// does. pnpm links `@workflow+builders@4.1.6_patch_hash=…` with the original
+// files, so local workflow steps failed again; only --force rewrote them.
+const fakeInstall = (directory, { patched, installed = true }) => {
+	writeFileSync(
+		path.join(directory, 'pnpm-workspace.yaml'),
+		"onlyBuiltDependencies:\n  - bcrypt\n\npatchedDependencies:\n  '@scope/pkg@1.2.3': patches/@scope__pkg@1.2.3.patch\n"
+	);
+	mkdirSync(path.join(directory, 'patches'), { recursive: true });
+	writeFileSync(
+		path.join(directory, 'patches', '@scope__pkg@1.2.3.patch'),
+		'--- a/dist/index.js\n+++ b/dist/index.js\n@@ -1,2 +1,3 @@\n const a = 1;\n+// Thingtime patch: the fix\n+fix();\n'
+	);
+	const folder = path.join(directory, 'node_modules', '.pnpm', installed ? '@scope+pkg@1.2.3_patch_hash=abc' : '@scope+pkg@1.2.3', 'node_modules', '@scope', 'pkg', 'dist');
+	mkdirSync(folder, { recursive: true });
+	writeFileSync(path.join(folder, 'index.js'), patched ? 'const a = 1;\n// Thingtime patch: the fix\nfix();\n' : 'const a = 1;\n');
+};
+
+test('a patched dependency linked with its original files is reported unpatched', () => {
+	const directory = mkdtempSync(path.join(tmpdir(), 'tt-unpatched-'));
+	try {
+		fakeInstall(directory, { patched: false });
+		assert.deepEqual(unpatchedDependencies({ baseDir: directory }), ['@scope/pkg@1.2.3']);
+		fakeInstall(directory, { patched: true });
+		assert.deepEqual(unpatchedDependencies({ baseDir: directory }), []);
+	} finally {
+		rmSync(directory, { recursive: true, force: true });
+	}
+	const missing = mkdtempSync(path.join(tmpdir(), 'tt-unpatched-'));
+	try {
+		// only the original folder is installed: the patch was never applied
+		fakeInstall(missing, { patched: false, installed: false });
+		assert.deepEqual(unpatchedDependencies({ baseDir: missing }), ['@scope/pkg@1.2.3']);
+	} finally {
+		rmSync(missing, { recursive: true, force: true });
+	}
+	assert.deepEqual(unpatchedDependencies({ baseDir: path.join(tmpdir(), 'tt-no-such-checkout') }), []);
+});
+
+// Reproduced 22 Dec 2026 on the Windows runner: pnpm keeps 60 characters there,
+// so the folder is `@scope+pkg@1.2.3_pa_<hash>` and a patched install read as unpatched.
+test('a patched folder that pnpm shortened is still found', () => {
+	const directory = mkdtempSync(path.join(tmpdir(), 'tt-shortened-'));
+	try {
+		fakeInstall(directory, { patched: true });
+		const store = path.join(directory, 'node_modules', '.pnpm');
+		const short = `@scope+pkg@1.2.3_pa_${'a1'.repeat(16)}`;
+		renameSync(path.join(store, '@scope+pkg@1.2.3_patch_hash=abc'), path.join(store, short));
+		assert.deepEqual(unpatchedDependencies({ baseDir: directory }), []);
+		writeFileSync(path.join(store, short, 'node_modules', '@scope', 'pkg', 'dist', 'index.js'), 'const a = 1;\n');
+		assert.deepEqual(unpatchedDependencies({ baseDir: directory }), ['@scope/pkg@1.2.3']);
+		// another package that only shares the kept start is not this one
+		mkdirSync(path.join(store, `@scope+pkg@1.2.3_pa_${'b2'.repeat(16)}`, 'node_modules', 'other'), { recursive: true });
+		writeFileSync(path.join(store, short, 'node_modules', '@scope', 'pkg', 'dist', 'index.js'), '// Thingtime patch: the fix\n');
+		assert.deepEqual(unpatchedDependencies({ baseDir: directory }), []);
+	} finally {
+		rmSync(directory, { recursive: true, force: true });
+	}
+});
+
+test('an unpatched dependency forces one relink, since a plain install keeps the files', () => {
+	let repaired = false;
+	const installs = [];
+	ensureDependencies({
+		findMissing: () => [],
+		findBrokenTools: () => [],
+		findUnpatched: () => (repaired ? [] : ['@workflow/builders@4.1.6']),
+		install: (options) => {
+			installs.push(options);
+			repaired = true;
+		},
+		logger: silentLogger
+	});
+	assert.deepEqual(installs, [{ force: true }]);
+
+	assert.throws(
+		() => ensureDependencies({ checkOnly: true, findMissing: () => [], findBrokenTools: () => [], findUnpatched: () => ['@workflow/builders@4.1.6'], install: () => assert.fail('check-only installed'), logger: silentLogger }),
+		/unpatched: @workflow\/builders@4\.1\.6/
+	);
+});
+
+test('this checkout has every pnpm patch applied', () => {
+	const markers = patchMarkers(require('node:fs').readFileSync(path.join(__dirname, '..', 'patches', '@workflow__builders@4.1.6.patch'), 'utf8'));
+	assert.match(markers.get('dist/swc-esbuild-plugin.js'), /Thingtime patch/);
+	assert.deepEqual(unpatchedDependencies(), [], 'run `node scripts/ensure-dependencies.js` to relink');
 });
 
 test('validation tools are direct and start successfully', () => {
