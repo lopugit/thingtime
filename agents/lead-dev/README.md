@@ -280,6 +280,11 @@ Each pass, fetch both and record
   per-feature promotions, or a train.
 - Merge commits through pull requests only. No direct push, force push or
   history rewrite.
+- Before every push of a train or a sync, compare its `graphify-out` tree with
+  the one on `main`, and look at the list of deleted files. On 23 December
+  2026 train #1776 deleted all 3,325 files of `graphify-out`: after a source
+  conflict, the step that puts the folder back had refused, and nobody
+  noticed.
 - A commit count is not drift. Promotion and graph commits keep `develop`
   hundreds of commits apart while both trees are the same.
 
