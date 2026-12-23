@@ -97,6 +97,15 @@ for migration, concurrency, reporting recovery and verification.
   controls whose Action is chosen by a value, and those values
   (`computedActionKeys` in `sharedCompositionCore.ts`): only the owner adds or
   changes them.
+- What a shared page includes is one rule, `compositionMembership` in
+  `sharedComposition.ts`, for runs, page resolve, shared reads, media and
+  copies. A public Thing is included. An author's own private Thing is included
+  when everybody on the way from the page to the document that names it can read
+  it. Anything else needs every owner of a page, Component or Action in the
+  composition to be able to read it, as well as the visitor. Access is read again
+  each time. A Thing that is left out answers like one that does not exist, and
+  the rest of the page still draws. `sharedMembership.integration.test.ts` checks
+  this (same setup as the two files above).
 - A private copy and an import rewrite references by kind
   (`rewriteComposition`) and then the values in Action steps by exact id
   (`rewriteCopiedActionIds`), both in `actions/forkCompositionCore.ts`. An
