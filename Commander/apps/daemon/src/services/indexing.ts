@@ -1877,12 +1877,33 @@ async function indexRoots(platform: Platform, roots: readonly string[]): Promise
   return existingDirectories([...expanded, ...(await mountedVolumeRoots())]);
 }
 
-async function mountedVolumeRoots(): Promise<string[]> {
+// Folders macOS keeps at the top of a Time Machine disk, one per backup.
+const TIME_MACHINE_BACKUP = /^\d{4}-\d{2}-\d{2}-\d{6}\.(?:backup|previous|inprogress|interrupted)$/;
+
+/**
+ * A Time Machine disk is left out: it holds copies of files already indexed
+ * where they live, and mounts and ejects itself around every backup, which
+ * recorded millions of files as added and then removed.
+ */
+export async function mountedVolumeRoots(directory = '/Volumes'): Promise<string[]> {
   try {
-    const entries = await readdir('/Volumes', { withFileTypes: true });
-    return entries
-      .filter((entry) => entry.isDirectory() && !entry.isSymbolicLink())
-      .map((entry) => path.join('/Volumes', entry.name));
+    const entries = await readdir(directory, { withFileTypes: true });
+    const roots = await Promise.all(
+      entries
+        .filter(
+          (entry) =>
+            entry.isDirectory() &&
+            !entry.isSymbolicLink() &&
+            entry.name !== '.timemachine' &&
+            entry.name !== 'com.apple.TimeMachine.localsnapshots',
+        )
+        .map(async (entry) => {
+          const root = path.join(directory, entry.name);
+          const names = await readdir(root).catch(() => []);
+          return names.some((name) => TIME_MACHINE_BACKUP.test(name)) ? undefined : root;
+        }),
+    );
+    return roots.filter((root): root is string => Boolean(root));
   } catch {
     return [];
   }
