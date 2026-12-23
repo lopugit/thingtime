@@ -259,6 +259,9 @@ case "${GRAPHIFY_BACKEND_PREFERENCE:-claude}" in
     ;;
 esac
 
+# AI doc extraction is switched off at the owner's request (23 December
+# 2026). Delete this line to turn it back on.
+backend=""
 if [ "$backend" = claude-cli ]; then
   if command -v claude >/dev/null 2>&1; then
     :
@@ -409,7 +412,7 @@ case "$semantic" in
   failed)
     detail="semantic extraction failed; graphify update completed the AST/text fallback" ;;
   *)
-    detail="graphify update completed without an available semantic credential" ;;
+    detail="graphify update completed; AI extraction not used" ;;
 esac
 commit_title='chore: refresh graphify outputs after promotion resolution'
 git commit -q \

@@ -2087,6 +2087,9 @@ jobs:
               ;;
             *) echo "::warning::Unexpected Lopu backend; choosing an available Graphify credential."; backend="$(select_claude_backend)" ;;
           esac
+          # AI doc extraction is switched off at the owner's request (23 December
+          # 2026). Delete this line to turn it back on.
+          backend=""
           if [ "$backend" = claude ]; then
             # The API backend does not need the separate OAuth credential.
             unset CLAUDE_CODE_OAUTH_TOKEN

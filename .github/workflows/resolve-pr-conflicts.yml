@@ -8832,6 +8832,9 @@ jobs:
               ;;
             *) echo "::warning::Unexpected Lopu backend; choosing an available Graphify credential."; backend="$(select_claude_backend)" ;;
           esac
+          # AI doc extraction is switched off at the owner's request (23 December
+          # 2026). Delete this line to turn it back on.
+          backend=""
           if [ "$backend" = "claude-cli" ]; then
             # graphify's claude-cli backend shells out to `claude -p`, which
             # authenticates from CLAUDE_CODE_OAUTH_TOKEN — the same mechanism
@@ -8968,7 +8971,7 @@ jobs:
               failed)
                 detail="Structural \`graphify update\` completed (graphify $GRAPHIFY_VERSION); LLM semantic extraction failed, so the verified structural graph was preserved." ;;
               *)
-                detail="Structural \`graphify update\` completed (graphify $GRAPHIFY_VERSION, no semantic credential available)." ;;
+                detail="Structural \`graphify update\` completed (graphify $GRAPHIFY_VERSION, AI extraction not used)." ;;
             esac
             git commit -q \
               -m "chore: refresh graphify outputs after PR branch merge" \
@@ -9354,7 +9357,7 @@ jobs:
                   failed)
                     echo "> Rebuilt and committed the merged code graph with \`graphify update .\`. LLM semantic extraction was attempted afterward but failed; the valid structural result was preserved (see the workflow log)." ;;
                   *)
-                    echo "> Rebuilt and committed the merged code graph with \`graphify update .\`; no LLM semantic credential was available for the second phase." ;;
+                    echo "> Rebuilt and committed the merged code graph with \`graphify update .\`; AI doc extraction is switched off." ;;
                 esac ;;
               nochange)
                 case "$GRAPHIFY_SEMANTIC" in
