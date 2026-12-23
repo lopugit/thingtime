@@ -477,6 +477,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-23: **Agents use find-skills and frontend-design where they apply.**
+  The repo instructions say when to load each skill, that a skill search never
+  stops the work, and that Quiet surfaces wins inside the product.
+  **Claude (AI)**
 - 2026-12-18: **Component arguments take any Thing value.** A Component's
   `crystal.args` no longer needs a type from a fixed list: `type` is an
   optional input hint, and an argument's default, the Component's saved value
