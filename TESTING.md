@@ -18953,6 +18953,11 @@ the isolated real-API/browser command and the metadata-only session boundary.
 - Include an owned Component and another account's private Component. The owned
   definition is captured; the inaccessible one remains explicitly unavailable.
   Large/deep trees must not bypass Component ACLs, CAS or transactional history.
+- Save a typed Thing (page, Component) past MongoDB's 180-level nesting, through
+  create and update. It answers a clear 400 that names the 179-level crystal
+  bound, never a 500, and the stored Thing is unchanged; exactly 179 levels save
+  and read back. `test:schemas` (`storableNesting.test.ts`) covers the bound for
+  page, Component and data crystals, and the acceptance above covers the real API.
 - Compare/restore Components nested inside containers, elements, collections and
   inactive conditions. Match stable block IDs, preserve duplicate-ID refusal,
   reject ancestor cycles and permit reused objects/lists in separate positions.
