@@ -4627,7 +4627,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     },
     methods: ['POST'],
     steps: [
-      'POST a serviceName and valid email. username, displayName, and meta are optional.',
+      'POST a serviceName and valid email. username, displayName, password and meta are optional. If password is omitted a generated one is used and not returned, so the account is reachable only by the bearer token.',
       'Store accessToken securely server-side; it has no exp claim and should be treated like an API key.',
       'Send Authorization: Bearer <accessToken> to authenticated Thingtime API routes.',
       'Complete email verification before verificationRequiredBy to keep the integration trustworthy.'
@@ -4687,7 +4687,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       }
     ],
     notes: [
-      'The bearer token is intentionally non-expiring; rotate it by creating a replacement service account when needed.',
+      'The bearer token is intentionally non-expiring; rotate it by creating a replacement service account when needed. An optional password lets the account sign in with a password later; without it the token is the only credential.',
       'Provisioning is rate limited per IP and fail-closed: if the limiter store is unreachable the route returns 503 rather than minting unmetered tokens.'
     ]
   }),

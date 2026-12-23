@@ -13,6 +13,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **Service-account docs name the optional password.** POST /api/v1/auth/service-account accepts an optional password; if omitted a generated one is used and not returned, so the bearer is the only credential. The docs now say so. **Grok (AI)**
+
 - 2026-12-23: **Sharing says what is really shared, and Stop stays stopped.**
   In a folder, **Choose what is included** names the shared page that already
   hands a part out, ticks Read by real access, shows public, link and circle
