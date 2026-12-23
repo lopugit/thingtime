@@ -62,12 +62,14 @@ private, the list only says that some parts are private. The author can share
 the missing parts: the share dialog of the folder has **Choose what is
 included**.
 
-Sharing is checked before the copy, again while it is made and once more in the
-transaction that saves it. If the author stops sharing in between, nothing is
-left behind.
+Sharing is checked before the copy starts, again before the first part is saved
+and once more after the last one. If the author stops sharing in between, the
+parts that were already saved are removed.
 
 ## Limits
 
-There is no limit on the number of parts. One copy may take three minutes,
-because the host ends a longer request; a copy that needs more is stopped and
-removed. Copies share the rate limit of 12 per minute with page installs.
+There is no fixed limit on the number of parts. An administrator can set one per
+account tier (`copiedThings`, unlimited by default). One copy may take three
+minutes, because the host ends a longer request; a copy that needs more is
+stopped and removed. On a development machine 309 parts took 17 seconds. Copies
+share the rate limit of 12 per minute with page installs.
