@@ -1,8 +1,10 @@
 import { json } from '~/api/http';
 
+import { pageDelegation } from '~/api/utils/actions/delegatedRun';
+import { resolveSharedComposition } from '~/api/utils/actions/sharedComposition';
 import { getCurrentUser } from '~/api/utils/auth/getCurrentUser';
 import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
-import { readWebpageActivationCutoff, withLinkKeys } from '~/api/utils/things/things';
+import { readWebpageActivationCutoff, withFriendIds, withLinkKeys } from '~/api/utils/things/things';
 import { resolveWebpage } from '~/api/utils/webpages/webpages';
 import { isPrivateActivationPage, parseWebpageActivation } from '~/schemas/webpageActivation';
 
@@ -44,6 +46,13 @@ export const loader = async ({ request }: { request: Request }) => {
 			const activationSchedule = await readWebpageActivationCutoff({ id: user.id, username: user.username }, binding.cutoffTime);
 			return json({ ...result, activationSchedule }, { headers: { 'Cache-Control': 'private, no-store' } });
 		}
+	}
+	// What this visitor may run here with the page owner's authority. Display only.
+	if (page?.author?.id && user?.accountKind === 'user' && !user.temporary && !user.isCharacter && page.author.id !== user.id) {
+		const delegation = await pageDelegation({ id: user.id, username: user.username }, { id: page.id, ownerId: page.author.id }, async () =>
+			resolveSharedComposition(await withFriendIds(withLinkKeys({ id: user.id, username: user.username }, [(params.get('key') || '').trim()])), page.id, { contentRoot: true })
+		).catch(() => null); // the page still opens without it
+		if (delegation) return json({ ...result, delegation }, { headers: { 'Cache-Control': 'private, no-store' } });
 	}
 	return json(result);
 };

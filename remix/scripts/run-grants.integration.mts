@@ -2,6 +2,7 @@
 // set. Never production. Setup: TESTING.md, "Run grants".
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { MongoClient } from 'mongodb';
 const base = process.env.RUN_GRANTS_TEST_BASE;
 if (!base || !['127.0.0.1', 'localhost'].includes(new URL(base).hostname)) throw new Error('Set disposable loopback RUN_GRANTS_TEST_BASE');
 const status = await fetch(base + '/api/v1/mongodb/status').then((r) => r.json());
@@ -327,6 +328,359 @@ assert.equal((await shared(anonymous, createTask, true)).status, 401);
 await good(owner, '/api/v1/things', { id: component.id, acl: ['tt:user'] }, 'PATCH');
 assert.equal((await shared(member, createTask, true)).status, 404, 'a page they cannot open lends nothing');
 passed('shared pages');
+
+// ── reads when a shared page opens ──────────────────────────────────────────
+{
+	const appFolder = await create(owner, 'folder', { name: 'Board app', builderApp: true });
+	const inside = await create(owner, 'folder', { name: 'Pages' }, { folderId: appFolder.id });
+	const rows = await create(owner, 'component', { name: 'Rows', componentKey: `rg-${randomUUID()}`, source: { action: list.id }, render: { tag: 'section', children: [{ tag: 'button', ttAction: createTask.id, children: ['Create task'] }] } });
+	const pageOf = (name: string) => create(owner, 'webpage', { name, pageKey: `rg-${randomUUID().slice(0, 8)}`, blocks: [{ id: 'rows', type: 'component', component: rows.id }] }, { folderId: inside.id, acl: ['tt:custom', 'tt:user', `tt:group/${role.id}`, `tt:user/${stranger.username}`] });
+	const [page, sibling] = [await pageOf('Board'), await pageOf('Archive')];
+	const delegationOf = async (who: any, id = page.id) => (await good(who, `/api/v1/webpages/resolve?id=${id}`)).delegation;
+	const opens = (who: any, id = page.id, action = list.id, inputs: any = {}) => run(who, action, inputs, { sharedRoot: id, delegated: true, load: true });
+	const agree = (who: any, agreed: boolean, id = page.id) => call(who, '/api/v1/things/app-consent', { root: id, purpose: 'page-load', agreed });
+	const loadable = async (action: string, scope: any, load?: unknown) => {
+		const current = await review(action);
+		return call(owner, '/api/v1/actions/run-scope', { action, program: current.program, expectedRevision: current.scope?.revision ?? null, scope: { ...empty, ...scope }, ...(load === undefined ? {} : { load }) });
+	};
+	const titles = { read: [{ schemaId: taskSchema.id, fields: ['title'] }] };
+	const recorded = async (action = list.id) => (await good(owner, `/api/v1/actions/runs?action=${action}`)).runs.filter((entry: any) => entry.mode === 'delegated').length;
+	const isOrdinary = (result: any, message: string) => { assert.equal(result.data.mode, undefined, message); assert.match(result.data.runId, /^shared-run-/, message); assert.ok(!JSON.stringify(result.data).includes('owner only'), message); };
+	await good(owner, '/api/v1/things', { id: list.id, acl: ['tt:user'] }, 'PATCH');
+
+	assert.equal((await loadable(createTask.id, { create: [{ schemaId: taskSchema.id, folderId: null, fields: '*' }] }, true)).status, 400, 'an Action that creates may never load');
+	assert.equal((await loadable(list.id, empty, true)).status, 400);
+	assert.equal((await loadable(list.id, titles, 'yes')).status, 400);
+	assert.equal((await loadable(list.id, titles)).data.scope.load, false, 'off unless ticked');
+	assert.equal((await run(member, list.id, {}, { delegated: true, load: true })).status, 400, 'a load needs its page');
+	assert.equal((await run(member, list.id, {}, { sharedRoot: page.id, load: true })).status, 400);
+	const start = await recorded();
+	assert.equal((await agree(member, true)).status, 200);
+	let seen = await delegationOf(member);
+	assert.deepEqual([seen.owner, seen.agreed, seen.actions.map((entry: any) => [entry.id, entry.ready, entry.load]).sort()], [owner.username, false, [[createTask.id, true, false], [list.id, true, false]].sort()]);
+	isOrdinary(await opens(member), 'agreed, but the owner did not allow loading');
+	assert.equal((await loadable(list.id, titles, true)).data.scope.load, true);
+	assert.equal((await agree(member, false)).status, 200);
+	isOrdinary(await opens(member), 'allowed, but this visitor did not agree');
+	assert.equal(await recorded(), start, 'no agreement, no identity recorded');
+	assert.equal((await delegationOf(member)).agreed, false);
+	assert.equal((await agree(member, true)).status, 200);
+	assert.equal((await agree(member, true)).status, 200, 'agreeing twice is one agreement');
+	const loaded = await opens(member);
+	assert.equal(loaded.data.mode, 'delegated', JSON.stringify(loaded.data));
+	assert.equal(loaded.data.result.length, 2);
+	for (const row of loaded.data.result) { assert.deepEqual(Object.keys(row).sort(), ['crystal', 'id']); assert.deepEqual(Object.keys(row.crystal), ['title'], 'approved fields only'); }
+	assert.equal(await recorded(), start + 1);
+	assert.equal((await opens(member, sibling.id)).data.mode, 'delegated', 'one agreement covers the app');
+	isOrdinary(await opens(member, page.id, createTask.id, { title: 'Loaded' }), 'an Action that writes never runs on load');
+	for (const action of [byWhere, byMatch, bySort]) assert.equal((await loadable(action.id, titles, true)).status, 200);
+	const peek = await create(owner, 'component', { name: 'Peek', componentKey: `rg-${randomUUID()}`, render: { tag: 'section', children: [byWhere, byMatch, bySort].map((action) => ({ tag: 'button', ttAction: action.id, children: ['x'] })) } }, { folderId: inside.id, acl: ['tt:all'] });
+	for (const action of [byWhere, byMatch, bySort]) assert.deepEqual([(await opens(member, peek.id, action.id)).data.error, (await opens(member, peek.id, action.id)).data.result], ['This Action could not finish', null], 'a hidden field cannot be probed');
+	isOrdinary(await opens(stranger), 'a visitor without a grant');
+	assert.equal(await delegationOf(stranger), undefined);
+	assert.equal(await delegationOf(owner), undefined);
+	assert.equal((await opens(anonymous)).status, 401);
+	assert.equal((await agree(anonymous, true)).status, 401);
+	const outsider = { id: page.id };
+	await good(owner, '/api/v1/things', { ...outsider, acl: ['tt:user'] }, 'PATCH');
+	assert.equal((await agree(stranger, true)).status, 404, 'agreeing needs access to the page');
+	await good(owner, '/api/v1/things', { ...outsider, acl: ['tt:custom', 'tt:user', `tt:group/${role.id}`] }, 'PATCH');
+	assert.equal((await call({ token }, '/api/v1/things/app-consent', { root: page.id, purpose: 'page-load', agreed: true })).status, 401, 'tokens cannot agree');
+	assert.equal((await call(member, '/api/v1/things/app-consent', { root: page.id, purpose: 'anything', agreed: true })).status, 400);
+	const consentId = `acl-entry:${appFolder.id.length}:${appFolder.id}:consent:page-load:${member.id}`;
+	for (const who of [owner, member]) assert.equal((await read(who, consentId)).status, 404, 'the agreement is not readable as a Thing');
+	assert.equal((await agree(member, false)).status, 200);
+	isOrdinary(await opens(member), 'withdrawing stops the next load');
+	isOrdinary(await opens(member, sibling.id), 'for the whole app');
+	assert.equal((await run(member, list.id, {}, { sharedRoot: page.id, delegated: true })).data.mode, 'delegated', 'a press still works');
+
+	// Withdrawing holds when the page changes app afterwards.
+	const move = (id: string, folderId: string | null) => good(owner, '/api/v1/things', { id, folderId }, 'PATCH');
+	const moving = await create(owner, 'webpage', { name: 'Moving', pageKey: `rg-${randomUUID().slice(0, 8)}`, blocks: [{ id: 'rows', type: 'component', component: rows.id }] }, { acl: ['tt:custom', 'tt:user', `tt:group/${role.id}`] });
+	const stays = async (agreed: boolean, id: string, message: string) => {
+		assert.equal((await delegationOf(member, id)).agreed, agreed, message);
+		const opened = await opens(member, id);
+		if (agreed) assert.equal(opened.data.mode, 'delegated', message); else isOrdinary(opened, message);
+	};
+	assert.equal((await agree(member, true, moving.id)).status, 200);
+	await stays(true, moving.id, 'agreed for a page on its own');
+	await move(moving.id, inside.id);
+	await stays(false, moving.id, 'the app is another agreement');
+	assert.equal((await agree(member, true, moving.id)).status, 200);
+	await stays(true, sibling.id, 'now for the app');
+	assert.equal((await agree(member, false, moving.id)).status, 200);
+	await move(moving.id, null);
+	await stays(false, moving.id, 'moved out after Stop');
+	// Stop on another page of the app also ends what was agreed before the move.
+	assert.equal((await agree(member, true, moving.id)).status, 200);
+	await move(moving.id, inside.id);
+	assert.equal((await agree(member, false, sibling.id)).status, 200);
+	await move(moving.id, null);
+	await stays(false, moving.id, 'Stop on a sibling');
+	// The same when the folder stops being an app and becomes one again.
+	const isApp = (builderApp: boolean) => good(owner, '/api/v1/things', { id: appFolder.id, crystal: { builderApp } }, 'PATCH');
+	assert.equal((await agree(member, true)).status, 200);
+	await isApp(false);
+	await stays(false, page.id, 'no longer an app');
+	assert.equal((await agree(member, true)).status, 200);
+	assert.equal((await agree(member, false)).status, 200);
+	await isApp(true);
+	await stays(false, page.id, 'an app again after Stop');
+	passed('withdrawing survives moving a page and turning its folder into an app and back');
+
+	const single = await create(owner, 'webpage', { name: 'Single', pageKey: `rg-${randomUUID().slice(0, 8)}`, blocks: [] }, { acl: ['tt:all'] });
+	assert.equal((await agree(member, true, single.id)).status, 200);
+	await good(owner, '/api/v1/things', { id: single.id }, 'DELETE');
+	assert.equal((await read(owner, single.id)).status, 404, 'an agreement never blocks deleting the page');
+	passed('page loads: owner tick, visitor agreement, approved fields only, withdrawal');
+}
+
+// ── choose what is included ─────────────────────────────────────────────────
+{
+	const list = (who: any, root: string, cursor?: string) => call(who, `/api/v1/things/share-items?root=${root}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
+	const all = async (root: string) => {
+		const items: any[] = [];
+		for (let cursor: string | undefined; ;) {
+			const page = await list(owner, root, cursor);
+			assert.equal(page.status, 200, JSON.stringify(page.data));
+			items.push(...page.data.items);
+			if (!(cursor = page.data.nextCursor ?? undefined)) return items;
+		}
+	};
+	const apply = (root: string, changes: any[], requestId: string = randomUUID(), who: any = owner) => call(who, '/api/v1/things/share-items', { root, requestId, changes });
+	const adding = (item: any, add: string[], family = 'audience') => ({ id: item.id, [family]: { add, remove: [], expectedRevision: item[family].revision } });
+	const helpers = `tt:group/${role.id}`;
+
+	const appFolder = await create(owner, 'folder', { name: 'Included app', builderApp: true });
+	const make = await act('Make task', ['title'], [{ op: 'things.create', schema: taskSchema.id, values: { title: '$input.title' } }, { op: 'return', value: '$step.1.id' }], [{ capability: 'things.create', schemas: [taskSchema.id] }]);
+	const titles = await act('Read titles', [], [{ op: 'things.search', schema: taskSchema.id, limit: 20 }, { op: 'return', value: '$step.1' }], [{ capability: 'things.read', schemas: [taskSchema.id] }]);
+	await approve(titles.id, { read: [{ schemaId: taskSchema.id, fields: ['title'] }] });
+	const row = await create(owner, 'component', { name: 'Row', componentKey: `rg-${randomUUID()}`, source: { action: titles.id }, render: { tag: 'section', children: [{ tag: 'button', ttAction: make.id, children: ['Make'] }] } }, { folderId: appFolder.id });
+	const foreign = await create(stranger, 'component', { name: 'Theirs', componentKey: `rg-${randomUUID()}`, render: { tag: 'p', children: ['theirs'] } }, { acl: ['tt:all'] });
+	const page = await create(owner, 'webpage', { name: 'Included page', pageKey: `rg-${randomUUID().slice(0, 8)}`, blocks: [{ id: 'row', type: 'component', component: row.id }, { id: 'theirs', type: 'component', component: foreign.id }] }, { folderId: appFolder.id, acl: ['tt:custom', 'tt:user', helpers] });
+
+	// Source 1: what the page stores a reference to. Source 3: what runs reach.
+	const items = await all(page.id);
+	const item = (id: string, from = items) => from.find((entry) => entry.id === id);
+	assert.deepEqual([item(row.id).source, item(row.id).usedBy.id, item(row.id).neededToRender, item(row.id).canShare], ['dependency', page.id, true, true]);
+	assert.deepEqual([item(make.id).usedBy.id, item(make.id).run.entries, item(make.id).run.ready], [row.id, [], false]);
+	assert.equal(item(titles.id).run.ready, true);
+	const theirs = item(foreign.id);
+	assert.deepEqual([theirs.canShare, theirs.audience, theirs.run], [false, null, null], 'another owner’s part is listed, never tickable');
+	const rule = items.find((entry) => entry.source === 'scope');
+	assert.deepEqual([rule.usedBy.id, rule.canShare, rule.rule.operation, rule.rule.schema, rule.rule.fields], [titles.id, false, 'read', taskSchema.crystal.name, ['title']]);
+	assert.ok(rule.rule.count >= 2, 'counted, not listed');
+	// Locked rows match what a visitor really gets: never call an exposed part private.
+	for (const entry of items.filter((each) => each.source === 'dependency')) {
+		const visible = (await call(member, `/api/v1/things?id=${entry.id}&sharedRoot=${page.id}`)).status === 200;
+		assert.equal(visible, entry.includedByRoot || entry.audience?.entries.includes('tt:all') || entry.id === foreign.id, `${entry.name}: ${visible}`);
+		if (entry.canShare) assert.equal(entry.includedByRoot, visible, entry.name);
+	}
+
+	// Source 2: folder children, paged.
+	const big = await create(owner, 'folder', { name: 'Many' }, { folderId: appFolder.id });
+	const rows = await Promise.all(Array.from({ length: 27 }, (_, index) => data(owner, noteSchema, { title: `n${index}` }, { folderId: big.id })));
+	const first = await list(owner, big.id);
+	assert.deepEqual([first.data.items.length, typeof first.data.nextCursor], [25, 'string']);
+	const children = await all(big.id);
+	assert.deepEqual(children.map((entry) => entry.id).sort(), rows.map((entry) => entry.id).sort());
+	assert.ok(children.every((entry) => entry.source === 'folder' && !entry.includedByRoot));
+	assert.ok((await all(appFolder.id)).some((entry) => entry.id === big.id && entry.kind === 'folder'));
+
+	// A folder child that a shared page hands out says so, on every listing page.
+	const lonely = await create(owner, 'component', { name: 'Lonely', componentKey: `rg-${randomUUID()}`, render: { tag: 'p', children: ['x'] } }, { folderId: appFolder.id });
+	const hiddenPage = await create(owner, 'webpage', { name: 'Not shared', pageKey: `rg-${randomUUID().slice(0, 8)}`, blocks: [{ id: 'x', type: 'component', component: lonely.id }] }, { folderId: appFolder.id });
+	const innerSchema = await create(owner, 'schema', { name: `rg-in-${randomUUID().slice(0, 6)}`, fields: [text('title')] }, { folderId: appFolder.id });
+	await data(owner, innerSchema, { title: 'shared row' }, { folderId: big.id, acl: ['tt:custom', 'tt:user', helpers] });
+	for (const action of [make, titles]) await good(owner, '/api/v1/things', { id: action.id, folderId: appFolder.id }, 'PATCH');
+	const inApp = await all(appFolder.id);
+	for (const id of [row.id, make.id, titles.id]) {
+		const entry = item(id, inApp);
+		assert.deepEqual(entry.includedBy.map((by: any) => [by.id, by.name, by.entries.includes(helpers)]), [[page.id, 'Included page', true]], entry.name);
+		assert.equal((await call(member, `/api/v1/things?id=${id}&sharedRoot=${page.id}`)).status, 200, 'and that is true');
+		assert.equal(entry.includedByRoot, false, 'the folder itself lends nothing');
+	}
+	assert.deepEqual([item(lonely.id, inApp).includedBy, item(lonely.id, inApp).mayBeIncluded], [[], false], 'a page nobody else can open hands out nothing');
+	assert.equal((await call(member, `/api/v1/things?id=${lonely.id}&sharedRoot=${hiddenPage.id}`)).status, 404);
+	assert.equal(item(innerSchema.id, inApp).mayBeIncluded, true, 'shared rows bring their kind');
+	// Too much to check: "may be included", never a plain no.
+	const crowd = await create(owner, 'folder', { name: 'Crowd' });
+	const crowdPart = await create(owner, 'component', { name: 'Part', componentKey: `rg-${randomUUID()}`, render: { tag: 'p', children: ['x'] } }, { folderId: crowd.id });
+	await create(owner, 'webpage', { name: 'Old page', pageKey: `rg-${randomUUID().slice(0, 8)}`, blocks: [{ id: 'x', type: 'component', component: crowdPart.id }] }, { folderId: crowd.id, acl: ['tt:all'] });
+	await Promise.all(Array.from({ length: 41 }, (_, index) => create(owner, 'component', { name: `Other ${index}`, componentKey: `rg-${randomUUID()}`, render: { tag: 'p', children: ['x'] } }, { folderId: crowd.id, acl: ['tt:all'] })));
+	const crowded = item(crowdPart.id, await all(crowd.id));
+	assert.ok(crowded.includedBy.length || crowded.mayBeIncluded, 'never called private');
+	assert.equal(crowded.mayBeIncluded, true);
+
+	// A rule counts what its runs can really find.
+	const counted = async () => (await all(titles.id)).find((entry) => entry.source === 'scope').rule.count;
+	const archived = await data(owner, taskSchema, { title: 'Archived' });
+	const withIt = await counted();
+	assert.equal((await good(owner, '/api/v1/things/bulk', { op: 'archive', ids: [archived.id] })).ok, true);
+	assert.equal(await counted(), withIt - 1, 'an archived Thing is not counted');
+	passed('folder parts name the shared pages that include them; counts skip archived Things');
+
+	// Who may use it.
+	for (const [who, code] of [[anonymous, 401], [member, 404], [{ token }, 401]] as const) assert.equal((await list(who, page.id)).status, code);
+	assert.equal((await apply(page.id, [adding(item(row.id), [helpers])], randomUUID(), member)).status, 404);
+	for (const bad of [[], [{ id: row.id }], [{ id: row.id, audience: { add: [helpers] } }], [adding(item(row.id), ['tt:all'])], [adding(item(row.id), ['-tt:user/x'])], [adding(item(row.id), [helpers]), adding(item(row.id), [helpers])]]) assert.equal((await apply(page.id, bad)).status, 400, JSON.stringify(bad));
+	assert.equal((await apply(page.id, [adding(item(row.id), [helpers])], '')).status, 400);
+
+	// All or nothing.
+	const ids = [row.id, make.id, titles.id];
+	const views = () => Promise.all(ids.map(wire));
+	const before = await views();
+	const nothing = async (changes: any[], code: number, message: RegExp) => {
+		const result = await apply(page.id, changes);
+		assert.equal(result.status, code, JSON.stringify(result.data));
+		assert.match(result.data.error, message);
+		assert.deepEqual(await views(), before, 'nothing changed');
+		assert.deepEqual(await all(page.id), items, 'no revision moved');
+	};
+	const good1 = [adding(item(row.id), [helpers]), adding(item(titles.id), [helpers], 'run')];
+	await nothing([...good1, { id: make.id, run: { add: [helpers], remove: [], expectedRevision: 'stale' } }], 409, /Nothing was saved/);
+	await nothing([...good1, { id: make.id, audience: { add: [helpers], remove: [], expectedRevision: null } }], 409, /Nothing was saved/);
+	await nothing([...good1, { id: foreign.id, audience: { add: [helpers], remove: [], expectedRevision: null } }], 404, /Nothing was changed/);
+	await nothing([...good1, adding(item(make.id), ['tt:group/not-mine'], 'run')], 400, /./);
+	await nothing([...good1, adding(item(make.id), [`${helpers}/write`])], 400, /tt:custom/);
+
+	const requestId = randomUUID();
+	const changes = [...good1, adding(item(make.id), ['tt:custom', `${helpers}/comment`])];
+	assert.deepEqual((await apply(page.id, changes, requestId)).data, { ok: true, applied: 3 });
+	const after = await all(page.id);
+	assert.ok(item(row.id, after).audience.entries.includes(helpers));
+	assert.deepEqual(item(titles.id, after).run.entries, [helpers]);
+	assert.ok(['tt:custom', `${helpers}/comment`].every((entry) => item(make.id, after).audience.entries.includes(entry)));
+	assert.equal((await read(member, row.id)).status, 200);
+	assert.equal((await run(member, titles.id)).data.mode, 'delegated');
+	assert.deepEqual((await apply(page.id, changes, requestId)).data, { ok: true, applied: 3 }, 'the same request again');
+	assert.deepEqual(await all(page.id), after, 'and it changed nothing more');
+	assert.equal((await apply(page.id, [adding(item(row.id, after), ['tt:user/someone'])], requestId)).status, 409, 'an id is for one request');
+	assert.equal((await apply(page.id, changes)).status, 409, 'old revisions');
+	const undo = { id: row.id, audience: { add: [], remove: [helpers], expectedRevision: item(row.id, after).audience.revision } };
+	const raced = await Promise.all([apply(page.id, [undo]), apply(page.id, [undo])]);
+	assert.deepEqual(raced.map((result) => result.status).sort(), [200, 409]);
+	assert.equal((await read(member, row.id)).status, 404);
+
+	// A retry of a delegated run cannot create twice.
+	await approve(make.id, { create: [{ schemaId: taskSchema.id, folderId: null, fields: '*' }] });
+	assert.equal((await grant(make.id, [helpers])).status, 200);
+	const once = { delegated: true, requestId: randomUUID() }, onceTitle = `once ${randomUUID()}`;
+	const made = async () => (await good(owner, `/api/v1/actions/runs?action=${make.id}`)).runs.length;
+	const tries = await Promise.all([run(member, make.id, { title: onceTitle }, once), run(member, make.id, { title: onceTitle }, once)]);
+	const won = tries.find((result) => result.status === 200)!;
+	assert.equal(won.data.status, 'ok', JSON.stringify(tries.map((result) => result.data)));
+	assert.ok(tries.every((result) => result === won || result.status === 409 || result.data.runId === won.data.runId));
+	assert.deepEqual((await run(member, make.id, { title: onceTitle }, once)).data, won.data, 'the same answer again');
+	assert.equal(await made(), 1);
+	assert.equal((await run(member, make.id, { title: 'other' }, once)).status, 409);
+	assert.equal((await run(member, make.id, { title: 'x' }, { requestId: 'no-delegated' })).status, 400);
+	assert.equal((await run(member, make.id, { title: 'x' }, { delegated: true, requestId: '' })).status, 400);
+	assert.equal(await made(), 1);
+
+	// Receipts keep little, for a while, and no answer after access narrows.
+	const echo = await act('Echo', ['why'], [{ op: 'return', value: '$input.why' }]);
+	await approve(echo.id, empty);
+	assert.equal((await grant(echo.id, [helpers])).status, 200);
+	const say = (why: string, id: string) => run(member, echo.id, { why }, { delegated: true, requestId: id });
+	const [large, small] = [randomUUID(), randomUUID()], long = 'x'.repeat(4500);
+	assert.equal((await say(long, large)).data.result, long);
+	const again = await say(long, large);
+	assert.deepEqual([again.status, again.data.reason], [409, 'already-ran'], JSON.stringify(again.data).slice(0, 200));
+	const told = await say('hello', small);
+	assert.deepEqual((await say('hello', small)).data, told.data);
+	assert.equal((await say('other', small)).data.reason, 'request-id-reused');
+	assert.equal((await grant(echo.id, [helpers], 'remove')).status, 200);
+	assert.equal((await say('hello', small)).status, 404);
+	assert.equal((await grant(echo.id, [helpers])).status, 200);
+	assert.equal((await say('hello', small)).data.reason, 'already-ran', 'a removed grant takes the kept answer with it');
+	for (let index = 0; index < 52; index += 1) assert.equal((await say('n', randomUUID())).data.ok, true);
+	// Receipts and agreements are readable nowhere, so only the disposable
+	// database can show that they are gone. Reads only.
+	const mongo = new MongoClient('mongodb://127.0.0.1:20337/?directConnection=true');
+	const stored = (match: any) => mongo.db('thingtime').collection('things_v2').find({ thingtime: 'acl-entry', ...match }).toArray();
+	try {
+		const receipts = await stored({ targetId: echo.id, 'crystal.family': 'receipt' });
+		assert.equal(receipts.length, 50, 'the newest 50');
+		assert.ok(receipts.every((receipt) => receipt.ownerId === member.id && JSON.stringify(receipt).length < 6000));
+		assert.ok((await stored({ targetId: page.id, ownerId: owner.id, 'crystal.family': 'receipt' })).length >= 1, 'saved shares have one too');
+		await good(owner, '/api/v1/things', { id: echo.id }, 'DELETE');
+		assert.deepEqual(await stored({ targetId: echo.id }), [], 'a deleted Action leaves no receipt or grant');
+		const app = await create(owner, 'folder', { name: 'Gone', builderApp: true });
+		const inside = await create(owner, 'webpage', { name: 'In it', pageKey: `rg-${randomUUID().slice(0, 8)}`, blocks: [] }, { folderId: app.id, acl: ['tt:all'] });
+		await good(member, '/api/v1/things/app-consent', { root: inside.id, purpose: 'page-load', agreed: true });
+		assert.equal((await stored({ targetId: app.id, ownerId: member.id })).length, 1);
+		await good(owner, '/api/v1/things', { id: app.id }, 'DELETE');
+		assert.deepEqual(await stored({ targetId: app.id }), [], 'a deleted app leaves no agreement');
+	} finally { await mongo.close(); }
+	passed('receipts: small answers only, dropped with access, 50 kept, gone with their Action');
+
+	// A role can say what it is for.
+	const described = (await good(owner, '/api/v1/groups', { name: 'Editors', description: ' May fix typos ' })).group;
+	assert.equal(described.description, 'May fix typos');
+	assert.equal((await good(owner, '/api/v1/groups', { id: described.id, description: null }, 'PATCH')).group.description, undefined);
+	assert.equal((await call(owner, '/api/v1/groups', { name: 'Editors', description: 4 })).status, 400);
+	assert.equal('description' in (await good(owner, '/api/v1/groups')).groups.find((entry: any) => entry.id === role.id), false);
+	passed('included parts: three sources, locked rows match real access, all or nothing, one run per request id, roles');
+}
+
+// ── the owner's own edits ───────────────────────────────────────────────────
+{
+	const program = (fields: string[], extra: any[] = []) => ({
+		steps: [{ op: 'things.create', schema: taskSchema.id, values: Object.fromEntries(fields.map((field) => [field, '$input.title'])) }, ...extra, { op: 'return', value: { made: '$step.1.id' } }]
+	});
+	const mine = await act('Keep me', ['title'], program(['title']).steps, [{ capability: 'things.create', schemas: [taskSchema.id, noteSchema.id] }, { capability: 'things.read', schemas: [taskSchema.id] }]);
+	const scope = { ...empty, create: [{ schemaId: taskSchema.id, folderId: null, fields: ['title', 'priority'] }] };
+	const save = async (keep?: unknown) => {
+		const current = await review(mine.id);
+		return call(owner, '/api/v1/actions/run-scope', { action: mine.id, program: current.program, expectedRevision: current.scope?.revision ?? null, scope, ...(keep === undefined ? {} : { keep }) });
+	};
+	const edit = (crystal: any, who: any = owner, path = '/api/v1/things', method = 'PATCH') => call(who, path, { id: mine.id, crystal }, method);
+	const state = async () => { const { current, scope: saved } = await review(mine.id); return [current, saved.keep]; };
+	const pauses = async (message: string, change: () => Promise<Call>) => {
+		assert.equal((await save(true)).status, 200);
+		assert.deepEqual(await state(), [true, true]);
+		const result = await change();
+		assert.equal(result.data.ok, true, `${message} ${result.status} ${result.data.error}`);
+		assert.deepEqual(await state(), [false, true], message);
+		assert.equal((await run(member, mine.id, { title: 'x' })).status, 409, message);
+		assert.equal((await edit(program(['title']))).status, 200);
+	};
+	assert.equal((await grant(mine.id, [`tt:group/${role.id}`])).status, 200);
+	assert.equal((await save('yes')).status, 400);
+	assert.equal((await save()).data.scope.keep, false, 'off unless ticked');
+	assert.equal((await edit(program(['title', 'priority']))).status, 200);
+	assert.deepEqual(await state(), [false, false], 'without the tick every edit pauses');
+
+	assert.equal((await save(true)).data.scope.keep, true);
+	const before = (await review(mine.id)).scope;
+	assert.equal((await edit(program(['title']))).status, 200);
+	const after = (await review(mine.id)).scope;
+	assert.notEqual(after.program, before.program);
+	assert.notEqual(after.revision, before.revision);
+	assert.deepEqual({ ...after, program: '', revision: '' }, { ...before, program: '', revision: '' }, 'the approved rules did not move');
+	assert.equal((await run(member, mine.id, { title: 'Kept' })).data.status, 'ok');
+	assert.equal((await edit({ ...program(['priority']), replaceCrystal: false }, owner, '/api/v1/things/update', 'POST')).status, 200);
+	assert.deepEqual(await state(), [true, true], 'the other first-party edit route');
+
+	await pauses('a field outside the scope', () => edit(program(['title', 'secret'])));
+	await pauses('an operation outside the scope', () => edit(program(['title'], [{ op: 'things.search', schema: taskSchema.id }])));
+	await pauses('a schema outside the scope', () => edit({ steps: [{ op: 'things.create', schema: noteSchema.id, values: { title: '$input.title' } }, { op: 'return', value: 1 }] }));
+	await pauses('values only the run decides', () => edit({ steps: [{ op: 'things.create', schema: taskSchema.id, values: { ttExpr: ['merge', { title: '$input.title' }] } }, { op: 'return', value: 1 }] }));
+	await pauses('a request from another website', async () => {
+		const response = await fetch(base + '/api/v1/things', { method: 'PATCH', headers: { Cookie: owner.cookie, Origin: 'https://example.invalid', 'Content-Type': 'application/json' }, body: JSON.stringify({ id: mine.id, crystal: program(['priority']) }) });
+		return { status: response.status, data: await response.json(), headers: response.headers };
+	});
+	await pauses('the owner’s own token', () => edit(program(['priority']), { token: ownerToken }));
+	await good(owner, '/api/v1/things', { id: mine.id, acl: ['tt:custom', 'tt:user', `tt:user/${member.username}/write`] }, 'PATCH');
+	await pauses('a person with edit access', () => edit(program(['priority']), member));
+	// Somebody else's program is never carried along by the owner's next edit.
+	assert.equal((await save(true)).status, 200);
+	assert.equal((await edit(program(['priority']), member)).status, 200);
+	assert.equal((await edit({ name: 'Renamed', ...program(['title', 'priority']) })).status, 200);
+	assert.deepEqual(await state(), [false, true]);
+	passed('own edits: kept only when ticked, only from the owner, only when it fits');
+}
 
 // ── concurrency, revocation, removal, deletion ──────────────────────────────
 const users = Array.from({ length: 12 }, (_, index) => `tt:user/rg-concurrent-${index}`);

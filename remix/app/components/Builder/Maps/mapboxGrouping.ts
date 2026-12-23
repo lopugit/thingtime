@@ -17,6 +17,18 @@ function readPath(scope: unknown, parts: string[]): unknown {
 	}
 	return value;
 }
+/** The number a page binds to stack one marker above another; true counts as 1.
+ * An associated marker takes the highest order among its members. */
+export function mapboxMarkerOrder(point: MapboxPoint, path: unknown): number | undefined {
+	const parts = groupingPath(path);
+	if (!parts) return undefined;
+	const members = point.markerGroup?.members ?? [{ point, item: point.item ?? originalPoint(point) }];
+	return members.reduce<number | undefined>((highest, member) => {
+		const value = readPath(member, parts);
+		const order = typeof value === 'number' || typeof value === 'boolean' || (typeof value === 'string' && value.trim()) ? Number(value) : NaN;
+		return Number.isFinite(order) && (highest === undefined || order > highest) ? order : highest;
+	}, undefined);
+}
 /** Associate visuals by an explicit authorized data key, never by coordinates.
  * Originals retain their IDs, roles and source rows; camera/route data is separate. */
 export function groupMapboxMarkers(points: MapboxPoint[], path: unknown): MapboxPoint[] {

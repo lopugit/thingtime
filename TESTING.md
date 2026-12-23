@@ -1,3 +1,31 @@
+## Component arguments (2026-12-18)
+
+- [x] 2026-12-18: On a page with a Component block you own, select the block: the
+      **Arguments** section lists its arguments. Add an argument `person`,
+      switch its value to **Thing**, add properties `name` (text) and
+      `langs` (list of text). The Component reading `{person.name}` and
+      `ttEach arg: "person.langs"` draws them at once.
+- [x] 2026-12-18: A second block of the same Component sets a different `person`; each
+      block draws its own value. Save, reload, and view mode (`/p/<key>`)
+      show both values.
+- [x] 2026-12-23: A text-hinted argument (`type: "string"`) still shows its plain input;
+      **Use parent data** binds it to a path; **Use component's value**
+      clears the block's own value.
+- [x] 2026-12-18: On an element block (a heading with "Hello {who}"), add argument
+      `who` with a text value: the heading draws it, also after reload.
+- [x] 2026-12-18: On a Component with a `ttTemplates` part used twice, select an
+      element inside the part and choose **Make its own Component**: a new
+      private Component appears with one argument per `props.x`, the parent
+      draws the same output, Save stores it without `ttTemplates`.
+- [x] 2026-12-23: Someone else's Component: argument values can be set per block, but
+      Add argument / Remove argument are not offered.
+- [x] 2026-12-23 (automated: `argumentAuthority.test.ts`): an argument value
+      shaped like a button, collection, map or dialog trigger never draws a
+      live Action, and discovery visits every item a sorted, filtered or keyed
+      list can show. Run it after changing `componentTemplate.ts`.
+- [x] 2026-12-18: At 360 px the Arguments section and the Thing / List editors fit with
+      no horizontal scroll.
+
 ## Run grants: who can run an Action (2026-12-23)
 
 Automated: `test:acl:relational`, `test:actions`, `test:pat-scopes` and
@@ -22,11 +50,41 @@ Manual, with two synthetic accounts, one group and a synthetic board that has
       detail of yours is shown to them.
 - [ ] Your run history names who ran it, and Timeline names them as the actor.
 - [ ] Opening or refreshing the shared page creates no run record.
+- [ ] Go offline after pressing "Create task", then press it again online: one
+      Thing exists, not two.
+- [ ] Tick **May load when the page opens** on an Action that only reads. The
+      tick is not offered once a create or change rule is ticked.
+- [ ] The member opens the page: a line says the owner will see that they
+      opened it. Before **Agree and load**, no owner row shows and no run is
+      recorded. After it, rows show with only the ticked fields.
+- [ ] **Stop** clears those rows at once, and a reload does not bring them back.
+- [ ] Controls the member may run say "Runs for @owner" before the first press.
 - [ ] Edit a step: the next click says the owner needs to review it. Save the
       ticks again and it works. Renaming the Action does not pause it.
+- [ ] Tick **Keep access after my own edits…** and save. Change a value your
+      ticks already cover: the member's next click works. Set a field you did
+      not tick: the next click says the owner needs to review it. An edit by
+      someone with Edit access always pauses it.
 - [ ] Remove the member from the group: the next click fails.
 - [ ] A saved rule the ticks cannot show appears as its own tick and survives
       saving unchanged.
+- [ ] Share dialog of a page or folder you own: **Choose what is included** is
+      collapsed. Its rows cannot be ticked until a person, group or role is.
+- [ ] A part the page uses shows Read ticked and locked with "Included because
+      this page uses it". Another person's part has no ticks and says why.
+- [ ] In a folder, a Component that a shared page there uses says "Included
+      because “page” uses it", and Read is locked for people who can open that
+      page. A public part says "Everyone can open it", and a person excluded on
+      the Thing shows as blocked and cannot be ticked.
+- [ ] Agree on a page, move it into an app, agree, press **Stop**, move it out:
+      it still asks. Switch account on the same page: the choice is not carried.
+- [ ] Ticking Edit ticks and locks Read and Comment. On a part that others can
+      open, a line says that everyone else will only be able to read it.
+- [ ] Change one part in a second tab, then save here: nothing is saved, the
+      message names the part, and the list shows the new state.
+- [ ] A folder lists what is inside, **Show more** loads the next page, and a
+      folder inside it opens with **Open** and returns with **Back to**.
+- [ ] A new group can say what it is for, and the text shows beside its tick.
 - [ ] Desktop and 390 px, light and dark, and keyboard only: every tick has a
       visible focus ring, and long names wrap.
 ## Editing Components in place (2026-12-18)
@@ -5657,6 +5715,57 @@ email whose link points at the attacker.
   full or column"; `width: 'column'` or `null` stores nothing; comments and
   another person's post show no width item in the ⋯ menu.
 - [ ] Editing the post's text in the composer keeps its width.
+
+## Post designs (`remix/app/components/Feed/postDesign.ts`, `PostDesignHost.tsx`, `PostDesignPicker.tsx`)
+
+Needs at least one saved Component whose render tree has
+`data-user-post-part` anchors and reads `{post.*}`.
+
+- [ ] Composer → **Appearance** starts collapsed and says **Standard**. Open
+  it: the list shows Standard, then your saved Components. Pick one: its
+  arguments appear as fields, and the preview shows the typed text and
+  redraws when an argument changes.
+- [ ] Post it with **Keep a copy in this post** ticked. The feed, the
+  profile and `/post/<id>` draw the design, with the native text,
+  attachments and action row inside it, and the standard author row and ⋯
+  menu above it. `GET /api/v1/things?id=` shows
+  an embedded `crystal.renderComponent` and the chosen `renderArgs`.
+- [ ] Post again with **Keep a copy** unticked: `renderComponent` is
+  `{ id }`. Edit the Component in Builder and reload the feed: the post
+  follows the edit. A viewer who cannot read the Component sees the standard
+  card and one muted note.
+- [ ] A design with no `actions` anchor, or with one inside `display: none`,
+  shows the action row below. `header`, `avatar` and `menu` anchors draw
+  nothing: every designed post has exactly one author row and one ⋯ menu,
+  above the design, also in a full-width post (in the reading column).
+- [ ] A design whose link has `position: fixed; inset: 0; z-index: 99999`
+  covers nothing outside its own box, and the page stays clickable.
+- [ ] An agent coordination post (its Component reads `{title}` and `{text}`)
+  shows its title and text.
+- [ ] ⋯ → **Show standard card** on any designed post, also as another
+  account and signed out: that card alone becomes the standard card. ⋯ →
+  **Show the design** brings it back. A reload forgets the choice.
+- [ ] Two posts linked to the same Component send one read of it, and
+  switching window focus sends one more read, not one per card.
+- [ ] On your own post, ⋯ → **Appearance…** opens with the saved choices.
+  Change the design or an argument and Save: the card redraws at once and
+  after a reload. Choose Standard and Save: the card is the standard card
+  and the stored crystal has no `renderComponent` or `renderArgs` key. Saving
+  only **Full width** on a post without a design adds neither key.
+- [ ] Tick **Borderless attached Things**: an attached Thing has no
+  surface, radius or padding, in data and interactive modes, and its title
+  row shows only on keyboard focus or while its menu is open.
+- [ ] Tick **Full width** on a designed post with a long attached Thing:
+  the box is never wider than the window or taller than it (`100dvh`); it
+  scrolls inside. Check at 1440px and 360px; the page never scrolls sideways.
+- [ ] Settings → Things → **Post designs** → turn off **Show custom post
+  designs**: every post is the standard card without a reload; turn it on.
+- [ ] A comment, a shared original inside a share, a media-viewer card and
+  a post open in the composer always use the standard card.
+- [ ] A post with no design is unchanged: same markup, spacing and menu.
+- [ ] `POST /api/v1/things` with `renderArgs: []`, or an argument name with
+  a space, answers 400; `thingFrame: 'wide'` answers 400; `renderArgs: {}`
+  stores no key.
 
 ## Importing a Builder app (`remix/app/api/utils/things/importTransfer.ts`)
 
@@ -16700,6 +16809,51 @@ separate from deterministic discovery/lease tests.
       page), a verified account with a real thread (streaming, a long thread
       scrolling, the model and attachment pickers open), the iOS keyboard
       resizing the phone layout, and a theme that changes `LOPU_UI` colours.
+- [x] 2026-12-23: Builder passwords page (`/passwords`). Local isolated stack,
+      two test identities registered through the API, with 24 entries and a
+      few vaults saved through the API. Fixed clock, 1280 and 360 px, Thingtime and
+      Midnight. Six states: the list with entries, an empty list, an open
+      entry, the same entry in edit mode, a search with no result, and both
+      notices showing (24 shots). Builder page against the native layout:
+      0 px differ on all 24. No sideways scroll, no page errors. The browser
+      shows the native layout when the request for the `ShellPageHost` module
+      is held back, because it is the Suspense fallback.
+      Native layout, main's page against this branch on the same data: 0 px on
+      22 of 24, and the desktop app's layout 0 px on 10 of 12. The other 4
+      show button texts 0.1 px wider or narrower, and main's build differs
+      from itself in the same way between runs.
+- [x] 2026-12-23: Builder passwords page, behaviour at 1280 px: add an entry,
+      save, reload, reopen, edit, **Cancel** (the saved value comes back),
+      an empty title is refused, delete with **Confirm delete**, search, sort
+      by updated, create a vault and switch vaults, **Import** and **Export**
+      open and close. Opening an entry moves focus to its heading and **Close**
+      returns it to the row. A revealed password is masked when the page is
+      hidden. Type a title in a new entry, then change the width to 1000, 700,
+      360 and back to 1280 px: the same field still holds the text. Hold back
+      the `ShellPageHost` module, type a title and a search, then let it load:
+      both are still there.
+- [x] 2026-12-23: Builder passwords page, invitations: `/passwords#invites`
+      scrolls to the invitation, and **Decline** removes it.
+- [x] 2026-12-23: Builder passwords page, editing. Settings → Appearance →
+      **Customise passwords page in Builder** opens the page with all ten parts
+      labelled and both notices showing. It offers no **Show my data**, and the
+      canvas holds no entry, username or vault, also after an entry was opened
+      in the same tab. The open entry's card (corners) and the notice text were
+      edited separately and saved. `/passwords` shows both after a reload, and
+      an entry still opens. To move a part, select it, press **Select parent**
+      until **Move down** is enabled (the "Shown if" wrapper), and move it:
+      Search moved below the list and still filters there. **Reset to
+      default** puts everything back.
+- [x] 2026-12-23: Builder passwords page, privacy: after opening an entry,
+      `localStorage` and `sessionStorage` hold no entry title, username or
+      vault name. `shellPasswordsScope.test.ts` checks that none of them, and
+      no draft, search text or import preview, reaches `shell.passwords`.
+- [ ] Vault rail: scroll a long list at 1280 px. The rail should stay in view.
+      It does not, in the native layout or the Builder page, because
+      `mainFlexRoot` has `overflow: hidden`. With `overflow: clip` there, it
+      sticks at 64 px in both.
+- [ ] Builder passwords page, not yet checked: the real desktop app (keeps the
+      native page), an authenticator setup sent by a native app, and passkeys.
 - [x] 2026-12-18: Dark buttons on rebuilt Builder pages hover like native.
       Chakra's neutral solid Button merges its own hover (`bg: ttInk.600`,
       the theme's text colour) with the theme's dimming, so a native dark
@@ -16876,6 +17030,16 @@ separate from deterministic discovery/lease tests.
       Builder's Page panel, and **Use the new version** keeps the audience.
       Run `TT_FUNCTIONAL_TEST_URL=<local origin> npm --prefix remix run
       test:webpages` for `profileCustomPage.integration.test.ts`.
+- [x] 2026-12-23: Shared profile page and the owner's data. On the owner's
+      shared profile page put a Component whose source is an Action that
+      lists the owner's rows (`things.search`, scope `own`), one that reads a
+      private row by its id (`things.get`), and a button that deletes a row.
+      A signed-out visitor and another signed-in user see no rows from the
+      list, do see the one row the Action names by id, cannot run the delete
+      and cannot read either row directly or through `sharedRoot`. The
+      switch text says the page shares what it names and that lists and
+      searches show only what each visitor may see. Covered by the second
+      test in `profileCustomPage.integration.test.ts`.
 - [x] 2026-12-23: Electron development lane. `dev:parallel` without a
       workspace uses the production API (`/api/v1/health/nitro` reports
       `origin: https://thingtime.com`). Read that before any write there and
@@ -17822,6 +17986,11 @@ separate from deterministic discovery/lease tests.
   must disappear immediately. Selection alone makes no Navigation request.
   Resize the map-first layout and open drawers on desktop and narrow mobile;
   the canvas, attribution and controls must stay within the available bounds.
+- Set `routeSegments` with two coloured lines, one dashed: both draw in list
+  order. Reorder, recolour and remove one; no old line stays. Clear the list
+  and the single line returns. An invalid `routeColor` keeps the default.
+- Overlap two composed markers and bind `markerOrderPath` to `point.selected`:
+  the selected one draws on top, and zoom controls stay above every marker.
 - On the deployed origin, open a saved map after a successful public-token
   `browser-config` response. Confirm the Mapbox JS and CSS load from same-origin
   Vite assets, the style/tiles load from approved Mapbox service hosts, the

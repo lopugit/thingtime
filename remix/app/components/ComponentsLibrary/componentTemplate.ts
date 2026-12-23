@@ -99,19 +99,23 @@ const TOKEN_PATTERN = /\{([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_-]+)*)\}/g;
 
 export type ComponentArgScalar = string | number | boolean;
 
+// An argument a Component takes. Its value is any Thing value (text, number,
+// yes/no, a Thing of named values, a list); `type` is an optional input hint
+// kept from older descriptors (string/text/number/boolean/enum/color), not a
+// list of what an argument may hold. See componentArguments.ts.
 export type ComponentArgSpec = {
 	name: string;
-	type: 'string' | 'text' | 'number' | 'boolean' | 'enum' | 'color';
+	type?: string;
 	label?: string;
 	description?: string;
-	default?: ComponentArgScalar;
+	default?: unknown;
 	values?: string[];
 	min?: number;
 	max?: number;
 	maxLength?: number;
 };
 
-export type ComponentArgValues = Record<string, ComponentArgScalar | undefined>;
+export type ComponentArgValues = Record<string, unknown>;
 // The full render scope: flat args plus any nested values a trusted surface
 // binds (result / viewer / state / last / query / item).
 export type ComponentScope = Record<string, unknown>;
@@ -309,6 +313,10 @@ type ResolveBudget = {
 	slice: number | null;
 	// > 0 inside props and Action inputs, which are data and cannot arrive later.
 	data: number;
+	// > 0 inside a prop the renderer draws as elements (DRAWN_PROPS).
+	drawn: number;
+	// > 0 inside Action inputs and template props, which keep every key.
+	inputs: number;
 	// > 0 inside a repeated row.
 	rows: number;
 	parent?: string;
@@ -337,6 +345,60 @@ const asData = <T>(budget: ResolveBudget, work: () => T): T => {
 	} finally {
 		budget.data -= 1;
 	}
+};
+const asInputs = <T>(budget: ResolveBudget, work: () => T): T => {
+	budget.inputs += 1;
+	try {
+		return asData(budget, work);
+	} finally {
+		budget.inputs -= 1;
+	}
+};
+const asDrawn = <T>(budget: ResolveBudget, work: () => T): T => {
+	budget.drawn += 1;
+	try {
+		return asData(budget, work);
+	} finally {
+		budget.drawn -= 1;
+	}
+};
+
+// ── Data never carries an Action ─────────────────────────────────────────────
+//
+// Which Actions a Component may run is read from its stored template
+// (visitStoredTemplateActions): sharing grants them and a collaborator's save is
+// checked against them. A value read from the scope (an argument, a result row)
+// is not part of that walk, so it must not bring a control of its own. An
+// element-shaped value may still be drawn, without its Action, reorder and
+// source parts. AUTHORED marks what the template itself wrote, so an element
+// passed through ttUse props keeps its control.
+const AUTHORED = new WeakSet<object>();
+/** ttMerge results: free of control keys from data, though not all authored. */
+const CLEANED = new WeakSet<object>();
+const CONTROL_PROP = /^data-tt-(?:action|reorder|modifier-action)/;
+// Data inside a row template is resolved once more, so there template operators
+// are dropped too.
+const ROW_CONTROL_PROP = /^(?:tt[A-Z]|data-tt-(?:action|reorder|modifier-action))/;
+const MAP_SOURCES = ['favouritesSource', 'routeSource', 'pointsSource'];
+const SOURCE_PROPS = new Set(['source', ...MAP_SOURCES]);
+const DRAWN_PROPS = new Set(['itemTemplate', 'triggerContent', 'closeContent']);
+const isAuthored = (value: unknown): boolean => value === null || typeof value !== 'object' || AUTHORED.has(value);
+
+/** Drop the Action sources of a node's props that came from data. */
+const authoredSources = (node: Record<string, unknown>): void => {
+	const collection = (typeof node.tag === 'string' && node.tag.toLowerCase() === 'tt-collection') || node.chakra === 'Collection';
+	const map = typeof node.tag === 'string' && node.tag.toLowerCase() === 'tt-mapbox';
+	if ((collection || map) && isPlainObject(node.props)) node.props = withoutDataSources(node.props, collection ? ['source'] : MAP_SOURCES);
+};
+export const withoutDataSources = (props: Record<string, unknown>, names: readonly string[] = [...SOURCE_PROPS, ...DRAWN_PROPS]): Record<string, unknown> => {
+	if (names.every((name) => isAuthored(props[name]))) return props;
+	const { ...kept } = props;
+	for (const name of names) if (!isAuthored(kept[name])) delete kept[name];
+	return kept;
+};
+const withoutControls = (props: Record<string, unknown>): Record<string, unknown> => {
+	const control = (key: string) => CONTROL_PROP.test(key) || (DRAWN_PROPS.has(key) && !isAuthored(props[key]));
+	return Object.keys(props).some(control) ? Object.fromEntries(Object.entries(props).filter(([key]) => !control(key))) : props;
 };
 
 // How a keyed ttEach draws its rows: their keys and, on a live surface with
@@ -494,7 +556,9 @@ const actionReference = (node: Record<string, unknown>, raw: string): string => 
 // ttUse props or a slot bind then keeps its rows' identity while the source is
 // unchanged, and keyed rows (templateRows.ts) are reused instead of redrawn.
 // Sources are treated as immutable, as the row memo already treats ttEach items.
-const SCOPE_COPIES = new WeakMap<object, { out: unknown; cost: number }>();
+type CopyMode = 'data' | 'drawn' | 'row' | 'authored';
+type ScopeCopies = WeakMap<object, { out: unknown; cost: number }>;
+const SCOPE_COPIES: Record<CopyMode, ScopeCopies> = { data: new WeakMap(), drawn: new WeakMap(), row: new WeakMap(), authored: new WeakMap() };
 // Cycle cuts depend on the path walked, so a copy that made one is not shared.
 let cycleCuts = 0;
 // Values copied so far, shared copies included: what a copy costs to draw.
@@ -504,9 +568,9 @@ const sharesCopies = (budget: ResolveBudget, opaque: boolean): boolean => !opaqu
 // Bound nested action-result data without interpreting it as template syntax.
 // In particular, ttArg and ttFormat must not reopen the expansion bypass that
 // was fixed for scalar arguments in the component library.
-const resolveScopeValue = (value: unknown, budget: ResolveBudget, depth = 0, ancestors = new Set<object>(), opaque = false): unknown => {
+const resolveScopeValue = (value: unknown, budget: ResolveBudget, depth = 0, ancestors = new Set<object>(), opaque = false, mode: CopyMode = 'data'): unknown => {
 	if (spent(budget)) { if (opaque) budget.left = 0; return undefined; }
-	const shared = value !== null && typeof value === 'object' && sharesCopies(budget, opaque) ? SCOPE_COPIES.get(value) : undefined;
+	const shared = value !== null && typeof value === 'object' && sharesCopies(budget, opaque) ? SCOPE_COPIES[mode].get(value) : undefined;
 	if (shared) {
 		// Charge the drawing slice what the copy first cost, so progressive
 		// drawing splits the page where it did before.
@@ -536,14 +600,21 @@ const resolveScopeValue = (value: unknown, budget: ResolveBudget, depth = 0, anc
 	}
 	ancestors.add(value);
 	const out: unknown[] | Record<string, unknown> = Array.isArray(value) ? [] : {};
+	const authored = mode === 'authored' || AUTHORED.has(value);
+	if (authored) AUTHORED.add(out);
+	const control = authored || Array.isArray(value) ? null : mode === 'row' ? ROW_CONTROL_PROP : mode === 'drawn' ? CONTROL_PROP : null;
 	for (const key of Object.keys(value)) {
 		if (spent(budget)) break;
 		if (!opaque && BANNED_SEGMENTS.has(key)) continue;
+		if (control) {
+			const entry = (value as Record<string, unknown>)[key];
+			if (control.test(key) || (SOURCE_PROPS.has(key) && isPlainObject(entry) && 'action' in entry && !AUTHORED.has(entry))) continue;
+		}
 		if (!Array.isArray(out)) {
 			if (!isUnlimited(budget.chars) && key.length > budget.chars) { if (opaque) budget.left = 0; break; }
 			spendChars(budget, key.length);
 		}
-		const child = resolveScopeValue((value as Record<string, unknown>)[key], budget, depth + 1, ancestors, opaque);
+		const child = resolveScopeValue((value as Record<string, unknown>)[key], budget, depth + 1, ancestors, opaque, mode);
 		if (child !== undefined) {
 			if (Array.isArray(out)) out.push(child);
 			else Object.defineProperty(out, key, { value: child, enumerable: true, configurable: true, writable: true });
@@ -551,10 +622,13 @@ const resolveScopeValue = (value: unknown, budget: ResolveBudget, depth = 0, anc
 	}
 	ancestors.delete(value);
 	if (cuts === cycleCuts && sharesCopies(budget, opaque)) {
-		SCOPE_COPIES.set(value, { out: Object.freeze(out), cost: copiedValues - before });
+		SCOPE_COPIES[mode].set(value, { out: Object.freeze(out), cost: copiedValues - before });
 	}
 	return out;
 };
+/** A value read from the scope, as the position it lands in may use it. */
+const copyScopeValue = (value: unknown, budget: ResolveBudget): unknown =>
+	resolveScopeValue(value, budget, 0, new Set<object>(), false, budget.inputs ? 'data' : budget.drawn ? 'row' : budget.data ? 'data' : 'drawn');
 
 // A complete Web Platform program is data for the isolated runtime. Its nested
 // arrays, {tokens} and ttArg-shaped literals are never component templates.
@@ -742,7 +816,7 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 	if (!isPlainObject(template)) return template;
 	// Deferred row templates retain tokens until a paged collection supplies
 	// its item scope. Copy through the same node/character budget, never eval.
-	if ('ttTemplate' in template) return resolveScopeValue(template.ttTemplate, budget);
+	if ('ttTemplate' in template) return resolveScopeValue(template.ttTemplate, budget, 0, new Set<object>(), false, 'authored');
 
 	if ('ttArg' in template) {
 		const selected = argValue(scope, String(template.ttArg));
@@ -750,7 +824,7 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 		// Explicit empty strings, false, zero and null remain deliberate values.
 		const value = selected === undefined && typeof template.fallback === 'string' ? argValue(scope, template.fallback) : selected;
 		if (value === undefined) return undefined;
-		return resolveScopeValue(value, budget);
+		return copyScopeValue(value, budget);
 	}
 	if ('ttMap' in template) {
 		const spec = isPlainObject(template.ttMap) ? template.ttMap : {};
@@ -772,7 +846,7 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 		// expression is refused or fails (a bad argument, division by zero).
 		const outcome = quietly(() => evaluateInScope(template, template.ttExpr, scope, budget, (tools) => tools().call(template.ttExpr)));
 		if (outcome.failed) return template.onError === undefined ? undefined : resolveNode(template.onError, scope, budget);
-		return outcome.value === undefined ? undefined : resolveScopeValue(outcome.value, budget);
+		return outcome.value === undefined ? undefined : copyScopeValue(outcome.value, budget);
 	}
 	if ('ttLet' in template) {
 		// Named derived values for `node`, worked out in order so a later name
@@ -796,7 +870,7 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 		const depth = (hidden<number>(scope, USE_DEPTH) ?? 0) + 1;
 		if (depth > MAX_TEMPLATE_DEPTH) return undefined;
 		if (!definition) return template.fallback === undefined ? undefined : resolveNode(template.fallback, scope, budget);
-		const props = template.props === undefined ? {} : asData(budget, () => resolveNode(template.props, scope, budget));
+		const props = template.props === undefined ? {} : asInputs(budget, () => resolveNode(template.props, scope, budget));
 		const inner = withHidden(templateScope(scope, props), [
 			[TEMPLATES, definition.registry],
 			[SLOTS, { slots: slotsOf(template), scope } satisfies SlotClosure],
@@ -810,7 +884,7 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 		const content = closure && Object.prototype.hasOwnProperty.call(closure.slots, name) ? closure.slots[name] : undefined;
 		if (!closure || content === undefined) return template.fallback === undefined ? undefined : resolveNode(template.fallback, scope, budget);
 		// Drawn where it was written; `bind` adds `slot` values from here.
-		const caller = template.bind === undefined ? closure.scope : { ...closure.scope, slot: asData(budget, () => resolveNode(template.bind, scope, budget)) };
+		const caller = template.bind === undefined ? closure.scope : { ...closure.scope, slot: asInputs(budget, () => resolveNode(template.bind, scope, budget)) };
 		return resolveNode(content, caller, budget);
 	}
 	if ('ttFormat' in template) {
@@ -827,11 +901,17 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 	if ('ttMerge' in template) {
 		const parts = Array.isArray(template.ttMerge) ? template.ttMerge : [];
 		const out: Record<string, unknown> = {};
+		let authored = true;
 		for (const part of parts) {
 			if (spent(budget)) break;
 			const resolved = resolveNode(part, scope, budget);
-			if (isPlainObject(resolved)) Object.assign(out, resolved);
+			if (!isPlainObject(resolved)) continue;
+			const own = AUTHORED.has(resolved);
+			authored &&= own;
+			Object.assign(out, own || budget.inputs ? resolved : withoutControls(resolved));
 		}
+		if (authored) AUTHORED.add(out);
+		else if (!budget.inputs) CLEANED.add(out);
 		return out;
 	}
 	if ('ttRepeat' in template) {
@@ -922,8 +1002,11 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 			} finally {
 				budget.parent = parent;
 			}
-		} else resolved = asData(budget, () => resolveNode(value, scope, budget));
+		} else if (DRAWN_PROPS.has(key) && !budget.inputs) resolved = asDrawn(budget, () => resolveNode(value, scope, budget));
+		else if (key === 'data-tt-action-inputs') resolved = asInputs(budget, () => resolveNode(value, scope, budget));
+		else resolved = asData(budget, () => resolveNode(value, scope, budget));
 		if (resolved === undefined) continue;
+		if (key === 'props' && (!budget.inputs || 'tag' in template || 'chakra' in template) && isPlainObject(resolved) && !AUTHORED.has(resolved) && !CLEANED.has(resolved)) resolved = withoutControls(resolved);
 		spendChars(budget, key.length);
 		out[key] = resolved;
 	}
@@ -942,10 +1025,11 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 		const action = actionReference(template, rawAction);
 		if (action !== rawAction) spendChars(budget, action.length);
 		if (action) {
-			const props = isPlainObject(out.props) ? (out.props as Record<string, unknown>) : {};
+			const props: Record<string, unknown> = isPlainObject(out.props) ? { ...out.props } : {};
+			AUTHORED.add(props);
 			props['data-tt-action'] = action;
 			if (template.ttActionInputs !== undefined) {
-				const inputs = asData(budget, () => resolveNode(template.ttActionInputs, scope, budget));
+				const inputs = asInputs(budget, () => resolveNode(template.ttActionInputs, scope, budget));
 				if (isPlainObject(inputs)) {
 					try {
 						props['data-tt-action-inputs'] = JSON.stringify(inputs);
@@ -966,10 +1050,11 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 		const action = actionReference(reorder, rawAction);
 		if (action !== rawAction) spendChars(budget, action.length);
 		if (action) {
-			const props = isPlainObject(out.props) ? (out.props as Record<string, unknown>) : {};
+			const props: Record<string, unknown> = isPlainObject(out.props) ? { ...out.props } : {};
+			AUTHORED.add(props);
 			props['data-tt-reorder'] = action;
 			if (reorder.inputs !== undefined) {
-				const inputs = asData(budget, () => resolveNode(reorder.inputs, scope, budget));
+				const inputs = asInputs(budget, () => resolveNode(reorder.inputs, scope, budget));
 				if (isPlainObject(inputs)) {
 					try {
 						props['data-tt-reorder-inputs'] = JSON.stringify(inputs);
@@ -989,7 +1074,11 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 		// Only the persisted literal Action may be invoked. The map resolves
 		// its ordinary input values against its own live scope.
 		out.props = { ...out.props, pointsSource: literalMapSourceAction(authoredSource) ? authoredSource : undefined };
+		if (isPlainObject(authoredSource)) AUTHORED.add(authoredSource);
 	}
+	authoredSources(out);
+	// Only what a prop or a template argument holds is read again.
+	if (budget.data) AUTHORED.add(out);
 	return out;
 };
 
@@ -1012,7 +1101,7 @@ export type TemplateResolverOptions = {
 
 const UNGUARDED: WorkGuard = { step: () => {}, allocate: () => {}, resume: () => {} };
 const startBudget = ({ limits = DEFAULT_FEATURE_LIMITS, guard = createWorkGuard({ holdMs: BROWSER_HOLD_MS }), progressive = false, preserveUnboundTokens, rowCache }: TemplateResolverOptions): ResolveBudget => ({
-	left: limits.renderedValues, chars: limits.renderedChars, limits, guard, slice: progressive ? DRAW_SLICE : null, data: 0, rows: 0, finish: (tree) => tree, rowPath: '',
+	left: limits.renderedValues, chars: limits.renderedChars, limits, guard, slice: progressive ? DRAW_SLICE : null, data: 0, drawn: 0, inputs: 0, rows: 0, finish: (tree) => tree, rowPath: '',
 	...(preserveUnboundTokens ? { preserveUnboundTokens } : {}),
 	...(rowCache ? { rowCache } : {})
 });
@@ -1105,6 +1194,16 @@ export const visitStoredMapSourceActions = (props: unknown, visit: (action: stri
 		const action = literalMapSourceAction(source);
 		if (action && isPlainObject(source)) visit(action, source);
 	}
+};
+
+const showsAnyItem = (spec: Record<string, unknown>): boolean => paginates(spec) || ['where', 'search', 'sort'].some((key) => spec[key] !== undefined);
+/** The stored items a ttEach can draw. A keyed list whose key is only known at
+ * run time can draw the list under any key. */
+const storedListValues = (spec: Record<string, unknown>, scope: ComponentScope): unknown[] => {
+	const value = argValue(scope, String(spec.arg));
+	if (spec.keyArg === undefined || !isPlainObject(value)) return listValues(value);
+	const key = argValue(scope, String(spec.keyArg));
+	return key === undefined ? Object.values(value).flatMap(listValues) : listValues(keyedScopeValue(scope, String(spec.arg), spec.keyArg));
 };
 
 // Visit executable positions in every authored branch, using the same token,
@@ -1201,11 +1300,11 @@ export const visitStoredTemplateActions = (
 		}
 		if ('ttEach' in node) {
 			const spec = isPlainObject(node.ttEach) ? node.ttEach : {};
-			const raw = argValue(current, String(spec.arg));
-			const list = listValues(raw);
-			// A window (offsetArg, maxArg, pageArg...) can show any item at run time,
-			// so discovery visits every one, and the pager nodes around them.
-			const items = paginates(spec) ? list : list.slice(0, listLength(list.length, spec.max, budget.limits.listItems));
+			const list = storedListValues(spec, current);
+			// A window (offsetArg, maxArg, pageArg...) or a selection (where, search,
+			// sort) can show any item at run time, so discovery visits every one, and
+			// the pager nodes around them.
+			const items = showsAnyItem(spec) ? list : list.slice(0, listLength(list.length, spec.max, budget.limits.listItems));
 			child(spec.empty);
 			child(spec.before, { ...current, list: undefined, total: undefined });
 			child(spec.after, { ...current, list: undefined, total: undefined });
@@ -1330,7 +1429,7 @@ export function* iterateStoredTemplateNodes(template: unknown, scope: ComponentS
 					const keys = isPlainObject(raw) ? Object.keys(raw) : null;
 					const total = Array.isArray(raw) ? raw.length : keys?.length ?? 0;
 					let count = total;
-					if (Number(spec.max) > 0 && !paginates(spec)) count = Math.min(count, Math.trunc(Number(spec.max)));
+					if (Number(spec.max) > 0 && !showsAnyItem(spec)) count = Math.min(count, Math.trunc(Number(spec.max)));
 					yield* one(spec.empty, current);
 					yield* one(spec.before, { ...current, list: undefined, total: undefined });
 					yield* one(spec.after, { ...current, list: undefined, total: undefined });
@@ -1398,7 +1497,7 @@ export const sanitizeArgSpecs = (raw: unknown): ComponentArgSpec[] => {
 	if (!Array.isArray(raw)) return [];
 	const specs: ComponentArgSpec[] = [];
 	for (const entry of raw) {
-		if (!isPlainObject(entry) || typeof entry.name !== 'string' || typeof entry.type !== 'string') continue;
+		if (!isPlainObject(entry) || typeof entry.name !== 'string' || (entry.type !== undefined && typeof entry.type !== 'string')) continue;
 		specs.push(entry as unknown as ComponentArgSpec);
 	}
 	return specs;
@@ -1412,8 +1511,14 @@ export const defaultsFromArgs = (args: ComponentArgSpec[]): ComponentArgValues =
 	return scope;
 };
 
-// Coerce one tester input back into the arg's scalar space.
-export const coerceArgValue = (spec: ComponentArgSpec, raw: string | boolean): ComponentArgScalar => {
+/** The older input hints; an argument without one of these holds any Thing value. */
+export const ARG_INPUT_HINTS = new Set(['string', 'text', 'number', 'boolean', 'enum', 'color']);
+export const hasInputHint = (spec: ComponentArgSpec) => typeof spec.type === 'string' && ARG_INPUT_HINTS.has(spec.type);
+
+// Coerce one tester input back into the arg's space. An argument with no
+// input hint keeps the Thing value its editor gives.
+export const coerceArgValue = (spec: ComponentArgSpec, raw: unknown): unknown => {
+	if (!hasInputHint(spec)) return raw;
 	if (spec.type === 'boolean') return typeof raw === 'boolean' ? raw : raw === 'true';
 	if (spec.type === 'number') {
 		const value = Number(raw);

@@ -11,6 +11,8 @@ export const NativeControlsEnabled = React.createContext(false);
 // Static Thing render Components may display sanitized markup but never mount
 // programs or inherit a surrounding page's delegated Action controls.
 export const ComponentDisplayOnly = React.createContext(false);
+/** Inline styles keep only static and relative positions, as tt-style and Chakra templates always do (post designs). */
+export const ComponentInFlowOnly = React.createContext(false);
 // True inside the Builder canvas while editing (not View). Renderers then keep
 // BUILDER_EDIT_INERT_PROPS (htmlRenderPolicy) saved but do not apply them.
 export const BuilderEditing = React.createContext(false);
