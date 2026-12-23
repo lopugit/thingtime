@@ -1,6 +1,7 @@
 import { requireThingtimeCapability } from '../../api/utils/capabilities/requireCapability.client';
 import { ThingtimeApiError } from '../../hooks/apiFailure';
 import { EXPECTED_DATA_PLANE_HEADER } from '../../utils/dataPlane';
+import { requestApiOrigin } from '../../utils/electronBridge';
 import {
   THING_STORAGE_POLICY_PATH, THING_STORAGE_POLICY_REQUIREMENTS,
   type RegisterStorageBrowserResponse, type ThingStoragePolicyResponse, type UpdateThingStoragePolicy,
@@ -103,9 +104,11 @@ export function createThingStorageClient(scope: StoragePolicyScope, options: {
       if (error instanceof ThingtimeApiError && error.status !== 404) throw error;
       throw new StoragePolicyUnavailable('Storage settings are unavailable on this server.');
     }
+    const origin = await requestApiOrigin(scope.origin);
+    assertActive();
     const method = command ? 'POST' : 'GET';
     const headers = new Headers({ Accept: 'application/json', 'X-Thingtime-Expected-Actor': scope.ownerId,
-      'X-Thingtime-Expected-Api-Origin': scope.origin, [EXPECTED_DATA_PLANE_HEADER]: scope.dataPlane });
+      'X-Thingtime-Expected-Api-Origin': origin, [EXPECTED_DATA_PLANE_HEADER]: scope.dataPlane });
     if (scope.characterId) headers.set('X-Thingtime-Character', scope.characterId);
     if (command) headers.set('Content-Type', 'application/json');
     let response: Response;
@@ -121,7 +124,7 @@ export function createThingStorageClient(scope: StoragePolicyScope, options: {
     }
     assertActive();
     const forwardedOrigin = response.headers.get('x-thingtime-api-fallback');
-    const expectedForwarding = scope.rendererOrigin && scope.rendererOrigin !== scope.origin ? scope.origin : null;
+    const expectedForwarding = (scope.rendererOrigin ?? scope.origin) !== origin ? origin : null;
     if (response.redirected || ((response.ok || forwardedOrigin !== null) && forwardedOrigin !== expectedForwarding))
       throw new Error('The selected API server changed.');
     const body = await response.json().catch(() => null);

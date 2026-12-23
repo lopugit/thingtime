@@ -83,7 +83,7 @@ import { createApiFailure, readApiResponsePayload, ThingtimeApiError } from './a
 import { buildThingCommentRequestPayload, buildThingCreateRequestPayload } from './thingsRequestPayload';
 import { withExportDeadline } from '~/utils/thingTransfer/exportDeadline';
 import { HOST_REQUEST_MS } from '~/utils/workGuard';
-import { getElectronBridge, selectedDesktopApiOrigin } from '~/utils/electronBridge';
+import { getElectronBridge, requestApiOrigin, selectedDesktopApiOrigin } from '~/utils/electronBridge';
 
 const refreshRootData = () => {
   window.dispatchEvent(new Event('thingtime:root-data-refresh'));
@@ -98,10 +98,11 @@ const getJsonRequest = async (url: string, options?: ThingRequestOptions) => {
   const started = performance.now();
   let response: Response;
   try {
+    const expectedApiOrigin = options?.expectedApiOrigin && await requestApiOrigin(options.expectedApiOrigin);
     response = await fetch(url, { credentials: 'include', signal: options?.signal,
-      ...(options?.expectedApiOrigin ? { redirect: 'error' as const, cache: 'no-store' as const } : {}),
-      headers: { ...(options?.expectedApiOrigin ? { 'X-Thingtime-Expected-Api-Origin': options.expectedApiOrigin } : {}), ...(options?.expectedDataPlane ? { [EXPECTED_DATA_PLANE_HEADER]: options.expectedDataPlane } : {}), ...(options?.expectedActor ? { 'X-Thingtime-Expected-Actor': options.expectedActor } : {}), ...(options?.characterId ? { [CHARACTER_HEADER]: options.characterId } : {}) } });
-    if (options?.expectedApiOrigin && (response.redirected || (options.expectedApiOrigin !== window.location.origin && response.headers.get('x-thingtime-api-fallback') !== options.expectedApiOrigin))) {
+      ...(expectedApiOrigin ? { redirect: 'error' as const, cache: 'no-store' as const } : {}),
+      headers: { ...(expectedApiOrigin ? { 'X-Thingtime-Expected-Api-Origin': expectedApiOrigin } : {}), ...(options?.expectedDataPlane ? { [EXPECTED_DATA_PLANE_HEADER]: options.expectedDataPlane } : {}), ...(options?.expectedActor ? { 'X-Thingtime-Expected-Actor': options.expectedActor } : {}), ...(options?.characterId ? { [CHARACTER_HEADER]: options.characterId } : {}) } });
+    if (expectedApiOrigin && (response.redirected || (expectedApiOrigin !== window.location.origin && response.headers.get('x-thingtime-api-fallback') !== expectedApiOrigin))) {
       await response.body?.cancel().catch(() => {});
       throw Error('The selected API server changed.');
     }

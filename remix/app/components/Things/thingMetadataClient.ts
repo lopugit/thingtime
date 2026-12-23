@@ -1,6 +1,7 @@
 import { requireThingtimeCapability } from '../../api/utils/capabilities/requireCapability.client';
 import { ThingtimeApiError } from '../../hooks/apiFailure';
 import { EXPECTED_DATA_PLANE_HEADER } from '../../utils/dataPlane';
+import { requestApiOrigin } from '../../utils/electronBridge';
 import { isThingMetadataReference, THING_METADATA_PATH, THING_METADATA_REQUIREMENTS, type ThingMetadata, type ThingMetadataResponse } from '../../utils/thingMetadata';
 
 type MetadataScope = {
@@ -52,9 +53,11 @@ export async function refreshThingMetadata(scope: MetadataScope, options: {
 
   const request = async (method: 'GET' | 'POST') => {
     assertActive();
+    const origin = await requestApiOrigin(scope.origin);
+    assertActive();
     const query = new URLSearchParams({ id: scope.id });
     if (method === 'GET' && scope.linkKey) query.set('key', scope.linkKey);
-    const headers = new Headers({ Accept: 'application/json', 'X-Thingtime-Expected-Api-Origin': scope.origin });
+    const headers = new Headers({ Accept: 'application/json', 'X-Thingtime-Expected-Api-Origin': origin });
     if (scope.actor) headers.set('X-Thingtime-Expected-Actor', scope.actor);
     if (scope.character) headers.set('X-Thingtime-Character', scope.character);
     if (scope.plane) headers.set(EXPECTED_DATA_PLANE_HEADER, scope.plane);
