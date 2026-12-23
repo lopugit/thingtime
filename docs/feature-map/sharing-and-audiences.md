@@ -86,6 +86,17 @@ for migration, concurrency, reporting recovery and verification.
 - `npm --prefix remix run test:acl` (inherit chains), `test:feed`
   (`hiddenLinkContract.test.ts`, audience stacking), `test:actions`
   (shared compositions), `test:things`.
+- One traversal, `walkStoredTemplate` in `componentTemplate.ts`, finds the
+  references of a stored template for save checks, copies and backups. When the
+  renderer gains a position, add it there and to
+  `app/api/utils/webpages/referencePositions.fixture.ts`. `test:webpages` draws,
+  finds and copies every row of that table. `sharedReferencePositions` and
+  `sharedComposition` (`.integration.test.ts`, same folder) check saves, runs and
+  copies through the real API: set `TT_SHARED_TEST_URL` to a local dev stack on
+  its own disposable replica set. A shared editor's save also compares the
+  controls whose Action is chosen by a value, and those values
+  (`computedActionKeys` in `sharedCompositionCore.ts`): only the owner adds or
+  changes them.
 - `npm --prefix remix run test:acl:relational` includes validator readiness,
   monotonic timestamps, generation races and protected metadata checks. The
   isolated mixed-runtime HTTP checks are in `scripts/agent-reporting-acceptance.mjs`.

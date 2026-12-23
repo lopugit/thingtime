@@ -13,6 +13,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **Shared pages find every Action and file reference.** Saving,
+  copying and backing up a shared Component or page now read references from
+  every position a control can be written in. Only the owner adds a control
+  whose Action is chosen by a value, or changes that value. APIs: `api.things` 1.84.1,
+  `api.things-update` 1.44.1, `api.things-fork` 1.9.1. **Claude (AI)**
 - 2026-12-23: **An app can save in each person's own private folder.** A server
   Action with `appData: true` works only in one private folder of the person
   who runs it. The first press asks once per app, storage is theirs, and the
