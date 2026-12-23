@@ -11,13 +11,19 @@ export const ComponentDataScope = React.createContext<Record<string, unknown>>({
 // then stays the same object. React marks every reader of a context below a
 // changed provider, also a reader that a nearer provider shields, so one
 // changing page scope would redraw the native controls of every Component.
+// A map marker's scope holds the page state it reads here instead of `true`,
+// so its blocks follow those keys and no others.
 export const PAGE_QUERY = Symbol('page query');
 export const PageQueryScope = React.createContext<unknown>(undefined);
+/** The page state a map marker's scope holds, if this is one. */
+export const pageQueryIn = (scope: Record<string | symbol, unknown>): Record<string, string> | undefined =>
+	(scope[PAGE_QUERY] && typeof scope[PAGE_QUERY] === 'object' ? (scope[PAGE_QUERY] as Record<string, string>) : undefined);
 /** The scope around this block, with the page state when a page provides it. */
 export const useDataScope = (): Record<string, unknown> => {
 	const scope = React.useContext(ComponentDataScope);
 	const paged = PAGE_QUERY in scope;
-	const query = paged ? React.use(PageQueryScope) : undefined;
+	const own = pageQueryIn(scope);
+	const query = own ?? (paged ? React.use(PageQueryScope) : undefined);
 	return React.useMemo(() => {
 		if (!paged) return scope;
 		const whole: Record<string | symbol, unknown> = { ...scope, query };

@@ -7,11 +7,11 @@ if (!base || !['127.0.0.1', 'localhost'].includes(new URL(base).hostname)) throw
 const status = await fetch(base + '/api/v1/mongodb/status').then((r) => r.json());
 assert.deepEqual([status.host, status.replicaSet, status.custom], ['127.0.0.1:20337', 'timeline-rs', false]);
 
-type Who = { cookie?: string; token?: string; character?: string };
+type Who = { cookie?: string; token?: string; character?: string; headers?: Record<string, string> };
 const send = async (who: Who, path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST') => {
 	const response = await fetch(base + path, {
 		method,
-		headers: { ...(who.cookie ? { Cookie: who.cookie, Origin: base! } : {}), ...(who.token ? { Authorization: `Bearer ${who.token}` } : {}), ...(who.character ? { 'X-Thingtime-Character': who.character } : {}), 'Content-Type': 'application/json' },
+		headers: { ...(who.cookie ? { Cookie: who.cookie, Origin: base! } : {}), ...(who.token ? { Authorization: `Bearer ${who.token}` } : {}), ...(who.character ? { 'X-Thingtime-Character': who.character } : {}), ...who.headers, 'Content-Type': 'application/json' },
 		...(body === undefined ? {} : { body: JSON.stringify(body) })
 	});
 	const text = await response.text();
@@ -113,6 +113,86 @@ assert.equal((await prepare(author, { page: page.id, app: { dataFolderId: app.id
 assert.equal((await prepare(author, {})).status, 409);
 assert.equal((await prepare(author, { page: page.id, executionVersion: '1.40.0' })).status, 409);
 passed('$app.dataFolderId is the same folder in browser Actions, and cannot be sent');
+
+// ── a page's activation, and a search in one folder ─────────────────────────
+// A second app, so the same person has two of these folders.
+const other = await register('other');
+const timeZone = 'Australia/Melbourne', day = new Intl.DateTimeFormat('sv-SE', { timeZone }).format(new Date());
+const activating = (who: Account, action: any, folderId?: string) => create(who, 'webpage', { name: 'Diary page', blocks: [], activationAction: { action: action.id, cadence: 'day', timeZone, dayInput: 'day' } }, folderId ? { folderId } : {});
+const activate = (who: Account, opened: any, extra: any = {}) => send({ ...who, headers: { 'X-Thingtime-Expected-Actor': who.id, 'X-Thingtime-Expected-Data-Plane': 'home' } }, '/api/v1/actions/run', {
+	source: 'activation', action: opened.crystal.activationAction.action, activationPageId: opened.id, activationPageRevision: opened.updatedAt, activationOnceKey: day, ...extra
+});
+const titles = (rows: any[]) => rows.map((row) => row.crystal.title).sort();
+const diary = await create(author, 'folder', { name: 'Diary app', builderApp: true });
+const daily = await act('Open the day', ['day'], [
+	{ op: 'things.ensure', schema: schema.id, key: '$input.day', values: { title: 'Today', note: '$input.day' }, folderId: '$app.dataFolderId' },
+	{ op: 'things.search', schema: schema.id, folderId: '$app.dataFolderId' },
+	{ op: 'return', value: { folder: '$app.dataFolderId', row: '$step.1.id', found: '$step.2' } }
+], can('create', 'read'), {});
+const diaryPage = await activating(author, daily, diary.id);
+const days = await Promise.all([activate(author, diaryPage), activate(author, diaryPage)]);
+assert.deepEqual(days.map((answer) => answer.data.status), ['ok', 'ok'], JSON.stringify(days.map((answer) => answer.data)));
+const opened = days[0].data.result, diaryFolder = opened.folder;
+assert.deepEqual([days[1].data.result.folder, days[1].data.result.row], [diaryFolder, opened.row], 'two first runs at once make one folder and one row');
+assert.notEqual(diaryFolder, ownFolder);
+assert.equal((await run(author, where, {}, { page: diaryPage.id })).data.result.folder, diaryFolder, 'the folder that a pressed control on the page gets');
+const diaryThing = await read(author, diaryFolder), today = await read(author, opened.row);
+assert.deepEqual([diaryThing.crystal.name, diaryThing.crystal.metadata.appData, diaryThing.acl, diaryThing.author.id], ['Diary app', true, ['tt:user'], author.id]);
+assert.deepEqual([today.crystal.title, today.crystal.note, today.folderId, today.acl], ['Today', day, diaryFolder, ['tt:user']]);
+passed('an activation run knows the app data folder, and a row it makes is in it');
+
+assert.equal((await activate(author, diaryPage, { page: page.id, app: { dataFolderId: ownFolder } })).data.result.folder, diaryFolder, 'the saved page decides, not the request');
+const dayFlow = await act('Browser day', ['day'], [{ op: 'return', value: '$app.dataFolderId' }], [], { runtime: 'browser' });
+assert.equal((await activate(author, await activating(author, dayFlow, diary.id), { execution: 'browser', executionVersion: '1.51.0' })).data.app.dataFolderId, diaryFolder);
+const confinedDay = await act('Confined day', ['day'], [{ op: 'things.search', schema: schema.id }, { op: 'return', value: '$step.1' }], can('read'));
+assert.equal((await activate(author, await activating(author, confinedDay, diary.id))).status, 409, 'an Action with appData still never runs by itself');
+assert.equal((await activate(other, diaryPage)).status, 409, 'nobody else can activate the page');
+const theirDay = await create(other, 'action', { name: 'Their day', actionKey: `ad-${randomUUID()}`, inputs: [{ name: 'day', type: 'string' }], capabilities: [], steps: [{ op: 'return', value: '$app.dataFolderId' }] });
+const theirPage = await activating(other, theirDay);
+const theirFolder = (await activate(other, theirPage)).data.result;
+assert.equal((await read(other, theirFolder)).author.id, other.id, 'another person’s page has their own folder');
+assert.equal((await inside(author, diaryFolder)).length, 1);
+passed('an activation run never gets another folder, and an Action with appData stays refused there');
+
+const find = (name: string, extra: any = {}, action: any = {}, of = schema) => act(name, ['folder'], [{ op: 'things.search', schema: of.id, limit: 50, ...extra }, { op: 'return', value: '$step.1' }], [{ capability: 'things.read', schemas: [of.id] }], action);
+const chosen = { folderId: '$input.folder' };
+const everywhere = await find('Find anywhere'), finder = await find('Find in a folder', chosen), confinedFinder = await find('Find in a folder of the app', chosen, { appData: true });
+const place = (who: Account, title: string, folderId: string, acl = ['tt:user'], of = schema) => create(who, 'data', { title, schema: of.crystal.name, schemaId: of.id }, { folderId, acl });
+const subfolder = await create(author, 'folder', { name: 'Older' }, { folderId: diaryFolder });
+await place(author, 'Older day', subfolder.id);
+await place(author, 'Public day', diaryFolder, ['tt:all']);
+const found = async (action: any, inputs: any, extra: any = {}) => { const answer = await run(author, action, inputs, extra); assert.equal(answer.data.status, 'ok', JSON.stringify(answer.data)); return titles(answer.data.result); };
+const all = await found(everywhere, {}), places = titles(await inside(author, ownFolder));
+assert.deepEqual([all.includes('Elsewhere'), all.includes('Older day'), places.length > 0, all.length], [true, true, true, places.length + 5], 'both folders, the folder in one of them, and no folder');
+assert.deepEqual(await found(finder, { folder: diaryFolder }), ['Public day', 'Today'], 'only the rows directly in that folder');
+assert.deepEqual(await found(finder, { folder: ownFolder }), places);
+for (const inputs of [{}, { folder: '' }]) assert.deepEqual(await found(finder, inputs), all, 'no folder is the search as it was');
+assert.deepEqual((await activate(author, diaryPage)).data.result.found.map((row: any) => row.crystal.title).sort(), ['Public day', 'Today'], 'also in an activation run');
+assert.deepEqual(await found(finder, { folder: 'missing' }), []);
+passed('a search with folderId returns only the rows directly in that folder, and without one it is unchanged');
+
+// The folder is one more condition, so nobody reads more through it.
+const shown = await create(author, 'schema', { name: `ad-shown-${randomUUID().slice(0, 6)}`, fields: [{ name: 'title', type: 'string' }] }, { acl: ['tt:all'] });
+for (const [who, folderId, whose] of [[author, diaryFolder, 'Mine'], [other, theirFolder, 'Theirs']] as const) {
+	await place(who, `${whose}, public`, folderId, ['tt:all'], shown);
+	await place(who, `${whose}, private`, folderId, ['tt:user'], shown);
+}
+const shownAnywhere = await find('Find shown anywhere', {}, {}, shown), shownFinder = await find('Find shown', chosen, {}, shown);
+const publicFinder = await find('Find public', { ...chosen, scope: 'public' }, {}, shown), publicAnywhere = await find('Find public anywhere', { scope: 'public' }, {}, shown);
+assert.deepEqual(await found(shownFinder, { folder: diaryFolder }), ['Mine, private', 'Mine, public']);
+assert.deepEqual(await found(shownFinder, { folder: theirFolder }), [], 'an own search never reads another person’s folder');
+assert.deepEqual([await found(publicAnywhere, {}), await found(publicFinder, { folder: theirFolder })], [['Mine, public', 'Theirs, public'], ['Theirs, public']], 'a public search still reads public rows only');
+for (const inputs of [{ folder: diaryFolder }, { folder: theirFolder }, { folder: '' }]) assert.deepEqual(await found(confinedFinder, inputs, { page: page.id, appData: true }), inputs.folder ? [] : places, 'a confined search stays in its own folder');
+assert.deepEqual(await found(confinedFinder, { folder: ownFolder }, { page: page.id, appData: true }), places);
+const findPart = await create(author, 'component', { name: 'Find', componentKey: `ad-${randomUUID()}`, render: { tag: 'div', children: [shownAnywhere, shownFinder, publicFinder, publicAnywhere].map((action) => ({ tag: 'button', ttAction: action.id, children: [action.crystal.name] })) } });
+const findPage = await create(author, 'webpage', { name: 'Find', blocks: [{ id: 'b1', type: 'component', component: findPart.id }] }, { acl: ['tt:all'] });
+for (const who of [author, other, {}]) {
+	const shared = async (action: any, inputs: any) => { const answer = await run(who, action, inputs, { sharedRoot: findPage.id }); assert.equal(answer.data.status, 'ok', JSON.stringify(answer.data)); return titles(answer.data.result); };
+	assert.deepEqual([await shared(shownAnywhere, {}), await shared(shownFinder, { folder: diaryFolder })], [[], []], 'a shared run has no Things of its own');
+	assert.deepEqual(await shared(publicAnywhere, {}), ['Mine, public', 'Theirs, public']);
+	assert.deepEqual([await shared(publicFinder, { folder: diaryFolder }), await shared(publicFinder, { folder: theirFolder })], [['Mine, public'], ['Theirs, public']]);
+}
+passed('folderId never widens an own, public, confined or shared search');
 
 // ── somebody else ───────────────────────────────────────────────────────────
 const before = await resolved(visitor);

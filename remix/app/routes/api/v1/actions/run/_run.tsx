@@ -93,6 +93,9 @@ export const action = async ({ request }: { request: Request }) => {
 		const inputs = { ...binding.inputs, ...(binding.dayInput ? { [binding.dayInput]: onceKey } : {}) };
 		let scheduleChangedDuringRun = false;
 		const result = await runAction(viewer, { action: binding.action, inputs, source: 'activation', execution: body.execution, executionVersion: body.executionVersion }, undefined, {
+			// The same folder as a control pressed on this saved page: the
+			// request cannot name another page here.
+			app: ownAppContext(viewerOf(user)!, body.activationPageId),
 			firstPartyActorId: user.id, activation: { actionRevision, dayInput: binding.dayInput }, assertAuthorized: async () => {
 				request.signal.throwIfAborted();
 				const [currentBinding, currentActionRevision, currentSchedule] = await Promise.all([

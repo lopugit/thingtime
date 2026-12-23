@@ -253,6 +253,32 @@ accepts `source: "activation"`, `action`, `activationPageId`,
 plus `activationScheduleRevision` from the owner-only resolve response for a
 sourced cutoff. The request takes its Action inputs from the saved binding.
 
+A server or browser Action in an activation can use `$app.dataFolderId`. It is
+the reader's own private folder for the app that holds the page, the same one a
+button on the page would use, and it is made on first use (`api.actions-run`
+**1.52.0**). An Action saved with `appData: true` cannot be an activation.
+
+## Search in one folder
+
+`folderId` on a server Action's `things.search` step returns only the Data
+Things directly in that folder. It takes a literal id, a reference such as
+`$input.folder` or `$app.dataFolderId`, or an expression. Things in a folder
+inside it are not included. It means the same as a `folderId` `eq` condition of
+`/api/v1/things/search`, which a browser Action can send.
+
+It is one more condition. The scope, schema, filters and access rules of the
+step still apply, so another person's folder id adds nothing. Without it, or
+with an empty value, the search is unchanged. When the Action must have a
+folder, put a `fail` step before the search:
+
+```json
+{ "op": "fail", "when": { "ttExpr": ["not", "$input.folder"] }, "message": "Choose a folder" }
+```
+
+Saving the step needs `api.things` **1.85.0** or `api.things-update` **1.45.0**,
+because an older server drops the field and searches everywhere. Running it
+needs `api.actions-run` **1.52.0**.
+
 ## Create or reuse an owned Data Thing
 
 In a server Action, add a `things.ensure` step through the full program

@@ -210,7 +210,9 @@ is never read as a marker's grant. `componentFormFields.ts` holds what a control
 in a row or marker sends and which button Enter presses. Tests:
 `Builder/componentMapMarkers.test.ts`, `Builder/mapMarkerForms.test.ts` (both in
 `test:maps`) and
-`test:component-map-markers:browser`.
+`test:component-map-markers:browser`. What a marker keeps between draws, and when
+it draws again, is in "Map markers are kept like rows" in
+`docs/builder-performance.md`; `test:map-marker-redraws:browser` checks it.
 
 Settings → Connections → Thingtime connector confirmations
 (`#connector-confirmations`) uses SettingsDocumentHost with independently editable labels, native inputs and

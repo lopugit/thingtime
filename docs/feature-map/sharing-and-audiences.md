@@ -83,7 +83,7 @@ for migration, concurrency, reporting recovery and verification.
 - `test:run-grants:integration` runs grants, scopes, refusals and the
   no-change table through the real API on the disposable `timeline-rs` replica
   set (setup in TESTING.md, "Run grants").
-- `test:app-data-folder:integration` — the private app data folder, on the same set-up.
+- `test:app-data-folder:integration` — the private app data folder, activation runs and searches in one folder, on the same set-up.
 - `test:copy-app:integration` — one person copies another's app, on the same set-up.
 - `npm --prefix remix run test:acl` (inherit chains), `test:feed`
   (`hiddenLinkContract.test.ts`, audience stacking), `test:actions`
