@@ -172,7 +172,7 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
 	assert.equal(manifest.features['api.webpages-resolve']?.version, '1.35.0');
 
 	assert.equal(manifest.features['api.actions-run']?.version, '1.51.0');
-	assert.equal(manifest.features['api.things-fork']?.version, '1.9.1');
+	assert.equal(manifest.features['api.things-fork']?.version, '1.9.2');
 	assert.equal(manifest.features['api.things-import']?.version, '1.16.0');
 	assert.equal(manifest.features['api.things-export']?.version, '1.19.0');
 	assert.equal(manifest.features['api.devices-node-state']?.version, '1.15.2');

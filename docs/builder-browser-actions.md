@@ -87,6 +87,21 @@ flow; it never automatically retries writes. Earlier successful steps may have
 committed before a later step fails. Review state before manually rerunning a
 partially completed mutation.
 
+### Ids in a copied app
+
+A private copy gets new Things with new ids (`api.things-fork` **1.9.2**). Ids
+in the steps of a copied Action, browser or server, then name the copied Things:
+request paths and their declared endpoints, queries, bodies, conditions,
+expressions, messages, child inputs, and argument defaults and choices. This
+covers an id that is a whole string, a path segment, a query value or an object
+key, and a generated id between other characters, such as in a comma list. Write
+an id whole: one joined from parts is not recognised. Action keys, schema names
+and saved rows are not changed.
+
+An id of a Thing that was not copied stays as written and gives the copy no
+access. A schema that only a request names is not copied. List it in the
+`schemas` of a `things.read` capability on the Action to copy it as well.
+
 The protocol is `api.actions-run` **1.7.0**, `api.things` **1.28.0** and
 `api.things-update` **1.5.0**. Older run clients receive a refusal for browser
 programs. Ordinary server programs retain their existing execution/history.

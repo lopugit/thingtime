@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { resolveTemplate } from '../../../components/ComponentsLibrary/componentTemplate';
+import { executeBrowserAction } from '../../../components/Actions/browserActionRuntime';
 import { blockForms, blockValueForms, computedForms, computedSourceForms, controlForms, fileForms, markerBlockForms, markerBlockValueForms, markerFileForms, markerForms, markerValueForms, sharedMarkerBlockForms, sharedMarkerForms, sourceForms, valueForms } from './referencePositions.fixture';
 
 // Opt-in real API regression, like sharedComposition.integration.test.ts: set
@@ -202,6 +203,69 @@ test('find every reference in shared Components and pages', { skip: !base }, asy
 			for (const id of copy.data.ids) created.push({ id, cookie: owner.cookie });
 			assert.equal(copy.data.copied, 2);
 			assert.ok(JSON.stringify((await read(copy.data.id)).crystal.blocks).includes(copy.data.ids.find((id: string) => id !== copy.data.id)));
+		});
+
+		await t.test('a copied app reads and writes its own Things, and a copy of the copy does too', async () => {
+			const fields = [{ name: 'title', type: 'string' }];
+			const list = await create(['schema'], { name: `${key}-list`, fields }), unrelated = await create(['schema'], { name: `${key}-unrelated`, fields });
+			// Only a capability of the browser Action names this one.
+			const declared = await create(['schema'], { name: `${key}-declared`, fields });
+			const http = { op: 'http.request', path: '/api/v1/things', feature: 'api.things', minimumVersion: '1.49.0' };
+			const inputs = [{ name: 'title', type: 'string' }, { name: 'schemaId', type: 'string', default: list.id }];
+			const browser = await create(['action'], { name: 'Save in the browser', actionKey: `${key}-browser`, runtime: 'browser', inputs,
+				capabilities: [{ capability: 'http.request', endpoints: ['POST /api/v1/things', 'GET /api/v1/things'] }, { capability: 'things.read', schemas: [declared.id] }], steps: [
+					{ ...http, method: 'POST', body: { thingtime: ['data'], acl: ['tt:user'], crystal: { title: '$input.title', schemaId: list.id } } },
+					{ ...http, method: 'GET', query: { schemaId: { ttExpr: ['if', { ttExpr: ['eq', '$input.schemaId', list.id] }, list.id, ''] }, limit: 20 } },
+					{ op: 'return', value: { ttExpr: ['map', '$step.2.things', '$item.crystal.title'] } }
+				] });
+			const server = await create(['action'], { name: 'Save on the server', actionKey: `${key}-server`, inputs: inputs.slice(0, 1),
+				capabilities: [{ capability: 'things.create', schemas: [list.id] }, { capability: 'things.read' }], steps: [
+					{ op: 'things.create', schema: list.id, values: { title: '$input.title', link: { ttExpr: ['concat', `/things?schemaId=${list.id}`, '&of=', list.id] } } },
+					{ op: 'things.search', where: { link: { ttConcat: ['/things?schemaId=', list.id, '&of=', list.id] } } },
+					{ op: 'return', value: { ttExpr: ['map', '$step.2', '$item.crystal.title'] } }
+				] });
+			const refused = await create(['action'], { name: 'Not copied', actionKey: `${key}-refused`, runtime: 'browser', inputs: inputs.slice(0, 1),
+				capabilities: [{ capability: 'http.request', endpoints: ['POST /api/v1/things'] }], steps: [
+					{ ...http, method: 'POST', body: { thingtime: ['data'], acl: ['tt:user'], crystal: { title: 'x', schemaId: unrelated.id } } }
+				] });
+			const buttons = await component('app', { render: root([browser, server, refused].map(({ id }) => ({ tag: 'button', ttAction: id, children: ['Go'] }))) }, ['tt:user']);
+			const app = await create(['webpage'], { name: 'Small app', blocks: [{ id: 'app', type: 'component', component: buttons.id }] }, ['tt:all']);
+			const sources = [list, declared, browser, server, refused, buttons, app];
+
+			const press = async (actionId: string, title: string) => {
+				const prepared = await request('/api/v1/actions/run', 'POST', { action: actionId, inputs: { title }, execution: 'browser', executionVersion: '1.51.0' }, viewer.cookie);
+				assert.equal(prepared.data.status, 'prepared', prepared.data.error);
+				return executeBrowserAction(prepared.data, { assertIdentity: (id) => assert.equal(id, viewer.id), prepare: () => assert.fail('No child Action'), request: async (step) => {
+					const search = new URLSearchParams(Object.entries(step.query as Record<string, any>).map(([name, value]) => [name, String(value)]));
+					const { status, data } = await request(`${step.path}?${search}`, step.method, step.body, viewer.cookie);
+					if (status !== 200) throw new Error(`${status} ${data.error}`);
+					if (step.method === 'POST') created.push({ id: data.thing.id, cookie: viewer.cookie });
+					return data;
+				} });
+			};
+			const previous = new Set<string>(sources.map(({ id }) => id));
+			let from = app.id;
+			for (const round of ['copy', 'copy of the copy']) {
+				const copy = await request('/api/v1/things/fork', 'POST', { id: from }, viewer.cookie);
+				assert.equal(copy.status, 200, copy.data.error);
+				for (const id of copy.data.ids) created.push({ id, cookie: viewer.cookie });
+				assert.equal(copy.data.copied, sources.length);
+				const things = await Promise.all((copy.data.ids as string[]).map((id) => read(id, viewer.cookie)));
+				for (const { crystal: { forkOf: _from, ...crystal } } of things) for (const id of previous) assert.ok(!JSON.stringify(crystal).includes(id), `${round}: ${crystal.name} still holds ${id}`);
+				const named = (name: string) => things.find((thing) => thing.crystal.name === name).id as string;
+				const schemaId = things.find((thing) => thing.crystal.name.startsWith(list.crystal.name)).id;
+				assert.deepEqual(await press(named('Save in the browser'), 'From the browser'), ['From the browser'], round);
+				const saved = await request('/api/v1/actions/run', 'POST', { action: named('Save on the server'), inputs: { title: 'From the server' }, source: 'component' }, viewer.cookie);
+				assert.deepEqual(saved.data.result, ['From the server'], JSON.stringify(saved.data));
+				const rows = (await request(`/api/v1/things?schemaId=${schemaId}&limit=20`, 'GET', undefined, viewer.cookie)).data.things;
+				for (const { id } of rows) created.push({ id, cookie: viewer.cookie });
+				assert.deepEqual(rows.map((row: any) => row.crystal.title).sort(), ['From the browser', 'From the server']);
+				await assert.rejects(press(named('Not copied'), 'x'), /^Error: 400 .*does not resolve to a schema you can see/, 'An id outside the copy gives no access');
+				for (const { id } of things) previous.add(id);
+				from = copy.data.id;
+			}
+			assert.equal((await request(`/api/v1/things?schemaId=${list.id}`, 'GET', undefined, owner.cookie)).data.things.length, 0);
+			for (const source of [...sources, unrelated]) assert.equal((await read(source.id)).updatedAt, source.updatedAt, source.crystal.name);
 		});
 	} finally {
 		for (const id of groups) await request('/api/v1/groups', 'DELETE', { id }, owner.cookie);

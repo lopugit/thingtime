@@ -10384,6 +10384,12 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       runs do not change, and a copy uses its own Actions. A control whose Action
       is chosen by a value: only the owner adds it or changes that value (403
       with what to do), and every other edit beside it gets 200.
+- [ ] A copied app uses its own Things. The same integration test copies a small
+      app as a second account, then copies the copy: requests, expressions and
+      argument defaults in its Actions hold the copied ids, rows are saved under
+      the copied schema, the original's Things keep their `updatedAt`, and a
+      private id that was not copied is still refused. `test:actions` has one
+      row per place a step can hold an id.
 - [ ] Shared component media supplied through argument defaults or savedArgs
       renders signed out with the root context at desktop/mobile widths.
       Saved values override defaults; replacing one removes the old grant.
