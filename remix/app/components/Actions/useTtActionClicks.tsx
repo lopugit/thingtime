@@ -304,9 +304,8 @@ export const useTtActionClicks = (options?: {
 				const here = () => mountedRef.current && pressed === identityRef.current && control.isConnected;
 				busy.active = true;
 				void (async () => {
-					const fields = await captureComponentFormFields(group, gatherFormFields, here);
-					const rowFields = row ? await captureComponentFormFields(row, gatherFormFields, here) : null;
-					if (here()) { notifyComponentControlActivation(control); press(rowFields ? { ...fields, ...inputs, ...rowFields } : { ...inputs, ...fields }); }
+					const sent = await captureActionInputs(control, group, inputs, gatherFormFields, here);
+					if (here()) { notifyComponentControlActivation(control); press(sent); }
 				})()
 					.catch((error) => { if (here()) lopuRef.current({ title: 'Check the form', description: messageOf(error), status: 'error' }); })
 					.finally(() => { busy.active = false; });
