@@ -17804,6 +17804,10 @@ separate from deterministic discovery/lease tests.
 - [ ] A stop list too large to price or place within the server hold time
   answers 503 `{ok:false,error}`, including when every stop shares one address
   (`test:maps`). There is no maximum number of stops.
+- [ ] Optimize about 50 half-hour stops with `days: {dayStart:'07:00',
+  dayEnd:'17:00'}` (`test:maps`): every day ends by 17:00 including the drive
+  back, every stop is in one day or in `unassigned` with a reason, and the same
+  request without `days` answers as before.
 - [ ] Optimize more than 12 stops with several at one address, then optimize the
   returned order again: the second reply has the same order, and the stops at
   one address keep their input order.
