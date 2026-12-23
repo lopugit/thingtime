@@ -127,9 +127,11 @@ program composer and Timeline branch edits. Do not write a JSON form by hand.
   List ends with an "Add field" / "Add item" row that offers the schema's
   missing fields first and then every value type.
 - A tree shows many rows at once, so its type is small and thin, like a
-  password manager's field list: names are 11px regular in `--tt-text`, values
-  13px at weight 300 in ink (regular where the theme font has no 300), the
-  value type and toolbar 11px in `--tt-text`, rows 40px. Nothing in a row is
+  password manager's field list: names are 10px regular in `--tt-text`, values
+  12px at weight 300 in ink (regular where the theme font has no 300), the
+  value type and toolbar 11px in `--tt-text`. Small type needs air: every row
+  has 10px above the name, 4px between name and value, and 10px below, so a
+  one-line row is 52px. Nothing in a row is
   bold, and row icons are 14px with a 1.5 stroke.
 - An unsaved draft is one 24px, 11px line above the rows: a lit accent dot,
   "Unsaved draft · 4m" (the full date is the tooltip), a regular-weight

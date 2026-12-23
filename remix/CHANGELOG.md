@@ -409,7 +409,7 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 - 2026-12-23: **The Thing data editor is lighter and its draft notices are
   one line.** Field names, values and the value-type picker are small and
-  thin (11px names, 13px values at weight 300, 40px rows), and "Add field" no
+  thin (10px names, 12px values at weight 300) with even spacing around them, and "Add field" no
   longer shouts. The default fonts now load weight 300. An unsaved draft shows as
   "Unsaved draft · 4m" with **Restore** and a ✕ instead of a full date and two
   buttons; older drafts sit behind "N older". The idle status sentences are
