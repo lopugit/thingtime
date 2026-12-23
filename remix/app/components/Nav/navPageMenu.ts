@@ -1,5 +1,5 @@
 import type { ThingContextAction, ThingContextMenuModel, ThingContextSection } from '../Thingtime/ContextMenu/contextMenuModel';
-import { NAV_VARIANTS, NAV_VARIANT_LABELS, isBuilderNavVariant, type NavPreference } from './navVariant';
+import { NAV_VARIANT_LABELS, NAV_VARIANT_OPTIONS, type NavPreference } from './navVariant';
 
 // The navigation logo's page menu: what you can do on the page you are on.
 // One pure model, built from the current route, the viewer and the actions
@@ -218,23 +218,16 @@ export function buildNavPageMenu(context: NavPageMenuContext): ThingContextMenuM
 		...(signedIn ? [] : [link('login', 'Log in', '🌈', '/login')])
 	];
 
-	// The interface switch and the navbar picker are two views of one
-	// preference (useNavVariant): each hint names what the choice draws.
+	// The navbar picker (useNavVariant). Classic and native Thingtime are no
+	// longer offered; the desktop app passes no navigation at all.
 	const { navigation } = context;
-	if (navigation) {
-		thingtime.push(
-			navigation.mode === 'native'
-				? { id: 'toggle-interface-mode', command: 'toggle-interface-mode', label: 'Switch to Builder Thingtime', icon: '🧱', hint: `Uses ${NAV_VARIANT_LABELS[navigation.builderVariant]} navigation` }
-				: { id: 'toggle-interface-mode', command: 'toggle-interface-mode', label: 'Switch to native Thingtime', icon: '⚛️', lucide: 'app-window', hint: `Uses Classic navigation. Keeps ${NAV_VARIANT_LABELS[navigation.variant]}` }
-		);
-	}
 	const navigationActions: ThingContextAction[] = navigation
-		? NAV_VARIANTS.map((variant) => ({
+		? NAV_VARIANT_OPTIONS.map((variant) => ({
 				id: `nav-variant-${variant}`,
 				command: 'set-nav-variant',
 				payload: variant,
 				label: NAV_VARIANT_LABELS[variant],
-				...(isBuilderNavVariant(variant) ? { icon: '🧱', hint: 'Builder Thingtime' } : { icon: '⚛️', lucide: 'app-window', hint: 'Native Thingtime' }),
+				icon: '🧱',
 				selected: variant === navigation.variant
 		  }))
 		: [];

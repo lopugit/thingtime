@@ -45,7 +45,7 @@ const localChoice = (thingtime: any): InterfaceChoice => {
 };
 
 const applyChoice = (choice: InterfaceChoice, setThingtime: SetThingtime) => {
-	writeNavVariantCache(choice.mode === 'builder' ? choice.builderVariant : 'classic');
+	writeNavVariantCache(choice.builderVariant);
 	setThingtime?.(NAV_VARIANT_SETTING_PATH, choice.builderVariant, SAVE);
 	setThingtime?.(INTERFACE_MODE_SETTING_PATH, choice.mode, SAVE);
 	// This device now holds the account's choice, so it is no newer than it.

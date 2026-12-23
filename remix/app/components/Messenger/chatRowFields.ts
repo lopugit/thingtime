@@ -3,7 +3,7 @@
 // read these, so the two show the same values.
 
 import { timeAgo } from '../Feed/feedTypes';
-import { chatDisplayName, externalSourceAvatar, isLopuAiSource, memberDisplayName, type ChatSummary, type MessengerProfile } from './messengerTypes';
+import { chatDisplayName, directPersonId, externalSourceAvatar, isLopuAiSource, memberDisplayName, type ChatSummary, type MessengerProfile } from './messengerTypes';
 import type { ShellChatRow } from '~/components/Shell/shellScope';
 import { getUserDisplayName } from '~/utils/userIdentity';
 
@@ -40,6 +40,7 @@ export const chatRowFields = (chat: ChatSummary, viewerId: string | null, select
 	return {
 		id: chat.id,
 		name: `${chat.chatType === 'group' && !chat.name ? '👥 ' : ''}${chatDisplayName(chat, viewerId)}`,
+		personId: directPersonId(chat, viewerId),
 		time: chat.lastMessage ? timeAgo(chat.lastMessage.createdAt) : '',
 		preview: chatPreview(chat, viewerId),
 		muted: !!chat.myMember?.muted,

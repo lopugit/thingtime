@@ -379,6 +379,7 @@ function reportingPolicy(things: any, binding: any, character: any, ownerUsernam
       return { shareId: id, acl: ['tt:user', 'tt:custom', `tt:user/${ownerUsername}/write`], crystal };
     },
     access: async (id, operation) => {
+      if (operation === 'delete') throw new ReportingError(403, 'Reporting cannot delete workspace records');
       const parentRoot = binding.crystal.parent && [binding.crystal.parent.projectId, binding.crystal.parent.taskId].includes(id);
       if (parentRoot && operation !== 'read') throw new ReportingError(403, 'Child reporting cannot update parent task or project roots');
       const expectedOwner = parentRoot ? (id === binding.crystal.parent.projectId ? binding.crystal.parent.projectCharacterId : binding.crystal.parent.characterId) : String(character._id);

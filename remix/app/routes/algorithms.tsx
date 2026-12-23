@@ -212,7 +212,6 @@ export default function Algorithms() {
 					placeholder="Search algorithms…"
 					value={query}
 					maxLength={80}
-					bg="var(--tt-card, white)"
 					onChange={(event) => setParams(event.target.value ? { q: event.target.value } : {}, { replace: true })}
 				/>
 				<Box>

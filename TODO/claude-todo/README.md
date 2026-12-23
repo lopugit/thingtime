@@ -1,5 +1,7 @@
 # 🧠 Thingtime × Claude — Feature To-Do
 
+[58 — Run grants, per-item sharing and roles](58-run-grants-and-item-sharing.md) — milestone 1 built, waiting for security review; run ticks per Action for people and groups, then per-item sharing and private app data.
+
 [57 — Shared Rust index/sync](57-shared-rust-index-sync.md) — in progress; shared database, native cutover and verified recovery.
 
 This folder is our shared roadmap. Each file is one feature: what it's for, what
