@@ -501,8 +501,9 @@ read-only server preview and compact-version materializer live under
 `timeline-folders.integration.mts` checks folder-move → draft reconstruction.
 
 
-`TimelineBranchEditor.tsx` checks out an exact named head and reuses
-`Builder/DefinitionEditor/DefinitionValueEditor.tsx` for fields. Changes use
+`TimelineBranchEditor.tsx` checks out an exact named head and edits its fields
+with the nested layout of the Thingtime primitive (see "Thing data editor"
+below). Changes use
 `TimelineDraftRecorder`, the canonical local event store and the existing branch
 queue. `timeline/branchCheckout.ts` owns the bounded transient checkout contract;
 `api/utils/timeline/branchCheckout.ts` reconstructs private historical content.
@@ -1319,3 +1320,41 @@ real media instead of the content-reference data tree. Tests live in
 | `tt-carousel`, image `preload` | `Builder/ComponentCarousel.tsx`, `Kinds/PreloadingImage.tsx` |
 
 Run `test:components`, `test:webpages` and `test:large-pages:browser`.
+
+## Thing data editor (nested fields)
+
+Saved definitions have no modal editor. Builder Components, Actions, Schemas,
+Data and every other generically writable Thing are edited on their own page,
+in the **Thing data** section of `/thing/<id>`.
+
+- `components/Things/ThingDataPanel.tsx` is that section: **Fields | Source**
+  (remembered on the device, Fields first) and, for the owner, **Edit**.
+  `/thing/<id>?edit=data` opens it with the editor showing;
+  `thingDataEditHref(id)` in `components/Things/thingsCore.ts` builds that
+  link. In the Builder Thingtime interface the same panel fills the
+  `thing-data` slot of `schemas/thingtimeApp/thingPageComponent.ts`.
+- `components/Builder/DefinitionEditor/ThingDefinitionEditor.tsx` is the
+  inline editor, loaded when editing starts. It keeps the guarded save
+  (`things.update` with `replaceCrystal`, `expectedUpdatedAt`, `expectedActor`,
+  then exact readback), account drafts, Timeline draft history and the
+  stale-draft refusal. `drafts/definitionRecovery.test.ts` evaluates its
+  `onRestore`, `staleDraft`, `save` and `selectSavedVersion` expressions from
+  source, so keep those names. Kinds written only by their own endpoints are
+  refused when the editor opens.
+- Fields mode is `<Thingtime mods={{ layout: 'nested' }} thing schema edit
+  onChange />`: `components/Thingtime/ThingNested.tsx` over the pure model
+  `components/Thingtime/nestedValue.ts` (types, conversion, copy-on-write
+  edits, schema hints). `mods.indent` fixes the Indent choice; otherwise the
+  viewer's is remembered. The Action program composer
+  (`Actions/ActionProgramComposer.tsx`) and `TimelineBranchEditor.tsx` use the
+  same layout. Authorization is unchanged: the page shows Edit to the owner
+  and the server re-checks every save.
+- Entry points all navigate instead of opening a dialog: **Edit definition**
+  in `Builder/BuilderThingMenu.tsx`, the `edit-definition` command in
+  `Things/ThingsPage.tsx`, the button and navigation-menu edit in
+  `Actions/ActionDetailPage.tsx`, and `thingBuilderHref` for owned Components,
+  Actions, Schemas and Data. `/builder?thing=<id>` redirects to the page.
+- Tests: `test:passwords` (runs `nestedValue.test.ts` beside
+  `thingMods.test.ts`), `test:drafts`, `test:things`, and the Field rows
+  stories at `/docs/design-system`. Manual checks are in `TESTING.md` under
+  "Thing data editor".

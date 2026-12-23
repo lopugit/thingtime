@@ -195,9 +195,16 @@ const unpatchedDependencies = ({ baseDir = remixDir } = {}) => {
 	return patchedDependencies(workspace)
 		.filter(({ spec, patchFile }) => {
 			const name = spec.slice(0, spec.lastIndexOf('@'));
-			const prefix = `${spec.replace('/', '+')}_patch_hash=`;
+			const base = spec.replace('/', '+');
 			const markers = patchMarkers(readFileSync(path.join(baseDir, patchFile), 'utf8'));
-			const installed = folders.filter((folder) => folder.startsWith(prefix));
+			// pnpm shortens a long folder name to its start plus `_<32 hex>` (at 60
+			// characters on Windows, so `_patch_hash=` is cut off): match those by
+			// the kept start and the package inside.
+			const shortened = (folder) =>
+				/_[0-9a-f]{32}$/.test(folder) &&
+				`${base}_patch_hash=`.startsWith(folder.slice(0, -33)) &&
+				existsSync(path.join(baseDir, 'node_modules', '.pnpm', folder, 'node_modules', name));
+			const installed = folders.filter((folder) => folder.startsWith(`${base}_patch_hash=`) || shortened(folder));
 			const applied = (folder) =>
 				[...markers].every(([file, marker]) => {
 					try {
@@ -226,6 +233,8 @@ const runInstall = ({ force = false } = {}) =>
 		const result = spawnSync(corepackBin, args, {
 			cwd: remixDir,
 			stdio: 'inherit',
+			// Node on Windows refuses to spawn a .cmd file without a shell (EINVAL).
+			shell: process.platform === 'win32',
 			env: { ...process.env, CI: 'true' }
 		});
 

@@ -5,8 +5,10 @@ import type { ThingtimeSchemaField } from '~/schemas/registry';
 export type ThingFieldType = FieldType;
 /** One entry of a schema's ordered field list: a labelled, typed value the owner can add, rename, reorder and remove. */
 export type ThingField = PasswordField;
-/** `layout: 'fields'` selects the controlled, schema-driven renderer instead of the JSON tree. */
-export type ThingMods = { layout: 'fields' };
+/** `layout: 'fields'` selects the controlled, schema-driven renderer instead of the JSON tree.
+ * `layout: 'nested'` selects the controlled nested editor: any Thing value, at any depth, with a
+ * type chosen per value. `indent` insets nested fields under their parent (default: the viewer's choice). */
+export type ThingMods = { layout: 'fields' } | { layout: 'nested'; indent?: boolean };
 export type ThingFieldsSchema = { fields: readonly ThingtimeSchemaField[] };
 
 /** How each field type is offered and edited. Key order is the order of the "add another field" menu;

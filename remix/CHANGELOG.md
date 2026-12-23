@@ -24,6 +24,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   `api.actions-run-scope` 1.0.0, `api.actions-run` 1.49.0 (`delegated`),
   `api.actions-runs` 1.1.0 (`mode`, `runBy`). See
   `docs/relational-access.md`. **Claude (AI)**
+- 2026-12-23: **A long route can be split into working days.** `POST
+  /api/v1/maps` `optimize` (`api.maps` 1.5.0) accepts an optional `days` object
+  with working hours or minutes per day, a break and a most-days limit. Each
+  day leaves from the start point. Stops that no day can take come back in
+  `unassigned` with a reason. Without `days` nothing changes. See
+  `docs/maps.md`. **Claude (AI)**
 - 2026-12-23: **Address suggestions can favour a country or a place.**
   `POST /api/v1/maps` `suggest` (`api.maps` 1.4.0) accepts an optional
   `country` (one two-letter code or a list) and `proximity` (`{lat,lng}`), for
@@ -44,6 +50,19 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   scrolling elements inside the effect. An origin that does not advertise
   1.32.0 is refused before a page that uses them is saved or resolved. **Grok (AI)**
 
+- 2026-12-23: **A customised profile can be shown to visitors.** Settings →
+  Appearance → **Show my customised profile to visitors** (off by default)
+  makes the owner's saved profile page public; visitors, signed in or not and
+  in any interface except the desktop app, then see that layout on
+  `/profile/<owner>`. `GET /api/v1/users/profile` returns `customPageId` only
+  to viewers who may read the page (`api.users-profile` 1.4.0), and the page
+  loads through the existing shared page read, untrusted and read only.
+  Visitors can switch back with **Show other people's profile layouts**.
+  Checked on a local stack with an owner, a signed-out visitor and a
+  signed-in visitor at 1024 and 375 px, including turning sharing off.
+  Also recorded: the unnamed Electron development lane uses the production
+  API, so test accounts must not be registered in it (`TESTING.md`).
+  — Claude (AI)
 - 2026-12-22: **Agents that can only open links can now upload files.**
   `/api/v1/files/upload-get?payload={"token":…,"requestId":…,"filename":…,"text":…}`
   saves a private file to My Things. Use `data` for base64 bytes, and `part` and
@@ -407,6 +426,23 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   or keyed list can show. `api.things` 1.81.0 and
   `api.things-update` 1.41.0; template schema 1.13.0. (Claude (AI))
 
+- 2026-12-23: **Definitions are edited on their own page, with a nested
+  field editor.** The "Edit definition" dialog is gone. Builder Components,
+  Actions, Schemas, Data and every other generically writable Thing now open
+  their `/thing/<id>` page, where the **Thing data** section shows the saved
+  data as **Fields** or **Source** and gives its owner an inline **Edit**
+  (`/thing/<id>?edit=data` opens it directly; old `/builder?thing=<id>` links
+  redirect). Fields is a new nested layout of the Thingtime primitive,
+  `<Thingtime mods={{ layout: 'nested' }} />`: every value has a name, a value
+  type (Text, Number, Yes / No, Thing, List, Empty) and an input for that
+  type, at any depth, with add, rename, move, duplicate and remove. Nested
+  fields can be inset behind a guide line or kept flush under a breadcrumb
+  (**Indent**), and the schema names the expected type and choices without
+  limiting what can be added. Saving keeps the version guard, account drafts
+  and Timeline history. The Action program composer and Timeline branch edits
+  use the same rows. See `docs/feature-map/things-and-folders.md` → Thing data
+  editor and `docs/design/QUIET_SURFACES.md` → Nested field rows.
+  **Claude (AI)**
 - 2026-12-22: **A stuck iOS shell is no longer a blank white screen.** The
   native web view covers a destination that never opened with Try again, which
   retries the address that failed. A failed link leaves the open page as it
@@ -446,6 +482,25 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   (`ttTemplates`/`ttUse`/`ttSlot`) are deprecated in the docs, schema 1.12.0,
   Lopu and `AI_ALL.md`. Code: `remix/app/components/Builder/componentElements.ts`,
   `ComponentElementChrome.tsx`. — **Claude (AI)**
+- 2026-12-23: **Builder Thingtime: long lists draw faster, and the schemas page
+  keeps its place.** A page-wide style rule restyled every element whenever
+  anything was added, on every page; it no longer does. Builder pages stop
+  drawing themselves again for each step of a long list, and slow phones draw
+  more rows per step. The moving rainbow in the Command and Halo navigation no
+  longer repaints the page. The first schema cards now appear sooner than with
+  the old whole cards, and a reload lands on the card you were reading.
+  [PR #1753 notes](../PRs/1753-claude-builder-schemas-card-rows--builder-schemas-page-each-card-is-an-editable-row-template.md).
+  **Claude (AI)**
+- 2026-12-22: **Builder Thingtime: schema cards are editable row
+  templates.** On the Builder schemas page each card's title, origin and
+  use badges, author and time, description, inherited schemas, field chips
+  with "+N more", the on-create and thingtime-adds rows, Create a thing,
+  Search things and Docs are now their own blocks; the sample render, the
+  reactions with their emoji picker, Add to library and Fork stay native.
+  Each card's open field list and picker now live in the page, so
+  switching between native and Builder keeps them. Pages saved before keep
+  their whole native cards.
+  [PR #1753 notes](../PRs/1753-claude-builder-schemas-card-rows--builder-schemas-page-each-card-is-an-editable-row-template.md).
 - 2026-12-22: **One control of each kind.** Every dropdown, text field, search
   field, tick box, switch and button now has one look and one size. In Chrome
   and Edge an open dropdown is a Thingtime card with a check on the chosen
