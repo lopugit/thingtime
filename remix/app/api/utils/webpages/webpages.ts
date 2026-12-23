@@ -5,6 +5,7 @@ import { aclMarkerClause, relationalAclCandidateStages } from '../things/relatio
 import { getThingsCollection } from '../mongodb/collections';
 import {
 	fail,
+	isFail,
 	canViewInherited,
 	batchedThingLookup,
 	findViewableThing,
@@ -23,6 +24,7 @@ import {
 	MAX_WEBPAGE_ROUTE_CHARS,
 	WEBPAGE_ROUTE_PATTERN
 } from '~/schemas/registry';
+import { resolveSharedComposition } from '../actions/sharedComposition';
 import { selectComponent } from './componentResolutionCore';
 import { contentExecutionHeld } from '../things/contentExecutionGate';
 
@@ -113,7 +115,7 @@ const resolveComponents = async (
 	], storage ? { session: storage.session } : {}).toArray()) as unknown as ThingDoc[];
 
 	const lookup = batchedThingLookup();
-	const permitted = (await Promise.all(docs.map(async (doc) => {
+	let permitted = (await Promise.all(docs.map(async (doc) => {
 		// A root can include its own components regardless of their standalone
 		// audience. Never borrow the author's identity: that would expose keys,
 		// token grants, or foreign private components. Preserve the child's
@@ -123,6 +125,15 @@ const resolveComponents = async (
 		const allowed = await canViewInherited(candidate, viewer, (id) => id === root?.shareId ? Promise.resolve(root) : lookup(id));
 		return allowed ? doc : null;
 	}))).filter((doc): doc is ThingDoc => !!doc);
+
+	// Another person's Component that is not public: the page's own list decides.
+	if (root && inheritAudience && !storage && viewer?.id && viewer.id !== root.ownerId) {
+		const asked = await Promise.all(permitted.map(async (doc) => doc.ownerId !== root.ownerId && doc.ownerId !== 'system' && !(await canViewInherited(doc, null, lookup))));
+		if (asked.includes(true)) {
+			const composition = await resolveSharedComposition(viewer, root.shareId, { contentRoot: true });
+			permitted = permitted.filter((doc, index) => !asked[index] || (!isFail(composition) && composition.docs.has(doc.shareId)));
+		}
+	}
 
 	const resolved: Record<string, string | null> = Object.create(null);
 	const picked = new Map<string, ThingDoc>();
