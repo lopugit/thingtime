@@ -22,6 +22,7 @@ import { newThingMutationCapture, recordThingMutation, recordFolderPlacement, ty
 import { lockFolderDestination, MAX_FOLDER_DEPTH } from './folderPlacement';
 import { isFolderThing, folderThingMatch } from '../../../schemas/folderThing';
 import { postThingReferences, type PostThingReference } from '../../../components/Feed/postThingReferences';
+import { postRenderArgsOf, type PostRenderArgs, type PostRenderComponent, type PostThingFrame } from '../../../components/Feed/postDesign';
 import type { ResolvedAudience } from '~/components/Sharing/audienceCore';
 import { FOUND_POST_KIND, FOUND_POST_PREFIX, foundPostViewerId, foundPostGrantMatches, withFoundPostGrant, loadFoundPostsForAuthor, rememberFoundPost } from './foundPosts';
 import { ownerLibraryMatch, ownerLibraryRootMatch } from './ownerLibraryQuery';
@@ -387,6 +388,11 @@ export type PublicComment = {
 	mediaLayout: PostMediaLayout | null;
 	// owner-chosen feed width: 'full' spans the content area, null = reading column
 	width?: 'full' | null;
+	// how the author chose to draw it (Feed/postDesign.ts): the render Component
+	// as stored, its argument values, and frameless attached Things
+	renderComponent?: PostRenderComponent | null;
+	renderArgs?: PostRenderArgs | null;
+	thingFrame?: PostThingFrame;
   listing: MarketplaceListing | null;
   thing: Record<string, any> | null;
   tags: string[];
@@ -443,6 +449,11 @@ export type PublicPost = {
 	mediaLayout: PostMediaLayout | null;
 	// owner-chosen feed width: 'full' spans the content area, null = reading column
 	width?: 'full' | null;
+	// how the author chose to draw it (Feed/postDesign.ts): the render Component
+	// as stored, its argument values, and frameless attached Things
+	renderComponent?: PostRenderComponent | null;
+	renderArgs?: PostRenderArgs | null;
+	thingFrame?: PostThingFrame;
   listing: MarketplaceListing | null;
   // thingtime posts: the free-form structured thing under crystal.thing
   thing: Record<string, any> | null;
@@ -1210,6 +1221,13 @@ const crystalOf = (doc: ThingDoc): Record<string, any> => {
 // crystal.mediaLayout is sanitized on write; surface it as-is (null = masonry)
 // crystal.width is sanitized on write: 'full' or absent (the reading column)
 const postWidthOf = (crystal: Record<string, any>): 'full' | null => (crystal.width === 'full' ? 'full' : null);
+// Sanitized on write too: renderComponent, renderArgs and thingFrame. A hidden
+// body hides its design, which can carry the author's text.
+export const postDesignOf = (crystal: Record<string, any>, hidden = false): { renderComponent: PostRenderComponent | null; renderArgs: PostRenderArgs | null; thingFrame: PostThingFrame } => ({
+	renderComponent: (!hidden && (crystal.renderComponent as PostRenderComponent)) || null,
+	renderArgs: hidden ? null : postRenderArgsOf(crystal.renderArgs),
+	thingFrame: !hidden && crystal.thingFrame === 'bare' ? 'bare' : null
+});
 const mediaLayoutOf = (crystal: Record<string, any>): PostMediaLayout | null =>
 	crystal.mediaLayout && typeof crystal.mediaLayout === 'object' && !Array.isArray(crystal.mediaLayout)
 		? (crystal.mediaLayout as PostMediaLayout)
@@ -2139,6 +2157,9 @@ export type CreatePostInput = {
   thing?: unknown;
 	mediaLayout?: unknown;
 	width?: unknown;
+	renderComponent?: unknown;
+	renderArgs?: unknown;
+	thingFrame?: unknown;
   // subspace vocabulary (api/utils/subspaces): headline, destination, flair
   title?: unknown;
   subspaceId?: unknown;
@@ -2177,6 +2198,10 @@ export const createPost = async (
 			thing: input.thing,
 			mediaLayout: input.mediaLayout,
 			width: input.width,
+			// an own renderComponent key is a declaration, even when undefined
+			...(input.renderComponent !== undefined ? { renderComponent: input.renderComponent } : {}),
+			renderArgs: input.renderArgs,
+			thingFrame: input.thingFrame,
 			title: input.title,
 			subspaceId: input.subspaceId,
 			flairId: input.flairId
@@ -2305,6 +2330,9 @@ export const RELATED_CHILD_PROJECTION = {
   // feed or permalink reload; without it mediaLayoutOf() silently falls back
   // to masonry.
   'crystal.mediaLayout': 1,
+  'crystal.renderComponent': 1,
+  'crystal.renderArgs': 1,
+  'crystal.thingFrame': 1,
   'crystal.listing': 1,
   'crystal.thing': 1,
   'crystal.emoji': 1,
@@ -2837,6 +2865,7 @@ export const toPublicPosts = async (docs: ThingDoc[], viewerInput: string | View
       images: (commentCrystal.images as string[]) || [],
 			attachments: attachmentsByTarget.get(comment.id) || [],
 			mediaLayout: mediaLayoutOf(commentCrystal),
+			...postDesignOf(commentCrystal),
       listing: (commentCrystal.listing as MarketplaceListing) || null,
       thing:
         commentCrystal.thing && typeof commentCrystal.thing === 'object' && !Array.isArray(commentCrystal.thing)
@@ -2952,6 +2981,7 @@ export const toPublicPosts = async (docs: ThingDoc[], viewerInput: string | View
 			attachments: redacted ? [] : attachmentsByTarget.get(doc.shareId) || [],
 			mediaLayout: mediaLayoutOf(crystal),
 			width: redacted ? null : postWidthOf(crystal),
+			...postDesignOf(crystal, redacted),
       listing: redacted ? null : (crystal.listing as MarketplaceListing) || null,
       thing: !redacted && crystal.thing && typeof crystal.thing === 'object' && !Array.isArray(crystal.thing) ? (crystal.thing as Record<string, any>) : null,
       ...(postThingReferences(crystal.thing).length ? { linkedThings: postThingReferences(crystal.thing).map(reference => ({ ...reference, thing: redacted ? null : linkedById.get(reference.id) || null })) } : {}),
@@ -3060,7 +3090,7 @@ const toPublicDiscussionPage = async (
       text: hidden ? '' : String(crystal.text || ''),
       richText: !hidden && crystal.richText && typeof crystal.richText === 'object' && !Array.isArray(crystal.richText) ? crystal.richText as Record<string, any> : null,
       images: hidden ? [] : (crystal.images as string[]) || [], attachments: thing.attachments,
-      mediaLayout: hidden ? null : mediaLayoutOf(crystal), width: hidden ? null : postWidthOf(crystal), listing: hidden ? null : (crystal.listing as MarketplaceListing) || null,
+      mediaLayout: hidden ? null : mediaLayoutOf(crystal), width: hidden ? null : postWidthOf(crystal), ...postDesignOf(crystal, hidden), listing: hidden ? null : (crystal.listing as MarketplaceListing) || null,
       thing: !hidden && crystal.thing && typeof crystal.thing === 'object' && !Array.isArray(crystal.thing) ? crystal.thing as Record<string, any> : null,
       ...(!hidden && postThingReferences(crystal.thing).length ? { linkedThings: postThingReferences(crystal.thing).map(ref => ({ ...ref, thing: linked.get(ref.id) || null })) } : {}),
       tags: hidden ? [] : thing.tags, title: !hidden && typeof crystal.title === 'string' ? crystal.title : null,
@@ -5269,6 +5299,7 @@ export const addComment = async (
 		attachments: options.attachments || [],
 		mediaLayout: mediaLayoutOf(crystal),
 		width: postWidthOf(crystal),
+		...postDesignOf(crystal),
     listing: (crystal.listing as MarketplaceListing) || null,
     thing: crystal.thing && typeof crystal.thing === 'object' && !Array.isArray(crystal.thing) ? (crystal.thing as Record<string, any>) : null,
     tags: doc.tags || [],

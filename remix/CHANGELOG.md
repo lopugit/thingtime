@@ -19,7 +19,9 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   author cannot read it. Another person's page is told nothing about the
   outcome; Thingtime's own message links to the folder. Actions you own can use
   `$app.dataFolderId`, so a copied app starts with an empty folder. Exporting
-  that folder leaves out app definitions the person cannot read, and says so. See
+  that folder leaves out app definitions the person cannot read, and says so.
+  Things in the folder are shown as plain values, and a program cannot save a
+  template there or write to anything the person has shared. See
   [relational access](../docs/relational-access.md#private-app-data-folder). — Claude (AI)
 - 2026-12-23: **Sharing says what is really shared, and Stop stays stopped.**
   In a folder, **Choose what is included** names the shared page that already
@@ -52,6 +54,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   `api.things-app-consent` 1.0.0, `api.actions-run` 1.50.0 (`load`),
   `api.actions-run-scope` 1.1.0 (`load`), `api.webpages-resolve` 1.33.0
   (`delegation`). See `docs/relational-access.md`. **Claude (AI)**
+- 2026-12-23: **Maps can colour their route and put a marker on top.**
+  `tt-mapbox` takes `routeColor`, `routeSegments` (several lines, each with its
+  own colour, width, opacity and dashes) and `markerOrderPath` (a higher number
+  draws on top). Maps without them look the same as before. See
+  `docs/maps.md`. — Claude (AI)
 - 2026-12-23: **Every device has Connection settings, and a paired Mac no longer
   looks disconnected.** The collapsed section on each device page shows pairing,
   the last check-in, whether automatic status reports are on, and the type. It
@@ -62,6 +69,19 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   wakes, reconnects or comes to the front, without polling. The phone apps need a
   new build for Repair and Take over. APIs: `api.devices` 1.17.0,
   `api.devices-pairing` 1.2.0 (`deviceId`), `api.devices-pairing-claim` 1.3.0.
+- 2026-12-23: **You choose how your post looks on other people's
+  timelines.** The post composer has an **Appearance** row, and your own
+  posts have ⋯ → **Appearance…**. Pick any saved Component as the post's
+  design, fill in its arguments and watch the preview. The text, attachments
+  and action row stay the real ones, placed where the design puts them, and
+  the author row and ⋯ menu always stay above it. **Full width** spans the page and **Borderless attached
+  Things** draws an attached Thing with no frame or padding. A designed or
+  full-width post is never wider or taller than the window; it scrolls
+  inside. Viewers can turn designs off in Settings → Things → Post designs, or
+  for one card in its ⋯ menu.
+  Posts without a design are unchanged. New post fields `renderArgs` and
+  `thingFrame`; `api.things` 1.82.0, `api.things-update` 1.42.0. See
+  [PRs/1763-claude-post-design-switcher--post-designs-draw-a-post-through-a-saved-component.md](../PRs/1763-claude-post-design-switcher--post-designs-draw-a-post-through-a-saved-component.md).
   **Claude (AI)**
 - 2026-12-23: **You can let other people run one of your Actions.** An Action
   you own has a new **Who can run this** section, on its page and in the share
@@ -99,6 +119,16 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   as it scrolls, at most once a frame, and `target: "self"` watches the
   scrolling elements inside the effect. An origin that does not advertise
   1.32.0 is refused before a page that uses them is saved or resolved. **Grok (AI)**
+
+- 2026-12-23: **The profile sharing switch says what it shares.** "Show my
+  customised profile to visitors" now states that the page and what it names
+  (its Components, its Actions and any data picked by ID) become readable,
+  and that lists and searches still show only what each visitor may see. A
+  new real-API test (`profileCustomPage.integration.test.ts`) puts list,
+  read-by-id and delete Actions on a shared profile page and checks that a
+  signed-out visitor and another signed-in user get no private rows from the
+  list, only the one named row, and no writes. No behaviour changed.
+  **Claude (AI)**
 
 - 2026-12-23: **A customised profile can be shown to visitors.** Settings →
   Appearance → **Show my customised profile to visitors** (off by default)
@@ -457,6 +487,24 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-18: **Component arguments take any Thing value.** A Component's
+  `crystal.args` no longer needs a type from a fixed list: `type` is an
+  optional input hint, and an argument's default, the Component's saved value
+  and each page block's `args` value can be text, a number, yes/no, an object
+  or a list, read as `{person.name}` or `ttEach arg: "person.langs"`. Element
+  blocks take `args` too, and a plain text block now draws `{tokens}` from
+  its own arguments. The Builder inspector shows an **Arguments**
+  section on Component and element blocks with a Text / Number / Yes/no /
+  Thing / List value editor, and the Component's owner can add and remove
+  arguments there (saved with Save). **Make its own Component** on an
+  element inside a deprecated `ttTemplates` part turns that part into a
+  private Component with arguments and replaces each use in the parent with
+  ordinary elements that draw the same output. A value never carries an
+  Action: one shaped like an element is drawn without its Action, reorder or
+  source, so sharing and a collaborator's save always see every Action a
+  Component can run. Discovery now also visits every item a sorted, filtered
+  or keyed list can show. `api.things` 1.81.0 and
+  `api.things-update` 1.41.0; template schema 1.13.0. (Claude (AI))
 - 2026-12-23: **The Thing data editor is lighter and its draft notices are
   one line.** Field names, values and the value-type picker are small and
   thin (10px names, 12px values at weight 300) with even spacing around them, and "Add field" no
@@ -465,6 +513,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   buttons; older drafts sit behind "N older". The idle status sentences are
   gone: the foot of the editor only speaks when a draft is saving, saved or
   has a problem.
+- 2026-12-23: **Graphify works without AI.** AI doc extraction is off at the
+  owner's request; `scripts/graphify update .` covers code and docs.
+  `.graphifyignore` skips the React copies and generated bundles in
+  `docs/design`, which made up a third of the graph. (#1789)
 
 - 2026-12-23: **Definitions are edited on their own page, with a nested
   field editor.** The "Edit definition" dialog is gone. Builder Components,
@@ -482,6 +534,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   and Timeline history. The Action program composer and Timeline branch edits
   use the same rows. See `docs/feature-map/things-and-folders.md` → Thing data
   editor and `docs/design/QUIET_SURFACES.md` → Nested field rows.
+- 2026-12-23: **You can change the layout of your passwords page.** On the web
+  `/passwords` is now drawn by a saved Builder page. Settings → Appearance →
+  **Customise passwords page in Builder** opens your copy. Move the toolbar,
+  confirmation settings, vaults, search, list and open entry, change the
+  columns and the notices, or add your own blocks. The parts keep any layouts
+  you already saved for them. The page looks and works as before until you
+  change it. Your entries, drafts and vaults are never passed to the page's
+  Components. The desktop app keeps its own layout. See
+  [the PR note](../PRs/1775-claude-builder-passwords-page--passwords-page-as-a-builder-page.md).
   **Claude (AI)**
 - 2026-12-22: **A stuck iOS shell is no longer a blank white screen.** The
   native web view covers a destination that never opened with Try again, which

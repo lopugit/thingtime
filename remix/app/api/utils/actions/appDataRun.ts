@@ -40,7 +40,7 @@ const hasTemplate = (values: unknown): boolean => {
 	while (left.length) {
 		const value = left.pop();
 		if (!value || typeof value !== 'object') continue;
-		if (Object.hasOwn(value, 'renderComponent') || (Object.hasOwn(value, 'render') && typeof (value as { render: unknown }).render === 'object')) return true;
+		if ('renderComponent' in value || typeof (value as { render?: unknown }).render === 'object') return true;
 		for (const inner of Object.values(value)) left.push(inner);
 	}
 	return false;

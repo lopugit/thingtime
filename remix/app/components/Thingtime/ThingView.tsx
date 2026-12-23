@@ -240,6 +240,8 @@ export type ThingViewProps = {
 	// show its values as text, with no template, kind renderer, media or link,
 	// because any address it holds could carry the values to that person.
 	plain?: boolean;
+	// no surface, radius or padding around the data tree (a post's bare frame)
+	bare?: boolean;
 };
 
 export const ThingView = (props: ThingViewProps) => props.plain
@@ -308,10 +310,10 @@ const DrawnThing = (props: ThingViewProps) => {
 	return (
 		<Box position="relative" maxWidth="100%">
 			<Box
-				borderRadius="var(--tt-radius-md, 12px)"
-				background="var(--tt-surface, #fafafb)"
-				paddingX={3}
-				paddingY={2}
+				borderRadius={props.bare ? undefined : 'var(--tt-radius-md, 12px)'}
+				background={props.bare ? undefined : 'var(--tt-surface, #fafafb)'}
+				paddingX={props.bare ? 0 : 3}
+				paddingY={props.bare ? 0 : 2}
 				maxWidth="100%"
 				maxHeight="560px"
 				overflow="auto"

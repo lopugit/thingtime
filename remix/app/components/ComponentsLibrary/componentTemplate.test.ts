@@ -358,7 +358,8 @@ test('arg lookups never reach Object.prototype', () => {
 
 test('sanitizeArgSpecs and defaultsFromArgs survive junk input', () => {
 	assert.deepEqual(sanitizeArgSpecs(null), []);
-	assert.deepEqual(sanitizeArgSpecs([{ name: 'a' }, 3, null, { type: 'string' }]), []);
+	// A descriptor needs a name; with no type it is an argument holding any value.
+	assert.deepEqual(sanitizeArgSpecs([{ name: 'a' }, 3, null, { type: 'string' }, { name: 'b', type: 7 }]), [{ name: 'a' }]);
 	const specs = sanitizeArgSpecs([{ name: 'label', type: 'string', default: 'hi' }]);
 	assert.equal(specs.length, 1);
 	assert.deepEqual(defaultsFromArgs(specs), { label: 'hi' });

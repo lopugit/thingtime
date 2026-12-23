@@ -66,6 +66,8 @@ Agent roles have their own instruction files in `agents/` since
   chat follows that one file and the one shared state file it names.
 - `agents/lead-dev/README.md`: the Lead Dev, which reviews pull requests,
   fixes what blocks them and merges them.
+- `agents/device-manager/README.md`: the Device Manager, which keeps the
+  owner's Mac usable and removes merged worktrees.
 
 For every other chat working on Thingtime:
 
@@ -902,9 +904,8 @@ or authorization for new work.
   baseline error, emulator or generated plan to be live success.
 - Finish source/docs edits and stage new documents before Graphify refresh. Use
   `scripts/graphify`; verify the source fingerprint and each new document in both
-  the graph and manifest. Keep structural output usable if semantic extraction
-  fails, record that limitation, and never claim missing semantic coverage was
-  indexed. Use the immutable snapshot/cache policy below.
+  the graph and manifest. AI extraction is off (see "graphify" below), so a graph
+  without it is complete. Use the immutable snapshot/cache policy below.
 
 ## Agent browsers and editable tasks
 
@@ -1032,6 +1033,12 @@ points, not the individual files.
 ## Local development and worktrees
 
 - On local desktop sessions, use the PM2 ecosystem configs for local dev servers instead of starting duplicate ad-hoc app servers. The local alias `pm` may be available for PM2; otherwise use `pm2`. The root `ecosystem.config.js` defines `thingtime-stack`, while `remix/ecosystem.config.js` defines the Nitro + React Router dev app `tt-nitro-react-router-9999`, with Vite on port 9999 and Nitro on port 10000. Prefer `npm run web-pms` from the repo root, or the compatibility alias `npm run remix-pms`, to start or restart the local web app — it is now the blessed lifecycle command (it cleans up the previous timestamped app and starts a fresh one). Do **not** use a raw `pm2 restart ecosystem.config.js`: the app name carries a clock-time suffix that is re-stamped on each config load, so a raw restart would spawn a duplicate instead of restarting in place. Do not restart the PM2-managed web dev app after every source edit; it has rebuild/hot reloading. Restart only for env var changes, dependency/native-binding changes, server config changes, a crashed/stale process, or an explicit user request. Stop/restart the managed app before claiming a local dev-server state.
+- Run one full TypeScript type check at a time on the owner's Mac. Each uses
+  about 3.3 GB of memory and a CPU core, and parallel ones from several chats
+  made the Mac very slow (owner agreed, 23 December 2026). Run
+  `pgrep -f 'bin/tsc --noEmi[t]'` first. If it prints a process ID, do other
+  work and look again; after 15 minutes, run yours anyway. Never skip a check
+  because of this rule.
 - Worktree dev servers: `remix/scripts/worktree-ports.cjs` is the single source
   of truth for local dev ports, the PM2 dev app name, and the full PM2 app
   definition (`pm2AppConfig`, which `remix/ecosystem.config.js` and
@@ -1428,10 +1435,17 @@ Rules:
   `GRAPHIFY_SNAPSHOT_RETENTION=<positive integer>` only for an explicit bounded
   local need. Do not invoke mutating commands through the bare binary in this
   repository.
-- After modifying code, run `scripts/graphify update .` to keep the graph
-  current (AST-only, no API cost). When Markdown, docs, PDFs, images, or another
-  non-code corpus changes, use the semantic extraction path through the local
-  Codex LLM proxy and then let the wrapper cluster/export the result.
+- After changing code, Markdown, docs or PDFs, run `scripts/graphify update .` to
+  keep the graph current. It uses no AI and has no API cost.
+- **AI extraction is off.** The owner asked for this on 23 December 2026: "let's
+  just keep all AI analysis of docs disabled for now". Do not run
+  `scripts/graphify extract`, pass `--backend` or `--semantic-file`, use the Codex
+  LLM proxy, or start subagents to read docs for the graph. Only the owner can
+  turn it back on. Do not report missing AI coverage as a limitation.
+- On the owner's Mac, the `graphify-queue` add-on also copies code comments,
+  docstrings and the text under each doc heading into the graph, where
+  `graphify query` finds them. To make the graph richer, write clear headings,
+  comments above functions, links between docs, and code names in backticks.
 - Never commit mutable `graphify-out/graph.json`, `manifest.json`,
   `GRAPH_REPORT.md`, or `cost.json` root files. They are ignored symlink aliases
   selected by the wrapper. Commit the selected immutable snapshot directory,

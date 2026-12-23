@@ -9,6 +9,7 @@ and keeps no instructions of its own.
 | [`shared/`](shared/README.md) | Every role | The Thingtime foundations and the rules all roles follow. Read it first. |
 | [`PM/`](PM/README.md) | Project manager | Answers the questions of every chat, guides direction and priority, and manages usage. |
 | [`lead-dev/`](lead-dev/README.md) | Lead Dev | Reviews pull requests, fixes what blocks them and gets them merged. |
+| [`device-manager/`](device-manager/README.md) | Device Manager | Keeps the owner's Mac usable: free disk space, merged worktrees, caches and leftover processes. |
 
 Requested by the owner on 22 December 2026 (verbatim):
 

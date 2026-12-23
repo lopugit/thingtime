@@ -197,20 +197,33 @@ to the visitor.
 
 - **Folder.** `app/api/utils/things/appDataFolder.ts` makes it when the visitor
   agrees, with acl `['tt:user']` and the root key
-  `viewerAppData:<sha256(viewerId, appRootId)>`, so two first runs share one
-  folder. The app root is found as described above. `crystal.metadata.appData`
+  `viewerAppData:<sha256(viewerId, appRootId, appOwnerId)>`, so two first runs
+  share one folder, and another account that takes over a deleted app's public
+  id gets another folder. The app root is found as described above. `crystal.metadata.appData`
   is a label for the library; nothing trusts it. A person who runs the app they
   own gets their folder without being asked.
 - **Confinement.** The executor's policy forces the folder on create, adds it
   to every search and checks it on every get and update. Request, Vault, child
   and loop steps cannot be saved on such an Action. A Thing that is moved out
   leaves the app's reach.
+- **Plain values.** The author wrote the program, so a template it saved could
+  put the person's values into an address that the browser loads. A confined
+  write refuses `renderComponent`, an object `render` and a schema that has a
+  template, for the author's own runs too. Whatever is already in the folder,
+  at any depth, is returned with `appData: true`, and every view draws it with
+  `ThingView plain`: labelled text, with no template, media or link. A Thing
+  that the person moves or copies out of the folder is an ordinary Thing again.
+- **Shared data.** A confined write needs the folder, and the Thing it changes,
+  to be readable by their owner only, counting inherited and relational access.
+  Otherwise a program could copy private rows into a Thing its author can read.
 - **Agreement.** Purpose `app-data` of `api.things-app-consent` 1.1.0. It is
-  checked before the run and before every step. Taking it back keeps the
+  checked before the run and before every step, with the person's groups read
+  again each time. A step that already started when access ends still finishes,
+  inside the person's own folder. Taking it back keeps the
   folder. Deleting the folder makes the next press ask again.
 - **Export.** Records in the folder can name definitions the visitor cannot
   read, such as the author's private schema. Exporting the person's own folder,
-  or a Thing in it, leaves those out, still includes the readable ones, and
+  or a Thing in it, leaves those out with the `schemaId` that names them, still includes the readable ones, and
   says so (`definitionsSkipped`, `api.things-export` 1.19.0). The folder is
   recognised by its root key, never by its label. Every other export still
   stops at an unavailable dependency.
@@ -219,6 +232,11 @@ to the visitor.
   and no unread notification. The outcome is in the visitor's own run record;
   only Thingtime's toast shows it. Do not add a field, event or state that
   depends on the outcome until the viewer-result fence of milestone 6 exists.
+- **Run records.** Each person keeps at most 50 run records per Action. They
+  are control rows, outside storage accounting, so nobody's quota pays for them
+  and nothing is refunded. Deleting the Action deletes everyone's records and
+  request receipts for it first, in batches of 1,000, so they do not count
+  towards the size limit of the delete.
 - **Relative reference.** `$app.dataFolderId` in an Action the runner owns is
   the same folder, in both runtimes. It is resolved from the `page` the caller
   has open and cannot be sent as an input.

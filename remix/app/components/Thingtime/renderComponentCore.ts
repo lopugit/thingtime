@@ -7,12 +7,19 @@ const recordOf = (value: unknown): Record<string, unknown> | null =>
 export { hasRenderComponent, renderComponentDeclaration, referencedRenderComponent };
 export type { ThingRenderComponent };
 
+/** A render Component's argument values for one Thing: the Component's
+ * defaults, then its saved arguments, then the Thing's own renderArgs. */
+export const renderComponentArgValues = (component: Record<string, unknown>, renderArgs?: unknown): Record<string, unknown> => ({
+  ...defaultsFromArgs(sanitizeArgSpecs(component.args)),
+  ...(recordOf(component.savedArgs) || {}),
+  ...(recordOf(renderArgs) || {})
+});
+
 /** Same Component argument/template DSL as Builder. The display never runs a
  * Component source or Action, and bindings only receive the displayed data. */
 export const renderComponentScope = (component: Record<string, unknown>, thing: unknown): Record<string, unknown> => {
   const data = recordOf(thing) || {};
-  const saved = recordOf(component.savedArgs) || {};
-  return { ...defaultsFromArgs(sanitizeArgSpecs(component.args)), ...saved, ...data, thing: data };
+  return { ...renderComponentArgValues(component, data.renderArgs), ...data, thing: data };
 };
 
 export const renderComponentNode = (component: Record<string, unknown>, thing: unknown): unknown =>

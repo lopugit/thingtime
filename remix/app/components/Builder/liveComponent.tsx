@@ -36,6 +36,7 @@ import { TemplateRowCache, createTemplateResolver, shareUnchanged, defaultsFromA
 import { runPageUi } from './pageUi';
 import { templateUsesShell, useShellCommand, useShellScope } from '../Shell/shellContext';
 import { useCanvasShellScope } from '../Shell/shellPageMemory';
+import { EXAMPLE_POST_DESIGN_SCOPE } from '../Feed/postDesign';
 import { clickTtActionForEnter, useTtActionClicks, type TtActionConfirmHandler, type TtActionUnownedHandler } from '../Actions/useTtActionClicks';
 import { clearSourceCache, readSourceCache, useWebpageRuntime, writeSourceCache } from './webpageRuntime';
 
@@ -478,7 +479,10 @@ export const LiveTemplate = ({
 	// The app shell's scope, read only by templates that mention `shell`.
 	const usesShell = React.useMemo(() => !alreadyResolved && templateUsesShell(render), [render, alreadyResolved]);
 	const liveShell = useShellScope(usesShell);
-	const shell = useCanvasShellScope(liveShell, React.useContext(BuilderEditing), user?.id);
+	const editing = React.useContext(BuilderEditing);
+	const shell = useCanvasShellScope(liveShell, editing, user?.id);
+	// While editing, a post design's `post` bindings show an example post.
+	const examplePost = React.useMemo(() => (editing && !alreadyResolved && /\bpost\./.test(JSON.stringify(render) || '') ? { post: EXAMPLE_POST_DESIGN_SCOPE } : null), [editing, alreadyResolved, render]);
 	const command = useShellCommand();
 	const onLocal = (input: Record<string, unknown>, origin?: Element | null) => {
 		// Native adapters may retain a callback across an async event.
@@ -526,7 +530,7 @@ export const LiveTemplate = ({
 	const collections = (inheritedPage as { collections?: unknown } | undefined)?.collections;
 	const page = React.useMemo(() => ({ id: runtime.pageId, selection: runtime.selection, ...(collections ? { collections } : {}) }),
 		[runtime.pageId, runtime.selection, collections]);
-	const serialScope = { ...inheritedScope, ...(usesShell ? { shell } : {}), ...active.values, pending: pendingAction !== null, pendingAction };
+	const serialScope = { ...examplePost, ...inheritedScope, ...(usesShell ? { shell } : {}), ...active.values, pending: pendingAction !== null, pendingAction };
 	const liveScope = { ...serialScope, page };
 	// Page state is shared by every component on the page. Typing into one
 	// field must not redraw a component that never reads that key.
