@@ -131,8 +131,8 @@ run:
 - [ ] An Action that saves in a private subfolder saves in a folder of the copy,
       and that folder is not called what the author called it.
 - [ ] Share the app folder by link, with everything in it. A second person can
-      copy it from the folder. From one of its pages the dialog says that some
-      parts are shared only by link.
+      copy it from the folder, with the files that its pages show. From one of
+      its pages the dialog says that some parts are shared only by link.
 - [ ] Take one Action out of the sharing. The dialog says "1 Action in this app
       is not shared with you." without its name, offers only **Close**, and
       nothing is written.

@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { randomUUID } from 'node:crypto';
-import { createThing, deleteThing, fail, isFail, type Viewer, type Fail, type ThingDoc } from '../things/things';
+import { createThing, deleteThing, fail, isFail, withThingLink, type Viewer, type Fail, type ThingDoc } from '../things/things';
 import { type SharedComposition } from './sharedComposition';
 import { rewriteComposition, rewriteCopiedActionIds, copiedThingId } from './forkCompositionCore';
 import { rewriteCopiedAttachmentReferences, bindCopiedTemplateMedia } from './forkMediaCore';
@@ -122,7 +122,9 @@ export const forkComposition = async (viewer: Viewer, composition: SharedComposi
 			if (abort.signal.aborted) throw new Error('The copy timed out');
 			const target = composition.docs.get(targets.get(id)!);
 			const purpose = target?.thingtime.includes('comment') ? 'comment' : 'post';
-			const result = await deps.copyFile({ ...viewer, sharedRoot: plan ? plan.readRoot(targets.get(id)!) : composition.root.shareId }, id, abort.signal, purpose);
+			// Its files are read through the same link as the Thing itself.
+			const root = plan ? plan.readRoot(targets.get(id)!) : composition.root.shareId;
+			const result = await deps.copyFile({ ...withThingLink(viewer, root), sharedRoot: root }, id, abort.signal, purpose);
 			if (isFail(result) && optional.has(id) && [403, 404].includes(result.status)) continue;
 			if (isFail(result)) throw new Error(result.error);
 			files.set(id, result.id);

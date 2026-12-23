@@ -35,7 +35,7 @@ const fixture = () => {
 		uuid: () => `new-${++serial}`, revalidate: async () => assert.fail('an app is checked as an app'), listBoundFiles: async () => [],
 		inspect: async (_owner, ids) => ({ ok: true, hasAny: !!ids.length, hasVisual: !!ids.length }) as any, inspectComment: async () => assert.fail(),
 		bind: () => async () => {}, bindComment: () => async () => {},
-		copyFile: async (viewer, id) => { copied.push([viewer!.sharedRoot, id]); return { ok: true, id: `copy-${id}`, attachment: {} } as any; },
+		copyFile: async (viewer, id) => { assert.deepEqual([...viewer!.linkThingIds!], [viewer!.sharedRoot], 'a file is read by the link to its page'); copied.push([viewer!.sharedRoot, id]); return { ok: true, id: `copy-${id}`, attachment: {} } as any; },
 		removeFile: async () => ({ ok: true, deferred: false }) as any,
 		create: async (ownerId, input) => { const doc: any = { ...input, ownerId }; created.push(doc); return { ok: true, doc } as any; },
 		remove: async (_viewer, id) => { removed.push(id as string); return { ok: true } as any; }

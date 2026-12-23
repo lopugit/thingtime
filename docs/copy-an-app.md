@@ -61,7 +61,8 @@ the missing parts: the share dialog of the folder has **Choose what is
 included**.
 
 An app that is shared by link is copied from its folder. The link to the folder
-also opens the parts in it that are shared by link, and nothing that is private.
+also opens the parts in it that are shared by link, with the files they show,
+and nothing that is private.
 A link to one page opens only that page, so a copy that starts there is refused
 and the answer names the link as the cause.
 
