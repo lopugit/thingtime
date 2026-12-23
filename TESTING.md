@@ -1192,7 +1192,10 @@ See [the runbook](docs/agent-browsers.md) for commands and evidence boundaries.
       At desktop and mobile widths, verify same-page URL filters preserve the
       input and focus, Enter applies the query, permitted refreshes retain
       content, stale responses cannot win, and cached results survive reload.
-      Changing the selected target or viewer must clear the old result and
+      A `tt-collection` whose own source lists the filter in
+      `retainOnInputChange` keeps its row elements, with one loading indicator
+      and no empty message, until the new rows land.
+      Changing the selected target or viewer must clear the old result, rows and
       local draft before the replacement can render.
 - [ ] Use an external `AGENT_OVERVIEW_AUTHORED_THINGS` JSON fixture to identify
       disposable local saved Things. Keep it outside Git and verify selected
