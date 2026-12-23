@@ -2,6 +2,8 @@ import React from 'react';
 import { Box } from '@chakra-ui/react';
 
 import { ThingFields } from '~/components/Thingtime/ThingFields';
+import { ThingNested } from '~/components/Thingtime/ThingNested';
+import type { NestedValue } from '~/components/Thingtime/nestedValue';
 import { PASSWORD_ENTRY_KIND } from '~/passwords/model';
 import { getThingtimeSchema } from '~/schemas/registry';
 import { quietStyle } from '~/theme/quiet';
@@ -45,6 +47,38 @@ const EditingStory = () => {
 	);
 };
 
+// A synthetic Component-shaped Thing: nested Things, a List, and every atomic type.
+const NESTED_SAMPLE: NestedValue = {
+	name: 'Sample card',
+	description: 'A synthetic definition with nested fields.',
+	published: true,
+	columns: 2,
+	render: { tag: 'div', props: { className: 'card', role: 'group' }, children: [{ tag: 'h3', text: '{title}' }, { tag: 'p', text: '{body}' }] },
+	args: [{ name: 'title', type: 'string' }, { name: 'body', type: 'string' }],
+	notes: null
+};
+const NESTED_SCHEMA = getThingtimeSchema('component') ?? undefined;
+
+const NestedReadingStory = () => (
+	<PhoneFrame label="Nested · reading a Thing">
+		<QRegion>
+			<ThingNested thing={NESTED_SAMPLE} />
+		</QRegion>
+	</PhoneFrame>
+);
+
+const NestedEditingStory = () => {
+	const [thing, setThing] = React.useState<NestedValue>(NESTED_SAMPLE);
+	return (
+		<Box maxWidth="420px" color="var(--tt-ink, #16161a)">
+			<span style={quietStyle('sectionLabel')}>Editing · rename a field, change its type, add one, switch Indent off</span>
+			<Box marginTop="8px">
+				<ThingNested thing={thing} schema={NESTED_SCHEMA} edit onChange={setThing} />
+			</Box>
+		</Box>
+	);
+};
+
 const RecipesStory = () => (
 	<Box display="grid" gridTemplateColumns="repeat(auto-fit, minmax(min(100%, 260px), 1fr))" gap={6} alignItems="start" color="var(--tt-ink, #16161a)">
 		{(['fieldLabel', 'fieldValue', 'fieldRows'] as const).map((recipe) => (
@@ -72,6 +106,22 @@ export const fieldRowsStories: DesignSystemStory[] = [
 			'The same Thing in edit mode. A group is one wash; each row holds a handle (drag it, or open it for Move up, Move down and the field type), the label and value as plain text inputs, and a remove button. “add another field” opens the list of field types the schema allows and puts the cursor in the new label.',
 		render: EditingStory,
 		note: 'The label and value inputs share one 48px row; clicking anywhere on the row focuses the value. The row, not each input, shows the focus outline.'
+	},
+	{
+		id: 'field-rows-nested-reading',
+		title: 'Nested: a Thing inside a Thing',
+		description:
+			'The nested layout draws any Thing value, at any depth. A value is a label over its text. A nested Thing or List is a disclosure row with its type and size and one trailing chevron. With Indent on, its fields sit behind a single guide hairline; with Indent off they stay flush, on one more layer of shading, under a small breadcrumb such as “render › props”.',
+		render: NestedReadingStory,
+		note: 'Indent, Expand all and Collapse all sit above the rows. The viewer’s Indent choice is remembered on the device.'
+	},
+	{
+		id: 'field-rows-nested-editing',
+		title: 'Nested: name, value type, value',
+		description:
+			'In edit mode every row is a name input over a value input, then the value type (Text, Number, Yes / No, Thing, List, Empty) and a ⋯ menu for Move up, Move down, Duplicate and Remove. Changing the type keeps the data where it can: a number becomes its text, text holding JSON becomes a Thing. Each Thing and List ends with an add row that offers the schema’s missing fields first and then every value type. A schema names the expected type and choices; it never limits what can be added.',
+		render: NestedEditingStory,
+		note: 'Used for Thing data on /thing/<id>, the Action program composer and Timeline branch edits. No box inside a box: depth is the guide line or the shading, never a bordered card.'
 	},
 	{
 		id: 'field-rows-recipes',

@@ -14,7 +14,10 @@ Requested by the owner on 16 December 2026. The verbatim request is in
   It never starts a new chat for a run. On 18 December 2026 the owner added
   a second project manager chat that wakes itself every 30 minutes, and kept
   the two-hourly one running. Both read and write one shared state file and
-  never answer a question the other has already answered.
+  never answer a question the other has already answered. On 23 December
+  2026 the owner added a third project manager chat on the Claude Max
+  account that wakes itself every 15 minutes with a lean pass. The state
+  file lists every project manager chat and its schedule.
 - On each run it checks the Thingtime chats and agent sessions, finds
   questions that are waiting for an answer, and answers them in the chat that
   asked. A run with nothing waiting ends without sending anything.
