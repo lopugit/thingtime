@@ -2,6 +2,8 @@
 
 [Run grants, per-item sharing and roles](run-grants-and-item-sharing.md) — a separate run tick per Action, owner-approved scope, groups as roles, per-item sharing, and private app data for visitors (proposed, 2026-12-23).
 
+[Live link](live-link.md) — Macs and open device pages hear about changes over one idle Cloudflare socket instead of polling Vercel (active, 2026-12-23).
+
 [Event-driven due work](event-driven-due-work.md) — reminders, recordings, storage repair and required migrations run when due (events, request piggyback, one exact Cloudflare alarm, hourly backup) instead of on polling crons (active, 2026-12-13).
 
 [Cloudflare Workers migration](cloudflare-workers-migration.md) — run the API on CPU-billed Workers beside Vercel with a one-click route table; MongoDB driver spike, native-module blockers, phases and costs (proposed, 2026-11-27).

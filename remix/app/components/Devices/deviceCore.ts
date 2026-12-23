@@ -414,7 +414,7 @@ export const deviceActionPolicy = (
 		return blockedPolicy('device-locked', 'Unlock the device before using this capability.', capabilityId);
 	}
 
-	const presence = deriveDevicePresence(summary.lastSeenAt, context.now);
+	const presence = summary.liveLink ? 'online' : deriveDevicePresence(summary.lastSeenAt, context.now);
 	const transportReady = summary.transportStatus === 'online' && presence === 'online';
 	if (!transportReady) {
 		if (!capability.queueWhenOffline) {

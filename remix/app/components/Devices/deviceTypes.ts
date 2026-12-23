@@ -217,6 +217,8 @@ export type DeviceSummary = {
 	serviceStatus: DeviceServiceStatus;
 	pairingStatus: DevicePairingStatus;
 	transportStatus: DeviceTransportStatus;
+	/** The device holds a live link right now, whatever its last check-in was. */
+	liveLink?: boolean;
 	revision: number;
 	lastSeenAt: string | null;
 	lastSyncAt?: string | null;
