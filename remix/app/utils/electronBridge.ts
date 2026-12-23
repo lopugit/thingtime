@@ -500,6 +500,15 @@ export function selectedDesktopApiOrigin(rendererOrigin: string, info: Pick<Thin
  }
 }
 
+/** The server a request must name in its expected-origin header. The desktop app
+ * serves the page from a local address and forwards /api to the selected
+ * server, so a caller that names its own page there means the selected server. */
+export async function requestApiOrigin(expected: string): Promise<string> {
+	const bridge = getElectronBridge();
+	if (!bridge?.getInfo || expected !== window.location.origin) return expected;
+	return selectedDesktopApiOrigin(expected, await bridge.getInfo()) ?? expected;
+}
+
 export const getElectronSettingUrl = (thingtime: any, sessionHash?: string | null) => {
 	if (!sessionHash) {
 		return '';
