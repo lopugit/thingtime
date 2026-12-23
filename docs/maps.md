@@ -324,8 +324,8 @@ and keeps every rule, but asking again later can give a better one, and what is
 promised about best places then only holds for the plans the solver got to
 compare.
 
-Running out of time never refuses a request that can be planned. 503 is left for
-two cases: too little free memory for the travel table, from roughly 8,000
+This budget never refuses a request, whatever its size. 503 is left for two
+cases: too little free memory for the travel table, from roughly 8,000
 different locations on, and a calculation of 285 seconds, just before the host
 would cut the request off. One calculation holds its server process until it is
 done.
@@ -336,11 +336,13 @@ the stops dated, a tenth with a window, and 15 to 63 free days.
 
 | Stops | `tiered` | `prefer` | `strict` | `tiered`, free start | `prefer`, free start | `strict`, free start |
 | --- | --- | --- | --- | --- | --- | --- |
-| 200 | 0.8 to 1.4 s | 0.7 to 1.1 s | 1.4 to 2.2 s | 0.9 to 1.4 s | 1.1 to 1.7 s | 2.0 to 2.7 s |
-| 350 | 0.8 to 1.4 s | 0.6 to 1.6 s | 1.2 to 1.8 s | 1.1 to 1.6 s | 0.7 to 1.6 s | 2.0 to 3.8 s |
-| 500 | 0.8 to 1.2 s | 0.8 to 1.2 s | 1.5 to 2.1 s | 1.1 to 1.8 s | 1.3 to 1.9 s | 2.1 to 3.8 s |
+| 200 | 0.5 to 0.9 s | 0.7 to 1.3 s | 1.3 to 2.0 s | 0.4 to 0.7 s | 0.8 to 1.3 s | 1.9 to 2.6 s |
+| 350 | 0.6 to 1.3 s | 0.7 to 1.4 s | 1.5 to 2.9 s | 0.6 to 1.3 s | 0.7 to 1.4 s | 1.9 to 2.8 s |
+| 500 | 0.8 to 1.3 s | 0.8 to 1.1 s | 1.6 to 2.1 s | 1.1 to 1.4 s | 1.1 to 1.6 s | 2.0 to 2.9 s |
 
-@@BIG@@
+`budgetReached` was set in 11 of these 216 runs. Larger requests, measured once with
+a fixed start: 1,000 stops took 0.9 to 1.9 seconds, 2,000 took 1.7 to 2.6, and
+4,000 took about 6.
 
 The plan is a heuristic. It checks every hard rule, but on a full calendar it can
 miss a way to fit one more stop.

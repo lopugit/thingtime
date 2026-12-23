@@ -45,9 +45,9 @@ const spread = (from: number, before: number[][], take: (index: number) => boole
 
 /**
  * Tiered: `aim` is the level at which each stop is planned for its own sake: its priority, and
- * for a stop with dates one below 0, so those come first, in the same order. `planned` is the more important level of a stop that waits for it,
- * if there is one. The ends of the route belong to the first of these levels; what has to come
- * before a fixed end has the priority of that end.
+ * for a stop with dates one below 0, so those come first, in the same order. `planned` is the
+ * more important level of a stop that waits for it, if there is one. The ends of the route belong
+ * to the first of these levels; what has to come before a fixed end has the priority of that end.
  */
 function planLevels({ stops, rules, fixedStart, fixedEnd, priorityMode }: RouteProblem) {
 	const own = stops.map(stop => priorityMode === 'tiered' ? stop.priority ?? Number.MAX_VALUE : 0);
@@ -724,7 +724,8 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], {
 				exhausted = false;
 			}
 			planLevel(members);
-			if (firstOnly) { worked?.(work); return score(level); }
+			// Checking every stop on every day, before any is placed, is work too.
+			if (firstOnly) { worked?.(work + TRIAL_WORK * n * allHours.length); return score(level); }
 			if (scheduled) tidy();
 			sortAlike(level);
 		}

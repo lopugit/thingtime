@@ -94,8 +94,10 @@ try {
 	const manifest = (await request('/.well-known/thingtime-capabilities.json')).data;
 	assert.equal(manifest.origin, origin);
 	assert.equal(manifest.features['api.maps'].version, '1.6.0');
-	assert.equal(manifest.features['api.things'].version, '1.50.0');
-	console.log('Built manifest: api.maps 1.6.0, api.things 1.50.0, exact origin');
+	// Compatible with what this smoke uses: the same major, and at least 1.50.
+	const [major, minor] = manifest.features['api.things'].version.split('.').map(Number);
+	assert(major === 1 && minor >= 50, `api.things ${manifest.features['api.things'].version}`);
+	console.log('Built manifest: api.maps 1.6.0, api.things from 1.50.0, exact origin');
 	const anonymous = await request('/api/v1/maps', { method: 'POST', body: { operation: 'browser-config', vaultId: 'synthetic-vault' }, status: 401 });
 	assert.equal(anonymous.response.headers.get('cache-control'), 'private, no-store');
 	console.log('Anonymous maps request: 401, private/no-store');
