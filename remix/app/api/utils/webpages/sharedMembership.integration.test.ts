@@ -200,9 +200,9 @@ test('what a shared page includes', { skip: !base && 'Set TT_SHARED_TEST_URL to 
 	await t.test('a Component drawn in a post', async () => {
 		const post = async (component: Thing) => {
 			const { data } = await request('/api/v1/things', 'POST', { thingtime: ['post'], acl: everyone, crystal: { type: 'thingtime', thing: { kind: 'thing-collection', items: [{ id: component.id, mode: 'interactive' }] } } }, author);
-			assert.ok(data.thing, data.error);
-			created.push([data.thing.id, author]);
-			return data.thing as Thing;
+			assert.ok(data.post, data.error);
+			created.push([data.post.id, author]);
+			return data.post as Thing;
 		};
 		const text = await note(author, 'posted', nobody), read = await reads(author, text.id, nobody), stored = await reads(author, mine.id, everyone);
 		await includes(await card(author, read.id, everyone), read, 'posted', visitor);
@@ -231,6 +231,27 @@ test('what a shared page includes', { skip: !base && 'Set TT_SHARED_TEST_URL to 
 		const text = await note(maker, 'made', everyone), read = await reads(maker, text.id, nobody), open = await card(maker, read.id, everyone);
 		await includes(await page([part(open)], everyone), read, 'made', visitor);
 		await includes(open, read, 'made', visitor);
+	});
+
+	await t.test('every part of an installed app suite', async () => {
+		for (const suite of ['pokeworld', 'starsalign']) {
+			const { status, data } = await request('/api/v1/webpages/suites/install', 'POST', { key: suite, onlyMissing: false }, author);
+			assert.equal(status, 200, data.error);
+			const ids = (group: string) => Object.values(data[group] || {}).map(String);
+			for (const id of [...['schemaIds', 'componentIds', 'actionIds', 'pageIds'].flatMap(ids), ...(data.dataIds || []), data.appId]) created.push([id, author]);
+			for (const id of ids('pageIds')) {
+				assert.equal((await request('/api/v1/things', 'PATCH', { id, acl: everyone }, author)).status, 200);
+				const [own, shown] = await Promise.all([author, visitor].map((account) => request(`/api/v1/webpages/resolve?id=${id}`, 'GET', undefined, account)));
+				assert.ok(Object.keys(own.data.refs).length);
+				assert.deepEqual(shown.data.refs, own.data.refs);
+			}
+			// The parts are private, so a visitor reaches them only through a page.
+			const reached = await Promise.all(ids('actionIds').map(async (id) => {
+				for (const root of ids('pageIds')) if ((await request(`/api/v1/things?id=${id}&sharedRoot=${root}`, 'GET', undefined, visitor)).status === 200) return true;
+				return false;
+			}));
+			assert.ok(reached.includes(true), suite);
+		}
 	});
 
 	await t.test('people in one group read a Thing shared with the group', async () => {
