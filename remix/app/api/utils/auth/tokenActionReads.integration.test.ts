@@ -216,6 +216,15 @@ test('an Action reads what its access token reads', { skip: !base }, async (t) =
 		}
 		assert.notEqual(ids[0], ids[1]);
 	});
+	await t.test('an Action and its schema are shared separately', async () => {
+		const token = await mint({ scopes: ['things', 'actions.run'], sandboxReads: true });
+		const action = await save(owner, 'action', { name: 'List', actionKey: `${key}-list`, version: 1, capabilities: [{ capability: 'things.read' }], steps: [{ op: 'things.search', schema: schemas.private.crystal.name }, { op: 'return', value: 'listed' }] }, AUDIENCES.private);
+		await grant(action, [token]);
+		const alone = await runs({ action: action.id }, token.auth);
+		assert.deepEqual([alone.status, /Schema ".*" was not found/.test(String(alone.error))], ['error', true], JSON.stringify(alone));
+		await grant(schemas.private, [token]);
+		assert.equal((await runs({ action: action.id }, token.auth)).result, 'listed');
+	});
 	await t.test('ensure still stops at a readable row that does not fit', async () => {
 		const { auth } = await mint({ scopes: ['things', 'actions.run'], visibility: 'private' });
 		const other = await save(owner, 'schema', { name: `${key}-other`, fields: titled }, AUDIENCES.private);
