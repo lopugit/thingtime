@@ -5,7 +5,7 @@ import { DEFAULT_FEATURE_LIMITS, isUnlimited, tighterLimit, type FeatureLimits, 
 import { BROWSER_HOLD_MS, createWorkGuard, type WorkGuard } from '../../utils/workGuard';
 import { listLength, selectListItems } from './listSelection';
 import { listKeys, listWindow, paginates, virtualOptionsOf, type VirtualOptions } from './listWindow';
-import { itemStateOf, listIdOf, markRow, rowDeps, sameDeps, templateReads, type RowEntry, type TemplateRowCache } from './templateRows';
+import { itemStateOf, listIdOf, markRow, restoreRowKeys, rowDeps, rowKeysOf, sameDeps, templateReads, type RowEntry, type RowOwner, type RowTable, type TemplateRowCache } from './templateRows';
 import { TTLET_NAME, TTLET_RESERVED, TemplateExpressionError, memoisedExpression, templateExpressions } from './templateExpressions';
 import { isBooleanHtmlProp } from '../Kinds/htmlRenderPolicy';
 
@@ -359,6 +359,8 @@ type ResolveBudget = {
 	/** The keys of the rows this resolve is inside, so a nested list keeps one
 	 * cache line per outer row. */
 	rowPath: string;
+	/** The reusable row this resolve is inside: it holds the nested lists' rows. */
+	rowOwner?: RowOwner;
 	markers: MarkerMode;
 };
 
@@ -453,7 +455,7 @@ type RowPlan = {
 	items: readonly unknown[];
 	keys: readonly (string | undefined)[];
 	listId: number;
-	memo?: { table: Map<string, RowEntry>; reads: readonly string[]; cache: TemplateRowCache };
+	memo?: { table: RowTable; reads: readonly string[]; cache: TemplateRowCache };
 	virtual?: VirtualOptions | null;
 };
 
@@ -471,23 +473,32 @@ const resolveKeyedRow = (node: unknown, index: number, scope: ComponentScope, bu
 	const memo = plan.memo;
 	const line = `${budget.rowPath}>${reactKey}`;
 	const deps = memo ? rowDeps(memo.reads, (path) => argValue(scope, path)) : [];
-	const hit = memo?.table.get(line);
+	const hit = memo?.table.rows.get(line);
 	if (memo && hit && Object.is(hit.item, plan.items[index]) && sameDeps(hit.deps, deps)) {
-		hit.used = memo.cache.current;
+		hit.used = memo.table.draws;
+		if (budget.rowPath) restoreRowKeys(hit.output, hit.keys);
 		if (budget.slice !== null) budget.slice -= hit.cost;
 		return hit.output;
 	}
-	const before = budget.slice;
-	const path = budget.rowPath;
+	const { slice: before, rowPath, rowOwner } = budget;
+	// A row that resolves again keeps the rows of the lists nested in it.
+	const entry: RowEntry | undefined = memo && { item: plan.items[index], deps, output: undefined, keys: [], cost: 0, used: memo.table.draws, tables: hit?.tables };
 	budget.rowPath = line;
+	if (entry) budget.rowOwner = entry;
 	let resolved: unknown;
 	try {
 		resolved = resolveNode(node, scope, budget);
 	} finally {
-		budget.rowPath = path;
+		budget.rowPath = rowPath;
+		budget.rowOwner = rowOwner;
 	}
 	markRow(resolved, reactKey, String(key));
-	if (memo) memo.table.set(line, { item: plan.items[index], deps, output: resolved, cost: before === null || budget.slice === null ? 0 : before - budget.slice, used: memo.cache.current });
+	if (memo && entry) {
+		entry.output = resolved;
+		entry.keys = rowKeysOf(resolved);
+		if (before !== null && budget.slice !== null) entry.cost = before - budget.slice;
+		memo.table.rows.set(line, entry);
+	}
 	return resolved;
 };
 
@@ -496,7 +507,7 @@ const resolveKeyedRow = (node: unknown, index: number, scope: ComponentScope, bu
 const resolveRows = (count: number, rowScope: (index: number) => ComponentScope, node: unknown, budget: ResolveBudget, plan?: RowPlan): unknown[] => {
 	const out: unknown[] = [];
 	const placeholder = budget.slice === null || budget.data || !budget.parent ? undefined : DEFERRABLE_PARENTS[budget.parent];
-	const { parent, finish, guard, rows, rowPath } = budget;
+	const { parent, finish, guard, rows, rowPath, rowOwner } = budget;
 	const before = budget.slice;
 	const resolveRow = (index: number, rowBudget: ResolveBudget) => (plan ? resolveKeyedRow(node, index, rowScope(index), rowBudget, plan) : resolveNode(node, rowScope(index), rowBudget));
 	// A keyed list on a live surface that has to draw progressively keeps all
@@ -511,7 +522,7 @@ const resolveRows = (count: number, rowScope: (index: number) => ComponentScope,
 		const ready = resolvedRows!.slice(0, from).map((row) => finish(row));
 		const row = (index: number, patient = false) => {
 			if (index < ready.length) return ready[index];
-			const later: ResolveBudget = { ...budget, guard: patient ? UNGUARDED : guard, slice: DRAW_SLICE, data: 0, rows: rows + 1, parent, rowPath };
+			const later: ResolveBudget = { ...budget, guard: patient ? UNGUARDED : guard, slice: DRAW_SLICE, data: 0, rows: rows + 1, parent, rowPath, rowOwner };
 			later.guard.resume();
 			const resolved = resolveRow(index, later);
 			budget.left = later.left;
@@ -527,7 +538,7 @@ const resolveRows = (count: number, rowScope: (index: number) => ComponentScope,
 		// A later row gets its own slice and the component's finite tier budget,
 		// if it has one, keeps counting across them.
 		const row = (index: number, patient = false) => {
-			const later: ResolveBudget = { ...budget, guard: patient ? UNGUARDED : guard, slice: DRAW_SLICE, data: 0, rows: rows + 1, parent, rowPath };
+			const later: ResolveBudget = { ...budget, guard: patient ? UNGUARDED : guard, slice: DRAW_SLICE, data: 0, rows: rows + 1, parent, rowPath, rowOwner };
 			later.guard.resume();
 			const resolved = resolveRow(from + index, later);
 			budget.left = later.left;
@@ -772,31 +783,53 @@ export const slotsOf = (template: Record<string, unknown>): Record<string, unkno
 	if (template.children !== undefined && !Object.prototype.hasOwnProperty.call(slots, 'default')) slots.default = template.children;
 	return slots;
 };
-const USES = new WeakMap<object, boolean>();
-/** Whether a row template draws any child template, whose own reads then
- * count as the row's (the row memo must see them to stay correct). */
-const drawsTemplates = (node: object): boolean => {
+const USES = new WeakMap<object, { names: string[]; slots: boolean } | null>();
+/** The child templates a node names, and whether it draws a slot. Null when it
+ * cannot be written out: it may then draw any template. */
+const templateUses = (node: object): { names: string[]; slots: boolean } | null => {
 	let uses = USES.get(node);
 	if (uses === undefined) {
 		try {
-			uses = JSON.stringify(node).includes('"ttUse"');
+			const text = JSON.stringify(node);
+			uses = { names: [...new Set([...text.matchAll(/"ttUse":"([^"\\]*)"/g)].map((match) => match[1]))], slots: text.includes('"ttSlot"') };
 		} catch {
-			uses = true;
+			uses = null;
 		}
 		USES.set(node, uses);
 	}
 	return uses;
 };
+/** The definitions a row can draw. What fills a template's slots is written
+ * where the template is used, so only a slot in the row itself, filled from
+ * outside it, can draw a template that no name here leads to. */
+const drawnTemplates = (node: object, registry: TemplateRegistry): Iterable<TemplateDefinition> => {
+	const uses = templateUses(node);
+	if (!uses || uses.slots) return registry.values();
+	const drawn = new Set<TemplateDefinition>();
+	const names = uses.names.map((name) => ({ name, registry }));
+	while (names.length) {
+		const next = names.pop()!;
+		const definition = next.registry.get(next.name);
+		if (!definition || drawn.has(definition)) continue;
+		drawn.add(definition);
+		if (!definition.node || typeof definition.node !== 'object') continue;
+		const more = templateUses(definition.node);
+		if (!more) return registry.values();
+		names.push(...more.names.map((name) => ({ name, registry: definition.registry })));
+	}
+	return drawn;
+};
 const rowReads = (node: object, scope: ComponentScope): readonly string[] | null => {
 	const reads = templateReads(node);
-	if (!reads || !drawsTemplates(node)) return reads;
+	const uses = templateUses(node);
+	if (!reads || (uses && !uses.names.length)) return reads;
 	const registry = hidden<TemplateRegistry>(scope, TEMPLATES);
 	if (!registry) return reads;
 	const all = new Set(reads);
 	// A drawn template sees only props, worked out from this row's own reads,
 	// and the page context; its other reads (the list a template walks, say)
 	// are not the row's.
-	for (const definition of registry.values()) {
+	for (const definition of drawnTemplates(node, registry)) {
 		const more = templateReads(definition.node);
 		if (!more) return null;
 		for (const path of more) if ((TEMPLATE_CONTEXT as readonly string[]).includes(path.split('.', 1)[0])) all.add(path);
@@ -1052,7 +1085,7 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 		const plan: RowPlan | undefined = keyed || virtual
 			? {
 					items, keys, listId: listIdOf(template),
-					...(reads ? { memo: { table: budget.rowCache!.table(spec.node as object), reads, cache: budget.rowCache! } } : {}),
+					...(reads ? { memo: { table: budget.rowCache!.table(spec.node as object, budget.rowOwner), reads, cache: budget.rowCache! } } : {}),
 					virtual
 			  }
 			: undefined;

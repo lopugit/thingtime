@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import { createThing, deleteThing, fail, isFail, type Viewer, type Fail } from '../things/things';
 import { type SharedComposition } from './sharedComposition';
-import { rewriteComposition } from './forkCompositionCore';
+import { rewriteComposition, rewriteCopiedActionIds, copiedThingId } from './forkCompositionCore';
 import { rewriteCopiedAttachmentReferences, bindCopiedTemplateMedia } from './forkMediaCore';
 import { compositionAttachmentIds } from './compositionMediaCore';
 import { copySharedAttachment, deleteAttachment, createReadyAttachmentPostInsertHook, createReadyAttachmentCommentInsertHook, inspectReadyAttachmentsForPost, inspectReadyAttachmentsForComment } from '../attachments/attachments';
@@ -37,7 +37,7 @@ export const forkComposition = async (viewer: Viewer, composition: SharedComposi
 	for (const ref of composition.requiredReferences) {
 		if (!composition.references.has(ref)) return fail(403, 'A referenced dependency is unavailable. Ask the owner to repair its sharing before copying.');
 	}
-	const ids = new Map(docs.map((doc) => [doc.shareId, deps.uuid()]));
+	const ids = new Map(docs.map((doc) => [doc.shareId, copiedThingId(deps.uuid())]));
 	const suffix = deps.uuid().slice(0, 8);
 	const created: string[] = [];
 	const files = new Map<string, string>();
@@ -117,10 +117,11 @@ export const forkComposition = async (viewer: Viewer, composition: SharedComposi
 		await revalidate();
 		for (const doc of docs) {
 			if (abort.signal.aborted) throw new Error('The copy timed out');
-			const crystal = rewriteComposition(doc.thingtime, crystals.get(doc.shareId)!, (kind, ref) => {
+			let crystal = rewriteComposition(doc.thingtime, crystals.get(doc.shareId)!, (kind, ref) => {
 				const target = composition.references.get(`${doc.shareId}:${kind}:${ref}`);
 				return (target && ids.get(target.shareId)) || ids.get(ref) || ref;
 			}, composition.contexts.get(doc.shareId));
+			if (doc.thingtime.includes('action')) crystal = rewriteCopiedActionIds(crystal, ids);
 			for (const field of ['componentKey', 'actionKey', 'pageKey']) {
 				if (typeof crystal[field] === 'string') crystal[field] = `${crystal[field].slice(0, 48)}-${suffix}`;
 			}
