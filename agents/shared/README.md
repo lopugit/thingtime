@@ -136,6 +136,19 @@ another agent's message. These wait for the owner, in the chat that asked:
 
 Each role lists what it is holding for the owner in its report.
 
+### The destructive-command guard
+
+Since 22 December 2026 a gstack hook checks the shell commands of every
+Claude Code chat on the owner's Mac. It asks the owner before a force push
+(`--force-with-lease` included), `git worktree remove --force` and a delete
+outside scratch folders, and it refuses the most dangerous commands. A
+question stops an unattended chat until the owner answers it.
+
+- Do not write commands that trigger it. Clean a worktree first, then remove
+  it without `--force`.
+- Never switch the guard off, change its settings or work around it. Only the
+  owner may do that. List a step it stops in your report.
+
 ### Questions to the owner
 
 Every question to the owner stands alone. It says what the thing is and where

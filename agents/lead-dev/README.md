@@ -261,7 +261,10 @@ Rules for a batch:
   request when the fix is clear. Otherwise open a pull request that reverts
   the merge, and tell the author and the project manager.
 - Remove the Lead Dev's own worktrees and merged batch branches. Do not
-  delete another chat's branch or worktree.
+  delete another chat's branch or worktree. First check that the worktree
+  holds no work to keep, clean the files the Lead Dev made there, then run
+  `git worktree remove` without `--force`: the destructive-command guard in
+  the shared README asks the owner about `--force`, and that stops this chat.
 
 ## Keep `develop` and `main` in sync
 
