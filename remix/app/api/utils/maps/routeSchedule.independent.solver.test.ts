@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import test, { before, type TestContext } from 'node:test';
+import { HOST_RUN_MS, createWorkGuard } from '../../../utils/workGuard';
+import { calculateRoute, type RouteWork } from './routeCalculation';
 import { collapseGroup, expandInput, expandPlan, expandReferences, expansionBreaks, randomGroupedInput, randomInput, rulesForGroups } from './routeSchedule.independent.fixtures';
 import { explainViolations, isDated, solveReferences, verifySchedulePlanIndependently, workingDay, type FreeDay, type ScheduleInput, type SchedulePlan, type ScheduleStop } from './routeSchedule.independent.verifier';
 
@@ -13,7 +15,7 @@ const TIME_BUDGET_MS = 5_000;
 // Wall-clock time depends on what else runs: the time is always reported, but only MAPS_TIMING=1 asserts it.
 const CHECK_TIMING = process.env.MAPS_TIMING === '1';
 
-let optimize: (ownerId: string, input: object, transport: unknown) => Promise<SchedulePlan>;
+let optimize: (ownerId: string, input: object, transport: unknown, reveal?: undefined, signal?: undefined, plan?: unknown) => Promise<SchedulePlan>;
 const present = existsSync(new URL(SOLVER.module, import.meta.url));
 // Only an absent file skips: a solver that fails to load must fail here.
 before(async () => {
@@ -23,7 +25,7 @@ before(async () => {
 });
 const solverTest = (name: string, run: (t: TestContext) => Promise<void>) => test(name, { skip: present ? false : `no solver at ${SOLVER.module} yet` }, run);
 
-const solve = (input: ScheduleInput) => optimize('owner-1', { operation: 'optimize', costSource: 'straight', ...input }, async () => assert.fail('no provider call'));
+const solve = (input: ScheduleInput, plan?: unknown) => optimize('owner-1', { operation: 'optimize', costSource: 'straight', ...input }, async () => assert.fail('no provider call'), undefined, undefined, plan);
 /** Solves, and holds the answer to every hard constraint and to what the reply promises to add. */
 const solved = async (input: ScheduleInput, { tiers = false, label = '' } = {}) => {
 	const plan = await solve(input);
@@ -203,11 +205,13 @@ solverTest('between two dated stops the higher level gets the room', async () =>
 });
 
 solverTest('the same request gives the same plan', async t => {
-	// The search also stops at a time limit, which a busy machine can reach.
+	// The search also stops at a time limit, which a busy machine can reach. The held clock only works in this
+	// process, and a route of this size is otherwise planned in a thread.
 	t.mock.method(Date, 'now', () => 0);
+	const here = async (_owner: string, work: RouteWork) => calculateRoute(work, createWorkGuard({ holdMs: HOST_RUN_MS }));
 	for (let seed = 1; seed <= 5; seed++) {
 		const input = randomInput(seed, 30, 6);
-		assert.deepEqual(await solve(structuredClone(input)), await solve(input), `seed ${seed}`);
+		assert.deepEqual(await solve(structuredClone(input), here), await solve(input, here), `seed ${seed}`);
 	}
 });
 
