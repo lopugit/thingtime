@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { forkApp, previewForkApp, type ForkApp } from './forkApp';
+import { SHARED_BY_LINK } from './forkAppCore';
 import type { ForkDependencies } from './forkComposition';
 import { parseForkScope } from '../../../routes/api/v1/things/fork/_fork';
 
@@ -16,7 +17,9 @@ const fixture = () => {
 	] });
 	const help = thing('help', 'webpage', { name: 'Help', pageKey: 'help', blocks: [{ type: 'text', html: 'Back to /p/page' }] });
 	const list = thing('list', 'component', { name: 'List', render: { tag: 'button', ttAction: 'save' } }, 'deep');
-	const save = thing('save', 'action', { name: 'Save', actionKey: 'save', steps: [{ op: 'things.create', schema: 'stop', folderId: 'saves', values: { from: 'app' } }] }, 'parts');
+	const save = thing('save', 'action', { name: 'Save', actionKey: 'save', runtime: 'browser', steps: [
+		{ op: 'http.request', method: 'POST', path: '/api/v1/things', body: { thingtime: ['data'], folderId: 'saves', crystal: { schemaId: 'stop-schema' } } }, { op: 'return', value: '/p/help' }
+	], capabilities: [{ capability: 'http.request', schemas: ['stop'] }] }, 'parts');
 	const roll = thing('roll', 'action', { name: 'Roll over', actionKey: 'roll', steps: [] });
 	const stop = thing('stop-schema', 'schema', { name: 'stop' }, null);
 	const docs = new Map([page, help, list, save, roll, stop].map((doc) => [doc.shareId, doc]));
@@ -67,8 +70,8 @@ test('the copy uses its own parts, folders and pages', async () => {
 	assert.equal(help.crystal.blocks[0].html, `Back to /p/${page.shareId}`);
 	assert.equal(page.crystal.forkOf, 'page');
 	assert.equal(f.by('List').crystal.render.ttAction, f.by('Save').shareId);
-	assert.equal(step.folderId, f.by('Saves').shareId, 'an Action saves in the copied folder');
-	assert.equal(step.schema, f.created.find((doc) => doc.thingtime.includes('schema')).shareId);
+	assert.deepEqual(step.body, { thingtime: ['data'], folderId: f.by('Saves').shareId, crystal: { schemaId: f.created.find((doc) => doc.thingtime.includes('schema')).shareId } }, 'an Action saves in the copied folder');
+	assert.equal(f.by('Save').crystal.steps[1].value, `/p/${help.shareId}`);
 	assert.deepEqual(f.copied, [['page', 'att_photo']], 'a file is read through the page that shares it');
 });
 
@@ -87,7 +90,9 @@ test('an app that cannot be copied whole is refused with the list, before any wr
 	for (const result of [previewForkApp(f.state), await forkApp(f.state, {}, f.deps, f.again)]) {
 		assert.equal(result.ok, false);
 		assert.deepEqual([(result as any).status, (result as any).refused], [403, f.state.refused]);
+		assert.match((result as any).error, /Ask its owner/);
 	}
+	assert.equal((previewForkApp({ ...f.state, refused: [SHARED_BY_LINK] }) as any).error, 'You cannot copy the whole app from here.', 'parts that are shared by link are not missing');
 	assert.deepEqual([f.created, f.copied, f.asked], [[], [], []]);
 });
 

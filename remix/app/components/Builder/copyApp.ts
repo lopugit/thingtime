@@ -94,8 +94,7 @@ const PART_NAMES: [string, string, string][] = [
 	['webpage', 'page', 'pages'],
 	['component', 'Component', 'Components'],
 	['action', 'Action', 'Actions'],
-	['schema', 'schema', 'schemas'],
-	['data', 'other Thing', 'other Things']
+	['schema', 'schema', 'schemas']
 ];
 
 /** "2 pages, 1 Component and 5 Actions" */

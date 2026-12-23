@@ -50,23 +50,45 @@ const copy = (who: Who, id: string, extra: any = {}) => send(who, '/api/v1/thing
 const app = await create(author, 'folder', { name: 'Rounds', icon: '🚚', builderApp: true });
 const parts = await create(author, 'folder', { name: 'Parts' }, { folderId: app.id });
 const customers = await create(author, 'folder', { name: 'Customers of the author' }, { folderId: app.id });
-const schema = await create(author, 'schema', { name: `ca-stop-${randomUUID().slice(0, 6)}`, fields: ['title', 'note'].map((name) => ({ name, type: 'string' })) }, { folderId: parts.id });
+// An Action can use an id as an object key only when it starts with a letter.
+const makeSchema = async (): Promise<any> => {
+	const made = await create(author, 'schema', { name: `ca-stop-${randomUUID().slice(0, 6)}`, fields: ['title', 'note'].map((name) => ({ name, type: 'string' })) });
+	return /^[a-z]/.test(made.id) ? made : makeSchema();
+};
+const schema = await makeSchema(), oldSchema = await create(author, 'schema', { name: `ca-old-${randomUUID().slice(0, 6)}`, fields: [{ name: 'title', type: 'string' }] }, { folderId: parts.id });
+await good(author, '/api/v1/things/update', { id: schema.id, folderId: parts.id });
 const settings = await create(author, 'data', { title: 'Author settings', schema: schema.crystal.name, schemaId: schema.id }, { folderId: app.id });
+// Rows that no schema in use marks: its schema is archived, is only a label, or is not there.
+const unmarked = [
+	await create(author, 'data', { title: 'Author row of an archived schema', schema: oldSchema.crystal.name, schemaId: oldSchema.id }, { folderId: app.id }),
+	await create(author, 'data', { title: 'Author row with a label', schema: 'ca.settings' }, { folderId: app.id }),
+	await create(author, 'data', { title: 'Author row without a schema' }, { folderId: app.id })
+];
+await good(author, '/api/v1/things/bulk', { op: 'archive', ids: [oldSchema.id] });
+const saves = await create(author, 'folder', { name: 'Saves of the author' }, { folderId: app.id });
+const oldFolder = await create(author, 'folder', { name: 'Old drafts' }, { folderId: app.id });
 const row = await create(author, 'data', { title: 'Author stop in the app folder', schema: schema.crystal.name, schemaId: schema.id }, { folderId: customers.id });
 const can = (name: string) => [{ capability: `things.${name}`, schemas: [schema.id] }];
 const act = (name: string, inputs: string[], steps: any[], capabilities: any[], extra: any = {}) =>
 	create(author, 'action', { name, actionKey: `ca-${randomUUID()}`, inputs: inputs.map((input) => ({ name: input, type: 'string' })), steps, capabilities, appData: true, ...extra }, { folderId: parts.id });
 const save = await act('Save stop', ['title'], [{ op: 'things.create', schema: schema.id, values: { title: '$input.title' } }, { op: 'return', value: '$step.1' }], can('create'));
 await act('List stops', [], [{ op: 'things.search', schema: schema.id }, { op: 'return', value: '$step.1' }], can('read'));
-await act('Read settings', [], [{ op: 'things.get', id: settings.id }, { op: 'return', value: '$step.1' }], can('read'));
+await act('Read settings', [], [...[settings, ...unmarked].map((thing) => ({ op: 'things.get', id: thing.id })), { op: 'return', value: '$step.1' }], [{ capability: 'things.read', schemas: [schema.id, 'ca.settings'] }]);
+const bySchema = await act('Greeting by schema', [], [{ op: 'return', value: { [schema.id]: { title: 'hello' } } }], []);
+await act('Save in the folder', [], [{ op: 'http.request', method: 'POST', path: '/api/v1/things', feature: 'api.things', minimumVersion: '1.28.0', body: { thingtime: ['data'], folderId: saves.id, crystal: { title: 'saved by request' } } }, { op: 'return', value: '$step.1' }],
+	[{ capability: 'http.request', endpoints: ['POST /api/v1/things'] }], { runtime: 'browser', appData: undefined });
 const rollOver = await act('Roll over', [], [{ op: 'return', value: 1 }], []);
 await act('Nothing uses me', [], [{ op: 'return', value: 2 }], []);
 const list = await create(author, 'component', { name: 'Stop list', componentKey: `ca-${randomUUID()}`, render: { tag: 'div', children: [{ tag: 'button', ttAction: save.id, children: ['Save'] }, { tag: 'a', props: { href: '/p/HELP' }, children: ['Help'] }] } }, { folderId: parts.id });
 const putAway = await create(author, 'component', { name: 'Put away', componentKey: `ca-${randomUUID()}`, render: { tag: 'div', children: ['old'] } }, { folderId: parts.id });
 await good(author, '/api/v1/things/bulk', { op: 'archive', ids: [putAway.id] });
+// Archiving a folder marks only the folder. One part in it is still used, and one is not.
+const greeting = await create(author, 'component', { name: 'Greeting', componentKey: `ca-${randomUUID()}`, source: { action: bySchema.id }, render: { tag: 'p', children: [`{result.${schema.id}.title}`] } }, { folderId: oldFolder.id });
+await create(author, 'webpage', { name: 'Private draft', blocks: [] }, { folderId: oldFolder.id });
+await good(author, '/api/v1/things/bulk', { op: 'archive', ids: [oldFolder.id] });
 const activationAction = { action: rollOver.id, cadence: 'day', timeZone: 'Australia/Brisbane' };
 const page = await create(author, 'webpage', { name: 'Board', blocks: [{ id: 'b1', type: 'component', component: list.id }], activationAction }, { folderId: app.id, acl: ['tt:all'] });
-const help = await create(author, 'webpage', { name: 'Help', blocks: [{ id: 'b1', type: 'text', text: `Go back to /p/${page.id}` }] }, { folderId: app.id });
+const help = await create(author, 'webpage', { name: 'Help', blocks: [{ id: 'b1', type: 'text', text: `Go back to /p/${page.id}` }, { id: 'b2', type: 'component', component: greeting.id }] }, { folderId: app.id });
 await good(author, '/api/v1/things/update', { id: list.id, crystal: JSON.parse(JSON.stringify(list.crystal).replace('/p/HELP', `/p/${help.id}`)) });
 await good(author, '/api/v1/things/update', { id: app.id, crystal: { ...app.crystal, metadata: { entryPointThingId: page.id, suiteKey: 'not-yours' } } });
 const run = (who: Who, action: any, onPage: string, inputs: any = {}, extra: any = {}) => send(who, '/api/v1/actions/run', { action: action.id, inputs, page: onPage, appData: true, ...extra });
@@ -82,11 +104,11 @@ assert.deepEqual([refused.status, refused.data.refused], [403, ['Some parts of t
 assert.equal((await copy(copier, page.id)).status, 403);
 const share = async (things: any[], acl = ['tt:all']) => { for (const thing of things) await good(author, '/api/v1/things/update', { id: thing.id, acl }); };
 const isDefinition = (thing: any) => ['webpage', 'component', 'action', 'schema'].some((kind) => thing.thingtime.includes(kind));
-const definitions = (await tree(author, app.id)).filter(isDefinition);
+const definitions = (await tree(author, app.id)).filter((thing) => isDefinition(thing) && thing.folderId !== oldFolder.id && thing.id !== oldSchema.id);
 await share([app]);
 const counted = await copy(copier, app.id, { preview: true });
 // The page shares what it uses: its Component, that Component's Action and the schema.
-assert.deepEqual(counted.data.refused, ['1 page in this app is not shared with you.', '4 Actions in this app are not shared with you.']);
+assert.deepEqual(counted.data.refused, ['1 page in this app is not shared with you.', '6 Actions in this app are not shared with you.']);
 assert.equal(JSON.stringify(counted.data).includes('Nothing uses me'), false, 'a private part is counted, never named');
 const ownFolders = async (who: Account): Promise<any[]> => (await good(who, '/api/v1/things?thingtime=folder&limit=50')).things.filter((thing: any) => thing.author.id === who.id);
 assert.equal(named(await ownFolders(copier), 'Rounds').length, 0);
@@ -95,17 +117,17 @@ passed('an app that cannot be read whole is refused with a list, and nothing is 
 // ── B copies A's app ────────────────────────────────────────────────────────
 await share([...definitions, parts]);
 const preview = await good(copier, '/api/v1/things/fork', { id: page.id, scope: 'app', preview: true });
-assert.deepEqual([preview.name, preview.parts, preview.rowsLeft, preview.activations], ['Rounds', { webpage: 2, component: 1, action: 5, schema: 1 }, 1, [{ page: 'Board', action: 'Roll over', cadence: 'day' }]]);
+assert.deepEqual([preview.name, preview.parts, preview.rowsLeft, preview.activations], ['Rounds', { webpage: 2, component: 2, action: 7, schema: 1 }, 4, [{ page: 'Board', action: 'Roll over', cadence: 'day' }]]);
 const made = await good(copier, '/api/v1/things/fork', { id: page.id, scope: 'app' });
-assert.deepEqual([made.copied, made.filesCopied], [9, 0]);
+assert.deepEqual([made.copied, made.filesCopied], [12, 0]);
 const copied = await tree(copier, made.id), folder = await read(copier, made.id);
 assert.deepEqual([folder.crystal.name, folder.crystal.icon, folder.crystal.builderApp, folder.crystal.metadata], ['Rounds', '🚚', true, { entryPointThingId: made.pageId }]);
-assert.deepEqual(copied.map((thing) => thing.crystal.name).filter((name) => !name.startsWith('ca-stop')).sort(), ['Board', 'Help', 'List stops', 'Nothing uses me', 'Parts', 'Read settings', 'Roll over', 'Save stop', 'Stop list']);
+assert.deepEqual(copied.map((thing) => thing.crystal.name).filter((name) => !name.startsWith('ca-stop')).sort(), ['Board', 'Folder', 'Greeting', 'Greeting by schema', 'Help', 'List stops', 'Nothing uses me', 'Parts', 'Read settings', 'Roll over', 'Save in the folder', 'Save stop', 'Stop list']);
 assert.ok([folder, ...copied].every((thing) => thing.author.id === copier.id && thing.acl.join() === 'tt:user' && !thing.thingtime.includes('data')));
-const originals = new Set([app, ...definitions, parts, settings, row].map((thing) => thing.id));
+const originals = new Set([app, ...definitions, greeting, parts, saves, oldFolder, oldSchema, settings, ...unmarked, row].map((thing) => thing.id));
 assert.ok(copied.every((thing) => !originals.has(thing.id)));
 const left = JSON.stringify(copied.map(({ crystal: { forkOf, ...crystal } }) => crystal)).match(/[\w-]{20,}/g)!.filter((id) => originals.has(id));
-assert.deepEqual([...new Set(left)], [settings.id], 'only the row that stayed behind is still named');
+assert.deepEqual([...new Set(left)].sort(), [settings, ...unmarked].map((thing) => thing.id).sort(), 'only the rows that stayed behind are still named');
 assert.equal(one(copied, 'Board').crystal.activationAction, undefined);
 assert.ok(JSON.stringify(one(copied, 'Stop list').crystal).includes(`/p/${one(copied, 'Help').id}`));
 passed('one copy brings every page, Component, Action and schema, used or not, and no rows');
@@ -123,10 +145,19 @@ assert.equal((await run(copier, mineSave, made.pageId, { title: 'Copier stop' })
 const [saved] = await rowsOf(copier, mineList, made.pageId);
 assert.deepEqual([saved.crystal.title, saved.crystal.schemaId, (await read(copier, saved.id)).author.id], ['Copier stop', mineSchema.id, copier.id]);
 assert.deepEqual((await dataFolders(copier)).map((thing: any) => thing.id), [(await read(copier, saved.id)).folderId]);
-for (const id of [settings.id, row.id, (await dataFolders(author))[0].id]) assert.equal(await read(copier, id), null, 'the author’s rows stay the author’s');
+for (const id of [settings.id, ...unmarked.map((thing) => thing.id), row.id, (await dataFolders(author))[0].id]) assert.equal(await read(copier, id), null, 'the author’s rows stay the author’s');
 for (const id of [made.id, made.pageId, mineSave.id, saved.id]) assert.equal(await read(author, id), null, 'the author sees nothing of the copy');
 assert.equal(JSON.stringify((await tree(author, app.id)).filter((thing) => thing.thingtime.includes('data'))), JSON.stringify(JSON.parse(authorBefore).filter((thing: any) => thing.thingtime.includes('data'))));
+const greeted = await run(copier, one(copied, 'Greeting by schema'), made.pageId, {}, { source: 'component' });
+assert.deepEqual(greeted.data.result, { [mineSchema.id]: { title: 'hello' } });
+assert.deepEqual(one(copied, 'Greeting').crystal.render.children, [`{result.${mineSchema.id}.title}`], 'what is drawn reads the key that the copied Action returns');
 passed('the copy runs its own Actions on its own schemas and its own empty data folder');
+
+// The author's folder is private, so the copy has an empty one without its name.
+const posted = await good(copier, '/api/v1/things', one(copied, 'Save in the folder').crystal.steps[0].body);
+assert.deepEqual([posted.thing.folderId, posted.thing.author.id], [one(copied, 'Folder').id, copier.id]);
+assert.equal((await inside(author, saves.id)).length, 0);
+passed('an Action that saves in a private folder of the app saves in the copy');
 
 // ── the choice, a copy of the copy, and the end of sharing ──────────────────
 const withRuns = await good(copier, '/api/v1/things/fork', { id: app.id, scope: 'app', activation: true });
@@ -144,13 +175,34 @@ assert.equal((await rowsOf(copier, one(third, 'List stops'), again.pageId)).leng
 assert.deepEqual((await rowsOf(copier, mineList, made.pageId)).map((thing) => thing.crystal.title), ['Copier stop']);
 passed('a copy of the copy works, and each copy keeps its own rows');
 
+// ── an app that is shared by link ───────────────────────────────────────────
+const visitor = await register('visitor');
+const linked = await create(author, 'folder', { name: 'Linked', builderApp: true });
+const inner = await create(author, 'folder', { name: 'Inner' }, { folderId: linked.id });
+const hello = await create(author, 'action', { name: 'Hello', actionKey: `ca-${randomUUID()}`, inputs: [], steps: [{ op: 'return', value: 1 }], capabilities: [] }, { folderId: inner.id });
+const first = await create(author, 'webpage', { name: 'First', blocks: [{ id: 'b1', type: 'text', text: 'one' }] }, { folderId: linked.id });
+await create(author, 'webpage', { name: 'Second', blocks: [{ id: 'b1', type: 'text', text: 'two' }] }, { folderId: linked.id });
+await good(author, '/api/v1/things/bulk', { op: 'share', ids: [linked.id], acl: ['tt:hidden'], recursive: true });
+const byPage = await copy(visitor, first.id, { preview: true });
+assert.deepEqual([byPage.status, byPage.data.error, byPage.data.refused], [403, 'You cannot copy the whole app from here.', ['Some parts of this app are shared only by link. Open the link to the app’s folder, or ask its owner to share the parts with you.']]);
+const byFolder = await good(visitor, '/api/v1/things/fork', { id: linked.id, scope: 'app' });
+assert.deepEqual([byFolder.copied, (await tree(visitor, byFolder.id)).map((thing) => thing.crystal.name).sort()], [3, ['First', 'Hello', 'Inner', 'Second']]);
+await share([hello], ['tt:user']);
+assert.deepEqual((await copy(visitor, linked.id, { preview: true })).data.refused, ['1 Action in this app is not shared with you.'], 'a link opens nothing that is private');
+await share([hello], ['tt:hidden']);
+await share([linked]);
+assert.equal((await copy(visitor, linked.id, { preview: true })).data.refused[0].startsWith('Some parts of this app are shared only by link.'), true, 'a public folder is no link to the parts');
+await share([linked], ['tt:user']);
+assert.equal((await copy(visitor, linked.id)).status, 404);
+passed('a link to the app folder copies an app that is shared by link');
+
 await share([page], ['tt:user']);
 assert.equal((await copy(copier, page.id)).status, 404);
 assert.equal((await copy(copier, app.id)).status, 403);
 assert.equal((await run(copier, mineSave, made.pageId, { title: 'Still mine' })).data.status, 'ok');
 passed('taking the sharing back stops new copies and leaves the old one working');
 const single = await good(author, '/api/v1/things/fork', { id: page.id });
-assert.ok(single.copied < 9 && (await read(author, single.id)).folderId === null, 'copying one page is unchanged');
+assert.ok(single.copied < made.copied && (await read(author, single.id)).folderId === null, 'copying one page is unchanged');
 passed('a copy of one page is what it was');
 
 // ── how long a larger app takes ─────────────────────────────────────────────

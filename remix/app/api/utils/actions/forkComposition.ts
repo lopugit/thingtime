@@ -31,7 +31,6 @@ export const production: ForkDependencies = { create: createThing, remove: delet
 
 /** What copying a whole app adds to copying one Thing with its parts. */
 export type ForkPlan = {
-	timeLimitMs: number;
 	/** The Thing through which this person may read a part and its files. */
 	readRoot: (docId: string) => string;
 	/** The new folders, each one after the folder it is in. */
@@ -59,7 +58,7 @@ export const forkComposition = async (viewer: Viewer, composition: SharedComposi
 	const files = new Map<string, string>();
 	const targets = new Map<string, string>();
 	const abort = new AbortController();
-	const timeout = setTimeout(() => abort.abort(), plan?.timeLimitMs ?? 120_000);
+	const timeout = setTimeout(() => abort.abort(), 120_000);
 	timeout.unref?.();
 	const revalidate = async () => {
 		if (abort.signal.aborted) throw new Error('The copy timed out');

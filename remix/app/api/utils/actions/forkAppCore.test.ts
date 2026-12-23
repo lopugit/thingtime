@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { appActivation, appRefusals, copiedActivation, copiedAppFolder, isAppDefinition, rewriteAppLinks, selectAppProgram } from './forkAppCore';
+import { SHARED_BY_LINK, appActivation, appRefusals, copiedActivation, copiedAppFolder, isAppDefinition, rewriteAppLinks, rewriteAppPart, selectAppProgram } from './forkAppCore';
 import type { SharedComposition } from './sharedComposition';
 
 const thing = (shareId: string, kind: string, crystal: any = {}, extra: any = {}): any => ({ shareId, ownerId: 'author', thingtime: [kind], crystal, ...extra });
@@ -18,41 +18,45 @@ test('a definition is a page, Component, Action or schema; a row never is', () =
 	assert.equal(isAppDefinition({ thingtime: ['webpage', 'builder-thing'] }), true);
 });
 
-test('rows stay behind: in a data folder, written by an app, or of a schema that belongs to the app', () => {
+test('no data Thing comes along, whatever its schema is, where it is or who wrote it', () => {
 	const stop = thing('stop-schema', 'schema', { name: 'stop' }), other = thing('other-schema', 'schema', { name: 'note' });
-	const page = thing('page', 'webpage'), action = thing('act', 'action');
+	// Archived, so it is not one of the definitions, but the row still names it.
+	const old = thing('old-schema', 'schema', { name: 'old-stop' }, { libraryArchived: true });
+	const page = thing('page', 'webpage'), action = thing('act', 'action', { capabilities: [{ capability: 'things.read', schemas: ['app.settings'] }] });
 	const rows = [
-		thing('in-folder', 'data', { title: 'saved' }), thing('by-id', 'data', { schemaId: 'stop-schema' }), thing('by-name', 'data', { schema: 'stop' }),
-		thing('hidden-schema', 'data', { schemaId: 'not-readable' })
+		thing('by-id', 'data', { schemaId: 'stop-schema' }), thing('by-name', 'data', { schema: 'stop' }), thing('hidden-schema', 'data', { schemaId: 'not-readable' }),
+		thing('archived-schema', 'data', { schemaId: 'old-schema', schema: 'old-stop' }), thing('label-schema', 'data', { schema: 'app.settings', phone: 'synthetic' }),
+		thing('no-schema', 'data', { title: 'saved' }), thing('foreign', 'data', { schemaId: 'other-schema' }), thing('written', 'data', {}, { appWritten: { rootId: 'app' } })
 	];
-	const kept = [thing('plain', 'data', { title: 'help text' }), thing('foreign', 'data', { schemaId: 'other-schema' })];
-	const { composition, rows: left, missing } = selectAppProgram([page, action, stop], composed([page, action, stop, ...rows, ...kept, other], [
-		['page', 'action', 'act', action], ['act', 'schema', 'stop', stop], ...[...rows, ...kept].map((row): any => ['act', 'data', row.shareId, row]),
-		['by-id', 'schema', 'stop-schema', stop], ['hidden-schema', 'schema', 'not-readable'], ['foreign', 'schema', 'other-schema', other], ['act', 'data', 'unreadable-row']
-	]), new Set(['in-folder']));
-	assert.deepEqual([...composition.docs.keys()], ['page', 'act', 'stop-schema', 'plain', 'foreign', 'other-schema']);
-	assert.deepEqual([...left].sort(), ['by-id', 'by-name', 'hidden-schema', 'in-folder', 'unreadable-row']);
+	const { composition, rows: left, missing } = selectAppProgram([page, action, stop], composed([page, action, stop, ...rows, old, other], [
+		['page', 'action', 'act', action], ['act', 'schema', 'stop', stop], ['act', 'schema', 'app.settings'], ...rows.map((row): any => ['act', 'data', row.shareId, row]),
+		['by-id', 'schema', 'stop-schema', stop], ['hidden-schema', 'schema', 'not-readable'], ['archived-schema', 'schema', 'old-schema', old], ['foreign', 'schema', 'other-schema', other], ['act', 'data', 'unreadable-row']
+	], ['act:schema:app.settings']));
+	assert.deepEqual([...composition.docs.keys()], ['page', 'act', 'stop-schema']);
+	assert.deepEqual([...left].sort(), [...rows.map((row) => row.shareId), 'unreadable-row'].sort(), 'every one of them is counted for the dialog');
 	assert.deepEqual(missing, [], 'a row that nobody else may read does not stop the copy');
 	assert.ok([...composition.requiredReferences].every((key) => composition.references.has(key)), 'what is left can be copied whole');
-	assert.deepEqual([...composition.data.keys()], ['plain', 'foreign']);
+	assert.equal(composition.data.size, 0);
 });
 
 test('what only a row reaches stays behind with it, and unused definitions come along', () => {
 	const own = thing('own', 'schema', { name: 'own' }), unused = thing('unused', 'action'), action = thing('act', 'action');
 	const row = thing('row', 'data', { schemaId: 'own' }), drawn = thing('drawn', 'component');
-	const { composition } = selectAppProgram([action, unused, own], composed([action, row, drawn, own, unused], [['act', 'data', 'row', row], ['row', 'schema', 'own', own], ['row', 'component', 'drawn', drawn]]), new Set());
+	const { composition } = selectAppProgram([action, unused, own], composed([action, row, drawn, own, unused], [['act', 'data', 'row', row], ['row', 'schema', 'own', own], ['row', 'component', 'drawn', drawn]]));
 	assert.deepEqual([...composition.docs.keys()], ['act', 'unused', 'own']);
 });
 
 test('every missing part is listed with who uses it, and a private folder is not counted', () => {
 	const page = thing('page', 'webpage', { name: 'Board' });
-	const { missing, composition } = selectAppProgram([page], composed([page], [['page', 'action', 'save:stop'], ['page', 'component', 'list']], ['page:component:list']), new Set());
+	const { missing, composition } = selectAppProgram([page], composed([page], [['page', 'action', 'save:stop'], ['page', 'component', 'list']], ['page:component:list']));
 	assert.deepEqual(missing, [{ parent: 'page', kind: 'action', ref: 'save:stop' }], 'an optional reference is not required');
 	const line = 'The page “Board” uses the Action “save:stop”, which is missing or not shared with you.';
 	const unreadable = [thing('x', 'component', { name: 'Secret' }), thing('y', 'component'), thing('z', 'schema')];
-	assert.deepEqual(appRefusals(unreadable, missing, composition.docs, true), ['2 Components in this app are not shared with you.', '1 schema in this app is not shared with you.', line]);
-	assert.deepEqual(appRefusals(unreadable, missing, composition.docs, false), ['Some parts of this app are private.', line]);
-	assert.deepEqual(appRefusals([], [], composition.docs, true), []);
+	assert.deepEqual(appRefusals(unreadable, false, missing, composition.docs, true), ['2 Components in this app are not shared with you.', '1 schema in this app is not shared with you.', line]);
+	assert.deepEqual(appRefusals(unreadable, false, missing, composition.docs, false), ['Some parts of this app are private.', line]);
+	assert.deepEqual(appRefusals([], false, [], composition.docs, true), []);
+	assert.deepEqual(appRefusals([], true, [], composition.docs, false), [SHARED_BY_LINK], 'parts that are shared by link are not called private');
+	assert.deepEqual(appRefusals(unreadable.slice(2), true, missing, composition.docs, true), ['1 schema in this app is not shared with you.', SHARED_BY_LINK, line]);
 });
 
 test('a copied automatic run starts the copied Action and never reads the author’s settings', () => {
@@ -69,10 +73,11 @@ test('a copied automatic run starts the copied Action and never reads the author
 	assert.equal(appActivation(page({ action: 'act' }), docs), null, 'an invalid setting is not a run');
 });
 
-test('links and whole ids follow the copy; words, files and other sites do not', () => {
+test('links and ids follow the copy; words, files and other sites do not', () => {
 	const id = 'a1b2c3d4-0000-4000-8000-000000000001', copy = 'b1b2c3d4-0000-4000-8000-000000000002';
-	const targets = new Map([[id, copy], ['board', 'new-board'], ['app-1', 'new-app']]);
-	const link = (value: string) => rewriteAppLinks(value, targets);
+	const longKey = 'jims-board-of-the-week-1a2b3c4d';
+	const links = { ids: new Map([[id, copy], ['app-1', 'new-app']]), pages: new Map([['board', 'new-board'], [longKey, 'new-week']]) };
+	const link = (value: string) => rewriteAppLinks(value, links);
 	assert.equal(link(`/p/${id}?tab=1#x`), `/p/${copy}?tab=1#x`);
 	assert.equal(link('/p/board'), '/p/new-board');
 	assert.equal(link('/builder?app=app-1&page=board'), '/builder?app=new-app&page=new-board');
@@ -80,13 +85,25 @@ test('links and whole ids follow the copy; words, files and other sites do not',
 	assert.equal(link(`https://thingtime.com/p/${id}`), `https://thingtime.com/p/${copy}`);
 	assert.equal(link('https://example.com/p/board'), 'https://example.com/p/board');
 	assert.equal(link(id), copy);
-	for (const same of ['board', `x${id}`, `note ${id}`, `/api/v1/attachments/content?id=${id}`, '/p/{page}', '/p/other', '/builder?kind=page']) assert.equal(link(same), same);
-	assert.deepEqual(rewriteAppLinks({ a: [{ href: '/p/board' }, 3, null], [id]: true }, targets), { a: [{ href: '/p/new-board' }, 3, null], [id]: true });
+	assert.equal(link(`{result.${id}.title} (${id}) %2F${id}`), `{result.${copy}.title} (${copy}) %2F${copy}`, 'as in the steps of a copied Action');
+	assert.equal(link(longKey), 'new-week');
+	for (const same of ['board', 'app-1', `x${id}`, `${id}_x`, `See ${longKey}`, '/api/v1/attachments/content?id=a1b2c3d4-0000-4000-8000-00000000000f', '/p/{page}', '/p/other', '/builder?kind=page']) assert.equal(link(same), same);
+	assert.deepEqual(rewriteAppLinks({ a: [{ href: '/p/board' }, 3, null], [id]: true, board: 1, '/p/board': 2 }, links), { a: [{ href: '/p/new-board' }, 3, null], [copy]: true, board: 1, '/p/new-board': 2 });
+});
+
+test('each kind of part names the copy in its own way', () => {
+	const id = 'a1b2c3d4-0000-4000-8000-000000000001', copy = 'b1b2c3d4-0000-4000-8000-000000000002';
+	const links = { ids: new Map([[id, copy]]), pages: new Map([['help', copy]]) };
+	assert.deepEqual(rewriteAppPart(thing('c', 'component'), { forkOf: id, render: { ttMap: { [id]: `{result.${id}.title}` } } }, links), { forkOf: id, render: { ttMap: { [copy]: `{result.${copy}.title}` } } });
+	assert.deepEqual(rewriteAppPart(thing('a', 'action'), { steps: [{ op: 'things.search', where: { [id]: 1 } }, { op: 'return', value: '/p/help' }] }, links),
+		{ steps: [{ op: 'things.search', where: { [id]: 1 } }, { op: 'return', value: `/p/${copy}` }] }, 'the ids in an Action are already done, and its row fields stay');
+	assert.deepEqual(rewriteAppPart(thing('s', 'schema'), { fields: [{ name: id }], render: { href: '/p/help' } }, links), { fields: [{ name: id }], render: { href: `/p/${copy}` } });
+	assert.deepEqual(rewriteAppPart(thing('s', 'schema'), { fields: [] }, links), { fields: [] });
 });
 
 test('a copied folder keeps how the app looks and drops how it was installed', () => {
 	const page = thing('page', 'webpage'), action = thing('act', 'action', { actionKey: 'go' });
-	const copy = { docs: new Map([['page', page], ['act', action]]), ids: new Map([['page', 'new-page'], ['act', 'new-act'], ['face', 'new-face']]), targets: new Map([['page', 'new-page']]), entryPoint: 'new-page' };
+	const copy = { docs: new Map([['page', page], ['act', action]]), ids: new Map([['page', 'new-page'], ['act', 'new-act'], ['face', 'new-face']]), links: { ids: new Map([['page', 'new-page']]), pages: new Map() }, entryPoint: 'new-page' };
 	const source = { name: 'Routes', icon: '🚚', description: 'Plan a day', iconUrl: '/api/v1/attachments/content?id=att', builderApp: true,
 		metadata: { suiteKey: 'jims', builtinRevisions: { a: 1 }, installByDefault: true, appData: true, entryPointThingId: 'page', interactive: true, home: '/p/page' },
 		renderComponent: { render: { tag: 'button', ttAction: 'go' } } };

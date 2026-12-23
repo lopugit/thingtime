@@ -2,14 +2,16 @@ import { randomUUID } from 'node:crypto';
 import { canForkThing } from '../../../components/Sharing/forkThingCore';
 import { BUILDER_CONTENT_KINDS } from '../../../schemas/builderThing';
 import { folderThingMatch } from '../../../schemas/folderThing';
+import { ACL_HIDDEN } from '../../../schemas/registry';
 import { getThingsCollection } from '../mongodb/collections';
 import { accountFeatureLimits } from '../subscriptions/accountFeatureLimits';
 import { exceedsLimit, featureLimitRefusal } from '../subscriptions/featureLimits';
 import { appRootOf } from '../things/appConsent';
 import { appNameFor } from '../things/appDataFolder';
-import { appDataThingIds, isAppDataRoot } from '../things/appDataMembership';
+import { isAppDataRoot } from '../things/appDataMembership';
+import { rootAcl } from '../things/relationalAcl';
 import { canViewInherited, fail, isFail, withThingLink, type Fail, type ThingDoc, type Viewer } from '../things/things';
-import { appActivation, appPartName, appPartOf, appRefusals, copiedActivation, copiedAppFolder, isAppDefinition, rewriteAppLinks, selectAppProgram } from './forkAppCore';
+import { SHARED_BY_LINK, appActivation, appPartName, appPartOf, appRefusals, copiedActivation, copiedAppFolder, isAppDefinition, rewriteAppPart, selectAppProgram, type AppLinks } from './forkAppCore';
 import { copiedThingId } from './forkCompositionCore';
 import { forkComposition, production, type ForkDependencies } from './forkComposition';
 import { resolveSharedComposition, type SharedComposition } from './sharedComposition';
@@ -17,9 +19,7 @@ import { resolveSharedComposition, type SharedComposition } from './sharedCompos
 const has = (doc: ThingDoc, kind: string): boolean => doc.thingtime.includes(kind);
 const IDS_PER_READ = 500;
 const READS_AT_ONCE = 32;
-// The host ends a request at 300 s. This leaves time to remove a copy that
-// did not finish, and it is a clock, never a number of Things.
-const COPY_MS = 180_000;
+const byLink = (doc: ThingDoc): boolean => rootAcl(doc).includes(ACL_HIDDEN);
 
 type Things = Awaited<ReturnType<typeof getThingsCollection>>;
 
@@ -29,22 +29,29 @@ async function* inFolders(things: Things, ownerId: string, folderIds: string[], 
 }
 
 /** The app's folder and every folder in it, nearest first. A folder that holds
- * somebody's saved data is not part of the program, so it is not opened. */
-const readFolders = async (things: Things, root: ThingDoc): Promise<Map<string, ThingDoc>> => {
-	const folders = new Map([[root.shareId, root]]);
+ * somebody's saved data is not part of the program, so it is not opened. Archiving
+ * a folder marks only the folder, so `putAway` also names the folders inside it. */
+const readFolders = async (things: Things, root: ThingDoc): Promise<{ folders: Map<string, ThingDoc>; putAway: Set<string> }> => {
+	const folders = new Map([[root.shareId, root]]), putAway = new Set<string>();
 	for (let level = [root.shareId]; level.length;) {
 		const next: string[] = [];
 		for await (const folder of inFolders(things, root.ownerId, level, folderThingMatch()))
-			if (!isAppDataRoot(folder) && !folders.has(folder.shareId)) { folders.set(folder.shareId, folder); next.push(folder.shareId); }
+			if (!isAppDataRoot(folder) && !folders.has(folder.shareId)) {
+				folders.set(folder.shareId, folder);
+				next.push(folder.shareId);
+				if (folder.libraryArchived || putAway.has(folder.folderId!)) putAway.add(folder.shareId);
+			}
 		level = next;
 	}
-	return folders;
+	return { folders, putAway };
 };
 
-const readable = async (docs: ThingDoc[], viewer: Viewer): Promise<Set<string>> => {
+/** `linked`: a link to the app's folder also opens the parts in it that are
+ * shared by link. It opens nothing that is private. */
+const readable = async (docs: ThingDoc[], viewer: Viewer, linked: boolean): Promise<Set<string>> => {
 	const seen = new Set<string>();
 	for (let from = 0; from < docs.length; from += READS_AT_ONCE)
-		await Promise.all(docs.slice(from, from + READS_AT_ONCE).map(async (doc) => { if (await canViewInherited(doc, viewer)) seen.add(doc.shareId); }));
+		await Promise.all(docs.slice(from, from + READS_AT_ONCE).map(async (doc) => { if (await canViewInherited(doc, linked ? withThingLink(viewer, doc.shareId) : viewer)) seen.add(doc.shareId); }));
 	return seen;
 };
 
@@ -60,9 +67,10 @@ export type ForkApp = {
 	rootId: string;
 	/** The app's folder, when this person may read it. */
 	folder: ThingDoc | null;
-	/** Its folders that this person may read, by id, without the app folder. */
+	/** The folders in it, by id. One that this person may not read has no name
+	 * here, and is made only when a part names it, because an Action saves in it. */
 	folders: Map<string, ThingDoc>;
-	/** The nearest of those folders that each Thing or folder is in. */
+	/** The nearest folder this person may read that each Thing or folder is in. */
 	folderOf: Map<string, string>;
 	composition: SharedComposition;
 	/** The Thing through which this person may read each part and its files. */
@@ -82,16 +90,18 @@ export const resolveForkApp = async (viewerInput: Viewer, id: string): Promise<F
 
 	const root = isFolder ? { id: asked.shareId, ownerId: asked.ownerId } : await appRootOf(things, asked);
 	const appFolder = isFolder ? asked : root.id === asked.shareId ? null : await things.findOne({ shareId: root.id, ownerId: root.ownerId } as any) as unknown as ThingDoc;
-	const folders = appFolder ? await readFolders(things, appFolder) : new Map<string, ThingDoc>();
-	const openFolders = await readable([...folders.values()], viewer);
+	const { folders, putAway } = appFolder ? await readFolders(things, appFolder) : { folders: new Map<string, ThingDoc>(), putAway: new Set<string>() };
+	const linked = isFolder && byLink(asked);
+	const openFolders = await readable([...folders.values()], viewer, linked);
 	const folder = appFolder && openFolders.has(appFolder.shareId) ? appFolder : null;
 
-	// An archived part is put away: it comes along when something still uses it.
+	// An archived part, or one in an archived folder, is put away: it comes along
+	// when something still uses it.
 	const definitions = new Map<string, ThingDoc>(isFolder ? [] : [[asked.shareId, asked]]);
-	for await (const doc of inFolders(things, root.ownerId, [...folders.keys()], { thingtime: { $in: PROGRAM_ORDER }, libraryArchived: { $ne: true } }))
+	for await (const doc of inFolders(things, root.ownerId, [...folders.keys()].filter((folderId) => !putAway.has(folderId)), { thingtime: { $in: PROGRAM_ORDER }, libraryArchived: { $ne: true } }))
 		if (isAppDefinition(doc) && !definitions.has(doc.shareId)) definitions.set(doc.shareId, doc);
 	if (!definitions.size) return fail(422, 'This app has no pages or parts to copy yet');
-	const open = await readable([...definitions.values()], viewer);
+	const open = await readable([...definitions.values()], viewer, linked);
 
 	// Pages first: a page also gives access to the parts that only it shares.
 	const ordered = [...definitions.values()].sort((a, b) => PROGRAM_ORDER.indexOf(appPartOf(a) as any) - PROGRAM_ORDER.indexOf(appPartOf(b) as any));
@@ -118,7 +128,7 @@ export const resolveForkApp = async (viewerInput: Viewer, id: string): Promise<F
 	const { composition, rows, missing } = selectAppProgram(ordered.filter((doc) => docs.has(doc.shareId)), {
 		root: start, docs, references, requiredReferences, data: new Map(), actions: new Map(), children: new Map(), boundaries: new Map(),
 		contexts: new Map([...contexts].map(([shareId, found]) => [shareId, [...found.values()]]))
-	}, await appDataThingIds(things, [...docs.values()]));
+	});
 	const { copiedThings } = await accountFeatureLimits(viewer);
 	if (exceedsLimit(copiedThings, composition.docs.size)) return fail(422, featureLimitRefusal('copiedThings', copiedThings));
 
@@ -128,18 +138,21 @@ export const resolveForkApp = async (viewerInput: Viewer, id: string): Promise<F
 		while (place && folders.has(place) && !openFolders.has(place)) place = folders.get(place)!.folderId;
 		if (place && place !== root.id && folders.has(place)) folderOf.set(doc.shareId, place);
 	}
+	const unreadable = ordered.filter((doc) => !docs.has(doc.shareId));
 	return {
 		id, viewer, rootId: root.id, folder, folderOf, composition, readRoots,
 		name: await appNameFor(things, viewer, asked, root),
-		folders: new Map([...folders].filter(([shareId]) => shareId !== root.id && openFolders.has(shareId))),
-		rowsLeft: rows.size,
-		refused: appRefusals(ordered.filter((doc) => !docs.has(doc.shareId)), missing, composition.docs, !appFolder || !!folder)
+		folders: new Map([...folders].filter(([shareId]) => shareId !== root.id).map(([shareId, doc]) => [shareId, openFolders.has(shareId) ? doc : { ...doc, crystal: { name: 'Folder' } }])),
+		// An Action can also read a page or a folder by its id, and those are copied.
+		rowsLeft: [...rows].filter((row) => !composition.docs.has(row) && !folders.has(row)).length,
+		refused: appRefusals(unreadable.filter((doc) => !byLink(doc)), unreadable.some(byLink), missing, composition.docs, !appFolder || !!folder)
 	};
 };
 
 const REFUSED = 'You cannot copy this app yet. Ask its owner to share the missing parts.';
+const REFUSED_FROM_HERE = 'You cannot copy the whole app from here.';
 export type AppFail = Fail & { refused?: string[] };
-const refusal = (app: ForkApp): AppFail => ({ ...fail(403, REFUSED), refused: app.refused });
+const refusal = (app: ForkApp): AppFail => ({ ...fail(403, app.refused.every((line) => line === SHARED_BY_LINK) ? REFUSED_FROM_HERE : REFUSED), refused: app.refused });
 
 /** What a copy would hold. Reads only. */
 export const previewForkApp = (app: ForkApp): AppFail | {
@@ -174,11 +187,11 @@ export const forkApp = async (app: ForkApp, options: { activation?: boolean } = 
 	const folderIds = new Map([...(composition.docs.has(app.rootId) ? [] : [[app.rootId, folderId] as [string, string]]), ...newFolders]);
 
 	const entry = has(composition.root, 'webpage') ? composition.root.shareId : undefined;
-	let targets: Map<string, string> | undefined;
-	const targetsFor = (ids: ReadonlyMap<string, string>) => targets ??= new Map([
-		...[...composition.docs.values()].flatMap((doc) => [doc.crystal?.pageKey, doc.shareId].filter((key) => typeof key === 'string').map((key): [string, string] => [key, ids.get(doc.shareId)!])),
-		...folderIds
-	]);
+	let links: AppLinks | undefined;
+	const linksFor = (ids: ReadonlyMap<string, string>) => links ??= {
+		ids: new Map([...[...composition.docs.keys()].map((id): [string, string] => [id, ids.get(id)!]), ...folderIds]),
+		pages: new Map([...composition.docs.values()].flatMap((doc) => typeof doc.crystal?.pageKey === 'string' ? [[doc.crystal.pageKey, ids.get(doc.shareId)!] as [string, string]] : []))
+	};
 	let pageId: string | undefined;
 	const result = await forkComposition(viewer, composition, {
 		...deps,
@@ -187,14 +200,13 @@ export const forkApp = async (app: ForkApp, options: { activation?: boolean } = 
 			return isFail(fresh) ? fresh : fresh.refused.length ? refusal(fresh) : fresh.composition;
 		}
 	}, {
-		timeLimitMs: COPY_MS,
 		readRoot: (id) => app.readRoots.get(id) || composition.root.shareId,
 		folderFor, folderIds,
 		folders: (ids) => {
 			pageId = entry && ids.get(entry);
 			const saved = app.folder?.crystal?.metadata;
 			const entryPoint = app.folder ? ids.get(saved?.entryPointThingId ?? saved?.entryPageId) : pageId;
-			const copy = { docs: composition.docs, ids, targets: targetsFor(ids) };
+			const copy = { docs: composition.docs, ids, links: linksFor(ids) };
 			return [
 				{ shareId: folderId, crystal: { ...copiedAppFolder(app.name, app.folder?.crystal || null, { ...copy, entryPoint }), builderApp: true } },
 				...[...app.folders.values()].filter(({ shareId }) => needed.has(shareId)).map(({ shareId, crystal }) =>
@@ -202,7 +214,7 @@ export const forkApp = async (app: ForkApp, options: { activation?: boolean } = 
 			];
 		},
 		finish: (doc, crystal, ids) => {
-			const linked = has(doc, 'webpage') || has(doc, 'component') ? { ...rewriteAppLinks(crystal, targetsFor(ids)), ...(crystal.forkOf ? { forkOf: crystal.forkOf } : {}) } : crystal;
+			const linked = rewriteAppPart(doc, crystal, linksFor(ids));
 			const activation = options.activation ? copiedActivation(doc, composition.docs, ids) : null;
 			return activation ? { ...linked, activationAction: activation } : linked;
 		}
