@@ -68,7 +68,7 @@ const lower = (score: number[], than: number[]) => {
 	return differs >= 0 && score[differs] < than[differs];
 };
 
-type Options = { budgetMs?: number; now?: () => number; guard?: WorkGuard; inputOrder?: number[] };
+type Options = { budgetMs?: number; now?: () => number; guard?: WorkGuard; inputOrder?: number[]; ranOut?: () => void };
 
 /**
  * Assumes findRouteConflict() returned null. Inside a day, arrival windows are hard: a stop that
@@ -81,7 +81,7 @@ type Options = { budgetMs?: number; now?: () => number; guard?: WorkGuard; input
  * free start. docs/maps.md has the table.
  */
 export function planRouteDays(problem: RouteProblem, days: RouteDayRules, options: Options = {}): RouteDayPlan {
-	const { budgetMs = ROUTE_ORDER_BUDGET_MS, now = Date.now, guard } = options;
+	const { budgetMs = ROUTE_ORDER_BUDGET_MS, now = Date.now, guard, ranOut } = options;
 	const { stops, rules, fixedStart, fixedEnd } = problem;
 	const n = stops.length;
 	const { planned } = planLevels(problem);
@@ -95,9 +95,9 @@ export function planRouteDays(problem: RouteProblem, days: RouteDayRules, option
 		const members = [...start, ...stops.map((_, index) => index).filter(index => planned[index] === level && !start.includes(index))];
 		const spots = new Map(members.map((index, spot) => [index, spot]));
 		const part = { ...whole, fixedStart: fixedStart || at > 0, fixedEnd: fixedEnd && !at, stops: members.map(index => whole.stops[index]), rules: rules.filter(rule => rule.every(index => spots.has(index))).map(([first, second]): [number, number] => [spots.get(first)!, spots.get(second)!]) };
-		order = [...order, ...orderRoute(part, { budgetMs: budgetMs / 2 ** (at + 1), now, guard }).slice(start.length).map(spot => members[spot])];
+		order = [...order, ...orderRoute(part, { budgetMs: budgetMs / 2 ** (at + 1), now, guard, ranOut }).slice(start.length).map(spot => members[spot])];
 	});
-	else order = orderRoute(whole, { budgetMs, now, guard });
+	else order = orderRoute(whole, { budgetMs, now, guard, ranOut });
 	const first = stops.filter((_, index) => planned[index] === planned[order[0]]);
 	if (fixedStart || first.every(stop => stop.windowStart === undefined && stop.windowEnd === undefined && !isDated(stop))) return planFrom(problem, days, order, options);
 
@@ -114,9 +114,9 @@ export function planRouteDays(problem: RouteProblem, days: RouteDayRules, option
 	let best = order;
 	let bestScore: number[] | null = null;
 	for (const start of [...new Set([order[0], soonest, open ?? order[0], ...starts])].slice(0, tries)) {
-		if (bestScore && now() > deadline) break;
+		if (bestScore && now() > deadline) { ranOut?.(); break; }
 		const from = [start, ...order.filter(index => index !== start)];
-		const score = planFrom(problem, days, from, options, true);
+		const score = planFrom(problem, days, from, { ...options, ranOut: undefined }, true);
 		if (!bestScore || lower(score, bestScore)) { best = from; bestScore = score; }
 	}
 	return planFrom(problem, days, best, options);
@@ -125,7 +125,7 @@ export function planRouteDays(problem: RouteProblem, days: RouteDayRules, option
 /** Plans the days from `order`, whose first stop is the start point. `firstOnly` scores the first plan of the first level: unassigned stops by importance, days, cost. */
 function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], options: Options, firstOnly: true): number[];
 function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], options: Options): RouteDayPlan;
-function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], { budgetMs = ROUTE_ORDER_BUDGET_MS, now = Date.now, guard, inputOrder = problem.stops.map((_, index) => index) }: Options, firstOnly = false): RouteDayPlan | number[] {
+function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], { budgetMs = ROUTE_ORDER_BUDGET_MS, now = Date.now, guard, inputOrder = problem.stops.map((_, index) => index), ranOut }: Options, firstOnly = false): RouteDayPlan | number[] {
 	const { seconds, meters, stops, rules, fixedEnd, tolerance = { days: 0 } } = problem;
 	const n = stops.length;
 	const strict = problem.priorityMode === 'strict';
@@ -508,7 +508,12 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], {
 	let deadline = lastMoment;
 	let workLimit = allWork;
 	let roomLimit = allWork / 2;
-	const stopNow = () => exhausted ||= work > workLimit || now() > deadline;
+	const late = () => {
+		if (now() <= deadline) return false;
+		ranOut?.();
+		return true;
+	};
+	const stopNow = () => exhausted ||= work > workLimit || late();
 	/** Travel of day `a` with `size` stops at `spot` replaced by `count` stops of day `b` from `from`. */
 	const swapped = (a: number, spot: number, size: number, b: number, from: number, count: number) => {
 		const list = plan[a];
@@ -553,7 +558,10 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], {
 		}
 		return improved;
 	};
-	/** Reorders one day with the single-route solver. Returns whether the day changed. */
+	/**
+	 * Reorders one day with the single-route solver. Returns whether the day changed. Its share of the
+	 * budget is counted work: a share of the clock would be a few milliseconds, which any pause uses up.
+	 */
 	const reorder = (day: number, atMost: number, rank?: Int32Array) => {
 		const list = plan[day];
 		if (list.length < 2) return false;
@@ -563,7 +571,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, order: number[], {
 			...problem, departAt: (days.each?.[nth[day]] ?? days).start, roundtrip: days.returnToStart, fixedStart: true, fixedEnd: tier[list.at(-1)!] === Infinity,
 			stops: members.map((index, spot) => !spot && !withHome(day) ? { location: base } : givenDay[index] === nth[day] ? { ...stops[index], windowEnd: Math.min(closes[index], latest[index]) } : stops[index]),
 			rules: list.flatMap(index => after[index].filter(later => dayOf[later] === day).map((later): [number, number] => [spots.get(index)!, spots.get(later)!]))
-		}, { budgetMs: shareMs / REORDER_SHARE / plan.length, now, guard, worked: units => { work += units; }, ...(rank ? { inputOrder: [0, ...[...list].sort((a, b) => rank[a] - rank[b]).map(index => spots.get(index)!)] } : {}) }).slice(1).map(spot => members[spot]);
+		}, { budgetMs: late() ? 0 : shareMs / REORDER_SHARE / plan.length, now: () => late() ? Infinity : 0, guard, worked: units => { work += units; }, ...(rank ? { inputOrder: [0, ...[...list].sort((a, b) => rank[a] - rank[b]).map(index => spots.get(index)!)] } : {}) }).slice(1).map(spot => members[spot]);
 		if (found.every((index, spot) => index === list[spot]) || price(day, found) > cost[day] + atMost) return false;
 		store(day, found);
 		return true;

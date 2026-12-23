@@ -4,6 +4,7 @@ import test from 'node:test';
 import { mapRoute } from './route';
 import { mapboxBrowserConfig, mapboxOptimize, MapsError } from './mapbox';
 import { SERVER_HOLD_MS, createWorkGuard } from '../../../utils/workGuard';
+import { verifySchedulePlanIndependently, type ScheduleInput } from './routeSchedule.independent.verifier';
 import { mapOperation } from '../../../routes/api/v1/maps/_maps';
 import { sessionPurposeCanActAsAccount } from '../auth/credentialPurpose';
 
@@ -143,6 +144,32 @@ test('optimize accepts hundreds of stops in one private, uncached reply', async 
 	assert.equal(new Set(body.orderedStopIds).size, 1000);
 	assert.equal(body.schedule.length, 1000);
 	assert.equal(body.solver, 'thingtime-route-order');
+});
+
+test('a clock that runs out ends the search, never the plan', async t => {
+	const dates = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-01-11', '2027-01-12'];
+	const stops = Array.from({ length: 60 }, (_, index) => ({
+		id: `s${index}`, coordinates: [10 + (index * 37 % 60) / 300, (index * 23 % 60) / 300] as [number, number],
+		...(index ? { serviceMinutes: 20 } : {}), ...(index % 3 ? { priority: index % 3 } : {}), ...(index % 5 === 1 ? { dates: [dates[index % 6]] } : {})
+	}));
+	const rules = [{ before: 's7', after: 's8' }, { before: 's20', after: 's10' }];
+	const days = { dayStart: '08:00', dayEnd: '17:00', dates };
+	const requests: ScheduleInput[] = [
+		{ stops, rules, priorityMode: 'tiered', days }, { stops, rules, priorityMode: 'prefer', days }, { stops, priorityMode: 'strict', days },
+		{ stops, rules, priorityMode: 'prefer', fixedStart: false, days }, { stops: stops.map(({ dates: _, ...stop }) => stop), rules, priorityMode: 'prefer' }
+	];
+	for (const input of requests) {
+		assert.equal('budgetReached' in await mapboxOptimize('owner', { costSource: 'straight', ...input }), false);
+		let clock = 0;
+		// Every look at the clock takes a second: far too slow for the search, and longer in all than SERVER_HOLD_MS.
+		const slow = t.mock.method(Date, 'now', () => clock += 1_000);
+		const plan = await mapboxOptimize('owner', { costSource: 'straight', ...input });
+		slow.mock.restore();
+		assert.ok(clock > SERVER_HOLD_MS);
+		assert.equal(plan.budgetReached, true);
+		assert.deepEqual(verifySchedulePlanIndependently(input, plan), []);
+		assert.equal(plan.orderedStopIds.length + (plan.unassigned?.length ?? 0), stops.length);
+	}
 });
 
 test('optimize answers 503 when the work guard trips while pricing or first placing stops', async () => {

@@ -37,7 +37,7 @@ export type RouteVisit = { stop: number; arrive: number; start: number; depart: 
 export type RouteSchedule = { visits: RouteVisit[]; returnLeg: { travel: number; meters: number } | null; finish: number };
 export type RouteConflict = { kind: 'cycle' | 'fixed-start' | 'fixed-end' | 'priority' | 'date'; stops: number[] };
 
-/** Bounds improvement only; placing every stop first is covered by `guard`. Well inside SERVER_HOLD_MS. */
+/** Bounds improvement only: every stop is placed first, however long that takes. */
 export const ROUTE_ORDER_BUDGET_MS = 1_500;
 // Objective weights, all relative to one second of travel. Lateness dominates,
 // so windows are met whenever the search can find a way to meet them.
@@ -122,9 +122,10 @@ export function scheduleRoute(problem: RouteProblem, order: number[]): RouteSche
 /**
  * Assumes findRouteConflict() returned null. Returns stop indexes in visiting order.
  * `inputOrder` is the order the caller already has: it wins every tie. It defaults to 0..n-1.
- * `worked` receives the units of search work spent.
+ * `worked` receives the units of search work spent. `ranOut` is called when the clock ended the search
+ * before that work was done, so an unhurried machine may find a better answer.
  */
-export function orderRoute(problem: RouteProblem, { budgetMs = ROUTE_ORDER_BUDGET_MS, now = Date.now, guard, inputOrder = problem.stops.map((_, index) => index), worked }: { budgetMs?: number; now?: () => number; guard?: WorkGuard; inputOrder?: number[]; worked?: (units: number) => void } = {}): number[] {
+export function orderRoute(problem: RouteProblem, { budgetMs = ROUTE_ORDER_BUDGET_MS, now = Date.now, guard, inputOrder = problem.stops.map((_, index) => index), worked, ranOut }: { budgetMs?: number; now?: () => number; guard?: WorkGuard; inputOrder?: number[]; worked?: (units: number) => void; ranOut?: () => void } = {}): number[] {
 	const { seconds, stops, rules, fixedStart, fixedEnd, roundtrip, departAt } = problem;
 	const n = stops.length;
 	const strict = problem.priorityMode === 'strict';
@@ -359,6 +360,7 @@ export function orderRoute(problem: RouteProblem, { budgetMs = ROUTE_ORDER_BUDGE
 		if (keepBest()) stale = 0;
 	}
 	worked?.(work);
+	if (exhausted) ranOut?.();
 
 	const noWorse = (cost: number, than: number) => cost <= than + Math.max(EPSILON, than * 1e-9);
 	const rank = new Int32Array(n);

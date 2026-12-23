@@ -2,7 +2,7 @@ import { revealUserVaultValue } from '../lopu/userVault';
 import { freeHeapBytes } from '../serverWorkGuard';
 import { planRouteDays, type RouteDay, type RouteDayRules, type RouteHours } from './routeDays';
 import { findRouteConflict, orderRoute, scheduleRoute, type RouteConflict, type RouteProblem, type RouteStop } from './routeOrder';
-import { SERVER_HOLD_MS, WorkGuardError, createWorkGuard, type WorkGuard } from '~/utils/workGuard';
+import { HOST_RUN_MS, WorkGuardError, createWorkGuard, type WorkGuard } from '~/utils/workGuard';
 import { MAPBOX_PROFILES, type MapCoordinate, type MapStop, type MapboxProfile } from '~/schemas/maps';
 
 const ORIGIN = 'https://api.mapbox.com';
@@ -167,7 +167,7 @@ async function providerJobs<T>(jobs: ((signal: AbortSignal) => Promise<T>)[], si
 }
 
 type Costs = { seconds: number[][]; meters: number[][] };
-// Not a stop limit: refuses only work this server has no memory or time for.
+// Not a stop limit: refuses only work this server has no memory for, or that the host would cut off.
 const refuseHeldServer = (error: unknown): never => {
 	if (!(error instanceof WorkGuardError)) throw error;
 	return fail(503, error.reason === 'memory' ? 'The map service does not have enough free memory for this many different locations right now.' : 'The map service could not finish ordering this many stops in time right now.');
@@ -460,11 +460,13 @@ async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[]
 	const searched = { ...problem, stops: listed.map(index => routeStops[index]), rules: options.rules.map(([before, after]): [number, number] => [inputOrder[before], inputOrder[after]]) };
 	// Tiered without days fills one day that never ends.
 	const oneDay: RouteDayRules = { start: options.departAt, end: Infinity, breakSeconds: 0, returnToStart: roundtrip, maxDays: 1, lateAllowed: true };
-	const planned = days || options.priorityMode === 'tiered' ? planRouteDays(searched, days ?? oneDay, { guard, inputOrder }) : null;
+	let budgetReached = false;
+	const search = { guard, inputOrder, ranOut: () => { budgetReached = true; } };
+	const planned = days || options.priorityMode === 'tiered' ? planRouteDays(searched, days ?? oneDay, search) : null;
 	const original = (at: number) => listed[at];
 	const runs: (Omit<RouteDay, 'day'> & { day?: number })[] = planned && days
 		? planned.days.map(day => ({ ...day, ...(day.from === undefined ? {} : { from: original(day.from) }), visits: day.visits.map(visit => ({ ...visit, stop: original(visit.stop) })) }))
-		: [scheduleRoute(problem, (planned ? planned.days[0].visits.map(visit => visit.stop) : orderRoute(searched, { guard, inputOrder })).map(original))];
+		: [scheduleRoute(problem, (planned ? planned.days[0].visits.map(visit => visit.stop) : orderRoute(searched, search)).map(original))];
 	const delays = new Map(planned?.delays.map(({ stop, days: later, seconds }) => [original(stop), { days: later, minutes: inMinutes(seconds) }]));
 	const dateOf = ({ day }: { day?: number }) => days?.calendar && day !== undefined ? { date: days.calendar.dateOf(day) } : {};
 	const delayOf = (stop: number) => { const priorityDelay = delays.get(stop); return priorityDelay && (priorityDelay.days || priorityDelay.minutes) ? { priorityDelay } : {}; };
@@ -520,12 +522,13 @@ async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[]
 			waitMinutes: inMinutes(sum(visits.map(visit => visit.wait))), lateMinutes: inMinutes(sum(visits.map(visit => visit.late))), finish: clockText(runs.at(-1)?.finish ?? days!.start), distanceMeters
 		},
 		violations: schedule.filter(visit => visit.lateMinutes > 0).map(visit => ({ type: 'window' as const, stopId: visit.id, lateMinutes: visit.lateMinutes })),
-		...dayPlan, costSource, solver: 'thingtime-route-order' as const, cachePolicy: 'transient' as const,
+		...dayPlan, ...(budgetReached ? { budgetReached } : {}), costSource, solver: 'thingtime-route-order' as const, cachePolicy: 'transient' as const,
 		notice: road ? NAVIGATION_NOTICE : 'Times and distances are straight-line estimates, not road directions.'
 	};
 }
 
-export async function mapboxOptimize(ownerId: string, input: any, transport: typeof fetch = fetch, reveal = revealUserVaultValue, signal?: AbortSignal, guard = createWorkGuard({ holdMs: SERVER_HOLD_MS, freeBytes: freeHeapBytes })) {
+// shortcut: a calculation holds the process until it ends, seconds for thousands of stops; move it to a worker when such routes are common.
+export async function mapboxOptimize(ownerId: string, input: any, transport: typeof fetch = fetch, reveal = revealUserVaultValue, signal?: AbortSignal, guard = createWorkGuard({ holdMs: HOST_RUN_MS, freeBytes: freeHeapBytes })) {
 	const stops: unknown = input?.stops;
 	if (!Array.isArray(stops) || stops.length < 2) return fail(400, 'Choose at least 2 stops.');
 	if (!stops.every((stop: any) => stop && typeof stop.id === 'string' && stop.id && coordinate(stop.coordinates))) return fail(400, 'Every stop needs an ID and valid coordinates.');
