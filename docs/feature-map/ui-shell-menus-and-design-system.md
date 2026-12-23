@@ -142,7 +142,10 @@ fork walkers in `api/utils/actions/compositionMediaCore.ts` and
 `Actions/localUiEffects.ts`. `Builder/pageUi.ts` is the one `$ui` page
 dispatcher for `LiveTemplate` and `PageActionSurface`. Remembered page state is
 `Builder/persistedPageState.ts`, applied in `webpageRuntime.tsx` and cleared
-on sign-out by `useApi`. `tt-style` conditions and keyframes are
+on sign-out by `useApi`. Remembered state of one list item (`item` with
+`persist`) is in the same file, applied by `Builder/usePersistedItemStates.ts`
+in `LiveTemplate` and `PageActionSurface`; its browser check is
+`test:builder-item-state:browser`. `tt-style` conditions and keyframes are
 `Builder/componentStyleRules.ts`. Clients negotiate
 `BUILDER_PARITY_REQUIREMENTS` (`schemas/authoredControls.ts`). Tests:
 `childTemplates.test.ts`, `templateExpressions.test.ts`,

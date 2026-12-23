@@ -5,8 +5,9 @@ import { useLocation, useNavigate } from 'react-router';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { useFeatureLimits } from './featureLimitsContext';
 import { CarouselPositions, ComponentCarousels } from './ComponentCarousel';
-import { LOCAL_UI_ACTION, localFieldInput, reduceLocalUi } from '../Actions/localUiAction';
+import { ITEM_STATES, LOCAL_UI_ACTION, localFieldInput, reduceLocalUi } from '../Actions/localUiAction';
 import { runPageUi } from './pageUi';
+import { useKeepItemStates, usePersistedItemStates } from './usePersistedItemStates';
 import { useShellCommand, useShellScope } from '../Shell/shellContext';
 import { ownsAuthoredControl } from './authoredControlOwnership';
 import { ComponentDataScope, PAGE_QUERY, PageQueryScope } from './ComponentSelect';
@@ -32,8 +33,6 @@ export const expandedActionGroup = (control: HTMLElement, boundary: HTMLElement)
 	const group = control.closest<HTMLElement>('[data-tt-action-group]');
 	return group && ownsAuthoredControl(boundary, group) ? group : control;
 };
-
-const NO_VALUES: Record<string, unknown> = {};
 
 export const PageActionSurface = ({
 	actionEnabled,
@@ -61,16 +60,22 @@ export const PageActionSurface = ({
 	const command = useShellCommand();
 	// eslint-disable-next-line react-hooks/exhaustive-deps -- opaque local state generation
 	const identity = React.useMemo(() => ({}), [runtime.identity, location.key]);
-	const [local, setLocal] = React.useState<{ identity: object; values: Record<string, unknown> }>({ identity, values: {} });
-	const values = local.identity === identity ? local.values : NO_VALUES;
+	const itemStates = usePersistedItemStates(identity, 'page', 'page');
+	const { values: initialValues, note: noteItemState } = itemStates;
+	const [local, setLocal] = React.useState<{ identity: object; values: Record<string, unknown> }>({ identity, values: initialValues });
+	const values = local.identity === identity ? local.values : initialValues;
+	// Lists from several sources can meet here, so no single load proves that
+	// an item is gone: entries stay until they are cleared or the viewer signs out.
+	useKeepItemStates(itemStates, values[ITEM_STATES]);
 	const heldRef = React.useRef(held);
 	heldRef.current = held;
 	const onLocal = React.useCallback(function run(input: Record<string, unknown>, origin?: Element | null) {
 		// Native adapters may retain a callback across an async event.
 		if (heldRef.current) return;
 		if (runPageUi(input, origin, { runtime: visitRuntime, carousels, navigate, location, lopu, limits, command }, run)) return;
-		setLocal((previous) => ({ identity, values: reduceLocalUi(previous.identity === identity ? previous.values : {}, parentScope, input, limits) }));
-	}, [visitRuntime, carousels, navigate, location, lopu, limits, command, identity, parentScope]);
+		noteItemState(input);
+		setLocal((previous) => ({ identity, values: reduceLocalUi(previous.identity === identity ? previous.values : initialValues, parentScope, input, limits) }));
+	}, [visitRuntime, carousels, navigate, location, lopu, limits, command, identity, initialValues, noteItemState, parentScope]);
 	const onAction = useTtActionClicks({ onUnowned, confirm, onLocal, fallbackGroup: expandedActionGroup });
 	const onPageAction = actionEnabled ? (event: React.MouseEvent<HTMLDivElement>) => {
 		if (isExpandedPageAction(event.target as Element)) onAction(event);

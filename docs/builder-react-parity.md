@@ -31,11 +31,11 @@ Legend: ✅ available · 🟡 partial · ❌ missing · 🆕 shipped with PR #16
 | Component inside a component template | ⚠️ Deprecated 18 December 2026: do not author new templates; pass values through Component arguments instead. The inspector's **Make its own Component** turns a template part into a private saved Component with arguments and inlines each use in the parent as ordinary elements. ✨ `ttTemplates` + `ttUse`: named child templates inside one Component, with `props`, recursion to 32 levels and context isolation (a template sees only props and page context). A saved Component from *another* Thing still nests through the page block tree | ✨ (same Component) · ❌ cross-Thing → P1 |
 | `children` / slots / render props | ✨ `children` and named `slots` placed with `ttSlot` (caller scope); ✨ render slots with `ttSlot.bind` (`{slot.*}`) | ✨ |
 | `useState` per instance | `$ui` local values per component instance (`set`, `toggle`, `increment`, `cycle`, `patch`, `reset`) | ✅ |
-| `useState` per list item | 🆕 `item: "{itemKey}"` on any `$ui` state op, read as `{itemState.<key>}`; only that row redraws | 🆕 |
+| `useState` per list item | 🆕 `item: "{itemKey}"` on any `$ui` state op, read as `{itemState.<key>}`; only that row redraws; add `persist` to remember it | 🆕 |
 | `useReducer` | `$ui` ops are a fixed reducer; 🆕 `batch` applies several steps from one event | 🟡 |
 | `createContext` / `useContext` (page) | `scope: "page"` page state read by every component as `{query.<key>}`; page selection | ✅ |
 | App-level context across pages | ✨ `persistScope: "suite"` shares remembered page-state keys across every page of an app suite | ✨ |
-| Persisted state (localStorage/sessionStorage) | ✨ `persist: "local" \| "session"` on page-state `$ui` steps; per-viewer keys (`anon` signed out), URL wins, sign-out clears signed-in copies | ✨ |
+| Persisted state (localStorage/sessionStorage) | ✨ `persist: "local" \| "session"` on page-state `$ui` steps, and on steps with `item` for one card's state; per-viewer keys (`anon` signed out), URL wins, sign-out clears signed-in copies | ✨ |
 
 ## B. Derived values, effects, async UI
 

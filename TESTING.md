@@ -431,6 +431,13 @@ Browser tests find Playwright in `MCP/node_modules` or at
       scroll may jump past `threshold`; `target: "self"` hears a scrolling
       child. Only an effect whose own step scrolls stops itself, after 50 runs.
       Covered by `npm --prefix remix run test:builder-parity:browser`.
+- [ ] A card folded with `item` and `persist: "local"` is folded in the first
+      draw after a reload, for the same viewer, page and list only. It stays
+      folded after paging, filtering, a failed or partial load and a change in
+      another tab. After an answer with `listComplete: true` that no longer has
+      the item, its entry is gone. Restoring draws no row twice. Covered by
+      `npm --prefix remix run test:builder-item-state:browser` and
+      `persistedPageState.test.ts`.
 - [ ] `$ui dialog` opens and closes a `tt-dialog` with an `id` and
       `trigger: false`; a dialog with `closeDisabled` stays open on close
       while saving. `$ui media` toggles a video; `$ui download` saves CSV text

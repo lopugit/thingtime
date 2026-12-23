@@ -13,6 +13,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **Cards can remember that you folded them.** `persist` and
+  `persistScope` now also work on a `$ui` step with `item`, so one card's state
+  survives a reload for the same viewer, page and list. A card that is filtered
+  out, on another page or missing from a failed or partial load keeps it; a
+  source Action that returns `listComplete: true` lets deleted items go. Lists
+  inside lists also keep their unchanged rows: changing one inner row redraws
+  only that row, and its new state always shows. Template schema 1.17.0,
+  `api.webpages-resolve` 1.36.0. **Claude (AI)**
 - 2026-12-24: **A Component can scroll inside a fixed-height column again.** The
   hidden wrapper around every Component and page no longer draws a box, so an
   author's flex or grid container reaches the Component and a long list in it
