@@ -5661,18 +5661,20 @@ const sanitizeComponentArgScalar = (value: unknown): string | number | boolean |
 // renderer reads it as data, never as template code. No fixed list of types.
 const ARG_VALUE_RESERVED_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 export const sanitizeComponentArgValue = (value: unknown): { ok: true; value: unknown; error?: undefined } | { ok: false; value?: undefined; error: string } => {
-	const visit = (current: unknown): unknown => {
+	const visit = (current: unknown, depth = 0): unknown => {
 		if (current === null || typeof current === 'string' || typeof current === 'boolean') return current;
 		if (typeof current === 'number') {
 			if (!Number.isFinite(current)) throw new Error('numbers must be finite');
 			return current;
 		}
-		if (Array.isArray(current)) return current.map(visit);
+		if (typeof current === 'object' && depth >= MAX_STORABLE_NESTING) throw new Error(`can hold at most ${MAX_STORABLE_NESTING} nested levels, the most MongoDB stores`);
+		if (Array.isArray(current)) return current.map((entry) => visit(entry, depth + 1));
 		if (typeof current === 'object' && Object.getPrototypeOf(current) === Object.prototype) {
 			const out: Record<string, unknown> = {};
 			for (const [key, entry] of Object.entries(current as Record<string, unknown>)) {
 				if (ARG_VALUE_RESERVED_KEYS.has(key)) throw new Error(`"${key}" is not a property name`);
-				if (entry !== undefined) out[key] = visit(entry);
+				if (key.includes('\u0000')) throw new Error('property names can’t contain null bytes');
+				if (entry !== undefined) out[key] = visit(entry, depth + 1);
 			}
 			return out;
 		}

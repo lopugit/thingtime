@@ -746,7 +746,7 @@ test('empty post and message files require the compatible original-byte contract
 
 
 test('long Data text requires compatible write import and schema contracts', () => {
- for (const [feature, minimum, previous] of [['api.things', '1.81.0', '1.49.2'], ['api.things-update', '1.40.0', '1.18.1'], ['api.things-import', '1.15.1', '1.12.0'], ['api.schemas', '1.3.0', '1.1.1'], ['api.things-bulk', '1.12.0', '1.6.0'], ['api.actions-run', '1.49.0', '1.40.1'], ['api.chatgpt-mcp', '2.2.2', '2.1.0'], ['api.builder-workspaces', '1.1.0', '1.0.1']]) {
+ for (const [feature, minimum, previous] of [['api.things', '1.81.0', '1.49.2'], ['api.things-update', '1.41.0', '1.18.1'], ['api.things-import', '1.15.1', '1.12.0'], ['api.schemas', '1.3.0', '1.1.1'], ['api.things-bulk', '1.12.0', '1.6.0'], ['api.actions-run', '1.49.0', '1.40.1'], ['api.chatgpt-mcp', '2.2.2', '2.1.0'], ['api.builder-workspaces', '1.1.0', '1.0.1']]) {
   assert.equal(capabilitySatisfies(createApiCapabilitiesManifest().features[feature], minimum), true);
 
 

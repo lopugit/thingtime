@@ -19,6 +19,10 @@
       draws the same output, Save stores it without `ttTemplates`.
 - [ ] Someone else's Component: argument values can be set per block, but
       Add argument / Remove argument are not offered.
+- [x] 2026-12-23 (automated: `argumentAuthority.test.ts`): an argument value
+      shaped like a button, collection, map or dialog trigger never draws a
+      live Action, and discovery visits every item a sorted, filtered or keyed
+      list can show. Run it after changing `componentTemplate.ts`.
 - [x] 2026-12-18: At 360 px the Arguments section and the Thing / List editors fit with
       no horizontal scroll.
 

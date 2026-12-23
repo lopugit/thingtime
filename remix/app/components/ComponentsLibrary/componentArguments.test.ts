@@ -14,6 +14,10 @@ import {
 	withoutArgSpec
 } from './componentArguments';
 import { coerceArgValue, defaultsFromArgs, resolveTemplate, sanitizeArgSpecs } from './componentTemplate';
+import { apiEndpointDocs } from '../../docs/apiDocs';
+import { builderGuideSections } from '../../docs/builderGuide';
+import { THING_ARGUMENT_REQUIREMENTS } from '../../schemas/authoredControls';
+import { MAX_STORABLE_NESTING } from '../../schemas/storableLimits';
 import { sanitizeComponentArgValue, sanitizeWebpageBlocks, validateThingtimeCrystal } from '../../schemas/registry';
 
 test('an argument value is any Thing value, and switching kind keeps what carries over', () => {
@@ -144,6 +148,12 @@ test('the server stores any Thing value as an argument and refuses what is not a
 	assert.equal(sanitizeComponentArgValue(Infinity).ok, false);
 	assert.equal(sanitizeComponentArgValue(JSON.parse('{"__proto__": 1}')).ok, false);
 	assert.equal(sanitizeComponentArgValue(new Date()).ok, false);
+	// The same storage rules as a render tree: no null byte in a name, and no
+	// deeper than MongoDB stores.
+	assert.match(sanitizeComponentArgValue({ person: { 'na\u0000me': 'Ada' } }).error!, /null bytes/);
+	const nested = (levels: number): unknown => (levels ? { a: nested(levels - 1) } : 1);
+	assert.equal(sanitizeComponentArgValue(nested(MAX_STORABLE_NESTING)).ok, true);
+	assert.match(sanitizeComponentArgValue(nested(MAX_STORABLE_NESTING + 1)).error!, /nested levels/);
 
 	const blocks = sanitizeWebpageBlocks([
 		{ id: 'c', type: 'component', component: 'card', args: { title: 'Hi', person: { name: 'Ada', langs: ['x'] } }, argBindings: { id: '{item.id}' } },
@@ -166,4 +176,11 @@ test('the server stores any Thing value as an argument and refuses what is not a
 	assert.deepEqual(component.crystal.savedArgs, { person: { name: 'Grace' } });
 	const badType = validateThingtimeCrystal(['component'], { name: 'Card', args: [{ name: 'x', type: 'not a word' }], render: { tag: 'p' } }) as any;
 	assert.equal(badType.ok, false);
+});
+
+test('the docs name the API versions the Builder requires for arguments', () => {
+	const { 'api.things': create, 'api.things-update': update } = THING_ARGUMENT_REQUIREMENTS;
+	const notes = JSON.stringify(apiEndpointDocs).match(/Clients that save such values should require [^)]*\)/g);
+	assert.deepEqual(notes, [`Clients that save such values should require ${create} (api.things-update ${update})`]);
+	assert.ok(JSON.stringify(builderGuideSections).includes(`needs api.things ${create} and api.things-update ${update}`));
 });

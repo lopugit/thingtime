@@ -162,10 +162,10 @@ test('a Component-only save still writes a renamed page, a new audience and a re
 });
 
 test('a refused or failed Component write comes back as a result, never a rejection', async () => {
-	const bodies: Record<string, unknown>[] = [];
+	const bodies: unknown[] = [];
 	const saved = await saveComponentEdit(async (body) => { bodies.push(body); return { ok: true, thing: { updatedAt: 'b' } }; }, 'c1', { render: { tag: 'p' } }, 'a');
 	assert.deepEqual(saved, { ok: true, thing: { updatedAt: 'b' } });
-	assert.deepEqual(bodies, [{ id: 'c1', crystal: { render: { tag: 'p' } }, expectedUpdatedAt: 'a' }]);
+	assert.deepEqual(bodies[0], { id: 'c1', crystal: { render: { tag: 'p' } }, expectedUpdatedAt: 'a' });
 	// an arguments edit writes only the arguments
 	await saveComponentEdit(async (body) => { bodies.push(body); return { ok: true }; }, 'c1', { args: [{ name: 'person' }] });
 	assert.deepEqual(bodies[1], { id: 'c1', crystal: { args: [{ name: 'person' }] } });

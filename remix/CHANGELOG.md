@@ -400,7 +400,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   arguments there (saved with Save). **Make its own Component** on an
   element inside a deprecated `ttTemplates` part turns that part into a
   private Component with arguments and replaces each use in the parent with
-  ordinary elements that draw the same output. `api.things` 1.81.0 and
+  ordinary elements that draw the same output. A value never carries an
+  Action: one shaped like an element is drawn without its Action, reorder or
+  source, so sharing and a collaborator's save always see every Action a
+  Component can run. Discovery now also visits every item a sorted, filtered
+  or keyed list can show. `api.things` 1.81.0 and
   `api.things-update` 1.41.0; template schema 1.13.0. (Claude (AI))
 
 - 2026-12-22: **A stuck iOS shell is no longer a blank white screen.** The
