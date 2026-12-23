@@ -320,9 +320,9 @@ on top, and always finish.
 The search is counted as work rather than measured by the clock, so the same
 request gives the same plan. On a server that is too slow for that, the clock
 stops the search and the reply says `budgetReached: true`. That plan is complete
-and keeps every rule, but asking again later can give a better one, and what is
-promised about best places then only holds for the plans the solver got to
-compare.
+and keeps every hard rule, but asking again later can give a better one. What is
+promised about priority, and about which of two dated stops stays, then only
+holds for the plans the solver got to compare.
 
 This budget never refuses a request, whatever its size. 503 is left for two
 cases: too little free memory for the travel table, from roughly 8,000
