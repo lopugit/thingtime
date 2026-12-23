@@ -288,6 +288,11 @@ page frame and footer at 1280px and 360px with a synthetic page and map SDK.
       frame, so a blank page is the failure) and a page made of one full-height
       Component. A block that a saved app layout puts beside the page frame can
       still be scrolled to.
+- [x] 2026-12-24: The execution wrapper (`ContentExecutionBoundary`) draws no
+      box. A Component block with `flex: 1; min-height: 0; display: flex` in a
+      400px column scrolls its own list to the last row, on an ordinary page and
+      an app page, at 1280px and 360px. `test:content-execution:browser` checks
+      that a hold still disables and fences its controls and keeps their DOM.
 - [ ] Moving from an app page to any other page restores scrolling and the footer.
 - [ ] A page without `viewport` looks and scrolls as before.
 - [ ] Builder, Page, **Fill the screen (app page)** is off by default. Ticking it

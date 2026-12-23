@@ -32,7 +32,7 @@ import { useShellDocument } from './useShellDocument';
 //     editor section and the account picture.
 
 // Every wrapper between this host and the authored root (block frames, the
-// execution fieldset, the Component's data-live box, the tt-style container
+// Component's data-live box, the tt-style container
 // and any container blocks of a saved page) fills it as a column, so the
 // authored scroll area scrolls in the panel and shrinks in the popup.
 const AUTHORED = '[class*="ttd-"]';
@@ -41,12 +41,7 @@ const HOST_SX = {
 	// Any element that holds the authored root, at any depth.
 	[`& *:has(${AUTHORED}):not(${AUTHORED}):not(${AUTHORED} *)`]: FILL,
 	// The known wrappers, kept separate so a browser without :has() still applies it.
-	[`& .ttShellDrawerSurface, & .ttShellDrawerSurface > *:not(${AUTHORED}), & fieldset[data-tt-execution-held]:not(${AUTHORED} *), & [data-live]:not(${AUTHORED} *), & [data-tt-style]:not(${AUTHORED} *)`]: FILL,
-	// A fieldset lays its children out in an inner box that never shrinks below
-	// their height, so in the hover popup (a max-height, no fixed height) the
-	// footer was pushed out of view. Without a box of its own its child takes
-	// its place in the column; it still holds its controls while an Action runs.
-	[`& fieldset[data-tt-execution-held]:not(${AUTHORED}):not(${AUTHORED} *)`]: { display: 'contents' },
+	[`& .ttShellDrawerSurface, & .ttShellDrawerSurface > *:not(${AUTHORED}), & [data-live]:not(${AUTHORED} *), & [data-tt-style]:not(${AUTHORED} *)`]: FILL,
 	// The floating drawer button is hidden while the navbar draws its own drawer
 	// control (Shell/ShellNavHost.tsx), so nothing covers the header then.
 	'html.tt-shell-drawer-control &': { '--tt-drawer-head-inset': '0px' }

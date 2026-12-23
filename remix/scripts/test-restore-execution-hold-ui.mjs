@@ -50,12 +50,24 @@ try {
    assert.equal(await projection.getByRole('status').count(),1,'independent held component displays its notice');
    await page.getByRole('button',{name:'Projected action',exact:true}).dispatchEvent('click');
    assert.equal((await state()).calls.includes('projected-source'),false);assert.equal((await state()).calls.includes('projected-action'),false);
+   // The boundary draws no box, yet still disables and fences what it holds.
+   const boundary=page.getByTestId('inherited-boundary');
+   assert.deepEqual(await page.evaluate(()=>[...new Set([...document.querySelectorAll('fieldset[data-tt-execution-held]')].map(node=>getComputedStyle(node).display))]),['contents']);
+   for(const control of [boundary.getByRole('button',{name:'Template action',exact:true}),boundary.getByRole('textbox',{name:'Rendered draft',exact:true})]) {
+    assert.equal(await control.isDisabled(),true,'a held boundary disables nested controls');
+    assert.deepEqual(await control.evaluate(node=>[getComputedStyle(node).cursor,getComputedStyle(node).opacity]),['not-allowed','0.55']);
+   }
+   await page.evaluate(()=>{const root=document.querySelector('[data-testid="inherited-boundary"]');window.restoreFixture.nativeClicks=0;for(const node of root.querySelectorAll('button'))node.addEventListener('click',()=>{window.restoreFixture.nativeClicks++;});window.restoreFixture.heldNodes=[...root.querySelectorAll('fieldset, input, button')];});
+   await boundary.getByRole('button',{name:'Template action',exact:true}).click({force:true});
+   assert.equal(await page.evaluate(()=>window.restoreFixture.nativeClicks),0,'a real click on a held control never reaches it');
    await page.screenshot({path:join(evidence,`${label}-held-top.png`),fullPage:true});
    await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'no horizontal overflow');
    await page.screenshot({path:join(evidence,`${label}-held-bottom.png`),fullPage:true});
    await setHeld(false);await page.waitForFunction(()=>window.restoreFixture.calls.includes('source-autorun'));
    assert.equal(await page.getByRole('textbox',{name:'Ordinary draft',exact:true}).inputValue(),'Before restore');
+   assert.equal(await page.evaluate(()=>window.restoreFixture.heldNodes.every(node=>node.isConnected)),true,'releasing a hold keeps the same DOM nodes');
+   assert.equal(await boundary.getByRole('button',{name:'Template action',exact:true}).isEnabled(),true);
    assert.equal(await library.getByRole('status').count(),0,'library preview releases only after server projection releases');
    assert.equal(await embedded.getByRole('status').count(),0,'embedded renderer follows displayed data hold');
    assert.equal(await referenced.getByRole('status').count(),1,'unheld data cannot release independently held referenced Component');

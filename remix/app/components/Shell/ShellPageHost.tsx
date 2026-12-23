@@ -99,10 +99,8 @@ export type ShellPageHostProps = {
 	own?: ShellNavDocument;
 };
 
-// The execution fieldset sizes to its content by default; let long content wrap.
 // A long-press on a block with a menu opens the menu, not the phone's callout.
 const HOST_SX = {
-	'& fieldset[data-tt-execution-held]': { minWidth: 0, margin: 0, padding: 0, border: 0 },
 	'& [data-user-shell-menu]': { WebkitTouchCallout: 'none' }
 };
 

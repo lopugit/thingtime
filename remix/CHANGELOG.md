@@ -13,6 +13,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **A Component can scroll inside a fixed-height column again.** The
+  hidden wrapper around every Component and page no longer draws a box, so an
+  author's flex or grid container reaches the Component and a long list in it
+  scrolls. Held content is still disabled and keeps its drafts. **Claude (AI)**
 - 2026-12-23: **An app can save in each person's own private folder.** A server
   Action with `appData: true` works only in one private folder of the person
   who runs it. The first press asks once per app, storage is theirs, and the
