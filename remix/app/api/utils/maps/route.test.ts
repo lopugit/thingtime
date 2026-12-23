@@ -103,7 +103,28 @@ test('optimize refuses invalid constraints with a readable 400 before any provid
 		[{ stops, days: { maxMinutesPerDay: 60, maxDays: 0 } }, /most days/],
 		[{ stops, days: { maxMinutesPerDay: 60, startDate: '2027-02-30' } }, /start date/],
 		[{ stops, days: { maxMinutesPerDay: 60, skipWeekdays: [7] } }, /Skipped weekdays/],
-		[{ stops, days: { maxMinutesPerDay: 60, skipWeekdays: [0, 1, 2, 3, 4, 5, 6] } }, /At least one weekday/]
+		[{ stops, days: { maxMinutesPerDay: 60, skipWeekdays: [0, 1, 2, 3, 4, 5, 6] } }, /At least one weekday/],
+		[{ stops, days: { maxMinutesPerDay: 60, dates: '2027-01-04' } }, /days\.dates must be a list/],
+		[{ stops, days: { maxMinutesPerDay: 60, dates: ['2027-01-04', '2027-02-30'] } }, /Every date in days\.dates/],
+		[{ stops, days: { maxMinutesPerDay: 60, dates: [{ dayEnd: '12:00' }] } }, /Every date in days\.dates/],
+		[{ stops, days: { maxMinutesPerDay: 60, dates: ['2027-01-05', '2027-01-04', { date: '2027-01-05' }] } }, /2027-01-05 more than once/],
+		[{ stops, days: { maxMinutesPerDay: 60, dates: ['2027-01-04'], startDate: '2027-01-04' } }, /days\.startDate cannot be used together with days\.dates/],
+		[{ stops, days: { maxMinutesPerDay: 60, dates: ['2027-01-04'], skipWeekdays: [0] } }, /days\.skipWeekdays cannot be used together with days\.dates/],
+		[{ stops, days: { dates: [{ date: '2027-01-04', dayEnd: '12:00' }, '2027-01-05'] } }, /dayEnd time or maxMinutesPerDay on 2027-01-05/],
+		[{ stops, days: { dayStart: '07:00', dayEnd: '15:00', dates: [{ date: '2027-01-04', dayEnd: '06:00' }] } }, /day end on 2027-01-04 must be after the day start/],
+		[{ stops: change({ dates: ['2027-01-04'] }) }, /dates for stop b needs dated days/],
+		[{ stops: change({ earliestDate: '2027-01-04' }), days: { maxMinutesPerDay: 60 } }, /earliestDate for stop b needs dated days/],
+		[{ stops: change({ latestDate: '2027-01-04' }), days: { maxMinutesPerDay: 60 } }, /latestDate for stop b needs dated days/],
+		[{ stops: change({ dates: '2027-01-04' }), days: { maxMinutesPerDay: 60, startDate: '2027-01-04' } }, /dates for stop b must be a list/],
+		[{ stops: change({ dates: ['4 Jan'] }), days: { maxMinutesPerDay: 60, startDate: '2027-01-04' } }, /dates for stop b must be a date/],
+		[{ stops: change({ latestDate: '2027-13-01' }), days: { maxMinutesPerDay: 60, startDate: '2027-01-04' } }, /latestDate for stop b must be a date/],
+		[{ stops: stops.map(stop => stop.id === 'a' ? { ...stop, dates: ['2027-01-04'] } : stop), days: { maxMinutesPerDay: 60, startDate: '2027-01-04' } }, /Stop a is the fixed start, so it cannot have dates/],
+		[{ stops: stops.map(stop => stop.id === 'd' ? { ...stop, latestDate: '2027-01-04' } : stop), fixedEnd: true, days: { maxMinutesPerDay: 60, startDate: '2027-01-04' } }, /Stop d is the fixed end, so it cannot have latestDate/],
+		[{ stops: stops.map(stop => ({ ...stop, ...(stop.id === 'b' ? { earliestDate: '2027-01-06' } : stop.id === 'd' ? { dates: ['2027-01-04', '2027-01-05'] } : {}) })), rules: [{ before: 'b', after: 'c' }, { before: 'c', after: 'd' }], days: { maxMinutesPerDay: 60, dates: ['2027-01-04', '2027-01-05', '2027-01-06'] } }, /b before d, but every date of b is after the last date of d/],
+		[{ stops, priorityTolerance: { days: 1 } }, /only works with priorityMode tiered/],
+		[{ stops, priorityMode: 'tiered', priorityTolerance: 1 }, /priorityTolerance must be an object/],
+		[{ stops, priorityMode: 'tiered', priorityTolerance: { days: 0.5 } }, /priorityTolerance\.days/],
+		[{ stops, priorityMode: 'tiered', priorityTolerance: { minutes: -1 } }, /priorityTolerance\.minutes/]
 	];
 	for (const [input, message] of cases) {
 		const response = await mapRoute(request({ operation: 'optimize', ...input }), mapOperation, dependencies);
@@ -218,5 +239,56 @@ test('prefer and strict requests without the 1.6.0 fields answer byte for byte a
 		const { status, text } = await optimize({ stops, ...input });
 		assert.equal(status, 200);
 		assert.equal(createHash('sha256').update(text).digest('hex').slice(0, 16), expected, `${JSON.stringify(input)} now answers ${text}`);
+	}
+});
+
+test('optimize plans listed free days with must-do dates and priority levels', async () => {
+	const optimize = async (input: object) => {
+		const response = await mapRoute(request({ operation: 'optimize', costSource: 'straight', ...input }), mapOperation, dependencies);
+		const body = await response.json();
+		assert.equal(response.status, 200, body.error);
+		return body;
+	};
+	const stop = (id: string, more: object = {}) => ({ id, coordinates: [144, -37], ...more });
+	const listed = await optimize({
+		stops: [stop('depot'), stop('a', { serviceMinutes: 150, dates: ['2027-01-07'] }), stop('b', { serviceMinutes: 150 }), stop('c', { serviceMinutes: 150, latestDate: '2026-12-31' }), stop('d', { serviceMinutes: 150, dates: [] })],
+		days: { dayStart: '07:00', dayEnd: '15:00', breakMinutes: 30, dates: ['2027-01-08', '2027-01-07', { date: '2027-01-01', dayEnd: '10:00' }, { date: '2027-01-02', dayEnd: '08:00', breakMinutes: 0 }] }
+	});
+	assert.deepEqual(listed.days.map(({ index, date, stopIds, start, end, freeMinutes }: any) => [index, date, stopIds, start, end, freeMinutes]), [
+		[0, '2027-01-01', ['depot', 'b'], '07:00', '10:00', 0], [1, '2027-01-02', [], '07:00', '07:00', 60], [2, '2027-01-07', ['a', 'd'], '07:00', '12:30', 150]
+	]);
+	assert.deepEqual(listed.schedule.map(({ id, day, date }: any) => [id, day, date]), [['depot', 0, '2027-01-01'], ['b', 0, '2027-01-01'], ['a', 2, '2027-01-07'], ['d', 2, '2027-01-07']]);
+	assert.deepEqual(listed.unassigned, [{ stopId: 'c', reason: 'date' }]);
+	assert.ok(listed.schedule.every((visit: object) => !('priorityDelay' in visit)));
+
+	// The same words with a start date: skipped weekdays are no working days, and unused days are not listed.
+	const from = await optimize({
+		stops: [stop('depot'), stop('sat', { dates: ['2027-01-09'] }), stop('mon', { dates: ['2027-01-09', '2027-01-11'] }), stop('later', { earliestDate: '2030-01-05' }), stop('any')],
+		days: { maxMinutesPerDay: 480, startDate: '2027-01-08', skipWeekdays: [0, 6] }
+	});
+	assert.deepEqual(from.days.map(({ date, stopIds }: any) => [date, stopIds]), [['2027-01-08', ['depot', 'any']], ['2027-01-11', ['mon']], ['2030-01-07', ['later']]]);
+	assert.deepEqual(from.unassigned, [{ stopId: 'sat', reason: 'date' }]);
+
+	const line = [stop('depot'), stop('low', { coordinates: [144.1, -37], serviceMinutes: 20 }), stop('near', { coordinates: [144.05, -37], priority: 1 }), stop('far', { coordinates: [144.15, -37], priority: 1 })];
+	const tiered = { stops: line, priorityMode: 'tiered', roundtrip: false, fixedEnd: false };
+	const oneDay = await optimize(tiered);
+	assert.deepEqual([oneDay.orderedStopIds, 'days' in oneDay], [['depot', 'near', 'low', 'far'], false]);
+	assert.deepEqual(oneDay.schedule.map(({ priorityDelay }: any) => priorityDelay), [undefined, undefined, undefined, { days: 0, minutes: 20 }]);
+	assert.deepEqual((await optimize({ ...tiered, priorityTolerance: { minutes: 10 } })).orderedStopIds, ['depot', 'near', 'far', 'low']);
+	const days = await optimize({ ...tiered, days: { dayStart: '07:00', dayEnd: '08:00', dates: ['2027-01-07', '2027-01-08'] } });
+	assert.deepEqual(days.days.map(({ stopIds }: any) => stopIds), [['depot', 'near', 'low', 'far']]);
+});
+
+test('must-do dates count working days the same way the plan does', async () => {
+	// Every date for six weeks, against every set of skipped weekdays that leaves one.
+	const day = (offset: number) => new Date(Date.UTC(2027, 1, 20 + offset)).toISOString().split('T')[0];
+	const dates = Array.from({ length: 42 }, (_, offset) => day(offset));
+	for (const skipWeekdays of [[], [0], [0, 6], [1, 2, 3, 4, 5], [0, 1, 2, 3, 5, 6], [3, 3]]) {
+		const stops = [{ id: 'depot', coordinates: [144, -37] }, ...dates.map((date, index) => ({ id: date, coordinates: [144, -37], ...(index % 3 ? { dates: [date] } : { earliestDate: date, latestDate: date }) }))];
+		const response = await mapRoute(request({ operation: 'optimize', costSource: 'straight', stops, days: { maxMinutesPerDay: 60, startDate: day(2), skipWeekdays } }), mapOperation, dependencies);
+		const body = await response.json();
+		const works = dates.filter((date, index) => index >= 2 && !skipWeekdays.includes(new Date(date).getUTCDay()));
+		assert.deepEqual(body.days.map(({ date, stopIds }: any) => [date, stopIds.filter((id: string) => id !== 'depot')]), works.map(date => [date, [date]]));
+		assert.deepEqual(body.unassigned.map(({ stopId, reason }: any) => [stopId, reason]), dates.filter(date => !works.includes(date)).map(date => [date, 'date']));
 	}
 });

@@ -12,6 +12,11 @@ export type RouteStop = {
 	windowEnd?: number;
 	/** 1 is the most important. Absent means no priority. */
 	priority?: number;
+	/** Only days from `firstDay` to `lastDay`, counted from 0. Used by planRouteDays() alone. */
+	firstDay?: number;
+	lastDay?: number;
+	/** Only these days, in order. An empty list is a stop that no day can take. */
+	onDays?: number[];
 };
 export type RouteProblem = {
 	seconds: number[][];
@@ -23,17 +28,20 @@ export type RouteProblem = {
 	fixedEnd: boolean;
 	roundtrip: boolean;
 	departAt: number;
-	priorityMode: 'prefer' | 'strict';
+	/** `tiered` only changes how planRouteDays() fills the days: inside a day the order is the cheapest one. */
+	priorityMode: 'prefer' | 'strict' | 'tiered';
+	/** Tiered: how much later than its best place a stop may end up for a less important one. */
+	tolerance?: { days: number; seconds?: number };
 };
 export type RouteVisit = { stop: number; arrive: number; start: number; depart: number; wait: number; late: number; travel: number; meters: number };
 export type RouteSchedule = { visits: RouteVisit[]; returnLeg: { travel: number; meters: number } | null; finish: number };
-export type RouteConflict = { kind: 'cycle' | 'fixed-start' | 'fixed-end' | 'priority'; stops: number[] };
+export type RouteConflict = { kind: 'cycle' | 'fixed-start' | 'fixed-end' | 'priority' | 'date'; stops: number[] };
 
 /** Bounds improvement only; placing every stop first is covered by `guard`. Well inside SERVER_HOLD_MS. */
 export const ROUTE_ORDER_BUDGET_MS = 1_500;
 // Objective weights, all relative to one second of travel. Lateness dominates,
 // so windows are met whenever the search can find a way to meet them.
-const LATE_WEIGHT = 1_000;
+export const LATE_WEIGHT = 1_000;
 export const WAIT_WEIGHT = 0.2;
 // A priority-1 stop reached one second sooner is worth one second of travel,
 // priority 2 half of that, and so on.
@@ -43,6 +51,13 @@ export const priorityWeight = (priority: number) => 1 / priority;
 export const WORK_PER_MS = 10_000;
 const CLOCK_EVERY = 256;
 export const EPSILON = 1e-6;
+
+/** The first day from `from` on that the stop's dates allow, or Infinity. */
+export function nextAllowedDay({ firstDay = 0, lastDay = Infinity, onDays }: RouteStop, from: number): number {
+	const earliest = Math.max(from, firstDay);
+	const day = onDays ? onDays.find(value => value >= earliest) ?? Infinity : earliest;
+	return day <= lastDay ? day : Infinity;
+}
 
 /** The first reason no order can satisfy the hard constraints, or null. */
 export function findRouteConflict({ stops, rules, fixedStart, fixedEnd, priorityMode }: Pick<RouteProblem, 'stops' | 'rules' | 'fixedStart' | 'fixedEnd' | 'priorityMode'>): RouteConflict | null {
@@ -70,6 +85,17 @@ export function findRouteConflict({ stops, rules, fixedStart, fixedEnd, priority
 		if (fixedEnd && first === last) return { kind: 'fixed-end', stops: [first, second] };
 		if (priorityMode === 'strict' && !(fixedStart && first === 0) && !(fixedEnd && second === last)
 			&& (stops[first].priority ?? Infinity) > (stops[second].priority ?? Infinity)) return { kind: 'priority', stops: [first, second] };
+	}
+	// `ready` lists every stop after the stops that must come before it. A stop no day can take is
+	// left out of the plan later; it contradicts nothing.
+	const soonest = stops.map(stop => nextAllowedDay(stop, 0));
+	const cause = stops.map((_, index) => index);
+	for (const index of ready) {
+		if (soonest[index] === Infinity) continue;
+		for (const prior of before[index]) if (soonest[prior] < Infinity && soonest[prior] > soonest[index]) { soonest[index] = soonest[prior]; cause[index] = cause[prior]; }
+		if (cause[index] === index) continue;
+		soonest[index] = nextAllowedDay(stops[index], soonest[index]);
+		if (soonest[index] === Infinity) return { kind: 'date', stops: [cause[index], index] };
 	}
 	return null;
 }
@@ -106,7 +132,7 @@ export function orderRoute(problem: RouteProblem, { budgetMs = ROUTE_ORDER_BUDGE
 	const service = stops.map(stop => (stop.serviceSeconds ?? 0) + (stop.bufferSeconds ?? 0));
 	const opens = stops.map(stop => stop.windowStart ?? 0);
 	const closes = stops.map(stop => stop.windowEnd ?? Infinity);
-	const pull = stops.map(stop => strict || stop.priority === undefined ? 0 : priorityWeight(stop.priority));
+	const pull = stops.map(stop => problem.priorityMode !== 'prefer' || stop.priority === undefined ? 0 : priorityWeight(stop.priority));
 	const tier = stops.map(stop => strict ? stop.priority ?? Infinity : 0);
 	const after: number[][] = stops.map(() => []);
 	const before: number[][] = stops.map(() => []);
