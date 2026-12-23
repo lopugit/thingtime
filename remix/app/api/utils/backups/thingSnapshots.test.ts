@@ -60,7 +60,7 @@ test('trusted snapshot materialization preserves over 64 grants, exclusions and 
 
 test('derived ACL rows retain typed census exclusions rather than exporting authority records', async () => {
   const { family } = await import('./accountInventory');
-  for (const kind of ['acl-entry', 'session-resource-grant', 'account-config-entry'])
+  for (const kind of ['acl-entry', 'session-resource-grant', 'account-config-entry', 'user-badge'])
     assert.equal(family({ shareId: 'derived-control', ownerId: 'owner', thingtime: [kind] }), 'excluded-authority');
 });
 

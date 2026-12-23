@@ -48,13 +48,13 @@ boundary. Raw relational roots must not be mistaken for complete snapshots.
 
 ## Paged management contract
 
-Negotiate `api.things-acl` 1.0.0 at the selected origin.
+Negotiate `api.things-acl` 1.0.0 at the selected origin, or 1.1.0 for the `run` family.
 
 - `GET /api/v1/things/acl?id=…&family=audience&cursor=…&limit=…` returns `entries`,
   `nextCursor` and `revision`. Follow every cursor needed for an edit; a
   conflicting revision requires a fresh read.
 - `POST /api/v1/things/acl` accepts `id`, `operation` (`add` or `remove`),
-  `entries`, optional `family` (`audience` or `token`), and optional
+  `entries`, optional `family` (`audience`, `token` or `run`), and optional
   `expectedAclRevision`. It changes only those entries in the selected family.
   Applications may submit successive batches without any total grant cap.
 - The owner must have the appropriate `things.read` or `things.update`
@@ -77,6 +77,46 @@ secret token values or allowing app credentials to administer grants. Token
 entries use `tt:token/<id>` subjects. Whole-token-ACL replacement accepts
 `expectedTokenAclRevision` (or its compatible `tokenAclRevision` alias); the
 audience and token revisions are independent.
+
+## Run grants
+
+A run grant lets a person, or everyone in one of the owner's groups, run one
+exact Action with the owner's authority. It is a third family of the same
+protected `acl-entry` rows, with its own `runAclGeneration`, `runAclRevision`
+and `runAclEntryCount` on the root. It never grants or needs view, comment or
+write access, audience readers never match its rows, and replacing a whole
+`acl` leaves it alone. Entries are `tt:user/<username>` or `tt:group/<id>`
+only; the group must belong to the Action's owner. Only a full account session
+of the owner manages this family: tokens, apps and custom databases get 403.
+
+A grant alone runs nothing. The owner also approves a **run scope** through
+`/api/v1/actions/run-scope` (`api.actions-run-scope` 1.0.0): lists of `read`,
+`create` and `update` rules naming schema, folder or exact ids, and fields. An
+empty list allows nothing. The scope is saved with a hash of the reviewed
+steps, inputs, capabilities, limits and runtime, so any program edit pauses
+other people's runs with 409 until the owner approves again. Renaming does not.
+
+`POST /api/v1/actions/run` with `delegated: true` then runs it. The visitor
+needs an ordinary signed-in account. The server checks the grant, group, scope
+and program before the run and again before every step
+(`actions/delegatedRun.ts`), and applies these limits to every Thing:
+
+- It must be an ordinary data Thing that the Action's owner **owns**. A Thing
+  the owner may merely edit through someone else's grant is refused.
+- It must match one approved rule. Missing, foreign and out-of-scope Things
+  give the same answer. Search applies the rules inside the query.
+- Reads return only the id and approved fields, never the owner id or dates.
+  Hidden fields cannot be used to filter or sort. Creates and updates refuse an
+  unapproved field by name.
+- New Things are private to the owner, whatever folder they are saved in.
+- `things.ensure`, `things.delete`, child Actions, loops, external requests,
+  public or system searches and browser-runtime programs are refused.
+
+The visitor receives `runId`, `status`, `mode`, the program's `return` value
+and its own `fail` message. Any other error is reported to them as "This Action
+could not finish"; the owner's run record keeps the detail and names the
+visitor in `runBy`. Timeline names the visitor as the actor on the owner's
+Things. Page loads, refreshes and activations never send `delegated`.
 
 ## Other growing authorization collections
 

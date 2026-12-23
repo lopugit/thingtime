@@ -6,6 +6,8 @@ import { Box, Button, Center, Flex, Text } from '@chakra-ui/react';
 import { Link, useNavigate } from 'react-router';
 import { CalendarDays, Share, SlidersHorizontal } from 'lucide-react';
 
+import { AdminUserBadges } from '~/components/Badges/AdminUserBadges';
+import { NameWithSlot, UserBadges } from '~/components/Badges/UserBadges';
 import { ActivityHeatmap } from './ActivityHeatmap';
 import { EditProfileModal } from './EditProfileModal';
 import { RelationshipControls } from './RelationshipControls';
@@ -468,6 +470,7 @@ export const ProfilePage = (props: ProfilePageProps) => {
       ? null
       : isSelf && user
         ? {
+            id: user.id,
             username: user.username,
             displayName: user.displayName,
             temporary: user.temporary,
@@ -497,7 +500,15 @@ export const ProfilePage = (props: ProfilePageProps) => {
   const bannerPart = profile ? <ProfileBanner bannerUrl={profile.bannerUrl} presentation={profile.bannerPresentation} height={['140px', '220px']} radius={BANNER_RADIUS} /> : null;
   const avatarPart = profile ? <ProfileAvatarCircle avatarUrl={profile.avatarUrl} presentation={profile.avatarPresentation} name={getUserDisplayName(profile)} size={['88px', '120px']} fontSize="4xl" borderWidth="4px" ringColor="var(--tt-surface, #fafafb)" /> : null;
   const bioPart = profile?.bio ? <MentionText text={profile.bio} /> : null;
-  const relationshipsPart = profile && !temporaryProfile ? <RelationshipControls username={profile.username} isSelf={isSelf} /> : null;
+  const badgesPart = profile && !temporaryProfile ? <UserBadges userId={profile.id} /> : null;
+  // The admin's badge control rides with the counts, so saved profile pages show it too.
+  const relationshipsPart =
+    profile && !temporaryProfile ? (
+      <>
+        <RelationshipControls username={profile.username} isSelf={isSelf} />
+        {user?.isAdmin && <AdminUserBadges key={profile.id} userId={profile.id} label={getUserDisplayName(profile)} />}
+      </>
+    ) : null;
   const heatmapPart = profile && !temporaryProfile ? <ActivityHeatmap username={profile.username} /> : null;
   const filtersPart =
     profile && !temporaryProfile && advancedFilters.open ? (
@@ -599,9 +610,11 @@ export const ProfilePage = (props: ProfilePageProps) => {
           </Flex>
 
           <Box px={INSET} pt={3} whiteSpace="normal">
-            <Text as="h1" fontFamily="heading" fontSize="2xl" fontWeight={800} lineHeight={1.2} letterSpacing="-0.02em" color="var(--tt-ink, #16161a)" overflowWrap="anywhere">
-              {getUserDisplayName(profile)}
-            </Text>
+            <NameWithSlot slot={badgesPart}>
+              <Text as="h1" fontFamily="heading" fontSize="2xl" fontWeight={800} lineHeight={1.2} letterSpacing="-0.02em" color="var(--tt-ink, #16161a)" overflowWrap="anywhere">
+                {getUserDisplayName(profile)}
+              </Text>
+            </NameWithSlot>
             <Text mt="2px" fontSize="15px" color="var(--tt-muted, #9a9aa6)" overflowWrap="anywhere">
               {getUserIdentityDetail(profile)}
             </Text>
@@ -780,6 +793,7 @@ export const ProfilePage = (props: ProfilePageProps) => {
               has: {
                 banner: !!bannerPart,
                 avatar: !!avatarPart,
+                badges: !!badgesPart,
                 bio: !!bioPart,
                 relationships: !!relationshipsPart,
                 heatmap: !!heatmapPart,
@@ -792,6 +806,7 @@ export const ProfilePage = (props: ProfilePageProps) => {
           parts={{
             'profile-banner': bannerPart,
             'profile-avatar': avatarPart,
+            'profile-badges': badgesPart,
             'profile-bio': bioPart,
             'profile-relationships': relationshipsPart,
             'profile-heatmap': heatmapPart,

@@ -656,7 +656,6 @@ export const LopuAccountsAdmin = () => {
 			>
 				<Flex columnGap={2} rowGap={2} wrap="wrap">
 					<Input
-						size="sm"
 						flex="1 1 220px"
 						placeholder="🔍 username or name"
 						aria-label="Search accounts"
@@ -668,7 +667,6 @@ export const LopuAccountsAdmin = () => {
 								search();
 							}
 						}}
-						sx={inputSx}
 					/>
 					<Button
 						size="sm"

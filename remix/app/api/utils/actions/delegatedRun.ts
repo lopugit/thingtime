@@ -1,0 +1,242 @@
+import { ACL_OWNER, isProtectedThingtime } from '~/schemas/registry';
+import { findUserById } from '../auth/users';
+import { getThingsCollection } from '../mongodb/collections';
+import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
+import { contentExecutionHeld } from '../things/contentExecutionGate';
+import { runGrantAllows } from '../things/relationalAcl';
+import type { ThingDoc } from '../things/things';
+import { groupIdsOf } from '../users/social';
+import { resolveSchemaRef, runAction, type ActionOperationPolicy, type ActionTarget } from './execute';
+import {
+	RUN_REVIEW_NEEDED, allowsField, matchingRules, readRunScope, reviewableProgram, ruleClause, runScopeRefusal, sanitizeRunScope, writeRunScope,
+	type RunCreateRule, type RunScope, type RunTargetRule, type SavedRunScope
+} from './runScope';
+
+// One Action, run with its owner's authority, for a person the owner chose.
+//
+// The run grant decides who, the saved scope decides what, and both are read
+// again before every step. The viewer passed to the executor is the OWNER, so
+// nothing here may rely on the ordinary permission checks alone: the owner can
+// read and write far more than the approved scope.
+
+type Fail = { ok: false; status: number; error: string };
+const fail = (status: number, error: string): Fail => ({ ok: false, status, error });
+
+const NOT_AVAILABLE = 'This Action is not available to you';
+const COULD_NOT_FINISH = 'This Action could not finish';
+const OUT_OF_SCOPE = 'That Thing is not available to this Action. It can only use Things its owner owns and has approved';
+
+export type DelegatedVisitor = { id: string; username: string };
+
+/** Owned, ordinary Things only: no app, sandbox, hidden or archived rows. */
+const ORDINARY = { appId: null, sandbox: { $ne: true }, sandboxSpace: null, sandboxExpiresAt: null, libraryArchived: { $ne: true }, libraryHidden: { $ne: true } };
+
+const quoted = (fields: string[]): string => fields.map((field) => `"${field.slice(0, 80)}"`).join(', ');
+
+/** Pure policy over an approved scope; `load` reads one raw stored Thing. */
+export const delegatedPolicy = (scope: RunScope, load: (id: string) => Promise<ThingDoc | null>): ActionOperationPolicy => {
+	const refuse = (message: string): never => { throw new Error(message); };
+	const inScope = (rules: RunTargetRule[], target: ActionTarget): RunTargetRule[] => {
+		const rulesFor = matchingRules(rules, target);
+		return rulesFor.length ? rulesFor : refuse(OUT_OF_SCOPE);
+	};
+	const target = async (id: string, rules: RunTargetRule[]) => {
+		const doc = await load(id);
+		// Missing, another owner's and out of scope all answer the same.
+		if (!doc) return refuse(OUT_OF_SCOPE);
+		return { doc, rules: inScope(rules, { id: doc.shareId, crystal: doc.crystal, folderId: doc.folderId }) };
+	};
+	return {
+		step: async () => {},
+		access: async (id, operation) => {
+			if (operation === 'delete') refuse('This Action cannot delete Things for other people');
+			await target(id, operation === 'update' ? scope.update : scope.read);
+		},
+		create: async (schemaId, values) => {
+			// The step's schema decides these; a different value would be dropped.
+			if (values.schemaId !== undefined && values.schemaId !== schemaId) refuse('This Action cannot change which schema a Thing uses');
+			const names = Object.keys(values);
+			const rules = scope.create.filter((rule) => rule.schemaId === schemaId);
+			if (!rules.length) refuse('The owner has not approved creating this kind of Thing');
+			const rule = rules.find((entry: RunCreateRule) => names.every((name) => allowsField(entry, name)));
+			if (!rule) return refuse(`The owner has not approved setting ${quoted(names.filter((name) => !rules.some((entry) => allowsField(entry, name))).slice(0, 5)) || 'these fields together'}`);
+			return { acl: [ACL_OWNER], folderId: rule.folderId };
+		},
+		update: async (id, values, current) => {
+			const found = await target(id, scope.update);
+			const updatedAt = new Date(found.doc.updatedAt).toISOString();
+			if (!current.updatedAt || new Date(current.updatedAt).toISOString() !== updatedAt) refuse('That Thing changed while this Action was running. Try again.');
+			const before = (found.doc.crystal || {}) as Record<string, unknown>;
+			if (['schema', 'schemaId'].some((key) => values[key] !== undefined && values[key] !== before[key])) refuse('This Action cannot change which schema a Thing uses');
+			// All values must fit one rule: two narrow approvals never add up to a wider one.
+			const names = Object.keys(values);
+			if (!found.rules.some((rule) => names.every((name) => allowsField(rule, name))))
+				refuse(`The owner has not approved changing ${quoted(names.filter((name) => !found.rules.some((rule) => allowsField(rule, name))).slice(0, 5)) || 'these fields together'}`);
+			return { expectedUpdatedAt: updatedAt };
+		},
+		search: async (_schema, _scope, fields) => {
+			// Filtering or sorting by a hidden field would reveal its value.
+			const rules = scope.read.filter((rule) => fields.every((field) => allowsField(rule, field)));
+			if (!rules.length) {
+				const hidden = fields.filter((field) => !scope.read.some((rule) => allowsField(rule, field)));
+				refuse(scope.read.length && hidden.length ? `The owner has not approved searching by ${quoted(hidden)}` : 'The owner has not approved this search');
+			}
+			return [ORDINARY, { $or: rules.map(ruleClause) }];
+		},
+		project: (thing, written) => {
+			const crystal = (thing.crystal || {}) as Record<string, unknown>;
+			const rules = matchingRules(scope.read, thing);
+			// A Thing that left the approved scope since the check is out of reach.
+			if (!written && !rules.length) refuse(OUT_OF_SCOPE);
+			return Object.fromEntries(Object.entries(crystal).filter(([field]) =>
+				rules.some((rule) => allowsField(rule, field)) || (!!written && Object.prototype.hasOwnProperty.call(written, field))));
+		}
+	};
+};
+
+type Authorized = { ok: true; action: ThingDoc; owner: { id: string; username: string }; scope: RunScope; program: string; revision: string };
+type Refused = Fail & { granted: boolean };
+
+/** Everything that must be true now: the Action, the grant, the scope and the program. */
+const authorize = async (visitor: DelegatedVisitor, actionId: string): Promise<Authorized | Refused> => {
+	const missing: Refused = { ...fail(404, NOT_AVAILABLE), granted: false };
+	if (isCustomMongoEndpointActive()) return missing;
+	const things = await getThingsCollection();
+	const action = await things.findOne({ ...ORDINARY, shareId: actionId, thingtime: 'action' } as any) as unknown as ThingDoc | null;
+	if (!action || action.ownerId === visitor.id || !await runGrantAllows(things, action, { ...visitor, groupIds: action.runAclGeneration ? await groupIdsOf(visitor.id) : new Set() })) return missing;
+	const review: Refused = { ...fail(409, RUN_REVIEW_NEEDED), granted: true };
+	if (await contentExecutionHeld(action as any)) return review;
+	const [scope, owner] = await Promise.all([readRunScope(things, action), findUserById(action.ownerId)]);
+	const reviewed = reviewableProgram(action.crystal);
+	if (!scope || !owner || reviewed.ok === false || reviewed.program !== scope.program || runScopeRefusal(reviewed.crystal)) return review;
+	return { ok: true, action, owner: { id: action.ownerId, username: owner.username }, scope, program: scope.program, revision: scope.revision };
+};
+
+export type DelegatedRunResult =
+	| (Fail & { granted: boolean })
+	| { ok: true; runId: string; status: 'ok' | 'error'; mode: 'delegated'; result: unknown; error?: string };
+
+export const runDelegatedAction = async (visitor: DelegatedVisitor, request: { action: string; inputs?: unknown }): Promise<DelegatedRunResult> => {
+	const authorized = await authorize(visitor, request.action);
+	if (authorized.ok === false) return authorized;
+	const { action, owner, scope, program, revision } = authorized;
+	const things = await getThingsCollection();
+	const policy = delegatedPolicy(scope, async (id) => {
+		const doc = await things.findOne({ ...ORDINARY, shareId: id, thingtime: 'data', ownerId: owner.id } as any) as unknown as ThingDoc | null;
+		return doc && !isProtectedThingtime(doc.thingtime || []) ? doc : null;
+	});
+	const result = await runAction(owner, { action: action.shareId, inputs: request.inputs }, undefined, {
+		delegated: { actionId: action.shareId, program, visitor },
+		operationPolicy: policy,
+		assertAuthorized: async () => {
+			const current = await authorize(visitor, action.shareId);
+			if (current.ok === false || current.revision !== revision || current.program !== program) throw new Error('Access to this Action changed while it was running');
+		}
+	});
+	// Only the program's own words and its return value reach the visitor. The
+	// owner sees the full error and trace on the run record.
+	if (result.ok === false) return { ...fail(result.status, result.status === 400 || result.error === RUN_REVIEW_NEEDED ? result.error : COULD_NOT_FINISH), granted: true };
+	if (result.status === 'prepared') return { ...fail(409, RUN_REVIEW_NEEDED), granted: true };
+	return {
+		ok: true, runId: result.runId, status: result.status, mode: 'delegated', result: result.result,
+		...(result.status === 'error' ? { error: result.authoredFailure && result.error ? result.error : COULD_NOT_FINISH } : {})
+	};
+};
+
+// ── the owner's review ──────────────────────────────────────────────────────
+
+/** One thing the program does to one schema, for the owner to tick. */
+export type RunScopeOption = { schemaId: string; schema: string; fields: string[]; folders: { id: string; name: string }[] };
+export type RunScopeReview = {
+	ok: true;
+	actionId: string;
+	/** Send this back when saving: it names exactly the program that was reviewed. */
+	program: string;
+	/** Why nobody else can run this program, or null. */
+	reason: string | null;
+	scope: SavedRunScope | null;
+	/** False when the Action changed after the owner approved it. */
+	current: boolean;
+	options: Record<keyof RunScope, RunScopeOption[]>;
+	/** Operations whose schema the program does not declare; they need rules by folder or id. */
+	undeclared: (keyof RunScope)[];
+};
+
+const ownedAction = async (owner: DelegatedVisitor, actionId: string) => {
+	const things = await getThingsCollection();
+	const action = await things.findOne({ ...ORDINARY, shareId: actionId, ownerId: owner.id, thingtime: 'action' } as any) as unknown as ThingDoc | null;
+	return { things, action };
+};
+
+const reviewOptions = async (owner: DelegatedVisitor, crystal: Record<string, unknown>) => {
+	const things = await getThingsCollection();
+	const steps = (crystal.steps || []) as Record<string, any>[];
+	const capabilities = (crystal.capabilities || []) as { capability: string; schemas?: string[] }[];
+	const options: RunScopeReview['options'] = { read: [], create: [], update: [] };
+	const undeclared = new Set<keyof RunScope>();
+	const wanted = { read: new Map<string, Set<string>>(), create: new Map<string, Set<string>>(), update: new Map<string, Set<string>>() };
+	for (const step of steps) {
+		const operation = step.op === 'things.create' ? 'create' : step.op === 'things.update' ? 'update' : ['things.get', 'things.search'].includes(step.op) ? 'read' : null;
+		if (!operation) continue;
+		const refs = typeof step.schema === 'string' ? [step.schema] : capabilities.find((entry) => entry.capability === `things.${operation}`)?.schemas ?? [];
+		if (!refs.length) undeclared.add(operation);
+		const literal = operation === 'read'
+			? [...Object.keys(step.where || {}), ...Object.keys(step.match || {}), ...(step.sort && !['createdAt', 'updatedAt'].includes(step.sort.field) ? [step.sort.field] : [])]
+			: step.values && typeof step.values === 'object' && !Array.isArray(step.values) && !step.values.ttExpr ? Object.keys(step.values) : [];
+		for (const ref of refs) {
+			const fields = wanted[operation].get(ref) ?? new Set<string>();
+			literal.forEach((field) => fields.add(field));
+			// Values computed as a whole can name any field of the schema.
+			if (operation === 'read' || !literal.length) fields.add('*');
+			wanted[operation].set(ref, fields);
+		}
+	}
+	for (const operation of ['read', 'create', 'update'] as const) {
+		for (const [ref, names] of wanted[operation]) {
+			let schema: { id: string; name: string };
+			try { schema = await resolveSchemaRef(owner, ref); } catch { continue; }
+			const known = options[operation].find((entry) => entry.schemaId === schema.id);
+			const stored = names.has('*') ? await things.findOne({ shareId: schema.id, thingtime: 'schema' } as any, { projection: { 'crystal.fields.name': 1 } }) as any : null;
+			const fields = [...new Set([...(known?.fields ?? []), ...(stored?.crystal?.fields ?? []).map((field: any) => field.name), ...names])].filter((name) => typeof name === 'string' && name !== '*');
+			if (known) { known.fields = fields; continue; }
+			const folderIds = (await things.distinct('folderId', { ...ORDINARY, ownerId: owner.id, thingtime: 'data', 'crystal.schemaId': schema.id } as any)).filter((id: unknown) => typeof id === 'string');
+			const folders = folderIds.length ? await things.find({ shareId: { $in: folderIds }, ownerId: owner.id, thingtime: 'folder' } as any).project({ shareId: 1, 'crystal.name': 1 }).toArray() : [];
+			options[operation].push({ schemaId: schema.id, schema: schema.name, fields,
+				folders: folders.map((folder: any) => ({ id: folder.shareId, name: typeof folder.crystal?.name === 'string' ? folder.crystal.name : 'Folder' })) });
+		}
+	}
+	return { options, undeclared: [...undeclared] };
+};
+
+export const reviewRunScope = async (owner: DelegatedVisitor, actionId: string): Promise<Fail | RunScopeReview> => {
+	const { things, action } = await ownedAction(owner, actionId);
+	if (!action) return fail(404, 'Action not found');
+	const reviewed = reviewableProgram(action.crystal);
+	if (reviewed.ok === false) return reviewed;
+	const reason = runScopeRefusal(reviewed.crystal);
+	const [scope, review] = await Promise.all([
+		readRunScope(things, action),
+		reason ? { options: { read: [], create: [], update: [] }, undeclared: [] } : reviewOptions(owner, reviewed.crystal)
+	]);
+	return { ok: true, actionId: action.shareId, program: reviewed.program, reason, scope, current: scope?.program === reviewed.program, ...review };
+};
+
+export const saveRunScope = async (
+	owner: DelegatedVisitor,
+	input: { action: string; program: unknown; expectedRevision: unknown; scope: unknown }
+): Promise<Fail | { ok: true; actionId: string; scope: SavedRunScope }> => {
+	const parsed = sanitizeRunScope(input.scope);
+	if (parsed.ok === false) return parsed;
+	if (typeof input.program !== 'string' || (input.expectedRevision !== null && typeof input.expectedRevision !== 'string'))
+		return fail(400, 'Pass the program and revision you reviewed');
+	const { things, action } = await ownedAction(owner, input.action);
+	if (!action) return fail(404, 'Action not found');
+	const reviewed = reviewableProgram(action.crystal);
+	if (reviewed.ok === false) return reviewed;
+	const reason = runScopeRefusal(reviewed.crystal);
+	if (reason) return fail(422, reason);
+	const { program, expectedRevision } = input;
+	if (reviewed.program !== program) return fail(409, 'This Action changed. Reload it and review it again.');
+	const saved = await writeRunScope(things, action, parsed.scope, reviewed.program, expectedRevision as string | null);
+	return saved.ok === false ? saved : { ok: true, actionId: action.shareId, scope: saved.scope };
+};

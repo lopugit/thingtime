@@ -92,7 +92,8 @@ struct ThingtimeWebView: View {
                         .padding(.horizontal, 8)
                         .background(.regularMaterial)
                     }
-                    WebView(url: selectedDestination.url, widgetPath: $widgetPath, authenticatorSetup: $authenticatorSetup, lidarRequest: $lidarRequest)
+                    WebView(url: selectedDestination.url, widgetPath: $widgetPath, authenticatorSetup: $authenticatorSetup, lidarRequest: $lidarRequest,
+                            openProduction: { select(ThingtimeWebDestination.production) })
                         .ignoresSafeArea(.container, edges: [.bottom])
                 }
 

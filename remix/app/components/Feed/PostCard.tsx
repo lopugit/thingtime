@@ -1,3 +1,5 @@
+import { NameWithBadges } from '~/components/Badges/UserBadges';
+import { badgeUserId } from '~/components/Badges/userBadgesCore';
 import { PostAsSelect } from '~/components/Characters/PostAsSelect';
 import { PostLinkedThings } from './PostLinkedThings';
 import { CollectionList } from '~/components/Collections/CollectionList';
@@ -635,9 +637,11 @@ const SharedPostCard = ({ post }: { post: PublicPost }) => (
   <SharedMediaProvider inheritContext={false} linkKey={post.audience?.linkKey || post.linkKey}><Box background="var(--tt-surface-alt, #f5f5f7)" borderRadius={RADIUS_MD} padding={3}>
     <Flex alignItems="center" columnGap={2} marginBottom={2}>
       <AuthorAvatar author={post.author} size="22px" fontSize="10px" />
-      <Text fontSize="xs" fontWeight={700} color={INK} noOfLines={1}>
-        {authorName(post.author)}
-      </Text>
+      <NameWithBadges userId={badgeUserId(post.author)} size="xs">
+        <Text fontSize="xs" fontWeight={700} color={INK} noOfLines={1} wordBreak="break-all" title={authorName(post.author)}>
+          {authorName(post.author)}
+        </Text>
+      </NameWithBadges>
       <AuthorFlairChip flair={post.authorFlair} size="xs" />
       <Text fontSize="xs" color={MUTED} flexShrink={0}>
         ·
@@ -1396,9 +1400,11 @@ const CommentRow = (props: {
             ) : (
             <Box background="var(--tt-surface-alt, #f5f5f7)" borderRadius={RADIUS_MD} paddingX={3} paddingY={2}>
               <Flex alignItems="center" columnGap={1.5} flexWrap="wrap">
-                <Text fontSize="xs" fontWeight={700} color={INK} noOfLines={1}>
-                  {authorName(comment.author)}
-                </Text>
+                <NameWithBadges userId={badgeUserId(comment.author)} size="xs">
+                  <Text fontSize="xs" fontWeight={700} color={INK} noOfLines={1} wordBreak="break-all" title={authorName(comment.author)}>
+                    {authorName(comment.author)}
+                  </Text>
+                </NameWithBadges>
                 <AuthorFlairChip flair={comment.authorFlair} size="xs" />
                 <Box flexShrink={0}>
                   <TimestampLink id={comment.id} createdAt={comment.createdAt} fontSize="10px" />
@@ -2428,17 +2434,22 @@ function PostCardImpl(props: PostCardProps) {
                 (() => {
                   const link = authorLinkTarget(post.author);
                   const name = (
-                    <Text as="span" fontSize="sm" fontWeight={700} color={INK} _hover={link ? { textDecoration: 'underline' } : undefined}>
+                    <Text as="span" fontSize="sm" fontWeight={700} color={INK} noOfLines={1} wordBreak="break-all" title={authorName(post.author)} _hover={link ? { textDecoration: 'underline' } : undefined}>
                       {authorName(post.author)}
                     </Text>
                   );
-                  if (!link) return name;
-                  return link.external ? (
-                    <a href={link.href} target="_blank" rel="noreferrer noopener">
-                      {name}
-                    </a>
-                  ) : (
-                    <Link to={link.href}>{name}</Link>
+                  return (
+                    <NameWithBadges userId={badgeUserId(post.author)}>
+                      {!link ? (
+                        name
+                      ) : link.external ? (
+                        <a href={link.href} target="_blank" rel="noreferrer noopener">
+                          {name}
+                        </a>
+                      ) : (
+                        <Link to={link.href}>{name}</Link>
+                      )}
+                    </NameWithBadges>
                   );
                 })()
               ) : (
