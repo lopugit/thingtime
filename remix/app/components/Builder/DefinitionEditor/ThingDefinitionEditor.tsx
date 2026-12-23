@@ -122,7 +122,11 @@ function Editor({ id, actor, onClose, onSaved, initialMode = 'fields' }: React.C
   <Flex gap="8px" wrap="wrap" align="center">
    <Flex sx={quietStyle('segmented')} role="group" aria-label="Edit as">{segment('fields', 'Fields', !!parseError || !thing)}{segment('source', 'Source')}</Flex>
    <Box as="button" type="button" sx={quietSx('buttonPlain')} onClick={() => openThingHistory(id, thing?.thingtime)}>History</Box>
-   <Box marginLeft="auto"><DraftSaveStatus status={accountDraft.status} error={accountDraft.error} retry={accountDraft.retry} /></Box>
+   <Flex marginLeft="auto" gap="8px" align="center" wrap="wrap" justify="flex-end">
+    <DraftSaveStatus status={accountDraft.status} error={accountDraft.error} retry={accountDraft.retry} />
+    <Box as="button" type="button" sx={quietSx('buttonPlain')} disabled={saving} onClick={() => { if (!pending.current) onClose(); }}>Cancel</Box>
+    <Box as="button" type="button" sx={quietSx('buttonPrimary')} aria-busy={saving || undefined} disabled={saving || !thing || !!parseError || !parsed || staleDraft} onClick={() => void save()}>{saving ? 'Saving…' : 'Save'}</Box>
+   </Flex>
   </Flex>
   {staleDraft ? <Flex role="alert" gap="8px" wrap="wrap" align="center"><Text fontSize="sm">This saved Thing changed since your draft, or its original version is unknown. Your draft is preserved. Open History to compare.</Text><Box as="button" type="button" sx={quietSx('buttonQuiet')} disabled={saving} onClick={() => void selectSavedVersion()}>Use latest saved version</Box></Flex> : null}
   {draft.recoverable.map(event => <Flex key={event.id} gap="8px" wrap="wrap" align="center"><Text fontSize="sm">Unsaved draft · {new Date(event.occurredAt).toLocaleString()}</Text><Box as="button" type="button" sx={quietSx('buttonQuiet')} onClick={() => { const value = event.after?.value as any; if (typeof value?.source === 'string') { if (value.baseUpdatedAt !== thing?.updatedAt) { setError('This Thing changed since the draft. Open History to compare before merging.'); return; } void changeSource(value.source)?.then(() => draft.dismissRecovery(event)).catch(() => {}); } }}>Recover draft</Box><Box as="button" type="button" sx={quietSx('buttonPlain')} onClick={() => void draft.dismissRecovery(event)}>Dismiss</Box></Flex>)}
@@ -134,10 +138,5 @@ function Editor({ id, actor, onClose, onSaved, initialMode = 'fields' }: React.C
    : error ? null : <Text sx={note} role="status">Opening…</Text>}
   {thing ? <Text role="status" sx={draft.error ? { ...note, color: DANGER } : note}>{draft.error || (draft.saving ? 'Saving draft on this device…' : draft.ready ? 'Draft history saves on this device and syncs to your Timeline.' : 'Connecting Timeline…')}</Text> : null}
   {parseError || error ? <Text role="alert" color={DANGER} fontSize="sm" overflowWrap="anywhere">{parseError || error}</Text> : null}
-  {/* Save stays in reach at the end of a long definition. */}
-  <Flex gap="8px" justify="flex-end" position="sticky" bottom={0} zIndex={1} py="8px" bg="var(--tt-card, #ffffff)">
-   <Box as="button" type="button" sx={quietSx('buttonPlain')} disabled={saving} onClick={() => { if (!pending.current) onClose(); }}>Cancel</Box>
-   <Box as="button" type="button" sx={quietSx('buttonPrimary')} aria-busy={saving || undefined} disabled={saving || !thing || !!parseError || !parsed || staleDraft} onClick={() => void save()}>{saving ? 'Saving…' : 'Save'}</Box>
-  </Flex>
  </Box>;
 }

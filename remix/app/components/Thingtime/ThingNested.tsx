@@ -6,7 +6,7 @@ import { QuietChevron } from '~/components/Quiet';
 import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import type { ThingtimeSchemaField } from '~/schemas/registry';
 import { quietStyle, quietSx } from '~/theme/quiet';
-import { bareInput, editRowSx, hint, iconButton, labelInputSx, menuList, valueInputSx } from './ThingFields';
+import { editRowSx, hint, iconButton, labelInputSx, menuList, valueInputSx } from './ThingFields';
 import {
 	NESTED_TYPES, NESTED_TYPE_IDS, addNestedValue, convertNestedValue, duplicateNestedValue, missingNestedFields, moveNestedValue, nestedEmptyValue, nestedFieldWords,
 	nestedHintAt, nestedIsContainer, nestedNodeCount, nestedPathKey, nestedRenameProblem, nestedSchemaDefault, nestedSummary, nestedTypeOf, nestedValueAt,
@@ -42,7 +42,8 @@ const DEPTH_SHADE = 'color-mix(in srgb, var(--tt-ink, #16161a) 4%, transparent)'
 
 const caps = quietStyle('sectionLabel', { 'font-size': '11px', 'font-weight': '700', 'line-height': '16px', 'letter-spacing': '0.05em', 'text-transform': 'uppercase' });
 const plainSmall = (...extra: Parameters<typeof quietSx>[1][]) => quietSx('buttonPlain', { 'font-size': '13px', 'min-height': '28px' }, ...extra);
-const typeSelectSx = quietStyle(bareInput, { width: 'auto', 'max-width': '96px', 'flex-shrink': '0', height: '28px', 'font-size': '12px', 'font-weight': '600', color: 'var(--tt-text, #5a5a66)', cursor: 'pointer' });
+// A plain dropdown: the theme draws it. Only layout is set here.
+const typeSelectSx = { width: 'auto', flexShrink: 0, alignSelf: 'center' } as const;
 
 type Tree = {
 	edit: boolean;
@@ -55,6 +56,8 @@ type Tree = {
 	act: (patch: (root: NestedValue) => NestedValue) => void;
 	add: (parent: NestedPath, value: NestedValue, name?: string) => void;
 	rename: (path: NestedPath, to: string) => void;
+	/** Why a field cannot take this name, read from the newest value so a row need not redraw when a sibling changes. */
+	problem: (path: NestedPath, to: string) => string;
 };
 const TreeContext = React.createContext<Tree | null>(null);
 const useTree = () => React.useContext(TreeContext)!;
@@ -63,10 +66,10 @@ const nameOf = (step: string | number) => typeof step === 'number' ? `Item ${ste
 const display = (value: NestedValue) => value === null ? '—' : typeof value === 'boolean' ? (value ? 'Yes' : 'No') : String(value);
 
 /** A field name commits when the owner leaves it, so a half-typed name never collides with a sibling. */
-function NameInput({ name, parent, disabled, autoFocus, onCommit }: { name: string; parent: unknown; disabled: boolean; autoFocus: boolean; onCommit: (next: string) => void }) {
+function NameInput({ name, path, disabled, autoFocus, onCommit }: { name: string; path: NestedPath; disabled: boolean; autoFocus: boolean; onCommit: (next: string) => void }) {
 	const [draft, setDraft] = React.useState(name);
 	React.useEffect(() => setDraft(name), [name]);
-	const problem = nestedRenameProblem(parent, name, draft.trim());
+	const problem = useTree().problem(path, draft.trim());
 	return <>
 		<Box as="input" sx={labelInputSx} value={draft} placeholder="field name" disabled={disabled} autoFocus={autoFocus} autoComplete="off" autoCapitalize="off" spellCheck={false} data-1p-ignore
 			aria-label={`Name of ${name}`} aria-invalid={problem ? true : undefined}
@@ -84,7 +87,7 @@ function ValueInput({ value, type, label, hint: schema, disabled, onChange }: { 
 	const common = { disabled, autoComplete: 'off', spellCheck: false, 'data-1p-ignore': true, 'aria-label': `${label} value` };
 	if (type === 'empty') return <Box as="span" sx={{ ...quietStyle('fieldValue'), color: 'var(--tt-text, #5a5a66)' }}>No value. Pick a type to add one.</Box>;
 	if (type === 'boolean') return <Box as="label" display="flex" alignItems="center" gap="8px" sx={quietStyle('fieldValue', { cursor: disabled ? 'default' : 'pointer' })}>
-		<input type="checkbox" style={{ width: 20, height: 20, margin: '1px 0' }} checked={value === true} disabled={disabled} aria-label={`${label} value`} onChange={event => onChange(event.target.checked)} />
+		<input type="checkbox" checked={value === true} disabled={disabled} aria-label={`${label} value`} onChange={event => onChange(event.target.checked)} />
 		{value === true ? 'Yes' : 'No'}
 	</Box>;
 	if (type === 'number') return <Box as="input" inputMode="decimal" sx={valueInputSx} {...common} value={draft ?? String(value)} aria-invalid={draft !== null && !Number.isFinite(Number(draft)) ? true : undefined}
@@ -95,11 +98,12 @@ function ValueInput({ value, type, label, hint: schema, disabled, onChange }: { 
 		}}
 		onBlur={() => setDraft(null)} />;
 	const text = String(value);
-	if (schema?.values?.length) return <Box as="select" sx={quietStyle(valueInputSx, { cursor: 'pointer' })} {...common} value={text} onChange={(event: React.ChangeEvent<HTMLSelectElement>) => onChange(event.target.value)}>
+	if (schema?.values?.length) return <Box as="select" width="100%" maxWidth="320px" marginTop="2px" {...common} value={text} onChange={(event: React.ChangeEvent<HTMLSelectElement>) => onChange(event.target.value)}>
 		{!schema.values.includes(text) && <option value={text}>{text || 'Choose…'}</option>}
 		{schema.values.map(option => <option key={option} value={option}>{option}</option>)}
 	</Box>;
-	return <Box as="textarea" rows={Math.min(12, Math.max(1, text.split('\n').length))} sx={quietStyle(valueInputSx, { 'white-space': 'pre-wrap' })} {...common} value={text}
+	// Long text grows with its content where the browser can size a field to it; elsewhere it scrolls inside its lines.
+	return <Box as="textarea" rows={Math.min(12, Math.max(1, text.split('\n').length))} sx={quietStyle(valueInputSx, { 'white-space': 'pre-wrap', 'field-sizing': 'content', 'max-height': '40vh' })} {...common} value={text}
 		placeholder={schema?.date ? 'date, e.g. 2026-12-22T10:00:00Z' : 'text'} onChange={(event: React.ChangeEvent<HTMLTextAreaElement>) => onChange(event.target.value)} />;
 }
 
@@ -134,7 +138,7 @@ function Children({ value, pathKey, depth }: { value: NestedValue[] | { [key: st
 	const entries: [string | number, NestedValue][] = Array.isArray(value) ? value.map((item, index) => [index, item]) : Object.entries(value);
 	return <>
 		{entries.map(([name, child], index) => <Box key={name} sx={index ? quietStyle('rowDivider') : undefined}>
-			<Node value={child} parent={value} parentKey={pathKey} name={name} position={index} siblings={entries.length} depth={depth} />
+			<Node value={child} parentKey={pathKey} name={name} position={index} siblings={entries.length} depth={depth} />
 		</Box>)}
 		{tree.edit ? <AddRow parentKey={pathKey} value={value} divided={entries.length > 0} />
 			: !entries.length && <Box as="p" sx={{ ...hint, padding: '8px 0' }}>{Array.isArray(value) ? 'No items yet.' : 'No fields yet.'}</Box>}
@@ -154,8 +158,8 @@ function NestedBlock({ path, children }: { path: NestedPath; children: React.Rea
 	</Box>;
 }
 
-const Node = React.memo(function Node({ value, parent, parentKey, name, position, siblings, depth }: {
-	value: NestedValue; parent: unknown; parentKey: string; name: string | number; position: number; siblings: number; depth: number;
+const Node = React.memo(function Node({ value, parentKey, name, position, siblings, depth }: {
+	value: NestedValue; parentKey: string; name: string | number; position: number; siblings: number; depth: number;
 }) {
 	const tree = useTree();
 	const path = React.useMemo<NestedPath>(() => [...(JSON.parse(parentKey) as NestedPath), name], [parentKey, name]);
@@ -188,13 +192,13 @@ const Node = React.memo(function Node({ value, parent, parentKey, name, position
 		<Box sx={{ ...editRowSx, padding: '0 4px 0 12px' }} data-thing-nested-row={type}>
 			<Box display="grid" flex="1 1 0" minWidth={0} padding="5px 0">
 				{inList ? <Box as="span" sx={quietStyle('fieldLabel')}>{label}</Box>
-					: <NameInput name={name} parent={parent} disabled={tree.disabled} autoFocus={tree.focusKey === pathKey} onCommit={next => tree.rename(path, next)} />}
+					: <NameInput name={name} path={path} disabled={tree.disabled} autoFocus={tree.focusKey === pathKey} onCommit={next => tree.rename(path, next)} />}
 				{container ? <Box as="span" sx={hint}>{nestedSummary(value)}</Box>
 					: <ValueInput value={value} type={type} label={label} hint={schema} disabled={tree.disabled} onChange={next => tree.act(root => setNestedValue(root, path, next))} />}
 				{schema?.description && <Box as="span" sx={hint}>{schema.description}</Box>}
 				{mismatch && <Box as="span" sx={{ ...hint, color: DANGER }}>The schema expects {NESTED_TYPES[schema.type].label.toLowerCase()} here.</Box>}
 			</Box>
-			<Box as="select" sx={mismatch ? { ...typeSelectSx, color: DANGER } : typeSelectSx} value={type} disabled={tree.disabled} aria-label={`Value type of ${label}`}
+			<Box as="select" sx={typeSelectSx} aria-invalid={mismatch || undefined} value={type} disabled={tree.disabled} aria-label={`Value type of ${label}`}
 				title={schema ? `Schema type: ${schema.schemaType}${schema.required ? ' (required)' : ''}` : 'Value type'}
 				onChange={(event: React.ChangeEvent<HTMLSelectElement>) => { const next = event.target.value as NestedType; tree.act(root => setNestedValue(root, path, convertNestedValue(nestedValueAt(root, path) ?? null, next))); }}>
 				{NESTED_TYPE_IDS.map(id => <option key={id} value={id}>{NESTED_TYPES[id].label}</option>)}
@@ -247,10 +251,11 @@ export function ThingNested({ thing, schema, edit = false, disabled = false, ind
 		}
 		return next;
 	}), [act]);
+	const problem = React.useCallback((path: NestedPath, to: string) => nestedRenameProblem(nestedValueAt(latest.current, path.slice(0, -1)), String(path[path.length - 1]), to), []);
 	const isOpen = React.useCallback((key: string, depth: number) => open.keys[key] ?? open.all ?? depth < openDepth, [open, openDepth]);
 	const toggle = React.useCallback((key: string, depth: number) => setOpen(current => ({ ...current, keys: { ...current.keys, [key]: !(current.keys[key] ?? current.all ?? depth < openDepth) } })), [openDepth]);
-	const tree = React.useMemo<Tree>(() => ({ edit, disabled, indent, fields: schema?.fields, focusKey, isOpen, toggle, act, add, rename }),
-		[edit, disabled, indent, schema?.fields, focusKey, isOpen, toggle, act, add, rename]);
+	const tree = React.useMemo<Tree>(() => ({ edit, disabled, indent, fields: schema?.fields, focusKey, isOpen, toggle, act, add, rename, problem }),
+		[edit, disabled, indent, schema?.fields, focusKey, isOpen, toggle, act, add, rename, problem]);
 
 	const container = nestedIsContainer(thing);
 	const rootType = nestedTypeOf(thing);

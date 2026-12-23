@@ -24,6 +24,9 @@ test('changing a value type keeps what the new type can hold', () => {
 	assert.deepEqual(convertNestedValue('{"a":1}', 'thing'), { a: 1 });
 	assert.deepEqual(convertNestedValue('[1,2]', 'list'), [1, 2]);
 	assert.deepEqual(convertNestedValue('hello', 'list'), ['hello']);
+	assert.equal(convertNestedValue(['hello'], 'text'), 'hello');
+	assert.equal(convertNestedValue(['7'], 'number'), 7);
+	assert.equal(convertNestedValue(['a', 'b'], 'text'), '[\n  "a",\n  "b"\n]');
 	assert.deepEqual(convertNestedValue('hello', 'thing'), { value: 'hello' });
 	assert.deepEqual(convertNestedValue({ a: 1, b: 2 }, 'list'), [1, 2]);
 	assert.deepEqual(convertNestedValue(['x', 'y'], 'thing'), { 1: 'x', 2: 'y' });

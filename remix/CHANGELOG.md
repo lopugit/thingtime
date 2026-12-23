@@ -388,7 +388,7 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
-- 2026-12-22: **Definitions are edited on their own page, with a nested
+- 2026-12-23: **Definitions are edited on their own page, with a nested
   field editor.** The "Edit definition" dialog is gone. Builder Components,
   Actions, Schemas, Data and every other generically writable Thing now open
   their `/thing/<id>` page, where the **Thing data** section shows the saved

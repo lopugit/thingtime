@@ -726,7 +726,7 @@ function GenericThingPage() {
 		if (!editing && wantsEdit) setSearchParams(current => { const next = new URLSearchParams(current); next.delete('edit'); return next; }, { replace: true });
 	};
 	const dataPanel = (heading: string | null) => (
-		<ThingDataPanel thing={diagnostic ? null : thing} detail={detail} heading={heading} canEdit={canEditData} editing={canEditData && editingId === id} onEditing={setEditingData} onSaved={refreshThing} />
+		<ThingDataPanel thing={diagnostic ? null : thing as { id: string; crystal?: unknown } | null} detail={detail} heading={heading} canEdit={canEditData} editing={canEditData && editingId === id} onEditing={setEditingData} onSaved={refreshThing} />
 	);
 	const sections = thingDetailSections({ hasThing: !!thing, showPreview: showPreview && !isMetadataThing, showData });
 	const primaryKind = kinds[0] || 'thing';

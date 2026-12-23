@@ -122,7 +122,7 @@ program composer and Timeline branch edits. Do not write a JSON form by hand.
   trailing chevron.
 - Editing: the whole tree sits on one `fieldRows` wash. A row holds the name
   input over the value input, then the value type (Text, Number, Yes / No,
-  Thing, List, Empty) and a ⋯ menu (Move up, Move down, Duplicate, Remove). A
+  Thing, List, Empty; a plain theme dropdown with only layout set) and a ⋯ menu (Move up, Move down, Duplicate, Remove). A
   Thing or List ends with an "add field" / "add item" row that offers the
   schema's missing fields first and then every value type.
 - Depth is never a box. With **Indent** on, nested rows sit behind one guide

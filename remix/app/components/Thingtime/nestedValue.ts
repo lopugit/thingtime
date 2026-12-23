@@ -41,6 +41,8 @@ export function convertNestedValue(value: NestedValue, type: NestedType): Nested
 	const from = nestedTypeOf(value);
 	if (from === type) return value;
 	if (type === 'empty') return null;
+	// A list of one plain value turns back into that value, so text → list → text is a round trip.
+	if (Array.isArray(value) && value.length === 1 && !nestedIsContainer(value[0]) && type !== 'thing') return convertNestedValue(value[0], type);
 	if (type === 'text') return from === 'empty' ? '' : nestedIsContainer(value) ? JSON.stringify(value, null, 2) : String(value);
 	if (type === 'number') {
 		if (typeof value === 'boolean') return value ? 1 : 0;

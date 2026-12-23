@@ -672,8 +672,9 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
 - [ ] Switch Indent off and on: off shows nested fields flush under a breadcrumb such as "render › props", on shows them behind one guide line. Expand all and Collapse all work, and the Indent choice survives a reload. No row is boxed inside another box at any depth.
 - [ ] In Source mode, type invalid JSON: Save is disabled, the error is named, and Fields is unavailable until the JSON parses. Leave the page with unsaved edits, come back, and confirm the draft is restored. Save the Thing in a second tab, then confirm the first tab's stale draft is refused rather than written over the newer version.
 - [ ] Check every former dialog entry point lands on the page editor: Builder item menu → Edit definition, the Builder Things list → Edit definition, an Action's page → Edit definition, the navigation logo's page menu, opening an owned Component from Builder, and an old `/builder?thing=<id>` link.
-- [ ] Repeat at 360px and on desktop, in a light and a dark theme, and in the Builder Thingtime interface. Long names and long values wrap, the type picker and ⋯ menu stay on screen, Save stays reachable at the end of a long definition, and nothing scrolls sideways.
+- [ ] Repeat at 360px and on desktop, in a light and a dark theme, and in the Builder Thingtime interface. Long names and long values wrap, long text values grow with their content, the type picker and ⋯ menu stay on screen, Cancel and Save sit in the editor's toolbar, and nothing scrolls sideways. Click an add-field or ⋯ menu item the moment the menu opens and confirm the item is chosen.
 - [ ] New Action → full program, and a Timeline branch checkout, edit their fields with the same nested rows.
+- [ ] Type into a value in a Thing with several hundred fields at 360px with a 4× CPU slowdown. Only the edited row and its parents redraw; sibling rows must not (`nestedRenameProblem` is read through the tree, not passed to each row).
 
 ## iOS incoming share sheet
 
