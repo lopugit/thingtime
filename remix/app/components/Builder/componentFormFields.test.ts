@@ -36,6 +36,6 @@ test('menu form activation snapshots native fields before awaiting editors and r
 	const unregister = registerComponentFormField(element, () => new Promise<Record<string, unknown>>(resolve => { finish = () => { doc = 'new-json'; plain = 'new-text'; resolve({ doc, plain }); }; }));
 	const pending = captureComponentFormFields(root, node => node === root ? { text, doc, plain } : { doc, plain }, () => true);
 	text = 'later'; finish();
-	assert.deepEqual(await pending, { text: 'clicked', doc: 'new-json', plain: 'new-text' });
+	assert.deepEqual(await pending, [{ text: 'clicked', doc: 'new-json', plain: 'new-text' }]);
 	unregister();
 });

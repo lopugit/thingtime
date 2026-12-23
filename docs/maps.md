@@ -114,7 +114,7 @@ empty values count as absent.
 | `stops[].window` | Arrival window `{start?, end?}` as `HH:MM`. Arriving early waits until `start`; arriving after `end` is late. |
 | `rules` | `[{before, after}]` stop IDs; `before` is always visited first. |
 | `departAt` | Route start, `08:00` by default. |
-| `priorityMode` | `prefer` (default) pulls prioritised stops earlier as a soft cost. `strict` finishes each priority level before the next, then the rest. |
+| `priorityMode` | `prefer` (default) pulls prioritised stops earlier as a soft cost. `strict` finishes each priority level before the next, then the rest. `tiered` (1.6.0) plans level by level; see [priority levels](#priority-levels). |
 | `costSource` | `road` (default) or `straight`. |
 | `fixedStart`, `fixedEnd` | Keep the first or last requested stop in place. `fixedStart` defaults to true, `fixedEnd` to true unless `roundtrip`. |
 
@@ -140,10 +140,10 @@ that contradict a fixed end or a strict priority return 400 naming the stops.
 Windows are soft: the search strongly avoids lateness and reports what remains.
 The solver is a heuristic (nearest-neighbour start, 2-opt, Or-opt, then seeded
 restarts), so it returns a good order rather than a proven optimum. Its time
-budget bounds improvement only. Pricing and first placing the stops has no stop
-limit, but returns 503 if it would hold the shared server for more than five
-seconds or use up its memory. Otherwise every stop is placed. The same request
-and travel times give the same order unless a slow server reaches that budget.
+budget bounds improvement only: every stop is placed first, however many there
+are. `budgetReached: true` in the reply means that a slow server ended the
+improvement early (see [time budget](#time-budget)). Without it, the same request
+and travel times give the same order.
 
 Results are stable for ties. An input order that is already as good comes back
 unchanged, so optimising `orderedStopIds` again returns the same order. Stops
@@ -179,9 +179,10 @@ The reply adds:
 | `reason` | The stop is left out because |
 | --- | --- |
 | `too-long` | Its drive, service, buffer and the break are longer than a day. |
-| `window` | Its arrival window cannot be met inside the hours, even alone. |
+| `window` | Its arrival window cannot be met inside the hours when it is the only stop of a day. |
 | `rule` | A stop that must come before it is unassigned. |
-| `max-days` | It did not fit in `maxDays` days. |
+| `max-days` | It did not fit in `maxDays` days, or on the listed free days. |
+| `date` | None of its dates is a day of the plan, or it has no room on them (1.6.0). |
 
 Every stop is in exactly one day or in `unassigned`. The start stop is visited
 once, on day 0; later days only leave from it. `orderedStopIds`, `totals` and
@@ -206,7 +207,159 @@ so a prioritised stop can still be left out while others are placed.
 `routeDays.ts` orders the whole route first, cuts it where a day is full, then
 moves and swaps stops between days and reorders each day while that lowers the
 cost. It never drives more than that first cut, unless soft priorities or
-windows ask for it. The day search has its own 1.5 second budget.
+windows ask for it. The day search has its own 1.5 second budget; see
+[time budget](#time-budget).
+
+### Free days, must-do dates and priority levels (api.maps 1.6.0)
+
+All of these fields are optional additions to `optimize`. A request without them
+gets the reply that 1.5.0 gave.
+
+#### Free days
+
+`days.dates` lists the days you are free, in any order and any number. It
+replaces `startDate` and `skipWeekdays`; sending both returns 400. An entry is
+`"YYYY-MM-DD"`, or an object that changes the hours of that date only:
+
+```json
+{
+  "dayStart": "08:00", "dayEnd": "17:00", "breakMinutes": 30,
+  "dates": ["2027-01-01", { "date": "2027-01-02", "dayEnd": "13:00" }, "2027-01-07"]
+}
+```
+
+An entry may set `dayStart`, `dayEnd`, `maxMinutesPerDay` and `breakMinutes`. A
+field it leaves out keeps the value from `days`. A day ends at the earlier of
+`dayEnd` and `dayStart` plus `maxMinutesPerDay`. With `maxDays`, only the
+earliest dates are used. A repeated or invalid date returns 400, and so does an
+empty list: a plan needs at least one free day. Leave `dates` out to plan without
+dates.
+
+The days are used from the first one on. A free day without stops is returned
+with an empty `stopIds`, but only before a day that has some.
+
+#### Must-do dates
+
+| `stops[]` field | Meaning |
+| --- | --- |
+| `dates` | The stop is done on one of these dates. An empty list counts as absent, unlike an empty `days.dates`. |
+| `earliestDate`, `latestDate` | Not before, and not after, this date. |
+
+The fields combine, and each counts on its own. They need `days.dates` or
+`days.startDate`, and a fixed start or end cannot have them; otherwise the reply
+is 400. They are hard: a stop is never put on another date. When no allowed date
+is a day of the plan, or the allowed days are full, the stop is `unassigned`
+with reason `date`, also when it is too long or its window is closed. Two stops whose rule contradicts their dates return 400.
+
+With `startDate`, a stop can have a date far ahead. Working days without stops
+are then left out of `days`, so read the `date` of a day instead of counting
+`index`. With `fixedStart:false` a stop with dates can be the start point; it is
+visited on its own day, and earlier days only leave from it.
+
+#### Priority levels
+
+`priorityMode:'tiered'` fills the days level by level: priority 1, then 2, and so
+on, then the stops without a priority. A less important stop may share a day with
+more important ones, also between two of them. It never pushes one out of the
+plan, and never past its best place by more than `priorityTolerance` allows.
+
+The best place of a stop is the one it has in a plan without the less important
+stops. Stops that a rule puts before it, and all stops with dates, are part of
+that plan.
+
+| `priorityTolerance` field | Meaning |
+| --- | --- |
+| `days` | How many free days later a more important stop may end up. 0 by default. It counts the days of the plan: with 1 January and 1 March free, one day later is 1 March. |
+| `minutes` | How many minutes later it may be reached on the day of its best place. Absent means any delay inside that day. It does not apply once the stop is on another day. |
+
+- Must-do dates come before every priority. A stop with dates keeps its date even
+  when a priority 1 stop without dates then moves to another day or has no room.
+  When two stops with dates cannot both fit, the more important one stays.
+- The tolerance is also used when it is the only way to find room for a stop.
+- A rule that puts a less important stop before a more important one is fine
+  here. The first one is planned early, together with the stop that waits for it.
+  When the two do not fit, it goes back to its own level.
+- The start point, and a fixed end, are planned with the first level. When there is
+  no room for the end, the least important stop stays out: one without dates
+  first, then the one with dates that has the least important level. An end that
+  a rule puts after a less important stop is planned together with that stop.
+- Without `days` the route is one long day. `priorityTolerance.minutes` applies
+  and `days` does nothing. Windows are soft there, as in the other modes: a
+  stop can be late, and `violations` lists it.
+
+In `strict` mode the order of the levels comes before the dates: levels still
+come one after another across the days, so a stop whose dates do not agree with
+that is left out with reason `date`. In `prefer` mode stops with dates are placed
+first, then the others.
+
+A stop may only fit when another one takes the break of the day before it: a
+visit at 13:20 on a day that ends at 14:35, for example. A request with one of
+the fields of this section gets such a stop planned. One without them still gets
+it back as `unassigned`, as in 1.5.0.
+
+#### Reply
+
+- `date` on every `schedule` entry of a request that uses one of these fields,
+  when the days have dates.
+- `freeMinutes` on every `days` entry of such a request: working time left over.
+- `priorityDelay:{days, minutes}` on a `schedule` entry that less important stops
+  made later than its best place. Absent when there is no delay. `minutes` is 0
+  when the stop moved to another day.
+- `budgetReached:true` when a slow server ended the search early; see
+  [time budget](#time-budget). It is the only one of these fields that a request
+  without a schedule field can also get. Absent otherwise.
+
+### Time budget
+
+The solver has no limit on stops, days or levels. It searches for at most 3.4
+seconds: 1.5 on the order of the whole route, 0.4 on choosing a start point when
+`fixedStart` is false, and 1.5 on the days. The levels of a `tiered` plan share
+that time. Working out the travel times and giving every stop its first place come
+on top.
+
+The search is counted as work rather than measured by the clock, so the same
+request gives the same plan. On a server that is too slow for that, the clock
+stops the search and the reply says `budgetReached: true`. That plan is complete
+and keeps every hard rule, but asking again later can give a better one. What is
+promised about priority, and about which of two dated stops stays, then only
+holds for the plans the solver got to compare.
+
+Nothing else on that server process runs during a calculation, so one request may
+hold it for at most 15 seconds. When every stop has been looked at by then, the
+reply is the best plan so far with `budgetReached: true`. Only a request without
+such a first complete plan gets 503, and so does one with too little free memory
+for the travel table, from roughly 8,000 different locations on.
+
+What a stop can do on a free day is worked out once for all dates with the same
+hours, so many dates cost little. Many dates that each have hours of their own
+cost more: 1,000 stops with 20,000 such dates took 11 seconds, and 3,000 stops with
+50,000 got 503 after 15 seconds.
+
+Measured on an Apple silicon Mac that was also doing other work, on 24 December
+2026, 12 runs for each number: `costSource:'straight'`, three levels, a third of
+the stops dated, a tenth with a window, and 15 to 63 free days.
+
+| Stops | `tiered` | `prefer` | `strict` | `tiered`, free start | `prefer`, free start | `strict`, free start |
+| --- | --- | --- | --- | --- | --- | --- |
+| 200 | 0.5 to 0.9 s | 0.7 to 1.3 s | 1.3 to 2.0 s | 0.4 to 0.7 s | 0.8 to 1.3 s | 1.9 to 2.6 s |
+| 350 | 0.6 to 1.3 s | 0.7 to 1.4 s | 1.5 to 2.9 s | 0.6 to 1.3 s | 0.7 to 1.4 s | 1.9 to 2.8 s |
+| 500 | 0.8 to 1.3 s | 0.8 to 1.1 s | 1.6 to 2.1 s | 1.1 to 1.4 s | 1.1 to 1.6 s | 2.0 to 2.9 s |
+
+`budgetReached` was set in 11 of these 216 runs. Larger requests, measured once with
+a fixed start: 1,000 stops took 0.9 to 1.9 seconds, 2,000 took 1.7 to 2.6, and
+4,000 took about 6. A plan with 7,000 stops took 12 seconds, so at some size above
+that the 15 seconds are not enough.
+
+With many free dates that share their hours, `tiered` and a fixed start, 3 runs each:
+
+| Stops | Free dates | Request size | Time |
+| --- | --- | --- | --- |
+| 500 | 3,650 | 98 KB | 0.8 s |
+| 1,500 | 20,000 | 412 KB | 1.3 to 1.5 s |
+| 3,000 | 50,000 | 955 KB | 2.4 to 2.7 s |
+
+The plan is a heuristic. It checks every hard rule, but on a full calendar it can
+miss a way to fit one more stop.
 
 ### Provider usage of one `road` request
 
@@ -276,6 +429,60 @@ button minimum dimensions to retain screen touch targets. Native top-layer menus
 and dialogs retain viewport positioning. Empty marker-anchor space leaves neighbouring controls and the map
 surface available for pointer input. Use native or authored action targets for
 marker interactions.
+
+The children of a `tt-mapbox` are its marker, drawn once for each point. This
+works in both places a map can be written:
+
+- **On a page**, child blocks of a `tt-mapbox` element block. A child may be a
+  saved Component block.
+- **Inside a Component's `render` tree**, `children` of the `tt-mapbox` node.
+  They are ordinary elements: `ttIf`, `ttExpr`, `ttEach`, `ttAction` and named
+  fields work as they do elsewhere in the Component. A Component cannot place
+  another saved Component yet, in a marker or anywhere else in its tree.
+
+```json
+{ "tag": "tt-mapbox", "props": { "pointsSource": { "action": "list-stops" } }, "children": [
+  { "tag": "strong", "children": ["{point.label}"] },
+  { "tag": "button", "ttAction": "visit-stop", "ttActionInputs": { "stop": "{point.id}" }, "children": ["Visit"] }
+] }
+```
+
+A marker reads `point`, `item`, `markerGroup` and `map`, plus everything the
+Component or page around it can read. Those four names always mean the marker's
+own point: an outer row's `item` or an argument called `point` is not visible
+there, also when the map sits in a menu trigger, in a dialog part or in an older
+child template with a slot. A child template used inside a marker sees only its
+`props`, as everywhere, so pass it `{point.id}`. A map without children keeps the
+default pins.
+
+Each marker is its own form. A button in a marker sends its static inputs, then
+the named fields around the map, then its own marker's fields, each beating the
+one before; fields in other markers are never sent, and in a keyed list row the
+static inputs also beat every field outside that row. A row inside a marker beats
+the marker, and a marker inside a row beats the row. Enter in a marker's field
+presses that marker's button, and a required field in another marker does not
+stop it. A button outside every marker reads the whole form, markers included.
+
+- On a page, the fields around the map count only when a `fieldset` holds them
+  and the map. Without one, the marker alone is the form.
+- Radio buttons with the same `name` in one form are one group for the browser,
+  so choosing one in a marker clears the choice in another. Keyed list rows have
+  the same limit. Put the point in the name, or give each marker its own form
+  with another control, such as a `select`.
+
+Marker children give no new access. Reference discovery reads the saved children
+in a Component and in page blocks, and a name that comes from point data, or from
+an argument called `point`, `item`, `markerGroup` or `map`, grants nothing. Write
+Actions and files literally. In a shared Component or page, a marker reference is
+checked on save and rebound in a copy like any other: the marker rows of
+`referencePositions.fixture.ts` list the positions. Only the owner adds a marker
+control whose Action comes from the point, or changes the point data it reads. In Edit the map shows the marker
+once, without a point, and each element is selected and edited in place.
+
+The markers of one map share one time allowance and one tier budget. If the
+template takes too long, the markers that do not fit wait for one **Keep drawing**
+button below the map. Known limit: every zoom step works out all markers again
+and starts a new allowance, so keep marker templates light.
 
 Optional `markerGroupPath` reads an explicit key from `{point,item}`. Equal
 nonempty string/finite-number keys associate visuals; missing keys and unrelated
