@@ -142,6 +142,35 @@ Builder app folder, or the page itself. The server works it out; a page never
 sends it. Other features add their own entry to `APP_CONSENT_PURPOSES`.
 Deleting the app root deletes its agreements.
 
+### Choosing what is included
+
+`GET` and `POST /api/v1/things/share-items` (`api.things-share-items` 1.0.0,
+`app/api/utils/things/shareItems.ts`) list the parts of a parent Thing and
+change several of them together. Only the owner's own session may use it. The
+parts come from three places:
+
+- **Stored references** of a page or Component, from the same traversal that
+  serves shared pages. `includedByRoot` means that everyone who can open the
+  parent already gets the part, whatever its own audience says. The screen
+  shows it ticked and locked.
+- **Folder children**, in pages of 25. A folder never lends its audience to
+  what is inside.
+- **Approved scopes** of the owner's Actions: one line per rule with a count,
+  because Things found by a search are named nowhere in the page.
+
+Something another person owns is listed and cannot be ticked. A save sends the
+revision of each part it changes. All changes run in one transaction: one stale
+revision answers 409 and nothing is saved. Things whose audience was never
+stored as rows have no revision, so the list derives one from the stored
+audience. Comment and Edit need `tt:custom`, which makes everyone else
+read-only; the save is refused unless it adds that entry by name, and the
+screen says so first. A save too large for one transaction changes nothing and
+the owner may send it 20 parts at a time.
+
+The `requestId` of a save is stored in a protected row owned by the sender
+(`crystal.family: 'receipt'`, `app/api/utils/things/requestReceipt.ts`), so a
+retry returns the first answer.
+
 ## Other growing authorization collections
 
 Groups already store members as relational Things. Group/member admission

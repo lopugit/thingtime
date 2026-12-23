@@ -13,6 +13,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-23: **Choose what is included when you share.** The share dialog of a
+  page, Component, Action or folder you own has a new **Choose what is
+  included** section. Tick people, groups and roles, then tick View, Comment,
+  Edit and Run for each part. Parts the page already shows are ticked and
+  locked. Everything is saved together or not at all. Groups can say what they
+  are for. APIs: `api.things-share-items` 1.0.0, `api.groups` 1.3.0
+  (`description`). See `docs/relational-access.md`. **Claude (AI)**
 - 2026-12-23: **A shared page can load rows its owner approved.** On an Action
   that only reads, the owner can tick **May load when the page opens**. A
   visitor who may run it is asked once per app and told that the owner will see

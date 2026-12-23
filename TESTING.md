@@ -34,6 +34,17 @@ Manual, with two synthetic accounts, one group and a synthetic board that has
 - [ ] Remove the member from the group: the next click fails.
 - [ ] A saved rule the ticks cannot show appears as its own tick and survives
       saving unchanged.
+- [ ] Share dialog of a page or folder you own: **Choose what is included** is
+      collapsed. Its rows cannot be ticked until a person, group or role is.
+- [ ] A part the page uses shows View ticked and locked with "Included because
+      this page uses it". Another person's part has no ticks and says why.
+- [ ] Ticking Edit ticks and locks View and Comment. On a part that others can
+      open, a line says that everyone else will only be able to read it.
+- [ ] Change one part in a second tab, then save here: nothing is saved, the
+      message names the part, and the list shows the new state.
+- [ ] A folder lists what is inside, **Show more** loads the next page, and a
+      folder inside it opens with **Open** and returns with **Back to**.
+- [ ] A new group can say what it is for, and the text shows beside its tick.
 - [ ] Desktop and 390 px, light and dark, and keyboard only: every tick has a
       visible focus ring, and long names wrap.
 ## Editing Components in place (2026-12-18)

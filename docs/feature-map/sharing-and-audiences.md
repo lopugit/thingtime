@@ -31,6 +31,9 @@ for migration, concurrency, reporting recovery and verification.
 | Run scope: what those runs may touch (grammar, program hash, saved row) | `app/api/utils/actions/runScope.ts`, `app/routes/api/v1/actions/run-scope` |
 | Delegated run policy, authorization and owner review | `app/api/utils/actions/delegatedRun.ts`, `app/routes/api/v1/actions/run` |
 | Agreed once per app (visitor + app root + purpose) | `app/api/utils/things/appConsent.ts`, `app/routes/api/v1/things/app-consent` |
+| Choose what is included: parts of a parent, all-or-nothing save | `app/api/utils/things/shareItems.ts`, `app/routes/api/v1/things/share-items`, `app/components/Sharing/ShareItems.tsx`, `shareItemsCore.ts` |
+| People, groups and roles ticks shared by the quiet share screens | `app/components/Sharing/WhoTicks.tsx` |
+| One write per request id | `app/api/utils/things/requestReceipt.ts` |
 | What a visitor may run on an open page, the notice and its Stop control | `pageDelegation` in `delegatedRun.ts`, `app/components/Builder/pageDelegation.tsx` |
 | Shared compositions (pages/components embedding media), collaborator writes | `app/api/utils/actions/sharedComposition.ts`, `compositionMediaCore.ts`, `forkCompositionCore.ts` |
 | Fork / private copy of shared Things | `app/components/Sharing/forkThingCore.ts`, `ForkSharedThingButton.tsx`, `app/routes/api/v1/things/fork` |

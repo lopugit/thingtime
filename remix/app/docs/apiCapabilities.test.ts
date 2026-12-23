@@ -1398,7 +1398,7 @@ test('private platform reporting registers scheduled lifecycle and chosen Charac
     'api.attachment-cleanup': '1.5.0', 'api.moderation-sweep': '1.3.0',
     'api.peers-sync': '1.2.0', 'api.notifications-email-weekly-summary': '1.2.0',
     'api.ai-models-sync': '1.4.0', 'api.backup-dispatch': '1.2.0',
-    'api.devices-observations-cleanup': '1.2.0', 'api.groups': '1.2.1'
+    'api.devices-observations-cleanup': '1.2.0', 'api.groups': '1.3.0'
   };
   for (const [feature, version] of Object.entries(versions)) {
     assert.equal(source.features[feature], version, feature);

@@ -12426,6 +12426,23 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     responseExamples: [{ status: 200, description: 'Saved.', body: { ok: true, purpose: 'page-load', agreed: true } }, { status: 404, description: 'The page is not visible to this visitor.', body: { ok: false, error: 'Page not found' } }]
   }),
   endpoint({
+    id: 'things-share-items', featureVersion: '1.0.0', contractVersion: '1.0.0', group: 'things',
+    title: 'Choose what is included', endpoint: '/api/v1/things/share-items', methods: ['GET', 'POST'],
+    summary: 'List everything that comes with a parent Thing and share several parts in one all-or-nothing save.',
+    detail: 'GET root lists the parts of a page, component or other shareable Thing (source dependency: what it stores a reference to), of a folder (source folder: its direct children, newest first), and, for each of your own Actions in either list, what its approved runs reach (source scope: one row per rule with a count of matching Things now, or null when it could not be counted). Follow nextCursor until null; to look inside a folder, ask again with that folder as root. Each item has audience and run (Actions only) with its entries and the revision they were read at. includedByRoot means everyone who can open the parent already sees that part, whatever its own audience says; the list uses the same traversal as shared pages. canShare is false, with a reason, for Things somebody else owns, rules, app data and Things that take the audience of another Thing. ' +
+      'POST { root, requestId, changes } applies every change or none. A change names an id and audience and/or run, each with add, remove and the expectedRevision from the list (null is a valid revision). One stale revision answers 409 and changes nothing. Audience entries are tt:user/<username> and tt:group/<group id>, optionally /comment or /write, and tt:custom; run entries are the first two without a suffix. Adding /comment or /write to a Thing without tt:custom requires adding tt:custom in the same change, because it makes everyone else read-only. Sending the same requestId and changes again answers with the first result. A save too large for one transaction answers 413 with tooLarge and changes nothing; send it in parts. Sharing a page or folder never changes the audience of its parts by itself.',
+    auth: { mode: 'session', description: 'The owner’s own full session on Thingtime storage; writes are same origin. App tokens, personal access tokens, temporary accounts and Characters are refused.' },
+    steps: ['Negotiate api.things-share-items 1.0.0 at the selected origin.', 'GET the list and show locked and unavailable parts as such.', 'Say what tt:custom does before adding it.', 'POST the changes with a new requestId and the revisions you read.', 'On 409, read the list again and let the owner decide again.'],
+    requestExamples: [
+      { name: 'List parts', description: 'What a page includes.', method: 'GET', query: { root: '<page-id>' } },
+      { name: 'Share two parts', description: 'A role edits a component and runs an Action.', method: 'POST', body: { root: '<page-id>', requestId: '<uuid>', changes: [{ id: '<component-id>', audience: { add: ['tt:custom', 'tt:group/<group-id>/write'], remove: [], expectedRevision: '<revision>' } }, { id: '<action-id>', run: { add: ['tt:group/<group-id>'], remove: [], expectedRevision: null } }] } }
+    ],
+    responseExamples: [
+      { status: 200, description: 'One page of parts.', body: { ok: true, root: { id: '<page-id>', name: 'Board', kind: 'webpage' }, items: [{ id: '<action-id>', kind: 'action', name: 'Create task', source: 'dependency', usedBy: { id: '<component-id>', name: 'Rows' }, neededToRender: false, includedByRoot: true, canShare: true, audience: { entries: ['tt:user'], revision: '<revision>' }, run: { entries: [], revision: null, ready: true } }], nextCursor: null } },
+      { status: 409, description: 'Something changed. Nothing was saved.', body: { ok: false, error: 'Who can use “Create task” changed. Nothing was saved. Open the list again.' } }
+    ]
+  }),
+  endpoint({
     id: 'things-pins', featureVersion: '1.0.0', contractVersion: '1.0.0', group: 'things',
     title: 'Thing browser pins', endpoint: '/api/v1/things/pins', methods: ['GET', 'POST'],
     summary: 'Private ordered pins scoped to an exact page and complete parent path.',
@@ -12727,12 +12744,14 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'groups',
-    featureVersion: '1.2.1', contractVersion: '1.2.1',
+    // 1.3.0: optional description.
+    featureVersion: '1.3.0', contractVersion: '1.3.0',
     group: 'things',
     title: 'Audience groups',
     endpoint: '/api/v1/groups',
     summary: 'Reusable "share with these people" lists for custom-audience things.',
     detail:
+      'Version 1.3.0 adds an optional description on POST and PATCH (null clears it), returned with the group, so a group can say what the role is for. ' +
       'Groups power the custom visibility picker: make one once, then grant it on any thing with an acl entry tt:group/<group id> (optionally suffixed /comment or /write for capabilities — see the things endpoint). GET lists your groups with member profiles; POST { name, memberIds? } creates one (members are user ids); PATCH { id, name?, memberIds? } renames or REPLACES the member list whole for compatibility. PATCH { id, addMemberIds?, removeMemberIds? } applies an idempotent member delta and returns { membership: { id, memberCount } } so clients can send arbitrarily many members in successive bounded requests without returning the entire group each time. Replacement and delta fields cannot be mixed. DELETE { id } removes the group and its memberships. Members are stored relationally as group-member things (FUNDAMENTALS §3) so membership checks ride existing indexes. Group and membership totals have no product ceiling; group and member rows use the normal content storage accounting and subscription admission. Group writes serialize through the group root in one transaction; deleting a group retires every tt:group acl entry that referenced it (the entries become inert).',
     auth: { mode: 'session', description: 'Full session only — tokens and apps cannot manage your audience groups.' },
     methods: ['GET', 'POST', 'PATCH', 'DELETE'],
