@@ -508,6 +508,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   `.graphifyignore` skips the React copies and generated bundles in
   `docs/design`, which made up a third of the graph. (#1789)
 
+- 2026-12-23: **Desktop releases build again.** The installer that ships inside
+  Thingtime for Mac could start `git`, which on a Mac without developer tools
+  makes macOS ask to install them. A release test refused that, so every
+  desktop release from `main` stopped. The installer now starts `git` only in a
+  source checkout. **Claude (AI)**
 - 2026-12-23: **Definitions are edited on their own page, with a nested
   field editor.** The "Edit definition" dialog is gone. Builder Components,
   Actions, Schemas, Data and every other generically writable Thing now open
