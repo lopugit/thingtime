@@ -11,7 +11,8 @@ export const LOCAL_UI_ACTION = '$ui';
  * A keyed ttEach row reads its own entry as {itemState.<key>}. */
 export const ITEM_STATES = 'itemStates';
 const BANNED_ITEMS = new Set(['__proto__', 'constructor', 'prototype']);
-const itemName = (value: unknown): string | null =>
+/** The name an item's state is held under, or null when it may not have any. */
+export const itemName = (value: unknown): string | null =>
 	(typeof value === 'string' && value !== '' && value.length <= 512 && !BANNED_ITEMS.has(value)) || (typeof value === 'number' && Number.isFinite(value)) ? String(value) : null;
 const RESERVED = new Set(['__proto__', 'constructor', 'prototype', 'result', 'last', 'viewer', 'query', 'state', 'refreshing', 'targetIdentity', 'error', 'installing', 'installAvailable', 'hasSource', 'pending', 'pendingAction', 'page', ITEM_STATES]);
 const scalar = (value: unknown, limits: FeatureLimits): value is string | number | boolean =>

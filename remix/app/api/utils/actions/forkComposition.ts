@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import { createThing, deleteThing, fail, isFail, type Viewer, type Fail } from '../things/things';
 import { type SharedComposition } from './sharedComposition';
-import { rewriteComposition, rewriteCopiedActionIds } from './forkCompositionCore';
+import { rewriteComposition, rewriteCopiedActionIds, copiedThingId } from './forkCompositionCore';
 import { rewriteCopiedAttachmentReferences, bindCopiedTemplateMedia } from './forkMediaCore';
 import { compositionAttachmentIds } from './compositionMediaCore';
 import { copySharedAttachment, deleteAttachment, createReadyAttachmentPostInsertHook, createReadyAttachmentCommentInsertHook, inspectReadyAttachmentsForPost, inspectReadyAttachmentsForComment } from '../attachments/attachments';
@@ -37,8 +37,7 @@ export const forkComposition = async (viewer: Viewer, composition: SharedComposi
 	for (const ref of composition.requiredReferences) {
 		if (!composition.references.has(ref)) return fail(403, 'A referenced dependency is unavailable. Ask the owner to repair its sharing before copying.');
 	}
-	// An Action may use an id as an object key, and its keys start with a letter.
-	const ids = new Map(docs.map((doc) => [doc.shareId, deps.uuid().replace(/^\d/, (digit) => 'abcdef'[Number(digit) % 6])]));
+	const ids = new Map(docs.map((doc) => [doc.shareId, copiedThingId(deps.uuid())]));
 	const suffix = deps.uuid().slice(0, 8);
 	const created: string[] = [];
 	const files = new Map<string, string>();

@@ -205,7 +205,7 @@ test('find every reference in shared Components and pages', { skip: !base }, asy
 			assert.ok(JSON.stringify((await read(copy.data.id)).crystal.blocks).includes(copy.data.ids.find((id: string) => id !== copy.data.id)));
 		});
 
-		await t.test('a copied app reads and writes its own Things, and a copy of the copy does too', async () => {
+		await t.test('a copied or imported app reads and writes its own Things, and so does a copy of that', async () => {
 			const fields = [{ name: 'title', type: 'string' }];
 			const list = await create(['schema'], { name: `${key}-list`, fields }), unrelated = await create(['schema'], { name: `${key}-unrelated`, fields });
 			// Only a capability of the browser Action names this one.
@@ -230,7 +230,18 @@ test('find every reference in shared Components and pages', { skip: !base }, asy
 				] });
 			const buttons = await component('app', { render: root([browser, server, refused].map(({ id }) => ({ tag: 'button', ttAction: id, children: ['Go'] }))) }, ['tt:user']);
 			const app = await create(['webpage'], { name: 'Small app', blocks: [{ id: 'app', type: 'component', component: buttons.id }] }, ['tt:all']);
-			const sources = [list, declared, browser, server, refused, buttons, app];
+			const copied = [list, declared, browser, server, refused, buttons, app];
+			// A file also holds the app's folder, and what only that folder names.
+			const folder = await create(['folder'], { name: `${key}-app`, builderApp: true, metadata: { entryPointThingId: app.id } });
+			const note = await create(['data'], { name: `${key}-note`, title: 'From the folder' });
+			const reader = await create(['action'], { name: 'Read from the folder', actionKey: `${key}-reader`, capabilities: [{ capability: 'things.read' }], steps: [
+				{ op: 'things.get', id: note.id, ownedFolderId: folder.id },
+				{ op: 'return', value: { title: '$step.1.crystal.title', link: { ttExpr: ['concat', '/things?folder=', folder.id] } } }
+			] });
+			const inside = [...copied, note, reader];
+			const moved = await request('/api/v1/things/bulk', 'POST', { op: 'move', ids: inside.map(({ id }) => id), folderId: folder.id }, owner.cookie);
+			assert.ok(moved.data.results?.every((result: any) => result.ok), JSON.stringify(moved.data));
+			const sources = await Promise.all([folder, unrelated, ...inside].map(({ id }) => read(id)));
 
 			const press = async (actionId: string, title: string) => {
 				const prepared = await request('/api/v1/actions/run', 'POST', { action: actionId, inputs: { title }, execution: 'browser', executionVersion: '1.51.0' }, viewer.cookie);
@@ -243,14 +254,30 @@ test('find every reference in shared Components and pages', { skip: !base }, asy
 					return data;
 				} });
 			};
-			const previous = new Set<string>(sources.map(({ id }) => id));
-			let from = app.id;
-			for (const round of ['copy', 'copy of the copy']) {
-				const copy = await request('/api/v1/things/fork', 'POST', { id: from }, viewer.cookie);
-				assert.equal(copy.status, 200, copy.data.error);
-				for (const id of copy.data.ids) created.push({ id, cookie: viewer.cookie });
-				assert.equal(copy.data.copied, sources.length);
-				const things = await Promise.all((copy.data.ids as string[]).map((id) => read(id, viewer.cookie)));
+			const fork = async (id: string) => {
+				const { status, data } = await request('/api/v1/things/fork', 'POST', { id }, viewer.cookie);
+				assert.equal(status, 200, data.error);
+				return { root: data.id as string, ids: data.ids as string[] };
+			};
+			const transfer = (cookie: string) => async (id: string) => {
+				const exported = await request('/api/v1/things/export', 'POST', { ids: [id], includeChildren: true }, cookie);
+				assert.equal(exported.status, 200, exported.data.error);
+				const { roots, things } = exported.data.plan;
+				const { status, data } = await request('/api/v1/things/import', 'POST', { manifest: { format: 'thingtime.transfer', version: 1, roots, things, files: [] } }, viewer.cookie);
+				assert.equal(status, 200, data.error);
+				return { root: data.roots[0] as string, ids: Object.values(data.ids) as string[] };
+			};
+			const previous = new Set<string>(sources.filter(({ id }) => id !== unrelated.id).map(({ id }) => id));
+			let from = '';
+			for (const [round, start, make] of [
+				['copy', app.id, fork], ['copy of the copy', '', fork],
+				['import', folder.id, transfer(owner.cookie)], ['import of an export of the import', '', transfer(viewer.cookie)]
+			] as const) {
+				const imports = make !== fork;
+				const copy = await make(start || from);
+				for (const id of copy.ids) created.push({ id, cookie: viewer.cookie });
+				assert.equal(copy.ids.length, imports ? inside.length + 1 : copied.length, round);
+				const things = await Promise.all(copy.ids.map((id) => read(id, viewer.cookie)));
 				for (const { crystal: { forkOf: _from, ...crystal } } of things) for (const id of previous) assert.ok(!JSON.stringify(crystal).includes(id), `${round}: ${crystal.name} still holds ${id}`);
 				const named = (name: string) => things.find((thing) => thing.crystal.name === name).id as string;
 				const schemaId = things.find((thing) => thing.crystal.name.startsWith(list.crystal.name)).id;
@@ -261,11 +288,15 @@ test('find every reference in shared Components and pages', { skip: !base }, asy
 				for (const { id } of rows) created.push({ id, cookie: viewer.cookie });
 				assert.deepEqual(rows.map((row: any) => row.crystal.title).sort(), ['From the browser', 'From the server']);
 				await assert.rejects(press(named('Not copied'), 'x'), /^Error: 400 .*does not resolve to a schema you can see/, 'An id outside the copy gives no access');
+				if (imports) {
+					const read = await request('/api/v1/actions/run', 'POST', { action: named('Read from the folder'), source: 'component' }, viewer.cookie);
+					assert.deepEqual(read.data.result, { title: 'From the folder', link: `/things?folder=${copy.root}` }, JSON.stringify(read.data));
+				}
 				for (const { id } of things) previous.add(id);
-				from = copy.data.id;
+				from = copy.root;
 			}
 			assert.equal((await request(`/api/v1/things?schemaId=${list.id}`, 'GET', undefined, owner.cookie)).data.things.length, 0);
-			for (const source of [...sources, unrelated]) assert.equal((await read(source.id)).updatedAt, source.updatedAt, source.crystal.name);
+			for (const source of sources) assert.equal((await read(source.id)).updatedAt, source.updatedAt, source.crystal.name);
 		});
 	} finally {
 		for (const id of groups) await request('/api/v1/groups', 'DELETE', { id }, owner.cookie);

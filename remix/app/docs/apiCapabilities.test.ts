@@ -138,7 +138,7 @@ test('editable map uploads and numeric summaries require their deployed contract
   for (const [feature, minimum, previous] of [
     ['api.things', '1.84.3', '1.46.3'],
     ['api.things-update', '1.44.2', '1.15.1'],
-    ['api.webpages-resolve', '1.35.1', '1.8.1'],
+    ['api.webpages-resolve', '1.36.1', '1.8.1'],
 
 
     ['api.actions-run', '1.51.1', '1.38.0'],
@@ -219,10 +219,10 @@ test('JSON Action inputs and draft-saving suites negotiate both origin manifests
 	const wellKnown = thingtimeCapabilityManifest('https://thingtime.test').features;
 	for (const [feature, minimum, previous] of [
 		['api.things', '1.38.0', '1.32.0'], ['api.things-update', '1.12.0', '1.9.0'],
-		['api.actions-run', '1.51.1', '1.35.1'], ['api.webpages-suites-install', '1.8.0', '1.4.0']
+		['api.actions-run', '1.51.1', '1.35.0'], ['api.webpages-suites-install', '1.8.0', '1.4.0']
 	]) {
-		assert.equal(route[feature], feature === 'api.things' ? '1.84.3' : feature === 'api.things-update' ? '1.44.2' : feature === 'api.webpages-resolve' ? '1.35.1' : minimum);
-		assert.equal(wellKnown[feature].version, feature === 'api.things' ? '1.84.3' : feature === 'api.things-update' ? '1.44.2' : feature === 'api.webpages-resolve' ? '1.35.1' : minimum);
+		assert.equal(route[feature], feature === 'api.things' ? '1.84.3' : feature === 'api.things-update' ? '1.44.2' : feature === 'api.webpages-resolve' ? '1.36.1' : minimum);
+		assert.equal(wellKnown[feature].version, feature === 'api.things' ? '1.84.3' : feature === 'api.things-update' ? '1.44.2' : feature === 'api.webpages-resolve' ? '1.36.1' : minimum);
 
 
 
@@ -240,7 +240,7 @@ test('external avatar export requires the bounded-download contract on both mani
 
 test('emoji transfer, library and move capabilities reject pre-support origins', () => {
   const manifest = thingtimeCapabilityManifest('https://thingtime.test');
-  for (const [feature, version] of [['api.things-export', '1.19.1'], ['api.things-import', '1.16.0'], ['api.things', '1.38.0'], ['api.things-bulk', '1.13.0']]) {
+  for (const [feature, version] of [['api.things-export', '1.19.1'], ['api.things-import', '1.16.1'], ['api.things', '1.38.0'], ['api.things-bulk', '1.13.0']]) {
 
     assert.equal(manifest.features[feature].version, feature === 'api.things' ? '1.84.3' : version);
 
@@ -895,7 +895,7 @@ test('native aggregate chat activities have origin-scoped capability coverage', 
 test('service workspace clients negotiate the native builder contract', () => {
  const manifest = createApiCapabilitiesManifest();
  assert.equal(manifest.features['api.builder-workspaces'], '1.1.1');
- assert.equal(manifest.features['api.webpages-resolve'], '1.35.1');
+ assert.equal(manifest.features['api.webpages-resolve'], '1.36.1');
 
  for (const actual of [undefined, '1.0.0', '2.0.0']) assert.equal(capabilitySatisfies(actual, '1.0.1'), false);
  for (const actual of ['1.0.1', '1.0.2', '1.1.0']) assert.equal(capabilitySatisfies(actual, '1.0.1'), true);
@@ -1037,8 +1037,8 @@ test('live overview and saved source contracts exist on both origin manifests', 
   const route = createApiCapabilitiesManifest().features;
   const origin = thingtimeCapabilityManifest('https://thingtime.test').features;
   for (const [feature, minimum] of [['api.agent-overview', '2.3.0'], ['api.things', '1.38.0'], ['api.things-update', '1.13.0'], ['api.webpages-resolve', '1.18.0']]) {
-    assert.equal(route[feature], feature === 'api.things' ? '1.84.3' : feature === 'api.things-update' ? '1.44.2' : feature === 'api.webpages-resolve' ? '1.35.1' : '2.6.0');
-    assert.equal(origin[feature].version, feature === 'api.things' ? '1.84.3' : feature === 'api.things-update' ? '1.44.2' : feature === 'api.webpages-resolve' ? '1.35.1' : '2.6.0');
+    assert.equal(route[feature], feature === 'api.things' ? '1.84.3' : feature === 'api.things-update' ? '1.44.2' : feature === 'api.webpages-resolve' ? '1.36.1' : '2.6.0');
+    assert.equal(origin[feature].version, feature === 'api.things' ? '1.84.3' : feature === 'api.things-update' ? '1.44.2' : feature === 'api.webpages-resolve' ? '1.36.1' : '2.6.0');
 
 
 

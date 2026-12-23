@@ -106,9 +106,11 @@ for migration, concurrency, reporting recovery and verification.
   each time. A Thing that is left out answers like one that does not exist, and
   the rest of the page still draws. `sharedMembership.integration.test.ts` checks
   this (same setup as the two files above).
-- A private copy rewrites references by kind (`rewriteComposition`) and then the
-  values in Action steps by exact id (`rewriteCopiedActionIds`), both in
-  `actions/forkCompositionCore.ts`. A new step field that holds a value is
+- A private copy and an import rewrite references by kind
+  (`rewriteComposition`) and then the values in Action steps by exact id
+  (`rewriteCopiedActionIds`), both in `actions/forkCompositionCore.ts`. An
+  import file is untrusted, so `importTransfer` rewrites only a program that
+  `sanitizeActionCrystal` accepts. A new step field that holds a value is
   covered by itself; a new field with a fixed vocabulary goes in
   `FIXED_STEP_FIELDS`. Rows and ids outside the copy stay as written.
 - `npm --prefix remix run test:acl:relational` includes validator readiness,
