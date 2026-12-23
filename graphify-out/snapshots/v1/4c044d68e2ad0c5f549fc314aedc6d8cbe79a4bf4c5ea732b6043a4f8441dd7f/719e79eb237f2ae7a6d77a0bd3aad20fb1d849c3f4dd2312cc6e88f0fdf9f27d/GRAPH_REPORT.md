@@ -1,7 +1,7 @@
 # Graph Report - source  (2026-12-23)
 
 ## Corpus Check
-- 6546 files · ~11,665,272 words
+- 6546 files · ~11,665,347 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 126 file(s) not represented in the graph (top: (none) 36, .css 18, .plist 11)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `e5858644`
+- Built from commit: `e4b9e84f`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -8025,22 +8025,22 @@ Nodes (4): Behavior, PR #955 — Reusable native ARIA object programs, Standards
   PRs/1397-codex-device-location-history-private-device-location-and-alerts.md · relation: conceptually_related_to
 - `Environment Gateway and Index Lifecycle` → `Commander.app`  [AMBIGUOUS]
   TESTING.md · relation: conceptually_related_to
-- `Graphify Hook Preservation and Local/Vercel Branch Awareness` → `Fresh Worktree Bootstrap and Relative Hooks Path`  [AMBIGUOUS]
-  AI_ALL.md · relation: conceptually_related_to
 - `Bundled Page Design Mockup` → `Flashy SaaS Theme Design Image`  [AMBIGUOUS]
   docs/design/claude-design-mockup-v1/index.html · relation: semantically_similar_to
 - `Library Examples Catalog` → `Thingtime Isolated Map SDK Page`  [AMBIGUOUS]
   remix/scripts/library-browser-check.html · relation: conceptually_related_to
 - `Local object storage 1.1.0 signs HTTPS download ranges with a 60-second version- and Range-bound HMAC GET scope` → `Upload-start diagnostic uses the same connection and capabilities with an empty cloud folder`  [AMBIGUOUS]
   docs/feature-map/attachments-and-media.md · relation: conceptually_related_to
+- `Graphify Hook Preservation and Local/Vercel Branch Awareness` → `Fresh Worktree Bootstrap and Relative Hooks Path`  [AMBIGUOUS]
+  AI_ALL.md · relation: conceptually_related_to
 - `/api/v1/ai/connections endpoint` → `Canonical Thingtime Timeline history`  [AMBIGUOUS]
   MCP/README.md · relation: conceptually_related_to
 - `Thingtime Commander Raycast Extension` → `Command Icon Image`  [AMBIGUOUS]
   Commander/extensions/raycast/assets/command-icon.png · relation: references
-- `Device Model Identification` → `Private Saved Map Composition Things`  [AMBIGUOUS]
-  NOTES/device-location-history.md · relation: conceptually_related_to
 - `Graphify Knowledge Graph Workflow` → `Mobile File Sync Changelog Entries`  [AMBIGUOUS]
   remix/CHANGELOG.md · relation: conceptually_related_to
+- `Device Model Identification` → `Private Saved Map Composition Things`  [AMBIGUOUS]
+  NOTES/device-location-history.md · relation: conceptually_related_to
 - `Thingtime Pink Logo Master (SVG)` → `Thingtime Confetti Tile Pattern 2048x2048`  [AMBIGUOUS]
   remix/public/branding/presskit/thingtime-confetti-pattern-2048x2048.png · relation: conceptually_related_to
 
@@ -8061,7 +8061,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `remoteSyncProtocol.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.020591417237648756 - nodes in this community are weakly interconnected._
 - **Why does `FileSyncOwnerScope` connect `FileSyncOwnerScope` to `LocalizedError`, `NativeBackgroundPhotoUpload`, `ManagedFileReplica`, `NativePhotoBackupSummaries`, `.performFolderRequest`, `PhotoLibraryReader`, `MobileSyncTrash`, `NativePhotoUploadBudget`, `XCTestCase`, `MobileDeviceDiagnosticOutboxTests`, `Sendable`, `Foundation`, `LiDARUploadOutbox`, `MobileSyncStaging`, `MobileFolderInventory`, `NativeDeferredUpload`, `things-and-folders.md`, `MobileFolderStore`, `Error`, `MobileDeviceDiagnostics`, `NativeDeferredUploadClient`?**
-  _High betweenness centrality (0.054) - this node is a cross-community bridge._
+  _High betweenness centrality (0.055) - this node is a cross-community bridge._
 
 ### Low-confidence Hints
 _AMBIGUOUS edges — the extractor was unsure. Verify before acting on these._
