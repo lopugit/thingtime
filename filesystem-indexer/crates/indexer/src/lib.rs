@@ -671,11 +671,20 @@ impl IndexDatabase {
                 size: None,
                 score: 0,
             };
+            // The same boundary a scan has: a mount point is listed, but what
+            // is on that filesystem belongs only to a source of its own.
+            let on_source_filesystem = |path: &Path| {
+                configuration.sources.iter().any(|source| {
+                    path.starts_with(&source.root)
+                        && bounded_walk::same_device(&source.root, path).unwrap_or(false)
+                })
+            };
             let descend = entry
                 .as_ref()
                 .is_some_and(|entry| entry.file_type().is_some_and(|kind| kind.is_dir()))
                 && !skip_children
-                && policy.allows_container(&container)?;
+                && policy.allows_container(&container)?
+                && on_source_filesystem(changed);
             let record = candidate.map(|candidate| IndexRecord {
                 path: candidate.path,
                 name: candidate.name,
@@ -686,7 +695,13 @@ impl IndexDatabase {
                 score: 0,
             });
             let record = match record {
-                Some(record) if policy.allows_path(&record)? => Some(record),
+                Some(record)
+                    if policy.allows_path(&record)?
+                        && (configuration.sources.iter().any(|s| s.root == *changed)
+                            || changed.parent().is_some_and(on_source_filesystem)) =>
+                {
+                    Some(record)
+                }
                 _ => None,
             };
             observations.push(PathObservation {
@@ -885,13 +900,20 @@ impl IndexDatabase {
             order: if newest_first { "newest" } else { "oldest" }.into(),
             under: under.map(str::to_owned),
         };
-        // `/` sorts just before `0`, so this range is everything inside the folder.
-        let inside = under.map(|folder| {
-            (
-                format!("{}/", folder.trim_end_matches('/')),
-                format!("{}0", folder.trim_end_matches('/')),
-            )
-        });
+        // The exact path, then a range. `/` sorts just before `0`, so a folder's
+        // range is everything inside it; a file's range is empty.
+        let scope = match (path, under) {
+            (Some(path), _) => Some([path.to_owned(), String::new(), String::new()]),
+            (None, Some(folder)) => {
+                let inside = folder.trim_end_matches('/');
+                Some([
+                    folder.to_owned(),
+                    format!("{inside}/"),
+                    format!("{inside}0"),
+                ])
+            }
+            (None, None) => None,
+        };
         if limit == 0 {
             return Ok(page);
         }
@@ -900,25 +922,9 @@ impl IndexDatabase {
         } else {
             self.ignore_policies()?
         };
-        let mut statement = self.connection.prepare(if newest_first {
-            "SELECT h.id, h.path, h.kind, h.event, h.modified_at_ms, h.size, h.indexed_at_ms,
-                    p.id, p.modified_at_ms, p.size, p.indexed_at_ms
-             FROM record_history h LEFT JOIN record_history p ON p.id = (
-               SELECT id FROM record_history
-               WHERE path = h.path AND kind = h.kind AND id < h.id ORDER BY id DESC LIMIT 1)
-             WHERE h.id < ?1 AND (?2 IS NULL OR h.path = ?2)
-               AND (?4 IS NULL OR h.path = ?4 OR (h.path >= ?5 AND h.path < ?6))
-             ORDER BY h.id DESC LIMIT ?3"
-        } else {
-            "SELECT h.id, h.path, h.kind, h.event, h.modified_at_ms, h.size, h.indexed_at_ms,
-                    p.id, p.modified_at_ms, p.size, p.indexed_at_ms
-             FROM record_history h LEFT JOIN record_history p ON p.id = (
-               SELECT id FROM record_history
-               WHERE path = h.path AND kind = h.kind AND id < h.id ORDER BY id DESC LIMIT 1)
-             WHERE h.id > ?1 AND (?2 IS NULL OR h.path = ?2)
-               AND (?4 IS NULL OR h.path = ?4 OR (h.path >= ?5 AND h.path < ?6))
-             ORDER BY h.id LIMIT ?3"
-        })?;
+        let mut statement = self
+            .connection
+            .prepare(&history_sql(newest_first, scope.is_some()))?;
         let mut scanned = 0;
         loop {
             let batch = if policies.is_empty() {
@@ -928,14 +934,14 @@ impl IndexDatabase {
             };
             let rows = statement
                 .query_map(
-                    params![
-                        cursor,
-                        path,
-                        i64::try_from(batch).unwrap_or(i64::MAX),
-                        under,
-                        inside.as_ref().map(|range| range.0.as_str()),
-                        inside.as_ref().map(|range| range.1.as_str())
-                    ],
+                    params_from_iter(
+                        [
+                            SqlValue::from(cursor),
+                            SqlValue::from(i64::try_from(batch).unwrap_or(i64::MAX)),
+                        ]
+                        .into_iter()
+                        .chain(scope.iter().flatten().cloned().map(SqlValue::from)),
+                    ),
                     history_entry,
                 )?
                 .collect::<Result<Vec<_>, _>>()?;
@@ -1114,6 +1120,12 @@ impl IndexDatabase {
                     return Err(IndexerError::new(
                         "invalid_request",
                         "pass either after or before, not both",
+                    ));
+                }
+                if path.is_some() && under.is_some() {
+                    return Err(IndexerError::new(
+                        "invalid_request",
+                        "pass either path or under, not both",
                     ));
                 }
                 let (newest_first, cursor) = match before {
@@ -2865,6 +2877,38 @@ fn record_ignore_policy(
     Ok(())
 }
 
+/// Reads one page of history. A path or folder starts from the path index:
+/// walking ids instead reads the whole history to find a few rows, which took
+/// over 15 seconds on a 24-million-row index.
+fn history_sql(newest_first: bool, scoped: bool) -> String {
+    let (after, order) = if newest_first {
+        ("<", "DESC")
+    } else {
+        (">", "ASC")
+    };
+    let page = if scoped {
+        format!(
+            "SELECT id FROM record_history INDEXED BY record_history_path
+             WHERE path = ?3 AND id {after} ?1
+             UNION ALL
+             SELECT id FROM record_history INDEXED BY record_history_path
+             WHERE path >= ?4 AND path < ?5 AND id {after} ?1"
+        )
+    } else {
+        format!("SELECT id FROM record_history WHERE id {after} ?1")
+    };
+    format!(
+        "SELECT h.id, h.path, h.kind, h.event, h.modified_at_ms, h.size, h.indexed_at_ms,
+                p.id, p.modified_at_ms, p.size, p.indexed_at_ms
+         FROM ({page} ORDER BY id {order} LIMIT ?2) page
+         JOIN record_history h ON h.id = page.id
+         LEFT JOIN record_history p ON p.id = (
+           SELECT id FROM record_history
+           WHERE path = h.path AND kind = h.kind AND id < h.id ORDER BY id DESC LIMIT 1)
+         ORDER BY h.id {order}"
+    )
+}
+
 fn history_entry(row: &rusqlite::Row<'_>) -> rusqlite::Result<HistoryEntry> {
     Ok(HistoryEntry {
         id: row.get(0)?,
@@ -3566,6 +3610,40 @@ mod tests {
     }
 
     #[test]
+    fn history_for_a_path_or_folder_never_walks_the_whole_history() {
+        let temporary = TempDir::new().unwrap();
+        let db = IndexDatabase::open(temporary.path().join("index.sqlite3")).unwrap();
+        for newest_first in [true, false] {
+            let plan = db
+                .connection
+                .prepare(&format!(
+                    "EXPLAIN QUERY PLAN {}",
+                    history_sql(newest_first, true)
+                ))
+                .unwrap()
+                .query_map(params![0, 10, "/a", "/a/", "/a0"], |row| {
+                    row.get::<_, String>(3)
+                })
+                .unwrap()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap();
+            assert!(plan
+                .iter()
+                .any(|step| step.contains("record_history_path (path=?)")));
+            assert!(plan
+                .iter()
+                .any(|step| step.contains("record_history_path (path>? AND path<?)")));
+            assert!(
+                !plan.iter().any(|step| step.contains("SCAN record_history")
+                    || step.contains("SCAN h")
+                    || step.contains("(rowid<?)")
+                    || step.contains("(rowid>?)")),
+                "{plan:?}"
+            );
+        }
+    }
+
+    #[test]
     fn history_follows_the_current_ignore_rules_without_discarding_rows() {
         let temp = TempDir::new().unwrap();
         let root = temp.path().join("root");
@@ -3662,6 +3740,10 @@ mod tests {
                     "**/.DocumentRevisions-V100/**",
                     "**/.TemporaryItems/**",
                     ".DS_Store",
+                    "/Volumes/*/????-??-??-??????.{backup,previous,inprogress,interrupted}/**",
+                    "/Volumes/.timemachine/**",
+                    "/Volumes/com.apple.TimeMachine.localsnapshots/**",
+                    "**/Backups.backupdb/**",
                 ],
                 &[
                     "/private/var/log/system.log",
@@ -3671,6 +3753,10 @@ mod tests {
                     "/Library/Logs/DiagnosticReports/x.ips",
                     "/Volumes/Backup/.Spotlight-V100/store",
                     "/Users/me/Documents/.DS_Store",
+                    "/Volumes/Time Machine 4TB/2026-12-22-203425.previous",
+                    "/Volumes/Time Machine 4TB/2026-12-23-200312.inprogress/Data/a.txt",
+                    "/Volumes/.timemachine/ABC/2026-12-22-203425.backup/Data/a.txt",
+                    "/Volumes/Old/Backups.backupdb/Mac/Latest/a.txt",
                 ],
                 &[
                     "/Applications/Safari.app",
@@ -3679,6 +3765,7 @@ mod tests {
                     "/Users/me/Documents/report.pdf",
                     "/Users/me/Library/Mobile Documents/notes.txt",
                     "/Volumes/Backup/photos/a.jpg",
+                    "/Volumes/Photos/2026-12-22-203425/a.jpg",
                 ],
             ),
             (
@@ -3878,6 +3965,48 @@ mod tests {
         fs::remove_dir_all(root.join("changed")).unwrap();
         db.index(&config).unwrap();
         assert_eq!(db.status().unwrap().kinds[1].count, 1);
+    }
+
+    // An index never holds what is on a filesystem mounted inside a source, so
+    // observing it would leave entries that can never be confirmed or retired.
+    #[cfg(unix)]
+    #[test]
+    fn observation_stops_at_a_filesystem_mounted_inside_a_source() {
+        let temp = TempDir::new().unwrap();
+        let database = database(&temp);
+        let root = PathBuf::from("/");
+        let mounted = PathBuf::from("/dev");
+        let inside = mounted.join(if cfg!(target_os = "macos") {
+            "fd"
+        } else {
+            "pts"
+        });
+        assert!(!bounded_walk::same_device(&root, &inside).unwrap());
+        let observe = |sources: &[&Path]| {
+            let mut config = configuration(sources[0], vec![IndexKind::Directory]);
+            for source in &sources[1..] {
+                config
+                    .sources
+                    .extend(configuration(source, vec![IndexKind::Directory]).sources);
+            }
+            database
+                .observe(&config, &[mounted.clone(), inside.clone()])
+                .unwrap()
+                .observations
+                .into_iter()
+                .map(|entry| (entry.record.is_some(), entry.descend))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            observe(&[&root]),
+            [(true, false), (false, false)],
+            "like a scan: the mount point is listed, its contents are not"
+        );
+        assert_eq!(
+            observe(&[&root, &mounted]),
+            [(true, true), (true, true)],
+            "a mounted disk that is a source of its own is observed in full"
+        );
     }
 
     #[test]

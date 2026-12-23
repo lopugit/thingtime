@@ -76,7 +76,9 @@ that claim. Missing capabilities, changed accounts, redirects and revoked
 credentials fail closed. Private keys, session cookies and device credentials
 never cross the JavaScript bridge. The initial capability list is empty.
 
-`MobileDeviceBridge.swift` exposes `devicePairingVersion` 1.0.0 only on iOS.
+Both apps expose `devicePairingVersion` 1.3.0. Version 1.3 accepts
+`relinkDeviceId` on `pair`, so the phone repairs or takes over that existing
+device; the web app refuses to send it to an older app, which would ignore it.
 Things and Settings use the same `MobileDeviceSetupCard` and request codec.
 Foreground checks publish a bounded snapshot; app backgrounding and navigation
 cancel the worker. This is not a background file-sync scheduler. Pairing itself requests no file or photo permission; the separate iOS folder control below explicitly opens Files. Android now implements the same capability with the origin-restricted AndroidX bridge and Keystore-encrypted records.

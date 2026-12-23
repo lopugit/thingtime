@@ -461,7 +461,12 @@ export function IndexingSettings({
               />
               <span>
                 <strong>{preset.label}</strong>
-                <small>Logs, caches and temporary files. Adds {preset.rules.length} rules you can edit below.</small>
+                <small>
+                  {preset.id === 'macos'
+                    ? 'Logs, caches, temporary files and Time Machine backups.'
+                    : 'Logs, caches and temporary files.'}{' '}
+                  Adds {preset.rules.length} rules you can edit below.
+                </small>
               </span>
             </div>
           ))}

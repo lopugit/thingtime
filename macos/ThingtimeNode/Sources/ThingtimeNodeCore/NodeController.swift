@@ -131,6 +131,7 @@ public actor ThingtimeNodeController {
 
     private static let readMethods: Set<String> = [
         "node.status",
+        "node.check-in",
         "location.status",
         "telemetry.snapshot",
         "telemetry.battery",
@@ -146,6 +147,7 @@ public actor ThingtimeNodeController {
         "pairing.claim",
         "pairing.resume",
         "pairing.unpair",
+        "pairing.forget",
         "permissions.request",
         "location.set-enabled",
         "location.request-permission",
@@ -169,6 +171,8 @@ public actor ThingtimeNodeController {
     private let controlPlaneClient: (any ControlPlaneClient)?
     private let desktopChat: DesktopChatRuntime?
     private let pairingScopeChanged: @Sendable (String?) async throws -> Void
+    /// Reports status for one device entry, or for all of them when nil.
+    private let checkIn: @Sendable (String?) async -> [NodeCheckIn]
 
     public init(
         journal: CommandJournal,
@@ -181,7 +185,8 @@ public actor ThingtimeNodeController {
         actionExecutor: SafeActionExecutor,
         controlPlaneClient: (any ControlPlaneClient)? = nil,
         desktopChat: DesktopChatRuntime? = nil,
-        pairingScopeChanged: @escaping @Sendable (String?) async throws -> Void = { _ in }
+        pairingScopeChanged: @escaping @Sendable (String?) async throws -> Void = { _ in },
+        checkIn: @escaping @Sendable (String?) async -> [NodeCheckIn] = { _ in [] }
     ) {
         self.alerts = alerts
         self.location = location
@@ -194,6 +199,7 @@ public actor ThingtimeNodeController {
         self.controlPlaneClient = controlPlaneClient
         self.desktopChat = desktopChat
         self.pairingScopeChanged = pairingScopeChanged
+        self.checkIn = checkIn
     }
 
     public func handleLocalFolderSync(_ request: NodeRequest, stream: (@Sendable (Data) throws -> Void)? = nil, receive: (@Sendable (Int) throws -> Data)? = nil, batchCallback: (@Sendable (JSONValue, TimeInterval) async throws -> JSONValue)? = nil) async -> NodeResponse {
@@ -304,6 +310,8 @@ public actor ThingtimeNodeController {
                 journalEntryCount: journal.count()
             )
             result = try JSONValue.from(status)
+        case "node.check-in":
+            result = try await JSONValue.from(checkIn(nil))
         case "telemetry.snapshot":
             result = try await JSONValue.from(telemetry.snapshot())
         case "telemetry.battery":
@@ -420,6 +428,19 @@ public actor ThingtimeNodeController {
             ))
         case "pairing.unpair":
             let status = try await pairing.unpair()
+            try await pairingScopeChanged(nil)
+            result = try JSONValue.from(status)
+        case "pairing.forget":
+            guard let deviceID = request.parameters.objectValue?["deviceID"]?.stringValue,
+                  try await pairing.status().deviceIDs.contains(deviceID) else {
+                throw ThingtimeNodeError.invalidRequest("This Mac holds no pairing for that device.")
+            }
+            // Only a credential the account already refuses may be removed
+            // without asking the person at this Mac.
+            guard await checkIn(deviceID).first?.outcome == .revoked else {
+                throw ThingtimeNodeError.invalidRequest("That device is still connected or could not be checked. Disconnect it, then try again.")
+            }
+            let status = try await pairing.forget(deviceID: deviceID)
             try await pairingScopeChanged(nil)
             result = try JSONValue.from(status)
         case "permissions.request":

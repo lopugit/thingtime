@@ -442,6 +442,10 @@ export type ThingtimeDesktopBridge = {
 	nodeCompletePairing?: (request: { pairingSecret: string; commandId: string }) => Promise<ThingtimeNodeStatus>;
 	nodeResumePairing?: (request: { commandId: string }) => Promise<ThingtimeNodeStatus>;
 	nodeUnpair?: (request: { commandId: string }) => Promise<ThingtimeNodeStatus>;
+	/** One status report per paired account; never fetches remote commands. */
+	nodeCheckIn?: () => Promise<{ devices: Array<{ deviceId: string; outcome: 'reported' | 'revoked' | 'failed' }> }>;
+	/** Removes this computer's saved key for a device the account already disconnected. */
+	nodeForgetDevice?: (request: { deviceId: string }) => Promise<ThingtimeNodeStatus>;
 	nodeGetPermissions?: () => Promise<ThingtimeNodePermissions>;
 	nodeOpenPermissionSettings?: (request: { kind: 'accessibility' | 'screen-recording' }) => Promise<{
 		kind: 'accessibility' | 'screen-recording';

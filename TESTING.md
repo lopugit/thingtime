@@ -670,9 +670,9 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
 - [ ] Open an owned Component, Action, Schema and Data Thing at `/thing/<id>`, switch on Thing data, and check Fields and Source both show the saved data. Fields is the default; the choice survives a reload. Another owner's public Thing shows the same views with no Edit button, and `/thing/<id>?edit=data` on it stays read-only.
 - [ ] Press Edit. In Fields mode rename a field, change a value's type (Text → Number → Yes / No → Thing → List → Empty and back), edit a value of each type, add a field and a list item at two depths, then Move up, Move down, Duplicate and Remove. A reserved name (`__proto__`), an empty name and a duplicate name are refused inline and the old name is kept. Save, reload and compare with an exact Thing read.
 - [ ] Switch Indent off and on: off shows nested fields flush under a breadcrumb such as "render › props", on shows them behind one guide line. Expand all and Collapse all work, and the Indent choice survives a reload. No row is boxed inside another box at any depth.
-- [ ] In Source mode, type invalid JSON: Save is disabled, the error is named, and Fields is unavailable until the JSON parses. Leave the page with unsaved edits, come back, and confirm the draft is restored. Save the Thing in a second tab, then confirm the first tab's stale draft is refused rather than written over the newer version.
+- [ ] In Source mode, type invalid JSON: Save is disabled, the error is named, and Fields is unavailable until the JSON parses. Leave the page with unsaved edits, come back, and confirm the draft is restored. Abandon two edits (edit, wait a few seconds, reload, twice): one slim "Unsaved draft · just now" line shows with a lit dot, Restore and ✕, "1 older" reveals the second, Restore brings that draft's text back, and no long date or sentence of status text shows while idle. Save the Thing in a second tab, then confirm the first tab's stale draft is refused rather than written over the newer version.
 - [ ] Check every former dialog entry point lands on the page editor: Builder item menu → Edit definition, the Builder Things list → Edit definition, an Action's page → Edit definition, the navigation logo's page menu, opening an owned Component from Builder, and an old `/builder?thing=<id>` link.
-- [ ] Repeat at 360px and on desktop, in a light and a dark theme, and in the Builder Thingtime interface. Long names and long values wrap, long text values grow with their content, the type picker and ⋯ menu stay on screen, Cancel and Save sit in the editor's toolbar, and nothing scrolls sideways. Click an add-field or ⋯ menu item the moment the menu opens and confirm the item is chosen.
+- [ ] Repeat at 360px and on desktop, in a light and a dark theme, and in the Builder Thingtime interface. Row names read 10px and values 12px, thin (weight 300 with the default fonts, regular with a theme font that has no 300); each row has even air (10px above the name, 4px between name and value, 10px below; 52px for one line); the type picker is 11px with no fill until hovered; Restore and the ✕ on a draft line are small and not bold; nothing in a row is bold. Long names and long values wrap, long text values grow with their content, the type picker and ⋯ menu stay on screen, Cancel and Save sit in the editor's toolbar, and nothing scrolls sideways. Click an add-field or ⋯ menu item the moment the menu opens and confirm the item is chosen.
 - [ ] New Action → full program, and a Timeline branch checkout, edit their fields with the same nested rows.
 - [ ] Type into a value in a Thing with several hundred fields at 360px with a 4× CPU slowdown. Only the edited row and its parents redraw; sibling rows must not (`nestedRenameProblem` is read through the tree, not passed to each row).
 
@@ -1776,6 +1776,19 @@ persisted; every check is client-side.
   names wrap and action groups fit without horizontal overflow. This fixture
   proves UI behavior only; signed-in native picker acceptance is separate.
 
+- [ ] Device connection settings: on a Mac, phone and other device page, expand
+  **Connection settings**. Verify pairing, last check-in, automatic reports and
+  type at 390px and desktop. Cancel and confirm **Unpair**; focus moves to Cancel
+  and back. From a phone or the Mac app, **Take over** another entry: its ID,
+  folders and history stay, its name and type become this device's, the old
+  hardware gets 401, and this device's earlier entry shows Not paired. **Repair**
+  keeps the ID. A plain browser explains why neither is offered. Turn **Commands
+  and status** off and relaunch, sleep/wake and refocus the Mac app: last check-in
+  updates with no polling. The saved layout must pass `settingsDocumentBlocks`
+  (an uppercase block ID once blanked the section). Run `test:devices`,
+  `deviceConnection.test.ts` and `scripts/device-details.browser.mjs`; with a
+  disposable local account, `scripts/device-identity.integration.mts` relinks one
+  entry twice through the real API.
 - [ ] Mobile presence: with a saved pairing and no sync jobs, stay on Home, Things overview and device detail for over 45 seconds; verify last-seen remains fresh. Background/foreground, reconnect networking and navigate routes; verify automatic recovery without a second pairing. Switch account/origin during a pending check and verify cancellation; revoke the credential and verify only explicit pairing can restore it. Run `node --import tsx --test app/components/Devices/mobileDevicePresence.test.ts` from `remix/`.
 - [ ] iOS background presence: on native pairing contract 1.1.0, enable Mobile
   device connection in Activity manager and verify foreground identity before
@@ -1791,7 +1804,7 @@ persisted; every check is client-side.
   actual iOS-scheduled wake: record physical-device delivery separately. Scheduling
   is discretionary, not a 15-minute guarantee or an always-online promise.
 - [ ] Muted device contact status: compare API `lastSeenAt` with grey "Last seen
-  2m 5s ago" labels in grid/list, device dashboard, expanded Node & pairing,
+  2m 5s ago" labels in grid/list, device dashboard, expanded Node service,
   connectors and desktop node controls at 390px and desktop widths. Scroll each
   surface fully and reload. Offline/stale/degraded machine states must not render
   the alarming degraded badge or duplicate contact lines; unknown/invalid/future
@@ -7026,15 +7039,19 @@ halves.
       minutes History shows one "Changed on this Mac" card marked "Synced to your account", never a second
       "Edited Thing" card for the same change. Press Keep on this device: the account copy's storage choice becomes
       Keep on this device, and a later file change stays "Kept on this device · not synced" while the account copy
-      and its history stay. Sync with cloud resumes. Rename the account Thing, change the file again: the name stays.
+      and its history stay. Sync with cloud resumes. Do both in the Mac app connected to https://thingtime.com, not only
+      in the web app: the app's page has its own local origin, and naming that origin made Keep on this device fail with
+      "Thing storage request did not complete." Rename the account Thing, change the file again: the name stays.
       A file saved alone goes to the account root. On another device or the web the account copies show by file name.
       No horizontal scroll at 375 px. Automated: `npm --prefix remix run test:thing-storage:integration`, `node
-      --import tsx --test app/api/utils/devices/deviceThings.test.ts app/timeline/sources.test.ts` in `remix`,
+      --import tsx --test app/api/utils/devices/deviceThings.test.ts app/timeline/sources.test.ts
+      app/timeline/accountCloudSync.test.ts` in `remix`,
       `node --test test/timeline-sources.test.cjs` in `electron`, `swift test --filter WireCodecTests` in
       `macos/ThingtimeNode`, `cargo test -p commander-indexer --lib history_under_a_folder`.
 - [ ] Commander ignore presets and history (20 December 2026): in Commander → Search → Custom ignore list, tick and
       untick macOS, Windows and Linux system files; each adds or removes only its own rules and other rules stay. After
       upgrading, an untouched default list must show macOS system files ticked once; unticking it must survive a restart.
+      The macOS preset includes Time Machine backups (23 December 2026): a backup must not add its files to the index.
       In Thingtime History → Files on this Mac, `/private/var` and cache paths must be gone, and "Include files
       Commander's ignore rules skip" must bring them back. Automated: `cargo test -p commander-indexer --lib
       history_follows_the_current_ignore_rules os_ignore_presets`, `npx vitest run` in `Commander/packages/protocol`
