@@ -34,6 +34,9 @@ one copy remains.**
 - Load (`uptime`) and swap (`sysctl vm.swapusage`).
 - Scheduled runs that did not fire, and whether sleep was the cause.
 
+New worktrees are the main growth: about 24 a day, each 2 to 6 GB by `du`.
+Every run therefore removes the merged, clean ones promptly.
+
 ## Thresholds
 
 | Free space | What to do |
@@ -150,10 +153,12 @@ deleting any of it needs the owner.
 
 ## A run
 
-1. Read this file and `agents/shared/README.md` from `origin/main`.
-2. Read plan usage with `mcp__ccd_session_mgmt__get_usage`. At 85 percent or
-   more of the 5-hour window, only read free space and report. A direct request
-   from the owner still goes ahead.
+1. Read this file and `agents/shared/README.md` from `origin/main`, then the
+   state file named below. It lists work that was handed over.
+2. Read plan usage with `mcp__ccd_session_mgmt__get_usage`. Above 90 percent of
+   the 5-hour window, do only light work: free space and worktrees that already
+   qualify. At 95 percent, stop until the window resets. The owner set the 95
+   percent line on 23 December 2026, as passed on by the project manager.
 3. Read free space, snapshots and load.
 4. Fetch, list the worktrees, and remove what qualifies.
 5. Check caches, leftover processes and test databases at most once a day,
@@ -196,7 +201,7 @@ Add an entry when something goes wrong.
 
 - **A snapshot hides freed space** (23 December 2026). Removing 95 worktrees
   did not raise free space while a local Time Machine snapshot existed. After
-  the snapshot was gone, free space rose from 18 GB to 296 GB within about 15
+  the owner deleted the snapshot, free space rose from 18 GB to 296 GB within about 15
   minutes, while approved removals were also still running. Check snapshots before concluding that a clean-up did not work.
 - **`nice` is a shell function on this Mac** (23 December 2026). It prints
   "69" and runs nothing, so size scans and an in-use check came back empty with
