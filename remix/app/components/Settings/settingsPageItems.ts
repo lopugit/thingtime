@@ -62,6 +62,7 @@ export const SETTINGS_PAGE_ITEMS: Record<SettingsTab, SettingsPageItem[]> = {
 		},
 		{ id: 'comments', eyebrow: 'Comments', description: 'How post conversations appear in your feed, profiles, subspaces and search. Preferences for this browser.', summary: true, rows: true },
 		{ id: 'postWidth', eyebrow: 'Post width', description: 'Authors can let a post span the whole page, so a game or wide media gets all the room. Preference for this browser.', summary: true, rows: true },
+		{ id: 'postDesigns', eyebrow: 'Post designs', description: 'Authors can choose how a post is drawn. Turn this off to see every post as the standard card. Preference for this browser.', summary: true, rows: true },
 		{
 			id: 'subspaces',
 			eyebrow: 'Subspaces 🪐',

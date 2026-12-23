@@ -521,7 +521,7 @@ public class DeviceLiveTest {
             target[0].loadUrl(scope.origin+"/things");
         });
         try {
-            awaitTrue(target[0],"window.thingtimeNativeBridge?.platform === 'android' && window.thingtimeNativeBridge?.devicePairingVersion === '1.0.0'");
+            awaitTrue(target[0],"window.thingtimeNativeBridge?.platform === 'android' && window.thingtimeNativeBridge?.devicePairingVersion === '1.3.0'");
             awaitTrue(target[0],"document.body.innerText.includes('This device is paired to your account')");
             verifySelectedFolder(target[0],context,scope);
             verifyPageLayout(target[0]);

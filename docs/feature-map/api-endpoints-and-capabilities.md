@@ -434,10 +434,18 @@ allowlist and validates embedded definitions through the canonical Component
 sanitizer. `api.things` 1.42.0 and `api.things-update` 1.13.0 advertise it through
 both generated manifests. The first-party create/PATCH/PUT client negotiates
 1.42.0 when it sends a declaration. Omitted PATCH metadata survives content
-edits; `null` remains an explicit unavailable renderer; replacement omission
-removes the declaration. Malformed declarations fail validation. Saved pointers
+edits; `null` clears the declaration (the key is removed, and readers treat an
+older stored `null` as absent); replacement omission removes it too. Malformed declarations fail validation. Saved pointers
 never grant Component/dependency access. `renderComponentDeclaration.ts` shares
 the declaration grammar and root-over-nested post precedence with rendering.
+`renderArgs` sits beside it with the same presence rules: the Thing's own JSON
+values for the Component's arguments, where `null` or `{}` removes the key. Posts
+and rich comments also accept `thingFrame: 'bare'` (attached Things without a
+surface, padding or title row). `api.things` 1.82.0 and `api.things-update`
+1.42.0 advertise both; post and comment projections return `renderComponent`,
+`renderArgs` and `thingFrame` through `postDesignOf` in `things.ts`, all null
+for a body removed by moderators. The client contract is
+`components/Feed/postDesign.ts` (`POST_DESIGN_REQUIREMENTS`).
 Run `test:schemas`, `test:feed`, `test:api-capabilities` and the isolated
 `subspace-messages-acceptance.mjs` typed-post/comment persistence checks.
 
@@ -466,7 +474,17 @@ that owner's matching device sessions in the home transaction while retaining
 Things/files. Both routes use the import map and docs registry. Native
 `ThingtimeAPIClient.verifyFileSyncIdentity` negotiates the optional identity
 feature and selects the exact local credential. `device-identity.integration.mts`
-checks real signed pairing, privacy, owner-only disconnect and no claim revival.
+checks real signed pairing, privacy, owner-only disconnect, no claim revival, and
+repair/take over of one entry.
+
+`api.devices-pairing` 1.2.0 accepts an optional owned `deviceId` and echoes it;
+completing that claim runs `relinkDevice()` in `devices/devices.ts`. The entry
+keeps its ID, folders, history and permission mode; its descriptor and
+capabilities are replaced, earlier device sessions are revoked, live state rows
+are dropped and unfinished commands are cancelled. `api.devices` 1.17.0 adds
+`connected`: whether any device credential is still valid, apart from `online`.
+Clients must check the echoed `deviceId`, because an older server ignores it and
+would add another device. Run `test:devices` (`relinkDevice.test.mts`).
 Character agent discovery uses `remix/scripts/character-coordination-preflight.ts`
 and the shared `capabilityContract.ts` SemVer/origin contract. Run
 `npm --prefix remix run characters:preflight -- --origin <selected-origin>` and

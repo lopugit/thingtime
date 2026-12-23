@@ -426,13 +426,13 @@ pub(super) fn walk_resumable(
 }
 
 #[cfg(unix)]
-fn same_device(root: &Path, candidate: &Path) -> std::io::Result<bool> {
+pub(crate) fn same_device(root: &Path, candidate: &Path) -> std::io::Result<bool> {
     use std::os::unix::fs::MetadataExt;
     Ok(fs::metadata(root)?.dev() == fs::metadata(candidate)?.dev())
 }
 
 #[cfg(windows)]
-fn same_device(root: &Path, candidate: &Path) -> std::io::Result<bool> {
+pub(crate) fn same_device(root: &Path, candidate: &Path) -> std::io::Result<bool> {
     use winapi_util::{file, Handle};
     Ok(
         file::information(Handle::from_path_any(root)?)?.volume_serial_number()
@@ -441,7 +441,7 @@ fn same_device(root: &Path, candidate: &Path) -> std::io::Result<bool> {
 }
 
 #[cfg(not(any(unix, windows)))]
-fn same_device(_: &Path, _: &Path) -> std::io::Result<bool> {
+pub(crate) fn same_device(_: &Path, _: &Path) -> std::io::Result<bool> {
     Err(std::io::Error::other("filesystem identity is unavailable"))
 }
 

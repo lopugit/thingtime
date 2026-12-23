@@ -75,7 +75,7 @@ export const COMMAND_SHORTCUT_LIMIT = 256;
 export const INDEXING_ROOT_LIMIT = 32;
 export const INDEXING_IGNORE_RULE_LIMIT = 256;
 export const INDEXING_MAX_ENTRIES_LIMIT = Number.MAX_SAFE_INTEGER;
-export const INDEXING_SETTINGS_VERSION = 6 as const;
+export const INDEXING_SETTINGS_VERSION = 7 as const;
 export const INDEXING_MAX_THREADS_LIMIT = 64;
 export const INDEXING_MAX_PARALLELISM_LIMIT = 64;
 export const INDEXING_MAX_OPEN_DIRECTORIES_LIMIT = 256;
@@ -114,6 +114,15 @@ export interface IndexIgnorePreset {
 
 const globs = (patterns: string[]): IndexIgnoreRule[] => patterns.map((pattern) => ({ kind: 'glob', pattern }));
 
+// Backups copy files that are already indexed where they live, and the disk
+// mounts and ejects around every backup. Joined the macOS preset in version 7.
+const TIME_MACHINE_RULES = globs([
+  '/Volumes/*/????-??-??-??????.{backup,previous,inprogress,interrupted}/**',
+  '/Volumes/.timemachine/**',
+  '/Volumes/com.apple.TimeMachine.localsnapshots/**',
+  '**/Backups.backupdb/**',
+]);
+
 /**
  * Shortcuts that tick a set of ignore rules: logs, caches, temporary files and
  * other files the operating system rewrites constantly. Each rule stays an
@@ -123,17 +132,20 @@ export const INDEXING_IGNORE_PRESETS: readonly IndexIgnorePreset[] = [
   {
     id: 'macos',
     label: 'macOS system files',
-    rules: globs([
-      '/private/var/**',
-      '/private/tmp/**',
-      '**/Library/Caches/**',
-      '**/Library/Logs/**',
-      '**/.Spotlight-V100/**',
-      '**/.fseventsd/**',
-      '**/.DocumentRevisions-V100/**',
-      '**/.TemporaryItems/**',
-      '.DS_Store',
-    ]),
+    rules: [
+      ...globs([
+        '/private/var/**',
+        '/private/tmp/**',
+        '**/Library/Caches/**',
+        '**/Library/Logs/**',
+        '**/.Spotlight-V100/**',
+        '**/.fseventsd/**',
+        '**/.DocumentRevisions-V100/**',
+        '**/.TemporaryItems/**',
+        '.DS_Store',
+      ]),
+      ...TIME_MACHINE_RULES,
+    ],
   },
   {
     id: 'windows',
@@ -731,7 +743,8 @@ export function normalizeCustomWindowResizeHandling(value: unknown): boolean {
 
 /**
  * `platform` is the host the settings run on. Settings saved before version 6
- * that still hold the built-in ignore list gain that platform's preset once.
+ * that still hold the built-in ignore list gain that platform's preset once;
+ * version 6 settings with the preset ticked gain the rules added to it since.
  */
 export function normalizeIndexingSettings(value: unknown, platform?: Platform): IndexingSettings {
   const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
@@ -818,7 +831,8 @@ export function normalizeIndexingSettings(value: unknown, platform?: Platform): 
         : customIgnores.length
           ? customIgnores
           : DEFAULT_INDEXING_SETTINGS.customIgnores.map((rule) => ({ ...rule })),
-      version < 6 ? platform : undefined,
+      platform,
+      version,
     ),
     refreshIntervalMinutes,
     maxEntries,
@@ -833,12 +847,20 @@ export function normalizeIndexingSettings(value: unknown, platform?: Platform): 
   };
 }
 
-function withPlatformPreset(rules: IndexIgnoreRule[], platform: Platform | undefined): IndexIgnoreRule[] {
+function withPlatformPreset(
+  rules: IndexIgnoreRule[],
+  platform: Platform | undefined,
+  version: number,
+): IndexIgnoreRule[] {
   const preset = INDEXING_IGNORE_PRESETS.find((candidate) => candidate.id === platform);
-  const builtIn = LEGACY_DEFAULT_INDEXING_GLOBS.every((pattern) =>
-    rules.some((rule) => rule.kind === 'glob' && rule.pattern === pattern),
-  );
-  return preset && builtIn ? withIgnorePreset(rules, preset, true) : rules;
+  if (!preset || version >= INDEXING_SETTINGS_VERSION) return rules;
+  const expected =
+    version === 6
+      ? preset.rules.filter((rule) => !TIME_MACHINE_RULES.includes(rule))
+      : globs([...LEGACY_DEFAULT_INDEXING_GLOBS]);
+  return expected.every((rule) => rules.some((existing) => sameRule(existing, rule)))
+    ? withIgnorePreset(rules, preset, true)
+    : rules;
 }
 
 export function normalizeIndexingLiveUpdates(value: unknown): IndexingLiveUpdateSettings {

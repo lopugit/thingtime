@@ -3,12 +3,15 @@ import { findUserById } from '../auth/users';
 import { getThingsCollection } from '../mongodb/collections';
 import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
 import { contentExecutionHeld } from '../things/contentExecutionGate';
+import { appRootOf, hasAppConsent } from '../things/appConsent';
 import { runGrantAllows } from '../things/relationalAcl';
-import type { ThingDoc } from '../things/things';
+import { claimReceipt, finishReceipt, keptAnswer, pruneReceipts, readReceipt, receiptBody, releaseReceipt } from '../things/requestReceipt';
+import type { ThingDoc, UpdatedAction } from '../things/things';
 import { groupIdsOf } from '../users/social';
 import { resolveSchemaRef, runAction, type ActionOperationPolicy, type ActionTarget } from './execute';
+import type { SharedComposition } from './sharedComposition';
 import {
-	RUN_REVIEW_NEEDED, allowsField, matchingRules, readRunScope, reviewableProgram, ruleClause, runScopeRefusal, sanitizeRunScope, writeRunScope,
+	ORDINARY, RUN_REVIEW_NEEDED, allowsField, matchingRules, mayLoad, readRunScope, reviewableProgram, ruleClause, runScopeRefusal, sanitizeRunScope, writeRunScope,
 	type RunCreateRule, type RunScope, type RunTargetRule, type SavedRunScope
 } from './runScope';
 
@@ -27,9 +30,6 @@ const COULD_NOT_FINISH = 'This Action could not finish';
 const OUT_OF_SCOPE = 'That Thing is not available to this Action. It can only use Things its owner owns and has approved';
 
 export type DelegatedVisitor = { id: string; username: string };
-
-/** Owned, ordinary Things only: no app, sandbox, hidden or archived rows. */
-const ORDINARY = { appId: null, sandbox: { $ne: true }, sandboxSpace: null, sandboxExpiresAt: null, libraryArchived: { $ne: true }, libraryHidden: { $ne: true } };
 
 const quoted = (fields: string[]): string => fields.map((field) => `"${field.slice(0, 80)}"`).join(', ');
 
@@ -94,11 +94,13 @@ export const delegatedPolicy = (scope: RunScope, load: (id: string) => Promise<T
 	};
 };
 
-type Authorized = { ok: true; action: ThingDoc; owner: { id: string; username: string }; scope: RunScope; program: string; revision: string };
+type Authorized = { ok: true; action: ThingDoc; owner: { id: string; username: string }; scope: SavedRunScope; program: string; revision: string };
 type Refused = Fail & { granted: boolean };
 
-/** Everything that must be true now: the Action, the grant, the scope and the program. */
-const authorize = async (visitor: DelegatedVisitor, actionId: string): Promise<Authorized | Refused> => {
+/** Everything that must be true now: the Action, the grant, the scope and the program.
+ * `loadedBy` is the stored page that opened, when nobody pressed anything. Then the
+ * owner must also have allowed it, and the visitor must have agreed for this app. */
+const authorize = async (visitor: DelegatedVisitor, actionId: string, loadedBy?: ThingDoc): Promise<Authorized | Refused> => {
 	const missing: Refused = { ...fail(404, NOT_AVAILABLE), granted: false };
 	if (isCustomMongoEndpointActive()) return missing;
 	const things = await getThingsCollection();
@@ -109,37 +111,100 @@ const authorize = async (visitor: DelegatedVisitor, actionId: string): Promise<A
 	const [scope, owner] = await Promise.all([readRunScope(things, action), findUserById(action.ownerId)]);
 	const reviewed = reviewableProgram(action.crystal);
 	if (!scope || !owner || reviewed.ok === false || reviewed.program !== scope.program || runScopeRefusal(reviewed.crystal)) return review;
+	// The agreement names the page's owner, so only that owner's Actions count.
+	if (loadedBy && (!scope.load || loadedBy.ownerId !== action.ownerId || !await hasAppConsent(things, visitor.id, await appRootOf(things, loadedBy), 'page-load'))) return missing;
 	return { ok: true, action, owner: { id: action.ownerId, username: owner.username }, scope, program: scope.program, revision: scope.revision };
 };
 
-export type DelegatedRunResult =
-	| (Fail & { granted: boolean })
-	| { ok: true; runId: string; status: 'ok' | 'error'; mode: 'delegated'; result: unknown; error?: string };
+type DelegatedOutcome = { ok: true; runId: string; status: 'ok' | 'error'; mode: 'delegated'; result: unknown; error?: string };
+/** Why a repeated request id got no answer, for the page that sent it. */
+export type RepeatReason = 'result-unknown' | 'already-ran' | 'request-id-reused';
+export type DelegatedRunResult = (Fail & { granted: boolean; reason?: RepeatReason }) | DelegatedOutcome;
 
-export const runDelegatedAction = async (visitor: DelegatedVisitor, request: { action: string; inputs?: unknown }): Promise<DelegatedRunResult> => {
-	const authorized = await authorize(visitor, request.action);
+export const runDelegatedAction = async (visitor: DelegatedVisitor, request: { action: string; inputs?: unknown; loadedBy?: ThingDoc; requestId?: string }): Promise<DelegatedRunResult> => {
+	const authorized = await authorize(visitor, request.action, request.loadedBy);
+	// A page that cannot load this way keeps its ordinary read-only run.
+	if (authorized.ok === false && request.loadedBy) return { ...authorized, granted: false };
 	if (authorized.ok === false) return authorized;
 	const { action, owner, scope, program, revision } = authorized;
 	const things = await getThingsCollection();
+	// One run per request id. Claimed before the first step, so a run whose end
+	// nobody saw is reported as unknown and never repeated.
+	const { requestId } = request, purpose = `run:${action.shareId}`;
+	if (requestId) {
+		const refuse = (reason: RepeatReason, error: string) => ({ ...fail(409, error), granted: true, reason });
+		const body = receiptBody(request.inputs ?? null);
+		if (!await claimReceipt(things, visitor.id, purpose, requestId, action.shareId, { body })) {
+			const receipt = await readReceipt(things, visitor.id, purpose, requestId);
+			if (receipt && receipt.body !== body) return refuse('request-id-reused', 'This request id was already used with other inputs');
+			const earlier = receipt?.outcome as { revision: string; answer?: DelegatedOutcome } | undefined;
+			if (!earlier) return refuse('result-unknown', 'This was already sent and its result is not known. Check whether it worked before trying again.');
+			// Its fields were approved under another scope: say it ran, show nothing.
+			if (earlier.revision !== revision) return refuse('already-ran', 'This already ran. What it may show you has changed since then.');
+			return earlier.answer ?? refuse('already-ran', 'This already ran. Its answer was not kept.');
+		}
+	}
 	const policy = delegatedPolicy(scope, async (id) => {
 		const doc = await things.findOne({ ...ORDINARY, shareId: id, thingtime: 'data', ownerId: owner.id } as any) as unknown as ThingDoc | null;
 		return doc && !isProtectedThingtime(doc.thingtime || []) ? doc : null;
 	});
 	const result = await runAction(owner, { action: action.shareId, inputs: request.inputs }, undefined, {
-		delegated: { actionId: action.shareId, program, visitor },
+		delegated: { actionId: action.shareId, program, visitor, ...(request.loadedBy ? { load: true as const } : {}) },
 		operationPolicy: policy,
 		assertAuthorized: async () => {
-			const current = await authorize(visitor, action.shareId);
+			const current = await authorize(visitor, action.shareId, request.loadedBy);
 			if (current.ok === false || current.revision !== revision || current.program !== program) throw new Error('Access to this Action changed while it was running');
 		}
 	});
+	// The executor refuses only before the first step, so these may be tried again.
+	if (requestId && (result.ok === false || result.status === 'prepared')) await releaseReceipt(things, visitor.id, purpose, requestId);
 	// Only the program's own words and its return value reach the visitor. The
 	// owner sees the full error and trace on the run record.
 	if (result.ok === false) return { ...fail(result.status, result.status === 400 || result.error === RUN_REVIEW_NEEDED ? result.error : COULD_NOT_FINISH), granted: true };
 	if (result.status === 'prepared') return { ...fail(409, RUN_REVIEW_NEEDED), granted: true };
-	return {
+	const run: DelegatedOutcome = {
 		ok: true, runId: result.runId, status: result.status, mode: 'delegated', result: result.result,
 		...(result.status === 'error' ? { error: result.authoredFailure && result.error ? result.error : COULD_NOT_FINISH } : {})
+	};
+	// The run is over either way; without this a retry says the result is unknown.
+	if (requestId) {
+		await finishReceipt(things, visitor.id, purpose, requestId, { revision, ...keptAnswer(run) }).catch(() => {});
+		await pruneReceipts(things, visitor.id, action.shareId);
+	}
+	return run;
+};
+
+/** What a visitor may do through one opened page. For display only: every run is
+ * authorized again. Null when none of the page owner's Actions are theirs to run. */
+export type PageDelegation = {
+	owner: string;
+	/** The visitor agreed that this app's reads may run when it opens. */
+	agreed: boolean;
+	actions: { id: string; name: string; refs: string[]; ready: boolean; load: boolean }[];
+};
+
+export const pageDelegation = async (visitor: DelegatedVisitor, page: { id: string; ownerId: string }, compose: () => Promise<Fail | SharedComposition>): Promise<PageDelegation | null> => {
+	if (page.ownerId === visitor.id || page.ownerId === 'system' || isCustomMongoEndpointActive()) return null;
+	const things = await getThingsCollection();
+	// Most owners granted nothing: answer them without walking the page.
+	if (!await things.findOne({ ...ORDINARY, ownerId: page.ownerId, thingtime: 'action', runAclGeneration: { $exists: true } } as any, { projection: { _id: 1 } })) return null;
+	const composition = await compose();
+	if ('error' in composition) return null;
+	const refs = new Map<string, string[]>();
+	for (const [ref, action] of composition.actions) if (action.ownerId === page.ownerId && action.runAclGeneration) refs.set(action.shareId, [...(refs.get(action.shareId) ?? []), ref]);
+	const actions: PageDelegation['actions'] = [];
+	let owner = '';
+	for (const [id, names] of refs) {
+		const current = await authorize(visitor, id);
+		if (current.ok === false && !current.granted) continue;
+		const name = composition.actions.get(id)?.crystal?.name;
+		if (current.ok) owner = current.owner.username;
+		actions.push({ id, name: typeof name === 'string' ? name : 'Action', refs: names, ready: current.ok, load: current.ok && current.scope.load });
+	}
+	if (!actions.length) return null;
+	return {
+		owner: owner || (await findUserById(page.ownerId))?.username || '', actions,
+		agreed: actions.some((action) => action.load) && await hasAppConsent(things, visitor.id, await appRootOf(things, composition.root), 'page-load')
 	};
 };
 
@@ -168,21 +233,64 @@ const ownedAction = async (owner: DelegatedVisitor, actionId: string) => {
 	return { things, action };
 };
 
+type Capabilities = { capability: string; schemas?: string[] }[];
+/** What one step does to Things. fields is null when only the run decides them. */
+const usesOf = (step: Record<string, any>, capabilities: Capabilities): { operation: keyof RunScope; refs: string[]; fields: string[] | null } | null => {
+	const operation = step.op === 'things.create' ? 'create' : step.op === 'things.update' ? 'update' : ['things.get', 'things.search'].includes(step.op) ? 'read' : null;
+	if (!operation) return null;
+	return {
+		operation, refs: typeof step.schema === 'string' ? [step.schema] : capabilities.find((entry) => entry.capability === `things.${operation}`)?.schemas ?? [],
+		fields: operation === 'read'
+			? [...Object.keys(step.where || {}), ...Object.keys(step.match || {}), ...(step.sort && !['createdAt', 'updatedAt'].includes(step.sort.field) ? [step.sort.field] : [])]
+			: step.values && typeof step.values === 'object' && !Array.isArray(step.values) && !step.values.ttExpr ? Object.keys(step.values) : null
+	};
+};
+
+/** Every step names a schema and fields that one approved rule covers. Anything
+ * that cannot be shown to fit does not. Runs are held to the scope regardless. */
+const programFitsScope = async (owner: DelegatedVisitor, crystal: Record<string, unknown>, scope: RunScope): Promise<boolean> => {
+	if (runScopeRefusal(crystal)) return false;
+	for (const step of (crystal.steps || []) as Record<string, any>[]) {
+		const uses = usesOf(step, (crystal.capabilities || []) as Capabilities);
+		if (!uses) continue;
+		if (!uses.refs.length) return false;
+		for (const ref of uses.refs) {
+			const schemaId = await resolveSchemaRef(owner, ref).then((schema) => schema.id, () => null);
+			const rules = scope[uses.operation] as { schemaId?: string; fields: string[] | '*' }[];
+			if (!schemaId || !rules.some((rule) => rule.schemaId === schemaId && (uses.fields ? uses.fields.every((field) => allowsField(rule, field)) : rule.fields === '*'))) return false;
+		}
+	}
+	return true;
+};
+
+/** After the owner's own edit: keep runs on when the owner asked for that, the
+ * program before the edit was the approved one, and the new one still fits. The
+ * caller proves it was the owner (ownProgramEdit.ts). Every other case leaves
+ * the approval on the old program, which pauses runs. */
+export const keepRunsAfterOwnEdit = async (owner: DelegatedVisitor, edit: UpdatedAction): Promise<void> => {
+	if (edit.ownerId !== owner.id) return;
+	const things = await getThingsCollection();
+	const scope = await readRunScope(things, edit);
+	if (!scope?.keep) return;
+	const [before, after] = [reviewableProgram(edit.before), reviewableProgram(edit.after)];
+	if (before.ok === false || after.ok === false || before.program !== scope.program || after.program === scope.program) return;
+	if (!await programFitsScope(owner, after.crystal, scope)) return;
+	const { revision, program: _program, ...rules } = scope;
+	await writeRunScope(things, edit, rules, after.program, revision);
+};
+
 const reviewOptions = async (owner: DelegatedVisitor, crystal: Record<string, unknown>) => {
 	const things = await getThingsCollection();
 	const steps = (crystal.steps || []) as Record<string, any>[];
-	const capabilities = (crystal.capabilities || []) as { capability: string; schemas?: string[] }[];
+	const capabilities = (crystal.capabilities || []) as Capabilities;
 	const options: RunScopeReview['options'] = { read: [], create: [], update: [] };
 	const undeclared = new Set<keyof RunScope>();
 	const wanted = { read: new Map<string, Set<string>>(), create: new Map<string, Set<string>>(), update: new Map<string, Set<string>>() };
 	for (const step of steps) {
-		const operation = step.op === 'things.create' ? 'create' : step.op === 'things.update' ? 'update' : ['things.get', 'things.search'].includes(step.op) ? 'read' : null;
-		if (!operation) continue;
-		const refs = typeof step.schema === 'string' ? [step.schema] : capabilities.find((entry) => entry.capability === `things.${operation}`)?.schemas ?? [];
+		const uses = usesOf(step, capabilities);
+		if (!uses) continue;
+		const { operation, refs } = uses, literal = uses.fields ?? [];
 		if (!refs.length) undeclared.add(operation);
-		const literal = operation === 'read'
-			? [...Object.keys(step.where || {}), ...Object.keys(step.match || {}), ...(step.sort && !['createdAt', 'updatedAt'].includes(step.sort.field) ? [step.sort.field] : [])]
-			: step.values && typeof step.values === 'object' && !Array.isArray(step.values) && !step.values.ttExpr ? Object.keys(step.values) : [];
 		for (const ref of refs) {
 			const fields = wanted[operation].get(ref) ?? new Set<string>();
 			literal.forEach((field) => fields.add(field));
@@ -223,12 +331,15 @@ export const reviewRunScope = async (owner: DelegatedVisitor, actionId: string):
 
 export const saveRunScope = async (
 	owner: DelegatedVisitor,
-	input: { action: string; program: unknown; expectedRevision: unknown; scope: unknown }
+	input: { action: string; program: unknown; expectedRevision: unknown; scope: unknown; load?: unknown; keep?: unknown }
 ): Promise<Fail | { ok: true; actionId: string; scope: SavedRunScope }> => {
 	const parsed = sanitizeRunScope(input.scope);
 	if (parsed.ok === false) return parsed;
 	if (typeof input.program !== 'string' || (input.expectedRevision !== null && typeof input.expectedRevision !== 'string'))
 		return fail(400, 'Pass the program and revision you reviewed');
+	const load = input.load ?? false, keep = input.keep ?? false;
+	if (typeof load !== 'boolean' || typeof keep !== 'boolean') return fail(400, 'load and keep must be true or false');
+	if (load && !mayLoad(parsed.scope)) return fail(400, 'Only an Action that reads, and creates or changes nothing, may load when the page opens');
 	const { things, action } = await ownedAction(owner, input.action);
 	if (!action) return fail(404, 'Action not found');
 	const reviewed = reviewableProgram(action.crystal);
@@ -237,6 +348,6 @@ export const saveRunScope = async (
 	if (reason) return fail(422, reason);
 	const { program, expectedRevision } = input;
 	if (reviewed.program !== program) return fail(409, 'This Action changed. Reload it and review it again.');
-	const saved = await writeRunScope(things, action, parsed.scope, reviewed.program, expectedRevision as string | null);
+	const saved = await writeRunScope(things, action, { ...parsed.scope, load, keep }, reviewed.program, expectedRevision as string | null);
 	return saved.ok === false ? saved : { ok: true, actionId: action.shareId, scope: saved.scope };
 };

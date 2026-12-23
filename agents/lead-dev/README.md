@@ -205,11 +205,13 @@ turn with the time for one combined run.
 1. Fetch `origin/main` and create a branch from it in a new worktree:
    `claude/lead-eng-train-<date><letter>`. Title the pull request "Merge
    train: ...".
-2. Merge each ready pull request's head into the branch with a merge commit
-   (`git merge --no-ff`), oldest first, parents before the pull requests
-   stacked on them. Record each pull request number and head commit in the
-   state file as it goes in. `agents/lead-dev/merge-train.sh` does this and
-   stops at the first conflict it cannot resolve.
+2. Read the full diff of each pull request, and list the files that more than
+   one of them changes. Then merge them one at a time with
+   `git merge --no-commit`, read the merged result and the list of deleted
+   files, and commit. Note each head commit in the state file as it goes in.
+   Do not use a script to merge branches. The owner asked for this on
+   23 December 2026: "I'd rather you analyzed all branches and made merges via
+   looking at changes yourself not using a script?"
 3. Resolve conflicts between the pull requests by keeping both changes. If a
    conflict needs a decision about what a feature should do, leave that pull
    request out of the batch and tell its chat.
@@ -261,7 +263,10 @@ Rules for a batch:
   request when the fix is clear. Otherwise open a pull request that reverts
   the merge, and tell the author and the project manager.
 - Remove the Lead Dev's own worktrees and merged batch branches. Do not
-  delete another chat's branch or worktree.
+  delete another chat's branch or worktree. First check that the worktree
+  holds no work to keep, clean the files the Lead Dev made there, then run
+  `git worktree remove` without `--force`: the destructive-command guard in
+  the shared README asks the owner about `--force`, and that stops this chat.
 
 ## Keep `develop` and `main` in sync
 
@@ -277,6 +282,12 @@ Each pass, fetch both and record
   per-feature promotions, or a train.
 - Merge commits through pull requests only. No direct push, force push or
   history rewrite.
+- Before every push of a train or a sync, compare its `graphify-out` tree with
+  the one on `main`, and look at the list of deleted files. On 23 December
+  2026 train #1776 deleted all 3,325 files of `graphify-out`: after a source
+  conflict, the step that puts the folder back had refused, and nobody
+  noticed. The hook `.githooks/pre-push` now refuses such a push, so never
+  push with hooks turned off.
 - A commit count is not drift. Promotion and graph commits keep `develop`
   hundreds of commits apart while both trees are the same.
 

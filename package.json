@@ -20,7 +20,7 @@
     "graphify": "scripts/graphify",
     "graphify:ensure": "scripts/graphify ensure",
     "graphify:prune": "scripts/graphify prune",
-    "test:graphify-cas": "node --test scripts/graphify-cas.test.mjs",
+    "test:graphify-cas": "node --test scripts/graphify-cas.test.mjs scripts/pre-push.test.mjs",
     "electron": "pnpm --dir electron dev",
     "build-electron": "pnpm --dir electron build",
     "dist-electron": "pnpm --dir electron dist",

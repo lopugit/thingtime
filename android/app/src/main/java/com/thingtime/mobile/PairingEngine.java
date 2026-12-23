@@ -83,11 +83,20 @@ final class PairingEngine {
         }
         return status("paired",id);
     }
-    JSONObject pair(DeviceScope scope,JSONObject descriptor) throws Exception {
+    JSONObject pair(DeviceScope scope,JSONObject descriptor) throws Exception { return pair(scope,descriptor,null); }
+    /** relinkDeviceId makes this phone use an existing device entry (repair or
+     * take over), so an already paired phone starts a new claim for it. */
+    JSONObject pair(DeviceScope scope,JSONObject descriptor,String relinkDeviceId) throws Exception {
         verify(scope); JSONObject value=load(scope);
-        if(value!=null && !value.optString("deviceId").isEmpty() && !value.optBoolean("revoked")) return status(scope);
-        if(value==null || value.optBoolean("revoked") || (!value.has("completeBody") && value.getLong("expiresAt")<=System.currentTimeMillis())) {
-            JSONObject created=request(scope,"/api/v1/devices/pairing",new JSONObject(),null,true);
+        boolean pending=value!=null && value.optString("deviceId").isEmpty();
+        boolean relink=relinkDeviceId!=null && !(pending && relinkDeviceId.equals(value.optString("relinkDeviceId")));
+        if(!relink && value!=null && !pending && !value.optBoolean("revoked")) return status(scope);
+        if(relink || value==null || value.optBoolean("revoked") || (!value.has("completeBody") && value.getLong("expiresAt")<=System.currentTimeMillis())) {
+            // An interrupted take over keeps its target when its challenge expires.
+            String target=relinkDeviceId!=null?relinkDeviceId:pending?value.optString("relinkDeviceId"):"";
+            JSONObject created=request(scope,"/api/v1/devices/pairing",target.isEmpty()?new JSONObject():new JSONObject().put("deviceId",target),null,true);
+            // A server that ignored the target would add another device.
+            if(!target.isEmpty() && !target.equals(created.optString("deviceId"))) throw incompatible();
             JSONObject pairing=created.optJSONObject("pairing");
             if(!scope.owner.equals(created.optString("ownerId")) || pairing==null || !pairing.optString("pairingSecret").matches("ttpair_[A-Za-z0-9_-]{43}")) throw new Failure("Invalid pairing response.");
             long expires=Instant.parse(pairing.getString("expiresAt")).toEpochMilli();
@@ -95,6 +104,7 @@ final class PairingEngine {
             value=new JSONObject().put("schema",1).put("owner",scope.owner).put("origin",scope.origin).put("privateKey",base64(random()))
                 .put("nonce",base64(random())).put("credential","ttnode_"+base64(random())).put("pairingSecret",pairing.getString("pairingSecret"))
                 .put("expiresAt",expires).put("revision",0);
+            if(!target.isEmpty()) value.put("relinkDeviceId",target);
             save(scope,value);
         }
         if(!value.has("completeBody")) {
@@ -118,7 +128,8 @@ final class PairingEngine {
         identity(scope);
         JSONObject complete=requestBytes(scope,"/api/v1/devices/pairing/claim",value.getString("completeBody"),null,false);
         JSONObject device=complete.optJSONObject("device");
-        if(!complete.optBoolean("credentialStored") || device==null || !"android".equals(device.optString("platform")) || device.optString("id").isEmpty() || device.getString("id").length()>512) throw new Failure("Invalid completed device.");
+        if(!complete.optBoolean("credentialStored") || device==null || !"android".equals(device.optString("platform")) || device.optString("id").isEmpty() || device.getString("id").length()>512
+            || (value.has("relinkDeviceId") && !value.getString("relinkDeviceId").equals(device.getString("id")))) throw new Failure("Invalid completed device.");
         value.put("deviceId",device.getString("id")); save(scope,value);
         return status(scope);
     }

@@ -22,3 +22,8 @@
 # Root agent aliases resolve to AI_ALL.md; index the canonical file once.
 /AGENTS.md
 /CLAUDE.md
+
+# Copies of React and generated bundles inside design exports: a third of the
+# graph's nodes, and none of them are Thingtime code.
+/docs/design/*/ds/*.js
+/docs/design/**/support.js

@@ -49,7 +49,7 @@ function LinkedPage({ thing }: { thing: ThingsThing }) {
   const page = useWebpageDraft(target, { editable: false });
   return page.resolved ? <WebpageBlocksRenderer blocks={page.blocks} componentsByRef={page.componentsByRef} interactive /> : <Text fontSize="sm" color="var(--tt-muted)">{page.loading ? 'Opening page…' : 'Open this page to view its content.'}</Text>;
 }
-export function PostInteractiveThing({ thing, compact }: { thing: ThingsThing; compact?: boolean }) {
+export function PostInteractiveThing({ thing, compact, bare }: { thing: ThingsThing; compact?: boolean; bare?: boolean }) {
   const user = useCurrentUser();
   const plane = useDataPlane();
   const app = embeddedApp(thing);
@@ -60,7 +60,7 @@ export function PostInteractiveThing({ thing, compact }: { thing: ThingsThing; c
     pageId={thing.id} pageKey={null} suiteKey={null} source={owner ? 'user' : 'system'} shared={!owner}>
     <EmbeddedApp thing={thing} definition={app} />
   </WebpageRuntimeProvider>;
-  if (!component && !webpage) return <ThingView subjectId={thing.id} thing={thingPresentationData(thing.crystal)} compact={compact} />;
+  if (!component && !webpage) return <ThingView subjectId={thing.id} thing={thingPresentationData(thing.crystal)} compact={compact} bare={bare} />;
   // Reuse the canonical runtime: visitors execute only the shared read-only
   // composition, and owner mutations still go through the action confirmation.
   return <WebpageRuntimeProvider key={`${user?.id || 'anonymous'}:${thing.id}`} pageId={thing.id} pageKey={typeof thing.crystal.pageKey === 'string' ? thing.crystal.pageKey : null} suiteKey={null} source={owner ? 'user' : 'system'} shared={!owner}>

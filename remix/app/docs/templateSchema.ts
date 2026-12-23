@@ -14,7 +14,7 @@ import { SHELL_COMMANDS, SHELL_PREFERENCES } from '../components/Shell/shellComm
 // type, default and example an author needs is here, so nobody has to read a
 // minified bundle to find them.
 
-export const TEMPLATE_SCHEMA_VERSION = '1.12.0';
+export const TEMPLATE_SCHEMA_VERSION = '1.14.0';
 export const TEMPLATE_SCHEMA_PATH = '/docs/template-schema.json';
 
 const scopePath = { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z0-9_-]+)*$', description: 'A dotted scope path: an argument (pageSize), page state (query.limit), a source result (result.items), a row value (item.price) or a $ui value.' };
@@ -38,8 +38,8 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 	$id: `${origin}${TEMPLATE_SCHEMA_PATH}`,
 	title: 'Thingtime Component render template',
 	description:
-		'crystal.render of a Component Thing (and the props of editable Webpage element blocks). A node is text, a number, an element { tag, props, children } or one wrapper object (ttArg, ttIf, ttEach, ttRepeat, ttMap, ttFormat, ttMerge, ttCount, ttExpr, ttLet, ttTemplates, ttUse, ttSlot). Strings interpolate {scope.path} tokens. ' +
-		`Guide: ${origin}/docs/builder (Markdown ${origin}/docs/builder.md); fast lists ${origin}/docs/builder/fast-lists.md; scrolling ${origin}/docs/builder/scrolling.md; state ${origin}/docs/builder/state-and-transitions.md; child templates ${origin}/docs/builder/composition.md; expressions ${origin}/docs/builder/expressions.md; effects ${origin}/docs/builder/effects.md; element controls ${origin}/docs/builder/element-controls.md; persisted state ${origin}/docs/builder/persisted-state.md; React equivalents ${origin}/docs/builder/react-equivalents.md; common pitfalls & best practices for agents ${origin}/docs/builder/pitfalls.md (read first). Runtime versions: api.webpages-resolve 1.22.0 adds keyed/windowed ttEach, before/after, virtualize, itemState, $ui scroll/focus/batch and query merge; 1.23.0 adds ttExpr, ttLet, ttIf.expr, ttTemplates/ttUse/ttSlot, tt-effect, $ui blur/media/dialog/download, persist and tt-style minWidth/container/colorScheme/reducedMotion/keyframes (saving them needs api.things 1.74.0 / api.things-update 1.34.0). 1.25.0 shows a single select’s first enabled option when its bound value matches none, and makes a keyed ttEach row its own form scope for Action buttons inside it. 1.26.0 adds the defaultValue field prop and extends the row form scope to Chakra-style templates. 1.27.0 adds defaultChecked on checkbox and radio inputs, and an exact binding to a missing value leaves a boolean attribute (checked, disabled, hidden, …) out instead of reading as present. 1.28.0 adds autoFocus and autoPlay; while editing in the Builder, autoFocus, autoPlay, disabled, inert and draggable stay saved but are not applied.`,
+		'crystal.render of a Component Thing (and the props of editable Webpage element blocks). A node is text, a number, an element { tag, props, children } or one wrapper object (ttArg, ttIf, ttEach, ttRepeat, ttMap, ttFormat, ttMerge, ttCount, ttExpr, ttLet, ttTemplates, ttUse, ttSlot). Strings interpolate {scope.path} tokens. Component arguments (crystal.args, set per page block in args, any Thing value) are in scope by name: {person.name}, ttEach arg "person.langs". ' +
+		`Guide: ${origin}/docs/builder (Markdown ${origin}/docs/builder.md); fast lists ${origin}/docs/builder/fast-lists.md; scrolling ${origin}/docs/builder/scrolling.md; state ${origin}/docs/builder/state-and-transitions.md; component arguments ${origin}/docs/builder/arguments.md; child templates (deprecated) ${origin}/docs/builder/composition.md; expressions ${origin}/docs/builder/expressions.md; effects ${origin}/docs/builder/effects.md; element controls ${origin}/docs/builder/element-controls.md; persisted state ${origin}/docs/builder/persisted-state.md; React equivalents ${origin}/docs/builder/react-equivalents.md; common pitfalls & best practices for agents ${origin}/docs/builder/pitfalls.md (read first). Runtime versions: api.webpages-resolve 1.22.0 adds keyed/windowed ttEach, before/after, virtualize, itemState, $ui scroll/focus/batch and query merge; 1.23.0 adds ttExpr, ttLet, ttIf.expr, ttTemplates/ttUse/ttSlot, tt-effect, $ui blur/media/dialog/download, persist and tt-style minWidth/container/colorScheme/reducedMotion/keyframes (saving them needs api.things 1.74.0 / api.things-update 1.34.0). 1.25.0 shows a single select’s first enabled option when its bound value matches none, and makes a keyed ttEach row its own form scope for Action buttons inside it. 1.26.0 adds the defaultValue field prop and extends the row form scope to Chakra-style templates. 1.27.0 adds defaultChecked on checkbox and radio inputs, and an exact binding to a missing value leaves a boolean attribute (checked, disabled, hidden, …) out instead of reading as present. 1.28.0 adds autoFocus and autoPlay; while editing in the Builder, autoFocus, autoPlay, disabled, inert and draggable stay saved but are not applied.`,
 	version: TEMPLATE_SCHEMA_VERSION,
 	$ref: '#/$defs/node',
 	$defs: {
@@ -59,7 +59,7 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 			type: 'object',
 			required: ['tag'],
 			properties: {
-				tag: { type: 'string', description: 'An allowlisted HTML/SVG tag or a tt-* control (tt-carousel, tt-collection, tt-style, tt-effect, tt-form, tt-select, tt-change, tt-dialog, tt-menu, tt-upload, tt-mapbox, …). tt-style props: $defs/ttStyleProps; tt-effect props: $defs/ttEffectProps.' },
+				tag: { type: 'string', description: 'An allowlisted HTML/SVG tag or a tt-* control (tt-carousel, tt-collection, tt-style, tt-effect, tt-form, tt-select, tt-change, tt-dialog, tt-menu, tt-upload, tt-mapbox, …). tt-style props: $defs/ttStyleProps; tt-effect props: $defs/ttEffectProps; tt-mapbox line and marker-order props: $defs/ttMapboxProps.' },
 				ttTemplates: { type: 'object', deprecated: true, propertyNames: templateName, additionalProperties: node, description: 'Deprecated: do not author new ones. Named child templates for this element and everything inside it (see $defs/ttTemplates). Put them on the root element of a saved Component.' },
 				props: {
 					type: 'object',
@@ -154,7 +154,7 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 		ttTemplates: {
 			type: 'object', required: ['ttTemplates'],
 			deprecated: true,
-			description: `Deprecated (18 December 2026): existing pages keep working, but do not author new ttTemplates, ttUse or ttSlot. Hidden named parts cannot be selected or edited as blocks. Write each part as ordinary elements in the Component (every element is selected and edited in place in the Builder) or place another saved Component as its own block. Templates will merge into Components, which with element blocks will take arguments shown in the Builder inspector. Named child templates for node (or, on an element, for that element). Templates may use each other and themselves up to ${MAX_TEMPLATE_DEPTH} levels.`,
+			description: `Deprecated (18 December 2026): existing pages keep working, but do not author new ttTemplates, ttUse or ttSlot. Hidden named parts cannot be selected or edited as blocks. Write each part as ordinary elements in the Component (every element is selected and edited in place in the Builder) or place another saved Component as its own block. Pass values in through Component arguments instead (any Thing value, set per page block); the Builder’s Make its own Component converts a template part into a Component with arguments. Named child templates for node (or, on an element, for that element). Templates may use each other and themselves up to ${MAX_TEMPLATE_DEPTH} levels.`,
 			properties: { ttTemplates: { type: 'object', propertyNames: templateName, additionalProperties: node }, node }
 		},
 		ttUse: {
@@ -198,6 +198,31 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 				inFields: { type: 'boolean', default: false, description: 'key: also fire while typing in a field (Escape always does).' }
 			},
 			examples: [{ on: 'key', keys: ['mod+k'], preventDefault: true, run: { op: 'focus', target: 'search' } }, { on: 'visible', rootMargin: '600px', once: true, run: { op: 'set', scope: 'page', key: 'limit', value: 'all' } }]
+		},
+		ttMapboxProps: {
+			type: 'object',
+			description: 'Schema 1.13.0. Line and marker-order props of tt-mapbox; every value may be a binding. Other map props: /docs/builder.',
+			properties: {
+				routeColor: { type: 'string', description: 'Route line colour: hex, rgb(), hsl() or var(--name) holding one of those. Anything else keeps the default colour.', examples: ['#167d8d', 'var(--route)'] },
+				routeSegments: {
+					type: 'array',
+					description: 'Lines drawn in list order, later ones on top. When at least one can be drawn they replace the single route line.',
+					items: {
+						type: 'object', anyOf: [{ required: ['geometry'] }, { required: ['points'] }],
+						properties: {
+							id: { type: ['string', 'number'], description: 'Optional label for authors; it does not affect drawing.' },
+							geometry: { type: 'object', description: 'A GeoJSON LineString, or a Feature holding one.' },
+							points: { type: 'array', description: 'At least two [longitude, latitude] pairs or records with coordinates.' },
+							color: { type: 'string', description: 'As routeColor; falls back to routeColor, then the default.' },
+							width: { type: 'number', exclusiveMinimum: 0, default: 5, description: 'Pixels, held between 0.5 and 64.' },
+							opacity: { type: 'number', minimum: 0, maximum: 1, default: 1 },
+							dashed: { type: 'boolean', default: false }
+						}
+					},
+					examples: [[{ id: 'mon', points: [[144.96, -37.81], [144.99, -37.83]], color: '#c4513c', dashed: true }]]
+				},
+				markerOrderPath: { type: 'string', pattern: '^(point|item)(\\.[A-Za-z0-9_-]+)+$', description: 'Path of a number in {point,item}; higher draws on top. Unset counts as 0, true as 1.', examples: ['item.zIndex', 'point.selected'] }
+			}
 		},
 		ttStyleProps: {
 			type: 'object',
