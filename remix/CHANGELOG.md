@@ -388,6 +388,16 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-23: **You can change the layout of your passwords page.** On the web
+  `/passwords` is now drawn by a saved Builder page. Settings → Appearance →
+  **Customise passwords page in Builder** opens your copy. Move the toolbar,
+  confirmation settings, vaults, search, list and open entry, change the
+  columns and the notices, or add your own blocks. The parts keep any layouts
+  you already saved for them. The page looks and works as before until you
+  change it. Your entries, drafts and vaults are never passed to the page's
+  Components. The desktop app keeps its own layout. See
+  [the PR note](../PRs/PRNUM-claude-builder-passwords-page--passwords-page-as-a-builder-page.md).
+  **Claude (AI)**
 - 2026-12-22: **A stuck iOS shell is no longer a blank white screen.** The
   native web view covers a destination that never opened with Try again, which
   retries the address that failed. A failed link leaves the open page as it

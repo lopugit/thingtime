@@ -501,8 +501,9 @@ and the appearance settings.
   **Customise Messages in Builder** for `thingtime-messages`,
   **Customise notifications in Builder** for `thingtime-notifications`,
   **Customise search in Builder** for `thingtime-search`,
-  **Customise schemas in Builder** for `thingtime-schemas`, and
-  **Customise Lopu page in Builder** for `thingtime-lopu`.
+  **Customise schemas in Builder** for `thingtime-schemas`,
+  **Customise Lopu page in Builder** for `thingtime-lopu`, and
+  **Customise passwords page in Builder** for `thingtime-passwords`.
 - **Builder drawer.** In Builder Thingtime (interface mode `builder`, not the
   desktop app) the drawer panel and the drawer hover popup draw
   `schemas/thingtimeApp/drawerComponent.ts` (classes `ttd-`) in place of the
@@ -592,7 +593,7 @@ and the appearance settings.
     both layouts. A copy saved before 22 December 2026 keeps its single
     `profile` Component until **Reset to default**.
   - **One host.** `ShellPageHost` serves every rebuilt page (Thing page,
-    profile, Things library, feed, Messages, the notification history, search, the schemas page, the Lopu page, each settings category): `page` picks the saved
+    profile, Things library, feed, Messages, the notification history, search, the schemas page, the Lopu page, the passwords page, each settings category): `page` picks the saved
     page key, cache key, built-in Component and slot names. A new page adds one
     row to its `PAGES` table, a scope in `shellScope.ts`, slot names in
     `shellContext.tsx` and commands in `shellCommands.ts`. A slot repeated by
@@ -1068,6 +1069,47 @@ and the appearance settings.
     their inputs, Chat's `aria-current`, the toggle's label and pressed
     state, slots, example data, editable text, block expansion and the render
     policy.
+- **Builder passwords page.** In Builder Thingtime (not the desktop app)
+  `/passwords` draws `schemas/thingtimeApp/passwordsPageComponent.ts` (classes
+  `ttpw-`, page key `thingtime-passwords`) around the password manager's
+  native parts. `Passwords/PasswordManager.tsx` (`PasswordManagerScope`) is the
+  seam: it builds each region once, draws the native layout in the desktop
+  app, and elsewhere loads `ShellPageHost` (`page="passwords"`) lazily with
+  the native layout as the Suspense fallback. The dialogs (new vault, vault
+  settings, import and export) mount once outside both layouts. The page for
+  a signed-out or temporary person stays native.
+  - **It arranges, it does not copy.** Every region is already a set of
+    editable layouts (`Settings/SettingsDocumentHost.tsx`), and people may
+    have changed theirs. So the page only places the regions. To change what
+    a region looks like, change its own layout.
+  - **Data: layout state only.** `shell.passwords.*` (`ShellPasswordsScope`,
+    built by `passwordsPageScope`): `unconfigured` (the server has no
+    encryption key), `error` (the error text), `view` (`rail`, `entry` or
+    `list`) and `has.<part>`. Any Component on the page can read this scope,
+    so an entry, a draft, a username, a vault name or id, the search text and
+    an import preview must never be added to it. `shellPasswordsScope.test.ts`
+    fails if one is. `shellPageMemory.ts` never remembers this page, so the
+    Builder canvas always shows `EXAMPLE_SHELL_PASSWORDS`.
+  - **No commands.** The parts carry their own controls.
+  - **Slots.** `passwords-toolbar`, `passwords-setup` (an authenticator setup
+    from the native app), `passwords-verification`, `passwords-passkey`,
+    `passwords-vaults`, `passwords-vault-header`, `passwords-filters`,
+    `passwords-list`, `passwords-status` and `passwords-editor` (the open
+    entry). The two notices, the columns and the open entry's card are
+    editable blocks.
+  - **Each slot appears once and never moves.** React mounts a portal again
+    when its container changes, which would drop text a person has not saved.
+    The columns change through `data-user-view="{shell.passwords.view}"` and
+    CSS. Do not put a slot in two `ttIf` branches here.
+  - **Focus and sticky.** The open entry mounts a moment after it opens, so
+    `OpenedEntryFocus` sits inside the editor and moves focus once for each
+    opened entry. The vault rail's `position: sticky` stays on the native
+    `aside`, because page styles refuse `position`; its column stretches to
+    the full row. The rail does not stick today in either layout:
+    `mainFlexRoot` (`Layout/Main.tsx`) has `overflow: hidden`.
+  - **Parity.** `passwordsPageComponent.test.ts` checks the rules, that no
+    rule reaches a native part, that the page holds no command, the slots,
+    example data, editable text, block expansion and the render policy.
 - **Reordering a templated list (`ttReorder`).** Template schema 1.11.0. On an
   element that holds one keyed `ttEach`, `ttReorder: { action, inputs?, handle? }`
   lets a visitor hold and drag a row; the drop runs `action` once with `ids`,

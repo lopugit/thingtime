@@ -2,6 +2,7 @@ import { clearLocalCache, readLocalCache, writeLocalCache } from '~/hooks/localC
 import { thingtimeDrawerComponent } from '~/schemas/thingtimeApp/drawerComponent';
 import { thingtimeFeedPageComponent } from '~/schemas/thingtimeApp/feedPageComponent';
 import { thingtimeLopuPageComponent } from '~/schemas/thingtimeApp/lopuPageComponent';
+import { thingtimePasswordsPageComponent } from '~/schemas/thingtimeApp/passwordsPageComponent';
 import { thingtimeMessagesPageComponent } from '~/schemas/thingtimeApp/messagesPageComponent';
 import { thingtimeNotificationsPageComponent } from '~/schemas/thingtimeApp/notificationsPageComponent';
 import { THINGTIME_PROFILE_SECTIONS, profilePageBlocks } from '~/schemas/thingtimeApp/profilePageComponent';
@@ -106,6 +107,11 @@ export const LOPU_PAGE_KEY = 'thingtime-lopu';
 
 export const defaultLopuPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeLopuPageComponent, 'shell-lopu');
 
+// The password manager's: suiteAppPageKey('thingtime', 'passwords').
+export const PASSWORDS_PAGE_KEY = 'thingtime-passwords';
+
+export const defaultPasswordsPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimePasswordsPageComponent, 'shell-passwords');
+
 // Each settings category's: suiteAppPageKey('thingtime', 'settings-<category>').
 export const settingsPageKeyFor = (tab: SettingsTab): string => `thingtime-settings-${tab}`;
 
@@ -143,6 +149,7 @@ export const searchPageDocumentCacheKey = (viewerId: string, dataPlane: string):
 export const schemasPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-schemas:${dataPlane}:${viewerId}`;
 export const componentsPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-components:${dataPlane}:${viewerId}`;
 export const lopuPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-lopu:${dataPlane}:${viewerId}`;
+export const passwordsPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-passwords:${dataPlane}:${viewerId}`;
 export const settingsPageDocumentCacheKey =
 	(tab: SettingsTab) =>
 	(viewerId: string, dataPlane: string): string =>
