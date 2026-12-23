@@ -33,8 +33,8 @@ const readCurrent = () => current;
 // The drawer host fills `shell.drawer` for its own subtree only, so the
 // navbar and pages keep the cheap defaults and do not redraw with the menu.
 export const ShellDrawerScopeContext = React.createContext<ShellDrawerScope | null>(null);
-// Likewise `shell.thing`, `shell.profile`, `shell.things`, `shell.feed`, `shell.messages`, `shell.notificationsPage`, `shell.searchPage`, `shell.schemasPage`, `shell.componentsPage`, `shell.lopuPage` and `shell.settings`, filled by their page host only.
-export type ShellPageScope = Partial<Pick<ShellScope, 'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'notificationsPage' | 'searchPage' | 'schemasPage' | 'componentsPage' | 'lopuPage' | 'settings'>>;
+// Likewise `shell.thing`, `shell.profile`, `shell.things`, `shell.feed`, `shell.messages`, `shell.notificationsPage`, `shell.searchPage`, `shell.schemasPage`, `shell.componentsPage`, `shell.lopuPage`, `shell.passwords` and `shell.settings`, filled by their page host only.
+export type ShellPageScope = Partial<Pick<ShellScope, 'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'notificationsPage' | 'searchPage' | 'schemasPage' | 'componentsPage' | 'lopuPage' | 'passwords' | 'settings'>>;
 export const ShellPageScopeContext = React.createContext<ShellPageScope | null>(null);
 
 /** The live `shell` scope; the default when `enabled` is false. */
@@ -103,7 +103,9 @@ export const SCHEMAS_PAGE_SLOT_NAMES = ['schemas-query', 'schemas-builder', 'sch
 export const COMPONENTS_PAGE_SLOT_NAMES = ['components-importer', 'components-query', 'components-sentinel', 'components-card-preview', 'components-card-editor', 'components-card-react', 'components-card-save'] as const;
 // The Lopu page's chat mode: its conversations list and the chat itself.
 export const LOPU_PAGE_SLOT_NAMES = ['lopu-conversations', 'lopu-chat'] as const;
-export const SHELL_SLOT_NAMES = ['logo', 'icon', 'drawer-status', 'drawer-custom-top', 'drawer-custom-level', 'drawer-editor', 'account-avatar', ...THING_PAGE_SLOT_NAMES, ...PROFILE_PAGE_SLOT_NAMES, ...THINGS_PAGE_SLOT_NAMES, ...FEED_PAGE_SLOT_NAMES, ...MESSAGES_PAGE_SLOT_NAMES, ...NOTIFICATIONS_PAGE_SLOT_NAMES, ...LEGACY_ROW_SLOT_NAMES, ...SEARCH_PAGE_SLOT_NAMES, ...SCHEMAS_PAGE_SLOT_NAMES, ...COMPONENTS_PAGE_SLOT_NAMES, ...LOPU_PAGE_SLOT_NAMES, ...SETTINGS_PAGE_SLOT_NAMES] as const;
+// The password manager's, one per region. Each holds its own editable layouts.
+export const PASSWORDS_PAGE_SLOT_NAMES = ['passwords-toolbar', 'passwords-setup', 'passwords-verification', 'passwords-passkey', 'passwords-vaults', 'passwords-vault-header', 'passwords-filters', 'passwords-list', 'passwords-status', 'passwords-editor'] as const;
+export const SHELL_SLOT_NAMES = ['logo', 'icon', 'drawer-status', 'drawer-custom-top', 'drawer-custom-level', 'drawer-editor', 'account-avatar', ...THING_PAGE_SLOT_NAMES, ...PROFILE_PAGE_SLOT_NAMES, ...THINGS_PAGE_SLOT_NAMES, ...FEED_PAGE_SLOT_NAMES, ...MESSAGES_PAGE_SLOT_NAMES, ...NOTIFICATIONS_PAGE_SLOT_NAMES, ...LEGACY_ROW_SLOT_NAMES, ...SEARCH_PAGE_SLOT_NAMES, ...SCHEMAS_PAGE_SLOT_NAMES, ...COMPONENTS_PAGE_SLOT_NAMES, ...LOPU_PAGE_SLOT_NAMES, ...PASSWORDS_PAGE_SLOT_NAMES, ...SETTINGS_PAGE_SLOT_NAMES] as const;
 export type ShellSlotName = (typeof SHELL_SLOT_NAMES)[number];
 /** A slot's content, or content drawn from the slot element's own rendered attributes. */
 export type ShellSlotContent = React.ReactNode | ((element: Readonly<Record<string, unknown>>) => React.ReactNode);

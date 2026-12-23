@@ -16713,6 +16713,51 @@ separate from deterministic discovery/lease tests.
       page), a verified account with a real thread (streaming, a long thread
       scrolling, the model and attachment pickers open), the iOS keyboard
       resizing the phone layout, and a theme that changes `LOPU_UI` colours.
+- [x] 2026-12-23: Builder passwords page (`/passwords`). Local isolated stack,
+      two test identities registered through the API, with 24 entries and a
+      few vaults saved through the API. Fixed clock, 1280 and 360 px, Thingtime and
+      Midnight. Six states: the list with entries, an empty list, an open
+      entry, the same entry in edit mode, a search with no result, and both
+      notices showing (24 shots). Builder page against the native layout:
+      0 px differ on all 24. No sideways scroll, no page errors. The browser
+      shows the native layout when the request for the `ShellPageHost` module
+      is held back, because it is the Suspense fallback.
+      Native layout, main's page against this branch on the same data: 0 px on
+      22 of 24, and the desktop app's layout 0 px on 10 of 12. The other 4
+      show button texts 0.1 px wider or narrower, and main's build differs
+      from itself in the same way between runs.
+- [x] 2026-12-23: Builder passwords page, behaviour at 1280 px: add an entry,
+      save, reload, reopen, edit, **Cancel** (the saved value comes back),
+      an empty title is refused, delete with **Confirm delete**, search, sort
+      by updated, create a vault and switch vaults, **Import** and **Export**
+      open and close. Opening an entry moves focus to its heading and **Close**
+      returns it to the row. A revealed password is masked when the page is
+      hidden. Type a title in a new entry, then change the width to 1000, 700,
+      360 and back to 1280 px: the same field still holds the text. Hold back
+      the `ShellPageHost` module, type a title and a search, then let it load:
+      both are still there.
+- [x] 2026-12-23: Builder passwords page, invitations: `/passwords#invites`
+      scrolls to the invitation, and **Decline** removes it.
+- [x] 2026-12-23: Builder passwords page, editing. Settings → Appearance →
+      **Customise passwords page in Builder** opens the page with all ten parts
+      labelled and both notices showing. It offers no **Show my data**, and the
+      canvas holds no entry, username or vault, also after an entry was opened
+      in the same tab. The open entry's card (corners) and the notice text were
+      edited separately and saved. `/passwords` shows both after a reload, and
+      an entry still opens. To move a part, select it, press **Select parent**
+      until **Move down** is enabled (the "Shown if" wrapper), and move it:
+      Search moved below the list and still filters there. **Reset to
+      default** puts everything back.
+- [x] 2026-12-23: Builder passwords page, privacy: after opening an entry,
+      `localStorage` and `sessionStorage` hold no entry title, username or
+      vault name. `shellPasswordsScope.test.ts` checks that none of them, and
+      no draft, search text or import preview, reaches `shell.passwords`.
+- [ ] Vault rail: scroll a long list at 1280 px. The rail should stay in view.
+      It does not, in the native layout or the Builder page, because
+      `mainFlexRoot` has `overflow: hidden`. With `overflow: clip` there, it
+      sticks at 64 px in both.
+- [ ] Builder passwords page, not yet checked: the real desktop app (keeps the
+      native page), an authenticator setup sent by a native app, and passkeys.
 - [x] 2026-12-18: Dark buttons on rebuilt Builder pages hover like native.
       Chakra's neutral solid Button merges its own hover (`bg: ttInk.600`,
       the theme's text colour) with the theme's dimming, so a native dark

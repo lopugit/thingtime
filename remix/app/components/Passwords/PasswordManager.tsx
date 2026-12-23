@@ -1,4 +1,4 @@
-import { PasswordAuthenticatorSetup } from './PasswordAuthenticatorSetup';
+import { usePasswordAuthenticatorSetup } from './PasswordAuthenticatorSetup';
 import { PasswordBrandMark } from './PasswordBrandMark';
 import { PasswordSource } from './PasswordSource';
 import { PasswordGenerator } from './PasswordGenerator';
@@ -11,8 +11,13 @@ import { newPasswordFile, type PasswordFile } from '~/passwords/fileCrypto';
 import { PasswordPreviewList } from './PasswordPreviewList';
 import { PasswordVerificationSettings } from './PasswordVerificationSettings';
 import React from 'react';
-import { Box, Button, Flex, Grid, Heading, Modal, ModalBody, ModalCloseButton, ModalContent, ModalHeader, ModalOverlay, Text } from '@chakra-ui/react';
+import { Box, type BoxProps, Button, Flex, Grid, Heading, Modal, ModalBody, ModalCloseButton, ModalContent, ModalHeader, ModalOverlay, Text } from '@chakra-ui/react';
 import { Link, useLocation } from 'react-router';
+import { isBuilderNavVariant, readNavVariantCache } from '~/components/Nav/navVariant';
+import { useNavVariant } from '~/components/Nav/useNavVariant';
+import { useElectronDesktop } from '~/components/Shell/ShellProvider';
+import { passwordsPageScope } from '~/components/Shell/shellScope';
+import { isElectronDesktop } from '~/utils/electronBridge';
 import { useDataPlane } from '~/hooks/useDataPlane';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useLopu } from '~/components/Lopu/useLopu';
@@ -42,6 +47,23 @@ type Draft = { id: string; revision: number; entry: PasswordEntry; placement: Pa
 const placementOf = (record: Partial<PasswordMetadata>): PasswordEntryPlacement => ({ vaultId: record.vaultId ?? null, ...(record.role ? { role: record.role } : {}), ...(record.ownerId ? { ownerId: record.ownerId } : {}), ...(record.shared ? { shared: true } : {}) });
 const changed = () => window.dispatchEvent(new Event('thingtime:passwords-changed'));
 const card = { borderRadius: '12px', p: 4, background: 'var(--tt-card, #fff)', boxShadow: 'var(--tt-shadow-card)' };
+// Builder Thingtime draws the viewer's passwords page (Shell/ShellPageHost.tsx,
+// page `passwords`) in place of the layout below; it is loaded only then, and
+// starts with this module when the last visit used Builder Thingtime.
+const loadShellPageHost = () => import('~/components/Shell/ShellPageHost');
+if (typeof window !== 'undefined' && isBuilderNavVariant(readNavVariantCache()) && !isElectronDesktop()) void loadShellPageHost();
+const ShellPageHost = React.lazy(loadShellPageHost);
+/** Moves focus to an entry's heading once each time one opens. It draws inside the
+ * editor, which a Builder page mounts a moment after the entry opens. */
+function OpenedEntryFocus({ openCount, focused, heading }: { openCount: number; focused: React.RefObject<number>; heading: React.RefObject<HTMLDivElement | null> }) {
+  React.useLayoutEffect(() => {
+    if (focused.current === openCount) return;
+    focused.current = openCount;
+    const target = heading.current?.querySelector<HTMLElement>('[data-block-id="pw-entry-heading"]');
+    target?.focus({ preventScroll: true }); target?.scrollIntoView({ block: 'start' });
+  }, [openCount, focused, heading]);
+  return null;
+}
 export function PasswordManager() {
   const user = useCurrentUser(), location = useLocation(), plane = useDataPlane();
   return <Box width="100%" pt="calc(var(--thingtime-safe-area-top, 0px) + var(--tt-nav-clearance, 54px))">{user && !user.temporary ? <PasswordManagerScope key={`${user.id}:${plane}:${location.key}`} ownerId={user.id} /> : <Box p={6}><Flex alignItems="center" gap={3}><PasswordBrandMark /><Heading size="md">Password manager</Heading></Flex><Text mt={3}>Sign in to unlock your password manager.</Text><Button as={Link} to="/login" mt={3}>Sign in</Button></Box>}</Box>;
@@ -77,12 +99,8 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
   const editorHeading = React.useRef<HTMLDivElement>(null);
   const editorControls = React.useRef<HTMLDivElement>(null);
   const returnFocus = React.useRef<HTMLElement | null>(null);
-  const [openCount, setOpenCount] = React.useState(0);
-  React.useLayoutEffect(() => {
-    if (!openCount) return;
-    const heading = editorHeading.current?.querySelector<HTMLElement>('[data-block-id="pw-entry-heading"]');
-    heading?.focus({ preventScroll: true }); heading?.scrollIntoView({ block: 'start' });
-  }, [openCount]);
+  const [openCount, setOpenCount] = React.useState(0), focusedCount = React.useRef(0);
+  const { mode: interfaceMode } = useNavVariant(), electron = useElectronDesktop();
   const [search, setSearch] = React.useState(''), [sort, setSort] = React.useState('title');
   const [listLoading, setListLoading] = React.useState(true), [settledSearch, setSettledSearch] = React.useState<string | null>(null);
   const listEpoch = React.useRef(0), listAbort = React.useRef<AbortController | null>(null);
@@ -410,68 +428,89 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
   const vaultNav = vaultSupport && <PasswordVaultDocument kind="nav" scopeKey={ownerId} busy={busy || iconBusy} actions={vaultActions}
     scope={{ nav: passwordVaultNavDisplay({ vaults, sharedCount, invites, scope, loading: vaultsLoading && !vaultsReady, error: vaultError, rail, busy: busy || iconBusy }) }} />;
   const controls = (kind: React.ComponentProps<typeof PasswordWorkspaceControls>['kind']) => <PasswordWorkspaceControls kind={kind} scopeKey={ownerId} scope={workspaceScope} actions={workspaceActions} />;
-  return <Box width="100%" maxWidth="1100px" mx="auto" px={{ base: 3, md: 6 }} py={6}>
-    {controls('toolbar')}
-    <PasswordAuthenticatorSetup ownerId={ownerId} draft={draft} busy={busy || iconBusy} configured={configured} onSetup={(value, previous) => {
-      const base: Draft = previous ? { placement: draft?.id === previous.id ? draft.placement : newDraft().placement, ...previous } : newDraft();
-      const field = totpField(value);
-      setDraft({ ...base, entry: { ...base.entry, fields: [...base.entry.fields, field] } }); setHighlight({ draftId: base.id, fieldId: field.id });
-      setBaseline(current => previous ? (draft?.id === previous.id && current ? current : previous.entry) : null); setEditing(true);
-      setOpenCount(count => count + 1);
-    }} />
+  const setup = usePasswordAuthenticatorSetup({ ownerId, draft, busy: busy || iconBusy, configured, onSetup: (value, previous) => {
+    const base: Draft = previous ? { placement: draft?.id === previous.id ? draft.placement : newDraft().placement, ...previous } : newDraft();
+    const field = totpField(value);
+    setDraft({ ...base, entry: { ...base.entry, fields: [...base.entry.fields, field] } }); setHighlight({ draftId: base.id, fieldId: field.id });
+    setBaseline(current => previous ? (draft?.id === previous.id && current ? current : previous.entry) : null); setEditing(true);
+    setOpenCount(count => count + 1);
+  } });
+  // Each region is built once; the native layout and the Builder page both place these.
+  const toolbar = controls('toolbar'), filters = controls('filters'), status = controls('status');
+  const verification = <PasswordVerificationSettings ownerId={ownerId} />;
+  const passkey = <PasswordPasskeySetup ownerId={ownerId} nativeAvailable={nativeAvailable} />;
+  // The rail sticks inside whichever column holds it.
+  const vaultRail = <Box as="aside" gridArea="nav" minWidth={0} {...(rail ? { position: 'sticky', top: 'calc(var(--tt-nav-clearance, 54px) + 12px)', maxHeight: 'calc(100vh - var(--tt-nav-clearance, 54px) - 24px)', overflowY: 'auto' } : {})}>{vaultNav}</Box>;
+  const vaultHeader = vaultSupport && <PasswordVaultDocument kind="header" scopeKey={ownerId} busy={busy || iconBusy} scope={{ header: passwordVaultHeaderDisplay({ vaults, scope, busy: busy || iconBusy }) }} actions={vaultActions} />;
+  const list = <PasswordPreviewList ownerId={ownerId} entries={visible} vaults={vaults} showVault={scope === 'all'} disabled={busy || iconBusy} onOpen={read} />;
+  const editor = (frame: BoxProps) => draft && <Box ref={editorControls} {...frame} minWidth={0}>
+    <PasswordWorkspaceControls kind="entry-heading" scopeKey={ownerId} scope={workspaceScope} actions={workspaceActions} headingRef={editorHeading} />
+    <OpenedEntryFocus openCount={openCount} focused={focusedCount} heading={editorHeading} />
+    {controls('entry-mode')}
+    {vaultSupport && <PasswordEntryVault ownerId={ownerId} entryId={draft.id} revision={draft.revision} placement={draft.placement} vaults={vaults} busy={busy || iconBusyState}
+      onBusyChange={setMoveBusy}
+      onChoose={vaultId => setDraft(current => {
+        if (!current || current.id !== draft.id || current.revision) return current;
+        const vault = vaults.find(value => value.id === vaultId);
+        return { ...current, placement: vault && canEditPasswordItems(vault.role) ? { vaultId: vault.id, role: vault.role, ownerId: vault.ownerId } : { vaultId: null, role: 'owner', ownerId } };
+      })}
+      onMoved={record => {
+        const merged = { ...records.find(item => item.id === record.id), ...record };
+        retry.current = null;
+        setDraft(current => current?.id === record.id ? { ...current, revision: record.revision, placement: placementOf(merged) } : current);
+        setRecords(previous => inScope(merged) ? [...previous.filter(item => item.id !== record.id), merged] : previous.filter(item => item.id !== record.id));
+        changed(); void loadVaults();
+        lopu({ title: `Moved to ${vaults.find(vault => vault.id === record.vaultId)?.name || 'Personal'}`, status: 'success' });
+      }}
+      onAccessChanged={shared => {
+        setDraft(current => current?.id === draft.id ? { ...current, placement: placementOf({ ...current.placement, shared }) } : current);
+        setRecords(previous => previous.map(item => item.id === draft.id ? { ...item, shared } : item));
+      }}
+      onLeft={() => { setRecords(previous => previous.filter(item => item.id !== draft.id)); changed(); clearAndRefresh(); void loadVaults(); lopu({ title: 'Your access was removed', status: 'success' }); }} />}
+    <PasswordEntryEditor key={`password-fields:${draft.id}`} ownerId={ownerId} entryId={draft.id} entry={draft.entry} editing={editing && !readOnly} disabled={busy || iconBusy} selectedFieldId={highlight?.draftId === draft.id ? highlight.fieldId : null} onChange={updateEntry} />
+    {/* Tools an owner reaches for now and then stay folded, so the fields lead. Folded bodies stay mounted and keep their state. */}
+    {editing && !readOnly && <Box mt={4} minWidth={0} data-password-entry-tools>
+      {draft.entry.passwordType !== 'passkey' && <QuietDisclosure first title="Generate a password"><PasswordGenerator key={`password-generator:${draft.id}`} ownerId={ownerId} origin={window.location.origin} targets={draft.entry.fields.filter(field => field.type === 'password').map(({ id, label }) => ({ id, label }))} disabled={busy || iconBusy} onGenerate={(value, fieldId) => setDraft(current => current?.id === draft.id && current.entry.passwordType !== 'passkey' ? { ...current, entry: { ...current.entry, fields: current.entry.fields.map(field => field.id === fieldId && field.type === 'password' ? { ...field, value } : field) } } : current)} /></QuietDisclosure>}
+      <QuietDisclosure first={draft.entry.passwordType === 'passkey'} title="Confirmation for this entry"><PasswordVerificationSettings key={draft.id} ownerId={ownerId} entryWindow={draft.entry.verificationWindow ?? 'global'} onEntryChange={value=>updateEntry({...draft.entry,verificationWindow:value})} /></QuietDisclosure>
+      <QuietDisclosure title="Change icon"><PasswordIconEditor ownerId={ownerId} entryId={draft.id} saved={draft.revision > 0} icon={draft.entry.icon} website={draft.entry.fields.find(field => field.type === 'url')?.value} disabled={busy || moveBusy || readOnly} onBusyChange={setIconBusy} onChange={icon => setDraft(current => current?.id === draft.id ? { ...current, entry: { ...current.entry, icon } } : current)} /></QuietDisclosure>
+      <QuietDisclosure title="Scan an authenticator QR code">{controls('authenticator')}</QuietDisclosure>
+    </Box>}
+    {draft.entry.onePassword && <PasswordSource ownerId={ownerId} entryId={draft.id} entry={draft.entry} />}
+    {draft.revision > 0 ? <PasswordAttachments key={`password-files:${draft.id}`} ownerId={ownerId} entryId={draft.id} locked={readOnly || !editing} /> : <Text mt={5} fontSize="sm">Save this entry to add attachments.</Text>}
+    {draft.entry.importArchiveId && <PasswordAttachments key={`password-source-files:${draft.entry.importArchiveId}`} ownerId={ownerId} entryId={draft.entry.importArchiveId} sourceItem={draft.entry.onePassword} readOnly />}
+    {editing && !readOnly && controls('entry-actions')}
+  </Box>;
+  const layout = <Box width="100%" maxWidth="1100px" mx="auto" px={{ base: 3, md: 6 }} py={6}>
+    {toolbar}
+    {setup}
     {configured === false && <Text mt={4}>Password encryption needs deployment configuration before you can save entries.</Text>}
-    <Box mt={4}><PasswordVerificationSettings ownerId={ownerId} /></Box>
-    <PasswordPasskeySetup ownerId={ownerId} nativeAvailable={nativeAvailable} />
+    <Box mt={4}>{verification}</Box>
+    {passkey}
     {error && <Text role="alert" color="red.600" mt={4}>{error}</Text>}
     {/* Named areas keep every region mounted in place while the vault rail becomes a compact selector beside an open entry or on a phone. */}
     <Grid mt={6} columnGap={5} rowGap={0} alignItems="start"
       templateColumns={{ base: 'minmax(0, 1fr)', md: rail ? '248px minmax(0, 1fr)' : draft ? 'minmax(0, 34%) minmax(0, 1fr)' : 'minmax(0, 1fr)' }}
       templateRows={{ base: 'none', md: !rail && draft ? 'auto 1fr' : 'none' }}
       templateAreas={{ base: draft ? '"nav" "list" "editor"' : '"nav" "list"', md: rail ? '"nav list"' : draft ? '"nav editor" "list editor"' : '"nav" "list"' }}>
-      <Box as="aside" gridArea="nav" minWidth={0} {...(rail ? { position: 'sticky', top: 'calc(var(--tt-nav-clearance, 54px) + 12px)', maxHeight: 'calc(100vh - var(--tt-nav-clearance, 54px) - 24px)', overflowY: 'auto' } : {})}>{vaultNav}</Box>
+      {vaultRail}
       <Box gridArea="list" minWidth={0}>
-        {vaultSupport && <PasswordVaultDocument kind="header" scopeKey={ownerId} busy={busy || iconBusy} scope={{ header: passwordVaultHeaderDisplay({ vaults, scope, busy: busy || iconBusy }) }} actions={vaultActions} />}
-        {controls('filters')}
-        <PasswordPreviewList ownerId={ownerId} entries={visible} vaults={vaults} showVault={scope === 'all'} disabled={busy || iconBusy} onOpen={read} />
-        {controls('status')}
+        {vaultHeader}
+        {filters}
+        {list}
+        {status}
       </Box>
-      {draft && <Box ref={editorControls} {...card} gridArea="editor" mt={{ base: 5, md: 0 }} minWidth={0}>
-        <PasswordWorkspaceControls kind="entry-heading" scopeKey={ownerId} scope={workspaceScope} actions={workspaceActions} headingRef={editorHeading} />
-        {controls('entry-mode')}
-        {vaultSupport && <PasswordEntryVault ownerId={ownerId} entryId={draft.id} revision={draft.revision} placement={draft.placement} vaults={vaults} busy={busy || iconBusyState}
-          onBusyChange={setMoveBusy}
-          onChoose={vaultId => setDraft(current => {
-            if (!current || current.id !== draft.id || current.revision) return current;
-            const vault = vaults.find(value => value.id === vaultId);
-            return { ...current, placement: vault && canEditPasswordItems(vault.role) ? { vaultId: vault.id, role: vault.role, ownerId: vault.ownerId } : { vaultId: null, role: 'owner', ownerId } };
-          })}
-          onMoved={record => {
-            const merged = { ...records.find(item => item.id === record.id), ...record };
-            retry.current = null;
-            setDraft(current => current?.id === record.id ? { ...current, revision: record.revision, placement: placementOf(merged) } : current);
-            setRecords(previous => inScope(merged) ? [...previous.filter(item => item.id !== record.id), merged] : previous.filter(item => item.id !== record.id));
-            changed(); void loadVaults();
-            lopu({ title: `Moved to ${vaults.find(vault => vault.id === record.vaultId)?.name || 'Personal'}`, status: 'success' });
-          }}
-          onAccessChanged={shared => {
-            setDraft(current => current?.id === draft.id ? { ...current, placement: placementOf({ ...current.placement, shared }) } : current);
-            setRecords(previous => previous.map(item => item.id === draft.id ? { ...item, shared } : item));
-          }}
-          onLeft={() => { setRecords(previous => previous.filter(item => item.id !== draft.id)); changed(); clearAndRefresh(); void loadVaults(); lopu({ title: 'Your access was removed', status: 'success' }); }} />}
-        <PasswordEntryEditor key={`password-fields:${draft.id}`} ownerId={ownerId} entryId={draft.id} entry={draft.entry} editing={editing && !readOnly} disabled={busy || iconBusy} selectedFieldId={highlight?.draftId === draft.id ? highlight.fieldId : null} onChange={updateEntry} />
-        {/* Tools an owner reaches for now and then stay folded, so the fields lead. Folded bodies stay mounted and keep their state. */}
-        {editing && !readOnly && <Box mt={4} minWidth={0} data-password-entry-tools>
-          {draft.entry.passwordType !== 'passkey' && <QuietDisclosure first title="Generate a password"><PasswordGenerator key={`password-generator:${draft.id}`} ownerId={ownerId} origin={window.location.origin} targets={draft.entry.fields.filter(field => field.type === 'password').map(({ id, label }) => ({ id, label }))} disabled={busy || iconBusy} onGenerate={(value, fieldId) => setDraft(current => current?.id === draft.id && current.entry.passwordType !== 'passkey' ? { ...current, entry: { ...current.entry, fields: current.entry.fields.map(field => field.id === fieldId && field.type === 'password' ? { ...field, value } : field) } } : current)} /></QuietDisclosure>}
-          <QuietDisclosure first={draft.entry.passwordType === 'passkey'} title="Confirmation for this entry"><PasswordVerificationSettings key={draft.id} ownerId={ownerId} entryWindow={draft.entry.verificationWindow ?? 'global'} onEntryChange={value=>updateEntry({...draft.entry,verificationWindow:value})} /></QuietDisclosure>
-          <QuietDisclosure title="Change icon"><PasswordIconEditor ownerId={ownerId} entryId={draft.id} saved={draft.revision > 0} icon={draft.entry.icon} website={draft.entry.fields.find(field => field.type === 'url')?.value} disabled={busy || moveBusy || readOnly} onBusyChange={setIconBusy} onChange={icon => setDraft(current => current?.id === draft.id ? { ...current, entry: { ...current.entry, icon } } : current)} /></QuietDisclosure>
-          <QuietDisclosure title="Scan an authenticator QR code">{controls('authenticator')}</QuietDisclosure>
-        </Box>}
-        {draft.entry.onePassword && <PasswordSource ownerId={ownerId} entryId={draft.id} entry={draft.entry} />}
-        {draft.revision > 0 ? <PasswordAttachments key={`password-files:${draft.id}`} ownerId={ownerId} entryId={draft.id} locked={readOnly || !editing} /> : <Text mt={5} fontSize="sm">Save this entry to add attachments.</Text>}
-        {draft.entry.importArchiveId && <PasswordAttachments key={`password-source-files:${draft.entry.importArchiveId}`} ownerId={ownerId} entryId={draft.entry.importArchiveId} sourceItem={draft.entry.onePassword} readOnly />}
-        {editing && !readOnly && controls('entry-actions')}
-      </Box>}
+      {editor({ ...card, gridArea: 'editor', mt: { base: 5, md: 0 } })}
     </Grid>
+  </Box>;
+  return <>
+    {/* Until the Builder page's module arrives the native layout shows, so the page is never empty. */}
+    {interfaceMode !== 'builder' || electron ? layout : <React.Suspense fallback={layout}>
+      <ShellPageHost page="passwords" scope={{ passwords: passwordsPageScope({ configured, error, vaultSupport, rail, setup: !!setup, draft }) }} handlers={{}} parts={{
+        'passwords-toolbar': toolbar, 'passwords-setup': setup, 'passwords-verification': verification, 'passwords-passkey': passkey,
+        'passwords-vaults': vaultRail, 'passwords-vault-header': vaultHeader, 'passwords-filters': filters, 'passwords-list': list, 'passwords-status': status,
+        'passwords-editor': editor({}),
+      }} />
+    </React.Suspense>}
     <PasswordVaultCreateDialog ownerId={ownerId} isOpen={vaultDialog?.kind === 'create'} onClose={() => setVaultDialog(null)} onCreated={vault => {
       setVaults(previous => [...previous.filter(value => value.id !== vault.id), vault]); setVaultDialog(null); changeScope(vault.id); void loadVaults();
       lopu({ title: `Vault “${vault.name}” created`, description: 'Open Share & settings to invite people or groups.', status: 'success' });
@@ -494,5 +533,5 @@ function PasswordManagerScope({ ownerId }: { ownerId: string }) {
         } }}><WebpageBlocksRenderer blocks={blocks} componentsByRef={{}} chrome={chrome} interactive={!editing} bare /></TransientBlockHost>}
       </SettingsDocumentHost>
     </ModalBody></ModalContent></Modal>
-  </Box>;
+  </>;
 }

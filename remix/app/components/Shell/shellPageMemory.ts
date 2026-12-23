@@ -1,7 +1,7 @@
 import React from 'react';
 
 import type { ShellPageScope } from './shellContext';
-import { DEFAULT_SHELL_FEED, DEFAULT_SHELL_LOPU_PAGE, DEFAULT_SHELL_MESSAGES, DEFAULT_SHELL_NOTIFICATIONS_PAGE, DEFAULT_SHELL_SCHEMAS_PAGE, DEFAULT_SHELL_SEARCH_PAGE, DEFAULT_SHELL_COMPONENTS_PAGE, DEFAULT_SHELL_PROFILE, DEFAULT_SHELL_SETTINGS, DEFAULT_SHELL_THING, DEFAULT_SHELL_THINGS, EXAMPLE_SHELL_FEED, EXAMPLE_SHELL_LOPU_PAGE, EXAMPLE_SHELL_MESSAGES, EXAMPLE_SHELL_NOTIFICATIONS_PAGE, EXAMPLE_SHELL_SCHEMAS_PAGE, EXAMPLE_SHELL_SEARCH_PAGE, EXAMPLE_SHELL_COMPONENTS_PAGE, EXAMPLE_SHELL_PROFILE, EXAMPLE_SHELL_SETTINGS, EXAMPLE_SHELL_THING, EXAMPLE_SHELL_THINGS, type ShellScope } from './shellScope';
+import { DEFAULT_SHELL_FEED, DEFAULT_SHELL_LOPU_PAGE, DEFAULT_SHELL_MESSAGES, DEFAULT_SHELL_NOTIFICATIONS_PAGE, DEFAULT_SHELL_PASSWORDS, DEFAULT_SHELL_SCHEMAS_PAGE, DEFAULT_SHELL_SEARCH_PAGE, DEFAULT_SHELL_COMPONENTS_PAGE, DEFAULT_SHELL_PROFILE, DEFAULT_SHELL_SETTINGS, DEFAULT_SHELL_THING, DEFAULT_SHELL_THINGS, EXAMPLE_SHELL_FEED, EXAMPLE_SHELL_LOPU_PAGE, EXAMPLE_SHELL_MESSAGES, EXAMPLE_SHELL_NOTIFICATIONS_PAGE, EXAMPLE_SHELL_PASSWORDS, EXAMPLE_SHELL_SCHEMAS_PAGE, EXAMPLE_SHELL_SEARCH_PAGE, EXAMPLE_SHELL_COMPONENTS_PAGE, EXAMPLE_SHELL_PROFILE, EXAMPLE_SHELL_SETTINGS, EXAMPLE_SHELL_THING, EXAMPLE_SHELL_THINGS, type ShellScope } from './shellScope';
 
 // The Builder canvas draws a Thing page, profile, Things page, feed, settings or Messages template with
 // example data, so every section is there to select. "Show my data" swaps in
@@ -24,7 +24,8 @@ const subscribe = (listener: () => void) => {
 };
 const read = () => memory;
 
-/** Remember a page's scope once it shows a loaded Thing or profile. */
+/** Remember a page's scope once it shows a loaded Thing or profile. The password
+ * manager's is left out on purpose: its canvas always shows the example. */
 export const rememberShellPage = (viewerId: string, scope: ShellPageScope): void => {
 	const pages = memory.viewerId === viewerId ? memory.pages : {};
 	const next: ShellPageScope = { ...pages };
@@ -76,6 +77,7 @@ export const useCanvasShellScope = (shell: ShellScope, editing: boolean, viewerI
 			schemasPage: shell.schemasPage === DEFAULT_SHELL_SCHEMAS_PAGE ? mine.schemasPage || EXAMPLE_SHELL_SCHEMAS_PAGE : shell.schemasPage,
 			componentsPage: shell.componentsPage === DEFAULT_SHELL_COMPONENTS_PAGE ? mine.componentsPage || EXAMPLE_SHELL_COMPONENTS_PAGE : shell.componentsPage,
 			lopuPage: shell.lopuPage === DEFAULT_SHELL_LOPU_PAGE ? mine.lopuPage || EXAMPLE_SHELL_LOPU_PAGE : shell.lopuPage,
+			passwords: shell.passwords === DEFAULT_SHELL_PASSWORDS ? EXAMPLE_SHELL_PASSWORDS : shell.passwords,
 			settings: shell.settings === DEFAULT_SHELL_SETTINGS ? mine.settings || EXAMPLE_SHELL_SETTINGS : shell.settings
 		};
 	}, [shell, editing, remembered]);
