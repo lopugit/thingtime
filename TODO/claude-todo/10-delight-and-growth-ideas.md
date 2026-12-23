@@ -60,7 +60,7 @@ systems. Reusable whimsy exports (from the review):
   🌳/🌀 for `thingtime`. Add a 1-in-100 🦄 roll, secret names (`lopu`→🦄,
   `wish`→🌠) before the 🤷‍♂️ fallback, and date-aware seasonals (`thingtime` on
   Dec 25 → 🎄, deterministic-by-date). _(`Icon.tsx`.)_
-- 🔮 **API personality: `/api/v1/teapot` + a Lopu 404.** Replace the dispatcher's
+- ✅ **API personality: `/api/v1/teapot` + a Lopu 404.** Replace the dispatcher's
   bare `Not found` with `{ok:false, error:'Lopu looked everywhere 🤷‍♂️'}` and
   register a hidden `teapot` key answering **418** with a brew-time haiku (+ a real
   `-docs` twin). Rewards devs exploring the self-describing API. _(`[...].ts` 404;
