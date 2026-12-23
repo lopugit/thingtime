@@ -30,6 +30,6 @@ export const action = async ({ request }: { request: Request }) => {
 	// Taking it back always works, also after access to the page ended, and never
 	// says whether the page exists.
 	if (body.agreed && (!page || !await canViewInherited(page, viewer))) return refuse(404, 'Page not found');
-	if (page) await setAppConsent(things, user.id, await appRootOf(things, page), body.purpose, body.agreed);
+	if (page) await setAppConsent(things, user.id, await appRootOf(things, page), body.purpose, body.agreed, page);
 	return json({ ok: true, purpose: body.purpose, agreed: body.agreed }, { headers });
 };
