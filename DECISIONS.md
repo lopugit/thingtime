@@ -250,7 +250,9 @@ These patterns show up again and again — default to them when unsure:
   order after the Things library: the home feed, then Settings (one page per
   section), then Messages, one PR each. Native stays the default, Builder is
   switchable (logo menu or Settings → Appearance), and there is always a way
-  back (Reset to default, or switch to native).
+  back (Reset to default, or switch to native). (Superseded 22 December 2026:
+  Halo is now the default navbar and native Thingtime is no longer offered;
+  see the Halo decision above.)
 - **Home feed: each post stays the native post card.** The feed page is
   editable blocks around native parts; every post is the unchanged `PostCard`
   portalled into its own keyed slot (`data-user-shell-key`), so the post card
@@ -280,6 +282,7 @@ These patterns show up again and again — default to them when unsure:
   because they hold live polling, drafts, read state and composer focus.
   The dialogs stay outside the page so they open the same in both layouts.
   Native stays the default; **Customise Messages in Builder** opens the page.
+  (Superseded 22 December 2026 by the Halo default; native is no longer offered.)
 - **Notifications: the history page's frame is a Builder page; the inputs and
   rows stay native.** In Builder Thingtime `/notifications` draws one page
   (`thingtime-notifications`): the header, category chips, Unread only, the
@@ -289,7 +292,8 @@ These patterns show up again and again — default to them when unsure:
   rows repeat one keyed slot each, and a Builder row template is the next
   step. The page reads `shell.notificationsPage`, because `shell.notifications`
   already holds the bell's count. Native stays the default; **Customise
-  notifications in Builder** opens the page. Retry on a failed load now
+  notifications in Builder** opens the page. (Superseded 22 December 2026 by the
+  Halo default; native is no longer offered.) Retry on a failed load now
   reloads: it used to set the same filters again, which changed nothing and
   so never refetched.
 - **Any block can open a menu by mouse, touch or keyboard.** A context menu
@@ -376,7 +380,8 @@ These patterns show up again and again — default to them when unsure:
   sits in its own form inside its slot, so Enter still searches. Schema chips
   are buttons in a keyed `ttEach` and now say which one is picked with
   `aria-pressed`. Native stays the default; **Customise search in Builder**
-  opens the page. The Search button and the picked schema keep Chakra's fixed
+  opens the page. (Superseded 22 December 2026 by the Halo default; native is
+  no longer offered.) The Search button and the picked schema keep Chakra's fixed
   pink (`colorScheme="pink"`), because native Search does, so no theme
   (Contrast included) changes them yet; moving both layouts to the theme
   accent (`--tt-accent`) is one later change.
@@ -395,7 +400,8 @@ These patterns show up again and again — default to them when unsure:
   rebuilt: `/schemas/:key`, `/docs/schemas` and the Schema builder keep their
   native pages. Reference docs navigates inside the app in Builder mode (the
   native link reloads the page). Native stays the default; **Customise
-  schemas in Builder** opens the page.
+  schemas in Builder** opens the page. (Superseded 22 December 2026 by the Halo
+  default; native is no longer offered.)
 - **Components: the library's frame is a Builder page; the query box and the
   cards stay native.** In Builder Thingtime `/components` draws one page
   (`thingtime-components`): the header, the 💎 Schemas button, the search
@@ -410,7 +416,8 @@ These patterns show up again and again — default to them when unsure:
   follows the chosen view, so grid, feed and columns are restyled in one
   place. No "New component" button was added, because native has none.
   `/components/:key` and its docs stay native. Native stays the default;
-  **Customise Components page in Builder** opens the page.
+  **Customise Components page in Builder** opens the page. (Superseded 22
+  December 2026 by the Halo default; native is no longer offered.)
 - **Components cards are row templates around four native parts (22 December
   2026).** This replaces "the cards stay native" above. Each card's title
   link, badges, author and time, description, designs click-through,
