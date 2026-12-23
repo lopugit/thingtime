@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyGroupMemberBatches } from './groupMemberBatches.ts';
+import { applyGroupMemberBatches, applyNestedGroupBatches } from './groupMemberBatches.ts';
 
 const unknown = () => Object.assign(new Error('Interrupted response'), { outcome: 'unknown' });
 
@@ -75,4 +75,23 @@ test('unavailable readback preserves an uncertain group for recovery', async () 
     }),
     (error: any) => error.groupId === 'group' && /may be incomplete/.test(error.message)
   );
+});
+
+test('nested groups go out a hundred at a time, and a lost response is read back from memberGroups', async () => {
+  const add = Array.from({ length: 250 }, (_, n) => `add-${n}`), remove = Array.from({ length: 101 }, (_, n) => `remove-${n}`);
+  const inside = new Set(remove), sizes: number[][] = [];
+  const result = await applyNestedGroupBatches({ id: 'group', addMemberGroupIds: add, removeMemberGroupIds: remove }, {
+    guard: () => {},
+    submit: async (body) => {
+      assert.deepEqual(Object.keys(body), ['id', 'addMemberGroupIds', 'removeMemberGroupIds']);
+      sizes.push([body.addMemberGroupIds!.length, body.removeMemberGroupIds!.length]);
+      body.addMemberGroupIds!.forEach((id) => inside.add(id));
+      body.removeMemberGroupIds!.forEach((id) => inside.delete(id));
+      throw unknown();
+    },
+    read: async () => ({ id: 'group', memberCount: 3, members: [], memberGroups: [...inside].map((id) => ({ id })) })
+  });
+  assert.deepEqual(sizes, [[100, 100], [100, 1], [50, 0]]);
+  assert.deepEqual([...inside], add);
+  assert.equal(result.membership.memberCount, 3);
 });

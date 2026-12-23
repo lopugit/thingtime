@@ -26,6 +26,8 @@ Status: milestone 1 is merged and live. Milestone 2 is built and waiting for rev
 ## Later milestones
 
 - [ ] M3 — Tokens, connected apps and the visitor's own list of runs.
-- [ ] M4 — Child Actions, loops, delete, and groups inside roles.
+- [ ] M4 — Child Actions, loops and delete.
+- [x] M4 — Groups inside roles (23 December 2026).
+- [ ] Owner decision: a member cannot see or leave a group that another account added them to. Letting them leave means showing people which private lists hold them ([plan, question 8](../../PLAN/run-grants-and-item-sharing.md#g-questions-for-the-owner)).
 - [x] M5 — Private app data folder for each visitor, write-only: folder, agreement, confined runs and `$app.dataFolderId`. Built; review, merge and deployment remain. Off for Routes until M6.
 - [ ] M6 — Show the visitor's data inside the app, after a viewer-result fence and its own security review.

@@ -86,7 +86,8 @@ protected `acl-entry` rows, with its own `runAclGeneration`, `runAclRevision`
 and `runAclEntryCount` on the root. It never grants or needs view, comment or
 write access, audience readers never match its rows, and replacing a whole
 `acl` leaves it alone. Entries are `tt:user/<username>` or `tt:group/<id>`
-only; the group must belong to the Action's owner. Only a full account session
+only; the group must belong to the Action's owner. People in a group nested in it
+are included. Only a full account session
 of the owner manages this family: tokens, apps and custom databases get 403.
 
 A grant alone runs nothing. The owner also approves a **run scope** through
@@ -331,7 +332,20 @@ with the parent Thing.
 
 ## Other growing authorization collections
 
-Groups already store members as relational Things. Group/member admission
+Groups already store members as relational Things. A member can also be another
+group of the same owner: everyone in the inner group then counts as a member of
+the outer one for `tt:group/<id>` audiences and run grants, through any number
+of levels. This is resolved on every read, so removing a person or a nested
+group, or deleting either group, ends access on the next request, and groups
+that contain each other do not loop. The whole chain is read in one aggregation,
+so its depth, which another account may choose, adds no round trip per level;
+the group roots are then checked 100 at a time. If that lookup fails, for
+example because one chain exceeds MongoDB's memory limit, each owner's groups
+are looked up alone: an owner whose lookup fails gives its direct groups only,
+and every other owner's nested groups still count. Older code
+on the same database does not know nested rows: a `memberIds` replacement there
+deletes them, its `memberCount` counts them as people, and they grant nothing.
+Group/member admission
 ceilings and the truncated group-membership read are removed; validation,
 writes and profile projection operate in batches. Social follow/friend edges, reactions
 and subspace memberships likewise remain relational without count ceilings.

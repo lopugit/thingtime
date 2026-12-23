@@ -18,6 +18,7 @@ import {
 import { AUDIENCE_SHARE_OPTIONS } from '~/api/utils/auth/permissions';
 import { useApi } from '~/hooks/useApi';
 import { useLopu } from '~/components/Lopu/useLopu';
+import { GroupsInGroup, plusGroups } from '~/components/Sharing/GroupsInGroup';
 import { DRAWER_MODAL_OVERLAY_Z, DRAWER_MODAL_Z } from '~/components/Nav/Drawer/useDrawer';
 
 // The custom-audience picker 🎭 — composes a tt:custom acl visually: a
@@ -28,7 +29,7 @@ import { DRAWER_MODAL_OVERLAY_Z, DRAWER_MODAL_Z } from '~/components/Nav/Drawer/
 // reusable group or grant an existing one.
 
 type MiniUser = { id: string; username: string; displayName?: string | null; avatarUrl?: string | null };
-type MiniGroup = { id: string; name: string; description?: string; memberCount?: number };
+type MiniGroup = { id: string; name: string; description?: string; memberCount?: number; memberGroups?: { id: string; name: string }[] };
 type Cap = 'read' | 'comment' | 'write';
 type Baseline = 'private' | 'hidden' | 'public';
 
@@ -362,7 +363,7 @@ export const CustomAudienceModal = (props: {
                   .map((group) => (
                     <Button key={group.id} size="xs" variant="outline" title={group.description} onClick={() => addGroup(group)}>
                       👥 {group.name}
-                      {typeof group.memberCount === 'number' ? ` · ${group.memberCount}` : ''}
+                      {typeof group.memberCount === 'number' ? ` · ${group.memberCount}${plusGroups(group)}` : ''}
                     </Button>
                   ))}
                 <Input
@@ -392,6 +393,7 @@ export const CustomAudienceModal = (props: {
                   </Button>
                 </Flex>
               )}
+              <GroupsInGroup groups={sources.groups} onSaved={(saved) => setSources((prev) => ({ ...prev, groups: saved }))} />
             </Box>
 
             {/* the selection, with per-entry capabilities */}

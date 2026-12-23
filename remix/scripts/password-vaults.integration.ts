@@ -118,6 +118,15 @@ export async function runPasswordVaultsIntegration({ load, origin, ownerId, cook
   assert.equal((await groups.updateGroup(owner.id, group.group.id, { removeMemberIds: [bob.id] })).ok, true);
   assert.equal((await post(bob, { operation: 'read', id: vaultItem })).status, 404, 'Leaving the group revokes access');
 
+  // Vault access counts direct members only: a group inside the group opens nothing.
+  const inner = await groups.createGroup(owner.id, { name: 'Inside the household', memberIds: [bob.id] });
+  assert.equal((await groups.updateGroup(owner.id, group.group.id, { addMemberGroupIds: [inner.group.id] })).membership.memberGroupCount, 1);
+  assert.ok((await groups.groupIdsOf(bob.id)).has(group.group.id), 'Ordinary audiences do follow the nested group');
+  assert.equal((await post(bob, { operation: 'read', id: vaultItem })).status, 404, 'Nesting does not open a vault');
+  assert.deepEqual((await post(bob, { operation: 'vault-list' })).body.vaults, []);
+  assert.equal((await post(owner, { operation: 'grant-list', subject: { type: 'vault', id: vaultId } })).body.grants.find((grant: any) => grant.principal.type === 'group').principal.memberCount, 1, 'The nested row is not counted as a person');
+  assert.equal((await groups.deleteGroup(owner.id, inner.group.id)).ok, true);
+
   // Individually shared personal item: re-keyed, readable by the recipient only while shared.
   assert.equal((await things.findOne({ shareId: personalId })).passwordItemKey, undefined, 'Unshared personal items stay on the owner key');
   const itemGrant = await post(owner, { operation: 'grant-save', subject: { type: 'entry', id: personalId }, principal: { type: 'user', id: bob.id }, role: 'viewer' });
