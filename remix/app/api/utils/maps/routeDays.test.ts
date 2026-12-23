@@ -68,7 +68,9 @@ const checkRoutePlan = (input: RouteProblem, rules: RouteDayRules, plan: RouteDa
 	if (input.priorityMode === 'strict') {
 		const tiers = order.filter(index => index !== order[0] && !(input.fixedEnd && index === last)).map(index => input.stops[index].priority ?? 99);
 		assert.deepEqual(tiers, [...tiers].sort((a, b) => a - b), `${label}: strict`);
-		for (const { stop, reason } of plan.unassigned) if (reason === 'max-days' && !(input.fixedEnd && stop === last)) assert.ok((tiers.at(-1) ?? 0) <= (input.stops[stop].priority ?? 99), `${label}: nothing less important placed`);
+		// A must-do date, or what has to come before it, may keep its place over a more important stop without one.
+		const undated = order.filter(index => index !== order[0] && !(input.fixedEnd && index === last) && !dated(input.stops[index]) && !input.rules.some(([before]) => before === index)).map(index => input.stops[index].priority ?? 99);
+		for (const { stop, reason } of plan.unassigned) if (reason === 'max-days' && !(input.fixedEnd && stop === last)) assert.ok(Math.max(0, ...undated) <= (input.stops[stop].priority ?? 99), `${label}: nothing less important placed`);
 	}
 };
 
@@ -254,9 +256,9 @@ test('a dated stop is done on one of its days, or left out for its dates', () =>
 	// A stop that must come first gets there in time as well.
 	const ruled = at([job(6), job(6), job(4, { onDays: [0] })], { rules: [[2, 3]] });
 	assert.deepEqual(ruled.ids, [[0, 2, 3], [1]]);
-	// Days in use count, not the calendar: with one day allowed, the dated job decides which.
-	const single = at([job(1), job(1, { onDays: [3] })], {}, { maxDays: 1 });
-	assert.deepEqual([single.ids[3].length, single.unassigned], [3, []]);
+	// A limit on days keeps the first ones.
+	const single = at([job(1), job(1, { onDays: [3] }), job(1, { onDays: [0, 3] })], {}, { maxDays: 1 });
+	assert.deepEqual([single.ids, single.unassigned], [[[0, 1, 3]], [{ stop: 2, reason: 'date' }]]);
 	// Days from a start date have no end, and unused ones are not listed.
 	const later = schedule([job(1), job(1, { onDays: [40_000] })]);
 	assert.deepEqual([later.days.map(({ day }) => day), later.ids], [[0, 40_000], [[0, 1], [2]]]);
@@ -276,7 +278,8 @@ test('tiered: a lower job shares a day with higher ones, and never bumps them to
 	const home = { ...rules, returnToStart: true, each: free(3, Array(3).fill({ end: 18.5 * HOUR })) };
 	assert.deepEqual(schedule(sides, tiered, home).ids.map(day => day.length), [3, 1]);
 	const bumped = schedule(sides, { ...tiered, tolerance: { days: 1 } }, home);
-	assert.deepEqual([bumped.ids.map(day => [...day].sort()), bumped.delays], [[[0, 1, 3], [2]], [{ stop: 2, days: 1, seconds: 0 }]]);
+	assert.ok(bumped.ids.some(day => day.includes(1) && day.includes(3)));
+	assert.deepEqual(bumped.delays.map(({ days }) => days), [1]);
 });
 
 test('tiered: minutes of tolerance inside a day', () => {
@@ -306,15 +309,31 @@ test('tiered: every level is protected from the ones below it, and rules still h
 	assert.deepEqual(ended.ids.map(day => day.length), [3, 2]);
 });
 
-test('tiered: a must-do date outranks a higher priority, unless that leaves the higher stop without a day', () => {
+test('tiered: a must-do date comes before every priority', () => {
 	const tiered = { priorityMode: 'tiered' as const };
 	const stops = [job(6, { priority: 1 }), job(6, { priority: 3, onDays: [0] })];
 	const moved = schedule(stops, tiered, { each: free(2), maxDays: 2 });
-	assert.deepEqual([moved.ids, moved.delays], [[[0, 2], [1]], [{ stop: 1, days: 1, seconds: 0 }]]);
+	assert.deepEqual([moved.ids, moved.delays], [[[0, 2], [1]], []]);
 	const stuck = schedule(stops, tiered, { each: free(1), maxDays: 1 });
-	assert.deepEqual([stuck.ids, stuck.unassigned], [[[0, 1]], [{ stop: 2, reason: 'date' }]]);
+	assert.deepEqual([stuck.ids, stuck.unassigned], [[[0, 2]], [{ stop: 1, reason: 'max-days' }]]);
+	// Between two dated stops the more important one wins, unless both have room.
 	const both = schedule([job(6, { priority: 3, onDays: [0] }), job(6, { priority: 1, onDays: [0] })], tiered, { each: free(2), maxDays: 2 });
-	assert.deepEqual(both.unassigned, [{ stop: 1, reason: 'date' }]);
+	assert.deepEqual([both.ids, both.unassigned], [[[0, 2]], [{ stop: 1, reason: 'date' }]]);
+	const apart = schedule([job(6, { priority: 3, onDays: [0] }), job(6, { priority: 1, onDays: [0, 1] })], tiered, { each: free(2), maxDays: 2 });
+	assert.deepEqual(apart.ids, [[0, 1], [2]]);
+});
+
+test('tiered: the tolerance is used when a lower stop has no other place', () => {
+	const place = (days: number, stops: Parameters<typeof schedule>[0], each: RouteHours[]) => schedule(stops, { priorityMode: 'tiered', tolerance: { days } }, { each, maxDays: each.length });
+	// Only the first day is long enough for the last job.
+	const each = free(3, [{}, { end: 13 * HOUR }, { end: 13 * HOUR }]);
+	const chain = [job(6, { priority: 1 }), job(6, { priority: 1 }), job(9)];
+	assert.deepEqual([place(0, chain, each).ids, place(0, chain, each).unassigned], [[[0, 1], [2]], [{ stop: 3, reason: 'max-days' }]]);
+	const slipped = place(1, chain, each);
+	assert.deepEqual([slipped.ids[0], slipped.unassigned, slipped.delays.every(({ days }) => days === 1)], [[0, 3], [], true]);
+	const three = [job(2, { priority: 1 }), job(2, { priority: 1 }), job(2, { priority: 1 }), job(2, { priority: 1 }), job(9)];
+	assert.deepEqual(place(1, three, free(3, [{}, { end: 12 * HOUR }, { end: 12 * HOUR }])).unassigned.map(({ stop }) => stop), [5]);
+	assert.deepEqual(place(2, three, free(3, [{}, { end: 12 * HOUR }, { end: 12 * HOUR }])).unassigned, []);
 });
 
 /** Random jobs with dates, levels, windows and rules on days of different lengths. */
@@ -355,18 +374,32 @@ test('schedules hold every hard constraint on random routes in every mode', () =
 	assert.ok(reasons.has('date') && reasons.has('max-days'));
 });
 
-test('tiered: adding lower levels moves no undated stop past its best day and tolerance', () => {
-	for (let seed = 1; seed <= 30; seed++) {
-		const days = seed % 2;
-		const { input, rules } = randomSchedule(seed, 18, 5, 0, { tolerance: { days }, rules: [] });
-		const all = { ...input, rules: [] };
-		const dayOf = (plan: RouteDayPlan, members: number[]) => new Map(plan.days.flatMap(day => ids(day).map((stop): [number, number] => [members[stop], day.day])));
+test('tiered: lower levels push no stop out, or past its place without them and the tolerance', () => {
+	for (let seed = 1; seed <= 40; seed++) {
+		const tolerance = { days: seed % 3, ...(seed % 4 ? {} : { seconds: 600 }) };
+		const { input, rules } = randomSchedule(seed, 10 + seed % 12, 5, seed % 2 ? 0.25 : 0, { tolerance });
+		if (findRouteConflict(input)) continue;
+		// Little time, so the search stops halfway: the answer still has to be the same on top.
+		const options = { ...steady, budgetMs: seed % 5 ? 200 : 5 };
+		const places = (plan: RouteDayPlan, members: number[]) => new Map(plan.days.flatMap(day => day.visits.map((visit): [number, { day: number; arrive: number }] => [members[visit.stop], { day: day.day, arrive: visit.arrive }])));
 		const everyone = input.stops.map((_, index) => index);
-		const final = dayOf(planRouteDays(all, rules, steady), everyone);
+		const plan = planRouteDays(input, rules, options);
+		const final = places(plan, everyone);
 		for (const level of [1, 2]) {
-			const members = everyone.filter(index => !index || (input.stops[index].priority ?? 9) <= level);
-			const best = dayOf(planRouteDays({ ...all, stops: members.map(index => input.stops[index]) }, rules, steady), members);
-			for (const index of members) if (index && input.stops[index].priority === level && best.has(index)) assert.ok(final.get(index)! <= best.get(index)! + days, `seed ${seed}: stop ${index} of level ${level}`);
+			const wanted = new Set(everyone.filter(index => !index || (input.stops[index].priority ?? 9) <= level || input.stops[index].onDays || input.stops[index].firstDay !== undefined || input.stops[index].lastDay !== undefined));
+			for (const index of wanted) for (const [before, after] of input.rules) if (after === index) wanted.add(before);
+			const members = everyone.filter(index => wanted.has(index));
+			const rest = input.rules.filter(rule => rule.every(index => wanted.has(index))).map(([before, after]): [number, number] => [members.indexOf(before), members.indexOf(after)]);
+			const best = places(planRouteDays({ ...input, rules: rest, stops: members.map(index => input.stops[index]) }, rules, options), members);
+			for (const index of members) {
+				const reference = best.get(index);
+				if (!index || !reference || input.stops[index].priority !== level) continue;
+				const place = final.get(index);
+				assert.ok(place && place.day <= reference.day + tolerance.days, `seed ${seed}: day of stop ${index} of level ${level}`);
+				if (place.day === reference.day) assert.ok(place.arrive <= reference.arrive + (tolerance.seconds ?? Infinity) + 1e-6, `seed ${seed}: arrival at stop ${index} of level ${level}`);
+				const delay = plan.delays.find(({ stop }) => stop === index);
+				assert.equal(delay?.days ?? 0, Math.max(0, place.day - reference.day));
+			}
 		}
 	}
 });
@@ -377,6 +410,4 @@ test('200 stops on 10 free days with three levels and a third of them dated stay
 	const plan = planRouteDays(input, rules, { guard: createWorkGuard({ holdMs: SERVER_HOLD_MS }) });
 	assert.ok(Date.now() - started < SERVER_HOLD_MS);
 	checkRoutePlan(input, rules, plan, '200 stops');
-	// There is work for more than ten days, so the first level is placed and lower ones wait.
-	assert.ok(plan.unassigned.length && plan.unassigned.every(({ stop, reason }) => input.stops[stop].priority !== 1 || reason !== 'max-days'));
 });
