@@ -1088,6 +1088,16 @@ export const EXAMPLE_SHELL_PASSWORDS: ShellPasswordsScope = Object.freeze({
 	has: Object.fromEntries(PASSWORDS_PAGE_PARTS.map((part) => [part, true])) as Record<PasswordsPagePart, boolean>
 }) as ShellPasswordsScope;
 
+// The docs home (/docs; routes/docs/index.tsx). Only its page host fills it, with
+// the Reference map's live counts. The route reads the registries, so the shell
+// does not load them.
+export type ShellDocsScope = { endpoints: number; schemas: number; mockups: number; designSystem: number; concepts: number };
+
+export const DEFAULT_SHELL_DOCS: ShellDocsScope = Object.freeze({ endpoints: 0, schemas: 0, mockups: 0, designSystem: 0, concepts: 0 });
+
+// What the Builder canvas shows while the page is being edited.
+export const EXAMPLE_SHELL_DOCS: ShellDocsScope = Object.freeze({ endpoints: 300, schemas: 80, mockups: 12, designSystem: 2, concepts: 10 });
+
 // The settings (the /settings page and the drawer's settings popup;
 // Settings/SettingsContent.tsx). Only its page host fills it. Section and part
 // ids are Settings/settingsPageItems.ts's; each section's controls are a slot.
@@ -1172,6 +1182,7 @@ export type ShellScope = {
 	componentsPage: ShellComponentsPageScope;
 	lopuPage: ShellLopuPageScope;
 	passwords: ShellPasswordsScope;
+	docs: ShellDocsScope;
 	settings: ShellSettingsScope;
 	fields: ShellFieldsScope;
 	nested: ShellNestedScope;
@@ -1205,6 +1216,7 @@ export const DEFAULT_SHELL_SCOPE: ShellScope = Object.freeze({
 	componentsPage: DEFAULT_SHELL_COMPONENTS_PAGE,
 	lopuPage: DEFAULT_SHELL_LOPU_PAGE,
 	passwords: DEFAULT_SHELL_PASSWORDS,
+	docs: DEFAULT_SHELL_DOCS,
 	settings: DEFAULT_SHELL_SETTINGS,
 	fields: DEFAULT_SHELL_FIELDS,
 	nested: DEFAULT_SHELL_NESTED,
@@ -1291,6 +1303,7 @@ export const buildShellScope = (inputs: ShellScopeInputs): ShellScope => {
 		componentsPage: DEFAULT_SHELL_COMPONENTS_PAGE,
 		lopuPage: DEFAULT_SHELL_LOPU_PAGE,
 		passwords: DEFAULT_SHELL_PASSWORDS,
+		docs: DEFAULT_SHELL_DOCS,
 		settings: DEFAULT_SHELL_SETTINGS,
 		fields: DEFAULT_SHELL_FIELDS,
 		nested: DEFAULT_SHELL_NESTED,

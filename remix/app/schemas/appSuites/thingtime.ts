@@ -10,10 +10,10 @@
 // The `app` page is the app's whole layout (thingtimeApp/appLayout.ts):
 // one native block per region, which the root draws in Builder Thingtime.
 // The `nav-<style>` pages and the `drawer`, `thing`, `profile`, `things`,
-// `feed`, `messages`, `notifications`, `search`, `schemas`, `components`, `lopu`, `passwords`, `fields`, `nested` and `settings-<category>` pages are what the app shell
+// `feed`, `messages`, `notifications`, `search`, `schemas`, `components`, `lopu`, `passwords`, `docs`, `fields`, `nested` and `settings-<category>` pages are what the app shell
 // draws in place of the classic navigation, the native drawer body, the native
 // Thing page, the native profile, the native Things library, the native feed,
-// the native Messenger, the native notification history, the native search page, the native schemas page, the native Components library, the native Lopu chat page, the native password manager's layout and the native settings (components/Shell): each holds one Component block (the profile page one per section, so blocks can go between them), so a viewer who installs
+// the native Messenger, the native notification history, the native search page, the native schemas page, the native Components library, the native Lopu chat page, the native password manager's layout, the native docs home and the native settings (components/Shell): each holds one Component block (the profile page one per section, so blocks can go between them), so a viewer who installs
 // the app can open the page in the Builder, change its arguments, expand it
 // into blocks or replace it. Keep those pages to that one surface's blocks
 // only; the showcase lives on the entry page.
@@ -30,6 +30,7 @@ import { thingtimeSearchPageComponent } from '../thingtimeApp/searchPageComponen
 import { thingtimeComponentsPageComponent } from '../thingtimeApp/componentsPageComponent';
 import { thingtimeLopuPageComponent } from '../thingtimeApp/lopuPageComponent';
 import { thingtimePasswordsPageComponent } from '../thingtimeApp/passwordsPageComponent';
+import { thingtimeDocsPageComponent } from '../thingtimeApp/docsPageComponent';
 import { THINGTIME_APP_KEY, THINGTIME_NAV_LABELS, THINGTIME_NAV_VARIANTS, thingtimeNavComponents, type ThingtimeNavVariant } from '../thingtimeApp/navComponents';
 import { thingtimeSettingsComponent } from '../thingtimeApp/settingsComponent';
 import { settingsPageKey, thingtimeSettingsPageComponents } from '../thingtimeApp/settingsPageComponents';
@@ -94,7 +95,7 @@ export const thingtimeSuite: BehaviourSuite = {
 	title: 'Thingtime',
 	emoji: '🦄',
 	tone: 'paper',
-	description: 'Thingtime rebuilt in its own Builder: navigation styles, the drawer, the Thing page, the profile page, the Things library, the home feed, Messages, the notification history, the search page, the schemas page, the Components library, the Lopu page, the password manager, every settings category and the appearance choices as editable Components.',
+	description: 'Thingtime rebuilt in its own Builder: navigation styles, the drawer, the Thing page, the profile page, the Things library, the home feed, Messages, the notification history, the search page, the schemas page, the Components library, the Lopu page, the password manager, the docs home, every settings category and the appearance choices as editable Components.',
 	story: [
 		'Each navigation style is a Component made of ordinary blocks. Pick one in Settings, Appearance, then open its page in the Builder to change it.',
 		'Controls send shell commands (drawer, search, Lopu, notifications, page menu), so a rebuilt bar does everything the classic one does.'
@@ -121,6 +122,7 @@ export const thingtimeSuite: BehaviourSuite = {
 		{ key: thingtimeComponentsPageComponent.key, name: thingtimeComponentsPageComponent.name, description: thingtimeComponentsPageComponent.description, args: [], render: () => thingtimeComponentsPageComponent.render },
 		{ key: thingtimeLopuPageComponent.key, name: thingtimeLopuPageComponent.name, description: thingtimeLopuPageComponent.description, args: [], render: () => thingtimeLopuPageComponent.render },
 		{ key: thingtimePasswordsPageComponent.key, name: thingtimePasswordsPageComponent.name, description: thingtimePasswordsPageComponent.description, args: [], render: () => thingtimePasswordsPageComponent.render },
+		{ key: thingtimeDocsPageComponent.key, name: thingtimeDocsPageComponent.name, description: thingtimeDocsPageComponent.description, args: [], render: () => thingtimeDocsPageComponent.render },
 		...thingtimeFieldRowsComponents.map((definition) => ({ key: definition.key, name: definition.name, description: definition.description, args: [], render: () => definition.render })),
 		...SETTINGS_TABS.map(({ id }) => {
 			const definition = thingtimeSettingsPageComponents[id];
@@ -233,6 +235,12 @@ export const thingtimeSuite: BehaviourSuite = {
 			name: 'Passwords page',
 			description: 'The password manager (/passwords) as the app shell draws it. Edit this page to move its parts and add your own blocks; each part keeps its own layout, which you edit on /passwords itself, and no block here can read an entry.',
 			blocks: (ctx, refs) => [component(ctx, refs, 'passwords', thingtimePasswordsPageComponent.key)]
+		},
+		{
+			key: thingtimeDocsPageComponent.key,
+			name: 'Docs home',
+			description: 'The docs home (/docs) as the app shell draws it. Edit this page to change its cards, the Reference map and On this page; the docs navigation, the docs search and every other docs page stay native.',
+			blocks: (ctx, refs) => [component(ctx, refs, 'docs', thingtimeDocsPageComponent.key)]
 		},
 		{
 			key: thingtimeFieldsComponent.key,

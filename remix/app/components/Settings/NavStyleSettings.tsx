@@ -19,8 +19,8 @@ import type { SettingRowModel } from './settingsRows';
 const THINGTIME_APP = 'thingtime';
 
 // The parts a viewer can open in the Builder; each is a page of the Thingtime app.
-type Part = 'app' | 'nav' | 'drawer' | 'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'notifications' | 'search' | 'schemas' | 'components' | 'lopu' | 'passwords' | 'fields' | 'nested' | 'settings';
-const PART_NAMES: Record<Part, string> = { app: 'the app layout', nav: 'the navbar', drawer: 'the drawer', thing: 'the Thing page', profile: 'the profile page', things: 'the Things page', feed: 'the feed', messages: 'Messages', notifications: 'the notifications page', search: 'the search page', schemas: 'the schemas page', components: 'the Components page', lopu: 'the Lopu page', passwords: 'the passwords page', fields: 'the field rows', nested: 'the Thing data rows', settings: 'the settings' };
+type Part = 'app' | 'nav' | 'drawer' | 'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'notifications' | 'search' | 'schemas' | 'components' | 'lopu' | 'passwords' | 'docs' | 'fields' | 'nested' | 'settings';
+const PART_NAMES: Record<Part, string> = { app: 'the app layout', nav: 'the navbar', drawer: 'the drawer', thing: 'the Thing page', profile: 'the profile page', things: 'the Things page', feed: 'the feed', messages: 'Messages', notifications: 'the notifications page', search: 'the search page', schemas: 'the schemas page', components: 'the Components page', lopu: 'the Lopu page', passwords: 'the passwords page', docs: 'the docs home', fields: 'the field rows', nested: 'the Thing data rows', settings: 'the settings' };
 const CUSTOMISE: [Part, string][] = [
 	['app', 'Customise app layout in Builder'],
 	['nav', 'Customise in Builder'],
@@ -36,6 +36,7 @@ const CUSTOMISE: [Part, string][] = [
 	['components', 'Customise Components page in Builder'],
 	['lopu', 'Customise Lopu page in Builder'],
 	['passwords', 'Customise passwords page in Builder'],
+	['docs', 'Customise docs home in Builder'],
 	['fields', 'Customise password entries in Builder'],
 	['nested', 'Customise Thing data in Builder'],
 	// Each settings category is its own page; this opens Appearance's, and the Builder's page list has the rest.
