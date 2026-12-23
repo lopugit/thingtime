@@ -375,10 +375,10 @@ const asDrawn = <T>(budget: ResolveBudget, work: () => T): T => {
 const AUTHORED = new WeakSet<object>();
 /** ttMerge results: free of control keys from data, though not all authored. */
 const CLEANED = new WeakSet<object>();
-const CONTROL_PROP = /^data-tt-(?:action|reorder)/;
+const CONTROL_PROP = /^data-tt-(?:action|reorder|modifier-action)/;
 // Data inside a row template is resolved once more, so there template operators
 // are dropped too.
-const ROW_CONTROL_PROP = /^(?:tt[A-Z]|data-tt-(?:action|reorder))/;
+const ROW_CONTROL_PROP = /^(?:tt[A-Z]|data-tt-(?:action|reorder|modifier-action))/;
 const MAP_SOURCES = ['favouritesSource', 'routeSource', 'pointsSource'];
 const SOURCE_PROPS = new Set(['source', ...MAP_SOURCES]);
 const DRAWN_PROPS = new Set(['itemTemplate', 'triggerContent', 'closeContent']);

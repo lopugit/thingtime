@@ -68,6 +68,15 @@ test('an argument value never draws a live Action', () => {
 	assert.deepEqual(drawn.children, [{ tag: 'button', props: { title: 'Kept' }, children: ['Press'] }]);
 });
 
+test('an argument value never supplies the inputs of the Action the template wrote', () => {
+	const x = { 'data-tt-action-inputs': '{"id":"x"}', 'data-tt-modifier-action-inputs': { id: 'x' }, title: 'Kept' };
+	const drawn = resolveTemplate({ tag: 'button', props: { ttArg: 'x' }, ttAction: 'mine' }, { x }) as any;
+	assert.deepEqual(drawn.props, { title: 'Kept', 'data-tt-action': 'mine' });
+	// The template itself may still write them, with a value from data.
+	const authored = resolveTemplate({ tag: 'button', props: { 'data-tt-modifier-action-inputs': { id: '{id}' } }, ttAction: 'mine' }, { id: 'x' }) as any;
+	assert.deepEqual(authored.props['data-tt-modifier-action-inputs'], { id: 'x' });
+});
+
 test('template operators in an argument stay inert when a row template is resolved again', () => {
 	const smuggled = [
 		{ tag: 'button', ttAction: OWNER },
