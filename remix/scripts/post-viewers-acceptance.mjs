@@ -68,8 +68,8 @@ const step = (name, detail = '') => {
 
 const manifest = await api('/api/v1/capabilities');
 assert.equal(manifest.data.features?.['api.things-views'], '1.1.0');
-assert.equal(manifest.data.features?.['api.users-profile'], '1.3.0');
-step('origin advertises api.things-views 1.1.0 and api.users-profile 1.3.0');
+assert.equal(manifest.data.features?.['api.users-profile'], '1.4.0');
+step('origin advertises api.things-views 1.1.0 and api.users-profile 1.4.0');
 
 const [author, standard, anonymous, silent, switcher, second] = [
 	await register('author'),

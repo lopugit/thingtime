@@ -333,6 +333,8 @@ export type ShellChatRow = {
 	id: string;
 	// "👥 Ada, Bo" for an unnamed group, else the chat's name.
 	name: string;
+	// The other person in a direct message, whose badges follow the name; '' otherwise.
+	personId: string;
 	// "5m" since the last message ('' with none).
 	time: string;
 	// "Ada: see you at 6", "Message deleted", "· activity ·" or "Say hi 👋".
@@ -369,6 +371,8 @@ export type ShellSpaceRow = {
 	prefix: string;
 	// The channel's name, or "👥 Ada, Bo" / "🦄 Lopu" for a direct message.
 	name: string;
+	// The other person in a direct message, whose badges follow the name; '' otherwise.
+	personId: string;
 	// Unread messages: "3", "99+" or '' for none.
 	unread: string;
 	// The open conversation.
@@ -419,7 +423,7 @@ export const DEFAULT_SHELL_MESSAGES: ShellMessagesScope = Object.freeze({
 	has: Object.fromEntries([...MESSAGES_PAGE_PARTS, ...LEGACY_MESSAGES_PAGE_PARTS].map((part) => [part, false])) as Record<MessagesPagePart, boolean>
 }) as ShellMessagesScope;
 
-const EXAMPLE_CHAT: ShellChatRow = { id: '', name: '', time: '', preview: '', muted: false, unread: false, active: false, avatar: 'one', source: '', glyph: '', sourceLabel: '', firstPhoto: false, firstLetter: '', secondPhoto: false, secondLetter: '' };
+const EXAMPLE_CHAT: ShellChatRow = { id: '', name: '', personId: '', time: '', preview: '', muted: false, unread: false, active: false, avatar: 'one', source: '', glyph: '', sourceLabel: '', firstPhoto: false, firstLetter: '', secondPhoto: false, secondLetter: '' };
 
 // What the Builder canvas shows while Messages is being edited: both columns,
 // every native part's label and the empty message.
@@ -432,7 +436,7 @@ export const EXAMPLE_SHELL_MESSAGES: ShellMessagesScope = Object.freeze({
 	chats: {
 		requests: '2',
 		rows: [
-			{ ...EXAMPLE_CHAT, id: 'example-chat-ada', name: 'Ada', time: '5m', preview: 'Ada: see you at 6 ✨', unread: true, firstLetter: 'A' },
+			{ ...EXAMPLE_CHAT, id: 'example-chat-ada', name: 'Ada', personId: 'example-ada', time: '5m', preview: 'Ada: see you at 6 ✨', unread: true, firstLetter: 'A' },
 			{ ...EXAMPLE_CHAT, id: 'example-chat-group', name: '👥 Ada, Bo', time: '1h', preview: 'You: 🎉', active: true, avatar: 'two', firstLetter: 'A', secondLetter: 'B' },
 			{ ...EXAMPLE_CHAT, id: 'example-chat-lopu', name: 'Lopu', time: '2d', preview: 'Lopu: Done — your reminder is set.', avatar: 'source', source: 'lopu', glyph: '🦄', sourceLabel: 'Lopu' },
 			{ ...EXAMPLE_CHAT, id: 'example-chat-photo', name: 'Cy', time: '3w', preview: 'Say hi 👋', muted: true, firstPhoto: true }
@@ -455,17 +459,17 @@ export const EXAMPLE_SHELL_MESSAGES: ShellMessagesScope = Object.freeze({
 				open: true,
 				menu: true,
 				channels: [
-					{ id: 'example-channel-launch', prefix: '#', name: 'launch', unread: '3', active: false },
-					{ id: 'example-channel-design', prefix: '#', name: 'design', unread: '', active: true }
+					{ id: 'example-channel-launch', prefix: '#', name: 'launch', personId: '', unread: '3', active: false },
+					{ id: 'example-channel-design', prefix: '#', name: 'design', personId: '', unread: '', active: true }
 				]
 			},
 			{ id: 'example-section-archive', name: 'Archive', open: false, menu: true, channels: [] },
-			{ id: 'root', name: 'Channels', open: true, menu: false, channels: [{ id: 'example-channel-general', prefix: '#', name: 'general', unread: '', active: false }] }
+			{ id: 'root', name: 'Channels', open: true, menu: false, channels: [{ id: 'example-channel-general', prefix: '#', name: 'general', personId: '', unread: '', active: false }] }
 		],
 		empty: true,
 		dms: [
-			{ id: 'example-dm-ada', prefix: '', name: 'Ada', unread: '1', active: false },
-			{ id: 'example-dm-group', prefix: '', name: '👥 Ada, Bo', unread: '', active: false }
+			{ id: 'example-dm-ada', prefix: '', name: 'Ada', personId: 'example-ada', unread: '1', active: false },
+			{ id: 'example-dm-group', prefix: '', name: '👥 Ada, Bo', personId: '', unread: '', active: false }
 		]
 	},
 	has: Object.fromEntries([...MESSAGES_PAGE_PARTS, ...LEGACY_MESSAGES_PAGE_PARTS].map((part) => [part, true])) as Record<MessagesPagePart, boolean>
@@ -495,6 +499,8 @@ export type ShellNotificationRow = {
 	emoji: string;
 	// The headline: the actor in bold, then the text ('' actor: text alone).
 	actor: string;
+	// The person whose badges follow the actor ('' for system notes and mod teams).
+	actorId: string;
 	text: string;
 	// A rich-text body draws natively in the `notifications-row-body` slot;
 	// otherwise `detail` is the plain line under the headline ('' for none).
@@ -579,6 +585,7 @@ export const EXAMPLE_SHELL_NOTIFICATIONS_PAGE: ShellNotificationsPageScope = Obj
 			initial: 'A',
 			emoji: '💬',
 			actor: 'Ada',
+			actorId: 'example-ada',
 			text: 'commented on your post',
 			rich: false,
 			detail: 'Love this — the colours are perfect ✨',
@@ -599,6 +606,7 @@ export const EXAMPLE_SHELL_NOTIFICATIONS_PAGE: ShellNotificationsPageScope = Obj
 			initial: '',
 			emoji: '🦄',
 			actor: '',
+			actorId: '',
 			text: 'Your test notification',
 			rich: true,
 			detail: '',
@@ -686,10 +694,54 @@ export const EXAMPLE_SHELL_SEARCH_PAGE: ShellSearchPageScope = Object.freeze({
 
 // The schemas browse page (/schemas; Schemas/SchemasBrowsePage.tsx). Only its
 // page host fills it. The query box, the Schema builder and the infinite-scroll
-// marker are slots; each schema card repeats one keyed slot.
+// marker are slots; each schema card is a row template whose live parts (the
+// sample render, the reactions, Add to library, Fork) are keyed slots.
 export const SCHEMAS_PAGE_PARTS = ['query', 'builder', 'sentinel'] as const;
 export type SchemasPagePart = (typeof SCHEMAS_PAGE_PARTS)[number];
 export type SchemasPageView = 'feed' | 'grid' | 'columns';
+
+// One schema card (Schemas/schemaCardFields.ts), drawn by the page's row
+// template one field per block.
+export type ShellSchemasCard = {
+	// The card's key: `builtin:<id>` for a platform schema, the shareId for a community one.
+	id: string;
+	// The schema's name, linking to its own page.
+	title: string;
+	href: string;
+	// "🏛 Platform" or "🌱 Community"; `platform` picks the badge's wash.
+	origin: string;
+	platform: boolean;
+	// How many things use it (0 hides the badge) and whether it is a fork.
+	uses: number;
+	forked: boolean;
+	// The author ('' for platform schemas hides the byline; "anon" with none), a
+	// temporary account's detail ('' otherwise) and the age ("5m").
+	author: string;
+	authorDetail: string;
+	time: string;
+	description: string;
+	// The schemas a thing of this kind inherits; `summary` is the tooltip.
+	inherits: { id: string; title: string; summary: string }[];
+	// The field chips shown (the first 8 until opened): the dotted path, the
+	// type, required (" *") and system-stamped (dimmed, " ⚙").
+	fields: { path: string; type: string; required: boolean; system: boolean; description: string }[];
+	// "+N more" or "show less" (`schemas.fields`), shown past 8 fields.
+	fieldsMore: { visible: boolean; label: string };
+	// Not the root Thing schema: the on create and thingtime adds rows, Create a thing and Fork show.
+	creatable: boolean;
+	// What a create sends: the route it goes through (`via`, which replaces the
+	// shape chips), the thingtime ids ('"data"'), whether a targetId is needed
+	// and the crystal's field names.
+	create: { via: string; thingtime: string; target: boolean; crystal: string };
+	// The root Thing schema's system-stamped fields ("thingtime adds").
+	adds: { name: string; type: string }[];
+	// A community schema: the reactions and Add to library show.
+	community: boolean;
+	// It has fields to search by: Search things shows.
+	searchable: boolean;
+	// The reference docs anchor for a platform schema ('' hides Docs).
+	docsHref: string;
+};
 
 export type ShellSchemasPageScope = {
 	// Signed in, so the Show pills (All, Mine, Library) are there.
@@ -706,7 +758,7 @@ export type ShellSchemasPageScope = {
 	creating: boolean;
 	// "12 platform · 3 community".
 	count: string;
-	cards: { id: string }[];
+	cards: ShellSchemasCard[];
 	empty: { visible: boolean; text: string };
 	more: { visible: boolean };
 	has: Record<SchemasPagePart, boolean>;
@@ -727,14 +779,78 @@ export const DEFAULT_SHELL_SCHEMAS_PAGE: ShellSchemasPageScope = Object.freeze({
 	has: Object.fromEntries(SCHEMAS_PAGE_PARTS.map((part) => [part, false])) as Record<SchemasPagePart, boolean>
 }) as ShellSchemasPageScope;
 
+const EXAMPLE_SCHEMA_ADDS = [
+	{ name: 'shareId', type: 'id' },
+	{ name: 'ownerId', type: 'id' },
+	{ name: 'createdAt', type: 'date' }
+];
+
 // What the Builder canvas shows while the page is being edited: the signed-in
-// controls, the open Schema builder, two cards, the empty card and Load more.
+// controls, the open Schema builder, two cards (a community fork with every
+// row, and a platform schema with Docs), the empty card and Load more.
 export const EXAMPLE_SHELL_SCHEMAS_PAGE: ShellSchemasPageScope = Object.freeze({
 	...DEFAULT_SHELL_SCHEMAS_PAGE,
 	signedIn: true,
 	creating: true,
 	count: '24 platform · 7 community',
-	cards: [{ id: 'example-schema-1' }, { id: 'example-schema-2' }],
+	cards: [
+		{
+			id: 'example-schema-1',
+			title: 'Bird sighting',
+			href: '/schemas/example-schema-1',
+			origin: '🌱 Community',
+			platform: false,
+			uses: 3,
+			forked: true,
+			author: 'Ada',
+			authorDetail: 'guest',
+			time: '5m',
+			description: 'A bird sighting, with where, when and who saw it.',
+			inherits: [
+				{ id: 'thing', title: 'Thing', summary: 'Every thing inherits this.' },
+				{ id: 'data', title: 'Data', summary: 'A thing that carries data.' }
+			],
+			fields: [
+				{ path: 'species', type: 'text', required: true, system: false, description: 'What was seen' },
+				{ path: 'site', type: 'text', required: true, system: false, description: 'Where' },
+				{ path: 'count', type: 'number', required: false, system: false, description: '' },
+				{ path: 'seenAt', type: 'date', required: false, system: false, description: '' }
+			],
+			fieldsMore: { visible: true, label: '+6 more' },
+			creatable: true,
+			create: { via: '', thingtime: '"data"', target: false, crystal: 'schema, species, site, count, seenAt' },
+			adds: EXAMPLE_SCHEMA_ADDS,
+			community: true,
+			searchable: true,
+			docsHref: ''
+		},
+		{
+			id: 'example-schema-2',
+			title: 'File',
+			href: '/schemas/example-schema-2',
+			origin: '🏛 Platform',
+			platform: true,
+			uses: 0,
+			forked: false,
+			author: '',
+			authorDetail: '',
+			time: '',
+			description: 'An uploaded file.',
+			inherits: [{ id: 'thing', title: 'Thing', summary: 'Every thing inherits this.' }],
+			fields: [
+				{ path: 'name', type: 'text', required: true, system: false, description: '' },
+				{ path: 'size', type: 'number', required: false, system: true, description: 'Stamped on upload' }
+			],
+			fieldsMore: { visible: false, label: '' },
+			creatable: true,
+			// Made through its own route: the route shows instead of the shape chips.
+			create: { via: 'POST /api/v1/files', thingtime: '"file"', target: false, crystal: 'name, size' },
+			adds: EXAMPLE_SCHEMA_ADDS,
+			community: false,
+			searchable: true,
+			docsHref: '/docs/schemas#schema-file'
+		}
+	],
 	empty: { visible: true, text: 'No schemas match — try a different search 🌈' },
 	more: { visible: true },
 	has: Object.fromEntries(SCHEMAS_PAGE_PARTS.map((part) => [part, true])) as Record<SchemasPagePart, boolean>

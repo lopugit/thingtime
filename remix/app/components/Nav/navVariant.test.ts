@@ -14,6 +14,7 @@ import {
 	navVariantChoice,
 	navVariantPageKey,
 	normalizeNavVariant,
+	normalizeProfileLayout,
 	readNavVariantCache,
 	resolveNavPreference,
 	writeNavVariantCache
@@ -101,4 +102,9 @@ test('the first-paint cache round-trips and normalises a corrupt value', () => {
 	} finally {
 		(globalThis as any).window = previous;
 	}
+});
+
+test("other people's profiles use their layout unless the viewer chose their own", () => {
+	for (const value of [undefined, null, 'owner', 'theirs', true]) assert.equal(normalizeProfileLayout(value), 'owner');
+	assert.equal(normalizeProfileLayout('mine'), 'mine');
 });

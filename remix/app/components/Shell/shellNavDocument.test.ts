@@ -7,6 +7,7 @@ import { APP_SUITE_LIST } from '~/schemas/appSuites/index';
 import { suiteAppPageKey } from '~/schemas/behaviourSuites';
 import { defaultSettingsPageDocument, settingsPageDocumentCacheKey, settingsPageKeyFor } from './shellNavDocument';
 import { COMPONENTS_PAGE_KEY, componentsPageDocumentCacheKey, defaultComponentsPageDocument } from './shellNavDocument';
+import { acceptOwnerProfile, ownerProfileDocumentCacheKey, profilePageSharing } from './shellNavDocument';
 import { DRAWER_PAGE_KEY, FEED_PAGE_KEY, LOPU_PAGE_KEY, MESSAGES_PAGE_KEY, NOTIFICATIONS_PAGE_KEY, PASSWORDS_PAGE_KEY, PROFILE_PAGE_KEY, SCHEMAS_PAGE_KEY, SEARCH_PAGE_KEY, THINGS_PAGE_KEY, THING_PAGE_KEY, acceptResolvedNav, defaultDrawerDocument, defaultFeedPageDocument, defaultLopuPageDocument, defaultMessagesPageDocument, defaultNavDocument, defaultNotificationsPageDocument, defaultPasswordsPageDocument, defaultProfilePageDocument, defaultSchemasPageDocument, defaultSearchPageDocument, defaultThingPageDocument, defaultThingsPageDocument, drawerDocumentCacheKey, feedPageDocumentCacheKey, lopuPageDocumentCacheKey, messagesPageDocumentCacheKey, navComponentRef, notificationsPageDocumentCacheKey, navDocumentCacheKey, passwordsPageDocumentCacheKey, profilePageDocumentCacheKey, schemasPageDocumentCacheKey, searchPageDocumentCacheKey, thingPageDocumentCacheKey, thingsPageDocumentCacheKey } from './shellNavDocument';
 import { thingtimeFeedPageComponent } from '../../schemas/thingtimeApp/feedPageComponent';
 import { thingtimeLopuPageComponent } from '../../schemas/thingtimeApp/lopuPageComponent';
@@ -252,4 +253,39 @@ test('the passwords document is one Component block over the code-defined page, 
 	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', PASSWORDS_PAGE_KEY)?.pageId, 'page-11');
 	assert.equal(acceptResolvedNav({ source: 'user', componentsByRef: {}, page }, 'viewer', SEARCH_PAGE_KEY), null);
 	assert.notEqual(passwordsPageDocumentCacheKey('a', 'home'), searchPageDocumentCacheKey('a', 'home'));
+});
+
+test("another person's profile page is accepted only from its owner", () => {
+	const crystal = { pageKey: PROFILE_PAGE_KEY, blocks: [{ id: 'a', type: 'component' }] };
+	// The resolver reports source 'system' for a page the viewer does not own.
+	const shared = (page: Record<string, unknown> = {}) => resolved({ source: 'system' }, { author: { id: 'owner' }, crystal, ...page });
+	assert.deepEqual(acceptOwnerProfile(shared(), 'owner'), { pageId: 'page-1', blocks: crystal.blocks, componentsByRef: {} });
+	assert.equal(acceptOwnerProfile(shared({ author: { id: 'someone-else' } }), 'owner'), null);
+	// A system-seeded page has no author.
+	assert.equal(acceptOwnerProfile(shared({ author: null }), 'owner'), null);
+	assert.equal(acceptOwnerProfile(shared({ author: { id: '' } }), ''), null);
+	assert.equal(acceptOwnerProfile(shared({ crystal: { ...crystal, pageKey: THING_PAGE_KEY } }), 'owner'), null);
+	assert.equal(acceptOwnerProfile(shared({ executionHeld: true }), 'owner'), null);
+	assert.equal(acceptOwnerProfile(shared({ crystal: { pageKey: PROFILE_PAGE_KEY } }), 'owner'), null);
+	assert.equal(acceptOwnerProfile(shared({ id: undefined }), 'owner'), null);
+	assert.equal(acceptOwnerProfile(null, 'owner'), null);
+	// It never passes as the visitor's own page.
+	assert.equal(acceptResolvedNav(shared(), 'viewer', PROFILE_PAGE_KEY), null);
+});
+
+test("another person's cached profile page is keyed by viewer, owner and data plane, apart from the viewer's own", () => {
+	const key = ownerProfileDocumentCacheKey('viewer', 'owner', 'home');
+	assert.equal(key, 'tt-shell-profile-of:home:viewer:owner');
+	assert.equal(ownerProfileDocumentCacheKey(null, 'owner', 'home'), 'tt-shell-profile-of:home:anon:owner');
+	const others = [ownerProfileDocumentCacheKey('b', 'owner', 'home'), ownerProfileDocumentCacheKey('viewer', 'b', 'home'), ownerProfileDocumentCacheKey('viewer', 'owner', 'eu'), profilePageDocumentCacheKey('viewer', 'home'), profilePageDocumentCacheKey('owner', 'home')];
+	assert.ok(!others.includes(key));
+});
+
+test('the profile sharing switch reads the page audience', () => {
+	assert.equal(profilePageSharing(['tt:user']), 'private');
+	assert.equal(profilePageSharing(['tt:all']), 'public');
+	assert.equal(profilePageSharing(['tt:hidden', 'tt:user']), 'custom');
+	assert.equal(profilePageSharing(['-tt:all', 'tt:userFriends', 'tt:user']), 'custom');
+	assert.equal(profilePageSharing(['tt:custom', 'tt:all']), 'custom');
+	assert.equal(profilePageSharing(['tt:inherit']), 'custom');
 });

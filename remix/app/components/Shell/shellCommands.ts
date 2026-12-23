@@ -100,7 +100,8 @@ export const SHELL_COMMANDS = [
 	'search.view',
 	'search.more',
 	// The schemas browse page: search, the view, sort and show pills, open
-	// the Schema builder, the reference docs and Load more.
+	// the Schema builder, the reference docs and Load more; on a card (`id`),
+	// open its page, show every field, create a thing and search things.
 	'schemas.submit',
 	'schemas.view',
 	'schemas.sort',
@@ -108,6 +109,10 @@ export const SHELL_COMMANDS = [
 	'schemas.create',
 	'schemas.docs',
 	'schemas.more',
+	'schemas.open',
+	'schemas.fields',
+	'schemas.create-thing',
+	'schemas.search-things',
 	// The Components library: search, the Schemas button, the library, view,
 	// sort and show pills, and Load more.
 	'components.submit',
@@ -144,6 +149,12 @@ export type ShellCommandContext = { input: Record<string, unknown>; origin: Elem
 export type ShellCommandHandler = (context: ShellCommandContext) => void;
 
 export type ShellCommandHandlers = Partial<Record<ShellHandledCommand, ShellCommandHandler>>;
+
+// The profile commands another person's page may run; edit, log out and resend act on the viewer's own account.
+const VISITOR_PROFILE_COMMANDS = ['profile.share', 'profile.theme', 'profile.filters.toggle', 'profile.go'] as const;
+
+export const visitorProfileHandlers = (handlers: ShellCommandHandlers): ShellCommandHandlers =>
+	Object.fromEntries(VISITOR_PROFILE_COMMANDS.flatMap((name) => (handlers[name] ? [[name, handlers[name]]] : [])));
 
 export const isShellCommandName = (value: unknown): value is ShellCommandName => typeof value === 'string' && (SHELL_COMMANDS as readonly string[]).includes(value);
 

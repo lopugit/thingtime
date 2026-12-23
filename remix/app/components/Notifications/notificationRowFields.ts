@@ -34,6 +34,8 @@ export const notificationRowFields = (item: NotificationItem): ShellNotification
 		initial: system || photo ? '' : name.trim().charAt(0).toUpperCase() || '?',
 		emoji: notificationEmoji(item.type),
 		actor: headline.actor || '',
+		// A mod team acts as its subspace: it has no username and is not a person.
+		actorId: headline.actor && item.actorUsername ? item.actorId : '',
 		text: headline.text,
 		rich,
 		detail: rich || item.type === 'reaction' ? '' : item.detail || item.preview || '',

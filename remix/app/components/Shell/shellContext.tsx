@@ -86,16 +86,17 @@ export const THINGS_PAGE_SLOT_NAMES = ['things-settings', 'things-create', 'thin
 // The feed's; `feed-post` repeats, one per post, keyed by data-user-shell-key.
 export const FEED_PAGE_SLOT_NAMES = ['feed-algorithm', 'feed-filters', 'feed-local', 'feed-advanced', 'feed-composer', 'feed-memories', 'feed-post', 'feed-loading', 'feed-sentinel'] as const;
 // Messages'; `messages-chat-photo` repeats inside Chats rows, keyed `<chat id>~1`
-// or `~2`, and `messages-section-menu` inside Spaces sections, keyed by section.
-export const MESSAGES_PAGE_SLOT_NAMES = ['messages-lopu-toggle', 'messages-search', 'messages-search-results', 'messages-chat-photo', 'messages-spaces-add', 'messages-space-settings', 'messages-section-menu', 'messages-conversation'] as const;
-// The notification history's; `notifications-row` repeats, one per notification, keyed by data-user-shell-key.
-export const NOTIFICATIONS_PAGE_SLOT_NAMES = ['notifications-search', 'notifications-type', 'notifications-since', 'notifications-until', 'notifications-row-body'] as const;
+// or `~2`, `messages-chat-badges` beside a direct message's name in either list,
+// keyed by chat, and `messages-section-menu` inside Spaces sections, keyed by section.
+export const MESSAGES_PAGE_SLOT_NAMES = ['messages-lopu-toggle', 'messages-search', 'messages-search-results', 'messages-chat-photo', 'messages-chat-badges', 'messages-spaces-add', 'messages-space-settings', 'messages-section-menu', 'messages-conversation'] as const;
+// The notification history's; the actor's badges and a rich-text body repeat, one per notification, keyed by data-user-shell-key.
+export const NOTIFICATIONS_PAGE_SLOT_NAMES = ['notifications-search', 'notifications-type', 'notifications-since', 'notifications-until', 'notifications-row-badges', 'notifications-row-body'] as const;
 // Whole native rows or lists, filled only for Builder pages saved before their
 // row templates; the default pages draw each row's fields as blocks instead.
-export const LEGACY_ROW_SLOT_NAMES = ['notifications-row', 'messages-list', 'components-card'] as const;
+export const LEGACY_ROW_SLOT_NAMES = ['notifications-row', 'messages-list', 'schemas-card', 'components-card'] as const;
 export const SEARCH_PAGE_SLOT_NAMES = ['search-query', 'search-mode', 'search-kind', 'search-sort', 'search-schema-find', 'search-filters', 'search-subspace', 'search-person', 'search-result'] as const;
-// The schemas browse page's; `schemas-card` repeats, one per schema, keyed by data-user-shell-key.
-export const SCHEMAS_PAGE_SLOT_NAMES = ['schemas-query', 'schemas-builder', 'schemas-card', 'schemas-sentinel'] as const;
+// The schemas browse page's; the `schemas-card-*` parts repeat, one per schema card, keyed by data-user-shell-key.
+export const SCHEMAS_PAGE_SLOT_NAMES = ['schemas-query', 'schemas-builder', 'schemas-sentinel', 'schemas-card-sample', 'schemas-card-reactions', 'schemas-card-library', 'schemas-card-fork'] as const;
 // The Components library's. Each card is a row template; its live parts repeat,
 // one per card, keyed by data-user-shell-key: the preview, the args and schema
 // expanders, the emoji picker and the save-version panel.
