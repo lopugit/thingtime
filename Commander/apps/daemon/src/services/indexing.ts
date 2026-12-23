@@ -130,7 +130,17 @@ const FILESYSTEM_RESULT_PAGE_SIZE = 160;
 const COMMANDER_INDEX_TIMEOUT_MS = 90_000;
 const COMMANDER_MAX_INDEX_TIMEOUT_MS = 15 * 60_000;
 const INDEX_STATUS_CACHE_MS = 30_000;
-const MAX_PENDING_DELTA_PATHS = 1024;
+// Beyond this a full scan is cheaper than saving the changes one by one.
+const MAX_PENDING_DELTA_PATHS = 50_000;
+/** Changed paths one live save covers. */
+const LIVE_SAVE_PAGE = 1_024;
+// A small change shows in search before it is saved. A burst goes straight to
+// the live save instead: observing it twice costs more than the second it wins.
+const OVERLAY_BATCH_LIMIT = 256;
+const OVERLAY_ENTRY_LIMIT = 4_096;
+// Checking reads every waiting entry and its ignore files again, so a Mac that
+// is never quiet does it on this rhythm instead of after every save.
+const OVERLAY_CHECK_INTERVAL_MS = 5_000;
 // Bookkeeping only: dropping the oldest position just saves the checkpoint later.
 const MAX_EVENT_BARRIERS = 4096;
 const MAX_ACTIVE_OVERLAYS = 4;
@@ -161,6 +171,8 @@ export class IndexingService {
   #overlayContext = 0;
   #retiringOverlay = false;
   #retireOverlayRequested = false;
+  #retireTimer: ReturnType<typeof setTimeout> | undefined;
+  #overlayCheckedAtMs = 0;
   #writer: FileSystemIndexerClient | undefined;
   /** Saves live changes, so they never wait for a full scan on #writer. */
   #liveWriter: FileSystemIndexerClient | undefined;
@@ -181,6 +193,7 @@ export class IndexingService {
   #watchGeneration = 0;
   #applications: SearchItem[] = [];
   #applicationSignature: string | undefined;
+  #applicationInputs: readonly unknown[] | undefined;
   #filesystemCurrent = true;
   #legacySnapshot = false;
   #legacyRoots = '';
@@ -280,6 +293,7 @@ export class IndexingService {
     this.#metadataReader = new FileSystemIndexerClient({ ...clientOptions, reader: true });
     this.#writer = new FileSystemIndexerClient({
       ...clientOptions,
+      lowPriority: true,
       indexTimeoutMs: COMMANDER_INDEX_TIMEOUT_MS,
     });
     this.#liveWriter = new FileSystemIndexerClient({
@@ -691,6 +705,7 @@ export class IndexingService {
     if (this.#timer) clearInterval(this.#timer);
     this.#timer = undefined;
     if (this.#deltaRetryTimer) clearTimeout(this.#deltaRetryTimer);
+    if (this.#retireTimer) clearTimeout(this.#retireTimer);
     this.#deltaRetryTimer = undefined;
     if (this.#checkpointTimer) clearTimeout(this.#checkpointTimer);
     this.#checkpointTimer = undefined;
@@ -724,15 +739,14 @@ export class IndexingService {
     }
     if (scope === 'all') {
       if (!changedPaths) this.reindexCommands();
+      const aboveApplications = new Set(
+        this.#persistentApplications.flatMap((item) => (item.path ? pathAndAncestors(item.path) : [])),
+      );
       const applicationChanges = changedPaths
         ? (
             await Promise.all(
               changedPaths.map(async (changed) => {
-                if (
-                  isApplicationCatalogChange(changed) ||
-                  this.#persistentApplications.some((item) => item.path && isWithin(item.path, changed))
-                )
-                  return changed;
+                if (isApplicationCatalogChange(changed) || aboveApplications.has(changed)) return changed;
                 return await lstat(changed).then(
                   (entry) => (entry.isDirectory() ? changed : undefined),
                   () => undefined,
@@ -1136,10 +1150,16 @@ export class IndexingService {
 
   #refreshApplications(): void {
     if (this.#closed) return;
-    const applications = mergeApplications(
-      this.#persistentApplications.filter((item) => !item.path || !this.#overlay.masks(item.path)),
-      this.#overlay.applications().map(indexRecordToSearchItem),
+    const saved = this.#persistentApplications.filter(
+      (item) => !item.path || !this.#overlay.masks(item.path),
     );
+    const live = this.#overlay.applications();
+    // This runs after every live change, and hardly any of them is an app.
+    const inputs = [...saved, ...live];
+    const previous = this.#applicationInputs;
+    if (inputs.length === previous?.length && inputs.every((item, index) => item === previous[index])) return;
+    this.#applicationInputs = inputs;
+    const applications = mergeApplications(saved, live.map(indexRecordToSearchItem));
     const signature = JSON.stringify(applications);
     this.#applications = applications;
     if (signature === this.#applicationSignature) return;
@@ -1181,7 +1201,13 @@ export class IndexingService {
       recursive,
       delayMs: this.#live().delayMs,
     };
-    const signature = JSON.stringify({ ...options, journal: this.#journalCapable() });
+    // What the journal process filters by. Volumes are left out: `/` stands for
+    // them, so mounting a drive does not restart the subscription.
+    const filter = {
+      sources: roots.filter((root) => path.dirname(root) !== '/Volumes' || !roots.includes('/')),
+      ignores: this.#settings.customIgnores,
+    };
+    const signature = JSON.stringify({ ...options, journal: this.#journalCapable() && filter });
     if (signature === this.#watchSignature) return;
     const journal = this.#journalCapable()
       ? {
@@ -1194,6 +1220,7 @@ export class IndexingService {
             ]),
           ],
           exclude: [databaseDirectory],
+          ...filter,
         }
       : undefined;
     const previous = this.#changeObserver;
@@ -1309,14 +1336,19 @@ export class IndexingService {
     const context = this.#overlayContext;
     const configuration = await this.#observationConfiguration();
     if (context !== this.#overlayContext || this.#closed) return;
+    const changed = new Set(batch.paths);
+    const small =
+      batch.paths.length <= OVERLAY_BATCH_LIMIT && this.#overlay.footprint.entries < OVERLAY_ENTRY_LIMIT;
     const observedPaths = [
       ...new Set([
-        ...batch.paths,
+        ...(small ? batch.paths : []),
+        // Apps always show at once, also when a folder above them moved.
         ...this.#persistentApplications.flatMap((item) =>
-          item.path && batch.paths.some((changed) => isWithin(item.path!, changed)) ? [item.path] : [],
+          item.path && pathAndAncestors(item.path).some((above) => changed.has(above)) ? [item.path] : [],
         ),
       ]),
     ];
+    if (!observedPaths.length) return;
     // At capacity, the exact changed paths are still observed live; only their
     // descendant walks wait for a free overlay job.
     const descend = this.#overlayJobs < MAX_ACTIVE_OVERLAYS;
@@ -1717,7 +1749,7 @@ export class IndexingService {
         (changed) => !this.#volumeScanPaths.has(changed),
       );
       const bundles = ordinary.filter(isApplicationBundleChange);
-      const page = (bundles.length ? bundles : ordinary).slice(0, 256);
+      const page = (bundles.length ? bundles : ordinary).slice(0, LIVE_SAVE_PAGE);
       if (page.length) this.#activateLiveRun(this.#takeDeltaRun(page));
     }
     if (this.#activeRun) return;
@@ -1761,20 +1793,19 @@ export class IndexingService {
       this.#retireOverlayRequested = true;
       return;
     }
-    if (
-      this.#closed ||
-      this.#activeRun ||
-      this.#liveRun ||
-      this.#takingChanges ||
-      this.#changesPending ||
-      this.#overlayJobs ||
-      this.#pendingDeltaPaths.size ||
-      // A full reconciliation deferred by backoff must not pin every verified
-      // live entry in memory until it runs.
-      (this.#pendingFullDelta && this.#scheduledAllowed('all')) ||
-      !this.#overlay.pending
-    )
+    // Each entry is checked against both the saved index and the file itself, so
+    // it can go as soon as it is saved. Waiting for a quiet moment instead kept
+    // everything in memory on a Mac that is never quiet.
+    if (this.#closed || this.#overlayJobs || this.#retireTimer || !this.#overlay.pending) return;
+    const wait = this.#overlayCheckedAtMs + OVERLAY_CHECK_INTERVAL_MS - Date.now();
+    if (wait > 0) {
+      this.#retireTimer = setTimeout(() => {
+        this.#retireTimer = undefined;
+        void this.#retireOverlay();
+      }, wait);
+      this.#retireTimer.unref();
       return;
+    }
     this.#retiringOverlay = true;
     this.#retireOverlayRequested = false;
     try {
@@ -1783,6 +1814,7 @@ export class IndexingService {
       /* Keep live metadata until committed readback can be verified. */
     } finally {
       this.#retiringOverlay = false;
+      this.#overlayCheckedAtMs = Date.now();
       if (this.#retireOverlayRequested) {
         this.#retireOverlayRequested = false;
         void this.#retireOverlay();
@@ -1856,6 +1888,13 @@ export function decodeIndexedItemId(itemId: string): { kind: IndexKind; path: st
   } catch {
     return undefined;
   }
+}
+
+function pathAndAncestors(value: string): string[] {
+  const paths = [value];
+  for (let parent = path.dirname(value); parent !== paths.at(-1); parent = path.dirname(parent))
+    paths.push(parent);
+  return paths;
 }
 
 function expandRoot(value: string): string {

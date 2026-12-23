@@ -2,14 +2,17 @@
 //!
 //! The first input line is the request. Output is one `started` line, then a
 //! `changes` line per delivered batch: `[eventId, flags, path]` triples, with
-//! history replayed first when `since` is given. The stream stops when input
+//! history replayed first when `since` is given. Changes the ignore rules
+//! exclude are not listed: `ignored` names the folders they happened in, and
+//! `through` is the last event ID the batch covers, listed or not. The stream stops when input
 //! reaches end of file, which is how the owning process ends it.
 
-use commander_indexer::IndexerError;
+use commander_indexer::{EventFilter, IgnoreRule, IndexerError};
 use commander_platform::change_journal::{self, JournalWatch};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 use std::io::{BufRead, BufWriter, Read, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -31,7 +34,19 @@ struct WatchRequest {
     /// Paths whose volume journal identity is reported in `started`.
     #[serde(default)]
     volumes: Vec<PathBuf>,
+    /// Index source roots and ignore rules; changes they exclude are dropped.
+    #[serde(default)]
+    sources: Vec<PathBuf>,
+    #[serde(default)]
+    ignores: Vec<IgnoreRule>,
 }
+
+/// These describe the stream or a volume, not a path the rules can exclude.
+const STREAM_FLAGS: u32 = change_journal::FLAG_EVENT_IDS_WRAPPED
+    | change_journal::FLAG_HISTORY_DONE
+    | change_journal::FLAG_ROOT_CHANGED
+    | change_journal::FLAG_MOUNT
+    | change_journal::FLAG_UNMOUNT;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -55,6 +70,9 @@ struct Volume {
 struct Changes<'a> {
     event: &'static str,
     events: Vec<(u64, u32, &'a str)>,
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    ignored: BTreeSet<&'a str>,
+    through: u64,
 }
 
 /// Journal identity of volumes mounted during the stream, so the owner can
@@ -96,6 +114,7 @@ pub fn run(input: impl BufRead, output: impl Write + Send + 'static) -> Result<(
             "the change journal is only available on macOS",
         ));
     }
+    let mut filter = EventFilter::new(request.sources, &request.ignores)?;
     let writer = Arc::new(Mutex::new(BufWriter::new(output)));
     let delivery = Arc::clone(&writer);
     // Hold the writer until `started` is written, so it always comes first.
@@ -112,13 +131,23 @@ pub fn run(input: impl BufRead, output: impl Write + Send + 'static) -> Result<(
             let Ok(mut writer) = delivery.lock() else {
                 return;
             };
-            let changes = Changes {
+            let mut changes = Changes {
                 event: "changes",
-                events: events
-                    .iter()
-                    .map(|event| (event.id, event.flags, event.path.as_str()))
-                    .collect(),
+                events: Vec::new(),
+                ignored: BTreeSet::new(),
+                through: events.iter().map(|event| event.id).max().unwrap_or(0),
             };
+            for event in &events {
+                let path = Path::new(&event.path);
+                if event.flags & STREAM_FLAGS == 0 && filter.ignores(path) {
+                    let folder = path.parent().and_then(Path::to_str);
+                    changes.ignored.extend(folder);
+                } else {
+                    changes
+                        .events
+                        .push((event.id, event.flags, event.path.as_str()));
+                }
+            }
             // A closed pipe means the owner is gone; its end of input stops us.
             let _ = write_line(&mut *writer, &changes);
             let mounted: Vec<PathBuf> = events

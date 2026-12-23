@@ -87,7 +87,7 @@ describe('background filesystem notification delivery', () => {
       const batch = await batchPromise;
       const paths = batch.paths as string[];
       expect(paths.length).toBeGreaterThan(0);
-      expect(paths.length).toBeLessThanOrEqual(1024);
+      expect(paths.length).toBeLessThanOrEqual(20_000);
       for (const index of [0, 100_000, 249_999]) {
         const candidate = `/fixture/cache/group-${Math.floor(index / 256)}/file-${index}.txt`;
         expect(paths.some((root) => within(candidate, root))).toBe(true);
@@ -309,6 +309,51 @@ describe('background filesystem notification delivery', () => {
     }
   });
 
+  // Regression (23 Dec 2026): 1,024 scattered changes were widened to `/`, so
+  // one urgent save tried to walk the whole disk, failed, and owed a full scan.
+  it('keeps thousands of scattered changes exact, and asks for a full scan rather than widening to a disk', async () => {
+    const run = async (count: number) => {
+      const worker = new Worker(
+        `${FILE_CHANGE_WORKER_SOURCE}
+        for (let index = 0; index < ${count}; index++) recordChange('rename', '/fixture-' + index + '/file.txt', '/');
+        parentPort.postMessage({type:'done'});`,
+        { eval: true, workerData: { ...options, filesystemRoots: ['/'] } },
+      );
+      try {
+        await message(worker, 'done');
+        const batch = message(worker, 'batch');
+        worker.postMessage({ type: 'take' });
+        return (await batch) as { paths: string[]; fullReconciliation: boolean };
+      } finally {
+        await worker.terminate();
+      }
+    };
+    const kept = await run(15_000);
+    expect(kept.paths).toHaveLength(15_000);
+    expect(kept.fullReconciliation).toBe(false);
+    const lost = await run(25_000);
+    expect(lost.paths).not.toContain('/');
+    expect(lost.paths.length).toBeLessThan(20_000);
+    expect(lost.fullReconciliation).toBe(true);
+  });
+
+  it('reports a changed folder once instead of also listing what changed inside it', async () => {
+    const worker = new Worker(
+      `${FILE_CHANGE_WORKER_SOURCE}
+      for (const changed of ['/fixture/a/deep/one.txt', '/fixture/ab.txt', '/fixture/a']) recordChange('rename', changed, '/');
+      parentPort.postMessage({type:'done'});`,
+      { eval: true, workerData: options },
+    );
+    try {
+      await message(worker, 'done');
+      const batch = message(worker, 'batch');
+      worker.postMessage({ type: 'take' });
+      expect(((await batch).paths as string[]).sort()).toEqual(['/fixture/a', '/fixture/ab.txt']);
+    } finally {
+      await worker.terminate();
+    }
+  });
+
   it('settles concurrent takes with one batch instead of stranding the first caller', async () => {
     const observer = new FileChangeObserver(
       options,
@@ -416,10 +461,46 @@ describe('background filesystem notification delivery', () => {
             paths: ['/fixture'],
             exclude: ['/fixture/state'],
             since: 400,
-            latencyMs: 0,
+            latencyMs: 100,
             volumes: ['/fixture'],
           },
         ]);
+      } finally {
+        await observer.close();
+        await watch.cleanup();
+      }
+    });
+
+    it('advances past ignored changes and tells only the backup inventory about them', async () => {
+      const watch = await fakeWatch(`
+        emit({ event: 'started', currentEventId: 10, replaying: false, volumes: [] });
+        setTimeout(() => emit({ event: 'changes', events: [], ignored: ['/fixture/cache'], through: 42 }), 300);`);
+      const observer = new FileChangeObserver(
+        {
+          ...journalOptions(watch.binaryPath, null, {
+            sources: ['/fixture'],
+            ignores: [{ kind: 'glob', pattern: '**/cache/**' }],
+          }),
+          inventoryEnabled: true,
+        },
+        () => undefined,
+        () => undefined,
+      );
+      try {
+        // The first batch has no checkpoint yet, so the inventory starts afresh.
+        expect(await observer.take()).toMatchObject({ inventoryLostEvents: true });
+        await vi.waitFor(async () =>
+          expect(await observer.take()).toMatchObject({
+            paths: [],
+            inventoryPaths: ['/fixture/cache'],
+            fullReconciliation: false,
+            eventId: 42,
+          }),
+        );
+        expect((await watch.requests())[0]).toMatchObject({
+          sources: ['/fixture'],
+          ignores: [{ kind: 'glob', pattern: '**/cache/**' }],
+        });
       } finally {
         await observer.close();
         await watch.cleanup();
