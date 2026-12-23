@@ -1,6 +1,7 @@
 import { composeLopuSurfacePrompt, type LopuPromptSettings } from './promptSettingsCore';
 import { createHash } from 'node:crypto';
 import { getThingsCollection } from '../mongodb/collections';
+import { trustedOwnData } from '../things/appDataMembership';
 import { createThing, isFail } from '../things/things';
 import { ACL_OWNER } from '~/schemas/registry';
 import {
@@ -117,7 +118,7 @@ export const createTranscriptPage = async (ownerId: string, sessionId: string, t
 	const shareId = conversation ? `transcript-${createHash('sha256').update(`${ownerId}:${conversation.chatId}:${conversation.requestId}`).digest('hex')}` : undefined;
 	const existingPage = async () => {
 		if (!shareId) return null;
-		const doc = await things.findOne({ shareId, ownerId, thingtime: 'data', 'crystal.systemType': LOPU_TRANSCRIPT_SYSTEM_TYPE } as any);
+		const doc = await things.findOne({ shareId, ownerId, thingtime: 'data', ...trustedOwnData(), 'crystal.systemType': LOPU_TRANSCRIPT_SYSTEM_TYPE } as any);
 		if (!doc) return null;
 		if (doc.crystal?.quote !== transcript || doc.crystal?.chatId !== conversation?.chatId) throw new Error('That transcript request was already used.');
 		return { id: doc.shareId, title: String(doc.crystal.title), pageNumber: Number(doc.crystal.pageNumber), createdAt: new Date(doc.createdAt).toISOString() };
@@ -125,7 +126,7 @@ export const createTranscriptPage = async (ownerId: string, sessionId: string, t
 	const existing = await existingPage();
 	if (existing) return existing;
 	const pageNumber =
-		(await things.countDocuments({ ownerId, thingtime: 'data', 'crystal.systemType': LOPU_TRANSCRIPT_SYSTEM_TYPE, 'crystal.sessionId': sessionId } as any, {
+		(await things.countDocuments({ ownerId, thingtime: 'data', ...trustedOwnData(), 'crystal.systemType': LOPU_TRANSCRIPT_SYSTEM_TYPE, 'crystal.sessionId': sessionId } as any, {
 			limit: 10_000
 		})) + 1;
 	const createdAt = new Date();

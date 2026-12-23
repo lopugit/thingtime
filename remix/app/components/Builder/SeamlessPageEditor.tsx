@@ -70,7 +70,9 @@ export default function SeamlessPageEditor({
 	surfaceDocument,
 	onChrome,
 	viewport,
-	onViewport
+	onViewport,
+	fillScreen,
+	onFillScreen
 }: {
 	draft: UseWebpageDraft;
 	viewport: BuilderViewportSize;
@@ -80,6 +82,9 @@ export default function SeamlessPageEditor({
 	onChrome: (chrome: BuilderChrome | null) => void;
 	mode: SeamlessMode;
 	onMode: (mode: SeamlessMode) => void;
+	// the page's "Fill the screen" setting; a host without it keeps the saved value
+	fillScreen?: boolean;
+	onFillScreen?: (next: boolean) => void;
 }) {
 	const [drawerOpen, setDrawerOpen] = React.useState(() => window.innerWidth >= 768);
 	const inspectBlock = React.useCallback(() => setDrawerOpen(true), []);
@@ -387,7 +392,7 @@ export default function SeamlessPageEditor({
 		if (running || current.current.draft.branch) return;
 		flushSync(() => finishEdit.current?.());
 		setRunning(true);
-		const result = await current.current.draft.save({ name: pageName, acl });
+		const result = await current.current.draft.save({ name: pageName, acl, ...(onFillScreen ? { viewport: fillScreen ? 'app' as const : null } : {}) });
 		if (!result.ok) {
 			setRunning(false);
 			lopu({ title: result.error || 'Save failed. Your draft is still here.', status: 'error' });
@@ -606,7 +611,7 @@ export default function SeamlessPageEditor({
                                 {draft.resolved?.page?.id ? <Button size="sm" variant="ghost" onClick={() => openThingHistory(draft.resolved!.page!.id)}>History</Button> : null}
                                 {draft.history?.recoverable.length ? <Popover placement="top" isLazy><PopoverTrigger><Button size="sm" variant="outline">Drafts ({draft.history.recoverable.length})</Button></PopoverTrigger><Portal containerRef={controlsLayer}><PopoverContent pointerEvents="auto" maxW="calc(100vw - 32px)" zIndex={DRAWER_POPUP_Z}><PopoverCloseButton /><PopoverBody pt={8} maxH="min(400px, 65dvh)" overflow="auto"><Text fontWeight="600" mb={2}>Unsaved drafts on this device</Text>{draft.history.recoverable.map(event => <Box key={event.id} mb={3}><Text fontSize="xs" mb={1}>{new Date(event.occurredAt).toLocaleString()}</Text><Flex gap={2}><Button size="xs" onClick={() => { setHistoryError(''); void draft.history!.recover(event).catch(error => setHistoryError(error.message)); }}>Recover draft</Button><Button size="xs" variant="ghost" onClick={() => void draft.history!.dismiss(event).catch(error => setHistoryError(error.message))}>Dismiss</Button></Flex></Box>)}</PopoverBody></PopoverContent></Portal></Popover> : null}
                                 {draft.resolved?.page?.id ? <BuilderThingMenu id={draft.resolved.page.id}
-                                disabledReason={draft.branch ? 'This editor saves to a branch. Use History to review or merge it before changing published settings.' : draft.dirty || pageName !== draft.resolved.page.crystal?.name || JSON.stringify(acl) !== JSON.stringify(draft.resolved.page.acl) ? 'Save your page before changing settings or transferring its saved content.' : undefined}
+                                disabledReason={draft.branch ? 'This editor saves to a branch. Use History to review or merge it before changing published settings.' : draft.dirty || !!onFillScreen && fillScreen !== (draft.resolved.page.crystal?.viewport === 'app') || pageName !== draft.resolved.page.crystal?.name || JSON.stringify(acl) !== JSON.stringify(draft.resolved.page.acl) ? 'Save your page before changing settings or transferring its saved content.' : undefined}
                                 onChanged={draft.refresh} onMetadataChanged={thing => { setPageName(thing.crystal?.name || 'Untitled page'); setAcl(thing.acl); }} /> : null}
 								<Button as={Link} to="/builder" size="sm" variant="ghost">
 									← My pages
@@ -720,6 +725,8 @@ export default function SeamlessPageEditor({
 							onPageName={changeName}
 							audienceAcl={displayedAcl}
 							onAudienceAcl={changeAcl}
+							fillScreen={fillScreen}
+							onFillScreen={onFillScreen}
 							onUploadToBlock={builder.uploadToBlock}
 							element={mode === 'edit' ? element : null}
 							onElement={setElement}

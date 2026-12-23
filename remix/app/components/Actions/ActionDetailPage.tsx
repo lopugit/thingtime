@@ -31,6 +31,7 @@ import {
 	ACTION_LIMIT_LABELS,
 	actionCannotAccess,
 	actionEffectsOf,
+	appDataLine,
 	actionLimitsOf,
 	collectSchemaRefs,
 	componentBindsAction,
@@ -474,6 +475,7 @@ export const ActionDetailPage = () => {
 												) : null}
 											</Flex>
 										))}
+										{appDataLine(crystal) && <Text color="var(--tt-text, #33333c)" fontSize="sm">{appDataLine(crystal)}</Text>}
 									</Stack>
 								</Section>
 

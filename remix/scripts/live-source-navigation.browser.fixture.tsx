@@ -18,6 +18,9 @@ const blocks: WebpageBlock[] = [{ id: 'workspace', type: 'container', source: {
 		} }
 	] },
 	{ id: 'list', type: 'element', tag: 'p', text: '{result.text}' },
+	// A collection's own source: q is view-only, itemId names another target.
+	{ id: 'rows', type: 'collection', props: { label: 'Rows', empty: 'No rows', hideSearch: true, hideSize: true,
+		source: { action: 'fixture-rows', inputs: { q: '{query.q}', id: '{query.itemId}' }, retainOnInputChange: ['q'] } }, children: [{ id: 'row', type: 'element', tag: 'p', props: { className: 'fixture-row' }, text: '{item.title}' }] },
 	{ id: 'target', type: 'container', source: {
 		action: 'fixture-target', inputs: { id: '{query.itemId}', q: '{query.q}' }, retainOnInputChange: ['q']
 	}, children: [
