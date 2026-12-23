@@ -3,7 +3,7 @@ import { isCssPropertyName, isSafeWebpageCssValue, normalizeCssPropertyName } fr
 import { pageCollectionBinding } from './pageCollections';
 import { THING_METADATA_KIND } from '../utils/thingMetadata.ts';
 import { THING_DEVICE_STORAGE_POLICY_KIND, THING_STORAGE_POLICY_INDEX_KIND, THING_STORAGE_POLICY_KIND } from '../utils/thingStoragePolicy.ts';
-import { MAX_STORABLE_NESTING } from './storableLimits';
+import { MAX_STORABLE_NESTING, storableNestingError } from './storableLimits';
 import { BUILDER_THING_KIND, withBuilderThingKind } from './builderThing';
 import { renderComponentDeclaration } from '../components/Thingtime/renderComponentDeclaration';
 import { validateMediaPipeline } from '../webPlatform/mediaPipeline';
@@ -7489,5 +7489,9 @@ export const validateThingtimeCrystal = (
       else delete merged.renderArgs;
     }
   }
+  // Checked on the merged value because typed kinds only bound their own parts,
+  // and MongoDB refuses the whole document mid-write.
+  const nestingError = storableNestingError(merged);
+  if (nestingError) return fail(400, nestingError);
   return { ok: true, thingtime: withBuilderThingKind(ids, merged), crystal: merged, requiresTarget };
 };
