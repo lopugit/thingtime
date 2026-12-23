@@ -521,6 +521,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   changes one page-state key and lists every Component React rendered again; it
   fails when one outside `--allow` did. `--lint-only` flags templates that read
   `query` whole. Guide: `docs/builder-performance.md`. **Claude (AI)**
+- 2026-12-23: **Agents use find-skills and frontend-design where they apply.**
+  The repo instructions say when to load each skill, that a skill search never
+  stops the work, and that Quiet surfaces wins inside the product.
+  **Claude (AI)**
 - 2026-12-23: **A page nested too deep says so instead of failing.** MongoDB
   stores at most 180 nested levels per document. Saving a page, Component or
   app-data value past that now answers 400 with the bound, not 500, and leaves

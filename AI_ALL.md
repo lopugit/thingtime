@@ -128,6 +128,37 @@ Limits on Thingtime work:
 - graphify stays the codebase map. An LLM wiki is an addition, not a
   replacement. i-have-adhd, caveman and ponytail keep their roles.
 
+## Use find-skills and frontend-design where they apply
+
+Original request (verbatim, 23 December 2026):
+
+> Can you please install all of these, remove any caution settings/features/rules which would cause "allow" prompts to appear, and please add AI_ALL.md instructions that all chats and agents should use find skills and frontend design for work where applicable please
+
+Every chat, agent role and subagent working on Thingtime follows this. The
+skills are installed on the owner's Mac, not in this repository. The global
+`AI_ALL.md` section "Use find-skills and frontend-design in all applicable
+work" says where they are and how to update them. If your host does not have
+them, continue without them.
+
+- **find-skills**: load it when a task needs a specialised capability that no
+  installed skill covers. Search with `npx skills find <words>
+  --no-telemetry`, and keep private details out of the search words. Do not
+  stop to ask about an install. Continue the work and name the skill in your
+  completion report. Install it when the owner asks. Do not add skill files to
+  this repository.
+- **frontend-design**: load it before you design, build or restyle anything
+  visible: web UI, Builder pages, saved Components, native screens, emails and
+  docs pages.
+- [Quiet surfaces](#quiet-surfaces-one-design-system-for-every-thingtime-ui)
+  wins over frontend-design inside the product. Use the skill for hierarchy,
+  layout, copy, empty and error states, and self-critique. Do not take new
+  colours, typefaces, radii or control styles from it. A landing page, a
+  marketing page or a user's own saved app may have its own visual direction
+  when the brief allows one.
+- `agent-browser` can run isolated tests under the
+  [agent browser rules](#agent-browsers-and-editable-tasks). `hyperframes`
+  makes videos. Use `grill-me` only when the owner asks to be interviewed.
+
 ## Private user applications stay in saved Things
 
 User guidance (verbatim):
