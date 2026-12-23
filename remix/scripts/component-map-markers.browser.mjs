@@ -75,7 +75,7 @@ try {
 	for (const [name, viewport] of Object.entries({ desktop: { width: 1280, height: 840 }, mobile: { width: 360, height: 780 } })) {
 		for (const form of ['component', 'expanded', 'pins', 'slot', 'slot&expanded', ...(name === 'desktop' ? ['heavy'] : [])]) {
 			const context = await browser.newContext({ viewport });
-			try { markup[form] = await exercise(await context.newPage(), form, name); }
+			try { markup[form] = await exercise(await context.newPage(), form, name, viewport); }
 			finally { await context.close(); }
 		}
 		assert.deepEqual(markup.expanded, markup.component, 'the expanded blocks draw the same markers');
@@ -86,7 +86,7 @@ try {
 	await server.close();
 }
 
-async function exercise(page, form, name) {
+async function exercise(page, form, name, viewport) {
 	page.setDefaultTimeout(20_000);
 	const errors = [], runs = [];
 	page.on('pageerror', (error) => errors.push(error.message));
@@ -136,6 +136,9 @@ async function exercise(page, form, name) {
 	const first = holder('Copper Quay on Monday'), second = holder('Fern Library on Monday');
 	assert.equal(await first.getByText('Note: quay note').count(), 1);
 	assert.equal(await second.getByText('Note: fern note').count(), 1);
+	const size = await page.locator('[aria-label="Component map"]').boundingBox();
+	console.log(`${form}, ${name}: the map is ${size?.width} × ${size?.height} px`);
+	assert.ok(size?.height === 480 && size.width > viewport.width / 2, 'the map keeps its authored height and the page width');
 	const drawn = await page.locator('div[data-tt-map-point]').evaluateAll((all) => all.map((node) => node.textContent));
 
 	// The saved Action gets this marker's point and this marker's field, not the other's.
