@@ -1,6 +1,6 @@
 import { applyMapboxMarkerScale } from './mapboxScale';
 import { characterMediaUrl } from '../../Characters/characterMedia';
-import type { LngLat, MapboxPoint } from './mapboxData';
+import { boundMapboxPadding, mapboxFitPadding, type LngLat, type MapboxPadding, type MapboxPoint } from './mapboxData';
 
 export type MapboxOverlayData = {
 	points: MapboxPoint[];
@@ -9,6 +9,7 @@ export type MapboxOverlayData = {
 	zoom: number;
 	fitBounds: boolean;
 	fitPoints?: MapboxPoint[];
+	fitPadding?: MapboxPadding;
 	lineColor?: string;
 	characterId?: string;
 	onSelect?: (point: MapboxPoint) => void;
@@ -176,6 +177,8 @@ export function updateMapboxOverlay(map: any, gl: any, oldPins: any[], data: Map
 	const fittedPoints = (data.fitPoints ?? data.points).filter(point => point.fitBounds !== false);
 	for (const point of fittedPoints) bounds.extend(point.coordinates);
 	for (const coordinate of data.route?.geometry.coordinates || []) bounds.extend(coordinate);
-	if (data.fitBounds && !bounds.isEmpty()) map.fitBounds(bounds, { padding: 42, maxZoom: fittedPoints.length + (data.route?.geometry.coordinates.length || 0) === 1 ? 15 : 17, duration: 0 });
+	const container = map.getContainer?.();
+	const padding = boundMapboxPadding(data.fitPadding ?? mapboxFitPadding(undefined), container?.clientWidth ?? 0, container?.clientHeight ?? 0);
+	if (data.fitBounds && !bounds.isEmpty()) map.fitBounds(bounds, { padding, maxZoom: fittedPoints.length + (data.route?.geometry.coordinates.length || 0) === 1 ? 15 : 17, duration: 0 });
 	return pins;
 }

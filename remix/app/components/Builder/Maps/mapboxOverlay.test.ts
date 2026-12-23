@@ -22,6 +22,16 @@ test('moving excluded points stay visible without changing fitted destination bo
 	assert.equal(fitted.length, 2, 'an excluded-only overlay does not move the camera');
 });
 
+test('fitPadding reaches the SDK camera; absent keeps the original 42px', () => {
+	const fitted: unknown[] = [];
+	const map = { getSource: () => null, getContainer: () => ({ clientWidth: 1000, clientHeight: 800 }), fitBounds: (_bounds: unknown, options: { padding: unknown }) => fitted.push(options.padding) };
+	const gl = { LngLatBounds: class { extend() {} isEmpty() { return false; } } };
+	const data = { document: markerDocument(), points: [], route: null, center: [145, -37] as [number, number], zoom: 10, fitBounds: true };
+	updateMapboxOverlay(map, gl, [], data);
+	updateMapboxOverlay(map, gl, [], { ...data, fitPadding: { top: 10, right: 20, bottom: 300, left: 40 } });
+	assert.deepEqual(fitted, [{ top: 42, right: 42, bottom: 42, left: 42 }, { top: 10, right: 20, bottom: 300, left: 40 }]);
+});
+
 class MarkerNode {
 	children: MarkerNode[] = []; attributes: Record<string, string> = {}; textContent = ''; title = ''; src = ''; alt = ''; onError?: () => void; parent?: MarkerNode; onclick?: () => void;
 	style: Record<string, any> = { setProperty(key: string, value: string) { this[key] = value; } };

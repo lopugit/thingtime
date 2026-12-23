@@ -303,3 +303,17 @@ minimum-target CSS variable for the same separation. Transient optimized stop
 IDs reorder resolved members within the complete itinerary's existing slots;
 unresolved rows retain a slot, and explicit source markerLabel values remain
 authoritative. Optimization does not persist rank or coordinates implicitly.
+
+## Camera padding and map taps (api.webpages-resolve 1.33.0)
+
+`tt-mapbox` accepts `fitPadding`, the pixels kept clear around fitted points:
+one number for every side, or `{ top, right, bottom, left }`. A missing or
+invalid side is 42, the value used before the prop existed. Each side is clamped
+to 0–4096, and the pair on an axis shrinks to 90% of the map when it would leave
+no room, because the SDK ignores such a fit. Bindings to page state work; a new
+value fits again.
+
+`onMapClick` takes one `$ui` step or a list of steps, run when the visitor taps
+the map itself. A tap on a marker or a map control does not run it, and it never
+runs an Action. Give the page a button for the same change, since the map
+background cannot be pressed from the keyboard.
