@@ -1,4 +1,5 @@
 import { clearLocalCache, readLocalCache, writeLocalCache } from '~/hooks/localCache';
+import { thingtimeDocsPageComponent } from '~/schemas/thingtimeApp/docsPageComponent';
 import { thingtimeDrawerComponent } from '~/schemas/thingtimeApp/drawerComponent';
 import { thingtimeFeedPageComponent } from '~/schemas/thingtimeApp/feedPageComponent';
 import { thingtimeLopuPageComponent } from '~/schemas/thingtimeApp/lopuPageComponent';
@@ -113,6 +114,11 @@ export const PASSWORDS_PAGE_KEY = 'thingtime-passwords';
 
 export const defaultPasswordsPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimePasswordsPageComponent, 'shell-passwords');
 
+// The docs home's: suiteAppPageKey('thingtime', 'docs').
+export const DOCS_PAGE_KEY = 'thingtime-docs';
+
+export const defaultDocsPageDocument = (): ShellNavDocument => shellComponentDocument(thingtimeDocsPageComponent, 'shell-docs');
+
 // Each settings category's: suiteAppPageKey('thingtime', 'settings-<category>').
 export const settingsPageKeyFor = (tab: SettingsTab): string => `thingtime-settings-${tab}`;
 
@@ -170,6 +176,7 @@ export const schemasPageDocumentCacheKey = (viewerId: string, dataPlane: string)
 export const componentsPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-components:${dataPlane}:${viewerId}`;
 export const lopuPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-lopu:${dataPlane}:${viewerId}`;
 export const passwordsPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-passwords:${dataPlane}:${viewerId}`;
+export const docsPageDocumentCacheKey = (viewerId: string, dataPlane: string): string => `tt-shell-docs:${dataPlane}:${viewerId}`;
 export const settingsPageDocumentCacheKey =
 	(tab: SettingsTab) =>
 	(viewerId: string, dataPlane: string): string =>

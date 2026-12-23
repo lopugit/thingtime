@@ -52,7 +52,8 @@ export const docsSearchAreaColors: Record<DocsSearchArea, { bg: string; color: s
 
 // --- Handwritten page digests ----------------------------------------------
 
-// Section ids must match the card ids rendered by routes/docs/index.tsx.
+// Section ids must match the card ids rendered by routes/docs/index.tsx and
+// schemas/thingtimeApp/docsPageComponent.ts.
 const overviewSections = [
   {
     title: 'Limitless MCP Lab',
