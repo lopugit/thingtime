@@ -1321,6 +1321,12 @@ export function useApi() {
         [asyncFetcher]
       )
     },
+    disconnectDevice: useCallback(async (deviceId: string, options: ThingRequestOptions) => {
+      await requireThingtimeCapability('api.devices-disconnect', '1.0.0', options.expectedApiOrigin);
+      return asyncFetcher.submit({ deviceId }, {
+        action: '/api/v1/devices/disconnect', ...options, errorContext: 'unpair the device'
+      });
+    }, [asyncFetcher]),
     deleteDevice: useCallback(async (deviceId: string, options: ThingRequestOptions) => {
       await requireThingtimeCapability('api.devices-disconnect', '1.1.0', options.expectedApiOrigin);
       return asyncFetcher.submit({ deviceId, deleteDevice: true }, {

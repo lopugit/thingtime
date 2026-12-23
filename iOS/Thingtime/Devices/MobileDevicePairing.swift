@@ -18,6 +18,8 @@ final class MobileDevicePairing {
         var deviceId: String?
         var revoked = false
         var revision: Int64 = 0
+        /// The existing device this pending claim takes over; nil adds a new one.
+        var relinkDeviceId: String?
     }
     struct Status {
         let state: String
@@ -143,21 +145,28 @@ final class MobileDevicePairing {
         }
         return Status(state: "paired", deviceId: deviceId)
     }
-    func pair(_ scope: Scope, descriptor: [String: String]) async throws -> Status {
+    /// `relinkDeviceId` makes this phone use an existing device entry (repair or
+    /// take over), so an already paired phone starts a new claim for it.
+    func pair(_ scope: Scope, descriptor: [String: String], relinkDeviceId: String? = nil) async throws -> Status {
         try await verify(scope)
         var value = try record(scope)
-        if value?.deviceId != nil && value?.revoked == false { return try await status(scope) }
+        let relink = relinkDeviceId.map { !(value?.deviceId == nil && value?.relinkDeviceId == $0) } ?? false
+        if !relink && value?.deviceId != nil && value?.revoked == false { return try await status(scope) }
         // Once complete is persisted, expiry is not permission to create a new
         // claim: the server may already have accepted those exact bytes.
-        if value == nil || value!.revoked || (value!.completeBody == nil && value!.expiresAt <= Date()) {
-            let session = try await request(scope, "/api/v1/devices/pairing", body: Self.json([:]))
+        if relink || value == nil || value!.revoked || (value!.completeBody == nil && value!.expiresAt <= Date()) {
+            // An interrupted take over keeps its target when its challenge expires.
+            let target = relinkDeviceId ?? (value?.deviceId == nil ? value?.relinkDeviceId : nil)
+            let session = try await request(scope, "/api/v1/devices/pairing", body: Self.json(target.map { ["deviceId": $0] } ?? [:]))
+            // A server that ignored the target would add another device.
+            guard target == nil || session["deviceId"] as? String == target else { throw Failure.incompatible }
             guard session["ownerId"] as? String == scope.ownerId,
                   let pairing = session["pairing"] as? [String: Any],
                   let secret = pairing["pairingSecret"] as? String, secret.range(of: "^ttpair_[A-Za-z0-9_-]{43}$", options: .regularExpression) != nil,
                   let expiry = pairing["expiresAt"] as? String, let date = Self.date(expiry), date > Date() else { throw Failure.invalid }
             let key = Curve25519.Signing.PrivateKey()
             value = Record(scope: scope, privateKey: key.rawRepresentation, nonce: Self.base64(try Self.random()),
-                           credential: "ttnode_" + Self.base64(try Self.random()), pairingSecret: secret, expiresAt: date)
+                           credential: "ttnode_" + Self.base64(try Self.random()), pairingSecret: secret, expiresAt: date, relinkDeviceId: target)
             try save(value!)
         }
         var pending = value!
@@ -186,7 +195,8 @@ final class MobileDevicePairing {
         let completed = try await request(scope, "/api/v1/devices/pairing/claim", body: pending.completeBody, authenticated: false)
         guard completed["credentialStored"] as? Bool == true,
               let device = completed["device"] as? [String: Any], let id = device["id"] as? String,
-              !id.isEmpty, id.utf8.count <= 512, device["platform"] as? String == "ios" else { throw Failure.invalid }
+              !id.isEmpty, id.utf8.count <= 512, device["platform"] as? String == "ios",
+              pending.relinkDeviceId == nil || pending.relinkDeviceId == id else { throw Failure.invalid }
         pending.deviceId = id
         try save(pending)
         return try await status(scope)

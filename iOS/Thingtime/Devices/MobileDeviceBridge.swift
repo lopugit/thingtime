@@ -8,7 +8,7 @@ final class MobileDeviceRedirectPolicy: NSObject, URLSessionTaskDelegate {
 
 @MainActor
 final class MobileDeviceBridge {
-    static let script = WKUserScript(source: "window.thingtimeNativeBridge.devicePairingVersion = '1.2.0';",
+    static let script = WKUserScript(source: "window.thingtimeNativeBridge.devicePairingVersion = '1.3.0';",
                                      injectionTime: .atDocumentStart, forMainFrameOnly: true)
     private var task: Task<Void, Never>?
     private var generation = UUID()
@@ -57,6 +57,8 @@ final class MobileDeviceBridge {
               UUID(uuidString: id) != nil, let owner = payload["ownerId"] as? String,
               let action = payload["action"] as? String, ["status", "pair", "suspend", "presence"].contains(action),
               let scope = try? MobileDevicePairing.Scope(ownerId: owner, url: root) else { return }
+        let relinkDeviceId = payload["relinkDeviceId"] as? String
+        guard payload["relinkDeviceId"] == nil || (action == "pair" && (1...160).contains(relinkDeviceId?.utf16.count ?? 0)) else { return }
         if action == "presence" {
             guard let enabled = payload["enabled"] as? Bool else { return }
             if !enabled {
@@ -124,7 +126,7 @@ final class MobileDeviceBridge {
                 if action == "pair" {
                     let device = UIDevice.current
                     result = try await engine.pair(scope, descriptor: ["name": device.name, "model": MobileDeviceHardware.modelIdentifier,
-                        "osVersion": device.systemVersion, "appVersion": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"])
+                        "osVersion": device.systemVersion, "appVersion": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"], relinkDeviceId: relinkDeviceId)
                 } else { result = try await engine.status(scope) }
                 try check()
                 if result.state == "paired" {

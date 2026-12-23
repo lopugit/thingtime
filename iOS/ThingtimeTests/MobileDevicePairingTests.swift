@@ -9,6 +9,8 @@ final class MobileDevicePairingTests: XCTestCase {
     private var saved: MobileDevicePairing.Record?
     private var bodies: [Data] = []
     private var createCount = 0
+    private var relinkTarget: String?
+    private var echoesTarget = true
     private var failCompletion = false
     private var failSave = false
     private var revoked = false
@@ -37,7 +39,9 @@ final class MobileDevicePairingTests: XCTestCase {
                 response = ["user": ["id": self.owner, "accountKind": "user"]]
             case "/api/v1/devices/pairing":
                 self.createCount += 1
+                self.relinkTarget = (try JSONSerialization.jsonObject(with: request.httpBody!) as! [String: Any])["deviceId"] as? String
                 response = ["ownerId": self.owner, "pairing": ["pairingSecret": "ttpair_" + String(repeating: "a", count: 43), "expiresAt": "2099-01-01T00:00:00.000Z"]]
+                if self.echoesTarget, let target = self.relinkTarget { response["deviceId"] = target }
             case "/api/v1/devices/pairing/claim":
                 XCTAssertNil(request.value(forHTTPHeaderField: "Cookie"))
                 let body = try JSONSerialization.jsonObject(with: request.httpBody!) as! [String: Any]
@@ -56,7 +60,7 @@ final class MobileDevicePairingTests: XCTestCase {
                     let key = try Curve25519.Signing.PublicKey(rawRepresentation: decode(proof["publicKey"]!))
                     XCTAssertTrue(key.isValidSignature(decode(proof["signature"]!), for: MobileDevicePairing.message(fields)))
                     if self.failCompletion { throw URLError(.networkConnectionLost) }
-                    response = ["credentialStored": true, "device": ["id": "test-device", "platform": "ios"]]
+                    response = ["credentialStored": true, "device": ["id": self.relinkTarget ?? "test-device", "platform": "ios"]]
                 }
             case "/api/v1/devices/node/state":
                 self.stateCalls += 1
@@ -84,6 +88,26 @@ final class MobileDevicePairingTests: XCTestCase {
         let oldRevision = saved!.revision
         _ = try await engine().status(scope)
         XCTAssertGreaterThan(saved!.revision, oldRevision)
+    }
+    func testRelinkReplacesAnExistingPairingAndResumesAfterALostResponse() async throws {
+        _ = try await engine().pair(scope, descriptor: descriptor)
+        let previous = saved!.credential
+        failCompletion = true
+        do { _ = try await engine().pair(scope, descriptor: descriptor, relinkDeviceId: "studio-mac"); XCTFail("Expected lost response") } catch { }
+        failCompletion = false
+        let resumed = try await engine().pair(scope, descriptor: descriptor, relinkDeviceId: "studio-mac")
+        XCTAssertEqual(resumed.deviceId, "studio-mac"); XCTAssertEqual(createCount, 2)
+        XCTAssertEqual(bodies[1], bodies[2]); XCTAssertNotEqual(saved!.credential, previous)
+        // Repair names the device this phone already is, and still makes a new key.
+        let repaired = try await engine().pair(scope, descriptor: descriptor, relinkDeviceId: "studio-mac")
+        XCTAssertEqual(repaired.deviceId, "studio-mac"); XCTAssertEqual(createCount, 3)
+    }
+    func testRelinkStopsWhenTheServerIgnoresTheTarget() async throws {
+        _ = try await engine().pair(scope, descriptor: descriptor)
+        let previous = saved!.credential
+        echoesTarget = false
+        do { _ = try await engine().pair(scope, descriptor: descriptor, relinkDeviceId: "studio-mac"); XCTFail() } catch { }
+        XCTAssertEqual(saved!.credential, previous); XCTAssertEqual(saved!.deviceId, "test-device")
     }
     func testWrongAccountAndMissingCapabilityNeverStartPairing() async throws {
         owner = "other"
