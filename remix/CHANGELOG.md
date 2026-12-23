@@ -22,8 +22,9 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   allows it. The reply shows the date of each stop, the free minutes of each
   day, and how much a stop was delayed by less important ones. A stop without
   room on its dates is returned as `unassigned` with reason `date`. A large route
-  is no longer refused when planning takes more than five seconds: it gets a
-  complete plan, with `budgetReached` when the search ended early. Requests
+  gets a complete plan, with `budgetReached` when the search ended early. One
+  request holds the server for at most 15 seconds, also with thousands of free
+  days, and is only refused when it has no complete plan by then. Requests
   without the new fields get the same plan as before. See `docs/maps.md`.
   **Claude (AI)**
 - 2026-12-24: **Shared pages find every Action and file reference.** Saving,

@@ -2,7 +2,7 @@ import { revealUserVaultValue } from '../lopu/userVault';
 import { freeHeapBytes } from '../serverWorkGuard';
 import { planRouteDays, type RouteDay, type RouteDayRules, type RouteHours } from './routeDays';
 import { findRouteConflict, firstFrom, orderRoute, scheduleRoute, type RouteConflict, type RouteProblem, type RouteStop } from './routeOrder';
-import { HOST_RUN_MS, WorkGuardError, createWorkGuard, type WorkGuard } from '~/utils/workGuard';
+import { ROUTE_HOLD_MS, WorkGuardError, createWorkGuard, type WorkGuard } from '~/utils/workGuard';
 import { MAPBOX_PROFILES, type MapCoordinate, type MapStop, type MapboxProfile } from '~/schemas/maps';
 
 const ORIGIN = 'https://api.mapbox.com';
@@ -167,10 +167,10 @@ async function providerJobs<T>(jobs: ((signal: AbortSignal) => Promise<T>)[], si
 }
 
 type Costs = { seconds: number[][]; meters: number[][] };
-// Not a stop limit: refuses only work this server has no memory for, or that the host would cut off.
+// Not a stop limit: refuses only work this server has no memory for, or that has no first plan after ROUTE_HOLD_MS.
 const refuseHeldServer = (error: unknown): never => {
 	if (!(error instanceof WorkGuardError)) throw error;
-	return fail(503, error.reason === 'memory' ? 'The map service does not have enough free memory for this many different locations right now.' : 'The map service could not finish ordering this many stops in time right now.');
+	return fail(503, error.reason === 'memory' ? 'The map service does not have enough free memory for this many different locations right now.' : 'The map service could not plan this many stops and dates in time right now.');
 };
 const emptyCosts = (size: number, guard: WorkGuard): Costs => {
 	guard.allocate(size * size * 16);
@@ -528,8 +528,8 @@ async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[]
 	};
 }
 
-// shortcut: a calculation holds the process until it ends, seconds for thousands of stops; move it to a worker when such routes are common.
-export async function mapboxOptimize(ownerId: string, input: any, transport: typeof fetch = fetch, reveal = revealUserVaultValue, signal?: AbortSignal, guard = createWorkGuard({ holdMs: HOST_RUN_MS, freeBytes: freeHeapBytes })) {
+// shortcut: a calculation holds the process until it ends, at most ROUTE_HOLD_MS; move it to a worker when such routes are common.
+export async function mapboxOptimize(ownerId: string, input: any, transport: typeof fetch = fetch, reveal = revealUserVaultValue, signal?: AbortSignal, guard = createWorkGuard({ holdMs: ROUTE_HOLD_MS, freeBytes: freeHeapBytes })) {
 	const stops: unknown = input?.stops;
 	if (!Array.isArray(stops) || stops.length < 2) return fail(400, 'Choose at least 2 stops.');
 	if (!stops.every((stop: any) => stop && typeof stop.id === 'string' && stop.id && coordinate(stop.coordinates))) return fail(400, 'Every stop needs an ID and valid coordinates.');

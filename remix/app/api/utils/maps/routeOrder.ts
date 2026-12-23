@@ -1,7 +1,7 @@
 // Orders the stops of one route. Pure and dependency-free: no I/O, no provider,
 // no stop limit. Times are seconds from midnight; indexes refer to `stops`.
 
-import type { WorkGuard } from '~/utils/workGuard';
+import { isOutOfTime, type WorkGuard } from '~/utils/workGuard';
 
 export type RouteStop = {
 	/** Row/column of this stop in the matrices. Stops at one address share it. */
@@ -37,7 +37,7 @@ export type RouteVisit = { stop: number; arrive: number; start: number; depart: 
 export type RouteSchedule = { visits: RouteVisit[]; returnLeg: { travel: number; meters: number } | null; finish: number };
 export type RouteConflict = { kind: 'cycle' | 'fixed-start' | 'fixed-end' | 'priority' | 'date'; stops: number[] };
 
-/** Bounds improvement only: every stop is placed first, however long that takes. */
+/** Bounds improvement only: every stop is placed first, for as long as `guard` allows. */
 export const ROUTE_ORDER_BUDGET_MS = 1_500;
 // Objective weights, all relative to one second of travel. Lateness dominates,
 // so windows are met whenever the search can find a way to meet them.
@@ -344,7 +344,15 @@ export function orderRoute(problem: RouteProblem, { budgetMs = ROUTE_ORDER_BUDGE
 	let best: number[] = [];
 	let bestTotal = Infinity;
 	const keepBest = () => { if (total < bestTotal - EPSILON) { best = route.slice(); bestTotal = total; return true; } return false; };
-	for (const start of hasDeadlines ? [greedy(false), greedy(true)] : [greedy(false)]) { load(start); improve(); keepBest(); }
+	for (const urgent of hasDeadlines ? [false, true] : [false]) {
+		try { load(greedy(urgent)); } catch (error) {
+			if (!best.length || !isOutOfTime(error)) throw error;
+			exhausted = true;
+			break;
+		}
+		improve();
+		keepBest();
+	}
 
 	// Local optima: swap two random neighbouring runs of the best route and repair.
 	// The generator is seeded, so one request always explores the same way.
@@ -395,13 +403,19 @@ export function orderRoute(problem: RouteProblem, { budgetMs = ROUTE_ORDER_BUDGE
 	};
 	load(best);
 	// Every swap removes one inversion of the input order, so this ends.
-	for (let moved = true; moved;) {
-		moved = false;
-		for (let k = low + 1; k <= high; k++) {
-			let at = k;
-			for (; at > low && canSettle(at); at--) { guard?.step(); [route[at - 1], route[at]] = [route[at], route[at - 1]]; }
-			if (at < k) { moved = true; measure(); }
+	try {
+		for (let moved = true; moved;) {
+			moved = false;
+			for (let k = low + 1; k <= high; k++) {
+				let at = k;
+				for (; at > low && canSettle(at); at--) { guard?.step(); [route[at - 1], route[at]] = [route[at], route[at - 1]]; }
+				if (at < k) { moved = true; measure(); }
+			}
 		}
+	} catch (error) {
+		// Every swap leaves a complete route behind.
+		if (!isOutOfTime(error)) throw error;
+		ranOut?.();
 	}
 	return route;
 }

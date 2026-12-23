@@ -18164,11 +18164,15 @@ separate from deterministic discovery/lease tests.
   `violations`, and a rule loop returns 400 naming its stops. Repeat with
   `costSource:'straight'` and confirm no Mapbox request is made. With more
   than 25 different addresses, check the drawn line has no gaps.
-- [ ] A slow server never refuses a route it can plan (`test:maps`): when the
-  clock ends the search, every stop is still placed or `unassigned` and the reply
-  has `budgetReached: true`. Only too little memory, or a calculation the host
-  would cut off, answers 503 `{ok:false,error}`. There is no maximum number of
-  stops.
+- [ ] A slow server still answers with a plan (`test:maps`): when the clock ends
+  the search, every stop is still placed or `unassigned` and the reply has
+  `budgetReached: true`. Only too little memory, or no first complete plan after
+  15 seconds, answers 503 `{ok:false,error}`. There is no maximum number of stops
+  or dates.
+- [ ] One route never holds the server for longer than those 15 seconds
+  (`test:maps`): send 1,500 stops with 20,000 `days.dates` that share their hours
+  and expect a plan in a few seconds. Work on every stop and every date happens
+  once for each different set of hours, and calls `guard.step()`.
 - [ ] Optimize about 50 half-hour stops with `days: {dayStart:'07:00',
   dayEnd:'17:00'}` (`test:maps`): every day ends by 17:00 including the drive
   back, every stop is in one day or in `unassigned` with a reason, and the same

@@ -4,7 +4,7 @@ import test from 'node:test';
 import { mapRoute } from './route';
 import { mapboxBrowserConfig, mapboxOptimize, MapsError } from './mapbox';
 import { apiEndpointDocs } from '../../../docs/apiDocs';
-import { SERVER_HOLD_MS, createWorkGuard } from '../../../utils/workGuard';
+import { ROUTE_HOLD_MS, SERVER_HOLD_MS, createWorkGuard } from '../../../utils/workGuard';
 import { verifySchedulePlanIndependently, type ScheduleInput } from './routeSchedule.independent.verifier';
 import { mapOperation } from '../../../routes/api/v1/maps/_maps';
 import { sessionPurposeCanActAsAccount } from '../auth/credentialPurpose';
@@ -162,8 +162,10 @@ test('a long chain of rules with a level for every stop gets a plan, never a ref
 	};
 	check(await mapboxOptimize('owner', { costSource: 'straight', ...input }));
 	let clock = 0;
+	// Only the search is out of time: the guard has a clock of its own.
+	const guard = createWorkGuard({ holdMs: ROUTE_HOLD_MS, now: () => 0 });
 	const slow = t.mock.method(Date, 'now', () => clock += 1_000);
-	const plan: any = await mapboxOptimize('owner', { costSource: 'straight', ...input });
+	const plan: any = await mapboxOptimize('owner', { costSource: 'straight', ...input }, fetch, undefined, undefined, guard);
 	slow.mock.restore();
 	check(plan);
 	assert.equal(plan.budgetReached, true);
@@ -218,11 +220,11 @@ test('a clock that runs out ends the search, never the plan', async t => {
 	for (const input of requests) {
 		assert.equal('budgetReached' in await mapboxOptimize('owner', { costSource: 'straight', ...input }), false);
 		let clock = 0;
-		// Every look at the clock takes a second: far too slow for the search, and longer in all than SERVER_HOLD_MS.
-		const slow = t.mock.method(Date, 'now', () => clock += 1_000);
+		// Every look at the clock takes a second, until 10 s: past the time for searching, inside ROUTE_HOLD_MS.
+		const slow = t.mock.method(Date, 'now', () => clock = Math.min(clock + 1_000, 10_000));
 		const plan: any = await mapboxOptimize('owner', { costSource: 'straight', ...input });
 		slow.mock.restore();
-		assert.ok(clock > SERVER_HOLD_MS);
+		assert.ok(clock > SERVER_HOLD_MS && clock < ROUTE_HOLD_MS);
 		assert.equal(plan.budgetReached, true);
 		assert.deepEqual(verifySchedulePlanIndependently(input, plan), []);
 		assert.equal(plan.orderedStopIds.length + (plan.unassigned?.length ?? 0), stops.length);

@@ -513,6 +513,60 @@ test('tiered: lower levels push no stop out, or past its place without them and 
 	}
 });
 
+// The clock of these two tests is the work itself: it moves by one for every look at the hours of a day.
+const countedDays = (count: number, hoursOf: (day: number) => { start: number; end: number }) => {
+	let looks = 0;
+	const each = Array.from({ length: count }, (_, day) => ({ get start() { looks++; return hoursOf(day).start; }, end: hoursOf(day).end, breakSeconds: 0 }));
+	return { rules: { ...hours(), each }, looks: () => looks };
+};
+
+test('thousands of free days with the same hours are looked at once, not once for every stop', () => {
+	const { input } = randomSchedule(3, 120, 4, 0);
+	const spent = (count: number) => {
+		// Every tenth day is shorter, so there are two kinds of day.
+		const { rules, looks } = countedDays(count, day => ({ start: 8 * 3600, end: (day % 10 ? 17 : 13) * 3600 }));
+		checkRoutePlan(input, rules, planRouteDays(input, rules, { budgetMs: 0, now: () => 0 }), `${count} days`);
+		return looks();
+	};
+	// 100 days are more than this plan uses, so all that can differ is reading the list.
+	assert.ok(spent(20_000) - spent(100) < 3 * 20_000);
+});
+
+test('the guard stops a plan with thousands of different days in time', () => {
+	const { input } = randomSchedule(3, 200, 4, 0);
+	const { rules, looks } = countedDays(5_000, day => ({ start: 6 * 3600 + day, end: 17 * 3600 }));
+	const reading = 2 * 5_000;
+	assert.throws(() => planRouteDays(input, rules, { budgetMs: 0, now: () => 0, guard: createWorkGuard({ holdMs: 50_000, now: looks }) }), (error: any) => error instanceof WorkGuardError && error.reason === 'time');
+	// All stops on all days are a million looks. The guard reads the clock every 1,024 steps.
+	assert.ok(looks() < 50_000 + reading + 5 * 1_024, `${looks()} looks`);
+});
+
+test('out of time after the first complete plan, the best plan so far is the answer', () => {
+	for (const priorityMode of ['tiered', 'prefer', 'strict'] as const) for (const [fixedEnd, seed] of [[false, 5], [true, 6]] as const) {
+		const { input, rules } = randomSchedule(seed, 24, 5, 1 / 3, { priorityMode, fixedEnd });
+		const attempt = (last: number) => {
+			let steps = 0;
+			let ranOut = false;
+			const step = () => { if (++steps > last) throw new WorkGuardError('time'); };
+			try {
+				const plan = planRouteDays(input, rules, { ...steady, budgetMs: 20, guard: { step, allocate: () => {}, resume: () => {} }, ranOut: () => { ranOut = true; } });
+				checkRoutePlan(input, rules, plan, `${priorityMode} stopped after ${last} steps`);
+				return { steps, ranOut, plan };
+			} catch (error) {
+				if (!(error instanceof WorkGuardError)) throw error;
+				return null;
+			}
+		};
+		const whole = attempt(Infinity)!;
+		assert.equal(whole.ranOut, false);
+		let [without, first] = [0, whole.steps];
+		while (first - without > 1) { const middle = (without + first) >> 1; if (attempt(middle)) first = middle; else without = middle; }
+		// Too early there is no plan. From the first one on there always is, and it says that time ran out.
+		assert.ok(first > 1 && first < whole.steps - 1, `first plan after ${first} of ${whole.steps} steps`);
+		for (let at = 0; at < 12; at++) assert.equal(attempt(first + Math.floor((whole.steps - first) * at / 12))?.ranOut, true);
+	}
+});
+
 test('200, 350 and 500 stops with three levels and a third of them dated stay inside the time budget', () => {
 	// Time this process worked, so other work on the machine does not count.
 	const worked = () => { const { user, system } = process.cpuUsage(); return (user + system) / 1000; };

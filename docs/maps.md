@@ -315,7 +315,7 @@ The solver has no limit on stops, days or levels. It searches for at most 3.4
 seconds: 1.5 on the order of the whole route, 0.4 on choosing a start point when
 `fixedStart` is false, and 1.5 on the days. The levels of a `tiered` plan share
 that time. Working out the travel times and giving every stop its first place come
-on top, and always finish.
+on top.
 
 The search is counted as work rather than measured by the clock, so the same
 request gives the same plan. On a server that is too slow for that, the clock
@@ -324,11 +324,16 @@ and keeps every hard rule, but asking again later can give a better one. What is
 promised about priority, and about which of two dated stops stays, then only
 holds for the plans the solver got to compare.
 
-This budget never refuses a request, whatever its size. 503 is left for two
-cases: too little free memory for the travel table, from roughly 8,000
-different locations on, and a calculation of 285 seconds, just before the host
-would cut the request off. One calculation holds its server process until it is
-done.
+Nothing else on that server process runs during a calculation, so one request may
+hold it for at most 15 seconds. When every stop has been looked at by then, the
+reply is the best plan so far with `budgetReached: true`. Only a request without
+such a first complete plan gets 503, and so does one with too little free memory
+for the travel table, from roughly 8,000 different locations on.
+
+What a stop can do on a free day is worked out once for all dates with the same
+hours, so many dates cost little. Many dates that each have hours of their own
+cost more: 1,000 stops with 20,000 such dates took 11 seconds, and 3,000 stops with
+50,000 got 503 after 15 seconds.
 
 Measured on an Apple silicon Mac that was also doing other work, on 24 December
 2026, 12 runs for each number: `costSource:'straight'`, three levels, a third of
@@ -342,7 +347,16 @@ the stops dated, a tenth with a window, and 15 to 63 free days.
 
 `budgetReached` was set in 11 of these 216 runs. Larger requests, measured once with
 a fixed start: 1,000 stops took 0.9 to 1.9 seconds, 2,000 took 1.7 to 2.6, and
-4,000 took about 6.
+4,000 took about 6. A plan with 7,000 stops took 12 seconds, so at some size above
+that the 15 seconds are not enough.
+
+With many free dates that share their hours, `tiered` and a fixed start, 3 runs each:
+
+| Stops | Free dates | Request size | Time |
+| --- | --- | --- | --- |
+| 500 | 3,650 | 98 KB | 0.8 s |
+| 1,500 | 20,000 | 412 KB | 1.3 to 1.5 s |
+| 3,000 | 50,000 | 955 KB | 2.4 to 2.7 s |
 
 The plan is a heuristic. It checks every hard rule, but on a full calendar it can
 miss a way to fit one more stop.
