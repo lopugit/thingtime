@@ -33,6 +33,7 @@ import { AdminPanel } from '~/components/Admin/AdminPanel';
 import { CIControlDashboard } from '~/components/Admin/CIControl/CIControlDashboard';
 import { IntegrationManager } from '~/components/Admin/IntegrationManager';
 import { AdminRowQueryControls, useAdminRowQuery } from '~/components/Admin/AdminRowQueryControls';
+import { ArchiveAccountDialog, ArchivedAccounts } from '~/components/Admin/ArchivedAccounts';
 import { LinkManagerModal } from '~/components/Admin/LinkManagerModal';
 import { ModerationTab } from '~/components/Admin/ModerationTab';
 import { SubscriptionEditorModal } from '~/components/Admin/SubscriptionEditorModal';
@@ -453,7 +454,7 @@ const useAdminRows = <T,>(fetcher: (signal: AbortSignal) => Promise<CompleteAdmi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tick, ...deps]);
 
-  return { rows, loading, error, refresh };
+  return { rows, setRows, loading, error, refresh };
 };
 
 const SnapshotErrorNotice = ({ hasPreviousRows, onRetry }: { hasPreviousRows: boolean; onRetry: () => void }) => (
@@ -564,9 +565,10 @@ const UploadApprovalsControl = ({ row, onChanged }: { row: UserRow; onChanged: (
 
 const UsersTab = () => {
   const api = useApi();
+  const user = useCurrentUser();
   const apiRef = React.useRef(api);
   apiRef.current = api;
-  const { rows, loading, error, refresh } = useAdminRows<UserRow>(
+  const { rows, setRows, loading, error, refresh } = useAdminRows<UserRow>(
     (signal) =>
       loadCompleteAdminSnapshot<UserRow>(
 				(cursor, pageSignal) => apiRef.current.v1.admin.usersOverview({ limit: 200, ...(cursor ? { cursor } : {}) }, { signal: pageSignal }),
@@ -584,6 +586,8 @@ const UsersTab = () => {
   });
   const [subscriptionFor, setSubscriptionFor] = React.useState<UserRow | null>(null);
   const [linksFor, setLinksFor] = React.useState<UserRow | null>(null);
+  const [archiveFor, setArchiveFor] = React.useState<UserRow | null>(null);
+  const [archivedTick, setArchivedTick] = React.useState(0);
   const pendingUploadCount = React.useMemo(
     () => (rows ?? []).filter((row) => row.publicUploadsPending || row.privateUploadsPending).length,
     [rows]
@@ -710,8 +714,11 @@ const UsersTab = () => {
                     <Button size="xs" variant="outline" mr={1} onClick={() => setSubscriptionFor(row)}>
                       Tier
                     </Button>
-                    <Button size="xs" variant="outline" onClick={() => setLinksFor(row)}>
+                    <Button size="xs" variant="outline" mr={1} onClick={() => setLinksFor(row)}>
                       Links{row.counts.ownedAccounts + row.counts.linkedApps > 0 ? ` (${row.counts.ownedAccounts + row.counts.linkedApps})` : ''}
+                    </Button>
+                    <Button aria-label={`Archive @${row.username}`} variant="outline" onClick={() => setArchiveFor(row)}>
+                      Archive
                     </Button>
                   </Td>
                 </Tr>
@@ -729,6 +736,15 @@ const UsersTab = () => {
           </Table>
         </Box>
       ) : null}
+      <ArchivedAccounts key={user?.id} onRestored={refresh} refreshKey={archivedTick} />
+      <ArchiveAccountDialog
+        account={archiveFor}
+        onArchived={(id) => {
+          setRows((current) => current?.filter((row) => row.id !== id) ?? null);
+          setArchivedTick((value) => value + 1);
+        }}
+        onClose={() => setArchiveFor(null)}
+      />
       {subscriptionFor && (
         <SubscriptionEditorModal
           subjectType="user"

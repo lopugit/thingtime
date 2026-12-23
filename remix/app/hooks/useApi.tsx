@@ -770,6 +770,43 @@ export function useApi() {
           ),
         [asyncFetcher]
       ),
+      // Closed accounts, newest first. Their data stays until deleteArchivedUser.
+      archivedUsers: useCallback(async (args?: { cursor?: string; limit?: number }, options?: { signal?: AbortSignal }) => {
+        await requireThingtimeCapability('api.admin-users-archive', '1.0.0');
+        return getJson(`/api/v1/admin/users/archive${toQuery(args)}`, options);
+      }, []),
+      // One archived account with the counts a permanent delete would remove.
+      archivedUser: useCallback(async (args: { id: string }, options?: { signal?: AbortSignal }) => {
+        await requireThingtimeCapability('api.admin-users-archive', '1.0.0');
+        return getJson(`/api/v1/admin/users/archive${toQuery({ id: args.id })}`, options);
+      }, []),
+      archiveUser: useCallback(
+        async (args: { userId: string }) => {
+          await requireThingtimeCapability('api.admin-users-archive', '1.0.0');
+          return asyncFetcher.submit({ operation: 'archive', userId: args.userId }, { action: '/api/v1/admin/users/archive', errorContext: 'archive that account' });
+        },
+        [asyncFetcher]
+      ),
+      restoreUser: useCallback(
+        async (args: { userId: string; username?: string }) => {
+          await requireThingtimeCapability('api.admin-users-archive', '1.0.0');
+          return asyncFetcher.submit(
+            { operation: 'restore', userId: args.userId, username: args.username },
+            { action: '/api/v1/admin/users/archive', errorContext: 'restore that account' }
+          );
+        },
+        [asyncFetcher]
+      ),
+      deleteArchivedUser: useCallback(
+        async (args: { userId: string; username: string }) => {
+          await requireThingtimeCapability('api.admin-users-archive', '1.0.0');
+          return asyncFetcher.submit(
+            { operation: 'delete', userId: args.userId, username: args.username },
+            { action: '/api/v1/admin/users/archive', errorContext: 'delete that account' }
+          );
+        },
+        [asyncFetcher]
+      ),
       moderation: useCallback(async () => getJson('/api/v1/admin/moderation'), []),
       // One flagged Thing with where it is used and its related Things.
       moderationSubject: useCallback(async (args: { id: string }, options?: ThingRequestOptions) => {

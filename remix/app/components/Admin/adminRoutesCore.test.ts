@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { ADMIN_TABS, adminModerationReviewPath, adminTabHasItems, adminTabIndex, adminTabPath } from './adminRoutesCore';
+// Runs with this file, which test:admin-integrations names directly.
+import './archivedAccountsCore.test';
 
 test('every Admin tab has a stable unique subroute', () => {
   assert.deepEqual(
