@@ -47,8 +47,9 @@ export const MONGO_PROTECTED_FIELD_QUERY_COLLECTIONS = [
 // `linkKey` is the hidden-link bearer secret (things.ts): whoever holds it may
 // read that unlisted thing, logged out. Same category as the credential fields
 // beside it, so it gets the same hard strip rather than the best-effort
-// crystal redaction.
-export const MONGO_PROTECTED_THING_FIELDS = ['secure', 'uniqueKeys', 'linkKey'] as const;
+// crystal redaction. `appWritten` names the app that wrote a row; it decides
+// trust, so only the server reads it.
+export const MONGO_PROTECTED_THING_FIELDS = ['secure', 'uniqueKeys', 'linkKey', 'appWritten'] as const;
 
 export const MONGO_QUERY_OPERATIONS = [
   { value: 'find', label: 'Find many', description: 'Return matching documents.' },

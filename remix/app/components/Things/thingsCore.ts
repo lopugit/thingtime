@@ -20,6 +20,8 @@ export type ThingsAuthor = {
 // PublicThing as the /things page consumes it (see api/utils/things/things.ts)
 export type ThingsThing = {
   executionHeld?: boolean;
+  /** Inside an app data folder: another person's program may have written it, so show plain values only. */
+  appData?: true;
   inode?: import('~/api/utils/devices/deviceFilesystemCore').FilesystemEntry & { deviceId: string };
   audience?: ResolvedAudience;
   id: string;
@@ -99,6 +101,10 @@ export const isTopLevelLibraryThing = (thing: Pick<ThingsThing, 'thingtime' | 'f
   !thing.folderId && !thing.targetId && !thing.parentId && !thing.crystal?.parentId && !thing.thingtime.some(kind => kind === 'attachment' || kind === 'file-sync');
 
 export const isFolder = (thing: Pick<ThingsThing, 'thingtime'> & Partial<Pick<ThingsThing, 'crystal'>>): boolean => isFolderThing(thing);
+/** The private folder Thingtime made for one app's data (api/utils/things/appDataFolder.ts). A label only: nothing trusts it. */
+export const isAppDataFolder = (thing: Pick<ThingsThing, 'thingtime' | 'crystal'>): boolean =>
+  thing.thingtime.includes('folder') && (thing.crystal?.metadata as { appData?: unknown } | undefined)?.appData === true;
+
 export const isBuilderApp = (thing: Pick<ThingsThing, 'thingtime' | 'crystal' | 'folderId'>): boolean =>
   isFolder(thing) && thing.folderId == null && thing.crystal?.builderApp === true;
 

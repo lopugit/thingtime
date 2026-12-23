@@ -16,6 +16,7 @@ import { WebpageBlocksRenderer, type BuilderChrome } from './WebpageBlocksRender
 import { ReleasedBuilderCapability } from './ReleasedBuilderCapability';
 import { installSuite, installSuiteOnServer, suiteKeyFromActionKey, suiteKeyOfPage } from './installSuite';
 import { useWebpageDraft, type UseWebpageDraft } from './useWebpage';
+import { PageAppDataNotice } from './pageAppData';
 import { PageDelegationNotice } from './pageDelegation';
 import { WebpageRuntimeProvider } from './webpageRuntime';
 import { useSharedMediaUrl } from '../Sharing/SharedMedia';
@@ -325,6 +326,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 			source={draft.resolved?.source || null}
 			limits={draft.resolved?.featureLimits}
 			delegation={draft.resolved?.delegation}
+			appData={draft.resolved?.appData}
 			onInstall={executionHeld || draft.branch ? undefined : isSeeded ? onInstall : page && !isOwner ? copy.requestCopy : undefined}
 		>
 			{!draft.branch && copy.dialog}
@@ -376,7 +378,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 							</Button>
 						</Flex>
 					)}
-					{!editorMode || editorMode === 'view' ? <PageDelegationNotice /> : null}
+					{!editorMode || editorMode === 'view' ? <><PageDelegationNotice /><PageAppDataNotice /></> : null}
 					<ContentExecutionBoundary held={executionHeld}>
 					<BuilderViewport size={editorMode ? viewport : null}>
 						{/* The viewer's own page or a Thingtime app page may change the

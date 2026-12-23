@@ -15,19 +15,22 @@ export const ThingExportDialog = ({ ids, linkKey, onClose }: { ids: string[]; li
   const [links, setLinks] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const operation = useRef<AbortController | null>(null);
   useEffect(() => () => operation.current?.abort(), []);
   const download = async () => {
     if (operation.current) return;
     const controller = new AbortController();
-    operation.current = controller; setBusy(true); setError('');
+    operation.current = controller; setBusy(true); setError(''); setNotice('');
     try {
       const result = await api.v1.things.export({ ids, key: linkKey, includeChildren: children, includeDependencies: dependencies, includeFiles: format === 'zip' && files, includeLinks: links }, { signal: controller.signal });
       if (!result?.ok) throw new Error(result?.error || 'Export failed');
       const bundle = await bundleFromPlan(result.plan, { key: linkKey, signal: controller.signal });
       controller.signal.throwIfAborted();
       await downloadTransfer(bundle, format, 'thingtime', controller.signal);
-      if (!controller.signal.aborted) { lopu({ title: 'Download ready', description: 'Import this file to create new private copies.', status: 'success' }); onClose(); }
+      if (!controller.signal.aborted) { lopu({ title: 'Download ready', description: 'Import this file to create new private copies.', status: 'success' });
+        if (result.definitionsSkipped) setNotice('The app’s own definitions are not included, because only their author can read them.');
+        else onClose(); }
     } catch (cause) {
       if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Export failed');
     } finally { if (!controller.signal.aborted) { setBusy(false); operation.current = null; } }
@@ -50,6 +53,7 @@ export const ThingExportDialog = ({ ids, linkKey, onClose }: { ids: string[]; li
         <Checkbox isChecked={links} isDisabled={busy} onChange={(event) => setLinks(event.target.checked)}>Include linked galleries (URLs, not external file bytes)</Checkbox>
         {(!dependencies || format === 'json' || !files) && <Text fontSize="sm">Excluded dependencies or files may leave references to the original content. Choose ZIP with all options for a complete copy.</Text>}
         {busy && <Text role="status">Preparing authorized content and file bytes…</Text>}
+        {notice && <Text role="status" fontSize="sm">{notice}</Text>}
         {error && <Text role="alert" color="red.500" overflowWrap="anywhere">{error}</Text>}
       </Flex></ModalBody>
       <ModalFooter gap={2}>

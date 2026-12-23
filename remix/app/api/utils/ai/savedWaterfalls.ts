@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { getThingsCollection } from '../mongodb/collections';
 import { createThing, updateThing, isFail } from '../things/things';
+import { trustedOwnData } from '../things/appDataMembership';
 import { ACL_OWNER } from '~/schemas/registry';
 import { authorizeAiWaterfall } from './waterfallService';
 import { AI_WATERFALL_SYSTEM_TYPE, parseSavedWaterfallInput, type SavedAiWaterfall } from './savedWaterfallCore';
-const filter = (ownerId: string) => ({ ownerId, thingtime: 'data', 'crystal.systemType': AI_WATERFALL_SYSTEM_TYPE });
+const filter = (ownerId: string) => ({ ownerId, thingtime: 'data', ...trustedOwnData(), 'crystal.systemType': AI_WATERFALL_SYSTEM_TYPE });
 const project = (doc: any): SavedAiWaterfall =>
 	parseSavedWaterfallInput({
 		id: doc.shareId,

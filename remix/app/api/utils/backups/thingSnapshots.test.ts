@@ -23,6 +23,15 @@ test('ordinary recovery accepts only canonical content and refuses protected or 
 	}
 });
 
+test('a snapshot says that an app wrote the Thing, never which app', () => {
+	const saved = { thingtime: ['data'], crystal: { title: 'Saved content' } };
+	const snapshot = thingContentSnapshot({ ...saved, appWritten: { rootId: 'app', rootOwnerId: 'author' } })!;
+	assert.equal((snapshot.value as any).appWritten, true);
+	assert.deepEqual(parseBackupThingSnapshot(snapshot), snapshot);
+	assert.equal('appWritten' in (thingContentSnapshot(saved)!.value as any), false, 'older hashes do not change');
+	for (const value of [false, 1, { rootId: 'app' }]) assert.throws(() => parseBackupThingSnapshot({ ...snapshot, value: { ...(snapshot.value as any), appWritten: value } }));
+});
+
 test('relational audiences cannot silently become baseline-only snapshots', () => {
   assert.throws(() => thingContentSnapshot({ acl: ['tt:user'], aclGeneration: 'generation', thingtime: ['data'] }), /materialized/);
 });

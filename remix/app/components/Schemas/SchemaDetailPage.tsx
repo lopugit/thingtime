@@ -12,6 +12,7 @@ import { SchemaTemplateRender } from '~/components/Things/ThingsViews';
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { clearLocalCache, pruneCacheNamespace, readStampedCache, writeStampedCache } from '~/hooks/localCache';
+import { ThingView } from '~/components/Thingtime/ThingView';
 import { getThingtimeSchema } from '~/schemas/registry';
 import { describeSchemaField, flattenSchemaFieldsForDisplay } from '~/schemas/tools';
 import { CARD_STYLES } from '~/theme/card';
@@ -72,6 +73,7 @@ const ownThingsCacheKey = (userId: string, schemaKey: string) => `${OWN_THINGS_C
 type OwnThing = {
   author?: ThingsAuthor;
   id: string;
+  appData?: true;
   thingtime: string[];
   crystal: Record<string, any>;
   createdAt: string;
@@ -83,6 +85,7 @@ const asOwnThing = (thing: unknown): OwnThing | null => {
   if (typeof record.id !== 'string' || !record.id) return null;
   return {
     id: record.id,
+    ...(record.appData === true ? { appData: true as const } : {}),
     author: record.author && typeof record.author === 'object' && typeof (record.author as { id?: unknown }).id === 'string' ? record.author as ThingsAuthor : null,
     thingtime: Array.isArray(record.thingtime) ? record.thingtime.filter((entry): entry is string => typeof entry === 'string') : [],
     crystal: record.crystal && typeof record.crystal === 'object' && !Array.isArray(record.crystal) ? (record.crystal as Record<string, any>) : {},
@@ -175,7 +178,7 @@ const OwnThingCard = ({ thing, source }: { thing: OwnThing; source: SchemaCardSo
         </Flex>
         <PersistedThingMenu id={thing.id} initialThing={thing} label={`${title || "Thing"} actions`} />
       </Flex>
-      {source.render ? (
+      {thing.appData ? <ThingView plain thing={thing.crystal} /> : source.render ? (
         // the schema's render over the viewer's own values — INERT: {field}
         // tokens interpolate, the tree goes through the sanitising renderers,
         // and there is no click wrapper, whoever authored the render

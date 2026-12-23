@@ -13,6 +13,21 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-23: **An app can save in each person's own private folder.** A server
+  Action with `appData: true` works only in one private folder of the person
+  who runs it. The first press asks once per app, storage is theirs, and the
+  author cannot read it. Another person's page is told nothing about the
+  outcome; Thingtime's own message links to the folder. Actions you own can use
+  `$app.dataFolderId`, so a copied app starts with an empty folder. Exporting
+  that folder leaves out app definitions the person cannot read, and says so.
+  Things in the folder are shown as plain values, and a program cannot save a
+  template there or write to anything the person has shared. What an app wrote
+  keeps a server-side mark after it is moved, copied, exported or recovered: it
+  stays plain and never counts as a setting or a membership until the owner
+  trusts it (`api.things-bulk` 1.13.0, `op: 'trust'`). The question also says who
+  made the app, and that what a person enters is shown by it and could be sent
+  to its author. See
+  [relational access](../docs/relational-access.md#private-app-data-folder). — Claude (AI)
 - 2026-12-23: **You can redesign how password entries and Thing data look, in
   the Builder.** Settings → Appearance has two new links, **Customise password
   entries in Builder** and **Customise Thing data in Builder**. Each opens your
