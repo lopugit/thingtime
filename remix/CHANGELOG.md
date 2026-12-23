@@ -418,6 +418,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-23: **The Thing data editor is lighter and its draft notices are
+  one line.** Field names, values and the value-type picker are small and
+  thin (10px names, 12px values at weight 300) with even spacing around them, and "Add field" no
+  longer shouts. The default fonts now load weight 300. An unsaved draft shows as
+  "Unsaved draft · 4m" with **Restore** and a ✕ instead of a full date and two
+  buttons; older drafts sit behind "N older". The idle status sentences are
+  gone: the foot of the editor only speaks when a draft is saving, saved or
+  has a problem.
+
 - 2026-12-23: **Definitions are edited on their own page, with a nested
   field editor.** The "Edit definition" dialog is gone. Builder Components,
   Actions, Schemas, Data and every other generically writable Thing now open
