@@ -44,7 +44,10 @@ corepack pnpm@10.12.1 --dir electron install:local
 web/AI resources and starts Electron with a temporary, isolated user-data
 profile. The development process has its own application name, loopback port,
 session, and login state; it can run beside the signed app in
-`~/Applications/Thingtime.app`. Its Node bridge is deliberately disabled, and
+`~/Applications/Thingtime.app`. Without a named workspace it still talks to
+the production API (`/api/v1/health/nitro` on its loopback port reports
+`origin: https://thingtime.com`), so never register a test account or write
+test data in it, and read that origin before any write in a development app. Its Node bridge is deliberately disabled, and
 it cannot register, stop, restart, or reconfigure the installed Thingtime Node
 LaunchAgent. Quit the development app or press Ctrl+C to stop it; the launcher
 then removes its temporary profile and staged `electron/dist/web` and

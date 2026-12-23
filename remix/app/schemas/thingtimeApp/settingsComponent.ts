@@ -35,10 +35,7 @@ const MINI: Record<string, Node[]> = {
 	orbit: [span('tts-mini-bar tts-mini-plain', [span('tts-mini-dot'), span('tts-mini-fill')]), span('tts-mini-dock', [span('tts-mini-dot'), span('tts-mini-orb'), span('tts-mini-dot')])]
 };
 
-const NAV_CHOICES: Array<{ value: string; label: string; blurb: string }> = [
-	{ value: 'classic', label: 'Classic', blurb: 'The original bar' },
-	...THINGTIME_NAV_VARIANTS.map((value) => ({ value, ...THINGTIME_NAV_LABELS[value] }))
-];
+const NAV_CHOICES: Array<{ value: string; label: string; blurb: string }> = THINGTIME_NAV_VARIANTS.map((value) => ({ value, ...THINGTIME_NAV_LABELS[value] }));
 
 const RAINBOW = 'var(--tt-rainbow-1, #47b5e6), var(--tt-rainbow-2, #a555e8), var(--tt-rainbow-3, #f34a4a), var(--tt-rainbow-4, #ffbc48), var(--tt-rainbow-5, #58ca70), var(--tt-rainbow-1, #47b5e6)';
 

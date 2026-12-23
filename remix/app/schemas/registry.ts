@@ -741,6 +741,9 @@ const rootThingSchema: ThingtimeSchema = {
     { name: 'tokenAclGeneration', type: 'id', required: false, system: true, description: 'Private authoritative token-grant generation. An empty relational generation never falls back to legacy grants.' },
     { name: 'tokenAclRevision', type: 'id', required: false, system: true, description: 'Owner-only token-grant mutation revision; token-family cursor and write preconditions bind this revision.' },
     { name: 'tokenAclEntryCount', type: 'number', required: false, system: true, description: 'Number of active private token grants in the selected generation. Missing is unavailable, never zero.' },
+    { name: 'runAclGeneration', type: 'id', required: false, system: true, description: 'Private generation selecting who may run this Action with its owner’s authority. Absent means nobody but the owner. Run access never grants reading, commenting or editing.' },
+    { name: 'runAclRevision', type: 'id', required: false, system: true, description: 'Owner-only run-grant mutation revision; run-family cursor and write preconditions bind this revision.' },
+    { name: 'runAclEntryCount', type: 'number', required: false, system: true, description: 'Number of active private run grants in the selected generation. Missing is unavailable, never zero.' },
     { name: 'tokenGrantFence', type: 'id', required: false, system: true, description: 'Private transaction touch that serializes sandbox mutations against grant revocation.' },
     { name: 'aclBaseline', type: 'string[]', required: false, system: true, description: 'Private finite logical audience vocabulary. Relational roots persist only negative discovery hints and owner authority in acl so legacy readers fail closed.' },
     { name: 'aclBaselineVersion', type: 'number', required: false, system: true, description: 'Private version binding the finite audience baseline to its deterministic legacy-reader deny fence. Generic clients cannot write this field.' },
@@ -1801,6 +1804,8 @@ const actionRunSchema: ThingtimeSchema = {
 		{ name: 'depthUsed', type: 'number', required: false, min: 0, description: 'Deepest actions.invoke nesting reached.' },
 		{ name: 'childActionsUsed', type: 'number', required: false, min: 0, description: 'Child actions invoked across the whole run.' },
 		{ name: 'error', type: 'string', required: false, max: MAX_ACTION_RUN_ERROR_CHARS, description: 'Failure message when status is error.' },
+		{ name: 'mode', type: 'enum', required: false, values: ['delegated'], description: 'Set when another person ran the Action with its owner’s authority, inside the scope the owner approved.' },
+		{ name: 'runBy', type: 'record', required: false, description: 'Who ran it, for a delegated run: { id, username }.' },
 		{ name: 'inputs', type: 'record', required: false, description: 'Size-capped echo of the invocation inputs.' },
 		{ name: 'result', type: 'record', required: false, description: 'Size-capped return value of the run.' },
 		{ name: 'trace', type: 'record', required: false, max: MAX_ACTION_TRACE_ENTRIES, description: 'Per-step trace: { step, op, ms, target?, note? }.' }

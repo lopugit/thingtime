@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { QUIET, QUIET_DETAILS_RULES, QUIET_STATES, quietDetailsCss } from '../../../theme/quiet';
+import { QUIET, QUIET_CONTROL_HEIGHT, QUIET_DETAILS_RULES, QUIET_FIELD_HEIGHT, QUIET_SELECT_PICKER_SUPPORTS, QUIET_STATES, quietDetailsCss } from '../../../theme/quiet';
 import { ChakraButton } from './Button';
-import { ChakraBadge, ChakraInput, ChakraTextarea, QUIET_FIELD_SX, QUIET_FOCUS_SX } from './quiet';
+import { ChakraBadge, ChakraCheckbox, ChakraInput, ChakraTextarea, QUIET_FIELD_SIZES, QUIET_FIELD_SX, QUIET_FOCUS_SX } from './quiet';
 import { ChakraSelect } from './Select';
 
 // The Chakra variants are the app-wide face of the QUIET recipes. These tests
@@ -55,4 +55,16 @@ test('the document rules remove the native marker and draw one chevron', () => {
   assert.match(css, /summary:not\(:has\(svg\)\)::before/);
   assert.match(css, /\[open\] > summary:not\(:has\(svg\)\)::before \{ transform: rotate\(90deg\); \}/);
   assert.ok(QUIET_DETAILS_RULES.every((rule) => rule.selector.startsWith('details:not([data-native-disclosure])')));
+});
+
+test('there is one size of field, button and tick box', () => {
+  assert.deepEqual(QUIET_FIELD_SIZES.sm, QUIET_FIELD_SIZES.md);
+  assert.equal(QUIET_FIELD_SIZES.sm.field['--input-height'], QUIET_FIELD_HEIGHT);
+  // Chakra's space scale: 8 is 2rem (32px) and sizes.4 is 1rem (16px).
+  assert.equal(`${ChakraButton.sizes.xs.h * 4}px`, QUIET_CONTROL_HEIGHT);
+  assert.equal(ChakraCheckbox.sizes.sm.control['--checkbox-size'], 'sizes.4');
+});
+
+test('the Chakra Select opts into the shared open list', () => {
+  assert.equal(ChakraSelect.variants.outline.field[QUIET_SELECT_PICKER_SUPPORTS].appearance, 'base-select');
 });

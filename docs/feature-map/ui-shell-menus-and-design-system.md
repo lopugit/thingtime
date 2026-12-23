@@ -338,14 +338,13 @@ so the logo follows the active theme until a square is recoloured.
   share, page-layout Builder toggle, refresh) and **Thingtime** (home, search,
   settings, logo settings, admin or log in). Add a route's actions to `ROUTES`
   there.
-- **Interface switch and navigation picker.** The **Thingtime** section ends
-  with `toggle-interface-mode` (**Switch to Builder Thingtime** / **Switch to
-  native Thingtime**), and a **Navigation** section lists every entry of
-  `NAV_VARIANTS` as a radio item (`set-nav-variant`), ticking the one drawn.
-  Both write the one preference behind Settings → Appearance → Navigation
-  style (see "Navigation host" below), each hint names what the choice draws,
-  and both are shown to everyone on every page except in the desktop app,
-  which always draws Classic. A new style added to `NAV_VARIANTS` appears here
+- **Navigation picker.** A **Navigation** section after **Thingtime** lists
+  every entry of `NAV_VARIANT_OPTIONS` (Halo, Command, Orbit) as a radio item
+  (`set-nav-variant`), ticking the one drawn. It writes the preference behind
+  Settings → Appearance → Navigation style (see "Navigation host" below) and
+  is shown to everyone on every page except in the desktop app, which always
+  draws its classic titlebar navbar. Classic and the native/Builder switch are
+  no longer offered. A new style added to `NAV_VARIANT_OPTIONS` appears here
   with no second list. After a switch the old navbar is gone, so
   `NavLogoMenu.tsx` moves keyboard focus to the new navbar's page-menu control.
 - **Page-owned actions.** A mounted page that knows more than its URL (for
@@ -407,9 +406,9 @@ and the appearance settings.
   `api.things-update` 1.37.0. `Shell/AppLayoutHost.tsx` is the one registry
   from region key to component, typed against the region list so a key
   without a component fails the typecheck; each region's gate (popup,
-  password screens, mounted, signed-in owner) stays in code. Native
-  Thingtime and the desktop app always draw the built-in layout from the
-  bundle. Builder Thingtime draws the viewer's own `thingtime-app` page
+  password screens, mounted, signed-in owner) stays in code. The
+  desktop app always draws the built-in layout from the
+  bundle. Everywhere else the app draws the viewer's own `thingtime-app` page
   (paint from cache, refresh in the background, like the navbar). A region
   the copy lacks (a newer build added it) is put in its built-in place next
   to the same neighbours, keeping the viewer's order of the rest (the Builder
@@ -425,21 +424,24 @@ and the appearance settings.
   is a locked block that moves with ↑/↓ and is restored by **Reset to
   default**. Blocks a viewer adds beside the regions draw too, but
   their Actions do not run there yet.
-- **Navigation host.** `Shell/AppNav.tsx` (drawn by the `nav` region) draws the
-  classic `Nav` or `ShellNavHost.tsx`, by the preference in
-  `Nav/navVariant.ts` / `useNavVariant.tsx`. Two saved values decide it: the
-  interface mode `thingtime.settings.interface.mode` (`native`, the default,
-  or `builder`) and the Builder style `thingtime.settings.nav.variant`.
-  `resolveNavPreference` is the one rule: native draws Classic; builder draws
-  the saved style, or Command when none is saved; a saved Builder style with
-  no saved mode counts as builder, so earlier choices are kept. Choosing
-  Classic saves only the mode, so the Builder style returns on switching back.
-  The navbar drawn is cached in `tt-nav-variant` for the first paint. The
-  desktop app stays classic. Every later Builder rebuild of a native surface
-  (the drawer next) reads the same mode; do not add a second switch.
+- **Navigation host.** `Shell/AppNav.tsx` (drawn by the `nav` region) draws
+  `ShellNavHost.tsx` with the chosen Builder navbar, or in the desktop app the
+  classic `Nav`, which sits inline in the window titlebar. The preference is in
+  `Nav/navVariant.ts` / `useNavVariant.tsx`: the Builder style
+  `thingtime.settings.nav.variant`, saved with the interface mode
+  `thingtime.settings.interface.mode`. `resolveNavPreference` is the one rule:
+  the mode is always `builder`, and the navbar is the saved Builder style, or
+  Halo (`DEFAULT_BUILDER_NAV_VARIANT`) when none is saved. A saved `native`
+  mode (the old default, which sync copied to every device) or `classic` style
+  gets Halo, on the device and in the account's synced config. The native code
+  stays in the repo: the desktop app draws it, and pages show their native
+  layout until the Builder module arrives. The chosen navbar is cached in
+  `tt-nav-variant` for the first paint. Every Builder rebuild of a native
+  surface reads the same mode together with `useElectronDesktop`; do not add a
+  second switch.
   **Same on all my devices** (Settings → Appearance → Navigation style,
   `Nav/InterfaceSyncHost.tsx` + `interfaceSync.ts`) is on by default (owner
-  decision, `DECISIONS.md` "User preferences"). The account's mode and Builder
+  decision, `DECISIONS.md` "User preferences"). The account's mode (always `builder`) and Builder
   style live in one private `settings-config` Thing (`surface: 'interface'`,
   api.things 1.70.0, fenced with `expectedUpdatedAt`). Every pick stamps
   `settings.interface.chosenAt` on this device and is written there with the
@@ -544,7 +546,7 @@ and the appearance settings.
   migration diagnostic or a loaded diagnostic) `/thing/:id` draws
   `schemas/thingtimeApp/thingPageComponent.ts` (classes `ttt-`) around the
   native panels. `routes/thing.tsx` is the seam: it builds each part once,
-  shows the native layout in native mode, and in Builder mode loads
+  shows the native layout in the desktop app, and elsewhere loads
   `Shell/ShellPageHost.tsx` lazily with the native layout as the Suspense
   fallback.
   - **Data.** `shell.thing.*` (`ShellThingScope` in `shellScope.ts`): the
@@ -574,7 +576,7 @@ and the appearance settings.
   `/profile` and `/profile/:username` draw
   `schemas/thingtimeApp/profilePageComponent.ts` (classes `ttp-`) around the
   native parts. `Profile/ProfilePage.tsx` is the seam: it builds each part once,
-  shows the native layout in native mode, and in Builder mode loads
+  shows the native layout in the desktop app, and elsewhere loads
   `Shell/ShellPageHost.tsx` (`page="profile"`) lazily with the native layout as
   the Suspense fallback. The Edit profile modal stays outside the host.
   - **One block per section.** The page is five Component blocks, in
@@ -589,6 +591,26 @@ and the appearance settings.
     page colour, full height) is `frame()` in `ProfilePage.tsx`, shared by
     both layouts. A copy saved before 22 December 2026 keeps its single
     `profile` Component until **Reset to default**.
+  - **Shown to visitors when the owner shares it.** The audience of the
+    owner's saved profile page is the only switch: Settings → Appearance →
+    **Show my customised profile to visitors** (`NavStyleSettings.tsx`) sets
+    it to public or owner-only with the same bulk share call as the Builder
+    share dialog. `GET /api/v1/users/profile` then answers `customPageId`
+    (`visibleProfilePageId` in `api/utils/webpages/webpages.ts`: the canonical
+    `canViewInherited` check for this viewer, `null` for no page, a private
+    page, a hidden-link page or a held page). `Shell/useOwnerProfileDocument.tsx`
+    loads that id through `/api/v1/webpages/resolve`, accepts it only when the
+    profile's owner wrote it (`acceptOwnerProfile`), and caches it per viewer
+    and owner (`tt-shell-profile-of:`). `ProfilePage.tsx` passes it to
+    `ShellPageHost` as `foreign`, in every interface mode except Electron.
+    A foreign page is never trusted (`ShellTrustContext` false), runs in the
+    shared `/p/<id>` runtime (sources, Actions and media authorised through
+    the page, read only, no suite state), and gets only
+    `visitorProfileHandlers` (no edit, log out or resend). The viewer can
+    turn it off with **Show other people's profile layouts**
+    (`settings.interface.profileLayout`: `owner` | `mine`). Revoking shows on
+    the next read. Tests: `profileCustomPage.integration.test.ts`,
+    `shellNavDocument.test.ts`, `shellCommands.test.ts`, `navVariant.test.ts`.
   - **One host.** `ShellPageHost` serves every rebuilt page (Thing page,
     profile, Things library, feed, Messages, the notification history, search, the schemas page, the Lopu page, each settings category): `page` picks the saved
     page key, cache key, built-in Component and slot names. A new page adds one
@@ -596,6 +618,9 @@ and the appearance settings.
     `shellContext.tsx` and commands in `shellCommands.ts`. A slot repeated by
     `ttEach` carries `data-user-shell-key`; the host fills each instance from
     `keyedParts[name](key)`.
+    The host renders again for every batch of slots that appears, so it keeps
+    the page's blocks between renders and remembers the scope only when it
+    changes: a long list draws in steps, and each step would repeat that work.
   - **Clicks inside a native part.** `ShellPageHost` draws parts through
     portals, so React bubbles their clicks through the host, not through the
     blocks around the slot. A plain click inside a part (text, a picture)
@@ -642,7 +667,7 @@ and the appearance settings.
   `/things` library view draws `schemas/thingtimeApp/thingsPageComponent.ts`
   (classes `ttk-`) around the native parts. `Things/ThingsPage.tsx` is the
   seam: it builds each part once, wraps the native JSX in
-  `renderLayout(withOverlays)`, and in Builder mode loads `ShellPageHost`
+  `renderLayout(withOverlays)`, and elsewhere loads `ShellPageHost`
   (`page="things"`) lazily with the native layout as the Suspense fallback.
   Dialogs, drawers and context menus (`overlays`) render once, outside the
   host. Device sync and device pages, the Builder library (`builderMode`) and
@@ -674,8 +699,8 @@ and the appearance settings.
 - **Builder feed page.** In Builder Thingtime (not the desktop app) the home
   feed (`/feed`) draws `schemas/thingtimeApp/feedPageComponent.ts` (classes
   `ttf-`) around the native parts. `Feed/Feed.tsx` is the seam: it builds each
-  part once, keeps the native JSX in `renderNative(withHelp)`, and in Builder
-  mode loads `ShellPageHost` (`page="feed"`) lazily with the native layout as
+  part once, keeps the native JSX in `renderNative(withHelp)`, and elsewhere
+  loads `ShellPageHost` (`page="feed"`) lazily with the native layout as
   the Suspense fallback. The shortcut help modal stays outside the host.
   Pagination, refresh, optimistic posts, reaction overlays, engagement and view
   reporting are the same code in both modes: `FeedBuilderLayout` (in
@@ -786,7 +811,7 @@ and the appearance settings.
   `/messages` draws `schemas/thingtimeApp/messagesPageComponent.ts` (classes
   `ttm-`) around the native Messenger parts. `Messenger/MessengerPage.tsx` is
   the seam: it builds the Lopu-chats checkbox, the list and the conversation
-  once, draws the native layout in native mode, and in Builder mode loads
+  once, draws the native layout in the desktop app, and elsewhere loads
   `ShellPageHost` (`page="messages"`) lazily with the native layout as the
   Suspense fallback. The dialogs (new chat, new Space, Space settings, AI apps,
   chat details) stay outside the host, so they open the same in both layouts.
@@ -809,7 +834,9 @@ and the appearance settings.
     `messages-search-results` (the people search; `useInboxSearch` in
     `Messenger/InboxSidebar.tsx` is shared with the native inbox),
     `messages-chat-photo` (a person's photo in a Chats row, keyed
-    `<chat id>~1` or `~2`, so it keeps its crop), `messages-spaces-add` (＋),
+    `<chat id>~1` or `~2`, so it keeps its crop), `messages-chat-badges` (the
+    other person's badges after a direct message's name in Chats or Spaces,
+    keyed by chat id, shown when the row has a `personId`), `messages-spaces-add` (＋),
     `messages-space-settings` (⚙️), `messages-section-menu` (an admin
     section's ⋯, keyed by section id) and `messages-conversation` (the open
     chat, requests or a Space's overview). The three menus are exported from
@@ -855,7 +882,7 @@ and the appearance settings.
   (classes `ttnt-`) around the native controls and rows.
   `Notifications/NotificationsPage.tsx` is the seam: it builds the search box,
   the type menu and the two day fields once, draws the native layout in
-  native mode, and in Builder mode loads `ShellPageHost`
+  the desktop app, and elsewhere loads `ShellPageHost`
   (`page="notifications"`) lazily with the native layout as the Suspense
   fallback.
   - **Data.** `shell.notificationsPage.*` (`ShellNotificationsPageScope`;
@@ -873,7 +900,8 @@ and the appearance settings.
     `notifications.settings` and `notifications.login`.
   - **Slots.** `notifications-search`, `notifications-type`,
     `notifications-since`, `notifications-until`, and the keyed
-    `notifications-row-body` (a rich-text body). The header, chips, Unread
+    `notifications-row-badges` (the actor's badges, shown when the row has an
+    `actorId`) and `notifications-row-body` (a rich-text body). The header, chips, Unread
     only, the summary, Mark all read, the error, loading and empty messages,
     Load older, the footnote and the signed-out card are editable blocks.
   - **Row template.** A keyed `ttEach` over `rows` draws each notification:
@@ -896,7 +924,7 @@ and the appearance settings.
   `ttse-`) around the native inputs and cards. `Search/SearchPage.tsx` is the
   seam: it builds the query box, the three menus, the schema finder, the
   filter rows and the subspace, person and result cards once, draws the
-  native layout in native mode, and in Builder mode loads `ShellPageHost`
+  native layout in the desktop app, and elsewhere loads `ShellPageHost`
   (`page="search"`) lazily with the native layout as the Suspense fallback.
   - **Data.** `shell.searchPage.*` (`ShellSearchPageScope`): `busy`,
     `filtersOn`, `schemasOpen`, `schemaSort` (`recent`, `popular`), `schemas`
@@ -930,10 +958,11 @@ and the appearance settings.
     render policy.
 - **Builder schemas page.** In Builder Thingtime (not the desktop app)
   `/schemas` draws `schemas/thingtimeApp/schemasPageComponent.ts` (classes
-  `ttsc-`) around the native query box, Schema builder and schema cards.
-  `Schemas/SchemasBrowsePage.tsx` is the seam: it builds the query box, the
-  Schema builder, the infinite-scroll marker and each card once, draws the
-  native layout in native mode, and in Builder mode loads `ShellPageHost`
+  `ttsc-`) around the native query box, Schema builder and each card's live
+  parts. `Schemas/SchemasBrowsePage.tsx` is the seam: it builds the query
+  box, the Schema builder, the infinite-scroll marker and each card's live
+  parts once, draws the native layout in native mode, and in Builder mode
+  loads `ShellPageHost`
   (`page="schemas"`) lazily with the native layout as the Suspense fallback.
   The create-a-Thing dialog (`SchemaThingForm`) mounts once outside both
   layouts. `/schemas/:key`, `/docs/schemas` and the Schema builder itself
@@ -942,35 +971,69 @@ and the appearance settings.
     (the Show pills), `busy` (Search's spinner), `loading` (Load more's
     spinner), `view` (`name`, `feed`, `grid`, `columns`), `sort` (`newest`,
     `popular`, `oldest`), `show` (`all`, `mine`, `library`), `creating`,
-    `count` (the count line), `cards` (ids), `empty` (`visible`, `text`),
-    `more` (`visible`) and `has.<part>`. The column reads
-    `data-user-view="{shell.schemasPage.view.name}"`, so the feed is 760px
-    wide and the grid and columns 1180px. The editor shows
-    `EXAMPLE_SHELL_SCHEMAS_PAGE`.
+    `count` (the count line), `cards` (`ShellSchemasCard`, below), `empty`
+    (`visible`, `text`), `more` (`visible`) and `has.<part>`. The column
+    and the card list read `data-user-view="{shell.schemasPage.view.name}"`,
+    so the feed is 760px wide and the grid and columns 1180px, and the one
+    card list lays itself out as a column, a grid or newspaper columns. The
+    editor shows `EXAMPLE_SHELL_SCHEMAS_PAGE` (a community fork with every
+    row, and a platform schema made through its own route, with Docs).
+  - **Card rows.** Each card is a row template (`ttEach` over
+    `shell.schemasPage.cards`, keyed by `id`). `Schemas/schemaCardFields.ts`
+    turns a card source and its own state into the fields both the native
+    card and the template draw: `id`, `title`, `href`, `origin`,
+    `platform`, `uses`, `forked`, `author`, `authorDetail`, `time`,
+    `description`, `inherits[]`, `fields[]` (the first 8 until opened),
+    `fieldsMore`, `creatable`, `create` (`via`, `thingtime`, `target`,
+    `crystal`), `adds[]`, `community`, `searchable` and `docsHref`. A card's
+    own state (`SchemaCardUi`: the opened field list and the emoji picker)
+    lives in the page per card key, so switching the interface keeps it;
+    untouched cards share `INITIAL_SCHEMA_CARD_UI`. Card sources are made
+    once per entry, and the live parts are memoized, so a change in one
+    card does not re-render the others.
+  - **Long list.** All the cards are drawn, a step at a time. The feed is a
+    plain block with margins: a flex column measured every card again at each
+    step. `KeepHeight` (`SchemasBrowsePage.tsx`) keeps the last height for
+    this tab (`tt-schemas-height` in session storage) until the rows fill it,
+    so a reload or a step back lands where the viewer was.
   - **Commands.** `schemas.submit`, `schemas.view {view}`, `schemas.sort
     {sort}`, `schemas.show {show}` (ignored signed out), `schemas.create`
     (open or close the Schema builder), `schemas.docs` (the Reference docs
-    link, a client-side navigation) and `schemas.more` (Load more).
+    link, a client-side navigation) and `schemas.more` (Load more). On a
+    card, each `{id}` checked against the cards on the page
+    (`commandCard`): `schemas.open` (the title link and the card's top
+    part, like native's linked region), `schemas.fields` ("+N more" and
+    "show less"), `schemas.create-thing` (not the root Thing schema) and
+    `schemas.search-things` (only a schema with fields). Docs is a plain
+    link.
   - **Slots.** `schemas-query` (wrapped in its own form, so Enter still
     searches), `schemas-builder` (while open), `schemas-sentinel` (the
     infinite-scroll marker; the page observes whichever layout's marker is
-    mounted) and `schemas-card`, one keyed slot per schema in each of the
-    feed, grid and columns containers. The title, intro, Reference docs, the
-    query frame, Search, the view/sort/show labels and pills, Create a
-    Schema, the count line, the three containers, the empty card and Load
+    mounted), and per card, keyed by `data-user-shell-key`:
+    `schemas-card-sample` (the live sample render),
+    `schemas-card-reactions` (the pills and "+ react" with its emoji
+    picker, community schemas), `schemas-card-library` (Add to library)
+    and `schemas-card-fork` (Fork, into the Schema builder). The whole-card
+    `schemas-card` slot is in `LEGACY_ROW_SLOT_NAMES`, filled only for
+    Builder pages saved before the row template. The title, intro,
+    Reference docs, the query frame, Search, the view/sort/show labels and
+    pills, Create a Schema, the count line, the card list, every card
+    field, Create a thing, Search things, Docs, the empty card and Load
     more are editable blocks.
   - **Colours.** Search and Create a Schema use Chakra's fixed pink, like
     native `colorScheme="pink"`; a `shortcut:` note names `--tt-accent`.
   - **Parity.** `schemasPageComponent.test.ts` checks the rules, commands and
-    their inputs, the pressed, expanded and busy states, the view width,
-    slots and the card keys, example data, editable text, block expansion
-    and the render policy.
+    their inputs (each card command names its card), the pressed, expanded
+    and busy states, the view width, slots and the card keys, the card
+    template's fields and keyed lists, example data, editable text, block
+    expansion and the render policy; `schemaCardFields.test.ts` checks the
+    card fields for community, platform and root schemas.
 - **Builder Components page.** In Builder Thingtime (not the desktop app)
   `/components` draws `schemas/thingtimeApp/componentsPageComponent.ts`
   (classes `ttco-`) around the native query box and cards.
   `ComponentsLibrary/ComponentsBrowsePage.tsx` is the seam: it builds the
   query box, the catalog importer, the scroll sentinel and each card once,
-  draws the native layout in native mode, and in Builder mode loads
+  draws the native layout in the desktop app, and elsewhere loads
   `ShellPageHost` (`page="components"`, page key `thingtime-components`)
   lazily with the native layout as the Suspense fallback. Only `/components`
   is rebuilt; `/components/:key` and its docs stay native.
@@ -1041,7 +1104,7 @@ and the appearance settings.
   (classes `ttlp-`) around the native conversations list and chat.
   `Lopu/LopuPage.tsx` is the seam: it builds the conversations list, the chat
   surface and the phone's conversations sheet once, draws the native layout in
-  native mode and in voice mode (`/lopu/voice` stays native), and in Builder
+  the desktop app and in voice mode (`/lopu/voice` stays native), and in Builder
   chat mode loads `ShellPageHost` (`page="lopu"`) lazily with the native
   layout as the Suspense fallback. The sheet is a dialog outside the page.
   - **Data.** `shell.lopuPage.*` (`ShellLopuPageScope`; `shell.lopu` is the
@@ -1107,7 +1170,9 @@ Builder-authored Things carry the composable `builder-thing` schema in the
 existing `thingtime` array. Shared Builder classification also recognizes legacy
 canonical Builder kinds and app folders. Owner opening is separate from the
 canonical permalink: webpages use `/builder?page=<id>`, other authored Things
-use `/builder?thing=<id>`, and app folders use Builder folder navigation. The
+open their own page with the Thing data editor (`/thing/<id>?edit=data`;
+`/builder?thing=<id>` redirects there), and app folders use Builder folder
+navigation. The
 shared Thing menus expose **Open in Builder** and supported **Open live page**
 destinations while Copy link/Share retain view links. See the Builder Thing
 navigation checklist in `TESTING.md` for ownership, legacy data and mobile menus.
@@ -1494,10 +1559,10 @@ chevron, button weights, field, chip) as kebab-case declarations a
 `badge` in a block file. Rules and the old-local to recipe map are in
 [quiet surfaces](../design/QUIET_SURFACES.md).
 
-The design-system entries `quiet-surfaces`, `disclosure-rows`, `button-weights`
-and `list-rows` live in `routes/docs/design-system/entries/quiet.tsx` with their
-stories beside it. `quietStoryKit.tsx` holds `PhoneFrame` and `auditSurface`,
-which count bordered boxes, frame depth, text inset and native carets from the
+The design-system entries `quiet-surfaces`, `disclosure-rows`, `button-weights`,
+`list-rows`, `field-rows` and `fields-and-dropdowns` live in
+`routes/docs/design-system/entries/quiet.tsx` with their stories beside it.
+`quietStoryKit.tsx` holds `PhoneFrame` and `auditSurface`, which count bordered boxes, frame depth, text inset and native carets from the
 rendered DOM. Run `test:theme` (includes `app/theme/quiet.test.ts`) and
 `test:quiet-surfaces:browser` (`scripts/quiet-surfaces.browser.mjs`, real
 stories in Chromium at desktop, mobile and Midnight; synthetic page, no API).
@@ -1510,7 +1575,9 @@ the React components in `components/Quiet` (`QuietRegion`, `QuietSection`,
 `QuietRow`, `QuietRowAction`, `QuietDisclosure`, `QuietChevron`,
 `QuietButton`, `QuietChip`) and block files spreading `QUIET.*`. `theme.tsx`
 also applies `QUIET_DETAILS_RULES`, so a native `<details>` gets the trailing
-chevron (`data-native-disclosure` opts out). `theme/tokens.ts` gives each
+chevron (`data-native-disclosure` opts out). It applies `QUIET_SELECT_RULES`,
+`QUIET_SELECT_PICKER_RULES` and `QUIET_TICK_RULES` the same way, so every
+dropdown, its open list and every raw tick box match the Chakra ones. `theme/tokens.ts` gives each
 `--tt-shadow-card|panel|popover|toast` a 1px edge so a frame with no border
 keeps a boundary on dark themes. `Settings/SettingsSection` is the shared
 disclosure row for settings pages. Tests: `Providers/Chakra/Components/quiet.test.ts`

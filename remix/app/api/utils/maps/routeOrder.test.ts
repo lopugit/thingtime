@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { findRouteConflict, orderRoute, ROUTE_ORDER_BUDGET_MS, scheduleRoute, type RouteProblem, type RouteStop } from './routeOrder';
-import { SERVER_HOLD_MS } from '../../../utils/workGuard';
+import { SERVER_HOLD_MS, WorkGuardError, createWorkGuard } from '../../../utils/workGuard';
 
 const HOUR = 3600;
 // Stops the clock, so only the counted work limit applies and a busy machine cannot change results.
@@ -171,4 +171,34 @@ test('300 fully constrained stops are all placed inside the time budget', () => 
 test('a spent budget still places every stop', () => {
 	const order = orderRoute(problem(scatter(300, seeded(5))), { budgetMs: 0 });
 	complete(order, 300);
+});
+
+test('the work guard changes no order, and stops a first placement that holds the server', () => {
+	const input = problem(scatter(80, seeded(9)), { roundtrip: true }, Array.from({ length: 80 }, (_, index) => index % 9 ? {} : { windowEnd: 10 * HOUR }));
+	assert.deepEqual(orderRoute(input, { ...steady, guard: createWorkGuard({ holdMs: SERVER_HOLD_MS, now: () => 0 }) }), orderRoute(input, steady));
+	let clock = 0;
+	assert.throws(() => orderRoute(input, { ...steady, guard: createWorkGuard({ holdMs: SERVER_HOLD_MS, now: () => clock += SERVER_HOLD_MS + 1 }) }), WorkGuardError);
+});
+
+test('stops at one address keep the input order unless a window, a priority or strict tiers need otherwise', () => {
+	const at = (stops: Partial<RouteStop>[], options: Partial<RouteProblem> = {}) => orderRoute(problem([[0, 0], ...stops.map((): [number, number] => [100, 0])], options, [{}, ...stops.map(stop => ({ serviceSeconds: 600, ...stop, location: 1 }))]), steady);
+	const plain = [{}, {}, {}, {}];
+	assert.deepEqual(at(plain), [0, 1, 2, 3, 4]);
+	assert.deepEqual(at(plain, { rules: [[4, 1]] }).filter(index => index === 2 || index === 3), [2, 3]);
+	// Only the stop that would be late moves; the others stay as they were.
+	assert.deepEqual(at([{}, {}, {}, { windowEnd: 8 * HOUR + 200 }]), [0, 4, 1, 2, 3]);
+	assert.deepEqual(at([{}, {}, {}, { priority: 1 }]), [0, 4, 1, 2, 3]);
+	assert.deepEqual(at([{}, {}, { priority: 1 }, { priority: 1 }], { priorityMode: 'strict' }), [0, 3, 4, 1, 2]);
+	// Waiting for the first stop to open would finish later, so the others go first.
+	assert.deepEqual(at([{ windowStart: 9 * HOUR }, {}, {}, {}]), [0, 2, 3, 4, 1]);
+});
+
+test('an input order that is already as good is returned unchanged', () => {
+	for (let seed = 1; seed <= 20; seed++) {
+		const input = problem(scatter(25, seeded(seed)), { fixedStart: false, roundtrip: seed % 2 === 0 });
+		const order = orderRoute(input, steady);
+		assert.deepEqual(orderRoute(input, { ...steady, inputOrder: order }), order);
+		// The same loop driven backwards costs the same, so it is kept too.
+		if (input.roundtrip) assert.deepEqual(orderRoute(input, { ...steady, inputOrder: [...order].reverse() }), [...order].reverse());
+	}
 });

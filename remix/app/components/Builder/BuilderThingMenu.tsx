@@ -1,5 +1,4 @@
 import React from 'react';
-import { ThingDefinitionEditor } from './DefinitionEditor/ThingDefinitionEditor';
 import { MenuItem } from '@chakra-ui/react';
 import { useNavigate } from 'react-router';
 import { useApi } from '~/hooks/useApi';
@@ -7,7 +6,7 @@ import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useLopu } from '../Lopu/useLopu';
 import { ThingTransferControls } from '../Things/ThingTransferControls';
 import { RenameDialog, ShareDialog } from '../Things/ThingsDialogs';
-import { thingRenameCrystal, type ThingsThing } from '../Things/thingsCore';
+import { thingDataEditHref, thingRenameCrystal, type ThingsThing } from '../Things/thingsCore';
 import { sharePathForThing } from '../Sharing/audienceCore';
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 
@@ -37,7 +36,7 @@ function BuilderThingActions({
 	const navigate = useNavigate();
 	const lopu = useLopu();
 	const [thing, setThing] = React.useState<ThingsThing | null>(null);
-	const [dialog, setDialog] = React.useState<'share' | 'rename' | 'definition' | null>(null);
+	const [dialog, setDialog] = React.useState<'share' | 'rename' | null>(null);
 	const [busy, setBusy] = React.useState(false);
 	const active = React.useRef(true);
 	const pending = React.useRef(false);
@@ -103,7 +102,7 @@ function BuilderThingActions({
 				onImported={onChanged}
 				menuItems={
 					<>
-						<MenuItem onClick={() => setDialog('definition')} isDisabled={!own || busy || !!disabledReason}>Edit definition…</MenuItem>
+						<MenuItem onClick={() => navigate(thingDataEditHref(id))} isDisabled={!own || busy || !!disabledReason}>Edit definition</MenuItem>
 						<MenuItem onClick={() => setDialog('share')} isDisabled={!own || busy || !!disabledReason}>
 							Privacy and sharing…
 						</MenuItem>
@@ -139,7 +138,6 @@ function BuilderThingActions({
 					</>
 				}
 			/>
-			{dialog === 'definition' ? <ThingDefinitionEditor id={id} onClose={() => setDialog(null)} onSaved={() => void changed()} /> : null}
 			<ShareDialog
 				things={dialog === 'share' && thing ? [thing] : []}
 				onClose={() => setDialog(null)}

@@ -4,7 +4,7 @@ Rules and recipes for sheets, settings and lists. Read this before authoring or
 restyling one, including Builder block files (`*Blocks.ts`).
 
 - Live pages: `/docs/design-system?component=quiet-surfaces`, `disclosure-rows`,
-  `button-weights`, `list-rows`, `field-rows`
+  `button-weights`, `list-rows`, `field-rows`, `fields-and-dropdowns`
 - Recipes: [`remix/app/theme/quiet.ts`](../../remix/app/theme/quiet.ts)
 - Status: **Proposed**. The recipes, docs and checks exist; no product surface
   has been moved onto them yet. The adoption list is at the end.
@@ -108,6 +108,30 @@ with these recipes. Use it for any Thing whose schema has an ordered list of
   field types the schema allows.
 - The label and value inputs share one 48px row. That is denser than a
   standalone `field`; clicking anywhere on the row focuses the value.
+
+### Nested field rows
+
+The Thingtime nested layout (`<Thingtime mods={{ layout: 'nested' }} thing={…} schema={…} />`,
+`remix/app/components/Thingtime/ThingNested.tsx`, model in `nestedValue.ts`)
+draws any Thing value at any depth with the same recipes. Use it wherever a
+person reads or edits a whole Thing: Thing data on `/thing/<id>`, the Action
+program composer and Timeline branch edits. Do not write a JSON form by hand.
+
+- Reading: a value is `fieldLabel` over `fieldValue`. A nested Thing or List is
+  a `disclosure` row with its type, its size ("3 fields", "2 items") and one
+  trailing chevron.
+- Editing: the whole tree sits on one `fieldRows` wash. A row holds the name
+  input over the value input, then the value type (Text, Number, Yes / No,
+  Thing, List, Empty; a plain theme dropdown with only layout set) and a ⋯ menu (Move up, Move down, Duplicate, Remove). A
+  Thing or List ends with an "add field" / "add item" row that offers the
+  schema's missing fields first and then every value type.
+- Depth is never a box. With **Indent** on, nested rows sit behind one guide
+  hairline. With Indent off they stay flush on one more layer of shading, under
+  a breadcrumb label ("render › props"). The viewer's choice is remembered;
+  `mods.indent` fixes it for a surface that needs one or the other.
+- A schema gives hints only: the expected type (a mismatch is named under the
+  row), the choices of an enum, and its missing fields as shortcuts. It never
+  limits what can be added, because the base item is a general Thing.
 
 ## One system, three entry points
 
@@ -240,6 +264,31 @@ like on things filters and settings button nav for all page controls").
 - Control radius is 8px (`--tt-radius-sm`) and the row wash 6px
   (`--tt-radius-xs`) at the default radius scale.
 
+## One control of each kind
+
+Added 22 December 2026. Use the plain control and pass no `size`, `variant`,
+background, border or radius. Set only layout: width, flex and margin. The live
+example is `/docs/design-system?component=fields-and-dropdowns`.
+
+- **Dropdown.** A native `<select>` or a Chakra `Select`. Never build a styled
+  dropdown by hand. The theme draws the closed field, and the open list where
+  the browser supports customisable selects (Chrome and Edge). Safari and
+  Firefox show the system list. A `multiple` or `size` select is a list box and
+  keeps the browser's look.
+- **Field.** 36px tall with 14px text. Chakra `sm` and `md` are the same size.
+- **Button.** 32px tall. `size="xs"` is only an alias of `sm`, kept for old
+  callers.
+- **Tick box and radio.** A Chakra `Checkbox` or `Radio`, or the raw input. All
+  are 16px.
+- **Switch.** One size, the Chakra `Switch`.
+- **Search field.** A plain Chakra `Input`. For an icon, use `InputGroup` with
+  `InputLeftElement`. When the field shares its wash with a submit button, as on
+  `/search`, the wash belongs to the wrapper and the input inside is `unstyled`.
+
+The rules are `QUIET_SELECT_RULES`, `QUIET_SELECT_PICKER_RULES`,
+`QUIET_SELECT_TOUCH_RULES` and `QUIET_TICK_RULES` in `quiet.ts`. They have zero
+specificity, so a saved Builder block with its own style keeps it.
+
 ## Adoption
 
 Applied across the web app on 13 December 2026:
@@ -254,7 +303,6 @@ Still open:
 
 - Native shells (iOS, macOS, Android, Commander) draw their own chrome and are
   not covered by these recipes.
-- Dense toolbars keep Chakra's `xs` button height.
 - Marketing and landing pages keep the selectable `MK` trend themes, whose
   hard borders and shadows are brand styling. Real controls on those pages
   still follow the button weights.

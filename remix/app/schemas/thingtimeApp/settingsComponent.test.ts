@@ -26,10 +26,11 @@ const choices = (): Array<{ key: string; value: string; pressed: Record<string, 
 	return found;
 };
 
-test('the Settings Component offers every theme, navigation style and drawer side as a preference', () => {
+test('the Settings Component offers every theme, Builder navigation style and drawer side as a preference, without Classic', () => {
 	const byKey = (key: string) => choices().filter((choice) => choice.key === key).map((choice) => choice.value);
 	assert.deepEqual(byKey('theme.preset'), BUILTIN_THEMES.map((theme) => theme.name));
-	assert.deepEqual(byKey('nav.variant'), ['classic', ...THINGTIME_NAV_VARIANTS]);
+	assert.deepEqual(byKey('nav.variant'), ['halo', 'command', 'orbit']);
+	assert.deepEqual([...THINGTIME_NAV_VARIANTS], ['halo', 'command', 'orbit']);
 	assert.deepEqual(byKey('drawer.direction'), ['left', 'right']);
 	// Each choice reads its pressed state from the matching shell preference.
 	const scope: Record<string, string> = { 'theme.preset': 'shell.preferences.themePreset', 'nav.variant': 'shell.preferences.navVariant', 'drawer.direction': 'shell.preferences.drawerDirection' };

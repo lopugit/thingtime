@@ -52,6 +52,8 @@ Original request (verbatim):
 - Keep a concise record of material decisions, assumptions, tradeoffs, and potential questions while working. Defer optional questions until the task or feature is complete; do not use them as checkpoints or completion gates.
 - When the work is complete, send a report covering the delivered result, verification, material decisions and assumptions, tradeoffs, and any deferred questions. Then invite the user to change or correct those choices. Make corrections when requested without requiring a response to consider the completed work delivered.
 - This preference does not supply missing authorization or override explicit constraints, required confirmations, security or credential boundaries, or genuinely required human presence. If one of those prevents a dependent action, complete all independent authorized work, explain the exact remaining blocker and the smallest necessary intervention, and never claim the blocked action or overall task is complete. Do not invent an approval requirement for ordinary agent decisions.
+- Never ask the owner which piece of work comes first. Owner (verbatim, 23 December 2026): "it should just be doing everything one after the other and picking the order autonomously". When several requested pieces are open, do all of them, one after another, in an order you choose: first what unblocks the owner or another chat soonest, then what is closest to a merged pull request, then the oldest. Say the order you chose in your report. This also covers a question relayed from another chat: decide it, or pass it to the project manager, and do not put it to the owner. A pause for usage is not a reason to ask either: the work keeps its order and continues after the reset.
+- Example (23 December 2026): the Routes chat had three builds left (split a route into days, the app data folder, the rest of permissions) and told the board chat that the owner had "an open priority question". The board chat then showed the owner "What should the permissions chat build first?" with two buttons. The owner answered "Just work on whatever you want and get it all done". The correct path was to choose the order and build all three.
 
 ## Thingtime project manager chat
 
@@ -88,15 +90,26 @@ pack is, where it is installed, how to update it and its full limits. Do not
 copy pack code into this repository. If your host does not have a pack,
 continue without it.
 
+Full gstack is installed for Claude Code and Codex, by owner approval on 23
+December 2026. In Codex its skills start with `gstack-`, such as
+`$gstack-review`. Other hosts have only the text skill `gstack-digest`.
+
 | Role | Packs and skills to use |
 | --- | --- |
-| Project manager (`agents/PM/`) | `gstack-digest` premise and alternatives questions to test a feature idea. pstack `reframe` and `principle-attack-the-premise` for a direction question. Matt Pocock's `to-spec` and `to-tickets` to shape work. |
-| Lead Dev, also called Lead Engineer (`agents/lead-dev/`) | Matt Pocock's `code-review` for each pull request, with the `gstack-digest` review checklist. pstack `interrogate` and `blast-radius` for a risky or wide change. |
-| Feature chats and their subagents | Matt Pocock's `diagnosing-bugs`, `tdd`, `codebase-design`, `prototype` and `pr`. pstack `poteto-mode` playbooks for large bugs, performance, refactoring and visual parity. |
+| Project manager (`agents/PM/`) | gstack `/office-hours` to test a feature idea and `/plan-ceo-review` to question a plan's scope. pstack `reframe` and `principle-attack-the-premise` for a direction question. Matt Pocock's `to-spec` and `to-tickets` to shape work. |
+| Lead Dev, also called Lead Engineer (`agents/lead-dev/`) | Matt Pocock's `code-review` for each pull request, with gstack `/review`. pstack `interrogate` and `blast-radius` for a risky or wide change. |
+| Feature chats and their subagents | gstack `/plan-eng-review` for a large plan and `/freeze` to keep edits in one folder. Matt Pocock's `diagnosing-bugs`, `tdd`, `codebase-design`, `prototype` and `pr`. pstack `poteto-mode` playbooks for large bugs, performance, refactoring and visual parity. |
 | Any role doing research | Matt Pocock's `research`, saved in `NOTES/`. `llm-wiki` only when the owner asks for a wiki. |
 
 Limits on Thingtime work:
 
+- Do not use `/gstack-ship` or another gstack skill to push, merge or deploy.
+  Follow the pull request rules in this file. gstack must not bump versions
+  or write its own changelog here.
+- gstack's second-provider review must never receive secrets, credentials,
+  vault contents or private user data. Skip that review when a diff has any.
+- gstack's guard hook can ask before, or refuse, a destructive command. Do not
+  reword a command to get past it. Use a safer one or leave it for the owner.
 - The packs never override this file, `FUNDAMENTALS.md`, `agents/` or the
   harness. "Get it done", verification, security, the permissions table and
   the pull request rules still apply. Answer a skill's interview questions
@@ -303,8 +316,23 @@ Every Builder page must feel instant: typing, selects, filters, sorting and scro
 - In framework code, a shared-state change must not redraw components that do not read it, urgent input handlers stay tiny with expensive redraws in a transition, and memoized children receive stable callbacks. Re-measure with `npm --prefix remix run test:large-pages:browser` and a CPU-throttled run when changing `LiveTemplate`, `HtmlThingRenderer`, `ProgressiveRows`, the template resolver or source bindings.
 - Lists behave like keyed React lists (12 December 2026; [`docs/builder-lists-and-scrolling.md`](docs/builder-lists-and-scrolling.md)). `ttEach` rows are keyed (`keyField`, default `id`) and memoised; keep rows reading only what they show (`{index}`/`{n}` in a card ties it to its position). Page with `max`/`maxArg` + `pageArg`/`offsetArg` and a `before`/`after` pager reading `{list.*}`; never copy a card into one `ttMap` branch per page. Use `virtualize` only for one very long continuous list. Per-card state is `$ui` with `item: "{itemKey}"`, read as `{itemState.<key>}`. Scroll with `<a href="#id">`, `$ui` `scroll`/`focus`/`batch`, and `data-tt-reveal` on any node or block.
 - Every page-state change (fields, selects, checkboxes, profile/pager buttons, Clear, `tt-change queryKey`) already runs as a React transition; do not add controlled inputs or synchronous page-wide redraws around them. Benchmark list work with `npm --prefix remix run benchmark:builder-lists` (`--root <checkout of main>` for the before numbers) and `test:builder-lists:browser`.
-- React-style building blocks (13 December 2026; [`docs/builder-react-parity.md`](docs/builder-react-parity.md), `/docs/builder/react-equivalents`). Reuse markup inside a Component with `ttTemplates` on its root element plus `ttUse` (`props`, `slots`, `children`) and `ttSlot` (`bind` for render slots); a template sees only props and page context, and Action keys inside it must be literal, so caller-chosen controls go in slots. Derive totals and groupings with `ttExpr`/`ttLet` (memoised) rather than copying lists. Use `tt-effect` for mount/change/interval/visibility/shortcut behaviour; it runs `$ui` steps only. Drive elements with `$ui` `blur`/`media`/`dialog`/`download`, remember filters with `persist` (`persistScope: "suite"` for app-level state), and use `tt-style` `minWidth`, container queries, `colorScheme`, `reducedMotion` and `keyframes`. Expanding a Component into blocks keeps these operators as fields on ordinary element blocks (`value` for a text run, `part` for `ttEach` before/after/empty and `tt-dialog` trigger/close, `wrap` for `ttUse`/`ttSlot`/`ttLet`), so each part stays individually editable and renders 1:1; it still refuses a self-using or unused template, an element `onError` and `ttMerge`. Never flatten them by hand.
+- React-style building blocks (13 December 2026; [`docs/builder-react-parity.md`](docs/builder-react-parity.md), `/docs/builder/react-equivalents`). Reuse markup inside a Component with `ttTemplates` on its root element plus `ttUse` (`props`, `slots`, `children`) and `ttSlot` (`bind` for render slots); a template sees only props and page context, and Action keys inside it must be literal, so caller-chosen controls go in slots. Derive totals and groupings with `ttExpr`/`ttLet` (memoised) rather than copying lists. Use `tt-effect` for mount/change/interval/visibility/shortcut behaviour; it runs `$ui` steps only. Drive elements with `$ui` `blur`/`media`/`dialog`/`download`, remember filters with `persist` (`persistScope: "suite"` for app-level state), and use `tt-style` `minWidth`, container queries, `colorScheme`, `reducedMotion` and `keyframes`. Element blocks keep these operators as fields (for pages expanded before Expand was retired on 18 December 2026, and for the expansion code app suites still use) (`value` for a text run, `part` for `ttEach` before/after/empty and `tt-dialog` trigger/close, `wrap` for `ttUse`/`ttSlot`/`ttLet`), so each part stays individually editable and renders 1:1; it still refuses a self-using or unused template, an element `onError` and `ttMerge`. Never flatten them by hand.
+- Child templates are deprecated (18 December 2026; see [Components are always-expanded blocks](#components-are-always-expanded-blocks-no-templates-no-expand)). The `ttTemplates`/`ttUse`/`ttSlot` guidance above describes existing pages only; do not author new ones.
 - Agents can read every Builder doc without JavaScript: `/llms.txt`, `/docs/builder.md`, `/docs/builder/<section>.md`, `/docs/template-schema.json`. When you add or change Builder syntax, update `app/docs/builderGuide.ts` (which feeds `/docs/builder`, docs search, Lopu and those endpoints), `app/docs/templateSchema.ts`, the API notes in `app/docs/apiDocs.ts`, the MCP and Lopu hints, and the parity roadmap [`docs/builder-react-parity.md`](docs/builder-react-parity.md).
+
+## Components are always-expanded blocks: no templates, no Expand
+
+Original request (verbatim, 18 December 2026):
+
+> What is this "templates" system?
+>
+> Ahhhhh I see, yes "templates" is kind of what I wanted components to be, you can pretty much merge the templates and components functionality, (or are "templates") native source code "builder components"? 😮 We don't want that ! 😮 Can you add a thingtime repo AI_ALL.md instruction not to use templates and to deprecate the templates feature because we will move away from hardcoded templates? templates and components will merge, so that components and even "element" blocks can have "arguments" assigned to them which appear in builder inspector and other component editor places, I see what was intended for this system but all blocks should appear and be editable by default, the "expand into builder blocks" feature should be deprecated too and all components should essentially function as templates but with them being always "expanded" and never having to "expand", does that make sense? ❤️❤️❤️❤️❤️❤️❤️❤️
+
+- Do not author new child templates (`ttTemplates`, `ttUse`, `ttSlot`) in Component or Webpage Things, through Builder, Lopu, the API, MCP or any generator. They hide parts of a Component from the Builder. Existing saved Things that use them keep rendering; do not break them, and migrate them to ordinary elements when you touch them for other work.
+- Write every part of a Component as ordinary elements in its `render` tree. In Edit the Builder selects and edits each element in place inside the Component (Components | Elements switch, then the element inspector), so no part needs to be hidden or expanded. Repeated content stays one `ttEach` row node: editing it changes every copy.
+- "Expand into editable blocks" is retired from the inspector. Do not add another conversion that copies a Component into page blocks to make it editable; editing must work on the Component itself, with changes saved to the Component Thing.
+- The direction is to merge templates into Components: Components, and element blocks too, take arguments that show in the Builder inspector and every other Component editor. Build towards that general contract; do not add new hidden or hard-coded template mechanisms.
+- When a reusable part is needed today, place it as its own saved Component block on the page, or repeat its elements in the Component where each stays editable.
 
 ## Agent credential and end-to-end authentication workflows
 
@@ -430,6 +458,14 @@ Original requests (verbatim, 13 December 2026):
   `--tt-text`, never `--tt-muted` or `--tt-faint`; a placeholder is `--tt-text`
   at regular weight. A one-of-many switch uses `QUIET.segmented` with
   `segment`/`segmentOn`: the chosen option is a card-colour fill in ink.
+- There is one control of each kind. A dropdown is a native `<select>` or a
+  Chakra `Select`; never hand-roll a styled one. The theme also draws the open
+  list where the browser allows it; Safari and Firefox show the system list.
+- Pass no `size`, `variant`, background, border or radius to a field, dropdown,
+  tick box or switch. Fields are 36px with 14px text, tick boxes are 16px, and
+  a button's `size="xs"` is only an alias of the 32px `sm`.
+- A search field is a plain Chakra `Input`, with `InputGroup` and
+  `InputLeftElement` when it has an icon. Do not give one page its own look.
 - These rules work with
   [Compact, collapsible multi-section interfaces](#compact-collapsible-multi-section-interfaces):
   sections still fold, using the disclosure row instead of a bordered

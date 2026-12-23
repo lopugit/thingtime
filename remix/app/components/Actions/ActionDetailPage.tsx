@@ -1,11 +1,10 @@
-import { thingOpenHref } from '../Things/thingsCore';
+import { thingDataEditHref, thingOpenHref } from '../Things/thingsCore';
 import { useNavThingEditAction } from '../Nav/navPageActions';
 import { buildThingEntityMenu } from '../Thingtime/ContextMenu/thingEntityMenu';
 import React from 'react';
 import { openThingHistory } from '../Timeline/TimelineHost';
 import { actionTimelineWarning, type ActionTimelineReport } from '../../timeline/actionOutcome';
 import { parseActionJson } from '~/schemas/actionJsonInput';
-import { ThingDefinitionEditor } from '../Builder/DefinitionEditor/ThingDefinitionEditor';
 import {
 	Box,
 	Button,
@@ -23,10 +22,11 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useLopu } from '~/components/Lopu/useLopu';
-import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
+import { readLocalCache } from '~/hooks/localCache';
 import { CARD_STYLES } from '~/theme/card';
 import { ActionChip } from './ActionChip';
 import { opChipTone } from './ActionsPage';
+import { RunAccess } from './RunAccess';
 import {
 	ACTION_LIMIT_LABELS,
 	actionCannotAccess,
@@ -72,6 +72,7 @@ type RunRecord = {
 	durationMs: number | null;
 	opsUsed: number | null;
 	error: string | null;
+	runBy?: { username: string | null };
 	trace: { step: string; op: string; ms: number; target?: string }[];
 };
 
@@ -274,7 +275,6 @@ export const ActionDetailPage = () => {
 		action: null,
 		missing: false
 	});
-	const [editing, setEditing] = React.useState(false);
 	const [runs, setRuns] = React.useState<RunRecord[]>([]);
 	const [schemaNames, setSchemaNames] = React.useState<Record<string, string>>({});
 	const [usedBy, setUsedBy] = React.useState<{ id: string; name: string; componentKey: string | null; thingtime: string[]; author?: { id: string } | null; crystal?: Record<string, unknown> }[]>([]);
@@ -291,7 +291,6 @@ export const ActionDetailPage = () => {
 	const [seenKey, setSeenKey] = React.useState(requestKey);
 	if (seenKey !== requestKey) {
 		setSeenKey(requestKey);
-		setEditing(false);
 		setRuns([]);
 		setUsedBy([]);
 		setSchemaNames({});
@@ -379,7 +378,7 @@ export const ActionDetailPage = () => {
 	const steps = Array.isArray(crystal.steps) ? crystal.steps : [];
 	const ownsAction = !!user?.id && action?.author?.id === user.id;
 	// The navigation logo's page menu offers the same owner edit as "Edit definition".
-	useNavThingEditAction(buildThingEntityMenu({ edit: ownsAction && !editing && { hint: 'Edit definition' } }), () => setEditing(true));
+	useNavThingEditAction(buildThingEntityMenu({ edit: ownsAction && { hint: 'Edit definition' } }), () => { if (state.action) navigate(thingDataEditHref(state.action.id)); });
 
 	return (
 		<Flex
@@ -408,12 +407,6 @@ export const ActionDetailPage = () => {
 					<Box minH="200px" />
 				) : (
 					<>
-						{editing ? <ThingDefinitionEditor id={action.id} onClose={() => setEditing(false)} onSaved={(saved) => {
-                            setState({ key: requestKey, action: saved as ActionThing, missing: false });
-                            const cacheKey = `tt-actions-${user?.id || 'anon'}`;
-                            const cached = readLocalCache<{ actions?: ActionThing[] }>(cacheKey);
-                            if (cached?.actions) writeLocalCache(cacheKey, { ...cached, actions: cached.actions.map((entry) => entry.id === saved.id ? saved : entry) });
-                        }} /> : null}
 						<Box {...CARD_STYLES} p={{ base: 5, md: 6 }}>
 							<Flex align="flex-start" justify="space-between" gap={3} wrap="wrap">
 								<Box minW={0}>
@@ -435,7 +428,7 @@ export const ActionDetailPage = () => {
 										</Text>
 									) : null}
 								</Box>
-								{ownsAction ? <Button size="sm" onClick={() => setEditing(true)}>Edit definition</Button> : null}
+								{ownsAction ? <Button size="sm" onClick={() => navigate(thingDataEditHref(action.id))}>Edit definition</Button> : null}
 								<Button as={Link} rightIcon={<ExternalLink size={13} />} size="xs" to={`/thing/${encodeURIComponent(action.id)}`} variant="ghost">
 									Thing view
 								</Button>
@@ -590,6 +583,11 @@ export const ActionDetailPage = () => {
 								</Text>
 							</Box>
 						) : null}
+						{ownsAction ? (
+							<Box {...CARD_STYLES} px={{ base: 4, md: 5 }} py={2}>
+								<RunAccess actionId={action.id} first />
+							</Box>
+						) : null}
 						{user ? <RunPanel action={action} key={`${action.id}:${user.id}`} onRan={loadRuns} /> : null}
 
 						<Box {...CARD_STYLES} p={{ base: 4, md: 5 }}>
@@ -607,7 +605,7 @@ export const ActionDetailPage = () => {
 												{record.startedAt ? new Date(record.startedAt).toLocaleString() : '—'}
 											</Text>
 											<Text color={MUTED} fontSize="xs">
-												{record.durationMs}ms · {record.opsUsed} ops
+												{record.durationMs}ms · {record.opsUsed} ops{record.runBy ? ` · run by @${record.runBy.username || 'unknown'}` : ''}
 											</Text>
 											{record.error ? (
 												<Text color="var(--tt-danger, #e5484d)" fontSize="xs" overflowWrap="anywhere">

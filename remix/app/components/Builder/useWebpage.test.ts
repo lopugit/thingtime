@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { loadWebpageClient, mergeSavedWebpage, resolveWebpageClient, type ResolvedWebpage } from './useWebpage';
+import { adoptsRefresh, COMPONENT_CONFLICT_MESSAGE, componentWrites, hasPendingEdits, loadWebpageClient, mergeSavedWebpage, pageNeedsSave, resolveWebpageClient, saveComponentRender, withComponentFence, type ResolvedWebpage } from './useWebpage';
+import { readFileSync } from 'node:fs';
+import { APP_LAYOUT_PAGE_KEY } from '~/schemas/thingtimeApp/appLayout';
 import { MAX_WEBPAGE_ROUTE_CHARS } from '~/schemas/registry';
 import { THINGTIME_CAPABILITY_MANIFEST_PATH } from '~/api/utils/capabilities/capabilityContract';
 import { capabilitySatisfies } from '~/api/utils/capabilities/capabilityContract';
@@ -148,4 +150,86 @@ test('saved projection carries the server execution hold and releases it only on
  const before = { page: { id: 'restored-page', crystal: { blocks: [] }, executionHeld: true }, source: 'user', componentsByRef: {} } as ResolvedWebpage;
  assert.equal(mergeSavedWebpage(before, { id: 'restored-page', crystal: { blocks: [] } })?.page?.executionHeld, true);
  assert.equal(mergeSavedWebpage(before, { id: 'restored-page', crystal: { blocks: [] }, executionHeld: false })?.page?.executionHeld, false);
+});
+
+test('a Component-only save still writes a renamed page, a new audience and a repaired layout', () => {
+	const page = { crystal: { name: 'Home', blocks: [] } as any, acl: ['tt:owner'] };
+	assert.equal(pageNeedsSave(page), false);
+	assert.equal(pageNeedsSave(page, { name: 'Home', acl: ['tt:owner'] }), false);
+	assert.equal(pageNeedsSave(page, { name: 'New name' }), true);
+	assert.equal(pageNeedsSave(page, { acl: ['tt:public'] }), true);
+	assert.equal(pageNeedsSave({ ...page, crystal: { ...page.crystal, pageKey: APP_LAYOUT_PAGE_KEY } }), true);
+});
+
+test('a refused or failed Component write comes back as a result, never a rejection', async () => {
+	const bodies: Record<string, unknown>[] = [];
+	const saved = await saveComponentRender(async (body) => { bodies.push(body); return { ok: true, thing: { updatedAt: 'b' } }; }, 'c1', { tag: 'p' }, 'a');
+	assert.deepEqual(saved, { ok: true, thing: { updatedAt: 'b' } });
+	assert.deepEqual(bodies, [{ id: 'c1', crystal: { render: { tag: 'p' } }, expectedUpdatedAt: 'a' }]);
+	assert.deepEqual(await saveComponentRender(async () => ({ ok: false, error: 'Changed elsewhere' }), 'c1', {}), { ok: false, error: 'Component not saved: Changed elsewhere' });
+	assert.deepEqual(await saveComponentRender(async () => { throw new Error('Failed to fetch'); }, 'c1', {}), { ok: false, error: 'Component not saved: Failed to fetch' });
+	assert.deepEqual(await saveComponentRender(async () => Promise.reject({ error: 'Forbidden' }), 'c1', {}), { ok: false, error: 'Component not saved: Forbidden' });
+});
+
+test('pending Component edits keep a background refresh from adopting a newer save fence', () => {
+	assert.equal(hasPendingEdits(false, {}), false);
+	assert.equal(hasPendingEdits(true, {}), true);
+	assert.equal(hasPendingEdits(false, { c1: { tag: 'p' } }), true);
+});
+
+test('a Component edit is fenced on the version it started from', async () => {
+	// first edit: the stored version is the fence
+	let fences = withComponentFence({}, 'c1', '2026-12-01T00:00:00.000Z');
+	// a newer copy arrives (addComponent after another writer) and the user types again
+	fences = withComponentFence(fences, 'c1', '2026-12-02T00:00:00.000Z');
+	assert.deepEqual(fences, { c1: '2026-12-01T00:00:00.000Z' });
+	// a Component with no stored version keeps "no fence", it does not pick one up later
+	assert.deepEqual(withComponentFence(withComponentFence({}, 'c2', undefined), 'c2', '2026-12-02T00:00:00.000Z'), { c2: undefined });
+
+	const writes = componentWrites({ c1: { tag: 'p' } }, fences);
+	assert.deepEqual(writes, [{ componentId: 'c1', render: { tag: 'p' }, expectedUpdatedAt: '2026-12-01T00:00:00.000Z' }]);
+	// the write carries the old fence, so the server answers 409 instead of overwriting
+	const sent: any[] = [];
+	const result = await saveComponentRender(async (body) => { sent.push(body); return { ok: false, error: 'This Thing changed since you opened it.' }; }, writes[0].componentId, writes[0].render, writes[0].expectedUpdatedAt);
+	assert.equal(sent[0].expectedUpdatedAt, '2026-12-01T00:00:00.000Z');
+	assert.deepEqual(result, { ok: false, error: 'Component not saved: This Thing changed since you opened it.' });
+});
+
+test('a conflict on a Component save says what happened and how to get out', async () => {
+	const expected = { ok: false, error: COMPONENT_CONFLICT_MESSAGE };
+	assert.match(COMPONENT_CONFLICT_MESSAGE, /changed somewhere else/);
+	assert.match(COMPONENT_CONFLICT_MESSAGE, /Discard/);
+	assert.deepEqual(await saveComponentRender(async () => ({ ok: false, status: 409, error: 'Thing changed after the preview' }), 'c1', {}, 'x'), expected);
+	assert.deepEqual(await saveComponentRender(async () => { throw Object.assign(new Error('Thing changed after the preview'), { status: 409 }); }, 'c1', {}, 'x'), expected);
+});
+
+test('a refresh replaces the draft only when no page or Component edit is pending', () => {
+	const idle = { hasPage: true, targetChanged: false, dirty: false, componentEdits: {} };
+	assert.equal(adoptsRefresh(idle), true);
+	assert.equal(adoptsRefresh({ ...idle, dirty: true }), false);
+	assert.equal(adoptsRefresh({ ...idle, componentEdits: { c1: {} } }), false);
+	// another page, or no page at all, always replaces
+	assert.equal(adoptsRefresh({ ...idle, componentEdits: { c1: {} }, targetChanged: true }), true);
+	assert.equal(adoptsRefresh({ ...idle, dirty: true, hasPage: false }), true);
+});
+
+// The helpers above only matter where the hook and the editors call them.
+// These pin the call sites, so removing one fails here.
+test('save, refresh and both editors go through the tested helpers', () => {
+	const read = (name: string) => readFileSync(new URL(name, import.meta.url), 'utf8');
+	const hook = read('./useWebpage.ts');
+	const save = hook.slice(hook.indexOf('const save = React.useCallback'), hook.indexOf('const resetToDefault'));
+	assert.match(save, /componentWrites\(componentEditsRef\.current, componentFencesRef\.current\)/);
+	assert.match(save, /saveComponentRender\([^;]*expectedUpdatedAt\)/);
+	assert.match(save, /if \(!resp\.ok\) return resp;/);
+	assert.match(save, /componentEdits\.length && !dirtyRef\.current && resolved\?\.source === 'user' && page && !pageNeedsSave\(page, options\)/);
+	assert.doesNotMatch(save, /stored\?\.updatedAt\);/);
+	assert.match(hook, /if \(adoptsRefresh\(\{ hasPage: !!data\?\.page, targetChanged, dirty: dirtyRef\.current, componentEdits: componentEditsRef\.current \}\)\) \{\s*setResolved\(data\);/);
+	assert.match(hook, /componentFencesRef\.current = withComponentFence\(componentFencesRef\.current, componentId, stored\?\.updatedAt\);/);
+	assert.match(hook, /dirty: hasPendingEdits\(dirty, componentEdits\)/);
+	assert.match(hook.slice(hook.indexOf('const resetToDefault'), hook.indexOf('const discardDraft')), /clearComponentEdits\(\);/);
+	assert.match(hook, /addEventListener\('beforeunload', warn\)/);
+	assert.match(read('./BuilderDrawer.tsx'), /editable = !!draft\.editComponentRender && canEditComponent\(component, user\?\.id\)/);
+	assert.match(read('./SeamlessPageEditor.tsx'), /latest\.editComponentRender && canEditComponent\(component, userRef\.current\?\.id\)/);
+	assert.doesNotMatch(read('./BuilderDrawer.tsx') + read('./SeamlessPageEditor.tsx'), /!ownerId \|\|/);
 });

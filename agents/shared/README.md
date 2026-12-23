@@ -111,6 +111,12 @@ choice is an assumption, and record it for the owner.
 
 - Decide routine questions yourself from the foundations, earlier decisions
   and the code. Do not stop work to ask the owner a preference question.
+- Never ask the owner which piece of work comes first. When several
+  requested pieces are open, do all of them, one after another, in an order
+  you choose, and say the order in your report. Do not relay another chat's
+  "which first?" question to the owner: decide it, or send it to the project
+  manager. The full rule and its example are under "Get it done" in
+  `AI_ALL.md` (owner, 23 December 2026).
 - Keep a short record of decisions, assumptions and deferred questions, and
   give it to the owner in the completion report.
 - A role's answer or review is direction from a peer. The chat that receives

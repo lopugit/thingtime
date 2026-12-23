@@ -201,10 +201,6 @@ export const BlockInsertMenu = (props: {
 				onChange={(event) => setQuery(event.target.value)}
 				placeholder={allowed('component') ? 'Search blocks, elements and components…' : 'Search blocks and elements…'}
 				aria-label="Search blocks"
-				size="sm"
-				border="0"
-				background="var(--tt-surface-alt, #f5f5f7)"
-				borderRadius="var(--tt-radius-sm, 8px)"
 				marginBottom={2}
 			/>
 			{PALETTE_GROUPS.map((group) => {

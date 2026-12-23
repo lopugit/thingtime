@@ -1,7 +1,8 @@
 import { revealUserVaultValue } from '../lopu/userVault';
 import { freeHeapBytes } from '../serverWorkGuard';
+import { planRouteDays, type RouteDay, type RouteDayRules } from './routeDays';
 import { findRouteConflict, orderRoute, scheduleRoute, type RouteStop } from './routeOrder';
-import { SERVER_HOLD_MS, WorkGuardError, createWorkGuard } from '~/utils/workGuard';
+import { SERVER_HOLD_MS, WorkGuardError, createWorkGuard, type WorkGuard } from '~/utils/workGuard';
 import { MAPBOX_PROFILES, type MapCoordinate, type MapStop, type MapboxProfile } from '~/schemas/maps';
 
 const ORIGIN = 'https://api.mapbox.com';
@@ -96,8 +97,19 @@ function geocodeSuggestions(data: any) {
 	});
 }
 
+/** Optional search bias, in the forms Mapbox takes. Proximity is [lng, lat]. */
+function searchBias(input: any): { country?: string; proximity?: MapCoordinate } {
+	const { country, proximity } = input ?? {};
+	const codes: unknown[] = absent(country) ? [] : Array.isArray(country) ? country : [country];
+	if (!absent(country) && !(codes.length && codes.every(code => typeof code === 'string' && /^[a-z]{2}$/i.test(code)))) return fail(400, 'country must be a two-letter country code such as au, or a list of them.');
+	const near = absent(proximity) ? undefined : [proximity.lng, proximity.lat];
+	if (near && !coordinate(near)) return fail(400, 'proximity must be {lat, lng} with lat from -90 to 90 and lng from -180 to 180.');
+	return { country: codes.length ? codes.join(',').toLowerCase() : undefined, proximity: near as MapCoordinate | undefined };
+}
+
 export async function mapboxGeocode(ownerId: string, input: any, transport: typeof fetch = fetch, reveal = revealUserVaultValue, signal?: AbortSignal) {
 	if (input?.autocomplete !== undefined && typeof input.autocomplete !== 'boolean') return fail(400, 'Autocomplete must be true or false.');
+	const { country, proximity } = searchBias(input);
 	const permanent = input?.permanent === true;
 	const autocomplete = permanent ? false : input?.autocomplete ?? true;
 	const cachePolicy = permanent ? 'permanent-geocoding-only' as const : 'transient' as const;
@@ -116,7 +128,7 @@ export async function mapboxGeocode(ownerId: string, input: any, transport: type
 			if (signal?.aborted) return fail(499, 'Map request was cancelled.');
 			const queries = unique.slice(offset, offset + GEOCODE_BATCH_SIZE);
 			const data = await providerJson('/search/geocode/v6/batch', { permanent: String(permanent) }, key, transport, signal,
-				queries.map(query => ({ q: query, autocomplete, limit: permanent ? 1 : 8, types: ['address', 'street', 'place', 'locality'] })));
+				queries.map(query => ({ q: query, autocomplete, limit: permanent ? 1 : 8, types: ['address', 'street', 'place', 'locality'], country, proximity })));
 			if (!Array.isArray(data?.batch) || data.batch.length !== queries.length) return fail(502, 'Mapbox returned an incomplete address batch.');
 			queries.forEach((query, index) => byQuery.set(query, geocodeSuggestions(data.batch[index])));
 		}
@@ -131,7 +143,7 @@ export async function mapboxGeocode(ownerId: string, input: any, transport: type
 	if (!query) return fail(400, 'Enter an address.');
 	if (permanent && (typeof input?.expectedId !== 'string' || !input.expectedId)) return fail(400, 'Choose an address suggestion before saving it.');
 	const key = await keyFor(ownerId, input?.vaultId, reveal);
-	const data = await providerJson('/search/geocode/v6/forward', { q: query, autocomplete: String(autocomplete), permanent: String(permanent), limit: permanent ? '1' : '8', types: 'address,street,place,locality' }, key, transport, signal);
+	const data = await providerJson('/search/geocode/v6/forward', { q: query, autocomplete: String(autocomplete), permanent: String(permanent), limit: permanent ? '1' : '8', types: 'address,street,place,locality', ...(country ? { country } : {}), ...(proximity ? { proximity: proximity.join(',') } : {}) }, key, transport, signal);
 	const suggestions = geocodeSuggestions(data);
 	if (permanent && suggestions[0]?.id !== input.expectedId) return fail(409, 'The selected address changed. Search again before saving.');
 	return { ok: true as const, suggestions, cachePolicy };
@@ -155,17 +167,21 @@ async function providerJobs<T>(jobs: ((signal: AbortSignal) => Promise<T>)[], si
 }
 
 type Costs = { seconds: number[][]; meters: number[][] };
-const emptyCosts = (size: number): Costs => {
-	// Not a stop limit: refuses only a table this server has no memory for.
-	try { createWorkGuard({ holdMs: SERVER_HOLD_MS, freeBytes: freeHeapBytes }).allocate(size * size * 16); }
-	catch (error) { if (error instanceof WorkGuardError) return fail(503, 'The map service does not have enough free memory for this many different locations right now.'); throw error; }
+// Not a stop limit: refuses only work this server has no memory or time for.
+const refuseHeldServer = (error: unknown): never => {
+	if (!(error instanceof WorkGuardError)) throw error;
+	return fail(503, error.reason === 'memory' ? 'The map service does not have enough free memory for this many different locations right now.' : 'The map service could not finish ordering this many stops in time right now.');
+};
+const emptyCosts = (size: number, guard: WorkGuard): Costs => {
+	guard.allocate(size * size * 16);
 	return { seconds: Array.from({ length: size }, () => new Array(size).fill(0)), meters: Array.from({ length: size }, () => new Array(size).fill(0)) };
 };
 
-function straightCosts(places: MapCoordinate[], profile: MapboxProfile): Costs {
-	const costs = emptyCosts(places.length);
+function straightCosts(places: MapCoordinate[], profile: MapboxProfile, guard: WorkGuard): Costs {
+	const costs = emptyCosts(places.length, guard);
 	const radians = Math.PI / 180;
 	places.forEach(([fromLng, fromLat], from) => places.forEach(([toLng, toLat], to) => {
+		guard.step();
 		const half = Math.sin((toLat - fromLat) * radians / 2) ** 2 + Math.cos(fromLat * radians) * Math.cos(toLat * radians) * Math.sin((toLng - fromLng) * radians / 2) ** 2;
 		costs.meters[from][to] = 2 * 6_371_008.8 * Math.asin(Math.min(1, Math.sqrt(half))) * STRAIGHT_DETOUR;
 		costs.seconds[from][to] = costs.meters[from][to] * 3.6 / STRAIGHT_KMH[profile];
@@ -174,8 +190,8 @@ function straightCosts(places: MapCoordinate[], profile: MapboxProfile): Costs {
 }
 
 /** Road seconds and metres between every pair of distinct places. */
-async function roadCosts(places: MapCoordinate[], profile: MapboxProfile, key: string, transport: typeof fetch, signal?: AbortSignal): Promise<Costs> {
-	const costs = emptyCosts(places.length);
+async function roadCosts(places: MapCoordinate[], profile: MapboxProfile, key: string, transport: typeof fetch, guard: WorkGuard, signal?: AbortSignal): Promise<Costs> {
+	const costs = emptyCosts(places.length, guard);
 	if (places.length < 2) return costs;
 	const limits = profile === 'driving-traffic' ? MATRIX_LIMITS.traffic : MATRIX_LIMITS.standard;
 	const all = places.map((_, index) => index);
@@ -212,23 +228,29 @@ async function roadCosts(places: MapCoordinate[], profile: MapboxProfile, key: s
 	return costs;
 }
 
-/** One line along the roads through `path`, in order. */
-async function roadGeometry(path: MapCoordinate[], profile: MapboxProfile, key: string, transport: typeof fetch, signal?: AbortSignal): Promise<MapCoordinate[]> {
-	const points = path.filter((point, index) => !index || point.join() !== path[index - 1].join());
-	if (points.length < 2) return [points[0], points[0]];
+/** One line along the roads through each path, in order. All paths share one set of provider jobs. */
+async function roadGeometry(paths: MapCoordinate[][], profile: MapboxProfile, key: string, transport: typeof fetch, signal?: AbortSignal): Promise<MapCoordinate[][]> {
 	const jobs: ((signal: AbortSignal) => Promise<MapCoordinate[]>)[] = [];
-	for (let start = 0; start < points.length - 1; start += DIRECTIONS_COORDINATES - 1) {
-		const part = points.slice(start, start + DIRECTIONS_COORDINATES);
-		jobs.push(async (jobSignal: AbortSignal) => {
-			const data = await providerJson(`/directions/v5/mapbox/${profile}/${part.map(point => point.join(',')).join(';')}`, { geometries: 'geojson', overview: 'full', steps: 'false' }, key, transport, jobSignal);
-			if (data?.code === 'NoRoute' || data?.code === 'NoSegment') return fail(422, 'Mapbox could not find a route between some of these stops.');
-			const line = data?.routes?.[0]?.geometry;
-			if (data?.code !== 'Ok' || line?.type !== 'LineString' || !Array.isArray(line.coordinates) || line.coordinates.length < 2 || !line.coordinates.every(coordinate)) return fail(502, 'Mapbox returned an incomplete route line.');
-			return line.coordinates as MapCoordinate[];
-		});
-	}
-	const lines = await providerJobs(jobs, signal);
-	return lines.flatMap((line, index) => index && line[0].join() === lines[index - 1].at(-1)!.join() ? line.slice(1) : line);
+	const parts = paths.map(path => {
+		const points = path.filter((point, index) => !index || point.join() !== path[index - 1].join());
+		const first = jobs.length;
+		for (let start = 0; start < points.length - 1; start += DIRECTIONS_COORDINATES - 1) {
+			const part = points.slice(start, start + DIRECTIONS_COORDINATES);
+			jobs.push(async (jobSignal: AbortSignal) => {
+				const data = await providerJson(`/directions/v5/mapbox/${profile}/${part.map(point => point.join(',')).join(';')}`, { geometries: 'geojson', overview: 'full', steps: 'false' }, key, transport, jobSignal);
+				if (data?.code === 'NoRoute' || data?.code === 'NoSegment') return fail(422, 'Mapbox could not find a route between some of these stops.');
+				const line = data?.routes?.[0]?.geometry;
+				if (data?.code !== 'Ok' || line?.type !== 'LineString' || !Array.isArray(line.coordinates) || line.coordinates.length < 2 || !line.coordinates.every(coordinate)) return fail(502, 'Mapbox returned an incomplete route line.');
+				return line.coordinates as MapCoordinate[];
+			});
+		}
+		return { start: points[0], first, end: jobs.length };
+	});
+	const answers = await providerJobs(jobs, signal);
+	return parts.map(({ start, first, end }) => {
+		const lines = answers.slice(first, end);
+		return lines.length ? lines.flatMap((line, index) => index && line[0].join() === lines[index - 1].at(-1)!.join() ? line.slice(1) : line) : [start, start];
+	});
 }
 
 function clockSeconds(value: unknown, label: string): number {
@@ -245,7 +267,7 @@ const tenths = (value: number) => Math.round(value * 10) / 10;
 const inMinutes = (seconds: number) => tenths(seconds / 60);
 
 const STOP_CONSTRAINTS = ['priority', 'serviceMinutes', 'bufferMinutes', 'window'] as const;
-const ROUTE_CONSTRAINTS = ['rules', 'departAt', 'priorityMode', 'costSource', 'fixedStart', 'fixedEnd'] as const;
+const ROUTE_CONSTRAINTS = ['rules', 'departAt', 'priorityMode', 'costSource', 'fixedStart', 'fixedEnd', 'days'] as const;
 
 function choice<T extends string>(value: unknown, options: readonly [T, ...T[]], label: string): T {
 	if (absent(value)) return options[0];
@@ -254,6 +276,49 @@ function choice<T extends string>(value: unknown, options: readonly [T, ...T[]],
 function flag(value: unknown, fallback: boolean, label: string): boolean {
 	if (absent(value)) return fallback;
 	return typeof value === 'boolean' ? value : fail(400, `${label} must be true or false.`);
+}
+
+type DayOptions = RouteDayRules & { startDate?: string; skipWeekdays: number[] };
+/** Validates `days`; without it the route stays one continuous run. */
+function dayOptions(value: any, departAt: number, roundtrip: boolean): DayOptions | null {
+	if (absent(value)) return null;
+	if (typeof value !== 'object' || Array.isArray(value)) return fail(400, 'Days must be an object with working hours or minutes per day.');
+	const { maxMinutesPerDay, breakMinutes, maxDays, startDate, skipWeekdays } = value;
+	if (absent(value.dayEnd) && absent(maxMinutesPerDay)) return fail(400, 'Days need a dayEnd time or maxMinutesPerDay.');
+	const start = absent(value.dayStart) ? departAt : clockSeconds(value.dayStart, 'The day start');
+	if (start >= DAY_SECONDS) return fail(400, 'The day start must be before 24:00.');
+	if (!absent(maxMinutesPerDay) && !(typeof maxMinutesPerDay === 'number' && maxMinutesPerDay > 0 && maxMinutesPerDay <= 1440)) return fail(400, 'Minutes per day must be more than 0 and at most 1440.');
+	const dayEnd = absent(value.dayEnd) ? Infinity : clockSeconds(value.dayEnd, 'The day end');
+	if (dayEnd <= start) return fail(400, 'The day end must be after the day start.');
+	if (dayEnd < Infinity && dayEnd > start + DAY_SECONDS) return fail(400, 'A working day cannot be longer than 24 hours.');
+	const end = Math.min(dayEnd, absent(maxMinutesPerDay) ? Infinity : start + maxMinutesPerDay * 60);
+	const breakSeconds = absent(breakMinutes) ? 0 : typeof breakMinutes === 'number' && breakMinutes >= 0 ? breakMinutes * 60 : fail(400, 'Break minutes must be 0 or more.');
+	if (breakSeconds >= end - start) return fail(400, 'The break must be shorter than the working day.');
+	if (!absent(maxDays) && !(Number.isSafeInteger(maxDays) && maxDays >= 1)) return fail(400, 'The most days must be a whole number from 1.');
+	if (!absent(startDate)) {
+		const date = typeof startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(startDate) ? new Date(`${startDate}T00:00:00Z`) : null;
+		// A day such as 30 February rolls over to another date.
+		if (!date || Number.isNaN(date.getTime()) || !date.toISOString().startsWith(startDate)) return fail(400, 'The start date must be a date such as 2027-01-04.');
+	}
+	const skipped: unknown[] = absent(skipWeekdays) ? [] : Array.isArray(skipWeekdays) ? skipWeekdays : [skipWeekdays];
+	if (!skipped.every((day): day is number => Number.isInteger(day) && (day as number) >= 0 && (day as number) <= 6)) return fail(400, 'Skipped weekdays must be a list of numbers from 0 (Sunday) to 6 (Saturday).');
+	if (new Set(skipped).size === 7) return fail(400, 'At least one weekday must stay a working day.');
+	return {
+		start, end, breakSeconds, returnToStart: flag(value.returnToStart, roundtrip, 'returnToStart'), maxDays: absent(maxDays) ? Infinity : maxDays,
+		...(absent(startDate) ? {} : { startDate }), skipWeekdays: skipped
+	};
+}
+/** One date per day, passing over the skipped weekdays. */
+function dayDates({ startDate, skipWeekdays }: DayOptions, count: number): string[] {
+	if (!startDate) return [];
+	const date = new Date(`${startDate}T00:00:00Z`);
+	const next = () => date.setUTCDate(date.getUTCDate() + 1);
+	return Array.from({ length: count }, () => {
+		while (skipWeekdays.includes(date.getUTCDay())) next();
+		const label = date.toISOString().split('T')[0];
+		next();
+		return label;
+	});
 }
 
 /** Validates the constraint fields and turns them into solver indexes and seconds. */
@@ -290,11 +355,11 @@ function routeConstraints(input: any, stops: any[], roundtrip: boolean) {
 			priority: `A rule puts stop ${ids[0]} before ${ids[1]}, but strict priorities visit ${ids[1]} first.`
 		}[conflict.kind]);
 	}
-	return { constrained, rules, departAt, fixedStart, fixedEnd, priorityMode, costSource: choice(input.costSource, ['road', 'straight'], 'Cost source') };
+	return { constrained, days: dayOptions(input.days, departAt, roundtrip), rules, departAt, fixedStart, fixedEnd, priorityMode, costSource: choice(input.costSource, ['road', 'straight'], 'Cost source') };
 }
 
-async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[], profile: MapboxProfile, roundtrip: boolean, transport: typeof fetch, reveal: typeof revealUserVaultValue, signal?: AbortSignal) {
-	const { constrained, costSource, ...options } = routeConstraints(input, stops, roundtrip);
+async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[], profile: MapboxProfile, roundtrip: boolean, transport: typeof fetch, reveal: typeof revealUserVaultValue, guard: WorkGuard, signal?: AbortSignal) {
+	const { constrained, costSource, days, ...options } = routeConstraints(input, stops, roundtrip);
 	const road = costSource === 'road';
 	const key = road ? await keyFor(ownerId, input.vaultId, reveal) : '';
 	// Stops at one address share a matrix row, so each place is priced once.
@@ -305,36 +370,75 @@ async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[]
 		if (!placeOf.has(name)) { placeOf.set(name, places.length); places.push(stops[index].coordinates); }
 		return { ...stop, location: placeOf.get(name)! };
 	});
-	const costs = road ? await roadCosts(places, profile, key, transport, signal) : straightCosts(places, profile);
+	const costs = road ? await roadCosts(places, profile, key, transport, guard, signal) : straightCosts(places, profile, guard);
+	if (road) guard.resume();
 	const problem = { ...costs, ...options, stops: routeStops, roundtrip };
-	const order = orderRoute(problem);
-	const { visits, returnLeg, finish } = scheduleRoute(problem, order);
-	const path = order.map(index => stops[index].coordinates);
-	if (roundtrip) path.push(path[0]);
-	const coordinates = road ? await roadGeometry(path, profile, key, transport, signal) : path;
+	// The search sees the stops by ID, not in request order, so sending its answer back finds the same answer.
+	const last = stops.length - 1;
+	const pinned = (index: number) => index === 0 && options.fixedStart ? -1 : index === last && options.fixedEnd ? 1 : 0;
+	const listed = stops.map((_, index) => index).sort((a, b) => pinned(a) - pinned(b) || (stops[a].id < stops[b].id ? -1 : 1));
+	const inputOrder = new Array<number>(stops.length);
+	listed.forEach((index, at) => { inputOrder[index] = at; });
+	const searched = { ...problem, stops: listed.map(index => routeStops[index]), rules: options.rules.map(([before, after]): [number, number] => [inputOrder[before], inputOrder[after]]) };
+	const planned = days && planRouteDays(searched, days, { guard, inputOrder });
+	const original = (at: number) => listed[at];
+	const runs: RouteDay[] = planned
+		? planned.days.map(day => ({ ...day, ...(day.from === undefined ? {} : { from: original(day.from) }), visits: day.visits.map(visit => ({ ...visit, stop: original(visit.stop) })) }))
+		: [scheduleRoute(problem, orderRoute(searched, { guard, inputOrder }).map(original))];
+	const visits = runs.flatMap(run => run.visits);
+	const order = visits.map(visit => visit.stop);
+	const roundtrips = days ? days.returnToStart : roundtrip;
+	const pathOf = (run: RouteDay) => [...(run.from === undefined ? [] : [run.from]), ...run.visits.map(visit => visit.stop)];
+	const paths = runs.map(run => {
+		const path = pathOf(run).map(index => stops[index].coordinates);
+		if (roundtrips) path.push(path[0]);
+		return path.length > 1 ? path : [path[0], path[0]];
+	});
+	const lines = road ? await roadGeometry(paths, profile, key, transport, signal) : paths;
+	const coordinates = lines.length ? lines.flat() : [stops[0].coordinates, stops[0].coordinates];
 	const orderedStopIds = order.map(index => stops[index].id);
-	const schedule = visits.map(visit => ({
-		id: stops[visit.stop].id, arrive: clockText(visit.arrive), start: clockText(visit.start), depart: clockText(visit.depart),
+	const inDay = (day: number) => days ? { day } : {};
+	const schedule = runs.flatMap((run, day) => run.visits.map(visit => ({
+		id: stops[visit.stop].id, ...inDay(day), arrive: clockText(visit.arrive), start: clockText(visit.start), depart: clockText(visit.depart),
 		waitMinutes: inMinutes(visit.wait), lateMinutes: inMinutes(visit.late), travelMinutesFromPrevious: inMinutes(visit.travel), distanceMetersFromPrevious: tenths(visit.meters)
-	}));
-	const legs = visits.slice(1).map((visit, index) => ({ from: orderedStopIds[index], to: orderedStopIds[index + 1], travelMinutes: inMinutes(visit.travel), distanceMeters: tenths(visit.meters) }));
-	if (returnLeg) legs.push({ from: orderedStopIds.at(-1)!, to: orderedStopIds[0], travelMinutes: inMinutes(returnLeg.travel), distanceMeters: tenths(returnLeg.meters) });
+	})));
+	const legs = runs.flatMap((run, day) => {
+		const leg = (from: number, to: number, { travel, meters }: { travel: number; meters: number }) => ({ from: stops[from].id, to: stops[to].id, ...inDay(day), travelMinutes: inMinutes(travel), distanceMeters: tenths(meters) });
+		const path = pathOf(run);
+		const driven = run.from === undefined ? run.visits.slice(1) : run.visits;
+		return [...driven.map((visit, index) => leg(path[index], visit.stop, visit)), ...(run.returnLeg && path.length > 1 ? [leg(path.at(-1)!, path[0], run.returnLeg)] : [])];
+	});
 	const sum = (values: (number | undefined)[]) => values.reduce<number>((total, value) => total + (value ?? 0), 0);
-	const durationSeconds = tenths(sum(visits.map(visit => visit.travel)) + (returnLeg?.travel ?? 0));
-	const distanceMeters = tenths(sum(visits.map(visit => visit.meters)) + (returnLeg?.meters ?? 0));
+	const travelOf = (some: RouteDay[]) => tenths(sum(some.flatMap(run => run.visits.map(visit => visit.travel))) + sum(some.map(run => run.returnLeg?.travel)));
+	const metersOf = (some: RouteDay[]) => tenths(sum(some.flatMap(run => run.visits.map(visit => visit.meters))) + sum(some.map(run => run.returnLeg?.meters)));
+	const durationSeconds = travelOf(runs);
+	const distanceMeters = metersOf(runs);
+	const placed = new Set(order);
+	const visited = routeStops.filter((_, index) => placed.has(index));
+	const dates = days ? dayDates(days, runs.length) : [];
+	const dayPlan = days && planned ? {
+		days: runs.map((run, index) => ({
+			index, ...(dates.length ? { date: dates[index] } : {}), stopIds: run.visits.map(visit => stops[visit.stop].id), start: clockText(days.start), end: clockText(run.finish),
+			travelMinutes: inMinutes(travelOf([run])), serviceMinutes: inMinutes(sum(run.visits.map(visit => routeStops[visit.stop].serviceSeconds))), bufferMinutes: inMinutes(sum(run.visits.map(visit => routeStops[visit.stop].bufferSeconds))),
+			waitMinutes: inMinutes(sum(run.visits.map(visit => visit.wait))), distanceMeters: metersOf([run]),
+			...(run.breakStart === undefined ? {} : { break: { start: clockText(run.breakStart), end: clockText(run.breakStart + days.breakSeconds) } }),
+			geometry: { type: 'LineString' as const, coordinates: lines[index] }
+		})),
+		unassigned: planned.unassigned.map(({ stop, reason }) => ({ stopId: stops[original(stop)].id, reason }))
+	} : {};
 	return {
 		ok: true as const, orderedStopIds, geometry: { type: 'LineString' as const, coordinates }, distanceMeters, durationSeconds, schedule, legs,
 		totals: {
-			travelMinutes: inMinutes(durationSeconds), serviceMinutes: inMinutes(sum(routeStops.map(stop => stop.serviceSeconds))), bufferMinutes: inMinutes(sum(routeStops.map(stop => stop.bufferSeconds))),
-			waitMinutes: inMinutes(sum(visits.map(visit => visit.wait))), lateMinutes: inMinutes(sum(visits.map(visit => visit.late))), finish: clockText(finish), distanceMeters
+			travelMinutes: inMinutes(durationSeconds), serviceMinutes: inMinutes(sum(visited.map(stop => stop.serviceSeconds))), bufferMinutes: inMinutes(sum(visited.map(stop => stop.bufferSeconds))),
+			waitMinutes: inMinutes(sum(visits.map(visit => visit.wait))), lateMinutes: inMinutes(sum(visits.map(visit => visit.late))), finish: clockText(runs.at(-1)?.finish ?? days!.start), distanceMeters
 		},
 		violations: schedule.filter(visit => visit.lateMinutes > 0).map(visit => ({ type: 'window' as const, stopId: visit.id, lateMinutes: visit.lateMinutes })),
-		costSource, solver: 'thingtime-route-order' as const, cachePolicy: 'transient' as const,
+		...dayPlan, costSource, solver: 'thingtime-route-order' as const, cachePolicy: 'transient' as const,
 		notice: road ? NAVIGATION_NOTICE : 'Times and distances are straight-line estimates, not road directions.'
 	};
 }
 
-export async function mapboxOptimize(ownerId: string, input: any, transport: typeof fetch = fetch, reveal = revealUserVaultValue, signal?: AbortSignal) {
+export async function mapboxOptimize(ownerId: string, input: any, transport: typeof fetch = fetch, reveal = revealUserVaultValue, signal?: AbortSignal, guard = createWorkGuard({ holdMs: SERVER_HOLD_MS, freeBytes: freeHeapBytes })) {
 	const stops: unknown = input?.stops;
 	if (!Array.isArray(stops) || stops.length < 2) return fail(400, 'Choose at least 2 stops.');
 	if (!stops.every((stop: any) => stop && typeof stop.id === 'string' && stop.id && coordinate(stop.coordinates))) return fail(400, 'Every stop needs an ID and valid coordinates.');
@@ -344,7 +448,7 @@ export async function mapboxOptimize(ownerId: string, input: any, transport: typ
 	const roundtrip = input?.roundtrip !== false;
 	// Optimization v1 takes 12 stops and no constraints; it keeps serving those.
 	if (stops.length > 12 || ROUTE_CONSTRAINTS.some(name => !absent(input[name])) || stops.some((stop: any) => STOP_CONSTRAINTS.some(name => !absent(stop[name]))))
-		return constrainedOptimize(ownerId, input, stops, profile, roundtrip, transport, reveal, signal);
+		return constrainedOptimize(ownerId, input, stops, profile, roundtrip, transport, reveal, guard, signal).catch(refuseHeldServer);
 	const key = await keyFor(ownerId, input?.vaultId, reveal);
 	const coordinates = (stops as MapStop[]).map((stop) => stop.coordinates.join(',')).join(';');
 	const data = await providerJson(`/optimized-trips/v1/mapbox/${profile}/${coordinates}`, { geometries: 'geojson', overview: 'full', steps: 'false', source: 'first', destination: roundtrip ? 'any' : 'last', roundtrip: String(roundtrip) }, key, transport, signal);
