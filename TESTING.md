@@ -17867,6 +17867,7 @@ separate from deterministic discovery/lease tests.
   delayed stop shows `priorityDelay`. Send the same request to a server that
   only has `api.maps` 1.5.0: the client must not offer these fields there.
   `MAPS_FUZZ=25` runs the random checks on 25 times as many routes.
+  `MAPS_TIMING=1` also fails when 200, 350 or 500 stops take 5 seconds.
 - [ ] Optimize more than 12 stops with several at one address, then optimize the
   returned order again: the second reply has the same order, and the stops at
   one address keep their input order.
