@@ -1,7 +1,7 @@
 import { revealUserVaultValue } from '../lopu/userVault';
 import { freeHeapBytes } from '../serverWorkGuard';
 import { findRouteConflict, orderRoute, scheduleRoute, type RouteStop } from './routeOrder';
-import { SERVER_HOLD_MS, WorkGuardError, createWorkGuard } from '~/utils/workGuard';
+import { SERVER_HOLD_MS, WorkGuardError, createWorkGuard, type WorkGuard } from '~/utils/workGuard';
 import { MAPBOX_PROFILES, type MapCoordinate, type MapStop, type MapboxProfile } from '~/schemas/maps';
 
 const ORIGIN = 'https://api.mapbox.com';
@@ -96,8 +96,19 @@ function geocodeSuggestions(data: any) {
 	});
 }
 
+/** Optional search bias, in the forms Mapbox takes. Proximity is [lng, lat]. */
+function searchBias(input: any): { country?: string; proximity?: MapCoordinate } {
+	const { country, proximity } = input ?? {};
+	const codes: unknown[] = absent(country) ? [] : Array.isArray(country) ? country : [country];
+	if (!absent(country) && !(codes.length && codes.every(code => typeof code === 'string' && /^[a-z]{2}$/i.test(code)))) return fail(400, 'country must be a two-letter country code such as au, or a list of them.');
+	const near = absent(proximity) ? undefined : [proximity.lng, proximity.lat];
+	if (near && !coordinate(near)) return fail(400, 'proximity must be {lat, lng} with lat from -90 to 90 and lng from -180 to 180.');
+	return { country: codes.length ? codes.join(',').toLowerCase() : undefined, proximity: near as MapCoordinate | undefined };
+}
+
 export async function mapboxGeocode(ownerId: string, input: any, transport: typeof fetch = fetch, reveal = revealUserVaultValue, signal?: AbortSignal) {
 	if (input?.autocomplete !== undefined && typeof input.autocomplete !== 'boolean') return fail(400, 'Autocomplete must be true or false.');
+	const { country, proximity } = searchBias(input);
 	const permanent = input?.permanent === true;
 	const autocomplete = permanent ? false : input?.autocomplete ?? true;
 	const cachePolicy = permanent ? 'permanent-geocoding-only' as const : 'transient' as const;
@@ -116,7 +127,7 @@ export async function mapboxGeocode(ownerId: string, input: any, transport: type
 			if (signal?.aborted) return fail(499, 'Map request was cancelled.');
 			const queries = unique.slice(offset, offset + GEOCODE_BATCH_SIZE);
 			const data = await providerJson('/search/geocode/v6/batch', { permanent: String(permanent) }, key, transport, signal,
-				queries.map(query => ({ q: query, autocomplete, limit: permanent ? 1 : 8, types: ['address', 'street', 'place', 'locality'] })));
+				queries.map(query => ({ q: query, autocomplete, limit: permanent ? 1 : 8, types: ['address', 'street', 'place', 'locality'], country, proximity })));
 			if (!Array.isArray(data?.batch) || data.batch.length !== queries.length) return fail(502, 'Mapbox returned an incomplete address batch.');
 			queries.forEach((query, index) => byQuery.set(query, geocodeSuggestions(data.batch[index])));
 		}
@@ -131,7 +142,7 @@ export async function mapboxGeocode(ownerId: string, input: any, transport: type
 	if (!query) return fail(400, 'Enter an address.');
 	if (permanent && (typeof input?.expectedId !== 'string' || !input.expectedId)) return fail(400, 'Choose an address suggestion before saving it.');
 	const key = await keyFor(ownerId, input?.vaultId, reveal);
-	const data = await providerJson('/search/geocode/v6/forward', { q: query, autocomplete: String(autocomplete), permanent: String(permanent), limit: permanent ? '1' : '8', types: 'address,street,place,locality' }, key, transport, signal);
+	const data = await providerJson('/search/geocode/v6/forward', { q: query, autocomplete: String(autocomplete), permanent: String(permanent), limit: permanent ? '1' : '8', types: 'address,street,place,locality', ...(country ? { country } : {}), ...(proximity ? { proximity: proximity.join(',') } : {}) }, key, transport, signal);
 	const suggestions = geocodeSuggestions(data);
 	if (permanent && suggestions[0]?.id !== input.expectedId) return fail(409, 'The selected address changed. Search again before saving.');
 	return { ok: true as const, suggestions, cachePolicy };
@@ -155,17 +166,21 @@ async function providerJobs<T>(jobs: ((signal: AbortSignal) => Promise<T>)[], si
 }
 
 type Costs = { seconds: number[][]; meters: number[][] };
-const emptyCosts = (size: number): Costs => {
-	// Not a stop limit: refuses only a table this server has no memory for.
-	try { createWorkGuard({ holdMs: SERVER_HOLD_MS, freeBytes: freeHeapBytes }).allocate(size * size * 16); }
-	catch (error) { if (error instanceof WorkGuardError) return fail(503, 'The map service does not have enough free memory for this many different locations right now.'); throw error; }
+// Not a stop limit: refuses only work this server has no memory or time for.
+const refuseHeldServer = (error: unknown): never => {
+	if (!(error instanceof WorkGuardError)) throw error;
+	return fail(503, error.reason === 'memory' ? 'The map service does not have enough free memory for this many different locations right now.' : 'The map service could not finish ordering this many stops in time right now.');
+};
+const emptyCosts = (size: number, guard: WorkGuard): Costs => {
+	guard.allocate(size * size * 16);
 	return { seconds: Array.from({ length: size }, () => new Array(size).fill(0)), meters: Array.from({ length: size }, () => new Array(size).fill(0)) };
 };
 
-function straightCosts(places: MapCoordinate[], profile: MapboxProfile): Costs {
-	const costs = emptyCosts(places.length);
+function straightCosts(places: MapCoordinate[], profile: MapboxProfile, guard: WorkGuard): Costs {
+	const costs = emptyCosts(places.length, guard);
 	const radians = Math.PI / 180;
 	places.forEach(([fromLng, fromLat], from) => places.forEach(([toLng, toLat], to) => {
+		guard.step();
 		const half = Math.sin((toLat - fromLat) * radians / 2) ** 2 + Math.cos(fromLat * radians) * Math.cos(toLat * radians) * Math.sin((toLng - fromLng) * radians / 2) ** 2;
 		costs.meters[from][to] = 2 * 6_371_008.8 * Math.asin(Math.min(1, Math.sqrt(half))) * STRAIGHT_DETOUR;
 		costs.seconds[from][to] = costs.meters[from][to] * 3.6 / STRAIGHT_KMH[profile];
@@ -174,8 +189,8 @@ function straightCosts(places: MapCoordinate[], profile: MapboxProfile): Costs {
 }
 
 /** Road seconds and metres between every pair of distinct places. */
-async function roadCosts(places: MapCoordinate[], profile: MapboxProfile, key: string, transport: typeof fetch, signal?: AbortSignal): Promise<Costs> {
-	const costs = emptyCosts(places.length);
+async function roadCosts(places: MapCoordinate[], profile: MapboxProfile, key: string, transport: typeof fetch, guard: WorkGuard, signal?: AbortSignal): Promise<Costs> {
+	const costs = emptyCosts(places.length, guard);
 	if (places.length < 2) return costs;
 	const limits = profile === 'driving-traffic' ? MATRIX_LIMITS.traffic : MATRIX_LIMITS.standard;
 	const all = places.map((_, index) => index);
@@ -293,7 +308,7 @@ function routeConstraints(input: any, stops: any[], roundtrip: boolean) {
 	return { constrained, rules, departAt, fixedStart, fixedEnd, priorityMode, costSource: choice(input.costSource, ['road', 'straight'], 'Cost source') };
 }
 
-async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[], profile: MapboxProfile, roundtrip: boolean, transport: typeof fetch, reveal: typeof revealUserVaultValue, signal?: AbortSignal) {
+async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[], profile: MapboxProfile, roundtrip: boolean, transport: typeof fetch, reveal: typeof revealUserVaultValue, guard: WorkGuard, signal?: AbortSignal) {
 	const { constrained, costSource, ...options } = routeConstraints(input, stops, roundtrip);
 	const road = costSource === 'road';
 	const key = road ? await keyFor(ownerId, input.vaultId, reveal) : '';
@@ -305,9 +320,17 @@ async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[]
 		if (!placeOf.has(name)) { placeOf.set(name, places.length); places.push(stops[index].coordinates); }
 		return { ...stop, location: placeOf.get(name)! };
 	});
-	const costs = road ? await roadCosts(places, profile, key, transport, signal) : straightCosts(places, profile);
+	const costs = road ? await roadCosts(places, profile, key, transport, guard, signal) : straightCosts(places, profile, guard);
+	if (road) guard.resume();
 	const problem = { ...costs, ...options, stops: routeStops, roundtrip };
-	const order = orderRoute(problem);
+	// The search sees the stops by ID, not in request order, so sending its answer back finds the same answer.
+	const last = stops.length - 1;
+	const pinned = (index: number) => index === 0 && options.fixedStart ? -1 : index === last && options.fixedEnd ? 1 : 0;
+	const listed = stops.map((_, index) => index).sort((a, b) => pinned(a) - pinned(b) || (stops[a].id < stops[b].id ? -1 : 1));
+	const inputOrder = new Array<number>(stops.length);
+	listed.forEach((index, at) => { inputOrder[index] = at; });
+	const searched = { ...problem, stops: listed.map(index => routeStops[index]), rules: options.rules.map(([before, after]): [number, number] => [inputOrder[before], inputOrder[after]]) };
+	const order = orderRoute(searched, { guard, inputOrder }).map(at => listed[at]);
 	const { visits, returnLeg, finish } = scheduleRoute(problem, order);
 	const path = order.map(index => stops[index].coordinates);
 	if (roundtrip) path.push(path[0]);
@@ -334,7 +357,7 @@ async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[]
 	};
 }
 
-export async function mapboxOptimize(ownerId: string, input: any, transport: typeof fetch = fetch, reveal = revealUserVaultValue, signal?: AbortSignal) {
+export async function mapboxOptimize(ownerId: string, input: any, transport: typeof fetch = fetch, reveal = revealUserVaultValue, signal?: AbortSignal, guard = createWorkGuard({ holdMs: SERVER_HOLD_MS, freeBytes: freeHeapBytes })) {
 	const stops: unknown = input?.stops;
 	if (!Array.isArray(stops) || stops.length < 2) return fail(400, 'Choose at least 2 stops.');
 	if (!stops.every((stop: any) => stop && typeof stop.id === 'string' && stop.id && coordinate(stop.coordinates))) return fail(400, 'Every stop needs an ID and valid coordinates.');
@@ -344,7 +367,7 @@ export async function mapboxOptimize(ownerId: string, input: any, transport: typ
 	const roundtrip = input?.roundtrip !== false;
 	// Optimization v1 takes 12 stops and no constraints; it keeps serving those.
 	if (stops.length > 12 || ROUTE_CONSTRAINTS.some(name => !absent(input[name])) || stops.some((stop: any) => STOP_CONSTRAINTS.some(name => !absent(stop[name]))))
-		return constrainedOptimize(ownerId, input, stops, profile, roundtrip, transport, reveal, signal);
+		return constrainedOptimize(ownerId, input, stops, profile, roundtrip, transport, reveal, guard, signal).catch(refuseHeldServer);
 	const key = await keyFor(ownerId, input?.vaultId, reveal);
 	const coordinates = (stops as MapStop[]).map((stop) => stop.coordinates.join(',')).join(';');
 	const data = await providerJson(`/optimized-trips/v1/mapbox/${profile}/${coordinates}`, { geometries: 'geojson', overview: 'full', steps: 'false', source: 'first', destination: roundtrip ? 'any' : 'last', roundtrip: String(roundtrip) }, key, transport, signal);

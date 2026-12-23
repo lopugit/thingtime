@@ -119,6 +119,8 @@ async function browserAcceptance(fixturePath) {
   const out=fixture.evidence;
   const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--disable-background-networking','--disable-component-update','--no-proxy-server']});
   const context=await browser.newContext({viewport:{width:1440,height:1000}});
+  // This run covers the native drawer, which only the desktop app still draws.
+  await context.addInitScript(()=>{window.thingtimeDesktop={platform:'darwin'};});
   context.setDefaultTimeout(15_000);context.setDefaultNavigationTimeout(90_000);
   let page=await context.newPage(); let observedDataPlane; const errors=[];const steps=[];const measurements=[];
   const note=async step=>{steps.push(step);await writeFile(join(out,'progress.json'),JSON.stringify(steps,null,2));};

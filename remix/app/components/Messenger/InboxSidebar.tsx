@@ -2,6 +2,8 @@ import { PresentedImage } from '../Media/PresentedImage';
 import React from 'react';
 import { Box, Button, Flex, Input } from '@chakra-ui/react';
 
+import { NameWithBadges } from '~/components/Badges/UserBadges';
+import { badgeUserId } from '~/components/Badges/userBadgesCore';
 import { chatAvatarMembers, chatRowFields, inboxConversations } from './chatRowFields';
 import { aiProviderAvatar, externalSourceAvatar, type ChatSummary, type MessengerProfile } from './messengerTypes';
 import { LOPU_CONTACT, matchesLopuContact } from './lopuContact';
@@ -136,12 +138,9 @@ export const useInboxSearch = (api: MessengerApi, lopu: boolean): InboxSearch =>
 
 export const InboxSearchInput = ({ search, lopu }: { search: InboxSearch; lopu: boolean }) => (
   <Input
-    size="sm"
     value={search.query}
     onChange={(event) => search.setQuery(event.target.value)}
     placeholder={lopu ? 'Search people or Lopu to message…' : 'Search people to message…'}
-    borderRadius="var(--tt-radius-pill, 999px)"
-    background="var(--tt-surface, #fafafa)"
   />
 );
 
@@ -221,8 +220,12 @@ export const InboxSearchResults = ({
 									getUserDisplayName(person).slice(0, 1).toUpperCase()
 								)}
               </Flex>
-              <Box fontSize="13px">
-                <Box fontWeight={600}>{getUserDisplayName(person)}</Box>
+              <Box fontSize="13px" minWidth={0}>
+                <NameWithBadges userId={badgeUserId(person)} size="xs">
+                  <Box fontWeight={600} overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap">
+                    {getUserDisplayName(person)}
+                  </Box>
+                </NameWithBadges>
                 <Box color="var(--tt-muted, #9a9aa6)" fontSize="11px">
                   {getUserIdentityDetail(person)}
                 </Box>
@@ -320,8 +323,12 @@ export const InboxSidebar = (props: InboxSidebarProps) => {
               <StackedAvatars chat={chat} viewerId={props.viewerId} />
               <Box flex={1} minWidth={0}>
                 <Flex align="baseline" gap={2}>
-									<Box fontSize="13.5px" fontWeight={unread ? 800 : 600} overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap" flex={1}>
-                    {row.name}
+                  <Box flex={1} minWidth={0}>
+                    <NameWithBadges userId={row.personId} size="xs">
+                      <Box fontSize="13.5px" fontWeight={unread ? 800 : 600} overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap">
+                        {row.name}
+                      </Box>
+                    </NameWithBadges>
                   </Box>
                   {row.time ? (
                     <Box fontSize="10px" color="var(--tt-faint, #b9b9c3)" flexShrink={0}>

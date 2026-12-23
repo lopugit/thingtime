@@ -81,15 +81,16 @@ export const THING_PAGE_SLOT_NAMES = [
 	'thing-scheduled',
 	'thing-comments'
 ] as const;
-export const PROFILE_PAGE_SLOT_NAMES = ['profile-banner', 'profile-avatar', 'profile-bio', 'profile-relationships', 'profile-heatmap', 'profile-filters', 'profile-composer', 'profile-posts'] as const;
+export const PROFILE_PAGE_SLOT_NAMES = ['profile-banner', 'profile-avatar', 'profile-badges', 'profile-bio', 'profile-relationships', 'profile-heatmap', 'profile-filters', 'profile-composer', 'profile-posts'] as const;
 export const THINGS_PAGE_SLOT_NAMES = ['things-settings', 'things-create', 'things-search', 'things-sort', 'things-group', 'things-breadcrumbs', 'things-tree', 'things-pinned', 'things-content'] as const;
 // The feed's; `feed-post` repeats, one per post, keyed by data-user-shell-key.
 export const FEED_PAGE_SLOT_NAMES = ['feed-algorithm', 'feed-filters', 'feed-local', 'feed-advanced', 'feed-composer', 'feed-memories', 'feed-post', 'feed-loading', 'feed-sentinel'] as const;
 // Messages'; `messages-chat-photo` repeats inside Chats rows, keyed `<chat id>~1`
-// or `~2`, and `messages-section-menu` inside Spaces sections, keyed by section.
-export const MESSAGES_PAGE_SLOT_NAMES = ['messages-lopu-toggle', 'messages-search', 'messages-search-results', 'messages-chat-photo', 'messages-spaces-add', 'messages-space-settings', 'messages-section-menu', 'messages-conversation'] as const;
-// The notification history's; `notifications-row` repeats, one per notification, keyed by data-user-shell-key.
-export const NOTIFICATIONS_PAGE_SLOT_NAMES = ['notifications-search', 'notifications-type', 'notifications-since', 'notifications-until', 'notifications-row-body'] as const;
+// or `~2`, `messages-chat-badges` beside a direct message's name in either list,
+// keyed by chat, and `messages-section-menu` inside Spaces sections, keyed by section.
+export const MESSAGES_PAGE_SLOT_NAMES = ['messages-lopu-toggle', 'messages-search', 'messages-search-results', 'messages-chat-photo', 'messages-chat-badges', 'messages-spaces-add', 'messages-space-settings', 'messages-section-menu', 'messages-conversation'] as const;
+// The notification history's; the actor's badges and a rich-text body repeat, one per notification, keyed by data-user-shell-key.
+export const NOTIFICATIONS_PAGE_SLOT_NAMES = ['notifications-search', 'notifications-type', 'notifications-since', 'notifications-until', 'notifications-row-badges', 'notifications-row-body'] as const;
 // Whole native rows or lists, filled only for Builder pages saved before their
 // row templates; the default pages draw each row's fields as blocks instead.
 export const LEGACY_ROW_SLOT_NAMES = ['notifications-row', 'messages-list', 'components-card'] as const;

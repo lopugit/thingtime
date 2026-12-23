@@ -137,6 +137,21 @@ export function usesBuilderParity(value: unknown): boolean {
 	});
 }
 
+/** Focus, blur and scroll tt-effect triggers. Older runtimes do not know
+ * these `on` values and would treat them as mount. */
+export const EFFECT_POINTER_REQUIREMENTS = {
+	'api.webpages-resolve': '1.32.0'
+} as const;
+
+const EFFECT_POINTER_ONS = new Set(['focus', 'blur', 'scroll']);
+
+export function usesEffectPointerTriggers(value: unknown): boolean {
+	return hasAuthoredNode(value, (node) => {
+		if (node.tag !== 'tt-effect' || !node.props || typeof node.props !== 'object') return false;
+		return EFFECT_POINTER_ONS.has(String((node.props as Record<string, unknown>).on));
+	});
+}
+
 /** Component → blocks expansion of the React-parity operators: element
  * blocks with value (text runs), part (ttEach before/after/empty, tt-dialog
  * trigger/close) and wrap (ttUse/ttSlot/ttLet), and tt-effect / tt-dialog

@@ -7,6 +7,7 @@ import {
 	NAV_VARIANTS,
 	NAV_VARIANT_CACHE_KEY,
 	NAV_VARIANT_LABELS,
+	NAV_VARIANT_OPTIONS,
 	isBuilderNavVariant,
 	isInterfaceMode,
 	isNavVariant,
@@ -19,22 +20,26 @@ import {
 	writeNavVariantCache
 } from './navVariant';
 
-test('classic is the default and every unknown value falls back to it', () => {
-	assert.equal(DEFAULT_NAV_VARIANT, 'classic');
+test('Halo is the default, and Classic and every unknown value fall back to it', () => {
+	assert.equal(DEFAULT_NAV_VARIANT, 'halo');
+	assert.equal(DEFAULT_BUILDER_NAV_VARIANT, 'halo');
+	assert.equal(normalizeNavVariant('classic'), 'halo');
 	for (const junk of [undefined, null, '', 'Halo', 'sidebar', 3, {}, ['halo']]) {
-		assert.equal(normalizeNavVariant(junk), 'classic');
+		assert.equal(normalizeNavVariant(junk), 'halo');
 		assert.equal(isNavVariant(junk), false);
 		assert.equal(isInterfaceMode(junk), false);
 	}
 });
 
-test('every variant is accepted verbatim, has a label and only classic is built in', () => {
+test('every variant has a label, only classic is built in, and only the Builder variants are offered', () => {
 	assert.deepEqual([...NAV_VARIANTS], ['classic', 'halo', 'command', 'orbit']);
 	for (const variant of NAV_VARIANTS) {
-		assert.equal(normalizeNavVariant(variant), variant);
+		assert.equal(isNavVariant(variant), true);
 		assert.ok(NAV_VARIANT_LABELS[variant].trim().length > 0);
 		assert.equal(isBuilderNavVariant(variant), variant !== 'classic');
 	}
+	assert.deepEqual([...NAV_VARIANT_OPTIONS], ['halo', 'command', 'orbit']);
+	for (const variant of NAV_VARIANT_OPTIONS) assert.equal(normalizeNavVariant(variant), variant);
 });
 
 test('Builder variants map to the thingtime suite page keys', () => {
@@ -43,48 +48,41 @@ test('Builder variants map to the thingtime suite page keys', () => {
 	assert.equal(navVariantPageKey('orbit'), 'thingtime-nav-orbit');
 });
 
-test('nothing saved means native Thingtime with the classic navbar', () => {
-	assert.deepEqual(resolveNavPreference(undefined, undefined), { mode: 'native', variant: 'classic', builderVariant: 'command' });
-	assert.deepEqual(resolveNavPreference('sideways', 'sidebar'), { mode: 'native', variant: 'classic', builderVariant: 'command' });
-	assert.deepEqual(resolveNavPreference(undefined, 'classic'), { mode: 'native', variant: 'classic', builderVariant: 'command' });
+test('nothing saved, or nothing usable saved, means Builder Thingtime with Halo', () => {
+	const halo = { mode: 'builder', variant: 'halo', builderVariant: 'halo' };
+	assert.deepEqual(resolveNavPreference(undefined, undefined), halo);
+	assert.deepEqual(resolveNavPreference('sideways', 'sidebar'), halo);
+	assert.deepEqual(resolveNavPreference(undefined, 'classic'), halo);
+	assert.deepEqual(resolveNavPreference('builder', undefined), halo);
+	assert.deepEqual(resolveNavPreference('builder', 'classic'), halo);
 });
 
-test('a saved Builder style without a saved mode keeps Builder Thingtime', () => {
-	for (const variant of ['halo', 'command', 'orbit'] as const) assert.deepEqual(resolveNavPreference(undefined, variant), { mode: 'builder', variant, builderVariant: variant });
+test('a saved Builder style is drawn with or without a saved mode', () => {
+	for (const variant of ['halo', 'command', 'orbit'] as const) {
+		assert.deepEqual(resolveNavPreference(undefined, variant), { mode: 'builder', variant, builderVariant: variant });
+		assert.deepEqual(resolveNavPreference('builder', variant), { mode: 'builder', variant, builderVariant: variant });
+	}
 });
 
-test('a saved mode wins, and native keeps the remembered Builder style for switching back', () => {
-	assert.deepEqual(resolveNavPreference('native', 'orbit'), { mode: 'native', variant: 'classic', builderVariant: 'orbit' });
-	assert.deepEqual(resolveNavPreference('builder', 'orbit'), { mode: 'builder', variant: 'orbit', builderVariant: 'orbit' });
+test('a saved native mode gets Halo, whatever Builder style was stored beside it', () => {
+	assert.deepEqual(resolveNavPreference('native', 'orbit'), { mode: 'builder', variant: 'halo', builderVariant: 'halo' });
+	assert.deepEqual(resolveNavPreference('native', 'command'), { mode: 'builder', variant: 'halo', builderVariant: 'halo' });
+	assert.deepEqual(resolveNavPreference('native', undefined), { mode: 'builder', variant: 'halo', builderVariant: 'halo' });
+	assert.deepEqual(resolveNavPreference('native', 'classic'), { mode: 'builder', variant: 'halo', builderVariant: 'halo' });
 });
 
-test('builder mode with no Builder style draws Command', () => {
-	assert.equal(DEFAULT_BUILDER_NAV_VARIANT, 'command');
-	assert.deepEqual(resolveNavPreference('builder', undefined), { mode: 'builder', variant: 'command', builderVariant: 'command' });
-	assert.deepEqual(resolveNavPreference('builder', 'classic'), { mode: 'builder', variant: 'command', builderVariant: 'command' });
-});
-
-test('choosing Classic keeps the remembered Builder style, so switching back restores it', () => {
-	// Saved settings after a choice, as useNavVariant's setVariant writes them.
-	const choose = (saved: { mode?: string; variant?: string }, variant: (typeof NAV_VARIANTS)[number]) => {
+test('choosing a navbar saves that style with builder mode, and Classic saves Halo', () => {
+	for (const variant of NAV_VARIANT_OPTIONS) {
 		const choice = navVariantChoice(variant);
-		return { mode: choice.mode, variant: choice.builderVariant ?? saved.variant };
-	};
-	let saved = choose({}, 'orbit');
-	assert.deepEqual(saved, { mode: 'builder', variant: 'orbit' });
-	saved = choose(saved, 'classic');
-	assert.deepEqual(saved, { mode: 'native', variant: 'orbit' });
-	const native = resolveNavPreference(saved.mode, saved.variant);
-	assert.deepEqual(native, { mode: 'native', variant: 'classic', builderVariant: 'orbit' });
-	// Switching back to Builder Thingtime chooses the remembered style.
-	const back = choose(saved, native.builderVariant);
-	assert.equal(resolveNavPreference(back.mode, back.variant).variant, 'orbit');
-	// Classic with nothing remembered saves no style.
-	assert.deepEqual(navVariantChoice('classic'), { mode: 'native' });
+		assert.deepEqual(choice, { mode: 'builder', builderVariant: variant });
+		// What was saved draws the chosen navbar again.
+		assert.equal(resolveNavPreference(choice.mode, choice.builderVariant).variant, variant);
+	}
+	assert.deepEqual(navVariantChoice('classic'), { mode: 'builder', builderVariant: 'halo' });
 });
 
 test('the first-paint cache round-trips and normalises a corrupt value', () => {
-	assert.equal(readNavVariantCache(), 'classic', 'no window reads the default');
+	assert.equal(readNavVariantCache(), 'halo', 'no window reads the default');
 	const store = new Map<string, string>();
 	const previous = (globalThis as any).window;
 	(globalThis as any).window = {
@@ -94,10 +92,13 @@ test('the first-paint cache round-trips and normalises a corrupt value', () => {
 		writeNavVariantCache('orbit');
 		assert.equal(store.get(NAV_VARIANT_CACHE_KEY), '"orbit"');
 		assert.equal(readNavVariantCache(), 'orbit');
+		// A device that last drew Classic paints Halo first now.
+		store.set(NAV_VARIANT_CACHE_KEY, '"classic"');
+		assert.equal(readNavVariantCache(), 'halo');
 		store.set(NAV_VARIANT_CACHE_KEY, '"sidebar"');
-		assert.equal(readNavVariantCache(), 'classic');
+		assert.equal(readNavVariantCache(), 'halo');
 		store.set(NAV_VARIANT_CACHE_KEY, '{not json');
-		assert.equal(readNavVariantCache(), 'classic');
+		assert.equal(readNavVariantCache(), 'halo');
 	} finally {
 		(globalThis as any).window = previous;
 	}

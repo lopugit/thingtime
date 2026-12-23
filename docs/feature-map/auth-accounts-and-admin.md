@@ -198,6 +198,13 @@ private draft API, editor recovery, account isolation and independent media copi
 
 `GET/POST /api/v1/settings/lopu-prompt` exposes the shared public base prompt, the authenticated account's private instruction checklist, and admin-only base edits. `settings/lopuPromptSettings.ts` stores the shared revision in home settings and personal revisions in protected account metadata through `users.ts`; public user projections omit that text. `promptSettingsCore.ts` bounds inputs and composes enabled preferences. Revision comparisons reject stale writes. `LopuPromptSettings.tsx` serves Settings → Lopu and Settings → Admin; account-keyed mounting and private in-memory caching prevent cross-account drafts. Prompt text never grants server tool authority. Routes, concurrent save conflicts, disabled entries and private response handling are covered by `test:lopu` and `test:settings`.
 
+`components/Lopu/lopuChatStore.ts` owns account-scoped AI defaults and per-chat
+credential choices. Explicit unavailable send choices fail before dispatch;
+saved unavailable pins remain selected. Async chat writes and their list-read
+fences belong to the starting account generation, including create/rename/delete
+results, failures and cache writes. `test:lopu-ui` covers delayed completions,
+switch-away/return, queued credential refusal and independent chat routing.
+
 
 ## Password manager
 
@@ -828,6 +835,40 @@ When adding a new poller, register it through `activityInterval` or
 `subscribeBackgroundRefresh` (unlisted ids fall under `web.other`), or add a
 switch to the catalogue and check it before starting native or server loops.
 Tests: `npm --prefix remix run test:automation`.
+
+## User badges
+
+Admins give saved badge Things to users; recipients choose which ones show.
+
+| Concern | Path |
+| --- | --- |
+| Assign, unassign, visibility, batched list, admin candidates | `app/api/utils/badges/userBadges.ts` |
+| Route (`api.user-badges` 1.1.0) | `app/routes/api/v1/users/badges/_badges.tsx` |
+| Audience-checked batch reads by id | `readReferencedThings` in `app/api/utils/things/things.ts` |
+| Render Component parsing | `app/components/Thingtime/renderComponentDeclaration.ts` |
+| Badge slot beside a name (`UserBadges`, `NameWithBadges`) | `app/components/Badges/UserBadges.tsx` |
+| Batched, cached client reads (`useUserBadges`) | `app/components/Badges/userBadgesStore.ts`, `userBadgesCore.ts` |
+| "Show user badges" preference, "Your badges", admin modal and its picker | `app/components/Badges/userBadgePreferences.ts`, `OwnBadges.tsx`, `AdminUserBadges.tsx`, `BadgePicker.tsx` |
+| Display-only drawing of a resolved Component | `app/components/Thingtime/RenderComponentDisplay.tsx` |
+| Slot mounts | `app/components/Feed/PostCard.tsx` (header, shared original, comment), `app/components/Profile/ProfilePage.tsx` (native header, Builder slot `profile-badges`), people in search (`Search/SearchPage.tsx`), Messages (`Messenger/`: message authors, people found, direct messages, members, requests; Builder slot `messages-chat-badges`), notification actors (`Notifications/NotificationRow.tsx`, also the bell; Builder slot `notifications-row-badges`), post viewers, friend requests, subspace moderators and `User/UserCard.tsx` |
+
+Badge designs are saved Things (a Thing with a render Component, or a
+Component). Source holds no badge design, name or preset list. To show badges
+on a new surface, wrap the name in `<NameWithBadges userId={badgeUserId(person)}>`
+(`badgeUserId` leaves out synced and temporary authors); do not add a
+badge field to an author projection.
+
+Assignments are protected, home-pinned `user-badge` rows (FUNDAMENTALS §3): root
+`targetId` is the recipient and `uniqueKeys` dedupes (user, badge). They grant
+nothing. `readReferencedThings` runs `canViewInherited` for the current viewer
+without link capability, so a row naming an unlisted Thing does not disclose
+it; use it, not `getThings` or `findViewableThing`, whenever a record merely
+names another Thing. GET accepts a session or anonymous caller. `assign`,
+`unassign` and GET `candidates=1` need `requireAdmin`; `visibility` needs the session user to be the
+row's `targetId`, admins included. No token scope can grant these, so
+the permissions table has no row for them. Run `test:user-badges`,
+`test:api-capabilities` and `scripts/verify-user-badges.mjs`, then the "User
+badges" checklist in `TESTING.md`.
 
 ## Agent token requests
 
