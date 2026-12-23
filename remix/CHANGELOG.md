@@ -19,14 +19,38 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   Before, they were dropped and default pins showed. A marker is its own form,
   in a Component and on a page: its button never sends or waits for a field in
   another marker. A slow marker template shows one **Keep drawing** below the
-  map. Reference discovery takes nothing from point data.
-  Template schema 1.16.0; no API change. **Claude (AI)**
+  map. Reference discovery takes nothing from point data, and only the owner of
+  a shared Component or page adds a marker control whose Action comes from the
+  point, or changes that data. Template schema 1.16.0, `api.things` 1.84.2,
+  `api.things-update` 1.44.2. **Claude (AI)**
 - 2026-12-24: **Enter in a list row runs that row's button.** In a keyed
   `ttEach` row, Enter pressed the first Action button of the whole Component or
   fieldset, so typing in one row could run another row's Action. It now looks in
   the field's own row or map marker first, then in the rest of the form, and
   skips the buttons of other rows. A `$ui` `query` step with `form: true` also
   reads its own row's field when rows share a name. **Claude (AI)**
+- 2026-12-24: **Shared pages find every Action and file reference.** Saving,
+  copying and backing up a shared Component or page now read references from
+  every position a control can be written in. Only the owner adds a control
+  whose Action is chosen by a value, or changes that value. APIs: `api.things` 1.84.1,
+  `api.things-update` 1.44.1, `api.things-fork` 1.9.1. **Claude (AI)**
+- 2026-12-23: **Put a group inside another group.** In the custom audience
+  picker, **Groups inside a group** lets you tick other groups and roles of
+  yours as members. Everyone in them then gets what the outer group is given,
+  including runs, and loses it as soon as the link is broken. Shared password
+  vaults still count direct members only. APIs: `api.groups` 1.4.0
+  (`memberGroupIds`, `addMemberGroupIds`, `removeMemberGroupIds`,
+  `memberGroups`), `api.groups-audience-sources` 1.2.0. Release note: older
+  code on the same database (an old preview, or a rollback) does not know
+  nested groups. There a `memberIds` replacement also deletes the nested links
+  and `memberCount` counts them as people. Access fails closed. **Claude (AI)**
+- 2026-12-24: **A Component redraws only for the page state it reads.** A
+  select, collection, dialog or effect inside a saved Component no longer
+  redraws when an unrelated page-state key changes, and neither does a control
+  that uses `$ui` `op: "query"`. Components whose keys did not change no longer
+  build or serialise their data either. `tt-change` and `tt-mapbox` still
+  redraw on every change. `test:builder-rerenders:browser` checks a page with
+  one Component of each kind. **Claude (AI)**
 - 2026-12-23: **An app can save in each person's own private folder.** A server
   Action with `appData: true` works only in one private folder of the person
   who runs it. The first press asks once per app, storage is theirs, and the
@@ -536,6 +560,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-24: **Pinned items load in the desktop app.** The Things page showed
+  "The selected sync server changed." there, because the page named its own
+  local address as the server. Reads, writes, storage settings and metadata now
+  name the server the app forwards to. A request that names a different server
+  is still refused. — Claude (AI)
 - 2026-12-24: **A re-render checker for Builder pages.**
   `check:builder-rerenders` mounts an exported page in the real renderer,
   changes one page-state key and lists every Component React rendered again; it

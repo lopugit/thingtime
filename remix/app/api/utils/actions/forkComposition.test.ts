@@ -76,6 +76,20 @@ test('fork refuses unavailable files and cleans only its new partial uploads', a
 	assert.deepEqual(f.removedFiles, [{ owner: 'copier', input: { id: 'copy-att_source', targetId: 'new-1' } }]);
 });
 
+test('fork copies a file in a dialog trigger when the copier can read it, and otherwise leaves it', async () => {
+	for (const readable of [true, false]) {
+		const f = fixture(), copy = f.deps.copyFile;
+		f.composition.docs.get('component')!.crystal!.render = { tag: 'tt-dialog', props: { triggerContent: { tag: 'img', props: { src: url('att_trigger') } } }, children: [{ tag: 'img', props: { src: '{image}' } }] };
+		f.deps.copyFile = async (...args) => args[1] === 'att_trigger' && !readable ? { ok: false, status: 404, error: 'Attachment not found' } : copy(...args);
+		const result = await forkComposition(viewer, f.composition, f.deps);
+		assert.ok(result.ok, JSON.stringify(result));
+		assert.equal(result.filesCopied, readable ? 3 : 2);
+		const { crystal } = f.created.find((doc) => doc.thingtime.includes('component'));
+		assert.equal(crystal.render.props.triggerContent.props.src, url(readable ? 'copy-att_trigger' : 'att_trigger'));
+		assert.equal(crystal.savedArgs.image, url('copy-att_source'));
+	}
+});
+
 test('fork copies relational galleries and preserves their binding when also embedded in a page', async () => {
 	const f = fixture();
 	const data: any = { shareId: 'data', ownerId: 'author', thingtime: ['data'], crystal: { title: 'Gallery' } };

@@ -10,7 +10,7 @@ import { scrollBehavior, scrollBlock, useReveal } from '../Kinds/reveal';
 import { BlockErrorBoundary } from './BlockErrorBoundary';
 import { contentSlot } from './contentSlots';
 import { ComponentCollection, RowItemKey } from './ComponentCollection';
-import { ComponentDataScope } from './ComponentSelect';
+import { ComponentDataScope, PAGE_QUERY, useDataScope } from './ComponentSelect';
 import { ComponentInstanceIdentity } from './componentInstanceIdentity';
 import { useWebpageRuntime } from './webpageRuntime';
 import React from 'react';
@@ -37,7 +37,7 @@ import { ComponentUploadEnabled } from './ComponentUpload';
 import { BuilderEditing, ComponentDialog, NativeControlsEnabled } from './NativeComponentControls';
 import { defaultsFromArgs, markerScope, sanitizeArgSpecs, resolveDrawnValue, resolveTemplate, resolveLetScope, templateScope } from '../ComponentsLibrary/componentTemplate';
 import { type TtActionConfirmHandler, type TtActionUnownedHandler } from '../Actions/useTtActionClicks';
-import { LiveTemplate, useThingSource } from './liveComponent';
+import { LiveTemplate, useKept, useThingSource } from './liveComponent';
 import { showsSharedCopyPrompt } from './sourceFailure';
 import { SharedSourceCopyPrompt } from './SharedSourceCopyPrompt';
 import { htmlToNode } from './htmlToNode';
@@ -751,7 +751,7 @@ const ComponentBlockView = ({
 	const held = useContentExecutionHeld(component?.executionHeld);
 	interactive = interactive && !held;
 	const crystal = component?.crystal;
-	const inheritedScope = React.useContext(ComponentDataScope);
+	const inheritedScope = useDataScope();
 	const markerInstance = React.useContext(ComponentInstanceIdentity);
 	const specs = React.useMemo(() => sanitizeArgSpecs(crystal?.args), [crystal?.args]);
 	const boundArgs = resolveBlockArguments(block, inheritedScope, !!markerInstance);
@@ -939,7 +939,7 @@ export type WebpageBlocksRendererProps = {
 };
 
 const SourceBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock }) => {
- const inheritedScope = React.useContext(ComponentDataScope);
+ const inheritedScope = useDataScope();
  const args = resolveBlockArguments(props.block, inheritedScope);
  const source = useBlockSource(props.block, args, !!props.interactive);
  const scope = { ...args, ...source.scope };
@@ -953,8 +953,14 @@ const SourceBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock }
  const data = React.useMemo(() => binding && Array.isArray(source.scope.result) ? indexCollectionRows(source.scope.result, binding.groupBy) : undefined, [binding, source.scope.result]);
  const parentPage = inheritedScope.page as { collections?: Record<string, unknown> } | undefined;
  const collections = React.useMemo(() => binding ? { ...parentPage?.collections, [binding.as]: data } : undefined, [binding, data, parentPage?.collections]);
+ // What this block shares with its children stays the same object while only
+ // page state changes: they read that apart (useDataScope).
+ const pageScope = React.useContext(ComponentDataScope);
+ const page = React.useMemo(() => collections ? { page: { ...parentPage, collections } } : {}, [parentPage, collections]);
+ const { query, ...sourceScope } = source.scope;
+ const shared = useKept({ ...pageScope, ...args, ...sourceScope, ...(PAGE_QUERY in pageScope ? {} : { query }), ...page });
  if (props.block.source?.passive === true) return (
-  <ComponentDataScope.Provider value={{ ...inheritedScope, ...scope, ...(collections ? { page: { ...parentPage, collections } } : {}) }}>
+  <ComponentDataScope.Provider value={shared}>
    <BlockView {...props} block={block} />
   </ComponentDataScope.Provider>
  );
@@ -1000,7 +1006,7 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
  const authoredRef = React.useRef<HTMLElement>(null);
  const mediaUrl = useSharedMediaUrl();
  React.useLayoutEffect(() => register?.(block.id, authoredRef.current), [register, block.id, block.tag, block.type, chrome?.seamlessMode]);
- const scope = React.useContext(ComponentDataScope);
+ const scope = useDataScope();
  const caller = React.useContext(TemplateCallerScope);
  const rowItemKey = React.useContext(RowItemKey);
  const runtime = useWebpageRuntime();
@@ -1165,7 +1171,7 @@ const BlockView = (
 	const style = useBlockCss(plainRef, block.css, mediaUrl);
 	// A component block can be an #id link target and reveal itself when its
 	// data-tt-reveal binding changes, like an element block.
-	const blockScope = React.useContext(ComponentDataScope);
+	const blockScope = useDataScope();
 	const anchorProps = block.type === 'component' && block.props ? block.props : undefined;
 	const revealed = anchorProps && anchorProps['data-tt-reveal'] !== undefined ? resolveBlockProps({ reveal: anchorProps['data-tt-reveal'] }, blockScope).reveal : undefined;
 	useReveal(plainRef, revealed, !chrome && !props.seamless && !!interactive, { behavior: anchorProps?.['data-tt-reveal-behavior'], block: anchorProps?.['data-tt-reveal-block'] });

@@ -7,6 +7,7 @@ import { recordApiCall } from './apiRequestLog';
 import { changesRootIdentity, rootIdentity } from '../utils/rootIdentity';
 import { useDataPlane } from './useDataPlane';
 import { EXPECTED_DATA_PLANE_HEADER } from '../utils/dataPlane';
+import { requestApiOrigin } from '../utils/electronBridge';
 import { requireThingtimeCapability } from '../api/utils/capabilities/requireCapability.client';
 
 export function useAsyncFetcher() {
@@ -34,7 +35,8 @@ export function useAsyncFetcher() {
         await requireThingtimeCapability('api.mongodb-endpoint', '1.1.0');
         headers.set(EXPECTED_DATA_PLANE_HEADER, expectedPlane);
       }
-      if (nextOpts.expectedApiOrigin) headers.set('X-Thingtime-Expected-Api-Origin', nextOpts.expectedApiOrigin);
+      const expectedApiOrigin = nextOpts.expectedApiOrigin && await requestApiOrigin(nextOpts.expectedApiOrigin);
+      if (expectedApiOrigin) headers.set('X-Thingtime-Expected-Api-Origin', expectedApiOrigin);
       if (nextOpts.expectedActor) headers.set('X-Thingtime-Expected-Actor', nextOpts.expectedActor);
       let body: BodyInit | undefined;
 
@@ -61,12 +63,12 @@ export function useAsyncFetcher() {
         response = await aiTaskFetch(nextOpts.action, {
           method,
           credentials: 'include',
-          ...(nextOpts.expectedApiOrigin ? { redirect: 'error' as const, cache: 'no-store' as const } : {}),
+          ...(expectedApiOrigin ? { redirect: 'error' as const, cache: 'no-store' as const } : {}),
           headers,
           body,
           signal: nextOpts.signal
         });
-        if (nextOpts.expectedApiOrigin && (response.redirected || (nextOpts.expectedApiOrigin !== window.location.origin && response.headers.get('x-thingtime-api-fallback') !== nextOpts.expectedApiOrigin))) {
+        if (expectedApiOrigin && (response.redirected || (expectedApiOrigin !== window.location.origin && response.headers.get('x-thingtime-api-fallback') !== expectedApiOrigin))) {
           await response.body?.cancel().catch(() => {});
           throw Error('The selected API server changed.');
         }

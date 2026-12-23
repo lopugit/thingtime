@@ -320,10 +320,10 @@ stop it. A button outside every marker reads the whole form, markers included.
 Marker children give no new access. Reference discovery reads the saved children
 in a Component and in page blocks, and a name that comes from point data, or from
 an argument called `point`, `item`, `markerGroup` or `map`, grants nothing. Write
-Actions and files literally. Tests cover a shared writer who adds a private
-`ttAction` or image inside a marker, in a Component and as page blocks, and a
-private Component as a page marker: each is refused. They do not cover every
-position a reference can take inside a marker. In Edit the map shows the marker
+Actions and files literally. In a shared Component or page, a marker reference is
+checked on save and rebound in a copy like any other: the marker rows of
+`referencePositions.fixture.ts` list the positions. Only the owner adds a marker
+control whose Action comes from the point, or changes the point data it reads. In Edit the map shows the marker
 once, without a point, and each element is selected and edited in place.
 
 The markers of one map share one time allowance and one tier budget. If the

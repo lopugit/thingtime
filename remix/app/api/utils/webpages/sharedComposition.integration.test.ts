@@ -598,7 +598,7 @@ test('shared page audience includes its author components, never a foreign priva
 			assert.equal(refused.response.status, 403, 'Shared writers cannot hide private-media additions in inactive property branches');
 		}
 		// A literal Action, an image or a page-level Component inside a map marker.
-		// Other positions a reference can take there are not covered here.
+		// sharedReferencePositions.integration.test.ts covers the other positions.
 		const markerPage = await create(owner, ['webpage'], { name: 'Marker page', pageKey: `${key}-markers`, version: 1, blocks: [{ id: 'map', type: 'element', tag: 'tt-mapbox' }] }, ['tt:custom', `tt:group/${groupId}/write`]);
 		for (const marker of [
 			{ inside: { tag: 'button', ttAction: unrelatedAction.id }, block: { id: 'marker', type: 'element', tag: 'button', props: { 'data-tt-action': unrelatedAction.id } } },
