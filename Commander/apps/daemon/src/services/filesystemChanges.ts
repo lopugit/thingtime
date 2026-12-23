@@ -232,7 +232,7 @@ function schedule(fast) {
   if (!deadlineTimer) deadlineTimer = setTimeout(notify, DEADLINE_MS);
 }
 // macOS change journal flags (FSEvents). Hints only; paths are reconciled.
-const MUST_SCAN_SUBDIRS = 0x1, IDS_WRAPPED = 0x8, HISTORY_DONE = 0x10, ROOT_CHANGED = 0x20;
+const MUST_SCAN_SUBDIRS = 0x1, USER_DROPPED = 0x2, KERNEL_DROPPED = 0x4, IDS_WRAPPED = 0x8, HISTORY_DONE = 0x10, ROOT_CHANGED = 0x20;
 const MOUNT = 0x40, UNMOUNT = 0x80, CREATED = 0x100, REMOVED = 0x200, RENAMED = 0x800;
 let journalStartEventId = 0;
 function recordJournal(id, flags, changed) {
@@ -297,11 +297,12 @@ function startJournal(since) {
   let buffered = '';
   child.stdout.setEncoding('utf8');
   child.stdout.on('data', chunk => {
+    if (journal !== child) return; // Replaced: its successor reports the rest.
     buffered += chunk;
     for (let index = buffered.indexOf('\n'); index >= 0; index = buffered.indexOf('\n')) {
       const line = buffered.slice(0, index);
       buffered = buffered.slice(index + 1);
-      if (!line) continue;
+      if (!line || journal !== child) continue;
       if (!started && line.includes('"started"')) started = true;
       receiveJournal(line);
     }
@@ -343,6 +344,7 @@ function receiveJournal(line) {
     return;
   }
   if (message.event !== 'changes' || !Array.isArray(message.events)) return;
+  if (message.events.some(droppedHere) && replayDropped()) return;
   journalFailures = 0;
   for (const event of message.events) {
     if (Array.isArray(event)) recordJournal(Number(event[0]) || 0, Number(event[1]) || 0, String(event[2] || ''));
@@ -358,6 +360,27 @@ function receiveJournal(line) {
   }
   // Everything up to here is recorded or ignored, so nothing replays it.
   if (Number(message.through) > lastEventId) lastEventId = Number(message.through);
+}
+// On a very busy Mac this process can fall behind, and macOS drops its copy of
+// some changes. The disk's journal still has them, so read it again from the
+// last delivered change. Changes the kernel dropped are in no journal.
+function droppedHere(event) {
+  return Array.isArray(event) && event[1] & USER_DROPPED && !(event[1] & KERNEL_DROPPED) &&
+    watchedRoots.includes(canonical(String(event[2] || '')));
+}
+let replayedFrom = 0;
+let replaysWithoutProgress = 0;
+const MAX_REPLAYS_WITHOUT_PROGRESS = 5;
+function replayDropped() {
+  if (!lastEventId) return false;
+  replaysWithoutProgress = lastEventId > replayedFrom ? 0 : replaysWithoutProgress + 1;
+  if (replaysWithoutProgress >= MAX_REPLAYS_WITHOUT_PROGRESS) return false;
+  replayedFrom = lastEventId;
+  const child = journal;
+  journal = undefined;
+  if (child) { child.stdin.end(); child.kill(); }
+  setTimeout(() => { if (!closing) startJournal(lastEventId); }, JOURNAL_RETRY_MS[Math.min(1, replaysWithoutProgress)]);
+  return true;
 }
 function journalFailed() {
   if (closing) return;

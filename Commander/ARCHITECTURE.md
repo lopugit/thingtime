@@ -154,7 +154,9 @@ sources are pruned. Drives whose history is unavailable (read-only disk images, 
 mount. macOS reports a mount only beneath a watched path, so when no recursive subscription covers `/Volumes` (for
 example a root of `/Volumes/Backup` without `/`), the worker also watches the `/Volumes` folder itself, not its
 contents, and the daemon compares its root set once a minute as a last resort. A dropped subtree rescans that subtree;
-a dropped root, an event-ID wrap or a moved root falls back to a full scan.
+a dropped root, an event-ID wrap or a moved root falls back to a full scan. When macOS only dropped this process's copy
+of some changes because it fell behind (`UserDropped` on a root), the worker reads the journal again from the last
+delivered change instead, and owes a full scan only after five attempts in a row make no progress.
 
 Work per change stays small and bounded. The worker keeps up to 20,000 exact changed paths before it widens a burst to
 its folder, and never widens to a disk, a volume or a folder above the home folder: that owes a full scan, which is

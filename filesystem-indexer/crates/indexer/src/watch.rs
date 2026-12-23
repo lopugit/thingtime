@@ -8,17 +8,19 @@
 //! reaches end of file, which is how the owning process ends it.
 
 use commander_indexer::{EventFilter, IgnoreRule, IndexerError};
-use commander_platform::change_journal::{self, JournalWatch};
+use commander_platform::change_journal::{self, JournalEvent, JournalWatch};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::io::{BufRead, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::mpsc;
 use std::time::Duration;
 
 const MAX_REQUEST_BYTES: u64 = 1024 * 1024;
 /// FSEvents coalesces within this window; the daemon applies its own delay.
 const MAX_LATENCY_MS: u64 = 10_000;
+/// Batches held for a slow reader; beyond it macOS drops, and says so.
+const MAX_WAITING_BATCHES: usize = 1_024;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -100,6 +102,46 @@ fn write_line(writer: &mut impl Write, value: &impl Serialize) -> std::io::Resul
     writer.flush()
 }
 
+fn report(
+    writer: &mut impl Write,
+    filter: &mut EventFilter,
+    events: &[JournalEvent],
+) -> std::io::Result<()> {
+    let mut changes = Changes {
+        event: "changes",
+        events: Vec::new(),
+        ignored: BTreeSet::new(),
+        through: events.iter().map(|event| event.id).max().unwrap_or(0),
+    };
+    for event in events {
+        let path = Path::new(&event.path);
+        if event.flags & STREAM_FLAGS == 0 && filter.ignores(path) {
+            let folder = path.parent().and_then(Path::to_str);
+            changes.ignored.extend(folder);
+        } else {
+            changes
+                .events
+                .push((event.id, event.flags, event.path.as_str()));
+        }
+    }
+    write_line(writer, &changes)?;
+    let mounted: Vec<PathBuf> = events
+        .iter()
+        .filter(|event| event.flags & change_journal::FLAG_MOUNT != 0)
+        .map(|event| PathBuf::from(&event.path))
+        .collect();
+    if !mounted.is_empty() {
+        write_line(
+            writer,
+            &Mounted {
+                event: "mounted",
+                volumes: volumes(&mounted),
+            },
+        )?;
+    }
+    Ok(())
+}
+
 pub fn run(input: impl BufRead, output: impl Write + Send + 'static) -> Result<(), IndexerError> {
     let mut input = input;
     let mut line = Vec::new();
@@ -115,12 +157,9 @@ pub fn run(input: impl BufRead, output: impl Write + Send + 'static) -> Result<(
         ));
     }
     let mut filter = EventFilter::new(request.sources, &request.ignores)?;
-    let writer = Arc::new(Mutex::new(BufWriter::new(output)));
-    let delivery = Arc::clone(&writer);
-    // Hold the writer until `started` is written, so it always comes first.
-    let mut guard = writer
-        .lock()
-        .map_err(|_| IndexerError::new("internal_error", "output lock poisoned"))?;
+    // macOS drops changes for a process that is slow to accept them. The stream
+    // only hands them over here; filtering and writing happen on another thread.
+    let (deliver, delivered) = mpsc::sync_channel::<Vec<JournalEvent>>(MAX_WAITING_BATCHES);
     let current_event_id = change_journal::current_event_id();
     let watch = JournalWatch::start(
         &request.paths,
@@ -128,57 +167,32 @@ pub fn run(input: impl BufRead, output: impl Write + Send + 'static) -> Result<(
         request.since,
         Duration::from_millis(request.latency_ms.min(MAX_LATENCY_MS)),
         Box::new(move |events| {
-            let Ok(mut writer) = delivery.lock() else {
-                return;
-            };
-            let mut changes = Changes {
-                event: "changes",
-                events: Vec::new(),
-                ignored: BTreeSet::new(),
-                through: events.iter().map(|event| event.id).max().unwrap_or(0),
-            };
-            for event in &events {
-                let path = Path::new(&event.path);
-                if event.flags & STREAM_FLAGS == 0 && filter.ignores(path) {
-                    let folder = path.parent().and_then(Path::to_str);
-                    changes.ignored.extend(folder);
-                } else {
-                    changes
-                        .events
-                        .push((event.id, event.flags, event.path.as_str()));
-                }
-            }
-            // A closed pipe means the owner is gone; its end of input stops us.
-            let _ = write_line(&mut *writer, &changes);
-            let mounted: Vec<PathBuf> = events
-                .iter()
-                .filter(|event| event.flags & change_journal::FLAG_MOUNT != 0)
-                .map(|event| PathBuf::from(&event.path))
-                .collect();
-            if !mounted.is_empty() {
-                let _ = write_line(
-                    &mut *writer,
-                    &Mounted {
-                        event: "mounted",
-                        volumes: volumes(&mounted),
-                    },
-                );
-            }
+            let _ = deliver.send(events);
         }),
     )
     .map_err(|error| IndexerError::new("watch_failed", error.to_string()))?;
+    let mut writer = BufWriter::new(output);
     let started = Started {
         event: "started",
         current_event_id,
         replaying: request.since.is_some(),
         volumes: volumes(&request.volumes),
     };
-    write_line(&mut *guard, &started)?;
-    drop(guard);
+    write_line(&mut writer, &started)?;
+    let reporting = std::thread::Builder::new()
+        .name("commander-change-writer".into())
+        .spawn(move || {
+            for events in delivered {
+                // A closed pipe means the owner is gone; its end of input stops us.
+                let _ = report(&mut writer, &mut filter, &events);
+            }
+        })?;
 
     // Input carries nothing further; its end is the stop signal.
     let mut sink = [0u8; 4096];
     while input.read(&mut sink)? > 0 {}
+    // Stopping the stream drops the sender, which ends the writer.
     watch.stop();
+    let _ = reporting.join();
     Ok(())
 }

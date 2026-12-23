@@ -507,6 +507,65 @@ describe('background filesystem notification delivery', () => {
       }
     });
 
+    // Regression (24 Dec 2026): under load macOS dropped this process's copy of
+    // some changes every minute, and each time the whole disk was scanned.
+    it('reads the journal again from the last change when only its own copy was dropped', async () => {
+      const watch = await fakeWatch(`
+        emit({ event: 'started', currentEventId: 10, replaying: runs > 0, volumes: [] });
+        if (runs === 0) {
+          emit({ event: 'changes', events: [[11, 0x100, '/fixture/before.txt']], through: 11 });
+          emit({ event: 'changes', events: [[15, 0x1 | 0x2, '/fixture'], [16, 0x100, '/fixture/after.txt']], through: 16 });
+        } else {
+          emit({ event: 'changes', events: [[14, 0x100, '/fixture/missed.txt'], [16, 0x100, '/fixture/after.txt']], through: 16 });
+        }`);
+      const observer = new FileChangeObserver(
+        journalOptions(watch.binaryPath, null, { retryDelaysMs: [10, 10, 10] }),
+        () => undefined,
+        () => undefined,
+      );
+      try {
+        const paths = new Set<string>();
+        await vi.waitFor(async () => {
+          const batch = await observer.take();
+          expect(batch.fullReconciliation).toBe(false);
+          for (const changed of batch.paths) paths.add(changed);
+          expect([...paths].sort()).toEqual([
+            '/fixture/after.txt',
+            '/fixture/before.txt',
+            '/fixture/missed.txt',
+          ]);
+          expect(batch.eventId).toBe(16);
+        });
+        expect(
+          (await watch.requests()).map((request) => (request as { since: number | null }).since),
+        ).toEqual([null, 11]);
+      } finally {
+        await observer.close();
+        await watch.cleanup();
+      }
+    });
+
+    it('scans everything when reading the journal again keeps dropping at the same place', async () => {
+      const watch = await fakeWatch(`
+        emit({ event: 'started', currentEventId: 10, replaying: runs > 0, volumes: [] });
+        emit({ event: 'changes', events: [[15, 0x1 | 0x2, '/fixture']], through: 15 });`);
+      const observer = new FileChangeObserver(
+        journalOptions(watch.binaryPath, null, { retryDelaysMs: [10, 10, 10] }),
+        () => undefined,
+        () => undefined,
+      );
+      try {
+        await vi.waitFor(
+          async () => expect(await observer.take()).toMatchObject({ fullReconciliation: true, eventId: 15 }),
+          { timeout: 5_000 },
+        );
+        expect(await watch.requests()).toHaveLength(6);
+      } finally {
+        await observer.close();
+        await watch.cleanup();
+      }
+    });
+
     it('rescans a subtree whose events were dropped, and everything when the watched root was', async () => {
       const watch = await fakeWatch(`
         emit({ event: 'started', currentEventId: 10, replaying: false, volumes: [] });

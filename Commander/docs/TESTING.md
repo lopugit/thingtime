@@ -88,7 +88,8 @@
       package install, several agents), sum the CPU time of the Commander Node process and its `commander-indexer`
       children over at least five minutes (`ps -axo pid,ppid,time,rss,command`). They must stay a small fraction of one
       core together, and the Node process must not keep growing. `filesystem-events.json` must stay `reconciled: true`
-      after the first full scan instead of returning to "More changes arrived than can be saved one by one". Create a
+      after the first full scan instead of returning to "More changes arrived than can be saved one by one" or "Some
+      changes were reported without the paths they affected". Create a
       file while this runs: it must be searchable within seconds. Writing many files inside an ignored folder such as
       `node_modules` must not add work for the Node process. Automated: `event_filter.rs`, `tests/watch.rs`,
       `a_full_scan_that_finds_nothing_new_rewrites_nothing` and `filesystemChanges.test.ts`.
