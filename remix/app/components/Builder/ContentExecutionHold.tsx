@@ -38,10 +38,12 @@ export function ContentExecutionBoundary({ held: own = false, children }: { held
 		</p> : null}
 		{/* Keep this wrapper mounted so entering/leaving a hold preserves drafts.
 		    Unlike inert, disabled fields leave the saved content readable to AT.
-		    Capture also covers links, authored pseudo-actions and custom controls. */}
+		    Capture also covers links, authored pseudo-actions and custom controls.
+		    It draws no box, so its child is the item of the author's own layout;
+		    a disabled fieldset disables its controls whatever its display. */}
 		<fieldset disabled={held} aria-disabled={held || undefined} aria-describedby={held && !inherited ? statusId : undefined}
 			data-tt-execution-held={held ? 'true' : 'false'}
-			style={{ border: 0, padding: 0, margin: 0, minWidth: 0, width: '100%' }}
+			style={{ display: 'contents' }}
 			onClickCapture={blocked ? stop : undefined} onDoubleClickCapture={blocked ? stop : undefined}
 			onSubmitCapture={blocked ? stop : undefined} onChangeCapture={blocked ? stop : undefined}
 			onKeyDownCapture={blocked ? event => { if (event.key === 'Enter' || event.key === ' ') stop(event); } : undefined}
