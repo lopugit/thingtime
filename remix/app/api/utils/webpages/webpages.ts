@@ -24,6 +24,7 @@ import {
 	WEBPAGE_ROUTE_PATTERN
 } from '~/schemas/registry';
 import { selectComponent } from './componentResolutionCore';
+import { contentExecutionHeld } from '../things/contentExecutionGate';
 
 // Read model for the block-based site builder: resolve ONE webpage thing
 // (a standalone /p/ page by shareId, the site page bound to an app route, or
@@ -37,6 +38,8 @@ import { selectComponent } from './componentResolutionCore';
 // never mutates shared state.
 
 export const SITE_GLOBAL_PAGE_KEY = 'site-global';
+// The Thingtime app suite's profile page (suite `thingtime`, page `profile`).
+export const PROFILE_PAGE_KEY = 'thingtime-profile';
 
 const MAX_SHARE_ID_LOOKUP_CHARS = 128;
 
@@ -198,6 +201,15 @@ const findSitePage = async (
 	if (own) return { doc: own, source: 'user' };
 	const system = docs.find((doc) => doc.ownerId === 'system');
 	return system ? { doc: system, source: 'system' } : { doc: null, source: null };
+};
+
+/** The id of an owner's saved profile page, only when this viewer may open it.
+ * "No page" and "not shared with you" both answer null, so a private page is
+ * never revealed. A hidden page stays null: its exact link was not presented. */
+export const visibleProfilePageId = async (ownerId: string, viewer: Viewer): Promise<string | null> => {
+	const { doc, source } = await findSitePage({ id: ownerId }, { 'crystal.pageKey': PROFILE_PAGE_KEY });
+	if (!doc || source !== 'user' || (await contentExecutionHeld(doc))) return null;
+	return (await canViewInherited(doc, await withFriendIds(viewer))) ? doc.shareId : null;
 };
 
 /** Of the pages a viewer can see that carry one page key (newest first), the

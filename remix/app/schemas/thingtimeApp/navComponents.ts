@@ -88,7 +88,8 @@ const logo = (size = 20): Node => {
 };
 
 export const RAINBOW = 'var(--tt-rainbow-1, #47b5e6), var(--tt-rainbow-2, #a555e8), var(--tt-rainbow-3, #f34a4a), var(--tt-rainbow-4, #ffbc48), var(--tt-rainbow-5, #58ca70), var(--tt-rainbow-1, #47b5e6)';
-const KEYFRAMES = { slide: { to: { 'background-position': '200% 0' } }, spin: { to: { transform: 'rotate(1turn)' } }, pulse: { '50%': { opacity: '0.35' } } };
+// `slide` moves the strip itself: animating its background-position would repaint the page every frame.
+const KEYFRAMES = { slide: { to: { transform: 'translateX(-50%)' } }, spin: { to: { transform: 'rotate(1turn)' } }, pulse: { '50%': { opacity: '0.35' } } };
 
 // Shared pieces. Class names are prefixed `ttn-` so they cannot collide with
 // the app's own styles when a block is moved onto another page.
@@ -149,6 +150,8 @@ const BASE_RULES: Rule[] = [
 	{ selector: '.ttn-badge', declarations: { 'min-width': '16px', height: '16px', padding: '0 4px', 'border-radius': '8px', background: 'var(--tt-accent, hotpink)', color: 'var(--tt-on-accent, #fff)', 'font-size': '10px', 'font-weight': '700', 'line-height': '1', display: 'grid', 'place-items': 'center', 'align-self': 'start', 'justify-self': 'end', margin: '3px 2px 0 0' } },
 	{ selector: '.ttn-orb', declarations: { display: 'grid', 'place-items': 'center', 'flex-shrink': '0' } },
 	{ selector: '.ttn-orb > *', declarations: { 'grid-area': '1 / 1', 'border-radius': '50%' } },
+	// A moving rainbow, for a parent that clips. Two gradients, each twice the parent's width.
+	{ selector: '.ttn-rainbow', declarations: { display: 'block', width: '400%', height: '100%', background: `linear-gradient(90deg, ${RAINBOW})`, 'background-size': '50% 100%', animation: 'slide 6s linear infinite' } },
 	{ selector: '.ttn-orb-ring', declarations: { width: '100%', height: '100%', background: `conic-gradient(${RAINBOW})`, animation: 'spin 6s linear infinite' } },
 	{ selector: '.ttn-orb-core', declarations: { display: 'grid', 'place-items': 'center', 'line-height': '1' } },
 	{ selector: '.ttn-orb-busy', declarations: { width: '10px', height: '10px', background: 'var(--tt-accent, hotpink)', 'align-self': 'start', 'justify-self': 'end', animation: 'pulse 1.2s ease-in-out infinite' } },
@@ -196,8 +199,10 @@ const styled = (rules: Rule[], children: Node[]): Record<string, unknown> => el(
 // ── Halo: a floating glass island with a moving rainbow rim ────────────────
 const HALO_RULES: Rule[] = [
 	{ selector: '.ttn-halo-top', declarations: { height: '52px', padding: '6px 10px 0', display: 'flex', 'justify-content': 'center' } },
-	{ selector: '.ttn-halo-rim', declarations: { width: '100%', 'max-width': '1040px', height: '46px', padding: '1.5px', 'border-radius': '23px', background: `linear-gradient(90deg, ${RAINBOW})`, 'background-size': '200% 100%', animation: 'slide 9s linear infinite', 'box-shadow': '0 14px 30px -16px color-mix(in srgb, var(--tt-rainbow-2, #a555e8) 70%, transparent)', 'pointer-events': 'auto' } },
-	{ selector: '.ttn-halo-bar', declarations: { height: '100%', display: 'flex', 'align-items': 'center', gap: '2px', padding: '0 3px', 'border-radius': '22px', background: 'color-mix(in srgb, var(--tt-card, #fff) 92%, transparent)', 'backdrop-filter': 'blur(14px) saturate(1.4)', color: 'var(--tt-ink, #15151c)' } },
+	{ selector: '.ttn-halo-rim', declarations: { display: 'grid', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': '100%', width: '100%', 'max-width': '1040px', height: '46px', 'border-radius': '23px', 'box-shadow': '0 14px 30px -16px color-mix(in srgb, var(--tt-rainbow-2, #a555e8) 70%, transparent)', 'pointer-events': 'auto' } },
+	{ selector: '.ttn-halo-sheen', declarations: { 'grid-area': '1 / 1', overflow: 'hidden', 'border-radius': '23px' } },
+	{ selector: '.ttn-halo-sheen .ttn-rainbow', declarations: { 'animation-duration': '9s' } },
+	{ selector: '.ttn-halo-bar', declarations: { 'grid-area': '1 / 1', margin: '1.5px', display: 'flex', 'align-items': 'center', gap: '2px', padding: '0 3px', 'border-radius': '22px', background: 'color-mix(in srgb, var(--tt-card, #fff) 92%, transparent)', 'backdrop-filter': 'blur(14px) saturate(1.4)', color: 'var(--tt-ink, #15151c)' } },
 	{ selector: '.ttn-halo-hit', declarations: { width: '40px', height: '40px', 'border-radius': '50%', display: 'grid', 'place-items': 'center', 'flex-shrink': '0', transition: 'background .15s' } },
 	{ selector: '.ttn-halo-hit:hover, .ttn-halo .ttn-account:hover, .ttn-halo .ttn-login:hover', declarations: { background: 'var(--tt-surface-hover, rgba(21,21,28,.07))' } },
 	{ selector: '.ttn-halo-hit[aria-pressed="true"]', declarations: { background: 'var(--tt-accent-tint, rgba(255,105,180,.18))' } },
@@ -234,6 +239,7 @@ const halo: ShellComponentDef = {
 		el('div', { className: 'ttn-root ttn-halo' }, [
 			el('div', { className: 'ttn-halo-top', 'data-user-shell-inset': 'top' }, [
 				el('div', { className: 'ttn-halo-rim' }, [
+					el('span', { className: 'ttn-halo-sheen', 'aria-hidden': 'true' }, [el('span', { className: 'ttn-rainbow' })]),
 					el('nav', { className: 'ttn-halo-bar', 'aria-label': 'Main navigation' }, [
 						control('ttn-halo-hit', 'Open the drawer', 'drawer.toggle', [ICONS.menu()]),
 						pageMenu('ttn-halo-hit', [logo(20)]),
@@ -262,7 +268,7 @@ const COMMAND_RULES: Rule[] = [
 	{ selector: '.ttn-command-top', declarations: { height: '52px', display: 'flex', 'flex-direction': 'column', background: 'var(--tt-dark-bg, #0a0a0f)', color: 'var(--tt-dark-text, #f2f2f7)', 'pointer-events': 'auto' } },
 	// The prompt takes the space the two groups leave, so nothing can overlap.
 	{ selector: '.ttn-command-bar', declarations: { height: '50px', display: 'grid', 'grid-template-columns': 'minmax(0, 1fr) auto', 'align-items': 'center', gap: '8px', padding: '0 6px' } },
-	{ selector: '.ttn-command-line', declarations: { height: '2px', background: `linear-gradient(90deg, ${RAINBOW})`, 'background-size': '200% 100%', animation: 'slide 6s linear infinite', 'box-shadow': '0 0 16px 1px color-mix(in srgb, var(--tt-rainbow-2, #a555e8) 80%, transparent)' } },
+	{ selector: '.ttn-command-line', declarations: { overflow: 'hidden', height: '2px', 'box-shadow': '0 0 16px 1px color-mix(in srgb, var(--tt-rainbow-2, #a555e8) 80%, transparent)' } },
 	{ selector: '.ttn-command-group', declarations: { display: 'flex', 'align-items': 'center', gap: '2px', 'min-width': '0' } },
 	{ selector: '.ttn-command-end', declarations: { 'justify-content': 'flex-end' } },
 	{ selector: '.ttn-command-hit', declarations: { width: '40px', height: '40px', 'border-radius': '10px', display: 'grid', 'place-items': 'center', 'flex-shrink': '0', transition: 'background .15s' } },
@@ -320,7 +326,7 @@ const command: ShellComponentDef = {
 						account()
 					])
 				]),
-				el('div', { className: 'ttn-command-line', 'aria-hidden': 'true' })
+				el('div', { className: 'ttn-command-line', 'aria-hidden': 'true' }, [el('span', { className: 'ttn-rainbow' })])
 			])
 		])
 	])
