@@ -40,6 +40,7 @@ import {
 	canViewInherited,
 	deleteThing,
 	ensureOwnedDataThing,
+	findTokenReadable,
 	fail,
 	getThing,
 	isFail,
@@ -269,8 +270,7 @@ const resolveActionProgram = async (
 			doc = { id: action.id, ownerId: viewer.id, crystal: action.crystal, executionHeld: action.executionHeld };
 		}
 	} else if (options?.ownedOnly) {
-		const things = await getThingsCollection();
-		const own = await things.findOne({ shareId: trimmed, ownerId: viewer.id, thingtime: 'action' } as any);
+		const [own] = await findTokenReadable({ shareId: trimmed, ownerId: viewer.id, thingtime: 'action' }, viewer, { limit: 1 });
 		if (own) doc = { id: own.shareId, ownerId: own.ownerId, crystal: (own.crystal || {}) as Record<string, unknown>, executionHold: own.executionHold };
 	} else {
 		const byId = await getThing(viewer, trimmed);
@@ -279,21 +279,13 @@ const resolveActionProgram = async (
 		}
 	}
 	if (!doc && !options?.privateRevision) {
-		const things = await getThingsCollection();
 		// Deterministic under duplicate keys: nothing index-enforces per-owner
 		// actionKey uniqueness yet, so resolve to the LATEST revision (highest
 		// crystal.version, newest doc as the tiebreak) — matching the schema's
 		// "version counter for saved revisions of an actionKey" story instead
 		// of Mongo natural order.
-		const [own] = await things
-			.find({
-				ownerId: viewer.id,
-				thingtime: 'action',
-				'crystal.actionKey': trimmed
-			} as any)
-			.sort({ 'crystal.version': -1, createdAt: -1 })
-			.limit(1)
-			.toArray();
+		const [own] = await findTokenReadable({ ownerId: viewer.id, thingtime: 'action', 'crystal.actionKey': trimmed }, viewer,
+			{ sort: { 'crystal.version': -1, createdAt: -1 }, limit: 1 });
 		if (own) doc = { id: own.shareId, ownerId: own.ownerId, crystal: (own.crystal || {}) as Record<string, unknown>, executionHold: own.executionHold };
 	}
 	if (!doc) {
@@ -425,7 +417,7 @@ export const resolveSchemaRef = async (viewer: Viewer, ref: string): Promise<Res
 		return { id: byId.thing.id, name: typeof crystal.name === 'string' ? crystal.name : ref };
 	}
 	const things = await getThingsCollection();
-	const own = await things.findOne({ ownerId: viewer!.id, thingtime: 'schema', 'crystal.name': ref } as any);
+	const [own] = await findTokenReadable({ ownerId: viewer!.id, thingtime: 'schema', 'crystal.name': ref }, viewer, { limit: 1 });
 	if (own) {
 		const crystal = (own.crystal || {}) as Record<string, unknown>;
 		return { id: own.shareId, name: typeof crystal.name === 'string' ? crystal.name : ref };
@@ -479,8 +471,12 @@ const scalarFilterValue = (value: unknown, label: string): string | number | boo
 
 // ── the engine ──────────────────────────────────────────────────────────────
 
-const consumeOp = (budget: ActionBudget): void => {
+const assertTime = (budget: ActionBudget): void => {
 	if (Date.now() > budget.deadline) runError('Time budget exhausted');
+};
+
+const consumeOp = (budget: ActionBudget): void => {
+	assertTime(budget);
 	if (!isUnlimited(budget.opsRemaining)) {
 		if (budget.opsRemaining <= 0) runError('Operation budget exhausted');
 		budget.opsRemaining -= 1;
@@ -664,7 +660,7 @@ const executeProgram = async (
 				};
 				const ensure = async (entry: ReturnType<typeof prepare>) => {
 					const ensured = await ensureOwnedDataThing(
-						viewer!, { actionId: program.id, key: entry.key }, schema, entry.values, entry.folderId, entry.match
+						viewer!, { actionId: program.id, key: entry.key }, schema, entry.values, entry.folderId, entry.match, () => assertTime(budget)
 					);
 					if (ensured.ok === false) return runError(`Step ${entry.label} ensure failed: ${ensured.error}`);
 					const doc = ensured.doc;
@@ -827,12 +823,10 @@ const executeProgram = async (
 				const sortDir = sortSpec?.dir === 'asc' ? 1 : -1;
 				const things = await getThingsCollection();
 				let docs = (
-					await things
-						.find(filter as any)
-						.sort({ [sortField]: sortDir, shareId: 1 })
-						.skip(offset)
-						.limit(limit)
-						.toArray()
+					await findTokenReadable(filter, viewer, {
+						sort: { [sortField]: sortDir, shareId: 1 }, skip: offset, limit,
+						check: () => assertTime(budget)
+					})
 				).filter((doc: any) => schemaScopeAllows(readScope, schemaIdentityOf(doc.crystal)));
 				if (budget.shared) {
 					const permissions = await Promise.all(docs.map((doc: any) => canViewInherited(doc, null)));
