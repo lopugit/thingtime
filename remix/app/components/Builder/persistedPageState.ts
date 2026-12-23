@@ -16,6 +16,12 @@
 // Action result, credential or private data is stored by this feature. Keys
 // carry the viewer id ("anon" when signed out), so one account never reads
 // another's values, and signing out removes the signed-in copies.
+//
+// A step with `item` persists that item's own state instead, under the same
+// two options and the same rules: see "Per-item state" below.
+
+import { reduceLocalUi, itemName } from '../Actions/localUiAction';
+import { DEFAULT_FEATURE_LIMITS, type FeatureLimits } from '../../api/utils/subscriptions/featureLimits';
 
 export type PersistStorage = 'local' | 'session';
 export type PersistScope = 'page' | 'suite';
@@ -130,6 +136,93 @@ export const writePersistedPageState = (
 		if (!changed) continue;
 		try {
 			if (Object.keys(next).length) store.setItem(slot.key, JSON.stringify(next));
+			else store.removeItem(slot.key);
+		} catch {}
+	}
+};
+
+// ── Per-item state ──────────────────────────────────────────────────────────
+// One record per place that holds item state (a Component on the page, or the
+// page's own expanded lists), beside the page's or suite's record and under
+// the same viewer key, so signing out removes both:
+//
+//   tt-page-state:<viewer>:<page>:items:<instance>
+//   { "items": { "<item>": { "values": { "folded": true }, "at": <ms>, "listed": true } }, "from": "<source>" }
+//
+// An item missing from a list is usually only on another page, filtered out or
+// not loaded, so entries stay until the list proves the item is gone: a fresh
+// load of the whole list (CompleteList) that no longer has an item an earlier
+// whole load of the same source had. `listed` and `from` record that earlier
+// load; `at` keeps an entry written after the request began.
+
+/** Where one Component or page surface keeps its items' state. */
+export type ItemStateHome = { viewerId: string | null; pageId: string | null; suiteKey: string | null; instance: string; suiteInstance: string };
+/** A fresh load that had every item there is: when it was asked for, which
+ * source it was, and whether an item is in it. */
+export type CompleteList = { began: number; from: string; has: (item: string) => boolean };
+export type ItemStateChanges = Map<string, Map<string, { mode: PersistMode | false; value: unknown }>>;
+export type PersistedItemStates = { states: Record<string, Record<string, unknown>>; modes: Map<string, Map<string, PersistMode>> };
+type StoredItem = { values: Record<string, unknown>; at: number; listed?: boolean };
+type ItemRecord = { items: Map<string, StoredItem>; from?: string };
+
+const itemSlotsFor = (home: ItemStateHome): Slot[] =>
+	slotsFor(home.viewerId, home.pageId, home.suiteKey).map((slot) => ({ ...slot, key: `${slot.key}:items:${slot.scope === 'suite' ? home.suiteInstance : home.instance}` }));
+
+const readItemRecord = (store: StorageLike | null, key: string, limits: FeatureLimits): ItemRecord => {
+	const record: ItemRecord = { items: new Map() };
+	try {
+		const parsed = JSON.parse(store?.getItem(key) || 'null');
+		if (typeof parsed?.from === 'string') record.from = parsed.from;
+		for (const [item, entry] of Object.entries<any>(parsed?.items ?? {})) {
+			if (itemName(item) === null) continue;
+			// The rules a step is held to decide what a stored value may be too.
+			const values = reduceLocalUi({}, {}, { op: 'patch', values: entry?.values }, limits);
+			if (Object.keys(values).length) record.items.set(item, { values, at: Number(entry.at) || 0, ...(entry.listed === true ? { listed: true } : {}) });
+		}
+	} catch {}
+	return record;
+};
+
+/** Every stored item value for this place, and where each lives. */
+export const readPersistedItemStates = (home: ItemStateHome, limits: FeatureLimits = DEFAULT_FEATURE_LIMITS, stores: PersistStores = browserStores()): PersistedItemStates => {
+	const states = new Map<string, Record<string, unknown>>();
+	const modes: PersistedItemStates['modes'] = new Map();
+	for (const slot of itemSlotsFor(home))
+		for (const [item, { values }] of readItemRecord(stores[slot.storage], slot.key, limits).items) {
+			states.set(item, { ...states.get(item), ...values });
+			const keys = modes.get(item) ?? new Map<string, PersistMode>();
+			for (const key of Object.keys(values)) keys.set(key, { storage: slot.storage, scope: slot.scope });
+			modes.set(item, keys);
+		}
+	return { states: Object.fromEntries(states), modes };
+};
+
+/** Store the changed values and, after a load of the whole list, drop the
+ * items that left it. Reads each record again first and changes only what is
+ * named, so another tab's entries stay. Never throws. */
+export const writePersistedItemStates = (home: ItemStateHome, changes: ItemStateChanges, list: CompleteList | null, limits: FeatureLimits = DEFAULT_FEATURE_LIMITS, stores: PersistStores = browserStores()): void => {
+	for (const slot of itemSlotsFor(home)) {
+		const store = stores[slot.storage];
+		if (!store) continue;
+		const { items, from } = readItemRecord(store, slot.key, limits);
+		if (!items.size && !changes.size) continue;
+		for (const [item, keys] of changes) {
+			const entry: StoredItem = { ...items.get(item), values: { ...items.get(item)?.values }, at: Date.now() };
+			for (const [key, { mode, value }] of keys) {
+				if (mode && mode.storage === slot.storage && mode.scope === slot.scope && value !== undefined && value !== '') entry.values[key] = value;
+				else delete entry.values[key];
+			}
+			if (Object.keys(entry.values).length) items.set(item, entry);
+			else items.delete(item);
+		}
+		if (list)
+			for (const [item, entry] of items) {
+				if (list.has(item)) entry.listed = true;
+				else if (from !== list.from) delete entry.listed;
+				else if (entry.listed && entry.at < list.began) items.delete(item);
+			}
+		try {
+			if (items.size) store.setItem(slot.key, JSON.stringify({ items: Object.fromEntries(items), from: list?.from ?? from }));
 			else store.removeItem(slot.key);
 		} catch {}
 	}

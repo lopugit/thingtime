@@ -6,7 +6,7 @@ import { rewriteTransferMedia } from './transferMediaCore';
 import { resolveTemplate } from '../../../components/ComponentsLibrary/componentTemplate';
 import { compositionAttachmentIds } from '../actions/compositionMediaCore';
 import { CHAT_ARCHIVE_KINDS } from '../../../utils/thingTransfer/chatArchive';
-import { isProtectedThingtime } from '../../../schemas/registry';
+import { isProtectedThingtime, sanitizeActionCrystal } from '../../../schemas/registry';
 import { DEFAULT_FEATURE_LIMITS } from '../subscriptions/featureLimits';
 
 const fixture = (): ThingTransfer => ({ format: TRANSFER_FORMAT, version: 1, roots: ['folder'], files: [], things: [
@@ -399,4 +399,104 @@ test('imports past the old 1,000-Thing cap on every tier; a finite tier setting 
   assert.equal(refused.ok, false);
   if (!refused.ok) { assert.equal(refused.status, 413); assert.match(refused.error, /1,000 Things/); }
   assert.equal(capped.writes.length, 0);
+});
+
+// ── ids inside the steps of an imported Action ──
+const uuid = (n: number) => `${'abcdefgh'[n]}1b2c3d4-0000-4000-8000-00000000000${n}`;
+const x = (...ttExpr: unknown[]) => ({ ttExpr });
+const program = (steps: unknown[], more: Record<string, unknown> = {}) => {
+  const checked = sanitizeActionCrystal({ name: 'Program', steps, ...more });
+  assert.ok(checked.ok === true, checked.ok === false ? checked.error : '');
+  return checked.crystal as any;
+};
+const transfer = (things: ThingTransfer['things']): ThingTransfer => ({ format: TRANSFER_FORMAT, version: 1, roots: [things[0].id], files: [], things });
+/** Realistic new ids: every one starts with a digit before the importer shapes it. */
+const importer = () => {
+  const { writes, deps } = harness();
+  let next = 0;
+  return { deps: { ...deps, uuid: () => `4${String(++next).padStart(7, '0')}-1111-4111-8111-111111111111` as any }, writes,
+    crystal: (id: string) => writes.find((write) => write.input.shareId === id).input.crystal };
+};
+
+test('an imported app reads and writes its own Things, and so does an import of its export', async () => {
+  const [folder, list, page, outside] = [1, 2, 3, 4].map(uuid);
+  // The folder is the app and it is in the file, so its id moves with the rest.
+  const steps = (ids: { folder: string; list: string; page: string }) => program([
+    { op: 'things.get', id: x('coalesce', '$input.row', ids.list), ownedFolderId: ids.folder },
+    { op: 'compute', value: { [ids.list]: `/things?folder=${ids.folder}&schemaId=${ids.list}`, other: outside }, when: x('ne', '$input.folder', ids.folder) },
+    { op: 'things.create', schema: ids.list, values: { folder: ids.folder, page: ids.page } },
+    { op: 'return', value: [`$step.2.${ids.list}`, `${list}-old`] }
+  ], { inputs: [{ name: 'row', type: 'string' }, { name: 'folder', type: 'string', default: ids.folder }], capabilities: [{ capability: 'things.read' }, { capability: 'things.create', schemas: [ids.list] }] });
+  const app = (ids: { folder: string; list: string; page: string; action: string }): ThingTransfer => transfer([
+    { id: ids.folder, thingtime: ['folder'], crystal: { name: 'App', metadata: { entryPointThingId: ids.page } } },
+    { id: ids.list, thingtime: ['schema'], folderId: ids.folder, crystal: { name: 'List' } },
+    { id: ids.page, thingtime: ['webpage'], folderId: ids.folder, crystal: { name: 'Page', blocks: [] } },
+    { id: ids.action, thingtime: ['action'], folderId: ids.folder, crystal: steps(ids) }
+  ]);
+  let from = { folder, list, page, action: uuid(5) };
+  for (const round of ['import', 'import of the export']) {
+    const { deps, crystal } = importer(), manifest = app(from), before = JSON.stringify(manifest);
+    const result = await importTransfer({ id: 'recipient' }, { manifest }, undefined, deps);
+    assert.ok(result.ok, round);
+    const to = Object.fromEntries(Object.entries(from).map(([name, id]) => [name, result.ids[id]])) as typeof from;
+    for (const id of Object.values(to)) assert.match(id, /^[a-z]/, 'An Action may use the id as an object key');
+    assert.deepEqual(crystal(to.action), steps(to), round);
+    assert.equal(JSON.stringify(manifest), before);
+    from = to;
+  }
+});
+
+test('ids chosen by the author of an import file only change values inside that import', async () => {
+  // An endpoint, function, operation, field, kind or key that equals an id stays.
+  const words = ['things', 'POST', 'api', 'add', 'return', 'title', 'folder', 'data', 'constructor', 'toString', 'a.b:c'];
+  const http = { op: 'http.request', method: 'POST', path: '/api/v1/things', feature: 'api.things', minimumVersion: '1.49.0' };
+  const request = (moved = (id: string) => id) => program([
+    { ...http, query: {}, body: { thingtime: ['folder', 'data'], title: 'title things', constructed: x('add', 1, 2), note: moved('a.b:c'), link: `/open/${moved('constructor')}` } },
+    { op: 'return', value: '$step.1.things' }
+  ], { runtime: 'browser', capabilities: [{ capability: 'http.request', endpoints: ['POST /api/v1/things'] }] });
+  const { deps, crystal } = importer();
+  const row = { id: 'row', thingtime: ['data'], crystal: { text: 'title', link: '/open/constructor', a: 'a.b:c' }, extended: { list: 'title' } };
+  const result = await importTransfer({ id: 'recipient' }, { manifest: transfer([
+    { id: 'program', thingtime: ['action'], crystal: request() }, row, ...words.map((id) => ({ id, thingtime: ['data'], crystal: { name: id } }))
+  ]) }, undefined, deps);
+  assert.ok(result.ok);
+  assert.deepEqual(crystal(result.ids.program), request((id) => result.ids[id]));
+  assert.deepEqual(crystal(result.ids.row), row.crystal, 'A saved row stays as written');
+
+  for (const id of ['', '__proto__', '$input.title', 'a b', 'a'.repeat(201), 'program']) {
+    const refused = importer();
+    const answer = await importTransfer({ id: 'recipient' }, { manifest: transfer([{ id: 'program', thingtime: ['action'], crystal: request() }, { id, thingtime: ['data'], crystal: {} }]) }, undefined, refused.deps);
+    assert.equal(answer.ok === false && answer.error, 'Invalid or duplicate Thing ID'); assert.equal(refused.writes.length, 0);
+  }
+});
+
+test('an invalid imported program reaches the create unchanged and gets its own refusal', async () => {
+  for (const broken of [{ steps: 'x' }, { steps: [{ op: 'http.request', path: 5 }] }, { inputs: 'x', steps: [{ op: 'return', value: 1 }] }, { capabilities: [{ capability: 'http.request', endpoints: 'x' }], steps: [{ op: 'return', value: 1 }] }]) {
+    const { deps, writes } = importer();
+    deps.create = async (_owner, input) => { writes.push(input); return sanitizeActionCrystal(input.crystal) as any; };
+    const crystal = { name: 'Broken', ...broken } as any, expected = sanitizeActionCrystal(crystal);
+    const answer = await importTransfer({ id: 'recipient' }, { manifest: transfer([{ id: 'program', thingtime: ['action'], crystal }]) }, undefined, deps);
+    assert.equal(expected.ok, false, JSON.stringify(broken));
+    assert.equal(answer.ok === false && answer.error, expected.ok === false && expected.error);
+    assert.equal(writes.length, 1); assert.deepEqual(writes[0].crystal, crystal);
+  }
+});
+
+test('steps follow a theme to the id its own writer gave it, and leave a chat archive as written', async () => {
+  const theme = uuid(6), archive = `archive-${uuid(7)}`, saved = '9f000000-2222-4222-8222-222222222222';
+  const { deps, crystal } = importer();
+  const manifest = transfer([
+    { id: 'app', thingtime: ['folder'], crystal: { name: 'App' } },
+    { id: 'program', thingtime: ['action'], folderId: 'app', crystal: program([{ op: 'return', value: { theme, byTheme: { [theme]: theme }, archive, message: `${archive}-message` } }]) },
+    { id: theme, thingtime: ['theme'], crystal: { name: 'Night', theme: { colors: { ink: '#123456' } } } },
+    ...archiveFixture(archive).map((row) => (row.folderId ? { ...row, folderId: 'app' } : row))
+  ]);
+  const result = await importTransfer({ id: 'recipient' }, { manifest }, undefined, { ...deps,
+    createTheme: async () => ({ ok: true, theme: { id: saved } }) as any,
+    createArchive: async () => ({ rootId: 'copied-archive', ids: Object.fromEntries(archiveFixture(archive).map((row) => [row.id, `copied-${row.id}`])), imported: 4 }),
+    moveContent: async () => ({}) as any
+  });
+  assert.ok(result.ok, JSON.stringify(result));
+  // This saved id starts with a digit, which no object key in a step may do.
+  assert.deepEqual(crystal(result.ids.program).steps[0].value, { theme: saved, byTheme: { [theme]: saved }, archive, message: `${archive}-message` });
 });

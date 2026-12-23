@@ -73,3 +73,53 @@ export const rewriteComposition = (
 	}
 	return crystal;
 };
+
+// Step fields that are fixed vocabulary, name fields of saved rows, belong to
+// rewriteComposition above, or name what a copy never holds, like a Vault entry.
+const FIXED_STEP_FIELDS = new Set(['op', 'method', 'path', 'feature', 'minimumVersion', 'pagination', 'provider', 'credentialId', 'scope', 'sort', 'matchFields', 'action', 'schema']);
+// Their own keys are field names of saved rows, and a copy leaves rows alone.
+const ROW_FIELDS = new Set(['where', 'match', 'values']);
+// Ids Thingtime makes are long and hold a digit. An id chosen by hand can be a
+// word such as "save", so on its own it never counts inside a longer text.
+const GENERATED_ID = /^(?=.*\d)[\w-]{20,}$/;
+
+/** A new Thing's id. An Action may use an id as an object key, and its keys start with a letter. */
+export const copiedThingId = (uuid: string): string => uuid.replace(/^\d/, (digit) => 'abcdef'[Number(digit) % 6]);
+
+/** Point the values in a copied Action's steps at the Things copied with it.
+ * `ids` holds only those Things, by exact id: an Action key or a schema name is
+ * an ordinary word here, and any other id stays as written. An id counts when it
+ * is the whole string, a path segment or query value, or a generated id with no
+ * id character on either side. */
+export const rewriteCopiedActionIds = (crystal: Record<string, any>, ids: ReadonlyMap<string, string>): Record<string, any> => {
+	const generated = (id: string): string => (GENERATED_ID.test(id) && ids.get(id)) || id;
+	// An imported theme, algorithm or emoji can have an id that is no valid key.
+	const objectKey = (id: string): string => (/^\d/.test(generated(id)) ? id : generated(id));
+	// A percent escape is matched first, so its hex digits never join an id.
+	const text = (value: string): string => ids.get(value) ?? value.replace(/%[0-9a-f]{2}|[\w-]+/gi, (token, at: number) => {
+		const inUrl = at > 0 && '/='.includes(value[at - 1]) && '/?&#'.includes(value.charAt(at + token.length));
+		return inUrl ? ids.get(token) ?? token : generated(token);
+	});
+	const walk = (value: any, rowFields = false): any => {
+		if (typeof value === 'string') return text(value);
+		if (Array.isArray(value)) return value.map((entry) => walk(entry));
+		if (!value || typeof value !== 'object') return value;
+		// The first entry of an expression is its function, never a value.
+		if (Array.isArray(value.ttExpr) && Object.keys(value).length === 1) return { ttExpr: [value.ttExpr[0], ...walk(value.ttExpr.slice(1))] };
+		return Object.fromEntries(Object.entries(value).map(([key, entry]) => [rowFields ? key : objectKey(key), walk(entry)]));
+	};
+	// A path is literal and has to stay equal to its declared endpoint, so both
+	// follow one rule. A word in a path is part of the route.
+	const path = (value: string): string => value.replace(/[\w-]+/g, generated);
+	return {
+		...crystal,
+		...(crystal.inputs && { inputs: crystal.inputs.map((input: any) => ({
+			...input,
+			...(input.default !== undefined && { default: walk(input.default) }),
+			...(input.values && { values: walk(input.values) })
+		})) }),
+		...(crystal.capabilities && { capabilities: crystal.capabilities.map((entry: any) => (entry.endpoints ? { ...entry, endpoints: entry.endpoints.map(path) } : entry)) }),
+		steps: (crystal.steps || []).map((step: any) => Object.fromEntries(Object.entries(step).map(([field, value]) => [field,
+			field === 'path' ? path(value as string) : FIXED_STEP_FIELDS.has(field) ? value : walk(value, ROW_FIELDS.has(field))])))
+	};
+};

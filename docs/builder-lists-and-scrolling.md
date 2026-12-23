@@ -215,6 +215,37 @@ It belongs to the component instance (not page state), survives filtering,
 sorting and paging, and redraws only the changed row. `__proto__`,
 `constructor` and `prototype` are refused as item ids.
 
+Add `persist: "local"` (or `"session"`) and it survives a reload too, under
+the rules of remembered page state: per viewer, page and origin, removed at
+sign-out, `""` and `persist: false` forget. Each block that holds a list has
+its own record, so two lists with the same item keys stay apart unless they
+are in one Component, where they already share `itemStates`.
+`persistScope: "suite"` shares the state between the suite's pages that use
+the same Component.
+
+```json
+{ "op": "toggle", "key": "folded", "item": "{itemKey}", "persist": "local" }
+```
+
+**When an item's entry is dropped.** The runtime cannot tell a short list from
+a complete one: a source Action may filter, search or stop at a limit without
+saying so. An item that is missing therefore keeps its state, whether it is on
+another page, filtered out, or left out by a failed, cached or partial load.
+Entries go only when the source Action returns `listComplete: true` beside its
+rows, which says that every item there is came back. A later load drops an item
+when all of this holds:
+
+- it is a fresh answer, not the cached one, asked for after the entry was
+  written;
+- the source has no input that the visit, a filter or an argument filled in;
+- an earlier `listComplete` answer of the same source had the item;
+- the item's key is nowhere in the new result, the arguments or the template.
+
+Without `listComplete` one small entry stays for each card a person changed;
+loading a list never adds one. Lists expanded into Builder blocks share one
+record per page and may come from several sources, so their entries always stay
+until they are cleared or the viewer signs out.
+
 ### Partial query updates
 
 `set`, `patch`, `toggle` and `reset` with `scope: "page"` already change only
@@ -245,6 +276,7 @@ Component-local state without `scope` stays immediate.
 | `#id` links, reveal, scroll/focus helpers | `HtmlThingRenderer.tsx` (`followHashLink`, `RevealElement`), `app/components/Kinds/reveal.ts` |
 | `$ui` scroll/focus/batch, transitions | `app/components/Actions/localUiEffects.ts`, `liveComponent.tsx`, `PageActionSurface.tsx` |
 | Per-item state | `localUiAction.ts` (`ITEM_STATES`), `templateRows.ts` (`itemStateOf`) |
+| Remembered per-item state | `persistedPageState.ts` (`writePersistedItemStates`), `usePersistedItemStates.ts` |
 | Expanded collections | `app/components/Builder/ComponentCollection.tsx` |
 | Component block props | `app/schemas/registry.ts` (`COMPONENT_BLOCK_PROPS`), `WebpageBlocksRenderer.tsx` |
 | Hash on load | `webpageRuntime.tsx` |
@@ -254,6 +286,11 @@ A row is reused when `TemplateRowCache` holds an entry for its list node,
 enclosing row path and key whose item is the same object and whose
 `templateReads` dependencies are `Object.is`-equal. Rows resolved with finite
 tier budgets, in data positions or for server discovery are never cached.
+A row holds the entries of the keyed lists nested in it, so they live exactly
+as long as it does: draws that reuse the row without looking inside do not age
+them, and they go when it leaves the list. A nested row's `itemState` counts as
+a read of `itemStates` for the row around it, so changing one stop's state
+resolves the enclosing days again but reuses every other stop.
 `KeyedRow` skips rendering while the node is the same object and nothing
 counts drawn elements.
 

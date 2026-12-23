@@ -73,7 +73,7 @@ export const llmsText = (origin: string): string =>
 		'- Derived values: ttExpr [fn, ...args] over the closed expression catalogue, memoised on what it reads; ttLet { bind, node }; ttIf.expr.',
 		'- Effects: tt-effect { on: mount | change | interval | visible | hidden | focus | blur | scroll | key, run: $ui step(s) }. $ui only, never an Action; automatic triggers skip copy, download, toast and navigation.',
 		'- Element refs: $ui focus, blur, scroll, media (play/pause/seek/mute), dialog (open/close) and download (text the page already has).',
-		'- Remembered state: persist: "local" | "session" on a page-state $ui step (persistScope: "suite" shares it across an app suite); the address wins key by key, and remembered keys it does not mention still apply.',
+		'- Remembered state: persist: "local" | "session" on a page-state $ui step (persistScope: "suite" shares it across an app suite); the address wins key by key, and remembered keys it does not mention still apply. With item: "{itemKey}" it remembers that card.',
 		'- Styles: tt-style rules with maxWidth/minWidth, container queries, colorScheme, reducedMotion and scoped keyframes.',
 		`- More: ${origin}/docs/builder/arguments.md, ${origin}/docs/builder/composition.md, ${origin}/docs/builder/expressions.md, ${origin}/docs/builder/effects.md, ${origin}/docs/builder/element-controls.md, ${origin}/docs/builder/persisted-state.md, ${origin}/docs/builder/post-designs.md, ${origin}/docs/builder/react-equivalents.md`,
 		''

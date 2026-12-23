@@ -14,7 +14,7 @@ import { SHELL_COMMANDS, SHELL_PREFERENCES } from '../components/Shell/shellComm
 // type, default and example an author needs is here, so nobody has to read a
 // minified bundle to find them.
 
-export const TEMPLATE_SCHEMA_VERSION = '1.16.0';
+export const TEMPLATE_SCHEMA_VERSION = '1.17.0';
 export const TEMPLATE_SCHEMA_PATH = '/docs/template-schema.json';
 
 const scopePath = { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z0-9_-]+)*$', description: 'A dotted scope path: an argument (pageSize), page state (query.limit), a source result (result.items), a row value (item.price) or a $ui value.' };
@@ -341,7 +341,7 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 				filename: { type: 'string', description: 'download: the file name (folders and reserved characters are removed; the type’s extension is added).' },
 				text: { type: 'string', description: 'download: the file’s text.' },
 				type: { enum: [...DOWNLOAD_TYPES], default: 'text/plain', description: 'download' },
-				persist: { anyOf: [{ enum: ['local', 'session'] }, { const: false }], description: 'Page-state ops: remember the changed keys in localStorage or sessionStorage (false forgets them). A remembered key stays in step with every later change, so use persist on filter steps only, never on pg/lim. The URL wins key by key; remembered keys it does not mention still apply.' },
+				persist: { anyOf: [{ enum: ['local', 'session'] }, { const: false }], description: 'Page-state ops: remember the changed keys in localStorage or sessionStorage (false forgets them). A remembered key stays in step with every later change, so use persist on filter steps only, never on pg/lim. The URL wins key by key; remembered keys it does not mention still apply. Schema 1.17.0 (api.webpages-resolve 1.36.0): on a step with item, that item\'s state is remembered for this viewer, page and list. A source result with listComplete: true, returned only when it has every item there is, lets a later fresh load forget the items that left the list.' },
 				persistScope: { enum: ['page', 'suite'], default: 'page', description: 'persist: share across every page of the app suite.' },
 				toast: { type: 'string', description: 'copy: the confirmation title.' },
 				behavior: { enum: ['smooth', 'auto'], default: 'smooth', description: 'scroll: reduced-motion visitors always get auto.' },
@@ -360,6 +360,7 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 				{ op: 'scroll', target: 'results', behavior: 'smooth' },
 				{ op: 'batch', steps: [{ op: 'patch', scope: 'page', values: { limit: 'all', page: '' } }, { op: 'scroll', target: 'results' }] },
 				{ op: 'set', scope: 'page', key: 'sort', persist: 'local', persistScope: 'suite' },
+				{ op: 'toggle', key: 'folded', item: '{itemKey}', persist: 'local' },
 				{ op: 'dialog', target: 'filters', action: 'open' },
 				{ op: 'media', target: 'clip', action: 'toggle' },
 				{ op: 'download', filename: 'vans', type: 'text/csv', text: 'make,price' },
