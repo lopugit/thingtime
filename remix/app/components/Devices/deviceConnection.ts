@@ -57,6 +57,8 @@ export const deviceConnectionView = (input: {
 			? 'While its Thingtime app is open'
 			: reportingEnabled
 			? 'On'
+			: summary.liveLink
+			? 'Connected. It reports while you have this page open.'
 			: 'Off. It checks in when Thingtime starts, wakes or reconnects.',
 		showAdminLink: mac && !reportingEnabled && input.isAdmin,
 		hint: isThisDevice

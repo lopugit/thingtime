@@ -6,7 +6,7 @@ import { ComponentDragBoundary } from './ComponentDrag';
 import { NativeControlsEnabled, ComponentLocalControl, BuilderEditing } from './NativeComponentControls';
 import { sourceFailure } from './sourceFailure';
 import { loadMapboxSourcePages } from './Maps/mapboxSource';
-import { loadCollectionPages, type CollectionSource } from './collectionSource';
+import { loadCollectionPages, retainedInputNames, type CollectionSource } from './collectionSource';
 import { MAP_POINTS_SOURCE_REQUIREMENTS } from '~/schemas/authoredControls';
 import { ComponentUploadEnabled } from './ComponentUpload';
 import React from 'react';
@@ -151,9 +151,7 @@ export const useThingSource = ({
 	// Only explicitly designated filter/view inputs may retain a result across
 	// URL changes. An item/task ID remains part of the protected target by
 	// default, so opening another record cannot paint the old record's controls.
-	const retain = new Set(Array.isArray(source?.retainOnInputChange)
-		? source.retainOnInputChange.filter((name) => typeof name === 'string' && !/id$/i.test(name))
-		: []);
+	const retain = new Set(retainedInputNames(source?.retainOnInputChange));
 	const targetInputs = Object.fromEntries(Object.entries(inputs).filter(([name]) => !retain.has(name)));
 	const sourceIdentity = JSON.stringify([sourceKey, targetInputs, cacheId, dataPlane, character?.id || null, held]);
 	const binding = JSON.stringify([sourceKey, inputsKey, cacheId, dataPlane, character?.id || null, held]);
@@ -315,7 +313,7 @@ export const useThingSource = ({
 					return runtime.load(shareKey, () =>
 					runtime.sharedRun
 						? runtime.sharedRun(source.action, pageInputs)
-						: apiRef.current.v1.actions.run({ action: source.action, inputs: pageInputs, source: 'component' })
+						: apiRef.current.v1.actions.run({ action: source.action, inputs: pageInputs, source: 'component', page: runtime.pageId })
 					) as Promise<any>;
 				};
 				if (cursorPages) {

@@ -166,6 +166,17 @@ test('previewBg refuses rule breakout and unsafe url() targets', () => {
 	}
 });
 
+test('viewport keeps only "app" and is dropped when absent, null or empty', () => {
+	const pageViewport = (viewport: unknown) => validateThingtimeCrystal(['webpage'], { name: 'Gate', version: 1, blocks: [], viewport });
+	const app = pageViewport('app');
+	assert.equal(app.ok && app.crystal.viewport, 'app');
+	for (const value of [undefined, null, '']) {
+		const ordinary = pageViewport(value);
+		assert.equal(ordinary.ok && !('viewport' in ordinary.crystal), true, `expected ${JSON.stringify(value)} to save an ordinary page`);
+	}
+	for (const value of ['App', 'page', 'full', true, 1, ['app'], { mode: 'app' }]) assert.equal(pageViewport(value).ok, false, `expected viewport to refuse ${JSON.stringify(value)}`);
+});
+
 // ── source-bound component blocks (the page runtime's data binding) ────────
 
 test('a component block keeps a well-formed source binding and refuses malformed ones', () => {

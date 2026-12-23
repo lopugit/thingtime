@@ -1,0 +1,14 @@
+{
+  "name": "thingtime-live",
+  "private": true,
+  "type": "module",
+  "description": "thingtime.com live link Worker: one hibernating Durable Object per account that nudges devices and open pages instead of letting them poll.",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "4.45.0"
+  }
+}

@@ -61,6 +61,8 @@ const CLIENT_SWITCHES: readonly AutomationSwitch[] = [
 		covers: ['Remote folder sync controls', 'Device sync status', 'Sync resource sampling'] },
 	{ id: 'mac.node', surface: 'mac', title: 'Commands and status', summary: 'Checks for remote commands and reports device status.',
 		covers: ['Remote command checks', 'Device status and telemetry', 'Location reports'] },
+	{ id: 'mac.live', surface: 'mac', title: 'Live link (low cost)', summary: 'Keeps one idle connection on Cloudflare, so remote commands run at once and open device pages update without repeated checks. Used while Commands and status is off.',
+		covers: ['Remote commands on request', 'Device status while a device page is open', 'Online status'] },
 	{ id: 'iphone.notifications', surface: 'iphone', title: 'Notification refresh', summary: 'Refreshes notifications when the app opens.',
 		covers: ['Notification refresh on open'] },
 	{ id: 'iphone.location', surface: 'iphone', title: 'Location history', summary: 'Records and uploads location history in the background.',
@@ -74,6 +76,9 @@ const CLIENT_SWITCHES: readonly AutomationSwitch[] = [
 	{ id: 'ci.webhookDetail', surface: 'ci', title: 'Live CI job, run and deployment updates', summary: 'Records each GitHub job, workflow run, deployment and PR label change as it happens. When off, they are skipped; Reconcile on the CI dashboard reads the latest state from GitHub.',
 		covers: ['Job updates', 'Workflow run updates', 'Deployment updates', 'PR label changes'] }
 ];
+
+/** Switch for the Cloudflare live link (cloudflare/live). */
+export const LIVE_SWITCH = 'mac.live';
 
 /** Switch that lets the GitHub webhook record high-volume CI detail. */
 export const CI_WEBHOOK_DETAIL_SWITCH = 'ci.webhookDetail';

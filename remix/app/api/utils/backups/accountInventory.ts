@@ -54,6 +54,7 @@ export const contentProjection = {
 	folderId: 1,
 	targetId: 1,
 	geo: 1,
+	appWritten: 1,
 	timelineHeadId: 1
 };
 export const fileProjection = {

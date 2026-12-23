@@ -33,8 +33,8 @@ const readCurrent = () => current;
 // The drawer host fills `shell.drawer` for its own subtree only, so the
 // navbar and pages keep the cheap defaults and do not redraw with the menu.
 export const ShellDrawerScopeContext = React.createContext<ShellDrawerScope | null>(null);
-// Likewise `shell.thing`, `shell.profile`, `shell.things`, `shell.feed`, `shell.messages`, `shell.notificationsPage`, `shell.searchPage`, `shell.schemasPage`, `shell.componentsPage`, `shell.lopuPage`, `shell.passwords` and `shell.settings`, filled by their page host only.
-export type ShellPageScope = Partial<Pick<ShellScope, 'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'notificationsPage' | 'searchPage' | 'schemasPage' | 'componentsPage' | 'lopuPage' | 'passwords' | 'settings'>>;
+// Likewise `shell.thing`, `shell.profile`, `shell.things`, `shell.feed`, `shell.messages`, `shell.notificationsPage`, `shell.searchPage`, `shell.schemasPage`, `shell.componentsPage`, `shell.lopuPage`, `shell.passwords`, `shell.docs`, `shell.settings`, `shell.fields` and `shell.nested`, filled by their page host only.
+export type ShellPageScope = Partial<Pick<ShellScope, 'thing' | 'profile' | 'things' | 'feed' | 'messages' | 'notificationsPage' | 'searchPage' | 'schemasPage' | 'componentsPage' | 'lopuPage' | 'passwords' | 'docs' | 'settings' | 'fields' | 'nested'>>;
 export const ShellPageScopeContext = React.createContext<ShellPageScope | null>(null);
 
 /** The live `shell` scope; the default when `enabled` is false. */
@@ -105,7 +105,11 @@ export const COMPONENTS_PAGE_SLOT_NAMES = ['components-importer', 'components-qu
 export const LOPU_PAGE_SLOT_NAMES = ['lopu-conversations', 'lopu-chat'] as const;
 // The password manager's, one per region. Each holds its own editable layouts.
 export const PASSWORDS_PAGE_SLOT_NAMES = ['passwords-toolbar', 'passwords-setup', 'passwords-verification', 'passwords-passkey', 'passwords-vaults', 'passwords-vault-header', 'passwords-filters', 'passwords-list', 'passwords-status', 'passwords-editor'] as const;
-export const SHELL_SLOT_NAMES = ['logo', 'icon', 'drawer-status', 'drawer-custom-top', 'drawer-custom-level', 'drawer-editor', 'account-avatar', ...THING_PAGE_SLOT_NAMES, ...PROFILE_PAGE_SLOT_NAMES, ...THINGS_PAGE_SLOT_NAMES, ...FEED_PAGE_SLOT_NAMES, ...MESSAGES_PAGE_SLOT_NAMES, ...NOTIFICATIONS_PAGE_SLOT_NAMES, ...LEGACY_ROW_SLOT_NAMES, ...SEARCH_PAGE_SLOT_NAMES, ...SCHEMAS_PAGE_SLOT_NAMES, ...COMPONENTS_PAGE_SLOT_NAMES, ...LOPU_PAGE_SLOT_NAMES, ...PASSWORDS_PAGE_SLOT_NAMES, ...SETTINGS_PAGE_SLOT_NAMES] as const;
+// The field rows' (Thingtime/ThingFields.tsx, ThingNested.tsx): every saved value and every
+// input that holds one. Most repeat, one per row, keyed by data-user-shell-key.
+export const FIELDS_SLOT_NAMES = ['fields-leading', 'fields-title', 'fields-chips', 'fields-section', 'fields-value', 'fields-open', 'fields-label', 'fields-input', 'fields-detail'] as const;
+export const NESTED_SLOT_NAMES = ['nested-root-type', 'nested-name', 'nested-value', 'nested-type'] as const;
+export const SHELL_SLOT_NAMES = ['logo', 'icon', 'drawer-status', 'drawer-custom-top', 'drawer-custom-level', 'drawer-editor', 'account-avatar', ...THING_PAGE_SLOT_NAMES, ...PROFILE_PAGE_SLOT_NAMES, ...THINGS_PAGE_SLOT_NAMES, ...FEED_PAGE_SLOT_NAMES, ...MESSAGES_PAGE_SLOT_NAMES, ...NOTIFICATIONS_PAGE_SLOT_NAMES, ...LEGACY_ROW_SLOT_NAMES, ...SEARCH_PAGE_SLOT_NAMES, ...SCHEMAS_PAGE_SLOT_NAMES, ...COMPONENTS_PAGE_SLOT_NAMES, ...LOPU_PAGE_SLOT_NAMES, ...PASSWORDS_PAGE_SLOT_NAMES, ...FIELDS_SLOT_NAMES, ...NESTED_SLOT_NAMES, ...SETTINGS_PAGE_SLOT_NAMES] as const;
 export type ShellSlotName = (typeof SHELL_SLOT_NAMES)[number];
 /** A slot's content, or content drawn from the slot element's own rendered attributes. */
 export type ShellSlotContent = React.ReactNode | ((element: Readonly<Record<string, unknown>>) => React.ReactNode);

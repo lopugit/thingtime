@@ -1,4 +1,5 @@
 import { Worker, type WorkerOptions } from 'node:worker_threads';
+import type { IgnoreRule } from '@commander/filesystem-indexer';
 
 export interface FileChangeBatch {
   paths: string[];
@@ -37,6 +38,12 @@ export interface FileChangeJournalOptions {
   volumes: string[];
   /** At most eight paths whose events are never reported. */
   exclude: string[];
+  /**
+   * Index source roots and ignore rules. The journal process drops changes
+   * every source would ignore, and names only the folders they happened in.
+   */
+  sources?: string[];
+  ignores?: IgnoreRule[];
   /**
    * Waits before resuming a stopped journal (each resume replays the gap from
    * the last delivered event); once exhausted, `fs.watch` takes over.
@@ -77,6 +84,7 @@ export const FILE_CHANGE_WORKER_SOURCE = String.raw`
 const { parentPort, workerData } = require('node:worker_threads');
 const { watch } = require('node:fs');
 const { spawn } = require('node:child_process');
+const { homedir } = require('node:os');
 const path = require('node:path');
 const pending = new Set();
 const applicationPending = new Set();
@@ -102,6 +110,10 @@ const DEADLINE_MS = Math.min(40000, Math.max(3000, QUIET_MS * 4));
 // settle instead of waiting for the copy's event stream to go quiet.
 const APPLICATION_NOTIFY_MS = 150;
 const APPLICATION_PENDING_LIMIT = 256;
+// Changed paths kept before a burst is widened to the folder it happened in.
+const PENDING_LIMIT = 20000;
+// FSEvents groups later changes for this long; the first is still immediate.
+const JOURNAL_LATENCY_MS = 100;
 const within = (candidate, root) => candidate === root || candidate.startsWith(root.endsWith(path.sep) ? root : root + path.sep);
 const canonical = value => {
   const resolved = path.resolve(value);
@@ -146,6 +158,14 @@ function foldBurst(paths) {
   for (const [parent, count] of counts) {
     if (count >= threshold && parent.length > selected.length) selected = parent;
   }
+  // Widening to a whole disk or home folder would walk everything in it as one
+  // urgent save. The full scan does that in the background, in saved steps.
+  if (paths === pending && (watchedRoots.includes(selected) || path.dirname(selected) === '/Volumes' ||
+      within(homedir(), selected))) {
+    paths.clear();
+    lose();
+    return;
+  }
   for (const entry of paths) if (within(entry, selected)) paths.delete(entry);
   paths.add(selected);
 }
@@ -176,7 +196,7 @@ function recordChange(event, filename, root) {
   if (bundle >= 0) changed = changed.split(path.sep).slice(0, bundle + 1).join(path.sep);
   const searchRelevant = (workerData.filesystemEnabled && inFilesystemRoots(changed)) ||
     event === 'rename' || /(?:^|\/)(?:Applications|Volumes)(?:\/|$)|\.app(?:\/|$)/i.test(changed);
-  if (searchRelevant) remember(pending, changed, 1024);
+  if (searchRelevant) remember(pending, changed, PENDING_LIMIT);
   let newApplication = false;
   if (bundle >= 0 && !applicationsLost && !applicationPending.has(changed)) {
     if (applicationPending.size >= APPLICATION_PENDING_LIMIT) {
@@ -212,7 +232,7 @@ function schedule(fast) {
   if (!deadlineTimer) deadlineTimer = setTimeout(notify, DEADLINE_MS);
 }
 // macOS change journal flags (FSEvents). Hints only; paths are reconciled.
-const MUST_SCAN_SUBDIRS = 0x1, IDS_WRAPPED = 0x8, HISTORY_DONE = 0x10, ROOT_CHANGED = 0x20;
+const MUST_SCAN_SUBDIRS = 0x1, USER_DROPPED = 0x2, KERNEL_DROPPED = 0x4, IDS_WRAPPED = 0x8, HISTORY_DONE = 0x10, ROOT_CHANGED = 0x20;
 const MOUNT = 0x40, UNMOUNT = 0x80, CREATED = 0x100, REMOVED = 0x200, RENAMED = 0x800;
 let journalStartEventId = 0;
 function recordJournal(id, flags, changed) {
@@ -277,11 +297,12 @@ function startJournal(since) {
   let buffered = '';
   child.stdout.setEncoding('utf8');
   child.stdout.on('data', chunk => {
+    if (journal !== child) return; // Replaced: its successor reports the rest.
     buffered += chunk;
     for (let index = buffered.indexOf('\n'); index >= 0; index = buffered.indexOf('\n')) {
       const line = buffered.slice(0, index);
       buffered = buffered.slice(index + 1);
-      if (!line) continue;
+      if (!line || journal !== child) continue;
       if (!started && line.includes('"started"')) started = true;
       receiveJournal(line);
     }
@@ -299,7 +320,8 @@ function startJournal(since) {
   child.on('exit', ended);
   child.stdin.on('error', () => {});
   child.stdin.write(JSON.stringify({
-    paths: watchedRoots, exclude: options.exclude, since, latencyMs: 0, volumes: options.volumes,
+    paths: watchedRoots, exclude: options.exclude, since, latencyMs: JOURNAL_LATENCY_MS, volumes: options.volumes,
+    sources: options.sources, ignores: options.ignores,
   }) + '\n');
 }
 function receiveJournal(line) {
@@ -322,10 +344,43 @@ function receiveJournal(line) {
     return;
   }
   if (message.event !== 'changes' || !Array.isArray(message.events)) return;
+  if (message.events.some(droppedHere) && replayDropped()) return;
   journalFailures = 0;
   for (const event of message.events) {
     if (Array.isArray(event)) recordJournal(Number(event[0]) || 0, Number(event[1]) || 0, String(event[2] || ''));
   }
+  // Ignored changes never reach the index, but a backup inventory may cover
+  // the folders they happened in.
+  if (workerData.inventoryEnabled && !inventoryLostEvents) {
+    for (const folder of message.ignored || []) {
+      const changed = canonical(folder);
+      if (!inventoryLostEvents && inFilesystemRoots(changed)) remember(inventoryPending, changed, 256);
+    }
+    if (inventoryPending.size) schedule(false);
+  }
+  // Everything up to here is recorded or ignored, so nothing replays it.
+  if (Number(message.through) > lastEventId) lastEventId = Number(message.through);
+}
+// On a very busy Mac this process can fall behind, and macOS drops its copy of
+// some changes. The disk's journal still has them, so read it again from the
+// last delivered change. Changes the kernel dropped are in no journal.
+function droppedHere(event) {
+  return Array.isArray(event) && event[1] & USER_DROPPED && !(event[1] & KERNEL_DROPPED) &&
+    watchedRoots.includes(canonical(String(event[2] || '')));
+}
+let replayedFrom = 0;
+let replaysWithoutProgress = 0;
+const MAX_REPLAYS_WITHOUT_PROGRESS = 5;
+function replayDropped() {
+  if (!lastEventId) return false;
+  replaysWithoutProgress = lastEventId > replayedFrom ? 0 : replaysWithoutProgress + 1;
+  if (replaysWithoutProgress >= MAX_REPLAYS_WITHOUT_PROGRESS) return false;
+  replayedFrom = lastEventId;
+  const child = journal;
+  journal = undefined;
+  if (child) { child.stdin.end(); child.kill(); }
+  setTimeout(() => { if (!closing) startJournal(lastEventId); }, JOURNAL_RETRY_MS[Math.min(1, replaysWithoutProgress)]);
+  return true;
 }
 function journalFailed() {
   if (closing) return;
@@ -372,9 +427,12 @@ parentPort.on('message', message => {
   clearTimers();
   const inventoryPaths = [...inventoryPending];
   inventoryPending.clear();
-  const sorted = [...pending].sort((left, right) => left.length - right.length);
-  const paths = [];
-  for (const entry of sorted) if (!paths.some(parent => within(entry, parent))) paths.push(entry);
+  // A changed folder covers the changes inside it.
+  const paths = [...pending].filter(entry => {
+    for (let child = entry, parent = path.dirname(child); parent !== child; child = parent, parent = path.dirname(child))
+      if (pending.has(parent)) return false;
+    return true;
+  });
   pending.clear();
   const applicationPaths = [...applicationPending];
   applicationPending.clear();

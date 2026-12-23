@@ -29,6 +29,9 @@ interface Entry {
   epoch: number;
 }
 const BATCH_SIZE = 128; // Work page only; no searchable-item ceiling.
+// A changed folder can hold any number of files. The overlay looks at this many
+// inside it; the save that follows within seconds makes the rest searchable.
+const DESCENDANT_LIMIT = 4_096;
 const canonicalPath = (candidate: string) =>
   candidate.startsWith('/System/Volumes/Data/') ? candidate.slice('/System/Volumes/Data'.length) : candidate;
 const within = (candidate: string, root: string) =>
@@ -238,6 +241,7 @@ export class IndexOverlay {
     if (generation !== this.#generation) return;
     const epoch = ++this.#epoch;
     const directories: string[] = [];
+    let descendants = 0;
     const completeTrees: string[] = [];
     const unavailableTrees: string[] = [];
 
@@ -332,6 +336,10 @@ export class IndexOverlay {
         unavailableTrees.push(directory); // no enumeration in this job, so no absence inference
         continue;
       }
+      if (descendants >= DESCENDANT_LIMIT) {
+        unavailableTrees.push(directory);
+        continue;
+      }
       this.#activeDirectories.set(directory, epoch);
       try {
         let after: string | undefined;
@@ -340,8 +348,10 @@ export class IndexOverlay {
           if (page.paths.length > BATCH_SIZE || (page.nextAfter && page.nextAfter === after))
             throw new Error('Invalid Rust directory page');
           await observe(page.paths);
+          descendants += page.paths.length;
           after = page.nextAfter ?? undefined;
-        } while (after && generation === this.#generation);
+        } while (after && descendants < DESCENDANT_LIMIT && generation === this.#generation);
+        if (after) unavailableTrees.push(directory);
       } catch {
         // Failure to enumerate is unavailable, never proof of child deletion.
         unavailableTrees.push(directory);
