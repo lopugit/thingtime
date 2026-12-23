@@ -19,7 +19,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   person's Component that shows Things you cannot open, that part now says
   "Thing not found": ask its author to share those Things with you. APIs:
   `api.actions-run` 1.51.1, `api.webpages-resolve` 1.35.1, `api.things` 1.84.3,
-  `api.things-fork` 1.9.3, `api.attachment-content` 1.20.1. **Claude (AI)**
+  `api.things-fork` 1.9.3, `api.things-export` 1.19.1,
+  `api.attachment-content` 1.20.1, `api.attachment-archive` 1.1.1. **Claude (AI)**
 - 2026-12-24: **A copied app uses its own Things.** When you copy an app, the
   requests, conditions and calculations in its Actions now point at the copied
   Things. Before, they kept the original's ids, so lists stayed empty and saves

@@ -24,7 +24,6 @@ import {
 	MAX_WEBPAGE_ROUTE_CHARS,
 	WEBPAGE_ROUTE_PATTERN
 } from '~/schemas/registry';
-import { resolveSharedComposition } from '../actions/sharedComposition';
 import { selectComponent } from './componentResolutionCore';
 import { contentExecutionHeld } from '../things/contentExecutionGate';
 
@@ -130,6 +129,8 @@ const resolveComponents = async (
 	if (root && inheritAudience && !storage && viewer?.id && viewer.id !== root.ownerId) {
 		const asked = await Promise.all(permitted.map(async (doc) => doc.ownerId !== root.ownerId && doc.ownerId !== 'system' && !(await canViewInherited(doc, null, lookup))));
 		if (asked.includes(true)) {
+			// Loaded here because sharedComposition reaches this file through attachment access.
+			const { resolveSharedComposition } = await import('../actions/sharedComposition');
 			const composition = await resolveSharedComposition(viewer, root.shareId, { contentRoot: true });
 			permitted = permitted.filter((doc, index) => !asked[index] || (!isFail(composition) && composition.docs.has(doc.shareId)));
 		}
