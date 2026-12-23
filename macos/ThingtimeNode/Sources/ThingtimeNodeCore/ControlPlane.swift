@@ -481,17 +481,29 @@ public actor ControlPlaneScheduler {
     }
 
     /// Runs every waiting command now, then reports the state they left behind.
-    /// Used when the live link says a command is waiting; nothing repeats.
-    public func drain() async {
-        do {
-            var ran = false
-            while try await pollAndSchedule(waitSeconds: 0, reportsStatus: false) > 0 { ran = true }
-            guard ran else { return }
-            for command in trackedCommands.values { await command.task.value }
-            try await client.sendHeartbeat(hooks.makeHeartbeat())
-        } catch {
-            if !Task.isCancelled { hooks.reportError(error) }
+    /// Used when the live link says a command is waiting. Only a failure repeats,
+    /// after each of `retries`, because the cue itself comes once.
+    public func drain(retries: [Duration] = [.seconds(2), .seconds(15), .seconds(60)]) async {
+        var retries = retries[...]
+        var ran = false
+        while !Task.isCancelled {
+            do {
+                if try await pollAndSchedule(waitSeconds: 0, reportsStatus: false) > 0 {
+                    ran = true
+                    continue
+                }
+                if trackedCommands.isEmpty { break }
+                // More may be waiting than can run at once.
+                for command in Array(trackedCommands.values) { await command.task.value }
+            } catch {
+                if Task.isCancelled { return }
+                hooks.reportError(error)
+                guard let delay = retries.popFirst() else { break }
+                do { try await Task.sleep(for: delay) } catch { return }
+            }
         }
+        guard ran, !Task.isCancelled else { return }
+        do { try await client.sendHeartbeat(hooks.makeHeartbeat()) } catch { hooks.reportError(error) }
     }
 
     /// Returns how many commands the poll leased.

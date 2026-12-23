@@ -21,6 +21,10 @@ export const MAX_SOCKET_MS = 24 * 60 * 60_000;
 export const MAX_SOCKETS = 256;
 /** An unknown key id may refetch the JWKS at most this often. */
 const JWKS_RETRY_MS = 60_000;
+/** A known key is confirmed this often, so a retired one stops working. */
+export const JWKS_MAX_AGE_MS = 60 * 60_000;
+/** Clients ping about every 50 seconds. This long without one means nobody is there. */
+export const STALE_MS = 150_000;
 const INTERNAL = 'https://live.internal';
 /** Custom close code: this credential is no longer valid, so do not reconnect. */
 export const CLOSE_REVOKED = 4001;
@@ -32,25 +36,27 @@ const json = (body, status = 200) =>
 const bytes = (value) => Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 const decode = (value) => JSON.parse(new TextDecoder().decode(bytes(value)));
 
-let keys = new Map();
-let keysAt = 0;
-let keysOrigin = '';
-export const resetKeys = () => { keys = new Map(); keysAt = 0; };
+let loaded = null;
+export const resetKeys = () => { loaded = null; };
+
+// Each request waits for its own fetch: Workers cannot reliably share one
+// request's pending I/O with another. Cloudflare's cache answers a burst, and
+// nothing is remembered until a fetch succeeds, so a failure blocks no one.
+const loadKeys = async (origin, now) => {
+	const response = await fetch(origin + JWKS_PATH, { redirect: 'manual', signal: AbortSignal.timeout(5_000), cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': JWKS_RETRY_MS / 1000, '300-599': -1 } } });
+	if (!response.ok) throw new Error(`JWKS returned HTTP ${response.status}`);
+	const keys = new Map();
+	for (const jwk of (await response.json()).keys ?? []) {
+		if (jwk?.kty !== 'EC' || jwk.crv !== 'P-256' || typeof jwk.kid !== 'string') continue;
+		keys.set(jwk.kid, await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: jwk.x, y: jwk.y }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']));
+	}
+	loaded = { origin, at: now, keys };
+};
 
 const signingKey = async (origin, kid, now) => {
-	if (origin !== keysOrigin) { resetKeys(); keysOrigin = origin; }
-	if (!keys.has(kid) && now - keysAt >= JWKS_RETRY_MS) {
-		keysAt = now;
-		const response = await fetch(origin + JWKS_PATH, { redirect: 'manual', signal: AbortSignal.timeout(5_000) });
-		if (!response.ok) { keysAt = 0; throw new Error(`JWKS returned HTTP ${response.status}`); }
-		const next = new Map();
-		for (const jwk of (await response.json()).keys ?? []) {
-			if (jwk?.kty !== 'EC' || jwk.crv !== 'P-256' || typeof jwk.kid !== 'string') continue;
-			next.set(jwk.kid, await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: jwk.x, y: jwk.y }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']));
-		}
-		keys = next;
-	}
-	return keys.get(kid) ?? null;
+	const age = loaded?.origin === origin ? now - loaded.at : Infinity;
+	if (age >= (age < Infinity && loaded.keys.has(kid) ? JWKS_MAX_AGE_MS : JWKS_RETRY_MS)) await loadKeys(origin, now);
+	return loaded.keys.get(kid) ?? null;
 };
 
 /** The token's claims, or null when it is not a fresh Thingtime token for this purpose. */
@@ -101,13 +107,34 @@ export class LiveHub {
 		}
 	}
 
-	async presence(deviceId, online) {
-		const at = this.now();
+	async presence(deviceId, online, at = this.now()) {
 		await this.state.storage.put(`seen:${deviceId}`, at);
 		this.send(this.sockets('viewer'), { type: 'presence', deviceId, online, at });
 	}
 
+	heardAt(socket) {
+		return Math.max(socket.deserializeAttachment()?.at ?? 0, this.state.getWebSocketAutoResponseTimestamp?.(socket)?.getTime() ?? 0);
+	}
+
+	/** A sleeping computer keeps its socket open without answering: let those go. */
+	async sweep() {
+		for (const socket of this.sockets()) {
+			const at = this.heardAt(socket);
+			if (this.now() - at < STALE_MS) continue;
+			socket.close(1001, 'No answer');
+			await this.left(socket, at);
+		}
+	}
+
+	/** The next moment a socket needs replacing or, while a page is open, a check. */
+	async schedule() {
+		const due = this.sockets().map((socket) => (socket.deserializeAttachment()?.at ?? 0) + MAX_SOCKET_MS);
+		if (this.sockets('viewer').length) due.push(this.now() + STALE_MS);
+		if (due.length) await this.state.storage.setAlarm(Math.min(...due));
+	}
+
 	async open(claims) {
+		await this.sweep();
 		if (this.state.getWebSockets().length >= MAX_SOCKETS) return json({ ok: false, error: 'Too many live connections.' }, 429);
 		const { 0: client, 1: server } = new WebSocketPair();
 		const { role, deviceId } = claims;
@@ -125,13 +152,15 @@ export class LiveHub {
 			this.send([server], { type: 'devices', devices: [...seen].map(([key, at]) => ({ deviceId: key.slice(5), online: online.has(key.slice(5)), at })) });
 			if (firstViewer) this.send(this.sockets('device'), { type: 'watch', on: true });
 		}
-		if ((await this.state.storage.getAlarm()) == null) await this.state.storage.setAlarm(this.now() + MAX_SOCKET_MS);
+		await this.schedule();
 		return new Response(null, { status: 101, webSocket: client, headers: { 'sec-websocket-protocol': PROTOCOL } });
 	}
 
 	async notify({ topic, deviceId }) {
 		if (topic === 'revoked') {
-			for (const socket of this.state.getWebSockets(`device:${deviceId}`)) socket.close(CLOSE_REVOKED, 'Device unpaired');
+			// Without a device, every credential of this account ended.
+			for (const socket of this.state.getWebSockets(deviceId ? `device:${deviceId}` : undefined)) socket.close(CLOSE_REVOKED, 'Signed out');
+			if (!deviceId) return 0;
 			await this.state.storage.delete(`seen:${deviceId}`);
 			this.send(this.sockets('viewer'), { type: 'changed', topic, deviceId });
 			return 0;
@@ -159,11 +188,19 @@ export class LiveHub {
 		} catch {
 			/* already closed */
 		}
-		const { role, deviceId } = socket.deserializeAttachment() ?? {};
+		await this.left(socket);
+	}
+
+	/** Tells the other side once that this socket's device or page is gone. */
+	async left(socket, at) {
+		const attachment = socket.deserializeAttachment() ?? {};
+		if (attachment.left) return;
+		socket.serializeAttachment({ ...attachment, left: true });
+		const { role, deviceId } = attachment;
 		const others = (tag) => this.sockets(tag).filter((other) => other !== socket);
 		if (role === 'device' && !others(`device:${deviceId}`).length) {
 			// An unpaired device was already forgotten.
-			if ((await this.state.storage.get(`seen:${deviceId}`)) !== undefined) await this.presence(deviceId, false);
+			if ((await this.state.storage.get(`seen:${deviceId}`)) !== undefined) await this.presence(deviceId, false, at);
 		}
 		if (role === 'viewer' && !others('viewer').length) this.send(this.sockets('device'), { type: 'watch', on: false });
 	}
@@ -173,14 +210,11 @@ export class LiveHub {
 	}
 
 	async alarm() {
-		const now = this.now();
-		let next = null;
-		for (const socket of this.state.getWebSockets()) {
-			const until = (socket.deserializeAttachment()?.at ?? 0) + MAX_SOCKET_MS;
-			if (until <= now) socket.close(1000, 'Reconnect');
-			else next = Math.min(next ?? until, until);
+		if (this.sockets('viewer').length) await this.sweep();
+		for (const socket of this.sockets()) {
+			if ((socket.deserializeAttachment()?.at ?? 0) + MAX_SOCKET_MS <= this.now()) socket.close(1000, 'Reconnect');
 		}
-		if (next !== null) await this.state.storage.setAlarm(next);
+		await this.schedule();
 	}
 }
 
@@ -216,8 +250,7 @@ export default {
 				if (request.method !== 'POST') return json({ ok: false, error: 'Method not allowed.' }, 405);
 				const claims = await verifyToken((request.headers.get('authorization') ?? '').replace(/^Bearer /, ''), 'live-notify', env.ORIGIN);
 				if (!claims) return json({ ok: false, error: 'Unauthorized.' }, 401);
-				const needsDevice = claims.topic === 'commands' || claims.topic === 'revoked';
-				if (typeof claims.topic !== 'string' || !TOPIC.test(claims.topic) || (needsDevice || claims.deviceId !== undefined) && !validDevice(claims.deviceId)) return json({ ok: false, error: 'Invalid nudge.' }, 400);
+				if (typeof claims.topic !== 'string' || !TOPIC.test(claims.topic) || (claims.topic === 'commands' || claims.deviceId !== undefined) && !validDevice(claims.deviceId)) return json({ ok: false, error: 'Invalid nudge.' }, 400);
 				return await forward(env, '/notify', request, { owner: claims.owner, topic: claims.topic, deviceId: claims.deviceId });
 			}
 		} catch (error) {

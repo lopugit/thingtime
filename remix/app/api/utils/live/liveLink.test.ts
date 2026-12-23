@@ -3,7 +3,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import test from 'node:test';
 
 import { signPurposeToken } from '../auth/jwt';
-import { liveOrigin } from './liveLink';
+import { liveOrigin, nudgeLiveAfter } from './liveLink';
 import { resetKeys, verifyToken } from '../../../../../cloudflare/live/src/index.js';
 
 test('only the production authority, or explicit local development, has a live link', () => {
@@ -28,5 +28,19 @@ test('the Worker accepts the tokens Thingtime signs, for their own purpose only'
 	} finally {
 		globalThis.fetch = original;
 		delete process.env.JWT_PRIVATE_KEY;
+	}
+});
+
+test('pages hear about a change only after its transaction ends, once per device', () => {
+	const listeners: Array<() => void> = [];
+	const session = { once: (event: string, run: () => void) => { assert.equal(event, 'ended'); listeners.push(run); } };
+	nudgeLiveAfter(session, 'user-1', 'mac');
+	assert.equal(listeners.length, 0, 'nothing without a live link');
+	process.env.THINGTIME_LIVE_ORIGIN = 'http://127.0.0.1:18787';
+	try {
+		for (const device of ['mac', 'mac', 'phone']) nudgeLiveAfter(session, 'user-1', device);
+		assert.equal(listeners.length, 2);
+	} finally {
+		delete process.env.THINGTIME_LIVE_ORIGIN;
 	}
 });

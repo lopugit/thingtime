@@ -47,6 +47,7 @@ public actor LiveLink {
     private let pingInterval: Duration
     private let sleep: @Sendable (Duration) async throws -> Void
     private var loop: Task<Void, Never>?
+    private var generation = 0
 
     /// - Parameter ticket: nil means the live link is off or this device is no
     ///   longer paired; the link then stays closed until `restart()`.
@@ -66,17 +67,33 @@ public actor LiveLink {
 
     /// Opens a fresh socket. Called on real events (start, wake, reconnect),
     /// because a socket from before sleep may be dead without saying so.
-    public func restart() async {
-        await stop()
-        guard !Task.isCancelled else { return }
-        loop = Task { [weak self] in await self?.run() }
+    /// Nothing here suspends, so calls at the same moment cannot start two loops:
+    /// each new loop first waits for the one it replaces.
+    public func restart() {
+        generation += 1
+        let current = generation
+        let previous = loop
+        previous?.cancel()
+        loop = Task { [weak self] in
+            if let previous {
+                await previous.value
+                await self?.emit(.watched(false), current)
+            }
+            await self?.run(current)
+        }
     }
 
     public func stop() async {
-        let running = loop
-        loop = nil
-        running?.cancel()
-        await running?.value
+        generation += 1
+        let current = generation
+        loop?.cancel()
+        await loop?.value
+        await emit(.watched(false), current)
+    }
+
+    /// A replaced or stopped loop has nothing more to say.
+    private func emit(_ event: LiveEvent, _ from: Int) async {
+        if from == generation { await onEvent(event) }
     }
 
     /// 5 s, 10 s, 20 s … up to an hour, spread out so devices do not return together.
@@ -84,14 +101,14 @@ public actor LiveLink {
         .milliseconds(Int(min(3_600_000, 5_000 * pow(2, Double(min(failures, 20)))) * spread))
     }
 
-    private func run() async {
+    private func run(_ current: Int) async {
         var failures = 0
         while !Task.isCancelled {
             do {
                 guard let ticket = try await ticket() else { return }
                 let opened = ContinuousClock.now
-                let closeCode = await session(connect(ticket))
-                await onEvent(.watched(false))
+                let closeCode = await session(connect(ticket), current)
+                await emit(.watched(false), current)
                 if closeCode == Self.closeReplaced { return }
                 if ContinuousClock.now - opened > .seconds(60) { failures = 0 }
             } catch {
@@ -104,7 +121,7 @@ public actor LiveLink {
     }
 
     /// Runs one socket until it closes. Returns its close code.
-    private func session(_ connection: any LiveConnection) async -> Int? {
+    private func session(_ connection: any LiveConnection, _ current: Int) async -> Int? {
         let interval = pingInterval
         let sleep = sleep
         let answered = LiveAnswer()
@@ -127,9 +144,9 @@ public actor LiveLink {
                 // The first message, normally the pong, proves the socket is open.
                 if !announced {
                     announced = true
-                    await onEvent(.connected)
+                    await emit(.connected, current)
                 }
-                if let event = LiveEvent.parse(text) { await onEvent(event) }
+                if let event = LiveEvent.parse(text) { await emit(event, current) }
             }
         } onCancel: {
             connection.close()

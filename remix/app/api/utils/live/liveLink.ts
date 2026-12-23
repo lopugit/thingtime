@@ -37,21 +37,46 @@ export const createLiveTicket = async (owner: string, connection: LiveConnection
 	return { url: `${origin.replace(/^http/, 'ws')}/__live/connect`, protocol: 'thingtime-live.v1', ticket: await signPurposeToken('live-connect', { owner, ...connection }, '60s') };
 };
 
-/** Tell a device or the owner's open pages that there is something to read. */
-export const nudgeLive = (owner: string, topic: LiveTopic, deviceId: string): void => {
+const sendNudge = async (origin: string, owner: string, topic: LiveTopic, deviceId?: string) => {
+	const response = await fetch(`${origin}/__live/notify`, {
+		method: 'POST',
+		redirect: 'error',
+		signal: AbortSignal.timeout(3_000),
+		headers: { Authorization: `Bearer ${await signPurposeToken('live-notify', { owner, topic, ...(deviceId ? { deviceId } : {}) }, '60s')}` }
+	});
+	await response.body?.cancel();
+	if (!response.ok) throw new Error(`HTTP ${response.status}`);
+};
+
+/**
+ * Tell a device or the owner's open pages that there is something to read.
+ * `revoked` without a device closes every socket the account holds.
+ */
+export const nudgeLive = (owner: string, topic: LiveTopic, deviceId?: string): void => {
 	if (!liveOrigin()) return;
 	waitUntil(
 		(async () => {
 			const origin = await activeOrigin();
 			if (!origin) return;
-			const response = await fetch(`${origin}/__live/notify`, {
-				method: 'POST',
-				redirect: 'error',
-				signal: AbortSignal.timeout(3_000),
-				headers: { Authorization: `Bearer ${await signPurposeToken('live-notify', { owner, topic, deviceId }, '60s')}` }
-			});
-			await response.body?.cancel();
-			if (!response.ok) throw new Error(`HTTP ${response.status}`);
+			await sendNudge(origin, owner, topic, deviceId).catch(() => sendNudge(origin, owner, topic, deviceId));
 		})().catch((error) => console.warn('[live] nudge failed', topic, error instanceof Error ? error.message : 'unknown'))
 	);
+};
+
+const pagesToTell = new WeakMap<object, Set<string>>();
+
+/**
+ * Tell open pages about a device once this transaction has ended, because a
+ * page reads at once and must not read the state from before the commit. An
+ * aborted transaction costs one needless read.
+ */
+export const nudgeLiveAfter = (session: any, owner: string, deviceId: string): void => {
+	if (!liveOrigin()) return;
+	if (typeof session?.once !== 'function') return nudgeLive(owner, 'device', deviceId);
+	const told = pagesToTell.get(session) ?? new Set<string>();
+	pagesToTell.set(session, told);
+	const key = `${owner}:${deviceId}`;
+	if (told.has(key)) return;
+	told.add(key);
+	session.once('ended', () => nudgeLive(owner, 'device', deviceId));
 };

@@ -1837,7 +1837,8 @@ persisted; every check is client-side.
 - [ ] Live link (`mac.live` on, `mac.node` off): with a device page open, the
   Mac reads as connected, a remote command runs at once, and the idle page makes
   no repeated API calls. Close the page; the Mac's reports stop. Unpair; its
-  link closes. Local steps: `cloudflare/live/README.md`.
+  link closes. Put the Mac to sleep; the page shows it offline within three
+  minutes. Local steps: `cloudflare/live/README.md`.
 - [ ] Device connection settings: on a Mac, phone and other device page, expand
   **Connection settings**. Verify pairing, last check-in, automatic reports and
   type at 390px and desktop. Cancel and confirm **Unpair**; focus moves to Cancel

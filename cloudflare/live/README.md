@@ -9,6 +9,8 @@ device changed"), never content; the receiver then makes one ordinary API call.
   uses no compute time.
 - `POST /api/v1/live/ticket` returns a one-minute ticket. The Worker verifies
   it with the public keys at `/api/v1/auth/jwks`, so it needs **no secret**.
+- A socket whose client stops answering pings for 150 seconds, such as a sleeping
+  computer's, is closed and shown as offline.
 - A Mac reports status every 60 seconds only while a device page is open.
 - The automation switch **Live link (low cost)** (`mac.live`, default off)
   controls it. It is used on the Mac while **Commands and status**
@@ -23,7 +25,10 @@ Needs a Cloudflare API token that may edit Workers and the zone's routes.
 3. Open `https://thingtime.com/__live/health`; `configured` must be `true`.
 4. Turn on **Live link (low cost)** at `/admin/automation`.
 
-A fork changes `account_id`, `routes` and `ORIGIN` in `wrangler.toml`.
+A fork changes `account_id`, `routes` and `ORIGIN` in `wrangler.toml`. Its
+production server also needs `THINGTIME_DATA_ENV=production` and
+`THINGTIME_DATA_AUTHORITY_ORIGIN=<its own origin>`, because only the production
+data authority issues tickets.
 
 ## Local acceptance
 

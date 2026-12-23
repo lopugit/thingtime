@@ -984,19 +984,28 @@ export const useDeviceStore = ({ userId, selectedDeviceId = null, enabled = true
 	liveRef.current = live;
 	const changedRef = useRef(new Set<string>());
 	const changedTimerRef = useRef<number | null>(null);
+	// A read already under way may have started before the change, so read after it.
+	const readDeviceAgain = async (deviceId: string) => {
+		await detailRequestsRef.current.get(deviceId);
+		await refreshDevice(deviceId, { quiet: true });
+	};
+	const readListAgain = async () => {
+		await listRequestRef.current?.promise;
+		await refreshList();
+	};
 	const readChanged = () => {
 		changedTimerRef.current = null;
 		const changed = [...changedRef.current];
 		changedRef.current.clear();
-		if (selectedDeviceId && changed.includes(selectedDeviceId)) void refreshDevice(selectedDeviceId, { quiet: true });
-		if (changed.some((id) => id !== selectedDeviceId)) void refreshList();
+		if (selectedDeviceId && changed.includes(selectedDeviceId)) void readDeviceAgain(selectedDeviceId);
+		if (changed.some((id) => id !== selectedDeviceId)) void readListAgain();
 	};
 	const readChangedRef = useRef(readChanged);
 	readChangedRef.current = readChanged;
 	const readAllRef = useRef(() => {});
 	readAllRef.current = () => {
-		void refreshList();
-		if (selectedDeviceId) void refreshDevice(selectedDeviceId, { quiet: true });
+		void readListAgain();
+		if (selectedDeviceId) void readDeviceAgain(selectedDeviceId);
 	};
 	const linked = useLiveLink(active ? ownerId : null, (message: LiveMessage) => {
 		setLive((previous) => applyLiveMessage(previous, message));

@@ -6,15 +6,24 @@ private final class FakeConnection: LiveConnection, @unchecked Sendable {
     private let continuation: AsyncStream<String>.Continuation
     private let lock = NSLock()
     private var code: Int?
+    private var finished = false
     private var sentTexts: [String] = []
     init() { (stream, continuation) = AsyncStream.makeStream() }
     var sent: [String] { lock.withLock { sentTexts } }
     var closeCode: Int? { lock.withLock { code } }
     func send(_ text: String) async throws { lock.withLock { sentTexts.append(text) } }
     func receive() async throws -> String? { for await text in stream { return text }; return nil }
-    func close() { continuation.finish() }
+    var isFinished: Bool { lock.withLock { finished } }
+    func close() { lock.withLock { finished = true }; continuation.finish() }
     func push(_ text: String) { continuation.yield(text) }
     func end(_ value: Int) { lock.withLock { code = value }; continuation.finish() }
+}
+
+private final class Counter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    var value: Int { lock.withLock { count } }
+    func take() -> Int { lock.withLock { defer { count += 1 }; return count } }
 }
 
 private actor Log {
@@ -89,6 +98,28 @@ final class LiveLinkTests: XCTestCase {
         await link.stop()
         let events = await log.events
         XCTAssertFalse(events.contains(.connected))
+    }
+
+    func testRestartsAtTheSameMomentLeaveOneLoopAndTheOldOneIsSilent() async throws {
+        let log = Log(), ticket = ticket
+        let connections = (0 ..< 6).map { _ in FakeConnection() }
+        let next = Counter()
+        let link = LiveLink(ticket: { _ = await log.addTicket(); return ticket }, connect: { _ in connections[next.take()] }, onEvent: { await log.add($0) })
+        await withTaskGroup(of: Void.self) { group in for _ in 0 ..< 5 { group.addTask { await link.restart() } } }
+        try await eventually("one loop connects") { next.value > 0 }
+        try await Task.sleep(for: .milliseconds(100))
+        let current = connections[next.value - 1]
+        XCTAssertEqual(connections.prefix(next.value - 1).filter { !$0.isFinished }.count, 0, "replaced sockets are closed")
+        current.push(#"{"type":"watch","on":true}"#)
+        try await eventually("the live socket is heard") { await log.events.last == .watched(true) }
+        for old in connections where old !== current { old.push(#"{"type":"watch","on":false}"#) }
+        try await Task.sleep(for: .milliseconds(100))
+        let last = await log.events.last
+        XCTAssertEqual(last, .watched(true))
+        await link.stop()
+        let stopped = await log.events.last
+        XCTAssertEqual(stopped, .watched(false))
+        XCTAssertTrue(current.isFinished)
     }
 
     /// Opt-in: the real socket against `wrangler dev` (cloudflare/live/README.md).

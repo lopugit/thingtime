@@ -463,7 +463,11 @@ private actor MultiAccountControlPlaneRuntime {
         let checkIn: @Sendable () async -> NodeCheckIn = {
             await NodeCheckIn.send(deviceID: deviceID) { try await client.sendHeartbeat(heartbeat()) }
         }
-        let watcher = LiveStatusReporter { _ = await checkIn() }
+        let watcher = LiveStatusReporter {
+            _ = await checkIn()
+            // Also collects a command whose cue was lost.
+            Task { await scheduler.drain() }
+        }
         let live = LiveLink(ticket: { try await client.liveTicket(deviceID: deviceID) }) { event in
             switch event {
             // Not awaited: a long command must not hold up the next cue.
@@ -546,6 +550,11 @@ private actor MultiAccountControlPlaneRuntime {
         guard !commandsRunning else { return }
         _ = await checkIn()
         await linkAccounts()
+    }
+
+    /// Tells pages this Mac is going, rather than leaving a silent socket.
+    func closeLinksForSleep() async {
+        for runtime in accounts.values { await runtime.live.stop() }
     }
 
     private func stopAccount(_ deviceID: String, revoke: Bool = false) async {
@@ -717,6 +726,9 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
                     }
                 }
             }
+            wakeObservers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { _ in
+                Task { await controlPlaneRuntime.closeLinksForSleep() }
+            })
             refreshStatus(nil)
             ThingtimeNodeLog.lifecycle.info("Thingtime Node started")
         } catch {

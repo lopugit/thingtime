@@ -713,7 +713,6 @@ export const reportDeviceCommand = async (
 			session
 		);
 	});
-	nudgeLive(ownerId, 'device', deviceId);
 	return { ok: true, command: publicDeviceCommand(updated), idempotent: false };
 };
 
