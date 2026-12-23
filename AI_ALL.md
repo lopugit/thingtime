@@ -66,6 +66,8 @@ Agent roles have their own instruction files in `agents/` since
   chat follows that one file and the one shared state file it names.
 - `agents/lead-dev/README.md`: the Lead Dev, which reviews pull requests,
   fixes what blocks them and merges them.
+- `agents/device-manager/README.md`: the Device Manager, which keeps the
+  owner's Mac usable and removes merged worktrees.
 
 For every other chat working on Thingtime:
 
