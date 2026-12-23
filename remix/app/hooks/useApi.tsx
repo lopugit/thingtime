@@ -20,7 +20,7 @@ import { CONTENT_EXECUTION_READ_REQUIREMENTS } from '~/backups/contentCreation';
 import { BACKUP_WORKSPACE_PATH, BACKUP_WORKSPACE_REQUIREMENTS, type BackupWorkspaceCatalog, type BackupWorkspaceEntry, type BackupWorkspacePage, type BackupWorkspaceReview, type BackupWorkspaceCommand } from '~/backups/workspace';
 import type { BackupJobView } from '~/backups/workflow';
 import { BACKUP_DESTINATIONS_PATH, BACKUP_DESTINATIONS_REQUIREMENTS, type BackupDestinationsResult } from '~/backups/destinations';
-import { AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, MAP_POINTS_SOURCE_REQUIREMENTS, PAGE_COLLECTION_REQUIREMENTS, LIST_WINDOW_REQUIREMENTS, usesListWindows, BUILDER_PARITY_REQUIREMENTS, usesBuilderParity, EFFECT_POINTER_REQUIREMENTS, usesEffectPointerTriggers, EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS, usesExpandedTemplateBlocks, PASSIVE_SOURCE_REQUIREMENTS, SOURCE_INPUT_REFERENCE_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesMapPointsSource, usesPageCollections, usesPassiveSource, usesSourceInputReferences } from '~/schemas/authoredControls';
+import { AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, MAP_POINTS_SOURCE_REQUIREMENTS, PAGE_COLLECTION_REQUIREMENTS, FOLDER_SEARCH_REQUIREMENTS, usesFolderSearch, LIST_WINDOW_REQUIREMENTS, usesListWindows, BUILDER_PARITY_REQUIREMENTS, usesBuilderParity, EFFECT_POINTER_REQUIREMENTS, usesEffectPointerTriggers, EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS, usesExpandedTemplateBlocks, PASSIVE_SOURCE_REQUIREMENTS, SOURCE_INPUT_REFERENCE_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesMapPointsSource, usesPageCollections, usesPassiveSource, usesSourceInputReferences } from '~/schemas/authoredControls';
 import { SIGN_IN_ALIASES_BASE_VERSION, SIGN_IN_ALIASES_FEATURE, SIGN_IN_ALIASES_PATH, SIGN_IN_ALIASES_VERSION } from '~/api/utils/auth/signInAliasNames';
 import { CONNECTOR_PROTECTIONS_FEATURE, CONNECTOR_PROTECTIONS_PATH, CONNECTOR_PROTECTIONS_VERSION, type ConnectorConfirmationPatch } from '~/api/utils/chatgpt/connectorProtections';
 import { isBuilderThing } from '~/schemas/builderThing';
@@ -1612,6 +1612,7 @@ export function useApi() {
           if (activationMinimum) await requireThingtimeCapability('api.things-update', activationMinimum, options?.expectedApiOrigin);
           if (usesMapPointsSource(args?.crystal)) await requireThingtimeCapability('api.things-update', MAP_POINTS_SOURCE_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
           if (usesPageCollections(args?.crystal)) await requireThingtimeCapability('api.things-update', PAGE_COLLECTION_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
+          if (usesFolderSearch(args?.crystal)) await requireThingtimeCapability('api.things-update', FOLDER_SEARCH_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
           if (usesListWindows(args?.crystal)) await requireThingtimeCapability('api.things-update', LIST_WINDOW_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
           if (usesBuilderParity(args?.crystal)) await requireThingtimeCapability('api.things-update', BUILDER_PARITY_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
           if (usesExpandedTemplateBlocks(args?.crystal?.blocks)) await requireThingtimeCapability('api.things-update', EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
@@ -1723,6 +1724,7 @@ export function useApi() {
           if (activationMinimum) await requireThingtimeCapability('api.things', activationMinimum);
           if (usesMapPointsSource(args?.crystal)) await requireThingtimeCapability('api.things', MAP_POINTS_SOURCE_REQUIREMENTS['api.things']);
           if (usesPageCollections(args?.crystal)) await requireThingtimeCapability('api.things', PAGE_COLLECTION_REQUIREMENTS['api.things']);
+          if (usesFolderSearch(args?.crystal)) await requireThingtimeCapability('api.things', FOLDER_SEARCH_REQUIREMENTS['api.things']);
           if (usesListWindows(args?.crystal)) await requireThingtimeCapability('api.things', LIST_WINDOW_REQUIREMENTS['api.things']);
           if (usesBuilderParity(args?.crystal)) await requireThingtimeCapability('api.things', BUILDER_PARITY_REQUIREMENTS['api.things']);
           if (usesExpandedTemplateBlocks(args?.crystal?.blocks)) await requireThingtimeCapability('api.things', EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS['api.things']);
@@ -1769,6 +1771,7 @@ export function useApi() {
           if (activationMinimum) await requireThingtimeCapability('api.things', activationMinimum, options?.expectedApiOrigin);
           if (usesMapPointsSource(args?.crystal)) await requireThingtimeCapability('api.things', MAP_POINTS_SOURCE_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
           if (usesPageCollections(args?.crystal)) await requireThingtimeCapability('api.things', PAGE_COLLECTION_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
+          if (usesFolderSearch(args?.crystal)) await requireThingtimeCapability('api.things', FOLDER_SEARCH_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
           if (usesListWindows(args?.crystal)) await requireThingtimeCapability('api.things', LIST_WINDOW_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
           if (usesBuilderParity(args?.crystal)) await requireThingtimeCapability('api.things', BUILDER_PARITY_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
           if (usesExpandedTemplateBlocks(args?.crystal?.blocks)) await requireThingtimeCapability('api.things', EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS['api.things'], options?.expectedApiOrigin);

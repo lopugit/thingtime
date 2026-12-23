@@ -809,6 +809,11 @@ const executeProgram = async (
 						if (needle.trim()) clauses.push({ [`crystal.${field}`]: { $regex: escapeRegExp(needle), $options: 'i' } });
 					}
 				}
+				// folderId: rows directly in that folder. It joins every other
+				// condition, so it can only leave rows out, never let one in.
+				const folderId = step.folderId === undefined ? null : resolveValue(step.folderId, scope) ?? null;
+				if (folderId !== null && typeof folderId !== 'string') runError(`Step ${label} folderId resolved to a non-string`);
+				if (typeof folderId === 'string' && folderId.trim()) clauses.push({ folderId: folderId.trim() });
 				const filter: Record<string, unknown> = {
 					thingtime: 'data',
 					...(scopeKind === 'public'

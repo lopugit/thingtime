@@ -238,4 +238,24 @@ export const shareUnchanged = (previous: unknown, next: unknown, depth = 0): unk
 	return same ? previous : out;
 };
 
+/** Whether two resolved trees, or the data of two map points, draw the same:
+ * equal parts, and rows of the same items. Anything that is not plain data (a
+ * deferred list) only equals itself. */
+export const sameDrawing = (a: unknown, b: unknown): boolean => {
+	if (Object.is(a, b)) return true;
+	if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+	const kind = Object.getPrototypeOf(a);
+	if (kind !== Object.getPrototypeOf(b)) return false;
+	if (Array.isArray(a)) {
+		if (a.length !== (b as unknown[]).length) return false;
+		for (let index = 0; index < a.length; index++) if (!sameDrawing(a[index], (b as unknown[])[index])) return false;
+		return true;
+	}
+	if (kind !== Object.prototype || rowKeyOf(a) !== rowKeyOf(b) || rowItemKeyOf(a) !== rowItemKeyOf(b)) return false;
+	const keys = Object.keys(a);
+	if (keys.length !== Object.keys(b).length) return false;
+	for (const key of keys) if (!Object.prototype.hasOwnProperty.call(b, key) || !sameDrawing((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key])) return false;
+	return true;
+};
+
 export const sameDeps = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((value, index) => Object.is(value, b[index]));

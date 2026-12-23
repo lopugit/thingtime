@@ -324,16 +324,40 @@ and keeps every hard rule, but asking again later can give a better one. What is
 promised about priority, and about which of two dated stops stays, then only
 holds for the plans the solver got to compare.
 
-Nothing else on that server process runs during a calculation, so one request may
-hold it for at most 15 seconds. When every stop has been looked at by then, the
-reply is the best plan so far with `budgetReached: true`. Only a request without
-such a first complete plan gets 503, and so does one with too little free memory
-for the travel table, from roughly 8,000 different locations on.
+A calculation runs in a thread of its own, so other requests on that server
+process are answered meanwhile. Only a route of up to 10 stops with few dates is
+planned in the process itself, because that takes a few milliseconds. The thread
+gets coordinates, numbers and rules, and no stop IDs or keys. The local
+development server has no such threads: there, a route holds up other requests.
+
+When a thread does not start, or does not report within 10 seconds, the server
+process plans the route itself. It then holds up other requests for at most 15
+seconds, and the server log says `A route thread did not start`. A thread that
+breaks later fails only the route it was calculating.
+`GET /api/v1/health/nitro` says in `routeThreads` whether a thread starts on that
+server: `yes` or `no`.
+
+A request may take 285 seconds, because the host ends it at 300. When every stop
+has been looked at by then, the reply is the best plan so far with
+`budgetReached: true`. Only a request without such a first complete plan gets
+503, and so does one with too little free memory for the travel table, from
+roughly 8,000 different locations on.
+
+Each server process calculates one ordinary route and one very large route at a
+time. Very large means that stops × (stops + listed dates) is more than a
+million. The others wait, and people take turns however many requests one person
+has sent. While somebody else waits, a calculation gets 95 seconds. When the
+waiting requests take up too much memory, the person with the most of them gets
+503 for the newest. The calculation stops when the client closes the connection,
+if the host reports that. Vercel does not report it to this function today, so
+there the calculation goes on until it is done.
 
 What a stop can do on a free day is worked out once for all dates with the same
 hours, so many dates cost little. Many dates that each have hours of their own
-cost more: 1,000 stops with 20,000 such dates took 11 seconds, and 3,000 stops with
-50,000 got 503 after 15 seconds.
+cost more: 1,000 stops with 20,000 such dates took 5.5 seconds, and 3,000 stops
+with 50,000 took 30 to 40 seconds. During the last one, a route of 30 stops was
+answered in 0.04 to 0.2 seconds, and the process was never busy for longer than
+90 ms at a stretch.
 
 Measured on an Apple silicon Mac that was also doing other work, on 24 December
 2026, 12 runs for each number: `costSource:'straight'`, three levels, a third of
@@ -347,8 +371,7 @@ the stops dated, a tenth with a window, and 15 to 63 free days.
 
 `budgetReached` was set in 11 of these 216 runs. Larger requests, measured once with
 a fixed start: 1,000 stops took 0.9 to 1.9 seconds, 2,000 took 1.7 to 2.6, and
-4,000 took about 6. A plan with 7,000 stops took 12 seconds, so at some size above
-that the 15 seconds are not enough.
+4,000 took about 6. A plan with 7,000 stops took 12 seconds.
 
 With many free dates that share their hours, `tiered` and a fixed start, 3 runs each:
 

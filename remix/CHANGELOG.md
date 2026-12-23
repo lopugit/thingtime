@@ -17,8 +17,26 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   with read limits keeps them inside an Action run: searches, schemas by name
   and `things.ensure` follow the same rule as the Things list. Tokens without
   read limits and signed-in accounts work as before. To let a limited token run
-  an Action, share the Action with it. API: `api.actions-run` 1.51.2.
+  an Action, share the Action with it. API: `api.actions-run` 1.52.1.
   **Claude (AI)**
+- 2026-12-24: **Planning a large route no longer holds up the server.** `POST
+  /api/v1/maps` `optimize` (`api.maps` 1.7.0) calculates in a thread of its own,
+  so other requests are answered meanwhile. A calculation may take up to 285
+  seconds instead of 15, so 3,000 stops with 50,000 free days get a plan instead
+  of 503. People with large routes take turns, and an error in a calculation
+  fails that request only. Plans are the same as before. See `docs/maps.md`.
+  **Claude (AI)**
+- 2026-12-24: **An app can fill its own data folder when a page opens, and look
+  in one folder only.** An Action that a private page runs by itself now knows
+  `$app.dataFolderId`, the same folder as a button on that page. A
+  `things.search` step keeps `folderId` and returns only the rows directly in
+  that folder; before, the field was dropped without a word. It only narrows a
+  search. APIs: `api.actions-run` 1.52.0, `api.things` 1.85.0,
+  `api.things-update` 1.45.0. **Claude (AI)**
+- 2026-12-24: **Maps with many markers stay quick.** A marker draws again only
+  when something it reads can have changed. A filter the markers do not read and
+  zooming no longer redraw them, nor does typing elsewhere in the Component that
+  holds the map. What markers show is the same as before. **Claude (AI)**
 - 2026-12-24: **One rule for what a shared page includes.** A shared page reads
   only what both its authors and its visitor may read. Your own private parts and
   other people's public Components work as before. If a page uses another
