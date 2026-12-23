@@ -93,7 +93,10 @@ for migration, concurrency, reporting recovery and verification.
   finds and copies every row of that table. `sharedReferencePositions` and
   `sharedComposition` (`.integration.test.ts`, same folder) check saves, runs and
   copies through the real API: set `TT_SHARED_TEST_URL` to a local dev stack on
-  its own disposable replica set.
+  its own disposable replica set. A shared editor's save also compares the
+  controls whose Action is chosen by a value, and those values
+  (`computedActionKeys` in `sharedCompositionCore.ts`): only the owner adds or
+  changes them.
 - `npm --prefix remix run test:acl:relational` includes validator readiness,
   monotonic timestamps, generation races and protected metadata checks. The
   isolated mixed-runtime HTTP checks are in `scripts/agent-reporting-acceptance.mjs`.

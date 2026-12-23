@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { resolveTemplate } from '../../../components/ComponentsLibrary/componentTemplate';
-import { blockForms, controlForms, fileForms, sourceForms } from './referencePositions.fixture';
+import { blockForms, blockValueForms, computedForms, computedSourceForms, controlForms, fileForms, sourceForms, valueForms } from './referencePositions.fixture';
 
 // Opt-in real API regression, like sharedComposition.integration.test.ts: set
 // TT_SHARED_TEST_URL to a dev stack on its own disposable MongoDB replica set.
@@ -86,6 +86,47 @@ test('find every reference in shared Components and pages', { skip: !base }, asy
 			assert.equal((await save(shared.id, crystal, writer.cookie)).status, 403);
 			assert.equal((await save(shared.id, crystal, owner.cookie)).status, 200);
 			assert.equal((await save(shared.id, { ...crystal, render: root(['Changed text', node]) }, writer.cookie)).status, 200);
+			assert.equal((await save(shared.id, empty, owner.cookie)).status, 200);
+		});
+
+		const byValue = /chosen by a value.*Ask the owner/;
+		for (const [name, node] of Object.entries({ ...computedForms(own.crystal.actionKey), ...computedSourceForms(own.crystal.actionKey) })) await t.test(`Component, ${name}: only the owner adds a control whose Action is chosen by a value`, async () => {
+			const crystal = { render: root(['Text', node]), savedArgs: {} };
+			const added = await save(shared.id, crystal, writer.cookie);
+			assert.equal(added.status, 403);
+			assert.match(added.data.error, byValue);
+			assert.equal((await save(shared.id, crystal, owner.cookie)).status, 200, 'The owner may save it');
+			const edit = await save(shared.id, { ...crystal, render: root(['Changed text', node]) }, writer.cookie);
+			assert.equal(edit.status, 200, `A stored one does not block an unrelated edit: ${edit.data.error}`);
+			assert.equal((await save(shared.id, empty, owner.cookie)).status, 200);
+		});
+		for (const [name, crystal] of Object.entries(valueForms(own.crystal.actionKey))) await t.test(`Component, ${name}: a value that chooses an Action needs access`, async () => {
+			const stored = valueForms('none')[name];
+			assert.equal((await save(shared.id, stored, owner.cookie)).status, 200);
+			assert.equal((await save(shared.id, crystal, writer.cookie)).status, 403);
+			const edit = await save(shared.id, { ...stored, render: { ...stored.render, children: ['Changed text', ...stored.render.children] } }, writer.cookie);
+			assert.equal(edit.status, 200, edit.data.error);
+			assert.equal((await save(shared.id, crystal, owner.cookie)).status, 200);
+			assert.equal((await save(shared.id, { ...empty, args: [] }, owner.cookie)).status, 200);
+		});
+		const card = await component('chosen', { render: root([{ tag: 'button', ttAction: '{chosen}', children: ['Go'] }]), args: [{ name: 'chosen', type: 'string' }] }, editable);
+		for (const [name, blocks] of Object.entries(blockValueForms(own.crystal.actionKey, card.id))) await t.test(`Page, ${name}: a value that chooses an Action needs access`, async () => {
+			const stored = blockValueForms('none', card.id)[name];
+			assert.equal((await save(page.id, { blocks: stored }, owner.cookie)).status, 200);
+			assert.equal((await save(page.id, { blocks }, writer.cookie)).status, 403);
+			const edit = await save(page.id, { blocks: [...stored, { id: 'note', type: 'text', text: 'Changed' }] }, writer.cookie);
+			assert.equal(edit.status, 200, edit.data.error);
+			assert.equal((await save(page.id, { blocks }, owner.cookie)).status, 200);
+			assert.equal((await save(page.id, { blocks: [] }, owner.cookie)).status, 200);
+		});
+		await t.test('a shared editor may add built-in controls and a Component whose argument is not set yet', async () => {
+			const builtIn = { tag: 'button', ttAction: '$ui', ttActionInputs: { op: 'reset' }, children: ['Reset'] };
+			assert.equal((await save(shared.id, { ...empty, render: root([builtIn]) }, writer.cookie)).status, 200);
+			const added = await save(page.id, { blocks: [{ id: 'card', type: 'component', component: card.id }] }, writer.cookie);
+			assert.equal(added.status, 200, added.data.error);
+			const chosen = await save(page.id, { blocks: [{ id: 'card', type: 'component', component: card.id, args: { chosen: open.id } }] }, writer.cookie);
+			assert.equal(chosen.status, 200, chosen.data.error);
+			assert.equal((await save(page.id, { blocks: [] }, owner.cookie)).status, 200);
 			assert.equal((await save(shared.id, empty, owner.cookie)).status, 200);
 		});
 

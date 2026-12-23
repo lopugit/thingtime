@@ -10341,7 +10341,9 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       can be written in. Run `sharedReferencePositions.integration.test.ts`
       against a disposable local stack: a shared editor adding a reference they
       cannot use gets 403, the owner and unrelated edits get 200, a visitor's
-      runs do not change, and a copy uses its own Actions.
+      runs do not change, and a copy uses its own Actions. A control whose Action
+      is chosen by a value: only the owner adds it or changes that value (403
+      with what to do), and every other edit beside it gets 200.
 - [ ] Shared component media supplied through argument defaults or savedArgs
       renders signed out with the root context at desktop/mobile widths.
       Saved values override defaults; replacing one removes the old grant.

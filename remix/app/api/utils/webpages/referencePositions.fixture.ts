@@ -35,6 +35,8 @@ export const controlForms = (ref: string): Record<string, { node: Json; args?: J
 		'template prop, nested': { node: template({ tag: 'div', children: [{ ttArg: 'props.parts.icon' }] }, { props: { parts: { icon: [control] } } }) },
 		'template prop, attributes': { node: template({ tag: 'button', props: { ttArg: 'props.attributes' }, children: ['Go'] }, { props: { attributes: { 'data-tt-action': ref } } }) },
 		'slot binding': { node: template({ ttSlot: 'default', bind: { icon: control } }, { children: [{ ttArg: 'slot.icon' }] }) },
+		'template used as attributes': { node: { ttTemplates: { part: { 'data-tt-action': ref } }, node: button({ props: { ttUse: 'part' } }) } },
+		'slot used as attributes': { node: template(button({ props: { ttSlot: 'default' } }), { children: { 'data-tt-action': ref } }) },
 		'format beside a computed value': { node: { ttFormat: {}, ttExpr: ['unknown'], onError: control } },
 		'count beside a derived value': { node: { ttCount: {}, ttLet: { bind: { one: 1 }, node: control } } }
 	};
@@ -81,5 +83,64 @@ export const fileForms = (url: string): Record<string, { node: Json; args?: Json
 		'deferred props': { node: { tag: 'img', props: { ttTemplate: { src: url } } } },
 		'derived address': { node: { ttLet: { bind: { address: url }, node: { tag: 'img', props: { src: '{address}' } } } } },
 		'collection row, upper-case tag': { node: { tag: 'TT-COLLECTION', props: { itemTemplate: image } } }
+	};
+};
+
+/** Controls whose Action key is only known when the page is drawn. */
+export const computedForms = (ref: string): Record<string, Json> => {
+	const parts = { ttExpr: ['concat', ref.slice(0, 3), ref.slice(3)] };
+	const trigger = (control: Json): Json => ({ tag: 'tt-dialog', props: { triggerContent: control }, children: ['Text'] });
+	return {
+		'unset name beside text': button({ ttAction: `{unset}${ref}` }),
+		'unset name beside text, dialog trigger': trigger(button({ ttAction: `{unset}${ref}` })),
+		'unset name beside text, written attribute': written(`{unset}${ref}`),
+		'derived name': { ttLet: { bind: { chosen: ref }, node: button({ ttAction: '{chosen}' }) } },
+		'derived name, dialog trigger': trigger({ ttLet: { bind: { chosen: ref }, node: button({ ttAction: '{chosen}' }) } }),
+		'derived name, wrapper': written({ ttLet: { bind: { chosen: ref }, node: { ttArg: 'chosen' } } }),
+		'template prop': template(button({ ttAction: '{props.chosen}' }), { props: { chosen: ref } }),
+		'template prop, dialog trigger': trigger(template(button({ ttAction: '{props.chosen}' }), { props: { chosen: ref } })),
+		'expression': written(parts),
+		'expression, dialog trigger': trigger(written(parts)),
+		'list': written([ref]),
+		'slot value': template(written({ ttSlot: 'default' }), { children: ref }),
+		'template value': { ttTemplates: { part: ref }, node: written({ ttUse: 'part' }) },
+		'reorder': { tag: 'ul', ttReorder: { action: `{unset}${ref}` }, children: [] }
+	};
+};
+
+/** Saved reads whose Action key is only known when the page is drawn. */
+export const computedSourceForms = (ref: string): Record<string, Json> => ({
+	'map route': { tag: 'tt-mapbox', props: { routeSource: { action: `{unset}${ref}` } } },
+	'map favourites, expression': { tag: 'tt-mapbox', props: { favouritesSource: { action: { ttExpr: ['concat', ref.slice(0, 3), ref.slice(3)] } } } },
+	'collection': { tag: 'tt-collection', props: { source: { action: `{unset}${ref}` }, itemTemplate: { tag: 'p', children: ['{item.id}'] } } }
+});
+
+/** Stored controls that take their Action from a value: the same Component with
+ * another value. */
+export const valueForms = (value: string): Record<string, Json> => {
+	const chosen = button({ ttAction: '{chosen}' });
+	const crystal = (node: Json, extra: Json = {}): Json => ({ render: { tag: 'div', children: [node] }, args: [], savedArgs: {}, ...extra });
+	return {
+		'argument default': crystal(chosen, { args: [{ name: 'chosen', type: 'string', default: value }] }),
+		'saved argument': crystal(chosen, { savedArgs: { chosen: value } }),
+		'saved argument in an expression': crystal(written({ ttExpr: ['concat', { ttArg: 'chosen' }, ''] }), { savedArgs: { chosen: value } }),
+		'derived name': crystal({ ttLet: { bind: { chosen: value }, node: chosen } }),
+		'derived name, second step': crystal({ ttLet: { bind: { first: value, chosen: '{first}' }, node: chosen } }),
+		'derived list': crystal({ ttLet: { bind: { rows: [{ chosen: value }] }, node: { ttEach: { arg: 'rows', node: button({ ttAction: '{item.chosen}' }) } } } }),
+		'template prop': crystal(template(button({ ttAction: '{props.chosen}' }), { props: { chosen: value } })),
+		'slot binding': crystal(template({ ttSlot: 'default', bind: { chosen: value } }, { children: [button({ ttAction: '{slot.chosen}' })] }))
+	};
+};
+
+/** The same on a page: values its blocks hand on. `card` draws `{chosen}`. */
+export const blockValueForms = (value: string, card: string): Record<string, Json[]> => {
+	const control = { id: 'control', type: 'element', tag: 'button', text: 'Go', props: { 'data-tt-action': '{chosen}' } };
+	return {
+		'block arguments': [{ id: 'card', type: 'component', component: card, args: { chosen: value } }],
+		'block argument binding': [{ id: 'card', type: 'component', component: card, args: { chosen: 'none' }, argBindings: { chosen: value } }],
+		'arguments around a block': [{ id: 'around', type: 'element', tag: 'div', args: { chosen: value }, children: [control] }],
+		'binding around a block': [{ id: 'around', type: 'element', tag: 'div', argBindings: { chosen: value }, children: [control] }],
+		'derived block name': [{ id: 'around', type: 'element', tag: 'div', wrap: { ttLet: { bind: { chosen: value } } }, children: [control] }],
+		'block template prop': [{ id: 'around', type: 'element', tag: 'div', wrap: { ttUse: 'part', props: { chosen: value } }, children: [{ ...control, props: { 'data-tt-action': '{props.chosen}' } }] }]
 	};
 };

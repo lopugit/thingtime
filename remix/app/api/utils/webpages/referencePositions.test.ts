@@ -10,10 +10,10 @@ import { WebpageBlocksRenderer } from '../../../components/Builder/WebpageBlocks
 import { WebpageRuntimeProvider } from '../../../components/Builder/webpageRuntime';
 import { DRAWN_PROPS, resolveTemplate, StoredReferenceUnsupportedError } from '../../../components/ComponentsLibrary/componentTemplate';
 import { sanitizeWebpageBlocks } from '../../../schemas/registry';
-import { compositionReferences, iterateStoredCompositionReferences } from '../actions/sharedCompositionCore';
+import { compositionReferences, computedActionKeys, iterateStoredCompositionReferences } from '../actions/sharedCompositionCore';
 import { compositionAttachmentIds } from '../actions/compositionMediaCore';
 import { rewriteComposition } from '../actions/forkCompositionCore';
-import { blockForms, controlForms, fileForms, sourceForms } from './referencePositions.fixture';
+import { blockForms, blockValueForms, computedForms, computedSourceForms, controlForms, fileForms, sourceForms, valueForms } from './referencePositions.fixture';
 
 const draw = (element: ReactElement): string => {
 	const router = createMemoryRouter([{ id: 'root', path: '/', element: h(ChakraProvider, null, element) }],
@@ -66,6 +66,40 @@ for (const [name, { node, args = {} }] of Object.entries(fileForms('/api/v1/atta
 	const crystal = { render: node, savedArgs: args };
 	assert.deepEqual([...compositionAttachmentIds(['component'], crystal, { every: true })], ['picture']);
 	assert.deepEqual([...compositionAttachmentIds(['webpage'], { blocks: [{ id: 'one', type: 'component', component: 'card' }] }, { every: true, component: () => crystal })], ['picture']);
+});
+
+const computedIn = (kinds: string[], crystal: Record<string, unknown>): string[] => {
+	const computed = { keys: [], feeds: new Map() };
+	compositionReferences(kinds, crystal, undefined, undefined, computed);
+	return [...computedActionKeys(computed)];
+};
+for (const [name, node] of Object.entries({ ...computedForms('saved'), ...computedSourceForms('saved') })) test(`an Action chosen when drawing, ${name}, is listed for a save and is not a reference`, () => {
+	if (name in computedSourceForms('saved')) assert.ok(sources({ node }).includes('saved'));
+	else assert.ok(controls(drawComponent(node), 'saved'));
+	const crystal = { render: { tag: 'div', children: ['Text', node] } };
+	assert.deepEqual(compositionReferences(['component'], crystal), []);
+	assert.equal(computedIn(['component'], crystal).length, 1);
+	assert.deepEqual(computedIn(['component'], { render: { tag: 'div', children: ['Changed text', node] } }), computedIn(['component'], crystal));
+});
+for (const [name, crystal] of Object.entries(valueForms('saved'))) test(`a value that chooses an Action, ${name}, counts as part of its control`, () => {
+	assert.ok(controls(drawComponent(crystal.render, { ...Object.fromEntries(crystal.args.map((arg: any) => [arg.name, arg.default])), ...crystal.savedArgs }), 'saved'));
+	const listed = (value: any) => JSON.stringify([compositionReferences(['component'], value), computedIn(['component'], value)]);
+	assert.notEqual(listed(crystal), listed(valueForms('none')[name]));
+	assert.equal(listed({ ...crystal, render: { ...crystal.render, title: 'Changed' } }), listed(crystal));
+});
+for (const [name, blocks] of Object.entries(blockValueForms('saved', 'card')).filter(([form]) => form !== 'block arguments')) test(`a value on a page that chooses an Action, ${name}, counts as part of its control`, () => {
+	const listed = (value: any) => {
+		const computed = { keys: [], feeds: new Map() };
+		return JSON.stringify([compositionReferences(['webpage'], { blocks: value }, undefined, undefined, computed), [...computedActionKeys(computed)]]);
+	};
+	assert.notEqual(listed(blocks), listed(blockValueForms('none', 'card')[name]));
+	assert.equal(listed([...blocks, { id: 'note', type: 'text', text: 'Changed' }]), listed(blocks));
+});
+test('built-in controls and an argument without a value are not listed', () => {
+	assert.deepEqual(computedIn(['component'], { render: { tag: 'button', ttAction: '$ui' } }), []);
+	assert.deepEqual(computedIn(['component'], { args: [{ name: 'chosen', type: 'string' }], render: { tag: 'button', ttAction: '{chosen}' } }), []);
+	assert.equal(computedIn(['component'], { render: { tag: 'tt-collection', props: { itemTemplate: { tag: 'button', ttAction: '{item}' } } } }).length, 1);
+	assert.equal(computedIn(['component'], { render: { tag: 'button', ttAction: '{query.chosen}' } }).length, 1);
 });
 
 test('every prop the renderer draws, and every spelling of a tag, is a position', () => {

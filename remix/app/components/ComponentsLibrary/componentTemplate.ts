@@ -1232,6 +1232,17 @@ const literalAction = (raw: string): boolean => !!raw && raw.length <= 128 && !/
 // Data a control sends or a condition compares, never something it draws.
 const DATA_KEYS = new Set(['ttActionInputs', 'ttActionRefs', 'ttMediaRefs', 'data-tt-action-inputs', 'data-tt-reorder-inputs']);
 
+/** Action keys the walk below meets that saved arguments do not settle, and the
+ * values that can settle them when the page is drawn, by name. */
+export type ComputedActions = { keys: { text: string; scope: ComponentScope }[]; feeds: Map<string, unknown[]> };
+export const feedComputedActions = (computed: ComputedActions | undefined, values: unknown, whole?: string): void => {
+	if (!computed || values === undefined) return;
+	const add = (name: string, value: unknown) => { const known = computed.feeds.get(name); if (known) known.push(value); else computed.feeds.set(name, [value]); };
+	if (isPlainObject(values)) for (const name of Object.keys(values)) add(name, values[name]);
+	// Values handed on through a wrapper have no names of their own.
+	if (whole && (!isPlainObject(values) || Object.keys(values).some((name) => name.startsWith('tt')))) add(whole, values);
+};
+
 /** The one traversal of a stored template: every place the resolver above reads
  * a control, a source or a drawn node from, in every authored branch, with the
  * same wrapper precedence. Arguments are data, never new template syntax, and
@@ -1240,25 +1251,34 @@ const DATA_KEYS = new Set(['ttActionInputs', 'ttActionRefs', 'ttMediaRefs', 'dat
  * and null steps let a disk-backed consumer yield.
  *
  * With a `budget` (server discovery) an Action key that is still bound after the
- * saved arguments are filled in is not a reference. Without one (backups) it
+ * saved arguments are filled in is not a reference, and goes to `computed` when
+ * the caller asks for those. Without one (backups) it
  * throws StoredReferenceUnsupportedError, as does output that cannot be known. */
-export function* walkStoredTemplate(template: unknown, scope: ComponentScope = {}, { signal, budget }: { signal?: AbortSignal; budget?: ResolveBudget } = {}): Generator<StoredTemplateNode | StoredTemplateAction | null> {
+export function* walkStoredTemplate(template: unknown, scope: ComponentScope = {}, { signal, budget, computed }: { signal?: AbortSignal; budget?: ResolveBudget; computed?: ComputedActions } = {}): Generator<StoredTemplateNode | StoredTemplateAction | null> {
 	// 'values' is data a template may draw from at any depth (ttUse props, a slot
 	// bind); 'props', 'source' and 'action' are what a wrapper there resolves to.
 	type Position = 'node' | 'values' | 'props' | 'source' | 'action';
 	type Part = { value: any; scope: ComponentScope; position: Position; opaque: boolean; unshared: boolean; holder?: Record<string, any>; key?: string; shares?: readonly string[]; row?: boolean; quiet?: boolean };
+	const report = (value: unknown, scope: ComponentScope, holder?: Record<string, any>): void => {
+		if (!computed) return;
+		const text = typeof value === 'string' ? value : JSON.stringify(value);
+		computed.keys.push({ text: holder?.ttActionRefs ? `${text} ${JSON.stringify(holder.ttActionRefs)}` : text, scope });
+	};
 	const active = new WeakSet<object>();
 	const stack: { parts: Iterator<Part>; owner?: object }[] = [{ parts: [{ value: template, scope, position: 'node', opaque: false, unshared: false } as Part].values() }];
 	const parts = function* (part: Part): Generator<Part> {
 		const { value, scope: current, position, opaque, holder, key } = part;
 		let { unshared } = part;
 		const next = (child: unknown, childScope = current, more: Partial<Part> = {}): Part => ({ value: child, scope: childScope, position, opaque, unshared, holder, key, ...more });
+		// A list, a slot or an expression can draw a key, but none of them is one.
+		if (position === 'action' && (Array.isArray(value) || (!opaque && ['ttExpr', 'ttFormat', 'ttCount', 'ttUse', 'ttSlot'].some((name) => name in value)))) report(value, current, holder);
 		if (Array.isArray(value)) { if (position === 'node' || position === 'values') for (const child of value) yield next(child); return; }
 		if (!opaque) {
 			if ('ttTemplate' in value) { yield next(value.ttTemplate, current, { unshared: unshared || !part.row }); return; }
 			if ('ttArg' in value) {
 				if (position !== 'action' && (budget || position !== 'node')) return;
 				const selected = argValue(current, String(value.ttArg)) ?? (position === 'action' && typeof value.fallback === 'string' ? argValue(current, value.fallback) : undefined);
+				if (selected === undefined) report(value, current, holder);
 				if (selected === undefined && !budget) throw new StoredReferenceUnsupportedError('Runtime-dependent stored render output');
 				yield next(selected, current, { opaque: true }); return;
 			}
@@ -1275,6 +1295,7 @@ export function* walkStoredTemplate(template: unknown, scope: ComponentScope = {
 				// Bound names are worked out at run time, so the node is visited with
 				// them unbound, like an unknown loop value.
 				const names = isPlainObject(value.ttLet?.bind) ? Object.keys(value.ttLet.bind) : [];
+				feedComputedActions(computed, value.ttLet?.bind);
 				yield next(value.ttLet?.onError);
 				yield next(value.ttLet?.node, { ...current, ...Object.fromEntries(names.map((name) => [name, undefined])) });
 				return;
@@ -1282,16 +1303,19 @@ export function* walkStoredTemplate(template: unknown, scope: ComponentScope = {
 			if ('ttTemplates' in value) {
 				// A template's props, slot values and page context are run-time
 				// values: each body is visited once with them unbound.
+				feedComputedActions(computed, value.ttTemplates);
 				for (const [, body] of templateDefinitions(value.ttTemplates)) yield next(body, { props: undefined, slot: undefined });
 				if (!templatesHost(value)) { yield next(value.node); return; }
 			}
 			if ('ttUse' in value) {
+				feedComputedActions(computed, value.props, 'props');
+				feedComputedActions(computed, slotsOf(value));
 				yield next(value.fallback);
 				for (const content of Object.values(slotsOf(value))) yield next(content, { ...current, slot: undefined });
 				yield next(value.props, current, { position: 'values', unshared: true });
 				return;
 			}
-			if ('ttSlot' in value) { yield next(value.fallback); yield next(value.bind, current, { position: 'values', unshared: true }); return; }
+			if ('ttSlot' in value) { feedComputedActions(computed, value.bind, 'slot'); yield next(value.fallback); yield next(value.bind, current, { position: 'values', unshared: true }); return; }
 			if (formatted) return;
 			if ('ttMerge' in value) {
 				if (!budget && position === 'node') throw new StoredReferenceUnsupportedError('Stored render merge needs an exact output adapter');
@@ -1316,6 +1340,10 @@ export function* walkStoredTemplate(template: unknown, scope: ComponentScope = {
 				const keys = isPlainObject(raw) ? Object.keys(raw) : null;
 				const total = Array.isArray(raw) ? raw.length : keys?.length ?? 0;
 				const count = showsAnyItem(spec) ? total : budget ? listLength(total, spec.max, budget.limits.listItems) : Number(spec.max) > 0 ? Math.min(total, Math.trunc(Number(spec.max))) : total;
+				if (computed) {
+					const drawn = ['node', 'before', 'after', 'empty'];
+					feedComputedActions(computed, { item: Object.entries(spec).filter(([name]) => !drawn.includes(name)) });
+				}
 				yield next(spec.empty);
 				yield next(spec.before, { ...current, list: undefined, total: undefined });
 				yield next(spec.after, { ...current, list: undefined, total: undefined });
@@ -1326,14 +1354,15 @@ export function* walkStoredTemplate(template: unknown, scope: ComponentScope = {
 		}
 		if (position === 'action') return;
 		if (position === 'source') { yield next(value.action, current, { position: 'action', holder: value, key: 'action', quiet: true }); return; }
-		if (position !== 'node') {
+		// A template or a slot can also stand for an element's attributes.
+		if (position !== 'node' || !opaque) {
 			for (const [name, entry] of Object.entries(value)) {
 				if (ACTION_PROP.test(name)) {
 					// The same text as the element's ttAction, which draws this attribute.
 					if (!opaque && !(typeof entry === 'string' && name === 'data-tt-action' && holder?.ttAction === entry)) yield next(entry, current, { position: 'action', holder: value, key: name, unshared: true });
 				}
 				else if (SOURCE_PROPS.has(name) && !opaque) yield next(entry, current, { position: 'source', unshared: unshared || !(part.shares?.includes(name) && literalMapSourceAction(entry)) });
-				else if (DRAWN_PROPS.has(name) && position === 'props') {
+				else if (DRAWN_PROPS.has(name) && position !== 'values') {
 					// Only a collection resolves its row template a second time, per item.
 					const row = !!part.shares?.includes(name);
 					yield next(entry, name === 'itemTemplate' ? { ...current, item: undefined, index: undefined, collection: undefined } : current, { position: 'node', unshared: unshared || !row, row });
@@ -1361,6 +1390,7 @@ export function* walkStoredTemplate(template: unknown, scope: ComponentScope = {
 		yield null;
 		if (position === 'action' && holder && key && (typeof value === 'string' || typeof value === 'number')) {
 			const raw = (part.opaque ? String(value) : budget ? substitute(String(value), part.scope, budget) : storedReferenceText(String(value), part.scope)).trim();
+			if (raw.includes('{')) report(raw, part.scope, holder);
 			if (literalAction(raw)) yield { action: actionReference(holder, raw), raw, node: holder, key, unshared: part.unshared };
 			else if (!budget && !part.quiet && (raw.includes('{') || key === 'ttAction' || isReorderSpec(holder))) throw new StoredReferenceUnsupportedError('Runtime-dependent executable Action reference');
 			continue;
@@ -1375,11 +1405,11 @@ export function* walkStoredTemplate(template: unknown, scope: ComponentScope = {
 }
 
 /** Server discovery: the same walk with the renderer's own limits and a guard. */
-export const visitStoredTemplate = (template: unknown, scope: ComponentScope, visit: (step: StoredTemplateNode | StoredTemplateAction) => void, guard?: WorkGuard): void => {
-	for (const step of walkStoredTemplate(template, scope, { budget: startBudget({ guard, preserveUnboundTokens: true }) })) if (step) visit(step);
+export const visitStoredTemplate = (template: unknown, scope: ComponentScope, visit: (step: StoredTemplateNode | StoredTemplateAction) => void, guard?: WorkGuard, computed?: ComputedActions): void => {
+	for (const step of walkStoredTemplate(template, scope, { budget: startBudget({ guard, preserveUnboundTokens: true }), computed })) if (step) visit(step);
 };
-export const visitStoredTemplateActions = (template: unknown, scope: ComponentScope, visit: (action: string, node: Record<string, any>, raw: string, found: StoredTemplateAction) => void, guard?: WorkGuard): void =>
-	visitStoredTemplate(template, scope, (step) => { if ('raw' in step) visit(step.action, step.node, step.raw, step); }, guard);
+export const visitStoredTemplateActions = (template: unknown, scope: ComponentScope, visit: (action: string, node: Record<string, any>, raw: string, found: StoredTemplateAction) => void, guard?: WorkGuard, computed?: ComputedActions): void =>
+	visitStoredTemplate(template, scope, (step) => { if ('raw' in step) visit(step.action, step.node, step.raw, step); }, guard, computed);
 
 /** Worker traversals of the same walk; see walkStoredTemplate. */
 export function* iterateStoredTemplateNodes(template: unknown, scope: ComponentScope = {}, signal?: AbortSignal): Generator<StoredTemplateNode | null> {

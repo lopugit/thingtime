@@ -1,6 +1,7 @@
 import { getThingsCollection } from '../mongodb/collections';
 import { batchedThingLookup, withThingLink, canViewInherited, fail, isFail, toPublicThings, type Fail, type ThingDoc, type Viewer } from '../things/things';
-import { compositionReferences } from './sharedCompositionCore';
+import { compositionReferences, computedActionKeys } from './sharedCompositionCore';
+import type { ComputedActions } from '~/components/ComponentsLibrary/componentTemplate';
 import { canForkThing } from '~/components/Sharing/forkThingCore';
 import { compositionAttachmentIds } from './compositionMediaCore';
 import { accountFeatureLimits } from '../subscriptions/accountFeatureLimits';
@@ -33,6 +34,13 @@ const validateAdditions = async (viewer: Viewer, doc: ThingDoc, crystal: Record<
 	if (isFail(previous)) return previous;
 	const next = await resolveCompositionFromRoot(viewer, { ...doc, crystal }, collection, lookupCache, every);
 	if (isFail(next)) return next;
+	try {
+		const stored = previous.computed && computedActionKeys(previous.computed);
+		if (stored && next.computed) for (const key of computedActionKeys(next.computed)) if (!stored.has(key)) return fail(403, 'The Action of this control is chosen by a value, so only the owner can add it or change that value. Ask the owner to do it, or name an Action you can use directly on the control.');
+	} catch (error) {
+		if (error instanceof WorkGuardError) return fail(422, 'This is too complex to check for shared editing. The owner can still save it.');
+		throw error;
+	}
 	for (const ref of next.requiredReferences) {
 		if (!previous.requiredReferences.has(ref) && !next.references.has(ref)) return fail(403, 'A new dependency is unavailable to this composition');
 	}
@@ -84,6 +92,8 @@ export type SharedComposition = {
 	contexts: Map<string, (Record<string, unknown> | undefined)[]>;
 	/** Freshly authorized audience roots, never execution identities. */
 	boundaries: Map<string, Set<ThingDoc>>;
+	/** Filled only for the save check. */
+	computed?: ComputedActions;
 };
 
 // Rebuilt per invocation: a revoked link/group grant cannot keep using an
@@ -108,7 +118,7 @@ const resolveCompositionFromRoot = async (
 	viewer: Viewer, root: ThingDoc, collection: Awaited<ReturnType<typeof getThingsCollection>>,
 	cache = new Map<string, Promise<ThingDoc | null>>(), every = false
 ): Promise<SharedComposition | Fail> => {
-	const result: SharedComposition = { root, actions: new Map(), children: new Map(), data: new Map(), docs: new Map([[root.shareId, root]]), references: new Map(), requiredReferences: new Set(), contexts: new Map(), boundaries: new Map([[root.shareId, new Set([root])]]) };
+	const result: SharedComposition = { root, actions: new Map(), children: new Map(), data: new Map(), docs: new Map([[root.shareId, root]]), references: new Map(), requiredReferences: new Set(), contexts: new Map(), boundaries: new Map([[root.shareId, new Set([root])]]), ...(every ? { computed: { keys: [], feeds: new Map() } } : {}) };
 	if (root.thingtime.includes('action')) {
 		result.actions.set(root.shareId, root);
 		if (typeof root.crystal?.actionKey === 'string') result.actions.set(root.crystal.actionKey, root);
@@ -134,7 +144,7 @@ const resolveCompositionFromRoot = async (
 		const started = performance.now();
 		let references: ReturnType<typeof compositionReferences>;
 		try {
-			references = compositionReferences(parent.thingtime || [], parent.crystal || {}, args);
+			references = compositionReferences(parent.thingtime || [], parent.crystal || {}, args, undefined, result.computed);
 		} catch (error) {
 			if (error instanceof WorkGuardError) return tooSlow();
 			throw error;
