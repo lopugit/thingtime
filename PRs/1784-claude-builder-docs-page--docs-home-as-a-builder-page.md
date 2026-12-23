@@ -1,4 +1,4 @@
-# PR #PRNUM: Docs home as a Builder page
+# PR #1784: Docs home as a Builder page
 
 Branch `claude/builder-docs-page`, stacked on `claude/builder-passwords-page`
 (PR #1775).
@@ -55,10 +55,11 @@ arrives.
 
 ## Checks
 
-- Tests: Nav, Shell, Settings and docs, 320 run, 320 pass. Schemas and the
-  Thingtime app Components, 534 run, 534 pass. The two runs share no file.
-- `tsc --noEmit`: 0 errors. `lint:files` on every changed file: 0 errors, 0
-  warnings.
+- Tests, on this branch merged with `main` at `f83cfb50cc`: Shell, Nav,
+  Settings, Passwords, schemas and docs, 1,012 run, 1,011 pass, 1 skipped.
+- `tsc --noEmit` on the same merge: 0 errors. `lint:files` on the changed code
+  files: 0 errors.
+- The browser checks below ran before that merge.
 - Parity on a production build, with the moving navbar and other fixed parts
   hidden. States: 1280, 1680 and 360 px in Thingtime and Midnight, and the
   pointer on a card button and on a Reference map row at 1280 px in both.

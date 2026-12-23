@@ -415,7 +415,7 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   navigation, the docs search and every other docs page are unchanged. The
   desktop app keeps its own layout. Keyboard focus now shows on the Reference
   map's rows and on the "On this page" links. See
-  [the PR note](../PRs/PRNUM-claude-builder-docs-page--docs-home-as-a-builder-page.md).
+  [the PR note](../PRs/1784-claude-builder-docs-page--docs-home-as-a-builder-page.md).
   **Claude (AI)**
 - 2026-12-23: **You can change the layout of your passwords page.** On the web
   `/passwords` is now drawn by a saved Builder page. Settings → Appearance →
