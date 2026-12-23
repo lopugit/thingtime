@@ -114,7 +114,7 @@ empty values count as absent.
 | `stops[].window` | Arrival window `{start?, end?}` as `HH:MM`. Arriving early waits until `start`; arriving after `end` is late. |
 | `rules` | `[{before, after}]` stop IDs; `before` is always visited first. |
 | `departAt` | Route start, `08:00` by default. |
-| `priorityMode` | `prefer` (default) pulls prioritised stops earlier as a soft cost. `strict` finishes each priority level before the next, then the rest. |
+| `priorityMode` | `prefer` (default) pulls prioritised stops earlier as a soft cost. `strict` finishes each priority level before the next, then the rest. `tiered` (1.6.0) plans level by level; see [priority levels](#priority-levels). |
 | `costSource` | `road` (default) or `straight`. |
 | `fixedStart`, `fixedEnd` | Keep the first or last requested stop in place. `fixedStart` defaults to true, `fixedEnd` to true unless `roundtrip`. |
 
@@ -181,7 +181,8 @@ The reply adds:
 | `too-long` | Its drive, service, buffer and the break are longer than a day. |
 | `window` | Its arrival window cannot be met inside the hours, even alone. |
 | `rule` | A stop that must come before it is unassigned. |
-| `max-days` | It did not fit in `maxDays` days. |
+| `max-days` | It did not fit in `maxDays` days, or on the listed free days. |
+| `date` | None of its dates is a day of the plan, or it has no room on them (1.6.0). |
 
 Every stop is in exactly one day or in `unassigned`. The start stop is visited
 once, on day 0; later days only leave from it. `orderedStopIds`, `totals` and
@@ -206,7 +207,116 @@ so a prioritised stop can still be left out while others are placed.
 `routeDays.ts` orders the whole route first, cuts it where a day is full, then
 moves and swaps stops between days and reorders each day while that lowers the
 cost. It never drives more than that first cut, unless soft priorities or
-windows ask for it. The day search has its own 1.5 second budget.
+windows ask for it. The day search has its own 1.5 second budget; see
+[time budget](#time-budget).
+
+### Free days, must-do dates and priority levels (api.maps 1.6.0)
+
+All of these fields are optional additions to `optimize`. A request without them
+gets the reply that 1.5.0 gave.
+
+#### Free days
+
+`days.dates` lists the days you are free, in any order and any number. It
+replaces `startDate` and `skipWeekdays`; sending both returns 400. An entry is
+`"YYYY-MM-DD"`, or an object that changes the hours of that date only:
+
+```json
+{
+  "dayStart": "08:00", "dayEnd": "17:00", "breakMinutes": 30,
+  "dates": ["2027-01-01", { "date": "2027-01-02", "dayEnd": "13:00" }, "2027-01-07"]
+}
+```
+
+An entry may set `dayStart`, `dayEnd`, `maxMinutesPerDay` and `breakMinutes`. A
+field it leaves out keeps the value from `days`. A day ends at the earlier of
+`dayEnd` and `dayStart` plus `maxMinutesPerDay`. With `maxDays`, only the
+earliest dates are used. A repeated or invalid date returns 400.
+
+The days are used from the first one on. A free day without stops is returned
+with an empty `stopIds`, but only before a day that has some.
+
+#### Must-do dates
+
+| `stops[]` field | Meaning |
+| --- | --- |
+| `dates` | The stop is done on one of these dates. An empty list sets nothing. |
+| `earliestDate`, `latestDate` | Not before, and not after, this date. |
+
+The fields combine, and each counts on its own. They need `days.dates` or
+`days.startDate`, and a fixed start or end cannot have them; otherwise the reply
+is 400. They are hard: a stop is never put on another date. When no allowed date
+is a day of the plan, or the allowed days are full, the stop is `unassigned`
+with reason `date`. Two stops whose rule contradicts their dates return 400.
+
+With `startDate`, a stop can have a date far ahead. Working days without stops
+are then left out of `days`, so read the `date` of a day instead of counting
+`index`. With `fixedStart:false` a stop with dates can be the start point; it is
+visited on its own day, and earlier days only leave from it.
+
+#### Priority levels
+
+`priorityMode:'tiered'` fills the days level by level: priority 1, then 2, and so
+on, then the stops without a priority. A less important stop may share a day with
+more important ones, also between two of them. It never pushes one out of the
+plan, and never past its best place by more than `priorityTolerance` allows.
+
+The best place of a stop is the one it has in a plan without the less important
+stops. Stops that a rule puts before it, and all stops with dates, are part of
+that plan.
+
+| `priorityTolerance` field | Meaning |
+| --- | --- |
+| `days` | How many free days later a more important stop may end up. 0 by default. It counts the days of the plan: with 1 January and 1 March free, one day later is 1 March. |
+| `minutes` | How many minutes later it may be reached on the day of its best place. Absent means any delay inside that day. It does not apply once the stop is on another day. |
+
+- Must-do dates come before every priority. A stop with dates keeps its date even
+  when a priority 1 stop without dates then moves to another day or has no room.
+  When two stops with dates cannot both fit, the more important one stays.
+- The tolerance is also used when it is the only way to find room for a stop.
+- A rule that puts a less important stop before a more important one is fine
+  here. The first one is planned early, together with the stop that waits for it.
+  When the two do not fit, it goes back to its own level.
+- The start point, and a fixed end, are planned with the first level.
+- Without `days` the route is one long day. `priorityTolerance.minutes` applies
+  and `days` does nothing. Windows are soft there, as in the other modes: a
+  stop can be late, and `violations` lists it.
+
+In `strict` mode levels still come one after another across the days, so a stop
+whose dates do not agree with that order is left out with reason `date`. In
+`prefer` mode stops with dates are placed first, then the others.
+
+#### Reply
+
+- `date` on every `schedule` entry of a request that uses one of these fields,
+  when the days have dates.
+- `freeMinutes` on every `days` entry of such a request: working time left over.
+- `priorityDelay:{days, minutes}` on a `schedule` entry that less important stops
+  made later than its best place. Absent when there is no delay. `minutes` is 0
+  when the stop moved to another day.
+
+### Time budget
+
+The solver has no limit on stops, days or levels. It spends at most 1.5 seconds
+on the order of the whole route, 0.4 seconds on choosing a start point when
+`fixedStart` is false, and 1.5 seconds on the days: 3.4 seconds in all. The
+levels of a `tiered` plan share that time. It is counted as work rather than
+measured by the clock, so the same request gives the same plan; a server that is
+too slow for that stops at the clock instead. A calculation that holds the server
+for 5 seconds is refused with 503.
+
+Measured on an Apple silicon Mac on 24 December 2026 with `costSource:'straight'`,
+three levels, a third of the stops dated, a tenth with a window and 15 to 63 free
+days:
+
+| Stops | Budget | `tiered` | `prefer` | `strict` | Any mode, free start |
+| --- | --- | --- | --- | --- | --- |
+| 200 | 3.4 s | 0.8 to 1.2 s | 0.7 to 0.9 s | 1.3 to 1.7 s | 1.3 to 3.2 s |
+| 350 | 3.4 s | 0.8 to 1.2 s | 0.7 to 0.9 s | 1.4 to 2.2 s | 1.0 to 3.3 s |
+| 500 | 3.4 s | 0.9 to 1.3 s | 0.8 to 1.2 s | 1.6 to 2.5 s | 1.3 to 3.1 s |
+
+The plan is a heuristic. It checks every hard rule, but on a full calendar it can
+miss a way to fit one more stop.
 
 ### Provider usage of one `road` request
 

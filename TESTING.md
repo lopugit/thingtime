@@ -17859,6 +17859,14 @@ separate from deterministic discovery/lease tests.
   dayEnd:'17:00'}` (`test:maps`): every day ends by 17:00 including the drive
   back, every stop is in one day or in `unassigned` with a reason, and the same
   request without `days` answers as before.
+- [ ] Optimize with four `days.dates`, one of them with an earlier `dayEnd`, two
+  stops with must-do dates, and `priorityMode:'tiered'` with three levels
+  (`test:maps`): each day has the date and hours you listed, stops with dates are
+  on an allowed date or `unassigned` with reason `date`, and a priority 3 stop
+  between two priority 2 stops never moves one of them to another day. The
+  delayed stop shows `priorityDelay`. Send the same request to a server that
+  only has `api.maps` 1.5.0: the client must not offer these fields there.
+  `MAPS_FUZZ=25` runs the random checks on 25 times as many routes.
 - [ ] Optimize more than 12 stops with several at one address, then optimize the
   returned order again: the second reply has the same order, and the stops at
   one address keep their input order.

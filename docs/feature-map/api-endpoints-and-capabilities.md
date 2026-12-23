@@ -986,7 +986,7 @@ installation. No image-byte HTTP endpoint is introduced.
 
 ## Mapbox provider integration
 
-`POST /api/v1/maps` negotiates `api.maps` 1.5.0. `api/utils/maps/route.ts`
+`POST /api/v1/maps` negotiates `api.maps` 1.6.0. `api/utils/maps/route.ts`
 uses full-account authorization, owner-scoped Vault references and operation
 rate limits; `mapbox.ts` fixes provider destinations and redacts responses.
 Register `_maps.tsx` in Nitro and the canonical docs registry. Run `test:maps`
@@ -1169,6 +1169,14 @@ Both absent sends the same provider request as before.
 `api.maps` 1.5.0 adds optional `days` to `optimize`: working hours split the
 route into days, and stops that cannot be placed come back in `unassigned`.
 `routeDays.ts` is the pure day solver on top of `routeOrder.ts`.
+
+`api.maps` 1.6.0 adds schedules to `optimize`: `days.dates` lists the free days,
+each with its own hours if needed; `dates`, `earliestDate` and `latestDate` on a
+stop are must-do dates; `priorityMode:'tiered'` plans level by level and
+`priorityTolerance` says how far a lower level may delay a higher one.
+`mapbox.ts` turns dates into day numbers and back, so `routeDays.ts` only counts
+days. `test:maps` compares every level with a plan that leaves the lower ones
+out; `MAPS_FUZZ=25` runs that on more random routes. See [Maps](../maps.md).
 
 `api.things` 1.49.0 also adds ordered authenticated `ids` JSON-array exact reads
 on the existing GET endpoint. Missing/denied/protected positions are null;
