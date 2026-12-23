@@ -13,6 +13,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **A Component redraws only for the page state it reads.** A
+  select, collection, dialog or effect inside a saved Component no longer
+  redraws when an unrelated page-state key changes, and neither does a control
+  that uses `$ui` `op: "query"`. Components whose keys did not change no longer
+  build or serialise their data either. `tt-change` and `tt-mapbox` still
+  redraw on every change. `test:builder-rerenders:browser` checks a page with
+  one Component of each kind. **Claude (AI)**
 - 2026-12-24: **A list keeps its rows while a sort or filter reloads.** A
   `tt-collection` whose own `source` lists an input in `retainOnInputChange`
   dropped that field, so its rows disappeared until the new request finished.

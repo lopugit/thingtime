@@ -1135,6 +1135,13 @@ export const resolveLetScope = (spec: unknown, scope: ComponentScope = {}): Comp
 const QUERY_REFERENCE = /(?:^|[^A-Za-z0-9_$.])query(?![A-Za-z0-9_$])(?:\.([A-Za-z_][A-Za-z0-9_-]*))?/g;
 const QUERY_SCAN_NODES = 200_000;
 
+/** The `$ui` steps written on one node: its control's inputs or its tt-effect's
+ * `run`, with the steps of a batch. Each step's `op` names an operation. */
+export const uiStepsOf = (node: Record<string, unknown>): Record<string, unknown>[] =>
+	[node.ttActionInputs, node['data-tt-action-inputs'], node.tag === 'tt-effect' && isPlainObject(node.props) ? node.props.run : undefined]
+		.flat().filter(isPlainObject)
+		.flatMap((step) => (step.op === 'batch' && Array.isArray(step.steps) ? step.steps.filter(isPlainObject) : [step]));
+
 /** The page-state keys a template can read, so a change to any other key can
  * leave it as drawn. Null whenever that cannot be shown: `query` read whole,
  * a computed path, the word in authored text, or a template too big to scan.
@@ -1142,6 +1149,7 @@ const QUERY_SCAN_NODES = 200_000;
 export const templateQueryKeys = (template: unknown): Set<string> | null => {
 	const keys = new Set<string>();
 	const seen = new Set<object>();
+	const steps = new Set<object>();
 	const stack: unknown[] = [template];
 	let visited = 0;
 	while (stack.length) {
@@ -1158,7 +1166,11 @@ export const templateQueryKeys = (template: unknown): Set<string> | null => {
 		if (!node || typeof node !== 'object' || seen.has(node)) continue;
 		seen.add(node);
 		if (Array.isArray(node)) for (const child of node) stack.push(child);
-		else for (const [key, value] of Object.entries(node)) stack.push(key, value);
+		else {
+			for (const step of uiStepsOf(node as Record<string, unknown>)) steps.add(step);
+			// `op: 'query'` in a $ui step names the operation; it reads nothing.
+			for (const [key, value] of Object.entries(node)) if (key !== 'op' || value !== 'query' || !steps.has(node)) stack.push(key, value);
+		}
 	}
 	return keys;
 };

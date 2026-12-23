@@ -33,12 +33,13 @@ import { parseSourceInputArgument, type SourceInputValue } from '~/schemas/sourc
 import { ChakraThingRenderer, isChakraThingNode, type ChakraThingNode } from '../Kinds/ChakraThingRenderer';
 import { HtmlThingRenderer, deferredUiFieldAck, type HtmlThingNode } from '../Kinds/HtmlThingRenderer';
 import { TemplateRowCache, createTemplateResolver, shareUnchanged, defaultsFromArgs, resolveDrawing, sanitizeArgSpecs, templateQueryKeys, type ComponentArgSpec } from '../ComponentsLibrary/componentTemplate';
+import { sameDeps } from '../ComponentsLibrary/templateRows';
 import { runPageUi } from './pageUi';
 import { templateUsesShell, useShellCommand, useShellScope } from '../Shell/shellContext';
 import { useCanvasShellScope } from '../Shell/shellPageMemory';
 import { EXAMPLE_POST_DESIGN_SCOPE } from '../Feed/postDesign';
 import { clickTtActionForEnter, useTtActionClicks, type TtActionConfirmHandler, type TtActionUnownedHandler } from '../Actions/useTtActionClicks';
-import { clearSourceCache, readSourceCache, useWebpageRuntime, writeSourceCache } from './webpageRuntime';
+import { clearSourceCache, readSourceCache, useVisitRuntime, useWebpageRuntime, writeSourceCache } from './webpageRuntime';
 
 // The ONE live-component path. A component thing renders live in exactly
 // one way everywhere — inside a builder page (ComponentBlockView), on its own
@@ -416,6 +417,15 @@ export const pickQuery = (query: unknown, keys: Set<string>): unknown => {
 	return out;
 };
 
+/** `next`, or the object kept from the last draw while its entries are the same. */
+export const useKept = <T extends object>(next: T): T => {
+	const kept = React.useRef(next);
+	if (!sameDeps(Object.keys(kept.current), Object.keys(next)) || !sameDeps(Object.values(kept.current), Object.values(next))) kept.current = next;
+	return kept.current;
+};
+const RUNTIME_SCOPE_KEYS = new Set(['result', 'state', 'refreshing', 'targetIdentity', 'error', 'last', 'viewer', 'query', 'shell', 'installing', 'installAvailable', 'hasSource', 'pending', 'pendingAction', 'page']);
+const NO_VALUES: Record<string, unknown> = {};
+
 // Resolve + draw + (optionally) arm. Keep every args/tester UI OUTSIDE this
 // element: the click wrapper reads named fields from the control's closest
 // <fieldset>, else from this whole element.
@@ -458,18 +468,21 @@ export const LiveTemplate = ({
 	const navigate = useNavigate();
 	const location = useLocation();
 	const lopu = useLopu();
-	const baseScope = Object.fromEntries(
-		Object.entries(scope).filter(
-			([key]) => !['result', 'state', 'refreshing', 'targetIdentity', 'error', 'last', 'viewer', 'query', 'shell', 'installing', 'installAvailable', 'hasSource', 'pending', 'pendingAction', 'page'].includes(key)
-		)
-	);
+	// Page state and the page arrive apart, so a change to either leaves the
+	// rest of the scope the same object and nothing below is worked out again.
+	const { page: inheritedPage, query: pageQuery, ...withoutPage } = scope;
+	const inheritedScope = useKept(withoutPage);
+	const baseScope = React.useMemo(() => Object.fromEntries(Object.entries(inheritedScope).filter(([key]) => !RUNTIME_SCOPE_KEYS.has(key))), [inheritedScope]);
 	// A query visit stays in this page and must not remount its inputs or
 	// selection. Page, viewer, component, and argument changes still retire drafts.
-	const draftKey = JSON.stringify([user?.id, runtime.pageId, scope.targetIdentity, alreadyResolved ? null : render, instanceIdentity ?? baseScope, argumentKey]);
+	const draftKey = React.useMemo(
+		() => JSON.stringify([user?.id, runtime.pageId, inheritedScope.targetIdentity, alreadyResolved ? null : render, instanceIdentity ?? baseScope, argumentKey]),
+		[user?.id, runtime.pageId, inheritedScope, alreadyResolved, render, instanceIdentity, baseScope, argumentKey]
+	);
 	// eslint-disable-next-line react-hooks/exhaustive-deps -- opaque local state generation
 	const identity = React.useMemo(() => ({}), [runtime.identity, draftKey]);
 	const [local, setLocal] = React.useState<{ identity: object; values: Record<string, unknown>; outcome?: ControlResult }>({ identity, values: {} });
-	const active = local.identity === identity ? local : { identity, values: {}, outcome: undefined };
+	const active = local.identity === identity ? local : { identity, values: NO_VALUES, outcome: undefined };
 	const [pending, setPending] = React.useState<{ identity: object; action: string | null }>({ identity, action: null });
 	React.useEffect(() => { if (held) setPending({ identity, action: null }); }, [held, identity]);
 	const heldRef = React.useRef(held);
@@ -482,15 +495,16 @@ export const LiveTemplate = ({
 	// While editing, a post design's `post` bindings show an example post.
 	const examplePost = React.useMemo(() => (editing && !alreadyResolved && /\bpost\./.test(JSON.stringify(render) || '') ? { post: EXAMPLE_POST_DESIGN_SCOPE } : null), [editing, alreadyResolved, render]);
 	const command = useShellCommand();
-	const onLocal = (input: Record<string, unknown>, origin?: Element | null) => {
+	const visitRuntime = useVisitRuntime();
+	const onLocal = React.useCallback(function run(input: Record<string, unknown>, origin?: Element | null) {
 		// Native adapters may retain a callback across an async event.
 		if (heldRef.current) return;
-		if (runPageUi(input, origin, { runtime, carousels, navigate, location, lopu, limits, command }, onLocal)) return;
+		if (runPageUi(input, origin, { runtime: visitRuntime, carousels, navigate, location, lopu, limits, command }, run)) return;
 		setLocal((previous) => ({
 			...(previous.identity === identity ? previous : { identity, values: {} }),
 			values: reduceLocalUi(previous.identity === identity ? previous.values : {}, baseScope, input, limits)
 		}));
-	};
+	}, [visitRuntime, carousels, navigate, location, lopu, limits, command, identity, baseScope]);
 	const onTtAction = useTtActionClicks({
 		identity,
 		executionHeld: held,
@@ -524,16 +538,30 @@ export const LiveTemplate = ({
 		}
 		if (!(event.target as Element).closest?.('[data-tt-native-upload], [data-tt-discussion]')) onTtAction(event);
 	} : undefined;
-	const { page: inheritedPage, ...inheritedScope } = scope;
 	const collections = (inheritedPage as { collections?: unknown } | undefined)?.collections;
 	const page = React.useMemo(() => ({ id: runtime.pageId, selection: runtime.selection, ...(collections ? { collections } : {}) }),
 		[runtime.pageId, runtime.selection, collections]);
-	const serialScope = { ...examplePost, ...inheritedScope, ...(usesShell ? { shell } : {}), ...active.values, pending: pendingAction !== null, pendingAction };
-	const liveScope = { ...serialScope, page };
 	// Page state is shared by every component on the page. Typing into one
 	// field must not redraw a component that never reads that key.
 	const queryKeys = React.useMemo(() => (render && !alreadyResolved ? templateQueryKeys(render) : null), [render, alreadyResolved]);
-	const scopeKey = JSON.stringify(queryKeys ? { ...serialScope, query: pickQuery((serialScope as Record<string, unknown>).query, queryKeys) } : serialScope);
+	// Native controls also read page state through the scope, by paths that an
+	// argument or local state may supply. Child blocks may read any key.
+	// shortcut: a path that only a source result supplies is not seen here, as
+	// in ttEach; scan inheritedScope.result too if one is ever needed.
+	const hasChildren = React.Children.toArray(children).length > 0;
+	const scopeKeys = React.useMemo(() => {
+		const supplied = queryKeys && !hasChildren ? templateQueryKeys([baseScope, active.values]) : null;
+		return queryKeys && supplied ? new Set([...queryKeys, ...supplied]) : null;
+	}, [queryKeys, hasChildren, baseScope, active.values]);
+	const hasQuery = 'query' in scope;
+	const readQuery = useKept(scopeKeys ? { ...(pickQuery(pageQuery, scopeKeys) as object) } : { query: pageQuery });
+	const serialScope = React.useMemo<Record<string, unknown>>(
+		() => ({ ...examplePost, ...inheritedScope, ...(hasQuery ? { query: pageQuery } : {}), ...(usesShell ? { shell } : {}), ...active.values, pending: pendingAction !== null, pendingAction }),
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- readQuery changes with every key of pageQuery that is read
+		[examplePost, inheritedScope, hasQuery, readQuery, usesShell, shell, active.values, pendingAction]
+	);
+	const liveScope = React.useMemo(() => ({ ...serialScope, page }), [serialScope, page]);
+	const scopeKey = React.useMemo(() => JSON.stringify(queryKeys ? { ...serialScope, query: pickQuery(serialScope.query, queryKeys) } : serialScope), [serialScope, queryKeys]);
 	// Long lists draw as they come near the screen. Only data that must be
 	// worked out in one go can hold the tab; then the viewer may keep going.
 	const [patient, setPatient] = React.useState(false);

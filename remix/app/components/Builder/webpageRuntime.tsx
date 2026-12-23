@@ -119,10 +119,25 @@ const INERT_RUNTIME: WebpageRuntime = {
 	load: (_key, fetcher) => fetcher()
 };
 
+/** The runtime without what an ordinary page-state change replaces. */
+export type StableWebpageRuntime = Omit<WebpageRuntime, 'query' | 'selection'>;
 const WebpageRuntimeContext = React.createContext<WebpageRuntime>(INERT_RUNTIME);
+const StableWebpageRuntimeContext = React.createContext<StableWebpageRuntime>(INERT_RUNTIME);
 const NO_PERSISTED_STATE: PersistedPageState = { values: {}, modes: new Map() };
 
 export const useWebpageRuntime = (): WebpageRuntime => React.useContext(WebpageRuntimeContext);
+/** For controls that read no page state: they stay as drawn when it changes. */
+export const useStableWebpageRuntime = (): StableWebpageRuntime => React.useContext(StableWebpageRuntimeContext);
+/** For callbacks: one object per page visit and access, holding the page state
+ * on screen. A callback kept across a navigation still acts on its own visit. */
+export const useVisitRuntime = (): WebpageRuntime => {
+	const runtime = useWebpageRuntime();
+	const stable = useStableWebpageRuntime();
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- page state is written below
+	const visit = React.useMemo(() => ({ ...runtime }), [stable]);
+	React.useInsertionEffect(() => { Object.assign(visit, { query: runtime.query, selection: runtime.selection }); });
+	return visit;
+};
 
 const QUERY_KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_-]{0,39}$/;
 
@@ -425,7 +440,7 @@ export const WebpageRuntimeProvider = ({
 		}
 	}, [installing]);
 
-	const value = React.useMemo<WebpageRuntime>(
+	const stable = React.useMemo<StableWebpageRuntime>(
 		() => ({
 			identity,
 			pageId,
@@ -433,10 +448,8 @@ export const WebpageRuntimeProvider = ({
 			suiteKey,
 			source,
 			viewer,
-			query,
 			setPageQuery,
 			updatePageState,
-			selection,
 			updatePageSelection,
 			applyActivationQuery,
 			version,
@@ -456,10 +469,8 @@ export const WebpageRuntimeProvider = ({
 			suiteKey,
 			source,
 			viewer,
-			query,
 			setPageQuery,
 			updatePageState,
-			selection,
 			updatePageSelection,
 			applyActivationQuery,
 			version,
@@ -475,9 +486,11 @@ export const WebpageRuntimeProvider = ({
 			sharedRun
 		]
 	);
+	const value = React.useMemo<WebpageRuntime>(() => ({ ...stable, query, selection }), [stable, query, selection]);
 
 	return (
 		<FeatureLimitsContext.Provider value={limits}>
+		<StableWebpageRuntimeContext.Provider value={enabled ? stable : INERT_RUNTIME}>
 		<WebpageRuntimeContext.Provider value={enabled ? value : INERT_RUNTIME}>
 		<PageDelegationContext.Provider value={enabled ? shownDelegation : null}>
 			<ComponentDragBoundary resetKey={identity}>
@@ -491,6 +504,7 @@ export const WebpageRuntimeProvider = ({
 			</ComponentDragBoundary>
 		</PageDelegationContext.Provider>
 		</WebpageRuntimeContext.Provider>
+		</StableWebpageRuntimeContext.Provider>
 		</FeatureLimitsContext.Provider>
 	);
 };
