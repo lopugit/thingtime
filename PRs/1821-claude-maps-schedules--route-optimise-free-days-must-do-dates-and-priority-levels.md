@@ -10,7 +10,7 @@ PR [#1821](https://github.com/lopugit/thingtime/pull/1821), branch `claude/maps-
 - **Must-do dates.** A stop can have `dates`, `earliestDate` and `latestDate`. It is never put on another date. Without room it comes back as `unassigned` with reason `date`.
 - **Priority levels.** `priorityMode: 'tiered'` fills the days level by level. A less important stop may be done between two more important ones, but does not push one out or move it to a later day, unless `priorityTolerance` allows it.
 - **Reply.** `date` for every stop, `freeMinutes` for every day, `priorityDelay` when less important stops made a stop later, and `budgetReached` when a slow server ended the search early.
-- **No refusal for time.** A calculation of more than five seconds used to get 503. It now gets a complete plan.
+- **A plan instead of a refusal.** A calculation of more than five seconds used to get 503. It now gets the best complete plan so far. One request holds the server for at most 15 seconds, and is only refused when it has no complete plan by then.
 
 A small example with made-up stops:
 
@@ -68,10 +68,26 @@ An independent review read the branch at `53c63f66d8`. All six findings are fixe
 | 5 | A long chain of rules with a level for every stop got 503. | Fixed. 200 such stops get a complete plan in about 2 seconds. | `a long chain of rules with a level for every stop gets a plan, never a refusal` |
 | 6 | `days.dates: []` fell back to a plan without dates. | Fixed: HTTP 400 with a clear message. | `days.dates needs a free day, and a stop without dates of its own has none` |
 
-- **Where the 503 came from.** The search already stopped at its budget. The refusal came from the work guard that `mapboxOptimize` creates, which counted the whole request and stopped at 5 seconds. It now stops at 285 seconds, just before the host would end the request, or when memory runs out. Test: `a clock that runs out ends the search, never the plan`.
+- **Where the 503 came from.** The search already stopped at its budget. The refusal came from the work guard that `mapboxOptimize` creates, which counted the whole request and stopped at 5 seconds. It now stops at 15 seconds, or when memory runs out, and then only when there is no complete plan yet. Test: `a clock that runs out ends the search, never the plan`.
 - **The example reply in the API docs** is real output, and a test now compares the two.
 - **The two untraced `date-dropped` flags at 40 to 90 stops** were not reproduced one by one. Finding 1 had a second cause that fits them: a less important dated stop changed the packing order of the others. After the fix, with the clock stopped, no violation of rulings 5 or 6 is left in 260 random routes of 40 to 90 stops and 3,796 routes of 3 to 6 stops.
 - **On an overloaded machine the clock still causes such flags.** 100 of those large routes ran twice on the real clock at a load of 45 to 85. The first run had 9 flags, 3 of them `date-dropped`; the second had 5, none of them `date-dropped`. In the second run the cause was recorded: every flagged reply had `budgetReached: true`. The same 100 routes are clean with the clock stopped. So rulings 5 and 6 are only certain for a reply without `budgetReached`.
+
+## Lead Engineer review
+
+The review at `8e257c23fd` found that one request could hold the server process for more than a minute, because the solver looked at every free date for every stop. This is fixed, without a limit on stops or dates.
+
+| Request, `tiered` | At `8e257c23fd` | Now |
+| --- | --- | --- |
+| 500 stops, 3,650 dates | 1.5 s | 0.8 s |
+| 1,500 stops, 20,000 dates | 14.5 s (16 s in the review) | 1.3 to 1.5 s |
+| 3,000 stops, 50,000 dates | 80 s in the review | 2.4 to 2.7 s |
+
+- **Once for each set of hours.** What a stop can do on a free day is worked out once for all dates with the same hours. The same waste was also in opening a new day, moving days forward, trying start points, and comparing stops for each level. Test: `thousands of free days with the same hours are looked at once, not once for every stop`.
+- **The guard sees the work.** Every remaining loop over stops and dates calls `guard.step()`. Test: `the guard stops a plan with thousands of different days in time`, with an injected clock.
+- **A limit of 15 seconds.** It was 285. When a complete plan exists by then, it is the reply, with `budgetReached: true`. Only a request without one gets 503. Tests: `out of time after the first complete plan, the best plan so far is the answer` and `out of time after the first complete order, the best order so far is the answer`.
+- **The plans did not change.** 2,941 random schedule requests got the same reply as before this fix, with the clock stopped.
+- **The worst case that is left** is a different set of hours on every date. 1,000 stops with 20,000 such dates took 11 seconds. 3,000 stops with 50,000 got 503 after 15.0 seconds.
 
 ## Measured times
 
@@ -89,11 +105,11 @@ Apple silicon Mac that was also doing other work, `costSource: 'straight'`, thre
 
 - **It is a heuristic.** Hard rules always hold, but it can miss a way to fit one more stop. Against exhaustive search on 1,501 very small tiered routes, 6 placed fewer stops than possible (1 dated, 5 by level). In none of them did a less important stop push out a more important one.
 - **The clock can end the search on a slow server.** The plan is still complete and keeps every hard rule. What is promised about priority, and about which dated stop stays, then only covers what the solver got to compare. `budgetReached: true` says so.
-- **One calculation holds its server process until it is done.** For thousands of stops that is several seconds. A comment in `mapbox.ts` names the way out: a worker.
+- **One calculation holds its server process until it is done**, for at most 15 seconds. 4,000 stops take about 6 seconds and 7,000 took 12, so somewhere above that a request gets 503. A comment in `mapbox.ts` names the way out: a worker.
 
 ## Checks
 
-- With `main` merged in: `test:maps` 163 of 163, `test:api-capabilities` 240 of 240, lint 0 errors, `typecheck:ratchet` 0.
+- With `main` merged in: `test:maps` 167 of 167, `test:api-capabilities` 240 of 240, lint 0 errors, `typecheck:ratchet` 0.
 - `test:maps-built` passes against a built Nitro server with a disposable database: the manifest lists `api.maps` 1.6.0. Its check on `api.things` was out of date on `main` (1.50.0) and now accepts newer compatible versions.
 - 3,000 random 1.5.0 requests got replies identical to `main`. This ran before `main` was merged in; `main` had not changed the solver.
 - 1,500 random tiered routes without days had no violation.
