@@ -80,6 +80,45 @@ describe('live index overlay', () => {
     }
   });
 
+  // Regression (23 Dec 2026): every deleted path walked the whole overlay, so
+  // steady deletions kept one processor core busy for days.
+  it('does not walk the overlay for deletions that have nothing beneath them', async () => {
+    const record = (itemPath: string) => ({ path: itemPath, name: path.basename(itemPath), kind: 'file' });
+    const overlay = new IndexOverlay(
+      async (_configuration, paths) =>
+        ({
+          observations: paths.map((itemPath) => ({
+            path: itemPath,
+            descend: false,
+            ...(itemPath.startsWith('/gone') ? {} : { record: record(itemPath) }),
+          })),
+        }) as never,
+      async () => ({ entries: [] }) as never,
+      () => undefined,
+      async () => ({ paths: [] }) as never,
+    );
+    const configuration = { sources: [] } as IndexConfiguration;
+    const live = Array.from({ length: 5_000 }, (_, index) => `/live/${index}.txt`);
+    const gone = Array.from({ length: 1_000 }, (_, index) => `/gone/${index}.txt`);
+    await overlay.apply(configuration, live);
+    // Every overlay entry a deletion looks at costs one prefix comparison.
+    const startsWith = String.prototype.startsWith;
+    let comparisons = 0;
+    String.prototype.startsWith = function (this: string, ...args: [string, number?]) {
+      comparisons++;
+      return startsWith.apply(this, args);
+    };
+    try {
+      await overlay.apply(configuration, gone);
+    } finally {
+      String.prototype.startsWith = startsWith;
+    }
+    expect(comparisons).toBeLessThan(50_000);
+    expect(overlay.masks('/gone/7.txt')).toBe(true);
+    expect(overlay.resolve('/live/7.txt')).toMatchObject({ path: '/live/7.txt' });
+    overlay.clear();
+  });
+
   it('observes a new exact path while an older descendant page is intentionally paused', async () => {
     const temporary = await realpath(await mkdtemp(path.join(os.tmpdir(), 'commander-overlay-priority-')));
     const root = path.join(temporary, 'root');
