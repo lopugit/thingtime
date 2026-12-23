@@ -39,10 +39,12 @@ Every run therefore removes the merged, clean ones promptly.
 
 ## Load
 
-- One full TypeScript type check (`tsc --noEmit`) uses about 3.3 GB of memory
-  and a CPU core. The owner agreed on 23 December 2026 that agent chats run one
-  at a time. The rule for every chat is in `AI_ALL.md`, "Local development and
-  worktrees".
+- Type checks, installs and builds from all agent chats share four slots
+  (`lopugit/graphify-queue`, `heavy_queue.py`). The rule for every chat is in
+  `AI_ALL.md`, "Local development and worktrees". One full type check uses about
+  3.3 GB of memory and a CPU core. When the load is high, read
+  `~/.local/state/heavy-queue/*.ticket` and look for heavy commands that run
+  outside the queue.
 - Graphify already queues its rebuilds. Waiting ones use almost no CPU, so many
   `graphify` processes do not mean that graphify is the cause.
 - Name the busiest processes with their working folder before blaming a tool,

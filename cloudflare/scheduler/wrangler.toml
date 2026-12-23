@@ -6,7 +6,7 @@
 # /api/v1/automation/due-work endpoint at that time and re-arms itself from the
 # answer. Nothing polls Vercel: an idle system gets one sweep an hour.
 name = "thingtime-scheduler"
-main = "src/index.js"
+main = "src/worker.js"
 # Keep at or below the runtime bundled with the pinned wrangler so `wrangler dev` matches production.
 compatibility_date = "2025-10-11"
 account_id = "c4c10efa6c608143e219a875305aa82c"

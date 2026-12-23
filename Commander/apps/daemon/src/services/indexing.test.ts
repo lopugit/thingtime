@@ -93,6 +93,42 @@ describe('application candidate coverage', () => {
     }
   });
 
+  // Regression (24 Dec 2026): looking for apps walks the whole disk, and each
+  // retry of a timed-out full scan did it again before continuing with files.
+  it('looks for applications once per full scan, however often its file part is retried', async () => {
+    readCatalogue.mockResolvedValue({ records: [] });
+    const scanned: string[] = [];
+    let timeouts = 2;
+    writeIndex.mockImplementation(async (configuration: IndexConfiguration) => {
+      const family = configuration.sources[0]!.id.split(':')[0]!;
+      scanned.push(family);
+      if (family === 'filesystem' && timeouts-- > 0) throw new Error('index timed out after 250 ms');
+      return {
+        completedAtMs: Date.now(),
+        durationMs: 1,
+        resources: {},
+        status: { schemaVersion: 1, totalRecords: 0, kinds: [] },
+      };
+    });
+    const service = new IndexingService({
+      binaryPath: '/mock/indexer',
+      platform: 'linux',
+      settings: DEFAULT_SETTINGS,
+      callbacks: { applications: vi.fn(), commands: () => 0 },
+    });
+    try {
+      await expect(service.start('all')).rejects.toThrow('timed out');
+      await expect(service.start('all')).rejects.toThrow('timed out');
+      await service.start('all');
+      expect(scanned).toEqual(['applications', 'filesystem', 'filesystem', 'filesystem']);
+      await vi.waitFor(async () => expect((await service.status()).running).toEqual([]));
+      await service.start('all');
+      expect(scanned.slice(4)).toEqual(['applications', 'filesystem']);
+    } finally {
+      await service.close();
+    }
+  });
+
   it('keeps the complete application catalogue after every completed scan', async () => {
     const installed = record('Thingtime Recovery.app', 'application');
     const helpers = Array.from({ length: 1501 }, (_, index) => record(`Helper-${index}.app`, 'application'));

@@ -28,6 +28,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   made the app, and that what a person enters is shown by it and could be sent
   to its author. See
   [relational access](../docs/relational-access.md#private-app-data-folder). — Claude (AI)
+- 2026-12-23: **Devices and device pages can stay live without polling Vercel.**
+  A Cloudflare Worker (`cloudflare/live`) holds one idle socket per connected
+  Mac and open device page and sends cues only. The Mac runs remote commands
+  when told to, and reports each minute only while a device page is open. Off
+  until the Worker is deployed and `mac.live` is turned on. The scheduler
+  Worker's entry file, which could not start, is fixed too. — *Claude (AI)*
 - 2026-12-23: **You can redesign how password entries and Thing data look, in
   the Builder.** Settings → Appearance has two new links, **Customise password
   entries in Builder** and **Customise Thing data in Builder**. Each opens your
@@ -521,6 +527,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   changes one page-state key and lists every Component React rendered again; it
   fails when one outside `--allow` did. `--lint-only` flags templates that read
   `query` whole. Guide: `docs/builder-performance.md`. **Claude (AI)**
+- 2026-12-23: **Agents use find-skills and frontend-design where they apply.**
+  The repo instructions say when to load each skill, that a skill search never
+  stops the work, and that Quiet surfaces wins inside the product.
+  **Claude (AI)**
 - 2026-12-23: **A page nested too deep says so instead of failing.** MongoDB
   stores at most 180 nested levels per document. Saving a page, Component or
   app-data value past that now answers 400 with the bound, not 500, and leaves
@@ -557,6 +567,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   `.graphifyignore` skips the React copies and generated bundles in
   `docs/design`, which made up a third of the graph. (#1789)
 
+- 2026-12-23: **Desktop releases build again.** The installer that ships inside
+  Thingtime for Mac could start `git`, which on a Mac without developer tools
+  makes macOS ask to install them. A release test refused that, so every
+  desktop release from `main` stopped. The installer now starts `git` only in a
+  source checkout. **Claude (AI)**
 - 2026-12-23: **You can change your docs home.** On the web `/docs` is now
   drawn by a saved Builder page. Settings → Appearance → **Customise docs home
   in Builder** opens your copy. Change or move the header, any topic card, any
