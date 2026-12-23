@@ -88,7 +88,7 @@ export type AppDataAccepted = { ok: true; mode: 'app-data'; status: 'accepted'; 
 export const runAppDataAction = async (
 	viewer: Account,
 	request: { page: string; action: string; inputs?: unknown; requestId?: string }
-): Promise<Fail | AppDataAccepted> => {
+): Promise<(Fail & { reason?: 'agree-first' }) | AppDataAccepted> => {
 	if (isCustomMongoEndpointActive()) return fail(404, NOT_AVAILABLE);
 	const composition = await resolveSharedComposition(viewer, request.page, { contentRoot: true });
 	if (isFail(composition)) return fail(404, NOT_AVAILABLE);
@@ -100,12 +100,12 @@ export const runAppDataAction = async (
 	const app = await appRootOf(things, page);
 	const folder = await findAppDataFolder(things, viewer.id, app);
 	// Agreeing makes the folder, so a deleted folder asks again.
-	if (!folder || !await hasAppConsent(things, viewer.id, app, 'app-data')) return fail(409, AGREE_FIRST);
+	if (!folder || !await hasAppConsent(things, viewer.id, app, 'app-data')) return { ...fail(409, AGREE_FIRST), reason: 'agree-first' };
 
 	const { requestId } = request, purpose = `app-data:${action.shareId}`;
-	const runId = requestId
-		? newActionRunId(createHash('sha256').update(JSON.stringify([viewer.id, purpose, requestId])).digest('hex'))
-		: newActionRunId();
+	// History accepts only a UUID-shaped run id.
+	const runId = newActionRunId(requestId && createHash('sha256').update(JSON.stringify([viewer.id, purpose, requestId])).digest('hex')
+		.slice(0, 32).replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-'));
 	const accepted: AppDataAccepted = { ok: true, mode: 'app-data', status: 'accepted', runId };
 	// The same press sent twice runs once and names the same run.
 	if (requestId && !await claimReceipt(things, viewer.id, purpose, requestId, action.shareId, { body: '' })) return accepted;

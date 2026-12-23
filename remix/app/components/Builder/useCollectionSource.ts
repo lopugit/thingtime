@@ -73,7 +73,7 @@ export function useCollectionSource(raw: unknown) {
 			const loadKey = JSON.stringify({ a: source.action, i: inputs, t: 0, l: 0, ...((retry || attempts.current) ? { retry, attempt: attempts.current } : {}) });
 			const response: any = await runtime.load(loadKey, () => runtime.sharedRun
 				? runtime.sharedRun(source.action, inputs)
-				: apiRef.current.v1.actions.run({ action: source.action, inputs, source: 'component' }));
+				: apiRef.current.v1.actions.run({ action: source.action, inputs, source: 'component', page: runtime.pageId }));
 			if (stale()) return;
 			if (response?.status !== 'ok') { attempts.current += 1; fail(response); return; }
 			let page: CollectionPage;
@@ -125,7 +125,7 @@ export function useCollectionSource(raw: unknown) {
 			const inputs = { ...source.inputs, [source.offsetInput]: offset, [source.limitInput]: limit };
 			delete inputs[source.cursorInput];
 			const loadKey = JSON.stringify({ a: source.action, i: inputs, t: 0, l: 0, ...(offsetAttempts.current ? { attempt: offsetAttempts.current } : {}) });
-			const response: any = await runtime.load(loadKey, () => runtime.sharedRun ? runtime.sharedRun(source.action, inputs) : apiRef.current.v1.actions.run({ action: source.action, inputs, source: 'component' }));
+			const response: any = await runtime.load(loadKey, () => runtime.sharedRun ? runtime.sharedRun(source.action, inputs) : apiRef.current.v1.actions.run({ action: source.action, inputs, source: 'component', page: runtime.pageId }));
 			if (current.current !== token || refusedToken.current === token) return;
 			if (response?.status !== 'ok') { fail(response); return; }
 			const page = collectionOffsetPage(source, response.result, offset, limit);

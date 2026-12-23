@@ -592,6 +592,23 @@ export const builderGuideSections = [
 		}
 	},
 	{
+		id: 'app-data-folder',
+		title: 'Keep each person’s data in their own folder',
+		paragraphs: [
+			'An app can keep the data of every person who uses it in a private folder of that person’s own. Set appData: true on a server Action, then use only return, compute, fail, things.get, things.search (own), things.create and things.update. Things it creates go in the folder, a search looks only there, and a get or update of anything else fails. Thingtime finds the folder from the page that is open and the account that is signed in; a page cannot choose it.',
+			'$app.dataFolderId in the steps of any Action you own is the id of your folder for the open app, in server and browser Actions. Use it as the folderId of a search or create so that one page works for everyone who has a copy: a copied app is a new app with a new empty folder. It works only when the Action runs from the app’s page.',
+			'When somebody else opens your page, a press on an appData Action asks them once, by name of the app. After that it saves in their folder and uses their storage. You cannot read it. The page is told nothing about the outcome, not even whether it worked, so do not wait for a result, a message or a refresh; Thingtime tells the person itself and links to the folder. Showing that data inside another person’s app is not available yet. An appData Action used as a page or collection source loads on your own page only.'
+		],
+		code: {
+			name: 'Save a place',
+			actionKey: 'save-place',
+			appData: true,
+			inputs: [{ name: 'title', type: 'string', required: true }],
+			steps: [{ op: 'things.create', schema: '<schema-id>', values: { title: '$input.title' } }],
+			capabilities: [{ capability: 'things.create', schemas: ['<schema-id>'] }]
+		}
+	},
+	{
 		id: 'browser-flows',
 		title: 'Compose browser requests',
 		paragraphs: [

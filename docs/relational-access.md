@@ -187,6 +187,36 @@ therefore also removes the agreements for the page itself, for its folders and
 for every page now in the same app, so none comes back after a later move.
 Agreeing for an app replaces the agreement for the page alone.
 
+### Private app data folder
+
+A saved Action with `appData: true` works only in one private folder of the
+person who runs it (`api.actions-run` 1.51.0,
+`app/api/utils/actions/appDataRun.ts`). This is the visitor's own authority,
+not the owner's: the program belongs to the app's author, and the Things belong
+to the visitor.
+
+- **Folder.** `app/api/utils/things/appDataFolder.ts` makes it when the visitor
+  agrees, with acl `['tt:user']` and the root key
+  `viewerAppData:<sha256(viewerId, appRootId)>`, so two first runs share one
+  folder. The app root is found as described above. `crystal.metadata.appData`
+  is a label for the library; nothing trusts it. A person who runs the app they
+  own gets their folder without being asked.
+- **Confinement.** The executor's policy forces the folder on create, adds it
+  to every search and checks it on every get and update. Request, Vault, child
+  and loop steps cannot be saved on such an Action. A Thing that is moved out
+  leaves the app's reach.
+- **Agreement.** Purpose `app-data` of `api.things-app-consent` 1.1.0. It is
+  checked before the run and before every step. Taking it back keeps the
+  folder. Deleting the folder makes the next press ask again.
+- **Nothing is reported to the page.** For another person's page the answer is
+  the same on success and failure, there is no busy state, message or refresh,
+  and no unread notification. The outcome is in the visitor's own run record;
+  only Thingtime's toast shows it. Do not add a field, event or state that
+  depends on the outcome until the viewer-result fence of milestone 6 exists.
+- **Relative reference.** `$app.dataFolderId` in an Action the runner owns is
+  the same folder, in both runtimes. It is resolved from the `page` the caller
+  has open and cannot be sent as an input.
+
 ### Choosing what is included
 
 `GET` and `POST /api/v1/things/share-items` (`api.things-share-items` 1.0.0,

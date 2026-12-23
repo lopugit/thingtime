@@ -59,6 +59,28 @@ Manual, with two synthetic accounts, one group and a synthetic board that has
 - [ ] A new group can say what it is for, and the text shows beside its tick.
 - [ ] Desktop and 390 px, light and dark, and keyboard only: every tick has a
       visible focus ring, and long names wrap.
+## App data folder: each person's own data (2026-12-23)
+
+Automated: `test:acl:relational`, `test:actions`, `test:webpages` and
+`test:app-data-folder:integration`. The last one uses the set-up of "Run
+grants" above and 2 accounts.
+
+Manual, with two synthetic accounts and a public page that has a button for a
+server Action with `appData: true`:
+
+- [ ] Owner: the button works as any other, and its result reaches the page.
+- [ ] Another account: the first press asks, naming the app. **Not now** saves
+      nothing. **Agree** saves in a new private folder, and Thingtime's toast
+      links to it.
+- [ ] Make the Action fail: the toast says so. The button, the page and the
+      answer of `/api/v1/actions/run` are the same as after a success, with no
+      busy state, message or refresh.
+- [ ] The folder shows **app data** in Things. The app's author cannot open it.
+- [ ] **Stop** keeps the folder, and the next press asks again. So does the
+      next press after deleting the folder, and a new folder is made.
+- [ ] The Action page has one line that says it uses the runner's folder.
+- [ ] Desktop and 390 px, light and dark, and keyboard only.
+
 ## Editing Components in place (2026-12-18)
 
 - [x] 2026-12-18: In Edit with **Components** selected, the first click on a

@@ -142,7 +142,7 @@ export const action = async ({ request }: { request: Request }) => {
 			const perAction = await enforceRateLimit(request, 'actions.run', `user:${user.id}:action:${actionId.slice(0, 128)}`);
 			if (!perAction.allowed) return json({ ok: false, error: 'This Action is running very fast — take a breather ⚡' }, rateLimitedResponseInit(perAction));
 			const run = await runAppDataAction(viewer!, { page, action: actionId, inputs: body?.inputs, requestId });
-			return run.ok === false ? json({ ok: false, error: run.error }, { status: run.status }) : json(run, { headers: { 'Cache-Control': 'private, no-store' } });
+			return run.ok === false ? json({ ok: false, error: run.error, ...(run.reason ? { reason: run.reason } : {}) }, { status: run.status }) : json(run, { headers: { 'Cache-Control': 'private, no-store' } });
 		}
 	}
 	const app = fullAccount && page && !shared ? { ...ownAppContext(viewerOf(user)!, page), required: !!appData } : undefined;

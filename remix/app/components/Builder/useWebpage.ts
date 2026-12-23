@@ -1,4 +1,5 @@
 import { featureLimitsFromWire, type FeatureLimits } from '~/api/utils/subscriptions/featureLimits';
+import type { PageAppData } from '~/api/utils/actions/appDataRun';
 import type { PageDelegation } from '~/api/utils/actions/delegatedRun';
 import { isCivilTime } from '~/schemas/civilDates';
 import { CONTENT_EXECUTION_READ_REQUIREMENTS } from '~/backups/contentCreation';
@@ -47,6 +48,7 @@ export type ResolvedWebpage = {
 	activationSchedule?: { cutoffTime: string; revision: string };
 	featureLimits?: FeatureLimits;
 	delegation?: PageDelegation;
+	appData?: PageAppData;
 };
 
 const targetQuery = (target: WebpageTarget): string => {
@@ -89,7 +91,8 @@ export const loadWebpageClient = async (target: WebpageTarget, signal?: AbortSig
 				...(isCivilTime(data.activationSchedule?.cutoffTime) && typeof data.activationSchedule?.revision === 'string'
 					? { activationSchedule: data.activationSchedule } : {}),
 				...(data.featureLimits === undefined ? {} : { featureLimits: featureLimitsFromWire(data.featureLimits) }),
-				...(Array.isArray(data.delegation?.actions) ? { delegation: data.delegation as PageDelegation } : {})
+				...(Array.isArray(data.delegation?.actions) ? { delegation: data.delegation as PageDelegation } : {}),
+				...(Array.isArray(data.appData?.actions) ? { appData: data.appData as PageAppData } : {})
 			}
 		};
 	} catch {

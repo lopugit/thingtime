@@ -30,7 +30,7 @@ import {
   formatWhen,
   interpolateRenderTree,
   isFolder,
-  isBuilderApp,
+  isAppDataFolder, isBuilderApp,
   primaryKindOf,
   thingDisplayName,
   thingBuilderHref,
@@ -323,7 +323,7 @@ const selectionStyles = (selected: boolean) =>
 
 const KindChip = ({ thing }: { thing: ThingsThing }) => (
 	<Text color="var(--tt-muted, #9a9aa6)" fontFamily="var(--tt-font-mono, monospace)" fontSize="10px" textTransform="uppercase">
-    {isBuilderApp(thing) ? 'app' : primaryKindOf(thing)}
+    {isBuilderApp(thing) ? 'app' : isAppDataFolder(thing) ? 'app data' : primaryKindOf(thing)}
   </Text>
 );
 

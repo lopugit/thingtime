@@ -27,5 +27,5 @@ Status: milestone 1 is merged and live. Milestone 2 is built and waiting for rev
 
 - [ ] M3 — Tokens, connected apps and the visitor's own list of runs.
 - [ ] M4 — Child Actions, loops, delete, and groups inside roles.
-- [ ] M5 — Private app data folder for each visitor, write-only.
+- [x] M5 — Private app data folder for each visitor, write-only: folder, agreement, confined runs and `$app.dataFolderId`. Built; review, merge and deployment remain. Off for Routes until M6.
 - [ ] M6 — Show the visitor's data inside the app, after a viewer-result fence and its own security review.

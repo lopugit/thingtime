@@ -13,6 +13,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-23: **An app can save in each person's own private folder.** A server
+  Action with `appData: true` works only in one private folder of the person
+  who runs it. The first press asks once per app, storage is theirs, and the
+  author cannot read it. Another person's page is told nothing about the
+  outcome; Thingtime's own message links to the folder. Actions you own can use
+  `$app.dataFolderId`, so a copied app starts with an empty folder. See
+  [relational access](../docs/relational-access.md#private-app-data-folder). — Claude (AI)
 - 2026-12-23: **Sharing says what is really shared, and Stop stays stopped.**
   In a folder, **Choose what is included** names the shared page that already
   hands a part out, ticks Read by real access, shows public, link and circle
