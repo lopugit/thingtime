@@ -212,11 +212,11 @@ one page that passes and one that fails. The checker needs Playwright
 **When to use `--allow`.** List the Components that must follow the key: the
 control that shows its value and the lists it filters. Name them by block ID,
 Component ID or `componentKey`. Do not add a Component only to make the check
-pass. The exception today is a Component with `tt-change` or `tt-mapbox`: that
-control subscribes to the whole page runtime, so it renders on every page-state
-change even when nothing in the Component reads the key. Other native controls
-(`tt-select`, `tt-collection`, `tt-dialog`, `tt-effect`) and a `$ui` control
-with `op: "query"` redraw only for the keys their Component reads.
+pass. Native controls (`tt-select`, `tt-collection`, `tt-dialog`, `tt-effect`,
+`tt-change`, `tt-mapbox`) and a `$ui` control with `op: "query"` redraw only for
+the keys their Component reads. The exception is a `tt-mapbox` with
+`onSelectQuery` or `onRouteSelectQuery`: it keeps the page state for the next
+press, so the map renders on every change, but its markers stay as drawn.
 
 ## Checklist before saving a page
 
@@ -261,7 +261,8 @@ This section is for people changing the framework.
   every native control. A block or control that can sit directly on a page
   reads its scope with `useDataScope()`, which puts the two together; reading
   `ComponentDataScope` itself there misses `query`. A control that needs the
-  runtime but no page state uses `useStableWebpageRuntime()`.
+  runtime but no page state uses `useStableWebpageRuntime()`; one that needs page
+  state only sometimes uses `useRuntimeReading(needsIt)`.
 - **Keyed, memoised rows.** The resolver tags each keyed `ttEach` row with its
   item's identity (`templateRows.ts`, a WeakMap so the tree keeps its shape)
   and reuses an unchanged row from the component's `TemplateRowCache` when its
@@ -287,6 +288,22 @@ This section is for people changing the framework.
   per template node on the scope values they read (`templateExpressions.ts`),
   so a `groupBy` or `sum` over a long list runs again only when that list
   changes. Prefer `where`/`search`/`sort` for filtering: they keep rows keyed.
+- **Map markers are kept like rows.** `MapMarker` in `ComponentMapbox.tsx` gives
+  each marker one scope object, which stays the same until its point, the scope
+  around the map or the zoom it reads changes. The scope also holds the marker's
+  own memo (`MARKER_MEMO`): the expression results of its template nodes, which
+  all markers share, and its last drawing with the values it read (`rowReads`).
+  Both go when the point goes. A marker that is worked out again and gives the
+  same tree (`sameDrawing`) is not rendered again. `map.zoom` and
+  `map.markerScale` reach markers only when `markerReadsMap` finds that the
+  marker may read them, at most once per frame and as a transition; the pins
+  themselves scale at once. Marker blocks on a page follow the page-state keys
+  their blocks name, all markers together, and every change of the state in the
+  scope around the map. Slot content from outside the marker, a template too big
+  to scan and `query` read whole all fall back to a redraw on every change. A
+  map built from page blocks redraws all its markers for a key they read, so put
+  a map with many markers in a Component. A finite tier budget keeps no marker. Measure it with
+  `MARKER_REDRAWS_TABLE=1 npm run test:map-marker-redraws:browser`.
 - **Typing and taps stay urgent.** `fieldProps` in
   `app/components/Kinds/HtmlThingRenderer.tsx` renders `$ui` text inputs,
   textareas, selects, checkboxes and radios through `HtmlBoundField`, which is
@@ -403,6 +420,7 @@ node --import tsx --test app/components/ComponentsLibrary/componentTemplate.test
   app/components/Kinds/HtmlThingRenderer.test.ts app/components/Builder/liveFilters.test.tsx
 npm run test:webpages
 npm run test:large-pages:browser   # real browser: live filters, type-then-Clear, 600-card typing
+npm run test:map-marker-redraws:browser   # how often map markers draw, and 300 random changes against draws with nothing remembered
 npm run test:builder-rerenders:browser   # the re-render checker on a page that passes, one that fails, and one of each native control
 ```
 

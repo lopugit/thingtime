@@ -15,6 +15,8 @@ export type BasicServiceHealthStatus = {
   shellDetected?: boolean;
   runtime?: string;
   nodeEnv?: string;
+  /** Whether this server can start the thread that plans large routes. Without it, the server process plans them. */
+  routeThreads?: 'yes' | 'no';
   storageAccounting?: {
     state: 'ready' | 'recovering' | 'migration-required' | 'unavailable';
     expectedVersion: number;

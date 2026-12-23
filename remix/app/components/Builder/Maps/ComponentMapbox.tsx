@@ -6,12 +6,13 @@ import { CHARACTER_HEADER, useCharacterScope } from '../../Characters/CharacterS
 import { characterMediaUrl } from '../../Characters/characterMedia';
 import { effectInput, effectSteps } from '../../Actions/effectTriggers';
 import { ComponentLocalControl, NativeControlsEnabled } from '../NativeComponentControls';
-import { ComponentDataScope } from '../ComponentSelect';
+import { ComponentDataScope, PAGE_QUERY } from '../ComponentSelect';
 import { ComponentInstanceIdentity } from '../componentInstanceIdentity';
-import { useThingSource } from '../liveComponent';
-import { useWebpageRuntime } from '../webpageRuntime';
+import { pickQuery, useKept, useThingSource } from '../liveComponent';
+import { useRuntimeReading } from '../webpageRuntime';
 import { collectionSource } from '../collectionSource';
-import { resolveTemplate } from '~/components/ComponentsLibrary/componentTemplate';
+import { MARKER_MEMO, resolveTemplate, templateQueryKeys, type MarkerMemo } from '~/components/ComponentsLibrary/componentTemplate';
+import { sameDrawing } from '~/components/ComponentsLibrary/templateRows';
 import { loadMapbox } from './mapboxSdk';
 import { mapboxPointsSource } from './mapboxSource';
 import { activeMapboxNavigation, mapboxFavouritePoints, mapboxFitPadding, mapboxHeight, markerSelection, mapboxOrderedRoutePoints, mapboxPoints, mapboxRoute, mapboxRouteSegments, mapboxStyle, publicMapboxToken, validCoordinates, type LngLat, type MapboxPoint } from './mapboxData';
@@ -20,8 +21,13 @@ import { groupMapboxMarkers, mapboxMarkerOrder } from './mapboxGrouping';
 import { mapboxMarkerScale, observeMapboxZoom } from './mapboxScale';
 import { observeMapboxContainer } from './mapboxResize';
 
+/** What the markers read besides their own point: the map's camera, and, for
+ * marker blocks on a page, the page-state keys (null: they may read any). */
+export type MarkerReads = { map: boolean; query?: Set<string> | null };
+
 type MapProps = {
 	markerContent?: React.ReactNode;
+	markerReads?: MarkerReads;
 	markerGroupPath?: unknown;
 	markerOrderPath?: unknown;
 	markerScale?: unknown; markerScaleWithZoom?: unknown; markerScaleReferenceZoom?: unknown;
@@ -74,20 +80,37 @@ const markerHitTargets = `
 const number = (value: unknown, min: number, max: number, fallback: number) =>
 	typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max ? value : fallback;
 
+/** One marker's scope. It stays the same object, and the marker as drawn, until
+ * its own point, the map's scope or the camera it reads changes. */
+function MapMarker({ scope, map, point, children }: { scope: Record<string, unknown>; map: Record<string, unknown>; point: Record<string, unknown>; children: React.ReactNode }) {
+	// The map makes its points again whenever it draws.
+	const kept = React.useRef(point);
+	if (!sameDrawing(kept.current, point)) kept.current = point;
+	const own = kept.current;
+	const [memo] = React.useState<MarkerMemo>(() => ({ expressions: new WeakMap() }));
+	const value = React.useMemo(() => ({ ...scope, [MARKER_MEMO]: memo, map, ...own }), [scope, memo, map, own]);
+	return <ComponentDataScope.Provider value={value}>{children}</ComponentDataScope.Provider>;
+}
+
 export function ComponentMapbox(props: MapProps) {
 	const user = useCurrentUser();
 	// A changed account unmounts the old map before a new token can be requested.
 	return <MapboxViewport key={user?.id || 'anonymous'} {...props} />;
 }
 
-function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource, route, routeColor, routeSegments, fitBounds, fitPadding, onMapClick, height, title, markerContent, markerGroupPath, markerOrderPath, markerScale, markerScaleWithZoom, markerScaleReferenceZoom,
+function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource, route, routeColor, routeSegments, fitBounds, fitPadding, onMapClick, height, title, markerContent, markerReads, markerGroupPath, markerOrderPath, markerScale, markerScaleWithZoom, markerScaleReferenceZoom,
 	favouritesSource, routeSource, showFavourites, selectedFavouriteId, selectedRoutePointId,
 	onSelectQuery, onRouteSelectQuery, onSelectQueryParams, onRouteSelectQueryParams, onSelectState, onRouteSelectState, queryScope, focusPoint, focusZoom, transientRoute, routeId }: MapProps) {
 	const enabled = React.useContext(NativeControlsEnabled);
 	const scope = React.useContext(ComponentDataScope);
 	const instanceId = React.useId();
 	const local = React.useContext(ComponentLocalControl);
-	const runtime = useWebpageRuntime();
+	const sourceKeys = React.useMemo(() => templateQueryKeys([favouritesSource, routeSource, pointsSource]), [favouritesSource, routeSource, pointsSource]);
+	const needsQuery = (keys: Set<string> | null | undefined) => keys === null || !!keys?.size;
+	const runtime = useRuntimeReading(needsQuery(sourceKeys) || needsQuery(markerReads?.query) || !!onSelectQuery || !!onRouteSelectQuery);
+	const markerKeys = (scope as Record<symbol, unknown>)[PAGE_QUERY] === true ? markerReads?.query : undefined;
+	const markerQuery = useKept(markerKeys ? pickQuery(runtime.query, markerKeys) as Record<string, string> : {});
+	const markerScope = React.useMemo(() => (markerKeys ? { ...scope, [PAGE_QUERY]: markerQuery } : scope), [scope, markerKeys, markerQuery]);
 	const characterId = useCharacterScope()?.id;
 	const composedMarkers = markerContent !== undefined && markerContent !== null;
 	const [compositionReady, setCompositionReady] = React.useState(false);
@@ -120,9 +143,25 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 	const focusRef = React.useRef({ value: focusPoint, zoom: focusZoom, key: '' });
 	focusRef.current = { ...focusRef.current, value: focusPoint, zoom: focusZoom };
 	const [error, setError] = React.useState('');
-	const [actualZoom, setActualZoom] = React.useState(number(zoom, 0, 22, 11));
-	const markerScaling = mapboxMarkerScale(markerScale, markerScaleWithZoom, markerScaleReferenceZoom, actualZoom);
-	const markerScalingRef = React.useRef(markerScaling); markerScalingRef.current = markerScaling;
+	// The pins follow the camera directly. React follows it only for markers
+	// that read it, as a transition, so a pinch never waits for them.
+	const readsMap = markerReads?.map !== false;
+	const zoomRef = React.useRef(number(zoom, 0, 22, 11));
+	const [shownZoom, setShownZoom] = React.useState(zoomRef.current);
+	const markerMap = React.useMemo(() => ({ zoom: shownZoom, ...mapboxMarkerScale(markerScale, markerScaleWithZoom, markerScaleReferenceZoom, shownZoom) }), [shownZoom, markerScale, markerScaleWithZoom, markerScaleReferenceZoom]);
+	const pinScaleRef = React.useRef(markerMap.markerScale);
+	const scalePins = () => {
+		const next = mapboxMarkerScale(markerScale, markerScaleWithZoom, markerScaleReferenceZoom, zoomRef.current).markerScale;
+		if (next === pinScaleRef.current) return;
+		pinScaleRef.current = next;
+		for (const pin of pinsRef.current) { const anchor = pin.getElement?.(); if (anchor) scaleMapboxMarker(anchor, next); }
+	};
+	const onZoomRef = React.useRef<(zoom: number) => void>(() => {});
+	onZoomRef.current = (next) => {
+		zoomRef.current = next;
+		scalePins();
+		if (readsMap) React.startTransition(() => setShownZoom(next));
+	};
 	const id = typeof vaultId === 'string' ? vaultId.trim() : '';
 	const style = mapboxStyle(styleUrl);
 	const origin = validCoordinates(center) ? center : [144.9631, -37.8136] as LngLat;
@@ -136,7 +175,7 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 	const originalMarkers = [...favouritePoints, ...mapboxPoints(points), ...mapboxPoints(extraPoints.scope.result), ...routePoints];
 	const markers = groupMapboxMarkers(originalMarkers, markerGroupPath);
 	const line = mapboxRoute(navigation?.geometry ?? route);
-	// Zoom frames re-render this component; large segment lists must not be reworked.
+	// This component renders often; large segment lists must not be reworked.
 	const segments = React.useMemo(() => mapboxRouteSegments(routeSegments), [routeSegments]);
 	const segmentsKey = React.useMemo(() => JSON.stringify(segments), [segments]);
 	// Original rows belong to the authored portal scope. The SDK overlay only
@@ -173,7 +212,7 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 		const element = host.current;
 		const readVariable = (name: string) => document.defaultView?.getComputedStyle(element).getPropertyValue(name) ?? '';
 		const boundsKey = JSON.stringify({ points: (data.fitPoints ?? data.points).map((point) => point.coordinates), route: data.route, segments: data.routeSegments?.map(segment => segment.route), fit: data.fitBounds, padding: data.fitPadding });
-		pinsRef.current = updateMapboxOverlay(mapRef.current, glRef.current, pinsRef.current, { ...data, readVariable, markerScale: markerScalingRef.current.markerScale, characterId, document, markerElements: hosts, fitBounds: data.fitBounds && boundsKey !== boundsKeyRef.current, onSelect: (point) => onSelectRef.current(point) });
+		pinsRef.current = updateMapboxOverlay(mapRef.current, glRef.current, pinsRef.current, { ...data, readVariable, markerScale: pinScaleRef.current, characterId, document, markerElements: hosts, fitBounds: data.fitBounds && boundsKey !== boundsKeyRef.current, onSelect: (point) => onSelectRef.current(point) });
 		boundsKeyRef.current = boundsKey;
 		const prior = viewportRef.current;
 		if ((!data.fitBounds || (!data.points.length && !data.route && !data.routeSegments)) &&
@@ -234,7 +273,7 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 				mapRef.current = map;
 				glRef.current = gl;
 				const view = host.current.ownerDocument.defaultView;
-				if (view) stopObservingZoom = observeMapboxZoom(map, view, setActualZoom);
+				if (view) stopObservingZoom = observeMapboxZoom(map, view, (next) => onZoomRef.current(next));
 				stopObservingResize = observeMapboxContainer(host.current, map);
 				viewportRef.current = { center: current.center, zoom: current.zoom };
 				map.addControl(new gl.NavigationControl({ showCompass: false }), 'top-right');
@@ -276,7 +315,10 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 	}, [enabled, id, style, characterId, composedMarkers]);
 
 	React.useEffect(() => { applyDataRef.current(); }, [dataKey, segmentsKey, composedMarkers]);
-	React.useLayoutEffect(() => { for (const pin of pinsRef.current) { const anchor = pin.getElement?.(); if (anchor) scaleMapboxMarker(anchor, markerScaling.markerScale); } }, [markerScaling.markerScale]);
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- the camera itself calls scalePins
+	React.useLayoutEffect(scalePins, [markerScale, markerScaleWithZoom, markerScaleReferenceZoom]);
+	// Markers that start to read the camera begin where it is now.
+	React.useLayoutEffect(() => { if (readsMap) setShownZoom(zoomRef.current); }, [readsMap]);
 	const focusKey = JSON.stringify(focusPoint);
 	React.useEffect(() => {
 		applyDataRef.current();
@@ -298,7 +340,7 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 			if (!target) return null;
 			const representative = point.markerGroup?.members[0].point ?? point;
 			const boundPoint = { ...overlayPoint(representative), ...(point.appearance ? { appearance: { ...point.appearance, avatarSrc: characterMediaUrl(point.appearance.avatarSrc, characterId) ?? '' } } : {}) };
-			return createPortal(<ComponentInstanceIdentity.Provider value={`${instanceId}:${key}`}><ComponentDataScope.Provider value={{ ...scope, map: { zoom: actualZoom, ...markerScaling }, markerGroup: point.markerGroup ?? null, point: boundPoint, item: point.item ?? boundPoint }}>{markerContent}</ComponentDataScope.Provider></ComponentInstanceIdentity.Provider>, target, key);
+			return createPortal(<ComponentInstanceIdentity.Provider value={`${instanceId}:${key}`}><MapMarker scope={markerScope} map={markerMap} point={{ markerGroup: point.markerGroup ?? null, point: boundPoint, item: point.item ?? boundPoint }}>{markerContent}</MapMarker></ComponentInstanceIdentity.Provider>, target, key);
 		})}
 	</div>;
 }

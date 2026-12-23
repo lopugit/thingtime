@@ -91,7 +91,7 @@ export const describeActionStep = (step: Record<string, unknown>, names?: Record
 	if (op === 'things.search') {
 		const scope = step.scope === 'public' ? 'public' : step.scope === 'system' ? 'the platform’s' : 'your';
 		const filters = step.where || step.match ? ' matching a filter' : '';
-		return `Search ${scope} ${schema} things${filters}${step.limit ? ` (max ${step.limit})` : ''}${guard}`;
+		return `Search ${scope} ${schema} things${step.folderId ? ' in one folder' : ''}${filters}${step.limit ? ` (max ${step.limit})` : ''}${guard}`;
 	}
 	if (op === 'things.update') return `Update ${String(step.id || 'a thing')}${guard}`;
 	if (op === 'things.delete') return `Delete ${String(step.id || 'a thing')}${guard}`;

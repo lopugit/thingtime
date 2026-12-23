@@ -48,6 +48,11 @@ test('a dynamic-id get alone derives an unscoped things.read', () => {
 	assert.equal('schemas' in derived[0], false);
 });
 
+test('a search in a folder says so', () => {
+	assert.equal(describeActionStep({ op: 'things.search', schema: 'customer', folderId: '$app.dataFolderId', limit: 5 }), 'Search your customer things in one folder (max 5)');
+	assert.equal(describeActionStep({ op: 'things.search', schema: 'customer' }), 'Search your customer things');
+});
+
 test('a bare things.search derives an unscoped things.read', () => {
 	const derived = deriveRequiredCapabilities([{ op: 'things.search' }]);
 	assert.deepEqual(derived, [{ capability: 'things.read' }]);
