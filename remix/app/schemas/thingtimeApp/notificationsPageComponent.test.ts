@@ -121,7 +121,9 @@ test('Notifications page: each notification is a row template that draws every f
 		if (field === 'createdAt') continue;
 		assert.ok(json.includes(`{item.${field}}`) || json.includes(`"arg":"item.${field}"`), `${field} is not drawn`);
 	}
-	// Only a rich-text body stays native, keyed by the row.
+	// The actor's badges follow the name, only for a person.
+	assert.match(json, /\{item\.actor\}.*"arg":"item\.actorId","then":\{"tag":"span","props":\{[^}]*"data-user-shell-slot":"notifications-row-badges","data-user-shell-key":"\{item\.id\}".*\{item\.text\}/);
+	// Only the badges and a rich-text body stay native, keyed by the row.
 	assert.ok(json.includes('"data-user-shell-slot":"notifications-row-body","data-user-shell-key":"{item.id}"'));
 	// The editor example shows both avatars, a detail line, a rich body and the picture.
 	const [person, lopu] = EXAMPLE_SHELL_NOTIFICATIONS_PAGE.rows;

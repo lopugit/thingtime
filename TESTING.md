@@ -7923,6 +7923,12 @@ Badge slot and controls (`components/Badges/`):
       comment at every depth and the profile header (Classic and Builder
       interface), at 360 px and desktop, in light and dark themes. Nothing
       shifts while badges load, and a user with no badge shows no gap.
+- [ ] A badge also shows after a person's name in search, message authors (Spaces
+      and Chats), people found in Messages, direct-message rows and the open
+      conversation's title, chat members, notifications (page and bell), the
+      post viewers list, friend requests and subspace moderators, in the Classic
+      and Builder interfaces. Groups, channels, AI chats, Lopu's notes and mod
+      teams show none. A page of names sends one badge request per 50 people.
 - [ ] A 48-character name at 360 px: the name truncates first, the badge stays
       whole and the row never scrolls sideways.
 - [ ] Settings → Appearance → **Show user badges** off removes every badge in

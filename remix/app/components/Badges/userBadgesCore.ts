@@ -35,6 +35,10 @@ const join = (rows: unknown, badges: Record<string, UserBadgeDefinition> | undef
 	return joined.length ? joined : NONE;
 };
 
+/** Whose badges sit beside this name. A synced post's author is not a Thingtime user, and a temporary user has no profile, so neither has any. */
+export const badgeUserId = (person: { id: string; external?: boolean; temporary?: boolean } | null | undefined): string | null =>
+	person && !person.external && !person.temporary ? person.id : null;
+
 export type UserBadgesStore = ReturnType<typeof createUserBadgesStore>;
 
 export const createUserBadgesStore = (options: {
@@ -61,7 +65,8 @@ export const createUserBadgesStore = (options: {
 	const persist = () => {
 		if (!options.persistence) return;
 		const value: PersistedUserBadges = { users: {}, badges: {} };
-		for (const [userId, entry] of [...entries].sort((a, b) => b[1].at - a[1].at).slice(0, PERSISTED_USERS)) {
+		// Only people with badges are written to disk: a list of everyone looked up would record whose names this viewer saw (a post's viewers).
+		for (const [userId, entry] of [...entries].filter(([, entry]) => entry.badges.length).sort((a, b) => b[1].at - a[1].at).slice(0, PERSISTED_USERS)) {
 			value.users[userId] = { at: entry.at, rows: entry.badges.map(({ assignmentId, hidden, badge }) => ({ id: assignmentId, badgeId: badge.id, ...(hidden ? { hidden } : {}) })) };
 			for (const { badge } of entry.badges) value.badges[badge.id] = badge;
 		}

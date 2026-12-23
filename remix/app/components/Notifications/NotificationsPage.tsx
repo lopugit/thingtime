@@ -2,6 +2,7 @@ import React from 'react';
 import { Box, Button, Center, Flex, Input, Select, Spinner, Text } from '@chakra-ui/react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
+import { UserBadges } from '~/components/Badges/UserBadges';
 import { PageHeader, PageShell } from '~/components/Layout/PageShell';
 import { LopuMarkdown } from '~/components/Lopu/LopuMarkdown';
 import { useLopu } from '~/components/Lopu/useLopu';
@@ -349,6 +350,16 @@ export const NotificationsPage = () => {
     const text = page.items.find((row) => row.id === id)?.richText;
     return text ? <LopuMarkdown text={text} /> : null;
   };
+  // The actor's badges, after a space so they sit apart from the name.
+  const renderRowBadges = (id: string) => {
+    const item = page.items.find((row) => row.id === id);
+    return item ? (
+      <>
+        {' '}
+        <UserBadges userId={notificationRowFields(item).actorId} size="xs" />
+      </>
+    ) : null;
+  };
 
   const renderNative = () => (
     <PageShell width={760}>
@@ -560,7 +571,7 @@ export const NotificationsPage = () => {
         page="notifications"
         scope={{ notificationsPage }}
         parts={{ 'notifications-search': searchInput, 'notifications-type': typeSelect, 'notifications-since': sinceInput, 'notifications-until': untilInput }}
-        keyedParts={{ 'notifications-row': renderRow, 'notifications-row-body': renderRowBody }}
+        keyedParts={{ 'notifications-row': renderRow, 'notifications-row-badges': renderRowBadges, 'notifications-row-body': renderRowBody }}
         handlers={{
           'notifications.category': ({ input }) => {
             const category = input.category;

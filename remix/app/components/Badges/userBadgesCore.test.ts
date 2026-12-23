@@ -170,7 +170,7 @@ test('each viewer has a separate store and saved copy; a saved copy paints befor
 
 	const reload = setup({}, persistence('viewer-1'));
 	assert.deepEqual(ids(reload.store.get('a')), ['private']);
-	assert.deepEqual(reload.store.get('c'), []);
+	assert.equal(reload.store.get('c'), undefined, 'a person with no badges is not written to disk');
 	reload.store.request('a');
 	await reload.frame();
 	assert.equal(reload.calls.length, 0, 'a fresh saved copy is not read again');

@@ -850,11 +850,12 @@ Admins give saved badge Things to users; recipients choose which ones show.
 | Batched, cached client reads (`useUserBadges`) | `app/components/Badges/userBadgesStore.ts`, `userBadgesCore.ts` |
 | "Show user badges" preference, "Your badges", admin modal | `app/components/Badges/userBadgePreferences.ts`, `OwnBadges.tsx`, `AdminUserBadges.tsx` |
 | Display-only drawing of a resolved Component | `app/components/Thingtime/RenderComponentDisplay.tsx` |
-| Slot mounts | `app/components/Feed/PostCard.tsx` (header, shared original, comment), `app/components/Profile/ProfilePage.tsx` (native header, Builder slot `profile-badges`) |
+| Slot mounts | `app/components/Feed/PostCard.tsx` (header, shared original, comment), `app/components/Profile/ProfilePage.tsx` (native header, Builder slot `profile-badges`), people in search (`Search/SearchPage.tsx`), Messages (`Messenger/`: message authors, people found, direct messages, members, requests; Builder slot `messages-chat-badges`), notification actors (`Notifications/NotificationRow.tsx`, also the bell; Builder slot `notifications-row-badges`), post viewers, friend requests, subspace moderators and `User/UserCard.tsx` |
 
 Badge designs are saved Things (a Thing with a render Component, or a
 Component). Source holds no badge design, name or preset list. To show badges
-on a new surface, mount `<UserBadges userId />` after the name; do not add a
+on a new surface, wrap the name in `<NameWithBadges userId={badgeUserId(person)}>`
+(`badgeUserId` leaves out synced and temporary authors); do not add a
 badge field to an author projection.
 
 Assignments are protected, home-pinned `user-badge` rows (FUNDAMENTALS §3): root

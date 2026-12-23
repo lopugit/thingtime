@@ -115,7 +115,9 @@ const RULES: Rule[] = [
 	// The name and time, then the preview and the unread dot.
 	{ selector: '.ttm-chat-text', declarations: { flex: '1 1 0%', 'min-width': '0' } },
 	{ selector: '.ttm-chat-top', declarations: { display: 'flex', 'align-items': 'baseline', gap: '8px' } },
-	{ selector: '.ttm-chat-name', declarations: { flex: '1 1 0%', margin: '0', 'font-size': '13.5px', 'font-weight': '600', overflow: 'hidden', 'text-overflow': 'ellipsis', 'white-space': 'nowrap' } },
+	// A name, then its badges: the name gives way first (Badges/UserBadges.tsx NameWithSlot).
+	{ selector: '.ttm-who', declarations: { display: 'flex', 'align-items': 'center', 'column-gap': '6px', flex: '1 1 0%', 'min-width': '0' } },
+	{ selector: '.ttm-chat-name', declarations: { flex: '0 1000000 auto', 'min-width': '3ch', margin: '0', 'font-size': '13.5px', 'font-weight': '600', overflow: 'hidden', 'text-overflow': 'ellipsis', 'white-space': 'nowrap' } },
 	{ selector: '.ttm-chat-time', declarations: { margin: '0', color: FAINT, 'font-size': '10px', 'flex-shrink': '0' } },
 	{ selector: '.ttm-chat-bottom', declarations: { display: 'flex', 'align-items': 'center', gap: '4px' } },
 	{ selector: '.ttm-chat-preview', declarations: { flex: '1 1 0%', margin: '0', color: MUTED, 'font-size': '12px', overflow: 'hidden', 'text-overflow': 'ellipsis', 'white-space': 'nowrap' } },
@@ -146,7 +148,7 @@ const RULES: Rule[] = [
 	{ selector: '.ttm-space-row[aria-current="true"]', declarations: { background: SURFACE_ALT } },
 	{ selector: '.ttm-space-row:hover', declarations: { background: SURFACE_HOVER } },
 	{ selector: '.ttm-space-row-unread', declarations: { 'font-weight': '700', color: 'var(--tt-ink, #17171c)' } },
-	{ selector: '.ttm-space-name', declarations: { flex: '1 1 0%', overflow: 'hidden', 'text-overflow': 'ellipsis', 'white-space': 'nowrap' } },
+	{ selector: '.ttm-space-name', declarations: { flex: '0 1000000 auto', 'min-width': '3ch', overflow: 'hidden', 'text-overflow': 'ellipsis', 'white-space': 'nowrap' } },
 	{ selector: '.ttm-space-hash', declarations: { color: MUTED, 'margin-right': '4px' } },
 	{ selector: '.ttm-space-badge', declarations: { background: ACCENT, color: 'white', 'font-size': '10px', 'font-weight': '700', 'border-radius': PILL, 'padding-inline': '6px', 'padding-block': '1px', 'flex-shrink': '0' } },
 	{ selector: '.ttm-quiet', declarations: { color: MUTED } },
@@ -185,6 +187,9 @@ const mode = (id: 'slack' | 'messenger', label: string): Node =>
 const rowSlot = (name: string, key: string, label: string): Node =>
 	el('div', { className: 'ttm-part', 'data-user-shell-slot': name, 'data-user-shell-key': key }, [el('p', { className: 'ttm-placeholder' }, [label])]);
 
+/** A name with the other person's badges after it, in a direct message. */
+const who = (name: Node): Node => el('span', { className: 'ttm-who' }, [name, when('item.personId', rowSlot('messages-chat-badges', '{item.id}', '✨ Badges'))]);
+
 /** One person in a conversation's avatar: their photo (native, with its crop) or their letter. */
 const person = (which: 'first' | 'second', className: string): Node =>
 	when(
@@ -210,7 +215,7 @@ const chatRow = (): Node =>
 					{ ttIf: { arg: 'item.avatar', equals: 'two', then: [person('first', 'ttm-person ttm-person-small'), person('second', 'ttm-person ttm-person-small ttm-person-second')] } }
 				]),
 				el('div', { className: 'ttm-chat-text' }, [
-					el('div', { className: 'ttm-chat-top' }, [el('p', { className: 'ttm-chat-name' }, ['{item.name}']), when('item.time', el('p', { className: 'ttm-chat-time' }, ['{item.time}']))]),
+					el('div', { className: 'ttm-chat-top' }, [who(el('p', { className: 'ttm-chat-name' }, ['{item.name}'])), when('item.time', el('p', { className: 'ttm-chat-time' }, ['{item.time}']))]),
 					el('div', { className: 'ttm-chat-bottom' }, [
 						el('p', { className: 'ttm-chat-preview' }, [when('item.muted', el('span', { className: 'ttm-chat-muted' }, ['🔕 '])), '{item.preview}']),
 						when('item.unread', el('span', { className: 'ttm-chat-dot', 'aria-hidden': 'true' }))
@@ -257,7 +262,7 @@ const spaceRow = (menu?: string): Node =>
 				...(menu ? { 'data-user-shell-menu': menu, 'data-user-shell-key': '{item.id}' } : {})
 			},
 			[
-				el('span', { className: 'ttm-space-name' }, [when('item.prefix', el('span', { className: 'ttm-space-hash' }, ['{item.prefix}'])), '{item.name}']),
+				who(el('span', { className: 'ttm-space-name' }, [when('item.prefix', el('span', { className: 'ttm-space-hash' }, ['{item.prefix}'])), '{item.name}'])),
 				when('item.unread', el('span', { className: 'ttm-space-badge' }, ['{item.unread}']))
 			]
 		),
