@@ -8,7 +8,7 @@
 - [x] 2026-12-18: A second block of the same Component sets a different `person`; each
       block draws its own value. Save, reload, and view mode (`/p/<key>`)
       show both values.
-- [ ] A text-hinted argument (`type: "string"`) still shows its plain input;
+- [x] 2026-12-23: A text-hinted argument (`type: "string"`) still shows its plain input;
       **Use parent data** binds it to a path; **Use component's value**
       clears the block's own value.
 - [x] 2026-12-18: On an element block (a heading with "Hello {who}"), add argument
@@ -17,7 +17,7 @@
       element inside the part and choose **Make its own Component**: a new
       private Component appears with one argument per `props.x`, the parent
       draws the same output, Save stores it without `ttTemplates`.
-- [ ] Someone else's Component: argument values can be set per block, but
+- [x] 2026-12-23: Someone else's Component: argument values can be set per block, but
       Add argument / Remove argument are not offered.
 - [x] 2026-12-23 (automated: `argumentAuthority.test.ts`): an argument value
       shaped like a button, collection, map or dialog trigger never draws a
