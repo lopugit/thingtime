@@ -1,5 +1,5 @@
 import { parseTransientBinding, TRANSIENT_BLOCK_ACTION } from './transientBlockActions';
-import { componentScopeValue, defaultsFromArgs, isReorderSpec, listValues, resolveTemplate, sanitizeArgSpecs, slotsOf, templateDefinitions, templatesBody, TEMPLATE_NAME } from '../ComponentsLibrary/componentTemplate';
+import { componentScopeValue, defaultsFromArgs, isReorderSpec, listValues, resolveTemplate, sanitizeArgSpecs, slotsOf, templateDefinitions, templatesBody, TEMPLATE_NAME, withoutDataSources } from '../ComponentsLibrary/componentTemplate';
 import { listLength } from '../ComponentsLibrary/listSelection';
 import { DEFAULT_FEATURE_LIMITS, type FeatureLimits } from '../../api/utils/subscriptions/featureLimits';
 import type { WebpageBlock, WebpageBlockPart } from './webpageBlocks';
@@ -140,7 +140,8 @@ export function expandedComponentBlock(entry: WebpageBlock, componentCrystal: Re
 
 /** Instance bindings read parent data once; literal/default arguments stay data. */
 export function resolveBlockArguments(block: WebpageBlock, scope: Record<string, unknown>, markerInstance = false): Record<string, unknown> {
- const args = markerInstance ? resolveTemplate(block.args || {}, scope) as Record<string, unknown> : block.args || {};
+ // A map marker fills tokens in text values; a Thing or list value stays as stored.
+ const args = Object.fromEntries(Object.entries(block.args || {}).map(([key, value]) => [key, markerInstance && typeof value === 'string' ? resolveTemplate(value, scope) : value]));
  const resolved = resolveBlockProps(block.argBindings || {}, scope);
  const bindings = Object.fromEntries(Object.entries(resolved).map(([key, value]) => [key,
   typeof value === 'string' || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value)) ? value : '']));
@@ -176,5 +177,6 @@ export function resolveBlockProps(props: Record<string, unknown>, scope: Record<
    else resolved[key] = live[key];
   }
  }
- return resolved;
+ // An Action source or row template must be written on the block, not read from data.
+ return withoutDataSources(resolved);
 }

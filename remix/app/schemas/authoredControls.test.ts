@@ -99,3 +99,12 @@ test('focus, blur and scroll effects ask for the runtime that knows them', async
 	assert.equal(capabilitySatisfies('1.32.0', EFFECT_POINTER_REQUIREMENTS['api.webpages-resolve']), true);
 	assert.equal(capabilitySatisfies('1.31.0', EFFECT_POINTER_REQUIREMENTS['api.webpages-resolve']), false);
 });
+
+test('map line and marker-order props negotiate as authored controls', () => {
+	for (const key of ['markerOrderPath', 'routeColor', 'routeSegments']) assert.equal(usesAuthoredControls({ blocks: [{ tag: 'tt-mapbox', props: { [key]: 'x' } }] }), true, key);
+	assert.equal(usesAuthoredControls({ blocks: [{ tag: 'tt-mapbox', props: { route: {} } }] }), false);
+	const props = { markerOrderPath: 'item.zIndex', routeColor: 'var(--route)', routeSegments: [{ id: 'a', points: [[1, 2], [3, 4]], color: { ttArg: 'item.color' }, dashed: true }, { id: 'b', geometry: { ttArg: 'result.line' } }] };
+	const saved = sanitizeWebpageBlocks([{ id: 'map', type: 'element', tag: 'tt-mapbox', props }]);
+	assert.equal(saved.ok, true);
+	if (saved.ok) assert.deepEqual(saved.blocks[0].props, props);
+});

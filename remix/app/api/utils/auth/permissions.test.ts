@@ -56,6 +56,9 @@ test('share screens offer exactly the share column', () => {
   const audience = readFileSync(join(appRoot, 'components/Feed/CustomAudienceModal.tsx'), 'utf8');
   assert.match(audience, /CAP_OPTIONS[^=]*= AUDIENCE_SHARE_OPTIONS;/, 'the audience picker derives its list');
   assert.match(readFileSync(join(appRoot, 'components/Actions/RunAccess.tsx'), 'utf8'), /RUN_SHARE_OPTION/);
+  const included = readFileSync(join(appRoot, 'components/Sharing/ShareItems.tsx'), 'utf8');
+  assert.match(included, /AUDIENCE_SHARE_OPTIONS\.map\(/, 'the included list offers every audience row');
+  assert.match(included, /RUN_SHARE_OPTION\.label/);
   // Running with someone else's authority is never a token or app grant.
   assert.equal(tokenIds.includes('run' as never) || appIds.includes('run' as never), false);
 });

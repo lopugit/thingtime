@@ -23,7 +23,7 @@ export type DemoBlock = {
 	maxWidth?: number;
 	css?: Record<string, string>;
 	component?: string;
-	args?: Record<string, string | number | boolean>;
+	args?: Record<string, unknown>;
 	// component: a data binding — the page runtime runs this action as the
 	// viewer and hands the result to the template as `result`
 	source?: {

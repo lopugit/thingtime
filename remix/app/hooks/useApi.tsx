@@ -1,7 +1,9 @@
 import type { RunScope } from '~/api/utils/actions/runScope';
+import type { ShareChange } from '~/components/Sharing/shareItemsCore';
 import { hasPostMediaStyling, POST_MEDIA_STYLE_REQUIREMENTS } from '~/schemas/attachmentPresentation';
 import { postThingReferences } from '~/components/Feed/postThingReferences';
 import { POST_FULL_WIDTH_REQUIREMENTS } from '~/components/Feed/postWidth';
+import { POST_DESIGN_REQUIREMENTS } from '~/components/Feed/postDesign';
 import { DEVICE_DIAGNOSTIC_REQUIREMENTS } from '~/devices/deviceDiagnostics';
 import { DeviceDebugScopeError } from '~/utils/deviceDebugScope';
 import { usesPdfBlocks, PDF_BUILDER_REQUIREMENTS } from '../components/Attachments/pdfControlContract';
@@ -1321,6 +1323,12 @@ export function useApi() {
         [asyncFetcher]
       )
     },
+    disconnectDevice: useCallback(async (deviceId: string, options: ThingRequestOptions) => {
+      await requireThingtimeCapability('api.devices-disconnect', '1.0.0', options.expectedApiOrigin);
+      return asyncFetcher.submit({ deviceId }, {
+        action: '/api/v1/devices/disconnect', ...options, errorContext: 'unpair the device'
+      });
+    }, [asyncFetcher]),
     deleteDevice: useCallback(async (deviceId: string, options: ThingRequestOptions) => {
       await requireThingtimeCapability('api.devices-disconnect', '1.1.0', options.expectedApiOrigin);
       return asyncFetcher.submit({ deviceId, deleteDevice: true }, {
@@ -1350,6 +1358,16 @@ export function useApi() {
         remove: useCallback(async (args: { id: string; family?: 'run'; entries: string[]; expectedAclRevision?: string | null }, options?: ThingRequestOptions) => {
           await requireThingtimeCapability('api.things-acl', args.family ? '1.1.0' : '1.0.0', options?.expectedApiOrigin);
           return asyncFetcher.submit({ ...args, operation: 'remove' }, { ...options, action: '/api/v1/things/acl', errorContext: 'remove Thing access' });
+        }, [asyncFetcher])
+      },
+      shareItems: {
+        list: useCallback(async (args: { root: string; cursor?: string }, options?: ThingRequestOptions) => {
+          await requireThingtimeCapability('api.things-share-items', '1.0.0', options?.expectedApiOrigin);
+          return getJson(`/api/v1/things/share-items${toQuery(args)}`, options);
+        }, [getJson]),
+        apply: useCallback(async (args: { root: string; requestId: string; changes: ShareChange[] }, options?: ThingRequestOptions) => {
+          await requireThingtimeCapability('api.things-share-items', '1.0.0', options?.expectedApiOrigin);
+          return asyncFetcher.submit(args, { ...options, action: '/api/v1/things/share-items', errorContext: 'save what is included' });
         }, [asyncFetcher])
       },
       pins: {
@@ -1545,6 +1563,7 @@ export function useApi() {
           if (hasPostMediaStyling(args?.crystal?.mediaLayout)) await requireActiveThingtimeCapability('api.things-update', POST_MEDIA_STYLE_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
           if (postThingReferences(args?.crystal?.thing).length) await requireActiveThingtimeCapability('api.things-update', '1.38.0', options?.expectedApiOrigin);
           if (args?.crystal?.width === 'full') await requireActiveThingtimeCapability('api.things-update', POST_FULL_WIDTH_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
+          if (args?.crystal?.renderArgs !== undefined || args?.crystal?.thingFrame === 'bare') await requireActiveThingtimeCapability('api.things-update', POST_DESIGN_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
           let confirmStorageCloudWrite: (() => Promise<string | null | undefined>) | undefined;
           let storageApiOrigin = origin;
           if (origin && typeof args?.id === 'string' && !character && !options?.characterId && storageOwner &&
@@ -1725,6 +1744,7 @@ export function useApi() {
           if (hasPostMediaStyling(args?.mediaLayout ?? args?.crystal?.mediaLayout)) await requireActiveThingtimeCapability('api.things', POST_MEDIA_STYLE_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
           if (postThingReferences(args?.thing ?? args?.crystal?.thing).length) await requireActiveThingtimeCapability('api.things', '1.78.0', options?.expectedApiOrigin);
           if ((args?.width ?? args?.crystal?.width) === 'full') await requireActiveThingtimeCapability('api.things', POST_FULL_WIDTH_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
+          if (args?.renderArgs !== undefined || args?.crystal?.renderArgs !== undefined || (args?.thingFrame ?? args?.crystal?.thingFrame) === 'bare') await requireActiveThingtimeCapability('api.things', POST_DESIGN_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
           await requireMediaSizeWriteCapability(args?.crystal, 'create', requireThingtimeCapability);
           const expectedDataPlane = options?.expectedDataPlane === undefined ? planeRef.current : options.expectedDataPlane;
           const expectedActor = options?.expectedActor ?? args?.expectedActor;
@@ -1747,7 +1767,7 @@ export function useApi() {
           if (args?.thingtime?.includes('reaction')) await requireThingtimeCapability('api.things', '1.46.2');
           if (isBuilderThing(args)) await requireThingtimeCapability('api.things', '1.46.0');
           if (usesPdfBlocks(args?.crystal)) { await requireThingtimeCapability('api.things', PDF_BUILDER_REQUIREMENTS['api.things']); await requireThingtimeCapability('api.things-update', PDF_BUILDER_REQUIREMENTS['api.things-update']); }
-          if (hasRenderComponent(args?.crystal)) await requireThingtimeCapability('api.things', THING_PRESENTATION_REQUIREMENTS['api.things']);
+          if (args?.renderComponent !== undefined || hasRenderComponent(args?.crystal)) await requireThingtimeCapability('api.things', THING_PRESENTATION_REQUIREMENTS['api.things']);
           if (args?.thingtime?.includes('file-sync')) await requireThingtimeCapability('api.things', FILE_SYNC_REQUIREMENTS['api.things']);
           if (args?.thing?.kind === 'thing-collection' || args?.crystal?.thing?.kind === 'thing-collection') await requireThingtimeCapability('api.things', '1.27.0');
 					if (Array.isArray(args?.attachmentIds) && args.attachmentIds.length > 25) await requireThingtimeCapability('api.things', '1.19.0');
@@ -1997,7 +2017,7 @@ export function useApi() {
         [asyncFetcher]
       ),
       updateMembers: groupMemberBatches,
-      createWithMembers: useCallback(async (args: { name: string; memberIds: string[] }) => {
+      createWithMembers: useCallback(async (args: { name: string; description?: string; memberIds: string[] }) => {
         const actor = actionActor.current, plane = planeRef.current, origin = window.location.origin;
         const generation = rootIdentity.read().generation;
         const guard = () => {
@@ -2007,10 +2027,10 @@ export function useApi() {
         };
         if (!actor) throw new DOMException('Sign in before editing a group', 'AbortError');
         guard();
-        await requireThingtimeCapability('api.groups', '1.2.0', origin);
+        await requireThingtimeCapability('api.groups', args.description ? '1.3.0' : '1.2.0', origin);
         guard();
         const options = { action: '/api/v1/groups', expectedActor: actor, expectedDataPlane: plane, expectedApiOrigin: origin };
-        const created = await asyncFetcher.submit({ name: args.name }, options);
+        const created = await asyncFetcher.submit({ name: args.name, ...(args.description ? { description: args.description } : {}) }, options);
         const groupId = created?.group?.id;
         if (!groupId) throw new Error('Group creation outcome is uncertain. Check the original account before retrying.');
         try {
@@ -2300,8 +2320,8 @@ export function useApi() {
           await requireThingtimeCapability('api.actions-run-scope', '1.0.0', options?.expectedApiOrigin);
           return getJson(`/api/v1/actions/run-scope${toQuery(args)}`, options);
         }, [getJson]),
-        save: useCallback(async (args: { action: string; program: string; expectedRevision: string | null; scope: RunScope }, options?: ThingRequestOptions) => {
-          await requireThingtimeCapability('api.actions-run-scope', '1.0.0', options?.expectedApiOrigin);
+        save: useCallback(async (args: { action: string; program: string; expectedRevision: string | null; scope: RunScope; load?: boolean; keep?: boolean }, options?: ThingRequestOptions) => {
+          await requireThingtimeCapability('api.actions-run-scope', '1.1.0', options?.expectedApiOrigin);
           return asyncFetcher.submit(args, { ...options, action: '/api/v1/actions/run-scope', errorContext: 'save run access' });
         }, [asyncFetcher])
       }

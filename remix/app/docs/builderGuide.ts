@@ -180,6 +180,34 @@ export const fastPageBlocksExample = [
 	{ id: 'list', type: 'component', component: 'van-list', source: { action: 'list-vans' } }
 ];
 
+/** A complete post design, written with ordinary elements (/docs/builder/post-designs). */
+export const postDesignExample = {
+	name: 'Poster post',
+	category: 'post',
+	args: [
+		{ name: 'accent', type: 'color', label: 'Accent colour', default: '#0f766e' },
+		{ name: 'showTime', type: 'boolean', label: 'Show the time', default: true }
+	],
+	render: {
+		tag: 'article',
+		props: { style: { display: 'grid', gap: '16px', padding: '24px', borderTop: '6px solid {accent}' } },
+		children: [
+			{
+				tag: 'header',
+				props: { style: { display: 'flex', alignItems: 'center', gap: '12px' } },
+				children: [
+					{ ttIf: { arg: 'post.title', then: { tag: 'h2', props: { style: { flex: '1', minWidth: '0', margin: '0', fontSize: '32px' } }, children: ['{post.title}'] } } },
+					{ ttIf: { arg: 'showTime', then: { tag: 'small', children: ['{post.time}'] } } }
+				]
+			},
+			{ tag: 'div', props: { 'data-user-post-part': 'text' }, children: ['{post.text}'] },
+			{ ttIf: { arg: 'post.hasMedia', then: { tag: 'div', props: { 'data-user-post-part': 'media' } } } },
+			{ ttIf: { arg: 'post.hasThings', then: { tag: 'div', props: { 'data-user-post-part': 'things' } } } },
+			{ tag: 'footer', props: { 'data-user-post-part': 'actions' } }
+		]
+	}
+};
+
 export const builderGuideSections = [
 	{
 		id: 'authored-rich-text-and-context-menus',
@@ -197,7 +225,16 @@ export const builderGuideSections = [
 		title: 'Scale and associate authored map markers',
 		paragraphs: [
 			'With api.maps1.2.0, tt-mapbox accepts markerScale (base multiplier, default1), markerScaleWithZoom (defaultfalse) and markerScaleReferenceZoom (default12). Actual SDK zoom changes adapt the visual multiplier through one animation-frame update without refetching sources or recreating the map/markers. The SDK owns the outer positioning transform; an inner visual wrapper owns scale. Authored scope exposes map.zoom, map.markerScale and map.markerBaseScale. Apply --tt-map-marker-min-target to actual marker buttons to retain screen-sized touch targets while reducing visuals. Native top-layer menus/dialogs keep their own viewport placement.',
-			'Optional markerGroupPath reads an explicit key from the existing {point,item} scope. Equal nonempty string or finite-number keys share a visual anchor; colocated unrelated points stay independent. Existing point/item represent the first member; markerGroup exposes key, count, selected and members:[{point,item}] with every original authorized ID/role/data row. Keyed singletons already use the stable group identity, so progressive member arrivals preserve anchors. Original route geometry and camera-fit points remain unchanged. Route labels derive from the complete rank-sorted source items before invalid coordinates are omitted; explicit source markerLabel values remain authoritative.'
+			'Optional markerGroupPath reads an explicit key from the existing {point,item} scope. Equal nonempty string or finite-number keys share a visual anchor; colocated unrelated points stay independent. Existing point/item represent the first member; markerGroup exposes key, count, selected and members:[{point,item}] with every original authorized ID/role/data row. Keyed singletons already use the stable group identity, so progressive member arrivals preserve anchors. Original route geometry and camera-fit points remain unchanged. Route labels derive from the complete rank-sorted source items before invalid coordinates are omitted; explicit source markerLabel values remain authoritative.',
+			'Optional markerOrderPath names a number in the same {point,item} scope as markerGroupPath; a higher number draws on top. Numeric strings count, true counts as 1, and a shared marker uses the highest order among its members. Any finite number works, including negative and fractional ones. A marker without an order counts as 0, equal orders keep their usual stacking, and ordered markers stay below the map controls. It applies to composed markers and default pins. Example, selected marker on top: { tag: "tt-mapbox", props: { points: { ttArg: "result.items" }, markerOrderPath: "item.zIndex" } } with zIndex on each point, or markerOrderPath: "point.selected".'
+		]
+	},
+	{
+		id: 'map-route-lines',
+		title: 'Colour a map route or draw several lines',
+		paragraphs: [
+			'routeColor on tt-mapbox colours the route line. It takes hex, rgb(), hsl() or var(--name); a variable is read from the map element each time the line is drawn and must hold one of those plain colours. Anything else, including a colour name, keeps the default colour. Example: { tag: "tt-mapbox", props: { route: { ttArg: "result.geometry" }, routeColor: "#167d8d" } }.',
+			'routeSegments draws several lines in list order, later ones on top: a list of { id, geometry or points, color, width, opacity, dashed }. geometry is a GeoJSON LineString (or a Feature holding one); points is a list of [longitude, latitude] pairs or records with coordinates, and needs at least two valid ones. color falls back to routeColor, then the default; width is in pixels (default 5, held between 0.5 and 64), opacity is held between 0 and 1 and dashed is true or false. When at least one segment can be drawn, segments replace the single line, and fitBounds includes them. All segments share one map layer, so long lists stay fast; id is an optional label. Example: routeSegments: [{ id: "mon", points: [[144.96, -37.81], [144.99, -37.83]], color: "#c4513c" }, { id: "tue", geometry: { ttArg: "result.tuesday" }, color: "#167d8d", width: 4, dashed: true }].'
 		]
 	},
 	{
@@ -255,7 +292,7 @@ export const builderGuideSections = [
 			'Derived values. With any window key (offset, offsetArg, maxArg, pageArg, before or after), each row and the before/after nodes read list: total, count, offset, pageSize, limited, page, totalPages, startIndex and endIndex (0-based, end exclusive), from and to (1-based, inclusive), hasMore, hasPrevious, nextOffset, previousOffset, nextPage, previousPage and showingAll. Rows also get total, remaining (items after this page) and position (1-based place in the whole filtered list). before and after render once around the rows, for example a pager, and are left out when the filtered list is empty (empty shows instead).',
 			'Virtualized windows. virtualize: true, or { estimate: rowHeightPx, overscan: px } (defaults 320 and 1200), mounts only the rows near the screen. Every other row is one empty element of its last measured height in the same grid, list or table, so layout and the scrollbar stay put. It is opt-in because find-in-page, #id links and screen-reader browsing cannot reach rows that are not mounted; printing mounts them all. Prefer a page window for browsing; use virtualize for one very long continuous list. It applies to HTML component templates; Chakra templates and expanded Builder collections keep progressive drawing.',
 			'Expanded Builder collections (individually editable blocks) keep keyField, maxItems, maxArg, offset, offsetArg and pageArg and bind the same list values. before, after and an element empty become their own blocks (marked before, after or empty) drawn around a window with items, with {list.*} in scope.',
-			'Expand into editable blocks works on Components that use ttTemplates, ttUse, ttSlot, ttLet, ttExpr, ttCount, tt-effect and tt-dialog: each ttUse becomes a block marked as a template use (its props) whose children are the template body, each filled ttSlot a slot block with the caller\'s content, each ttLet a block holding the named values; a ttExpr, ttCount or ttArg child becomes a text-run block (Value); a tt-dialog\'s element trigger and close content become trigger and close blocks. The blocks draw what the Component drew. Editing a block inside a template use changes that use only. Expansion still refuses a template that uses itself, a template that is never used, a ttExpr or ttLet whose onError is an element, and ttMerge.',
+			'Expand into editable blocks was retired on 18 December 2026: every element of a Component is selected and edited in place (see Editing a Component in place). Pages expanded before then keep their blocks, which still draw what the Component drew.',
 			'Requires the Builder runtime in api.webpages-resolve 1.22.0 or newer on the selected origin; older runtimes ignore the new keys and draw every item.'
 		],
 		example: {
@@ -321,10 +358,28 @@ export const builderGuideSections = [
 		]
 	},
 	{
+		id: 'arguments',
+		title: 'Component arguments: values each use of a Component sets',
+		paragraphs: [
+			'An argument is a named value a Component reads and each page block sets for itself, the way a React component reads props. The Component lists its arguments in crystal.args: [{ name, label?, description?, default? }]. Each Component block on a page sets its own values in args: { name: value } and may read a value from data with argBindings: { name: "path" }. A block value wins over the Component’s saved value (crystal.savedArgs), which wins over the argument’s default.',
+			'A value is any Thing value: text, a number, yes/no, a Thing (an object with its own named values, each again any value) or a list of values. There is no fixed list of argument types. Inside the Component, read a value as {name}, a property of a Thing value as {person.name}, and loop over a list value with ttEach arg: "person.langs". ttArg, ttIf, ttCount and ttExpr read arguments by the same names. A Thing value is data only: template operators in it do nothing, and a value shaped like an element is drawn without its Action, reorder or source. Write every control in the Component itself.',
+			'type on an argument is an optional input hint (string, text, number, boolean, enum with options, color) that picks a simpler input in the Builder. It does not limit the value. argBindings stay a text, number or yes/no path.',
+			'In the Builder, select a Component block: Arguments lists every argument with an input for this block’s value. Use the Text / Number / Yes/no / Thing / List switch to change what kind of value it holds; a Thing shows its named values with Add property, a list shows its items with Add item. "Use parent data" binds the value to a path, and "Use component’s value" clears the block’s own value. The Component’s owner can add and remove arguments there too; the new argument is saved to the Component with Save.',
+			'Element blocks take arguments too. Select any element block (text, heading, button, box…) and add an argument under Arguments; its value is in scope for that block and everything inside it, so a heading with the text "Hello {who}" draws the value of who.',
+			'Arguments replace child templates. To turn a part of an existing Component that uses ttTemplates into its own Component, select an element inside that part in the Builder and choose Make its own Component. Each props.x the part read becomes an argument x; the new Component is created private to you, and every use of the part in the parent is replaced with ordinary elements that draw the same output, saved with Save. Parts that use other parts, take computed props or whose slot content reads props are refused with a message saying what to change first.',
+			'Saving a Component or page whose arguments have no type, have a Thing or list default, or whose block args hold a Thing or list needs api.things 1.81.0 and api.things-update 1.41.0; older servers refuse them.'
+		],
+		example: { name: 'Profile card', args: [{ name: 'person', label: 'Person', default: { name: 'Ada', langs: ['en', 'fr'] } }, { name: 'accent', type: 'color', default: '#3b82f6' }], render: { tag: 'article', children: [{ tag: 'h3', children: ['{person.name}'] }, { tag: 'ul', children: [{ ttEach: { arg: 'person.langs', node: { tag: 'li', children: ['{item}'] } } }] }] } },
+		examples: [
+			{ title: 'Component block setting a Thing value', value: { id: 'grace', type: 'component', component: 'profile-card', args: { person: { name: 'Grace', langs: ['en'] } } } },
+			{ title: 'Element block with an argument', value: { id: 'greeting', type: 'text', style: 'heading', text: 'Hello {who}', args: { who: 'world' } } }
+		]
+	},
+	{
 		id: 'composition',
 		title: 'Child templates: props, slots and children inside a Component',
 		paragraphs: [
-			'Deprecated (18 December 2026): existing pages keep working, but do not author new ttTemplates, ttUse or ttSlot. Hidden named parts cannot be selected or edited as blocks. Write each part as ordinary elements in the Component (every element is selected and edited in place in the Builder) or place another saved Component as its own block. Templates will merge into Components, which with element blocks will take arguments shown in the Builder inspector.',
+			'Deprecated (18 December 2026): existing pages keep working, but do not author new ttTemplates, ttUse or ttSlot. Hidden named parts cannot be selected or edited as blocks. Write each part as ordinary elements in the Component (every element is selected and edited in place in the Builder) and pass values in through Component arguments (see Component arguments), or place another saved Component as its own block. In the Builder, Make its own Component turns a template part into a saved Component with arguments.',
 			'Name parts of a Component’s template with ttTemplates and draw them with ttUse, the way a React component draws child components. ttTemplates: { name: node } sits on an element, usually the root (a saved render’s root must be an element): { tag: "section", ttTemplates: { card: … }, children: [ … ] }. It can also wrap a node: { ttTemplates: { … }, node: … }. The names reach that element, everything inside it and the templates themselves, so a template can use its siblings and itself (a tree, up to 32 levels deep). An inner ttTemplates adds names and can shadow an outer one. Names are literal: a letter or _ followed by up to 63 letters, digits, _ or -.',
 			'{ ttUse: "card", props: { title: "{item.name}", price: { ttArg: "item.price" } } } draws card. props is worked out in the caller’s scope (tokens, ttArg and ttExpr all work) and read inside the template as {props.title}. A template sees only props and the page’s own context (query, page, viewer, last, clock, itemStates), never the caller’s other names such as item or a component argument, so it draws the same wherever it is used. An unknown name draws fallback, or nothing.',
 			'Slots are React children. children: [ … ] (the default slot) and named slots: { actions: [ … ] } draw where the template puts { ttSlot: "default" } or { ttSlot: "actions", fallback: … }. Slot content is worked out in the caller’s scope, so a card used in a ttEach row can carry that row’s own buttons. A missing slot draws its fallback.',
@@ -426,6 +481,23 @@ export const builderGuideSections = [
 		]
 	},
 	{
+		id: 'post-designs',
+		title: 'Post designs: choose how a post is drawn',
+		paragraphs: [
+			'A post design is a saved Component that draws a post in place of the standard card on every timeline. The author chooses it under Appearance while making or editing a post, or later with Appearance… in the post’s menu. Any saved Component can be used. Those with category "post", a post part or a {post.…} binding are listed first, under Post designs.',
+			'The template reads the post as post, text values only: post.id, post.href, post.type, post.title, post.text, post.createdAt (ISO date), post.time (short label such as 5m), post.tags (a list), post.isShare, post.isComment, post.hasMedia, post.hasThings, post.author.name, post.author.username, post.author.handle, post.author.href, post.author.avatar, post.author.initial, post.counts.reactions, post.counts.comments, post.counts.shares and post.counts.views.',
+			'Post parts put the real, working pieces of the post inside your layout. Give an ordinary element the prop data-user-post-part with one name: title, text (text and rich text), media (photos, gallery and files), things (attached Things), tags, body (text, media, Things, listing and tags together) or actions (reactions, comment, share, save and views). The element keeps its own tag, class and style. Its children are the fallback shown where there is no real part, such as the Builder canvas and previews.',
+			'The author row (avatar, names, time and audience) and the post’s ⋯ menu are always the standard ones, drawn above the design and outside it, so every post names its real author and can be reported. A design cannot place or hide them: an element with one of the older part names header, avatar or menu is emptied and hidden. The actions are always drawn too. When a design has no actions part, or has it inside an element that is or may be hidden (display: none, hidden, zero opacity or size, a closed dialog, a tt-style rule that hides something), the actions appear below the design.',
+			'A design stays inside its own box. Position fixed, sticky and absolute are dropped, and anything that reaches past the box is clipped.',
+			'Give the Component args to let the author adjust it for each post: each argument is a field under Appearance. The values are stored on the post as renderArgs { name: value }, and a value equal to its default is not stored. The template reads the argument defaults, then the Component’s savedArgs, then the post’s renderArgs. As in any Component that draws a Thing, the post’s own stored fields are bindings too, such as {title} and {text}; an argument with the same name wins.',
+			'Keep a copy in this post (on by default) stores renderComponent { name, args, render } in the post, so everyone who can see the post sees the design, and later edits to the Component do not change it. With it off the post stores renderComponent { id }: viewers need access to that Component, and later edits to it change the post.',
+			'Two options work with or without a design. width: "full" spans the page’s content area, and thingFrame: "bare" draws attached Things with no frame, padding or title row. A designed or full-width post is never larger than the window (100vw wide, 100dvh high); taller content scrolls inside it.',
+			'Designs are display-only. The Component’s source and Actions never run for a viewer; interaction comes from the post parts and from links. Write the design as ordinary elements so each one stays selectable in the Builder.',
+			'Saving renderArgs or thingFrame needs api.things 1.82.0 to create and api.things-update 1.42.0 to edit.'
+		],
+		examples: [{ title: 'A complete post design with two arguments', value: postDesignExample }]
+	},
+	{
 		id: 'app-shell',
 		title: 'App shell: navbars, the drawer, app commands and the shell scope',
 		paragraphs: [
@@ -459,7 +531,7 @@ export const builderGuideSections = [
 		id: 'react-equivalents',
 		title: 'React equivalents: which Builder feature to use',
 		paragraphs: [
-			'Components and props: saved Component Things placed as component blocks with args and argBindings; inside one Component, ttTemplates and ttUse with props (Child templates). children and slots: ttSlot; render props: ttSlot with bind.',
+			'Components and props: saved Component Things placed as component blocks with args and argBindings; an argument value can be any Thing value, including objects and lists (Component arguments). Element blocks take args too. Child templates (ttTemplates, ttUse, ttSlot) are deprecated; Make its own Component converts one into a Component with arguments.',
 			'useState: $ui set, toggle, increment, cycle, patch and reset without scope (this component). Per-item state: item: "{itemKey}" read as {itemState.key}. Shared state and context: scope: "page" read as {query.key}. App-level context: persistScope: "suite". localStorage and sessionStorage: persist.',
 			'useMemo: ttExpr and ttLet. memo and key: keyed ttEach rows (keyField). useTransition: automatic for every page-state change. Virtual lists: virtualize. useEffect, setInterval, IntersectionObserver and key listeners: tt-effect. useRef: $ui focus, blur, scroll, media, dialog and download by element id, and data-tt-reveal.',
 			'Data fetching: a Component source { action, inputs, refresh, intervalMs } with retainOnInputChange keeps the previous result on screen while the next loads (stale-while-revalidate); tt-collection cursor sources page through large sets. Mutations: ttAction with saved Actions and their confirmation. Forms: tt-form (identity, revision, completion) with the browser’s required and length checks. Error boundaries: each block fails alone with Try again. Suspense: one inline loading indicator per source. Overlays and portals: tt-dialog and tt-menu.',

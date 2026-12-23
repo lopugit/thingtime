@@ -48,7 +48,7 @@ try {
    await page.getByRole('button', { name: 'Expand Device overview', exact: true }).waitFor();
    assert.equal(await page.getByRole('button', { name: /^Collapse / }).count(), 0);
    const collapsed = await page.getByRole('button', { name: /^Expand / }).count();
-   assert.equal(collapsed, 16);
+   assert.equal(collapsed, 17);
    await page.locator('[data-setup-state="paired"]').waitFor({ state: 'attached' });
    assert.equal(await page.getByRole('link', { name: 'Device setup', exact: true }).count(), 0);
    assert.equal(await page.getByRole('button', { name: 'Show Folder', exact: true }).count(), 0);

@@ -1,5 +1,6 @@
 import type { PublicPost } from '~/components/Feed/feedTypes';
 import { postThingDraft, postThingReferences } from '~/components/Feed/postThingReferences';
+import { presentationOf } from '~/components/Feed/postDesignChoices';
 const textToBlocks = (text: string) =>
 	text.split('\n').map((line) => ({ type: 'paragraph', data: { text: line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') } }));
 
@@ -33,6 +34,7 @@ export function postDraftFromPost(post: PublicPost) {
 		layoutSpans: post.mediaLayout?.spans || {},
 		mediaDefaults: post.mediaLayout?.mediaDefaults,
 		mediaStyles: post.mediaLayout?.mediaStyles,
+		presentation: presentationOf(post),
 		attachments: post.attachments || [],
 		legacyImages: post.images || []
 	};

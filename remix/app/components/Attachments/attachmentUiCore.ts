@@ -548,8 +548,15 @@ const sameJson = (left: unknown, right: unknown) => JSON.stringify(canonicalJson
 const committedPostCrystal = (value: unknown) => {
 	const crystal = recordOf(value);
 	if (!crystal) return value;
-	const { mediaLayout, ...content } = crystal;
-	return mediaLayout == null ? content : { ...content, mediaLayout };
+	const { mediaLayout, renderComponent, ...content } = crystal;
+	// Saving a design kept in the post adds Component defaults (category, …)
+	// around the template and arguments the composer sent.
+	const design = recordOf(renderComponent);
+	return {
+		...content,
+		...(mediaLayout == null ? {} : { mediaLayout }),
+		...(design ? { renderComponent: 'render' in design ? { name: design.name, args: design.args, render: design.render } : design } : {})
+	};
 };
 
 const exactStringArray = (value: unknown, expected: readonly string[], unordered = false): boolean => {

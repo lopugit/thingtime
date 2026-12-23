@@ -281,7 +281,7 @@ JSON-LD comes from `downloadsSoftwareApplications` in
 | Scroll restoration | The `scroll-restoration` region in `Shell/AppLayoutHost.tsx` mounts `<ScrollRestoration getKey={scrollRestorationKey} />`. `Shell/scrollRestorationKey.ts` keys a full page load by its URL (React Router gives every full load the key `default`, so documents in one tab shared one saved position and a fresh `/settings#lopu-credits` jumped back to the top); in-app navigations keep their own entry key. Test: `Shell/scrollRestorationKey.test.ts` (`test:nav`). |
 | Custom drawer links and Thing attachments | `app/components/Nav/Drawer/drawerCustomItems.ts`, `customDrawerBlocks.ts`, `CustomDrawerItems.tsx`, and `useDrawer.tsx`; account-scoped device entries use parent IDs for arbitrary-depth menus, shared Commander search, individually editable Builder blocks. Add finishes both the root list and active submenu and creates in that parent. Submenu controls bind to each row’s available direct children (including migrated authored templates); leaf links and Add + stay available. Submenus stay below the root list with Back and ancestor navigation. Settings exposes parent selection, sibling ordering and the actual menu template, saved as a private webpage Thing through `SettingsDocumentHost`, with scoped legacy device-layout recovery and editable template migrations. `scripts/custom-drawer-acceptance.mjs` checks matched row styling, real API/browser persistence and nested Builder edits; its `nested` scope covers deeper menu navigation |
 | Synced drawer layouts | `app/components/Nav/Drawer/drawerLayoutConfig.ts` (model, per-setting three-way merge), `drawerLayoutSync.ts` (engine), `drawerLayoutTransport.ts` (generic Things API, `api.things` 1.70.0 `settings-config` kind), `DrawerLayoutSyncHost.tsx` (mounted in `DrawerSystem`), `Settings/DrawerLayoutSettings.tsx` + `drawerLayoutBlocks.ts`. Each device follows one layout ID (`settings.drawer.layoutSync`); pulls on load, drawer open, drawer touch after leaving the window and Settings open; pushes after edits. Return-to-window refresh is gated by Admin → Automation `web.pageData`. Tests: `test:nav`. |
-| Device menu and full page | `app/components/Things/ThingsPage.tsx`, `ThingsViews.tsx`, `app/components/Devices/deviceNavigation.ts`, `DeviceDetailsDrawer.tsx` (one shared details tree for drawer and page) |
+| Device menu and full page | `app/components/Things/ThingsPage.tsx`, `ThingsViews.tsx`, `app/components/Devices/deviceNavigation.ts`, `DeviceDetailsDrawer.tsx` (one shared details tree for drawer and page), `DeviceConnectionSettings.tsx` (connection section) |
 | Device dashboard | `app/components/Devices/DeviceDashboard.tsx` binds the paired device’s optional observations into the private, editable `deviceDashboardBlocks.ts` layout in both views. `deviceResourceMetrics.ts` keeps unknowns separate from measured zero and derives the network arc from the download/upload split. |
 | Desktop footer build identity | `app/components/Nav/Footer.tsx` reads `thingtimeDesktop.getInfo().buildIdentity` from the packaged `electron/dist/web/metadata.json`; remote-origin status remains separate |
 | Design tokens / CSS vars | `var(--tt-*)` tokens (surface, border, muted, ink, accent, radius); rainbow text in `app/theme/rainbow.ts` |
@@ -501,8 +501,9 @@ and the appearance settings.
   **Customise Messages in Builder** for `thingtime-messages`,
   **Customise notifications in Builder** for `thingtime-notifications`,
   **Customise search in Builder** for `thingtime-search`,
-  **Customise schemas in Builder** for `thingtime-schemas`, and
-  **Customise Lopu page in Builder** for `thingtime-lopu`.
+  **Customise schemas in Builder** for `thingtime-schemas`,
+  **Customise Lopu page in Builder** for `thingtime-lopu`, and
+  **Customise passwords page in Builder** for `thingtime-passwords`.
 - **Builder drawer.** In Builder Thingtime (interface mode `builder`, not the
   desktop app) the drawer panel and the drawer hover popup draw
   `schemas/thingtimeApp/drawerComponent.ts` (classes `ttd-`) in place of the
@@ -591,6 +592,13 @@ and the appearance settings.
     page colour, full height) is `frame()` in `ProfilePage.tsx`, shared by
     both layouts. A copy saved before 22 December 2026 keeps its single
     `profile` Component until **Reset to default**.
+  - **A shared profile page lends no account authority.** It shares the
+    page and what the page names: its Components, its Actions and a data
+    Thing an Action reads by id (the shared-composition rule of every `/p/`
+    page). A list or search on it runs as nobody, so the owner's other
+    private rows never reach a visitor, and nothing on it writes. The switch
+    text says so; `profileCustomPage.integration.test.ts` checks a visitor
+    and a signed-out reader.
   - **Shown to visitors when the owner shares it.** The audience of the
     owner's saved profile page is the only switch: Settings → Appearance →
     **Show my customised profile to visitors** (`NavStyleSettings.tsx`) sets
@@ -612,7 +620,7 @@ and the appearance settings.
     the next read. Tests: `profileCustomPage.integration.test.ts`,
     `shellNavDocument.test.ts`, `shellCommands.test.ts`, `navVariant.test.ts`.
   - **One host.** `ShellPageHost` serves every rebuilt page (Thing page,
-    profile, Things library, feed, Messages, the notification history, search, the schemas page, the Lopu page, each settings category): `page` picks the saved
+    profile, Things library, feed, Messages, the notification history, search, the schemas page, the Lopu page, the passwords page, each settings category): `page` picks the saved
     page key, cache key, built-in Component and slot names. A new page adds one
     row to its `PAGES` table, a scope in `shellScope.ts`, slot names in
     `shellContext.tsx` and commands in `shellCommands.ts`. A slot repeated by
@@ -1129,6 +1137,47 @@ and the appearance settings.
     their inputs, Chat's `aria-current`, the toggle's label and pressed
     state, slots, example data, editable text, block expansion and the render
     policy.
+- **Builder passwords page.** In Builder Thingtime (not the desktop app)
+  `/passwords` draws `schemas/thingtimeApp/passwordsPageComponent.ts` (classes
+  `ttpw-`, page key `thingtime-passwords`) around the password manager's
+  native parts. `Passwords/PasswordManager.tsx` (`PasswordManagerScope`) is the
+  seam: it builds each region once, draws the native layout in the desktop
+  app, and elsewhere loads `ShellPageHost` (`page="passwords"`) lazily with
+  the native layout as the Suspense fallback. The dialogs (new vault, vault
+  settings, import and export) mount once outside both layouts. The page for
+  a signed-out or temporary person stays native.
+  - **It arranges, it does not copy.** Every region is already a set of
+    editable layouts (`Settings/SettingsDocumentHost.tsx`), and people may
+    have changed theirs. So the page only places the regions. To change what
+    a region looks like, change its own layout.
+  - **Data: layout state only.** `shell.passwords.*` (`ShellPasswordsScope`,
+    built by `passwordsPageScope`): `unconfigured` (the server has no
+    encryption key), `error` (the error text), `view` (`rail`, `entry` or
+    `list`) and `has.<part>`. Any Component on the page can read this scope,
+    so an entry, a draft, a username, a vault name or id, the search text and
+    an import preview must never be added to it. `shellPasswordsScope.test.ts`
+    fails if one is. `shellPageMemory.ts` never remembers this page, so the
+    Builder canvas always shows `EXAMPLE_SHELL_PASSWORDS`.
+  - **No commands.** The parts carry their own controls.
+  - **Slots.** `passwords-toolbar`, `passwords-setup` (an authenticator setup
+    from the native app), `passwords-verification`, `passwords-passkey`,
+    `passwords-vaults`, `passwords-vault-header`, `passwords-filters`,
+    `passwords-list`, `passwords-status` and `passwords-editor` (the open
+    entry). The two notices, the columns and the open entry's card are
+    editable blocks.
+  - **Each slot appears once and never moves.** React mounts a portal again
+    when its container changes, which would drop text a person has not saved.
+    The columns change through `data-user-view="{shell.passwords.view}"` and
+    CSS. Do not put a slot in two `ttIf` branches here.
+  - **Focus and sticky.** The open entry mounts a moment after it opens, so
+    `OpenedEntryFocus` sits inside the editor and moves focus once for each
+    opened entry. The vault rail's `position: sticky` stays on the native
+    `aside`, because page styles refuse `position`; its column stretches to
+    the full row. The rail does not stick today in either layout:
+    `mainFlexRoot` (`Layout/Main.tsx`) has `overflow: hidden`.
+  - **Parity.** `passwordsPageComponent.test.ts` checks the rules, that no
+    rule reaches a native part, that the page holds no command, the slots,
+    example data, editable text, block expansion and the render policy.
 - **Reordering a templated list (`ttReorder`).** Template schema 1.11.0. On an
   element that holds one keyed `ttEach`, `ttReorder: { action, inputs?, handle? }`
   lets a visitor hold and drag a row; the drop runs `action` once with `ids`,
