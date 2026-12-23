@@ -1,8 +1,8 @@
 import { revealUserVaultValue } from '../lopu/userVault';
 import { freeHeapBytes } from '../serverWorkGuard';
-import { planRouteDays, type RouteDay, type RouteDayRules } from './routeDays';
-import { findRouteConflict, orderRoute, scheduleRoute, type RouteStop } from './routeOrder';
-import { SERVER_HOLD_MS, WorkGuardError, createWorkGuard, type WorkGuard } from '~/utils/workGuard';
+import { planRouteDays, type RouteDay, type RouteDayRules, type RouteHours } from './routeDays';
+import { findRouteConflict, firstFrom, orderRoute, scheduleRoute, type RouteConflict, type RouteProblem, type RouteStop } from './routeOrder';
+import { ROUTE_HOLD_MS, WorkGuardError, createWorkGuard, type WorkGuard } from '~/utils/workGuard';
 import { MAPBOX_PROFILES, type MapCoordinate, type MapStop, type MapboxProfile } from '~/schemas/maps';
 
 const ORIGIN = 'https://api.mapbox.com';
@@ -167,10 +167,10 @@ async function providerJobs<T>(jobs: ((signal: AbortSignal) => Promise<T>)[], si
 }
 
 type Costs = { seconds: number[][]; meters: number[][] };
-// Not a stop limit: refuses only work this server has no memory or time for.
+// Not a stop limit: refuses only work this server has no memory for, or that has no first plan after ROUTE_HOLD_MS.
 const refuseHeldServer = (error: unknown): never => {
 	if (!(error instanceof WorkGuardError)) throw error;
-	return fail(503, error.reason === 'memory' ? 'The map service does not have enough free memory for this many different locations right now.' : 'The map service could not finish ordering this many stops in time right now.');
+	return fail(503, error.reason === 'memory' ? 'The map service does not have enough free memory for this many different locations right now.' : 'The map service could not plan this many stops and dates in time right now.');
 };
 const emptyCosts = (size: number, guard: WorkGuard): Costs => {
 	guard.allocate(size * size * 16);
@@ -267,7 +267,10 @@ const tenths = (value: number) => Math.round(value * 10) / 10;
 const inMinutes = (seconds: number) => tenths(seconds / 60);
 
 const STOP_CONSTRAINTS = ['priority', 'serviceMinutes', 'bufferMinutes', 'window'] as const;
-const ROUTE_CONSTRAINTS = ['rules', 'departAt', 'priorityMode', 'costSource', 'fixedStart', 'fixedEnd', 'days'] as const;
+const ROUTE_CONSTRAINTS = ['rules', 'departAt', 'priorityMode', 'priorityTolerance', 'costSource', 'fixedStart', 'fixedEnd', 'days'] as const;
+/** In the fields of a stop an empty list of dates sets nothing, like a missing field. */
+const unset = (value: unknown) => absent(value) || (Array.isArray(value) && !value.length);
+const dateField = (stop: any) => (['dates', 'earliestDate', 'latestDate'] as const).find(name => !unset(stop[name]));
 
 function choice<T extends string>(value: unknown, options: readonly [T, ...T[]], label: string): T {
 	if (absent(value)) return options[0];
@@ -278,47 +281,109 @@ function flag(value: unknown, fallback: boolean, label: string): boolean {
 	return typeof value === 'boolean' ? value : fail(400, `${label} must be true or false.`);
 }
 
-type DayOptions = RouteDayRules & { startDate?: string; skipWeekdays: number[] };
+/** Whole days since 1970, so dates can be counted. */
+function dateNumber(value: unknown, label: string): number {
+	const date = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00Z`) : null;
+	// A day such as 30 February rolls over to another date.
+	if (!date || Number.isNaN(date.getTime()) || !date.toISOString().startsWith(value as string)) return fail(400, `${label} must be a date such as 2027-01-04.`);
+	return date.getTime() / DAY_SECONDS / 1000;
+}
+const dateText = (number: number) => new Date(number * DAY_SECONDS * 1000).toISOString().split('T')[0];
+
+/** The working hours in `value`. `on` names the date they are for. */
+function dayHours(value: any, departAt: number, on = ''): RouteHours {
+	const { maxMinutesPerDay, breakMinutes } = value;
+	if (absent(value.dayEnd) && absent(maxMinutesPerDay)) return fail(400, `Days need a dayEnd time or maxMinutesPerDay${on}.`);
+	const start = absent(value.dayStart) ? departAt : clockSeconds(value.dayStart, `The day start${on}`);
+	if (start >= DAY_SECONDS) return fail(400, `The day start${on} must be before 24:00.`);
+	if (!absent(maxMinutesPerDay) && !(typeof maxMinutesPerDay === 'number' && maxMinutesPerDay > 0 && maxMinutesPerDay <= 1440)) return fail(400, `Minutes per day${on} must be more than 0 and at most 1440.`);
+	const dayEnd = absent(value.dayEnd) ? Infinity : clockSeconds(value.dayEnd, `The day end${on}`);
+	if (dayEnd <= start) return fail(400, `The day end${on} must be after the day start.`);
+	if (dayEnd < Infinity && dayEnd > start + DAY_SECONDS) return fail(400, `A working day${on} cannot be longer than 24 hours.`);
+	const end = Math.min(dayEnd, absent(maxMinutesPerDay) ? Infinity : start + maxMinutesPerDay * 60);
+	const breakSeconds = absent(breakMinutes) ? 0 : typeof breakMinutes === 'number' && breakMinutes >= 0 ? breakMinutes * 60 : fail(400, `Break minutes${on} must be 0 or more.`);
+	if (breakSeconds >= end - start) return fail(400, `The break${on} must be shorter than the working day.`);
+	return { start, end, breakSeconds };
+}
+
+/** Links days of the plan to dates: the date of a day, and how many of its days come before a date. */
+type Calendar = { dateOf: (day: number) => string; daysBefore: (date: number) => number };
+type DayOptions = RouteDayRules & { calendar?: Calendar };
 /** Validates `days`; without it the route stays one continuous run. */
 function dayOptions(value: any, departAt: number, roundtrip: boolean): DayOptions | null {
 	if (absent(value)) return null;
 	if (typeof value !== 'object' || Array.isArray(value)) return fail(400, 'Days must be an object with working hours or minutes per day.');
-	const { maxMinutesPerDay, breakMinutes, maxDays, startDate, skipWeekdays } = value;
-	if (absent(value.dayEnd) && absent(maxMinutesPerDay)) return fail(400, 'Days need a dayEnd time or maxMinutesPerDay.');
-	const start = absent(value.dayStart) ? departAt : clockSeconds(value.dayStart, 'The day start');
-	if (start >= DAY_SECONDS) return fail(400, 'The day start must be before 24:00.');
-	if (!absent(maxMinutesPerDay) && !(typeof maxMinutesPerDay === 'number' && maxMinutesPerDay > 0 && maxMinutesPerDay <= 1440)) return fail(400, 'Minutes per day must be more than 0 and at most 1440.');
-	const dayEnd = absent(value.dayEnd) ? Infinity : clockSeconds(value.dayEnd, 'The day end');
-	if (dayEnd <= start) return fail(400, 'The day end must be after the day start.');
-	if (dayEnd < Infinity && dayEnd > start + DAY_SECONDS) return fail(400, 'A working day cannot be longer than 24 hours.');
-	const end = Math.min(dayEnd, absent(maxMinutesPerDay) ? Infinity : start + maxMinutesPerDay * 60);
-	const breakSeconds = absent(breakMinutes) ? 0 : typeof breakMinutes === 'number' && breakMinutes >= 0 ? breakMinutes * 60 : fail(400, 'Break minutes must be 0 or more.');
-	if (breakSeconds >= end - start) return fail(400, 'The break must be shorter than the working day.');
+	const { maxDays, startDate, skipWeekdays } = value;
+	const listed = absent(value.dates) ? null : freeDays(value, departAt);
+	const hours = listed ? listed.each[0] : dayHours(value, departAt);
 	if (!absent(maxDays) && !(Number.isSafeInteger(maxDays) && maxDays >= 1)) return fail(400, 'The most days must be a whole number from 1.');
-	if (!absent(startDate)) {
-		const date = typeof startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(startDate) ? new Date(`${startDate}T00:00:00Z`) : null;
-		// A day such as 30 February rolls over to another date.
-		if (!date || Number.isNaN(date.getTime()) || !date.toISOString().startsWith(startDate)) return fail(400, 'The start date must be a date such as 2027-01-04.');
-	}
+	const first = absent(startDate) ? null : dateNumber(startDate, 'The start date');
 	const skipped: unknown[] = absent(skipWeekdays) ? [] : Array.isArray(skipWeekdays) ? skipWeekdays : [skipWeekdays];
 	if (!skipped.every((day): day is number => Number.isInteger(day) && (day as number) >= 0 && (day as number) <= 6)) return fail(400, 'Skipped weekdays must be a list of numbers from 0 (Sunday) to 6 (Saturday).');
 	if (new Set(skipped).size === 7) return fail(400, 'At least one weekday must stay a working day.');
 	return {
-		start, end, breakSeconds, returnToStart: flag(value.returnToStart, roundtrip, 'returnToStart'), maxDays: absent(maxDays) ? Infinity : maxDays,
-		...(absent(startDate) ? {} : { startDate }), skipWeekdays: skipped
+		...hours, returnToStart: flag(value.returnToStart, roundtrip, 'returnToStart'), maxDays: absent(maxDays) ? Infinity : maxDays,
+		...(listed ?? (first === null ? {} : { calendar: workingDays(first, skipped) }))
 	};
 }
-/** One date per day, passing over the skipped weekdays. */
-function dayDates({ startDate, skipWeekdays }: DayOptions, count: number): string[] {
-	if (!startDate) return [];
-	const date = new Date(`${startDate}T00:00:00Z`);
-	const next = () => date.setUTCDate(date.getUTCDate() + 1);
-	return Array.from({ length: count }, () => {
-		while (skipWeekdays.includes(date.getUTCDay())) next();
-		const label = date.toISOString().split('T')[0];
-		next();
-		return label;
-	});
+/** The listed free days in order, each with its own hours. */
+function freeDays(days: any, departAt: number): { each: RouteHours[]; calendar: Calendar } {
+	if (!Array.isArray(days.dates)) return fail(400, 'days.dates must be a list of dates.');
+	if (!days.dates.length) return fail(400, 'days.dates needs at least one free day. Leave it out to plan without dates.');
+	for (const other of ['startDate', 'skipWeekdays']) if (!unset(days[other])) return fail(400, `days.${other} cannot be used together with days.dates.`);
+	const listed = days.dates.map((entry: any) => {
+		const own = typeof entry === 'object' && entry && !Array.isArray(entry) ? entry : { date: entry };
+		return { own, number: dateNumber(own.date, 'Every date in days.dates') };
+	}).sort((a: { number: number }, b: { number: number }) => a.number - b.number);
+	const numbers: number[] = listed.map((day: { number: number }) => day.number);
+	const twice = numbers.find((number, index) => number === numbers[index + 1]);
+	if (twice !== undefined) return fail(400, `days.dates lists ${dateText(twice)} more than once.`);
+	const each = listed.map(({ own, number }: { own: any; number: number }) => dayHours({ ...days, ...Object.fromEntries(Object.entries(own).filter(([, set]) => !absent(set))) }, departAt, ` on ${dateText(number)}`));
+	return { each, calendar: { dateOf: day => dateText(numbers[day]), daysBefore: date => firstFrom(numbers, date) } };
+}
+/** Every day from `first` on except the skipped weekdays, counted in whole weeks: dates can be far apart. */
+function workingDays(first: number, skipped: number[]): Calendar {
+	const works = (number: number) => !skipped.includes(new Date(number * DAY_SECONDS * 1000).getUTCDay());
+	const perWeek = 7 - new Set(skipped).size;
+	return {
+		dateOf: day => {
+			let number = first + Math.floor(day / perWeek) * 7;
+			for (let more = day % perWeek; more || !works(number); number++) if (works(number)) more--;
+			return dateText(number);
+		},
+		daysBefore: date => {
+			const weeks = Math.max(0, Math.floor((date - first) / 7));
+			let count = weeks * perWeek;
+			for (let number = first + weeks * 7; number < date; number++) if (works(number)) count++;
+			return count;
+		}
+	};
+}
+/** The days of the plan that a stop's date fields allow. */
+function stopDays(stop: any, days: DayOptions | null): Pick<RouteStop, 'firstDay' | 'lastDay' | 'onDays'> {
+	const field = dateField(stop);
+	if (!field) return {};
+	if (!days?.calendar) return fail(400, `${field} for stop ${stop.id} needs dated days: send days.dates or days.startDate.`);
+	if (!unset(stop.dates) && !Array.isArray(stop.dates)) return fail(400, `dates for stop ${stop.id} must be a list of dates.`);
+	const { daysBefore } = days.calendar;
+	const day = (name: string, value: unknown) => dateNumber(value, `${name} for stop ${stop.id}`);
+	const allowed = {
+		...(absent(stop.earliestDate) ? {} : { firstDay: daysBefore(day('earliestDate', stop.earliestDate)) }),
+		...(absent(stop.latestDate) ? {} : { lastDay: daysBefore(day('latestDate', stop.latestDate) + 1) - 1 }),
+		// A date that is no day of the plan has as many days before it as the date after it.
+		...(unset(stop.dates) ? {} : { onDays: [...new Set<number>(stop.dates.map((value: unknown) => day('Every date in dates', value)))].filter(date => daysBefore(date) < daysBefore(date + 1)).map(daysBefore).sort((a, b) => a - b) })
+	};
+	return days.each && allowed.firstDay === days.each.length ? { onDays: [] } : allowed;
+}
+
+function priorityTolerance(value: any, mode: RouteProblem['priorityMode']): RouteProblem['tolerance'] {
+	if (absent(value)) return undefined;
+	if (mode !== 'tiered') return fail(400, 'priorityTolerance only works with priorityMode tiered.');
+	if (typeof value !== 'object' || Array.isArray(value)) return fail(400, 'priorityTolerance must be an object with days or minutes.');
+	const { days, minutes } = value;
+	if (!absent(days) && !(Number.isSafeInteger(days) && days >= 0)) return fail(400, 'priorityTolerance.days must be a whole number from 0.');
+	if (!absent(minutes) && !(typeof minutes === 'number' && Number.isFinite(minutes) && minutes >= 0)) return fail(400, 'priorityTolerance.minutes must be 0 or more.');
+	return { days: absent(days) ? 0 : days, ...(absent(minutes) ? {} : { seconds: minutes * 60 }) };
 }
 
 /** Validates the constraint fields and turns them into solver indexes and seconds. */
@@ -344,22 +409,36 @@ function routeConstraints(input: any, stops: any[], roundtrip: boolean) {
 	if (departAt >= DAY_SECONDS) return fail(400, 'The departure time must be before 24:00.');
 	const fixedStart = flag(input.fixedStart, true, 'fixedStart');
 	const fixedEnd = flag(input.fixedEnd, !roundtrip, 'fixedEnd');
-	const priorityMode = choice(input.priorityMode, ['prefer', 'strict'], 'Priority mode');
-	const conflict = findRouteConflict({ stops: constrained as RouteStop[], rules, fixedStart, fixedEnd, priorityMode });
-	if (conflict) {
+	const priorityMode = choice(input.priorityMode, ['prefer', 'strict', 'tiered'], 'Priority mode');
+	const refuse = (conflict: RouteConflict | null) => {
+		if (!conflict) return;
 		const ids = conflict.stops.map(index => stops[index].id as string);
-		return fail(400, {
+		fail(400, {
 			cycle: `These rules form a loop: ${[...ids, ids[0]].join(' → ')}.`,
 			'fixed-start': `A rule puts stop ${ids[0]} before ${ids[1]}, but ${ids[1]} is the fixed start.`,
 			'fixed-end': `A rule puts stop ${ids[0]} before ${ids[1]}, but ${ids[0]} is the fixed end.`,
-			priority: `A rule puts stop ${ids[0]} before ${ids[1]}, but strict priorities visit ${ids[1]} first.`
+			priority: `A rule puts stop ${ids[0]} before ${ids[1]}, but strict priorities visit ${ids[1]} first.`,
+			date: `The rules put stop ${ids[0]} before ${ids[1]}, but every date of ${ids[0]} is after the last date of ${ids[1]}.`
 		}[conflict.kind]);
-	}
-	return { constrained, days: dayOptions(input.days, departAt, roundtrip), rules, departAt, fixedStart, fixedEnd, priorityMode, costSource: choice(input.costSource, ['road', 'straight'], 'Cost source') };
+	};
+	refuse(findRouteConflict({ stops: constrained as RouteStop[], rules, fixedStart, fixedEnd, priorityMode }));
+	const tolerance = priorityTolerance(input.priorityTolerance, priorityMode);
+	const days = dayOptions(input.days, departAt, roundtrip);
+	stops.forEach((stop, index) => {
+		const field = dateField(stop);
+		const end = !index && fixedStart ? 'start' : index === stops.length - 1 && fixedEnd ? 'end' : '';
+		if (field && end) fail(400, `Stop ${stop.id} is the fixed ${end}, so it cannot have ${field}.`);
+		Object.assign(constrained[index], stopDays(stop, days));
+	});
+	const dated = stops.some(dateField);
+	if (dated) refuse(findRouteConflict({ stops: constrained as RouteStop[], rules, fixedStart, fixedEnd, priorityMode }));
+	// Replies to requests without any of the schedule fields stay as they were.
+	const scheduled = priorityMode === 'tiered' || !!days?.each || dated;
+	return { constrained, scheduled, days, tolerance, rules, departAt, fixedStart, fixedEnd, priorityMode, costSource: choice(input.costSource, ['road', 'straight'], 'Cost source') };
 }
 
 async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[], profile: MapboxProfile, roundtrip: boolean, transport: typeof fetch, reveal: typeof revealUserVaultValue, guard: WorkGuard, signal?: AbortSignal) {
-	const { constrained, costSource, days, ...options } = routeConstraints(input, stops, roundtrip);
+	const { constrained, costSource, days, scheduled, ...options } = routeConstraints(input, stops, roundtrip);
 	const road = costSource === 'road';
 	const key = road ? await keyFor(ownerId, input.vaultId, reveal) : '';
 	// Stops at one address share a matrix row, so each place is priced once.
@@ -380,15 +459,22 @@ async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[]
 	const inputOrder = new Array<number>(stops.length);
 	listed.forEach((index, at) => { inputOrder[index] = at; });
 	const searched = { ...problem, stops: listed.map(index => routeStops[index]), rules: options.rules.map(([before, after]): [number, number] => [inputOrder[before], inputOrder[after]]) };
-	const planned = days && planRouteDays(searched, days, { guard, inputOrder });
+	// Tiered without days fills one day that never ends.
+	const oneDay: RouteDayRules = { start: options.departAt, end: Infinity, breakSeconds: 0, returnToStart: roundtrip, maxDays: 1, lateAllowed: true };
+	let budgetReached = false;
+	const search = { guard, inputOrder, ranOut: () => { budgetReached = true; } };
+	const planned = days || options.priorityMode === 'tiered' ? planRouteDays(searched, days ?? oneDay, search) : null;
 	const original = (at: number) => listed[at];
-	const runs: RouteDay[] = planned
+	const runs: (Omit<RouteDay, 'day'> & { day?: number })[] = planned && days
 		? planned.days.map(day => ({ ...day, ...(day.from === undefined ? {} : { from: original(day.from) }), visits: day.visits.map(visit => ({ ...visit, stop: original(visit.stop) })) }))
-		: [scheduleRoute(problem, orderRoute(searched, { guard, inputOrder }).map(original))];
+		: [scheduleRoute(problem, (planned ? planned.days[0].visits.map(visit => visit.stop) : orderRoute(searched, search)).map(original))];
+	const delays = new Map(planned?.delays.map(({ stop, days: later, seconds }) => [original(stop), { days: later, minutes: inMinutes(seconds) }]));
+	const dateOf = ({ day }: { day?: number }) => days?.calendar && day !== undefined ? { date: days.calendar.dateOf(day) } : {};
+	const delayOf = (stop: number) => { const priorityDelay = delays.get(stop); return priorityDelay && (priorityDelay.days || priorityDelay.minutes) ? { priorityDelay } : {}; };
 	const visits = runs.flatMap(run => run.visits);
 	const order = visits.map(visit => visit.stop);
 	const roundtrips = days ? days.returnToStart : roundtrip;
-	const pathOf = (run: RouteDay) => [...(run.from === undefined ? [] : [run.from]), ...run.visits.map(visit => visit.stop)];
+	const pathOf = (run: (typeof runs)[number]) => [...(run.from === undefined ? [] : [run.from]), ...run.visits.map(visit => visit.stop)];
 	const paths = runs.map(run => {
 		const path = pathOf(run).map(index => stops[index].coordinates);
 		if (roundtrips) path.push(path[0]);
@@ -399,8 +485,9 @@ async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[]
 	const orderedStopIds = order.map(index => stops[index].id);
 	const inDay = (day: number) => days ? { day } : {};
 	const schedule = runs.flatMap((run, day) => run.visits.map(visit => ({
-		id: stops[visit.stop].id, ...inDay(day), arrive: clockText(visit.arrive), start: clockText(visit.start), depart: clockText(visit.depart),
-		waitMinutes: inMinutes(visit.wait), lateMinutes: inMinutes(visit.late), travelMinutesFromPrevious: inMinutes(visit.travel), distanceMetersFromPrevious: tenths(visit.meters)
+		id: stops[visit.stop].id, ...inDay(day), ...(scheduled ? dateOf(run) : {}), arrive: clockText(visit.arrive), start: clockText(visit.start), depart: clockText(visit.depart),
+		waitMinutes: inMinutes(visit.wait), lateMinutes: inMinutes(visit.late), travelMinutesFromPrevious: inMinutes(visit.travel), distanceMetersFromPrevious: tenths(visit.meters),
+		...delayOf(visit.stop)
 	})));
 	const legs = runs.flatMap((run, day) => {
 		const leg = (from: number, to: number, { travel, meters }: { travel: number; meters: number }) => ({ from: stops[from].id, to: stops[to].id, ...inDay(day), travelMinutes: inMinutes(travel), distanceMeters: tenths(meters) });
@@ -409,21 +496,24 @@ async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[]
 		return [...driven.map((visit, index) => leg(path[index], visit.stop, visit)), ...(run.returnLeg && path.length > 1 ? [leg(path.at(-1)!, path[0], run.returnLeg)] : [])];
 	});
 	const sum = (values: (number | undefined)[]) => values.reduce<number>((total, value) => total + (value ?? 0), 0);
-	const travelOf = (some: RouteDay[]) => tenths(sum(some.flatMap(run => run.visits.map(visit => visit.travel))) + sum(some.map(run => run.returnLeg?.travel)));
-	const metersOf = (some: RouteDay[]) => tenths(sum(some.flatMap(run => run.visits.map(visit => visit.meters))) + sum(some.map(run => run.returnLeg?.meters)));
+	const travelOf = (some: typeof runs) => tenths(sum(some.flatMap(run => run.visits.map(visit => visit.travel))) + sum(some.map(run => run.returnLeg?.travel)));
+	const metersOf = (some: typeof runs) => tenths(sum(some.flatMap(run => run.visits.map(visit => visit.meters))) + sum(some.map(run => run.returnLeg?.meters)));
 	const durationSeconds = travelOf(runs);
 	const distanceMeters = metersOf(runs);
 	const placed = new Set(order);
 	const visited = routeStops.filter((_, index) => placed.has(index));
-	const dates = days ? dayDates(days, runs.length) : [];
 	const dayPlan = days && planned ? {
-		days: runs.map((run, index) => ({
-			index, ...(dates.length ? { date: dates[index] } : {}), stopIds: run.visits.map(visit => stops[visit.stop].id), start: clockText(days.start), end: clockText(run.finish),
-			travelMinutes: inMinutes(travelOf([run])), serviceMinutes: inMinutes(sum(run.visits.map(visit => routeStops[visit.stop].serviceSeconds))), bufferMinutes: inMinutes(sum(run.visits.map(visit => routeStops[visit.stop].bufferSeconds))),
-			waitMinutes: inMinutes(sum(run.visits.map(visit => visit.wait))), distanceMeters: metersOf([run]),
-			...(run.breakStart === undefined ? {} : { break: { start: clockText(run.breakStart), end: clockText(run.breakStart + days.breakSeconds) } }),
-			geometry: { type: 'LineString' as const, coordinates: lines[index] }
-		})),
+		days: runs.map((run, index) => {
+			const hours = days.each?.[index] ?? days;
+			return {
+				index, ...dateOf(run), stopIds: run.visits.map(visit => stops[visit.stop].id), start: clockText(hours.start), end: clockText(run.finish),
+				travelMinutes: inMinutes(travelOf([run])), serviceMinutes: inMinutes(sum(run.visits.map(visit => routeStops[visit.stop].serviceSeconds))), bufferMinutes: inMinutes(sum(run.visits.map(visit => routeStops[visit.stop].bufferSeconds))),
+				waitMinutes: inMinutes(sum(run.visits.map(visit => visit.wait))), distanceMeters: metersOf([run]),
+				...(run.breakStart === undefined ? {} : { break: { start: clockText(run.breakStart), end: clockText(run.breakStart + hours.breakSeconds) } }),
+				...(scheduled ? { freeMinutes: inMinutes(hours.end - run.finish - (run.visits.length ? 0 : hours.breakSeconds)) } : {}),
+				geometry: { type: 'LineString' as const, coordinates: lines[index] }
+			};
+		}),
 		unassigned: planned.unassigned.map(({ stop, reason }) => ({ stopId: stops[original(stop)].id, reason }))
 	} : {};
 	return {
@@ -433,12 +523,13 @@ async function constrainedOptimize(ownerId: string, input: any, stops: MapStop[]
 			waitMinutes: inMinutes(sum(visits.map(visit => visit.wait))), lateMinutes: inMinutes(sum(visits.map(visit => visit.late))), finish: clockText(runs.at(-1)?.finish ?? days!.start), distanceMeters
 		},
 		violations: schedule.filter(visit => visit.lateMinutes > 0).map(visit => ({ type: 'window' as const, stopId: visit.id, lateMinutes: visit.lateMinutes })),
-		...dayPlan, costSource, solver: 'thingtime-route-order' as const, cachePolicy: 'transient' as const,
+		...dayPlan, ...(budgetReached ? { budgetReached } : {}), costSource, solver: 'thingtime-route-order' as const, cachePolicy: 'transient' as const,
 		notice: road ? NAVIGATION_NOTICE : 'Times and distances are straight-line estimates, not road directions.'
 	};
 }
 
-export async function mapboxOptimize(ownerId: string, input: any, transport: typeof fetch = fetch, reveal = revealUserVaultValue, signal?: AbortSignal, guard = createWorkGuard({ holdMs: SERVER_HOLD_MS, freeBytes: freeHeapBytes })) {
+// shortcut: a calculation holds the process until it ends, at most ROUTE_HOLD_MS; move it to a worker when such routes are common.
+export async function mapboxOptimize(ownerId: string, input: any, transport: typeof fetch = fetch, reveal = revealUserVaultValue, signal?: AbortSignal, guard = createWorkGuard({ holdMs: ROUTE_HOLD_MS, freeBytes: freeHeapBytes })) {
 	const stops: unknown = input?.stops;
 	if (!Array.isArray(stops) || stops.length < 2) return fail(400, 'Choose at least 2 stops.');
 	if (!stops.every((stop: any) => stop && typeof stop.id === 'string' && stop.id && coordinate(stop.coordinates))) return fail(400, 'Every stop needs an ID and valid coordinates.');
@@ -447,7 +538,7 @@ export async function mapboxOptimize(ownerId: string, input: any, transport: typ
 	if (!(MAPBOX_PROFILES as readonly string[]).includes(profile)) return fail(400, 'Choose a supported travel profile.');
 	const roundtrip = input?.roundtrip !== false;
 	// Optimization v1 takes 12 stops and no constraints; it keeps serving those.
-	if (stops.length > 12 || ROUTE_CONSTRAINTS.some(name => !absent(input[name])) || stops.some((stop: any) => STOP_CONSTRAINTS.some(name => !absent(stop[name]))))
+	if (stops.length > 12 || ROUTE_CONSTRAINTS.some(name => !absent(input[name])) || stops.some((stop: any) => dateField(stop) || STOP_CONSTRAINTS.some(name => !absent(stop[name]))))
 		return constrainedOptimize(ownerId, input, stops, profile, roundtrip, transport, reveal, guard, signal).catch(refuseHeldServer);
 	const key = await keyFor(ownerId, input?.vaultId, reveal);
 	const coordinates = (stops as MapStop[]).map((stop) => stop.coordinates.join(',')).join(';');

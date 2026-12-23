@@ -9,7 +9,7 @@ import { ComponentMap } from '../Builder/ComponentMap';
 import { ComponentDialog, ComponentForm, ComponentCountdown } from '../Builder/NativeComponentControls';
 import { ComponentUpload } from '../Builder/ComponentUpload';
 import { ComponentDisplayOnly } from '../Builder/NativeComponentControls';
-import { TEMPLATE_ROW_ATTRIBUTE } from '../Builder/componentFormFields';
+import { MAP_POINT_ATTRIBUTE, TEMPLATE_ROW_ATTRIBUTE } from '../Builder/componentFormFields';
 import { useContentExecutionHeld } from '../Builder/ContentExecutionHold';
 import React from 'react';
 import { mapRenderMediaProps } from '../Sharing/renderMediaCore';
@@ -157,8 +157,8 @@ const CHILDLESS_COMPONENTS = new Set(['Image', 'Divider', 'Spinner', 'Progress',
 export const drawsChakraChildren = (name: string): boolean => Object.prototype.hasOwnProperty.call(ALLOWED_COMPONENTS, name) && !CHILDLESS_COMPONENTS.has(name);
 
 // props that reach into React/Chakra internals or swap the rendered element,
-// and the internal keyed-row marker (only renderNode sets it, never a template)
-const BLOCKED_PROPS = new Set(['as', 'ref', 'key', 'children', 'dangerouslySetInnerHTML', '__css', 'apply', TEMPLATE_ROW_ATTRIBUTE]);
+// and the internal marks of a keyed row and a map marker (never a template's)
+const BLOCKED_PROPS = new Set(['as', 'ref', 'key', 'children', 'dangerouslySetInnerHTML', '__css', 'apply', TEMPLATE_ROW_ATTRIBUTE, MAP_POINT_ATTRIBUTE]);
 
 const URL_PROPS = new Set(['href', 'src', 'poster', 'fallbackSrc']);
 

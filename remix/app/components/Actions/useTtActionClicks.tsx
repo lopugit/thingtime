@@ -15,7 +15,7 @@ import { useLopu } from '~/components/Lopu/useLopu';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { gatherFormFields, useWebpageRuntime } from '~/components/Builder/webpageRuntime';
 import { ownsAuthoredControl } from '../Builder/authoredControlOwnership';
-import { captureComponentFormFields, rowFormScope } from '../Builder/componentFormFields';
+import { MAP_POINT_ATTRIBUTE, captureActionInputs, formFieldsOf, submitControlFor } from '../Builder/componentFormFields';
 import { notifyComponentControlActivation } from '../Builder/componentControlActivation';
 
 // The click half of the ttAction binding (componentTemplate.ts resolves the
@@ -82,7 +82,8 @@ export const runDelegatedAction = async (params: {
 export const REFRESH_ACTION = '$refresh';
 export const INSTALL_ACTION = '$install';
 
-/** Keyboard parity for named fields in Component and expanded page forms. */
+/** Keyboard parity for named fields in Component and expanded page forms. Page
+ * blocks need a fieldset or a map marker around the field to be a form. */
 export const clickTtActionForEnter = (event: React.KeyboardEvent, requireFieldset = false): void => {
 	const field = event.target as HTMLInputElement;
 	if (!ownsAuthoredControl(event.currentTarget as HTMLElement, field)) return;
@@ -93,11 +94,14 @@ export const clickTtActionForEnter = (event: React.KeyboardEvent, requireFieldse
 		field.tagName !== 'INPUT' ||
 		['checkbox', 'radio', 'range', 'button', 'file'].includes(field.type)
 	) return;
-	const candidate = field.closest('fieldset');
-	const fieldset = candidate && ownsAuthoredControl(event.currentTarget as HTMLElement, candidate) ? candidate : null;
-	if (requireFieldset && !fieldset) return;
-	const group = fieldset || event.currentTarget as HTMLElement;
-	const submit = group.querySelector<HTMLButtonElement>('button[data-tt-action]:not(:disabled)');
+	const boundary = event.currentTarget as HTMLElement;
+	const owned = (selector: string) => {
+		const candidate = field.closest<HTMLElement>(selector);
+		return candidate && ownsAuthoredControl(boundary, candidate) ? candidate : null;
+	};
+	const form = owned('fieldset') || (requireFieldset ? owned(`[${MAP_POINT_ATTRIBUTE}]`) : boundary);
+	if (!form) return;
+	const submit = submitControlFor(field, form);
 	if (!submit) return;
 	const action = submit.getAttribute('data-tt-action');
 	if (action === LOCAL_UI_ACTION) {
@@ -229,12 +233,13 @@ export const useTtActionClicks = (options?: {
 						const fieldset = control.closest('fieldset') as HTMLElement | null;
 						const group = fieldset && ownsAuthoredControl(wrapper, fieldset) ? fieldset : fallbackGroupRef.current?.(control, wrapper) || wrapper;
 						if (input.op === 'query' && input.form === true) {
+							const mine = formFieldsOf(control);
 							if (busy.active) return;
-							const invalid = Array.from(group.querySelectorAll<HTMLInputElement>('input, select, textarea')).find((field) => !field.checkValidity());
+							const invalid = Array.from(group.querySelectorAll<HTMLInputElement>('input, select, textarea')).find((field) => mine(field) && !field.checkValidity());
 							if (invalid) { invalid.reportValidity(); return; }
 							const identity = identityRef.current;
 							busy.active = true; control.setAttribute('aria-busy', 'true');
-							void captureComponentFormFields(group, gatherFormFields, () => mountedRef.current && identity === identityRef.current && control.isConnected)
+							void captureActionInputs(control, group, {}, gatherFormFields, () => mountedRef.current && identity === identityRef.current && control.isConnected)
 								.then(fields => { if (mountedRef.current && identity === identityRef.current) { localRef.current?.(localQueryFormInput(input, fields)); notifyComponentControlActivation(control); } })
 								.catch(error => { if (mountedRef.current && identity === identityRef.current) lopuRef.current({ title: 'Check the form', description: messageOf(error), status: 'error' }); })
 								.finally(() => { busy.active = false; control.removeAttribute('aria-busy'); });
@@ -278,18 +283,18 @@ export const useTtActionClicks = (options?: {
 			// component can hold several independent forms), else the whole
 			// component root. Fields win over static inputs, including explicit
 			// empty text; excluded or missing fields preserve static inputs.
-			// A keyed list row inside that group is the control's own form:
-			// row fields > the control's static inputs > other fields in the
-			// group, so a row button never sends a value typed elsewhere.
+			// A keyed list row or a map marker inside that group is the control's
+			// own form (captureActionInputs): a row button never sends a value
+			// typed elsewhere, and a marker button none typed in another marker.
 			const boundary = event.currentTarget as HTMLElement;
 			const fieldset = control.closest('fieldset') as HTMLElement | null;
 			const group = (fieldset && ownsAuthoredControl(boundary, fieldset) ? fieldset : null) || fallbackGroupRef.current?.(control, boundary) || boundary;
-			const row = rowFormScope(control, group);
-			if (group.querySelector('[data-tt-upload-blocking="true"]')) {
+			const mine = formFieldsOf(control);
+			if (Array.from(group.querySelectorAll('[data-tt-upload-blocking="true"]')).some(mine)) {
 				lopuRef.current({ title: 'Finish adding your file', description: 'Wait for the upload, then choose Use file before running this form.', status: 'info' });
 				return;
 			}
-			const invalid = Array.from(group.querySelectorAll<HTMLInputElement>('input, select, textarea')).find((field) => !field.checkValidity());
+			const invalid = Array.from(group.querySelectorAll<HTMLInputElement>('input, select, textarea')).find((field) => mine(field) && !field.checkValidity());
 			if (invalid) { invalid.reportValidity(); return; }
 			const press = batchValue === null ? runtimeRef.current.appDataPress?.(action) : undefined;
 			if (press) {
@@ -299,9 +304,8 @@ export const useTtActionClicks = (options?: {
 				const here = () => mountedRef.current && pressed === identityRef.current && control.isConnected;
 				busy.active = true;
 				void (async () => {
-					const fields = await captureComponentFormFields(group, gatherFormFields, here);
-					const rowFields = row ? await captureComponentFormFields(row, gatherFormFields, here) : null;
-					if (here()) { notifyComponentControlActivation(control); press(rowFields ? { ...fields, ...inputs, ...rowFields } : { ...inputs, ...fields }); }
+					const sent = await captureActionInputs(control, group, inputs, gatherFormFields, here);
+					if (here()) { notifyComponentControlActivation(control); press(sent); }
 				})()
 					.catch((error) => { if (here()) lopuRef.current({ title: 'Check the form', description: messageOf(error), status: 'error' }); })
 					.finally(() => { busy.active = false; });
@@ -326,10 +330,9 @@ export const useTtActionClicks = (options?: {
 					if (batch && (!picked?.items.length || picked.context !== batch.context)) throw new Error('Select at least one item for the current batch.');
 					const captured = picked?.items.slice();
 					const current = () => mountedRef.current && identity === identityRef.current && control.isConnected;
-					const fields = await captureComponentFormFields(group, gatherFormFields, current);
-					const rowFields = row ? await captureComponentFormFields(row, gatherFormFields, current) : null;
+					const sent = await captureActionInputs(control, group, inputs, gatherFormFields, current);
 					if (!mountedRef.current || identity !== identityRef.current) return;
-					inputs = rowFields ? { ...fields, ...inputs, ...rowFields } : { ...inputs, ...fields };
+					inputs = sent;
 					if (batch) inputs[batch.input] = captured;
 					if (confirmRef.current && !runtimeRef.current.sharedRun) {
 						const approved = await confirmRef.current({ action, inputs });

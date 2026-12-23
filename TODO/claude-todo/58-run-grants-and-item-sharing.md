@@ -25,7 +25,7 @@ Status: milestone 1 is merged and live. Milestone 2 is built and waiting for rev
 
 ## Later milestones
 
-- [ ] M3 — Tokens, connected apps and the visitor's own list of runs.
+- [ ] M3 — Tokens, connected apps and the visitor's own list of runs. Planned in detail, not built: [plan, M3](../../PLAN/run-grants-and-item-sharing.md#m3-tokens-connected-apps-and-the-visitors-own-record). Pull request B waits for the owner's answer to question 11; `family: run` on the MCP sharing tool waits for question 9.
 - [ ] M4 — Child Actions, loops and delete.
 - [x] M4 — Groups inside roles (23 December 2026).
 - [ ] Owner decision: a member cannot see or leave a group that another account added them to. Letting them leave means showing people which private lists hold them ([plan, question 8](../../PLAN/run-grants-and-item-sharing.md#g-questions-for-the-owner)).
