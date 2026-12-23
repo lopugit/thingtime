@@ -146,9 +146,17 @@ The server claims a receipt for this visitor, Action and id before the first
 step and stores what the visitor was shown afterwards. The same id again
 returns that answer and runs nothing, after checking access again. Other
 inputs, a run still going, an end nobody recorded and a scope approved since
-then each answer 409. The page sends one id per press, and keeps it only when
-the answer to that press was lost. Receipts are the visitor's own protected
-rows and are removed after 30 days, when they send their next one.
+then each answer 409 with a `reason`: `request-id-reused`, `result-unknown` or
+`already-ran`. The page sends one id per press. It keeps the id while the
+result is not known, until the inputs change or the visitor says they want to
+send it again.
+
+A receipt is the visitor's own protected row, with the Action as its target.
+It stores the answer only up to 4 KB; a retry of a larger one is told that it
+already ran. Kept answers are dropped when a run grant is removed or the scope
+is saved again. After each run the visitor's receipts older than 30 days go,
+and all but their newest 50 finished ones for that Action. Deleting the Action
+deletes its receipts.
 
 ### Reads when a shared page opens
 
@@ -167,12 +175,17 @@ If one is missing, the request is the ordinary read-only shared run. No run
 record is written and the owner is not told who visited.
 
 The agreement is a protected `acl-entry` row **owned by the visitor**, with
-`crystal { family: 'consent', purpose, appOwnerId }` and `targetId` set to the
+`crystal { family: 'consent', purpose, appOwnerId, pageId? }` and `targetId` set to the
 app root (`app/api/utils/things/appConsent.ts`). It grants nothing: no audience,
 token or run reader matches its family. The app root is the page's top-level
 Builder app folder, or the page itself. The server works it out; a page never
 sends it. Other features add their own entry to `APP_CONSENT_PURPOSES`.
 Deleting the app root deletes its agreements.
+
+A page can move to another app, and a folder can stop being one. Withdrawing
+therefore also removes the agreements for the page itself, for its folders and
+for every page now in the same app, so none comes back after a later move.
+Agreeing for an app replaces the agreement for the page alone.
 
 ### Choosing what is included
 
@@ -186,9 +199,17 @@ parts come from three places:
   parent already gets the part, whatever its own audience says. The screen
   shows it ticked and locked.
 - **Folder children**, in pages of 25. A folder never lends its audience to
-  what is inside.
+  what is inside, but a shared page in the same app does. `includedBy` names
+  each shared Thing of the app that hands the part out, with who can open it.
+  `mayBeIncluded` says that not everything could be checked (at most 40 shared
+  Things and three seconds), or that shared rows bring in their kind.
 - **Approved scopes** of the owner's Actions: one line per rule with a count,
   because Things found by a search are named nowhere in the page.
+
+Read is ticked for what a person or group can really open, by the same rule the
+server uses. A row says when everyone, link holders or a circle can open it,
+and names exclusions as "Blocked on the Thing itself"; those are changed on the
+Thing.
 
 Something another person owns is listed and cannot be ticked. A save sends the
 revision of each part it changes. All changes run in one transaction: one stale
@@ -197,11 +218,13 @@ stored as rows have no revision, so the list derives one from the stored
 audience. Comment and Edit need `tt:custom`, which makes everyone else
 read-only; the save is refused unless it adds that entry by name, and the
 screen says so first. A save too large for one transaction changes nothing and
-the owner may send it 20 parts at a time.
+the owner may send it 20 parts at a time. If a later part fails, the screen says
+how many were saved and offers the rest.
 
 The `requestId` of a save is stored in a protected row owned by the sender
 (`crystal.family: 'receipt'`, `app/api/utils/things/requestReceipt.ts`), so a
-retry returns the first answer.
+retry returns the first answer. It is pruned like the receipt of a run and goes
+with the parent Thing.
 
 ## Other growing authorization collections
 

@@ -2,6 +2,7 @@
 // set. Never production. Setup: TESTING.md, "Run grants".
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { MongoClient } from 'mongodb';
 const base = process.env.RUN_GRANTS_TEST_BASE;
 if (!base || !['127.0.0.1', 'localhost'].includes(new URL(base).hostname)) throw new Error('Set disposable loopback RUN_GRANTS_TEST_BASE');
 const status = await fetch(base + '/api/v1/mongodb/status').then((r) => r.json());
@@ -392,6 +393,41 @@ passed('shared pages');
 	isOrdinary(await opens(member), 'withdrawing stops the next load');
 	isOrdinary(await opens(member, sibling.id), 'for the whole app');
 	assert.equal((await run(member, list.id, {}, { sharedRoot: page.id, delegated: true })).data.mode, 'delegated', 'a press still works');
+
+	// Withdrawing holds when the page changes app afterwards.
+	const move = (id: string, folderId: string | null) => good(owner, '/api/v1/things', { id, folderId }, 'PATCH');
+	const moving = await create(owner, 'webpage', { name: 'Moving', pageKey: `rg-${randomUUID().slice(0, 8)}`, blocks: [{ id: 'rows', type: 'component', component: rows.id }] }, { acl: ['tt:custom', 'tt:user', `tt:group/${role.id}`] });
+	const stays = async (agreed: boolean, id: string, message: string) => {
+		assert.equal((await delegationOf(member, id)).agreed, agreed, message);
+		const opened = await opens(member, id);
+		if (agreed) assert.equal(opened.data.mode, 'delegated', message); else isOrdinary(opened, message);
+	};
+	assert.equal((await agree(member, true, moving.id)).status, 200);
+	await stays(true, moving.id, 'agreed for a page on its own');
+	await move(moving.id, inside.id);
+	await stays(false, moving.id, 'the app is another agreement');
+	assert.equal((await agree(member, true, moving.id)).status, 200);
+	await stays(true, sibling.id, 'now for the app');
+	assert.equal((await agree(member, false, moving.id)).status, 200);
+	await move(moving.id, null);
+	await stays(false, moving.id, 'moved out after Stop');
+	// Stop on another page of the app also ends what was agreed before the move.
+	assert.equal((await agree(member, true, moving.id)).status, 200);
+	await move(moving.id, inside.id);
+	assert.equal((await agree(member, false, sibling.id)).status, 200);
+	await move(moving.id, null);
+	await stays(false, moving.id, 'Stop on a sibling');
+	// The same when the folder stops being an app and becomes one again.
+	const isApp = (builderApp: boolean) => good(owner, '/api/v1/things', { id: appFolder.id, crystal: { builderApp } }, 'PATCH');
+	assert.equal((await agree(member, true)).status, 200);
+	await isApp(false);
+	await stays(false, page.id, 'no longer an app');
+	assert.equal((await agree(member, true)).status, 200);
+	assert.equal((await agree(member, false)).status, 200);
+	await isApp(true);
+	await stays(false, page.id, 'an app again after Stop');
+	passed('withdrawing survives moving a page and turning its folder into an app and back');
+
 	const single = await create(owner, 'webpage', { name: 'Single', pageKey: `rg-${randomUUID().slice(0, 8)}`, blocks: [] }, { acl: ['tt:all'] });
 	assert.equal((await agree(member, true, single.id)).status, 200);
 	await good(owner, '/api/v1/things', { id: single.id }, 'DELETE');
@@ -451,6 +487,39 @@ passed('shared pages');
 	assert.ok(children.every((entry) => entry.source === 'folder' && !entry.includedByRoot));
 	assert.ok((await all(appFolder.id)).some((entry) => entry.id === big.id && entry.kind === 'folder'));
 
+	// A folder child that a shared page hands out says so, on every listing page.
+	const lonely = await create(owner, 'component', { name: 'Lonely', componentKey: `rg-${randomUUID()}`, render: { tag: 'p', children: ['x'] } }, { folderId: appFolder.id });
+	const hiddenPage = await create(owner, 'webpage', { name: 'Not shared', pageKey: `rg-${randomUUID().slice(0, 8)}`, blocks: [{ id: 'x', type: 'component', component: lonely.id }] }, { folderId: appFolder.id });
+	const innerSchema = await create(owner, 'schema', { name: `rg-in-${randomUUID().slice(0, 6)}`, fields: [text('title')] }, { folderId: appFolder.id });
+	await data(owner, innerSchema, { title: 'shared row' }, { folderId: big.id, acl: ['tt:custom', 'tt:user', helpers] });
+	for (const action of [make, titles]) await good(owner, '/api/v1/things', { id: action.id, folderId: appFolder.id }, 'PATCH');
+	const inApp = await all(appFolder.id);
+	for (const id of [row.id, make.id, titles.id]) {
+		const entry = item(id, inApp);
+		assert.deepEqual(entry.includedBy.map((by: any) => [by.id, by.name, by.entries.includes(helpers)]), [[page.id, 'Included page', true]], entry.name);
+		assert.equal((await call(member, `/api/v1/things?id=${id}&sharedRoot=${page.id}`)).status, 200, 'and that is true');
+		assert.equal(entry.includedByRoot, false, 'the folder itself lends nothing');
+	}
+	assert.deepEqual([item(lonely.id, inApp).includedBy, item(lonely.id, inApp).mayBeIncluded], [[], false], 'a page nobody else can open hands out nothing');
+	assert.equal((await call(member, `/api/v1/things?id=${lonely.id}&sharedRoot=${hiddenPage.id}`)).status, 404);
+	assert.equal(item(innerSchema.id, inApp).mayBeIncluded, true, 'shared rows bring their kind');
+	// Too much to check: "may be included", never a plain no.
+	const crowd = await create(owner, 'folder', { name: 'Crowd' });
+	const crowdPart = await create(owner, 'component', { name: 'Part', componentKey: `rg-${randomUUID()}`, render: { tag: 'p', children: ['x'] } }, { folderId: crowd.id });
+	await create(owner, 'webpage', { name: 'Old page', pageKey: `rg-${randomUUID().slice(0, 8)}`, blocks: [{ id: 'x', type: 'component', component: crowdPart.id }] }, { folderId: crowd.id, acl: ['tt:all'] });
+	await Promise.all(Array.from({ length: 41 }, (_, index) => create(owner, 'component', { name: `Other ${index}`, componentKey: `rg-${randomUUID()}`, render: { tag: 'p', children: ['x'] } }, { folderId: crowd.id, acl: ['tt:all'] })));
+	const crowded = item(crowdPart.id, await all(crowd.id));
+	assert.ok(crowded.includedBy.length || crowded.mayBeIncluded, 'never called private');
+	assert.equal(crowded.mayBeIncluded, true);
+
+	// A rule counts what its runs can really find.
+	const counted = async () => (await all(titles.id)).find((entry) => entry.source === 'scope').rule.count;
+	const archived = await data(owner, taskSchema, { title: 'Archived' });
+	const withIt = await counted();
+	assert.equal((await good(owner, '/api/v1/things/bulk', { op: 'archive', ids: [archived.id] })).ok, true);
+	assert.equal(await counted(), withIt - 1, 'an archived Thing is not counted');
+	passed('folder parts name the shared pages that include them; counts skip archived Things');
+
 	// Who may use it.
 	for (const [who, code] of [[anonymous, 401], [member, 404], [{ token }, 401]] as const) assert.equal((await list(who, page.id)).status, code);
 	assert.equal((await apply(page.id, [adding(item(row.id), [helpers])], randomUUID(), member)).status, 404);
@@ -508,6 +577,43 @@ passed('shared pages');
 	assert.equal((await run(member, make.id, { title: 'x' }, { requestId: 'no-delegated' })).status, 400);
 	assert.equal((await run(member, make.id, { title: 'x' }, { delegated: true, requestId: '' })).status, 400);
 	assert.equal(await made(), 1);
+
+	// Receipts keep little, for a while, and no answer after access narrows.
+	const echo = await act('Echo', ['why'], [{ op: 'return', value: '$input.why' }]);
+	await approve(echo.id, empty);
+	assert.equal((await grant(echo.id, [helpers])).status, 200);
+	const say = (why: string, id: string) => run(member, echo.id, { why }, { delegated: true, requestId: id });
+	const [large, small] = [randomUUID(), randomUUID()], long = 'x'.repeat(4500);
+	assert.equal((await say(long, large)).data.result, long);
+	const again = await say(long, large);
+	assert.deepEqual([again.status, again.data.reason], [409, 'already-ran'], JSON.stringify(again.data).slice(0, 200));
+	const told = await say('hello', small);
+	assert.deepEqual((await say('hello', small)).data, told.data);
+	assert.equal((await say('other', small)).data.reason, 'request-id-reused');
+	assert.equal((await grant(echo.id, [helpers], 'remove')).status, 200);
+	assert.equal((await say('hello', small)).status, 404);
+	assert.equal((await grant(echo.id, [helpers])).status, 200);
+	assert.equal((await say('hello', small)).data.reason, 'already-ran', 'a removed grant takes the kept answer with it');
+	for (let index = 0; index < 52; index += 1) assert.equal((await say('n', randomUUID())).data.ok, true);
+	// Receipts and agreements are readable nowhere, so only the disposable
+	// database can show that they are gone. Reads only.
+	const mongo = new MongoClient('mongodb://127.0.0.1:20337/?directConnection=true');
+	const stored = (match: any) => mongo.db('thingtime').collection('things_v2').find({ thingtime: 'acl-entry', ...match }).toArray();
+	try {
+		const receipts = await stored({ targetId: echo.id, 'crystal.family': 'receipt' });
+		assert.equal(receipts.length, 50, 'the newest 50');
+		assert.ok(receipts.every((receipt) => receipt.ownerId === member.id && JSON.stringify(receipt).length < 6000));
+		assert.ok((await stored({ targetId: page.id, ownerId: owner.id, 'crystal.family': 'receipt' })).length >= 1, 'saved shares have one too');
+		await good(owner, '/api/v1/things', { id: echo.id }, 'DELETE');
+		assert.deepEqual(await stored({ targetId: echo.id }), [], 'a deleted Action leaves no receipt or grant');
+		const app = await create(owner, 'folder', { name: 'Gone', builderApp: true });
+		const inside = await create(owner, 'webpage', { name: 'In it', pageKey: `rg-${randomUUID().slice(0, 8)}`, blocks: [] }, { folderId: app.id, acl: ['tt:all'] });
+		await good(member, '/api/v1/things/app-consent', { root: inside.id, purpose: 'page-load', agreed: true });
+		assert.equal((await stored({ targetId: app.id, ownerId: member.id })).length, 1);
+		await good(owner, '/api/v1/things', { id: app.id }, 'DELETE');
+		assert.deepEqual(await stored({ targetId: app.id }), [], 'a deleted app leaves no agreement');
+	} finally { await mongo.close(); }
+	passed('receipts: small answers only, dropped with access, 50 kept, gone with their Action');
 
 	// A role can say what it is for.
 	const described = (await good(owner, '/api/v1/groups', { name: 'Editors', description: ' May fix typos ' })).group;

@@ -6,10 +6,9 @@ import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
 import { appRootOf, hasAppConsent } from '../things/appConsent';
 import { appNameFor, ensureAppDataFolder, findAppDataFolder } from '../things/appDataFolder';
 import { contentExecutionHeld } from '../things/contentExecutionGate';
-import { claimReceipt } from '../things/requestReceipt';
+import { claimReceipt, finishReceipt, pruneReceipts } from '../things/requestReceipt';
 import { canViewInherited, fail, isFail, withThingLink, type Fail, type ThingDoc, type Viewer } from '../things/things';
-import { ORDINARY } from './delegatedRun';
-import { actionProgramHash } from './runScope';
+import { ORDINARY, actionProgramHash } from './runScope';
 import { newActionRunId, runAction, writeRunRecord, type ActionOperationPolicy, type AppRunContext } from './execute';
 import { resolveSharedComposition, type SharedComposition } from './sharedComposition';
 
@@ -109,7 +108,7 @@ export const runAppDataAction = async (
 		: newActionRunId();
 	const accepted: AppDataAccepted = { ok: true, mode: 'app-data', status: 'accepted', runId };
 	// The same press sent twice runs once and names the same run.
-	if (requestId && !await claimReceipt(things, viewer.id, purpose, requestId, { body: '' })) return accepted;
+	if (requestId && !await claimReceipt(things, viewer.id, purpose, requestId, action.shareId, { body: '' })) return accepted;
 
 	const program = actionProgramHash(action.crystal!), startedAt = new Date().toISOString();
 	const linked = withThingLink(viewer, page.shareId);
@@ -133,6 +132,10 @@ export const runAppDataAction = async (
 	if (result.ok === false) await writeRunRecord(viewer, action.shareId, {
 		status: 'error', mode: 'app-data', folderId: folder.id, startedAt, durationMs: 0, opsUsed: 0, error: result.error, inputs: null, result: null, trace: []
 	}, runId).catch(() => runId);
+	if (requestId) {
+		await finishReceipt(things, viewer.id, purpose, requestId, {}).catch(() => {});
+		await pruneReceipts(things, viewer.id, action.shareId);
+	}
 	return accepted;
 };
 

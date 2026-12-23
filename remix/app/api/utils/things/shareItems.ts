@@ -4,13 +4,14 @@ import { canForkThing } from '~/components/Sharing/forkThingCore';
 import { BUILDER_THING_KIND } from '~/schemas/builderThing';
 import { isFolderThing } from '~/schemas/folderThing';
 import { isProtectedThingtime } from '~/schemas/registry';
-import { reviewableProgram, readRunScope, ruleClause, runScopeRefusal, type RunCreateRule, type RunTargetRule } from '../actions/runScope';
+import { ORDINARY, reviewableProgram, readRunScope, ruleClause, runScopeRefusal, type RunCreateRule, type RunTargetRule } from '../actions/runScope';
 import { resolveSharedComposition, type SharedComposition } from '../actions/sharedComposition';
 import { getThingsCollection, withMongoTransaction } from '../mongodb/collections';
 import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
 import { StorageMutationError } from '../storage/storageCore';
+import { appRootOf } from './appConsent';
 import { readAllThingAclEntries, rootAcl } from './relationalAcl';
-import { claimReceipt, readReceipt, receiptBody, validRequestId } from './requestReceipt';
+import { claimReceipt, pruneReceipts, readReceipt, receiptBody, validRequestId } from './requestReceipt';
 import { addThingAclEntries, removeThingAclEntries, withFriendIds, type ThingDoc, type ThingWriteTransaction } from './things';
 
 // "Choose what is included": everything that comes with a parent Thing, who
@@ -40,6 +41,11 @@ export type ShareItem = {
 	neededToRender: boolean;
 	/** Everyone who can open the parent already gets this, whatever its own access says. */
 	includedByRoot: boolean;
+	/** Shared pages or Things in the same app that use it, and who can open each:
+	 * they already get this, whatever its own access says. */
+	includedBy: { id: string; name: string; entries: string[] }[];
+	/** Not everything here that could use it was checked, so it may be included too. */
+	mayBeIncluded: boolean;
 	canShare: boolean;
 	reason?: string;
 	audience: ShareGrants | null;
@@ -67,8 +73,9 @@ const ownedRoot = async (things: any, owner: Owner, id: unknown): Promise<ThingD
 	return doc && !isProtectedThingtime(doc.thingtime) && !doc.appId ? doc : null;
 };
 
-const itemOf = async (things: any, owner: Owner, doc: ThingDoc, link: Pick<ShareItem, 'source' | 'usedBy' | 'neededToRender' | 'includedByRoot'>): Promise<ShareItem> => {
-	const base = { id: doc.shareId, kind: kindOf(doc), name: nameOf(doc), ...link };
+type Link = Pick<ShareItem, 'source' | 'usedBy' | 'neededToRender' | 'includedByRoot'> & Partial<Pick<ShareItem, 'includedBy' | 'mayBeIncluded'>>;
+const itemOf = async (things: any, owner: Owner, doc: ThingDoc, link: Link): Promise<ShareItem> => {
+	const base = { id: doc.shareId, kind: kindOf(doc), name: nameOf(doc), includedBy: [], mayBeIncluded: false, ...link };
 	const reason = doc.ownerId === 'system' ? 'Built into Thingtime, open to everyone'
 		: doc.ownerId !== owner.id ? 'Somebody else owns this, so only they can share it'
 		: isProtectedThingtime(doc.thingtime) || doc.appId ? 'An app or Thingtime manages this'
@@ -101,10 +108,10 @@ const scopeItems = async (things: any, action: ThingDoc): Promise<ShareItem[]> =
 		const schema = rule.schemaId ? named.get(rule.schemaId) ?? 'a deleted kind' : null;
 		const folder = rule.folderId ? named.get(rule.folderId) ?? 'a deleted folder' : null;
 		const count = operation === 'create' ? null
-			: await things.countDocuments({ ownerId: action.ownerId, thingtime: 'data', ...ruleClause(rule) }, { maxTimeMS: 2_000 }).catch(() => null);
+			: await things.countDocuments({ ownerId: action.ownerId, thingtime: 'data', $and: [ORDINARY, ruleClause(rule)] }, { maxTimeMS: 2_000 }).catch(() => null);
 		return {
 			id: `${action.shareId}:${operation}:${index}`, kind: 'rule', name: schema ?? 'Things', source: 'scope', usedBy: { id: action.shareId, name: nameOf(action) },
-			neededToRender: false, includedByRoot: false, canShare: false, reason: 'Only runs of this Action reach these. Change it under “Who can run this” on the Action.',
+			neededToRender: false, includedByRoot: false, includedBy: [], mayBeIncluded: false, canShare: false, reason: 'Only runs of this Action reach these. Change it under “Who can run this” on the Action.',
 			audience: null, run: null,
 			rule: { operation, schema, folder, ids: 'ids' in rule && rule.ids ? rule.ids.length : null, fields: rule.fields, count }
 		};
@@ -124,6 +131,62 @@ const dependencyLinks = (composition: SharedComposition) => {
 	return links;
 };
 
+// How much of an app one listing checks. Past it a part says "may be included";
+// opening the page itself always gives the full answer.
+const ROOTS_CHECKED = 40;
+const CHECK_MS = 3_000;
+/** What a stored reference can bring in. */
+const USABLE = ['component', 'action', 'schema', 'data'];
+const sharedWith = (entries: readonly string[]): boolean => entries.some((entry) => !entry.startsWith('-') && !['tt:user', 'tt:custom', 'tt:userFamily'].includes(entry));
+
+/** For the children of a folder: which shared Things of the same app already
+ * hand them out. Uses the traversal visitors use, one root at a time. */
+const includedInFolder = async (things: any, owner: Owner, folder: ThingDoc, children: readonly ThingDoc[]): Promise<(doc: ThingDoc) => Pick<Link, 'includedBy' | 'mayBeIncluded'>> => {
+	const usable = new Set(children.filter((doc) => doc.thingtime.some((kind) => USABLE.includes(kind))).map((doc) => doc.shareId));
+	const by = new Map<string, ShareItem['includedBy']>(), may = new Set<string>();
+	const until = Date.now() + CHECK_MS;
+	let complete = true;
+	const answer = (doc: ThingDoc) => ({ includedBy: by.get(doc.shareId) ?? [], mayBeIncluded: usable.has(doc.shareId) && (!complete || may.has(doc.shareId)) });
+	if (!usable.size) return answer;
+	try {
+		const folders = new Set([(await appRootOf(things, folder)).id]);
+		for (let level = [...folders]; level.length;) {
+			if (Date.now() > until) { complete = false; break; }
+			const inside = await things.find({ ownerId: owner.id, folderId: { $in: level }, thingtime: 'folder' }, { maxTimeMS: CHECK_MS }).project({ shareId: 1 }).toArray();
+			level = inside.map((doc: any) => doc.shareId).filter((id: string) => !folders.has(id));
+			for (const id of level) folders.add(id);
+		}
+		const here = { ownerId: owner.id, folderId: { $in: [...folders] } };
+		const roots = await things.find({ ...here, thingtime: { $in: ['webpage', 'component', 'schema', 'action'] } }, { maxTimeMS: CHECK_MS }).sort({ updatedAt: -1, shareId: 1 }).limit(ROOTS_CHECKED + 1).toArray() as ThingDoc[];
+		// Rows of one kind bring in the same kind, but each has its own audience.
+		const samples = await things.aggregate([
+			{ $match: { ...here, thingtime: 'data', 'crystal.schemaId': { $type: 'string' }, $nor: [{ aclGeneration: { $exists: false }, acl: ['tt:user'] }, { aclBaseline: ['tt:user'], aclEntryCount: 0 }] } },
+			{ $group: { _id: '$crystal.schemaId', id: { $first: '$shareId' } } }, { $limit: ROOTS_CHECKED + 1 }
+		], { maxTimeMS: CHECK_MS }).toArray() as { id: string }[];
+		if (roots.length > ROOTS_CHECKED || samples.length > ROOTS_CHECKED) complete = false;
+		const viewer = await withFriendIds({ id: owner.id, username: owner.username } as any);
+		const reached = async (id: string): Promise<string[]> => {
+			const composition = Date.now() > until ? null : await resolveSharedComposition(viewer, id, { contentRoot: true });
+			if (!composition || 'error' in composition) { complete = false; return []; }
+			return [...composition.boundaries].filter(([child, boundaries]) => child !== id && usable.has(child) && [...boundaries].some((boundary) => boundary.shareId === id)).map(([child]) => child);
+		};
+		for (const root of roots.slice(0, ROOTS_CHECKED)) {
+			const inherits = rootAcl(root).includes('tt:inherit');
+			const entries = inherits ? [] : await readAllThingAclEntries(things, root);
+			if (!inherits && !sharedWith(entries)) continue;
+			for (const child of await reached(root.shareId)) {
+				if (inherits) may.add(child);
+				else by.set(child, [...(by.get(child) ?? []), { id: root.shareId, name: nameOf(root), entries }]);
+			}
+		}
+		for (const sample of samples.slice(0, ROOTS_CHECKED)) for (const child of await reached(sample.id)) may.add(child);
+	} catch (error: any) {
+		if (error?.code !== 50) throw error; // MaxTimeMSExpired
+		complete = false;
+	}
+	return answer;
+};
+
 export const listShareItems = async (owner: Owner, rootId: unknown, cursor?: string | null): Promise<Fail | ShareItemsPage> => {
 	const things = await getThingsCollection();
 	const root = await ownedRoot(things, owner, rootId);
@@ -132,7 +195,7 @@ export const listShareItems = async (owner: Owner, rootId: unknown, cursor?: str
 	if (from === undefined) return fail(400, 'Invalid cursor');
 	const items: ShareItem[] = [];
 	let nextCursor: string | null = null;
-	const add = async (docs: ThingDoc[], linkOf: (doc: ThingDoc) => Pick<ShareItem, 'source' | 'usedBy' | 'neededToRender' | 'includedByRoot'>) => {
+	const add = async (docs: ThingDoc[], linkOf: (doc: ThingDoc) => Link) => {
 		for (const group of await Promise.all(docs.map(async (doc) => [
 			await itemOf(things, owner, doc, linkOf(doc)),
 			...(doc.ownerId === owner.id && doc.thingtime.includes('action') ? await scopeItems(things, doc) : [])
@@ -149,7 +212,8 @@ export const listShareItems = async (owner: Owner, rootId: unknown, cursor?: str
 			} as any).sort({ createdAt: -1, shareId: 1 }).limit(PAGE + 1).toArray() as unknown as ThingDoc[];
 			const page = docs.slice(0, PAGE), last = page[page.length - 1];
 			if (docs.length > PAGE) nextCursor = cursorOf({ at: new Date(last.createdAt).getTime(), id: last.shareId });
-			await add(page.filter((doc) => !isProtectedThingtime(doc.thingtime)), () => ({ source: 'folder', usedBy: { id: root.shareId, name: nameOf(root) }, neededToRender: false, includedByRoot: false }));
+			const children = page.filter((doc) => !isProtectedThingtime(doc.thingtime)), included = await includedInFolder(things, owner, root, children);
+			await add(children, (doc) => ({ source: 'folder', usedBy: { id: root.shareId, name: nameOf(root) }, neededToRender: false, includedByRoot: false, ...included(doc) }));
 		} else if (canForkThing(root)) {
 			const composition = await resolveSharedComposition(await withFriendIds({ id: owner.id, username: owner.username } as any), root.shareId, { contentRoot: true });
 			if ('error' in composition) return composition;
@@ -226,7 +290,7 @@ const applyFamily = async (viewer: any, things: any, change: Change, family: 'au
 export const applyShareItems = async (owner: Owner, input: { root?: unknown; requestId?: unknown; changes?: unknown }): Promise<Fail & { tooLarge?: true } | ShareApplied> => {
 	const changes = readShareChanges(input.changes);
 	if (!validRequestId(input.requestId) || !changes) return fail(400, 'Pass a requestId and a list of changes, each with an id, entries and the revision you read');
-	const { requestId } = input;
+	const { requestId } = input, target = input.root as string;
 	const things = await getThingsCollection();
 	if (!await ownedRoot(things, owner, input.root)) return fail(404, 'Thing not found');
 	const body = receiptBody([input.root, changes]);
@@ -242,7 +306,7 @@ export const applyShareItems = async (owner: Owner, input: { root?: unknown; req
 		await withMongoTransaction(async (session) => {
 			effects = []; // the driver may run this again
 			const transaction: ThingWriteTransaction = { session, afterCommit: (effect) => { effects.push(effect); } };
-			await claimReceipt(things, owner.id, 'share-items', requestId, { body }, session);
+			await claimReceipt(things, owner.id, 'share-items', requestId, target, { body, outcome: { applied: changes.length } }, session);
 			for (const change of changes) {
 				await applyFamily(viewer, things, change, 'audience', transaction);
 				await applyFamily(viewer, things, change, 'run', transaction);
@@ -257,5 +321,6 @@ export const applyShareItems = async (owner: Owner, input: { root?: unknown; req
 		throw error;
 	}
 	for (const effect of effects) await effect().catch(() => {});
+	await pruneReceipts(things, owner.id, target);
 	return { ok: true, applied: changes.length };
 };

@@ -37,6 +37,6 @@ export const action = async ({ request }: { request: Request }) => {
 		const folder = await ensureAppDataFolder(viewer, page!);
 		if (isFail(folder)) return refuse(folder.status, folder.error);
 	}
-	if (page) await setAppConsent(things, user.id, await appRootOf(things, page), body.purpose, body.agreed);
+	if (page) await setAppConsent(things, user.id, await appRootOf(things, page), body.purpose, body.agreed, page);
 	return json({ ok: true, purpose: body.purpose, agreed: body.agreed }, { headers });
 };

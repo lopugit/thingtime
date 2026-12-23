@@ -44,6 +44,12 @@ Manual, with two synthetic accounts, one group and a synthetic board that has
       collapsed. Its rows cannot be ticked until a person, group or role is.
 - [ ] A part the page uses shows Read ticked and locked with "Included because
       this page uses it". Another person's part has no ticks and says why.
+- [ ] In a folder, a Component that a shared page there uses says "Included
+      because “page” uses it", and Read is locked for people who can open that
+      page. A public part says "Everyone can open it", and a person excluded on
+      the Thing shows as blocked and cannot be ticked.
+- [ ] Agree on a page, move it into an app, agree, press **Stop**, move it out:
+      it still asks. Switch account on the same page: the choice is not carried.
 - [ ] Ticking Edit ticks and locks Read and Comment. On a part that others can
       open, a line says that everyone else will only be able to read it.
 - [ ] Change one part in a second tab, then save here: nothing is saved, the

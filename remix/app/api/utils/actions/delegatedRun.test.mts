@@ -6,7 +6,7 @@ import { reviewableProgram } from './runScope';
 // unfinished creation, and access that changes while the program is running.
 
 const crystal = { name: 'A', actionKey: 'a', inputs: [], capabilities: [], steps: [{ op: 'return', value: 1 }] };
-const state = { custom: false, held: false, granted: true, reads: 0, runs: [] as any[], agreed: false, answer: null as any };
+const state = { custom: false, held: false, granted: true, reads: 0, runs: [] as any[], agreed: false, answer: null as any, large: false };
 const scopeRow = { crystal: { family: 'run-scope', program: (reviewableProgram(crystal) as any).program, revision: 'r1', read: [], create: [], update: [] } };
 const action = { shareId: 'act', ownerId: 'owner', thingtime: ['action'], crystal, runAclGeneration: 'g', runAclRevision: 'r' };
 mock.module('../mongodb/endpoint', { namedExports: { isCustomMongoEndpointActive: () => state.custom } });
@@ -17,7 +17,8 @@ mock.module('../things/appConsent', { namedExports: { appRootOf: async () => ({ 
 const receipts = new Map<string, any>();
 mock.module('../things/requestReceipt', { namedExports: {
 	receiptBody: (value: unknown) => JSON.stringify(value),
-	claimReceipt: async (_: any, user: string, purpose: string, id: string, receipt: any) => { const key = [user, purpose, id].join(); if (receipts.has(key)) return false; receipts.set(key, { ...receipt }); return true; },
+	keptAnswer: (answer: unknown) => (state.large ? {} : { answer }), pruneReceipts: async () => {}, forgetAnswers: async () => {},
+	claimReceipt: async (_: any, user: string, purpose: string, id: string, _target: string, receipt: any) => { const key = [user, purpose, id].join(); if (receipts.has(key)) return false; receipts.set(key, { ...receipt }); return true; },
 	readReceipt: async (_: any, ...key: string[]) => receipts.get(key.join()) ?? null,
 	finishReceipt: async (_: any, user: string, purpose: string, id: string, outcome: unknown) => { receipts.get([user, purpose, id].join()).outcome = outcome; },
 	releaseReceipt: async (_: any, ...key: string[]) => { receipts.delete(key.join()); }
@@ -83,12 +84,16 @@ test('one run per request id, whatever happened to the answer', async () => {
   finish(); await slow;
   state.answer = () => { throw new Error('connection lost'); };
   await assert.rejects(send('three'));
-  assert.match((await send('three')).error, /not known/);
+  assert.equal((await send('three')).reason, 'result-unknown');
   assert.equal(state.runs.length, 3, 'an unknown end is never repeated');
   state.answer = () => ({ ok: false, status: 400, error: 'title is required' });
   assert.equal((await send('four')).status, 400);
   state.answer = null;
   assert.equal((await send('four')).ok, true, 'refused before any step: the id is still free');
+  state.large = true;
+  assert.equal((await send('five')).ok, true);
+  assert.equal((await send('five')).reason, 'already-ran', 'a large answer is not kept');
+  state.large = false;
   state.runs.length = 0;
 });
 

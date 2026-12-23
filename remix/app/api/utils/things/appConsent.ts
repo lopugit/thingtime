@@ -16,21 +16,25 @@ export const APP_CONSENT_PURPOSES = ['page-load', 'app-data'] as const;
 export type AppConsentPurpose = (typeof APP_CONSENT_PURPOSES)[number];
 export const isAppConsentPurpose = (value: unknown): value is AppConsentPurpose => APP_CONSENT_PURPOSES.includes(value as AppConsentPurpose);
 export type AppRoot = { id: string; ownerId: string };
+type OpenedPage = Pick<ThingDoc, 'shareId' | 'ownerId' | 'folderId'>;
+
+/** The page's folders, nearest first, and the top one unless the chain is broken. */
+const foldersOf = async (things: any, page: OpenedPage): Promise<{ ids: string[]; top: any | null }> => {
+	const ids: string[] = [];
+	let folderId = page.folderId, top: any = null;
+	while (folderId && !ids.includes(folderId)) {
+		ids.push(folderId);
+		top = await things.findOne({ shareId: folderId, ownerId: page.ownerId, thingtime: 'folder' }, { projection: { shareId: 1, folderId: 1, 'crystal.builderApp': 1 } });
+		folderId = top?.folderId;
+	}
+	return { ids, top: top?.folderId ? null : top };
+};
 
 /** The app a stored page belongs to: its top-level folder when that folder is
  * a Builder app, else the page itself. Derived here, never sent by a page. */
-export const appRootOf = async (things: any, page: Pick<ThingDoc, 'shareId' | 'ownerId' | 'folderId'>): Promise<AppRoot> => {
-	const own = { id: page.shareId, ownerId: page.ownerId };
-	const seen = new Set<string>();
-	let folderId = page.folderId;
-	while (folderId && !seen.has(folderId)) {
-		seen.add(folderId);
-		const folder = await things.findOne({ shareId: folderId, ownerId: page.ownerId, thingtime: 'folder' }, { projection: { folderId: 1, 'crystal.builderApp': 1 } });
-		if (!folder) return own;
-		if (!folder.folderId) return folder.crystal?.builderApp === true ? { id: folderId, ownerId: page.ownerId } : own;
-		folderId = folder.folderId;
-	}
-	return own;
+export const appRootOf = async (things: any, page: OpenedPage): Promise<AppRoot> => {
+	const { top } = await foldersOf(things, page);
+	return { id: top?.crystal?.builderApp === true ? top.shareId : page.shareId, ownerId: page.ownerId };
 };
 
 const consentRow = (visitorId: string, root: AppRoot, purpose: AppConsentPurpose) => ({
@@ -41,20 +45,33 @@ const consentRow = (visitorId: string, root: AppRoot, purpose: AppConsentPurpose
 export const hasAppConsent = async (things: any, visitorId: string, root: AppRoot, purpose: AppConsentPurpose): Promise<boolean> =>
 	!!await things.findOne(consentRow(visitorId, root, purpose), { projection: { _id: 1 } });
 
-export const setAppConsent = async (things: any, visitorId: string, root: AppRoot, purpose: AppConsentPurpose, agreed: boolean): Promise<void> => {
+/** Pass the opened `page` whenever there is one. Its app can change (the page
+ * moves, or its folder stops being an app), so taking an agreement back also
+ * removes the ones a later move would bring into force again: this page's, its
+ * folders', and those of every other page now in the same app. */
+export const setAppConsent = async (things: any, visitorId: string, root: AppRoot, purpose: AppConsentPurpose, agreed: boolean, page?: OpenedPage): Promise<void> => {
 	const { shareId } = consentRow(visitorId, root, purpose);
+	const mine = { thingtime: ACL_ENTRY_KIND, ownerId: visitorId, 'crystal.family': 'consent', 'crystal.purpose': purpose };
 	if (!agreed) {
-		await things.deleteOne({ shareId, thingtime: ACL_ENTRY_KIND, ownerId: visitorId });
+		const roots = [root.id, ...(page ? [page.shareId, ...(await foldersOf(things, page)).ids] : [])];
+		for (const row of await things.find({ ...mine, 'crystal.appOwnerId': root.ownerId, targetId: { $nin: roots } }).toArray()) {
+			const other = await things.findOne({ shareId: row.targetId, ownerId: root.ownerId }, { projection: { shareId: 1, ownerId: 1, folderId: 1 } });
+			if ((page && row.crystal.pageId === page.shareId) || (other && (await appRootOf(things, other)).id === root.id)) roots.push(row.targetId);
+		}
+		await things.deleteMany({ ...mine, targetId: { $in: roots } });
 		return;
 	}
 	const now = new Date();
 	await things.updateOne({ shareId }, { $setOnInsert: {
 		schemaVersion: COLLECTION_SCHEMA_VERSIONS.things, shareId, thingtime: [ACL_ENTRY_KIND], ownerId: visitorId, targetId: root.id, parentId: root.id,
-		acl: [ACL_OWNER], storageClass: 'control', crystal: { family: 'consent', purpose, appOwnerId: root.ownerId }, createdAt: now, updatedAt: now
+		acl: [ACL_OWNER], storageClass: 'control', crystal: { family: 'consent', purpose, appOwnerId: root.ownerId, ...(page ? { pageId: page.shareId } : {}) }, createdAt: now, updatedAt: now
 	} }, { upsert: true }).catch((error: any) => { if (error?.code !== 11000) throw error; /* agreed twice at once */ });
+	// The app's agreement replaces the one for this page alone.
+	if (page && page.shareId !== root.id) await things.deleteMany({ ...mine, targetId: page.shareId });
 };
 
-/** Rows to remove with a Thing: its owner's grants and every visitor's consent. */
+/** Rows to remove with a Thing: its owner's grants, and every visitor's consent
+ * and request receipts. */
 export const accessRowsOf = (doc: { shareId: string; ownerId: string }) => ({
-	thingtime: ACL_ENTRY_KIND, targetId: doc.shareId, $or: [{ ownerId: doc.ownerId }, { 'crystal.family': 'consent' }]
+	thingtime: ACL_ENTRY_KIND, targetId: doc.shareId, $or: [{ ownerId: doc.ownerId }, { 'crystal.family': { $in: ['consent', 'receipt'] } }]
 });
