@@ -297,23 +297,30 @@ whose dates do not agree with that order is left out with reason `date`. In
 
 ### Time budget
 
-The solver has no limit on stops, days or levels. It spends at most 1.5 seconds
-on the order of the whole route, 0.4 seconds on choosing a start point when
-`fixedStart` is false, and 1.5 seconds on the days: 3.4 seconds in all. The
-levels of a `tiered` plan share that time. It is counted as work rather than
-measured by the clock, so the same request gives the same plan; a server that is
-too slow for that stops at the clock instead. A calculation that holds the server
-for 5 seconds is refused with 503.
+The solver has no limit on stops, days or levels. Its budget is 5 seconds for one
+request: a calculation that holds the server longer is refused with 503. Inside
+that it searches for at most 3.4 seconds: 1.5 on the order of the whole route,
+0.4 on choosing a start point when `fixedStart` is false, and 1.5 on the days. The
+levels of a `tiered` plan share that time. Working out the travel times and giving
+every stop its first place come on top.
 
-Measured on an Apple silicon Mac on 24 December 2026 with `costSource:'straight'`,
-three levels, a third of the stops dated, a tenth with a window and 15 to 63 free
-days:
+The search is counted as work rather than measured by the clock, so the same
+request gives the same plan. On a server that is too slow for that, the clock
+stops the search, and the plan can differ.
 
-| Stops | Budget | `tiered` | `prefer` | `strict` | Any mode, free start |
-| --- | --- | --- | --- | --- | --- |
-| 200 | 3.4 s | 0.8 to 1.2 s | 0.7 to 0.9 s | 1.3 to 1.7 s | 1.3 to 3.2 s |
-| 350 | 3.4 s | 0.8 to 1.2 s | 0.7 to 0.9 s | 1.4 to 2.2 s | 1.0 to 3.3 s |
-| 500 | 3.4 s | 0.9 to 1.3 s | 0.8 to 1.2 s | 1.6 to 2.5 s | 1.3 to 3.1 s |
+Measured on an Apple silicon Mac that was also doing other work, on 24 December
+2026, 12 runs for each number: `costSource:'straight'`, three levels, a third of
+the stops dated, a tenth with a window, and 15 to 63 free days.
+
+| Stops | `tiered` | `prefer` | `strict` | `tiered`, free start | `prefer`, free start | `strict`, free start |
+| --- | --- | --- | --- | --- | --- | --- |
+| 200 | 0.8 to 1.4 s | 0.7 to 1.1 s | 1.4 to 2.2 s | 0.9 to 1.4 s | 1.1 to 1.7 s | 2.0 to 2.7 s |
+| 350 | 0.8 to 1.4 s | 0.6 to 1.6 s | 1.2 to 1.8 s | 1.1 to 1.6 s | 0.7 to 1.6 s | 2.0 to 3.8 s |
+| 500 | 0.8 to 1.2 s | 0.8 to 1.2 s | 1.5 to 2.1 s | 1.1 to 1.8 s | 1.3 to 1.9 s | 2.1 to 3.8 s |
+
+An earlier run, with more other work on the same Mac, took 4.7 seconds for 500
+stops in `strict` mode with a free start. That is the slowest combination, and the
+first one that a busy server would refuse.
 
 The plan is a heuristic. It checks every hard rule, but on a full calendar it can
 miss a way to fit one more stop.

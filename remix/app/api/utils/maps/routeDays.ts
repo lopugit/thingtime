@@ -74,11 +74,11 @@ type Options = { budgetMs?: number; now?: () => number; guard?: WorkGuard; input
  * Assumes findRouteConflict() returned null. Inside a day, arrival windows are hard: a stop that
  * would be late goes to another day. `inputOrder` decides ties, as in orderRoute().
  *
- * Time budget, whatever the number of stops: 1.5 s to order the route, 0.4 s to choose a free
- * start and 1.5 s for the days, so 3.4 s in all. Measured with three levels and a third of the
- * stops dated: 200 stops 0.7 to 1.7 s, 350 stops 0.7 to 2.2 s, 500 stops 0.8 to 2.5 s, and up to
- * 3.3 s with a free start. The guard refuses a plan that holds the server for 5 s. The table is
- * in docs/maps.md.
+ * Time budget, whatever the number of stops: 5 s for one request, which the guard enforces. At
+ * most 3.4 s of that is searching: 1.5 s to order the route, 0.4 s to choose a free start and
+ * 1.5 s for the days. Measured with three levels and a third of the stops dated: 200 stops
+ * 0.7 to 2.2 s, 350 stops 0.6 to 1.8 s, 500 stops 0.8 to 2.1 s, and up to 3.8 s with a
+ * free start. docs/maps.md has the table.
  */
 export function planRouteDays(problem: RouteProblem, days: RouteDayRules, options: Options = {}): RouteDayPlan {
 	const { budgetMs = ROUTE_ORDER_BUDGET_MS, now = Date.now, guard } = options;
