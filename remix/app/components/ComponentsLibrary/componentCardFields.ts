@@ -40,7 +40,7 @@ export const initialCardUi = (family: ComponentCardSource): ComponentCardUi => (
  * The card's dedicated page: the family's deep-link key, plus ?design= when the
  * click-through swapped in a sibling rendition (by library, or by id when the
  * family holds two renditions of one library — the same rule the page's own
- * design switcher writes). The owner's own card opens in the Builder instead.
+ * design switcher writes). The owner's own card opens in its page editor instead.
  */
 export const componentCardHref = (family: ComponentCardSource, active: ComponentCardSource, viewerId?: string | null, suffix = ''): string => {
 	const editor = !suffix && thingBuilderHref(active.entry, viewerId);

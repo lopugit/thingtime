@@ -3,10 +3,12 @@ import { Box, Button, Flex, Select, Text, Textarea } from '@chakra-ui/react';
 import { useNavigate } from 'react-router';
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
-import { sanitizeActionCrystal } from '~/schemas/registry';
-import { DefinitionValueEditor } from '../Builder/DefinitionEditor/DefinitionValueEditor';
+import { getThingtimeSchema, sanitizeActionCrystal } from '~/schemas/registry';
+import { Thingtime } from '../Thingtime/Thingtime';
 import { deriveRequiredCapabilities } from './actionInspect';
 import { CARD_STYLES } from '~/theme/card';
+
+const ACTION_SCHEMA = getThingtimeSchema('action') ?? undefined;
 
 export function ActionProgramComposer(props: { initial: Record<string, any>; onClose: () => void; onCreated?: (id: string) => void }) {
  const user = useCurrentUser();
@@ -61,7 +63,7 @@ function ProgramEditor({ initial, onClose, onCreated }: {
   </Flex>
   {program?.runtime === 'browser' && program?.steps?.some?.((step: any) => typeof step?.op === 'string' && step.op.startsWith('things.')) ? <Text role="alert" fontSize="sm" mb={3}>Replace server Thing steps with request steps before saving a browser program.</Text> : null}
   <Text fontSize="sm" mb={3}>Edit inputs, steps, expressions and limits. Request steps use your current Thingtime session and the API’s existing permissions.</Text>
-  {mode === 'fields' && program ? <DefinitionValueEditor value={program} onChange={setProgram} /> : <Textarea aria-label="Action program source" rows={20} value={source} onChange={(event) => { setSource(event.target.value); setError(''); }} fontFamily="mono" fontSize="sm" />}
+  {mode === 'fields' && program ? <Thingtime mods={{ layout: 'nested' }} thing={program} schema={ACTION_SCHEMA} edit disabled={saving} label="Action program" onChange={setProgram} /> : <Textarea aria-label="Action program source" rows={20} value={source} onChange={(event) => { setSource(event.target.value); setError(''); }} fontFamily="mono" fontSize="sm" />}
   <Flex gap={2} my={4} wrap="wrap">
    <Button size="sm" isDisabled={!program} onClick={() => addStep('http.request')}>Add request</Button>
    <Button size="sm" isDisabled={!program} onClick={() => addStep('http.request.pages')}>Add paginated request</Button>

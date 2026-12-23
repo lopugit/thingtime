@@ -1170,7 +1170,9 @@ Builder-authored Things carry the composable `builder-thing` schema in the
 existing `thingtime` array. Shared Builder classification also recognizes legacy
 canonical Builder kinds and app folders. Owner opening is separate from the
 canonical permalink: webpages use `/builder?page=<id>`, other authored Things
-use `/builder?thing=<id>`, and app folders use Builder folder navigation. The
+open their own page with the Thing data editor (`/thing/<id>?edit=data`;
+`/builder?thing=<id>` redirects there), and app folders use Builder folder
+navigation. The
 shared Thing menus expose **Open in Builder** and supported **Open live page**
 destinations while Copy link/Share retain view links. See the Builder Thing
 navigation checklist in `TESTING.md` for ownership, legacy data and mobile menus.
