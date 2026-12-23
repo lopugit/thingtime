@@ -38,6 +38,8 @@ import { clearLocalCache, readLocalCache, writeLocalCache } from '~/hooks/localC
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { thingtimeSchemas } from '~/schemas/registry';
 import { CARD_STYLES } from '~/theme/card';
+import { NameWithBadges } from '~/components/Badges/UserBadges';
+import { badgeUserId } from '~/components/Badges/userBadgesCore';
 import { getUserDisplayName, getUserIdentityDetail } from '~/utils/userIdentity';
 import {
   ConditionRowsEditor,
@@ -138,7 +140,7 @@ type CachedSearch = {
   nextCursor: string | null;
 };
 
-function PersonCard({ person }: { person: SearchPerson }) {
+export function PersonCard({ person }: { person: SearchPerson }) {
   return (
     <Flex
       as={RouterLink}
@@ -166,12 +168,17 @@ function PersonCard({ person }: { person: SearchPerson }) {
         )}
       </Center>
       <Box minWidth={0}>
-        <Text color="var(--tt-text, #33333c)" fontSize="sm" fontWeight="600" isTruncated>
-          {getUserDisplayName(person)}
-          <Text as="span" color="var(--tt-muted, #9a9aa6)" fontWeight="400" ml={1.5}>
+        <Flex align="center" columnGap={1.5} fontSize="sm" minWidth={0}>
+          <NameWithBadges userId={badgeUserId(person)} size="xs">
+            <Text color="var(--tt-text, #33333c)" fontWeight="600" isTruncated>
+              {getUserDisplayName(person)}
+            </Text>
+          </NameWithBadges>
+          {/* The @username gives way before the name does. */}
+          <Text as="span" color="var(--tt-muted, #9a9aa6)" flex="0 1000 auto" isTruncated minWidth={0}>
             {getUserIdentityDetail(person)}
           </Text>
-        </Text>
+        </Flex>
         {person.bio ? (
           <Text color="var(--tt-muted, #9a9aa6)" fontSize="xs" isTruncated>
             {person.bio}

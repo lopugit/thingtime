@@ -205,6 +205,10 @@ export type ThingsReferrer = 'things' | 'actions' | 'feed';
 
 type NavigableThing = Pick<ThingsThing, 'id' | 'thingtime'> & Partial<Pick<ThingsThing, 'crystal'>> & { author?: { id: string } | null };
 
+/** A Thing's own page with the Thing data editor open: where Components, Actions and
+ * every other saved definition are edited. The page shows the editor to its owner only. */
+export const thingDataEditHref = (id: string): string => `/thing/${encodeURIComponent(id)}?edit=data`;
+
 /** Builder identity is explicit (with canonical legacy kinds supported). A
  * viewer's access to a saved Thing never implies ownership or edit authority. */
 export const thingBuilderHref = (thing: NavigableThing, viewerId?: string | null): string | null => {
@@ -212,7 +216,7 @@ export const thingBuilderHref = (thing: NavigableThing, viewerId?: string | null
   const id = encodeURIComponent(thing.id);
   if (isFolder(thing)) return `/builder?folder=${id}&kind=all`;
   if (thing.thingtime.includes('webpage')) return `/builder?page=${id}`;
-  return `/builder?thing=${id}`;
+  return thingDataEditHref(thing.id);
 };
 
 /** A live presentation uses an existing reader, never an inferred data shape. */

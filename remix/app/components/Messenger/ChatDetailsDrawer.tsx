@@ -22,6 +22,8 @@ import {
 import { useLopu } from '../Lopu/useLopu';
 import { DRAWER_MODAL_OVERLAY_Z, DRAWER_MODAL_Z } from '~/components/Nav/Drawer/useDrawer';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
+import { NameWithBadges } from '~/components/Badges/UserBadges';
+import { badgeUserId } from '~/components/Badges/userBadgesCore';
 import { chatDisplayName, memberDisplayName, type ChatMember, type ChatSummary } from './messengerTypes';
 import type { MessengerApi } from './useMessengerApi';
 import { getUserDisplayName, getUserIdentityDetail } from '~/utils/userIdentity';
@@ -214,10 +216,12 @@ export const ChatDetailsDrawer = ({
                 </Flex>
                 <Box flex={1} minWidth={0}>
                   <Flex align="center" gap={1}>
-                    <Box fontSize="13px" fontWeight={600} overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap">
-                      {displayName}
-                      {isSelf ? ' (you)' : ''}
-                    </Box>
+                    <NameWithBadges userId={badgeUserId(member.profile)} size="xs">
+                      <Box fontSize="13px" fontWeight={600} overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap">
+                        {displayName}
+                        {isSelf ? ' (you)' : ''}
+                      </Box>
+                    </NameWithBadges>
                     {member.role !== 'member' ? (
                       <Box fontSize="10px" fontWeight={700} color="var(--tt-accent, #a855f7)" background="var(--tt-accent-tint, #f3e8ff)" borderRadius="var(--tt-radius-pill, 999px)" paddingX="6px">
                         {member.role}
@@ -309,15 +313,18 @@ export const ChatDetailsDrawer = ({
                 placeholder="Search by name…"
               />
               {addResults.map((person) => (
-                <Flex key={person.id} align="center" justify="space-between" paddingY="4px" fontSize="13px">
-                  <Box>
-                    {getUserDisplayName(person)}{' '}
-                    <Box as="span" color="var(--tt-muted, #9a9aa6)" fontSize="11px">
-                      {getUserIdentityDetail(person)}
+                <Flex key={person.id} align="center" justify="space-between" gap={2} paddingY="4px" fontSize="13px">
+                  <NameWithBadges userId={badgeUserId(person)} size="xs">
+                    <Box overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap">
+                      {getUserDisplayName(person)}{' '}
+                      <Box as="span" color="var(--tt-muted, #9a9aa6)" fontSize="11px">
+                        {getUserIdentityDetail(person)}
+                      </Box>
                     </Box>
-                  </Box>
+                  </NameWithBadges>
                   <Button
                     size="xs"
+                    flexShrink={0}
                     onClick={async () => {
                       const okRun = await run({ add: [person.id] }, `${getUserDisplayName(person)} added ✨`);
                       if (okRun) {

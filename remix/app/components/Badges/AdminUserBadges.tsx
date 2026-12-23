@@ -3,6 +3,7 @@ import { Box, Button, Flex, FormControl, FormLabel, Input, Modal, ModalBody, Mod
 import { QuietChip, QuietRow, QuietSection } from '~/components/Quiet';
 import { apiErrorMessage } from '~/hooks/apiFailure';
 import { useApi } from '~/hooks/useApi';
+import { BadgePicker } from './BadgePicker';
 import { UserBadgeView } from './UserBadges';
 import { thingIdFromInput } from './userBadgesCore';
 import { invalidateUserBadges, useUserBadgesState } from './userBadgesStore';
@@ -33,6 +34,9 @@ export function AdminUserBadges({ userId, label }: { userId: string; label: stri
 	);
 }
 
+// The messages sit below the picker, so bring a new one into view.
+const reveal = (element: HTMLElement | null) => element?.scrollIntoView({ block: 'nearest' });
+
 function AdminBadgesBody({ userId }: { userId: string }) {
 	const api = useApi();
 	const { badges, failed } = useUserBadgesState(userId, { includeHidden: true });
@@ -40,6 +44,7 @@ function AdminBadgesBody({ userId }: { userId: string }) {
 	const [busy, setBusy] = React.useState<string | null>(null);
 	const [error, setError] = React.useState('');
 	const [warnings, setWarnings] = React.useState<string[]>([]);
+	const assignedIds = React.useMemo(() => new Set(badges?.map((item) => item.badge.id)), [badges]);
 
 	const run = async (key: string, change: () => Promise<any>) => {
 		setBusy(key);
@@ -59,17 +64,20 @@ function AdminBadgesBody({ userId }: { userId: string }) {
 		}
 	};
 
-	const assign = async (event: React.FormEvent) => {
+	const assign = async (badgeId: string, key: string) => {
+		const result = await run(key, () => api.v1.users.badges.assign({ userId, badgeId }));
+		if (result) setWarnings(result.warnings ?? []);
+		return result;
+	};
+
+	const assignPasted = async (event: React.FormEvent) => {
 		event.preventDefault();
 		const badgeId = thingIdFromInput(input);
 		if (!badgeId) {
 			setError('Paste a Thing ID or a link to a Thing.');
 			return;
 		}
-		const result = await run('assign', () => api.v1.users.badges.assign({ userId, badgeId }));
-		if (!result) return;
-		setInput('');
-		setWarnings(result.warnings ?? []);
+		if (await assign(badgeId, 'assign')) setInput('');
 	};
 
 	return (
@@ -111,9 +119,10 @@ function AdminBadgesBody({ userId }: { userId: string }) {
 					</QuietRow>
 				))}
 			</QuietSection>
-			<Box as="form" onSubmit={assign} mt={5}>
+			<BadgePicker assignedIds={assignedIds} busy={busy} onAssign={(badgeId) => void assign(badgeId, badgeId)} />
+			<Box as="form" onSubmit={assignPasted} mt={5}>
 				<FormControl>
-					<FormLabel fontSize="sm">Assign a badge</FormLabel>
+					<FormLabel fontSize="sm">Or paste a Thing ID or link</FormLabel>
 					<Flex gap={2}>
 						<Input flex="1" minWidth={0} placeholder="Thing ID or link" value={input} onChange={(event) => setInput(event.target.value)} autoComplete="off" data-testid="admin-badges-input" />
 						<Button type="submit" size="sm" alignSelf="center" flexShrink={0} isDisabled={!input.trim() || busy !== null} isLoading={busy === 'assign'}>
@@ -122,12 +131,12 @@ function AdminBadgesBody({ userId }: { userId: string }) {
 					</Flex>
 				</FormControl>
 				{error && (
-					<Text role="alert" mt={2} fontSize="sm" color="var(--tt-danger, #d33)">
+					<Text ref={reveal} role="alert" mt={2} fontSize="sm" color="var(--tt-danger, #d33)">
 						{error}
 					</Text>
 				)}
 				{warnings.length > 0 && (
-					<Box role="status" mt={2} fontSize="sm" color="var(--tt-text, #5a5a66)" data-testid="admin-badges-warnings">
+					<Box ref={reveal} role="status" mt={2} fontSize="sm" color="var(--tt-text, #5a5a66)" data-testid="admin-badges-warnings">
 						{warnings.map((warning) => (
 							<Text key={warning}>{warning}</Text>
 						))}

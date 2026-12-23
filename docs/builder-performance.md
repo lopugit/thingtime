@@ -237,7 +237,10 @@ This section is for people changing the framework.
   they arrive before that redraw. Until then, only a value the field never sent
   can replace what was typed.
 - **Long lists.** `ProgressiveRows` (`app/components/Kinds/ProgressiveRows.tsx`)
-  draws rows through one page-wide idle queue. `DeferredRows` in
+  draws rows through one page-wide idle queue. A step aims for 120 ms: React
+  yields inside it, so it is not a freeze, and smaller steps are slower,
+  because each one repaints the page and waits up to 200 ms for idle while
+  anything is animating. `DeferredRows` in
   `HtmlThingRenderer.tsx` memoizes its `render` callback. A new callback
   redraws every row, which is why an unchanged resolved tree must stay
   memoized.
@@ -249,6 +252,9 @@ This section is for people changing the framework.
 
 Rules for framework code:
 
+- A looping animation changes `transform` or `opacity` only. Anything else,
+  such as `background-position`, repaints the page every frame, and on a slow
+  device leaves no idle time for the rows of a long list.
 - A shared-state change must not redraw components that do not read it. Track
   dependencies, as Vue and React selectors do; do not key memoization on the
   whole shared state.

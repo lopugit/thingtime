@@ -67,7 +67,7 @@ import { patScopesIncludeCapability } from '~/api/utils/auth/patScopes';
 import { AI_COMPLETION_REQUIREMENTS, type AiCompletionInput } from '~/api/utils/ai/completionCore';
 import { AI_MODEL_CHECK_REQUIREMENTS, type AiModelCheckOutcome, type AiModelCheckTarget } from '~/api/utils/ai/modelCheckCore';
 
-import type { UserBadgesResponse } from '~/components/Badges/userBadgesCore';
+import type { UserBadgeCandidatesResponse, UserBadgesResponse } from '~/components/Badges/userBadgesCore';
 import { buildActionRunBody } from '~/components/Actions/actionRunRequest';
 import { flushAttachmentDraftCleanups } from '~/components/Attachments/attachmentDraftCleanup';
 import type { AttachmentUploadPurpose } from '~/components/Attachments/attachmentTypes';
@@ -2160,10 +2160,17 @@ export function useApi() {
       )
     },
     users: {
-      // badges beside people's names: list is public; assign/unassign are admin
-      // only; setVisibility is the recipient's own choice
+      // badges beside people's names: list is public; candidates/assign/unassign
+      // are admin only; setVisibility is the recipient's own choice
       badges: {
         list: useCallback(async (args: { userIds: string[]; includeHidden?: boolean }) => listUserBadges(args, character ? { characterId: character.id } : undefined), [character]),
+        candidates: useCallback(
+          async (args: { q?: string; cursor?: string }): Promise<UserBadgeCandidatesResponse> => {
+            await requireThingtimeCapability('api.user-badges', '1.1.0');
+            return getJson(`/api/v1/users/badges${toQuery({ ...args, candidates: 1 })}`);
+          },
+          [getJson]
+        ),
         assign: useCallback(
           async (args: { userId?: string; username?: string; badgeId: string }) => {
             await requireThingtimeCapability('api.user-badges', '1.0.0');

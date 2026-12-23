@@ -249,7 +249,7 @@ const row = (): Node =>
 			]),
 			el('div', { className: 'ttnt-text' }, [
 				el('p', { className: 'ttnt-headline' }, [
-					when('item.actor', [el('span', { className: 'ttnt-actor' }, ['{item.actor}']), ' {item.text}'], el('span', { className: 'ttnt-plain' }, ['{item.text}']))
+					when('item.actor', [el('span', { className: 'ttnt-actor' }, ['{item.actor}']), when('item.actorId', el('span', { className: 'ttnt-actor-badges', 'data-user-shell-slot': 'notifications-row-badges', 'data-user-shell-key': '{item.id}' }, [' ✨ Badges'])), ' {item.text}'], el('span', { className: 'ttnt-plain' }, ['{item.text}']))
 				]),
 				when(
 					'item.rich',

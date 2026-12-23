@@ -17,6 +17,7 @@ import { ChatDetailsDrawer } from './ChatDetailsDrawer';
 import { AiConnectionsModal } from './AiConnectionsModal';
 import { ChatView } from './ChatView';
 import { InboxSearchInput, InboxSearchResults, InboxSidebar, useInboxSearch } from './InboxSidebar';
+import { UserBadges } from '~/components/Badges/UserBadges';
 import { chatAvatarMembers, chatRowFields, inboxConversations } from './chatRowFields';
 import { PresentedImage } from '../Media/PresentedImage';
 import {
@@ -33,7 +34,7 @@ import { RequestsView } from './RequestsView';
 import { SectionMenu, SlackSidebar, SpaceSettingsMenu, SpacesAddMenu, type SlackSidebarProps } from './SlackSidebar';
 import { channelMenu, spacesListFields } from './spaceRowFields';
 import { MESSENGER_REFRESH_EVENT, modeKey, readChatList, readCommunities, writeChatList, writeCommunities, writeUnread } from './messengerCache';
-import { chatDisplayName, isLopuAiSource, type ChatSummary, type Community, type MessengerMode } from './messengerTypes';
+import { chatDisplayName, directPersonId, isLopuAiSource, type ChatSummary, type Community, type MessengerMode } from './messengerTypes';
 import { messengerVisibleChats, showLopuChatsKey } from './conversationVisibility';
 import { useMessengerApi } from './useMessengerApi';
 
@@ -526,6 +527,11 @@ export const MessengerPage = () => {
     const profile = chat ? chatAvatarMembers(chat, userId)[Number(key.slice(cut + 1)) - 1] : null;
     return profile?.avatarUrl ? <PresentedImage src={profile.avatarUrl} presentation={profile.avatarPresentation} alt={profile.displayName || profile.username} /> : null;
   };
+  // The other person's badges beside a direct message's name, keyed by chat.
+  const chatBadges = (key: string) => {
+    const chat = visibleChats.find((item) => item.id === key);
+    return chat ? <UserBadges userId={directPersonId(chat, userId)} size="xs" /> : null;
+  };
   // An admin's section menu, keyed by the section's id.
   const sectionMenu = (key: string) => {
     const section = activeCommunity?.sections.find((entry) => entry.id === key);
@@ -546,7 +552,7 @@ export const MessengerPage = () => {
             'messages-space-settings': <SpaceSettingsMenu {...slackProps} />,
             'messages-conversation': mainPane
           }}
-          keyedParts={{ 'messages-chat-photo': chatPhoto, 'messages-section-menu': sectionMenu }}
+          keyedParts={{ 'messages-chat-photo': chatPhoto, 'messages-chat-badges': chatBadges, 'messages-section-menu': sectionMenu }}
           menus={{
             'messages-channel': (key) => {
               const chat = visibleChats.find((item) => item.id === key);

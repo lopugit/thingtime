@@ -16,6 +16,7 @@ const matches = (row: any, query: any): boolean => Object.entries(query).every((
   if (expected && Object.getPrototypeOf(expected) === Object.prototype) return Object.entries(expected).every(([op, operand]: any) => {
     if (op === '$in') return operand.some((item: any) => equal(actual, item));
     if (op === '$ne') return !equal(actual, operand);
+    if (op === '$gt') return actual > operand;
     if (op === '$exists') return (actual !== undefined) === operand;
     throw new Error(`Unexpected query operator ${op}`);
   });
@@ -36,6 +37,7 @@ const collection = (plane: string, rows: () => any[]) => ({
     };
     return cursor;
   },
+  distinct: async (key: string, query: any) => [...new Set(rows().filter((row) => matches(row, query)).map((row) => value(row, key)))],
   findOne: async (query: any) => rows().find((row) => matches(row, query)) || null,
   insertOne: async (doc: any) => {
     if (rows().some((row) => row.uniqueKeys?.some((key: any) => equal(doc.uniqueKeys, key)))) throw Object.assign(new Error('duplicate'), { code: 11000 });
@@ -217,6 +219,64 @@ test('assign and unassign need an admin session, and unknown actions are refused
   assert.deepEqual(await unassignUserBadge({ id: assignment.id }), { ok: true, removed: true });
   assert.deepEqual(await unassignUserBadge({ id: assignment.id }), { ok: true, removed: false });
   assert.equal((await unassignUserBadge({})).ok, false);
+});
+
+test('an admin lists their own badges and assigned ones; nobody else can', async () => {
+  const root = { ...admin, isAdmin: true };
+  const mine = (id: string, crystal: any, over: any = {}) => content.push(thing(id, crystal, { ownerId: 'admin', acl: ['tt:user'], ...over }));
+  mine('mine', { name: 'Mine', description: 'Early helper', label: 'LBL', renderComponent: { id: 'drawing' } });
+  mine('mine-plain', { name: 'No renderer' });
+  mine('mine-broken', { name: 'Broken', renderComponent: { id: 'missing' } });
+  mine('mine-in-app', { name: 'App', renderComponent: { id: 'drawing' } }, { appId: 'app' });
+  content.push(
+    component('foreign-drawing', { acl: ['tt:user'] }),
+    thing('foreign', { name: 'Foreign', renderComponent: { id: 'drawing' } }),
+    thing('foreign-private', { name: 'Secret', renderComponent: { id: 'drawing' } }, { acl: ['tt:user'] })
+  );
+  mine('mine-undrawable', { name: 'Undrawable', renderComponent: { id: 'foreign-drawing' } });
+  await assign('badge'); await assign('badge', 'bob'); await assign('mine');
+  home.push({ shareId: 'old-row', thingtime: ['user-badge'], targetId: 'ana', crystal: { userId: 'ana', badgeId: 'foreign-private', hidden: false }, createdAt: date });
+
+  const { response, body } = await get('candidates=1', root);
+  assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
+  assert.deepEqual([Object.keys(body), body.badges.map((entry: any) => entry.id), body.nextCursor], [['ok', 'badges', 'nextCursor'], ['badge', 'mine'], null]);
+  assert.deepEqual(body.badges[0], (await get('userIds=ana', root)).body.badges.badge, 'the same definition the list returns');
+
+  for (const [q, ids] of [['MINE', ['mine']], ['early HELP', ['mine']], ['lbl', ['mine']], ['for tests', ['badge']], ['  ', ['badge', 'mine']], ['.*', []]] as const) {
+    assert.deepEqual((await get(`candidates=1&q=${encodeURIComponent(q)}`, root)).body.badges.map((entry: any) => entry.id), ids, q);
+  }
+
+  reads = [];
+  for (const [viewer, status] of [[null, 401], [ana, 403]] as const) {
+    const refused = await get('candidates=1', viewer);
+    assert.deepEqual([refused.response.status, refused.body.ok, 'badges' in refused.body], [status, false, false]);
+  }
+  assert.equal(reads.length, 0, 'a refusal reads nothing');
+});
+
+test('candidates page through every badge once, searched or not', async () => {
+  const root = { ...admin, isAdmin: true };
+  for (let index = 100; index < 160; index += 1) {
+    content.push(thing(`own-${index}`, { name: index % 3 ? 'Odd' : 'Third', renderComponent: { id: index === 130 ? 'missing' : 'drawing' } }, { ownerId: 'admin' }));
+  }
+  const all = async (query: string) => {
+    const pages: string[][] = [];
+    for (let cursor: string | null = ''; cursor !== null; ) {
+      const { body } = await get(`candidates=1${query}&cursor=${cursor}`, root);
+      pages.push(body.badges.map((entry: any) => entry.id));
+      cursor = body.nextCursor;
+    }
+    return pages;
+  };
+  const drawable = Array.from({ length: 60 }, (_, index) => index + 100).filter((index) => index !== 130);
+  const pages = await all('');
+  assert.deepEqual(pages.map((page) => page.length), [20, 20, 19]);
+  assert.deepEqual(pages.flat(), drawable.map((index) => `own-${index}`));
+  // Exactly one full page of matches ends without an empty extra page.
+  const thirds = drawable.filter((index) => index % 3 === 0).map((index) => `own-${index}`);
+  assert.deepEqual(await all('&q=third'), [thirds]);
+  assert.equal(thirds.length, 20);
+  assert.equal((await get('candidates=1&cursor=%24ne', root)).response.status, 400);
 });
 
 test('malformed ids are ignored and never reach a query', async () => {
