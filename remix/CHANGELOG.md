@@ -27,6 +27,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   that folder; before, the field was dropped without a word. It only narrows a
   search. APIs: `api.actions-run` 1.52.0, `api.things` 1.85.0,
   `api.things-update` 1.45.0. **Claude (AI)**
+- 2026-12-24: **Maps with many markers stay quick.** A marker draws again only
+  when something it reads can have changed. A filter the markers do not read and
+  zooming no longer redraw them, nor does typing elsewhere in the Component that
+  holds the map. What markers show is the same as before. **Claude (AI)**
 - 2026-12-24: **An imported app uses its own Things.** When you import an app
   from a file, the requests, conditions and calculations in its Actions now
   point at the imported Things and the imported folder. Before, they kept the

@@ -799,6 +799,10 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
   shared writer who adds a private `ttAction` or image inside a marker must get
   403; `sharedReferencePositions.integration.test.ts` checks every other
   position there. Run `test:maps` and `test:component-map-markers:browser` (synthetic SDK, no token).
+- [ ] After a change to maps, marker scope, `templateReads`, `rowReads` or the
+  expression memo, run `test:map-marker-redraws:browser`: an unread key and a zoom
+  redraw no marker, and after random changes to points, page state, item state
+  and zoom no marker shows old content.
 
 ## Linux and Windows native password bridge
 

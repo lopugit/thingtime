@@ -17,7 +17,7 @@ import { componentPageHref, componentNavigationState } from '../Builder/componen
 import { ComponentAttachments, ComponentMedia } from '../Builder/ComponentAttachments';
 import { ComponentDiscussion } from '../Builder/ComponentDiscussion';
 import { ComponentMap } from '../Builder/ComponentMap';
-import { ComponentMapbox } from '../Builder/Maps/ComponentMapbox';
+import { ComponentMapbox, type MarkerReads } from '../Builder/Maps/ComponentMapbox';
 import { ComponentDialog, ComponentForm, ComponentCountdown, NativeControlsEnabled, ComponentDisplayOnly, ComponentInFlowOnly, BuilderEditing } from '../Builder/NativeComponentControls';
 import { ComponentUpload } from '../Builder/ComponentUpload';
 import { ComponentEffect } from '../Builder/ComponentEffect';
@@ -34,6 +34,7 @@ import {
 	HTML_VOID_TAGS as VOID_TAGS
 } from './htmlRenderPolicy';
 import { deferredListOf, markerTemplateOf, rowItemKeyOf, rowKeyOf, type DeferredList, type MarkerTemplate } from '../ComponentsLibrary/componentTemplate';
+import { sameDrawing } from '../ComponentsLibrary/templateRows';
 import { REORDER_SKIP_TAGS, TemplateReorder } from './TemplateReorder';
 import { VirtualRows } from './VirtualRows';
 import { scrollToTarget, targetId, useReveal } from './reveal';
@@ -556,16 +557,19 @@ function RevealElement({ tag, props, reveal, behavior, block, live, rootRef, chi
 // One keyed row of a ttEach. React keeps its DOM when the list around it
 // changes, and skips it entirely while the resolver hands back the same node
 // (templateRows.ts): an unchanged card is not rendered again.
-const KeyedRow = React.memo(
-	function KeyedRow({ node, depth, state }: { node: HtmlThingNode; depth: number; state: RenderState }) {
-		return <>{renderNode(node, 0, depth, state)}</>;
-	},
-	(before, after) =>
+type DrawnPart = { node: HtmlThingNode | HtmlThingNode[]; depth: number; state: RenderState };
+const sameDrawnPart = (before: DrawnPart, after: DrawnPart) =>
 		before.node === after.node && before.depth === after.depth && before.state.budget.unlimited && after.state.budget.unlimited &&
-		before.state.displayOnly === after.state.displayOnly && before.state.mediaUrl === after.state.mediaUrl && before.state.runsFor === after.state.runsFor &&
+		before.state.displayOnly === after.state.displayOnly && before.state.inFlowOnly === after.state.inFlowOnly && before.state.mediaUrl === after.state.mediaUrl && before.state.runsFor === after.state.runsFor &&
 		before.state.neighbour === after.state.neighbour && before.state.rootRef === after.state.rootRef && before.state.live === after.state.live &&
-		before.state.editing === after.state.editing && before.state.reorderRows === after.state.reorderRows
-);
+		before.state.editing === after.state.editing && before.state.reorderRows === after.state.reorderRows;
+const KeyedRow = React.memo(function KeyedRow({ node, depth, state }: DrawnPart) {
+	return <>{renderNode(node as HtmlThingNode, 0, depth, state)}</>;
+}, sameDrawnPart);
+// What one map marker drew, skipped in the same way.
+const MarkerNodes = React.memo(function MarkerNodes({ node, depth, state }: DrawnPart) {
+	return <>{renderChildren(node, depth, state)}</>;
+}, sameDrawnPart);
 
 // Plain text of authored children (a tt-link-preview's description).
 const textContentOf = (children: HtmlThingNode[] | HtmlThingNode | undefined, depth = 0): string => {
@@ -627,21 +631,24 @@ function HtmlMapbox({ node, depth, state }: { node: Exclude<HtmlThingNode, strin
 		const content = template
 			? <MarkerContent template={template} depth={depth} state={state} patient={patient} onHeld={setHeld} />
 			: children === undefined || children === null || (Array.isArray(children) && !children.length) ? undefined : <>{renderChildren(children, depth, state)}</>;
-		return <ComponentMapbox {...node.props} markerContent={content} />;
+		return <ComponentMapbox {...node.props} markerContent={content} markerReads={template ? { map: template.readsMap } : undefined} />;
 	}, [node, template, depth, state, patient]);
 	return <>{map}{held && held === template && !patient ? <KeepDrawing onContinue={() => setPatient(true)} /> : null}</>;
 }
 
 // The markers of one map share one time allowance. Those that do not fit wait
-// for the one "Keep drawing" beside the map.
+// for the one "Keep drawing" beside the map. A marker that
+// is worked out again and gives what it already shows is not drawn again.
 function MarkerContent({ template, depth, state, patient, onHeld }: { template: MarkerTemplate; depth: number; state: RenderState; patient: boolean; onHeld: (template: MarkerTemplate) => void }) {
 	const id = React.useId();
 	const point = React.useContext(ComponentDataScope);
+	const shown = React.useRef<unknown>(undefined);
 	const content = drawn(() => template.draw('markerGroup' in point ? point : {}, id, patient));
 	const heavy = content === HEAVY;
+	if (!heavy && !sameDrawing(shown.current, content)) shown.current = content;
 	React.useLayoutEffect(() => { if (heavy) onHeld(template); }, [heavy, template, onHeld]);
 	React.useEffect(() => () => template.release(id), [template, id]);
-	return heavy ? null : <>{renderChildren(content as HtmlThingNode[], depth, { ...state, take: state.budget.part(`marker:${id}`) })}</>;
+	return heavy ? null : <MarkerNodes node={shown.current as HtmlThingNode[]} depth={depth} state={{ ...state, take: state.budget.part(`marker:${id}`) }} />;
 }
 
 // Each child is a slide. A repeated list stays unresolved until a slide shows.
@@ -695,8 +702,8 @@ function HtmlBlockImage({ elementProps, fallback }: { elementProps: Record<strin
 }
 
 /** Individual Builder elements share the exact HTML allowlist and URL policy. */
-export function HtmlBlockElement({ tag, attributes, editorProps, children, markerContent, mode }: {
- tag: string; attributes?: Record<string, unknown>; editorProps?: Record<string, any>; children?: React.ReactNode; markerContent?: React.ReactNode;
+export function HtmlBlockElement({ tag, attributes, editorProps, children, markerContent, markerReads, mode }: {
+ tag: string; attributes?: Record<string, unknown>; editorProps?: Record<string, any>; children?: React.ReactNode; markerContent?: React.ReactNode; markerReads?: MarkerReads;
  // Defaults to static: autoFocus and autoPlay need a caller that knows the page is live.
  mode?: HtmlRenderMode;
 }) {
@@ -708,7 +715,7 @@ export function HtmlBlockElement({ tag, attributes, editorProps, children, marke
  if (tag === 'tt-pdf') return <div {...editorProps}>{editorProps?.onClick ? children : <PdfDocument {...attributes} renderedChildren={children} />}</div>;
  if (tag === 'tt-pdf-page') return <div {...editorProps}><PdfPageCanvas /></div>;
  if (tag === 'tt-media-pipeline') return <LocalMediaPipeline pipeline={attributes?.pipeline} editorProps={editorProps}>{children}</LocalMediaPipeline>;
- if (tag === 'tt-mapbox') return <div {...editorProps}><ComponentMapbox {...attributes} markerContent={markerContent} /></div>;
+ if (tag === 'tt-mapbox') return <div {...editorProps}><ComponentMapbox {...attributes} markerContent={markerContent} markerReads={markerReads} /></div>;
  if (tag === 'tt-upload') return <div {...editorProps}><ComponentUpload {...attributes} /></div>;
  // The style scope is the block's own box, as a template tt-style draws one box.
  if (tag === 'tt-style') return <ComponentStyle rules={attributes?.rules} keyframes={attributes?.keyframes} container={attributes?.container} boxProps={editorProps}>{children}</ComponentStyle>;
