@@ -13,6 +13,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+### Graphify works without AI (2026-12-23)
+
+- AI doc extraction is off at the owner's request. `scripts/graphify update .` covers code and docs.
+- `.graphifyignore` skips the React copies and generated bundles in `docs/design`, which made up a third of the graph.
+
 - 2026-12-23: **You can let other people run one of your Actions.** An Action
   you own has a new **Who can run this** section, on its page and in the share
   dialog. Tick people or groups, then tick exactly what their runs may read,
