@@ -234,6 +234,8 @@ export type ThingViewProps = {
 	// live poll wiring for poll things (server tally + optimistic vote handler,
 	// supplied by PostCard) — passed through to the kind renderer's context
 	poll?: PollRenderPollContext;
+	// no surface, radius or padding around the data tree (a post's bare frame)
+	bare?: boolean;
 };
 
 export const ThingView = (props: ThingViewProps) => {
@@ -298,10 +300,10 @@ export const ThingView = (props: ThingViewProps) => {
 	return (
 		<Box position="relative" maxWidth="100%">
 			<Box
-				borderRadius="var(--tt-radius-md, 12px)"
-				background="var(--tt-surface, #fafafb)"
-				paddingX={3}
-				paddingY={2}
+				borderRadius={props.bare ? undefined : 'var(--tt-radius-md, 12px)'}
+				background={props.bare ? undefined : 'var(--tt-surface, #fafafb)'}
+				paddingX={props.bare ? 0 : 3}
+				paddingY={props.bare ? 0 : 2}
 				maxWidth="100%"
 				maxHeight="560px"
 				overflow="auto"

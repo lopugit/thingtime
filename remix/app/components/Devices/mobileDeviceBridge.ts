@@ -7,6 +7,10 @@ export const supportsMobileDevice = (bridge: ThingtimeNativeBridge | undefined =
 export const supportsMobileBackgroundPresence = (bridge: ThingtimeNativeBridge | undefined = getNativeBridge()): boolean =>
 	Boolean(supportsMobileDevice(bridge) && bridge?.platform === 'ios' && Number(bridge.devicePairingVersion?.split('.')[1]) >= 1);
 
+/** Repair and take over name an existing device, which older apps would ignore. */
+export const supportsMobileDeviceRelink = (bridge: ThingtimeNativeBridge | undefined = getNativeBridge()): boolean =>
+	Boolean(supportsMobileDevice(bridge) && Number(bridge?.devicePairingVersion?.split('.')[1]) >= 3);
+
 export function requestMobileDevicePresence(ownerId: string, signal: AbortSignal): Promise<MobileDeviceStatus> {
 	return requestMobileDevice(ownerId, supportsMobileBackgroundPresence() ? 'presence' : 'status', signal);
 }
@@ -38,11 +42,12 @@ export function parseMobileDeviceResult(value: unknown, expected: { requestId: s
 // callers or letting one caller cancel another caller's identity check.
 let deviceRequests: Promise<unknown> = Promise.resolve();
 export function requestMobileDevice(ownerId: string, action: 'status' | 'pair' | 'presence', signal: AbortSignal,
-    binding?: { expectedDeviceId: string; assertCurrent(): void }): Promise<MobileDeviceStatus> {
+    binding?: { expectedDeviceId: string; assertCurrent(): void }, relinkDeviceId?: string): Promise<MobileDeviceStatus> {
     if (signal.aborted) return Promise.reject(new DOMException('Device request cancelled', 'AbortError'));
     const bridge = getNativeBridge();
     if (!supportsMobileDevice(bridge)) return Promise.reject(new Error('Mobile device pairing requires an updated Thingtime app.'));
     if (action === 'presence' && !supportsMobileBackgroundPresence(bridge)) return Promise.reject(new Error('Background presence requires an updated Thingtime iOS app.'));
+    if (relinkDeviceId && !supportsMobileDeviceRelink(bridge)) return Promise.reject(new Error('Update the Thingtime app on this device to repair or take over a device.'));
     const origin = window.location.origin;
     const check = () => {
         if (signal.aborted || window.location.origin !== origin || getNativeBridge() !== bridge)
@@ -51,7 +56,7 @@ export function requestMobileDevice(ownerId: string, action: 'status' | 'pair' |
     };
     const run = deviceRequests.then(async () => {
         check();
-        const result = await requestMobileDeviceNow(ownerId, action, signal);
+        const result = await requestMobileDeviceNow(ownerId, action, signal, relinkDeviceId);
         check();
         if (binding && result.state === 'paired' && result.deviceId !== binding.expectedDeviceId)
             throw Error('Reconnect this device before transferring files.');
@@ -65,7 +70,7 @@ export function requestMobileDevice(ownerId: string, action: 'status' | 'pair' |
     });
 }
 
-function requestMobileDeviceNow(ownerId: string, action: 'status' | 'pair' | 'presence', signal: AbortSignal): Promise<MobileDeviceStatus> {
+function requestMobileDeviceNow(ownerId: string, action: 'status' | 'pair' | 'presence', signal: AbortSignal, relinkDeviceId?: string): Promise<MobileDeviceStatus> {
 	const bridge = getNativeBridge();
 	if (!supportsMobileDevice(bridge)) return Promise.reject(new Error('Mobile device pairing requires an updated Thingtime app.'));
 	if (action === 'presence' && !supportsMobileBackgroundPresence(bridge)) return Promise.reject(new Error('Background presence requires an updated Thingtime iOS app.'));
@@ -91,7 +96,7 @@ function requestMobileDeviceNow(ownerId: string, action: 'status' | 'pair' | 'pr
 		window.addEventListener(nativeBridgeMessageEvent, listener);
 		signal.addEventListener('abort', abort, { once: true });
 		if (signal.aborted) { abort(); return; }
-		try { bridge!.postMessage({ type: 'mobile-device', payload: { ...expected, action, ...(action === 'presence' ? { enabled: true } : {}) } }); }
+		try { bridge!.postMessage({ type: 'mobile-device', payload: { ...expected, action, ...(action === 'presence' ? { enabled: true } : {}), ...(relinkDeviceId ? { relinkDeviceId } : {}) } }); }
 		catch (error) { cleanup(); reject(error); }
 	});
 }

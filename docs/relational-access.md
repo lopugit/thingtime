@@ -90,7 +90,7 @@ only; the group must belong to the Action's owner. Only a full account session
 of the owner manages this family: tokens, apps and custom databases get 403.
 
 A grant alone runs nothing. The owner also approves a **run scope** through
-`/api/v1/actions/run-scope` (`api.actions-run-scope` 1.0.0): lists of `read`,
+`/api/v1/actions/run-scope` (`api.actions-run-scope` 1.1.0): lists of `read`,
 `create` and `update` rules naming schema, folder or exact ids, and fields. An
 empty list allows nothing. The scope is saved with a hash of the reviewed
 steps, inputs, capabilities, limits and runtime, so any program edit pauses
@@ -117,6 +117,114 @@ and its own `fail` message. Any other error is reported to them as "This Action
 could not finish"; the owner's run record keeps the detail and names the
 visitor in `runBy`. Timeline names the visitor as the actor on the owner's
 Things. Page loads, refreshes and activations never send `delegated`.
+
+### Keeping access after the owner's own edits
+
+The owner can tick "Keep access after my own edits when the new program still
+fits the approved scope" (`keep` on the run scope, off by default). It is a
+convenience, not a wider permission: every run is still held to the scope.
+
+`updateThing` calls `keepRunsAfterOwnEdit` only when `ownProgramEdit` says the
+request is the owner's own full session on Thingtime itself. The approval then
+moves to the new program if all of these hold:
+
+- the program before the edit was exactly the approved one;
+- it has no step that other people may not run; and
+- each step names a schema and fields that one approved rule covers. A step
+  whose schema or fields only the run decides does not fit.
+
+Otherwise the approval stays on the old program, which pauses runs. So does
+every edit through a token, an app, Lopu, a Character, a collaborator, `PUT`,
+an import or History. The approved rules never change, only the program hash
+and the revision, and the write is compare-and-set on the revision that was
+read.
+
+### One run per request id
+
+`requestId` beside `delegated` (`api.actions-run` 1.50.0) makes a retry safe.
+The server claims a receipt for this visitor, Action and id before the first
+step and stores what the visitor was shown afterwards. The same id again
+returns that answer and runs nothing, after checking access again. Other
+inputs, a run still going, an end nobody recorded and a scope approved since
+then each answer 409 with a `reason`: `request-id-reused`, `result-unknown` or
+`already-ran`. The page sends one id per press. It keeps the id while the
+result is not known, until the inputs change or the visitor says they want to
+send it again.
+
+A receipt is the visitor's own protected row, with the Action as its target.
+It stores the answer only up to 4 KB; a retry of a larger one is told that it
+already ran. Kept answers are dropped when a run grant is removed or the scope
+is saved again. After each run the visitor's receipts older than 30 days go,
+and all but their newest 50 finished ones for that Action. Deleting the Action
+deletes its receipts.
+
+### Reads when a shared page opens
+
+A delegated run normally needs a press. One kind may start by itself: a run
+whose approved scope only reads. Three yeses are needed, and each is checked
+before the run and again before every step.
+
+1. The owner ticks "May load when the page opens" for that Action. It is saved
+   as `load` on the run scope, is off by default, and the server refuses it
+   when the scope creates or updates anything.
+2. The page and the Action have the same owner.
+3. The visitor agreed once for the app, through
+   `POST /api/v1/things/app-consent` (`api.things-app-consent` 1.0.0).
+
+If one is missing, the request is the ordinary read-only shared run. No run
+record is written and the owner is not told who visited.
+
+The agreement is a protected `acl-entry` row **owned by the visitor**, with
+`crystal { family: 'consent', purpose, appOwnerId, pageId? }` and `targetId` set to the
+app root (`app/api/utils/things/appConsent.ts`). It grants nothing: no audience,
+token or run reader matches its family. The app root is the page's top-level
+Builder app folder, or the page itself. The server works it out; a page never
+sends it. Other features add their own entry to `APP_CONSENT_PURPOSES`.
+Deleting the app root deletes its agreements.
+
+A page can move to another app, and a folder can stop being one. Withdrawing
+therefore also removes the agreements for the page itself, for its folders and
+for every page now in the same app, so none comes back after a later move.
+Agreeing for an app replaces the agreement for the page alone.
+
+### Choosing what is included
+
+`GET` and `POST /api/v1/things/share-items` (`api.things-share-items` 1.0.0,
+`app/api/utils/things/shareItems.ts`) list the parts of a parent Thing and
+change several of them together. Only the owner's own session may use it. The
+parts come from three places:
+
+- **Stored references** of a page or Component, from the same traversal that
+  serves shared pages. `includedByRoot` means that everyone who can open the
+  parent already gets the part, whatever its own audience says. The screen
+  shows it ticked and locked.
+- **Folder children**, in pages of 25. A folder never lends its audience to
+  what is inside, but a shared page in the same app does. `includedBy` names
+  each shared Thing of the app that hands the part out, with who can open it.
+  `mayBeIncluded` says that not everything could be checked (at most 40 shared
+  Things and three seconds), or that shared rows bring in their kind.
+- **Approved scopes** of the owner's Actions: one line per rule with a count,
+  because Things found by a search are named nowhere in the page.
+
+Read is ticked for what a person or group can really open, by the same rule the
+server uses. A row says when everyone, link holders or a circle can open it,
+and names exclusions as "Blocked on the Thing itself"; those are changed on the
+Thing.
+
+Something another person owns is listed and cannot be ticked. A save sends the
+revision of each part it changes. All changes run in one transaction: one stale
+revision answers 409 and nothing is saved. Things whose audience was never
+stored as rows have no revision, so the list derives one from the stored
+audience. Comment and Edit need `tt:custom`, which makes everyone else
+read-only; the save is refused unless it adds that entry by name, and the
+screen says so first. A save too large for one transaction changes nothing and
+the owner may send it 20 parts at a time. If a later part fails, the screen says
+how many were saved and offers the rest.
+
+The `requestId` of a save is stored in a protected row owned by the sender
+(`crystal.family: 'receipt'`, `app/api/utils/things/requestReceipt.ts`), so a
+retry returns the first answer. It is pruned like the receipt of a run and goes
+with the parent Thing.
 
 ## Other growing authorization collections
 

@@ -396,6 +396,19 @@ These patterns show up again and again — default to them when unsure:
   native pages. Reference docs navigates inside the app in Builder mode (the
   native link reloads the page). Native stays the default; **Customise
   schemas in Builder** opens the page.
+- **Passwords: the Builder page arranges the manager's parts and never sees
+  what they hold (23 December 2026).** In Builder Thingtime `/passwords` draws
+  one page (`thingtime-passwords`). Every region of the password manager was
+  already a set of editable layouts, and people may have saved their own. So
+  the new page places those regions as slots. Copying them into the page would
+  have ignored those saved layouts. The notices, the columns and the open
+  entry's card are blocks. The page's scope (`shell.passwords`) holds layout
+  state only: `unconfigured`, `error`, `view` and which parts have content. A
+  Component on a page can read the whole scope, so no entry, draft, username,
+  vault name or id, search text or import preview may go in it. The page is
+  not remembered for the Builder canvas either, because the error text can
+  come from the server. A test builds the scope from a state full of marked
+  values and fails if one appears. The page has no commands of its own.
 - **Components: the library's frame is a Builder page; the query box and the
   cards stay native.** In Builder Thingtime `/components` draws one page
   (`thingtime-components`): the header, the 💎 Schemas button, the search

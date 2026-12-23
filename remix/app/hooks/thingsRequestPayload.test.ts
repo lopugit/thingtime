@@ -94,6 +94,18 @@ test('unified typed post and comment creation transport explicit presentation me
   }
 });
 
+test('post creation carries the design choice, sends null to clear and omits what is unset', () => {
+	const design = { renderComponent: { id: 'saved-component' }, renderArgs: { accent: 'teal' }, thingFrame: 'bare' };
+	const send = (args: Record<string, unknown>) => JSON.parse(JSON.stringify(buildThingCreateRequestPayload({ type: 'text', text: 'A post', ...args })));
+	const { renderComponent, renderArgs, thingFrame } = send(design);
+	assert.deepEqual({ renderComponent, renderArgs, thingFrame }, design);
+	assert.equal(send({ renderArgs: null }).renderArgs, null);
+	assert.equal(send({ renderComponent: null }).renderComponent, null);
+	for (const key of Object.keys(design)) assert.equal(key in send({}), false);
+	// an own undefined renderComponent key would read as a malformed declaration
+	assert.equal('renderComponent' in buildThingCreateRequestPayload({ type: 'text' }), false);
+});
+
 test('post creation carries the full-width choice', () => {
 	const payload = JSON.parse(JSON.stringify(buildThingCreateRequestPayload({ type: 'text', text: 'A wide game', width: 'full' })));
 	assert.equal(payload.width, 'full');

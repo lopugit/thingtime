@@ -10,8 +10,8 @@ import { StorageMutationError } from '~/api/utils/storage/storageCore';
 // audiences; tokens and apps have no business here).
 //
 // GET    /api/v1/groups                  — your groups + member profiles
-// POST   /api/v1/groups { name, memberIds? }        — create
-// PATCH  /api/v1/groups { id, name?, memberIds? }   — rename / replace members
+// POST   /api/v1/groups { name, description?, memberIds? }        — create
+// PATCH  /api/v1/groups { id, name?, description?, memberIds? }   — rename / replace members
 // PATCH  /api/v1/groups { id, addMemberIds?, removeMemberIds? } — idempotent delta
 // DELETE /api/v1/groups { id } (or ?id=)            — delete (removes members)
 
@@ -42,14 +42,14 @@ export const action = async ({ request }: { request: Request }) => {
 
   try {
     if (method === 'POST') {
-      const result = await createGroup(user.id, { name: body?.name, memberIds: body?.memberIds });
+      const result = await createGroup(user.id, { name: body?.name, description: body?.description, memberIds: body?.memberIds });
       if (result.ok === false) return json({ ok: false, error: result.error }, { status: result.status });
       return json({ ok: true, group: result.group }, { status: 201 });
     }
 
     if (method === 'PATCH') {
       const result = await updateGroup(user.id, body?.id, {
-        name: body?.name, memberIds: body?.memberIds,
+        name: body?.name, description: body?.description, memberIds: body?.memberIds,
         addMemberIds: body?.addMemberIds, removeMemberIds: body?.removeMemberIds
       });
       if (result.ok === false) return json({ ok: false, error: result.error }, { status: result.status });

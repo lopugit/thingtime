@@ -307,7 +307,7 @@ describe('ignore presets', () => {
       { version: 5, customIgnores: DEFAULT_INDEXING_SETTINGS.customIgnores, includeHidden: false, maxEntries: 9 },
       'macos',
     );
-    expect(migrated.version).toBe(6);
+    expect(migrated.version).toBe(INDEXING_SETTINGS_VERSION);
     expect(hasIgnorePreset(migrated.customIgnores, preset('macos'))).toBe(true);
     expect(hasIgnorePreset(migrated.customIgnores, preset('windows'))).toBe(false);
     // Version 5 choices are not reset by the version 6 migration.
@@ -320,6 +320,22 @@ describe('ignore presets', () => {
     const custom = [{ kind: 'regex' as const, pattern: '^mine/' }];
     expect(normalizeIndexingSettings({ version: 5, customIgnores: custom }, 'linux').customIgnores).toEqual(custom);
     expect(normalizeIndexingSettings({ version: 5 }).customIgnores).toEqual(DEFAULT_INDEXING_SETTINGS.customIgnores);
+  });
+
+  it('adds the Time Machine rules once to a ticked macOS preset, and not to an unticked one', () => {
+    const timeMachine = preset('macos').rules.filter((rule) => /backup|timemachine/i.test(rule.pattern));
+    expect(timeMachine).toHaveLength(4);
+    const ticked = withIgnorePreset([{ kind: 'glob', pattern: '**/build/**' }], preset('macos'), true).filter(
+      (rule) => !timeMachine.some((added) => added.pattern === rule.pattern),
+    );
+    const upgraded = normalizeIndexingSettings({ version: 6, customIgnores: ticked }, 'macos');
+    expect(upgraded.customIgnores).toEqual([...ticked, ...timeMachine]);
+
+    // Removing them afterwards is the user's choice and stays.
+    expect(normalizeIndexingSettings({ ...upgraded, customIgnores: ticked }, 'macos').customIgnores).toEqual(ticked);
+    const unticked = DEFAULT_INDEXING_SETTINGS.customIgnores;
+    expect(normalizeIndexingSettings({ version: 6, customIgnores: unticked }, 'macos').customIgnores).toEqual(unticked);
+    expect(normalizeIndexingSettings({ version: 6, customIgnores: ticked }, 'linux').customIgnores).toEqual(ticked);
   });
 });
 

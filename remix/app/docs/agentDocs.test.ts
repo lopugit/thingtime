@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { AGENT_DOC_PATH, agentDoc, injectReadableDocs, llmsText, readableDocsHtml } from './agentDocs';
-import { builderGuideSections, pitfallDeleteActionExample, type BuilderGuideSection } from './builderGuide';
+import { builderGuideSections, pitfallDeleteActionExample, postDesignExample, type BuilderGuideSection } from './builderGuide';
 import { TEMPLATE_SCHEMA_PATH, TEMPLATE_SCHEMA_VERSION } from './templateSchema';
-import { sanitizeActionCrystal } from '../schemas/registry';
+import { sanitizeActionCrystal, validateThingtimeCrystal } from '../schemas/registry';
+import { EXAMPLE_POST_DESIGN_SCOPE, POST_PART_NAMES } from '../components/Feed/postDesign';
+import { isPostDesign } from '../components/Feed/postDesignChoices';
 
 const origin = 'https://thingtime.example';
 const sections = builderGuideSections as BuilderGuideSection[];
@@ -104,4 +106,18 @@ test('the common-pitfalls section reaches every agent doc with working examples'
 	for (const doc of [markdown, full, guide]) assert.ok(doc.includes('"defaultValue": "best"'), 'the select example uses defaultValue');
 	assert.match(schema.$defs.uiOperation.properties.persist.description, /never on pg\/lim/);
 	assert.ok(schema.description.includes(`${origin}/docs/builder/pitfalls.md`));
+});
+
+test('the post-designs section documents every part and scope field with a valid example', () => {
+	const markdown = agentDoc('/docs/builder/post-designs.md', origin)?.body ?? '';
+	const parts = markdown.split('\n').find((line) => line.startsWith('Post parts')) ?? '';
+	for (const part of POST_PART_NAMES) assert.match(parts, new RegExp(`\\b${part}\\b`), part);
+	const paths = (value: object, prefix: string): string[] =>
+		Object.entries(value).flatMap(([key, entry]) => (entry && typeof entry === 'object' && !Array.isArray(entry) ? paths(entry, `${prefix}.${key}`) : [`${prefix}.${key}`]));
+	for (const path of paths(EXAMPLE_POST_DESIGN_SCOPE, 'post')) assert.ok(markdown.includes(path), path);
+	const sanitized = validateThingtimeCrystal(['component'], postDesignExample);
+	assert.ok(sanitized.ok, JSON.stringify(sanitized));
+	assert.ok(isPostDesign({ render: postDesignExample.render }));
+	assert.doesNotMatch(JSON.stringify(postDesignExample), /ttTemplates|ttUse|ttSlot/);
+	assert.ok(llmsText(origin).includes(`${origin}/docs/builder/post-designs.md`));
 });

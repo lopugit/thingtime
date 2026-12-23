@@ -28,7 +28,7 @@ function fixture(flush: () => Promise<void>, retire: () => Promise<void>) {
 		capturePostEditorValue: async () => doc, postTextEditorRef: { current: null }, setPostEditorValue: () => {},
 		accountDraft: { capture: (value: any) => captures.push(value), flush, retire }, draftContent: {}, draftSnapshot: '{}',
 		draftAttachments: [], crypto: { randomUUID }, type: 'text', blocksToText: () => 'Exact latest text', showListing: false,
-		composerAttachments: [], layoutSpans: {}, mediaDefaults: undefined, mediaStyles: {}, layoutMode: 'auto', parsedTags: [], isComment: false, isEdit: false, editsComment: false, inThread: false,
+		composerAttachments: [], layoutSpans: {}, mediaDefaults: undefined, mediaStyles: {}, layoutMode: 'auto', designFields: {}, parsedTags: [], isComment: false, isEdit: false, editsComment: false, inThread: false,
 		user: { id: 'fixture-owner' }, visibility: 'private', postTitle: '', subspaceId: null, showPhotos: false,
 		clonePostJson: (value: unknown) => structuredClone(value), lopu: (value: any) => notifications.push(value),
 		reset: () => { pending.current = null; }, onPosted: (value: any) => posted.push(value),

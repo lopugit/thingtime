@@ -5,14 +5,17 @@ import { Box, Button, Drawer, DrawerBody, DrawerCloseButton, DrawerContent, Draw
 import { ChevronRight, CircleAlert, LockKeyhole, Maximize2, MoreHorizontal, WifiOff } from 'lucide-react';
 import { Link as RouterLink } from 'react-router';
 
+import { useAutomationSwitch } from '~/automation/useAutomationSwitches';
 import { DRAWER_MODAL_OVERLAY_Z, DRAWER_MODAL_Z } from '~/components/Nav/Drawer/useDrawer';
 
-import { DEVICE_STATUS_TEXT, deviceServicePresentation } from './deviceStatusPresentation';
+import { DEVICE_STATUS_TEXT, deviceLastSeenLabel, deviceServicePresentation } from './deviceStatusPresentation';
 import { resolvedDevicePresence, DeviceHealthBadges, DeviceStatusPill, formatDeviceLastSeen } from './DeviceCard';
 import { DeviceApplications } from './DeviceApplications';
 import { DeviceAudioControls } from './DeviceAudioControls';
 import { DeviceApprovalCard } from './DeviceApprovalCard';
 import { DeviceCommandTimeline } from './DeviceCommandTimeline';
+import { DeviceConnectionSettings } from './DeviceConnectionSettings';
+import { offlineDeviceExplanation } from './deviceConnection';
 import { DeviceConnectors } from './DeviceConnectors';
 import { DeviceDashboard } from './DeviceDashboard';
 import { DeviceLocationWorkspace } from './DeviceLocationWorkspace';
@@ -108,7 +111,7 @@ const Section = ({
 				</Box>
 			</Flex>
 			<Box hidden={!expanded} id={panelId}>
-				{(section === 'files' || section === 'sync') && !expanded ? null : children}
+				{(section === 'files' || section === 'sync' || section === 'connection') && !expanded ? null : children}
 			</Box>
 		</Box>
 	);
@@ -171,6 +174,8 @@ export type DeviceDetailsDrawerProps = {
 	screenStartInput?: Record<string, unknown> | null;
 	onContextMenu?: (deviceId: string, event: React.MouseEvent) => void;
 	onPermissionModeChange?: (deviceId: string, mode: DeviceExecutionPermissionMode) => void | Promise<void>;
+	/** Reloads the device list after its connection changed. */
+	onConnectionChanged?: () => unknown;
 };
 
 export const DeviceDetailsDrawer = memo(
@@ -190,6 +195,7 @@ export const DeviceDetailsDrawer = memo(
 		screenAvailability,
 		screenStartInput = null,
 		onPermissionModeChange,
+		onConnectionChanged,
 		onContextMenu
 	}: DeviceDetailsDrawerProps) => {
 		const [drawerWidth, setDrawerWidth] = React.useState(DEVICE_DRAWER_DEFAULT_WIDTH);
@@ -220,11 +226,9 @@ export const DeviceDetailsDrawer = memo(
 		const permissionMode = summary?.permissionMode || 'always-allow';
 		const deviceId = state?.deviceId || null;
 		const serviceControl = controlFor?.(localServiceAction, 'service');
-		const pairingControl = summary?.pairingStatus !== 'paired' ? controlFor?.('begin-pairing', 'pairing') : null;
+		const reportingEnabled = useAutomationSwitch('mac.node');
 		const nodeBlockedMessage =
-			(!serviceControl?.policy.allowed && serviceControl?.policy.message) ||
-			(!pairingControl?.policy.allowed && pairingControl?.policy.message) ||
-			null;
+			(!serviceControl?.policy.allowed && serviceControl?.policy.message) || null;
 
 		React.useEffect(() => {
 			const clampToViewport = () => {
@@ -397,6 +401,25 @@ export const DeviceDetailsDrawer = memo(
 								<Section deviceId={state.deviceId} key={`overview:${state.deviceId}`} section="overview" label="Device overview" summary={battery || summary.system?.model || summary.platform}>
 									<DeviceDashboard deviceId={state.deviceId} ownerId={ownerId} snapshot={snapshot} presence={presence} now={now} />
 								</Section>
+								{ownerId && (
+									<Section
+										deviceId={state.deviceId}
+										key={`connection:${state.deviceId}`}
+										section="connection"
+										label="Connection settings"
+										summary={summary.pairingStatus === 'revoked' ? 'Not paired' : `Paired · ${deviceLastSeenLabel(summary.lastSeenAt, now)}`}
+									>
+										<DeviceConnectionSettings
+											key={state.deviceId}
+											now={now}
+											onChanged={onConnectionChanged}
+											ownedDeviceIds={ownedDeviceIds}
+											ownerId={ownerId}
+											pairedDeviceIds={pairedDeviceIds}
+											summary={summary}
+										/>
+									</Section>
+								)}
 								{ownerId && <Section deviceId={state.deviceId} key={`location:${state.deviceId}`} section="location" label="Location history"><DeviceLocationWorkspace ownerId={ownerId} deviceId={state.deviceId} model={summary.system?.model} platform={summary.platform} /></Section>}
 								{isWatch ? (
 									<Section deviceId={state.deviceId} key={`watch:${state.deviceId}`} section="watch" label="Watch sync & health" summary={summary.syncStatus || 'paired'}>
@@ -406,9 +429,7 @@ export const DeviceDetailsDrawer = memo(
 									<>
 								{presence !== 'online' ? (
 									<Notice neutral icon={<WifiOff aria-hidden size={15} />}>
-										{presence === 'stale'
-											? 'This device has stopped reporting recently. Queueable actions can wait for it to reconnect.'
-											: 'This device is offline. Live state may be stale, and unsupported offline actions remain disabled.'}
+										{offlineDeviceExplanation(summary, presence, reportingEnabled)}
 									</Notice>
 								) : null}
 								{snapshot?.observed.locked ? (
@@ -498,15 +519,11 @@ export const DeviceDetailsDrawer = memo(
 									/>
 								</Section>
 
-								<Section advanced deviceId={state.deviceId} key={`node:${state.deviceId}`} label="Node & pairing" section="node">
+								<Section advanced deviceId={state.deviceId} key={`node:${state.deviceId}`} label="Node service" section="node">
 									<Box>
 										<Flex alignItems="center" gap={1.5} wrap="wrap">
 											<DeviceStatusPill
 												{...deviceServicePresentation(summary.serviceStatus, summary.lastSeenAt, now)}
-											/>
-											<DeviceStatusPill
-												label={`pairing · ${summary.pairingStatus}`}
-												tone={summary.pairingStatus === 'paired' ? 'positive' : 'warning'}
 											/>
 											<DeviceStatusPill
 												label={`transport · ${summary.transportStatus}`}
@@ -523,16 +540,6 @@ export const DeviceDetailsDrawer = memo(
 												onAction={onAction}
 												variant="ghost"
 											/>
-											{summary.pairingStatus !== 'paired' ? (
-												<DevicePolicyButton
-													action="begin-pairing"
-													controlFor={controlFor}
-													controlKey="pairing"
-													deviceId={state.deviceId}
-													label="Pair device"
-													onAction={onAction}
-												/>
-											) : null}
 										</Flex>
 										{nodeBlockedMessage ? (
 											<Text color="var(--tt-muted, #71717a)" fontSize="10px" lineHeight="1.35" marginTop={1.5} textAlign="right">
