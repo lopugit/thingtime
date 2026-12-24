@@ -13,6 +13,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **The id of a deleted Thing stays with its account.** A new Thing
+  of another account cannot take it: the answer is the one for an id that is in
+  use (POST 409, PUT 404). The owner can create it again or recover it from
+  History. A limited access token, or an app with its own data, can use the id
+  again for a Thing that it made or deleted (`api.things` 1.87.1). A shared page
+  leaves a Component out when the owner's own one of that name is not open to the
+  reader. The integration suites no longer sleep through an hourly limit.
+  **Claude (AI)**
 - 2026-12-24: **One order for Things with the same name.** When several Things of
   one owner hold the same key, name or route, the one that answers no longer
   depends on the last save. A Thing made by a limited access token, or as an

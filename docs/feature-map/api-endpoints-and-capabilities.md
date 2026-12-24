@@ -1512,6 +1512,13 @@ sorts by itself. The id of a Thing that gives way answers after the name. With
 unmarked Action, Component, schema or page. Tests:
 `webpages/nameRanking.integration.test.ts`, `auth/tokenNames.integration.test.ts`.
 
+`api.things` 1.87.1: the id of a deleted Thing stays with its account. `createThing`
+asks `chosenIdWasUsed` (`timeline/publishedHead.ts`) inside the insert transaction
+for every chosen id, so a new route that lets the caller choose an id creates
+through it. A deletion notes on the Published head which limited credential made
+or deleted the Thing (`returnsTo`, from `credential` of the capture). Test:
+`things/chosenId.integration.test.ts`.
+
 `files/upload` (`api.files-upload` 1.0.0) takes file bytes inside the JSON body,
 so its `-get` twin lets a link-only agent upload. It has no `loader` export on
 purpose: the `-get` layer then treats bare arguments as the POST body.
