@@ -165,7 +165,8 @@ export const forkComposition = async (viewer: Viewer, composition: SharedComposi
 			if (plan) crystal = plan.finish(doc, crystal, ids);
 			const result = await deps.create(viewer.id, { ...(comment ? { targetId: ids.get(doc.targetId!) } : {}), ...(plan ? { folderId: plan.folderFor(doc.shareId) } : {}), shareId: ids.get(doc.shareId), thingtime: doc.thingtime, crystal, extended: doc.extended, acl: ['tt:user'], tags: doc.tags }, viewer, null,
 				{ appWritten: doc.appWritten,
-					...(doc.sharedPartIds ? { sharedPartIds: copiedPartIds([...doc.sharedPartIds, ...docs.filter((part) => lendsAudience(doc, part)).map((part) => part.shareId)], ids) } : {}),
+					...(doc.sharedPartIds ? { sharedPartIds: copiedPartIds([...doc.sharedPartIds, ...docs.filter((part) => lendsAudience(doc, part)).map((part) => part.shareId)]
+						.filter((id) => doc.ownerId === viewer.id || ids.has(id)), ids) } : {}),
 					postAttachments: { hasAny: inspected.hasAny, hasVisual: inspected.hasVisual },
 					...(boundFiles.length ? { afterInsert: (comment ? deps.bindComment : deps.bind)(boundFiles) } : {}) });
 			if (isFail(result)) throw new Error(result.error);

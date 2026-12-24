@@ -3310,7 +3310,7 @@ const mutateThingAclEntries = async (viewer: Viewer, id: string, input: readonly
     // An audience change is also an update, and pages answer by their last update.
     const nameHeld = await limitedNameFail(viewer, null, before.ownerId, thingtimeOf(before), crystalOf(before), before);
     if (nameHeld) throw new StorageMutationError(nameHeld.status, 'storage_conflict', nameHeld.error);
-    const parts = family === 'audience' && !remove ? await sharedPartsFor(viewer, before, crystalOf(before), parsed) : {};
+    const parts = family === 'audience' ? await sharedPartsFor(viewer, before, crystalOf(before), (current) => remove ? current.filter((entry) => !parsed.includes(entry)) : [...current, ...parsed]) : {};
     if (isFail(parts)) throw new StorageMutationError(parts.status, 'storage_conflict', parts.error);
     if (options.expectedAclRevision !== undefined && options.expectedAclRevision !== ((before as any)[fields.revision] || null))
       throw new StorageMutationError(409, 'storage_conflict', 'The audience changed after this edit was prepared');
@@ -4762,15 +4762,16 @@ async function* attachedDocuments(root: ThingDoc): AsyncGenerator<ThingDoc> {
 }
 
 /** What sharedParts.ts records with this save, or why the token may not save it.
- * `audience` is what the save makes the audience, or adds to it. */
-const sharedPartsFor = async (viewer: Viewer, doc: ThingDoc, crystal: Record<string, unknown>, audience?: string[]): Promise<Fail | Pick<ThingDoc, 'sharedPartIds' | 'sharedPartTokens'>> => {
+ * `audience` gives the saved audience from the current one. */
+const sharedPartsFor = async (viewer: Viewer, doc: ThingDoc, crystal: Record<string, unknown>, audience?: (current: string[]) => string[]): Promise<Fail | Pick<ThingDoc, 'sharedPartIds' | 'sharedPartTokens'>> => {
   const token = namesAreLimited(viewer) && viewer!.id === doc.ownerId ? viewer : null;
   const names = thingtimeOf(doc).some((kind) => NAMES_PARTS.includes(kind));
   if (!token && !(names && doc.sharedPartIds)) return {};
   const { recordSharedParts } = await import('../actions/sharedComposition');
   // The document may reach new readers, so the token answers for every part of it.
-  const current = token && audience ? await readAllThingAclEntries(doc) : [];
-  const widens = !!token && !!audience?.some((entry) => entry !== ACL_OWNER && !current.includes(entry));
+  const current = token && audience ? await readAllThingAclEntries(doc) : [], next = token && audience ? audience(current) : [];
+  const excludes = (entry: string) => entry.startsWith('-');
+  const widens = next.some((entry) => entry !== ACL_OWNER && !excludes(entry) && !current.includes(entry)) || current.some((entry) => excludes(entry) && !next.includes(entry));
   const reader = token && (await withFriendIds(token));
   // What is attached to it reaches the same readers.
   if (reader && widens) for await (const attached of attachedDocuments(doc)) {
@@ -6385,7 +6386,7 @@ export const updateThing = async (
   // boundary in either direction (publishing private data, or hiding public)
   if (!acl.includes(ACL_INHERIT) && patVisibilityBlocksAcl(viewer, acl)) return patVisibilityFail(viewer);
 
-  const parts = await sharedPartsFor(viewer, doc, validated.crystal, acl);
+  const parts = await sharedPartsFor(viewer, doc, validated.crystal, () => acl);
   if (isFail(parts)) return parts;
 
   // Entering hidden mints a FRESH link key — links that circulated during an
