@@ -232,6 +232,102 @@ async function exercise(context, profile) {
 	await text('Visit 51').waitFor();
 	assert.equal(await persisted(), stored, 'Edit starts from the stored state and leaves it alone');
 
+	// Save sends the template, and the same blocks from Edit as from Builder.
+	const saves = [];
+	for (const name of ['edit', 'builder']) {
+		await page.goto(origin + `/builder?mode=${name}`);
+		await at('secret').waitFor({ state: name === 'edit' ? 'hidden' : 'visible' });
+		await at('row-name').first().waitFor();
+		await close();
+		await page.getByTestId('builder-close').waitFor({ state: 'detached' });
+		await at('row-name').first().click();
+		await page.waitForTimeout(500);
+		await close();
+		await at('row-name').first().dblclick();
+		await page.waitForFunction(() => document.activeElement?.isContentEditable);
+		await page.keyboard.press('ArrowRight');
+		await page.keyboard.type(' today');
+		await page.keyboard.press('Enter');
+		await page.waitForFunction(() => JSON.stringify(window.fixtureBlocks).includes('today'));
+		await open();
+		await page.getByTestId('builder-save').click();
+		await page.waitForFunction(() => window.fixtureSaved);
+		saves.push(await page.evaluate(() => window.fixtureSaved));
+	}
+	assert.match(saves[0], /"text":"\{item\.name\} today"/);
+	assert.doesNotMatch(saves[0], /Visit 1/, 'no drawn value is saved');
+	assert.equal(saves[0], saves[1], 'Edit and Builder save the same page');
+
+	// A page that fills the screen keeps its frame in Edit, between the bars and
+	// beside the Inspector. Only its own list scrolls.
+	const frame = () => page.evaluate(() => {
+		const box = (selector) => { const { top, bottom, left, right, height } = document.querySelector(selector).getBoundingClientRect(); return { top, bottom, left, right, height }; };
+		const drawer = document.querySelector('[data-testid="builder-drawer"]'), region = document.querySelector('[data-block-id="app-list"]');
+		window.scrollTo(0, 500);
+		return { view: innerHeight, width: innerWidth, document: document.documentElement.scrollHeight, scrolled: scrollY, wide: document.documentElement.scrollWidth > innerWidth,
+			bar: box('[data-testid="builder-mode-toolbar"]'), page: box('[data-testid="seamless-page"]'), map: box('[data-testid="seamless-page"] [role="region"]'), list: box('[data-block-id="app-list"]'),
+			drawer: drawer && box('[data-testid="builder-drawer"]'), listScrolls: region.scrollHeight > region.clientHeight + 1 };
+	});
+	const fills = (at, name) => {
+		assert.equal(at.document, at.view, `${name}: the page does not scroll`);
+		assert.equal(at.scrolled, 0, name);
+		assert.equal(at.wide, false, `${name}: no sideways scrolling`);
+		assert.equal(at.page.top, 54, `${name}: under the top bar`);
+		assert.ok(at.page.bottom <= at.bar.top && at.page.height > 300, `${name}: above the Builder's bar ${JSON.stringify(at)}`);
+		assert.ok(Math.abs(at.map.height - at.page.height) <= 1, `${name}: the map has the canvas height ${JSON.stringify(at)}`);
+		assert.ok(Math.abs(at.list.bottom - at.page.bottom) <= 1, `${name}: the list ends with the canvas`);
+		assert.equal(at.listScrolls, true, `${name}: the list scrolls in its own region`);
+	};
+	await page.goto(origin + '/builder?mode=view&app');
+	await text('Visit 51').waitFor();
+	await close();
+	const viewed = await frame();
+	fills(viewed, 'View');
+	await shot('app-view');
+	await page.goto(origin + '/builder?mode=edit&app');
+	await text('Day day-1').waitFor();
+	await text('Visit 51').waitFor();
+	await close();
+	const editing = await frame();
+	await shot('app-edit');
+	fills(editing, 'Edit');
+	assert.deepEqual([editing.page, editing.map, editing.list], [viewed.page, viewed.map, viewed.list], 'Edit lays the page out as View does');
+	await open();
+	const beside = await frame();
+	fills(beside, 'Edit with the Inspector');
+	if (beside.width >= 700) assert.ok(beside.page.right <= beside.drawer.left, 'the canvas ends at the Inspector');
+	else assert.equal(beside.page.right, beside.width, 'a phone has no width to give up');
+	await shot('app-edit-inspector');
+	await close();
+	const region = at('app-list');
+	await region.evaluate((node) => node.scrollTo(0, 900));
+	const row = at('app-name').nth(24);
+	await press(row);
+	await selected('app-name');
+	assert.equal(await outlined('app-name'), 51, 'a row in the scrolled region selects its template');
+	assert.ok(await region.evaluate((node) => node.scrollTop) > 300, 'selecting keeps the scroll position');
+	await close();
+	await shot('app-edit-selected');
+	// The outline of a block without an element of its own follows the scroll.
+	await choose('app-if');
+	const gap = () => page.evaluate(() => {
+		const box = document.querySelector('[data-testid="component-element-chrome"] [data-tone="selected"]'), next = document.querySelector('[data-block-id="app-next"]');
+		return box && Math.abs(box.getBoundingClientRect().top - next.getBoundingClientRect().top);
+	});
+	await at('app-next').scrollIntoViewIfNeeded();
+	await page.locator('[data-testid="component-element-chrome"] [data-tone="selected"]').first().waitFor();
+	const from = await at('app-next').evaluate((node) => node.getBoundingClientRect().top);
+	await region.evaluate((node) => node.scrollBy(0, 60));
+	await page.waitForTimeout(200);
+	assert.equal(Math.round(from - await at('app-next').evaluate((node) => node.getBoundingClientRect().top)), 60);
+	assert.ok(await gap() <= 4, `the outline follows: ${await gap()}`);
+	assert.equal(await page.evaluate(() => scrollY), 0);
+	for (const name of ['layout', 'builder']) {
+		await page.goto(origin + `/builder?mode=${name}&app`);
+		await at('app-row').waitFor();
+		assert.ok(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight), `${name} keeps the scrolling canvas`);
+	}
+
 	// Layout and Builder still draw the page's parts and run nothing.
 	const before = runs.length;
 	for (const name of ['layout', 'builder']) {

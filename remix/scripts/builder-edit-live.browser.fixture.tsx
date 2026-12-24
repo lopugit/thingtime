@@ -15,7 +15,7 @@ import type { WebpageBlock } from '~/components/Builder/webpageBlocks';
 const ui = (inputs: unknown) => ({ type: 'button', 'data-tt-action': '$ui', 'data-tt-action-inputs': inputs });
 const view = (value: string) => ui({ op: 'set', scope: 'page', key: 'view', value, persist: 'local' });
 const list = (action: string) => ({ transparent: true, templateEach: true, source: { action, itemsPath: 'items' } });
-const saved: WebpageBlock[] = [
+const ordinary: WebpageBlock[] = [
 	{ id: 'first-view', type: 'element', tag: 'tt-effect', props: { on: 'mount', run: { op: 'set', scope: 'page', key: 'ready', value: 'yes' } } },
 	{ id: 'title', type: 'element', tag: 'h1', text: 'Garden visits' },
 	{ id: 'day', type: 'element', tag: 'p', text: 'Day {query.dayId}, ready {query.ready}, size {query.size}' },
@@ -56,30 +56,53 @@ const saved: WebpageBlock[] = [
 	] },
 	{ id: 'end', type: 'element', tag: 'p', text: 'End of the page' }
 ];
+// The same visits on a page that fills the screen: a map as high as the page
+// beside a panel whose list scrolls in its own region.
+const app: WebpageBlock[] = [{ id: 'app', type: 'element', tag: 'section', css: { height: '100%', display: 'flex' }, children: [
+	{ id: 'app-map', type: 'element', tag: 'tt-mapbox', css: { flex: '1', 'min-width': '0', height: '100%' }, props: { vaultId: 'fixture-vault', title: 'Visits map', height: '100%', points: [{ id: 'one', coordinates: [145, -37], label: 'First visit' }] } },
+	{ id: 'app-panel', type: 'element', tag: 'aside', css: { width: '50%', 'max-width': '320px', height: '100%', display: 'flex', 'flex-direction': 'column' }, children: [
+		{ id: 'app-title', type: 'element', tag: 'h1', text: 'Day {query.dayId}', css: { 'font-size': '20px', padding: '12px' } },
+		{ id: 'app-list', type: 'element', tag: 'div', css: { flex: '1', 'min-height': '0', overflow: 'auto', padding: '0 12px' }, children: [
+			{ id: 'app-visits', type: 'collection', props: list('fixture-visits'), children: [
+				{ id: 'app-row', type: 'element', tag: 'article', css: { padding: '12px 0', 'border-bottom': '1px solid var(--tt-border, #ddd)' }, children: [
+					{ id: 'app-name', type: 'element', tag: 'strong', text: '{item.name}' },
+					{ id: 'app-if', type: 'condition', condition: { arg: 'item.id', equals: '30' }, children: [{ id: 'app-next', type: 'element', tag: 'p', text: 'Next stop' }] }
+				] }
+			] }
+		] }
+	] }
+] }];
 const componentsByRef = { 'fixture-chip': { id: 'fixture-chip', thingtime: ['component'], crystal: {
 	name: 'Street', args: [{ name: 'street', type: 'string' }], render: { tag: 'span', children: [{ tag: 'em', children: ['{street}'] }] }
 } } };
 
 function Fixture() {
+	const fills = new URLSearchParams(window.location.search).has('app');
+	const saved = fills ? app : ordinary;
 	const [blocks, setBlocks] = React.useState(saved);
 	(window as any).fixtureBlocks = blocks;
 	const inBuilder = window.location.pathname === '/builder';
 	const draft = {
 		resolved: {
 			page: { id: 'fixture-visits', author: { id: 'fixture-owner' }, updatedAt: '2026-12-23T00:00:00.000Z', acl: ['tt:user'], crystal: {
-				name: 'Garden visits', blocks: saved, activationAction: { action: 'fixture-today', cadence: 'open', queryResult: { dayId: 'day.id' } }
+				name: 'Garden visits', ...(fills ? { viewport: 'app' } : {}), blocks: saved, activationAction: { action: 'fixture-today', cadence: 'open', queryResult: { dayId: 'day.id' } }
 			} },
 			source: 'user', componentsByRef
 		},
 		blocks, setBlocks, componentsByRef, loading: false, error: false, dirty: blocks !== saved,
-		discardDraft: () => setBlocks(saved), refresh: () => {}, save: async () => ({ ok: true, id: 'fixture-visits' })
+		discardDraft: () => setBlocks(saved), refresh: () => {}, save: async (options: unknown) => { (window as any).fixtureSaved = JSON.stringify({ blocks, options }); return { ok: true, id: 'fixture-visits' }; }
 	} as unknown as UseWebpageDraft;
 	return <LiveWebpageView builderPageId={inBuilder ? 'fixture-visits' : undefined} draft={draft} />;
 }
 
+// The page frame that Main.tsx puts around a page.
+const Frame = () => <div className="mainFlexRoot" style={{ display: 'flex' }}><div className="mainShiftContainer" style={{ width: '100%' }}>
+	<div className="mainFlexChildrenContainer" style={{ display: 'flex', flexDirection: 'column' }}><div className="ttSiteBlocksPage"><Outlet /></div><footer className="thingtimeFooter">Footer</footer></div>
+</div></div>;
+
 const router = createBrowserRouter([{
 	id: 'root', loader: () => ({ user: { id: 'fixture-owner', accountKind: 'user' }, dataPlane: 'home' }),
-	element: <ChakraProvider theme={theme}><Outlet /></ChakraProvider>,
+	element: <ChakraProvider theme={theme}><Frame /></ChakraProvider>,
 	children: [{ path: '/p/:id', element: <Fixture /> }, { path: '/builder', element: <Fixture /> }, { path: '/elsewhere', element: <h1>Another page</h1> }]
 }]);
 const dark = matchMedia('(prefers-color-scheme: dark)').matches;

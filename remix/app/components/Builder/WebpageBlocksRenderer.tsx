@@ -87,6 +87,8 @@ export type BuilderChrome = {
 	// for now although the live page hides them (liveSelection.ts). Never saved.
 	surface?: HTMLElement | null;
 	shown?: ReadonlySet<string> | null;
+	// Edit only: an app page has no room below its content for another block.
+	fillScreen?: boolean;
 	hoverId: string | null;
 	selectedId: string | null;
 	onHover: (id: string | null) => void;
@@ -1498,7 +1500,7 @@ const BlockList = (props: WebpageBlocksRendererProps & { containerId: string | n
 					/>
 				</BlockErrorBoundary>
 			))}
-			{isRoot && chrome && showLayout ? (
+			{isRoot && chrome && showLayout && !(chrome.fillScreen && !structure) ? (
 				<DropWell containerId={null} index={blocks.length} chrome={chrome} label="Add a block" trailing testIdPrefix={props.testIdPrefix} />
 			) : null}
 		</>
@@ -1647,7 +1649,7 @@ export const WebpageBlocksRenderer = (props: WebpageBlocksRendererProps) => {
  const edit = chrome?.seamlessMode === 'edit';
  const drawnChrome = React.useMemo<BuilderChrome | null | undefined>(() => (edit ? { ...chrome!, hoverId: null, selectedId: null, shown: null } : chrome),
   // eslint-disable-next-line react-hooks/exhaustive-deps -- in Edit only its callbacks count
-  edit ? [edit, chrome!.onHover, chrome!.onSelect, chrome!.onInsert, chrome!.onMove, chrome!.onUpdate, chrome!.onContextMenu, chrome!.onDropFiles, chrome!.onMediaToBlock] : [chrome, null, null, null, null, null, null, null, null]);
+  edit ? [chrome!.fillScreen, chrome!.onHover, chrome!.onSelect, chrome!.onInsert, chrome!.onMove, chrome!.onUpdate, chrome!.onContextMenu, chrome!.onDropFiles, chrome!.onMediaToBlock] : [chrome, null, null, null, null, null, null, null, null]);
  const list = useKept({ ...props, chrome: drawnChrome });
  const content = React.useMemo(() => <BlockList {...list} interactive={!!list.interactive && !held} renderNative={held ? undefined : list.renderNative} containerId={null} />, [list, held]);
  const drawn = props.bare ? content : <Flex flexDirection="column" width="100%" rowGap={4}>{content}</Flex>;

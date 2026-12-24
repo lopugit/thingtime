@@ -28,7 +28,7 @@ import { createPortal, flushSync } from 'react-dom';
 import { useLopu } from '../Lopu/useLopu';
 import { drawerWidthCss, useDrawer, useDrawerLiveWidth, useIsMobileViewport, DRAWER_POPUP_Z, LOPU_WINDOW_Z } from '../Nav/Drawer/useDrawer';
 import { defaultsFromArgs, sanitizeArgSpecs } from '../ComponentsLibrary/componentTemplate';
-import { BuilderDrawer } from './BuilderDrawer';
+import { BuilderDrawer, useBuilderDrawerWidth } from './BuilderDrawer';
 import { BuilderThingMenu } from './BuilderThingMenu';
 import type { BuilderChrome } from './WebpageBlocksRenderer';
 import { useBuilderChrome } from './useBuilderChrome';
@@ -105,6 +105,7 @@ export default function SeamlessPageEditor({
 	fillScreen?: boolean;
 	onFillScreen?: (next: boolean) => void;
 }) {
+	const drawerWidth = useBuilderDrawerWidth();
 	const [drawerOpen, setDrawerOpen] = React.useState(() => window.innerWidth >= 768);
 	const inspectBlock = React.useCallback(() => setDrawerOpen(true), []);
 	const builder = useBuilderChrome(draft, { enabled: mode !== 'view' && !draft.branch?.locked, onInspect: inspectBlock });
@@ -176,9 +177,9 @@ export default function SeamlessPageEditor({
 	);
 	const { hoverId, selectedId } = builder.chrome;
 	const chrome = React.useMemo<BuilderChrome>(
-		() => ({ ...callbacks, seamlessMode: mode, hoverId, selectedId, surface: surface.current, shown }),
+		() => ({ ...callbacks, seamlessMode: mode, hoverId, selectedId, surface: surface.current, shown, fillScreen }),
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- surfaceDocument changes with surface.current
-		[callbacks, mode, hoverId, selectedId, surfaceDocument, shown]
+		[callbacks, mode, hoverId, selectedId, surfaceDocument, shown, fillScreen]
 	);
 	const [pageName, setPageName] = React.useState(draft.resolved?.page?.crystal?.name || 'Untitled page');
 	const [acl, setAcl] = React.useState<string[]>(() => initialPageAudience(draft.resolved?.source, draft.resolved?.page?.acl));
@@ -646,6 +647,8 @@ export default function SeamlessPageEditor({
         }
         [data-testid="builder-controls-layer"] button,
         [data-testid="builder-controls-layer"] a { white-space: nowrap; }
+        /* An app page is laid out beside the Inspector when a phone's width is left for it. */
+        ${drawerOpen ? `@media (min-width: ${drawerWidth + 360}px) { .ttAppCanvas { padding-right: ${drawerWidth}px; } }` : ''}
         #lopuPageViewport .ttBuilderDrawer { max-width: calc(100% - 24px); }
       `}</style>
 

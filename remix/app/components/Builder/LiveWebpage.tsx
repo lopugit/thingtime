@@ -125,10 +125,10 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 	// Edit and View draw the live page; Layout and Builder draw its parts.
 	const livePage = !editorMode || !showsStructure(editorMode);
 	const editSession = React.useMemo<PageEditSession | null>(() => (editorMode === 'edit' ? { interacting: { current: false } } : null), [editorMode]);
-	// An app page keeps the ordinary scrolling canvas while it is being edited
-	// and in the padded container preview. A device-size preview fills its own
+	// An app page keeps the ordinary scrolling canvas in Layout and Builder,
+	// which draw its parts, and in the padded container preview. A device-size preview fills its own
 	// frame; only the page itself resizes the page frame.
-	const appPage = fillScreen && (!editorMode || editorMode === 'view') && !(editorMode && viewport?.presentation === 'container');
+	const appPage = fillScreen && livePage && !(editorMode && viewport?.presentation === 'container');
 	const appFrame = appPage && !(editorMode && viewport);
 	const changeMode = (mode: SeamlessMode) => {
 		setSearchParams(
@@ -347,6 +347,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 		>
 			{!draft.branch && copy.dialog}
 			<SharedPageSurface
+				className={appFrame && editorMode === 'edit' ? 'ttAppCanvas' : undefined}
 				flexDirection="column"
 				width="100%"
 				minWidth={0}
