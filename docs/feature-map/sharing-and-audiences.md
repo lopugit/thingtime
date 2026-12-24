@@ -39,6 +39,8 @@ for migration, concurrency, reporting recovery and verification.
 | One write per request id | `app/api/utils/things/requestReceipt.ts` |
 | What a visitor may run on an open page, the notice and its Stop control | `pageDelegation` in `delegatedRun.ts`, `app/components/Builder/pageDelegation.tsx` |
 | Shared compositions (pages/components embedding media), collaborator writes | `app/api/utils/actions/sharedComposition.ts`, `compositionMediaCore.ts`, `forkCompositionCore.ts` |
+| What a stored reference means: an id of the owner or of Thingtime, then a name, then any other id (`idComesFirst`); a new place that follows a reference uses it too | `app/api/utils/webpages/componentResolutionCore.ts`; callers `webpages.ts`, `actions/execute.ts`, `actions/sharedComposition.ts` (tests: `webpages/nameLookups.integration.test.ts`) |
+| The id a new Action, Component, webpage or schema may take (`idIsHeldName`, `builtInNames`) | `app/api/utils/things/thingNames.ts`, called by `createThing` (same tests) |
 | Fork / private copy of shared Things | `app/components/Sharing/forkThingCore.ts`, `ForkSharedThingButton.tsx`, `app/routes/api/v1/things/fork` |
 | Shared-link context in the client (`key`, `sharedRoot`) | `app/components/Sharing/SharedMedia.tsx`, `sharedMediaCore.ts` |
 | Canonical link copying (never leaks legacy keys) | `app/components/Thingtime/ContextMenu/thingEntityLink.ts` |

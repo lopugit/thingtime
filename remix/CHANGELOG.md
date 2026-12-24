@@ -13,6 +13,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **A key or name means your own Thing first.** An Action key,
+  Component key, page key or schema name finds the Thing of its owner, or the one
+  that ships with Thingtime, before a Thing of another person with that id. Links
+  and references by the id of another person's Thing work as before. A new
+  Action, Component, page or schema may not take an id that is a name of a
+  built-in part or of another person's public Thing (409). APIs: `api.things`
+  1.85.1, `api.actions-run` 1.52.2, `api.webpages-resolve` 1.36.2.
+  **Claude (AI)**
 - 2026-12-24: **A token runs only the Actions it can read.** An access token
   with read limits keeps them inside an Action run: searches, schemas by name
   and `things.ensure` follow the same rule as the Things list. Tokens without
