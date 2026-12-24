@@ -3,6 +3,7 @@
  * Run: TT_PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs node remix/scripts/lidar-scan.browser.mjs <evidence dir>
  */
 import { enableCurrentPageBuilder } from './lib/current-page-builder.mjs';
+import { gotoPage, reloadPage } from './lib/load-page.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp } from 'node:fs/promises';
@@ -85,7 +86,7 @@ async function exercise(context, profile) {
 		return route.fulfill({ json: { ok: true, thing: layout } });
 	});
 	const panel = page.getByRole('region', { name: 'LiDAR scan' });
-	await page.goto(origin + '/lidar-fixture');
+	await gotoPage(page, origin + '/lidar-fixture');
 	await page.getByRole('heading', { name: 'LiDAR scans', exact: true }).waitFor();
 	await panel.getByRole('button', { name: 'Scan with LiDAR' }).waitFor();
 	const scanId = '510fbf8b-5c32-4ddc-8089-c70b392d3aae';
@@ -153,14 +154,14 @@ async function exercise(context, profile) {
 	await page.screenshot({ path: join(evidence, profile + '-library.png'), fullPage: true });
 	await page.getByText('End of Things').scrollIntoViewIfNeeded();
 	assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-	await page.reload();
+	await reloadPage(page);
 	await page.getByRole('heading', { name: 'My LiDAR scans', exact: true }).waitFor();
 	await card.getByRole('button', { name: 'Save this scan', exact: true }).waitFor();
 	await page.evaluate(() => window.lidarFixture.changeIdentity());
 	await card.waitFor({ state: 'detached' });
 	assert.equal((await readActions(page)).at(-1), 'suspend');
 	assert.deepEqual(errors, []);
-	await page.goto(origin + '/lidar-fixture?mode=outdated');
+	await gotoPage(page, origin + '/lidar-fixture?mode=outdated');
 	await page.getByText('Update the Thingtime iOS app to browse all scans and choose Device only or Cloud.').waitFor();
 	assert.equal(await page.getByRole('button', { name: 'Scan with LiDAR', exact: true }).count(), 0);
 }
@@ -177,7 +178,7 @@ async function exerciseBrowserFallback() {
 			await route.fulfill({ response });
 		});
 		const page = await context.newPage();
-		await page.goto(browserOrigin + '/lidar-fixture?mode=browser');
+		await gotoPage(page, browserOrigin + '/lidar-fixture?mode=browser');
 		await page.getByRole('button', { name: 'Open Thingtime scanner' }).waitFor();
 		assert.equal(await page.evaluate(() => window.lidarFixture.appLink()), 'thingtime://scan/lidar?origin=https%3A%2F%2Flidar-scan-fixture.invalid');
 		assert.deepEqual(await readActions(page), []);
