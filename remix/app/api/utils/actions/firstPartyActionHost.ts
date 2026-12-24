@@ -11,7 +11,9 @@ import { withTimelineMutationContext } from '../timeline/mutationContext';
 // Server-only authority supplied by the authenticated chat entry point. It is
 // never serialized into a program, provider prompt, tool input or tool result.
 export type ResolveActionActor = () => Promise<PublicUser | null>;
-type Options = { resolveActor: ResolveActionActor; isAuthorized: () => Promise<boolean>; signal?: AbortSignal };
+type Options = { resolveActor: ResolveActionActor; isAuthorized: () => Promise<boolean>; signal?: AbortSignal;
+	/** What a chat passes each answer through before the Action uses it. */
+	read?: <T>(run: () => Promise<T>) => Promise<T> };
 
 const requireVersion = (feature: string, minimum: string) => {
 	const doc = apiEndpointDocs.find((entry) => `api.${entry.id}` === feature);
@@ -70,10 +72,13 @@ export function createFirstPartyActionHost(actorId: string, options: Options): B
 				signal: options.signal ? AbortSignal.any([signal, options.signal]) : signal,
 				...(step.body === undefined ? {} : { body: JSON.stringify(step.body) })
 			});
-			let response: Response;
-			try { response = await dispatchActionRequest(request, () => currentActor(id, signal)); }
-			catch (error) { if (!(error instanceof Response)) throw error; response = error; }
-			const data = await readActionResponse(response, step.maxResultBytes, request.signal);
+			const send = async () => {
+				let response: Response;
+				try { response = await dispatchActionRequest(request, () => currentActor(id, signal)); }
+				catch (error) { if (!(error instanceof Response)) throw error; response = error; }
+				return { ok: response.ok, status: response.status, data: await readActionResponse(response, step.maxResultBytes, request.signal) };
+			};
+			const { data, ...response } = await (options.read ? options.read(send) : send());
 			await currentActor(id, signal);
 			if (!response.ok || data?.ok === false) throw Object.assign(new Error(data?.error || `Request failed (${response.status})`), { status: response.status });
 			return data;

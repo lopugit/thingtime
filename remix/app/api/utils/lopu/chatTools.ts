@@ -65,6 +65,7 @@ import type * as ActionsModule from '../actions/execute';
 import type * as BrowseModule from '../components/browse';
 import type * as SearchModule from '../things/search';
 import type * as ThingsModule from '../things/things';
+import type { TranscriptGuard } from './transcriptCheck';
 import { inspectThingCrystal, parseThingInspection, withoutPreview } from './thingInspection';
 import type * as SuitesModule from '../webpages/suites';
 import type * as WebpagesModule from '../webpages/webpages';
@@ -1050,6 +1051,7 @@ export type LopuToolContext = {
   readAccessMode: () => Promise<LopuAccessMode>;
   viewer: LopuToolViewer;
   credential?: LopuToolCredential;
+  transcript?: TranscriptGuard;
   resolveActionActor?: ResolveActionActor;
   signal?: AbortSignal;
   context: LopuChatContext;
@@ -1087,9 +1089,10 @@ export const createLopuToolContext = (
   viewer: LopuToolViewer,
   context: LopuChatContext | null | undefined,
   emit: (event: LopuToolEvent) => void,
-  options: { readAccessMode?: () => Promise<LopuAccessMode>; resolveActionActor?: ResolveActionActor; signal?: AbortSignal; approved?: LopuApprovedAction[]; mint?: LopuConfirmationMinter; requestScope?: string; readOnly?: boolean; chatId?: string; credential?: LopuToolCredential } = {}
+  options: { readAccessMode?: () => Promise<LopuAccessMode>; resolveActionActor?: ResolveActionActor; signal?: AbortSignal; approved?: LopuApprovedAction[]; mint?: LopuConfirmationMinter; requestScope?: string; readOnly?: boolean; chatId?: string; credential?: LopuToolCredential; transcript?: TranscriptGuard } = {}
 ): LopuToolContext => ({
   viewer,
+  transcript: options.transcript,
   credential: options.credential,
   readAccessMode: options.readAccessMode ?? (async () => 'ask'),
   requestScope: options.requestScope,
@@ -1536,7 +1539,7 @@ const runCreateAction = async (deps: ServerDeps, ctx: LopuToolContext, callId: s
 
 const runRunAction = async (deps: ServerDeps, ctx: LopuToolContext, callId: string, input: { action: string; inputs: Record<string, unknown> }, authorized: () => Promise<boolean>): Promise<LopuToolResult> => {
   const result = ctx.resolveActionActor
-    ? await (await import('../actions/firstPartyActionHost')).runFirstPartyAction(ctx.viewer, input, { resolveActor: ctx.resolveActionActor, isAuthorized: authorized, signal: ctx.signal })
+    ? await (await import('../actions/firstPartyActionHost')).runFirstPartyAction(ctx.viewer, input, { resolveActor: ctx.resolveActionActor, isAuthorized: authorized, signal: ctx.signal, read: ctx.transcript?.read })
     : await deps.actions.runAction(ctx.viewer, { action: input.action, inputs: input.inputs });
   if (result.ok === false) return { ok: false, error: failText(result) };
   if (result.status === 'prepared') return { ok: false, error: 'This Action needs a first-party account session.' };
@@ -1885,7 +1888,11 @@ const executeLopuTool = async (call: LopuToolCall, ctx: LopuToolContext): Promis
 
 export const runLopuTool = async (call: LopuToolCall, ctx: LopuToolContext): Promise<LopuToolResult> => {
   const { withTimelineMutationContext } = await import('../timeline/mutationContext');
-  return withTimelineMutationContext(ctx.viewer.id, 'ai', () => executeLopuTool(call, ctx));
+  const run = () => withTimelineMutationContext(ctx.viewer.id, 'ai', () => executeLopuTool(call, ctx));
+  if (!ctx.transcript) return run();
+  // Every tool result reaches the model from here, also a read of an earlier turn.
+  const reads = LOPU_TOOL_DEFINITIONS.find(({ name }) => name === call.name)?.mutates !== true;
+  return ctx.transcript.tool(reads ? (call.input as any)?.id : undefined, run, (error) => ({ ok: false, error }));
 };
 
 // Pure helper for prompts/tests: the grammar the tools speak, pulled from code.

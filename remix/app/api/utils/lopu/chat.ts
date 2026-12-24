@@ -2,6 +2,7 @@ import { normalizeVaultProviderEffort } from './userVaultCore';
 import { refreshUnavailableAiModel } from '../ai/modelSync';
 import { normalizeReadReferences, rememberReadReference, restoreReadContext, type LopuReadReference } from './readContext';
 import { looksLikeUnexecutedToolCall } from './toolTextParser';
+import type { TranscriptGuard } from './transcriptCheck';
 import { checkpointResultContext } from './checkpointResults';
 import type { LopuPromptSettings } from './promptSettingsCore';
 import { anthropicMediaContent, isLopuImage, openAiMediaContent, type LopuMedia } from './chatMedia';
@@ -182,6 +183,8 @@ export type LopuChatDependencies = {
 export type LopuChatTurnInput = {
   checkpointResults?: LopuProviderToolResult[];
   readReferences?: LopuReadReference[];
+  // set once a recording was sent in this chat
+  transcript?: TranscriptGuard;
   readAccessMode?: LopuToolContext['readAccessMode'];
   resolveActionActor?: LopuToolContext['resolveActionActor'];
   readNotes?: () => Promise<string[]>;
@@ -1241,6 +1244,7 @@ export async function* streamLopuChatTurn(input: LopuChatTurnInput): AsyncGenera
   const makeContext = (): LopuToolContext =>
     createLopuToolContext(input.viewer, input.context, () => {}, {
       credential: input.credential,
+      transcript: input.transcript,
       requestScope: `${input.chatId}:${input.requestId}`,
       readOnly: input.readOnly,
       resolveActionActor: input.resolveActionActor,

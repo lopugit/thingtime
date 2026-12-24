@@ -134,7 +134,7 @@ export type DeleteLopuChatResult = Fail | { ok: true };
 // `message` is the first (usually only) row; `messages` lists every segment.
 export type LopuUserTurnResult = Fail | { ok: true; message: PublicChatMessage; messages: PublicChatMessage[]; existing?: boolean };
 export type LopuAssistantTurnResult = Fail | { ok: true; messages: PublicChatMessage[]; existing?: boolean };
-export type LoadLopuHistoryResult = Fail | { ok: true; history: LopuHistoryTurn[]; chars: number; truncated: boolean; attachmentIds?: string[]; readReferences?: LopuReadReference[] };
+export type LoadLopuHistoryResult = Fail | { ok: true; history: LopuHistoryTurn[]; chars: number; truncated: boolean; attachmentIds?: string[]; readReferences?: LopuReadReference[]; recordingJobId?: string };
 
 export const EMPTY_LOPU_SETTINGS: LopuChatSettings = Object.freeze({ model: null, effort: null, speed: null, providerId: null });
 
@@ -749,7 +749,7 @@ export const persistLopuUserTurn = async (
 			await updateMessengerThing(
 				things,
 				{ shareId: chat.shareId, thingtime: 'chat' } as any,
-				{ $set: { updatedAt: new Date(), 'crystal.lastMessage': previewOf(last, text) } },
+				{ $set: { updatedAt: new Date(), 'crystal.lastMessage': previewOf(last, text), ...(input.recordingJobId ? { recordingJobId: input.recordingJobId } : {}) } },
 				{ session }
 			);
 		});
@@ -917,7 +917,7 @@ export const loadLopuHistory = async (viewerId: string, chatId: unknown, opts: {
   const privateRow = latest ? await things.findOne({ shareId: latest.shareId, ownerId: viewerId, targetId: chat.shareId, thingtime: 'chat-message', 'crystal.deletedAt': null } as any, { projection: { secure: 1, createdAt: 1 } }) : null;
   const readReferences = decodeLopuReadReferences(privateRow).filter(({ id }) => !changedParts.has(id));
 
-	return { ok: true, ...folded, readReferences, ...(attachments.length ? { attachmentIds: attachments.map(row => String(row.shareId)) } : {}) };
+	return { ok: true, ...folded, readReferences, ...(typeof (chat as any).recordingJobId === 'string' ? { recordingJobId: (chat as any).recordingJobId } : {}), ...(attachments.length ? { attachmentIds: attachments.map(row => String(row.shareId)) } : {}) };
 };
 
 /** Exact same account/chat/provider receipt for device transcript recovery. */

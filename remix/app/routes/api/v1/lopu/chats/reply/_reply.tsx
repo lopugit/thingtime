@@ -17,7 +17,7 @@ import { isAiModelEffort } from '~/api/utils/ai/modelsCore';
 import { LOPU_TEST_MODEL_ID } from '~/api/utils/ai/pricing';
 import { getScopedActor, scopedActorLive, type ScopedActor } from '~/api/utils/auth/scopedUser';
 import { LOPU_TURN_LIMIT_CODE } from '~/api/utils/lopu/accessCore';
-import { sentTranscript } from '~/api/utils/lopu/transcriptCheck';
+import { sentTranscript, transcriptGuard } from '~/api/utils/lopu/transcriptCheck';
 import { patScopeCovers } from '~/api/utils/auth/patScopes';
 import { viewerOf } from '~/api/utils/things/things';
 import { chatReach } from '~/api/utils/lopu/credentialReach';
@@ -451,6 +451,10 @@ export const replyAsUser = async (request: Request, user: ScopedActor['user'] | 
     // --- history + the user turn ------------------------------------------
     const loaded = await loadLopuHistory(user.id, chatId, { limit: HISTORY_TURNS, recalledFiles: allowances.lopuRecalledFiles, writer, viewer });
     const history = loaded.ok === false ? [] : loaded.history;
+    // The chat itself names the recording that was sent in it.
+    const recordingJobId = execution.recording?.jobId ?? (loaded.ok ? loaded.recordingJobId : undefined);
+    const transcript = recordingJobId ? transcriptGuard(user.id, recordingJobId) : undefined;
+    if (transcript && references.length) references = await transcript.read(() => resolveLopuThingReferences(viewer, input.thingIds));
 
     // a conversation created by THIS request must not outlive a first turn
     // that failed to persist (an empty, titled chat would surface on reload)
@@ -535,6 +539,7 @@ export const replyAsUser = async (request: Request, user: ScopedActor['user'] | 
             media: attachedContent.media,
             history,
             readReferences: loaded.ok ? loaded.readReferences : undefined,
+            transcript,
             checkpointResults: input.continueFromRequestId
               ? await (await import('~/api/utils/lopu/backgroundTasks')).readCheckpointToolResults(request, chatId, input.continueFromRequestId)
               : undefined,

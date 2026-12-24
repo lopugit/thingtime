@@ -123,3 +123,59 @@ export const useTranscriptParts = async (ownerId: string, jobId: string, used: r
 	if (queued) announceDueWork('recording-handoffs', new Date());
 	return { ok: true };
 };
+
+export const PART_NOT_AVAILABLE = 'This part of the transcript changed after it was sent and is not available here.';
+
+/** What the turns of a chat pass their Things through once a recording was sent in it. */
+export type TranscriptGuard = {
+	/** Runs a tool, or another read, and answers without the parts that are not as their owner saw them. */
+	read: <T>(run: () => Promise<T>) => Promise<T>;
+	/** The same for a tool call, which may name such a part itself. */
+	tool: <T>(id: unknown, run: () => Promise<T>, refuse: (error: string) => T) => Promise<T>;
+};
+
+type OtherPart = { id: string; text: string | null };
+const plain = (text: string) => text.replace(/\\[nrt]/g, ' ').replace(/\s+/g, ' ').trim();
+/** Enough of a part to know it by where a tool cut it short. */
+const PIECE = 40;
+const piecesOf = (text: string): string[] => text.length < 12 ? [] : text.length <= PIECE ? [text]
+	: Array.from({ length: Math.floor((text.length - PIECE) / 20) + 1 }, (_, index) => text.slice(index * 20, index * 20 + PIECE));
+
+/** A copy of `value` in which each of these parts is a note that it is not available. */
+export const withoutParts = (value: unknown, parts: readonly OtherPart[]): any => {
+	const ids = new Set(parts.map(({ id }) => id)), texts = parts.flatMap(({ text }) => (text ? [plain(text.replace(TRANSCRIPT_HEADING, ''))] : [])), pieces = texts.flatMap(piecesOf);
+	const said = (text: string) => {
+		const line = plain(text);
+		return texts.includes(line) || pieces.some((piece) => line.includes(piece)) || (/^\s*[[{]/.test(text) && [...ids].some((id) => text.includes(id)));
+	};
+	const walk = (item: any): any => {
+		if (typeof item === 'string') return said(item) ? PART_NOT_AVAILABLE : item;
+		if (Array.isArray(item)) return item.map(walk);
+		if (!item || typeof item !== 'object' || item instanceof Date) return item;
+		const entries = Object.entries(item), own = entries.find(([, field]) => typeof field === 'string' && ids.has(field));
+		if (own && entries.length > 1) return { id: own[1], notAvailable: PART_NOT_AVAILABLE };
+		if (ids.has(item.thing?.id)) return { thing: { id: item.thing.id, notAvailable: PART_NOT_AVAILABLE } };
+		return Object.fromEntries(entries.map(([key, field]) => [key, ids.has(key) ? PART_NOT_AVAILABLE : walk(field)]));
+	};
+	return parts.length ? walk(value) : value;
+};
+
+const otherParts = async (ownerId: string, jobId: string): Promise<OtherPart[]> => {
+	const job = await findRecordingJob(ownerId, jobId);
+	if (!job) return [];
+	const parts = await readTranscriptParts(job), known = parts.map(({ id }) => id);
+	const added: Row[] = await (await getHomeThingsCollection())
+		.find({ targetId: job.targetId, thingtime: 'comment', shareId: { $nin: known }, 'crystal.text': TRANSCRIPT_HEADING } as any, { projection: { shareId: 1, crystal: 1 } }).toArray() as any;
+	return [...parts.filter(({ seen }) => !seen), ...added.map((row) => ({ id: row.shareId, text: textOf(row) }))];
+};
+
+/** The parts are read before and after, so a change during the read counts too. */
+export const transcriptGuard = (ownerId: string, jobId: string): TranscriptGuard => {
+	const tool: TranscriptGuard['tool'] = async (id, run, refuse) => {
+		const before = await otherParts(ownerId, jobId), names = (parts: OtherPart[]) => parts.some((part) => part.id === id);
+		if (names(before)) return refuse(PART_NOT_AVAILABLE);
+		const result = await run(), after = await otherParts(ownerId, jobId);
+		return names(after) ? refuse(PART_NOT_AVAILABLE) : withoutParts(result, [...before, ...after]);
+	};
+	return { tool, read: (run) => tool(undefined, run, () => { throw new Error(PART_NOT_AVAILABLE); }) };
+};
