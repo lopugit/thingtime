@@ -150,8 +150,9 @@ id from a credential asks `chatReach` or `recordingReach` first. Test:
 A recording's transcript goes to Lopu as its owner saw it last.
 `utils/lopu/transcriptCheck.ts` is the one place for that: the job row keeps a
 hash per transcript comment (`transcriptHashes`, a protected root field), written
-by the worker and by `keepTranscriptHash`, which `recordThingMutation` calls in
-the transaction of a change. `ownerSaved` (`utils/actions/ownProgramEdit.ts`)
+by the worker and by `keepTranscriptHash`, which `things.ts` calls in the
+transaction of each create, update and delete, whether or not the change is in
+the Thing's History. A new writer of comments must call it too. `ownerSaved` (`utils/actions/ownProgramEdit.ts`)
 says that a change came from the comment editor: only `PostComposer` passes
 `ownerEdit` to `things.update`, and no shared helper adds it.
 `recordingHandoff.ts` sends the text that was compared, and
