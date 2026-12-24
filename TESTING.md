@@ -8073,6 +8073,12 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       them. Grants made later are honoured; revoked tokens fail closed.
       Minter switch "Reads only its granted things 🙈" and the row badge
       round-trip.
+- [ ] Tokens in Action runs (`api.actions-run` 1.52.1): a token runs only the
+      Actions it can read, and a run reads what the token's own list reads.
+      An Action and its schemas are shared with the token separately.
+      Run `node --experimental-test-module-mocks --import tsx --test
+      app/api/utils/things/tokenReadable.test.mts`, and against a disposable
+      stack `tokenActionReads.integration.test.ts` with `TT_SHARED_TEST_URL`.
 - [ ] Agent token requests (`api.user-request-token` 1.1.0,
       `api.user-request-token-status` 1.0.0, `api.tokens-requests` 1.1.0): an
       anonymous `GET /api/v1/user-request-token-get?payload={"user":"<name>"}`
