@@ -74,7 +74,7 @@ export default function LiveWebpage({ builderPageId }: { builderPageId?: string 
  const draft = useWebpageDraft(React.useMemo(() => id ? { kind: 'id' as const, id, ...(linkKey ? { key: linkKey } : {}) } : null, [id, linkKey]), { editable: !runMode });
  refresh.current = draft.refresh;
  const page = draft.resolved?.page;
- React.useEffect(() => onOpen(page), [onOpen, page]);
+ React.useEffect(() => onOpen(page, draft.dirty), [onOpen, page, draft.dirty]);
  return <LiveWebpageView builderPageId={builderPageId} draft={draft} />;
 }
 
@@ -376,7 +376,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 				<Box width="100%" minWidth={0} boxSizing="border-box" flex="1" sx={appFrame ? APP_PAGE_CHAIN_SX : undefined}>
 					{sourcedCutoff ? <RefreshWebpageActivationSchedule refresh={draft.refresh} /> : null}
 					{activation && page?.updatedAt ? <WebpageActivation binding={activation} revision={page.updatedAt} scheduleRevision={schedule?.revision} session={editorMode ? activationSession : undefined}
-						refreshSchedule={sourcedCutoff ? draft.refresh : undefined} /> : sourcedCutoff && !draft.loading ? (
+						refreshPage={draft.refresh} landedReads={draft.landedReads} refreshSchedule={sourcedCutoff ? draft.refresh : undefined} /> : sourcedCutoff && !draft.loading ? (
 						<Flex align="center" gap={2} px={3} py={1} wrap="wrap">
 							<Text role="status" fontSize="sm">Page setup needs its saved schedule.</Text>
 							<Button size="xs" variant="ghost" onClick={draft.refresh}>Retry</Button>

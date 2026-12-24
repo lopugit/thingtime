@@ -13,6 +13,20 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-25: **A page with a URL name keeps its data when you open it by its id.**
+  Opening a named page by its id, its page key or its short name changed the
+  address to the full name as a navigation. That started the page state again and
+  dropped the result of the page setup, so sources failed with "Input … is
+  required". The address now changes without a navigation: page state, filters,
+  the setup, reads and the Back button stay as they are, also when you set,
+  change, move or free a name while the page is open. Unsaved page edits stay too.
+  If another Thing takes the name that opened the page, the page loads again by
+  its id. Back in an app also finds its entry after the address changed. **Claude (AI)**
+- 2026-12-25: **A page that was saved somewhere else no longer stops at "Couldn't
+  run the page setup."** A private page with a daily run now reads itself once
+  and runs with the saved version. The run route names this case with the reason
+  `activation-page-changed` (`api.actions-run` 1.54.0). **Claude (AI)**
+
 - 2026-12-25: **A credential reaches a conversation or a recording only with its
   scope and inside its own limits.** The chat and recordings routes keep to the
   read limit, the audience and "only its own things". Chats and messages are read

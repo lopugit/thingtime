@@ -4,7 +4,7 @@ import { compositionReferences } from '~/api/utils/actions/sharedCompositionCore
 import { capabilitySatisfies } from '~/api/utils/capabilities/capabilityContract';
 import { validateThingtimeCrystal } from '~/schemas/registry';
 import {
-	nextWebpageActivationBoundary, parseWebpageActivation, webpageActivationKey,
+	nextWebpageActivationBoundary, parseWebpageActivation, savedPageActivation, webpageActivationKey,
 	actionActivationWriteMinimum, webpageActivationQuery, stableActivationEnsureBatch, stableActivationEnsureKey, WEBPAGE_ACTIVATION_REQUIREMENTS
 } from '~/schemas/webpageActivation';
 import { createTemplateResolver, writtenRecord } from '../ComponentsLibrary/componentTemplate';
@@ -69,6 +69,17 @@ test('activation adopts only declared scalar result paths and never sends caller
 		activationPageRevision: '2026-11-08T00:00:00.000Z', activationOnceKey: '2026-11-09', inputs: { day: 'wrong' }
 	}), { action: authored.action, source: 'activation', activationPageId: 'page',
 		activationPageRevision: '2026-11-08T00:00:00.000Z', activationOnceKey: '2026-11-09' });
+});
+
+test('only a page that can still run and was saved again is a changed page', () => {
+	const asked = { userId: 'owner', pageId: 'page', action: authored.action, revision: '2026-11-08T00:00:00.000Z' };
+	const page = { id: 'page', author: { id: 'owner' }, thingtime: ['webpage'], acl: ['tt:user'], updatedAt: asked.revision, crystal: { activationAction: authored } };
+	assert.deepEqual(savedPageActivation(page, asked), { binding: parseWebpageActivation(authored), changed: false });
+	const saved = { ...page, updatedAt: '2026-11-08T00:01:00.000Z' };
+	assert.equal(savedPageActivation(saved, asked)?.changed, true);
+	for (const other of [{ id: 'other' }, { author: { id: 'other' } }, { author: null }, { thingtime: ['data'] }, { acl: ['tt:all'] }, { acl: ['tt:user', 'tt:friends'] }, { executionHeld: true },
+		{ crystal: { activationAction: authored, siteRoute: '/home' } }, { crystal: {} }, { crystal: { activationAction: { ...authored, action: 'another' } } }])
+		assert.equal(savedPageActivation({ ...saved, ...other }, asked), null, JSON.stringify(other));
 });
 
 test('activation negotiates both additive capabilities and rejects prior or breaking contracts', () => {
