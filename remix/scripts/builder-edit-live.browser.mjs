@@ -8,6 +8,7 @@ import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { createServer } from 'vite';
+import { gotoPage, reloadPage } from './lib/load-page.mjs';
 
 const root = resolve(import.meta.dirname, '..'), require = createRequire(import.meta.url);
 const { ports } = require('./worktree-ports.cjs').resolveDevContext();
@@ -94,6 +95,11 @@ async function exercise(context, profile) {
 	await page.route('**/vendor/mapbox-gl/**', (route) => route.fulfill({ contentType: route.request().url().endsWith('.css') ? 'text/css' : 'text/javascript', body: '' }));
 	await page.route('**/.well-known/thingtime-capabilities.json', (route) => route.fulfill({ json: { schemaVersion: 1, origin, features: Object.fromEntries(['api.maps', 'api.webpages-resolve', 'api.actions-run', 'api.mongodb-endpoint'].map((feature) => [feature, { version: '1.99.0' }])) } }));
 	const count = (name) => runs.filter((run) => run === name).length;
+	// An aborted load ran actions too; they are not counted.
+	const load = (path) => {
+		const before = runs.length, options = { again: () => { runs.length = before; } };
+		return path ? gotoPage(page, origin + path, options) : reloadPage(page, options);
+	};
 	const at = (id) => page.locator(`[data-block-id="${id}"]`);
 	const text = (value) => page.getByText(value, { exact: true });
 	const shot = async (name) => { if (screenshots) await page.screenshot({ path: join(screenshots, `editlive-${profile}-${name}.png`) }); };
@@ -133,7 +139,7 @@ async function exercise(context, profile) {
 	});
 	for (const name of ['view', 'edit']) {
 		runs.length = 0;
-		await page.goto(origin + `/builder?mode=${name}&still`);
+		await load(`/builder?mode=${name}&still`);
 		await text('Visit 51').waitFor();
 		await inspector.waitFor();
 		await page.waitForTimeout(500);
@@ -144,7 +150,7 @@ async function exercise(context, profile) {
 	runs.length = 0;
 
 	// Edit is the live page.
-	await page.goto(origin + '/builder?mode=edit');
+	await load('/builder?mode=edit');
 	await ready().catch(async (error) => { throw new Error(JSON.stringify({ errors, runs, content: (await page.locator('body').innerText()).slice(0, 800) }), { cause: error }); });
 	await text('Visit 51').waitFor();
 	// The page is there before its editor, which does the selecting.
@@ -358,7 +364,7 @@ async function exercise(context, profile) {
 	assert.equal(count('activation'), 2);
 
 	// Dialogs open over the page, never over the Builder's own controls.
-	await page.goto(origin + '/builder?mode=edit&extras');
+	await load('/builder?mode=edit&extras');
 	const modal = (id) => page.evaluate((id) => document.getElementById(id).matches(':modal'), id);
 	await text('Read this first').waitFor();
 	await inspector.waitFor();
@@ -401,7 +407,7 @@ async function exercise(context, profile) {
 
 	// Markers that would overlap are one marker with the page's own label, in Edit as in View.
 	const mapped = async (name) => {
-		await page.goto(origin + `/builder?mode=${name}&overlap`);
+		await load(`/builder?mode=${name}&overlap`);
 		await text('2 stops').waitFor();
 		await at('stop').nth(2).waitFor();
 		await inspector.waitFor();
@@ -436,7 +442,7 @@ async function exercise(context, profile) {
 	await shot('overlap-zoomed');
 
 	// Markers in one place never come apart, so a press shows them over the map.
-	await page.goto(origin + '/builder?mode=edit&overlap=same');
+	await load('/builder?mode=edit&overlap=same');
 	await text('2 stops').waitFor();
 	await inspector.waitFor();
 	const opened = page.locator('[data-tt-map-overlap][data-side="open"]');
@@ -448,7 +454,7 @@ async function exercise(context, profile) {
 	assert.equal(await opened.locator('[data-block-id="stop"]').count(), 2);
 	assert.equal(await page.evaluate(() => window.fixtureZoom), undefined, 'the map does not zoom');
 	await shot('overlap-grid');
-	await page.goto(origin + '/builder?mode=edit&extras');
+	await load('/builder?mode=edit&extras');
 	await text('Read this first').waitFor();
 	await inspector.waitFor();
 	await page.evaluate(() => document.getElementById('welcome').close());
@@ -459,19 +465,19 @@ async function exercise(context, profile) {
 	await mode('View');
 	await text('Marked:').waitFor();
 	assert.equal(await empty(), 0, 'the box is only drawn in Edit');
-	await page.reload();
+	await load();
 	await text('Read this first').waitFor();
 	assert.equal(await modal('welcome'), true, 'View keeps modal dialogs');
 
 	// Save sends the template, and the same blocks from Edit as from Builder.
 	// Builder runs nothing, so no late result of a live page stores its state
 	// again after this.
-	await page.goto(origin + '/builder?mode=builder');
+	await load('/builder?mode=builder');
 	await inspector.waitFor();
 	await page.evaluate(() => localStorage.clear());
 	const saves = [];
 	for (const name of ['edit', 'builder']) {
-		await page.goto(origin + `/builder?mode=${name}`);
+		await load(`/builder?mode=${name}`);
 		await at('secret').waitFor({ state: name === 'edit' ? 'hidden' : 'visible' });
 		await at('row-name').first().waitFor();
 		await inspector.waitFor();
@@ -519,14 +525,14 @@ async function exercise(context, profile) {
 		assert.ok(Math.abs(at.list.bottom - at.page.bottom) <= 1, `${name}: the list ends with the canvas`);
 		assert.equal(at.listScrolls, true, `${name}: the list scrolls in its own region`);
 	};
-	await page.goto(origin + '/builder?mode=view&app');
+	await load('/builder?mode=view&app');
 	await text('Visit 51').waitFor();
 	await inspector.waitFor();
 	await close();
 	const viewed = await frame();
 	fills(viewed, 'View');
 	await shot('app-view');
-	await page.goto(origin + '/builder?mode=edit&app');
+	await load('/builder?mode=edit&app');
 	await text('Day day-1').waitFor();
 	await text('Visit 51').waitFor();
 	await inspector.waitFor();
@@ -568,7 +574,7 @@ async function exercise(context, profile) {
 	assert.ok(await gap() <= 4, `the outline follows: ${await gap()}`);
 	assert.equal(await page.evaluate(() => scrollY), 0);
 	for (const name of ['layout', 'builder']) {
-		await page.goto(origin + `/builder?mode=${name}&app`);
+		await load(`/builder?mode=${name}&app`);
 		await text('When item.id').waitFor();
 		assert.ok(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight), `${name} keeps the scrolling canvas`);
 	}
@@ -576,7 +582,7 @@ async function exercise(context, profile) {
 	// Layout and Builder still draw the page's parts and run nothing.
 	const before = runs.length;
 	for (const name of ['layout', 'builder']) {
-		await page.goto(origin + `/builder?mode=${name}`);
+		await load(`/builder?mode=${name}`);
 		await at('secret').waitFor();
 		assert.equal(await at('map-title').count(), 1);
 		assert.equal(await at('row').count(), 1);

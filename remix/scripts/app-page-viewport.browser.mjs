@@ -8,6 +8,7 @@ import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { createServer } from 'vite';
+import { gotoPage } from './lib/load-page.mjs';
 
 const root = resolve(import.meta.dirname, '..'), require = createRequire(import.meta.url);
 const { ports } = require('./worktree-ports.cjs').resolveDevContext();
@@ -75,7 +76,7 @@ async function exercise(context, profile) {
 	await page.route('**/vendor/mapbox-gl/**', (route) => route.fulfill({ contentType: route.request().url().endsWith('.css') ? 'text/css' : 'text/javascript', body: '' }));
 	await page.route('**/.well-known/thingtime-capabilities.json', (route) => route.fulfill({ json: { schemaVersion: 1, origin, features: { ...version('api.maps', '1.5.0'), ...version('api.webpages-resolve', '1.34.0'), ...version('api.actions-run', '1.46.0') } } }));
 	const open = async (path) => {
-		await page.goto(origin + path);
+		await gotoPage(page, origin + path);
 		try { await page.getByText('Row 1', { exact: true }).waitFor(); }
 		catch (error) { throw new Error(JSON.stringify({ path, errors, content: (await page.locator('body').innerText()).slice(0, 600) }), { cause: error }); }
 	};
