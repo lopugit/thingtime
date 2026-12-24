@@ -17274,6 +17274,10 @@ separate from deterministic discovery/lease tests.
       18 links in page order, and Enter opens one. Command-click opens a new
       tab. The docs search still shows results. No sideways scroll, and no
       console message that the native page does not have.
+- [ ] Docs home, both layouts: at 1680 px press each "On this page" link. The
+      card's heading shows in full below the navbar (the card stops 16px under
+      it), not behind it. Seen on thingtime.com on 24 December 2026: the card
+      stopped at the top of the window, so the navbar covered its heading.
 - [x] 2026-12-23: Builder docs home, module held back: the native layout shows.
       With a stand-in for the desktop app's bridge the native layout stays and
       the module is never requested.

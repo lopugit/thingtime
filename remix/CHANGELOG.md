@@ -754,6 +754,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-24: **The schemas page takes its next page through the shared
+  `claimNextPage`.** Its own copy in `schemaBrowseTypes.ts` is removed; the
+  check lives in `hooks/useLoadMoreSentinel.ts` with the components page. No
+  change in behaviour. The UI feature map now lists **Customise feed in
+  Builder** and **Customise Components page in Builder**, and `DECISIONS.md`
+  records the rule. **Claude (AI)**
+- 2026-12-24: **An "On this page" link on the docs home no longer hides the
+  card's heading behind the navbar.** The card now stops 16px below the
+  navbar, in the Builder page and in the native layout. **Claude (AI)**
 - 2026-12-24: **Lopu follows the token's scopes.** A chat reply for an access
   token or a connected app uses Things with that credential's own permissions,
   read limits, audience and name rules, like the direct routes. **Chat with

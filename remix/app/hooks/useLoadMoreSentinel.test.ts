@@ -37,5 +37,7 @@ test('the sentinel and Load more firing together claim the next page once', () =
   const state = { nextCursor: 'page-2', loading: false };
   assert.equal(claimNextPage(state), 'page-2');
   assert.equal(claimNextPage(state), null);
+  assert.equal(state.loading, true);
   assert.equal(claimNextPage({ nextCursor: null, loading: false }), null);
+  assert.equal(claimNextPage({ nextCursor: 'page-2', loading: true }), null);
 });
