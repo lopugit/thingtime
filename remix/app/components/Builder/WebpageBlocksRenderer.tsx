@@ -1492,7 +1492,9 @@ const BlockList = (props: WebpageBlocksRendererProps & { containerId: string | n
 // zero-padding ancestors, authored overflow and native element content rules.
 const BlockChromeElements = React.createContext<((id: string, element: HTMLElement | null) => (() => void)) | null>(null);
 
-const BlockChromeOverlay = ({ blocks, chrome, elements }: { blocks: WebpageBlock[]; chrome: BuilderChrome; elements: Map<string, HTMLElement> }) => {
+const BlockChromeOverlay = ({ blocks, chrome, elements, componentsByRef }: { blocks: WebpageBlock[]; chrome: BuilderChrome; elements: Map<string, HTMLElement>; componentsByRef: ComponentsByRef }) => {
+ // A Component block is named by its Component, not by the id or key that points to it.
+ const label = (item: WebpageBlock) => blockLabel(item, item.type === 'component' ? componentsByRef[item.component || '']?.crystal?.name : undefined);
  const overlayHost = React.useContext(BuilderOverlayHost);
  const [pinned, setPinned] = React.useState<{ id: string; x: number; y: number; left: number; top: number } | null>(null);
  const acknowledgedPin = React.useRef<string | null>(null);
@@ -1571,8 +1573,8 @@ const BlockChromeOverlay = ({ blocks, chrome, elements }: { blocks: WebpageBlock
     draggable={item.id === active.id && item.type !== 'native'}
     onDragStart={event => { event.stopPropagation(); event.dataTransfer.setData(DRAG_MIME, item.id); event.dataTransfer.effectAllowed = 'move'; }}
     title={item.id === active.id && item.type !== 'native' ? 'Drag to move this block' : undefined}
-    maxWidth="100%" overflowWrap="anywhere" textAlign="left" aria-label={`Select ${blockLabel(item)}`} aria-pressed={chrome.selectedId === item.id} data-testid={`breadcrumb-${item.id}`}
-    onClick={event => { event.preventDefault(); event.stopPropagation(); select(item.id, event); }}>{blockLabel(item)}</Box>
+    maxWidth="100%" overflowWrap="anywhere" textAlign="left" aria-label={`Select ${label(item)}`} aria-pressed={chrome.selectedId === item.id} data-testid={`breadcrumb-${item.id}`}
+    onClick={event => { event.preventDefault(); event.stopPropagation(); select(item.id, event); }}>{label(item)}</Box>
   </React.Fragment>)}
   {active.type !== 'native' && <Box as="button" type="button" className="ttChipAction" padding="6px" minHeight="32px"
    aria-label="Add a block after this block" title="Add a block after this block" data-testid={`inline-add-${active.id}`}
@@ -1615,6 +1617,6 @@ export const WebpageBlocksRenderer = (props: WebpageBlocksRendererProps) => {
  return <BlockChromeElements.Provider value={register}>
   {/* Always mounted, so switching Edit and View does not remount the page. */}
   <BuilderEditing.Provider value={editing}>{editing ? <CanvasShellScope blocks={props.blocks}>{drawn}</CanvasShellScope> : drawn}</BuilderEditing.Provider>
-  {props.chrome && <BlockChromeOverlay blocks={props.blocks} chrome={props.chrome} elements={elements} />}
+  {props.chrome && <BlockChromeOverlay blocks={props.blocks} chrome={props.chrome} elements={elements} componentsByRef={props.componentsByRef} />}
  </BlockChromeElements.Provider>;
 };
