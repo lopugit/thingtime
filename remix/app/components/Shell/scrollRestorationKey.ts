@@ -1,5 +1,10 @@
 import type { Location } from 'react-router';
 
+const shownPaths = new Map<string, string>();
+
+/** The address bar shows `shown` while the router still has `opened`; a reload opens `shown`. */
+export const noteShownPath = (opened: string, shown: string) => { shownPaths.set(opened, shown); };
+
 /**
  * The key ScrollRestoration saves and restores a scroll position under.
  *
@@ -12,4 +17,4 @@ import type { Location } from 'react-router';
  * own per-entry key.
  */
 export const scrollRestorationKey = (location: Pick<Location, 'key' | 'pathname' | 'search' | 'hash'>): string =>
-	location.key === 'default' ? `${location.pathname}${location.search}${location.hash}` : location.key;
+	location.key === 'default' ? `${shownPaths.get(location.pathname) ?? location.pathname}${location.search}${location.hash}` : location.key;

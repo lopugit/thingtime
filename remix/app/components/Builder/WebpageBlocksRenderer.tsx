@@ -87,6 +87,8 @@ export type BuilderChrome = {
 	// for now although the live page hides them (liveSelection.ts). Never saved.
 	surface?: HTMLElement | null;
 	shown?: ReadonlySet<string> | null;
+	// Edit only: clicks use the page, so the block toolbar must not cover it.
+	interacting?: boolean;
 	// Edit only: an app page has no room below its content for another block.
 	fillScreen?: boolean;
 	hoverId: string | null;
@@ -1673,6 +1675,6 @@ export const WebpageBlocksRenderer = (props: WebpageBlocksRendererProps) => {
  return <BlockChromeElements.Provider value={register}>
   {/* Always mounted, so switching Edit and View does not remount the page. */}
   <ShownBlocks.Provider value={(edit && chrome?.shown) || NOTHING_SHOWN}><BuilderEditing.Provider value={editing}>{editing ? <CanvasShellScope blocks={props.blocks}>{drawn}</CanvasShellScope> : drawn}</BuilderEditing.Provider></ShownBlocks.Provider>
-  {props.chrome && <BlockChromeOverlay blocks={props.blocks} chrome={props.chrome} elements={elements} componentsByRef={props.componentsByRef} />}
+  {props.chrome && !props.chrome.interacting && <BlockChromeOverlay blocks={props.blocks} chrome={props.chrome} elements={elements} componentsByRef={props.componentsByRef} />}
  </BlockChromeElements.Provider>;
 };

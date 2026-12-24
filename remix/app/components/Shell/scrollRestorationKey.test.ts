@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { createMemoryRouter } from 'react-router';
-import { scrollRestorationKey } from './scrollRestorationKey';
+import { noteShownPath, scrollRestorationKey } from './scrollRestorationKey';
 
 // React Router keys every full page load "default". Before this key, a fresh
 // load of /settings#lopu-credits restored the previous page's saved position
@@ -49,4 +49,12 @@ test('a fresh load does not restore the previous document position after the per
 	assert.equal(firstLoadRestore(scrollRestorationKey, { default: 0 }), null);
 	// A reload of /schemas still restores its own position.
 	assert.equal(firstLoadRestore(scrollRestorationKey, { default: 0, '/schemas': 900 }), 900);
+});
+
+test('a page opened by its id and reloaded by its URL name has one key', () => {
+	const at = (pathname: string, key = 'default') => scrollRestorationKey({ key, pathname, search: '?view=map', hash: '#stops' });
+	noteShownPath('/p/some-id', '/p/ada/planner');
+	assert.equal(at('/p/some-id'), at('/p/ada/planner'));
+	assert.notEqual(at('/p/other-id'), at('/p/ada/planner'));
+	assert.equal(at('/p/some-id', 'k3j9x2'), 'k3j9x2');
 });
