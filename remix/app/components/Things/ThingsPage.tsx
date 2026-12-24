@@ -7,6 +7,7 @@ import { LidarScanLibraryPage } from '../NativeBridge/LidarScanLibraryPage';
 import { useDataPlane } from '~/hooks/useDataPlane';
 import { openDeviceCloudFolder } from '~/fileSync/deviceFolderNavigation.client';
 import { builderAppLaunchHref } from '../Builder/builderAppNavigation';
+import { openCopyApp } from '~/components/Builder/copyApp';
 import { openSharePreview } from '~/components/Sharing/sharePreviewLink';
 import { BUILDER_THING_KIND } from '~/schemas/builderThing';
 import { UnfiledAttachmentsPage } from './UnfiledAttachmentsPage';
@@ -1609,6 +1610,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
       const group = selection.has(thing.id) && selection.size > 1 ? selectedThings : [thing];
       switch (action) {
         case 'share-preview': openSharePreview(thingShareLink(thing)); break;
+        case 'copy-app': openCopyApp({ id: thing.id, key: thing.linkKey }); break;
         case 'history': openThingHistory(thing.id, thing.thingtime); break;
         case 'open-builder': { const href = thingBuilderHref(thing, user?.id); if (href) navigate(href); break; }
         case 'open-live': { const href = thingLiveHref(thing); if (href) navigate(href); break; }
@@ -1824,7 +1826,8 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
       switch (action.command) {
         case 'history': openThingHistory(menuThing.id, menuThing.thingtime); break;
         case 'open-builder':
-        case 'open-live': onItemAction(menuThing, action.command); break;
+        case 'open-live':
+        case 'copy-app': onItemAction(menuThing, action.command); break;
         case 'edit-definition': onItemAction(menuThing, 'edit-definition'); break;
         case 'storage-placement': onItemAction(menuThing, 'storage-placement'); break;
         case 'download':

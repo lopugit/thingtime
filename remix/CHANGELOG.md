@@ -34,6 +34,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   an Action, share the Action and the schemas it uses with it. An Action that
   runs with its owner's access searches only a folder that is written in the
   Action or that the owner approved. API: `api.actions-run` 1.52.1.
+- 2026-12-24: **Copy a whole app in one step.** Pages and app folders you can
+  read now have **Copy this app**. It copies every page, Component, Action and
+  schema into a new private app folder, also the ones that no page uses, and
+  leaves the saved data with its owner. Automatic runs stay off unless you tick
+  them. If a part is not shared with you, nothing is copied and a list says what
+  is missing. A link to an app's folder copies the parts shared by link that its
+  start page leads to; the dialog only counts the others. Guide:
+  `docs/copy-an-app.md`. APIs: `api.things-fork` 1.11.0.
   **Claude (AI)**
 - 2026-12-24: **Planning a large route no longer holds up the server.** `POST
   /api/v1/maps` `optimize` (`api.maps` 1.7.0) calculates in a thread of its own,
@@ -643,6 +651,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-24: **A copied app refreshes the right lists after its automatic
+  run.** A page's `activationAction.readAfter` now names the copied Actions, as
+  the copied sources do. The Windows check for the password file waits up to 30
+  seconds for PowerShell to start; it still refuses when that time is over.
+  — Claude (AI)
 - 2026-12-24: **Drafts and page settings are saved when browser storage is
   full.** The CI dashboard kept its whole response in local storage and could
   use most of the space that every page shares, so later saves failed without a

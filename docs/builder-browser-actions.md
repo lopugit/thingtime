@@ -89,7 +89,9 @@ partially completed mutation.
 
 ### Ids in a copied app
 
-A private copy gets new Things with new ids (`api.things-fork` **1.9.2**). Ids
+A private copy gets new Things with new ids (`api.things-fork` **1.9.2** or later).
+To copy a whole app with everything in its folder, see
+[Copy a whole app](copy-an-app.md). Ids
 in the steps of a copied Action, browser or server, then name the copied Things:
 request paths and their declared endpoints, queries, bodies, conditions,
 expressions, messages, child inputs, and argument defaults and choices. This

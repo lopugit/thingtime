@@ -142,7 +142,7 @@ test('editable map uploads and numeric summaries require their deployed contract
 
 
     ['api.actions-run', '1.52.1', '1.38.0'],
-    ['api.things-fork', '1.9.3', '1.7.0']
+    ['api.things-fork', '1.11.0', '1.7.0']
   ]) {
     assert.equal(route[feature], minimum);
     assert.equal(manifest.features[feature].version, minimum);
@@ -308,7 +308,8 @@ test('shared dependency reads negotiate the additive Things contract on both man
 
 test('standalone Thing copying negotiates the additive copy contract on both manifests', () => {
 	const version = createApiCapabilitiesManifest().features['api.things-fork'];
-	assert.equal(version, '1.9.3');
+	assert.equal(version, '1.11.0');
+	for (const older of ['1.9.3', '1.10.0']) assert.equal(capabilitySatisfies(older, '1.11.0'), false, 'an older origin cannot copy a whole app, or opens too much through a folder link');
 
 	assert.equal(thingtimeCapabilityManifest('https://thingtime.test').features['api.things-fork'].version, version);
 	assert.equal(capabilitySatisfies(version, '1.0.0'), true);
@@ -1131,7 +1132,7 @@ test('Builder provenance corrections negotiate every affected shared-content con
 	const wellKnown = thingtimeCapabilityManifest('https://builder-marker.test').features;
 	for (const [feature, required, previous] of [
 		['api.attachment-content', '1.20.1', '1.17.0'], ['api.things', '1.86.0', '1.49.0'],
-		['api.actions-run', '1.52.1', '1.40.0'], ['api.things-fork', '1.9.3', '1.8.0'],
+		['api.actions-run', '1.52.1', '1.40.0'], ['api.things-fork', '1.11.0', '1.8.0'],
 		['api.things-export', '1.19.1', '1.15.0']
 
 	]) {

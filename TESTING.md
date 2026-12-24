@@ -100,6 +100,59 @@ free sign-ups (10 per 15 minutes):
       and a password vault shared with Outer stays closed to Inner's members.
 - [ ] Desktop and 390 px, light and dark, and keyboard only: every tick has a
       visible focus ring, and long names wrap.
+## Copy this app: a whole app without its data (2026-12-24)
+
+Automated: `test:actions` (the rule for definitions and rows, the refusal list,
+the copy), `test:webpages` (`copyApp.test.ts`), `test:things` (the menus) and
+`test:copy-app:integration`. The last one uses the set-up of "Run grants" below
+with `COPY_APP_TEST_BASE` and 4 accounts. Copies are limited to 12 per minute.
+`COPY_APP_PARTS=300` also times a larger copy.
+
+Manual, with two synthetic accounts, an app folder with two pages, an Action
+that nothing uses, a saved row in the folder and a page with a daily automatic
+run:
+
+- [ ] **Copy this app** is on the menu of the app folder and of its pages: in
+      Things, on `/thing/<id>`, in the Builder's page settings and in the
+      navigation logo's page menu on `/p/<id>`. It is not on a Component, on an
+      ordinary folder or on several selected Things.
+- [ ] The dialog counts the parts, says that saved data stays behind and leaves
+      the automatic runs unticked. **Copy app** opens the copied page.
+- [ ] The copy is a new private folder that has the unused Action and no rows.
+      Save something: it lands in a new app data folder, and the original does
+      not change.
+- [ ] Copy the copy: the second copy is empty too.
+- [ ] No data Thing is in the copy: not a row whose schema is archived, not one
+      whose schema is only a label, and not one without a schema.
+- [ ] A Component that shows `{result.<schema id>.title}` shows the title in the
+      copy, and a page text with a full page id names the copied page.
+- [ ] Archive a folder of the app that holds a private draft. The copy works and
+      leaves the draft out. A part in that folder that a page uses comes along.
+- [ ] An Action that saves in a private subfolder saves in a folder of the copy,
+      and that folder is not called what the author called it.
+- [ ] Share the app folder by link, with everything in it, and choose a start
+      page that links to the other pages. A second person can copy it from the
+      folder, with the files that its pages show. From one of its pages the
+      dialog says that some parts are shared only by link.
+- [ ] Add a page that is shared by link and that nothing links to, and one that
+      only that page links to. The dialog says "2 parts that are shared only by
+      link are not included." without a name or id, and the copy does not have
+      them. Link to the first one from the start page, by `/p/<page key>` or by
+      id: both are copied. The owner's own copy always has everything.
+- [ ] Remove the start page from the folder. The second person's copy is refused
+      and the dialog asks for a start page.
+- [ ] Take one Action out of the sharing. The dialog says "1 Action in this app
+      is not shared with you." without its name, offers only **Close**, and
+      nothing is written.
+- [ ] Put another person's private Component and private Action on a page of the
+      app. The copy is refused with one line for each, also when that person
+      shares them with the copier but not with the page's author, and nothing is
+      left in the copier's Things. Shared with everyone, they are copied.
+- [ ] Signed out, the menu item leads to sign-in. Going back while the dialog is
+      open closes it.
+- [ ] Desktop and 360 px, light and dark, and keyboard only: one frame, one
+      primary button, a visible focus ring, and a long refusal list scrolls.
+
 ## App data folder: each person's own data (2026-12-23)
 
 Automated: `test:acl:relational`, `test:actions`, `test:webpages` and

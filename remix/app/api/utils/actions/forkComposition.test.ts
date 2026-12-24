@@ -46,6 +46,7 @@ test('fork creates independently owned media once, binds it transactionally and 
 	assert.equal(f.copied.length, 2);
 	assert.equal(f.copied[0].viewer.id, viewer.id);
 	assert.equal(f.copied[0].viewer.sharedRoot, 'page');
+	assert.deepEqual([...f.copied[0].viewer.linkThingIds], ['page'], 'a page that is shared by link is copied with its files');
 	assert.equal(f.copied[0].viewer.linkKeys, viewer.linkKeys);
 	assert.ok(f.copied.every((call) => call.signal instanceof AbortSignal));
 	assert.deepEqual(f.bound[0].ids, ['copy-att_source', 'copy-att_other']);
