@@ -761,7 +761,7 @@ const executeProgram = async (
 					...Object.keys((step.where as Record<string, unknown>) || {}),
 					...Object.keys((step.match as Record<string, unknown>) || {}),
 					...(step.sort && !['createdAt', 'updatedAt'].includes((step.sort as { field: string }).field) ? [(step.sort as { field: string }).field] : [])
-				], parseActionRef(String(step.folderId ?? '')) ? folderId : '');
+				], typeof step.folderId === 'string' && !parseActionRef(step.folderId) ? '' : folderId);
 				// Scope 'own' (default) = YOUR OWN data things; 'public' = tt:all
 				// data things of ONE schema from ANYONE; 'system' = tt:all data
 				// things of ONE schema that the SEED owns (the sanitizer requires
