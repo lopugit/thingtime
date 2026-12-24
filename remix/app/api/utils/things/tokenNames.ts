@@ -1,6 +1,7 @@
 import { getThingsCollection } from '../mongodb/collections';
 import { NAME_PATHS, builtInNames } from './thingNames';
 import type { ThingDoc } from './things';
+import { findUrlNameRow } from './urlNameRows';
 
 // Some Things answer to a name: an Action to its key, a page to its route. The
 // lookups choose by owner and by version or last update, so a token or app that
@@ -40,6 +41,12 @@ export const takesHeldName = async (save: {
 	shareId?: string | null;
 	mayChange: (holder: ThingDoc) => Promise<boolean>;
 }): Promise<boolean> => {
+	// An id opens before a URL name, so a new Thing may not take the owner's name as its id.
+	const named = save.shareId ? await findUrlNameRow(save.ownerId, save.shareId) : null;
+	if (named) {
+		const holder = (await (await getThingsCollection()).findOne({ shareId: named.targetId, ownerId: save.ownerId } as any)) as unknown as ThingDoc | null;
+		if (!holder || !(await save.mayChange(holder))) return true;
+	}
 	for (const { kind, path, of } of NAMES) {
 		if (!save.kinds.includes(kind)) continue;
 		const name = of(save.crystal || {}), before = save.previous && of(save.previous.crystal || {});

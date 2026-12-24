@@ -4279,6 +4279,29 @@ const signInAliasThingSchema: ThingtimeSchema = {
 	example: { alias: 'dev', passkeyName: true, lastUsedAt: '2026-12-12T01:21:00.000Z' }
 };
 
+// A chosen name in a Thing's address. Names accumulate per Thing, so each is its
+// own row (child of the Thing by targetId). Uniqueness per owner rides uniqueKeys
+// ('urlName:<ownerId>:<name>'). PROTECTED: a name decides which Thing an address opens.
+const urlNameThingSchema: ThingtimeSchema = {
+	id: 'url-name',
+	version: 1,
+	kind: 'crystal',
+	collection: null,
+	title: 'URL name',
+	summary: 'A chosen name that opens one of its owner\'s Things, like /p/route-planner.',
+	detail:
+		'Managed via GET/POST /api/v1/things/url-names. `<username>/<name>` opens the Thing for everyone who may ' +
+		'already see it, and `<name>` alone does so for the owner. The owner can move a name to another of their ' +
+		'Things, so an address stays the same when a page is rebuilt. A name never grants access. The generic ' +
+		'things CRUD refuses this kind end to end.',
+	createdVia: 'POST /api/v1/things/url-names',
+	fields: [
+		{ name: 'name', type: 'string', required: true, description: 'Lowercase letters, numbers and single dashes; unique for its owner.' },
+		{ name: 'setAt', type: 'string', required: true, description: 'ISO timestamp of the last set; the newest name of a Thing is its primary one.' }
+	],
+	example: { name: 'route-planner', setAt: '2026-12-24T09:00:00.000Z' }
+};
+
 // ---------------------------------------------------------------------------
 // System kinds — the satellite collections collapsing into things (see
 // TODO/claude-todo/22-everything-is-a-thing-collections.md). These kinds are
@@ -4413,6 +4436,8 @@ export const PROTECTED_THINGTIME = [
   'passkey-app-link',
   // an alias decides which account a sign-in name reaches (auth/signInAliases.ts)
   'sign-in-alias',
+  // a name decides which Thing an address opens (things/urlNames.ts)
+  'url-name',
   // Embed SDK things (api/utils/things/embeddedThings.ts) are owned by
   // /api/v1/embed/things end to end — version-checked writes, their own
   // audience field. Protected so generic /things CRUD cannot forge or edit
@@ -4450,7 +4475,7 @@ export const isProtectedThingtime = (ids: string[]): boolean => ids.some((id) =>
 // unreachable, unaccounted, and never pruned again — so create/run/delete
 // cycles would re-open exactly the unbounded accumulation the retention cap
 // closes. Cascading is also the only way an owner can ever remove them.
-export const CASCADE_CHILD_THINGTIME = ['sync-source-index', 'sync-source-observation', 'post-discovery', ATTACHMENT_THINGTIME, THING_METADATA_KIND, THING_STORAGE_POLICY_KIND, THING_DEVICE_STORAGE_POLICY_KIND, 'comment', 'reaction', 'save', 'action-run', 'scheduled-task-run', UPDOWN_THINGTIME, 'lopu-recording-job', 'lopu-recording-reminder', 'lopu-reminder'] as const;
+export const CASCADE_CHILD_THINGTIME = ['sync-source-index', 'sync-source-observation', 'post-discovery', ATTACHMENT_THINGTIME, THING_METADATA_KIND, THING_STORAGE_POLICY_KIND, THING_DEVICE_STORAGE_POLICY_KIND, 'comment', 'reaction', 'save', 'action-run', 'scheduled-task-run', 'url-name', UPDOWN_THINGTIME, 'lopu-recording-job', 'lopu-recording-reminder', 'lopu-reminder'] as const;
 
 // Messenger kinds are owned by /api/v1/chats* end to end. Create/update are
 // already refused by the missing crystal sanitizers, and DELETE must be too:
@@ -4785,6 +4810,7 @@ export const thingtimeSchemas: ThingtimeSchema[] = [
   passkeyThingSchema,
   passkeyAppLinkThingSchema,
   signInAliasThingSchema,
+  urlNameThingSchema,
   // messenger kinds (dedicated endpoints only — no generic sanitizers)
   communitySchema,
   communityMemberSchema,

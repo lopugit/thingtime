@@ -346,6 +346,7 @@ export const routeModules: Record<string, () => Promise<RouteModule>> = {
 	'v1/things/pins': () => import('../../../app/routes/api/v1/things/pins/_pins'),
 	'v1/things/storage-policy': () => import('../../../app/routes/api/v1/things/storage-policy/_storage-policy'),
 	'v1/things/acl': () => import('../../../app/routes/api/v1/things/acl/_acl'),
+	'v1/things/url-names': () => import('../../../app/routes/api/v1/things/url-names/_url-names'),
 	'v1/things/reveal': () => import('../../../app/routes/api/v1/things/reveal/_reveal'),
 	'v1/vault/reveal': () => import('../../../app/routes/api/v1/vault/reveal/_reveal'),
   'v1/users/activity': () => import('../../../app/routes/api/v1/users/activity/_activity'),

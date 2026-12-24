@@ -168,6 +168,7 @@ import { emitNotification, emitNotificationsBulk, type NotificationActor } from 
 import { emitMentionNotifications } from '../notifications/mentions';
 import { deleteRunRows } from './actionRunRows';
 import { changesName, changesReferenceName, takesHeldName } from './tokenNames';
+import { primaryUrlNames, URL_NAME_THINGTIME } from './urlNameRows';
 import { appDataMarks, appDataThingIds, isAppWritten, trustedOwnData, type AppDataMark } from './appDataMembership';
 import { followerIdsOf, friendIdsOf, groupIdsOf } from '../users/social';
 import { ANONYMOUS_USER_NAME } from '~/utils/userIdentity';
@@ -587,6 +588,9 @@ export type PublicThing = AppDataMark & {
   // viewers and when empty)
   tokenAcl?: string[];
   tokenAclRevision?: string;
+  // the primary name in this Thing's address (urlNames.ts); not sent to other
+  // viewers of a Thing that opens only by its exact link
+  urlName?: string;
   // owner-only: any other Thing with the same name answers before this one
   givesWay?: true;
   createdAt: string;
@@ -3187,8 +3191,9 @@ export const toPublicThings = async (docs: ThingDoc[], viewerInput: string | Vie
   const projectedAcls = await readProjectedAcls(await getThingsCollection(), docs);
   const viewer = asViewer(viewerInput);
   const archiveProjection = includeLibraryArchive && !!viewer?.id && !viewer.pat && !isCustomMongoEndpointActive();
-  const [profiles, audiences, executionStates, appMark] = await Promise.all([resolveProfiles(docs.map((doc) => doc.ownerId)), resolveAudience ? resolvePublicAudiences(docs, viewer) : Promise.resolve(new Map<string, ResolvedAudience>()), contentExecutionStates(docs),
-    getThingsCollection().then((things) => appDataMarks(things, docs, viewer?.id))]);
+  const [profiles, audiences, executionStates, appMark, urlNames] = await Promise.all([resolveProfiles(docs.map((doc) => doc.ownerId)), resolveAudience ? resolvePublicAudiences(docs, viewer) : Promise.resolve(new Map<string, ResolvedAudience>()), contentExecutionStates(docs),
+    getThingsCollection().then((things) => appDataMarks(things, docs, viewer?.id)),
+    getThingsCollection().then((things) => primaryUrlNames(things, docs))]);
   return Promise.all(docs.map(async (doc) => {
     // token grants are owner-facing management data, not audience — only the
     // owner's own credentials (session or their tokens) see them
@@ -3214,6 +3219,7 @@ export const toPublicThings = async (docs: ThingDoc[], viewerInput: string | Vie
       acl: projectedAcls.get(doc.shareId) || aclOf(doc),
       ...(doc.aclRevision ? { aclRevision: doc.aclRevision, aclEntryCount: doc.aclEntryCount } : {}),
       ...(linkKey ? { linkKey } : {}),
+      ...(urlNames.has(doc.shareId) && (viewer?.id === doc.ownerId || !aclOf(doc).includes(ACL_HIDDEN)) ? { urlName: urlNames.get(doc.shareId) } : {}),
       targetId: targetIdOf(doc),
       folderId: folderIdOf(doc),
       ...(archiveProjection && viewer?.id === doc.ownerId && !doc.appId && doc.libraryArchived === true
@@ -3318,6 +3324,26 @@ const sharedNameFail = async (viewer: Viewer, doc: ThingDoc, kinds: string[], cr
   return (await takesHeldName({ ownerId: doc.ownerId, kinds, crystal, previous: { shareId: doc.shareId, crystal: before }, mayChange }))
     ? fail(403, 'Only the owner can raise this version: the owner has another Thing with the same key or name')
     : null;
+};
+
+/** The caller's own Thing, when this credential may read and change it: only then
+ * may it give the Thing a URL name, move one to it, or list its names. */
+export const findNameableThing = async (viewer: Viewer, id: string, session?: any): Promise<ThingDoc | null> => {
+  if (!viewer?.id) return null;
+  const doc = (await (await getThingsCollection()).findOne({ shareId: id, ownerId: viewer.id } as any, session ? { session } : {})) as unknown as ThingDoc | null;
+  if (!doc || genericThingReadBlocked(doc) || thingtimeOf(doc).includes(URL_NAME_THINGTIME) || doc.appId != null ||
+    !(await canViewInherited(doc, await withFriendIds(viewer))) || (await patSandboxBlocks(viewer, doc, session)) || (await writesWithoutReading(viewer, doc, session))) return null;
+  return doc;
+};
+
+/** Why a token that reaches only a part of the owner's Things may not write this
+ * URL name: it opens a Thing outside its reach, or (`taking`) it would answer
+ * before the key of one. Null for the owner. */
+export const urlNameWriteFail = async (viewer: Viewer, heldTargetId: string | null, taking: string | null, session?: any): Promise<Fail | null> => {
+  if (!viewer?.pat || !(changesAreLimited(viewer) || tokenLimitsReads(viewer) || viewer.pat.noReads)) return null;
+  if (heldTargetId && !(await findNameableThing(viewer, heldTargetId, session)))
+    return fail(403, 'This token may not use this name: it opens a Thing the token may not change. Choose another one.');
+  return taking ? limitedNameFail(viewer, null, viewer.id, ['webpage'], { pageKey: taking }, null) : null;
 };
 
 const aclManagementDoc = async (things: any, viewer: Viewer, id: string, session?: any, family: GrantFamily = 'audience'): Promise<ThingDoc | Fail> => {
