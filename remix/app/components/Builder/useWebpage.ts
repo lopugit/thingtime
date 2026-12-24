@@ -250,6 +250,15 @@ export const componentWrites = (edits: Record<string, ComponentCrystalEdit>, fen
 export const adoptsRefresh = (state: { hasPage: boolean; targetChanged: boolean; dirty: boolean; componentEdits: Record<string, unknown> }) =>
 	!state.hasPage || state.targetChanged || !hasPendingEdits(state.dirty, state.componentEdits);
 
+// The page that is open, now read by its id because its name went away: the same
+// page for the same viewer, so it stays as it is while the read runs.
+export const isOpenPageById = (from: string, to: string, openId: string | undefined): boolean => {
+	const [was, ...before] = JSON.parse(from), [is, ...after] = JSON.parse(to);
+	if (!openId || !was || !is || JSON.stringify(before) !== JSON.stringify(after)) return false;
+	const old = JSON.parse(was), next = JSON.parse(is);
+	return old.kind === 'id' && next.kind === 'id' && old.key === next.key && next.id === openId;
+};
+
 export const hasPendingEdits = (dirty: boolean, componentEdits: Record<string, unknown>) => dirty || Object.keys(componentEdits).length > 0;
 
 // One Component write. A refusal, a conflict or a network error comes back as a
@@ -329,7 +338,9 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 
 	// Reset before children commit, not in an effect after a stale private page
 	// has already painted under another user, target or hidden-link key.
-	if (stateScope !== scopeKey) {
+	if (stateScope !== scopeKey && isOpenPageById(stateScope, scopeKey, resolved?.page?.id)) {
+		setStateScope(scopeKey);
+	} else if (stateScope !== scopeKey) {
 		generationRef.current++;
 		setStateScope(scopeKey);
 		setResolved(null);
