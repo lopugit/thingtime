@@ -18,6 +18,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   filled up again. It now keeps the complete result until the new read ends,
   then replaces it once. A first read still shows its pages as they come.
   **Claude (AI)**
+- 2026-12-24: **Route plans on your free days are better.** `POST /api/v1/maps`
+  `optimize` (`api.maps` 1.7.1) searches more thoroughly in the same time when a
+  request lists free days, has dates on stops or uses priority levels. On 176
+  made-up routes it needs 2,925 working days instead of 3,040, and the median
+  distance is 2.3% above that of a much longer search instead of 5.5%. Without a
+  start point it now picks a central one. Other requests get the same reply as
+  before. See `docs/route-plan-quality.md`. **Claude (AI)**
 - 2026-12-24: **A key or name means your own Thing first.** An Action key,
   Component key, page key or schema name finds the Thing of its owner, or the one
   that ships with Thingtime, before a Thing of another person with that id. Links
