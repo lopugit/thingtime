@@ -157,9 +157,11 @@ says that a change came from the comment editor: only `PostComposer` passes
 `ownerEdit` to `things.update`, and no shared helper adds it.
 `recordingHandoff.ts` sends the text that was compared, and
 `transcriptForTurn` adds it again for later turns. The chat keeps the job's id
-(`recordingJobId`), and its turns run every Lopu tool, each attached Thing and each
-answer that an Action reads through `transcriptGuard`: a part that is no longer as
-it was sent comes back as a note that it is not available. Page:
+(`recordingJobId`), and its turns run every Lopu tool and each attached Thing
+through `transcriptGuard`: a part that is no longer as it was sent comes back as a
+note that it is not available. An Action can save what it reads, so each answer
+goes through `whole`: the Action gets all of it, or stops with that note.
+`readTranscriptParts` reads the texts first and the job's hashes after them. Page:
 `components/Lopu/RecordingHandoff.tsx`. Test:
 `utils/lopu/transcriptAsSeen.integration.test.ts`.
 
