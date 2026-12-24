@@ -107,13 +107,32 @@ async function exercise(context, profile) {
 	};
 	const unchanged = () => page.evaluate(() => JSON.stringify(window.fixtureBlocks));
 
+	// The page mounts once, though its editor loads after it: each read and each
+	// mount effect runs once. No activation here, which would read again.
+	await page.addInitScript(() => {
+		window.fixtureRemoved = [];
+		new MutationObserver((records) => {
+			for (const { target, removedNodes } of records) for (const node of removedNodes) if (node.nodeType === 1 && target.closest?.('[data-testid="seamless-page"]')) window.fixtureRemoved.push(node.outerHTML.slice(0, 200));
+		}).observe(document, { subtree: true, childList: true });
+	});
+	for (const name of ['view', 'edit']) {
+		runs.length = 0;
+		await page.goto(origin + `/builder?mode=${name}&still`);
+		await text('Visit 51').waitFor();
+		await inspector.waitFor();
+		await page.waitForTimeout(500);
+		assert.deepEqual([...runs].sort(), ['fixture-none', 'fixture-visits'], `${name} reads once`);
+		assert.equal(await at('mounts').innerText(), 'Mounted 1', `${name} runs a mount effect once`);
+		assert.deepEqual(await page.evaluate(() => window.fixtureRemoved), [], `${name} replaces no part of the page`);
+	}
+	runs.length = 0;
+
 	// Edit is the live page.
 	await page.goto(origin + '/builder?mode=edit');
 	await ready().catch(async (error) => { throw new Error(JSON.stringify({ errors, runs, content: (await page.locator('body').innerText()).slice(0, 800) }), { cause: error }); });
-	// The page is drawn before the editor has loaded, and once more when it has.
-	await inspector.waitFor();
-	await page.waitForTimeout(500);
 	await text('Visit 51').waitFor();
+	// The page is there before its editor, which does the selecting.
+	await inspector.waitFor();
 	const saved = await unchanged();
 	assert.equal(await at('row').count(), 51, 'every row is drawn');
 	await text('Stop 30').waitFor();

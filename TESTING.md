@@ -213,6 +213,9 @@ at 1280px and 360px, and covers every point below except the last two.
       data, only the matching branch of a condition, the `empty` part of an empty
       list and no hidden block. The activation Action runs once and the mount
       effect runs.
+- [x] 2026-12-25: A page that opens straight in Edit mounts once, though its
+      editor loads after it: each read and each mount effect runs once, as in
+      View, and no part of the page is replaced.
 - [x] 2026-12-25: Moving the pointer across 51 rows redraws no block.
 - [x] 2026-12-25: A click in row 30 selects the row template and outlines every
       copy. Typing there edits `{item.name}`, and every row shows the result.

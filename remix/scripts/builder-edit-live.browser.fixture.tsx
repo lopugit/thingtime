@@ -17,6 +17,8 @@ const view = (value: string) => ui({ op: 'set', scope: 'page', key: 'view', valu
 const list = (action: string) => ({ transparent: true, templateEach: true, source: { action, itemsPath: 'items' } });
 const ordinary: WebpageBlock[] = [
 	{ id: 'first-view', type: 'element', tag: 'tt-effect', props: { on: 'mount', run: { op: 'set', scope: 'page', key: 'ready', value: 'yes' } } },
+	{ id: 'count-mounts', type: 'element', tag: 'tt-effect', props: { on: 'mount', run: { op: 'increment', scope: 'page', key: 'mounts' } } },
+	{ id: 'mounts', type: 'element', tag: 'p', text: 'Mounted {query.mounts}' },
 	{ id: 'title', type: 'element', tag: 'h1', text: 'Garden visits' },
 	{ id: 'day', type: 'element', tag: 'p', text: 'Day {query.dayId}, ready {query.ready}, size {query.size}' },
 	{ id: 'views', type: 'element', tag: 'div', css: { display: 'flex', gap: '8px' }, children: [
@@ -115,7 +117,7 @@ function Fixture() {
 	const draft = {
 		resolved: {
 			page: { id: 'fixture-visits', author: { id: 'fixture-owner' }, updatedAt: new Date(Date.UTC(2026, 11, 23) + revision).toISOString(), acl: ['tt:user'], crystal: {
-				name: 'Garden visits', ...(fills ? { viewport: 'app' } : {}), blocks: saved, activationAction: { action: setup, cadence: 'open', queryResult: { dayId: 'day.id' } }
+				name: 'Garden visits', ...(fills ? { viewport: 'app' } : {}), blocks: saved, ...(search.has('still') ? {} : { activationAction: { action: setup, cadence: 'open', queryResult: { dayId: 'day.id' } } })
 			} },
 			source: 'user', componentsByRef
 		},
@@ -138,8 +140,10 @@ const router = createBrowserRouter([{
 const dark = matchMedia('(prefers-color-scheme: dark)').matches;
 for (const [name, value] of Object.entries(themeToCssVars(dark ? MIDNIGHT_THEME : THINGTIME_THEME))) document.documentElement.style.setProperty(name, value);
 const settings = { Everything: { thingtime: {}, loading: false, thingtimeRef: { current: {} }, setThingtime: () => {} } };
-createRoot(document.getElementById('root')!).render(<React.StrictMode>
+// StrictMode runs every mount effect twice, so the page that counts them goes without.
+const Mode = new URLSearchParams(window.location.search).has('still') ? React.Fragment : React.StrictMode;
+createRoot(document.getElementById('root')!).render(<Mode>
 	<ThingtimeContext.Provider value={settings as React.ContextType<typeof ThingtimeContext>}>
 		<RouterProvider router={router} />
 	</ThingtimeContext.Provider>
-</React.StrictMode>);
+</Mode>);
