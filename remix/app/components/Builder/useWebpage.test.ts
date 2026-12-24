@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { adoptsRefresh, COMPONENT_CONFLICT_MESSAGE, componentWrites, hasPendingEdits, loadWebpageClient, mergeSavedWebpage, pageNeedsSave, requireAppPageRuntime, resolveWebpageClient, saveComponentEdit, withComponentFence, type ResolvedWebpage } from './useWebpage';
+import { adoptsRefresh, COMPONENT_CONFLICT_MESSAGE, componentWrites, hasPendingEdits, isOpenPageById, loadWebpageClient, mergeSavedWebpage, pageNeedsSave, requireAppPageRuntime, resolveWebpageClient, saveComponentEdit, withComponentFence, type ResolvedWebpage } from './useWebpage';
 import { readFileSync } from 'node:fs';
 import { APP_LAYOUT_PAGE_KEY } from '~/schemas/thingtimeApp/appLayout';
 import { MAX_WEBPAGE_ROUTE_CHARS } from '~/schemas/registry';
@@ -256,4 +256,21 @@ test('save, refresh and both editors go through the tested helpers', () => {
 	assert.match(read('./BuilderDrawer.tsx'), /editable = !!draft\.editComponentRender && canEditComponent\(component, user\?\.id\)/);
 	assert.match(read('./SeamlessPageEditor.tsx'), /latest\.editComponentRender && canEditComponent\(component, userRef\.current\?\.id\)/);
 	assert.doesNotMatch(read('./BuilderDrawer.tsx') + read('./SeamlessPageEditor.tsx'), /!ownerId \|\|/);
+});
+
+test('a page that is open stays when its name goes away and it is read by its id', () => {
+	const scope = (target: object | null, user: string | null = 'ada') => JSON.stringify([target ? JSON.stringify(target) : null, user, 'home']);
+	const named = scope({ kind: 'id', id: 'ada/planner' });
+	assert.equal(isOpenPageById(named, scope({ kind: 'id', id: 'page-1' }), 'page-1'), true);
+	assert.equal(isOpenPageById(named, scope({ kind: 'id', id: 'page-2' }), 'page-1'), false, 'another page');
+	assert.equal(isOpenPageById(named, scope({ kind: 'id', id: 'page-1' }, 'eve'), 'page-1'), false, 'another viewer');
+	assert.equal(isOpenPageById(named, scope({ kind: 'id', id: 'page-1', key: 'secret' }), 'page-1'), false, 'another link key');
+	assert.equal(isOpenPageById(named, scope(null), 'page-1'), false);
+	assert.equal(isOpenPageById(named, scope({ kind: 'id', id: 'page-1' }), undefined), false, 'nothing is open yet');
+});
+
+test('the address of a named Thing changes without a router navigation', () => {
+	const hook = readFileSync(new URL('../Sharing/useThingAddress.ts', import.meta.url), 'utf8');
+	assert.doesNotMatch(hook, /useNavigate/, 'a navigation starts new page state and drops the setup result (test:url-name-address:browser)');
+	assert.match(hook, /window\.history\.replaceState\(window\.history\.state,/);
 });
