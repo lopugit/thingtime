@@ -13,6 +13,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-25: **The first reload of a page with a URL name keeps your place.**
+  A page opened by its id or short name saved its scroll position under that
+  address, but a reload looked under the full name and started at the top. Both
+  addresses now share one saved position. **Claude (AI)**
 - 2026-12-25: **A page with a URL name keeps its data when you open it by its id.**
   Opening a named page by its id, its page key or its short name changed the
   address to the full name as a navigation. That started the page state again and
