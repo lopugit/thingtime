@@ -8163,6 +8163,12 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       named. A rename needs `things.update` only, and agent reporting works with
       only `agents.report`. Run `tokenActionPermissions.integration.test.ts`
       with `TT_SHARED_TEST_URL` against a disposable stack.
+- [ ] Changes by id with a token (`api.things` 1.86.5): a Thing or folder outside
+      the token's read limit answers 404 on every write. Without `things.read` a
+      change works, answers with the id, kind, revision and dates, and cannot
+      change who sees the Thing (403). A Thing that the token made or was granted
+      works in full. Run `tokenChanges.integration.test.ts` with
+      `TT_SHARED_TEST_URL` against a disposable stack.
 - [ ] Agent token requests (`api.user-request-token` 1.1.0,
       `api.user-request-token-status` 1.0.0, `api.tokens-requests` 1.1.0): an
       anonymous `GET /api/v1/user-request-token-get?payload={"user":"<name>"}`

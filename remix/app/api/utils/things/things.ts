@@ -1431,7 +1431,8 @@ const resolveFolderAssignment = async (
   ownerId: string,
   rawFolderId: unknown,
   thingtime: string[],
-  session?: any
+  session?: any,
+  viewer: Viewer = null
 ): Promise<{ ok: true; folderId: string | null } | Fail> => {
   if (rawFolderId === undefined || rawFolderId === null || rawFolderId === '') {
     return { ok: true, folderId: null };
@@ -1449,7 +1450,7 @@ const resolveFolderAssignment = async (
     ownerId,
     ...folderThingMatch()
   } as any, session ? { session } : {})) as any as ThingDoc | null;
-  if (!folder) return fail(404, 'Folder not found');
+  if (!folder || (await outsideTokenReads(viewer, folder))) return fail(404, 'Folder not found');
   return { ok: true, folderId: folder.shareId };
 };
 
@@ -1793,7 +1794,7 @@ export const createThing = async (
     await sharedPartsFor(viewer, { shareId: shareId || randomUUID(), ownerId, thingtime: validated.thingtime, crystal: {}, acl } as unknown as ThingDoc, validated.crystal);
   if (isFail(parts)) return parts;
 
-  const folderAssignment = await resolveFolderAssignment(ownerId, input.folderId, validated.thingtime, hooks.transaction?.session);
+  const folderAssignment = await resolveFolderAssignment(ownerId, input.folderId, validated.thingtime, hooks.transaction?.session, viewer);
   if (isFail(folderAssignment)) return folderAssignment;
   if (validated.thingtime.includes('folder') && validated.crystal.builderApp === true && folderAssignment.folderId)
     return fail(400, 'Builder apps must be top-level folders');
@@ -2817,8 +2818,10 @@ export const toPublicPosts = async (docs: ThingDoc[], viewerInput: string | View
     viewer?.id ? savedTargetIds(viewer, allDocs.map((doc) => doc.shareId)) : Promise.resolve(new Set<string>())
   ]);
   const linkedIds = [...new Set([...allDocs, ...Array.from(related.commentsByTarget.values()).flatMap(entries => entries.flatMap(entry => entry.doc ? [entry.doc] : []))].flatMap(doc => postThingReferences(crystalOf(doc).thing).map(item => item.id)))];
-  const linkedDocs = await resolvePostLinkedThings(linkedIds, viewer);
-  const linkedPublic = await toPublicThings(linkedDocs, viewer);
+  // Without things.read, a post in an answer shows other Things as anyone sees them.
+  const embedViewer: Viewer = viewer?.pat?.noReads ? { id: '' } : viewer;
+  const linkedDocs = await resolvePostLinkedThings(linkedIds, embedViewer);
+  const linkedPublic = await toPublicThings(linkedDocs, embedViewer);
   const linkedById = new Map(linkedPublic.map(thing => [thing.id, thing]));
 
 
@@ -3075,7 +3078,7 @@ export const toPublicPosts = async (docs: ThingDoc[], viewerInput: string | View
       shareCount: liveShareCountOf(doc, related),
       isShare: !!shareTarget && thingtimeOf(doc).includes('share'),
       // only surface originals the viewer is allowed to see
-      shareOf: original && canView(original, viewer) ? project(original, false) : null,
+      shareOf: original && canView(original, embedViewer) ? project(original, false) : null,
       viewCount: viewStats.get(doc.shareId)?.viewCount || 0,
       viewStats: (() => {
         const stats = viewStats.get(doc.shareId);
@@ -3301,9 +3304,8 @@ const sharedNameFail = async (viewer: Viewer, doc: ThingDoc, kinds: string[], cr
 const aclManagementDoc = async (things: any, viewer: Viewer, id: string, session?: any, family: GrantFamily = 'audience'): Promise<ThingDoc | Fail> => {
   if (!viewer?.id) return fail(401, 'Unauthorized');
   const doc = await things.findOne({ shareId: id, ownerId: viewer.id }, session ? { session } : {});
-  if (!doc || genericThingReadBlocked(doc) || isProtectedThingtime(thingtimeOf(doc)) || doc.appId || await patSandboxBlocks(viewer, doc, session)) return fail(404, 'Thing not found');
+  if (!doc || genericThingReadBlocked(doc) || isProtectedThingtime(thingtimeOf(doc)) || doc.appId || await outsideTokenReads(viewer, doc) || await patSandboxBlocks(viewer, doc, session)) return fail(404, 'Thing not found');
   if (doc.aclGeneration !== undefined && !validRelationalAclRoot(doc)) return fail(409, 'The audience compatibility fence changed. Refresh before editing grants.');
-  if (await patVisibilityBlocksDoc(viewer, doc)) return patVisibilityFail(viewer);
   if (family === 'audience' && rootAcl(doc).includes(ACL_INHERIT)) return fail(400, 'Attached things inherit their target audience');
   if (family === 'run' && !thingtimeOf(doc).includes('action')) return fail(400, 'Only an Action can be shared to run');
   return doc as ThingDoc;
@@ -3322,6 +3324,7 @@ const mutateThingAclEntries = async (viewer: Viewer, id: string, input: readonly
   const write = async (session: any) => {
     const before = await aclManagementDoc(things, viewer, id, session, family);
     if (isFail(before)) throw new StorageMutationError(before.status, 'storage_conflict', before.error);
+    if (await writesWithoutReading(viewer, before, session)) throw new StorageMutationError(403, 'storage_conflict', tokenAudienceFail().error);
     // An audience change is also an update, and pages answer by their last update.
     const nameHeld = await limitedNameFail(viewer, null, before.ownerId, thingtimeOf(before), crystalOf(before), before);
     if (nameHeld) throw new StorageMutationError(nameHeld.status, 'storage_conflict', nameHeld.error);
@@ -3723,6 +3726,23 @@ const patVisibilityBlocksDoc = async (viewer: Viewer, doc: ThingDoc): Promise<bo
   const terminal = await resolveInheritChain(doc, (d) => aclOf(d).includes(ACL_INHERIT), findThing);
   return !terminal || patVisibilityBlocksAcl(viewer, aclOf(terminal));
 };
+
+/** Whether an access token has a read limit and this stored Thing is outside it.
+ * Every write by id asks this first and answers like the read: not found. */
+const outsideTokenReads = async (viewer: Viewer, doc: ThingDoc): Promise<boolean> =>
+  tokenLimitsReads(viewer) && !(await canViewInherited(doc, await withFriendIds(viewer)));
+
+/** Whether a token without things.read is writing to a Thing that it neither
+ * made nor was granted. It may change the content, not who sees it, and the
+ * answer holds no content. */
+const writesWithoutReading = async (viewer: Viewer, doc: ThingDoc, session?: any): Promise<boolean> =>
+  !!viewer?.pat?.noReads && !(await tokenAclAllows(doc, viewer.pat.tokenId, session));
+
+const tokenAudienceFail = (): Fail => fail(403, 'This token is missing the things.read permission, so it cannot change who can see this Thing 🔐');
+
+/** What a write answers about a Thing whose content the token may not read. */
+const writeReceipt = ({ id, thingtime, timelineHeadId, createdAt, updatedAt }: PublicThing): PublicThing =>
+  ({ id, thingtime, ...(timelineHeadId ? { timelineHeadId } : {}), createdAt, updatedAt }) as PublicThing;
 
 // Coalescing, memoised shareId lookup for one request: every lookup issued in
 // the same microtask tick collapses into a single $in query, and results
@@ -6037,9 +6057,11 @@ export const deleteThing = async (
 	};
 
 	const initial = (await things.findOne(deleteFilter as any)) as any as ThingDoc | null;
+  if (initial && (await outsideTokenReads(viewer, initial))) return fail(404, 'Thing not found');
   if ((initial as any)?.libraryHidden === true) return fail(403, 'This default folder is managed through its own settings. Clear its contents instead.');
 	if (!initial) {
-    if (sandboxTokenId && (await things.findOne({ shareId: shareId.trim(), ownerId: viewer.id } as any))) {
+    const outside = sandboxTokenId ? ((await things.findOne({ shareId: shareId.trim(), ownerId: viewer.id } as any)) as any as ThingDoc | null) : null;
+    if (outside && !(await outsideTokenReads(viewer, outside))) {
       return patSandboxFail();
     }
     return fail(404, 'Thing not found');
@@ -6054,9 +6076,6 @@ export const deleteThing = async (
 		}
 	}
   if (await patSandboxBlocks(viewer, initial)) return patSandboxFail();
-  // visibility fence — same judgement the update path makes: out-of-audience
-  // things are untouchable (inherit acls resolve through the target chain)
-  if (await patVisibilityBlocksDoc(viewer, initial)) return patVisibilityFail(viewer);
 	// Pin the physical root identity across the multi-transaction drain. If a
 	// competing deleter wins and a caller later reuses the same public shareId,
 	// this in-flight request must never delete that replacement Thing (ABA).
@@ -6190,7 +6209,7 @@ export const updateThing = async (
   viewerInput: string | Viewer,
   shareId: unknown,
   input: UpdateThingInput,
-  options: { ownerPostWrite?: boolean; appWritten?: AppWritten; ownProgramEdit?: (edit: UpdatedAction) => Promise<void>; replaceCrystal?: boolean; recordsOwnHistory?: boolean; expectedUpdatedAt?: unknown; expectedAclRevision?: string | null; storageCloudWrite?: { expectedRevision: string | null; attachmentIds?: readonly unknown[] }; timeline?: { expectedHeadId: string; capture: ThingMutationCapture; beforeCommit?: (transaction: ThingWriteTransaction) => Promise<void> } } = {},
+  options: { ownerPostWrite?: boolean; appWritten?: AppWritten; ownProgramEdit?: (edit: UpdatedAction) => Promise<void>; replaceCrystal?: boolean; wholeAnswer?: boolean; recordsOwnHistory?: boolean; expectedUpdatedAt?: unknown; expectedAclRevision?: string | null; storageCloudWrite?: { expectedRevision: string | null; attachmentIds?: readonly unknown[] }; timeline?: { expectedHeadId: string; capture: ThingMutationCapture; beforeCommit?: (transaction: ThingWriteTransaction) => Promise<void> } } = {},
   app: AppLens = null
 ): Promise<Fail | { ok: true; thing: PublicThing; post: PublicPost | null }> => {
   const viewer = asViewer(viewerInput);
@@ -6199,7 +6218,7 @@ export const updateThing = async (
   if (shareId.trim().startsWith('timeline-')) return fail(403, 'Timeline records are managed through History');
   const things = await getThingsCollection();
   const doc = (await things.findOne({ shareId: shareId.trim() } as any)) as any as ThingDoc | null;
-  if (!doc || (!isV2(doc) && !isPostThing(doc))) return fail(404, 'Thing not found');
+  if (!doc || (!isV2(doc) && !isPostThing(doc)) || (await outsideTokenReads(viewer, doc))) return fail(404, 'Thing not found');
   if ((doc as any).libraryHidden === true) return fail(doc.ownerId === viewer.id ? 403 : 404, 'This private default folder is managed through its own settings');
   const storageCloudWrite = options.storageCloudWrite;
   const ownsPlacement = doc.ownerId === viewer.id && doc.appId == null;
@@ -6239,9 +6258,8 @@ export const updateThing = async (
   // that this app didn't store is a plain 404 (no existence oracle)
   if (app && doc.appId !== app.appId) return fail(404, 'Thing not found');
   if (await patSandboxBlocks(viewer, doc)) return patSandboxFail();
-  // visibility fence: the thing being edited must sit inside the token's
-  // audience (inherit acls resolve through the target chain)
-  if (await patVisibilityBlocksDoc(viewer, doc)) return patVisibilityFail(viewer);
+  const unread = await writesWithoutReading(viewer, doc);
+  if (unread && (input.acl !== undefined || input.visibility !== undefined || input.tokenAcl !== undefined)) return tokenAudienceFail();
 	const storedSandboxState = storageSandboxState(doc);
 	if (doc.appId && storedSandboxState === 'invalid') {
 		return fail(503, 'Thing has an invalid storage namespace marker and must be reconciled before it can be updated');
@@ -6292,7 +6310,8 @@ export const updateThing = async (
 	const postAttachments =
 		thingtime.includes('post') && !isCustomMongoEndpointActive() ? await boundAttachmentPresence(doc.ownerId, doc.shareId, storageCloudWrite?.attachmentIds) : undefined;
   const validated = fileShare ? { thingtime, crystal: crystalOf(doc) } : validateThingtimeCrystal(thingtime, nextCrystal, { postAttachments });
-  if (isFail(validated)) return validated;
+  // The reason may quote stored fields that this change was merged with.
+  if (isFail(validated)) return unread && !options.replaceCrystal ? fail(validated.status, 'This change does not fit the saved Thing') : validated;
 	const denied = actionSaveFail(viewer, app, validated.thingtime, validated.crystal, doc);
 	if (denied) return denied;
 	// A collaborator's save counts against the owner, like its storage.
@@ -6345,6 +6364,8 @@ export const updateThing = async (
   if (subspaceChanged && prevSubspaceId && subspaceModHoldsPost(doc.subspaceMod)) {
     return fail(403, 'Moderators have actioned this post — it can’t be moved out of its subspace 🔒');
   }
+  // A private subspace also decides who sees the post.
+  if (unread && subspaceChanged && doc.subspacePrivate) return tokenAudienceFail();
   const prevFlairId = typeof crystalOf(doc).flairId === 'string' ? (crystalOf(doc).flairId as string) : null;
   const nextFlairId = typeof validated.crystal.flairId === 'string' ? (validated.crystal.flairId as string) : null;
   let nextSubspacePrivate: boolean | null = null; // null = leave the stamp as is
@@ -6428,7 +6449,7 @@ export const updateThing = async (
   const hasFolderChange = input.folderId !== undefined;
   let nextFolderId = folderIdOf(doc);
   if (hasFolderChange) {
-    const assignment = await resolveFolderAssignment(viewer.id, input.folderId, thingtime);
+    const assignment = await resolveFolderAssignment(viewer.id, input.folderId, thingtime, undefined, viewer);
     if (isFail(assignment)) return assignment;
     if (
       assignment.folderId &&
@@ -6705,6 +6726,10 @@ export const updateThing = async (
     await appShapeProjections(app, [updated], [thing]);
     return { ok: true, thing, post: null };
   }
+  if (unread && !options.wholeAnswer) {
+    const receipt = writeReceipt(thing);
+    return { ok: true, thing: receipt, post: isPostThing(updated) ? (receipt as unknown as PublicPost) : null };
+  }
   const post = isPostThing(updated) ? (await toPublicPosts([updated], viewer))[0] : null;
   return { ok: true, thing, post };
 };
@@ -6737,7 +6762,7 @@ export const upsertThing = async (
     return { ok: true, created: true, thing, post };
   }
 
-  if (existing.ownerId !== ownerId) return fail(404, 'Thing not found');
+  if (existing.ownerId !== ownerId || (await outsideTokenReads(viewer, existing))) return fail(404, 'Thing not found');
   // same 404 as the ownership miss — a PUT against a thing outside this
   // app's namespace must not read differently than "no such thing"
   if (app && existing.appId !== app.appId) return fail(404, 'Thing not found');
@@ -6913,7 +6938,7 @@ export const bulkThings = async (
   // whole request loudly instead of 100 identical per-item errors
   let folderId: string | null = null;
   if (op === 'move' || op === 'copy') {
-    const assignment = await resolveFolderAssignment(viewer.id, input.folderId, []);
+    const assignment = await resolveFolderAssignment(viewer.id, input.folderId, [], undefined, viewer);
     if (isFail(assignment)) return assignment;
     folderId = assignment.folderId;
   }
@@ -6966,6 +6991,11 @@ export const bulkThings = async (
       results.push({ id, ok: false, error: `${OUT_OF_TIME}. This one was not started; run it again` });
       continue;
     }
+    const stored = tokenLimitsReads(viewer) ? await findThing(id) : null;
+    if (stored && (await outsideTokenReads(viewer, stored))) {
+      results.push({ id, ok: false, error: 'Thing not found' });
+      continue;
+    }
     if (archivePlacement) {
       const result = await setLibraryArchive(viewer.id, id, op as 'archive' | 'restore', placementDependencies.collection || getThingsCollection);
       results.push(isFail(result) ? { id, ok: false, error: result.error } : { id, ok: true });
@@ -6988,7 +7018,7 @@ export const bulkThings = async (
           results.push({ id, ok: false, error: 'Only the first-party archive owner can move this history' });
           continue;
         }
-        if (await patSandboxBlocks(viewer, owned) || await patVisibilityBlocksDoc(viewer, owned)) {
+        if (await patSandboxBlocks(viewer, owned)) {
           results.push({ id, ok: false, error: 'This token cannot move that managed content' });
           continue;
         }
