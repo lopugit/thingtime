@@ -53,6 +53,13 @@ Every run therefore removes the merged, clean ones promptly.
   3.3 GB of memory and a CPU core. When the load is high, read
   `~/.local/state/heavy-queue/*.ticket` and look for heavy commands that run
   outside the queue.
+- JavaScript tests take no slot, because they mostly wait and can last minutes.
+  Since 25 December 2026, `pnpm run test:…` and similar commands run as macOS
+  utility work, so the mouse goes first. Plain `node` and `tsx` have no
+  stand-in. Start a long test or browser script through its `package.json`
+  script, or with `taskpolicy -c utility node …`.
+- Queued commands and tests show nice 0 in `ps`. Look at the priority instead
+  (`ps -o pri=`): utility work has 20 or less, normal work has 31 or more.
 - Graphify already queues its rebuilds. Waiting ones use almost no CPU, so many
   `graphify` processes do not mean that graphify is the cause.
 - Name the busiest processes with their working folder before blaming a tool,
@@ -172,14 +179,14 @@ Before stopping a process:
 
 Strategies so far. Add, change or drop rows as the numbers show:
 
-| Strategy | Why | State (24 December 2026) |
+| Strategy | Why | State (25 December 2026) |
 | --- | --- | --- |
 | Remove merged worktrees within hours, not days | About 24 new ones a day, 2 to 6 GB each by `du` | Every run |
-| Stop git from rewriting its 7.9 GB pack every 2 hours | Eight rewrites in 17 hours; snapshots can keep the old copies | `gc.autoPackLimit` is 500. Look at the pack count each day, and plan one `git gc` at a quiet time when it nears 400 |
-| Queue heavy commands | Many chats started type checks and builds at once | Four shared slots |
+| Stop git from rewriting its 7.9 GB pack every 2 hours | Eight rewrites in 17 hours; snapshots can keep the old copies | `gc.autoPackLimit` is 500, and packs grow by about 18 an hour. Run `git gc --no-prune` once a night while the load is low. The first one took 15 minutes: 188 packs became 5 |
+| Queue heavy commands | Many chats started type checks and builds at once | Four shared slots; JavaScript tests run at low priority without a slot |
 | Stop dead servers and loops | A loop used a core for 16 hours; dead servers held about 80 MB each | `measure.py` lists them |
 | Stop old PM2 stacks | They come back after a restart and watch files for no one | `pm2 stop` |
-| Give caches a limit | 91 GB of old build output in four caches | The writer needs a fix; the deletion needs the owner |
+| Give caches a limit | 91 GB of old build output in four caches | Cleared once on 24 December 2026, about 80 GB by file size. The writer still needs a fix |
 
 ## What needs the owner
 
@@ -189,7 +196,8 @@ the exact words to reply with.
 
 - Any other removal with `--force`, including a locked worktree.
 - Deleting a Time Machine snapshot.
-- Deleting a cache, app data, or anything under `~/Library`.
+- Deleting a cache, app data, or anything under `~/Library`. The one exception
+  is the old build output described in "Large caches".
 - Deleting anything outside a git worktree, including leftover folders that are
   no longer registered worktrees. The two exceptions are in "Own judgement".
 - Changing a privacy, security or power setting.
@@ -224,8 +232,19 @@ tell the owner what the prompt will be, then run it as one visible command.
 
 ## Large caches
 
-Sizes are from `du` on 23 December 2026. Nothing here has been deleted, and
-deleting any of it needs the owner.
+The owner approved clearing old build output on 24 December 2026: "Yes, clear
+them", then "Always clear any data that is not needed anymore like that please".
+This standing approval covers the first, second, third and fourth folder below,
+and only items that can be made again from source and that nobody has touched for
+14 days. Look inside each item first. Always keep:
+
+- `cargo`, `rustup` and `models` in `Thingtime`, and the newest replaced app copy
+- signing keys, settings files, databases and anything that may be the only copy
+- anything that a process has open
+
+`ThingtimeFolderInventories`, other apps' caches and all app data still need the
+owner. Sizes are from `du` on 23 December 2026, before the first clearing. After
+it, the four folders held 13.6 GB.
 
 | Folder in `~/Library/Caches` | Size | What writes it | Size limit |
 | --- | --- | --- | --- |
@@ -313,6 +332,11 @@ Add an entry when something goes wrong.
   `[reapUntrackedWorktreeDir] Removed untracked worktree dir` in
   `~/Library/Logs/Claude/main*.log`, which both apps write. The app keeps a
   worktree that git has locked, so `homes.py --lock` protects them.
+- **"Missing" objects in this repository are not damage** (25 December 2026).
+  `git fsck` listed thousands after a clean-up. The repository is a partial
+  clone (`blob:none`), which fetches file contents when they are needed. Compare
+  with the store in a Time Machine snapshot from before the clean-up:
+  `git cat-file --batch-all-objects` on both, then `comm`. Nothing was lost.
 - **A snapshot hides freed space** (23 December 2026). Removing 95 worktrees
   did not raise free space while a local Time Machine snapshot existed. After
   the owner deleted the snapshot, free space rose from 18 GB to 296 GB within about 15
