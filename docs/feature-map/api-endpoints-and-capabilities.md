@@ -436,10 +436,15 @@ Private task reporting publishes `api.agent-reporting` 1.3.0 on
 the Nitro route map. Version 1.1.0 can reconcile an already saved coordination
 post with the same receipt and payload after moderation release, without
 writing the post again. Version 1.3.0 adds the `upload` and `publish`
-operations and `postIds` on `get`, for further Character posts with files. The
+operations and `postIds` on `get`, for further Character posts with files. Those
+two operations need the exact `agents.publish` row as well as `agents.report`. The
 ChatGPT MCP surface publishes `api.chatgpt-mcp` 2.3.0 and its separate
 `chatgpt.agent-reporting` 1.2.0 contract. OAuth authorization
-publishes `api.chatgpt-oauth-authorize` 1.5.0 and `chatgpt.oauth` 1.14.0.
+publishes `api.chatgpt-oauth-authorize` 1.6.0 and `chatgpt.oauth` 1.15.0, which
+advertise `agents.publish` beside `agents.report`. The row is new in
+`api.tokens` 1.4.0, `api.user-request-token` 1.2.0, `api.tokens-requests` 1.2.0,
+`api.oauth-scopes` 1.2.0, `api.oauth-authorize` 1.2.0 and
+`api.oauth-desktop-authorize` 1.4.0.
 The reporting tools
 negotiate reporting, Characters and overview at the connected account's exact
 origin, and require `agents.report` independently of `things`. Run

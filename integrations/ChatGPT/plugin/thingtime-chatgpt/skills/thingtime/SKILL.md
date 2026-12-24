@@ -124,7 +124,12 @@ Reuse a `requestId` only to retry the same file or post. For progress pictures,
 tag the post `agent-screenshots` and give each file a short title such as
 "Before" or "After". Keep secrets and other people's data out of posts and
 pictures. The owning account needs upload approval, and the origin needs
-`api.agent-reporting` 1.3.0.
+`api.agent-reporting` 1.3.0. Both tools need the `agents.publish` permission as
+well as `agents.report`, which never includes it. When it is missing, call
+`login_thingtime` with the exact `accountId` and
+`requiredScopes: ["agents.report", "agents.publish"]`; the owner approves
+**Publish agent posts and files**. Never publish through another route instead.
+Files count towards storage that the owner may pay for.
 
 Coordination uses the existing private-subspace audience rules. It never changes
 the subspace visibility. If its owner deliberately changes that visibility,

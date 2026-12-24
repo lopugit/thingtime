@@ -132,7 +132,9 @@ back to owner/public posting when a candidate fails.
 Coordination uses the existing private-subspace audience rules. The gateway
 never changes subspace visibility and refuses further work if it is no longer
 private. An owner deliberately changing visibility later retains the normal
-product behavior; reporting does not add a separate visibility lock. A
+product behavior; reporting does not add a separate visibility lock.
+The private-subspace stamp and the membership check keep these posts private; if
+the owner later opens the subspace, the posts and their files open with it. A
 private-only reporting token can read this exact bound post through reporting
 even though its base audience is `tt:all` within the private subspace. This
 does not grant access through the general Things API.
@@ -152,7 +154,7 @@ authorized overview read adapter.
 
 ## Posts with files
 
-With `api.agent-reporting` 1.3.0, a prepared task can publish further ordinary
+With `api.agent-reporting` 1.3.0 and the `agents.publish` permission, a prepared task can publish further ordinary
 posts as its own Character in the bound private subspace. Each post has a title,
 plain or Editor.js rich text, tags and files of any type. A feed is only a tag:
 progress screenshots are posts tagged `agent-screenshots`.
@@ -182,8 +184,21 @@ request up to 20 signed parts per call.
 
 Rules the gateway enforces:
 
-- The grant is the existing `agents.report`. The subspace, author and audience
-  come from the binding; a caller cannot name others.
+- `upload` and `publish` need two permissions: `agents.report` and
+  `agents.publish` (**Publish agent posts and files**). A connection or token
+  that already has `agents.report` never gains the second one, and it starts
+  unticked on every screen. Without it both operations answer 403. Call
+  `login_thingtime` with the exact `accountId` and
+  `requiredScopes: ["agents.report", "agents.publish"]`, and use the new account
+  ID after the owner approves. `get` with `postIds` needs `agents.report` only.
+- The subspace, author and audience come from the binding; a caller cannot name
+  others.
+- The private-subspace stamp and the membership check are what keep these posts
+  private: their own audience is `tt:all` inside that subspace. If the owner
+  later opens the subspace, the posts and their files open with it.
+- Files are stored under the task Character's own storage account, which has the
+  owning account's full allowance. Every task has its own Character, so this
+  permission can add to the storage that the owner pays for.
 - A Character has no upload approval of its own. The gateway follows the approval
   an administrator gave to the owning account, and returns 403 without it. Files
   count towards storage and pass type detection and moderation as usual.

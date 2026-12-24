@@ -22,7 +22,9 @@ import { REPORT_ACTION_ROLES, privateReportingAcl, reportingDigest, reportingUui
 import type { TokenPermissionId } from '../auth/permissions';
 
 const fail = (status: number, error: string) => ({ ok: false as const, status, error });
-const scope: TokenPermissionId = 'agents.report';
+const reportScope: TokenPermissionId = 'agents.report';
+// Files and further posts are their own permission: a reporting grant never gains them.
+const publishScopes: TokenPermissionId[] = ['agents.report', 'agents.publish'];
 const ref = (value: unknown): value is string => typeof value === 'string' && !!value.trim();
 const uuidV4 = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 const safeBinding = (binding: any) => ({ id: binding.shareId, externalTaskId: binding.crystal.externalTaskId,
@@ -56,6 +58,7 @@ export async function agentReporting(request: Request, input: any) {
       return fail(400, 'origin must match this selected origin and externalTaskId is required');
     if (request.headers.get('Sec-Fetch-Site') === 'cross-site' || (request.headers.get('Origin') && request.headers.get('Origin') !== publicOrigin))
       return fail(403, 'Same-origin request required');
+    const scope = input.operation === 'upload' || input.operation === 'publish' ? publishScopes : reportScope;
     const admitted = requireOk(await resolveThingsActor(request, scope)).actor;
     if (!admitted.user) return fail(401, 'Sign in with the owning account or an agents.report token');
     if (admitted.pat && (admitted.pat.onlyCreatedThings || !['all', 'private'].includes(admitted.pat.visibility)))

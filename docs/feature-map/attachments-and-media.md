@@ -15,7 +15,8 @@ An agent attaches files to its Character's posts through `POST
 /api/v1/agents/reporting` (`upload`, then `publish`, in `agents/reporting.ts`),
 not through a second upload path. It calls `startAttachmentUpload`,
 `signAttachmentUploadParts`, `completeAttachmentUpload` and the post insert hook
-as the Character, with the owning account's upload approval. Run
+as the Character, with the owning account's upload approval, and needs both
+`agents.report` and `agents.publish`. Run
 `test:agent-reporting`; see [Posts with files](../agent-reporting.md#posts-with-files).
 
 Photos pending source discovery uses transfer-admissions 1.8.0. The live exact

@@ -2025,8 +2025,8 @@ export function useApi() {
           // The read fence is a 1.2.0 addition: never let an older origin
           // silently mint a token that reads more than the owner chose.
           if (args?.sandboxReads === true) await requireThingtimeCapability('api.tokens', '1.2.0');
-          // Feature capabilities (Lopu, Actions) on a PAT are a 1.3.0 addition.
-          if (patScopesIncludeCapability(Array.isArray(args?.scopes) ? args.scopes : [])) await requireThingtimeCapability('api.tokens', '1.3.0');
+          // Feature capabilities (Lopu, Actions) on a PAT are a 1.3.0 addition; agents.publish is 1.4.0.
+          if (patScopesIncludeCapability(Array.isArray(args?.scopes) ? args.scopes : [])) await requireThingtimeCapability('api.tokens', args.scopes.includes('agents.publish') ? '1.4.0' : '1.3.0');
           return asyncFetcher.submit(
             {
               name: args?.name,

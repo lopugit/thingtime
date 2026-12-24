@@ -339,6 +339,7 @@ async function scopedReconnect(owner, stranger, plain) {
   assert.equal(scope, 'thingtime offline_access agents.report');
   const metadata = (await request('/.well-known/oauth-authorization-server')).data;
   assert.equal(metadata.issuer, origin); assert(metadata.scopes_supported.includes('agents.report'));
+  assert(metadata.scopes_supported.includes('agents.publish'));
   assert(!(await request('/.well-known/oauth-protected-resource')).data.scopes_supported.includes('agents.report'));
   const refresh = async (token, override, status = 200) => (await request(`${oauthBase}/token`, { form: new URLSearchParams({ grant_type: 'refresh_token', client_id: plain.clientId, refresh_token: token, resource, ...override }), status })).data;
   assert.equal((await refresh(plain.refresh, { scope }, 400)).error, 'invalid_scope');
@@ -408,6 +409,25 @@ async function scopedReconnect(owner, stranger, plain) {
   assert.match(missing.value.error, /Prepare this stable task identity first/);
   checks.push('real native-style scope challenge, explicit consent, cancel and wrong browser/origin refusal, PKCE/replay fencing, single PAT, rotation, least privilege and unchanged old grant');
   return { bridge: rotated.access_token, refresh: rotated.refresh_token, patId: minted[0], accountId: linked.defaultAccountId, refreshGrant: refresh };
+}
+// A reporting grant is refused for files and posts until the owner approves
+// agents.publish on a new connection.
+async function publishStepUp(owner, plain, bridge, identity) {
+  const file = await mcp(bridge, 'upload_thingtime_agent_file', { ...identity, requestId: randomUUID(), filename: 'a.png', sizeBytes: 1 });
+  const post = await mcp(bridge, 'publish_thingtime_agent_post', { ...identity, requestId: randomUUID(), title: 'Refused' });
+  assert.equal(file.value.status, 403); assert.equal(post.value.status, 403); assert.match(post.value.error, /independent agents\.publish/);
+  const scope = /scope="([^"]+)"/.exec(post.challenge)?.[1];
+  assert.equal(scope, 'thingtime offline_access agents.report agents.publish');
+  const attempt = await oauthAttempt(owner.cookie, scope, plain);
+  assert.match(attempt.page, /Requested permissions[\s\S]*Publish agent posts and files[\s\S]*Optional access rules/);
+  const consent = async (signed, intent) => (await request(`${oauthBase}/authorize`, { cookie: owner.cookie, form: new URLSearchParams({ request: signed, intent }) })).data;
+  const approved = await consent((await consent(attempt.signed, 'prepare')).request, 'complete');
+  const exchanged = await attempt.exchange(new URL(approved.redirectUri).searchParams.get('code'));
+  assert.equal(exchanged.scope, scope);
+  const { defaultAccountId: accountId } = await tool(exchanged.access_token, 'list_thingtime_accounts', {});
+  assert.deepEqual((await tool(exchanged.access_token, 'get_thingtime_profile', { accountId })).token.scopes, ['agents.report', 'agents.publish']);
+  checks.push('agents.report alone is refused for uploads and posts; an explicit agents.publish approval on a new connection admits them');
+  return { bridge: exchanged.access_token, identity: { ...identity, accountId } };
 }
 async function verifyAlgorithmScale(owner, stranger) {
   const created = [];
@@ -773,7 +793,8 @@ try {
     assert.equal(read.records[0]?.crystal?.title, 'Created after scoped OAuth');
     assert.equal(read.records[0]?.author?.id, prepared.binding.characterId);
     await verifyCoordination(upgraded.bridge, identity, syntheticWorkspace.subspaceId, owner, stranger);
-    await verifyPosts(upgraded.bridge, identity, owner, stranger, space.subspace.slug, async () => {
+    const publisher = await publishStepUp(owner, plain, upgraded.bridge, identity);
+    await verifyPosts(publisher.bridge, publisher.identity, owner, stranger, space.subspace.slug, async () => {
       const second = { externalTaskId: 'scoped-oauth-acceptance-second' };
       await tool(upgraded.bridge, 'prepare_thingtime_agent_task', { ...identity, ...second, displayName: 'Second synthetic reporter', workspace: syntheticWorkspace });
       return second;

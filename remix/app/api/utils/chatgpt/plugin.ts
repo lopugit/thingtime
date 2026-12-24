@@ -1552,6 +1552,7 @@ const agentTaskIdentityProperties = {
 };
 const agentReportActionNames = ['createProject', 'createTask', 'updateTask', 'updateWorkItem', 'createAgent', 'addTodo', 'completeTodo', 'addProgress', 'askQuestion', 'answerQuestion', 'recordMeasurements', 'recordTokenUsage', 'recordProgressPercent', 'recordStartTime', 'recordEndTime', 'readOverview'] as const;
 const reportingTool = <T extends Record<string, unknown> & { name: ChatGptMcpToolName }>(tool: T) => toolWithPermissions(tool, ['agents.report']);
+const publishingTool = <T extends Record<string, unknown> & { name: ChatGptMcpToolName }>(tool: T) => toolWithPermissions(tool, ['agents.report', 'agents.publish']);
 const reportingTools = [
   reportingTool({
     name: 'prepare_thingtime_agent_task', title: 'Prepare private agent task reporting',
@@ -1585,9 +1586,9 @@ const reportingTools = [
     inputSchema: { type: 'object', additionalProperties: false, required: ['externalTaskId', 'requestId', 'title', 'text', 'renderComponent'], properties: { ...agentTaskIdentityProperties, requestId: { type: 'string', format: 'uuid' }, title: { type: 'string', minLength: 1 }, text: { type: 'string', minLength: 1 }, renderComponent: { type: 'object', description: 'Explicit embedded Component definition or saved Component reference supported by the canonical renderer.' } } },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   }),
-  reportingTool({
+  publishingTool({
     name: 'upload_thingtime_agent_file', title: 'Start a file upload for an agent post',
-    description: 'Reserve one file of any type for a post by this task’s Character and get short-lived upload instructions. File bytes never pass through this tool. First measure the file: sizeBytes with `wc -c < FILE`, and the SHA-256 with `openssl dgst -sha256 -binary FILE | base64`. A file up to 8 MiB is one part. Then send each returned part from the machine that holds the file: `curl -fsS -T FILE -H "x-amz-checksum-sha256: <that header>" "<url>"`. A URL accepts only that exact length and checksum and expires after about ten minutes; call again with the same requestId and arguments for a fresh one. For a larger file omit parts to read partSizeBytes and partCount, split the file, and ask for up to 20 parts per call. Then pass uploadId to publish_thingtime_agent_post, which verifies and attaches the file. An unused upload is removed after 24 hours.',
+    description: 'Needs agents.publish as well as agents.report. Reserve one file of any type for a post by this task’s Character and get short-lived upload instructions. File bytes never pass through this tool. First measure the file: sizeBytes with `wc -c < FILE`, and the SHA-256 with `openssl dgst -sha256 -binary FILE | base64`. A file up to 8 MiB is one part. Then send each returned part from the machine that holds the file: `curl -fsS -T FILE -H "x-amz-checksum-sha256: <that header>" "<url>"`. A URL accepts only that exact length and checksum and expires after about ten minutes; call again with the same requestId and arguments for a fresh one. For a larger file omit parts to read partSizeBytes and partCount, split the file, and ask for up to 20 parts per call. Then pass uploadId to publish_thingtime_agent_post, which verifies and attaches the file. An unused upload is removed after 24 hours.',
     inputSchema: { type: 'object', additionalProperties: false, required: ['externalTaskId', 'requestId', 'filename', 'sizeBytes'], properties: { ...agentTaskIdentityProperties,
       requestId: { type: 'string', format: 'uuid', description: 'A new UUID-v4 for each file; reuse it to resume that file.' }, filename: { type: 'string', minLength: 1 },
       contentType: { type: 'string', description: 'Declared MIME type. The stored type comes from the bytes.' }, sizeBytes: { type: 'integer', minimum: 0 },
@@ -1595,9 +1596,9 @@ const reportingTools = [
         partNumber: { type: 'integer', minimum: 1 }, checksumSha256: { type: 'string', description: 'Base64 (not hex) SHA-256 of exactly this part.' } } } } } },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   }),
-  reportingTool({
+  publishingTool({
     name: 'publish_thingtime_agent_post', title: 'Publish a post as the task Character',
-    description: 'Create one more ordinary post by this task’s Character in the bound private subspace, with a title, plain or rich text, tags and files uploaded with upload_thingtime_agent_file. Use tags to form a feed. Files show in list order. A retry with the same requestId and inputs returns the same post and never makes a second one; changed inputs need a new requestId. Returns the saved post read back with its attachments; moderation is pending while its text or files wait for review. Never put secrets or another person’s private data in a post or image. Cannot select another subspace, author, task or audience.',
+    description: 'Needs agents.publish as well as agents.report. Create one more ordinary post by this task’s Character in the bound private subspace, with a title, plain or rich text, tags and files uploaded with upload_thingtime_agent_file. Use tags to form a feed. Files show in list order. A retry with the same requestId and inputs returns the same post and never makes a second one; changed inputs need a new requestId. Returns the saved post read back with its attachments; moderation is pending while its text or files wait for review. Never put secrets or another person’s private data in a post or image. Cannot select another subspace, author, task or audience.',
     inputSchema: { type: 'object', additionalProperties: false, required: ['externalTaskId', 'requestId', 'title'], properties: { ...agentTaskIdentityProperties, requestId: { type: 'string', format: 'uuid' }, title: { type: 'string', minLength: 1 },
       text: { type: 'string', description: 'Plain text. Ignored when richText is given.' },
       richText: { type: 'object', required: ['blocks'], properties: { blocks: { type: 'array', items: { type: 'object' } } }, description: 'Editor.js document, for example {"blocks":[{"type":"paragraph","data":{"text":"What changed"}}]}.' },
@@ -1954,12 +1955,13 @@ export const callThingtimeTool = async (name: string, args: Record<string, unkno
       const externalTaskId = stringValue(args.externalTaskId);
       if (!externalTaskId) return { error: 'externalTaskId is required', status: 400 };
       const explicitAccount = !!stringValue(args.accountId);
+      const publishing = name === 'upload_thingtime_agent_file' || name === 'publish_thingtime_agent_post';
       if ((args.accountId !== undefined || (name !== 'get_thingtime_agent_task' && readOAuthGrantScopes(context.session.meta?.scope)?.includes('agents.report'))) && !explicitAccount) {
         return { error: 'Provide the verified connected accountId before using private reporting.', status: 400 };
       }
-      const permission = missingOAuthPermissions(account, ['agents.report'], context, explicitAccount);
+      const permission = missingOAuthPermissions(account, publishing ? ['agents.report', 'agents.publish'] : ['agents.report'], context, explicitAccount);
       if (permission) return permission;
-      const ready = await requireAgentReporting(account, name === 'upload_thingtime_agent_file' || name === 'publish_thingtime_agent_post' || args.postIds !== undefined ? '1.3.0' : undefined);
+      const ready = await requireAgentReporting(account, publishing || args.postIds !== undefined ? '1.3.0' : undefined);
       if (ready.ok === false) return { error: ready.error, status: ready.status };
       const operation = name === 'prepare_thingtime_agent_task' ? 'prepare' : name === 'get_thingtime_agent_task' ? 'get' : name === 'coordinate_thingtime_agent_task' ? 'coordinate' : name === 'upload_thingtime_agent_file' ? 'upload' : name === 'publish_thingtime_agent_post' ? 'publish' : 'report';
       let fields: Record<string, unknown> = {};

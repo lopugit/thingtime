@@ -45,12 +45,14 @@ test('the scoped consent page separates requested access from optional Things an
 test('the main connection page opens its settings with full access and agent reporting ticked', () => {
   const page = renderConnectionPage('signed-request-token', ['https://thingtime.example'], 'https://thingtime.example', [
     { id: 'agents.report', title: 'Private agent reporting', description: 'Report tasks.', emoji: '📋' },
+    { id: 'agents.publish', title: 'Publish agent posts and files', description: 'Publish.', emoji: '📎' },
     { id: 'things', title: 'Full things access', description: 'Everything below.', emoji: '🗝️' },
     { id: 'things.read', title: 'Read & scan', description: 'Read.', emoji: '🔍' },
     { id: 'things.delete', title: 'Delete', description: 'Delete.', emoji: '🗑️' }
   ], { label: 'Claude Code', verified: true });
   assert.match(page, /<details id="advanced" open><summary>Advanced connection settings/);
   assert.match(page, /data-scope value="agents.report" checked>/);
+  assert.match(page, /data-scope value="agents.publish">/, 'publishing starts unticked');
   assert.match(page, /data-scope value="things" checked>/);
   // Capabilities full access already grants are shown ticked and locked; the
   // disabled inputs are skipped when the token's scopes are collected.
@@ -378,7 +380,7 @@ test('capability discovery is origin scoped and every registered route has a sem
   assert.equal(discovery.authorizationServer.issuer, 'https://thingtime.com');
   assert.deepEqual(discovery.authorizationServer.grant_types_supported, ['authorization_code', 'refresh_token']);
   assert.deepEqual(discovery.protectedResource.scopes_supported, ['thingtime', 'offline_access']);
-  assert.deepEqual(discovery.authorizationServer.scopes_supported, ['thingtime', 'offline_access', 'agents.report']);
+  assert.deepEqual(discovery.authorizationServer.scopes_supported, ['thingtime', 'offline_access', 'agents.report', 'agents.publish']);
   assert.equal(discovery.authorizationServer.client_id_metadata_document_supported, true);
   assert.equal(discovery.authorizationServer.registration_endpoint, 'https://thingtime.com/api/v1/integrations/chatgpt/oauth/register');
   assert.deepEqual(discovery.capabilityManifest.features, CHATGPT_PLUGIN_FEATURES);

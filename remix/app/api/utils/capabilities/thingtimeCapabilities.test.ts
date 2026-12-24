@@ -165,9 +165,9 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
   for (const version of [undefined, '1.6.0', '2.0.0']) assert.equal(capabilitySatisfies(version, '1.6.1'), false);
   assert.equal(capabilitySatisfies('1.2.0', '1.3.0'), false);
   assert.equal(manifest.features['api.apps-public']?.version, '1.2.0');
-  assert.equal(manifest.features['api.oauth-scopes']?.version, '1.1.0');
+  assert.equal(manifest.features['api.oauth-scopes']?.version, '1.2.0');
   for (const feature of ['api.oauth-desktop-authorize', 'api.oauth-token']) {
-    assert.equal(manifest.features[feature]?.version, feature === 'api.oauth-desktop-authorize' ? '1.3.0' : '1.2.0');
+    assert.equal(manifest.features[feature]?.version, feature === 'api.oauth-desktop-authorize' ? '1.4.0' : '1.2.0');
   }
 	assert.equal(manifest.features['api.webpages-resolve']?.version, '1.38.0');
 
@@ -996,12 +996,12 @@ test('agent token request endpoints publish independent contracts', () => {
     ['api.user-request-token-status', '/api/v1/user-request-token-status', ['GET', 'POST']],
     ['api.tokens-requests', '/api/v1/tokens/requests', ['GET', 'POST']]
   ] as const) {
-    assert.equal(manifest.features[feature]?.version, '1.1.0', feature);
+    assert.equal(manifest.features[feature]?.version, feature === 'api.user-request-token-status' ? '1.1.0' : '1.2.0', feature);
     const operation = manifest.operations.find(entry => entry.feature === feature && entry.path === path);
     assert.ok(operation, feature);
     for (const method of methods) assert.ok(operation.methods.includes(method), `${feature} ${method}`);
   }
-  assert.equal(manifest.features['api.tokens']?.version, '1.3.0');
+  assert.equal(manifest.features['api.tokens']?.version, '1.4.0');
 });
 
 test('sign-in aliases publish one contract the Settings client requires', () => {

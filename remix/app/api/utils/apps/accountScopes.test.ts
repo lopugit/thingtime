@@ -17,6 +17,10 @@ test('all Things and individual permissions enforce every requested operation', 
   assert.equal(appAccountAllows(['account.things.read'], 'things.read'), true);
   assert.equal(appAccountAllows(['account.things.read'], 'things.create'), false);
   assert.equal(appAccountAllows(['account.things.create'], ['things.create', 'things.update']), false);
+  // a capability is checked under its own id, beside the account permission it adds to
+  assert.equal(appAccountAllows(['account.agents.report'], ['agents.report', 'agents.publish']), false);
+  assert.equal(appAccountAllows(['agents.publish'], ['agents.report', 'agents.publish']), false);
+  assert.equal(appAccountAllows(['account.agents.report', 'agents.publish'], ['agents.report', 'agents.publish']), true);
   assert.deepEqual(appAccountThingScopes(['account.things.read', 'actions.run']), ['things.read']);
 });
 

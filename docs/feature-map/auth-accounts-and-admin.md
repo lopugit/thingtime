@@ -39,7 +39,7 @@ subject to their own live browser, device and run checks and expiry.
 | Sessions, cookies, roster (account switcher) | `app/api/utils/auth/accounts.ts` (`mergeAccountSession`, `removeAccounts`), `sessions` helpers |
 | PAT scopes / actors for Things routes | `app/api/utils/auth/patScopes.ts`, `resolveThingsActor` |
 | Permissions table (token + app consent catalogs, typed guard ids) | `app/api/utils/auth/permissions.ts`, checked by `permissions.test.ts` (`test:pat-scopes`) |
-| PAT feature capabilities (`actions.run`, `lopu.*`) | `patScopes.ts` (exact ids), `auth/scopedUser.ts` `getScopedActor` → `patTokens.ts` `resolvePatCapabilityActor` |
+| PAT feature capabilities (`actions.run`, `lopu.*`; `agents.publish` is checked by `agents/reporting.ts` through `resolveThingsActor`) | `patScopes.ts` (exact ids), `auth/scopedUser.ts` `getScopedActor` → `patTokens.ts` `resolvePatCapabilityActor` |
 | What each Lopu tool needs for a token or connected app | `LOPU_TOOL_PERMISSIONS` in `app/api/utils/lopu/chatTools.ts` (a tool without a row is refused), viewer from `viewerOf(user, pat)` in the reply route; `lopu/tokenScopes.integration.test.ts` |
 | Agent token requests (ask, approve, collect) | `app/api/utils/agents/tokenRequests.ts`, `tokenRequestCore.ts`; page `app/routes/agent-requests.tsx` + `app/components/AgentRequests/*` |
 | Routes | `app/routes/api/v1/auth/*` (`register`, `me`, `logout`, `accounts/{assume,owned,remove,switch}`, `passkeys`, `password-reset`, `two-factor`, `verify-email`, `invites`, `sso-*`, `service-account`, `introspect`, `jwks`, `account-hints`), `app/routes/api/v1/login/_login.tsx`, `app/routes/api/v1/oauth/*` |
@@ -475,7 +475,8 @@ managed local API modes remain separate. See README for the device text path.
 ## Characters
 
 Private MCP task delegation uses `api/utils/agents/reporting.ts`, the independent
-`agents.report` PAT scope, and `/api/v1/agents/reporting`. It revalidates the owner,
+`agents.report` PAT scope, and `/api/v1/agents/reporting`. Its `upload` and
+`publish` operations also need the exact `agents.publish` capability. It revalidates the owner,
 Character, exact private workspace references and subspace membership. Protected
 binding/operation Things fence duplicate and ambiguous writes; the executor's
 server-only operation policy constrains saved Actions. See
