@@ -13,6 +13,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-25: **A page that was saved somewhere else no longer stops at "Couldn't
+  run the page setup."** A private page with a daily run now reads itself once
+  and runs with the saved version. The run route names this case with the reason
+  `activation-page-changed` (`api.actions-run` 1.54.0). **Claude (AI)**
+
 - 2026-12-24: **Location history costs far less, and you can ask for it.**
   Devices can send many fixes in one request (`api.devices-node-observations`
   1.1.0). An iPhone records when it moves, keeps fixes on the phone and uploads

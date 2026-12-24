@@ -1360,7 +1360,9 @@ Saved private page activation uses `schemas/webpageActivation.ts`,
 `components/Builder/WebpageActivation.tsx` and the existing Actions run
 route. The route verifies the exact private owner/page/revision/action/date
 and uses the literal saved inputs; the viewer protects manual page query
-selection and keeps preview/edit/shared execution inert. Which sources wait for
+selection and keeps preview/edit/shared execution inert. A page saved after it
+was opened answers 409 `activation-page-changed` (`savedPageActivation`), and the
+viewer reads the page once and runs again. Which sources wait for
 the first run and which are read again is in `components/Builder/activationWait.ts`;
 the saved `readAfter` needs `api.things` 1.86.0. `$app.dataFolderId`
 comes from the same `ownAppContext` as a run pressed on the page. See

@@ -171,7 +171,7 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
   }
 	assert.equal(manifest.features['api.webpages-resolve']?.version, '1.39.0');
 
-	assert.equal(manifest.features['api.actions-run']?.version, '1.53.0');
+	assert.equal(manifest.features['api.actions-run']?.version, '1.54.0');
 	assert.equal(manifest.features['api.things-fork']?.version, '1.11.3');
 	assert.equal(manifest.features['api.things-import']?.version, '1.18.0');
 	assert.equal(manifest.features['api.things-export']?.version, '1.21.0');
@@ -532,7 +532,7 @@ test('functional demo capabilities advertise compatible catalog and install cont
 
 test('native animation programs require compatible playback lifecycle support', () => {
   for (const manifest of [createApiCapabilitiesManifest().features, Object.fromEntries(Object.entries(thingtimeCapabilityManifest('https://animation.test').features).map(([key, value]) => [key, value.version]))]) {
-    assert.equal(manifest['api.actions-run'], '1.53.0');
+    assert.equal(manifest['api.actions-run'], '1.54.0');
 
   }
   for (const version of ['1.32.0', '1.32.1', '1.33.1']) assert.equal(capabilitySatisfies(version, '1.32.0'), true);
@@ -541,7 +541,7 @@ test('native animation programs require compatible playback lifecycle support', 
 
 test('XPath programs require owned synchronous query support', () => {
   const current = createApiCapabilitiesManifest().features['api.actions-run'];
-  assert.equal(current, '1.53.0');
+  assert.equal(current, '1.54.0');
 
   assert.equal(capabilitySatisfies(current, '1.34.0'), true);
   for (const version of ['', '1.33.1', '1.33.1', '2.0.0']) assert.equal(capabilitySatisfies(version, '1.34.0'), false);
@@ -552,7 +552,7 @@ test('native traversal requires bounded synchronous callback support on both man
     createApiCapabilitiesManifest().features['api.actions-run'],
     thingtimeCapabilityManifest('https://traversal.test').features['api.actions-run'].version
   ]) {
-    assert.equal(current, '1.53.0');
+    assert.equal(current, '1.54.0');
 
     assert.equal(capabilitySatisfies(current, '1.35.1'), true);
     for (const old of ['', '1.34.0', '1.34.1', '2.0.0']) assert.equal(capabilitySatisfies(old, '1.35.1'), false);
@@ -562,7 +562,7 @@ test('native traversal requires bounded synchronous callback support on both man
 
 test('server Action outcomes are discoverable in both capability manifests', () => {
   for (const features of [createApiCapabilitiesManifest().features, Object.fromEntries(Object.entries(thingtimeCapabilityManifest('https://outcomes.test').features).map(([id, feature]) => [id, feature.version]))]) {
-    assert.equal(features['api.actions-run'], '1.53.0');
+    assert.equal(features['api.actions-run'], '1.54.0');
 
     assert.equal(features['api.timeline'], '1.21.2');
     assert.equal(capabilitySatisfies('1.36.0', '1.38.0'), false);
@@ -746,7 +746,7 @@ test('empty post and message files require the compatible original-byte contract
 
 
 test('long Data text requires compatible write import and schema contracts', () => {
- for (const [feature, minimum, previous] of [['api.things', '1.89.0', '1.49.2'], ['api.things-update', '1.47.0', '1.18.1'], ['api.things-import', '1.18.0', '1.12.0'], ['api.schemas', '1.3.0', '1.1.1'], ['api.things-bulk', '1.13.0', '1.6.0'], ['api.actions-run', '1.53.0', '1.40.1'], ['api.chatgpt-mcp', '2.3.0', '2.1.0'], ['api.builder-workspaces', '1.1.1', '1.0.1']]) {
+ for (const [feature, minimum, previous] of [['api.things', '1.89.0', '1.49.2'], ['api.things-update', '1.47.0', '1.18.1'], ['api.things-import', '1.18.0', '1.12.0'], ['api.schemas', '1.3.0', '1.1.1'], ['api.things-bulk', '1.13.0', '1.6.0'], ['api.actions-run', '1.54.0', '1.40.1'], ['api.chatgpt-mcp', '2.3.0', '2.1.0'], ['api.builder-workspaces', '1.1.1', '1.0.1']]) {
   assert.equal(capabilitySatisfies(createApiCapabilitiesManifest().features[feature], minimum), true);
 
 
@@ -1042,7 +1042,7 @@ test('both manifests advertise user badges', () => {
 
 test('run grants and scopes are registered on both manifests and older clients still negotiate', () => {
   const documented = createApiCapabilitiesManifest().features, manifest = thingtimeCapabilityManifest('https://runs.test');
-  for (const [feature, version, older] of [['api.actions-run', '1.53.0', '1.38.1'], ['api.things-acl', '1.1.3', '1.0.0'], ['api.actions-run-scope', '1.1.0', '1.0.0'], ['api.actions-runs', '1.2.0', '1.1.0'], ['api.things-app-consent', '1.1.0', '1.0.0'], ['api.things-share-items', '1.0.0', '1.0.0']]) {
+  for (const [feature, version, older] of [['api.actions-run', '1.54.0', '1.38.1'], ['api.things-acl', '1.1.3', '1.0.0'], ['api.actions-run-scope', '1.1.0', '1.0.0'], ['api.actions-runs', '1.2.0', '1.1.0'], ['api.things-app-consent', '1.1.0', '1.0.0'], ['api.things-share-items', '1.0.0', '1.0.0']]) {
     assert.equal(documented[feature], version, feature);
     assert.equal(manifest.features[feature]?.version, version, feature);
     assert.equal(capabilitySatisfies(version, older), true, feature);
