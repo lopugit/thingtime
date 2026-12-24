@@ -1,6 +1,7 @@
 // Browser check: showing the owner a Thing's URL name in the address is not a
 // navigation. A page whose setup (activation) sets page state keeps that state,
-// its reads and its query on every address that opens it.
+// its reads and its query on every address that opens it. Also: Visit and Deploy
+// in the Builder save what changed, and nothing when nothing changed.
 // Usage: npm run test:url-name-address:browser [-- <screenshot directory>]
 // Set THINGTIME_PLAYWRIGHT to a playwright package directory when MCP/ has none.
 import assert from 'node:assert/strict';
@@ -49,7 +50,7 @@ const thingOf = (urlName, id = ID) => ({
 	createdAt: '2026-12-25T00:00:00.000Z', updatedAt: '2026-12-25T00:00:00.000Z',
 	crystal: { name: 'Delivery round', pageKey: KEY, blocks: id === OTHER ? JSON.parse(JSON.stringify(blocks).replace('Delivery round', 'Other round')) : blocks, activationAction: { action: 'fixture-setup', cadence: 'open', queryResult: { routeId: 'route.id' } } }
 });
-const versions = ['webpages-resolve', 'actions-run', 'things', 'things-update', 'thing-url-names', 'attachment-content', 'mongodb-endpoint'].map((name) => [`api.${name}`, { version: name === 'thing-url-names' ? '1.0.0' : '1.999.0' }]);
+const versions = ['webpages-resolve', 'actions-run', 'things', 'things-update', 'thing-url-names', 'attachment-content', 'mongodb-endpoint', 'timeline', 'things-storage-policy'].map((name) => [`api.${name}`, { version: name === 'thing-url-names' ? '1.0.0' : '1.999.0' }]);
 
 /** One browser page with its own server state: `named` is the URL name, or null. */
 async function open(context, path, { named = NAME, setupMs = 400 } = {}) {
@@ -59,11 +60,16 @@ async function open(context, path, { named = NAME, setupMs = 400 } = {}) {
 	page.on('pageerror', (error) => calls.errors.push(error.message));
 	await page.route(origin + '/api/**', (route) => route.fulfill({ json: { ok: true } }));
 	await page.route('**/.well-known/thingtime-capabilities.json', (route) => route.fulfill({ json: { schemaVersion: 1, origin, features: Object.fromEntries(versions) } }));
+	// What a save asks first: may this Thing be written in the cloud.
+	await page.route(origin + '/api/v1/things/storage-policy?**', (route) => route.fulfill({ json: {
+		ok: true, canEdit: true, source: { id: ID, revision: 'one', sourceHash: 'a'.repeat(64) }, device: null,
+		policy: { revision: null, cloudSync: true, defaultLocalAvailability: 'inherit', automaticDownloadDeviceId: null }
+	} }));
 	await page.route(origin + '/api/v1/webpages/resolve?**', (route) => {
 		const id = new URL(route.request().url()).searchParams.get('id');
 		calls.reads.push(id);
 		const other = calls.other && id !== ID;
-		return route.fulfill({ json: { ok: true, source: 'user', components: [], page: thingOf(other ? null : calls.named, other ? OTHER : ID) } });
+		return route.fulfill({ json: { ok: true, source: calls.source || 'user', components: [], page: thingOf(other ? null : calls.named, other ? OTHER : ID) } });
 	});
 	await page.route(origin + '/api/v1/actions/run', async (route) => {
 		const { action, inputs, activationPageId } = route.request().postDataJSON();
@@ -307,6 +313,92 @@ async function exercise(context, profile) {
 		assert.deepEqual(calls.errors, []);
 		await page.close();
 	}
+	// 8. Visit and Deploy save what changed, and only that: each case is one press
+	// on the real draft, and the updates it may send.
+	const title = (page) => page.locator('[data-block-id="title"]');
+	const field = async (page, id) => {
+		const inspector = page.getByRole('button', { name: 'Inspector', exact: true });
+		if (await inspector.getAttribute('aria-expanded') !== 'true') await inspector.click();
+		return page.getByTestId(id);
+	};
+	const type = async (page) => {
+		if (await page.getByTestId('builder-close').isVisible()) await page.getByTestId('builder-close').click();
+		await title(page).click();
+		await page.waitForFunction(() => getComputedStyle(document.querySelector('[data-block-id="title"]')).outlineStyle === 'solid');
+		if (await page.getByTestId('builder-close').isVisible()) await page.getByTestId('builder-close').click();
+		await title(page).click();
+		await page.waitForFunction(() => document.activeElement?.isContentEditable);
+		await page.keyboard.press('ArrowRight');
+		await page.keyboard.type(' two');
+	};
+	for (const [name, button, change, sent] of [
+		['Deploy, nothing changed', 'Deploy', null, null],
+		['Visit, nothing changed', 'Visit', null, null],
+		['Deploy, text still being typed', 'Deploy', type, ({ crystal }) => crystal.blocks[0].children[0].text === 'Delivery round two'],
+		['Deploy, name', 'Deploy', async (page) => (await field(page, 'builder-page-name')).fill('Evening round'), ({ crystal }) => crystal.name === 'Evening round'],
+		['Deploy, audience', 'Deploy', async (page) => (await field(page, 'builder-page-audience-select')).selectOption('public'), ({ acl }) => !acl.includes('tt:user')],
+		['Deploy, fill the screen', 'Deploy', async (page) => (await field(page, 'builder-fill-screen')).click(), ({ crystal }) => crystal.viewport === 'app']
+	]) {
+		const { page, calls } = await open(context, `/builder?page=${ID}&mode=edit`), updates = [];
+		try {
+			await page.route('**/api/v1/timeline**', (route) => route.fulfill({ json: { ok: true, ownerId: 'fixture-owner', dataPlane: 'home', folderId: 'fixture-history' } }));
+			await page.route(origin + '/api/v1/things', (route) => {
+				if (route.request().method() !== 'PATCH') return route.fallback();
+				const body = route.request().postDataJSON();
+				updates.push(body);
+				return route.fulfill({ json: { ok: true, thing: { ...thingOf(NAME), acl: body.acl, crystal: body.crystal, updatedAt: '2026-12-25T00:01:00.000Z' } } });
+			});
+			await title(page).waitFor();
+			await page.getByRole('button', { name: 'Inspector', exact: true }).waitFor();
+			await change?.(page);
+			const wide = page.getByRole('button', { name: new RegExp(`^${button}`) });
+			if (await wide.isVisible()) {
+				// Without a move of the focus, so the text field still has it.
+				if (change === type) assert.equal(await wide.evaluate((node) => { const typing = document.activeElement.isContentEditable; node.click(); return typing; }), true);
+				else await wide.click();
+			} else {
+				await page.getByRole('button', { name: /^Page mode:/ }).click();
+				await page.getByRole('menuitem', { name: new RegExp(`^${button}`) }).click();
+			}
+			await page.waitForURL((url) => url.pathname.startsWith(button === 'Deploy' ? '/t/' : '/p/'), { timeout: 10000 })
+				.catch(async () => { throw new Error(`the page does not open, ${updates.length} updates: ${(await page.locator('body').innerText()).slice(-900)}`); });
+			await page.getByText('Delivery round').first().waitFor();
+			assert.equal(updates.length, sent ? 1 : 0, 'updates sent');
+			if (sent) assert.ok(sent(updates[0]), `the update has the change: ${JSON.stringify(updates[0]).slice(0, 600)}`);
+			assert.deepEqual(calls.errors, []);
+		} catch (error) { failures.push(`${profile}, ${name}: ${error.message}`); }
+		await page.evaluate(() => localStorage.clear());
+		await page.close();
+	}
+	// 9. An edit that is not drawn yet when a save starts: that save has the blocks
+	// from before it, so the draft stays unsaved and the next save writes the edit.
+	for (const source of ['user', 'system']) {
+		const { page, calls } = await open(context, `/start?to=/p/${ID}?draft=1`), writes = [];
+		calls.source = source;
+		try {
+			const write = (route) => {
+				const body = route.request().postDataJSON();
+				if (route.request().method() !== (source === 'user' ? 'PATCH' : 'POST')) return route.fallback();
+				writes.push(body.crystal.blocks.map((block) => block.id).join());
+				return route.fulfill({ json: { ok: true, thing: { ...thingOf(NAME), crystal: body.crystal, updatedAt: `2026-12-25T00:0${writes.length}:00.000Z` } } });
+			};
+			await page.route(origin + '/api/v1/things', write);
+			await page.getByRole('link', { name: 'Open it' }).click();
+			const drafted = (state) => page.waitForFunction((state) => document.querySelector('#fixture-draft')?.innerText.includes(state), state, { timeout: 5000 }).catch(async () => { throw new Error(`expected "${state}", got "${await page.locator('#fixture-draft').innerText()}"`); });
+			await drafted('clean ready: app');
+			const saved = (result) => assert.equal(result.ok, true, result.error);
+			saved(await page.evaluate(() => window.fixtureEditAndSave()));
+			assert.deepEqual(writes, ['app'], 'the save has the blocks of its render');
+			await page.waitForTimeout(300);
+			await drafted('dirty ready: mine');
+			saved(await page.evaluate(() => window.fixtureSave()));
+			assert.deepEqual(writes, ['app', 'mine'], 'the next save writes the edit once');
+			await drafted('clean ready');
+			assert.deepEqual(calls.errors, []);
+		} catch (error) { failures.push(`${profile}, edit not drawn, ${source}: ${error.message}`); }
+		await page.close();
+	}
+	if (failures.length) throw new Error(failures.join('\n\n'));
 }
 
 let browser;

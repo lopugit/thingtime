@@ -85,8 +85,6 @@ const HELP = {
 	layout: 'Select blocks, drag their handles, or use + to insert. Page actions pause while arranging.'
 };
 
-// Loaded only when an owner opens the editor. All editing modes share the same
-// renderer under /p/'s runtime, preserving form state and source subscriptions.
 /**
  * Two sides of one choice in the bar. The bar is centered, so a part that goes
  * would move Deploy under a still pointer: it stays, off, and says why.
@@ -110,6 +108,8 @@ function BarSwitch({ label, testId, editing, off, options }: {
 	);
 }
 
+// Loaded only when an owner opens the editor. All editing modes share the same
+// renderer under /p/'s runtime, preserving form state and source subscriptions.
 export default function SeamlessPageEditor({
 	draft,
 	mode,
@@ -767,10 +767,10 @@ export default function SeamlessPageEditor({
 										{modeLabel(item)}
 									</Button>
 								))}
-								{!draft.branch ? <><Button size="sm" variant="ghost" onClick={() => run()} isLoading={running} title="Save and open the page without builder UI">
+								{!draft.branch ? <><Button size="sm" variant="ghost" onClick={() => run()} isLoading={running} title="Save any changes and open the page without builder UI">
 									Visit ↗
 								</Button>
-								<Button size="sm" variant="ghost" onClick={() => run(true)} isDisabled={running} title="Save and open without Thingtime navigation">
+								<Button size="sm" variant="ghost" onClick={() => run(true)} isDisabled={running} title="Save any changes and open without Thingtime navigation">
 									Deploy ↗
 								</Button></> : null}
 							</Flex>
