@@ -14,6 +14,9 @@ export const isActionHttpPath = (value: unknown): value is string =>
 	typeof value === 'string' && /^\/api\/v1\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/.test(value) && value.length <= 240;
 export const actionHttpEndpoint = (method: unknown, path: unknown): string | null =>
 	typeof method === 'string' && (ACTION_HTTP_METHODS as readonly string[]).includes(method) && isActionHttpPath(path) ? `${method} ${path}` : null;
+/** The host puts this on each request that an Action sends. A step cannot set or
+ * remove a header. */
+export const ACTION_REQUEST_HEADER = 'X-Thingtime-Action-Request';
 /** Why an Action may not send this request, or null. Trusting what an app wrote is
  * the owner's own decision, so no program makes it for them. */
 export const refusedActionRequest = (path: unknown, body: unknown): string | null =>
