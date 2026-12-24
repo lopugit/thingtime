@@ -8117,6 +8117,19 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       Public-only tokens, tokens without Create, app grants and accounts
       without private uploads are refused. No `file-upload-staging` rows remain
       afterwards. Run `test:agent-requests`.
+- [ ] Names saved by a limited token (`api.things` 1.86.2): with a key, schema
+      name, route or app folder key that another Thing of the owner carries and
+      the token may not change, create, update, audience change and GET link
+      answer 403, and the owner's pages, Actions and installed apps keep
+      answering with the owner's Things. New versions of the token's own Things
+      still save. The same holds for an app with only its own data. A token or
+      connected app that may only create cannot reuse a name, also not its own
+      and not one of a Thing granted to it. A shared editor can
+      change other fields but not the key, name or route. A new name that is
+      the id of somebody else's Thing of that kind is refused too. An app can
+      update its own schema after the owner takes its name. Run
+      `tokenNames.integration.test.ts` against a disposable
+      stack (`TT_SHARED_TEST_URL`).
 - [ ] Token read fence (`sandboxReads`, `api.tokens` 1.2.0): a fenced
       token reads, lists and searches only things it created or was granted
       (`tt:token/<jti>` rows); the owner's other private and public things
