@@ -3,7 +3,7 @@ import { rootAcl } from './relationalAcl';
 import type { ThingDoc } from './things';
 
 /** Where each kind of Thing keeps the name that references use. */
-const NAME_PATHS: Record<string, string> = { action: 'actionKey', component: 'componentKey', schema: 'name', webpage: 'pageKey' };
+export const NAME_PATHS: Record<string, string> = { action: 'actionKey', component: 'componentKey', schema: 'name', webpage: 'pageKey' };
 
 let builtIn: Promise<ReadonlySet<string>> | null = null;
 /** `<kind>:<name>` of every part of every built-in app, read from the apps themselves. */
@@ -15,6 +15,7 @@ export const builtInNames = (): Promise<ReadonlySet<string>> => (builtIn ??= (as
 	const names = new Set([`webpage:${SITE_GLOBAL_PAGE_KEY}`]);
 	for (const suite of ALL_SUITES) {
 		const { schemas, components, actions, pages } = materializeSuite(suite, 'own');
+		names.add(`folder:${suite.key}`);
 		for (const { crystal } of schemas) names.add(`schema:${crystal.name}`);
 		for (const { crystal } of components) names.add(`component:${crystal.componentKey}`);
 		for (const { crystal } of actions) names.add(`action:${crystal.actionKey}`);
