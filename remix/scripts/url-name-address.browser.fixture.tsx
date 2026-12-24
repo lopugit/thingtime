@@ -23,11 +23,13 @@ function Probe({ children }: { children: React.ReactNode }) {
 function Draft() {
 	const refresh = React.useRef<() => void>(() => undefined);
 	const { reference, onOpen } = useThingAddress(undefined, () => refresh.current());
-	const draft = useWebpageDraft(React.useMemo(() => ({ kind: 'id' as const, id: reference! }), [reference]));
+	const global = new URLSearchParams(useLocation().search).get('draft') === 'global';
+	const draft = useWebpageDraft(React.useMemo(() => global ? { kind: 'global' as const } : { kind: 'id' as const, id: reference! }, [global, reference]));
 	refresh.current = draft.refresh;
 	const page = draft.resolved?.page;
 	React.useEffect(() => onOpen(page, draft.dirty), [onOpen, page, draft.dirty]);
 	(window as any).fixtureSave = draft.save;
+	(window as any).fixtureReset = draft.resetToDefault;
 	// The save of a render that has not drawn the edit before it.
 	(window as any).fixtureEditAndSave = () => { draft.setBlocks([{ id: 'mine', type: 'text', text: 'Mine' }]); return draft.save(); };
 	return <>
