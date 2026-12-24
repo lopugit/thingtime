@@ -162,7 +162,7 @@ import { resolveViewStats } from './views';
 import { emitNotification, emitNotificationsBulk, type NotificationActor } from '../notifications/notifications';
 import { emitMentionNotifications } from '../notifications/mentions';
 import { deleteRunRows } from './actionRunRows';
-import { takesHeldName } from './tokenNames';
+import { changesName, takesHeldName } from './tokenNames';
 import { appDataMarks, appDataThingIds, isAppWritten, trustedOwnData, type AppDataMark } from './appDataMembership';
 import { followerIdsOf, friendIdsOf, groupIdsOf } from '../users/social';
 import { ANONYMOUS_USER_NAME } from '~/utils/userIdentity';
@@ -1646,7 +1646,7 @@ export const createThing = async (
     ? input.shareId
     : sanitizeShareId(input.shareId);
   if (isFail(shareId)) return shareId;
-  const nameHeld = await limitedTokenNameFail(viewer, ownerId, validated.thingtime, validated.crystal, null, shareId);
+  const nameHeld = await limitedNameFail(viewer, app, ownerId, validated.thingtime, validated.crystal, null, shareId);
   if (nameHeld) return nameHeld;
 
   // App writes ride the ONE app-acl clamp (namespace.resolveAppScopedAcl):
@@ -3227,15 +3227,36 @@ type AclMutationOptions = {
   captureTimeline?: boolean;
 };
 
-// The check of tokenNames.ts for a token whose reads or changes are limited.
-const limitedTokenNameFail = async (viewer: Viewer, ownerId: string, kinds: string[], crystal: Record<string, unknown>, previous: ThingDoc | null, shareId?: string | null): Promise<Fail | null> => {
+/** What a custom audience lets somebody who is not the owner do with this Thing. */
+const sharedAccess = async (doc: ThingDoc, enriched: Viewer): Promise<'none' | 'read' | 'write'> => {
+  if (!enriched || !aclOf(doc).includes(ACL_CUSTOM) || !(await canViewInherited(doc, enriched))) return 'none';
+  return aclCapabilityFor(evaluatedAcl(doc, enriched) || [], enriched, String(doc.ownerId)) === 'write' ? 'write' : 'read';
+};
+
+// The check of tokenNames.ts for a credential that reaches only a part of the
+// owner's Things: a token with a limit, a token that may only create, an app
+// that holds only its own data.
+const limitedNameFail = async (viewer: Viewer, app: AppLens, ownerId: string, kinds: string[], crystal: Record<string, unknown>, previous: ThingDoc | null, shareId?: string | null): Promise<Fail | null> => {
   const pat = viewer?.pat;
-  if (!pat || viewer.id !== ownerId || !(patSandboxOf(viewer) || tokenLimitsReads(viewer))) return null;
-  const mayChange = async (holder: ThingDoc) =>
+  if (!app && (!pat || viewer.id !== ownerId || !(pat.createOnly || patSandboxOf(viewer) || tokenLimitsReads(viewer)))) return null;
+  const mayChange = async (holder: ThingDoc) => app ? holder.appId === app.appId :
     !(await patSandboxBlocks(viewer, holder)) && !(await patVisibilityBlocksDoc(viewer, holder)) && (await canViewInherited(holder, viewer)) &&
-    (!pat.createOnly || (await tokenAclAllows(holder, pat.tokenId)));
+    (!pat?.createOnly || (await tokenAclAllows(holder, pat.tokenId)));
   return (await takesHeldName({ ownerId, kinds, crystal, previous: previous && { shareId: previous.shareId, crystal: crystalOf(previous) }, shareId, mayChange }))
-    ? fail(403, 'This token may not use this key, name, route or id: it belongs to a Thing the token may not change, or to Thingtime. Choose another one.')
+    ? fail(403, `This ${app ? 'app' : 'token'} may not use this key, name, route or id: it belongs to a Thing the ${app ? 'app' : 'token'} may not change, or to Thingtime. Choose another one.`)
+    : null;
+};
+
+// The same for a person who may edit a Thing of somebody else.
+const sharedNameFail = async (viewer: Viewer, doc: ThingDoc, kinds: string[], crystal: Record<string, unknown>): Promise<Fail | null> => {
+  const before = crystalOf(doc);
+  if (changesName(kinds, before, crystal)) return fail(403, 'Only the owner can change the key, name or route of this Thing');
+  if (!((Number(crystal.version) || 0) > (Number(before.version) || 0))) return null;
+  const enriched = await withFriendIds(viewer);
+  const mayChange = async (holder: ThingDoc) =>
+    (await sharedAccess(holder, enriched)) === 'write' && !(await patSandboxBlocks(viewer, holder)) && !(await patVisibilityBlocksDoc(viewer, holder));
+  return (await takesHeldName({ ownerId: doc.ownerId, kinds, crystal, previous: { shareId: doc.shareId, crystal: before }, mayChange }))
+    ? fail(403, 'Only the owner can raise this version: the owner has another Thing with the same key or name')
     : null;
 };
 
@@ -3264,7 +3285,7 @@ const mutateThingAclEntries = async (viewer: Viewer, id: string, input: readonly
     const before = await aclManagementDoc(things, viewer, id, session, family);
     if (isFail(before)) throw new StorageMutationError(before.status, 'storage_conflict', before.error);
     // An audience change is also an update, and pages answer by their last update.
-    const nameHeld = await limitedTokenNameFail(viewer, before.ownerId, thingtimeOf(before), crystalOf(before), before);
+    const nameHeld = await limitedNameFail(viewer, null, before.ownerId, thingtimeOf(before), crystalOf(before), before);
     if (nameHeld) throw new StorageMutationError(nameHeld.status, 'storage_conflict', nameHeld.error);
     if (options.expectedAclRevision !== undefined && options.expectedAclRevision !== ((before as any)[fields.revision] || null))
       throw new StorageMutationError(409, 'storage_conflict', 'The audience changed after this edit was prepared');
@@ -6103,11 +6124,9 @@ export const updateThing = async (
     // OWNER (doc.ownerId drives every ledger below) — granting write shares
     // your quota with your writers.
     if (app) return fail(404, 'Thing not found');
-    const enriched = await withFriendIds(viewer);
-    if (!aclOf(doc).includes(ACL_CUSTOM) || !(await canViewInherited(doc, enriched))) {
-      return fail(404, 'Thing not found');
-    }
-    if (aclCapabilityFor(evaluatedAcl(doc, enriched) || [], enriched, String(doc.ownerId)) !== 'write') {
+    const access = await sharedAccess(doc, await withFriendIds(viewer));
+    if (access === 'none') return fail(404, 'Thing not found');
+    if (access !== 'write') {
       return fail(403, 'This thing has a custom audience — you don’t have edit access 🎭');
     }
     if (input.acl !== undefined || input.visibility !== undefined || input.folderId !== undefined || input.tokenAcl !== undefined) {
@@ -6199,7 +6218,9 @@ export const updateThing = async (
 		const denied = await validateSharedReferenceAdditions(await withFriendIds(viewer), doc, validated.crystal);
 		if (denied) return denied;
 	}
-	const nameHeld = await limitedTokenNameFail(viewer, doc.ownerId, validated.thingtime, validated.crystal, doc);
+	const nameHeld = doc.ownerId === viewer.id
+		? await limitedNameFail(viewer, app, doc.ownerId, validated.thingtime, validated.crystal, doc)
+		: await sharedNameFail(viewer, doc, validated.thingtime, validated.crystal);
 	if (nameHeld) return nameHeld;
 
   // Re-run the createThing provenance check ONLY when this write changes the

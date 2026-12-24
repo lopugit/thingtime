@@ -2,8 +2,9 @@ import { getThingsCollection } from '../mongodb/collections';
 import type { ThingDoc } from './things';
 
 // Some Things answer to a name: an Action to its key, a page to its route. The
-// lookups choose by owner and by version or last update, so an access token with
-// a limit may only save a name that no Thing outside its reach already carries.
+// lookups choose by owner and by version or last update, so a token or app that
+// reaches only a part of the owner's Things may only save a name that no Thing
+// outside its reach already carries.
 // Every save is checked, not only a change of the name, because an ordinary
 // update also decides which Thing answers.
 
@@ -36,7 +37,11 @@ export const builtInNames = (): Promise<ReadonlySet<string>> => (builtIn ??= (as
 	return names;
 })().catch((error) => { builtIn = null; throw error; }));
 
-/** Whether this save would answer to a name that belongs to a Thing the token may not change. */
+/** Whether a save adds, changes or removes a name. */
+export const changesName = (kinds: readonly string[], before: NamedCrystal, after: NamedCrystal): boolean =>
+	NAMES.some(({ kind, of }) => kinds.includes(kind) && (of(before || {}) || null) !== (of(after || {}) || null));
+
+/** Whether this save would answer to a name that belongs to a Thing this credential or person may not change. */
 export const takesHeldName = async (save: {
 	ownerId: string;
 	kinds: readonly string[];
