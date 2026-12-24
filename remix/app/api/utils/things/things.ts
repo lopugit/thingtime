@@ -38,6 +38,7 @@ import { legacyThingReadsRequired } from '../mongodb/legacyThingLayout';
 import { findUserByUsername, pushUserRecentReaction, unpackSecure, projectProfilePresentation } from '../auth/users';
 import type { ImagePresentation } from '../../../components/Media/imagePresentation';
 import { toBin } from '../auth/binary';
+import { patScopeCovers } from '../auth/patScopes';
 import {
 	CONTROL_PLANE_STORAGE_THINGTIMES,
 	StorageMutationError,
@@ -161,6 +162,7 @@ import { resolveViewStats } from './views';
 import { emitNotification, emitNotificationsBulk, type NotificationActor } from '../notifications/notifications';
 import { emitMentionNotifications } from '../notifications/mentions';
 import { deleteRunRows } from './actionRunRows';
+import { takesHeldName } from './tokenNames';
 import { appDataMarks, appDataThingIds, isAppWritten, trustedOwnData, type AppDataMark } from './appDataMembership';
 import { followerIdsOf, friendIdsOf, groupIdsOf } from '../users/social';
 import { ANONYMOUS_USER_NAME } from '~/utils/userIdentity';
@@ -586,7 +588,7 @@ export type PublicThing = AppDataMark & {
 export type Viewer = {
   id: string;
   username?: string | null;
-  pat?: { tokenId: string; onlyCreatedThings: boolean; sandboxReads?: boolean; visibility?: 'all' | 'public' | 'private' | 'hidden' } | null;
+  pat?: { tokenId: string; onlyCreatedThings: boolean; sandboxReads?: boolean; visibility?: 'all' | 'public' | 'private' | 'hidden'; createOnly?: true } | null;
   friendIds?: ReadonlySet<string>;
   // external-account shareIds the viewer holds connections links to — serves
   // LEGACY tt:extacct/ audiences; loaded LAZILY (ensureExtAccountIds) only
@@ -1033,7 +1035,7 @@ export const isFail = (value: unknown): value is Fail => !!value && typeof value
 // sandboxed tokens stay inside their own creations.
 export const viewerOf = (
   user: { id: string; username: string } | null,
-  pat?: { jti: string; onlyCreatedThings?: boolean; sandboxReads?: boolean; visibility?: 'all' | 'public' | 'private' | 'hidden' } | null
+  pat?: { jti: string; scopes?: string[]; onlyCreatedThings?: boolean; sandboxReads?: boolean; visibility?: 'all' | 'public' | 'private' | 'hidden' } | null
 ): Viewer =>
   user
     ? {
@@ -1045,6 +1047,7 @@ export const viewerOf = (
                 tokenId: pat.jti,
                 onlyCreatedThings: pat.onlyCreatedThings === true,
                 ...(pat.sandboxReads === true ? { sandboxReads: true } : {}),
+                ...(pat.scopes && !patScopeCovers(pat.scopes, 'things.update') ? { createOnly: true as const } : {}),
                 visibility:
                   pat.visibility === 'public' || pat.visibility === 'private' || pat.visibility === 'hidden' ? pat.visibility : 'all'
               }
@@ -1643,6 +1646,8 @@ export const createThing = async (
     ? input.shareId
     : sanitizeShareId(input.shareId);
   if (isFail(shareId)) return shareId;
+  const nameHeld = await limitedTokenNameFail(viewer, ownerId, validated.thingtime, validated.crystal, null, shareId);
+  if (nameHeld) return nameHeld;
 
   // App writes ride the ONE app-acl clamp (namespace.resolveAppScopedAcl):
   // only 'just this user' / 'users of this app' are expressible, widening to
@@ -3208,6 +3213,18 @@ type AclMutationOptions = {
   captureTimeline?: boolean;
 };
 
+// The check of tokenNames.ts for a token whose reads or changes are limited.
+const limitedTokenNameFail = async (viewer: Viewer, ownerId: string, kinds: string[], crystal: Record<string, unknown>, previous: ThingDoc | null, shareId?: string | null): Promise<Fail | null> => {
+  const pat = viewer?.pat;
+  if (!pat || viewer.id !== ownerId || !(patSandboxOf(viewer) || patVisibilityOf(viewer) || tokenReadFenceOf(viewer))) return null;
+  const mayChange = async (holder: ThingDoc) =>
+    !(await patSandboxBlocks(viewer, holder)) && !(await patVisibilityBlocksDoc(viewer, holder)) && (await canViewInherited(holder, viewer)) &&
+    (!pat.createOnly || (await tokenAclAllows(holder, pat.tokenId)));
+  return (await takesHeldName({ ownerId, kinds, crystal, previous: previous && { shareId: previous.shareId, crystal: crystalOf(previous) }, shareId, mayChange }))
+    ? fail(403, 'This token may not use this key, name, route or id: it belongs to a Thing the token may not change, or to Thingtime. Choose another one.')
+    : null;
+};
+
 const aclManagementDoc = async (things: any, viewer: Viewer, id: string, session?: any, family: GrantFamily = 'audience'): Promise<ThingDoc | Fail> => {
   if (!viewer?.id) return fail(401, 'Unauthorized');
   const doc = await things.findOne({ shareId: id, ownerId: viewer.id }, session ? { session } : {});
@@ -3232,6 +3249,9 @@ const mutateThingAclEntries = async (viewer: Viewer, id: string, input: readonly
   const write = async (session: any) => {
     const before = await aclManagementDoc(things, viewer, id, session, family);
     if (isFail(before)) throw new StorageMutationError(before.status, 'storage_conflict', before.error);
+    // An audience change is also an update, and pages answer by their last update.
+    const nameHeld = await limitedTokenNameFail(viewer, before.ownerId, thingtimeOf(before), crystalOf(before), before);
+    if (nameHeld) throw new StorageMutationError(nameHeld.status, 'storage_conflict', nameHeld.error);
     if (options.expectedAclRevision !== undefined && options.expectedAclRevision !== ((before as any)[fields.revision] || null))
       throw new StorageMutationError(409, 'storage_conflict', 'The audience changed after this edit was prepared');
     if (options.expectedAclGeneration !== undefined && options.expectedAclGeneration !== ((before as any)[fields.generation] || null) &&
@@ -6122,6 +6142,8 @@ export const updateThing = async (
 		const denied = await validateSharedReferenceAdditions(await withFriendIds(viewer), doc, validated.crystal);
 		if (denied) return denied;
 	}
+	const nameHeld = await limitedTokenNameFail(viewer, doc.ownerId, validated.thingtime, validated.crystal, doc);
+	if (nameHeld) return nameHeld;
 
   // Re-run the createThing provenance check ONLY when this write changes the
   // schema attribution. Re-validating an unchanged (already-validated)
