@@ -15,6 +15,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { levelOf, referenceInputs, toClock, verifySchedulePlanIndependently, workingDay, type References, type ScheduleInput, type SchedulePlan, type ScheduleStop } from '../../app/api/utils/maps/routeSchedule.independent.verifier';
+import { HOST_RUN_MS, createWorkGuard } from '../../app/utils/workGuard';
 import { generator, isBetter, referencePlan, scoreOf, type Score, type Travel } from './reference';
 
 type Point = [number, number];
@@ -108,11 +109,15 @@ type Solver = (input: ScheduleInput) => Promise<SchedulePlan & { budgetReached?:
 /** The solver counts its work, and the clock only stops a slow machine. A clock that stands still makes the answer repeatable. */
 export async function loadSolver(path = fileURLToPath(new URL('../../app/api/utils/maps/mapbox.ts', import.meta.url))): Promise<Solver> {
 	const { mapboxOptimize } = await import(pathToFileURL(resolve(path)).href);
+	// The app calculates in a thread, which has a clock of its own. A solver from before api.maps 1.7.0 has no such file.
+	const calculation = resolve(path, '../routeCalculation.ts');
+	const { calculateRoute } = existsSync(calculation) ? await import(pathToFileURL(calculation).href) : { calculateRoute: undefined };
+	const here = calculateRoute && (async (_owner: string, work: unknown) => calculateRoute(work, createWorkGuard({ holdMs: HOST_RUN_MS })));
 	return async input => {
 		const { now } = Date;
 		Date.now = () => 0;
 		try {
-			const plan = await mapboxOptimize('owner', { operation: 'optimize', vaultId: 'vault', costSource: 'road', ...input }, provider, async () => 'pk.made-up');
+			const plan = await mapboxOptimize('owner', { operation: 'optimize', vaultId: 'vault', costSource: 'road', ...input }, provider, async () => 'pk.made-up', undefined, here);
 			// A reply with `startDate` leaves out working days without stops, and has no dates in `schedule`
 			// without a schedule field. The verifier counts every working day and wants every date.
 			const days: any[] = [];

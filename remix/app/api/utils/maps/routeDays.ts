@@ -43,8 +43,6 @@ const EXCHANGE_SHARE = 3;
 // explore(): about this many stops are taken out at once, in runs of at most LONGEST_RUN.
 const RUIN = 6;
 const LONGEST_RUN = 10;
-// One round in this many starts by swapping two days: stops with a last day hold a day where it is.
-const SWAP_EVERY = 5;
 // What putting back one stop costs, in units of orderRoute(), besides one for every place it could go.
 const PUT_BACK_WORK = 150;
 // Rounds for each stop of the plan: to do without a day, in this part of the work, and to drive less.
@@ -111,7 +109,7 @@ function sortDays(days: RouteDayRules): { days: RouteDayRules; kinds: DayKinds }
 	return { days: { ...days, each }, kinds };
 }
 
-type Options = { budgetMs?: number; now?: () => number; guard?: WorkGuard; inputOrder?: number[]; ranOut?: () => void; worked?: (work: number) => void };
+type Options = { budgetMs?: number; until?: number; now?: () => number; guard?: WorkGuard; inputOrder?: number[]; ranOut?: () => void; worked?: (work: number) => void };
 
 /**
  * Assumes findRouteConflict() returned null. Inside a day, arrival windows are hard: a stop that
@@ -138,7 +136,10 @@ export function planRouteDays(problem: RouteProblem, rulesOfDays: RouteDayRules,
 	const { planned } = planLevels(problem);
 	const thorough = hasSchedule(problem, days);
 	const orderMs = thorough ? budgetMs / ORDER_SHARE : budgetMs;
-	const forDays = { ...options, budgetMs: 2 * budgetMs - orderMs };
+	// The clock only stops a slow server. It is one clock for the whole search, so a slow start costs no plan its first part.
+	const until = thorough ? now() + 2 * budgetMs + (fixedStart ? 0 : budgetMs / START_SHARE) : undefined;
+	const orderNow = thorough ? () => now() / ORDER_SHARE : now;
+	const forDays = { ...options, budgetMs: 2 * budgetMs - orderMs, until };
 	// Windows are times of day, so they mean nothing in one long route; the days below apply them.
 	const whole = { ...problem, departAt: days.start, roundtrip: days.returnToStart, stops: stops.map(stop => ({ ...stop, windowStart: undefined, windowEnd: undefined })) };
 	let order: number[] = [];
@@ -149,9 +150,9 @@ export function planRouteDays(problem: RouteProblem, rulesOfDays: RouteDayRules,
 		const members = [...start, ...stops.map((_, index) => index).filter(index => planned[index] === level && !start.includes(index))];
 		const spots = new Map(members.map((index, spot) => [index, spot]));
 		const part = { ...whole, fixedStart: fixedStart || at > 0, fixedEnd: fixedEnd && !at, stops: members.map(index => whole.stops[index]), rules: rules.filter(rule => rule.every(index => spots.has(index))).map(([first, second]): [number, number] => [spots.get(first)!, spots.get(second)!]) };
-		order = [...order, ...orderRoute(part, { budgetMs: orderMs / 2 ** (at + 1), now, guard, ranOut }).slice(start.length).map(spot => members[spot])];
+		order = [...order, ...orderRoute(part, { budgetMs: orderMs / 2 ** (at + 1), now: orderNow, guard, ranOut }).slice(start.length).map(spot => members[spot])];
 	});
-	else order = orderRoute(whole, { budgetMs: orderMs, now, guard, ranOut });
+	else order = orderRoute(whole, { budgetMs: orderMs, now: orderNow, guard, ranOut });
 	const first = stops.filter((_, index) => planned[index] === planned[order[0]]);
 	if (fixedStart || (!thorough && first.every(stop => stop.windowStart === undefined && stop.windowEnd === undefined))) return planFrom(problem, days, kinds, order, forDays);
 
@@ -191,7 +192,7 @@ export function planRouteDays(problem: RouteProblem, rulesOfDays: RouteDayRules,
 /** Plans the days from `order`, whose first stop is the start point. `firstOnly` scores the first plan of the first level: unassigned stops by importance, days, cost. */
 function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, order: number[], options: Options, firstOnly: true): number[];
 function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, order: number[], options: Options): RouteDayPlan;
-function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, order: number[], { budgetMs = ROUTE_ORDER_BUDGET_MS, now = Date.now, guard, inputOrder = problem.stops.map((_, index) => index), ranOut, worked }: Options, firstOnly = false): RouteDayPlan | number[] {
+function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, order: number[], { budgetMs = ROUTE_ORDER_BUDGET_MS, now = Date.now, until, guard, inputOrder = problem.stops.map((_, index) => index), ranOut, worked }: Options, firstOnly = false): RouteDayPlan | number[] {
 	const { seconds, meters, stops, rules, fixedEnd, tolerance = { days: 0 } } = problem;
 	const n = stops.length;
 	const strict = problem.priorityMode === 'strict';
@@ -619,7 +620,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 	let work = 0;
 	let tried = 0;
 	let exhausted = false;
-	const lastMoment = now() + budgetMs;
+	const lastMoment = until ?? now() + budgetMs;
 	const allWork = budgetMs * WORK_PER_MS;
 	let shareMs = budgetMs;
 	let deadline = lastMoment;
@@ -747,19 +748,6 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 			}
 			return around.get(index)!;
 		};
-		/** Swaps two days and takes out the stops that may not come along. Returns null when that breaks a rule or a window. */
-		const swapDays = () => {
-			const [a, b] = [random(plan.length), random(plan.length)];
-			const [first, second] = [plan[a], plan[b]];
-			work += TRIAL_WORK * (first.length + second.length);
-			store(a, second);
-			store(b, first);
-			const outs = [...new Set([...first, ...second])].filter(index => !may(index, nth[dayOf[index]]));
-			lift(outs);
-			if ([a, b].every(day => cost[day] < Infinity && ordered(day))) return outs;
-			lifted.clear();
-			return null;
-		};
 		const ruin = () => {
 			const longest = Math.ceil(Math.min(LONGEST_RUN, placed.length / plan.length));
 			const runs = 1 + random(Math.ceil(4 * RUIN / (1 + longest)));
@@ -847,9 +835,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 			const { length } = plan;
 			const heat = hot * COLD ** Math.max(round / rounds, (work - from) / rest);
 			const accepted = current - heat * Math.log((random(1 << 30) + 1) / (1 << 30));
-			const swap = !random(SWAP_EVERY);
-			const outs = swap ? swapDays() : [];
-			if (!outs || recreate([...outs, ...ruin()]).length || skipsDay(swap) || (plan.length === length && total() >= accepted)) { undo(); continue; }
+			if (recreate(ruin()).length || skipsDay() || (plan.length === length && total() >= accepted)) { undo(); continue; }
 			undo = remember([]);
 			current = total();
 			if (plan.length < length || current < lowest - EPSILON) { lowest = current; keep(); }
