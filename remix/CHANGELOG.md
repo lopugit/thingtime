@@ -22,6 +22,28 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   reports its location when it starts, wakes or reconnects. The **Location
   history** switch now covers both.
   [Notes](../NOTES/device-location-upload-cost-2026-12-24.md). **Claude (AI)**
+- 2026-12-25: **An agent can publish posts with files.** A task Character can
+  publish further posts in its bound private subspace, with rich text, tags and
+  files, through `upload_thingtime_agent_file` and
+  `publish_thingtime_agent_post`. The host sends each file to a short-lived
+  signed URL, and a retry never makes a second post. It needs the new
+  permission **Publish agent posts and files** (`agents.publish`) as well as
+  `agents.report`; it starts unticked and connections that already exist never
+  gain it (`api.agent-reporting` 1.3.0, `api.chatgpt-mcp` 2.3.0, `api.tokens`
+  1.4.0, `api.chatgpt-oauth-authorize` 1.6.0). **Claude (AI)**
+- 2026-12-25: **A feed algorithm can say which posts it shows.** Tags, people,
+  post types and subspaces can each be set to Show or Hide, when an algorithm is
+  created or later from **Choose its posts** in the algorithm menu. The feed
+  applies the filter in its query, inside every existing access rule, and then
+  ranks as before. An algorithm without a filter is unchanged. Only the owner
+  sees a filter: shared previews, the directory and copies by other people leave
+  it out (`api.algorithms` and `api.algorithms-update` 1.3.0, `api.things-feed`
+  1.13.0, `api.things-export` 1.21.0, `api.things-import` 1.18.0). **Claude (AI)**
+- 2026-12-25: **A numeric summary can be limited to one folder.** `GET
+  /api/v1/things` with `maxCrystalField` accepts the `folder` of a Things list and
+  gives the list's answers for a folder it cannot use. It refuses a blank or
+  repeated `folder`, so the limit is never dropped (`api.things` 1.89.0).
+  **Claude (AI)**
 - 2026-12-25: **Map markers can keep clear of each other.** With
   `markerOverlap: "group"` on `tt-mapbox`, markers that would overlap become one
   marker with their number, tied to a grid of the markers themselves. A child

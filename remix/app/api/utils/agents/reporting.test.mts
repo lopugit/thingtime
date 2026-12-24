@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 import { validateThingtimeCrystal } from '~/schemas/registry';
 import { StorageMutationError } from '../storage/storageCore';
-let docs: any[] = [], characters: any[] = [], calls = 0, revoked = false, missingScope = false, disabled = false, member = true, customPlane = false, publicSpace = false, wrongAccount = false, badSchema = false, crashAfterWrite = false;
+let docs: any[] = [], characters: any[] = [], calls = 0, revoked = false, missingScope = false, reportOnly = false, disabled = false, member = true, customPlane = false, publicSpace = false, wrongAccount = false, badSchema = false, crashAfterWrite = false;
 let grantFailureAt: string | null = null;
+let files: any[] = [], uploadsApproved = true;
 let grantCalls = 0;
 let runViewer: any = null;
 let snapshotConflicts = 0, projectionConflicts = 0, stableReadDenied = false;
@@ -27,10 +28,10 @@ const collection = {
   updateOne: async (filter: any, mutation: any) => { if (lockGate && mutation.$set?.['crystal.activeOperation'] === lockGate.requestId) { lockGate.reached(); await lockGate.released; } const doc = docs.find(doc => match(doc, filter)); if (!doc) return { matchedCount: 0, modifiedCount: 0 }; for (const [key, value] of Object.entries(mutation.$set || {})) set(doc, key, value); for (const key of Object.keys(mutation.$unset || {})) { const parts = key.split('.'); const leaf = parts.pop()!; delete parts.reduce((v, k) => v[k], doc)[leaf]; } return { matchedCount: 1, modifiedCount: 1 }; }
 };
 mock.module('../auth/patTokens', { namedExports: {
-  resolveThingsActor: async () => missingScope ? { ok: false, status: 403, error: 'This token was not granted the agents.report scope' } : { ok: true, actor: { user: wrongAccount ? { id: 'foreign', username: 'foreign' } : owner, pat } },
+  resolveThingsActor: async (_request: any, scope: string | string[]) => reportOnly && [scope].flat().includes('agents.publish') ? { ok: false, status: 403, error: 'This token is missing the agents.publish permission' } : missingScope ? { ok: false, status: 403, error: 'This token was not granted the agents.report scope' } : { ok: true, actor: { user: wrongAccount ? { id: 'foreign', username: 'foreign' } : owner, pat } },
   revalidateThingsActor: async () => ({ ok: true, actor: { user: revoked ? null : owner, pat } })
 } });
-mock.module('../auth/users', { namedExports: { findUserById: async (id: string) => id === 'owner' ? owner : characters.find(c => c._id === id) } });
+mock.module('../auth/users', { namedExports: { userPublicUploadsEnabled: (user: any) => user === owner && uploadsApproved, findUserById: async (id: string) => id === 'owner' ? owner : characters.find(c => c._id === id) } });
 mock.module('../auth/characters', { namedExports: {
   canManageCharacters: (user: any) => user?._id === 'owner',
   createCharacter: async (_owner: any, input: any) => { let c = characters.find(c => c.requestId === input.requestId); if (!c) { c = { _id: input.requestId, username: `character-${input.requestId}`, requestId: input.requestId, meta: { character: { ownerId: 'owner', loginMode: 'switch', disabled: false } } }; characters.push(c); } return { ok: true, character: { user: { id: c._id } } }; }
@@ -61,9 +62,10 @@ mock.module('../things/things', { namedExports: {
   },
   createThing: async (ownerId: string, input: any, _viewer: any, _app: any, hooks: any) => {
     createPostCalls++;
-    const validated = validateThingtimeCrystal(input.thingtime, input.crystal);
+    const validated = validateThingtimeCrystal(input.thingtime, input.crystal, { postAttachments: hooks?.postAttachments });
     if (!validated.ok) return validated;
-    const doc = { shareId: input.shareId, ownerId, thingtime: input.thingtime, acl: input.acl, crystal: validated.crystal, subspacePrivate: true, moderation: { status: postModeration }, createdAt: new Date() };
+    if (docs.some(doc => doc.shareId === input.shareId)) return { ok: false, status: 409, error: 'Already exists' };
+    const doc = { shareId: input.shareId, tags: input.tags, ownerId, thingtime: input.thingtime, acl: input.acl, crystal: validated.crystal, subspacePrivate: true, moderation: { status: postModeration }, createdAt: new Date() };
     await hooks?.afterInsert?.(doc, {});
     docs.push(doc); return { ok: true, doc };
   },
@@ -82,7 +84,7 @@ mock.module('../things/things', { namedExports: {
         !(author || (doc.subspacePrivate ? viewer?.id === 'owner' : (doc.acl.includes(`tt:user/${viewer?.username}`) || doc.acl.includes(`tt:user/${viewer?.username}/write`)))))
       return { ok: false, status: 404, error: 'Thing not found' };
     const thing = { id, targetId: doc.targetId ?? null, thingtime: doc.thingtime, crystal: doc.crystal, author: { id: doc.ownerId }, acl: doc.acl, visibility: isPost ? 'public' : 'private' };
-    const post = isPost ? { id, subspace: { id: doc.crystal.subspaceId, access: 'private', viewerRole: author ? 'member' : 'owner', ...projectionOverride } } : null;
+    const post = isPost ? { id, attachments: files.filter(file => file.targetId === id).map(({ id, title }) => ({ id, title })), subspace: { id: doc.crystal.subspaceId, access: 'private', viewerRole: author ? 'member' : 'owner', ...projectionOverride } } : null;
     return { ok: true, thing, post };
   },
   updateThing: async (_viewer: any, id: string, patch: any, options: any = {}) => {
@@ -98,6 +100,27 @@ mock.module('../things/things', { namedExports: {
     } else if (patch.crystal) doc.crystal = { ...doc.crystal, ...patch.crystal };
     return { ok: true };
   }
+} });
+// One private file store. As in the real service, every lookup is fenced to the owner.
+const mine = (ownerId: string, id: string) => files.find(file => file.ownerId === ownerId && file.id === id);
+mock.module('../rateLimit/enforce', { namedExports: { enforceRateLimit: async () => ({ allowed: true }) } });
+mock.module('../attachments/attachments', { namedExports: {
+  startAttachmentUpload: async (ownerId: string, input: any) => {
+    const id = `att_${ownerId}_${input.requestId}`;
+    if (!mine(ownerId, id)) files.push({ id, ownerId, ...input, state: 'pending' });
+    return { ok: true, upload: { id, partSizeBytes: 8388608, partCount: 1, expiresAt: 'later' } };
+  },
+  signAttachmentUploadParts: async (_ownerId: string, input: any) => ({ ok: true, parts: input.parts.map((part: any) => ({ partNumber: part.partNumber, url: `/signed/${input.uploadId}`, headers: { 'x-amz-checksum-sha256': part.checksumSha256 }, expiresAt: 'soon' })) }),
+  completeAttachmentUpload: async (ownerId: string, input: any) => {
+    const file = mine(ownerId, input.uploadId);
+    if (!file) return { ok: false, status: 404, error: 'Attachment upload not found' };
+    if (!file.sent) return { ok: false, status: 409, error: 'Upload parts are incomplete' };
+    file.state = 'ready'; return { ok: true, attachment: { id: file.id } };
+  },
+  inspectReadyAttachmentsForPost: async (ownerId: string, ids: string[]) => ids.every(id => mine(ownerId, id)?.state === 'ready' && !mine(ownerId, id)!.targetId)
+    ? { ok: true, hasAny: ids.length > 0, hasVisual: ids.length > 0 } : { ok: false, status: 409, error: 'One or more attachments are unavailable or already attached' },
+  annotateAttachment: async (ownerId: string, input: any) => { Object.assign(mine(ownerId, input.id)!, { title: input.title }); return { ok: true }; },
+  createReadyAttachmentPostInsertHook: (ids: string[]) => async (doc: any) => { for (const id of ids) mine(doc.ownerId, id)!.targetId = doc.shareId; }
 } });
 mock.module('../actions/execute', { namedExports: { runAction: async (viewer: any, request: any, _shared: any, context: any) => {
   runViewer = viewer;
@@ -125,7 +148,8 @@ const body = (operation: string, extra: any = {}) => ({ operation, origin: 'http
 const reset = () => {
   docs = Object.entries({ overview: 'webpage', detail: 'webpage', ...Object.fromEntries(Object.values(workspace.schemas).map(id => [id, 'schema'])), ...Object.fromEntries(Object.values(workspace.actions).map(id => [id, 'action'])) }).map(([shareId, kind]) => ({ shareId, ownerId: 'owner', thingtime: [kind], acl: ['tt:user'], crystal: {}, updatedAt: new Date() }));
   grantFailureAt = null; grantCalls = 0; snapshotConflicts = 0; projectionConflicts = 0; stableReadDenied = false;
-  lockGate = null; characters = []; calls = 0; revoked = false; missingScope = false; disabled = false; member = true; customPlane = false; publicSpace = false; wrongAccount = false; badSchema = false; crashAfterWrite = false;
+  files = []; uploadsApproved = true;
+  lockGate = null; characters = []; calls = 0; revoked = false; missingScope = false; reportOnly = false; disabled = false; member = true; customPlane = false; publicSpace = false; wrongAccount = false; badSchema = false; crashAfterWrite = false;
   postModeration = undefined; projectionOverride = null; createPostCalls = 0; updatePostCalls = 0;
 };
 const prepare = () => agentReporting(request(), body('prepare', { displayName: 'Reporter', workspace }));
@@ -460,4 +484,68 @@ test('persistent ACL read conflicts remain resumable and stable denial stays for
   reset(); stableReadDenied = true;
   assert.equal((await prepare()).status, 403);
   assert.equal(characters.length, 0);
+});
+
+const checksumSha256 = Buffer.alloc(32).toString('base64');
+const fileRequest = '32345678-1234-4123-a123-123456789abc', postRequest = '42345678-1234-4123-a123-123456789abc';
+const upload = (extra: any = {}) => agentReporting(request(), body('upload', { requestId: fileRequest, filename: 'before.png', contentType: 'image/png', sizeBytes: 10, parts: [{ partNumber: 1, checksumSha256 }], ...extra })) as Promise<any>;
+const publish = (extra: any = {}) => agentReporting(request(), body('publish', { requestId: postRequest, title: 'Before and after', richText: { blocks: [{ type: 'paragraph', data: { text: 'What changed' } }] }, tags: ['agent-screenshots'], ...extra })) as Promise<any>;
+const taskPosts = () => docs.filter(doc => doc.thingtime.includes('post'));
+test('a task uploads a file and publishes one Character post with it; a retry returns the same post', async () => {
+  reset(); await prepare();
+  const started = await upload(); assert.equal(started.ok, true);
+  assert.deepEqual(started.parts, [{ partNumber: 1, method: 'PUT', url: `https://thingtime.test/signed/${started.upload.uploadId}`, headers: { 'x-amz-checksum-sha256': checksumSha256 }, expiresAt: 'soon' }]);
+  assert.equal(files[0].ownerId, characters[0]._id); assert.equal(files[0].purpose, 'post');
+  const attachments = [{ uploadId: started.upload.uploadId, title: 'Before' }];
+  const early = await publish({ attachments }); assert.equal(early.status, 409); assert.match(early.error, /incomplete/);
+  assert.equal(taskPosts().length, 0); files[0].sent = true;
+  const first = await publish({ attachments }); assert.equal(first.ok, true, first.error);
+  assert.equal(first.post.author.id, characters[0]._id); assert.equal(first.post.crystal.subspaceId, 'agents');
+  assert.equal(first.post.crystal.text, 'What changed'); assert.deepEqual(taskPosts()[0].tags, ['agent-screenshots']);
+  assert.deepEqual(first.post.attachments, [{ id: started.upload.uploadId, title: 'Before' }]);
+  const again = await publish({ attachments }); assert.equal(again.post.id, first.post.id); assert.equal(taskPosts().length, 1); assert.equal(createPostCalls, 1);
+  const read = await agentReporting(request(), body('get', { postIds: [first.post.id] })) as any;
+  assert.equal(read.posts[0].id, first.post.id); assert.equal(read.activeOperation, null); assert.equal(read.coordinationPost, null);
+  const reused = await publish({ requestId: '52345678-1234-4123-a123-123456789abc', attachments }); assert.equal(reused.status, 409);
+  assert.equal(taskPosts().length, 1);
+});
+test('a requestId keeps one payload, concurrent retries make one post and many posts are allowed', async () => {
+  reset(); await prepare();
+  const both = await Promise.all([publish(), publish()]); assert.deepEqual(both.map(result => result.ok), [true, true]); assert.equal(taskPosts().length, 1);
+  assert.match((await publish({ title: 'Changed' })).error, /different immutable/);
+  const raced = await Promise.all([publish({ requestId: fileRequest, title: 'One' }), publish({ requestId: fileRequest, title: 'Two' })]);
+  assert.equal(raced.filter(result => result.ok).length, 1); assert.equal(taskPosts().length, 2);
+  assert.match((await report(postRequest) as any).error, /different immutable/);
+  docs = docs.filter(doc => !doc.thingtime.includes('post'));
+  assert.match((await publish()).error, /later removed/); assert.equal(taskPosts().length, 0);
+});
+test('uploads and posts refuse a missing scope, wrong account, unapproved owner, another task and an unbound post', async () => {
+  reset(); await prepare(); await upload(); files[0].sent = true;
+  const foreign = [{ uploadId: files[0].id }];
+  await agentReporting(request(), { ...body('prepare'), externalTaskId: 'other-task', displayName: 'Other', workspace });
+  // The Character mock is keyed by request ID, so the other task has its own.
+  assert.equal(characters.length, 2);
+  assert.equal((await publish({ externalTaskId: 'other-task', attachments: foreign })).status, 404);
+  const own = await publish(); assert.equal(own.ok, true);
+  assert.equal((await agentReporting(request(), { ...body('get', { postIds: [own.post.id] }), externalTaskId: 'other-task' }) as any).status, 404);
+  taskPosts()[0].crystal.subspaceId = 'elsewhere';
+  assert.equal((await agentReporting(request(), body('get', { postIds: [own.post.id] })) as any).status, 404);
+  uploadsApproved = false; assert.equal((await upload()).status, 403); uploadsApproved = true;
+  missingScope = true; assert.equal((await upload()).status, 403); assert.equal((await publish()).status, 403); missingScope = false;
+  wrongAccount = true; assert.equal((await upload()).ok, false); assert.equal((await publish()).ok, false); wrongAccount = false;
+  publicSpace = true; assert.equal((await upload()).status, 403); assert.equal((await publish({ requestId: fileRequest })).status, 403);
+});
+test('a reporting grant without agents.publish cannot upload or publish, but still reports and reads posts', async () => {
+  reset(); await prepare(); const own = await publish(); assert.equal(own.ok, true);
+  reportOnly = true; const before = { files: files.length, posts: taskPosts().length };
+  for (const refused of [await upload(), await publish(), await publish({ requestId: fileRequest })]) { assert.equal(refused.status, 403); assert.match(refused.error, /agents\.publish/); }
+  assert.deepEqual({ files: files.length, posts: taskPosts().length }, before);
+  assert.equal((await agentReporting(request(), body('get', { postIds: [own.post.id] })) as any).posts[0].id, own.post.id);
+  assert.equal((await report() as any).ok, true);
+});
+test('a post waiting for moderation is reported as pending and is not written twice', async () => {
+  reset(); await prepare(); postModeration = 'pending';
+  const waiting = await publish(); assert.equal(waiting.ok, true); assert.equal(waiting.post.moderation, 'pending');
+  taskPosts()[0].moderation = { status: 'blocked' };
+  assert.match((await publish()).error, /blocked by moderation/); assert.equal(createPostCalls, 1);
 });

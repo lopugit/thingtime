@@ -93,7 +93,8 @@ try {
 
 	const { data: manifest } = await request(manifestPath);
 	assert.equal(manifest.origin, origin);
-	assert.equal(manifest.features['api.things'].version, '1.47.0');
+	const [major, minor] = manifest.features['api.things'].version.split('.').map(Number);
+	assert(major === 1 && minor >= 89, 'api.things 1.89 or a later compatible version');
 	assert(manifest.operations.some((entry) => entry.feature === 'api.things' && entry.path === '/api/v1/things' && entry.methods.includes('GET')));
 	console.log('PASS origin-scoped manifest and registered built Things handler');
 
@@ -102,8 +103,8 @@ try {
 		assert(result.cookie, 'Disposable registration issued a session');
 		return result.cookie;
 	}
-	async function create(cookie, kind, crystal, { shareId, acl = ['tt:user'] } = {}) {
-		const { data } = await request('/api/v1/things', { cookie, body: { thingtime: [kind], crystal, shareId, acl }, label: `create ${kind}` });
+	async function create(cookie, kind, crystal, { shareId, folderId, acl = ['tt:user'] } = {}) {
+		const { data } = await request('/api/v1/things', { cookie, body: { thingtime: [kind], crystal, shareId, folderId, acl }, label: `create ${kind}` });
 		assert.equal(typeof data.thing?.id, 'string', 'Saved Thing response');
 		return data.thing.id;
 	}
@@ -146,6 +147,35 @@ try {
 	await summary(null, { cookie: owner }, { parentId: 'empty-route' });
 	await summary(800, { cookie: other });
 	console.log('PASS real second-page maximum, underscore cursor, archive filter, numeric types, empty route and owner boundaries');
+
+	const folderId = await create(owner, 'folder', { name: 'Stops folder' });
+	const innerId = await create(owner, 'folder', { name: 'Inner folder' }, { folderId });
+	const otherFolderId = await create(other, 'folder', { name: 'Another account folder' });
+	const filed = { ...main, parentId: 'filed-route' };
+	await create(owner, 'data', { ...filed, rank: 5 }, { folderId });
+	await create(owner, 'data', { ...filed, rank: 6, archived: true }, { folderId });
+	await create(owner, 'data', { ...filed, rank: 40 }, { folderId: innerId });
+	await create(owner, 'data', { ...filed, rank: 60 });
+	const inFiled = { parentId: filed.parentId };
+	await summary(60, { cookie: owner }, inFiled);
+	await summary(5, { cookie: owner }, { ...inFiled, folder: folderId });
+	await summary(6, { cookie: owner }, { ...inFiled, folder: folderId, excludeArchived: 'false' });
+	await summary(40, { cookie: owner }, { ...inFiled, folder: innerId });
+	// A root list leaves out Things with a parentId, so its summary is always empty.
+	assert.deepEqual((await request(endpoint({ ...inFiled, folder: 'root' }), { cookie: owner })).data.things, []);
+	await summary(null, { cookie: owner }, { ...inFiled, folder: 'root' });
+	await summary(null, { cookie: owner }, { folder: folderId });
+	for (const [folder, status] of [[otherFolderId, 404], ['missing-folder', 404], ['not a$folder', 404], ['timeline-x', 400]]) {
+		const list = await request(endpoint({ ...inFiled, folder }), { cookie: owner, status });
+		const refused = await request(endpoint({ ...inFiled, folder, maxCrystalField: 'rank' }), { cookie: owner, status });
+		assert.deepEqual(refused.data, list.data, 'The summary refuses a folder as the list does');
+	}
+	const inFolder = endpoint({ ...inFiled, folder: folderId, maxCrystalField: 'rank' });
+	for (const path of [inFolder + '&folder=' + innerId, inFolder + '&unknown=x', endpoint({ ...inFiled, folder: '', maxCrystalField: 'rank' })]) {
+		const { data } = await request(path, { cookie: owner, status: 400 });
+		assert.equal(data.error, 'Invalid Things numeric summary query');
+	}
+	console.log('PASS folder limit: direct contents, empty root list, list refusals, repeated, blank and unknown parameters');
 
 	async function mint(scopes, visibility) {
 		const { data } = await request('/api/v1/tokens', { cookie: owner, status: 201, body: { name: 'Disposable summary token', scopes, visibility } });

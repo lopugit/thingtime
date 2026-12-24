@@ -65,6 +65,7 @@ checklist.
 | --- | --- |
 | Public projections (`PublicPost`, attachments, counts, audiences) | `app/api/utils/things/things.ts` (`resolvePostAttachments`, post projection block) |
 | Feed ranking / algorithms | `app/api/utils/things/feedRanking.ts`, `app/components/Feed/defaultAlgorithms.ts`, `AlgorithmMenu.tsx` |
+| Which posts a feed algorithm draws from | `app/api/utils/algorithms/feedFilter.ts` (shape, validation, query clauses), `app/components/Feed/AlgorithmFilterFields.tsx`, `algorithmFilterCore.ts` |
 | Engagement | `app/api/utils/things/updown.ts`, `vote.ts`, `saved.ts`, `views.ts`; routes under `app/routes/api/v1/things/{react,save,vote,updown,views,comment,share}` |
 | Client types | `app/components/Feed/feedTypes.ts` (`PublicPost`, `PublicComment`, `CIRCLE_META`) |
 | Request payload shaping (carry every new field through here) | `app/hooks/thingsRequestPayload.ts` |

@@ -3052,6 +3052,23 @@ is fixed, and cite the checklist you ran in the PR description.
       the same post ID, completed receipt and cleared task lock, then update
       that post. `test:agent-reporting` covers pending and blocked moderation,
       changed content or audience, and concurrent retries without a second write.
+- [ ] Publish agent posts and files (`agents.publish`) is offered unticked in
+      Settings → Token minter, the agent-request popup, the MCP connection page
+      and app consent, at desktop and 360 px. A connection with only
+      `agents.report` gets 403 from both tools and a sign-in prompt naming both
+      permissions, while reporting and `postIds` reads still work; after the
+      owner approves, both tools work. A token with `maxUses: 2` publishes twice.
+- [ ] Publish a post with two pictures through `upload_thingtime_agent_file`,
+      `curl -T` and `publish_thingtime_agent_post`. In the private subspace feed
+      at 1280 and 360 px the post shows the Character, the rich text and both
+      pictures in order. Repeat the publish call: the same post ID returns and
+      no second post appears. Other bytes, an expired or used URL, another
+      task's file, a file already on a post, changed inputs with the same
+      `requestId`, and an owner without upload approval are refused. An outsider
+      and an anonymous reader get 404. The `--scoped-reconnect` run covers this
+      through real HTTP, and saves the feed pictures when
+      `AGENT_REPORTING_PLAYWRIGHT_MODULE` and
+      `AGENT_REPORTING_CHROMIUM_EXECUTABLE` name an installed browser.
 - [ ] With a known Thing ID outside the first recent/list page,
       `get_thingtime_thing` calls the exact-ID API and returns that Thing or the
       stable `thing_not_found` error; it never falls back to list/search. With a
@@ -8224,8 +8241,8 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       change who sees the Thing (403). A Thing that the token made or was granted
       works in full. Run `tokenChanges.integration.test.ts` with
       `TT_SHARED_TEST_URL` against a disposable stack.
-- [ ] Agent token requests (`api.user-request-token` 1.1.0,
-      `api.user-request-token-status` 1.0.0, `api.tokens-requests` 1.1.0): an
+- [ ] Agent token requests (`api.user-request-token` 1.2.0,
+      `api.user-request-token-status` 1.1.0, `api.tokens-requests` 1.2.0): an
       anonymous `GET /api/v1/user-request-token-get?payload={"user":"<name>"}`
       returns 201 with `requestId`, `secret` and a `statusUrl` built from the
       PUBLIC origin (not the internal Nitro port); retrying with the same
@@ -12208,6 +12225,17 @@ approval; `access.test.ts` — the reservation matrix) and
   Archive imports retain original bytes. External HEIC URLs are not converted.
 
 ## Feed defaults, algorithm directory and geographic Things
+
+- [ ] Choose which posts a feed algorithm shows. On a disposable stack run
+      `TT_SHARED_TEST_URL=<origin> node --import tsx --test app/api/utils/algorithms/feedFilter.integration.test.ts`
+      from `remix/`. Then, at 360 px and desktop, light and dark: create an
+      algorithm with one tag set to **Show**; the feed holds only posts with that
+      tag. Open **Choose its posts**: ticking **Hide** unticks **Show**, a saved
+      change reloads the feed, and a filter that matches nothing says so. An
+      algorithm without a filter, **Latest** and the built-in ones show every
+      post as before. A second account that opens or branches the shared
+      algorithm sees no sign of the filter, and a filter that names another
+      person's private post or closed subspace shows nothing.
 
 - [ ] Open `/feed` on desktop and mobile: all eight builtins appear in the bounded, scrollable picker; selecting one updates the feed and reloading preserves it. Builtins never receive training events.
 - [ ] Open `/algorithms`, search by name/description, create a private profile, publish it, branch it from another account, unpublish, and disable sharing. Private and link-only algorithms never appear in the directory; previews never expose learned weights; existing copies survive unsharing.
@@ -19356,6 +19384,15 @@ the isolated real-API/browser command and the metadata-only session boundary.
   Edit nested title/choice blocks separately, save and reload their document.
 - [ ] After deployment, fetch the exact raw `og:image` for the requested public
   post and inspect its actual PNG; mocked data/build output is not live proof.
+
+### Numeric summary of a Things list
+
+- [ ] Run `npm --prefix remix run test:things`, then
+      `node remix/scripts/numeric-summary-acceptance.mjs` after a node-server
+      Nitro build. With `folder` (`api.things` 1.89.0) the summary counts only the
+      Things directly in that folder. A missing folder or one of another account
+      gives the answer of the list (404). A blank or repeated `folder`
+      and an unknown parameter give 400.
 
 ### Authorized Things counts and visible offset windows
 
