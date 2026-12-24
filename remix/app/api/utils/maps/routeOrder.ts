@@ -52,6 +52,18 @@ export const WORK_PER_MS = 10_000;
 const CLOCK_EVERY = 256;
 export const EPSILON = 1e-6;
 
+/** Whole numbers from 0 up to `limit`. Always the same ones, so one request always explores the same way. */
+export function repeatableRandom(): (limit: number) => number {
+	let seed = 0x9e3779b9;
+	return limit => {
+		// mulberry32
+		seed = (seed + 0x6d2b79f5) | 0;
+		let mixed = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+		mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+		return ((mixed ^ (mixed >>> 14)) >>> 0) % limit;
+	};
+}
+
 /** How many of these ascending numbers are below `value`: the place of the first one that is not. */
 export function firstFrom(numbers: number[], value: number): number {
 	let [low, high] = [0, numbers.length];
@@ -355,15 +367,7 @@ export function orderRoute(problem: RouteProblem, { budgetMs = ROUTE_ORDER_BUDGE
 	}
 
 	// Local optima: swap two random neighbouring runs of the best route and repair.
-	// The generator is seeded, so one request always explores the same way.
-	let seed = 0x9e3779b9;
-	const random = (limit: number) => {
-		// mulberry32
-		seed = (seed + 0x6d2b79f5) | 0;
-		let mixed = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-		mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-		return ((mixed ^ (mixed >>> 14)) >>> 0) % limit;
-	};
+	const random = repeatableRandom();
 	const free = high - low + 1;
 	for (let stale = 0; free > 2 && stale < 20 * free && !stopNow(); stale++) {
 		load(best);
