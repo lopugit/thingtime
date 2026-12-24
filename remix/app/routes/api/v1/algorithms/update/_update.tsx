@@ -3,7 +3,7 @@ import { JSON_BODY_WITHOUT_APPLICATION_LIMIT, json, readJsonBody } from '~/api/h
 import { getCurrentUser } from '~/api/utils/auth/getCurrentUser';
 import { updateAlgorithm } from '~/api/utils/algorithms/algorithms';
 
-// POST /api/v1/algorithms/update — { id, name?, emoji?, shared? } — rename/restyle
+// POST /api/v1/algorithms/update — { id, name?, emoji?, shared?, filter? } — rename/restyle
 // an algorithm, or flip its "try my feed brain" branch invitation. `shared` is a
 // STRICT boolean (a truthy string 400s rather than silently publishing a link) and
 // never touches the acl: the doc stays private either way. Turning it off revokes

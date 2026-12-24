@@ -123,6 +123,8 @@ import { parseGeo, publicGeo, geoRadiusClause, type GeoLocation, type StoredGeoL
 import { rankSubspacePosts } from '../subspaces/subspaceCore';
 import { updownTalliesFor } from './updown';
 import type { DefaultAlgorithmId } from '~/components/Feed/defaultAlgorithms';
+import { feedFilterClauses, type FeedFilter } from '../algorithms/feedFilter';
+import { canonicalTag } from './canonicalTag';
 import { emptyUpdownVotes, orderCommentPage, type CommentSort, type PublicUpdownVotes } from './updownCore';
 import {
 	assertSubspaceInteraction,
@@ -1297,21 +1299,6 @@ export const withMatch = (base: Record<string, any>, ...clauses: Record<string, 
   const and = [base, ...clauses].filter((clause) => Object.keys(clause).length);
   return and.length > 1 ? { $and: and } : and[0] || {};
 };
-
-// Tags retain complete code points, never bisecting a surrogate pair, and lone
-// surrogates are dropped — stored tags must be well-formed UTF-16 so the
-// client's encodeURIComponent on a stored tag can never throw during render.
-// NFC normalization keeps composed and decomposed spellings of one visible
-// tag (NFD 'café' pasted from macOS vs typed NFC) in a single stored bucket.
-// components/Feed/hashtags.ts canonicalHashtag and Attachments/
-// attachmentUiCore.ts canonicalPostTags mirror this exactly.
-const canonicalTag = (value: string): string =>
-  Array.from(value.trim().toLowerCase().normalize('NFC'))
-    .filter((char) => {
-      const codePoint = char.codePointAt(0) ?? 0;
-      return codePoint < 0xd800 || codePoint > 0xdfff;
-    })
-    .join('');
 
 const sanitizeTags = (value: unknown): string[] | Fail => {
   if (value === undefined || value === null) return [];
@@ -4149,6 +4136,8 @@ export type FeedQuery = {
   cursor?: string | null;
   limit?: number;
   weights?: AlgorithmWeights | null;
+  // the selected algorithm's saved filter; only ever narrows the match below
+  filter?: FeedFilter | null;
   // 'subspaces' narrows to posts from the viewer's ACTIVE subspaces (a
   // guest / non-member gets an empty page); default 'all'. The route
   // validates the raw param — an unknown scope is its 400.
@@ -4226,6 +4215,7 @@ export const getFeed = async (
     query.preset === 'local' ? (query.near ? geoRadiusClause(query.near, query.radiusKm || 50) : { tags: (query.localTag || '').trim().toLowerCase().replace(/^#/, '') }) : {},
     query.preset === 'rising' ? { createdAt: { $gte: new Date(Date.now() - 86400000) } } : {},
     scopedSubspaceIds ? { 'crystal.subspaceId': { $in: scopedSubspaceIds } } : {},
+    ...feedFilterClauses(query.filter),
     ...subspaceFeedClauses(viewer)
   );
 
