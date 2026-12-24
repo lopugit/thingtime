@@ -928,7 +928,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 		// Making room costs the most time for its work, and it has had its turn above.
 		roomLimit = work + (share - work) / EXCHANGE_SHARE;
 		exhausted = false;
-		do { explore(); improve(); } while (left.length && placeLeft());
+		do { explore(); improve(); } while (left.length && !late() && placeLeft());
 		if (complete) complete = save();
 	};
 	if (scheduled) load(homeIdle ? [] : [[]], [], homeIdle ? [] : [homeDay as number]); else load([[]], []);
