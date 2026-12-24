@@ -39,8 +39,11 @@
 
   1. Using a saved Component from another Thing inside a template
      (cross-Thing `tt-component`).
-  2. Builder editing for the new operators. Expanding such a component into
-     blocks currently refuses with an error rather than losing anything.
+  2. ~~Builder editing for the new operators.~~ Shipped 2026-12-18.
+     Expand into editable blocks was retired the same day in favour of in-place
+     element editing and Component arguments (AI_ALL.md; docs/builder-react-parity.md).
+     A template that uses itself, is never used, has an element onError, or uses
+     ttMerge still refuses with a message rather than losing data.
   3. Optimistic updates.
   4. ~~Focus, blur and scroll triggers.~~ Shipped 2026-12-22
      (`tt-effect` `on: "focus" | "blur" | "scroll"`, `api.webpages-resolve` 1.32.0).
