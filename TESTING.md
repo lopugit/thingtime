@@ -203,6 +203,32 @@ server Action with `appData: true`:
       says the app's own definitions are not included.
 - [ ] Desktop and 390 px, light and dark, and keyboard only.
 
+## Builder Edit on live data (2026-12-25)
+
+Run `test:builder-edit-live:browser` from `remix/` (add `-- <directory>` for
+screenshots, light and dark). It draws a synthetic app page in the real Builder
+at 1280px and 360px, and covers every point below except the last two.
+
+- [x] 2026-12-25: `/builder?mode=edit` shows all 51 rows of a list with their
+      data, only the matching branch of a condition, the `empty` part of an empty
+      list and no hidden block. The activation Action runs once and the mount
+      effect runs.
+- [x] 2026-12-25: Moving the pointer across 51 rows redraws no block.
+- [x] 2026-12-25: A click in row 30 selects the row template and outlines every
+      copy. Typing there edits `{item.name}`, and every row shows the result.
+- [x] 2026-12-25: With **Select**, clicks and keys do nothing to the page. Alt
+      and a click opens the other view. With **Interact**, controls and fields
+      work, but an Action says "Not run in Edit. Use View to run it.", a link
+      out is not followed, and the stored page state does not change.
+- [x] 2026-12-25: A block in the other branch, a hidden block and the row of an
+      empty list appear when chosen under **Blocks**, and go with **Back to
+      live** or Esc. The page's blocks do not change.
+- [x] 2026-12-25: Going to View does not run the activation again, keeps its
+      result, and may write. Layout and Builder draw the same parts as before.
+- [ ] A saved app page with a real map and real sources, signed in as its owner.
+- [ ] A shared page opened by a collaborator: reads stay read-only or wait for
+      consent, as in View.
+
 ## Editing Components in place (2026-12-18)
 
 - [x] 2026-12-18: In Edit with **Components** selected, the first click on a

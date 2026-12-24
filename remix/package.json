@@ -156,6 +156,7 @@
     "test:field-rows:browser": "node scripts/field-rows.browser.mjs",
     "test:quiet-surfaces:browser": "node scripts/quiet-surfaces.browser.mjs",
     "test:builder-pitfalls:browser": "node scripts/test-builder-pitfalls-ui.mjs",
+    "test:builder-edit-live:browser": "node scripts/builder-edit-live.browser.mjs",
     "test:app-page:browser": "node scripts/app-page-viewport.browser.mjs",
     "benchmark:builder-lists": "node scripts/benchmark-builder-lists.mjs",
     "benchmark:route-quality": "node --import tsx scripts/route-quality/benchmark.ts",

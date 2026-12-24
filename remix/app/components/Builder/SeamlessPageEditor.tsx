@@ -63,9 +63,9 @@ const readSelectionLevel = (): SelectionLevel => {
 // pointing at a row redraws nothing. A block without an element of its own is
 // outlined by ComponentElementChrome; a text run, by the block it is in.
 const liveOutlineCss = (hoverId: string | null, selectedPath: WebpageBlock[]): string => {
-	const rule = (id: string, outline: string) => `[data-testid="seamless-page"] [data-block-id="${CSS.escape(id)}"] { outline: ${outline} !important; outline-offset: -2px !important; }`;
+	const rule = (id: string, outline: string) => `[data-testid="seamless-page"] [data-block-id="${CSS.escape(id)}"] { outline: ${outline} !important; outline-offset: -1px !important; }`;
 	const target = selectedPath[selectedPath.length - 1];
-	const selected = target?.children?.length || target && drawsOwnElement(target) ? target : [...selectedPath].reverse().find(drawsOwnElement);
+	const selected = target && (target.children?.length || drawsOwnElement(target)) ? target : [...selectedPath].reverse().find(drawsOwnElement);
 	return [
 		hoverId && hoverId !== target?.id ? rule(hoverId, '1px dashed var(--tt-accent, hotpink)') : '',
 		selected && drawsOwnElement(selected) ? rule(selected.id, '2px solid var(--tt-accent, hotpink)') : ''

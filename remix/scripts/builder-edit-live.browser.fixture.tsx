@@ -1,0 +1,92 @@
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { ChakraProvider } from '@chakra-ui/react';
+import { createBrowserRouter, Outlet, RouterProvider } from 'react-router';
+import { theme } from '~/Providers/Chakra/theme';
+import { MIDNIGHT_THEME, THINGTIME_THEME, themeToCssVars } from '~/theme/tokens';
+import { ThingtimeContext } from '~/Providers/ThingtimeProvider';
+import { LiveWebpageView } from '~/components/Builder/LiveWebpage';
+import type { UseWebpageDraft } from '~/components/Builder/useWebpage';
+import type { WebpageBlock } from '~/components/Builder/webpageBlocks';
+
+// A synthetic app page for the Builder's Edit mode: its activation makes the
+// day it shows, a mount effect picks the first view, one list has 51 rows, one
+// has none, and the two views are branches of a condition.
+const ui = (inputs: unknown) => ({ type: 'button', 'data-tt-action': '$ui', 'data-tt-action-inputs': inputs });
+const view = (value: string) => ui({ op: 'set', scope: 'page', key: 'view', value, persist: 'local' });
+const list = (action: string) => ({ transparent: true, templateEach: true, source: { action, itemsPath: 'items' } });
+const saved: WebpageBlock[] = [
+	{ id: 'first-view', type: 'element', tag: 'tt-effect', props: { on: 'mount', run: { op: 'set', scope: 'page', key: 'ready', value: 'yes' } } },
+	{ id: 'title', type: 'element', tag: 'h1', text: 'Garden visits' },
+	{ id: 'day', type: 'element', tag: 'p', text: 'Day {query.dayId}, ready {query.ready}, size {query.size}' },
+	{ id: 'views', type: 'element', tag: 'div', css: { display: 'flex', gap: '8px' }, children: [
+		{ id: 'show-list', type: 'element', tag: 'button', text: 'Visits', props: view('list') },
+		{ id: 'show-map', type: 'element', tag: 'button', text: 'Map', props: view('map') },
+		{ id: 'write', type: 'element', tag: 'button', text: 'Plan again', props: { type: 'button', 'data-tt-action': 'fixture-write' } },
+		{ id: 'away', type: 'element', tag: 'a', text: 'Help', props: { href: '/elsewhere' } }
+	] },
+	{ id: 'choose', type: 'element', tag: 'tt-change', props: { inputPath: 'value', 'data-tt-action': '$ui', 'data-tt-action-inputs': { op: 'set', scope: 'page', key: 'size', persist: 'local' } }, children: [
+		{ id: 'size', type: 'element', tag: 'select', props: { name: 'value', 'aria-label': 'Size' }, children: [
+			{ id: 'small', type: 'element', tag: 'option', text: 'Small', props: { value: 'small' } },
+			{ id: 'large', type: 'element', tag: 'option', text: 'Large', props: { value: 'large' } }
+		] }
+	] },
+	{ id: 'note', type: 'element', tag: 'input', props: { name: 'note', 'aria-label': 'Note' } },
+	{ id: 'secret', type: 'element', tag: 'p', text: 'Hidden on the page', props: { hidden: true } },
+	{ id: 'map-view', type: 'condition', condition: { arg: 'query.view', equals: 'map' }, children: [
+		{ id: 'map-title', type: 'element', tag: 'h2', text: 'Map of visits' },
+		{ id: 'map', type: 'element', tag: 'tt-mapbox', props: { vaultId: 'fixture-vault', title: 'Visits map', height: 200, points: [{ id: 'one', coordinates: [145, -37], label: 'First visit' }] } }
+	] },
+	{ id: 'list-view', type: 'condition', condition: { arg: 'query.view', equals: 'map', negate: true }, children: [
+		{ id: 'list-title', type: 'element', tag: 'h2', text: 'All visits' },
+		{ id: 'visits', type: 'collection', props: list('fixture-visits'), children: [
+			{ id: 'row', type: 'element', tag: 'article', css: { display: 'flex', gap: '12px', 'align-items': 'center', padding: '8px 0', 'border-bottom': '1px solid var(--tt-border, #ddd)' }, children: [
+				{ id: 'row-let', type: 'element', tag: 'div', wrap: { ttLet: { bind: { label: { ttExpr: ['concat', 'Stop ', '{item.id}'] } } } }, children: [
+					{ id: 'row-label', type: 'element', tag: 'small', text: '{label}' }
+				] },
+				{ id: 'row-name', type: 'element', tag: 'strong', text: '{item.name}' },
+				{ id: 'row-chip', type: 'component', component: 'fixture-chip', argBindings: { street: '{item.street}' } },
+				{ id: 'row-done', type: 'element', tag: 'button', text: 'Done', props: { type: 'button', 'data-tt-action': 'fixture-write', 'data-tt-action-inputs': { id: '{item.id}' } } }
+			] }
+		] }
+	] },
+	{ id: 'late', type: 'collection', props: list('fixture-none'), children: [
+		{ id: 'late-row', type: 'element', tag: 'p', text: 'Late: {item.name}' },
+		{ id: 'late-empty', type: 'element', tag: 'p', part: 'empty', text: 'Nothing is late' }
+	] },
+	{ id: 'end', type: 'element', tag: 'p', text: 'End of the page' }
+];
+const componentsByRef = { 'fixture-chip': { id: 'fixture-chip', thingtime: ['component'], crystal: {
+	name: 'Street', args: [{ name: 'street', type: 'string' }], render: { tag: 'span', children: [{ tag: 'em', children: ['{street}'] }] }
+} } };
+
+function Fixture() {
+	const [blocks, setBlocks] = React.useState(saved);
+	(window as any).fixtureBlocks = blocks;
+	const inBuilder = window.location.pathname === '/builder';
+	const draft = {
+		resolved: {
+			page: { id: 'fixture-visits', author: { id: 'fixture-owner' }, updatedAt: '2026-12-23T00:00:00.000Z', acl: ['tt:user'], crystal: {
+				name: 'Garden visits', blocks: saved, activationAction: { action: 'fixture-today', cadence: 'open', queryResult: { dayId: 'day.id' } }
+			} },
+			source: 'user', componentsByRef
+		},
+		blocks, setBlocks, componentsByRef, loading: false, error: false, dirty: blocks !== saved,
+		discardDraft: () => setBlocks(saved), refresh: () => {}, save: async () => ({ ok: true, id: 'fixture-visits' })
+	} as unknown as UseWebpageDraft;
+	return <LiveWebpageView builderPageId={inBuilder ? 'fixture-visits' : undefined} draft={draft} />;
+}
+
+const router = createBrowserRouter([{
+	id: 'root', loader: () => ({ user: { id: 'fixture-owner', accountKind: 'user' }, dataPlane: 'home' }),
+	element: <ChakraProvider theme={theme}><Outlet /></ChakraProvider>,
+	children: [{ path: '/p/:id', element: <Fixture /> }, { path: '/builder', element: <Fixture /> }, { path: '/elsewhere', element: <h1>Another page</h1> }]
+}]);
+const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+for (const [name, value] of Object.entries(themeToCssVars(dark ? MIDNIGHT_THEME : THINGTIME_THEME))) document.documentElement.style.setProperty(name, value);
+const settings = { Everything: { thingtime: {}, loading: false, thingtimeRef: { current: {} }, setThingtime: () => {} } };
+createRoot(document.getElementById('root')!).render(<React.StrictMode>
+	<ThingtimeContext.Provider value={settings as React.ContextType<typeof ThingtimeContext>}>
+		<RouterProvider router={router} />
+	</ThingtimeContext.Provider>
+</React.StrictMode>);

@@ -745,6 +745,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-25: **Builder Edit shows the live page.** Edit now draws the same page
+  as View, with its data: the matching branch of each condition, every list row,
+  maps, effects and the page's activation. Everything stays selectable, and a
+  click in any row selects the block that draws all of them. Hold Alt (Option)
+  or choose **Interact** to use the page while editing; nothing it changes is
+  stored and no Action runs. A block that the page hides now can be chosen under
+  **Blocks**, and **Back to live** hides it again. Hovering no longer redraws
+  the page. Layout and Builder are unchanged. **Claude (AI)**
 - 2026-12-24: **Lopu follows the token's scopes.** A chat reply for an access
   token or a connected app uses Things with that credential's own permissions,
   read limits, audience and name rules, like the direct routes. **Chat with

@@ -58,7 +58,8 @@ export const guardLiveCanvas = (page: HTMLElement, canvas: LiveCanvas): (() => v
 
 	const click = (event: MouseEvent) => {
 		const target = targetOf(event);
-		if (!target || replaying) return;
+		// A field that was changed runs its steps through a hidden button (ComponentChange).
+		if (!target || replaying || (!event.isTrusted && target.hidden)) return;
 		// The caret moves, and the control being typed over does not act.
 		if (canvas.typing()?.contains(target)) return event.stopImmediatePropagation();
 		if (!reaches(target, event.altKey)) {
