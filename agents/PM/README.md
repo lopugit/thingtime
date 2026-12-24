@@ -275,6 +275,20 @@ Requested by the owner on 16 December 2026. The verbatim request is in
   - This is the only sidebar change a project manager makes unasked. It does
     not move, rename, pin, archive or delete any other chat, and it never
     moves a chat the owner placed.
+- Screenshots during the work. Requested by the owner on 24 December 2026
+  (verbatim): "I'm not seeing enough screenshots of before and after's of
+  active work being done 😮 Can we make this better and more often please to
+  see UI updates and changes being made better please? ❤️"
+  - On every pass, for each chat that is doing visible work, look at when it
+    last sent a screenshot (count the `SendUserFile` calls in its transcript,
+    with their times).
+  - A chat with more than 30 minutes of active visible work and no screenshot
+    gets one reminder that names the rule in the root `AI_ALL.md`,
+    "Screenshots of every change, sent in the chat". One reminder per chat per
+    piece of work.
+  - The report to the owner says which chats have new screenshots to look at.
+  - A chat whose work has nothing to see, such as a token fix or a script, is
+    not reminded.
 - Temporary overrides. The owner sometimes changes a usage rule for a limited
   time. Such an override is written in the shared state file with its end
   date, and until that date it wins over the text in this file.
