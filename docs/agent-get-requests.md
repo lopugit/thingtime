@@ -190,6 +190,21 @@ delete and network (`lopu.chat`), voice session, capture and reply
 (`actions.run`). Bearer or `-get` only; each request consumes one use. Action
 runs keep the token's Things fences and never prepare browser Actions.
 
+A run of an Action follows the token's permissions (`api.actions-run` 1.52.4),
+for an access token and a connected app alike:
+
+| The Action | Needs |
+| --- | --- |
+| one of the owner's own | `actions.run` |
+| anyone else's, Thingtime's included | `actions.run` and every permission it declares |
+| called by another Action | the same check, for that Action |
+
+The declared capabilities `things.read`, `things.create`, `things.update` and
+`things.delete` need the permission of the same name, and `actions.invoke` needs
+`actions.run`. A token also needs all of them to save or change an Action
+(`api.things` 1.86.4). A rename needs `things.update` only. A missing permission
+answers 403 and names it.
+
 Lopu follows the token's scopes (`api.lopu-chats-reply` 1.28.1). `lopu.chat`
 carries the conversation and the network tools. Things need their own
 permissions, and Lopu then answers as the direct route does, with the token's

@@ -8156,6 +8156,13 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       Run `node --experimental-test-module-mocks --import tsx --test
       app/api/utils/things/tokenReadable.test.mts`, and against a disposable
       stack `tokenActionReads.integration.test.ts` with `TT_SHARED_TEST_URL`.
+- [ ] Permissions in Action runs (`api.actions-run` 1.52.4, `api.things`
+      1.86.4): a token or connected app with only `actions.run` runs the owner's
+      own Actions. Anyone else's Action, and saving an Action, need every
+      permission that the Action declares; a missing one answers 403 and is
+      named. A rename needs `things.update` only, and agent reporting works with
+      only `agents.report`. Run `tokenActionPermissions.integration.test.ts`
+      with `TT_SHARED_TEST_URL` against a disposable stack.
 - [ ] Agent token requests (`api.user-request-token` 1.1.0,
       `api.user-request-token-status` 1.0.0, `api.tokens-requests` 1.1.0): an
       anonymous `GET /api/v1/user-request-token-get?payload={"user":"<name>"}`
@@ -11113,6 +11120,15 @@ a label. Browse cards and `/things` tiles are LINKS, never armed controls.
       `tt-*` optimistic cache going cold.
       Regression covered by `remix/app/hooks/localCache.test.ts`
       (`pnpm --dir remix run test:hooks`).
+- [ ] Browser caches belong to one account. Sign in as A, open a post with a
+      long comment thread and `/connections/feed`, switch to B and open both
+      again: B sees only what B's own reads return, with no flash of A's copy.
+      Local Storage holds `tt-threads:<viewerId>` and
+      `tt-connections-posts:<viewerId>:<connection>`. Log out: every deletable
+      cache (`REBUILDABLE_CACHE_PREFIXES`) and the CI dashboard's IndexedDB copy
+      are gone, and drafts, the theme and the view choices of `/thing/:id`
+      (`tt-thing-data-view`, `tt-thing-nested-indent`) stay. What logout deletes
+      is in `remix/app/hooks/signedInCaches.ts`. Covered by `test:hooks`.
 - [ ] A full browser store never costs a person their work. With local storage
       filled to its limit by an old `tt-admin-ci-control-v1:<id>` entry, reload
       any page: that entry is gone, and drafts, settings and page state are

@@ -955,7 +955,7 @@ const CommentRow = (props: {
     // epoch 0 so a remount can't resurrect pre-tap reaction state
     // under a sort the thread's sorted read is preferred, but a default-order
     // copy still seeds (the rows re-order client-side) rather than a skeleton
-    () => cursorReplies ? null : getCachedThread(comment.id, commentSort) ?? (commentSort ? getCachedThread(comment.id) : null) ?? (comment.comments?.length ? mergeReactionOverlays(0, comment.comments) : null)
+    () => cursorReplies ? null : getCachedThread(user?.id, comment.id, commentSort) ?? (commentSort ? getCachedThread(user?.id, comment.id) : null) ?? (comment.comments?.length ? mergeReactionOverlays(0, comment.comments) : null)
   );
   const [repliesOpen, setRepliesOpen] = React.useState((expandAllComments && !atVisualCap) || (!cursorReplies && depth === 1 && !!comment.comments?.length) || !!defaultOpen);
   // the reply INPUT is separate from thread visibility: threads stay open,
@@ -1122,14 +1122,14 @@ const CommentRow = (props: {
       fetchingRef.current = true;
       // skeleton only when there is truly nothing to paint
       if (repliesStateRef.current === null && comment.commentCount > 0) setRepliesLoading(true);
-      fetchThreadInto(api, comment.id, commentSort)
+      fetchThreadInto(api, user?.id, comment.id, commentSort)
         .then((fetched) => {
           if (fetched === null) {
             setReplies((prev) => prev ?? []);
             return;
           }
           // stay one depth ahead: pull the level BELOW what just arrived
-          prefetchNextDepth(api, fetched, commentSort);
+          prefetchNextDepth(api, user?.id, fetched, commentSort);
           setReplies((prev) => {
             // keep optimistic sends that raced the fetch, drop ones the
             // server copy now covers
@@ -1144,7 +1144,7 @@ const CommentRow = (props: {
           setRepliesLoading(false);
         });
     },
-    [api, comment.id, comment.commentCount, pending, commentSort, cursorReplies, loadReplyPage]
+    [api, user?.id, comment.id, comment.commentCount, pending, commentSort, cursorReplies, loadReplyPage]
   );
 
   // prefetch-ahead: fill this row's missing depth as soon as it renders —
@@ -1242,6 +1242,7 @@ const CommentRow = (props: {
         const mapped = (prev || []).map((reply) => (reply.id === pendingReply.id ? resp.comment : reply));
         const deduped = mapped.filter((reply, index) => mapped.findIndex((entry) => entry.id === reply.id) === index);
         if (!cursorReplies) setCachedThread(
+          user?.id,
           comment.id,
           deduped.filter((reply) => !isPendingComment(reply)),
           { sort: commentSort }
@@ -1264,6 +1265,7 @@ const CommentRow = (props: {
     setReplies((prev) => {
       const next = [...(prev || []), reply];
       if (!cursorReplies) setCachedThread(
+        user?.id,
         comment.id,
         next.filter((entry) => !isPendingComment(entry)),
         { sort: commentSort }
@@ -1695,10 +1697,10 @@ function PostCardImpl(props: PostCardProps) {
     prefetchedPostRef.current = true;
     warmAvatars(post.comments);
     for (const comment of post.comments) {
-      if (comment.commentCount > (comment.comments?.length || 0) && !getCachedThread(comment.id)) {
-        void fetchThreadInto(api, comment.id);
+      if (comment.commentCount > (comment.comments?.length || 0) && !getCachedThread(user?.id, comment.id)) {
+        void fetchThreadInto(api, user?.id, comment.id);
       }
-      prefetchNextDepth(api, comment.comments);
+      prefetchNextDepth(api, user?.id, comment.comments);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [post.id]);
