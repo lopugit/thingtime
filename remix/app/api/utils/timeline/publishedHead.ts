@@ -25,7 +25,7 @@ export const isPublishedTimelineEvent = (entry: TimelineEntry) =>
 	!entry.event.thingId.startsWith(TIMELINE_RESERVED_PREFIX);
 
 /** Names the limited credentials that made the Thing which `thingId` had, or
- * that could change it and deleted it. The next change of the Published head removes them. */
+ * that deleted it and may also change it. The next change of the Published head removes them. */
 export const recordIdReturnsTo = (things: any, ownerId: string, thingId: string, credentials: string[], session: any) =>
 	things.updateOne({ shareId: timelineBranchHeadThingId(ownerId, 'main', thingId), ownerId }, { $set: { returnsTo: credentials } }, { session });
 

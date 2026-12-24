@@ -17,7 +17,7 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   of another account cannot take it: the answer is the one for an id that is in
   use (POST 409, PUT 404). The owner can create it again or recover it from
   History. A limited access token, or an app with its own data, can use the id
-  again for a Thing that it made, or that it could change and deleted
+  again for a Thing that it made, or deleted and may also change
   (`api.things` 1.87.1). A shared page
   leaves a Component out when the owner's own one of that name is not open to the
   reader. The integration suites no longer sleep through an hourly limit.

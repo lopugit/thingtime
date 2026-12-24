@@ -1517,7 +1517,7 @@ asks `chosenIdWasUsed` (`timeline/publishedHead.ts`) inside the insert transacti
 for every chosen id, so a new route that lets the caller choose an id creates
 through it. A deletion notes on the Published head which limited credentials may
 use the id again (`returnsTo`): the one that made the Thing, and the one that
-deleted it when it could also change it (`credential` of the capture). The id of
+deleted it and may also change it (`credential` of the capture). The id of
 what is deleted with a Thing goes back to its maker alone. Test:
 `things/chosenId.integration.test.ts`.
 
