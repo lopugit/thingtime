@@ -3552,7 +3552,7 @@ export const canViewInherited = async (
     if (!patVisibilityBlocksAcl(viewer, aclOf(terminal)) && !tokenReadFenceBlocks(viewer, terminal) && await serviceWorkspaceCanRead(terminal, viewer)) return true;
     if (isCustomMongoEndpointActive()) return false;
     const foundViewer = await withFoundPostGrant(terminal, viewer, findByShareId);
-    if (terminal.aclGeneration) await prepareRelationalAcls(aclCollection || await getThingsCollection(), [terminal], foundViewer);
+    if (terminal.aclGeneration) await prepareRelationalAclsTogether(aclCollection, terminal, foundViewer);
     return canView(terminal, foundViewer);
   }
 
@@ -3636,26 +3636,31 @@ const patVisibilityBlocksDoc = async (viewer: Viewer, doc: ThingDoc): Promise<bo
 // one per doc×hop — the per-doc walks were fine locally but timed the /things
 // function out in production, where each Mongo round trip crosses regions
 // (~200ms Vercel iad1 ↔ Atlas Sydney).
-export const batchedThingLookup = (): ((shareId: string) => Promise<ThingDoc | null>) => {
+export const batchedThingLookup = (): ((shareId: string) => Promise<ThingDoc | null>) => batchedLookup(async (ids) => {
+  const things = await getThingsCollection();
+  const docs = (await things.find({ shareId: { $in: ids } } as any).toArray()) as any as ThingDoc[];
+  return new Map(docs.map((doc) => [doc.shareId, doc]));
+});
+
+// The coalescing itself, for any one-key read that `load` can answer in bulk.
+export const batchedLookup = (load: (keys: string[]) => Promise<Map<string, ThingDoc>>): ((key: string) => Promise<ThingDoc | null>) => {
   const cache = new Map<string, Promise<ThingDoc | null>>();
-  let pending: { ids: Set<string>; promise: Promise<Map<string, ThingDoc>> } | null = null;
-  return (shareId: string) => {
-    const hit = cache.get(shareId);
+  let pending: { keys: Set<string>; promise: Promise<Map<string, ThingDoc>> } | null = null;
+  return (key: string) => {
+    const hit = cache.get(key);
     if (hit) return hit;
     if (!pending) {
-      const batch = { ids: new Set<string>() } as { ids: Set<string>; promise: Promise<Map<string, ThingDoc>> };
-      batch.promise = Promise.resolve().then(async () => {
-        // the microtask runs after every same-tick caller has added its id
+      const batch = { keys: new Set<string>() } as { keys: Set<string>; promise: Promise<Map<string, ThingDoc>> };
+      batch.promise = Promise.resolve().then(() => {
+        // the microtask runs after every same-tick caller has added its key
         pending = null;
-        const things = await getThingsCollection();
-        const docs = (await things.find({ shareId: { $in: [...batch.ids] } } as any).toArray()) as any as ThingDoc[];
-        return new Map(docs.map((doc) => [doc.shareId, doc]));
+        return load([...batch.keys]);
       });
       pending = batch;
     }
-    pending.ids.add(shareId);
-    const result = pending.promise.then((map) => map.get(shareId) || null);
-    cache.set(shareId, result);
+    pending.keys.add(key);
+    const result = pending.promise.then((map) => map.get(key) || null);
+    cache.set(key, result);
     return result;
   };
 };
