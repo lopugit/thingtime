@@ -21,7 +21,7 @@ import { idIsHeldName } from './thingNames';
 import { ownerFileSyncUploadOrigin, type FileSyncUploadOrigin } from '../../../fileSync/uploadOrigin';
 import { decodeDiscussionCursor, encodeDiscussionCursor, discussionCursorConfigured } from './discussionCursor';
 import { newThingMutationCapture, recordThingMutation, recordFolderPlacement, type ThingMutationCapture } from '../timeline/recordMutation';
-import { chosenIdWasUsed } from '../timeline/publishedHead';
+import { chosenIdWasUsed, recordIdReturnsTo } from '../timeline/publishedHead';
 import { lockFolderDestination, MAX_FOLDER_DEPTH } from './folderPlacement';
 import { isFolderThing, folderThingMatch } from '../../../schemas/folderThing';
 import { postThingReferences, type PostThingReference } from '../../../components/Feed/postThingReferences';
@@ -5886,8 +5886,8 @@ const deleteThingCandidatesInSession = async (docs: ThingDoc[], session: any): P
 
 // Stable operation identities live outside retryable transaction callbacks.
 // The exact deleted before-image, not the discovery candidate, is recorded.
-const deletionTimeline = (docs: ThingDoc[], actorId?: string, credential: string | null = null) => {
-	const captures = new Map(docs.filter(doc => doc.ownerId && doc.ownerId !== 'system' && doc.shareId && storageSandboxState(doc) !== 'sandbox').map(doc => [cascadeNodeKey(doc), { ...newThingMutationCapture(actorId ?? doc.ownerId), credential }]));
+const deletionTimeline = (docs: ThingDoc[], actorId?: string) => {
+	const captures = new Map(docs.filter(doc => doc.ownerId && doc.ownerId !== 'system' && doc.shareId && storageSandboxState(doc) !== 'sandbox').map(doc => [cascadeNodeKey(doc), newThingMutationCapture(actorId ?? doc.ownerId)]));
 	return async (winners: ThingDoc[], session: any) => {
 		const things = await getThingsCollection();
 		for (const doc of winners) { const capture = captures.get(cascadeNodeKey(doc)); if (capture) await recordThingMutation(things, doc, null, capture, session); }
@@ -5934,9 +5934,9 @@ type CascadeDeleteBatchResult = { blocked: boolean; deleted: ThingDoc[] };
 // If a child committed after discovery, the read returns `blocked` and the
 // caller re-walks. If it races after this snapshot, createThing's transactional
 // target touch conflicts with our parent delete, so Mongo retries one side.
-const deleteCascadeBatchAtomically = async (batch: ThingDoc[], rootMongoId: unknown, actorId: string, authorization?: { viewer: Viewer; root: ThingDoc }, credential: string | null = null): Promise<CascadeDeleteBatchResult> => {
+const deleteCascadeBatchAtomically = async (batch: ThingDoc[], rootMongoId: unknown, actorId: string, authorization?: { viewer: Viewer; root: ThingDoc }): Promise<CascadeDeleteBatchResult> => {
 	const things = await getThingsCollection();
-	const recordDeleted = deletionTimeline(batch, actorId, credential);
+	const recordDeleted = deletionTimeline(batch, actorId);
 	const parentIds = [...new Set(batch.flatMap(cascadeLinkIdsOf))].sort();
 	// The root may itself point back into a corrupt descendant cycle. It is the
 	// durable retry anchor and is deleted last, so allow that one known edge;
@@ -5955,6 +5955,11 @@ const deleteCascadeBatchAtomically = async (batch: ThingDoc[], rootMongoId: unkn
 		const deleted = await deleteThingCandidatesInSession(batch, session);
 		await applyDeletedStorageDeltas(deleted, session);
 		await recordDeleted(deleted, session);
+		// The caller's rights were checked for the root only, so each id goes back to its maker alone.
+		for (const { ownerId, shareId, appId, limitedCreator } of deleted) {
+			const maker = appId || limitedCreator;
+			if (maker) await recordIdReturnsTo(things, ownerId, shareId, [maker], session);
+		}
 		return { blocked: false, deleted };
 	});
 };
@@ -6114,7 +6119,8 @@ export const deleteThing = async (
     ...(sandboxTokenId ? { tokenAclRevision: initial.tokenAclRevision || { $exists: false } } : {}),
 		...(isFolderThing(initial) || (hooks.expectedUpdatedAt !== undefined && hooks.expectedUpdatedAt !== null) ? { updatedAt: initial.updatedAt } : {})
 	};
-	const credential = limitedCredential(viewer, app);
+	// An id goes back to a credential that could have changed the Thing, or that made it.
+	const credential = viewer.pat?.createOnly ? null : limitedCredential(viewer, app);
 	const deleteCapture = { ...newThingMutationCapture(viewer.id), credential };
 
 	try {
@@ -6170,7 +6176,7 @@ export const deleteThing = async (
 			}
 			let rewalk = false;
 			for (const batch of cascadeDeletionBatches(descendants)) {
-				const result = await deleteCascadeBatchAtomically(batch, (initial as any)._id, viewer.id, { viewer, root: initial }, credential);
+				const result = await deleteCascadeBatchAtomically(batch, (initial as any)._id, viewer.id, { viewer, root: initial });
 				if (result.blocked) {
 					rewalk = true;
 					break;

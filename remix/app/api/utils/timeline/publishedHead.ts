@@ -24,14 +24,14 @@ export const isPublishedTimelineEvent = (entry: TimelineEntry) =>
 	entry.event.branchId === 'main' &&
 	!entry.event.thingId.startsWith(TIMELINE_RESERVED_PREFIX);
 
-/** Names the limited credentials that made or deleted the Thing which `thingId`
- * had. The next change of the Published head removes them. */
+/** Names the limited credentials that made the Thing which `thingId` had, or
+ * that could change it and deleted it. The next change of the Published head removes them. */
 export const recordIdReturnsTo = (things: any, ownerId: string, thingId: string, credentials: string[], session: any) =>
 	things.updateOne({ shareId: timelineBranchHeadThingId(ownerId, 'main', thingId), ownerId }, { $set: { returnsTo: credentials } }, { session });
 
 /** Whether a Thing already had this id, so that `ownerId` may not choose it for
  * a new one. The id stays with the accounts whose Things had it. There, a limited
- * credential may use it for what this credential made or deleted. */
+ * credential may use it that is named by `recordIdReturnsTo`. */
 export async function chosenIdWasUsed(things: any, ownerId: string, thingId: string, credential: string | null, session: any): Promise<boolean> {
 	const rows = await things
 		.find({ targetId: thingId, thingtime: TIMELINE_BRANCH_HEAD_KIND, 'crystal.name': PUBLISHED_VERSION }, { session, projection: { shareId: 1, ownerId: 1, returnsTo: 1 } })
