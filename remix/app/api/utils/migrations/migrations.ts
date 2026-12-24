@@ -868,7 +868,6 @@ const conversionSemanticFields = [
 	'limitedCreator',
 	'writtenBy',
 	'transcriptHashes',
-	'transcriptRevision',
 	'recordingJobId',
 	'uniqueKeys',
 	'secure',

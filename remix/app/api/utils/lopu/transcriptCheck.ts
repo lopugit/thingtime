@@ -37,8 +37,7 @@ export const keepTranscriptHash = async (things: any, before: Row | null, after:
 	const job = jobs.find((item: any) => recordingJobState(item).commentIds.includes(row.shareId));
 	if (!job) return;
 	const hash = seen ? ownerSaved : job.transcriptHashes?.[row.shareId] ? null : before ? await savedTextHash(textOf(before)) : NOT_SEEN;
-	// The revision makes a change and a use of the same transcript exclude each other.
-	await things.updateOne({ _id: job._id }, { $inc: { transcriptRevision: 1 }, ...(hash ? { $set: { [hashField(row.shareId)]: hash } } : {}) }, { session });
+	if (hash) await things.updateOne({ _id: job._id }, { $set: { [hashField(row.shareId)]: hash } }, { session });
 };
 
 export type TranscriptPart = { part: number; id: string; text: string | null; hash: string; seen: boolean };
@@ -111,9 +110,10 @@ export const useTranscriptParts = async (ownerId: string, jobId: string, used: r
 			const usedIds = new Set(used.map(({ id }) => id));
 			queued = parts.every(({ id, seen }) => seen || usedIds.has(id));
 			if (queued && !parts.some(({ text }) => text !== null)) throw new Moved('Nothing is left of this transcript to send.');
+			// A change of a used part and this use exclude each other.
+			await things.updateMany({ shareId: { $in: [...usedIds] }, ownerId, targetId: job.targetId, thingtime: 'comment' } as any, { $inc: { recordingWriteFence: 1 } } as any, { session });
 			await things.updateOne({ _id: job._id } as any, {
 				$set: { ...Object.fromEntries(used.map(({ id, hash }) => [hashField(id), hash])), ...(queued ? { 'crystal.handoffStatus': 'queued' } : {}), updatedAt: new Date() },
-				$inc: { transcriptRevision: 1 },
 				...(queued ? { $unset: { 'crystal.handoffReason': '' } } : {})
 			} as any, { session });
 		});
