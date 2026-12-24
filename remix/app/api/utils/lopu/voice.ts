@@ -2,7 +2,7 @@ import { composeLopuSurfacePrompt, type LopuPromptSettings } from './promptSetti
 import { createHash } from 'node:crypto';
 import { getThingsCollection } from '../mongodb/collections';
 import { trustedOwnData } from '../things/appDataMembership';
-import { createThing, isFail } from '../things/things';
+import { createThing, isFail, type Viewer } from '../things/things';
 import { ACL_OWNER } from '~/schemas/registry';
 import {
 	boundedVaultText,
@@ -57,7 +57,7 @@ export type LopuVoiceInput = {
 
 export type LopuVoiceEvent =
 	| { type: 'meta'; mode: 'conversation' | 'transcribe'; provider?: string; sessionId: string; chatId?: string; billing?: LopuBilling }
-	| { type: 'quote'; text: string; page: { id: string; title: string; pageNumber: number; createdAt: string } }
+	| { type: 'quote'; text: string; page: { id: string; title: string; pageNumber: number; createdAt: string } | null }
 	| { type: 'delta'; text: string }
 	| { type: 'error'; error: string }
 	// a conversation turn's done carries what the provider reported and the
@@ -70,6 +70,8 @@ export type LopuVoiceReplyDependencies = {
 	signal?: AbortSignal;
 	/** The credential that sends the transcript (`ScopedActor.writer`). */
 	writer: string | null | undefined;
+	/** Who a transcript page is created as; null saves the transcript in the chat only. */
+	pageAuthor: NonNullable<Viewer> | null;
 	recordUsage?: (ownerId: string, input: LopuUsageInput) => Promise<LopuDebitResult>;
 };
 
@@ -115,7 +117,8 @@ const timestampTitle = (createdAt: Date, pageNumber: number) => {
 
 // One owner-private, timestamped, numbered transcript page per final
 // utterance (transcribe mode). Exported for reuse by other capture surfaces.
-export const createTranscriptPage = async (ownerId: string, sessionId: string, transcript: string, conversation?: { chatId: string; requestId: string }) => {
+export const createTranscriptPage = async (author: NonNullable<Viewer>, sessionId: string, transcript: string, conversation?: { chatId: string; requestId: string }) => {
+	const ownerId = author.id;
 	const things = await getThingsCollection();
 	const shareId = conversation ? `transcript-${createHash('sha256').update(`${ownerId}:${conversation.chatId}:${conversation.requestId}`).digest('hex')}` : undefined;
 	const existingPage = async () => {
@@ -153,7 +156,7 @@ export const createTranscriptPage = async (ownerId: string, sessionId: string, t
 				createdAt: createdAt.toISOString()
 			}
 		},
-		{ id: ownerId }
+		author
 	);
 	if (isFail(result)) {
 		if (result.status === 409) { const committed = await existingPage(); if (committed) return committed; }
@@ -176,7 +179,7 @@ export async function* streamLopuVoiceReply(ownerId: string, input: LopuVoiceInp
 	const sessionId = normalizeSessionId(input.sessionId);
 	if (input.transcribeMode === true) {
 		const { saveLopuTranscript } = await import('./transcripts');
-		const saved = await saveLopuTranscript(ownerId, { chatId: input.chatId, requestId: input.requestId, transcript, sessionId, writer: deps.writer });
+		const saved = await saveLopuTranscript(ownerId, { chatId: input.chatId, requestId: input.requestId, transcript, sessionId, writer: deps.writer, pageAuthor: deps.pageAuthor });
 		const page = saved.page;
 		yield { type: 'meta', mode: 'transcribe', sessionId, chatId: saved.chatId };
 		yield { type: 'quote', text: transcript, page };

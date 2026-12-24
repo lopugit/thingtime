@@ -5,6 +5,7 @@ mock.module(new URL('../auth/getCurrentUser.ts', import.meta.url).href, { namedE
 mock.module(new URL('../rateLimit/subscription.ts', import.meta.url).href, { namedExports: { enforceSubscriptionRateLimit: async () => ({ allowed, unavailable }) } });
 mock.module(new URL('../messenger/lopuChats.ts', import.meta.url).href, { namedExports: {
 	getLopuChat: async (owner: string, id: string) => { calls.push({ owner, id }); return denied ? { ok: false, status: 404, error: 'Chat unavailable' } : { ok: true, chat: { id } }; },
+	startedByWriter: async (_id: string, writer: string | null) => (writer === null || writer === undefined ? null : { ok: false, status: 404, error: 'Chat not found' }),
 	createLopuChat: async (owner: string, input: any, identity: any) => { calls.push({ owner, input, identity }); return { ok: true, chat: { id: 'new-chat' } }; },
 	persistLopuUserTurn: async (owner: string, input: any) => { calls.push({ owner, input }); return { ok: true, messages: [{ id: 'user-row' }] }; },
 	persistLopuAssistantTurn: async (owner: string, input: any) => { calls.push({ owner, input }); return { ok: true, messages: [{ id: 'assistant-row' }] }; }
@@ -46,4 +47,9 @@ test('subscription limits fail closed and successful responses identify the acco
 	unavailable = true; assert.equal((await action({ request: request() })).status, 503); assert.equal(calls.length, 0);
 	allowed = true; const response = await action({ request: request() }); assert.equal(response.status, 200);
 	assert.equal((await response.json()).ownerId, 'owner'); assert.match(response.headers.get('Cache-Control') || '', /no-store/);
+});
+
+test('a credential writes only into a chat that it started', async () => {
+	assert.deepEqual(await saveVoiceCapture('owner', parseVoiceCapture(body), 'token:one'), { ok: false, status: 404, error: 'Chat not found' });
+	assert.equal(calls.some(({ input }) => input?.text), false);
 });

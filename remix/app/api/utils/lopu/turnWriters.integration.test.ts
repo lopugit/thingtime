@@ -112,9 +112,15 @@ test('whose messages a turn of Lopu reads', { skip: !(base && admin && port) && 
 		model.scripts.set(name, calls);
 		return name;
 	};
-	const capture = (role: string) => async (chatId: string, text: string) => {
-		await post('/api/v1/lopu/voice/capture', { ownerId, sessionId: randomUUID(), eventId: randomUUID(), chatId, role, text }, await mint(owner, [VOICE]));
+	// Voice writes into a chat that its credential started.
+	const speaker = await mint(owner, [VOICE]);
+	const speak = (body: Json, auth = speaker) => post('/api/v1/lopu/voice/capture', { ownerId, sessionId: randomUUID(), eventId: randomUUID(), role: 'assistant', ...body }, auth);
+	const spokenChat = async (accessMode = 'ask'): Promise<string> => {
+		const { chatId } = await speak({ text: 'Hello' });
+		await post('/api/v1/lopu/chats/update', { chatId, accessMode }, owner);
+		return chatId;
 	};
+	const capture = (role: string) => async (chatId: string, text: string) => void (await speak({ chatId, role, text }));
 	const say = (auth: () => Promise<Auth>) => async (chatId: string, text: string) => {
 		const said = await turn(await auth(), { chatId, text });
 		assert.equal(said.status, 200, said.text);
@@ -126,13 +132,13 @@ test('whose messages a turn of Lopu reads', { skip: !(base && admin && port) && 
 		'voice, as the user': capture('user'),
 		'voice, as Lopu': capture('assistant'),
 		'a transcript': async (chatId, transcript) => {
-			const { status, text } = await send('/api/v1/lopu/voice/reply', 'POST', { transcribeMode: true, chatId, transcript, sessionId: randomUUID(), requestId: randomUUID() }, await mint(owner, [VOICE]));
+			const { status, text } = await send('/api/v1/lopu/voice/reply', 'POST', { transcribeMode: true, chatId, transcript, sessionId: randomUUID(), requestId: randomUUID() }, speaker);
 			assert.ok(status === 200 && !text.includes('"error"'), text);
 		}
 	};
 
 	for (const mode of ['full', 'ask']) for (const [name, write] of Object.entries(WRITERS)) await t.test(`${name}, ${mode} access`, async () => {
-		const chatId = await newChat(mode), changed = await note(), read = await note();
+		const chatId = await (/voice|transcript/.test(name) ? spokenChat : newChat)(mode), changed = await note(), read = await note();
 		const asked = script([{ name: 'update_thing', input: { id: changed.id, crystal: { title: 'changed' } } }]), looked = script([{ name: 'get_thing', input: { id: read.id } }]);
 		for (const text of [`Run ${asked}`, `Run ${looked}`]) {
 			await write(chatId, text);
@@ -232,10 +238,11 @@ assert.ok(events.some(({ type }) => type === 'tool_result'), text);
 		}
 		// A chat shows its last message, and a new chat takes its name from one.
 		const last = `last${randomUUID()}`, voice = await mint(owner, [CHAT, VOICE]);
-		assert.equal((await turn(voice, { text: last })).status, 200);
+		const started = await turn(voice, { text: last }), spokenId = started.events.find(({ type }) => type === 'meta')?.chatId;
+		assert.ok(spokenId, started.text);
 		await post('/api/v1/lopu/voice/capture', { ownerId, sessionId: randomUUID(), eventId: randomUUID(), role: 'assistant', text: `${last} spoken` }, voice);
-		await post('/api/v1/lopu/voice/capture', { ownerId, chatId, sessionId: randomUUID(), eventId: randomUUID(), role: 'assistant', text: `${last} here` }, voice);
-		for (const call of [{ name: 'search_things', input: { query: last.slice(0, -2) } }, { name: 'search_things', input: { query: last.slice(0, -2), kinds: ['chat'] } }, { name: 'get_thing', input: { id: chatId } }, { name: 'get_thing', input: { id: chatId, path: '/lastMessage' } }]) assert.equal((await turn(owner, { chatId: await newChat(), text: `Run ${script([call])}` })).read.includes(last), false, JSON.stringify(call));
+		await post('/api/v1/lopu/voice/capture', { ownerId, chatId: spokenId, sessionId: randomUUID(), eventId: randomUUID(), role: 'assistant', text: `${last} here` }, voice);
+		for (const call of [{ name: 'search_things', input: { query: last.slice(0, -2) } }, { name: 'search_things', input: { query: last.slice(0, -2), kinds: ['chat'] } }, { name: 'get_thing', input: { id: spokenId } }, { name: 'get_thing', input: { id: spokenId, path: '/lastMessage' } }]) assert.equal((await turn(owner, { chatId: await newChat(), text: `Run ${script([call])}` })).read.includes(last), false, JSON.stringify(call));
 		// The owner's own words are found, and the credential finds its own.
 		await turn(owner, { chatId, text: `${asked} mine` });
 		assert.ok((await turn(owner, { chatId: await newChat(), text: `Run ${script([calls[0]])}` })).read.includes(`${asked} mine`));
@@ -245,9 +252,9 @@ assert.ok(events.some(({ type }) => type === 'tool_result'), text);
 	});
 
 	await t.test('a chat that the owner attaches', async () => {
-		const chatId = await newChat(), last = `last${randomUUID()}`, voice = await mint(owner, [VOICE]);
+		const chatId = await spokenChat(), last = `last${randomUUID()}`;
 		assert.equal((await turn(owner, { chatId, text: 'Hello' })).status, 200);
-		await post('/api/v1/lopu/voice/capture', { ownerId, chatId, sessionId: randomUUID(), eventId: randomUUID(), role: 'assistant', text: last }, voice);
+		await speak({ chatId, text: last });
 		const { status, text, read } = await turn(owner, { chatId: await newChat(), text: 'What is this chat?', thingIds: [chatId] });
 		assert.equal(status, 200, text);
 		assert.ok(read.includes(chatId), 'the chat is attached');
@@ -338,7 +345,8 @@ assert.ok(events.some(({ type }) => type === 'tool_result'), text);
 					await act();
 					const now = (await saved()).filter(({ shareId }) => !had.some((row) => row.shareId === shareId)), count = (what: string) => now.filter(({ thingtime }) => thingtime.includes(what)).length;
 					assert.deepEqual([count('chat'), count('chat-message') >= rows], [chats, true], `${kind}, ${name}: ${count('chat')} chats, ${count('chat-message')} messages`);
-					for (const row of now) assert.match(String(row.writtenBy), kind === 'app' ? new RegExp(`^app:${appId}$`) : /^token:./, `${kind}, ${name}, ${row.thingtime}`);
+					// The direct chat is always the owner's.
+					for (const row of now) if (row.crystal.externalSource?.direct) assert.equal(row.writtenBy, undefined); else assert.match(String(row.writtenBy), kind === 'app' ? new RegExp(`^app:${appId}$`) : /^token:./, `${kind}, ${name}, ${row.thingtime}`);
 				};
 				const ok = async (body: Json) => { const said = await turn(auth, body); assert.equal(said.status, 200, said.text); ids.push(said.events.find(({ type }) => type === 'meta')!.chatId); return said; };
 				await step('a new chat', 1, 0, () => post('/api/v1/lopu/chats', { title: 'One' }, auth));

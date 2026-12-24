@@ -11297,6 +11297,18 @@ a label. Browse cards and `/things` tiles are LINKS, never armed controls.
       each run of bubbles has one quiet line below it, also at 360 px, and no
       **Retry / Continue** button. The owner's own messages have none.
 
+## What a credential reaches of chats and recordings (25 December 2026)
+
+- [ ] `credentialReach.integration.test.ts` passes on the disposable stack that
+      `tokenScopes.integration.test.ts` uses: chats, the direct chat
+      (opened first by a credential or by the owner), the owner's messages in a
+      chat that a credential started, deleting, and recordings with a read limit,
+      an audience and "only its own things"; chats, messages and their files as Things, over REST and MCP; posts, comments,
+      custom emojis and follows as Things; voice, transcript pages and receipts.
+- [ ] `test:pat-scopes` passes, and Settings → Token minter and Agent requests
+      show the description of **Chat with Lopu** and the line below the
+      permissions without overflow, also at 360 px.
+
 ## Lopu follows the token's scopes (24 December 2026)
 
 - [ ] Run `test:pat-scopes`, `test:lopu`, `test:api-capabilities` and, against a
