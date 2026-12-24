@@ -238,6 +238,11 @@ const capabilityOf = (capabilities: ActionCapabilityEntry[], capability: string)
 const ownerOf = (thing: PublicThing, kind: 'action' | 'schema'): string | undefined =>
 	thing.author?.id ?? (thing.id.startsWith(`${kind}-`) ? 'system' : undefined);
 
+// Whether this person holds the name, also when the token in use may not read
+// the Thing that holds it. The reference is then missing, never somebody else's.
+const ownNameHeld = async (ownerId: string, kind: 'action' | 'schema', name: string): Promise<boolean> =>
+	!!(await (await getThingsCollection()).findOne({ ownerId, thingtime: kind, [`crystal.${kind === 'action' ? 'actionKey' : 'name'}`]: name } as any, { projection: { _id: 1 } }));
+
 // Resolve "<shareId>" or "<actionKey>" to a runnable action program.
 //
 // TWO MODES, because the reference arrives from two very different places:
@@ -297,7 +302,8 @@ const resolveActionProgram = async (
 		// of Mongo natural order.
 		const [own] = await findTokenReadable({ ownerId: viewer.id, thingtime: 'action', 'crystal.actionKey': trimmed }, viewer,
 			{ sort: { 'crystal.version': -1, createdAt: -1 }, limit: 1 });
-		doc = own ? { id: own.shareId, ownerId: own.ownerId, crystal: (own.crystal || {}) as Record<string, unknown>, executionHold: own.executionHold } : byOtherId;
+		doc = own ? { id: own.shareId, ownerId: own.ownerId, crystal: (own.crystal || {}) as Record<string, unknown>, executionHold: own.executionHold }
+			: byOtherId && !(await ownNameHeld(viewer.id, 'action', trimmed)) ? byOtherId : null;
 	}
 	if (!doc) {
 		return fail(
@@ -444,7 +450,7 @@ export const resolveSchemaRef = async (viewer: Viewer, ref: string): Promise<Res
 		const crystal = (seeded.crystal || {}) as Record<string, unknown>;
 		return { id: seeded.shareId, name: typeof crystal.name === 'string' ? crystal.name : ref };
 	}
-	if (byOtherId) return byOtherId;
+	if (byOtherId && !(await ownNameHeld(viewer!.id, 'schema', ref))) return byOtherId;
 	return runError(`Schema "${ref.slice(0, 80)}" was not found (pass a schema thing id or one of your schema names)`) as never;
 };
 
