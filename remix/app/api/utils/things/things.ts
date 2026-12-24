@@ -4648,7 +4648,9 @@ const prepareThingsList = async (
     // visibility-restricted tokens: conjoin the audience fence so pages stay
     // full instead of being trimmed to nothing in memory (the per-doc
     // canViewInherited below remains the exact gate)
-    const fence = credentialMatch(viewer);
+    // Your own unfiled list leaves the conversation kinds out above, and naming
+    // them twice costs its sorted index scan.
+    const fence = query.targetId || query.folder ? credentialMatch(viewer) : patVisibilityMatchClause(viewer);
     if (fence) match = withMatch(match, fence);
   }
 
