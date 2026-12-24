@@ -38,7 +38,7 @@ mock.module('../messenger/messenger', {
 });
 mock.module('../messenger/storage', {
 	namedExports: {
-		insertMessengerThing: async (_collection: unknown, doc: any) => { rows.push({ ...doc, createdAt: new Date(Date.now() - 3_600_000 + ++clock) }); },
+		insertMessengerThing: async (_collection: unknown, doc: any) => { if (rows.some((row) => row.shareId === doc.shareId)) throw Object.assign(new Error('E11000'), { code: 11000 }); rows.push({ ...doc, createdAt: new Date(Date.now() - 3_600_000 + ++clock) }); },
 		updateMessengerThing: async () => {}, deleteMessengerThing: async () => {}, deleteMessengerThings: async () => {}, withMessengerStorageTransaction: async (run: (session: unknown) => Promise<void>) => run({})
 	}
 });
@@ -106,6 +106,16 @@ test('a reply is continued by the one that asked for it', async () => {
 		assert.equal(answer.ok, ok, String(writer));
 		if (answer.ok === false) assert.equal(answer.status, 409);
 	}
+});
+
+test('a request id is repeated by the same writer only', async () => {
+	reset();
+	const ask = { chatId: chat.shareId, requestId: 'request-twice', text: 'asked twice' }, reply = { ...ask, text: 'answered twice', lopu: {} as any };
+	for (const writer of ['token:first', 'token:first', 'token:other', null]) {
+		const statuses = [await persistLopuUserTurn('owner', { ...ask, writer }), await persistLopuAssistantTurn('owner', { ...reply, writer })].map((answer) => (answer.ok === false ? answer.status : 200));
+		assert.deepEqual(statuses, writer === 'token:first' ? [200, 200] : [409, 409], String(writer));
+	}
+	assert.equal(rows.length, 2);
 });
 
 test('a note joins a turn under the same rule', async () => {

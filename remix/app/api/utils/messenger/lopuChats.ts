@@ -419,6 +419,7 @@ export type LopuWriter = string | null | undefined;
 
 /** The messages a turn reads: the owner's, and those of the credential that asks. */
 const readBy = (writer: LopuWriter) => ({ writtenBy: { $in: writer ? [null, writer] : [null] } });
+const sameWriter = (row: any, writer: LopuWriter) => (row.writtenBy ?? null) === (writer ?? null);
 const stamp = (writer: LopuWriter) => (writer ? { writtenBy: writer } : {});
 
 const messageRow = (
@@ -727,6 +728,7 @@ export const persistLopuUserTurn = async (
 			const exact =
 				!!first &&
 				String(first.ownerId) === viewerId &&
+				sameWriter(first, input.writer) &&
 				!first.crystal?.deletedAt &&
 				existing.map((doc: any) => String(doc.crystal?.text || '')).join('') === text;
 			if (!exact) return fail(409, 'That message request id is already in use');
@@ -819,7 +821,7 @@ export const persistLopuAssistantTurn = async (
 	} catch (error: any) {
 		if (isDuplicateWrite(error)) {
 			const existing = await turnRows(things, chat.shareId, requestId, 'assistant');
-			if (!existing.length || String(existing[0].ownerId) !== viewerId) return fail(409, 'That reply was already recorded under another request id');
+			if (!existing.length || String(existing[0].ownerId) !== viewerId || !sameWriter(existing[0], input.writer)) return fail(409, 'That reply was already recorded under another request id');
 			if (input.requireExactReplay && (existing.length !== parts.length || existing.map((row: any) => String(row.crystal?.text || '')).join('') !== text)) return fail(409, 'That reply request id is already in use for different text');
 			const projected = await projectMessages(viewerId, chat.shareId, existing, { withThreadCounts: false });
 			return { ok: true, messages: projected.messages, existing: true };
@@ -908,7 +910,7 @@ export const readLopuContinuation = async (viewerId: string, chatId: string, req
  const latest = await things.findOne({ thingtime: 'chat-message', targetId: chatId,
   'crystal.threadRootId': null, 'crystal.deletedAt': null, 'crystal.systemType': null
  } as any, { sort: { createdAt: -1, shareId: 1 }, projection: { crystal: 1, writtenBy: 1 } });
- if ((latest?.writtenBy ?? null) !== (writer ?? null)) return fail(409, 'Somebody else asked for this reply. Send a message to go on.');
+ if (latest && !sameWriter(latest, writer)) return fail(409, 'Somebody else asked for this reply. Send a message to go on.');
  const meta = publicLopuMessageMeta(latest?.crystal?.lopu);
  if (meta?.role !== 'assistant' || meta.requestId !== requestId) return fail(409, 'The conversation has newer work or is still saving.');
  if (automatic) {
