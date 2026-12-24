@@ -248,9 +248,7 @@ These patterns show up again and again — default to them when unsure:
   time, with choice over replacement.** Owner goal, run by the project
   manager: rebuild each surface as a Builder page the viewer can edit, in this
   order after the Things library: the home feed, then Settings (one page per
-  section), then Messages, one PR each. Native stays the default, Builder is
-  switchable (logo menu or Settings → Appearance), and there is always a way
-  back (Reset to default, or switch to native).
+  section), then Messages, one PR each. Native stayed the default at the time; superseded 22 December 2026: Halo is now the default and native Thingtime is no longer offered (see the Halo decision above). Builder remains switchable for the remaining styles, and there is always a way back (Reset to default, or choose another style).
 - **Home feed: each post stays the native post card.** The feed page is
   editable blocks around native parts; every post is the unchanged `PostCard`
   portalled into its own keyed slot (`data-user-shell-key`), so the post card
