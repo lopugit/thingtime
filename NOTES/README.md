@@ -1,5 +1,7 @@
 # Thingtime notes
 
+[Low-cost location uploads](device-location-upload-cost-2026-12-24.md) — why location stopped, what each fix cost, and why batches beat Cloudflare, direct MongoDB and peer to peer (2026-12-24).
+
 [Run grants for tokens and connected apps](run-grants-tokens-code-reading-2026-12-24.md) — how a run is admitted, how permissions are matched, who may manage run access and what run records hold today; evidence for M3 of the run grants plan (2026-12-24).
 
 [Community direct messages never appear in a community](community-direct-messages-gap-2026-12-19.md) — `createChat` sets `communityId` only on channels and New message sends none, so a community's Direct messages section is always empty; what would close it (2026-12-19).

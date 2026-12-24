@@ -693,7 +693,7 @@ Run `npm --prefix remix run test:subscriptions`, `test:components`,
   turning it on applies after the Mac wakes or the node restarts.
 - [ ] iPhone: with `iphone.notifications` off, returning to the app does not call
   the notifications refresh; with `iphone.location` off, background location
-  history stays stopped. Watch: with `watch.pairing` off, a pending code is
+  history stays stopped (the same switch covers Macs). Watch: with `watch.pairing` off, a pending code is
   checked once and the message points to Check approval.
 - [ ] CI webhooks: with `ci.webhookDetail` off (the default), a signed
   `workflow_job`, `deployment_status` or PR `labeled` delivery to
@@ -9150,6 +9150,21 @@ default` unsets it, and runtime usage reports the effective cap. A custom
       as online. Send a device command: it is claimed within about 30 s, and
       the node returns to long-polling while commands flow.
       `devices/node/observations` uploads at most once every 5 minutes.
+- [ ] Low-cost location (2026-12-24): turn on only Admin → Automation →
+      **Location history**. Walk or drive with the iPhone app in the background:
+      history gains about one fix a minute without opening the app, and Vercel
+      shows at most one `devices/node/observations` POST every 5 minutes, no
+      policy GET before it, and one capability manifest read a day. Leave the
+      phone still: about one fix an hour. Go offline while moving, then
+      reconnect: every fix arrives with its own time. Wake a Mac with location
+      on: one fix arrives although **Commands and status** is off. Turn the
+      switch off: both stop after the app returns or the Mac wakes.
+- [ ] Request a phone's location (2026-12-24): lock the iPhone, open its device
+      page on another device with a last fix older than 10 minutes. The page
+      asks once, and a new fix shows within about 25 seconds with no alert on
+      the phone. **Request location now** does the same on demand. After that
+      the page makes no further requests. Force-quit the app and ask again: the
+      row says there is no answer yet. A Mac's page has no request row.
 - [ ] Run the lease-heartbeat failure regression on the release runner. Dispatch
       waits for cancellation from the failed renewal, and exactly one failed
       renewal produces exactly one `uncertain` / `command_outcome_uncertain`
