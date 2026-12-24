@@ -142,13 +142,13 @@ export function createMapboxOverlap({ map, gl, scale, padding, onChange }: {
 		return set;
 	};
 
-	const draw = (set: Drawn, { cell, columns, grid, side, shift }: OverlapSet, members: Marker[], at: unknown) => {
+	const draw = (set: Drawn, { cell, columns, grid, side, shift }: OverlapSet, members: Marker[], at: unknown, width: number) => {
 		set.pin.setLngLat(at);
 		const total = members.length;
 		const ranks = members.map(({ anchor }) => anchor.style.zIndex).filter(Boolean).map(Number);
 		set.root.style.zIndex = ranks.length ? String(Math.max(...ranks)) : '';
 		set.root.setAttribute('data-side', side);
-		set.root.style.setProperty('--tt-map-overlap-max', `${container.clientWidth}px`);
+		set.root.style.setProperty('--tt-map-overlap-max', `${width}px`);
 		if (set.count.textContent !== String(total)) set.count.textContent = String(total);
 		set.button.setAttribute('aria-label', `${total} markers here`);
 		set.grid.setAttribute('aria-label', `${total} markers`);
@@ -161,7 +161,7 @@ export function createMapboxOverlap({ map, gl, scale, padding, onChange }: {
 			if (!marker.held) place(marker, true);
 		});
 		set.members = members;
-		const sizeKey = JSON.stringify(members.map(({ key }) => key));
+		const sizeKey = members.map(({ key }) => key).join('\n');
 		if (set.sizeKey !== sizeKey) {
 			set.sizeKey = sizeKey;
 			observer.unobserve(set.button); observer.observe(set.button);
@@ -170,6 +170,8 @@ export function createMapboxOverlap({ map, gl, scale, padding, onChange }: {
 
 	function layout() {
 		camera = cameraNow();
+		// Read before anything is written: the browser then lays out once.
+		const viewport = { width: container.clientWidth, height: container.clientHeight };
 		const factor = scale();
 		// A marker that draws nothing, or is not measured yet, covers nothing.
 		const present = markers.filter(({ free }) => free && free.width > 0 && free.height > 0);
@@ -178,8 +180,8 @@ export function createMapboxOverlap({ map, gl, scale, padding, onChange }: {
 			const { x, y } = map.project(pin.getLngLat());
 			return { x, y, ...scaled(free!), ...(cell ? { cell: scaled(cell) } : {}) };
 		}), {
-			viewport: { width: container.clientWidth, height: container.clientHeight }, gap: GAP, tie: TIE,
-			fixed: (members) => fixedSizes.get(JSON.stringify(members.map((index) => present[index].key))) ?? { width: TARGET, height: TARGET }
+			viewport, gap: GAP, tie: TIE,
+			fixed: (members) => fixedSizes.get(members.map((index) => present[index].key).join('\n')) ?? { width: TARGET, height: TARGET }
 		});
 		const next = new Map<string, Drawn>(), inSet = new Set<Marker>();
 		for (const set of sets) {
@@ -188,7 +190,7 @@ export function createMapboxOverlap({ map, gl, scale, padding, onChange }: {
 			const at = map.unproject([set.x, set.y]);
 			const kept = drawn.get(members[0].key) ?? create(at);
 			next.set(members[0].key, kept);
-			draw(kept, set, members, at);
+			draw(kept, set, members, at, viewport.width);
 		}
 		// Back on the map in point order, so Tab and stacking stay as they were.
 		let before: ChildNode | null = null;

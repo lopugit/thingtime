@@ -1,0 +1,122 @@
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { flushSync } from 'react-dom';
+import { ChakraProvider } from '@chakra-ui/react';
+import { createBrowserRouter, RouterProvider } from 'react-router';
+import { WebpageBlocksRenderer } from '../app/components/Builder/WebpageBlocksRenderer';
+import { PageActionSurface } from '../app/components/Builder/PageActionSurface';
+import { WebpageRuntimeProvider } from '../app/components/Builder/webpageRuntime';
+import type { WebpageBlock } from '../app/components/Builder/webpageBlocks';
+
+// One synthetic map with a flat projection in place of the SDK. ?overlap=group
+// turns the option on, ?slot draws numbers in the fixed marker, ?count=<n>
+// spreads n markers, ?pins has no authored marker, ?dark sets a dark theme,
+// ?at=left puts the tight group by the right edge.
+const search = new URLSearchParams(window.location.search);
+const DEGREE = 1024; // pixels per degree at zoom 10
+type Listener = () => void;
+
+class FlatMap {
+	center: [number, number]; zoom: number; listeners = new Map<string, Set<Listener>>(); fits: unknown[] = [];
+	canvas = document.createElement('div');
+	constructor({ container, center, zoom }: { container: HTMLElement; center: [number, number]; zoom: number }) {
+		Object.assign(this, { container, center, zoom });
+		this.canvas.className = 'mapboxgl-canvas-container';
+		container.append(this.canvas);
+		// As the SDK does, so that projecting never makes the browser lay out.
+		this.size = { width: container.clientWidth, height: container.clientHeight };
+		fixture.map = this;
+		this.canvas.addEventListener('click', (originalEvent) => (this.listeners.get('click') ?? new Set()).forEach((run: any) => run({ originalEvent })));
+	}
+	container!: HTMLElement; size: { width: number; height: number };
+	addControl() {}
+	on(event: string, run: Listener) { if (event === 'load') return queueMicrotask(run); this.listeners.set(event, (this.listeners.get(event) ?? new Set()).add(run)); }
+	off(event: string, run: Listener) { this.listeners.get(event)?.delete(run); }
+	fire(event: string) { this.listeners.get(event)?.forEach((run) => run()); }
+	getContainer() { return this.container; }
+	getCanvasContainer() { return this.canvas; }
+	getZoom() { return this.zoom; }
+	getBearing() { return 0; }
+	getPitch() { return 0; }
+	get scale() { return DEGREE * 2 ** (this.zoom - 10); }
+	project([lng, lat]: [number, number]) { return { x: (lng - this.center[0]) * this.scale + this.size.width / 2, y: (this.center[1] - lat) * this.scale + this.size.height / 2 }; }
+	unproject([x, y]: [number, number]): [number, number] { return [this.center[0] + (x - this.size.width / 2) / this.scale, this.center[1] - (y - this.size.height / 2) / this.scale]; }
+	/** One camera step: the events of a zoom or a pan. */
+	step({ zoom = this.zoom, center = this.center }: { zoom?: number; center?: [number, number] }, last = false) {
+		const zoomed = zoom !== this.zoom;
+		Object.assign(this, { zoom, center });
+		if (zoomed) this.fire('zoom');
+		this.fire('move');
+		if (last) this.fire('moveend');
+	}
+	jumpTo(view: { zoom?: number; center?: [number, number] }) { this.step(view, true); }
+	fitBounds(bounds: Bounds, options: { maxZoom: number }) {
+		this.fits.push(options);
+		const xs = bounds.at.map(([lng]) => lng), ys = bounds.at.map(([, lat]) => lat);
+		const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 1e-6);
+		this.step({ zoom: Math.min(options.maxZoom, 10 + Math.log2((this.size.width * 0.6) / span / DEGREE)), center: [(Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2] }, true);
+	}
+	getSource() {}
+	resize() {}
+	remove() { this.canvas.remove(); }
+}
+class Bounds { at: [number, number][] = []; extend(at: [number, number]) { this.at.push(at); return this; } isEmpty() { return !this.at.length; } }
+/** Positions its element as the SDK does: absolute, with an inline translate. */
+class FlatMarker {
+	element: HTMLElement; at!: [number, number]; map?: FlatMap;
+	constructor({ element }: { element: HTMLElement }) { this.element = element; element.classList.add('mapboxgl-marker'); element.setAttribute('role', 'img'); element.setAttribute('aria-label', 'Map marker'); }
+	update = () => {
+		if (!this.map) return;
+		const { x, y } = this.map.project(this.at);
+		this.element.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+	};
+	setLngLat(at: [number, number]) { this.at = at; this.update(); return this; }
+	getLngLat() { return this.at; }
+	addTo(map: FlatMap) { this.map = map; map.canvas.append(this.element); map.on('move', this.update); map.on('moveend', this.update); this.update(); return this; }
+	getElement() { return this.element; }
+	remove() { this.map?.off('move', this.update); this.map?.off('moveend', this.update); this.map = undefined; this.element.remove(); }
+}
+
+// Counts what layout costs: every animation frame's callbacks, timed.
+const frames: number[] = [];
+const nextFrame = window.requestAnimationFrame.bind(window);
+window.requestAnimationFrame = (run) => nextFrame((time) => { const start = performance.now(); run(time); frames.push(performance.now() - start); });
+const fixture: { map?: FlatMap; gl: unknown; frames: number[]; commits: number; setPoints?: (points: unknown[]) => void; points: any[]; mapClicks: number } =
+	{ gl: { Map: FlatMap, Marker: FlatMarker, LngLatBounds: Bounds, NavigationControl: class {} }, frames, commits: 0, points: [], mapClicks: 0 };
+(window as any).overlapFixture = fixture;
+
+const colors = ['#2f6f5e', '#b4552d', '#3b5b92', '#7a4a78'];
+const place = (id: number, x: number, y: number, more = {}) => ({ id: `p${id}`, label: `Place ${id}`, markerLabel: String(id), color: colors[id % 4], coordinates: [145 + x / DEGREE, -37 - y / DEGREE], ...more });
+const count = Number(search.get('count') || 0);
+let state = 9;
+const random = () => (state = (state * 48271) % 2147483647) / 2147483647;
+const edge = search.get('at') === 'left' ? 1 : 0;
+const tight = Number(search.get('tight') || 4);
+fixture.points = count ? Array.from({ length: count }, (_, index) => place(index + 1, (random() - 0.5) * 1100, (random() - 0.5) * 560)) : [
+	// The tight group is numbered 11 and up; the others stand alone.
+	...Array.from({ length: tight }, (_, index) => place(11 + index, edge * (window.innerWidth / 2 - 40) + (index % 3) * 9 - 9, Math.floor(index / 3) * 9 - 9)),
+	place(1, -140, -150), place(2, 110, 160), place(3, -120, 170, { markerLabel: 'A' })
+];
+
+const pin = { id: 'pin', type: 'element', tag: 'button', props: { type: 'button', 'data-tt-action': '$ui', 'data-tt-action-inputs': { op: 'query', params: { place: '{point.id}' } }, 'aria-label': '{point.label}', className: 'pin', style: { background: '{point.color}' } }, children: [{ id: 'pin-text', type: 'element', tag: 'span', text: '{point.markerLabel}' }] };
+const draft = { id: 'draft', type: 'element', tag: 'input', props: { name: 'draft', 'aria-label': 'Draft for {point.label}', className: 'draft' } };
+const slot = { id: 'slot', type: 'element', tag: 'span', part: 'overlap', value: { ttExpr: ['coalesce', { ttExpr: ['ranges', '{markerGroup.rows}', '$item.point.markerLabel'] }, '{markerGroup.count}'] } };
+const long = { id: 'long', type: 'element', tag: 'span', part: 'overlap', text: 'Places {markerGroup.first.point.markerLabel} to {markerGroup.last.point.markerLabel} are all here' };
+const blocks = (points: unknown[]) => [
+	{ id: 'map', type: 'element', tag: 'tt-mapbox', props: { title: 'Places', vaultId: 'synthetic-vault', height: Math.min(640, window.innerHeight), center: [145, -37], zoom: 10, fitBounds: false, points,
+		...(search.has('overlap') ? { markerOverlap: search.get('overlap') } : {}), onMapClick: [{ op: 'query', params: { place: 'none' } }] },
+	children: [...(search.has('pins') ? [] : [pin, ...(search.has('draft') ? [draft] : [])]), ...(search.has('slot') ? [slot] : []), ...(search.has('long') ? [long] : [])] }
+] as unknown as WebpageBlock[];
+
+const refs = {};
+const Fixture = () => {
+	const [points, setPoints] = React.useState(fixture.points);
+	fixture.setPoints = (next) => flushSync(() => setPoints(next));
+	const drawn = React.useMemo(() => blocks(points), [points]);
+	return <ChakraProvider><WebpageRuntimeProvider pageId="overlap" pageKey={null} suiteKey={null} source="user" shared={false}>
+		<PageActionSurface actionEnabled><React.Profiler id="page" onRender={() => { fixture.commits++; }}><WebpageBlocksRenderer blocks={drawn} componentsByRef={refs} interactive /></React.Profiler></PageActionSurface>
+	</WebpageRuntimeProvider></ChakraProvider>;
+};
+if (search.has('dark')) document.documentElement.classList.add('dark');
+const router = createBrowserRouter([{ id: 'root', path: '/p/:id', element: <Fixture />, loader: () => ({ dataPlane: 'home', user: { id: 'synthetic-owner' } }) }]);
+createRoot(document.getElementById('root')!).render(<RouterProvider router={router} />);

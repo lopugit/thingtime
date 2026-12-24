@@ -305,12 +305,12 @@ test('the marker for several is a child block of its own on a page', () => {
 	const slot = { tag: 'b', part: 'overlap', children: [rangeLabel] };
 	const template = { tag: 'tt-mapbox', props: { markerOverlap: 'group' }, children: [{ tag: 'i', children: ['{point.label}'] }, slot] };
 	const blocks = expand(template);
-	assert.deepEqual(blocks[0].children!.map(({ tag, part }) => [tag, part]), [['i', undefined], ['b', 'overlap']]);
+	assert.deepEqual(blocks[0].children!.map(({ tag, part }) => [tag, part]), [['b', 'overlap'], ['i', undefined]]);
 	assert.equal(blocks[0].props!.markerOverlap, 'group');
 	const saved = sanitizeWebpageBlocks(JSON.parse(JSON.stringify(blocks)));
 	assert.equal(saved.ok, true);
 	if (!saved.ok) return;
-	assert.equal(saved.blocks[0].children![1].part, 'overlap');
+	assert.equal(saved.blocks[0].children![0].part, 'overlap');
 	const live = drawBlocks(saved.blocks as WebpageBlock[], { ...scope, ...stands(['11', '12']) });
 	assert.match(live, /<i>Place 0<\/i>/);
 	assert.doesNotMatch(live, /<b>/, 'not inside each marker');
