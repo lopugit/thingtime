@@ -92,12 +92,14 @@ test('database reads of a shared page', { skip: !(base && mongo) && 'Set TT_SHAR
 	const own = await many(50, () => card(author, nobody)), open = await many(10, () => card(other, everyone));
 	const notes = await many(3, (index) => save(other, 'data', { schema: key, schemaId: schema.id, title: `Note ${index}` }, group)), lent = await many(3, () => card(other, group));
 	const plain = await action([]), reading = await action(notes);
+	// A part of another person that is named by its id needs one more read for each
+	// level of the page: its author may have used that text as a name.
 	// The last page also reads, on each visit, what its author may read now.
 	for (const [name, parts, run, most] of [
 		['50 own Components', own, plain, { resolve: 23, run: 19 }],
-		['and 10 public Components of another person', [...own, ...open], plain, { resolve: 23, run: 19 }],
-		['and 3 data Things shared with a group', [...own, ...open], reading, { resolve: 23, run: 36 }],
-		['and 3 Components shared with a group', [...own, ...open, ...lent], reading, { resolve: 54, run: 42 }]
+		['and 10 public Components of another person', [...own, ...open], plain, { resolve: 23, run: 21 }],
+		['and 3 data Things shared with a group', [...own, ...open], reading, { resolve: 23, run: 40 }],
+		['and 3 Components shared with a group', [...own, ...open, ...lent], reading, { resolve: 58, run: 46 }]
 	] as const) {
 		await t.test(name, async (t) => {
 			const counted = await visits([...parts], run);

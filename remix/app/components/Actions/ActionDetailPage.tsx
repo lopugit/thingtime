@@ -39,7 +39,8 @@ import {
 	displayRef,
 	isActionThing,
 	runInputDescriptorsOf,
-	selectActionByKey,
+	actionForKey,
+	actionIdComesFirst,
 	type ActionThing
 } from './actionInspect';
 
@@ -302,7 +303,7 @@ export const ActionDetailPage = () => {
 	const cachedAction = React.useMemo(() => {
 		if (!key) return null;
 		const cache = readLocalCache<{ actions?: ActionThing[] }>(`tt-actions-${user?.id || 'anon'}`);
-		return selectActionByKey(cache?.actions || [], key);
+		return actionForKey(cache?.actions || [], key, user?.id);
 	}, [key, user?.id]);
 	const visible = state.key === requestKey ? state : { key: requestKey, action: cachedAction, missing: false };
 
@@ -316,10 +317,16 @@ export const ActionDetailPage = () => {
 					const byId = await apiRef.current.v1.things.get({ id: key });
 					if (isActionThing(byId?.thing)) action = byId.thing as ActionThing;
 				} catch {}
-				if (!action && user?.id) {
-					// fall back to the caller's own actionKey namespace
-					const mine = await apiRef.current.v1.things.list({ thingtime: 'action', limit: 100 }).catch(() => null);
-					action = selectActionByKey((mine?.things || []) as ActionThing[], key);
+				if (user?.id && !(action && actionIdComesFirst(action, user.id))) {
+					// The caller's own Action with this key answers before another person's id.
+					const mine: ActionThing[] = [];
+					let cursor: string | undefined;
+					do {
+						const page = await apiRef.current.v1.things.list({ thingtime: 'action', limit: 100, cursor });
+						mine.push(...((page?.things || []) as ActionThing[]));
+						cursor = page?.nextCursor || undefined;
+					} while (cursor && !cancelled);
+					action = actionForKey(action ? [action, ...mine] : mine, key, user.id);
 				}
 				if (cancelled) return;
 				setState({ key: requestKey, action, missing: !action });

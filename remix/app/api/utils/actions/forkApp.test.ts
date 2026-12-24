@@ -24,7 +24,7 @@ const fixture = () => {
 	const stop = thing('stop-schema', 'schema', { name: 'stop' }, null);
 	const docs = new Map([page, help, list, save, roll, stop].map((doc) => [doc.shareId, doc]));
 	const state: ForkApp = {
-		id: 'app', viewer: { id: 'copier' } as any, name: 'Routes', rootId: 'app', folder: app, folders, rowsLeft: 2, leftOut: 1, refused: [],
+		id: 'app', viewer: { id: 'copier' } as any, name: 'Routes', rootId: 'app', folder: app, folders, held: new Set(), rowsLeft: 2, leftOut: 1, refused: [],
 		folderOf: new Map([['list', 'deep'], ['save', 'parts'], ['deep', 'parts']]), readRoots: new Map([['page', 'page'], ['list', 'page']]),
 		composition: { root: page, docs, actions: new Map(), children: new Map(), data: new Map(), contexts: new Map(), boundaries: new Map(),
 			references: new Map([['page:component:list', list], ['list:action:save', save], ['save:schema:stop', stop]]), requiredReferences: new Set(['page:component:list']) }

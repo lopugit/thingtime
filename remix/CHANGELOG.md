@@ -20,7 +20,17 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   an app that holds only its own data. Somebody who may edit a shared Thing
   leaves its key, name and route to the owner. Tokens without a limit and the
   owner's own sessions are unchanged.
-  APIs: `api.things` 1.86.1, `api.things-update` 1.46.1, `api.things-acl` 1.1.1.
+  APIs: `api.things` 1.86.2, `api.things-update` 1.46.1, `api.things-acl` 1.1.1.
+- 2026-12-24: **A key or name means your own Thing first.** An Action key,
+  Component key, page key or schema name finds the Thing of its owner, or the one
+  that ships with Thingtime, before a Thing of another person with that id. Links
+  and references by the id of another person's Thing work as before. A name
+  whose Thing the reader or token may not use is missing. The Action page and
+  Lopu's `create_data` follow the same order, and a copied app starts only an
+  Action of its owner. A new Action, Component, page or schema may not take an id that is a name of a
+  built-in part or of another person's public Thing (409). APIs: `api.things`
+  1.86.1, `api.things-fork` 1.11.1, `api.actions-run` 1.52.2,
+  `api.webpages-resolve` 1.37.1.
   **Claude (AI)**
 - 2026-12-24: **Shared pages read the database less.** The parts of a shared page
   are now looked up together instead of one at a time, for page loads, Action

@@ -8113,7 +8113,7 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       Public-only tokens, tokens without Create, app grants and accounts
       without private uploads are refused. No `file-upload-staging` rows remain
       afterwards. Run `test:agent-requests`.
-- [ ] Names saved by a limited token (`api.things` 1.86.1): with a key, schema
+- [ ] Names saved by a limited token (`api.things` 1.86.2): with a key, schema
       name, route or app folder key that another Thing of the owner carries and
       the token may not change, create, update, audience change and GET link
       answer 403, and the owner's pages, Actions and installed apps keep
@@ -10487,6 +10487,16 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       runs do not change, and a copy uses its own Actions. A control whose Action
       is chosen by a value: only the owner adds it or changes that value (403
       with what to do), and every other edit beside it gets 200.
+- [ ] A stored reference means the owner's own Thing or Thingtime's, then the
+      name, then the id of another person's Thing. Run
+      `nameLookups.integration.test.ts` on the same stack (with
+      `TT_SHARED_ADMIN_COOKIE` for the built-in pages): Actions, schemas,
+      Components and pages, for the owner, another person and a signed-out
+      reader; a new Thing whose id is a public or built-in name answers 409. When
+      the reader or token may not use the Thing that holds the name, the
+      reference is missing. Open `/actions/<name>`: the Action that is shown is
+      the one that Run starts. `test:copy-app:integration`: the copy takes the
+      parts of the app's owner, and starts no Action of another person.
 - [ ] A shared page includes only what its authors and its visitor can read. Run
       `sharedMembership.integration.test.ts` on the same stack: a page's own
       private parts, a public Component and group-shared Things still work for a

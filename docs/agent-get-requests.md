@@ -234,7 +234,7 @@ The check runs on every save (`things`, `things/update`, `things/acl` and the
 GET bridge), so it also refuses an update that keeps a name the owner has used
 since. A Thing that already carries a built-in name keeps it, so the owner can
 let a token change a part of an installed app. Tokens without a limit and
-the owner's sessions are not checked (`api.things` 1.86.1).
+the owner's sessions are not checked (`api.things` 1.86.2).
 
 An app connected through Login with Thingtime follows the same rule when it may
 only create, or when it holds only its own data (`app-data`); an app that may
