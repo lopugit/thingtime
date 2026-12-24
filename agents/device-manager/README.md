@@ -67,6 +67,13 @@ Every run therefore removes the merged, clean ones promptly.
 | Under 50 GB | Report to the project manager in the same run. |
 | Under 20 GB | Tell the project manager it is urgent, and ask that no new worktree is made. |
 
+"Free space" here is what `df` shows. macOS can also release local snapshots and
+other purgeable data when an app needs room, and `measure.py` prints that total
+as `available_gb`. Report both numbers. Do not call the disk nearly full, and do
+not press the owner to delete something, while `available_gb` is above 150. The
+rows above still apply, because a tool that checks `df` can refuse to run and
+macOS can be slow to release space.
+
 Report a load average above 200 with the processes that cause it. When it is
 that high, run one scan at a time.
 
@@ -329,3 +336,7 @@ Add an entry when something goes wrong.
 - **One load number proves little** (24 December 2026). The load average rose to
   317 and fell to 50 within three minutes. Use the 15-minute value and the
   history file before naming a cause.
+- **`df` made the disk look worse than it was** (24 December 2026). It showed
+  83 GB free while macOS counted 275 GB as available. The other 192 GB was
+  purgeable, probably mostly what 14 local snapshots still held. This role
+  had asked the owner several times to clear caches because of the lower number.
