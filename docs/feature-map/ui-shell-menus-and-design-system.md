@@ -284,7 +284,7 @@ JSON-LD comes from `downloadsSoftwareApplications` in
 | Thing context menu model (sections, actions, submenus, drill paths) | `app/components/Thingtime/ContextMenu/contextMenuModel.ts` |
 | Menu renderer, trigger, hover/right-click/pinned behaviour | `app/components/Thingtime/ContextMenu/ThingContextMenu.tsx`, `ThingContextMenuTrigger.tsx`, `useThingContextMenu.tsx` |
 | A block's or row's menu on right-click, touch long-press, the context-menu key or Shift+F10 | `app/components/Shell/BlockMenu.tsx` (`useBlockMenu(resolve)`: spread `triggerProps`, render `menu`), `Shell/blockMenuCore.ts` (`BlockMenuSpec`, `blockMenuModel`, the long-press tracker; tests `blockMenuCore.test.ts`) |
-| Base verbs every persisted Thing inherits (`open`, `inspect`, `copy-link`, `edit`, `share`, `delete`, `send-to-lopu`) | `app/schemas/thingActions.ts` (`THING_ACTIONS`), `ContextMenu/thingEntityMenu.ts` (`buildThingEntityMenu(capabilities, extensions)`) |
+| Base verbs every persisted Thing inherits (`open`, `inspect`, `copy-link`, `copy-app`, `edit`, `share`, `delete`, `send-to-lopu`) | `app/schemas/thingActions.ts` (`THING_ACTIONS`), `ContextMenu/thingEntityMenu.ts` (`buildThingEntityMenu(capabilities, extensions)`) |
 | Persisted-Thing menu button used by cards and pages | `ContextMenu/PersistedThingMenu.tsx` (fetches the Thing on open, handles copy-link/open/inspect/send-to-lopu; adapters pass `extensions` + `capabilities` + `onAction`) |
 | Canonical link copying | `ContextMenu/thingEntityLink.ts` |
 | Icons: emoji ↔ lucide registry (`LUCIDE_ICONS`, `LUCIDE_FOR_EMOJI`) | `app/theme/icons.tsx`; renderer `app/components/Icon/Icon.tsx` |
@@ -305,6 +305,7 @@ JSON-LD comes from `downloadsSoftwareApplications` in
 | Shared native selects | `app/Providers/Chakra/Components/Select.tsx`, registered in `theme.tsx`; Chakra `Select` consumers (including Character posting and CI providers) inherit runtime colors, borders, radii and keyboard focus; Theme Studio controls the focus border and two-color glow through `theme/tokens.ts` and `theme/customise.ts` |
 | Design system docs page | `/docs/design-system` (`app/routes/docs/*`) |
 | Local cache tiers (first-paint) | `app/hooks/localCache.ts` (`tt-<domain>` keys) |
+| Saving something a person typed or chose in local storage | `setItemMakingRoom` in `app/hooks/localCache.ts` (deletes refetchable caches when storage is full, then tries again) |
 | Nested Builder insertion and ancestry | `Builder/WebpageBlocksRenderer.tsx`, `blockChromePath.ts`, `useBuilderChrome.tsx`, `webpageBlocks.ts`; one ancestor toolbar, populated-parent append controls, and directional insertion that preserves neighboring layout |
 | Current-page Builder | The drawer footer and focused surfaces toggle `Builder/CurrentPageBuilder.tsx` for the active route and account. `SettingsDocumentHost` shows layout controls only in Builder mode. View mode renders saved layouts and keeps in-progress drafts for reentry. `scripts/subspace-messages-acceptance.mjs --ui` exercises the toggle and saved layouts. |
 | Builder inspector chrome | `Builder/BuilderOverlayHost.tsx` exposes the shared launcher-suppression CSS used by `root.tsx`: floating Lopu/DevKit launch buttons step aside while a `.ttBuilderDrawer` exists and return on close, without changing panel state or preferences. Real viewport hit coverage: `scripts/preview-retention-overlay-acceptance.mjs`. |
@@ -1548,6 +1549,15 @@ previous image during refresh. Account, data-plane, route and request changes
 fence responses and close obsolete dialogs. Run `test:things` for menu, link and
 editable-document contracts, then browser acceptance for desktop/mobile,
 selection, copy, error/retry, save/reload and nested Builder edits.
+
+## Copy this app
+
+`copy-app` is a Thing verb for pages and app folders (`isCopyableApp`). Every
+menu calls `openCopyApp` in `Builder/copyApp.ts`, and `Builder/CopyAppHost.tsx`
+(the `copy-app` region of the app layout) shows the one dialog. `LiveWebpage`
+adds the verb to the navigation logo's page menu. Tests:
+`Builder/copyApp.test.ts` in `test:webpages`. See
+[Copy a whole app](../copy-an-app.md).
 
 ## Share preview customisation
 

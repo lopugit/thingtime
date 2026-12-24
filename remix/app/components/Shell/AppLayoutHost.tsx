@@ -19,6 +19,7 @@ import { NavVariantSync, useNavVariant } from '../Nav/useNavVariant';
 import { isBuilderNavVariant } from '../Nav/navVariant';
 import { InterfaceSyncHost } from '../Nav/InterfaceSyncHost';
 import { DrawerSystem } from '../Nav/Drawer/DrawerSystem';
+import { CopyAppHost } from '../Builder/CopyAppHost';
 import { SharePreviewHost } from '../Sharing/SharePreviewHost';
 import { TimelineHost } from '../Timeline/TimelineHost';
 import { ThingReplicaSyncHost } from '~/storage/ThingReplicaSyncHost';
@@ -99,6 +100,7 @@ export const APP_REGION_COMPONENTS: Record<AppRegionKey, Region> = {
 	timeline: region('timeline', live, () => <TimelineHost />),
 	'replica-sync': region('replica-sync', live, (app) => <ThingReplicaSyncHost ownerId={app.nativeOwner} generation={app.generation} dataPlane={app.dataPlane} />),
 	'share-preview': region('share-preview', live, () => <SharePreviewHost />),
+	'copy-app': region('copy-app', live, () => <CopyAppHost />),
 	'visual-settings': region('visual-settings', always, () => <VisualSettingsHost />),
 	'browser-extension': region('browser-extension', (app) => app.mounted, () => <BrowserExtensionAccountBridge />),
 	'lopu-page-tracker': region('lopu-page-tracker', always, () => <LopuPageTracker />),

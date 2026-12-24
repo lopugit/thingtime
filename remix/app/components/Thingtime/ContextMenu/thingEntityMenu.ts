@@ -13,10 +13,15 @@ export function buildThingEntityMenu(
     ? [{ ...THING_ACTIONS[id], ...(typeof capabilities[id] === 'object' ? capabilities[id] : {}), id, command: id }]
     : [];
   const organiseActions = [...action('pin'), ...action('unpin'), ...action('reorder-pins'), ...action('archive'), ...action('restore')];
-  const sections = extensions.map(section => section.id === 'organise'
-    ? { ...section, actions: [...section.actions, ...organiseActions] } : section);
-  if (organiseActions.length && !sections.some(section => section.id === 'organise'))
-    sections.push({ id: 'organise', label: 'Organise', actions: organiseActions });
+  const sections = [...extensions];
+  // A shared verb joins the adapter's own section, or makes that section.
+  const join = (id: string, label: string, actions: ThingContextAction[]) => {
+    const at = sections.findIndex(section => section.id === id);
+    if (at >= 0) sections[at] = { ...sections[at], actions: [...sections[at].actions, ...actions] };
+    else if (actions.length) sections.push({ id, label, actions });
+  };
+  join('clipboard', 'Clipboard', action('copy-app'));
+  join('organise', 'Organise', organiseActions);
   return { subjectId, sections: [
     { id: 'thing', actions: [...action('open'), ...action('inspect'), ...action('storage-placement'), ...action('history'), ...action('copy-link'), ...action('share-preview'), ...action('rename'), ...action('edit'), ...action('share')] },
     { id: 'lopu', actions: action('send-to-lopu') },

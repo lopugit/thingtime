@@ -109,7 +109,8 @@ export const prepareRelationalAcls = async (things: any, docs: readonly ThingDoc
   if (!relational.length) return;
   const entries = candidateEntriesFor(viewer, true);
   const byTarget = new Map<string, string[]>();
-  const ids = relational.flatMap(doc => entries.map(entry => aclEntryId(doc.shareId, doc.aclGeneration!, entry)));
+  // Several copies of one document may be judged together: ask for it once.
+  const ids = [...new Set(relational.flatMap(doc => entries.map(entry => aclEntryId(doc.shareId, doc.aclGeneration!, entry))))];
   // Rows are matched back by target id, not by scanning the page per row.
   const byShareId = new Map<string, ThingDoc[]>();
   for (const doc of relational) byShareId.set(doc.shareId, [...(byShareId.get(doc.shareId) || []), doc]);
