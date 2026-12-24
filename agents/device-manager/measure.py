@@ -56,6 +56,8 @@ def main():
     disk = os.statvfs("/System/Volumes/Data")
     load = os.getloadavg()
     swap = re.search(r"used = ([\d.]+)M", run("sysctl", "vm.swapusage"))
+    # The first sample of top counts since the start of the Mac, so the last one is used.
+    idle = re.findall(r"([\d.]+)% idle", run("top", "-l", "2", "-n", "0"))
     now = [
         str(int(time.time())),
         str(disk.f_bavail * disk.f_frsize // 2**30),
@@ -67,8 +69,7 @@ def main():
         str(len(glob.glob(REPO + "/.git/objects/pack/*.pack"))),
         str(len(glob.glob(os.path.expanduser("~/.local/state/*-queue/*.ticket")))),
         run("osascript", "-l", "JavaScript", "-e", AVAILABLE).strip(),
-        # The first sample of top counts since the start of the Mac, so take the second.
-        f"{float(re.findall(r'([\d.]+)% idle', run('top', '-l', '2', '-n', '0'))[-1]):.0f}",
+        f"{float(idle[-1]):.0f}",
     ]
     old = []
     if os.path.exists(HISTORY):

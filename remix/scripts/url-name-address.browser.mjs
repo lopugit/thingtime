@@ -420,8 +420,9 @@ async function exercise(context, profile) {
 	}
 	// 10. Typing while the first save of somebody else's page is on its way: the
 	// Builder opens the copy with that edit, and the next save updates the copy.
-	{
-		const { page, calls } = await open(context, `/builder?page=${ID}&mode=edit`), writes = [];
+	// The key of a hidden link opens the shared page only, so it does not go along.
+	for (const key of ['', '&key=fixture-link']) {
+		const { page, calls } = await open(context, `/builder?page=${ID}&mode=edit${key}`), writes = [];
 		let copy, release;
 		const held = new Promise((done) => { release = done; });
 		const shared = { ...thingOf(null), author: { id: 'fixture-other', username: 'eve' }, ownerId: 'fixture-other' };
@@ -451,6 +452,7 @@ async function exercise(context, profile) {
 			await page.waitForURL((url) => url.searchParams.get('page') === MADE);
 			await page.waitForTimeout(500);
 			assert.equal(await title(page).innerText(), 'Delivery round two', 'the edit is kept');
+			assert.equal(new URL(page.url()).searchParams.get('key'), null);
 			await field(page, 'builder-page-name');
 			await page.getByTestId('builder-save').click();
 			await page.waitForTimeout(500);
@@ -459,7 +461,65 @@ async function exercise(context, profile) {
 			// Back is the shared page again, not the copy.
 			await page.goBack();
 			await page.waitForFunction(() => document.querySelector('[data-block-id="title"]')?.innerText === 'Delivery round');
-		} catch (error) { failures.push(`${profile}, edit during the first save: ${error.message}; writes ${JSON.stringify(writes)}, at ${await address(page)}`); }
+		} catch (error) { failures.push(`${profile}, edit during the first save${key}: ${error.message}; writes ${JSON.stringify(writes)}, at ${await address(page)}`); }
+		await page.close();
+	}
+	// 11. Reset and Discard after a first save that left an edit unsaved: Reset
+	// forgets the page it deletes, and Discard goes back to the copy, not to the
+	// page that was copied, also when the read that follows fails.
+	for (const step of ['Reset', 'Discard']) {
+		const { page, calls } = await open(context, `/start?to=/p/${ID}?draft=${step === 'Reset' ? 1 : 'global'}`), writes = [];
+		let copy = null;
+		try {
+			await page.route(origin + '/api/v1/webpages/resolve?**', (route) => {
+				if (step === 'Discard' && copy) return route.fulfill({ status: 503, json: { ok: false, error: 'Unavailable' } });
+				const mine = new URL(route.request().url()).searchParams.get('id') === MADE;
+				return route.fulfill({ json: { ok: true, source: mine ? copy && 'user' : 'system', components: [], page: mine ? copy : thingOf(null) } });
+			});
+			await page.route(origin + '/api/v1/things', (route) => {
+				const method = route.request().method(), body = route.request().postDataJSON();
+				if (method === 'DELETE') { copy = null; writes.push(`DELETE ${body.id}`); return route.fulfill({ json: { ok: true } }); }
+				writes.push(`${method} ${body.id || ''} ${body.crystal.blocks.map((block) => block.id).join()}`);
+				copy = { ...thingOf(null, MADE), crystal: body.crystal, updatedAt: `2026-12-25T00:0${writes.length}:00.000Z` };
+				return route.fulfill({ json: { ok: true, thing: copy } });
+			});
+			await page.getByRole('link', { name: 'Open it' }).click();
+			const drafted = (state) => page.waitForFunction((state) => document.querySelector('#fixture-draft')?.innerText.includes(state), state, { timeout: 5000 }).catch(async () => { throw new Error(`expected "${state}", got "${await page.locator('#fixture-draft').innerText()}"`); });
+			const run = async (name) => { const result = await page.evaluate((name) => window[name](), name); assert.equal(result.ok, true, `${name}: ${result.error}`); };
+			await drafted('clean ready: app');
+			if (step === 'Discard') { await page.getByRole('button', { name: 'Change blocks' }).click(); await drafted('dirty ready: mine'); await run('fixtureSave'); await drafted('clean'); await page.getByRole('button', { name: 'Change blocks' }).click(); await drafted('dirty'); }
+			else await run('fixtureEditAndSave');
+			await page.waitForTimeout(300);
+			if (step === 'Reset') {
+				await page.evaluate((to) => window.fixtureNavigate(to), `/p/${MADE}?draft=1`);
+				await drafted(`${MADE} dirty ready: mine`);
+				await run('fixtureReset');
+				await drafted('clean ready:');
+				await page.getByRole('button', { name: 'Change blocks' }).click();
+				await drafted('dirty');
+				await run('fixtureSave');
+				assert.deepEqual(writes, ['POST  app', `DELETE ${MADE}`, 'POST  mine'], 'the deleted page is not written again');
+			} else {
+				await page.getByRole('button', { name: 'Discard' }).click();
+				await drafted('clean');
+				await page.waitForTimeout(300);
+				await drafted(': mine');
+				assert.deepEqual(writes, ['POST  mine']);
+			}
+			assert.deepEqual(calls.errors, []);
+		} catch (error) { failures.push(`${profile}, ${step} after the first save: ${error.message}; writes ${JSON.stringify(writes)}`); }
+		await page.close();
+	}
+	// 12. The address of a page for its readers has no editor, so a first save
+	// never starts there.
+	{
+		const { page, calls } = await open(context, `/p/${ID}?mode=edit`);
+		try {
+			await title(page).waitFor();
+			await page.waitForTimeout(500);
+			assert.deepEqual(calls.errors, []);
+			assert.equal(await page.getByRole('button', { name: 'Inspector', exact: true }).count() + await page.getByTestId('builder-save').count(), 0, 'no editor at /p/');
+		} catch (error) { failures.push(`${profile}, no editor at /p/: ${error.message}`); }
 		await page.close();
 	}
 	if (failures.length) throw new Error(failures.join('\n\n'));
