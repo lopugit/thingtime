@@ -14,8 +14,9 @@ type Open = {
 	same: readonly string[];
 	/** The reference to show, when the address has to change. */
 	address?: string;
-	/** The visit in which another Thing took the name in the address. */
-	visit?: string;
+	/** Another Thing has the name in the router's address now. */
+	moved?: boolean;
+	unsaved?: boolean;
 };
 
 /**
@@ -25,6 +26,10 @@ type Open = {
  * navigation: the router does not hear of it, so page state, a running setup,
  * reads and history entries stay as they are. `own` is a page that takes its
  * Thing from somewhere else and keeps its address.
+ *
+ * When another Thing takes the name that opened this page, the router's address
+ * means that one, and a changed query cannot be told from a link to it. Then the
+ * page loads again by its id, as soon as it has no unsaved edits.
  */
 export function useThingAddress(own: string | undefined, onNamesChanged: () => void) {
 	const params = useParams();
@@ -32,15 +37,15 @@ export function useThingAddress(own: string | undefined, onNamesChanged: () => v
 	const user = useCurrentUser();
 	const given = own ?? thingReferenceOf(params);
 	const open = React.useRef<Open | null>(null);
-	const reference = given && open.current && (open.current.same.includes(given) || open.current.visit === location.key) ? open.current.reference : given;
+	const reference = given && open.current?.same.includes(given) ? open.current.reference : given;
 
-	const latest = React.useRef({ own, given, reference, visit: location.key, onNamesChanged, username: user?.username });
-	latest.current = { own, given, reference, visit: location.key, onNamesChanged, username: user?.username };
+	const latest = React.useRef({ own, given, reference, onNamesChanged, username: user?.username });
+	latest.current = { own, given, reference, onNamesChanged, username: user?.username };
 	const written = React.useRef<string | null>(null);
 	const show = React.useCallback(() => {
-		const { own, given, visit } = latest.current;
+		const { own, given } = latest.current;
 		const now = open.current;
-		if (own || !given || !now?.address || !(now.same.includes(given) || now.visit === visit)) return;
+		if (own || !given || !now?.address || !now.same.includes(given)) return;
 		const { pathname, search, hash } = window.location;
 		const shown = parseThingAddress(pathname);
 		// Another address is a navigation that is on its way.
@@ -50,8 +55,16 @@ export function useThingAddress(own: string | undefined, onNamesChanged: () => v
 		window.history.replaceState(window.history.state, '', `/${shown.base}/${now.address.split('/').map(encodeURIComponent).join('/')}${search}${hash}`);
 	}, []);
 
-	/** Call from an effect with the Thing that the reference opened. */
-	const onOpen = React.useCallback((thing: OpenThing | null | undefined) => {
+	const reopen = React.useCallback(() => {
+		const { given } = latest.current;
+		const now = open.current;
+		if (!now?.moved || now.unsaved || !given || !now.same.includes(given)) return;
+		show();
+		if (parseThingAddress(window.location.pathname)?.reference === now.address) window.location.reload();
+	}, [show]);
+
+	/** Call from an effect with the Thing that the reference opened, and whether the page has unsaved edits. */
+	const onOpen = React.useCallback((thing: OpenThing | null | undefined, unsaved = false) => {
 		const now = latest.current;
 		if (!thing || !now.reference || !now.given) return;
 		const mine = !!user?.id && thing.author?.id === user.id;
@@ -59,12 +72,13 @@ export function useThingAddress(own: string | undefined, onNamesChanged: () => v
 		// Only for its owner does the bare name surely open this Thing.
 		const names = mine ? addressReferences(thing.id, thing.urlName, now.username) : [thing.id];
 		open.current = {
-			...before, id: thing.id, viewer: user?.id, reference: now.reference,
+			...before, id: thing.id, viewer: user?.id, reference: now.reference, unsaved,
 			same: [...new Set([...names, ...(before ? before.same : [now.given])])],
-			...(mine && thing.urlName && !now.given.includes('/') ? { address: names[0] } : {})
+			...(mine && thing.urlName && !before?.moved && !now.given.includes('/') ? { address: names[0] } : {})
 		};
 		show();
-	}, [show, user?.id]);
+		reopen();
+	}, [show, reopen, user?.id]);
 
 	// The router still has the address that was opened, and writes it again when
 	// a control changes the query.
@@ -78,17 +92,23 @@ export function useThingAddress(own: string | undefined, onNamesChanged: () => v
 			const mine = before.id === id;
 			const taken = (reference: string) => reference !== before.id && !!urlName && reference.split('/').pop() === urlName;
 			if (!mine && !before.same.some(taken)) return;
+			if (!mine && latest.current.given && taken(latest.current.given)) {
+				open.current = { ...before, reference: before.id, address: before.id, moved: true };
+				show();
+				reopen();
+				return;
+			}
 			const names = addressReferences(before.id, mine ? urlName : undefined, latest.current.username);
 			// A freed name goes on meaning this Thing here; one that another Thing has now does not.
 			const kept = mine ? before.same : before.same.filter((reference) => !taken(reference));
 			// The name in the address may be the one that was freed: read by id.
-			open.current = { ...before, reference: before.id, same: [...new Set([...names, ...kept])], address: names[0], ...(mine ? {} : { visit: latest.current.visit }) };
+			open.current = { ...before, reference: before.id, same: [...new Set([...names, ...kept])], address: names[0] };
 			show();
 			latest.current.onNamesChanged();
 		};
 		window.addEventListener(URL_NAMES_CHANGED, changed);
 		return () => window.removeEventListener(URL_NAMES_CHANGED, changed);
-	}, [show]);
+	}, [show, reopen]);
 
 	return { reference, onOpen };
 }

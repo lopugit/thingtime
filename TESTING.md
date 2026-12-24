@@ -10654,7 +10654,8 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       remix run test:url-name-address:browser`: a page whose setup sets page state
       opens by id, page key, short name and full name with one setup run and its
       data; query, hash, filters, stored state and Back stay; naming, renaming,
-      freeing and moving a name keep the open page; a real navigation starts new
+      freeing and moving a name keep the open page and its unsaved edits; after a
+      move, a changed query and Edit stay on that page; a real navigation starts new
       state and never gets a result of the page before it.
 - [ ] Before a merge that touches ids, names, keys or their lookups, run these
       by hand, because no workflow runs an integration suite: `test:url-names`,

@@ -19,7 +19,9 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   dropped the result of the page setup, so sources failed with "Input … is
   required". The address now changes without a navigation: page state, filters,
   the setup, reads and the Back button stay as they are, also when you set,
-  change, move or free a name while the page is open. **Claude (AI)**
+  change, move or free a name while the page is open. Unsaved page edits stay too.
+  If another Thing takes the name that opened the page, the page loads again by
+  its id. Back in an app also finds its entry after the address changed. **Claude (AI)**
 - 2026-12-25: **A credential reaches a conversation or a recording only with its
   scope and inside its own limits.** The chat and recordings routes keep to the
   read limit, the audience and "only its own things". Chats and messages are read

@@ -340,6 +340,8 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 	// has already painted under another user, target or hidden-link key.
 	if (stateScope !== scopeKey && isOpenPageById(stateScope, scopeKey, resolved?.page?.id)) {
 		setStateScope(scopeKey);
+		// The same page, so the read by id must not replace unsaved edits.
+		appliedTargetRef.current = targetKey;
 	} else if (stateScope !== scopeKey) {
 		generationRef.current++;
 		setStateScope(scopeKey);

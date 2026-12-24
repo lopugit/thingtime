@@ -18,7 +18,9 @@ settings. Through the API it is `/api/v1/things/url-names`
 
 `/p` and `/t` open pages. `/thing` opens any Thing. In the owner's browser the
 address changes to `/p/<username>/<name>`, also from the short form. That is not a
-navigation: the page keeps its state, its setup result and its reads. **Copy link**
+navigation: the page keeps its state, its setup result and its reads. One case
+loads the page again: another Thing takes the name that opened it. The page then
+opens by its id, after its unsaved edits are saved or discarded. **Copy link**
 and share links use that form, and so do the canonical address and link previews
 of a public page. The short form depends on who opens it, so do not share it.
 

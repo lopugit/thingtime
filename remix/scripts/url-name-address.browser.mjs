@@ -26,7 +26,7 @@ const vite = await createServer({
 	server: { host: '127.0.0.1', port: ports.web, strictPort: true, hmr: false },
 	plugins: [{ name: 'url-name-address-fixture', configureServer(server) {
 		server.middlewares.use(async (request, response, next) => {
-			if (!/^\/(p|t|thing|start)(\/|\?|$)/.test(request.url || '')) return next();
+			if (!/^\/(p|t|thing|start|builder)(\/|\?|$)/.test(request.url || '')) return next();
 			try {
 				response.setHeader('content-type', 'text/html');
 				response.end(await server.transformIndexHtml(request.url, html));
@@ -181,26 +181,93 @@ async function exercise(context, profile) {
 		assert.equal(await page.getByText('Delivery round').first().isVisible(), true);
 		await page.close();
 	}
-	// 5. A name that moves to another Thing: this page keeps its state, a link to
-	// the name opens the other one, and neither shows a result of the other.
-	{
-		const { page, calls } = await open(context, `/p/${NAME}`);
-		await shown(page, 'before the move', calls);
-		await page.getByRole('button', { name: 'Remember a note' }).click();
+	// 5. A name that moves to another Thing while its page is open. The router may
+	// still have the name, so that page loads again by its id; no change of the
+	// query opens the other Thing, and a link to the name does.
+	const move = async (page, calls) => {
 		calls.other = true;
 		calls.named = null;
 		await page.evaluate(([id, name]) => window.dispatchEvent(new CustomEvent('thingtime:url-names-changed', { detail: { id, urlName: name } })), [OTHER, NAME]);
+	};
+	for (const [reference, setups] of [[ID, 1], [KEY, 1], [NAME, 2], [`ada/${NAME}`, 2]]) {
+		const { page, calls } = await open(context, `/p/${reference}?view=map#stops`);
+		await shown(page, 'before the move', calls);
+		await page.getByRole('button', { name: 'Remember a note' }).click();
+		await page.waitForFunction(() => document.querySelector('#fixture-state').innerText.endsWith('note kept'));
+		await move(page, calls);
 		await page.waitForFunction((path) => location.pathname === path, `/p/${ID}`);
+		await page.waitForTimeout(500);
+		await shown(page, 'after the move', calls);
+		assert.equal(await page.locator('#fixture-state').innerText(), 'Route route-7, view map, note kept');
+		assert.equal(await address(page), `/p/${ID}?view=map#stops`);
+		const setupRuns = calls.setups;
+		await page.evaluate(() => window.fixtureNavigate('?view=list'));
+		await page.waitForFunction(() => document.querySelector('#fixture-state')?.innerText.includes('view list'));
 		await page.waitForTimeout(300);
-		assert.equal(await page.locator('#fixture-state').innerText(), 'Route route-7, view , note kept');
-		assert.equal(calls.setups, 1);
+		assert.equal(await address(page), `/p/${ID}?view=list`);
+		assert.equal(await page.getByText('Other round').count(), 0, 'a change of the query keeps the page');
+		assert.equal(setupRuns, setups, `setup runs of ${reference}`);
+		assert.equal(calls.reads.at(-1) === ID || calls.reads.at(-1) === reference, true);
 		await page.evaluate((path) => window.fixtureNavigate(path), `/p/ada/${NAME}`);
 		await page.getByText('Other round').first().waitFor();
-		await page.waitForTimeout(700);
+		await page.waitForFunction(() => document.querySelector('#fixture-state').innerText.startsWith('Route route-8'));
 		assert.equal(await address(page), `/p/ada/${NAME}`);
-		assert.equal(await page.locator('#fixture-state').innerText(), 'Route route-8, view , note');
-		assert.equal(calls.setups, 2);
+		await page.evaluate(() => localStorage.clear());
 		await page.close();
+	}
+	// Edit in the Builder opens the editor of the same page, by its id or by the moved name.
+	for (const reference of [ID, NAME]) {
+		const { page, calls } = await open(context, `/builder?page=${reference}&mode=view`);
+		await page.getByText('Delivery round').first().waitFor();
+		const wide = page.getByRole('button', { name: 'Edit', exact: true });
+		const compact = page.getByRole('button', { name: 'Page mode: View' });
+		await wide.or(compact).first().waitFor();
+		await move(page, calls);
+		await page.waitForTimeout(300);
+		const before = calls.reads.length;
+		if (await wide.isVisible()) await wide.click();
+		else {
+			await compact.click();
+			await page.getByRole('menuitemradio', { name: 'Edit' }).click();
+		}
+		await page.waitForFunction(() => new URLSearchParams(location.search).get('mode') === 'edit');
+		await page.waitForTimeout(500);
+		assert.ok(calls.reads.slice(before).every((id) => id === ID), `Edit reads only this page: ${calls.reads}`);
+		assert.ok(await page.getByText('Delivery round').count());
+		assert.equal(await page.getByText('Other round').count(), 0);
+		await page.close();
+	}
+	// Unsaved edits stay after a rename, and a page whose name moved waits for them.
+	{
+		const { page, calls } = await open(context, `/p/ada/${NAME}?draft=1`);
+		const text = () => page.locator('#fixture-draft').innerText();
+		const drafted = (value) => page.waitForFunction((expected) => document.querySelector('#fixture-draft')?.innerText === expected, value, { timeout: 5000 }).catch(async () => { throw new Error(`expected "${value}", got "${await text()}"`); });
+		await drafted(`${ID} clean ready: app`);
+		await page.getByRole('button', { name: 'Change blocks' }).click();
+		await drafted(`${ID} dirty ready: mine`);
+		calls.named = 'second-name';
+		const before = calls.reads.length;
+		await page.evaluate((id) => window.dispatchEvent(new CustomEvent('thingtime:url-names-changed', { detail: { id, urlName: 'second-name' } })), ID);
+		for (let tries = 0; calls.reads.length === before && tries < 100; tries += 1) await page.waitForTimeout(20);
+		assert.equal(calls.reads.at(-1), ID, 'read by its id');
+		await page.waitForTimeout(300);
+		await drafted(`${ID} dirty ready: mine`);
+		await page.close();
+
+		const moved = await open(context, `/p/ada/${NAME}?draft=1`);
+		await moved.page.getByRole('button', { name: 'Change blocks' }).click();
+		await moved.page.waitForFunction(() => document.querySelector('#fixture-draft').innerText.includes('dirty'));
+		await move(moved.page, moved.calls);
+		await moved.page.waitForTimeout(400);
+		await moved.page.evaluate(() => window.fixtureNavigate('?draft=2'));
+		await moved.page.waitForTimeout(400);
+		assert.equal(await moved.page.locator('#fixture-draft').innerText(), `${ID} dirty ready: mine`, 'the unsaved edits stay');
+		assert.equal(await address(moved.page), `/p/${ID}?draft=2`);
+		await moved.page.evaluate(() => { window.fixtureSameDocument = true; });
+		await moved.page.getByRole('button', { name: 'Discard' }).click();
+		await moved.page.waitForFunction((value) => !window.fixtureSameDocument && document.querySelector('#fixture-draft')?.innerText === value, `${ID} clean ready: app`);
+		assert.equal(moved.calls.reads.at(-1), ID);
+		await moved.page.close();
 	}
 	// 6. A real navigation starts new page state, also to another Thing while the
 	// setup of the first one still runs.
@@ -228,7 +295,9 @@ async function exercise(context, profile) {
 		const reads = [];
 		await page.route(origin + '/api/v1/things?**', (route) => { reads.push(new URL(route.request().url()).search); return route.fulfill({ json: { ok: true, thing: { ...thingOf(NAME), thingtime: ['data'], crystal: { title: 'Fixture notes' } } } }); });
 		await page.goto(`${origin}/thing/${reference}?from=things#data`);
-		await page.waitForFunction((path) => location.pathname === path, `/thing/ada/${NAME}`);
+		await page.waitForFunction((path) => location.pathname === path, `/thing/ada/${NAME}`, { timeout: 10000 }).catch(async () => {
+			throw new Error(`/thing/${reference} (${profile}) stays at ${JSON.stringify({ address: await address(page), reads, errors: calls.errors, text: (await page.locator('body').innerText()).slice(0, 400) })}`);
+		});
 		await page.getByText('Fixture notes').first().waitFor();
 		assert.equal(await address(page), `/thing/ada/${NAME}?from=things#data`);
 		assert.equal(await page.evaluate(() => window.fixtureLocations.filter((key, at, all) => key !== all[at - 1]).length), 1, 'the router saw no navigation');

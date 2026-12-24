@@ -4,6 +4,8 @@ import { ChakraProvider } from '@chakra-ui/react';
 import { createBrowserRouter, Link, RouterProvider, useLocation } from 'react-router';
 import { ThingtimeContext } from '../app/Providers/ThingtimeProvider';
 import LiveWebpage from '../app/components/Builder/LiveWebpage';
+import { useWebpageDraft } from '../app/components/Builder/useWebpage';
+import { useThingAddress } from '../app/components/Sharing/useThingAddress';
 import ThingPage from '../app/routes/thing';
 
 // The real /p, /t and /thing pages, on the same routes as app/routes.tsx. The
@@ -15,7 +17,23 @@ function Probe({ children }: { children: React.ReactNode }) {
 	React.useEffect(() => { seen.push(location.key); }, [location.key]);
 	return <>{children}</>;
 }
-const page = <Probe><LiveWebpage /></Probe>, thing = <Probe><ThingPage /></Probe>;
+// /p shows a page only; ?draft edits it, as an editor that is open by its name does.
+function Draft() {
+	const refresh = React.useRef<() => void>(() => undefined);
+	const { reference, onOpen } = useThingAddress(undefined, () => refresh.current());
+	const draft = useWebpageDraft(React.useMemo(() => ({ kind: 'id' as const, id: reference! }), [reference]));
+	refresh.current = draft.refresh;
+	const page = draft.resolved?.page;
+	React.useEffect(() => onOpen(page, draft.dirty), [onOpen, page, draft.dirty]);
+	return <>
+		<p id="fixture-draft">{`${page?.id} ${draft.dirty ? 'dirty' : 'clean'} ${draft.loading ? 'loading' : 'ready'}: ${draft.blocks.map((block) => block.id).join(',')}`}</p>
+		<button onClick={() => draft.setBlocks([{ id: 'mine', type: 'text', text: 'Mine' }])}>Change blocks</button>
+		<button onClick={draft.discardDraft}>Discard</button>
+	</>;
+}
+const PublicPage = () => new URLSearchParams(useLocation().search).has('draft') ? <Draft /> : <LiveWebpage />;
+const page = <Probe><PublicPage /></Probe>, thing = <Probe><ThingPage /></Probe>;
+const BuilderFixture = () => <LiveWebpage builderPageId={new URLSearchParams(useLocation().search).get('page')!} />;
 const user = { id: 'fixture-owner', username: 'ada', accountKind: 'user' };
 const router = createBrowserRouter([{
 	id: 'root', loader: () => ({ user, dataPlane: 'home' }), shouldRevalidate: () => false,
@@ -23,6 +41,7 @@ const router = createBrowserRouter([{
 		{ path: '/start', element: <Link to={`${new URLSearchParams(window.location.search).get('to')}`}>Open it</Link> },
 		{ path: '/p/:id', element: page }, { path: '/p/:username/:name', element: page },
 		{ path: '/t/:id', element: page }, { path: '/t/:username/:name', element: page },
+		{ path: '/builder', element: <BuilderFixture /> },
 		{ path: '/thing/:id', element: thing }, { path: '/thing/:username/:name', element: thing }
 	]
 }]);
