@@ -752,7 +752,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   or choose **Interact** to use the page while editing; nothing it changes is
   stored and no Action runs. A block that the page hides now can be chosen under
   **Blocks**, and **Back to live** hides it again. Hovering no longer redraws
-  the page. Layout and Builder are unchanged. **Claude (AI)**
+  the page. A page with **Fill the screen** keeps its frame in Edit. Layout and
+  Builder are unchanged. **Claude (AI)**
 - 2026-12-24: **Lopu follows the token's scopes.** A chat reply for an access
   token or a connected app uses Things with that credential's own permissions,
   read limits, audience and name rules, like the direct routes. **Chat with

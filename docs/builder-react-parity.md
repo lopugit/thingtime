@@ -131,15 +131,23 @@ keys, and a click in any row selects the block that draws every row. Hold Alt
 example to open the view you want to edit. While you use the page from Edit:
 
 - Page state and item state stay in memory. They start from what the browser has
-  stored (`persist`) and are never written back.
+  stored (`persist`) and are never written back. Query links, `$ui query` and
+  `$ui back` change that state too, not the address.
 - No Action runs from a click, a key or a field change, because nothing tells an
   Action that only reads from one that writes. `$install`, search, app commands
   and links that leave the page do not run either.
+- Dialogs open over the page but are not modal, so the Builder's controls work.
 - Comments, uploads, service workspaces and native screens can only be selected.
 
 A block that the page does not draw now, such as one in the other branch of a
 condition, can be selected in **Blocks** or the block path. Edit then draws it
 until you clear the selection or choose **Back to live**. This is never saved.
+
+The activation runs once while the Builder has the page open, also after a save.
+A page with **Fill the screen** keeps its frame in Edit, sized to the area above
+the Builder bar and beside the Inspector (on a phone the Inspector covers it).
+Such a page has no "Add a block" line below it: use the + in the block toolbar.
+An empty container without a size gets a dashed box in Edit only.
 
 Edit draws through View's render path. `liveCanvasGuard.ts` takes the clicks and
 keys before the page does, and `liveSelection.ts` finds the drawn copies of a

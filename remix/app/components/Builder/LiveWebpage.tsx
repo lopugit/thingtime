@@ -127,8 +127,8 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 	const activationSession = React.useRef<ActivationSession['current']>(null);
 	const editSession = React.useMemo<PageEditSession | null>(() => (editorMode === 'edit' ? { interacting: { current: false } } : null), [editorMode]);
 	// An app page keeps the ordinary scrolling canvas in Layout and Builder,
-	// which draw its parts, and in the padded container preview. A device-size preview fills its own
-	// frame; only the page itself resizes the page frame.
+	// which draw its parts, and in the padded container preview. A device-size
+	// preview fills its own frame; only the page itself resizes the page frame.
 	const appPage = fillScreen && livePage && !(editorMode && viewport?.presentation === 'container');
 	const appFrame = appPage && !(editorMode && viewport);
 	const changeMode = (mode: SeamlessMode) => {

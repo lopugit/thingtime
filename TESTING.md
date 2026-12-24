@@ -225,6 +225,19 @@ at 1280px and 360px, and covers every point below except the last two.
       live** or Esc. The page's blocks do not change.
 - [x] 2026-12-25: Going to View does not run the activation again, keeps its
       result, and may write. Layout and Builder draw the same parts as before.
+- [x] 2026-12-25: A page with **Fill the screen** keeps its frame in Edit, above
+      the Builder bar and, from 680px, beside the Inspector. The document does not
+      scroll; the page's own list does. A click in the scrolled list selects its
+      template, and the outline follows the scroll. Layout and Builder scroll.
+- [x] 2026-12-25: Clicks in link text while typing it do not follow the link.
+- [x] 2026-12-25: A `tt-dialog` that opens by itself leaves the Builder's bar,
+      Inspector and Save usable in Edit. In View it is modal.
+- [x] 2026-12-25: Query links, `$ui query` and `$ui back` used in Edit leave the
+      address and the stored page state alone; View starts from the stored state.
+- [x] 2026-12-25: Saving, and going through Layout, do not run the activation
+      again. Another activation setting does.
+- [x] 2026-12-25: The same text edit saves the same blocks from Edit and from
+      Builder, with `{item.name}` and never the drawn value.
 - [ ] A saved app page with a real map and real sources, signed in as its owner.
 - [ ] A shared page opened by a collaborator: reads stay read-only or wait for
       consent, as in View.
@@ -396,8 +409,8 @@ page frame and footer at 1280px and 360px with a synthetic page and map SDK.
 - [ ] Moving from an app page to any other page restores scrolling and the footer.
 - [ ] A page without `viewport` looks and scrolls as before.
 - [ ] Builder, Page, **Fill the screen (app page)** is off by default. Ticking it
-      shows in View before saving, survives Save and reload, and unticking
-      clears it. Edit and Layout keep the scrolling canvas.
+      shows in Edit and View before saving, survives Save and reload, and unticking
+      clears it. Edit shows it too; Layout and Builder keep the scrolling canvas.
 - [ ] `fitPadding` keeps fitted points clear of a sheet and refits when its
       page-state value changes. `onMapClick` runs on the map background, never
       on a marker, even when its label reads the selection and redraws.
