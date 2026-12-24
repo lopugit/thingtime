@@ -45,7 +45,7 @@ export const createDeviceTurnAction = (deps = dependencies) => async ({ request 
       if (prior.ok === false) return fail(prior.status, prior.error);
       if (prior.receipt) return json({ ok: true, receipt: prior.receipt }, { headers });
     }
-    const history = existing ? await deps.loadLopuHistory(user.id, existing.chat.id, { writer: null }) : null;
+    const history = existing ? await deps.loadLopuHistory(user.id, existing.chat.id, { writer: null, viewer: { id: user.id } }) : null;
     if (history?.ok === false) return fail(history.status, history.error);
     return json({ ok: true, history: history?.history ?? [] }, { headers });
   }

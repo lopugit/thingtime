@@ -18,6 +18,7 @@ import { LOPU_TEST_MODEL_ID } from '~/api/utils/ai/pricing';
 import { getScopedActor, scopedActorLive, type ScopedActor } from '~/api/utils/auth/scopedUser';
 import { patScopeCovers } from '~/api/utils/auth/patScopes';
 import { viewerOf } from '~/api/utils/things/things';
+import { chatReach } from '~/api/utils/lopu/credentialReach';
 import { assertLopuAccess, billingForProvider, lopuAccessResponse, resolveLopuBilling } from '~/api/utils/lopu/access';
 import { debitLopuUsage } from '~/api/utils/lopu/accounting';
 import { hasLopuChatProviderConfigured, lopuChatProviderMode, streamLopuChatTurn, type LopuVaultTurnProvider } from '~/api/utils/lopu/chat';
@@ -271,6 +272,8 @@ export const replyAsUser = async (request: Request, user: ScopedActor['user'] | 
   const viewer = { ...viewerOf(user, pat)!, username: user.username };
   if (pat && input.attachmentIds.length) return json({ ok: false, error: 'Files need the owner’s full session.' }, { status: 403 });
   if (pat && input.thingIds.length && !patScopeCovers(pat.scopes, 'things.read')) return json({ ok: false, error: 'Attached Things need the things.read permission.' }, { status: 403 });
+  const outside = actor && input.chatId ? await chatReach(actor, input.chatId) : null;
+  if (outside) return json({ ok: false, error: outside.error }, { status: outside.status });
   let previousRecoveryFailures = 0;
   if (input.continueFromRequestId) {
     if (!input.chatId) return json({ ok: false, error: 'A continuation requires its conversation.' }, { status: 400 });
@@ -444,7 +447,7 @@ export const replyAsUser = async (request: Request, user: ScopedActor['user'] | 
     }
 
     // --- history + the user turn ------------------------------------------
-    const loaded = await loadLopuHistory(user.id, chatId, { limit: HISTORY_TURNS, recalledFiles: allowances.lopuRecalledFiles, writer });
+    const loaded = await loadLopuHistory(user.id, chatId, { limit: HISTORY_TURNS, recalledFiles: allowances.lopuRecalledFiles, writer, viewer });
     const history = loaded.ok === false ? [] : loaded.history;
 
     // a conversation created by THIS request must not outlive a first turn
@@ -511,7 +514,7 @@ export const replyAsUser = async (request: Request, user: ScopedActor['user'] | 
         try {
           const attachedContent = await resolveLopuMedia(user.id, pat ? [] : [...input.attachmentIds, ...references.filter(ref => typeof ref.crystal === "object" && ref.crystal && "contentType" in ref.crystal).map(ref => ref.id), ...(loaded.ok ? loaded.attachmentIds ?? [] : [])], abort.signal);
           const generator = streamLopuChatTurn({
-            readNotes: createLopuNoteReader(user.id, persistedChatId, input.requestId, writer),
+            readNotes: createLopuNoteReader(user.id, persistedChatId, input.requestId, writer, viewer),
             readOnly: execution.scheduled,
             resolveActionActor: execution.scheduled ? undefined : resolveActionActor,
             readAccessMode: async () => {
