@@ -38,6 +38,16 @@ const fixture = () => {
 };
 const viewer = { id: 'copier', linkKeys: new Set(['shared-key']) };
 
+test('a copy records only the parts it holds, except for the owner', async () => {
+	for (const [id, rest] of [['copier', []], ['author', ['elsewhere']]] as const) {
+		const f = fixture(), recorded: any[] = [], { create } = f.deps;
+		(f.composition.root as any).sharedPartIds = ['component', 'elsewhere'];
+		const result = await forkComposition({ ...viewer, id }, f.composition, { ...f.deps, create: (owner, input, by, app, hooks) => { recorded.push(hooks?.sharedPartIds); return create(owner, input, by, app, hooks); } });
+		assert.equal(result.ok, true);
+		assert.deepEqual(recorded[0], [f.created[1].shareId, ...rest]);
+	}
+});
+
 test('fork creates independently owned media once, binds it transactionally and retargets every instance', async () => {
 	const f = fixture(); const before = JSON.stringify([...f.composition.docs]);
 	const result = await forkComposition(viewer, f.composition, f.deps);
@@ -46,6 +56,7 @@ test('fork creates independently owned media once, binds it transactionally and 
 	assert.equal(f.copied.length, 2);
 	assert.equal(f.copied[0].viewer.id, viewer.id);
 	assert.equal(f.copied[0].viewer.sharedRoot, 'page');
+	assert.deepEqual([...f.copied[0].viewer.linkThingIds], ['page'], 'a page that is shared by link is copied with its files');
 	assert.equal(f.copied[0].viewer.linkKeys, viewer.linkKeys);
 	assert.ok(f.copied.every((call) => call.signal instanceof AbortSignal));
 	assert.deepEqual(f.bound[0].ids, ['copy-att_source', 'copy-att_other']);
@@ -223,4 +234,30 @@ test('a changed source or new nested reply invalidates the snapshot before write
   assert.equal((await forkComposition(viewer, f.composition, f.deps)).ok, false);
   assert.equal(f.copied.length, 0);
  }
+});
+
+test('a copied Action points at the Things copied with it by exact id, never by key or name', async () => {
+	const f = fixture();
+	const schemaId = 'a1b2c3d4-0000-4000-8000-000000000001', strangerId = 'c1b2c3d4-0000-4000-8000-000000000003';
+	const doc = (shareId: string, thingtime: string, crystal: any): any => ({ shareId, ownerId: 'author', thingtime: [thingtime], acl: ['tt:user'], crystal });
+	const program = (list: string) => [
+		{ op: 'actions.invoke', action: 'save', inputs: { mode: 'save', list } },
+		{ op: 'compute', value: { [list]: strangerId } },
+		{ op: 'return', value: { ttExpr: ['concat', 'save ', 'list-schema ', list] } }
+	];
+	const action = doc('action', 'action', { name: 'Open', capabilities: [{ capability: 'actions.invoke', actions: ['save'] }], steps: program(schemaId) });
+	const save = doc('save-action', 'action', { name: 'Save', actionKey: 'save', steps: [{ op: 'return', value: 1 }] });
+	const row = doc('row', 'data', { schemaId, note: `See /things/${schemaId}`, link: schemaId });
+	for (const added of [action, save, row, doc(schemaId, 'schema', { name: 'list-schema', fields: [] })]) f.composition.docs.set(added.shareId, added);
+	f.composition.references.set('action:action:save', save);
+	let serial = 0;
+	f.deps!.uuid = () => `${serial++ % 10}0000000-0000-4000-8000-${String(serial).padStart(12, '0')}`;
+	const result = await forkComposition(viewer, f.composition, f.deps);
+	assert.equal(result.ok, true, JSON.stringify(result));
+	const copy = (kind: string, name?: string) => f.created.find((input) => input.thingtime[0] === kind && (!name || input.crystal.name === name));
+	const copiedSchema = copy('schema').shareId, copiedAction = copy('action', 'Open').crystal;
+	assert.ok(f.created.every((input) => /^[a-f]/.test(input.shareId)), 'A copied id can be an object key in a step');
+	assert.deepEqual(copiedAction.steps, [{ ...program(copiedSchema)[0], action: copy('action', 'Save').shareId }, ...program(copiedSchema).slice(1)]);
+	assert.deepEqual(copiedAction.capabilities, [{ capability: 'actions.invoke', actions: [copy('action', 'Save').shareId] }]);
+	assert.deepEqual(copy('data').crystal, { ...row.crystal, schemaId: copiedSchema }, 'What a row holds is not program text');
 });

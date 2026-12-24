@@ -58,7 +58,12 @@ export const loader = async ({ request }: { request: Request }) => {
 
   if (!target.isRemote) {
     const testEnvironment = agentTestEnvironment();
-    return json({ ...(await getLocalNitroStatus(target.requestOrigin)), ...(testEnvironment ? { testEnvironment } : {}) });
+    const [status, threads] = await Promise.all([
+      getLocalNitroStatus(target.requestOrigin),
+      // Only with `import()`: see the note at the top of that file.
+      import('~/api/utils/maps/routeWorker').then(({ routeThreadsStart }) => routeThreadsStart())
+    ]);
+    return json({ ...status, routeThreads: threads ? 'yes' : 'no', ...(testEnvironment ? { testEnvironment } : {}) });
   }
 
   try {

@@ -77,6 +77,12 @@ scalar match can reuse an accessible existing Data Thing with the same
 owner and schema before a new key is created. Existing rows retain their
 fields, placement and audience.
 
+A `folderId` on a `things.search` step limits it to rows directly in that
+folder. The step grammar is in `app/schemas/registry.ts`, the query in
+`app/api/utils/actions/execute.ts`, and `usesFolderSearch` in
+`app/schemas/authoredControls.ts` stops the client from saving one on a server
+that would drop it. Test: `app/api/utils/actions/searchFolder.test.mts`.
+
 ## Derived Thing metadata
 
 `ThingMetadataPanel.tsx` sits at the top of Thing detail pages. Its individually
@@ -207,6 +213,7 @@ request during read. See the Mac paged checklist in `TESTING.md`.
 | Builder identity, legacy detection and additive marker updates | `app/schemas/builderThing.ts`, `registry.ts`; `builder-thing` composes with the original content schema. Generic Things writes persist it for canonical Builder kinds; Builder-created data and app folders explicitly retain it. The marker grants no access and never chooses a renderer. |
 | Canonical Thing utilities: `createThing`, `updateThing`, `deleteThing`, `listThings`, `getThing`, `findViewableThing`, projections (`toPublicThings`, posts) | `app/api/utils/things/things.ts` (large; grep the export you need) |
 | Folder rules (`resolveFolderAssignment`, `FOLDER_UNFILEABLE`, cycle checks) | `app/api/utils/things/things.ts` (`folderId` handling) |
+| Keys, names and routes a limited access token, an app or a shared editor may save (`takesHeldName`, `changesName`; built-in names come from `thingNames.ts`); a lookup by a new name field needs a row there | `app/api/utils/things/tokenNames.ts` |
 | Bulk move/copy/delete/share | `app/routes/api/v1/things/bulk` |
 | Thing routes | `app/routes/api/v1/things/_things.tsx` (GET/POST/PATCH/PUT/DELETE) plus `export`, `import`, `fork`, `share`, `react`, `comment`, `save`, `vote`, `updown`, `views`, `search`, `feed`, `trending`, `rss`, `reveal`, `actions` |
 | Portable transfer (export plan, ZIP/JSON bundles, import) | `app/api/utils/things/exportTransfer.ts`, `importTransfer.ts`, `app/utils/thingTransfer/*` (client: `browser.ts`, `archive.ts`). Import gives every Thing a fresh ID and rewrites ID references between imported Things, including a Builder app folder's `metadata.entryPointThingId` |
@@ -1007,10 +1014,16 @@ enumerates only canonical files and folders.
 `thingtime=data` lists with exact `schemaId` and `parentId`; `excludeArchived=true`
 omits archived entries. `numericSummary.ts` streams the existing `listThings`
 projection and accumulates finite numbers without an item-count cap or a new
-index. It returns only a complete `summary.max`, or null for no numbers. Abort,
+index. It returns only a complete `summary.max`, or null for no numbers. Since
+1.89.0 an optional `folder` is passed to `listThings`, so it means what it means
+for a list: a folder ID for the Things directly in it, with the same refusals.
+(`root` leaves out Things that have a `parentId`, so a summary with it is always
+null.) A blank or repeated `folder` is a 400; it never drops the limit. Abort,
 pagination and access failures never return a partial maximum. This read does
 not allocate an atomic sequence. Focused tests cover filtering and complete
-pagination; real API acceptance must verify separate account/PAT boundaries.
+pagination (`numericSummary.test.ts`, in `test:things`); real API acceptance
+(`scripts/numeric-summary-acceptance.mjs`) must verify folders and separate
+account/PAT boundaries.
 
 
 ## Exact authorized counts and visible offset windows

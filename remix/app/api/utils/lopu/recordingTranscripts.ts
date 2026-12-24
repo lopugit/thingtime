@@ -1,11 +1,13 @@
+import type { ReadableRows } from './credentialReach';
 import { getHomeThingsCollection } from '../mongodb/collections';
 import { RECORDING_JOB_KIND } from './recordingsCore';
 import { recordingId, recordingJobState } from './recordingsStore';
 import { canReadRecordingTranscript, projectRecordingTranscript } from './recordingTranscriptProjection';
 
-export const readRecordingTranscripts = async (ownerId: string, attachmentIds: string[]) => {
+export const readRecordingTranscripts = async (ownerId: string, attachmentIds: string[], readable?: ReadableRows) => {
 	const things = await getHomeThingsCollection();
-	const attachments = await things.find({ ownerId, shareId: { $in: attachmentIds }, thingtime: 'attachment' }).toArray();
+	const allowed = async (rows: any[]) => readable ? readable(rows, (row) => [row.shareId, ...(row.targetId ? [row.targetId] : [])]) : rows;
+	const attachments = await allowed(await things.find({ ownerId, shareId: { $in: attachmentIds }, thingtime: 'attachment' }).toArray());
 	const targets = attachments.map((attachment: any) => attachment.targetId || attachment.shareId);
 	const jobIds = attachments.map((attachment: any, index: number) => recordingId('job', ownerId, targets[index], attachment.shareId));
 	const [parents, jobs] = await Promise.all([
@@ -20,7 +22,7 @@ export const readRecordingTranscripts = async (ownerId: string, attachmentIds: s
 	});
 	const ids = [...new Set(selections.flatMap(({ ids }) => ids))];
 	if (!ids.length) return [];
-	const comments = await things.find({ ownerId, shareId: { $in: ids }, thingtime: 'comment' }).toArray();
+	const comments = await allowed(await things.find({ ownerId, shareId: { $in: ids }, thingtime: 'comment' }).toArray());
 	const commentMap = new Map<string, any>(comments.map((row: any) => [row.shareId, row]));
 	return selections.flatMap(({ job, ids }) => {
 		const text = projectRecordingTranscript(ownerId, job.targetId, ids, commentMap);

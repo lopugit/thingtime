@@ -5,7 +5,7 @@ import React from 'react';
 import { useContentExecutionHeld } from '../Builder/ContentExecutionHold';
 import { isTransientBlockTarget, TRANSIENT_BLOCK_ACTION } from '../Builder/transientBlockActions';
 import { CATALOG_RECORD_ACTION } from '~/schemas/catalogRecordsSuite';
-import { LOCAL_UI_ACTION, MODIFIER_ACTION_INPUTS, linkOpensNatively, localQueryFormInput, modifierSelectionInput } from './localUiAction';
+import { LOCAL_UI_ACTION, MODIFIER_ACTION_INPUTS, linkOpensNatively, localQueryFormInput, modifierSelectionInput, rangeSelectionInput } from './localUiAction';
 import { useLocation, useNavigate } from 'react-router';
 import { useLidarScanActivation } from '../NativeBridge/LidarScanProvider';
 import { isLidarScanInput } from '../NativeBridge/lidarScanBridge';
@@ -14,6 +14,7 @@ import { useApi } from '~/hooks/useApi';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { gatherFormFields, useWebpageRuntime } from '~/components/Builder/webpageRuntime';
+import { NOT_RUN_IN_EDIT } from '../Builder/seamlessMode';
 import { ownsAuthoredControl } from '../Builder/authoredControlOwnership';
 import { MAP_POINT_ATTRIBUTE, captureActionInputs, formFieldsOf, submitControlFor } from '../Builder/componentFormFields';
 import { notifyComponentControlActivation } from '../Builder/componentControlActivation';
@@ -212,7 +213,13 @@ export const useTtActionClicks = (options?: {
 				// On macOS one Ctrl-primary press can emit both contextmenu and click.
 				if (event.ctrlKey && handledCtrlGesture.current === control) return;
 				if (event.ctrlKey) handledCtrlGesture.current = control;
-				localRef.current?.(modifier);
+				if (!modifier.range) { localRef.current?.(modifier.input); return; }
+				// Shift also extends the browser's text selection over the rows.
+				control.ownerDocument.getSelection()?.removeAllRanges();
+				const wrapper = event.currentTarget as HTMLElement;
+				const rows = Array.from(wrapper.querySelectorAll<HTMLElement>(`button[type=button][${MODIFIER_ACTION_INPUTS}], [data-tt-virtual-row]`))
+					.filter((row) => ownsAuthoredControl(wrapper, row) && !row.matches(':disabled, [aria-disabled="true"]') && row.checkVisibility?.() !== false);
+				localRef.current?.(rangeSelectionInput(modifier.input, rows.map((row) => row.getAttribute(MODIFIER_ACTION_INPUTS)), runtimeRef.current.selection));
 				return;
 			}
 			const action = control.getAttribute('data-tt-action') || '';
@@ -223,6 +230,7 @@ export const useTtActionClicks = (options?: {
 					const input = JSON.parse(control.getAttribute('data-tt-action-inputs') || '{}');
 					if (input && typeof input === 'object' && !Array.isArray(input)) {
 						if (input.op === 'native') {
+							if (runtimeRef.current.edit) { lopuRef.current(NOT_RUN_IN_EDIT); return; }
 							if (!activateLidar || !isLidarScanInput(input) || !control.matches('button[type=button]') ||
 								!event.nativeEvent.isTrusted || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
 							const issue = activateLidar(user?.id);
@@ -252,6 +260,12 @@ export const useTtActionClicks = (options?: {
 			if (action === REFRESH_ACTION) {
 				runtimeRef.current.refresh();
 				notifyComponentControlActivation(control);
+				return;
+			}
+			// Nothing here tells an Action that only reads from one that writes, so
+			// the Builder's Edit mode runs none from a click or a field change.
+			if (runtimeRef.current.edit) {
+				lopuRef.current(NOT_RUN_IN_EDIT);
 				return;
 			}
 			if (!signedIn && (!runtimeRef.current.sharedRun || action === INSTALL_ACTION)) {

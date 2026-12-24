@@ -1,7 +1,7 @@
 import { DEFAULT_FEATURE_LIMITS } from '../../api/utils/subscriptions/featureLimits';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { modifierSelectionInput, reducePageSelection, type PageSelection, reduceLocalUi } from './localUiAction';
+import { modifierSelectionInput, rangeSelectionInput, reducePageSelection, type PageSelection, reduceLocalUi } from './localUiAction';
 
 test('local choices and counters change only this instance and respect bounds', () => {
 	const defaults = { active: '1', on: true, count: 3 };
@@ -95,14 +95,14 @@ test('page selection keeps unique scalar items in gesture order and fences group
 		reducePageSelection(state, { op: 'toggle-member', key: 'pick', value, context });
 	let selection = update({}, 'a');
 	selection = update(selection, 'b');
-	assert.deepEqual(selection.pick, { items: ['a', 'b'], count: 2, context: 'group-a' });
+	assert.deepEqual(selection.pick, { items: ['a', 'b'], count: 2, context: 'group-a', anchor: 'b' });
 	selection = update(selection, 'a');
-	assert.deepEqual(selection.pick, { items: ['b'], count: 1, context: 'group-a' });
+	assert.deepEqual(selection.pick, { items: ['b'], count: 1, context: 'group-a', anchor: 'a' });
 	assert.equal(update(selection, {}), selection);
 	assert.equal(reducePageSelection(selection, { op: 'toggle-member', key: 'constructor', value: 'a' }), selection);
 	assert.equal(reducePageSelection(selection, { op: 'clear-selection', key: 'pick', context: 'group-b' }), selection);
 	const other = update(selection, 'c', 'group-b');
-	assert.deepEqual(other.pick, { items: ['c'], count: 1, context: 'group-b' });
+	assert.deepEqual(other.pick, { items: ['c'], count: 1, context: 'group-b', anchor: 'c' });
 	assert.deepEqual(reducePageSelection(other, { op: 'clear-selection', key: 'pick' }), {});
 	assert.deepEqual(reduceLocalUi({}, {}, { op: 'set', key: 'selection', value: 'legacy' }), { selection: 'legacy' });
 	assert.deepEqual(reduceLocalUi({}, {}, { op: 'set', key: 'collections', value: 'legacy' }), { collections: 'legacy' });
@@ -112,12 +112,60 @@ test('only an opted-in primary modifier gesture yields a page selection operatio
 	const click = { type: 'click', button: 0, detail: 1, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false };
 	const input = { op: 'toggle-member', scope: 'page', key: 'pick', value: 'first', context: 'group-a' };
 	const serialized = JSON.stringify({ ...input, extra: 'ignored' });
-	assert.deepEqual(modifierSelectionInput({ ...click, metaKey: true }, serialized), input);
-	assert.deepEqual(modifierSelectionInput({ ...click, ctrlKey: true }, serialized), input);
-	assert.deepEqual(modifierSelectionInput({ ...click, type: 'contextmenu', detail: 0, ctrlKey: true }, serialized), input);
+	const toggled = { input, range: false };
+	assert.deepEqual(modifierSelectionInput({ ...click, metaKey: true }, serialized), toggled);
+	assert.deepEqual(modifierSelectionInput({ ...click, ctrlKey: true }, serialized), toggled);
+	assert.deepEqual(modifierSelectionInput({ ...click, type: 'contextmenu', detail: 0, ctrlKey: true }, serialized), toggled);
 	for (const event of [click, { ...click, ctrlKey: true, detail: 0 }, { ...click, metaKey: true, button: 1 },
-		{ ...click, type: 'contextmenu', ctrlKey: true, button: 2 }, { ...click, ctrlKey: true, altKey: true }]) {
+		{ ...click, type: 'contextmenu', ctrlKey: true, button: 2 }, { ...click, ctrlKey: true, altKey: true }, { ...click, shiftKey: true }]) {
 		assert.equal(modifierSelectionInput(event, serialized), null);
 	}
 	assert.equal(modifierSelectionInput({ ...click, metaKey: true }, JSON.stringify({ ...input, op: 'native' })), null);
+	// Shift is a range gesture only where the author asked for one: with the
+	// mouse, and with Space or Enter on the focused row (a click of detail 0).
+	const ranged = JSON.stringify({ ...input, range: true });
+	for (const detail of [1, 0]) assert.deepEqual(modifierSelectionInput({ ...click, detail, shiftKey: true }, ranged), { input, range: true });
+	assert.deepEqual(modifierSelectionInput({ ...click, metaKey: true }, ranged), toggled);
+	assert.equal(modifierSelectionInput({ ...click, detail: 0 }, ranged), null);
+	assert.equal(modifierSelectionInput({ ...click, shiftKey: true, altKey: true }, ranged), null);
+	assert.equal(modifierSelectionInput({ ...click, type: 'contextmenu', shiftKey: true, ctrlKey: true }, ranged), null);
+});
+
+test('set-members replaces, adds and removes in one change and keeps an unchanged selection', () => {
+	const set = (state: PageSelection, values: unknown, mode?: string, context = 'route-a') =>
+		reducePageSelection(state, { op: 'set-members', key: 'pick', values, context, ...(mode ? { mode } : {}) });
+	const all = set({}, ['a', 'b', 'a', 3]);
+	assert.deepEqual(all.pick, { items: ['a', 'b', 3], count: 3, context: 'route-a' });
+	assert.equal(set(all, ['a', 'b', 3]), all);
+	assert.equal(set(all, ['b'], 'add'), all);
+	assert.deepEqual(set(all, ['c', 'a'], 'add').pick.items, ['a', 'b', 3, 'c']);
+	assert.deepEqual(set(all, ['a', 'z'], 'remove').pick.items, ['b', 3]);
+	assert.deepEqual(set(all, []).pick, { items: [], count: 0, context: 'route-a' });
+	// Another context starts fresh; anything malformed changes nothing.
+	assert.deepEqual(set(all, ['x'], 'add', 'route-b').pick, { items: ['x'], count: 1, context: 'route-b' });
+	for (const bad of [undefined, 'a', [{}], ['']]) assert.equal(set(all, bad), all);
+	assert.equal(set(all, ['a'], 'invert'), all);
+	const ticked = reducePageSelection(all, { op: 'toggle-member', key: 'pick', value: 'd', context: 'route-a' });
+	assert.equal(set(ticked, ['e'], 'add').pick.anchor, 'd', 'only a toggle moves the start of a range');
+});
+
+test('a Shift range follows the rows on the page and never crosses one that is not drawn', () => {
+	const row = (value: string, extra = {}) => JSON.stringify({ op: 'toggle-member', scope: 'page', key: 'pick', value, context: 'c', range: true, ...extra });
+	const toggle = (value: string) => ({ op: 'toggle-member' as const, scope: 'page' as const, key: 'pick', value, context: 'c' });
+	const picked = (anchor?: string, context = 'c'): PageSelection => ({ pick: { items: [], count: 0, context, ...(anchor ? { anchor } : {}) } });
+	const range = (value: string, rows: (string | null)[], selection: PageSelection) => rangeSelectionInput(toggle(value), rows, selection);
+	const rows = ['a', 'b', 'c', 'd'].map((value) => row(value));
+	const adds = (values: string[]) => ({ op: 'set-members', scope: 'page', key: 'pick', context: 'c', values, mode: 'add' });
+	assert.deepEqual(range('c', rows, picked('a')), adds(['a', 'b', 'c']));
+	assert.deepEqual(range('b', rows, picked('d')), adds(['b', 'c', 'd']));
+	assert.deepEqual(range('d', [rows[2], rows[0], rows[3], rows[1]], picked('c')), adds(['c', 'a', 'd']), 'a sorted list uses the order on screen');
+	// Nothing toggled yet, a filtered-out start, another context, an undrawn row between.
+	assert.deepEqual(range('c', rows, {}), toggle('c'));
+	assert.deepEqual(range('c', rows, picked()), toggle('c'));
+	assert.deepEqual(range('c', rows.slice(1), picked('a')), toggle('c'));
+	assert.deepEqual(range('c', rows, picked('a', 'other')), toggle('c'));
+	assert.deepEqual(range('c', [rows[0], null, rows[2]], picked('a')), toggle('c'));
+	assert.deepEqual(range('b', [rows[0], rows[1], null], picked('a')), adds(['a', 'b']));
+	// Rows of another list, rows without `range` and a row's second control.
+	assert.deepEqual(range('c', [rows[0], row('x', { key: 'other' }), row('y', { range: false }), row('z', { context: 'd' }), rows[2], rows[2]], picked('a')), adds(['a', 'c']));
 });

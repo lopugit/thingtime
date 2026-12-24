@@ -1,4 +1,4 @@
-import { isPageStateInput } from './localUiAction';
+import { PAGE_SELECTION_OPS, isPageStateInput } from './localUiAction';
 import { focusTarget, scrollToTarget } from '../Kinds/reveal';
 import { blurTarget, controlDialog, controlMedia, saveDownload } from '../Kinds/domEffects';
 
@@ -43,7 +43,7 @@ export const batchSteps = (input: Record<string, unknown>): Record<string, unkno
  * query, page selection). These redraw lists, so they run as a transition. */
 export const isPageInput = (input: Record<string, unknown>): boolean =>
 	(input.op === 'query' && input.scope === 'page') ||
-	(input.scope === 'page' && (input.op === 'toggle-member' || input.op === 'clear-selection')) ||
+	(input.scope === 'page' && PAGE_SELECTION_OPS.has(String(input.op))) ||
 	isPageStateInput(input);
 
 const nextFrame = (then: () => void) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => then()) : setTimeout(then, 16));

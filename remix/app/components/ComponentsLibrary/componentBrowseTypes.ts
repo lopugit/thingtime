@@ -4,6 +4,7 @@ import {
   LONGEST_TIMER_MS,
   MAX_ACTION_KEY_CHARS
 } from '~/schemas/registry';
+import { answersFirst } from '~/api/utils/things/nameOrder';
 import { DEFAULT_FEATURE_LIMITS, exceedsLimit } from '~/api/utils/subscriptions/featureLimits';
 import { parseSourceInputArgument, type SourceInputValue } from '~/schemas/sourceInputs';
 
@@ -37,6 +38,7 @@ export type BrowseComponentEntry = {
   tags: string[];
   createdAt: string;
   updatedAt: string;
+  givesWay?: true;
   reactionCounts: Record<string, number>;
   viewerReactions: string[];
   saved: boolean;
@@ -222,7 +224,8 @@ export const pickActiveSource = (
   const keyed = sources.filter(
     (source) => source.componentKey === options.key || source.familyKey === options.key || source.id === options.key
   );
-  if (keyed.length) return keyed.find(own) || keyed[0];
+  const mine = keyed.filter(own).sort((a, b) => answersFirst('component')(a.entry, b.entry));
+  if (keyed.length) return mine[0] || keyed[0];
   return sources.find(own) || sources[0];
 };
 

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { backupDigest, backupId, backupJson } from '../../../backups/manifest';
+import { backupDigest, backupId, backupIdentifier, backupJson } from '../../../backups/manifest';
 import type { BackupJobKind, BackupJobPhase, BackupJobView } from '../../../backups/workflow';
 import type { HashCheckpointRef } from './resumableHash';
 
@@ -44,7 +44,7 @@ export function parseBackupJobCursor(input: BackupJobCursor): BackupJobCursor {
 		![input.itemIndex, input.fileIndex, input.partIndex, input.itemsProcessed, input.rangePage, input.rangeIndex, input.inventoryExcluded].every(count) ||
 		!((input.snapshotSeconds === null && input.snapshotIncrement === null) ||
 			(count(input.snapshotSeconds) && count(input.snapshotIncrement) && input.snapshotSeconds <= 0xffffffff && input.snapshotIncrement <= 0xffffffff)) ||
-		!(input.inventoryLastId === null || id(input.inventoryLastId)) ||
+		!(input.inventoryLastId === null || backupIdentifier(input.inventoryLastId)) ||
 		!(input.planPage === null || count(input.planPage)) ||
 		![input.planHash, input.sealHash, input.headHash, input.rangeChainHash, input.rangeChainExpected, input.inventoryReferenceStateHash, input.restoreStateHash, input.catalogStateHash].every(value => value === null || backupDigest(value)) ||
 		![input.rangeOffset, input.bytesProcessed, input.manifestByteLength, input.inventoryBytes, input.chunksProcessed].every(decimal)) throw Error('Invalid protected backup cursor');

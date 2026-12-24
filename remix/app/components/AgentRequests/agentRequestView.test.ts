@@ -98,7 +98,7 @@ test('every catalog permission and audience is offered as a tick box', () => {
   const draft = initialApprovalDraft(null);
   const rows = draftScopeRows(draft);
   assert.deepEqual(rows.map(row => row.id), PAT_SCOPE_CATALOG.map(scope => scope.id));
-  for (const id of ['agents.report', 'actions.run', 'lopu.chat', 'lopu.voice', 'lopu.recordings']) assert.ok(rows.some(row => row.id === id), id);
+  for (const id of ['agents.report', 'agents.publish', 'actions.run', 'lopu.chat', 'lopu.voice', 'lopu.recordings']) assert.ok(rows.some(row => row.id === id), id);
   assert.equal(draftScopeSummary(draft), 'none ticked yet');
   // parent ticks the family; unticking one leaf keeps the rest
   let next = toggleDraftScope(draft, 'things');

@@ -62,6 +62,8 @@ const collection = {
   },
   countDocuments: async (query: any) => { reads.push({ query, count: true }); return rows.filter(row => matches(row, query)).length; },
   aggregate: (pipeline: any[]) => {
+    // The protected URL name of each projected Thing is no discussion content.
+    if (pipeline.some(stage => stage.$lookup?.as === 'urlName')) return { toArray: async () => [] };
     aggregates.push(pipeline);
     // Search candidates now join only ACL control rows before pagination. The
     // discussion paths above must still avoid aggregation/body hydration.
@@ -100,6 +102,7 @@ mock.module('../rateLimit/enforce', { namedExports: { enforceRateLimit: async ()
 const { listThings, getThing, countThings, getThings, getLibraryArchiveAction, setLibraryArchive, bulkThings } = await import('./things');
 const { loader } = await import('../../../routes/api/v1/things/_things.tsx');
 const { searchThings } = await import('./search');
+const readsChildren = (read: any) => !!read.query.targetId;
 const date = new Date('2026-09-21T00:00:00Z');
 const doc = (id: string, extra: any = {}) => ({ shareId: id, ownerId: 'author', thingtime: ['data'], acl: ['tt:all'], crystal: {}, schemaVersion: 2, createdAt: date, updatedAt: date, ...extra });
 const comment = (id: string, extra: any = {}) => doc(id, { thingtime: ['post', 'comment'], targetId: 'root', acl: ['tt:inherit'], crystal: { text: id, richText: { blocks: [{ type: 'paragraph', data: { text: 'Rich text' } }] } }, ...extra });
@@ -166,7 +169,7 @@ test('narrow root reads and the default generic discussion never hydrate private
     const body = result.post || result.discussion; assert.ok(body); unknownTotals(body);
     assert.equal(result.parent, null); assert.equal(result.root, null);
     assert.equal(JSON.stringify(result).includes('private-descendant'), false); assert.equal(JSON.stringify(result).includes('private-reply'), false);
-    assert.equal(reads.some(read => read.query.targetId), false, 'no child find query');
+    assert.equal(reads.some(readsChildren), false, 'no child find query');
   }
 });
 
@@ -427,7 +430,7 @@ test('batch exact reads preserve input order and duplicates, while denied/missin
   assert.equal(result.ok, true); if (!result.ok) return;
   assert.deepEqual(result.things.map(row => row?.id ?? null), ['own', null, null, 'public', 'public', 'hidden', null, null, null]);
   assert.equal(JSON.stringify(result).includes('must-not-appear'), false);
-  assert.equal(reads.some(read => read.query.targetId), false, 'batch reads never hydrate discussion descendants');
+  assert.equal(reads.some(readsChildren), false, 'batch reads never hydrate discussion descendants');
   const batch = reads.find(read => read.query.shareId?.$in?.includes('own'));
   assert.equal(batch.query.shareId.$in.filter((id: string) => id === 'public').length, 1, 'duplicates read once');
 });

@@ -33,7 +33,8 @@ const content = (thing: PublicThing, stored?: ThingDoc): TransferThing => ({
   ...(thing.tags === undefined ? {} : { tags: thing.tags }),
   ...(thing.folderId ? { folderId: thing.folderId } : {}),
   ...(thing.targetId ? { targetId: thing.targetId } : {}),
-  ...(stored && isAppWritten(stored) ? { appWritten: true as const } : {})
+  ...(stored && isAppWritten(stored) ? { appWritten: true as const } : {}),
+  ...(stored?.sharedPartIds ? { sharedPartIds: stored.sharedPartIds } : {})
 });
 
 export const exportTransferPlan = async (viewer: Viewer, input: {
@@ -281,6 +282,9 @@ export const exportTransferPlan = async (viewer: Viewer, input: {
         throw new PublicError('Archives require all their media; include files and links');
       }
     }
+    // Only the owner learns the ids of parts that the file does not hold.
+    for (const thing of plan.things) if (thing.sharedPartIds && stored.get(thing.id)?.ownerId !== viewer?.id)
+      thing.sharedPartIds = thing.sharedPartIds.filter((id) => included.has(id) || exportedMedia.has(id));
     validateChatArchiveRecords(plan);
     check();
     const refusal = transferLimitRefusal(plan, limits);

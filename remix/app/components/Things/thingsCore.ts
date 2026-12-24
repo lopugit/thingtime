@@ -30,6 +30,8 @@ export type ThingsThing = {
   visibility: string;
   acl: string[];
   linkKey?: string;
+  /** The primary chosen name in its address. */
+  urlName?: string;
   targetId: string | null;
   parentId?: string | null;
   folderId: string | null;
@@ -199,7 +201,7 @@ export const thingLink = (thing: Pick<ThingsThing, 'id' | 'thingtime'> & Partial
 };
 
 export const thingShareLink = (
-  thing: Pick<ThingsThing, 'id' | 'thingtime' | 'acl' | 'linkKey'>
+  thing: Pick<ThingsThing, 'id' | 'thingtime' | 'acl' | 'linkKey'> & Partial<Pick<ThingsThing, 'urlName' | 'author'>>
 ): string => sharePathForThing(thing);
 
 // The surfaces the universal page can send a viewer back to.

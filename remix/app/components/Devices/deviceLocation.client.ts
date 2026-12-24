@@ -19,10 +19,11 @@ export async function deviceLocationRequest(
 	scope: DeviceLocationScope,
 	path: string,
 	signal: AbortSignal,
-	body?: Record<string, unknown>
+	body?: Record<string, unknown>,
+	[feature, version] = body ? ['api.devices-observation-settings', '1.0.0'] : ['api.devices-observations', '1.0.0']
 ): Promise<Record<string, any>> {
 	if (window.location.origin !== scope.origin) throw new Error('Device origin changed.');
-	await requireThingtimeCapability(body ? 'api.devices-observation-settings' : 'api.devices-observations', '1.0.0', scope.origin);
+	await requireThingtimeCapability(feature, version, scope.origin);
 	signal.throwIfAborted();
 	const response = await fetch(scope.origin + path, {
 		method: body ? 'POST' : 'GET',
@@ -44,6 +45,11 @@ export async function readDeviceLocations(
 ): Promise<DeviceLocationPage> {
 	const query = new URLSearchParams({ deviceId: scope.deviceId, type: 'location', limit: '10', ...options });
 	return (await deviceLocationRequest(scope, '/api/v1/devices/observations?' + query, signal)) as DeviceLocationPage;
+}
+/** Asks the phone for a fresh fix and everything it has saved. It answers later, through its own upload. */
+export async function requestDeviceLocation(scope: DeviceLocationScope, signal: AbortSignal): Promise<'sent' | 'unreachable' | 'refused'> {
+	const body = { deviceId: scope.deviceId, type: 'location' };
+	return (await deviceLocationRequest(scope, '/api/v1/devices/observations', signal, body, ['api.devices-observations', '1.1.0'])).status;
 }
 export async function saveDeviceLocationSettings(
 	scope: DeviceLocationScope,

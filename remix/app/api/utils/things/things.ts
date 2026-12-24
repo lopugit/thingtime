@@ -16,9 +16,13 @@ import { THING_DEVICE_STORAGE_POLICY_KIND, THING_STORAGE_POLICY_INDEX_KIND, THIN
 import { relatedCommentPipeline, relatedInteractionPipeline, pagedThreadCounts, tallyRelatedUpdown, tallyRelatedPoll, type CountedPollVote, type CountedUpdown } from './relatedWindows';
 import { discussionAttachmentMap } from './discussionAttachments';
 import { builderThingUpdateKinds } from '../../../schemas/builderThing';
+import { givesWay, nameOrderStages, type NamedKind } from './nameOrder';
+import { idIsHeldName } from './thingNames';
 import { ownerFileSyncUploadOrigin, type FileSyncUploadOrigin } from '../../../fileSync/uploadOrigin';
 import { decodeDiscussionCursor, encodeDiscussionCursor, discussionCursorConfigured } from './discussionCursor';
+import { changesTranscript, keepTranscriptHash } from '../lopu/transcriptCheck';
 import { newThingMutationCapture, recordThingMutation, recordFolderPlacement, type ThingMutationCapture } from '../timeline/recordMutation';
+import { chosenIdWasUsed, recordIdReturnsTo } from '../timeline/publishedHead';
 import { lockFolderDestination, MAX_FOLDER_DEPTH } from './folderPlacement';
 import { isFolderThing, folderThingMatch } from '../../../schemas/folderThing';
 import { postThingReferences, type PostThingReference } from '../../../components/Feed/postThingReferences';
@@ -38,6 +42,10 @@ import { legacyThingReadsRequired } from '../mongodb/legacyThingLayout';
 import { findUserByUsername, pushUserRecentReaction, unpackSecure, projectProfilePresentation } from '../auth/users';
 import type { ImagePresentation } from '../../../components/Media/imagePresentation';
 import { toBin } from '../auth/binary';
+import { patScopeCovers } from '../auth/patScopes';
+import { credentialKindClause, credentialMayReadKind, isConversation } from '../messenger/conversationReads';
+import { actionPermissionFail, appTokenScopes } from '../actions/actionPermissions';
+import { actionProgramHash } from '../actions/runScope';
 import {
 	CONTROL_PLANE_STORAGE_THINGTIMES,
 	StorageMutationError,
@@ -117,6 +125,8 @@ import { parseGeo, publicGeo, geoRadiusClause, type GeoLocation, type StoredGeoL
 import { rankSubspacePosts } from '../subspaces/subspaceCore';
 import { updownTalliesFor } from './updown';
 import type { DefaultAlgorithmId } from '~/components/Feed/defaultAlgorithms';
+import { feedFilterClauses, type FeedFilter } from '../algorithms/feedFilter';
+import { canonicalTag } from './canonicalTag';
 import { emptyUpdownVotes, orderCommentPage, type CommentSort, type PublicUpdownVotes } from './updownCore';
 import {
 	assertSubspaceInteraction,
@@ -161,6 +171,8 @@ import { resolveViewStats } from './views';
 import { emitNotification, emitNotificationsBulk, type NotificationActor } from '../notifications/notifications';
 import { emitMentionNotifications } from '../notifications/mentions';
 import { deleteRunRows } from './actionRunRows';
+import { changesName, changesReferenceName, takesHeldName } from './tokenNames';
+import { primaryUrlNames, URL_NAME_THINGTIME } from './urlNameRows';
 import { appDataMarks, appDataThingIds, isAppWritten, trustedOwnData, type AppDataMark } from './appDataMembership';
 import { followerIdsOf, friendIdsOf, groupIdsOf } from '../users/social';
 import { ANONYMOUS_USER_NAME } from '~/utils/userIdentity';
@@ -258,6 +270,17 @@ export type ThingDoc = {
   /** Server only: an app's run wrote this row (things/appDataMembership.ts). An
    * empty value means that the app is no longer known, as after an import. */
   appWritten?: AppWritten;
+  /** Server only, see things/sharedParts.ts: the parts of the same owner that
+   * readers of this document may read through it, and the tokens that saved it.
+   * Absent = every part. */
+  sharedPartIds?: string[];
+  sharedPartTokens?: string[];
+  /** Server only, set once: the token that created this Thing and that cannot read
+   * or change all that its owner can. Such a Thing gives way to another one with
+   * the same name (things/nameOrder.ts). */
+  limitedCreator?: string;
+  /** Server only: the credential that wrote a Lopu chat or message (`ScopedActor.writer`). */
+  writtenBy?: string;
   tags?: string[];
   // Token grants: tt:token/<id> entries naming the personal-access-token
   // sessions (auth/patTokens.ts) whose sandboxed mutations may touch this
@@ -569,6 +592,11 @@ export type PublicThing = AppDataMark & {
   // viewers and when empty)
   tokenAcl?: string[];
   tokenAclRevision?: string;
+  // the primary name in this Thing's address (urlNames.ts); not sent to other
+  // viewers of a Thing that opens only by its exact link
+  urlName?: string;
+  // owner-only: any other Thing with the same name answers before this one
+  givesWay?: true;
   createdAt: string;
   updatedAt: string;
 };
@@ -586,7 +614,7 @@ export type PublicThing = AppDataMark & {
 export type Viewer = {
   id: string;
   username?: string | null;
-  pat?: { tokenId: string; onlyCreatedThings: boolean; sandboxReads?: boolean; visibility?: 'all' | 'public' | 'private' | 'hidden' } | null;
+  pat?: { tokenId: string; onlyCreatedThings: boolean; sandboxReads?: boolean; visibility?: 'all' | 'public' | 'private' | 'hidden'; createOnly?: true; noReads?: true; scopes?: readonly string[] } | null;
   friendIds?: ReadonlySet<string>;
   // external-account shareIds the viewer holds connections links to — serves
   // LEGACY tt:extacct/ audiences; loaded LAZILY (ensureExtAccountIds) only
@@ -857,6 +885,8 @@ const FEATURE_PROJECTION = {
 export type Fail = { ok: false; status: number; error: string };
 export const fail = (status: number, error: string): Fail => ({ ok: false, status, error });
 
+/** What a create answers when another Thing has, or had, the chosen id. */
+const ID_TAKEN = 'Post already exists';
 const storageMutationFail = (error: unknown): Fail | null => (error instanceof StorageMutationError ? fail(error.status, error.message) : null);
 
 const storedThingSizeBytes = (doc: Pick<ThingDoc, 'sizeBytes' | 'crystal' | 'extended' | 'tags'>): number =>
@@ -1033,7 +1063,7 @@ export const isFail = (value: unknown): value is Fail => !!value && typeof value
 // sandboxed tokens stay inside their own creations.
 export const viewerOf = (
   user: { id: string; username: string } | null,
-  pat?: { jti: string; onlyCreatedThings?: boolean; sandboxReads?: boolean; visibility?: 'all' | 'public' | 'private' | 'hidden' } | null
+  pat?: { jti: string; scopes?: string[]; onlyCreatedThings?: boolean; sandboxReads?: boolean; visibility?: 'all' | 'public' | 'private' | 'hidden' } | null
 ): Viewer =>
   user
     ? {
@@ -1044,7 +1074,10 @@ export const viewerOf = (
               pat: {
                 tokenId: pat.jti,
                 onlyCreatedThings: pat.onlyCreatedThings === true,
+                ...(pat.scopes ? { scopes: pat.scopes } : {}),
                 ...(pat.sandboxReads === true ? { sandboxReads: true } : {}),
+                ...(pat.scopes && !patScopeCovers(pat.scopes, 'things.update') ? { createOnly: true as const } : {}),
+                ...(pat.scopes && !patScopeCovers(pat.scopes, 'things.read') ? { noReads: true as const } : {}),
                 visibility:
                   pat.visibility === 'public' || pat.visibility === 'private' || pat.visibility === 'hidden' ? pat.visibility : 'all'
               }
@@ -1273,21 +1306,6 @@ export const withMatch = (base: Record<string, any>, ...clauses: Record<string, 
   return and.length > 1 ? { $and: and } : and[0] || {};
 };
 
-// Tags retain complete code points, never bisecting a surrogate pair, and lone
-// surrogates are dropped — stored tags must be well-formed UTF-16 so the
-// client's encodeURIComponent on a stored tag can never throw during render.
-// NFC normalization keeps composed and decomposed spellings of one visible
-// tag (NFD 'café' pasted from macOS vs typed NFC) in a single stored bucket.
-// components/Feed/hashtags.ts canonicalHashtag and Attachments/
-// attachmentUiCore.ts canonicalPostTags mirror this exactly.
-const canonicalTag = (value: string): string =>
-  Array.from(value.trim().toLowerCase().normalize('NFC'))
-    .filter((char) => {
-      const codePoint = char.codePointAt(0) ?? 0;
-      return codePoint < 0xd800 || codePoint > 0xdfff;
-    })
-    .join('');
-
 const sanitizeTags = (value: unknown): string[] | Fail => {
   if (value === undefined || value === null) return [];
   if (!Array.isArray(value)) return fail(400, 'tags must be a list');
@@ -1416,7 +1434,8 @@ const resolveFolderAssignment = async (
   ownerId: string,
   rawFolderId: unknown,
   thingtime: string[],
-  session?: any
+  session?: any,
+  viewer: Viewer = null
 ): Promise<{ ok: true; folderId: string | null } | Fail> => {
   if (rawFolderId === undefined || rawFolderId === null || rawFolderId === '') {
     return { ok: true, folderId: null };
@@ -1434,7 +1453,7 @@ const resolveFolderAssignment = async (
     ownerId,
     ...folderThingMatch()
   } as any, session ? { session } : {})) as any as ThingDoc | null;
-  if (!folder) return fail(404, 'Folder not found');
+  if (!folder || (await outsideTokenReads(viewer, folder))) return fail(404, 'Folder not found');
   return { ok: true, folderId: folder.shareId };
 };
 
@@ -1505,6 +1524,8 @@ export type CreateThingHooks = {
 	executionHold?: ContentExecutionHold;
 	/** Trusted: an app's run writes this Thing, or it copies one that an app wrote. */
 	appWritten?: AppWritten;
+	/** Trusted: the record that the copied or restored Thing had (sharedParts.ts). */
+	sharedPartIds?: string[];
 	uniqueKeys?: Binary[];
 	transaction?: ThingWriteTransaction;
 	timelineCapture?: ThingMutationCapture;
@@ -1580,6 +1601,16 @@ const definitionOverLimit = async (ownerId: string, kinds: string[], crystal: Re
   return refusal ? fail(413, refusal.error) : null;
 };
 
+// A token or app saves an Action only with every permission the whole Action
+// declares. A change that keeps what the Action does, like a rename, passes.
+const actionSaveFail = (viewer: Viewer, app: AppLens, kinds: string[], crystal: Record<string, unknown>, doc?: ThingDoc): Fail | null => {
+  if (!kinds.includes('action') || (!viewer?.pat && !app)) return null;
+  const denied = actionPermissionFail(app ? { scopes: appTokenScopes(app.scopes) } : viewer!.pat, crystal.capabilities);
+  if (!denied || !doc) return denied;
+  const stored = validateThingtimeCrystal(kinds, crystalOf(doc));
+  return !isFail(stored) && actionProgramHash(stored.crystal) === actionProgramHash(crystal) && stored.crystal.appData === crystal.appData ? null : denied;
+};
+
 export const createThing = async (
   ownerId: string,
   input: CreateThingInput,
@@ -1593,6 +1624,8 @@ export const createThing = async (
 		postAttachments: hooks.postAttachments
 	});
   if (isFail(validated)) return validated;
+	const denied = actionSaveFail(viewer, app, validated.thingtime, validated.crystal);
+	if (denied) return denied;
 	const overLimit = await definitionOverLimit(ownerId, validated.thingtime, validated.crystal, input.extended);
 	if (overLimit) return overLimit;
 	const activation = validated.thingtime.includes('webpage') ? parseWebpageActivation(validated.crystal.activationAction) : null;
@@ -1643,6 +1676,15 @@ export const createThing = async (
     ? input.shareId
     : sanitizeShareId(input.shareId);
   if (isFail(shareId)) return shareId;
+  // `/thing/<username>/…` is the address of that account's Things. Apps read by raw id only.
+  const account = !app && shareId?.includes('/') ? await findUserByUsername(shareId.slice(0, shareId.indexOf('/'))) : null;
+  if (account && String(account._id) !== ownerId) return fail(400, 'An id cannot start with the username of another account and a slash. Choose another id, or leave it out to get one.');
+  const credential = limitedCredential(viewer, app);
+  const nameHeld = await limitedNameFail(viewer, app, ownerId, validated.thingtime, validated.crystal, null, shareId);
+  if (nameHeld) return nameHeld;
+  if (shareId && (await idIsHeldName(ownerId, validated.thingtime, shareId))) {
+    return fail(409, 'This id is a name that references already use for another Thing. Choose another id, or leave it out to get one.');
+  }
 
   // App writes ride the ONE app-acl clamp (namespace.resolveAppScopedAcl):
   // only 'just this user' / 'users of this app' are expressible, widening to
@@ -1754,7 +1796,12 @@ export const createThing = async (
   // makes an unlisted thing reachable (canView honors it while acl says hidden)
   const linkKey = acl.includes(ACL_HIDDEN) ? generateLinkKey() : null;
 
-  const folderAssignment = await resolveFolderAssignment(ownerId, input.folderId, validated.thingtime, hooks.transaction?.session);
+  // A copy or a file brings its own record. A limited token gets the one that this save checks.
+  const parts = hooks.sharedPartIds && !namesAreLimited(viewer) ? { sharedPartIds: hooks.sharedPartIds } :
+    await sharedPartsFor(viewer, { shareId: shareId || randomUUID(), ownerId, thingtime: validated.thingtime, crystal: {}, acl } as unknown as ThingDoc, validated.crystal);
+  if (isFail(parts)) return parts;
+
+  const folderAssignment = await resolveFolderAssignment(ownerId, input.folderId, validated.thingtime, hooks.transaction?.session, viewer);
   if (isFail(folderAssignment)) return folderAssignment;
   if (validated.thingtime.includes('folder') && validated.crystal.builderApp === true && folderAssignment.folderId)
     return fail(400, 'Builder apps must be top-level folders');
@@ -1815,6 +1862,8 @@ export const createThing = async (
     updatedAt: now,
 		...(hooks.executionHold ? { executionHold: contentExecutionHold(hooks.executionHold) } : {}),
 		...(hooks.appWritten ? { appWritten: hooks.appWritten } : {}),
+		...parts,
+		...(credential && !app ? { limitedCreator: credential } : {}),
 		...(hooks.uniqueKeys?.length ? { uniqueKeys: hooks.uniqueKeys } : {}),
 		...(app ? appNamespaceStamp(app, sizeBytes) : {}),
 		...(hooks?.sourceDeviceId ? { sourceDeviceId: hooks.sourceDeviceId } : {})
@@ -1863,8 +1912,11 @@ export const createThing = async (
 
 	const timelineCapture = ownerId !== 'system' && !app?.sandbox && !hooks.recordsOwnHistory ? hooks.timelineCapture ?? newThingMutationCapture(viewer?.id ?? ownerId) : null;
   try {
-		if (doc.sharesPostAudience || billable || registeredApp || target || doc.folderId || hooks.afterInsert || timelineCapture || hooks.transaction || partitionAcl(acl, doc.appId).relational.length || tokenAclDoc.length) {
+		const chosenId = !!shareId && ownerId !== 'system';
+		if (chosenId || doc.sharesPostAudience || billable || registeredApp || target || doc.folderId || hooks.afterInsert || timelineCapture || changesTranscript(null, doc) || hooks.transaction || partitionAcl(acl, doc.appId).relational.length || tokenAclDoc.length) {
 			const write = async (session: any) => {
+				// The answer for an id that a Thing has now (the duplicate key below).
+				if (chosenId && await chosenIdWasUsed(things, ownerId, doc.shareId, credential, session)) throw new StorageMutationError(409, 'storage_conflict', ID_TAKEN);
 				if (doc.folderId) await lockFolderDestination(things, ownerId, doc.folderId, session, isFolderThing(doc) ? doc.shareId : undefined);
 				if (billable) await applyUserStorageDelta(ownerId, sizeBytes, session);
 				if (registeredApp) await applyAppStorageDeltaTransaction(registeredApp, sizeBytes, session);
@@ -1873,6 +1925,7 @@ export const createThing = async (
 				await things.insertOne(doc as any, { session });
         await syncPostAudience(things, session, null, doc);
 				if (hooks.afterInsert) await hooks.afterInsert(doc, session);
+				await keepTranscriptHash(things, null, doc, undefined, session);
 				if (timelineCapture) await recordThingMutation(things, null, doc, timelineCapture, session);
 				if (target) {
 					const touched = await things.updateOne({ shareId: target.shareId, tokenAclRevision: target.tokenAclRevision || { $exists: false }, aclRevision: target.aclRevision || { $exists: false } } as any, { $max: { updatedAt: now } }, { session });
@@ -1909,7 +1962,7 @@ export const createThing = async (
       // rather than risk refunding bytes for a document that was committed.
 			if (app?.sandbox) await refundAppStorage(app, sizeBytes);
       const keys = Object.keys(err?.keyPattern || {});
-      if (!keys.length || keys.includes('shareId')) return fail(409, 'Post already exists');
+      if (!keys.length || keys.includes('shareId')) return fail(409, ID_TAKEN);
       if (keys.includes('crystal.emoji')) return fail(409, 'Post already exists');
       // uniqueKeys collisions (username taken, email registered, …) — the
       // dedicated utils translate this into their own friendlier message
@@ -1965,14 +2018,22 @@ export const ensureOwnedDataThing = async (
 	schema: { id: string; name: string },
 	values: Record<string, unknown>,
 	folderId?: string,
-	match?: Record<string, string | number | boolean>
+	match?: Record<string, string | number | boolean>,
+	check?: () => void
 ): Promise<CreateThingResult> => {
 	const ownerId = viewer.id;
-	const digest = createHash('sha256').update(JSON.stringify([ownerId, intent.actionId, intent.key])).digest('hex');
-	const uniqueKey = toBin(`actionEnsure:${digest}`);
+	const keyFor = (...token: string[]) =>
+		toBin(`actionEnsure:${createHash('sha256').update(JSON.stringify([ownerId, intent.actionId, intent.key, ...token])).digest('hex')}`);
+	let uniqueKey = keyFor();
 	const things = await getThingsCollection();
 	const findExisting = async (): Promise<CreateThingResult | null> => {
-		const doc = await things.findOne({ uniqueKeys: uniqueKey }) as ThingDoc | null;
+		let doc = await things.findOne({ uniqueKeys: keyFor() }) as ThingDoc | null;
+		if (viewer.pat && tokenLimitsReads(viewer) && !(doc && await canViewInherited(doc, viewer))) {
+			// This token may not read the shared row, so it keeps a row of its own.
+			const ownKey = keyFor(viewer.pat.tokenId);
+			if (doc) uniqueKey = ownKey;
+			doc = await things.findOne({ uniqueKeys: ownKey }) as ThingDoc | null;
+		}
 		if (!doc) return null;
 		if (doc.ownerId !== ownerId || !thingtimeOf(doc).includes('data') || crystalOf(doc).schemaId !== schema.id
 			|| genericThingReadBlocked(doc) || doc.appId != null || doc.sandboxSpace != null || doc.sandboxExpiresAt != null
@@ -1992,15 +2053,15 @@ export const ensureOwnedDataThing = async (
 		// An indexed scalar equality can also match an array element. The
 		// expression requires equality to the whole field before adoption.
 		const exact = entries.map(([field, value]) => ({ $eq: [`$crystal.${field}`, { $literal: value }] }));
-		const candidate = await things.findOne({ ownerId, thingtime: 'data', ...trustedOwnData(), 'crystal.schemaId': schema.id,
-			appId: null, sandboxSpace: null, sandboxExpiresAt: null, ...matches, $expr: { $and: exact } }, { sort: { createdAt: 1, shareId: 1 } }) as ThingDoc | null;
+		const [candidate] = await findTokenReadable({ ownerId, thingtime: 'data', ...trustedOwnData(), 'crystal.schemaId': schema.id,
+			appId: null, sandboxSpace: null, sandboxExpiresAt: null, ...matches, $expr: { $and: exact } }, viewer, { sort: { createdAt: 1, shareId: 1 }, limit: 1, check });
 		if (candidate) {
 			if (genericThingReadBlocked(candidate) || await contentExecutionHeld(candidate) || !(await canViewInherited(candidate, viewer)))
 				return fail(409, 'The matching Thing is unavailable');
 			return { ok: true, doc: candidate };
 		}
 	}
-	const created = await createThing(ownerId, {
+	const create = () => createThing(ownerId, {
 		thingtime: ['data'],
 		acl: [ACL_OWNER],
 		folderId,
@@ -2008,6 +2069,12 @@ export const ensureOwnedDataThing = async (
 	}, viewer, null, { uniqueKeys: [uniqueKey] });
 	// The unique index serializes concurrent creates. Re-read after a failed
 	// create in case a winner committed while this request was being admitted.
+	const firstKey = uniqueKey;
+	let created = await create();
+	if (!isFail(created)) return created;
+	const winner = await findExisting();
+	if (winner || uniqueKey === firstKey) return winner ?? created;
+	created = await create();
 	return isFail(created) ? (await findExisting()) ?? created : created;
 };
 
@@ -2762,8 +2829,10 @@ export const toPublicPosts = async (docs: ThingDoc[], viewerInput: string | View
     viewer?.id ? savedTargetIds(viewer, allDocs.map((doc) => doc.shareId)) : Promise.resolve(new Set<string>())
   ]);
   const linkedIds = [...new Set([...allDocs, ...Array.from(related.commentsByTarget.values()).flatMap(entries => entries.flatMap(entry => entry.doc ? [entry.doc] : []))].flatMap(doc => postThingReferences(crystalOf(doc).thing).map(item => item.id)))];
-  const linkedDocs = await resolvePostLinkedThings(linkedIds, viewer);
-  const linkedPublic = await toPublicThings(linkedDocs, viewer);
+  // Without things.read, a post in an answer shows other Things as anyone sees them.
+  const embedViewer: Viewer = viewer?.pat?.noReads ? { id: '' } : viewer;
+  const linkedDocs = await resolvePostLinkedThings(linkedIds, embedViewer);
+  const linkedPublic = await toPublicThings(linkedDocs, embedViewer);
   const linkedById = new Map(linkedPublic.map(thing => [thing.id, thing]));
 
 
@@ -3020,7 +3089,7 @@ export const toPublicPosts = async (docs: ThingDoc[], viewerInput: string | View
       shareCount: liveShareCountOf(doc, related),
       isShare: !!shareTarget && thingtimeOf(doc).includes('share'),
       // only surface originals the viewer is allowed to see
-      shareOf: original && canView(original, viewer) ? project(original, false) : null,
+      shareOf: original && canView(original, embedViewer) ? project(original, false) : null,
       viewCount: viewStats.get(doc.shareId)?.viewCount || 0,
       viewStats: (() => {
         const stats = viewStats.get(doc.shareId);
@@ -3115,8 +3184,12 @@ export const toPublicThings = async (docs: ThingDoc[], viewerInput: string | Vie
   const projectedAcls = await readProjectedAcls(await getThingsCollection(), docs);
   const viewer = asViewer(viewerInput);
   const archiveProjection = includeLibraryArchive && !!viewer?.id && !viewer.pat && !isCustomMongoEndpointActive();
-  const [profiles, audiences, executionStates, appMark] = await Promise.all([resolveProfiles(docs.map((doc) => doc.ownerId)), resolveAudience ? resolvePublicAudiences(docs, viewer) : Promise.resolve(new Map<string, ResolvedAudience>()), contentExecutionStates(docs),
-    getThingsCollection().then((things) => appDataMarks(things, docs, viewer?.id))]);
+  const [profiles, audiences, executionStates, appMark, urlNames] = await Promise.all([resolveProfiles(docs.map((doc) => doc.ownerId)), resolveAudience ? resolvePublicAudiences(docs, viewer) : Promise.resolve(new Map<string, ResolvedAudience>()), contentExecutionStates(docs),
+    getThingsCollection().then((things) => appDataMarks(things, docs, viewer?.id)),
+    getThingsCollection().then((things) => primaryUrlNames(things, docs.map((doc) => doc.shareId)))]);
+  // An exact-link Thing tells its name to its owner only, also when it takes that audience from its parent.
+  const inherited = docs.filter((doc) => urlNames.has(doc.shareId) && viewer?.id !== doc.ownerId && aclOf(doc).includes(ACL_INHERIT));
+  if (inherited.length) for (const [id, { acl }] of await resolvePublicAudiences(inherited, viewer)) if (acl.includes(ACL_HIDDEN)) urlNames.delete(id);
   return Promise.all(docs.map(async (doc) => {
     // token grants are owner-facing management data, not audience — only the
     // owner's own credentials (session or their tokens) see them
@@ -3142,17 +3215,19 @@ export const toPublicThings = async (docs: ThingDoc[], viewerInput: string | Vie
       acl: projectedAcls.get(doc.shareId) || aclOf(doc),
       ...(doc.aclRevision ? { aclRevision: doc.aclRevision, aclEntryCount: doc.aclEntryCount } : {}),
       ...(linkKey ? { linkKey } : {}),
+      ...(urlNames.has(doc.shareId) && (viewer?.id === doc.ownerId || !aclOf(doc).includes(ACL_HIDDEN)) ? { urlName: urlNames.get(doc.shareId) } : {}),
       targetId: targetIdOf(doc),
       folderId: folderIdOf(doc),
       ...(archiveProjection && viewer?.id === doc.ownerId && !doc.appId && doc.libraryArchived === true
         ? { libraryArchived: true as const } : {}),
       ...(archiveProjection && viewer?.id === doc.ownerId && !executionStates.get(doc.shareId) && eligibleLibraryArchive(doc)
         ? { libraryArchiveEligible: true as const } : {}),
-      crystal: crystalOf(doc),
+      crystal: viewer?.pat && Array.isArray(doc.crystal?.lopu?.toolCalls) ? { ...doc.crystal, lopu: { ...doc.crystal.lopu, toolCalls: await readableReceipts(doc.crystal.lopu.toolCalls, viewer) } } : crystalOf(doc),
       extended: doc.extended ?? null,
       geo: publicGeo(doc.geo),
       tags: doc.tags || [],
       ...(tokenAcl.length ? { tokenAcl } : {}),
+      ...(viewer?.id === doc.ownerId && givesWay(doc) ? { givesWay: true as const } : {}),
       ...(viewer?.id === doc.ownerId && doc.tokenAclRevision ? { tokenAclRevision: doc.tokenAclRevision } : {}),
       createdAt: new Date(doc.createdAt).toISOString(),
       updatedAt: new Date(doc.updatedAt).toISOString(),
@@ -3208,12 +3283,72 @@ type AclMutationOptions = {
   captureTimeline?: boolean;
 };
 
+/** What a custom audience lets somebody who is not the owner do with this Thing. */
+const sharedAccess = async (doc: ThingDoc, enriched: Viewer): Promise<'none' | 'read' | 'write'> => {
+  if (!enriched || !aclOf(doc).includes(ACL_CUSTOM) || !(await canViewInherited(doc, enriched))) return 'none';
+  return aclCapabilityFor(evaluatedAcl(doc, enriched) || [], enriched, String(doc.ownerId)) === 'write' ? 'write' : 'read';
+};
+
+// The check of tokenNames.ts for a credential that reaches only a part of the
+// owner's Things: a token with a limit, a token that may only create, an app
+// that holds only its own data.
+const limitedNameFail = async (viewer: Viewer, app: AppLens, ownerId: string, kinds: string[], crystal: Record<string, unknown>, previous: ThingDoc | null, shareId?: string | null): Promise<Fail | null> => {
+  const pat = viewer?.pat;
+  if (!app && (!pat || viewer.id !== ownerId || !(changesAreLimited(viewer) || tokenLimitsReads(viewer)))) return null;
+  // A Thing without the mark answers like the owner's own, so its name is theirs to
+  // choose.
+  if (previous && !givesWay(previous) && changesReferenceName(kinds, crystalOf(previous), crystal))
+    return fail(403, 'Only the owner can change the key or name of this Thing');
+  // A schema runs nothing, so an app may go on saving its own under the same name.
+  if (app && previous && crystal.name === crystalOf(previous).name) kinds = kinds.filter((kind) => kind !== 'schema');
+  // A grant opens a Thing to a token that may only create, but it cannot change it.
+  const mayChange = async (holder: ThingDoc) => app ? holder.appId === app.appId :
+    !pat?.createOnly && !(await patSandboxBlocks(viewer, holder)) && !(await patVisibilityBlocksDoc(viewer, holder)) && (await canViewInherited(holder, viewer));
+  return (await takesHeldName({ ownerId, kinds, crystal, previous: previous && { shareId: previous.shareId, crystal: crystalOf(previous) }, shareId, mayChange }))
+    ? fail(403, `This ${app ? 'app' : 'token'} may not use this key, name, route or id: it belongs to a Thing the ${app ? 'app' : 'token'} may not change, or to Thingtime. Choose another one.`)
+    : null;
+};
+
+// The same for a person who may edit a Thing of somebody else.
+const sharedNameFail = async (viewer: Viewer, doc: ThingDoc, kinds: string[], crystal: Record<string, unknown>): Promise<Fail | null> => {
+  const before = crystalOf(doc);
+  if (changesName(kinds, before, crystal)) return fail(403, 'Only the owner can change the key, name or route of this Thing');
+  if (!((Number(crystal.version) || 0) > (Number(before.version) || 0))) return null;
+  const enriched = await withFriendIds(viewer);
+  const mayChange = async (holder: ThingDoc) =>
+    (await sharedAccess(holder, enriched)) === 'write' && !(await patSandboxBlocks(viewer, holder)) && !(await patVisibilityBlocksDoc(viewer, holder));
+  return (await takesHeldName({ ownerId: doc.ownerId, kinds, crystal, previous: { shareId: doc.shareId, crystal: before }, mayChange }))
+    ? fail(403, 'Only the owner can raise this version: the owner has another Thing with the same key or name')
+    : null;
+};
+
+/** The caller's own Thing, when this credential may read and change it: only then
+ * may it give the Thing a URL name, move one to it, or list its names. */
+export const findNameableThing = async (viewer: Viewer, id: string, session?: any): Promise<ThingDoc | null> => {
+  if (!viewer?.id) return null;
+  const doc = (await (await getThingsCollection()).findOne({ shareId: id, ownerId: viewer.id } as any, session ? { session } : {})) as unknown as ThingDoc | null;
+  if (!doc || genericThingReadBlocked(doc) || thingtimeOf(doc).includes(URL_NAME_THINGTIME) || doc.appId != null ||
+    !(await canViewInherited(doc, await withFriendIds(viewer))) || (await patSandboxBlocks(viewer, doc, session)) || (await writesWithoutReading(viewer, doc, session))) return null;
+  return doc;
+};
+
+/** Why a token may not write this URL name: it opens a Thing outside its reach,
+ * or (`taking`) it would answer before the key of one. Null for the owner. */
+export const urlNameWriteFail = async (viewer: Viewer, heldTargetId: string | null, taking: string | null, session?: any): Promise<Fail | null> => {
+  if (!viewer?.pat) return null;
+  // One answer for a name, an id and a key, so it does not say which of them the token cannot see.
+  const refused = fail(403, 'This name is not available to this token. Choose another one.');
+  if (heldTargetId && !(await findNameableThing(viewer, heldTargetId, session))) return refused;
+  if (!taking || !(changesAreLimited(viewer) || tokenLimitsReads(viewer) || viewer.pat.noReads)) return null;
+  if (!(await findNameableThing(viewer, taking, session)) && (await (await getThingsCollection()).findOne({ shareId: taking, ownerId: viewer.id } as any, { session, projection: { _id: 1 } }))) return refused;
+  return (await limitedNameFail(viewer, null, viewer.id, ['webpage'], { pageKey: taking }, null)) ? refused : null;
+};
+
 const aclManagementDoc = async (things: any, viewer: Viewer, id: string, session?: any, family: GrantFamily = 'audience'): Promise<ThingDoc | Fail> => {
   if (!viewer?.id) return fail(401, 'Unauthorized');
   const doc = await things.findOne({ shareId: id, ownerId: viewer.id }, session ? { session } : {});
-  if (!doc || genericThingReadBlocked(doc) || isProtectedThingtime(thingtimeOf(doc)) || doc.appId || await patSandboxBlocks(viewer, doc, session)) return fail(404, 'Thing not found');
+  if (!doc || genericThingReadBlocked(doc) || isProtectedThingtime(thingtimeOf(doc)) || (viewer.pat && isConversation(thingtimeOf(doc))) || doc.appId || await outsideTokenReads(viewer, doc) || await patSandboxBlocks(viewer, doc, session)) return fail(404, 'Thing not found');
   if (doc.aclGeneration !== undefined && !validRelationalAclRoot(doc)) return fail(409, 'The audience compatibility fence changed. Refresh before editing grants.');
-  if (await patVisibilityBlocksDoc(viewer, doc)) return patVisibilityFail(viewer);
   if (family === 'audience' && rootAcl(doc).includes(ACL_INHERIT)) return fail(400, 'Attached things inherit their target audience');
   if (family === 'run' && !thingtimeOf(doc).includes('action')) return fail(400, 'Only an Action can be shared to run');
   return doc as ThingDoc;
@@ -3232,6 +3367,12 @@ const mutateThingAclEntries = async (viewer: Viewer, id: string, input: readonly
   const write = async (session: any) => {
     const before = await aclManagementDoc(things, viewer, id, session, family);
     if (isFail(before)) throw new StorageMutationError(before.status, 'storage_conflict', before.error);
+    if (await writesWithoutReading(viewer, before, session)) throw new StorageMutationError(403, 'storage_conflict', tokenAudienceFail().error);
+    // An audience change is also an update, and pages answer by their last update.
+    const nameHeld = await limitedNameFail(viewer, null, before.ownerId, thingtimeOf(before), crystalOf(before), before);
+    if (nameHeld) throw new StorageMutationError(nameHeld.status, 'storage_conflict', nameHeld.error);
+    const parts = family === 'audience' ? await sharedPartsFor(viewer, before, crystalOf(before), (current) => remove ? current.filter((entry) => !parsed.includes(entry)) : [...current, ...parsed]) : {};
+    if (isFail(parts)) throw new StorageMutationError(parts.status, 'storage_conflict', parts.error);
     if (options.expectedAclRevision !== undefined && options.expectedAclRevision !== ((before as any)[fields.revision] || null))
       throw new StorageMutationError(409, 'storage_conflict', 'The audience changed after this edit was prepared');
     if (options.expectedAclGeneration !== undefined && options.expectedAclGeneration !== ((before as any)[fields.generation] || null) &&
@@ -3246,7 +3387,7 @@ const mutateThingAclEntries = async (viewer: Viewer, id: string, input: readonly
     const timelineBefore = capture && before.ownerId !== 'system' ? { ...before, acl: await readStoredAclEntries(things, before, session), aclGeneration: undefined } : null;
     const updatedAt = nextAclUpdatedAt(before.updatedAt);
     // Run grants leave the audience, its write fence and token grants untouched.
-    const doc = { ...before, updatedAt, ...(fields.value ? { aclWriteFenceAfter: updatedAt } : {}) };
+    const doc = { ...before, ...parts, updatedAt, ...(fields.value ? { aclWriteFenceAfter: updatedAt } : {}) };
     if ((doc as any)[fields.generation] !== undefined && (typeof (doc as any)[fields.generation] !== 'string' || !(doc as any)[fields.generation])) throw new StorageMutationError(409, 'storage_conflict', 'Grant generation is unavailable. Refresh and retry.');
     if ((doc as any)[fields.generation] === undefined) {
       await replaceRelationalAcl(things, doc, grantBaseline(before, family), session, family);
@@ -3287,7 +3428,7 @@ const mutateThingAclEntries = async (viewer: Viewer, id: string, input: readonly
     (doc as any)[fields.revision] = randomUUID();
     // Touching the exact root serializes grants with replacements/deletion.
     const updated = await things.updateOne({ _id: before._id, updatedAt: before.updatedAt, tokenAclRevision: before.tokenAclRevision || { $exists: false } }, {
-      $set: { ...(fields.value ? { [fields.value]: (doc as any)[fields.value], aclWriteFenceAfter: doc.aclWriteFenceAfter } : {}), [fields.generation]: revision, [fields.revision]: (doc as any)[fields.revision], [fields.count]: count, ...(family === 'audience' ? { aclLegacyRevision: doc.aclLegacyRevision === true, aclBaseline: doc.aclBaseline, aclBaselineVersion: doc.aclBaselineVersion } : {}), updatedAt: doc.updatedAt },
+      $set: { ...(fields.value ? { [fields.value]: (doc as any)[fields.value], aclWriteFenceAfter: doc.aclWriteFenceAfter } : {}), [fields.generation]: revision, [fields.revision]: (doc as any)[fields.revision], [fields.count]: count, ...(family === 'audience' ? { aclLegacyRevision: doc.aclLegacyRevision === true, aclBaseline: doc.aclBaseline, aclBaselineVersion: doc.aclBaselineVersion } : {}), ...parts, updatedAt: doc.updatedAt },
       ...(family === 'run' ? {} : { $unset: family === 'audience' ? { visibility: '' } : { createdByTokenId: '' } })
     }, { session });
     if (!updated.matchedCount) throw new StorageMutationError(409, 'storage_conflict', 'The Thing changed while its audience was being updated');
@@ -3415,6 +3556,7 @@ export const canView = (doc: ThingDoc, viewer: Viewer): boolean => {
   // private things (inherit acls are judged on their resolved terminal via
   // canViewInherited; a direct hit on one fails closed).
   if (patVisibilityBlocksAcl(viewer, aclOf(doc))) return false;
+  if (!credentialMayReadKind(viewer?.pat, thingtimeOf(doc), doc.crystal)) return false;
   // The token read fence outranks the owner short-circuit and every link or
   // found-post grant below: a read-fenced token acting AS the owner sees only
   // things proven to carry its tt:token grant (relationalAcl.ts).
@@ -3552,7 +3694,7 @@ export const canViewInherited = async (
     if (!patVisibilityBlocksAcl(viewer, aclOf(terminal)) && !tokenReadFenceBlocks(viewer, terminal) && await serviceWorkspaceCanRead(terminal, viewer)) return true;
     if (isCustomMongoEndpointActive()) return false;
     const foundViewer = await withFoundPostGrant(terminal, viewer, findByShareId);
-    if (terminal.aclGeneration) await prepareRelationalAcls(aclCollection || await getThingsCollection(), [terminal], foundViewer);
+    if (terminal.aclGeneration) await prepareRelationalAclsTogether(aclCollection, terminal, foundViewer);
     return canView(terminal, foundViewer);
   }
 
@@ -3629,6 +3771,23 @@ const patVisibilityBlocksDoc = async (viewer: Viewer, doc: ThingDoc): Promise<bo
   return !terminal || patVisibilityBlocksAcl(viewer, aclOf(terminal));
 };
 
+/** Whether an access token has a read limit and this stored Thing is outside it.
+ * Every write by id asks this first and answers like the read: not found. */
+const outsideTokenReads = async (viewer: Viewer, doc: ThingDoc): Promise<boolean> =>
+  tokenLimitsReads(viewer) && !(await canViewInherited(doc, await withFriendIds(viewer)));
+
+/** Whether a token without things.read is writing to a Thing that it neither
+ * made nor was granted. It may change the content, not who sees it, and the
+ * answer holds no content. */
+const writesWithoutReading = async (viewer: Viewer, doc: ThingDoc, session?: any): Promise<boolean> =>
+  !!viewer?.pat?.noReads && !(await tokenAclAllows(doc, viewer.pat.tokenId, session));
+
+const tokenAudienceFail = (): Fail => fail(403, 'This token is missing the things.read permission, so it cannot change who can see this Thing 🔐');
+
+/** What a write answers about a Thing whose content the token may not read. */
+const writeReceipt = ({ id, thingtime, timelineHeadId, createdAt, updatedAt }: PublicThing): PublicThing =>
+  ({ id, thingtime, ...(timelineHeadId ? { timelineHeadId } : {}), createdAt, updatedAt }) as PublicThing;
+
 // Coalescing, memoised shareId lookup for one request: every lookup issued in
 // the same microtask tick collapses into a single $in query, and results
 // (including misses) cache for the request's lifetime. A listing page checking
@@ -3636,26 +3795,31 @@ const patVisibilityBlocksDoc = async (viewer: Viewer, doc: ThingDoc): Promise<bo
 // one per doc×hop — the per-doc walks were fine locally but timed the /things
 // function out in production, where each Mongo round trip crosses regions
 // (~200ms Vercel iad1 ↔ Atlas Sydney).
-export const batchedThingLookup = (): ((shareId: string) => Promise<ThingDoc | null>) => {
+export const batchedThingLookup = (): ((shareId: string) => Promise<ThingDoc | null>) => batchedLookup(async (ids) => {
+  const things = await getThingsCollection();
+  const docs = (await things.find({ shareId: { $in: ids } } as any).toArray()) as any as ThingDoc[];
+  return new Map(docs.map((doc) => [doc.shareId, doc]));
+});
+
+// The coalescing itself, for any one-key read that `load` can answer in bulk.
+export const batchedLookup = (load: (keys: string[]) => Promise<Map<string, ThingDoc>>): ((key: string) => Promise<ThingDoc | null>) => {
   const cache = new Map<string, Promise<ThingDoc | null>>();
-  let pending: { ids: Set<string>; promise: Promise<Map<string, ThingDoc>> } | null = null;
-  return (shareId: string) => {
-    const hit = cache.get(shareId);
+  let pending: { keys: Set<string>; promise: Promise<Map<string, ThingDoc>> } | null = null;
+  return (key: string) => {
+    const hit = cache.get(key);
     if (hit) return hit;
     if (!pending) {
-      const batch = { ids: new Set<string>() } as { ids: Set<string>; promise: Promise<Map<string, ThingDoc>> };
-      batch.promise = Promise.resolve().then(async () => {
-        // the microtask runs after every same-tick caller has added its id
+      const batch = { keys: new Set<string>() } as { keys: Set<string>; promise: Promise<Map<string, ThingDoc>> };
+      batch.promise = Promise.resolve().then(() => {
+        // the microtask runs after every same-tick caller has added its key
         pending = null;
-        const things = await getThingsCollection();
-        const docs = (await things.find({ shareId: { $in: [...batch.ids] } } as any).toArray()) as any as ThingDoc[];
-        return new Map(docs.map((doc) => [doc.shareId, doc]));
+        return load([...batch.keys]);
       });
       pending = batch;
     }
-    pending.ids.add(shareId);
-    const result = pending.promise.then((map) => map.get(shareId) || null);
-    cache.set(shareId, result);
+    pending.keys.add(key);
+    const result = pending.promise.then((map) => map.get(key) || null);
+    cache.set(key, result);
     return result;
   };
 };
@@ -3701,6 +3865,12 @@ export const patVisibilityMatchClause = (viewer: Viewer): Record<string, any> | 
   if (!mode) return null;
   if (mode === 'hidden') return { $or: [aclMarkerClause(ACL_HIDDEN), aclMarkerClause(ACL_INHERIT)] };
   return mode === 'public' ? { $or: [circleClause('public'), aclMarkerClause(ACL_INHERIT)] } : { $nor: [circleClause('public')] };
+};
+
+/** What a listing for a credential adds to its query: its audience and the kinds it reads. */
+const credentialMatch = (viewer: Viewer): Record<string, any> | null => {
+  const audience = patVisibilityMatchClause(viewer), kinds = credentialKindClause(viewer?.pat);
+  return audience && kinds ? { $and: [audience, kinds] } : audience ?? kinds;
 };
 
 export const visibilityQueryFor = (viewer: Viewer, circles: PostVisibility[]) => {
@@ -3761,7 +3931,7 @@ export const visibilityQueryFor = (viewer: Viewer, circles: PostVisibility[]) =>
   // nothing requested that the viewer could ever see
   if (!clauses.length) return null;
   const query = clauses.length === 1 ? clauses[0] : { $or: clauses };
-  const fence = patVisibilityMatchClause(viewer);
+  const fence = credentialMatch(viewer);
   return fence ? { $and: [query, fence] } : query;
 };
 
@@ -4010,6 +4180,8 @@ export type FeedQuery = {
   cursor?: string | null;
   limit?: number;
   weights?: AlgorithmWeights | null;
+  // the selected algorithm's saved filter; only ever narrows the match below
+  filter?: FeedFilter | null;
   // 'subspaces' narrows to posts from the viewer's ACTIVE subspaces (a
   // guest / non-member gets an empty page); default 'all'. The route
   // validates the raw param — an unknown scope is its 400.
@@ -4087,6 +4259,7 @@ export const getFeed = async (
     query.preset === 'local' ? (query.near ? geoRadiusClause(query.near, query.radiusKm || 50) : { tags: (query.localTag || '').trim().toLowerCase().replace(/^#/, '') }) : {},
     query.preset === 'rising' ? { createdAt: { $gte: new Date(Date.now() - 86400000) } } : {},
     scopedSubspaceIds ? { 'crystal.subspaceId': { $in: scopedSubspaceIds } } : {},
+    ...feedFilterClauses(query.filter),
     ...subspaceFeedClauses(viewer)
   );
 
@@ -4501,7 +4674,9 @@ const prepareThingsList = async (
     // visibility-restricted tokens: conjoin the audience fence so pages stay
     // full instead of being trimmed to nothing in memory (the per-doc
     // canViewInherited below remains the exact gate)
-    const fence = patVisibilityMatchClause(viewer);
+    // Your own unfiled list leaves the conversation kinds out above, and naming
+    // them twice costs its sorted index scan.
+    const fence = query.targetId || query.folder ? credentialMatch(viewer) : patVisibilityMatchClause(viewer);
     if (fence) match = withMatch(match, fence);
   }
 
@@ -4529,7 +4704,7 @@ const thingCountProjection = {
   targetId: 1, linkKey: 1, moderation: 1, appId: 1, sandboxSpace: 1, createdAt: 1,
   sandboxExpiresAt: 1, sandbox: 1, executionHold: 1, creationCheckpoint: 1, archiveVersion: 1, archiveDeleting: 1, archiveRootId: 1,
   attachmentState: 1, attachmentExpiresAt: 1, attachmentImportDraft: 1, 'crystal.trashed': 1, subspacePrivate: 1, 'crystal.subspaceId': 1,
-  'crystal.workspaceId': 1, 'extended.serviceWorkspaceId': 1
+  'crystal.workspaceId': 1, 'extended.serviceWorkspaceId': 1, 'crystal.externalSource.access': 1, 'crystal.lopu.role': 1
 } as const;
 
 export const countThings = async (
@@ -4639,6 +4814,126 @@ const visibleThingsWindow = async (
   const docs = await things.find(withMatch(match, { shareId: { $in: ids } }) as any, signal ? { signal } : undefined).toArray();
   const byId = new Map(docs.map(doc => [doc.shareId, doc]));
   return ids.flatMap(id => byId.has(id) ? [byId.get(id) as unknown as ThingDoc] : []);
+};
+
+/** Whether an access token narrows what this viewer reads. */
+export const tokenLimitsReads = (viewer: Viewer): boolean => !!patVisibilityOf(viewer) || !!tokenReadFenceOf(viewer);
+
+/** Whether an access token cannot read all that its owner can, so it may only
+ * name the parts that it can read itself. */
+const namesAreLimited = (viewer: Viewer): boolean => tokenLimitsReads(viewer) || !!viewer?.pat?.noReads;
+
+/** Whether an access token cannot change all that its owner can. */
+const changesAreLimited = (viewer: Viewer): boolean => !!viewer?.pat?.createOnly || !!patSandboxOf(viewer);
+
+/** The app that holds only its own data, or the token with a limit; null for any other caller. */
+const limitedCredential = (viewer: Viewer, app: AppLens): string | null =>
+  app?.appId ?? (namesAreLimited(viewer) || changesAreLimited(viewer) ? viewer!.pat!.tokenId : null);
+
+/** Whether this person or token may name a Thing in a document that others read. */
+export const mayNamePart = async (viewer: Viewer, doc: ThingDoc): Promise<boolean> => {
+  if (!namesAreLimited(viewer)) return canViewInherited(doc, viewer);
+  // What everybody can read is no secret, whatever audience the token is held to.
+  if (await canViewInherited({ ...doc }, { id: '' })) return true;
+  return (!viewer!.pat!.noReads || (await tokenAclAllows(doc, viewer!.pat!.tokenId))) &&
+    !(await patVisibilityBlocksDoc(viewer, doc)) && canViewInherited(doc, viewer);
+};
+
+/** What a chat keeps of its tool calls, for this reader: a credential with limits
+ * sees which tool ran and how it ended, and the rest only when it may read
+ * every Thing that the call names. */
+export const readableReceipts = async <T extends { name: string; ok: boolean; thingId?: string; links?: { href: string }[] }>(calls: T[], viewer: Viewer): Promise<T[]> => {
+  if (!namesAreLimited(viewer) || !calls.length) return calls;
+  const linked = (href: string) => {
+    try {
+      const url = new URL(href, 'https://thingtime.com');
+      return url.searchParams.get('page') ?? decodeURIComponent(url.pathname.split('/').at(-1)!);
+    } catch { return ''; } // names no Thing, so the receipt is not readable
+  };
+  const named = calls.map((call) => [...(call.thingId ? [call.thingId] : []), ...(call.links ?? []).map(({ href }) => linked(href))]);
+  const docs = (await (await getThingsCollection()).find({ shareId: { $in: [...new Set(named.flat())] } } as any).toArray()) as any as ThingDoc[], reader = await withFriendIds(viewer);
+  const verdicts = await Promise.all(docs.map((doc) => mayNamePart(reader, doc))), readable = new Set(docs.filter((_, index) => verdicts[index]).map(({ shareId }) => shareId));
+  return calls.map((call, index) => named[index].length && named[index].every((id) => readable.has(id)) ? call : { name: call.name, ok: call.ok, summary: '' } as unknown as T);
+};
+
+const NAMES_PARTS = ['webpage', 'component', 'action', 'schema', 'data'];
+/** Every document under this one, at any depth, that takes its audience from it. */
+async function* attachedDocuments(root: ThingDoc): AsyncGenerator<ThingDoc> {
+  const things = await getThingsCollection(), seen = new Set([root.shareId]);
+  for (let above = [root.shareId]; above.length; ) {
+    const next: string[] = [];
+    for (let at = 0; at < above.length; at += 250) {
+      const cursor = things.find({ targetId: { $in: above.slice(at, at + 250) }, ...aclMarkerClause(ACL_INHERIT) } as any);
+      for await (const doc of cursor as any as AsyncIterable<ThingDoc>) {
+        if (seen.has(doc.shareId)) continue;
+        seen.add(doc.shareId);
+        next.push(doc.shareId);
+        if (thingtimeOf(doc).some((kind) => NAMES_PARTS.includes(kind))) yield doc;
+      }
+    }
+    above = next;
+  }
+}
+
+/** What sharedParts.ts records with this save, or why the token may not save it.
+ * `audience` gives the saved audience from the current one. */
+const sharedPartsFor = async (viewer: Viewer, doc: ThingDoc, crystal: Record<string, unknown>, audience?: (current: string[]) => string[]): Promise<Fail | Pick<ThingDoc, 'sharedPartIds' | 'sharedPartTokens'>> => {
+  const token = namesAreLimited(viewer) && viewer!.id === doc.ownerId ? viewer : null;
+  const names = thingtimeOf(doc).some((kind) => NAMES_PARTS.includes(kind));
+  if (!token && !(names && doc.sharedPartIds)) return {};
+  const { recordSharedParts } = await import('../actions/sharedComposition');
+  // The document may reach new readers, so the token answers for every part of it.
+  const current = token && audience ? await readAllThingAclEntries(doc) : [], next = token && audience ? audience(current) : [];
+  const excludes = (entry: string) => entry.startsWith('-');
+  const widens = next.some((entry) => entry !== ACL_OWNER && !excludes(entry) && !current.includes(entry)) || current.some((entry) => excludes(entry) && !next.includes(entry));
+  const reader = token && (await withFriendIds(token));
+  // What is attached to it reaches the same readers.
+  if (reader && widens) for await (const attached of attachedDocuments(doc)) {
+    if (attached.ownerId !== doc.ownerId) continue;
+    const checked = await recordSharedParts(reader, attached, crystalOf(attached), true);
+    if (isFail(checked)) return checked;
+  }
+  return names ? recordSharedParts(reader, doc, crystal, widens) : {};
+};
+
+/** Direct queries over stored Things (Action steps) that keep an access
+ * token's read limits: the audience clause and the per-row check of listThings.
+ * skip and limit count the rows the token may read. check throws to stop a
+ * long search, so a short list is always the complete one. */
+export const findTokenReadable = async (
+  match: Record<string, any>, viewer: Viewer,
+  { sort = {}, skip = 0, limit, check, named }: {
+    sort?: Record<string, 1 | -1>; skip?: number; limit: number; check?: () => void;
+    /** Looks a name up: its holders come in the order of nameOrder.ts. */
+    named?: NamedKind;
+  }
+): Promise<ThingDoc[]> => {
+  const things = await getThingsCollection();
+  const rows = (wanted: Record<string, any>) => named ? things.aggregate([{ $match: wanted }, ...nameOrderStages(named)]) : things.find(wanted as any).sort(sort);
+  if (!tokenLimitsReads(viewer)) return (await rows(match).skip(skip).limit(limit).toArray()) as any as ThingDoc[];
+  const fence = patVisibilityMatchClause(viewer), reader = await withFriendIds(viewer);
+  const cursor = rows(fence ? withMatch(match, fence) : match).batchSize(100);
+  const found: ThingDoc[] = [];
+  let batch: ThingDoc[] = [], skipped = 0;
+  const flush = async () => {
+    check?.();
+    for (const doc of await visibleThingsPage(batch.filter((doc) => !genericThingReadBlocked(doc)), reader, null)) {
+      if (skipped < skip) skipped++;
+      else if (found.length < limit) found.push(doc);
+    }
+    batch = [];
+  };
+  try {
+    for await (const doc of cursor) {
+      batch.push(doc as any as ThingDoc);
+      if (batch.length === 100) await flush();
+      if (found.length === limit) break;
+    }
+    if (batch.length && found.length < limit) await flush();
+  } finally {
+    await cursor.close();
+  }
+  return found;
 };
 
 export const listThings = async (
@@ -5650,7 +5945,7 @@ const deletionTimeline = (docs: ThingDoc[], actorId?: string) => {
 	const captures = new Map(docs.filter(doc => doc.ownerId && doc.ownerId !== 'system' && doc.shareId && storageSandboxState(doc) !== 'sandbox').map(doc => [cascadeNodeKey(doc), newThingMutationCapture(actorId ?? doc.ownerId)]));
 	return async (winners: ThingDoc[], session: any) => {
 		const things = await getThingsCollection();
-		for (const doc of winners) { const capture = captures.get(cascadeNodeKey(doc)); if (capture) await recordThingMutation(things, doc, null, capture, session); }
+		for (const doc of winners) { await keepTranscriptHash(things, doc, null, undefined, session); const capture = captures.get(cascadeNodeKey(doc)); if (capture) await recordThingMutation(things, doc, null, capture, session); }
 	};
 };
 
@@ -5715,6 +6010,11 @@ const deleteCascadeBatchAtomically = async (batch: ThingDoc[], rootMongoId: unkn
 		const deleted = await deleteThingCandidatesInSession(batch, session);
 		await applyDeletedStorageDeltas(deleted, session);
 		await recordDeleted(deleted, session);
+		// The caller's rights were checked for the root only, so each id goes back to its maker alone.
+		for (const { ownerId, shareId, appId, limitedCreator } of deleted) {
+			const maker = appId || limitedCreator;
+			if (maker) await recordIdReturnsTo(things, ownerId, shareId, [maker], session);
+		}
 		return { blocked: false, deleted };
 	});
 };
@@ -5744,6 +6044,7 @@ const deleteDrainedRootAtomically = async (deleteFilter: Record<string, any>, ac
     deleted.acl = await readStoredAclEntries(things, deleted, session); delete deleted.aclGeneration;
     await things.deleteMany(accessRowsOf(deleted) as any, { session });
 		await applyDeletedStorageDeltas([deleted], session);
+		await keepTranscriptHash(things, deleted, null, undefined, session);
 		if (deleted.ownerId !== 'system' && storageSandboxState(deleted) !== 'sandbox') await recordThingMutation(things, deleted, null, capture, session);
 		return { state: 'deleted', doc: deleted };
 	});
@@ -5846,9 +6147,11 @@ export const deleteThing = async (
 	};
 
 	const initial = (await things.findOne(deleteFilter as any)) as any as ThingDoc | null;
+  if (initial && (await outsideTokenReads(viewer, initial))) return fail(404, 'Thing not found');
   if ((initial as any)?.libraryHidden === true) return fail(403, 'This default folder is managed through its own settings. Clear its contents instead.');
 	if (!initial) {
-    if (sandboxTokenId && (await things.findOne({ shareId: shareId.trim(), ownerId: viewer.id } as any))) {
+    const outside = sandboxTokenId ? ((await things.findOne({ shareId: shareId.trim(), ownerId: viewer.id } as any)) as any as ThingDoc | null) : null;
+    if (outside && !(await outsideTokenReads(viewer, outside))) {
       return patSandboxFail();
     }
     return fail(404, 'Thing not found');
@@ -5863,9 +6166,6 @@ export const deleteThing = async (
 		}
 	}
   if (await patSandboxBlocks(viewer, initial)) return patSandboxFail();
-  // visibility fence — same judgement the update path makes: out-of-audience
-  // things are untouchable (inherit acls resolve through the target chain)
-  if (await patVisibilityBlocksDoc(viewer, initial)) return patVisibilityFail(viewer);
 	// Pin the physical root identity across the multi-transaction drain. If a
 	// competing deleter wins and a caller later reuses the same public shareId,
 	// this in-flight request must never delete that replacement Thing (ABA).
@@ -5875,7 +6175,9 @@ export const deleteThing = async (
     ...(sandboxTokenId ? { tokenAclRevision: initial.tokenAclRevision || { $exists: false } } : {}),
 		...(isFolderThing(initial) || (hooks.expectedUpdatedAt !== undefined && hooks.expectedUpdatedAt !== null) ? { updatedAt: initial.updatedAt } : {})
 	};
-	const deleteCapture = newThingMutationCapture(viewer.id);
+	// An id goes back to a credential that could have changed the Thing, or that made it.
+	const credential = viewer.pat?.createOnly ? null : limitedCredential(viewer, app);
+	const deleteCapture = { ...newThingMutationCapture(viewer.id), credential };
 
 	try {
 		if (hooks.beforeCascade) {
@@ -5999,7 +6301,7 @@ export const updateThing = async (
   viewerInput: string | Viewer,
   shareId: unknown,
   input: UpdateThingInput,
-  options: { ownerPostWrite?: boolean; appWritten?: AppWritten; ownProgramEdit?: (edit: UpdatedAction) => Promise<void>; replaceCrystal?: boolean; recordsOwnHistory?: boolean; expectedUpdatedAt?: unknown; expectedAclRevision?: string | null; storageCloudWrite?: { expectedRevision: string | null; attachmentIds?: readonly unknown[] }; timeline?: { expectedHeadId: string; capture: ThingMutationCapture; beforeCommit?: (transaction: ThingWriteTransaction) => Promise<void> } } = {},
+  options: { ownerPostWrite?: boolean; appWritten?: AppWritten; ownProgramEdit?: (edit: UpdatedAction) => Promise<void>; ownerSaved?: string; replaceCrystal?: boolean; wholeAnswer?: boolean; recordsOwnHistory?: boolean; expectedUpdatedAt?: unknown; expectedAclRevision?: string | null; storageCloudWrite?: { expectedRevision: string | null; attachmentIds?: readonly unknown[] }; timeline?: { expectedHeadId: string; capture: ThingMutationCapture; beforeCommit?: (transaction: ThingWriteTransaction) => Promise<void> } } = {},
   app: AppLens = null
 ): Promise<Fail | { ok: true; thing: PublicThing; post: PublicPost | null }> => {
   const viewer = asViewer(viewerInput);
@@ -6008,7 +6310,7 @@ export const updateThing = async (
   if (shareId.trim().startsWith('timeline-')) return fail(403, 'Timeline records are managed through History');
   const things = await getThingsCollection();
   const doc = (await things.findOne({ shareId: shareId.trim() } as any)) as any as ThingDoc | null;
-  if (!doc || (!isV2(doc) && !isPostThing(doc))) return fail(404, 'Thing not found');
+  if (!doc || (!isV2(doc) && !isPostThing(doc)) || (await outsideTokenReads(viewer, doc))) return fail(404, 'Thing not found');
   if ((doc as any).libraryHidden === true) return fail(doc.ownerId === viewer.id ? 403 : 404, 'This private default folder is managed through its own settings');
   const storageCloudWrite = options.storageCloudWrite;
   const ownsPlacement = doc.ownerId === viewer.id && doc.appId == null;
@@ -6026,11 +6328,9 @@ export const updateThing = async (
     // OWNER (doc.ownerId drives every ledger below) — granting write shares
     // your quota with your writers.
     if (app) return fail(404, 'Thing not found');
-    const enriched = await withFriendIds(viewer);
-    if (!aclOf(doc).includes(ACL_CUSTOM) || !(await canViewInherited(doc, enriched))) {
-      return fail(404, 'Thing not found');
-    }
-    if (aclCapabilityFor(evaluatedAcl(doc, enriched) || [], enriched, String(doc.ownerId)) !== 'write') {
+    const access = await sharedAccess(doc, await withFriendIds(viewer));
+    if (access === 'none') return fail(404, 'Thing not found');
+    if (access !== 'write') {
       return fail(403, 'This thing has a custom audience — you don’t have edit access 🎭');
     }
     if (input.acl !== undefined || input.visibility !== undefined || input.folderId !== undefined || input.tokenAcl !== undefined) {
@@ -6050,9 +6350,8 @@ export const updateThing = async (
   // that this app didn't store is a plain 404 (no existence oracle)
   if (app && doc.appId !== app.appId) return fail(404, 'Thing not found');
   if (await patSandboxBlocks(viewer, doc)) return patSandboxFail();
-  // visibility fence: the thing being edited must sit inside the token's
-  // audience (inherit acls resolve through the target chain)
-  if (await patVisibilityBlocksDoc(viewer, doc)) return patVisibilityFail(viewer);
+  const unread = await writesWithoutReading(viewer, doc);
+  if (unread && (input.acl !== undefined || input.visibility !== undefined || input.tokenAcl !== undefined)) return tokenAudienceFail();
 	const storedSandboxState = storageSandboxState(doc);
 	if (doc.appId && storedSandboxState === 'invalid') {
 		return fail(503, 'Thing has an invalid storage namespace marker and must be reconciled before it can be updated');
@@ -6103,7 +6402,10 @@ export const updateThing = async (
 	const postAttachments =
 		thingtime.includes('post') && !isCustomMongoEndpointActive() ? await boundAttachmentPresence(doc.ownerId, doc.shareId, storageCloudWrite?.attachmentIds) : undefined;
   const validated = fileShare ? { thingtime, crystal: crystalOf(doc) } : validateThingtimeCrystal(thingtime, nextCrystal, { postAttachments });
-  if (isFail(validated)) return validated;
+  // The reason may quote stored fields that this change was merged with.
+  if (isFail(validated)) return unread && !options.replaceCrystal ? fail(validated.status, 'This change does not fit the saved Thing') : validated;
+	const denied = actionSaveFail(viewer, app, validated.thingtime, validated.crystal, doc);
+	if (denied) return denied;
 	// A collaborator's save counts against the owner, like its storage.
 	const overLimit = await definitionOverLimit(doc.ownerId, validated.thingtime, validated.crystal, input.extended);
 	if (overLimit) return overLimit;
@@ -6122,6 +6424,10 @@ export const updateThing = async (
 		const denied = await validateSharedReferenceAdditions(await withFriendIds(viewer), doc, validated.crystal);
 		if (denied) return denied;
 	}
+	const nameHeld = doc.ownerId === viewer.id
+		? await limitedNameFail(viewer, app, doc.ownerId, validated.thingtime, validated.crystal, doc)
+		: await sharedNameFail(viewer, doc, validated.thingtime, validated.crystal);
+	if (nameHeld) return nameHeld;
 
   // Re-run the createThing provenance check ONLY when this write changes the
   // schema attribution. Re-validating an unchanged (already-validated)
@@ -6150,6 +6456,8 @@ export const updateThing = async (
   if (subspaceChanged && prevSubspaceId && subspaceModHoldsPost(doc.subspaceMod)) {
     return fail(403, 'Moderators have actioned this post — it can’t be moved out of its subspace 🔒');
   }
+  // A private subspace also decides who sees the post.
+  if (unread && subspaceChanged && doc.subspacePrivate) return tokenAudienceFail();
   const prevFlairId = typeof crystalOf(doc).flairId === 'string' ? (crystalOf(doc).flairId as string) : null;
   const nextFlairId = typeof validated.crystal.flairId === 'string' ? (validated.crystal.flairId as string) : null;
   let nextSubspacePrivate: boolean | null = null; // null = leave the stamp as is
@@ -6208,6 +6516,9 @@ export const updateThing = async (
   // boundary in either direction (publishing private data, or hiding public)
   if (!acl.includes(ACL_INHERIT) && patVisibilityBlocksAcl(viewer, acl)) return patVisibilityFail(viewer);
 
+  const parts = await sharedPartsFor(viewer, doc, validated.crystal, input.acl !== undefined || input.visibility !== undefined ? () => acl : undefined);
+  if (isFail(parts)) return parts;
+
   // Entering hidden mints a FRESH link key — links that circulated during an
   // earlier hidden period must never resurrect on re-hide. Leaving hidden
   // keeps the field (inert: canView only honors it while acl says hidden).
@@ -6230,7 +6541,7 @@ export const updateThing = async (
   const hasFolderChange = input.folderId !== undefined;
   let nextFolderId = folderIdOf(doc);
   if (hasFolderChange) {
-    const assignment = await resolveFolderAssignment(viewer.id, input.folderId, thingtime);
+    const assignment = await resolveFolderAssignment(viewer.id, input.folderId, thingtime, undefined, viewer);
     if (isFail(assignment)) return assignment;
     if (
       assignment.folderId &&
@@ -6322,6 +6633,7 @@ export const updateThing = async (
     ...(nextLinkKey ? { linkKey: nextLinkKey } : {}),
     updatedAt: now,
     ...(options.appWritten ? { appWritten: options.appWritten } : {}),
+    ...parts,
     ...(nextSubspacePrivate === true ? { subspacePrivate: true } : {}),
 		...(storageScope ? { appId: storageScope.appId } : {}),
 		...(isBillable || storageScope ? { sizeBytes: newSize } : {}),
@@ -6358,10 +6670,12 @@ export const updateThing = async (
     : {};
   // recordsOwnHistory: see CreateThingHooks; the caller appends its own events for this change.
   const timelineCapture = doc.ownerId !== 'system' && !storageScope?.sandbox && !options.recordsOwnHistory ? options.timeline?.capture ?? newThingMutationCapture(viewer.id) : null;
+  if (timelineCapture?.source === 'api' && !options.timeline && !app && !viewer.pat && doc.ownerId === viewer.id) timelineCapture.ownerSaved = options.ownerSaved;
+  const transcriptChange = changesTranscript(doc, { ...doc, ...set });
   let writeResult;
   let afterCommit: (() => Promise<void>)[] = [];
   try {
-		if (set.sharesPostAudience !== undefined || storageCloudWrite || wasBillable || isBillable || registeredStorageScope || hasFolderChange || timelineCapture || replaceAcl || nextTokenAcl !== undefined) {
+		if (set.sharesPostAudience !== undefined || storageCloudWrite || wasBillable || isBillable || registeredStorageScope || hasFolderChange || timelineCapture || transcriptChange || replaceAcl || nextTokenAcl !== undefined) {
 			await withMongoTransaction(async (session) => {
         // A retry owns a fresh effect list; aborted attempts cannot notify.
         afterCommit = [];
@@ -6405,7 +6719,7 @@ export const updateThing = async (
             ...(needsAclFloorUpgrade ? { aclWriteFenceAfter: { $exists: false } } : {}),
             aclRevision: doc.aclRevision || { $exists: false },
             tokenAclRevision: doc.tokenAclRevision || { $exists: false },
-						...((replaceAcl || storageCloudWrite || timelineCapture || hasFolderChange || (options.expectedUpdatedAt !== undefined && options.expectedUpdatedAt !== null)) ? { updatedAt: doc.updatedAt } : {})
+						...((replaceAcl || storageCloudWrite || timelineCapture || transcriptChange || hasFolderChange || (options.expectedUpdatedAt !== undefined && options.expectedUpdatedAt !== null)) ? { updatedAt: doc.updatedAt } : {})
 					} as any,
 					{ $set: set, $unset: unset } as any,
 					{ session }
@@ -6414,8 +6728,9 @@ export const updateThing = async (
 					throw new StorageMutationError(409, 'storage_conflict', 'Thing changed while it was being updated — try again');
 				}
 				if (set.sharesPostAudience !== undefined) await syncPostAudience(things, session, doc, { ...doc, ...set });
+        const next = { ...doc, ...set };
+        await keepTranscriptHash(things, doc, next, timelineCapture?.ownerSaved, session);
         if (timelineCapture) {
-          const next = { ...doc, ...set };
 					const entry = await recordThingMutation(things, timelineBefore, next, timelineCapture, session);
 					if (entry) set.timelineHeadId = entry.event.id;
 				}
@@ -6506,6 +6821,10 @@ export const updateThing = async (
     await appShapeProjections(app, [updated], [thing]);
     return { ok: true, thing, post: null };
   }
+  if (unread && !options.wholeAnswer) {
+    const receipt = writeReceipt(thing);
+    return { ok: true, thing: receipt, post: isPostThing(updated) ? (receipt as unknown as PublicPost) : null };
+  }
   const post = isPostThing(updated) ? (await toPublicPosts([updated], viewer))[0] : null;
   return { ok: true, thing, post };
 };
@@ -6527,7 +6846,10 @@ export const upsertThing = async (
   const existing = await findThing(shareId);
   if (!existing) {
     const created = await createThing(ownerId, { ...input, shareId }, viewer, app, hooks);
-    if (isFail(created)) return created;
+    if (isFail(created)) {
+      // An id that this account may not choose reads like the Thing of another one.
+      return created.error === ID_TAKEN && (await findThing(shareId))?.ownerId !== ownerId ? fail(404, 'Thing not found') : created;
+    }
     const projectViewer = viewer && viewer.id === ownerId ? viewer : { id: ownerId };
     const thing = (await toPublicThings([created.doc], projectViewer))[0];
     if (app) {
@@ -6538,7 +6860,7 @@ export const upsertThing = async (
     return { ok: true, created: true, thing, post };
   }
 
-  if (existing.ownerId !== ownerId) return fail(404, 'Thing not found');
+  if (existing.ownerId !== ownerId || (await outsideTokenReads(viewer, existing))) return fail(404, 'Thing not found');
   // same 404 as the ownership miss — a PUT against a thing outside this
   // app's namespace must not read differently than "no such thing"
   if (app && existing.appId !== app.appId) return fail(404, 'Thing not found');
@@ -6714,7 +7036,7 @@ export const bulkThings = async (
   // whole request loudly instead of 100 identical per-item errors
   let folderId: string | null = null;
   if (op === 'move' || op === 'copy') {
-    const assignment = await resolveFolderAssignment(viewer.id, input.folderId, []);
+    const assignment = await resolveFolderAssignment(viewer.id, input.folderId, [], undefined, viewer);
     if (isFail(assignment)) return assignment;
     folderId = assignment.folderId;
   }
@@ -6767,6 +7089,11 @@ export const bulkThings = async (
       results.push({ id, ok: false, error: `${OUT_OF_TIME}. This one was not started; run it again` });
       continue;
     }
+    const stored = tokenLimitsReads(viewer) ? await findThing(id) : null;
+    if (stored && (await outsideTokenReads(viewer, stored))) {
+      results.push({ id, ok: false, error: 'Thing not found' });
+      continue;
+    }
     if (archivePlacement) {
       const result = await setLibraryArchive(viewer.id, id, op as 'archive' | 'restore', placementDependencies.collection || getThingsCollection);
       results.push(isFail(result) ? { id, ok: false, error: result.error } : { id, ok: true });
@@ -6789,7 +7116,7 @@ export const bulkThings = async (
           results.push({ id, ok: false, error: 'Only the first-party archive owner can move this history' });
           continue;
         }
-        if (await patSandboxBlocks(viewer, owned) || await patVisibilityBlocksDoc(viewer, owned)) {
+        if (await patSandboxBlocks(viewer, owned)) {
           results.push({ id, ok: false, error: 'This token cannot move that managed content' });
           continue;
         }

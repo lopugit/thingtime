@@ -112,7 +112,7 @@ test('unresolved template media is left for the runtime, in props and in CSS ali
 });
 
 test('post, comment, media and Thing links retain their authorized share context', () => {
-  for (const path of ['/post/comment', '/media/att_nested', '/thing/child']) {
+  for (const path of ['/post/comment', '/media/att_nested', '/thing/child', '/thing/ada/child-name']) {
     assert.equal(sharedThingPath(path, 'parent-secret', 'root'), `${path}?sharedRoot=root`);
   }
   assert.equal(sharedThingPath('/media/own?key=own', 'parent'), '/media/own');

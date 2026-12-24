@@ -38,13 +38,14 @@ public struct DeviceLocationObservation: Codable, Equatable, Sendable {
     private var state: State
     private var generation = 0
     private var publications: [String: Task<Void, Never>] = [:]
-    private var sample: CheckedContinuation<CLLocation?, Never>?
+    /// Accounts that check in together share one reading.
+    private var samples: [CheckedContinuation<CLLocation?, Never>] = []
     var sampleProvider: (@MainActor () async -> CLLocation?)?
     var authorizationProvider: (@MainActor () -> String)?
     private var timeout: Task<Void, Never>?
-    /// The heartbeat calls `publish` every control-plane cycle. A Mac rarely
+    /// Every check-in and control-plane cycle calls `publish`. A Mac rarely
     /// moves, so after a delivered observation the next one waits this long;
-    /// each skipped publish saves two policy reads and an upload request.
+    /// each skipped publish saves a policy read and an upload request.
     var minimumPublishInterval: TimeInterval = 5 * 60
     var clock: @MainActor () -> Date = { Date() }
     private var lastDelivered: [String: Date] = [:]
@@ -109,13 +110,13 @@ public struct DeviceLocationObservation: Codable, Equatable, Sendable {
     private func finish(_ location: CLLocation?) {
         manager.stopUpdatingLocation()
         timeout?.cancel(); timeout = nil
-        let pending = sample; sample = nil; pending?.resume(returning: location)
+        let waiting = samples; samples = []; waiting.forEach { $0.resume(returning: location) }
     }
     private func freshLocation() async -> CLLocation? {
         if let sampleProvider { return await sampleProvider() }
-        guard sample == nil else { return nil }
         return await withCheckedContinuation { continuation in
-            sample = continuation
+            samples.append(continuation)
+            guard samples.count == 1 else { return }
             manager.startUpdatingLocation()
             timeout = Task { [weak self] in
                 do { try await Task.sleep(for: .seconds(15)) } catch { return }
@@ -152,10 +153,9 @@ public struct DeviceLocationObservation: Codable, Equatable, Sendable {
                         accuracyMeters: location.horizontalAccuracy, precision: manager.accuracyAuthorization == .fullAccuracy ? "precise" : "approximate", source: "core-location"))
                 try persist()
             }
-            // Revalidate server policy after the asynchronous OS callback, including retention/deletion generation.
-            let current = try await client.observationPolicy(deviceID: deviceID)
-            guard token == generation, current.enabled, current.collectionId == policy.collectionId, authorization == "granted",
-                  let observation = state.pending[deviceID] else {
+            // The server refuses (409) a collection that changed during the OS callback;
+            // the policy read of the next publish then drops the sample.
+            guard token == generation, authorization == "granted", let observation = state.pending[deviceID] else {
                 state.pending.removeValue(forKey: deviceID); try persist(); return
             }
             try Task.checkCancellation()

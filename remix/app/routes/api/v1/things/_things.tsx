@@ -1,5 +1,5 @@
 import type { TokenPermissionId } from '~/api/utils/auth/permissions';
-import { ownProgramEdit } from '~/api/utils/actions/ownProgramEdit';
+import { ownProgramEdit, ownerSaved } from '~/api/utils/actions/ownProgramEdit';
 import { withFoundPostBrowser, foundPostVisitIp } from '~/api/utils/things/foundPostRequest';
 import { JSON_BODY_WITHOUT_APPLICATION_LIMIT, json } from '~/api/http';
 
@@ -37,6 +37,7 @@ import {
 } from '~/api/utils/things/things';
 import { isCustomMongoEndpointActive } from '~/api/utils/mongodb/endpoint';
 import { parseCommentSort } from '~/api/utils/things/updownCore';
+import { thingIdForReference } from '~/api/utils/things/urlNames';
 import { sharedThingRead } from './sharedThingRead';
 import { readThingNumericSummary } from '~/api/utils/things/numericSummary';
 import { deleteOwnedChatArchive } from '~/api/utils/things/chatArchiveOwnerTransfer';
@@ -198,7 +199,10 @@ export const loader = async ({ request }: { request: Request }) => {
     return json(result.ok === false ? { ok: false, error: result.error } : result, { status: result.ok === false ? result.status : 200, headers });
   }
 
-  const id = (params.get('id') || '').trim();
+  // An id, or a chosen URL name (`<name>` or `<username>/<name>`); an app reads by id only.
+  const reference = (params.get('id') || '').trim();
+  const id = app || !reference ? reference : await thingIdForReference(viewer, reference);
+  if (id === null) return json({ ok: false, error: 'Thing not found' }, { status: 404, headers: cors });
   if (['schemaId', 'parentId', 'builderApp'].some(key => params.getAll(key).length > 1)) return json({ ok: false, error: 'Crystal filters must be supplied once' }, { status: 400, headers: cors });
   if (params.has('builderApp') && params.get('builderApp') !== 'true') return json({ ok: false, error: 'builderApp must be true' }, { status: 400, headers: cors });
   if (id) {
@@ -482,6 +486,7 @@ export const action = async ({ request }: { request: Request }) => {
       {
         ownerPostWrite: actor.kind === 'user',
         ownProgramEdit: ownProgramEdit(request, actor, user),
+        ownerSaved: ownerSaved(request, actor, user),
         replaceCrystal: body?.replaceCrystal === true,
         expectedUpdatedAt: body?.expectedUpdatedAt,
         expectedAclRevision: body?.expectedAclRevision,

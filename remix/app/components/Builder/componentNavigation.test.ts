@@ -24,7 +24,18 @@ test('Back accepts only a same-page entry and exact current destination', () => 
 	assert.equal(hasComponentBackEntry('app', detail, null), false);
 	assert.equal(componentNavigationState('app', overview, '/p/another?view=detail'), undefined);
 	const builder = { pathname: '/builder', search: '?page=app&view=detail' };
-	for (const from of ['/builder?page=other', '//outside.example/', '/p/app?view=list']) {
+	for (const from of ['/builder?page=other', '//outside.example/', 'http://', '//', '/p/app?view=list']) {
 		assert.equal(hasComponentBackEntry('app', builder, { ttComponentNavigation: { pageId: 'app', from, to: '/builder?page=app&view=detail' } }), false);
 	}
+});
+
+test('Back still finds its entry after the address changed to the URL name', () => {
+	const overview = { pathname: '/p/app', search: '' };
+	const state = componentNavigationState('app', overview, componentPageHref('app', overview, '?view=detail'));
+	const named = { pathname: '/p/ada/planner', search: '?view=detail' };
+	assert.equal(hasComponentBackEntry('app', named, state), true);
+	assert.equal(hasComponentBackEntry('app', { ...named, search: '?view=list' }, state), false, 'another query');
+	assert.equal(hasComponentBackEntry('app', { ...named, hash: '#top' }, state), false, 'another hash');
+	assert.equal(hasComponentBackEntry('other', named, state), false, 'another page');
+	assert.equal(hasComponentBackEntry('app', { pathname: '/builder', search: '?page=app' }, state), false, 'the Builder is another place');
 });

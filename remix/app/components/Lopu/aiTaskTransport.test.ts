@@ -55,6 +55,7 @@ test('finished error and budget stops retain a Continue action after done', () =
 	for (const reason of ['checkpoint', 'error', 'max_tokens', 'tool_limit', 'hop_limit', 'time_limit', 'aborted'])
 		assert.equal(canContinueLopuReply('done', reason), true);
 	assert.equal(canContinueLopuReply('done', 'end_turn'), false);
+	for (const kind of ['token', 'app']) assert.equal(canContinueLopuReply(null, 'error', kind), false, 'a reply that a credential asked for');
 });
 
 

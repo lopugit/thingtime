@@ -1,3 +1,4 @@
+import { setItemMakingRoom } from '../../hooks/localCache';
 import React from 'react';
 
 // Per-browser link-preview preferences (Settings → Appearance → Link previews).
@@ -46,7 +47,7 @@ export const readLinkPreviewPreferences = (): LinkPreviewPreferences => {
 export const writeLinkPreviewPreferences = (patch: Partial<LinkPreviewPreferences>): void => {
 	const next = normalizeLinkPreviewPreferences({ ...readLinkPreviewPreferences(), ...patch });
 	try {
-		window.localStorage.setItem(LINK_PREVIEW_PREFERENCES_KEY, JSON.stringify(next));
+		setItemMakingRoom(window.localStorage, LINK_PREVIEW_PREFERENCES_KEY, JSON.stringify(next));
 	} catch {
 		cachedRaw = JSON.stringify(next);
 		cachedValue = next;

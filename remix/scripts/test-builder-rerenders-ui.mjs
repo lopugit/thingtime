@@ -34,21 +34,17 @@ assert.equal(run('good', '--lint-only').status, 0);
 const lint = run('bad', '--lint-only');
 assert.equal(lint.status, 1);
 assert.deepEqual(lint.wholeQueryReads, [{ component: 'garden-notes', path: 'render.children[0]', text: 'State: {query}' }]);
-// No Component of the controls page reads `bed`. Two still redraw, because the
-// control itself subscribes to the whole page runtime: tt-change
-// (ComponentChange) for its setter and tt-mapbox (ComponentMapbox) for the page
-// state in its sources and queries. Remove each from --allow once that is fixed.
-const subscribers = ['change-block', 'map-block'];
-const controls = run('controls', '--key', 'bed', '--value', 'north', '--allow', subscribers.join());
+// No Component of the controls page reads `bed`, so none of them redraws.
+const controls = run('controls', '--key', 'bed', '--value', 'north');
 assert.equal(controls.status, 0);
 assert.equal(controls.components, 12);
-assert.deepEqual([blocks(controls, true), blocks(controls, false)], [subscribers, []], 'a native control stays as drawn when no key its Component reads changes');
+assert.deepEqual([blocks(controls, true), blocks(controls, false)], [[], []], 'a native control stays as drawn when no key its Component reads changes');
 assert.deepEqual([controls.notDrawn, controls.missingActions, controls.errors, controls.wholeQueryReads], [[], [], [], []], 'op: "query" in a $ui step is not a read');
 assert.equal(controls.mutations.records, 0);
 
 // The Components that read `season` still follow it: ttEach, a tt-collection
 // whose path comes from an argument, and tt-effect.
-const season = run('controls', '--key', 'season', '--value', 'winter', '--allow', subscribers.join());
+const season = run('controls', '--key', 'season', '--value', 'winter');
 assert.deepEqual(blocks(season, false), ['rows-block', 'collection-block', 'effect-block']);
 assert.deepEqual(season.mutations.hosts.toSorted(), ['collection-block', 'effect-block', 'rows-block'], 'both lists narrow and the effect ran');
 

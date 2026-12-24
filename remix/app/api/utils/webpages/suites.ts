@@ -1,6 +1,7 @@
 import { bindSuiteComponentRefs } from '~/schemas/suiteComponentBindings';
 import type { DemoBlock } from '~/schemas/webpageDemos';
 import { getThingsCollection } from '../mongodb/collections';
+import { nameOrderStages, type NamedKind } from '../things/nameOrder';
 import { createThing, fail, isFail, updateThing, type Fail, type Viewer } from '../things/things';
 import { ACL_OWNER } from '~/schemas/registry';
 import { materializeSuite, suiteEntryPageKey, suiteSlug, type BehaviourSuite } from '~/schemas/behaviourSuites';
@@ -50,20 +51,16 @@ type OwnDoc = { shareId: string; folderId: string | null; crystal: Record<string
 
 const ownDoc = (doc: any): OwnDoc => ({ shareId: doc.shareId, folderId: doc.folderId ?? null, crystal: doc.crystal || {} });
 
-const ownDocsByKey = async (viewerId: string, kind: string, field: string, keys: string[]): Promise<Map<string, OwnDoc>> => {
+const ownDocsByKey = async (viewerId: string, kind: NamedKind, field: string, keys: string[]): Promise<Map<string, OwnDoc>> => {
 	const out = new Map<string, OwnDoc>();
 	if (!keys.length) return out;
 	const things = await getThingsCollection();
-	const docs = await things
-		.find({ ownerId: viewerId, thingtime: kind, [`crystal.${field}`]: { $in: keys } } as any, { projection: { shareId: 1, folderId: 1, crystal: 1, createdAt: 1 } })
-		.sort({ 'crystal.version': -1, createdAt: -1 })
-		.limit(keys.length * 8)
-		.toArray();
-	for (const doc of docs as any[]) {
-		const key = typeof doc.crystal?.[field] === 'string' ? doc.crystal[field] : null;
-		// newest revision wins, exactly like the executor's actionKey resolution
-		if (key && !out.has(key)) out.set(key, ownDoc(doc));
-	}
+	const docs = await things.aggregate([
+		{ $match: { ownerId: viewerId, thingtime: kind, [`crystal.${field}`]: { $in: keys } } },
+		...nameOrderStages(kind),
+		{ $group: { _id: `$crystal.${field}`, doc: { $first: { shareId: '$shareId', folderId: '$folderId', crystal: '$crystal' } } } }
+	]).toArray();
+	for (const { _id, doc } of docs) out.set(_id as unknown as string, ownDoc(doc));
 	return out;
 };
 
@@ -76,10 +73,11 @@ export const REVISIONS_MARKER = 'builtinRevisions';
 
 const ownSuiteApp = async (viewerId: string, suiteKey: string): Promise<OwnDoc | null> => {
 	const things = await getThingsCollection();
-	const doc = await things.findOne(
-		{ ownerId: viewerId, thingtime: 'folder', 'crystal.builderApp': true, [`crystal.metadata.${APP_MARKER}`]: suiteKey } as any,
-		{ projection: { shareId: 1, folderId: 1, crystal: 1 }, sort: { createdAt: 1 } }
-	);
+	const [doc] = await things.aggregate([
+		{ $match: { ownerId: viewerId, thingtime: 'folder', 'crystal.builderApp': true, [`crystal.metadata.${APP_MARKER}`]: suiteKey } },
+		...nameOrderStages('folder'),
+		{ $limit: 1 }
+	]).toArray();
 	return doc ? ownDoc(doc) : null;
 };
 

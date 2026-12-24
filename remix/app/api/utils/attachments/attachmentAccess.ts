@@ -145,7 +145,7 @@ const canViewMessageAttachment = async (
 		return false;
 	}
   const chat = await things.findOne({ thingtime: 'chat', shareId: message.targetId } as any);
-  if (!chat) return false;
+  if (!chat || (viewer.pat && !(await canViewInherited(chat as any, viewer)))) return false;
   if ((chat as any).crystal?.communityId) {
     const community = await things.findOne({ thingtime: 'community', shareId: (chat as any).crystal.communityId } as any);
     if (!community) return false;

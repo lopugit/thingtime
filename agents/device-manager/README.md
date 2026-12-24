@@ -19,6 +19,14 @@ The owner added this rule in the Device Manager chat on the same day
 The rule behind everything below: **delete only duplicate data, and prove that
 one copy remains.**
 
+On 24 December 2026 the owner widened the role (verbatim):
+
+> Yes, do both, and also in the future you can stop any stuck script's and make improvements to the device's health and filesystem/ resource usage practively on your own judgement so the device stays humming please. Come up with your own strategies for improving this device's performance please, evaluate, observe, and self-improve please. Add these instructions to your agent's file please ❤️
+
+So this role does not only watch. It finds what slows the Mac down, fixes it
+without asking when the rules below allow it, measures the result, and improves
+its own method. See "Own judgement" and "Improve, measure, learn".
+
 ## What this role watches
 
 - Free space: `df -k /System/Volumes/Data`.
@@ -45,6 +53,13 @@ Every run therefore removes the merged, clean ones promptly.
   3.3 GB of memory and a CPU core. When the load is high, read
   `~/.local/state/heavy-queue/*.ticket` and look for heavy commands that run
   outside the queue.
+- JavaScript tests take no slot, because they mostly wait and can last minutes.
+  Since 25 December 2026, `pnpm run test:…` and similar commands run as macOS
+  utility work, so the mouse goes first. Plain `node` and `tsx` have no
+  stand-in. Start a long test or browser script through its `package.json`
+  script, or with `taskpolicy -c utility node …`.
+- Queued commands and tests show nice 0 in `ps`. Look at the priority instead
+  (`ps -o pri=`): utility work has 20 or less, normal work has 31 or more.
 - Graphify already queues its rebuilds. Waiting ones use almost no CPU, so many
   `graphify` processes do not mean that graphify is the cause.
 - Name the busiest processes with their working folder before blaming a tool,
@@ -59,8 +74,16 @@ Every run therefore removes the merged, clean ones promptly.
 | Under 50 GB | Report to the project manager in the same run. |
 | Under 20 GB | Tell the project manager it is urgent, and ask that no new worktree is made. |
 
-Report a load average above 200 with the processes that cause it. When it is
-that high, run one scan at a time.
+"Free space" here is what `df` shows. macOS can also release local snapshots and
+other purgeable data when an app needs room, and `measure.py` prints that total
+as `available_gb`. Report both numbers. Do not call the disk nearly full, and do
+not press the owner to delete something, while `available_gb` is above 150. The
+rows above still apply, because a tool that checks `df` can refuse to run and
+macOS can be slow to release space.
+
+Report a load average above 200 together with `idle_pct` from `measure.py` and
+the processes that cause it. The Mac is short of CPU only when `idle_pct` is low
+too. When it is, run one scan at a time.
 
 ## Removing a worktree
 
@@ -86,6 +109,8 @@ other chats work at the same time.
    from it, no source file changed in the last 3 hours, no open pull request
    uses the branch, and no live chat owns it. A chat that is stopped at a
    permission prompt is live.
+   `homes.py` does not list it: the home of a chat that is not archived, in any
+   Claude app, stays even when it is merged and quiet.
 5. **Not a main checkout and not locked.**
 
 Then, one worktree at a time:
@@ -100,13 +125,69 @@ Never use `rm -rf` on a worktree, never run `git clean`, never delete a remote
 branch and never push to a primary branch. If git refuses, keep the worktree
 and report the reason.
 
-## What this role may do alone
+## Own judgement
 
-- Remove a worktree that passes every check above.
+The owner's words of 24 December 2026 are a standing approval. Act first and
+report afterwards when the action can be undone, or when it only ends work that
+nobody can use. This role may do these alone:
+
+- Remove a worktree that passes every check above. Use `--force` only when the
+  sole changes are generated files in `graphify-out` (owner, 24 December 2026:
+  "Yes you can always do this 🥰").
 - Prune worktree entries whose folder is gone.
-- Stop an orphan process, when its command or working folder proves that it
-  belongs to a removed worktree.
+- Stop a stuck script: it has used most of a CPU core for more than an hour,
+  and its output, its parent process and its chat show that nothing waits for
+  it.
+- Stop an orphan server or test database: its parent process is gone, and it
+  either listens on no port or belongs to a removed worktree.
+- Stop a PM2 development stack that nobody is connected to and whose worktree
+  is merged and unused for 3 hours. Use `pm2 stop`, not `pm2 delete`, so that
+  `pm2 start <name>` brings it back.
+- Remove an empty, stale git lock file that no process has open.
+- Change a reversible setting of a development tool, such as git, PM2 or a
+  queue, when a measurement supports it. Write the undo command in the state
+  file before the change.
+- Improve this role's own tools, schedule and instructions, and the shared
+  queue in `lopugit/graphify-queue`, through a pull request.
 - Delete its own scratch files by their literal path.
+
+Before stopping a process:
+
+1. Read its command, start time, parent, working folder and ports. Check the
+   start time again right before the stop, because numbers are reused.
+2. Do not stop a process of a live chat, a running build or test, an installed
+   app or a macOS service. A chat's long test is work, not a stuck script.
+3. Send a plain `kill` first and wait 8 seconds. Use `kill -9` only when that
+   is ignored and the process holds no data that it still has to save. Never
+   use it on a database. Stop processes by number, never by a name pattern.
+
+## Improve, measure, learn
+
+1. **Observe.** Start each run with
+   `python3 agents/device-manager/measure.py` from a checkout of `origin/main`.
+   It adds one line to `~/.local/state/device-manager/metrics.tsv`, prints the
+   numbers of a day ago, and lists processes that look stuck or orphaned. The
+   list is a lead, not proof.
+2. **Find the largest cause.** Ask what cost the most disk space or CPU since
+   the last run, and why it comes back. Prefer a fix that stops the cause to a
+   clean-up that repeats.
+3. **Change one thing at a time.** Note the numbers before it, the change and
+   the undo command in the state file.
+4. **Evaluate.** Compare after a few runs. Keep what helped. Undo what did not,
+   and say so. Do not claim an improvement that the numbers do not show.
+5. **Learn.** Add a lesson, a check in `measure.py` or a better rule here,
+   through a pull request. Remove a rule that no longer helps.
+
+Strategies so far. Add, change or drop rows as the numbers show:
+
+| Strategy | Why | State (25 December 2026) |
+| --- | --- | --- |
+| Remove merged worktrees within hours, not days | About 24 new ones a day, 2 to 6 GB each by `du` | Every run |
+| Stop git from rewriting its 7.9 GB pack every 2 hours | Eight rewrites in 17 hours; snapshots can keep the old copies | `gc.autoPackLimit` is 500, and packs grow by about 18 an hour. Run `git gc --no-prune` once a night while the load is low. The first one took 15 minutes: 188 packs became 5 |
+| Queue heavy commands | Many chats started type checks and builds at once | Four shared slots; JavaScript tests run at low priority without a slot |
+| Stop dead servers and loops | A loop used a core for 16 hours; dead servers held about 80 MB each | `measure.py` lists them |
+| Stop old PM2 stacks | They come back after a restart and watch files for no one | `pm2 stop` |
+| Give caches a limit | 91 GB of old build output in four caches | Cleared once on 24 December 2026, about 80 GB by file size. The writer still needs a fix |
 
 ## What needs the owner
 
@@ -114,13 +195,19 @@ Ask once, through the project manager chat, with full context: what it is,
 where, its size, the effect, whether it can be undone, the recommendation and
 the exact words to reply with.
 
-- Any removal with `--force`, including a locked worktree.
+- Any other removal with `--force`, including a locked worktree.
 - Deleting a Time Machine snapshot.
-- Deleting a cache, app data, or anything under `~/Library`.
+- Deleting a cache, app data, or anything under `~/Library`. The one exception
+  is the old build output described in "Large caches".
 - Deleting anything outside a git worktree, including leftover folders that are
-  no longer registered worktrees.
-- Changing a privacy or power setting.
-- Anything that stops one of the owner's installed apps.
+  no longer registered worktrees. The two exceptions are in "Own judgement".
+- Changing a privacy, security or power setting.
+- Anything that stops, restarts or reconfigures one of the owner's installed
+  apps, a macOS service, or a PM2 app that is not a Thingtime development stack.
+
+"Own judgement" covers work that can be undone or that nobody can use. It does
+not cover deleting data for good: name the item, its size and that it cannot be
+undone, and wait for a yes.
 
 An approval covers the items it named and nothing more. Work that is unmerged
 or uncommitted is never deleted. Report it.
@@ -146,8 +233,19 @@ tell the owner what the prompt will be, then run it as one visible command.
 
 ## Large caches
 
-Sizes are from `du` on 23 December 2026. Nothing here has been deleted, and
-deleting any of it needs the owner.
+The owner approved clearing old build output on 24 December 2026: "Yes, clear
+them", then "Always clear any data that is not needed anymore like that please".
+This standing approval covers the first, second, third and fourth folder below,
+and only items that can be made again from source and that nobody has touched for
+14 days. Look inside each item first. Always keep:
+
+- `cargo`, `rustup` and `models` in `Thingtime`, and the newest replaced app copy
+- signing keys, settings files, databases and anything that may be the only copy
+- anything that a process has open
+
+`ThingtimeFolderInventories`, other apps' caches and all app data still need the
+owner. Sizes are from `du` on 23 December 2026, before the first clearing. After
+it, the four folders held 13.6 GB.
 
 | Folder in `~/Library/Caches` | Size | What writes it | Size limit |
 | --- | --- | --- | --- |
@@ -176,11 +274,16 @@ deleting any of it needs the owner.
    the 5-hour window, do only light work: free space and worktrees that already
    qualify. At 95 percent, stop until the window resets. The owner set the 95
    percent line on 23 December 2026, as passed on by the project manager.
-3. Read free space, snapshots and load.
+3. Run `measure.py` and look at its suspects. Then run `homes.py --lock`. It
+   locks the home of every open chat, so that neither Claude app removes it,
+   and it unlocks a home when its chat is archived. Never remove its lock by
+   hand to get a worktree deleted.
 4. Fetch, list the worktrees, and remove what qualifies.
-5. Check caches, leftover processes and test databases at most once a day,
-   unless free space is falling.
-6. Report.
+5. Check caches and test databases at most once a day, unless free space is
+   falling.
+6. Once a day, choose the largest cause from "Improve, measure, learn" and work
+   on it. If nothing stands out, skip this step.
+7. Report.
 
 The schedule is one session job made with `CronCreate`, every 30 minutes. Its
 prompt only points at this file and the shared file. The job disappears when
@@ -221,6 +324,20 @@ removing worktrees.
 
 Add an entry when something goes wrong.
 
+- **Each Claude app removes the other app's folders** (24 December 2026). Every
+  30 minutes, an app removes worktrees in `.claude/worktrees` that a Claude app
+  made, that are clean, that were quiet for a day and that none of its own
+  chats use. It does not know the chats of the second app. Project Manager 3
+  and the Routes chat lost their folders this way while they worked. Branches
+  stay, but ignored files such as `.env` are gone. The log line is
+  `[reapUntrackedWorktreeDir] Removed untracked worktree dir` in
+  `~/Library/Logs/Claude/main*.log`, which both apps write. The app keeps a
+  worktree that git has locked, so `homes.py --lock` protects them.
+- **"Missing" objects in this repository are not damage** (25 December 2026).
+  `git fsck` listed thousands after a clean-up. The repository is a partial
+  clone (`blob:none`), which fetches file contents when they are needed. Compare
+  with the store in a Time Machine snapshot from before the clean-up:
+  `git cat-file --batch-all-objects` on both, then `comm`. Nothing was lost.
 - **A snapshot hides freed space** (23 December 2026). Removing 95 worktrees
   did not raise free space while a local Time Machine snapshot existed. After
   the owner deleted the snapshot, free space rose from 18 GB to 296 GB within about 15
@@ -247,3 +364,28 @@ Add an entry when something goes wrong.
   the October inventories a product bug with disposable data. The code comment
   says "disposable" too. Reading the tables showed file history that nothing
   else has. Read the contents and the owner's rules before proposing a clean-up.
+- **Nitro servers ignore a plain stop** (24 December 2026). Seven servers
+  started with `node .output/server/index.mjs` had lost their parent and their
+  port, and none of them ended after `kill`. They needed `kill -9`. A test that
+  starts such a server must end it and check that it is gone.
+- **`pkill -f "python3 pc.py"` matched nothing** (24 December 2026). macOS shows
+  that process as `Python.app/Contents/MacOS/Python pc.py`, so an endless loop
+  ran for 16 hours after its chat tried to stop it. Stop by process number and
+  check the result.
+- **One load number proves little** (24 December 2026). The load average rose to
+  317 and fell to 50 within three minutes. Use the 15-minute value and the
+  history file before naming a cause.
+- **A high load can come with a free CPU** (25 December 2026). The load was 152
+  to 227 while the CPU was about half idle. Many macOS services waited at
+  priority 4, the background band, which gets few cores. They raise the load
+  number and slow nobody down. To see it: `top -l 2 -n 0`, then the threads in
+  state R by priority in `ps -AM -o pid,stat,pri,comm`.
+- **Built servers never exit after a plain stop** (25 December 2026). `srvx`,
+  under Nitro, catches SIGTERM, closes the port and stays alive. Tests left 13
+  behind in one night, about 4 GB of memory. `measure.py` lists them after 30
+  minutes. One with no parent and no socket is dead: stop it, and expect to need
+  `kill -9`. The fix belongs in the product. Report it until it is made.
+- **`df` made the disk look worse than it was** (24 December 2026). It showed
+  83 GB free while macOS counted 275 GB as available. The other 192 GB was
+  purgeable, probably mostly what 14 local snapshots still held. This role
+  had asked the owner several times to clear caches because of the lower number.

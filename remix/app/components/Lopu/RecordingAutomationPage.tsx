@@ -5,12 +5,14 @@ import { Link } from 'react-router';
 import { PageHeader, PageShell } from '~/components/Layout/PageShell';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useLopu } from './useLopu';
-import { DEFAULT_RECORDING_SETTINGS, type RecordingSettings } from '~/api/utils/lopu/recordingsCore';
+import { DEFAULT_RECORDING_SETTINGS, TRANSCRIPT_CHANGED, type RecordingSettings } from '~/api/utils/lopu/recordingsCore';
 import { supportsRecordingAutomation, supportsPersonalRecordingSettings, supportsSavedRecordings } from './recordingsCapabilities';
 import { parseRecordingReference } from './recordingReference';
+import { thingIdOf } from '../Sharing/urlNames.client';
 import type { RecordingConnectionChoice } from '~/api/utils/lopu/recordingsConnections';
 import type { PersonalRecordingDevice } from '~/api/utils/lopu/personalRecordingDevices';
 import { PersonalRecordingSetup } from './PersonalRecordingSetup';
+import { RecordingHandoff, canSendRecordingAgain } from './RecordingHandoff';
 import { RecordingTranscript } from '../Attachments/RecordingTranscript';
 import { PersistedThingMenu } from '../Thingtime/ContextMenu/PersistedThingMenu';
 import { supportsThingActions } from './recordingsCapabilities';
@@ -29,6 +31,7 @@ type RecordingData = {
 		status: string;
 		runtimeDeviceId?: string | null;
 		handoffStatus: string | null;
+		handoffReason?: string | null;
 		handoffChatId: string | null;
 		error: string | null;
 		attempts: number;
@@ -70,6 +73,11 @@ export function RecordingAutomationPage() {
 	const [error, setError] = React.useState<string | null>(null);
 	const [checkedAt, setCheckedAt] = React.useState<Date | null>(null);
 	const [postId, setPostId] = React.useState('');
+	const recordingId = async () => {
+		const id = await thingIdOf(parseRecordingReference(postId, window.location.origin));
+		if (!id) throw new Error('Recording not found');
+		return id;
+	};
 	const [zone, setZone] = React.useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
 	const generation = React.useRef(0);
 	const requestActive = React.useRef<symbol | null>(null);
@@ -455,10 +463,10 @@ export function RecordingAutomationPage() {
 											<Badge>{job.status}</Badge>
 											<Badge>{job.runtimeDeviceId ? 'Personal device' : 'AI providers'}</Badge>
 											<PersistedThingMenu id={job.postId} label={`Actions for ${job.filename}`}
-												handoffDisabled={busy || !settings.enabled || !!job.handoffStatus} onChanged={() => void load()} />
+												handoffDisabled={busy || !settings.enabled || !canSendRecordingAgain(job)} onChanged={() => void load()} />
 										</Flex>
-										<RecordingTranscript attachmentId={job.attachmentId} compact />
-										{job.handoffStatus && <Text fontSize="sm" mt={2}>Lopu: {job.handoffStatus}. {job.handoffChatId && <Link to={`/lopu/${encodeURIComponent(job.handoffChatId)}`}>Open conversation →</Link>}</Text>}
+										{job.handoffStatus === 'needs-attention' && job.handoffReason === TRANSCRIPT_CHANGED ? null : <RecordingTranscript attachmentId={job.attachmentId} compact />}
+										<RecordingHandoff job={job} busy={busy || !settings.enabled} onSend={() => void change({ op: 'send-to-lopu', postId: job.postId })} onUsed={() => void load()} />
 										{job.error ? (
 											<Text fontSize="sm" mt={1}>
 												{job.error}
@@ -504,9 +512,9 @@ export function RecordingAutomationPage() {
 							<Button
 								mt={3}
 								isDisabled={busy || !settings.enabled || !postId.trim()}
-								onClick={() => {
+								onClick={async () => {
 									try {
-										void change({ op: 'queue', postId: parseRecordingReference(postId, window.location.origin) });
+										void change({ op: 'queue', postId: await recordingId() });
 									} catch {
 										setError('Paste a valid recording Thing ID or a recording link from this domain.');
 									}
@@ -515,9 +523,9 @@ export function RecordingAutomationPage() {
 								Queue recording
 							</Button>
 							{savedSupported && <Button mt={3} ml={[0, 3]} width={['100%', 'auto']} whiteSpace="normal"
-								isDisabled={busy || !settings.enabled || !postId.trim()} onClick={() => {
+								isDisabled={busy || !settings.enabled || !postId.trim()} onClick={async () => {
 									try {
-										const id = parseRecordingReference(postId, window.location.origin);
+										const id = await recordingId();
 										if (window.confirm('Send this recording’s transcript to Lopu to act on its instructions? Lopu may create Things and reminders. Other sensitive actions still require confirmation in the conversation.'))
 											void change({ op: 'send-to-lopu', postId: id });
 									} catch { setError('Paste a valid recording Thing ID or a recording link from this domain.'); }

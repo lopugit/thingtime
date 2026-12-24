@@ -1,5 +1,5 @@
 import { parseTransientBinding, TRANSIENT_BLOCK_ACTION } from './transientBlockActions';
-import { componentScopeValue, defaultsFromArgs, isReorderSpec, listValues, resolveTemplate, sanitizeArgSpecs, slotsOf, templateDefinitions, templatesBody, TEMPLATE_NAME, withoutDataSources } from '../ComponentsLibrary/componentTemplate';
+import { componentScopeValue, defaultsFromArgs, isReorderSpec, listValues, mapParts, resolveTemplate, sanitizeArgSpecs, slotsOf, templateDefinitions, templatesBody, TEMPLATE_NAME, withoutDataSources } from '../ComponentsLibrary/componentTemplate';
 import { listLength } from '../ComponentsLibrary/listSelection';
 import { DEFAULT_FEATURE_LIMITS, type FeatureLimits } from '../../api/utils/subscriptions/featureLimits';
 import type { WebpageBlock, WebpageBlockPart } from './webpageBlocks';
@@ -103,7 +103,12 @@ export function templateToBlocks(template: unknown, id: (kind: string) => string
    parts.push(...inPart(visit(props[prop], at), part));
    delete props[prop];
   }
-  const children = Array.isArray(node.children) ? node.children : node.children == null ? [] : [node.children];
+  let children = Array.isArray(node.children) ? node.children : node.children == null ? [] : [node.children];
+  // So is the marker a map draws for several that would overlap.
+  if (node.tag === 'tt-mapbox') {
+   const overlap = mapParts(children).overlap as unknown[] | undefined;
+   if (overlap) { parts.push(...inPart(visit(overlap, at), 'overlap')); children = children.filter((child: unknown) => !overlap.includes(child)); }
+  }
   // A map's text child is its marker, so it stays a child block.
   const textOnly = !parts.length && children.every(scalar) && !(node.tag === 'tt-mapbox' && children.length);
   return [{ id: id(node.tag), type: 'element', tag: node.tag, props,

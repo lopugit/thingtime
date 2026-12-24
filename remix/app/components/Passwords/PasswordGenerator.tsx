@@ -1,3 +1,4 @@
+import { setItemMakingRoom } from '~/hooks/localCache';
 import React from 'react';
 import { SettingsDocumentHost } from '../Settings/SettingsDocumentHost';
 import { WebpageBlocksRenderer } from '../Builder/WebpageBlocksRenderer';
@@ -45,7 +46,7 @@ function GeneratorSession({ ownerId, origin, targets, onGenerate, disabled = fal
   const change = (next: GeneratorSettings) => {
     if (operation.current) return;
     setSettings(next); setNotice('');
-    try { localStorage.setItem(settingsKey, JSON.stringify(next)); } catch { setNotice('Settings could not be saved on this device; generation remains available.'); }
+    try { setItemMakingRoom(localStorage, settingsKey, JSON.stringify(next)); } catch { setNotice('Settings could not be saved on this device; generation remains available.'); }
   };
   const actions: TransientBlockActions = {
     'generator.target': ({ value }) => { if (!operation.current && typeof value === 'string' && targets.some(target => target.id === value)) { setTargetId(value); setNotice(''); } },

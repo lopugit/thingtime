@@ -45,6 +45,19 @@ function hasAuthoredNode(value: unknown, matches: (node: Record<string, unknown>
 	return false;
 }
 
+/** tt-mapbox markerOverlap, its part "overlap" and the expression ranges.
+ * Older writers refuse the last two; older runtimes draw the part in every marker. */
+export const MARKER_OVERLAP_REQUIREMENTS = {
+	'api.things': '1.88.0',
+	'api.things-update': '1.47.0',
+	'api.webpages-resolve': '1.39.0'
+} as const;
+export function usesMarkerOverlap(value: unknown): boolean {
+	return hasAuthoredNode(value, ({ tag, chakra, props, part, ttExpr }) => part === 'overlap' ||
+		(Array.isArray(ttExpr) && ttExpr[0] === 'ranges') ||
+		((tag === 'tt-mapbox' || chakra === 'Mapbox') && !!props && typeof props === 'object' && 'markerOverlap' in props));
+}
+
 /** Older writers drop a Webpage's viewport field without an error. */
 export const APP_VIEWPORT_REQUIREMENTS = { 'api.things': '1.83.0', 'api.things-update': '1.43.0' } as const;
 
@@ -91,6 +104,16 @@ export function usesPageCollections(value: unknown): boolean {
 		([ttIf, condition].some(value => !!value && typeof value === 'object' && 'valueArg' in value)) ||
 		(op === 'things.get' && ownedFolderId !== undefined));
 }
+
+/** folderId on a things.search step. Older servers drop it without a word, and
+ * the saved search would then cover more than its author wrote. */
+export const FOLDER_SEARCH_REQUIREMENTS = {
+	'api.things': '1.85.0',
+	'api.things-update': '1.45.0'
+} as const;
+
+export const usesFolderSearch = (crystal: unknown): boolean =>
+	hasAuthoredNode((crystal as Record<string, unknown> | null | undefined)?.steps, ({ op, folderId }) => op === 'things.search' && !!folderId);
 
 /** Keyed/windowed ttEach, before/after pagers, virtualize, $ui scroll/focus/
  * batch, per-item state, query merge and component-block reveal props

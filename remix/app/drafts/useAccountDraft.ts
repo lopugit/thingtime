@@ -1,5 +1,5 @@
 import React from 'react';
-import { clearLocalCache, readLocalCache } from '~/hooks/localCache';
+import { clearLocalCache, readLocalCache, setItemMakingRoom } from '~/hooks/localCache';
 import { draftRequest, listAccountDrafts } from './draftClient';
 import { createDraftSession, type LocalDraft, type DraftSaveState } from './draftSession';
 import type { AccountDraft, DraftContent, DraftSurface } from './draftCore';
@@ -49,7 +49,7 @@ export function useAccountDraft({
 						return;
 					}
 					try {
-						window.localStorage.setItem(key, JSON.stringify(value));
+						setItemMakingRoom(window.localStorage, key, JSON.stringify(value));
 						if (scope.active) setDeviceError('');
 					} catch {
 						if (scope.active) setDeviceError('Device recovery storage is unavailable; keep this page open until posting or account saving finishes.');
@@ -100,7 +100,7 @@ export function useAccountDraft({
 						if (!retired.completed) localStorage.removeItem(savedKey);
 						else
 							try {
-								localStorage.setItem(savedKey, JSON.stringify({ ...retired, conflicted: true }));
+								setItemMakingRoom(localStorage, savedKey, JSON.stringify({ ...retired, conflicted: true }));
 							} catch {
 								/* Resume suppression already relies on the marker that is present. */
 							}
@@ -176,7 +176,7 @@ export function useAccountDraft({
 			const retiredKey = `${key}:retired:${id}`;
 			clearLocalCache(key);
 			try {
-				localStorage.setItem(retiredKey, JSON.stringify({ id, revision }));
+				setItemMakingRoom(localStorage, retiredKey, JSON.stringify({ id, revision }));
 			} catch {
 				/* Account cleanup still proceeds when device storage is unavailable. */
 			}
@@ -196,7 +196,7 @@ export function useAccountDraft({
 			localStorage.removeItem(`${key}:retired:${id}`);
 		}, draft => {
 			try {
-				localStorage.setItem(`${key}:retired:${draft.id}`, JSON.stringify({ id: draft.id, revision: draft.revision, completed: true }));
+				setItemMakingRoom(localStorage, `${key}:retired:${draft.id}`, JSON.stringify({ id: draft.id, revision: draft.revision, completed: true }));
 			} catch {
 				if (scope.active) setDeviceError('Posted successfully, but device storage could not record draft cleanup.');
 			}

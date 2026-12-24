@@ -418,6 +418,22 @@ test('search accepts scope, where, match, sort and offset within their caps', ()
 	);
 });
 
+test('search keeps its folder, so a saved step never covers more than it says', () => {
+	const saved = (folderId: unknown) => sanitizeActionCrystal({
+		name: 'In a folder', inputs: [{ name: 'folder', type: 'string' }], capabilities: [{ capability: 'things.read' }],
+		steps: [{ op: 'things.search', folderId }]
+	});
+	for (const folderId of ['a-folder', '$input.folder', '$app.dataFolderId', { ttExpr: ['coalesce', '$input.folder', 'a-folder'] }]) {
+		const result = saved(folderId);
+		assert.deepEqual(result.ok && result.crystal.steps, [{ op: 'things.search', folderId }]);
+	}
+	for (const folderId of [undefined, null, '', '  ']) {
+		const result = saved(folderId);
+		assert.deepEqual(result.ok && result.crystal.steps, [{ op: 'things.search' }], 'no folder is the search it always was');
+	}
+	for (const folderId of [8, true, ['a'], { id: 'a' }, '$input.other']) assert.equal(saved(folderId).ok, false, JSON.stringify(folderId));
+});
+
 // `public` and `system` are NOT interchangeable, and the effect summary is
 // where a reader learns which one they are consenting to. `crystal.schema` is
 // a free-form field on the open `data` crystal and a seeded schema is

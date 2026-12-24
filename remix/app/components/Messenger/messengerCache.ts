@@ -34,7 +34,7 @@ const messagesIndexKey = (userId: string | null) => `tt-messenger-msgs-index:${u
 export const readMessages = (userId: string | null, chatId: string): ChatMessage[] =>
   readLocalCache<ChatMessage[]>(messagesKey(userId, chatId)) || [];
 export const writeMessages = (userId: string | null, chatId: string, messages: ChatMessage[]) => {
-  writeLocalCache(messagesKey(userId, chatId), messages.slice(0, CACHED_MESSAGES_PER_CHAT));
+  writeLocalCache(messagesKey(userId, chatId), messages.slice(0, CACHED_MESSAGES_PER_CHAT), messages.slice(0, 10));
   const index = readLocalCache<string[]>(messagesIndexKey(userId)) || [];
   const next = [chatId, ...index.filter((id) => id !== chatId)];
   for (const evicted of next.slice(CACHED_CHAT_LIMIT)) {

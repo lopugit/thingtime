@@ -15,7 +15,7 @@ export type WebpageContainerDirection = 'column' | 'row' | 'grid';
 export type WebpageTextStyle = 'body' | 'heading' | 'eyebrow';
 export type WebpageBlockAlign = 'start' | 'center' | 'end' | 'stretch';
 export type WebpageMediaKind = 'image' | 'video' | 'audio';
-export const WEBPAGE_BLOCK_PARTS = ['before', 'after', 'empty', 'trigger', 'close'] as const;
+export const WEBPAGE_BLOCK_PARTS = ['before', 'after', 'empty', 'trigger', 'close', 'overlap'] as const;
 export type WebpageBlockPart = (typeof WEBPAGE_BLOCK_PARTS)[number];
 export type WebpageBlockWrap =
 	| { ttUse: string; props?: Record<string, unknown> }

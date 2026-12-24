@@ -22,6 +22,7 @@ test('scroll and focus are page effects; page state changes run as transitions',
 	assert.ok(isPageInput({ op: 'patch', scope: 'page', values: { a: '1' } }));
 	assert.ok(isPageInput({ op: 'query', scope: 'page', params: { view: 'map' }, merge: true }));
 	assert.ok(isPageInput({ op: 'toggle-member', scope: 'page', key: 'picked', value: 'a' }));
+	assert.ok(isPageInput({ op: 'set-members', scope: 'page', key: 'picked', values: ['a'] }));
 	assert.ok(!isPageInput({ op: 'set', key: 'local' }), 'component-local state stays urgent');
 	assert.ok(!isPageInput({ op: 'query', params: { view: 'map' } }), 'URL navigation is not page state');
 });

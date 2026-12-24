@@ -82,7 +82,7 @@ test('shared page audience includes its author components, never a foreign priva
 			const { response, data } = await request(`${url}&key=${encodeURIComponent(page.linkKey)}`, 'GET', undefined, cookie);
 			assert.equal(response.status, 200);
 			assert.equal(data.refs[key], component.id);
-			assert.equal(data.refs[foreign.id], cookie === stranger ? foreign.id : null);
+			assert.equal(data.refs[foreign.id], null, 'The page owner cannot open this Component either');
 			assert.equal(!!data.components.find((c: any) => c.id === component.id)?.linkKey, cookie === owner);
 		}
 		assert.equal((await request(`/api/v1/things?id=${component.id}`)).response.status, 200);

@@ -60,3 +60,10 @@ export async function loadMapboxSourcePages(
 	for (const key of ['items', 'points'] as const) if (key in result) result[key] = [...lists[key].values()];
 	return { ...first, result: { ...result, nextCursor: null }, ...(noStore ? { cache: 'no-store' } : {}) };
 }
+
+const recordCount = (result: Record<string, any>) => (result.items?.length ?? 0) + (result.points?.length ?? 0);
+
+/** What a map shows when a page arrives: a complete earlier result stays until
+ * the new read ends, and pages of an interrupted read never shrink. */
+export const mapboxResultWhileReading = (held: unknown, page: unknown): unknown =>
+	record(held) && record(page) && (!held.nextCursor || recordCount(page) < recordCount(held)) ? held : page;

@@ -20,7 +20,7 @@ import { CONTENT_EXECUTION_READ_REQUIREMENTS } from '~/backups/contentCreation';
 import { BACKUP_WORKSPACE_PATH, BACKUP_WORKSPACE_REQUIREMENTS, type BackupWorkspaceCatalog, type BackupWorkspaceEntry, type BackupWorkspacePage, type BackupWorkspaceReview, type BackupWorkspaceCommand } from '~/backups/workspace';
 import type { BackupJobView } from '~/backups/workflow';
 import { BACKUP_DESTINATIONS_PATH, BACKUP_DESTINATIONS_REQUIREMENTS, type BackupDestinationsResult } from '~/backups/destinations';
-import { AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, MAP_POINTS_SOURCE_REQUIREMENTS, PAGE_COLLECTION_REQUIREMENTS, LIST_WINDOW_REQUIREMENTS, usesListWindows, BUILDER_PARITY_REQUIREMENTS, usesBuilderParity, EFFECT_POINTER_REQUIREMENTS, usesEffectPointerTriggers, EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS, usesExpandedTemplateBlocks, PASSIVE_SOURCE_REQUIREMENTS, SOURCE_INPUT_REFERENCE_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesMapPointsSource, usesPageCollections, usesPassiveSource, usesSourceInputReferences } from '~/schemas/authoredControls';
+import { MARKER_OVERLAP_REQUIREMENTS, usesMarkerOverlap, AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, MAP_POINTS_SOURCE_REQUIREMENTS, PAGE_COLLECTION_REQUIREMENTS, FOLDER_SEARCH_REQUIREMENTS, usesFolderSearch, LIST_WINDOW_REQUIREMENTS, usesListWindows, BUILDER_PARITY_REQUIREMENTS, usesBuilderParity, EFFECT_POINTER_REQUIREMENTS, usesEffectPointerTriggers, EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS, usesExpandedTemplateBlocks, PASSIVE_SOURCE_REQUIREMENTS, SOURCE_INPUT_REFERENCE_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesMapPointsSource, usesPageCollections, usesPassiveSource, usesSourceInputReferences } from '~/schemas/authoredControls';
 import { SIGN_IN_ALIASES_BASE_VERSION, SIGN_IN_ALIASES_FEATURE, SIGN_IN_ALIASES_PATH, SIGN_IN_ALIASES_VERSION } from '~/api/utils/auth/signInAliasNames';
 import { CONNECTOR_PROTECTIONS_FEATURE, CONNECTOR_PROTECTIONS_PATH, CONNECTOR_PROTECTIONS_VERSION, type ConnectorConfirmationPatch } from '~/api/utils/chatgpt/connectorProtections';
 import { isBuilderThing } from '~/schemas/builderThing';
@@ -77,8 +77,7 @@ import { postLopuReply, type LopuReplyBody } from '~/components/Lopu/lopuChatStr
 import { recordApiCall } from './apiRequestLog';
 import { useAsyncFetcher } from './useAsyncFetcher';
 import { applyGroupMemberBatches, applyNestedGroupBatches } from './groupMemberBatches';
-import { clearLocalCachePrefix } from './localCache';
-import { clearSignedInPageState } from '~/components/Builder/persistedPageState';
+import { clearSignedInCaches } from './signedInCaches';
 import { createApiFailure, readApiResponsePayload, ThingtimeApiError } from './apiFailure';
 import { buildThingCommentRequestPayload, buildThingCreateRequestPayload } from './thingsRequestPayload';
 import { withExportDeadline } from '~/utils/thingTransfer/exportDeadline';
@@ -92,7 +91,9 @@ const refreshRootData = () => {
 // GET helper mirroring useAsyncFetcher semantics: parses JSON and throws the
 // parsed payload on !ok so callers catch { ok: false, error } shapes.
 // Every call is recorded in the DevKit request log (method/path/status/ms).
-export type ThingRequestOptions = { signal?: AbortSignal; expectedDataPlane?: string | null; expectedActor?: string; expectedApiOrigin?: string; characterId?: string; storageMode?: 'cloud' };
+export type ThingRequestOptions = { signal?: AbortSignal; expectedDataPlane?: string | null; expectedActor?: string; expectedApiOrigin?: string; characterId?: string; storageMode?: 'cloud';
+  /** The hash of a comment's text that a person saves in the comment editor. Only that save passes it. */
+  ownerEdit?: string };
 const getJsonRequest = async (url: string, options?: ThingRequestOptions) => {
   if (url.startsWith('/api/v1/things')) ensureFoundPostBrowserIdentity();
   const started = performance.now();
@@ -384,55 +385,10 @@ export function useApi() {
       logout: useCallback(
         async (args?: { all?: boolean }) => {
 					await flushAttachmentDraftCleanups();
-          // owner-tier activity day-counts must not outlive the session that
-          // authorized them (shared-browser privacy) — unlike viewer-neutral
-          // tt-* caches (theme vars, emoji recents), which persist by design
-          clearLocalCachePrefix('tt-activity-');
-          // quick-switcher recents can name the viewer's private things —
-          // same shared-browser privacy bar as the activity counts
-          clearLocalCachePrefix('tt-quickswitch-');
-          // same shared-browser rule for "On this day" memories — cached tiles
-          // can carry private/circle post snippets for the signed-out viewer
-          clearLocalCachePrefix('tt-onthisday-');
-          // the Saved library cache can carry private/circle posts the
-          // signed-out viewer bookmarked — same shared-browser privacy bar
-          clearLocalCachePrefix('tt-saved-');
-          clearLocalCachePrefix('tt-passkeys');
-          // private extra sign-in names — same shared-browser privacy bar
-          clearLocalCachePrefix('tt-sign-in-aliases');
-          // the /notifications history seed quotes private posts and the
-          // viewer's own action runs — same shared-browser privacy bar
-          clearLocalCachePrefix('tt-notif-history-');
-          // builder-page source results are whole action results run AS the
-          // viewer (their orders, their expense rows, their trainer) cached to
-          // paint /p/<page> without a spinner — the same shared-browser rule.
-          // The keys carry the viewer id, so a stale line can no longer be
-          // READ by the next account; dropping them here also stops it
-          // outliving the session that authorized it on disk.
-          clearLocalCachePrefix('tt-page-source:');
-          // Persisted Builder page/suite state (`persist: 'local'|'session'`)
-          // keyed to a signed-in viewer can hold what they typed into a
-          // page. Signed-out visitor state (keyed `anon`) stays by design.
-          clearSignedInPageState();
-          // /thing/:id caches the whole ACL-gated projection of each thing the
-          // viewer opened (private posts, circle data, their own components) to
-          // paint the permalink without a spinner. Same viewer-id keying and so
-          // the same shared-browser rule as the four caches above.
-          clearLocalCachePrefix('tt-thing-');
-          // /components/:key caches the ACL-gated browse projection of a
-          // component family — including the viewer's own unpublished designs
-          // and their author block. Same viewer-id keying, same rule.
-          clearLocalCachePrefix('tt-component-family-');
-          // /schemas/:key caches "your things with this shape": the viewer's
-          // OWN data things, crystal and all. The most private of the set.
-          clearLocalCachePrefix('tt-schema-things-');
-          // Lopu's caches (conversations, messages, model catalog, the
-          // floating window's last state) are the viewer's private chat
-          // with the assistant — same shared-browser privacy bar.
-          clearLocalCachePrefix('tt-lopu-');
-          // badge definitions this viewer could read, which may be private Things
-          clearLocalCachePrefix('tt-user-badges:');
+          clearSignedInCaches();
           const ret = asyncFetcher.submit(args?.all ? { all: true } : {}, { action: '/api/v1/auth/logout' });
+          // again for a read that was still in flight
+          ret.then(clearSignedInCaches).catch(() => {});
           ret.then(refreshRootData).catch(() => {});
           return ret;
         },
@@ -1612,9 +1568,11 @@ export function useApi() {
           if (activationMinimum) await requireThingtimeCapability('api.things-update', activationMinimum, options?.expectedApiOrigin);
           if (usesMapPointsSource(args?.crystal)) await requireThingtimeCapability('api.things-update', MAP_POINTS_SOURCE_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
           if (usesPageCollections(args?.crystal)) await requireThingtimeCapability('api.things-update', PAGE_COLLECTION_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
+          if (usesFolderSearch(args?.crystal)) await requireThingtimeCapability('api.things-update', FOLDER_SEARCH_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
           if (usesListWindows(args?.crystal)) await requireThingtimeCapability('api.things-update', LIST_WINDOW_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
           if (usesBuilderParity(args?.crystal)) await requireThingtimeCapability('api.things-update', BUILDER_PARITY_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
           if (usesExpandedTemplateBlocks(args?.crystal?.blocks)) await requireThingtimeCapability('api.things-update', EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
+          if (usesMarkerOverlap(args?.crystal)) await requireThingtimeCapability('api.things-update', MARKER_OVERLAP_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
 
           if (args?.expectedAclRevision !== undefined) await requireThingtimeCapability('api.things-acl', '1.0.0', options?.expectedApiOrigin);
           if (args?.thingtime !== undefined) await requireThingtimeCapability('api.things-update', args?.thingtime?.includes('reaction') ? '1.15.1' : '1.15.0');
@@ -1674,7 +1632,7 @@ export function useApi() {
               ...(args && 'attachmentIds' in args ? { attachmentIds: args.attachmentIds } : {})
             },
             { action: '/api/v1/things', method: 'PATCH', expectedActor: writeActor, expectedDataPlane,
-              expectedApiOrigin: writeOrigin, signal: options?.signal }
+              expectedApiOrigin: writeOrigin, signal: options?.signal, ownerEdit: options?.ownerEdit }
           );
         },
         [asyncFetcher, character]
@@ -1723,9 +1681,11 @@ export function useApi() {
           if (activationMinimum) await requireThingtimeCapability('api.things', activationMinimum);
           if (usesMapPointsSource(args?.crystal)) await requireThingtimeCapability('api.things', MAP_POINTS_SOURCE_REQUIREMENTS['api.things']);
           if (usesPageCollections(args?.crystal)) await requireThingtimeCapability('api.things', PAGE_COLLECTION_REQUIREMENTS['api.things']);
+          if (usesFolderSearch(args?.crystal)) await requireThingtimeCapability('api.things', FOLDER_SEARCH_REQUIREMENTS['api.things']);
           if (usesListWindows(args?.crystal)) await requireThingtimeCapability('api.things', LIST_WINDOW_REQUIREMENTS['api.things']);
           if (usesBuilderParity(args?.crystal)) await requireThingtimeCapability('api.things', BUILDER_PARITY_REQUIREMENTS['api.things']);
           if (usesExpandedTemplateBlocks(args?.crystal?.blocks)) await requireThingtimeCapability('api.things', EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS['api.things']);
+          if (usesMarkerOverlap(args?.crystal)) await requireThingtimeCapability('api.things', MARKER_OVERLAP_REQUIREMENTS['api.things']);
           if (args?.thingtime?.includes('reaction')) await requireThingtimeCapability('api.things', '1.46.2');
           if (isBuilderThing(args)) await requireThingtimeCapability('api.things', '1.46.0');
           if (usesPdfBlocks(args?.crystal)) { await requireThingtimeCapability('api.things', PDF_BUILDER_REQUIREMENTS['api.things']); await requireThingtimeCapability('api.things-update', PDF_BUILDER_REQUIREMENTS['api.things-update']); }
@@ -1769,9 +1729,11 @@ export function useApi() {
           if (activationMinimum) await requireThingtimeCapability('api.things', activationMinimum, options?.expectedApiOrigin);
           if (usesMapPointsSource(args?.crystal)) await requireThingtimeCapability('api.things', MAP_POINTS_SOURCE_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
           if (usesPageCollections(args?.crystal)) await requireThingtimeCapability('api.things', PAGE_COLLECTION_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
+          if (usesFolderSearch(args?.crystal)) await requireThingtimeCapability('api.things', FOLDER_SEARCH_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
           if (usesListWindows(args?.crystal)) await requireThingtimeCapability('api.things', LIST_WINDOW_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
           if (usesBuilderParity(args?.crystal)) await requireThingtimeCapability('api.things', BUILDER_PARITY_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
           if (usesExpandedTemplateBlocks(args?.crystal?.blocks)) await requireThingtimeCapability('api.things', EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
+          if (usesMarkerOverlap(args?.crystal)) await requireThingtimeCapability('api.things', MARKER_OVERLAP_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
 
           if (args?.thingtime?.includes('reaction')) await requireThingtimeCapability('api.things', '1.46.2');
           if (isBuilderThing(args)) await requireThingtimeCapability('api.things', '1.46.0');
@@ -2068,8 +2030,8 @@ export function useApi() {
           // The read fence is a 1.2.0 addition: never let an older origin
           // silently mint a token that reads more than the owner chose.
           if (args?.sandboxReads === true) await requireThingtimeCapability('api.tokens', '1.2.0');
-          // Feature capabilities (Lopu, Actions) on a PAT are a 1.3.0 addition.
-          if (patScopesIncludeCapability(Array.isArray(args?.scopes) ? args.scopes : [])) await requireThingtimeCapability('api.tokens', '1.3.0');
+          // Feature capabilities (Lopu, Actions) on a PAT are a 1.3.0 addition; agents.publish is 1.4.0.
+          if (patScopesIncludeCapability(Array.isArray(args?.scopes) ? args.scopes : [])) await requireThingtimeCapability('api.tokens', args.scopes.includes('agents.publish') ? '1.4.0' : '1.3.0');
           return asyncFetcher.submit(
             {
               name: args?.name,
@@ -2117,16 +2079,19 @@ export function useApi() {
       ),
       create: useCallback(
         async (args) => {
-          const { name, emoji, branchFrom, events, description } = args;
+          const { name, emoji, branchFrom, events, description, filter } = args;
           await requireAccountCollectionCapability('api.algorithms');
-          return asyncFetcher.submit({ name, emoji, branchFrom, events, description }, { action: '/api/v1/algorithms' });
+          // an older server would save the algorithm without its filter
+          if (filter !== undefined) await requireThingtimeCapability('api.algorithms', '1.3.0');
+          return asyncFetcher.submit({ name, emoji, branchFrom, events, description, filter }, { action: '/api/v1/algorithms' });
         },
         [asyncFetcher]
       ),
       update: useCallback(
         async (args) => {
           await requireAccountCollectionCapability('api.algorithms-update');
-          return asyncFetcher.submit({ id: args?.id, name: args?.name, emoji: args?.emoji, shared: args?.shared, listed: args?.listed, description: args?.description }, { action: '/api/v1/algorithms/update' });
+          if (args?.filter !== undefined) await requireThingtimeCapability('api.algorithms-update', '1.3.0');
+          return asyncFetcher.submit({ id: args?.id, name: args?.name, emoji: args?.emoji, shared: args?.shared, listed: args?.listed, description: args?.description, filter: args?.filter }, { action: '/api/v1/algorithms/update' });
         },
         [asyncFetcher]
       ),

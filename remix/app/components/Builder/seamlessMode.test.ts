@@ -1,11 +1,12 @@
 import { initialPageAudience } from './seamlessMode';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isSeamlessMode, matchingTextArg, usesPageRuntime, pageRuntimeSearch } from './seamlessMode';
+import { isSeamlessMode, matchingTextArg, showsStructure, usesPageRuntime, pageRuntimeSearch } from './seamlessMode';
 import { resolveTemplate } from '../ComponentsLibrary/componentTemplate';
 import { componentTextOverrides } from './componentTextOverrides';
 import { boundViewportDimension } from './BuilderViewport';
 import { builderPoint } from './builderCoordinates';
+import { staysOnPage } from './liveCanvasGuard';
 
 test('editing modes choose runtime independently from presentation', () => {
 	for (const mode of ['edit', 'view', 'layout', 'builder']) assert.equal(isSeamlessMode(mode), true);
@@ -13,6 +14,13 @@ test('editing modes choose runtime independently from presentation', () => {
 	assert.equal(usesPageRuntime('builder'), false);
 	assert.equal(usesPageRuntime('container'), true);
 	for (const mode of ['edit', 'view', 'layout', 'run']) assert.equal(usesPageRuntime(mode), true);
+	for (const mode of ['edit', 'view'] as const) assert.equal(showsStructure(mode), false);
+	for (const mode of ['layout', 'builder', undefined] as const) assert.equal(showsStructure(mode), true);
+});
+test('a link used in Edit may only change the query or section of the same page', () => {
+	const at = 'https://thingtime.com/builder?page=one&mode=edit';
+	for (const href of ['#stops', '?page=one&view=map']) assert.equal(staysOnPage(href, at), true, href);
+	for (const href of ['/p/one', '?page=two', 'https://example.com/builder?page=one', 'http://[']) assert.equal(staysOnPage(href, at), false, href);
 });
 test('argument matching refuses ambiguous and non-text values', () => {
 	assert.equal(matchingTextArg([{ name: 'a', type: 'string' }], { a: 'Label' }, 'Label'), 'a');

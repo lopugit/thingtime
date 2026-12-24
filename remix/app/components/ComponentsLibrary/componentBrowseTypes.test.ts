@@ -89,6 +89,15 @@ test('pickActiveSource prefers the viewer’s own twin of the URL key ahead of t
   assert.equal(pickActiveSource([], { design: '', key: 'x', viewerId: null }), null);
 });
 
+test('pickActiveSource: of several own copies, the one that a page finds by the key', () => {
+  const copy = (id: string, version: number, more: Partial<BrowseComponentEntry> = {}) =>
+    entry({ id, author: { id: 'u1', username: 'me', displayName: null, avatarUrl: null }, crystal: { name: id, render: { tag: 'div' }, componentKey: 'hud', version }, ...more });
+  const pick = (...entries: BrowseComponentEntry[]) => pickActiveSource(sourcesFor(entries), { design: '', key: 'hud', viewerId: 'u1' })?.id;
+  assert.equal(pick(copy('a', 1), copy('b', 2)), 'b');
+  assert.equal(pick(copy('a', 9, { givesWay: true }), copy('b', 1)), 'b');
+  assert.equal(pick(copy('hud', 9, { givesWay: true, crystal: { name: 'x', render: { tag: 'div' }, componentKey: 'other', version: 9 } }), copy('b', 1)), 'b', 'one that gives way, by its id');
+});
+
 test('catalogEntryFrom is a system-owned public entry the trust ladder reads as seeded', () => {
   const seeded = catalogEntryFrom('component-demo-guestbook-signer', { name: 'Signer', render: { tag: 'div' }, componentKey: 'demo-guestbook-signer' });
   const source = entryToCardSource(seeded);

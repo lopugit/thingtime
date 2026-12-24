@@ -43,7 +43,8 @@ the Character. Re-enabling never resurrects revoked credentials.
 ## Agent coordination
 
 Connected ChatGPT/Codex clients can use the [private reporting gateway](agent-reporting.md)
-with an explicitly granted `agents.report` permission. This delegates a
+with an explicitly granted `agents.report` permission (posts with files also
+need `agents.publish`). This delegates a
 switch-only task Character within an exact private workspace without exposing a
 password or granting a general Character session. Ordinary Things PATs still
 cannot use `X-Thingtime-Character` or manage the owner account.

@@ -20,6 +20,12 @@ Maps point at the canonical sources instead of repeating them:
 - Keyed/windowed lists, scrolling, per-item state and transitions:
   [`docs/builder-lists-and-scrolling.md`](../builder-lists-and-scrolling.md);
   React parity roadmap: [`docs/builder-react-parity.md`](../builder-react-parity.md)
+- Builder Edit on live data (Select | Interact, Back to live, no writes):
+  `remix/app/components/Builder/seamlessMode.ts` (which modes draw the live
+  page), `liveCanvasGuard.ts` (clicks and keys), `liveSelection.ts` (drawn
+  copies, blocks that are not drawn), `webpageRuntime.tsx` (`edit`: state stays
+  in memory); test `npm run test:builder-edit-live:browser`; guide:
+  [`docs/builder-react-parity.md`](../builder-react-parity.md#builder-edit-mode)
 - Editing a Component in place (Components | Elements selection, element
   inspector, save to the Component Thing): `remix/app/components/Builder/componentElements.ts`
   (template paths and edits, tested by `componentElements.test.ts`),

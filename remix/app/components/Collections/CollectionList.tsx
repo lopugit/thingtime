@@ -48,6 +48,7 @@ export function CollectionList<T>({
 	hasMore = false,
 	loadMore,
 	loading = false,
+	quiet = false,
 	error = '',
 	resetKey = '',
 	total,
@@ -74,6 +75,8 @@ export function CollectionList<T>({
 	hasMore?: boolean;
 	loadMore?: () => Promise<unknown>;
 	loading?: boolean;
+	/** Something else on the page already shows the loading sign. */
+	quiet?: boolean;
 	error?: string;
 	resetKey?: string;
 	/** Exact total from the same authorized source/filter, independent of loaded pages. */
@@ -319,7 +322,7 @@ export function CollectionList<T>({
 					</nav>
 				)
 			)}
-			{(loading || pageLoading) && <span className="tt-collection-progress" role="status" aria-label={`Loading ${label}`} />}
+			{(loading || pageLoading) && !quiet && <span className="tt-collection-progress" role="status" aria-label={`Loading ${label}`} />}
 			{pageError && useOffset && <div role="alert">{pageError} <button disabled={pageLoading} onClick={() => void loadPage?.(window.start, window.pageSize)}>Retry loading {label.toLowerCase()}</button></div>}
 			{error && hasMore && (
 				<button disabled={loading} onClick={() => void requestMore()}>

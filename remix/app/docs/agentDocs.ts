@@ -63,6 +63,7 @@ export const llmsText = (origin: string): string =>
 		'- ttEach rows are keyed (keyField, default id) and memoised: unchanged cards are not redrawn when filters, sorting or other page state change.',
 		'- Page with maxArg + pageArg/offsetArg and a before/after pager instead of copying a card into ttMap branches; maxArg "all" shows everything; virtualize: true mounts only rows near the screen.',
 		'- <a href="#id"> scrolls in-page; $ui { op: "scroll", target } and data-tt-reveal scroll to elements; $ui batch runs several steps; item: "{itemKey}" gives each card its own state.',
+		'- Select rows: a tick runs $ui { op: "toggle-member", scope: "page", key: "picked", value: "{item.id}" }; the same object plus range: true in data-tt-modifier-action-inputs on a row button adds Ctrl/Cmd and Shift clicks; Select all is { op: "set-members", scope: "page", key: "picked", values: <ids>, mode: "replace" | "add" | "remove" }. Read page.selection.picked.items and .count.',
 		'- Every page-state change runs as a React transition, so taps and typing paint on the next frame.',
 		`- More: ${origin}/docs/builder/fast-pages.md, ${origin}/docs/builder/fast-lists.md, ${origin}/docs/builder/scrolling.md, ${origin}/docs/builder/state-and-transitions.md`,
 		'',
@@ -73,7 +74,7 @@ export const llmsText = (origin: string): string =>
 		'- Derived values: ttExpr [fn, ...args] over the closed expression catalogue, memoised on what it reads; ttLet { bind, node }; ttIf.expr.',
 		'- Effects: tt-effect { on: mount | change | interval | visible | hidden | focus | blur | scroll | key, run: $ui step(s) }. $ui only, never an Action; automatic triggers skip copy, download, toast and navigation.',
 		'- Element refs: $ui focus, blur, scroll, media (play/pause/seek/mute), dialog (open/close) and download (text the page already has).',
-		'- Remembered state: persist: "local" | "session" on a page-state $ui step (persistScope: "suite" shares it across an app suite); the address wins key by key, and remembered keys it does not mention still apply.',
+		'- Remembered state: persist: "local" | "session" on a page-state $ui step (persistScope: "suite" shares it across an app suite); the address wins key by key, and remembered keys it does not mention still apply. With item: "{itemKey}" it remembers that card.',
 		'- Styles: tt-style rules with maxWidth/minWidth, container queries, colorScheme, reducedMotion and scoped keyframes.',
 		`- More: ${origin}/docs/builder/arguments.md, ${origin}/docs/builder/composition.md, ${origin}/docs/builder/expressions.md, ${origin}/docs/builder/effects.md, ${origin}/docs/builder/element-controls.md, ${origin}/docs/builder/persisted-state.md, ${origin}/docs/builder/post-designs.md, ${origin}/docs/builder/react-equivalents.md`,
 		''

@@ -45,6 +45,6 @@ export const buildActionRunBody = (args?: ActionRunArgs | null): Record<string, 
 		if (args.activationScheduleRevision !== undefined) body.activationScheduleRevision = args.activationScheduleRevision;
 		body.activationOnceKey = args.activationOnceKey;
 	}
-	if (args?.execution === 'browser') { body.execution = 'browser'; body.executionVersion = '1.51.0'; }
+	if (args?.execution === 'browser') { body.execution = 'browser'; body.executionVersion = '1.53.0'; }
 	return body;
 };

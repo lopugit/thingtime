@@ -4,13 +4,15 @@ import { isTransientBlockTarget } from './transientBlockActions';
 import { SHELL_SLOT_CONTENT_ATTRIBUTE } from '../Shell/shellContext';
 import { parseActionJson } from '~/schemas/actionJsonInput';
 import { ComponentDragBoundary } from './ComponentDrag';
-import { pageRuntimeSearch } from './seamlessMode';
+import { pageRuntimeSearch, type PageEditSession } from './seamlessMode';
 import { SharedMediaProvider } from '../Sharing/SharedMedia';
 import { useLocation } from 'react-router';
 
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useDataPlane } from '~/hooks/useDataPlane';
 import { useCharacterScope } from '../Characters/CharacterScope';
+import type { ResolvedWebpageActivation } from '~/schemas/webpageActivation';
+import type { ActivationWait } from './activationWait';
 import { DEFAULT_FEATURE_LIMITS, exceedsLimit, type FeatureLimits } from '~/api/utils/subscriptions/featureLimits';
 import { FeatureLimitsContext } from './featureLimitsContext';
 import { isSelectionKey, localQueryParams, reducePageSelection, reducePageState, type PageSelection } from '../Actions/localUiAction';
@@ -71,6 +73,10 @@ export type WebpageRuntime = {
 	selection: PageSelection;
 	updatePageSelection: (input: Record<string, unknown>) => void;
 	applyActivationQuery: (params: Record<string, string | number | boolean>) => void;
+	/** Set on a page whose saved activation runs for this viewer (activationWait.ts). */
+	activation?: ActivationWait;
+	/** The first run of the activation is over, however it ended. */
+	settleActivation: () => void;
 	version: number;
 	// Explicit Refresh/Retry requests, separate from completed control reports.
 	refreshVersion: number;
@@ -94,6 +100,11 @@ export type WebpageRuntime = {
 	/** A press that uses the visitor's own data folder for somebody else's app. It
 	 * answers nothing: no template may learn how it ended (pageAppData.tsx). */
 	appDataPress?: (action: string) => AppDataPress | undefined;
+	/** Set while the Builder's Edit mode draws this page (seamlessMode.ts). */
+	edit?: PageEditSession | null;
+	/** Set with `edit`: follow a query link or step in memory, or go back one with
+	 * null. In the address it would outlive Edit, and View would then store it. */
+	visit?: (params: Record<string, unknown> | null, replace?: boolean) => void;
 };
 
 const INERT_VIEWER: WebpageRuntimeViewer = { signedIn: false, id: null, username: null, displayName: null };
@@ -114,6 +125,7 @@ const INERT_RUNTIME: WebpageRuntime = {
 	selection: {},
 	updatePageSelection: () => {},
 	applyActivationQuery: () => {},
+	settleActivation: () => {},
 	version: 0,
 	refreshVersion: 0,
 	last: null,
@@ -133,6 +145,13 @@ const NO_PERSISTED_STATE: PersistedPageState = { values: {}, modes: new Map() };
 export const useWebpageRuntime = (): WebpageRuntime => React.useContext(WebpageRuntimeContext);
 /** For controls that read no page state: they stay as drawn when it changes. */
 export const useStableWebpageRuntime = (): StableWebpageRuntime => React.useContext(StableWebpageRuntimeContext);
+/** For a reader that needs page state only sometimes: while it does not, its
+ * `query` and `selection` are empty and page state leaves it as drawn. */
+export const useRuntimeReading = (pageState: boolean): WebpageRuntime => {
+	const stable = useStableWebpageRuntime();
+	const whole = pageState ? React.use(WebpageRuntimeContext) : null;
+	return React.useMemo(() => whole ?? { ...stable, query: INERT_RUNTIME.query, selection: INERT_RUNTIME.selection }, [whole, stable]);
+};
 /** For callbacks: one object per page visit and access, holding the page state
  * on screen. A callback kept across a navigation still acts on its own visit. */
 export const useVisitRuntime = (): WebpageRuntime => {
@@ -204,6 +223,8 @@ export const WebpageRuntimeProvider = ({
 	limits = DEFAULT_FEATURE_LIMITS,
 	delegation: resolvedDelegation,
 	appData: resolvedAppData,
+	activation: savedActivation,
+	edit = null,
 	children
 }: {
 	pageId: string | null;
@@ -219,6 +240,9 @@ export const WebpageRuntimeProvider = ({
 	delegation?: PageDelegation | null;
 	// Which of the page's Actions use the visitor's own data folder.
 	appData?: PageAppData | null;
+	// The activation that WebpageActivation runs on this page, if any.
+	activation?: ResolvedWebpageActivation | null;
+	edit?: PageEditSession | null;
 	children: React.ReactNode;
 	enabled?: boolean;
 }) => {
@@ -270,7 +294,7 @@ export const WebpageRuntimeProvider = ({
 	// An explicit route transition (even a back/forward visit to the same
 	// URL) starts a new page selection. Local updates leave the route alone.
 	// eslint-disable-next-line react-hooks/exhaustive-deps -- opaque route generation
-	const queryIdentity = React.useMemo(() => ({}), [identity, location.key, location.pathname, location.search]);
+	const queryIdentity = React.useMemo(() => ({}), [identity, location.key, location.pathname, location.search, edit]);
 	const activeQueryIdentity = React.useRef(queryIdentity);
 	activeQueryIdentity.current = queryIdentity;
 	// Persisted page state fills in what the address leaves out; the address
@@ -298,12 +322,14 @@ export const WebpageRuntimeProvider = ({
 		identity: object; values: Record<string, string>; manual: Set<string>;
 	} | null>(null);
 	const query = localQuery?.identity === queryIdentity ? localQuery.values : urlQuery;
-	// Keep every persisted key's stored copy in step with the page state.
+	// Keep every persisted key's stored copy in step with the page state. An
+	// Edit session starts from the stored copy and never writes it; `edit` is
+	// part of queryIdentity, so its values are gone once it ends.
 	const viewerId = viewer.id;
 	React.useEffect(() => {
-		if (!enabled || !pageId || !persistModes.current.modes.size) return;
+		if (edit || !enabled || !pageId || !persistModes.current.modes.size) return;
 		writePersistedPageState(viewerId, pageId, suiteKey, persistModes.current.modes, query);
-	}, [enabled, pageId, suiteKey, viewerId, query, persistTick]);
+	}, [edit, enabled, pageId, suiteKey, viewerId, query, persistTick]);
 	const [localSelection, setLocalSelection] = React.useState<{ identity: object; values: PageSelection } | null>(null);
 	const selection = localSelection?.identity === queryIdentity ? localSelection.values : INERT_RUNTIME.selection;
 	const updatePageSelection = React.useCallback((input: Record<string, unknown>) => {
@@ -338,6 +364,23 @@ export const WebpageRuntimeProvider = ({
 		});
 		if (isSelectionKey(clearSelection) && !merge) updatePageSelection({ op: 'clear-selection', key: clearSelection });
 	}, [enabled, pageId, queryIdentity, urlQuery, updatePageSelection, limits, notePersist]);
+	const currentQuery = React.useRef(query);
+	currentQuery.current = query;
+	const visited = React.useRef<{ identity: object; trail: Array<Record<string, string>> }>({ identity: queryIdentity, trail: [] });
+	const visit = React.useCallback((params: Record<string, unknown> | null, replace = false) => {
+		if (visited.current.identity !== queryIdentity) visited.current = { identity: queryIdentity, trail: [] };
+		const { trail } = visited.current;
+		if (params === null) {
+			const before = trail.pop();
+			if (before) setPageQuery(before);
+			return;
+		}
+		// Like an address, it leaves the rest to the stored state.
+		const next = { ...persisted.values, ...params };
+		if (!localQueryParams(next, limits)) return;
+		if (!replace) trail.push(currentQuery.current);
+		setPageQuery(next);
+	}, [queryIdentity, persisted, limits, setPageQuery]);
 	const updatePageState = React.useCallback((input: Record<string, unknown>) => {
 		if (!enabled || !pageId || activeQueryIdentity.current !== queryIdentity) return;
 		notePersist(input);
@@ -364,6 +407,23 @@ export const WebpageRuntimeProvider = ({
 			return next ? { identity: queryIdentity, values: Object.fromEntries(next), manual } : current;
 		});
 	}, [enabled, pageId, queryIdentity, urlQuery, limits]);
+	// Sources that need the activation's keys wait for its first run on this
+	// visit. The same conditions as WebpageActivation's, so a wait always ends.
+	const activeIdentity = React.useRef(identity);
+	activeIdentity.current = identity;
+	const [settledIdentity, setSettledIdentity] = React.useState<object | null>(null);
+	const settleActivation = React.useCallback(() => {
+		if (activeIdentity.current === identity) setSettledIdentity(identity);
+	}, [identity]);
+	const armed = !!savedActivation && enabled && !!pageId && !!dataPlane && viewer.signedIn && !shared;
+	const activationPending = armed && settledIdentity !== identity;
+	const isChosen = (key: string) => (localQuery?.identity === queryIdentity ? localQuery.manual.has(key) : Object.prototype.hasOwnProperty.call(urlQuery, key));
+	const waitKey = armed ? JSON.stringify([Object.keys(savedActivation.queryResult ?? {}).filter((key) => !isChosen(key)), savedActivation.readAfter ?? []]) : '';
+	const activation = React.useMemo<ActivationWait | undefined>(() => {
+		if (!waitKey) return undefined;
+		const [keys, sources] = JSON.parse(waitKey) as [string[], string[]];
+		return { pending: activationPending, keys: new Set(keys), sources: new Set(sources) };
+	}, [waitKey, activationPending]);
 	// A press whose answer was lost keeps its id, so pressing again cannot do it twice.
 	const unanswered = React.useRef<{ press: string; id: string } | null>(null);
 	const [unknownPress, setUnknownPress] = React.useState<{ action: string; id: string } | null>(null);
@@ -462,6 +522,8 @@ export const WebpageRuntimeProvider = ({
 			updatePageState,
 			updatePageSelection,
 			applyActivationQuery,
+			activation,
+			settleActivation,
 			version,
 			refreshVersion,
 			last,
@@ -471,7 +533,9 @@ export const WebpageRuntimeProvider = ({
 			install: onInstall ? install : null,
 			load,
 			sharedRun: shared && pageId ? sharedRun : undefined,
-			appDataPress
+			appDataPress,
+			edit,
+			visit: edit ? visit : undefined
 		}),
 		[
 			identity,
@@ -484,6 +548,8 @@ export const WebpageRuntimeProvider = ({
 			updatePageState,
 			updatePageSelection,
 			applyActivationQuery,
+			activation,
+			settleActivation,
 			version,
 			refreshVersion,
 			last,
@@ -495,7 +561,9 @@ export const WebpageRuntimeProvider = ({
 			load,
 			shared,
 			sharedRun,
-			appDataPress
+			appDataPress,
+			edit,
+			visit
 		]
 	);
 	const value = React.useMemo<WebpageRuntime>(() => ({ ...stable, query, selection }), [stable, query, selection]);
@@ -546,13 +614,15 @@ export const SOURCE_CACHE_PREFIX = 'tt-page-source:';
 export const sourceCacheKey = (viewerId: string | null, pageId: string | null, blockId: string): string | null =>
 	viewerId && pageId && blockId ? `${SOURCE_CACHE_PREFIX}${viewerId}:${pageId}:${blockId}` : null;
 
-export const readSourceCache = (viewerId: string | null, pageId: string | null, blockId: string, binding = ''): unknown => {
+// `awaiting` names a source apart from the inputs that a page activation is
+// about to set, so its last content can stay on screen until they are known.
+export const readSourceCache = (viewerId: string | null, pageId: string | null, blockId: string, binding = '', awaiting?: string): unknown => {
 	const key = sourceCacheKey(viewerId, pageId, blockId);
 	if (!key || typeof window === 'undefined') return undefined;
 	try {
 		const raw = window.localStorage.getItem(key);
 		const cached = raw ? JSON.parse(raw) : null;
-		return cached?.version === 2 && cached.binding === binding ? cached.value : undefined;
+		return cached?.version === 2 && (cached.binding === binding || (awaiting !== undefined && cached.awaiting === awaiting)) ? cached.value : undefined;
 	} catch {
 		return undefined;
 	}
@@ -568,12 +638,12 @@ export const clearSourceCache = (viewerId: string | null, pageId: string | null,
 	}
 };
 
-export const writeSourceCache = (viewerId: string | null, pageId: string | null, blockId: string, value: unknown, binding = ''): void => {
+export const writeSourceCache = (viewerId: string | null, pageId: string | null, blockId: string, value: unknown, binding = '', awaiting?: string): void => {
 	const key = sourceCacheKey(viewerId, pageId, blockId);
 	if (!key || typeof window === 'undefined') return;
 	try {
 		// One bounded slot per block; navigating records cannot grow storage.
-		const encoded = JSON.stringify({ version: 2, binding, value });
+		const encoded = JSON.stringify({ version: 2, binding, awaiting, value });
 		if (encoded.length > 256 * 1024) return;
 		window.localStorage.setItem(key, encoded);
 	} catch {

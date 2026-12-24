@@ -7,8 +7,9 @@ test('recording references accept raw IDs and exact-domain Thing/post links only
 	const origin = 'https://thingtime.test';
 	for (const input of [' audio-123 ', origin + '/thing/audio-123', origin + '/post/audio-123/'])
 		assert.equal(parseRecordingReference(input, origin), 'audio-123');
-	for (const input of ['https://other.test/thing/audio-123', origin + '/settings', origin + '/thing/a/b',
-		origin + '/thing/a%2Fb', 'https://user:pass@thingtime.test/thing/audio-123', '', 'a'.repeat(161)])
+	assert.equal(parseRecordingReference(origin + '/thing/ada/morning-note', origin), 'ada/morning-note');
+	for (const input of ['https://other.test/thing/audio-123', origin + '/settings', origin + '/p/audio-123', origin + '/thing/a/b/c',
+		origin + '/post/ada/note', origin + '/thing/ada/Not a name', 'https://user:pass@thingtime.test/thing/audio-123', '', 'a'.repeat(161)])
 		assert.throws(() => parseRecordingReference(input, origin));
 });
 

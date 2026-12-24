@@ -100,11 +100,66 @@ free sign-ups (10 per 15 minutes):
       and a password vault shared with Outer stays closed to Inner's members.
 - [ ] Desktop and 390 px, light and dark, and keyboard only: every tick has a
       visible focus ring, and long names wrap.
+## Copy this app: a whole app without its data (2026-12-24)
+
+Automated: `test:actions` (the rule for definitions and rows, the refusal list,
+the copy), `test:webpages` (`copyApp.test.ts`), `test:things` (the menus) and
+`test:copy-app:integration`. The last one uses the set-up of "Run grants" below
+with `COPY_APP_TEST_BASE` and 4 accounts. Copies are limited to 12 per minute.
+`COPY_APP_PARTS=300` also times a larger copy.
+
+Manual, with two synthetic accounts, an app folder with two pages, an Action
+that nothing uses, a saved row in the folder and a page with a daily automatic
+run:
+
+- [ ] **Copy this app** is on the menu of the app folder and of its pages: in
+      Things, on `/thing/<id>`, in the Builder's page settings and in the
+      navigation logo's page menu on `/p/<id>`. It is not on a Component, on an
+      ordinary folder or on several selected Things.
+- [ ] The dialog counts the parts, says that saved data stays behind and leaves
+      the automatic runs unticked. **Copy app** opens the copied page.
+- [ ] The copy is a new private folder that has the unused Action and no rows.
+      Save something: it lands in a new app data folder, and the original does
+      not change.
+- [ ] Copy the copy: the second copy is empty too.
+- [ ] No data Thing is in the copy: not a row whose schema is archived, not one
+      whose schema is only a label, and not one without a schema.
+- [ ] A Component that shows `{result.<schema id>.title}` shows the title in the
+      copy, and a page text with a full page id names the copied page.
+- [ ] Archive a folder of the app that holds a private draft. The copy works and
+      leaves the draft out. A part in that folder that a page uses comes along.
+- [ ] An Action that saves in a private subfolder saves in a folder of the copy,
+      and that folder is not called what the author called it.
+- [ ] Share the app folder by link, with everything in it, and choose a start
+      page that links to the other pages. A second person can copy it from the
+      folder, with the files that its pages show. From one of its pages the
+      dialog says that some parts are shared only by link.
+- [ ] Add a page that is shared by link and that nothing links to, and one that
+      only that page links to. The dialog says "2 parts that are shared only by
+      link are not included." without a name or id, and the copy does not have
+      them. Link to the first one from the start page, by `/p/<page key>` or by
+      id: both are copied. The owner's own copy always has everything.
+- [ ] Remove the start page from the folder. The second person's copy is refused
+      and the dialog asks for a start page.
+- [ ] Take one Action out of the sharing. The dialog says "1 Action in this app
+      is not shared with you." without its name, offers only **Close**, and
+      nothing is written.
+- [ ] Put another person's private Component and private Action on a page of the
+      app. The copy is refused with one line for each, also when that person
+      shares them with the copier but not with the page's author, and nothing is
+      left in the copier's Things. Shared with everyone, they are copied.
+- [ ] Signed out, the menu item leads to sign-in. Going back while the dialog is
+      open closes it.
+- [ ] Desktop and 360 px, light and dark, and keyboard only: one frame, one
+      primary button, a visible focus ring, and a long refusal list scrolls.
+
 ## App data folder: each person's own data (2026-12-23)
 
 Automated: `test:acl:relational`, `test:actions`, `test:webpages` and
 `test:app-data-folder:integration`. The last one uses the set-up of "Run
-grants" above and 2 accounts.
+grants" above and 4 accounts. A search step must never drop a condition it does
+not know: `searchFolder.test.mts` compares the query of every kind of run with
+and without `folderId`.
 
 Manual, with two synthetic accounts and a public page that has a button for a
 server Action with `appData: true`:
@@ -137,10 +192,77 @@ server Action with `appData: true`:
 - [ ] Share the folder with somebody and press the button: nothing is saved,
       and only the visitor's toast says why.
 - [ ] The Action page has one line that says it uses the runner's folder.
+- [ ] Put an `activationAction` on a private page of an app, with a server
+      Action that uses `things.ensure` with `folderId: "$app.dataFolderId"`.
+      Open the page: the row is in the app's data folder, and opening the page
+      again makes no second row or folder.
+- [ ] Give a `things.search` step a `folderId`: the list shows only rows
+      directly in that folder. Clear the value: it shows every row again.
 - [ ] Export the folder with the default options while the app's schema is
       private: the file downloads, and the dialog stays open with one line that
       says the app's own definitions are not included.
 - [ ] Desktop and 390 px, light and dark, and keyboard only.
+
+## Builder Edit on live data (2026-12-25)
+
+Run `test:builder-edit-live:browser` from `remix/` (add `-- <directory>` for
+screenshots, light and dark). It draws a synthetic app page in the real Builder
+at 1280px and 360px, and covers every point below except the last two.
+
+- [x] 2026-12-25: `/builder?mode=edit` shows all 51 rows of a list with their
+      data, only the matching branch of a condition, the `empty` part of an empty
+      list and no hidden block. The activation Action runs once and the mount
+      effect runs.
+- [x] 2026-12-25: A page that opens straight in Edit mounts once, though its
+      editor loads after it: each read and each mount effect runs once, as in
+      View, and no part of the page is replaced.
+- [x] 2026-12-25: Choosing **Interact** hides the selected block's toolbar at
+      1280px and 360px, so every control below it takes a tap. The block stays
+      selected, and **Select** shows the toolbar again. Only the chosen side of
+      the switch is dark.
+- [x] 2026-12-25: At 1280px and 360px, **Select** and **Interact** move no
+      control of the bar, so a second press at the same point never reaches
+      **Deploy**. At 1280px the same holds for View, Layout, Builder and Edit,
+      where controls that only work in Edit stay in the bar, off, readable and
+      with the reason. **Back to live** and "Saving draft…" stand above the bar.
+- [x] 2026-12-25: **Deploy** and **Visit** on a page without unsaved changes open
+      the page and send no update. Text that is still being typed, a new name, a
+      new audience and **Fill the screen** each send one
+      (`test:url-name-address:browser`, on the real draft).
+- [x] 2026-12-25: On a map that groups markers, Alt and a click on a group zooms
+      in until the markers come apart. When no zoom can part them, it opens
+      their grid over the map. Without Alt, the click only selects.
+- [x] 2026-12-25: Moving the pointer across 51 rows redraws no block.
+- [x] 2026-12-25: A click in row 30 selects the row template and outlines every
+      copy. Typing there edits `{item.name}`, and every row shows the result.
+- [x] 2026-12-25: With **Select**, clicks and keys do nothing to the page. Alt
+      and a click opens the other view. With **Interact**, controls and fields
+      work, but an Action says "Not run in Edit. Use View to run it.", a link
+      out is not followed, and the stored page state does not change.
+- [x] 2026-12-25: A block in the other branch, a hidden block and the row of an
+      empty list appear when chosen under **Blocks**, and go with **Back to
+      live** or Esc. The page's blocks do not change.
+- [x] 2026-12-25: Going to View does not run the activation again, keeps its
+      result, and may write. Layout and Builder draw the same parts as before.
+- [x] 2026-12-25: A page with **Fill the screen** keeps its frame in Edit, above
+      the Builder bar and, from 680px, beside the Inspector. The document does not
+      scroll; the page's own list does. A click in the scrolled list selects its
+      template, and the outline follows the scroll. Layout and Builder scroll.
+- [x] 2026-12-25: Clicks in link text while typing it do not follow the link.
+- [x] 2026-12-25: A `tt-dialog` that opens by itself leaves the Builder's bar,
+      Inspector and Save usable in Edit. In View it is modal. In Edit, Esc clears
+      the selection, then closes the last dialog unless it has `closeDisabled`.
+- [x] 2026-12-25: An empty box without a size stays that way in Edit, and has a
+      dashed box while it is selected.
+- [x] 2026-12-25: Query links, `$ui query` and `$ui back` used in Edit leave the
+      address and the stored page state alone; View starts from the stored state.
+- [x] 2026-12-25: Saving, and going through Layout, do not run the activation
+      again. Another activation setting does.
+- [x] 2026-12-25: The same text edit saves the same blocks from Edit and from
+      Builder, with `{item.name}` and never the drawn value.
+- [ ] A saved app page with a real map and real sources, signed in as its owner.
+- [ ] A shared page opened by a collaborator: reads stay read-only or wait for
+      consent, as in View.
 
 ## Editing Components in place (2026-12-18)
 
@@ -234,6 +356,27 @@ JSON. Run `npm --prefix remix run test:dependencies`, which includes
       `unpatched: @workflow/builders@4.1.6`; a plain run forces one relink,
       after which the marker is present and the steps-bundle test passes.
 
+## Stopping the built server (2026-12-25)
+
+`node .output/server/index.mjs` gets its SIGTERM and SIGINT handling from
+`srvx`, the HTTP server inside Nitro. It closed the port but did not end the
+process, so an open MongoDB pool kept stopped servers alive.
+`remix/patches/srvx@0.11.22.patch` ends the process after the graceful close.
+Run `npm --prefix remix run test:dependencies`, which includes
+`scripts/server-stop.test.mjs` and needs no build. A server that starts with
+`CI` or `TEST` set has no graceful stop; the signal ends it at once.
+
+- [x] 2026-12-25: SIGTERM and SIGINT end the server with exit code 0 while a
+      database connection is open. The test fails on the unpatched `srvx`.
+- [x] 2026-12-25: a request that is open when the signal arrives gets its full
+      answer before the server ends. A request that never finishes is cut off
+      at the time limit (5 seconds, or `SERVER_SHUTDOWN_TIMEOUT`).
+- [x] 2026-12-25: the built server with a disposable MongoDB replica set: after
+      a sign-up, SIGTERM and SIGINT each end it with exit code 0. A second
+      sign-up whose body is still being sent completes with status 200 first.
+- [x] 2026-12-25: the `vercel` and `node_middleware` (desktop) server builds
+      do not contain this signal handler.
+
 ## Builder lists, scrolling and transitions (2026-12-12)
 
 Run `npm --prefix remix run test:builder-lists:browser`, `test:components`,
@@ -309,8 +452,8 @@ page frame and footer at 1280px and 360px with a synthetic page and map SDK.
 - [ ] Moving from an app page to any other page restores scrolling and the footer.
 - [ ] A page without `viewport` looks and scrolls as before.
 - [ ] Builder, Page, **Fill the screen (app page)** is off by default. Ticking it
-      shows in View before saving, survives Save and reload, and unticking
-      clears it. Edit and Layout keep the scrolling canvas.
+      shows in Edit and View before saving, survives Save and reload, and unticking
+      clears it. Edit shows it too; Layout and Builder keep the scrolling canvas.
 - [ ] `fitPadding` keeps fitted points clear of a sheet and refits when its
       page-state value changes. `onMapClick` runs on the map background, never
       on a marker, even when its label reads the selection and redraws.
@@ -389,6 +532,12 @@ Browser tests find Playwright in `MCP/node_modules` or at
       `ttUse` card inside a keyed `ttEach` draws each row, and changing a
       page-state key that only the template reads redraws those rows (never a
       stale memoised row). Covered by `childTemplates.test.ts`.
+- [ ] Regression class (2026-12): a keyed list inside a row of another keyed
+      list (days, then stops) forgot its rows while the outer rows were reused,
+      so the next change redrew all of them, and a nested row's own
+      `{itemState.<key>}` could stay as first drawn. Change a page-state key
+      the list does not read a few times, then fold one stop: it folds, and
+      only that stop redraws. Covered by `listWindow.test.ts`.
 - [ ] Regression class (2026-12): rows passed through `ttUse` props were
       deep-copied on every draw, so every keyed row redrew when one row's
       `$ui` state, a page-state key or one refetched row changed (500–600 ms
@@ -425,6 +574,21 @@ Browser tests find Playwright in `MCP/node_modules` or at
       scroll may jump past `threshold`; `target: "self"` hears a scrolling
       child. Only an effect whose own step scrolls stops itself, after 50 runs.
       Covered by `npm --prefix remix run test:builder-parity:browser`.
+- [ ] Rows with `range: true` in `data-tt-modifier-action-inputs`: tick one,
+      Shift click below and above it, sort and Shift click again, then press
+      Shift with Space on a focused row. The rows between, in the order on
+      screen, are ticked; no text stays selected and the row's own action does
+      not run. With the first row filtered out or not drawn (`virtualize`),
+      only the clicked row is ticked. Select all and Remove all change every
+      row at once. One tick draws one row again, not the whole list. Covered by `npm --prefix remix run
+      test:builder-lists:browser` and `localUiAction.test.ts`.
+- [ ] A card folded with `item` and `persist: "local"` is folded in the first
+      draw after a reload, for the same viewer, page and list only. It stays
+      folded after paging, filtering, a failed or partial load and a change in
+      another tab. After an answer with `listComplete: true` that no longer has
+      the item, its entry is gone. Restoring draws no row twice. Covered by
+      `npm --prefix remix run test:builder-item-state:browser` and
+      `persistedPageState.test.ts`.
 - [ ] `$ui dialog` opens and closes a `tt-dialog` with an `id` and
       `trigger: false`; a dialog with `closeDisabled` stays open on close
       while saving. `$ui media` toggles a video; `$ui download` saves CSV text
@@ -611,7 +775,7 @@ Run `npm --prefix remix run test:subscriptions`, `test:components`,
   turning it on applies after the Mac wakes or the node restarts.
 - [ ] iPhone: with `iphone.notifications` off, returning to the app does not call
   the notifications refresh; with `iphone.location` off, background location
-  history stays stopped. Watch: with `watch.pairing` off, a pending code is
+  history stays stopped (the same switch covers Macs). Watch: with `watch.pairing` off, a pending code is
   checked once and the message points to Check approval.
 - [ ] CI webhooks: with `ci.webhookDetail` off (the default), a signed
   `workflow_job`, `deployment_status` or PR `labeled` delivery to
@@ -725,6 +889,7 @@ same previously failed reporting task identity after the compatible deployment.
 
 ## Sync and backup completion counters
 
+- [ ] Share a Thing with one person and with an access token, then make an account backup. It must finish, and the access entries must be listed as left out. Run `test:backups` and `test:backups:restore-steps` from `remix/`.
 - [ ] Run a task-only Backup connection through native batch upload. Compare its final operation/file/byte counters with the exact cloud file receipt, then rerender and reload the saved progress tree. A zero-work strict reconciliation must retain the completed early transfer counts for that run.
 - [ ] Change one file A → B → A while indexing remains open. Verify all three transfers occur before the source seals, cumulative activity counts all three, the checkpoint retains only the final confirmed effect, and the reloaded tree agrees with the activity totals.
 - [ ] Interrupt completion-history migration after one bounded page, reopen and resume. Confirm no replay or double count, unpublished superseded intents remain excluded, and the checkpoint uses the final source revision. A new no-work run must report its own zero new transfers rather than recounting the previous run. After a confirmed revision, an unpublished superseding intent and subsequent source/cloud removal, root and parent activity totals must still agree without inventing a current file or a checkpoint effect.
@@ -778,6 +943,13 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
   shared writer who adds a private `ttAction` or image inside a marker must get
   403; `sharedReferencePositions.integration.test.ts` checks every other
   position there. Run `test:maps` and `test:component-map-markers:browser` (synthetic SDK, no token).
+- [ ] After a change to maps, marker scope, `templateReads`, `rowReads` or the
+  expression memo, run `test:map-marker-redraws:browser`: an unread key and a zoom
+  redraw no marker, and after random changes to points, page state, item state
+  and zoom no marker shows old content.
+- [ ] Markers stay while a map source reads again: on a map whose source has
+  several pages, run any Action. No marker may disappear before the new read
+  ends (`test:maps`, and `?paged` in `test:component-map-markers:browser`).
 
 ## Linux and Windows native password bridge
 
@@ -795,7 +967,9 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
 
 - [ ] Open an owned private page with an activation binding on desktop and mobile. Ensure today's record once across refresh, reload and simultaneous tabs; an existing record keeps its edits. Verify the configured timezone's civil midnight and a manual selection made while startup is in flight. Deep links keep their selection.
 - [ ] Turn automatic setup off and reopen; no new record or selection. In Builder edit and preview, a historical branch, a shared account and signed out, no activation starts. Confirm a transient error leaves the page usable and one explicit retry uses the same civil key. Scroll to the bottom at both widths and check the inline state for overflow.
-- [ ] Run `test:webpages`, `test:schemas`, `test:api-capabilities` and the isolated `scripts/webpage-activation.browser.mjs` fixture; also verify the Action and ensure behavior through the real disposable HTTP API.
+- [ ] Count the source reads of a first load in the network panel. Each source is read once when the activation only reads; a source that names a `queryResult` key, or is listed in `readAfter`, reads after the run and shows its last content until then. With an activation that writes and no `readAfter`, every other source is read again. Repeat with a failing activation, a timeout and a deep link that sets the key: the page draws each time.
+- [ ] Open a private page with an activation, save that page somewhere else, then make the open tab run it again (the next civil day, or a tab that was hidden). The page reads itself once and runs with the new revision; "Couldn’t run the page setup." never shows. With unsaved Builder edits the draft stays and the error shows.
+- [ ] Run `test:webpages`, `test:schemas`, `test:api-capabilities` and the isolated `scripts/webpage-activation.browser.mjs` fixture (activation flow and source reads); also verify the Action and ensure behavior through the real disposable HTTP API.
 
 ## Builder Thing navigation (2026-10-29)
 
@@ -2744,6 +2918,11 @@ is fixed, and cite the checklist you ran in the PR description.
 
 ## Lopu Apple Watch recording automation
 
+- [ ] `send-to-lopu` on `/api/v1/lopu/recordings` needs the owner's session, as
+  `/api/v1/things/actions` does: an access token and a connected app get 401
+  and queue nothing. The owner's session and the paired Watch
+  (on its own route) queue it
+  (`recordingTranscriptRoute.test.mts`).
 - [ ] Recording transcript quotes: verify real Watch attachments and comments
   using inherited ACLs beneath their private parent; sharing the parent or
   rebinding/deleting either child must remove the quote on refresh.
@@ -2914,6 +3093,23 @@ is fixed, and cite the checklist you ran in the PR description.
       the same post ID, completed receipt and cleared task lock, then update
       that post. `test:agent-reporting` covers pending and blocked moderation,
       changed content or audience, and concurrent retries without a second write.
+- [ ] Publish agent posts and files (`agents.publish`) is offered unticked in
+      Settings → Token minter, the agent-request popup, the MCP connection page
+      and app consent, at desktop and 360 px. A connection with only
+      `agents.report` gets 403 from both tools and a sign-in prompt naming both
+      permissions, while reporting and `postIds` reads still work; after the
+      owner approves, both tools work. A token with `maxUses: 2` publishes twice.
+- [ ] Publish a post with two pictures through `upload_thingtime_agent_file`,
+      `curl -T` and `publish_thingtime_agent_post`. In the private subspace feed
+      at 1280 and 360 px the post shows the Character, the rich text and both
+      pictures in order. Repeat the publish call: the same post ID returns and
+      no second post appears. Other bytes, an expired or used URL, another
+      task's file, a file already on a post, changed inputs with the same
+      `requestId`, and an owner without upload approval are refused. An outsider
+      and an anonymous reader get 404. The `--scoped-reconnect` run covers this
+      through real HTTP, and saves the feed pictures when
+      `AGENT_REPORTING_PLAYWRIGHT_MODULE` and
+      `AGENT_REPORTING_CHROMIUM_EXECUTABLE` name an installed browser.
 - [ ] With a known Thing ID outside the first recent/list page,
       `get_thingtime_thing` calls the exact-ID API and returns that Thing or the
       stable `thing_not_found` error; it never falls back to list/search. With a
@@ -5886,6 +6082,14 @@ Needs at least one saved Component whose render tree has
   file as another account. Open the imported app from its card: it opens the
   imported page, not "The app entry point could not be read". The folder's
   `metadata.entryPointThingId` is the imported page's ID.
+- [ ] An imported app uses its own Things. `sharedReferencePositions.integration.test.ts`
+  exports a small app in a folder as one account, imports it as another, then
+  exports and imports that import: requests, expressions, argument defaults and
+  `ownedFolderId` hold the imported ids, rows are saved under the imported
+  schema, the original's Things keep their `updatedAt`, and a private id that is
+  not in the file is still refused. `importTransfer.test.ts` covers ids chosen
+  by the author of a file (words, kinds, `constructor`), an invalid program, a
+  theme and a chat archive.
 
 ## Post engagement row & comment threads (`remix/app/components/Feed/PostCard.tsx`)
 
@@ -8026,6 +8230,32 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       Public-only tokens, tokens without Create, app grants and accounts
       without private uploads are refused. No `file-upload-staging` rows remain
       afterwards. Run `test:agent-requests`.
+- [ ] Names saved by a limited token (`api.things` 1.86.2): with a key, schema
+      name, route or app folder key that another Thing of the owner carries and
+      the token may not change, create, update, audience change and GET link
+      answer 403, and the owner's pages, Actions and installed apps keep
+      answering with the owner's Things. New versions of the token's own Things
+      still save. The same holds for an app with only its own data. A token or
+      connected app that may only create cannot reuse a name, also not its own
+      and not one of a Thing granted to it. A shared editor can
+      change other fields but not the key, name or route. A new name that is
+      the id of somebody else's Thing of that kind is refused too. An app can
+      update its own schema after the owner takes its name. Run
+      `tokenNames.integration.test.ts` against a disposable
+      stack (`TT_SHARED_TEST_URL`).
+- [ ] References saved by a limited token (`api.things` 1.86.3): a token with
+      `sandboxReads`, one audience, or no `things.read` gets one 403 text when
+      it adds a reference to a Thing or file it cannot read, or to a missing one,
+      in a page, Component, Action, schema or data Thing, on create, update,
+      upsert and the GET link; and when it adds an audience to a document that
+      has one, or that has such a page attached to it. A move to another folder
+      changes no audience. Its own and public parts save and work for visitors. A part that
+      the owner adds later in a full session works for visitors; another Thing
+      that takes an old name does not. A new version of the token's own part
+      keeps working. A copy, an export with import, and a recovered Thing behave
+      the same. Run `tokenSavedReferences.integration.test.ts` against a
+      disposable stack (`TT_SHARED_TEST_URL`; `TT_SHARED_TEST_MONGO` for the
+      import rows).
 - [ ] Token read fence (`sandboxReads`, `api.tokens` 1.2.0): a fenced
       token reads, lists and searches only things it created or was granted
       (`tt:token/<jti>` rows); the owner's other private and public things
@@ -8033,8 +8263,27 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       them. Grants made later are honoured; revoked tokens fail closed.
       Minter switch "Reads only its granted things 🙈" and the row badge
       round-trip.
-- [ ] Agent token requests (`api.user-request-token` 1.1.0,
-      `api.user-request-token-status` 1.0.0, `api.tokens-requests` 1.1.0): an
+- [ ] Tokens in Action runs (`api.actions-run` 1.52.1): a token runs only the
+      Actions it can read, and a run reads what the token's own list reads.
+      An Action and its schemas are shared with the token separately.
+      Run `node --experimental-test-module-mocks --import tsx --test
+      app/api/utils/things/tokenReadable.test.mts`, and against a disposable
+      stack `tokenActionReads.integration.test.ts` with `TT_SHARED_TEST_URL`.
+- [ ] Permissions in Action runs (`api.actions-run` 1.52.4, `api.things`
+      1.86.4): a token or connected app with only `actions.run` runs the owner's
+      own Actions. Anyone else's Action, and saving an Action, need every
+      permission that the Action declares; a missing one answers 403 and is
+      named. A rename needs `things.update` only, and agent reporting works with
+      only `agents.report`. Run `tokenActionPermissions.integration.test.ts`
+      with `TT_SHARED_TEST_URL` against a disposable stack.
+- [ ] Changes by id with a token (`api.things` 1.86.5): a Thing or folder outside
+      the token's read limit answers 404 on every write. Without `things.read` a
+      change works, answers with the id, kind, revision and dates, and cannot
+      change who sees the Thing (403). A Thing that the token made or was granted
+      works in full. Run `tokenChanges.integration.test.ts` with
+      `TT_SHARED_TEST_URL` against a disposable stack.
+- [ ] Agent token requests (`api.user-request-token` 1.2.0,
+      `api.user-request-token-status` 1.1.0, `api.tokens-requests` 1.2.0): an
       anonymous `GET /api/v1/user-request-token-get?payload={"user":"<name>"}`
       returns 201 with `requestId`, `secret` and a `statusUrl` built from the
       PUBLIC origin (not the internal Nitro port); retrying with the same
@@ -9001,6 +9250,21 @@ default` unsets it, and runtime usage reports the effective cap. A custom
       as online. Send a device command: it is claimed within about 30 s, and
       the node returns to long-polling while commands flow.
       `devices/node/observations` uploads at most once every 5 minutes.
+- [ ] Low-cost location (2026-12-24): turn on only Admin → Automation →
+      **Location history**. Walk or drive with the iPhone app in the background:
+      history gains about one fix a minute without opening the app, and Vercel
+      shows at most one `devices/node/observations` POST every 5 minutes, no
+      policy GET before it, and one capability manifest read a day. Leave the
+      phone still: about one fix an hour. Go offline while moving, then
+      reconnect: every fix arrives with its own time. Wake a Mac with location
+      on: one fix arrives although **Commands and status** is off. Turn the
+      switch off: both stop after the app returns or the Mac wakes.
+- [ ] Request a phone's location (2026-12-24): lock the iPhone, open its device
+      page on another device with a last fix older than 10 minutes. The page
+      asks once, and a new fix shows within about 25 seconds with no alert on
+      the phone. **Request location now** does the same on demand. After that
+      the page makes no further requests. Force-quit the app and ask again: the
+      row says there is no answer yet. A Mac's page has no request row.
 - [ ] Run the lease-heartbeat failure regression on the release runner. Dispatch
       waits for cancellation from the failed renewal, and exactly one failed
       renewal produces exactly one `uncertain` / `command_outcome_uncertain`
@@ -10221,6 +10485,11 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       with mouse, keyboard and touch, including the responsive preview iframe.
       Layout or viewport changes must not let an ancestor claim the toolbar
       while the pointer still hits its child; deliberate parent hovering works.
+- [ ] Select a Component block that points to a saved Component by its id. The
+      pink chip shows the Component's name, not the id.
+- [ ] Select a block with a long inspector and scroll the Builder drawer to the
+      bottom, at desktop and 360 px. Transfer is as tall as Save (32px), not
+      squeezed to the height of its text.
 - [ ] Open structure for the whole page, up to parent and this block. Each scope
       shows the correct live subtree. Selecting a row selects that exact page
       block and opens its inspector, even if the same block was selected before
@@ -10384,6 +10653,74 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       runs do not change, and a copy uses its own Actions. A control whose Action
       is chosen by a value: only the owner adds it or changes that value (403
       with what to do), and every other edit beside it gets 200.
+- [ ] A stored reference means the owner's own Thing or Thingtime's, then the
+      name, then the id of another person's Thing. Run
+      `nameLookups.integration.test.ts` on the same stack (with
+      `TT_SHARED_ADMIN_COOKIE` for the built-in pages): Actions, schemas,
+      Components and pages, for the owner, another person and a signed-out
+      reader; a new Thing whose id is a public or built-in name answers 409. When
+      the reader or token may not use the Thing that holds the name, the
+      reference is missing. Open `/actions/<name>`: the Action that is shown is
+      the one that Run starts. `test:copy-app:integration`: the copy takes the
+      parts of the app's owner, and starts no Action of another person.
+- [ ] Several Things with one name (`api.things` 1.87.0): one order says which of
+      them answers. A Thing made by a limited token gives way to the owner's in
+      both creation orders and with any version, and answers when it is the only
+      one. The same holds when its id is the name. Reactions, comments and saves
+      by other people do not change the answer. A limited token gets 403 when it
+      changes the key or name of an Action, Component, schema or page that it did
+      not make; a save that keeps the name, and its own Things, still save
+      (`tokenNames.integration.test.ts`). Two pages with one key: the page that was created last answers.
+      Run `nameRanking.integration.test.ts` on the same stack, with
+      `TT_SHARED_TEST_MONGO` too: Actions, schemas, Components, pages, routes,
+      profile pages, installed apps, copies and shared pages.
+- [ ] The id of a deleted Thing stays with its account (`api.things` 1.87.1). Run
+      `things/chosenId.integration.test.ts` on the same stack, with
+      `TT_SHARED_TEST_MONGO`: another account gets 409 (POST) and 404 (PUT), as
+      for an id in use, also while the deletion runs. The owner creates the id
+      again and recovers the Thing from History. A limited token or an app uses
+      the id again for what it made, or deleted and may also change. What is
+      deleted with a Thing goes back to its maker alone.
+- [ ] URL names (`api.thing-url-names` 1.0.0). Run `npm --prefix remix run
+      test:url-names` with `TT_SHARED_TEST_URL` of a disposable stack on a replica
+      set: set, move, release, two owners, resolve order, hidden and private
+      Things, limited tokens, generic writers. In a browser, open **URL name** from
+      a Thing's menu and in the Builder's page settings at desktop width and
+      360 px: save a name, one that another Thing has (**Move it here**), use
+      another in links, release. The address changes without a reload; `/p/<id>`,
+      `/p/<name>` and `/p/<username>/<name>` open the same page, and the owner's
+      address bar ends on `/p/<username>/<name>`. Nobody else's Thing opens at
+      `/thing/<username>/…`, also not one whose own id is that text.
+- [ ] The change of address to a URL name is no navigation. Run `npm --prefix
+      remix run test:url-name-address:browser`: a page whose setup sets page state
+      opens by id, page key, short name and full name with one setup run and its
+      data; query, hash, filters, stored state and Back stay; naming, renaming,
+      freeing and moving a name keep the open page and its unsaved edits; after a
+      move, a changed query and Edit stay on that page; a real navigation starts new
+      state and never gets a result of the page before it.
+- [ ] Before a merge that touches ids, names, keys or their lookups, run these
+      by hand, because no workflow runs an integration suite: `test:url-names`,
+      `things/chosenId`, `webpages/nameLookups`, `webpages/nameRanking` and
+      `auth/tokenNames` (`*.integration.test.ts`), each with `TT_SHARED_TEST_URL`.
+- [ ] The integration suites wait for a short `retry-after` only
+      (`app/tests/waitToRetry.ts`). For a longer one they empty the counters of
+      `TT_SHARED_TEST_MONGO`, or stop with the name of that setting.
+- [ ] A shared page includes only what its authors and its visitor can read. Run
+      `sharedMembership.integration.test.ts` on the same stack: a page's own
+      private parts, a public Component and group-shared Things still work for a
+      visitor, a private Thing of somebody else gives "Thing not found", and the
+      other parts of the page still draw for the visitor, the author and a
+      signed-out visitor. Remove one author's access: the next run stops.
+- [ ] A shared page does not read the database once per part. Run
+      `sharedPageReads.integration.test.ts` on the same stack, with
+      `TT_SHARED_TEST_MONGO` set to that stack's own database: it counts the
+      reads of a page load and an Action run for four kinds of page.
+- [ ] A copied app uses its own Things. The same integration test copies a small
+      app as a second account, then copies the copy: requests, expressions and
+      argument defaults in its Actions hold the copied ids, rows are saved under
+      the copied schema, the original's Things keep their `updatedAt`, and a
+      private id that was not copied is still refused. `test:actions` has one
+      row per place a step can hold an id.
 - [ ] Shared component media supplied through argument defaults or savedArgs
       renders signed out with the root context at desktop/mobile widths.
       Saved values override defaults; replacing one removes the old grant.
@@ -10960,16 +11297,103 @@ a label. Browse cards and `/things` tiles are LINKS, never armed controls.
       on reload. These namespaces grow one key per entity visited and each
       entry is large (a family is up to 16 component crystals with their
       render trees), so unbounded they fill the origin quota — and because
-      `writeLocalCache` swallows the quota error by design, the symptom is not
-      an error but every OTHER `tt-*` optimistic cache silently going cold.
+      `writeLocalCache` shows no error on screen, the symptom is every OTHER
+      `tt-*` optimistic cache going cold.
       Regression covered by `remix/app/hooks/localCache.test.ts`
       (`pnpm --dir remix run test:hooks`).
+- [ ] Browser caches belong to one account. Sign in as A, open a post with a
+      long comment thread and `/connections/feed`, switch to B and open both
+      again: B sees only what B's own reads return, with no flash of A's copy.
+      Local Storage holds `tt-threads:<viewerId>` and
+      `tt-connections-posts:<viewerId>:<connection>`. Log out: every deletable
+      cache (`REBUILDABLE_CACHE_PREFIXES`) and the CI dashboard's IndexedDB copy
+      are gone, and drafts, the theme and the view choices of `/thing/:id`
+      (`tt-thing-data-view`, `tt-thing-nested-indent`) stay. What logout deletes
+      is in `remix/app/hooks/signedInCaches.ts`. Covered by `test:hooks`.
+- [ ] A full browser store never costs a person their work. With local storage
+      filled to its limit by an old `tt-admin-ci-control-v1:<id>` entry, reload
+      any page: that entry is gone, and drafts, settings and page state are
+      still there. With it filled by other caches, type in the post composer
+      and change a filter that a page remembers, then reload: both are kept. If
+      nothing can be deleted, the console shows one warning for each key with
+      sizes and no value. Anything a person typed or chose is stored through
+      `setItemMakingRoom` (`remix/app/hooks/localCache.ts`), never through
+      `localStorage.setItem` directly, and a cache is added to the list of
+      deletable prefixes only when it holds nothing but refetchable data.
+      Covered by `test:hooks` and `test:drafts`.
+- [ ] `/admin/ci-control` on a busy repository paints its last data when it is
+      opened again, before the API answers, at desktop width and 360 px, and
+      stores nothing under `tt-admin-ci-control-*` in local storage. The data
+      is in IndexedDB (`thingtime-ci-dashboard`), keyed by account: switching
+      account while that read is slow never shows the first account's data.
 - [ ] `remix/app/routes/thing.tsx` contains no raw NUL byte. Check with
       `python3 -c "import sys;print(open(sys.argv[1],'rb').read().count(bytes([0])))" remix/app/routes/thing.tsx`
       — it must print 0, and the two requestKey separators must stay written as
       the six-character escape sequence in the source. An embedded NUL makes
       git, grep and ripgrep treat the whole file as binary and silently skip
       it, which costs a reviewer real time.
+## Whose messages a turn of Lopu reads (24 December 2026)
+
+- [ ] `turnWriters.test.mts` (in `test:lopu`) passes.
+- [ ] `turnWriters.integration.test.ts` passes on the disposable stack that
+      `tokenScopes.integration.test.ts` uses: a token, an app and voice, in
+      "ask" and "full access" chats; two credentials in one chat; a scheduled
+      reply; continuing a reply, also in the background; what the tools of a
+      turn find; the generic Thing routes and tools; a token at a GET address.
+      Set `TT_SHARED_TEST_MONGO` to check the stored stamp too.
+- [ ] In a Lopu chat with a message from an access token and one from an app,
+      each run of bubbles has one quiet line below it, also at 360 px, and no
+      **Retry / Continue** button. The owner's own messages have none.
+
+## What a credential reaches of chats and recordings (25 December 2026)
+
+- [ ] `credentialReach.integration.test.ts` passes on the disposable stack that
+      `tokenScopes.integration.test.ts` uses: chats, the direct chat
+      (opened first by a credential or by the owner), the owner's messages in a
+      chat that a credential started, deleting, and recordings with a read limit,
+      an audience and "only its own things"; chats, messages and their files as Things, over REST and MCP; posts, comments,
+      custom emojis and follows as Things; voice, transcript pages and receipts.
+- [ ] `test:pat-scopes` passes, and Settings → Token minter and Agent requests
+      show the description of **Chat with Lopu** and the line below the
+      permissions without overflow, also at 360 px.
+
+## A transcript as its owner saw it (25 December 2026)
+
+- [ ] `recordingHandoff.test.mts` (in `test:lopu`), `browserActionHost.test.ts`
+      and `firstPartyActionHost.test.mts` pass.
+- [ ] `transcriptAsSeen.integration.test.ts` passes on the disposable stack that
+      `tokenScopes.integration.test.ts` uses, run with `--test-force-exit`. It
+      needs `TT_SHARED_TEST_MONGO` and the variables that its header names.
+- [ ] Lopu → Recordings → Recording activity, at desktop width and 360 px: a
+      recording whose transcript changed names the parts, shows their text in
+      full at any length, and has one quiet **Use this text** button; a long
+      part that did not change opens on a press. With more than 64 parts,
+      **Show more** comes below the list and the button stays off until all of
+      the transcript is shown.
+- [ ] Edit a transcript comment in the comment editor and save it: **Send to
+      Lopu** sends the text that you saved.
+- [ ] In the chat, the message of a recording whose transcript changed later has
+      one line below it with a link to the recording.
+- [ ] In that chat, ask Lopu to read the comments of the recording: the parts that
+      did not change are read, the changed part is named as not available. Ask it to
+      run an Action that reads the changed part and saves a Thing: the Action stops
+      and the Thing stays as it was.
+
+## Lopu follows the token's scopes (24 December 2026)
+
+- [ ] Run `test:pat-scopes`, `test:lopu`, `test:api-capabilities` and, against a
+      disposable stack, `app/api/utils/lopu/tokenScopes.integration.test.ts` (its
+      header names the environment).
+- [ ] A token with only `lopu.chat` chats and uses the network tools; a request
+      to read or save a Thing answers with the missing permission.
+- [ ] With Things permissions, Lopu reads and saves what the same token does
+      directly: check a read limit, one audience and only-created Things.
+- [ ] A new Lopu tool needs a row in `LOPU_TOOL_PERMISSIONS`; without one the unit
+      test fails and tokens cannot use it.
+- [ ] Settings → Token minter, `/agent-requests` and app consent say that Things
+      need their own permissions.
+- [ ] The owner's own chat keeps every tool, files and personal instructions.
+
 ## Lopu AI assistant (`/lopu`, floating launcher, `remix/app/components/Lopu/`, `/api/v1/lopu/chats*`, `/api/v1/ai/models`)
 
 - [ ] Credential defaults: choose a catalog model and a saved ChatGPT connection
@@ -11898,6 +12322,17 @@ approval; `access.test.ts` — the reservation matrix) and
 
 ## Feed defaults, algorithm directory and geographic Things
 
+- [ ] Choose which posts a feed algorithm shows. On a disposable stack run
+      `TT_SHARED_TEST_URL=<origin> node --import tsx --test app/api/utils/algorithms/feedFilter.integration.test.ts`
+      from `remix/`. Then, at 360 px and desktop, light and dark: create an
+      algorithm with one tag set to **Show**; the feed holds only posts with that
+      tag. Open **Choose its posts**: ticking **Hide** unticks **Show**, a saved
+      change reloads the feed, and a filter that matches nothing says so. An
+      algorithm without a filter, **Latest** and the built-in ones show every
+      post as before. A second account that opens or branches the shared
+      algorithm sees no sign of the filter, and a filter that names another
+      person's private post or closed subspace shows nothing.
+
 - [ ] Open `/feed` on desktop and mobile: all eight builtins appear in the bounded, scrollable picker; selecting one updates the feed and reloading preserves it. Builtins never receive training events.
 - [ ] Open `/algorithms`, search by name/description, create a private profile, publish it, branch it from another account, unpublish, and disable sharing. Private and link-only algorithms never appear in the directory; previews never expose learned weights; existing copies survive unsharing.
 - [ ] Create Things through the API with `geo: {lat,lng}`. Invalid/missing/out-of-range coordinates return 400. POST `/things/search` with `near` and `radiusKm`, and Local feed with lat/lng, find nearby visible posts, exclude far/private posts, and retain tag/subspace/ACL filters. PATCH `geo:null` removes the location.
@@ -12580,6 +13015,9 @@ Manual (signed in, after `POST /api/v1/admin/webpages/seed-demos`):
   dialogs sharing that Action, only the open dialog may restore trigger focus.
 
 - Type text and spaces in a dialog opened from a menu: menu keyboard handling must not intercept modal input or move its focus.
+- On macOS, right-click a `contextMenu` target and release at once, in the middle
+  of the page and near the bottom and right edges. The menu stays open after the
+  release, and a later click outside closes it.
 ### Web Platform ECMAScript receivers (2026-09-27)
 
 - Run the receiver/prototype programs in the served opaque browser runtime.
@@ -17002,6 +17440,10 @@ separate from deterministic discovery/lease tests.
       18 links in page order, and Enter opens one. Command-click opens a new
       tab. The docs search still shows results. No sideways scroll, and no
       console message that the native page does not have.
+- [ ] Docs home, both layouts: at 1680 px press each "On this page" link. The
+      card's heading shows in full below the navbar (the card stops 16px under
+      it), not behind it. Seen on thingtime.com on 24 December 2026: the card
+      stopped at the top of the window, so the navbar covered its heading.
 - [x] 2026-12-23: Builder docs home, module held back: the native layout shows.
       With a stand-in for the desktop app's bridge the native layout stays and
       the module is never requested.
@@ -18149,6 +18591,18 @@ separate from deterministic discovery/lease tests.
   and the single line returns. An invalid `routeColor` keeps the default.
 - Overlap two composed markers and bind `markerOrderPath` to `point.selected`:
   the selected one draws on top, and zoom controls stay above every marker.
+- Set `markerOverlap` to `group` and zoom out until markers meet: one marker with
+  their number appears, tied to a grid of the markers (2 by 2 for four). Near the
+  right edge the grid goes left; on a phone a wide grid goes above or below. A
+  grid that has no free place is not drawn, and it never takes in a neighbour:
+  a full map shows many small numbers, not one large one. Type in a
+  marker's field, zoom in and out: the text and the focus stay. Tab reaches the
+  fixed marker, then its members. Pressing it zooms in on them and never out.
+  With several markers at one address and no free place, the press opens their
+  grid over the map instead; a second press, a press outside, Escape and a map
+  drag each close it. No grid covers the zoom buttons. Zoom far out and back in: the
+  sets are the same as after opening the page there. No two markers
+  overlap at any zoom. Automated: `npm run test:map-marker-overlap:browser`.
 - On the deployed origin, open a saved map after a successful public-token
   `browser-config` response. Confirm the Mapbox JS and CSS load from same-origin
   Vite assets, the style/tiles load from approved Mapbox service hosts, the
@@ -18182,10 +18636,14 @@ separate from deterministic discovery/lease tests.
 - [ ] A slow server still answers with a plan (`test:maps`): when the clock ends
   the search, every stop is still placed or `unassigned` and the reply has
   `budgetReached: true`. Only too little memory, or no first complete plan after
-  15 seconds, answers 503 `{ok:false,error}`. There is no maximum number of stops
+  285 seconds, answers 503 `{ok:false,error}`. There is no maximum number of stops
   or dates.
-- [ ] One route never holds the server for longer than those 15 seconds
-  (`test:maps`): send 1,500 stops with 20,000 `days.dates` that share their hours
+- [ ] One route never holds up other requests (`test:maps`, and `test:maps-built`
+  on the built server): while 3,000 stops with 50,000 `days.dates` that each have
+  their own hours are planned, small routes and other pages are answered at once,
+  and the large route gets a plan. A client that leaves, an error in the
+  calculation and a second person with a large route leave the server running.
+- [ ] Many dates with the same hours stay cheap (`test:maps`): send 1,500 stops with 20,000 `days.dates` that share their hours
   and expect a plan in a few seconds. Work on every stop and every date happens
   once for each different set of hours, and calls `guard.step()`.
 - [ ] Optimize about 50 half-hour stops with `days: {dayStart:'07:00',
@@ -18203,6 +18661,15 @@ separate from deterministic discovery/lease tests.
   only has `api.maps` 1.5.0: the client must not offer these fields there.
   `MAPS_FUZZ=25` runs the random checks on 25 times as many routes.
   `MAPS_TIMING=1` also fails when 200, 350 or 500 stops take 5 seconds.
+- [ ] After a change to the route search, measure it: `benchmark:route-quality`
+  with seeds 1 and 2 compares days and distance with the numbers in
+  `docs/route-plan-quality.md`, and other seeds show whether the change only fits
+  those. Also run requests with more work than free days: a step that costs more
+  time than its counted work makes the clock end the search, and then the same
+  request can get different plans. Read the table of stops left out as well: with
+  too few free days, no priority 1 stop may stay out for a less important one
+  that takes as long. And check a plan of one day: `test:maps` compares its
+  driving with the same route without days.
 - [ ] Optimize more than 12 stops with several at one address, then optimize the
   returned order again: the second reply has the same order, and the stops at
   one address keep their input order.
@@ -19018,6 +19485,15 @@ the isolated real-API/browser command and the metadata-only session boundary.
   Edit nested title/choice blocks separately, save and reload their document.
 - [ ] After deployment, fetch the exact raw `og:image` for the requested public
   post and inspect its actual PNG; mocked data/build output is not live proof.
+
+### Numeric summary of a Things list
+
+- [ ] Run `npm --prefix remix run test:things`, then
+      `node remix/scripts/numeric-summary-acceptance.mjs` after a node-server
+      Nitro build. With `folder` (`api.things` 1.89.0) the summary counts only the
+      Things directly in that folder. A missing folder or one of another account
+      gives the answer of the list (404). A blank or repeated `folder`
+      and an unknown parameter give 400.
 
 ### Authorized Things counts and visible offset windows
 

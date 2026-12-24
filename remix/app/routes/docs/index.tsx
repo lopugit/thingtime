@@ -103,7 +103,7 @@ function NativeDocsIndex() {
           </Text>
         </Box>
 
-        <SimpleGrid columns={{ base: 1 }} spacing={4}>
+        <SimpleGrid columns={{ base: 1 }} spacing={4} sx={{ '& > [id]': { scrollMarginTop: 'calc(var(--tt-nav-clearance, 54px) + 16px)' } }}>
           <Box
             id="limitless-mcp-lab"
             bg="var(--tt-card, #ffffff)"

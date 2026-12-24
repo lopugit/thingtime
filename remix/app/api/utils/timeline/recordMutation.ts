@@ -1,5 +1,6 @@
 import { readAllThingAclEntries } from '../things/relationalAcl';
 import { recordCreationContentEpoch } from '../things/contentExecutionGate';
+import { isPartIds } from '../things/sharedParts';
 import { recordPageComponentBindings } from './componentBindings';
 import { TIMELINE_SNAPSHOT_MAX_BYTES } from '../../../timeline/snapshotParts.ts';
 import { splitLargeThingSnapshot, storeTimelineSnapshotParts } from './snapshotParts.ts';
@@ -7,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { copyBoundedJson } from '../../../utils/boundedJson.ts';
 import { TIMELINE_RESERVED_PREFIX, parseTimelineEvent, type TimelineEvent, type TimelineSnapshot } from '../../../timeline/contract.ts';
 import { appendTimelineEvent } from './repository.ts';
+import { recordIdReturnsTo } from './publishedHead.ts';
 import { MAX_STORABLE_NESTING, isProtectedThingtime } from '../../../schemas/registry.ts';
 import { currentContentStorageSizeBytes, thingStorageSizeBytes, StorageMutationError } from '../storage/storageCore.ts';
 import { markUserStorageNeedsReconcile, retainDeletedThingStorage } from '../storage/userStorage';
@@ -24,7 +26,9 @@ export function thingContentSnapshotValue(doc: any) {
 		geo: doc.geo ?? null,
 		// Present only on what an app's run wrote, so a recovery or a restore keeps
 		// the mark. Which app it was is not content.
-		...(doc.appWritten ? { appWritten: true } : {})
+		...(doc.appWritten ? { appWritten: true } : {}),
+		// The record of shared parts comes back with the content too (sharedParts.ts).
+		...(isPartIds(doc.sharedPartIds) ? { sharedPartIds: doc.sharedPartIds } : {})
 	};
 }
 /** Trusted serialization projection only. Preserve the caller's raw document
@@ -50,6 +54,10 @@ export type ThingMutationCapture = {
 	operation?: TimelineEvent['operation'];
 	parentIds?: string[];
 	branchId?: string;
+	/** The limited credential that makes this change (`limitedCredential` in things.ts). */
+	credential?: string | null;
+	/** The hash of the text that the owner saved in the comment editor (transcriptCheck.ts). */
+	ownerSaved?: string;
 	now: Date;
 };
 
@@ -118,6 +126,10 @@ export async function recordThingMutation(things: any, before: any, after: any, 
 		else await retainDeletedThingStorage(ownerId, bytes, session);
 	} } : {});
 	await storeTimelineSnapshotParts(things, parts, session, capture.now);
+	if (before && !after) {
+		const credentials = [...new Set([before.appId || before.limitedCreator, capture.credential].filter((id): id is string => !!id))];
+		if (credentials.length) await recordIdReturnsTo(things, before.ownerId, before.shareId, credentials, session);
+	}
 	if (after) {
 		const result = await things.updateOne({ shareId: after.shareId, ownerId: after.ownerId }, { $set: { timelineHeadId: event.id } }, { session });
 		if (result.matchedCount !== 1) throw new Error('Timeline mutation lost its Thing');

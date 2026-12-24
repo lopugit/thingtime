@@ -11,7 +11,7 @@ import {
 	BACKUP_PAGE_BYTES,
 	backupId,
 	backupDigest,
-	backupJson,
+	backupIdentifier, backupJson,
 	parseBackupHeader,
 	parseBackupItem,
 	parseBackupPage,
@@ -111,7 +111,7 @@ function validateCursor(cursor: AccountInventoryCursor) {
 		![cursor.nextOrdinal, cursor.pages, cursor.excluded].every(scalarCount) ||
 		!/^(0|[1-9][0-9]{0,39})$/.test(cursor.bytes) ||
 		(cursor.referenceStateHash !== null && !backupDigest(cursor.referenceStateHash)) ||
-		(cursor.lastThingId !== null && !identity(cursor.lastThingId)) ||
+		(cursor.lastThingId !== null && !backupIdentifier(cursor.lastThingId)) ||
 		(cursor.previousHash !== null && !backupDigest(cursor.previousHash)) ||
 		(cursor.seconds === null) !== (cursor.increment === null) ||
 		(cursor.seconds !== null && (!uint32(cursor.seconds) || !uint32(cursor.increment))) ||
@@ -373,7 +373,7 @@ export function createAccountInventoryStepper(
 		let pageBytes = 1024;
 		for (const row of rows as Census[]) {
 			await check();
-			if (!identity(row.shareId) || row.ownerId !== scope.ownerId || (cursor.lastThingId !== null && row.shareId <= cursor.lastThingId))
+			if (!backupIdentifier(row.shareId) || row.ownerId !== scope.ownerId || (cursor.lastThingId !== null && row.shareId <= cursor.lastThingId))
 				throw Error('Account inventory identity is ambiguous');
 			await references.identity(row.shareId, row.thingtime);
 			const kind = family(row, true),

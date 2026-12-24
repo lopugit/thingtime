@@ -51,6 +51,12 @@ test('docs page: the root is one tt-style and every rule compiles in full', () =
 
 test('docs page: six cards keep their anchors, and every other control is a link inside the app', () => {
 	assert.deepEqual(nodes('ttdo-card').map((card) => card.props.id), CARD_IDS);
+	// A card an "On this page" link scrolls to stops below the navbar, in both layouts.
+	const clearance = 'calc(var(--tt-nav-clearance, 54px) + 16px)';
+	const cardRule = root.props.rules.find((rule: Record<string, any>) => rule.selector === '.ttdo-card');
+	assert.equal(cardRule?.declarations['scroll-margin-top'], clearance);
+	const native = readFileSync(new URL('../../routes/docs/index.tsx', import.meta.url), 'utf8');
+	assert.ok(native.includes(`scrollMarginTop: '${clearance}'`), 'the native cards have no scroll margin');
 	assert.deepEqual(nodes('ttdo-card').map((card) => nodes('ttdo-button', card)[0].props.href), ['/docs/mcp', '/docs/api', '/docs/schemas', '/docs/design', '/docs/design-system', '/docs/concepts']);
 	assert.deepEqual(nodes('ttdo-row').map((row) => row.props.href), ['/docs/mcp', '/docs/api', '/docs/embed', '/docs/schemas', '/docs/design', '/docs/design-system', '/docs/concepts']);
 	// Written with the path, so Back returns to where the reader was.

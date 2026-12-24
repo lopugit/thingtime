@@ -21,6 +21,8 @@ export const APP_REGIONS = {
 	timeline: 'Timeline host',
 	'replica-sync': 'Offline copies',
 	'share-preview': 'Share previews',
+	'url-names': 'URL names',
+	'copy-app': 'Copy an app',
 	'visual-settings': 'Visual settings',
 	'browser-extension': 'Browser extension bridge',
 	'lopu-page-tracker': 'Lopu page tracker',

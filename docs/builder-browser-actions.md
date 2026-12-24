@@ -87,6 +87,30 @@ flow; it never automatically retries writes. Earlier successful steps may have
 committed before a later step fails. Review state before manually rerunning a
 partially completed mutation.
 
+### Ids in a copied app
+
+A private copy gets new Things with new ids (`api.things-fork` **1.9.2** or later).
+To copy a whole app with everything in its folder, see
+[Copy a whole app](copy-an-app.md). Ids
+in the steps of a copied Action, browser or server, then name the copied Things:
+request paths and their declared endpoints, queries, bodies, conditions,
+expressions, messages, child inputs, and argument defaults and choices. This
+covers an id that is a whole string, a path segment, a query value or an object
+key, and a generated id between other characters, such as in a comma list. Write
+an id whole: one joined from parts is not recognised. Action keys, schema names
+and saved rows are not changed.
+
+An id of a Thing that was not copied stays as written and gives the copy no
+access. A schema that only a request names is not copied. List it in the
+`schemas` of a `things.read` capability on the Action to copy it as well.
+
+An import of an exported app follows the same rule (`api.things-import`
+**1.16.1**). A file holds the app's folder, so a folder id in a step, also as
+`ownedFolderId`, then names the imported folder. A copy leaves the folder behind
+and keeps that id as written. In a file written by hand, do not use the name of
+a Thing kind, such as `folder` or `data`, as an id: steps use those words as
+ordinary values, so they stay as written. Ids of chat archive records stay too.
+
 The protocol is `api.actions-run` **1.7.0**, `api.things` **1.28.0** and
 `api.things-update` **1.5.0**. Older run clients receive a refusal for browser
 programs. Ordinary server programs retain their existing execution/history.
@@ -169,8 +193,9 @@ The Web standards draft-saving suite uses `api.webpages-suites-install` 1.3.0.
 ## Run an Action when a private page opens
 
 An owner can add an optional `activationAction` to the saved standalone
-Webpage definition. It stays separate from read sources, whose normal
-refresh rules still apply. For example:
+Webpage definition. It stays separate from read sources; what they do around it
+is under [What waits and what is read again](#what-waits-and-what-is-read-again).
+For example:
 
 ```json
 {
@@ -221,6 +246,42 @@ paths. Returned scalar values fill the mapped keys that the reader has not
 selected manually or set in a deep link. A result with no mapped values
 leaves selection unchanged. A page switch invalidates a late result.
 
+### What waits and what is read again
+
+On the first run after the page opens, each source is read as few times as is
+safe:
+
+| Source | Before the run ends | After the run |
+| --- | --- | --- |
+| Its saved inputs name a `queryResult` key, directly or through a block argument | Waits | Read once, with the key |
+| Its Action is listed in `readAfter` | Waits | Read once |
+| Any other source, and the Action only read | Read | Not read again |
+| Any other source, and the Action may have written, without `readAfter` | Read | Read again |
+| Any other source, with `readAfter` present | Read | Not read again |
+
+- "Only read" means that the run's trace is complete and holds nothing but
+  `compute`, `fail`, `return`, `things.get` and `things.search` steps. Any other
+  step, including `things.ensure` and `http.request`, a missing trace, or a
+  trace of 60 entries (the most one holds) counts as "may have written".
+- `readAfter` is an optional list of saved Action keys, written as the sources
+  write them, for example `"readAfter": ["list-today"]`. Use it when the activation writes and you know
+  which sources show what it wrote. An empty list says that none do. A source
+  that is missing from the list keeps showing the data from before the run
+  until its next refresh, so leave the field out when you are not sure.
+- The wait ends when the run succeeds, fails or reaches its time limit; the
+  source then reads with what the page has. A page opened in a hidden tab does
+  not run its activation yet, so nothing waits. A key that is in the link, or
+  that the person picked, never makes a source wait.
+- While a source waits, its last result for this page stays on screen and the
+  page shows one loading sign. A list does not say that it is empty.
+- An input that passes the whole of `query` names no key, so that source does
+  not wait. It is read again because its inputs changed.
+- Later runs read every source again, as before: a new day, **Retry**, a tab that
+  is shown later, and a changed schedule.
+
+Saving `readAfter` requires `api.things` 1.86.0 or `api.things-update` 1.46.0.
+Older servers refuse it.
+
 Authoring a cutoff or batch requires `api.things` 1.57.0 or
 `api.things-update` 1.23.0. The live viewer negotiates `api.webpages-resolve`
 1.15.0 and `api.actions-run` 1.45.0 before activation. The canonical Actions endpoint
@@ -228,6 +289,39 @@ accepts `source: "activation"`, `action`, `activationPageId`,
 `activationPageRevision` and `activationOnceKey` ("open" or the civil date),
 plus `activationScheduleRevision` from the owner-only resolve response for a
 sourced cutoff. The request takes its Action inputs from the saved binding.
+
+When the page was saved after `activationPageRevision`, the answer is 409 with
+`reason: "activation-page-changed"` (`api.actions-run` **1.54.0**) and nothing
+has run. The live page then reads itself once and starts one run with the new
+revision, under the same loading sign. If that read brings no new revision, or
+the second run is refused too, the page shows its error and **Retry**. A draft
+with unsaved edits keeps its own revision and shows the error.
+
+A server or browser Action in an activation can use `$app.dataFolderId`. It is
+the reader's own private folder for the app that holds the page, the same one a
+button on the page would use, and it is made on first use (`api.actions-run`
+**1.52.0**). An Action saved with `appData: true` cannot be an activation.
+
+## Search in one folder
+
+`folderId` on a server Action's `things.search` step returns only the Data
+Things directly in that folder. It takes a literal id, a reference such as
+`$input.folder` or `$app.dataFolderId`, or an expression. Things in a folder
+inside it are not included. It means the same as a `folderId` `eq` condition of
+`/api/v1/things/search`, which a browser Action can send.
+
+It is one more condition. The scope, schema, filters and access rules of the
+step still apply, so another person's folder id adds nothing. Without it, or
+with an empty value, the search is unchanged. When the Action must have a
+folder, put a `fail` step before the search:
+
+```json
+{ "op": "fail", "when": { "ttExpr": ["not", "$input.folder"] }, "message": "Choose a folder" }
+```
+
+Saving the step needs `api.things` **1.85.0** or `api.things-update` **1.45.0**,
+because an older server drops the field and searches everywhere. Running it
+needs `api.actions-run` **1.52.0**.
 
 ## Create or reuse an owned Data Thing
 
@@ -313,7 +407,12 @@ An authored `$ui` button can toggle one selected string or number with
 Use `clear-selection` with the same scope and key to clear it. The current
 `page.selection.picked` exposes `items` and `count`. Optional scalar
 `context` separates uses of the same key. Toggling in a new context starts a
-fresh list, and a context-scoped clear affects only that context. An explicit
+fresh list, and a context-scoped clear affects only that context.
+
+`{ "op": "set-members", "scope": "page", "key": "picked", "values": [...],
+"mode": "replace" }` changes many members in one step; `mode` is `replace`
+(default), `add` or `remove`, and repeated values count once. For Select all,
+`values` is `{ "ttExpr": ["map", "{result.items}", "$item.id"] }`. An explicit
 `$ui` page query can set `clearSelection: "picked"`. Selection clears on real
 navigation or a change of account, database or access. Page source refreshes
 preserve it.
@@ -321,7 +420,10 @@ preserve it.
 A `button type="button"` with an existing authored Action can also set
 `data-tt-modifier-action-inputs` to the same toggle object. Ctrl/Cmd primary
 activation runs the toggle once, including macOS Ctrl-primary context events.
-Ordinary click and secondary menus retain their own actions. Provide an
+Ordinary click and secondary menus retain their own actions. With
+`"range": true` in that object, a Shift click, or Shift with Space on the
+focused button, adds the rows from the one ticked last to this one; see
+[Selecting rows](builder-lists-and-scrolling.md#selecting-rows). Provide an
 ordinary `$ui` control for touch and keyboard users, and bind the selected state
 to `aria-pressed`. For a condition, `valueArg` can read an operand from the
 current scope, for example `{ "arg": "page.selection.picked.items", "op":

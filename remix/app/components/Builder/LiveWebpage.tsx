@@ -1,4 +1,6 @@
 import React from 'react';
+import { thingReferenceOf } from '~/api/utils/things/urlNameRules';
+import { useThingAddress } from '../Sharing/useThingAddress';
 import { ContentExecutionBoundary, useContentExecutionHeld } from './ContentExecutionHold';
 import { Box, Button, Flex, Text } from '@chakra-ui/react';
 import { Link, useNavigate, useParams, useSearchParams, useLocation, useRouteLoaderData } from 'react-router';
@@ -23,16 +25,23 @@ import { useSharedMediaUrl } from '../Sharing/SharedMedia';
 import { mapCssMediaUrls } from '../Sharing/renderMediaCore';
 import { getNativeSection, NativeSectionView } from './nativeSections';
 import { BuilderViewport, type BuilderViewportSize } from './BuilderViewport';
-import { type SeamlessMode, isSeamlessMode, usesPageRuntime } from './seamlessMode';
+import { type PageEditSession, type SeamlessMode, isSeamlessMode, showsStructure, usesPageRuntime } from './seamlessMode';
 import { useCopyPage } from './useCopyPage';
 import { PageActionSurface } from './PageActionSurface';
 import { ShellTrustContext } from '../Shell/shellContext';
-import { useNavThingEditAction } from '../Nav/navPageActions';
+import { useNavPageActions, useNavThingEditAction } from '../Nav/navPageActions';
+import { THING_ACTIONS } from '~/schemas/thingActions';
+import { openCopyApp } from './copyApp';
 import { builderThingMenuSections } from '../Thingtime/ContextMenu/builderThingMenu';
-import { RefreshWebpageActivationSchedule, WebpageActivation } from './WebpageActivation';
+import { RefreshWebpageActivationSchedule, WebpageActivation, type ActivationSession } from './WebpageActivation';
 import { isPrivateActivationPage, parseWebpageActivation } from '~/schemas/webpageActivation';
 
 const SeamlessPageEditor = React.lazy(() => import('./SeamlessPageEditor'));
+// Edit draws the page as Edit before its editor has loaded. Without this the
+// page would mount again, and run its mount effects again, when it has.
+const nothing = () => {};
+const editChrome: BuilderChrome = { seamlessMode: 'edit', hoverId: null, selectedId: null, onHover: nothing, onSelect: nothing, onInsert: nothing, onMove: nothing };
+const filledEditChrome: BuilderChrome = { ...editChrome, fillScreen: true };
 
 // /p/:id — a published block-based webpage, rendered exactly as the builder
 // composed it. ttAction interactivity follows the PreviewModal trust rule:
@@ -58,16 +67,22 @@ const SharedPageSurface = ({ background, ...props }: React.ComponentProps<typeof
 };
 
 export default function LiveWebpage({ builderPageId }: { builderPageId?: string } = {}) {
- const params = useParams(); const [searchParams] = useSearchParams();
- const id = builderPageId || params.id; const linkKey = (searchParams.get('key') || '').trim();
+ const [searchParams] = useSearchParams();
+ const refresh = React.useRef<() => void>(() => undefined);
+ const { reference: id, onOpen } = useThingAddress(builderPageId, () => refresh.current()); const linkKey = (searchParams.get('key') || '').trim();
  const runMode = useLocation().pathname.startsWith('/t/') || ['run', 'visit'].includes(searchParams.get('mode') || '');
  const draft = useWebpageDraft(React.useMemo(() => id ? { kind: 'id' as const, id, ...(linkKey ? { key: linkKey } : {}) } : null, [id, linkKey]), { editable: !runMode });
+ refresh.current = draft.refresh;
+ const page = draft.resolved?.page;
+ React.useEffect(() => onOpen(page, draft.dirty), [onOpen, page, draft.dirty]);
  return <LiveWebpageView builderPageId={builderPageId} draft={draft} />;
 }
 
+const renderNativeSection = (key: string) => (getNativeSection(key) ? <NativeSectionView sectionKey={key} /> : null);
+
 export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: string; draft: UseWebpageDraft }) {
 	const params = useParams();
-	const id = builderPageId || params.id;
+	const id = builderPageId || thingReferenceOf(params);
 	const [searchParams, setSearchParams] = useSearchParams();
 	const requestedMode = searchParams.get('mode') || (builderPageId ? 'edit' : null);
 	const pathname = useLocation().pathname;
@@ -118,10 +133,14 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 				? 'builder'
 				: 'view'
 			: null;
-	// An app page keeps the ordinary scrolling canvas while it is being edited
-	// and in the padded container preview. A device-size preview fills its own
-	// frame; only the page itself resizes the page frame.
-	const appPage = fillScreen && (!editorMode || editorMode === 'view') && !(editorMode && viewport?.presentation === 'container');
+	// Edit and View draw the live page; Layout and Builder draw its parts.
+	const livePage = !editorMode || !showsStructure(editorMode);
+	const activationSession = React.useRef<ActivationSession['current']>(null);
+	const editSession = React.useMemo<PageEditSession | null>(() => (editorMode === 'edit' ? { interacting: { current: false } } : null), [editorMode]);
+	// An app page keeps the ordinary scrolling canvas in Layout and Builder,
+	// which draw its parts, and in the padded container preview. A device-size
+	// preview fills its own frame; only the page itself resizes the page frame.
+	const appPage = fillScreen && livePage && !(editorMode && viewport?.presentation === 'container');
 	const appFrame = appPage && !(editorMode && viewport);
 	const changeMode = (mode: SeamlessMode) => {
 		setSearchParams(
@@ -142,6 +161,11 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 		!!suiteKey &&
 		!!ALL_SUITES.some((suite) => suite.key === suiteKey) &&
 		draft.resolved?.source !== 'user';
+	// Anyone who can read the page may ask for its whole app. A built-in page is installed instead.
+	useNavPageActions(
+		page?.id && !builderPageId && !standalone && !isSeeded ? { id: 'page-copy', actions: [THING_ACTIONS['copy-app']] } : null,
+		() => openCopyApp({ id: page?.id || '', key: linkKey })
+	);
 	// /p/ renders ANOTHER user's page, so previewBg is untrusted here. The write
 	// gate only bounds it (length, no <>, no javascript:); isSafeCssText is the
 	// shared render-time screen the component previews already apply to this
@@ -301,12 +325,14 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 
 	const shared = !isOwner && (!isSeeded || !user?.id);
 	const interactive = !executionHeld && (isOwner || isSeeded || shared);
-	// Only the saved, full-account standalone viewer can activate. Builder
-	// edit/view modes and any other preview are intentionally inert.
+	// Only the saved page of its full-account owner can activate: at its own
+	// address, or in the Builder's Edit and View, which draw the live page.
+	// Layout, Builder and any other preview are intentionally inert.
 	const savedActivation = page?.updatedAt && isOwner && user?.accountKind === 'user' && !user.temporary && !user.isCharacter &&
-		!builderPageId && !draft.branch && !executionHeld && !linkKey && !page.crystal.siteRoute &&
-		isPrivateActivationPage(page.acl) && /^\/(p|t)\//.test(pathname) &&
-		(!requestedMode || requestedMode === 'run' || requestedMode === 'visit')
+		!draft.branch && !executionHeld && !linkKey && !page.crystal.siteRoute &&
+		isPrivateActivationPage(page.acl) &&
+		(builderPageId ? !!editorMode && !showsStructure(editorMode)
+			: /^\/(p|t)\//.test(pathname) && (!requestedMode || requestedMode === 'run' || requestedMode === 'visit'))
 		? parseWebpageActivation(page.crystal.activationAction) : null;
 	const sourcedCutoff = typeof savedActivation?.cutoffTime === 'object';
 	const schedule = sourcedCutoff ? draft.resolved?.activationSchedule : undefined;
@@ -327,10 +353,13 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 			limits={draft.resolved?.featureLimits}
 			delegation={draft.resolved?.delegation}
 			appData={draft.resolved?.appData}
+			activation={activation}
+			edit={editSession}
 			onInstall={executionHeld || draft.branch ? undefined : isSeeded ? onInstall : page && !isOwner ? copy.requestCopy : undefined}
 		>
 			{!draft.branch && copy.dialog}
 			<SharedPageSurface
+				className={appFrame && editorMode === 'edit' ? 'ttAppCanvas' : undefined}
 				flexDirection="column"
 				width="100%"
 				minWidth={0}
@@ -346,8 +375,8 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 				{appFrame ? <AppPageFrame /> : null}
 				<Box width="100%" minWidth={0} boxSizing="border-box" flex="1" sx={appFrame ? APP_PAGE_CHAIN_SX : undefined}>
 					{sourcedCutoff ? <RefreshWebpageActivationSchedule refresh={draft.refresh} /> : null}
-					{activation && page?.updatedAt ? <WebpageActivation binding={activation} revision={page.updatedAt} scheduleRevision={schedule?.revision}
-						refreshSchedule={sourcedCutoff ? draft.refresh : undefined} /> : sourcedCutoff && !draft.loading ? (
+					{activation && page?.updatedAt ? <WebpageActivation binding={activation} revision={page.updatedAt} scheduleRevision={schedule?.revision} session={editorMode ? activationSession : undefined}
+						refreshPage={draft.refresh} landedReads={draft.landedReads} refreshSchedule={sourcedCutoff ? draft.refresh : undefined} /> : sourcedCutoff && !draft.loading ? (
 						<Flex align="center" gap={2} px={3} py={1} wrap="wrap">
 							<Text role="status" fontSize="sm">Page setup needs its saved schedule.</Text>
 							<Button size="xs" variant="ghost" onClick={draft.refresh}>Retry</Button>
@@ -378,7 +407,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 							</Button>
 						</Flex>
 					)}
-					{!editorMode || editorMode === 'view' ? <><PageDelegationNotice /><PageAppDataNotice /></> : null}
+					{livePage ? <><PageDelegationNotice /><PageAppDataNotice /></> : null}
 					<ContentExecutionBoundary held={executionHeld}>
 					<BuilderViewport size={editorMode ? viewport : null}>
 						{/* The viewer's own page or a Thingtime app page may change the
@@ -386,7 +415,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 						<ShellTrustContext.Provider value={isOwner || isSeeded}>
 						<PageActionSurface
 							surfaceRef={setSurface}
-							actionEnabled={!draft.branch && interactive && usesPageRuntime(editorMode) && (!editorMode || editorMode === 'view')}
+							actionEnabled={!draft.branch && interactive && livePage}
 							onUnowned={!draft.branch && isSeeded ? onUnowned : undefined}
 							background={previewBg}
 							width="100%"
@@ -405,11 +434,11 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 								enabled={!draft.branch && interactive && usesPageRuntime(editorMode) && (!editorMode || editorMode === 'view')}
 							>
 								<WebpageBlocksRenderer
-									renderNative={builderPageId && !draft.branch ? (key) => (getNativeSection(key) ? <NativeSectionView sectionKey={key} /> : null) : undefined}
+									renderNative={builderPageId && !draft.branch ? renderNativeSection : undefined}
 									seamless={!runMode}
 									blocks={draft.blocks}
 									componentsByRef={draft.componentsByRef}
-									chrome={editorMode && !draft.branch?.locked ? editorChrome : null}
+									chrome={editorMode && !draft.branch?.locked ? editorChrome || (editorMode === 'edit' ? (fillScreen ? filledEditChrome : editChrome) : null) : null}
 									interactive={!draft.branch && interactive && usesPageRuntime(editorMode)}
 									onTtActionUnowned={!draft.branch && isSeeded ? onUnowned : undefined}
 								/>
@@ -439,7 +468,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 				{standalone && (
 					<Box
 						as="a"
-						href={`/p/${encodeURIComponent(id || '')}${linkKey ? `?key=${encodeURIComponent(linkKey)}` : ''}`}
+						href={`/p/${(id || '').split('/').map(encodeURIComponent).join('/')}${linkKey ? `?key=${encodeURIComponent(linkKey)}` : ''}`}
 						position="fixed"
 						bottom={0}
 						left={0}

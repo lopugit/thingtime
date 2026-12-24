@@ -33,23 +33,23 @@ const viewer = {id:'test-owner',username:'context-test',temporary:false} as any;
 const request = (context: unknown) => new Request('https://thingtime.test/api/v1/lopu/chats/reply', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:'Review these pages',requestId:'page-context-test',context})});
 test('actual reply route validates references before writes and forwards/persists sanitized pages', async () => {
  for (const pages of [[{url:'//evil.test'}], [{url:'/invite#secret'}]]) {
-  const response = await replyAsUser(request({pages}),viewer);
+  const response = await replyAsUser(request({pages}),viewer, { actor: null });
   assert.equal(response.status,400); assert.equal(writes,0);
  }
  // No fixed page ceiling: an over-allowance turn is refused by the account tier before any write.
  allowances = { ...unlimited, lopuPagesPerMessage: 2 };
- const refused = await replyAsUser(request({pages:Array.from({length:3},(_, index)=>({url:`/feed?page=${index}`}))}),viewer);
+ const refused = await replyAsUser(request({pages:Array.from({length:3},(_, index)=>({url:`/feed?page=${index}`}))}),viewer, { actor: null });
  assert.equal(refused.status,403);
  const body = await refused.json();
  assert.equal(body.code,'TIER_ALLOWANCE'); assert.equal(body.allowance,'lopuPagesPerMessage'); assert.match(body.error,/allows 2 pages/);
  assert.equal(writes,0);
  allowances = { ...unlimited };
- const many = await replyAsUser(request({pages:Array.from({length:40},(_, index)=>({url:`/feed?page=${index}`,title:`Feed ${index}`}))}),viewer);
+ const many = await replyAsUser(request({pages:Array.from({length:40},(_, index)=>({url:`/feed?page=${index}`,title:`Feed ${index}`}))}),viewer, { actor: null });
  assert.equal(many.status,200); await many.text();
  assert.equal(providerContext.pages.length,40,'Unlimited tiers carry every page');
  assert.match(savedText,/Feed 39: \/feed\?page=39/);
  writes = 0;
- const response = await replyAsUser(request({pages:[{url:'/feed?token=secret',title:'Feed'}]}),viewer);
+ const response = await replyAsUser(request({pages:[{url:'/feed?token=secret',title:'Feed'}]}),viewer, { actor: null });
  assert.equal(response.status,200);
  const stream = await response.text();
  assert.match(stream,/"type":"done"/);
@@ -58,7 +58,7 @@ test('actual reply route validates references before writes and forwards/persist
  assert.deepEqual(providerContext, {pages:[{url:'/feed',title:'Feed'}]});
  assert.equal(savedText,'Review these pages\n\nAttached pages:\nFeed: /feed');
  assert.equal(savedText.includes('secret'),false);
- const noPage = await replyAsUser(request({viewport:'desktop'}),viewer);
+ const noPage = await replyAsUser(request({viewport:'desktop'}),viewer, { actor: null });
  await noPage.text();
  assert.deepEqual(providerContext,{viewport:'desktop'});
  assert.equal(savedText,'Review these pages');
@@ -71,15 +71,15 @@ test('reply parsing preserves omitted-versus-empty blocks, readiness and saved-b
   {id:'page',source:'user',dirty:false,ready:true,blocks:[]},
   {dirty:false,ready:false}
  ]) {
-  const response = await replyAsUser(request({page}),viewer); assert.equal(response.status,200); await response.text();
+  const response = await replyAsUser(request({page}),viewer, { actor: null }); assert.equal(response.status,200); await response.text();
   assert.deepEqual(providerContext.page,page);
  }
- for (const page of [{dirty:'false'}, {ready:0}]) { const response = await replyAsUser(request({page}),viewer); assert.equal(response.status,400); }
+ for (const page of [{dirty:'false'}, {ready:0}]) { const response = await replyAsUser(request({page}),viewer, { actor: null }); assert.equal(response.status,400); }
 });
 test('actual reply route hides only explicit continuations and refuses replay inputs', async () => {
  const requestId = await continuationRequestId('test-chat', 'previous');
  const input = {chatId:'test-chat',requestId,continueFromRequestId:'previous',automaticContinuation:true,text:'ignored'};
- const send = (extra: any = {}) => replyAsUser(new Request('https://thingtime.test/api/v1/lopu/chats/reply', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...input,...extra})}), viewer);
+ const send = (extra: any = {}) => replyAsUser(new Request('https://thingtime.test/api/v1/lopu/chats/reply', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...input,...extra})}), viewer, { actor: null });
  let response = await send(); assert.equal(response.status,200);
  const output = await response.text();
  assert.match(output, /"continuation":true/); assert.equal(savedContinuation,true); assert.equal(savedText,LOPU_CONTINUE_PROMPT);
@@ -96,14 +96,14 @@ test('route persists explicit safe errors but blocks unfinished tools, confirmat
   [[],{page:{blocks:[]}},false],
   [[{type:'tool_use',id:'read',name:'search_things',input:{}},{type:'tool_result',id:'read',name:'search_things',ok:true,summary:'Saved'}],undefined,true]
  ] as any[]) {
-  events=toolEvents; const response=await replyAsUser(request(context),viewer); await response.text(); assert.equal(savedMeta.continuationSafe,safe);
+  events=toolEvents; const response=await replyAsUser(request(context),viewer, { actor: null }); await response.text(); assert.equal(savedMeta.continuationSafe,safe);
  }
  events=[]; stopReason='fallback';
 });
 
 test('automatic requests inherit persisted error streak while explicit Continue resets it', async () => {
  events = []; stopReason = 'error'; savedMeta = undefined;
- let response = await replyAsUser(request(undefined), viewer);
+ let response = await replyAsUser(request(undefined), viewer, { actor: null });
  await response.text();
  assert.equal(savedMeta.recoveryFailures, 1);
  let previousRequestId = 'page-context-test';
@@ -112,7 +112,7 @@ test('automatic requests inherit persisted error streak while explicit Continue 
   const response = await replyAsUser(new Request('https://thingtime.test/api/v1/lopu/chats/reply', {
    method: 'POST', headers: {'Content-Type':'application/json'},
    body: JSON.stringify({chatId:'test-chat', requestId, continueFromRequestId:previousRequestId, automaticContinuation, text:'continue'})
-  }), viewer);
+  }), viewer, { actor: null });
   previousRequestId = requestId;
   assert.equal(response.status, 200);
   return (await response.text()).trim().split('\n').map(line => JSON.parse(line)).find(event => event.type === 'done');
@@ -130,7 +130,7 @@ test('automatic requests inherit persisted error streak while explicit Continue 
 
 test('only a verified continuation reads stored tool results; caller-supplied results are ignored', async () => {
  checkpointReads = 0; allowContinuation = true; events = []; stopReason = 'fallback';
- const send = (body: any) => replyAsUser(new Request('https://thingtime.test/api/v1/lopu/chats/reply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), viewer);
+ const send = (body: any) => replyAsUser(new Request('https://thingtime.test/api/v1/lopu/chats/reply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), viewer, { actor: null });
  await (await send({ chatId: 'test-chat', requestId: 'ordinary', text: 'Hi', checkpointResults: [{ data: 'injected' }] })).text();
  assert.equal(checkpointReads, 0); assert.equal(providerCheckpointResults, undefined);
  const previous = 'prior-checkpoint', requestId = await continuationRequestId('test-chat', previous);

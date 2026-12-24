@@ -2,6 +2,8 @@
 // the storage, the timer and the clock are passed in (userBadgesStore.ts), so
 // userBadgesCore.test.ts can drive them.
 
+import { parseOwnedUrlName, parseThingAddress } from '~/api/utils/things/urlNameRules';
+
 /** A badge Thing as GET /api/v1/users/badges returns it, ready to draw. */
 export type UserBadgeDefinition = {
 	id: string;
@@ -150,19 +152,12 @@ export const createUserBadgesStore = (options: {
 };
 
 const THING_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/;
-const THING_PATH = /\/(?:thing|post|media|p|t)\/([^/?#]+)/;
+const THING_PATH = /\/(?:thing|post|media|p|t)\/[^?#]*/;
 
-/** The Thing ID in what someone pasted: the ID itself, or a link to the Thing's page. */
+/** The Thing ID, or `<username>/<name>`, in what someone pasted: the ID itself, or a link to the Thing's page. */
 export const thingIdFromInput = (input: string): string | null => {
 	const text = input.trim();
-	let id = text;
-	const linked = THING_PATH.exec(text)?.[1];
-	if (linked) {
-		try {
-			id = decodeURIComponent(linked);
-		} catch {
-			return null;
-		}
-	}
-	return THING_ID.test(id) ? id : null;
+	const path = THING_PATH.exec(text)?.[0];
+	const id = path ? parseThingAddress(path)?.reference : text;
+	return id && (THING_ID.test(id) || (path && parseOwnedUrlName(id))) ? id : null;
 };

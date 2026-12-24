@@ -82,11 +82,11 @@ test('persisted retry limit is enforced by the continuation reader, with explici
  active = true; chat.crystal.lopu.archived = false;
  const {readLopuContinuation} = await import('../messenger/lopuChats.ts');
  checkpoint = {crystal:{lopu:{role:'assistant',requestId:'saved',stopReason:'error',continuationSafe:true,recoveryFailures:4}}};
- assert.equal((await readLopuContinuation('owner',chat.shareId,'saved',true)).ok,true);
+ assert.equal((await readLopuContinuation('owner',chat.shareId,'saved',true,null)).ok,true);
  checkpoint.crystal.lopu.recoveryFailures=5;
- assert.equal((await readLopuContinuation('owner',chat.shareId,'saved',true)).ok,false);
- assert.equal((await readLopuContinuation('owner',chat.shareId,'saved',false)).ok,true);
+ assert.equal((await readLopuContinuation('owner',chat.shareId,'saved',true,null)).ok,false);
+ assert.equal((await readLopuContinuation('owner',chat.shareId,'saved',false,null)).ok,true);
  checkpoint.crystal.lopu.recoveryFailures=0; cancelledCheckpoint=true;
- assert.equal((await readLopuContinuation('owner',chat.shareId,'saved',true)).ok,false,'Stop still overrides the retry budget');
+ assert.equal((await readLopuContinuation('owner',chat.shareId,'saved',true,null)).ok,false,'Stop still overrides the retry budget');
  cancelledCheckpoint=false;
 });

@@ -1,27 +1,37 @@
 import React from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { CHARACTER_HEADER, useCharacterScope } from '../../Characters/CharacterScope';
 import { characterMediaUrl } from '../../Characters/characterMedia';
 import { effectInput, effectSteps } from '../../Actions/effectTriggers';
 import { ComponentLocalControl, NativeControlsEnabled } from '../NativeComponentControls';
-import { ComponentDataScope } from '../ComponentSelect';
+import { ComponentDataScope, PAGE_QUERY } from '../ComponentSelect';
 import { ComponentInstanceIdentity } from '../componentInstanceIdentity';
-import { useThingSource } from '../liveComponent';
-import { useWebpageRuntime } from '../webpageRuntime';
+import { pickQuery, useKept, useThingSource } from '../liveComponent';
+import { useRuntimeReading } from '../webpageRuntime';
 import { collectionSource } from '../collectionSource';
-import { resolveTemplate } from '~/components/ComponentsLibrary/componentTemplate';
+import { MARKER_MEMO, resolveTemplate, templateQueryKeys, writtenRecord, type MarkerMemo } from '~/components/ComponentsLibrary/componentTemplate';
+import { sameDrawing } from '~/components/ComponentsLibrary/templateRows';
 import { loadMapbox } from './mapboxSdk';
 import { mapboxPointsSource } from './mapboxSource';
-import { activeMapboxNavigation, mapboxFavouritePoints, mapboxFitPadding, mapboxHeight, markerSelection, mapboxOrderedRoutePoints, mapboxPoints, mapboxRoute, mapboxRouteSegments, mapboxStyle, publicMapboxToken, validCoordinates, type LngLat, type MapboxPoint } from './mapboxData';
+import { activeMapboxNavigation, boundMapboxPadding, mapboxFavouritePoints, mapboxFitPadding, mapboxHeight, markerSelection, mapboxOrderedRoutePoints, mapboxPoints, mapboxRoute, mapboxRouteSegments, mapboxStyle, publicMapboxToken, validCoordinates, type LngLat, type MapboxPoint } from './mapboxData';
 import { mapboxPointKey, mapboxMarkerVisual, scaleMapboxMarker, updateMapboxOverlay, type MapboxOverlayData } from './mapboxOverlay';
 import { groupMapboxMarkers, mapboxMarkerOrder } from './mapboxGrouping';
+import { createMapboxOverlap, overlapStyles, type MapboxOverlap, type ShownOverlap } from './mapboxOverlap';
 import { mapboxMarkerScale, observeMapboxZoom } from './mapboxScale';
 import { observeMapboxContainer } from './mapboxResize';
 
+/** What the markers read besides their own point: the map's camera, and, for
+ * marker blocks on a page, the page-state keys (null: they may read any). */
+export type MarkerReads = { map: boolean; query?: Set<string> | null };
+
 type MapProps = {
 	markerContent?: React.ReactNode;
+	/** Drawn inside the marker that stands for several (markerOverlap "group"). */
+	overlapContent?: React.ReactNode;
+	markerOverlap?: unknown;
+	markerReads?: MarkerReads;
 	markerGroupPath?: unknown;
 	markerOrderPath?: unknown;
 	markerScale?: unknown; markerScaleWithZoom?: unknown; markerScaleReferenceZoom?: unknown;
@@ -74,20 +84,52 @@ const markerHitTargets = `
 const number = (value: unknown, min: number, max: number, fallback: number) =>
 	typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max ? value : fallback;
 
+const writtenSource = (value: unknown) => (value && typeof value === 'object' ? writtenRecord(value as Record<string, unknown>) : {});
+
+/** One marker's scope. It stays the same object, and the marker as drawn, until
+ * its own point, the map's scope or the camera it reads changes. */
+function MapMarker({ scope, map, point, children }: { scope: Record<string, unknown>; map: Record<string, unknown>; point: Record<string, unknown>; children: React.ReactNode }) {
+	// The map makes its points again whenever it draws.
+	const kept = React.useRef(point);
+	if (!sameDrawing(kept.current, point)) kept.current = point;
+	const own = kept.current;
+	const [memo] = React.useState<MarkerMemo>(() => ({ expressions: new WeakMap() }));
+	const value = React.useMemo(() => ({ ...scope, [MARKER_MEMO]: memo, map, ...own }), [scope, memo, map, own]);
+	return <ComponentDataScope.Provider value={value}>{children}</ComponentDataScope.Provider>;
+}
+
+type OverlapSets = { current: ShownOverlap[]; show: (sets: ShownOverlap[]) => void };
+/** Follows the overlap sets apart from the map, so a new set while zooming
+ * redraws neither the map component nor its markers. */
+function OverlapSlots({ sets, children }: { sets: OverlapSets; children: (set: ShownOverlap) => React.ReactNode }) {
+	const [shown, setShown] = React.useState(sets.current);
+	React.useLayoutEffect(() => {
+		sets.show = setShown;
+		setShown(sets.current);
+		return () => { sets.show = () => {}; };
+	}, [sets]);
+	return <>{shown.map(children)}</>;
+}
+
 export function ComponentMapbox(props: MapProps) {
 	const user = useCurrentUser();
 	// A changed account unmounts the old map before a new token can be requested.
 	return <MapboxViewport key={user?.id || 'anonymous'} {...props} />;
 }
 
-function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource, route, routeColor, routeSegments, fitBounds, fitPadding, onMapClick, height, title, markerContent, markerGroupPath, markerOrderPath, markerScale, markerScaleWithZoom, markerScaleReferenceZoom,
+function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource, route, routeColor, routeSegments, fitBounds, fitPadding, onMapClick, height, title, markerContent, overlapContent, markerOverlap, markerReads, markerGroupPath, markerOrderPath, markerScale, markerScaleWithZoom, markerScaleReferenceZoom,
 	favouritesSource, routeSource, showFavourites, selectedFavouriteId, selectedRoutePointId,
 	onSelectQuery, onRouteSelectQuery, onSelectQueryParams, onRouteSelectQueryParams, onSelectState, onRouteSelectState, queryScope, focusPoint, focusZoom, transientRoute, routeId }: MapProps) {
 	const enabled = React.useContext(NativeControlsEnabled);
 	const scope = React.useContext(ComponentDataScope);
 	const instanceId = React.useId();
 	const local = React.useContext(ComponentLocalControl);
-	const runtime = useWebpageRuntime();
+	const sourceKeys = React.useMemo(() => templateQueryKeys([favouritesSource, routeSource, pointsSource]), [favouritesSource, routeSource, pointsSource]);
+	const needsQuery = (keys: Set<string> | null | undefined) => keys === null || !!keys?.size;
+	const runtime = useRuntimeReading(needsQuery(sourceKeys) || needsQuery(markerReads?.query) || !!onSelectQuery || !!onRouteSelectQuery);
+	const markerKeys = (scope as Record<symbol, unknown>)[PAGE_QUERY] === true ? markerReads?.query : undefined;
+	const markerQuery = useKept(markerKeys ? pickQuery(runtime.query, markerKeys) as Record<string, string> : {});
+	const markerScope = React.useMemo(() => (markerKeys ? { ...scope, [PAGE_QUERY]: markerQuery } : scope), [scope, markerKeys, markerQuery]);
 	const characterId = useCharacterScope()?.id;
 	const composedMarkers = markerContent !== undefined && markerContent !== null;
 	const [compositionReady, setCompositionReady] = React.useState(false);
@@ -104,10 +146,10 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 	const favouriteBinding = favouriteConfig.binding;
 	const rawRouteBinding = routeConfig.binding;
 	const routeBinding = rawRouteBinding && ('routeId' in rawRouteBinding.inputs) && !rawRouteBinding.inputs.routeId ? null : rawRouteBinding;
-	const favourites = useThingSource({ source: favouriteBinding, cacheId: `map:favourites:${favouriteBinding?.action || ''}`, argValues: {}, interactive: sourcesEnabled, loadAllPages: true, resolvedInputs: true });
-	const selectedRoute = useThingSource({ source: routeBinding, cacheId: `map:route:${routeBinding?.action || ''}`, argValues: {}, interactive: sourcesEnabled, loadAllPages: true, resolvedInputs: true });
+	const favourites = useThingSource({ source: favouriteBinding, cacheId: `map:favourites:${favouriteBinding?.action || ''}`, argValues: {}, interactive: sourcesEnabled, loadAllPages: true, resolvedInputs: true, written: writtenSource(favouritesSource) });
+	const selectedRoute = useThingSource({ source: routeBinding, cacheId: `map:route:${routeBinding?.action || ''}`, argValues: {}, interactive: sourcesEnabled, loadAllPages: true, resolvedInputs: true, written: writtenSource(routeSource) });
 	const extraPoints = useThingSource({ source: pointConfig.binding, cacheId: `map:points:${pointConfig.binding?.action || ''}`, argValues: {},
-		interactive: sourcesEnabled, cursorPages: pointConfig.binding ?? undefined, resolvedInputs: true });
+		interactive: sourcesEnabled, cursorPages: pointConfig.binding ?? undefined, resolvedInputs: true, written: writtenSource(pointsSource) });
 	const host = React.useRef<HTMLDivElement>(null);
 	const mapRef = React.useRef<any>(null);
 	const glRef = React.useRef<any>(null);
@@ -120,9 +162,37 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 	const focusRef = React.useRef({ value: focusPoint, zoom: focusZoom, key: '' });
 	focusRef.current = { ...focusRef.current, value: focusPoint, zoom: focusZoom };
 	const [error, setError] = React.useState('');
-	const [actualZoom, setActualZoom] = React.useState(number(zoom, 0, 22, 11));
-	const markerScaling = mapboxMarkerScale(markerScale, markerScaleWithZoom, markerScaleReferenceZoom, actualZoom);
-	const markerScalingRef = React.useRef(markerScaling); markerScalingRef.current = markerScaling;
+	// The pins follow the camera directly. React follows it only for markers
+	// that read it, as a transition, so a pinch never waits for them.
+	const readsMap = markerReads?.map !== false;
+	const zoomRef = React.useRef(number(zoom, 0, 22, 11));
+	const [shownZoom, setShownZoom] = React.useState(zoomRef.current);
+	const markerMap = React.useMemo(() => ({ zoom: shownZoom, ...mapboxMarkerScale(markerScale, markerScaleWithZoom, markerScaleReferenceZoom, shownZoom) }), [shownZoom, markerScale, markerScaleWithZoom, markerScaleReferenceZoom]);
+	const pinScaleRef = React.useRef(markerMap.markerScale);
+	const groupsOverlaps = markerOverlap === 'group';
+	const slotted = groupsOverlaps && overlapContent !== undefined && overlapContent !== null;
+	const paddedRef = React.useRef(false);
+	paddedRef.current = fitPadding !== undefined && fitPadding !== null;
+	const slottedRef = React.useRef(slotted);
+	slottedRef.current = slotted;
+	const overlapRef = React.useRef<MapboxOverlap | null>(null);
+	const [overlapSets] = React.useState<OverlapSets>(() => ({ current: [], show: () => {} }));
+	const scaleAt = (at: number) => mapboxMarkerScale(markerScale, markerScaleWithZoom, markerScaleReferenceZoom, at).markerScale;
+	const scaleAtRef = React.useRef(scaleAt);
+	scaleAtRef.current = scaleAt;
+	const scalePins = () => {
+		const next = scaleAt(zoomRef.current);
+		if (next === pinScaleRef.current) return;
+		pinScaleRef.current = next;
+		overlapRef.current?.refresh();
+		for (const pin of pinsRef.current) { const anchor = pin.getElement?.(); if (anchor) scaleMapboxMarker(anchor, next); }
+	};
+	const onZoomRef = React.useRef<(zoom: number) => void>(() => {});
+	onZoomRef.current = (next) => {
+		zoomRef.current = next;
+		scalePins();
+		if (readsMap) React.startTransition(() => setShownZoom(next));
+	};
 	const id = typeof vaultId === 'string' ? vaultId.trim() : '';
 	const style = mapboxStyle(styleUrl);
 	const origin = validCoordinates(center) ? center : [144.9631, -37.8136] as LngLat;
@@ -136,7 +206,7 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 	const originalMarkers = [...favouritePoints, ...mapboxPoints(points), ...mapboxPoints(extraPoints.scope.result), ...routePoints];
 	const markers = groupMapboxMarkers(originalMarkers, markerGroupPath);
 	const line = mapboxRoute(navigation?.geometry ?? route);
-	// Zoom frames re-render this component; large segment lists must not be reworked.
+	// This component renders often; large segment lists must not be reworked.
 	const segments = React.useMemo(() => mapboxRouteSegments(routeSegments), [routeSegments]);
 	const segmentsKey = React.useMemo(() => JSON.stringify(segments), [segments]);
 	// Original rows belong to the authored portal scope. The SDK overlay only
@@ -170,11 +240,25 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 		markerHosts.current = hosts;
 		const visualHosts = new Map([...hosts].map(([key, anchor]) => [key, mapboxMarkerVisual(anchor)]));
 		setPortalHosts(previous => previous.size === visualHosts.size && [...visualHosts].every(([key, visual]) => previous.get(key) === visual) ? previous : visualHosts);
+		if (!groupsOverlaps) { overlapRef.current?.destroy(); overlapRef.current = null; }
 		const element = host.current;
 		const readVariable = (name: string) => document.defaultView?.getComputedStyle(element).getPropertyValue(name) ?? '';
 		const boundsKey = JSON.stringify({ points: (data.fitPoints ?? data.points).map((point) => point.coordinates), route: data.route, segments: data.routeSegments?.map(segment => segment.route), fit: data.fitBounds, padding: data.fitPadding });
-		pinsRef.current = updateMapboxOverlay(mapRef.current, glRef.current, pinsRef.current, { ...data, readVariable, markerScale: markerScalingRef.current.markerScale, characterId, document, markerElements: hosts, fitBounds: data.fitBounds && boundsKey !== boundsKeyRef.current, onSelect: (point) => onSelectRef.current(point) });
+		pinsRef.current = updateMapboxOverlay(mapRef.current, glRef.current, pinsRef.current, { ...data, readVariable, markerScale: pinScaleRef.current, characterId, document, markerElements: hosts, fitBounds: data.fitBounds && boundsKey !== boundsKeyRef.current, onSelect: (point) => onSelectRef.current(point) });
 		boundsKeyRef.current = boundsKey;
+		if (groupsOverlaps) {
+			const map = mapRef.current;
+			overlapRef.current ??= createMapboxOverlap({
+				map, gl: glRef.current, scale: (at = map.getZoom?.() ?? zoomRef.current) => scaleAtRef.current(at),
+				padding: () => boundMapboxPadding(dataRef.current.fitPadding ?? mapboxFitPadding(undefined), element.clientWidth, element.clientHeight),
+				area: () => (paddedRef.current ? boundMapboxPadding(dataRef.current.fitPadding ?? mapboxFitPadding(undefined), element.clientWidth, element.clientHeight) : { top: 0, right: 0, bottom: 0, left: 0 }),
+				slotted: () => slottedRef.current,
+				// At once, so a fixed marker is measured with its own content. The empty
+				// list also comes from an effect's cleanup, where React cannot flush.
+				onChange: (sets) => { overlapSets.current = sets; if (sets.length) flushSync(() => overlapSets.show(sets)); else overlapSets.show(sets); }
+			});
+			overlapRef.current.update(data.points.map((point, index) => ({ key: mapboxPointKey(point), pin: pinsRef.current[index], selected: point.selected || point.markerGroup?.selected })));
+		}
 		const prior = viewportRef.current;
 		if ((!data.fitBounds || (!data.points.length && !data.route && !data.routeSegments)) &&
 			(!prior || prior.zoom !== data.zoom || prior.center[0] !== data.center[0] || prior.center[1] !== data.center[1])) {
@@ -234,7 +318,7 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 				mapRef.current = map;
 				glRef.current = gl;
 				const view = host.current.ownerDocument.defaultView;
-				if (view) stopObservingZoom = observeMapboxZoom(map, view, setActualZoom);
+				if (view) stopObservingZoom = observeMapboxZoom(map, view, (next) => onZoomRef.current(next));
 				stopObservingResize = observeMapboxContainer(host.current, map);
 				viewportRef.current = { center: current.center, zoom: current.zoom };
 				map.addControl(new gl.NavigationControl({ showCompass: false }), 'top-right');
@@ -248,7 +332,7 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 				// The path is fixed when the press starts: selecting may already have
 				// redrawn the marker and detached the pressed element.
 				map.on('click', (event: { originalEvent?: Event }) => {
-					const onMarker = event.originalEvent?.composedPath().some((node) => (node as Partial<Element>).hasAttribute?.('data-tt-map-point'));
+					const onMarker = event.originalEvent?.composedPath().some((node) => (node as Partial<Element>).hasAttribute?.('data-tt-map-point') || (node as Partial<Element>).hasAttribute?.('data-tt-map-overlap'));
 					if (live && !onMarker) onMapClickRef.current();
 				});
 				map.on('error', () => { if (live) setError('Map tiles could not load.'); });
@@ -262,6 +346,8 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 			stopObservingResize();
 			stopObservingZoom();
 			readyRef.current = false;
+			overlapRef.current?.destroy();
+			overlapRef.current = null;
 			for (const pin of pinsRef.current) pin.remove();
 			pinsRef.current = [];
 			markerHosts.current.clear();
@@ -275,20 +361,40 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 		};
 	}, [enabled, id, style, characterId, composedMarkers]);
 
-	React.useEffect(() => { applyDataRef.current(); }, [dataKey, segmentsKey, composedMarkers]);
-	React.useLayoutEffect(() => { for (const pin of pinsRef.current) { const anchor = pin.getElement?.(); if (anchor) scaleMapboxMarker(anchor, markerScaling.markerScale); } }, [markerScaling.markerScale]);
+	React.useEffect(() => { applyDataRef.current(); }, [dataKey, segmentsKey, composedMarkers, groupsOverlaps]);
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- the camera itself calls scalePins
+	React.useLayoutEffect(scalePins, [markerScale, markerScaleWithZoom, markerScaleReferenceZoom]);
+	// The fixed markers' template or the page state it reads changed.
+	React.useEffect(() => { overlapRef.current?.remeasure(); }, [overlapContent, markerScope]);
+	// Markers that start to read the camera begin where it is now.
+	React.useLayoutEffect(() => { if (readsMap) setShownZoom(zoomRef.current); }, [readsMap]);
 	const focusKey = JSON.stringify(focusPoint);
 	React.useEffect(() => {
 		applyDataRef.current();
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- serialized coordinate tuple
 	}, [focusKey, focusZoom]);
 
+	const markerPoint = (point: MapboxPoint) => {
+		const representative = point.markerGroup?.members[0].point ?? point;
+		const boundPoint = { ...overlayPoint(representative), ...(point.appearance ? { appearance: { ...point.appearance, avatarSrc: characterMediaUrl(point.appearance.avatarSrc, characterId) ?? '' } } : {}) };
+		return { markerGroup: point.markerGroup ?? null, point: boundPoint, item: point.item ?? boundPoint };
+	};
+	const pointByKey = new Map(slotted ? markers.map((point) => [mapboxPointKey(point), point]) : []);
+	/** The fixed marker reads as a group of the markers it stands for. */
+	const overlapPoint = (set: ShownOverlap) => {
+		const points = set.members.flatMap((key) => pointByKey.get(key) ?? []);
+		if (!points.length) return null;
+		const members = points.map(markerPoint);
+		const rows = points.flatMap((point, index) => point.markerGroup?.members ?? [{ point: members[index].point, item: members[index].item }]);
+		return { point: members[0].point, item: members[0].item, markerGroup: { key: set.key, count: members.length, selected: points.some((point) => point.selected), members, rows, first: members[0], last: members[members.length - 1] } };
+	};
+
 	if (!enabled) return <div><p role="note">{label} is available on the interactive page.</p>{composedMarkers ? <div aria-label="Map marker template"><ComponentInstanceIdentity.Provider value={instanceId}>{markerContent}</ComponentInstanceIdentity.Provider></div> : null}</div>;
 	if (!id) return <p role="note">Choose a Mapbox vault connection to display the map.</p>;
 	const sourceError = favouriteConfig.error || routeConfig.error || pointConfig.error || favourites.scope.error || selectedRoute.scope.error ||
 		(pointConfig.binding?.showError !== false && extraPoints.scope.error);
 	return <div style={{ width: '100%', minWidth: 0, ...(height === '100%' ? { height: '100%' } : {}) }}>
-		<style>{markerHitTargets}</style>
+		<style>{markerHitTargets}{groupsOverlaps ? overlapStyles : null}</style>
 		{error ? <p role="alert" style={{ color: 'var(--tt-muted, #5a5a66)' }}>{error}</p> : null}
 		{sourceError ? <p role="alert">Map records could not refresh. {sourceError}</p> : null}
 		<div ref={host} role="region" aria-label={label} tabIndex={0}
@@ -296,9 +402,11 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 		{composedMarkers && markers.map(point => {
 			const key = mapboxPointKey(point), target = portalHosts.get(key);
 			if (!target) return null;
-			const representative = point.markerGroup?.members[0].point ?? point;
-			const boundPoint = { ...overlayPoint(representative), ...(point.appearance ? { appearance: { ...point.appearance, avatarSrc: characterMediaUrl(point.appearance.avatarSrc, characterId) ?? '' } } : {}) };
-			return createPortal(<ComponentInstanceIdentity.Provider value={`${instanceId}:${key}`}><ComponentDataScope.Provider value={{ ...scope, map: { zoom: actualZoom, ...markerScaling }, markerGroup: point.markerGroup ?? null, point: boundPoint, item: point.item ?? boundPoint }}>{markerContent}</ComponentDataScope.Provider></ComponentInstanceIdentity.Provider>, target, key);
+			return createPortal(<ComponentInstanceIdentity.Provider value={`${instanceId}:${key}`}><MapMarker scope={markerScope} map={markerMap} point={markerPoint(point)}>{markerContent}</MapMarker></ComponentInstanceIdentity.Provider>, target, key);
 		})}
+		{slotted ? <OverlapSlots sets={overlapSets}>{(set) => {
+			const point = overlapPoint(set);
+			return point && createPortal(<ComponentInstanceIdentity.Provider value={`${instanceId}:overlap:${set.key}`}><MapMarker scope={markerScope} map={markerMap} point={point}>{overlapContent}</MapMarker></ComponentInstanceIdentity.Provider>, set.host, set.key);
+		}}</OverlapSlots> : null}
 	</div>;
 }

@@ -4,7 +4,7 @@ import { json } from '~/api/http';
 
 import { resolveThingsActor } from '~/api/utils/auth/patTokens';
 import type { PatContext } from '~/api/utils/auth/patTokens';
-import { getOwnedAlgorithmWeights } from '~/api/utils/algorithms/algorithms';
+import { getOwnedFeedAlgorithm } from '~/api/utils/algorithms/algorithms';
 import { getFeed, viewerOf, type PostType, type PostVisibility } from '~/api/utils/things/things';
 import { FEED_SCOPES, type FeedScope } from '~/schemas/registry';
 
@@ -37,6 +37,8 @@ const ANON_CACHE_VARY = 'Authorization';
 // GET /api/v1/things/feed?types=&circles=&from=&to=&algorithm=<id|latest>&scope=all|subspaces&cursor=&limit=&anon=1
 // The public feed. Works logged out (public posts only). With `algorithm`
 // omitted the viewer's active algorithm applies; 'latest' forces chronological.
+// An owned algorithm also applies its saved filter: only matching posts, inside
+// every fence below; the response's `filtered` says whether it did.
 // `scope=subspaces` narrows to posts from the viewer's ACTIVE subspaces (a
 // guest / non-member gets an empty page, every other fence still applies);
 // an unknown scope answers 400.
@@ -89,12 +91,12 @@ export const loader = async ({ request }: { request: Request }) => {
   if ((hasNear && !near) || !Number.isFinite(radiusKm) || radiusKm <= 0 || radiusKm > 1000) return json({ ok: false, error: 'Valid lat/lng and radiusKm (greater than 0, at most 1000) required' }, { status: 400 });
   const selected = algorithmParam || user?.activeFeedAlgorithmId || 'latest';
   const preset = isDefaultAlgorithm(selected) ? selected : null;
-  let weights = null;
+  let algorithm: Awaited<ReturnType<typeof getOwnedFeedAlgorithm>> = null;
   if (user && selected !== 'latest' && !preset) {
     const algorithmId = algorithmParam || user.activeFeedAlgorithmId;
     if (algorithmId) {
-      weights = await getOwnedAlgorithmWeights(user.id, algorithmId);
-      if (!weights && algorithmParam) {
+      algorithm = await getOwnedFeedAlgorithm(user.id, algorithmId);
+      if (!algorithm && algorithmParam) {
         return json({ ok: false, error: 'Algorithm not found' }, { status: 404 });
       }
     }
@@ -110,7 +112,8 @@ export const loader = async ({ request }: { request: Request }) => {
     to: isoDate(params.get('to')),
     cursor: params.get('cursor'),
     limit: Number(params.get('limit')) || undefined,
-    weights,
+    weights: algorithm?.weights,
+    filter: algorithm?.filter,
     preset,
     near,
     radiusKm,
@@ -122,7 +125,7 @@ export const loader = async ({ request }: { request: Request }) => {
     return json({ ok: false, error: result.error }, { status: result.status });
   }
   return json(
-    { ok: true, posts: result.posts, nextCursor: result.nextCursor, ranked: result.ranked, scope: result.scope },
+    { ok: true, posts: result.posts, nextCursor: result.nextCursor, ranked: result.ranked, filtered: !!algorithm?.filter, scope: result.scope },
     {
       headers: anonCacheable
         ? { 'Cache-Control': ANON_CACHE_CONTROL, Vary: ANON_CACHE_VARY }

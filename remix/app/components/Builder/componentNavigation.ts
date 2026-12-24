@@ -3,7 +3,8 @@ const origin = 'https://component.invalid';
 const validId = (id: unknown): id is string => typeof id === 'string' && /^[A-Za-z0-9_-]{1,160}$/.test(id);
 
 function isPage(pageId: string, location: PageLocation): boolean {
-	return /^\/p\/[^/]+$/.test(location.pathname) ||
+	// `/p/<id>`, `/p/<name>` or `/p/<username>/<name>`
+	return /^\/p\/[^/]+(?:\/[^/]+)?$/.test(location.pathname) ||
 		(location.pathname === '/builder' && new URLSearchParams(location.search).get('page') === pageId);
 }
 
@@ -37,7 +38,10 @@ export function hasComponentBackEntry(pageId: string | null, location: PageLocat
 	if (!validId(pageId) || !isPage(pageId, location) || !state || typeof state !== 'object') return false;
 	const entry = (state as { ttComponentNavigation?: { pageId?: unknown; from?: unknown; to?: unknown } }).ttComponentNavigation;
 	if (!entry || entry.pageId !== pageId || typeof entry.from !== 'string' || entry.from.length > 4096) return false;
-	if (entry.to !== location.pathname + location.search + (location.hash || '') || !entry.from.startsWith(location.pathname)) return false;
-	const previous = new URL(entry.from, origin);
-	return previous.origin === origin && previous.pathname === location.pathname && isPage(pageId, { pathname: previous.pathname, search: previous.search });
+	if (typeof entry.to !== 'string' || ![entry.to, entry.from].every((path) => /^\/(?:p\/|builder\?)/.test(path))) return false;
+	const current = new URL(entry.to, origin), previous = new URL(entry.from, origin);
+	// `pageId` proves the page: its address can have changed from the id to its URL name since.
+	const samePath = (path: string) => path === location.pathname || (path.startsWith('/p/') && location.pathname.startsWith('/p/'));
+	if (current.origin !== origin || !samePath(current.pathname) || current.search + current.hash !== location.search + (location.hash || '')) return false;
+	return previous.origin === origin && samePath(previous.pathname) && isPage(pageId, { pathname: previous.pathname, search: previous.search });
 }

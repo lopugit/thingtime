@@ -1,5 +1,6 @@
 import { hasRelationalAclEntries, rootAcl } from '../things/relationalAcl';
 import { ACL_INHERIT, ACL_OWNER } from '~/schemas/registry';
+import { TRANSCRIPT_HEADING } from './recordingsCore';
 import { isPrivateRecordingPost, isPrivateSavedRecording } from './recordingSources';
 
 export const MAX_TRANSCRIPT_BATCH = 20;
@@ -32,7 +33,7 @@ export const projectRecordingTranscript = (ownerId: string, targetId: string, id
 		const comment = comments.get(id);
 		if (!privateOwnedChild(comment, ownerId) || !comment.thingtime?.includes('comment') ||
 			comment.targetId !== targetId || typeof comment.crystal?.text !== 'string') return null;
-		parts.push(comment.crystal.text.replace(/^🦄 Lopu transcription(?: \(\d+\/\d+\))?\r?\n\r?\n/u, ''));
+		parts.push(comment.crystal.text.replace(TRANSCRIPT_HEADING, ''));
 	}
 	const text = parts.join('');
 	return text.trim() && text.length <= 60_000 ? text : null;

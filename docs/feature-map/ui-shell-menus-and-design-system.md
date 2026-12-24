@@ -142,7 +142,10 @@ fork walkers in `api/utils/actions/compositionMediaCore.ts` and
 `Actions/localUiEffects.ts`. `Builder/pageUi.ts` is the one `$ui` page
 dispatcher for `LiveTemplate` and `PageActionSurface`. Remembered page state is
 `Builder/persistedPageState.ts`, applied in `webpageRuntime.tsx` and cleared
-on sign-out by `useApi`. `tt-style` conditions and keyframes are
+on sign-out by `useApi`. Remembered state of one list item (`item` with
+`persist`) is in the same file, applied by `Builder/usePersistedItemStates.ts`
+in `LiveTemplate` and `PageActionSurface`; its browser check is
+`test:builder-item-state:browser`. `tt-style` conditions and keyframes are
 `Builder/componentStyleRules.ts`. Clients negotiate
 `BUILDER_PARITY_REQUIREMENTS` (`schemas/authoredControls.ts`). Tests:
 `childTemplates.test.ts`, `templateExpressions.test.ts`,
@@ -187,6 +190,12 @@ Ordinal labels are computed from all rank-sorted items before coordinate filteri
 No application-specific menu or marker definition is committed. See the canonical
 Builder guide and `TESTING.md` for input, iframe, grouping and mobile acceptance.
 
+`markerOverlap: "group"` draws markers that would touch as one fixed marker and
+a grid of the same elements. `Maps/mapboxOverlapLayout.ts` works out the sets,
+`Maps/mapboxOverlap.ts` moves the markers, and a child with `part: "overlap"`
+draws the fixed marker. See "Markers that never overlap" in `docs/maps.md`.
+Test: `test:map-marker-overlap:browser`.
+
 Saved `tt-mapbox` Webpage elements may contain ordinary editable child blocks,
 including literal saved Component references. The existing resolver and sharing
 traversal authorize those references. Each marker receives `point` (normalized
@@ -207,7 +216,9 @@ is never read as a marker's grant. `componentFormFields.ts` holds what a control
 in a row or marker sends and which button Enter presses. Tests:
 `Builder/componentMapMarkers.test.ts`, `Builder/mapMarkerForms.test.ts` (both in
 `test:maps`) and
-`test:component-map-markers:browser`.
+`test:component-map-markers:browser`. What a marker keeps between draws, and when
+it draws again, is in "Map markers are kept like rows" in
+`docs/builder-performance.md`; `test:map-marker-redraws:browser` checks it.
 
 Settings → Connections → Thingtime connector confirmations
 (`#connector-confirmations`) uses SettingsDocumentHost with independently editable labels, native inputs and
@@ -279,14 +290,14 @@ JSON-LD comes from `downloadsSoftwareApplications` in
 | Thing context menu model (sections, actions, submenus, drill paths) | `app/components/Thingtime/ContextMenu/contextMenuModel.ts` |
 | Menu renderer, trigger, hover/right-click/pinned behaviour | `app/components/Thingtime/ContextMenu/ThingContextMenu.tsx`, `ThingContextMenuTrigger.tsx`, `useThingContextMenu.tsx` |
 | A block's or row's menu on right-click, touch long-press, the context-menu key or Shift+F10 | `app/components/Shell/BlockMenu.tsx` (`useBlockMenu(resolve)`: spread `triggerProps`, render `menu`), `Shell/blockMenuCore.ts` (`BlockMenuSpec`, `blockMenuModel`, the long-press tracker; tests `blockMenuCore.test.ts`) |
-| Base verbs every persisted Thing inherits (`open`, `inspect`, `copy-link`, `edit`, `share`, `delete`, `send-to-lopu`) | `app/schemas/thingActions.ts` (`THING_ACTIONS`), `ContextMenu/thingEntityMenu.ts` (`buildThingEntityMenu(capabilities, extensions)`) |
+| Base verbs every persisted Thing inherits (`open`, `inspect`, `copy-link`, `copy-app`, `edit`, `share`, `delete`, `send-to-lopu`) | `app/schemas/thingActions.ts` (`THING_ACTIONS`), `ContextMenu/thingEntityMenu.ts` (`buildThingEntityMenu(capabilities, extensions)`) |
 | Persisted-Thing menu button used by cards and pages | `ContextMenu/PersistedThingMenu.tsx` (fetches the Thing on open, handles copy-link/open/inspect/send-to-lopu; adapters pass `extensions` + `capabilities` + `onAction`) |
 | Canonical link copying | `ContextMenu/thingEntityLink.ts` |
 | Icons: emoji ↔ lucide registry (`LUCIDE_ICONS`, `LUCIDE_FOR_EMOJI`) | `app/theme/icons.tsx`; renderer `app/components/Icon/Icon.tsx` |
 | Toasts / notifications | `app/components/Lopu/useLopu.tsx` (`useLopu()`, `useLopuStream()`) — never raw Chakra `useToast` or `alert()` |
 | Layering (z-index) | `app/components/Things/transferLayers.ts` and the shared layer constants; never ad-hoc z-index escalation |
 | Page shell, nav clearance, drawers | `app/components/Layout/Main.tsx`, `app/components/Nav/*` (`--tt-nav-clearance`, safe-area vars) |
-| App pages (Webpage `viewport: "app"`) | `app/components/Layout/AppPageFrame.tsx` sizes the frame and hides the footer; `Builder/LiveWebpage.tsx` mounts it; the tick box is in `Builder/BuilderDrawer.tsx`. Test: `test:app-page:browser` |
+| App pages (Webpage `viewport: "app"`) | `app/components/Layout/AppPageFrame.tsx` sizes the frame and hides the footer; `Builder/LiveWebpage.tsx` mounts it, also in the Builder's Edit and View; the tick box is in `Builder/BuilderDrawer.tsx`. Test: `test:app-page:browser` |
 | App layout (what the root draws) | `app/schemas/thingtimeApp/appLayout.ts` (regions, frames, the built-in layout, `acceptAppLayout`) and `app/components/Shell/AppLayoutHost.tsx` (the region registry, each region's gate, and the host the root renders). `app/root.tsx` keeps only the providers and the values the gates read. Tests: `schemas/thingtimeApp/appLayout.test.ts` (`test:schemas`), `Shell/appLayoutRender.test.ts` (`test:nav`). |
 | Vercel Analytics | The `analytics` region in `Shell/AppLayoutHost.tsx` draws `VercelAnalytics`: `<Analytics />` on the web, nothing in the desktop app. Vercel serves `/_vercel/insights/*` only to its own deployments; the desktop app's local server answered the script with the HTML shell ("Unexpected token '<'" on every full load). Test: `Shell/vercelAnalytics.test.ts` (`test:nav`). |
 | Password surfaces | `app/root.tsx` keeps `/passwords/provider` in the focused authorization shell (the `popup` gate in `Shell/AppLayoutHost.tsx`); `/passwords` and `/settings/passwords` retain navigation while hiding floating assistant/developer launchers that can cover narrow credential controls. |
@@ -300,6 +311,8 @@ JSON-LD comes from `downloadsSoftwareApplications` in
 | Shared native selects | `app/Providers/Chakra/Components/Select.tsx`, registered in `theme.tsx`; Chakra `Select` consumers (including Character posting and CI providers) inherit runtime colors, borders, radii and keyboard focus; Theme Studio controls the focus border and two-color glow through `theme/tokens.ts` and `theme/customise.ts` |
 | Design system docs page | `/docs/design-system` (`app/routes/docs/*`) |
 | Local cache tiers (first-paint) | `app/hooks/localCache.ts` (`tt-<domain>` keys) |
+| What logout deletes from the browser | `clearSignedInCaches` in `app/hooks/signedInCaches.ts`; put the viewer id in the key of any cache that depends on the reader |
+| Saving something a person typed or chose in local storage | `setItemMakingRoom` in `app/hooks/localCache.ts` (deletes refetchable caches when storage is full, then tries again) |
 | Nested Builder insertion and ancestry | `Builder/WebpageBlocksRenderer.tsx`, `blockChromePath.ts`, `useBuilderChrome.tsx`, `webpageBlocks.ts`; one ancestor toolbar, populated-parent append controls, and directional insertion that preserves neighboring layout |
 | Current-page Builder | The drawer footer and focused surfaces toggle `Builder/CurrentPageBuilder.tsx` for the active route and account. `SettingsDocumentHost` shows layout controls only in Builder mode. View mode renders saved layouts and keeps in-progress drafts for reentry. `scripts/subspace-messages-acceptance.mjs --ui` exercises the toggle and saved layouts. |
 | Builder inspector chrome | `Builder/BuilderOverlayHost.tsx` exposes the shared launcher-suppression CSS used by `root.tsx`: floating Lopu/DevKit launch buttons step aside while a `.ttBuilderDrawer` exists and return on close, without changing panel state or preferences. Real viewport hit coverage: `scripts/preview-retention-overlay-acceptance.mjs`. |
@@ -510,10 +523,12 @@ and the appearance settings.
   **Customise Thing page in Builder** for `thingtime-thing`,
   **Customise profile page in Builder** for `thingtime-profile`,
   **Customise Things page in Builder** for `thingtime-things`,
+  **Customise feed in Builder** for `thingtime-feed`,
   **Customise Messages in Builder** for `thingtime-messages`,
   **Customise notifications in Builder** for `thingtime-notifications`,
   **Customise search in Builder** for `thingtime-search`,
   **Customise schemas in Builder** for `thingtime-schemas`,
+  **Customise Components page in Builder** for `thingtime-components`,
   **Customise Lopu page in Builder** for `thingtime-lopu`,
   **Customise passwords page in Builder** for `thingtime-passwords`, and
   **Customise docs home in Builder** for `thingtime-docs`.
@@ -1058,7 +1073,8 @@ and the appearance settings.
   - **Slots.** `schemas-query` (wrapped in its own form, so Enter still
     searches), `schemas-builder` (while open), `schemas-sentinel` (the
     infinite-scroll marker; the page observes whichever layout's marker is
-    mounted), and per card, keyed by `data-user-shell-key`:
+    mounted, and the marker and **Load more** take the next page through the
+    shared `claimNextPage` from `hooks/useLoadMoreSentinel.ts`), and per card, keyed by `data-user-shell-key`:
     `schemas-card-sample` (the live sample render),
     `schemas-card-reactions` (the pills and "+ react" with its emoji
     picker, community schemas), `schemas-card-library` (Add to library)
@@ -1238,7 +1254,9 @@ and the appearance settings.
   - **Anchors.** The card ids (`api-reference`, `design-system` and the rest)
     are on the cards, so `/docs#design-system` works. "On this page" links are
     written `/docs#<id>`, not `#<id>`: `ComponentLink` follows a plain `#<id>`
-    without a history entry, so Back would leave the docs home.
+    without a history entry, so Back would leave the docs home. Each card has
+    `scroll-margin-top` of the navbar clearance plus 16px (`.ttdo-card`, and
+    the native grid's `sx`), so a link's card stops below the navbar.
   - **"On this page" does not stick.** The native one does not either, because
     `DocsLayout.tsx` and `mainFlexRoot` (`Layout/Main.tsx`) clip their
     overflow. The native `top: 96px` still moves it down by 96px, so the
@@ -1543,6 +1561,28 @@ previous image during refresh. Account, data-plane, route and request changes
 fence responses and close obsolete dialogs. Run `test:things` for menu, link and
 editable-document contracts, then browser acceptance for desktop/mobile,
 selection, copy, error/retry, save/reload and nested Builder edits.
+
+## URL names
+
+`url-name` is a Thing verb for the owner of one Thing. Every menu calls
+`openUrlNames` in `Sharing/urlNames.client.ts`, and `Sharing/UrlNamesHost.tsx`
+(the `url-names` region of the app layout) shows the one dialog. The Builder's
+page settings show the same `Sharing/UrlNameControl.tsx` inline.
+`Sharing/useThingAddress.ts` reads the reference of `/p`, `/t` and `/thing`, and
+changes the owner's address bar to `<username>/<name>` without reading the Thing
+again. Read a pasted or saved link with `parseThingAddress` (`urlNameRules.ts`),
+never with a new pattern. Tests:
+`test:url-names` and `test:url-name-address:browser` (the new address is not a
+navigation, so page state and a running setup stay). See [URL names](../url-names.md).
+
+## Copy this app
+
+`copy-app` is a Thing verb for pages and app folders (`isCopyableApp`). Every
+menu calls `openCopyApp` in `Builder/copyApp.ts`, and `Builder/CopyAppHost.tsx`
+(the `copy-app` region of the app layout) shows the one dialog. `LiveWebpage`
+adds the verb to the navigation logo's page menu. Tests:
+`Builder/copyApp.test.ts` in `test:webpages`. See
+[Copy a whole app](../copy-an-app.md).
 
 ## Share preview customisation
 

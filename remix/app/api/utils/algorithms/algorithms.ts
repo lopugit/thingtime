@@ -6,12 +6,13 @@ import { ObjectId } from 'mongodb';
 // deployment DB even while a data-plane endpoint override is active.
 import { getFeedAlgorithmsCollection, getHomeThingsCollection as getThingsCollection, getUsersCollection, withHomeMongoTransaction } from '../mongodb/collections';
 import { ACL_OWNER, COLLECTION_SCHEMA_VERSIONS } from '~/schemas/registry';
-import { clearUserActiveFeedAlgorithm, setUserActiveFeedAlgorithm } from '../auth/users';
+import { clearUserActiveFeedAlgorithm, findUsersByUsernames, setUserActiveFeedAlgorithm } from '../auth/users';
 import { applyEventsToWeights, emptyWeights, topInterests, type AlgorithmWeights, type EngagementEvent } from '../things/feedRanking';
 import { getPostFeatures } from '../things/things';
 import { StorageMutationError, USER_STORAGE_ACCOUNTING_VERSION, currentContentStorageSizeBytes, thingStorageSizeBytes } from '../storage/storageCore';
 import { applyUserStorageDelta, markUserStorageNeedsReconcile, readyUserStorageMatch } from '../storage/userStorage';
 import { hydrateAlgorithmWeights, replaceAlgorithmWeights, deleteAlgorithmWeights, algorithmWeightCounts } from './weightEntries';
+import { parseFeedFilter, type FeedFilter } from './feedFilter';
 import { parseAlgorithmTransfer, type AlgorithmTransferContent } from './algorithmTransferCore';
 
 // Personal feed algorithms: named, branchable interest-weight profiles trained
@@ -37,6 +38,9 @@ export type FeedAlgorithmDoc = {
   emoji: string;
   parentId: string | null;
   weights: AlgorithmWeights;
+  // which posts this algorithm draws from (feedFilter.ts). Owner-only: it may
+  // name people and private subspaces, so no shared/listed read returns it.
+  filter?: FeedFilter | null;
   eventCount: number;
   lastTrainedAt: Date | null;
   // "try my feed brain 🧠" (claude-todo/10): an explicit owner-granted branch
@@ -60,6 +64,9 @@ export type PublicAlgorithm = {
   shared: boolean;
   listed?: boolean;
   description?: string;
+  filter: FeedFilter | null;
+  // '@username' per filtered author id, for display
+  filterAuthors: Record<string, string>;
   createdAt: string;
   updatedAt: string;
   topInterests: Array<{ kind: 'type' | 'tag' | 'author'; key: string; label?: string; weight: number }>;
@@ -123,6 +130,7 @@ const algorithmThingToDoc = (thing: any): FeedAlgorithmDoc => ({
   emoji: thing.crystal?.emoji || DEFAULT_EMOJI,
   parentId: thing.crystal?.parentId ?? null,
   weights: thing.crystal?.weights || emptyWeights(),
+  filter: thing.crystal?.filter ?? null,
   eventCount: thing.crystal?.eventCount || 0,
   lastTrainedAt: thing.crystal?.lastTrainedAt ?? null,
   shared: thing.crystal?.shared === true,
@@ -163,6 +171,8 @@ const resolveAuthorUsernames = async (ids: string[]): Promise<Map<string, string
   return usernames;
 };
 
+const filterAuthorIds = (doc: FeedAlgorithmDoc): string[] => [...(doc.filter?.authors?.include || []), ...(doc.filter?.authors?.exclude || [])];
+
 const projectAlgorithm = (doc: FeedAlgorithmDoc, usernames: Map<string, string>): PublicAlgorithm => ({
   id: doc.shareId,
   name: doc.name,
@@ -171,6 +181,8 @@ const projectAlgorithm = (doc: FeedAlgorithmDoc, usernames: Map<string, string>)
   shared: doc.shared === true,
   listed: doc.listed === true,
   description: doc.description || '',
+  filter: doc.filter || null,
+  filterAuthors: Object.fromEntries(filterAuthorIds(doc).flatMap((id) => usernames.has(id) ? [[id, `@${usernames.get(id)}`]] : [])),
   eventCount: doc.eventCount || 0,
   lastTrainedAt: doc.lastTrainedAt ? new Date(doc.lastTrainedAt).toISOString() : null,
   createdAt: new Date(doc.createdAt).toISOString(),
@@ -182,7 +194,7 @@ const projectAlgorithm = (doc: FeedAlgorithmDoc, usernames: Map<string, string>)
 
 export const toPublicAlgorithm = async (doc: FeedAlgorithmDoc): Promise<PublicAlgorithm> => {
   const interests = topInterests(doc.weights || emptyWeights());
-	const usernames = await resolveAuthorUsernames(interests.filter((entry) => entry.kind === 'author').map((entry) => entry.key));
+	const usernames = await resolveAuthorUsernames([...interests.filter((entry) => entry.kind === 'author').map((entry) => entry.key), ...filterAuthorIds(doc)]);
   return projectAlgorithm(doc, usernames);
 };
 
@@ -208,7 +220,7 @@ const sanitizeEmoji = (value: unknown): string => {
 };
 
 // Ownership-scoped lookup, dual-era with the era kept so writes can target the
-// store the doc actually lives in. HOT PATH: getOwnedAlgorithmWeights rides
+// store the doc actually lives in. HOT PATH: getOwnedFeedAlgorithm rides
 // this on every ranked feed load — at most two indexed findOnes (things via
 // the unique shareId index first, legacy feedAlgorithms shareId index second).
 type OwnedAlgorithm = { doc: FeedAlgorithmDoc; era: 'things' | 'legacy' };
@@ -287,17 +299,23 @@ export const listAlgorithmsForUser = async (ownerId: string): Promise<PublicAlgo
 
   const interestsByDoc = page.map((doc) => topInterests(doc.weights || emptyWeights()));
   const usernames = await resolveAuthorUsernames(
-		interestsByDoc
-			.flat()
-			.filter((entry) => entry.kind === 'author')
-			.map((entry) => entry.key)
+		[
+			...interestsByDoc
+				.flat()
+				.filter((entry) => entry.kind === 'author')
+				.map((entry) => entry.key),
+			...page.flatMap(filterAuthorIds)
+		]
   );
   return page.map((doc) => projectAlgorithm(doc, usernames));
 };
 
-export const getOwnedAlgorithmWeights = async (ownerId: string, shareId: string): Promise<AlgorithmWeights | null> => {
+export const getOwnedFeedAlgorithm = async (
+  ownerId: string,
+  shareId: string
+): Promise<{ weights: AlgorithmWeights; filter: FeedFilter | null } | null> => {
   const doc = await findOwnedAlgorithm(ownerId, shareId);
-  return doc ? doc.weights || emptyWeights() : null;
+  return doc ? { weights: doc.weights || emptyWeights(), filter: doc.filter || null } : null;
 };
 
 /** Owner-only full portable profile. Shared previews deliberately omit weights;
@@ -305,6 +323,7 @@ export const getOwnedAlgorithmWeights = async (ownerId: string, shareId: string)
 export const getOwnedAlgorithmTransfer = async (ownerId: string, shareId: string): Promise<AlgorithmTransferContent | null> => {
   const doc = await findOwnedAlgorithm(ownerId, shareId);
   return doc ? parseAlgorithmTransfer({ name: doc.name, emoji: doc.emoji, weights: doc.weights || emptyWeights(),
+    ...(doc.filter ? { filter: doc.filter } : {}),
     eventCount: doc.eventCount, lastTrainedAt: doc.lastTrainedAt ? new Date(doc.lastTrainedAt).toISOString() : null }) : null;
 };
 
@@ -315,12 +334,28 @@ export const importAlgorithmTransfer = async (ownerId: string, content: unknown)
   return createAlgorithm(ownerId, { name: parsed.name, emoji: parsed.emoji }, parsed);
 };
 
+// Owner input → stored filter. Authors may be written as '@username'; they are
+// stored as account ids, so a later rename keeps the rule.
+const resolveFeedFilter = async (input: unknown): Promise<Fail | { ok: true; filter: FeedFilter | null }> => {
+  const parsed = parseFeedFilter(input);
+  if (parsed.ok === false || !parsed.filter?.authors) return parsed;
+  const named = Object.values(parsed.filter.authors).flat().filter((entry) => entry.startsWith('@'));
+  const ids = new Map((await findUsersByUsernames(named.map((entry) => entry.slice(1)))).map((account) => [`@${account.username}`, String(account._id)]));
+  const idOf = (entry: string) => (entry.startsWith('@') ? ids.get(entry.toLowerCase()) : entry);
+  const unknown = named.find((entry) => !idOf(entry));
+  if (unknown) return fail(400, `No account is named ${unknown}`);
+  const authors = Object.fromEntries(Object.entries(parsed.filter.authors).map(([side, entries]) => [side, entries.map(idOf)]));
+  // again: '@rick' and rick's id are one author
+  return parseFeedFilter({ ...parsed.filter, authors });
+};
+
 export type CreateAlgorithmInput = {
   name?: unknown;
   emoji?: unknown;
   branchFrom?: unknown;
   events?: unknown;
   description?: unknown;
+  filter?: unknown;
 };
 
 // Create a fresh algorithm, optionally branched from an existing one (weights
@@ -336,6 +371,10 @@ export const createAlgorithm = async (ownerId: string, input: CreateAlgorithmInp
   const things = await getThingsCollection();
   const algorithms = await getFeedAlgorithmsCollection();
 
+  const requestedFilter = await resolveFeedFilter(imported ? imported.filter : input.filter);
+  if (requestedFilter.ok === false) return requestedFilter;
+  let filter = requestedFilter.filter;
+
   let weights = imported?.weights || emptyWeights();
   let parentId: string | null = null;
   if (input.branchFrom !== undefined && input.branchFrom !== null) {
@@ -345,8 +384,12 @@ export const createAlgorithm = async (ownerId: string, input: CreateAlgorithmInp
     // caller's own algorithm and become visible to them as topInterests — that
     // disclosure is what shared:true consents to, and it survives a later
     // unshare because the copy is independent from the moment it is made.
-    const parent = (await findOwnedAlgorithm(ownerId, input.branchFrom)) || (await findSharedAlgorithm(input.branchFrom));
+    const own = await findOwnedAlgorithm(ownerId, input.branchFrom);
+    const parent = own || (await findSharedAlgorithm(input.branchFrom));
     if (!parent) return fail(404, 'Algorithm to branch from was not found');
+    // Only the owner's own branch inherits the filter. shared:true consents to
+    // disclosing the learned weights, never the people or subspaces a filter names.
+    if (own && input.filter === undefined) filter = own.filter || null;
     weights = {
       types: { ...(parent.weights?.types || {}) },
       tags: { ...(parent.weights?.tags || {}) },
@@ -380,6 +423,7 @@ export const createAlgorithm = async (ownerId: string, input: CreateAlgorithmInp
     emoji: sanitizeEmoji(input.emoji),
     parentId,
     weights,
+    filter,
     eventCount,
     lastTrainedAt,
     // branches always start unshared — sharing is a per-algorithm owner choice
@@ -407,7 +451,8 @@ export const createAlgorithm = async (ownerId: string, input: CreateAlgorithmInp
       lastTrainedAt: doc.lastTrainedAt,
       shared: doc.shared,
       listed: false,
-      description: doc.description
+      description: doc.description,
+      ...(doc.filter ? { filter: doc.filter } : {})
     },
 		extended: null,
     ownerId,
@@ -443,7 +488,7 @@ export const createAlgorithm = async (ownerId: string, input: CreateAlgorithmInp
 
 export const updateAlgorithm = async (
   ownerId: string,
-  input: { id?: unknown; name?: unknown; emoji?: unknown; shared?: unknown; listed?: unknown; description?: unknown }
+  input: { id?: unknown; name?: unknown; emoji?: unknown; shared?: unknown; listed?: unknown; description?: unknown; filter?: unknown }
 ): Promise<Fail | { ok: true; algorithm: PublicAlgorithm }> => {
   const found = await findOwnedAlgorithmWithEra(ownerId, input.id);
   if (!found) return fail(404, 'Algorithm not found');
@@ -464,6 +509,11 @@ export const updateAlgorithm = async (
     set.shared = input.shared;
   }
 
+  if (input.filter !== undefined) {
+    const parsed = await resolveFeedFilter(input.filter);
+    if (parsed.ok === false) return parsed;
+    set.filter = parsed.filter;
+  }
   if (input.description !== undefined) {
     if (typeof input.description !== 'string') return fail(400, 'description must be text');
     set.description = input.description.trim();
@@ -501,6 +551,8 @@ export const updateAlgorithm = async (
 				if (set.shared !== undefined) crystal.shared = set.shared;
         if (set.listed !== undefined) crystal.listed = set.listed;
         if (set.description !== undefined) crystal.description = set.description;
+        if (set.filter) crystal.filter = set.filter;
+        else if (set.filter === null) delete crystal.filter;
 				const extended = before.extended ?? null;
 				const tags = Array.isArray(before.tags) ? before.tags : [];
 				const sizeBytes = thingStorageSizeBytes({ crystal, extended, tags });

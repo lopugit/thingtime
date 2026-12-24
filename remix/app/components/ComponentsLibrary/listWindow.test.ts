@@ -106,6 +106,77 @@ test('a live component reuses an unchanged keyed row as the same object', () => 
 	assert.notEqual(uncached[0], first[0], 'without a cache every resolve is fresh');
 });
 
+// Days with stops: a keyed list inside each row of a keyed list.
+const nestedDays = () => Array.from({ length: 3 }, (_, day) => ({ id: `d${day}`, stops: Array.from({ length: 4 }, (_, stop) => ({ id: `d${day}s${stop}`, title: `Stop ${day}.${stop}` })) }));
+const stopsList = { ttEach: { arg: 'item.stops', node: { tag: 'li', children: ['{item.title} {itemState.open}'] } } };
+const nestedShapes: Record<string, unknown> = {
+	'inside an element': { tag: 'section', children: ['{item.id} {query.unit}', stopsList] },
+	'as the whole row': stopsList
+};
+const stopsOf = (tree: any): Map<string, any> => {
+	const found = new Map<string, any>();
+	const walk = (node: any) => (Array.isArray(node) ? node.forEach(walk) : node?.tag === 'li' ? void found.set(String(node.children[0]).split(' ')[1], node) : node && walk(node.children));
+	walk(tree);
+	return found;
+};
+
+for (const [shape, node] of Object.entries(nestedShapes)) {
+	test(`a list nested ${shape} redraws only the row whose state changed, however long the rest was left alone`, () => {
+		const cache = new TemplateRowCache();
+		const template = { tag: 'div', children: [{ ttEach: { arg: 'days', node } }] };
+		const days = nestedDays();
+		let itemStates: Record<string, unknown> = {};
+		const draw = (extra: Record<string, unknown> = {}) => stopsOf(resolveDrawing(template, { days, itemStates, ...extra }, { rowCache: cache }));
+		let before = draw();
+		const keys = new Map([...before].map(([stop, row]) => [stop, rowKeyOf(row)]));
+		assert.equal(before.size, 12);
+		const redrawn = (after: Map<string, any>) => [...after].filter(([stop, row]) => row !== before.get(stop)).map(([stop]) => stop);
+		// Draws that reuse every day without looking inside it.
+		for (let draws = 0; draws < 5; draws++) assert.deepEqual(redrawn(draw({ unread: draws })), []);
+		for (let open = 1; open <= 5; open++) {
+			itemStates = { ...itemStates, d1s2: { open } };
+			const after = draw();
+			assert.deepEqual(redrawn(after), ['1.2'], `change ${open}`);
+			assert.deepEqual(after.get('1.2').children, [`Stop 1.2 ${open}`]);
+			before = after;
+			for (let draws = 0; draws < 3; draws++) assert.deepEqual(redrawn(draw({ unread: draws })), []);
+		}
+		// An enclosing row that resolves again leaves the React keys as they were.
+		assert.deepEqual(new Map([...before].map(([stop, row]) => [stop, rowKeyOf(row)])), keys);
+	});
+}
+
+test('one day that keeps changing does not make the others forget their stops', () => {
+	const cache = new TemplateRowCache();
+	const template = { tag: 'div', children: [{ ttEach: { arg: 'days', node: nestedShapes['inside an element'] } }] };
+	let days = nestedDays();
+	const draw = (unit = 'km') => stopsOf(resolveDrawing(template, { days, query: { unit } }, { rowCache: cache }));
+	const first = draw();
+	for (let draws = 0; draws < 4; draws++) {
+		days = days.map((day, index) => (index === 1 ? { ...day } : day));
+		draw();
+	}
+	const all = draw('miles');
+	for (const [stop, row] of all) assert.equal(row, first.get(stop), `stop ${stop}`);
+});
+
+test('a row that leaves the list takes the rows nested in it with it', () => {
+	const cache = new TemplateRowCache();
+	const list = { arg: 'days', node: nestedShapes['inside an element'] as Record<string, unknown> };
+	const template = { tag: 'div', children: [{ ttEach: list }] };
+	// A week that moves on: each draw drops the first day and adds a new one.
+	const day = (n: number) => ({ id: `d${n}`, stops: [{ id: `d${n}s0`, title: `Stop ${n}.0` }] });
+	let days = [day(0), day(1), day(2)];
+	for (let draws = 0; draws < 50; draws++) {
+		resolveDrawing(template, { days }, { rowCache: cache });
+		days = [...days.slice(1), day(draws + 3)];
+	}
+	const kept = [...cache.tables!.get(list.node)!.rows.values()];
+	assert.ok(kept.length <= 5, `${kept.length} days kept`);
+	for (const entry of kept) assert.equal(entry.tables!.get(stopsList.ttEach.node)!.rows.size, 1);
+	assert.equal(cache.tables!.get(stopsList.ttEach.node), undefined, 'nested rows are held by their day only');
+});
+
 test('row reads see through nested loops, path-valued keys and tokens', () => {
 	const reads = templateReads({
 		tag: 'article', children: [
@@ -118,6 +189,27 @@ test('row reads see through nested loops, path-valued keys and tokens', () => {
 	});
 	assert.deepEqual([...reads!].sort(), ['clock.now', 'item.listed', 'item.photos', 'item.sold', 'item.title', 'itemState.open', 'query.currency', 'query.kind', 'query.state'].sort());
 	assert.ok(!reads!.includes('index'), 'an inner loop’s index is not a read of the outer row');
+	assert.ok(templateReads(stopsList)!.includes('itemStates'), 'an inner row’s own state is a read of the component’s item states');
+});
+
+test('a tick over a page selection redraws only the rows whose answer changed', () => {
+	const picked = (value: string) => ({ ttIf: { arg: 'page.picked', op: 'includes', valueArg: value, then: 'on', else: 'off' } });
+	const row = { tag: 'li', children: ['{item.id} ', picked('item.id')] };
+	const template = { tag: 'ul', children: [{ ttEach: { arg: 'items', node: row } }] };
+	assert.deepEqual([...templateReads(row)!].sort(), ['item.id', 'page.picked∋item.id']);
+	const cache = new TemplateRowCache();
+	const draw = (list: unknown) => (resolveDrawing(template, { items, page: { picked: list } }, { rowCache: cache }) as { children: { children: unknown[] }[] }).children;
+	const before = draw(['v1']), after = draw(['v1', 'v2']);
+	assert.deepEqual(after.slice(0, 3).map((node) => node.children[1]), ['off', 'on', 'on']);
+	assert.deepEqual(after.flatMap((node, index) => (node === before[index] ? [] : [index])), [2], 'one row drawn again');
+	assert.deepEqual(draw([]).slice(0, 2).map((node) => node.children[1]), ['off', 'off'], 'an empty list');
+	const empty = draw([]), none = draw(undefined);
+	assert.ok(none.every((node, index) => node === empty[index]), 'the first tick ever draws one row too');
+	// Anything that reads the list itself still follows the list.
+	assert.ok(templateReads({ children: [picked('item.id'), { ttCount: { arg: 'page.picked' } }] })!.includes('page.picked'));
+	assert.deepEqual(templateReads({ ttIf: { arg: 'page.picked', op: 'includes', valueArg: 'query.id', then: 'on' } }), ['page.picked', 'query.id']);
+	assert.ok(templateReads({ ttEach: { arg: 'item.stops', node: picked('item.id') } })!.includes('page.picked'), 'an inner row is not the outer row');
+	assert.ok(templateReads({ ttLet: { bind: { item: '{item.next}' }, node: picked('item.id') } })!.includes('page.picked'), 'nor is an item bound again');
 });
 
 test('per-item state reaches only its own row', () => {

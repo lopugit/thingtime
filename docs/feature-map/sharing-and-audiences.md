@@ -39,7 +39,12 @@ for migration, concurrency, reporting recovery and verification.
 | One write per request id | `app/api/utils/things/requestReceipt.ts` |
 | What a visitor may run on an open page, the notice and its Stop control | `pageDelegation` in `delegatedRun.ts`, `app/components/Builder/pageDelegation.tsx` |
 | Shared compositions (pages/components embedding media), collaborator writes | `app/api/utils/actions/sharedComposition.ts`, `compositionMediaCore.ts`, `forkCompositionCore.ts` |
+| What a stored reference means: an id of the owner or of Thingtime, then a name, then any other id, also of the owner's Thing that gives way (`idComesFirst`: pass it the mark or `givesWay`); a name whose Thing the reader or token may not use is missing; a new place that follows a reference uses it too | `app/api/utils/webpages/componentResolutionCore.ts`; callers `webpages.ts`, `actions/execute.ts`, `actions/sharedComposition.ts`, `actions/forkAppCore.ts`, `lopu/chatTools.ts`, `components/Actions/actionInspect.ts` (tests: `webpages/nameLookups.integration.test.ts`) |
+| Which of several Things with one name answers (`nameOrderStages`, `answersFirst`, `givesWay`) | `app/api/utils/things/nameOrder.ts`, used by every lookup in the row above, `webpages/suites.ts` and `actions/forkApp.ts` (tests: `things/nameOrder.test.ts`, `webpages/nameRanking.integration.test.ts`) |
+| The id a new Action, Component, webpage or schema may take (`idIsHeldName`, `builtInNames`) | `app/api/utils/things/thingNames.ts`, called by `createThing` (same tests) |
+| Who may use the id of a deleted Thing again (`chosenIdWasUsed`) | `app/api/utils/timeline/publishedHead.ts`, called by `createThing` (test: `things/chosenId.integration.test.ts`) |
 | Fork / private copy of shared Things | `app/components/Sharing/forkThingCore.ts`, `ForkSharedThingButton.tsx`, `app/routes/api/v1/things/fork` |
+| Copy a whole app without its rows ([guide](../copy-an-app.md)) | `app/api/utils/actions/forkApp.ts`, `forkAppCore.ts` (the definition and row rule), `app/components/Builder/copyApp.ts`, `CopyAppHost.tsx` |
 | Shared-link context in the client (`key`, `sharedRoot`) | `app/components/Sharing/SharedMedia.tsx`, `sharedMediaCore.ts` |
 | Canonical link copying (never leaks legacy keys) | `app/components/Thingtime/ContextMenu/thingEntityLink.ts` |
 
@@ -64,11 +69,17 @@ for migration, concurrency, reporting recovery and verification.
   plain permalink, never `?key=`. Legacy keyed URLs still work while the ACL
   says hidden. Removing `tt:hidden` revokes anonymous access immediately.
 - Folder audience never leaks into folder contents; each child is judged on
-  its own inherited ACL.
+  its own inherited ACL. Copying an app through its folder's link includes only
+  the link-shared parts that the folder's entry point reaches.
 - A shared read-only action or page cannot mint grants from visitor input,
   query values, labels or condition operands.
 - Private copies (`fork`) need fresh owned identities and rewritten media
   bindings; copying a copy must work.
+
+- A URL name is not a grant. Resolve it to an id with `thingIdForReference`
+  (`app/api/utils/things/urlNames.ts`), which checks what the viewer can already
+  see without a link grant. `sharePathForThing` gives `/p/<username>/<name>`, and
+  the id for a hidden Thing. See [URL names](../url-names.md).
 
 ## UI entry points
 
@@ -82,7 +93,8 @@ for migration, concurrency, reporting recovery and verification.
 - `test:run-grants:integration` runs grants, scopes, refusals and the
   no-change table through the real API on the disposable `timeline-rs` replica
   set (setup in TESTING.md, "Run grants").
-- `test:app-data-folder:integration` — the private app data folder, on the same set-up.
+- `test:app-data-folder:integration` — the private app data folder, activation runs and searches in one folder, on the same set-up.
+- `test:copy-app:integration` — one person copies another's app, on the same set-up.
 - `npm --prefix remix run test:acl` (inherit chains), `test:feed`
   (`hiddenLinkContract.test.ts`, audience stacking), `test:actions`
   (shared compositions), `test:things`.
@@ -97,6 +109,39 @@ for migration, concurrency, reporting recovery and verification.
   controls whose Action is chosen by a value, and those values
   (`computedActionKeys` in `sharedCompositionCore.ts`): only the owner adds or
   changes them.
+- What a shared page includes is one rule, `compositionMembership` in
+  `sharedComposition.ts`, for runs, page resolve, shared reads, media and
+  copies. A public Thing is included. An author's own private Thing is included
+  when everybody on the way from the page to the document that names it can read
+  it. Anything else needs every owner of a page, Component or Action in the
+  composition to be able to read it, as well as the visitor. Access is read again
+  each time. A Thing that is left out answers like one that does not exist, and
+  the rest of the page still draws. `sharedMembership.integration.test.ts` checks
+  this (same setup as the two files above).
+- A document that an access token with a read limit saved keeps a record of the
+  parts it shares (`sharedPartIds`, protected; `things/sharedParts.ts`). Every
+  place that lends a page's audience to a part asks `lendsAudience`, and every
+  place that writes, copies or restores a whole Thing carries the record.
+  `mayNamePart` in `things.ts` says what a person or token may name. For a
+  limited token `createThing` always makes the record itself; a file or copy
+  cannot supply it. A wider audience also checks `attachedDocuments`;
+  removing an entry that starts with `-` widens it too. An export or copy for
+  someone else keeps only the parts that it holds.
+  `auth/tokenSavedReferences.integration.test.ts` checks this (same setup).
+- The references of a shared page are followed in batches, so its database reads
+  do not grow with each Component or Action. `referenceLookup` in
+  `sharedComposition.ts` reads documents by id or name and decides nothing about
+  access; `canViewInherited` then judges every document for each person. Both
+  live for one request only. A proof of access is kept on the document object for
+  the last person it was made for, so checks that run at once each judge a copy.
+  `sharedPageReads.integration.test.ts` counts the reads of four kinds of page.
+- A private copy and an import rewrite references by kind
+  (`rewriteComposition`) and then the values in Action steps by exact id
+  (`rewriteCopiedActionIds`), both in `actions/forkCompositionCore.ts`. An
+  import file is untrusted, so `importTransfer` rewrites only a program that
+  `sanitizeActionCrystal` accepts. A new step field that holds a value is
+  covered by itself; a new field with a fixed vocabulary goes in
+  `FIXED_STEP_FIELDS`. Rows and ids outside the copy stay as written.
 - `npm --prefix remix run test:acl:relational` includes validator readiness,
   monotonic timestamps, generation races and protected metadata checks. The
   isolated mixed-runtime HTTP checks are in `scripts/agent-reporting-acceptance.mjs`.

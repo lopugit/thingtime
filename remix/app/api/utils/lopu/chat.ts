@@ -2,6 +2,7 @@ import { normalizeVaultProviderEffort } from './userVaultCore';
 import { refreshUnavailableAiModel } from '../ai/modelSync';
 import { normalizeReadReferences, rememberReadReference, restoreReadContext, type LopuReadReference } from './readContext';
 import { looksLikeUnexecutedToolCall } from './toolTextParser';
+import type { TranscriptGuard } from './transcriptCheck';
 import { checkpointResultContext } from './checkpointResults';
 import type { LopuPromptSettings } from './promptSettingsCore';
 import { anthropicMediaContent, isLopuImage, openAiMediaContent, type LopuMedia } from './chatMedia';
@@ -147,7 +148,7 @@ export const hasLopuChatProviderConfigured = (): boolean => {
   return configured.anthropic || configured.openai;
 };
 
-export type LopuChatHistoryTurn = { role: 'user' | 'assistant'; text: string };
+export type LopuChatHistoryTurn = { role: 'user' | 'assistant'; text: string; added?: string };
 
 type AnthropicClientOptions = NonNullable<ConstructorParameters<typeof Anthropic>[0]>;
 type OpenAiClientOptions = NonNullable<ConstructorParameters<typeof OpenAI>[0]>;
@@ -161,7 +162,7 @@ export type LopuVaultTurnProvider = LopuVaultProviderRecord & {
 };
 
 export type LopuChatDependencies = {
-  getPromptSettings: (ownerId: string) => Promise<LopuPromptSettings>;
+  getPromptSettings: (ownerId?: string) => Promise<LopuPromptSettings>;
   runTool: (call: LopuToolCall, ctx: LopuToolContext) => Promise<LopuToolResult>;
   getPreferredModelWaterfall: typeof getAiPreferredModelWaterfall;
   // options are passed only for a vault turn (the viewer's own key + base URL
@@ -182,11 +183,15 @@ export type LopuChatDependencies = {
 export type LopuChatTurnInput = {
   checkpointResults?: LopuProviderToolResult[];
   readReferences?: LopuReadReference[];
+  // set once a recording was sent in this chat
+  transcript?: TranscriptGuard;
   readAccessMode?: LopuToolContext['readAccessMode'];
   resolveActionActor?: LopuToolContext['resolveActionActor'];
   readNotes?: () => Promise<string[]>;
   readOnly?: boolean;
   viewer: LopuToolViewer;
+  // the token or connected app this reply runs for; absent for a full session
+  credential?: LopuToolContext['credential'];
   chatId: string;
   userMessageId: string;
   requestId: string;
@@ -255,6 +260,10 @@ const planProviderAttempts = async (explicit: AiWorkflowModelChoice | null, deps
 // ---------------------------------------------------------------------------
 // helpers shared by the providers
 
+/** Marks the refusal of an input that is longer than the model reads. */
+const inputFull = (error: unknown): { code?: 'model-input-full' } =>
+  (error as any)?.code === 'context_length_exceeded' || /maximum context length|prompt is too long|context window/i.test(String((error as any)?.message ?? '')) ? { code: 'model-input-full' } : {};
+
 // Anthropic wants strictly alternating user/assistant turns starting with a
 // user turn; merge neighbours and drop a leading assistant line. Bounded by
 // characters (oldest turns fall off first).
@@ -266,7 +275,7 @@ const normaliseHistory = (history: LopuChatHistoryTurn[] | undefined): LopuChatH
     if (!turn || (turn.role !== 'user' && turn.role !== 'assistant') || typeof turn.text !== 'string' || !turn.text.trim()) continue;
     if (chars + turn.text.length > LOPU_CHAT_MAX_HISTORY_CHARS) break;
     chars += turn.text.length;
-    kept.unshift({ role: turn.role, text: turn.text });
+    kept.unshift({ role: turn.role, text: turn.text + (turn.added ?? '') });
   }
   const merged: LopuChatHistoryTurn[] = [];
   for (const turn of kept) {
@@ -1234,6 +1243,8 @@ export async function* streamLopuChatTurn(input: LopuChatTurnInput): AsyncGenera
   const approved = input.approvedConfirmations || [];
   const makeContext = (): LopuToolContext =>
     createLopuToolContext(input.viewer, input.context, () => {}, {
+      credential: input.credential,
+      transcript: input.transcript,
       requestScope: `${input.chatId}:${input.requestId}`,
       readOnly: input.readOnly,
       resolveActionActor: input.resolveActionActor,
@@ -1249,7 +1260,7 @@ export async function* streamLopuChatTurn(input: LopuChatTurnInput): AsyncGenera
   const newState = () => ({ ...newTurnState(), readReferences: normalizeReadReferences(restored.references) });
 
   let promptSettings: LopuPromptSettings | undefined;
-  const readPromptSettings = async () => promptSettings ??= await deps.getPromptSettings(input.viewer.id);
+  const readPromptSettings = async () => promptSettings ??= await deps.getPromptSettings(input.credential ? undefined : input.viewer.id);
 
   // --- the viewer's own provider (Secure Vault, design note §1.3) --------
   // Takes precedence over every mode, LOPU_CHAT_PROVIDER=test included: the
@@ -1280,7 +1291,7 @@ export async function* streamLopuChatTurn(input: LopuChatTurnInput): AsyncGenera
       const safeError = entry.provider === 'anthropic-api-key' ? sanitizeAnthropicApiKeyError(error) : error;
       const message = friendlyVaultProviderError(entry.name, model, safeError);
       console.error(`[lopu] vault provider failed before replying:`, entry.provider === 'anthropic-api-key' ? { status: (safeError as any)?.status ?? null } : (error as any)?.message || error);
-      yield { type: 'error', message, retryable: true };
+      yield { type: 'error', message, retryable: true, ...inputFull(error) };
       state.text = yield* streamFallbackReply('vault', deps.fallbackPaceMs);
       state.stopReason = 'fallback';
       state.error = message.slice(0, 300);
@@ -1339,7 +1350,7 @@ export async function* streamLopuChatTurn(input: LopuChatTurnInput): AsyncGenera
         console.error('[lopu] vault provider failed mid-reply:', entry.provider === 'anthropic-api-key' ? { status: (safeError as any)?.status ?? null } : (error as any)?.message || error);
         state.stopReason = 'error';
         state.error = friendlyVaultProviderError(entry.name, config.model, safeError).slice(0, 300);
-        yield { type: 'error', message: `${friendlyVaultProviderError(entry.name, config.model, safeError)} What streamed so far is kept.`, retryable: true };
+        yield { type: 'error', message: `${friendlyVaultProviderError(entry.name, config.model, safeError)} What streamed so far is kept.`, retryable: true, ...inputFull(error) };
       }
     }
     return outcome('vault', choice, state, undefined, entry.name);
@@ -1434,7 +1445,7 @@ export async function* streamLopuChatTurn(input: LopuChatTurnInput): AsyncGenera
         await recordErrorLog(error, { source: 'lopu-chat-stream', provider: attempt.provider });
         state.stopReason = 'error';
         state.error = String((error as any)?.message || error).slice(0, 300);
-        yield { type: 'error', message: 'The AI connection was interrupted. Your saved progress is kept — use Retry / Continue to pick up from here.', retryable: true };
+        yield { type: 'error', message: 'The AI connection was interrupted. Your saved progress is kept — use Retry / Continue to pick up from here.', retryable: true, ...inputFull(error) };
       }
     }
     return outcome(attempt.provider, attempt.choice, state);
@@ -1443,7 +1454,11 @@ export async function* streamLopuChatTurn(input: LopuChatTurnInput): AsyncGenera
   // every provider failed before saying anything — never leave the user empty-handed
   const state = newState();
   yield meta('fallback', null);
-  if (explicit) {
+  if (inputFull(lastError).code) yield { type: 'error', message: 'This conversation is longer than the model can read. Choose a model that reads more, then send again.', retryable: true, ...inputFull(lastError) };
+  if (inputFull(lastError).code) {
+    state.text = 'The model could not read all of this conversation.';
+    yield { type: 'delta', text: state.text };
+  } else if (explicit) {
     state.text = budgetSpent && !lastError
       ? `${LOPU_BUDGET_SPENT_ERROR} Try again, or choose a lower effort. Your model selection has been kept.`
       : 'The selected model could not complete this reply. The provider could not process the request; please try again. Your model selection has been kept.';

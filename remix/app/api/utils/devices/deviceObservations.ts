@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { getHomeThingsCollection, getSessionsCollection, withHomeMongoTransaction } from '../mongodb/collections';
-import { thingUniqueKeyFilter } from '../mongodb/uniqueKeys';
-import { insertAccountedThing, updateAccountedThing, deleteAccountedThings } from '../storage/accountedThings';
+import { thingUniqueKeyFilter, thingUniqueKeysFilter } from '../mongodb/uniqueKeys';
+import { insertAccountedThing, insertAccountedThings, updateAccountedThing, deleteAccountedThings } from '../storage/accountedThings';
 import { deviceHash, devicePayloadHash } from './deviceCore';
 import { newDeviceThing } from './devices';
 import type { DeviceActor } from './deviceAuth';
+import { getCanonicalDevicePush } from '../notifications/pushDevices';
+import { sendDeviceWake } from '../notifications/apns';
 import {
 	normalizeDeviceObservation,
 	observationSettings,
@@ -36,13 +38,19 @@ const publicObservation = (row: any): DeviceObservation => ({
 	deviceId: row.targetId,
 	receivedAt: row.crystal.receivedAt.toISOString()
 });
+type ObservationReceipt =
+	| { id: string; observation: DeviceObservation | null; duplicate: boolean; expired: boolean }
+	| { id: string; code: 'OBSERVATION_CONFLICT' };
 type Dependencies = {
 	things(): Promise<any>;
 	sessions(): Promise<any>;
 	transaction<T>(work: (session: any) => Promise<T>): Promise<T>;
 	insert: typeof insertAccountedThing;
+	insertMany: typeof insertAccountedThings;
 	update: typeof updateAccountedThing;
 	remove: typeof deleteAccountedThings;
+	/** Asks the exact paired device for its data; it answers through `record`. */
+	wake(ownerId: string, deviceId: string): Promise<'sent' | 'unreachable' | 'refused'>;
 	now(): Date;
 	uuid(): string;
 };
@@ -51,8 +59,13 @@ const defaults: Dependencies = {
 	sessions: getSessionsCollection,
 	transaction: withHomeMongoTransaction,
 	insert: insertAccountedThing,
+	insertMany: insertAccountedThings,
 	update: updateAccountedThing,
 	remove: deleteAccountedThings,
+	wake: async (ownerId, deviceId) => {
+		const push = await getCanonicalDevicePush(ownerId, deviceId);
+		return push ? sendDeviceWake(push, 'location-request') : 'unreachable';
+	},
 	now: () => new Date(),
 	uuid: randomUUID
 };
@@ -115,61 +128,74 @@ export function createDeviceObservationService(overrides: Partial<Dependencies> 
 			await activeActor(actor, session);
 			return { ok: true as const, settings: observationSettings(await device(actor.userId, actor.deviceId, session), 'location') };
 		});
-	const recordWithin = async (actor: DeviceActor, input: unknown, session: any) => {
+	/** Saves a list of samples in one transaction: one session check, one storage
+	 * accounting write and one device update, however many samples it holds. */
+	const recordWithin = async (actor: DeviceActor, observations: DeviceObservationInput[], session: any): Promise<ObservationReceipt[]> => {
+		if (!observations.length) return [];
 		const now = deps.now();
-		const observation = normalizeDeviceObservation(input, now.getTime());
-		if (!observation) failure(400, 'INVALID_OBSERVATION', 'Invalid registered observation');
+		const type = 'location' as const;
 		await activeActor(actor, session);
 		const row = await device(actor.userId, actor.deviceId, session);
-		const settings = observationSettings(row, observation.type);
+		const settings = observationSettings(row, type);
 		if (!settings.enabled) failure(409, 'OBSERVATION_COLLECTION_DISABLED', 'Observation collection is disabled');
-		if (settings.collectionId !== observation.collectionId)
+		if (observations.some((observation) => settings.collectionId !== observation.collectionId))
 			failure(409, 'OBSERVATION_COLLECTION_CHANGED', 'Observation collection changed; discard samples from the previous grant');
 		const things = await deps.things();
-		const key = deviceHash('observation', actor.userId, actor.deviceId, observation.type, observation.collectionId, observation.id);
-		const hash = devicePayloadHash(observation);
-		const filter = {
-			...thingUniqueKeyFilter('deviceUniqueKey', key),
-			ownerId: actor.userId,
-			thingtime: 'device-observation',
-			targetId: actor.deviceId
-		};
-		const existing = await things.findOne(filter, { session });
-		if (existing) {
-			if (existing.crystal.payloadHash !== hash)
-				failure(409, 'OBSERVATION_CONFLICT', 'This observation identity was already used for different content');
-			return {
-				ok: true as const,
-				observation: publicObservation(existing),
-				duplicate: true,
-				expired: observationExpired(observation.observedAt, settings.retentionMs, now.getTime())
+		const expired = (observation: DeviceObservationInput) => observationExpired(observation.observedAt, settings.retentionMs, now.getTime());
+		const keys = observations.map(({ collectionId, id }) => deviceHash('observation', actor.userId, actor.deviceId, type, collectionId, id));
+		const saved = await things
+			.find(
+				{
+					...thingUniqueKeysFilter('deviceUniqueKey', keys),
+					ownerId: actor.userId,
+					thingtime: 'device-observation',
+					targetId: actor.deviceId
+				},
+				{ session }
+			)
+			.toArray();
+		const known = new Map<string, any>(saved.map((doc: any) => [doc.crystal.deviceObservationKey, doc]));
+		const docs: any[] = [];
+		let last = row.crystal?.latestObservations?.[type];
+		let latest: DeviceObservationInput | null = null;
+		const receipts = observations.map((observation, index): ObservationReceipt => {
+			const key = keys[index];
+			const hash = devicePayloadHash(observation);
+			const existing = known.get(key);
+			if (existing)
+				return existing.crystal.payloadHash === hash
+					? { id: observation.id, observation: publicObservation(existing), duplicate: true, expired: expired(observation) }
+					: { id: observation.id, code: 'OBSERVATION_CONFLICT' };
+			if (expired(observation)) return { id: observation.id, observation: null, duplicate: false, expired: true };
+			const doc = {
+				...newDeviceThing('device-observation', {
+					ownerId: actor.userId,
+					targetId: actor.deviceId,
+					crystal: {
+						deviceObservationKey: key,
+						type,
+						payloadHash: hash,
+						observation,
+						observedAt: new Date(observation.observedAt),
+						receivedAt: now
+					}
+				}),
+				parentId: actor.deviceId
 			};
-		}
-		if (observationExpired(observation.observedAt, settings.retentionMs, now.getTime()))
-			return { ok: true as const, observation: null, duplicate: false, expired: true };
+			known.set(key, doc);
+			docs.push(doc);
+			if (
+				!last ||
+				Date.parse(last.observedAt) < Date.parse(observation.observedAt) ||
+				(last.observedAt === observation.observedAt && String(last.id) < observation.id)
+			)
+				last = latest = observation;
+			return { id: observation.id, observation: publicObservation(doc), duplicate: false, expired: false };
+		});
+		if (!docs.length) return receipts;
 		// Expire the detached previous snapshot before writing a fresh current pointer.
-		await cleanupWithin(actor.userId, row, observation.type, session);
-		const doc = {
-			...newDeviceThing('device-observation', {
-				ownerId: actor.userId,
-				targetId: actor.deviceId,
-				crystal: {
-					deviceObservationKey: key,
-					type: observation.type,
-					payloadHash: hash,
-					observation,
-					observedAt: new Date(observation.observedAt),
-					receivedAt: now
-				}
-			}),
-			parentId: actor.deviceId
-		};
-		await deps.insert(things, doc, { ...HOME, session });
-		const last = row.crystal?.latestObservations?.[observation.type];
-		const latest =
-			!last ||
-			Date.parse(last.observedAt) < Date.parse(observation.observedAt) ||
-			(last.observedAt === observation.observedAt && String(last.id) < observation.id);
+		await cleanupWithin(actor.userId, row, type, session);
+		await deps.insertMany(things, docs, { ...HOME, session });
 		// This accounted parent write also fences collection-setting changes in the transaction.
 		const result = await deps.update(
 			things,
@@ -178,7 +204,7 @@ export function createDeviceObservationService(overrides: Partial<Dependencies> 
 				$set: {
 					'crystal.observationReceivedAt': now,
 					...(latest
-						? { [`crystal.latestObservations.${observation.type}`]: { ...observation, deviceId: actor.deviceId, receivedAt: now.toISOString() } }
+						? { [`crystal.latestObservations.${type}`]: { ...(latest as DeviceObservationInput), deviceId: actor.deviceId, receivedAt: now.toISOString() } }
 						: {}),
 					updatedAt: now
 				}
@@ -186,16 +212,46 @@ export function createDeviceObservationService(overrides: Partial<Dependencies> 
 			{ ...HOME, session }
 		);
 		if (!result.matchedCount) failure(409, 'DEVICE_CHANGED', 'Device changed while recording observation');
-		return { ok: true as const, observation: publicObservation(doc), duplicate: false, expired: false };
+		return receipts;
 	};
-	const record = async (actor: DeviceActor, input: unknown) => {
-		// Unique index races retry the same immutable sample, never a new identity.
+	const save = async (actor: DeviceActor, observations: DeviceObservationInput[]) => {
+		// Unique index races retry the same immutable samples, never a new identity.
 		try {
-			return await deps.transaction((session) => recordWithin(actor, input, session));
+			return await deps.transaction((session) => recordWithin(actor, observations, session));
 		} catch (error: any) {
-			if (error?.code === 11000) return deps.transaction((session) => recordWithin(actor, input, session));
+			if (error?.code === 11000) return deps.transaction((session) => recordWithin(actor, observations, session));
 			throw error;
 		}
+	};
+	const recordMany = async (actor: DeviceActor, input: { observations: unknown }) => {
+		const items = input.observations;
+		if (!Array.isArray(items) || !items.length || Object.keys(input).length !== 1)
+			return failure(400, 'INVALID_OBSERVATION', 'observations must be a non-empty list of registered observations');
+		const now = deps.now().getTime();
+		const parsed = items.map((item) => normalizeDeviceObservation(item, now));
+		const receipts = await save(actor, parsed.filter((item): item is DeviceObservationInput => !!item));
+		// One bad sample must not hold back the others: it gets its own refusal.
+		const results = parsed.map((item, index) => {
+			if (!item) return { id: observationId(items[index]?.id) ? items[index].id : null, code: 'INVALID_OBSERVATION' };
+			const receipt = receipts.shift()!;
+			return 'code' in receipt ? receipt : { id: receipt.id, duplicate: receipt.duplicate, expired: receipt.expired };
+		});
+		return { ok: true as const, deviceId: actor.deviceId, results };
+	};
+	const record = async (actor: DeviceActor, input: any) => {
+		if (input && typeof input === 'object' && 'observations' in input) return recordMany(actor, input);
+		const observation = normalizeDeviceObservation(input, deps.now().getTime());
+		if (!observation) return failure(400, 'INVALID_OBSERVATION', 'Invalid registered observation');
+		const [receipt] = await save(actor, [observation]);
+		if ('code' in receipt) return failure(409, receipt.code, 'This observation identity was already used for different content');
+		return { ok: true as const, observation: receipt.observation, duplicate: receipt.duplicate, expired: receipt.expired };
+	};
+	const request = async (ownerId: string, input: any) => {
+		if (!input || Object.keys(input).some((k) => !['deviceId', 'type'].includes(k)) || !isObservationType(input.type))
+			failure(400, 'INVALID_REQUEST', 'A registered observation type is required');
+		const row = await deps.transaction((session) => device(ownerId, input.deviceId, session));
+		if (!observationSettings(row, input.type).enabled) failure(409, 'OBSERVATION_COLLECTION_DISABLED', 'Observation collection is disabled');
+		return { ok: true as const, status: await deps.wake(ownerId, input.deviceId) };
 	};
 	const settings = (ownerId: string, input: any) =>
 		deps.transaction(async (session) => {
@@ -351,6 +407,6 @@ export function createDeviceObservationService(overrides: Partial<Dependencies> 
 		}
 		return { ok: true as const, busy: false, deleted, failed, hasMore };
 	};
-	return { record, recordWithin, nodeSettings, settings, read, sweep };
+	return { record, request, nodeSettings, settings, read, sweep };
 }
 export const deviceObservations = createDeviceObservationService();

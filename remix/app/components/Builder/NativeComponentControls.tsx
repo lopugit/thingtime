@@ -1,11 +1,13 @@
 import { activityInterval, clearActivityInterval } from '~/activity/activityManager';
 import React from 'react';
 import { createPortal } from 'react-dom';
+import { openDialog } from '../Kinds/domEffects';
 import { ComponentStyle } from './ComponentStyle';
 import type { ComponentStyleRule } from './componentStyleRules';
 import { ComponentDataScope } from './ComponentSelect';
 import { countdownDuration, countdownRemaining } from './nativeControlClock';
 import { formCompletionMatches } from './nativeControlForm';
+import { useStableWebpageRuntime } from './webpageRuntime';
 
 export const NativeControlsEnabled = React.createContext(false);
 // Static Thing render Components may display sanitized markup but never mount
@@ -99,8 +101,18 @@ export function ComponentDialog({
 		if (closeQuery && typeof closeQuery === 'object' && !Array.isArray(closeQuery)) local?.({ op: 'query', params: closeQuery });
 	}, [closeQuery, local, dialogHost, closeDisabled]);
 	React.useEffect(() => {
-		if (autoOpen === true && enabled && !dialog.current?.open) dialog.current?.showModal();
+		if (autoOpen === true && enabled && dialog.current && !dialog.current.open) openDialog(dialog.current);
 	}, [autoOpen, enabled, dialogHost]);
+	// Going between the Builder's Edit and View opens it again in the other way.
+	const { edit } = useStableWebpageRuntime();
+	const openedIn = React.useRef(edit);
+	React.useEffect(() => {
+		if (openedIn.current === edit) return;
+		openedIn.current = edit;
+		if (!dialog.current?.open) return;
+		dialog.current.close();
+		openDialog(dialog.current);
+	}, [edit]);
 	React.useEffect(() => {
 		const last = scope.last as { action?: unknown; ok?: unknown } | undefined;
 		if (last === handledResult.current) return;
@@ -144,7 +156,7 @@ export function ComponentDialog({
 	return (
 		<ComponentStyle rules={dialogStyles}>
 			{autoOpen !== true && trigger !== false && (
-				<button type="button" disabled={!enabled} onClick={() => dialog.current?.showModal()}>
+				<button type="button" disabled={!enabled} onClick={() => dialog.current && openDialog(dialog.current)}>
 					{triggerContent ?? text(name, `Open ${label}`)}
 				</button>
 			)}

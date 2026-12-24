@@ -57,11 +57,17 @@ final class MobileDeviceLocationLiveTests: XCTestCase {
             horizontalAccuracy: 50, verticalAccuracy: -1, timestamp: Date())
         let observation = try XCTUnwrap(MobileDeviceLocationObservation(location: location, fullAccuracy: false, collectionId: collection))
         let native = MobileDeviceLocationTransport.make()
-        try await native.send(observation, scope: scope, check: {})
-        try await native.send(observation, scope: scope, check: {})
+        let earlier = try XCTUnwrap(MobileDeviceLocationObservation(location: CLLocation(coordinate: .init(latitude: 55.6, longitude: 12.6), altitude: 0,
+            horizontalAccuracy: 20, verticalAccuracy: -1, timestamp: Date().addingTimeInterval(-60)), fullAccuracy: true, collectionId: collection))
+        for _ in 0..<2 {
+            let settled = try await native.send([observation, earlier], scope: scope, check: {})
+            XCTAssertEqual(settled, [observation.id, earlier.id])
+        }
         let history = try await ownerJSON("/api/v1/devices/observations?deviceId=\(deviceId)&type=location&limit=100")
         let matches = try XCTUnwrap(history["observations"] as? [[String: Any]]).filter { $0["id"] as? String == observation.id.uuidString }
         XCTAssertEqual(matches.count, 1)
+        XCTAssertEqual((history["observations"] as? [[String: Any]])?.count, 2)
+        XCTAssertEqual((history["latest"] as? [String: Any])?["id"] as? String, observation.id.uuidString)
         let value = try XCTUnwrap(matches.first?["value"] as? [String: Any])
         XCTAssertEqual(value["latitude"] as? Double, 55.5); XCTAssertEqual(value["accuracyMeters"] as? Double, 50)
         XCTAssertEqual(value["precision"] as? String, "approximate")

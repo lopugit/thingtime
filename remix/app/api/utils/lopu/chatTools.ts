@@ -1,6 +1,9 @@
 import type { LopuAccessMode } from './accessMode';
+import { patScopeCovers } from '../auth/patScopes';
+import type { TokenPermissionId } from '../auth/permissions';
 import type { ResolveActionActor } from '../actions/firstPartyActionHost';
 import { validateRunInputs } from '../actions/actionInputs';
+import { idComesFirst } from '../webpages/componentResolutionCore';
 import { parseLopuNetworkRequest } from './networkCore';
 // Lopu's tools: the JSON-schema definitions the providers advertise plus the
 // executors that run them AS THE VIEWER through the ordinary api/utils
@@ -62,7 +65,8 @@ import type * as ActionsModule from '../actions/execute';
 import type * as BrowseModule from '../components/browse';
 import type * as SearchModule from '../things/search';
 import type * as ThingsModule from '../things/things';
-import { inspectThingCrystal, parseThingInspection } from './thingInspection';
+import type { TranscriptGuard } from './transcriptCheck';
+import { inspectThingCrystal, parseThingInspection, withoutPreview } from './thingInspection';
 import type * as SuitesModule from '../webpages/suites';
 import type * as WebpagesModule from '../webpages/webpages';
 
@@ -101,6 +105,45 @@ export const LOPU_TOOL_NAMES = [
   'navigate'
 ] as const;
 export type LopuToolName = (typeof LOPU_TOOL_NAMES)[number];
+
+// What an access token or connected app must hold for each tool, besides the
+// chat itself: the permissions of the direct route that does the same. 'session'
+// marks a tool whose route takes only the owner's full session.
+export const LOPU_TOOL_PERMISSIONS: Record<LopuToolName, readonly TokenPermissionId[] | 'session'> = {
+  fetch_url: [],
+  http_request: [],
+  list_demos: [],
+  get_demo: [],
+  navigate: [],
+  search_things: ['things.read'],
+  get_thing: ['things.read'],
+  get_schema: ['things.read'],
+  list_my_things: ['things.read'],
+  list_thing_comments: ['things.read'],
+  browse_components: ['things.read'],
+  get_page: ['things.read'],
+  inspect_action: ['things.read'],
+  list_actions: ['things.read'],
+  create_thing: ['things.create'],
+  create_component: ['things.create'],
+  create_page: ['things.create'],
+  create_action: ['things.create'],
+  create_schema: ['things.create'],
+  create_data: ['things.create'],
+  update_thing: ['things.update'],
+  // These two read the Thing they change.
+  update_component: ['things.read', 'things.update'],
+  patch_page: ['things.read', 'things.update'],
+  delete_thing: ['things.delete'],
+  comment_on_thing: ['things.comment'],
+  run_action: 'session',
+  install_suite: 'session',
+  save_attachment: 'session',
+  create_reminder: 'session',
+  list_reminders: 'session',
+  set_reminder_enabled: 'session',
+  send_notification: 'session'
+};
 
 // The builder tools whose inputs the client previews live while they stream
 // (Anthropic eager_input_streaming; every provider emits tool_input_delta).
@@ -231,7 +274,7 @@ export const LOPU_TOOL_DEFINITIONS: readonly LopuToolDefinition[] = [
   {
     name: 'create_component',
     description:
-      'Create a component thing owned by the viewer: a render template (element shaped { tag, props, children } using {argName} tokens and ttArg/ttIf/ttEach/ttRepeat/ttMap/ttFormat wrappers) plus arg descriptors. Private unless public: true. Emits the created thing so the builder can use it immediately. Keep it fast: read exact {query.key} paths, keep a long list in its own component and filter, search and sort it with where/search/sort. Key list rows (ttEach keyField, default id) and page them with maxArg/pageArg/offsetArg plus a before/after pager instead of copying the card into ttMap branches; virtualize: true for one very long list. Reuse markup inside one component with ttTemplates on the root element plus ttUse (props, slots, children), derive values with ttExpr/ttLet, and run $ui steps on mount, change, visibility, focus, blur, scroll, timers or shortcuts with tt-effect. Full syntax: /docs/builder/fast-lists, /docs/builder/composition, /docs/builder/expressions, /docs/builder/effects and /docs/template-schema.json.',
+      'Create a component thing owned by the viewer: a render template (element shaped { tag, props, children } using {argName} tokens and ttArg/ttIf/ttEach/ttRepeat/ttMap/ttFormat wrappers) plus arg descriptors. Private unless public: true. Emits the created thing so the builder can use it immediately. Keep it fast: read exact {query.key} paths, keep a long list in its own component and filter, search and sort it with where/search/sort. Key list rows (ttEach keyField, default id) and page them with maxArg/pageArg/offsetArg plus a before/after pager instead of copying the card into ttMap branches; virtualize: true for one very long list. Reuse markup inside one component with ttTemplates on the root element plus ttUse (props, slots, children), derive values with ttExpr/ttLet, and run $ui steps on mount, change, visibility, focus, blur, scroll, timers or shortcuts with tt-effect. On a map, tt-mapbox markerOverlap "group" keeps markers from covering each other (/docs/builder/map-marker-overlap). Full syntax: /docs/builder/fast-lists, /docs/builder/composition, /docs/builder/expressions, /docs/builder/effects and /docs/template-schema.json.',
     streamInput: true,
     mutates: true,
     inputSchema: {
@@ -995,7 +1038,11 @@ export type LopuActivePage = {
   blocks: WebpageBlock[] | null;
 };
 
-export type LopuToolViewer = { id: string; username: string };
+// `pat` carries a token's own limits, as on the direct Things routes.
+export type LopuToolViewer = { id: string; username: string } & Pick<NonNullable<ThingsModule.Viewer>, 'pat'>;
+
+/** The token or connected app behind a chat. Absent for a full session. */
+export type LopuToolCredential = { writer: string; scopes: string[]; live: () => Promise<boolean> };
 
 export type LopuToolContext = {
   readOnly?: boolean;
@@ -1003,6 +1050,8 @@ export type LopuToolContext = {
   requestScope?: string;
   readAccessMode: () => Promise<LopuAccessMode>;
   viewer: LopuToolViewer;
+  credential?: LopuToolCredential;
+  transcript?: TranscriptGuard;
   resolveActionActor?: ResolveActionActor;
   signal?: AbortSignal;
   context: LopuChatContext;
@@ -1040,9 +1089,11 @@ export const createLopuToolContext = (
   viewer: LopuToolViewer,
   context: LopuChatContext | null | undefined,
   emit: (event: LopuToolEvent) => void,
-  options: { readAccessMode?: () => Promise<LopuAccessMode>; resolveActionActor?: ResolveActionActor; signal?: AbortSignal; approved?: LopuApprovedAction[]; mint?: LopuConfirmationMinter; requestScope?: string; readOnly?: boolean; chatId?: string } = {}
+  options: { readAccessMode?: () => Promise<LopuAccessMode>; resolveActionActor?: ResolveActionActor; signal?: AbortSignal; approved?: LopuApprovedAction[]; mint?: LopuConfirmationMinter; requestScope?: string; readOnly?: boolean; chatId?: string; credential?: LopuToolCredential; transcript?: TranscriptGuard } = {}
 ): LopuToolContext => ({
   viewer,
+  transcript: options.transcript,
+  credential: options.credential,
   readAccessMode: options.readAccessMode ?? (async () => 'ask'),
   requestScope: options.requestScope,
   resolveActionActor: options.resolveActionActor,
@@ -1124,6 +1175,7 @@ type PublicThingLike = {
   createdAt: string;
   updatedAt: string;
   author?: { id?: string; username?: string } | null;
+  givesWay?: boolean;
 };
 
 const kindOf = (thing: PublicThingLike): string => (Array.isArray(thing.thingtime) && thing.thingtime[0]) || 'data';
@@ -1182,6 +1234,12 @@ const emitThing = (ctx: LopuToolContext, callId: string, thing: PublicThingLike)
 // ---------------------------------------------------------------------------
 // executors
 
+// A chat or message that somebody else wrote is no more part of a turn here than in its history.
+const writtenByOthers = async (ctx: LopuToolContext, things: PublicThingLike[]): Promise<Set<string>> => {
+  const ids = things.filter((thing) => ['chat', 'chat-message'].includes(kindOf(thing))).map(({ id }) => id);
+  return ids.length ? (await import('../messenger/lopuChats')).writtenByOthers(ids, ctx.credential?.writer) : new Set();
+};
+
 const runSearchThings = async (deps: ServerDeps, ctx: LopuToolContext, input: { query: string; kinds?: string[]; limit: number }): Promise<LopuToolResult> => {
   const result = await deps.search.searchThings(ctx.viewer, {
     q: input.query,
@@ -1189,18 +1247,20 @@ const runSearchThings = async (deps: ServerDeps, ctx: LopuToolContext, input: { 
     limit: input.limit
   });
   if (result.ok === false) return { ok: false, error: failText(result) };
-  const hits = result.things.map((thing) => ({ ...thingSummary(thing as PublicThingLike), snippet: snippetOf(thing as PublicThingLike) }));
+  const leftOut = await writtenByOthers(ctx, result.things as PublicThingLike[]);
+  const hits = result.things.filter(({ id }) => !leftOut.has(id)).map((thing) => ({ ...thingSummary(thing as PublicThingLike), snippet: snippetOf(thing as PublicThingLike) }));
   return {
     ok: true,
     summary: hits.length ? `Found ${hits.length} thing(s) for "${input.query}"` : `No things match "${input.query}"`,
-    data: { hits, total: result.total }
+    data: { hits, total: result.total - leftOut.size }
   };
 };
 
 const runGetThing = async (deps: ServerDeps, ctx: LopuToolContext, input: { id: string; path?: string; offset?: number; revision?: string }): Promise<LopuToolResult> => {
   const result = await deps.things.getThing(ctx.viewer, input.id);
   if (result.ok === false) return { ok: false, error: failText(result) };
-  const thing = result.thing as PublicThingLike;
+  const thing = withoutPreview(result.thing as PublicThingLike);
+  if ((await writtenByOthers(ctx, [thing])).size) return { ok: false, error: 'Thing not found' };
   const inspection = parseThingInspection(input);
   if (inspection) {
     const crystalRead = inspectThingCrystal(thing.crystal, inspection);
@@ -1479,7 +1539,7 @@ const runCreateAction = async (deps: ServerDeps, ctx: LopuToolContext, callId: s
 
 const runRunAction = async (deps: ServerDeps, ctx: LopuToolContext, callId: string, input: { action: string; inputs: Record<string, unknown> }, authorized: () => Promise<boolean>): Promise<LopuToolResult> => {
   const result = ctx.resolveActionActor
-    ? await (await import('../actions/firstPartyActionHost')).runFirstPartyAction(ctx.viewer, input, { resolveActor: ctx.resolveActionActor, isAuthorized: authorized, signal: ctx.signal })
+    ? await (await import('../actions/firstPartyActionHost')).runFirstPartyAction(ctx.viewer, input, { resolveActor: ctx.resolveActionActor, isAuthorized: authorized, signal: ctx.signal, read: ctx.transcript?.whole })
     : await deps.actions.runAction(ctx.viewer, { action: input.action, inputs: input.inputs });
   if (result.ok === false) return { ok: false, error: failText(result) };
   if (result.status === 'prepared') return { ok: false, error: 'This Action needs a first-party account session.' };
@@ -1591,26 +1651,29 @@ const runCreateSchema = async (deps: ServerDeps, ctx: LopuToolContext, callId: s
   return { ok: true, summary: `Created schema "${input.name}" (${fieldNames.join(', ')}) — id ${thing.id}`, data: { thing: boundThing(thing, 6 * 1024) } };
 };
 
+/** The schema that a name or id means to this person: what an Action step finds,
+ * and their own schema whose name differs only in case before the id of another
+ * person's schema or of one that gives way. */
+export const namedSchema = async (deps: Pick<ServerDeps, 'things' | 'actions'>, viewer: LopuToolViewer, ref: string): Promise<PublicThingLike | null> => {
+  const id = await deps.actions.resolveSchemaRef(viewer, ref).then((found) => found.id, () => null);
+  const read = id ? await deps.things.getThing(viewer, id) : null;
+  const found = read && read.ok !== false ? read.thing as PublicThingLike : null;
+  if (found && idComesFirst({ ownerId: found.author?.id ?? (found.id.startsWith('schema-') ? 'system' : null), givesWay: found.id === ref && found.givesWay }, viewer.id)) return found;
+  const own = await deps.actions.ownSchemaInAnyCase(viewer, ref);
+  const named = own ? await deps.things.getThing(viewer, own) : null;
+  return named && named.ok !== false ? named.thing as PublicThingLike : found;
+};
+
 const runCreateData = async (deps: ServerDeps, ctx: LopuToolContext, callId: string, input: { schema: string; values: Record<string, unknown>; public: boolean }): Promise<LopuToolResult> => {
   let schemaId: string | null = null;
   let schemaName = input.schema;
   const builtin = builtinSchemaCopySource(input.schema);
   let fields: SchemaThingField[] | null = builtin ? builtin.crystal.fields as SchemaThingField[] : null;
-  const byId = builtin || /[$\s]/.test(input.schema) ? null : await deps.things.getThing(ctx.viewer, input.schema);
-  if (byId && byId.ok !== false && (byId.thing as PublicThingLike).thingtime.includes('schema')) {
-    schemaId = byId.thing.id;
-    schemaName = nameOf(byId.thing as PublicThingLike) || schemaName;
-    fields = byId.thing.crystal.fields as SchemaThingField[];
-  } else if (!builtin) {
-    const own = await deps.things.listThings(ctx.viewer, { thingtime: ['schema'], limit: MAX_LOPU_LIST_LIMIT });
-    if (own.ok !== false) {
-      const match = own.things.find((thing) => nameOf(thing as PublicThingLike).toLowerCase() === input.schema.toLowerCase());
-      if (match) {
-        schemaId = match.id;
-        schemaName = nameOf(match as PublicThingLike);
-        fields = match.crystal.fields as SchemaThingField[];
-      }
-    }
+  const schema = builtin ? null : await namedSchema(deps, ctx.viewer, input.schema);
+  if (schema) {
+    schemaId = schema.id;
+    schemaName = nameOf(schema) || schemaName;
+    fields = schema.crystal.fields as SchemaThingField[];
   }
   if (!fields) return { ok: false, error: 'No visible matching schema was found. Create or copy the schema successfully before creating its data.' };
   const values = validateValueAgainstFields(fields, input.values);
@@ -1649,9 +1712,24 @@ const runNavigate = (ctx: LopuToolContext, callId: string, input: { path: string
   return { ok: true, summary: `Navigating the user to ${input.path}`, data: { path: input.path } };
 };
 
+/** Why the credential behind this chat may not use a tool, or null. */
+const credentialRefusal = async (call: LopuToolCall, credential: LopuToolCredential): Promise<string | null> => {
+  if (!(await credential.live())) return 'The access token for this chat has ended.';
+  const needs = Object.prototype.hasOwnProperty.call(LOPU_TOOL_PERMISSIONS, call.name) ? LOPU_TOOL_PERMISSIONS[call.name as LopuToolName] : 'session';
+  if (needs === 'session') return `${call.name} needs the owner’s full session; an access token or connected app cannot use it.`;
+  const input = (call.input ?? {}) as { extends?: unknown; schema?: unknown };
+  // A saved schema is read first; one that ships with Thingtime is not.
+  const schema = call.name === 'create_schema' ? input.extends : call.name === 'create_data' ? input.schema : null;
+  const reads = typeof schema === 'string' && !builtinSchemaCopySource(schema) ? ['things.read'] : [];
+  const missing = [...needs, ...reads].filter((scope) => !patScopeCovers(credential.scopes, scope));
+  return missing.length ? `${call.name} needs the ${missing.join(' and ')} permission, which this chat’s access token does not have. Chat with Lopu does not include Things.` : null;
+};
+
 // The one entry point the provider loop calls. Validates, executes as the
 // viewer, and never throws.
 const executeLopuTool = async (call: LopuToolCall, ctx: LopuToolContext): Promise<LopuToolResult> => {
+  const refusal = ctx.credential ? await credentialRefusal(call, ctx.credential) : null;
+  if (refusal) return { ok: false, error: refusal };
   if (ctx.readOnly && LOPU_TOOL_DEFINITIONS.find(tool => tool.name === call.name)?.mutates) return { ok: false, error: 'Scheduled updates may read context and produce this chat reply, but cannot perform additional mutations. Ask in an interactive chat to take action.' };
   const validated = validateLopuToolInput(call.name, call.input);
   if (validated.ok === false) return validated;
@@ -1810,7 +1888,11 @@ const executeLopuTool = async (call: LopuToolCall, ctx: LopuToolContext): Promis
 
 export const runLopuTool = async (call: LopuToolCall, ctx: LopuToolContext): Promise<LopuToolResult> => {
   const { withTimelineMutationContext } = await import('../timeline/mutationContext');
-  return withTimelineMutationContext(ctx.viewer.id, 'ai', () => executeLopuTool(call, ctx));
+  const run = () => withTimelineMutationContext(ctx.viewer.id, 'ai', () => executeLopuTool(call, ctx));
+  if (!ctx.transcript) return run();
+  // Every tool result reaches the model from here, also a read of an earlier turn.
+  const reads = LOPU_TOOL_DEFINITIONS.find(({ name }) => name === call.name)?.mutates !== true;
+  return ctx.transcript.tool(reads ? (call.input as any)?.id : undefined, run, (error) => ({ ok: false, error }));
 };
 
 // Pure helper for prompts/tests: the grammar the tools speak, pulled from code.

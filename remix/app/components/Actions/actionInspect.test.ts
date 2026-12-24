@@ -11,6 +11,7 @@ import {
 	deriveRequiredCapabilities,
 	describeActionStep,
 	runInputDescriptorsOf,
+	actionForKey,
 	selectActionByKey
 } from './actionInspect.ts';
 
@@ -46,6 +47,11 @@ test('a dynamic-id get alone derives an unscoped things.read', () => {
 	const derived = deriveRequiredCapabilities([{ op: 'things.get', id: '$input.id' }]);
 	assert.deepEqual(derived, [{ capability: 'things.read' }]);
 	assert.equal('schemas' in derived[0], false);
+});
+
+test('a search in a folder says so', () => {
+	assert.equal(describeActionStep({ op: 'things.search', schema: 'customer', folderId: '$app.dataFolderId', limit: 5 }), 'Search your customer things in one folder (max 5)');
+	assert.equal(describeActionStep({ op: 'things.search', schema: 'customer' }), 'Search your customer things');
 });
 
 test('a bare things.search derives an unscoped things.read', () => {
@@ -219,6 +225,29 @@ test('selectActionByKey: id wins, then the latest actionKey revision', () => {
 	assert.equal(selectActionByKey([unversioned, v1], 'send'), v1);
 	assert.equal(selectActionByKey([other], 'send'), null);
 	assert.equal(selectActionByKey([], 'send'), null);
+});
+
+test('selectActionByKey: an Action that gives way comes after any other with the key', () => {
+	const own = { id: 'own', crystal: { actionKey: 'send', version: 1 }, createdAt: '2026-01-01T00:00:00.000Z' };
+	const limited = { id: 'limited', crystal: { actionKey: 'send', version: 9 }, createdAt: '2026-01-02T00:00:00.000Z', givesWay: true as const };
+	assert.equal(selectActionByKey([limited, own], 'send'), own);
+	assert.equal(selectActionByKey([limited], 'send'), limited, 'the only holder');
+	assert.equal(selectActionByKey([limited, own], 'limited'), limited, 'by its id');
+});
+
+test('actionForKey: one\'s own Action with that key is shown before another person\'s Action with that id', () => {
+	const make = (id: string, actionKey: string, owner?: string, version = 1) => ({ id, crystal: { actionKey, version }, ...(owner ? { author: { id: owner } } : {}) }) as any;
+	const theirs = make('send', 'other', 'them'), own = make('a1', 'send', 'me'), newer = make('a2', 'send', 'me', 2), system = make('action-send', 'send');
+	assert.equal(actionForKey([theirs, own], 'send', 'me'), own);
+	assert.equal(actionForKey([theirs, own, newer], 'send', 'me'), newer);
+	assert.equal(actionForKey([theirs], 'send', 'me'), theirs, 'a link to another person\'s Action');
+	assert.equal(actionForKey([theirs, make('b1', 'send', 'them')], 'send', null), theirs);
+	assert.equal(actionForKey([make('b1', 'send', 'them')], 'send', 'me'), null, 'another person\'s key means nothing here');
+	assert.equal(actionForKey([make('send', 'x', 'me'), own], 'send', 'me')!.id, 'send', 'one\'s own id');
+	assert.equal(actionForKey([system, make('a3', 'action-send', 'me')], 'action-send', 'me'), system);
+	const limited = { ...make('send', 'x', 'me', 9), givesWay: true };
+	assert.equal(actionForKey([limited, own], 'send', 'me'), own, 'one that gives way, by its id');
+	assert.equal(actionForKey([limited], 'send', 'me'), limited, 'nobody holds the key');
 });
 
 // A composing action cannot assert absolute negatives about code it never

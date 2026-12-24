@@ -186,7 +186,7 @@ export const stopBackgroundTask = async (request: Request) => {
   // remains in history for the next reply if the provider has already finished.
   const limit = await enforceRateLimit(request, 'lopu.chat', `background-note:${user.id}`, { failClosed: true });
   if (!limit.allowed) return json({ ok: false, error: 'Please wait before sending another note.' }, rateLimitedResponseInit(limit));
-  const result = await persistLopuUserTurn(user.id, { chatId: row.targetId, requestId: `note:${hash(row.crystal.requestId).slice(0, 32)}:${input.noteId}`, text: input.text });
+  const result = await persistLopuUserTurn(user.id, { writer: null, chatId: row.targetId, requestId: `note:${hash(row.crystal.requestId).slice(0, 32)}:${input.noteId}`, text: input.text });
   return result.ok === true ? json({ ok: true, messages: result.messages, active: row.crystal.status === 'running' }, { headers }) : fail(result.error, result.status);
  }
 	if (input?.action !== 'stop' || (typeof input.id !== 'string' && !validAiTaskRequestId(input.requestId)))

@@ -72,9 +72,24 @@ export const controlMedia = (input: Record<string, unknown>, lookup: Lookup = by
 	return true;
 };
 
-type DialogLike = { open: boolean; showModal: () => void; close: () => void; dispatchEvent: (event: Event) => boolean; tagName?: string };
+type DialogLike = { open: boolean; showModal: () => void; show?: () => void; closest?: (selector: string) => unknown; setAttribute?: (name: string, value: string) => void; removeAttribute?: (name: string) => void; close: () => void; dispatchEvent: (event: Event) => boolean; tagName?: string };
 const isDialog = (element: unknown): element is DialogLike =>
 	!!element && typeof (element as DialogLike).showModal === 'function' && typeof (element as DialogLike).close === 'function';
+
+const BESIDE_BUILDER = 'data-tt-beside-builder';
+let openedBeside = 0;
+/** Open a dialog of a page. A modal one makes everything else inert, also the
+ * Builder's bar, Inspector and Save, so Edit opens it over the page only. */
+export const openDialog = (dialog: DialogLike): void => {
+	if (dialog.closest?.('[data-builder-mode="edit"]')) {
+		// The number is the order of opening: Escape closes the last one.
+		dialog.setAttribute?.(BESIDE_BUILDER, String(++openedBeside));
+		dialog.show?.();
+	} else {
+		dialog.removeAttribute?.(BESIDE_BUILDER);
+		dialog.showModal();
+	}
+};
 
 const closeDialog = (dialog: DialogLike) => {
 	// A cancellable `cancel` lets a tt-dialog run its own dismissal (closeQuery,
@@ -82,6 +97,14 @@ const closeDialog = (dialog: DialogLike) => {
 	const cancel = typeof Event === 'function' ? new Event('cancel', { cancelable: true }) : null;
 	if (cancel && !dialog.dispatchEvent(cancel)) return;
 	if (dialog.open) dialog.close();
+};
+
+/** Escape for dialogs opened by Edit, which the browser gives only to modal ones. */
+export const escapeDialogBesideBuilder = (page: ParentNode): boolean => {
+	const [last] = [...page.querySelectorAll<HTMLDialogElement>(`dialog[open][${BESIDE_BUILDER}]`)]
+		.sort((a, b) => Number(b.getAttribute(BESIDE_BUILDER)) - Number(a.getAttribute(BESIDE_BUILDER)));
+	if (last) closeDialog(last);
+	return !!last;
 };
 
 /** Open, close or toggle a <dialog> (or tt-dialog with an id) on the page. */
@@ -96,7 +119,7 @@ export const controlDialog = (input: Record<string, unknown>, lookup: Lookup = b
 	}
 	if (!dialog.open)
 		try {
-			dialog.showModal();
+			openDialog(dialog);
 		} catch {}
 	return true;
 };

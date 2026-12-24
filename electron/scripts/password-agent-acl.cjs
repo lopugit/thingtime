@@ -67,7 +67,7 @@ async function requirePrivateWindowsPath(file) {
     const executable = path.win32.join(system32, 'WindowsPowerShell', 'v1.0', 'powershell.exe');
     await execute(executable, ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(checkAcl, 'utf16le').toString('base64')], {
       env: { SystemRoot: windows, WINDIR: windows, PATH: system32, USERPROFILE: process.env.USERPROFILE,
-        TEMP: process.env.TEMP, TMP: process.env.TMP, THINGTIME_PASSWORD_ACL_PATH: file }, windowsHide: true, timeout: 10000, maxBuffer: 8192,
+        TEMP: process.env.TEMP, TMP: process.env.TMP, THINGTIME_PASSWORD_ACL_PATH: file }, windowsHide: true, timeout: 30000, maxBuffer: 8192,
     });
   } catch (error) {
     const reason = failure[error.code] || 'Windows access check unavailable';

@@ -46,6 +46,11 @@ test('the app mark is true or absent, and names no app', () => {
   const value = fixture();
   Object.assign(value.things[0], { appWritten: true });
   assert.equal(validateTransfer(value).things[0].appWritten, true);
+  Object.assign(value.things[0], { sharedPartIds: ['part'] });
+  assert.deepEqual(validateTransfer(value).things[0].sharedPartIds, ['part']);
+  Object.assign(value.things[0], { sharedPartIds: 'part' });
+  assert.throws(() => validateTransfer(value));
+  Object.assign(value.things[0], { sharedPartIds: [] });
   for (const mark of [false, null, { rootId: 'app' }]) {
     Object.assign(value.things[0], { appWritten: mark });
     assert.throws(() => validateTransfer(value), /Invalid app mark/);

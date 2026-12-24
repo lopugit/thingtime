@@ -8,6 +8,9 @@ patchedDependencies:
   '@workflow/builders@4.1.6':
     hash: b7c6123301ccfd53cad6061440830da3a7c3758be80c532fb9aad8f57189885c
     path: patches/@workflow__builders@4.1.6.patch
+  srvx@0.11.22:
+    hash: e6c43dfe02db835802eb45d9605f8e4aae7750a95f6d3d2de3eb2618a88e5e3c
+    path: patches/srvx@0.11.22.patch
 
 importers:
 
@@ -9599,9 +9602,9 @@ snapshots:
       shebang-command: 2.0.0
       which: 2.0.2
 
-  crossws@0.4.10(srvx@0.11.22):
+  crossws@0.4.10(srvx@0.11.22(patch_hash=e6c43dfe02db835802eb45d9605f8e4aae7750a95f6d3d2de3eb2618a88e5e3c)):
     optionalDependencies:
-      srvx: 0.11.22
+      srvx: 0.11.22(patch_hash=e6c43dfe02db835802eb45d9605f8e4aae7750a95f6d3d2de3eb2618a88e5e3c)
 
   csstype@3.2.3: {}
 
@@ -9830,10 +9833,10 @@ snapshots:
 
   env-runner@0.1.16(@vercel/queue@0.3.1):
     dependencies:
-      crossws: 0.4.10(srvx@0.11.22)
+      crossws: 0.4.10(srvx@0.11.22(patch_hash=e6c43dfe02db835802eb45d9605f8e4aae7750a95f6d3d2de3eb2618a88e5e3c))
       exsolve: 1.1.0
       httpxy: 0.5.5
-      srvx: 0.11.22
+      srvx: 0.11.22(patch_hash=e6c43dfe02db835802eb45d9605f8e4aae7750a95f6d3d2de3eb2618a88e5e3c)
     optionalDependencies:
       '@vercel/queue': 0.3.1
 
@@ -10759,12 +10762,12 @@ snapshots:
 
   graphemer@1.4.0: {}
 
-  h3@2.0.1-rc.22(crossws@0.4.10(srvx@0.11.22)):
+  h3@2.0.1-rc.22(crossws@0.4.10(srvx@0.11.22(patch_hash=e6c43dfe02db835802eb45d9605f8e4aae7750a95f6d3d2de3eb2618a88e5e3c))):
     dependencies:
       rou3: 0.8.1
-      srvx: 0.11.22
+      srvx: 0.11.22(patch_hash=e6c43dfe02db835802eb45d9605f8e4aae7750a95f6d3d2de3eb2618a88e5e3c)
     optionalDependencies:
-      crossws: 0.4.10(srvx@0.11.22)
+      crossws: 0.4.10(srvx@0.11.22(patch_hash=e6c43dfe02db835802eb45d9605f8e4aae7750a95f6d3d2de3eb2618a88e5e3c))
 
   has-bigints@1.1.0: {}
 
@@ -11499,17 +11502,17 @@ snapshots:
   nitro@3.0.260610-beta(@vercel/functions@3.9.7(@aws-sdk/credential-provider-web-identity@3.972.49))(@vercel/queue@0.3.1)(chokidar@5.0.0)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(mongodb@6.21.0(socks@2.8.10))(vite@8.1.4(@types/node@20.19.43)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.49.0)(tsx@4.23.1)):
     dependencies:
       consola: 3.4.2
-      crossws: 0.4.10(srvx@0.11.22)
+      crossws: 0.4.10(srvx@0.11.22(patch_hash=e6c43dfe02db835802eb45d9605f8e4aae7750a95f6d3d2de3eb2618a88e5e3c))
       db0: 0.3.4
       env-runner: 0.1.16(@vercel/queue@0.3.1)
-      h3: 2.0.1-rc.22(crossws@0.4.10(srvx@0.11.22))
+      h3: 2.0.1-rc.22(crossws@0.4.10(srvx@0.11.22(patch_hash=e6c43dfe02db835802eb45d9605f8e4aae7750a95f6d3d2de3eb2618a88e5e3c)))
       hookable: 6.1.1
       nf3: 0.3.22
       ocache: 0.1.5
       ofetch: 2.0.0-alpha.3
       ohash: 2.0.11
       rolldown: 1.1.5
-      srvx: 0.11.22
+      srvx: 0.11.22(patch_hash=e6c43dfe02db835802eb45d9605f8e4aae7750a95f6d3d2de3eb2618a88e5e3c)
       unenv: 2.0.0-rc.24
       unstorage: 2.0.0-alpha.7(@vercel/functions@3.9.7(@aws-sdk/credential-provider-web-identity@3.972.49))(chokidar@5.0.0)(db0@0.3.4)(mongodb@6.21.0(socks@2.8.10))(ofetch@2.0.0-alpha.3)
     optionalDependencies:
@@ -12442,7 +12445,7 @@ snapshots:
 
   split2@4.2.0: {}
 
-  srvx@0.11.22: {}
+  srvx@0.11.22(patch_hash=e6c43dfe02db835802eb45d9605f8e4aae7750a95f6d3d2de3eb2618a88e5e3c): {}
 
   sshpk@1.18.0:
     dependencies:

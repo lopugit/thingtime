@@ -1,3 +1,4 @@
+import { urlNamePath } from '~/api/utils/things/urlNameRules';
 import { embeddedApp } from '../Builder/appParticipation';
 import { isFolderThing } from '../../schemas/folderThing';
 // One audience vocabulary for every Thing surface. Posts, Builder pages,
@@ -58,7 +59,7 @@ export const audienceOfAcl = (acl: readonly string[] | undefined): ThingAudience
 
 export type ResolvedAudience = { sourceId: string; acl: string[]; linkKey?: string };
 
-type LinkableThing = { audience?: ResolvedAudience; id: string; thingtime: readonly string[]; crystal?: Record<string, unknown>; acl?: readonly string[]; linkKey?: string | null };
+type LinkableThing = { urlName?: string; author?: { username?: string } | null;  audience?: ResolvedAudience; id: string; thingtime: readonly string[]; crystal?: Record<string, unknown>; acl?: readonly string[]; linkKey?: string | null };
 
 const universalThingLink = (id: string): string => `/thing/${encodeURIComponent(id)}`;
 
@@ -80,7 +81,8 @@ export const thingPath = (thing: Pick<LinkableThing, 'id' | 'thingtime' | 'cryst
 // Other kind browsers may be listing-oriented, so use the universal reader there.
 export const sharePathForThing = (thing: LinkableThing): string => {
 	const hidden = !!(thing.audience?.acl || thing.acl)?.includes('tt:hidden');
-	if (!hidden) return thingPath(thing);
+	// The chosen name of a Thing is its link for everyone who can already see it.
+	if (!hidden) return thing.urlName && thing.author?.username ? urlNamePath(thing.thingtime, thing.urlName, thing.author.username) : thingPath(thing);
 	const base = thing.thingtime.includes('attachment')
 		? `/media/${encodeURIComponent(thing.id)}`
 		: thing.thingtime.includes('post') || thing.thingtime.includes('comment')

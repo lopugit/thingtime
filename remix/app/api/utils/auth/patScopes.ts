@@ -136,7 +136,7 @@ export const togglePatScope = (scopes: readonly string[], id: string, selected =
 export const ALL_PAT_SCOPES: readonly string[] = normalizePatScopes(PAT_SCOPE_IDS);
 
 /** True when the selection grants an exact capability (Lopu, Actions) — those act as the
- * account and are not narrowed by the Things fences or the audience fence. */
+ * account inside the read and change limits of the credential. */
 export const patScopesIncludeCapability = (scopes: readonly string[]): boolean => scopes.some((scope) => CAPABILITY_SCOPE_IDS.has(scope));
 
 // ── Audience as tick boxes ──────────────────────────────────────────────────

@@ -137,6 +137,9 @@ come from the same travel table as the schedule.
 
 Rules and strict priorities always hold. Unknown stop IDs, loops, and rules
 that contradict a fixed end or a strict priority return 400 naming the stops.
+There is one exception: a start that the solver picks itself
+(`fixedStart:false`) and that has dates is visited on its own date, which in
+`strict` mode can be after stops of a less important level.
 Windows are soft: the search strongly avoids lateness and reports what remains.
 The solver is a heuristic (nearest-neighbour start, 2-opt, Or-opt, then seeded
 restarts), so it returns a good order rather than a proven optimum. Its time
@@ -207,8 +210,20 @@ so a prioritised stop can still be left out while others are placed.
 `routeDays.ts` orders the whole route first, cuts it where a day is full, then
 moves and swaps stops between days and reorders each day while that lowers the
 cost. It never drives more than that first cut, unless soft priorities or
-windows ask for it. The day search has its own 1.5 second budget; see
-[time budget](#time-budget).
+windows ask for it. See [time budget](#time-budget).
+
+A request with a [schedule field](#free-days-must-do-dates-and-priority-levels-apimaps-160)
+gets a more thorough search from 1.7.1 on. It goes on from that plan by taking
+runs of stops out and putting them back where they cost least, first to do
+without a day and then to drive less. Without a start point it also compares
+starts, those closest to every stop first. On made-up routes this needs 4 percent
+fewer days, and it halves the distance above a much longer search; see
+[how good are planned routes](route-plan-quality.md). To get it, list the free
+days in `days.dates` instead of sending `startDate` and `skipWeekdays`.
+
+With soft priorities the order of the whole route decides which stops stay out
+when the days are too few. From 1.7.2 on it is searched as long as before 1.7.1,
+and whole days change places when that brings important stops forward.
 
 ### Free days, must-do dates and priority levels (api.maps 1.6.0)
 
@@ -312,10 +327,12 @@ it back as `unassigned`, as in 1.5.0.
 ### Time budget
 
 The solver has no limit on stops, days or levels. It searches for at most 3.4
-seconds: 1.5 on the order of the whole route, 0.4 on choosing a start point when
-`fixedStart` is false, and 1.5 on the days. The levels of a `tiered` plan share
-that time. Working out the travel times and giving every stop its first place come
-on top.
+seconds. With a schedule field that is 0.15 on the order of the whole route, 0.4
+on choosing a start point when `fixedStart` is false, and 2.85 on the days.
+Without one it is 1.5, 0.4 and 1.5, and also with priorities in `prefer` mode
+and when there can only be one day, because then the order of the whole route
+decides more. The levels of a `tiered` plan share that time. Working out the
+travel times and giving every stop its first place come on top.
 
 The search is counted as work rather than measured by the clock, so the same
 request gives the same plan. On a server that is too slow for that, the clock
@@ -324,42 +341,68 @@ and keeps every hard rule, but asking again later can give a better one. What is
 promised about priority, and about which of two dated stops stays, then only
 holds for the plans the solver got to compare.
 
-Nothing else on that server process runs during a calculation, so one request may
-hold it for at most 15 seconds. When every stop has been looked at by then, the
-reply is the best plan so far with `budgetReached: true`. Only a request without
-such a first complete plan gets 503, and so does one with too little free memory
-for the travel table, from roughly 8,000 different locations on.
+A calculation runs in a thread of its own, so other requests on that server
+process are answered meanwhile. Only a route of up to 10 stops with few dates is
+planned in the process itself. That takes about 20 milliseconds, and at most 90
+in a test, which is no longer than starting a thread for it. The thread
+gets coordinates, numbers and rules, and no stop IDs or keys. The local
+development server has no such threads: there, a route holds up other requests.
+
+When a thread does not start, or does not report within 10 seconds, the server
+process plans the route itself. It then holds up other requests for at most 15
+seconds, and the server log says `A route thread did not start`. A thread that
+breaks later fails only the route it was calculating.
+`GET /api/v1/health/nitro` says in `routeThreads` whether a thread starts on that
+server: `yes` or `no`.
+
+A request may take 285 seconds, because the host ends it at 300. When every stop
+has been looked at by then, the reply is the best plan so far with
+`budgetReached: true`. Only a request without such a first complete plan gets
+503, and so does one with too little free memory for the travel table, from
+roughly 8,000 different locations on.
+
+Each server process calculates one ordinary route and one very large route at a
+time. Very large means that stops × (stops + listed dates) is more than a
+million. The others wait, and people take turns however many requests one person
+has sent. While somebody else waits, a calculation gets 95 seconds. When the
+waiting requests take up too much memory, the person with the most of them gets
+503 for the newest. The calculation stops when the client closes the connection,
+if the host reports that. Vercel does not report it to this function today, so
+there the calculation goes on until it is done.
 
 What a stop can do on a free day is worked out once for all dates with the same
 hours, so many dates cost little. Many dates that each have hours of their own
-cost more: 1,000 stops with 20,000 such dates took 11 seconds, and 3,000 stops with
-50,000 got 503 after 15 seconds.
+cost more: 1,000 stops with 20,000 such dates took 5.5 seconds, and 3,000 stops
+with 50,000 took 30 to 40 seconds. During the last one, a route of 30 stops was
+answered in 0.04 to 0.2 seconds, and the process was never busy for longer than
+90 ms at a stretch.
 
 Measured on an Apple silicon Mac that was also doing other work, on 24 December
-2026, 12 runs for each number: `costSource:'straight'`, three levels, a third of
-the stops dated, a tenth with a window, and 15 to 63 free days.
+2026, 6 runs for each number: `costSource:'straight'`, three levels, a third of
+the stops dated, a tenth with a window, and 7 to 73 free days.
 
 | Stops | `tiered` | `prefer` | `strict` | `tiered`, free start | `prefer`, free start | `strict`, free start |
 | --- | --- | --- | --- | --- | --- | --- |
-| 200 | 0.5 to 0.9 s | 0.7 to 1.3 s | 1.3 to 2.0 s | 0.4 to 0.7 s | 0.8 to 1.3 s | 1.9 to 2.6 s |
-| 350 | 0.6 to 1.3 s | 0.7 to 1.4 s | 1.5 to 2.9 s | 0.6 to 1.3 s | 0.7 to 1.4 s | 1.9 to 2.8 s |
-| 500 | 0.8 to 1.3 s | 0.8 to 1.1 s | 1.6 to 2.1 s | 1.1 to 1.4 s | 1.1 to 1.6 s | 2.0 to 2.9 s |
+| 51 | 0.3 to 0.5 s | 0.6 to 1.1 s | 0.8 to 1.4 s | 0.4 to 0.8 s | 0.8 to 1.1 s | 1.4 to 2.6 s |
+| 200 | 0.6 to 1.1 s | 0.8 to 1.3 s | 1.2 to 1.7 s | 0.6 to 0.8 s | 0.9 to 1.3 s | 1.3 to 2.4 s |
+| 350 | 0.7 to 1.9 s | 1.1 to 3.0 s | 1.7 to 2.8 s | 0.7 to 1.0 s | 1.1 to 1.7 s | 1.6 to 2.2 s |
+| 500 | 0.7 to 1.1 s | 0.8 to 2.0 s | 1.2 to 1.8 s | 0.7 to 0.8 s | 1.0 to 2.6 s | 1.7 to 2.5 s |
 
-`budgetReached` was set in 11 of these 216 runs. Larger requests, measured once with
-a fixed start: 1,000 stops took 0.9 to 1.9 seconds, 2,000 took 1.7 to 2.6, and
-4,000 took about 6. A plan with 7,000 stops took 12 seconds, so at some size above
-that the 15 seconds are not enough.
+`budgetReached` was set in 1 of these 144 runs. Larger requests, `tiered` with a
+fixed start, measured once: 1,000 stops took 1.7 seconds, 2,000 took 2.4, 4,000
+took 5.8 and 7,000 took 21.5. Version 1.7.0 took as long for the last three.
 
-With many free dates that share their hours, `tiered` and a fixed start, 3 runs each:
+With many free dates that share their hours, `tiered` and a fixed start, one run each:
 
 | Stops | Free dates | Request size | Time |
 | --- | --- | --- | --- |
-| 500 | 3,650 | 98 KB | 0.8 s |
-| 1,500 | 20,000 | 412 KB | 1.3 to 1.5 s |
-| 3,000 | 50,000 | 955 KB | 2.4 to 2.7 s |
+| 500 | 3,650 | 98 KB | 0.7 s |
+| 1,500 | 20,000 | 412 KB | 1.1 s |
+| 3,000 | 50,000 | 955 KB | 2.7 s |
 
 The plan is a heuristic. It checks every hard rule, but on a full calendar it can
-miss a way to fit one more stop.
+miss a way to fit one more stop. [How good are planned routes](route-plan-quality.md)
+compares its plans with those of a much longer search.
 
 ### Provider usage of one `road` request
 
@@ -542,6 +585,62 @@ markers stay below the map controls.
 
 These props are additive presentation. An older client ignores them and draws
 the default line and stacking; no API version changes.
+
+## Markers that never overlap (api.webpages-resolve 1.39.0)
+
+`markerOverlap: "group"` on `tt-mapbox` keeps drawn markers from covering each
+other. `"allow"`, the default, leaves the map exactly as it was. The authoring
+syntax is in the Builder guide (`/docs/builder/map-marker-overlap`).
+
+- `Maps/mapboxOverlapLayout.ts` is the pure layout, in two passes. `overlapSets`
+  joins markers whose boxes cover each other. A set of two or more takes one
+  fixed marker at the mean of its members, and what that marker covers joins
+  too, until nothing is covered. A grid never joins anything, so a full map does
+  not collapse into one set. There is no cap.
+- `placeOverlapGrids` then looks for a place for each grid of `ceil(sqrt(n))`
+  columns: right, left, above, then below. The whole grid must keep 4 px from
+  every marker, fixed marker and placed grid, and lie inside the map, or inside
+  `fitPadding` when the page sets it. The selected set chooses first, then the
+  smaller sets, then point order. Without a place only the fixed marker shows
+  (`data-side="none"`): the members stay in the hidden grid, so they keep their
+  state and size, and focus goes to the fixed marker.
+- A set keeps its last side while that side fits, so a small pan does not make a
+  grid jump. The sets depend on the view alone; only the side has this memory.
+- `Maps/mapboxOverlap.ts` measures and moves. It moves each marker's own SDK
+  element between the map and a grid, so React content, drafts and focus stay.
+  It lays out at most once per frame while the camera zooms, turns or tilts, and
+  at the end of a pan. A pan moves a set and its markers as one.
+- A marker has a size on the map and one in a grid. Overlap uses the size on the
+  map, so a page that draws grid members smaller cannot make sets come and go.
+- Each layout starts with every fixed marker at 44 px and gives a set its own
+  size once the set is a result, so the sets depend on the view and not on the
+  views before it. A new set's content is drawn and measured in the same frame.
+  Changed data, a changed template or a changed label measures again.
+- Pressing the fixed marker zooms in when a closer zoom parts its members, by
+  three levels at most unless only a larger step parts them. It never zooms out.
+- Otherwise, as for several markers at one address, the press opens the grid over
+  the map (`data-side="open"`). The grid lies next to its marker, inside the
+  visible map and clear of the controls, and may cover other markers. Its
+  columns follow the space, and it scrolls when it is larger than that space. If
+  the grid already shows, the press moves the focus into it.
+- An open grid takes the focus. A second press on the marker, a press outside,
+  Escape or a map move closes it, and focus inside it returns to the marker. The
+  button has `aria-expanded`.
+- Grids keep clear of the controls in the map's element: the zoom buttons, the
+  attribution and any other child that takes presses. `mapboxOverlap.ts` measures
+  them when the map or a control changes size and when a control comes or goes,
+  not for each frame.
+- The child with `part: "overlap"` is drawn by `OverlapSlots` in
+  `ComponentMapbox.tsx`. It follows the sets apart from the map, so a new set
+  redraws no list and writes no page state.
+- `.tt-map-overlap`, `-marker`, `-face`, `-content`, `-count`, `-tie` and `-grid`
+  are stable class names. `data-side` holds the side.
+
+Known limits: a marker behind the globe at a very low zoom counts like a visible
+one. Elements a page lays over the map from outside the map's element are not
+measured; keep them clear with `fitPadding`. While a pan runs, a grid moves with the map and
+gets a new place when the pan ends. Tests: `Maps/mapboxOverlap.test.ts` (in `test:maps`) and
+`test:map-marker-overlap:browser`.
 
 ## Camera padding and map taps (api.webpages-resolve 1.34.0)
 

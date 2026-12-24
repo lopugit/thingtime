@@ -1,10 +1,11 @@
 import React from 'react';
 import type { Location, NavigateFunction } from 'react-router';
 import { exceedsLimit, type FeatureLimits } from '~/api/utils/subscriptions/featureLimits';
-import { localQueryHref } from '../Actions/localUiAction';
+import { PAGE_SELECTION_OPS, localQueryHref } from '../Actions/localUiAction';
 import { batchSteps, isLocalEffect, isPageInput, runLocalEffect } from '../Actions/localUiEffects';
 import type { CarouselPositions } from './ComponentCarousel';
 import { componentNavigationState, componentPageHref, hasComponentBackEntry } from './componentNavigation';
+import { NOT_RUN_IN_EDIT } from './seamlessMode';
 import type { WebpageRuntime } from './webpageRuntime';
 
 type Toast = { title: string; description?: string; status: 'info' | 'success' | 'error' };
@@ -45,7 +46,7 @@ export const runPageUi = (input: Record<string, unknown>, origin: Element | null
 	if (isPageInput(input)) {
 		React.startTransition(() => {
 			if (input.op === 'query') runtime.setPageQuery(input.params, input.merge === true, input.clearSelection, input.persist === undefined ? undefined : input);
-			else if (input.op === 'toggle-member' || input.op === 'clear-selection') runtime.updatePageSelection(input);
+			else if (PAGE_SELECTION_OPS.has(String(input.op))) runtime.updatePageSelection(input);
 			else runtime.updatePageState(input);
 		});
 		return true;
@@ -55,6 +56,12 @@ export const runPageUi = (input: Record<string, unknown>, origin: Element | null
 		return true;
 	}
 	if (input.op === 'query' || input.op === 'back') {
+		if (runtime.visit) {
+			if (input.op === 'back') runtime.visit(null);
+			else if (input.params && typeof input.params === 'object' && !Array.isArray(input.params))
+				runtime.visit(input.merge === true ? { ...runtime.query, ...input.params } : { ...input.params }, input.replace === true);
+			return true;
+		}
 		if (input.op === 'back' && hasComponentBackEntry(runtime.pageId, location, location.state)) {
 			navigate(-1);
 			return true;
@@ -86,6 +93,11 @@ export const runPageUi = (input: Record<string, unknown>, origin: Element | null
 		if (typeof input.title !== 'string' || !input.title.trim()) return true;
 		const status = input.status === 'success' || input.status === 'error' ? input.status : 'info';
 		lopu({ title: input.title.trim().slice(0, 120), ...(typeof input.description === 'string' && input.description.trim() ? { description: input.description.trim().slice(0, 400) } : {}), status });
+		return true;
+	}
+	// These leave the page or change the viewer's app: not from the Builder's Edit mode.
+	if (runtime.edit && (input.op === 'search' || input.op === 'command')) {
+		lopu(NOT_RUN_IN_EDIT);
 		return true;
 	}
 	if (input.op === 'search') {

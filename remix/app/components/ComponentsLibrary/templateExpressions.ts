@@ -167,18 +167,25 @@ export const expressionUsesRandom = (value: unknown, seen: Set<object> = new Set
 	return Object.values(value).some((entry) => expressionUsesRandom(entry, seen));
 };
 
-type MemoEntry = { reads: readonly string[]; random: boolean; deps?: unknown[]; value?: unknown; failed?: TemplateExpressionError };
-const MEMO = new WeakMap<object, MemoEntry>();
+type MemoEntry = { deps?: unknown[]; value?: unknown; failed?: TemplateExpressionError };
+/** The last result of each expression node. */
+export type ExpressionMemo = WeakMap<object, MemoEntry>;
+const MEMO: ExpressionMemo = new WeakMap();
+const EXPRESSIONS = new WeakMap<object, { reads: readonly string[]; random: boolean }>();
 
 /** Evaluate with a one-entry memo per template node: the same node with the
  * same values read gives the same answer without being worked out again. An
  * expression that calls a random function is never memoised, so each draw
- * (and each list row) gets its own value. */
-export const memoisedExpression = (node: object, expression: unknown, read: (path: string) => unknown, evaluate: () => unknown): unknown => {
-	let entry = MEMO.get(node);
-	if (!entry) MEMO.set(node, (entry = { reads: [...expressionReads(expression)], random: expressionUsesRandom(expression) }));
-	if (entry.random) return evaluate();
-	const deps = entry.reads.map(read);
+ * (and each list row) gets its own value. A map marker brings its own `memo`:
+ * markers share their template's nodes, so in one memo each would replace the
+ * result of the marker before it. */
+export const memoisedExpression = (node: object, expression: unknown, read: (path: string) => unknown, evaluate: () => unknown, memo = MEMO): unknown => {
+	let known = EXPRESSIONS.get(node);
+	if (!known) EXPRESSIONS.set(node, (known = { reads: [...expressionReads(expression)], random: expressionUsesRandom(expression) }));
+	if (known.random) return evaluate();
+	let entry = memo.get(node);
+	if (!entry) memo.set(node, (entry = {}));
+	const deps = known.reads.map(read);
 	if (entry.deps && entry.deps.length === deps.length && entry.deps.every((value, index) => Object.is(value, deps[index]))) {
 		if (entry.failed) throw entry.failed;
 		return entry.value;

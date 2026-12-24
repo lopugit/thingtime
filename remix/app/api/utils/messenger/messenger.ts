@@ -146,6 +146,10 @@ export type PublicChatMessage = {
   externalSource: PublicExternalAiSource | null;
   // Lopu turn metadata (model, provider, tool calls) — null on ordinary rows
   lopu?: PublicLopuMessageMeta | null;
+  // which kind of credential wrote the row; absent on the person's own
+  writtenWith?: 'token' | 'app';
+  // The recording that this message was sent with, and whether its transcript changed since.
+  recording?: { thingId: string; changed: boolean };
 };
 
 export type CustomEmojiMap = Record<string, { name: string; image: string; animated: boolean }>;
@@ -1150,6 +1154,12 @@ export const projectMessages = async (
     };
   }
 
+  const recordings = new Map<string, PublicChatMessage['recording']>();
+  for (const doc of docs as any[]) if (doc.recordingJobId && String(doc.ownerId) === viewerId) {
+    const { recordingId, changed } = await (await import('../lopu/transcriptCheck')).transcriptForTurn(viewerId, doc.recordingJobId);
+    if (recordingId) recordings.set(doc.shareId, { thingId: recordingId, changed });
+  }
+
   const messages = docs.map((doc: any): PublicChatMessage => {
     const deleted = !!doc.crystal?.deletedAt;
     const reply = doc.crystal?.replyToId ? replyById.get(doc.crystal.replyToId) || null : null;
@@ -1184,7 +1194,9 @@ export const projectMessages = async (
       threadLastAt: thread?.lastAt ? new Date(thread.lastAt).toISOString() : null,
       createdAt: new Date(doc.createdAt).toISOString(),
       externalSource: publicExternalAiSource(doc.crystal?.externalSource),
-      lopu: publicLopuMessageMeta(doc.crystal?.lopu)
+      lopu: publicLopuMessageMeta(doc.crystal?.lopu),
+      ...(doc.writtenBy ? { writtenWith: String(doc.writtenBy).startsWith('app:') ? 'app' as const : 'token' as const } : {}),
+      ...(recordings.has(doc.shareId) ? { recording: recordings.get(doc.shareId) } : {})
     };
   });
 

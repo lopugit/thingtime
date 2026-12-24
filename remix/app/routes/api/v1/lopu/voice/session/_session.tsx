@@ -1,5 +1,6 @@
 import { json, readJsonBody, requireJsonContentType } from '~/api/http';
-import { getScopedUser } from '~/api/utils/auth/scopedUser';
+import { getScopedActor } from '~/api/utils/auth/scopedUser';
+import { getLopuPromptSettings } from '~/api/utils/settings/lopuPromptSettings';
 import { assertLopuAccess, lopuAccessResponse } from '~/api/utils/lopu/access';
 import { debitLopuUsage } from '~/api/utils/lopu/accounting';
 import { createLopuVoiceRealtimeSession } from '~/api/utils/lopu/voice';
@@ -16,7 +17,7 @@ const MAX_BODY_BYTES = 16 * 1024;
 // shape that names the rule, never the key or the provider's raw body.
 export const action = async ({ request }: { request: Request }) => {
 	if (request.method !== 'POST') return json({ ok: false, error: 'Method not allowed' }, { status: 405, headers: { ...NO_STORE, Allow: 'POST' } });
-	const user = await getScopedUser(request, 'lopu.voice');
+	const actor = await getScopedActor(request, 'lopu.voice'), user = actor?.user;
 	if (!user) return json({ ok: false, error: 'Unauthorized' }, { status: 401, headers: NO_STORE });
 	if (user.temporary) return json({ ok: false, error: 'Create an account to talk to Lopu — direct voice uses your own Secure Vault provider' }, { status: 403, headers: NO_STORE });
 	const unsupported = requireJsonContentType(request);
@@ -33,7 +34,7 @@ export const action = async ({ request }: { request: Request }) => {
 	if (access.ok === false) return lopuAccessResponse(access);
 	const body = await readJsonBody(request, MAX_BODY_BYTES);
 	try {
-		const session = await createLopuVoiceRealtimeSession(user.id, body && typeof body === 'object' && !Array.isArray(body) ? body : {});
+		const session = await createLopuVoiceRealtimeSession(user.id, body && typeof body === 'object' && !Array.isArray(body) ? body : {}, actor.kind === 'account' ? {} : { getPromptSettings: () => getLopuPromptSettings() });
 		// the session is a byo usage row of its own (minutes are not known at
 		// mint time, so zero tokens — still a row, design note §2)
 		await debitLopuUsage(user.id, { surface: 'voice-session', billing: 'byo', provider: session.provider, model: session.model, usage: null });

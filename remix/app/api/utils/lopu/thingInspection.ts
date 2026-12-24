@@ -3,6 +3,13 @@ import { createHash } from 'node:crypto';
 export type ThingInspection = { path: string; offset: number; revision?: string };
 export const THING_INSPECTION_CHARS = 4000;
 
+// The preview of a chat repeats its last message, whoever wrote it.
+export const withoutPreview = <T extends { thingtime: string[]; crystal: Record<string, any> }>(thing: T): T => {
+  if (!thing.thingtime?.includes('chat')) return thing;
+  const { lastMessage: _, ...crystal } = thing.crystal ?? {};
+  return { ...thing, crystal };
+};
+
 // Pointers are relative to the already-authorized public crystal, never the
 // storage envelope. Own-property traversal cannot follow the prototype chain.
 export function parseThingInspection(input: Record<string, unknown>): ThingInspection | undefined {

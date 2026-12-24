@@ -389,6 +389,8 @@ export const RATE_LIMIT_DEFAULTS: RateLimitConfig = {
 	'devices.node.commands': { limit: 600, windowMs: 60_000, enabled: true },
 	'devices.liveSync': { limit: 120, windowMs: 60_000, enabled: true },
 	'devices.approvals': { limit: 120, windowMs: 60_000, enabled: true },
+	// Each one is a silent push, and Apple holds back phones that get many.
+	'devices.observation-request': { limit: 20, windowMs: 10 * 60_000, enabled: true },
 	'devices.permissions': { limit: 60, windowMs: 60_000, enabled: true },
 	'devices.events': { limit: 240, windowMs: 60_000, enabled: true },
 	'devices.screen': { limit: 60, windowMs: 60_000, enabled: true },

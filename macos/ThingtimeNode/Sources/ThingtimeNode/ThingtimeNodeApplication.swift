@@ -416,11 +416,17 @@ private actor MultiAccountControlPlaneRuntime {
                 additionalConnectors: desktopChat.connectorStates()
             )
         }
+        let origin = baseURL
+        // One switch covers location history of every device.
+        let publishLocation: @Sendable () async -> Void = {
+            guard await ThingtimeAutomationSwitches.shared.isEnabled("iphone.location", origin: origin) else { return }
+            await location.publish(client: client, deviceID: deviceID)
+        }
         let scheduler = ControlPlaneScheduler(
             client: client,
             hooks: ControlPlaneSchedulerHooks(
                 makeHeartbeat: {
-                    await location.publish(client: client, deviceID: deviceID)
+                    await publishLocation()
                     return await heartbeat()
                 },
                 dispatchCommand: { command in
@@ -461,7 +467,9 @@ private actor MultiAccountControlPlaneRuntime {
             }
         }
         let checkIn: @Sendable () async -> NodeCheckIn = {
-            await NodeCheckIn.send(deviceID: deviceID) { try await client.sendHeartbeat(heartbeat()) }
+            // Not awaited: Core Location can take 15 seconds, and the status report must not wait.
+            Task { await publishLocation() }
+            return await NodeCheckIn.send(deviceID: deviceID) { try await client.sendHeartbeat(heartbeat()) }
         }
         let watcher = LiveStatusReporter {
             _ = await checkIn()

@@ -40,3 +40,10 @@ test('portable profiles preserve more than ten thousand weights per bucket', () 
   const weights = { ...fixture().weights, tags: Object.fromEntries(Array.from({ length: 10_001 }, (_, i) => [String(i), 1])) };
   assert.deepEqual(parseAlgorithmTransfer({ ...fixture(), weights }).weights, weights);
 });
+
+test('a transfer keeps the filter of an algorithm and refuses a malformed one', () => {
+  const filter = { tags: { include: ['garden'] }, authors: { exclude: ['author'] } };
+  assert.deepEqual(parseAlgorithmTransfer({ ...fixture(), filter }).filter, filter);
+  assert.equal('filter' in parseAlgorithmTransfer(fixture()), false);
+  assert.throws(() => parseAlgorithmTransfer({ ...fixture(), filter: { tags: 'garden' } }));
+});

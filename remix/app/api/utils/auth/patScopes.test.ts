@@ -72,9 +72,9 @@ test('an ancestor scope covers its descendants but never a sibling prefix', () =
 
 test('feature capabilities are in the catalog and only their literal grant covers them', async () => {
   const { PAT_CAPABILITY_SCOPE_CATALOG, PAT_ACCOUNT_SCOPE_CATALOG } = await import('./patScopes.ts');
-  assert.deepEqual(PAT_CAPABILITY_SCOPE_CATALOG.map((scope) => scope.id), ['actions.run', 'lopu.chat', 'lopu.voice', 'lopu.recordings']);
+  assert.deepEqual(PAT_CAPABILITY_SCOPE_CATALOG.map((scope) => scope.id), ['agents.publish', 'actions.run', 'lopu.chat', 'lopu.voice', 'lopu.recordings']);
   assert.equal(PAT_ACCOUNT_SCOPE_CATALOG.some((scope) => scope.capability), false);
-  for (const id of ['actions.run', 'lopu.chat', 'lopu.voice', 'lopu.recordings']) {
+  for (const id of ['agents.publish', 'actions.run', 'lopu.chat', 'lopu.voice', 'lopu.recordings']) {
     assert.equal(isKnownPatScope(id), true, id);
     assert.equal(patScopeCovers([id], id), true, id);
     // no broad grant, sibling or invented parent reaches a capability
@@ -86,7 +86,7 @@ test('feature capabilities are in the catalog and only their literal grant cover
 
 test('tick-box selection helpers keep families independent', async () => {
   const { ALL_PAT_SCOPES, normalizePatScopes, togglePatScope, patScopeSelected, patScopesIncludeCapability } = await import('./patScopes.ts');
-  assert.deepEqual([...ALL_PAT_SCOPES], ['agents.report', 'things', 'actions.run', 'lopu.chat', 'lopu.voice', 'lopu.recordings'], 'select all = every top-level entry');
+  assert.deepEqual([...ALL_PAT_SCOPES], ['agents.report', 'agents.publish', 'things', 'actions.run', 'lopu.chat', 'lopu.voice', 'lopu.recordings'], 'select all = every top-level entry');
   assert.deepEqual(normalizePatScopes(['lopu.chat', 'things.read', 'things', 'nope', 'things']), ['things', 'lopu.chat']);
   // ticking Things keeps other families
   assert.deepEqual(togglePatScope(['agents.report', 'lopu.chat'], 'things'), ['agents.report', 'things', 'lopu.chat']);

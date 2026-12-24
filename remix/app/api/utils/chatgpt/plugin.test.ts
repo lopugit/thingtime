@@ -130,6 +130,8 @@ test('MCP tool discovery preserves the complete multi-account Thingtime contract
       'get_thingtime_agent_task',
       'report_thingtime_agent_task',
       'coordinate_thingtime_agent_task',
+      'upload_thingtime_agent_file',
+      'publish_thingtime_agent_post',
       'get_thingtime_thing',
       'get_thingtime_things',
       'list_thingtime_comments',
@@ -164,9 +166,10 @@ test('MCP tool discovery preserves the complete multi-account Thingtime contract
   for (const tool of tools) {
     assert.equal(tool.inputSchema.type, 'object');
     assert.equal(tool.inputSchema.additionalProperties, false);
+    const publishes = ['upload_thingtime_agent_file', 'publish_thingtime_agent_post'].includes(tool.name);
     const expectedSecuritySchemes = tool.name === 'login_thingtime'
       ? [{ type: 'noauth' }, { type: 'oauth2', scopes: ['thingtime'] }]
-      : [{ type: 'oauth2', scopes: CHATGPT_MCP_TOOL_FEATURES[tool.name as keyof typeof CHATGPT_MCP_TOOL_FEATURES] === 'chatgpt.agent-reporting' ? ['thingtime', 'agents.report'] : ['thingtime'] }];
+      : [{ type: 'oauth2', scopes: CHATGPT_MCP_TOOL_FEATURES[tool.name as keyof typeof CHATGPT_MCP_TOOL_FEATURES] === 'chatgpt.agent-reporting' ? ['thingtime', 'agents.report', ...(publishes ? ['agents.publish'] : [])] : ['thingtime'] }];
     assert.deepEqual(tool.securitySchemes, expectedSecuritySchemes);
     assert.deepEqual(tool._meta.securitySchemes, expectedSecuritySchemes);
     assert.deepEqual(tool.outputSchema, { type: 'object', additionalProperties: true });
@@ -654,7 +657,8 @@ test('consuming a rotated refresh grant also leaves a reap date, not just revoke
   assert.deepEqual(Object.keys(pipeline.at(-1)!.$set!), ['meta.consumedAt']);
 });
 
-const reportingContext = () => ({ ...connectedContext, bundle: { ...connectedContext.bundle, connections: [{ ...connectedContext.bundle.connections[0], scopes: ['agents.report'] }] } });
+const reportingContext = (scopes = ['agents.report']) => ({ ...connectedContext, bundle: { ...connectedContext.bundle, connections: [{ ...connectedContext.bundle.connections[0], scopes }] } });
+const publishingContext = () => reportingContext(['agents.report', 'agents.publish']);
 const reportingManifest = () => ({ schemaVersion: 1, origin: 'https://thingtime.com', features: {
   'api.agent-reporting': { version: '1.0.0' }, 'api.auth-characters': { version: '1.0.0' }, 'api.agent-overview': { version: '2.0.0' }
 } });
@@ -841,6 +845,36 @@ test('private coordination returns a verified stable post receipt and keeps the 
   assert.equal(JSON.stringify(result).includes('test-token'), false);
 });
 
+
+test('file upload and post tools need reporting 1.3.0 and forward only declared fields to the fixed endpoint', async (t) => {
+  const manifest: any = reportingManifest(); const calls: any[] = [];
+  t.mock.method(globalThis, 'fetch', async (input, init) => {
+    if (String(input).includes('.well-known')) return Response.json(manifest);
+    calls.push([String(input), JSON.parse(String(init?.body))]);
+    return Response.json({ ok: true, parts: [], post: { id: 'post' } });
+  });
+  const file = { externalTaskId: 'chat', requestId: '7f985f40-f219-48f0-8ea0-8d54b71570cf', filename: 'after.png', sizeBytes: 3, parts: [{ partNumber: 1, checksumSha256: 'x' }] };
+  const post = { externalTaskId: 'chat', requestId: '7f985f40-f219-48f0-8ea0-8d54b71570c0', title: 'Pair', richText: { blocks: [] }, tags: ['agent-screenshots'], attachments: [{ uploadId: 'a' }] };
+  assert.equal((await callThingtimeTool('upload_thingtime_agent_file', file, publishingContext()) as any).status, 409);
+  assert.equal((await callThingtimeTool('get_thingtime_agent_task', { externalTaskId: 'chat', postIds: ['a'] }, reportingContext()) as any).status, 409);
+  manifest.features['api.agent-reporting'].version = '1.3.0';
+  await callThingtimeTool('upload_thingtime_agent_file', { ...file, operation: 'prepare', bytes: 'AAAA' }, publishingContext());
+  const result: any = await callThingtimeTool('publish_thingtime_agent_post', { ...post, subspaceId: 'elsewhere', acl: ['tt:all'] }, publishingContext());
+  assert.equal(result.result.post.id, 'post');
+  assert.deepEqual(calls, [
+    ['https://thingtime.com/api/v1/agents/reporting', { operation: 'upload', origin: 'https://thingtime.com', ...file }],
+    ['https://thingtime.com/api/v1/agents/reporting', { operation: 'publish', origin: 'https://thingtime.com', ...post }]
+  ]);
+  // Reporting alone never publishes, publishing alone never reports, and neither reaches the server.
+  for (const context of [connectedContext as any, reportingContext(), reportingContext(['agents.publish'])]) {
+    assert.equal((await callThingtimeTool('upload_thingtime_agent_file', file, context) as any).status, 403);
+    assert.equal((await callThingtimeTool('publish_thingtime_agent_post', post, context) as any).status, 403);
+  }
+  const refused: any = await callThingtimeTool('publish_thingtime_agent_post', { ...post, accountId: 'personal' }, reportingContext());
+  assert.match(refused.error, /independent agents\.publish scope/);
+  assert.deepEqual(refused.authorization.requiredScopes, ['agents.report', 'agents.publish']);
+  assert.equal(calls.length, 2);
+});
 
 test('child task preparation forwards only a stable parent binding identity', async (t) => {
   let submitted: any;

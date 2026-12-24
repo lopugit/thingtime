@@ -5,7 +5,9 @@
 // application fixtures and mutations use APIs.
 // Saved workspace definitions must be externally authored synthetic fixtures.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
+import { deflateSync, crc32 } from 'node:zlib';
 import { createServer } from 'node:net';
 import { createServer as createHttpServer } from 'node:http';
 import { mkdtemp, mkdir, readFile, writeFile, rm, access } from 'node:fs/promises';
@@ -63,7 +65,8 @@ const origin = `http://127.0.0.1:${ports.api}`;
 const env = { PATH: process.env.PATH || '/usr/bin:/bin', HOME: dir, TMPDIR: dir, NODE_ENV: 'development',
   HOST: '127.0.0.1', PORT: String(ports.api), MONGODB_CONNECTION_STRING: `mongodb://127.0.0.1:${ports.db}/thingtime?replicaSet=agentreporting`,
   JWT_SECRET: randomBytes(48).toString('hex'), THINGTIME_CHATGPT_CREDENTIAL_KEY: randomBytes(32).toString('base64'),
-  THINGTIME_CHATGPT_ALLOWED_ENDPOINTS: origin, THINGTIME_DATA_ENV: 'development', THINGTIME_USER_VAULT_KEY: randomBytes(32).toString('base64url') };
+  THINGTIME_CHATGPT_ALLOWED_ENDPOINTS: origin, THINGTIME_DATA_ENV: 'development', THINGTIME_USER_VAULT_KEY: randomBytes(32).toString('base64url'),
+  THINGTIME_LOCAL_ATTACHMENT_STORAGE_DIR: join(dir, 'attachments') };
 // No inherited application configuration, credentials, profile or network rules.
 function start(command, args, overrides = {}) {
   const child = spawn(command, args, { cwd: command === process.execPath ? dir : cwd, env: { ...env, ...overrides }, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -177,6 +180,9 @@ async function browserScopedConsent(cookie, attempt, username) {
     }
     // Exercise narrowing: untick the default so this grant stays reporting-only.
     await page.locator('input[value="things"]').uncheck();
+    // The boxes it covered stay ticked on their own; untick those as well.
+    const covered = page.locator('input[data-scope]:checked:not([value="agents.report"])');
+    while (await covered.count()) await covered.first().uncheck();
     const callback = page.waitForURL(`${attempt.callback}?**`);
     await page.getByRole('button', { name: 'Connect Thingtime' }).click();
     await callback;
@@ -234,6 +240,93 @@ async function verifyCoordination(bridge, identity, subspaceId, owner, stranger)
   checks.push('one Character-authored rendered coordination post retains the exact private subspace and is hidden from anonymous and outsider callers');
 }
 
+// A plain two-colour picture, so the pair is easy to tell apart in the feed.
+function syntheticPng(rgb, width = 640, height = 360) {
+  const chunk = (type, data) => { const body = Buffer.concat([Buffer.from(type), data]); const head = Buffer.alloc(4), tail = Buffer.alloc(4);
+    head.writeUInt32BE(data.length); tail.writeUInt32BE(crc32(body)); return Buffer.concat([head, body, tail]); };
+  const header = Buffer.alloc(13); header.writeUInt32BE(width, 0); header.writeUInt32BE(height, 4); header.set([8, 2, 0, 0, 0], 8);
+  const rows = Buffer.alloc((width * 3 + 1) * height);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) rows.set(y > 60 && y < 120 && x > 40 && x < 400 ? [255, 255, 255] : rgb, y * (width * 3 + 1) + 1 + x * 3);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
+}
+/** An administrator approves the owner through the ordinary admin API. An admin
+ * name is reserved at sign-up, so the allowlist belongs to a second server. */
+async function approveUploads(owner, admin) {
+  const adminPort = await port(), adminOrigin = `http://127.0.0.1:${adminPort}`;
+  const child = start(process.execPath, [join(cwd, '.output/server/index.mjs')], { PORT: String(adminPort), ADMIN_USERNAMES: admin.data.user.username });
+  try {
+    await waitFor(async () => fetch(`${adminOrigin}/.well-known/thingtime-capabilities.json`).then(r => r.ok, () => false), 'admin server', 120000);
+    await request('/api/v1/admin/users/public-uploads', { cookie: admin.cookie, targetOrigin: adminOrigin, requestOrigin: adminOrigin, body: { userId: owner.data.user.id, enabled: true } });
+  } finally { child.kill('SIGTERM'); }
+}
+async function feedScreenshot(name, cookie, slug, expected) {
+  const { AGENT_REPORTING_PLAYWRIGHT_MODULE: modulePath, AGENT_REPORTING_CHROMIUM_EXECUTABLE: executablePath } = process.env;
+  if (!modulePath || !executablePath) return;
+  const { chromium } = await import(modulePath);
+  const browser = await chromium.launch({ executablePath, headless: true, chromiumSandbox: true });
+  try {
+    const context = await browser.newContext();
+    await context.addCookies(cookie.split('; ').map(pair => { const index = pair.indexOf('='); return { name: pair.slice(0, index), value: pair.slice(index + 1), url: origin }; }));
+    const page = await context.newPage();
+    for (const [size, width, height] of [['desktop', 1280, 1000], ['mobile', 360, 800]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(`${origin}/s/${slug}`, { waitUntil: 'domcontentloaded' });
+      if (expected) {
+        await page.getByText(expected.title).first().waitFor({ timeout: 60000 });
+        await page.getByText(expected.title).first().scrollIntoViewIfNeeded(); // pictures load lazily
+        await page.waitForFunction(count => [...document.images].filter(image => image.src.includes('/attachments/content') && image.naturalWidth > 0).length >= count, expected.images, { timeout: 60000 });
+      } else await delay(5000);
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'The feed has no horizontal overflow');
+      await page.screenshot({ path: join(evidenceDir, `agent-posts-${name}-${size}.png`), fullPage: true });
+    }
+  } finally { await browser.close(); }
+}
+async function verifyPosts(bridge, identity, owner, stranger, slug, prepareOther) {
+  const run = promisify(execFile);
+  const files = [];
+  const measure = bytes => ({ sizeBytes: bytes.length, parts: [{ partNumber: 1, checksumSha256: createHash('sha256').update(bytes).digest('base64') }] });
+  for (const [label, rgb] of [['before', [200, 90, 70]], ['after', [60, 140, 110]]]) {
+    const path = join(dir, `${label}.png`), bytes = syntheticPng(rgb); await writeFile(path, bytes);
+    files.push({ label, path, args: { ...identity, requestId: randomUUID(), filename: `${label}.png`, contentType: 'image/png', ...measure(bytes) } });
+  }
+  const refused = await mcp(bridge, 'upload_thingtime_agent_file', files[0].args);
+  assert.equal(refused.value.status, 403, `An owner without upload approval cannot upload through an agent (${refused.value.status}: ${String(refused.value.error).slice(0, 200)})`);
+  await approveUploads(owner, await request('/api/v1/auth/register', { body: { username: 'reportadmin' + randomBytes(6).toString('hex'), email: `reportadmin${randomUUID()}@example.invalid`, password: randomBytes(32).toString('hex') } }));
+  const put = async (path, part) => Number((await run('curl', ['-sS', '-o', '/dev/null', '-w', '%{http_code}', '-T', path, ...Object.entries(part.headers).flatMap(([key, value]) => ['-H', `${key}: ${value}`]), part.url])).stdout);
+  for (const file of files) {
+    const started = await tool(bridge, 'upload_thingtime_agent_file', file.args);
+    assert.equal(started.parts.length, 1); file.uploadId = started.upload.uploadId; file.part = started.parts[0];
+  }
+  assert((await put(files[1].path, files[0].part)) >= 400, 'An upload URL refuses other bytes');
+  const expired = new URL(files[0].part.url);
+  for (const key of expired.searchParams.keys()) if (/exp/i.test(key)) expired.searchParams.set(key, '1');
+  assert.notEqual(expired.href, files[0].part.url);
+  assert((await put(files[0].path, { ...files[0].part, url: expired.href })) >= 400, 'An expired upload URL is refused');
+  const post = { ...identity, requestId: randomUUID(), title: 'Synthetic before and after', tags: ['agent-screenshots'],
+    richText: { blocks: [{ type: 'paragraph', data: { text: 'The <b>heading</b> moved. Made-up pictures.' } }] },
+    attachments: files.map(({ uploadId, label }) => ({ uploadId, title: label })) };
+  const early = await mcp(bridge, 'publish_thingtime_agent_post', post); assert(early.error, 'A post waits for its files');
+  for (const file of files) assert.equal(await put(file.path, file.part), 200);
+  const other = await prepareOther();
+  assert.equal((await mcp(bridge, 'publish_thingtime_agent_post', { ...post, ...other })).value.status, 404, 'Another task cannot use these files');
+  await feedScreenshot('before', owner.cookie, slug, null);
+  const published = await tool(bridge, 'publish_thingtime_agent_post', post);
+  assert.deepEqual(published.post.attachments.map(a => a.id), files.map(f => f.uploadId));
+  assert.equal(published.post.crystal.richText.blocks.length, 1); assert.equal(published.receipt.status, 'complete');
+  assert((await put(files[0].path, files[0].part)) >= 400, 'A used upload URL is refused');
+  assert.equal((await tool(bridge, 'publish_thingtime_agent_post', post)).post.id, published.post.id, 'A retry returns the same post');
+  assert.equal((await mcp(bridge, 'publish_thingtime_agent_post', { ...post, title: 'Changed' })).value.status, 409);
+  assert.equal((await mcp(bridge, 'publish_thingtime_agent_post', { ...post, requestId: randomUUID() })).value.status, 409, 'A file belongs to one post');
+  assert((await tool(bridge, 'publish_thingtime_agent_post', { ...identity, requestId: randomUUID(), title: 'A later note', text: 'Text only' })).post.id !== published.post.id);
+  assert.equal((await tool(bridge, 'get_thingtime_agent_task', { ...identity, postIds: [published.post.id] })).posts[0].attachments.length, 2);
+  assert.equal((await mcp(bridge, 'get_thingtime_agent_task', { ...identity, ...other, postIds: [published.post.id] })).value.status, 404);
+  const path = '/api/v1/things?id=' + encodeURIComponent(published.post.id);
+  assert.equal((await request(path, { cookie: owner.cookie })).data.post.attachments.length, 2);
+  for (const cookie of [undefined, stranger.cookie]) assert.equal((await request(path, { cookie, status: null })).response.status, 404);
+  await feedScreenshot('after', owner.cookie, slug, { title: post.title, images: 2 });
+  checks.push('a task Character publishes further posts with curl-uploaded files, rich text and tags; retries, other bytes, expired or used URLs, other tasks, changed payloads and outsiders are refused');
+}
+
 async function scopedReconnect(owner, stranger, plain) {
   const old = await tool(plain.bridge, 'list_thingtime_accounts', {});
   const accountId = old.defaultAccountId;
@@ -246,6 +339,7 @@ async function scopedReconnect(owner, stranger, plain) {
   assert.equal(scope, 'thingtime offline_access agents.report');
   const metadata = (await request('/.well-known/oauth-authorization-server')).data;
   assert.equal(metadata.issuer, origin); assert(metadata.scopes_supported.includes('agents.report'));
+  assert(metadata.scopes_supported.includes('agents.publish'));
   assert(!(await request('/.well-known/oauth-protected-resource')).data.scopes_supported.includes('agents.report'));
   const refresh = async (token, override, status = 200) => (await request(`${oauthBase}/token`, { form: new URLSearchParams({ grant_type: 'refresh_token', client_id: plain.clientId, refresh_token: token, resource, ...override }), status })).data;
   assert.equal((await refresh(plain.refresh, { scope }, 400)).error, 'invalid_scope');
@@ -315,6 +409,25 @@ async function scopedReconnect(owner, stranger, plain) {
   assert.match(missing.value.error, /Prepare this stable task identity first/);
   checks.push('real native-style scope challenge, explicit consent, cancel and wrong browser/origin refusal, PKCE/replay fencing, single PAT, rotation, least privilege and unchanged old grant');
   return { bridge: rotated.access_token, refresh: rotated.refresh_token, patId: minted[0], accountId: linked.defaultAccountId, refreshGrant: refresh };
+}
+// A reporting grant is refused for files and posts until the owner approves
+// agents.publish on a new connection.
+async function publishStepUp(owner, plain, bridge, identity) {
+  const file = await mcp(bridge, 'upload_thingtime_agent_file', { ...identity, requestId: randomUUID(), filename: 'a.png', sizeBytes: 1 });
+  const post = await mcp(bridge, 'publish_thingtime_agent_post', { ...identity, requestId: randomUUID(), title: 'Refused' });
+  assert.equal(file.value.status, 403); assert.equal(post.value.status, 403); assert.match(post.value.error, /independent agents\.publish/);
+  const scope = /scope="([^"]+)"/.exec(post.challenge)?.[1];
+  assert.equal(scope, 'thingtime offline_access agents.report agents.publish');
+  const attempt = await oauthAttempt(owner.cookie, scope, plain);
+  assert.match(attempt.page, /Requested permissions[\s\S]*Publish agent posts and files[\s\S]*Optional access rules/);
+  const consent = async (signed, intent) => (await request(`${oauthBase}/authorize`, { cookie: owner.cookie, form: new URLSearchParams({ request: signed, intent }) })).data;
+  const approved = await consent((await consent(attempt.signed, 'prepare')).request, 'complete');
+  const exchanged = await attempt.exchange(new URL(approved.redirectUri).searchParams.get('code'));
+  assert.equal(exchanged.scope, scope);
+  const { defaultAccountId: accountId } = await tool(exchanged.access_token, 'list_thingtime_accounts', {});
+  assert.deepEqual((await tool(exchanged.access_token, 'get_thingtime_profile', { accountId })).token.scopes, ['agents.report', 'agents.publish']);
+  checks.push('agents.report alone is refused for uploads and posts; an explicit agents.publish approval on a new connection admits them');
+  return { bridge: exchanged.access_token, identity: { ...identity, accountId } };
 }
 async function verifyAlgorithmScale(owner, stranger) {
   const created = [];
@@ -680,6 +793,12 @@ try {
     assert.equal(read.records[0]?.crystal?.title, 'Created after scoped OAuth');
     assert.equal(read.records[0]?.author?.id, prepared.binding.characterId);
     await verifyCoordination(upgraded.bridge, identity, syntheticWorkspace.subspaceId, owner, stranger);
+    const publisher = await publishStepUp(owner, plain, upgraded.bridge, identity);
+    await verifyPosts(publisher.bridge, publisher.identity, owner, stranger, space.subspace.slug, async () => {
+      const second = { externalTaskId: 'scoped-oauth-acceptance-second' };
+      await tool(upgraded.bridge, 'prepare_thingtime_agent_task', { ...identity, ...second, displayName: 'Second synthetic reporter', workspace: syntheticWorkspace });
+      return second;
+    });
     const privateGrant = (await request('/api/v1/tokens', { cookie: owner.cookie, status: 201, body: {
       name: 'Synthetic private reporting acceptance', scopes: ['agents.report'], visibility: 'private'
     } })).data;

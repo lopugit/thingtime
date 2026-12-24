@@ -1579,7 +1579,7 @@ const webpageSchema: ThingtimeSchema = {
 		{ name: 'forkOf', type: 'string', required: false, description: 'shareId of the webpage this one was forked from (provenance only).' },
 		{ name: 'previewBg', type: 'string', required: false, description: 'Optional CSS background for the page canvas.' },
 		{ name: 'viewport', type: 'string', required: false, description: '"app" fills the area under the top bar, hides the footer and lets only the page’s own blocks scroll. Absent: an ordinary scrolling page.' },
-		{ name: 'activationAction', type: 'record', required: false, description: 'Optional owner-only Action to run when a saved private page opens or its configured civil date changes.' },
+		{ name: 'activationAction', type: 'record', required: false, description: 'Optional owner-only Action to run when a saved private page opens or its configured civil date changes. Its readAfter lists the Actions of the sources that depend on it.' },
 		{
 			name: 'blocks',
 			type: 'record',
@@ -1736,7 +1736,7 @@ const actionSchema: ThingtimeSchema = {
 			required: true,
 			description:
 				`Ordered step list, each { op: ${ACTION_STEP_OPS.join(' | ')}, … }. ` +
-				'things.create { schema, values }; things.ensure { schema, key, values, folderId?, each?, matchFields? }; things.get { id }; things.search { schema?, limit? }; ' +
+				'things.create { schema, values }; things.ensure { schema, key, values, folderId?, each?, matchFields? }; things.get { id }; things.search { schema?, folderId?, limit? }; ' +
 				'things.update { id, values }; actions.invoke { action, inputs? }; lookup { provider, credentialId, query }; return { value }. ' +
 				'Values are literal JSON, whole-value refs, or ttConcat compositions.'
 		},
@@ -4279,6 +4279,29 @@ const signInAliasThingSchema: ThingtimeSchema = {
 	example: { alias: 'dev', passkeyName: true, lastUsedAt: '2026-12-12T01:21:00.000Z' }
 };
 
+// A chosen name in a Thing's address. Names accumulate per Thing, so each is its
+// own row (child of the Thing by targetId). Uniqueness per owner rides uniqueKeys
+// ('urlName:<ownerId>:<name>'). PROTECTED: a name decides which Thing an address opens.
+const urlNameThingSchema: ThingtimeSchema = {
+	id: 'url-name',
+	version: 1,
+	kind: 'crystal',
+	collection: null,
+	title: 'URL name',
+	summary: 'A chosen name that opens one of its owner\'s Things, like /p/route-planner.',
+	detail:
+		'Managed via GET/POST /api/v1/things/url-names. `<username>/<name>` opens the Thing for everyone who may ' +
+		'already see it, and `<name>` alone does so for the owner. The owner can move a name to another of their ' +
+		'Things, so an address stays the same when a page is rebuilt. A name never grants access. The generic ' +
+		'things CRUD refuses this kind end to end.',
+	createdVia: 'POST /api/v1/things/url-names',
+	fields: [
+		{ name: 'name', type: 'string', required: true, description: 'Lowercase letters, numbers and single dashes; unique for its owner.' },
+		{ name: 'setAt', type: 'string', required: true, description: 'ISO timestamp of the last set; the newest name of a Thing is its primary one.' }
+	],
+	example: { name: 'route-planner', setAt: '2026-12-24T09:00:00.000Z' }
+};
+
 // ---------------------------------------------------------------------------
 // System kinds — the satellite collections collapsing into things (see
 // TODO/claude-todo/22-everything-is-a-thing-collections.md). These kinds are
@@ -4413,6 +4436,8 @@ export const PROTECTED_THINGTIME = [
   'passkey-app-link',
   // an alias decides which account a sign-in name reaches (auth/signInAliases.ts)
   'sign-in-alias',
+  // a name decides which Thing an address opens (things/urlNames.ts)
+  'url-name',
   // Embed SDK things (api/utils/things/embeddedThings.ts) are owned by
   // /api/v1/embed/things end to end — version-checked writes, their own
   // audience field. Protected so generic /things CRUD cannot forge or edit
@@ -4450,7 +4475,7 @@ export const isProtectedThingtime = (ids: string[]): boolean => ids.some((id) =>
 // unreachable, unaccounted, and never pruned again — so create/run/delete
 // cycles would re-open exactly the unbounded accumulation the retention cap
 // closes. Cascading is also the only way an owner can ever remove them.
-export const CASCADE_CHILD_THINGTIME = ['sync-source-index', 'sync-source-observation', 'post-discovery', ATTACHMENT_THINGTIME, THING_METADATA_KIND, THING_STORAGE_POLICY_KIND, THING_DEVICE_STORAGE_POLICY_KIND, 'comment', 'reaction', 'save', 'action-run', 'scheduled-task-run', UPDOWN_THINGTIME, 'lopu-recording-job', 'lopu-recording-reminder', 'lopu-reminder'] as const;
+export const CASCADE_CHILD_THINGTIME = ['sync-source-index', 'sync-source-observation', 'post-discovery', ATTACHMENT_THINGTIME, THING_METADATA_KIND, THING_STORAGE_POLICY_KIND, THING_DEVICE_STORAGE_POLICY_KIND, 'comment', 'reaction', 'save', 'action-run', 'scheduled-task-run', 'url-name', UPDOWN_THINGTIME, 'lopu-recording-job', 'lopu-recording-reminder', 'lopu-reminder'] as const;
 
 // Messenger kinds are owned by /api/v1/chats* end to end. Create/update are
 // already refused by the missing crystal sanitizers, and DELETE must be too:
@@ -4543,6 +4568,13 @@ const feedAlgorithmThingSchema: ThingtimeSchema = {
       type: 'record',
       required: true,
       description: '{ types, tags, authors } weight maps — open keys, so the shape stays a record.'
+    },
+    {
+      name: 'filter',
+      type: 'record',
+      required: false,
+      description:
+        'Which posts this algorithm draws from: { tags, authors, types, subspaces }, each { include, exclude } lists. Owner-only; absent means every visible post.'
     },
     { name: 'eventCount', type: 'number', required: true, description: 'Engagement events trained on.' },
     { name: 'lastTrainedAt', type: 'date', required: false, description: 'Last training time.' },
@@ -4785,6 +4817,7 @@ export const thingtimeSchemas: ThingtimeSchema[] = [
   passkeyThingSchema,
   passkeyAppLinkThingSchema,
   signInAliasThingSchema,
+  urlNameThingSchema,
   // messenger kinds (dedicated endpoints only — no generic sanitizers)
   communitySchema,
   communityMemberSchema,
@@ -6886,6 +6919,8 @@ const sanitizeActionSteps = (
 				if (!(ACTION_SEARCH_SORT_DIRECTIONS as readonly string[]).includes(dir)) return fail(400, `Step ${stepIndex} sort.dir must be asc or desc`);
 				step.sort = { field, dir };
 			}
+			// folderId: only rows directly in that folder. Empty is no condition.
+			if (!failure && raw.folderId !== undefined && raw.folderId !== null && !(typeof raw.folderId === 'string' && !raw.folderId.trim())) failure = checkRefString(raw.folderId, 'folderId');
 			if (!failure) failure = requireCapability(stepIndex, 'things.read', typeof step.schema === 'string' ? step.schema : undefined);
 		} else if (op === 'things.update') {
 			failure =
@@ -7293,7 +7328,8 @@ const sanitizeFeedAlgorithmCrystal = (input: Record<string, unknown>): { ok: tru
       // honest if the kind ever becomes generically writable.
       shared: input.shared === true,
       listed: input.shared === true && input.listed === true,
-      description: boundedString(input.description, 300) || ''
+      description: boundedString(input.description, 300) || '',
+      ...(input.filter && typeof input.filter === 'object' && !Array.isArray(input.filter) ? { filter: input.filter } : {})
     }
   };
 };

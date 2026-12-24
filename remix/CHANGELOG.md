@@ -13,6 +13,281 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-25: **An edit made during the first save of a page is kept, in one page.**
+  Saving somebody else's page or a built-in page for the first time makes your
+  own copy. An edit made while that save was on its way was lost when the Builder
+  opened the copy, or the next save made a second page. The edit now stays, and
+  the next save updates the copy. **Claude (AI)**
+- 2026-12-25: **Saving a Thing works again from the desktop app on an older server.**
+  A server from before 9 November 2026 has no storage choices for a Thing. The
+  app then asks that server for its list of features, and the browser refused
+  the request with "Illegal invocation", so the save stopped. **Claude (AI)**
+- 2026-12-25: **The first reload of a page with a URL name keeps your place.**
+  A page opened by its id or short name saved its scroll position under that
+  address, but a reload looked under the full name and started at the top. Both
+  addresses now share one saved position. **Claude (AI)**
+- 2026-12-25: **The Builder's bar stays where it is.** In a wide window,
+  **Interact** removed Components and Elements, so the centered bar moved and a
+  second press at the same point could reach **Deploy**, which saves the page.
+  Now nothing in the bar moves when you press Select, Interact, View, Layout,
+  Builder or Edit: what does not work there stays, off, and says why. **Back to
+  live** and "Saving draft…" stand above the bar. **Deploy** and **Visit** on a
+  page without unsaved changes open it without a new version. **Claude (AI)**
+- 2026-12-25: **A page with a URL name keeps its data when you open it by its id.**
+  Opening a named page by its id, its page key or its short name changed the
+  address to the full name as a navigation. That started the page state again and
+  dropped the result of the page setup, so sources failed with "Input … is
+  required". The address now changes without a navigation: page state, filters,
+  the setup, reads and the Back button stay as they are, also when you set,
+  change, move or free a name while the page is open. Unsaved page edits stay too.
+  If another Thing takes the name that opened the page, the page loads again by
+  its id. Back in an app also finds its entry after the address changed. **Claude (AI)**
+- 2026-12-25: **A page that was saved somewhere else no longer stops at "Couldn't
+  run the page setup."** A private page with a daily run now reads itself once
+  and runs with the saved version. The run route names this case with the reason
+  `activation-page-changed` (`api.actions-run` 1.54.0). **Claude (AI)**
+
+- 2026-12-25: **A credential reaches a conversation or a recording only with its
+  scope and inside its own limits.** The chat and recordings routes keep to the
+  read limit, the audience and "only its own things". Chats and messages are read
+  in Messages; as Things they need `lopu.chat` and are Lopu's. Voice writes into a
+  chat that the credential started, a transcript page needs `things.create`, and
+  a receipt names a Thing that the reader may read. In a chat that it started, a
+  credential with a read limit has its own messages, and the owner's when the
+  owner grants it the chat. A credential with a limit deletes a chat when it
+  wrote every message in it. The direct chat is always the owner's. **Chat with Lopu** says that
+  it covers every Lopu chat of the account (`api.lopu-chats` 1.9.1,
+  `api.lopu-chats-update` 1.7.1, `api.lopu-chats-delete` 1.2.1,
+  `api.lopu-chats-reply` 1.29.1, `api.lopu-voice-reply` 1.6.2,
+  `api.lopu-voice-capture` 1.2.1, `api.lopu-recordings` 1.8.2, `api.things`
+  1.90.1, `api.things-search` 1.9.1). The owner's session manages the audience
+  of a conversation (`api.things-acl` 1.1.4). A URL name gives every token the
+  same answer when it may not write it (`api.thing-url-names` 1.0.1). **Claude (AI)**
+- 2026-12-25: **Things can have a name in their address.** **URL name** on the
+  menu of every Thing you own, and in the Builder's page settings, gives it an
+  address such as `/p/ada/route-planner`. The name can move to another of your
+  Things, so the address stays when a page is built again. Ids keep working, and
+  a name shares nothing. A new id cannot start with another account's username
+  and a slash (`api.thing-url-names` 1.0.0, `api.things` 1.90.0,
+  `api.webpages-resolve` 1.40.0). See `docs/url-names.md`. **Claude (AI)**
+- 2026-12-25: **Grids of map markers no longer swallow their neighbours.** With
+  `markerOverlap: "group"`, only markers that cover each other share a fixed
+  marker. A grid is drawn where it has room inside the map; without room only
+  the fixed marker shows, and pressing it zooms in, or opens its grid over the
+  map when zooming cannot part the markers. Grids also keep clear of the zoom
+  buttons and the attribution. **Claude (AI)**
+- 2026-12-24: **Location history costs far less, and you can ask for it.**
+  Devices can send many fixes in one request (`api.devices-node-observations`
+  1.1.0). An iPhone records when it moves, keeps fixes on the phone and uploads
+  them together in the background, with no policy read or capability download
+  for each fix. **Request location now** on a phone's page asks it for a fresh
+  fix and everything it has saved (`api.devices-observations` 1.1.0). A Mac
+  reports its location when it starts, wakes or reconnects. The **Location
+  history** switch now covers both.
+  [Notes](../NOTES/device-location-upload-cost-2026-12-24.md). **Claude (AI)**
+- 2026-12-25: **A page opened straight in the Builder's Edit mounts once.** It
+  used to mount again when the editor had loaded, so its mount effects ran twice.
+  **Claude (AI)**
+- 2026-12-25: **In the Builder's Edit, Interact hides the selected block's
+  toolbar.** On a phone it covered the next button, so a tap there did not reach
+  the page. The block stays selected, and **Select** brings the toolbar back.
+  **Claude (AI)**
+- 2026-12-25: **An agent can publish posts with files.** A task Character can
+  publish further posts in its bound private subspace, with rich text, tags and
+  files, through `upload_thingtime_agent_file` and
+  `publish_thingtime_agent_post`. The host sends each file to a short-lived
+  signed URL, and a retry never makes a second post. It needs the new
+  permission **Publish agent posts and files** (`agents.publish`) as well as
+  `agents.report`; it starts unticked and connections that already exist never
+  gain it (`api.agent-reporting` 1.3.0, `api.chatgpt-mcp` 2.3.0, `api.tokens`
+  1.4.0, `api.chatgpt-oauth-authorize` 1.6.0). **Claude (AI)**
+- 2026-12-25: **A feed algorithm can say which posts it shows.** Tags, people,
+  post types and subspaces can each be set to Show or Hide, when an algorithm is
+  created or later from **Choose its posts** in the algorithm menu. The feed
+  applies the filter in its query, inside every existing access rule, and then
+  ranks as before. An algorithm without a filter is unchanged. Only the owner
+  sees a filter: shared previews, the directory and copies by other people leave
+  it out (`api.algorithms` and `api.algorithms-update` 1.3.0, `api.things-feed`
+  1.13.0, `api.things-export` 1.21.0, `api.things-import` 1.18.0). **Claude (AI)**
+- 2026-12-25: **A numeric summary can be limited to one folder.** `GET
+  /api/v1/things` with `maxCrystalField` accepts the `folder` of a Things list and
+  gives the list's answers for a folder it cannot use. It refuses a blank or
+  repeated `folder`, so the limit is never dropped (`api.things` 1.89.0).
+  **Claude (AI)**
+- 2026-12-25: **Map markers can keep clear of each other.** With
+  `markerOverlap: "group"` on `tt-mapbox`, markers that would overlap become one
+  marker with their number, tied to a grid of the markers themselves. A child
+  with `part: "overlap"` draws that marker, and the new expression `ranges`
+  writes numbers such as "8, 11-14" (`api.webpages-resolve` 1.39.0,
+  `api.things` 1.88.0, `api.things-update` 1.47.0, `api.actions-run` 1.53.0).
+  **Claude (AI)**
+- 2026-12-24: **A turn of Lopu reads the owner's messages and those of the
+  credential that asks.** Messages that another access token or app wrote stay
+  out, with their files and tool receipts; the owner's own turns, scheduled ones
+  too, read only the owner's messages. Such a message has one quiet line in the
+  chat. A reply is continued by the one that asked for it
+  (`api.lopu-chats-reply` 1.29.0, `api.chats-messages` 1.10.0).
+  **Claude (AI)**
+- 2026-12-24: **Sending a recording to Lopu needs the owner's session.** The
+  `send-to-lopu` operation of `/api/v1/lopu/recordings` follows the rule of
+  `/api/v1/things/actions`: an access token or a connected app gets 401
+  (`api.lopu-recordings` 1.8.1). **Claude (AI)**
+- 2026-12-24: **The id of a deleted Thing stays with its account.** A new Thing
+  of another account cannot take it: the answer is the one for an id that is in
+  use (POST 409, PUT 404). The owner can create it again or recover it from
+  History. A limited access token, or an app with its own data, can use the id
+  again for a Thing that it made, or deleted and may also change
+  (`api.things` 1.87.1). A shared page
+  leaves a Component out when the owner's own one of that name is not open to the
+  reader. The integration suites no longer sleep through an hourly limit.
+  **Claude (AI)**
+- 2026-12-24: **A Shift click selects a range of rows.** In any Builder list
+  whose rows opt in with `range: true`, a Shift click, or Shift with Space on
+  the focused row, ticks every row from the one ticked last to this one, in the
+  order on screen. The new `$ui` operation `set-members` replaces, adds or
+  removes many rows at once, for Select all. Ticking one row now draws that row
+  only, not every row of the list. Template schema 1.18.0,
+  `api.webpages-resolve` 1.38.0. **Claude (AI)**
+- 2026-12-24: **One order for Things with the same name.** When several Things of
+  one owner hold the same key, name or route, the one that answers no longer
+  depends on the last save. A Thing made by a limited access token, or as an
+  app's own data, gives way to any other holder. Then come the highest version
+  (not for a page), the newest one and the smallest id. An owner with two pages
+  under one key now gets the page that was created last. The id of a Thing that
+  gives way answers only when its owner has nothing with that name. A limited
+  token cannot change the key or name of an Action, Component, schema or page that
+  it did not make; it can still change the content (`api.things` 1.87.0,
+  `api.things-update` 1.46.5,
+  `api.webpages-resolve` 1.37.3, `api.actions-run` 1.52.6, `api.things-fork`
+  1.11.3, `api.webpages-suites-install` 1.8.1, `api.users-profile` 1.4.1).
+  **Claude (AI)**
+- 2026-12-24: **Changes by id follow what the token may read.** A Thing outside
+  an access token's read limit answers 404 to every change, as an unknown id
+  does. A token or connected app without `things.read` can still change a Thing;
+  the answer holds its id, kind, revision and dates, and who can see the Thing
+  stays with its owner (`api.things` 1.86.5, `api.things-update` 1.46.4,
+  `api.things-acl` 1.1.3, `api.things-delete` 1.2.1, `api.things-share` 1.6.1,
+  `api.actions-run` 1.52.5). **Claude (AI)**
+- 2026-12-24: **A run of an Action follows the token's permissions.** An access
+  token or connected app with only "Run actions" runs the owner's own Actions.
+  To run an Action that someone else made, or to save an Action, it also needs
+  every permission that the Action declares (`api.actions-run` 1.52.4,
+  `api.things` 1.86.4, `api.things-update` 1.46.3). A connected app now runs
+  Actions with its own permissions. A token with only `agents.report` can
+  prepare a new agent task again. **Claude (AI)**
+- 2026-12-24: **Browser caches follow the account.** Comment threads and the
+  connections feed are now cached per account, and logout deletes every cache
+  that the app can read again, the CI dashboard's copy included. Logout no
+  longer resets the view choices of a Thing's page. **Claude (AI)**
+- 2026-12-24: **An account that shares Things can be backed up again.** A backup
+  stopped with "Account inventory identity is ambiguous" when a Thing had an
+  access entry for a person, a group or a token, because the id of such an
+  entry holds a slash. The entry stays out of the backup, as before.
+  **Claude (AI)**
+- 2026-12-24: **Map markers stay while their source reads again.** After any
+  Action, a map whose source has several pages dropped to the first page and
+  filled up again. It now keeps the complete result until the new read ends,
+  then replaces it once. A first read still shows its pages as they come.
+  **Claude (AI)**
+- 2026-12-24: **Important stops keep their place when free days are short.**
+  Since `api.maps` 1.7.1, `optimize` with soft priorities (`prefer`) left out
+  priority 1 stops for less important ones when a route of about 150 stops or
+  more did not fit in the listed days. On 96 made-up routes with free days for
+  nine tenths of the work it left out 23 priority 1 stops; 1.7.2 leaves out 1,
+  and 1.7.0 left out 2. Days with more important stops now come first, and a plan
+  of one day is about as short as in 1.7.0 again: 1.7.1 made some up to 5%
+  longer. See `docs/route-plan-quality.md`. **Claude (AI)**
+- 2026-12-24: **Route plans on your free days are better.** `POST /api/v1/maps`
+  `optimize` (`api.maps` 1.7.1) searches more thoroughly in the same time when a
+  request lists free days, has dates on stops or uses priority levels. On 176
+  made-up routes it needs 2,925 working days instead of 3,040, and the median
+  distance is 2.3% above that of a much longer search instead of 5.5%. Without a
+  start point it now picks a central one. Other requests get the same reply as
+  before. See `docs/route-plan-quality.md`. **Claude (AI)**
+- 2026-12-24: **A key or name means your own Thing first.** An Action key,
+  Component key, page key or schema name finds the Thing of its owner, or the one
+  that ships with Thingtime, before a Thing of another person with that id. Links
+  and references by the id of another person's Thing work as before. A name
+  whose Thing the reader or token may not use is missing. The Action page and
+  Lopu's `create_data` follow the same order, and a copied app starts only an
+  Action of its owner. A new Action, Component, page or schema may not take an id that is a name of a
+  built-in part or of another person's public Thing (409). APIs: `api.things`
+  1.86.1, `api.things-fork` 1.11.1, `api.actions-run` 1.52.2,
+  `api.webpages-resolve` 1.37.1.
+  **Claude (AI)**
+- 2026-12-24: **Shared pages read the database less.** The parts of a shared page
+  are now looked up together instead of one at a time, for page loads, Action
+  runs, shared reads, media and copies. A page with 60 Components, three Things
+  and three Components shared with a group went from 193 to 54 reads when it
+  opens and from 177 to 42 for an Action run. Who can read what is unchanged,
+  and access is still read again on every visit. **Claude (AI)**
+- 2026-12-24: **A page with an activation reads its sources once when it
+  opens.** Before, every source was read, and then read again when the
+  activation Action returned. Now a source that needs a key from the activation
+  waits for it, with its last content on screen, and the others are read again
+  only if the Action may have written something. The new `readAfter` on
+  `activationAction` names the sources that depend on it. APIs: `api.things`
+  1.86.0, `api.things-update` 1.46.0, `api.webpages-resolve` 1.37.0. See
+  `docs/builder-browser-actions.md`. **Claude (AI)**
+- 2026-12-24: **A token runs only the Actions it can read.** An access token
+  with read limits keeps them inside an Action run: searches, schemas by name
+  and `things.ensure` follow the same rule as the Things list. Tokens without
+  read limits and signed-in accounts work as before. To let a limited token run
+  an Action, share the Action and the schemas it uses with it. An Action that
+  runs with its owner's access searches only a folder that is written in the
+  Action or that the owner approved. API: `api.actions-run` 1.52.1.
+- 2026-12-24: **Copy a whole app in one step.** Pages and app folders you can
+  read now have **Copy this app**. It copies every page, Component, Action and
+  schema into a new private app folder, also the ones that no page uses, and
+  leaves the saved data with its owner. Automatic runs stay off unless you tick
+  them. If a part is not shared with you, nothing is copied and a list says what
+  is missing. A link to an app's folder copies the parts shared by link that its
+  start page leads to; the dialog only counts the others. Guide:
+  `docs/copy-an-app.md`. APIs: `api.things-fork` 1.11.0.
+  **Claude (AI)**
+- 2026-12-24: **Planning a large route no longer holds up the server.** `POST
+  /api/v1/maps` `optimize` (`api.maps` 1.7.0) calculates in a thread of its own,
+  so other requests are answered meanwhile. A calculation may take up to 285
+  seconds instead of 15, so 3,000 stops with 50,000 free days get a plan instead
+  of 503. People with large routes take turns, and an error in a calculation
+  fails that request only. Plans are the same as before. See `docs/maps.md`.
+  **Claude (AI)**
+- 2026-12-24: **An app can fill its own data folder when a page opens, and look
+  in one folder only.** An Action that a private page runs by itself now knows
+  `$app.dataFolderId`, the same folder as a button on that page. A
+  `things.search` step keeps `folderId` and returns only the rows directly in
+  that folder; before, the field was dropped without a word. It only narrows a
+  search. APIs: `api.actions-run` 1.52.0, `api.things` 1.85.0,
+  `api.things-update` 1.45.0. **Claude (AI)**
+- 2026-12-24: **Maps with many markers stay quick.** A marker draws again only
+  when something it reads can have changed. A filter the markers do not read and
+  zooming no longer redraw them, nor does typing elsewhere in the Component that
+  holds the map. What markers show is the same as before. **Claude (AI)**
+- 2026-12-24: **One rule for what a shared page includes.** A shared page reads
+  only what both its authors and its visitor may read. Your own private parts and
+  other people's public Components work as before. If a page uses another
+  person's Component that shows Things you cannot open, that part now says
+  "Thing not found": ask its author to share those Things with you. APIs:
+  `api.actions-run` 1.51.1, `api.webpages-resolve` 1.36.1, `api.things` 1.84.3,
+  `api.things-fork` 1.9.3, `api.things-export` 1.19.1,
+  `api.attachment-content` 1.20.1, `api.attachment-archive` 1.1.1. **Claude (AI)**
+- 2026-12-24: **An imported app uses its own Things.** When you import an app
+  from a file, the requests, conditions and calculations in its Actions now
+  point at the imported Things and the imported folder. Before, they kept the
+  original's ids, so lists stayed empty and saves were refused. APIs:
+  `api.things-import` 1.16.1. **Claude (AI)**
+- 2026-12-24: **A copied app uses its own Things.** When you copy an app, the
+  requests, conditions and calculations in its Actions now point at the copied
+  Things. Before, they kept the original's ids, so lists stayed empty and saves
+  were refused. APIs: `api.things-fork` 1.9.2. **Claude (AI)**
+- 2026-12-24: **Cards can remember that you folded them.** `persist` and
+  `persistScope` now also work on a `$ui` step with `item`, so one card's state
+  survives a reload for the same viewer, page and list. A card that is filtered
+  out, on another page or missing from a failed or partial load keeps it; a
+  source Action that returns `listComplete: true` lets deleted items go. Lists
+  inside lists also keep their unchanged rows: changing one inner row redraws
+  only that row, and its new state always shows. Template schema 1.17.0,
+  `api.webpages-resolve` 1.36.0. **Claude (AI)**
 - 2026-12-24: **Your own map markers work inside a Component.** The children of
   a `tt-mapbox` written in a Component's `render` tree now draw once per point,
   with `point`, `item`, `markerGroup` and `map`, as page blocks already did.
@@ -578,6 +853,88 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-25: **Send to Lopu uses a transcript as you saw it last.** A recording
+  goes to Lopu with its transcript as it was transcribed, or as you saved it in
+  the comment editor. When a part differs, Recording activity names the part,
+  shows the text and offers **Use this text**. A transcript of any length is
+  sent in full, and stays with its message in later turns of the chat. A part
+  that changes afterwards is not available to Lopu in that chat. When Lopu
+  is busy or your credits are used up, the page says so and you can send again,
+  into the same chat.
+- 2026-12-25: **A stopped server now ends.** The built server closed its port on
+  SIGTERM or Ctrl+C, but its database connections kept the process alive, so
+  test servers stayed in memory. It now finishes open requests, for up to 5
+  seconds, and then exits with code 0. The live site, the dev server and the
+  desktop app do not use this code. **Claude (AI)**
+- 2026-12-25: **Builder Edit shows the live page.** Edit now draws the same page
+  as View, with its data: the matching branch of each condition, every list row,
+  maps, effects and the page's activation. Everything stays selectable, and a
+  click in any row selects the block that draws all of them. Hold Alt (Option)
+  or choose **Interact** to use the page while editing; nothing it changes is
+  stored and no Action runs. A block that the page hides now can be chosen under
+  **Blocks**, and **Back to live** hides it again. Hovering no longer redraws
+  the page. A page with **Fill the screen** keeps its frame in Edit. Layout and
+  Builder are unchanged. **Claude (AI)**
+- 2026-12-24: **The schemas page takes its next page through the shared
+  `claimNextPage`.** Its own copy in `schemaBrowseTypes.ts` is removed; the
+  check lives in `hooks/useLoadMoreSentinel.ts` with the components page. No
+  change in behaviour. The UI feature map now lists **Customise feed in
+  Builder** and **Customise Components page in Builder**, and `DECISIONS.md`
+  records the rule. **Claude (AI)**
+- 2026-12-24: **An "On this page" link on the docs home no longer hides the
+  card's heading behind the navbar.** The card now stops 16px below the
+  navbar, in the Builder page and in the native layout. **Claude (AI)**
+- 2026-12-24: **Lopu follows the token's scopes.** A chat reply for an access
+  token or a connected app uses Things with that credential's own permissions,
+  read limits, audience and name rules, like the direct routes. **Chat with
+  Lopu** alone carries the conversation and the network tools, so an agent that
+  asks Lopu to work with Things needs the matching Things permissions too. Action
+  runs, app installs, reminders, notifications, files and personal instructions
+  belong to the owner's own session. Every token screen says so. APIs:
+  `api.lopu-chats-reply` 1.28.1, `api.lopu-voice-reply` 1.6.1 and
+  `api.lopu-voice-session` 1.3.1. **Claude (AI)**
+- 2026-12-24: **An access token with a read limit names what it can read.** When
+  such a token saves a page, Component, Action, schema or data Thing, it may only
+  add references to Things and files that it can read itself or that everybody
+  can; otherwise the save answers 403. A new audience asks the same of every
+  reference in the document. The document then keeps a record of the parts it
+  shares: those that were there, the token's own, and those that a later save
+  adds. A copy, an exported file and a Thing recovered from History keep that
+  record. Tokens without a limit and the owner's own sessions save as before.
+  APIs: `api.things` 1.86.3, `api.things-update` 1.46.2, `api.things-acl` 1.1.2,
+  `api.webpages-resolve` 1.37.2, `api.actions-run` 1.52.3, `api.things-fork`
+  1.11.2, `api.things-export` 1.20.0, `api.things-import` 1.17.0 and
+  `api.timeline` 1.21.2.
+- 2026-12-24: **An access token with a limit chooses names that are free.** A
+  key, schema name, page route or app folder key that another Thing of the owner
+  carries, and that the token may not change, answers 403; so do the names of
+  built-in apps. The same applies to an app that holds only its own data. A token
+  or app that may only create cannot reuse a name, also not one of its own. So an app may be refused a name that its
+  owner uses, such as a schema called `note`; it can still save its own existing
+  schema under the same name. The id of somebody else's Thing is not free as a
+  name either. Somebody who may edit a shared Thing
+  leaves its key, name and route to the owner. Tokens without a limit and the
+  owner's own sessions are unchanged.
+  APIs: `api.things` 1.86.2, `api.things-update` 1.46.1, `api.things-acl` 1.1.1.
+- 2026-12-24: **A copied app refreshes the right lists after its automatic
+  run.** A page's `activationAction.readAfter` now names the copied Actions, as
+  the copied sources do. The Windows check for the password file waits up to 30
+  seconds for PowerShell to start; it still refuses when that time is over.
+  — Claude (AI)
+- 2026-12-24: **Drafts and page settings are saved when browser storage is
+  full.** The CI dashboard kept its whole response in local storage and could
+  use most of the space that every page shares, so later saves failed without a
+  message. That data is now in IndexedDB, and the old entry is deleted when the
+  app starts. When storage is full, saving a draft, a setting or page state
+  deletes copies that can be loaded again, largest first, and tries again.
+  Drafts, settings, account hints and page state are never deleted for this.
+  One cache entry now holds at most about 200,000 characters. — Claude (AI)
+- 2026-12-24: **A right-click menu stays open on a Mac.** A `tt-menu` with
+  `contextMenu` opened on the press of the right button and closed again when the
+  button was released, because the browser counted the release as a click outside
+  the menu. The routes map browser test found it and passes again. The template
+  schema also says exactly when a `ttArg` `fallback` is read: only when the path
+  is missing. **Claude (AI)**
 - 2026-12-24: **Pinned items load in the desktop app.** The Things page showed
   "The selected sync server changed." there, because the page named its own
   local address as the server. Reads, writes, storage settings and metadata now

@@ -127,6 +127,44 @@ provider starts answering. Clients treat whichever arrives first as acceptance
 binds the task's chat from either. Run `test:lopu`, `test:lopu-ui`,
 `test:lopu-chat-streaming` and `test:api-capabilities` (Node 24).
 
+Who wrote a Lopu chat or message is a root field, `writtenBy`, from
+`ScopedActor.writer` (`utils/auth/scopedUser.ts`); it is never in the crystal or
+in an answer. Every writer in `utils/messenger/lopuChats.ts` takes it, and
+`readBy` there is the one rule for what a turn reads, its tools included. `writtenWith` on a message
+names only the kind. Tests: `utils/lopu/turnWriters.test.mts` and
+`turnWriters.integration.test.ts`.
+
+A credential reaches a conversation or a recording only with its scope and
+inside its own limits. `utils/lopu/credentialReach.ts` answers that for the chat
+and recordings routes. `utils/messenger/conversationReads.ts` answers it for
+Things: chats and messages need `lopu.chat` there and are Lopu's; `canView` and
+the query clause use the same rule. The owner's session manages the audience of
+a conversation (`api.things-acl` 1.1.4). In a chat that it started, a credential
+with a read limit has its own messages; `readIn` (`lopuChats.ts`) and `shownChats`
+add the owner's when the chat itself is granted to it (`POST /api/v1/things/acl`
+with `family: "token"`). `deletesOnlyItsOwn` keeps a chat with other messages.
+`startedBy` never counts the direct chat. A new route that takes a chat or recording
+id from a credential asks `chatReach` or `recordingReach` first. Test:
+`utils/lopu/credentialReach.integration.test.ts`.
+
+A recording's transcript goes to Lopu as its owner saw it last.
+`utils/lopu/transcriptCheck.ts` is the one place for that: the job row keeps a
+hash per transcript comment (`transcriptHashes`, a protected root field), written
+by the worker and by `keepTranscriptHash`, which `things.ts` calls in the
+transaction of each create, update and delete, whether or not the change is in
+the Thing's History. A new writer of comments must call it too. `ownerSaved` (`utils/actions/ownProgramEdit.ts`)
+says that a change came from the comment editor: only `PostComposer` passes
+`ownerEdit` to `things.update`, and no shared helper adds it.
+`recordingHandoff.ts` sends the text that was compared, and
+`transcriptForTurn` adds it again for later turns. The chat keeps the job's id
+(`recordingJobId`), and its turns run every Lopu tool and each attached Thing
+through `transcriptGuard`: a part that is no longer as it was sent comes back as a
+note that it is not available. An Action can save what it reads, so each answer
+goes through `whole`: the Action gets all of it, or stops with that note.
+`readTranscriptParts` reads the texts first and the job's hashes after them. Page:
+`components/Lopu/RecordingHandoff.tsx`. Test:
+`utils/lopu/transcriptAsSeen.integration.test.ts`.
+
 `api.lopu-chats` 1.8.0 adds `POST /api/v1/lopu/chats { direct: true }`: it finds
 or creates the caller's fixed 1:1 Lopu chat, so Messenger can message Lopu like
 a person (people search, **New message**, incoming shares). The stable id is
@@ -310,7 +348,14 @@ page at `/downloads` (`app/routes/downloads.tsx`) needs no change. Tests:
 device-bearer observations, with collection-generation fencing, immutable
 sample IDs, observed/received timestamps and accounted retention cleanup.
 The observations, observation-settings, node-observations and cleanup routes
-have independently negotiated `api.devices-*` features at 1.0.0. History is
+have independently negotiated `api.devices-*` features at 1.0.0, except two at
+1.1.0. Node-observations also takes `{observations: [...]}`: one transaction,
+with a result for each sample. Devices queue samples and send a batch every few
+minutes; do not add a client that sends one request per sample
+([why](../../NOTES/device-location-upload-cost-2026-12-24.md)). POST to
+observations asks one phone for a fresh fix through `sendDeviceWake` in
+`notifications/apns.ts`; the web side is `DeviceLocationRequest.tsx`, and
+`MobileDeviceLocation.answerRequest()` answers. History is
 relational protected `device-observation` Things, not a growing device array.
 
 `deviceAlerts.ts` and `deviceAlertMedia.ts` implement owner-targeted alerts,
@@ -424,13 +469,20 @@ Run `test:mongodb-connections`,
 `test:api-capabilities` and `scripts/mongodb-connections-acceptance.mjs`; see
 [connection inventory](../mongodb-connections.md).
 
-Private task reporting publishes `api.agent-reporting` 1.1.0 on
+Private task reporting publishes `api.agent-reporting` 1.3.0 on
 `POST /api/v1/agents/reporting`; both manifests derive it from `apiDocs.ts` and
 the Nitro route map. Version 1.1.0 can reconcile an already saved coordination
 post with the same receipt and payload after moderation release, without
-writing the post again. The ChatGPT MCP surface publishes `api.chatgpt-mcp`
-2.2.0 and its separate `chatgpt.agent-reporting` 1.0.0 contract. OAuth authorization
-publishes `api.chatgpt-oauth-authorize` 1.5.0 and `chatgpt.oauth` 1.14.0.
+writing the post again. Version 1.3.0 adds the `upload` and `publish`
+operations and `postIds` on `get`, for further Character posts with files. Those
+two operations need the exact `agents.publish` row as well as `agents.report`. The
+ChatGPT MCP surface publishes `api.chatgpt-mcp` 2.3.0 and its separate
+`chatgpt.agent-reporting` 1.2.0 contract. OAuth authorization
+publishes `api.chatgpt-oauth-authorize` 1.6.0 and `chatgpt.oauth` 1.15.0, which
+advertise `agents.publish` beside `agents.report`. The row is new in
+`api.tokens` 1.4.0, `api.user-request-token` 1.2.0, `api.tokens-requests` 1.2.0,
+`api.oauth-scopes` 1.2.0, `api.oauth-authorize` 1.2.0 and
+`api.oauth-desktop-authorize` 1.4.0.
 The reporting tools
 negotiate reporting, Characters and overview at the connected account's exact
 origin, and require `agents.report` independently of `things`. Run
@@ -590,6 +642,9 @@ Saved Webpage writes with editable intrinsic `tt-form`, `tt-select`, `tt-style`,
 Stored map source Actions are discovered through shared composition
 (`api.actions-run` 1.39.0) and retargeted to their copied IDs in private copies
 (`api.things-fork` 1.8.0). Map inputs and runtime row values do not grant access.
+
+`scope: "app"` on the same endpoint copies a whole app without its rows
+(`api.things-fork` 1.11.0). See [Copy a whole app](../copy-an-app.md).
 
 ## Where the code lives
 
@@ -1021,6 +1076,8 @@ opaque-origin policy and CDN loader.
 `api.storage-accounting` 1.0.0 publishes shared deferred-accounting semantics
 from the canonical shared-feature registry to both manifests.
 `api.health-nitro` 1.3.0 adds honest recovering state and source-stamp checks;
+1.5.0 adds `routeThreads`, whether this server can start the thread that plans large
+routes (`routeThreadsStart` in `maps/routeWorker.ts`);
 `api.lopu-recordings-run` 1.6.0 adds aggregate storageRecovery outcomes on the
 existing protected scheduler. Both manifests derive versions from apiDocs.ts.
 The dispatcher records allowlisted storage failure codes without logging response
@@ -1154,6 +1211,7 @@ and API-capability checks and smoke the built Nitro discovery/route family.
 attachment avatars. `useWebpage` negotiates the upload save minimums.
 `GET /things` numeric summaries reuse canonical ACL-checked `listThings` pages
 through `api/utils/things/numericSummary.ts`, with exact schema/parent filters,
+the optional list `folder` (`api.things` 1.89.0),
 no item-count cap and no partial success. Run the summary, map overlay/data,
 local UI, Webpage and capability tests plus live saved-page acceptance.
 
@@ -1194,6 +1252,21 @@ stop are must-do dates; `priorityMode:'tiered'` plans level by level and
 `mapbox.ts` turns dates into day numbers and back, so `routeDays.ts` only counts
 days. `test:maps` compares every level with a plan that leaves the lower ones
 out; `MAPS_FUZZ=25` runs that on more random routes. See [Maps](../maps.md).
+
+`api.maps` 1.7.0 calculates routes in a thread, so a long plan no longer holds up
+other requests and may take up to 285 seconds. `routeCalculation.ts` is the pure
+calculation, `routeWorker.ts` the thread, and `routePlanner.ts` decides where a
+route is calculated and who has the next turn. Import `routeWorker.ts` only with
+`import()`: the bundle needs it as a file of its own. Run `test:maps-built` after
+`NITRO_PRESET=node-server npm run build:server`.
+
+`api.maps` 1.7.1 searches schedules more thoroughly in the same time:
+`explore()` in `routeDays.ts`, only for requests that `hasSchedule()` accepts,
+because the others were promised the replies of 1.5.0. After a change to the
+solver, run `benchmark:route-quality` with the seeds of
+[How good are planned routes](../route-plan-quality.md) and with seeds you did not
+tune on. 1.7.2 gives the long route its full search again where its order decides
+the plan: with priorities in `prefer` mode, and when there can only be one day.
 
 `api.things` 1.49.0 also adds ordered authenticated `ids` JSON-array exact reads
 on the existing GET endpoint. Missing/denied/protected positions are null;
@@ -1318,7 +1391,12 @@ Saved private page activation uses `schemas/webpageActivation.ts`,
 `components/Builder/WebpageActivation.tsx` and the existing Actions run
 route. The route verifies the exact private owner/page/revision/action/date
 and uses the literal saved inputs; the viewer protects manual page query
-selection and keeps preview/edit/shared execution inert. See
+selection and keeps preview/edit/shared execution inert. A page saved after it
+was opened answers 409 `activation-page-changed` (`savedPageActivation`), and the
+viewer reads the page once and runs again. Which sources wait for
+the first run and which are read again is in `components/Builder/activationWait.ts`;
+the saved `readAfter` needs `api.things` 1.86.0. `$app.dataFolderId`
+comes from the same `ownAppContext` as a run pressed on the page. See
 [Builder Actions](../builder-browser-actions.md#run-an-action-when-a-private-page-opens).
 
 ## Anthropic Console API-key mode
@@ -1456,6 +1534,54 @@ features and `actions-run` took a minor bump. Logic is in `api/utils/agents/toke
 Status and usage links use `resolvePublicOrigin(request)`, never the internal
 Nitro origin. Run `test:agent-requests` and `test:api-capabilities`. See
 [agent GET requests](../agent-get-requests.md).
+
+`api.actions-run` 1.52.1: a token runs only the Actions it can read. Direct
+queries in Action steps go through `findTokenReadable` (`things/things.ts`),
+which adds the token clause and row check of the Things list and keeps one
+plain query for everyone without a read limit. Use it for any new step that
+queries Things itself. Tests: `tokenReadable.test.mts` and
+`auth/tokenActionReads.integration.test.ts`.
+
+`api.actions-run` 1.52.4 and `api.things` 1.86.4: a token or connected app needs
+every permission that an Action declares to save it, and to run it unless the
+owner made it. One rule, `actionPermissionFail` (`actions/actionPermissions.ts`),
+answers both: `resolveActionProgram` asks at each run, also for a called Action,
+and `createThing` and `updateThing` ask at each save. A new capability needs a
+line in its table. Test: `auth/tokenActionPermissions.integration.test.ts`.
+
+`api.things` 1.86.5 (with `api.things-update` 1.46.4, `api.things-acl` 1.1.3,
+`api.things-delete` 1.2.1, `api.things-share` 1.6.1 and `api.actions-run`
+1.52.5): writes by id follow what the token may read. A new write by id asks
+`outsideTokenReads` before any other refusal and answers 404. A write that a
+token without `things.read` may make asks `writesWithoutReading`, answers with
+`writeReceipt`, and leaves the audience alone. All in `things/things.ts`. Test:
+`auth/tokenChanges.integration.test.ts`.
+
+`api.things` 1.87.0 (with `api.webpages-resolve` 1.37.3, `api.actions-run`
+1.52.6, `api.things-fork` 1.11.3, `api.webpages-suites-install` 1.8.1 and
+`api.users-profile` 1.4.1): one order for the Things that hold the same name. A
+new lookup by a key, name or route uses `things/nameOrder.ts` (`nameOrderStages`
+in a query, `answersFirst` in a list, `named` in `findTokenReadable`) and never
+sorts by itself. The id of a Thing that gives way answers after the name. With
+`api.things-update` 1.46.5, `limitedNameFail` also keeps the key or name of an
+unmarked Action, Component, schema or page. Tests:
+`webpages/nameRanking.integration.test.ts`, `auth/tokenNames.integration.test.ts`.
+
+`api.thing-url-names` 1.0.0 (`/api/v1/things/url-names`, with `api.things` 1.90.0
+and `api.webpages-resolve` 1.40.0): names in the address of a Thing. A single read
+and a page lookup accept `<name>` or `<username>/<name>` in `id`; every other
+parameter takes the real id. `<username>/…` opens only Things of that account, or else the caller's own Thing with that id, and
+a new id cannot start with another account's username. See [URL names](../url-names.md). Test:
+`things/urlNames.integration.test.ts`.
+
+`api.things` 1.87.1: the id of a deleted Thing stays with its account. `createThing`
+asks `chosenIdWasUsed` (`timeline/publishedHead.ts`) inside the insert transaction
+for every chosen id, so a new route that lets the caller choose an id creates
+through it. A deletion notes on the Published head which limited credentials may
+use the id again (`returnsTo`): the one that made the Thing, and the one that
+deleted it and may also change it (`credential` of the capture). The id of
+what is deleted with a Thing goes back to its maker alone. Test:
+`things/chosenId.integration.test.ts`.
 
 `files/upload` (`api.files-upload` 1.0.0) takes file bytes inside the JSON body,
 so its `-get` twin lets a link-only agent upload. It has no `loader` export on

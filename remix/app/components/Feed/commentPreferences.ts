@@ -1,3 +1,4 @@
+import { setItemMakingRoom } from '../../hooks/localCache';
 import React from 'react';
 
 // Per-browser comment preferences (Settings → Things → Comments). Synchronous
@@ -63,7 +64,7 @@ export const writeCommentPreferences = (patch: Partial<CommentPreferences>, stor
 	const serialized = JSON.stringify(next);
 	try {
 		if (!storage) throw new Error('no storage');
-		storage.setItem(COMMENT_PREFERENCES_KEY, serialized);
+		setItemMakingRoom(storage, COMMENT_PREFERENCES_KEY, serialized);
 	} catch {
 		cachedRaw = serialized;
 		cachedValue = next;

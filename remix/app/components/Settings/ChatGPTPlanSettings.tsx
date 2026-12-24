@@ -1,3 +1,4 @@
+import { setItemMakingRoom } from '~/hooks/localCache';
 import React from 'react';
 import { TransientBlockHost, type TransientBlockActions } from '~/components/Builder/TransientBlockHost';
 import { WebpageBlocksRenderer } from '~/components/Builder/WebpageBlocksRenderer';
@@ -287,7 +288,7 @@ const ChatGPTPlanScope = ({
 		const key = `tt-chatgpt-plan-welcome:${scope}`;
 		acknowledged.add(key);
 		try {
-			localStorage.setItem(key, '1');
+			setItemMakingRoom(localStorage, key, '1');
 		} catch {
 			/* Storage may be disabled. */
 		}

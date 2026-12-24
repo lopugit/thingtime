@@ -21,4 +21,15 @@ Evidence: [device location note](../NOTES/device-location-history.md).
 
 No access to Apple's private Find My network, no guessed locations, hidden tracking, arbitrary URL playback, always-awake claim, or serial-number disclosure. Preserve unsupported states and active user data. Pause only a dependent action when a permission, physical device, authentication or capability is genuinely unavailable, and retain remaining acceptance work.
 
+## Low-cost uploads (2026-12-24)
+
+Evidence: [low-cost location uploads](../NOTES/device-location-upload-cost-2026-12-24.md).
+
+1. Server accepts many samples in one request (`api.devices-node-observations` 1.1.0).
+2. iPhone records on movement and uploads in batches; Mac reports at check-ins.
+3. Another device can ask a phone for its data (`api.devices-observations` 1.1.0).
+4. Release both apps, then compare a week of `devices/node/observations` calls
+   in Vercel with the estimate of 25 to 100 a day for each phone. Turn off the
+   **Location history** switch if a device goes far above it.
+
 Status: active implementation. Source, saved-map authoring, platform delivery and physical acceptance remain distinct open gates.

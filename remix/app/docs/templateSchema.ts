@@ -14,7 +14,7 @@ import { SHELL_COMMANDS, SHELL_PREFERENCES } from '../components/Shell/shellComm
 // type, default and example an author needs is here, so nobody has to read a
 // minified bundle to find them.
 
-export const TEMPLATE_SCHEMA_VERSION = '1.16.0';
+export const TEMPLATE_SCHEMA_VERSION = '1.19.0';
 export const TEMPLATE_SCHEMA_PATH = '/docs/template-schema.json';
 
 const scopePath = { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z0-9_-]+)*$', description: 'A dotted scope path: an argument (pageSize), page state (query.limit), a source result (result.items), a row value (item.price) or a $ui value.' };
@@ -119,7 +119,7 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 				}
 			}
 		},
-		ttArg: { type: 'object', required: ['ttArg'], properties: { ttArg: scopePath, fallback: { ...scopePath, description: 'Read when ttArg is undefined.' } } },
+		ttArg: { type: 'object', required: ['ttArg'], properties: { ttArg: scopePath, fallback: { ...scopePath, description: 'A second scope path, never text to show. Read only when the ttArg path is missing (undefined): null, empty text, 0 and false are kept as they are. For default words use ttExpr coalesce.' } } },
 		ttIf: {
 			type: 'object', required: ['ttIf'],
 			properties: { ttIf: { type: 'object', anyOf: [{ required: ['arg'] }, { required: ['expr'] }], properties: { arg: scopePath, op: condition.properties.op, value: {}, valueArg: scopePath, equals: { description: 'Legacy string equality.' }, expr: { type: 'array', minItems: 1, description: 'In place of arg/op: a ttExpr call whose result decides (truthy → then).', examples: [['gte', '{item.year}', 2020]] }, then: node, else: node } } }
@@ -201,7 +201,7 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 		},
 		ttMapboxProps: {
 			type: 'object',
-			description: 'Schema 1.15.0. Camera, tap, line and marker-order props of tt-mapbox; every value may be a binding. fitPadding and onMapClick need api.webpages-resolve 1.34.0. Schema 1.16.0: the children of a tt-mapbox node inside a Component are its marker, drawn once per point with point, item, markerGroup and map in scope; without children the map shows default pins. Other map props: /docs/builder.',
+			description: 'Schema 1.15.0. Camera, tap, line and marker-order props of tt-mapbox; every value may be a binding. fitPadding and onMapClick need api.webpages-resolve 1.34.0. Schema 1.16.0: the children of a tt-mapbox node inside a Component are its marker, drawn once per point with point, item, markerGroup and map in scope; without children the map shows default pins. Schema 1.19.0: markerOverlap, and a child with part "overlap" that draws the marker standing for several. Other map props: /docs/builder.',
 			properties: {
 				fitBounds: { type: 'boolean', default: true, description: 'Move the camera to show every point and the route.' },
 				fitPadding: {
@@ -233,7 +233,8 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 					},
 					examples: [[{ id: 'mon', points: [[144.96, -37.81], [144.99, -37.83]], color: '#c4513c', dashed: true }]]
 				},
-				markerOrderPath: { type: 'string', pattern: '^(point|item)(\\.[A-Za-z0-9_-]+)+$', description: 'Path of a number in {point,item}; higher draws on top. Unset counts as 0, true as 1.', examples: ['item.zIndex', 'point.selected'] }
+				markerOrderPath: { type: 'string', pattern: '^(point|item)(\\.[A-Za-z0-9_-]+)+$', description: 'Path of a number in {point,item}; higher draws on top. Unset counts as 0, true as 1.', examples: ['item.zIndex', 'point.selected'] },
+				markerOverlap: { enum: ['allow', 'group'], default: 'allow', description: 'group: markers that would cover each other become one marker with their number, tied to a grid of the markers themselves. A direct child of the map with part: "overlap" draws that marker, with markerGroup { count, selected, members, rows, first, last } in scope. Needs api.webpages-resolve 1.39.0. See /docs/builder/map-marker-overlap.' }
 			}
 		},
 		ttStyleProps: {
@@ -321,12 +322,15 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 			type: 'object', required: ['op'],
 			description: '`$ui` local operations: presentation only, no Action and no data access. scope "page" writes page state every Component reads as {query.<key>}; page-state changes run as React transitions. item "{itemKey}" scopes an operation to one keyed row (read as {itemState.<key>}). op "command" (schema 1.8.0) runs a named app-shell command from the closed list in `name` (open the drawer, go back, open search, Lopu, notifications or the page menu next to the control, and more); it runs only from a click or key, never from an automatic tt-effect. Unknown names show a notice and do nothing. preference.set changes the viewer\'s own display preference (`key`/`value` from the allowed lists) only on the viewer\'s own page, a Thingtime app page or the built-in navbar. Templates read the app shell as {shell.*}; see $defs.shellScope.',
 			properties: {
-				op: { enum: ['set', 'toggle', 'increment', 'cycle', 'patch', 'reset', 'query', 'back', 'slide', 'copy', 'search', 'toggle-member', 'clear-selection', 'scroll', 'scrollTo', 'focus', 'blur', 'media', 'dialog', 'download', 'batch', 'toast', 'native', 'command'] },
+				op: { enum: ['set', 'toggle', 'increment', 'cycle', 'patch', 'reset', 'query', 'back', 'slide', 'copy', 'search', 'toggle-member', 'set-members', 'clear-selection', 'scroll', 'scrollTo', 'focus', 'blur', 'media', 'dialog', 'download', 'batch', 'toast', 'native', 'command'] },
 				name: { enum: [...SHELL_COMMANDS], description: 'command: the app-shell command. notifications.toggle and page-menu.toggle open next to the control that sent them. In an app-shell navbar, ArrowDown on a page-menu.toggle control with aria-haspopup="menu" opens the page menu, and hovering a drawer.toggle control on a desktop previews the closed drawer (schema 1.10.0). The drawer commands (schema 1.11.0) run only inside the app-shell drawer body and act on that surface (the panel or its hover preview), as the native drawer does: drawer.open-item { id } selects and opens a section or row and closes the drawer by the viewer\'s close-after-click setting; drawer.select { id } shows what is inside an item (crumbs, Back, "›") and never closes; drawer.group.toggle { key } folds a named group; drawer.more.toggle shows the sections More hides; drawer.reorder { list: "top", "sections" or "items", group?, ids } saves a new order and is ignored unless ids is exactly a new order of that list; settings.open, account.open and page-builder.toggle are the footer controls. Inside the drawer, search.open closes it by the viewer\'s Search closes drawer setting and home.open always closes it. The field-row commands (schema 1.16.0) run only inside the viewer\'s own password-entry page (thingtime-fields) and Thing data page (thingtime-nested), through the built-in handlers: fields.copy { id }, fields.reveal { id }, fields.menu { id }, fields.remove { id }, fields.json { id }, fields.add { section }, fields.add-section, fields.reorder { ids }, nested.toggle { id }, nested.menu { id }, nested.add { id }, nested.indent, nested.expand and nested.collapse. The two menus and the add menu open next to the control that sent them.' },
 				scope: { const: 'page' },
 				key: { type: 'string', anyOf: [{ pattern: '^[A-Za-z_][A-Za-z0-9_]{0,39}$' }, { enum: Object.keys(SHELL_PREFERENCES), description: 'command preference.set: the preference to change.' }] },
 				value: { description: 'set: the new scalar value; copy: the text to copy; command preference.set: one of ' + Object.entries(SHELL_PREFERENCES).map(([key, values]) => `${key} (${values.join(', ')})`).join('; ') + '.' },
-				values: { description: 'patch: { key: scalar }; cycle: the values to cycle through.' },
+				values: { description: 'patch: { key: scalar }; cycle: the values to cycle through; set-members (schema 1.18.0): the list of members, such as { ttExpr: ["map", "{result.items}", "$item.id"] } for Select all.' },
+				context: { type: ['string', 'number'], description: 'toggle-member, set-members, clear-selection: separates uses of one selection key. Writing in another context starts a fresh list.' },
+				mode: { enum: ['replace', 'add', 'remove'], default: 'replace', description: 'set-members (schema 1.18.0): what to do with values. One page-state change, read as {page.selection.<key>.items} and .count.' },
+				range: { const: true, description: 'Only in the toggle-member input of data-tt-modifier-action-inputs on a button (schema 1.18.0): a Shift click, or Shift with Space on the focused row, adds the rows from the one ticked last to this one, in the order on screen. When either end or a row between is not drawn, it ticks this row only.' },
 				keys: { type: 'array', items: { type: 'string' }, description: 'reset (scope page): only these keys.' },
 				item: { type: ['string', 'number'], description: 'Scope set/toggle/increment/cycle/patch/reset to one keyed row: "{itemKey}". Component instance state, never page state.' },
 				params: { type: 'object', description: 'query: the query values.' },
@@ -341,7 +345,7 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 				filename: { type: 'string', description: 'download: the file name (folders and reserved characters are removed; the type’s extension is added).' },
 				text: { type: 'string', description: 'download: the file’s text.' },
 				type: { enum: [...DOWNLOAD_TYPES], default: 'text/plain', description: 'download' },
-				persist: { anyOf: [{ enum: ['local', 'session'] }, { const: false }], description: 'Page-state ops: remember the changed keys in localStorage or sessionStorage (false forgets them). A remembered key stays in step with every later change, so use persist on filter steps only, never on pg/lim. The URL wins key by key; remembered keys it does not mention still apply.' },
+				persist: { anyOf: [{ enum: ['local', 'session'] }, { const: false }], description: 'Page-state ops: remember the changed keys in localStorage or sessionStorage (false forgets them). A remembered key stays in step with every later change, so use persist on filter steps only, never on pg/lim. The URL wins key by key; remembered keys it does not mention still apply. Schema 1.17.0 (api.webpages-resolve 1.36.0): on a step with item, that item\'s state is remembered for this viewer, page and list. A source result with listComplete: true, returned only when it has every item there is, lets a later fresh load forget the items that left the list.' },
 				persistScope: { enum: ['page', 'suite'], default: 'page', description: 'persist: share across every page of the app suite.' },
 				toast: { type: 'string', description: 'copy: the confirmation title.' },
 				behavior: { enum: ['smooth', 'auto'], default: 'smooth', description: 'scroll: reduced-motion visitors always get auto.' },
@@ -360,7 +364,10 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 				{ op: 'scroll', target: 'results', behavior: 'smooth' },
 				{ op: 'batch', steps: [{ op: 'patch', scope: 'page', values: { limit: 'all', page: '' } }, { op: 'scroll', target: 'results' }] },
 				{ op: 'set', scope: 'page', key: 'sort', persist: 'local', persistScope: 'suite' },
+				{ op: 'toggle', key: 'folded', item: '{itemKey}', persist: 'local' },
 				{ op: 'dialog', target: 'filters', action: 'open' },
+				{ op: 'toggle-member', scope: 'page', key: 'picked', value: '{item.id}' },
+				{ op: 'set-members', scope: 'page', key: 'picked', values: { ttExpr: ['map', '{result.items}', '$item.id'] } },
 				{ op: 'media', target: 'clip', action: 'toggle' },
 				{ op: 'download', filename: 'vans', type: 'text/csv', text: 'make,price' },
 				{ op: 'command', name: 'drawer.toggle' },

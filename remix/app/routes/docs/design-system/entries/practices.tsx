@@ -41,9 +41,9 @@ export const practicesEntries: DesignSystemEntry[] = [
 						description: 'SSR-safe JSON read — returns null on the server, on a missing key, or on parse/storage errors. Call it inside a useState lazy initializer to seed the first render.'
 					},
 					{
-						name: 'writeLocalCache(key, value)',
-						type: '(key: string, value: unknown) => void',
-						description: 'JSON.stringify into localStorage; quota/storage failures are swallowed (non-fatal — you just lose the seed). Call it from the same commit path that setStates.'
+						name: 'writeLocalCache(key, value, ...smaller)',
+						type: '(key: string, value: unknown, ...smaller: unknown[]) => void',
+						description: 'JSON.stringify into localStorage. Over MAX_LOCAL_CACHE_CHARS it stores the first smaller form that fits; keep large data in IndexedDB. When storage is full it deletes rebuildable caches (REBUILDABLE_CACHE_PREFIXES) and tries again; a failure never throws. Call it from the same commit path that setStates.'
 					},
 					{
 						name: 'clearLocalCache(key)',

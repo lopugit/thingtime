@@ -179,5 +179,6 @@ test('each viewer has a separate store and saved copy; a saved copy paints befor
 test('a Thing ID is read from an ID or a link to the Thing', () => {
 	const id = '3f0c9a52-7d1e-4a7b-9c55-0a1b2c3d4e5f';
 	for (const input of [id, `  ${id}\n`, `https://thingtime.com/thing/${id}`, `/thing/${id}?view=data#top`, `https://thingtime.com/post/${id}/`, `localhost:9999/p/${id}`]) assert.equal(thingIdFromInput(input), id, input);
-	for (const input of ['', '  ', 'two words', 'https://thingtime.com/profile/someone', 'https://thingtime.com/thing/', '/thing/%E0%A4%A']) assert.equal(thingIdFromInput(input), null, input);
+	for (const input of ['https://thingtime.com/thing/ada/gold-badge', '/p/ada/gold-badge?view=data']) assert.equal(thingIdFromInput(input), 'ada/gold-badge', input);
+	for (const input of ['', '  ', 'two words', 'ada/gold-badge', 'https://thingtime.com/profile/someone', 'https://thingtime.com/thing/', '/thing/%E0%A4%A']) assert.equal(thingIdFromInput(input), null, input);
 });

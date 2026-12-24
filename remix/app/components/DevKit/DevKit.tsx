@@ -1,3 +1,4 @@
+import { setItemMakingRoom } from '~/hooks/localCache';
 import { Box, Flex, Text } from '@chakra-ui/react';
 import { keyframes } from '@emotion/react';
 import { useLocation, useNavigate, useRevalidator, useRouteLoaderData } from 'react-router';
@@ -193,7 +194,7 @@ export const DevKit = (_props) => {
     if (!mounted || !triggerPos) return;
 
     try {
-      window.localStorage.setItem(DEVKIT_TRIGGER_STORAGE_KEY, JSON.stringify(triggerPos));
+      setItemMakingRoom(window.localStorage, DEVKIT_TRIGGER_STORAGE_KEY, JSON.stringify(triggerPos));
     } catch {}
   }, [mounted, triggerPos]);
 

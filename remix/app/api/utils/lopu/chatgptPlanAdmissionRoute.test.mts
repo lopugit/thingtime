@@ -10,7 +10,7 @@ const id = 'chatgpt-plan-test';
 const ok = async () => ({ ok: true });
 mock.module('../auth/authCookie', { namedExports: { getAuthToken: async () => 'synthetic-session' } });
 mock.module('../auth/getCurrentUser', { namedExports: { getCurrentUser: async () => session, resolveTokenUser: async () => session ? { user: session } : null } });
-mock.module('../auth/scopedUser', { namedExports: { getScopedUser: async () => owner } });
+mock.module('../auth/scopedUser', { namedExports: { getScopedUser: async () => owner, getScopedActor: async () => ({ user: owner, kind: 'account' }), scopedActorLive: async () => true } });
 mock.module('../ai/chatgptPlanRuntime', { namedExports: {
   ChatGPTPlanRuntimeError: class extends Error {},
   getChatGPTPlanRuntime: () => runtimeAvailable ? { resolveProvider: async (scope: any, providerId: string) => {
@@ -85,9 +85,9 @@ test('caller eligibility claims and ordinary BYO do not unlock text; unavailable
 
 test('durable continuation uses its private live full-session resolver, never a request-body substitute', async () => {
   session = null;
-  const response = await replyAsUser(request(), owner as any, { resolveActionActor: async () => owner as any });
+  const response = await replyAsUser(request(), owner as any, { actor: null, resolveActionActor: async () => owner as any });
   assert.equal(response.status, 200); await response.text(); assert.equal(streams, 1);
-  const denied = await replyAsUser(request(), owner as any, { resolveActionActor: async () => null });
+  const denied = await replyAsUser(request(), owner as any, { actor: null, resolveActionActor: async () => null });
   assert.equal(denied.status, 409);
 });
 

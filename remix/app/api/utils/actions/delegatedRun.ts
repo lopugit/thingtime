@@ -75,13 +75,14 @@ export const delegatedPolicy = (scope: RunScope, load: (id: string) => Promise<T
 				refuse(`The owner has not approved changing ${quoted(names.filter((name) => !found.rules.some((rule) => allowsField(rule, name))).slice(0, 5)) || 'these fields together'}`);
 			return { expectedUpdatedAt: updatedAt };
 		},
-		search: async (_schema, _scope, fields) => {
+		search: async (_schema, _scope, fields, folderId) => {
 			// Filtering or sorting by a hidden field would reveal its value.
 			const rules = scope.read.filter((rule) => fields.every((field) => allowsField(rule, field)));
 			if (!rules.length) {
 				const hidden = fields.filter((field) => !scope.read.some((rule) => allowsField(rule, field)));
 				refuse(scope.read.length && hidden.length ? `The owner has not approved searching by ${quoted(hidden)}` : 'The owner has not approved this search');
 			}
+			if (folderId && !rules.some((rule) => rule.folderId === folderId)) refuse(`The owner has not approved searching by ${quoted(['folderId'])}`);
 			return [ORDINARY, trustedOwnData(), { $or: rules.map(ruleClause) }];
 		},
 		project: (thing, written) => {

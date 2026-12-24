@@ -3,6 +3,7 @@ import { THING_ACTIONS_REQUIREMENTS } from '~/schemas/thingActions';
 export const RECORDING_AUTOMATION_REQUIREMENTS = { 'api.lopu-recordings': '1.3.0' } as const;
 export const PERSONAL_RECORDING_SETTINGS_REQUIREMENTS = { 'api.lopu-recordings': '1.4.0', 'api.lopu-recordings-personal': '1.0.0' } as const;
 export const SAVED_RECORDING_REQUIREMENTS = { 'api.lopu-recordings': '1.5.0' } as const;
+export const RECORDING_TRANSCRIPT_REQUIREMENTS = { 'api.lopu-recordings': '1.9.0' } as const;
 
 const supports = (manifest: any, origin: string, requirements: Record<string, string>) => {
 	if (manifest?.origin !== origin) return false;

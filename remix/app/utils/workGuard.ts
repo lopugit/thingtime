@@ -7,8 +7,6 @@
 
 /** Longest one calculation may hold a shared server process without a pause. */
 export const SERVER_HOLD_MS = 5_000;
-/** Longest planning one route may hold it: about 3.4 s of searching, and the first plan of thousands of stops. */
-export const ROUTE_HOLD_MS = 15_000;
 /** Reading a saved page's references happens on every visit, so it stops sooner. */
 export const SERVER_SCAN_MS = 1_000;
 /** Longest a visit waits while a page's saved references are looked up. */

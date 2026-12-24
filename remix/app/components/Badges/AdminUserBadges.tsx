@@ -5,6 +5,7 @@ import { apiErrorMessage } from '~/hooks/apiFailure';
 import { useApi } from '~/hooks/useApi';
 import { BadgePicker } from './BadgePicker';
 import { UserBadgeView } from './UserBadges';
+import { thingIdOf } from '../Sharing/urlNames.client';
 import { thingIdFromInput } from './userBadgesCore';
 import { invalidateUserBadges, useUserBadgesState } from './userBadgesStore';
 
@@ -72,7 +73,8 @@ function AdminBadgesBody({ userId }: { userId: string }) {
 
 	const assignPasted = async (event: React.FormEvent) => {
 		event.preventDefault();
-		const badgeId = thingIdFromInput(input);
+		const pasted = thingIdFromInput(input);
+		const badgeId = pasted && (await thingIdOf(pasted).catch(() => null));
 		if (!badgeId) {
 			setError('Paste a Thing ID or a link to a Thing.');
 			return;

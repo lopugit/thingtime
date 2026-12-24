@@ -59,7 +59,16 @@ await create({ shareId: 'source-action-b', thingtime: ['action'], crystal: { act
 const component = await create({ shareId: 'source-component', thingtime: ['component'], crystal: { componentKey: 'proof-component', name: 'Card', render: { tag: 'button', ttAction: actionA.shareId, children: 'Recovered' } } });
 await create({ shareId: 'source-page', thingtime: ['webpage'], folderId: child.shareId, crystal: { name: 'Page', blocks: [{ id: 'card', type: 'component', component: component.shareId }] } });
 const datum = await create({ shareId: 'source-data', thingtime: ['data'], folderId: child.shareId, crystal: { schemaId: schema.shareId, text: 'Independent content 🥰', parentId: 'source-data' } });
-const outside = await create({ shareId: 'unselected-data', thingtime: ['data'], crystal: { text: 'Must remain unselected' } });
+const recordedPart = await create({ shareId: 'source-recorded-part', thingtime: ['component'], crystal: { componentKey: 'proof-recorded', name: 'Part', render: { tag: 'p', children: 'Part' } } });
+const recorded = await create({ shareId: 'source-recorded', thingtime: ['webpage'], folderId: child.shareId, crystal: { name: 'Recorded', blocks: [{ id: 'part', type: 'component', component: recordedPart.shareId }] } });
+const publicPart = await create({ shareId: 'source-public-part', thingtime: ['component'], acl: ['tt:all'], crystal: { componentKey: 'proof-public', name: 'Public part', render: { tag: 'p', children: 'Public' } } });
+// A token that may not read adds a public part, so the page now records its parts.
+const { getThingsCollection } = await import('../app/api/utils/mongodb/collections');
+const savedByToken = await updateThing({ ...user!, pat: { tokenId: randomUUID(), onlyCreatedThings: false, noReads: true, visibility: 'all' } }, recorded.shareId, { crystal: { blocks: [...(recorded.crystal as any).blocks, { id: 'public', type: 'component', component: publicPart.shareId }] } });
+assert.equal(savedByToken.ok, true, !savedByToken.ok && savedByToken.error);
+const recordedIds: string[] = (await (await getThingsCollection()).findOne({ shareId: recorded.shareId } as any) as any).sharedPartIds;
+assert.ok(recordedIds.includes(recordedPart.shareId), JSON.stringify(recordedIds));
+const outside = await create({ shareId: 'unselected-data', thingtime: ['data'], crystal: { text: 'Must remain unselected' }, tokenAcl: [`tt:token/${randomUUID()}`] });
 const scope = { apiOrigin: base, ownerId: user!.id, dataPlane: 'home' }, access = { scope, authorize: async () => { assert.equal((await getCurrentUser(request(cookie)))?.id, user!.id); } };
 const store = await openLocalBackupStore(join(directory!, 'independent')), snapshotId = randomUUID(), binding = 'a'.repeat(64);
 process.env.ADMIN_USERNAMES = user!.username!;
@@ -103,6 +112,9 @@ const sourceCurrentLabel='Current selected version 🥰';
 await callTimeline({command:'name-version',operationId:randomUUID(),thingId:fileId,eventId:currentFile.revision,name:sourceCurrentLabel,expectedRevision:0});
 const clearNote=(await callTimeline({command:'add-note',operationId:randomUUID(),thingId:fileId,eventId:sourceClear.entry.event.id,text:'Note on the original label clear 🥰'})).note;
 await createAccountInventoryProducer()(store, snapshotId, access);
+const inventoryPages = JSON.parse(Buffer.from((await store.read(`snapshots/${snapshotId}/plan.json`, 128 * 1024))!).toString()).pages, accessRows: any[] = [];
+for (let page = 0; page < inventoryPages; page++) accessRows.push(...JSON.parse(Buffer.from((await store.read(`snapshots/${snapshotId}/plan/${page}.json`, 4 * 1024 * 1024))!).toString()).items.filter((item: any) => item.snapshot.value?.family === 'acl-entry'));
+assert.ok(accessRows.some(item => item.thingId.includes(':tt:token/') && item.snapshot.adapter === 'backup-source-exclusion'), 'The token grant is recorded as left out');
 const captured = await resumeAccountBackup(store, snapshotId, { scope, currentScope: () => scope, fetch: fixtureFetch, requireCapability: runtime.requireCapability });
 const storedPlan = JSON.parse(Buffer.from((await store.read(`snapshots/${snapshotId}/plan.json`, 128 * 1024))!).toString());
 const pins = { store, snapshotId, planHash: hash(storedPlan), sealHash: hash(captured.seal) };
@@ -166,6 +178,8 @@ const map = (id: string) => ordinaryRestoreTargetId({ operationId: reviewJob.id,
 const restored = await getThing(user!, map(datum.shareId)); assert.ok(restored.ok); if (!restored.ok) throw Error(restored.error);
 assert.equal(restored.thing.crystal.text, 'Independent content 🥰'); assert.equal(restored.thing.folderId, map(child.shareId)); assert.equal(restored.thing.crystal.parentId, map(datum.shareId)); assert.equal(restored.thing.crystal.schemaId, map(schema.shareId));
 assert.equal(restored.thing.executionHeld, false); assert.equal((await getThing(user!, map(outside.shareId))).ok, false);
+const restoredRecord = await (await getThingsCollection()).findOne({ shareId: map(recorded.shareId) } as any) as any;
+assert.deepEqual(restoredRecord.sharedPartIds, recordedIds.map(map)); assert.equal(restoredRecord.crystal.blocks[0].component, map(recordedPart.shareId));
 const action = await getThing(user!, map(actionA.shareId)); assert.ok(action.ok); if (action.ok) assert.equal(action.thing.crystal.steps[0].action, map('source-action-b'));
 const fileReview = { format: 'thingtime-selected-file-restore-v1' as const, operationId: reviewJob.id, sourceSealHash: rootState.sourceSealHash, graphHash: rootState.fileGraphHash, count: rootState.fileCommands, destination: rootState.destination };
 const targetFileId = accountFileRestoreTargetId(fileReview, fileId);
@@ -220,6 +234,6 @@ assert.equal((await logout.action({ request: request(cookie, '/api/v1/auth/logou
 assert.equal(await getCurrentUser(request(cookie)), null);
 await assert.rejects(jobs.withLease(revokedLease, async ctx => runAccountRestoreStep(ctx, await deps(ctx))));
 await rm(join(directory!, 'independent'), { recursive: true, force: true });
-console.log(JSON.stringify({ restoreStepsProof: { steps, maxStepMs: Math.round(maxMs), selected: rootState.ordered, paused, lostCursorReply, lostEffectReply, lostFileEffectReply, lostNoteEffectReply, lostLabelEffectReply, independentReadback: true, actionCycle: true, fileHistory: true, fileBytes: true, selectedFileRoot: true, exactNotesAndLabels:true,lopuAuthorship:true,clearTombstone:true,ownerAnnotationEditsPreserved:true,annotationEpochRaceRefused:true, originalHistoryImported: false, wholeAccountReady: false } }));
+console.log(JSON.stringify({ restoreStepsProof: { steps, maxStepMs: Math.round(maxMs), selected: rootState.ordered, paused, lostCursorReply, lostEffectReply, lostFileEffectReply, lostNoteEffectReply, lostLabelEffectReply, independentReadback: true, sharedParts: true, actionCycle: true, fileHistory: true, fileBytes: true, selectedFileRoot: true, exactNotesAndLabels:true,lopuAuthorship:true,clearTombstone:true,ownerAnnotationEditsPreserved:true,annotationEpochRaceRefused:true, originalHistoryImported: false, wholeAccountReady: false } }));
 
 process.exit(0);

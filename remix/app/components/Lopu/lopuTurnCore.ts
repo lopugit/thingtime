@@ -1286,6 +1286,8 @@ export const timelineItemTime = (item: LopuTimelineItem): number | null => {
 	return Number.isFinite(at) ? at : null;
 };
 
+const writerOf = (item: LopuTimelineItem) => (item.kind === 'message' ? item.message.writtenWith : undefined);
+
 const sameDay = (a: Date, b: Date): boolean => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
 /** "Today · 2:14 PM", "Yesterday · 9:03 AM", "Mon 3 Aug · 2:14 PM" (locale-aware time). */
@@ -1305,7 +1307,7 @@ export const formatLopuSeparator = (at: number, now: number = Date.now()): strin
 
 /**
  * Decorate the timeline for drawing: consecutive rows by the same author
- * within LOPU_GROUP_GAP_MS form a group (avatar on the first, meta on the
+ * and the same kind of writer within LOPU_GROUP_GAP_MS form a group (avatar on the first, meta on the
  * last), and a gap over LOPU_SEPARATOR_GAP_MS (or a day change) gets a time
  * separator. Pure; `format` is injectable for tests.
  */
@@ -1325,7 +1327,7 @@ export const decorateLopuTimeline = (
 		const at = timelineItemTime(item);
 		let separator: string | null = null;
 		if (at !== null && (lastAt === null || at - lastAt > separatorGap || !sameDay(new Date(at), new Date(lastAt)))) separator = format(at, now);
-		const continues = !!previous && previous.role === role && !separator && (at === null || lastAt === null || at - lastAt <= groupGap);
+		const continues = !!previous && previous.role === role && writerOf(previous.item) === writerOf(item) && !separator && (at === null || lastAt === null || at - lastAt <= groupGap);
 		const row: LopuTimelineRow = { item, role, at, first: !continues, last: true, separator };
 		if (continues && previous) previous.last = false;
 		rows.push(row);

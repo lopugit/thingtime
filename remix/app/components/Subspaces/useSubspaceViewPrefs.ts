@@ -1,6 +1,7 @@
 import React from 'react';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useDataPlane } from '~/hooks/useDataPlane';
+import { setItemMakingRoom } from '~/hooks/localCache';
 import { normalizeSubspaceViewPrefs, readSubspaceViewPrefs, subspaceViewPrefsKey, type SubspaceViewPrefs } from './subspaceViewPrefs';
 
 const storage = () => { try { return window.localStorage; } catch { return undefined; } };
@@ -24,7 +25,7 @@ export function useSubspaceViewPrefs(subspaceId: string) {
   const update = React.useCallback((patch: Partial<SubspaceViewPrefs>) => {
     setState(previous => {
       const next = normalizeSubspaceViewPrefs({ ...(previous.key === key ? previous.prefs : readSubspaceViewPrefs(storage(), key)), ...patch });
-      try { storage()?.setItem(key, JSON.stringify(next)); } catch { /* keep usable in memory when storage is unavailable */ }
+      try { const store = storage(); if (store) setItemMakingRoom(store, key, JSON.stringify(next)); } catch { /* keep usable in memory when storage is unavailable */ }
       return { key, prefs: next };
     });
   }, [key]);

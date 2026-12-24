@@ -1,6 +1,8 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 
+import { operatorBoxes } from './liveSelection';
+import type { WebpageBlock } from './webpageBlocks';
 import { TEMPLATE_NODE_ATTRIBUTE, type ComponentElementSelection } from './componentElements';
 
 // What a click or hover picks on the canvas. Components: the whole component
@@ -8,14 +10,12 @@ import { TEMPLATE_NODE_ATTRIBUTE, type ComponentElementSelection } from './compo
 // innermost element straight away.
 export type SelectionLevel = 'components' | 'elements';
 
-/** Every drawn copy of one template node inside one block (ttEach rows draw many). */
-export const drawnCopies = (root: ParentNode, blockId: string, path: string): HTMLElement[] => {
-	const frame = root.querySelector(`[data-block-id="${CSS.escape(blockId)}"]`);
-	if (!frame) return [];
-	return Array.from(frame.querySelectorAll<HTMLElement>(`[${TEMPLATE_NODE_ATTRIBUTE}="${CSS.escape(path)}"]`)).filter(
-		(node) => node.closest('[data-block-id]') === frame
+/** Every drawn copy of one template node of one block: ttEach rows inside the
+ * Component draw many, and so does a list row that holds the block. */
+export const drawnCopies = (root: ParentNode, blockId: string, path: string): HTMLElement[] =>
+	Array.from(root.querySelectorAll<HTMLElement>(`[data-block-id="${CSS.escape(blockId)}"] [${TEMPLATE_NODE_ATTRIBUTE}="${CSS.escape(path)}"]`)).filter(
+		(node) => node.closest<HTMLElement>('[data-block-id]')?.dataset.blockId === blockId
 	);
-};
 
 /** The template element a pointer at target picks, or null when it picks the block. */
 export const pickTemplateElement = (target: Element, level: SelectionLevel, selectedBlockId: string | null) => {
@@ -37,7 +37,8 @@ export function ComponentElementChrome({
 	level,
 	selectedBlockId,
 	element,
-	label
+	label,
+	selectedBlock
 }: {
 	surface: React.RefObject<HTMLElement | null>;
 	enabled: boolean;
@@ -45,6 +46,8 @@ export function ComponentElementChrome({
 	selectedBlockId: string | null;
 	element: ComponentElementSelection | null;
 	label: string;
+	// A selected block with no element of its own on the page, outlined around what it draws.
+	selectedBlock: WebpageBlock | null;
 }) {
 	const [hover, setHover] = React.useState<{ blockId: string; path: string } | null>(null);
 	const [view, setView] = React.useState<{ frame: DOMRect; outlines: Outline[]; chip: Outline | null } | null>(null);
@@ -68,7 +71,7 @@ export function ComponentElementChrome({
 
 	// Follow the drawn elements through scrolling, resizing and live data.
 	React.useEffect(() => {
-		if (!enabled || !page || (!hover && !element)) {
+		if (!enabled || !page || (!hover && !element && !selectedBlock)) {
 			setView(null);
 			return;
 		}
@@ -90,6 +93,7 @@ export function ComponentElementChrome({
 			}
 			if (hover && !(element && hover.blockId === element.blockId && hover.path === element.path))
 				for (const copy of drawnCopies(doc, hover.blockId, hover.path)) outlines.push(box(copy, 'hover'));
+			if (selectedBlock) for (const { left, top, right, bottom } of operatorBoxes(page, selectedBlock)) outlines.push({ left, top, width: right - left, height: bottom - top, tone: 'selected' });
 			const frame = page.getBoundingClientRect();
 			const key = JSON.stringify([frame, outlines, chip]);
 			if (key !== last) {
@@ -100,7 +104,7 @@ export function ComponentElementChrome({
 		};
 		tick();
 		return () => page.ownerDocument.defaultView!.cancelAnimationFrame(frameId);
-	}, [enabled, page, hover, element]);
+	}, [enabled, page, hover, element, selectedBlock]);
 
 	if (!view || !page) return null;
 	const accent = 'var(--tt-accent, hotpink)';

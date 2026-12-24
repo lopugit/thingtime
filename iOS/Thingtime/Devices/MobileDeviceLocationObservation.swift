@@ -42,7 +42,7 @@ struct MobileDeviceLocationObservation: Codable, Equatable {
 }
 
 /// Each queued fix is an atomic, protected file scoped to an account and origin.
-/// Acknowledging one upload removes only its exact observation. No growing array
+/// Acknowledging an upload removes only its exact observations. No growing array
 /// is rewritten, and an offline restart retains the original idempotency ID.
 struct MobileDeviceLocationOutbox {
     private let root: URL
@@ -59,18 +59,20 @@ struct MobileDeviceLocationOutbox {
         let file = directory.appendingPathComponent(observation.id.uuidString + ".json")
         try JSONEncoder().encode(observation).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
-    func next(scope: MobileDevicePairing.Scope) throws -> MobileDeviceLocationObservation? {
+    func batch(_ limit: Int, skipping: Set<UUID> = [], scope: MobileDevicePairing.Scope) throws -> [MobileDeviceLocationObservation] {
         let directory = directory(scope)
-        guard FileManager.default.fileExists(atPath: directory.path) else { return nil }
-        // Enumerate lazily: processing one observation must not load an offline
+        guard FileManager.default.fileExists(atPath: directory.path) else { return [] }
+        // Enumerate lazily: processing one batch must not load an offline
         // history into memory. Delivery order is independent of measurement time.
         guard let entries = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: nil,
-            options: [.skipsSubdirectoryDescendants, .skipsHiddenFiles]) else { return nil }
+            options: [.skipsSubdirectoryDescendants, .skipsHiddenFiles]) else { return [] }
+        var batch: [MobileDeviceLocationObservation] = []
         for case let file as URL in entries where file.pathExtension == "json" {
-            guard UUID(uuidString: file.deletingPathExtension().lastPathComponent) != nil else { continue }
-            return try JSONDecoder().decode(MobileDeviceLocationObservation.self, from: Data(contentsOf: file))
+            guard let id = UUID(uuidString: file.deletingPathExtension().lastPathComponent), !skipping.contains(id) else { continue }
+            batch.append(try JSONDecoder().decode(MobileDeviceLocationObservation.self, from: Data(contentsOf: file)))
+            if batch.count == limit { break }
         }
-        return nil
+        return batch
     }
     func acknowledge(_ id: UUID, scope: MobileDevicePairing.Scope) throws {
         let file = directory(scope).appendingPathComponent(id.uuidString + ".json")

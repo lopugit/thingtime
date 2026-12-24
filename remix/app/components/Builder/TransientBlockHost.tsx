@@ -1,5 +1,6 @@
 import React from 'react';
 import { isPlainLinkClick } from '~/utils/linkNavigation';
+import { openDialog } from '../Kinds/domEffects';
 import { ComponentDataScope } from './ComponentSelect';
 import { NativeControlsEnabled } from './NativeComponentControls';
 import { createTransientLifetime, parseTransientBinding, TRANSIENT_BLOCK_ACTION, transientControlForTarget, transientFieldValue, transientNamedField, type TransientBlockActions } from './transientBlockActions';
@@ -43,7 +44,7 @@ function TransientBlockSession({ scope, actions, enabled = true, onError, childr
 		for (const dialog of host.current?.querySelectorAll<HTMLDialogElement>('dialog[data-tt-action="$transient"]') || []) {
 			const binding = parseTransientBinding(dialog.getAttribute('data-tt-action-inputs'));
 			const desired = binding?.inputs.open === true || binding?.inputs.open === 'true';
-			if (desired && !dialog.open) dialog.showModal();
+			if (desired && !dialog.open) openDialog(dialog);
 			else if (!desired && dialog.open) dialog.close();
 		}
 	});

@@ -5,7 +5,7 @@ import { ComponentInstanceIdentity } from './componentInstanceIdentity';
 import { ComponentDragBoundary } from './ComponentDrag';
 import { NativeControlsEnabled, ComponentLocalControl, BuilderEditing } from './NativeComponentControls';
 import { sourceFailure } from './sourceFailure';
-import { loadMapboxSourcePages } from './Maps/mapboxSource';
+import { loadMapboxSourcePages, mapboxResultWhileReading } from './Maps/mapboxSource';
 import { loadCollectionPages, retainedInputNames, type CollectionSource } from './collectionSource';
 import { MAP_POINTS_SOURCE_REQUIREMENTS } from '~/schemas/authoredControls';
 import { ComponentUploadEnabled } from './ComponentUpload';
@@ -15,7 +15,7 @@ import { ContentExecutionBoundary, useContentExecutionHeld } from './ContentExec
 import { useLocation, useNavigate } from 'react-router';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
-import { LOCAL_UI_ACTION, localFieldInput, reduceLocalUi } from '../Actions/localUiAction';
+import { ITEM_STATES, LOCAL_UI_ACTION, localFieldInput, reduceLocalUi } from '../Actions/localUiAction';
 import { isUnlimited } from '~/api/utils/subscriptions/featureLimits';
 import { useFeatureLimits } from './featureLimitsContext';
 import { CarouselPositions, ComponentCarousels } from './ComponentCarousel';
@@ -35,11 +35,13 @@ import { HtmlThingRenderer, deferredUiFieldAck, type HtmlThingNode } from '../Ki
 import { TemplateRowCache, createTemplateResolver, shareUnchanged, defaultsFromArgs, resolveDrawing, sanitizeArgSpecs, templateQueryKeys, type ComponentArgSpec } from '../ComponentsLibrary/componentTemplate';
 import { sameDeps } from '../ComponentsLibrary/templateRows';
 import { runPageUi } from './pageUi';
+import { WHOLE_LIST, useKeepItemStates, usePersistedItemStates, type WholeList } from './usePersistedItemStates';
 import { templateUsesShell, useShellCommand, useShellScope } from '../Shell/shellContext';
 import { useCanvasShellScope } from '../Shell/shellPageMemory';
 import { EXAMPLE_POST_DESIGN_SCOPE } from '../Feed/postDesign';
 import { clickTtActionForEnter, useTtActionClicks, type TtActionConfirmHandler, type TtActionUnownedHandler } from '../Actions/useTtActionClicks';
-import { clearSourceCache, readSourceCache, useVisitRuntime, useWebpageRuntime, writeSourceCache } from './webpageRuntime';
+import { awaitedInputs, withoutInputs, type WrittenSource } from './activationWait';
+import { clearSourceCache, readSourceCache, useRuntimeReading, useVisitRuntime, useWebpageRuntime, writeSourceCache } from './webpageRuntime';
 
 // The ONE live-component path. A component thing renders live in exactly
 // one way everywhere — inside a builder page (ComponentBlockView), on its own
@@ -103,7 +105,11 @@ export type ThingSourceScope = {
 	installing: boolean;
 	installAvailable: boolean;
 	hasSource: boolean;
+	[WHOLE_LIST]?: WholeList;
 };
+
+/** When each answer was asked for; blocks that share a load share the answer. */
+const askedAt = new WeakMap<object, number>();
 
 export const useThingSource = ({
 	source,
@@ -114,6 +120,7 @@ export const useThingSource = ({
 	cursorPages,
 	collectionMinimum,
 	resolvedInputs = false,
+	written,
 	executionHeld = false
 }: {
 	source: ThingSourceBinding | null | undefined;
@@ -127,11 +134,15 @@ export const useThingSource = ({
 	cursorPages?: CollectionSource;
 	collectionMinimum?: string;
 	resolvedInputs?: boolean;
+	// The source as its author wrote it, when `source` alone does not show which
+	// page state its inputs read.
+	written?: WrittenSource;
 	executionHeld?: boolean;
 }): { scope: ThingSourceScope; refetch: () => void } => {
 	const held = useContentExecutionHeld(executionHeld);
 	interactive = interactive && !held;
-	const runtime = useWebpageRuntime();
+	// Inputs a map has already resolved read no page state here.
+	const runtime = useRuntimeReading(!resolvedInputs);
 	const api = useApi();
 	const dataPlane = useDataPlane();
 	const character = useCharacterScope();
@@ -154,11 +165,18 @@ export const useThingSource = ({
 	// default, so opening another record cannot paint the old record's controls.
 	const retain = new Set(retainedInputNames(source?.retainOnInputChange));
 	const targetInputs = Object.fromEntries(Object.entries(inputs).filter(([name]) => !retain.has(name)));
-	const sourceIdentity = JSON.stringify([sourceKey, targetInputs, cacheId, dataPlane, character?.id || null, held]);
-	const binding = JSON.stringify([sourceKey, inputsKey, cacheId, dataPlane, character?.id || null, held]);
+	// A source that needs a key from the page's activation waits for its first
+	// run. Meanwhile its last content stays on screen, under an identity of its
+	// own: once the key is known, only content for that key may be shown.
+	const awaited = awaitedInputs(runtime.activation, source?.action, written ?? { inputs: source?.inputs });
+	const waiting = active && canRun && !!awaited && !!runtime.activation?.pending;
+	const target = waiting && awaited.length ? ['awaiting'] : [];
+	const awaiting = awaited?.length ? JSON.stringify([source?.action, withoutInputs(inputs, awaited), cacheId, dataPlane, character?.id || null, held]) : undefined;
+	const sourceIdentity = JSON.stringify([sourceKey, targetInputs, cacheId, dataPlane, character?.id || null, held, ...target]);
+	const binding = JSON.stringify([sourceKey, inputsKey, cacheId, dataPlane, character?.id || null, held, ...target]);
 	const initial = React.useMemo(() => {
 		const cached = active && canRun && !runtime.sharedRun && (source?.refresh !== 'live' || liveSourceValid)
-			? readSourceCache(runtime.viewer.id, runtime.pageId, cacheId, binding)
+			? readSourceCache(runtime.viewer.id, runtime.pageId, cacheId, binding, waiting ? awaiting : undefined)
 			: undefined;
 		return {
 			identity: runtime.identity,
@@ -167,9 +185,10 @@ export const useThingSource = ({
 			status: (!active ? 'inert' : !canRun ? 'signed-out' : cached === undefined ? 'loading' : 'ok') as ThingSourceState,
 			result: cached,
 			error: null as string | null,
+			wholeList: undefined as WholeList | undefined,
 			refreshing: active && canRun
 		};
-	}, [runtime.identity, sourceIdentity, binding, active, canRun, runtime.sharedRun, runtime.viewer.id, runtime.pageId, cacheId, liveSourceValid, source?.refresh]);
+	}, [runtime.identity, sourceIdentity, binding, active, canRun, runtime.sharedRun, runtime.viewer.id, runtime.pageId, cacheId, liveSourceValid, source?.refresh, waiting, awaiting]);
 	const [storedState, setState] = React.useState(initial);
 	const carry = (current: typeof initial): typeof initial =>
 		current.identity === runtime.identity && current.sourceIdentity === sourceIdentity && current.result !== undefined && initial.result === undefined
@@ -213,6 +232,7 @@ export const useThingSource = ({
 			setState(initial);
 			return;
 		}
+		if (waiting) return;
 		let cancelled = false;
 		if (source.refresh === 'live') {
 			// Shared-page action execution has its own stored-root authority and
@@ -237,7 +257,7 @@ export const useThingSource = ({
 			const controller = new AbortController();
 			const receiveSnapshot = (result: unknown) => {
 				if (stale()) return;
-				writeSourceCache(viewerId, pageId, cacheId, result, binding);
+				writeSourceCache(viewerId, pageId, cacheId, result, binding, awaiting);
 				setState((current) => ({ ...initial, status: 'ok', result: shareUnchanged(current.result, result), error: null, refreshing: false }));
 				backoff = 500;
 			};
@@ -311,11 +331,14 @@ export const useThingSource = ({
 				const run = (cursor?: string) => {
 					const pageInputs = cursor ? { ...inputs, [cursorPages?.cursorInput || 'cursor']: cursor } : inputs;
 					const shareKey = JSON.stringify({ a: source.action, i: pageInputs, t: tick, l: local });
-					return runtime.load(shareKey, () =>
-					runtime.sharedRun
-						? runtime.sharedRun(source.action, pageInputs)
-						: apiRef.current.v1.actions.run({ action: source.action, inputs: pageInputs, source: 'component', page: runtime.pageId })
-					) as Promise<any>;
+					return runtime.load(shareKey, async () => {
+						const began = Date.now();
+						const answer = await (runtime.sharedRun
+							? runtime.sharedRun(source.action, pageInputs)
+							: apiRef.current.v1.actions.run({ action: source.action, inputs: pageInputs, source: 'component', page: runtime.pageId }));
+						if (answer && typeof answer === 'object') askedAt.set(answer, began);
+						return answer;
+					}) as Promise<any>;
 				};
 				if (cursorPages) {
 					await requireThingtimeCapability('api.webpages-resolve', collectionMinimum || MAP_POINTS_SOURCE_REQUIREMENTS['api.webpages-resolve']);
@@ -325,15 +348,23 @@ export const useThingSource = ({
 				const response: any = cursorPages ? await loadCollectionPages(cursorPages, run, stale, inputs[cursorPages.cursorInput]) : loadAllPages ? await loadMapboxSourcePages(run, stale, inputs.cursor, (page) => {
 					if (stale()) return;
 					if (page.cache === 'no-store') clearSourceCache(viewerId, pageId, cacheId);
-					setState((current) => ({ ...initial, status: 'ok', result: shareUnchanged(current.result, page.result), error: null, refreshing: false }));
+					setState((current) => {
+						const result = mapboxResultWhileReading(current.result, page.result);
+						return result === current.result ? current : { ...initial, status: 'ok', result: shareUnchanged(current.result, result), error: null, refreshing: true };
+					});
 				}) : await run();
 				if (stale()) return;
 				if (response?.status === 'ok') {
 					if (!runtime.sharedRun) {
 						if (response.cache === 'no-store') clearSourceCache(viewerId, pageId, cacheId);
-						else writeSourceCache(viewerId, pageId, cacheId, response.result ?? null, binding);
+						else writeSourceCache(viewerId, pageId, cacheId, response.result ?? null, binding, awaiting);
 					}
-				setState((current) => ({ ...initial, status: 'ok', result: shareUnchanged(current.result, response.result ?? null), error: null, refreshing: false }));
+				// Only the Action knows that nothing is missing from its answer, and
+				// only for inputs that no visit, filter or argument filled in.
+				const began = askedAt.get(response);
+				const wholeList = began && response.result?.listComplete === true && inputsKey === JSON.stringify(source.inputs ?? {})
+					? { began, from: `${binding}${runtime.sharedRun ? ':shared' : ''}` } : undefined;
+				setState((current) => ({ ...initial, status: 'ok', result: shareUnchanged(current.result, response.result ?? null), error: null, refreshing: false, wholeList }));
 				} else {
 					fail(response);
 				}
@@ -365,7 +396,8 @@ export const useThingSource = ({
 		dataPlane,
 		character?.id,
 		liveSourceValid,
-		loadAllPages
+		loadAllPages,
+		waiting
 	]);
 
 	const scope = React.useMemo<ThingSourceScope>(
@@ -380,7 +412,8 @@ export const useThingSource = ({
 			query: runtime.query,
 			installing: runtime.installing,
 			installAvailable: !!runtime.install,
-			hasSource: !!source
+			hasSource: !!source,
+			[WHOLE_LIST]: state.wholeList
 		}),
 		[state, sourceIdentity, runtime.last, runtime.viewer, runtime.query, runtime.installing, runtime.install, source, interactive, active, canRun]
 	);
@@ -424,7 +457,6 @@ export const useKept = <T extends object>(next: T): T => {
 	return kept.current;
 };
 const RUNTIME_SCOPE_KEYS = new Set(['result', 'state', 'refreshing', 'targetIdentity', 'error', 'last', 'viewer', 'query', 'shell', 'installing', 'installAvailable', 'hasSource', 'pending', 'pendingAction', 'page']);
-const NO_VALUES: Record<string, unknown> = {};
 
 // Resolve + draw + (optionally) arm. Keep every args/tester UI OUTSIDE this
 // element: the click wrapper reads named fields from the control's closest
@@ -435,6 +467,8 @@ export const LiveTemplate = ({
 	render,
 	scope,
 	argumentKey,
+	stateId = 'component',
+	suiteStateId = stateId ?? '',
 	resolved: alreadyResolved = false,
 	interactive,
 	onUnowned,
@@ -449,6 +483,10 @@ export const LiveTemplate = ({
 	resolved?: boolean;
 	scope: Record<string, unknown>;
 	argumentKey?: string;
+	/** Names this place on its page, and across its suite, for item state that
+	 * a step persists. Null: it has no name that survives a reload. */
+	stateId?: string | null;
+	suiteStateId?: string;
 	interactive: boolean;
 	onUnowned?: TtActionUnownedHandler;
 	confirm?: TtActionConfirmHandler;
@@ -480,9 +518,13 @@ export const LiveTemplate = ({
 		[user?.id, runtime.pageId, inheritedScope, alreadyResolved, render, instanceIdentity, baseScope, argumentKey]
 	);
 	// eslint-disable-next-line react-hooks/exhaustive-deps -- opaque local state generation
-	const identity = React.useMemo(() => ({}), [runtime.identity, draftKey]);
-	const [local, setLocal] = React.useState<{ identity: object; values: Record<string, unknown>; outcome?: ControlResult }>({ identity, values: {} });
-	const active = local.identity === identity ? local : { identity, values: NO_VALUES, outcome: undefined };
+	const identity = React.useMemo(() => ({}), [runtime.identity, draftKey, runtime.edit]);
+	const itemStates = usePersistedItemStates(identity, stateId, suiteStateId);
+	const { values: initialValues, note: noteItemState } = itemStates;
+	const [local, setLocal] = React.useState<{ identity: object; values: Record<string, unknown>; outcome?: ControlResult }>({ identity, values: initialValues });
+	const active = local.identity === identity ? local : { identity, values: initialValues, outcome: undefined };
+	const listed = React.useMemo(() => [render, baseScope, inheritedScope.result], [render, baseScope, inheritedScope.result]);
+	useKeepItemStates(itemStates, active.values[ITEM_STATES], (scope as { [WHOLE_LIST]?: WholeList })[WHOLE_LIST], listed);
 	const [pending, setPending] = React.useState<{ identity: object; action: string | null }>({ identity, action: null });
 	React.useEffect(() => { if (held) setPending({ identity, action: null }); }, [held, identity]);
 	const heldRef = React.useRef(held);
@@ -500,11 +542,12 @@ export const LiveTemplate = ({
 		// Native adapters may retain a callback across an async event.
 		if (heldRef.current) return;
 		if (runPageUi(input, origin, { runtime: visitRuntime, carousels, navigate, location, lopu, limits, command }, run)) return;
-		setLocal((previous) => ({
-			...(previous.identity === identity ? previous : { identity, values: {} }),
-			values: reduceLocalUi(previous.identity === identity ? previous.values : {}, baseScope, input, limits)
-		}));
-	}, [visitRuntime, carousels, navigate, location, lopu, limits, command, identity, baseScope]);
+		noteItemState(input);
+		setLocal((previous) => {
+			const current = previous.identity === identity ? previous : { identity, values: initialValues };
+			return { ...current, values: reduceLocalUi(current.values, baseScope, input, limits) };
+		});
+	}, [visitRuntime, carousels, navigate, location, lopu, limits, command, identity, initialValues, noteItemState, baseScope]);
 	const onTtAction = useTtActionClicks({
 		identity,
 		executionHeld: held,
@@ -512,7 +555,7 @@ export const LiveTemplate = ({
 		confirm,
 		onLocal,
 		onPending: (action) => setPending((previous) => action !== null || previous.identity === identity ? { identity, action } : previous),
-		onResult: (outcome) => setLocal((previous) => ({ ...(previous.identity === identity ? previous : { identity, values: {} }), outcome }))
+		onResult: (outcome) => setLocal((previous) => ({ ...(previous.identity === identity ? previous : { identity, values: initialValues }), outcome }))
 	});
 	const pendingAction = pending.identity === identity ? pending.action : null;
 	const pressed = React.useRef<Element | null>(null);
@@ -578,7 +621,7 @@ export const LiveTemplate = ({
 			<ComponentCarousels.Provider value={carousels}>
 			<ComponentLocalControl.Provider value={interactive ? onLocal : null}>
 				<ComponentDataScope.Provider value={liveScope}>
-					<ComponentUploadEnabled.Provider value={interactive && !runtime.sharedRun}>
+					<ComponentUploadEnabled.Provider value={interactive && !runtime.sharedRun && !editing}>
 						<Box
 							// Contains authored margins and floats, and may shrink in a row.
 							display={panelOpen ? 'none' : 'flow-root'}

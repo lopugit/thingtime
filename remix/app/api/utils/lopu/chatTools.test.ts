@@ -3,6 +3,7 @@ import test from 'node:test';
 
 // @ts-ignore Node executes TypeScript through the repo's tsx test loader.
 import {
+  namedSchema,
   actionConfirmation,
   anthropicToolDefinitions,
   boundToolData,
@@ -14,6 +15,7 @@ import {
   LOPU_STREAMED_INPUT_TOOLS,
   LOPU_TOOL_DEFINITIONS,
   LOPU_TOOL_NAMES,
+  LOPU_TOOL_PERMISSIONS,
   MAX_LOPU_TOOL_INPUT_BYTES,
   openAiToolDefinitions,
   runLopuTool,
@@ -23,6 +25,8 @@ import {
 } from './chatTools.ts';
 // @ts-ignore Node executes TypeScript through the repo's tsx test loader.
 import { historicalToolStatus } from '../../../components/Lopu/lopuTurnCore.ts';
+// @ts-ignore Node executes TypeScript through the repo's tsx test loader.
+import { PAT_SCOPE_CATALOG } from '../auth/patScopes.ts';
 
 const viewer = { id: 'user-1', username: 'lopu' };
 
@@ -33,6 +37,22 @@ test('personal tools strip recipient, owner and visibility overrides', () => {
     { ok: true, input: { title: 'Ping', description: '', delivery: 'normal' } });
   assert.deepEqual(validateLopuToolInput('list_reminders', { ownerId: 'other' }), { ok: true, input: {} });
   assert.equal(validateLopuToolInput('create_reminder', { title: 'Later', at: new Date(Date.now() + 300_000).toISOString(), everyMinutes: 1 }).ok, false);
+});
+
+test('every tool says what an access token needs for it', async () => {
+  const known = new Set<string>(PAT_SCOPE_CATALOG.map((scope) => scope.id));
+  assert.deepEqual(LOPU_TOOL_DEFINITIONS.map((tool) => tool.name).filter((name) => !(name in LOPU_TOOL_PERMISSIONS)), []);
+  assert.deepEqual(Object.values(LOPU_TOOL_PERMISSIONS).flatMap((needs) => (needs === 'session' ? [] : needs)).filter((scope) => !known.has(scope)), []);
+  const answer = async (name: string, scopes: string[], live = true) => {
+    const result = await runLopuTool({ id: 't', name, input: {} }, createLopuToolContext(viewer, null, () => {}, { credential: { writer: 'token:one', scopes, live: async () => live } }));
+    return result.ok === true ? 'ok' : result.error;
+  };
+  assert.equal(await answer('list_demos', ['lopu.chat']), 'ok');
+  assert.match(await answer('list_demos', ['lopu.chat'], false), /ended/);
+  assert.match(await answer('list_my_things', ['lopu.chat']), /things\.read/);
+  assert.match(await answer('patch_page', ['lopu.chat', 'things.read']), /things\.update/);
+  assert.match(await answer('install_suite', ['lopu.chat', 'things']), /full session/);
+  assert.match(await answer('not_a_tool', ['lopu.chat', 'things']), /full session/);
 });
 
 test('every tool has a definition with an object schema, and the builder tools stream their input', () => {
@@ -294,4 +314,27 @@ test('Action inspection supports discovery without treating omitted candidate in
   assert.equal(validateLopuToolInput('inspect_action', { action: 'save-equipment', inputs: [] }).ok, false);
   assert.equal(validateLopuToolInput('inspect_action', {}).ok, false);
   assert.equal(LOPU_TOOL_DEFINITIONS.find(tool => tool.name === 'inspect_action')?.mutates, undefined);
+});
+
+test('create_data finds the schema that an Action finds, and one\'s own name before another person\'s id', async () => {
+  const schema = (id: string, name: string, author?: string) => ({ id, thingtime: ['schema'], crystal: { name }, ...(author ? { author: { id: author } } : {}) });
+  const find = async (ref: string, resolves: string | null, things: ReturnType<typeof schema>[], own = things.filter(thing => thing.author?.id === 'me')) => (await namedSchema({
+    actions: { resolveSchemaRef: async (_viewer: unknown, asked: string) => { assert.equal(asked, ref); if (!resolves) throw new Error('not found'); return { id: resolves, name: ref }; },
+      ownSchemaInAnyCase: async () => own.find(thing => thing.crystal.name.toLowerCase() === ref.toLowerCase())?.id ?? null },
+    things: {
+      getThing: async (_viewer: unknown, id: string) => ({ ok: true, thing: things.find(thing => thing.id === id) })
+    }
+  } as any, { id: 'me', username: 'me' }, ref))?.id;
+  const theirs = schema('orders', 'Other', 'them'), mine = schema('s1', 'orders', 'me'), cased = schema('s2', 'Orders', 'me'), system = schema('schema-task', 'task');
+  assert.equal(await find('orders', 's1', [theirs, mine]), 's1');
+  assert.equal(await find('orders', 'orders', [theirs, cased]), 's2');
+  assert.equal(await find('orders', 'orders', [theirs]), 'orders');
+  assert.equal(await find('ORDERS', null, [mine]), 's1');
+  assert.equal(await find('task', 'schema-task', [system, schema('s3', 'Task', 'me')]), 'schema-task');
+  assert.equal(await find('nothing', null, [theirs]), undefined);
+  const limited = { ...schema('orders', 'Other', 'me'), givesWay: true };
+  assert.equal(await find('orders', 'orders', [limited, cased]), 's2');
+  assert.equal(await find('orders', 'orders', [limited]), 'orders');
+  const byName = { ...schema('s4', 'orders', 'me'), givesWay: true };
+  assert.equal(await find('orders', 's4', [byName, cased]), 's4', 'the exact name');
 });

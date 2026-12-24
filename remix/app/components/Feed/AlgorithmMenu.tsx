@@ -25,6 +25,10 @@ import {
   useIsMobileViewport
 } from '~/components/Nav/Drawer/useDrawer';
 import { RAINBOW } from '~/theme/rainbow';
+import { QuietButton } from '~/components/Quiet';
+import type { FeedFilter } from '~/api/utils/algorithms/feedFilter';
+import { AlgorithmFilterFields } from './AlgorithmFilterFields';
+import { hasFilterRules } from './algorithmFilterCore';
 import { DEFAULT_ALGORITHMS, defaultAlgorithm, isDefaultAlgorithm } from './defaultAlgorithms';
 import { growthStageFor } from './algorithmGrowth';
 import type { EngagementEvent, PublicAlgorithm } from './feedTypes';
@@ -41,12 +45,14 @@ const RADIUS_MD = 'var(--tt-radius-md, 12px)';
 export type AlgorithmMenuProps = {
   value: string | null;
   onChange: (id: string | null) => void;
+  // the active algorithm now draws from other posts
+  onFilterSaved: () => void;
   // count renders the badge; the full list is only pulled when saving a session
   sessionEventCount: number;
   getSessionEvents: () => EngagementEvent[];
 };
 
-type ModalMode = 'new' | 'branch' | 'session';
+type ModalMode = 'new' | 'branch' | 'session' | 'filter';
 
 // Hand-rolled overlay (UserSettingsModal pattern): rAF two-frame mount,
 // Escape close, body scroll lock, mobile bottom sheet.
@@ -186,7 +192,7 @@ const InlineModal = (props: { open: boolean; title: string; onClose: () => void;
 };
 
 export const AlgorithmMenu = (props: AlgorithmMenuProps) => {
-  const { value, onChange, sessionEventCount, getSessionEvents } = props;
+  const { value, onChange, onFilterSaved, sessionEventCount, getSessionEvents } = props;
 
   const api = useApi();
   const user = useCurrentUser();
@@ -204,6 +210,7 @@ export const AlgorithmMenu = (props: AlgorithmMenuProps) => {
   const [modalMode, setModalMode] = React.useState<ModalMode | null>(null);
   const [draftName, setDraftName] = React.useState('');
   const [draftEmoji, setDraftEmoji] = React.useState('🧠');
+  const [draftFilter, setDraftFilter] = React.useState<FeedFilter>({});
   const [saving, setSaving] = React.useState(false);
 
   const apiRef = React.useRef(api);
@@ -266,6 +273,7 @@ export const AlgorithmMenu = (props: AlgorithmMenuProps) => {
       return;
     }
 
+    setDraftFilter((mode === 'filter' && active?.filter) || {});
     if (mode === 'branch' && active) {
       setDraftName(`${active.name} (branch)`);
       setDraftEmoji(active.emoji || '🌿');
@@ -282,6 +290,20 @@ export const AlgorithmMenu = (props: AlgorithmMenuProps) => {
     setModalMode(mode);
   };
 
+  const handleSaveFilter = async () => {
+    if (saving || !active) return;
+    setSaving(true);
+    try {
+      await apiRef.current.v1.algorithms.update({ id: active.id, filter: draftFilter });
+      setModalMode(null);
+      onFilterSaved();
+      reload();
+    } catch (err: any) {
+      lopu({ title: err?.error || 'Could not save that filter 😞', status: 'error' });
+    }
+    setSaving(false);
+  };
+
   const handleSave = async () => {
     const name = draftName.trim();
     if (!name || saving || !modalMode) return;
@@ -290,6 +312,7 @@ export const AlgorithmMenu = (props: AlgorithmMenuProps) => {
     try {
       const payload: any = { name, emoji: draftEmoji.trim() || undefined };
       if (modalMode === 'branch' && value) payload.branchFrom = value;
+      if (modalMode === 'new' && hasFilterRules(draftFilter)) payload.filter = draftFilter;
       if (modalMode === 'session') payload.events = getSessionEvents();
 
       const resp = await apiRef.current.v1.algorithms.create(payload);
@@ -335,7 +358,9 @@ export const AlgorithmMenu = (props: AlgorithmMenuProps) => {
       ? 'Branch algorithm 🌿'
       : modalMode === 'session'
         ? 'Save session as algorithm 💾'
-        : 'New algorithm ➕';
+        : modalMode === 'filter'
+          ? `Posts in ${active?.name || 'this algorithm'}`
+          : 'New algorithm ➕';
 
   return (
     <>
@@ -412,6 +437,7 @@ export const AlgorithmMenu = (props: AlgorithmMenuProps) => {
                   title={growthStageFor(algorithm.eventCount).tip}
                 >
                   · {algorithm.eventCount} events {growthStageFor(algorithm.eventCount).emoji}
+                  {algorithm.filter ? ' · filtered' : ''}
                 </Text>
                 {value === algorithm.id && <Check size={13} style={{ marginLeft: 'auto', flexShrink: 0 }} />}
               </Flex>
@@ -422,6 +448,11 @@ export const AlgorithmMenu = (props: AlgorithmMenuProps) => {
           <MenuItem fontSize="sm" onClick={() => openModal('new')}>
             New algorithm ➕
           </MenuItem>
+          {active && (
+            <MenuItem fontSize="sm" onClick={() => openModal('filter')}>
+              Choose its posts 🎯
+            </MenuItem>
+          )}
           {active && (
             <MenuItem fontSize="sm" onClick={() => openModal('branch')}>
               Branch current 🌿
@@ -455,41 +486,53 @@ export const AlgorithmMenu = (props: AlgorithmMenuProps) => {
               Copies everything {active.emoji} {active.name} has learned into a new algorithm you can steer separately.
             </Text>
           )}
-          <Flex columnGap={2}>
-            <Input
-              width="64px"
-              flexShrink={0}
-              textAlign="center"
-              maxLength={4}
-              aria-label="Algorithm emoji"
-              value={draftEmoji}
-              onChange={(event) => setDraftEmoji(event.target.value)}
-            />
-            <Input
-              flex="1"
-              placeholder="Algorithm name"
-              value={draftName}
-              onChange={(event) => setDraftName(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') handleSave();
-              }}
-            />
-          </Flex>
-          <Button
-            color="white"
-            fontFamily="heading"
-            fontWeight={600}
-            background={RAINBOW}
-            backgroundSize="calc(100px + 200%)"
-            sx={{ animation: 'var(--tt-rainbow-anim, moving-rainbow 5s linear infinite)' }}
-            _hover={{ opacity: 0.9 }}
-            borderRadius={RADIUS_MD}
-            isDisabled={!draftName.trim()}
-            isLoading={saving}
-            onClick={handleSave}
-          >
-            {modalMode === 'session' ? 'Save + train 🧠' : modalMode === 'branch' ? 'Branch it 🌿' : 'Create ➕'}
-          </Button>
+          {modalMode === 'filter' ? (
+            <>
+              <AlgorithmFilterFields value={draftFilter} onChange={setDraftFilter} authorNames={active?.filterAuthors} />
+              <QuietButton weight="buttonPrimary" disabled={saving} onClick={handleSaveFilter}>
+                {saving ? 'Saving…' : 'Save'}
+              </QuietButton>
+            </>
+          ) : (
+            <>
+              <Flex columnGap={2}>
+                <Input
+                  width="64px"
+                  flexShrink={0}
+                  textAlign="center"
+                  maxLength={4}
+                  aria-label="Algorithm emoji"
+                  value={draftEmoji}
+                  onChange={(event) => setDraftEmoji(event.target.value)}
+                />
+                <Input
+                  flex="1"
+                  placeholder="Algorithm name"
+                  value={draftName}
+                  onChange={(event) => setDraftName(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') handleSave();
+                  }}
+                />
+              </Flex>
+              {modalMode === 'new' && <AlgorithmFilterFields value={draftFilter} onChange={setDraftFilter} />}
+              <Button
+                color="white"
+                fontFamily="heading"
+                fontWeight={600}
+                background={RAINBOW}
+                backgroundSize="calc(100px + 200%)"
+                sx={{ animation: 'var(--tt-rainbow-anim, moving-rainbow 5s linear infinite)' }}
+                _hover={{ opacity: 0.9 }}
+                borderRadius={RADIUS_MD}
+                isDisabled={!draftName.trim()}
+                isLoading={saving}
+                onClick={handleSave}
+              >
+                {modalMode === 'session' ? 'Save + train 🧠' : modalMode === 'branch' ? 'Branch it 🌿' : 'Create ➕'}
+              </Button>
+            </>
+          )}
         </Flex>
       </InlineModal>
     </>

@@ -5,6 +5,7 @@ import { aclMarkerClause, relationalAclCandidateStages } from '../things/relatio
 import { getThingsCollection } from '../mongodb/collections';
 import {
 	fail,
+	isFail,
 	canViewInherited,
 	batchedThingLookup,
 	findViewableThing,
@@ -23,8 +24,12 @@ import {
 	MAX_WEBPAGE_ROUTE_CHARS,
 	WEBPAGE_ROUTE_PATTERN
 } from '~/schemas/registry';
-import { selectComponent } from './componentResolutionCore';
+import { idComesFirst, selectComponent } from './componentResolutionCore';
 import { contentExecutionHeld } from '../things/contentExecutionGate';
+import { givesWay, nameOrderStages } from '../things/nameOrder';
+import { lendsAudience } from '../things/sharedParts';
+import { thingAtAccountAddress, thingByOwnUrlName, thingBySharedUrlName } from '../things/urlNames';
+import { urlNameProblem } from '../things/urlNameRules';
 
 // Read model for the block-based site builder: resolve ONE webpage thing
 // (a standalone /p/ page by shareId, the site page bound to an app route, or
@@ -58,8 +63,9 @@ export type ResolveWebpageResult = {
 const collectComponentRefs = (blocks: unknown, refs: Set<string>): void => { for (const ref of webpageComponentRefs(blocks)) refs.add(ref); };
 
 // Resolve every distinct component ref in one batched query. Priority per
-// ref: exact visible shareId → seeded platform doc (component-<ref>) →
-// the viewer's own latest componentKey match.
+// ref: shareId of the page's owner or Thingtime → seeded platform doc
+// (component-<ref>) → that owner's latest componentKey match → any other
+// visible shareId.
 const resolveComponents = async (
 	viewer: Viewer,
 	page: ThingDoc | null,
@@ -103,7 +109,7 @@ const resolveComponents = async (
 		...relationalAclCandidateStages(collection.collectionName, viewer),
 		{ $match: { $or: arms } },
 		{ $unset: '_aclCandidate' },
-		{ $sort: { 'crystal.version': -1, updatedAt: -1, shareId: 1 } },
+		...nameOrderStages('component'),
 		{ $group: { _id: { $cond: [
 			{ $in: ['$shareId', exactIds] }, { exact: '$shareId' },
 			{ owner: '$ownerId', key: { $ifNull: ['$crystal.componentKey', '$shareId'] } }
@@ -113,21 +119,34 @@ const resolveComponents = async (
 	], storage ? { session: storage.session } : {}).toArray()) as unknown as ThingDoc[];
 
 	const lookup = batchedThingLookup();
-	const permitted = (await Promise.all(docs.map(async (doc) => {
+	let permitted = (await Promise.all(docs.map(async (doc) => {
 		// A root can include its own components regardless of their standalone
 		// audience. Never borrow the author's identity: that would expose keys,
 		// token grants, or foreign private components. Preserve the child's
 		// moderation checks and judge its audience through the authorised root.
-		const inherited = inheritAudience && root && doc.ownerId === root.ownerId;
+		const inherited = inheritAudience && root && doc.ownerId === root.ownerId && lendsAudience(root, doc);
 		const candidate = inherited ? { ...doc, acl: ['tt:inherit'], aclGeneration: undefined, aclBaseline: undefined, aclBaselineVersion: undefined, targetId: root.shareId } : doc;
 		const allowed = await canViewInherited(candidate, viewer, (id) => id === root?.shareId ? Promise.resolve(root) : lookup(id));
 		return allowed ? doc : null;
 	}))).filter((doc): doc is ThingDoc => !!doc);
 
+	// Another person's Component that is not public: the page's own list decides.
+	if (root && inheritAudience && !storage && viewer?.id && viewer.id !== root.ownerId) {
+		// One signed-out person for all of them, so their audiences are read together.
+		const anyone: Viewer = { id: '' };
+		const asked = await Promise.all(permitted.map(async (doc) => doc.ownerId !== root.ownerId && doc.ownerId !== 'system' && !(await canViewInherited(doc, anyone, lookup))));
+		if (asked.includes(true)) {
+			// Loaded here because sharedComposition reaches this file through attachment access.
+			const { resolveSharedComposition } = await import('../actions/sharedComposition');
+			const composition = await resolveSharedComposition(viewer, root.shareId, { contentRoot: true });
+			permitted = permitted.filter((doc, index) => !asked[index] || (!isFail(composition) && composition.docs.has(doc.shareId)));
+		}
+	}
+
 	const resolved: Record<string, string | null> = Object.create(null);
 	const picked = new Map<string, ThingDoc>();
 	for (const ref of refs) {
-		const doc = selectComponent(ref, permitted, compositionOwnerId);
+		const doc = selectComponent(ref, permitted, compositionOwnerId, docs);
 		resolved[ref] = doc?.shareId || null;
 		if (doc?.shareId) picked.set(doc.shareId, doc);
 	}
@@ -184,6 +203,13 @@ const resultFor = async (
 	return { ok: true, page, source: page ? source : null, components, refs, featureLimits: featureLimitsToWire(await accountFeatureLimits({ id: doc?.ownerId })) };
 };
 
+const ownOrSystemPage = (viewer: Viewer, docs: ThingDoc[]): { doc: ThingDoc | null; source: 'user' | 'system' | null } => {
+	const own = viewer?.id ? docs.find((doc) => doc.ownerId === viewer.id) : null;
+	if (own) return { doc: own, source: 'user' };
+	const system = docs.find((doc) => doc.ownerId === 'system');
+	return system ? { doc: system, source: 'system' } : { doc: null, source: null };
+};
+
 // Viewer-owned doc outranks the seeded system default. Both arms are cheap
 // exact matches; private user docs are fine because they are the viewer's own.
 const findSitePage = async (
@@ -192,15 +218,13 @@ const findSitePage = async (
 ): Promise<{ doc: ThingDoc | null; source: 'user' | 'system' | null }> => {
 	const collection = await getThingsCollection();
 	const owners: string[] = viewer?.id ? [viewer.id, 'system'] : ['system'];
-	const docs = (await collection
-		.find({ ...match, thingtime: 'webpage', ownerId: { $in: owners } } as any)
-		.sort({ updatedAt: -1 })
-		.limit(8)
-		.toArray()) as any as ThingDoc[];
-	const own = viewer?.id ? docs.find((doc) => doc.ownerId === viewer.id) : null;
-	if (own) return { doc: own, source: 'user' };
-	const system = docs.find((doc) => doc.ownerId === 'system');
-	return system ? { doc: system, source: 'system' } : { doc: null, source: null };
+	const docs = (await collection.aggregate([
+		{ $match: { ...match, thingtime: 'webpage', ownerId: { $in: owners } } },
+		...nameOrderStages('webpage'),
+		{ $group: { _id: '$ownerId', doc: { $first: '$$ROOT' } } },
+		{ $replaceRoot: { newRoot: '$doc' } }
+	]).toArray()) as unknown as ThingDoc[];
+	return ownOrSystemPage(viewer, docs);
 };
 
 /** The id of an owner's saved profile page, only when this viewer may open it.
@@ -212,7 +236,7 @@ export const visibleProfilePageId = async (ownerId: string, viewer: Viewer): Pro
 	return (await canViewInherited(doc, await withFriendIds(viewer))) ? doc.shareId : null;
 };
 
-/** Of the pages a viewer can see that carry one page key (newest first), the
+/** Of the pages a viewer can see that carry one page key (in the order of nameOrder.ts), the
  * one a shared `/p/<pageKey>` link opens: only when every match has the same
  * owner. Two owners' pages with the same key resolve neither, so a stranger who
  * shares a same-key page can never take over another owner's link. */
@@ -230,15 +254,27 @@ const findSharedPageByKey = async (viewer: Viewer, pageKey: string): Promise<Thi
 		...relationalAclCandidateStages(collection.collectionName, viewer),
 		{ $match: visibility || aclMarkerClause('tt:all') },
 		{ $unset: '_aclCandidate' },
-		{ $sort: { updatedAt: -1, shareId: 1 } },
+		...nameOrderStages('webpage'),
 		// enough to see a second owner; processing batch, not a page-count limit
 		{ $limit: 16 }
 	]).toArray()) as unknown as ThingDoc[];
 	const visible: ThingDoc[] = [];
 	// No link grant here: knowing a key is not holding a hidden page's exact link.
 	for (const doc of candidates) if (await canViewInherited(doc, viewer)) visible.push(doc);
-	return sharedPageForKey(visible);
+	const page = sharedPageForKey(visible);
+	// A page that gives way answers only when nobody else holds the key. That can
+	// also be a page which this viewer may not open.
+	if (page && givesWay(page)) {
+		const first = await firstPageWithKey(page.ownerId, pageKey);
+		if (first && !givesWay(first)) return null;
+	}
+	return page;
 };
+const firstPageWithKey = async (ownerId: string, pageKey: string): Promise<ThingDoc | null> => (await (await getThingsCollection()).aggregate([
+	{ $match: { thingtime: 'webpage', 'crystal.pageKey': pageKey, ownerId } },
+	...nameOrderStages('webpage'),
+	{ $limit: 1 }
+]).toArray())[0] as unknown as ThingDoc ?? null;
 
 export const resolveWebpage = async (
 	viewer: Viewer,
@@ -261,14 +297,33 @@ export const resolveWebpage = async (
 
 	const id = typeof query.id === 'string' ? query.id.trim() : '';
 	if (!id) return fail(400, 'Pass id=<shareId>, path=</route>, or global=1');
-	if (id.length > MAX_SHARE_ID_LOOKUP_CHARS || /[$\s]/.test(id)) return fail(400, 'id must be a webpage shareId');
+	// A chosen URL name (things/urlNames.ts): `<username>/<name>`, or the viewer's
+	// own `<name>`. It opens a page only for a viewer who can already see it.
+	const addressed = await thingAtAccountAddress(viewer, id);
+	if (addressed !== undefined) {
+		if (!addressed?.thingtime?.includes('webpage')) return fail(404, 'Webpage not found');
+		// A name is not the exact link; the id of the page is.
+		return resultFor(addressed.shareId === id ? withThingLink(viewer, id) : viewer, addressed, viewer?.id && addressed.ownerId === viewer.id ? 'user' : 'system');
+	}
+	const ownNamed = await thingByOwnUrlName(viewer, id);
+	const named = ownNamed?.thingtime?.includes('webpage') ? ownNamed : null;
+	if ((id.length > MAX_SHARE_ID_LOOKUP_CHARS && urlNameProblem(id)) || /[$\s]/.test(id)) return fail(400, 'id must be a webpage shareId');
 
 	const collection = await getThingsCollection();
 	const visibility = visibilityQueryFor(viewer, []);
 	const match = visibility
 		? withMatch({ shareId: id, thingtime: 'webpage' }, visibility)
 		: withMatch({ shareId: id, thingtime: 'webpage' }, aclMarkerClause('tt:all'));
-	let doc = (await collection.findOne(match as any)) as any as ThingDoc | null;
+	const isKey = id.length <= MAX_WEBPAGE_ROUTE_CHARS && COMPONENT_KEY_PATTERN.test(id);
+	// One read for both meanings of the reference: the id, and the page key of
+	// the viewer's own page or of Thingtime's.
+	const found = (await collection.aggregate([
+		{ $match: { $or: [match, ...(isKey ? [{ thingtime: 'webpage', 'crystal.pageKey': id, ownerId: { $in: viewer?.id ? [viewer.id, 'system'] : ['system'] } }] : [])] } },
+		...nameOrderStages('webpage')
+	]).toArray()) as unknown as ThingDoc[];
+	const exact = found.find((page) => page.shareId === id) ?? null;
+	const keyed = ownOrSystemPage(viewer, found.filter((page) => page.crystal?.pageKey === id)).doc;
+	let doc = exact && idComesFirst(exact, viewer?.id) ? exact : (named ?? keyed ?? exact);
 
 	// A direct canonical id opens an unlisted page. This exact lookup never
 	// changes feed/search visibility or the separate route/page-key resolver.
@@ -276,6 +331,9 @@ export const resolveWebpage = async (
 		const byKey = await findViewableThing(id, viewer);
 		if (byKey && (byKey.thingtime || []).includes('webpage')) doc = byKey;
 	}
+	// For another person too, a page that gives way answers by its id only when
+	// its owner has no page with that key.
+	if (doc && isKey && doc.shareId === id && doc.ownerId !== viewer?.id && givesWay(doc) && ((await firstPageWithKey(doc.ownerId, id)) ?? doc).shareId !== id) doc = null;
 
 	// PAGE KEYS personalise like site routes: `/p/<pageKey>` (or the seeded
 	// `/p/webpage-<pageKey>`) resolves the VIEWER'S OWN page carrying that
@@ -286,15 +344,17 @@ export const resolveWebpage = async (
 	// can already open by id answers its key too, when only one owner's
 	// visible pages carry it.
 	let sharedByKey = false;
-	if (!doc || doc.ownerId === 'system') {
-		const pageKey = doc ? (typeof doc.crystal?.pageKey === 'string' ? doc.crystal.pageKey : null) : id;
-		if (pageKey && pageKey.length <= MAX_WEBPAGE_ROUTE_CHARS && COMPONENT_KEY_PATTERN.test(pageKey)) {
-			const { doc: keyed } = await findSitePage(viewer, { 'crystal.pageKey': pageKey });
-			if (keyed) doc = keyed;
-			// Neither the viewer's own nor a system page: a page shared with the
-			// viewer answers its key, as it already answers its id.
-			if (!doc) { doc = await findSharedPageByKey(viewer, pageKey); sharedByKey = !!doc; }
-		}
+	if (doc && doc === exact && doc.ownerId === 'system') {
+		const pageKey = doc.crystal?.pageKey;
+		if (typeof pageKey === 'string' && pageKey.length <= MAX_WEBPAGE_ROUTE_CHARS && COMPONENT_KEY_PATTERN.test(pageKey))
+			doc = (await findSitePage(viewer, { 'crystal.pageKey': pageKey })).doc ?? doc;
+	}
+	// Neither the viewer's own nor a system page: a page shared with the viewer
+	// answers its key, as it already answers its id.
+	if (!doc && isKey) { doc = await findSharedPageByKey(viewer, id); sharedByKey = !!doc; }
+	if (!doc) {
+		const shared = await thingBySharedUrlName(viewer, id);
+		if (shared?.thingtime?.includes('webpage')) { doc = shared; sharedByKey = true; }
 	}
 	if (!doc) return fail(404, 'Webpage not found');
 	// source 'user' means "the VIEWER owns this and saves update it in place".

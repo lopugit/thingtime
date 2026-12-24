@@ -215,6 +215,80 @@ It belongs to the component instance (not page state), survives filtering,
 sorting and paging, and redraws only the changed row. `__proto__`,
 `constructor` and `prototype` are refused as item ids.
 
+Add `persist: "local"` (or `"session"`) and it survives a reload too, under
+the rules of remembered page state: per viewer, page and origin, removed at
+sign-out, `""` and `persist: false` forget. Each block that holds a list has
+its own record, so two lists with the same item keys stay apart unless they
+are in one Component, where they already share `itemStates`.
+`persistScope: "suite"` shares the state between the suite's pages that use
+the same Component.
+
+```json
+{ "op": "toggle", "key": "folded", "item": "{itemKey}", "persist": "local" }
+```
+
+**When an item's entry is dropped.** The runtime cannot tell a short list from
+a complete one: a source Action may filter, search or stop at a limit without
+saying so. An item that is missing therefore keeps its state, whether it is on
+another page, filtered out, or left out by a failed, cached or partial load.
+Entries go only when the source Action returns `listComplete: true` beside its
+rows, which says that every item there is came back. A later load drops an item
+when all of this holds:
+
+- it is a fresh answer, not the cached one, asked for after the entry was
+  written;
+- the source has no input that the visit, a filter or an argument filled in;
+- an earlier `listComplete` answer of the same source had the item;
+- the item's key is nowhere in the new result, the arguments or the template.
+
+Without `listComplete` one small entry stays for each card a person changed;
+loading a list never adds one. Lists expanded into Builder blocks share one
+record per page and may come from several sources, so their entries always stay
+until they are cleared or the viewer signs out.
+
+### Selecting rows
+
+```json
+{ "tag": "button", "props": { "type": "button",
+    "aria-pressed": { "ttIf": { "arg": "page.selection.picked.items", "op": "includes", "valueArg": "item.id", "then": "true", "else": "false" } },
+    "data-tt-modifier-action-inputs": { "op": "toggle-member", "scope": "page", "key": "picked", "value": "{item.id}", "range": true } },
+  "ttAction": "$ui", "ttActionInputs": { "op": "set", "scope": "page", "key": "open", "value": "{item.id}" },
+  "children": ["{item.title}"] }
+```
+
+A plain click runs the row's own action. Control or Command click ticks the
+row. With `range: true`, a Shift click, or Shift with Space on the focused row,
+adds every row from the one **ticked last** to this one. The range is one
+`set-members` step, so one page-state change and one transition. It adds and
+never removes, and it does not move its own start: a second Shift click starts
+from the same row.
+
+The order is the order on screen, read when the click happens. It covers the
+row buttons in one Component with the same `key` and `context`, so a list split
+into groups is one range and a sort or a filter needs nothing extra. Rows that
+are hidden or disabled are left out.
+
+It never guesses at rows it cannot see. This row alone is ticked when:
+
+- nothing was ticked yet, or the last tick had another `context`;
+- a filter or the pager took away the row ticked last;
+- `virtualize` has unmounted that row, or a row between. Selecting across more
+  than the mounted rows takes `set-members` with the ids.
+
+`{ "op": "set-members", "scope": "page", "key": "picked", "values": [ids],
+"mode": "replace" | "add" | "remove" }` sets many at once, such as Select all.
+Give touch users an ordinary tick button that runs `toggle-member`.
+
+Show the tick with `{ "ttIf": { "arg": "page.selection.picked.items", "op":
+"includes", "valueArg": "item.id", … } }`. A keyed row then depends on its own
+yes or no and not on the whole selection, so ticking one row of 69 draws that
+row and leaves the other 68 as they are (all 69 were drawn before). A row that
+also prints the selection, or its count, still follows every change; put the
+count outside the list.
+
+Needs `api.webpages-resolve` 1.38.0 (template schema 1.18.0). An older runtime
+ignores `range` and `set-members`; Control and Command click keep working.
+
 ### Partial query updates
 
 `set`, `patch`, `toggle` and `reset` with `scope: "page"` already change only
@@ -245,6 +319,7 @@ Component-local state without `scope` stays immediate.
 | `#id` links, reveal, scroll/focus helpers | `HtmlThingRenderer.tsx` (`followHashLink`, `RevealElement`), `app/components/Kinds/reveal.ts` |
 | `$ui` scroll/focus/batch, transitions | `app/components/Actions/localUiEffects.ts`, `liveComponent.tsx`, `PageActionSurface.tsx` |
 | Per-item state | `localUiAction.ts` (`ITEM_STATES`), `templateRows.ts` (`itemStateOf`) |
+| Remembered per-item state | `persistedPageState.ts` (`writePersistedItemStates`), `usePersistedItemStates.ts` |
 | Expanded collections | `app/components/Builder/ComponentCollection.tsx` |
 | Component block props | `app/schemas/registry.ts` (`COMPONENT_BLOCK_PROPS`), `WebpageBlocksRenderer.tsx` |
 | Hash on load | `webpageRuntime.tsx` |
@@ -254,6 +329,11 @@ A row is reused when `TemplateRowCache` holds an entry for its list node,
 enclosing row path and key whose item is the same object and whose
 `templateReads` dependencies are `Object.is`-equal. Rows resolved with finite
 tier budgets, in data positions or for server discovery are never cached.
+A row holds the entries of the keyed lists nested in it, so they live exactly
+as long as it does: draws that reuse the row without looking inside do not age
+them, and they go when it leaves the list. A nested row's `itemState` counts as
+a read of `itemStates` for the row around it, so changing one stop's state
+resolves the enclosing days again but reuses every other stop.
 `KeyedRow` skips rendering while the node is the same object and nothing
 counts drawn elements.
 

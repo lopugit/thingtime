@@ -17,8 +17,8 @@ import { isGestureOnly, MAX_BATCH_STEPS, SCROLL_OPS } from './localUiEffects';
 // interval, visible, hidden, focus, blur, scroll) also skip gesture-only
 // steps — clipboard, downloads, toasts and leaving the page. A key press is
 // the visitor's own gesture, so `on: 'key'` may run every $ui step. Effects
-// stop when their node leaves the page, and never run in the Builder editor
-// or in a display-only render.
+// stop when their node leaves the page, and never run in the Builder's
+// Layout and Builder modes or in a display-only render.
 
 export const EFFECT_TRIGGERS = ['mount', 'change', 'interval', 'visible', 'hidden', 'focus', 'blur', 'scroll', 'key'] as const;
 export type EffectTrigger = (typeof EFFECT_TRIGGERS)[number];

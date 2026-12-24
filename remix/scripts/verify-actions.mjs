@@ -424,6 +424,18 @@ const run = async () => {
 		firstActivation.body?.status === 'ok' && firstActivation.body?.result?.crystal?.day === day &&
 		typeof firstActivation.body?.result?.id === 'string' && secondActivation.body?.result?.id === firstActivation.body.result.id,
 		JSON.stringify(firstActivation.body).slice(0, 300));
+	// The page reads its sources again only when this trace holds a step that can write.
+	check('an activation run says which steps it ran',
+		firstActivation.body?.trace?.some((step) => step.op === 'things.ensure') && firstActivation.body.trace.every((step) => typeof step.op === 'string'),
+		JSON.stringify(firstActivation.body?.trace));
+	const readAfterPage = await createActivationPage(dailyActionId, ['tt:user'], { readAfter: ['list-today', 'list-today'] });
+	const badReadAfter = await api('/api/v1/things/update', { cookie: alice.cookie, method: 'POST',
+		body: { id: readAfterPage.id, crystal: { ...readAfterPage.crystal, activationAction: { ...readAfterPage.crystal.activationAction, readAfter: 'list-today' } } } });
+	const readAfterResolve = await api(`/api/v1/webpages/resolve?id=${encodeURIComponent(readAfterPage.id)}`, { cookie: alice.cookie });
+	check('a page keeps readAfter through save and resolve, refuses anything but a list, and still activates',
+		JSON.stringify(readAfterResolve.body?.page?.crystal?.activationAction?.readAfter) === '["list-today"]' && badReadAfter.status === 400 &&
+		(await activate(readAfterPage)).body?.status === 'ok',
+		JSON.stringify([readAfterResolve.body?.page?.crystal?.activationAction, badReadAfter.status, badReadAfter.body?.error]));
 	const copiedActivation = await api('/api/v1/things/bulk', {
 		cookie: alice.cookie, method: 'POST', body: { op: 'copy', ids: [activationPage.id] }
 	});
@@ -437,6 +449,17 @@ const run = async () => {
 	check('activation refuses caller-supplied inputs and shared-root execution',
 		(await activate(activationPage, alice, { inputs: { day: '2000-01-01' } })).status === 400 &&
 		(await activate(activationPage, alice, { sharedRoot: activationPage.id })).status === 403);
+	const editedPage = await createActivationPage(dailyActionId);
+	const edit = (body) => api('/api/v1/things/update', { cookie: alice.cookie, method: 'POST', body: { id: editedPage.id, ...body } });
+	const reasonOf = ({ status, body }) => [status, body?.reason ?? null];
+	const renamed = await edit({ crystal: { ...editedPage.crystal, name: 'Saved elsewhere' } });
+	const staleEdit = await activate(editedPage), freshEdit = await activate(renamed.body.thing);
+	await edit({ acl: ['tt:all'] });
+	const opened = await activate(editedPage);
+	check('only a page that was saved again and can still run says activation-page-changed',
+		JSON.stringify([reasonOf(staleEdit), freshEdit.body?.status, reasonOf(opened), reasonOf(await activate(activationPage, alice, { activationOnceKey: '2000-01-01' }))]) ===
+			'[[409,"activation-page-changed"],"ok",[409,null],[409,null]]',
+		JSON.stringify([staleEdit, freshEdit.body?.status, opened]).slice(0, 600));
 	const publicActivationPage = await createActivationPage(dailyActionId, ['tt:all']);
 	check('activation refuses another viewer or public page',
 		(await activate(activationPage, bella)).status === 409 && (await activate(publicActivationPage)).status === 409);

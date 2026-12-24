@@ -14,6 +14,8 @@
 // row (found once per template by templateReads) is unchanged. The renderers
 // memoise on node identity, so an unchanged card is neither resolved nor
 // rendered again when a filter, a sort or an unrelated page-state key changes.
+// A row owns the caches of the lists nested in it, so they live as long as it
+// does: also through draws that reuse the row without looking inside.
 
 const ROW_KEYS = new WeakMap<object, string>();
 
@@ -61,6 +63,14 @@ export const markRow = (resolved: unknown, key: string, itemKey?: string): void 
 	for (const node of resolved) if (node && typeof node === 'object') tag(node, position++ ? `#${position - 1}` : '');
 };
 
+const rowNodes = (resolved: unknown): object[] => (Array.isArray(resolved) ? resolved : [resolved]).filter((node): node is object => !!node && typeof node === 'object');
+/** The keys a row's own nodes carry before an enclosing row adds its key. */
+export const rowKeysOf = (resolved: unknown): (string | undefined)[] => rowNodes(resolved).map(rowKeyOf);
+/** Give a reused row those keys back, so an enclosing row that resolves again
+ * adds its key once more instead of on top of the last time. */
+export const restoreRowKeys = (resolved: unknown, keys: readonly (string | undefined)[]): void =>
+	rowNodes(resolved).forEach((node, index) => { if (keys[index] !== undefined) ROW_KEYS.set(node, keys[index]!); });
+
 // A short, stable number per ttEach template node, so two lists in one parent
 // never share a React key.
 let lists = 0;
@@ -87,6 +97,27 @@ const READS = new WeakMap<object, readonly string[] | null>();
  * (valueArg, keyArg, endArg, offsetArg, maxArg, pageArg…). */
 const isPathKey = (key: string) => key === 'arg' || key === 'ttArg' || key === 'fallback' || (key.length > 3 && key.endsWith('Arg'));
 
+// "Is this row in that list?" (a tick over a page selection) is one yes or no
+// per row, so the row depends on the answer and not on the list: ticking one
+// row leaves the others as they are. Written as one read, `list∋item.id`.
+const MEMBER = '∋';
+const ROW_VALUES = ['item', 'itemKey'];
+const membership = (spec: unknown, shadowed: ReadonlySet<string>): string | undefined => {
+	const { arg, op, valueArg, equals, keyArg } = (spec ?? {}) as Record<string, unknown>;
+	if (op !== 'includes' || equals !== undefined || keyArg !== undefined || typeof arg !== 'string' || typeof valueArg !== 'string') return undefined;
+	const list = arg.split('.', 1)[0], value = valueArg.split('.', 1)[0];
+	return ROW_VALUES.includes(value) && !ROW_VALUES.includes(list) && !shadowed.has(value) && !shadowed.has(list) ? `${arg}${MEMBER}${valueArg}` : undefined;
+};
+/** The value of one read of templateReads. */
+export const readValue = (path: string, read: (path: string) => unknown): unknown => {
+	const at = path.indexOf(MEMBER);
+	if (at < 0) return read(path);
+	const list = read(path.slice(0, at)), value = String(read(path.slice(at + 1)));
+	if (Array.isArray(list)) return list.some((entry) => String(entry) === value);
+	// No list yet (nothing was ever ticked) answers as an empty one does.
+	return (list === undefined || list === null) && value && value !== 'null' ? false : list;
+};
+
 /**
  * The scope paths a row template can read, outside names its own loops bind.
  * Null when the template is too big to scan: such a row is simply not reused.
@@ -100,9 +131,13 @@ export const templateReads = (template: unknown): readonly string[] | null => {
 	if (cached !== undefined) return cached;
 	const paths = new Set<string>();
 	let visited = 0;
+	// A ttLet that binds `item` again: the row's own item then answers nothing.
+	let rebound = false;
 	const add = (path: string, shadowed: ReadonlySet<string>) => {
 		const root = path.split('.', 1)[0];
 		if (!shadowed.has(root)) paths.add(path);
+		// A nested row's own state comes from the component's item states.
+		else if (root === 'itemState') paths.add(ITEM_STATES_SCOPE);
 	};
 	const stack: { value: unknown; shadowed: ReadonlySet<string> }[] = [{ value: template, shadowed: new Set() }];
 	const seen = new Set<object>();
@@ -143,24 +178,37 @@ export const templateReads = (template: unknown): readonly string[] | null => {
 			continue;
 		}
 		if ('ttFormat' in node && node.ttFormat && typeof node.ttFormat === 'object' && (node.ttFormat as Record<string, unknown>).kind === 'elapsed') add('clock.now', shadowed);
+		const bound = (node.ttLet as Record<string, unknown> | undefined)?.bind;
+		if (bound && typeof bound === 'object' && ROW_VALUES.some((name) => name in bound)) rebound = true;
+		const member = membership(node.ttIf, shadowed);
+		if (member) {
+			paths.add(member);
+			const { arg: _arg, valueArg, ...rest } = node.ttIf as Record<string, unknown>;
+			add(valueArg as string, shadowed);
+			stack.push({ value: rest, shadowed });
+		}
 		for (const [key, child] of Object.entries(node)) {
+			if (member && key === 'ttIf') continue;
 			if (typeof child === 'string' && isPathKey(key)) add(child, shadowed);
 			else stack.push({ value: child, shadowed });
 		}
 	}
-	const result = [...paths];
+	const result = rebound ? [...new Set([...paths].map((path) => path.split(MEMBER, 1)[0]))] : [...paths];
 	READS.set(template, result);
 	return result;
 };
 
 // ── The cache ───────────────────────────────────────────────────────────────
 
-type RowEntry = { item: unknown; deps: unknown[]; output: unknown; cost: number; used: number };
-type RowTable = { swept: number; rows: Map<string, RowEntry> };
+/** The rows of one list: `draws` counts the resolves that reached the list. */
+type RowTable = { swept: number; draws: number; rows: Map<string, RowEntry> };
+/** What holds row caches: the component's cache, or the row a list is nested in. */
+type RowOwner = { tables?: WeakMap<object, RowTable> };
+type RowEntry = RowOwner & { item: unknown; deps: unknown[]; output: unknown; keys: (string | undefined)[]; cost: number; used: number };
 
-export class TemplateRowCache {
+export class TemplateRowCache implements RowOwner {
 	private generation = 0;
-	private tables = new WeakMap<object, RowTable>();
+	tables?: WeakMap<object, RowTable>;
 	// Lists that have drawn progressively at least once. They keep every row in
 	// one keyed container from then on, so a row can move between the first
 	// screen and the rest without being rebuilt.
@@ -171,30 +219,31 @@ export class TemplateRowCache {
 	contain(list: string): void {
 		this.contained.add(list);
 	}
-	/** One resolve of the component: rows unused for two resolves are dropped. */
+	/** One resolve of the component. */
 	nextGeneration(): void {
 		this.generation += 1;
 	}
-	get current(): number {
-		return this.generation;
-	}
-	table(node: object): Map<string, RowEntry> {
-		let table = this.tables.get(node);
-		if (!table) this.tables.set(node, (table = { swept: this.generation, rows: new Map() }));
+	/** The rows of the list drawn from `node`. Those unused for two draws of
+	 * this list are dropped, with every list nested in them. */
+	table(node: object, owner: RowOwner = this): RowTable {
+		const tables = (owner.tables ??= new WeakMap());
+		let table = tables.get(node);
+		if (!table) tables.set(node, (table = { swept: this.generation, draws: 0, rows: new Map() }));
 		if (table.swept < this.generation) {
 			table.swept = this.generation;
-			for (const [key, entry] of table.rows) if (entry.used < this.generation - 1) table.rows.delete(key);
+			table.draws += 1;
+			for (const [key, entry] of table.rows) if (entry.used < table.draws - 1) table.rows.delete(key);
 		}
-		return table.rows;
+		return table;
 	}
 }
 
-export type { RowEntry };
+export type { RowEntry, RowOwner, RowTable };
 
 /** The outside values a row depends on, in templateReads order. */
 export const rowDeps = (reads: readonly string[], read: (path: string) => unknown): unknown[] => {
 	const deps: unknown[] = [];
-	for (const path of reads) if (path !== 'item' && !path.startsWith('item.')) deps.push(read(path));
+	for (const path of reads) if (path !== 'item' && !path.startsWith('item.')) deps.push(readValue(path, read));
 	return deps;
 };
 
@@ -220,6 +269,26 @@ export const shareUnchanged = (previous: unknown, next: unknown, depth = 0): unk
 		Object.defineProperty(out, key, { value, enumerable: true, configurable: true, writable: true });
 	}
 	return same ? previous : out;
+};
+
+/** Whether two resolved trees, or the data of two map points, draw the same:
+ * equal parts, and rows of the same items. Anything that is not plain data (a
+ * deferred list) only equals itself. */
+export const sameDrawing = (a: unknown, b: unknown): boolean => {
+	if (Object.is(a, b)) return true;
+	if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+	const kind = Object.getPrototypeOf(a);
+	if (kind !== Object.getPrototypeOf(b)) return false;
+	if (Array.isArray(a)) {
+		if (a.length !== (b as unknown[]).length) return false;
+		for (let index = 0; index < a.length; index++) if (!sameDrawing(a[index], (b as unknown[])[index])) return false;
+		return true;
+	}
+	if (kind !== Object.prototype || rowKeyOf(a) !== rowKeyOf(b) || rowItemKeyOf(a) !== rowItemKeyOf(b)) return false;
+	const keys = Object.keys(a);
+	if (keys.length !== Object.keys(b).length) return false;
+	for (const key of keys) if (!Object.prototype.hasOwnProperty.call(b, key) || !sameDrawing((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key])) return false;
+	return true;
 };
 
 export const sameDeps = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((value, index) => Object.is(value, b[index]));

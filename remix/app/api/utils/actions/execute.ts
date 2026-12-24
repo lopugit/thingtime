@@ -2,6 +2,7 @@ import { isPrivateActivationPage, stableActivationEnsureBatch, stableActivationE
 import { contentExecutionHeld, type ContentExecutionHold } from '../things/contentExecutionGate';
 import { validateRunInputs } from './actionInputs';
 import { browserActionMinimumVersion } from '~/schemas/actionRequestPagination';
+import { actionPermissionFail } from './actionPermissions';
 import { capabilitySatisfies } from '../capabilities/capabilityContract';
 import { usesAppDataFolder, type PreparedBrowserAction } from '~/schemas/browserActions';
 import { runLookup } from './lookup';
@@ -40,18 +41,21 @@ import {
 	canViewInherited,
 	deleteThing,
 	ensureOwnedDataThing,
+	findTokenReadable,
 	fail,
 	getThing,
 	isFail,
 	updateThing,
 	type AppWritten,
 	type Fail,
+	type PublicThing,
 	type ThingDoc,
 	type Viewer
 } from '../things/things';
 import { appDataMarks, type AppDataMark } from '../things/appDataMembership';
 import { emitSystemNotification } from '../notifications/notifications';
 import { RUN_REVIEW_NEEDED, actionProgramHash } from './runScope';
+import { idComesFirst } from '../webpages/componentResolutionCore';
 import { bindPacks } from './packs/index';
 import type { SharedComposition } from './sharedComposition';
 import { sharedOperationAllowed } from './sharedCompositionCore';
@@ -111,8 +115,8 @@ export type ActionOperationPolicy = {
   access: (id: string, operation: 'read' | 'update' | 'delete') => Promise<void>;
   /** A returned revision becomes the write's precondition. */
   update: (id: string, values: Record<string, unknown>, current: ActionTarget) => Promise<{ expectedUpdatedAt: string; appWritten?: AppWritten } | void>;
-  /** Returned clauses join the query before sort, skip and limit. `fields` are the crystal fields it filters or sorts by. */
-  search: (schema: unknown, scope: unknown, fields: string[]) => Promise<Record<string, unknown>[] | void>;
+  /** Returned clauses join the query before sort, skip and limit. `fields` are the crystal fields it filters or sorts by. `folderId` is a folder chosen at run time, not one written in the program. */
+  search: (schema: unknown, scope: unknown, fields: string[], folderId?: string) => Promise<Record<string, unknown>[] | void>;
   /** Cuts a target to what the program may read, before any later step sees it. */
   project?: (target: ActionTarget, written?: Record<string, unknown>) => Record<string, unknown>;
 };
@@ -230,6 +234,16 @@ const jsonBytes = (value: unknown): number => {
 const capabilityOf = (capabilities: ActionCapabilityEntry[], capability: string): ActionCapabilityEntry | null =>
 	capabilities.find((entry) => entry.capability === capability) || null;
 
+// A public projection names no author for a Thing of Thingtime. Only Thingtime
+// makes Actions and schemas whose id starts with their kind.
+const ownerOf = (thing: PublicThing, kind: 'action' | 'schema'): string | undefined =>
+	thing.author?.id ?? (thing.id.startsWith(`${kind}-`) ? 'system' : undefined);
+
+// Whether this person holds the name, also when the token in use may not read
+// the Thing that holds it. The reference is then missing, never somebody else's.
+const ownNameHeld = async (ownerId: string, kind: 'action' | 'schema', name: string): Promise<boolean> =>
+	!!(await (await getThingsCollection()).findOne({ ownerId, thingtime: kind, [`crystal.${kind === 'action' ? 'actionKey' : 'name'}`]: name } as any, { projection: { _id: 1 } }));
+
 // Resolve "<shareId>" or "<actionKey>" to a runnable action program.
 //
 // TWO MODES, because the reference arrives from two very different places:
@@ -241,7 +255,8 @@ const capabilityOf = (capabilities: ActionCapabilityEntry[], capability: string)
 //   is. Otherwise foreign markup could lend the viewer's authority to a
 //   stranger's program — exactly the hijack the key branch was hardened
 //   against, reintroduced through the id path.
-// actionKey ALWAYS resolves owner-scoped, in both modes.
+// actionKey ALWAYS resolves owner-scoped, in both modes, and before the id of
+// an Action of another person, or of one that gives way (things/nameOrder.ts).
 const resolveActionProgram = async (
 	viewer: Viewer,
 	reference: string,
@@ -251,7 +266,8 @@ const resolveActionProgram = async (
 	const trimmed = typeof reference === 'string' ? reference.trim() : '';
 	if (!trimmed) return fail(400, 'Which action? Pass its id or actionKey');
 
-	let doc: { id: string; ownerId?: string; crystal: Record<string, unknown>; executionHold?: ContentExecutionHold; executionHeld?: boolean } | null = null;
+	type Found = { id: string; ownerId?: string; crystal: Record<string, unknown>; executionHold?: ContentExecutionHold; executionHeld?: boolean };
+	let doc: Found | null = null, byItsId: Found | null = null;
 	if (options?.included) {
 		doc = { id: options.included.shareId, ownerId: options.included.ownerId, crystal: options.included.crystal || {}, executionHold: (options.included as any).executionHold };
 	} else if (options?.shared) {
@@ -269,32 +285,27 @@ const resolveActionProgram = async (
 			doc = { id: action.id, ownerId: viewer.id, crystal: action.crystal, executionHeld: action.executionHeld };
 		}
 	} else if (options?.ownedOnly) {
-		const things = await getThingsCollection();
-		const own = await things.findOne({ shareId: trimmed, ownerId: viewer.id, thingtime: 'action' } as any);
-		if (own) doc = { id: own.shareId, ownerId: own.ownerId, crystal: (own.crystal || {}) as Record<string, unknown>, executionHold: own.executionHold };
+		const [own] = await findTokenReadable({ shareId: trimmed, ownerId: viewer.id, thingtime: 'action' }, viewer, { limit: 1 });
+		if (own) {
+			const found = { id: own.shareId, ownerId: own.ownerId, crystal: (own.crystal || {}) as Record<string, unknown>, executionHold: own.executionHold };
+			if (idComesFirst(own, viewer.id)) doc = found;
+			else byItsId = found;
+		}
 	} else {
 		const byId = await getThing(viewer, trimmed);
 		if (byId.ok !== false && byId.thing && Array.isArray(byId.thing.thingtime) && byId.thing.thingtime.includes('action')) {
-			doc = { id: byId.thing.id, ownerId: byId.thing.author?.id, crystal: (byId.thing.crystal || {}) as Record<string, unknown>, executionHeld: byId.thing.executionHeld };
+			const found = { id: byId.thing.id, ownerId: byId.thing.author?.id, crystal: (byId.thing.crystal || {}) as Record<string, unknown>, executionHeld: byId.thing.executionHeld };
+			if (idComesFirst({ ownerId: ownerOf(byId.thing, 'action'), givesWay: byId.thing.givesWay }, viewer.id)) doc = found;
+			else byItsId = found;
 		}
 	}
 	if (!doc && !options?.privateRevision) {
-		const things = await getThingsCollection();
-		// Deterministic under duplicate keys: nothing index-enforces per-owner
-		// actionKey uniqueness yet, so resolve to the LATEST revision (highest
-		// crystal.version, newest doc as the tiebreak) — matching the schema's
-		// "version counter for saved revisions of an actionKey" story instead
-		// of Mongo natural order.
-		const [own] = await things
-			.find({
-				ownerId: viewer.id,
-				thingtime: 'action',
-				'crystal.actionKey': trimmed
-			} as any)
-			.sort({ 'crystal.version': -1, createdAt: -1 })
-			.limit(1)
-			.toArray();
-		if (own) doc = { id: own.shareId, ownerId: own.ownerId, crystal: (own.crystal || {}) as Record<string, unknown>, executionHold: own.executionHold };
+		// Nothing index-enforces per-owner actionKey uniqueness, so several
+		// Actions can hold it: things/nameOrder.ts says which one answers.
+		const [own] = await findTokenReadable({ ownerId: viewer.id, thingtime: 'action', 'crystal.actionKey': trimmed }, viewer,
+			{ named: 'action', limit: 1 });
+		doc = own ? { id: own.shareId, ownerId: own.ownerId, crystal: (own.crystal || {}) as Record<string, unknown>, executionHold: own.executionHold }
+			: byItsId && !(await ownNameHeld(viewer.id, 'action', trimmed)) ? byItsId : null;
 	}
 	if (!doc) {
 		return fail(
@@ -315,6 +326,9 @@ const resolveActionProgram = async (
 	const sanitized = sanitizeActionCrystal(doc.crystal);
 	if (isFail(sanitized)) return fail(422, `This action no longer passes the program grammar: ${sanitized.error}`);
 	const crystal = sanitized.crystal;
+	// The owner's own Action needs actions.run only. A called Action passes here too.
+	const denied = doc.ownerId === viewer.id ? null : actionPermissionFail(viewer.pat, crystal.capabilities);
+	if (denied) return denied;
 	return {
 		id: doc.id,
 		ownerId: doc.ownerId,
@@ -420,12 +434,15 @@ type ResolvedSchema = { id: string; name: string };
 // publishes them (crystal.schema = name, crystal.schemaId = shareId).
 export const resolveSchemaRef = async (viewer: Viewer, ref: string): Promise<ResolvedSchema> => {
 	const byId = await getThing(viewer, ref);
+	let byItsId: ResolvedSchema | null = null;
 	if (byId.ok !== false && byId.thing && Array.isArray(byId.thing.thingtime) && byId.thing.thingtime.includes('schema')) {
 		const crystal = (byId.thing.crystal || {}) as Record<string, unknown>;
-		return { id: byId.thing.id, name: typeof crystal.name === 'string' ? crystal.name : ref };
+		const found = { id: byId.thing.id, name: typeof crystal.name === 'string' ? crystal.name : ref };
+		if (idComesFirst({ ownerId: ownerOf(byId.thing, 'schema'), givesWay: byId.thing.givesWay }, viewer!.id)) return found;
+		byItsId = found;
 	}
 	const things = await getThingsCollection();
-	const own = await things.findOne({ ownerId: viewer!.id, thingtime: 'schema', 'crystal.name': ref } as any);
+	const [own] = await findTokenReadable({ ownerId: viewer!.id, thingtime: 'schema', 'crystal.name': ref }, viewer, { named: 'schema', limit: 1 });
 	if (own) {
 		const crystal = (own.crystal || {}) as Record<string, unknown>;
 		return { id: own.shareId, name: typeof crystal.name === 'string' ? crystal.name : ref };
@@ -438,7 +455,15 @@ export const resolveSchemaRef = async (viewer: Viewer, ref: string): Promise<Res
 		const crystal = (seeded.crystal || {}) as Record<string, unknown>;
 		return { id: seeded.shareId, name: typeof crystal.name === 'string' ? crystal.name : ref };
 	}
+	if (byItsId && !(await ownNameHeld(viewer!.id, 'schema', ref))) return byItsId;
 	return runError(`Schema "${ref.slice(0, 80)}" was not found (pass a schema thing id or one of your schema names)`) as never;
+};
+
+/** This person's own schema with this name in any letter case. */
+export const ownSchemaInAnyCase = async (viewer: Viewer, ref: string): Promise<string | null> => {
+	const name = ref.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	const [own] = await findTokenReadable({ ownerId: viewer!.id, thingtime: 'schema', 'crystal.name': { $regex: `^\\s*${name}\\s*$`, $options: 'i' } }, viewer, { named: 'schema', limit: 1 });
+	return own?.shareId ?? null;
 };
 
 // Actions read and write Data Things only — the same kind boundary that
@@ -479,8 +504,12 @@ const scalarFilterValue = (value: unknown, label: string): string | number | boo
 
 // ── the engine ──────────────────────────────────────────────────────────────
 
-const consumeOp = (budget: ActionBudget): void => {
+const assertTime = (budget: ActionBudget): void => {
 	if (Date.now() > budget.deadline) runError('Time budget exhausted');
+};
+
+const consumeOp = (budget: ActionBudget): void => {
+	assertTime(budget);
 	if (!isUnlimited(budget.opsRemaining)) {
 		if (budget.opsRemaining <= 0) runError('Operation budget exhausted');
 		budget.opsRemaining -= 1;
@@ -664,7 +693,7 @@ const executeProgram = async (
 				};
 				const ensure = async (entry: ReturnType<typeof prepare>) => {
 					const ensured = await ensureOwnedDataThing(
-						viewer!, { actionId: program.id, key: entry.key }, schema, entry.values, entry.folderId, entry.match
+						viewer!, { actionId: program.id, key: entry.key }, schema, entry.values, entry.folderId, entry.match, () => assertTime(budget)
 					);
 					if (ensured.ok === false) return runError(`Step ${entry.label} ensure failed: ${ensured.error}`);
 					const doc = ensured.doc;
@@ -758,11 +787,14 @@ const executeProgram = async (
 				target = thing.id;
 				scope.steps[index] = { id: thing.id, thingtime: thing.thingtime, crystal, ...markOf(thing), ...(step.ownedFolderId !== undefined ? { ownedFolderVerified: true } : {}) };
 			} else if (step.op === 'things.search') {
+				const folder = step.folderId === undefined ? null : resolveValue(step.folderId, scope) ?? null;
+				if (folder !== null && typeof folder !== 'string') runError(`Step ${label} folderId resolved to a non-string`);
+				const folderId = String(folder ?? '').trim();
 				const policyClauses = await budget.operationPolicy?.search(step.schema, step.scope, [
 					...Object.keys((step.where as Record<string, unknown>) || {}),
 					...Object.keys((step.match as Record<string, unknown>) || {}),
 					...(step.sort && !['createdAt', 'updatedAt'].includes((step.sort as { field: string }).field) ? [(step.sort as { field: string }).field] : [])
-				]);
+				], typeof step.folderId === 'string' && !parseActionRef(step.folderId) ? '' : folderId);
 				// Scope 'own' (default) = YOUR OWN data things; 'public' = tt:all
 				// data things of ONE schema from ANYONE; 'system' = tt:all data
 				// things of ONE schema that the SEED owns (the sanitizer requires
@@ -813,6 +845,9 @@ const executeProgram = async (
 						if (needle.trim()) clauses.push({ [`crystal.${field}`]: { $regex: escapeRegExp(needle), $options: 'i' } });
 					}
 				}
+				// folderId: rows directly in that folder. It joins every other
+				// condition, so it can only leave rows out, never let one in.
+				if (folderId) clauses.push({ folderId });
 				const filter: Record<string, unknown> = {
 					thingtime: 'data',
 					...(scopeKind === 'public'
@@ -827,12 +862,10 @@ const executeProgram = async (
 				const sortDir = sortSpec?.dir === 'asc' ? 1 : -1;
 				const things = await getThingsCollection();
 				let docs = (
-					await things
-						.find(filter as any)
-						.sort({ [sortField]: sortDir, shareId: 1 })
-						.skip(offset)
-						.limit(limit)
-						.toArray()
+					await findTokenReadable(filter, viewer, {
+						sort: { [sortField]: sortDir, shareId: 1 }, skip: offset, limit,
+						check: () => assertTime(budget)
+					})
 				).filter((doc: any) => schemaScopeAllows(readScope, schemaIdentityOf(doc.crystal)));
 				if (budget.shared) {
 					const permissions = await Promise.all(docs.map((doc: any) => canViewInherited(doc, null)));
@@ -882,11 +915,15 @@ const executeProgram = async (
 				else delete patch.schema;
 				if (typeof currentCrystal.schemaId === 'string') patch.schemaId = currentCrystal.schemaId;
 				else delete patch.schemaId;
-				const updated = await updateThing(viewer, String(id), { crystal: patch }, precondition || {});
+				// A token without things.read cannot save an Action that declares it,
+				// so an Action that does may return what it read.
+				const updated = await updateThing(viewer, String(id), { crystal: patch }, { ...precondition, wholeAnswer: !!capabilityOf(effective, 'things.read') });
 				if (isFail(updated)) runError(`Step ${label} update failed: ${updated.error}`);
 				const thing = (updated as { ok: true; thing: AppDataMark & { id: string; crystal: unknown; folderId?: string | null } }).thing;
 				target = thing.id;
-				scope.steps[index] = { id: thing.id, crystal: budget.operationPolicy?.project ? budget.operationPolicy.project(thing, values as Record<string, unknown>) : thing.crystal, ...markOf(thing) };
+				scope.steps[index] = thing.crystal === undefined
+					? { ...thing }
+					: { id: thing.id, crystal: budget.operationPolicy?.project ? budget.operationPolicy.project(thing, values as Record<string, unknown>) : thing.crystal, ...markOf(thing) };
 			} else if (step.op === 'things.delete') {
 				const id = resolveValue(step.id, scope);
 				if (typeof id !== 'string' || !id.trim()) runError(`Step ${label} id resolved to a non-string`);

@@ -1,3 +1,4 @@
+import { setItemMakingRoom } from '../../hooks/localCache';
 import React from 'react';
 import { Box, Button, Flex, Text } from '@chakra-ui/react';
 import { useApi } from '../../hooks/useApi';
@@ -175,7 +176,7 @@ function TimelineFileVersionActions({
 				throw Error('Another restore is pending. Reopen History to check its result.');
 			// Persist the immutable command BEFORE sending. Reopening this version
 			// retries the same operation even after a lost reply or browser restart.
-			localStorage.setItem(key, JSON.stringify(input));
+			setItemMakingRoom(localStorage, key, JSON.stringify(input));
 			setCommand(input);
 			setReview(null);
 			setRefused(false);

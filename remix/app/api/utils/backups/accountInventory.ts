@@ -33,7 +33,7 @@ import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
 import { isProtectedThingtime, MESSENGER_THINGTIME } from '../../../schemas/registry';
 import { CLOUD_FILE_ADAPTER, parseCloudFile } from '../../../fileSync/cloudFile';
 import { timelineScopeKey } from '../../../timeline/contract';
-import { BACKUP_FORMAT, BACKUP_METADATA_BYTES, backupId, backupJson, parseBackupItem, type BackupItem } from '../../../backups/manifest';
+import { BACKUP_FORMAT, BACKUP_METADATA_BYTES, backupId, backupIdentifier, backupJson, parseBackupItem, type BackupItem } from '../../../backups/manifest';
 import { prepareBackup, type BackupAccess, type BackupObjectStore } from './portableBackup';
 import { openBackupReferenceIndex, BACKUP_REFERENCE_COVERAGE_ADAPTER, parseBackupReferenceEvidence, BACKUP_SOURCE_EXCLUSION_ADAPTER, parseBackupSourceExclusion } from './storedReferences';
 import { createHash } from 'node:crypto';
@@ -55,6 +55,7 @@ export const contentProjection = {
 	targetId: 1,
 	geo: 1,
 	appWritten: 1,
+	sharedPartIds: 1,
 	timelineHeadId: 1
 };
 export const fileProjection = {
@@ -81,7 +82,7 @@ export function family(doc: Census, supportedContentOnly = false): Family {
 	if (doc.thingtime.length === 1 && doc.thingtime[0] === 'theme') return 'theme';
 	if (doc.thingtime.length === 1 && doc.thingtime[0] === 'notification') return 'notification';
 	if (doc.thingtime.length === 1 && doc.thingtime[0] === 'subscription') return 'excluded-authority';
-	if (doc.thingtime.length === 1 && ['backup-job', 'backup-job-event', 'acl-entry', 'session-resource-grant', 'account-config-entry', 'sign-in-alias', 'user-badge'].includes(doc.thingtime[0])) return 'excluded-authority';
+	if (doc.thingtime.length === 1 && ['backup-job', 'backup-job-event', 'acl-entry', 'session-resource-grant', 'account-config-entry', 'sign-in-alias', 'url-name', 'user-badge'].includes(doc.thingtime[0])) return 'excluded-authority';
 	if (doc.thingtime.length === 1 && doc.thingtime[0] === 'file') return 'file';
 	if (doc.thingtime.length === 1 && doc.thingtime[0] === 'attachment') return 'attachment';
 	if (doc.thingtime.length === 1 && isAccountTimelineKind(doc.thingtime[0])) return 'timeline';
@@ -312,7 +313,7 @@ export function createAccountInventoryProducer(
 					boundary();
 					const groups = new Map<Family, Census[]>();
 					for (const row of page) {
-						if (!id(row.shareId) || row.shareId <= last || row.ownerId !== scope.ownerId) throw Error('Account inventory identity is ambiguous');
+						if (!backupIdentifier(row.shareId) || row.shareId <= last || row.ownerId !== scope.ownerId) throw Error('Account inventory identity is ambiguous');
 						last = row.shareId;
 						referenceIndex.addIdentity(row.shareId, row.thingtime);
 						const kind = family(row, selection === 'supported-content'),

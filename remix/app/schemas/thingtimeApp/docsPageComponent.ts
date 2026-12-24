@@ -55,7 +55,8 @@ const RULES: Rule[] = [
 
 	{ selector: '.ttdo-cards', declarations: { display: 'grid', 'grid-template-columns': 'minmax(0, 1fr)', 'column-gap': '16px', 'row-gap': '16px' } },
 	{ selector: '.ttdo-card, .ttdo-map', declarations: { 'border-radius': 'var(--tt-radius-lg, 16px)', background: 'var(--tt-card, #ffffff)', 'box-shadow': 'var(--tt-shadow-card, 0 1px 2px rgba(0, 0, 0, 0.05))' } },
-	{ selector: '.ttdo-card', declarations: { padding: '20px' } },
+	// An "On this page" link scrolls to a card; keep its heading below the navbar.
+	{ selector: '.ttdo-card', declarations: { padding: '20px', 'scroll-margin-top': 'calc(var(--tt-nav-clearance, 54px) + 16px)' } },
 	{ selector: '.ttdo-card-head', declarations: { display: 'flex', 'align-items': 'center', 'column-gap': '12px', 'margin-bottom': '16px' } },
 	{ selector: '.ttdo-icon', declarations: { 'flex-shrink': '0', color: ACCENT } },
 	{ selector: '.ttdo-heading', declarations: { margin: '0', 'font-family': HEADING, 'font-size': '18px', 'font-weight': '700', 'line-height': '1.33' } },

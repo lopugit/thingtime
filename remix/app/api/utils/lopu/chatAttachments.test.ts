@@ -19,10 +19,10 @@ test('Thing reads stay bounded in flight and every Thing must be readable', asyn
 		return id === 'hidden' ? { ok: false } : { ok: true, thing: { id, crystal: { title: id } } };
 	};
 	const ids = Array.from({ length: 50 }, (_, index) => `t${index}`);
-	const things = await resolveLopuThingReferences('owner', ids, { getThing } as any);
+	const things = await resolveLopuThingReferences({ id: 'owner' }, ids, { getThing } as any);
 	assert.deepEqual(things.map(thing => thing.id), ids);
 	assert.ok(peak <= LOPU_REFERENCE_READ_CONCURRENCY);
-	await assert.rejects(resolveLopuThingReferences('owner', ['t1', 'hidden'], { getThing } as any), /unavailable/);
+	await assert.rejects(resolveLopuThingReferences({ id: 'owner' }, ['t1', 'hidden'], { getThing } as any), /unavailable/);
 });
 
 test('Thing context inlines whole entries, then names the rest for get_thing instead of cutting mid-entry', () => {

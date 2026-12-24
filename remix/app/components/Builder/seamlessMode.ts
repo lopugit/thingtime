@@ -10,6 +10,16 @@ export const matchingTextArg = (specs: Array<{ name: string; type?: string }>, v
 
 export const usesPageRuntime = (mode: unknown): boolean => mode !== 'builder';
 
+// Layout, Builder and the classic canvas draw the page's parts: every branch,
+// one list template, hidden blocks. Edit and View draw what a visitor sees.
+export const showsStructure = (mode: SeamlessMode | undefined): boolean => mode !== 'edit' && mode !== 'view';
+
+/** Set on the page runtime while Edit draws the live page: page state stays in
+ * memory, and no Action or link runs from a click. `interacting` is true while
+ * the page, not the selection, takes the person's input. */
+export type PageEditSession = { interacting: { current: boolean } };
+export const NOT_RUN_IN_EDIT = { title: 'Not run in Edit. Use View to run it.', status: 'info' as const };
+
 // Route controls must not become data inputs or refetch otherwise identical pages.
 export const pageRuntimeSearch = (pathname: string, search: string): string => {
 	const params = new URLSearchParams(search);

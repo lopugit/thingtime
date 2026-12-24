@@ -12,7 +12,7 @@ import { getThing, isFail, readWebpageActivationCutoff, viewerOf, withFriendIds,
 import { resolveSharedComposition } from '~/api/utils/actions/sharedComposition';
 import { EXPECTED_ACTOR_HEADER } from '~/api/utils/auth/expectedActor';
 import { isSameOriginAttachmentRequest } from '~/api/utils/attachments/attachmentResponses';
-import { isPrivateActivationPage, parseWebpageActivation, webpageActivationKey } from '~/schemas/webpageActivation';
+import { isPrivateActivationPage, savedPageActivation, webpageActivationKey } from '~/schemas/webpageActivation';
 import { EXPECTED_DATA_PLANE_HEADER, isDataPlane } from '~/utils/dataPlane';
 
 // POST /api/v1/actions/run — execute one action thing inside its declared
@@ -65,14 +65,13 @@ export const action = async ({ request }: { request: Request }) => {
 		const viewer = viewerOf(user);
 		const getBinding = async () => {
 			const page = await getThing(viewer, body.activationPageId);
-			if (isFail(page) || page.thing.id !== body.activationPageId || page.thing.author?.id !== user.id || !page.thing.thingtime.includes('webpage') ||
-				!isPrivateActivationPage(page.thing.acl) || page.thing.crystal.siteRoute || page.thing.executionHeld)
-				return null;
-			const binding = parseWebpageActivation(page.thing.crystal.activationAction);
-			return binding?.action === body.action && page.thing.updatedAt === body.activationPageRevision ? binding : null;
+			return isFail(page) ? null : savedPageActivation(page.thing, { userId: user.id, pageId: body.activationPageId, action: body.action, revision: body.activationPageRevision });
 		};
-		const binding = await getBinding();
-		if (!binding) return refuse(409, 'The saved page activation is no longer available. Reopen the page.');
+		const saved = await getBinding();
+		if (!saved) return refuse(409, 'The saved page activation is no longer available. Reopen the page.');
+		// Nothing has run yet, so the caller may read the page again and ask once more.
+		if (saved.changed) return refuse(409, 'The page was saved after it was opened. Reopen the page.', 'activation-page-changed');
+		const { binding } = saved;
 		const cutoffSource = typeof binding.cutoffTime === 'object' ? binding.cutoffTime : null;
 		const schedule = cutoffSource ? await readWebpageActivationCutoff(viewer, cutoffSource) : null;
 		if ((cutoffSource && !schedule) || schedule?.revision !== body.activationScheduleRevision)
@@ -93,6 +92,9 @@ export const action = async ({ request }: { request: Request }) => {
 		const inputs = { ...binding.inputs, ...(binding.dayInput ? { [binding.dayInput]: onceKey } : {}) };
 		let scheduleChangedDuringRun = false;
 		const result = await runAction(viewer, { action: binding.action, inputs, source: 'activation', execution: body.execution, executionVersion: body.executionVersion }, undefined, {
+			// The same folder as a control pressed on this saved page: the
+			// request cannot name another page here.
+			app: ownAppContext(viewerOf(user)!, body.activationPageId),
 			firstPartyActorId: user.id, activation: { actionRevision, dayInput: binding.dayInput }, assertAuthorized: async () => {
 				request.signal.throwIfAborted();
 				const [currentBinding, currentActionRevision, currentSchedule] = await Promise.all([
@@ -103,17 +105,18 @@ export const action = async ({ request }: { request: Request }) => {
 					scheduleChangedDuringRun = true;
 					throw new Error('The saved activation schedule changed while the Action was running');
 				}
-				if (!currentBinding || currentActionRevision !== actionRevision) throw new Error('The saved page activation changed before the Action finished');
+				if (!currentBinding || currentBinding.changed || currentActionRevision !== actionRevision) throw new Error('The saved page activation changed before the Action finished');
 			}
 		});
 		return isFail(result) ? refuse(result.status, result.error) : json({
 			...result, ...(scheduleChangedDuringRun ? { reason: 'activation-schedule-changed' } : {})
 		}, { headers });
 	}
-	// A personal access token runs Actions inside its own fences: its pat
-	// context rides the viewer so onlyCreatedThings, sandboxReads and the
-	// audience fence apply to every Thing the Action reads or writes.
-	const pat = actor?.kind === 'pat' ? actor.pat : null;
+	// An access token or connected app runs Actions with its own limits: its pat
+	// context rides the viewer so its permissions, onlyCreatedThings, sandboxReads
+	// and the audience fence apply to the run. Without one it never runs as the owner.
+	const pat = actor && actor.kind !== 'account' ? actor.pat : null;
+	if (actor && actor.kind !== 'account' && !pat) return json({ ok: false, error: 'This token cannot run Actions' }, { status: 403 });
 	const viewer = await withFriendIds(withLinkKeys(user ? viewerOf(user, pat) : null, [typeof body?.key === 'string' ? body.key : '']));
 	const shared = sharedRoot ? await resolveSharedComposition(viewer, sharedRoot, { contentRoot: true }) : undefined;
 	if (isFail(shared)) return json({ ok: false, error: shared.error }, { status: shared.status });

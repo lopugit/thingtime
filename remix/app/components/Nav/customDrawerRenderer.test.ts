@@ -40,10 +40,12 @@ test('initial authored markup serializes plain styles without interpolating comp
  assert.ok(html.includes('--色Accent:green'));
  assert.doesNotMatch(html, /css-text:|set-property:|constructor:|position:fixed|!important/);
 });
-test('empty transparent collection templates stay selectable in Builder edit mode', () => {
- const html = render({ drawer: { items: [], draft: {}, results: [] } }, { seamlessMode: 'edit', onHover() {}, onSelect() {}, selectedId: null, hoverId: null });
+test('empty transparent collection templates are drawn in Layout, and left out of the live page in Edit', () => {
+ const draw = (seamlessMode: string) => render({ drawer: { items: [], draft: {}, results: [] } }, { seamlessMode, onHover() {}, onSelect() {}, selectedId: null, hoverId: null });
+ const html = draw('layout');
  for (const id of ['custom-drawer-items', 'custom-drawer-title', 'drawer-results', 'drawer-result-label']) assert.ok(html.includes(`data-block-id="${id}"`), id);
  assert.ok(html.includes('List template'));
+ assert.equal(draw('edit').includes('List template'), false);
 });
 
 test('drawer save refuses incomplete hydration before enqueueing preferences', async () => {

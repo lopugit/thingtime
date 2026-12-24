@@ -119,6 +119,19 @@ Typing that reaches a source goes through `tt-change` with `debounceMs`, or
 on every key. For large sets, page with a `tt-collection` cursor source
 instead of loading everything.
 
+A private page with an `activationAction` reads a source twice on opening only
+when it has to:
+
+- A source that names one of its `queryResult` keys in its inputs waits for the
+  first run, then reads with the key. So does a source whose Action is listed
+  in `readAfter`.
+- Every other source reads at once. It is read again after the run only when
+  the Action may have written something and the page has no `readAfter`.
+
+An activation that ensures today's record is one that writes, so give such a
+page a `readAfter` with the Actions of the sources that show the record. See
+[Run an Action when a private page opens](builder-browser-actions.md#run-an-action-when-a-private-page-opens).
+
 ### 5. Keep typing and taps urgent
 
 `$ui` text inputs, textareas, selects, checkboxes and radios show the change
@@ -212,11 +225,11 @@ one page that passes and one that fails. The checker needs Playwright
 **When to use `--allow`.** List the Components that must follow the key: the
 control that shows its value and the lists it filters. Name them by block ID,
 Component ID or `componentKey`. Do not add a Component only to make the check
-pass. The exception today is a Component with `tt-change` or `tt-mapbox`: that
-control subscribes to the whole page runtime, so it renders on every page-state
-change even when nothing in the Component reads the key. Other native controls
-(`tt-select`, `tt-collection`, `tt-dialog`, `tt-effect`) and a `$ui` control
-with `op: "query"` redraw only for the keys their Component reads.
+pass. Native controls (`tt-select`, `tt-collection`, `tt-dialog`, `tt-effect`,
+`tt-change`, `tt-mapbox`) and a `$ui` control with `op: "query"` redraw only for
+the keys their Component reads. The exception is a `tt-mapbox` with
+`onSelectQuery` or `onRouteSelectQuery`: it keeps the page state for the next
+press, so the map renders on every change, but its markers stay as drawn.
 
 ## Checklist before saving a page
 
@@ -261,7 +274,8 @@ This section is for people changing the framework.
   every native control. A block or control that can sit directly on a page
   reads its scope with `useDataScope()`, which puts the two together; reading
   `ComponentDataScope` itself there misses `query`. A control that needs the
-  runtime but no page state uses `useStableWebpageRuntime()`.
+  runtime but no page state uses `useStableWebpageRuntime()`; one that needs page
+  state only sometimes uses `useRuntimeReading(needsIt)`.
 - **Keyed, memoised rows.** The resolver tags each keyed `ttEach` row with its
   item's identity (`templateRows.ts`, a WeakMap so the tree keeps its shape)
   and reuses an unchanged row from the component's `TemplateRowCache` when its
@@ -287,6 +301,22 @@ This section is for people changing the framework.
   per template node on the scope values they read (`templateExpressions.ts`),
   so a `groupBy` or `sum` over a long list runs again only when that list
   changes. Prefer `where`/`search`/`sort` for filtering: they keep rows keyed.
+- **Map markers are kept like rows.** `MapMarker` in `ComponentMapbox.tsx` gives
+  each marker one scope object, which stays the same until its point, the scope
+  around the map or the zoom it reads changes. The scope also holds the marker's
+  own memo (`MARKER_MEMO`): the expression results of its template nodes, which
+  all markers share, and its last drawing with the values it read (`rowReads`).
+  Both go when the point goes. A marker that is worked out again and gives the
+  same tree (`sameDrawing`) is not rendered again. `map.zoom` and
+  `map.markerScale` reach markers only when `markerReadsMap` finds that the
+  marker may read them, at most once per frame and as a transition; the pins
+  themselves scale at once. Marker blocks on a page follow the page-state keys
+  their blocks name, all markers together, and every change of the state in the
+  scope around the map. Slot content from outside the marker, a template too big
+  to scan and `query` read whole all fall back to a redraw on every change. A
+  map built from page blocks redraws all its markers for a key they read, so put
+  a map with many markers in a Component. A finite tier budget keeps no marker. Measure it with
+  `MARKER_REDRAWS_TABLE=1 npm run test:map-marker-redraws:browser`.
 - **Typing and taps stay urgent.** `fieldProps` in
   `app/components/Kinds/HtmlThingRenderer.tsx` renders `$ui` text inputs,
   textareas, selects, checkboxes and radios through `HtmlBoundField`, which is
@@ -311,7 +341,16 @@ This section is for people changing the framework.
   author sets `loading`.
 - **Sources.** `retainOnInputChange` keeps the prior result for listed
   non-ID inputs (`useThingSource` in `liveComponent.tsx`, and
-  `useCollectionSource` for a collection's own `source`).
+  `useCollectionSource` for a collection's own `source`). A map source that
+  reads all its pages again keeps its complete result until the new read ends
+  (`mapboxResultWhileReading`); only a first read shows pages as they come.
+- **Activation.** `activationWait.ts` decides which sources wait
+  (`awaitedInputs`, from the saved inputs) and whether everything is read again
+  after the run (`activationMayHaveWritten`, from the run's trace). The page
+  runtime holds the wait until `settleActivation`; `WebpageActivation.tsx` calls
+  it in the same update as the new keys, so a waiting source reads once. While
+  it waits, a source paints its cached result for the same page, block and other
+  inputs. Once the key is known, only a result for that key is shown.
 
 Rules for framework code:
 
@@ -403,6 +442,8 @@ node --import tsx --test app/components/ComponentsLibrary/componentTemplate.test
   app/components/Kinds/HtmlThingRenderer.test.ts app/components/Builder/liveFilters.test.tsx
 npm run test:webpages
 npm run test:large-pages:browser   # real browser: live filters, type-then-Clear, 600-card typing
+npm run test:map-marker-redraws:browser   # how often map markers draw, and 300 random changes against draws with nothing remembered
+node scripts/webpage-activation.browser.mjs <private folder>   # what a page with an activation reads, and when
 npm run test:builder-rerenders:browser   # the re-render checker on a page that passes, one that fails, and one of each native control
 ```
 

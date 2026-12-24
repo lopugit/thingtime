@@ -160,7 +160,8 @@ test('the floating host is non-modal chrome that hides on /lopu and honours the 
 test('logging out sweeps every tt-lopu-* cache line', () => {
 	const source = read('hooks/useApi.tsx');
 	const logoutAt = source.indexOf('logout: useCallback(');
-	const sweepAt = source.indexOf("clearLocalCachePrefix('tt-lopu-');");
+	const sweepAt = source.indexOf('clearSignedInCaches();');
+	assert.match(read('hooks/signedInCaches.ts'), /clearLocalCachePrefix\('tt-lopu-'\);/);
 	const submitAt = source.indexOf("{ action: '/api/v1/auth/logout' }");
 	assert.ok(logoutAt !== -1 && sweepAt !== -1 && submitAt !== -1);
 	assert.ok(sweepAt > logoutAt && sweepAt < submitAt, 'the sweep must run inside logout before the request is submitted');
