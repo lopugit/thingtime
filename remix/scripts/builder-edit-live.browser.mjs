@@ -49,7 +49,7 @@ const installSdk = () => {
 			addControl() {} on(event, callback) { if (event === 'load') queueMicrotask(callback); } off() {}
 			getContainer() { return this.container; } getCanvasContainer() { return this.container; } jumpTo() {} resize() {} getSource() {} remove() {}
 			getZoom() { return 10; } project([lng, lat]) { return { x: 40 + (lng - 145) * 1000, y: 40 - (lat + 37) * 1000 }; } unproject([x, y]) { return [145 + (x - 40) / 1000, -37 - (y - 40) / 1000]; }
-			cameraForBounds() { return { zoom: 12 }; } fitBounds(bounds, { maxZoom } = {}) { if (maxZoom === 13) window.fixtureZooms = (window.fixtureZooms || 0) + 1; }
+			cameraForBounds(bounds, { maxZoom }) { return { zoom: maxZoom }; } fitBounds(bounds, { linear } = {}) { if (linear) window.fixtureZooms = (window.fixtureZooms || 0) + 1; }
 		},
 		NavigationControl: class {},
 		LngLatBounds: class { extend() {} isEmpty() { return false; } },
