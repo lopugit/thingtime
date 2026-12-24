@@ -101,17 +101,18 @@ export function overlapSets(markers: readonly OverlapMarker[], options: OverlapO
 	let groups = markers.map((_, index) => [index]);
 	let sets: (OverlapSet | null)[] = groups.map(() => null);
 	for (;;) {
-		const boxes = groups.map(([first], index): Box => {
-			const set = sets[index], marker = markers[first];
+		const own = groups, placed = sets;
+		const boxes = own.map(([first], index): Box => {
+			const set = placed[index], marker = markers[first];
 			return set ? set.box : { left: marker.x - marker.width / 2, right: marker.x + marker.width / 2, top: marker.y - marker.height / 2, bottom: marker.y + marker.height / 2 };
 		});
 		const roots = connected(boxes, options.gap);
 		const joined = new Map<number, number[]>();
-		roots.forEach((root, index) => { const own = joined.get(root); if (own) own.push(index); else joined.set(root, [index]); });
-		if (joined.size === groups.length) return sets.filter((set): set is OverlapSet => !!set);
+		roots.forEach((root, index) => { const parts = joined.get(root); if (parts) parts.push(index); else joined.set(root, [index]); });
+		if (joined.size === own.length) return placed.filter((set): set is OverlapSet => !!set);
 		const next = [...joined.values()].map((parts) => {
-			const members = parts.length === 1 ? groups[parts[0]] : parts.flatMap((part) => groups[part]).sort((a, b) => a - b);
-			return { members, set: parts.length === 1 ? sets[parts[0]] : placeSet(members, markers, options) };
+			const members = parts.length === 1 ? own[parts[0]] : parts.flatMap((part) => own[part]).sort((a, b) => a - b);
+			return { members, set: parts.length === 1 ? placed[parts[0]] : placeSet(members, markers, options) };
 		}).sort((a, b) => a.members[0] - b.members[0]);
 		groups = next.map(({ members }) => members);
 		sets = next.map(({ set }) => set);
