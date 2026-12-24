@@ -222,7 +222,8 @@ the Action and the schemas it uses with the token.
 
 Some Things answer to a name: an Action, Component or page to its key, a schema
 to its name, a page to its route, and an app folder to `metadata.suiteKey`. A
-token with `onlyCreatedThings`, `sandboxReads` or one audience may save such a
+token with `onlyCreatedThings`, `sandboxReads` or one audience, or without
+`things.update`, may save such a
 name, or choose it as the id of a new Thing, only when no other Thing of the
 owner carries it, or when the token may change every Thing that does. The names
 of built-in apps, `siteRoute` and the `site-global` page are not available to
@@ -233,7 +234,14 @@ The check runs on every save (`things`, `things/update`, `things/acl` and the
 GET bridge), so it also refuses an update that keeps a name the owner has used
 since. A Thing that already carries a built-in name keeps it, so the owner can
 let a token change a part of an installed app. Tokens without a limit and
-signed-in sessions are not checked (`api.things` 1.85.1). Code:
+the owner's sessions are not checked (`api.things` 1.86.1).
+
+An app connected through Login with Thingtime follows the same rule when it may
+only create, or when it holds only its own data (`app-data`); an app that may
+change all account Things, and an MCP connection that may, count as a token
+without a limit. A person who may edit a Thing of somebody else cannot add,
+change or remove its name, and can raise its `version` only when the owner has
+no other Thing with that name, or shares that one for editing too. Code:
 `remix/app/api/utils/things/tokenNames.ts`.
 
 ## Where the code lives

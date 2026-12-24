@@ -16,8 +16,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 - 2026-12-24: **An access token with a limit chooses names that are free.** A
   key, schema name, page route or app folder key that another Thing of the owner
   carries, and that the token may not change, answers 403; so do the names of
-  built-in apps. Tokens without a limit and signed-in sessions are unchanged.
+  built-in apps. The same applies to a token or app that may only create, and to
+  an app that holds only its own data. Somebody who may edit a shared Thing
+  leaves its key, name and route to the owner. Tokens without a limit and the
+  owner's own sessions are unchanged.
   APIs: `api.things` 1.86.1, `api.things-update` 1.46.1, `api.things-acl` 1.1.1.
+  **Claude (AI)**
 - 2026-12-24: **Shared pages read the database less.** The parts of a shared page
   are now looked up together instead of one at a time, for page loads, Action
   runs, shared reads, media and copies. A page with 60 Components, three Things
