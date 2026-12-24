@@ -33,13 +33,12 @@ import { thingtimeSchemas } from '~/schemas/registry';
 import { generateSampleFromFields } from '~/schemas/tools';
 import { isElectronDesktop } from '~/utils/electronBridge';
 
-import { LOAD_MORE_MARGIN_PX, sentinelShouldLoadMore } from '~/hooks/useLoadMoreSentinel';
+import { LOAD_MORE_MARGIN_PX, claimNextPage, sentinelShouldLoadMore } from '~/hooks/useLoadMoreSentinel';
 import { SchemaBuilder, type BuilderPrefill } from './SchemaBuilder';
 import { SchemaThingForm } from './SchemaThingForm';
 import {
   SCHEMAS_LEGACY_CACHE_KEY,
   entryToCardSource,
-  claimNextPage,
   isSeededBuiltinMirror,
   readCachedSchemas,
   registryToCardSource,

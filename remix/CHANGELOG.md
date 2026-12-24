@@ -13,6 +13,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **Location history costs far less, and you can ask for it.**
+  Devices can send many fixes in one request (`api.devices-node-observations`
+  1.1.0). An iPhone records when it moves, keeps fixes on the phone and uploads
+  them together in the background, with no policy read or capability download
+  for each fix. **Request location now** on a phone's page asks it for a fresh
+  fix and everything it has saved (`api.devices-observations` 1.1.0). A Mac
+  reports its location when it starts, wakes or reconnects. The **Location
+  history** switch now covers both.
+  [Notes](../NOTES/device-location-upload-cost-2026-12-24.md). **Claude (AI)**
 - 2026-12-25: **Map markers can keep clear of each other.** With
   `markerOverlap: "group"` on `tt-mapbox`, markers that would overlap become one
   marker with their number, tied to a grid of the markers themselves. A child
@@ -761,6 +770,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   **Blocks**, and **Back to live** hides it again. Hovering no longer redraws
   the page. A page with **Fill the screen** keeps its frame in Edit. Layout and
   Builder are unchanged. **Claude (AI)**
+- 2026-12-24: **The schemas page takes its next page through the shared
+  `claimNextPage`.** Its own copy in `schemaBrowseTypes.ts` is removed; the
+  check lives in `hooks/useLoadMoreSentinel.ts` with the components page. No
+  change in behaviour. The UI feature map now lists **Customise feed in
+  Builder** and **Customise Components page in Builder**, and `DECISIONS.md`
+  records the rule. **Claude (AI)**
+- 2026-12-24: **An "On this page" link on the docs home no longer hides the
+  card's heading behind the navbar.** The card now stops 16px below the
+  navbar, in the Builder page and in the native layout. **Claude (AI)**
 - 2026-12-24: **Lopu follows the token's scopes.** A chat reply for an access
   token or a connected app uses Things with that credential's own permissions,
   read limits, audience and name rules, like the direct routes. **Chat with

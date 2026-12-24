@@ -10,6 +10,7 @@ import { TransientBlockHost, type TransientBlockActions } from '../Builder/Trans
 import { SettingsDocumentHost } from '../Settings/SettingsDocumentHost';
 import type { WebpageBlock } from '../Builder/webpageBlocks';
 
+import { DeviceLocationRequest } from './DeviceLocationRequest';
 import { deviceModelArtwork } from './deviceModelArtwork';
 import { useDeviceLocateActions } from './useDeviceLocateActions';
 import type { MobileLocationAction } from './mobileDeviceLocationBridge';
@@ -82,6 +83,7 @@ function LocationSession({ scope, model, platform }: { scope: DeviceLocationScop
 				? { ...next, observations: [...new Map([...previous.observations, ...next.observations].map((row) => [row.id, row])).values()] }
 				: next
 		);
+		return next;
 	};
 	React.useEffect(() => {
 		const controller = new AbortController();
@@ -163,7 +165,10 @@ function LocationSession({ scope, model, platform }: { scope: DeviceLocationScop
 	const locate = useDeviceLocateActions(scope, () => lifetime.current.signal, operation, setError);
 	const actions: TransientBlockActions = {
 		...locate.actions,
-		refresh: () => operation(() => load()),
+		refresh: () =>
+			operation(async () => {
+				await load();
+			}),
 		more: () =>
 			operation(async () => {
 				if (page?.nextCursor) await load(true);
@@ -252,6 +257,7 @@ function LocationSession({ scope, model, platform }: { scope: DeviceLocationScop
 		>
 			<div aria-busy={busy} data-device-location={scope.deviceId}>
 				{error && <p role="alert">{error}</p>}
+				{platform === 'ios' && page?.settings.enabled && <DeviceLocationRequest scope={stableScope} latest={page.latest} reload={load} />}
 				{composition?.page ? (
 					<ContentExecutionBoundary held={composition.page.executionHeld}>
 						<WebpageBlocksRenderer blocks={composition.page.crystal.blocks} componentsByRef={composition.componentsByRef} interactive />
