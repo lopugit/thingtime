@@ -355,9 +355,9 @@ async function exerciseReads() {
 	await plain.page.getByText('Other: list-other', { exact: true }).waitFor();
 	await plain.settle();
 	await check('a page without an activation sends exactly these requests', async () => assert.deepEqual(plain.bodies, [
-		'{"action":"read-selected","inputs":{"id":""},"source":"component","page":"fixture-activation","execution":"browser","executionVersion":"1.51.0"}',
-		'{"action":"list-today","inputs":{},"source":"component","page":"fixture-activation","execution":"browser","executionVersion":"1.51.0"}',
-		'{"action":"list-other","inputs":{"size":5},"source":"component","page":"fixture-activation","execution":"browser","executionVersion":"1.51.0"}'
+		'{"action":"read-selected","inputs":{"id":""},"source":"component","page":"fixture-activation","execution":"browser","executionVersion":"1.53.0"}',
+		'{"action":"list-today","inputs":{},"source":"component","page":"fixture-activation","execution":"browser","executionVersion":"1.53.0"}',
+		'{"action":"list-other","inputs":{"size":5},"source":"component","page":"fixture-activation","execution":"browser","executionVersion":"1.53.0"}'
 	]));
 	await plain.close();
 	console.log(results.length + ' read checks passed');

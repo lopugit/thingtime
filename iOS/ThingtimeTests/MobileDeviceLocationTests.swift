@@ -12,10 +12,16 @@ private final class LocationDriverFixture: MobileLocationDriving {
     var received: (([CLLocation]) -> Void)?
     var authorizationChanged: (() -> Void)?
     var starts: [Bool] = [], permissionRequests: [Bool] = []
-    var stops = 0
+    var stops = 0, refreshes = 0
+    var onRefresh: (() -> Void)?
     func requestPermission(always: Bool) { permissionRequests.append(always) }
     func start(background: Bool) { starts.append(background) }
+    func refresh() { refreshes += 1; onRefresh?() }
     func stop() { stops += 1 }
+}
+
+private extension MobileDeviceLocationOutbox {
+    func next(scope: MobileDevicePairing.Scope) throws -> MobileDeviceLocationObservation? { try batch(1, scope: scope).first }
 }
 
 @MainActor
@@ -54,7 +60,7 @@ final class MobileDeviceLocationTests: XCTestCase {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         var saved: MobileDeviceLocation.Binding?, uploads = 0
-        let coordinator = MobileDeviceLocation(driver: driver, outbox: .init(root: directory), load: { saved }, save: { saved = $0 }) { _, _, _ in uploads += 1 }
+        let coordinator = MobileDeviceLocation(driver: driver, outbox: .init(root: directory), load: { saved }, save: { saved = $0 }) { fixes, _, _ in uploads += 1; return Set(fixes.map(\.id)) }
         coordinator.activate(); driver.received?([fix()]); await Task.yield()
         XCTAssertTrue(driver.starts.isEmpty); XCTAssertTrue(driver.permissionRequests.isEmpty); XCTAssertEqual(uploads, 0)
         try coordinator.enable(scope, collectionId: collectionId)
@@ -70,7 +76,7 @@ final class MobileDeviceLocationTests: XCTestCase {
         var saved: MobileDeviceLocation.Binding?, uploads = 0
         var pending: [(URL, @MainActor (Bool) -> Void)] = []
         let coordinator = MobileDeviceLocation(driver: driver, outbox: .init(root: directory), load: { saved }, save: { saved = $0 },
-            send: { _, _, _ in uploads += 1 }, automationGate: { origin, decide in pending.append((origin, decide)) })
+            send: { fixes, _, _ in uploads += 1; return Set(fixes.map(\.id)) }, automationGate: { origin, decide in pending.append((origin, decide)) })
         try coordinator.enable(scope, collectionId: collectionId)
         XCTAssertTrue(driver.starts.isEmpty, "nothing starts before the switch answers")
         XCTAssertEqual(pending.map(\.0), [scope.origin])
@@ -87,8 +93,8 @@ final class MobileDeviceLocationTests: XCTestCase {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         var saved: MobileDeviceLocation.Binding?, received: [UUID] = [], fail = true
-        let coordinator = MobileDeviceLocation(driver: driver, outbox: .init(root: directory), load: { saved }, save: { saved = $0 }) { observation, _, check in
-            try check(); received.append(observation.id)
+        let coordinator = MobileDeviceLocation(driver: driver, outbox: .init(root: directory), load: { saved }, save: { saved = $0 }) { fixes, _, check in
+            try check(); received += fixes.map(\.id)
             if fail { throw URLError(.notConnectedToInternet) }
             throw MobileDeviceLocationTransport.Failure.collectionChanged
         }
@@ -132,8 +138,9 @@ final class MobileDeviceLocationTests: XCTestCase {
         let resumedDriver = LocationDriverFixture()
         let persisted = try JSONEncoder().encode(XCTUnwrap(saved))
         saved = try JSONDecoder().decode(MobileDeviceLocation.Binding.self, from: persisted)
-        let resumed = MobileDeviceLocation(driver: resumedDriver, outbox: outbox, load: { saved }, save: { saved = $0 }, now: { clock }) { observation, _, check in
-            try check(); delivered.append(observation.observedAt)
+        let resumed = MobileDeviceLocation(driver: resumedDriver, outbox: outbox, load: { saved }, save: { saved = $0 }, now: { clock }) { fixes, _, check in
+            try check(); delivered += fixes.map(\.observedAt)
+            return Set(fixes.map(\.id))
         }
         resumed.activate()
         XCTAssertTrue(resumedDriver.starts.isEmpty, "Revoked foreground authority cannot be restored by a background launch")
@@ -141,7 +148,8 @@ final class MobileDeviceLocationTests: XCTestCase {
         clock = start.addingTimeInterval(600)
         resumedDriver.received?([fix(timestamp: start.addingTimeInterval(599)), fix(timestamp: clock)])
         try await resumed.flushAndWait(check: {})
-        XCTAssertEqual(delivered.sorted(), [start, start.addingTimeInterval(300), start.addingTimeInterval(600)])
+        // After a relaunch no earlier place is in memory, so the first new fix counts as movement.
+        XCTAssertEqual(delivered.sorted(), [start, start.addingTimeInterval(300), start.addingTimeInterval(599)])
         XCTAssertNil(try outbox.next(scope: scope))
     }
     func testPermissionDowngradeWhileBackgroundedStopsAndFencesLocation() async throws {
@@ -151,7 +159,7 @@ final class MobileDeviceLocationTests: XCTestCase {
         let outbox = MobileDeviceLocationOutbox(root: directory)
         var active = true
         let coordinator = MobileDeviceLocation(driver: driver, outbox: outbox, load: { nil }, save: { _ in }, appIsActive: { active }) { _, _, _ in
-            XCTFail("A background When in Use fix must not upload")
+            XCTFail("A background When in Use fix must not upload"); return []
         }
         coordinator.activate()
         try coordinator.enable(scope, collectionId: collectionId)
@@ -171,39 +179,111 @@ final class MobileDeviceLocationTests: XCTestCase {
         XCTAssertEqual(driver.starts, [true, false])
         XCTAssertTrue(driver.permissionRequests.isEmpty)
     }
-    func testTransportNegotiatesNodeContractAndFencesCollectionWithoutCookies() async throws {
-        let observation = try XCTUnwrap(MobileDeviceLocationObservation(location: fix(), fullAccuracy: false, collectionId: collectionId))
+    func testMovingPhoneRecordsEachMinuteAndUploadsTogetherWhileAPhoneAtRestStaysQuiet() async throws {
+        let driver = LocationDriverFixture()
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        var clock = start, active = false, uploads: [Int] = [], refusal: UUID?
+        let outbox = MobileDeviceLocationOutbox(root: directory)
+        let coordinator = MobileDeviceLocation(driver: driver, outbox: outbox, load: { nil }, save: { _ in },
+            now: { clock }, appIsActive: { active }) { fixes, _, _ in
+            uploads.append(fixes.count)
+            return Set(fixes.map(\.id)).subtracting([refusal].compactMap { $0 })
+        }
+        func settle() async { for _ in 0..<20 { await Task.yield() } }
+        /// `metres` north of the first fix, `seconds` after it.
+        func receive(_ seconds: TimeInterval, metres: Double, accuracy: Double = 10) async {
+            clock = start.addingTimeInterval(seconds)
+            driver.received?([CLLocation(coordinate: .init(latitude: 55.5 + metres / 111_000, longitude: 12.5), altitude: 20,
+                horizontalAccuracy: accuracy, verticalAccuracy: -1, timestamp: clock)])
+            await settle()
+        }
+        try coordinator.enable(scope, collectionId: collectionId)
+        await receive(0, metres: 0)
+        XCTAssertEqual(uploads, [1], "the first fix goes up at once")
+        await receive(30, metres: 400) // too soon
+        for minute in 1...4 { await receive(Double(minute) * 60, metres: Double(minute) * 500) }
+        XCTAssertEqual(uploads, [1], "fixes of a trip wait on the phone")
+        await receive(300, metres: 2500)
+        XCTAssertEqual(uploads, [1, 5], "and go up in one request")
+        await receive(900, metres: 2520) // less than the moved distance
+        await receive(1800, metres: 2700, accuracy: 1000) // inside its own error
+        XCTAssertEqual(uploads, [1, 5])
+        await receive(3900, metres: 2500)
+        XCTAssertEqual(uploads, [1, 5, 1], "a phone at rest reports once an hour")
+
+        // Background refresh asks for a fix only when the last one is an hour old.
+        try await coordinator.flushAndWait(check: {})
+        XCTAssertEqual(driver.refreshes, 0)
+        clock = start.addingTimeInterval(7500)
+        driver.onRefresh = { driver.received?([CLLocation(coordinate: .init(latitude: 55.52, longitude: 12.5), altitude: 0,
+            horizontalAccuracy: 10, verticalAccuracy: -1, timestamp: clock)]) }
+        try await coordinator.flushAndWait(check: {})
+        XCTAssertEqual(driver.refreshes, 1); XCTAssertEqual(uploads, [1, 5, 1, 1])
+
+        // A request from another device takes a fix and uploads at once, moved or not.
+        clock = start.addingTimeInterval(7530)
+        await coordinator.answerRequest()
+        XCTAssertEqual(driver.refreshes, 2); XCTAssertEqual(uploads, [1, 5, 1, 1, 1])
+        coordinator.suspendAuthorization()
+        await coordinator.answerRequest()
+        XCTAssertEqual(driver.refreshes, 2, "a phone without verified consent does not answer")
+        coordinator.verified(scope)
+
+        // An open app uploads each fix at once. A refused fix stays, without a loop.
+        active = true
+        clock = start.addingTimeInterval(7900)
+        let next = CLLocation(coordinate: .init(latitude: 55.52, longitude: 12.5), altitude: 0,
+            horizontalAccuracy: 10, verticalAccuracy: -1, timestamp: clock)
+        refusal = MobileDeviceLocationObservation(location: next, fullAccuracy: false, collectionId: collectionId, now: clock)?.id
+        driver.received?([next]); await settle()
+        XCTAssertEqual(uploads, [1, 5, 1, 1, 1, 1])
+        coordinator.flush(); await settle()
+        XCTAssertEqual(uploads, [1, 5, 1, 1, 1, 1])
+        XCTAssertEqual(try outbox.next(scope: scope)?.id, refusal)
+    }
+    func testTransportSendsOneRequestPerBatchAndReadsCapabilitiesOnce() async throws {
+        let first = try XCTUnwrap(MobileDeviceLocationObservation(location: fix(), fullAccuracy: false, collectionId: collectionId))
+        let second = try XCTUnwrap(MobileDeviceLocationObservation(location: fix(accuracy: 30), fullAccuracy: false, collectionId: collectionId))
         let record = MobileDevicePairing.Record(scope: scope, privateKey: Data(repeating: 1, count: 32),
             nonce: "synthetic", credential: "synthetic-device-credential", pairingSecret: "synthetic", expiresAt: .distantFuture,
             deviceId: "synthetic-device")
-        var posted: [Data] = [], changed = false
+        var paths: [String] = [], posted: [Data] = [], changed = false
         let transport = MobileDeviceLocationTransport(load: { _ in record }, save: { _ in }) { request in
             XCTAssertNil(request.value(forHTTPHeaderField: "Cookie"))
-            var response: [String: Any]
+            var response: [String: Any], status = 200
+            paths.append(request.url!.path)
             switch request.url!.path {
             case LopuVoiceContract.manifestPath:
                 XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
                 response = ["schemaVersion": 1, "origin": "https://example.test",
-                    "features": ["api.devices-node-observations": ["version": "1.0.0"]]]
+                    "features": ["api.devices-node-observations": ["version": "1.1.0"]]]
             case "/api/v1/devices/node/observations":
                 XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer synthetic-device-credential")
-                if let body = request.httpBody {
-                    posted.append(body)
-                    response = ["ok": true, "observation": ["id": observation.id.uuidString, "deviceId": "synthetic-device"]]
-                } else {
-                    response = ["ok": true, "settings": ["enabled": true, "collectionId": changed ? UUID().uuidString : self.collectionId]]
+                posted.append(try XCTUnwrap(request.httpBody, "uploads need no policy read"))
+                if changed { status = 409; response = ["ok": false, "code": "OBSERVATION_COLLECTION_CHANGED"] }
+                else {
+                    response = ["ok": true, "deviceId": "synthetic-device", "results": [
+                        ["id": first.id.uuidString, "duplicate": false, "expired": false],
+                        ["id": second.id.uuidString, "code": "INVALID_OBSERVATION"]]]
                 }
             default: XCTFail("Unexpected endpoint"); response = [:]
             }
-            return (try MobileDevicePairing.json(response), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+            return (try MobileDevicePairing.json(response), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
         }
-        try await transport.send(observation, scope: scope, check: {})
-        try await transport.send(observation, scope: scope, check: {})
+        for _ in 0..<2 {
+            let settled = try await transport.send([first, second], scope: scope, check: {})
+            XCTAssertEqual(settled, [first.id], "a refused fix is not acknowledged")
+        }
         XCTAssertEqual(posted.count, 2); XCTAssertEqual(posted[0], posted[1])
+        XCTAssertEqual(paths.filter { $0 == LopuVoiceContract.manifestPath }.count, 1)
         changed = true
-        do { try await transport.send(observation, scope: scope, check: {}); XCTFail("Changed collection must refuse saved samples") }
+        do { _ = try await transport.send([first, second], scope: scope, check: {}); XCTFail("Changed collection must refuse saved samples") }
         catch MobileDeviceLocationTransport.Failure.collectionChanged { }
-        XCTAssertEqual(posted.count, 2)
+        changed = false
+        _ = try await transport.send([first, second], scope: scope, check: {})
+        XCTAssertEqual(paths.filter { $0 == LopuVoiceContract.manifestPath }.count, 2, "a failure asks for the capabilities again")
     }
 
     func testUploadedMP3ConvertsToSupportedCachedSoundWithoutChangingOriginal() async throws {
@@ -226,8 +306,8 @@ final class MobileDeviceLocationTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
         let outbox = MobileDeviceLocationOutbox(root: directory)
         var saved: MobileDeviceLocation.Binding? = .init(scope: scope, collectionId: collectionId), uploads = 0
-        let coordinator = MobileDeviceLocation(driver: driver, outbox: outbox, load: { saved }, save: { saved = $0 }) { _, _, check in
-            try check(); uploads += 1
+        let coordinator = MobileDeviceLocation(driver: driver, outbox: outbox, load: { saved }, save: { saved = $0 }) { fixes, _, check in
+            try check(); uploads += 1; return Set(fixes.map(\.id))
         }
         coordinator.activate()
         for _ in 0..<10 { await Task.yield() }
@@ -244,8 +324,8 @@ final class MobileDeviceLocationTests: XCTestCase {
         XCTAssertEqual(saved?.backgroundAuthorized, false, "StrictMode/identity cleanup withdraws authority without erasing consent")
         XCTAssertNotNil(try outbox.next(scope: scope))
         let resumedDriver = LocationDriverFixture()
-        let resumed = MobileDeviceLocation(driver: resumedDriver, outbox: outbox, load: { saved }, save: { saved = $0 }) { _, _, check in
-            try check(); uploads += 1
+        let resumed = MobileDeviceLocation(driver: resumedDriver, outbox: outbox, load: { saved }, save: { saved = $0 }) { fixes, _, check in
+            try check(); uploads += 1; return Set(fixes.map(\.id))
         }
         resumed.activate()
         resumed.flush()
@@ -267,7 +347,7 @@ final class MobileDeviceLocationTests: XCTestCase {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         var saved: MobileDeviceLocation.Binding? = .init(scope: scope, collectionId: collectionId)
-        let coordinator = MobileDeviceLocation(driver: driver, outbox: .init(root: directory), load: { saved }, save: { saved = $0 }) { _, _, _ in XCTFail("Unverified upload") }
+        let coordinator = MobileDeviceLocation(driver: driver, outbox: .init(root: directory), load: { saved }, save: { saved = $0 }) { _, _, _ in XCTFail("Unverified upload"); return [] }
         coordinator.activate(foreground: true)
         XCTAssertEqual(saved?.backgroundAuthorized, false)
         XCTAssertEqual(coordinator.status["enabled"] as? Bool, true)
@@ -279,7 +359,7 @@ final class MobileDeviceLocationTests: XCTestCase {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         var saved: MobileDeviceLocation.Binding? = .init(scope: scope, collectionId: collectionId)
-        let coordinator = MobileDeviceLocation(driver: driver, outbox: .init(root: directory), load: { saved }, save: { saved = $0 }) { _, _, _ in }
+        let coordinator = MobileDeviceLocation(driver: driver, outbox: .init(root: directory), load: { saved }, save: { saved = $0 }) { _, _, _ in [] }
         coordinator.activate()
         var completeVerification: CheckedContinuation<Void, Never>?
         let bridge = MobileDeviceLocationBridge(location: coordinator, appIsActive: { true }, verify: { _, _, _, _ in

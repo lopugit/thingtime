@@ -1019,10 +1019,12 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
  const pageQuery = markerQuery ?? runtime.query;
  const formatNow = useFormatClock(block.format, scope);
  const editing = !!chrome && chrome.seamlessMode !== 'view';
- // Parts (ttEach before/after/empty, tt-dialog trigger/close) draw in their
+ // Parts (ttEach before/after/empty, tt-dialog trigger/close, a map's overlap) draw in their
  // own place on the page; while editing they show inline with the rest.
- const placed = !editing && (block.type === 'collection' || block.tag === 'tt-dialog') && !!block.children?.some(child => child.part);
- const listed = React.useMemo(() => placed ? block.children!.filter(child => !child.part) : block.children, [placed, block.children]);
+ const isMap = block.tag === 'tt-mapbox';
+ const placed = !editing && (isMap ? !!block.children?.some(child => child.part === 'overlap') : (block.type === 'collection' || block.tag === 'tt-dialog') && !!block.children?.some(child => child.part));
+ // A map draws only its overlap part apart; any other child belongs to each marker.
+ const listed = React.useMemo(() => placed ? block.children!.filter(child => isMap ? child.part !== 'overlap' : !child.part) : block.children, [placed, isMap, block.children]);
  const attributes = resolveBlockProps(block.props || {}, scope) as Record<string, any>;
  if (block.tag === 'tt-mapbox') attributes.pointsSource = block.props?.pointsSource;
  const reorderSlot = React.useContext(ReorderSlot);
@@ -1069,6 +1071,8 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
  // name. A Component among them follows page state by itself.
  // eslint-disable-next-line react-hooks/exhaustive-deps -- rowBlocks stands for the blocks and how they are drawn
  const marker = React.useMemo(() => (block.tag === 'tt-mapbox' ? <>{children}</> : null), [rowBlocks, block.tag, childSlot === reorderSlot]);
+ // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
+ const overlap = React.useMemo(() => (block.tag === 'tt-mapbox' ? drawPart('overlap') : null), [rowBlocks, block.tag, placed]);
  const markerReads = React.useMemo(() => (block.tag === 'tt-mapbox' ? {
   map: markerReadsMap(block.children, ref => { const crystal = props.componentsByRef[ref]?.crystal; return crystal && [crystal.render, crystal.args, crystal.savedArgs]; }),
   query: templateQueryKeys(block.children)
@@ -1151,7 +1155,8 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
  const text = block.value !== undefined ? (valueLabel(resolveTemplate(block.value, scope)) || valueLabel(block.value)) : block.format ? resolveTemplate({ ttFormat: block.format }, { ...scope, clock: { now: formatNow } }) : resolveTemplate(block.text || '', scope);
  const element = <HtmlBlockElement tag={block.tag || 'div'} attributes={{ ...attributes, ...(editing && ['details', 'dialog'].includes(block.tag || '') ? { open: true } : {}) }} editorProps={editorProps}
   mode={editing ? 'edit' : props.interactive && !held ? 'live' : 'static'}
-  markerContent={block.tag === 'tt-mapbox' && block.children?.length ? (caller ? <MarkerCaller>{children}</MarkerCaller> : marker) : undefined}
+  markerContent={block.tag === 'tt-mapbox' && listed?.length ? (caller ? <MarkerCaller>{children}</MarkerCaller> : marker) : undefined}
+  overlapContent={overlap ? (caller ? <MarkerCaller>{overlap}</MarkerCaller> : overlap) : undefined}
   markerReads={caller ? undefined : markerReads}>
   {typeof text === 'string' || typeof text === 'number' ? (editing && !text && block.text ? block.text : text) : null}{block.children || emptyBox ? children : null}{slot ? slot({ scope, editing }) : null}
  </HtmlBlockElement>;
@@ -1487,7 +1492,9 @@ const BlockList = (props: WebpageBlocksRendererProps & { containerId: string | n
 // zero-padding ancestors, authored overflow and native element content rules.
 const BlockChromeElements = React.createContext<((id: string, element: HTMLElement | null) => (() => void)) | null>(null);
 
-const BlockChromeOverlay = ({ blocks, chrome, elements }: { blocks: WebpageBlock[]; chrome: BuilderChrome; elements: Map<string, HTMLElement> }) => {
+const BlockChromeOverlay = ({ blocks, chrome, elements, componentsByRef }: { blocks: WebpageBlock[]; chrome: BuilderChrome; elements: Map<string, HTMLElement>; componentsByRef: ComponentsByRef }) => {
+ // A Component block is named by its Component, not by the id or key that points to it.
+ const label = (item: WebpageBlock) => blockLabel(item, item.type === 'component' ? componentsByRef[item.component || '']?.crystal?.name : undefined);
  const overlayHost = React.useContext(BuilderOverlayHost);
  const [pinned, setPinned] = React.useState<{ id: string; x: number; y: number; left: number; top: number } | null>(null);
  const acknowledgedPin = React.useRef<string | null>(null);
@@ -1566,8 +1573,8 @@ const BlockChromeOverlay = ({ blocks, chrome, elements }: { blocks: WebpageBlock
     draggable={item.id === active.id && item.type !== 'native'}
     onDragStart={event => { event.stopPropagation(); event.dataTransfer.setData(DRAG_MIME, item.id); event.dataTransfer.effectAllowed = 'move'; }}
     title={item.id === active.id && item.type !== 'native' ? 'Drag to move this block' : undefined}
-    maxWidth="100%" overflowWrap="anywhere" textAlign="left" aria-label={`Select ${blockLabel(item)}`} aria-pressed={chrome.selectedId === item.id} data-testid={`breadcrumb-${item.id}`}
-    onClick={event => { event.preventDefault(); event.stopPropagation(); select(item.id, event); }}>{blockLabel(item)}</Box>
+    maxWidth="100%" overflowWrap="anywhere" textAlign="left" aria-label={`Select ${label(item)}`} aria-pressed={chrome.selectedId === item.id} data-testid={`breadcrumb-${item.id}`}
+    onClick={event => { event.preventDefault(); event.stopPropagation(); select(item.id, event); }}>{label(item)}</Box>
   </React.Fragment>)}
   {active.type !== 'native' && <Box as="button" type="button" className="ttChipAction" padding="6px" minHeight="32px"
    aria-label="Add a block after this block" title="Add a block after this block" data-testid={`inline-add-${active.id}`}
@@ -1610,6 +1617,6 @@ export const WebpageBlocksRenderer = (props: WebpageBlocksRendererProps) => {
  return <BlockChromeElements.Provider value={register}>
   {/* Always mounted, so switching Edit and View does not remount the page. */}
   <BuilderEditing.Provider value={editing}>{editing ? <CanvasShellScope blocks={props.blocks}>{drawn}</CanvasShellScope> : drawn}</BuilderEditing.Provider>
-  {props.chrome && <BlockChromeOverlay blocks={props.blocks} chrome={props.chrome} elements={elements} />}
+  {props.chrome && <BlockChromeOverlay blocks={props.blocks} chrome={props.chrome} elements={elements} componentsByRef={props.componentsByRef} />}
  </BlockChromeElements.Provider>;
 };

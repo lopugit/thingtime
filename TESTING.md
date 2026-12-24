@@ -693,7 +693,7 @@ Run `npm --prefix remix run test:subscriptions`, `test:components`,
   turning it on applies after the Mac wakes or the node restarts.
 - [ ] iPhone: with `iphone.notifications` off, returning to the app does not call
   the notifications refresh; with `iphone.location` off, background location
-  history stays stopped. Watch: with `watch.pairing` off, a pending code is
+  history stays stopped (the same switch covers Macs). Watch: with `watch.pairing` off, a pending code is
   checked once and the message points to Check approval.
 - [ ] CI webhooks: with `ci.webhookDetail` off (the default), a signed
   `workflow_job`, `deployment_status` or PR `labeled` delivery to
@@ -3010,6 +3010,23 @@ is fixed, and cite the checklist you ran in the PR description.
       the same post ID, completed receipt and cleared task lock, then update
       that post. `test:agent-reporting` covers pending and blocked moderation,
       changed content or audience, and concurrent retries without a second write.
+- [ ] Publish agent posts and files (`agents.publish`) is offered unticked in
+      Settings → Token minter, the agent-request popup, the MCP connection page
+      and app consent, at desktop and 360 px. A connection with only
+      `agents.report` gets 403 from both tools and a sign-in prompt naming both
+      permissions, while reporting and `postIds` reads still work; after the
+      owner approves, both tools work. A token with `maxUses: 2` publishes twice.
+- [ ] Publish a post with two pictures through `upload_thingtime_agent_file`,
+      `curl -T` and `publish_thingtime_agent_post`. In the private subspace feed
+      at 1280 and 360 px the post shows the Character, the rich text and both
+      pictures in order. Repeat the publish call: the same post ID returns and
+      no second post appears. Other bytes, an expired or used URL, another
+      task's file, a file already on a post, changed inputs with the same
+      `requestId`, and an owner without upload approval are refused. An outsider
+      and an anonymous reader get 404. The `--scoped-reconnect` run covers this
+      through real HTTP, and saves the feed pictures when
+      `AGENT_REPORTING_PLAYWRIGHT_MODULE` and
+      `AGENT_REPORTING_CHROMIUM_EXECUTABLE` name an installed browser.
 - [ ] With a known Thing ID outside the first recent/list page,
       `get_thingtime_thing` calls the exact-ID API and returns that Thing or the
       stable `thing_not_found` error; it never falls back to list/search. With a
@@ -8182,8 +8199,8 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       change who sees the Thing (403). A Thing that the token made or was granted
       works in full. Run `tokenChanges.integration.test.ts` with
       `TT_SHARED_TEST_URL` against a disposable stack.
-- [ ] Agent token requests (`api.user-request-token` 1.1.0,
-      `api.user-request-token-status` 1.0.0, `api.tokens-requests` 1.1.0): an
+- [ ] Agent token requests (`api.user-request-token` 1.2.0,
+      `api.user-request-token-status` 1.1.0, `api.tokens-requests` 1.2.0): an
       anonymous `GET /api/v1/user-request-token-get?payload={"user":"<name>"}`
       returns 201 with `requestId`, `secret` and a `statusUrl` built from the
       PUBLIC origin (not the internal Nitro port); retrying with the same
@@ -9150,6 +9167,21 @@ default` unsets it, and runtime usage reports the effective cap. A custom
       as online. Send a device command: it is claimed within about 30 s, and
       the node returns to long-polling while commands flow.
       `devices/node/observations` uploads at most once every 5 minutes.
+- [ ] Low-cost location (2026-12-24): turn on only Admin → Automation →
+      **Location history**. Walk or drive with the iPhone app in the background:
+      history gains about one fix a minute without opening the app, and Vercel
+      shows at most one `devices/node/observations` POST every 5 minutes, no
+      policy GET before it, and one capability manifest read a day. Leave the
+      phone still: about one fix an hour. Go offline while moving, then
+      reconnect: every fix arrives with its own time. Wake a Mac with location
+      on: one fix arrives although **Commands and status** is off. Turn the
+      switch off: both stop after the app returns or the Mac wakes.
+- [ ] Request a phone's location (2026-12-24): lock the iPhone, open its device
+      page on another device with a last fix older than 10 minutes. The page
+      asks once, and a new fix shows within about 25 seconds with no alert on
+      the phone. **Request location now** does the same on demand. After that
+      the page makes no further requests. Force-quit the app and ask again: the
+      row says there is no answer yet. A Mac's page has no request row.
 - [ ] Run the lease-heartbeat failure regression on the release runner. Dispatch
       waits for cancellation from the failed renewal, and exactly one failed
       renewal produces exactly one `uncertain` / `command_outcome_uncertain`
@@ -10370,6 +10402,11 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       with mouse, keyboard and touch, including the responsive preview iframe.
       Layout or viewport changes must not let an ancestor claim the toolbar
       while the pointer still hits its child; deliberate parent hovering works.
+- [ ] Select a Component block that points to a saved Component by its id. The
+      pink chip shows the Component's name, not the id.
+- [ ] Select a block with a long inspector and scroll the Builder drawer to the
+      bottom, at desktop and 360 px. Transfer is as tall as Save (32px), not
+      squeezed to the height of its text.
 - [ ] Open structure for the whole page, up to parent and this block. Each scope
       shows the correct live subtree. Selecting a row selects that exact page
       block and opens its inspector, even if the same block was selected before
@@ -12146,6 +12183,17 @@ approval; `access.test.ts` — the reservation matrix) and
   Archive imports retain original bytes. External HEIC URLs are not converted.
 
 ## Feed defaults, algorithm directory and geographic Things
+
+- [ ] Choose which posts a feed algorithm shows. On a disposable stack run
+      `TT_SHARED_TEST_URL=<origin> node --import tsx --test app/api/utils/algorithms/feedFilter.integration.test.ts`
+      from `remix/`. Then, at 360 px and desktop, light and dark: create an
+      algorithm with one tag set to **Show**; the feed holds only posts with that
+      tag. Open **Choose its posts**: ticking **Hide** unticks **Show**, a saved
+      change reloads the feed, and a filter that matches nothing says so. An
+      algorithm without a filter, **Latest** and the built-in ones show every
+      post as before. A second account that opens or branches the shared
+      algorithm sees no sign of the filter, and a filter that names another
+      person's private post or closed subspace shows nothing.
 
 - [ ] Open `/feed` on desktop and mobile: all eight builtins appear in the bounded, scrollable picker; selecting one updates the feed and reloading preserves it. Builtins never receive training events.
 - [ ] Open `/algorithms`, search by name/description, create a private profile, publish it, branch it from another account, unpublish, and disable sharing. Private and link-only algorithms never appear in the directory; previews never expose learned weights; existing copies survive unsharing.
@@ -17254,6 +17302,10 @@ separate from deterministic discovery/lease tests.
       18 links in page order, and Enter opens one. Command-click opens a new
       tab. The docs search still shows results. No sideways scroll, and no
       console message that the native page does not have.
+- [ ] Docs home, both layouts: at 1680 px press each "On this page" link. The
+      card's heading shows in full below the navbar (the card stops 16px under
+      it), not behind it. Seen on thingtime.com on 24 December 2026: the card
+      stopped at the top of the window, so the navbar covered its heading.
 - [x] 2026-12-23: Builder docs home, module held back: the native layout shows.
       With a stand-in for the desktop app's bridge the native layout stays and
       the module is never requested.
@@ -18401,6 +18453,13 @@ separate from deterministic discovery/lease tests.
   and the single line returns. An invalid `routeColor` keeps the default.
 - Overlap two composed markers and bind `markerOrderPath` to `point.selected`:
   the selected one draws on top, and zoom controls stay above every marker.
+- Set `markerOverlap` to `group` and zoom out until markers meet: one marker with
+  their number appears, tied to a grid of the markers (2 by 2 for four). Near the
+  right edge the grid goes left; on a phone a wide grid goes above. Type in a
+  marker's field, zoom in and out: the text and the focus stay. Tab reaches the
+  fixed marker, then its members. Pressing it zooms in on them and never out. Zoom far out and back in: the
+  sets are the same as after opening the page there. No two markers
+  overlap at any zoom. Automated: `npm run test:map-marker-overlap:browser`.
 - On the deployed origin, open a saved map after a successful public-token
   `browser-config` response. Confirm the Mapbox JS and CSS load from same-origin
   Vite assets, the style/tiles load from approved Mapbox service hosts, the
@@ -19283,6 +19342,15 @@ the isolated real-API/browser command and the metadata-only session boundary.
   Edit nested title/choice blocks separately, save and reload their document.
 - [ ] After deployment, fetch the exact raw `og:image` for the requested public
   post and inspect its actual PNG; mocked data/build output is not live proof.
+
+### Numeric summary of a Things list
+
+- [ ] Run `npm --prefix remix run test:things`, then
+      `node remix/scripts/numeric-summary-acceptance.mjs` after a node-server
+      Nitro build. With `folder` (`api.things` 1.89.0) the summary counts only the
+      Things directly in that folder. A missing folder or one of another account
+      gives the answer of the list (404). A blank or repeated `folder`
+      and an unknown parameter give 400.
 
 ### Authorized Things counts and visible offset windows
 

@@ -13,6 +13,44 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **Location history costs far less, and you can ask for it.**
+  Devices can send many fixes in one request (`api.devices-node-observations`
+  1.1.0). An iPhone records when it moves, keeps fixes on the phone and uploads
+  them together in the background, with no policy read or capability download
+  for each fix. **Request location now** on a phone's page asks it for a fresh
+  fix and everything it has saved (`api.devices-observations` 1.1.0). A Mac
+  reports its location when it starts, wakes or reconnects. The **Location
+  history** switch now covers both.
+  [Notes](../NOTES/device-location-upload-cost-2026-12-24.md). **Claude (AI)**
+- 2026-12-25: **An agent can publish posts with files.** A task Character can
+  publish further posts in its bound private subspace, with rich text, tags and
+  files, through `upload_thingtime_agent_file` and
+  `publish_thingtime_agent_post`. The host sends each file to a short-lived
+  signed URL, and a retry never makes a second post. It needs the new
+  permission **Publish agent posts and files** (`agents.publish`) as well as
+  `agents.report`; it starts unticked and connections that already exist never
+  gain it (`api.agent-reporting` 1.3.0, `api.chatgpt-mcp` 2.3.0, `api.tokens`
+  1.4.0, `api.chatgpt-oauth-authorize` 1.6.0). **Claude (AI)**
+- 2026-12-25: **A feed algorithm can say which posts it shows.** Tags, people,
+  post types and subspaces can each be set to Show or Hide, when an algorithm is
+  created or later from **Choose its posts** in the algorithm menu. The feed
+  applies the filter in its query, inside every existing access rule, and then
+  ranks as before. An algorithm without a filter is unchanged. Only the owner
+  sees a filter: shared previews, the directory and copies by other people leave
+  it out (`api.algorithms` and `api.algorithms-update` 1.3.0, `api.things-feed`
+  1.13.0, `api.things-export` 1.21.0, `api.things-import` 1.18.0). **Claude (AI)**
+- 2026-12-25: **A numeric summary can be limited to one folder.** `GET
+  /api/v1/things` with `maxCrystalField` accepts the `folder` of a Things list and
+  gives the list's answers for a folder it cannot use. It refuses a blank or
+  repeated `folder`, so the limit is never dropped (`api.things` 1.89.0).
+  **Claude (AI)**
+- 2026-12-25: **Map markers can keep clear of each other.** With
+  `markerOverlap: "group"` on `tt-mapbox`, markers that would overlap become one
+  marker with their number, tied to a grid of the markers themselves. A child
+  with `part: "overlap"` draws that marker, and the new expression `ranges`
+  writes numbers such as "8, 11-14" (`api.webpages-resolve` 1.39.0,
+  `api.things` 1.88.0, `api.things-update` 1.47.0, `api.actions-run` 1.53.0).
+  **Claude (AI)**
 - 2026-12-24: **A turn of Lopu reads the owner's messages and those of the
   credential that asks.** Messages that another access token or app wrote stay
   out, with their files and tool receipts; the owner's own turns, scheduled ones
@@ -745,6 +783,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-24: **The schemas page takes its next page through the shared
+  `claimNextPage`.** Its own copy in `schemaBrowseTypes.ts` is removed; the
+  check lives in `hooks/useLoadMoreSentinel.ts` with the components page. No
+  change in behaviour. The UI feature map now lists **Customise feed in
+  Builder** and **Customise Components page in Builder**, and `DECISIONS.md`
+  records the rule. **Claude (AI)**
+- 2026-12-24: **An "On this page" link on the docs home no longer hides the
+  card's heading behind the navbar.** The card now stops 16px below the
+  navbar, in the Builder page and in the native layout. **Claude (AI)**
 - 2026-12-24: **Lopu follows the token's scopes.** A chat reply for an access
   token or a connected app uses Things with that credential's own permissions,
   read limits, audience and name rules, like the direct routes. **Chat with

@@ -20,7 +20,7 @@ import { CONTENT_EXECUTION_READ_REQUIREMENTS } from '~/backups/contentCreation';
 import { BACKUP_WORKSPACE_PATH, BACKUP_WORKSPACE_REQUIREMENTS, type BackupWorkspaceCatalog, type BackupWorkspaceEntry, type BackupWorkspacePage, type BackupWorkspaceReview, type BackupWorkspaceCommand } from '~/backups/workspace';
 import type { BackupJobView } from '~/backups/workflow';
 import { BACKUP_DESTINATIONS_PATH, BACKUP_DESTINATIONS_REQUIREMENTS, type BackupDestinationsResult } from '~/backups/destinations';
-import { AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, MAP_POINTS_SOURCE_REQUIREMENTS, PAGE_COLLECTION_REQUIREMENTS, FOLDER_SEARCH_REQUIREMENTS, usesFolderSearch, LIST_WINDOW_REQUIREMENTS, usesListWindows, BUILDER_PARITY_REQUIREMENTS, usesBuilderParity, EFFECT_POINTER_REQUIREMENTS, usesEffectPointerTriggers, EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS, usesExpandedTemplateBlocks, PASSIVE_SOURCE_REQUIREMENTS, SOURCE_INPUT_REFERENCE_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesMapPointsSource, usesPageCollections, usesPassiveSource, usesSourceInputReferences } from '~/schemas/authoredControls';
+import { MARKER_OVERLAP_REQUIREMENTS, usesMarkerOverlap, AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, MAP_POINTS_SOURCE_REQUIREMENTS, PAGE_COLLECTION_REQUIREMENTS, FOLDER_SEARCH_REQUIREMENTS, usesFolderSearch, LIST_WINDOW_REQUIREMENTS, usesListWindows, BUILDER_PARITY_REQUIREMENTS, usesBuilderParity, EFFECT_POINTER_REQUIREMENTS, usesEffectPointerTriggers, EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS, usesExpandedTemplateBlocks, PASSIVE_SOURCE_REQUIREMENTS, SOURCE_INPUT_REFERENCE_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesMapPointsSource, usesPageCollections, usesPassiveSource, usesSourceInputReferences } from '~/schemas/authoredControls';
 import { SIGN_IN_ALIASES_BASE_VERSION, SIGN_IN_ALIASES_FEATURE, SIGN_IN_ALIASES_PATH, SIGN_IN_ALIASES_VERSION } from '~/api/utils/auth/signInAliasNames';
 import { CONNECTOR_PROTECTIONS_FEATURE, CONNECTOR_PROTECTIONS_PATH, CONNECTOR_PROTECTIONS_VERSION, type ConnectorConfirmationPatch } from '~/api/utils/chatgpt/connectorProtections';
 import { isBuilderThing } from '~/schemas/builderThing';
@@ -1570,6 +1570,7 @@ export function useApi() {
           if (usesListWindows(args?.crystal)) await requireThingtimeCapability('api.things-update', LIST_WINDOW_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
           if (usesBuilderParity(args?.crystal)) await requireThingtimeCapability('api.things-update', BUILDER_PARITY_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
           if (usesExpandedTemplateBlocks(args?.crystal?.blocks)) await requireThingtimeCapability('api.things-update', EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
+          if (usesMarkerOverlap(args?.crystal)) await requireThingtimeCapability('api.things-update', MARKER_OVERLAP_REQUIREMENTS['api.things-update'], options?.expectedApiOrigin);
 
           if (args?.expectedAclRevision !== undefined) await requireThingtimeCapability('api.things-acl', '1.0.0', options?.expectedApiOrigin);
           if (args?.thingtime !== undefined) await requireThingtimeCapability('api.things-update', args?.thingtime?.includes('reaction') ? '1.15.1' : '1.15.0');
@@ -1682,6 +1683,7 @@ export function useApi() {
           if (usesListWindows(args?.crystal)) await requireThingtimeCapability('api.things', LIST_WINDOW_REQUIREMENTS['api.things']);
           if (usesBuilderParity(args?.crystal)) await requireThingtimeCapability('api.things', BUILDER_PARITY_REQUIREMENTS['api.things']);
           if (usesExpandedTemplateBlocks(args?.crystal?.blocks)) await requireThingtimeCapability('api.things', EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS['api.things']);
+          if (usesMarkerOverlap(args?.crystal)) await requireThingtimeCapability('api.things', MARKER_OVERLAP_REQUIREMENTS['api.things']);
           if (args?.thingtime?.includes('reaction')) await requireThingtimeCapability('api.things', '1.46.2');
           if (isBuilderThing(args)) await requireThingtimeCapability('api.things', '1.46.0');
           if (usesPdfBlocks(args?.crystal)) { await requireThingtimeCapability('api.things', PDF_BUILDER_REQUIREMENTS['api.things']); await requireThingtimeCapability('api.things-update', PDF_BUILDER_REQUIREMENTS['api.things-update']); }
@@ -1729,6 +1731,7 @@ export function useApi() {
           if (usesListWindows(args?.crystal)) await requireThingtimeCapability('api.things', LIST_WINDOW_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
           if (usesBuilderParity(args?.crystal)) await requireThingtimeCapability('api.things', BUILDER_PARITY_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
           if (usesExpandedTemplateBlocks(args?.crystal?.blocks)) await requireThingtimeCapability('api.things', EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
+          if (usesMarkerOverlap(args?.crystal)) await requireThingtimeCapability('api.things', MARKER_OVERLAP_REQUIREMENTS['api.things'], options?.expectedApiOrigin);
 
           if (args?.thingtime?.includes('reaction')) await requireThingtimeCapability('api.things', '1.46.2');
           if (isBuilderThing(args)) await requireThingtimeCapability('api.things', '1.46.0');
@@ -2025,8 +2028,8 @@ export function useApi() {
           // The read fence is a 1.2.0 addition: never let an older origin
           // silently mint a token that reads more than the owner chose.
           if (args?.sandboxReads === true) await requireThingtimeCapability('api.tokens', '1.2.0');
-          // Feature capabilities (Lopu, Actions) on a PAT are a 1.3.0 addition.
-          if (patScopesIncludeCapability(Array.isArray(args?.scopes) ? args.scopes : [])) await requireThingtimeCapability('api.tokens', '1.3.0');
+          // Feature capabilities (Lopu, Actions) on a PAT are a 1.3.0 addition; agents.publish is 1.4.0.
+          if (patScopesIncludeCapability(Array.isArray(args?.scopes) ? args.scopes : [])) await requireThingtimeCapability('api.tokens', args.scopes.includes('agents.publish') ? '1.4.0' : '1.3.0');
           return asyncFetcher.submit(
             {
               name: args?.name,
@@ -2074,16 +2077,19 @@ export function useApi() {
       ),
       create: useCallback(
         async (args) => {
-          const { name, emoji, branchFrom, events, description } = args;
+          const { name, emoji, branchFrom, events, description, filter } = args;
           await requireAccountCollectionCapability('api.algorithms');
-          return asyncFetcher.submit({ name, emoji, branchFrom, events, description }, { action: '/api/v1/algorithms' });
+          // an older server would save the algorithm without its filter
+          if (filter !== undefined) await requireThingtimeCapability('api.algorithms', '1.3.0');
+          return asyncFetcher.submit({ name, emoji, branchFrom, events, description, filter }, { action: '/api/v1/algorithms' });
         },
         [asyncFetcher]
       ),
       update: useCallback(
         async (args) => {
           await requireAccountCollectionCapability('api.algorithms-update');
-          return asyncFetcher.submit({ id: args?.id, name: args?.name, emoji: args?.emoji, shared: args?.shared, listed: args?.listed, description: args?.description }, { action: '/api/v1/algorithms/update' });
+          if (args?.filter !== undefined) await requireThingtimeCapability('api.algorithms-update', '1.3.0');
+          return asyncFetcher.submit({ id: args?.id, name: args?.name, emoji: args?.emoji, shared: args?.shared, listed: args?.listed, description: args?.description, filter: args?.filter }, { action: '/api/v1/algorithms/update' });
         },
         [asyncFetcher]
       ),
