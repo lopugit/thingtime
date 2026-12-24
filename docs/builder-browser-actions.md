@@ -191,8 +191,9 @@ The Web standards draft-saving suite uses `api.webpages-suites-install` 1.3.0.
 ## Run an Action when a private page opens
 
 An owner can add an optional `activationAction` to the saved standalone
-Webpage definition. It stays separate from read sources, whose normal
-refresh rules still apply. For example:
+Webpage definition. It stays separate from read sources; what they do around it
+is under [What waits and what is read again](#what-waits-and-what-is-read-again).
+For example:
 
 ```json
 {
@@ -242,6 +243,42 @@ The optional `queryResult` maps named page-local query keys to result
 paths. Returned scalar values fill the mapped keys that the reader has not
 selected manually or set in a deep link. A result with no mapped values
 leaves selection unchanged. A page switch invalidates a late result.
+
+### What waits and what is read again
+
+On the first run after the page opens, each source is read as few times as is
+safe:
+
+| Source | Before the run ends | After the run |
+| --- | --- | --- |
+| Its saved inputs name a `queryResult` key, directly or through a block argument | Waits | Read once, with the key |
+| Its Action is listed in `readAfter` | Waits | Read once |
+| Any other source, and the Action only read | Read | Not read again |
+| Any other source, and the Action may have written, without `readAfter` | Read | Read again |
+| Any other source, with `readAfter` present | Read | Not read again |
+
+- "Only read" means that the run's trace is complete and holds nothing but
+  `compute`, `fail`, `return`, `things.get` and `things.search` steps. Any other
+  step, including `things.ensure` and `http.request`, a missing trace, or a
+  trace of 60 entries (the most one holds) counts as "may have written".
+- `readAfter` is an optional list of saved Action keys, written as the sources
+  write them, for example `"readAfter": ["list-today"]`. Use it when the activation writes and you know
+  which sources show what it wrote. An empty list says that none do. A source
+  that is missing from the list keeps showing the data from before the run
+  until its next refresh, so leave the field out when you are not sure.
+- The wait ends when the run succeeds, fails or reaches its time limit; the
+  source then reads with what the page has. A page opened in a hidden tab does
+  not run its activation yet, so nothing waits. A key that is in the link, or
+  that the person picked, never makes a source wait.
+- While a source waits, its last result for this page stays on screen and the
+  page shows one loading sign. A list does not say that it is empty.
+- An input that passes the whole of `query` names no key, so that source does
+  not wait. It is read again because its inputs changed.
+- Later runs read every source again, as before: a new day, **Retry**, a tab that
+  is shown later, and a changed schedule.
+
+Saving `readAfter` requires `api.things` 1.86.0 or `api.things-update` 1.46.0.
+Older servers refuse it.
 
 Authoring a cutoff or batch requires `api.things` 1.57.0 or
 `api.things-update` 1.23.0. The live viewer negotiates `api.webpages-resolve`

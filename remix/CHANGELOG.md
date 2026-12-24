@@ -19,6 +19,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   and three Components shared with a group went from 193 to 54 reads when it
   opens and from 177 to 42 for an Action run. Who can read what is unchanged,
   and access is still read again on every visit. **Claude (AI)**
+- 2026-12-24: **A page with an activation reads its sources once when it
+  opens.** Before, every source was read, and then read again when the
+  activation Action returned. Now a source that needs a key from the activation
+  waits for it, with its last content on screen, and the others are read again
+  only if the Action may have written something. The new `readAfter` on
+  `activationAction` names the sources that depend on it. APIs: `api.things`
+  1.86.0, `api.things-update` 1.46.0, `api.webpages-resolve` 1.37.0. See
+  `docs/builder-browser-actions.md`. **Claude (AI)**
 - 2026-12-24: **A token runs only the Actions it can read.** An access token
   with read limits keeps them inside an Action run: searches, schemas by name
   and `things.ensure` follow the same rule as the Things list. Tokens without

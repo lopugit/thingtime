@@ -119,6 +119,19 @@ Typing that reaches a source goes through `tt-change` with `debounceMs`, or
 on every key. For large sets, page with a `tt-collection` cursor source
 instead of loading everything.
 
+A private page with an `activationAction` reads a source twice on opening only
+when it has to:
+
+- A source that names one of its `queryResult` keys in its inputs waits for the
+  first run, then reads with the key. So does a source whose Action is listed
+  in `readAfter`.
+- Every other source reads at once. It is read again after the run only when
+  the Action may have written something and the page has no `readAfter`.
+
+An activation that ensures today's record is one that writes, so give such a
+page a `readAfter` with the Actions of the sources that show the record. See
+[Run an Action when a private page opens](builder-browser-actions.md#run-an-action-when-a-private-page-opens).
+
 ### 5. Keep typing and taps urgent
 
 `$ui` text inputs, textareas, selects, checkboxes and radios show the change
@@ -329,6 +342,13 @@ This section is for people changing the framework.
 - **Sources.** `retainOnInputChange` keeps the prior result for listed
   non-ID inputs (`useThingSource` in `liveComponent.tsx`, and
   `useCollectionSource` for a collection's own `source`).
+- **Activation.** `activationWait.ts` decides which sources wait
+  (`awaitedInputs`, from the saved inputs) and whether everything is read again
+  after the run (`activationMayHaveWritten`, from the run's trace). The page
+  runtime holds the wait until `settleActivation`; `WebpageActivation.tsx` calls
+  it in the same update as the new keys, so a waiting source reads once. While
+  it waits, a source paints its cached result for the same page, block and other
+  inputs. Once the key is known, only a result for that key is shown.
 
 Rules for framework code:
 
@@ -421,6 +441,7 @@ node --import tsx --test app/components/ComponentsLibrary/componentTemplate.test
 npm run test:webpages
 npm run test:large-pages:browser   # real browser: live filters, type-then-Clear, 600-card typing
 npm run test:map-marker-redraws:browser   # how often map markers draw, and 300 random changes against draws with nothing remembered
+node scripts/webpage-activation.browser.mjs <private folder>   # what a page with an activation reads, and when
 npm run test:builder-rerenders:browser   # the re-render checker on a page that passes, one that fails, and one of each native control
 ```
 

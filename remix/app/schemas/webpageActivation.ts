@@ -7,8 +7,8 @@ export const WEBPAGE_ACTIVATION_REQUIREMENTS = {
 } as const;
 
 const activationWriteVersions = {
-	'api.things': { basic: '1.56.0', scheduled: '1.57.0' },
-	'api.things-update': { basic: '1.22.0', scheduled: '1.23.0' }
+	'api.things': { basic: '1.56.0', scheduled: '1.57.0', readAfter: '1.86.0' },
+	'api.things-update': { basic: '1.22.0', scheduled: '1.23.0', readAfter: '1.46.0' }
 } as const;
 
 const slug = /^[A-Za-z0-9_-]{1,128}$/;
@@ -25,6 +25,7 @@ export function actionActivationWriteMinimum(crystal: unknown, feature: keyof ty
 	if (!record(crystal)) return null;
 	const version = activationWriteVersions[feature];
 	const activation = crystal.activationAction;
+	if (record(activation) && activation.readAfter !== undefined) return version.readAfter;
 	if (record(activation) && activation.cutoffTime !== undefined) return version.scheduled;
 	let needsBasic = activation !== undefined;
 	if (Array.isArray(crystal.steps)) {
@@ -53,12 +54,15 @@ export type WebpageActivation = {
 	dayInput?: string;
 	inputs?: Record<string, string | number | boolean>;
 	queryResult?: Record<string, string>;
+	/** Actions of the sources that depend on this activation: they wait for its
+	 * first run. The author states with it that no other source needs a second read. */
+	readAfter?: string[];
 };
 
 export type ResolvedWebpageActivation = Omit<WebpageActivation, 'cutoffTime'> & { cutoffTime?: string };
 
 export function parseWebpageActivation(value: unknown): WebpageActivation | null {
-	if (!record(value) || Object.keys(value).some(key => !['action', 'cadence', 'timeZone', 'cutoffTime', 'dayInput', 'inputs', 'queryResult'].includes(key))) return null;
+	if (!record(value) || Object.keys(value).some(key => !['action', 'cadence', 'timeZone', 'cutoffTime', 'dayInput', 'inputs', 'queryResult', 'readAfter'].includes(key))) return null;
 	if (typeof value.action !== 'string' || !slug.test(value.action) || (value.cadence !== 'open' && value.cadence !== 'day')) return null;
 	const config: WebpageActivation = { action: value.action, cadence: value.cadence };
 	if (value.cadence === 'day') {
@@ -92,6 +96,10 @@ export function parseWebpageActivation(value: unknown): WebpageActivation | null
 		if (entries.some(([key, path]) => !queryKey.test(key) || reservedQuery.has(key) || typeof path !== 'string' ||
 			!path.split('.').every(segment => inputKey.test(segment) && !reserved.has(segment)))) return null;
 		config.queryResult = Object.fromEntries(entries) as Record<string, string>;
+	}
+	if (value.readAfter !== undefined) {
+		if (!Array.isArray(value.readAfter) || value.readAfter.some(action => typeof action !== 'string' || !slug.test(action))) return null;
+		config.readAfter = [...new Set(value.readAfter as string[])];
 	}
 	return config;
 }

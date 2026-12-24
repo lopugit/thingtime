@@ -327,6 +327,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 			limits={draft.resolved?.featureLimits}
 			delegation={draft.resolved?.delegation}
 			appData={draft.resolved?.appData}
+			activation={activation}
 			onInstall={executionHeld || draft.branch ? undefined : isSeeded ? onInstall : page && !isOwner ? copy.requestCopy : undefined}
 		>
 			{!draft.branch && copy.dialog}
