@@ -9,6 +9,7 @@ import {
 	nextWebpageActivationBoundary, webpageActivationKey, webpageActivationQuery,
 	WEBPAGE_ACTIVATION_REQUIREMENTS, type ResolvedWebpageActivation as ActivationBinding
 } from '~/schemas/webpageActivation';
+import { activationMayHaveWritten } from './activationWait';
 import { loadWebpageClient } from './useWebpage';
 import { useWebpageRuntime } from './webpageRuntime';
 
@@ -49,7 +50,10 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 	const current = React.useRef({ runtime, binding, bindingKey, api, revision });
 	current.current = { runtime, binding, bindingKey, api, revision };
 	const retry = React.useRef<(() => void) | undefined>(undefined);
-	const { identity, pageId } = runtime;
+	// The identity whose first run was already due; that one alone can leave
+	// sources as they are, because they were read just before it.
+	const opened = React.useRef<object | null>(null);
+	const { identity, pageId, settleActivation } = runtime;
 
 	React.useEffect(() => {
 		if (!pageId || !dataPlane || !runtime.viewer.signedIn || runtime.sharedRun) return;
@@ -64,7 +68,7 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 		let timer = 0;
 		const stillCurrent = () => !controller.signal.aborted && current.current.runtime.identity === identity &&
 			current.current.bindingKey === bindingKey && window.location.origin === origin;
-		const begin = (manual = false, reconciled = false) => {
+		const begin = (manual = false, reconciled = false, opening = false) => {
 			if (!stillCurrent() || document.visibilityState === 'hidden') return;
 			const { binding, revision, api, runtime } = current.current;
 			const key = webpageActivationKey(binding);
@@ -104,10 +108,13 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 				const next = { ...state, phase, scheduleChanged };
 				runState.current = next;
 				setVisibleState(next);
+				settleActivation();
 			};
 			void (async () => {
 				try {
 					const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(HOST_RUN_MS + 20_000)]);
+					// The wait of the page's sources ends with the timeout even if a step does not stop for it.
+					signal.addEventListener('abort', () => { if (active()) settleActivation(); }, { once: true });
 					for (const [feature, version] of Object.entries(WEBPAGE_ACTIVATION_REQUIREMENTS)) {
 						await requireThingtimeCapability(feature, version, origin, { fetch, currentOrigin: () => window.location.origin, signal });
 						if (!active()) return;
@@ -126,7 +133,9 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 						// generation; it also ignores manually selected query keys.
 						runtime.applyActivationQuery(webpageActivationQuery(binding, result.result));
 						// Refresh reads once after the activation; they cannot re-arm it.
-						current.current.runtime.refresh();
+						// A first run that changed no data leaves the rest as they are:
+						// a source whose inputs changed, or that waited, reads anyway.
+						if (!opening || (!binding.readAfter && activationMayHaveWritten(result))) current.current.runtime.refresh();
 					}
 					finish('done');
 				} catch (error) {
@@ -147,7 +156,11 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 		const schedule = () => {
 			window.clearTimeout(timer);
 			if (!stillCurrent()) return;
-			begin();
+			const opening = opened.current !== identity;
+			opened.current = identity;
+			begin(false, false, opening);
+			// Nothing started (a hidden tab), so there is nothing to wait for.
+			if (runState.current?.identity !== identity || runState.current.phase !== 'running') settleActivation();
 			const time = Date.now();
 			const next = nextWebpageActivationBoundary(current.current.binding, time);
 			if (next !== null) timer = window.setTimeout(schedule, Math.max(1000, next - time + 50));
@@ -168,9 +181,10 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 				// An interrupted call may have committed. Never automatically
 				// replay it in this opening; a retry uses the same civil key.
 				runState.current = { ...pending, phase: 'error' };
+				settleActivation();
 			}
 		};
-	}, [identity, pageId, bindingKey, scheduleRevision, refreshSchedule, dataPlane, runtime.viewer.signedIn, runtime.sharedRun]);
+	}, [identity, pageId, bindingKey, scheduleRevision, refreshSchedule, dataPlane, runtime.viewer.signedIn, runtime.sharedRun, settleActivation]);
 
 	const state = visibleState?.identity === identity && visibleState.binding === bindingKey ? visibleState : null;
 	if (!state || state.phase === 'done') return null;

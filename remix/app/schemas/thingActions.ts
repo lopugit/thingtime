@@ -8,6 +8,7 @@ export const THING_ACTIONS = {
   history: { id: 'history', command: 'history', label: 'History', icon: '🕰️', lucide: 'clock' },
   'copy-link': { id: 'copy-link', command: 'copy-link', label: 'Copy link', icon: '🔗', lucide: 'link' },
   'share-preview': { id: 'share-preview', command: 'share-preview', label: 'Share link & customise preview', icon: '🖼️', lucide: 'image' },
+  'copy-app': { id: 'copy-app', command: 'copy-app', label: 'Copy this app', icon: '🧩', lucide: 'copy-plus', hint: 'Its pages and parts; saved data stays behind' },
   rename: { id: 'rename', command: 'rename', label: 'Rename', icon: '✏️', lucide: 'text-cursor-input' },
   edit: { id: 'edit', command: 'edit', label: 'Edit', icon: '✏️', lucide: 'pen-line' },
   share: { id: 'share', command: 'share', label: 'Share / permissions', icon: '🌐', lucide: 'share-2' },

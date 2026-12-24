@@ -59,7 +59,8 @@ export function ComponentMenu({ name, triggerContent, className, contentClassNam
 		const target = elements.target;
 		let buttons: HTMLElement[] = [];
 		if (!popup || !target) return;
-		const cleanups: (() => void)[] = [];
+		const lifetime = new AbortController();
+		const cleanups: (() => void)[] = [() => lifetime.abort()];
 		const buttonCleanups = new Map<HTMLElement, (() => void)[]>();
 		const itemCleanups = new Map<HTMLElement, (() => void)[]>();
 		const attribute = (element: HTMLElement, key: string, value: string | null, restoreInto = cleanups) => {
@@ -135,7 +136,11 @@ export function ComponentMenu({ name, triggerContent, className, contentClassNam
 			if (!context || !enabled || disabled === true || !element || !target.contains(element)) return;
 			event.preventDefault(); event.stopPropagation();
 			const focus = element.closest<HTMLElement>('button, a[href], [tabindex]') || target;
-			show(focus, false, { x: event.clientX, y: event.clientY });
+			const open = () => show(focus, false, { x: event.clientX, y: event.clientY });
+			open();
+			// macOS sends contextmenu on press. Releasing that press outside the popup,
+			// which includes its rounded corner, light-dismisses it, so open it again.
+			if (event.buttons) view.addEventListener('mouseup', () => { if (!isOpen()) open(); }, { capture: true, once: true, signal: lifetime.signal });
 		};
 		const click = (event: MouseEvent) => {
 			const element = eventElement(event); if (!element) return;

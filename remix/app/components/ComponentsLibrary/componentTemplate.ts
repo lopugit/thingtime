@@ -429,6 +429,10 @@ const asDrawn = <T>(budget: ResolveBudget, work: () => T): T => {
 // source parts. AUTHORED marks what the template itself wrote, so an element
 // passed through ttUse props keeps its control.
 const AUTHORED = new WeakSet<object>();
+/** A resolved source record to the one its author wrote, whose inputs still
+ * name the page state they read. */
+const WRITTEN = new WeakMap<object, Record<string, unknown>>();
+export const writtenRecord = (value: Record<string, unknown>): Record<string, unknown> => WRITTEN.get(value) ?? value;
 /** ttMerge results: free of control keys from data, though not all authored. */
 const CLEANED = new WeakSet<object>();
 // Attribute names ignore case in a page, so these do too.
@@ -1235,6 +1239,7 @@ const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBu
 		if (isPlainObject(authoredSource)) AUTHORED.add(authoredSource);
 	}
 	authoredSources(out);
+	if ('action' in template && isPlainObject(template.inputs)) WRITTEN.set(out, writtenRecord(template));
 	// Only what a prop or a template argument holds is read again.
 	if (budget.data) AUTHORED.add(out);
 	return out;

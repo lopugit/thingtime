@@ -17,6 +17,7 @@ import { buildThingEntityMenu } from '../Thingtime/ContextMenu/thingEntityMenu';
 import { builderThingMenuSections } from '../Thingtime/ContextMenu/builderThingMenu';
 import { deviceSyncedFilesHref } from '../Devices/deviceSyncNavigation';
 import { deviceSyncPageHref, deviceThingsPageHref } from '../Devices/deviceNavigation';
+import { isCopyableApp } from '../Builder/copyApp';
 import { thingBrowseHref } from './thingsLocation';
 import { thingStorageHref } from './thingStorageNavigation';
 
@@ -69,6 +70,7 @@ export const buildThingsItemMenu = ({ thing, actCount, clipboardCount, ownerId, 
     'storage-placement': actCount === 1 && !!ownerId && thing.author?.id === ownerId && { href: thingStorageHref(thing.id, { archive, dataPlane, fromThings: true }) },
     history: actCount === 1 && !!ownerId && thing.author?.id === ownerId,
     open: { href: thingBrowseHref(thing, locationSearch, ownerId) }, inspect: !archive && { href: `/thing/${encodeURIComponent(thing.id)}?from=things` }, 'copy-link': true, 'share-preview': actCount === 1,
+    'copy-app': allowCreation && actCount === 1 && isCopyableApp(thing),
     rename: actCount === 1 && (!ownerId || thing.author?.id === ownerId),
     share: !archive && { hint: bulkHint || (folder ? 'Audience for the folder — optionally everything inside' : undefined) },
     delete: !!ownerId && thing.author?.id === ownerId && { hint: bulkHint, kbd: '⌫' },

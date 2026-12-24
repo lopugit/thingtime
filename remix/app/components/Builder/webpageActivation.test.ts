@@ -7,6 +7,8 @@ import {
 	nextWebpageActivationBoundary, parseWebpageActivation, webpageActivationKey,
 	actionActivationWriteMinimum, webpageActivationQuery, stableActivationEnsureBatch, stableActivationEnsureKey, WEBPAGE_ACTIVATION_REQUIREMENTS
 } from '~/schemas/webpageActivation';
+import { createTemplateResolver, writtenRecord } from '../ComponentsLibrary/componentTemplate';
+import { activationMayHaveWritten, awaitedInputs } from './activationWait';
 import { buildActionRunBody } from '../Actions/actionRunRequest';
 
 const authored = {
@@ -26,6 +28,8 @@ test('the webpage write gate saves only an exact, literal activation binding', (
 		{ ...authored, inputs: { day: '2026-01-01' } },
 		{ ...authored, queryResult: { key: 'record.id' } },
 		{ ...authored, queryResult: { selectedId: 'constructor.id' } },
+		{ ...authored, readAfter: 'list-today' },
+		{ ...authored, readAfter: ['{query.action}'] },
 		{ ...authored, cadence: 'open' }
 	]) assert.equal(validateThingtimeCrystal(['webpage'], { name: 'Daily desk', blocks: [], activationAction: invalid }).ok, false);
 });
@@ -83,6 +87,8 @@ test('scheduled writes negotiate additive support and automatic batches bind onl
 	assert.equal(actionActivationWriteMinimum({ steps }, 'api.things'), '1.57.0');
 	assert.equal(actionActivationWriteMinimum({ activationAction: authored }, 'api.things'), '1.56.0');
 	assert.equal(actionActivationWriteMinimum({ activationAction: { ...authored, cutoffTime: '14:30' } }, 'api.things-update'), '1.23.0');
+	assert.equal(actionActivationWriteMinimum({ activationAction: { ...authored, cutoffTime: '14:30', readAfter: [] } }, 'api.things'), '1.86.0');
+	assert.equal(actionActivationWriteMinimum({ activationAction: { ...authored, readAfter: ['list-today'] } }, 'api.things-update'), '1.46.0');
 	assert.equal(stableActivationEnsureBatch('$item', each, 'day'), true);
 	assert.equal(stableActivationEnsureBatch('$item', { ttExpr: ['civilDateRange', '$input.other', 30] }, 'day'), false);
 	assert.equal(stableActivationEnsureBatch('$index', each, 'day'), false);
@@ -101,4 +107,42 @@ test('a private activation does not add a shared composition dependency', () => 
 		activationAction: authored,
 		blocks: [{ id: 'display', type: 'component', component: 'editable-display' }]
 	}).map(({ kind, ref }) => ({ kind, ref })), [{ kind: 'component', ref: 'editable-display' }]);
+});
+
+test('readAfter is saved once per Action, and an empty list is kept: it says that no other source depends on the run', () => {
+	for (const [readAfter, saved] of [[['list-today', 'list-today'], ['list-today']], [[], []]]) {
+		const result = validateThingtimeCrystal(['webpage'], { name: 'Daily desk', blocks: [], activationAction: { ...authored, readAfter } });
+		assert.ok(result.ok);
+		assert.deepEqual((result.crystal.activationAction as { readAfter?: string[] }).readAfter, saved);
+	}
+});
+
+test('a run counts as read-only only when its trace shows every step', () => {
+	const step = (op: string, more = {}) => ({ step: '1', op, ms: 1, ...more });
+	for (const trace of [[], [step('things.search'), step('things.get'), step('compute'), step('return')], [step('things.ensure', { note: 'skipped' })], [step('things.ensure', { status: 'skipped' })]])
+		assert.equal(activationMayHaveWritten({ trace }), false);
+	for (const run of [undefined, null, {}, { trace: 'none' }, { trace: [null] }, { trace: [step('things.ensure')] }, { trace: [step('http.request')] }, { trace: [step('later.step')] },
+		{ trace: Array.from({ length: 60 }, () => step('compute')) }]) assert.equal(activationMayHaveWritten(run), true);
+});
+
+test('a source waits only for a key that it names in what is saved', () => {
+	const activation = { pending: true, keys: new Set(['selectedId']), sources: new Set(['list-today']) };
+	const names = (inputs: unknown, bindings?: Record<string, unknown>, action = 'read') => awaitedInputs(activation, action, { inputs, bindings });
+	assert.deepEqual(names({ id: '{query.selectedId}', size: 5 }), ['id']);
+	assert.deepEqual(names({ id: { ttArg: 'query.selectedId' } }), ['id']);
+	assert.deepEqual(names({ id: '{itemId}' }, { itemId: '{query.selectedId}' }), ['id']);
+	assert.deepEqual(names({ size: 5 }, undefined, 'list-today'), []);
+	for (const inputs of [undefined, {}, { id: '{query.selectedIdentity}' }, { id: '{query.other}' }, { id: '{item.query.selectedId}' }, { id: '{query}' }, { id: 'selectedId' }])
+		assert.equal(names(inputs), null);
+	assert.equal(names({ size: '{size}' }, { itemId: '{query.selectedId}' }), null, 'an argument that the source does not read');
+	assert.equal(awaitedInputs(undefined, 'list-today', { inputs: { id: '{query.selectedId}' } }), null);
+});
+
+test('a resolved list source still shows which page state its author named', () => {
+	const source = { action: 'list-entries', inputs: { parent: '{query.selectedId}' } };
+	const drawn = createTemplateResolver()({ tag: 'section', children: [{ tag: 'tt-collection', props: { source } }] }, { query: { selectedId: 'one' } }) as any;
+	const resolved = drawn.children[0].props.source;
+	assert.deepEqual(resolved.inputs, { parent: 'one' });
+	assert.equal(writtenRecord(resolved), source);
+	assert.equal(writtenRecord(createTemplateResolver()(resolved, {}) as any), source);
 });

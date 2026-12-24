@@ -40,6 +40,7 @@ import { templateUsesShell, useShellCommand, useShellScope } from '../Shell/shel
 import { useCanvasShellScope } from '../Shell/shellPageMemory';
 import { EXAMPLE_POST_DESIGN_SCOPE } from '../Feed/postDesign';
 import { clickTtActionForEnter, useTtActionClicks, type TtActionConfirmHandler, type TtActionUnownedHandler } from '../Actions/useTtActionClicks';
+import { awaitedInputs, withoutInputs, type WrittenSource } from './activationWait';
 import { clearSourceCache, readSourceCache, useRuntimeReading, useVisitRuntime, useWebpageRuntime, writeSourceCache } from './webpageRuntime';
 
 // The ONE live-component path. A component thing renders live in exactly
@@ -119,6 +120,7 @@ export const useThingSource = ({
 	cursorPages,
 	collectionMinimum,
 	resolvedInputs = false,
+	written,
 	executionHeld = false
 }: {
 	source: ThingSourceBinding | null | undefined;
@@ -132,6 +134,9 @@ export const useThingSource = ({
 	cursorPages?: CollectionSource;
 	collectionMinimum?: string;
 	resolvedInputs?: boolean;
+	// The source as its author wrote it, when `source` alone does not show which
+	// page state its inputs read.
+	written?: WrittenSource;
 	executionHeld?: boolean;
 }): { scope: ThingSourceScope; refetch: () => void } => {
 	const held = useContentExecutionHeld(executionHeld);
@@ -160,11 +165,18 @@ export const useThingSource = ({
 	// default, so opening another record cannot paint the old record's controls.
 	const retain = new Set(retainedInputNames(source?.retainOnInputChange));
 	const targetInputs = Object.fromEntries(Object.entries(inputs).filter(([name]) => !retain.has(name)));
-	const sourceIdentity = JSON.stringify([sourceKey, targetInputs, cacheId, dataPlane, character?.id || null, held]);
-	const binding = JSON.stringify([sourceKey, inputsKey, cacheId, dataPlane, character?.id || null, held]);
+	// A source that needs a key from the page's activation waits for its first
+	// run. Meanwhile its last content stays on screen, under an identity of its
+	// own: once the key is known, only content for that key may be shown.
+	const awaited = awaitedInputs(runtime.activation, source?.action, written ?? { inputs: source?.inputs });
+	const waiting = active && canRun && !!awaited && !!runtime.activation?.pending;
+	const target = waiting && awaited.length ? ['awaiting'] : [];
+	const awaiting = awaited?.length ? JSON.stringify([source?.action, withoutInputs(inputs, awaited), cacheId, dataPlane, character?.id || null, held]) : undefined;
+	const sourceIdentity = JSON.stringify([sourceKey, targetInputs, cacheId, dataPlane, character?.id || null, held, ...target]);
+	const binding = JSON.stringify([sourceKey, inputsKey, cacheId, dataPlane, character?.id || null, held, ...target]);
 	const initial = React.useMemo(() => {
 		const cached = active && canRun && !runtime.sharedRun && (source?.refresh !== 'live' || liveSourceValid)
-			? readSourceCache(runtime.viewer.id, runtime.pageId, cacheId, binding)
+			? readSourceCache(runtime.viewer.id, runtime.pageId, cacheId, binding, waiting ? awaiting : undefined)
 			: undefined;
 		return {
 			identity: runtime.identity,
@@ -176,7 +188,7 @@ export const useThingSource = ({
 			wholeList: undefined as WholeList | undefined,
 			refreshing: active && canRun
 		};
-	}, [runtime.identity, sourceIdentity, binding, active, canRun, runtime.sharedRun, runtime.viewer.id, runtime.pageId, cacheId, liveSourceValid, source?.refresh]);
+	}, [runtime.identity, sourceIdentity, binding, active, canRun, runtime.sharedRun, runtime.viewer.id, runtime.pageId, cacheId, liveSourceValid, source?.refresh, waiting, awaiting]);
 	const [storedState, setState] = React.useState(initial);
 	const carry = (current: typeof initial): typeof initial =>
 		current.identity === runtime.identity && current.sourceIdentity === sourceIdentity && current.result !== undefined && initial.result === undefined
@@ -220,6 +232,7 @@ export const useThingSource = ({
 			setState(initial);
 			return;
 		}
+		if (waiting) return;
 		let cancelled = false;
 		if (source.refresh === 'live') {
 			// Shared-page action execution has its own stored-root authority and
@@ -244,7 +257,7 @@ export const useThingSource = ({
 			const controller = new AbortController();
 			const receiveSnapshot = (result: unknown) => {
 				if (stale()) return;
-				writeSourceCache(viewerId, pageId, cacheId, result, binding);
+				writeSourceCache(viewerId, pageId, cacheId, result, binding, awaiting);
 				setState((current) => ({ ...initial, status: 'ok', result: shareUnchanged(current.result, result), error: null, refreshing: false }));
 				backoff = 500;
 			};
@@ -341,7 +354,7 @@ export const useThingSource = ({
 				if (response?.status === 'ok') {
 					if (!runtime.sharedRun) {
 						if (response.cache === 'no-store') clearSourceCache(viewerId, pageId, cacheId);
-						else writeSourceCache(viewerId, pageId, cacheId, response.result ?? null, binding);
+						else writeSourceCache(viewerId, pageId, cacheId, response.result ?? null, binding, awaiting);
 					}
 				// Only the Action knows that nothing is missing from its answer, and
 				// only for inputs that no visit, filter or argument filled in.
@@ -380,7 +393,8 @@ export const useThingSource = ({
 		dataPlane,
 		character?.id,
 		liveSourceValid,
-		loadAllPages
+		loadAllPages,
+		waiting
 	]);
 
 	const scope = React.useMemo<ThingSourceScope>(
