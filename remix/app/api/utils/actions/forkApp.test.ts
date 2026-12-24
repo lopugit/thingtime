@@ -24,7 +24,7 @@ const fixture = () => {
 	const stop = thing('stop-schema', 'schema', { name: 'stop' }, null);
 	const docs = new Map([page, help, list, save, roll, stop].map((doc) => [doc.shareId, doc]));
 	const state: ForkApp = {
-		id: 'app', viewer: { id: 'copier' } as any, name: 'Routes', rootId: 'app', folder: app, folders, rowsLeft: 2, refused: [],
+		id: 'app', viewer: { id: 'copier' } as any, name: 'Routes', rootId: 'app', folder: app, folders, rowsLeft: 2, leftOut: 1, refused: [],
 		folderOf: new Map([['list', 'deep'], ['save', 'parts'], ['deep', 'parts']]), readRoots: new Map([['page', 'page'], ['list', 'page']]),
 		composition: { root: page, docs, actions: new Map(), children: new Map(), data: new Map(), contexts: new Map(), boundaries: new Map(),
 			references: new Map([['page:component:list', list], ['list:action:save', save], ['save:schema:stop', stop]]), requiredReferences: new Set(['page:component:list']) }
@@ -49,7 +49,7 @@ test('one copy makes a private app folder with every definition, and no rows', a
 	const result = await forkApp(f.state, {}, f.deps, f.again);
 	assert.equal(result.ok, true, (result as any).error); if (!result.ok) return;
 	const app = f.created[0];
-	assert.deepEqual([result.id, result.copied, result.ids.length, result.filesCopied], [app.shareId, 6, 10, 1]);
+	assert.deepEqual([result.id, result.copied, result.ids.length, result.filesCopied, result.leftOut], [app.shareId, 6, 10, 1, 1]);
 	assert.deepEqual([app.thingtime, app.folderId, app.crystal], [['folder'], undefined, { name: 'Routes', icon: '🚚', builderApp: true, metadata: { entryPointThingId: result.pageId } }]);
 	assert.ok(f.created.every((doc) => doc.ownerId === 'copier' && doc.acl.join() === 'tt:user' && !doc.thingtime.includes('data')));
 	assert.equal(new Set(f.created.map((doc) => doc.shareId)).size, 10);
@@ -117,7 +117,7 @@ test('a page without an app folder becomes an app, and a private folder gives on
 
 test('the preview counts the parts, says what stays, and names each automatic run', () => {
 	const f = fixture();
-	assert.deepEqual(previewForkApp(f.state), { ok: true, name: 'Routes', parts: { webpage: 2, component: 1, action: 2, schema: 1 }, rowsLeft: 2, activations: [{ page: 'Board', action: 'Roll over', cadence: 'open' }] });
+	assert.deepEqual(previewForkApp(f.state), { ok: true, name: 'Routes', parts: { webpage: 2, component: 1, action: 2, schema: 1 }, rowsLeft: 2, leftOut: 1, activations: [{ page: 'Board', action: 'Roll over', cadence: 'open' }] });
 });
 
 test('the request takes one scope, and its two choices only with that scope', () => {

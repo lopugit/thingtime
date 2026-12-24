@@ -18,7 +18,9 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   schema into a new private app folder, also the ones that no page uses, and
   leaves the saved data with its owner. Automatic runs stay off unless you tick
   them. If a part is not shared with you, nothing is copied and a list says what
-  is missing. Guide: `docs/copy-an-app.md`. APIs: `api.things-fork` 1.10.0.
+  is missing. A link to an app's folder copies the parts shared by link that its
+  start page leads to; the dialog only counts the others. Guide:
+  `docs/copy-an-app.md`. APIs: `api.things-fork` 1.11.0.
   **Claude (AI)**
 - 2026-12-24: **Planning a large route no longer holds up the server.** `POST
   /api/v1/maps` `optimize` (`api.maps` 1.7.0) calculates in a thread of its own,

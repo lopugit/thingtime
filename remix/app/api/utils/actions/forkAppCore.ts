@@ -64,18 +64,19 @@ export const appPartName = (doc: Pick<ThingDoc, 'crystal'>): string => {
 };
 
 export const SHARED_BY_LINK = 'Some parts of this app are shared only by link. Open the link to the app’s folder, or ask its owner to share the parts with you.';
+export const NO_START_PAGE = 'Some parts of this app are shared only by link, and the app has no start page that leads to them. Ask its owner to choose a start page, or to share the parts with you.';
 
 /** Why this person cannot copy the app, one line for each thing to repair. A
  * Thing they cannot read is only counted, and a private app folder is not even
- * counted: its contents are not theirs to know. `byLink` says that they have no
- * link to some of the parts, which are shared by link. */
-export const appRefusals = (unreadable: readonly ThingDoc[], byLink: boolean, missing: readonly AppReference[], docs: ReadonlyMap<string, ThingDoc>, folderReadable: boolean): string[] => {
+ * counted: its contents are not theirs to know. `byLink` is the line for parts that
+ * are shared by link and that this person has no link to. */
+export const appRefusals = (unreadable: readonly ThingDoc[], byLink: string | null, missing: readonly AppReference[], docs: ReadonlyMap<string, ThingDoc>, folderReadable: boolean): string[] => {
 	const counts = new Map<string, number>();
 	for (const doc of unreadable) counts.set(appPartOf(doc), (counts.get(appPartOf(doc)) || 0) + 1);
 	return [
 		...(!unreadable.length ? [] : !folderReadable ? ['Some parts of this app are private.']
 			: [...counts].map(([kind, count]) => `${count} ${NOUNS[kind][count === 1 ? 0 : 1]} in this app ${count === 1 ? 'is' : 'are'} not shared with you.`)),
-		...(byLink ? [SHARED_BY_LINK] : []),
+		...(byLink ? [byLink] : []),
 		...missing.map(({ parent, kind, ref }) => {
 			const doc = docs.get(parent)!;
 			return `The ${NOUNS[appPartOf(doc)][0]} “${appPartName(doc)}” uses the ${NOUNS[kind][0]} “${ref}”, which is missing or not shared with you.`;
@@ -108,7 +109,8 @@ const ADDRESS = /\/(?:p|t|thing|post)\/[\w-]+|\/(?:builder|things)\?[^"'\s)#]*/g
 const ADDRESS_ID = /(^\/\w+\/|[?&](?:page|thing|app|folder)=)([\w-]+)/g;
 
 /** The new id for each copied part and folder, and for each copied page's key. */
-export type AppLinks = { ids: ReadonlyMap<string, string>; pages: ReadonlyMap<string, string> };
+type Lookup = Pick<ReadonlyMap<string, string>, 'get'>;
+export type AppLinks = { ids: Lookup; pages: Lookup };
 
 /** Text and object keys in the copy name the copy. A generated id counts wherever
  * it stands with no id character on either side, as in a copied Action. A chosen
@@ -140,6 +142,20 @@ export const rewriteAppLinks = <T>(value: T, links: AppLinks): T => {
 export const rewriteAppPart = (doc: Pick<ThingDoc, 'thingtime'>, crystal: Record<string, any>, links: AppLinks): Record<string, any> => {
 	if (has(doc, 'schema')) return crystal.render ? { ...crystal, render: rewriteAppLinks(crystal.render, links) } : crystal;
 	return { ...rewriteAppLinks(crystal, has(doc, 'action') ? { ...links, ids: new Map() } : links), ...(crystal.forkOf ? { forkOf: crystal.forkOf } : {}) };
+};
+
+/** The parts that this one names in its text, by the rule that points the same
+ * text at the copy. `forkOf` says where it came from, which is not a link. */
+export const appPartsNamedBy = (doc: Pick<ThingDoc, 'thingtime' | 'crystal'>, links: AppLinks): Set<string> => {
+	const named = new Set<string>();
+	const noted = (known: Lookup): Lookup => ({ get: (key) => {
+		const id = known.get(key);
+		if (id) named.add(id);
+		return id;
+	} });
+	const { forkOf: _origin, ...crystal } = (doc.crystal || {}) as Record<string, any>;
+	rewriteAppLinks(has(doc, 'schema') ? crystal.render : crystal, { ids: noted(links.ids), pages: noted(links.pages) });
+	return named;
 };
 
 // What a folder's metadata says about how this one came to be. The app installer

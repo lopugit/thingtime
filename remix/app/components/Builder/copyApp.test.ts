@@ -16,10 +16,10 @@ test('the preview and the copy name the app scope, the link key and the account'
 	const preview = ports((body, init) => {
 		assert.deepEqual(body, { id: 'page', key: 'link', scope: 'app', preview: true });
 		assert.equal(new Headers(init.headers).get('X-Thingtime-Expected-Actor'), 'actor');
-		return Response.json({ ok: true, name: 'Rounds', parts: { webpage: 2 }, rowsLeft: 1, activations: [] });
+		return Response.json({ ok: true, name: 'Rounds', parts: { webpage: 2 }, rowsLeft: 1, leftOut: 2, activations: [] });
 	});
-	assert.deepEqual(await previewAppCopy({ id: 'page', key: 'link' }, boundary(), preview), { name: 'Rounds', parts: { webpage: 2 }, rowsLeft: 1, activations: [] });
-	assert.deepEqual(preview.calls, ['api.things-fork:1.10.0', 'api.actions-run:1.7.0', '/api/v1/things/fork']);
+	assert.deepEqual(await previewAppCopy({ id: 'page', key: 'link' }, boundary(), preview), { name: 'Rounds', parts: { webpage: 2 }, rowsLeft: 1, leftOut: 2, activations: [] });
+	assert.deepEqual(preview.calls, ['api.things-fork:1.11.0', 'api.actions-run:1.7.0', '/api/v1/things/fork']);
 	const copy = ports((body) => {
 		assert.deepEqual(body, { id: 'page', scope: 'app', activation: false });
 		return Response.json({ ok: true, id: 'folder', pageId: 'copied' });

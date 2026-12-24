@@ -105,7 +105,7 @@ free sign-ups (10 per 15 minutes):
 Automated: `test:actions` (the rule for definitions and rows, the refusal list,
 the copy), `test:webpages` (`copyApp.test.ts`), `test:things` (the menus) and
 `test:copy-app:integration`. The last one uses the set-up of "Run grants" below
-with `COPY_APP_TEST_BASE` and 3 accounts. Copies are limited to 12 per minute.
+with `COPY_APP_TEST_BASE` and 4 accounts. Copies are limited to 12 per minute.
 `COPY_APP_PARTS=300` also times a larger copy.
 
 Manual, with two synthetic accounts, an app folder with two pages, an Action
@@ -130,9 +130,17 @@ run:
       leaves the draft out. A part in that folder that a page uses comes along.
 - [ ] An Action that saves in a private subfolder saves in a folder of the copy,
       and that folder is not called what the author called it.
-- [ ] Share the app folder by link, with everything in it. A second person can
-      copy it from the folder, with the files that its pages show. From one of
-      its pages the dialog says that some parts are shared only by link.
+- [ ] Share the app folder by link, with everything in it, and choose a start
+      page that links to the other pages. A second person can copy it from the
+      folder, with the files that its pages show. From one of its pages the
+      dialog says that some parts are shared only by link.
+- [ ] Add a page that is shared by link and that nothing links to, and one that
+      only that page links to. The dialog says "2 parts that are shared only by
+      link are not included." without a name or id, and the copy does not have
+      them. Link to the first one from the start page, by `/p/<page key>` or by
+      id: both are copied. The owner's own copy always has everything.
+- [ ] Remove the start page from the folder. The second person's copy is refused
+      and the dialog asks for a start page.
 - [ ] Take one Action out of the sharing. The dialog says "1 Action in this app
       is not shared with you." without its name, offers only **Close**, and
       nothing is written.

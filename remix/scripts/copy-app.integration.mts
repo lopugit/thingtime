@@ -1,4 +1,4 @@
-// "Copy this app" end to end, with two synthetic accounts. Real APIs only, on a
+// "Copy this app" end to end, with synthetic accounts. Real APIs only, on a
 // disposable loopback replica set. Never production. Setup: TESTING.md, "Copy this app".
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -44,6 +44,7 @@ const inside = async (who: Account, folderId: string): Promise<any[]> => {
 const tree = async (who: Account, folderId: string): Promise<any[]> => (await Promise.all((await inside(who, folderId)).map(async (thing) => [thing, ...(thing.thingtime.includes('folder') ? await tree(who, thing.id) : [])]))).flat();
 const named = (things: any[], name: string) => things.filter((thing) => thing.crystal.name === name || thing.crystal.title === name);
 const one = (things: any[], name: string) => { const found = named(things, name); assert.equal(found.length, 1, `${name}: ${found.length}`); return found[0]; };
+const ownedBy = async (who: Account): Promise<number> => (await good(who, '/api/v1/things?count=true&libraryArchive=active')).count;
 const copy = (who: Who, id: string, extra: any = {}) => send(who, '/api/v1/things/fork', { id, scope: 'app', ...extra });
 
 // ── a synthetic app with saved rows ─────────────────────────────────────────
@@ -178,15 +179,17 @@ passed('a copy of the copy works, and each copy keeps its own rows');
 // ── an app that is shared by link ───────────────────────────────────────────
 const visitor = await register('visitor');
 const linked = await create(author, 'folder', { name: 'Linked', builderApp: true });
+const startAt = (folder: any, page?: any) => good(author, '/api/v1/things/update', { id: folder.id, crystal: { ...folder.crystal, metadata: page ? { entryPointThingId: page.id } : {} } });
 const inner = await create(author, 'folder', { name: 'Inner' }, { folderId: linked.id });
 const hello = await create(author, 'action', { name: 'Hello', actionKey: `ca-${randomUUID()}`, inputs: [], steps: [{ op: 'return', value: 1 }], capabilities: [] }, { folderId: inner.id });
-const first = await create(author, 'webpage', { name: 'First', blocks: [{ id: 'b1', type: 'text', text: 'one' }] }, { folderId: linked.id });
-await create(author, 'webpage', { name: 'Second', blocks: [{ id: 'b1', type: 'text', text: 'two' }] }, { folderId: linked.id });
+const next = await create(author, 'webpage', { name: 'Second', blocks: [{ id: 'b1', type: 'text', text: 'two' }] }, { folderId: linked.id });
+const first = await create(author, 'webpage', { name: 'First', blocks: [{ id: 'b1', type: 'text', text: `Go on to /p/${next.id} or run /thing/${hello.id}` }] }, { folderId: linked.id });
+await startAt(linked, first);
 await good(author, '/api/v1/things/bulk', { op: 'share', ids: [linked.id], acl: ['tt:hidden'], recursive: true });
 const byPage = await copy(visitor, first.id, { preview: true });
 assert.deepEqual([byPage.status, byPage.data.error, byPage.data.refused], [403, 'You cannot copy the whole app from here.', ['Some parts of this app are shared only by link. Open the link to the app’s folder, or ask its owner to share the parts with you.']]);
 const byFolder = await good(visitor, '/api/v1/things/fork', { id: linked.id, scope: 'app' });
-assert.deepEqual([byFolder.copied, (await tree(visitor, byFolder.id)).map((thing) => thing.crystal.name).sort()], [3, ['First', 'Hello', 'Inner', 'Second']]);
+assert.deepEqual([byFolder.copied, (await tree(visitor, byFolder.id)).map((thing) => thing.crystal.name).sort()], [3, ['First', 'Hello', 'Second']], 'a folder that is shared by link gives no name away');
 await share([hello], ['tt:user']);
 assert.deepEqual((await copy(visitor, linked.id, { preview: true })).data.refused, ['1 Action in this app is not shared with you.'], 'a link opens nothing that is private');
 await share([hello], ['tt:hidden']);
@@ -196,9 +199,54 @@ await share([linked], ['tt:user']);
 assert.equal((await copy(visitor, linked.id)).status, 404);
 passed('a link to the app folder copies an app that is shared by link');
 
+// ── the link to the folder is not a link to every part ──────────────────────
+const guest = await register('guest');
+const makePage = (name: string, text: string, folder: any, pageKey?: string) => create(author, 'webpage', { name, ...(pageKey ? { pageKey } : {}), blocks: [{ id: 'b1', type: 'text', text }] }, { folderId: folder.id, acl: ['tt:hidden'] });
+const tour = await create(author, 'folder', { name: 'Tour', builderApp: true }, { acl: ['tt:hidden'] });
+const draftKey = `ca-draft-${randomUUID().slice(0, 8)}`;
+const opening = await makePage('Opening', 'Welcome', tour), draft = await makePage('Unfinished thoughts', 'Not ready', tour, draftKey);
+await startAt(tour, opening);
+const secrets = [draft.id, draftKey, 'Unfinished'];
+const silent = (data: any) => assert.ok(secrets.every((secret) => !JSON.stringify(data).includes(secret)), 'the answer says how many, and nothing else');
+const guestStart = await ownedBy(guest);
+const looked = await good(guest, '/api/v1/things/fork', { id: tour.id, scope: 'app', preview: true });
+assert.deepEqual([looked.parts, looked.leftOut], [{ webpage: 1 }, 1]);
+const toured = await good(guest, '/api/v1/things/fork', { id: tour.id, scope: 'app' });
+assert.deepEqual([toured.copied, toured.leftOut, (await tree(guest, toured.id)).map((thing) => thing.crystal.name), await ownedBy(guest)], [1, 1, ['Opening'], guestStart + 3], 'the folder, the page, and the Timeline folder that the first save of an account makes');
+for (const answer of [looked, toured, await tree(guest, toured.id), (await send(guest, `/api/v1/things?folder=${tour.id}`)).data]) silent(answer);
+passed('a page that is shared by link and that nothing names is left out, and the answer only counts it');
+
+const guideKey = `ca-guide-${randomUUID().slice(0, 8)}`;
+const chained = await makePage('Chained', 'The end', tour), behind = await makePage('Behind the draft', 'Hidden', tour), byId = await makePage('Named by id', 'Here', tour);
+await makePage('Named by key', `Then /p/${chained.id}`, tour, guideKey);
+await good(author, '/api/v1/things/update', { id: draft.id, crystal: { ...draft.crystal, blocks: [{ id: 'b1', type: 'text', text: `See /p/${behind.id}` }] } });
+await good(author, '/api/v1/things/update', { id: opening.id, crystal: { ...opening.crystal, blocks: [{ id: 'b1', type: 'text', text: `Read /p/${guideKey}` }, { id: 'b2', type: 'text', text: `Or /p/${byId.id}` }] } });
+const further = await good(guest, '/api/v1/things/fork', { id: tour.id, scope: 'app' });
+const furtherParts = await tree(guest, further.id);
+assert.deepEqual([further.copied, further.leftOut, furtherParts.map((thing) => thing.crystal.name).sort()], [4, 2, ['Chained', 'Named by id', 'Named by key', 'Opening']]);
+assert.ok(JSON.stringify(one(furtherParts, 'Opening').crystal).includes(`/p/${one(furtherParts, 'Named by key').id}`));
+secrets.push(behind.id, 'Behind');
+silent([further, furtherParts]);
+passed('the start page leads to parts by page key and by id, and those to the next ones, but not what only a left-out page names');
+
+// The key of a page can be guessed, so it opens nothing from another person's part.
+const planted = await create(guest, 'component', { name: 'Planted', componentKey: `ca-${randomUUID()}`, render: { tag: 'p', children: [`/p/${draftKey}`] } }, { acl: ['tt:all'] });
+const openingNow = (await read(author, opening.id)).crystal;
+await good(author, '/api/v1/things/update', { id: opening.id, crystal: { ...openingNow, blocks: [...openingNow.blocks, { id: 'b3', type: 'component', component: planted.id }] } });
+assert.deepEqual([(await good(guest, '/api/v1/things/fork', { id: tour.id, scope: 'app', preview: true })).leftOut], [2]);
+const guestBefore = await ownedBy(guest);
+await startAt(tour);
+const lost = await copy(guest, tour.id);
+assert.deepEqual([lost.status, lost.data.refused], [403, ['Some parts of this app are shared only by link, and the app has no start page that leads to them. Ask its owner to choose a start page, or to share the parts with you.']]);
+assert.equal(await ownedBy(guest), guestBefore);
+silent(lost.data);
+passed('without a start page the link to the folder opens nothing, and the answer says so');
+const whole = await good(author, '/api/v1/things/fork', { id: tour.id, scope: 'app' });
+assert.deepEqual([whole.copied, whole.leftOut], [7, 0]);
+passed('the owner copies all of their own app');
+
 // ── a page that names another person's parts ────────────────────────────────
 // Naming a part gives nobody access to it: the page's author and the copier must both be able to read it.
-const ownedBy = async (who: Account): Promise<number> => (await good(who, '/api/v1/things?count=true&libraryArchive=active')).count;
 const card = await create(copier, 'component', { name: 'Card of another person', componentKey: `ca-${randomUUID()}`, render: { tag: 'p', children: ['card'] } });
 const reply = await create(copier, 'action', { name: 'Reply of another person', actionKey: `ca-${randomUUID()}`, inputs: [], steps: [{ op: 'return', value: 3 }], capabilities: [] });
 const naming = await create(author, 'folder', { name: 'Names others', builderApp: true }, { acl: ['tt:all'] });

@@ -26,6 +26,8 @@ export type AppPreview = {
 	parts: Partial<Record<string, number>>;
 	/** Data Things that an Action names by id and that stay with their owner. */
 	rowsLeft: number;
+	/** Parts that are shared only by link and that nothing in the copy names. */
+	leftOut: number;
 	activations: { page: string; action: string; cadence: 'open' | 'day' }[];
 };
 
@@ -47,7 +49,7 @@ const UNCONFIRMED = 'The connection ended before the copy was confirmed. Look fo
 const send = async (target: CopyAppTarget, options: { preview?: true; activation?: boolean }, boundary: Boundary, ports: Ports): Promise<any | null> => {
 	const current = () => !boundary.signal.aborted && boundary.current();
 	if (!current()) return null;
-	await ports.requireCapability('api.things-fork', '1.10.0');
+	await ports.requireCapability('api.things-fork', '1.11.0');
 	await ports.requireCapability('api.actions-run', '1.7.0'); // shared expected-actor request fence
 	if (!current()) return null;
 	let response: Response;
@@ -78,7 +80,7 @@ const send = async (target: CopyAppTarget, options: { preview?: true; activation
 
 export const previewAppCopy = async (target: CopyAppTarget, boundary: Boundary, ports: Ports = browser): Promise<AppPreview | null> => {
 	const data = await send(target, { preview: true }, boundary, ports);
-	return data && { name: String(data.name || 'App'), parts: data.parts || {}, rowsLeft: Number(data.rowsLeft) || 0, activations: Array.isArray(data.activations) ? data.activations : [] };
+	return data && { name: String(data.name || 'App'), parts: data.parts || {}, rowsLeft: Number(data.rowsLeft) || 0, leftOut: Number(data.leftOut) || 0, activations: Array.isArray(data.activations) ? data.activations : [] };
 };
 
 /** Copies the app and answers with the address of the copy. */

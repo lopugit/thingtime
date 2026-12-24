@@ -7,7 +7,7 @@ saved data.
 It is on the menu of every page and every app folder: Things, a Thing's own
 page, the Builder's page settings and the navigation logo's page menu on an open
 page. All of them open one dialog. Through the API it is
-`POST /api/v1/things/fork` with `scope: "app"` (`api.things-fork` **1.10.0**).
+`POST /api/v1/things/fork` with `scope: "app"` (`api.things-fork` **1.11.0**).
 
 ## What is copied
 
@@ -60,9 +60,23 @@ private, the list only says that some parts are private. The author can share
 the missing parts: the share dialog of the folder has **Choose what is
 included**.
 
-An app that is shared by link is copied from its folder. The link to the folder
-also opens the parts in it that are shared by link, with the files they show,
-and nothing that is private.
+An app that is shared by link is copied from its folder. That link is not a link
+to every part in it. The copy starts at the page that the folder names as its
+start page (`metadata.entryPointThingId`) and follows what each part uses, or
+names by id or by a page address such as `/p/<page key>`. A part that is shared
+only by link and that this never reaches, such as an unfinished page, is left
+out. The dialog and the answer (`leftOut`) say how many there are and nothing
+else about them. Rules for this:
+
+- Parts that you can read without a link are copied as usual, reached or not.
+  They lead to others only when the start page leads to them.
+- A page key can be guessed, so it counts only in a part of the app's owner, and
+  only when one page of the app has it.
+- A subfolder that is shared only by link is not copied. Its parts go in the
+  folder above it, because its name was not shared with you.
+- If the folder has no start page in the app, the copy is refused and the answer
+  asks for one.
+
 A link to one page opens only that page, so a copy that starts there is refused
 and the answer names the link as the cause.
 

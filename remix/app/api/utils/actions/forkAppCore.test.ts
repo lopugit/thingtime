@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { SHARED_BY_LINK, appActivation, appRefusals, copiedActivation, copiedAppFolder, isAppDefinition, rewriteAppLinks, rewriteAppPart, selectAppProgram } from './forkAppCore';
+import { SHARED_BY_LINK, appActivation, appPartsNamedBy, appRefusals, copiedActivation, copiedAppFolder, isAppDefinition, rewriteAppLinks, rewriteAppPart, selectAppProgram } from './forkAppCore';
 import type { SharedComposition } from './sharedComposition';
 
 const thing = (shareId: string, kind: string, crystal: any = {}, extra: any = {}): any => ({ shareId, ownerId: 'author', thingtime: [kind], crystal, ...extra });
@@ -52,11 +52,11 @@ test('every missing part is listed with who uses it, and a private folder is not
 	assert.deepEqual(missing, [{ parent: 'page', kind: 'action', ref: 'save:stop' }], 'an optional reference is not required');
 	const line = 'The page “Board” uses the Action “save:stop”, which is missing or not shared with you.';
 	const unreadable = [thing('x', 'component', { name: 'Secret' }), thing('y', 'component'), thing('z', 'schema')];
-	assert.deepEqual(appRefusals(unreadable, false, missing, composition.docs, true), ['2 Components in this app are not shared with you.', '1 schema in this app is not shared with you.', line]);
-	assert.deepEqual(appRefusals(unreadable, false, missing, composition.docs, false), ['Some parts of this app are private.', line]);
-	assert.deepEqual(appRefusals([], false, [], composition.docs, true), []);
-	assert.deepEqual(appRefusals([], true, [], composition.docs, false), [SHARED_BY_LINK], 'parts that are shared by link are not called private');
-	assert.deepEqual(appRefusals(unreadable.slice(2), true, missing, composition.docs, true), ['1 schema in this app is not shared with you.', SHARED_BY_LINK, line]);
+	assert.deepEqual(appRefusals(unreadable, null, missing, composition.docs, true), ['2 Components in this app are not shared with you.', '1 schema in this app is not shared with you.', line]);
+	assert.deepEqual(appRefusals(unreadable, null, missing, composition.docs, false), ['Some parts of this app are private.', line]);
+	assert.deepEqual(appRefusals([], null, [], composition.docs, true), []);
+	assert.deepEqual(appRefusals([], SHARED_BY_LINK, [], composition.docs, false), [SHARED_BY_LINK], 'parts that are shared by link are not called private');
+	assert.deepEqual(appRefusals(unreadable.slice(2), SHARED_BY_LINK, missing, composition.docs, true), ['1 schema in this app is not shared with you.', SHARED_BY_LINK, line]);
 });
 
 test('a copied automatic run starts the copied Action and never reads the author’s settings', () => {
@@ -99,6 +99,17 @@ test('each kind of part names the copy in its own way', () => {
 		{ steps: [{ op: 'things.search', where: { [id]: 1 } }, { op: 'return', value: `/p/${copy}` }] }, 'the ids in an Action are already done, and its row fields stay');
 	assert.deepEqual(rewriteAppPart(thing('s', 'schema'), { fields: [{ name: id }], render: { href: '/p/help' } }, links), { fields: [{ name: id }], render: { href: `/p/${copy}` } });
 	assert.deepEqual(rewriteAppPart(thing('s', 'schema'), { fields: [] }, links), { fields: [] });
+});
+
+test('a part names another one by an id or an address, and in no other way', () => {
+	const id = 'a1b2c3d4-0000-4000-8000-000000000001', chosen = 'draft-1', key = 'b1b2c3d4-0000-4000-8000-000000000002';
+	const links = { ids: new Map([[id, id], [chosen, chosen]]), pages: new Map([['help', key]]) };
+	const named = (kind: string, crystal: any) => [...appPartsNamedBy(thing('x', kind, crystal), links)];
+	assert.deepEqual(named('webpage', { blocks: [{ text: 'Read /p/help' }, { props: { href: `/thing/${id}` } }] }), [key, id]);
+	assert.deepEqual(named('component', { render: { ttMap: { [id]: 'yes' } } }), [id]);
+	assert.deepEqual(named('action', { steps: [{ op: 'return', value: `/builder?page=${chosen}` }] }), [chosen]);
+	for (const crystal of [{ name: 'help' }, { text: `The word ${chosen}, https://example.com/p/help` }, { text: `x${id}` }, { forkOf: id }]) assert.deepEqual(named('webpage', crystal), []);
+	assert.deepEqual(named('schema', { fields: [{ name: id }] }), [], 'a field is not a link');
 });
 
 test('a copied folder keeps how the app looks and drops how it was installed', () => {

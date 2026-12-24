@@ -107,6 +107,11 @@ function CopyAppDialog({ target, actorId, onClose }: { target: CopyAppTarget; ac
 								The copy goes in a new private folder and starts empty. Saved data stays in the original.
 								{preview.rowsLeft ? ` Its Actions name ${preview.rowsLeft === 1 ? '1 saved Thing that is' : `${preview.rowsLeft} saved Things that are`} not copied; choose your own in the copy.` : ''}
 							</p>
+							{preview.leftOut ? (
+								<p style={quietStyle('rowHint')}>
+									{preview.leftOut === 1 ? '1 part that is shared only by link is' : `${preview.leftOut} parts that are shared only by link are`} not included.
+								</p>
+							) : null}
 							{preview.activations.length ? (
 								<Checkbox alignItems="start" isChecked={activation} isDisabled={copying} onChange={(event) => setActivation(event.target.checked)} sx={{ '.chakra-checkbox__control': { marginTop: '3px' } }}>
 									<QuietCopy title="Keep its automatic runs on" hint={`${preview.activations.map(activationText).join('. ')}.`} />

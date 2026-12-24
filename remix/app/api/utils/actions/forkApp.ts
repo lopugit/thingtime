@@ -11,7 +11,7 @@ import { appNameFor } from '../things/appDataFolder';
 import { isAppDataRoot } from '../things/appDataMembership';
 import { rootAcl } from '../things/relationalAcl';
 import { canViewInherited, fail, isFail, withThingLink, type Fail, type ThingDoc, type Viewer } from '../things/things';
-import { SHARED_BY_LINK, appActivation, appPartName, appPartOf, appRefusals, copiedActivation, copiedAppFolder, isAppDefinition, rewriteAppPart, selectAppProgram, type AppLinks } from './forkAppCore';
+import { NO_START_PAGE, SHARED_BY_LINK, appActivation, appPartName, appPartOf, appPartsNamedBy, appRefusals, copiedActivation, copiedAppFolder, isAppDefinition, rewriteAppPart, selectAppProgram, type AppLinks } from './forkAppCore';
 import { copiedThingId } from './forkCompositionCore';
 import { forkComposition, production, type ForkDependencies } from './forkComposition';
 import { resolveSharedComposition, type SharedComposition } from './sharedComposition';
@@ -46,12 +46,10 @@ const readFolders = async (things: Things, root: ThingDoc): Promise<{ folders: M
 	return { folders, putAway };
 };
 
-/** `linked`: a link to the app's folder also opens the parts in it that are
- * shared by link. It opens nothing that is private. */
-const readable = async (docs: ThingDoc[], viewer: Viewer, linked: boolean): Promise<Set<string>> => {
+const readable = async (docs: ThingDoc[], viewer: Viewer): Promise<Set<string>> => {
 	const seen = new Set<string>();
 	for (let from = 0; from < docs.length; from += READS_AT_ONCE)
-		await Promise.all(docs.slice(from, from + READS_AT_ONCE).map(async (doc) => { if (await canViewInherited(doc, linked ? withThingLink(viewer, doc.shareId) : viewer)) seen.add(doc.shareId); }));
+		await Promise.all(docs.slice(from, from + READS_AT_ONCE).map(async (doc) => { if (await canViewInherited(doc, viewer)) seen.add(doc.shareId); }));
 	return seen;
 };
 
@@ -76,6 +74,9 @@ export type ForkApp = {
 	/** The Thing through which this person may read each part and its files. */
 	readRoots: Map<string, string>;
 	rowsLeft: number;
+	/** How many parts are shared only by link and named by nothing that is copied.
+	 * This person has no link to them, so they are told the number and no more. */
+	leftOut: number;
 	refused: string[];
 };
 
@@ -91,8 +92,7 @@ export const resolveForkApp = async (viewerInput: Viewer, id: string): Promise<F
 	const root = isFolder ? { id: asked.shareId, ownerId: asked.ownerId } : await appRootOf(things, asked);
 	const appFolder = isFolder ? asked : root.id === asked.shareId ? null : await things.findOne({ shareId: root.id, ownerId: root.ownerId } as any) as unknown as ThingDoc;
 	const { folders, putAway } = appFolder ? await readFolders(things, appFolder) : { folders: new Map<string, ThingDoc>(), putAway: new Set<string>() };
-	const linked = isFolder && byLink(asked);
-	const openFolders = await readable([...folders.values()], viewer, linked);
+	const openFolders = await readable([...folders.values()], viewer);
 	const folder = appFolder && openFolders.has(appFolder.shareId) ? appFolder : null;
 
 	// An archived part, or one in an archived folder, is put away: it comes along
@@ -101,34 +101,65 @@ export const resolveForkApp = async (viewerInput: Viewer, id: string): Promise<F
 	for await (const doc of inFolders(things, root.ownerId, [...folders.keys()].filter((folderId) => !putAway.has(folderId)), { thingtime: { $in: PROGRAM_ORDER }, libraryArchived: { $ne: true } }))
 		if (isAppDefinition(doc) && !definitions.has(doc.shareId)) definitions.set(doc.shareId, doc);
 	if (!definitions.size) return fail(422, 'This app has no pages or parts to copy yet');
-	const open = await readable([...definitions.values()], viewer, linked);
+	const open = await readable([...definitions.values()], viewer);
 
 	// Pages first: a page also gives access to the parts that only it shares.
 	const ordered = [...definitions.values()].sort((a, b) => PROGRAM_ORDER.indexOf(appPartOf(a) as any) - PROGRAM_ORDER.indexOf(appPartOf(b) as any));
 	const docs = new Map<string, ThingDoc>(), readRoots = new Map<string, string>(), references = new Map<string, ThingDoc>(), requiredReferences = new Set<string>();
 	const contexts = new Map<string, Map<string, Record<string, unknown> | undefined>>();
-	for (const definition of ordered) {
-		if (docs.has(definition.shareId) || !open.has(definition.shareId)) continue;
-		const part = await resolveSharedComposition(viewer, definition.shareId, { contentRoot: true });
-		if (isFail(part)) {
-			if (part.status !== 404) return part;
-			continue;
-		}
-		for (const [shareId, doc] of part.docs) if (!docs.has(shareId)) { docs.set(shareId, doc); readRoots.set(shareId, definition.shareId); }
+	// It reads the part as somebody who has the link to it.
+	const include = async (id: string): Promise<Fail | null> => {
+		if (docs.has(id)) return null;
+		const part = await resolveSharedComposition(viewer, id, { contentRoot: true });
+		if (isFail(part)) return part.status === 404 ? null : part;
+		for (const [shareId, doc] of part.docs) if (!docs.has(shareId)) { docs.set(shareId, doc); readRoots.set(shareId, id); }
 		for (const [key, doc] of part.references) if (!references.has(key)) references.set(key, doc);
 		for (const key of part.requiredReferences) requiredReferences.add(key);
 		for (const [shareId, found] of part.contexts) {
 			if (!contexts.has(shareId)) contexts.set(shareId, new Map());
 			for (const context of found) contexts.get(shareId)!.set(JSON.stringify(context) ?? '', context);
 		}
+		return null;
+	};
+	for (const { shareId } of ordered) {
+		const failed = open.has(shareId) && await include(shareId);
+		if (failed) return failed;
 	}
 
-	const entryId = appFolder?.crystal?.metadata?.entryPointThingId ?? appFolder?.crystal?.metadata?.entryPageId;
-	const start = (has(asked, 'webpage') && asked) || definitions.get(entryId) || ordered[0];
-	const { composition, rows, missing } = selectAppProgram(ordered.filter((doc) => docs.has(doc.shareId)), {
-		root: start, docs, references, requiredReferences, data: new Map(), actions: new Map(), children: new Map(), boundaries: new Map(),
-		contexts: new Map([...contexts].map(([shareId, found]) => [shareId, [...found.values()]]))
-	});
+	const entry = definitions.get(appFolder?.crystal?.metadata?.entryPointThingId ?? appFolder?.crystal?.metadata?.entryPageId);
+	const shared: SharedComposition = { root: (has(asked, 'webpage') && asked) || entry || ordered[0], docs, references, requiredReferences,
+		data: new Map(), actions: new Map(), children: new Map(), boundaries: new Map(), contexts: new Map() };
+	const closed = (): ThingDoc[] => ordered.filter((doc) => !docs.has(doc.shareId) && byLink(doc));
+	// The link to an app's folder is not a link to what is in it. A part that is
+	// shared by link opens when the app leads there: the folder names its start
+	// page, and each part reached from it names the next ones.
+	const linked = isFolder && byLink(asked);
+	if (linked && entry && closed().length) {
+		const ids = new Map([...definitions.keys()].map((shareId) => [shareId, shareId])), pages = new Map<string, string>();
+		// A key that two pages have says nothing about which one is meant.
+		const keyOf = (doc: ThingDoc) => has(doc, 'webpage') && typeof doc.crystal?.pageKey === 'string' ? doc.crystal.pageKey : null;
+		const keys = ordered.map(keyOf);
+		for (const doc of ordered) { const key = keyOf(doc); if (key && keys.indexOf(key) === keys.lastIndexOf(key)) pages.set(key, doc.shareId); }
+		const reached = new Set<string>(), scanned = new Set<string>();
+		for (let next = [entry.shareId]; next.length;) {
+			for (const shareId of next) {
+				reached.add(shareId);
+				const failed = await include(shareId);
+				if (failed) return failed;
+			}
+			const named = new Set<string>();
+			for (const doc of selectAppProgram(ordered.filter(({ shareId }) => reached.has(shareId) && docs.has(shareId)), shared).composition.docs.values()) {
+				if (scanned.has(doc.shareId)) continue;
+				scanned.add(doc.shareId);
+				// A page key can be guessed, so only the app's owner can lead there with one.
+				for (const shareId of appPartsNamedBy(doc, { ids, pages: doc.ownerId === root.ownerId ? pages : new Map() })) named.add(shareId);
+			}
+			next = [...named].filter((shareId) => !reached.has(shareId));
+		}
+	}
+
+	const { composition, rows, missing } = selectAppProgram(ordered.filter((doc) => docs.has(doc.shareId)),
+		{ ...shared, contexts: new Map([...contexts].map(([shareId, found]) => [shareId, [...found.values()]])) });
 	const { copiedThings } = await accountFeatureLimits(viewer);
 	if (exceedsLimit(copiedThings, composition.docs.size)) return fail(422, featureLimitRefusal('copiedThings', copiedThings));
 
@@ -138,14 +169,15 @@ export const resolveForkApp = async (viewerInput: Viewer, id: string): Promise<F
 		while (place && folders.has(place) && !openFolders.has(place)) place = folders.get(place)!.folderId;
 		if (place && place !== root.id && folders.has(place)) folderOf.set(doc.shareId, place);
 	}
-	const unreadable = ordered.filter((doc) => !docs.has(doc.shareId));
+	const leftOut = closed().length;
 	return {
 		id, viewer, rootId: root.id, folder, folderOf, composition, readRoots,
 		name: await appNameFor(things, viewer, asked, root),
 		folders: new Map([...folders].filter(([shareId]) => shareId !== root.id).map(([shareId, doc]) => [shareId, openFolders.has(shareId) ? doc : { ...doc, crystal: { name: 'Folder' } }])),
 		// An Action can also read a page or a folder by its id, and those are copied.
 		rowsLeft: [...rows].filter((row) => !composition.docs.has(row) && !folders.has(row)).length,
-		refused: appRefusals(unreadable.filter((doc) => !byLink(doc)), unreadable.some(byLink), missing, composition.docs, !appFolder || !!folder)
+		leftOut,
+		refused: appRefusals(ordered.filter((doc) => !docs.has(doc.shareId) && !byLink(doc)), !leftOut || (linked && entry) ? null : linked ? NO_START_PAGE : SHARED_BY_LINK, missing, composition.docs, !appFolder || !!folder)
 	};
 };
 
@@ -156,7 +188,7 @@ const refusal = (app: ForkApp): AppFail => ({ ...fail(403, app.refused.every((li
 
 /** What a copy would hold. Reads only. */
 export const previewForkApp = (app: ForkApp): AppFail | {
-	ok: true; name: string; parts: Record<string, number>; rowsLeft: number; activations: { page: string; action: string; cadence: 'open' | 'day' }[];
+	ok: true; name: string; parts: Record<string, number>; rowsLeft: number; leftOut: number; activations: { page: string; action: string; cadence: 'open' | 'day' }[];
 } => {
 	if (app.refused.length) return refusal(app);
 	const parts: Record<string, number> = {};
@@ -165,12 +197,12 @@ export const previewForkApp = (app: ForkApp): AppFail | {
 		const activation = appActivation(page, app.composition.docs);
 		return activation ? [{ page: appPartName(page), action: appPartName(activation.action), cadence: activation.config.cadence }] : [];
 	});
-	return { ok: true, name: app.name, parts, rowsLeft: app.rowsLeft, activations };
+	return { ok: true, name: app.name, parts, rowsLeft: app.rowsLeft, leftOut: app.leftOut, activations };
 };
 
 /** Copy the app into a new private folder. `activation` turns the pages'
  * automatic runs on for the copy: they then run as the person who copied it. */
-export const forkApp = async (app: ForkApp, options: { activation?: boolean } = {}, deps: ForkDependencies = production, resolve = resolveForkApp): Promise<AppFail | { ok: true; id: string; pageId?: string; copied: number; ids: string[]; filesCopied: number }> => {
+export const forkApp = async (app: ForkApp, options: { activation?: boolean } = {}, deps: ForkDependencies = production, resolve = resolveForkApp): Promise<AppFail | { ok: true; id: string; pageId?: string; copied: number; ids: string[]; filesCopied: number; leftOut: number }> => {
 	if (app.refused.length) return refusal(app);
 	const { composition, viewer } = app;
 	const folderId = copiedThingId(randomUUID());
@@ -219,5 +251,5 @@ export const forkApp = async (app: ForkApp, options: { activation?: boolean } = 
 			return activation ? { ...linked, activationAction: activation } : linked;
 		}
 	});
-	return isFail(result) ? result : { ...result, id: folderId, ...(pageId ? { pageId } : {}) };
+	return isFail(result) ? result : { ...result, id: folderId, ...(pageId ? { pageId } : {}), leftOut: app.leftOut };
 };
