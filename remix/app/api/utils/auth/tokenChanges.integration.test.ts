@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
+import { MongoClient } from 'mongodb';
+import { makePng } from '../../../../scripts/seed-fixture.mjs';
 
 // Writes by id with an access token. A Thing outside the token's read limit is
 // not found. Without things.read a write works and answers with the id, kind,
 // revision and dates; who can see a Thing stays with its owner. Needs a disposable stack: TT_SHARED_TEST_URL.
-const base = process.env.TT_SHARED_TEST_URL;
+// The upload row also needs TT_SHARED_ADMIN_COOKIE, an administrator of that stack, and its database, TT_SHARED_TEST_MONGO.
+const base = process.env.TT_SHARED_TEST_URL, mongo = process.env.TT_SHARED_TEST_MONGO, admin = process.env.TT_SHARED_ADMIN_COOKIE;
 type Json = Record<string, any>;
 type Auth = Record<string, string>;
 
@@ -299,6 +302,32 @@ test('changes by id with a limited token', { skip: !base && 'Set TT_SHARED_TEST_
 		const { auth } = await credential(kind), mine = await save(auth, 'data', { title: 'mine' }, PRIVATE);
 		assert.equal((await patch(mine.id, { acl: PUBLIC }, auth)).status, 200);
 		assert.equal((await request(`/api/v1/things?id=${mine.id}`)).text.includes('mine'), true);
+	});
+	await t.test('an upload that the token cannot read stays unbound', { skip: !(mongo && admin) && 'Set TT_SHARED_ADMIN_COOKIE and TT_SHARED_TEST_MONGO' }, async (t) => {
+		assert.match(new URL(mongo!).hostname, /^(127\.0\.0\.1|localhost)$/);
+		const client = await MongoClient.connect(mongo!);
+		t.after(() => client.close());
+		const { data: { user } } = await request('/api/v1/auth/me', 'GET', undefined, owner);
+		assert.equal((await post('admin/users/public-uploads', { userId: user.id, scope: 'all', enabled: true }, { Cookie: admin! })).status, 200);
+		const bytes = makePng(4, 4, 7) as Buffer, checksumSha256 = createHash('sha256').update(bytes).digest('base64');
+		const upload = async (): Promise<string> => {
+			const uploadId = (await post('attachments/uploads', { requestId: randomUUID(), filename: 'a.png', contentType: 'image/png', sizeBytes: bytes.byteLength, purpose: 'post' }, owner)).data.upload.id;
+			const [part] = (await post('attachments/uploads/parts', { uploadId, parts: [{ partNumber: 1, checksumSha256 }] }, owner)).data.parts;
+			assert.equal((await fetch(new URL(part.url, base), { method: 'PUT', headers: { ...part.headers, ...owner }, body: new Uint8Array(bytes) })).ok, true);
+			return (await post('attachments/uploads/complete', { uploadId }, owner)).data.attachment.id;
+		};
+		const block = { id: 'h', type: 'element', tag: 'p', text: 'x' };
+		// A PUT also needs the create permission.
+		for (const [name, kindOf] of [['a token', (ids) => ({ scopes: ids })], ['an app', (ids) => ({ app: ['profile', ...ids.map((id) => `account.${id}`)] })]] as [string, (ids: string[]) => Pick<Kind, 'scopes' | 'app'>][]) {
+			for (const [method, path] of [['PATCH', 'things'], ['PUT', 'things'], ['POST', 'things/update']]) await t.test(`${name}, ${method} ${path}`, async () => {
+				const { auth } = await credential(kindOf(method === 'PUT' ? ['things.create', 'things.update'] : ['things.update']));
+				const id = await upload(), shown = await save(owner, 'webpage', page(block), PUBLIC);
+				const { status, text } = await request(`/api/v1/${path}`, method, { id: shown.id, ...(method === 'PUT' ? { thingtime: ['webpage'] } : {}), crystal: page({ ...block, src: `/api/v1/attachments/content?id=${id}` }) }, auth);
+				assert.equal(status, 200, text);
+				const saved = await client.db().collection('things_v2').findOne({ shareId: id });
+				assert.deepEqual([saved?.acl, saved?.targetId], [PRIVATE, undefined]);
+			});
+		}
 	});
 	await t.test('the owner and a token without a limit', async () => {
 		for (const auth of [owner, (await credential({})).auth]) {
