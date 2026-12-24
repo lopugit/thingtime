@@ -117,7 +117,7 @@ test('a part names another one by an id or an address, and in no other way', () 
 
 test('a copied folder keeps how the app looks and drops how it was installed', () => {
 	const page = thing('page', 'webpage'), action = thing('act', 'action', { actionKey: 'go' });
-	const copy = { ownerId: page.ownerId, docs: new Map([['page', page], ['act', action]]), ids: new Map([['page', 'new-page'], ['act', 'new-act'], ['face', 'new-face']]), links: { ids: new Map([['page', 'new-page']]), pages: new Map() }, entryPoint: 'new-page' };
+	const copy = { ownerId: page.ownerId, docs: new Map([['page', page], ['act', action]]), ids: new Map([['page', 'new-page'], ['act', 'new-act'], ['face', 'new-face']]), links: { ids: new Map([['page', 'new-page']]), pages: new Map() }, held: new Set<string>(), entryPoint: 'new-page' };
 	const source = { name: 'Routes', icon: '🚚', description: 'Plan a day', iconUrl: '/api/v1/attachments/content?id=att', builderApp: true,
 		metadata: { suiteKey: 'jims', builtinRevisions: { a: 1 }, installByDefault: true, appData: true, entryPointThingId: 'page', interactive: true, home: '/p/page' },
 		renderComponent: { render: { tag: 'button', ttAction: 'go' } } };
@@ -134,9 +134,15 @@ test('a copied automatic run and a drawn folder keep the owner’s Action when a
 	const page = thing('page', 'webpage', { activationAction: { action: 'go', cadence: 'open', readAfter: ['go'] } });
 	const ids = new Map([['own', 'new-own'], ['go', 'new-go']]);
 	const drawn = { renderComponent: { render: { tag: 'button', ttAction: 'go' } } }, links = { ids: new Map(), pages: new Map() };
-	for (const [docs, expected] of [[[other, own], 'new-own'], [[own, other], 'new-own'], [[other], 'new-go']] as const) {
+	const names = new Set(['go']), nobody = new Set<string>();
+	const cases: [any[], Set<string>, string | null, string][] = [
+		[[other, own], names, 'new-own', 'new-own'], [[own, other], names, 'new-own', 'new-own'],
+		// The owner's Action could not be read, or nobody of the app holds the name.
+		[[other], names, null, ''], [[other], nobody, null, 'new-go']
+	];
+	for (const [docs, held, run, button] of cases) {
 		const included = new Map(docs.map((doc) => [doc.shareId, doc]));
-		assert.deepEqual(copiedActivation(page, included, ids), { action: expected, cadence: 'open', readAfter: [expected] });
-		assert.deepEqual((copiedAppFolder('R', drawn, { ownerId: page.ownerId, docs: included, ids, links }) as any).renderComponent.render.ttAction, expected);
+		assert.deepEqual(copiedActivation(page, included, ids), run && { action: run, cadence: 'open', readAfter: [run] });
+		assert.deepEqual((copiedAppFolder('R', drawn, { ownerId: page.ownerId, docs: included, ids, links, held }) as any).renderComponent.render.ttAction, button);
 	}
 });

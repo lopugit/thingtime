@@ -11,7 +11,7 @@ import { appNameFor } from '../things/appDataFolder';
 import { isAppDataRoot } from '../things/appDataMembership';
 import { rootAcl } from '../things/relationalAcl';
 import { canViewInherited, fail, isFail, withThingLink, type Fail, type ThingDoc, type Viewer } from '../things/things';
-import { NO_START_PAGE, SHARED_BY_LINK, appActivation, appPartName, appPartOf, appPartsNamedBy, appRefusals, copiedActivation, copiedAppFolder, isAppDefinition, rewriteAppPart, selectAppProgram, type AppLinks } from './forkAppCore';
+import { NO_START_PAGE, SHARED_BY_LINK, appActivation, appPartName, appPartOf, appPartsNamedBy, appRefusals, copiedActivation, copiedAppFolder, drawnActions, isAppDefinition, rewriteAppPart, selectAppProgram, type AppLinks } from './forkAppCore';
 import { copiedThingId } from './forkCompositionCore';
 import { forkComposition, production, type ForkDependencies } from './forkComposition';
 import { resolveSharedComposition, type SharedComposition } from './sharedComposition';
@@ -71,6 +71,8 @@ export type ForkApp = {
 	/** The nearest folder this person may read that each Thing or folder is in. */
 	folderOf: Map<string, string>;
 	composition: SharedComposition;
+	/** The Actions of the app's owner that its folders name by key. */
+	held: ReadonlySet<string>;
 	/** The Thing through which this person may read each part and its files. */
 	readRoots: Map<string, string>;
 	rowsLeft: number;
@@ -169,9 +171,12 @@ export const resolveForkApp = async (viewerInput: Viewer, id: string): Promise<F
 		while (place && folders.has(place) && !openFolders.has(place)) place = folders.get(place)!.folderId;
 		if (place && place !== root.id && folders.has(place)) folderOf.set(doc.shareId, place);
 	}
+	const drawn = [...folders.values()].filter(({ shareId }) => openFolders.has(shareId)).flatMap(({ crystal }) => drawnActions(crystal));
+	const held = new Set<string>();
+	if (drawn.length) for await (const doc of things.find({ ownerId: root.ownerId, thingtime: 'action', 'crystal.actionKey': { $in: drawn } } as any, { projection: { 'crystal.actionKey': 1 } })) held.add((doc as any).crystal.actionKey);
 	const leftOut = closed().length;
 	return {
-		id, viewer, rootId: root.id, folder, folderOf, composition, readRoots,
+		id, viewer, rootId: root.id, folder, folderOf, composition, held, readRoots,
 		name: await appNameFor(things, viewer, asked, root),
 		folders: new Map([...folders].filter(([shareId]) => shareId !== root.id).map(([shareId, doc]) => [shareId, openFolders.has(shareId) ? doc : { ...doc, crystal: { name: 'Folder' } }])),
 		// An Action can also read a page or a folder by its id, and those are copied.
@@ -238,7 +243,7 @@ export const forkApp = async (app: ForkApp, options: { activation?: boolean } = 
 			pageId = entry && ids.get(entry);
 			const saved = app.folder?.crystal?.metadata;
 			const entryPoint = app.folder ? ids.get(saved?.entryPointThingId ?? saved?.entryPageId) : pageId;
-			const copy = { ownerId: app.folder?.ownerId ?? composition.root.ownerId, docs: composition.docs, ids, links: linksFor(ids) };
+			const copy = { ownerId: app.folder?.ownerId ?? composition.root.ownerId, docs: composition.docs, ids, links: linksFor(ids), held: app.held };
 			return [
 				{ shareId: folderId, crystal: { ...copiedAppFolder(app.name, app.folder?.crystal || null, { ...copy, entryPoint }), builderApp: true } },
 				...[...app.folders.values()].filter(({ shareId }) => needed.has(shareId)).map(({ shareId, crystal }) =>

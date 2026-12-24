@@ -272,6 +272,52 @@ assert.deepEqual([withOthers.copied, withOthersParts.map((thing) => thing.crysta
 assert.ok(withOthersParts.every((thing) => thing.author.id === visitor.id && ![card.id, reply.id, names.id].includes(thing.id)));
 passed('a page that names another person’s part is refused until everybody concerned can read it, and nothing is left behind');
 
+// ── names that are also ids of another person's Things ─────────────────────
+const other = await register('other'), fresh = () => `ca-${randomUUID().slice(0, 13)}`;
+const keys = { action: fresh(), component: fresh(), webpage: fresh(), schema: fresh() }, lone = fresh();
+const theirs: Record<string, any> = {
+	action: { name: 'Other Action', actionKey: fresh(), inputs: [], steps: [{ op: 'return', value: 'other' }], capabilities: [] }, component: { name: 'Other part', componentKey: fresh(), render: { tag: 'p', children: ['other'] } },
+	webpage: { name: 'Other page', blocks: [] }, schema: { name: fresh(), fields: [] }
+};
+for (const [kind, id] of [...Object.entries(keys), ['action', lone]]) await good(other, '/api/v1/things', { shareId: id, thingtime: [kind], crystal: theirs[kind], acl: ['tt:all'] });
+const same = await create(author, 'folder', { name: 'Same names', builderApp: true, renderComponent: { render: { tag: 'button', ttAction: keys.action, children: ['Go'] } } }, { acl: ['tt:all'] });
+const make = (kind: string, crystal: any, acl = ['tt:all']) => create(author, kind, crystal, { folderId: same.id, acl });
+const go = await make('action', { name: 'Own Action', actionKey: keys.action, inputs: [], steps: [{ op: 'return', value: 'own' }], capabilities: [] });
+await make('schema', { name: keys.schema, fields: [{ name: 'title', type: 'string' }] });
+await make('action', { name: 'Own adding', actionKey: fresh(), inputs: [], steps: [{ op: 'things.create', schema: keys.schema, values: { title: 'x' } }], capabilities: [{ capability: 'things.create', schemas: [keys.schema] }] });
+await make('component', { name: 'Own part', componentKey: keys.component, render: { tag: 'button', ttAction: keys.action, children: ['own'] } });
+await make('webpage', { name: 'Own page', pageKey: keys.webpage, blocks: [] });
+const starts = await make('webpage', { name: 'Start', blocks: [{ id: 'b1', type: 'component', component: keys.component }, { id: 'b2', type: 'text', text: `See /p/${keys.webpage}` }], activationAction: { action: keys.action, cadence: 'open', readAfter: [keys.action] } });
+await startAt(same, starts);
+const looks = await good(visitor, '/api/v1/things/fork', { id: same.id, scope: 'app', preview: true });
+assert.deepEqual(looks.activations, [{ page: 'Start', action: 'Own Action', cadence: 'open' }]);
+const sameCopy = await good(visitor, '/api/v1/things/fork', { id: same.id, scope: 'app', activation: true });
+const sameParts = await tree(visitor, sameCopy.id), start = one(sameParts, 'Start').crystal, newGo = one(sameParts, 'Own Action').id;
+assert.deepEqual(sameParts.map((thing) => thing.crystal.name).filter((name) => !name.startsWith(keys.schema)).sort(), ['Own Action', 'Own adding', 'Own page', 'Own part', 'Start']);
+assert.equal(sameParts.length, 6);
+assert.deepEqual([start.blocks[0].component, start.blocks[1].text, start.activationAction], [one(sameParts, 'Own part').id, `See /p/${one(sameParts, 'Own page').id}`, { action: newGo, cadence: 'open', readAfter: [newGo] }]);
+assert.deepEqual([one(sameParts, 'Own part').crystal.render.ttAction, (await read(visitor, sameCopy.id)).crystal.renderComponent.render.ttAction], [newGo, newGo]);
+assert.equal((await run(visitor, one(sameParts, 'Own Action'), sameCopy.pageId, {}, { appData: false })).data.result, 'own');
+assert.equal((await run(visitor, one(sameParts, 'Own adding'), sameCopy.pageId, {}, { appData: false })).data.status, 'ok');
+passed('a copy takes the parts of the app’s owner when an id of another person’s Thing equals their name');
+
+// Only an Action of the page's owner starts by itself, in the original and in a copy.
+await good(author, '/api/v1/things/update', { id: starts.id, crystal: { ...starts.crystal, blocks: [...starts.crystal.blocks, { id: 'b3', type: 'element', tag: 'button', text: 'Go', props: { 'data-tt-action': lone } }], activationAction: { action: lone, cadence: 'open', readAfter: [lone] } } });
+assert.deepEqual((await good(visitor, '/api/v1/things/fork', { id: same.id, scope: 'app', preview: true })).activations, []);
+const loneCopy = await good(visitor, '/api/v1/things/fork', { id: same.id, scope: 'app', activation: true });
+const loneStart = one(await tree(visitor, loneCopy.id), 'Start').crystal;
+assert.equal(loneStart.activationAction, undefined);
+assert.equal(loneStart.blocks[2].props['data-tt-action'], one(await tree(visitor, loneCopy.id), 'Other Action').id, 'a button may use it');
+// The owner's Action is outside the app and private: the folder's button is then missing.
+const face = fresh();
+await good(other, '/api/v1/things', { shareId: face, thingtime: ['action'], crystal: { ...theirs.action, actionKey: fresh() }, acl: ['tt:all'] });
+const drawing = async () => { const { id } = await good(visitor, '/api/v1/things/fork', { id: same.id, scope: 'app' }); return (await read(visitor, id)).crystal.renderComponent.render.ttAction; };
+await good(author, '/api/v1/things/update', { id: same.id, crystal: { ...(await read(author, same.id)).crystal, renderComponent: { render: { tag: 'button', ttAction: face, children: ['Go'] } } } });
+assert.equal(await drawing(), face);
+await create(author, 'action', { name: 'Kept apart', actionKey: face, inputs: [], steps: [{ op: 'return', value: 'own' }], capabilities: [] });
+assert.equal(await drawing(), '');
+passed('an Action of another person starts nothing in a copy, and a name of the owner stays the owner’s');
+
 await share([page], ['tt:user']);
 assert.equal((await copy(copier, page.id)).status, 404);
 assert.equal((await copy(copier, app.id)).status, 403);
