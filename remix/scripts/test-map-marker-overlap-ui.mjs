@@ -83,7 +83,7 @@ try {
 		return {
 			loose: [...document.querySelectorAll('.mapboxgl-canvas-container > [data-tt-map-point] > [data-tt-map-marker-visual]')].map(box),
 			sets: [...document.querySelectorAll('[data-tt-map-overlap]')].map((node) => ({
-				side: node.dataset.side, text: node.querySelector('.tt-map-overlap-face').innerText.trim(), name: node.querySelector('.tt-map-overlap-marker').getAttribute('aria-label'),
+				side: node.dataset.side, text: node.querySelector('.tt-map-overlap-face').innerText.trim(), name: node.querySelector('.tt-map-overlap-name').textContent.trim(),
 				fixed: box(node.querySelector('.tt-map-overlap-marker')), face: box(node.querySelector('.tt-map-overlap-face')), grid: box(node.querySelector('.tt-map-overlap-grid')), tie: box(node.querySelector('.tt-map-overlap-tie')),
 				members: [...node.querySelectorAll('.tt-map-overlap-grid > [data-tt-map-point] > [data-tt-map-marker-visual]')].map((member) => ({ ...box(member), label: member.querySelector('button').getAttribute('aria-label') }))
 			}))
@@ -152,7 +152,10 @@ try {
 	for (const [query, name] of [['overlap=group&slot', 'ranges'], ['overlap=group&slot&dark', 'ranges-dark'], ['overlap=group&dark&tight=9', 'dark-9']]) {
 		const page = await open(query);
 		const drawn = await layout(page);
-		if (query.includes('slot')) assert.equal(drawn.sets[0].text, '11-14');
+		if (query.includes('slot')) {
+			assert.equal(drawn.sets[0].text, '11-14');
+			await page.getByRole('button', { name: '11-14 4 markers here', exact: true }).waitFor();
+		}
 		assertApart(drawn, name);
 		await shot(page, name);
 		await page.context().close();
@@ -185,7 +188,7 @@ try {
 	await zoom(page, 10);
 	assert.deepEqual(await state(), { ...kept, grouped: true });
 	assert.equal(await page.evaluate(() => window.overlapFixture.commits), commits, 'regrouping draws nothing in React again');
-	const order = await page.evaluate(() => [...document.querySelectorAll('.mapboxgl-canvas-container button')].map((node) => node.getAttribute('aria-label')));
+	const order = await page.evaluate(() => [...document.querySelectorAll('.mapboxgl-canvas-container button')].map((node) => node.getAttribute('aria-label') ?? node.querySelector('.tt-map-overlap-name').textContent.trim()));
 	assert.deepEqual(order, ['4 markers here', 'Place 11', 'Place 12', 'Place 13', 'Place 14', 'Place 1', 'Place 2', 'Place 3']);
 	await page.getByRole('button', { name: '4 markers here' }).focus();
 	await page.keyboard.press('Tab');

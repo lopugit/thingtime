@@ -12,7 +12,7 @@ type Marker = {
 	/** The next measurement is the first one in the place it was just moved to. */
 	moved: boolean; held: boolean;
 };
-type Drawn = { pin: Pin; root: HTMLElement; button: HTMLButtonElement; count: HTMLElement; host: HTMLElement; grid: HTMLElement; members: Marker[]; sizeKey: string };
+type Drawn = { pin: Pin; root: HTMLElement; button: HTMLButtonElement; count: HTMLElement; name: HTMLElement; host: HTMLElement; grid: HTMLElement; members: Marker[]; sizeKey: string };
 
 const GAP = 4, TIE = 12, TARGET = 44;
 
@@ -22,9 +22,8 @@ export const overlapStyles = `
 	.tt-map-overlap:is(:hover, :focus-within), .tt-map-overlap-grid > [data-tt-map-point]:is(:hover, :focus-within) { z-index: 9999 !important; }
 	button.tt-map-overlap-marker { display: grid; place-items: center; min-width: ${TARGET}px; min-height: ${TARGET}px; margin: 0; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; pointer-events: auto; position: relative; }
 	button.tt-map-overlap-marker:focus-visible { outline: none; }
-	.tt-map-overlap-count:not(:only-child) { display: none; }
-	.tt-map-overlap-content:empty { display: none; }
-	.tt-map-overlap-content:empty + .tt-map-overlap-count { display: inline; }
+	.tt-map-overlap-content:empty, .tt-map-overlap-content:not(:empty) + .tt-map-overlap-count { display: none; }
+	.tt-map-overlap-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 	.tt-map-overlap-tie, .tt-map-overlap-grid { position: absolute; }
 	.tt-map-overlap-tie { pointer-events: none; }
 	[data-side="right"] > .tt-map-overlap-tie { left: 50%; top: 50%; width: calc(50% + ${TIE}px); height: var(--tt-map-overlap-tie-width, 2px); translate: 0 -50%; }
@@ -124,12 +123,15 @@ export function createMapboxOverlap({ map, gl, scale, padding, onChange }: {
 		button.type = 'button';
 		const face = make('span', 'tt-map-overlap-face', button);
 		const host = make('span', 'tt-map-overlap-content', face), count = make('span', 'tt-map-overlap-count', face);
+		count.setAttribute('aria-hidden', 'true');
+		// Read after what the template shows, so the spoken name holds the visible text.
+		const name = make('span', 'tt-map-overlap-name', button);
 		const grid = make('div', 'tt-map-overlap-grid', root);
 		grid.setAttribute('role', 'group');
 		const pin: Pin = new gl.Marker({ element: root }).setLngLat(at).addTo(map);
 		// The SDK names every marker as an image; this one holds real controls.
-		for (const name of ['role', 'aria-label', 'tabindex']) root.removeAttribute(name);
-		const set: Drawn = { pin, root, button, count, host, grid, members: [], sizeKey: '' };
+		for (const attribute of ['role', 'aria-label', 'tabindex']) root.removeAttribute(attribute);
+		const set: Drawn = { pin, root, button, count, name, host, grid, members: [], sizeKey: '' };
 		button.addEventListener('click', (event) => {
 			// A page's own step in the template replaces the zoom.
 			if ((event.target as Element).closest('[data-tt-action]')) return;
@@ -149,9 +151,11 @@ export function createMapboxOverlap({ map, gl, scale, padding, onChange }: {
 		set.root.style.zIndex = ranks.length ? String(Math.max(...ranks)) : '';
 		set.root.setAttribute('data-side', side);
 		set.root.style.setProperty('--tt-map-overlap-max', `${width}px`);
-		if (set.count.textContent !== String(total)) set.count.textContent = String(total);
-		set.button.setAttribute('aria-label', `${total} markers here`);
-		set.grid.setAttribute('aria-label', `${total} markers`);
+		if (set.count.textContent !== String(total)) {
+			set.count.textContent = String(total);
+			set.name.textContent = ` ${total} markers here`;
+			set.grid.setAttribute('aria-label', `${total} markers`);
+		}
 		Object.assign(set.grid.style, { width: `${grid.width}px`, height: `${grid.height}px` },
 			side === 'above' ? { left: `calc(50% - ${grid.width / 2 - shift}px)`, top: '' } : { left: '', top: `calc(50% - ${grid.height / 2 - shift}px)` });
 		members.forEach((marker, index) => {
