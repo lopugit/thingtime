@@ -1,64 +1,64 @@
 # Graph Report - source  (2026-12-24)
 
 ## Corpus Check
-- 6671 files · ~11,920,453 words
+- 6680 files · ~11,937,552 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 128 file(s) not represented in the graph (top: (none) 37, .css 18, .plist 11)
 
 ## Summary
-- 67007 nodes · 199508 edges · 2064 communities (1364 shown, 700 thin omitted)
-- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 10184 edges (avg confidence: 0.87)
+- 67154 nodes · 199851 edges · 2062 communities (1363 shown, 699 thin omitted)
+- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 10204 edges (avg confidence: 0.87)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `7d8ce78b`
+- Built from commit: `1712088d`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- remoteSyncProtocol.ts
+- RemoteDeviceSync.tsx
 - json
 - variable
-- WebpageBlocksRenderer.tsx
+- HtmlThingRenderer.tsx
 - NativeBackgroundPhotoUpload
 - ref_node_fs
-- streamingForegroundSync.ts
+- reconcile.ts
 - remix/CHANGELOG.md
 - passkeys.ts
 - thingtimeSyncChannel.ts
 - release-cache.cjs
 - componentTemplate.ts
 - Testing
-- backup-cloud.mts
-- method
-- cloudTransport.ts
+- test:backups
+- programBuilders.ts
+- PostDesignPicker.tsx
 - chatArchive.ts
-- utils/timeline/versions.ts
+- contract.ts
 - main.cjs
 - DeviceScope
-- transferAdmissions.ts
-- String
+- isCustomMongoEndpointActive
+- AccessibilityElementReference
 - tokenRequestCore.ts
-- useDrawer.tsx
+- shellContext.tsx
 - registry.ts
 - folder-sync.cjs
 - auth/users.ts
-- ThingtimeNodeError
-- TimelineHost.tsx
+- ThingtimeNodeController
+- quietStyle
 - routeSchedule.independent.solver.test.ts
-- assert
+- org.junit.Test
 - .performFolderRequest
-- useApi
+- apiFailure.ts
 - PhotoLibraryReader
-- useLopu
+- PostCard.tsx
 - logoVariants.ts
 - importTransfer.ts
 - lopuChatStore.ts
-- AdminDashboard.tsx
-- actions/execute.ts
+- SearchPage.tsx
+- isFail
 - timeline
 - LopuHost.tsx
-- rateLimit.ts
+- useWebpage.ts
 - ThingtimeWatchAttachmentUploader
 - ThingFields.tsx
 - Sendable
@@ -66,11 +66,11 @@
 - Foundation
 - connections/providers.ts
 - subspaces.ts
-- nativePhotoRunView.ts
-- withHomeMongoTransaction
+- PhotoAutomationControls.tsx
+- accounting.ts
 - collections.ts
-- 4. 🔧 THE FIX LIST — 12 review findings (do these next)
-- workspaces.ts
+- 16 — Full-power app namespaces
+- userVault.ts
 - behaviourSuites.ts
 - format.ts
 - actionExpressions.ts
@@ -80,15 +80,15 @@
 - delegatedRun.ts
 - test-agent-desktop-relay.cjs
 - pagedRunJournal.ts
-- PasswordManager.tsx
-- algorithms.ts
+- passwordVaultBlocks.ts
+- LeasedCommand
 - deployments/sync.ts
 - scripts
 - android.content.Context
 - NativeDeferredUpload
 - things-and-folders.md
 - adminRowQuery.ts
-- src/watch.rs
+- src/backup.rs
 - namespace.ts
 - verify-vercel-output.mjs
 - FileSyncOwnerScope
@@ -96,49 +96,49 @@
 - lopuTurnCore.ts
 - SafeActionKind
 - thingtime-node-bridge.cjs
-- devices/deviceCore.ts
-- browserActionRuntime.ts
+- icons.test.ts
+- actions/execute.ts
 - folder-upload-batch.test.cjs
 - integrations.ts
 - thingmon.ts
 - NativeUploadHttp.java
-- deviceLiveAi.ts
-- Mac download staging stream (2026-10-17)
-- RecoveryRelease
+- useDrawer.tsx
+- ThingtimeNodeError
+- RecoveryComponent
 - verify-signed-app.mjs
 - indexer/src/lib.rs
-- ordinaryRestoreTransaction.ts
+- garden.ts
 - typecheck-ratchet.mjs
 - mobile-sync-editor.browser.tsx
 - mapbox.ts
 - fail
-- SettingsContent.tsx
-- webpageBlocks.ts
+- @chakra-ui/react
+- ref_react
 - acceptance-viewer.test.cjs
 - MobileDeviceLocation
-- listWindow.test.ts
+- SyncProgressViewer.tsx
 - useLopuAccount.ts
 - kindRenderersMedia.tsx
 - domBridge.ts
 - ThingtimeWatchStore
-- theme/quiet.ts
+- ListRowsStories.tsx
 - peerDiscovery.ts
 - NativePhotoExecutionLease
 - Error
 - CommanderNativeBridge
-- liveDOM.ts
+- runtimeEntry.ts
 - MobileDeviceDiagnostics
-- catalogue.ts
+- PlatformProgram
 - DeviceDetailsDrawer.tsx
 - modelsCore.ts
 - ElementInspector.tsx
-- timelineRecords.ts
+- accountFileRestore.ts
 - TESTING.md — per-area manual test checklists
 - ref_commander_protocol
 - Coordinator
-- componentFormFields.ts
+- editorJsValue.ts
 - astro/index.ts
-- EditorSplit.tsx
+- resolvePublicOrigin
 - 03 — Auth: Login / Register / Sessions / JWT 🟢
 - worktree-ports.cjs
 - org.json.JSONObject
@@ -146,33 +146,33 @@
 - StorageMutationError
 - generate-branding-assets.mjs
 - API endpoints and capabilities
-- FileUploadPartStore
-- org.junit.Test
+- Mac download staging stream (2026-10-17)
+- .pair
 - routeDays.test.ts
 - ThingNested.tsx
 - desktop-settings.cjs
 - AttachmentExport
 - setup.ts
-- ScreenCapture.swift
+- .info
 - folder-upload-batch.cjs
 - app-data-folder.integration.mts
-- catalog.test.ts
-- mac-file-sync.integration.mts
 - plugin.ts
+- mac-file-sync.integration.mts
+- patTokens.ts
 - LopuNetworkInspector.tsx
 - ShellPageHost.tsx
-- getHomeThingsCollection
-- readContext.ts
+- apns.ts
+- .applicationDidFinishLaunching
 - LiveLink
-- moderationSubjectBlocks.ts
+- moderationSubject.ts
 - ThingtimeNativeNotifications
-- android.net.Uri
+- theme/quiet.ts
 - local-runtime.cjs
-- ScreenCaptureError
-- library/catalog.ts
+- nativePhotoRunView.ts
+- platformApis.ts
 - LauncherPanelController
 - ManagedFileReplica
-- design-system/entries.tsx
+- SettingsContent.tsx
 - NativePhotoBackupSummaries
 - CommanderWebView
 - LopuRecordingUploads
@@ -181,53 +181,53 @@
 - src/manifest.ts
 - Devices/deviceCore.ts
 - desktop.ts
-- marketing/_index.tsx
+- passwords/model.ts
 - [Unreleased]
 - daemon/src/server.ts
 - chatTools.ts
-- file-export.cjs
+- fileCrypto.ts
 - querySafety.ts
-- editorJsHtml.ts
+- devices/deviceCore.ts
 - Mobile devices and file synchronization
 - .write
 - unified-timeline.md
 - LiDARUploadOutbox
 - IndexerError
 - protocol/src/index.ts
-- sync-continuity.browser.tsx
-- deviceAuth.ts
-- web-bundle-update.test.cjs
-- Lease
+- deviceCommands.ts
+- ChatGPTPlanRuntime
+- ConnectorRuntime
+- HttpExchange
 - file-export-host.cjs
 - ref_node_assert
 - core/src/lib.rs
 - Check
-- styleTokens.ts
+- editorJsHtml.ts
 - ThingtimeWatchAudioRecorder
-- agentRequestView.ts
+- AgentRequests.tsx
 - updown.ts
 - Synthetic personal recording runtime smoke
-- useCurrentUser.tsx
+- PostComposer.tsx
 - ThingtimeWebDestination
 - chat.ts
 - quota.ts
 - getSettingsCollection
 - WidgetConnection
-- ConnectionsPage.tsx
+- apiCapabilities.test.ts
 - vaultProviderClient.ts
-- aiConnections.ts
+- webPlatform/types.ts
 - settingsPageComponents.ts
 - copy-app.integration.mts
 - migrationDiagnostics.ts
 - account-restore-steps.integration.mts
-- getThingsCollection
+- things/search.ts
 - workGuard.ts
-- linkUpload.ts
-- accountedThings.ts
-- liveChatArchiveTransfer.ts
-- attachmentAccess.ts
+- DesktopChatRuntime
+- utils/devices/deviceDiagnostics.ts
+- liveChatArchiveRead.ts
+- pluginCore.ts
 - credential-import-acceptance.mts
-- timeline-sources.cjs
+- timeline-sources.test.cjs
 - ConceptStories.tsx
 - PhotoSourceIndexOutbox
 - dependencies
@@ -235,143 +235,143 @@
 - benchmark.ts
 - credentialImportBlocks.ts
 - iOS README
-- githubClient.ts
+- deviceLiveAiCore.ts
 - BuilderDrawer.tsx
-- TokenMinter.tsx
+- webpageDemos.ts
 - folder-transfer-worker.cjs
-- SwiftUI
+- ThingEntry
 - platforms.test.ts
-- src/backup.rs
+- FileSyncIdentityAdmission
 - PR #182 — Unify exact storage accounting
-- templateRows.ts
+- BackupWorkspace.tsx
 - .environment
-- shareItemsCore.ts
+- RunAccess.tsx
 - Environment API gateways and index lifecycle
 - DeploymentPeersPage.tsx
 - websites.ts
 - chat.streaming.test.mts
-- content-vault.js
-- Content provenance and correction baseline
+- appSuites/index.ts
+- Identity agency and context-safe presence baseline
 - ThingtimeEmbedRuntime
-- notificationCore.ts
+- notifications.ts
 - share-lopu.browser.tsx
 - .store
 - ThingtimeAPIClient
 - Doc
-- verify-password-manager.mjs
+- verify-demo-apps.mjs
 - LopuVoiceCaptures
 - scheduler/src/index.js
-- pokeworld/index.ts
-- encounters.ts
+- battle.ts
+- NativePhotoRunActivity
 - graphify-cas.mjs
-- docsSearchIndex.ts
+- marketing/_index.tsx
 - agentRequestBlocks.ts
 - .invalid
-- LinkPreviewTool
+- mediaProviders.ts
 - .accepts
-- deviceAlerts.ts
+- PasswordProviderError
 - PR #220 — CI provider control plane and Vercel runners
-- backup-workflow.integration.mts
+- networkProbeAccess.ts
 - cryptoTools.server.ts
-- NativeFileUpload
+- DeviceAlertService
 - LongTextEditor.tsx
-- PR #1002 note — mobile pairing and recoverable file sync
+- ciControl/store.ts
 - PR #928 TypedArray and Iterator Examples
 - compositionMediaCore.ts
 - RemoteFilesystem
 - .save
 - PR #1002 — Native mobile pairing and recoverable file sync core
-- _stacks.tsx
-- SyncProgressViewer.tsx
+- test-mac-paged-sync.mjs
+- TransferSpeedTrackers.tsx
 - thingmon/rules.ts
 - scan_round.rs
-- DevKit.tsx
+- setItemMakingRoom
 - LopuVoiceControls.tsx
-- MobileFolderReader
-- api/src/index.ts
+- MobileSyncStaging
+- RustProcessInventoryTransport
 - marketingPublicationsStore.tsx
-- NotificationsPage.tsx
-- webPlatform/types.ts
-- empty-files.integration.mts
-- timeline-published-components.integration.mts
+- deviceLiveAi.ts
+- observerBoundaryFixtures.ts
+- NativeDeferredUploadClient
+- Foreground cloud downloads to offline folders
 - codexAppServer.ts
 - mail/model.ts
 - CommanderDevelopmentEnvironment
 - LiveAISyncCoordinator
-- componentArguments.test.ts
+- test-file-sync-transfer-admissions.mts
 - publishing.ts
 - bounded_walk.rs
 - MobileDevicePairing
-- filesystem-indexer/src/index.ts
+- FileSystemIndexerClient
 - socialPreview.ts
 - drawerLayoutConfig.ts
-- RecoveryComponent
+- RecoveryCoreTests.swift
 - library/runtime.test.ts
-- readLocalCache
+- useLopu
 - ComponentMapbox.tsx
 - tiered
 - LiDARUploadArchive
-- passwords/passwords.ts
+- getHomeThingsCollection
 - marketing/catalog.ts
 - conceptBits.tsx
-- chatgptPlanRuntime.ts
+- chatgptPlanProtocol.ts
 - MentionAutocompleteHost.tsx
 - backupJobs.test.mts
 - lopuChatStream.ts
 - webapi
-- messenger.ts
-- BrandMarkStories.tsx
-- pokeworld.test.ts
+- getThingsCollection
+- XCTestCase
+- pokeworld/index.ts
 - Resume and continue iPhone Photos backups automatically
 - AuthorizePage.tsx
 - thingParentPathsCore.ts
-- LiveAISyncCoordinatorTests
+- desktopChatGPTReply.ts
 - seed-fixture.mjs
-- ScreenCaptureKitSession
+- NativeFileUpload
 - .main
 - Thingtime Owned Email Architecture
 - GitHubReleaseCatalog
-- incoming-share.test.cjs
-- apiDocs.ts
-- lopuChats.ts
-- namedConnectionBlocks.ts
-- socialCardImages.test.ts
-- tokenChanges.integration.test.ts
-- brandIdentity.ts
-- ProcessesPanel.tsx
-- thingReplicas.client.ts
-- encodedFileCore.test.ts
+- openIncomingShare
+- getLayer.ts
+- chats/reply/_reply.tsx
+- dusted.ts
+- reporting.ts
+- MCP/package.json
+- patScopes.ts
+- raycastLocal.ts
+- timeline-published-components.integration.mts
+- deviceAlerts.ts
 - ShareInboxTests
 - LopuVoiceSessionController
-- schemasPageComponent.ts
+- deviceObservations.ts
 - Data and API Conventions
 - searchCache.ts
-- service.js
+- codexModels.js
 - attachmentArchive.ts
 - remote-device-sync.browser.tsx
-- accountFileRestore.ts
+- timeline-versions.integration.mts
 - social-media.tsx
 - useThingtimeMachine.tsx
 - graphify-semantic.test.py
-- ThingsPage.tsx
+- useApi
 - sitemapCore.ts
-- queryBuilderState.ts
+- pluginLimitlessCore.ts
 - socialCard.ts
 - AuthenticatorSetupInbox
-- Recipes
+- webpageBlocks.ts
 - pokeworld.ts
 - CommanderAppDelegate
 - LiDARRecorder
 - svgFixtures.ts
 - resources.rs
 - credentialVault.ts
-- session-authority.test.cjs
+- SessionAuthority
 - change_journal.rs
 - components/EmojiPicker.tsx
 - DeviceLocationService
 - ClientTests
 - WidgetAction
-- PR #1694: Repair a saved app layout that lacks a region instead of replacing it
+- ApplicationResponsivenessService
 - navComponents.ts
 - effectTriggers.test.ts
 - backup-workspace.integration.mts
@@ -379,8 +379,8 @@
 - encodedFileCore.ts
 - agent-reporting-acceptance.mjs
 - agent-overview-acceptance.mjs
-- PR 12 review actions
-- test-file-sync-transfer-admissions.mts
+- timeline-sources.cjs
+- content-vault.js
 - linkPreview.server.ts
 - CodexAppServerConnector
 - WebPlatformSurface.tsx
@@ -389,7 +389,7 @@
 - PR 764 — portable Thing transfer
 - browserPasskey.ts
 - builder-list-benchmark.browser.tsx
-- hasRelationalAclEntries
+- adminDiagnostic.ts
 - el
 - mail/localStore.ts
 - OAuthCallbackHandoffError
@@ -397,43 +397,43 @@
 - Local Development and Worktrees
 - codexExec.js
 - builderPages.ts
-- provider.ts
+- MailError
 - things.ts
-- build-web.mjs
-- things/thingStoragePolicy.ts
+- NativeFileRecovery.tsx
+- thingReplicas.client.ts
 - attachment-upload.cjs
-- definitionMeasurements.ts
-- vercel.tsx
+- featureLimits.ts
+- statusTarget.ts
 - ClipboardPasteCoordinator
 - .save
-- privateS3.ts
+- vercelRunner.ts
 - PhotoLibrary
-- ComponentDetailPage.tsx
+- localCache.ts
 - ThingtimeWatchAPIClient
 - application.cjs
-- verify-lopu.mjs
+- requestId
 - DocsLayout.tsx
-- branding/_index.tsx
+- releases.ts
 - source_ref
-- staleChunkRecovery.ts
-- listQuery.ts
+- MenuBarTelemetry
+- chatTestProvider.ts
 - referencePositions.test.ts
 - .handle
 - Search and discovery agency roadmap
 - ThingtimeWatchApprovalHandoff
 - remix/package.json
-- nameLookups.integration.test.ts
+- chatgptPlanRuntime.ts
 - RawResults.tsx
-- desktopChatGPTReply.ts
+- endpoint.ts
 - persistence.ts
-- emoji-picker-acceptance.mjs
+- ref_node_net
 - native-lidar-scans.md
 - services/thingtime.ts
-- timeline-recovery.integration.mts
+- stackChat.ts
 - IndexingSettings.tsx
 - deprecated/api/package.json
 - AuthenticatorSetupBridge
-- timeline-branch-merge.integration.mts
+- deviceCache.ts
 - moderationAdmin.ts
 - verify-background-index.mjs
 - indexer/src/main.rs
@@ -441,31 +441,31 @@
 - utils/environmentGateway.ts
 - publicWebpageContent.ts
 - .stableRefusal
-- tests/backup.rs
+- resume.rs
 - RecoveryProduct
-- folder-batch-stream.test.cjs
-- chosenId.integration.test.ts
+- WidgetOAuthRequest
+- Recording agency and intimate-data stewardship baseline
 - ThingtimeWebView
 - NSWindow
-- FoundationsStories.tsx
-- embed.tsx
-- LopuComposer.tsx
+- webhooks.ts
+- plugin.test.ts
+- lopuQueueStore.ts
 - CredentialProviderViewController
-- userBadges.ts
-- ProcessUsageHistory
-- smarts/index.test.ts
+- assignUserBadge
+- Thingtime browser extension
+- filesystem-indexer/src/index.ts
 - sync-web-standards.mjs
 - electron/package.json
 - Unified Thing history and timeline browser baseline
 - app-locations.cjs
 - post-viewers-acceptance.mjs
 - folder-stream.test.cjs
-- Run grants, per-item sharing and roles
+- groups.ts
 - image-presentation-acceptance.mjs
 - PR #485 — Design system alignment + block-based Thingtime builder
-- patScopes.ts
+- raycast-compat/src/store.ts
 - ProviderSession
-- BsonValueEditor.tsx
+- queryContract.ts
 - file-sync-folder-batches.integration.mts
 - Thingtime Engineering Guidance
 - DaemonError
@@ -475,35 +475,35 @@
 - ciControlRelocationCore.ts
 - 2. Working rules for every role
 - Admin CI Control Plane
-- contract.ts
+- Prepared
 - starsalign.ts
 - FakeMap
 - Mobile Sync Connection Editor
-- CommanderPanel
-- adminPreviewController.ts
-- Raw.tsx
+- connectorProtections.ts
+- FlatMap
+- queryBuilderState.ts
 - MCP/README.md
 - Static analysis baselines and coverage
 - ReadGuard
 - account-file-restore.integration.mts
-- themeTryOnCore.ts
-- PR 754 — Personally paired recording worker
+- endpoint-compatibility.cjs
+- PR #489 Add Verified Multi-Target Feature Stacks
 - Graphify as the Default Map for Attached Folders
 - nodeRuntime.ts
 - reporting.test.mts
 - Paged foreground conflict review (2026-10-19)
 - MobileDeviceBackgroundPresence
 - .summary
-- signInAliasBlocks.ts
-- vaultEnvelope.ts
-- bridgeIdentity.ts
-- optIn
+- SignInAliasesSettings.tsx
+- MacPhotosSyncTests
+- AuthenticatorSetupSession
+- Web standards Builder app
 - ffi/src/lib.rs
-- @chakra-ui/react
-- DeploymentOptionRow
-- seo-social-metadata.md
-- mac-fixture-transport.test.mjs
-- PR #99 — Persisted-state, CSP, and register body-cap hardening
+- routes.tsx
+- View
+- embeds.ts
+- views.ts
+- ThingtimeWatchAttachmentTransferError
 - State
 - commanderCommands.ts
 - Dev Server Port Coordination
@@ -511,45 +511,45 @@
 - generate-thingmon-sprites.mjs
 - INativeBridge
 - DictationSilence
-- Commander Desktop Launcher
+- Thingtime plugin submission handoff
 - mcp.tsx
 - MobileSyncConnections.tsx
-- watchQuickApprovalTests.ts
-- build
+- Thingtime Embed SDK
+- CodingKeys
 - nativeSyncVisibility.test.ts
 - Remote Brightness and Files
-- SystemMetricsServiceTests
-- SupportPage.tsx
-- DemoDetailPage.tsx
-- mediaProviders.ts
+- FullDiskAccessService
+- googleActions.ts
+- adminPreviewController.ts
+- deviceStatusPresentation.ts
 - Thingtime production MongoDB: index storage audit and restructure
 - useDeviceStore.ts
 - app
 - ShareComposerSession.swift
 - protocol/src/index.test.ts
-- CommanderUtilityWindow
-- webhookStore.ts
-- raycastLocal.ts
-- shellScope.ts
-- webhooks.ts
+- Thingtime Commander
+- lopu-dictation.browser.tsx
+- daemon/package.json
+- htmlRenderPolicy.ts
+- thingMetadataBlocks.ts
 - Unified Timeline
 - TESTING.md
 - PasskeyMaterial
-- raycast-compat/src/store.ts
+- app-auto-update.test.cjs
 - streaming.rs
-- bindingPatterns.test.ts
-- characters-acceptance.mjs
+- .perform
+- continuationCore.ts
 - LiDARTarArchive
 - mail/store.ts
-- generate-route-previews.mjs
+- backup-engine.integration.mts
 - Native apps and recordings need native acceptance
-- Concurrent indexing and one-way transfers (2026-10-20)
-- finalizationDiagnostic.ts
-- LocalAIProxy
-- vercelRunner.ts
-- musingDeadline.test.mts
+- api/src/index.js
+- relationalPageVisibility.test.mts
+- service.js
+- CodingKeys
+- LiveHub
 - The rules
-- featureStackProgress.ts
+- PR 1464 — provider and password release
 - authority-transition.test.cjs
 - CommanderSettingsTab
 - PasswordProviderPhase
@@ -558,27 +558,27 @@
 - getSelectedImages
 - nested-groups.integration.mts
 - Renderer port and origin recovery
-- isVercelStatusEnabled
-- listSelection.ts
+- verify-lopu-actions.mts
+- ComponentCollection.tsx
 - run-grants.integration.mts
 - analyzeAttachment.ts Orchestrator
-- NOTIFICATION_TYPES
+- separate-apps.cjs
 - OptimisticRenderingStories.tsx
-- claudeOAuth.ts
+- musing.ts
 - raycast/package.json
 - generators.ts
-- native-pr-compile
-- previewBuildFreshness.test.ts
-- file-sync-configuration.integration.mts
-- MacFixtureTransport
-- .canDisconnect
-- SyncWindowLease
-- ScreenCaptureDisplay
-- accountConfiguration.test.mts
-- DataBytes
+- relinkDevice.test.mts
+- DeviceStateGrid.tsx
+- workflow-caller-contract.mjs
+- core/src/main.rs
+- zipStream.ts
+- lopuPageComponent.ts
+- What shipped
+- _lopu-chat-defaults.tsx
+- generate-route-previews.mjs
 - Editable Mapbox Maps and Route Planning
 - deviceResourceMetrics.ts
-- docsPageComponent.ts
+- relationshipIndexLayout.ts
 - Thingtime performance audit
 - Real Browser Portable Transfer Acceptance
 - utils/mongodb/connectionInventory.ts
@@ -587,27 +587,27 @@
 - Sections.tsx
 - lopu-send.browser.tsx
 - Attachments and media
-- permissions
-- core/src/main.rs
-- builder-entrypoint-acceptance.mjs
-- reconcile.ts
+- LinkedImageGallery.tsx
+- window-zoom.test.cjs
+- chatGPTPlanBlocks.ts
+- fake-indexeddb
 - codeql-analysis.yml
-- test-thing-pins-ui.mjs
-- Commander macOS Distribution Signing
+- library/catalog.ts
+- Thingtime Mac Development and Production Delivery
 - flipOperation.ts
 - apiTests.ts
 - Validation — targeted native, API, web and Builder checks
 - Image Modification Changelog
 - PR 1677: Things library rebuilt from Builder blocks behind the interface switch
-- tests.tsx
+- .matching
 - domFixtures.ts
 - searchFolder.test.mts
 - Creator sustainability and fair-value baseline
-- sanitizeShareId
-- api/src/index.js
+- PR 59 — Everything is a thing: crystal payloads, thingtime schemas, /schemas browser, admin migrations
+- Performance backlog
 - PR #753 — Preserve public component audience boundaries
 - PR 1700: Notification history as a Builder page
-- providerReadiness.ts
+- MongoDB connection inventory
 - numericSummary.ts
 - Service Workspace and Vault Environments
 - Contracts and recovery
@@ -621,8 +621,8 @@
 - Frontend — bundle size and code splitting
 - environment-gateway-acceptance.mjs
 - Agent credential and end-to-end authentication workflows
-- test-device-diagnostics.mts
-- PasswordCatalogItem
+- BatchCallbackReply
+- .synchronize
 - Setup for Forks
 - VERCEL_DEPLOYMENTS.md
 - media-cache-sw.mjs
@@ -630,17 +630,17 @@
 - Thingtime AI instructions
 - live/package.json
 - page-hook.js
-- mediaSizeRequirements.test.ts
+- Permission-Sensitive Build Acceptance After a Stable Signed Rebuild
 - scripts
 - base
 - Delivered
 - DeviceResourceSampler
-- ciControl/store.ts
+- githubClient.ts
 - calculator.ts
 - Things Page
 - router/src/index.js
 - desktop-ui/package.json
-- timelineScopeKey
+- TimelineHost.tsx
 - PLAN/device-location-history.md
 - MobileDeviceDiagnosticOutboxTests
 - post-composer-drop-ui-smoke.mjs
@@ -649,123 +649,123 @@
 - landingSections.tsx
 - verify-passkeys.mjs
 - Remote device files and brightness
-- things-counts-acceptance.mjs
-- things-library-archive-acceptance.mjs
+- file-export-link-publisher.cjs
+- things/thingMetadata.ts
 - ServiceWorkspace.tsx
 - PR 814 — Background AI execution and recovery
 - PR #40 — Feed with personal doomscroll algorithms, full profiles + dedicated settings
-- lopuPageComponent.ts
-- timeline-large-pages-acceptance.mjs
-- GitHub push and PR publishing
+- projectRegistry.ts
+- tokenNames.integration.test.ts
+- Thingtime Repository AI Guidance
 - .inspect
-- verify-native-node.mjs
+- webpageRuntime.test.ts
 - mail-sync.test.cjs
-- FakeScreenCaptureBackend
+- ScreenCaptureError
 - ShareInbox
 - password-provider.test.cjs
 - Support agency and accountable remedy roadmap
 - SpeechCapture
 - PasswordSetupEditor
 - NativePasswordConnectionController
-- agents/README.md
+- featureStackProgress.ts
 - commanderShortcut.ts
 - Thingtime Passwords XcodeGen Project
 - vercel/status.ts
 - smarts/index.tsx
-- file-export-link-publisher.cjs
+- Node
 - background.js
 - Trusted developer ecosystem roadmap
 - Content-addressed Graphify snapshots
 - liveSessionDiscovery.ts
 - native-compile-listener.yml
-- apiTestRunner.ts
+- FilterBuilder.tsx
 - live/src/index.js
-- Chrome Verification of UI and Layout Changes
-- tokenSavedReferences.integration.test.ts
+- optIn
+- ref_mongodb
 - Commander filesystem indexer dependencies
 - CommanderCursorFixtureNavigationDelegate
-- account-profile-backup.integration.mts
+- registerUser.ts
 - applications.ts
-- Retained File History
+- pagedForegroundReview.ts
 - mode
-- window-zoom.test.cjs
+- definitions.test.mts
 - PR 299 Performance Audit Findings, Notes and Fixes
 - PR 557 — Grow Thingtime's world-domination TODO garden
 - Portable backup vault tooling
 - AI Advice: Agents And Councils
 - Global AI Agent Guidance
 - Web standards Builder app (2026-09-24)
-- PR #232 — Add media galleries and managed profile attachments
+- 3. One database: `thingtime` — and (almost) one collection
 - properties
 - with
-- sniffEncodedBytes
+- Commander Desktop Launcher
 - PR #263 — Add cross-platform Commander launcher
-- builder-pitfalls.browser.tsx
-- EmailSettings.tsx
-- things/thingBrowserPins.ts
+- templateSchema.ts
+- TimelineFileVersions.tsx
+- overviewCore.ts
 - utils.ts
-- Thingtime Node for macOS
-- deviceConnection.ts
+- deviceAlerts.test.mts
+- entry.ts
 - TouchA11yStories.tsx
-- personal-recording-cli.mts
+- ref_node_crypto
 - check-lopu-credentials-browser.cjs
 - agent-browser-native-dependencies.test.cjs
 - Map
-- ChipsAndBadgesStories.tsx
+- componentTemplate.test.ts
 - release-workflow-contract.test.cjs
 - timeline.integration.mts
 - Service continuity and recovery baseline
 - PR #1775: Passwords page as a Builder page
-- RainbowMotionStories.tsx
+- ProviderIdentityTests
 - Google service actions
 - tests/inventory.rs
 - scripts
 - editorJsPopoverViewport.test.ts
 - devDependencies
-- file-sync-batch-budget.integration.mts
+- cloudDestination.ts
 - popup.js
 - 05 — Authed DB Write (Create / Update / Delete) 🔴
 - PR 1272: iOS share destination for all offered content types
 - scripts
-- verify-message-notifications.mjs
-- 🦄 Handoff: Schema browser / builder / search-by-schema
-- PR 1671: Drawer rebuilt from Builder blocks behind the interface switch
+- turnWriters.test.mts
+- characters-acceptance.mjs
+- things-single-click-acceptance.mjs
 - socialLimits.test.mts
 - browser-extension/manifest.json
 - LiDARCaptureStore
-- 25 — Subspaces 🪐 (Reddit-style communities) + up/down votes 🔼
-- connector-mutations-acceptance.mjs
-- things-single-click-acceptance.mjs
-- Header
-- device-identity.integration.mts
+- Subspaces Communities and Updown Votes
+- Keep storage, uniqueness and migrations coherent
+- drawerLayoutBlocks.ts
+- passwordPanelBlocks.ts
+- GitHub push and PR publishing
 - PR #482 — Make Thingtime MCP limitless, composable, and safe
 - embed/runtime.ts
-- drawSpecies
-- createContext
-- Canvas
+- Header
+- chatgptPlanRuntime.test.ts
+- account-reference-backup.integration.mts
 - archive-ui-smoke.mts
 - Auth and Lopu AI
 - LiDARCaptureTests
 - verify-app-storage.mjs
 - deviceDrawerLayout.ts
 - createJobQueue
-- live-chat-transfer-browser.integration.mts
-- Password manager
-- 1. The foundations
-- FooterStatusPanel.tsx
-- test-browser-actions-local.mts
-- uniqueKeys.ts
+- thingsPageComponent.ts
+- file-sync-configuration.integration.mts
+- numeric-summary-acceptance.mjs
+- 56 — Unified Thing history and the timeline browser 🕰️
+- Hosting options and cost per call and per user
+- PR #596 — Add native Apple Watch notifications
 - 20 — Run actions from the component tester ⚡
-- LocalProjectRegistry
+- _template.tsx
 - apple/README.md
-- PR #1718 — Inline JSON in the local workflow steps bundle so Lopu replies stream on dev
+- messageNotifications.test.mts
 - Thingtime marketing suite
 - build-bundle.sh script
-- permission-settings-locations.test.cjs
+- reconcile.test.ts
 - PR 767 — Unified Thing menus, native links and search history
-- PR #909 — Add reusable DOM receivers to Web standards programs
-- PR #258: Thin-listener promotion repair
-- PR #578 — App suites: Pokeworld + StarsAlign on Thingtime
+- app/timeline/themeContent.ts
+- .canDisconnect
+- PR #864 — Five creative builder demo app suites
 - electron-pr-release.yml
 - Integration Catalogue
 - Community safety and accountable moderation roadmap
@@ -778,101 +778,101 @@
 - install-local-app.mjs
 - api.tsx
 - AI API costing — market analysis & research (August 2026)
-- aclChainCore.test.ts
+- graphify-cas.test.mjs
 - tt-logo Custom Element
-- musing.streaming.test.mts
+- prConflictResolverModelWaterfallCore
 - runtime/package.json
 - operation
-- 16 — Full-power app namespaces
+- embeddedThings.ts
 - ShareViewController
 - GlobalHotKeyRegistry
 - Result: resilient media sharing and explicit Live Photo playback
 - Resumable Ordinary Graph Creation Primitive
-- _timeline.tsx
+- deviceThings.ts
 - PR #154 — Unified Things page
-- vercel/status.test.ts
+- Thingtime Node for macOS
 - Thingtime Icon (SVG source, green/brown plus-cross pixel mark)
 - prConflictResolverModelWaterfallCore.ts
 - ChatGPT plan connections (local/self-hosted)
 - useThingtime
 - ensure-dependencies.js
 - Approved iOS download publication — 2026-10-17
-- mail-storage.integration.mts
+- personalRecordingStore.test.mts
 - CIControlDashboard.tsx
 - activity-manager.test.cjs
 - ChatGPT plan usage on a local or self-hosted runtime
 - PR 1712: Skip Vercel Analytics in the desktop app
-- PR 1062 — Stream device file transfers as indexing produces entries
-- verify-actions.mjs
+- Ethical adoption baseline
+- mapboxSource.ts
 - verify-webpages.mjs
 - main.tsx
 - Thingtime Pink Logo Master (SVG)
-- PR #1617 — Sign-in aliases, and passkeys that name their environment
+- unlinkRetirement.test.mts
 - 18 — Account invite links with optional profile prefill 🔗
 - compilerOptions
 - Search and discovery agency baseline
 - NSObject
-- ref_react
+- electronBridge.ts
 - userBadges.test.mts
 - email/service.ts
-- lopuTheme.ts
-- Fast Builder Pages
+- aiTasks.client.ts
+- Compact, collapsible multi-section interfaces
 - widgets-release.yml
-- Local development and worktrees
-- PR #211 — Centralize Actions and add the CI control dashboard
+- backgroundTasks.ts
+- mediaSizeRequirements.test.ts
 - timelineExportDownload.ts
-- page-hook.test.mjs
+- 22 — Trustworthy adoption loop 🌱
 - Notification History
 - useResultNavigation.ts
 - Copy this app: one step copies a whole app without its data
-- release-version.mjs
-- verify-subspaces.mjs
-- 754-lopu-personal-recording-worker.md
-- entry.ts
-- Trusted developer ecosystem baseline
+- Fast Builder Pages
+- verify-actions.mjs
+- .reuseDuration
+- incoming-sharing.md
+- PR #13 - Hydration, Vercel Status, and Deployment Hygiene
 - Quiet surfaces
 - graphify
 - devDependencies
-- repository
-- 🌈 Thingtime Design Language
-- bundled-renderer.test.cjs
-- desktop-shutdown.test.cjs
-- ConnectionState
+- PR 1698: Draw the Messages page as a Builder page
+- Trusted developer ecosystem baseline
+- Confirmed findings not yet fixed
+- 🦄 Handoff: Schema browser / builder / search-by-schema
+- ai-waterfall-selector.md
 - .evidence
 - app-page-viewport.browser.mjs
 - Recoverable Apple native Trash foundation — 2026-10-17
 - 🌈 Welcome 👋 to Thingtime 🦄 🧠
 - PR #607 — Rich route-aware Thingtime link previews
 - Relational access entries
-- thingtime-github-actions
+- deploy-vercel-prebuilt.yml
 - recordingsWorker.ts
 - .make
 - README.md
 - bridge.c
-- run-api-tests.mts
-- PR #1537 — Branding: artwork-matched wordmark, 96 ready-to-post pictures, imagery studio
-- requireAdmin
-- on
+- extSourcedAudience.test.mts
 - PR #755 — Independent files in shared app forks
-- .query
+- webpages/seed.ts
+- on
+- Technical Next Steps
+- Shared filesystem indexer
 - bulkWriteError.ts
-- relationalPageVisibility.test.mts
+- Cloudflare Workers migration
 - steps
 - .make
 - profilePageComponent.ts
 - Commander/script/build_and_run.sh
 - Gifted signup invitations
 - base
-- Failure
+- Android retained-version recovery development
 - Personalization Agency and Accountable Memory
-- server.mjs
-- 56 — Unified Thing history and the timeline browser 🕰️
+- Commander Filesystem Indexer
+- native-pr-compile
 - createGoogleMailOAuth
-- PR #1047 — Editable live agent overview
+- groups.test.mts
 - shellPartClicks.test.ts
 - Execution Log
 - compilerOptions
-- PR 1375: guarded compound Mac upload transport
+- Architecture — multi-node, cross-region and real-time
 - Token
 - dependencies
 - storage-release-monitor.yml
@@ -882,12 +882,12 @@
 - compilerOptions
 - Content provenance and correction roadmap
 - PR #710 — Verified vault credentials
-- parse
+- platformReportingSettingsBlocks.ts
 - Selected Ordinary Graph Execution Primitives
 - PR 1697: Draw every settings category as a Builder page
 - Daily provider model availability
 - Personalization agency and accountable-memory roadmap
-- Confirmed findings not yet fixed
+- API — per-request handler work
 - mac
 - Develop-target Vercel PR previews
 - strip-exif.ts
@@ -904,11 +904,11 @@
 - ordinary-restore.integration.mts
 - Preserve useful state while enforcing identity boundaries
 - iOS development and releases
-- Marketplaces And App Store
+- previewRetentionSettingsBlocks.ts
 - PR #1784: Docs home as a Builder page
 - iOS/project.yml
 - PR #210 Actions Control-Plane Rollup
-- native-password-package.test.cjs
+- Frontend — data fetching
 - PR #206 — Keep feature promotion running across historical Git failures
 - Accessibility and language-readiness roadmap
 - Automation agency and accountable-recurrence roadmap
@@ -917,14 +917,14 @@
 - Lopu Credential Vault
 - rules
 - PR #601 — expose upload-blocking storage migration readiness
-- Architecture — multi-node, cross-region and real-time
+- Web standards Builder app
 - PR #156 — Token minter: scoped personal access tokens for AIs, agents & scripts 🪙
 - Community direct messages never appear in a community
-- PR #487 — Add verified multi-target Feature Stacks
-- Android retained-version recovery development
-- .save
-- stringify
-- PR #489 Add Verified Multi-Target Feature Stacks
+- overview.test.mts
+- Thingtime Electron
+- Lease
+- PR #64 — Add no-code MongoDB query workbench
+- userPresence.ts
 - Portable ChatGPT plan connections and Electron local runtime
 - 39 — Recording agency and intimate-data stewardship
 - PR #210 — Promote the Actions control-plane rollup
@@ -932,13 +932,13 @@
 - Commander visual system
 - compilerOptions
 - AWS/README.md
-- PR #714 — Shared Data template controls
+- recordingTranscriptRoute.test.mts
 - commentProjection.test.mts
-- LopuVoiceSessionController
+- schemas.ts
 - with
 - ThingtimeAutomationSwitches
 - daemonCapabilities.ts
-- Frontend — data fetching
+- copyPortableFiles
 - lopu/package.json
 - vault.test.mjs
 - Installed iOS download and process-exit acceptance — 2026-10-17
@@ -957,26 +957,26 @@
 - 14 — Editor.js block drag/drop reordering 🟢
 - appLifecycleCore.test.ts
 - editorJsKeyboard.ts
-- Web standards Builder app
+- LiDARCameraView
 - FixtureController
 - Marker
 - CodingKeys
-- mail.integration.mts
-- verify-demo-apps.mjs
+- ThingtimeBridgeScript
+- resource-transfer-process.cjs
 - 07 — Cross-tab sync for persisted thingtime state
 - 30 — Resource-conscious reach 🌱
 - 40 — Remix agency and responsible reuse 🧬
-- Precise collection paging and progressive maps
+- permissions
 - createVaultController
 - cloudflare/api/package.json
 - inputs
 - raycast-compat/package.json
 - PR #597 — Publish multi-environment preview links on PRs
 - Agent Browsers and Editable Tasks
-- fedcm-pass-through.test.mjs
-- React Component
-- FixtureReceiptObservations
 - on
+- React Component
+- Shared Rust index and sync backend
+- PR #1617 — Sign-in aliases, and passkeys that name their environment
 - Attention agency and calm-use roadmap
 - Collective decision agency and accountable governance roadmap
 - Creator sustainability and fair-value roadmap
@@ -984,14 +984,14 @@
 - Joyful delight and play agency roadmap
 - optimizeOperation.ts
 - Relationship agency and consentful connection roadmap
-- Build all Thingtime Vercel deployments on GitHub Actions
+- PR 1768: Actions: run grants, owner-approved run scopes and delegated runs (M1)
 - PR #212 — secure `develop`-target PR previews
 - PR 39: Add API self-documentation routes
 - PR #731: Lopu unified conversations, scheduled Things, attachments and discussions
 - LoopbackPortInspectorError
 - Release Job
-- PR 1227 — Explicit render Components for Things
-- Shared Rust index and sync backend
+- PR 1282: Keep Commander indexes fresh without interrupting search
+- PR 1662 — Thingtime Builder app, Builder navigation and plain HTML element presets
 - PR #1709: Open a block's menu by right-click, touch long-press or keyboard
 - Automation agency and accountable-recurrence baseline
 - 28 — Service continuity and recovery
@@ -1004,23 +1004,23 @@
 - 43 — Automation agency and accountable recurrence
 - 47 — Support agency and accountable remedy
 - 48 — Change agency and humane product evolution
-- Enforce zero TypeScript errors and repair static analysis failures
+- PR #183 — Add automatic AI rebase support for PRs and stacks
 - router/package.json
 - PR 1463: Shared Archive and Restore in persisted Thing menus
 - compilerOptions
-- 1.1 `ai-model` things (the model catalog)
+- PR #612 — Builder round 3: every card opens a dedicated live page (`claude/builder-live-detail-pages`, stacked on #578)
 - PR #1679 — Sync the interface style across devices by default
-- PR 1747: Record the shared infinite-scroll sentinel check in the docs
+- PR #978 — Preserve recorded component definitions in Timeline page versions
 - PR 1696: Draw the home feed as a Builder page
 - PR #1701 — Search page as a Builder page
 - PR #1009 — Incoming mail accounts, proxy inboxes and cloud/local sync
 - PR 816 — Lopu uploads, provider media, HTTP and mobile keyboard
 - PR 1038: Restore full Mac telemetry and center Device scripts pages
-- automationSwitches.ts
-- Batch independent small-file uploads
-- PR #956 — Relational Timeline foundation
+- useLiveLink.ts
+- browserPasswordFill.test.ts
+- 04 — Authed DB Read + Query 🔴
 - PR #1702 — Builder dark buttons hover like native
-- PR #1717 — Schemas page as a Builder page
+- PR 190 — Per-feature develop to main promotion PRs with stacks
 - Change agency and humane product evolution roadmap
 - commander-release.yml
 - permissions
@@ -1028,11 +1028,11 @@
 - ThingtimeLopuWidget
 - scheduler/package.json
 - Accessibility and language-readiness baseline
-- PR #174 — Thingtime Messenger platform (`claude/thingtime-messenger-platform-c9c2b5`)
+- PR #295 — third-party-app-integration: connect 3rd party apps
 - pr-1000-protection-2026-11-13/manifest.json
 - Local-first agency and accountable-synchronization roadmap
 - normalizedText
-- Thingtime Embed SDK
+- THINGTIME_EMBED.md
 - Account restore admission and review planning
 - PR #1397 — private device location history and alerts
 - PR 1451 — Resume interrupted iPhone Photos backups and stream newest-first batches
@@ -1040,13 +1040,13 @@
 - MongoDB
 - PR #707 — Shared root inheritance and read-only app use
 - PR #222 — Typecheck ratchet warning-only CI
-- Index Consolidation Regression Checks
-- overviewCore.ts
+- Marketplaces And App Store
+- overview.ts
 - PR 1608: Make every Builder limit a tier setting, unlimited on every tier
-- PR #65 — Everything is a thing: satellite collections collapse into things
-- PR #715 — iOS Lopu voice recording and Live Activities
+- Editable Builder definitions and browser Actions
+- maintenance_manifest_sha256
 - PR 811 — Shared System vault and OAuth-only Claude
-- PR #201 — Add private S3 post attachments with tier accounting
+- PR 1219: Custom drawer links and Commander attachments
 - PR #853 — Builder uploads, form saves, SDK docs and scoped lookups
 - Admin dashboard, subscription tiers & ownership links
 - ShareComposerBridge
@@ -1061,40 +1061,40 @@
 - raycast-env.d.ts
 - PR #879: Paginate and filter franchise lists
 - PR 1479: transient native authenticator setup review
-- Geo-distributing Thingtime — one URL, region-local speed, one source of truth
+- PR #844 — Add page context and flexible docking to Lopu
 - ThingtimeWatch
 - .dispatch
 - verify-app-suites.mjs
 - createEmotionCache.ts
 - Resource-conscious reach baseline
-- attachmentCascadeCore.ts
-- values
+- PR #1708 — Editable row templates: settings section rows
+- PR #207 — Distinguish empty promotion cherry-picks safely
 - Evidence agency and accountable product claims roadmap
 - Youth safety and age-appropriate agency roadmap
 - Action Thing v1 Security Review
 - PR #665 — private Watch recording automation
 - PR #954 — Public schemas, uploads and Lopu instructions
-- PR 1253: Mac development policy and desktop zoom
+- Database — index coverage and query shape
 - Failure
 - Native paged folder captures — 2026-10-18
-- Storage incident recovery and release guards
-- PR 1471 — saved sync receipt and scanner recovery
+- PR #326 — Reopen the data-crystal namespace
+- PR #705: Save system events and retain user history
 - editorJsRuntimeImports.ts
-- isNotificationType
+- Social previews and search metadata
 - Thingtime Pink Icon (SVG source)
 - Thingtime Logo (SVG pixel-art wordmark source)
-- seed-demo-app.mjs
+- Native iOS TestFlight web URL
 - PR #1751 — Builder Components page: each card is an editable row template
-- timeline-themes.integration.mts
-- 01 — MongoDB Connection Status ✅
+- Thingtime paged backup and restore
+- 58 — Run grants, per-item sharing and roles
 - 02 — DB Populate / Seeding 🟡
 - 23 — Data portability and graceful exit 🧳
 - 24 — Attention agency and calm use 🌿
 - 25 — Accessibility and language readiness 🌍
 - 45 — Youth safety and age-appropriate agency
 - vercel.json
-- contents
-- Sharing a Builder app with per-viewer data (2026-12-22)
+- Service Account Provisioning API
+- repository
 - raycast/.eslintrc.json
 - filesystem-indexer/package.json
 - protocol/package.json
@@ -1103,25 +1103,25 @@
 - inputs
 - .project
 - ThingtimeTests
-- PR #971 — Keep home History accessible across database selections
+- Password confirmation preferences
 - 24 — Migration-safe continuous availability
 - Follow-Up Notes From PR #16
 - /api/v1/things/reveal
 - background.test.mjs
 - PR #533 — Feature Stack progress heartbeats
-- managedPlacementWriterTransfer.test.ts
+- Reviewed Portable Tree Restore
 - PR1052 — Commander Rust indexing and resilient Mac backup verification
 - LICENSE-JetBrainsMono.txt
 - LICENSE-SpaceGrotesk.txt
 - PR1056 — Resume Mac backup imports across reconnects and restarts
-- PR 1478 — source identity diagnosis and bounded batch recovery
+- bugs
 - UploadXhr
 - ThingtimeAutomationSwitches
 - iOS Approved Download Publication
 - PR 1045 — Subspace messages, saved views and moderated embeds
 - 20 — Versioned experience history: return to any moment 🕰️
 - 26 — Community safety and accountable moderation 🛡️
-- post-composer-discard-draft-smoke.mjs
+- Failure
 - release
 - verify-user-badges.mjs
 - compilerOptions
@@ -1132,25 +1132,25 @@
 - properties
 - PR 1494 — Thing browser parent-path pins
 - ThingtimePasswords/project.yml
-- 58 — Run grants, per-item sharing and roles
+- PR 1777: choose what is included, and granted reads on page load (run grants M2)
 - release
 - Joyful delight and play agency baseline
 - with
-- repository
+- PR #383 — Fix Thingtime Recovery SwiftUI startup crash
 - PR 1498: private device diagnostics and Photos metadata recovery
 - PR 866 Isolated Remote Integration Runtime
-- Download All Attachments
-- PR 1675: Profile page rebuilt from Builder blocks behind the interface switch
-- attachmentCore.ts
-- bugs
+- Develop gateway integration — PR #1224
+- PR 1352 — empty attachment reads and mixed large-folder sync proof
 - engines
-- PR #326 — Reopen the data-crystal namespace
+- PR 1364 — Authored rich fields, context menus and map marker controls
+- scripts
+- PR #1763 — Post designs: draw a post through a saved Component
 - waterfallService.ts
 - PR #237 — Add media attachments across conversations
 - Favicon Import HTML
 - Thingtime Pixel-Block Rainbow Wordmark
 - thingtime-login.js
-- scripts
+- 1447-codex-shared-image-editor-add-shared-image-presentation-and-standards-inspector.md
 - Built Schema Platform
 - PR #611 — Lopu toast position + `/notifications` history (`claude/lopu-toast-position-notifications-history`)
 - componentDidMount
@@ -1161,14 +1161,14 @@
 - initializePasswordWorkspace
 - apiAcceptance
 - Thingtime
-- dashboardFailure.ts
-- PR #207 — Distinguish empty promotion cherry-picks safely
+- requireAdmin
+- PR 42 — Add Electron desktop app shell
 - PR #53 — Nested data viewer concepts + kind renderers with live /docs/concepts section
 - Contracts and boundaries
 - Portable Backup Storage and Export
-- Database — index coverage and query shape
+- PR #550 — Saved Feature Stack run controls
 - PR #489 — Add verified multi-target Feature Stacks to main
-- PR #875 — Integration builder pages
+- Limitless MCP Lab
 - PR #312 — Media Thing pages and gallery layouts
 - PR #397 — Lopu CodeQL for every PR target
 - Native paged folder captures — 2026-10-18
@@ -1177,15 +1177,15 @@
 - PR 1667: Logo menu: switch between native and Builder Thingtime, pick any navigation
 - PR #947 — History timeline / events browser + Evolution view design concepts
 - PR #782 — Clear Feature Stack progress and Ask Lopu
-- PR #896 — Editable shared app copies with live access checks
+- Money Invariants
 - PR #903 — Add reusable JavaScript language definitions
-- UploadXhr
+- PR 57 — Share Thingtime through a single-file embed SDK
 - PR #635 — Complete Editor.js rich text styling
 - LopuModelPicker.tsx
-- localAttachmentStorage.ts
+- Wide-folder cloud path observations
 - safeOrigin
 - PR #1462: Drain retired gateway connections
-- Social previews and search metadata
+- PR #899: Compose editable planner and themed collections
 - Subspaces Testing
 - 19 — Anonymous participants in group chats 🕶️
 - withPlatformPreset
@@ -1194,61 +1194,58 @@
 - build-production-release.sh script
 - apply-filter.tsx
 - on
-- Preserve native sync retries across Electron IPC
 - iOS
 - Debug
 - ThingtimePasswords
 - ThingtimePasswordProvider
 - properties
-- Native iOS TestFlight web URL
-- postSubmission.test.ts
+- PR 652 Commander App Ranking
 - Support agency and accountable remedy baseline
 - Place
 - UploadXhr
 - Guarded sync ancestor deferral and healthy startup timing
 - 774-widget-endpoints-and-release-recovery.md
-- .finish
-- verify-feed-algorithms.mjs
+- PR #979 — Preserve recorded components when merging Timeline branches
 - Lopu PR Manager
 - PR #427 — Overhaul web search and Commander results
 - Thingtime Webpage Builder
-- 17 — Circles become real 💞
+- Download all attachments — ZIP archives, gallery buttons and share links
 - PR #641: Passkey reliability across login, account switching, settings and iOS
-- Technical Next Steps
 - PR #735 Shared HTML and Argument Media Promotion
 - slow-query-indexer.mjs
-- macOS system sharing
 - PR 893: Reusable record controls and browser Action composition
 - PR 894: Editable planner, address, and record workflows
 - Brand Logo SEO PR Note
 - Trigger and correction
 - Internal Shared-File Copies
 - with
-- Reviewed Portable Tree Restore
 - CI control-plane storage
-- Thingtime paged backup and restore
 - 🧠 Thingtime × Claude — Feature To-Do
 - ClosureMenuItem
 - steps
-- Landing pull requests
 - Tiny UX And Product Polish
-- Limitless MCP Lab
+- verify-subspace-rename.mjs
 - browser-extension/package.json
 - daemon/tsconfig.json
 - Image Modification DevLog - A more detailed changelog
 - filesystem-indexer/tsconfig.json
 - protocol/tsconfig.json
 - raycast-compat/tsconfig.json
-- authenticatorSetup.native.test.ts
+- .share
 - Local API fallback safety and incident cleanup
+- Mac range stream
 - Agent Overview and Task Reporting
 - Browser management and remote execution
+- refresh_artifact_run_id
+- PR #1014 — Google login and Gmail actions
 - ios-testflight.yml
+- PR 1016: Keyless Claude model sync and workflow persistence
 - Exact session, pairing, saved configuration, and private-destination verification for one reservation
 - Transfer speed windows
 - Cloud Folder Backup Worker
 - Feed Thing Rendering
 - Per-feature develop → main promoter
+- PR 1064 — Upload Mac sync parts through the scoped desktop host
 - Thingtime iOS Agent Runbook
 - options
 - PR 1642: Quiet surfaces, applied across the web app
@@ -1258,14 +1255,16 @@
 - PR 1713: Answer a missing script or build asset with a 404, not the page shell
 - PR #28 — Drawer-based nav revamp (branch `codex/service-account-api`)
 - Dedicated MongoDB connections and environment gateway defaults
-- PR #26 - Environment-Aware Footer Status Checks
 - PR 1496 — Render synced file media and open PDFs inside Thingtime
 - PR 1502: Reduce preview request costs and bound background work
 - Security Follow-Up - 2026-06-23
 - Action Thing v1 — design (declarative, capability-bounded)
 - PR #200 — Document shared Preview runtime and Production isolation
+- PR 1221: Centralize environment API gateways and index readiness
+- PR 1341: Approved provider imports and agent authentication workflows
 - PR #790: signup invitations with gifted credits
 - PR #325 — Structural relationship uniqueness
+- PR #1706 — Editable row templates: Messages Spaces rows
 - env
 - Backup retention and deletion races
 - backup-worker.test.cjs
@@ -1273,37 +1272,38 @@
 - Linked deployments
 - Required Web CI contexts
 - 842-codex-lopu-auto-continue-remove-lopu-task-caps.md
-- verify-admin-subscriptions.mjs
 - PR 895 Editable Linked Records and Copy-Safe App Flows
 - Detached DOM Recipes and Boundaries
 - PR #983 Published Component Restoration
 - Verification and provenance
+- PR #664 — Account-tier speed-test allowances
 - Account profile/preferences checkpoint — 2026-10-18
 - PR 740 — shared-page load recovery and viewer isolation
 - Home-folder upload and two-step progress — 2026-10-19
 - Displacement Gradient SVG
 - renderLoginButton
 - Retention checkpoint — 2026-10-19
-- 1447-codex-shared-image-editor-add-shared-image-presentation-and-standards-inspector.md
+- PR #813: Feed algorithms, discovery and geographic queries
 - Media uploads and attachment gallery
 - Home upload exclusions and hierarchical progress
 - devDependencies
 - AI Era Value Moats Light Report
 - Public Connections Provider Icon Route
 - PackageDescription
-- Money Invariants
 - PR 867 — Seamless Lopu and Things controls
 - Public Upload Approval
 - PR 870 Functional Demo Forms and Controls
 - Mac wide and wide-mixed fixture proofs cover 10,003 and 10,033 paths, with mixed hashes, checkpoints, and recovery
-- verify-pat-tokens.mjs
 - maintenance_operation
+- PR #984 — Show a page and its related Things in one Timeline history
 - build-bundle.sh script
 - NSExtension
+- foundPostIdentity.client.ts
 - Performance TODO
+- ChatGPT / Codex MCP Connector
 - PR #860: canonical unlisted URLs
 - PR #1256: Add dedicated Password Manager and Chromium passkey provider
-- PR #652: Complete Commander search catalogues, app ranking, and pin toggle
+- 838-lopu-expand-link-optimistic-composer.md
 - PR 747 — shared saved action contexts
 - deps
 - PR #163 — Fix worktree setup and unify AI instructions
@@ -1313,11 +1313,10 @@
 - PR 869 Remote Integration Examples
 - PR #876 — Franchise production verification fixes
 - 12 — Multi-emoji reactions, custom emoji picker, optimistic UI 🟢
-- maintenance_artifact_commit
 - PR #315 — claude/fable-five-funtime — overnight feature build
 - app/sessions.ts
 - demo-integrity.js
-- refresh_deployment_id
+- PR #943: reusable CSSOM programs and native stylesheet editing
 - normalizeCommanderThingtimeClientId
 - Admin Preview Retention API
 - Core Thing Loops
@@ -1331,9 +1330,8 @@
 - PhotoTransferScopeControls and iOS automation 1.6 native policy bridge
 - build-ios.sh
 - PR 1164 — Reusable local-media and editable Builder primitives
-- PR 1226: Match the final Add drawer row and expose its editable Thing template
 - PR 1309 — Thingtime password workspace and device verification
-- PR #1340: Device sync resource history
+- PR #974 — Review and merge versions into named Timeline branches
 - depth
 - detector_handoff
 - feature_stack_plan_b64
@@ -1348,7 +1346,7 @@
 - NSExtension
 - scripts/build.sh
 - sources
-- builder-sdk.browser.tsx
+- Poll Voting
 - 1405-codex-backup-resumable-verification-editable-snapshot-review-and-restore.md
 - SearchCacheSettings
 - Fix Commander launch and icon beachballs
@@ -1501,7 +1499,7 @@
 - ThingtimeWidgets/script/verify-production-bundle.sh
 - localAIProxy/README.md
 - Platform-Compatible Audio Derivative
-- ref_node_crypto
+- portableBackup.ts
 - Canonical restore writers
 - Separately versioned streaming codec
 - Command retry identity and playback reauthorization
@@ -2040,14 +2038,14 @@
 ## God Nodes (most connected - your core abstractions)
 1. `json()` - 878 edges
 2. `Testing` - 608 edges
-3. `@chakra-ui/react` - 599 edges
+3. `@chakra-ui/react` - 600 edges
 4. `getThingsCollection()` - 500 edges
-5. `rateLimitedResponseInit()` - 493 edges
+5. `rateLimitedResponseInit()` - 494 edges
 6. `getHomeThingsCollection()` - 489 edges
-7. `useApi()` - 470 edges
-8. `enforceRateLimit()` - 457 edges
+7. `useApi()` - 471 edges
+8. `enforceRateLimit()` - 458 edges
 9. `useCurrentUser()` - 455 edges
-10. `readJsonBody()` - 446 edges
+10. `readJsonBody()` - 448 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Android private download staging (2026-10-17)` --references--> `SyncStagingTest`  [INFERRED]
@@ -2056,10 +2054,10 @@
   docs/mobile-file-sync.md → android/app/src/main/java/com/thingtime/mobile/OfflineDocumentsProvider.java
 - `Android offline folders in Files (2026-10-17)` --references--> `OfflineDocumentsProvider`  [INFERRED]
   PRs/1002-codex-mobile-file-sync-add-native-mobile-pairing-and-recoverable-file-sync-core.md → android/app/src/main/java/com/thingtime/mobile/OfflineDocumentsProvider.java
-- `iOS historical file exports — 2026-10-17` --references--> `FileVersionExport`  [INFERRED]
-  docs/mobile-file-sync.md → apple/FileSync/Sources/AppleFileSync/FileVersionExport.swift
-- `iOS historical file exports — 2026-10-17` --references--> `FileVersionExport`  [INFERRED]
-  PRs/1002-codex-mobile-file-sync-add-native-mobile-pairing-and-recoverable-file-sync-core.md → apple/FileSync/Sources/AppleFileSync/FileVersionExport.swift
+- `Wide native destination checks — 2026-10-19` --references--> `NativeFileDestination`  [INFERRED]
+  docs/mobile-file-sync.md → apple/FileSync/Sources/AppleFileSync/NativeFileDestination.swift
+- `Wide native destination checks — 2026-10-19` --references--> `NativeFileDestination`  [INFERRED]
+  PRs/1002-codex-mobile-file-sync-add-native-mobile-pairing-and-recoverable-file-sync-core.md → apple/FileSync/Sources/AppleFileSync/NativeFileDestination.swift
 
 ## Import Cycles
 - 1-file cycle: `filesystem-indexer/crates/platform/src/change_journal.rs -> filesystem-indexer/crates/platform/src/change_journal.rs`
@@ -2481,23 +2479,23 @@
 - **Account snapshot capture and recovery checks** — testing_saved_themes_in_independent_snapshots, testing_account_profile_and_preferences_in_independent_snapshots, testing_real_account_profile_snapshot_integration [INFERRED 0.96]
 - **Builder Canvas Editing and Rendering Behavior** — testing_canvas_interaction, testing_inline_block_insertion, testing_inspector_arguments, testing_block_drag_reorder, testing_page_save_publish, testing_site_edit_mode, testing_inline_wysiwyg, testing_nested_block_selection, testing_grid_insert_order, testing_row_flex_layout, testing_custom_content_security, testing_image_upload_drop_paste, testing_media_inspector_fields, testing_spacing_shape_composers, testing_block_alignment, testing_rich_editor_component_args, testing_drawer_resize, testing_wysiwyg_view_parity, testing_inline_editor_full_features, testing_block_wrap_duplicate, testing_numeric_inspector_typing, testing_upload_and_rich_editor_edges [INFERRED 0.96]
 
-## Communities (2064 total, 700 thin omitted)
+## Communities (2062 total, 699 thin omitted)
 
-### Community 0 - "remoteSyncProtocol.ts"
+### Community 0 - "RemoteDeviceSync.tsx"
 Cohesion: 0.02
-Nodes (214): createDeviceSyncControlService(), defaults, Dependencies, DEVICE_SYNC_CONTROL_KIND, DEVICE_SYNC_REQUEST_MS, deviceSyncControl, encode(), expired() (+206 more)
+Nodes (247): baseline, draft, editorScope, entries, key, scope, createDeviceSyncControlService(), defaults (+239 more)
 
 ### Community 1 - "json"
 Cohesion: 0.01
-Nodes (561): RFC-2324, RFC-9111, Adding or changing an endpoint (all steps, in order), Where the code lives, Tests, json(), JSON_BODY_WITHOUT_APPLICATION_LIMIT, JsonBodyBudget (+553 more)
+Nodes (526): RFC-2324, Adding or changing an endpoint (all steps, in order), Where the code lives, Tests, json(), JSON_BODY_WITHOUT_APPLICATION_LIMIT, JsonBodyBudget, JsonInit (+518 more)
 
 ### Community 2 - "variable"
 Cohesion: 0.03
-Nodes (203): animate(), frames, setup, animationRecipe(), animationState(), enums, keyframeKinds, merge() (+195 more)
+Nodes (162): animate(), ANIMATION_BOUNDARIES, boundary(), frames, observe(), setup, animationState(), showNode() (+154 more)
 
-### Community 3 - "WebpageBlocksRenderer.tsx"
+### Community 3 - "HtmlThingRenderer.tsx"
 Cohesion: 0.01
-Nodes (743): How the runtime does it, componentUploadCommit.ts commits selected bytes using a private text Post and non-reserved retry ID, Implemented contract, Debugging notes, Verification, What changed, Design, Round 4 — ttAction reachability, precisely mapped (2026-08-25) (+735 more)
+Nodes (659): componentUploadCommit.ts commits selected bytes using a private text Post and non-reserved retry ID, Implemented contract, Decisions, Diagnosis, Follow-ups, Measured, PR 1610: Keep Builder pages snappy: redraw only for read page-state keys, instant typing, and fast-pages docs everywhere, Verification (+651 more)
 
 ### Community 4 - "NativeBackgroundPhotoUpload"
 Cohesion: 0.03
@@ -2505,371 +2503,375 @@ Nodes (36): Job, NativeBackgroundPhotoTransport, NativeBackgroundPhotoUpload, .a
 
 ### Community 5 - "ref_node_fs"
 Cohesion: 0.01
-Nodes (489): {build}, {chromium}, require, {verifyRegistrationResponse,verifyAuthenticationResponse}, {build}, {chromium}, extension, require (+481 more)
+Nodes (457): {build}, {chromium}, require, {verifyRegistrationResponse,verifyAuthenticationResponse}, {build}, {chromium}, extension, require (+449 more)
 
-### Community 6 - "streamingForegroundSync.ts"
-Cohesion: 0.03
-Nodes (152): iOS incoming shares, Mac range stream, mobileFolderSource read-range request, MobileSyncStaging.appendStream flushes before checkpoint and preserves unfinished-tail and replay recovery, NodeFolderStreamInput serves sequential 64 KiB XPC pulls, stageMobileCopy negotiates Mac staging 1.1 stage-range over Electron IPC and a length-prefixed helper pipe, Bounded cloud downloads and staged executor — 2026-10-17, Cloud execution checkpoint — 2026-10-17 (+144 more)
+### Community 6 - "reconcile.ts"
+Cohesion: 0.02
+Nodes (289): iOS incoming shares, Two-Way Sync, Bounded cloud downloads and staged executor — 2026-10-17, Cloud execution checkpoint — 2026-10-17, Native iOS download staging — 2026-10-17, make(), /api/v1/files protected file writer, MobileSyncConnections transport (+281 more)
 
 ### Community 7 - "remix/CHANGELOG.md"
 Cohesion: 0.00
-Nodes (524): Native Expand Links, Static Analysis Baselines, Production Storage Runtime Monitor Workflow, Thingtime iOS XcodeGen Project, PR 1004 Provider Model Availability and Admission Controls, PR #1004 — Provider model availability and admission controls, Storage and failure boundaries, Validation (+516 more)
+Nodes (471): Production Storage Runtime Monitor Workflow, Thingtime iOS XcodeGen Project, PR 1004 Provider Model Availability and Admission Controls, PR #1004 — Provider model availability and admission controls, Storage and failure boundaries, Validation, #1008 — Focused admin tabs and collapsible settings cards, Verification (2026-10-17) (+463 more)
 
 ### Community 8 - "passkeys.ts"
-Cohesion: 0.02
-Nodes (173): Architecture, Ceremonies, Endpoints (all three-place registered + documented), Notes / follow-ups, Passkeys are protected things, Passkeys (WebAuthn) + cross-deployment auto-login, Verification, CookieOptions (+165 more)
+Cohesion: 0.04
+Nodes (112): Aliases, boundedTrimmed(), consumePasskeyChallenge(), deletePasskey(), deriveWebAuthnParams(), describePasskeyEnvironment(), fail(), findOwnedPasskey() (+104 more)
 
 ### Community 9 - "thingtimeSyncChannel.ts"
-Cohesion: 0.12
-Nodes (20): createThingtimeSyncChannel(), isRecord(), isTabLocalPath(), isThingtimeSyncMessage(), isThingtimeSyncPath(), isWholeTreeReplacement(), parseSyncValue(), pathParts() (+12 more)
+Cohesion: 0.17
+Nodes (19): createThingtimeSyncChannel(), isRecord(), isTabLocalPath(), isThingtimeSyncMessage(), isThingtimeSyncPath(), isWholeTreeReplacement(), parseSyncValue(), pathParts() (+11 more)
 
 ### Community 10 - "release-cache.cjs"
-Cohesion: 0.05
-Nodes (68): AppAutoUpdater, { cacheInstalledBundle, cacheReleaseArchive, getCachedBundles, removeCachedBundle, selectCacheableAsset }, crypto, mainRelease(), newestMainRelease(), path, readBundleIdentity(), releaseIsNewer() (+60 more)
+Cohesion: 0.06
+Nodes (53): AppAutoUpdater, { cacheInstalledBundle, cacheReleaseArchive, getCachedBundles, removeCachedBundle, selectCacheableAsset }, crypto, mainRelease(), newestMainRelease(), path, readBundleIdentity(), releaseIsNewer() (+45 more)
 
 ### Community 11 - "componentTemplate.ts"
-Cohesion: 0.03
-Nodes (133): templateEachRows(), actionReference(), ARG_INPUT_HINTS, argValue(), asData(), asDrawn(), asInputs(), asSent() (+125 more)
+Cohesion: 0.02
+Nodes (178): How the runtime does it, Debugging rounds, Decisions, Docs for people and agents, Lists, Measured, PR #1611 — Builder lists behave like keyed React lists; scroll-to-element, transitions and agent-readable docs, Remaining acceptance (+170 more)
 
 ### Community 12 - "Testing"
 Cohesion: 0.01
-Nodes (419): API Tests, Admin AI Models Probe Endpoint, AI Models Endpoint, Lopu Voice Reply Endpoint, Post Views Endpoint, Custom Mongo Endpoint Isolation Test, Dedicated Entity Pages, Inert Browse Previews (+411 more)
+Nodes (423): api.attachment-archive Capability, API Tests, Admin AI Models Probe Endpoint, AI Models Endpoint, Lopu Voice Reply Endpoint, Post Views Endpoint, Custom Mongo Endpoint Isolation Test, Dedicated Entity Pages (+415 more)
 
-### Community 13 - "backup-cloud.mts"
-Cohesion: 0.09
-Nodes (25): openAccountRestorePlan, prepareAccountRestorePlan, Portable Backups, Account Restore Admission and Durable Review Plans, AccountRestoreCoverage, Canonical Timeline history in the vault, Cloud Folder Capture, Format and invariants (+17 more)
+### Community 13 - "test:backups"
+Cohesion: 0.40
+Nodes (5): openAccountRestorePlan, prepareAccountRestorePlan, Account Restore Admission and Durable Review Plans, AccountRestoreCoverage, test:backups
 
-### Community 14 - "method"
-Cohesion: 0.06
-Nodes (136): controllerApiRecipe(), rejection(), caught(), conditional(), equal(), eventApiRecipe(), binary(), choose() (+128 more)
+### Community 14 - "programBuilders.ts"
+Cohesion: 0.07
+Nodes (148): animationRecipe(), enums, keyframeKinds, merge(), timingKinds, describe, values, controllerApiRecipe() (+140 more)
 
-### Community 15 - "cloudTransport.ts"
-Cohesion: 0.02
-Nodes (169): backup-file-folder, AttachmentRange, MAX_ATTACHMENT_RANGE_BYTES, readExactRange(), attachmentContentVersion(), createAccountFileRestoreStager(), advanceAccountFileRestoreBytes(), fail() (+161 more)
+### Community 15 - "PostDesignPicker.tsx"
+Cohesion: 0.04
+Nodes (113): Post designs, BadgeAssignment, Fail, PublicBadge, referenceOf(), textOf(), USER_BADGE_THINGTIME, UserBadgeList (+105 more)
 
 ### Community 16 - "chatArchive.ts"
-Cohesion: 0.07
-Nodes (39): AttachmentPublicMetadata, toAttachmentPublicMetadata(), projectAiChatArchive(), source, archiveAiIdentity, reject(), defaults, fields (+31 more)
+Cohesion: 0.05
+Nodes (61): AI archive participant projection — 2026-09-12, projectAiChatArchive(), source, archiveAiIdentity, reject(), defaults, fields, readArchiveReactionEmojis() (+53 more)
 
-### Community 17 - "utils/timeline/versions.ts"
-Cohesion: 0.03
-Nodes (157): Lopu Schemas, Files and Prompt Settings, Timeline-applied event, checkedPreview(), createBranchMergeService(), defaults, refuse(), entry(), request (+149 more)
+### Community 17 - "contract.ts"
+Cohesion: 0.01
+Nodes (306): Lopu Schemas, Files and Prompt Settings, Public built-in Schema Things, Shared navigation and Builder controls, Signed-out connection guard — 2026-09-28, Visual named-branch editing — 2026-09-28, Debugging notes, Timeline-applied event, createActionOutcomeRecovery() (+298 more)
 
 ### Community 18 - "main.cjs"
-Cohesion: 0.02
-Nodes (176): prepareAppLocations(), fetchGithubReleaseCatalog(), githubNextPage(), isAllowedGithubReleaseAssetUrl(), releaseCatalogState(), incomingShareId(), boundedText(), describeSource() (+168 more)
+Cohesion: 0.03
+Nodes (156): fetchGithubReleaseCatalog(), githubNextPage(), isAllowedGithubReleaseAssetUrl(), releaseCatalogState(), incomingShareId(), readBundleSource(), stableSourceVerdict(), sharedReleaseCacheRoot() (+148 more)
 
 ### Community 19 - "DeviceScope"
-Cohesion: 0.11
-Nodes (10): FolderStoreTest, Permissions, Storage, ManagedFolderAccessTest, Storage, DeviceScope, FolderStore, Grant (+2 more)
+Cohesion: 0.07
+Nodes (14): FolderStoreTest, Permissions, Storage, ManagedFolderAccessTest, Permissions, Storage, DeviceScope, FolderStore (+6 more)
 
-### Community 20 - "transferAdmissions.ts"
+### Community 20 - "isCustomMongoEndpointActive"
 Cohesion: 0.02
-Nodes (169): Device Sync and File Locations, pull(), completeAttachmentUpload, signAttachmentUploadParts, startAttachmentUpload, BACKUP_WORKSPACE_BYTES, CLOUD_BACKUP_SCRATCH_BYTES, openCloudBackupTree() (+161 more)
+Nodes (217): ATTACHMENT_UPLOAD_TTL_MS, AttachmentTransferAuthority, completeAttachmentUpload, signAttachmentUploadParts, startAttachmentUpload, fenceAccountSession(), assertOrdinaryRestoreDestination(), conflict() (+209 more)
 
-### Community 21 - "String"
-Cohesion: 0.02
-Nodes (91): AccessibilityProbeResult, responded, timedOut, unavailable, ApplicationControlAction, forceQuit, quit, restart (+83 more)
+### Community 21 - "AccessibilityElementReference"
+Cohesion: 0.06
+Nodes (35): AccessibilityChildrenPage, AccessibilityElementMetadata, AccessibilityElementReference, AccessibilityTextValue, DesktopChatAccessibilityBackend, DesktopChatAccessibilityCapabilities, DesktopChatAccessibilityConnector, DesktopChatAccessibilityError (+27 more)
 
 ### Community 22 - "tokenRequestCore.ts"
-Cohesion: 0.12
-Nodes (25): AGENT_REQUEST_CLAIM_STALE_MS, AGENT_REQUEST_DEFAULT_EXPIRY_MS, AGENT_REQUEST_KINDS, AGENT_REQUEST_MIN_SECRET_LENGTH, AGENT_REQUEST_PENDING_MS, AGENT_REQUEST_RESULT_MS, agentPresetScopes(), AgentRequestCreateInput (+17 more)
+Cohesion: 0.11
+Nodes (28): AGENT_REQUEST_CLAIM_STALE_MS, AGENT_REQUEST_DEFAULT_EXPIRY_MS, AGENT_REQUEST_KINDS, AGENT_REQUEST_MIN_SECRET_LENGTH, AGENT_REQUEST_PENDING_MS, AGENT_REQUEST_RESULT_MS, agentPresetScopes(), AgentRequestCreateInput (+20 more)
 
-### Community 23 - "useDrawer.tsx"
-Cohesion: 0.01
-Nodes (470): Fix, UI, Debugging log, PR #67 — Profile composer + Thingtime posts 🌀 + Filters ▸ Advanced search, What shipped, option(), canonicalPostTags(), CurrentPageBuilder (+462 more)
+### Community 23 - "shellContext.tsx"
+Cohesion: 0.02
+Nodes (188): Design, FeedAuthor, Icon(), iconEmoji(), UNKNOWN_ICON, MarketingPublicationStatus(), base, render() (+180 more)
 
 ### Community 24 - "registry.ts"
 Cohesion: 0.01
-Nodes (295): Components Library PR Note, Debugging history worth keeping, Follow-on, PR #291 — Components library: /components page, component thing kind, 1000-component catalog, Round 2 (owner feedback): families + deep links, Shape of the change, The catalog + generation pipeline, Validation (+287 more)
+Nodes (323): Components Library PR Note, Debugging history worth keeping, Follow-on, PR #291 — Components library: /components page, component thing kind, 1000-component catalog, Round 2 (owner feedback): families + deep links, Shape of the change, The catalog + generation pipeline, Validation (+315 more)
 
 ### Community 25 - "folder-sync.cjs"
 Cohesion: 0.04
-Nodes (66): deviceLimits(), ACTIONS, { BATCH_FAILURE_FIELDS }, boundedJson(), DesktopFolderSync, { governorFor, limits: resourceLimits, deviceLimits }, identifier(), nativeFailureCodes (+58 more)
+Nodes (77): ACTIONS, { BATCH_FAILURE_FIELDS }, boundedJson(), DesktopFolderSync, { governorFor, limits: resourceLimits, deviceLimits }, identifier(), nativeFailureCodes, { normalizeEndpointUrl } (+69 more)
 
 ### Community 26 - "auth/users.ts"
 Cohesion: 0.02
-Nodes (282): Where the code lives, Post view stats and private views, Design decisions, PR #164 — Crypto: password hasher + paste-ready mongosh rotate snippet 🔐, The "missing local lopu user" question, Verification, What it is, What it adds (+274 more)
+Nodes (229): Where the code lives, What it adds, Implementation trail, PR #65 — Everything is a thing: satellite collections collapse into things, Self-review round 1 (8-finder pass, commit 4b56c57), Self-review round 2 (regression pass on round-1 fixes, commit 49c73ae), Shape, Verification highlights (all live against the dev stack) (+221 more)
 
-### Community 27 - "ThingtimeNodeError"
+### Community 27 - "ThingtimeNodeController"
 Cohesion: 0.02
-Nodes (81): MacSyncConditions, AccountRuntime, AppDelegate, MultiAccountControlPlaneRuntime, NodeControllerRelay, CommandJournal, CommandJournalEntry, CommandJournalSnapshot (+73 more)
+Nodes (55): CommandJournal, CommandJournalSnapshot, ControlPlaneClient, PairingClaimProof, PairingClaimRequest, PairingClaimResponse, PairingDeviceDescriptor, PairingPrepareRequest (+47 more)
 
-### Community 28 - "TimelineHost.tsx"
-Cohesion: 0.04
-Nodes (123): clip(), Completion, createTimelineExplainer(), dependencies, explainTimelineEntry, line(), parents, sources (+115 more)
+### Community 28 - "quietStyle"
+Cohesion: 0.07
+Nodes (58): One system, three entry points, PageAppDataNotice(), agreedNow(), Choice, PageDelegationContext, PageDelegationNotice(), PageDelegationState, action (+50 more)
 
 ### Community 29 - "routeSchedule.independent.solver.test.ts"
 Cohesion: 0.08
-Nodes (58): Collapsed, collapseGroup(), Conflict, dateAfter(), datesFollowRules(), expandGroupInPlan(), expandInput(), expandPlan() (+50 more)
+Nodes (54): Collapsed, collapseGroup(), Conflict, dateAfter(), datesFollowRules(), expandGroupInPlan(), expandInput(), expandPlan() (+46 more)
+
+### Community 30 - "org.junit.Test"
+Cohesion: 0.03
+Nodes (7): NativeUploadServiceTest, FolderRangeSinkTest, FolderRangeSourceTest, NativeUploadContinuationTest, WriteApprovalTest, wrap(), Android current-file upload continuation
 
 ### Community 31 - ".performFolderRequest"
 Cohesion: 0.02
-Nodes (59): Explicit History Exports, MobileSyncInstalledTests, Native Cloud Download Ranges, NativeFileSession, THINGTIME_NATIVE_CLOUD_STAGING_TEST=1, THINGTIME_SYNC_INSTALLED_ACCEPTANCE=1, .payload, FileExportBridge (+51 more)
+Nodes (46): FileUploadPartSource, .payload, FileExportBridge, InventoryCaptureJob, .completedBackup, .descriptor, InventoryCaptureProgress, LegacyClientUpgrade (+38 more)
 
-### Community 32 - "useApi"
-Cohesion: 0.01
-Nodes (404): Derived Thing metadata, TESTING.md checklist, thingMetadata.ts, Thing storage guide, Debugging notes, How it works, PR #1689 — Draw the app layout as a Builder page, Verification (+396 more)
+### Community 32 - "apiFailure.ts"
+Cohesion: 0.03
+Nodes (86): createThingtimeCapabilityChecker(), IncompatibleThingtimeCapabilityError, originalWindow, request(), requestEvents(), toQuery(), useDeviceApi(), useDismissLopu() (+78 more)
 
 ### Community 33 - "PhotoLibraryReader"
 Cohesion: 0.03
-Nodes (58): Asset, Attempt, Deferred, DeferredCandidate, OrderedSelection, .checkpoint, PhotoBackupQueue, .attemptsDirectory (+50 more)
+Nodes (57): Asset, Attempt, Deferred, DeferredCandidate, OrderedSelection, .checkpoint, PhotoBackupQueue, .attemptsDirectory (+49 more)
 
-### Community 34 - "useLopu"
+### Community 34 - "PostCard.tsx"
 Cohesion: 0.01
-Nodes (496): Where the code lives, UI entry points, Design, Client, activityCatalog, activityEvents(), activityInterval(), ActivityIntervalOptions (+488 more)
+Nodes (340): Where the code lives, UI entry points, Client, PostAsSelect(), EmojiData, EmojiEntry, EmojiGroup, GROUP_TAB_EMOJI (+332 more)
 
 ### Community 35 - "logoVariants.ts"
-Cohesion: 0.07
-Nodes (58): PR #129 — /branding brand-resources redesign note, Gotchas hit while validating, PR #129 — /branding brand-resources redesign, Validation, What shipped in round 2, How it is put together, BrandExportOptions, buildExportSvg() (+50 more)
+Cohesion: 0.06
+Nodes (68): PR #129 — /branding brand-resources redesign note, Gotchas hit while validating, PR #129 — /branding brand-resources redesign, Validation, What shipped in round 2, How it is put together, socialCardLogoSvg(), BrandExportOptions (+60 more)
 
 ### Community 36 - "importTransfer.ts"
-Cohesion: 0.05
-Nodes (75): applyAttachmentAnnotationPatch(), attachmentStore, prepareRecordingImport(), persist(), recordErrorLog(), PublicError, emojiImageToString(), DEFAULT_FEATURE_LIMITS (+67 more)
+Cohesion: 0.04
+Nodes (88): m(), Accounted archive storage writer — 2026-09-12, getOwnedAlgorithmTransfer(), importAlgorithmTransfer(), AlgorithmTransferContent, parseAlgorithmTransfer(), record(), MAX_CUSTOM_EMOJI_ATTACHMENT_BYTES (+80 more)
 
 ### Community 37 - "lopuChatStore.ts"
-Cohesion: 0.02
-Nodes (214): lopuAccessMode, isRunningLopuChatTask(), continuationContext(), lopuManagement, WebpageTarget, getAiTaskContextKey(), getAiTasks(), sendAiTaskNote() (+206 more)
+Cohesion: 0.03
+Nodes (178): lopuAccessMode, isRunningLopuChatTask(), getAiTaskContextKey(), getAiTasks(), sendAiTaskNote(), readServerStreaming(), readStreaming(), useLopuStreamingActivity() (+170 more)
 
-### Community 38 - "AdminDashboard.tsx"
-Cohesion: 0.04
-Nodes (102): FEATURE_LIMIT_GROUPS, FEATURE_LIMIT_META, FeatureLimitField, ACCOUNT_QUOTA_FIELDS, currencyMinorUnitFactor(), speedTestAllowanceLabel(), SubscriptionTierDescriptor, TIER_ALLOWANCE_FIELDS (+94 more)
-
-### Community 39 - "actions/execute.ts"
+### Community 38 - "SearchPage.tsx"
 Cohesion: 0.02
-Nodes (205): Authorization helper, Decisions to respect, Sharing and audiences, Tests, Changing a limit, C. Per-item sharing of a parent, Batched ACL-chain lookup pattern, buildSummaryContext issues six sequential round trips where three of them are independent (+197 more)
+Nodes (218): Debugging log, PR #67 — Profile composer + Thingtime posts 🌀 + Filters ▸ Advanced search, What shipped, ACCOUNT_QUOTA_FIELDS, currencyMinorUnitFactor(), speedTestAllowanceLabel(), SubscriptionTierDescriptor, TIER_ALLOWANCE_META (+210 more)
+
+### Community 39 - "isFail"
+Cohesion: 0.03
+Nodes (132): Evidence ledger, Lopu review round 2 — 2026-09-03, PR #578 — App suites: Pokeworld + StarsAlign on Thingtime, Verification, What an "app" is here, AppFail, byLink(), forkApp (+124 more)
 
 ### Community 40 - "timeline"
 Cohesion: 0.04
-Nodes (56): Contextual notes and Lopu explanations — 2026-10-13, Delivery and acceptance ledger, Fable 5.1 browser integration (2026-09-29), Folder placement increment — 2026-09-27, History-to-Thing database identity — 2026-09-28, Home and selected database history — 2026-09-28, Known Action outcome recovery — 2026-09-30, Named branch field checkout — 2026-09-28 (+48 more)
+Nodes (56): Contextual notes and Lopu explanations — 2026-10-13, Delivery and acceptance ledger, Direct named branch lookup — 2026-09-28, Fable 5.1 browser integration (2026-09-29), Folder placement increment — 2026-09-27, History-to-Thing database identity — 2026-09-28, Home and selected database history — 2026-09-28, Known Action outcome recovery — 2026-09-30 (+48 more)
 
 ### Community 41 - "LopuHost.tsx"
 Cohesion: 0.04
-Nodes (128): Chip(), describeProviderKey(), EMPTY_DEFAULTS, errorMessage(), KEY_STATE_MARKS, KEY_STATE_TONES, LopuModelsEditor(), normalizeDefaults() (+120 more)
+Nodes (109): Chip(), describeProviderKey(), EMPTY_DEFAULTS, errorMessage(), KEY_STATE_MARKS, KEY_STATE_TONES, LopuModelsEditor(), normalizeDefaults() (+101 more)
 
-### Community 42 - "rateLimit.ts"
-Cohesion: 0.23
-Nodes (12): FALLBACK_MUSINGS, wishSlotMusing(), hasLopuAiProviderConfigured, activeRequestsExpr(), consumeLopuMusingQuota(), firstHeaderIp(), getRequestIp(), hashIp() (+4 more)
+### Community 42 - "useWebpage.ts"
+Cohesion: 0.03
+Nodes (137): Debugging notes, PR #1689 — Draw the app layout as a Builder page, Verification, Why, requiresCollectionPagingContract(), adoptsRefresh(), canAdoptSavedWebpage(), COMPONENT_CONFLICT_MESSAGE (+129 more)
 
 ### Community 43 - "ThingtimeWatchAttachmentUploader"
-Cohesion: 0.06
-Nodes (27): ThingtimeWatchAttachmentMetadata, .transferDictionary, ThingtimeWatchAttachmentTransfer, ThingtimeWatchAttachmentTransferError, .errorDescription, invalidContentType, invalidFilename, invalidMetadata (+19 more)
+Cohesion: 0.10
+Nodes (16): Dictionary, Pending, PreparedPart, Result, .transferDictionary, ThingtimeWatchAttachmentUploader, .inboxDirectory, ThingtimeWatchAttachmentUploadError (+8 more)
 
 ### Community 44 - "ThingFields.tsx"
 Cohesion: 0.04
-Nodes (76): BlockErrorBoundary, addedNote(), describeField(), fieldsScope(), state(), webUrl(), OwnRows, bareInput (+68 more)
+Nodes (79): framer-motion, ShellCommandHandler, DEFAULT_SHELL_FIELDS, DEFAULT_SHELL_NESTED, EXAMPLE_SHELL_FIELDS, holder, ShellFieldRow, ShellFieldsScope (+71 more)
 
 ### Community 45 - "Sendable"
-Cohesion: 0.01
-Nodes (236): Item, Kind, photo, video, Progress, DeviceSyncResourcePolicy, PasswordPasskeySelectionSummary, Data (+228 more)
+Cohesion: 0.02
+Nodes (178): Item, Kind, photo, video, DeviceSyncResourcePolicy, PasswordConnectionStatus, connected, differentSession (+170 more)
 
 ### Community 46 - "uploadBatch.ts"
 Cohesion: 0.04
-Nodes (114): attachmentIdForRequest(), service, admitBatchProvider, admitFolderRoot, BATCH_BUDGET, BATCH_PHASE_COST, chargeBatch, createBatchBudget() (+106 more)
+Nodes (112): attachmentIdForRequest(), admitBatchProvider, admitFolderRoot, BATCH_BUDGET, BATCH_PHASE_COST, chargeBatch, createBatchBudget(), createBatchProviderAdmission() (+104 more)
 
 ### Community 47 - "Foundation"
-Cohesion: 0.01
-Nodes (86): ActivityKit, AppKit, NativeFilesystemContinuity, EmbeddedFixture, PasswordDeviceVerification, PasswordProviderIdentity, .aaguidBytes, PasswordTestProtocol (+78 more)
+Cohesion: 0.02
+Nodes (53): ActivityKit, AppKit, NativeFilesystemContinuity, EmbeddedFixture, AppleFileSync, ApplicationServices, ARKit, AuthenticationServices (+45 more)
 
 ### Community 48 - "connections/providers.ts"
-Cohesion: 0.01
-Nodes (321): RFC-6749, RFC-7526, jose, createMongoChatGPTPlanStorage(), MongoChatGPTPlanStorage, MongoDependencies, Row, origin() (+313 more)
+Cohesion: 0.02
+Nodes (276): RFC-6749, RFC-7526, jose, createMongoChatGPTPlanStorage(), MongoChatGPTPlanStorage, MongoDependencies, Row, applyPasswordReset() (+268 more)
 
 ### Community 49 - "subspaces.ts"
 Cohesion: 0.02
-Nodes (274): agentReporting(), coordinateReporting(), CoordinationRead, fail(), isPrivateCoordinationPost(), isSubspacePostAcl(), privateCoordinationProjection(), readCoordinationAsOwner() (+266 more)
+Nodes (259): Evidence ledger, Data model (everything is a thing — FUNDAMENTALS §3), Known limits (stated, not hidden), Server, Subspaces 🪐 — Reddit-style communities + up/down votes 🔼, Verification, What shipped, sort() (+251 more)
 
-### Community 50 - "nativePhotoRunView.ts"
+### Community 50 - "PhotoAutomationControls.tsx"
 Cohesion: 0.04
-Nodes (82): backgroundEndLabels, bytes(), captureTime, count(), discoveryLabel(), eventTime, failureOperationLabels, nativePhotoActivityDisplay() (+74 more)
+Nodes (89): SyncConfigurationForm(), blocks, decimalBytes(), displayBytes(), Draft, draftFrom(), legacyLabels, notificationHelp (+81 more)
 
-### Community 51 - "withHomeMongoTransaction"
+### Community 51 - "accounting.ts"
 Cohesion: 0.02
-Nodes (240): Gift Invites, Database — connection lifecycle and cold start, AI_MODEL_PRICING, AiModelPrice, AiModelPricingPublic, anthropic(), creditsToMicros(), formatCredits() (+232 more)
+Nodes (204): Gift Invites, AI_MODEL_CATALOG_IDS, AI_MODEL_PRICING, AiModelPrice, AiModelPricingPublic, anthropic(), creditsToMicros(), formatCredits() (+196 more)
 
 ### Community 52 - "collections.ts"
 Cohesion: 0.01
-Nodes (435): Fundamentals (read first), Context, PR #162 — Fix index bootstrap retries after PRs #159 and #161, Resolution, Validation, PR 195 — Contextual reaction and migration errors, Private Migration Diagnostics, Verification (+427 more)
+Nodes (317): Fundamentals (read first), 1. Where we are today (post PR #157/#159/#161, measured 2026-08-08), 2. Constraints this design must respect, 3. Primitives we already own (this matters — most of the plumbing exists), 4. The shape of the problem: reads vs writes, own-data vs global-data, 5.1 Option A — Read-local, write-global (multi-region replica set) ⭐ recommended next step, 5.2 Option B — A + write forwarding (single-hop remote writes), 5.3 Option C — Zone-sharded Global Cluster ("true" sharding) (+309 more)
 
-### Community 53 - "4. 🔧 THE FIX LIST — 12 review findings (do these next)"
-Cohesion: 0.15
-Nodes (12): runSearch(), 0. TL;DR — where things stand, 1. What Lopu asked for (verbatim intent) — all delivered, 3. Live verification already done (so you know the happy paths work), 4. 🔧 THE FIX LIST — 12 review findings (do these next), 6. How to resume (checklist for the next chat), FIX 3 — schema-scope "locked chip" logic too broad  *(CONFIRMED; finding #9)*, FIX 5 — `?schema=` deep-link resolution races the mount search  *(PLAUSIBLE; finding #1)* (+4 more)
+### Community 53 - "16 — Full-power app namespaces"
+Cohesion: 0.17
+Nodes (12): manifest(), theme(), Changed, 16 — Full-power app namespaces, Consent surface (unchanged — deliberately), Docs / logs / tests to move in the same PR, Explicitly deferred (logged, not forgotten), KV compat + warm-ups (+4 more)
 
-### Community 54 - "workspaces.ts"
-Cohesion: 0.08
-Nodes (59): listUserVault(), revealUserVaultValue(), loadWorkspaceAccess(), MAX_WORKSPACE_RECORDS, readAccess(), reads, serviceMemberId(), serviceStableId() (+51 more)
+### Community 54 - "userVault.ts"
+Cohesion: 0.06
+Nodes (78): AI_WATERFALL_SYSTEM_TYPE, parseSavedWaterfallInput(), filter(), listSavedWaterfalls(), project(), saveWaterfall(), assertGroup(), createUserVaultGroup() (+70 more)
 
 ### Community 55 - "behaviourSuites.ts"
-Cohesion: 0.04
-Nodes (63): pickSuiteExamples(), agentTasksSuite, branchwoodSuite, dustedSuite, gardenSuite, pokeworldSuite, snapquestSuite, starsalignSuite (+55 more)
+Cohesion: 0.05
+Nodes (47): seededSuiteCount(), agentTasksSuite, APP_SLUG_PREFIX, APP_SUITES, ArgSpec, BEHAVIOUR_SUITES, getBehaviourSuite(), InputSpec (+39 more)
 
 ### Community 56 - "format.ts"
-Cohesion: 0.04
-Nodes (92): @noble/hashes, canonicalLinkedAttachmentUrl(), LinkedAttachmentMediaKind, linkedMediaTypeForUrl(), linkedUrlExtension(), THINGTIME_CAPABILITY_MANIFEST_PATH, png, png (+84 more)
+Cohesion: 0.05
+Nodes (90): @noble/hashes, LinkedAttachmentMediaKind, THINGTIME_CAPABILITY_MANIFEST_PATH, png, png, ThingValueTransferDialog(), render(), checkStyle() (+82 more)
 
 ### Community 57 - "actionExpressions.ts"
-Cohesion: 0.07
-Nodes (54): ActionRunArgs, buildActionRunBody(), authored, capList(), capProjectedText(), capText(), catalogueSignature(), compare() (+46 more)
+Cohesion: 0.06
+Nodes (57): ActionRunArgs, buildActionRunBody(), authored, WebpageCrystal, capList(), capProjectedText(), capText(), catalogueSignature() (+49 more)
 
 ### Community 58 - "useAgentSession.ts"
-Cohesion: 0.08
-Nodes (45): agentSessionCacheKey(), CachedAgentSession, isMessage(), readAgentSessionCache(), restoreAgentSessionCache(), token(), writeAgentSessionCache(), activityFromEvent() (+37 more)
+Cohesion: 0.07
+Nodes (46): PublicDeviceEvent, agentSessionCacheKey(), CachedAgentSession, isMessage(), readAgentSessionCache(), restoreAgentSessionCache(), token(), writeAgentSessionCache() (+38 more)
 
 ### Community 59 - "MobileFolderInventory"
-Cohesion: 0.02
-Nodes (87): MobileFolderIgnoreRules, Rule, Token, any, globstar, globstarSlash, literal, members (+79 more)
+Cohesion: 0.03
+Nodes (71): MobileFolderIgnoreRules, Rule, Token, any, globstar, globstarSlash, literal, members (+63 more)
 
 ### Community 60 - "LopuChatView.tsx"
-Cohesion: 0.05
-Nodes (66): ComposerDraft, ComposerDraftAction, composerDraftReducer(), ComposerTranscript, EMPTY_COMPOSER_DRAFT, LOPU_MAX_MESSAGE_CHARS, dictate(), LopuSelectedThing (+58 more)
+Cohesion: 0.03
+Nodes (111): ComposerDraft, ComposerDraftAction, composerDraftReducer(), ComposerTranscript, EMPTY_COMPOSER_DRAFT, LOPU_MAX_MESSAGE_CHARS, dictate(), LopuSelectedThing (+103 more)
 
 ### Community 61 - "delegatedRun.ts"
 Cohesion: 0.03
-Nodes (154): Choosing what is included, Keeping access after the owner's own edits, One run per request id, Reads when a shared page opens, Run grants, The smallest missing primitives, GET links, How a run is admitted (+146 more)
+Nodes (155): Open questions, Security questions to settle first, Sharing a Builder app with per-viewer data (2026-12-22), The request, The smallest missing primitives, What exists today, GET links, How a run is admitted (+147 more)
 
 ### Community 62 - "test-agent-desktop-relay.cjs"
 Cohesion: 0.01
-Nodes (183): Build the immutable full-app image, Focused regression checks, Noninteractive native regression lane, Signed Mac sync acceptance with a private backend, Start and control the same browser/backend, Synthetic identity and real native acceptance, Task-owned native viewer for approved test credential entry, BrowserBundles (+175 more)
+Nodes (165): iPhone Photos automation, Paired File Sync transfer admissions, Persistent background file transport, Build the immutable full-app image, Focused regression checks, Noninteractive native regression lane, Signed Mac sync acceptance with a private backend, Start and control the same browser/backend (+157 more)
 
 ### Community 63 - "pagedRunJournal.ts"
-Cohesion: 0.04
-Nodes (134): Upload Order Preferences, /api/v1/files protected file writer, MobileSyncConnections transport, createPagedCloudSyncPort, Browser IndexedDB sync journal (v1–v7), advanceSyncBaselinePair(), validatePagedCheckpointHead(), MAX_SYNC_EXCLUSIONS (+126 more)
+Cohesion: 0.02
+Nodes (223): Upload Order Preferences, advanceSyncBaselinePair(), PAGED_CHECKPOINT_HEADS, PagedCheckpointHead, SyncBaselinePair, SyncCheckpoint, validatePagedCheckpointHead(), CloudInventoryRoot (+215 more)
 
-### Community 64 - "PasswordManager.tsx"
-Cohesion: 0.01
-Nodes (352): passwords/icons.ts, Client and UI (`remix/app/passwords/`, `remix/app/components/Passwords/`), jsqr, BROWSER_EXTENSION_ACCOUNT_BLOCKS, BROWSER_EXTENSION_ACCOUNT_FOOTER, BrowserExtensionAccountBridge(), BrowserExtensionAccounts(), BROWSER_PASSWORD_FILL_BLOCKS (+344 more)
+### Community 64 - "passwordVaultBlocks.ts"
+Cohesion: 0.05
+Nodes (101): PASSWORD_PREVIEW_BLOCKS, accessBlocks(), action(), alert(), avatar(), badge(), BUILT_IN_SCOPES, button() (+93 more)
 
-### Community 65 - "algorithms.ts"
-Cohesion: 0.09
-Nodes (53): algorithmStorageCas(), algorithmThingToDoc(), createAlgorithm(), CreateAlgorithmInput, Fail, FeedAlgorithmDoc, findOwnedAlgorithm(), findOwnedAlgorithmWithEra() (+45 more)
+### Community 65 - "LeasedCommand"
+Cohesion: 0.06
+Nodes (25): ConnectorProjectReference, CommandExecutionReport, CommandLeaseBatch, CommandLeaseRequest, CommandReportStatus, failed, succeeded, uncertain (+17 more)
 
 ### Community 66 - "deployments/sync.ts"
-Cohesion: 0.09
-Nodes (44): authTokenFromSetCookies(), ipv4Blocked(), ipv6Blocked(), ipv6Groups(), isBlockedDeploymentAddress(), isBlockedDeploymentHostname(), isLocalHostname(), isUsableRemoteIdentity() (+36 more)
+Cohesion: 0.06
+Nodes (56): Checks, Known limits, Not verified, Private app data folder, Review rounds, Security model, Versions, What it adds (+48 more)
 
 ### Community 67 - "scripts"
 Cohesion: 0.01
-Nodes (255): scripts, audit:web-platform, backup:cloud, backup:replica, backup:vault, benchmark:builder-lists, benchmark:route-quality, branding-assets (+247 more)
+Nodes (256): scripts, audit:web-platform, backup:cloud, backup:replica, backup:vault, benchmark:builder-lists, benchmark:route-quality, branding-assets (+248 more)
 
 ### Community 68 - "android.content.Context"
-Cohesion: 0.07
-Nodes (10): DeviceLiveTest, FileHistoryAcceptance, KeystoreDeviceStoreTest, NativeTrashAcceptance, NativeUploadBackgroundAcceptance, NativeVersionAcceptance, PhotoBackupAcceptance, SyncDeletionAcceptance (+2 more)
+Cohesion: 0.06
+Nodes (16): DeviceLiveTest, FileHistoryAcceptance, KeystoreDeviceStoreTest, NativeTrashAcceptance, NativeUploadBackgroundAcceptance, NativeVersionAcceptance, PhotoBackupAcceptance, SyncDeletionAcceptance (+8 more)
 
 ### Community 69 - "NativeDeferredUpload"
-Cohesion: 0.02
-Nodes (63): DeferredProcessingScheduler, DeferredProcessingTask, .expiration, NativeDeferredUpload, NativeDeferredUploadRecord, .configuration, .rootId, NativeDeferredUploadScheduling (+55 more)
+Cohesion: 0.03
+Nodes (37): DeferredProcessingScheduler, DeferredProcessingTask, .expiration, Failure, .errorDescription, pausePersistence, NativeDeferredUpload, NativeDeferredUploadRecord (+29 more)
 
 ### Community 70 - "things-and-folders.md"
-Cohesion: 0.03
-Nodes (87): Things API Capability 1.52.1, Things Bulk Capability 1.7.2, Things Export Capability 1.16.1, History Browser, Contextual History Panel, Compiled Device Folder Replica Fixture, Device Sync Resources, Account Drafts and Templates (+79 more)
+Cohesion: 0.04
+Nodes (66): Things API Capability 1.52.1, Things Bulk Capability 1.7.2, Things Export Capability 1.16.1, History Browser, Contextual History Panel, Compiled Device Folder Replica Fixture, Device Sync Resources, Account Drafts and Templates (+58 more)
 
 ### Community 71 - "adminRowQuery.ts"
-Cohesion: 0.09
-Nodes (46): adminFilterValueForOperatorChange(), AdminRowField, adminRowFieldExists(), AdminRowFieldKind, AdminRowFieldOption, adminRowMatchesFilter(), AdminRowQuery, AdminRowSort (+38 more)
+Cohesion: 0.14
+Nodes (32): adminFilterValueForOperatorChange(), adminRowFieldExists(), AdminRowFieldOption, adminRowMatchesFilter(), applyAdminRowQuery(), asBoolean(), asDateMs(), asNumber() (+24 more)
 
-### Community 72 - "src/watch.rs"
-Cohesion: 0.07
-Nodes (21): EventFilter, filter(), MAX_CACHED_FOLDERS, volume_of(), enumerate(), list(), Page, unavailable() (+13 more)
+### Community 72 - "src/backup.rs"
+Cohesion: 0.04
+Nodes (41): Entry, Event, Complete, Entry, Hello, Ignored, Indexed, Resources (+33 more)
 
 ### Community 73 - "namespace.ts"
-Cohesion: 0.01
-Nodes (420): Evidence ledger, Aliases, Contracts and fixtures, Passkeys, Usernames, What changed, Shape of the change, listLinkedAppClientIds() (+412 more)
+Cohesion: 0.02
+Nodes (228): Shape of the change, request, result, appStoragePolicyOf(), admitAppAndUserStorage(), AppStorageReservation, DualStorageAdmission, effectiveAppUserAllowance() (+220 more)
 
 ### Community 74 - "verify-vercel-output.mjs"
-Cohesion: 0.02
-Nodes (150): resolveSsoHub(), SSO_HUB_CACHE_KEY, ssoHubDisplayName(), SsoHubEnvironment, validOrigin(), FIRST_PARTY_SSO_HUB_ORIGINS, SSO_HUB_DEVELOP, SSO_HUB_PRODUCTION (+142 more)
+Cohesion: 0.01
+Nodes (159): resolveSsoHub(), SSO_HUB_CACHE_KEY, SsoHubEnvironment, validOrigin(), FIRST_PARTY_SSO_HUB_ORIGINS, SSO_HUB_DEVELOP, SSO_HUB_PRODUCTION, LINK_PREVIEW_FRAME_ORIGINS (+151 more)
 
 ### Community 75 - "FileSyncOwnerScope"
-Cohesion: 0.02
-Nodes (63): Shared Apple file synchronization, FileSyncOwnerScope, .key, skipped, Grant, MobileFolderStore, WriteApproval, MobileSyncStaging (+55 more)
+Cohesion: 0.03
+Nodes (45): Shared Apple file synchronization, FileSyncOwnerScope, .key, skipped, Grant, MobileFolderStore, WriteApproval, .fields (+37 more)
 
 ### Community 76 - "deviceTypes.ts"
-Cohesion: 0.07
-Nodes (43): AudioLevelControl(), DeviceAudioControls, DeviceAudioControlsProps, percent(), routeConfig, RouteKind, RouteMenu(), DevicePolicyMenuItem (+35 more)
+Cohesion: 0.06
+Nodes (49): AudioLevelControl(), DeviceAudioControls, DeviceAudioControlsProps, percent(), routeConfig, RouteKind, RouteMenu(), DeviceNetworkControls (+41 more)
 
 ### Community 77 - "lopuTurnCore.ts"
 Cohesion: 0.04
-Nodes (109): load(), ndjson(), replies, stops, lopuEyebrowSx, ConfirmBlock(), ConfirmButton(), DetailsBlock() (+101 more)
+Nodes (95): ConfirmBlock(), ConfirmButton(), DetailsBlock(), LopuToolCallRow(), LopuToolCard(), patchCaption(), RowButton(), rowFrame (+87 more)
 
 ### Community 78 - "SafeActionKind"
-Cohesion: 0.02
-Nodes (102): IOKit.pwr_mgt, ShareTests, .content, DeviceScript, commands, ActionEnvelope, SystemRemoteInput, ActionOrigin (+94 more)
+Cohesion: 0.04
+Nodes (58): SafeActionContext, SafeActionKind, activateApplication, clickPointer, connectWiFi, disconnectWiFi, filesystem, forceTerminateApplication (+50 more)
 
 ### Community 79 - "thingtime-node-bridge.cjs"
-Cohesion: 0.05
-Nodes (90): compatibilityError(), ALLOWED_SIGNATURE_MODES, assertExpectedEntitlements(), assertNodeEntitlements(), boundedJson(), boundedString(), buildLaunchAgentPlist(), byteLength() (+82 more)
-
-### Community 80 - "devices/deviceCore.ts"
 Cohesion: 0.03
-Nodes (99): ALWAYS_APPROVAL_DEVICE_COMMANDS, bounded(), boundedInteger(), commandMessageText(), ConnectorInput, containsUnsafeInputControl(), CursorPageInput, DEVICE_APPROVAL_STATUSES (+91 more)
+Nodes (119): compatibilityError(), encodeBatchInput(), FolderBatchStream, invalid(), ALLOWED_SIGNATURE_MODES, assertExpectedEntitlements(), assertNodeEntitlements(), boundedJson() (+111 more)
 
-### Community 81 - "browserActionRuntime.ts"
-Cohesion: 0.04
-Nodes (92): Private app data folder, Fail, validateRunInputs(), runAction(), createFirstPartyActionHost(), executeFirstPartyAction(), Options, requireVersion() (+84 more)
+### Community 80 - "icons.test.ts"
+Cohesion: 0.17
+Nodes (20): passwords/icons.ts, sealPasswordIcon(), PasswordEntryIcon(), PasswordIconEditor(), PasswordIconEditorScope(), passwordIconBlocks, clearPasswordPreviewIcons(), fetchPasswordIcon() (+12 more)
+
+### Community 81 - "actions/execute.ts"
+Cohesion: 0.02
+Nodes (165): Private app data folder, Fail, validateRunInputs(), actionPermissionFail(), ActionBudget, ActionProgram, ActionRunError, ActionRunSummary (+157 more)
 
 ### Community 82 - "folder-upload-batch.test.cjs"
-Cohesion: 0.06
-Nodes (31): Closed host phase timing — 2026-10-21, actions, BATCH_FAILURE_FIELDS, batchCounts, closedRow(), codes, counts, failureCodes (+23 more)
+Cohesion: 0.05
+Nodes (32): Closed host phase timing — 2026-10-21, actions, BATCH_FAILURE_FIELDS, batchCounts, closedRow(), codes, counts, failureCodes (+24 more)
 
 ### Community 83 - "integrations.ts"
 Cohesion: 0.03
-Nodes (138): ADMIN_INTEGRATION_MAX_REQUEST_BYTES, ADMIN_INTEGRATION_MAX_RESPONSE_BYTES, ADMIN_INTEGRATION_SCHEMA_VERSION, asText(), configuredGenericHosts(), EndpointInput, EndpointProvider, EndpointWriteMode (+130 more)
+Nodes (150): ADMIN_INTEGRATION_MAX_REQUEST_BYTES, ADMIN_INTEGRATION_MAX_RESPONSE_BYTES, ADMIN_INTEGRATION_SCHEMA_VERSION, asText(), configuredGenericHosts(), EndpointInput, EndpointProvider, EndpointWriteMode (+142 more)
 
 ### Community 84 - "thingmon.ts"
-Cohesion: 0.02
-Nodes (258): Pokeworld (`schemas/appSuites/pokeworld.ts`, pack `packs/pokeworld/`), StarsAlign (`schemas/appSuites/starsalign.ts`, pack `packs/astro/`), The two apps, addProgress, addTodo, createTask, kit, readChildren() (+250 more)
+Cohesion: 0.04
+Nodes (79): choiceButton(), duePill(), bedCard(), el(), ifOp(), ifTruthy(), makeKit(), navComponent() (+71 more)
 
 ### Community 85 - "NativeUploadHttp.java"
-Cohesion: 0.06
-Nodes (13): Cookies, DeviceHttpTransport, NativeUploadHttp, RequestBody, SessionCookie, SessionCookieTest, Android bounded native FileExportBridge and AttachmentExport adapters, Android History exports verify authorized ranges before Save As and read back the provider document (+5 more)
-
-### Community 86 - "deviceLiveAi.ts"
 Cohesion: 0.05
-Nodes (108): DEVICE_PAIRING_PROOF_VERSION, NodeDeviceCommand, PublicDeviceApproval, DeviceCreateCommandRequest, DeviceNodeCommandRequest, DeviceNodeCommandResponse, DeviceNodeStateRequest, DeviceNodeStateResponse (+100 more)
+Nodes (25): Cookies, DeviceHttpTransport, NativeUploadHttp, RequestBody, SessionCookie, SessionCookieTest, Android bounded native FileExportBridge and AttachmentExport adapters, Android History exports verify authorized ranges before Save As and read back the provider document (+17 more)
 
-### Community 87 - "Mac download staging stream (2026-10-17)"
-Cohesion: 0.06
-Nodes (40): Account profile and preferences in independent snapshots — 2026-10-18, Account snapshot inventory foundation — 2026-10-17, Android binary download range regression — 2026-10-17, Android binary upload ranges (2026-10-17), Android current-file OS continuation — 2026-10-18, Android durable native upload parts, Android native whole-file uploads, Android native whole-file uploads — 2026-10-18 (+32 more)
+### Community 86 - "useDrawer.tsx"
+Cohesion: 0.01
+Nodes (302): Design, Fix, @emotion/react, useAutomationSwitch(), CommanderV2(), EasterEggs(), burstAtEvent(), burstConfetti() (+294 more)
 
-### Community 88 - "RecoveryRelease"
+### Community 87 - "ThingtimeNodeError"
+Cohesion: 0.02
+Nodes (59): IOBluetooth, IOKit, IOKit.ps, IOKit.pwr_mgt, IOKit.storage, ShareTests, DeviceScript, commands (+51 more)
+
+### Community 88 - "RecoveryComponent"
 Cohesion: 0.04
-Nodes (59): ThingtimeRecoveryApp, .body, RecoveryBuildDate, built, .label, unavailable, RecoveryBuildMetadata, .buildLabel (+51 more)
+Nodes (68): Workspace coverage, ThingtimeRecoveryApp, .body, fail(), RecoveryBuildDate, built, .label, unavailable (+60 more)
 
 ### Community 89 - "verify-signed-app.mjs"
-Cohesion: 0.03
-Nodes (91): archiveFor(), ARCHIVES, { createReadStream }, crypto, digest(), fs, NOTICES, path (+83 more)
+Cohesion: 0.02
+Nodes (94): archiveFor(), ARCHIVES, { createReadStream }, crypto, digest(), fs, NOTICES, path (+86 more)
 
 ### Community 90 - "indexer/src/lib.rs"
-Cohesion: 0.02
-Nodes (171): a_full_scan_never_undoes_live_saves_made_while_it_ran(), a_full_scan_that_finds_nothing_new_rewrites_nothing(), a_live_save_prunes_a_disconnected_source_without_a_full_scan(), a_stopped_full_scan_restarts_when_its_rules_change(), a_stopped_full_scan_resumes_where_it_left_off(), an_ejected_disk_leaves_the_index_without_recording_removals(), application_kind(), broad_fuzzy_fts_can_be_interrupted_by_its_time_budget() (+163 more)
+Cohesion: 0.03
+Nodes (155): a_full_scan_never_undoes_live_saves_made_while_it_ran(), a_full_scan_that_finds_nothing_new_rewrites_nothing(), a_live_save_prunes_a_disconnected_source_without_a_full_scan(), a_stopped_full_scan_restarts_when_its_rules_change(), a_stopped_full_scan_resumes_where_it_left_off(), an_ejected_disk_leaves_the_index_without_recording_removals(), application_kind(), broad_fuzzy_fts_can_be_interrupted_by_its_time_budget() (+147 more)
 
-### Community 91 - "ordinaryRestoreTransaction.ts"
-Cohesion: 0.10
-Nodes (33): Debugging notes, PR 991: Unified Timeline contextual messages, Debugging notes, PR #991 — Unified Timeline contextual messages: notes, Lopu explanations and system lines, Remaining acceptance work, Review round (adversarial five-lens review, fixed before merge), Verification record, canonical() (+25 more)
+### Community 91 - "garden.ts"
+Cohesion: 0.03
+Nodes (125): Action grammar v2 (`schemas/registry.ts`, `api/utils/actions/execute.ts`), addProgress, addTodo, createTask, kit, readChildren(), states, taskInput (+117 more)
 
 ### Community 92 - "typecheck-ratchet.mjs"
-Cohesion: 0.23
-Nodes (15): baselinePath, compilerFailure(), diagnosticsFrom(), escapeWorkflowCommand(), here, NEVER_TOLERATED_CODES, neverToleratedErrors(), remixDir (+7 more)
+Cohesion: 0.25
+Nodes (14): baselinePath, compilerFailure(), diagnosticsFrom(), escapeWorkflowCommand(), here, NEVER_TOLERATED_CODES, neverToleratedErrors(), remixDir (+6 more)
 
 ### Community 93 - "mobile-sync-editor.browser.tsx"
-Cohesion: 0.03
-Nodes (123): NativeFileRecovery(), NativeVersionRecovery(), Request, withDependencyIgnoreDefaults(), useUploadPriorities(), rules(), inventoryJournal(), progress() (+115 more)
+Cohesion: 0.05
+Nodes (42): MAX_SYNC_EXCLUSIONS, canonicalNativeScanExclusions(), isNativeScanExcluded(), captureBytes, captureChunk(), captureQA, captureReady, captureReceipts (+34 more)
 
 ### Community 94 - "mapbox.ts"
 Cohesion: 0.08
-Nodes (58): absent(), accuracies, Calendar, choice(), clockSeconds(), clockText(), confidences, constrainedOptimize() (+50 more)
+Nodes (59): absent(), accuracies, Calendar, choice(), clockSeconds(), clockText(), confidences, constrainedOptimize() (+51 more)
 
 ### Community 95 - "fail"
 Cohesion: 0.02
-Nodes (156): { createHash, randomUUID }, createNativePasswordApproval(), approve(), cancel(), finish(), requireSender(), { exactOrigin, targetScope, UUID, fail, PasswordBridgeError }, { createVaultTransport } (+148 more)
+Nodes (157): { createHash, randomUUID }, createNativePasswordApproval(), approve(), cancel(), finish(), requireSender(), { exactOrigin, targetScope, UUID, fail, PasswordBridgeError }, { createVaultTransport } (+149 more)
 
-### Community 96 - "SettingsContent.tsx"
+### Community 96 - "@chakra-ui/react"
 Cohesion: 0.02
-Nodes (175): Design, What changed, What changed, @simplewebauthn/browser, AuditRow, emptyEndpoint(), EndpointRow, eyebrow (+167 more)
+Nodes (146): Design, @chakra-ui/react, Attention(), Hamburger(), CachedBoard, CachedStrip, cacheKeyFor(), ExplorePage() (+138 more)
 
-### Community 97 - "webpageBlocks.ts"
+### Community 97 - "ref_react"
 Cohesion: 0.01
-Nodes (568): Admin Preview Retention Page, Preview Retention and PR Liveliness, Prefilled incoming shares, Where the code lives, Editable paged conflict review — 2026-10-19, Editable paged conflict review — 2026-10-19, Result, UI (+560 more)
+Nodes (707): Admin Preview Retention Page, Preview Retention and PR Liveliness, Where the code lives, Editable paged conflict review — 2026-10-19, Editable paged conflict review — 2026-10-19, Result, UI, Client and UI (`remix/app/passwords/`, `remix/app/components/Passwords/`) (+699 more)
 
 ### Community 98 - "acceptance-viewer.test.cjs"
 Cohesion: 0.05
@@ -2879,97 +2881,97 @@ Nodes (51): codes, exec(), { execFile }, failure(), fs, invoke, { loadBinding },
 Cohesion: 0.05
 Nodes (13): Binding, MobileDeviceLocation, .canUseLocation, .scope, .status, MobileLocationDriving, SystemMobileLocationDriver, .authorization (+5 more)
 
-### Community 100 - "listWindow.test.ts"
-Cohesion: 0.08
-Nodes (27): Debugging rounds, Decisions, Measured, PR #1611 — Builder lists behave like keyed React lists; scroll-to-element, transitions and agent-readable docs, Remaining acceptance, Tests, Why, MemoryStore (+19 more)
+### Community 100 - "SyncProgressViewer.tsx"
+Cohesion: 0.03
+Nodes (117): accountFileRestoreBytes.ts verifies current and historical byte ranges before stageCloudFileBytes, accountFileRestore.ts composes cloudFiles.commit and negotiates api.files 1.12.1 restore epochs, Reviewed account-file restore, Device sync and file locations (2026-10-22), Mac backup scan implementation, Referenced-by Parent Paths, backupCoverageBlocks, backupCoverageDisplay() (+109 more)
 
 ### Community 101 - "useLopuAccount.ts"
-Cohesion: 0.04
-Nodes (115): 4. Client, AccessSettingsEditor(), AccountRow(), Chip(), CREDIT_ENTRIES, CreditEntry, errorMessage(), inputSx (+107 more)
+Cohesion: 0.05
+Nodes (105): AccessSettingsEditor(), AccountRow(), Chip(), CREDIT_ENTRIES, CreditEntry, errorMessage(), inputSx, LOPU_ACCOUNTS_ANCHOR_ID (+97 more)
 
 ### Community 102 - "kindRenderersMedia.tsx"
 Cohesion: 0.04
-Nodes (187): 2026-07-15 — Review rounds 2 & 3 (recursive), inlineHtmlToText(), Avatar(), BodyText(), cardShell, CardTitle(), CoverArea(), DateBlock() (+179 more)
+Nodes (173): Avatar(), BodyText(), cardShell, CardTitle(), CoverArea(), DateBlock(), formatDateTime(), formatPrice() (+165 more)
 
 ### Community 103 - "domBridge.ts"
 Cohesion: 0.02
-Nodes (141): ANIMATION_CONSTRUCTORS, ANIMATION_ELEMENT_CALLS, ANIMATION_GLOBALS, ANIMATION_RECEIVER_POLICY, ANIMATION_STATIC, AnimationArg, ARIA_ELEMENT, ARIA_TEXT (+133 more)
+Nodes (142): ANIMATION_CONSTRUCTORS, ANIMATION_ELEMENT_CALLS, ANIMATION_GLOBALS, ANIMATION_RECEIVER_POLICY, ANIMATION_STATIC, AnimationArg, ARIA_ELEMENT, ARIA_REFERENCES (+134 more)
 
 ### Community 104 - "ThingtimeWatchStore"
-Cohesion: 0.03
-Nodes (71): .body, ThingtimeWatchAppDelegate, StorageError, encoding, .errorDescription, keychain, ThingtimeWatchAccount, .displayUsername (+63 more)
+Cohesion: 0.02
+Nodes (76): ThingtimeWatchAppDelegate, StorageError, encoding, .errorDescription, keychain, ThingtimeWatchAccount, .displayUsername, .domain (+68 more)
 
-### Community 105 - "theme/quiet.ts"
-Cohesion: 0.01
-Nodes (369): One system, three entry points, Post designs, RunScopeOption, RunScopeReview, RunScopeOptions, architectureOf(), buildDownloadsCatalog(), commitOf() (+361 more)
+### Community 105 - "ListRowsStories.tsx"
+Cohesion: 0.05
+Nodes (67): buttonWeightsStories, Frozen(), Label(), MOMENTS, MomentsStory(), STATE_COLUMNS, StatesStory(), WEIGHTS (+59 more)
 
 ### Community 106 - "peerDiscovery.ts"
-Cohesion: 0.06
-Nodes (74): observeScheduledPeerEvent(), DataEnvironmentKind, DeploymentDataEnvironment, getDeploymentDataEnvironment(), normaliseId(), normaliseOrigin(), getDeploymentPeersCollection(), allowedPeerHost() (+66 more)
+Cohesion: 0.07
+Nodes (68): getDeploymentPeersCollection(), allowedPeerHost(), announcePeer(), base64url(), bodyDigest(), boundedPeerLimit(), canonicalJson(), decodePeerCursor() (+60 more)
 
 ### Community 107 - "NativePhotoExecutionLease"
 Cohesion: 0.05
-Nodes (28): BackgroundTasks, iOS continued-upload lifecycle, NativePhotoContinuedProgress, NativePhotoExecutionLease, .canExecute, .continuedActive, .continuedMeasurement, NativeUploadBackgroundCoordinator (+20 more)
+Nodes (26): NativePhotoContinuedProgress, NativePhotoExecutionLease, .canExecute, .continuedActive, .continuedMeasurement, NativeUploadBackgroundCoordinator, NativeUploadBackgroundLease, .canContinue (+18 more)
 
 ### Community 108 - "Error"
-Cohesion: 0.03
+Cohesion: 0.02
 Nodes (72): Failure, destination, .errorDescription, identity, FolderReconnectFailure, .errorDescription, offline, remounted (+64 more)
 
 ### Community 109 - "CommanderNativeBridge"
 Cohesion: 0.05
 Nodes (29): BridgeError, credentialMissing, daemon, .errorDescription, invalidApplicationControl, invalidCommandShortcuts, invalidDaemonResponse, invalidNotification (+21 more)
 
-### Community 110 - "liveDOM.ts"
-Cohesion: 0.11
-Nodes (35): bindLiveDOMEvent(), boolKeys, eventNode(), LIVE_DOM_EVENTS, LIVE_DOM_METHODS, nativeDescriptor(), nativeDOMMethod(), nativeScalars() (+27 more)
+### Community 110 - "runtimeEntry.ts"
+Cohesion: 0.10
+Nodes (37): inspectPlatformInterface(), bindLiveDOMEvent(), boolKeys, eventNode(), LIVE_DOM_EVENTS, LIVE_DOM_METHODS, nativeDescriptor(), nativeDOMMethod() (+29 more)
 
 ### Community 111 - "MobileDeviceDiagnostics"
-Cohesion: 0.08
+Cohesion: 0.09
 Nodes (12): Binding, .key, Envelope, MobileDeviceDiagnosticOutbox, Failure, rateLimited, MobileDeviceDiagnostics, MobileDeviceDiagnosticsTransport (+4 more)
 
-### Community 112 - "catalogue.ts"
+### Community 112 - "PlatformProgram"
 Cohesion: 0.03
-Nodes (83): rule(), ANIMATION_BOUNDARIES, boundary(), observe(), ANIMATION_LIMITS, animationArgument(), animationKeyframes(), animationRecord() (+75 more)
+Nodes (93): WEB_STANDARDS_PACK_ARITIES, ANIMATION_LIMITS, animationArgument(), animationKeyframes(), animationRecord(), boolean(), dictionary(), number() (+85 more)
 
 ### Community 113 - "DeviceDetailsDrawer.tsx"
-Cohesion: 0.05
-Nodes (95): DeviceApplications, DeviceApplicationsProps, approvalTone(), DeviceApprovalCard, DeviceApprovalCardProps, expiryLabel(), scopeLabel(), DeviceCard (+87 more)
+Cohesion: 0.07
+Nodes (62): DeviceApplications, DeviceApplicationsProps, approvalTone(), DeviceApprovalCard, DeviceApprovalCardProps, expiryLabel(), scopeLabel(), DeviceCard (+54 more)
 
 ### Community 114 - "modelsCore.ts"
 Cohesion: 0.03
-Nodes (129): ANTHROPIC_EFFORTS, ANTHROPIC_MODELS_VERSION, CLAUDE_PUBLIC_MODELS_URL, discoverConfiguredProviderModels(), DiscoveredAiModel, discoverProviderModels(), discoverPublicClaudeModels(), MODEL_DISCOVERY_TIMEOUT_MS (+121 more)
+Nodes (136): ANTHROPIC_EFFORTS, ANTHROPIC_MODELS_VERSION, CLAUDE_PUBLIC_MODELS_URL, discoverConfiguredProviderModels(), DiscoveredAiModel, discoverProviderModels(), discoverPublicClaudeModels(), MODEL_DISCOVERY_TIMEOUT_MS (+128 more)
 
 ### Community 115 - "ElementInspector.tsx"
-Cohesion: 0.10
-Nodes (44): BorderControl(), CornersControl(), inputStyles, LabelledInput(), MICRO_LABEL, ModeButton(), modeOf(), ShadowControl() (+36 more)
+Cohesion: 0.09
+Nodes (50): BorderControl(), CornersControl(), inputStyles, LabelledInput(), MICRO_LABEL, ModeButton(), modeOf(), ShadowControl() (+42 more)
 
-### Community 116 - "timelineRecords.ts"
-Cohesion: 0.03
-Nodes (135): Deleted Thing recovery — 2026-09-30, Direct named branch lookup — 2026-09-28, Implementation evidence — 2026-09-27 (in progress), Large version retention, Canonical records and authority, fromBin(), toBin(), ACCOUNT_TIMELINE_KINDS (+127 more)
+### Community 116 - "accountFileRestore.ts"
+Cohesion: 0.01
+Nodes (361): Canonical Timeline history in the vault, openBackupTimelineRecord, retainBackupPayload, Deleted Thing recovery — 2026-09-30, Implementation evidence — 2026-09-27 (in progress), One record format, Debugging notes, Checks (+353 more)
 
 ### Community 117 - "TESTING.md — per-area manual test checklists"
 Cohesion: 0.02
-Nodes (136): External design inputs, Block, Network Speed Test Account Allowances, Account birthday & profile.birthday scope (`api/utils/auth/birthday.ts`, `/api/v1/oauth/userinfo`), Account drafts and reusable post templates, Account storage queue and autonomous recovery, Paginated Action Composer UI Tests, Actions (/actions, `remix/app/api/utils/actions/`, `/api/v1/actions/run`, `/api/v1/actions/runs`) (+128 more)
+Nodes (130): Network Speed Test Account Allowances, Account birthday & profile.birthday scope (`api/utils/auth/birthday.ts`, `/api/v1/oauth/userinfo`), Account drafts and reusable post templates, Account storage queue and autonomous recovery, Paginated Action Composer UI Tests, Actions (/actions, `remix/app/api/utils/actions/`, `/api/v1/actions/run`, `/api/v1/actions/runs`), Admin integration vault + policy proxy, Admin migrations & collection generations (`remix/app/components/Schemas/MigrationsPanel.tsx`) (+122 more)
 
 ### Community 118 - "ref_commander_protocol"
 Cohesion: 0.04
-Nodes (97): App(), EmojiPicker, AccountSettings(), environmentLabel(), item, ActivitySettings(), ApplicationControlAction, ApplicationControlResult (+89 more)
+Nodes (103): App(), EmojiPicker, AccountSettings(), environmentLabel(), ActionsPanel(), item, ActivitySettings(), ApplicationControlAction (+95 more)
 
 ### Community 119 - "Coordinator"
 Cohesion: 0.06
 Nodes (9): AuthenticatorSetupDelivery, Coordinator, ThingtimeWKWebView, UIEdgeInsets, WebView, RecordingWebView, .url, WebViewLoadFailureTests (+1 more)
 
-### Community 120 - "componentFormFields.ts"
-Cohesion: 0.09
-Nodes (22): captureActionInputs(), captureComponentFormFields(), fields, flushComponentFormFields(), flushEach(), formFieldsOf(), GatherFields, KeepField (+14 more)
+### Community 120 - "editorJsValue.ts"
+Cohesion: 0.07
+Nodes (46): registerComponentFormField(), ComponentRichText(), Props, RichTextField(), componentRichTextDocument(), componentRichTextFieldName(), componentRichTextHasContent(), componentRichTextSaveSnapshot() (+38 more)
 
 ### Community 121 - "astro/index.ts"
 Cohesion: 0.04
 Nodes (119): astronomy-engine, CATEGORY_WEIGHT, findTransits(), Transit, context, melbourneProfile, NOW, ASPECT_CLAUSE (+111 more)
 
-### Community 122 - "EditorSplit.tsx"
-Cohesion: 0.11
-Nodes (37): clampFloatingGeometry(), collectLeaves(), ContentModeToggle(), defaultTree(), DropSide, DropTarget, EditorBranch, EditorContentMode (+29 more)
+### Community 122 - "resolvePublicOrigin"
+Cohesion: 0.04
+Nodes (64): ResolveActionActor, provenance, step, user, DATA_FAMILIES, dispatchActionRequest(), isLopuActionPath(), AccountHint (+56 more)
 
 ### Community 123 - "03 — Auth: Login / Register / Sessions / JWT 🟢"
 Cohesion: 0.13
@@ -2985,127 +2987,127 @@ Nodes (12): NativeUploadJob.Transport, Document, Entry, ManagedFileStore, TrashR
 
 ### Community 126 - "IndexingService"
 Cohesion: 0.04
-Nodes (57): applicationDirectories(), FILE_CHANGE_WORKER_SOURCE, FileChangeBatch, FileChangeJournalOptions, FileChangeJournalStart, FileChangeObserver, FileChangeOptions, JournalVolume (+49 more)
+Nodes (56): applicationDirectories(), FILE_CHANGE_WORKER_SOURCE, FileChangeBatch, FileChangeJournalOptions, FileChangeJournalStart, FileChangeObserver, FileChangeOptions, JournalVolume (+48 more)
 
 ### Community 127 - "StorageMutationError"
-Cohesion: 0.03
-Nodes (173): What landed, assertLegacyAlgorithmMutationAllowed(), deleteAlgorithm(), characterEntitlementSource(), characterEntitlementSources(), inheritedEntitlementFields, privateState(), synchronizeCharacterStorageTier() (+165 more)
+Cohesion: 0.02
+Nodes (283): Open decisions, PR 991: Unified Timeline contextual messages, Debugging notes, PR #991 — Unified Timeline contextual messages: notes, Lopu explanations and system lines, Remaining acceptance work, Review round (adversarial five-lens review, fixed before merge), Verification record, What landed (+275 more)
 
 ### Community 128 - "generate-branding-assets.mjs"
 Cohesion: 0.05
 Nodes (52): blit(), cellColours(), colourCache, CONFETTI_COLOURS, coverageMap(), crc32(), CRC_TABLE, DUSK_STOPS (+44 more)
 
 ### Community 129 - "API endpoints and capabilities"
-Cohesion: 0.02
-Nodes (142): Android README, Binary upload fallback (native access 1.4), Build and run, Current-file background upload continuation, Foreground cloud downloads to offline folders, Installed conflict review acceptance, Installed file History acceptance, Native acceptance (+134 more)
+Cohesion: 0.01
+Nodes (153): Auth Characters capability, Library Request Transport, Timeline Storage and Transaction Integration, Timeline Branch Merge, API Capability Manifest Tests, endpoint Docs Registry, useApi Capability Negotiation, Platform APIs (+145 more)
 
-### Community 130 - "FileUploadPartStore"
-Cohesion: 0.07
-Nodes (13): FileUploadPart, Failure, capacity, .errorDescription, FileUploadPartStore, Part, Record, Request (+5 more)
+### Community 130 - "Mac download staging stream (2026-10-17)"
+Cohesion: 0.03
+Nodes (63): FileUploadPart, Failure, capacity, .errorDescription, FileUploadPartStore, Part, Record, Request (+55 more)
 
-### Community 131 - "org.junit.Test"
-Cohesion: 0.07
-Nodes (12): NativeUploadServiceTest, Failure, PairingEngine, Store, Transport, FolderRangeSinkTest, FolderRangeSourceTest, NativeUploadContinuationTest (+4 more)
+### Community 131 - ".pair"
+Cohesion: 0.14
+Nodes (6): Failure, PairingEngine, Transport, Memory, PairingEngineTest, Server
 
 ### Community 132 - "routeDays.test.ts"
-Cohesion: 0.10
-Nodes (47): costBytes(), emptyCosts(), RouteCosts, straightCosts(), DayKinds, hasSchedule(), isDated(), lower() (+39 more)
+Cohesion: 0.08
+Nodes (51): index(), RouteCosts, DayKinds, hasSchedule(), isDated(), lower(), Options, planFrom() (+43 more)
 
 ### Community 133 - "ThingNested.tsx"
-Cohesion: 0.06
-Nodes (84): EXAMPLE_SHELL_FIELDS, EXAMPLE_SHELL_NESTED, holder, ShellFieldRow, ShellFieldsScope, ShellNestedRow, ShellNestedScope, FieldsState (+76 more)
+Cohesion: 0.08
+Nodes (72): FieldsState, nestedMismatch(), nestedScope(), NestedState, nestedStepName(), trail(), addNestedValue(), convertNestedValue() (+64 more)
 
 ### Community 134 - "desktop-settings.cjs"
-Cohesion: 0.10
-Nodes (27): byteLength(), crypto, customEndpointId(), DEFAULT_ENDPOINTS, DesktopSettingsStore, emptyPersistedState(), fs, fsPromises (+19 more)
+Cohesion: 0.03
+Nodes (76): byteLength(), crypto, customEndpointId(), DEFAULT_ENDPOINTS, DesktopSettingsStore, emptyPersistedState(), fs, fsPromises (+68 more)
 
 ### Community 135 - "AttachmentExport"
 Cohesion: 0.20
 Nodes (4): AttachmentExport, FilterInputStream, RangeReader, AttachmentExportTest
 
 ### Community 136 - "setup.ts"
-Cohesion: 0.10
-Nodes (36): Appended/child data is relational — never an unbounded embedded array, Managed profile-media contract, createPost(), listExistingThingShareIds(), avatar(), getAlgorithms(), getComments(), getFeedUsers() (+28 more)
+Cohesion: 0.14
+Nodes (28): listExistingThingShareIds(), getAlgorithms(), getComments(), getFeedUsers(), getPosts(), getProfiles(), getReactions(), img() (+20 more)
 
-### Community 137 - "ScreenCapture.swift"
-Cohesion: 0.11
-Nodes (12): CoreImage, CoreMedia, JPEGScreenCaptureFrameEncoder, ScreenCaptureBackendConfiguration, ScreenCaptureFrame, .byteCount, ScreenCaptureFrameIngress, ScreenCaptureRawFrame (+4 more)
+### Community 137 - ".info"
+Cohesion: 0.05
+Nodes (24): CodingKeys, entry, operationId, scope, Item, Lookup, MobileSyncTrash, Mutation (+16 more)
 
 ### Community 138 - "folder-upload-batch.cjs"
 Cohesion: 0.04
-Nodes (87): authenticatedJson(), downloadRetry(), equal(), fingerprint(), { governedDownload }, { governorFor }, hex(), invalid() (+79 more)
+Nodes (88): authenticatedJson(), downloadRetry(), equal(), fingerprint(), { governedDownload }, { governorFor }, hex(), invalid() (+80 more)
 
 ### Community 139 - "app-data-folder.integration.mts"
 Cohesion: 0.06
-Nodes (52): Account, act(), actions, activate(), activating(), agree(), answers, audience() (+44 more)
+Nodes (53): Account, act(), actions, activate(), activating(), agree(), answers, audience() (+45 more)
 
-### Community 140 - "catalog.test.ts"
-Cohesion: 0.07
-Nodes (50): Where things live, CATEGORIES, categoryCounts(), hasPlaceholder(), PAGE_COUNT, PAGES, STYLE_FEATURE_KEYS, TOTAL_ASSET_COUNT (+42 more)
+### Community 140 - "plugin.ts"
+Cohesion: 0.04
+Nodes (119): createMutationStore(), accountFor(), accountResourceRequest(), accountScopeCovers(), AGENT_REPORTING_REQUIREMENTS, agentReportActionNames, agentTaskIdentityProperties, applyMutationOperation() (+111 more)
 
 ### Community 141 - "mac-file-sync.integration.mts"
-Cohesion: 0.04
-Nodes (41): NATIVE_INVENTORY_BATCH_ENTRIES, api(), base, benchmarkTimeline, boundaryTimings, caps, cookies, counts (+33 more)
+Cohesion: 0.03
+Nodes (58): Shared Rust filesystem workspace, api(), base, benchmarkTimeline, boundaryTimings, caps, cookies, counts (+50 more)
 
-### Community 142 - "plugin.ts"
+### Community 142 - "patTokens.ts"
 Cohesion: 0.01
-Nodes (516): How a permission is matched, M3. Tokens, connected apps and the visitor's own record, Design decisions, Round 4 — Lopu review (2026-09-03), Auto-login hints, appTokenScopes(), CAPABILITY_PERMISSIONS, run() (+508 more)
+Nodes (439): RFC-9111, How a permission is matched, Evidence ledger, M3. Tokens, connected apps and the visitor's own record, Design decisions, Dev runbook additions, Key decisions, PR #171 — /admin dashboard: subscription tiers, quotas, app suspension & ownership links (+431 more)
 
 ### Community 143 - "LopuNetworkInspector.tsx"
-Cohesion: 0.04
-Nodes (97): AI_TASK_LEGACY_REQUEST_BYTES, AI_TASK_PATH, aiTaskFetch(), bindAiTaskOwner(), connect(), empty, fallbacks, listeners (+89 more)
+Cohesion: 0.06
+Nodes (81): scope, AiTaskFrame, AiTaskRequest, observeAiTask(), TaskObserverEnded, beginLopuHttpTrace(), clearLopuHttpTraces(), dropLopuHttpTrace() (+73 more)
 
 ### Community 144 - "ShellPageHost.tsx"
 Cohesion: 0.04
-Nodes (117): Request, loadShellPageHost(), loadShellPageHost(), loadShellPageHost(), loadShellPageHost(), loadShellPageHost(), loadShellPageHost(), loadShellPageHost() (+109 more)
+Nodes (123): loadShellPageHost(), loadShellPageHost(), loadShellPageHost(), loadShellPageHost(), loadShellPageHost(), loadShellPageHost(), loadShellPageHost(), SETTINGS_TABS (+115 more)
 
-### Community 145 - "getHomeThingsCollection"
-Cohesion: 0.02
-Nodes (244): 4. One MongoDB connection source, Evidence ledger, Evidence ledger, Addendum: per-channel toggles (push + email) & SES notification emails (2026-08-03), Verification log (addendum, 2026-08-03), AccountLink, AccountLinkKind, CharacterCreation (+236 more)
+### Community 145 - "apns.ts"
+Cohesion: 0.05
+Nodes (60): envelope, earliest(), later(), DUE_WORK_SCHEDULED_JOBS, nextScheduledJobDueAt(), runDueScheduledJobs(), ScheduledJobsDependencies, EMAIL_RETRY_DELAYS_MS (+52 more)
 
-### Community 146 - "readContext.ts"
-Cohesion: 0.10
-Nodes (30): Lopu Continuity and Native Activity Contracts, LOPU_REFERENCE_READ_CONCURRENCY, LOPU_THING_CONTEXT_MAX_CHARS, LOPU_THING_ENTRY_MAX_CHARS, LOPU_THING_ID_LIST_MAX_CHARS, lopuReferenceContext(), lopuReferenceIds(), resolveLopuThingReferences() (+22 more)
+### Community 146 - ".applicationDidFinishLaunching"
+Cohesion: 0.03
+Nodes (38): MacSyncConditions, AccountRuntime, AppDelegate, LocalPairingPresenceGate, MultiAccountControlPlaneRuntime, NodeControllerRelay, PeerSignatureValidator, ThingtimeNodeApplication (+30 more)
 
 ### Community 147 - "LiveLink"
 Cohesion: 0.06
 Nodes (18): LiveAnswer, LiveConnection, LiveEvent, connected, watched, LiveLink, LiveStatusReporter, LiveTicket (+10 more)
 
-### Community 148 - "moderationSubjectBlocks.ts"
-Cohesion: 0.15
-Nodes (12): button, card, Css, el(), eyebrow, link, MODERATION_SUBJECT_BLOCKS, muted (+4 more)
+### Community 148 - "moderationSubject.ts"
+Cohesion: 0.05
+Nodes (67): MODERATION_FLAG_THINGTIME, clip(), createMongoModerationSubjectStore(), directParents(), isModerationSubjectId(), isoOrNull(), kindsOf(), MODERATION_CHILD_KINDS (+59 more)
 
 ### Community 149 - "ThingtimeNativeNotifications"
 Cohesion: 0.04
-Nodes (41): String, .nonEmpty, ThingtimeWatchNotification, .actionText, .displayActor, .isUnread, ThingtimeWatchNotificationArchive, ThingtimeWatchNotificationHistory (+33 more)
+Nodes (38): String, .nonEmpty, ThingtimeWatchNotification, .actionText, .displayActor, .isUnread, ThingtimeWatchNotificationArchive, ThingtimeWatchNotificationHistory (+30 more)
 
-### Community 150 - "android.net.Uri"
-Cohesion: 0.09
-Nodes (4): Permissions, Permissions, Permissions, SafFolderProvider
+### Community 150 - "theme/quiet.ts"
+Cohesion: 0.05
+Nodes (69): hex-to-rgba, chakras, chakrasDark, chakrasLight, colors, g, greys, ChakraButton (+61 more)
 
 ### Community 151 - "local-runtime.cjs"
 Cohesion: 0.03
-Nodes (94): assertFreePort(), attachQuitSignals(), crypto, defaultState(), discoverMongod(), executable(), fs, LocalRuntime (+86 more)
+Nodes (96): Storage repair is its own due work, assertFreePort(), attachQuitSignals(), crypto, defaultState(), discoverMongod(), endpointPartition(), executable() (+88 more)
 
-### Community 152 - "ScreenCaptureError"
-Cohesion: 0.10
-Nodes (23): ActiveCapture, ScreenCaptureBackend, ScreenCaptureDescriptor, ScreenCaptureError, alreadyRunning, backendFailure, captureInterrupted, displayUnavailable (+15 more)
+### Community 152 - "nativePhotoRunView.ts"
+Cohesion: 0.04
+Nodes (85): reply(), backgroundEndLabels, bytes(), captureTime, count(), discoveryLabel(), eventTime, failureOperationLabels (+77 more)
 
-### Community 153 - "library/catalog.ts"
-Cohesion: 0.07
-Nodes (29): api(), API_EXAMPLES, ApiRecipe, bearer, byId, colors, formats, luxon (+21 more)
+### Community 153 - "platformApis.ts"
+Cohesion: 0.18
+Nodes (10): api(), API_EXAMPLES, ApiRecipe, bearer, sdk(), bearer, googleKey, PLATFORM_API_EXAMPLES (+2 more)
 
 ### Community 154 - "LauncherPanelController"
-Cohesion: 0.08
-Nodes (15): DaemonReady, KeychainStore, LaunchAtLoginService, LauncherPanelController, .commandPresentationItemIDForTesting, .customWindowResizeHandlingEnabledForTesting, .isVisible, .launcherOpenedScriptForTesting (+7 more)
+Cohesion: 0.06
+Nodes (22): DaemonReady, KeychainStore, LaunchAtLoginService, CommanderPanel, .hasResizeSession, .usesCustomWindowResizeHandling, LauncherPanelController, .commandPresentationItemIDForTesting (+14 more)
 
 ### Community 155 - "ManagedFileReplica"
-Cohesion: 0.04
-Nodes (31): Content, FileVersionExport, Prepared, Request, ManagedFileReplica, .stagingDirectory, Scope, .key (+23 more)
+Cohesion: 0.05
+Nodes (24): FileVersionExport, ManagedFileReplica, .stagingDirectory, Scope, .key, VerifiedCopy, FileVersionExportTests, ManagedFileReplicaTests (+16 more)
 
-### Community 156 - "design-system/entries.tsx"
-Cohesion: 0.09
-Nodes (33): builderBlocksStories, avatarIdentityStories, brandMarkStories, buttonsStories, chipsAndBadgesStories, coreControlsEntries, designSystemEntries, DesignSystemEntry (+25 more)
+### Community 156 - "SettingsContent.tsx"
+Cohesion: 0.01
+Nodes (330): Personal saved library, level(), Design, Design, Design, What changed, What changed, What changed (+322 more)
 
 ### Community 157 - "NativePhotoBackupSummaries"
 Cohesion: 0.09
@@ -3113,63 +3115,63 @@ Nodes (13): Binding, Catchup, Database, .changes, NativePhotoBackupSummaries, To
 
 ### Community 158 - "CommanderWebView"
 Cohesion: 0.04
-Nodes (17): CommanderLauncherContentView, .surfaceInset, .usesCustomWindowResizeHandling, CommanderResizeHandleView, .mouseDownCanMoveWindow, CommanderFileDragError, .errorDescription, invalidPath (+9 more)
+Nodes (22): CommanderLauncherContentView, .surfaceInset, .usesCustomWindowResizeHandling, CommanderResizeHandleView, .mouseDownCanMoveWindow, CommanderFileDragError, .errorDescription, invalidPath (+14 more)
 
 ### Community 159 - "LopuRecordingUploads"
-Cohesion: 0.10
-Nodes (13): Context, Entry, LopuRecordingUploads, UploadError, failed, http, incompatible, unsafeUpload (+5 more)
+Cohesion: 0.11
+Nodes (12): Context, Entry, LopuRecordingUploads, UploadError, failed, http, incompatible, unsafeUpload (+4 more)
 
 ### Community 160 - "Feature To-Do README"
 Cohesion: 0.10
 Nodes (49): Anti-Abuse Storage Hardening, Scheduled Lopu Tasks, Creator Sustainability and Fair Value Baseline, Ethical Adoption Baseline, Conventions, Index, Thingtime notes, Resource-Conscious Reach Baseline (+41 more)
 
 ### Community 161 - "LopuChatActivityController"
-Cohesion: 0.07
-Nodes (9): Handle, LopuChatActivityClient, .system, LopuChatActivityController, Chat, LopuChatActivitySnapshot, FakeChatActivity, .handle (+1 more)
+Cohesion: 0.06
+Nodes (11): ContentState, LopuChatActivityAttributes, Handle, LopuChatActivityClient, .system, LopuChatActivityController, Chat, LopuChatActivitySnapshot (+3 more)
 
 ### Community 162 - "src/manifest.ts"
 Cohesion: 0.04
 Nodes (74): buildCandidates(), buildEnvironment(), buildExtensions, commandFrom(), detectPackageManager(), existingFile(), extensionFrom(), findRaycastManifest() (+66 more)
 
 ### Community 163 - "Devices/deviceCore.ts"
-Cohesion: 0.07
-Nodes (59): ACTION_CAPABILITY, blockedPolicy(), boundedInteger(), cacheAgentSession(), cacheCapability(), cacheCommand(), cacheDesired(), cacheError() (+51 more)
+Cohesion: 0.08
+Nodes (52): ACTION_CAPABILITY, blockedPolicy(), boundedInteger(), cacheAgentSession(), cacheCapability(), cacheCommand(), cacheDesired(), cacheError() (+44 more)
 
 ### Community 164 - "desktop.ts"
-Cohesion: 0.03
-Nodes (120): bin, thingtime-local, thingtime-mcp, dependencies, fflate, @modelcontextprotocol/sdk, playwright, zod (+112 more)
+Cohesion: 0.04
+Nodes (86): client, output, chatGptConnector, orderedMessages(), claudeConnector, arrayOf(), attachmentOf(), conversationBase() (+78 more)
 
-### Community 165 - "marketing/_index.tsx"
-Cohesion: 0.13
-Nodes (51): What shipped, CategoryPages(), MarketingColdStart(), MarketingUnpublished(), useNoIndex(), AdminButton(), AdminSurface, MarketingAdminBar() (+43 more)
+### Community 165 - "passwords/model.ts"
+Cohesion: 0.07
+Nodes (48): jsqr, emptyPasswordEntry(), FIELD_TYPES, FieldType, identityLabel(), isHiddenPasswordFormField(), loginFormPath(), loginIdentityLabels (+40 more)
 
 ### Community 166 - "[Unreleased]"
 Cohesion: 0.03
-Nodes (59): raw(), [1.0.0] - YYYY-MM-DD, 2026-08-24 — Action Thing v1 (declarative, capability-bounded programs), 2026-08-25 — Action Thing v1: builder, ttAction closure, Used-by, v2 design, 2026-08-25 — Action Thing v1 security review: private minting, trust boundary, delegated resolution, 2026-08-31 — Bounded Graphify snapshot retention, 2026-08-31 — Builder round 5: media drop/paste everywhere, Figma-parity controls, resizable drawer — Claude (AI), 2026-09-01 — Builder round 8: saved-media lifecycle + 17-finding review batch — Claude (AI) (+51 more)
+Nodes (58): raw(), [1.0.0] - YYYY-MM-DD, 2026-08-24 — Action Thing v1 (declarative, capability-bounded programs), 2026-08-25 — Action Thing v1: builder, ttAction closure, Used-by, v2 design, 2026-08-25 — Action Thing v1 security review: private minting, trust boundary, delegated resolution, 2026-08-31 — Bounded Graphify snapshot retention, 2026-08-31 — Builder round 5: media drop/paste everywhere, Figma-parity controls, resizable drawer — Claude (AI), 2026-09-01 — Builder round 8: saved-media lifecycle + 17-finding review batch — Claude (AI) (+50 more)
 
 ### Community 167 - "daemon/src/server.ts"
 Cohesion: 0.05
-Nodes (59): callbackPage(), commanderIndexScope(), CommanderServer, compactFavourites(), createCommanderServer(), completeOAuthCallback(), oauthCallback(), routeApi() (+51 more)
+Nodes (58): callbackPage(), commanderIndexScope(), CommanderServer, compactFavourites(), createCommanderServer(), completeOAuthCallback(), oauthCallback(), routeApi() (+50 more)
 
 ### Community 168 - "chatTools.ts"
 Cohesion: 0.03
-Nodes (142): croner, actionConfirmation(), activePageFromContext(), anthropicToolDefinitions(), blockSchema, blocksInput(), boundedSummary(), boundThing() (+134 more)
+Nodes (137): croner, actionConfirmation(), activePageFromContext(), anthropicToolDefinitions(), blockSchema, blocksInput(), boundedSummary(), boundThing() (+129 more)
 
-### Community 169 - "file-export.cjs"
-Cohesion: 0.09
-Nodes (28): body(), { constants }, { createHash, randomUUID }, DesktopFileExport, { fork }, fs, { normalizeEndpointUrl }, path (+20 more)
+### Community 169 - "fileCrypto.ts"
+Cohesion: 0.11
+Nodes (35): PasswordAttachments(), PasswordAttachmentsScope(), Props, passwordAttachmentItems(), createPasswordBackup(), data(), backupFilePath(), patchBackupFileReferences() (+27 more)
 
 ### Community 170 - "querySafety.ts"
-Cohesion: 0.07
-Nodes (47): MONGO_BLOCKED_QUERY_KEYS, MONGO_PROTECTED_FIELD_QUERY_COLLECTIONS, MONGO_PROTECTED_THING_FIELDS, MONGO_QUERY_LIMITS, MONGO_SENSITIVE_QUERY_COLLECTIONS, MongoQueryCollection, MongoQueryOperation, MongoQueryRequest (+39 more)
+Cohesion: 0.09
+Nodes (41): baseOptions(), boundedDistinctPipeline(), collectValues(), Fail, runMongoQuery(), normalized(), aggregationStageSet, ALL_PROBE_PREDICATES (+33 more)
 
-### Community 171 - "editorJsHtml.ts"
-Cohesion: 0.07
-Nodes (46): What the concept commits to, Principles, RichTextEditorButton(), blockToHtml(), builderTextToEditorJs(), builderTextToHtml(), editorJsToHtml(), elementToBlocks() (+38 more)
+### Community 171 - "devices/deviceCore.ts"
+Cohesion: 0.03
+Nodes (90): ALWAYS_APPROVAL_DEVICE_COMMANDS, bounded(), boundedInteger(), commandMessageText(), ConnectorInput, containsUnsafeInputControl(), CursorPageInput, DEVICE_APPROVAL_STATUSES (+82 more)
 
 ### Community 172 - "Mobile devices and file synchronization"
 Cohesion: 0.02
-Nodes (86): 2026-10-19 — Scene-backed iOS bridge test host, Account inventory boundary — 2026-10-17, Android binary download ranges — 2026-10-17, Android binary upload ranges — 2026-10-17, Android checkpoint — 2026-10-17, Android folder access checkpoint — 2026-10-17, Android historical file exports — 2026-10-17, Android native whole-file transport — 2026-10-18 (+78 more)
+Nodes (87): 2026-10-19 — Scene-backed iOS bridge test host, Account inventory boundary — 2026-10-17, Android binary download ranges — 2026-10-17, Android binary upload ranges — 2026-10-17, Android checkpoint — 2026-10-17, Android folder access checkpoint — 2026-10-17, Android historical file exports — 2026-10-17, Android native whole-file transport — 2026-10-18 (+79 more)
 
 ### Community 173 - ".write"
 Cohesion: 0.10
@@ -3177,11 +3179,11 @@ Nodes (14): BufferError, .errorDescription, inaccessibleGeometry, inaccessiblePi
 
 ### Community 174 - "unified-timeline.md"
 Cohesion: 0.03
-Nodes (51): api.things-storage-policy, Browser managed replicas, Cloud and this device, Cloud only, Cloud-only removal safeguards, iOS file-replica bridge, Keep on this device, Pending local mutations (+43 more)
+Nodes (63): api.things-storage-policy, Browser managed replicas, Cloud and this device, Cloud only, Cloud-only removal safeguards, iOS file-replica bridge, Keep on this device, Pending local mutations (+55 more)
 
 ### Community 175 - "LiDARUploadOutbox"
-Cohesion: 0.04
-Nodes (35): FileUploadPartSource, LiDARBridge, .supported, CodingKeys, capture, createdAt, deviceSavedAt, discardedAt (+27 more)
+Cohesion: 0.05
+Nodes (32): LiDARBridge, .supported, CodingKeys, capture, createdAt, deviceSavedAt, discardedAt, fingerprint (+24 more)
 
 ### Community 176 - "IndexerError"
 Cohesion: 0.06
@@ -3191,29 +3193,29 @@ Nodes (67): capture_inner(), failure(), identity(), admit(), begin(), Cache, cha
 Cohesion: 0.02
 Nodes (105): ActionFilter, ActivitySettings, Appearance, BootstrapResponse, CalculationResult, CALCULATOR_MAX_DECIMAL_PLACES, CALCULATOR_MIN_DECIMAL_PLACES, CalculatorSettings (+97 more)
 
-### Community 178 - "sync-continuity.browser.tsx"
-Cohesion: 0.22
-Nodes (6): attention(), binding(), contextGate, gate, schedule(), waitingContext
+### Community 178 - "deviceCommands.ts"
+Cohesion: 0.08
+Nodes (72): resolveDeviceMedia(), availableDeviceApprovalSlot(), bounded(), claimNextDeviceCommand(), commandApprovalState(), commandOutputReference(), commandStatus(), CreateCommandInput (+64 more)
 
-### Community 179 - "deviceAuth.ts"
-Cohesion: 0.10
-Nodes (31): APP_SCOPE_IDS, bearerCredential(), CanonicalDevicePairingClaim, canonicalDevicePairingClaimBytes(), createDevicePairingSession(), DEVICE_SESSION_LIFETIME_MS, ED25519_SPKI_PREFIX, generateDeviceCredential() (+23 more)
+### Community 179 - "ChatGPTPlanRuntime"
+Cohesion: 0.23
+Nodes (6): ChatGPTPlanRuntime, ChatGPTPlanRuntimeError, digest(), scopeKey(), fixture(), applyChatGPTPlanAction()
 
-### Community 180 - "web-bundle-update.test.cjs"
-Cohesion: 0.10
-Nodes (30): CONTENT_TYPES, contentType(), { createHash, randomUUID }, createWebBundleUpdater(), check(), collectGarbage(), current(), download() (+22 more)
+### Community 180 - "ConnectorRuntime"
+Cohesion: 0.06
+Nodes (16): ConnectorCommand, ConnectorRuntime, ConnectorRuntimeConfiguration, ConnectorRuntimeHealth, PendingRequest, ThingtimeNodeXPCRequestAccess, connectionMaintenance, deviceThings (+8 more)
 
-### Community 181 - "Lease"
-Cohesion: 0.04
-Nodes (25): Lease, NativeUploadContinuation, Progress, NativeUploadForegroundService, NativeUploadJobService, NativeUploadStopReceiver, Handler, Headers (+17 more)
+### Community 181 - "HttpExchange"
+Cohesion: 0.11
+Nodes (7): Handler, Headers, HttpExchange, HttpServer, NativeUploadHttpTest, CookieHandler, java.net.Authenticator
 
 ### Community 182 - "file-export-host.cjs"
-Cohesion: 0.03
-Nodes (74): closeServer(), { constants }, fs, http, path, { randomUUID }, readPort(), savePort() (+66 more)
+Cohesion: 0.02
+Nodes (86): closeServer(), { constants }, fs, http, path, { randomUUID }, readPort(), savePort() (+78 more)
 
 ### Community 183 - "ref_node_assert"
 Cohesion: 0.01
-Nodes (271): CustomEvent, setup(), sample(), personalChatGPTPlanOwner(), options(), assert, helperPromise, path (+263 more)
+Nodes (313): CustomEvent, setup(), apiDir, here, modulePathFor(), nitroRouteMaps, outFile, repo (+305 more)
 
 ### Community 184 - "core/src/lib.rs"
 Cohesion: 0.04
@@ -3223,29 +3225,29 @@ Nodes (91): action_filter_applies_any_all_and_none_constraints(), ActionFilter, 
 Cohesion: 0.05
 Nodes (12): FileExportBridge, Request, Active, FolderBridge, Request, FolderRangeSink, Send, FolderRangeSource (+4 more)
 
-### Community 186 - "styleTokens.ts"
-Cohesion: 0.06
-Nodes (50): 10. Prove which Components redraw, Agent connection and artifacts, No-login native draft preview and export, Supported draft scope and bounds, Verification, captureEditorDraft(), cleanDraftFields(), inlineToolbarPosition() (+42 more)
+### Community 186 - "editorJsHtml.ts"
+Cohesion: 0.05
+Nodes (73): 10. Prove which Components redraw, Agent connection and artifacts, No-login native draft preview and export, Supported draft scope and bounds, Verification, blockToHtml(), builderTextToEditorJs(), builderTextToHtml() (+65 more)
 
 ### Community 187 - "ThingtimeWatchAudioRecorder"
-Cohesion: 0.11
-Nodes (10): Recording, .displayDate, .displaySize, .id, RecordingError, .errorDescription, recorderUnavailable, storageUnavailable (+2 more)
+Cohesion: 0.07
+Nodes (18): ThingtimeWatchApp, .body, Recording, .displayDate, .displaySize, .id, RecordingError, .errorDescription (+10 more)
 
-### Community 188 - "agentRequestView.ts"
-Cohesion: 0.11
-Nodes (39): AGENT_TOKEN_PRESETS, agentTokenPreset, PRESETS_BY_ID, PublicAgentRequest, AGENT_REQUESTS_TEMPLATE_VERSION, AgentRequestsScope(), errorText(), AGENT_DEFAULT_EXPIRY (+31 more)
+### Community 188 - "AgentRequests.tsx"
+Cohesion: 0.09
+Nodes (54): AGENT_TOKEN_PRESETS, agentTokenPreset, normalizeAgentTokenAsk(), PublicAgentRequest, PAT_SCOPE_CATALOG, patScopeCovers(), patScopeSelected(), RUN_SHARE_OPTION (+46 more)
 
 ### Community 189 - "updown.ts"
-Cohesion: 0.04
-Nodes (75): App Namespace and Storage Budget Model, Read-local Write-global Replica Set, Unified Things Collection, Geo-distributing Thingtime, Evidence ledger, API — caching and cache headers, API — per-request handler work, Architecture — multi-node, cross-region and real-time (+67 more)
+Cohesion: 0.06
+Nodes (51): Evidence ledger, UPDOWN_KEY_FIELD, MAX_POLL_COMPOSER_OPTIONS, MIN_POLL_OPTIONS, pollOptionsOf(), PollShape, pollShapeOfCrystal(), PollVoteEntry (+43 more)
 
 ### Community 190 - "Synthetic personal recording runtime smoke"
 Cohesion: 0.02
 Nodes (100): Admin error-log Things (2026-09-14), Android Native Device Pairing, Automatic iOS TestFlight and vault delivery, Background refresh and returning tabs, Bounded conflict-review draft storage — 2026-10-19, Bounded foreground journal cleanup (2026-10-18), Bounded small-file upload batches — 2026-10-21, Builder demo app suites (2026-09-21) — `remix/app/schemas/appSuites/{dusted,thingmon,snapquest,branchwood,garden}.ts` (+92 more)
 
-### Community 191 - "useCurrentUser.tsx"
+### Community 191 - "PostComposer.tsx"
 Cohesion: 0.01
-Nodes (425): Client entry points, Empty-upload expiry, owner/request fencing, quota, replay, recovery, and exact input/access checks, File media presentation and PDF reading — 2026-11-13, IncomingShare verifies the exact native request, account, and origin, Incoming shares, iOS system Share extension hosts the ordinary /share composer through ShareComposerBridge.swift, attachmentFileSource.ts lazy multipart slices and bounded thumbnails, Verified-empty post, comment, and message originals in api.attachment-uploads 1.9.0 and completion 1.7.0 (+417 more)
+Nodes (379): Client entry points, Empty-upload expiry, owner/request fencing, quota, replay, recovery, and exact input/access checks, IncomingShare verifies the exact native request, account, and origin, Incoming shares, iOS system Share extension hosts the ordinary /share composer through ShareComposerBridge.swift, attachmentFileSource.ts lazy multipart slices and bounded thumbnails, Verified-empty post, comment, and message originals in api.attachment-uploads 1.9.0 and completion 1.7.0, ATTACHMENT_ARCHIVE_PATH (+371 more)
 
 ### Community 192 - "ThingtimeWebDestination"
 Cohesion: 0.07
@@ -3253,7 +3255,7 @@ Nodes (28): DeploymentGroup, DeploymentOption, .id, DeploymentSection, .latestDe
 
 ### Community 193 - "chat.ts"
 Cohesion: 0.03
-Nodes (118): addCacheTokens(), AnthropicClientOptions, anthropicProvider(), AnthropicProviderOptions, boundedJson(), chunkWords(), completionAsChunks(), createChannel() (+110 more)
+Nodes (124): 2.2 Provider behaviour, addCacheTokens(), describeAttachmentTransfer, AI_TASK_MAX_BYTES, AnthropicClientOptions, anthropicProvider(), AnthropicProviderOptions, boundedJson() (+116 more)
 
 ### Community 194 - "quota.ts"
 Cohesion: 0.07
@@ -3261,79 +3263,79 @@ Nodes (93): migrateLegacyServiceQuotaThings(), childHistorySizeExpression(), cla
 
 ### Community 195 - "getSettingsCollection"
 Cohesion: 0.02
-Nodes (185): @vercel/functions, workflow, enforceExpectedActor(), fenceCurrentAccountAuthorization, AUTOMATION_SWITCHES_KEY, automationSwitchEnabled(), createAutomationSwitchesStore(), idToStoredKey() (+177 more)
+Nodes (192): AUTOMATION_SWITCHES_KEY, createAutomationSwitchesStore(), idToStoredKey(), project(), readAutomationSwitches, Row, store, StoredAutomationSwitches (+184 more)
 
 ### Community 196 - "WidgetConnection"
 Cohesion: 0.04
-Nodes (36): ConnectionFailure, .errorDescription, invalidResponse, message, unauthorized, WidgetConnection, WidgetRedirectPolicy, Failure (+28 more)
+Nodes (35): .body, WidgetGallery, ConnectionFailure, .errorDescription, invalidResponse, message, unauthorized, WidgetConnection (+27 more)
 
-### Community 197 - "ConnectionsPage.tsx"
-Cohesion: 0.03
-Nodes (90): AIAccountsSection(), aiVaultAccountBlocks(), button(), collection(), control, element(), field, muted (+82 more)
+### Community 197 - "apiCapabilities.test.ts"
+Cohesion: 0.09
+Nodes (26): Move a connection, brands, CONNECTION_ICON_FEATURE, CONNECTION_ICON_PATH, CONNECTION_ICON_VERSION, PublicBrand, sharedAccountBrands, ApiEndpointDoc (+18 more)
 
 ### Community 198 - "vaultProviderClient.ts"
 Cohesion: 0.03
-Nodes (152): 1.3 Your own providers (Secure Vault → Lopu), @anthropic-ai/sdk, createAnthropicApiKeyClient(), diagnosticReason(), sanitizeAnthropicApiKeyError(), message, record, callVaultModelCheck() (+144 more)
+Nodes (129): 1.3 Your own providers (Secure Vault → Lopu), @anthropic-ai/sdk, createAnthropicApiKeyClient(), diagnosticReason(), sanitizeAnthropicApiKeyError(), message, record, callVaultModelCheck() (+121 more)
 
-### Community 199 - "aiConnections.ts"
-Cohesion: 0.08
-Nodes (48): AiConversationInput, AiGroupInput, AiMessageInput, AiSourceInput, AiSyncContext, bounded(), connectionProjection(), ensureConversation() (+40 more)
+### Community 199 - "webPlatform/types.ts"
+Cohesion: 0.06
+Nodes (44): CSS_FUNCTION_EXAMPLES, cssFunctionRecipe(), Example, examples, node(), doc, DOM_BOUNDARY_FIXTURES, nestedSteps (+36 more)
 
 ### Community 200 - "settingsPageComponents.ts"
-Cohesion: 0.12
-Nodes (22): appDir, hasSettingRows(), isBare(), kebab(), SETTINGS_PAGE_ITEMS, SETTINGS_PAGE_SLOT_NAMES, SETTINGS_ROW_SLOT_NAMES, SETTINGS_SIGN_IN_TABS (+14 more)
+Cohesion: 0.17
+Nodes (21): kebab(), SETTINGS_PAGE_ITEMS, SETTINGS_ROW_SLOT_NAMES, SETTINGS_SIGN_IN_TABS, settingsSlotName(), act(), chevron(), denseRow() (+13 more)
 
 ### Community 201 - "copy-app.integration.mts"
 Cohesion: 0.07
 Nodes (42): Account, act(), activationAction, authorBefore, copy(), create(), dataFolders(), definitions (+34 more)
 
 ### Community 202 - "migrationDiagnostics.ts"
-Cohesion: 0.07
-Nodes (64): AdminDiagnosticRevealable, AdminDiagnosticRevealContext, captureAdminErrorDiagnostic(), captureObjectId(), CaptureState, createCaptureState(), CREDENTIAL_COMPONENTS, credentialLabelComponents() (+56 more)
+Cohesion: 0.11
+Nodes (34): AdminDiagnosticRevealable, buildMigrationDiagnosticThing(), CreateMigrationDiagnosticInput, DiagnosticOutcome, findMigrationDiagnostic(), formatMigrationDiagnosticDetail(), getMigrationDiagnosticReveal(), isMigrationDiagnosticId() (+26 more)
 
 ### Community 203 - "account-restore-steps.integration.mts"
 Cohesion: 0.08
 Nodes (25): access, accessRows, binding, callTimeline(), cookie, currentBytes, fileId, fileReview (+17 more)
 
-### Community 204 - "getThingsCollection"
-Cohesion: 0.03
-Nodes (206): RFC-3339, Evidence ledger, B. Roles, Legacy `visibility` $or branch has no index — /search and every audience query is a full COLLSCAN + blocking sort, Mongo $or index-union requires every branch indexed, Adversarial review (24 agents: 4 lenses → refuters per finding), Server, unicode-emoji-json (+198 more)
+### Community 204 - "things/search.ts"
+Cohesion: 0.02
+Nodes (205): RFC-3339, Authorization helper, Decisions to respect, Sharing and audiences, Tests, Where the code lives, Evidence ledger, Database — unbounded scans, projections and payload bloat (+197 more)
 
 ### Community 205 - "workGuard.ts"
-Cohesion: 0.07
-Nodes (39): index(), dependencies, here(), optimize(), request(), user, calculateRoute(), RouteAnswer (+31 more)
-
-### Community 206 - "linkUpload.ts"
-Cohesion: 0.10
-Nodes (25): conflict(), createLinkUpload(), defaultDependencies, Fail, headPrefix(), LINK_UPLOAD_MAX_STAGED_PART_BYTES, LINK_UPLOAD_STAGING_MS, LinkUploadActor (+17 more)
-
-### Community 207 - "accountedThings.ts"
-Cohesion: 0.05
-Nodes (74): DeviceActor, canonical(), createDeviceDiagnosticsService(), defaults, Dependencies, DEVICE_DIAGNOSTIC_KIND, fail(), HOME (+66 more)
-
-### Community 208 - "liveChatArchiveTransfer.ts"
-Cohesion: 0.06
-Nodes (43): Exact-version sha256-parts-v1 fingerprints through getAttachmentFingerprint, Attachment upload, content, archive, local-object, link, annotate, delete, cleanup, and backfill routes, Attachment regression suite and API capability checks, Attachment endpoint registration procedure, Live attachment checks with seeded local object storage or the Vercel preview bucket, createAttachmentMutationAction upload permission and administrator-enabled public uploads, Where the code lives, createListForkBoundMedia() (+35 more)
-
-### Community 209 - "attachmentAccess.ts"
 Cohesion: 0.09
-Nodes (35): AttachmentAccessDocument, AttachmentTargetAccessDependencies, AttachmentTargetAclDoc, canViewCommentAttachment(), canViewEmojiAttachment(), canViewHomeAttachmentTarget, canViewMessageAttachment(), createCanViewHomeAttachmentTarget() (+27 more)
+Nodes (35): dependencies, here(), optimize(), request(), user, calculateRoute(), RouteAnswer, RouteWork (+27 more)
+
+### Community 206 - "DesktopChatRuntime"
+Cohesion: 0.08
+Nodes (10): DesktopVisibleConversation, ActiveSession, DesktopChatCommand, DesktopChatCommanding, DesktopChatRuntime, ObservedMessage, Profile, DesktopChatRuntimeTests (+2 more)
+
+### Community 207 - "utils/devices/deviceDiagnostics.ts"
+Cohesion: 0.05
+Nodes (53): DeviceActor, canonical(), createDeviceDiagnosticsService(), defaults, Dependencies, DEVICE_DIAGNOSTIC_KIND, fail(), HOME (+45 more)
+
+### Community 208 - "liveChatArchiveRead.ts"
+Cohesion: 0.29
+Nodes (10): defaults, envelope, home(), readLiveChatArchiveSource(), reject(), shape(), fixture(), read() (+2 more)
+
+### Community 209 - "pluginCore.ts"
+Cohesion: 0.07
+Nodes (63): beginChatGptAuthorization(), chatGptPluginDiscoveryResponse(), completeOAuthCallback(), dynamicClientFromId(), mintScopedOAuthBundle(), oauthAttemptUsed(), oauthCodeMetadata(), oauthErrorPage() (+55 more)
 
 ### Community 210 - "credential-import-acceptance.mts"
-Cohesion: 0.05
-Nodes (55): actor, context, receipt, requestId, target, transaction, verifier, CREDENTIAL_IMPORT_API_PATH (+47 more)
+Cohesion: 0.04
+Nodes (66): { spawnMock }, { createInterface }, fs, methods, path, { randomUUID }, { spawn }, assert (+58 more)
 
-### Community 211 - "timeline-sources.cjs"
-Cohesion: 0.05
-Nodes (42): CommanderFileHistory, fs, os, parseFileHistoryRequest(), path, { promisify }, { spawn, execFile }, crypto (+34 more)
+### Community 211 - "timeline-sources.test.cjs"
+Cohesion: 0.07
+Nodes (26): CommanderFileHistory, fs, os, parseFileHistoryRequest(), path, { promisify }, { spawn, execFile }, assert (+18 more)
 
 ### Community 212 - "ConceptStories.tsx"
 Cohesion: 0.06
-Nodes (50): Round 3 — empty registry on Vercel (tree-shaking), LONG_TEXT_BLOCK_TYPES, LongTextBlockType, LongTextBlockTypes, ActiveBurst, activeBursts, leadingEmoji(), removeBurst() (+42 more)
+Nodes (59): Round 3 — empty registry on Vercel (tree-shaking), 2026-07-15 — Hardening pass (recursive review follow-up), 2026-07-15 — Native Thingtime rendering for feed things (ThingView), 2026-07-15 — Review rounds 2 & 3 (recursive), PR #69 — Unified: /search platform + profile composer & advanced filters, LongTextEditor, ensureBuiltinKinds(), getKindRenderer() (+51 more)
 
 ### Community 213 - "PhotoSourceIndexOutbox"
-Cohesion: 0.04
-Nodes (56): CodingKeys, assetKey, assetKind, availability, capturedAt, modifiedAt, name, originalCount (+48 more)
+Cohesion: 0.10
+Nodes (22): CodingKeys, assetKey, assetKind, availability, capturedAt, modifiedAt, name, originalCount (+14 more)
 
 ### Community 214 - "dependencies"
 Cohesion: 0.02
@@ -3341,7 +3343,7 @@ Nodes (94): dependencies, @anthropic-ai/claude-code, @anthropic-ai/sdk, astronom
 
 ### Community 216 - "benchmark.ts"
 Cohesion: 0.09
-Nodes (45): levelOf(), check(), FAMILIES, inputOf(), LAYOUTS, leftTable(), madeUpInput(), main() (+37 more)
+Nodes (47): isDated(), levelOf(), ScheduleStop, check(), FAMILIES, inputOf(), LAYOUTS, leftTable() (+39 more)
 
 ### Community 217 - "credentialImportBlocks.ts"
 Cohesion: 0.21
@@ -3349,55 +3351,55 @@ Nodes (17): action(), button(), credentialHandoffBlocks, credentialImportBlocks,
 
 ### Community 218 - "iOS README"
 Cohesion: 0.04
-Nodes (77): test-upload-part-process.sh script, Automatic iOS TestFlight releases, Build Allocation and Archive Verification, Credential Rotation and Delivery Controls, Existing GitHub secrets and vault migration, Credential Migration Procedure, Release Triggers and Build Workflow, Share Extension and App Group Requirements (+69 more)
+Nodes (72): test-upload-part-process.sh script, Automatic iOS TestFlight releases, Build Allocation and Archive Verification, Credential Rotation and Delivery Controls, Existing GitHub secrets and vault migration, Credential Migration Procedure, Release Triggers and Build Workflow, Share Extension and App Group Requirements (+64 more)
 
-### Community 219 - "githubClient.ts"
-Cohesion: 0.14
-Nodes (23): featureStackTargetsForSource(), appJwt(), appPrivateKey(), buildFeatureStackInputs(), CachedToken, canonicalFeatureStackPlanFromPullRequests(), encode(), FeatureStackPullRequest (+15 more)
+### Community 219 - "deviceLiveAiCore.ts"
+Cohesion: 0.07
+Nodes (64): NodeDeviceCommand, PublicDeviceApproval, DeviceCreateCommandRequest, DeviceNodeCommandRequest, DeviceNodeCommandResponse, DeviceNodeStateRequest, DeviceNodeStateResponse, DevicePairingClaimRequest (+56 more)
 
 ### Community 220 - "BuilderDrawer.tsx"
-Cohesion: 0.06
-Nodes (96): Conventions used in every map, Feature maps, Incoming mail, Detached DOM receivers, ADD_INSIDE, AddArgument(), ALIGN_OPTIONS, ArgField() (+88 more)
+Cohesion: 0.05
+Nodes (116): Conventions used in every map, Feature maps, Incoming mail, ADD_INSIDE, AddArgument(), ALIGN_OPTIONS, ArgField(), BlockArgumentsSection() (+108 more)
 
-### Community 221 - "TokenMinter.tsx"
-Cohesion: 0.14
-Nodes (26): PAT_AUDIENCE_CATALOG, PAT_SCOPE_CATALOG, patAudiencesOfVisibility(), patScopeSelected(), patScopesIncludeCapability(), togglePatAudience(), draftAudienceRows(), draftScopeRows() (+18 more)
+### Community 221 - "webpageDemos.ts"
+Cohesion: 0.04
+Nodes (77): 🌈 Design refactor + runtime theming (branch `claude/vigilant-moser-3704e0`), Design sources, Known notes, Shareable themes + waitlist API (FUNDAMENTALS-compliant), UI, Verification, runGetDemo(), runListDemos() (+69 more)
 
 ### Community 222 - "folder-transfer-worker.cjs"
-Cohesion: 0.06
-Nodes (26): get(), http, https, networkWait(), put(), timeoutError(), ResourceGovernor, approvals (+18 more)
+Cohesion: 0.09
+Nodes (14): ResourceGovernor, approvals, { availableParallelism }, beganCpu, { createHash }, governor, lastCpu, lastWall (+6 more)
 
-### Community 223 - "SwiftUI"
-Cohesion: 0.04
-Nodes (26): ThingtimeNewControl, .body, ThingtimeSearchControl, .body, ThingtimeTranscribeControl, .body, ThingtimeVoiceControl, .body (+18 more)
+### Community 223 - "ThingEntry"
+Cohesion: 0.05
+Nodes (48): ThingtimeNewControl, .body, ThingtimeSearchControl, .body, ThingtimeTranscribeControl, .body, ThingtimeVoiceControl, .body (+40 more)
 
 ### Community 224 - "platforms.test.ts"
-Cohesion: 0.10
-Nodes (16): pendingByDocument, GOOGLE_MAPS_SCRIPT, googleInput, MAP_SDK_EXAMPLES, MAPBOX_SCRIPT, MAPBOX_SDK_VERSION, MAPBOX_STYLES, mapboxInput (+8 more)
+Cohesion: 0.11
+Nodes (13): pendingByDocument, GOOGLE_MAPS_SCRIPT, googleInput, MAPBOX_SCRIPT, MAPBOX_SDK_VERSION, MAPBOX_STYLES, mapboxInput, Bounds (+5 more)
 
-### Community 225 - "src/backup.rs"
-Cohesion: 0.07
-Nodes (24): Entry, Event, Complete, Entry, Hello, Ignored, Indexed, Resources (+16 more)
+### Community 225 - "FileSyncIdentityAdmission"
+Cohesion: 0.10
+Nodes (13): .isStale, FileSyncIdentityAdmission, .queuedForTesting, Permit, Scope, Waiter, FileSyncIdentityAdmissionTests, IdentityAdmissionTestClock (+5 more)
 
 ### Community 226 - "PR #182 — Unify exact storage accounting"
-Cohesion: 0.13
-Nodes (16): Account/App Ownership Links, /admin Dashboard (Users/Apps/Tiers/System), App-Owner Storage Manager (/apps/manage), Versioned Subscription Tier Catalog, Dev runbook additions, Key decisions, PR #171 — /admin dashboard: subscription tiers, quotas, app suspension & ownership links, Verification log (2026-08-02) (+8 more)
+Cohesion: 0.18
+Nodes (12): Account/App Ownership Links, /admin Dashboard (Users/Apps/Tiers/System), App-Owner Storage Manager (/apps/manage), Versioned Subscription Tier Catalog, PR #182 — Unify Exact Storage Accounting, Base integration, Context, Exactness boundary (+4 more)
 
-### Community 227 - "templateRows.ts"
-Cohesion: 0.07
-Nodes (41): How the runtime does it, Docs for people and agents, Lists, Scrolling, state and transitions, What changed, resolveKeyedRow(), copyRowKey(), EACH_ROW_NAMES (+33 more)
+### Community 227 - "BackupWorkspace.tsx"
+Cohesion: 0.05
+Nodes (48): BACKUP_WORKSPACE_PATH, BACKUP_WORKSPACE_REQUIREMENTS, BackupWorkspaceAvailability, BackupWorkspaceCatalog, BackupWorkspaceCommand, BackupWorkspaceDestination, BackupWorkspacePage, BackupWorkspaceReview (+40 more)
 
 ### Community 228 - ".environment"
-Cohesion: 0.15
+Cohesion: 0.16
 Nodes (6): KeychainCredentialEnvironment, KeychainError, .errorDescription, invalidData, status, PhotoLibraryConsentUITests
 
-### Community 229 - "shareItemsCore.ts"
-Cohesion: 0.13
-Nodes (31): ShareItem, ShareRule, ItemRow(), allows(), audienceChange(), audienceText(), blockedSubjects(), customNotice() (+23 more)
+### Community 229 - "RunAccess.tsx"
+Cohesion: 0.06
+Nodes (73): RunScopeOption, RunScopeReview, RunScopeOptions, ShareItem, ShareItemsPage, ShareRule, errorText(), Loaded (+65 more)
 
 ### Community 230 - "Environment API gateways and index lifecycle"
-Cohesion: 0.08
-Nodes (22): Configuration and environment partitioning, Environment API gateways and index lifecycle, Explicit parallel build lanes, Index readiness, Parallel Hobby frontend with database-backed enrollment, Promotion procedure, Requests, promotion and rollback, Rollout and environment mapping (+14 more)
+Cohesion: 0.18
+Nodes (11): Configuration and environment partitioning, Environment API gateways and index lifecycle, Explicit parallel build lanes, Index readiness, Parallel Hobby frontend with database-backed enrollment, Promotion procedure, Requests, promotion and rollback, Rollout and environment mapping (+3 more)
 
 ### Community 231 - "DeploymentPeersPage.tsx"
 Cohesion: 0.20
@@ -3409,23 +3411,23 @@ Nodes (4): LOGIN_DESTINATIONS, passwordAutofillOrigins(), passwordWebsiteOrigin(
 
 ### Community 233 - "chat.streaming.test.mts"
 Cohesion: 0.06
-Nodes (35): AnthropicBlock, AnthropicPlan, anthropicPlans, anthropicRequests, CapturedRequest, chatGPTPlanTurn(), envNames, fakeMint() (+27 more)
+Nodes (36): openai, AnthropicBlock, AnthropicPlan, anthropicPlans, anthropicRequests, CapturedRequest, chatGPTPlanTurn(), envNames (+28 more)
 
-### Community 234 - "content-vault.js"
-Cohesion: 0.24
-Nodes (21): activeModal(), candidates(), choose(), choice, fill(), paint(), refresh(), clearOffer() (+13 more)
+### Community 234 - "appSuites/index.ts"
+Cohesion: 0.04
+Nodes (49): Checks, Not checked, PR #1694: Repair a saved app layout that lacks a region instead of replacing it, Tracked shortcut, What changed, Why, branchwoodSuite, commandInput (+41 more)
 
-### Community 235 - "Content provenance and correction baseline"
-Cohesion: 0.01
-Nodes (150): Claims and attestations, Current planning boundary, Governance and voting, Identity, Trust, Identity, And Governance, Candidate measures, Candidate minimum contract, Collaboration agency and shared-stewardship baseline (+142 more)
+### Community 235 - "Identity agency and context-safe presence baseline"
+Cohesion: 0.02
+Nodes (88): Claims and attestations, Current planning boundary, Governance and voting, Identity, Trust, Identity, And Governance, Candidate measures, Collective decision agency and accountable governance baseline, Current strengths to preserve (+80 more)
 
 ### Community 236 - "ThingtimeEmbedRuntime"
-Cohesion: 0.17
-Nodes (3): cloneJson(), randomChannel(), ThingtimeEmbedRuntime
+Cohesion: 0.15
+Nodes (6): cloneJson(), errorMessage(), JsonValue, apiEndpoint(), randomChannel(), ThingtimeEmbedRuntime
 
-### Community 237 - "notificationCore.ts"
-Cohesion: 0.17
-Nodes (21): DEFAULT_NOTIFICATION_FILTERS, isInternalPath(), isSystemNotification(), localDayBound(), NOTIFICATION_HISTORY_CACHE_PREFIX, NOTIFICATION_TYPE_META, notificationCategory(), notificationEmoji() (+13 more)
+### Community 237 - "notifications.ts"
+Cohesion: 0.03
+Nodes (145): Account drafts and templates, Authorization helper, Link previews and inline players, macOS incoming system shares, Post as a Character, Posts, comments and feed, Private Messenger notification delivery, Rules that bite (+137 more)
 
 ### Community 238 - "share-lopu.browser.tsx"
 Cohesion: 0.09
@@ -3436,376 +3438,376 @@ Cohesion: 0.07
 Nodes (7): ManagedFileStoreProcessTest, ManagedFileStoreTest, ManagedTrashProcessTest, ManagedTrashTest, ManagedVersionTest, OfflineDocumentsProviderTest, Provider
 
 ### Community 240 - "ThingtimeAPIClient"
-Cohesion: 0.02
-Nodes (74): cloudRequests captures mutation bodies before authorization, then applies scope/cancellation checks and the 30-second JSON deadline, CloudTransportRuntime.authorizeMutation rechecks foreground configuration, device, and policy before POST/PUT, Mac native/cloud acceptance and throttling, Signed part writer authorizes before the 120-second upload deadline and rechecks scope, cancellation, and source identity, ThingtimeAPIClient.verifyFileSyncIdentity retries one 429 with integer Retry-After of 1–60 seconds after cancellation and exact credential rechecks, parts, ConnectorRuntimeState, degraded (+66 more)
+Cohesion: 0.04
+Nodes (47): Device, Policy, .canEvict, .canKeep, Preference, Source, parts, BackgroundPhotoDaemonFixtureApp (+39 more)
 
 ### Community 241 - "Doc"
 Cohesion: 0.04
 Nodes (26): Memory, ByteArrayInputStream, NativeUploadRecoveryTest, NativeUploadJob.Transport, SafFolderProviderTest, Content, Doc, Failure (+18 more)
 
-### Community 242 - "verify-password-manager.mjs"
-Cohesion: 0.02
-Nodes (77): all, chronological, fixture, [fixturePath, evidencePath], manifest, outcomes, result, seed (+69 more)
+### Community 242 - "verify-demo-apps.mjs"
+Cohesion: 0.20
+Nodes (12): api(), base, check(), cookieHeader(), failures, install(), jar, password (+4 more)
 
 ### Community 243 - "LopuVoiceCaptures"
-Cohesion: 0.07
-Nodes (12): LopuUploadRedirectPolicy, Entry, Failure, full, incompatible, invalid, rejected, wrongAccount (+4 more)
+Cohesion: 0.09
+Nodes (11): Entry, Failure, full, incompatible, invalid, rejected, wrongAccount, LopuVoiceCaptures (+3 more)
 
 ### Community 244 - "scheduler/src/index.js"
 Cohesion: 0.09
-Nodes (28): Deploying (owner step), Signing, Tests, thingtime.com due-work scheduler Worker, CALL_TIMEOUT_MS, callDueWork(), DUE_WORK_PATH, DueWorkAlarm (+20 more)
+Nodes (29): Deploying (owner step), Signing, Tests, thingtime.com due-work scheduler Worker, CALL_TIMEOUT_MS, callDueWork(), DUE_WORK_PATH, DueWorkAlarm (+21 more)
 
-### Community 245 - "pokeworld/index.ts"
-Cohesion: 0.04
-Nodes (118): applyBattleItem(), applyEndOfTurn(), BALL_BONUS, BALL_BREAK_FLAVOR, BattleMon, battleMonFromMember(), BattleMove, catchAttempt() (+110 more)
+### Community 245 - "battle.ts"
+Cohesion: 0.06
+Nodes (74): applyBattleItem(), applyEndOfTurn(), BALL_BONUS, BALL_BREAK_FLAVOR, BattleMon, battleMonFromMember(), BattleMove, catchAttempt() (+66 more)
 
-### Community 246 - "encounters.ts"
-Cohesion: 0.11
-Nodes (25): CAVE_SPECIES, defaultBiomesFor(), defaultRuleId(), defaultRulesFor(), defaultSpawnRules(), ENCOUNTER_BIOMES, ENCOUNTER_STEP_CHANCE, EncounterBiome (+17 more)
+### Community 246 - "NativePhotoRunActivity"
+Cohesion: 0.06
+Nodes (31): NativePhotoRunActivity, Phase, checkingCloud, checkingOriginals, complete, downloading, publishing, uploading (+23 more)
 
 ### Community 247 - "graphify-cas.mjs"
-Cohesion: 0.06
-Nodes (82): Attachment Archive Capability, Local Attachment Object Capability, Developer Experience Follow-ups PR, Developer-experience follow-ups: local attachment storage, API fixtures, feature maps, worktree bootstrap, Follow-ups, Validation, What shipped, Why these shapes (+74 more)
+Cohesion: 0.11
+Nodes (53): activateSnapshot(), baselineNodeCount(), compareSnapshotQuality(), computeSourceFingerprint(), DEFAULT_SNAPSHOT_RETENTION, ensureSnapshot(), extractSemanticScope(), fail() (+45 more)
 
-### Community 248 - "docsSearchIndex.ts"
+### Community 248 - "marketing/_index.tsx"
 Cohesion: 0.13
-Nodes (24): DocsSearch(), DocsSearchProps, escapeRegExp(), highlightTerms(), withSearchQueryParam(), apiDocContent(), buildDocs(), buildSnippet() (+16 more)
+Nodes (49): What shipped, MarketingColdStart(), MarketingUnpublished(), useNoIndex(), AdminButton(), AdminSurface, MarketingAdminBar(), PublishStatePill() (+41 more)
 
 ### Community 249 - "agentRequestBlocks.ts"
 Cohesion: 0.12
-Nodes (23): action(), agentRequestBlocks, button(), details(), el(), fieldCss, findBlock(), inlineTickRowCss (+15 more)
+Nodes (23): action(), AGENT_REQUESTS_TEMPLATE_VERSION, button(), details(), el(), fieldCss, findBlock(), inlineTickRowCss (+15 more)
 
 ### Community 250 - ".invalid"
 Cohesion: 0.05
-Nodes (27): NativeUploadJob, Progress, Transport, Binding, Disk, NativeUploadPartStore, Part, NativeUploadRequest (+19 more)
+Nodes (29): NativeUploadJob, Progress, Transport, Binding, Disk, NativeUploadPartStore, Part, NativeUploadRequest (+21 more)
 
-### Community 251 - "LinkPreviewTool"
+### Community 251 - "mediaProviders.ts"
 Cohesion: 0.05
-Nodes (54): LinkPreview, finishedLinks(), LinkPreviewAutoDetectOptions, TEXT_BLOCKS, watchEditorLinkPreviewAutoDetect(), escapeHtml(), firstLinkInText(), httpsImage() (+46 more)
+Nodes (79): LinkPreview, finishedLinks(), LinkPreviewAutoDetectOptions, TEXT_BLOCKS, watchEditorLinkPreviewAutoDetect(), escapeHtml(), firstLinkInText(), httpsImage() (+71 more)
 
-### Community 253 - "deviceAlerts.ts"
-Cohesion: 0.11
-Nodes (38): alertId(), DeviceAlertSound, DeviceMediaInput, DeviceMediaPrepareInput, DeviceNotificationInput, keys(), mediaVersion(), normalizeMediaInput() (+30 more)
+### Community 253 - "PasswordProviderError"
+Cohesion: 0.08
+Nodes (23): Data, .base64URL, PasswordEntry, PasswordField, PasswordProviderError, .allowsRetryInCurrentRequest, cancelled, conflict (+15 more)
 
 ### Community 254 - "PR #220 — CI provider control plane and Vercel runners"
 Cohesion: 0.08
-Nodes (21): jobs, thingtime-github-actions, name, permissions, contents, pull-requests, secrets, uses (+13 more)
+Nodes (22): web-ci control-plane job, jobs, thingtime-github-actions, name, permissions, contents, pull-requests, secrets (+14 more)
 
-### Community 255 - "backup-workflow.integration.mts"
-Cohesion: 0.08
-Nodes (39): COMMON_HEADERS, NETWORK_PROBE_PACKET_BYTES, NETWORK_PROBE_UPLOAD_BYTES, NETWORK_PROBE_UPLOAD_REQUESTS, networkProbeDownloadResponse(), NetworkProbePacketBytes, networkProbePingResponse(), NetworkProbeUploadBytes (+31 more)
+### Community 255 - "networkProbeAccess.ts"
+Cohesion: 0.17
+Nodes (16): COMMON_HEADERS, NETWORK_PROBE_PACKET_BYTES, NETWORK_PROBE_UPLOAD_BYTES, NETWORK_PROBE_UPLOAD_REQUESTS, networkProbeDownloadResponse(), NetworkProbePacketBytes, networkProbePingResponse(), NetworkProbeUploadBytes (+8 more)
 
 ### Community 256 - "cryptoTools.server.ts"
 Cohesion: 0.15
 Nodes (27): base64UrlToBase64(), configuredPublicPem(), CRYPTO_STANDARDS, CryptoStandard, decodeBase64UrlText(), decodeKeyMaterial(), decodeSignature(), decodeText() (+19 more)
 
-### Community 257 - "NativeFileUpload"
-Cohesion: 0.06
-Nodes (8): Measurement, NativeFileUpload, PacedUploadBody, MobileDeviceBridgeLifecycleTests, LoopbackUpload, NativeFileUploadTests, UploadProtocol, iOS file-backed multipart uploads
+### Community 257 - "DeviceAlertService"
+Cohesion: 0.07
+Nodes (7): AVAudioPlayer, DeviceAlertClient, DeviceAlertPlayback, DeviceAlertService, AlertAuthorizationFixture, DeviceAlertsTests, SilentAlertPlayer
 
 ### Community 258 - "LongTextEditor.tsx"
-Cohesion: 0.04
-Nodes (78): ComponentRichText(), Props, RichTextField(), componentRichTextDocument(), componentRichTextFieldName(), componentRichTextHasContent(), componentRichTextSaveSnapshot(), componentRichTextSnapshot() (+70 more)
+Cohesion: 0.05
+Nodes (55): watchEditorBlockChrome(), copy(), diff(), documentChanges(), EditorHistory, EditorHistoryEvent, equal(), HistoryChange (+47 more)
 
-### Community 259 - "PR #1002 note — mobile pairing and recoverable file sync"
+### Community 259 - "ciControl/store.ts"
 Cohesion: 0.09
-Nodes (24): PR #1002 note — mobile pairing and recoverable file sync, Account snapshot inventory producer, android/README.md setup reference, apple/FileSync shared Apple receiver, api.attachment-content capability, AttachmentExport, thingtime-backup-v1 portable vault, cloudTransport.test.ts origin guard (+16 more)
+Nodes (48): byKey, CI_AUTOMATION_DEFINITIONS, CI_WORKFLOW_KEYS, ciAutomationDefinition, CiAutomationPolicy, CiExecutionProvider, CiWorkflowKey, defaultCiAutomationPolicy() (+40 more)
 
 ### Community 260 - "PR #928 TypedArray and Iterator Examples"
-Cohesion: 0.08
-Nodes (24): PR #924 ECMAScript Receivers, Implementation, PR #924 — Reusable ECMAScript receivers and prototypes, Validation — 2026-09-27, PR #928 TypedArray and Iterator Examples, Implementation, PR #928 — Reusable TypedArray and iterator intrinsic examples, Validation — 2026-09-27 (+16 more)
+Cohesion: 0.12
+Nodes (16): PR #924 ECMAScript Receivers, Implementation, PR #924 — Reusable ECMAScript receivers and prototypes, Validation — 2026-09-27, PR #928 TypedArray and Iterator Examples, Implementation, PR #928 — Reusable TypedArray and iterator intrinsic examples, Validation — 2026-09-27 (+8 more)
 
 ### Community 261 - "compositionMediaCore.ts"
-Cohesion: 0.06
-Nodes (74): P1, Composition (`componentTemplate.ts`), mapAuthoredHtmlMedia(), mapStyleMedia(), visitAuthoredHtmlMedia(), compositionAttachmentIds(), CompositionMediaOptions, iterateStoredCompositionMedia() (+66 more)
+Cohesion: 0.04
+Nodes (97): How the runtime does it, P1, Composition (`componentTemplate.ts`), mapAuthoredHtmlMedia(), mapStyleMedia(), visitAuthoredHtmlMedia(), compositionAttachmentIds(), CompositionMediaOptions (+89 more)
 
 ### Community 262 - "RemoteFilesystem"
-Cohesion: 0.07
-Nodes (11): EmbeddedInventoryChannel, CCommanderInventory, Reply, SharedRustInventoryTests, RemoteFilesystem, RemoteFilesystemTests, Shared Rust filesystem index and sync observations, PR 878 Remote Device Files and Brightness (+3 more)
+Cohesion: 0.15
+Nodes (3): RemoteFilesystem, RemoteFilesystemTests, Shared Rust filesystem index and sync observations
 
 ### Community 263 - ".save"
-Cohesion: 0.11
-Nodes (3): MacShareItemImporter, .active, ShareViewController
+Cohesion: 0.09
+Nodes (4): MacShareItemImporter, .active, NativeShareTests, ShareViewController
 
 ### Community 264 - "PR #1002 — Native mobile pairing and recoverable file sync core"
 Cohesion: 0.02
 Nodes (85): 2026-10-19 — Disk-backed complete selected-tree restore, 2026-10-19 — Paged selected-folder backup capture, 2026-10-19 — Physical iPhone native test result, 2026-10-19 — Scene-backed iOS bridge test host, Account snapshot inventory foundation — 2026-10-17, Alternate-version retention — 2026-10-17, Android binary download ranges — 2026-10-17, Android checkpoint — 2026-10-17 (+77 more)
 
-### Community 265 - "_stacks.tsx"
-Cohesion: 0.13
-Nodes (32): FEATURE_STACK_MAX_AI_ATTEMPTS, validateFeatureStackModels(), recordFeatureStackProgress(), archiveFeatureStack(), dateString(), getFeatureStack(), linkDispatchWorkflowRun(), linkFeatureStackWorkflowRun() (+24 more)
+### Community 265 - "test-mac-paged-sync.mjs"
+Cohesion: 0.07
+Nodes (30): get(), http, https, networkWait(), put(), timeoutError(), assert, {createServer} (+22 more)
 
-### Community 266 - "SyncProgressViewer.tsx"
-Cohesion: 0.04
-Nodes (72): button(), element(), priorityReadinessBlocks, priorityReadinessDisplay(), progressBytes(), syncProgressBlocks, SyncProgressBranch, syncProgressDisplay() (+64 more)
+### Community 266 - "TransferSpeedTrackers.tsx"
+Cohesion: 0.06
+Nodes (46): action(), button(), element(), MAX_SPEED_TRACKERS, readSpeedTrackers(), speedDraftBlocks(), SpeedTracker, speedTrackerBlocks() (+38 more)
 
 ### Community 267 - "thingmon/rules.ts"
 Cohesion: 0.06
-Nodes (74): Trust-ladder note (from the rescue's browser pass), THINGMON_SPECIES_DATA, critterView(), THINGMON_SPECIES_SEED, thingmonPack, act(), applyItem(), BY_ID (+66 more)
+Nodes (73): Trust-ladder note (from the rescue's browser pass), THINGMON_SPECIES_DATA, critterView(), THINGMON_SPECIES_SEED, act(), applyItem(), BY_ID, BY_SLUG (+65 more)
 
 ### Community 268 - "scan_round.rs"
 Cohesion: 0.11
-Nodes (17): initialize(), list(), Listing, lookup(), page_value(), STAGING_PREFIX, ANY_ROUND, configuration_key() (+9 more)
+Nodes (18): initialize(), list(), Listing, lookup(), page_value(), STAGING_PREFIX, ANY_ROUND, configuration_key() (+10 more)
 
-### Community 269 - "DevKit.tsx"
-Cohesion: 0.08
-Nodes (43): 7. One notification: Lopu 🦄, Saved AI waterfall data, API_TONE_COLOR, clamp(), clampPanelPosition(), clampTriggerPosition(), DevAction(), DevKit() (+35 more)
+### Community 269 - "setItemMakingRoom"
+Cohesion: 0.05
+Nodes (68): Theming system, ColorControl(), CustomisePanel(), CustomiseToggle(), isHexColor(), THINGS_BADGE_PADDING_OPTIONS, ThingsBadgePaddingControl(), CardButton() (+60 more)
 
 ### Community 270 - "LopuVoiceControls.tsx"
+Cohesion: 0.04
+Nodes (49): VoiceCapture, desktopSpeechErrorMessage(), desktopSpeechErrors, DesktopSpeechRecognition, speechRecognitionCtor(), SpeechResult, LopuProviderSelectChange, directVoiceUnavailableReason() (+41 more)
+
+### Community 271 - "MobileSyncStaging"
 Cohesion: 0.03
-Nodes (67): VoiceCapture, desktopSpeechErrorMessage(), desktopSpeechErrors, DesktopSpeechRecognition, speechRecognitionCtor(), SpeechResult, LopuUserRow(), LopuProviderSelectChange (+59 more)
+Nodes (57): FolderBookmark, MobileFolderBatchValidator, MobileFolderBulkReader, Payload, BackupGap, Chunk, Entry, Fingerprint (+49 more)
 
-### Community 271 - "MobileFolderReader"
-Cohesion: 0.02
-Nodes (97): FolderBookmark, MobileFolderBatchValidator, MobileFolderBulkReader, Payload, BackupGap, Chunk, CodingKeys, fingerprint (+89 more)
-
-### Community 272 - "api/src/index.ts"
-Cohesion: 0.11
-Nodes (26): Deploy, How an endpoint gets onto Cloudflare, MongoDB connections: a fixed pool of shards, Not on Cloudflare yet, Routing and fallback, Thingtime Cloudflare API Worker, When the Worker serves a route, Env (+18 more)
+### Community 272 - "RustProcessInventoryTransport"
+Cohesion: 0.06
+Nodes (15): EmbeddedInventoryChannel, RustInventoryTransport, RustInventoryTransportFailure, .errorDescription, invalidResponse, operation, unavailable, RustProcessInventoryTransport (+7 more)
 
 ### Community 273 - "marketingPublicationsStore.tsx"
 Cohesion: 0.11
-Nodes (30): applyMarketingPublicationChanges(), cachePublications(), emit(), getMarketingPublicationsSnapshot(), getPreview(), getServerSnapshot(), invalidatePublicationReads(), listeners (+22 more)
+Nodes (31): applyMarketingPublicationChanges(), cachePublications(), emit(), getMarketingPublicationsSnapshot(), getPreview(), getServerSnapshot(), invalidatePublicationReads(), listeners (+23 more)
 
-### Community 274 - "NotificationsPage.tsx"
-Cohesion: 0.17
-Nodes (21): LopuMarkdown(), hasActiveNotificationFilters(), notificationFiltersToParams(), notificationHistoryCacheKey(), parseNotificationFilters(), LopuAvatar(), NotificationRow(), Chip() (+13 more)
+### Community 274 - "deviceLiveAi.ts"
+Cohesion: 0.12
+Nodes (45): decideDeviceRevision(), appendLiveEvents(), applyDeltaGuardEvent(), deltaGuardEvent(), DeviceLiveConnectorContext, DeviceLiveSyncError, ensureLiveConnection(), liveChatKey() (+37 more)
 
-### Community 275 - "webPlatform/types.ts"
-Cohesion: 0.06
-Nodes (35): adoptionFeature, check(), CSSOM_BOUNDARIES, detached, shadow, sheet, surface, editCSSOMProgram() (+27 more)
+### Community 275 - "observerBoundaryFixtures.ts"
+Cohesion: 0.08
+Nodes (16): entry(), program(), run(), Input, boundary(), callback(), change(), failing (+8 more)
 
-### Community 276 - "empty-files.integration.mts"
-Cohesion: 0.09
-Nodes (22): anonymous, anonymousFence, call(), commit, crossOriginFence, enteredGate, heldFiles, heldService (+14 more)
+### Community 276 - "NativeDeferredUploadClient"
+Cohesion: 0.07
+Nodes (29): account, error, Failure, configurationChanged, destinationChanged, .errorDescription, expired, incompatible (+21 more)
 
-### Community 277 - "timeline-published-components.integration.mts"
-Cohesion: 0.06
-Nodes (39): absentPreview, absentQuery, apply, atomicCommand, atomicQuery, call(), changeComponent(), command() (+31 more)
+### Community 277 - "Foreground cloud downloads to offline folders"
+Cohesion: 0.10
+Nodes (20): Android README, Binary upload fallback (native access 1.4), Build and run, Current-file background upload continuation, Foreground cloud downloads to offline folders, Installed conflict review acceptance, Installed file History acceptance, Native acceptance (+12 more)
 
 ### Community 278 - "codexAppServer.ts"
 Cohesion: 0.08
 Nodes (34): CodexThread, CodexTurn, CommandExecution, CONNECTOR_WARNING_MESSAGES, ConnectorWarningCode, DeltaGuard, isoFromSeconds(), record() (+26 more)
 
 ### Community 279 - "mail/model.ts"
-Cohesion: 0.12
-Nodes (34): Incoming mail, GmailMessageActions(), GmailWorkspace(), load(), Mail, GmailComposer(), edit(), perform() (+26 more)
+Cohesion: 0.10
+Nodes (39): GmailWorkspace(), load(), Mail, GmailComposer(), edit(), perform(), persist(), newGmailDraft() (+31 more)
 
 ### Community 280 - "CommanderDevelopmentEnvironment"
-Cohesion: 0.10
-Nodes (9): CommanderMain, CommanderCrashMarker, commanderCrashSignalHandler(), CommanderDevelopmentEnvironment, .enabled, .port, .root, CommanderLog (+1 more)
+Cohesion: 0.09
+Nodes (10): CommanderMain, CommanderCrashMarker, commanderCrashSignalHandler(), CommanderDevelopmentEnvironment, .enabled, .port, .root, CommanderLog (+2 more)
 
 ### Community 281 - "LiveAISyncCoordinator"
-Cohesion: 0.09
-Nodes (23): warning, event, Kind, activity, visible, LiveAISyncConfiguration, LiveAISyncCoordinator, LiveAISyncError (+15 more)
+Cohesion: 0.07
+Nodes (25): warning, event, Kind, activity, visible, LiveAISyncConfiguration, LiveAISyncCoordinator, LiveAISyncError (+17 more)
 
-### Community 282 - "componentArguments.test.ts"
-Cohesion: 0.20
-Nodes (21): ARG_NAME, argumentError(), blockArgumentNames(), contains(), convertTemplatePart(), eachString(), fillSlots(), isPlainObject() (+13 more)
+### Community 282 - "test-file-sync-transfer-admissions.mts"
+Cohesion: 0.06
+Nodes (40): buildErrorLogThing(), context, ERROR_LOG_RETENTION_MS, errorLogQuery(), inspectErrorLogQueryPlan(), listErrorLogs(), persist(), RequestContext (+32 more)
 
 ### Community 283 - "publishing.ts"
 Cohesion: 0.07
-Nodes (54): createMarketingPublicationsStore(), getMarketingPublications, PublicationReadResult, store, StoredDoc, StoreDependencies, at, applyWritePlan() (+46 more)
+Nodes (60): createMarketingPublicationsStore(), getMarketingPublications, PublicationReadResult, store, StoredDoc, StoreDependencies, at, applyWritePlan() (+52 more)
 
 ### Community 284 - "bounded_walk.rs"
-Cohesion: 0.10
-Nodes (22): a_walk_clears_frontiers_left_by_an_earlier_killed_walk(), age(), chunks_preserve_canonical_ignore_depth_packages_and_symlinks(), frontier_owner(), FRONTIER_PREFIX, OpenDirectories, paths(), process_exists() (+14 more)
+Cohesion: 0.09
+Nodes (23): a_walk_clears_frontiers_left_by_an_earlier_killed_walk(), age(), chunks_preserve_canonical_ignore_depth_packages_and_symlinks(), frontier_owner(), FRONTIER_PREFIX, OpenDirectories, paths(), process_exists() (+15 more)
 
 ### Community 285 - "MobileDevicePairing"
-Cohesion: 0.04
-Nodes (19): MobileDeviceAlerts, .remoteRegistrationPermitted, MobileDeviceAlertsTransport, MobileDeviceRedirectPolicy, Command, MobileDeviceCommandJournal, MobileDeviceCommandWorker, Receipt (+11 more)
+Cohesion: 0.05
+Nodes (15): MobileDeviceAlerts, .remoteRegistrationPermitted, MobileDeviceAlertsTransport, MobileDeviceCommandWorker, snapshot, MobileDeviceLocationTransport, Failure, http (+7 more)
 
-### Community 286 - "filesystem-indexer/src/index.ts"
-Cohesion: 0.06
-Nodes (32): cancel(), EffectiveResourceLimits, ErrorResponse, execFileAsync, FileSystemIndexerClient, FileSystemIndexerClientOptions, IgnoreRule, IgnoreRuleKind (+24 more)
+### Community 286 - "FileSystemIndexerClient"
+Cohesion: 0.15
+Nodes (6): cancel(), FileSystemIndexerClient, QueuedQuery, Page runtime (`components/Builder/webpageRuntime.tsx`), Platform pieces added, Templates (`componentTemplate.ts`, `HtmlThingRenderer.tsx`)
 
 ### Community 287 - "socialPreview.ts"
-Cohesion: 0.07
-Nodes (73): Outcome, Safety boundaries, getRequestOrigin(), buildSocialMetaTags(), DOWNLOADABLE_APPS, downloadsSoftwareApplications(), escapeHtml(), fallbackSocialMeta() (+65 more)
+Cohesion: 0.08
+Nodes (71): Outcome, buildSocialMetaTags(), DOWNLOADABLE_APPS, downloadsSoftwareApplications(), escapeHtml(), fallbackSocialMeta(), GENERIC_SITE_DESCRIPTION, injectSocialMeta() (+63 more)
 
 ### Community 288 - "drawerLayoutConfig.ts"
 Cohesion: 0.09
 Nodes (50): booleans(), defaultDrawerLayoutId(), DRAWER_LAYOUT_DEFAULT_NAME, DRAWER_LAYOUT_KEYS, DRAWER_LAYOUT_LOCAL_PATHS, DRAWER_LAYOUT_SCHEMA_VERSION, DRAWER_LAYOUT_SURFACE, DrawerLayoutConfig (+42 more)
 
-### Community 289 - "RecoveryComponent"
+### Community 289 - "RecoveryCoreTests.swift"
 Cohesion: 0.04
-Nodes (74): .pages, CacheManifest, CacheManifestEntry, .cachedDate, .id, CacheReleaseDescriptor, RecoveryBundleTrust, unsigned (+66 more)
+Nodes (64): .pages, CacheManifest, CacheManifestEntry, .cachedDate, .id, CacheReleaseDescriptor, RecoveryBundleTrust, unsigned (+56 more)
 
 ### Community 290 - "library/runtime.test.ts"
-Cohesion: 0.25
-Nodes (13): runLibraryRequest(), stripe, buildExampleRequest(), MAX_INPUT_BYTES, MAX_RESPONSE_BYTES, parseExampleInput(), readBoundedJson(), exampleThings() (+5 more)
+Cohesion: 0.26
+Nodes (12): runLibraryRequest(), stripe, buildExampleRequest(), MAX_INPUT_BYTES, MAX_RESPONSE_BYTES, parseExampleInput(), readBoundedJson(), exampleThings() (+4 more)
 
-### Community 291 - "readLocalCache"
+### Community 291 - "useLopu"
 Cohesion: 0.01
-Nodes (394): Evidence ledger, Milestones, What changed, What changed, What changed, Key decisions, UI, Bugs found during verification (both fixed in this PR) (+386 more)
+Nodes (442): 7. One notification: Lopu 🦄, Saved AI waterfall data, What changed, What changed, Key decisions, UI, AccountSwitcher(), OwnedAccount (+434 more)
 
 ### Community 292 - "ComponentMapbox.tsx"
-Cohesion: 0.04
-Nodes (72): pickQuery(), MapboxViewport(), MapMarker(), MapProps, MarkerReads, number(), writtenSource(), activeMapboxNavigation() (+64 more)
+Cohesion: 0.03
+Nodes (94): pickQuery(), MapboxViewport(), MapProps, MarkerReads, number(), OverlapSets, OverlapSlots(), writtenSource() (+86 more)
 
 ### Community 293 - "tiered"
 Cohesion: 0.06
-Nodes (37): Camera padding and map taps (api.webpages-resolve 1.34.0), Editable maps and routing, Free days, Free days, must-do dates and priority levels (api.maps 1.6.0), Must-do dates, Priority levels, Provider contract, Provider usage of one `road` request (+29 more)
+Nodes (38): Camera padding and map taps (api.webpages-resolve 1.34.0), Editable maps and routing, Free days, Free days, must-do dates and priority levels (api.maps 1.6.0), Markers that never overlap (api.webpages-resolve 1.39.0), Must-do dates, Priority levels, Provider contract (+30 more)
 
-### Community 295 - "passwords/passwords.ts"
-Cohesion: 0.04
-Nodes (129): api.passwords 1.3.0, Debugging notes, Invites (`api.passwords` 1.12.0, follow-up request), Known limitations, PR #1635 — Password vaults and vault/item sharing with roles and groups, Server (`remix/app/api/utils/passwords/`), Verification, What changed (+121 more)
+### Community 295 - "getHomeThingsCollection"
+Cohesion: 0.03
+Nodes (200): Evidence ledger, Debugging notes, Invites (`api.passwords` 1.12.0, follow-up request), Known limitations, PR #1635 — Password vaults and vault/item sharing with roles and groups, Server (`remix/app/api/utils/passwords/`), Verification, What changed (+192 more)
 
 ### Community 296 - "marketing/catalog.ts"
-Cohesion: 0.12
-Nodes (60): buildChecklist(), buildCompare(), buildConcept(), buildFaq(), buildFeatureCompare(), buildGuide(), buildLanding(), buildPage() (+52 more)
+Cohesion: 0.06
+Nodes (105): Where things live, buildChecklist(), buildCompare(), buildConcept(), buildFaq(), buildFeatureCompare(), buildGuide(), buildLanding() (+97 more)
 
 ### Community 297 - "conceptBits.tsx"
 Cohesion: 0.20
-Nodes (43): getEditorJsDoc(), AddChildButton(), ConceptCrumbs(), ConceptViewerProps, DeleteButton(), KindFlip(), LeafValueEditor(), useConceptLayout() (+35 more)
+Nodes (42): AddChildButton(), ConceptCrumbs(), ConceptViewerProps, DeleteButton(), KindFlip(), LeafValueEditor(), useConceptLayout(), useContainerWidth() (+34 more)
 
-### Community 298 - "chatgptPlanRuntime.ts"
-Cohesion: 0.04
-Nodes (77): adaptChatGPTResponsesRequest(), AUTH, buildAuthorizationUrl(), ChatGPTAuthorizationAttempt, ChatGPTCredentials, ChatGPTModel, ChatGPTPlanError, ChatGPTVerificationOptions (+69 more)
+### Community 298 - "chatgptPlanProtocol.ts"
+Cohesion: 0.11
+Nodes (39): adaptChatGPTResponsesRequest(), AUTH, buildAuthorizationUrl(), ChatGPTCredentials, ChatGPTPlanError, ChatGPTVerificationOptions, credentialsFromResponse(), DISCOVERY (+31 more)
 
 ### Community 299 - "MentionAutocompleteHost.tsx"
-Cohesion: 0.05
-Nodes (69): @mentions everywhere, ALLOWED_INLINE_TAGS, decodeEntitiesOnce(), decodeEntityOnce(), DROPPED_CONTENT_TAGS, escapeAttribute(), escapeHtmlText(), escapeTextWithMentionLinks() (+61 more)
+Cohesion: 0.06
+Nodes (66): @mentions everywhere, ALLOWED_INLINE_TAGS, decodeEntitiesOnce(), decodeEntityOnce(), DROPPED_CONTENT_TAGS, escapeAttribute(), escapeHtmlText(), escapeTextWithMentionLinks() (+58 more)
 
 ### Community 300 - "backupJobs.test.mts"
 Cohesion: 0.18
 Nodes (14): admit(), clock, clone(), collection(), input(), lock, make(), matches() (+6 more)
 
 ### Community 301 - "lopuChatStream.ts"
-Cohesion: 0.16
-Nodes (17): abortError(), errorFromResponse(), isAbortError(), LOPU_REPLY_PATH, LOPU_UNCAPPED_PAGES_VERSION, LOPU_UNCAPPED_REFERENCES_VERSION, LopuReplyBody, LopuReplyConfirmation (+9 more)
+Cohesion: 0.08
+Nodes (35): abortError(), errorFromResponse(), isAbortError(), LOPU_REPLY_PATH, LOPU_UNCAPPED_PAGES_VERSION, LOPU_UNCAPPED_REFERENCES_VERSION, LopuReplyBody, LopuReplyConfirmation (+27 more)
 
 ### Community 302 - "webapi"
-Cohesion: 0.12
-Nodes (17): webapi, attribute, callback, callback interface, const, constructor, dictionary, enum (+9 more)
+Cohesion: 0.08
+Nodes (31): configure_database_resources(), initialize_schema(), is_database_busy(), migrate_fts_update_trigger(), migrate_ignore_policy(), migrate_name_only_fts(), migrate_quiet_history(), migrate_record_history() (+23 more)
 
-### Community 303 - "messenger.ts"
-Cohesion: 0.04
-Nodes (169): Evidence ledger, buildSummaryContext runs 6 serial round trips where 3 are independent — and it is polled globally by every logged-in user, 1.2 Lopu conversations in Messenger, createReadyAttachmentEmojiInsertHook(), inspectReadyAttachmentForEmoji, inspectReadyAttachmentsForMessage, prepareAttachmentCascadeForThing, getUserReadReceiptsEnabled() (+161 more)
+### Community 303 - "getThingsCollection"
+Cohesion: 0.02
+Nodes (340): Lopu Continuity and Native Activity Contracts, Evidence ledger, PR #174 — Thingtime Messenger platform, Data model, Debugging log (what bit us and how it ended), Endpoints (23; each = route file + `[...].ts` map + apiDocs entry — the docs entry IS the Nitro registration), PR #174 — Thingtime Messenger platform (`claude/thingtime-messenger-platform-c9c2b5`), Verification (+332 more)
 
-### Community 304 - "BrandMarkStories.tsx"
-Cohesion: 0.14
-Nodes (19): DEFAULT_FAMILY_THEMES, GeneratedVariant, generatedVariantFor(), Logo(), LOGO_DEFAULT_COLOURS, LOGO_THEMES, LandingFooter(), Caption() (+11 more)
+### Community 304 - "XCTestCase"
+Cohesion: 0.02
+Nodes (52): FileSyncCompatibilityTests, RecoveryFixture, Failure, assertion, invalid, Fixture, PublicationProcessAcceptance, FileVersionExport validates immutable metadata, caches bounded ranges, verifies fingerprints, and publishes an exclusive copy to a one-use Files selection (+44 more)
 
-### Community 305 - "pokeworld.test.ts"
-Cohesion: 0.07
-Nodes (44): call(), context(), reachesPortal(), SAMPLE_BLOCKS, trainer(), ULURU, walkable(), wildOf() (+36 more)
+### Community 305 - "pokeworld/index.ts"
+Cohesion: 0.03
+Nodes (113): Pokeworld (`schemas/appSuites/pokeworld.ts`, pack `packs/pokeworld/`), StarsAlign (`schemas/appSuites/starsalign.ts`, pack `packs/astro/`), The two apps, memberFromBattleMon(), CAVE_SPECIES, defaultBiomesFor(), defaultRuleId(), defaultRulesFor() (+105 more)
 
 ### Community 306 - "Resume and continue iPhone Photos backups automatically"
 Cohesion: 0.40
 Nodes (4): Background refill, Recovery and managed transfer, Resume and continue iPhone Photos backups automatically, Sole native engine
 
 ### Community 307 - "AuthorizePage.tsx"
-Cohesion: 0.04
-Nodes (86): IncompatibleThingtimeCapabilityError, accountHintOriginPresentation, accountHintOriginsSummary(), hostFromOrigin(), AccountHintRow(), HintAvatar(), hintDisplayName(), hintOriginsLabel() (+78 more)
+Cohesion: 0.05
+Nodes (68): Bugs found during verification (both fixed in this PR), accountHintOriginPresentation, accountHintOriginsSummary(), hostFromOrigin(), AccountHintRow(), HintAvatar(), hintDisplayName(), hintOriginsLabel() (+60 more)
 
 ### Community 308 - "thingParentPathsCore.ts"
 Cohesion: 0.23
 Nodes (16): add(), directParentIds(), identifier(), indexParentReferences(), ParentIndex, parentPathPage(), ParentPathSegment, ParentPathThing (+8 more)
 
-### Community 309 - "LiveAISyncCoordinatorTests"
-Cohesion: 0.25
-Nodes (4): LiveAISyncCoordinatorTests, RecordingLiveAISyncTransport, TestLiveAISyncFailure, offline
+### Community 309 - "desktopChatGPTReply.ts"
+Cohesion: 0.12
+Nodes (31): agentTestEnvironment(), agentTestRefusal(), DevicePlanTurn, getDesktopChatGPTPlanRuntime(), getDesktopProtectedRuntime(), dispatchApiRequest(), cloneProxyRequestHeaders(), endpointChangedResponse() (+23 more)
 
 ### Community 310 - "seed-fixture.mjs"
-Cohesion: 0.08
-Nodes (37): scriptedModel(), chunk(), cleanup(), crc32(), crcTable, create(), defaultBase(), fixtureFiles() (+29 more)
+Cohesion: 0.05
+Nodes (67): CONTENT_TYPES, contentType(), { createHash, randomUUID }, createWebBundleUpdater(), check(), collectGarbage(), current(), download() (+59 more)
 
-### Community 311 - "ScreenCaptureKitSession"
-Cohesion: 0.18
-Nodes (3): ScreenCaptureBackendSession, ScreenCaptureKitOutput, ScreenCaptureKitSession
+### Community 311 - "NativeFileUpload"
+Cohesion: 0.05
+Nodes (7): PasswordTestProtocol, Measurement, NativeFileUpload, PacedUploadBody, LoopbackUpload, NativeFileUploadTests, UploadProtocol
 
 ### Community 312 - ".main"
-Cohesion: 0.11
-Nodes (6): PasswordSessionStore, .group, TOTP, CoreTests, PasswordApp, Installed-app Login with Thingtime (loopback + PKCE)
+Cohesion: 0.10
+Nodes (7): PasswordSessionStore, .group, TOTP, CoreTests, PasswordApp, Retirement, Installed-app Login with Thingtime (loopback + PKCE)
 
 ### Community 313 - "Thingtime Owned Email Architecture"
 Cohesion: 0.08
 Nodes (25): Mongo-backed Email Service Boundary, Compliance Requirements, Consent, Deliverability And Trust Checklist, DNS And Authentication, Goals, Identification, Implementation Roadmap (+17 more)
 
 ### Community 314 - "GitHubReleaseCatalog"
+Cohesion: 0.11
+Nodes (17): Installed iOS two-way acceptance and WebKit fetch binding — 2026-10-17, CodingKeys, assets, body, browserDownloadURL, htmlURL, id, name (+9 more)
+
+### Community 315 - "openIncomingShare"
 Cohesion: 0.12
-Nodes (16): Installed iOS two-way acceptance and WebKit fetch binding — 2026-10-17, CodingKeys, assets, body, browserDownloadURL, htmlURL, id, name (+8 more)
+Nodes (13): IncomingShareSession, NativeShareProcess, PendingShareStore, unavailable(), ensureWindowVisible(), loadWindow(), openIncomingShare(), fixture() (+5 more)
 
-### Community 315 - "incoming-share.test.cjs"
-Cohesion: 0.10
-Nodes (16): { createInterface }, fs, IncomingShareSession, methods, NativeShareProcess, path, PendingShareStore, { randomUUID } (+8 more)
+### Community 316 - "getLayer.ts"
+Cohesion: 0.11
+Nodes (33): appendQueryValue(), buildGetLayerRequest(), decodePayloadText(), fail(), FORWARDED_REQUEST_HEADERS, GET_LAYER_METHODS, GET_LAYER_RESPONSE_HEADERS, getLayerErrorResponse() (+25 more)
 
-### Community 316 - "apiDocs.ts"
-Cohesion: 0.02
-Nodes (134): apiDir, here, modulePathFor(), nitroRouteMaps, outFile, repo, routes, Move a connection (+126 more)
+### Community 317 - "chats/reply/_reply.tsx"
+Cohesion: 0.03
+Nodes (150): planSessionOwns(), resolveOwnedChatGPTPlan(), SessionOwner, createOwnedPlanResolver(), issued, OwnedPlanAdmission, ownsPlanAdmission(), Provider (+142 more)
 
-### Community 317 - "lopuChats.ts"
-Cohesion: 0.01
-Nodes (271): Not checked, Checks, Lopu Action access QA, planSessionOwns(), resolveOwnedChatGPTPlan(), SessionOwner, createOwnedPlanResolver(), issued (+263 more)
-
-### Community 318 - "namedConnectionBlocks.ts"
-Cohesion: 0.33
-Nodes (8): button(), element(), migrateNamedConnectionForm(), migrateNamedServiceBlocks(), namedConnectionBlocks, namedFormError, serviceOperationBlocks(), when()
-
-### Community 319 - "socialCardImages.test.ts"
-Cohesion: 0.18
-Nodes (13): attachmentImageResponse(), IMAGE_WIDTHS, parseImageWidth(), pending, resizeAttachmentImage(), variants, AuthorizedImage, canonicalDependencies() (+5 more)
-
-### Community 320 - "tokenChanges.integration.test.ts"
-Cohesion: 0.12
-Nodes (18): Auth, bridge(), Json, Kind, KINDS, LINK, OPERATIONS, post() (+10 more)
-
-### Community 321 - "brandIdentity.ts"
-Cohesion: 0.15
-Nodes (16): ORGANIZATION_LEGAL_NAME, ORGANIZATION_LOGO_HEIGHT, ORGANIZATION_LOGO_PATH, ORGANIZATION_LOGO_WIDTH, ORGANIZATION_SAME_AS, ORGANIZATION_WORDMARK_HEIGHT, ORGANIZATION_WORDMARK_PATH, ORGANIZATION_WORDMARK_WIDTH (+8 more)
-
-### Community 322 - "ProcessesPanel.tsx"
-Cohesion: 0.19
-Nodes (17): preferenceKey(), ProcessesPanel(), readPreferences(), useProcessPreferences(), visibleColumns, averageWindows, defaultProcessPreferences, formatProcessValue() (+9 more)
-
-### Community 323 - "thingReplicas.client.ts"
+### Community 318 - "dusted.ts"
 Cohesion: 0.07
-Nodes (34): shared Thing context menu, Thing storage choices, ThingStoragePanel, thingStoragePolicy.ts, Asset, checkGenericCloudThingUpdate(), createBrowserThingReplicas(), describe() (+26 more)
+Nodes (40): addAction, board, clearDoneAction, composer, doneList, dueText(), dueTone(), dueValue() (+32 more)
 
-### Community 324 - "encodedFileCore.test.ts"
+### Community 319 - "reporting.ts"
+Cohesion: 0.18
+Nodes (31): agentReporting(), coordinateReporting(), CoordinationRead, fail(), isPrivateCoordinationPost(), isSubspacePostAcl(), privateCoordinationProjection(), readCoordinationAsOwner() (+23 more)
+
+### Community 320 - "MCP/package.json"
+Cohesion: 0.06
+Nodes (34): bin, thingtime-local, thingtime-mcp, dependencies, fflate, @modelcontextprotocol/sdk, playwright, zod (+26 more)
+
+### Community 321 - "patScopes.ts"
+Cohesion: 0.11
+Nodes (38): ALL_PAT_SCOPES, CAPABILITY_SCOPE_IDS, CATALOG_BY_ID, catalogDescendants(), coversPath(), isKnownPatScope(), normalizePatScopes(), PAT_ACCOUNT_SCOPE_CATALOG (+30 more)
+
+### Community 322 - "raycastLocal.ts"
+Cohesion: 0.09
+Nodes (29): decodeXML(), discoverRaycastInstallations(), execFile, humanizeSlug(), loadRaycastPreferences(), parsePropertyListXML(), PreferenceDictionary, preferenceKey() (+21 more)
+
+### Community 323 - "timeline-published-components.integration.mts"
+Cohesion: 0.06
+Nodes (39): absentPreview, absentQuery, apply, atomicCommand, atomicQuery, call(), changeComponent(), command() (+31 more)
+
+### Community 324 - "deviceAlerts.ts"
 Cohesion: 0.15
-Nodes (15): DataNode, DecodedFile, EncodedSniff, sniffNeedsWholeFile(), analyzeSource(), AUTO_DECODE_BYTES, ByteSource, decodeWholeAnalysis() (+7 more)
+Nodes (29): alertId(), DeviceAlertSound, DeviceMediaInput, DeviceMediaPrepareInput, DeviceNotificationInput, keys(), mediaVersion(), normalizeMediaInput() (+21 more)
 
 ### Community 325 - "ShareInboxTests"
-Cohesion: 0.12
+Cohesion: 0.10
 Nodes (5): ShareItemImporter, info, ShareInboxTests, StubShareItem, draft
 
 ### Community 326 - "LopuVoiceSessionController"
 Cohesion: 0.06
-Nodes (9): ContentState, LopuVoiceActivityAttributes, error, LopuVoiceHistory, LopuVoiceSessionController, .sendToWeb, RealtimeDescriptor, Settings (+1 more)
+Nodes (10): ContentState, LopuVoiceActivityAttributes, LopuVoiceContract, .incompatible, LopuVoiceHistory, LopuVoiceSessionController, .sendToWeb, RealtimeDescriptor (+2 more)
 
-### Community 327 - "schemasPageComponent.ts"
-Cohesion: 0.18
-Nodes (20): act(), BOOK_SHAPES(), busyButton(), button(), card(), cardSlot(), controls(), header() (+12 more)
+### Community 327 - "deviceObservations.ts"
+Cohesion: 0.13
+Nodes (30): DeviceLocationValue, DeviceObservation, DeviceObservationInput, DeviceObservationSettings, isObservationType(), normalizeDeviceObservation(), observationCursor(), observationCutoff() (+22 more)
 
 ### Community 328 - "Data and API Conventions"
-Cohesion: 0.09
-Nodes (28): apiEndpointDocs Registry and Generated Docs Smoke Tests, Thingtime API and API Utils as the Data Access Boundary, Three-Part Nitro Registration for /api/v1 Endpoints, API v1 Route Module with GET Loader or POST Action, Archive and Restore Across Thing-Backed Menus, Canonical Thing Action Authorization and Server Reauthorization, Data and API Conventions, Session, Auth, Email, CI, and Legacy Collections (+20 more)
+Cohesion: 0.16
+Nodes (15): apiEndpointDocs Registry and Generated Docs Smoke Tests, Three-Part Nitro Registration for /api/v1 Endpoints, API v1 Route Module with GET Loader or POST Action, Data and API Conventions, email_messages Outbox and Deliverability Satellites, EmailStream Categories for Transactional, Newsletter, and Notification Mail, Fork-Safe README Setup with Placeholder Values, FUNDAMENTALS.md §3 Data and Collection Rules (+7 more)
 
 ### Community 329 - "searchCache.ts"
 Cohesion: 0.15
 Nodes (12): CacheEntry, compareNearbyEntries(), expandDirectory(), LegacyCacheEntry, lookupFromEntry(), normalizedQuery(), parseEntry(), SearchCacheLookup (+4 more)
 
-### Community 330 - "service.js"
-Cohesion: 0.15
-Nodes (27): buildAdvertisedCodexModels(), CODEX_DEFAULT_MODEL, CODEX_REASONING_EFFORTS, CODEX_SPEED_MODES, CodexModelError, execFileAsync, HIGHEST_AVAILABLE_MODEL, loadCodexModelCatalog() (+19 more)
+### Community 330 - "codexModels.js"
+Cohesion: 0.18
+Nodes (23): buildAdvertisedCodexModels(), CODEX_DEFAULT_MODEL, CODEX_REASONING_EFFORTS, CODEX_SPEED_MODES, CodexModelError, execFileAsync, HIGHEST_AVAILABLE_MODEL, loadCodexModelCatalog() (+15 more)
 
 ### Community 331 - "attachmentArchive.ts"
-Cohesion: 0.05
-Nodes (58): canViewSharedCompositionAttachment, ARCHIVE_ATTACHMENT_PROJECTION, ARCHIVE_CHILD_PROJECTION, ARCHIVE_SHARED_ROOT_PROJECTION, ArchiveAttachmentDoc, ArchiveDependencies, archiveDirectEntry(), ArchiveEntry (+50 more)
+Cohesion: 0.07
+Nodes (48): canViewSharedCompositionAttachment, ARCHIVE_ATTACHMENT_PROJECTION, ARCHIVE_CHILD_PROJECTION, ARCHIVE_SHARED_ROOT_PROJECTION, ArchiveAttachmentDoc, ArchiveDependencies, archiveDirectEntry(), ArchiveEntry (+40 more)
 
 ### Community 332 - "remote-device-sync.browser.tsx"
 Cohesion: 0.03
-Nodes (68): CanonicalFolderFailure, folderIdentity(), NewSyncCloudDestination, prepareSyncCloudDestination(), segment(), SYNC_CLOUD_DESTINATION_REQUIREMENTS, SyncCloudDestinationCreate, syncCloudDestinationSegments() (+60 more)
+Nodes (43): assetKey, commands, configuration, desktopFolderTest, editPhotos, expirePhotoContinuation(), finalPhotoBatchId, fixtureSyncActivity (+35 more)
 
-### Community 333 - "accountFileRestore.ts"
-Cohesion: 0.04
-Nodes (94): accountFileRestoreBranchId(), accountFileRestoreCommandId(), accountFileRestoreContentKey(), accountFileRestoreGraphHash(), accountFileRestoreHistoryId(), AccountFileRestoreLookup, AccountFileRestoreName, accountFileRestoreNoteId() (+86 more)
+### Community 333 - "timeline-versions.integration.mts"
+Cohesion: 0.07
+Nodes (33): again, call(), choices, clear, clearAgain, cleared, compareRequest, comparison (+25 more)
 
 ### Community 334 - "social-media.tsx"
 Cohesion: 0.07
-Nodes (67): copyText(), DOWNLOAD_BATCH_CAP, downloadPng(), downloadSequentially(), downloadSvg(), hasDocument(), hasObjectUrls(), loadImage() (+59 more)
+Nodes (70): copyText(), DOWNLOAD_BATCH_CAP, downloadPng(), downloadSequentially(), downloadSvg(), hasDocument(), hasObjectUrls(), loadImage() (+62 more)
 
 ### Community 335 - "useThingtimeMachine.tsx"
 Cohesion: 0.15
@@ -3813,103 +3815,103 @@ Nodes (12): newTimeline(), ThingtimeLine(), Timeline, TimelineEvent, TimelineSca
 
 ### Community 336 - "graphify-semantic.test.py"
 Cohesion: 0.04
-Nodes (22): main(), run(), seconds(), suspects(), ReleasePackageTests, ShareProfileTests, verify_bundle(), cached_markdown_units() (+14 more)
+Nodes (27): git(), main(), plan(), self_check(), worktrees(), main(), run(), seconds() (+19 more)
 
-### Community 337 - "ThingsPage.tsx"
+### Community 337 - "useApi"
 Cohesion: 0.01
-Nodes (340): RFC-4122, Remote and stored files, /things page (Drive surface), Evidence ledger, Inherited Thing actions, Saved AI waterfalls, FILESYSTEM_MAX_BYTES, archiveNounForKinds() (+332 more)
+Nodes (596): RFC-4122, File media presentation and PDF reading — 2026-11-13, Prefilled incoming shares, Subspace messages and embedded Things, Remote and stored files, /things page (Drive surface), Audit of existing paths, Evidence ledger (+588 more)
 
 ### Community 338 - "sitemapCore.ts"
 Cohesion: 0.05
-Nodes (72): What changed, APPLE_APP_ASSOCIATION_PATH, appleAppAssociation(), CHATGPT_CAPABILITY_MANIFEST_PATH, INDEXABLE_STATIC_PATH_PATTERN, isIndexableStaticPath(), STATIC_SITEMAP_PATHS, socialPageIsIndexable() (+64 more)
+Nodes (78): ORGANIZATION_LEGAL_NAME, ORGANIZATION_LOGO_HEIGHT, ORGANIZATION_LOGO_PATH, ORGANIZATION_LOGO_WIDTH, ORGANIZATION_SAME_AS, ORGANIZATION_WORDMARK_HEIGHT, ORGANIZATION_WORDMARK_PATH, ORGANIZATION_WORDMARK_WIDTH (+70 more)
 
-### Community 339 - "queryBuilderState.ts"
-Cohesion: 0.15
-Nodes (32): MONGO_FILTER_OPERATORS, MongoBsonValueType, FilterBuilderComponent(), inputStyles, OperatorSelect(), Props, ROOT_OPERATORS, RuleEditor() (+24 more)
+### Community 339 - "pluginLimitlessCore.ts"
+Cohesion: 0.10
+Nodes (29): staticResourceRead(), boundedId(), buildLimitlessMutationPreview(), compileThingtimeCapability(), Failure, inputAtPath(), isRecord(), LimitlessMutationAction (+21 more)
 
 ### Community 340 - "socialCard.ts"
-Cohesion: 0.08
-Nodes (45): asciiAt(), AVIF_CONTAINER_BOXES, avifExtent(), badgeRenders(), brandGeometry(), buildSocialCardSvg(), CardLayout, CardTemplate (+37 more)
+Cohesion: 0.06
+Nodes (56): attachmentImageResponse(), IMAGE_WIDTHS, parseImageWidth(), pending, resizeAttachmentImage(), variants, asciiAt(), AVIF_CONTAINER_BOXES (+48 more)
 
 ### Community 341 - "AuthenticatorSetupInbox"
 Cohesion: 0.11
 Nodes (9): AuthenticatorSetup, AuthenticatorSetupAuthority, AuthenticatorSetupCapability, AuthenticatorSetupDeliveryGate, AuthenticatorSetupInbox, AuthenticatorSetupPage, Binding, AuthenticatorSetupTests (+1 more)
 
-### Community 342 - "Recipes"
-Cohesion: 0.53
-Nodes (6): Customised field rows, Field rows, Nested field rows, Recipes, disclosure(), fieldValue()
+### Community 342 - "webpageBlocks.ts"
+Cohesion: 0.02
+Nodes (164): Round 8 (2026-09-01, overnight loop): saved-media lifecycle + full-surface adversarial review, applyPageOps(), ApplyPageOpsResult, checkBlockShape(), containerField(), idField(), isPlainObject(), isValidBlockId() (+156 more)
 
 ### Community 343 - "pokeworld.ts"
 Cohesion: 0.04
 Nodes (58): activeBattleSearch(), addPokemonAction, BAG_FIELDS, bagAdjust(), bagComponent, bagCount(), bagView(), battleBallAction (+50 more)
 
 ### Community 344 - "CommanderAppDelegate"
-Cohesion: 0.10
+Cohesion: 0.09
 Nodes (7): CommanderAppDelegate, CommanderHostError, .errorDescription, invalidWindowMode, launcherUnavailable, windowPinningDisabled, ServiceRecovery
 
 ### Community 345 - "LiDARRecorder"
-Cohesion: 0.09
+Cohesion: 0.10
 Nodes (12): DeliveryGate, .allowsSave, LiDARRecorder, .isSupported, Update, discarded, discardFailed, emptyCapture (+4 more)
 
 ### Community 346 - "svgFixtures.ts"
-Cohesion: 0.20
-Nodes (17): binary(), drawing(), elementTags, listItemTypes, marker(), mixins, n(), nested (+9 more)
+Cohesion: 0.17
+Nodes (22): binary(), call(), drawing(), elementTags, exec(), listItemTypes, marker(), mixins (+14 more)
 
 ### Community 347 - "resources.rs"
 Cohesion: 0.06
 Nodes (39): average_cpu_percent(), backup_scan_rate_is_shared_between_workers_and_cancellable(), concurrent_reservations_share_one_rate_and_bounded_idle_credit(), CPU_CHECK_STRIDE, cpu_throttle_delay(), CPU_WINDOW_MINIMUM, CPU_WINDOW_RESET, CpuWindow (+31 more)
 
 ### Community 348 - "credentialVault.ts"
-Cohesion: 0.04
-Nodes (86): Agent GET requests and access requests, Choosing the id of a new Thing, Feature capability scopes, For agents: ask, wait, use, For users: approving a request, Names a limited token may save, Read fence (`sandboxReads`), Tests (+78 more)
+Cohesion: 0.08
+Nodes (50): createSystemEnvironmentStore(), EnvironmentEntry, identifier(), Options, publicEnvironmentEntry(), revealSystemEnvironment(), systemEnvironmentStore(), entry (+42 more)
 
-### Community 349 - "session-authority.test.cjs"
-Cohesion: 0.11
-Nodes (17): endpointPartition(), contentOrigin(), crypto, { endpointPartition, assertFreePort }, fs, path, remoteOrigin(), SessionAuthority (+9 more)
+### Community 349 - "SessionAuthority"
+Cohesion: 0.26
+Nodes (4): contentOrigin(), remoteOrigin(), SessionAuthority, validate()
 
 ### Community 350 - "change_journal.rs"
 Cohesion: 0.05
 Nodes (34): Callback, canonical_temp(), cf_string(), CFUUIDCreateString(), collect(), current_event_id(), describe_volumes(), describes_the_journal_of_a_local_volume() (+26 more)
 
 ### Community 351 - "components/EmojiPicker.tsx"
-Cohesion: 0.08
-Nodes (49): ActionsPanel(), allowedEditDistance(), boundedEditDistance(), EMOJI_BY_ID, EMOJI_CATEGORIES, EMOJI_ENTRIES, EmojiCategory, EmojiEntry (+41 more)
+Cohesion: 0.09
+Nodes (48): allowedEditDistance(), boundedEditDistance(), EMOJI_BY_ID, EMOJI_CATEGORIES, EMOJI_ENTRIES, EmojiCategory, EmojiEntry, EmojiTone (+40 more)
 
 ### Community 352 - "DeviceLocationService"
 Cohesion: 0.07
-Nodes (8): DeviceLocationService, .authorization, DeviceObservationClient, DeviceObservationPolicy, State, DeviceLocationTests, ObservationFixture, UnavailableObservationOrigin
+Nodes (9): DeviceLocationObservation, DeviceLocationService, .authorization, DeviceObservationClient, DeviceObservationPolicy, State, DeviceLocationTests, ObservationFixture (+1 more)
 
 ### Community 353 - "ClientTests"
 Cohesion: 0.22
 Nodes (3): ClientTests, .manifest, CapabilityContractTests
 
 ### Community 354 - "WidgetAction"
-Cohesion: 0.03
-Nodes (82): AppIntents, WidgetActionInbox, WidgetEndpointCatalog, .activeID, .entries, WidgetEndpointChoice, WidgetPreferences, .body (+74 more)
+Cohesion: 0.04
+Nodes (46): AppIntents, WidgetActionInbox, WidgetEndpointCatalog, .activeID, .entries, WidgetEndpointChoice, WidgetAction, chat (+38 more)
 
-### Community 355 - "PR #1694: Repair a saved app layout that lacks a region instead of replacing it"
-Cohesion: 0.29
-Nodes (6): Checks, Not checked, PR #1694: Repair a saved app layout that lacks a region instead of replacing it, Tracked shortcut, What changed, Why
+### Community 355 - "ApplicationResponsivenessService"
+Cohesion: 0.07
+Nodes (25): AccessibilityProbeResult, responded, timedOut, unavailable, ApplicationControlAction, forceQuit, quit, restart (+17 more)
 
 ### Community 356 - "navComponents.ts"
-Cohesion: 0.06
-Nodes (34): APP_SUITE_LIST, BASE_RULES, command, COMMAND_RULES, control(), Declarations, dockItem(), halo (+26 more)
+Cohesion: 0.05
+Nodes (38): Not on Cloudflare yet, APP_SUITE_LIST, BASE_RULES, command, COMMAND_RULES, control(), Declarations, dockItem() (+30 more)
 
 ### Community 357 - "effectTriggers.test.ts"
 Cohesion: 0.05
-Nodes (72): chordMatches(), effectBurstStopped(), effectInput(), effectSpec, effectSteps(), EffectTrigger, finite(), focusStayedInside() (+64 more)
+Nodes (71): chordMatches(), EFFECT_TRIGGERS, effectBurstStopped(), effectInput(), effectSpec, effectSteps(), EffectTrigger, finite() (+63 more)
 
 ### Community 358 - "backup-workspace.integration.mts"
-Cohesion: 0.03
-Nodes (46): { spawnMock }, active, assetDirectory, binding, browser, call(), compiledEntry, compiledEntrySha256 (+38 more)
+Cohesion: 0.02
+Nodes (94): attachmentPostOnlyLoader(), cancelAttachmentUpload, createBackupDispatcher(), awaitBackupAbort(), BackupEngineManifest, createBackupEngineTransport(), fail(), Handler (+86 more)
 
 ### Community 359 - "Feature Stacks"
 Cohesion: 0.08
 Nodes (25): API Capability Manifest, Feature Stacks, github-actions PR 497, Lopu Integration PRs, Saved Multi Target Feature Stacks, Bundled Loopback Renderer, Per Account Device Action Preferences, Device Details Drawer (+17 more)
 
 ### Community 360 - "encodedFileCore.ts"
-Cohesion: 0.11
-Nodes (34): APPLE_EPOCH_MS, appleDate(), attributeRuns(), BPLIST, decodeBase64(), decodeEncodedBytes(), decodeKeyedArchive(), decoderFor() (+26 more)
+Cohesion: 0.05
+Nodes (74): APPLE_EPOCH_MS, appleDate(), attributeRuns(), base64Inner(), BPLIST, controlRatio(), DataNode, decodeBase64() (+66 more)
 
 ### Community 361 - "agent-reporting-acceptance.mjs"
 Cohesion: 0.08
@@ -3919,61 +3921,65 @@ Nodes (31): aclProvisioning, aclScale, algorithmScale, browserQa(), browserScope
 Cohesion: 0.09
 Nodes (19): api(), authoredSchemas, authoredThings, children, cookies, createThing(), cwd, delay() (+11 more)
 
-### Community 363 - "PR 12 review actions"
-Cohesion: 0.40
-Nodes (5): PR 12 Review Actions, 2. Production source maps, 3. Atomic email verification token consumption, 4. Unused imports, PR 12 review actions
+### Community 363 - "timeline-sources.cjs"
+Cohesion: 0.11
+Nodes (17): crypto, deviceThing(), { execFile }, { FILE_HISTORY_VERSION }, fileEvent(), fs, iso(), OPERATIONS (+9 more)
 
-### Community 364 - "test-file-sync-transfer-admissions.mts"
-Cohesion: 0.17
-Nodes (20): abort(), admittedPhoto(), call(), children, clean, cleanup(), expect(), Options (+12 more)
+### Community 364 - "content-vault.js"
+Cohesion: 0.04
+Nodes (73): activeModal(), candidates(), choose(), choice, fill(), paint(), refresh(), clearOffer() (+65 more)
 
 ### Community 365 - "linkPreview.server.ts"
-Cohesion: 0.10
-Nodes (39): clearLinkPreviewMemo(), decodeBody(), decoded(), defaults, FetchedDocument, fetchLinkPreview(), fetchOembed(), fetchPublicDocument() (+31 more)
+Cohesion: 0.08
+Nodes (48): file-type, clearLinkPreviewMemo(), decodeBody(), decoded(), defaults, FetchedDocument, fetchLinkPreview(), fetchOembed() (+40 more)
 
 ### Community 366 - "CodexAppServerConnector"
-Cohesion: 0.16
+Cohesion: 0.17
 Nodes (6): CodexAppServerConnector, connectorWarning(), textInput(), LiveSession, SendMessageRequest, SendMessageResult
 
 ### Community 367 - "WebPlatformSurface.tsx"
 Cohesion: 0.04
-Nodes (86): @imagemagick/magick-wasm, mediabunny, @resvg/resvg-wasm, ProgramEditorField(), ReusableProgramEditors(), mediaToolsSuite, detail, explorer (+78 more)
+Nodes (76): @imagemagick/magick-wasm, mediabunny, @resvg/resvg-wasm, ProgramEditorField(), ReusableProgramEditors(), PlatformInputEdits, createHostMediaPipeline(), MediaWorkerPort (+68 more)
+
+### Community 368 - "SystemMetricsService"
+Cohesion: 0.09
+Nodes (7): Bucket, ProcessUsageHistory, Series, ProcessCounters, SystemMetricsService, SystemMetricsServiceTests, Native Commander Controls
 
 ### Community 369 - "websiteIcons.ts"
 Cohesion: 0.14
-Nodes (23): ipaddr.js, createProviderIconCache(), knownImageTypes, loadProviderIcon, resolveProviderIcon(), publicMailAddress(), resolveMailHost(), declaredBrandImages() (+15 more)
+Nodes (24): ipaddr.js, createProviderIconCache(), knownImageTypes, loadProviderIcon, resolveProviderIcon(), publicMailAddress(), resolveMailHost(), declaredBrandImages() (+16 more)
 
 ### Community 370 - "PR 764 — portable Thing transfer"
 Cohesion: 0.03
-Nodes (68): 2026-09-12 — AI archive presentation connected, 2026-09-12 — Authorized live-chat snapshot reader foundation, 2026-09-12 — Bounded moderation acceptance, 2026-09-12 — Live-chat presentation normalization, 2026-09-12 — Live fixture finds ISO timestamp mismatch, 2026-09-12 — Ordinary live-chat export route connected, 2026-09-12 — Transfer verification sweep, Accounted archive storage writer — 2026-09-12 (+60 more)
+Nodes (62): 2026-09-12 — AI archive presentation connected, 2026-09-12 — Authorized live-chat snapshot reader foundation, 2026-09-12 — Bounded moderation acceptance, 2026-09-12 — Live-chat presentation normalization, 2026-09-12 — Live fixture finds ISO timestamp mismatch, 2026-09-12 — Ordinary live-chat export route connected, 2026-09-12 — Transfer verification sweep, Archive gallery projection preparation — 2026-09-12 (+54 more)
 
 ### Community 371 - "browserPasskey.ts"
-Cohesion: 0.08
-Nodes (44): RFC-5915, tldts, PASSKEY_PROVIDER_NAMES, PASSKEY_PROVIDERS, providerNameForAaguid(), authData(), BROWSER_PASSKEY_EXCLUDED_MESSAGE, BrowserPasskeyCredential (+36 more)
+Cohesion: 0.07
+Nodes (55): RFC-5915, tldts, PASSKEY_PROVIDER_NAMES, PASSKEY_PROVIDERS, providerNameForAaguid(), authData(), BROWSER_PASSKEY_EXCLUDED_MESSAGE, BrowserPasskeyCredential (+47 more)
 
 ### Community 372 - "builder-list-benchmark.browser.tsx"
 Cohesion: 0.06
 Nodes (25): allIds, blocks, bodies, card, colours, componentsByRef, filterDefs, filterKeys (+17 more)
 
-### Community 373 - "hasRelationalAclEntries"
-Cohesion: 0.25
-Nodes (11): isOwnedPrivateSource(), isPrivateRecordingPost(), isPrivateSavedRecording(), saved, canReadRecordingTranscript(), MAX_TRANSCRIPT_BATCH, privateOwnedChild(), projectRecordingTranscript() (+3 more)
+### Community 373 - "adminDiagnostic.ts"
+Cohesion: 0.15
+Nodes (29): AdminDiagnosticRevealContext, captureAdminErrorDiagnostic(), captureObjectId(), CaptureState, createCaptureState(), CREDENTIAL_COMPONENTS, credentialLabelComponents(), dataProperty() (+21 more)
 
 ### Community 374 - "el"
 Cohesion: 0.04
-Nodes (154): Design, act(), busyButton(), button(), card(), cards(), cardSlot(), COMPONENTS_PAGE_LIBRARY_PILLS (+146 more)
+Nodes (153): act(), busyButton(), button(), card(), cards(), cardSlot(), COMPONENTS_PAGE_LIBRARY_PILLS, empty() (+145 more)
 
 ### Community 375 - "mail/localStore.ts"
-Cohesion: 0.29
-Nodes (16): aad(), clearMailLocal(), database(), done(), emptyLocalMail(), key(), LocalMail, memo (+8 more)
+Cohesion: 0.35
+Nodes (14): aad(), clearMailLocal(), database(), done(), emptyLocalMail(), key(), LocalMail, memo (+6 more)
 
 ### Community 376 - "OAuthCallbackHandoffError"
-Cohesion: 0.18
-Nodes (7): CommanderOAuthCallback, OAuthCallbackHandoff, OAuthCallbackHandoffError, daemon, .errorDescription, invalidCallback, invalidDaemonResponse
+Cohesion: 0.10
+Nodes (9): CommanderSearchLink, CommanderOAuthCallback, OAuthCallbackHandoff, OAuthCallbackHandoffError, daemon, .errorDescription, invalidCallback, invalidDaemonResponse (+1 more)
 
 ### Community 377 - "MobileDeviceAlertActions"
-Cohesion: 0.18
-Nodes (5): MobileDeviceAlertActions, MobileDevicePreparedSoundStore, Receipt, MobileDeviceNotificationSound, MobileDeviceAlertActionsTests
+Cohesion: 0.15
+Nodes (9): MobileDeviceAlertActions, MobileDevicePreparedSoundStore, Receipt, Failure, conversion, tooLong, unsupported, MobileDeviceNotificationSound (+1 more)
 
 ### Community 378 - "Local Development and Worktrees"
 Cohesion: 0.29
@@ -3985,55 +3991,55 @@ Nodes (26): activeChildren, appendLimited(), buildCodexArgs(), buildPrompt(), de
 
 ### Community 380 - "builderPages.ts"
 Cohesion: 0.24
-Nodes (16): LIBRARY_BUILDER_INDEX, libraryExamplePageId(), libraryServicePageId(), body(), component(), heading(), integrationBuilderSeeds(), IntegrationSeed (+8 more)
+Nodes (15): LIBRARY_BUILDER_INDEX, libraryExamplePageId(), libraryServicePageId(), body(), component(), heading(), integrationBuilderSeeds(), IntegrationSeed (+7 more)
 
-### Community 381 - "provider.ts"
+### Community 381 - "MailError"
 Cohesion: 0.14
 Nodes (26): imapflow, exchangeGoogleMail(), fetchGoogleMailBatch(), GMAIL_SCOPE, GOOGLE_MAIL_CALLBACK, googleJson(), googleMailClient(), GoogleMailGrant (+18 more)
 
 ### Community 382 - "things.ts"
 Cohesion: 0.01
-Nodes (404): Account drafts and templates, Authorization helper, Link previews and inline players, macOS incoming system shares, Post as a Character, Posts, comments and feed, Private Messenger notification delivery, Rules that bite (+396 more)
+Nodes (350): Choosing the id of a new Thing, Authorization helper, folder Thing, logical things collection, Where the code lives, Repository evidence ledger, Two traps worth remembering, A. Grant model (+342 more)
 
-### Community 383 - "build-web.mjs"
+### Community 383 - "NativeFileRecovery.tsx"
 Cohesion: 0.11
-Nodes (17): agentRuntimeSource, aiBundle, desktopReleaseMetadata, electronDir, mcpDir, nodeRuntimeBundle, { normalizeBuildEndpointConfiguration, normalizeEndpointUrl }, remixDir (+9 more)
+Nodes (27): NativeFileRecovery(), NativeVersionRecovery(), Request, FolderResult, MobileTrashRequest, NativeRecoveryItem, NativeRecoveryPage, NativeRestore (+19 more)
 
-### Community 384 - "things/thingStoragePolicy.ts"
-Cohesion: 0.06
-Nodes (73): isAttachmentThing(), VAULT_ATTACHMENT_PURPOSE, getAttachmentFingerprint, thingStorageJsonPayload(), attachmentBytes(), cacheMatches(), canPersistFor(), currentMetadata() (+65 more)
+### Community 384 - "thingReplicas.client.ts"
+Cohesion: 0.03
+Nodes (126): shared Thing context menu, Thing storage choices, ThingStoragePanel, thingStoragePolicy.ts, AttachmentRange, MAX_ATTACHMENT_RANGE_BYTES, readExactRange(), desktop() (+118 more)
 
 ### Community 385 - "attachment-upload.cjs"
 Cohesion: 0.14
 Nodes (15): { createHash }, DesktopAttachmentUpload, { once }, { PassThrough }, { readAccount, readCapabilities, signDesktopUploadPart }, signedTarget(), unavailable(), assert (+7 more)
 
-### Community 386 - "definitionMeasurements.ts"
-Cohesion: 0.13
-Nodes (21): Large pages, Not tier limits, Settings, Tests, Tier feature limits, What each limit used to be, Whose tier applies, FeatureMeasurements (+13 more)
+### Community 386 - "featureLimits.ts"
+Cohesion: 0.06
+Nodes (49): Changing a limit, Large pages, Not tier limits, Settings, Tests, Tier feature limits, What each limit used to be, Whose tier applies (+41 more)
 
-### Community 387 - "vercel.tsx"
-Cohesion: 0.20
-Nodes (18): VercelDeploymentsOverview, BRANCH_LIMIT_OPTIONS, buildDefaultSelectedStates(), buildStatusOptions(), dateLabel(), DeploymentRow(), DeploymentSort, DeploymentState (+10 more)
+### Community 387 - "statusTarget.ts"
+Cohesion: 0.14
+Nodes (20): nitro, BasicServiceHealthStatus, configuredOrigins(), fetchRemoteJson(), fetchWithTimeout(), getRequestOrigin(), isAllowedStatusOrigin(), isBoundVercelSsoChallenge() (+12 more)
 
 ### Community 388 - "ClipboardPasteCoordinator"
 Cohesion: 0.19
 Nodes (4): ClipboardPasteCoordinator, PasteboardSnapshot, Result, ClipboardPasteCoordinatorTests
 
 ### Community 389 - ".save"
-Cohesion: 0.08
-Nodes (18): ShareLivePhotoPart, .json, Failure, .errorDescription, item, livePhotoResources, noRepresentation, ProviderShareItem (+10 more)
+Cohesion: 0.10
+Nodes (10): ProviderShareItem, .registeredTypeIdentifiers, .suggestedName, .suppliesImage, .suppliesLivePhoto, ShareImportCancellation, ShareItemSource, .suppliesImage (+2 more)
 
-### Community 390 - "privateS3.ts"
+### Community 390 - "vercelRunner.ts"
 Cohesion: 0.13
-Nodes (12): iPhone Photos automation, Paired File Sync transfer admissions, Persistent background file transport, @aws-sdk/client-s3, @aws-sdk/s3-request-presigner, file-type, @vercel/oidc-aws-credentials-provider, AttachmentBackgroundFileTransport (+4 more)
+Nodes (26): @vercel/sandbox, githubAppConfigured(), ciProviderReadiness(), configured(), ProviderEnvironment, completeEnvironment, validateCiExecutionProvider(), VERCEL_PROVIDER_REQUIRED_ENV (+18 more)
 
 ### Community 391 - "PhotoLibrary"
 Cohesion: 0.06
 Nodes (7): PhotoLibraryTest, ContextWrapper, Provider, OfflineDocumentsProvider, PhotoDocumentsProvider, Media, PhotoLibrary
 
-### Community 392 - "ComponentDetailPage.tsx"
+### Community 392 - "localCache.ts"
 Cohesion: 0.02
-Nodes (298): What changed, What changed, What changed, What changed, What changed, What changed, Checks, Decisions (+290 more)
+Nodes (219): Evidence ledger, Milestones, What changed, What changed, What changed, Round 3 — every card opens a dedicated live page, Surfaces, Verification (+211 more)
 
 ### Community 393 - "ThingtimeWatchAPIClient"
 Cohesion: 0.09
@@ -4043,37 +4049,37 @@ Nodes (23): Data, Dictionary, PreparedPart, ThingtimeWatchAPIClient, .pushEnviro
 Cohesion: 0.08
 Nodes (34): applicationHealthIsReady(), applicationOptions(), bootstrapPrivateUploadFixture(), child(), children, fs, intentionalExits, { once } (+26 more)
 
-### Community 395 - "verify-lopu.mjs"
-Cohesion: 0.20
-Nodes (17): Verified Android ranges — 2026-10-17, Fix: a throwing `toThing` must not abort the run, api(), BILLINGS, check(), cookieOf(), deltaText(), eventsOf() (+9 more)
+### Community 395 - "requestId"
+Cohesion: 0.06
+Nodes (48): Verified Android ranges — 2026-10-17, Build, install and evidence, CLI contract, GNOME login keyring consumer, Linux and Windows desktop password bridge, Prerequisites and first sign-in, Private device diagnostics, Choosing what is included (+40 more)
 
 ### Community 396 - "DocsLayout.tsx"
-Cohesion: 0.09
-Nodes (36): getConceptEntryBySlug(), DocsDesign(), socialPreview, DESIGN_ASSET_BASE, designEntries, DesignEntry, DesignEntryKind, designKindColors (+28 more)
+Cohesion: 0.04
+Nodes (76): getConceptEntryBySlug(), DocsDesign(), socialPreview, designSystemEntries, getDesignSystemEntryBySlug(), PropTable, TokenRow, AccessibilityTab() (+68 more)
 
-### Community 397 - "branding/_index.tsx"
-Cohesion: 0.07
-Nodes (43): BrandAssetSection(), Chevron(), EXPORT_BACKGROUNDS, Eyebrow(), Field(), FileChip(), formatBytes(), ManifestPng (+35 more)
+### Community 397 - "releases.ts"
+Cohesion: 0.12
+Nodes (22): architectureOf(), buildDownloadsCatalog(), commitOf(), DOWNLOAD_PLATFORMS, DOWNLOAD_PRODUCTS, DownloadAsset, DownloadPlatformId, DownloadProduct (+14 more)
 
 ### Community 398 - "source_ref"
 Cohesion: 0.11
 Nodes (18): source_ref, target_environment, on, push, workflow_dispatch, workflow_run, branches, default (+10 more)
 
-### Community 399 - "staleChunkRecovery.ts"
-Cohesion: 0.16
-Nodes (13): Checks, Decisions, How, Not checked (post-merge), PR 1715: Say a newer version is available when a screen's code is gone, What it fixes, clearStaleChunkReloadGuard(), isStaleChunkLoadError() (+5 more)
+### Community 399 - "MenuBarTelemetry"
+Cohesion: 0.12
+Nodes (5): MenuBarItemTelemetry, MenuBarTelemetry, SystemMenuBar, MenuBarHardwareTests, MenuBarTelemetryTests
 
-### Community 400 - "listQuery.ts"
-Cohesion: 0.19
-Nodes (16): buildNotificationListFilters(), DEFAULT_LIST_LIMIT, escapeRegex(), MAX_LIST_LIMIT, MAX_SEARCH_CHARS, MAX_TYPE_FILTERS, NOTIFICATION_SEARCH_FIELDS, NotificationListFilters (+8 more)
+### Community 400 - "chatTestProvider.ts"
+Cohesion: 0.11
+Nodes (28): LopuProviderHopInput, buildScript(), chunkJson(), chunkWords(), createLopuTestProvider(), run(), streamText(), streamTool() (+20 more)
 
 ### Community 401 - "referencePositions.test.ts"
-Cohesion: 0.14
+Cohesion: 0.15
 Nodes (36): node(), blockForms(), blockValueForms(), button(), computedForms(), computedSourceForms(), controlForms(), fileForms() (+28 more)
 
 ### Community 402 - ".handle"
 Cohesion: 0.11
-Nodes (3): MobileDeviceBridge, PendingStatus, MobileDeviceLocationBridge
+Nodes (4): MobileDeviceBridge, MobileDeviceRedirectPolicy, PendingStatus, MobileDeviceLocationBridge
 
 ### Community 403 - "Search and discovery agency roadmap"
 Cohesion: 0.03
@@ -4081,27 +4087,27 @@ Nodes (61): Boundary with adjacent roadmaps, Invariants, Measures, Milestone R0 
 
 ### Community 405 - "remix/package.json"
 Cohesion: 0.03
-Nodes (85): @anthropic-ai/claude-code, @chakra-ui/react-types, draft-js, @editorjs/checklist, @editorjs/code, @editorjs/delimiter, @editorjs/editorjs, @editorjs/embed (+77 more)
+Nodes (84): @anthropic-ai/claude-code, @chakra-ui/react-types, draft-js, @editorjs/checklist, @editorjs/code, @editorjs/delimiter, @editorjs/editorjs, @editorjs/embed (+76 more)
 
-### Community 406 - "nameLookups.integration.test.ts"
-Cohesion: 0.14
-Nodes (16): Auth, create(), field, garden, Json, Kind, KINDS, parts (+8 more)
+### Community 406 - "chatgptPlanRuntime.ts"
+Cohesion: 0.12
+Nodes (24): ChatGPTAuthorizationAttempt, ChatGPTModel, Account, Attempt, ChatGPTPlanAccount, ChatGPTPlanScope, closeChatGPTPlanRuntime(), defaults (+16 more)
 
 ### Community 407 - "RawResults.tsx"
-Cohesion: 0.20
-Nodes (14): downloadText(), Props, RawResults(), csvCell(), displayMongoResultValue(), isMongoResultRecord(), serializeMongoResultsCsv(), tabulateMongoResults() (+6 more)
+Cohesion: 0.36
+Nodes (9): MongoQuerySuccess, downloadText(), Props, RawResults(), csvCell(), displayMongoResultValue(), isMongoResultRecord(), serializeMongoResultsCsv() (+1 more)
 
-### Community 408 - "desktopChatGPTReply.ts"
-Cohesion: 0.06
-Nodes (59): nitro, openai, agentTestEnvironment(), agentTestRefusal(), getDesktopChatGPTPlanRuntime(), getDesktopProtectedRuntime(), BasicServiceHealthStatus, configuredOrigins() (+51 more)
+### Community 408 - "endpoint.ts"
+Cohesion: 0.02
+Nodes (211): Deploy, How an endpoint gets onto Cloudflare, MongoDB connections: a fixed pool of shards, Routing and fallback, Thingtime Cloudflare API Worker, When the Worker serves a route, Env, fetch() (+203 more)
 
 ### Community 409 - "persistence.ts"
 Cohesion: 0.08
 Nodes (28): options, shutdown(), commanderDataDirectory(), currentPlatform(), parseRuntimeOptions(), RuntimeOptions, appendRecoveryLog(), consumeCrashMarker() (+20 more)
 
-### Community 410 - "emoji-picker-acceptance.mjs"
-Cohesion: 0.12
-Nodes (14): checks, children, cwd, defaultTokens, delay(), env, geometryIssues, longToken (+6 more)
+### Community 410 - "ref_node_net"
+Cohesion: 0.01
+Nodes (130): leaseFile, [method, ...options], socketPath, main(), maybeWriteQr(), relayToCodex(), relayUrl, reservePort() (+122 more)
 
 ### Community 411 - "native-lidar-scans.md"
 Cohesion: 0.04
@@ -4109,11 +4115,11 @@ Nodes (54): Anchor Events and Mesh Files, Apple ARFrame Raw Feature Points Docum
 
 ### Community 412 - "services/thingtime.ts"
 Cohesion: 0.10
-Nodes (17): readPublicJson(), registeredLoginRedirect(), select(), assertNetworkProbeCapabilities(), fetchNetworkProbeCapabilities(), NETWORK_PROBE_MAX_UPLOAD_BYTES, NETWORK_PROBE_PACKET_BYTES, NETWORK_PROBE_REQUIREMENTS (+9 more)
+Nodes (18): LOGIN_REQUIREMENTS, readPublicJson(), registeredLoginRedirect(), select(), assertNetworkProbeCapabilities(), fetchNetworkProbeCapabilities(), NETWORK_PROBE_MAX_UPLOAD_BYTES, NETWORK_PROBE_PACKET_BYTES (+10 more)
 
-### Community 413 - "timeline-recovery.integration.mts"
-Cohesion: 0.10
-Nodes (22): account, apply, call(), collisionQuery, compare(), create(), history(), multiApply (+14 more)
+### Community 413 - "stackChat.ts"
+Cohesion: 0.14
+Nodes (24): chatDispatch(), enqueueStackQuestion(), pollStackChat(), publicMessage(), readStackChat(), chatOnline(), chatRunActive(), parseStackChatQuestion() (+16 more)
 
 ### Community 414 - "IndexingSettings.tsx"
 Cohesion: 0.19
@@ -4124,108 +4130,108 @@ Cohesion: 0.07
 Nodes (27): author, description, homepage, axios, bcrypt, eslint, eslint-config-prettier, eslint-plugin-prettier (+19 more)
 
 ### Community 416 - "AuthenticatorSetupBridge"
-Cohesion: 0.09
+Cohesion: 0.10
 Nodes (8): AuthenticatorSetupBridge, NoRedirect, StatusKind, error, verificationFailure, workflow, AuthenticatorSetupBridgeStatusTests, .uri
 
-### Community 417 - "timeline-branch-merge.integration.mts"
-Cohesion: 0.13
-Nodes (17): call(), checked, checkout, checkoutRequest, chosen, conflictRequest, divergentEdit, draft() (+9 more)
+### Community 417 - "deviceCache.ts"
+Cohesion: 0.14
+Nodes (27): cacheToken(), clearDeviceCache(), DEVICE_CACHE_VERSION, DeviceDetailCacheEnvelope, deviceDetailCacheKey(), DeviceListCacheEnvelope, deviceListCacheKey(), isRuntimeStateLike() (+19 more)
 
 ### Community 418 - "moderationAdmin.ts"
 Cohesion: 0.02
-Nodes (232): 1. What the Thingtime pipeline spends today, Cost analysis (2026-08-19), Dev runbook additions, Free omni-moderation first-pass gate (2026-08-19), Full-content screening + sync-gate circuit breaker (2026-08-19), Historical hybrid create-time text gate (2026-08-19; superseded by the fail-closed pending flow below), Hybrid-gate adversarial review hardening (same day), Integration reconciliation (2026-08-21) (+224 more)
+Nodes (151): 1. What the Thingtime pipeline spends today, Claude 28px Patch Image Token Formula, Per-Image Pipeline Cost on claude-opus-5, Cost analysis (2026-08-19), Dev runbook additions, Free omni-moderation first-pass gate (2026-08-19), Full-content screening + sync-gate circuit breaker (2026-08-19), Historical hybrid create-time text gate (2026-08-19; superseded by the fail-closed pending flow below) (+143 more)
 
 ### Community 419 - "verify-background-index.mjs"
 Cohesion: 0.15
 Nodes (14): data, fixtures, hits(), latencies, resources, root, run, searchable() (+6 more)
 
 ### Community 420 - "indexer/src/main.rs"
-Cohesion: 0.07
-Nodes (20): discard_through_newline(), exit_when_parent_exits(), HELP, IndexerProgressResponse, main(), MAX_REQUEST_LINE_BYTES, optional_value(), parse_kind() (+12 more)
+Cohesion: 0.05
+Nodes (24): EventFilter, filter(), MAX_CACHED_FOLDERS, volume_of(), discard_through_newline(), exit_when_parent_exits(), HELP, IndexerProgressResponse (+16 more)
 
 ### Community 421 - "world.ts"
 Cohesion: 0.08
-Nodes (49): BIOME_PROFILES, biomeFor(), BiomeName, BiomeProfile, blockCache, BlockPortals, buildRoles(), carvePath() (+41 more)
+Nodes (52): BIOME_PROFILES, biomeFor(), BiomeName, BiomeProfile, BIOMES, BLOCK_TILES, blockCache, BlockPortals (+44 more)
 
 ### Community 422 - "utils/environmentGateway.ts"
 Cohesion: 0.05
-Nodes (79): env(), RFC-9110, getDeploymentProfile(), listDeploymentProfiles(), readProfile(), saveDeploymentProfile(), DeploymentProfile, DeploymentProfileConflict (+71 more)
+Nodes (74): RFC-9110, getDeploymentProfile(), listDeploymentProfiles(), readProfile(), saveDeploymentProfile(), profile, saved, DeploymentProfile (+66 more)
 
 ### Community 423 - "publicWebpageContent.ts"
-Cohesion: 0.24
-Nodes (12): args(), clean(), hidden(), inferPublicWebpageContent(), own(), PublicWebpageContent, PublicWebpageContentInput, record() (+4 more)
+Cohesion: 0.27
+Nodes (10): args(), clean(), hidden(), inferPublicWebpageContent(), own(), PublicWebpageContent, PublicWebpageContentInput, record() (+2 more)
 
 ### Community 424 - ".stableRefusal"
 Cohesion: 0.17
 Nodes (8): RecoverySeparateApps, RecoveryStablePolicy, Source, stablePolicyAcceptsOnlyMainReleases(), stablePolicyRefusesOtherBuilds(), temporaryApp(), writeMetadata(), release
 
-### Community 425 - "tests/backup.rs"
-Cohesion: 0.05
-Nodes (29): binary_accepts_a_request_and_returns_flattened_hits(), binary_emits_a_structured_error_then_keeps_serving(), binary_flushes_each_response_before_stdin_closes(), binary_processes_multiple_requests_in_order(), binary_rejects_syntactically_malformed_json_then_keeps_serving(), run_json_lines(), run_raw_lines(), settings_request() (+21 more)
+### Community 425 - "resume.rs"
+Cohesion: 0.08
+Nodes (20): binary_accepts_a_request_and_returns_flattened_hits(), binary_emits_a_structured_error_then_keeps_serving(), binary_flushes_each_response_before_stdin_closes(), binary_processes_multiple_requests_in_order(), binary_rejects_syntactically_malformed_json_then_keeps_serving(), run_json_lines(), run_raw_lines(), settings_request() (+12 more)
 
 ### Community 426 - "RecoveryProduct"
-Cohesion: 0.07
-Nodes (27): ThingtimeWatchApprovalMethod, code, .id, phone, .title, username, Period, date (+19 more)
+Cohesion: 0.20
+Nodes (10): RecoveryProduct, commander, .component, electron, .id, recovery, .systemImage, .title (+2 more)
 
-### Community 427 - "folder-batch-stream.test.cjs"
-Cohesion: 0.16
-Nodes (9): encodeBatchInput(), FolderBatchStream, invalid(), runProcess(), assert, { FolderBatchStream, encodeBatchInput }, request, { runProcess } (+1 more)
+### Community 427 - "WidgetOAuthRequest"
+Cohesion: 0.14
+Nodes (10): Failure, alreadyUsed, .errorDescription, expired, invalidCallback, invalidOrigin, randomUnavailable, WidgetOAuthRequest (+2 more)
 
-### Community 428 - "chosenId.integration.test.ts"
-Cohesion: 0.19
-Nodes (15): Answer, Auth, body(), crystals, deleted(), Json, made(), Make (+7 more)
+### Community 428 - "Recording agency and intimate-data stewardship baseline"
+Cohesion: 0.17
+Nodes (12): Bounded first experiment, Decisions required before implementation, External design inputs, Gaps that block an accountable pilot, Recording agency and intimate-data stewardship baseline, Refresh checklist, Repository evidence ledger, Risks and abuse cases (+4 more)
 
 ### Community 429 - "ThingtimeWebView"
 Cohesion: 0.06
-Nodes (23): DeploymentLoadStatus, .body, DestinationPickerDrawer, .body, DestinationPickerHeader, .body, ClientError, invalidResponse (+15 more)
+Nodes (20): WidgetPreferences, ThingtimeApp, .body, ClientError, invalidResponse, requestFailed, ThingtimeWebDeploymentsClient, DeploymentsLoadState (+12 more)
 
 ### Community 430 - "NSWindow"
-Cohesion: 0.07
-Nodes (16): .canBecomeKey, .canBecomeMain, Candidate, CommanderKeyWindowHandoff, .isOrderingOutForTesting, LauncherWindowSelection, NSScreen, .commanderScreenNumber (+8 more)
+Cohesion: 0.04
+Nodes (22): CommanderUtilityWindow, .canBecomeKey, .canBecomeMain, .canBecomeKey, .canBecomeMain, Candidate, CommanderKeyWindowHandoff, .isOrderingOutForTesting (+14 more)
 
-### Community 431 - "FoundationsStories.tsx"
-Cohesion: 0.20
-Nodes (16): ColorTokensStory(), DialectCardBody(), DialectsStory(), foundationsStories, GroupLabel(), RADIUS_STEPS, RadiusStory(), RAINBOW_STOPS (+8 more)
-
-### Community 432 - "embed.tsx"
+### Community 431 - "webhooks.ts"
 Cohesion: 0.19
-Nodes (16): CodeWindow(), WindowTrafficLights(), BUTTON_SIZES, BUTTON_THEMES, DocsEmbed(), getSdk(), GuideHeading(), LoginButtonPreview() (+8 more)
+Nodes (23): automationSwitchEnabled(), CiEntityInput, UpsertCiEntityOptions, ciFeatureIdentity(), constantTimeEqual(), eventBase(), ingestGitHubWebhook(), ingestVercelWebhook() (+15 more)
 
-### Community 433 - "LopuComposer.tsx"
-Cohesion: 0.09
-Nodes (39): LopuChatDefaults, LopuChatSettings, SendLopuOptions, ActionButton(), IconButton(), LopuComposer(), LopuComposerPreferences, LopuComposerProps (+31 more)
+### Community 432 - "plugin.test.ts"
+Cohesion: 0.10
+Nodes (17): CONNECTOR_PROTECTIONS_FEATURE, identityFor(), liveRootFilter(), mutationDigest(), MutationStorageScope, MutationStore, PayloadKind, PayloadRef (+9 more)
+
+### Community 433 - "lopuQueueStore.ts"
+Cohesion: 0.13
+Nodes (29): SendLopuOptions, LopuMessageQueue(), addLopuQueueMessage(), bindLopuQueue(), drainLopuQueue(), editLopuQueue(), getLopuQueue(), key() (+21 more)
 
 ### Community 434 - "CredentialProviderViewController"
 Cohesion: 0.10
 Nodes (6): Choice, CredentialProviderViewController, ProviderView, .body, .treeImage, ProviderViewModel
 
-### Community 435 - "userBadges.ts"
-Cohesion: 0.22
-Nodes (17): assignUserBadge(), BadgeAssignment, Fail, findRecipientId(), keyOf(), listBadgeCandidates(), listBadgesForUsers(), readBadges() (+9 more)
+### Community 435 - "assignUserBadge"
+Cohesion: 0.33
+Nodes (11): assignUserBadge(), findRecipientId(), keyOf(), listBadgeCandidates(), listBadgesForUsers(), readBadges(), setUserBadgeVisibility(), toAssignment() (+3 more)
 
-### Community 436 - "ProcessUsageHistory"
-Cohesion: 0.26
-Nodes (5): Bucket, ProcessUsageHistory, Series, ProcessUsageHistoryTests, Native Commander Controls
+### Community 436 - "Thingtime browser extension"
+Cohesion: 0.08
+Nodes (23): Thingtime browser extension password workspace UI, Connection diagnostics, Design and trust boundary, Password workspace, explicit autofill and local QR (0.3), Passwords settings discovery, Provider page contract (version 1), Resizable browser workspace, Thingtime accounts (+15 more)
 
-### Community 437 - "smarts/index.test.ts"
-Cohesion: 0.13
-Nodes (18): deletesmart(), ee(), epp(), escapeEscapes(), escapePropertyPath(), getParent(), getsmart(), deepGetByArrayUnbound() (+10 more)
+### Community 437 - "filesystem-indexer/src/index.ts"
+Cohesion: 0.08
+Nodes (23): EffectiveResourceLimits, ErrorResponse, execFileAsync, FileSystemIndexerClientOptions, IgnoreRule, IgnoreRuleKind, IndexKind, IndexProgress (+15 more)
 
 ### Community 438 - "sync-web-standards.mjs"
 Cohesion: 0.14
 Nodes (15): parse5, attr(), classes(), matches(), plain(), readInspectorSources(), text(), unique() (+7 more)
 
 ### Community 439 - "electron/package.json"
-Cohesion: 0.12
-Nodes (15): dependencies, @puppeteer/browsers, puppeteer-core, description, devDependencies, electron, electron-builder, @puppeteer/browsers (+7 more)
+Cohesion: 0.06
+Nodes (32): build, appId, asar, directories, extraFiles, extraResources, files, productName (+24 more)
 
 ### Community 440 - "Unified Thing history and timeline browser baseline"
-Cohesion: 0.08
-Nodes (26): Local-First History Sync, Timeline API, Timeline Event, Unified Timeline, Version Branches and Variations, 🎨 docs/design — Claude Design exports, Entries, Rules (+18 more)
+Cohesion: 0.06
+Nodes (34): Local-First History Sync, Theme Provider, Timeline API, Timeline Event, Unified Timeline, Version Branches and Variations, Fable (v2) — landing page tokens, Prism (v1) — product UI tokens (+26 more)
 
 ### Community 441 - "app-locations.cjs"
 Cohesion: 0.13
-Nodes (13): APPLICATIONS, bundleIdentifier(), { execFile }, fs, path, { promisify }, run, assert (+5 more)
+Nodes (14): APPLICATIONS, bundleIdentifier(), { execFile }, fs, path, prepareAppLocations(), { promisify }, run (+6 more)
 
 ### Community 442 - "post-viewers-acceptance.mjs"
 Cohesion: 0.19
@@ -4235,9 +4241,9 @@ Nodes (11): api(), args, [author, standard, anonymous, silent, switcher, second]
 Cohesion: 0.19
 Nodes (8): encodeStageInput(), FolderStream, invalid(), stageRangeMetadata(), assert, { FolderStream }, { runProcess }, test
 
-### Community 444 - "Run grants, per-item sharing and roles"
-Cohesion: 0.10
-Nodes (20): How shared Actions work today, Options, Shared pages whose data needs the viewer's own access (2026-12-18), Tests any change needs, What happened, Why "run it as the viewer if it only reads" is not safe by itself, D. Delegated run, E. Viewer-data run (+12 more)
+### Community 444 - "groups.ts"
+Cohesion: 0.07
+Nodes (46): How shared Actions work today, Options, Shared pages whose data needs the viewer's own access (2026-12-18), Tests any change needs, What happened, Why "run it as the viewer if it only reads" is not safe by itself, B. Roles, D. Delegated run (+38 more)
 
 ### Community 445 - "image-presentation-acceptance.mjs"
 Cohesion: 0.08
@@ -4247,25 +4253,25 @@ Nodes (16): aiConnectorBundle, electronDir, indexHtml, metadata, nodeRuntimeBund
 Cohesion: 0.12
 Nodes (16): 3 · Catalog eviction, Component catalog seeding (dev DB), Debugging log (bugs found via GUI QA, all fixed in-branch), Fixes (QA-found), Native SECTION registry (commits ee5599fd6 → 6ad68f728), Notes / follow-ups, PR #485 — Design system alignment + block-based Thingtime builder, QA-found fixes this round (+8 more)
 
-### Community 447 - "patScopes.ts"
-Cohesion: 0.19
-Nodes (15): ALL_PAT_SCOPES, CAPABILITY_SCOPE_IDS, CATALOG_BY_ID, catalogDescendants(), coversPath(), normalizePatScopes(), PAT_CAPABILITY_SCOPE_CATALOG, PAT_SCOPE_IDS (+7 more)
+### Community 447 - "raycast-compat/src/store.ts"
+Cohesion: 0.12
+Nodes (22): boundedInteger(), browseRaycastStore(), CheckoutLike, copyBoundedSource(), downloadFromGitHubContents(), execFile, FetchLike, GitHubContentItem (+14 more)
 
 ### Community 448 - "ProviderSession"
-Cohesion: 0.09
-Nodes (11): NoRedirect, PasswordClient, Reply, VerificationSettings, PasswordConnectionStatus, connected, differentSession, disconnected (+3 more)
+Cohesion: 0.10
+Nodes (8): NoRedirect, PasswordCatalogItem, PasswordClient, Reply, VerificationSettings, ProviderSession, ConnectionStatusTests, IdentityIndexTests
 
-### Community 449 - "BsonValueEditor.tsx"
+### Community 449 - "queryContract.ts"
 Cohesion: 0.18
-Nodes (14): MONGO_BSON_VALUE_TYPES, MONGO_READ_ONLY_AGGREGATION_STAGES, MongoReadOnlyAggregationStage, BsonValueEditor, BsonValueEditorComponent(), inputStyles, isLiteralType(), placeholderFor() (+6 more)
+Nodes (12): MONGO_BLOCKED_QUERY_KEYS, MONGO_PROTECTED_FIELD_QUERY_COLLECTIONS, MONGO_PROTECTED_THING_FIELDS, MONGO_READ_ONLY_AGGREGATION_STAGES, MONGO_SENSITIVE_QUERY_COLLECTIONS, MongoQueryRequest, MongoReadOnlyAggregationStage, inputStyles (+4 more)
 
 ### Community 450 - "file-sync-folder-batches.integration.mts"
-Cohesion: 0.08
-Nodes (25): actualId, body(), c, call(), chain, configurationId, cookie, date (+17 more)
+Cohesion: 0.06
+Nodes (32): api(), base, cookies, fixture, [fixturePath], request(), signedClaim(), actualId (+24 more)
 
 ### Community 451 - "Thingtime Engineering Guidance"
-Cohesion: 0.05
-Nodes (54): Full Thing IDs, Stable APNs Collapse-Hash Byte Limits, Diagnostics Allowlists, and Invalid Token Retirement, Server-Side Source and Attachment Lifecycle, Upload Approval, and Revocation Checks, Outer-Root and Foreign-Author Audience Reauthorization on Read, Run, and Copy, Browser and UI Validation, Canonical Entry Point, Dependency, Bootstrap, or Contract Repair with Regression Verification, Carry new fields through the whole data path, Checkout, Remote Base, PR, TODO, and Active Claim Review, Home ciControl Satellite and CI Telemetry Retention (+46 more)
+Cohesion: 0.06
+Nodes (40): Full Thing IDs, Stable APNs Collapse-Hash Byte Limits, Diagnostics Allowlists, and Invalid Token Retirement, Keychain or CI Secret Storage for Apple Signing and Notarization Credentials, Canonical Entry Point, Dependency, Bootstrap, or Contract Repair with Regression Verification, Carry new fields through the whole data path, Checkout, Remote Base, PR, TODO, and Active Claim Review, Explicit Commander Development Signing Mode, Commander macOS Distribution Signing, Complete the actual login and consent flow (+32 more)
 
 ### Community 452 - "DaemonError"
 Cohesion: 0.09
@@ -4276,28 +4282,28 @@ Cohesion: 0.05
 Nodes (40): Commander Architecture, Commander architecture, C# and WebView2 Windows shell, Distribution, Extension compatibility, Extension render protocol, Filesystem indexing, Filesystem metadata (+32 more)
 
 ### Community 454 - "thingtime"
-Cohesion: 0.04
-Nodes (47): Host comparison, Hosting options and cost per call and per user, Open questions, Per call, Per-user model, Recommendation, Right after the fixes (6 hours to 15:10 AEDT, 26 Nov), Sources (+39 more)
+Cohesion: 0.06
+Nodes (33): Status for the owner, Breakdown of the 4 November peak (dashboard tooltip, $14.28), Configuration observations, Daily function invocations (Vercel billing API, `thingtime` project), Evidence, Expected outcome, Hobby migration dependency, Hottest routes, last 7 days (Vercel Observability → Functions) (+25 more)
 
 ### Community 455 - "WalkthroughPlayer.tsx"
 Cohesion: 0.09
 Nodes (51): PR 610 Generated Marketing Suite, Notes, PR #610 — Generated marketing suite (`claude/marketing-suite`), Verification (2026-09-05, worktree stack on 13100), What this PR carries, activeTargetFor(), advance(), clamp01() (+43 more)
 
 ### Community 456 - "ciControlRelocationCore.ts"
-Cohesion: 0.08
-Nodes (32): Review round 2 (Lopu, 2026-09-02) — the text index now really is rebuilt last, CI_RETENTION_ENV, ciExpiresAt(), ciRetentionClass, ciRetentionPolicy, daysFor(), DEFAULT_CI_RETENTION_DAYS, describeCiRetention() (+24 more)
+Cohesion: 0.07
+Nodes (40): PR #583 — feat(mongodb): move CI telemetry to a ciControl satellite and reclaim things index storage, Problem, Production rollout, Review round 2 (Lopu, 2026-09-02) — the text index now really is rebuilt last, Review round 3 (Lopu, 2026-09-02) — the twin prune could silently unprotect the key it claims to hold, Review round (Lopu, 2026-09-02) — two defects fixed in `ciControlRelocationCore.ts`, Verification, CI_RETENTION_ENV (+32 more)
 
 ### Community 457 - "2. Working rules for every role"
-Cohesion: 0.15
-Nodes (13): 2. Working rules for every role, Before you report a leaked secret, Files that hold secrets, Get it done, One chat, one state file, one set of instructions per role, Pull requests, Questions to the owner, Reports (+5 more)
+Cohesion: 0.06
+Nodes (26): Thingtime project manager (PM), Rules for this folder, Thingtime agent roles, 1. The foundations, 2. Working rules for every role, 3. How the roles work together, Before you report a leaked secret, Choice over replacement (+18 more)
 
 ### Community 458 - "Admin CI Control Plane"
 Cohesion: 0.07
 Nodes (28): Admin CI Control Plane, AI Credential Waterfall, api/utils/ciControl, Automation Provider Policies, Bookmarkable Admin Routes, Cached Snapshot Rendering and Refresh, Thingtime Capability Manifest Compatibility, CI Admin Authorization (+20 more)
 
-### Community 459 - "contract.ts"
-Cohesion: 0.03
-Nodes (141): One record format, provenance, step, user, binaryBytes(), backupFileHistoryFixture(), inputs, inspected (+133 more)
+### Community 459 - "Prepared"
+Cohesion: 0.19
+Nodes (3): Content, Prepared, Request
 
 ### Community 460 - "starsalign.ts"
 Cohesion: 0.08
@@ -4307,109 +4313,105 @@ Nodes (44): birthFormComponent, button(), card(), chip(), combosAction, combosCo
 Cohesion: 0.10
 Nodes (20): Android foreground offline-folder downloads (2026-10-17), Android native write approval (2026-10-17), Android offline-folder publication backend (2026-10-17), Android offline folders in Files (2026-10-17), Android private download staging (2026-10-17), Android verified range reads (2026-10-17), Bounded download ranges and staged publication (2026-10-17), Complete cloud folder inventory (2026-10-17) (+12 more)
 
-### Community 463 - "CommanderPanel"
-Cohesion: 0.10
-Nodes (13): ApplicationServices, CommanderPanel, .hasResizeSession, .usesCustomWindowResizeHandling, LauncherWindowMode, compact, .minimumSize, .size (+5 more)
+### Community 463 - "connectorProtections.ts"
+Cohesion: 0.14
+Nodes (21): CONNECTOR_CONFIRMATION_ACTIONS, CONNECTOR_PROTECTIONS_PATH, CONNECTOR_PROTECTIONS_VERSION, ConnectorConfirmationAction, ConnectorConfirmationPatch, ConnectorConfirmations, connectorConfirmationsForMutation(), effectiveConnectorConfirmations() (+13 more)
 
-### Community 464 - "adminPreviewController.ts"
-Cohesion: 0.22
-Nodes (16): adminPreviewDispatchPayload(), dispatchAdminPrPreviewController(), enabledAdminPreviewEnvironments(), PREVIEW_REFRESH_ACTIONS, PreviewPullRequest, syncAdminPrPreviewsForPullRequest(), pr, validatedPreviewPullRequest() (+8 more)
-
-### Community 465 - "Raw.tsx"
-Cohesion: 0.19
-Nodes (15): MONGO_QUERY_COLLECTIONS, MONGO_QUERY_OPERATIONS, FilterBuilder, PipelineBuilder, MongoWorkbenchState, ProjectionRow, SortRow, downloadText() (+7 more)
+### Community 465 - "queryBuilderState.ts"
+Cohesion: 0.13
+Nodes (32): MONGO_QUERY_COLLECTIONS, MONGO_QUERY_LIMITS, MONGO_QUERY_OPERATIONS, MongoQueryCollection, MongoQueryOperation, BsonEntry, compileBsonValue(), compileFilterGroup() (+24 more)
 
 ### Community 466 - "MCP/README.md"
 Cohesion: 0.09
 Nodes (22): /api/v1/ai/connections endpoint, thingtime.ai-desktop-export manifest, thingtime_capabilities tool, Connector contract, Desktop app configuration, thingtime_import_archive tool, thingtime_ingest_current_chat tool, Install and build (+14 more)
 
 ### Community 467 - "Static analysis baselines and coverage"
-Cohesion: 0.29
-Nodes (7): Final local verification, Follow-up priorities, Initial evidence, Policy and commands, Regression coverage, Static analysis baselines and coverage, Workspace coverage
+Cohesion: 0.33
+Nodes (6): Final local verification, Follow-up priorities, Initial evidence, Policy and commands, Regression coverage, Static analysis baselines and coverage
 
 ### Community 468 - "ReadGuard"
 Cohesion: 0.08
 Nodes (26): ReadGuard, compositeDigest, descriptorAccessError, descriptorMetadata, descriptorRead, descriptorReopen, finalInspectError, finalInspectMismatch (+18 more)
 
 ### Community 469 - "account-file-restore.integration.mts"
-Cohesion: 0.02
-Nodes (83): access, branchRecords, byteKeys, call(), conflictBytes, currentBytes, dest, destinationRuntime (+75 more)
+Cohesion: 0.05
+Nodes (50): access, branchRecords, byteKeys, call(), conflictBytes, currentBytes, dest, destinationRuntime (+42 more)
 
-### Community 470 - "themeTryOnCore.ts"
-Cohesion: 0.23
-Nodes (13): asRun(), asSettings(), DEFAULT_THEME_SETTINGS, isWearingTryOn(), nextTryOnRun(), openTryOnRun(), restoredThemeSettings(), OWNER_THEME (+5 more)
+### Community 470 - "endpoint-compatibility.cjs"
+Cohesion: 0.18
+Nodes (22): checkedAt(), checkEndpointCompatibility(), DESKTOP_REQUIRED_CAPABILITIES, hasDeploymentDataEnvironment(), http, https, LOCAL_RUNTIME_REQUIRED_CAPABILITIES, parseVersion() (+14 more)
 
-### Community 471 - "PR 754 — Personally paired recording worker"
-Cohesion: 0.22
-Nodes (9): Completion retry correction and develop sync — 2026-09-10, HTTP and settings integration — 2026-09-10, Implemented, Interactive Mac launcher — 2026-09-10, PR 754 — Personally paired recording worker, Real Keychain and unfinished-pairing recovery — 2026-09-10, Real local runtime acceptance — 2026-09-10, Setup panel and develop reconciliation — 2026-09-10 (+1 more)
+### Community 471 - "PR #489 Add Verified Multi-Target Feature Stacks"
+Cohesion: 0.04
+Nodes (47): Origin-Scoped Capability Manifest, Keychain-Backed Device Pairing, Interactive Mac Recording Launcher, Personal Recording Broker, Recording Settings, Preview Cleanup Policy, PR #258: Thin-listener promotion repair, Protected GitHub Actions Control Plane (+39 more)
 
 ### Community 472 - "Graphify as the Default Map for Attached Folders"
 Cohesion: 0.12
 Nodes (19): Failure Reproduction and Regression at the Browser/API or Concurrency Boundary, Graphify as the Default Map for Attached Folders, Graphify Post-Commit and Post-Checkout Hook Verification, HTML Export with an Explicit Node Limit for Large Graphs, Incremental Graph Refresh with Code-Only and Semantic Paths, Graphify Initialization with Extraction, Clustering, Reporting, and HTML Export, Portable Graphify Outputs and Ignore Rules for Local Scratch Files, Graphify Queries and Relationship Tracing Before Broad Inspection (+11 more)
 
 ### Community 473 - "nodeRuntime.ts"
-Cohesion: 0.15
+Cohesion: 0.16
 Nodes (21): publicConnectorError(), decodeRuntimeRequest(), runtimeEvent(), runtimeReply(), RuntimeRequest, RuntimeWire, refreshEmptyProjectRegistry(), approvalDecision() (+13 more)
 
 ### Community 474 - "reporting.test.mts"
-Cohesion: 0.02
-Nodes (89): Agents Report PAT Scope, Agents Reporting API Endpoint, Authorization and setup, Discover and select accounts before preparing a task, Failure and recovery, MCP workflow, Private task reporting through MCP, Verification (+81 more)
+Cohesion: 0.08
+Nodes (30): Agents Report PAT Scope, Agents Reporting API Endpoint, Authorization and setup, Discover and select accounts before preparing a task, Failure and recovery, MCP workflow, Private task reporting through MCP, Verification (+22 more)
 
 ### Community 475 - "Paged foreground conflict review (2026-10-19)"
 Cohesion: 0.12
 Nodes (19): App-owned iOS file sync recovery (2026-10-19), App-owned Mac sync lifecycle, Automatic Mac sync schedules, Backup retention and deletion races (2026-10-19), Durable Mac sync admission and relaunch, Editable conflict review acceptance, Home upload exclusions and hierarchical progress (2026-10-19), Independent S3 backup replica worker — 2026-10-19 (+11 more)
 
 ### Community 476 - "MobileDeviceBackgroundPresence"
-Cohesion: 0.11
-Nodes (9): MobileDeviceBackgroundPresence, MobilePresenceRefreshTask, MobilePresenceScheduling, SystemPresenceScheduler, SystemPresenceTask, .expiration, MobileDeviceBackgroundPresenceTests, PresenceSchedulerFixture (+1 more)
+Cohesion: 0.10
+Nodes (10): BackgroundTasks, MobileDeviceBackgroundPresence, MobilePresenceRefreshTask, MobilePresenceScheduling, SystemPresenceScheduler, SystemPresenceTask, .expiration, MobileDeviceBackgroundPresenceTests (+2 more)
 
 ### Community 477 - ".summary"
 Cohesion: 0.21
 Nodes (3): PasskeyRegistrationPolicy, PasskeyRegistrationSummary, PasskeyRegistrationPolicyTests
 
-### Community 478 - "signInAliasBlocks.ts"
-Cohesion: 0.15
-Nodes (12): action(), button(), card, control, el(), emphasis, prose, row (+4 more)
+### Community 478 - "SignInAliasesSettings.tsx"
+Cohesion: 0.10
+Nodes (27): action(), button(), card, control, el(), emphasis, prose, row (+19 more)
 
-### Community 479 - "vaultEnvelope.ts"
-Cohesion: 0.20
-Nodes (22): decode(), failure(), Identity, keyBytes(), open(), openKey(), passwordContext(), passwordKey() (+14 more)
+### Community 479 - "MacPhotosSyncTests"
+Cohesion: 0.21
+Nodes (3): MacPhotoBytes, MacPhotoFixture, MacPhotosSyncTests
 
-### Community 480 - "bridgeIdentity.ts"
-Cohesion: 0.33
-Nodes (5): BridgeThingIdentity, DEFAULT_BRIDGE_THING_NAME, savedThingPayload, ThingDocument, ThingVisibility
+### Community 480 - "AuthenticatorSetupSession"
+Cohesion: 0.07
+Nodes (31): RFC-6238, Account storage recovery, Automatic migration remediation, Fork setup and verification, Release and monitoring contract, Open questions, Event-driven due work, Goal (+23 more)
 
-### Community 481 - "optIn"
-Cohesion: 0.18
-Nodes (16): addOpt(), anyOptsIn(), anyThingsIn(), optIn(), optIndex(), optsIn(), popOpt(), popOpts() (+8 more)
+### Community 481 - "Web standards Builder app"
+Cohesion: 0.07
+Nodes (32): Build and validation, Completed media workflow; remaining standards paused, Detached DOM receivers, ECMAScript built-in receivers, ECMAScript intrinsic receivers, Generic runtime, HTML and CSS inspector, HTML form receivers (+24 more)
 
 ### Community 482 - "ffi/src/lib.rs"
-Cohesion: 0.16
+Cohesion: 0.17
 Nodes (11): CallbackWriter, collect(), commander_inventory_cancel(), commander_inventory_create(), commander_inventory_destroy(), commander_inventory_error_code(), commander_inventory_execute(), InventorySession (+3 more)
 
-### Community 483 - "@chakra-ui/react"
+### Community 483 - "routes.tsx"
 Cohesion: 0.01
-Nodes (261): Shared navigation and Builder controls, Audit of existing paths, Design, Known Issues, 1 · Design system alignment, Round 9 (2026-09-01) — Lopu repository review of the PR head, @chakra-ui/react, @monaco-editor/react (+253 more)
+Nodes (332): How it works, Editor repair (second round), Design, 1 · Design system alignment, 2 · The Thingtime builder, Round 9 (2026-09-01) — Lopu repository review of the PR head, Seamless page editor, MongoConnectionStatus (+324 more)
 
-### Community 484 - "DeploymentOptionRow"
-Cohesion: 0.11
-Nodes (15): DeploymentPresentation, DeploymentOptionRow, .accessibilityLabel, .body, .deployment, .destination, DeploymentSectionDisclosure, .body (+7 more)
+### Community 484 - "View"
+Cohesion: 0.07
+Nodes (21): DeploymentPresentation, DeploymentLoadStatus, .body, DestinationPickerDrawer, .body, DestinationPickerHeader, .body, DeploymentOptionRow (+13 more)
 
-### Community 485 - "seo-social-metadata.md"
-Cohesion: 0.11
-Nodes (16): Broader SEO Work, Public Content Safety, Social Metadata Foundation, Broader work remains, Investigation — 2026-09-17, Social previews and structured-data foundation, Standards, Verification and cache diagnosis (+8 more)
+### Community 485 - "embeds.ts"
+Cohesion: 0.21
+Nodes (18): EmbedError, gate(), handled(), identifier(), listSubspaceEmbeds(), mutateSubspaceEmbed(), project(), PublicSubspaceEmbed (+10 more)
 
-### Community 486 - "mac-fixture-transport.test.mjs"
-Cohesion: 0.17
-Nodes (8): recordPhase(), startNative(), fixtureActions, FixtureIdentityTiming, FixturePageObservers, fixturePathLabel(), validateFixtureProofKind(), validateFixtureWorkerParity()
+### Community 486 - "views.ts"
+Cohesion: 0.05
+Nodes (63): Customised field rows, Field rows, Nested field rows, Recipes, Post view stats and private views, attachmentTargetAclAllows(), canViewCommentAttachment(), canViewEmojiAttachment() (+55 more)
 
-### Community 487 - "PR #99 — Persisted-state, CSP, and register body-cap hardening"
-Cohesion: 0.20
-Nodes (9): Design and trust boundary, CSP, boot, and dynamic execution audit, Final reconciliation against current develop, Historical #99 work intentionally dropped or superseded, Persisted state and Dates, PR #99 — Persisted-state, CSP, and register body-cap hardening, Registration reconciliation, Validation (+1 more)
+### Community 487 - "ThingtimeWatchAttachmentTransferError"
+Cohesion: 0.12
+Nodes (9): ThingtimeWatchAttachmentTransfer, ThingtimeWatchAttachmentTransferError, .errorDescription, invalidContentType, invalidFilename, invalidMetadata, invalidRequestId, invalidSize (+1 more)
 
 ### Community 488 - "State"
-Cohesion: 0.07
-Nodes (23): LiDARCameraView, LiDARScannerModel, LiDARScannerView, .body, .captureControls, .introduction, State, cameraDenied (+15 more)
+Cohesion: 0.09
+Nodes (22): LiDARScannerModel, LiDARScannerView, .body, .captureControls, .introduction, State, cameraDenied, .canClose (+14 more)
 
 ### Community 489 - "commanderCommands.ts"
 Cohesion: 0.23
@@ -4424,32 +4426,32 @@ Cohesion: 0.09
 Nodes (12): JsonlRpcProcess, JsonRpcTransport, LOCAL_CONNECTOR_ERROR_MESSAGES, LocalConnectorError, LocalConnectorErrorCode, PendingRequest, RpcId, RpcMessage (+4 more)
 
 ### Community 492 - "generate-thingmon-sprites.mjs"
-Cohesion: 0.09
-Nodes (24): ARCHETYPES, args, canvases, catalogue, chunk(), crc32(), CRC_TABLE, DATA_FILE (+16 more)
+Cohesion: 0.07
+Nodes (38): ARCHETYPES, args, baseStats(), buildSpecies(), Canvas, canvases, catalogue, chunk() (+30 more)
 
 ### Community 493 - "INativeBridge"
 Cohesion: 0.08
 Nodes (13): CredentialKey, FilesystemBreakdown, FullDiskAccessStatus, INativeBridge, LauncherWindowState, NativeRequest, NativeResponse, NativeSettingsSnapshot (+5 more)
 
-### Community 495 - "Commander Desktop Launcher"
-Cohesion: 0.14
-Nodes (14): Commander.app, Commander Raycast Extension, Native Settings Window, ProcessUsageHistoryTests, PR 648 Commander Cloud Releases, Commander GitHub releases and Recovery, Verification, Raycast Store Feed (+6 more)
+### Community 495 - "Thingtime plugin submission handoff"
+Cohesion: 0.09
+Nodes (19): Install in ChatGPT, Operational configuration, Private agent task lifecycle reporting, Test locally in Codex Desktop, Thingtime for ChatGPT, What the tools can do, Thingtime, ChatGPT workspace deployment (+11 more)
 
 ### Community 496 - "mcp.tsx"
-Cohesion: 0.18
-Nodes (18): thingtimeToolDefinitions, renderThingtimeMcpUi(), app(), preview, boundaryStyle, McpDemoPage(), rpc(), RpcResult (+10 more)
+Cohesion: 0.20
+Nodes (15): thingtimeToolDefinitions, boundaryStyle, McpDemoPage(), rpc(), RpcResult, ScenarioButton(), statItems(), finiteCount() (+7 more)
 
 ### Community 497 - "MobileSyncConnections.tsx"
-Cohesion: 0.01
-Nodes (409): Native single-path observation (2026-10-18), Android Original Media Backup, PhotoDocumentsProvider, Referenced-by Parent Paths, Two-Way Sync, capabilitySatisfies(), BackupCoverageViewer(), DesktopSyncAutomation() (+401 more)
+Cohesion: 0.02
+Nodes (337): Native single-path observation (2026-10-18), Android Original Media Backup, PhotoDocumentsProvider, capabilitySatisfies(), DesktopSyncAutomation(), cached, FolderAccess(), FolderAccessProps (+329 more)
 
-### Community 498 - "watchQuickApprovalTests.ts"
-Cohesion: 0.12
-Nodes (15): credential(), ApiTestDefinition, expectJson(), apiDocsSmokeTests, claim(), common, password, suffix (+7 more)
+### Community 498 - "Thingtime Embed SDK"
+Cohesion: 0.29
+Nodes (6): Build and verify, Persistence and conflicts, Public API, Quick start, Security model, Thingtime Embed SDK
 
-### Community 499 - "build"
-Cohesion: 0.15
-Nodes (12): build, appId, asar, directories, extraFiles, extraResources, files, productName (+4 more)
+### Community 499 - "CodingKeys"
+Cohesion: 0.10
+Nodes (15): CodingKeys, fingerprint, id, kind, path, reason, scope, sha256 (+7 more)
 
 ### Community 500 - "nativeSyncVisibility.test.ts"
 Cohesion: 0.31
@@ -4459,61 +4461,57 @@ Nodes (8): NATIVE_SYNC_FOREGROUND_WAIT, Page, watchNativeSyncVisibility(), activ
 Cohesion: 0.12
 Nodes (17): Android Folder Control Fixture, Android Selected Folder Access Tests, Brightness and Volume Slider Tests, Connections and Index Rollout, Device Settings and Command History Tests, Display Brightness Tests, File Copy and Cut Tests, Files Drawer Tests (+9 more)
 
-### Community 502 - "SystemMetricsServiceTests"
-Cohesion: 0.19
-Nodes (3): FullDiskAccessService, .isGranted, SystemMetricsServiceTests
+### Community 503 - "googleActions.ts"
+Cohesion: 0.18
+Nodes (18): RFC-2047, mailparser, addresses(), applyGoogleMailMutation(), Client, gmailRaw(), readDraft(), readGoogleDrafts() (+10 more)
 
-### Community 503 - "SupportPage.tsx"
-Cohesion: 0.30
-Nodes (10): SUPPORT_CAMPAIGN_URL, SUPPORT_EMAIL, SUPPORT_INQUIRIES, SUPPORT_PATH, SupportInquiryKind, supportMailto(), FOCUS, SectionTitle() (+2 more)
+### Community 504 - "adminPreviewController.ts"
+Cohesion: 0.22
+Nodes (16): adminPreviewDispatchPayload(), dispatchAdminPrPreviewController(), enabledAdminPreviewEnvironments(), PREVIEW_REFRESH_ACTIONS, PreviewPullRequest, syncAdminPrPreviewsForPullRequest(), pr, validatedPreviewPullRequest() (+8 more)
 
-### Community 504 - "DemoDetailPage.tsx"
-Cohesion: 0.03
-Nodes (138): 🌈 Design refactor + runtime theming (branch `claude/vigilant-moser-3704e0`), Design sources, Known notes, Shareable themes + waitlist API (FUNDAMENTALS-compliant), Verification, runGetDemo(), runListDemos(), DEMO_KINDS (+130 more)
-
-### Community 505 - "mediaProviders.ts"
-Cohesion: 0.26
-Nodes (25): dailymotion(), embed(), facebook(), host(), instagram(), loom(), matches(), MEDIA_PROVIDER_NAMES (+17 more)
+### Community 505 - "deviceStatusPresentation.ts"
+Cohesion: 0.17
+Nodes (18): DeviceConnectionConfirm, DeviceConnectionHost, deviceConnectionView, devicePlatformName(), PLATFORM_NAMES, now, summary(), view() (+10 more)
 
 ### Community 506 - "Thingtime production MongoDB: index storage audit and restructure"
 Cohesion: 0.12
 Nodes (15): 1. The question, 2.1 Who wrote 1.8 million things, 2.2 Where the 3.1 GB goes, 2. What production actually holds, 3.1 CI telemetry moved to its own collection (`ciControl`), 3.2 Retention, 3.3 Ingest de-noising, 3.4 The `things` index plan (+7 more)
 
 ### Community 507 - "useDeviceStore.ts"
-Cohesion: 0.04
-Nodes (87): cacheToken(), clearDeviceCache(), DEVICE_CACHE_VERSION, DeviceDetailCacheEnvelope, deviceDetailCacheKey(), DeviceListCacheEnvelope, deviceListCacheKey(), isRuntimeStateLike() (+79 more)
+Cohesion: 0.06
+Nodes (50): DeviceConnector, DeviceExecutionPermissionMode, DeviceResources, CreateDeviceCommandInput, DeviceEventsPage, PUBLIC_DEVICE_COMMAND_KINDS, PublicDevice, PublicDeviceApproval (+42 more)
 
 ### Community 508 - "app"
-Cohesion: 0.03
-Nodes (72): MCP Snapshot Ingestion, Browser request program, Cursor pagination, Editable Builder definitions and browser Actions, JSON inputs, Verification, Connector contract, Data flow (+64 more)
+Cohesion: 0.07
+Nodes (33): MCP Snapshot Ingestion, Connector contract, Data flow, Next platform slices, Thingtime MCP architecture, Thingtime model, Trust boundary, app() (+25 more)
 
 ### Community 509 - "ShareComposerSession.swift"
-Cohesion: 0.10
-Nodes (28): beginSubmission(), complete(), composerURL(), Entry, .json, Failure, busy, .errorDescription (+20 more)
+Cohesion: 0.09
+Nodes (31): beginSubmission(), complete(), composerURL(), Entry, .json, Failure, busy, .errorDescription (+23 more)
 
 ### Community 510 - "protocol/src/index.test.ts"
 Cohesion: 0.13
 Nodes (20): boundedInteger(), DEFAULT_INDEXING_LIVE_UPDATES, DEFAULT_INDEXING_RESOURCE_LIMITS, DEFAULT_INDEXING_SETTINGS, INDEXING_FULL_SCAN_WHEN_NEEDED, INDEXING_MAX_LIVE_DELAY_MS, INDEXING_MAX_REFRESH_INTERVAL_MINUTES, INDEXING_SETTINGS_VERSION (+12 more)
 
-### Community 511 - "CommanderUtilityWindow"
-Cohesion: 0.07
-Nodes (20): CommanderUtilityWindow, .canBecomeKey, .canBecomeMain, CommanderUtilityWindowTests, Architecture, Background search indexes and isolated development, Build and run on macOS, Compatibility promise (+12 more)
+### Community 511 - "Thingtime Commander"
+Cohesion: 0.14
+Nodes (14): Architecture, Background search indexes and isolated development, Build and run on macOS, Compatibility promise, GitHub Releases, Isolated native window development, macOS signing policy, Process monitor and utility windows (+6 more)
 
-### Community 512 - "webhookStore.ts"
-Cohesion: 0.18
-Nodes (14): signature(), asString(), EVENT_STATES, getBranchFromMeta(), getPersistedBranchStatus(), isVercelWebhookConfigured(), loadDoc(), parseVercelWebhookEvent() (+6 more)
+### Community 512 - "lopu-dictation.browser.tsx"
+Cohesion: 0.14
+Nodes (15): accept(), App(), assert(), current(), field(), mic(), Recognition, requests (+7 more)
 
-### Community 513 - "raycastLocal.ts"
-Cohesion: 0.06
-Nodes (36): bin, commander-daemon, dependencies, @commander/filesystem-indexer, @commander/protocol, @commander/raycast-compat, devDependencies, esbuild (+28 more)
+### Community 513 - "daemon/package.json"
+Cohesion: 0.08
+Nodes (24): bin, commander-daemon, dependencies, @commander/filesystem-indexer, @commander/protocol, @commander/raycast-compat, devDependencies, esbuild (+16 more)
 
-### Community 514 - "shellScope.ts"
+### Community 514 - "htmlRenderPolicy.ts"
 Cohesion: 0.02
-Nodes (199): Design, What changed, What changed, expand(), balancesEveryBlock(), breakpoint(), closesEveryString(), ComponentKeyframes (+191 more)
+Nodes (121): expand(), balancesEveryBlock(), breakpoint(), closesEveryString(), ComponentKeyframes, componentStyleRules(), conditions(), declaration() (+113 more)
 
-### Community 515 - "webhooks.ts"
-Cohesion: 0.25
-Nodes (19): ciFeatureIdentity(), constantTimeEqual(), eventBase(), ingestGitHubWebhook(), ingestVercelWebhook(), isCiWebhookDetailEvent(), labelsFrom(), promotionGroupFrom() (+11 more)
+### Community 515 - "thingMetadataBlocks.ts"
+Cohesion: 0.11
+Nodes (19): Derived Thing metadata, TESTING.md checklist, thingMetadata.ts, Thing storage guide, buttonStyle, condition(), details, element() (+11 more)
 
 ### Community 516 - "Unified Timeline"
 Cohesion: 0.16
@@ -4527,73 +4525,73 @@ Nodes (34): Accessibility Permissions and Paste, Actions Menu, Clipboard Preserv
 Cohesion: 0.27
 Nodes (3): CBOR, PasskeyMaterial, .entry
 
-### Community 519 - "raycast-compat/src/store.ts"
-Cohesion: 0.12
-Nodes (22): boundedInteger(), browseRaycastStore(), CheckoutLike, copyBoundedSource(), downloadFromGitHubContents(), execFile, FetchLike, GitHubContentItem (+14 more)
+### Community 519 - "app-auto-update.test.cjs"
+Cohesion: 0.11
+Nodes (19): { AppAutoUpdater, MAX_APPLY_ATTEMPTS, mainRelease, newestMainRelease, releaseIsNewer }, assert, assetFor(), commit(), fixture(), fs, { getCachedBundles }, { mkdtemp, rm } (+11 more)
 
 ### Community 520 - "streaming.rs"
 Cohesion: 0.12
 Nodes (27): Barrier, BARRIER_TIMEOUT, Changes, discover(), first_namespace_gate_does_not_visit_later_subtrees(), fixture(), injected(), monitor() (+19 more)
 
-### Community 521 - "bindingPatterns.test.ts"
-Cohesion: 0.10
-Nodes (10): handle(), entry(), program(), run(), Input, context, DOMCallback, runPlatformWorker() (+2 more)
+### Community 521 - ".perform"
+Cohesion: 0.17
+Nodes (4): Command, MobileDeviceCommandJournal, Receipt, MobileDeviceCommandWorkerTests
 
-### Community 522 - "characters-acceptance.mjs"
+### Community 522 - "continuationCore.ts"
 Cohesion: 0.15
-Nodes (10): characterPassword, children, cwd, delay(), env, password, policy, ports (+2 more)
+Nodes (15): canAutomaticallyResume(), continuationContext(), continuationRequestId(), LOPU_CONTINUE_PROMPT, LOPU_MAX_RECOVERY_FAILURES, LOPU_RECOVERABLE_STOPS, lopuManagement, lopuRecoveryFailures() (+7 more)
 
 ### Community 523 - "LiDARTarArchive"
 Cohesion: 0.10
 Nodes (11): .header, ArchiveError, alreadyRecording, damagedArchive, emptyCapture, .errorDescription, invalidEntry, noWritableArchive (+3 more)
 
 ### Community 524 - "mail/store.ts"
-Cohesion: 0.13
-Nodes (43): RFC-2047, mailparser, addresses(), applyGoogleMailMutation(), Client, gmailRaw(), readDraft(), readGoogleDrafts() (+35 more)
+Cohesion: 0.22
+Nodes (25): connectGoogleMailAccount(), deleteMailRecord(), digest(), document(), getRecord(), googleMailAction(), googleMailDrafts(), identity() (+17 more)
 
-### Community 525 - "generate-route-previews.mjs"
-Cohesion: 0.18
-Nodes (13): automaticRoutePreviewsPlugin(), copyFields, defaultRoot, extractRoutePreviews(), generateRoutePreviews(), layouts, literal(), previewOverride() (+5 more)
+### Community 525 - "backup-engine.integration.mts"
+Cohesion: 0.10
+Nodes (17): access, binding, call(), cookie, currentChunks, fileId, jobs, manifest (+9 more)
 
 ### Community 526 - "Native apps and recordings need native acceptance"
 Cohesion: 0.18
 Nodes (13): Bounded Client Capability Negotiation With Fresh Fetches and In-Flight Check Isolation, Stable macOS Signing Identity, Serialized Helpers, Permission Preflight, and Protected-Operation Acceptance, Native apps and recordings need native acceptance, Native Feature Versions, Signed Entitlements, Installed Bundles, and Device-Specific Release Evidence, Paired-Device Native Telemetry Acceptance Against an Independent OS Reading, Built Nitro/Vercel Discovery Smoke Test Before Filesystem and SPA Fallbacks, Parallel Electron Development With corepack pnpm@10.12.1 --dir electron dev:parallel, Selected Recording Consent, Durable Drafts, Transactional Rechecks, and Idempotent Processing (+5 more)
 
-### Community 527 - "Concurrent indexing and one-way transfers (2026-10-20)"
+### Community 527 - "api/src/index.js"
+Cohesion: 0.10
+Nodes (13): app, configuredOrigins, io, server, smarts, body-parser, cors, dotenv (+5 more)
+
+### Community 528 - "relationalPageVisibility.test.mts"
 Cohesion: 0.14
-Nodes (14): Attachment completion stage diagnostics — 2026-10-20, Cloud sync transient HTTP recovery — 2026-10-20, Concurrent indexing and one-way transfers (2026-10-20), Desktop native upload source proof — 2026-10-20, Desktop signing Origin fence — 2026-10-20, Desktop upload-part CORS recovery — 2026-10-20, Desktop upload receipt envelope — 2026-10-20, Empty attachment creation without ListBucket — 2026-10-20 (+6 more)
+Nodes (14): Agent overview read adapter, Developer acceptance, Live reads and recovery, Saved Things and reporting, baseline, collection, cursorOf(), date (+6 more)
 
-### Community 528 - "finalizationDiagnostic.ts"
+### Community 529 - "service.js"
+Cohesion: 0.17
+Nodes (15): chatCompletionResponse(), normalizeMessages(), authorized(), defaultProfile(), failure(), LocalAIProxy, privateJson(), profile() (+7 more)
+
+### Community 530 - "CodingKeys"
+Cohesion: 0.10
+Nodes (20): CodingKeys, adapterCurrentMA, adapterVoltageMV, adapterWatts, charging, currentMA, cycleCount, designCapacityMAh (+12 more)
+
+### Community 531 - "LiveHub"
 Cohesion: 0.24
-Nodes (8): allowedName(), AttachmentFinalizationStage, boundedInteger(), finalizationDiagnostic(), logFinalizationFailure(), names, ownValue(), stages
-
-### Community 529 - "LocalAIProxy"
-Cohesion: 0.20
-Nodes (11): authorized(), defaultProfile(), failure(), LocalAIProxy, privateJson(), profile(), record(), scopeId() (+3 more)
-
-### Community 530 - "vercelRunner.ts"
-Cohesion: 0.16
-Nodes (26): @vercel/sandbox, dispatchCiWorkflow(), routeCiProviderRequest(), dateFrom(), getCiAutomationPolicy(), recordCiEvent(), stableShareId(), upsertCiEntity() (+18 more)
-
-### Community 531 - "musingDeadline.test.mts"
-Cohesion: 0.18
-Nodes (11): anthropicPlans, anthropicRequests, envNames, openAiPlans, openAiRequests, originalEnv, Plan, sendAnthropic() (+3 more)
+Nodes (4): json(), LiveHub, hub(), Publishing — the admin gate
 
 ### Community 532 - "The rules"
 Cohesion: 0.05
 Nodes (43): 1. Read exact page-state keys, 2. Keep controls and long lists in separate components, 3. Filter, search, sort and count in the template, 4. Re-run a source only when the server must answer, 5. Keep typing and taps urgent, 6. Keyed, memoised rows; page with windows; keep each row light, 7. Lazy, small, sized images, 8. Lean sources (+35 more)
 
-### Community 533 - "featureStackProgress.ts"
-Cohesion: 0.16
-Nodes (20): ACTIVE_RUN_STATUSES, ACTIVE_STACK_STATUSES, FEATURE_STACK_USER_HELD_STATUSES, featureStackCanPause(), featureStackCanRestart(), featureStackCanStop(), FeatureStackLifecycleAction, featureStackLifecycleStatus() (+12 more)
+### Community 533 - "PR 1464 — provider and password release"
+Cohesion: 0.12
+Nodes (17): Google service actions source and contract guide, Compatibility correction: client checks actual same-origin API plus modern manifest; active-API checker refuses named-action version mismatch, Service projection compatibility: legacy operation IDs retained; current clients negotiate service metadata requiring Connections 2.3, Combined validation: 288 Connections/capability passes without skips, 165 password passes with one existing skip, five reply-client passes with red reproduction, and Chromium desktop/phone fixtures, 11 November consolidated release: reviewed source from PRs 1460, 1468, 1470 and 1472; independent histories preserved and competing auto-merges disabled, Correction validation: 110 unit/manifest passes and desktop/phone mismatch/coherent fixture pass; required checks and final integration remain applicable to new pushed source, Editable Builder service template: fields, next-page controls, preserved authored layouts and mobile containment, PR 1470 Facebook metadata requires Connections 2.2, distinct from service projection requiring 2.3 (+9 more)
 
 ### Community 534 - "authority-transition.test.cjs"
 Cohesion: 0.25
 Nodes (4): AuthorityTransition, assert, { AuthorityTransition }, test
 
 ### Community 535 - "CommanderSettingsTab"
-Cohesion: 0.12
-Nodes (11): CommanderSettingsTab, about, account, activity, advanced, extensions, general, search (+3 more)
+Cohesion: 0.14
+Nodes (10): CommanderSettingsTab, about, activity, advanced, extensions, general, search, sync (+2 more)
 
 ### Community 536 - "PasswordProviderPhase"
 Cohesion: 0.08
@@ -4615,13 +4613,13 @@ Nodes (21): access(), Account, app, call(), chain, good(), group(), groups() (+1
 Cohesion: 0.14
 Nodes (14): 2026-10-19 · Legacy one-time sync recovery, Batched native inventory handoff — 2026-10-20, Bounded inventory preparation — 2026-10-20, Cached sync-screen startup and preparation throughput — 2026-10-20, Cleanup backlog and transfer startup — 2026-10-20, Commander Rust backup indexing and identity recovery — 2026-10-20, Desktop Quit during file sync — 2026-10-20, Desktop retry continuity — 2026-10-20 (+6 more)
 
-### Community 542 - "isVercelStatusEnabled"
-Cohesion: 0.23
-Nodes (10): DeploymentStatusEnvironment, isVercelStatusEnabled(), isVisibleVercelEnvironment(), action, getBranchLimitFromRequest(), getDeployments(), getHistoryLimitFromRequest(), loader (+2 more)
+### Community 542 - "verify-lopu-actions.mts"
+Cohesion: 0.12
+Nodes (19): Lopu Action access QA, load(), request(), call(), actor(), api(), call, card (+11 more)
 
-### Community 543 - "listSelection.ts"
-Cohesion: 0.31
-Nodes (12): blank(), choices(), Holds, idle(), ListSelectionTools, ORDERED, own(), Read (+4 more)
+### Community 543 - "ComponentCollection.tsx"
+Cohesion: 0.06
+Nodes (47): LimitValue, ComponentCollection(), cut(), ExpandedRow, Nesting, outsideSignature(), RowItemKey, rowSearchText (+39 more)
 
 ### Community 544 - "run-grants.integration.mts"
 Cohesion: 0.09
@@ -4631,17 +4629,17 @@ Nodes (26): act(), anonymous, approve(), audiences, Call, cookies(), count(), cr
 Cohesion: 0.11
 Nodes (19): Ranked Cost Levers, Lever 1 — Free Omni First-Pass Gate, TT_MODERATION_MODEL Env Override, analyzeAttachment.ts Orchestrator, analyzeText.ts Text Pipeline, attachments.ts Upload Completion Wiring, canView / canViewInherited Moderation Gate, Sync-Gate Circuit Breaker (+11 more)
 
-### Community 546 - "NOTIFICATION_TYPES"
-Cohesion: 0.19
-Nodes (11): NOTIFICATION_TYPES_BY_CATEGORY, withNotificationCategory(), withNotificationType(), EMAIL_DEFAULT_OFF_TYPES, NOTIFICATION_CATEGORIES, NOTIFICATION_CATEGORY_META, NOTIFICATION_TYPE_CATEGORY, NOTIFICATION_TYPES (+3 more)
+### Community 546 - "separate-apps.cjs"
+Cohesion: 0.17
+Nodes (18): boundedText(), crypto, defaultSeparateSlug(), describeSource(), fs, isMainReleaseVersion(), isolatedPortBase(), listSeparateAppRecords() (+10 more)
 
 ### Community 547 - "OptimisticRenderingStories.tsx"
 Cohesion: 0.27
 Nodes (11): AccountRow(), CachedPanel(), CachedVsSpinnerStory(), CacheTiersStory(), ClosedSwitcherHint(), DEMO_ROSTER, DemoAccount, PanelLabel() (+3 more)
 
-### Community 548 - "claudeOAuth.ts"
-Cohesion: 0.07
-Nodes (40): claudeOAuthEnvironment(), ClaudeOAuthEvent, createClaudeOAuthClient(), requireOAuthToken(), resolveClaudeOAuthTokens(), runClaudeOAuth(), usage, TextRequest (+32 more)
+### Community 548 - "musing.ts"
+Cohesion: 0.05
+Nodes (61): Gotchas learned, Known limitation / follow-up, PR #388 — Unlimited AI model waterfall with the full Claude + OpenAI catalog, Review round 1 — musing output budget (Lopu, 2026-08-24), Review round 4 — behavioral streaming contract (Codex, 2026-08-27), Verification, claudeOAuthEnvironment(), ClaudeOAuthEvent (+53 more)
 
 ### Community 549 - "raycast/package.json"
 Cohesion: 0.05
@@ -4651,49 +4649,53 @@ Nodes (39): author, categories, commands, contributors, dependencies, fuse.js, m
 Cohesion: 0.25
 Nodes (15): ImagePatternGrid(), SizeSelectionActionPanel(), Command(), generatePlaceholder(), generatePreview(), generators, getCheckerboardOptions(), getLenticularHaloOptions() (+7 more)
 
-### Community 551 - "native-pr-compile"
-Cohesion: 0.29
-Nodes (7): DEVELOPER_DIR, jobs, native-pr-compile, env, if, runs-on, timeout-minutes
+### Community 551 - "relinkDevice.test.mts"
+Cohesion: 0.31
+Nodes (7): collection(), get(), matches(), phone, put(), transaction, updateRows()
 
-### Community 552 - "previewBuildFreshness.test.ts"
-Cohesion: 0.26
-Nodes (9): assetPath(), installPreviewBuildFreshness(), isStalePreviewEntry(), isVercelPreviewHost(), previewEntryAssetFromHtml(), previewEntryAssetFromSources(), PreviewFreshnessRuntime, previewRefreshUrl() (+1 more)
+### Community 552 - "DeviceStateGrid.tsx"
+Cohesion: 0.15
+Nodes (18): CANCELLABLE_STATUSES, commandIcon(), commandTone(), desiredLabel(), DeviceCommandTimeline, DeviceCommandTimelineProps, humanAction(), DevicePolicyButtonProps (+10 more)
 
-### Community 553 - "file-sync-configuration.integration.mts"
-Cohesion: 0.21
-Nodes (10): base, call(), cookies, create(), created, errors, fixture, get() (+2 more)
+### Community 553 - "workflow-caller-contract.mjs"
+Cohesion: 0.10
+Nodes (18): callers, codeqlCaller, codeqlPermissions, codeqlTriggers, codeqlTriggersEnd, developPreviewCaller, electronPrReleaseCaller, electronPrReleaseJobsStart (+10 more)
 
-### Community 554 - "MacFixtureTransport"
-Cohesion: 0.40
-Nodes (3): fixtureActionLabel(), MacFixtureTransport, fixture()
+### Community 554 - "core/src/main.rs"
+Cohesion: 0.17
+Nodes (7): discard_through_newline(), HELP, main(), MAX_REQUEST_LINE_BYTES, read_bounded_line(), run(), write_response()
 
-### Community 556 - "SyncWindowLease"
-Cohesion: 0.21
-Nodes (5): SyncWindowLease, assert, fixture(), { SyncWindowLease }, test
+### Community 555 - "zipStream.ts"
+Cohesion: 0.15
+Nodes (9): createZipStream(), bytesOf(), start(), ZIP_TIME_MAX, ZIP_TIME_MIN, ZipStreamEntry, ZipStreamError, ZipStreamOptions (+1 more)
 
-### Community 557 - "ScreenCaptureDisplay"
-Cohesion: 0.26
-Nodes (3): ScreenCaptureAuthorization, ScreenCaptureDisplay, ScreenCaptureKitBackend
+### Community 556 - "lopuPageComponent.ts"
+Cohesion: 0.22
+Nodes (18): act(), avatar(), button(), chat(), desktop(), FOCUS, header(), ICONS (+10 more)
 
-### Community 558 - "accountConfiguration.test.mts"
-Cohesion: 0.20
-Nodes (8): clone(), key, matches(), rows, things, transaction(), transactionTail, valueAt()
+### Community 557 - "What shipped"
+Cohesion: 0.13
+Nodes (16): Attachment Archive Capability, Local Attachment Object Capability, Developer Experience Follow-ups PR, Developer-experience follow-ups: local attachment storage, API fixtures, feature maps, worktree bootstrap, Follow-ups, Validation, What shipped, Why these shapes (+8 more)
 
-### Community 559 - "DataBytes"
-Cohesion: 0.24
-Nodes (12): hexDump(), nodeSummary(), PRINTABLE(), childrenOf(), DataBytes(), DataTree(), PagedBytes(), ScrollBox() (+4 more)
+### Community 558 - "_lopu-chat-defaults.tsx"
+Cohesion: 0.23
+Nodes (11): allowed, blocked, createHandlers(), sampleList(), action, createLopuChatDefaultsHandlers(), HandlerDependencies, handlers (+3 more)
+
+### Community 559 - "generate-route-previews.mjs"
+Cohesion: 0.18
+Nodes (13): automaticRoutePreviewsPlugin(), copyFields, defaultRoot, extractRoutePreviews(), generateRoutePreviews(), layouts, literal(), previewOverride() (+5 more)
 
 ### Community 560 - "Editable Mapbox Maps and Route Planning"
 Cohesion: 0.17
 Nodes (13): Browser Extension Account Connection, Editable Mapbox Maps and Route Planning, Files Browser and Synced Files, Mac symlinks and collapsed connection progress — 2026-11-03, MongoDB Connection Inventory, Noninteractive Mac adapter transfer regression — 2026-10-29, Passkey registration exclusion recovery (2026-11-02), Password confirmation preferences and device trust — 2026-11-03 (+5 more)
 
 ### Community 561 - "deviceResourceMetrics.ts"
-Cohesion: 0.20
-Nodes (16): card(), deviceDashboardBlocks, element(), MetricKey, metricNames, rates, binaryBytes(), deviceResourceMetrics() (+8 more)
+Cohesion: 0.39
+Nodes (10): binaryBytes(), deviceResourceMetrics(), finiteRange(), gauge(), ioRate(), networkRate(), number(), rateText() (+2 more)
 
-### Community 562 - "docsPageComponent.ts"
-Cohesion: 0.29
-Nodes (11): arrow(), card(), circle(), contentsLink(), detail(), ICONS, page(), row() (+3 more)
+### Community 562 - "relationshipIndexLayout.ts"
+Cohesion: 0.22
+Nodes (11): repairRelationshipKeys(), activateIndexLayout(), INDEX_LAYOUT_DRAIN_MS, migrateRelationshipIndexLayout(), prepareRelationshipIndexLayout(), RELATIONSHIP_LAYOUT_KEY, relationshipIndexLayoutReady(), retireRelationshipLookupIndexes() (+3 more)
 
 ### Community 563 - "Thingtime performance audit"
 Cohesion: 0.13
@@ -4705,7 +4707,7 @@ Nodes (15): Binary Media Transfer Tests, Clipboard Paste Import Tests, Chat Avat
 
 ### Community 566 - "utils/mongodb/connectionInventory.ts"
 Cohesion: 0.05
-Nodes (63): Authored marker presentation (api.maps1.2.0), Historical AI identity foundation — 2026-09-12, buildConnectionSnapshotThing(), ConnectionInventoryPage, count(), createConnectionInventoryReader(), createConnectionSnapshotPublisher(), date() (+55 more)
+Nodes (62): Authored marker presentation (api.maps1.2.0), Historical AI identity foundation — 2026-09-12, buildConnectionSnapshotThing(), ConnectionInventoryPage, count(), createConnectionInventoryReader(), createConnectionSnapshotPublisher(), date() (+54 more)
 
 ### Community 567 - "timeline-quota.integration.mts"
 Cohesion: 0.18
@@ -4717,7 +4719,7 @@ Nodes (36): DesktopSpeechRecognition, ERRORS, requireSpeechSender(), { spawn }, 
 
 ### Community 569 - "Sections.tsx"
 Cohesion: 0.07
-Nodes (54): Voxel logo, RAINBOW_TEXT_STYLE, chipStyle, countLabel(), entriesOf(), escapeRegExp(), formatLeaf(), highlightTitle() (+46 more)
+Nodes (51): Voxel logo, RAINBOW_TEXT_STYLE, chipStyle, countLabel(), entriesOf(), escapeRegExp(), formatLeaf(), highlightTitle() (+43 more)
 
 ### Community 570 - "lopu-send.browser.tsx"
 Cohesion: 0.14
@@ -4725,43 +4727,43 @@ Nodes (14): accept(), App(), assert(), deleted, field(), files, paste(), router 
 
 ### Community 571 - "Attachments and media"
 Cohesion: 0.02
-Nodes (105): Account drafts and templates, accountFileRestoreBytes.ts verifies current and historical byte ranges before stageCloudFileBytes, accountFileRestore.ts composes cloudFiles.commit and negotiates api.files 1.12.1 restore epochs, Android saved-settings consent acceptance, attachmentByteReader.client.ts shares exact-version fingerprint and range reads through api.attachment-content 1.14, Ordinary attachment upload-approval gate, Attachments and media, Child attachmentSortIndex defines display order without a parent attachment ID list (+97 more)
+Nodes (99): Account drafts and templates, Android saved-settings consent acceptance, attachmentByteReader.client.ts shares exact-version fingerprint and range reads through api.attachment-content 1.14, Ordinary attachment upload-approval gate, Attachments and media, Child attachmentSortIndex defines display order without a parent attachment ID list, Authorization helper (every read of bytes), Bounded cloud path checks (+91 more)
 
-### Community 572 - "permissions"
-Cohesion: 0.33
-Nodes (6): permissions, actions, contents, deployments, issues, pull-requests
+### Community 572 - "LinkedImageGallery.tsx"
+Cohesion: 0.25
+Nodes (14): LinkedImageGallery, LinkedImageGalleryProps, MediaGalleryGridProps, MediaGalleryTileProps, appendLinkedImageLines(), AppendLinkedImageLinesResult, canonicalLinkedImageUrls(), createLinkedImageItem() (+6 more)
 
-### Community 573 - "core/src/main.rs"
+### Community 573 - "window-zoom.test.cjs"
 Cohesion: 0.17
-Nodes (7): discard_through_newline(), HELP, main(), MAX_REQUEST_LINE_BYTES, read_bounded_line(), run(), write_response()
+Nodes (13): Active-document events and native on-handler properties, Web IDL options and callbacks, applyWindowZoom(), attachWindowZoom(), windowZoomMenu(), zoomCommand(), assert, { EventEmitter } (+5 more)
 
-### Community 574 - "builder-entrypoint-acceptance.mjs"
-Cohesion: 0.21
-Nodes (9): api(), children, cwd, delay(), env, point(), ports, register() (+1 more)
+### Community 574 - "chatGPTPlanBlocks.ts"
+Cohesion: 0.19
+Nodes (13): action(), button(), cardCss, chatGPTPlanBlocks, dialogCss, el(), field(), fieldCss (+5 more)
 
-### Community 575 - "reconcile.ts"
-Cohesion: 0.01
-Nodes (260): fake-indexeddb, PagedSyncConflictReview(), SyncConflictReview(), action(), button(), element(), syncConflictReviewBlocks, syncConflictReviewDisplay() (+252 more)
+### Community 575 - "fake-indexeddb"
+Cohesion: 0.03
+Nodes (76): fake-indexeddb, prepareCloudInventoryWrite(), retentionFixture(), scope, fixture(), identity(), seedParentSupersession(), setBatchMemberDispatch() (+68 more)
 
 ### Community 576 - "codeql-analysis.yml"
 Cohesion: 0.05
 Nodes (39): codeql control-plane job, default, description, required, type, expected_head_sha, pr_number, jobs (+31 more)
 
-### Community 577 - "test-thing-pins-ui.mjs"
-Cohesion: 0.18
-Nodes (7): children, cwd, delay(), env, password, ports, ready()
+### Community 577 - "library/catalog.ts"
+Cohesion: 0.09
+Nodes (24): byId, MAP_SDK_EXAMPLES, colors, formats, luxon, MORE_PACKAGE_EXAMPLES, semver, validator (+16 more)
 
-### Community 578 - "Commander macOS Distribution Signing"
-Cohesion: 0.20
-Nodes (11): Keychain or CI Secret Storage for Apple Signing and Notarization Credentials, Explicit Commander Development Signing Mode, Commander macOS Distribution Signing, Mac Build Paths, Revision, Running Build, and Acceptance Reporting, Verified Development Build Retention and Artifact Cleanup, Development App Signing, Installation, and Privacy Verification, Recovery, Commander, and Other Native App Local Delivery, Separate Thingtime Mac Development App and Local Acceptance (+3 more)
+### Community 578 - "Thingtime Mac Development and Production Delivery"
+Cohesion: 0.29
+Nodes (8): Mac Build Paths, Revision, Running Build, and Acceptance Reporting, Verified Development Build Retention and Artifact Cleanup, Development App Signing, Installation, and Privacy Verification, Recovery, Commander, and Other Native App Local Delivery, Separate Thingtime Mac Development App and Local Acceptance, Stable Mac Update Eligibility from Verified Main, Stable Mac Release Verification, Installation, and Smoke Testing, Thingtime Mac Development and Production Delivery
 
 ### Community 579 - "flipOperation.ts"
 Cohesion: 0.36
 Nodes (7): Command(), Command(), flip(), Direction, HORIZONTAL, VERTICAL, flipPDF()
 
 ### Community 580 - "apiTests.ts"
-Cohesion: 0.19
-Nodes (12): RFC-3849, appShapedDataCrystal, plusAlias(), sixDigitCode(), uniqueEmailOtpBody(), uniqueEmailRegisterBody(), uniqueEmailServiceAccountBody(), uniqueServiceAccountBody() (+4 more)
+Cohesion: 0.05
+Nodes (63): RFC-3849, credential(), Chip(), CHIP_TONES, ChipTone, createApiTestContext(), createPayloadParseResult(), createPayloadTexts() (+55 more)
 
 ### Community 581 - "Validation — targeted native, API, web and Builder checks"
 Cohesion: 0.11
@@ -4772,12 +4774,12 @@ Cohesion: 0.06
 Nodes (35): Commander-owned lifecycle commands, Command Icon Image, Tonal Filter Thumbnail, Transfer Filter Thumbnail, Vignette Filter Thumbnail, X-Ray Filter Thumbnail, Zoom Blur Filter Thumbnail, APIs (+27 more)
 
 ### Community 583 - "PR 1677: Things library rebuilt from Builder blocks behind the interface switch"
-Cohesion: 0.18
-Nodes (9): Route lines and marker order, Verification, Decisions to revisit, Design, Not checked, PR 1677: Things library rebuilt from Builder blocks behind the interface switch, Verification, What it delivers (+1 more)
+Cohesion: 0.12
+Nodes (13): Route lines and marker order, Not checked, PR 1675: Profile page rebuilt from Builder blocks behind the interface switch, Verification, What it delivers, Where this came from, Decisions to revisit, Design (+5 more)
 
-### Community 584 - "tests.tsx"
-Cohesion: 0.23
-Nodes (15): Chip(), CHIP_TONES, ChipTone, createApiTestContext(), createPayloadParseResult(), createPayloadTexts(), EmailTestConfig, groupLabel() (+7 more)
+### Community 584 - ".matching"
+Cohesion: 0.20
+Nodes (3): PasswordCatalogSelection, PasswordPasskeySelectionSummary, CatalogSelectionTests
 
 ### Community 585 - "domFixtures.ts"
 Cohesion: 0.11
@@ -4791,29 +4793,29 @@ Nodes (11): action(), app, approved, at, kinds, none, schema, searches (+3 more)
 Cohesion: 0.18
 Nodes (11): Candidate pilot boundary, Creator sustainability and fair-value baseline, Evidence ledger, Gaps before fair value exchange is a contract, Important distinctions, Open owner questions, Privacy, safety, and access boundaries, Proposed minimum product truth (+3 more)
 
-### Community 588 - "sanitizeShareId"
-Cohesion: 0.05
-Nodes (34): Decision log, Decisions, Nikolaj Frey — Engineer Decisions, Recurring principles (the thinking method), 3. One database: `thingtime` — and (almost) one collection, Account storage is one exact, transactional ledger, App namespaces ("Login with Thingtime"), Private account drafts (+26 more)
+### Community 588 - "PR 59 — Everything is a thing: crystal payloads, thingtime schemas, /schemas browser, admin migrations"
+Cohesion: 0.25
+Nodes (8): Unified Thing Crystal Schemas PR Notes, Consumer compat surface checked, Era compatibility (the important design call), Follow-ups worth considering, PR 59 — Everything is a thing: crystal payloads, thingtime schemas, /schemas browser, admin migrations, Security fixes riding along, The model, Verification log
 
-### Community 589 - "api/src/index.js"
-Cohesion: 0.10
-Nodes (13): app, configuredOrigins, io, server, smarts, body-parser, cors, dotenv (+5 more)
+### Community 589 - "Performance backlog"
+Cohesion: 0.13
+Nodes (15): App Namespace and Storage Budget Model, Read-local Write-global Replica Set, Unified Things Collection, Geo-distributing Thingtime, API — caching and cache headers, API — per-request handler work, Architecture — multi-node, cross-region and real-time, Database — index coverage and query shape (+7 more)
 
 ### Community 590 - "PR #753 — Preserve public component audience boundaries"
-Cohesion: 0.22
-Nodes (9): Authorized Audience Boundaries, Delivery and remaining scope, Independently Readable Foreign Components, PR #753 — Preserve public component audience boundaries, Private Dependency Injection Protection, Reproduction and contract, Validation — 2026-09-10, Main integration — 2026-09-10 (+1 more)
+Cohesion: 0.38
+Nodes (7): Authorized Audience Boundaries, Delivery and remaining scope, Independently Readable Foreign Components, PR #753 — Preserve public component audience boundaries, Private Dependency Injection Protection, Reproduction and contract, Validation — 2026-09-10
 
 ### Community 591 - "PR 1700: Notification history as a Builder page"
 Cohesion: 0.22
 Nodes (8): Checks, Decisions and assumptions, Follow-up checks (project manager review), Not checked, PR 1700: Notification history as a Builder page, The Retry fix, What it delivers, Where this came from
 
-### Community 592 - "providerReadiness.ts"
-Cohesion: 0.27
-Nodes (9): CiExecutionProvider, githubAppConfigured(), ciProviderReadiness(), configured(), ProviderEnvironment, completeEnvironment, validateCiExecutionProvider(), VERCEL_PROVIDER_REQUIRED_ENV (+1 more)
+### Community 592 - "MongoDB connection inventory"
+Cohesion: 0.50
+Nodes (4): Fork setup and verification, MongoDB connection inventory, Runtime and privacy, What the numbers establish
 
 ### Community 593 - "numericSummary.ts"
-Cohesion: 0.22
-Nodes (10): allowedParams, cancelled(), Failure, Page, PageQuery, readThingNumericSummary(), reservedFields, Summary (+2 more)
+Cohesion: 0.19
+Nodes (11): allowedParams, cancelled(), Failure, Page, PageQuery, readThingNumericSummary(), reservedFields, Summary (+3 more)
 
 ### Community 594 - "Service Workspace and Vault Environments"
 Cohesion: 0.18
@@ -4828,8 +4830,8 @@ Cohesion: 0.12
 Nodes (13): canonicalPath(), committedMatches(), depth(), Entry, IndexOverlay, ListChildren, Observe, PathObservation (+5 more)
 
 ### Community 597 - "Thingtime Lead Engineer"
-Cohesion: 0.12
-Nodes (16): After a merge, CI limits set by the owner, Each run, Keep `develop` and `main` in sync, Messages, Notes and lessons, Report, Review (+8 more)
+Cohesion: 0.11
+Nodes (18): After a merge, CI limits set by the owner, Each run, Keep `develop` and `main` in sync, Landing pull requests, Messages, Notes and lessons, One at a time (+10 more)
 
 ### Community 598 - "sessionRecovery.ts"
 Cohesion: 0.33
@@ -4841,15 +4843,15 @@ Nodes (16): Add Visit Dialog Tests, Browser Each and Item Index Limits, Componen
 
 ### Community 600 - "Remaining acceptance"
 Cohesion: 0.10
-Nodes (19): Acceptance viewer helper — 2026-10-26, Acceptance viewer input recovery — 2026-10-28, Behavior, Final integration checks — 2026-11-03, Generic folder cards and absolute source paths — 2026-10-26, Installed acceptance continuation — 2026-10-26, Installed acceptance recovery — 2026-10-25, Installed merged build checkpoint — 2026-10-27 (+11 more)
+Nodes (20): Acceptance viewer helper — 2026-10-26, Acceptance viewer input recovery — 2026-10-28, Behavior, Final integration checks — 2026-11-03, Generic folder cards and absolute source paths — 2026-10-26, Installed acceptance continuation — 2026-10-26, Installed acceptance recovery — 2026-10-25, Installed merged build checkpoint — 2026-10-27 (+12 more)
 
 ### Community 601 - "AI agency and accountable-assistance baseline"
 Cohesion: 0.20
 Nodes (10): AI agency and accountable-assistance baseline, External design inputs, Gaps that block an honest pilot, Privacy, safety, and fairness boundary, Questions requiring owner decisions, Recommended first experiment, Refresh checklist, Repository evidence ledger (+2 more)
 
 ### Community 602 - "MockScreens.tsx"
-Cohesion: 0.13
-Nodes (35): ACTIVE, Avatar(), Bubble(), BuilderScreen(), Caret(), Check(), Chrome(), ComponentsScreen() (+27 more)
+Cohesion: 0.12
+Nodes (37): ACTIVE, Avatar(), Bubble(), BuilderScreen(), Caret(), Check(), Chrome(), ComponentsScreen() (+29 more)
 
 ### Community 603 - "Frontend — bundle size and code splitting"
 Cohesion: 0.22
@@ -4863,25 +4865,21 @@ Nodes (19): alias, api(), children, cwd, delay(), endpointBundle, expectPoolDrai
 Cohesion: 0.20
 Nodes (10): Agent credential and end-to-end authentication workflows, Bounded Authentication Recovery and Evidence by Environment, Origin and Host Capability Negotiation and Credential Destinations, Uncertain Import Reconciliation with Immutable Bytes, Operation Identity, and Revision Checks, Retry Uncertain Writes with the Original Operation Identity and Immutable Payload, OAuth Consent, Exact Callback, Account Read, and Granted-Scope Action, Passkey Relying-Party, Origin, Credential, and Presence Checks with Separate TOTP Flow, Google Connections Callback Validation and Integration-Specific Bundles (+2 more)
 
-### Community 606 - "test-device-diagnostics.mts"
-Cohesion: 0.14
-Nodes (15): account, afterLaterClear, arriving, Auth, call(), clearRequest, clearRequestId, event (+7 more)
-
-### Community 607 - "PasswordCatalogItem"
-Cohesion: 0.08
-Nodes (8): PasswordCatalogSelection, PasswordIdentityIndex, PasswordIdentityOperations, PasswordCatalogItem, CatalogSelectionTests, IdentityIndexTests, Admin CI control plane (`/admin` → CI Control, `api/utils/ciControl/`), CI control-plane storage (`ciControl` satellite, retention, relocation, index rebuild)
+### Community 607 - ".synchronize"
+Cohesion: 0.11
+Nodes (11): PasswordIdentityIndex, PasswordIdentityOperations, Protected Electron Release Lane, Approved PR prereleases, Desktop and Recovery artifacts, Electron production release control plane, Local versus production proof, Secret mapping and distribution selection (+3 more)
 
 ### Community 608 - "Setup for Forks"
 Cohesion: 0.07
 Nodes (27): Admin access, API self-documentation, App suites (Pokeworld + StarsAlign on Thingtime), Branch automation: develop → main promotion, Branch automation: the `all` wildcard branch, Brand identity for search engines (robots.txt, sitemap, Organization logo), ChatGPT / Codex plugin, Components library (`/components` + the external catalog) (+19 more)
 
 ### Community 609 - "VERCEL_DEPLOYMENTS.md"
-Cohesion: 0.11
-Nodes (24): deploy-vercel-prebuilt control-plane job, name, permissions, contents, statuses, name, PR 200 Shared Preview Runtime And Production Isolation, CI Control integration (+16 more)
+Cohesion: 0.13
+Nodes (22): deploy-vercel-prebuilt control-plane job, develop-pr-preview control-plane job, name, Protected github-actions controller branch, PR 200 Shared Preview Runtime And Production Isolation, CI Control integration, Deployment-status webhook (TODO item 5), Develop Custom Environment (+14 more)
 
 ### Community 610 - "media-cache-sw.mjs"
-Cohesion: 0.15
-Nodes (26): boundedBlob(), compatibleManifest(), managedUrl(), publicAsset(), publicLifetime(), REQUIREMENTS, responseFromRecord(), bounded() (+18 more)
+Cohesion: 0.09
+Nodes (40): Android Managed Folder Access, FolderBridge, ManagedFileStore, ManagedFolderAccess, OfflineDocumentsProvider, Android Offline Folders, Origin-Scoped API Capability Manifests, Graphify Knowledge Graph Workflow (+32 more)
 
 ### Community 611 - "magick-wasm NOTICE"
 Cohesion: 0.05
@@ -4896,12 +4894,12 @@ Cohesion: 0.17
 Nodes (11): description, devDependencies, wrangler, wrangler, name, private, scripts, deploy (+3 more)
 
 ### Community 614 - "page-hook.js"
-Cohesion: 0.15
-Nodes (20): b(), c(), d(), e(), g(), h(), l(), m() (+12 more)
+Cohesion: 0.16
+Nodes (19): b(), c(), d(), e(), g(), h(), l(), n() (+11 more)
 
-### Community 615 - "mediaSizeRequirements.test.ts"
-Cohesion: 0.33
-Nodes (9): hasMaximum(), hasMediaSizeContract(), MEDIA_SIZE_WRITE_REQUIREMENTS, own(), record(), requireMediaSizeWriteCapability(), element, legacy (+1 more)
+### Community 615 - "Permission-Sensitive Build Acceptance After a Stable Signed Rebuild"
+Cohesion: 0.18
+Nodes (16): Designated Requirement Comparison Across Signed Rebuilds, Direct-Distribution Developer ID Application Signing and Secure Timestamp, Installed-App Signature and Executable Verification, Installed Executable Path Check Before TCC Diagnosis, Preservation of the Prior Known-Good Installed Bundle, macOS App Local Installation into ~/Applications, Independent Non-Prompting Privacy Preflights and User-Initiated Requests, Permission-Sensitive Build Acceptance After a Stable Signed Rebuild (+8 more)
 
 ### Community 616 - "scripts"
 Cohesion: 0.06
@@ -4912,16 +4910,16 @@ Cohesion: 0.06
 Nodes (35): CODE_SIGNING_ALLOWED, GENERATE_INFOPLIST_FILE, INFOPLIST_KEY_CFBundleDisplayName, INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription, INFOPLIST_KEY_NSPhotoLibraryUsageDescription, INFOPLIST_KEY_UIApplicationSceneManifest_Generation, INFOPLIST_KEY_UILaunchScreen_Generation, PRODUCT_BUNDLE_IDENTIFIER (+27 more)
 
 ### Community 618 - "Delivered"
-Cohesion: 0.03
-Nodes (55): Protected Electron Release Lane, Approved PR prereleases, Desktop and Recovery artifacts, Electron production release control plane, Local versus production proof, Commands, Historical file export on Mac, Renderer restart verification (+47 more)
+Cohesion: 0.05
+Nodes (36): 2026-08-17 Messenger + Electron integration, 2026-08-19 persistent mesh node + live sessions, 2026-08-21 installed-node follow-up, 2026-08-23 expanded safe machine controls, 2026-08-24 consented media-volume follow-up, 2026-08-24 consented remote input follow-up, 2026-08-24 display, hardware, and lifecycle controls, 2026-08-24 fixed Spotify playback follow-up (+28 more)
 
 ### Community 619 - "DeviceResourceSampler"
 Cohesion: 0.24
 Nodes (3): ByteCounters, CPUTicks, DeviceResourceSampler
 
-### Community 620 - "ciControl/store.ts"
-Cohesion: 0.09
-Nodes (41): byKey, CI_AUTOMATION_DEFINITIONS, CI_WORKFLOW_KEYS, ciAutomationDefinition, CiAutomationPolicy, CiWorkflowKey, defaultCiAutomationPolicy(), isCiExecutionProvider() (+33 more)
+### Community 620 - "githubClient.ts"
+Cohesion: 0.07
+Nodes (53): authorizeAiWaterfall(), FEATURE_STACK_MAX_AI_ATTEMPTS, validateFeatureStackModels(), featureStackTargetsForSource(), archiveFeatureStack(), dateString(), getFeatureStack(), linkDispatchWorkflowRun() (+45 more)
 
 ### Community 621 - "calculator.ts"
 Cohesion: 0.14
@@ -4939,9 +4937,9 @@ Nodes (26): [command, group, target], config, headers, readTable(), root, writeT
 Cohesion: 0.06
 Nodes (34): dependencies, @commander/protocol, emojibase-data, lucide-react, react, react-dom, vite, @vitejs/plugin-react (+26 more)
 
-### Community 625 - "timelineScopeKey"
+### Community 625 - "TimelineHost.tsx"
 Cohesion: 0.03
-Nodes (93): Public built-in Schema Things, Working design mapped to the existing core, Signed-out connection guard — 2026-09-28, PR 993: Unified Timeline named versions, undo, compare and export, Debugging notes, PR #993 — Unified Timeline: named versions, undo this change, compare with now and version export, Remaining acceptance work, Review round (five lenses, two skeptics per finding; 12 confirmed, all fixed) (+85 more)
+Nodes (159): Working design mapped to the existing core, inputs, inspected, provenance, run(), viewer, writes, append() (+151 more)
 
 ### Community 626 - "PLAN/device-location-history.md"
 Cohesion: 0.07
@@ -4957,11 +4955,11 @@ Nodes (14): A run, Improve, measure, learn, Large caches, Lessons, Load, Own jud
 
 ### Community 630 - "packs/index.ts"
 Cohesion: 0.18
-Nodes (12): ASTRO_PACK_ARITIES, astroPack, ACTION_PACKS, POKEWORLD_PACK_ARITIES, pokeworldPack, THINGMON_PACK_ARITIES, ActionPack, PackContext (+4 more)
+Nodes (12): ASTRO_PACK_ARITIES, astroPack, ACTION_PACKS, bindPacks(), POKEWORLD_PACK_ARITIES, pokeworldPack, THINGMON_PACK_ARITIES, thingmonPack (+4 more)
 
 ### Community 631 - "landingSections.tsx"
-Cohesion: 0.08
-Nodes (45): BrutalButton(), BrutalVariant, burstAtEvent(), burstConfetti(), Landing(), BackSection(), BulletRow(), CodeLine() (+37 more)
+Cohesion: 0.07
+Nodes (53): Logo(), BrutalButton(), BrutalVariant, Landing(), BackSection(), BulletRow(), CodeLine(), ColorDot() (+45 more)
 
 ### Community 632 - "verify-passkeys.mjs"
 Cohesion: 0.11
@@ -4971,17 +4969,17 @@ Nodes (31): Layer 1 — Federated hint resolution, Layer 1 — Federated hint re
 Cohesion: 0.07
 Nodes (34): Account drafts and templates, post composer, post menus, Android foreground cloud downloads, Android native folder write approval checks, Android offline-folder publication backend checks, Android offline folders in Files, Android private download staging checks (+26 more)
 
-### Community 634 - "things-counts-acceptance.mjs"
-Cohesion: 0.22
-Nodes (8): api(), children, cwd, delay(), env, ports, register(), waitFor()
+### Community 634 - "file-export-link-publisher.cjs"
+Cohesion: 0.18
+Nodes (14): { constants }, { createHash, randomUUID }, { execFile }, failed(), filesystemType(), fs, { isUtf8 }, path (+6 more)
 
-### Community 635 - "things-library-archive-acceptance.mjs"
-Cohesion: 0.22
-Nodes (8): api(), children, delay(), env, paths, register(), source, waitFor()
+### Community 635 - "things/thingMetadata.ts"
+Cohesion: 0.34
+Nodes (15): attachmentBytes(), cacheMatches(), canPersistFor(), currentMetadata(), fail(), getThingMetadataThing(), isMetadataFor(), metadataCrystal() (+7 more)
 
 ### Community 636 - "ServiceWorkspace.tsx"
-Cohesion: 0.08
-Nodes (44): Changes, PR #888 — Run service workspaces live on pages and in the editor, Remaining / follow-ups, Root cause, attachmentUrl(), readAllWorkspace(), workspaceRequest(), WorkspaceSnapshot (+36 more)
+Cohesion: 0.07
+Nodes (59): Changes, attachmentUrl(), readAllWorkspace(), workspaceRequest(), WorkspaceSnapshot, ServiceJobContext(), serviceListFilters(), ServiceAddressSearch() (+51 more)
 
 ### Community 637 - "PR 814 — Background AI execution and recovery"
 Cohesion: 0.29
@@ -4991,41 +4989,41 @@ Nodes (6): Background Tasks API Contract, Behavior, Contracts and boundaries, Lo
 Cohesion: 0.22
 Nodes (8): API surface, Data model, Known scope edges, PR #40 — Feed with personal doomscroll algorithms, full profiles + dedicated settings, Ranking + training (deterministic, `api/utils/things/feedRanking.ts`), Seeding (FUNDAMENTALS §2), Summary, Verification
 
-### Community 639 - "lopuPageComponent.ts"
-Cohesion: 0.22
-Nodes (18): act(), avatar(), button(), chat(), desktop(), FOCUS, header(), ICONS (+10 more)
+### Community 639 - "projectRegistry.ts"
+Cohesion: 0.23
+Nodes (5): LocalProjectRegistry, MAX_PUBLIC_PROJECT_REFERENCES, projectLabelFromPath(), PublicProjectReference, validID()
 
-### Community 640 - "timeline-large-pages-acceptance.mjs"
-Cohesion: 0.22
-Nodes (8): api(), children, cwd, delay(), env, ports, register(), waitFor()
+### Community 640 - "tokenNames.integration.test.ts"
+Cohesion: 0.20
+Nodes (12): Auth, create(), Json, LIMITS, LINK, mint(), patch(), PRIVATE (+4 more)
 
-### Community 641 - "GitHub push and PR publishing"
-Cohesion: 0.07
-Nodes (32): Codex In-App Browser, Chrome Tab Control, and Playwright Validation Order, Canonical Global Instruction File at /Users/lopu/.AI/AI_ALL.md, Canonical Thingtime Git Remote from package.json, Separately Deployed CI Controller on github-actions, Delivery Messaging, Dated Unreleased Deployment and Runbook Changelog Entries, Detailed PRs Directory Notes Linked from the Remix Changelog, Clean codex Feature Worktree from Freshly Fetched origin/main (+24 more)
+### Community 641 - "Thingtime Repository AI Guidance"
+Cohesion: 0.10
+Nodes (23): Browser and UI Validation, Codex In-App Browser, Chrome Tab Control, and Playwright Validation Order, Canonical Global Instruction File at /Users/lopu/.AI/AI_ALL.md, Configurable images and files, Feature customization defaults, Codex AGENTS.md and Claude CLAUDE.md Symlinks to the Canonical File, sync-ai-all Check and Exclusive Repair Procedure, Linting, type checks, and package managers (+15 more)
 
 ### Community 642 - ".inspect"
 Cohesion: 0.09
 Nodes (20): MobileFolderInventory, MobileSyncStaging, Native external-volume reconnect, nativeFeedRecovery, NativeFilesystemContinuity, NativeSymbolicLinks, pagedRunJournal.endRemountedLocalFeed, RustInventoryClient.Root (+12 more)
 
-### Community 643 - "verify-native-node.mjs"
-Cohesion: 0.12
-Nodes (15): bridgeExecutable, electronDir, helperApp, helperExecutable, helperIcon, helperInfoPlist, manifest, manifestPath (+7 more)
+### Community 643 - "webpageRuntime.test.ts"
+Cohesion: 0.21
+Nodes (10): hasControlCharacters(), hierarchyRows(), OverviewRole, OverviewThing, parseOverviewInput(), input(), records(), MAX_SHARED_SOURCE_LOADS (+2 more)
 
 ### Community 644 - "mail-sync.test.cjs"
 Cohesion: 0.19
 Nodes (7): DesktopMailSync, assert, batch, { DesktopMailSync }, { EventEmitter }, fixture(), test
 
-### Community 645 - "FakeScreenCaptureBackend"
-Cohesion: 0.12
-Nodes (11): ScreenCaptureEvent, failed, stopped, ScreenCaptureLimits, FakeScreenCaptureBackend, FakeScreenCaptureBackendSnapshot, FakeScreenCaptureSession, GatedScreenCaptureEncoder (+3 more)
+### Community 645 - "ScreenCaptureError"
+Cohesion: 0.04
+Nodes (51): CoreImage, CoreMedia, ActiveCapture, JPEGScreenCaptureFrameEncoder, ScreenCaptureAuthorization, ScreenCaptureBackend, ScreenCaptureBackendConfiguration, ScreenCaptureBackendSession (+43 more)
 
 ### Community 646 - "ShareInbox"
-Cohesion: 0.10
-Nodes (3): Batch, ShareInbox, NativeShareTests
+Cohesion: 0.11
+Nodes (12): Acceptance, Build and fork setup, macOS system sharing, Native boundary, Batch, Failure, empty, .errorDescription (+4 more)
 
 ### Community 647 - "password-provider.test.cjs"
-Cohesion: 0.15
-Nodes (8): process(), createPasswordProvider(), path, requirePasswordSender(), { spawn }, assert, { createPasswordProvider, requirePasswordSender }, test
+Cohesion: 0.16
+Nodes (7): createPasswordProvider(), path, requirePasswordSender(), { spawn }, assert, { createPasswordProvider, requirePasswordSender }, test
 
 ### Community 648 - "Support agency and accountable remedy roadmap"
 Cohesion: 0.06
@@ -5035,13 +5033,9 @@ Nodes (32): Acceptance criteria, Capability tiers to decide, Concrete next actio
 Cohesion: 0.12
 Nodes (3): SpeechCapture, recognitionFailureCode(), RecognitionFailureTests
 
-### Community 650 - "PasswordSetupEditor"
-Cohesion: 0.09
-Nodes (3): PasswordAppDelegate, Retirement, PasswordSetupEditor
-
-### Community 652 - "agents/README.md"
-Cohesion: 0.20
-Nodes (5): Thingtime project manager (PM), Rules for this folder, Thingtime agent roles, 3. How the roles work together, Shared guidance for every Thingtime agent role
+### Community 652 - "featureStackProgress.ts"
+Cohesion: 0.21
+Nodes (13): date(), FEATURE_STACK_PROGRESS_MAX_BYTES, FeatureStackProgressRequest, FeatureStackProgressTarget, parseFeatureStackProgressRequest(), percent(), recordFeatureStackProgress(), RUN_STATUSES (+5 more)
 
 ### Community 653 - "commanderShortcut.ts"
 Cohesion: 0.36
@@ -5052,16 +5046,12 @@ Cohesion: 0.22
 Nodes (9): Thingtime Passwords XcodeGen Project, Thingtime app icon at 1024×1024, Thingtime app icon at 128×128, Thingtime app icon at 16×16, Thingtime app icon at 256×256, Thingtime app icon at 32×32, Thingtime app icon at 512×512, Thingtime app icon at 64×64 (+1 more)
 
 ### Community 655 - "vercel/status.ts"
-Cohesion: 0.12
-Nodes (45): appendDeploymentIdToDashboardUrl(), clampPercent(), DEFAULT_DEPLOYMENT_BRANCH_LIMIT, DEFAULT_DEPLOYMENT_HISTORY_LIMIT, deploymentPageCache, formatBuildPhase(), formatRelativeTime(), getBuildProgressFromChecks() (+37 more)
+Cohesion: 0.06
+Nodes (71): signature(), appendDeploymentIdToDashboardUrl(), clampPercent(), DEFAULT_DEPLOYMENT_BRANCH_LIMIT, DEFAULT_DEPLOYMENT_HISTORY_LIMIT, deploymentPageCache, formatBuildPhase(), formatRelativeTime() (+63 more)
 
 ### Community 656 - "smarts/index.tsx"
-Cohesion: 0.07
-Nodes (24): babelPlugin(), createObjectProperties(), deepForEach(), forEachArray(), forEachObject(), getBabel(), getThing(), LegacyContext (+16 more)
-
-### Community 657 - "file-export-link-publisher.cjs"
-Cohesion: 0.18
-Nodes (14): { constants }, { createHash, randomUUID }, { execFile }, failed(), filesystemType(), fs, { isUtf8 }, path (+6 more)
+Cohesion: 0.04
+Nodes (73): addBindingsToContext(), babelPlugin(), context(), contextObject(), createContext(), createInlineContext(), createObjectProperties(), createScopedEval() (+65 more)
 
 ### Community 658 - "background.js"
 Cohesion: 0.17
@@ -5080,48 +5070,48 @@ Cohesion: 0.15
 Nodes (12): LIVE_DEVICE_COMMAND_POLL_INTERVAL_MS, LIVE_SESSION_LIST_PAGE_LIMIT, LiveDeviceCommandOutcome, LiveDeviceCommandSnapshot, LiveDeviceTerminalStatus, LiveSessionListResult, MAX_LIVE_DEVICE_COMMAND_POLLS, MAX_LIVE_SESSION_LIST_PAGES (+4 more)
 
 ### Community 662 - "native-compile-listener.yml"
-Cohesion: 0.12
-Nodes (16): develop-pr-preview control-plane job, Protected github-actions controller branch, native-compile-listener compile job, if, uses, with, jobs, compile (+8 more)
+Cohesion: 0.14
+Nodes (13): native-compile-listener compile job, if, uses, with, jobs, compile, name, permissions (+5 more)
 
-### Community 663 - "apiTestRunner.ts"
-Cohesion: 0.19
-Nodes (13): ApiTestExpectation, ApiTestGroup, ApiTestResult, ApiTestResultStatus, ApiTestRunOptions, expectNdjson(), expectRedirectedTo(), expectStatus() (+5 more)
+### Community 663 - "FilterBuilder.tsx"
+Cohesion: 0.14
+Nodes (25): MONGO_BSON_VALUE_TYPES, MONGO_FILTER_OPERATORS, MongoBsonValueType, BsonValueEditor, BsonValueEditorComponent(), inputStyles, isLiteralType(), placeholderFor() (+17 more)
 
 ### Community 664 - "live/src/index.js"
-Cohesion: 0.09
-Nodes (28): CLOSE_REVOKED, CONNECT_PATH, decode(), fetch(), forward(), HEALTH_PATH, json(), JWKS_MAX_AGE_MS (+20 more)
+Cohesion: 0.12
+Nodes (24): CLOSE_REVOKED, CONNECT_PATH, decode(), fetch(), forward(), HEALTH_PATH, JWKS_MAX_AGE_MS, JWKS_PATH (+16 more)
 
-### Community 665 - "Chrome Verification of UI and Layout Changes"
+### Community 665 - "optIn"
 Cohesion: 0.20
-Nodes (10): Browser Automation Preference, Node Browser-Client Bridge for Chrome Extension Control, Existing Live Chrome Window or Tab, Playwright Fallback When Live Chrome Is Unsuitable or Unreliable, Playwright, Compatible Chromium or Chrome, and Runtime Dependency Setup, Chrome Verification of UI and Layout Changes, Interaction Checks for Opened and Nested UI States, Corrections for Positioning, Wrapping, Clipping, Overlap, and Overflow (+2 more)
+Nodes (15): addOpt(), anyOptsIn(), anyThingsIn(), optIn(), optIndex(), optsIn(), popOpt(), popOpts() (+7 more)
 
-### Community 666 - "tokenSavedReferences.integration.test.ts"
-Cohesion: 0.03
-Nodes (89): Auth, create(), ID, Json, NAMES, PRIVATE, PROGRAMS, PUBLIC (+81 more)
+### Community 666 - "ref_mongodb"
+Cohesion: 0.01
+Nodes (157): clone(), key, matches(), rows, things, transaction(), transactionTail, valueAt() (+149 more)
 
 ### Community 667 - "Commander filesystem indexer dependencies"
-Cohesion: 0.22
+Cohesion: 0.18
 Nodes (9): Commander filesystem indexer dependencies, Emojibase Data 17.0.0, globset crate, ignore crate, libsqlite3-sys, regex crate, rusqlite, SQLite (+1 more)
 
-### Community 669 - "account-profile-backup.integration.mts"
-Cohesion: 0.15
-Nodes (12): access, call(), incompleteId, instructions, ordinaryCrystal, ordinaryId, ordinaryStarted, prefs (+4 more)
+### Community 669 - "registerUser.ts"
+Cohesion: 0.03
+Nodes (87): Contracts and fixtures, Passkeys, Usernames, What changed, 1. Verified access, resolveTrustedOrigin(), toOrigin(), vercelDeploymentOrigin() (+79 more)
 
 ### Community 670 - "applications.ts"
-Cohesion: 0.22
-Nodes (14): APPLICATION_DISCOVERY_MAX_DEPTH, ApplicationFolderSweep, applicationItem(), canonicalApplicationPath(), deduplicateApplications(), discoverApplications(), discoverApplicationsIn(), discoverApplicationsWithSpotlight() (+6 more)
-
-### Community 671 - "Retained File History"
 Cohesion: 0.24
-Nodes (4): iOS file-backed multipart upload path, iOS whole-file upload handoff, Retained File History, PhotoBackupInstalledTests
+Nodes (13): APPLICATION_DISCOVERY_MAX_DEPTH, ApplicationFolderSweep, applicationItem(), canonicalApplicationPath(), deduplicateApplications(), discoverApplications(), discoverApplicationsIn(), discoverApplicationsWithSpotlight() (+5 more)
+
+### Community 671 - "pagedForegroundReview.ts"
+Cohesion: 0.05
+Nodes (60): PagedSyncConflictReview(), SyncConflictReview(), action(), button(), element(), syncConflictReviewBlocks, syncConflictReviewDisplay(), canRetainFileConflicts() (+52 more)
 
 ### Community 672 - "mode"
 Cohesion: 0.12
 Nodes (17): mode, source_pr, source_sha, default, description, options, required, type (+9 more)
 
-### Community 673 - "window-zoom.test.cjs"
-Cohesion: 0.12
-Nodes (19): Active-document events and native on-handler properties, Web IDL options and callbacks, applyWindowZoom(), attachWindowZoom(), windowZoomMenu(), zoomCommand(), { app, BrowserWindow, Menu }, assert (+11 more)
+### Community 673 - "definitions.test.mts"
+Cohesion: 0.14
+Nodes (7): batchSizes, delta, roots, rows, session, things, row()
 
 ### Community 675 - "PR 557 — Grow Thingtime's world-domination TODO garden"
 Cohesion: 0.07
@@ -5137,15 +5127,15 @@ Nodes (28): Agent roles, AI Advice: Agents And Councils, Branch strategy, Core i
 
 ### Community 678 - "Global AI Agent Guidance"
 Cohesion: 0.07
-Nodes (35): Sanitized Launcher Followed by a Fresh Login Bash, Verification That add Is Available and BASH_FUNC_* Exports Are Absent, Stale Exported Bash Functions Causing Startup Import Errors, Claude Design Intake Questionnaire Lookup, CLAUDE.md Conflict Precedence, Global Codex AGENTS.md, Global Codex AGENTS.override.md, Codex and Project Instruction Precedence (+27 more)
+Nodes (29): Sanitized Launcher Followed by a Fresh Login Bash, Verification That add Is Available and BASH_FUNC_* Exports Are Absent, Stale Exported Bash Functions Causing Startup Import Errors, Browser Automation Preference, Node Browser-Client Bridge for Chrome Extension Control, Claude Design Intake Questionnaire Lookup, CLAUDE.md Conflict Precedence, Global Codex AGENTS.md (+21 more)
 
 ### Community 679 - "Web standards Builder app (2026-09-24)"
 Cohesion: 0.10
 Nodes (22): Authored form pending state and dialog close content (2026-09-27), Authored native menus (2026-09-27), Canvas program receivers (2026-09-27), CSS function comparisons (2026-09-27), Edited Web Platform drafts and JSON Action inputs (2026-09-24), Live Web Platform form contexts (2026-09-27), SVG filter programs (2026-09-27), SVG program receivers (2026-09-27) (+14 more)
 
-### Community 680 - "PR #232 — Add media galleries and managed profile attachments"
-Cohesion: 0.20
-Nodes (9): Browser verification, Latest parent refresh (2026-08-10), PR #232 — Add media galleries and managed profile attachments, Read and authorization boundaries, Remaining live verification, Reported upload failure, Scope, User experience (+1 more)
+### Community 680 - "3. One database: `thingtime` — and (almost) one collection"
+Cohesion: 0.10
+Nodes (19): 3. One database: `thingtime` — and (almost) one collection, Account storage is one exact, transactional ledger, App namespaces ("Login with Thingtime"), Appended/child data is relational — never an unbounded embedded array, Private account drafts, Private password entries, Server error Things, Stable file identities and retained byte versions (+11 more)
 
 ### Community 681 - "properties"
 Cohesion: 0.07
@@ -5155,45 +5145,45 @@ Nodes (29): path, properties, BGTaskSchedulerPermittedIdentifiers, CFBundleDispl
 Cohesion: 0.15
 Nodes (13): jobs, thingtime-github-actions, secrets, uses, with, maintenance_artifact_commit, maintenance_manifest_path, maintenance_manifest_sha256 (+5 more)
 
-### Community 683 - "sniffEncodedBytes"
-Cohesion: 0.29
-Nodes (10): base64Inner(), controlRatio(), detectTextEncoding(), isXmlPlist(), isZlibHeader(), sniffEncodedBytes(), startsWith(), textFormat() (+2 more)
+### Community 683 - "Commander Desktop Launcher"
+Cohesion: 0.14
+Nodes (14): Commander.app, Commander Raycast Extension, Native Settings Window, ProcessUsageHistoryTests, PR 648 Commander Cloud Releases, Commander GitHub releases and Recovery, Verification, Raycast Store Feed (+6 more)
 
 ### Community 684 - "PR #263 — Add cross-platform Commander launcher"
 Cohesion: 0.07
 Nodes (28): Built-in registration and launcher follow-up, CodeQL follow-up, Commander, Commander responsiveness hardening, Filesystem Metadata Index, Follow-up coverage, Keychain Token Storage, Native and runtime design (+20 more)
 
-### Community 685 - "builder-pitfalls.browser.tsx"
+### Community 685 - "templateSchema.ts"
 Cohesion: 0.05
-Nodes (53): request, EFFECT_TRIGGERS, MAX_TEMPLATE_DEPTH, LIST_WINDOW_KEYS, MEDIA_ACTIONS, AGENT_DOC_PATH, agentDoc, escapeHtml() (+45 more)
+Nodes (49): request, MAX_TEMPLATE_DEPTH, MEDIA_ACTIONS, AGENT_DOC_PATH, agentDoc, escapeHtml(), injectReadableDocs(), llmsFullText() (+41 more)
 
-### Community 686 - "EmailSettings.tsx"
-Cohesion: 0.28
-Nodes (11): EmailSettingsScope(), GoogleMailConnect(), act(), defaultServer(), MailAccountEditor(), newMailAccount(), bridge(), hasNativeMailSync() (+3 more)
+### Community 686 - "TimelineFileVersions.tsx"
+Cohesion: 0.07
+Nodes (48): TimelineFileVersion(), TimelineFileVersionActions(), TimelineFileVersionProps, CloudFileCommit, exportFileVersion(), FileExportError, supportsDesktopExport(), supportsFileExport() (+40 more)
 
-### Community 687 - "things/thingBrowserPins.ts"
-Cohesion: 0.08
-Nodes (38): ATTACHMENT_THINGTIME, debugFolderId(), isManagedDebugFolder(), contentKinds, excludedKinds, LIBRARY_ARCHIVE_PRESENTATION_KINDS, libraryArchiveTitle(), LibraryDocument (+30 more)
+### Community 687 - "overviewCore.ts"
+Cohesion: 0.21
+Nodes (13): chatHref(), date(), defaultStatuses, InlineQuestion, measurement(), OVERVIEW_DEFAULT_PAGE_SIZE, OVERVIEW_MAX_PAGE_SIZE, overviewRow (+5 more)
 
 ### Community 688 - "utils.ts"
 Cohesion: 0.13
 Nodes (27): ImageGeneratorActionPanel(), pad(), resize(), rotate(), scale(), Command(), Command(), Command() (+19 more)
 
-### Community 689 - "Thingtime Node for macOS"
-Cohesion: 0.18
-Nodes (11): Bounded streaming transport batches, Brightness and filesystem support, Build and test, Composite authorization and identity diagnostics, Electron embedding, Idempotent command contract, Implemented boundaries, Local folder sync adapter (+3 more)
+### Community 689 - "deviceAlerts.test.mts"
+Cohesion: 0.16
+Nodes (9): actor, collection, eq(), Failure, matches(), session, soundId, val() (+1 more)
 
-### Community 690 - "deviceConnection.ts"
-Cohesion: 0.29
-Nodes (8): DeviceConnectionConfirm, DeviceConnectionHost, deviceConnectionView, devicePlatformName(), PLATFORM_NAMES, now, summary(), view()
+### Community 690 - "entry.ts"
+Cohesion: 0.15
+Nodes (8): configure(), init(), open(), script, ThingtimeGlobal, Window, EMBED_VERSION, ThingtimeEmbedConfig
 
 ### Community 691 - "TouchA11yStories.tsx"
-Cohesion: 0.10
-Nodes (25): clearanceStories, optimisticRenderingStories, practicesEntries, AffordanceRow(), BigHitSmallGlyph(), BottomSheetStory(), CHROME_TOUCH_SX, ChromeChip() (+17 more)
+Cohesion: 0.26
+Nodes (12): AffordanceRow(), BigHitSmallGlyph(), BottomSheetStory(), CHROME_TOUCH_SX, ChromeChip(), ChromeTouchStory(), CoarsePointerStory(), GroupLabel() (+4 more)
 
-### Community 692 - "personal-recording-cli.mts"
-Cohesion: 0.11
-Nodes (25): Secret mapping and distribution selection, hiddenSecret(), main(), deliverySmokeOptions(), syntheticRecordingWav(), requirements, runDeliverySmoke(), createPersonalRecordingKeychain() (+17 more)
+### Community 692 - "ref_node_crypto"
+Cohesion: 0.01
+Nodes (209): CustomEvent, setup(), CustomEvent, setup(), deadline, [directory, runId], receipt, receiptPath (+201 more)
 
 ### Community 693 - "check-lopu-credentials-browser.cjs"
 Cohesion: 0.14
@@ -5203,9 +5193,9 @@ Nodes (10): assert, fixtureChats, fixturePages, fs, http, models, os, plan (+2 m
 Cohesion: 0.14
 Nodes (12): { createRequire }, fs, NATIVE_PACKAGES, path, prepareNative(), assert, { createRequire }, fs (+4 more)
 
-### Community 696 - "ChipsAndBadgesStories.tsx"
-Cohesion: 0.33
-Nodes (9): Chip(), CHIP_TONES, ChipTone, ChipToneMatrixStory(), DEPLOY_STATES, GroupLabel(), StatusDot(), StatusDotStory() (+1 more)
+### Community 696 - "componentTemplate.test.ts"
+Cohesion: 0.09
+Nodes (23): Debugging notes, Decision, PR #1581 — Open untyped and encoded files in Thingtime previews, Problem (2 December 2026), Remaining, Decisions, Follow-ups (not in this PR), Platform bounds that remain (+15 more)
 
 ### Community 697 - "release-workflow-contract.test.cjs"
 Cohesion: 0.22
@@ -5223,17 +5213,17 @@ Nodes (12): Candidate measures, Candidate reliability objects, Current strengths
 Cohesion: 0.29
 Nodes (6): Checks, Decisions, Found, not changed, Not checked, PR #1775: Passwords page as a Builder page, Who sees this
 
-### Community 701 - "RainbowMotionStories.tsx"
-Cohesion: 0.36
-Nodes (9): AnimatedHeadlineStory(), Caption(), ConicRingStory(), GradientTileStory(), KeyframeChip(), KeyframesStory(), MotionSwitchStory(), useMotionOn() (+1 more)
+### Community 701 - "ProviderIdentityTests"
+Cohesion: 0.17
+Nodes (8): PasswordProviderIdentity, .aaguidBytes, ProviderIdentityTests, Acceptance and limitations, Focused verification, One source and generated artifacts, Registry submission status, Thingtime passkey provider identity
 
 ### Community 702 - "Google service actions"
-Cohesion: 0.05
-Nodes (45): Active API compatibility, GET /api/v1/capabilities flat feature-version map with fixed transport and optional matching explicit origin, Shared bounded capability checker requiring modern manifest and fixed same-origin active-api source, calendar.list-calendars: google-calendar, calendar.readonly, optional page token, calendars rather than events, apiDocs.ts canonical endpoint registry, Selected-origin Connections 2.3.0, named 1.1.0 and OAuth begin/callback 2.2.0 requirements, Isolated Connections UI fixture at 1440×900 and 390×844 with resource, pagination, clearing, Builder and overflow checks, contacts.list-contacts: google-contacts, contacts.readonly, optional page token, supported person-field mask (+37 more)
+Cohesion: 0.10
+Nodes (28): Active API compatibility, GET /api/v1/capabilities flat feature-version map with fixed transport and optional matching explicit origin, Shared bounded capability checker requiring modern manifest and fixed same-origin active-api source, calendar.list-calendars: google-calendar, calendar.readonly, optional page token, calendars rather than events, apiDocs.ts canonical endpoint registry, Selected-origin Connections 2.3.0, named 1.1.0 and OAuth begin/callback 2.2.0 requirements, Isolated Connections UI fixture at 1440×900 and 390×844 with resource, pagination, clearing, Builder and overflow checks, contacts.list-contacts: google-contacts, contacts.readonly, optional page token, supported person-field mask (+20 more)
 
 ### Community 703 - "tests/inventory.rs"
-Cohesion: 0.27
-Nodes (20): assert_fails(), capabilities_only_advertise_supported_strict_watchers(), execute(), failed_backup_reopens_same_revision_sequence_without_false_absence(), Fixture, live_directory_offsets_use_one_sorted_snapshot_and_reject_a_stale_version(), one(), operation() (+12 more)
+Cohesion: 0.12
+Nodes (29): capture(), backup_includes_hidden_git_objects_worktree_metadata_and_pointer_files(), events(), refuses_replaced_root_and_sink_failure_without_completion(), request(), streaming_opt_in_preserves_legacy_hello_and_suppresses_aliases(), streams_real_content_prunes_dependencies_and_does_not_import_gitignore(), symlink_targets_are_opaque_even_for_broken_loops_and_non_utf8() (+21 more)
 
 ### Community 704 - "scripts"
 Cohesion: 0.04
@@ -5247,17 +5237,17 @@ Nodes (16): clearViewportCssVars(), createViewportSubscription(), EDITOR_JS_POPO
 Cohesion: 0.07
 Nodes (28): devDependencies, @emotion/styled, eslint, eslint-config-prettier, eslint-loader, eslint-plugin-chakra-ui, eslint-plugin-hydrogen, eslint-plugin-prettier (+20 more)
 
-### Community 707 - "file-sync-batch-budget.integration.mts"
-Cohesion: 0.20
-Nodes (8): bounded, charge, date, now, observe, observeElapsedMs, observeStarted, started
+### Community 707 - "cloudDestination.ts"
+Cohesion: 0.22
+Nodes (10): folderIdentity(), NewSyncCloudDestination, prepareSyncCloudDestination(), segment(), SYNC_CLOUD_DESTINATION_REQUIREMENTS, SyncCloudDestinationCreate, syncCloudDestinationSegments(), SyncCloudDestinationTransport (+2 more)
 
 ### Community 708 - "popup.js"
 Cohesion: 0.12
 Nodes (21): appearance(), applySize(), diagnostics, enabled, feedback, form, inspectConnection, origin (+13 more)
 
 ### Community 709 - "05 — Authed DB Write (Create / Update / Delete) 🔴"
-Cohesion: 0.29
-Nodes (6): 05 — Authed DB Write (Create / Update / Delete) 🔴, Acceptance criteria, Goal, Plan, Security notes, What exists (to build on)
+Cohesion: 0.33
+Nodes (5): 05 — Authed DB Write (Create / Update / Delete) 🔴, Acceptance criteria, Goal, Plan, Security notes
 
 ### Community 710 - "PR 1272: iOS share destination for all offered content types"
 Cohesion: 0.25
@@ -5267,17 +5257,17 @@ Nodes (7): Graph indexing, PR 1272: iOS share destination for all offered conten
 Cohesion: 0.07
 Nodes (28): scripts, build, build:database, build:mail, build:native, build:passwords, build:portable, build:resources (+20 more)
 
-### Community 712 - "verify-message-notifications.mjs"
-Cohesion: 0.24
-Nodes (5): api(), cwd, delay(), register(), waitNotice()
-
-### Community 713 - "🦄 Handoff: Schema browser / builder / search-by-schema"
+### Community 712 - "turnWriters.test.mts"
 Cohesion: 0.20
-Nodes (9): 0. TL;DR, 1. What Lopu asked for (verbatim intent), 4. What's NEXT (not started), 5. House rules that bit us before (don't relearn the hard way), Dev environment, 🦄 Handoff: Schema browser / builder / search-by-schema, Routing, Ship (+1 more)
+Nodes (9): chat, files, find(), matches(), member, reference(), rows, things (+1 more)
 
-### Community 714 - "PR 1671: Drawer rebuilt from Builder blocks behind the interface switch"
-Cohesion: 0.22
-Nodes (8): Checks, Decisions and assumptions, Found in the browser, Not checked, Open questions for the owner, PR 1671: Drawer rebuilt from Builder blocks behind the interface switch, What it delivers, Where this came from
+### Community 713 - "characters-acceptance.mjs"
+Cohesion: 0.15
+Nodes (10): characterPassword, children, cwd, delay(), env, password, policy, ports (+2 more)
+
+### Community 714 - "things-single-click-acceptance.mjs"
+Cohesion: 0.15
+Nodes (10): browserAcceptance(), children, cwd, delay(), env, password, policy, ports (+2 more)
 
 ### Community 715 - "socialLimits.test.mts"
 Cohesion: 0.22
@@ -5291,56 +5281,56 @@ Nodes (25): action, default_icon, default_title, background, service_worker, typ
 Cohesion: 0.17
 Nodes (6): DiscardFailure, LiDARCapture, .manifestVersion, LiDARCaptureStore, .byteCount, Receipt
 
-### Community 718 - "25 — Subspaces 🪐 (Reddit-style communities) + up/down votes 🔼"
-Cohesion: 0.18
-Nodes (12): Subspaces Communities and Updown Votes, Data model (everything is a thing — FUNDAMENTALS §3), Known limits (stated, not hidden), Subspaces, Subspaces 🪐 — Reddit-style communities + up/down votes 🔼, Up Down Votes, What shipped, Subspaces Todo (+4 more)
+### Community 718 - "Subspaces Communities and Updown Votes"
+Cohesion: 0.67
+Nodes (4): Subspaces Communities and Updown Votes, Subspaces, Up Down Votes, Subspaces Todo
 
-### Community 719 - "connector-mutations-acceptance.mjs"
-Cohesion: 0.20
-Nodes (12): checks, children, cwd, delay(), env, oauth(), port(), ports (+4 more)
+### Community 719 - "Keep storage, uniqueness and migrations coherent"
+Cohesion: 0.19
+Nodes (13): Server-Side Source and Attachment Lifecycle, Upload Approval, and Revocation Checks, Outer-Root and Foreign-Author Audience Reauthorization on Read, Run, and Copy, Home ciControl Satellite and CI Telemetry Retention, Keep storage, uniqueness and migrations coherent, Protected Migration Envelopes, Prerequisite Ordering, and Readiness Fencing Until Reconciliation, MongoDB Client and Session Matching, Home-Pinned Control Operations, and Real Replica-Set API Tests, Private Copy Independence Through Fresh Ownership, Rewritten Bindings, and Exact-Version Media Copies, Protected Root uniqueKeys and User-Writable Crystal Fields Across All Writers (+5 more)
 
-### Community 720 - "things-single-click-acceptance.mjs"
-Cohesion: 0.15
-Nodes (10): browserAcceptance(), children, cwd, delay(), env, password, policy, ports (+2 more)
-
-### Community 721 - "Header"
+### Community 720 - "drawerLayoutBlocks.ts"
 Cohesion: 0.32
-Nodes (3): Counts, Header, Manifest
+Nodes (11): action(), button(), cardCss, drawerLayoutBlocks(), el(), field(), repeat(), row() (+3 more)
 
-### Community 722 - "device-identity.integration.mts"
-Cohesion: 0.28
-Nodes (7): api(), base, cookies, fixture, [fixturePath], request(), signedClaim()
+### Community 721 - "passwordPanelBlocks.ts"
+Cohesion: 0.12
+Nodes (20): action(), button(), el(), input(), label(), passwordTransferBlocks, row, select() (+12 more)
+
+### Community 722 - "GitHub push and PR publishing"
+Cohesion: 0.17
+Nodes (13): Canonical Thingtime Git Remote from package.json, Separately Deployed CI Controller on github-actions, Delivery Messaging, Dated Unreleased Deployment and Runbook Changelog Entries, Detailed PRs Directory Notes Linked from the Remix Changelog, Clean codex Feature Worktree from Freshly Fetched origin/main, GitHub Tool Discovery, CLI Fallback, and Push Authentication Recovery, GitHub push and PR publishing (+5 more)
 
 ### Community 723 - "PR #482 — Make Thingtime MCP limitless, composable, and safe"
 Cohesion: 0.25
 Nodes (8): PR 482 Limitless MCP, Compatibility and operational notes, Delivered surface, Goal, Live preview evidence, Mutation safety model, PR #482 — Make Thingtime MCP limitless, composable, and safe, Validation evidence
 
 ### Community 724 - "embed/runtime.ts"
-Cohesion: 0.16
-Nodes (20): FORBIDDEN_PATH_PARTS, getJsonPath(), JsonValue, parseThingPath(), sanitizeJson(), setJsonPath(), appendText(), createSafeThingMount() (+12 more)
+Cohesion: 0.12
+Nodes (24): BridgeThingIdentity, DEFAULT_BRIDGE_THING_NAME, savedThingPayload, FORBIDDEN_PATH_PARTS, getJsonPath(), parseThingPath(), sanitizeJson(), setJsonPath() (+16 more)
 
-### Community 725 - "drawSpecies"
-Cohesion: 0.25
-Nodes (8): baseStats(), buildSpecies(), drawSpecies(), hashSeed(), hex(), mulberry32(), slugOf(), SYMMETRIC
+### Community 725 - "Header"
+Cohesion: 0.32
+Nodes (3): Counts, Header, Manifest
 
-### Community 726 - "createContext"
-Cohesion: 0.19
-Nodes (13): addBindingsToContext(), context(), contextObject(), createContext(), createInlineContext(), getNodeUUID(), getPathUUID(), initBlock() (+5 more)
+### Community 726 - "chatgptPlanRuntime.test.ts"
+Cohesion: 0.17
+Nodes (5): callback(), connect(), models, scope, ChatGPTPlanStorage
 
-### Community 727 - "Canvas"
-Cohesion: 0.39
-Nodes (3): Canvas, eye(), mouth()
+### Community 727 - "account-reference-backup.integration.mts"
+Cohesion: 0.20
+Nodes (11): access, created, expected, migrate(), racingStore, request(), rows, scope (+3 more)
 
 ### Community 728 - "archive-ui-smoke.mts"
 Cohesion: 0.15
 Nodes (12): archive, attachments, { chromium }, friend, mediaRequests, messages, mutationPaths, origin (+4 more)
 
 ### Community 729 - "Auth and Lopu AI"
-Cohesion: 0.11
-Nodes (18): Admin integration vault and policy proxy, Auth and Lopu AI, Background AI Tasks, Lopu AI assistant (chat, tools, live builder patches), Lopu AI Assistant, Personal Recording Runtime, Mobile and Watch Recording Automation, Native Apple push notifications (iPhone + Apple Watch) (+10 more)
+Cohesion: 0.10
+Nodes (21): Admin integration vault and policy proxy, Auth and Lopu AI, Background AI Tasks, Local attachment storage (laptop stand-in for the private bucket), Lopu AI assistant (chat, tools, live builder patches), Lopu AI Assistant, Personal Recording Runtime, Mobile and Watch Recording Automation (+13 more)
 
 ### Community 730 - "LiDARCaptureTests"
-Cohesion: 0.15
+Cohesion: 0.16
 Nodes (3): .values, LiDARPointCloud, LiDARCaptureTests
 
 ### Community 731 - "verify-app-storage.mjs"
@@ -5355,45 +5345,45 @@ Nodes (10): clampDeviceDrawerWidth(), DEVICE_DRAWER_DEFAULT_WIDTH, DEVICE_DRAWER
 Cohesion: 0.21
 Nodes (12): codexQueue, createJobQueue(), drain(), enqueue(), onAbort(), removePending(), start(), stats() (+4 more)
 
-### Community 734 - "live-chat-transfer-browser.integration.mts"
-Cohesion: 0.22
-Nodes (7): candidates, { chromium }, importedIds, observerErrors, origin, pending, require
+### Community 734 - "thingsPageComponent.ts"
+Cohesion: 0.33
+Nodes (12): act(), group(), header(), ICONS, iconStart(), main(), pill(), RULES (+4 more)
 
-### Community 735 - "Password manager"
-Cohesion: 0.17
-Nodes (12): Automatic Website preview icons, Browser passkeys and settings, Device connection control, Native Password AutoFill, Native progress, recovery and naming, Official tree branding, Password generator and entry icons, Password manager (+4 more)
-
-### Community 736 - "1. The foundations"
-Cohesion: 0.25
-Nodes (8): 1. The foundations, Choice over replacement, Everything is a Thing, Infinite and fully flexible, Start from the atom, then specialise, The rules that most often decide a question, The six checks, What the foundations do not remove
-
-### Community 737 - "FooterStatusPanel.tsx"
-Cohesion: 0.14
-Nodes (29): VercelDeploymentStatus, MongoStatus(), pulse, STATUS_COLORS, FooterStatusPanel(), StoredEnvironmentSelection, FrontendStatus(), NitroStatus() (+21 more)
-
-### Community 738 - "test-browser-actions-local.mts"
+### Community 735 - "file-sync-configuration.integration.mts"
 Cohesion: 0.21
-Nodes (10): check(), create(), host, owner, program, register(), request, run() (+2 more)
+Nodes (10): base, call(), cookies, create(), created, errors, fixture, get() (+2 more)
 
-### Community 739 - "uniqueKeys.ts"
-Cohesion: 0.08
-Nodes (26): actor, collection, eq(), Failure, matches(), session, soundId, val() (+18 more)
+### Community 736 - "numeric-summary-acceptance.mjs"
+Cohesion: 0.21
+Nodes (8): children, create(), listeners, mint(), register(), request(), serverFile, summary()
+
+### Community 737 - "56 — Unified Thing history and the timeline browser 🕰️"
+Cohesion: 0.15
+Nodes (13): 56 — Unified Thing history and the timeline browser 🕰️, Delivery shape, Done when, Existing anchors, Global timeline browser — `/history`, Goal, Horizontal looks — Cards, Line, Frames (any scope), Local first, then synced (+5 more)
+
+### Community 738 - "Hosting options and cost per call and per user"
+Cohesion: 0.17
+Nodes (12): Host comparison, Hosting options and cost per call and per user, Open questions, Per call, Per-user model, Recommendation, Right after the fixes (6 hours to 15:10 AEDT, 26 Nov), Sources (+4 more)
+
+### Community 739 - "PR #596 — Add native Apple Watch notifications"
+Cohesion: 0.18
+Nodes (11): Native Apple Watch Notifications PR Note, PR #596 — Add native Apple Watch notifications, TestFlight build 16, TestFlight build 17 — private attachment Things, TestFlight build 18 — notification history and offline downloads, TestFlight build 19 — Apple-native recorder and saved recordings, TestFlight build 20 — resilient iPhone connection and recording chooser, TestFlight build 21 — correct origin migration and visible diagnostics (+3 more)
 
 ### Community 740 - "20 — Run actions from the component tester ⚡"
 Cohesion: 0.17
 Nodes (12): 20 — Run actions from the component tester ⚡, Architecture and data rules, Done when, Everywhere else, Existing anchors, Goal, On the component page, Ownership is already a trust boundary elsewhere — decide it here explicitly (+4 more)
 
-### Community 741 - "LocalProjectRegistry"
-Cohesion: 0.33
-Nodes (3): LocalProjectRegistry, projectLabelFromPath(), validID()
+### Community 741 - "_template.tsx"
+Cohesion: 0.35
+Nodes (7): @monaco-editor/react, TestAPI(), Editor(), TopSpacing(), action(), earlyReturn(), Index()
 
 ### Community 742 - "apple/README.md"
 Cohesion: 0.09
 Nodes (23): Acceptance, Available widgets, Build and signing, Choose an endpoint per Mac widget, Content and privacy, Widget Content and Privacy, Control Centre Buttons, Widget OAuth Setup (+15 more)
 
-### Community 743 - "PR #1718 — Inline JSON in the local workflow steps bundle so Lopu replies stream on dev"
-Cohesion: 0.25
-Nodes (7): First ten minutes in a fresh checkout or worktree, Fix, Not checked, PR #1718 — Inline JSON in the local workflow steps bundle so Lopu replies stream on dev, Root cause, Symptom, patchedDependencies()
+### Community 743 - "messageNotifications.test.mts"
+Cohesion: 0.20
+Nodes (10): access(), coalesced, collection, email, home, members, messages, push (+2 more)
 
 ### Community 744 - "Thingtime marketing suite"
 Cohesion: 0.18
@@ -5403,25 +5393,21 @@ Nodes (10): Adding content, Guarantees the tests enforce, Manual checks, Thingti
 Cohesion: 0.22
 Nodes (5): open_app(), build_and_run.sh script, build-bundle.sh script, build-unsigned-release.sh script, verify-unsigned-bundle.sh script
 
-### Community 747 - "permission-settings-locations.test.cjs"
-Cohesion: 0.25
-Nodes (7): assert, fs, handlers, path, source, test, vm
+### Community 747 - "reconcile.test.ts"
+Cohesion: 0.22
+Nodes (8): left(), entries(), SyncScan, baseline(), plan(), scan(), scope, twoWay
 
 ### Community 748 - "PR 767 — Unified Thing menus, native links and search history"
 Cohesion: 0.22
 Nodes (8): Navigation and history, PR 767 — Unified Thing menus, native links and search history, Recording Send to Lopu Action API, Scope and remaining acceptance, Shared foundation, Unified Thing Action Menu, Things URL State and Navigation History, Verification
 
-### Community 749 - "PR #909 — Add reusable DOM receivers to Web standards programs"
-Cohesion: 0.40
-Nodes (5): PR #909 — Add reusable DOM receivers to Web standards programs, Problem and behavior, Remaining delivery work, Runtime boundaries and semantics, Validation completed locally
+### Community 749 - "app/timeline/themeContent.ts"
+Cohesion: 0.26
+Nodes (11): budget, fields, invalid(), numbers, object(), own(), text(), THEME_CONTENT_ADAPTER (+3 more)
 
-### Community 750 - "PR #258: Thin-listener promotion repair"
+### Community 751 - "PR #864 — Five creative builder demo app suites"
 Cohesion: 0.25
-Nodes (7): Preview Cleanup Policy, PR #258: Thin-listener promotion repair, Protected GitHub Actions Control Plane, Repair, Stale Develop-preview Controller Script, Why the historical promotion failed, Selected Gateway Origin Rollout
-
-### Community 751 - "PR #578 — App suites: Pokeworld + StarsAlign on Thingtime"
-Cohesion: 0.25
-Nodes (8): Action grammar v2 (`schemas/registry.ts`, `api/utils/actions/execute.ts`), Lopu review round 2 — 2026-09-03, Page runtime (`components/Builder/webpageRuntime.tsx`), Platform pieces added, PR #578 — App suites: Pokeworld + StarsAlign on Thingtime, Templates (`componentTemplate.ts`, `HtmlThingRenderer.tsx`), Verification, What an "app" is here
+Nodes (7): Gotchas recorded, Not done (owner scoped the task down mid-way), Platform changes, PR #864 — Five creative builder demo app suites, Verification, What shipped, SuiteContentDef
 
 ### Community 752 - "electron-pr-release.yml"
 Cohesion: 0.08
@@ -5440,48 +5426,48 @@ Cohesion: 0.29
 Nodes (6): Delivered surface, Goal, Live preview evidence, PR #498 — Saved multi-target Feature Stacks, Safety and compatibility, Validation evidence
 
 ### Community 756 - "PR 1673: Thing page rebuilt from Builder blocks behind the interface switch"
-Cohesion: 0.22
-Nodes (8): Decisions to revisit, Design, Not checked, PR 1673: Thing page rebuilt from Builder blocks behind the interface switch, Verification, What it delivers, Where this came from, ShellThingScope
+Cohesion: 0.29
+Nodes (6): Decisions to revisit, Not checked, PR 1673: Thing page rebuilt from Builder blocks behind the interface switch, Verification, What it delivers, Where this came from
 
 ### Community 757 - "DaemonRestartPolicy"
-Cohesion: 0.15
+Cohesion: 0.16
 Nodes (11): DaemonRestartPolicy, Decision, giveUp, restart, DaemonRestartPolicyTests, Debugging rounds, Not done here, PR 1612: Commander restarts its service after crashes and stops the overlay heap leak (+3 more)
 
 ### Community 758 - "ref_node_url"
 Cohesion: 0.01
-Nodes (194): exercisePasswordWorkspace(), catalogOnly, check(), exerciseSlowCatalog(), manifest, packaged, source, {ZipReader,Uint8ArrayReader,Uint8ArrayWriter} (+186 more)
+Nodes (170): exercisePasswordWorkspace(), catalogOnly, check(), exerciseSlowCatalog(), manifest, packaged, source, {ZipReader,Uint8ArrayReader,Uint8ArrayWriter} (+162 more)
 
 ### Community 759 - "_data.js"
 Cohesion: 0.19
 Nodes (13): tinygradient, DEFAULT_PRECISION, averageSegmentJoins(), getData(), outlineStrokes(), strokeToFill(), Sample, Segment (+5 more)
 
 ### Community 760 - "localAIProxyBlocks.ts"
-Cohesion: 0.21
-Nodes (12): bind(), button(), card, control, element(), field(), group(), localAIProxyBlocks (+4 more)
+Cohesion: 0.23
+Nodes (11): bind(), button(), card, control, element(), field(), group(), option() (+3 more)
 
 ### Community 761 - "install-local-app.mjs"
 Cohesion: 0.03
 Nodes (105): Automatic app updates, Automatic web updates, GitHub Releases, Mac voice input, executeCachedReleasePlan(), fail(), inertInstall, main() (+97 more)
 
 ### Community 762 - "api.tsx"
-Cohesion: 0.06
-Nodes (64): Round 2 — ACL permissions + full CRUD on one endpoint (2026-07-10, same PR), CopyValueButton(), fieldConstraints(), flattenDocFields(), schemaAnchor(), SchemaCard(), SchemaSection, SchemasPage() (+56 more)
+Cohesion: 0.05
+Nodes (69): Round 2 — ACL permissions + full CRUD on one endpoint (2026-07-10, same PR), ApiHttpMethod, ApiRequestExample, CopyDocLinkButton(), docHashPath(), docPagePath(), DocsApi(), DocsPathLink (+61 more)
 
 ### Community 763 - "AI API costing — market analysis & research (August 2026)"
 Cohesion: 0.10
 Nodes (17): 2. Frontier multimodal LLM APIs, 3. Dedicated content-moderation APIs, 4. Open-source / self-hosted, 5. Market trends (through Aug 2026), 6. Monthly projections for Thingtime, 7. Cost levers, cheapest first, 8. Method & verification notes, AI API costing — market analysis & research (August 2026) (+9 more)
 
-### Community 764 - "aclChainCore.test.ts"
-Cohesion: 0.32
-Nodes (6): ChainDoc, MAX_INHERIT_CHAIN, chainWorld(), Doc, makeWorld(), Post Interactions and Inherit Chains
+### Community 764 - "graphify-cas.test.mjs"
+Cohesion: 0.22
+Nodes (6): graphifyPython(), graphifyResourceEnv(), invokeGraphify(), lowPriorityCommand(), fixture(), git()
 
 ### Community 765 - "tt-logo Custom Element"
 Cohesion: 0.13
 Nodes (22): API To GUI Mapping, Car Thing Demo, 1a Classic Centered Direction, 1c Crowdfund Campaign Direction, Thingtime Directions Design Doc, 1d Developer First Direction, Thingtime Ecosystem Surfaces, Everything Is A Thing (+14 more)
 
-### Community 766 - "musing.streaming.test.mts"
-Cohesion: 0.08
-Nodes (23): PRConflictResolverModelWaterfallEditor, AI Workflow Base Models Catalog, prConflictResolverModelWaterfallCore, Lopu Musing Model Choices Resolver, normalizePrConflictResolverModelWaterfall, parseAiWorkflowModelOptionId, PR #388 Unlimited AI Model Waterfall, resolveAiPreferredAnthropicChoice (+15 more)
+### Community 766 - "prConflictResolverModelWaterfallCore"
+Cohesion: 0.20
+Nodes (11): PRConflictResolverModelWaterfallEditor, AI Workflow Base Models Catalog, prConflictResolverModelWaterfallCore, Lopu Musing Model Choices Resolver, normalizePrConflictResolverModelWaterfall, parseAiWorkflowModelOptionId, PR #388 Unlimited AI Model Waterfall, resolveAiPreferredAnthropicChoice (+3 more)
 
 ### Community 767 - "runtime/package.json"
 Cohesion: 0.09
@@ -5491,12 +5477,12 @@ Nodes (21): dependencies, bcrypt, cbor-extract, mongodb, playwright-core, @puppe
 Cohesion: 0.09
 Nodes (22): description, required, expected_build_number, operation, web_url, on, pull_request, push (+14 more)
 
-### Community 769 - "16 — Full-power app namespaces"
-Cohesion: 0.17
-Nodes (12): manifest(), theme(), Changed, 16 — Full-power app namespaces, Consent surface (unchanged — deliberately), Docs / logs / tests to move in the same PR, Explicitly deferred (logged, not forgotten), KV compat + warm-ups (+4 more)
+### Community 769 - "embeddedThings.ts"
+Cohesion: 0.16
+Nodes (18): cloneJsonValue(), embeddedKindMatch(), EmbeddedThing, EmbeddedThingDoc, embeddedThingListFilter(), EmbeddedThingSummary, EmbeddedThingVisibility, Fail (+10 more)
 
 ### Community 771 - "GlobalHotKeyRegistry"
-Cohesion: 0.14
+Cohesion: 0.15
 Nodes (7): Carbon, GlobalHotKeyRegistry, HotKeyError, .errorDescription, invalidShortcut, registrationFailed, GlobalHotKeyTests
 
 ### Community 772 - "Result: resilient media sharing and explicit Live Photo playback"
@@ -5507,25 +5493,25 @@ Nodes (22): Isolated API/browser acceptance: Post, Message, Save, folders, exact
 Cohesion: 0.10
 Nodes (22): Admin CI Feature Stacks, Capability Negotiation, Opt-in PR Previews, CI Dashboard Backoff, CI Dashboard Query Capacity, Action Admission and Hold-Aware Projections, Atomic Canonical Transaction, Browser Execution Boundaries (+14 more)
 
-### Community 774 - "_timeline.tsx"
-Cohesion: 0.03
-Nodes (105): { contextBridge, ipcRenderer }, Proposed design, Checks, Measured, PR 1805: Commander: index at low cost on a Mac that is never quiet, What changes, Why, Worth knowing (+97 more)
+### Community 774 - "deviceThings.ts"
+Cohesion: 0.12
+Nodes (25): createDeviceThingsService(), crystalOf(), dependencies, DEVICE_THINGS_VERSION, DeviceNoteRecord, deviceThingOperationId, DeviceThingRecord, eventIdIn() (+17 more)
 
 ### Community 775 - "PR #154 — Unified Things page"
 Cohesion: 0.06
 Nodes (32): Follow-up: anonymous session presentation, Follow-up: atomic first-load Feed input recovery, Follow-up: Mobile Safari compatibility-click recovery, Follow-up: persisted Thingtime function recovery, Follow-up: persistent browse toolbar during selection, Follow-up: populated kind-group runtime crash, Follow-up: recoverable first-session Things space, Follow-up: Safari page-cache and pre-React recovery hardening (+24 more)
 
-### Community 776 - "vercel/status.test.ts"
-Cohesion: 0.29
-Nodes (6): getBranchDeploymentKey(), groupVercelDeployments(), MAX_DEPLOYMENT_HISTORY_LIMIT, normaliseDeploymentBranchLimit(), normaliseDeploymentHistoryLimit(), VercelDeploymentSummary
+### Community 776 - "Thingtime Node for macOS"
+Cohesion: 0.18
+Nodes (11): Bounded streaming transport batches, Brightness and filesystem support, Build and test, Composite authorization and identity diagnostics, Electron embedding, Idempotent command contract, Implemented boundaries, Local folder sync adapter (+3 more)
 
 ### Community 777 - "Thingtime Icon (SVG source, green/brown plus-cross pixel mark)"
 Cohesion: 0.10
 Nodes (22): Thingtime Pink Icon Logo 10000x10000 (pink plus-cross variant), Thingtime Icon Logo 10000x10000, Thingtime Icon Logo 1000x1000, Thingtime Icon Logo 100x100, Thingtime Icon Logo 1024x1024 (green plus with brown lower arm on white), Thingtime Icon Logo 10x10, Thingtime Icon Logo 128x128, Thingtime Icon Logo 16x16 (favicon size) (+14 more)
 
 ### Community 778 - "prConflictResolverModelWaterfallCore.ts"
-Cohesion: 0.03
-Nodes (105): Claude 28px Patch Image Token Formula, Per-Image Pipeline Cost on claude-opus-5, Admin editor (`PRConflictResolverModelWaterfallEditor.tsx`), Consumers, Core (`remix/app/api/utils/settings/prConflictResolverModelWaterfallCore.ts`), Gotchas learned, Known limitation / follow-up, PR #388 — Unlimited AI model waterfall with the full Claude + OpenAI catalog (+97 more)
+Cohesion: 0.04
+Nodes (86): verified(), Admin editor (`PRConflictResolverModelWaterfallEditor.tsx`), Consumers, Core (`remix/app/api/utils/settings/prConflictResolverModelWaterfallCore.ts`), Route + docs, What shipped, 0. House rules that apply everywhere, 1.1 `ai-model` things (the model catalog) (+78 more)
 
 ### Community 779 - "ChatGPT plan connections (local/self-hosted)"
 Cohesion: 0.09
@@ -5533,23 +5519,23 @@ Nodes (20): Bundled desktop MongoDB, ChatGPT account lifecycle and security cove
 
 ### Community 780 - "useThingtime"
 Cohesion: 0.01
-Nodes (372): Subspace messages and embedded Things, Adding a menu action (any Thing surface), Canonical Thing menus and shared verbs, Compact File Browser, FilesystemThingsBrowser, ThingActionMenuButton, ThingContextMenu, Frontend — re-render cost (+364 more)
+Nodes (269): Adding a menu action (any Thing surface), Canonical Thing menus and shared verbs, Compact File Browser, FilesystemThingsBrowser, ThingActionMenuButton, ThingContextMenu, Frontend — re-render cost, What changed (+261 more)
 
 ### Community 781 - "ensure-dependencies.js"
-Cohesion: 0.06
-Nodes (39): children, devContext, { ensureDependencies }, loadLocalEnv(), parseEnvValue(), require, { resolveDevContext }, brokenToolNames() (+31 more)
+Cohesion: 0.04
+Nodes (56): Account drafts and templates, Agent browser runtime, Browser verification, Commander native background indexing, Encrypted attachment download CORS regression, Environment, First ten minutes in a fresh checkout or worktree, Graphify snapshots and hooks (+48 more)
 
 ### Community 782 - "Approved iOS download publication — 2026-10-17"
 Cohesion: 0.33
 Nodes (6): Android native write approval and actual picker acceptance (2026-10-17), Android offline-folder publication backend (2026-10-17), Android offline folders in Files (2026-10-17), Android private staging and real process-exit recovery (2026-10-17), Approved iOS download publication — 2026-10-17, Installed iOS download and real process-exit acceptance (2026-10-17)
 
-### Community 783 - "mail-storage.integration.mts"
-Cohesion: 0.25
-Nodes (5): fixture, googleCallback, googleMailOAuth, handler, server
+### Community 783 - "personalRecordingStore.test.mts"
+Cohesion: 0.22
+Nodes (9): actor, authority(), calls, collection, get(), matches(), result, Unavailable (+1 more)
 
 ### Community 784 - "CIControlDashboard.tsx"
 Cohesion: 0.04
-Nodes (79): react-icons, ACTIVE_STATUSES, AutomationProviders(), AutomationProvidersProps, CIControlDashboard(), CONFLICT_STATUSES, defaultWorkflowRef(), DetailProps (+71 more)
+Nodes (86): react-icons, ACTIVE_RUN_STATUSES, ACTIVE_STACK_STATUSES, FEATURE_STACK_USER_HELD_STATUSES, featureStackCanPause(), featureStackCanRestart(), featureStackCanStop(), FeatureStackLifecycleAction (+78 more)
 
 ### Community 785 - "activity-manager.test.cjs"
 Cohesion: 0.12
@@ -5563,29 +5549,29 @@ Nodes (16): API, database and GUI placement, Bounded folder metadata batches —
 Cohesion: 0.29
 Nodes (6): Cause, Checks, Decisions, Not checked, PR 1712: Skip Vercel Analytics in the desktop app, What it fixes
 
-### Community 788 - "PR 1062 — Stream device file transfers as indexing produces entries"
-Cohesion: 0.33
-Nodes (6): PR 1062 Stream device file transfers as indexing produces entries, Implementation, Installed failure found during validation, PR 1062 — Stream device file transfers as indexing produces entries, Still open, Verified checkpoint
+### Community 788 - "Ethical adoption baseline"
+Cohesion: 0.20
+Nodes (10): Ethical adoption baseline, Evidence ledger, Gaps that block trustworthy scale, Open questions, Privacy and safety boundary, Proposed outcome vocabulary, Refresh checklist, Strengths to compound (+2 more)
 
-### Community 789 - "verify-actions.mjs"
-Cohesion: 0.50
-Nodes (7): api(), check(), createThing(), failures, register(), run(), runAction()
+### Community 789 - "mapboxSource.ts"
+Cohesion: 0.35
+Nodes (8): loadMapboxSourcePages(), mapboxPointsSource(), mapboxResultWhileReading(), MapPointSource, record(), recordCount(), SourceResponse, readPages()
 
 ### Community 790 - "verify-webpages.mjs"
 Cohesion: 0.46
 Nodes (7): adminSession(), api(), check(), failures, login(), register(), run()
 
 ### Community 791 - "main.tsx"
-Cohesion: 0.20
+Cohesion: 0.21
 Nodes (3): UiErrorBoundary, UiErrorBoundaryProps, UiErrorBoundaryState
 
 ### Community 792 - "Thingtime Pink Logo Master (SVG)"
 Cohesion: 0.10
 Nodes (21): Thingtime Pink Logo Master (SVG), Thingtime Pink Wordmark Logo 1024x190 (PNG), Thingtime Pink Wordmark Logo 10x2 (PNG), Thingtime Pink Logo Raster 128x24, Thingtime Pink Logo Raster 16x3, Thingtime Pink Wordmark Logo 2000x370 (PNG), Thingtime Pink Wordmark Logo 200x37 (PNG), Thingtime Pink Wordmark Logo 2048x379 (PNG) (+13 more)
 
-### Community 793 - "PR #1617 — Sign-in aliases, and passkeys that name their environment"
-Cohesion: 0.33
-Nodes (5): Debugging notes, PR #1617 — Sign-in aliases, and passkeys that name their environment, Remaining, Verification, Why
+### Community 793 - "unlinkRetirement.test.mts"
+Cohesion: 0.29
+Nodes (8): accountDoc(), Doc, home, makeCollection(), ownLink(), sourceRow(), things, world()
 
 ### Community 794 - "18 — Account invite links with optional profile prefill 🔗"
 Cohesion: 0.33
@@ -5600,44 +5586,48 @@ Cohesion: 0.20
 Nodes (10): Candidate first pilot, Candidate measures without attention surveillance, Gaps that block accountable discovery, Open decisions, Privacy, security, fairness, and accessibility boundaries, Refresh checklist, Search and discovery agency baseline, Strengths to preserve (+2 more)
 
 ### Community 797 - "NSObject"
-Cohesion: 0.02
-Nodes (55): LocalPairingPresenceGate, PeerSignatureValidator, StagingStreamReader, StreamAcknowledgement, StreamDataReply, XPCListenerDelegate, XPCService, ByteSink (+47 more)
+Cohesion: 0.03
+Nodes (46): LopuUploadRedirectPolicy, StagingStreamReader, StreamAcknowledgement, StreamDataReply, XPCService, ByteSink, DirectParentAuthenticator, OneShotReply (+38 more)
 
-### Community 798 - "ref_react"
-Cohesion: 0.01
-Nodes (255): Password Manager, Thingtime fields mod, PR 709 Shared Settings Views, PR 709: Shared settings views and Mac panel preferences, DesktopFolderAccess(), DeviceFolders(), VerifiedFolders(), checkInThisDevice() (+247 more)
+### Community 798 - "electronBridge.ts"
+Cohesion: 0.02
+Nodes (188): PR 709 Shared Settings Views, PR 709: Shared settings views and Mac panel preferences, activityCatalog, activityEvents(), activityInterval(), ActivityIntervalOptions, ActivityKind, activityListener() (+180 more)
 
 ### Community 799 - "userBadges.test.mts"
 Cohesion: 0.12
 Nodes (17): admin, ana, bob, collection(), component(), content, contentPlane, date (+9 more)
 
 ### Community 800 - "email/service.ts"
-Cohesion: 0.03
-Nodes (120): Application Boundary, Architecture, Mongo Collections, Phase 0: Provider Bridge, Phase 1: Compliance Core, Email delivery (owned email layer), @aws-sdk/client-sesv2, resolveTrustedOrigin() (+112 more)
+Cohesion: 0.05
+Nodes (84): Application Boundary, Architecture, Mongo Collections, Phase 0: Provider Bridge, Phase 1: Compliance Core, Streams And Domains, Email delivery (owned email layer), @aws-sdk/client-sesv2 (+76 more)
 
-### Community 801 - "lopuTheme.ts"
-Cohesion: 0.07
-Nodes (47): getAiTaskState(), getServerAiTasks(), getServerAiTaskState(), readAiTaskOutput(), stopAiTask(), subscribeAiTasks(), LopuBackgroundTasks(), resultText() (+39 more)
+### Community 801 - "aiTasks.client.ts"
+Cohesion: 0.06
+Nodes (52): Checks, Decisions and assumptions, Found in the browser, Not checked, Open questions for the owner, PR 1671: Drawer rebuilt from Builder blocks behind the interface switch, What it delivers, Where this came from (+44 more)
 
-### Community 802 - "Fast Builder Pages"
-Cohesion: 0.08
-Nodes (27): Builder Syntax Documentation and JavaScript-Free Discovery, Editable Nested Blocks, Repeated Templates, and Reusable Builder Primitives, 360 px CPU-Throttled Interaction Checks and Builder Browser Benchmarks, Selective Redraws, React Transitions, and Stable Callbacks, Builder UI Actions, Scoped Persistence, and Responsive Styles, Collapsed-by-Default Sections with Accessible Controls and Deferred Hidden Content, Desktop and Mobile Checks for Sections, Menus, Loading, Empty, Error, and Page Bottom, Compact, collapsible multi-section interfaces (+19 more)
+### Community 802 - "Compact, collapsible multi-section interfaces"
+Cohesion: 0.14
+Nodes (17): Editable Nested Blocks, Repeated Templates, and Reusable Builder Primitives, Collapsed-by-Default Sections with Accessible Controls and Deferred Hidden Content, Desktop and Mobile Checks for Sections, Menus, Loading, Empty, Error, and Page Bottom, Compact, collapsible multi-section interfaces, Accessible Context Actions and Setup Beside Unconfigured Devices, Domain Feature Maps in docs/feature-map/, Explicit renderComponent Resolution and Permissions, Explicitly Requested Limits, Transparent External Constraints, and UI–Server Cap Alignment (+9 more)
 
 ### Community 803 - "widgets-release.yml"
 Cohesion: 0.20
 Nodes (8): concurrency, cancel-in-progress, group, jobs, name, permissions, contents, build-production-release.sh script
 
-### Community 804 - "Local development and worktrees"
-Cohesion: 0.13
-Nodes (15): Account drafts and templates, Agent browser runtime, Browser verification, Commander native background indexing, Encrypted attachment download CORS regression, Environment, Graphify snapshots and hooks, Local API isolation (+7 more)
+### Community 804 - "backgroundTasks.ts"
+Cohesion: 0.05
+Nodes (67): Local workflow steps and Lopu chat, Checks, Decisions, Not checked, PR #1714 — Lopu page as a Builder page, Checks, Not checked, PR #1718 — Inline JSON in the local workflow steps bundle so Lopu replies stream on dev (+59 more)
 
-### Community 805 - "PR #211 — Centralize Actions and add the CI control dashboard"
-Cohesion: 0.17
-Nodes (11): Protected ci-* Control Thing Kinds, Admin CI dashboard, Control-plane architecture, External bootstrap, Goal, Integrations and security, PR #211 — Centralize Actions and add the CI control dashboard, Review notes (+3 more)
+### Community 805 - "mediaSizeRequirements.test.ts"
+Cohesion: 0.33
+Nodes (9): hasMaximum(), hasMediaSizeContract(), MEDIA_SIZE_WRITE_REQUIREMENTS, own(), record(), requireMediaSizeWriteCapability(), element, legacy (+1 more)
 
 ### Community 806 - "timelineExportDownload.ts"
 Cohesion: 0.35
 Nodes (9): downloadTimelineVersionExport(), object(), safe(), event, record, TIMELINE_EXPORT_FILENAME_MAX_CHARS, timelineExportFilename(), timelineExportRecord() (+1 more)
+
+### Community 807 - "22 — Trustworthy adoption loop 🌱"
+Cohesion: 0.18
+Nodes (11): 22 — Trustworthy adoption loop 🌱, Acceptance criteria, Concrete next action, Dependencies, Goal, Phase 0 — Decide before collecting, Phase 1 — Prove first value, Phase 2 — Prove useful return (+3 more)
 
 ### Community 808 - "Notification History"
 Cohesion: 0.40
@@ -5651,25 +5641,21 @@ Nodes (4): Direction, NavigationOptions, repeatInterval(), useResultNavigation()
 Cohesion: 0.29
 Nodes (6): Copy this app: one step copies a whole app without its data, Decisions and assumptions, How it was checked, Not verified, What changed, Why
 
-### Community 811 - "release-version.mjs"
-Cohesion: 0.29
-Nodes (3): [command, requested], packageFiles, root
-
-### Community 812 - "verify-subspaces.mjs"
-Cohesion: 0.33
-Nodes (10): api(), check(), checkOrSkip(), day, failures, isStorageGate(), register(), run() (+2 more)
-
-### Community 813 - "754-lopu-personal-recording-worker.md"
-Cohesion: 0.33
-Nodes (6): Origin-Scoped Capability Manifest, Keychain-Backed Device Pairing, Interactive Mac Recording Launcher, Personal Recording Broker, Recording Settings, api.admin-ci-dispatch 1.1.0
-
-### Community 814 - "entry.ts"
-Cohesion: 0.15
-Nodes (8): configure(), init(), open(), script, ThingtimeGlobal, Window, EMBED_VERSION, ThingtimeEmbedConfig
-
-### Community 815 - "Trusted developer ecosystem baseline"
+### Community 811 - "Fast Builder Pages"
 Cohesion: 0.20
-Nodes (10): Abuse and failure map, Candidate measures, Candidate trust objects, Current strengths to preserve, External design references, Gaps that block trustworthy ecosystem scale, Open questions, Refresh checklist (+2 more)
+Nodes (10): Builder Syntax Documentation and JavaScript-Free Discovery, 360 px CPU-Throttled Interaction Checks and Builder Browser Benchmarks, Selective Redraws, React Transitions, and Stable Callbacks, Builder UI Actions, Scoped Persistence, and Responsive Styles, Exact Page-State Keys and Page-Scoped Component Coordination, Fast Builder Pages, Keyed Memoized ttEach Rows, Pagination, Virtualization, Item State, and Scrolling, Lightweight List Rows with Lazy Fixed-Size Images and Narrow Source Projections (+2 more)
+
+### Community 812 - "verify-actions.mjs"
+Cohesion: 0.50
+Nodes (7): api(), check(), createThing(), failures, register(), run(), runAction()
+
+### Community 814 - "incoming-sharing.md"
+Cohesion: 0.22
+Nodes (7): Final Graphify coverage, Final merged acceptance, Implementation decisions, PR 1355: incoming sharing composers, Runbooks, Shared-content transport follow-up, Validation and evidence boundaries
+
+### Community 815 - "PR #13 - Hydration, Vercel Status, and Deployment Hygiene"
+Cohesion: 0.22
+Nodes (9): PR 13 Hydration MongoDB Thingtime Defaults Notes, Deployment And Repo Hygiene, Hydration And Emotion, PR #13 - Hydration, Vercel Status, and Deployment Hygiene, Preserved Behavior, Summary, Vercel Runtime Fixes, Vercel Status And Branch Display (+1 more)
 
 ### Community 816 - "Quiet surfaces"
 Cohesion: 0.22
@@ -5683,29 +5669,29 @@ Nodes (10): graphify, AST-Only Code Updates and Semantic Non-Code Updates via Lo
 Cohesion: 0.14
 Nodes (14): devDependencies, chai, eslint, eslint-config-prettier, eslint-config-xo, eslint-plugin-jest, eslint-plugin-node, eslint-plugin-nuxt (+6 more)
 
-### Community 819 - "repository"
-Cohesion: 0.50
-Nodes (4): repository, directory, type, url
-
-### Community 820 - "🌈 Thingtime Design Language"
+### Community 819 - "PR 1698: Draw the Messages page as a Builder page"
 Cohesion: 0.29
-Nodes (6): Theme Provider, Fable (v2) — landing page tokens, Prism (v1) — product UI tokens, Shared rainbow palette, Theming system contract, 🌈 Thingtime Design Language
+Nodes (6): Checks, Decisions and assumptions, Not checked, PR 1698: Draw the Messages page as a Builder page, What it delivers, Where this came from
 
-### Community 821 - "bundled-renderer.test.cjs"
-Cohesion: 0.29
-Nodes (6): assert, electronDir, path, { readFile }, repoRoot, test
+### Community 820 - "Trusted developer ecosystem baseline"
+Cohesion: 0.20
+Nodes (10): Abuse and failure map, Candidate measures, Candidate trust objects, Current strengths to preserve, External design references, Gaps that block trustworthy ecosystem scale, Open questions, Refresh checklist (+2 more)
 
-### Community 822 - "desktop-shutdown.test.cjs"
-Cohesion: 0.22
-Nodes (6): assert, fs, path, source, test, vm
+### Community 821 - "Confirmed findings not yet fixed"
+Cohesion: 0.20
+Nodes (10): API — caching and cache headers, /api/docs memoises a 308 KB render into an unbounded Map keyed by request origin, Confirmed findings not yet fixed, Frontend — re-render cost, Hashed client bundles ship with no Cache-Control — the 1-year publicAssets maxAge is silently discarded, Inline onChanged closure in PostList defeats PostCard's React.memo entirely, Inline ref callbacks drive an O(n²) DOM sweep on every PostList render, paths recomputes an O(N²) full-tree walk of the entire thingtime object on every mutation (+2 more)
 
-### Community 823 - "ConnectionState"
-Cohesion: 0.22
-Nodes (9): ConnectionState, checking, connected, failed, offline, ready, signedOut, .systemImage (+1 more)
+### Community 822 - "🦄 Handoff: Schema browser / builder / search-by-schema"
+Cohesion: 0.20
+Nodes (9): 0. TL;DR, 1. What Lopu asked for (verbatim intent), 4. What's NEXT (not started), 5. House rules that bit us before (don't relearn the hard way), Dev environment, 🦄 Handoff: Schema browser / builder / search-by-schema, Routing, Ship (+1 more)
+
+### Community 823 - "ai-waterfall-selector.md"
+Cohesion: 0.25
+Nodes (8): AiWaterfallConfig, Saved AI Waterfall Library, PR 771 AI Waterfall Selection, Delivered contract, PR 771: Reusable AI waterfall selection for stack merges, Rollout, Saved-library follow-up, 11 September 2026, Verification on 11 September 2026
 
 ### Community 824 - ".evidence"
-Cohesion: 0.12
-Nodes (5): DirectParentAuthenticator, ThingtimeNodeBridgeCodeIdentity, ThingtimeNodeBridgeParentEvidence, ThingtimeNodeBridgeParentPolicy, BridgeParentPolicyTests
+Cohesion: 0.19
+Nodes (4): ThingtimeNodeBridgeCodeIdentity, ThingtimeNodeBridgeParentEvidence, ThingtimeNodeBridgeParentPolicy, BridgeParentPolicyTests
 
 ### Community 825 - "app-page-viewport.browser.mjs"
 Cohesion: 0.27
@@ -5716,64 +5702,68 @@ Cohesion: 0.22
 Nodes (9): Android foreground photo backup — 2026-10-18, Android planner-driven deletion acceptance — 2026-10-18, Android retained replacement versions — 2026-10-18, Android transactional recovery — 2026-10-17, Foreground Apple deletion and recovery browser — 2026-10-17, Fresh cloud paths before native publication — 2026-10-17, iOS file-backed upload parts — 2026-10-18, iOS original photo backup — 2026-10-18 (+1 more)
 
 ### Community 827 - "🌈 Welcome 👋 to Thingtime 🦄 🧠"
-Cohesion: 0.09
-Nodes (27): Canonical instruction file, Pull request review priorities for quality, performance, defects, crashes, and security, The API is the only gateway to data, Appended/child data is relational, Seed and test through the real API, PR 163 Worktree Bootstrap and Unified Instructions, Account speed-test allowances, Agent browsers and tasks (+19 more)
+Cohesion: 0.06
+Nodes (38): Canonical instruction file, Pull request review priorities for quality, performance, defects, crashes, and security, The API is the only gateway to data, Appended/child data is relational, Seed and test through the real API, PR 163 Worktree Bootstrap and Unified Instructions, Protected ci-* Control Thing Kinds, Admin CI dashboard (+30 more)
 
 ### Community 828 - "PR #607 — Rich route-aware Thingtime link previews"
-Cohesion: 0.25
-Nodes (7): Follow-ups (not blocking), Fonts, Layout is measured, not counted, PR #607 — Rich route-aware Thingtime link previews, Surfaces, Validation, Vercel routing
+Cohesion: 0.22
+Nodes (8): Follow-ups (not blocking), Fonts, Layout is measured, not counted, PR #607 — Rich route-aware Thingtime link previews, Safety boundaries, Surfaces, Validation, Vercel routing
 
 ### Community 829 - "Relational access entries"
-Cohesion: 0.07
-Nodes (27): ACL storage and authorization, Authored schema and Component declarations, Growing settings and definitions, Other growing authorization collections, Paged management contract, Relational access entries, Verification and rollout, Why private reporting reached 64 (+19 more)
+Cohesion: 0.10
+Nodes (18): ACL storage and authorization, Authored schema and Component declarations, Growing settings and definitions, Other growing authorization collections, Paged management contract, Relational access entries, Verification and rollout, Why private reporting reached 64 (+10 more)
 
-### Community 830 - "thingtime-github-actions"
-Cohesion: 0.29
-Nodes (7): jobs, thingtime-github-actions, secrets, uses, with, source_ref, target_environment
+### Community 830 - "deploy-vercel-prebuilt.yml"
+Cohesion: 0.17
+Nodes (11): jobs, thingtime-github-actions, name, permissions, contents, statuses, secrets, uses (+3 more)
 
 ### Community 831 - "recordingsWorker.ts"
 Cohesion: 0.03
-Nodes (120): Personal recording runtime (local adapter), getAttachmentDownload, assertPersonalRecordingAuthority, assertPersonalRecordingJob(), createPersonalRecordingAuthority(), personalRecordingActorForJob(), PersonalRecordingUnavailable, actor (+112 more)
+Nodes (137): announceDueWork(), DueWorkHandler, assertPersonalRecordingAuthority, assertPersonalRecordingJob(), createPersonalRecordingAuthority(), personalRecordingActorForJob(), PersonalRecordingUnavailable, actor (+129 more)
 
 ### Community 832 - ".make"
-Cohesion: 0.16
+Cohesion: 0.17
 Nodes (3): PasswordApplicationMenu, PasswordEditResponderActions, PasswordApplicationMenuTests
 
 ### Community 833 - "README.md"
 Cohesion: 0.01
-Nodes (185): Auth Characters capability, Thingtime browser extension password workspace UI, Connection diagnostics, Password workspace, explicit autofill and local QR (0.3), Passwords settings discovery, Provider page contract (version 1), Resizable browser workspace, Thingtime accounts (+177 more)
+Nodes (161): Agent credential and authentication workflows, Agent file handoff: macOS, Linux and Windows, Anthropic Console API keys, Choose the destination, Direct provider import, Implementation and checks, OAuth, multiple grants, passkeys and TOTP, Recovery and evidence (+153 more)
 
 ### Community 834 - "bridge.c"
 Cohesion: 0.23
 Nodes (12): commander_inventory_abi_version(), commander_inventory_cancel(), commander_inventory_create(), commander_inventory_destroy(), commander_inventory_error_code(), commander_inventory_execute(), tt_inventory_available(), tt_inventory_cancel() (+4 more)
 
-### Community 835 - "run-api-tests.mts"
-Cohesion: 0.31
-Nodes (8): ApiTestContext, apiTestGroups, apiTests, CliOptions, createCookieJarFetch(), fetchEmailContext(), main(), parseArgs()
+### Community 835 - "extSourcedAudience.test.mts"
+Cohesion: 0.25
+Nodes (8): comment, Doc, home, lookupAfter(), post, things, tick(), viewerLinks
 
-### Community 836 - "PR #1537 — Branding: artwork-matched wordmark, 96 ready-to-post pictures, imagery studio"
+### Community 836 - "PR #755 — Independent files in shared app forks"
 Cohesion: 0.22
-Nodes (9): Decisions and open questions, Not done, Page, PR #1537 — Branding: artwork-matched wordmark, 96 ready-to-post pictures, imagery studio, Requests, The curated set, The scene engine, Verification (+1 more)
+Nodes (8): Attachment Content Capability, Authorized File Copy Service, Contract and implementation — 2026-09-10, Deployed storage and browser acceptance — 2026-09-11, Evidence, PR #755 — Independent files in shared app forks, Separate post-login error report — 2026-09-11, Things Fork Contract
 
-### Community 837 - "requireAdmin"
-Cohesion: 0.01
-Nodes (220): Migrations (admin), 1. Verified access, ADMIN_PRIVATE_CACHE_CONTROL, applyAdminPrivateHeaders(), withAdminPrivateResponse(), listAiModels, allowed, blocked (+212 more)
+### Community 837 - "webpages/seed.ts"
+Cohesion: 0.15
+Nodes (17): WEBPAGE_RESERVED_ID_PREFIX, appContentDefinitions(), genuineSeeded(), SeedDefinition, seedDemoSuites(), seededCount(), SeedFail, seedIntegrationWebpages() (+9 more)
 
 ### Community 839 - "on"
 Cohesion: 0.11
 Nodes (19): types, types, on, check_run, issue_comment, pull_request_review_comment, pull_request_target, push (+11 more)
 
-### Community 840 - "PR #755 — Independent files in shared app forks"
-Cohesion: 0.22
-Nodes (8): Attachment Content Capability, Authorized File Copy Service, Contract and implementation — 2026-09-10, Deployed storage and browser acceptance — 2026-09-11, Evidence, PR #755 — Independent files in shared app forks, Separate post-login error report — 2026-09-11, Things Fork Contract
+### Community 840 - "Technical Next Steps"
+Cohesion: 0.25
+Nodes (7): APIs, Data model, Foundations, Security posture, Technical Next Steps, UI, TODO
+
+### Community 841 - "Shared filesystem indexer"
+Cohesion: 0.25
+Nodes (6): Build and verify, Consumers, Coverage by host, iOS prerequisites, Shared filesystem indexer, PR 1327: Share one Rust filesystem engine across Commander and native sync
 
 ### Community 842 - "bulkWriteError.ts"
 Cohesion: 0.42
 Nodes (6): hasWriteConcernEntries(), hasWriteConcernFailure(), isDuplicateOnlyBulkWriteError(), isDuplicateWriteError(), isRecord(), UnknownRecord
 
-### Community 843 - "relationalPageVisibility.test.mts"
-Cohesion: 0.02
-Nodes (84): Deploy (owner), Local acceptance, thingtime.com live link Worker, Develop and deploy, One-click switching, Putting live traffic through the router (the production switch), thingtime.com router Worker, What is live (+76 more)
+### Community 843 - "Cloudflare Workers migration"
+Cohesion: 0.03
+Nodes (51): Develop and deploy, One-click switching, Putting live traffic through the router (the production switch), thingtime.com router Worker, What is live, Limits, Low-cost location uploads, Options compared (+43 more)
 
 ### Community 844 - "steps"
 Cohesion: 0.25
@@ -5784,8 +5774,8 @@ Cohesion: 0.19
 Nodes (3): CommanderApplicationMenu, CommanderEditResponderActions, CommanderApplicationMenuTests
 
 ### Community 846 - "profilePageComponent.ts"
-Cohesion: 0.07
-Nodes (51): act(), chevron(), MONO_CAPS, reorderable(), RULES, section(), slot(), subRow() (+43 more)
+Cohesion: 0.06
+Nodes (61): arrow(), card(), circle(), contentsLink(), detail(), ICONS, page(), row() (+53 more)
 
 ### Community 847 - "Commander/script/build_and_run.sh"
 Cohesion: 0.19
@@ -5799,29 +5789,29 @@ Nodes (10): Admin error logs, Background AI replies, Feed algorithms and geograp
 Cohesion: 0.11
 Nodes (18): APPLICATION_EXTENSION_API_ONLY, ASSETCATALOG_COMPILER_APPICON_NAME, CURRENT_PROJECT_VERSION, DEVELOPMENT_TEAM, ENABLE_PREVIEWS, ENABLE_USER_SCRIPT_SANDBOXING, GENERATE_INFOPLIST_FILE, MARKETING_VERSION (+10 more)
 
-### Community 850 - "Failure"
-Cohesion: 0.29
-Nodes (6): Failure, empty, .errorDescription, unavailable, unsafeFile, waitingBatches
+### Community 850 - "Android retained-version recovery development"
+Cohesion: 0.25
+Nodes (8): Android photo backup setup, Android retained-version recovery development, iOS native multipart jobs, iOS native multipart uploads, iOS photo backup setup, Mac photo backup setup, Mac streaming throughput, Priorities before streaming preparation
 
 ### Community 851 - "Personalization Agency and Accountable Memory"
 Cohesion: 0.19
 Nodes (18): Private Synthetic Pilot, AI Agency and Accountable Assistance, Collaboration Agency and Shared Stewardship, Identity Agency and Context-Safe Presence, Collective Decision Agency and Accountable Governance, Notification Agency and Accountable Delivery, Search and Discovery Agency, Recording Agency and Intimate Data Stewardship (+10 more)
 
-### Community 852 - "server.mjs"
-Cohesion: 0.33
-Nodes (6): deadline, [directory, runId], receipt, receiptPath, save(), server
+### Community 852 - "Commander Filesystem Indexer"
+Cohesion: 0.29
+Nodes (6): IndexConfiguration, Capabilities, Commander Filesystem Indexer, Eligible backup streaming, Incremental metadata refresh (schema 4), Standalone examples
 
-### Community 853 - "56 — Unified Thing history and the timeline browser 🕰️"
-Cohesion: 0.14
-Nodes (14): 56 — Unified Thing history and the timeline browser 🕰️, Data and API contract (already merged — audit in M3, do not redesign), Delivery shape, Done when, Existing anchors, Global timeline browser — `/history`, Goal, Horizontal looks — Cards, Line, Frames (any scope) (+6 more)
+### Community 853 - "native-pr-compile"
+Cohesion: 0.29
+Nodes (7): native-pr-compile, if, permissions, runs-on, timeout-minutes, permissions, contents
 
 ### Community 854 - "createGoogleMailOAuth"
 Cohesion: 0.47
 Nodes (4): createGoogleMailOAuth(), live(), sessionId(), fixture()
 
-### Community 855 - "PR #1047 — Editable live agent overview"
-Cohesion: 0.29
-Nodes (7): PR 1047 Editable live agent overview, Current architecture, Current framework and saved-Thing acceptance — 2026-10-19, Current-main integration — 2026-10-19, Historical preview implementation and validation — 2026-10-19, PR #1047 — Editable live agent overview, Production release acceptance — pending
+### Community 855 - "groups.test.mts"
+Cohesion: 0.25
+Nodes (6): authorizationWrites, collection, docs, insertBatchSizes, matches(), rowsOf()
 
 ### Community 856 - "shellPartClicks.test.ts"
 Cohesion: 0.36
@@ -5835,9 +5825,9 @@ Nodes (15): Authoritative Starting State, Build-all CI Control Plane and Workflo
 Cohesion: 0.11
 Nodes (17): compilerOptions, allowJs, baseUrl, esModuleInterop, forceConsistentCasingInFileNames, isolatedModules, jsx, lib (+9 more)
 
-### Community 859 - "PR 1375: guarded compound Mac upload transport"
+### Community 859 - "Architecture — multi-node, cross-region and real-time"
 Cohesion: 0.29
-Nodes (6): Delivered boundary, Main integration, Matched warm comparison — 6 November 2026, PR 1375: guarded compound Mac upload transport, Release-entry correction, Verification and limits
+Nodes (7): All real-time messaging is client polling; the open-chat poll refetches the entire page every 4s, Architecture — multi-node, cross-region and real-time, getCurrentUser costs 3-4 sequential Mongo round trips on every authenticated API request, uncached, listMessages re-resolves the same profiles twice and re-reads the viewer's secure blob a third time, bypassing the receipts cache, resolveChatAccess runs two independent point lookups serially on the hottest messenger path, trimRecipient fires a 3-round-trip cap sweep after every single notification emit, Weekly-summary cron runs a serial per-recipient loop of 3 queries + one SES send, up to 2000 times, inside a single Vercel function invocation
 
 ### Community 860 - "Token"
 Cohesion: 0.21
@@ -5875,9 +5865,9 @@ Nodes (17): Acceptance criteria, Concrete next action, Content provenance and co
 Cohesion: 0.12
 Nodes (8): PR #710 — Verified vault credentials, Scope and security contract, Validation performed, Apple widgets and Control Centre, Automatic import and native push recovery (10 September 2026), Settings navigation and Mac connection panel, Stack AI endpoint selection, Verified vault viewing
 
-### Community 869 - "parse"
-Cohesion: 0.28
-Nodes (9): createScopedEval(), load(), parse(), parser(), play(), Primitives, revive(), safeparse() (+1 more)
+### Community 869 - "platformReportingSettingsBlocks.ts"
+Cohesion: 0.36
+Nodes (7): action(), button(), controlCss, element(), field(), PLATFORM_REPORTING_SETTINGS_BLOCKS, text()
 
 ### Community 870 - "Selected Ordinary Graph Execution Primitives"
 Cohesion: 0.18
@@ -5895,9 +5885,9 @@ Nodes (6): Claude public catalogue and workflow save regression, Daily provider 
 Cohesion: 0.14
 Nodes (14): Dependencies and boundaries, Hard stops, Next owner packet, Outcome, Personalization agency and accountable-memory roadmap, Phase 0 — assign authority and freeze expansion, Phase 1 — define the contract and inventory, Phase 2 — build an inspect-and-explain slice (+6 more)
 
-### Community 874 - "Confirmed findings not yet fixed"
-Cohesion: 0.12
-Nodes (17): API — caching and cache headers, /api/docs memoises a 308 KB render into an unbounded Map keyed by request origin, API — per-request handler work, Confirmed findings not yet fixed, Database — connection lifecycle and cold start, Every attachment/image fetch pays the full auth chain plus a fail-closed rate-limit write before a 302, getCurrentUser serializes 3 independent Mongo round trips on every authenticated request, Hashed client bundles ship with no Cache-Control — the 1-year publicAssets maxAge is silently discarded (+9 more)
+### Community 874 - "API — per-request handler work"
+Cohesion: 0.25
+Nodes (8): API — per-request handler work, Every attachment/image fetch pays the full auth chain plus a fail-closed rate-limit write before a 302, getCurrentUser serializes 3 independent Mongo round trips on every authenticated request, POST/PUT/PATCH /api/v1/things buffers and parses the whole body with an uncapped request.json() before any auth, Rate limiter does two sequential writes per call; 73 API routes pay it, resolveActor resolves the session twice for every Bearer-token request, resolveAppToken serializes the app lookup and the user lookup, then adds a subscription read, users/relationships serializes three independent awaits
 
 ### Community 875 - "mac"
 Cohesion: 0.14
@@ -5919,10 +5909,6 @@ Nodes (8): Change agency and humane product evolution baseline, Evidence ledger,
 Cohesion: 0.33
 Nodes (6): Debugging rounds, Decisions, Evidence, PR 1598: `-get` API layer and notification-approved agent token requests, Remaining acceptance, Request
 
-### Community 880 - "Fixture"
-Cohesion: 0.23
-Nodes (4): Fixture, MobileDeviceBridgeQueueTests, Page, .url
-
 ### Community 881 - "Personal Recording Worker Transport and HTTP Integration"
 Cohesion: 0.33
 Nodes (6): Accepted Completion Retry Testing, Expired Unfinished Pairing Testing, Recording Delivery QA, Personal Recording Worker Transport and HTTP Integration, Recording Setup Panel Testing, Paired Worker Enablement Gate
@@ -5932,24 +5918,24 @@ Cohesion: 0.47
 Nodes (6): Credential Waterfall, Lopu Apple Watch Recording Automation, Native Push Verification, Recording and AI Subscription Rates, Recording Transcript Quotes, Shared AI Endpoint
 
 ### Community 883 - "PR #898 — JavaScript standards fixtures and browser availability"
-Cohesion: 0.09
-Nodes (23): PR #898 JavaScript Standards Fixtures, Change, Graph refresh limitation, Hosted preview for the source checkpoint, PR #898 — JavaScript standards fixtures and browser availability, Production account installation, Remaining work, Validation checkpoint — 2026-09-23 (+15 more)
+Cohesion: 0.29
+Nodes (7): Change, Graph refresh limitation, Hosted preview for the source checkpoint, PR #898 — JavaScript standards fixtures and browser availability, Production account installation, Remaining work, Validation checkpoint — 2026-09-23
 
 ### Community 884 - "Thing index consolidation — September 2026"
-Cohesion: 0.10
-Nodes (19): Two-Stage Leased Migrations, Canonical Legacy Reader Cutover, Baselines, not estimates, Canonical legacy-reader cutover — 47-index candidate, Entire source plan: optimization decisions, Implementation sequence and acceptance gates, Relationship migration preparation, Shared relationship lookup cutover (+11 more)
+Cohesion: 0.11
+Nodes (18): Two-Stage Leased Migrations, Canonical Legacy Reader Cutover, Canonical legacy-reader cutover — 47-index candidate, Entire source plan: optimization decisions, Implementation sequence and acceptance gates, Relationship migration preparation, Shared relationship lookup cutover, Still required before claiming completion (+10 more)
 
 ### Community 885 - "schema"
 Cohesion: 0.12
 Nodes (16): API, Data model, Debugging trail, PR #63 — /search: MongoDB-grammar query builder + ranked text search + search-by-schema, UI, Verification (live worktree stack, :13710), What shipped, basic() (+8 more)
 
 ### Community 886 - "nativeFileIcons.ts"
-Cohesion: 0.15
-Nodes (18): CommanderIcon(), ResultIcon, CachedIcon, cachedNativeFileIcon(), dequeueNextIcon(), drainNativeIconQueue(), iconCache, iconDataUrl() (+10 more)
+Cohesion: 0.17
+Nodes (14): CachedIcon, dequeueNextIcon(), drainNativeIconQueue(), iconCache, iconDataUrl(), IconJob, NativeFileIconRequest, NativeFileIconResult (+6 more)
 
 ### Community 887 - "PR #1703 — Editable row templates: notification rows"
-Cohesion: 0.29
-Nodes (6): Checks, Decisions, Not checked, PR #1703 — Editable row templates: notification rows, What changed, ShellNotificationRow
+Cohesion: 0.40
+Nodes (4): Checks, Decisions, Not checked, PR #1703 — Editable row templates: notification rows
 
 ### Community 888 - "ordinary-restore.integration.mts"
 Cohesion: 0.09
@@ -5963,9 +5949,9 @@ Nodes (7): Canonical Persistence Codec with Typed Dates, Inert Legacy Tags, and 
 Cohesion: 0.29
 Nodes (7): iOS development and releases, Installed Provisioning Profile Fallback for TestFlight Export, iOS/AGENTS.md App Store Connect Signing Guidance, Apple Distribution Certificate and App Store Profile Sync Before Archive, Explicit Simulator Web URL Build Setting and Info.plist Verification, XcodeGen Generation from iOS/project.yml, TestFlight Upload via the Fastlane Beta Wrapper
 
-### Community 891 - "Marketplaces And App Store"
-Cohesion: 0.40
-Nodes (4): App store, Commerce principles, Marketplaces And App Store, Thing marketplace
+### Community 891 - "previewRetentionSettingsBlocks.ts"
+Cohesion: 0.42
+Nodes (7): action(), element(), field(), inputCss, section(), text(), toggle()
 
 ### Community 892 - "PR #1784: Docs home as a Builder page"
 Cohesion: 0.29
@@ -5979,9 +5965,9 @@ Nodes (15): path, configFiles, Debug, Release, name, packages, AppleFileSync, Th
 Cohesion: 0.16
 Nodes (16): Lopu musing, PR conflict auto-resolver model waterfall API, GitHub Actions Control Plane, Atomic Promotion from Develop to Main, PR #190 Per-Feature Promotion Workflow, PR #192 Promotion Changelog, PR #193 Develop History Protection, PR #194 Mergeability Polling (+8 more)
 
-### Community 895 - "native-password-package.test.cjs"
-Cohesion: 0.25
-Nodes (7): assert, { createRequire }, fromBuilder, { getConfig }, path, projectDir, test
+### Community 895 - "Frontend — data fetching"
+Cohesion: 0.29
+Nodes (7): ChatView re-downloads the entire 40-message page (plus members, emoji map, all reactions) every 4 seconds — no incremental/since parameter, Every read-receipt advance triggers a full messenger list refresh (2 extra GETs) on top of two active polls, Feed page never seeds from the localCache tier — every mount clears to a skeleton and refetches page 1, Frontend — data fetching, PostCard prefetches whole comment threads on mount, one HTTP GET per shipped comment, before comments are even opened, ProfilePage serializes two independent requests: posts wait for the profile fetch to resolve, useRecentReactions fetches the same MRU list once per PostCard AND per CommentRow — no in-flight/module dedupe
 
 ### Community 896 - "PR #206 — Keep feature promotion running across historical Git failures"
 Cohesion: 0.29
@@ -6001,7 +5987,7 @@ Nodes (16): Boundaries with adjacent roadmaps, Candidate contract, First decisio
 
 ### Community 900 - "devices.ts"
 Cohesion: 0.04
-Nodes (133): resolveDeviceMedia(), deviceCredentialHash(), devicePairingProofHash(), findPairingSession(), normalizeBase64UrlBytes(), normalizeDevicePairingNonce(), normalizeDevicePairingPublicKey(), normalizeDevicePairingSignature() (+125 more)
+Nodes (92): bearerCredential(), CanonicalDevicePairingClaim, createDevicePairingSession(), DEVICE_PAIRING_PROOF_VERSION, DEVICE_SESSION_LIFETIME_MS, deviceCredentialHash(), devicePairingProofHash(), ED25519_SPKI_PREFIX (+84 more)
 
 ### Community 901 - "Lopu Credential Vault"
 Cohesion: 0.13
@@ -6015,9 +6001,9 @@ Nodes (15): @remix-run/eslint-config/node, extends, @remix-run/eslint-config, ov
 Cohesion: 0.25
 Nodes (8): PR 601 Storage Migration Readiness, Change, Completed migrations (2026-09-03), Develop, Incident, PR #601 — expose upload-blocking storage migration readiness, Production, Verification
 
-### Community 904 - "Architecture — multi-node, cross-region and real-time"
+### Community 904 - "Web standards Builder app"
 Cohesion: 0.29
-Nodes (7): All real-time messaging is client polling; the open-chat poll refetches the entire page every 4s, Architecture — multi-node, cross-region and real-time, getCurrentUser costs 3-4 sequential Mongo round trips on every authenticated API request, uncached, listMessages re-resolves the same profiles twice and re-reads the viewer's secure blob a third time, bypassing the receipts cache, resolveChatAccess runs two independent point lookups serially on the hottest messenger path, trimRecipient fires a 3-round-trip cap sweep after every single notification emit, Weekly-summary cron runs a serial per-recipient loop of 3 queries + one SES send, up to 2000 times, inside a single Vercel function invocation
+Nodes (7): Web standards Builder app, audit:web-platform, Builder, /platform/runtime.html, /platform/runtime.js, test:web-platform, web-standards suite
 
 ### Community 905 - "PR #156 — Token minter: scoped personal access tokens for AIs, agents & scripts 🪙"
 Cohesion: 0.29
@@ -6027,21 +6013,25 @@ Nodes (7): PR 156: Token minter scoped personal access tokens, Debug notes, PR #
 Cohesion: 0.40
 Nodes (4): Community direct messages never appear in a community, Open questions, What happens, What would close it
 
-### Community 907 - "PR #487 — Add verified multi-target Feature Stacks"
-Cohesion: 0.29
-Nodes (6): Admin CI Control, Feature Stack, PR #487 — Add verified multi-target Feature Stacks, Safety and regression focus, Scope, Validation log
+### Community 907 - "overview.test.mts"
+Cohesion: 0.33
+Nodes (3): dependencies(), thing(), user
 
-### Community 908 - "Android retained-version recovery development"
+### Community 908 - "Thingtime Electron"
 Cohesion: 0.25
-Nodes (8): Android photo backup setup, Android retained-version recovery development, iOS native multipart jobs, iOS native multipart uploads, iOS photo backup setup, Mac photo backup setup, Mac streaming throughput, Priorities before streaming preparation
+Nodes (8): Commands, Historical file export on Mac, Renderer restart verification, Runtime, Separate apps, Stable app: main only, Standalone Thingtime Recovery, Thingtime Electron
 
-### Community 910 - "stringify"
-Cohesion: 0.32
-Nodes (8): pause(), replacer(), safestring(), save(), serialize(), setKnown(), stringifier(), stringify()
+### Community 909 - "Lease"
+Cohesion: 0.05
+Nodes (23): Lease, NativeUploadContinuation, Progress, NativeUploadForegroundService, NativeUploadJobService, NativeUploadStopReceiver, Cost constraints, Design flaws behind it (code as of `origin/main` bca614dd) (+15 more)
 
-### Community 911 - "PR #489 Add Verified Multi-Target Feature Stacks"
-Cohesion: 0.29
-Nodes (7): Capability Manifest, develop Branch, Feature Stack Admin UI, Immutable Dispatch Plan, main Branch, PR #487, PR #489 Add Verified Multi-Target Feature Stacks
+### Community 910 - "PR #64 — Add no-code MongoDB query workbench"
+Cohesion: 0.25
+Nodes (8): PR 64 MongoDB Query Builder Workbench Notes, Follow-up — main refresh and auth return (2026-07-12), Goal, Notes, PR #64 — Add no-code MongoDB query workbench, Server boundary, Verification, What shipped
+
+### Community 911 - "userPresence.ts"
+Cohesion: 0.36
+Nodes (6): createUserPresence(), IDLE_AFTER_MS, Listener, PresenceEnvironment, fixture(), WINDOW_EVENTS
 
 ### Community 912 - "Portable ChatGPT plan connections and Electron local runtime"
 Cohesion: 0.15
@@ -6071,17 +6061,17 @@ Nodes (14): compilerOptions, esModuleInterop, forceConsistentCasingInFileNames, 
 Cohesion: 0.13
 Nodes (11): AWS, AWS Configuration Inventory, S3 Restoration Guide, Media caching and resizing, Private Media Storage and Delivery, Restore an existing or replacement bucket, S3 restoration, Configuration sets (+3 more)
 
-### Community 919 - "PR #714 — Shared Data template controls"
+### Community 919 - "recordingTranscriptRoute.test.mts"
 Cohesion: 0.29
-Nodes (7): PR #714 Shared Data Template Controls, Changes, Contract, Develop delivery and focused main promotion (2026-09-09), Evidence (2026-09-09), PR #714 — Shared Data template controls, Remaining broader-goal work
+Nodes (4): ids(), reads, sent, user
 
 ### Community 920 - "commentProjection.test.mts"
-Cohesion: 0.13
-Nodes (21): actor, aggregates, collection, date, doc(), equal(), matches(), reads (+13 more)
+Cohesion: 0.07
+Nodes (37): Agent GET requests and access requests, Feature capability scopes, For agents: ask, wait, use, For users: approving a request, Names a limited token may save, Read fence (`sandboxReads`), Tests, The `-get` payload (+29 more)
 
-### Community 921 - "LopuVoiceSessionController"
-Cohesion: 0.29
-Nodes (7): Build 27, iOS Permission and Recovery Handling, Lopu Live Activity Widget, Local Audio and Transcript Recovery Files, lopuVoiceVersion, Persisted Chat Endpoint, LopuVoiceSessionController
+### Community 921 - "schemas.ts"
+Cohesion: 0.57
+Nodes (4): getSampleSchemas(), SeedSchema, getCoreSchemas(), getShowcaseSchemas()
 
 ### Community 922 - "with"
 Cohesion: 0.13
@@ -6091,9 +6081,9 @@ Nodes (15): with, branch, depth, detector_handoff, feature_stack_plan_b64, featu
 Cohesion: 0.31
 Nodes (8): assertDaemonCapabilities(), assertDaemonIndexCapabilities(), assertDaemonLoginCapabilities(), DAEMON_INDEX_REQUIREMENTS, DAEMON_LOGIN_REQUIREMENTS, indexChecks, verifyDaemonIndexCapabilities(), verifyDaemonLoginCapabilities()
 
-### Community 925 - "Frontend — data fetching"
-Cohesion: 0.29
-Nodes (7): ChatView re-downloads the entire 40-message page (plus members, emoji map, all reactions) every 4 seconds — no incremental/since parameter, Every read-receipt advance triggers a full messenger list refresh (2 extra GETs) on top of two active polls, Feed page never seeds from the localCache tier — every mount clears to a skeleton and refetches page 1, Frontend — data fetching, PostCard prefetches whole comment threads on mount, one HTTP GET per shipped comment, before comments are even opened, ProfilePage serializes two independent requests: posts wait for the profile fetch to resolve, useRecentReactions fetches the same MRU list once per PostCard AND per CommentRow — no in-flight/module dedupe
+### Community 925 - "copyPortableFiles"
+Cohesion: 0.43
+Nodes (7): artifactHash(), copyPortableFiles(), copyWritable(), hydratePackedGraph(), readPackedGraph(), sha256Parts(), verifyPackedArtifact()
 
 ### Community 926 - "lopu/package.json"
 Cohesion: 0.13
@@ -6140,20 +6130,20 @@ Cohesion: 0.15
 Nodes (14): PR 719 Shared CSS Media Context, 2026-09-09 early-startup recovery, 2026-09-09 integration follow-up, 2026-09-10 develop delivery and main promotion, Contract and scope, Integration with develop c06f8b4, PR #719: shared CSS media context, Release relationship and remaining goal (+6 more)
 
 ### Community 937 - "attachments.ts"
-Cohesion: 0.02
-Nodes (161): Local attachment storage (laptop stand-in for the private bucket), AttachmentAccessViewer, activateSyncAttachmentDedup(), syncAttachmentDedupActive(), countSyncAttachmentDedupPending(), eligible, purgeRedundantAttachmentObject(), runSyncAttachmentDedupMigration() (+153 more)
+Cohesion: 0.01
+Nodes (321): Exact-version sha256-parts-v1 fingerprints through getAttachmentFingerprint, Attachment upload, content, archive, local-object, link, annotate, delete, cleanup, and backfill routes, Attachment regression suite and API capability checks, Attachment endpoint registration procedure, Live attachment checks with seeded local object storage or the Vercel preview bucket, createAttachmentMutationAction upload permission and administrator-enabled public uploads, Where the code lives, Adversarial review round (12-agent workflow, 9 findings → 8 confirmed) (+313 more)
 
 ### Community 938 - "PR #1070 — Lopu defaults and per-chat AI credentials"
 Cohesion: 0.40
 Nodes (5): PR 1070 Lopu defaults and per-chat AI credentials, Behavior, Integration and remaining acceptance, PR #1070 — Lopu defaults and per-chat AI credentials, Verification — 20 October 2026
 
 ### Community 939 - "Attention agency and calm-use baseline"
-Cohesion: 0.15
-Nodes (13): Attention agency and calm-use baseline, Candidate agency contract, Evidence ledger, Feed and session controls, Gaps that keep agency implicit, Measurement without rewarding compulsion, Notification controls, Open decisions (+5 more)
+Cohesion: 0.17
+Nodes (12): Attention agency and calm-use baseline, Candidate agency contract, Evidence ledger, Feed and session controls, Gaps that keep agency implicit, Measurement without rewarding compulsion, Notification controls, Privacy, safety, and abuse boundaries (+4 more)
 
 ### Community 940 - "ref_node_child_process"
 Cohesion: 0.01
-Nodes (158): electronBuilder, electronDir, { identity, qualifier }, installedSigningIdentity(), resolveLocalSigningIdentity(), run(), signingEnvironment, buildScript (+150 more)
+Nodes (137): electronBuilder, electronDir, { identity, qualifier }, installedSigningIdentity(), resolveLocalSigningIdentity(), run(), signingEnvironment, buildScript (+129 more)
 
 ### Community 941 - "14 — Editor.js block drag/drop reordering 🟢"
 Cohesion: 0.29
@@ -6167,10 +6157,6 @@ Nodes (9): appControlThingMatch(), AppLifecycleSessions, AppLifecycleThings, del
 Cohesion: 0.25
 Nodes (13): backwardBoundaryKeys, ClosestEventTarget, EDITOR_JS_NATIVE_TEXT_FIELD_KEYS, editorJsNativeTextFieldKeys, getEditorJsArrowMovement(), getEditorJsTextField(), isAtTrueTextFieldBoundary(), nodeBoundaryLength() (+5 more)
 
-### Community 944 - "Web standards Builder app"
-Cohesion: 0.29
-Nodes (7): Web standards Builder app, audit:web-platform, Builder, /platform/runtime.html, /platform/runtime.js, test:web-platform, web-standards suite
-
 ### Community 945 - "FixtureController"
 Cohesion: 0.10
 Nodes (4): AppDelegate, FixtureController, SceneDelegate, LivePhotoFixture
@@ -6179,13 +6165,13 @@ Nodes (4): AppDelegate, FixtureController, SceneDelegate, LivePhotoFixture
 Cohesion: 0.33
 Nodes (6): CodingKeys, backgroundAuthorized, collectionId, enabledAt, lastObservationAt, scope
 
-### Community 948 - "mail.integration.mts"
+### Community 948 - "ThingtimeBridgeScript"
 Cohesion: 0.33
-Nodes (6): account, call(), command(), disabled, fixtureAccount, save
+Nodes (4): ThingtimeBridgeScript, .lopuChatActivityVersion, .notificationsVersion, .platform
 
-### Community 949 - "verify-demo-apps.mjs"
-Cohesion: 0.20
-Nodes (12): api(), base, check(), cookieHeader(), failures, install(), jar, password (+4 more)
+### Community 949 - "resource-transfer-process.cjs"
+Cohesion: 0.33
+Nodes (5): assert, {governedFetch,governedHash,governedDownload}, http, {once}, {ResourceGovernor}
 
 ### Community 950 - "07 — Cross-tab sync for persisted thingtime state"
 Cohesion: 0.29
@@ -6199,9 +6185,9 @@ Nodes (15): 30 — Resource-conscious reach 🌱, Acceptance criteria, Concrete 
 Cohesion: 0.13
 Nodes (15): 40 — Remix agency and responsible reuse 🧬, Acceptance criteria, Dependencies, Explicit non-goals, First owner decision packet, Goal, Phase 0 — Approve authority before code, Phase 1 — Build one canonical copy plan (+7 more)
 
-### Community 953 - "Precise collection paging and progressive maps"
+### Community 953 - "permissions"
 Cohesion: 0.33
-Nodes (5): Count and distant-page planner diagnosis, Precise collection paging and progressive maps, Problem and behavior, Remaining acceptance boundary, Verification
+Nodes (6): permissions, actions, contents, deployments, issues, pull-requests
 
 ### Community 954 - "createVaultController"
 Cohesion: 0.46
@@ -6213,7 +6199,7 @@ Nodes (13): description, devDependencies, wrangler, wrangler, name, private, scr
 
 ### Community 956 - "inputs"
 Cohesion: 0.07
-Nodes (30): maintenance_manifest_path, maintenance_manifest_sha256, pr_number, refresh_artifact_run_id, retirement_deployment_ids, retirement_dry_run, default, description (+22 more)
+Nodes (30): maintenance_artifact_commit, maintenance_manifest_path, pr_number, refresh_deployment_id, retirement_deployment_ids, retirement_dry_run, default, description (+22 more)
 
 ### Community 957 - "raycast-compat/package.json"
 Cohesion: 0.14
@@ -6224,16 +6210,24 @@ Cohesion: 0.15
 Nodes (14): Protected Preview Controller, PR 597 Multi-Environment Preview Links, 2026-09-03 protected-controller follow-up, Configuration, Outcome, PR #597 — Publish multi-environment preview links on PRs, Safety boundaries, Validation (+6 more)
 
 ### Community 959 - "Agent Browsers and Editable Tasks"
-Cohesion: 0.40
-Nodes (6): Installed Agent-Browser Acceptance, Live Viewing, and Cleanup, Agent Browsers and Editable Tasks, Normal Agent Networking and Supported Credential Access, Origin-Scoped Character Coordination Preflight, Tasks, Todos, and Progress as Editable Things, Native Browser Installations and Task-Owned Claims
+Cohesion: 0.13
+Nodes (19): Installed Agent-Browser Acceptance, Live Viewing, and Cleanup, Agent Browsers and Editable Tasks, Normal Agent Networking and Supported Credential Access, Thingtime API and API Utils as the Data Access Boundary, Archive and Restore Across Thing-Backed Menus, Canonical Thing Action Authorization and Server Reauthorization, Origin-Scoped Character Coordination Preflight, Session, Auth, Email, CI, and Legacy Collections (+11 more)
+
+### Community 960 - "on"
+Cohesion: 0.33
+Nodes (6): on, pull_request, push, workflow_dispatch, branches, paths
 
 ### Community 961 - "React Component"
 Cohesion: 0.21
 Nodes (14): Component.prototype.setState, React Component, ReactNoopUpdateQueue, Eight Landing Directions, Thingtime Launch Celebration, Thingtime Prototype v2 Fable Questionnaire, React Component, React Component (+6 more)
 
-### Community 964 - "on"
+### Community 962 - "Shared Rust index and sync backend"
 Cohesion: 0.33
-Nodes (6): on, pull_request, push, workflow_dispatch, branches, paths
+Nodes (6): P0 — Correct incremental recovery, P0 — Every current Mac entry point, P0 — One durable observation store, P1 — Portable host adapters, Shared Rust index and sync backend, Verification and release gates
+
+### Community 964 - "PR #1617 — Sign-in aliases, and passkeys that name their environment"
+Cohesion: 0.33
+Nodes (5): Debugging notes, PR #1617 — Sign-in aliases, and passkeys that name their environment, Remaining, Verification, Why
 
 ### Community 965 - "Attention agency and calm-use roadmap"
 Cohesion: 0.14
@@ -6263,9 +6257,9 @@ Nodes (16): convert(), optimize(), optimizeJPEG(), optimizeSVG(), optimizeWEBP()
 Cohesion: 0.14
 Nodes (14): Continuous gate before broader work, Dependencies and ownership boundaries, Explicit non-goals, First owner decision packet, Measures, Milestone 0 — Approve the relationship charter, Milestone 1 — Characterize the existing state machine, Milestone 2 — Build one canonical relationship-effects service (+6 more)
 
-### Community 972 - "Build all Thingtime Vercel deployments on GitHub Actions"
+### Community 972 - "PR 1768: Actions: run grants, owner-approved run scopes and delegated runs (M1)"
 Cohesion: 0.33
-Nodes (5): Build all Thingtime Vercel deployments on GitHub Actions, Delivery and recovery, Resulting deployment contract, Staging activation, Verification boundaries
+Nodes (5): Checks, Limits in this milestone, PR 1768: Actions: run grants, owner-approved run scopes and delegated runs (M1), Review, What this does
 
 ### Community 973 - "PR #212 — secure `develop`-target PR previews"
 Cohesion: 0.15
@@ -6280,20 +6274,20 @@ Cohesion: 0.14
 Nodes (13): Sanitized Action Receipt History, Capability Negotiation Recovery, Comment Approval Card Contract, Direct Voice Transcript Recovery, Comment approval card guidance — 2026-09-10, Historical action receipt correction — 2026-09-10, Local URLs, PR #731: Lopu unified conversations, scheduled Things, attachments and discussions (+5 more)
 
 ### Community 976 - "LoopbackPortInspectorError"
-Cohesion: 0.20
+Cohesion: 0.22
 Nodes (7): LoopbackPortInspector, LoopbackPortInspectorError, cannotTerminate, .errorDescription, listenerChanged, LoopbackPortProcess, LoopbackPortInspectorTests
 
 ### Community 977 - "Release Job"
 Cohesion: 0.60
 Nodes (6): Build Matching Signed Recovery Archive Step, Build Signed Notarized Widgets Archive Step, Import Developer ID and Notarization Credentials Step, Publish Complete Release Step, Release Job, Resolve Release Identity Step
 
-### Community 978 - "PR 1227 — Explicit render Components for Things"
-Cohesion: 0.40
-Nodes (4): Contract, Delivery boundaries, PR 1227 — Explicit render Components for Things, Regression coverage and acceptance
+### Community 978 - "PR 1282: Keep Commander indexes fresh without interrupting search"
+Cohesion: 0.29
+Nodes (6): Decisions, Graphify evidence boundary, Installed recovery and acceptance, PR 1282: Keep Commander indexes fresh without interrupting search, Result, Verification retained by the task
 
-### Community 979 - "Shared Rust index and sync backend"
-Cohesion: 0.33
-Nodes (6): P0 — Correct incremental recovery, P0 — Every current Mac entry point, P0 — One durable observation store, P1 — Portable host adapters, Shared Rust index and sync backend, Verification and release gates
+### Community 979 - "PR 1662 — Thingtime Builder app, Builder navigation and plain HTML element presets"
+Cohesion: 0.22
+Nodes (8): Decisions, Known limits, Next, Not checked by hand, PR 1662 — Thingtime Builder app, Builder navigation and plain HTML element presets, Problems found while testing, Request, What shipped
 
 ### Community 980 - "PR #1709: Open a block's menu by right-click, touch long-press or keyboard"
 Cohesion: 0.33
@@ -6343,9 +6337,9 @@ Nodes (14): 47 — Support agency and accountable remedy, Acceptance criteria, C
 Cohesion: 0.14
 Nodes (14): 48 — Change agency and humane product evolution, Acceptance criteria, Concrete next action, Dependencies and ownership boundaries, Goal, Hard stop conditions, Non-goals, Phase 0 — Approve ownership and the first change class (+6 more)
 
-### Community 992 - "Enforce zero TypeScript errors and repair static analysis failures"
-Cohesion: 0.33
-Nodes (6): Behavior and regression coverage, Change and review boundary, Documentation indexing, Enforce zero TypeScript errors and repair static analysis failures, Requested main delivery, Verification
+### Community 992 - "PR #183 — Add automatic AI rebase support for PRs and stacks"
+Cohesion: 0.29
+Nodes (6): PR #183 — Add automatic AI rebase support for PRs and stacks, Rollout, Security and publication boundaries, Verification, What changed, Why this exists
 
 ### Community 993 - "router/package.json"
 Cohesion: 0.15
@@ -6359,17 +6353,17 @@ Nodes (5): CI unit regression correction, Distinct Archive read contract after c
 Cohesion: 0.15
 Nodes (12): compilerOptions, declaration, exactOptionalPropertyTypes, lib, module, moduleResolution, noUncheckedIndexedAccess, resolveJsonModule (+4 more)
 
-### Community 996 - "1.1 `ai-model` things (the model catalog)"
-Cohesion: 0.14
-Nodes (14): verified(), App Suites PR Note, Lopu AI Assistant Design Note, 1.1 `ai-model` things (the model catalog), 1. Data model, 2.1 Files, 2.2 Provider behaviour, 2. Provider layer and tools (+6 more)
+### Community 996 - "PR #612 — Builder round 3: every card opens a dedicated live page (`claude/builder-live-detail-pages`, stacked on #578)"
+Cohesion: 0.29
+Nodes (7): App Suites PR Note, Lopu AI Assistant Design Note, Builder Live Detail Pages PR Note, Merge order, PR #612 — Builder round 3: every card opens a dedicated live page (`claude/builder-live-detail-pages`, stacked on #578), Verification (2026-09-05, worktree stack on 18500), What this PR carries
 
 ### Community 997 - "PR #1679 — Sync the interface style across devices by default"
 Cohesion: 0.33
 Nodes (5): Checks, Decisions and assumptions, PR #1679 — Sync the interface style across devices by default, What changed, Why
 
-### Community 998 - "PR 1747: Record the shared infinite-scroll sentinel check in the docs"
+### Community 998 - "PR #978 — Preserve recorded component definitions in Timeline page versions"
 Cohesion: 0.33
-Nodes (5): Checks, Not checked, PR 1747: Record the shared infinite-scroll sentinel check in the docs, What, Why
+Nodes (5): Behavior and data model, Browser evidence, Limits, PR #978 — Preserve recorded component definitions in Timeline page versions, Validation
 
 ### Community 999 - "PR 1696: Draw the home feed as a Builder page"
 Cohesion: 0.33
@@ -6391,25 +6385,25 @@ Nodes (5): Acceptance boundaries, Behavior, Local and deployment, PR 816 — Lop
 Cohesion: 0.40
 Nodes (5): PR 1038 Device scripts page layout and Mac telemetry, Device capability admission, Installed page layout, PR 1038: Restore full Mac telemetry and center Device scripts pages, Validation
 
-### Community 1004 - "automationSwitches.ts"
-Cohesion: 0.09
-Nodes (33): ACTIVITY_PREFIXES, AUTOMATION_SURFACES, AutomationSurface, AutomationSwitch, automationSwitchFor(), AutomationSwitchId, AutomationSwitchState, CI_WEBHOOK_DETAIL_SWITCH (+25 more)
+### Community 1004 - "useLiveLink.ts"
+Cohesion: 0.17
+Nodes (14): LIVE_SWITCH, applyLiveMessage(), LivePresence, now, states, withLivePresence(), LiveLinkEnvironment, LiveMessage (+6 more)
 
-### Community 1005 - "Batch independent small-file uploads"
-Cohesion: 0.40
-Nodes (4): Batch independent small-file uploads, Built-server smoke harness follow-up, Resulting behavior, Verification and limits
-
-### Community 1006 - "PR #956 — Relational Timeline foundation"
+### Community 1005 - "browserPasswordFill.test.ts"
 Cohesion: 0.33
-Nodes (6): Behavior and storage, Large Thing regression fixed before the first main merge, Main integration after PR #953, PR #956 — Relational Timeline foundation, Remaining accepted scope, Validation checkpoint
+Nodes (4): nativeCalls, pages, requirements, signal()
+
+### Community 1006 - "04 — Authed DB Read + Query 🔴"
+Cohesion: 0.33
+Nodes (5): 04 — Authed DB Read + Query 🔴, Acceptance criteria, Goal, Security notes, What exists (to build on)
 
 ### Community 1007 - "PR #1702 — Builder dark buttons hover like native"
 Cohesion: 0.33
 Nodes (5): Checks, Decision, Not checked, PR #1702 — Builder dark buttons hover like native, What changed
 
-### Community 1008 - "PR #1717 — Schemas page as a Builder page"
-Cohesion: 0.33
-Nodes (5): Checks, Decisions, Found, not changed, Not checked, PR #1717 — Schemas page as a Builder page
+### Community 1008 - "PR 190 — Per-feature develop to main promotion PRs with stacks"
+Cohesion: 0.29
+Nodes (6): Conflict repair, PR 190 — Per-feature develop to main promotion PRs with stacks, Remaining hardening, Resolver control-plane hardening, Verification, Why this repair was needed
 
 ### Community 1009 - "Change agency and humane product evolution roadmap"
 Cohesion: 0.17
@@ -6439,9 +6433,9 @@ Nodes (11): description, devDependencies, wrangler, wrangler, name, private, scr
 Cohesion: 0.15
 Nodes (13): 1. Core journeys before page counts, 2. A bounded conformance target, 3. One language and formatting owner, 4. Choice without surveillance, 5. Accessible content is part of authoring, Accessibility and language-readiness baseline, Evidence ledger, External reference points (+5 more)
 
-### Community 1018 - "PR #174 — Thingtime Messenger platform (`claude/thingtime-messenger-platform-c9c2b5`)"
-Cohesion: 0.33
-Nodes (6): PR #174 — Thingtime Messenger platform, Data model, Debugging log (what bit us and how it ended), Endpoints (23; each = route file + `[...].ts` map + apiDocs entry — the docs entry IS the Nitro registration), PR #174 — Thingtime Messenger platform (`claude/thingtime-messenger-platform-c9c2b5`), Verification
+### Community 1018 - "PR #295 — third-party-app-integration: connect 3rd party apps"
+Cohesion: 0.29
+Nodes (7): Third-Party App Integration PR, 2026-09-09 — shared-index rollout compatibility, Architecture, Known boundaries / future work, PR #295 — third-party-app-integration: connect 3rd party apps, Review rounds, Verification
 
 ### Community 1019 - "pr-1000-protection-2026-11-13/manifest.json"
 Cohesion: 0.15
@@ -6455,9 +6449,9 @@ Nodes (13): Continuous gates, Expansion gates, First owner decision packet, L0 �
 Cohesion: 0.29
 Nodes (10): addRecentSearch(), normalizeCommanderThingtimeCustomEnvironments(), normalizeCommandShortcuts(), normalizedEnvironmentUrl(), normalizedText(), normalizeRecentSearchCommand(), normalizeRecentSearchCommands(), normalizeRecentSearches() (+2 more)
 
-### Community 1022 - "Thingtime Embed SDK"
-Cohesion: 0.12
-Nodes (15): Build and verify, Persistence and conflicts, Public API, Quick start, Security model, Thingtime Embed SDK, PR #57 Thingtime Embed SDK, Secure Embed Editor Bridge (+7 more)
+### Community 1022 - "THINGTIME_EMBED.md"
+Cohesion: 0.20
+Nodes (9): PR #57 Thingtime Embed SDK, Secure Embed Editor Bridge, Thingtime Embed Bundle, Remix README, Deploy Your Own, Development, Thingtime Embed SDK, Remix (+1 more)
 
 ### Community 1023 - "Account restore admission and review planning"
 Cohesion: 0.15
@@ -6487,33 +6481,33 @@ Nodes (12): Attachment Root Context Authorization, Private Independent Copies, R
 Cohesion: 0.33
 Nodes (3): PR #222 — Typecheck ratchet warning-only CI, Purpose, Validation
 
-### Community 1030 - "Index Consolidation Regression Checks"
-Cohesion: 0.33
-Nodes (6): Apple Widgets and Control Centre, Desktop Permission Recovery, Index Consolidation Regression Checks, Lopu Linked-Things Live HTTP Smoke, Recording Recovery and Native Push Regression Checks, Shared Data Thing Template Controls
+### Community 1030 - "Marketplaces And App Store"
+Cohesion: 0.40
+Nodes (4): App store, Commerce principles, Marketplaces And App Store, Thing marketplace
 
-### Community 1031 - "overviewCore.ts"
-Cohesion: 0.08
-Nodes (41): OVERVIEW_SCAN_PAGE, OverviewSearch, OverviewTiming, readAgentOverview(), dependencies(), thing(), user, buildOverview() (+33 more)
+### Community 1031 - "overview.ts"
+Cohesion: 0.19
+Nodes (17): OVERVIEW_SCAN_PAGE, OverviewSearch, OverviewTiming, readAgentOverview(), buildOverview(), decodeOverviewCursor(), normalizedValues(), OVERVIEW_ROLES (+9 more)
 
 ### Community 1032 - "PR 1608: Make every Builder limit a tier setting, unlimited on every tier"
 Cohesion: 0.40
 Nodes (5): Benchmark, Check before merging, PR 1608: Make every Builder limit a tier setting, unlimited on every tier, Tests, What changed
 
-### Community 1033 - "PR #65 — Everything is a thing: satellite collections collapse into things"
-Cohesion: 0.33
-Nodes (5): Implementation trail, PR #65 — Everything is a thing: satellite collections collapse into things, Self-review round 1 (8-finder pass, commit 4b56c57), Shape, Verification highlights (all live against the dev stack)
+### Community 1033 - "Editable Builder definitions and browser Actions"
+Cohesion: 0.40
+Nodes (5): Browser request program, Cursor pagination, Editable Builder definitions and browser Actions, JSON inputs, Verification
 
-### Community 1034 - "PR #715 — iOS Lopu voice recording and Live Activities"
-Cohesion: 0.33
-Nodes (5): Acceptance still requiring an iPhone, Build 25, Evidence, Failure and repair, PR #715 — iOS Lopu voice recording and Live Activities
+### Community 1034 - "maintenance_manifest_sha256"
+Cohesion: 0.40
+Nodes (5): maintenance_manifest_sha256, default, description, required, type
 
 ### Community 1035 - "PR 811 — Shared System vault and OAuth-only Claude"
 Cohesion: 0.33
 Nodes (5): Local verification environment, PR 811 — Shared System vault and OAuth-only Claude, Problem and behavior, Rollout, Validation
 
-### Community 1036 - "PR #201 — Add private S3 post attachments with tier accounting"
-Cohesion: 0.15
-Nodes (12): Authorization boundaries, Cleanup and deletion, Deployment contract, Develop attachment environment (2026-08-09), Develop conflict refresh (2026-08-09), Multipart and race safety, Parent refresh deployment repair (2026-08-10), PR #201 — Add private S3 post attachments with tier accounting (+4 more)
+### Community 1036 - "PR 1219: Custom drawer links and Commander attachments"
+Cohesion: 0.40
+Nodes (4): Composition and storage, PR 1219: Custom drawer links and Commander attachments, Regressions addressed, Verification
 
 ### Community 1037 - "PR #853 — Builder uploads, form saves, SDK docs and scoped lookups"
 Cohesion: 0.33
@@ -6567,9 +6561,9 @@ Nodes (5): Cursor-Backed Comments and Media Search, Shared Franchise List Contro
 Cohesion: 0.33
 Nodes (5): Companion release metadata, PR 1479: transient native authenticator setup review, Remaining acceptance and limits, Result and scope, Verification
 
-### Community 1051 - "Geo-distributing Thingtime — one URL, region-local speed, one source of truth"
-Cohesion: 0.13
-Nodes (15): 1. Where we are today (post PR #157/#159/#161, measured 2026-08-08), 2. Constraints this design must respect, 3. Primitives we already own (this matters — most of the plumbing exists), 4. The shape of the problem: reads vs writes, own-data vs global-data, 5.1 Option A — Read-local, write-global (multi-region replica set) ⭐ recommended next step, 5.2 Option B — A + write forwarding (single-hop remote writes), 5.3 Option C — Zone-sharded Global Cluster ("true" sharding), 5.4 Rejected: per-region independent databases with app-level sync (+7 more)
+### Community 1051 - "PR #844 — Add page context and flexible docking to Lopu"
+Cohesion: 0.29
+Nodes (6): Delivery, Page Context, PR #844 — Add page context and flexible docking to Lopu, Reply Capability 1.12.0, Validation, Flexible Window Docking
 
 ### Community 1052 - "ThingtimeWatch"
 Cohesion: 0.17
@@ -6587,13 +6581,13 @@ Nodes (5): @emotion/cache, defaultEmotionCache, EmotionCacheFactory, getExport()
 Cohesion: 0.17
 Nodes (12): Candidate measures, not approved targets, Core-journey matrix to establish, Evidence-backed next step, Evidence ledger, Failure and abuse cases, Gaps before resource-conscious reach is a contract, Important distinctions, Open owner questions (+4 more)
 
-### Community 1057 - "attachmentCascadeCore.ts"
-Cohesion: 0.47
-Nodes (4): AttachmentCascadeCandidate, AttachmentCascadeCleanupTarget, attachmentCascadeCleanupTargets(), isAttachmentCandidate()
-
-### Community 1058 - "values"
+### Community 1057 - "PR #1708 — Editable row templates: settings section rows"
 Cohesion: 0.40
-Nodes (5): values(), 23 — Custom schema presentation: extend the declarative vocabulary, Done when, How to apply (when a schema needs presentation the vocabulary can't say), The anti-pattern this guards against
+Nodes (4): Checks, Decisions, Not checked, PR #1708 — Editable row templates: settings section rows
+
+### Community 1058 - "PR #207 — Distinguish empty promotion cherry-picks safely"
+Cohesion: 0.40
+Nodes (4): Incident, PR #207 — Distinguish empty promotion cherry-picks safely, Repair, Verification
 
 ### Community 1059 - "Evidence agency and accountable product claims roadmap"
 Cohesion: 0.17
@@ -6615,9 +6609,9 @@ Nodes (12): PR 665 Watch Recording Automation, 2026-09-07 provider quota and cre
 Cohesion: 0.17
 Nodes (11): Behavior, Main integration review and QA — 2026-09-27, PR #954 — Public schemas, uploads and Lopu instructions, Rollout, Validation, PR #957: Account Drafts and Post Templates, PR #959: Action and AI Timeline Provenance, PR #960: Lossless Lopu Inspection (+3 more)
 
-### Community 1064 - "PR 1253: Mac development policy and desktop zoom"
+### Community 1064 - "Database — index coverage and query shape"
 Cohesion: 0.40
-Nodes (4): Outcome and delivery boundary, PR 1253: Mac development policy and desktop zoom, Remaining acceptance, Verification recorded 2026-10-27
+Nodes (5): ciControl readKind sorts on updatedAt, which no thingtime-prefixed index contains, Database — index coverage and query shape, Notification unread count fetches every one of a user's notification documents because readAt is not in the index, People search $or on unindexed displayName scans the whole user partition per keystroke, plus a COLLSCAN of legacy users, postMatch's dual-era $or forces the main feed into a blocking in-memory sort of every matching post
 
 ### Community 1065 - "Failure"
 Cohesion: 0.20
@@ -6627,21 +6621,21 @@ Nodes (9): Failure, destination, .errorDescription, http, identity, incompatible
 Cohesion: 0.50
 Nodes (4): Bounded cloud path observations (2026-10-19), Cloud inventory pages (2026-10-19), Durable bounded conflict-review drafts (2026-10-19), Native paged folder captures — 2026-10-18
 
-### Community 1067 - "Storage incident recovery and release guards"
+### Community 1067 - "PR #326 — Reopen the data-crystal namespace"
 Cohesion: 0.40
-Nodes (5): Implementation, Production incident, 2026-10-29, Scope and base, Storage incident recovery and release guards, Verification and remaining release work
+Nodes (4): Dependency boundary, Final architecture, PR #326 — Reopen the data-crystal namespace, Required release proof
 
-### Community 1068 - "PR 1471 — saved sync receipt and scanner recovery"
+### Community 1068 - "PR #705: Save system events and retain user history"
 Cohesion: 0.40
-Nodes (4): Observed failures, PR 1471 — saved sync receipt and scanner recovery, Repair and safety boundary, Verification and remaining acceptance
+Nodes (4): Boundaries, Cause and correction, PR #705: Save system events and retain user history, Verification
 
 ### Community 1069 - "editorJsRuntimeImports.ts"
 Cohesion: 0.11
 Nodes (7): cacheEditorRuntimes(), loadEditorJsRuntime, loadEditorRuntimeScript(), RuntimeView, runtime, EDITOR_RUNTIME_SLOT, EditorJsRuntime
 
-### Community 1070 - "isNotificationType"
-Cohesion: 0.60
-Nodes (4): NOTIFICATION_TESTS, notificationTestInput(), notificationTypeLabel(), isNotificationType()
+### Community 1070 - "Social previews and search metadata"
+Cohesion: 0.40
+Nodes (5): Builder component SDK, Chat continuity and iOS activity (2026-09-21), Functional component and webpage demos, Lopu message queue, Social previews and search metadata
 
 ### Community 1071 - "Thingtime Pink Icon (SVG source)"
 Cohesion: 0.18
@@ -6651,21 +6645,21 @@ Nodes (12): Thingtime Pink Icon Asset Set, Thingtime Pink Plus/Cross Logo Icon 1
 Cohesion: 0.17
 Nodes (12): Thingtime Logo 100x19 (multicolor pixel wordmark), Thingtime Logo 1024x190 (multicolor pixel wordmark), Thingtime Logo 10x2 (multicolor pixel wordmark), Thingtime Logo 128x24 (multicolor pixel wordmark), Thingtime Logo 200x37 (multicolor pixel wordmark), Thingtime Logo 256x47 (multicolor pixel wordmark), Thingtime Logo 32x6 (multicolor pixel wordmark), Thingtime Logo 5000x926 (multicolor pixel wordmark) (+4 more)
 
-### Community 1073 - "seed-demo-app.mjs"
-Cohesion: 0.73
-Nodes (5): api(), authenticate(), ensureThing(), findOwned(), run()
+### Community 1073 - "Native iOS TestFlight web URL"
+Cohesion: 0.40
+Nodes (5): Commander signed GitHub releases, Native iOS TestFlight web URL, Passkey deployment and Apple app setup, Recovery release catalogue and cloud publishing, Rich text controls development
 
 ### Community 1074 - "PR #1751 — Builder Components page: each card is an editable row template"
 Cohesion: 0.40
 Nodes (4): Checks, Decisions, Not checked, PR #1751 — Builder Components page: each card is an editable row template
 
-### Community 1075 - "timeline-themes.integration.mts"
-Cohesion: 0.47
-Nodes (5): call(), customHeaders, history(), livePayloadBytes, read()
+### Community 1075 - "Thingtime paged backup and restore"
+Cohesion: 0.50
+Nodes (4): Independent S3 backup replica worker, Large selected-tree restore, Paged selected-folder backups, Thingtime paged backup and restore
 
-### Community 1076 - "01 — MongoDB Connection Status ✅"
-Cohesion: 0.33
-Nodes (5): 01 — MongoDB Connection Status ✅, Goal, Possible follow-ups (nice-to-have), Verified, What exists
+### Community 1076 - "58 — Run grants, per-item sharing and roles"
+Cohesion: 0.50
+Nodes (4): 58 — Run grants, per-item sharing and roles, Later milestones, M1 — Tick "may run this Action" for a person or role, M2 — Choose what is included, and reads when a shared page opens
 
 ### Community 1077 - "02 — DB Populate / Seeding 🟡"
 Cohesion: 0.33
@@ -6691,13 +6685,13 @@ Nodes (12): 45 — Youth safety and age-appropriate agency, Acceptance criteria,
 Cohesion: 0.17
 Nodes (11): buildCommand, crons, fluid, framework, git, deploymentEnabled, ignoreCommand, installCommand (+3 more)
 
-### Community 1083 - "contents"
-Cohesion: 0.40
-Nodes (5): permissions, permissions, contents, id-token, permissions
+### Community 1083 - "Service Account Provisioning API"
+Cohesion: 0.12
+Nodes (16): Deploy (owner), Local acceptance, thingtime.com live link Worker, Email verification, Endpoint, Frontend and client usage, Request, Response (+8 more)
 
-### Community 1084 - "Sharing a Builder app with per-viewer data (2026-12-22)"
-Cohesion: 0.40
-Nodes (5): Open questions, Security questions to settle first, Sharing a Builder app with per-viewer data (2026-12-22), The request, What exists today
+### Community 1084 - "repository"
+Cohesion: 0.67
+Nodes (3): repository, type, url
 
 ### Community 1085 - "raycast/.eslintrc.json"
 Cohesion: 0.18
@@ -6727,9 +6721,9 @@ Nodes (3): TestFlightUploadStatusTest, TestFlightUploadStatusTest::Upload, TestF
 Cohesion: 0.18
 Nodes (11): codeSign, embed, package, target, ThingtimeTests, dependencies, dependencies, platform (+3 more)
 
-### Community 1093 - "PR #971 — Keep home History accessible across database selections"
-Cohesion: 0.40
-Nodes (4): Implementation, PR #971 — Keep home History accessible across database selections, Remaining scope, Validation
+### Community 1093 - "Password confirmation preferences"
+Cohesion: 0.67
+Nodes (3): API and storage, Coverage and boundaries, Password confirmation preferences
 
 ### Community 1094 - "24 — Migration-safe continuous availability"
 Cohesion: 0.33
@@ -6751,10 +6745,6 @@ Nodes (11): createLoginUsage(), matchesLoginOrigin(), deliverSuccess(), event(),
 Cohesion: 0.20
 Nodes (10): Feature Stack Capability Manifest, Durable Feature Stack Dispatch, PR #530 Feature Stack Run History, Contract, Outcome, PR #533 — Feature Stack progress heartbeats, CI Progress Endpoint, Validation (+2 more)
 
-### Community 1099 - "managedPlacementWriterTransfer.test.ts"
-Cohesion: 0.60
-Nodes (4): folder(), harness(), source(), time
-
 ### Community 1100 - "PR1052 — Commander Rust indexing and resilient Mac backup verification"
 Cohesion: 0.40
 Nodes (4): Coverage boundaries, PR1052 — Commander Rust indexing and resilient Mac backup verification, Problem and result, Review and validation
@@ -6762,10 +6752,6 @@ Nodes (4): Coverage boundaries, PR1052 — Commander Rust indexing and resilient
 ### Community 1103 - "PR1056 — Resume Mac backup imports across reconnects and restarts"
 Cohesion: 0.40
 Nodes (4): Behavior, Installed acceptance, PR1056 — Resume Mac backup imports across reconnects and restarts, Validation
-
-### Community 1105 - "PR 1478 — source identity diagnosis and bounded batch recovery"
-Cohesion: 0.40
-Nodes (4): Installed evidence, PR 1478 — source identity diagnosis and bounded batch recovery, Scoped recovery, Verification and live boundary
 
 ### Community 1108 - "iOS Approved Download Publication"
 Cohesion: 0.20
@@ -6783,9 +6769,9 @@ Nodes (11): 20 — Versioned experience history: return to any moment 🕰️, A
 Cohesion: 0.18
 Nodes (11): 26 — Community safety and accountable moderation 🛡️, Acceptance criteria, Concrete next action, Dependencies and boundaries, Goal, Phase 0 — Owner decisions, Phase 1 — Immediate personal controls, Phase 2 — Report and case contracts (+3 more)
 
-### Community 1112 - "post-composer-discard-draft-smoke.mjs"
-Cohesion: 0.40
-Nodes (4): parsedOrigin, passes, pw, require
+### Community 1112 - "Failure"
+Cohesion: 0.33
+Nodes (5): Failure, .errorDescription, item, livePhotoResources, noRepresentation
 
 ### Community 1113 - "release"
 Cohesion: 0.40
@@ -6827,13 +6813,13 @@ Nodes (4): Behavior, PR 1494 — Thing browser parent-path pins, Recorded verifi
 Cohesion: 0.20
 Nodes (9): macOS, name, options, deploymentTarget, packages, ThingtimePasswordCore, settings, targets (+1 more)
 
-### Community 1126 - "58 — Run grants, per-item sharing and roles"
-Cohesion: 0.50
-Nodes (4): 58 — Run grants, per-item sharing and roles, Later milestones, M1 — Tick "may run this Action" for a person or role, M2 — Choose what is included, and reads when a shared page opens
+### Community 1126 - "PR 1777: choose what is included, and granted reads on page load (run grants M2)"
+Cohesion: 0.25
+Nodes (7): Access for existing Things, Limits and not verified, Not in this PR, PR 1777: choose what is included, and granted reads on page load (run grants M2), Security review, Summary, Verification
 
 ### Community 1128 - "release"
-Cohesion: 0.29
-Nodes (7): run, release, defaults, if, runs-on, timeout-minutes, shell
+Cohesion: 0.22
+Nodes (9): run, release, id-token, defaults, if, permissions, runs-on, timeout-minutes (+1 more)
 
 ### Community 1129 - "Joyful delight and play agency baseline"
 Cohesion: 0.20
@@ -6843,9 +6829,9 @@ Nodes (10): Bounded first experiment, External design inputs, Gaps this theme ow
 Cohesion: 0.40
 Nodes (5): with, fetch-depth, node-version, persist-credentials, ref
 
-### Community 1131 - "repository"
-Cohesion: 0.67
-Nodes (3): repository, type, url
+### Community 1131 - "PR #383 — Fix Thingtime Recovery SwiftUI startup crash"
+Cohesion: 0.33
+Nodes (5): PR 383 Recovery Startup Crash Fix, Fix, Incident, PR #383 — Fix Thingtime Recovery SwiftUI startup crash, Validation
 
 ### Community 1132 - "PR 1498: private device diagnostics and Photos metadata recovery"
 Cohesion: 0.40
@@ -6855,21 +6841,25 @@ Nodes (4): 14 November production integration, Delivered source, PR 1498: privat
 Cohesion: 0.20
 Nodes (10): PR 866 Isolated Remote Integration Runtime, api.library-request 1.0.0, Classic Blob Workers, IntegrationExample, Isolated Runner, Native Preparation Actions, Opaque-Origin Frames, PR 866 — Isolated remote integration runtime (+2 more)
 
-### Community 1135 - "PR 1675: Profile page rebuilt from Builder blocks behind the interface switch"
-Cohesion: 0.40
-Nodes (4): Not checked, PR 1675: Profile page rebuilt from Builder blocks behind the interface switch, What it delivers, Where this came from
+### Community 1134 - "Develop gateway integration — PR #1224"
+Cohesion: 0.33
+Nodes (6): Develop gateway integration — PR #1224, Follow-up regression, Graph coverage, Rollout boundaries, Scope and ownership, Verification — 2026-10-26
 
-### Community 1136 - "attachmentCore.ts"
-Cohesion: 0.04
-Nodes (70): Decision, PR #1581 — Open untyped and encoded files in Thingtime previews, Problem (2 December 2026), Remaining, Adversarial review round (12-agent workflow, 9 findings → 8 confirmed), Linked attachments (new), PR #496 — Composer toggle badges, linked (URL) attachments, edit-mode media, Round 1 — toggles, edit-add, rename, URL adder placement (+62 more)
+### Community 1135 - "PR 1352 — empty attachment reads and mixed large-folder sync proof"
+Cohesion: 0.33
+Nodes (5): Bounded isolated proof, Cause and correction, Checks and delivery boundaries, Performance evidence and limits, PR 1352 — empty attachment reads and mixed large-folder sync proof
 
-### Community 1139 - "PR #326 — Reopen the data-crystal namespace"
-Cohesion: 0.40
-Nodes (4): Dependency boundary, Final architecture, PR #326 — Reopen the data-crystal namespace, Required release proof
+### Community 1137 - "PR 1364 — Authored rich fields, context menus and map marker controls"
+Cohesion: 0.33
+Nodes (5): Behavior and composition, PR 1364 — Authored rich fields, context menus and map marker controls, Publication and graph evidence, Shared Builder document boundary, Verification
+
+### Community 1139 - "PR #1763 — Post designs: draw a post through a saved Component"
+Cohesion: 0.33
+Nodes (5): Checks, Decisions, Not checked, PR #1763 — Post designs: draw a post through a saved Component, What changed
 
 ### Community 1140 - "waterfallService.ts"
-Cohesion: 0.06
-Nodes (66): AiWaterfallConfig, Personal saved library, Reusable AI model and endpoint waterfall, Rollout and verification, Saved AI Waterfall Library, Stack execution, PR 771 AI Waterfall Selection, Delivered contract (+58 more)
+Cohesion: 0.08
+Nodes (47): Reusable AI model and endpoint waterfall, Rollout and verification, Stack execution, completeWithAiConnections, createAiCompletionService(), input, AI_COMPLETION_REQUIREMENTS, AiCompletionInput (+39 more)
 
 ### Community 1141 - "PR #237 — Add media attachments across conversations"
 Cohesion: 0.20
@@ -6884,8 +6874,8 @@ Cohesion: 0.24
 Nodes (10): Thingtime LinkedIn Banner (1584x396, light pixel-block wordmark with rainbow bar), Thingtime Open Graph Card, Light (1200x630), Thingtime Open Graph Card, Dark (1200x630), Thingtime Pixel Flower Glyph Mark, Thingtime Pixel-Block Rainbow Wordmark, Thingtime Brand Press Kit Asset Set, Thingtime Social Square Card (1080x1080), Thingtime Desktop Wallpaper (1920x1080) (+2 more)
 
 ### Community 1144 - "thingtime-login.js"
-Cohesion: 0.29
-Nodes (8): data(), call(), login(), finish(), onMessage(), randomState(), renderButton(), userinfo()
+Cohesion: 0.33
+Nodes (7): data(), call(), login(), finish(), onMessage(), randomState(), renderButton()
 
 ### Community 1146 - "Built Schema Platform"
 Cohesion: 0.20
@@ -6923,13 +6913,13 @@ Nodes (12): initializePasswordWorkspace(), clearAccount(), clearQr(), decode(), 
 Cohesion: 0.22
 Nodes (9): basedOnDependencyAnalysis, name, outputFiles, script, Thingtime, platform, preBuildScripts, settings (+1 more)
 
-### Community 1156 - "dashboardFailure.ts"
-Cohesion: 0.39
-Nodes (7): CI_DASHBOARD_QUERY_CAPACITY_CODE, CI_DASHBOARD_RETRY_AFTER_SECONDS, CI_DASHBOARD_ROUTE, ciDashboardCapacityFailure(), isCiDashboardSortMemoryError(), MongoLikeError, safeToken()
+### Community 1156 - "requireAdmin"
+Cohesion: 0.02
+Nodes (134): ADMIN_PRIVATE_CACHE_CONTROL, applyAdminPrivateHeaders(), withAdminPrivateResponse(), allowed, blocked, createAdmin(), sampleList(), syncAiProviderModels (+126 more)
 
-### Community 1157 - "PR #207 — Distinguish empty promotion cherry-picks safely"
+### Community 1157 - "PR 42 — Add Electron desktop app shell"
 Cohesion: 0.40
-Nodes (4): Incident, PR #207 — Distinguish empty promotion cherry-picks safely, Repair, Verification
+Nodes (4): Known Follow-Ups, PR 42 — Add Electron desktop app shell, Release Asset Convention, Summary
 
 ### Community 1158 - "PR #53 — Nested data viewer concepts + kind renderers with live /docs/concepts section"
 Cohesion: 0.12
@@ -6943,17 +6933,13 @@ Nodes (9): PR 1409: Device folders and explicit backup start, api.devices 1.16.0
 Cohesion: 0.50
 Nodes (4): backup:vault copy, backup:vault restore-file, backup:vault verify, Portable Backup Storage and Export
 
-### Community 1161 - "Database — index coverage and query shape"
-Cohesion: 0.40
-Nodes (5): ciControl readKind sorts on updatedAt, which no thingtime-prefixed index contains, Database — index coverage and query shape, Notification unread count fetches every one of a user's notification documents because readAt is not in the index, People search $or on unindexed displayName scans the whole user partition per keystroke, plus a COLLSCAN of legacy users, postMatch's dual-era $or forces the main feed into a blocking in-memory sort of every matching post
+### Community 1161 - "PR #550 — Saved Feature Stack run controls"
+Cohesion: 0.33
+Nodes (5): Contract and UI, Outcome, PR #550 — Saved Feature Stack run controls, Safety contract, Verification
 
 ### Community 1162 - "PR #489 — Add verified multi-target Feature Stacks to main"
 Cohesion: 0.40
 Nodes (4): PR #489 — Add verified multi-target Feature Stacks to main, Safety and regression focus, Scope, Validation log
-
-### Community 1163 - "PR #875 — Integration builder pages"
-Cohesion: 0.40
-Nodes (4): Integration Builder Catalog, PR #875 — Integration builder pages, Setup and contracts, Validation
 
 ### Community 1164 - "PR #312 — Media Thing pages and gallery layouts"
 Cohesion: 0.20
@@ -6972,8 +6958,8 @@ Cohesion: 0.36
 Nodes (8): apply, call(), create(), draftAfterMove, history(), read(), remove(), version()
 
 ### Community 1168 - "brandScenes.ts"
-Cohesion: 0.06
-Nodes (65): ChipGroup(), ChipLabel(), ChipOption, BRAND_IMAGERY, BrandImageryItem, brandImageryUrl(), build(), describeAlt() (+57 more)
+Cohesion: 0.03
+Nodes (128): Decisions and open questions, Not done, Page, PR #1537 — Branding: artwork-matched wordmark, 96 ready-to-post pictures, imagery studio, Requests, The curated set, The scene engine, Verification (+120 more)
 
 ### Community 1169 - "PR 1667: Logo menu: switch between native and Builder Thingtime, pick any navigation"
 Cohesion: 0.22
@@ -6987,13 +6973,13 @@ Nodes (8): Boundaries, Cards look follow-up — 2026-09-27, Evolution view follo
 Cohesion: 0.50
 Nodes (4): Ask Lopu Run Status Chat, Controller Companion PR #781, Feature Stack Progress, PR #782 — Clear Feature Stack progress and Ask Lopu
 
-### Community 1172 - "PR #896 — Editable shared app copies with live access checks"
-Cohesion: 0.40
-Nodes (4): Account and source boundaries, PR #896 — Editable shared app copies with live access checks, Remaining conversion work, Validation on 2026-09-23
-
 ### Community 1173 - "PR #903 — Add reusable JavaScript language definitions"
 Cohesion: 0.40
 Nodes (5): Behavior and scope, Delivery, PR #903 — Add reusable JavaScript language definitions, Runtime repairs, Validation and remaining acceptance
+
+### Community 1174 - "PR 57 — Share Thingtime through a single-file embed SDK"
+Cohesion: 0.33
+Nodes (5): Architecture and security, Known follow-ups, PR 57 — Share Thingtime through a single-file embed SDK, Summary, Validation
 
 ### Community 1175 - "PR #635 — Complete Editor.js rich text styling"
 Cohesion: 0.22
@@ -7001,11 +6987,7 @@ Nodes (8): Adaptive toolbar follow-up (2026-09-05), Behaviour, History without l
 
 ### Community 1176 - "LopuModelPicker.tsx"
 Cohesion: 0.04
-Nodes (89): LopuAiDefaults, lopuCredentialPatch(), lopuCredentialView(), models, providers, value, createLopuModelCheckFn(), describeLopuModelCheck() (+81 more)
-
-### Community 1177 - "localAttachmentStorage.ts"
-Cohesion: 0.04
-Nodes (75): Local attachment stand-in (`localAttachmentStorage.ts`), getPrivateS3Config(), PrivateS3Config, PrivateS3ConfigError, ROLE_ARN_RE, abortError(), assertObjectKey(), assertPartNumber() (+67 more)
+Nodes (88): LopuAiDefaults, lopuCredentialPatch(), lopuCredentialView(), models, providers, value, createLopuModelCheckFn(), describeLopuModelCheck() (+80 more)
 
 ### Community 1178 - "safeOrigin"
 Cohesion: 0.34
@@ -7015,17 +6997,17 @@ Nodes (12): createAccountController(), bridgeFrame(), catalog(), connectionTab()
 Cohesion: 0.22
 Nodes (8): Behavior, Final capability version, Measurement limits, November 13 ACL provisioning integration, November 13 relational ACL integration, PR #1462: Drain retired gateway connections, Release sequencing and acceptance, Validation and regression evidence
 
-### Community 1180 - "Social previews and search metadata"
-Cohesion: 0.40
-Nodes (5): Builder component SDK, Chat continuity and iOS activity (2026-09-21), Functional component and webpage demos, Lopu message queue, Social previews and search metadata
+### Community 1180 - "PR #899: Compose editable planner and themed collections"
+Cohesion: 0.33
+Nodes (5): Implementation, Platform rollout, PR #899: Compose editable planner and themed collections, Validation, PR #925: Editable Native Menu Controls
 
 ### Community 1181 - "Subspaces Testing"
 Cohesion: 0.22
 Nodes (9): Builder Editing of Nested Controls and Text, Comments and Saved Preferences, Search Embedded Things, Subspace Membership and Permissions, Assigned Messenger Space and General Channel, Moderated Thing Embeds, Posts and Messages Views, Saved and Embedded Render Components (+1 more)
 
 ### Community 1182 - "19 — Anonymous participants in group chats 🕶️"
-Cohesion: 0.22
-Nodes (9): 19 — Anonymous participants in group chats 🕶️, Create and invite, Done when, Existing anchors, Goal, Honest anonymity boundary, Inside the chat, Required experience (+1 more)
+Cohesion: 0.20
+Nodes (10): 19 — Anonymous participants in group chats 🕶️, Architecture and projection rules, Create and invite, Done when, Existing anchors, Goal, Honest anonymity boundary, Inside the chat (+2 more)
 
 ### Community 1183 - "withPlatformPreset"
 Cohesion: 0.33
@@ -7047,10 +7029,6 @@ Nodes (11): Command(), applyFilter(), applyBasicFilter(), filters, getFilterThum
 Cohesion: 0.25
 Nodes (8): on, pull_request_target, repository_dispatch, schedule, workflow_dispatch, types, types, cron
 
-### Community 1189 - "Preserve native sync retries across Electron IPC"
-Cohesion: 0.50
-Nodes (3): Preserve native sync retries across Electron IPC, Remaining acceptance, Verification
-
 ### Community 1190 - "iOS"
 Cohesion: 0.25
 Nodes (7): Available Actions, Installation, iOS, ios beta, ios build, ios generate, ios upload
@@ -7071,9 +7049,9 @@ Nodes (8): package, target, ThingtimePasswordProvider, dependencies, platform, s
 Cohesion: 0.29
 Nodes (8): path, properties, com.apple.developer.authentication-services.autofill-credential-provider, com.apple.security.app-sandbox, com.apple.security.network.client, keychain-access-groups, entitlements, entitlements
 
-### Community 1195 - "Native iOS TestFlight web URL"
-Cohesion: 0.40
-Nodes (5): Commander signed GitHub releases, Native iOS TestFlight web URL, Passkey deployment and Apple app setup, Recovery release catalogue and cloud publishing, Rich text controls development
+### Community 1195 - "PR 652 Commander App Ranking"
+Cohesion: 0.20
+Nodes (9): PR 652 Commander App Ranking, Catalogue and pin verification, Diagnosis and changes, PR #652: Complete Commander search catalogues, app ranking, and pin toggle, Speed-test follow-up (2026-09-05), Verification, PR #657: Commander search and network repairs, Scope (+1 more)
 
 ### Community 1197 - "Support agency and accountable remedy baseline"
 Cohesion: 0.25
@@ -7087,13 +7065,9 @@ Nodes (7): Behavior, Graph coverage, Guarded sync ancestor deferral and healthy 
 Cohesion: 0.50
 Nodes (3): PR 774 — Widget endpoints and release/recovery integration, Release and recovery, Validation and acceptance
 
-### Community 1202 - ".finish"
-Cohesion: 0.50
-Nodes (3): darken(), lighten(), mix()
-
-### Community 1203 - "verify-feed-algorithms.mjs"
-Cohesion: 0.40
-Nodes (3): minted, posts, suffix
+### Community 1202 - "PR #979 — Preserve recorded components when merging Timeline branches"
+Cohesion: 0.33
+Nodes (5): Behavior and contracts, Browser evidence, PR #979 — Preserve recorded components when merging Timeline branches, Remaining scope, Validation
 
 ### Community 1204 - "Lopu PR Manager"
 Cohesion: 0.25
@@ -7107,25 +7081,17 @@ Nodes (7): Commander Live Search Scope, Inline PostCard Thing Detail, PR #427 �
 Cohesion: 0.25
 Nodes (8): Webpage Attachment Lifecycle, Thingtime Components Catalog, PR #485 Design System Builder, Webpage API, Thingtime Webpage Builder, Integration Library, Local Image and Video Tools, Thingtime Builder and Editable Components
 
-### Community 1207 - "17 — Circles become real 💞"
-Cohesion: 0.40
-Nodes (5): 17 — Circles become real 💞, Explicitly out of scope (v1), Origin, Tests & verification (the bar for the implementing session), What it's for
+### Community 1207 - "Download all attachments — ZIP archives, gallery buttons and share links"
+Cohesion: 0.33
+Nodes (5): Download all attachments — ZIP archives, gallery buttons and share links, Files, Follow-ups (not in this PR), Validation, What shipped
 
 ### Community 1208 - "PR #641: Passkey reliability across login, account switching, settings and iOS"
 Cohesion: 0.25
 Nodes (8): Passkey Reliability PR Note, Native TestFlight follow-up (2026-09-05), PR #641: Passkey reliability across login, account switching, settings and iOS, Problem and behavior, Rollout and remaining acceptance, Validation, Native Passkey Release PR Note, PR #656 — Native passkey release with Watch support
 
-### Community 1209 - "Technical Next Steps"
-Cohesion: 0.25
-Nodes (7): APIs, Data model, Foundations, Security posture, Technical Next Steps, UI, TODO
-
 ### Community 1210 - "PR #735 Shared HTML and Argument Media Promotion"
 Cohesion: 0.25
 Nodes (8): Independent Authorization Guards, Stored Component Arguments, PR #735 Shared HTML and Argument Media Promotion, PR #735 — shared HTML and argument media promotion, Release gates and remaining goal work, Scope and integration, Validation, 2026-09-10, Shared Media Inheritance
-
-### Community 1212 - "macOS system sharing"
-Cohesion: 0.50
-Nodes (4): Acceptance, Build and fork setup, macOS system sharing, Native boundary
 
 ### Community 1213 - "PR 893: Reusable record controls and browser Action composition"
 Cohesion: 0.32
@@ -7136,8 +7102,8 @@ Cohesion: 0.29
 Nodes (8): Address Search Saved Browser Action, Opt-in Authoring Factory, Changes, Conversion boundary, Local State and Cache Binding Isolation, Existing Native Runtime, PR 894: Editable planner, address, and record workflows, Validation
 
 ### Community 1215 - "Brand Logo SEO PR Note"
-Cohesion: 0.25
-Nodes (8): Brand Logo SEO PR Note, Brand Identity, Brand logo SEO — Organization JSON-LD, crawlable logo `<img>`, robots.txt, sitemap, Follow-ups (not in this PR), Indexable Paths, Sitemap Core, Validation, Why
+Cohesion: 0.22
+Nodes (9): Brand Logo SEO PR Note, Brand Identity, Brand logo SEO — Organization JSON-LD, crawlable logo `<img>`, robots.txt, sitemap, Follow-ups (not in this PR), Indexable Paths, Sitemap Core, Validation, What changed (+1 more)
 
 ### Community 1216 - "Trigger and correction"
 Cohesion: 0.25
@@ -7151,10 +7117,6 @@ Nodes (9): with, bundler-cache, if-no-files-found, name, path, persist-credentia
 Cohesion: 0.25
 Nodes (8): Admin CI dashboard and event history, Admin migrations API metrics and capabilities, CI control-plane storage, Repository no-op suppression, CI telemetry retention policy, CI telemetry relocation migration, CI telemetry satellite storage, Things index migration and rebuild
 
-### Community 1221 - "Thingtime paged backup and restore"
-Cohesion: 0.50
-Nodes (4): Independent S3 backup replica worker, Large selected-tree restore, Paged selected-folder backups, Thingtime paged backup and restore
-
 ### Community 1222 - "🧠 Thingtime × Claude — Feature To-Do"
 Cohesion: 0.50
 Nodes (4): Conventions (see `FUNDAMENTALS.md`), ✅ Decisions (locked), Status board, 🧠 Thingtime × Claude — Feature To-Do
@@ -7163,13 +7125,13 @@ Nodes (4): Conventions (see `FUNDAMENTALS.md`), ✅ Decisions (locked), Status b
 Cohesion: 0.36
 Nodes (8): steps, steps, if, name, run, shell, uses, working-directory
 
-### Community 1225 - "Landing pull requests"
-Cohesion: 0.67
-Nodes (3): Landing pull requests, One at a time, One combined pull request (a merge train)
-
 ### Community 1226 - "Tiny UX And Product Polish"
 Cohesion: 0.29
 Nodes (6): Crypto and identity helper polish, Everyday user loops, Lopu as the consistent narrator, Status surfaces, Tiny UX And Product Polish, Vercel dashboard polish
+
+### Community 1227 - "verify-subspace-rename.mjs"
+Cohesion: 0.47
+Nodes (5): account(), manifest, ok(), request(), suffix
 
 ### Community 1228 - "browser-extension/package.json"
 Cohesion: 0.29
@@ -7195,6 +7157,14 @@ Nodes (6): compilerOptions, outDir, rootDir, extends, include, ../../tsconfig.ba
 Cohesion: 0.29
 Nodes (6): compilerOptions, outDir, rootDir, extends, include, ../../tsconfig.base.json
 
+### Community 1235 - ".share"
+Cohesion: 0.25
+Nodes (7): Decision log, Decisions, Nikolaj Frey — Engineer Decisions, Recurring principles (the thinking method), feed(), FIX 2 — applySchema forces an invalid/guaranteed-empty `kind` for builtins  *(CONFIRMED; findings #5, #7)*, Shared app-data (`/api/v1/app-data/shared`, `api/utils/apps/appData.ts`)
+
+### Community 1237 - "Mac range stream"
+Cohesion: 0.40
+Nodes (5): Mac range stream, mobileFolderSource read-range request, MobileSyncStaging.appendStream flushes before checkpoint and preserves unfinished-tail and replay recovery, NodeFolderStreamInput serves sequential 64 KiB XPC pulls, stageMobileCopy negotiates Mac staging 1.1 stage-range over Electron IPC and a length-prefixed helper pipe
+
 ### Community 1239 - "Agent Overview and Task Reporting"
 Cohesion: 0.25
 Nodes (8): Agent Overview and Task Reporting, Agent Overview, Reporting, and Character Capabilities, History Evolution Design Concept, History Timeline Design Concept, History Timeline Interaction Acceptance, Local Media Compression Acceptance, Reusable Local Image and Video Compression, Thingtime Builder Editability Acceptance
@@ -7203,9 +7173,21 @@ Nodes (8): Agent Overview and Task Reporting, Agent Overview, Reporting, and Cha
 Cohesion: 0.29
 Nodes (8): Browser management and remote execution, Browser management and remote execution — 2026-10-23, Device activity controls and quiet refresh, Device dashboard and navigation, Device sync browsing and collapsed settings — 2026-10-22, Device sync library containment and saved locations, Noninteractive Mac adapter transfer regression, Prebuilt-only Vercel deployments
 
+### Community 1243 - "refresh_artifact_run_id"
+Cohesion: 0.40
+Nodes (5): refresh_artifact_run_id, default, description, required, type
+
+### Community 1244 - "PR #1014 — Google login and Gmail actions"
+Cohesion: 0.40
+Nodes (4): Boundaries, PR #1014 — Google login and Gmail actions, Setup and native delivery, Verification — 2026-10-17
+
 ### Community 1246 - "ios-testflight.yml"
-Cohesion: 0.12
-Nodes (12): concurrency, cancel-in-progress, group, name, next_ios_release_number(), ReleaseVersionTest, keys, escapeCommand() (+4 more)
+Cohesion: 0.11
+Nodes (13): concurrency, cancel-in-progress, group, jobs, name, next_ios_release_number(), ReleaseVersionTest, keys (+5 more)
+
+### Community 1247 - "PR 1016: Keyless Claude model sync and workflow persistence"
+Cohesion: 0.40
+Nodes (4): Behavior, PR 1016: Keyless Claude model sync and workflow persistence, Review and rollout, Verification (2026-10-18)
 
 ### Community 1248 - "Exact session, pairing, saved configuration, and private-destination verification for one reservation"
 Cohesion: 0.29
@@ -7226,6 +7208,10 @@ Nodes (3): Editable Target Guard Test, Feed Thing Rendering, Thingtime Machine K
 ### Community 1253 - "Per-feature develop → main promoter"
 Cohesion: 0.67
 Nodes (3): Graphify artifacts, Promotion pull request, Per-feature develop → main promoter
+
+### Community 1254 - "PR 1064 — Upload Mac sync parts through the scoped desktop host"
+Cohesion: 0.40
+Nodes (5): PR 1064 Upload Mac sync parts through the scoped desktop host, PR 1064 — Upload Mac sync parts through the scoped desktop host, Remaining acceptance, Transport and safety, Verification — 2026-10-20
 
 ### Community 1255 - "Thingtime iOS Agent Runbook"
 Cohesion: 0.29
@@ -7263,10 +7249,6 @@ Nodes (8): PR 28: Drawer-based navigation revamp, Adversarial review (25-agent w
 Cohesion: 0.29
 Nodes (6): Current deployment state, Dedicated MongoDB connections and environment gateway defaults, Embed acceptance follow-up — 2026-10-26, Scope and decisions — 2026-10-26, Verification and rollout, Workspace and ownership
 
-### Community 1265 - "PR #26 - Environment-Aware Footer Status Checks"
-Cohesion: 0.29
-Nodes (6): Footer Status UX, Health Checks, PR #26 - Environment-Aware Footer Status Checks, Scroll Restoration, Summary, Verification
-
 ### Community 1266 - "PR 1496 — Render synced file media and open PDFs inside Thingtime"
 Cohesion: 0.29
 Nodes (6): Boundaries and review fixes, Main integration, Main integration — 14 November 2026, PR 1496 — Render synced file media and open PDFs inside Thingtime, Problem and result, Verification
@@ -7287,6 +7269,14 @@ Nodes (18): Action Thing v1 — design (declarative, capability-bounded), API fa
 Cohesion: 0.29
 Nodes (6): Corrected live domain state — 2026-08-12, Current CI direction, Fresh controller evidence — 2026-08-12, PR #200 — Document shared Preview runtime and Production isolation, Refreshed scope, Separate Production drift
 
+### Community 1272 - "PR 1221: Centralize environment API gateways and index readiness"
+Cohesion: 0.40
+Nodes (5): CI docs-route correction, PR 1221: Centralize environment API gateways and index readiness, Result, Rollout and limitations, Verification
+
+### Community 1273 - "PR 1341: Approved provider imports and agent authentication workflows"
+Cohesion: 0.40
+Nodes (4): Delivered behavior, Evidence boundaries and release, PR 1341: Approved provider imports and agent authentication workflows, Verified locally on 2026-11-04
+
 ### Community 1274 - "PR #790: signup invitations with gifted credits"
 Cohesion: 0.38
 Nodes (6): Invitation Capability Contracts, Invitation Claim, Invitation Creation, Invitation Expiry and Refund, PR #790: signup invitations with gifted credits, Invitation Security Model
@@ -7295,9 +7285,13 @@ Nodes (6): Invitation Capability Contracts, Invitation Claim, Invitation Creatio
 Cohesion: 0.29
 Nodes (6): backfill-relationship-unique-keys migration, Included security substrate, PR #325 — Structural relationship uniqueness, Release sequence, Required proof, Protected root uniqueKeys namespace
 
+### Community 1278 - "PR #1706 — Editable row templates: Messages Spaces rows"
+Cohesion: 0.40
+Nodes (4): Checks, Decisions, Not checked, PR #1706 — Editable row templates: Messages Spaces rows
+
 ### Community 1279 - "env"
-Cohesion: 0.29
-Nodes (7): CREDENTIAL_SOURCE, EXPECTED_BUILD_NUMBER, FASTLANE_SKIP_UPDATE_CHECK, RELEASE_OPERATION, THINGTIME_RELEASE_ORIGIN, THINGTIME_WEB_URL, env
+Cohesion: 0.22
+Nodes (9): CREDENTIAL_SOURCE, DEVELOPER_DIR, EXPECTED_BUILD_NUMBER, FASTLANE_SKIP_UPDATE_CHECK, RELEASE_OPERATION, THINGTIME_RELEASE_ORIGIN, THINGTIME_WEB_URL, env (+1 more)
 
 ### Community 1280 - "Backup retention and deletion races"
 Cohesion: 0.67
@@ -7323,10 +7317,6 @@ Nodes (3): Required Web CI contexts, Web CI build and API jobs, Web CI required-
 Cohesion: 0.38
 Nodes (6): Lopu Automatic Continuation, Checkpoint and Receipt Preservation, Continuation Safety Guards, PR #842 — Remove Lopu task caps and auto-continue saved progress, Runtime and rollout scope, Validation
 
-### Community 1287 - "verify-admin-subscriptions.mjs"
-Cohesion: 0.38
-Nodes (5): adminCookie, api(), authCookieFrom(), failures, registerSession()
-
 ### Community 1288 - "PR 895 Editable Linked Records and Copy-Safe App Flows"
 Cohesion: 0.29
 Nodes (7): PR 895 Editable Linked Records and Copy-Safe App Flows, Changes, Conversion boundary, PR 895: Editable linked records and copy-safe app flows, Validation, Copy-Safe App Flows, Opt-in Builder Authoring Factory
@@ -7339,6 +7329,10 @@ Nodes (7): PR #976 Timeline Branch Lookup, PR #977 Visual Builder Branch Editing
 Cohesion: 0.29
 Nodes (7): Boundary browser proof, Capability tests, Installed-74 frontend, Native release coordination, Real-backend full-route proof, Release and restoration limitations, Verification and provenance
 
+### Community 1292 - "PR #664 — Account-tier speed-test allowances"
+Cohesion: 0.40
+Nodes (5): PR 664 Account-tier Speed-test Allowances, Behaviour, Evidence, PR #664 — Account-tier speed-test allowances, Release and local validation
+
 ### Community 1294 - "PR 740 — shared-page load recovery and viewer isolation"
 Cohesion: 0.33
 Nodes (5): Behavior, Focused main promotion, PR 740 — shared-page load recovery and viewer isolation, Remaining broader sharing work, Validation and reconciliation
@@ -7350,6 +7344,10 @@ Nodes (7): Deform Map Image, Embedded PNG Displacement Gradient 2, Displacement 
 ### Community 1297 - "renderLoginButton"
 Cohesion: 0.29
 Nodes (7): guardSandbox, isSandbox, log, optionalScopes, renderLoginButton, requiredScopes, withSession
+
+### Community 1299 - "PR #813: Feed algorithms, discovery and geographic queries"
+Cohesion: 0.40
+Nodes (4): Changes, Graph and delivery, PR #813: Feed algorithms, discovery and geographic queries, Validation
 
 ### Community 1300 - "Media uploads and attachment gallery"
 Cohesion: 0.38
@@ -7379,13 +7377,13 @@ Nodes (6): Local Scalar Controls, Native Actions, PR 870 Functional Demo Forms a
 Cohesion: 0.33
 Nodes (6): Canonical-worker mixed fixture verifies native manager parity, scoped TLS, exact hashes, and reply-loss recovery, api.attachment-content 1.17.2 serves verified empty stored objects as zero-byte HTTP 200 responses, Mac wide and wide-mixed fixture proofs cover 10,003 and 10,033 paths, with mixed hashes, checkpoints, and recovery, pagedRunJournal.queuedFolderPeer reads committed opposite-replica folder input with a bounded revision scan, Deletes-off two-way streaming can defer exact folder pairs after fresh checks while keeping effects and reconciliation guarded, Wide native destinations stream sibling alias checks and gate combined path limits on patched paged, path, and review adapters
 
-### Community 1312 - "verify-pat-tokens.mjs"
-Cohesion: 0.33
-Nodes (4): api(), failures, mintPat(), postRows()
-
 ### Community 1313 - "maintenance_operation"
 Cohesion: 0.33
 Nodes (6): maintenance_operation, default, description, options, required, type
+
+### Community 1314 - "PR #984 — Show a page and its related Things in one Timeline history"
+Cohesion: 0.40
+Nodes (4): Behavior and boundaries, PR #984 — Show a page and its related Things in one Timeline history, Review, Validation — 2026-09-30
 
 ### Community 1317 - "build-bundle.sh script"
 Cohesion: 0.33
@@ -7395,9 +7393,17 @@ Nodes (3): build-and-run.sh script, build-bundle.sh script, verify-location-enti
 Cohesion: 0.33
 Nodes (6): NSExtensionAttributes, NSExtensionPointIdentifier, NSExtensionPrincipalClass, ASCredentialProviderExtensionCapabilities, ASCredentialProviderExtensionShowsConfigurationUI, NSExtension
 
+### Community 1319 - "foundPostIdentity.client.ts"
+Cohesion: 0.50
+Nodes (4): ensureFoundPostBrowserIdentity(), FOUND_POST_BROWSER_COOKIE, FOUND_POST_BROWSER_KEY, validFoundPostBrowserToken()
+
 ### Community 1320 - "Performance TODO"
 Cohesion: 0.40
 Nodes (5): Performance TODO, Notification Recipient Trimming, Messenger Real-time Polling, Route-level Code Splitting, Thingtime Messenger
+
+### Community 1321 - "ChatGPT / Codex MCP Connector"
+Cohesion: 0.50
+Nodes (5): ChatGPT / Codex MCP Connector, MCP App Review Interface, OAuth Connection Flow, Thingtime Capability Workflow, Thingtime MCP Tools
 
 ### Community 1322 - "PR #860: canonical unlisted URLs"
 Cohesion: 0.29
@@ -7407,9 +7413,9 @@ Nodes (7): ACL and Moderation Revalidation, Behavior and boundaries, Canonical U
 Cohesion: 0.33
 Nodes (5): Decisions and boundaries, Limitations, PR #1256: Add dedicated Password Manager and Chromium passkey provider, Scope, Validation
 
-### Community 1324 - "PR #652: Complete Commander search catalogues, app ranking, and pin toggle"
-Cohesion: 0.40
-Nodes (5): Catalogue and pin verification, Diagnosis and changes, PR #652: Complete Commander search catalogues, app ranking, and pin toggle, Speed-test follow-up (2026-09-05), Verification
+### Community 1324 - "838-lopu-expand-link-optimistic-composer.md"
+Cohesion: 0.50
+Nodes (3): Native Expand Links, PR #838 — Optimistic Lopu composer and expand links, Verification
 
 ### Community 1326 - "PR 747 — shared saved action contexts"
 Cohesion: 0.33
@@ -7443,10 +7449,6 @@ Nodes (5): api.builder-workspaces 1.0.1, api.things 1.24.0, PR #876 — Franchis
 Cohesion: 0.50
 Nodes (4): 12 — Multi-emoji reactions, custom emoji picker, optimistic UI 🟢, ✅ Decisions (locked), Goal, Still TODO
 
-### Community 1345 - "maintenance_artifact_commit"
-Cohesion: 0.40
-Nodes (5): maintenance_artifact_commit, default, description, required, type
-
 ### Community 1346 - "PR #315 — claude/fable-five-funtime — overnight feature build"
 Cohesion: 0.29
 Nodes (7): PR 315 Overnight Feature Build, Features / commits, Operational notes (for future overnight loops), PR #315 — claude/fable-five-funtime — overnight feature build, Review-caught bugs (fixed pre-ship), Sequel run (2026-08-19 daytime, owner-requested continuation), Verification
@@ -7455,9 +7457,9 @@ Nodes (7): PR 315 Overnight Feature Build, Features / commits, Operational notes
 Cohesion: 0.33
 Nodes (5): hostIntegrity, mutableSnapshot, originalThing, unsubscribeLater, unsubscribeThrowing
 
-### Community 1351 - "refresh_deployment_id"
-Cohesion: 0.40
-Nodes (5): refresh_deployment_id, default, description, required, type
+### Community 1355 - "PR #943: reusable CSSOM programs and native stylesheet editing"
+Cohesion: 0.50
+Nodes (4): Delivery, Implementation, PR #943: reusable CSSOM programs and native stylesheet editing, Validation
 
 ### Community 1356 - "normalizeCommanderThingtimeClientId"
 Cohesion: 0.50
@@ -7511,17 +7513,13 @@ Nodes (4): CARGO_TARGET_DIR, IPHONEOS_DEPLOYMENT_TARGET, SDKROOT, build-ios.sh s
 Cohesion: 0.40
 Nodes (4): Current verification, PR 1164 — Reusable local-media and editable Builder primitives, Release boundary, Scope — 2026-10-23
 
-### Community 1370 - "PR 1226: Match the final Add drawer row and expose its editable Thing template"
-Cohesion: 0.40
-Nodes (4): Editable Thing integration, PR 1226: Match the final Add drawer row and expose its editable Thing template, Test harness recovery, Verification
-
 ### Community 1371 - "PR 1309 — Thingtime password workspace and device verification"
 Cohesion: 0.40
 Nodes (5): PR 1309: Thingtime password workspace and device verification, Behavior, Delivery boundary, PR 1309 — Thingtime password workspace and device verification, Verification before release
 
-### Community 1372 - "PR #1340: Device sync resource history"
-Cohesion: 0.40
-Nodes (4): PR #1340: Device sync resource history, Problem and resulting behavior, Task provenance, Verification record
+### Community 1374 - "PR #974 — Review and merge versions into named Timeline branches"
+Cohesion: 0.50
+Nodes (4): PR #974 — Review and merge versions into named Timeline branches, Remaining scope, Shared contracts and failure handling, Validation
 
 ### Community 1376 - "depth"
 Cohesion: 0.40
@@ -7574,10 +7572,6 @@ Nodes (5): NSExtensionAttributes, NSExtensionPointIdentifier, NSExtensionPrincip
 ### Community 1389 - "sources"
 Cohesion: 0.50
 Nodes (5): buildPhase, excludes, path, sources, sources
-
-### Community 1393 - "builder-sdk.browser.tsx"
-Cohesion: 0.14
-Nodes (15): App(), assert(), button(), change(), commits, component, field(), router (+7 more)
 
 ### Community 1398 - "1405-codex-backup-resumable-verification-editable-snapshot-review-and-restore.md"
 Cohesion: 0.40
@@ -7927,9 +7921,9 @@ Nodes (5): AI merge-conflict resolver, Lopu PR manager workflow, Merge-conflict 
 Cohesion: 0.40
 Nodes (5): Content-addressed Graphify snapshots, Graphify semantic extraction through local proxy, Graphify snapshot immutability, Graphify snapshot pruning, Graphify repository writer lock
 
-### Community 1651 - "ref_node_crypto"
+### Community 1651 - "portableBackup.ts"
 Cohesion: 0.01
-Nodes (526): Draft and large-content snapshot coverage — 2026-10-18, Historical attachment bytes in account snapshots — 2026-10-18, account-content v1 Snapshot Shape, Account inventory producer, Account profile content and private preferences, Attachment bytes and offline file-version recovery, backup-thing-content@2, backup:vault plan-tree (+518 more)
+Nodes (594): Draft and large-content snapshot coverage — 2026-10-18, Historical attachment bytes in account snapshots — 2026-10-18, Portable Backups, account-content v1 Snapshot Shape, Account inventory producer, Account profile content and private preferences, Attachment bytes and offline file-version recovery, backup-file-folder (+586 more)
 
 ### Community 1972 - "Messenger"
 Cohesion: 0.67
@@ -7960,39 +7954,39 @@ Nodes (4): Social Card Renderer, Social Card Endpoint, Social Preview Model, Soc
   docs/design/claude-design-mockup-v1/index.html · relation: semantically_similar_to
 - `Library Examples Catalog` → `Thingtime Isolated Map SDK Page`  [AMBIGUOUS]
   remix/scripts/library-browser-check.html · relation: conceptually_related_to
+- `Graphify Knowledge Graph Workflow` → `Mobile File Sync Changelog Entries`  [AMBIGUOUS]
+  remix/CHANGELOG.md · relation: conceptually_related_to
+- `Canonical Thingtime Timeline history` → `/api/v1/ai/connections endpoint`  [AMBIGUOUS]
+  MCP/README.md · relation: conceptually_related_to
 - `Graphify Hook Preservation and Local/Vercel Branch Awareness` → `Fresh Worktree Bootstrap and Relative Hooks Path`  [AMBIGUOUS]
   AI_ALL.md · relation: conceptually_related_to
-- `/api/v1/ai/connections endpoint` → `Canonical Thingtime Timeline history`  [AMBIGUOUS]
-  MCP/README.md · relation: conceptually_related_to
 - `Local object storage 1.1.0 signs HTTPS download ranges with a 60-second version- and Range-bound HMAC GET scope` → `Upload-start diagnostic uses the same connection and capabilities with an empty cloud folder`  [AMBIGUOUS]
   docs/feature-map/attachments-and-media.md · relation: conceptually_related_to
 - `Thingtime Commander Raycast Extension` → `Command Icon Image`  [AMBIGUOUS]
   Commander/extensions/raycast/assets/command-icon.png · relation: references
 - `Device Model Identification` → `Private Saved Map Composition Things`  [AMBIGUOUS]
   NOTES/device-location-history.md · relation: conceptually_related_to
-- `Graphify Knowledge Graph Workflow` → `Mobile File Sync Changelog Entries`  [AMBIGUOUS]
-  remix/CHANGELOG.md · relation: conceptually_related_to
 - `Thingtime Pink Logo Master (SVG)` → `Thingtime Confetti Tile Pattern 2048x2048`  [AMBIGUOUS]
   remix/public/branding/presskit/thingtime-confetti-pattern-2048x2048.png · relation: conceptually_related_to
 
 ## Knowledge Gaps
 - **3692 isolated node(s):** `next/core-web-vitals`, `@commander/protocol`, `esbuild`, `tsx`, `../../tsconfig.base.json` (+3687 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 23413 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **700 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 23481 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **699 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Password Manager` connect `ref_react` to `PasswordManager.tsx`, `API endpoints and capabilities`, `things-and-folders.md`, `PhotoLibrary`, `passwords/passwords.ts`, `vaultEnvelope.ts`, `FileSyncOwnerScope`, `useThingtime`, `.store`, `MobileFolderReader`, `connections/providers.ts`, `MobileSyncConnections.tsx`, `org.json.JSONObject`, `.performFolderRequest`?**
-  _High betweenness centrality (0.103) - this node is a cross-community bridge._
+- **Why does `Password Manager` connect `XCTestCase` to `API endpoints and capabilities`, `ref_react`, `things-and-folders.md`, `PhotoLibrary`, `getHomeThingsCollection`, `FileSyncOwnerScope`, `useThingtime`, `.store`, `MobileSyncStaging`, `connections/providers.ts`, `MobileSyncConnections.tsx`, `org.json.JSONObject`, `electronBridge.ts`, `.performFolderRequest`?**
+  _High betweenness centrality (0.089) - this node is a cross-community bridge._
 - **What connects `next/core-web-vitals`, `@commander/protocol`, `esbuild` to the rest of the system?**
   _3692 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `remoteSyncProtocol.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.018314805677299508 - nodes in this community are weakly interconnected._
-- **Why does `FileSyncOwnerScope` connect `FileSyncOwnerScope` to `PhotoLibraryReader`, `FileUploadPartStore`, `NativeBackgroundPhotoUpload`, `NativeDeferredUpload`, `MobileFolderInventory`, `Error`, `Sendable`, `Foundation`, `MobileFolderReader`, `MobileDeviceDiagnostics`, `LiDARUploadOutbox`, `MobileDeviceDiagnosticOutboxTests`, `ManagedFileReplica`, `NativePhotoBackupSummaries`, `ref_react`, `.performFolderRequest`?**
-  _High betweenness centrality (0.074) - this node is a cross-community bridge._
+- **Should `RemoteDeviceSync.tsx` be split into smaller, more focused modules?**
+  _Cohesion score 0.015589930239611768 - nodes in this community are weakly interconnected._
+- **Why does `FileSyncOwnerScope` connect `FileSyncOwnerScope` to `Mac download staging stream (2026-10-17)`, `NativeBackgroundPhotoUpload`, `.info`, `MobileSyncStaging`, `NativeDeferredUploadClient`, `ManagedFileReplica`, `MobileDevicePairing`, `NativePhotoBackupSummaries`, `.performFolderRequest`, `PhotoLibraryReader`, `Sendable`, `Foundation`, `XCTestCase`, `LiDARUploadOutbox`, `MobileFolderInventory`, `NativeDeferredUpload`, `Error`, `MobileDeviceDiagnostics`, `MobileDeviceDiagnosticOutboxTests`?**
+  _High betweenness centrality (0.060) - this node is a cross-community bridge._
 - **Should `json` be split into smaller, more focused modules?**
-  _Cohesion score 0.011713924455360646 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.013167776663920622 - nodes in this community are weakly interconnected._
 
 ### Low-confidence Hints
 _AMBIGUOUS edges — the extractor was unsure. Verify before acting on these._

@@ -13,13 +13,6 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
-- 2026-12-25: **Map markers can keep clear of each other.** With
-  `markerOverlap: "group"` on `tt-mapbox`, markers that would overlap become one
-  marker with their number, tied to a grid of the markers themselves. A child
-  with `part: "overlap"` draws that marker, and the new expression `ranges`
-  writes numbers such as "8, 11-14" (`api.webpages-resolve` 1.39.0,
-  `api.things` 1.88.0, `api.things-update` 1.47.0, `api.actions-run` 1.53.0).
-  **Claude (AI)**
 - 2026-12-24: **Location history costs far less, and you can ask for it.**
   Devices can send many fixes in one request (`api.devices-node-observations`
   1.1.0). An iPhone records when it moves, keeps fixes on the phone and uploads
@@ -46,6 +39,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   sees a filter: shared previews, the directory and copies by other people leave
   it out (`api.algorithms` and `api.algorithms-update` 1.3.0, `api.things-feed`
   1.13.0, `api.things-export` 1.21.0, `api.things-import` 1.18.0).
+- 2026-12-25: **Map markers can keep clear of each other.** With
+  `markerOverlap: "group"` on `tt-mapbox`, markers that would overlap become one
+  marker with their number, tied to a grid of the markers themselves. A child
+  with `part: "overlap"` draws that marker, and the new expression `ranges`
+  writes numbers such as "8, 11-14" (`api.webpages-resolve` 1.39.0,
+  `api.things` 1.88.0, `api.things-update` 1.47.0, `api.actions-run` 1.53.0).
   **Claude (AI)**
 - 2026-12-24: **A turn of Lopu reads the owner's messages and those of the
   credential that asks.** Messages that another access token or app wrote stay
