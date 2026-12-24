@@ -102,11 +102,12 @@ const pin = { id: 'pin', type: 'element', tag: 'button', props: { type: 'button'
 const draft = { id: 'draft', type: 'element', tag: 'input', props: { name: 'draft', 'aria-label': 'Draft for {point.label}', className: 'draft' } };
 const slot = { id: 'slot', type: 'element', tag: 'span', part: 'overlap', value: { ttExpr: ['coalesce', { ttExpr: ['ranges', '{markerGroup.rows}', '$item.point.markerLabel'] }, '{markerGroup.count}'] } };
 const long = { id: 'long', type: 'element', tag: 'span', part: 'overlap', text: 'Places {markerGroup.first.point.markerLabel} to {markerGroup.last.point.markerLabel} are all here' };
-const blocks = (points: unknown[]) => [
+const styled = (map: unknown) => (search.has('styled') ? [{ id: 'style', type: 'element', tag: 'tt-style', props: { rules: [{ selector: '.tt-map-overlap-face', declarations: { background: '#2f6f5e', padding: '10px 14px' } }, { selector: '.tt-map-overlap-grid .pin', declarations: { height: '24px' } }] }, children: map }] : map);
+const blocks = (points: unknown[]) => styled([
 	{ id: 'map', type: 'element', tag: 'tt-mapbox', props: { title: 'Places', vaultId: 'synthetic-vault', height: Math.min(640, window.innerHeight), center: [145, -37], zoom: 10, fitBounds: false, points,
 		...(search.has('overlap') ? { markerOverlap: search.get('overlap') } : {}), onMapClick: [{ op: 'query', params: { place: 'none' } }] },
 	children: [...(search.has('pins') ? [] : [pin, ...(search.has('draft') ? [draft] : [])]), ...(search.has('slot') ? [slot] : []), ...(search.has('long') ? [long] : [])] }
-] as unknown as WebpageBlock[];
+]) as unknown as WebpageBlock[];
 
 const refs = {};
 const Fixture = () => {

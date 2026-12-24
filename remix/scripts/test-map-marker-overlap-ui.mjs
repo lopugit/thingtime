@@ -222,6 +222,16 @@ try {
 	assert.equal(await still.evaluate(() => window.overlapFixture.map.fits.at(-1).duration), 0, 'no camera animation with reduced motion');
 	await still.context().close();
 
+	// A page's own rules win, and a smaller marker in the grid does not flicker back.
+	const styled = await open('overlap=group&slot&styled');
+	const looks = await layout(styled);
+	assert.equal(await styled.locator('.tt-map-overlap-face').evaluate((node) => getComputedStyle(node).backgroundColor), 'rgb(47, 111, 94)');
+	assert.ok(looks.sets[0].face.bottom - looks.sets[0].face.top >= 40);
+	assert.ok(looks.sets[0].members.every(({ top, bottom }) => Math.round(bottom - top) === 24));
+	await settle(styled);
+	assert.deepEqual(await layout(styled), looks, 'the layout rests');
+	await styled.context().close();
+
 	const pins = await open('overlap=group&pins&slot');
 	assertApart(await layout(pins), 'default pins');
 	assert.equal((await layout(pins)).sets[0].text, '11-14');

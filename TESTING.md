@@ -18401,6 +18401,12 @@ separate from deterministic discovery/lease tests.
   and the single line returns. An invalid `routeColor` keeps the default.
 - Overlap two composed markers and bind `markerOrderPath` to `point.selected`:
   the selected one draws on top, and zoom controls stay above every marker.
+- Set `markerOverlap` to `group` and zoom out until markers meet: one marker with
+  their number appears, tied to a grid of the markers (2 by 2 for four). Near the
+  right edge the grid goes left; on a phone a wide grid goes above. Type in a
+  marker's field, zoom in and out: the text and the focus stay. Tab reaches the
+  fixed marker, then its members. Pressing it zooms in on them. No two markers
+  overlap at any zoom. Automated: `npm run test:map-marker-overlap:browser`.
 - On the deployed origin, open a saved map after a successful public-token
   `browser-config` response. Confirm the Mapbox JS and CSS load from same-origin
   Vite assets, the style/tiles load from approved Mapbox service hosts, the
