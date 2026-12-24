@@ -110,8 +110,9 @@ test('what a credential reaches', { skip: !(base && admin && port && mongoUrl) &
 		assert.equal((await turn(auth, { chatId, text: 'Hello' })).status, 200);
 		assert.equal((await change('/update', auth, { chatId, title: 'Renamed' })).status, 200);
 		assert.equal((await chat(chatId))?.name, 'Renamed');
-		assert.equal((await change('/delete', auth, { chatId })).status, 200);
-		assert.equal(await chat(chatId), undefined);
+		const limited = name === 'a token for what is private';
+		assert.equal((await change('/delete', auth, { chatId })).status, limited ? 403 : 200);
+		assert.equal(!!(await chat(chatId)), limited);
 	});
 
 	for (const [name, limits] of [['only what it was granted', GRANTED], ['only what is public', PUBLIC]] as const) await t.test(`chats, for a token that reads ${name}`, async () => {
@@ -150,6 +151,103 @@ test('what a credential reaches', { skip: !(base && admin && port && mongoUrl) &
 		}
 		assert.equal((await change('', await mint(someone, [CHAT]), { direct: true })).data.chat.id, direct.id);
 		assert.equal(await archived(), false);
+	});
+
+	// ── a chat that a credential started, and the owner's words in it ──
+	const BOTH = { ...GRANTED, ...CREATED }, idOf = (auth: Auth) => JSON.parse(Buffer.from(auth.Authorization.split('.')[1], 'base64url').toString()).jti as string;
+	const entry = async (auth: Auth, id: string): Promise<Json | undefined> => (await request('/api/v1/lopu/chats?limit=300', 'GET', undefined, auth)).data.chats.find((one: Json) => one.id === id);
+	const conversation = (id: string) => rows.find({ $or: [{ shareId: id }, { targetId: id }] } as any).sort({ _id: 1 }).toArray();
+	const lopu = (auth: Auth, path: string, body: Json) => request(`/api/v1/lopu/chats${path}`, 'POST', body, auth);
+
+	for (const [name, limits, status] of [['only what it was granted', GRANTED, 404], ['only what is public', PUBLIC, 404], ['only what it created', CREATED, 403], ['only what it was granted and created', BOTH, 404]] as const) await t.test(`the direct chat is the owner's, for a token of ${name}`, async () => {
+		const someone = await person(), own = { Cookie: someone.Cookie }, id = lopuDirectChatId(someone.id), auth = await mint(someone, ALL, limits), said = word();
+		const first = await lopu(auth, '', { direct: true });
+		assert.equal(first.status, status, first.text);
+		assert.equal((await conversation(id)).length, 0);
+		assert.equal((await lopu(own, '', { direct: true })).status, 200);
+		assert.equal((await turn(own, { chatId: id, text: said })).status, 200);
+		// A row from an earlier release may name a credential.
+		for (const stamp of [null, `token:${idOf(auth)}`]) {
+			if (stamp) await rows.updateOne({ shareId: id }, { $set: { writtenBy: stamp } });
+			const kept = await conversation(id), again = await lopu(auth, '', { direct: true });
+			assert.deepEqual([again.status, again.data], [first.status, first.data]);
+			const asked = await turn(auth, { chatId: id, text: 'Hello' });
+			assert.deepEqual([asked.status, asked.read], [status, '']);
+			for (const path of ['/update', '/delete']) assert.equal((await lopu(auth, path, { chatId: id, title: 'Renamed' })).status, status, path);
+			if (limits !== CREATED) assert.equal(await entry(auth, id), undefined);
+			assert.equal((await request('/api/v1/lopu/voice/capture', 'POST', { ownerId: someone.id, sessionId: randomUUID(), eventId: randomUUID(), chatId: id, role: 'user', text: 'Hello' }, auth)).status, 404);
+			assert.ok((await send('/api/v1/lopu/voice/reply', 'POST', { transcribeMode: true, transcript: 'Hello', sessionId: randomUUID(), requestId: randomUUID(), chatId: id }, auth)).text.includes('"error"'));
+			assert.deepEqual(await conversation(id), kept);
+		}
+	});
+
+	await t.test('the direct chat that a credential without limits opens', async () => {
+		const someone = await person(), auth = await mint(someone, [CHAT, VOICE]), id = lopuDirectChatId(someone.id);
+		assert.equal((await lopu(auth, '', { direct: true })).data.chat.id, id);
+		assert.equal((await turn(auth, { chatId: id, text: 'Hello' })).status, 200);
+		const [chatRow, ...others] = (await conversation(id)).filter(({ thingtime }) => !thingtime.includes('chat-member'));
+		assert.equal(chatRow.writtenBy, undefined);
+		assert.ok(others.length && others.every(({ writtenBy }) => writtenBy === `token:${idOf(auth)}`));
+		const open = await mint(someone, ALL, PRIVATE), other = await person();
+		assert.equal((await lopu(open, '', { direct: true })).status, 200);
+		assert.equal((await lopu(await mint(other, ALL, PRIVATE), '', { direct: true })).status, 200);
+	});
+
+	for (const [name, limits] of [['only what it was granted', GRANTED], ['only what is public', PUBLIC], ['only what it was granted and created', BOTH], ['only public things that it created', { ...PUBLIC, ...CREATED }]] as const) await t.test(`the owner writes in the chat of a token that reads ${name}`, async () => {
+		const auth = await mint(owner, ALL, limits), kept = await save('data', { title: word('kept') }), [one, two, said, later] = [word(), word(), word(), word()], chatId = await newChat(auth, one);
+		const ownersWords = async (text: string) => assert.equal((await turn(session, { chatId, text: `${text} ${script({ name: 'get_thing', input: { id: kept.id } })}` })).status, 200);
+		await ownersWords(said);
+		assert.equal((await turn(auth, { chatId, text: two })).status, 200);
+		await ownersWords(later);
+		const holds = (text: string) => [one, two, said, later, kept.crystal.title].map((part) => text.includes(part));
+		const mine = new Set((await rows.find({ targetId: chatId, writtenBy: `token:${idOf(auth)}` }).toArray()).map(({ shareId }) => shareId));
+		const [listed, renamed] = [(await entry(auth, chatId))!, (await lopu(auth, '/update', { chatId, title: 'Renamed' })).data.chat as Json];
+		for (const shown of [listed, renamed]) {
+			assert.ok(mine.has(shown.lastMessage.id));
+			assert.deepEqual([shown.unreadCount, shown.lopu.turns, shown.updatedAt], [0, 2, shown.lastMessage.createdAt]);
+			assert.ok(!shown.myMember.lastReadMessageId || mine.has(shown.myMember.lastReadMessageId));
+		}
+		assert.deepEqual(holds((await turn(auth, { chatId, text: 'Hello' })).read), [true, true, false, false, false]);
+		// Search and the list of messages as Things keep to the same limit.
+		for (const { text } of [await request('/api/v1/things/search', 'POST', { q: said }, auth), await request(`/api/v1/things?target=${chatId}`, 'GET', undefined, auth), await request(`/api/v1/things?id=${chatId}`, 'GET', undefined, auth)]) assert.deepEqual(holds(text).slice(3), [false, false]);
+		assert.equal((await request('/api/v1/things/search', 'POST', { q: said }, auth)).data.things?.length ?? 0, 0);
+		const { status: read } = await request(`/api/v1/chats/messages?chatId=${chatId}`, 'GET', undefined, auth);
+		assert.equal(read, 401);
+		if (!('sandboxReads' in limits)) return;
+		// The owner opens the chat to the token.
+		assert.equal((await request('/api/v1/things/acl', 'POST', { id: chatId, operation: 'add', family: 'token', entries: [`tt:token/${idOf(auth)}`] }, session)).status, 200);
+		await ownersWords(said);
+		assert.equal((await entry(auth, chatId))!.lastMessage.id, (await chat(chatId))!.lastMessage.id);
+		const opened = (await turn(auth, { chatId, text: 'Hello' })).read;
+		assert.deepEqual(holds(opened).slice(0, 4), [true, true, true, true]);
+		// A receipt still names only what the token may read.
+		assert.equal(opened.includes(kept.crystal.title), false);
+	});
+
+	await t.test('the owner writes in the chat of a token without a read limit', async () => {
+		for (const limits of [{}, CREATED, PRIVATE]) {
+			const auth = await mint(owner, ALL, limits), said = word(), chatId = await newChat(auth);
+			await turn(session, { chatId, text: said });
+			assert.ok((await turn(auth, { chatId, text: 'Hello' })).read.includes(said));
+			await turn(session, { chatId, text: said });
+			assert.equal((await entry(auth, chatId))!.lastMessage.id, (await chat(chatId))!.lastMessage.id);
+		}
+	});
+
+	await t.test('a token with a limit deletes a chat that holds only its own messages', async () => {
+		for (const limits of [GRANTED, PUBLIC, PRIVATE, CREATED, BOTH]) {
+			const name = JSON.stringify(limits), auth = await mint(owner, ALL, limits), shared = await newChat(auth), alone = await newChat(auth);
+			await turn(session, { chatId: shared, text: 'Hello' });
+			assert.equal((await lopu(auth, '/update', { chatId: shared, title: 'Renamed' })).status, 200, name);
+			const kept = await conversation(shared);
+			assert.equal((await lopu(auth, '/delete', { chatId: shared })).status, 403, name);
+			assert.deepEqual(await conversation(shared), kept, name);
+			assert.equal((await lopu(auth, '/delete', { chatId: alone })).status, 200, name);
+			assert.equal((await conversation(alone)).length, 0, name);
+		}
+		const auth = await mint(owner, [CHAT]), chatId = await newChat(auth);
+		await turn(session, { chatId, text: 'Hello' });
+		assert.equal((await lopu(auth, '/delete', { chatId })).status, 200);
 	});
 
 	// ── recordings ──
@@ -482,6 +580,7 @@ test('what a credential reaches', { skip: !(base && admin && port && mongoUrl) &
 		assert.equal((await turn(await mint(owner, [CHAT]), { chatId, text: 'Hello' })).status, 200);
 		const granted = await mint(owner, [CHAT, 'things'], GRANTED), mine = await newChat(granted), made = await save('data', { title: word('made') }, {}, granted);
 		await turn(session, { chatId: mine, text: `Run ${script(calls[0], { name: 'get_thing', input: { id: made.id } })}` });
+		assert.equal((await request('/api/v1/things/acl', 'POST', { id: mine, operation: 'add', family: 'token', entries: [`tt:token/${idOf(granted)}`] }, session)).status, 200);
 		const { read } = await turn(granted, { chatId: mine, text: 'Hello' });
 		assert.deepEqual([read.includes(title(kept)), read.includes(title(made))], [false, true]);
 	});
