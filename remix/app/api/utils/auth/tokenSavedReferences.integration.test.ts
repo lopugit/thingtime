@@ -254,7 +254,7 @@ test('a limited token names what it can read', { skip: !base && 'Set TT_SHARED_T
 			const theirs = await save(owner, 'component', control(), limits.visibility === 'hidden' ? LINK : limits.visibility === 'private' ? PRIVATE : PUBLIC, grants ? { tokenAcl: [`tt:token/${token.id}`] } : {});
 			const root = await save(owner, 'webpage', page(part(theirs.id)), PUBLIC);
 			const saved = await patch(token.auth, theirs.id, { crystal: { render: control(answer.id).render } });
-			assert.deepEqual([saved.status, await runs(root.id, answer.id)], [403, false]);
+			assert.deepEqual([saved.status, await runs(root.id, answer.id)], [limits.sandboxReads && !grants ? 404 : 403, false]);
 		});
 		await t.test('a post with an attached Thing', async () => {
 			const linked = await save(owner, 'data', { schema: key, schemaId: schema.id, title: 'kept' }, limits.visibility === 'hidden' ? PRIVATE : LINK);
