@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { createServer } from 'vite';
+import { gotoPage, reloadPage } from './lib/load-page.mjs';
 const require = createRequire(import.meta.url);
 const { ports } = require('./worktree-ports.cjs').resolveDevContext();
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -26,7 +27,7 @@ try{
 async function exercise(context,name){
  const page=await context.newPage();page.setDefaultTimeout(25000);
  page.on('pageerror',e=>console.error('PAGEERROR',e.message));
- await page.goto('http://127.0.0.1:'+ports.web+'/launcher-acceptance',{waitUntil:'domcontentloaded',timeout:120000});
+ await gotoPage(page,'http://127.0.0.1:'+ports.web+'/launcher-acceptance',{waitUntil:'domcontentloaded',timeout:120000});
  const state=page.getByTestId('preference-state');
  await state.waitFor();await assertState(false);
  assert.equal(await page.locator('.lopuLauncher').count(),0,'Fresh preference hides icon');
@@ -37,14 +38,14 @@ async function exercise(context,name){
  // Exercise the ordinary toggle action and reload immediately, without a
  // fixture-only persistence flush or waiting out the provider's debounce.
  await toggle.locator('..').click();
- await page.reload();await assertState(true);
+ await reloadPage(page);await assertState(true);
  await page.getByRole('button',{name:'Full chat',exact:true}).click();
  await page.getByRole('button',{name:'Chat settings',exact:true}).click();
  await assertPanelFits();await page.screenshot({path:join(evidence,name+'-chat-settings.png')});
  await page.keyboard.press('Escape');await page.getByRole('button',{name:'Home',exact:true}).click();
  await page.locator('.lopuLauncher').waitFor();
- await page.reload();await assertState(true);await page.locator('.lopuLauncher').waitFor();
- const second=await context.newPage();await second.goto('http://127.0.0.1:'+ports.web+'/launcher-acceptance');await second.locator('.lopuLauncher').waitFor();
+ await reloadPage(page);await assertState(true);await page.locator('.lopuLauncher').waitFor();
+ const second=await context.newPage();await gotoPage(second,'http://127.0.0.1:'+ports.web+'/launcher-acceptance');await second.locator('.lopuLauncher').waitFor();
  await page.getByRole('button',{name:'User settings',exact:true}).click();
  // User settings uses the real collapsible SettingsSection composition.
  if(!(await toggle.isVisible()))await page.getByText('Lopu 🦄',{exact:true}).click();
@@ -70,7 +71,7 @@ async function exercise(context,name){
   await page.locator('.nav-lopu-button').click();
   await page.getByRole('button',{name:'Chat settings',exact:true}).waitFor();
  }
- await flush();await page.reload();await assertState(false);
+ await flush();await reloadPage(page);await assertState(false);
  assert.equal(await page.locator('.lopuLauncher').count(),0);
  const stored=await page.evaluate(()=>window.launcherEvidence.read());assert.equal(stored.launcher,false);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'No horizontal overflow');
