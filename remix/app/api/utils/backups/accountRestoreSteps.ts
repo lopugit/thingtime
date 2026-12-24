@@ -27,6 +27,7 @@ import { backupHashOperationId, backupJobDigest } from './backupJobCore';
 import type { BackupEngineContext, BackupEngineOutcome, CompletedBackupJob } from './backupJobs';
 import { createResumableHashWorker, type HashCheckpointRef, type ImmutableHashSource } from './resumableHash';
 import { assertOrdinaryRestoreDestination, openReviewedOrdinaryRestoreWriter, ordinaryRestoreTargetId, type OrdinaryRestoreCreation, type OrdinaryRestoreReview } from './ordinaryRestoreTransaction';
+import { isPartIds } from '../things/sharedParts';
 
 const hash = (value: unknown) => { const h = createHash('sha256'); for (const bytes of canonicalJsonBytes(value)) h.update(bytes); return h.digest('hex'); };
 const ZERO = '0'.repeat(64);
@@ -360,7 +361,8 @@ export async function runAccountRestoreStep(ctx: BackupEngineContext, deps: Acco
    if (typeof schema === 'string') crystal.schema = map(await get('resolve', 'schema', schema)).slice(0, 60);
   }
   const record: OrdinaryRestoreCreation = { sourceId: id, input: { shareId: map(id), thingtime: value.kinds, crystal, extended: value.value.extended ?? null,
-   tags: value.value.tags ?? [], geo: value.value.geo ?? null, acl: ['tt:user'], folderId: id === state.sourceRootId || value.value.folderId == null ? state.destination.rootId : map(value.value.folderId) }, ...(value.value.appWritten === true ? { appWritten: true as const } : {}) };
+   tags: value.value.tags ?? [], geo: value.value.geo ?? null, acl: ['tt:user'], folderId: id === state.sourceRootId || value.value.folderId == null ? state.destination.rootId : map(value.value.folderId) }, ...(value.value.appWritten === true ? { appWritten: true as const } : {}),
+   ...(isPartIds(value.value.sharedPartIds) ? { sharedPartIds: value.value.sharedPartIds.map(map) } : {}) };
   const blob = await index.blob(record); await set(blob, 'intent', state.intent++);
   state.graphBytes = (BigInt(state.graphBytes) + BigInt(blob.bytes + 1)).toString(); return save();
  }

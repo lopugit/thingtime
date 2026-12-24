@@ -15,6 +15,7 @@ import {
   LOPU_STREAMED_INPUT_TOOLS,
   LOPU_TOOL_DEFINITIONS,
   LOPU_TOOL_NAMES,
+  LOPU_TOOL_PERMISSIONS,
   MAX_LOPU_TOOL_INPUT_BYTES,
   openAiToolDefinitions,
   runLopuTool,
@@ -24,6 +25,8 @@ import {
 } from './chatTools.ts';
 // @ts-ignore Node executes TypeScript through the repo's tsx test loader.
 import { historicalToolStatus } from '../../../components/Lopu/lopuTurnCore.ts';
+// @ts-ignore Node executes TypeScript through the repo's tsx test loader.
+import { PAT_SCOPE_CATALOG } from '../auth/patScopes.ts';
 
 const viewer = { id: 'user-1', username: 'lopu' };
 
@@ -34,6 +37,22 @@ test('personal tools strip recipient, owner and visibility overrides', () => {
     { ok: true, input: { title: 'Ping', description: '', delivery: 'normal' } });
   assert.deepEqual(validateLopuToolInput('list_reminders', { ownerId: 'other' }), { ok: true, input: {} });
   assert.equal(validateLopuToolInput('create_reminder', { title: 'Later', at: new Date(Date.now() + 300_000).toISOString(), everyMinutes: 1 }).ok, false);
+});
+
+test('every tool says what an access token needs for it', async () => {
+  const known = new Set<string>(PAT_SCOPE_CATALOG.map((scope) => scope.id));
+  assert.deepEqual(LOPU_TOOL_DEFINITIONS.map((tool) => tool.name).filter((name) => !(name in LOPU_TOOL_PERMISSIONS)), []);
+  assert.deepEqual(Object.values(LOPU_TOOL_PERMISSIONS).flatMap((needs) => (needs === 'session' ? [] : needs)).filter((scope) => !known.has(scope)), []);
+  const answer = async (name: string, scopes: string[], live = true) => {
+    const result = await runLopuTool({ id: 't', name, input: {} }, createLopuToolContext(viewer, null, () => {}, { credential: { scopes, live: async () => live } }));
+    return result.ok === true ? 'ok' : result.error;
+  };
+  assert.equal(await answer('list_demos', ['lopu.chat']), 'ok');
+  assert.match(await answer('list_demos', ['lopu.chat'], false), /ended/);
+  assert.match(await answer('list_my_things', ['lopu.chat']), /things\.read/);
+  assert.match(await answer('patch_page', ['lopu.chat', 'things.read']), /things\.update/);
+  assert.match(await answer('install_suite', ['lopu.chat', 'things']), /full session/);
+  assert.match(await answer('not_a_tool', ['lopu.chat', 'things']), /full session/);
 });
 
 test('every tool has a definition with an object schema, and the builder tools stream their input', () => {

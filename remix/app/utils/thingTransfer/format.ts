@@ -27,6 +27,8 @@ export type TransferThing = {
   targetId?: string;
   /** An app's run wrote it, so an import keeps drawing it as plain text. */
   appWritten?: true;
+  /** The parts that readers of this Thing may read through it. Absent = every part. */
+  sharedPartIds?: string[];
 };
 export type TransferAnnotations = { title?: string; description?: string; filenamePreview?: string };
 export const transferAnnotations = (source: TransferAnnotations): TransferAnnotations => ({
@@ -111,8 +113,9 @@ export const validateTransfer = (value: unknown): ThingTransfer => {
   const docs = new Map<string, TransferThing>();
   for (const thing of value.things) {
     if (!object(thing)) return invalid('Invalid Thing');
-    keys(thing, ['id', 'thingtime', 'crystal', 'extended', 'tags', 'folderId', 'targetId', 'appWritten']);
+    keys(thing, ['id', 'thingtime', 'crystal', 'extended', 'tags', 'folderId', 'targetId', 'appWritten', 'sharedPartIds']);
     if (thing.appWritten !== undefined && thing.appWritten !== true) return invalid('Invalid app mark');
+    if (thing.sharedPartIds !== undefined && !strings(thing.sharedPartIds, Number.POSITIVE_INFINITY)) return invalid('Invalid shared parts');
     if (!id(thing.id) || docs.has(thing.id)) return invalid('Invalid or duplicate Thing ID');
     if (!strings(thing.thingtime, 32) || !thing.thingtime.length || !thing.thingtime.every(id)) return invalid('Invalid Thing kinds');
     if (!object(thing.crystal)) return invalid('Invalid Thing content');

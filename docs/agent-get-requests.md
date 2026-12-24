@@ -188,9 +188,26 @@ A PAT with a capability is accepted by the routes that check it through
 delete and network (`lopu.chat`), voice session, capture and reply
 (`lopu.voice`), recordings (`lopu.recordings`) and Action runs
 (`actions.run`). Bearer or `-get` only; each request consumes one use. Action
-runs keep the token's Things fences and never prepare browser Actions. Lopu
-capabilities act as the account and are not narrowed by the Things fences or
-audience; both the minter and the popup say so.
+runs keep the token's Things fences and never prepare browser Actions.
+
+Lopu follows the token's scopes (`api.lopu-chats-reply` 1.28.1). `lopu.chat`
+carries the conversation and the network tools. Things need their own
+permissions, and Lopu then answers as the direct route does, with the token's
+read limits, audience and name rules:
+
+| Ask Lopu to | Also needs |
+| --- | --- |
+| read, search or list Things, or use attached Things | `things.read` |
+| create a Thing, page, Component, Action, schema or data | `things.create` (`things.read` too for a saved schema) |
+| change a Thing | `things.update` (`things.read` too for a page or Component) |
+| delete a Thing | `things.delete` |
+| comment | `things.comment` |
+| run an Action, install an app, use reminders, notifications or files | the owner's full session |
+
+A token confirms its own changes with the grant in the reply. The token is
+checked again before every tool. Personal instructions are used only for the
+owner's own session. `lopu.voice` and `lopu.recordings` act as the account and
+are not narrowed by the Things fences or audience.
 
 Each row has a column per screen. The `token` column feeds Settings → Token
 minter, the agent-request popup, the MCP connection page and token request
@@ -249,6 +266,28 @@ change or remove its name, and can raise its `version` only when the owner has
 no other Thing with that name, or shares that one for editing too. Code:
 `remix/app/api/utils/things/tokenNames.ts`.
 
+## What a limited token may reference
+
+A page, Component or Action shares its owner's parts with its readers. A token
+with `sandboxReads` or one audience, or without `things.read`, may therefore only
+add a reference to a Thing or file that it can read itself, or that everybody can
+read. This covers controls, sources, embedded parts, schemas, steps, capabilities,
+arguments and files, on every route that saves (`api.things` 1.86.3). A missing
+Thing answers the same 403. When the token changes the audience, the rule holds
+for every reference in the document, and in the owner's documents attached to it
+that share its audience. A control whose Action is chosen by a value
+is for the owner's full session. A schema that a capability only names as a label
+may be saved, and is not shared.
+
+After such a save the document records which parts it shares: those it had, what
+that token created itself, and what any later save adds. A name that finds
+another Thing later does not share that Thing; add it again in a full session, or
+make it public. The API does not return the record. Copies, exported files and
+recovered Things keep it. Documents saved before `api.things` 1.86.3, and
+documents that no such token saved, have no record and share every part of their
+owner. Code: `remix/app/api/utils/things/sharedParts.ts` and `recordSharedParts`
+in `remix/app/api/utils/actions/sharedComposition.ts`.
+
 ## Where the code lives
 
 | Concern | Path |
@@ -262,6 +301,7 @@ no other Thing with that name, or shares that one for editing too. Code:
 | Request storage, decisions, token issue | `remix/app/api/utils/agents/tokenRequests.ts` |
 | Routes | `routes/api/v1/user-request-token/`, `user-request-token-status/`, `tokens/requests/` |
 | Names a limited token may save | `remix/app/api/utils/things/tokenNames.ts` |
+| References a limited token may save | `remix/app/api/utils/things/sharedParts.ts`, `actions/sharedComposition.ts` |
 | Read fence | `remix/app/api/utils/things/relationalAcl.ts`, `things.ts`, `auth/patTokens.ts` |
 | Page and dialog | `remix/app/components/AgentRequests/*`, `remix/app/routes/agent-requests.tsx` |
 | Rate limits | `agent-requests.*` in `remix/app/api/utils/rateLimit/config.ts` |

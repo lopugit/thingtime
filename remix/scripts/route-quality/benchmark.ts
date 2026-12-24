@@ -19,14 +19,16 @@ import { HOST_RUN_MS, createWorkGuard } from '../../app/utils/workGuard';
 import { generator, isBetter, referencePlan, scoreOf, type Score, type Travel } from './reference';
 
 type Point = [number, number];
-type Measured = { score: Score; seconds: number; meters: number };
+/** `left`: stops left out with priority 1, 2 and 3 and without one. Older files of references do not have it. */
+type Measured = { score: Score; seconds: number; meters: number; left?: number[] };
 type Result = { id: string; solver: Measured & { ms: number; budgetReached: boolean; problems: number }; reference: Measured & { exact: boolean; problems: number } };
 
 const LAYOUTS = ['suburban', 'regional'] as const;
 const KM = 1 / 111.2; // degrees of latitude, and of longitude at the equator
 
 // ---- Made-up work, shaped like that of somebody with a van and a list of jobs.
-type Shape = { random: () => number; whole: (from: number, to: number) => number; stops: ScheduleStop[]; dateOf: (day: number) => string };
+/** `workHours`: about how much work a good plan gets done in a day, beside the driving. */
+type Shape = { random: () => number; whole: (from: number, to: number) => number; stops: ScheduleStop[]; dateOf: (day: number) => string; days: NonNullable<ScheduleInput['days']>; workHours: number };
 const levels = ({ random, stops }: Shape) => { for (const stop of stops.slice(1)) { const at = random(); if (at < 0.7) stop.priority = at < 0.2 ? 1 : at < 0.45 ? 2 : 3; } };
 const windows = ({ random, whole, stops }: Shape) => { for (const stop of stops.slice(1)) if (random() < 0.25) { const opens = whole(14, 26) / 2; stop.window = { start: toClock(opens * 3600), end: toClock((opens + whole(4, 8) / 2) * 3600) }; } };
 const mustDo = ({ random, whole, stops, dateOf }: Shape) => { for (const stop of stops.slice(1)) if (random() < 0.15) stop.dates = [...new Set(Array.from({ length: whole(1, 3) }, () => dateOf(whole(0, Math.max(2, Math.ceil(stops.length / 8))))))]; };
@@ -51,6 +53,8 @@ const FAMILIES: Record<string, (shape: Shape) => Partial<ScheduleInput> | void> 
 	dates: mustDo,
 	rules,
 	prefer: levels,
+	// Free days for about nine tenths of the work, so somebody has to stay out.
+	'few-days': shape => { levels(shape); const work = shape.stops.reduce((sum, { serviceMinutes = 0 }) => sum + serviceMinutes, 0) / 60; return { days: { ...shape.days, maxDays: Math.max(1, Math.round(work / shape.workHours * 0.9)) } }; },
 	strict: shape => { levels(shape); return { priorityMode: 'strict' }; },
 	tiered: shape => { levels(shape); return { priorityMode: 'tiered' }; },
 	'tiered-a-day-late': shape => { levels(shape); return { priorityMode: 'tiered', priorityTolerance: { days: 1 } }; },
@@ -77,8 +81,8 @@ export function madeUpInput(family: string, layout: typeof LAYOUTS[number], coun
 	});
 	// 4 January 2027 is a Monday.
 	const dateOf = (day: number) => new Date(Date.UTC(2027, 0, 4 + day + 2 * Math.floor(day / 5))).toISOString().slice(0, 10);
-	const more = FAMILIES[family]({ random, whole, stops, dateOf }) ?? {};
-	return { stops, days: { dayStart: '07:00', dayEnd: '17:00', breakMinutes: 30, ...(unlisted ? { startDate: dateOf(0), skipWeekdays: [0, 6] } : { dates: Array.from({ length: count }, (_, day) => dateOf(day)) }) }, ...more };
+	const days = { dayStart: '07:00', dayEnd: '17:00', breakMinutes: 30, ...(unlisted ? { startDate: dateOf(0), skipWeekdays: [0, 6] } : { dates: Array.from({ length: count }, (_, day) => dateOf(day)) }) };
+	return { stops, days, ...FAMILIES[family]({ random, whole, stops, dateOf, days, workHours: suburban ? 7.5 : 4.7 }) };
 }
 
 /** Roads: a detour of a fifth to a half that differs a little by direction, and faster on longer drives. */
@@ -145,6 +149,11 @@ export async function promisesOf(input: ScheduleInput, solve: Solver) {
 }
 export const verified = (input: ScheduleInput, plan: SchedulePlan, references?: References) => verifySchedulePlanIndependently(input, plan, { references, travel: (from, to) => roadBetween(from, to).seconds });
 
+const measured = (input: ScheduleInput, travel: Travel, plan: SchedulePlan): Measured => {
+	const levels = plan.unassigned!.map(({ stopId }) => levelOf(input.stops.find(stop => stop.id === stopId)!));
+	return { ...scoreOf(input, travel, plan), left: [1, 2, 3, Infinity].map(level => levels.filter(other => other === level).length) };
+};
+
 const parts = (id: string) => { const [family, layout, count, seed] = id.split('/'); return { family, layout: layout as typeof LAYOUTS[number], count: Number(count), seed: Number(seed) }; };
 const inputOf = (id: string) => { const { family, layout, count, seed } = parts(id); return madeUpInput(family, layout, count, seed, process.argv.includes('--unlisted')); };
 
@@ -155,7 +164,7 @@ async function runSolver(id: string, solve: Solver): Promise<Result['solver']> {
 	const plan = await solve(input);
 	const ms = Math.round(performance.now() - began);
 	const references = input.priorityMode === 'tiered' ? (await promisesOf(input, solve)).references : undefined;
-	return { ...scoreOf(input, travel, plan), ms, budgetReached: !!plan.budgetReached, problems: verified(input, plan, references).length };
+	return { ...measured(input, travel, plan), ms, budgetReached: !!plan.budgetReached, problems: verified(input, plan, references).length };
 }
 /** Tiered plans are made twice: with levels of its own, and with the days the solver promised. The better one counts. */
 async function runReference(id: string, solve: Solver, seconds: number): Promise<Result['reference']> {
@@ -166,7 +175,7 @@ async function runReference(id: string, solve: Solver, seconds: number): Promise
 	const tiered = input.priorityMode === 'tiered';
 	const stages = new Map<number, SchedulePlan>();
 	const own = referencePlan(input, travel, tiered ? budget / 2 : budget, { stages });
-	const measure = (answer: typeof own, references?: References) => ({ ...scoreOf(input, travel, answer.plan), exact: answer.exact, problems: verified(input, answer.plan, references).length });
+	const measure = (answer: typeof own, references?: References) => ({ ...measured(input, travel, answer.plan), exact: answer.exact, problems: verified(input, answer.plan, references).length });
 	const first = measure(own, tiered ? new Map([...stages].slice(0, -1).map(([level, around]) => [level, { around }])) : undefined);
 	if (!tiered) return first;
 	const { references, promised } = await promisesOf(input, solve);
@@ -189,6 +198,17 @@ function table(results: Result[], label: string, groupOf: (result: Result) => st
 	console.log([`\n| ${label} | Routes | Days, solver / reference | Routes with more days | Distance, median | Distance, worst | Driving time, median | Cost, median | Routes with more left out |`, '| --- | --- | --- | --- | --- | --- | --- | --- | --- |', ...lines].join('\n'));
 }
 
+/** One line for each family in which somebody is left out, by priority. */
+function leftTable(results: Result[]) {
+	const sums = (some: Result[], who: 'solver' | 'reference') => [0, 1, 2, 3].map(at => some.reduce((sum, result) => sum + (result[who].left?.[at] ?? 0), 0));
+	const lines = [...new Set(results.map(({ id }) => parts(id).family))].flatMap(family => {
+		const some = results.filter(({ id, reference }) => parts(id).family === family && reference.left);
+		const [solver, reference] = [sums(some, 'solver'), sums(some, 'reference')];
+		return [...solver, ...reference].some(Boolean) ? [`| ${family} | ${some.length} | ${solver.map((count, at) => `${count} / ${reference[at]}`).join(' | ')} |`] : [];
+	});
+	if (lines.length) console.log(['\n| Stops left out, solver / reference | Routes | Priority 1 | Priority 2 | Priority 3 | No priority |', '| --- | --- | --- | --- | --- | --- |', ...lines].join('\n'));
+}
+
 /** The search against exact answers, and both against the independent verifier. */
 function check() {
 	let wrong = 0;
@@ -197,7 +217,7 @@ function check() {
 		const travel = travelOf(input);
 		const [exact, found] = [true, false].map(proven => {
 			const stages = new Map<number, SchedulePlan>();
-			const answer = referencePlan(input, travel, 1, { exact: proven, stages });
+			const answer = referencePlan(input, travel, 3, { exact: proven, stages });
 			const problems = verified(input, answer.plan, new Map([...stages].slice(0, -1).map(([level, around]) => [level, { around }])));
 			const { score } = scoreOf(input, travel, answer.plan);
 			if (problems.length || Math.abs(score[2] - answer.score[2]) > 0.01 || score[1] !== answer.score[1] || score[0] !== answer.score[0]) { wrong++; console.log(`${family}/${layout}/8/${seed} ${proven ? 'exact' : 'search'}`, answer.score, score, problems); }
@@ -245,6 +265,7 @@ async function main() {
 	table(results, 'Family', ({ id }) => parts(id).family);
 	table(results, 'Stops', ({ id }) => String(parts(id).count));
 	table(results, 'Layout', ({ id }) => parts(id).layout);
+	leftTable(results);
 	const time = results.map(({ solver: { ms } }) => ms);
 	console.log(`\nThe solver took ${median(time)} ms (median), at most ${Math.max(...time)} ms. Broken rules: solver ${results.reduce((sum, { solver: { problems } }) => sum + problems, 0)}, reference ${results.reduce((sum, { reference: { problems } }) => sum + problems, 0)}.`);
 }
