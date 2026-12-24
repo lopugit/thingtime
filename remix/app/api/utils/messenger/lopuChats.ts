@@ -421,10 +421,10 @@ export type LopuWriter = string | null | undefined;
 /** The messages a turn reads: the owner's, and those of the credential that asks. */
 const readBy = (writer: LopuWriter) => ({ writtenBy: { $in: writer ? [null, writer] : [null] } });
 
-/** The ids of the given messages that a turn leaves out, whichever way it finds them. */
-export const messagesOfOthers = async (ids: string[], writer: LopuWriter): Promise<Set<string>> => {
+/** The ids of the given chats and messages that a turn leaves out, whichever way it finds them. */
+export const writtenByOthers = async (ids: string[], writer: LopuWriter): Promise<Set<string>> => {
 	if (!ids.length) return new Set();
-	const rows = await (await getThingsCollection()).find({ shareId: { $in: ids }, thingtime: 'chat-message', writtenBy: { $nin: readBy(writer).writtenBy.$in } } as any).project({ shareId: 1 }).toArray();
+	const rows = await (await getThingsCollection()).find({ shareId: { $in: ids }, thingtime: { $in: ['chat', 'chat-message'] }, writtenBy: { $nin: readBy(writer).writtenBy.$in } } as any).project({ shareId: 1 }).toArray();
 	return new Set(rows.map((row: any) => String(row.shareId)));
 };
 const sameWriter = (row: any, writer: LopuWriter) => (row.writtenBy ?? null) === (writer ?? null);

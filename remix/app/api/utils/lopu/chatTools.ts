@@ -1231,10 +1231,17 @@ const emitThing = (ctx: LopuToolContext, callId: string, thing: PublicThingLike)
 // ---------------------------------------------------------------------------
 // executors
 
-// A chat message that somebody else wrote is no more part of a turn here than in its history.
-const messagesOfOthers = async (ctx: LopuToolContext, things: PublicThingLike[]): Promise<Set<string>> => {
-  const ids = things.filter((thing) => kindOf(thing) === 'chat-message').map(({ id }) => id);
-  return ids.length ? (await import('../messenger/lopuChats')).messagesOfOthers(ids, ctx.credential?.writer) : new Set();
+// A chat or message that somebody else wrote is no more part of a turn here than in its history.
+const writtenByOthers = async (ctx: LopuToolContext, things: PublicThingLike[]): Promise<Set<string>> => {
+  const ids = things.filter((thing) => ['chat', 'chat-message'].includes(kindOf(thing))).map(({ id }) => id);
+  return ids.length ? (await import('../messenger/lopuChats')).writtenByOthers(ids, ctx.credential?.writer) : new Set();
+};
+
+// The preview of a chat repeats its last message, whoever wrote it.
+const withoutPreview = (thing: PublicThingLike): PublicThingLike => {
+  if (kindOf(thing) !== 'chat') return thing;
+  const { lastMessage: _, ...crystal } = thing.crystal ?? {};
+  return { ...thing, crystal };
 };
 
 const runSearchThings = async (deps: ServerDeps, ctx: LopuToolContext, input: { query: string; kinds?: string[]; limit: number }): Promise<LopuToolResult> => {
@@ -1244,7 +1251,7 @@ const runSearchThings = async (deps: ServerDeps, ctx: LopuToolContext, input: { 
     limit: input.limit
   });
   if (result.ok === false) return { ok: false, error: failText(result) };
-  const leftOut = await messagesOfOthers(ctx, result.things as PublicThingLike[]);
+  const leftOut = await writtenByOthers(ctx, result.things as PublicThingLike[]);
   const hits = result.things.filter(({ id }) => !leftOut.has(id)).map((thing) => ({ ...thingSummary(thing as PublicThingLike), snippet: snippetOf(thing as PublicThingLike) }));
   return {
     ok: true,
@@ -1256,8 +1263,8 @@ const runSearchThings = async (deps: ServerDeps, ctx: LopuToolContext, input: { 
 const runGetThing = async (deps: ServerDeps, ctx: LopuToolContext, input: { id: string; path?: string; offset?: number; revision?: string }): Promise<LopuToolResult> => {
   const result = await deps.things.getThing(ctx.viewer, input.id);
   if (result.ok === false) return { ok: false, error: failText(result) };
-  const thing = result.thing as PublicThingLike;
-  if ((await messagesOfOthers(ctx, [thing])).size) return { ok: false, error: 'Thing not found' };
+  const thing = withoutPreview(result.thing as PublicThingLike);
+  if ((await writtenByOthers(ctx, [thing])).size) return { ok: false, error: 'Thing not found' };
   const inspection = parseThingInspection(input);
   if (inspection) {
     const crystalRead = inspectThingCrystal(thing.crystal, inspection);
