@@ -295,6 +295,25 @@ change or remove its name, and can raise its `version` only when the owner has
 no other Thing with that name, or shares that one for editing too. Code:
 `remix/app/api/utils/things/tokenNames.ts`.
 
+## Which Thing answers to a name
+
+When several Things of one owner hold the same name, one order says which of them
+answers (`api.things` 1.87.0). A Thing made by a token that cannot read or change
+everything its owner can, or made as an app's own data, gives way to any other
+holder. It answers only when nobody else holds the name, also when it has a higher
+version. The owner reads `givesWay: true` on it. To use such a Thing in place of
+the older one, the owner renames or deletes the older one, or saves the new
+content in it. Then come the highest version, the newest one and the smallest id.
+
+A reference that is the id of such a Thing means it only when its owner has
+nothing with that name. When only such Things hold the name, the first of them in
+this order answers, not the one with the id.
+
+A limited token cannot change the key or name of an Action, Component, schema or
+page that it did not make: the answer is 403 (`api.things-update` 1.46.5 too). It
+can still change the content, and it can rename what it made. Code:
+`remix/app/api/utils/things/nameOrder.ts`.
+
 ## What a limited token may reference
 
 A page, Component or Action shares its owner's parts with its readers. A token

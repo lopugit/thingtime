@@ -1,6 +1,7 @@
 import { findUserById } from '../auth/users';
 import { getThingsCollection } from '../mongodb/collections';
 import { batchedLookup, batchedThingLookup, withFriendIds, withThingLink, canViewInherited, fail, isFail, mayNamePart, toPublicThings, type Fail, type ThingDoc, type Viewer } from '../things/things';
+import { nameOrderStages } from '../things/nameOrder';
 import { lendsAudience, recordsPart } from '../things/sharedParts';
 import { idComesFirst } from '../webpages/componentResolutionCore';
 import { compositionReferences, computedActionKeys, type CompositionReference } from './sharedCompositionCore';
@@ -81,19 +82,18 @@ export const recordSharedParts = async (token: Viewer, doc: ThingDoc, crystal: R
 const validateAdditions = async (viewer: Viewer, doc: ThingDoc, crystal: Record<string, unknown>, every: boolean, reader = viewer): Promise<Fail | null> => {
 	const found = (value: Record<string, unknown>) => compositionReferences(doc.thingtime || [], value).filter((reference) => every || !reference.unshared);
 	const before = new Set(found(doc.crystal || {}).map(({ kind, ref }) => `${kind}:${ref}`));
-	const collection = await getThingsCollection();
+	const collection = await getThingsCollection(), lookupCache = referenceLookup(collection);
 	for (const { kind, ref, optional } of found(crystal)) {
 		if (kind === 'component' || before.has(`${kind}:${ref}`)) continue;
-		const stored = (match: Record<string, unknown>) => collection.findOne({ thingtime: kind, ...match } as any, { sort: { 'crystal.version': -1, updatedAt: -1 } }) as unknown as Promise<ThingDoc | null>;
-		const byId = await stored({ shareId: ref });
-		const named = kind === 'action' ? { ownerId: doc.ownerId, 'crystal.actionKey': ref } : kind === 'schema' ? { ownerId: { $in: [doc.ownerId, 'system'] }, 'crystal.name': ref } : null;
-		const child = (named && !(byId && idComesFirst(byId, doc.ownerId)) && await stored(named)) || byId;
+		const byId = await lookupCache.byId(kind, ref);
+		const named = kind === 'data' || (byId && idComesFirst(byId, doc.ownerId)) ? null
+			: (await lookupCache.byName(kind, doc.ownerId, ref)) ?? (kind === 'schema' ? await lookupCache.byName(kind, 'system', ref) : null);
+		const child = named || byId;
 		if (!child && optional) continue;
 		if (!child || !(await mayNamePart(viewer, child))) return fail(403, 'Only the owner can include a private dependency you cannot already read');
 	}
 	// A page's args are interpreted by its stored components. Compare the same
 	// contained render contexts on both sides, not raw argument URL strings.
-	const lookupCache = referenceLookup(collection);
 	const previous = await resolveCompositionFromRoot(reader, doc, collection, lookupCache, every);
 	if (isFail(previous)) return previous;
 	const next = await resolveCompositionFromRoot(reader, { ...doc, crystal }, collection, lookupCache, every);
@@ -185,15 +185,16 @@ const referenceLookup = (collection: Awaited<ReturnType<typeof getThingsCollecti
 			const doc = await things(id);
 			return doc && [doc.thingtime].flat().includes(kind) && (!ownerId || doc.ownerId === ownerId) ? doc : null;
 		},
-		/** The newest version that an owner saved under a name. */
-		byName: (kind: string, ownerId: string, name: string): Promise<ThingDoc | null> => {
+		/** The Thing of an owner that answers to a name. */
+		byName: (kind: 'action' | 'component' | 'schema', ownerId: string, name: string): Promise<ThingDoc | null> => {
 			const scope = `${kind}:${ownerId}`, field = `crystal.${kind === 'schema' ? 'name' : `${kind}Key`}`;
 			if (!names.has(scope)) names.set(scope, batchedLookup(async (wanted) => {
 				const found = await collection.aggregate([
 					{ $match: { ownerId, thingtime: kind, [field]: { $in: wanted } } },
-					{ $group: { _id: `$${field}`, docs: { $topN: { n: 1, sortBy: { 'crystal.version': -1, updatedAt: -1, shareId: 1 }, output: '$$ROOT' } } } }
+					...nameOrderStages(kind),
+					{ $group: { _id: `$${field}`, doc: { $first: '$$ROOT' } } }
 				]).toArray();
-				return new Map(found.map(({ _id, docs }) => [_id as unknown as string, docs[0] as ThingDoc]));
+				return new Map(found.map(({ _id, doc }) => [_id as unknown as string, doc as ThingDoc]));
 			}));
 			return names.get(scope)!(name);
 		}
@@ -306,7 +307,7 @@ const resolveCompositionFromRoot = async (
 		let held = false;
 		if (!idFirst) {
 			// The page or part around this one may have written the reference.
-			if (exact) for (const ownerId of path) if (ownerId !== parent.ownerId && ownerId !== exact.ownerId && await stored.byName(kind, ownerId, ref)) held = true;
+			if (exact) for (const ownerId of path) if (ownerId !== parent.ownerId && !idComesFirst(exact, ownerId) && await stored.byName(kind, ownerId, ref)) held = true;
 			queries.push(byId);
 		}
 		for (const query of queries) {

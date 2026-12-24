@@ -1,3 +1,4 @@
+import { answersFirst, givesWay, type NameHolder } from '../../api/utils/things/nameOrder';
 import { idComesFirst } from '../../api/utils/webpages/componentResolutionCore';
 import { actionHttpEndpoint, usesAppDataFolder } from '~/schemas/browserActions';
 import { DEFAULT_FEATURE_LIMITS, isUnlimited, tighterLimit, type FeatureLimits, type LimitValue } from '~/api/utils/subscriptions/featureLimits';
@@ -38,6 +39,7 @@ export type ActionThing = {
 	visibility?: string;
 	createdAt?: string;
 	updatedAt?: string;
+	givesWay?: true;
 };
 
 export const isActionThing = (thing: { thingtime?: unknown } | null | undefined): boolean =>
@@ -187,35 +189,21 @@ export const coerceInputDefault = (raw: string, type: string): unknown => {
 	return text;
 };
 
-// Selects the action a route key refers to from a list: an exact id match
-// wins; otherwise the LATEST revision among actionKey matches (highest
-// crystal.version — mirroring the executor's resolution order) so the
-// inspector shows the same program the executor would run when keys
-// collide across saved revisions.
-export const selectActionByKey = <T extends { id?: string; crystal?: Record<string, unknown> }>(
-	list: T[],
-	key: string
-): T | null => {
-	const byId = list.find((entry) => entry?.id === key);
-	if (byId) return byId;
-	const matches = list.filter((entry) => entry?.crystal?.actionKey === key);
-	if (!matches.length) return null;
-	return matches.reduce((best, entry) => {
-		const bestVersion = typeof best?.crystal?.version === 'number' ? (best.crystal.version as number) : 0;
-		const version = typeof entry?.crystal?.version === 'number' ? (entry.crystal.version as number) : 0;
-		return version > bestVersion ? entry : best;
-	});
-};
+// Selects the action a route key refers to from a list: an exact id match wins,
+// then the Action that a run of that key finds (things/nameOrder.ts), then the id
+// of one that gives way.
+export const selectActionByKey = <T extends NameHolder>(list: T[], key: string): T | null =>
+	list.find((entry) => entry?.id === key && !givesWay(entry)) ?? list.filter((entry) => entry?.crystal?.actionKey === key).sort(answersFirst('action'))[0] ?? list.find((entry) => entry?.id === key) ?? null;
 
 // The Action that a route key means, in the order in which a run finds it: this
-// person's own or Thingtime's by id, their own by key, then another person's by id.
-export const actionForKey = <T extends Pick<ActionThing, 'id' | 'crystal' | 'author'>>(list: T[], key: string, userId: string | null | undefined): T | null => {
+// person's own or Thingtime's by id, their own by key, then any other by id.
+export const actionForKey = <T extends Pick<ActionThing, 'id' | 'crystal' | 'author' | 'givesWay'>>(list: T[], key: string, userId: string | null | undefined): T | null => {
 	const byId = list.find((entry) => entry?.id === key);
 	if (byId && actionIdComesFirst(byId, userId)) return byId;
 	return selectActionByKey(list.filter((entry) => !!userId && entry?.author?.id === userId), key) ?? byId ?? null;
 };
-export const actionIdComesFirst = (action: Pick<ActionThing, 'id' | 'author'>, userId: string | null | undefined): boolean =>
-	idComesFirst({ ownerId: action.author?.id ?? (action.id.startsWith('action-') ? 'system' : null) }, userId);
+export const actionIdComesFirst = (action: Pick<ActionThing, 'id' | 'author' | 'givesWay'>, userId: string | null | undefined): boolean =>
+	idComesFirst({ ownerId: action.author?.id ?? (action.id.startsWith('action-') ? 'system' : null), givesWay: action.givesWay }, userId);
 
 // Does a component's render template bind this action via ttAction? A static
 // scan over the serialized template catches literal bindings (the common

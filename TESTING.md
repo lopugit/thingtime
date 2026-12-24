@@ -492,6 +492,14 @@ Browser tests find Playwright in `MCP/node_modules` or at
       scroll may jump past `threshold`; `target: "self"` hears a scrolling
       child. Only an effect whose own step scrolls stops itself, after 50 runs.
       Covered by `npm --prefix remix run test:builder-parity:browser`.
+- [ ] Rows with `range: true` in `data-tt-modifier-action-inputs`: tick one,
+      Shift click below and above it, sort and Shift click again, then press
+      Shift with Space on a focused row. The rows between, in the order on
+      screen, are ticked; no text stays selected and the row's own action does
+      not run. With the first row filtered out or not drawn (`virtualize`),
+      only the clicked row is ticked. Select all and Remove all change every
+      row at once. One tick draws one row again, not the whole list. Covered by `npm --prefix remix run
+      test:builder-lists:browser` and `localUiAction.test.ts`.
 - [ ] A card folded with `item` and `persist: "local"` is folded in the first
       draw after a reload, for the same viewer, page and list only. It stays
       folded after paging, filtering, a failed or partial load and a change in
@@ -10530,6 +10538,17 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       reference is missing. Open `/actions/<name>`: the Action that is shown is
       the one that Run starts. `test:copy-app:integration`: the copy takes the
       parts of the app's owner, and starts no Action of another person.
+- [ ] Several Things with one name (`api.things` 1.87.0): one order says which of
+      them answers. A Thing made by a limited token gives way to the owner's in
+      both creation orders and with any version, and answers when it is the only
+      one. The same holds when its id is the name. Reactions, comments and saves
+      by other people do not change the answer. A limited token gets 403 when it
+      changes the key or name of an Action, Component, schema or page that it did
+      not make; a save that keeps the name, and its own Things, still save
+      (`tokenNames.integration.test.ts`). Two pages with one key: the page that was created last answers.
+      Run `nameRanking.integration.test.ts` on the same stack, with
+      `TT_SHARED_TEST_MONGO` too: Actions, schemas, Components, pages, routes,
+      profile pages, installed apps, copies and shared pages.
 - [ ] A shared page includes only what its authors and its visitor can read. Run
       `sharedMembership.integration.test.ts` on the same stack: a page's own
       private parts, a public Component and group-shared Things still work for a

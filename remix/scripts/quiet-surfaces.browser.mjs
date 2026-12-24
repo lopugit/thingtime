@@ -76,7 +76,7 @@ try {
    // Drawn from the saved template, not the built-in rows it falls back to.
    await story(page, 'field-rows-customised').getByText('Called', { exact: true }).waitFor();
    let audits = await readAudits(page);
-   assert.equal(audits.length, 15);
+   assert.equal(audits.length, 16);
    if (process.env.TT_QUIET_SURFACES_PRINT) console.log(name, JSON.stringify(audits));
 
    // every "after" screen is inside the budget; every "before" screen is over it somewhere
