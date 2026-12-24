@@ -7,7 +7,8 @@ import { makePng } from '../../../../scripts/seed-fixture.mjs';
 // Lopu follows the token's scopes: a chat may read and save for an access token
 // or a connected app exactly what the same credential may directly. Needs a disposable stack (TT_SHARED_TEST_URL, with an administrator's
 // TT_SHARED_ADMIN_COOKIE) that asks this file for its replies: LOPU_CHAT_PROVIDER=openai, LOPU_OPENAI_TOOLS=text,
-// any OPENAI_API_KEY and OPENAI_BASE_URL=http://127.0.0.1:<TT_LOPU_MODEL_PORT>/v1.
+// any OPENAI_API_KEY and OPENAI_BASE_URL=http://127.0.0.1:<TT_LOPU_MODEL_PORT>/v1. With a dummy OPENAI_API_KEY the
+// stack also needs THINGTIME_MODERATION_PROVIDER=test.
 const base = process.env.TT_SHARED_TEST_URL, admin = process.env.TT_SHARED_ADMIN_COOKIE, port = Number(process.env.TT_LOPU_MODEL_PORT);
 type Json = Record<string, any>;
 type Auth = Record<string, string>;
@@ -261,6 +262,13 @@ test('Lopu answers a token with what the token may do', { skip: !(base && admin 
 		assert.equal(JSON.stringify(events).includes(world.word), false);
 	});
 
+	await t.test('a request id of a note is refused', async () => {
+		const world = await start();
+		for (const auth of [world.owner, await mint(world.owner, [CHAT])]) {
+			const { status, text } = await turn(auth, { requestId: 'note:x', text: 'Hello' });
+			assert.equal(status, 400, text.slice(0, 300));
+		}
+	});
 	await t.test('voice', async (t) => {
 		const world = await start(), auth = await mint(world.owner, ['lopu.voice']);
 		await t.test('a transcript is saved, and nothing else is read', async () => {
