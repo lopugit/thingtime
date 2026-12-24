@@ -68,6 +68,8 @@ export type LopuVoiceReplyDependencies = {
   getPromptSettings?: (ownerId: string) => Promise<LopuPromptSettings>;
 	// the accounting writer (never throws); injectable for tests
 	signal?: AbortSignal;
+	/** The credential that sends the transcript (`ScopedActor.writer`). */
+	writer?: string | null;
 	recordUsage?: (ownerId: string, input: LopuUsageInput) => Promise<LopuDebitResult>;
 };
 
@@ -174,7 +176,7 @@ export async function* streamLopuVoiceReply(ownerId: string, input: LopuVoiceInp
 	const sessionId = normalizeSessionId(input.sessionId);
 	if (input.transcribeMode === true) {
 		const { saveLopuTranscript } = await import('./transcripts');
-		const saved = await saveLopuTranscript(ownerId, { chatId: input.chatId, requestId: input.requestId, transcript, sessionId });
+		const saved = await saveLopuTranscript(ownerId, { chatId: input.chatId, requestId: input.requestId, transcript, sessionId, writer: deps.writer });
 		const page = saved.page;
 		yield { type: 'meta', mode: 'transcribe', sessionId, chatId: saved.chatId };
 		yield { type: 'quote', text: transcript, page };

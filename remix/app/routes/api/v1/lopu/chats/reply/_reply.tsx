@@ -265,7 +265,7 @@ export const replyAsUser = async (request: Request, user: ScopedActor['user'] | 
   if (input.accessMode !== undefined && !isLopuAccessActor(await resolveActionActor(), user.id)) return json({ ok: false, error: 'Change chat access from your first-party account session' }, { status: 403 });
   // A token or connected app keeps its own scopes and limits in the whole reply.
   const actor = execution.actor;
-  const pat = actor && actor.kind !== 'account' ? actor.pat : null;
+  const pat = actor && actor.kind !== 'account' ? actor.pat : null, writer = actor?.writer;
   const credential = actor && pat ? { scopes: pat.scopes, live: () => scopedActorLive(request, actor, 'lopu.chat') } : undefined;
   const viewer = { ...viewerOf(user, pat)!, username: user.username };
   if (pat && input.attachmentIds.length) return json({ ok: false, error: 'Files need the owner’s full session.' }, { status: 403 });
@@ -273,7 +273,7 @@ export const replyAsUser = async (request: Request, user: ScopedActor['user'] | 
   let previousRecoveryFailures = 0;
   if (input.continueFromRequestId) {
     if (!input.chatId) return json({ ok: false, error: 'A continuation requires its conversation.' }, { status: 400 });
-    const continuation = await readLopuContinuation(user.id, input.chatId, input.continueFromRequestId, input.automaticContinuation === true);
+    const continuation = await readLopuContinuation(user.id, input.chatId, input.continueFromRequestId, input.automaticContinuation === true, writer);
     if (continuation.ok === false) return json({ ok: false, error: continuation.error }, { status: continuation.status });
     if (input.automaticContinuation === true) previousRecoveryFailures = lopuRecoveryFailures(continuation.meta.recoveryFailures);
     const expectedRequestId = await continuationRequestId(input.chatId, input.continueFromRequestId);
@@ -414,7 +414,7 @@ export const replyAsUser = async (request: Request, user: ScopedActor['user'] | 
         ...(input.management ? { management: input.management } : {}),
         ...(choice ? { model: choice.model, effort: choice.effort, speed: choice.speed } : {}),
         ...(providerExplicit && vaultProvider ? { providerId: vaultProvider.id } : {})
-      }, undefined, ownedPlan);
+      }, undefined, ownedPlan, writer);
       if (created.ok === false) return json({ ok: false, error: created.error }, { status: created.status });
       chatId = created.chat.id;
       createdHere = true;
@@ -443,7 +443,7 @@ export const replyAsUser = async (request: Request, user: ScopedActor['user'] | 
     }
 
     // --- history + the user turn ------------------------------------------
-    const loaded = await loadLopuHistory(user.id, chatId, { limit: HISTORY_TURNS, recalledFiles: allowances.lopuRecalledFiles });
+    const loaded = await loadLopuHistory(user.id, chatId, { limit: HISTORY_TURNS, recalledFiles: allowances.lopuRecalledFiles, writer });
     const history = loaded.ok === false ? [] : loaded.history;
 
     // a conversation created by THIS request must not outlive a first turn
@@ -453,7 +453,7 @@ export const replyAsUser = async (request: Request, user: ScopedActor['user'] | 
     };
     let userTurn: Awaited<ReturnType<typeof persistLopuUserTurn>>;
     try {
-      userTurn = await persistLopuUserTurn(user.id, { chatId, requestId: input.requestId, text: input.text, ...(linkedReferences ? { references: linkedReferences } : {}), attachmentIds: input.attachmentIds, unread: execution.scheduled, continuation: !!input.continueFromRequestId });
+      userTurn = await persistLopuUserTurn(user.id, { chatId, requestId: input.requestId, text: input.text, ...(linkedReferences ? { references: linkedReferences } : {}), attachmentIds: input.attachmentIds, unread: execution.scheduled, continuation: !!input.continueFromRequestId, writer });
     } catch (error) {
       await discardCreated();
       throw error;
@@ -510,7 +510,7 @@ export const replyAsUser = async (request: Request, user: ScopedActor['user'] | 
         try {
           const attachedContent = await resolveLopuMedia(user.id, pat ? [] : [...input.attachmentIds, ...references.filter(ref => typeof ref.crystal === "object" && ref.crystal && "contentType" in ref.crystal).map(ref => ref.id), ...(loaded.ok ? loaded.attachmentIds ?? [] : [])], abort.signal);
           const generator = streamLopuChatTurn({
-            readNotes: createLopuNoteReader(user.id, persistedChatId, input.requestId),
+            readNotes: createLopuNoteReader(user.id, persistedChatId, input.requestId, writer),
             readOnly: execution.scheduled,
             resolveActionActor: execution.scheduled ? undefined : resolveActionActor,
             readAccessMode: async () => {
@@ -591,6 +591,7 @@ export const replyAsUser = async (request: Request, user: ScopedActor['user'] | 
           let messages: PublicChatMessage[] = [];
           try {
             const persisted = await persistLopuAssistantTurn(user.id, {
+              writer,
               unread: execution.scheduled,
               chatId: persistedChatId,
               requestId: input.requestId,
