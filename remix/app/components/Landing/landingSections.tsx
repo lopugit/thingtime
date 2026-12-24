@@ -1,3 +1,4 @@
+import { setItemMakingRoom } from '~/hooks/localCache';
 import { Box, Flex, Input, Text } from '@chakra-ui/react';
 import React from 'react';
 import { Link as RouterLink } from 'react-router';
@@ -121,7 +122,7 @@ export const useWaitlistJoined = () => {
 	const setJoined = React.useCallback(() => {
 		waitlistJoined = true;
 		try {
-			window.localStorage.setItem('tt-waitlist-joined', 'true');
+			setItemMakingRoom(window.localStorage, 'tt-waitlist-joined', 'true');
 		} catch (error) {
 			// ignore
 		}

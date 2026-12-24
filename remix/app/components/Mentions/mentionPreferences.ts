@@ -1,3 +1,4 @@
+import { setItemMakingRoom } from '../../hooks/localCache';
 import React from 'react';
 
 // Per-browser @mention suggestion preferences (Settings → Things → Mentions).
@@ -56,7 +57,7 @@ export const readMentionPreferences = (): MentionSuggestionPreferences => {
 export const writeMentionPreferences = (patch: Partial<MentionSuggestionPreferences>): void => {
 	const next = normalizeMentionPreferences({ ...readMentionPreferences(), ...patch });
 	try {
-		window.localStorage.setItem(MENTION_PREFERENCES_KEY, JSON.stringify(next));
+		setItemMakingRoom(window.localStorage, MENTION_PREFERENCES_KEY, JSON.stringify(next));
 	} catch {
 		cachedRaw = JSON.stringify(next);
 		cachedValue = next;

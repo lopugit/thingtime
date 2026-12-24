@@ -1,3 +1,4 @@
+import { setItemMakingRoom } from '~/hooks/localCache';
 import React from 'react';
 import {
   Box,
@@ -131,7 +132,7 @@ export const FooterStatusPanel = ({
         origin: currentOrigin
       };
 
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+      setItemMakingRoom(window.localStorage, STORAGE_KEY, JSON.stringify(stored));
     } catch {
       // localStorage is optional for this tiny footer preference.
     }

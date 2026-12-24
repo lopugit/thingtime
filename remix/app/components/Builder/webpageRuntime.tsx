@@ -11,6 +11,8 @@ import { useLocation } from 'react-router';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useDataPlane } from '~/hooks/useDataPlane';
 import { useCharacterScope } from '../Characters/CharacterScope';
+import type { ResolvedWebpageActivation } from '~/schemas/webpageActivation';
+import type { ActivationWait } from './activationWait';
 import { DEFAULT_FEATURE_LIMITS, exceedsLimit, type FeatureLimits } from '~/api/utils/subscriptions/featureLimits';
 import { FeatureLimitsContext } from './featureLimitsContext';
 import { isSelectionKey, localQueryParams, reducePageSelection, reducePageState, type PageSelection } from '../Actions/localUiAction';
@@ -71,6 +73,10 @@ export type WebpageRuntime = {
 	selection: PageSelection;
 	updatePageSelection: (input: Record<string, unknown>) => void;
 	applyActivationQuery: (params: Record<string, string | number | boolean>) => void;
+	/** Set on a page whose saved activation runs for this viewer (activationWait.ts). */
+	activation?: ActivationWait;
+	/** The first run of the activation is over, however it ended. */
+	settleActivation: () => void;
 	version: number;
 	// Explicit Refresh/Retry requests, separate from completed control reports.
 	refreshVersion: number;
@@ -114,6 +120,7 @@ const INERT_RUNTIME: WebpageRuntime = {
 	selection: {},
 	updatePageSelection: () => {},
 	applyActivationQuery: () => {},
+	settleActivation: () => {},
 	version: 0,
 	refreshVersion: 0,
 	last: null,
@@ -211,6 +218,7 @@ export const WebpageRuntimeProvider = ({
 	limits = DEFAULT_FEATURE_LIMITS,
 	delegation: resolvedDelegation,
 	appData: resolvedAppData,
+	activation: savedActivation,
 	children
 }: {
 	pageId: string | null;
@@ -226,6 +234,8 @@ export const WebpageRuntimeProvider = ({
 	delegation?: PageDelegation | null;
 	// Which of the page's Actions use the visitor's own data folder.
 	appData?: PageAppData | null;
+	// The activation that WebpageActivation runs on this page, if any.
+	activation?: ResolvedWebpageActivation | null;
 	children: React.ReactNode;
 	enabled?: boolean;
 }) => {
@@ -371,6 +381,23 @@ export const WebpageRuntimeProvider = ({
 			return next ? { identity: queryIdentity, values: Object.fromEntries(next), manual } : current;
 		});
 	}, [enabled, pageId, queryIdentity, urlQuery, limits]);
+	// Sources that need the activation's keys wait for its first run on this
+	// visit. The same conditions as WebpageActivation's, so a wait always ends.
+	const activeIdentity = React.useRef(identity);
+	activeIdentity.current = identity;
+	const [settledIdentity, setSettledIdentity] = React.useState<object | null>(null);
+	const settleActivation = React.useCallback(() => {
+		if (activeIdentity.current === identity) setSettledIdentity(identity);
+	}, [identity]);
+	const armed = !!savedActivation && enabled && !!pageId && !!dataPlane && viewer.signedIn && !shared;
+	const activationPending = armed && settledIdentity !== identity;
+	const isChosen = (key: string) => (localQuery?.identity === queryIdentity ? localQuery.manual.has(key) : Object.prototype.hasOwnProperty.call(urlQuery, key));
+	const waitKey = armed ? JSON.stringify([Object.keys(savedActivation.queryResult ?? {}).filter((key) => !isChosen(key)), savedActivation.readAfter ?? []]) : '';
+	const activation = React.useMemo<ActivationWait | undefined>(() => {
+		if (!waitKey) return undefined;
+		const [keys, sources] = JSON.parse(waitKey) as [string[], string[]];
+		return { pending: activationPending, keys: new Set(keys), sources: new Set(sources) };
+	}, [waitKey, activationPending]);
 	// A press whose answer was lost keeps its id, so pressing again cannot do it twice.
 	const unanswered = React.useRef<{ press: string; id: string } | null>(null);
 	const [unknownPress, setUnknownPress] = React.useState<{ action: string; id: string } | null>(null);
@@ -469,6 +496,8 @@ export const WebpageRuntimeProvider = ({
 			updatePageState,
 			updatePageSelection,
 			applyActivationQuery,
+			activation,
+			settleActivation,
 			version,
 			refreshVersion,
 			last,
@@ -491,6 +520,8 @@ export const WebpageRuntimeProvider = ({
 			updatePageState,
 			updatePageSelection,
 			applyActivationQuery,
+			activation,
+			settleActivation,
 			version,
 			refreshVersion,
 			last,
@@ -553,13 +584,15 @@ export const SOURCE_CACHE_PREFIX = 'tt-page-source:';
 export const sourceCacheKey = (viewerId: string | null, pageId: string | null, blockId: string): string | null =>
 	viewerId && pageId && blockId ? `${SOURCE_CACHE_PREFIX}${viewerId}:${pageId}:${blockId}` : null;
 
-export const readSourceCache = (viewerId: string | null, pageId: string | null, blockId: string, binding = ''): unknown => {
+// `awaiting` names a source apart from the inputs that a page activation is
+// about to set, so its last content can stay on screen until they are known.
+export const readSourceCache = (viewerId: string | null, pageId: string | null, blockId: string, binding = '', awaiting?: string): unknown => {
 	const key = sourceCacheKey(viewerId, pageId, blockId);
 	if (!key || typeof window === 'undefined') return undefined;
 	try {
 		const raw = window.localStorage.getItem(key);
 		const cached = raw ? JSON.parse(raw) : null;
-		return cached?.version === 2 && cached.binding === binding ? cached.value : undefined;
+		return cached?.version === 2 && (cached.binding === binding || (awaiting !== undefined && cached.awaiting === awaiting)) ? cached.value : undefined;
 	} catch {
 		return undefined;
 	}
@@ -575,12 +608,12 @@ export const clearSourceCache = (viewerId: string | null, pageId: string | null,
 	}
 };
 
-export const writeSourceCache = (viewerId: string | null, pageId: string | null, blockId: string, value: unknown, binding = ''): void => {
+export const writeSourceCache = (viewerId: string | null, pageId: string | null, blockId: string, value: unknown, binding = '', awaiting?: string): void => {
 	const key = sourceCacheKey(viewerId, pageId, blockId);
 	if (!key || typeof window === 'undefined') return;
 	try {
 		// One bounded slot per block; navigating records cannot grow storage.
-		const encoded = JSON.stringify({ version: 2, binding, value });
+		const encoded = JSON.stringify({ version: 2, binding, awaiting, value });
 		if (encoded.length > 256 * 1024) return;
 		window.localStorage.setItem(key, encoded);
 	} catch {

@@ -1,3 +1,4 @@
+import { setItemMakingRoom } from '../../hooks/localCache';
 import React from 'react';
 
 // Settings → Appearance → Show user badges. Per-browser, on by default (the
@@ -22,7 +23,7 @@ export const readShowUserBadges = (storage: PreferenceStorage | null = browserSt
 export const writeShowUserBadges = (on: boolean, storage: PreferenceStorage | null = browserStorage()): void => {
 	try {
 		if (!storage) throw new Error('no storage');
-		storage.setItem(USER_BADGES_PREFERENCE_KEY, on ? 'on' : 'off');
+		setItemMakingRoom(storage, USER_BADGES_PREFERENCE_KEY, on ? 'on' : 'off');
 		memory = null;
 	} catch {
 		// storage disabled: this tab keeps the choice in memory

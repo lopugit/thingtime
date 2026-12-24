@@ -42,6 +42,7 @@ for migration, concurrency, reporting recovery and verification.
 | What a stored reference means: an id of the owner or of Thingtime, then a name, then any other id (`idComesFirst`); a name whose Thing the reader may not use is missing; a new place that follows a reference uses it too | `app/api/utils/webpages/componentResolutionCore.ts`; callers `webpages.ts`, `actions/execute.ts`, `actions/sharedComposition.ts` (tests: `webpages/nameLookups.integration.test.ts`) |
 | The id a new Action, Component, webpage or schema may take (`idIsHeldName`, `builtInNames`) | `app/api/utils/things/thingNames.ts`, called by `createThing` (same tests) |
 | Fork / private copy of shared Things | `app/components/Sharing/forkThingCore.ts`, `ForkSharedThingButton.tsx`, `app/routes/api/v1/things/fork` |
+| Copy a whole app without its rows ([guide](../copy-an-app.md)) | `app/api/utils/actions/forkApp.ts`, `forkAppCore.ts` (the definition and row rule), `app/components/Builder/copyApp.ts`, `CopyAppHost.tsx` |
 | Shared-link context in the client (`key`, `sharedRoot`) | `app/components/Sharing/SharedMedia.tsx`, `sharedMediaCore.ts` |
 | Canonical link copying (never leaks legacy keys) | `app/components/Thingtime/ContextMenu/thingEntityLink.ts` |
 
@@ -66,7 +67,8 @@ for migration, concurrency, reporting recovery and verification.
   plain permalink, never `?key=`. Legacy keyed URLs still work while the ACL
   says hidden. Removing `tt:hidden` revokes anonymous access immediately.
 - Folder audience never leaks into folder contents; each child is judged on
-  its own inherited ACL.
+  its own inherited ACL. Copying an app through its folder's link includes only
+  the link-shared parts that the folder's entry point reaches.
 - A shared read-only action or page cannot mint grants from visitor input,
   query values, labels or condition operands.
 - Private copies (`fork`) need fresh owned identities and rewritten media
@@ -85,6 +87,7 @@ for migration, concurrency, reporting recovery and verification.
   no-change table through the real API on the disposable `timeline-rs` replica
   set (setup in TESTING.md, "Run grants").
 - `test:app-data-folder:integration` — the private app data folder, activation runs and searches in one folder, on the same set-up.
+- `test:copy-app:integration` — one person copies another's app, on the same set-up.
 - `npm --prefix remix run test:acl` (inherit chains), `test:feed`
   (`hiddenLinkContract.test.ts`, audience stacking), `test:actions`
   (shared compositions), `test:things`.
@@ -108,6 +111,13 @@ for migration, concurrency, reporting recovery and verification.
   each time. A Thing that is left out answers like one that does not exist, and
   the rest of the page still draws. `sharedMembership.integration.test.ts` checks
   this (same setup as the two files above).
+- The references of a shared page are followed in batches, so its database reads
+  do not grow with each Component or Action. `referenceLookup` in
+  `sharedComposition.ts` reads documents by id or name and decides nothing about
+  access; `canViewInherited` then judges every document for each person. Both
+  live for one request only. A proof of access is kept on the document object for
+  the last person it was made for, so checks that run at once each judge a copy.
+  `sharedPageReads.integration.test.ts` counts the reads of four kinds of page.
 - A private copy and an import rewrite references by kind
   (`rewriteComposition`) and then the values in Action steps by exact id
   (`rewriteCopiedActionIds`), both in `actions/forkCompositionCore.ts`. An

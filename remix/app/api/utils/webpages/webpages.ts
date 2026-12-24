@@ -128,7 +128,9 @@ const resolveComponents = async (
 
 	// Another person's Component that is not public: the page's own list decides.
 	if (root && inheritAudience && !storage && viewer?.id && viewer.id !== root.ownerId) {
-		const asked = await Promise.all(permitted.map(async (doc) => doc.ownerId !== root.ownerId && doc.ownerId !== 'system' && !(await canViewInherited(doc, null, lookup))));
+		// One signed-out person for all of them, so their audiences are read together.
+		const anyone: Viewer = { id: '' };
+		const asked = await Promise.all(permitted.map(async (doc) => doc.ownerId !== root.ownerId && doc.ownerId !== 'system' && !(await canViewInherited(doc, anyone, lookup))));
 		if (asked.includes(true)) {
 			// Loaded here because sharedComposition reaches this file through attachment access.
 			const { resolveSharedComposition } = await import('../actions/sharedComposition');

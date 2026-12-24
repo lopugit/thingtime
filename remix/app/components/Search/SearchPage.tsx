@@ -638,7 +638,8 @@ export const SearchPage = () => {
             ranked: !!resp.ranked,
             nextCursor: resp.nextCursor ?? null
           };
-          if (cacheKey) writeLocalCache(cacheKey, snapshot);
+          // too large: forget it, since a kept query without results reads as no match
+        if (cacheKey) writeLocalCache(cacheKey, snapshot, null);
 
           // keep the URL shareable for plain text searches — but only while
           // the user is still HERE: still mounted, same history entry as when
