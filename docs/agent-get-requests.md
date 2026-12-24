@@ -295,6 +295,18 @@ change or remove its name, and can raise its `version` only when the owner has
 no other Thing with that name, or shares that one for editing too. Code:
 `remix/app/api/utils/things/tokenNames.ts`.
 
+## Which Thing answers to a name
+
+When several Things of one owner hold the same name, one order says which of them
+answers (`api.things` 1.87.0). A Thing made by a token that cannot read or change
+everything its owner can, or made as an app's own data, gives way to any other
+holder. It answers only when nobody else holds the name, also when it has a higher
+version. The owner reads `givesWay: true` on it. To use such a Thing in place of
+the older one, the owner renames or deletes the older one, or saves the new
+content in it. Then come the highest version, the newest one and the smallest id.
+A Thing that a token made before this rule has no such mark. Code:
+`remix/app/api/utils/things/nameOrder.ts`.
+
 ## What a limited token may reference
 
 A page, Component or Action shares its owner's parts with its readers. A token

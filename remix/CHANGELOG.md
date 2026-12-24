@@ -13,6 +13,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **One order for Things with the same name.** When several Things of
+  one owner hold the same key, name or route, the one that answers no longer
+  depends on the last save. A Thing made by a limited access token, or as an
+  app's own data, gives way to any other holder. Then come the highest version
+  (not for a page), the newest one and the smallest id. An owner with two pages
+  under one key now gets the page that was created last (`api.things` 1.87.0,
+  `api.webpages-resolve` 1.37.3, `api.actions-run` 1.52.6, `api.things-fork`
+  1.11.3, `api.webpages-suites-install` 1.8.1, `api.users-profile` 1.4.1).
+  **Claude (AI)**
 - 2026-12-24: **Changes by id follow what the token may read.** A Thing outside
   an access token's read limit answers 404 to every change, as an unknown id
   does. A token or connected app without `things.read` can still change a Thing;
