@@ -180,6 +180,14 @@ when nobody means it to. Never reword a command only to avoid the guard. Leave
 a step that needs one of these commands to the owner, and name it in the
 report. Put this section in the brief of every subagent.
 
+### Files that hold secrets
+
+Never print any part of a credential file, such as the files under the owner's
+`config/enc` folder. Do not use `cat`, `head` or `grep` on one, and do not list
+the names in it: the file may hold nothing but the secret. To use it, read it
+into a variable or pipe it straight to the program that needs it. To check it,
+test only that it exists.
+
 ### Before you report a leaked secret
 
 Read the match with the secret masked, and check that the user and the host

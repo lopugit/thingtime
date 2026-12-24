@@ -1736,7 +1736,7 @@ const actionSchema: ThingtimeSchema = {
 			required: true,
 			description:
 				`Ordered step list, each { op: ${ACTION_STEP_OPS.join(' | ')}, … }. ` +
-				'things.create { schema, values }; things.ensure { schema, key, values, folderId?, each?, matchFields? }; things.get { id }; things.search { schema?, limit? }; ' +
+				'things.create { schema, values }; things.ensure { schema, key, values, folderId?, each?, matchFields? }; things.get { id }; things.search { schema?, folderId?, limit? }; ' +
 				'things.update { id, values }; actions.invoke { action, inputs? }; lookup { provider, credentialId, query }; return { value }. ' +
 				'Values are literal JSON, whole-value refs, or ttConcat compositions.'
 		},
@@ -6886,6 +6886,8 @@ const sanitizeActionSteps = (
 				if (!(ACTION_SEARCH_SORT_DIRECTIONS as readonly string[]).includes(dir)) return fail(400, `Step ${stepIndex} sort.dir must be asc or desc`);
 				step.sort = { field, dir };
 			}
+			// folderId: only rows directly in that folder. Empty is no condition.
+			if (!failure && raw.folderId !== undefined && raw.folderId !== null && !(typeof raw.folderId === 'string' && !raw.folderId.trim())) failure = checkRefString(raw.folderId, 'folderId');
 			if (!failure) failure = requireCapability(stepIndex, 'things.read', typeof step.schema === 'string' ? step.schema : undefined);
 		} else if (op === 'things.update') {
 			failure =

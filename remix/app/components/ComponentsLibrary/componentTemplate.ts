@@ -6,7 +6,7 @@ import { BROWSER_HOLD_MS, createWorkGuard, type WorkGuard } from '../../utils/wo
 import { listLength, selectListItems } from './listSelection';
 import { listKeys, listWindow, paginates, virtualOptionsOf, type VirtualOptions } from './listWindow';
 import { itemStateOf, listIdOf, markRow, restoreRowKeys, rowDeps, rowKeysOf, sameDeps, templateReads, type RowEntry, type RowOwner, type RowTable, type TemplateRowCache } from './templateRows';
-import { TTLET_NAME, TTLET_RESERVED, TemplateExpressionError, memoisedExpression, templateExpressions } from './templateExpressions';
+import { TTLET_NAME, TTLET_RESERVED, TemplateExpressionError, memoisedExpression, templateExpressions, type ExpressionMemo } from './templateExpressions';
 import { isBooleanHtmlProp } from '../Kinds/htmlRenderPolicy';
 
 export { TemplateRowCache, rowKeyOf, rowItemKeyOf, shareUnchanged } from './templateRows';
@@ -96,6 +96,13 @@ export const deferredListOf = (node: unknown): DeferredList | null => {
  * them per point, so everywhere else they are unbound: an outer `item` or an
  * argument called `point` is never the marker's. */
 const MARKER_NAMES = ['point', 'item', 'markerGroup', 'map'] as const;
+/** What one marker keeps between its draws: its expressions' results, and what
+ * it last drew with every value it read for that. */
+export type MarkerMemo = { expressions: ExpressionMemo; drawn?: { children: object; deps: unknown[]; output: unknown } };
+/** Holds a marker's MarkerMemo in its scope (ComponentMapbox makes it, so it goes
+ * with the marker). A symbol: it travels with copies of the scope, and no
+ * template path can name it. */
+export const MARKER_MEMO = Symbol('marker memo');
 export const isMapNode = (node: Record<string, unknown>): boolean => typeof node.tag === 'string' && node.tag.toLowerCase() === 'tt-mapbox';
 export const markerScope = (scope: ComponentScope, point: ComponentScope = {}): ComponentScope => {
 	const inner: ComponentScope = { ...scope, ...Object.fromEntries(MARKER_NAMES.map((name) => [name, point[name]])) };
@@ -112,7 +119,9 @@ export class MarkerTemplate {
 		 * Throws WorkGuardError when the map's markers hold the tab, unless patient. */
 		readonly draw: (point: ComponentScope, key: string, patient?: boolean) => unknown,
 		/** The marker is gone: give back what it used of a finite tier budget. */
-		readonly release: (key: string) => void
+		readonly release: (key: string) => void,
+		/** Whether a marker has to follow the map's zoom (markerReadsMap). */
+		readonly readsMap: boolean
 	) {}
 }
 /** What a map's children become: a MarkerTemplate ('point'), the tree with no
@@ -362,6 +371,8 @@ type ResolveBudget = {
 	/** The reusable row this resolve is inside: it holds the nested lists' rows. */
 	rowOwner?: RowOwner;
 	markers: MarkerMode;
+	/** The expression results of the map marker being drawn (MARKER_MEMO). */
+	memo?: ExpressionMemo;
 };
 
 const spent = (budget: ResolveBudget): boolean => (!isUnlimited(budget.left) && budget.left <= 0) || (!isUnlimited(budget.chars) && budget.chars <= 0);
@@ -720,7 +731,7 @@ const evaluateInScope = (memoKey: object, expression: unknown, scope: ComponentS
 			if (counted) budget.left = nodes.nodes;
 		}
 	};
-	return counted || budget.preserveUnboundTokens ? evaluate() : memoisedExpression(memoKey, expression, read, evaluate);
+	return counted || budget.preserveUnboundTokens ? evaluate() : memoisedExpression(memoKey, expression, read, evaluate, budget.memo);
 };
 
 // ── Child templates: ttTemplates / ttUse / ttSlot ────────────────────────────
@@ -895,7 +906,15 @@ const resolveMarkers = (children: unknown, scope: ComponentScope, budget: Resolv
 		if (own && !isUnlimited(budget.left)) budget.left += own.left;
 		if (own && !isUnlimited(budget.chars)) budget.chars += own.chars;
 	};
+	// A marker is kept, as a keyed row is, while everything its template reads is
+	// unchanged. Slot content reads another scope, so it is always worked out.
+	const reads = children && typeof children === 'object' && isUnlimited(budget.left) && isUnlimited(budget.chars) && templateUses(children)?.slots === false ? rowReads(children, scope) : null;
+	const definitions = [...(hidden<TemplateRegistry>(scope, TEMPLATES)?.values() ?? [])].map((definition) => definition.node);
 	const draw = (point: ComponentScope, key: string, patient = false) => {
+		const inner = markerScope(scope, point);
+		const memo = hidden<MarkerMemo>(point, MARKER_MEMO);
+		const deps = memo && reads && [...definitions, ...reads.map((path) => argValue(inner, path))];
+		if (deps && memo.drawn?.children === children && sameDeps(memo.drawn.deps, deps)) return memo.drawn.output;
 		release(key);
 		const mine = { left: 0, chars: 0 };
 		used.set(key, mine);
@@ -905,14 +924,16 @@ const resolveMarkers = (children: unknown, scope: ComponentScope, budget: Resolv
 			budget[name] = value;
 		};
 		const own: ResolveBudget = {
-			...base, guard: patient ? UNGUARDED : pass,
+			...base, guard: patient ? UNGUARDED : pass, memo: memo?.expressions,
 			get left() { return budget.left; }, set left(value) { count('left', value); },
 			get chars() { return budget.chars; }, set chars(value) { count('chars', value); }
 		};
 		own.guard.resume();
-		return finish(resolveNode(children, markerScope(scope, point), own));
+		const output = finish(resolveNode(children, inner, own));
+		if (deps) memo.drawn = { children: children as object, deps, output };
+		return output;
 	};
-	return { tag: MARKER_TEMPLATE_TAG, props: { template: new MarkerTemplate(draw, release) } };
+	return { tag: MARKER_TEMPLATE_TAG, props: { template: new MarkerTemplate(draw, release, markerReadsMap(children)) } };
 };
 
 const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBudget): unknown => {
@@ -1254,6 +1275,7 @@ export const createTemplateResolver = (options: TemplateResolverOptions = {}) =>
 	return (template: unknown, scope: ComponentScope = {}): unknown => {
 		const refs = copiedMediaRefs(isPlainObject(template) ? template.ttMediaRefs : undefined);
 		budget.finish = (tree) => mapResolvedCopiedMedia(tree, refs, budget);
+		budget.memo = hidden<MarkerMemo>(scope, MARKER_MEMO)?.expressions;
 		// A caller's own guard measures everything it does; ours measures one resolve.
 		if (!options.guard) budget.guard.resume();
 		options.rowCache?.nextGeneration();
@@ -1271,7 +1293,7 @@ export const resolveDrawnValue = (template: unknown, scope: ComponentScope = {})
 
 /** An expanded ttLet block's scope for its children (undefined: draw onError). */
 export const resolveLetScope = (spec: unknown, scope: ComponentScope = {}): ComponentScope | undefined =>
-	letScope(isPlainObject(spec) ? spec : {}, scope, startBudget({}));
+	letScope(isPlainObject(spec) ? spec : {}, scope, { ...startBudget({}), memo: hidden<MarkerMemo>(scope, MARKER_MEMO)?.expressions });
 
 // `query` as a whole word, optionally followed by `.<key>`. A preceding `.`
 // means some other value's `query` member (`{item.query}`), not page state.
@@ -1316,6 +1338,46 @@ export const templateQueryKeys = (template: unknown): Set<string> | null => {
 		}
 	}
 	return keys;
+};
+
+const MAP_REFERENCE = /\{map[.}]|^map(?:\.|$)/;
+const READS_MAP = new WeakMap<object, boolean>();
+/** Whether a marker can read the map's camera (`map.zoom`, `map.markerScale`),
+ * so that one that cannot stays as drawn while the map zooms. True whenever
+ * that cannot be shown: slot content written outside the marker, a Component
+ * that is not at hand, or a template too big to scan. True only ever costs a
+ * redraw, never a stale marker. */
+export const markerReadsMap = (template: unknown, componentOf?: (ref: string) => unknown): boolean => {
+	const cacheable = !componentOf && !!template && typeof template === 'object';
+	const cached = cacheable ? READS_MAP.get(template as object) : undefined;
+	if (cached !== undefined) return cached;
+	const seen = new Set<object>();
+	let visited = 0;
+	const scan = (root: unknown, inComponent: boolean): boolean => {
+		const stack: unknown[] = [root];
+		while (stack.length) {
+			const node = stack.pop();
+			if (++visited > QUERY_SCAN_NODES) return true;
+			if (typeof node === 'string' && MAP_REFERENCE.test(node)) return true;
+			if (!node || typeof node !== 'object' || seen.has(node)) continue;
+			seen.add(node);
+			// A list that starts with "map" calls the function of that name.
+			if (Array.isArray(node)) for (const child of node[0] === 'map' ? node.slice(1) : node) stack.push(child);
+			else {
+				const { type, component } = node as Record<string, unknown>;
+				if ('ttSlot' in node && !inComponent) return true;
+				if (type === 'component' && typeof component === 'string') {
+					const found = componentOf?.(component);
+					if (!found || scan(found, true)) return true;
+				}
+				for (const child of Object.values(node)) stack.push(child);
+			}
+		}
+		return false;
+	};
+	const reads = scan(template, false);
+	if (cacheable) READS_MAP.set(template as object, reads);
+	return reads;
 };
 
 /** Resolve what one component draws, progressively and with the tab guarded.
