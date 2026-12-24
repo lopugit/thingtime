@@ -13,11 +13,24 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **An account that shares Things can be backed up again.** A backup
+  stopped with "Account inventory identity is ambiguous" when a Thing had an
+  access entry for a person, a group or a token, because the id of such an
+  entry holds a slash. The entry stays out of the backup, as before.
+  **Claude (AI)**
 - 2026-12-24: **Map markers stay while their source reads again.** After any
   Action, a map whose source has several pages dropped to the first page and
   filled up again. It now keeps the complete result until the new read ends,
   then replaces it once. A first read still shows its pages as they come.
   **Claude (AI)**
+- 2026-12-24: **Important stops keep their place when free days are short.**
+  Since `api.maps` 1.7.1, `optimize` with soft priorities (`prefer`) left out
+  priority 1 stops for less important ones when a route of about 150 stops or
+  more did not fit in the listed days. On 96 made-up routes with free days for
+  nine tenths of the work it left out 23 priority 1 stops; 1.7.2 leaves out 1,
+  and 1.7.0 left out 2. Days with more important stops now come first, and a plan
+  of one day is about as short as in 1.7.0 again: 1.7.1 made some up to 5%
+  longer. See `docs/route-plan-quality.md`. **Claude (AI)**
 - 2026-12-24: **Route plans on your free days are better.** `POST /api/v1/maps`
   `optimize` (`api.maps` 1.7.1) searches more thoroughly in the same time when a
   request lists free days, has dates on stops or uses priority levels. On 176
@@ -674,6 +687,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-24: **Lopu follows the token's scopes.** A chat reply for an access
+  token or a connected app uses Things with that credential's own permissions,
+  read limits, audience and name rules, like the direct routes. **Chat with
+  Lopu** alone carries the conversation and the network tools, so an agent that
+  asks Lopu to work with Things needs the matching Things permissions too. Action
+  runs, app installs, reminders, notifications, files and personal instructions
+  belong to the owner's own session. Every token screen says so. APIs:
+  `api.lopu-chats-reply` 1.28.1, `api.lopu-voice-reply` 1.6.1 and
+  `api.lopu-voice-session` 1.3.1. **Claude (AI)**
 - 2026-12-24: **An access token with a read limit names what it can read.** When
   such a token saves a page, Component, Action, schema or data Thing, it may only
   add references to Things and files that it can read itself or that everybody

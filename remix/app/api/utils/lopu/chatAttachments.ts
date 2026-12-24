@@ -1,4 +1,4 @@
-import { getThing } from '../things/things';
+import { getThing, type Viewer } from '../things/things';
 
 // No item-count ceiling: a Lopu turn may reference any number of files and
 // Things (the request-body limit is the only transport bound). Shapes are still
@@ -12,10 +12,10 @@ export function lopuReferenceIds(value: unknown): string[] {
 // Reads stay bounded in flight however many Things are attached.
 export const LOPU_REFERENCE_READ_CONCURRENCY = 8;
 
-export async function resolveLopuThingReferences(ownerId: string, ids: string[], deps = { getThing }) {
+export async function resolveLopuThingReferences(viewer: Viewer, ids: string[], deps = { getThing }) {
 	const results: Awaited<ReturnType<typeof getThing>>[] = [];
 	for (let offset = 0; offset < ids.length; offset += LOPU_REFERENCE_READ_CONCURRENCY)
-		results.push(...await Promise.all(ids.slice(offset, offset + LOPU_REFERENCE_READ_CONCURRENCY).map(id => deps.getThing({ id: ownerId }, id))));
+		results.push(...await Promise.all(ids.slice(offset, offset + LOPU_REFERENCE_READ_CONCURRENCY).map(id => deps.getThing(viewer, id))));
 	if (results.some(result => !result.ok)) throw new TypeError('One or more attached Things are unavailable to this account.');
 	return results.flatMap(result => result.ok ? [{ id: result.thing.id, crystal: result.thing.crystal }] : []);
 }

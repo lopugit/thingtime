@@ -1,5 +1,5 @@
 import { getCurrentUser } from './getCurrentUser';
-import { resolvePatCapabilityActor, type PatContext } from './patTokens';
+import { connectedAppPat, patCapabilityLive, resolvePatCapabilityActor, type PatContext } from './patTokens';
 import { resolveAppToken } from '../apps/appTokens';
 import { scopeCovers } from '../apps/scopes';
 import type { PublicUser } from './users';
@@ -7,7 +7,8 @@ import type { CapabilityPermissionId } from './permissions';
 
 export type ScopedActor =
   | { user: PublicUser; kind: 'account' }
-  | { user: PublicUser; kind: 'app' }
+  // A connected app; `pat` holds what it was granted on the account's Things.
+  | { user: PublicUser; kind: 'app'; pat: PatContext }
   // A personal access token holding the literal capability scope (Settings →
   // Token minter, agent requests, MCP connections). Callers that build a
   // Things viewer must thread `pat` into viewerOf so its fences still apply.
@@ -25,10 +26,18 @@ export const getScopedActor = async (request: Request, required: CapabilityPermi
     if (app.sandbox || !scopeCovers(app.scopes, required)) return null;
     const origin = request.headers.get('Origin');
     if (origin && origin !== app.origin) return null;
-    return { user: app.user, kind: 'app' };
+    return { user: app.user, kind: 'app', pat: connectedAppPat(app) };
   }
   const pat = await resolvePatCapabilityActor(request, required);
   return pat ? { user: pat.user, kind: 'pat', pat: pat.pat } : null;
+};
+
+/** Whether an admitted credential still holds: asked again during work that takes a while. */
+export const scopedActorLive = async (request: Request, actor: ScopedActor, required: CapabilityPermissionId): Promise<boolean> => {
+  if (actor.kind === 'account') return true;
+  if (actor.kind === 'pat') return patCapabilityLive(actor.pat, actor.user.id, required);
+  const app = await resolveAppToken(request);
+  return !!app && app.jti === actor.pat.jti && scopeCovers(app.scopes, required);
 };
 
 // Preserve the existing user-only interface where full-account authority is

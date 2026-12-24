@@ -189,9 +189,9 @@ test('maps runtime and both manifests expose the negotiated owner provider contr
   assert.equal(legacy.features[MAPS_FEATURE], MAPS_FEATURE_VERSION);
   assert.equal(manifest.features[MAPS_FEATURE].version, MAPS_FEATURE_VERSION);
   assert.ok(manifest.operations.some(op => op.path === '/api/v1/maps' && op.feature === MAPS_FEATURE && op.methods.includes('POST')));
-  assert.equal(capabilitySatisfies('1.7.1', MAPS_FEATURE_VERSION), true);
+  assert.equal(capabilitySatisfies('1.7.2', MAPS_FEATURE_VERSION), true);
   assert.equal(capabilitySatisfies(MAPS_FEATURE_VERSION, '1.2.0'), true);
-  for (const version of [undefined, '1.0.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '0.9.0', '2.0.0']) assert.equal(capabilitySatisfies(version, MAPS_FEATURE_VERSION), false);
+  for (const version of [undefined, '1.0.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.7.1', '0.9.0', '2.0.0']) assert.equal(capabilitySatisfies(version, MAPS_FEATURE_VERSION), false);
 });
 
 test('Timeline synchronization is registered and versioned on both capability manifests', () => {
@@ -462,7 +462,7 @@ test('Console diagnostic correction publishes a compatible reply patch on both m
  const endpoint = apiEndpointDocs.find(entry => entry.id === 'lopu-chats-reply');
  assert.match(endpoint?.detail || '', /Version 1\.23\.2.*fixed safe diagnostics/);
  for (const version of [createApiCapabilitiesManifest().features['api.lopu-chats-reply'], thingtimeCapabilityManifest('https://thingtime.test').features['api.lopu-chats-reply'].version]) {
-  assert.equal(version, '1.28.0'); assert.equal(capabilitySatisfies(version, '1.23.1'), true);
+  assert.equal(version, '1.28.1'); assert.equal(capabilitySatisfies(version, '1.23.1'), true);
   assert.equal(capabilitySatisfies('1.23.1', '1.23.2'), false); assert.equal(capabilitySatisfies('2.0.0', '1.23.2'), false);
  }
 });
@@ -471,7 +471,7 @@ test('packaged Claude Workflow replies publish a compatible runtime correction',
   const endpoint = apiEndpointDocs.find((entry) => entry.id === 'lopu-chats-reply');
   assert.match(endpoint?.detail || '', /Version 1\.14\.2.*Claude runtime availability/);
   for (const version of [createApiCapabilitiesManifest().features['api.lopu-chats-reply'], thingtimeCapabilityManifest('https://thingtime.test').features['api.lopu-chats-reply'].version]) {
-    assert.equal(version, '1.28.0');
+    assert.equal(version, '1.28.1');
     for (const minimum of ['1.14.0', '1.14.1', '1.14.2', '1.15.0']) assert.equal(capabilitySatisfies(version, minimum), true);
   }
   for (const unsupported of [undefined, '1.14.1', '2.0.0']) assert.equal(capabilitySatisfies(unsupported, '1.15.0'), false);
@@ -481,7 +481,7 @@ test('reasoning-preserving native GPT-5.6 Sol replies publish a compatible patch
   const endpoint = apiEndpointDocs.find((entry) => entry.id === 'lopu-chats-reply');
   assert.match(endpoint?.detail || '', /Version 1\.14\.1.*Responses transport/);
   for (const version of [createApiCapabilitiesManifest().features['api.lopu-chats-reply'], thingtimeCapabilityManifest('https://thingtime.test').features['api.lopu-chats-reply'].version]) {
-    assert.equal(version, '1.28.0');
+    assert.equal(version, '1.28.1');
     assert.equal(capabilitySatisfies(version, '1.14.0'), true);
     assert.equal(capabilitySatisfies(version, '1.14.1'), true);
   }
@@ -509,8 +509,8 @@ test('the Lopu family publishes its minor capability updates (own providers, ver
 	// 1.24.0: no ten-item ceiling on attachmentIds/thingIds
 	// 1.26.0: Claude subscription turns stream thinking, early tool starts and exact input prefixes
 	// 1.27.0: an `accepted` event leads the stream once the user turn is saved
-	assert.equal(manifest.features['api.lopu-chats-reply'], '1.28.0');
-	assert.equal(thingtimeCapabilityManifest('https://thingtime.test').features['api.lopu-chats-reply'].version, '1.28.0');
+	assert.equal(manifest.features['api.lopu-chats-reply'], '1.28.1');
+	assert.equal(thingtimeCapabilityManifest('https://thingtime.test').features['api.lopu-chats-reply'].version, '1.28.1');
 	// background tasks 1.4.0: request bodies up to 1 MiB
 	assert.equal(manifest.features['api.lopu-background-tasks'], '1.4.0');
 	assert.equal(capabilitySatisfies('1.6.2', '1.6.1'), true);
@@ -519,9 +519,9 @@ test('the Lopu family publishes its minor capability updates (own providers, ver
 	// optional per-turn model, effort, speed (voice turn) — on top of the 1.0.1 fences;
 	// 1.2.0 (voice reply): the gate on conversation turns + billing/usage/costMicros on done
 	assert.equal(manifest.features['api.lopu-vault'], '1.3.0');
-	assert.equal(manifest.features['api.lopu-voice-reply'], '1.6.0');
+	assert.equal(manifest.features['api.lopu-voice-reply'], '1.6.1');
 	// direct voice (§6.1): the ephemeral realtime credential; 1.1.0: the gate + a usage row per session
-	assert.equal(manifest.features['api.lopu-voice-session'], '1.3.0');
+	assert.equal(manifest.features['api.lopu-voice-session'], '1.3.1');
 });
 
 test('the Lopu verified-access and credits family publishes its contracts', () => {
@@ -813,7 +813,7 @@ test('subspace image edits require the compatible presentation contract on the s
 test('background AI requires compatible operation and task contracts on both manifests', () => {
  const legacy = createApiCapabilitiesManifest(Object.keys(routeModules));
  const discovery = thingtimeCapabilityManifest('https://background.test');
- for (const [feature, required] of Object.entries({ 'api.lopu-background-tasks': '1.4.0', 'api.lopu-chats-reply': '1.28.0', 'api.lopu-voice-reply': '1.6.0', 'api.lopu-musing': '1.1.0', 'api.ai-complete': '1.3.0' })) {
+ for (const [feature, required] of Object.entries({ 'api.lopu-background-tasks': '1.4.0', 'api.lopu-chats-reply': '1.28.1', 'api.lopu-voice-reply': '1.6.1', 'api.lopu-musing': '1.1.0', 'api.ai-complete': '1.3.0' })) {
   assert.equal(legacy.features[feature], required);
   assert.equal(discovery.features[feature].version, required);
   assert.equal(capabilitySatisfies(required, required), true);
@@ -1024,7 +1024,7 @@ test('Gmail OAuth and its one-use callback are advertised on both manifests and 
 
 
 test('local ChatGPT plan capabilities cover both manifests and reject unsupported origins', () => {
-  for (const [feature, version] of Object.entries({ 'api.ai-chatgpt-plan': '1.2.0', 'api.ai-models': '1.10.0', 'api.lopu-chats': '1.9.0', 'api.lopu-chats-update': '1.7.0', 'api.lopu-chats-reply': '1.28.0', 'api.lopu-chats-device-turns': '1.0.0' })) {
+  for (const [feature, version] of Object.entries({ 'api.ai-chatgpt-plan': '1.2.0', 'api.ai-models': '1.10.0', 'api.lopu-chats': '1.9.0', 'api.lopu-chats-update': '1.7.0', 'api.lopu-chats-reply': '1.28.1', 'api.lopu-chats-device-turns': '1.0.0' })) {
     assert.equal(createApiCapabilitiesManifest().features[feature], version);
     assert.equal(thingtimeCapabilityManifest('https://local.test').features[feature].version, version);
     assert.equal(capabilitySatisfies(undefined, version), false);
@@ -1412,7 +1412,7 @@ test('private platform reporting registers scheduled lifecycle and chosen Charac
     'api.auth-invites-expire': '1.2.0', 'api.lopu-recordings-run': '1.9.0',
     'api.attachment-cleanup': '1.5.0', 'api.moderation-sweep': '1.3.0',
     'api.peers-sync': '1.2.0', 'api.notifications-email-weekly-summary': '1.2.0',
-    'api.ai-models-sync': '1.4.0', 'api.backup-dispatch': '1.2.0',
+    'api.ai-models-sync': '1.4.0', 'api.backup-dispatch': '1.2.1',
     'api.devices-observations-cleanup': '1.2.0', 'api.groups': '1.4.0'
   };
   for (const [feature, version] of Object.entries(versions)) {
