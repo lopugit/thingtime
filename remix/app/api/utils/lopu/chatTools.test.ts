@@ -44,7 +44,7 @@ test('every tool says what an access token needs for it', async () => {
   assert.deepEqual(LOPU_TOOL_DEFINITIONS.map((tool) => tool.name).filter((name) => !(name in LOPU_TOOL_PERMISSIONS)), []);
   assert.deepEqual(Object.values(LOPU_TOOL_PERMISSIONS).flatMap((needs) => (needs === 'session' ? [] : needs)).filter((scope) => !known.has(scope)), []);
   const answer = async (name: string, scopes: string[], live = true) => {
-    const result = await runLopuTool({ id: 't', name, input: {} }, createLopuToolContext(viewer, null, () => {}, { credential: { scopes, live: async () => live } }));
+    const result = await runLopuTool({ id: 't', name, input: {} }, createLopuToolContext(viewer, null, () => {}, { credential: { writer: 'token:one', scopes, live: async () => live } }));
     return result.ok === true ? 'ok' : result.error;
   };
   assert.equal(await answer('list_demos', ['lopu.chat']), 'ok');

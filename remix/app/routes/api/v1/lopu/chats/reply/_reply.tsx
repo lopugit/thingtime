@@ -240,7 +240,8 @@ export const action = async ({ request }: { request: Request }) => {
 
 // Internal entry point for an explicitly requested recording handoff. The
 // public action always authenticates above; no caller-supplied user is accepted.
-export const replyAsUser = async (request: Request, user: ScopedActor['user'] | null, execution: { actor?: ScopedActor | null; scheduled?: boolean; resolveActionActor?: ResolveActionActor } = {}) => {
+// `actor` is null for a turn of the owner's own.
+export const replyAsUser = async (request: Request, user: ScopedActor['user'] | null, execution: { actor: ScopedActor | null; scheduled?: boolean; resolveActionActor?: ResolveActionActor }) => {
   if (request.method !== 'POST') return json({ ok: false, error: 'Method not allowed' }, { status: 405 });
   if (request.headers.get('X-Thingtime-Device-Inference') === '1') return json({ ok: false, error: 'Open this conversation on the device that owns its connection.' }, { status: 409, headers: { 'Cache-Control': 'private, no-store' } });
   if (!user) return json({ ok: false, error: 'Sign in to talk to Lopu' }, { status: 401 });
@@ -266,7 +267,7 @@ export const replyAsUser = async (request: Request, user: ScopedActor['user'] | 
   // A token or connected app keeps its own scopes and limits in the whole reply.
   const actor = execution.actor;
   const pat = actor && actor.kind !== 'account' ? actor.pat : null, writer = actor?.writer;
-  const credential = actor && pat ? { scopes: pat.scopes, live: () => scopedActorLive(request, actor, 'lopu.chat') } : undefined;
+  const credential = actor && pat ? { writer: actor.writer!, scopes: pat.scopes, live: () => scopedActorLive(request, actor, 'lopu.chat') } : undefined;
   const viewer = { ...viewerOf(user, pat)!, username: user.username };
   if (pat && input.attachmentIds.length) return json({ ok: false, error: 'Files need the owner’s full session.' }, { status: 403 });
   if (pat && input.thingIds.length && !patScopeCovers(pat.scopes, 'things.read')) return json({ ok: false, error: 'Attached Things need the things.read permission.' }, { status: 403 });

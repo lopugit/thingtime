@@ -4,7 +4,7 @@ import { createTranscriptPage } from './voice';
 
 // Transcription is an input mode, not a second conversation database. All
 // membership checks and storage charges use the same writers as typed turns.
-export async function saveLopuTranscript(ownerId: string, input: { chatId?: unknown; requestId?: unknown; transcript: string; sessionId: string; writer?: LopuWriter }) {
+export async function saveLopuTranscript(ownerId: string, input: { chatId?: unknown; requestId?: unknown; transcript: string; sessionId: string; writer: LopuWriter }) {
 	const requestId = typeof input.requestId === 'string' ? input.requestId : `transcript-${randomUUID()}`;
 	if (!/^[A-Za-z0-9_-]{1,128}$/.test(requestId)) throw new Error('Invalid transcript request id.');
 	if (Array.from(input.transcript).length > 12000) throw new Error('Please split transcripts longer than 12000 characters.');

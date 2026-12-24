@@ -1041,7 +1041,7 @@ export type LopuActivePage = {
 export type LopuToolViewer = { id: string; username: string } & Pick<NonNullable<ThingsModule.Viewer>, 'pat'>;
 
 /** The token or connected app behind a chat. Absent for a full session. */
-export type LopuToolCredential = { scopes: string[]; live: () => Promise<boolean> };
+export type LopuToolCredential = { writer: string; scopes: string[]; live: () => Promise<boolean> };
 
 export type LopuToolContext = {
   readOnly?: boolean;
@@ -1231,6 +1231,12 @@ const emitThing = (ctx: LopuToolContext, callId: string, thing: PublicThingLike)
 // ---------------------------------------------------------------------------
 // executors
 
+// A chat message that somebody else wrote is no more part of a turn here than in its history.
+const messagesOfOthers = async (ctx: LopuToolContext, things: PublicThingLike[]): Promise<Set<string>> => {
+  const ids = things.filter((thing) => kindOf(thing) === 'chat-message').map(({ id }) => id);
+  return ids.length ? (await import('../messenger/lopuChats')).messagesOfOthers(ids, ctx.credential?.writer) : new Set();
+};
+
 const runSearchThings = async (deps: ServerDeps, ctx: LopuToolContext, input: { query: string; kinds?: string[]; limit: number }): Promise<LopuToolResult> => {
   const result = await deps.search.searchThings(ctx.viewer, {
     q: input.query,
@@ -1238,11 +1244,12 @@ const runSearchThings = async (deps: ServerDeps, ctx: LopuToolContext, input: { 
     limit: input.limit
   });
   if (result.ok === false) return { ok: false, error: failText(result) };
-  const hits = result.things.map((thing) => ({ ...thingSummary(thing as PublicThingLike), snippet: snippetOf(thing as PublicThingLike) }));
+  const leftOut = await messagesOfOthers(ctx, result.things as PublicThingLike[]);
+  const hits = result.things.filter(({ id }) => !leftOut.has(id)).map((thing) => ({ ...thingSummary(thing as PublicThingLike), snippet: snippetOf(thing as PublicThingLike) }));
   return {
     ok: true,
     summary: hits.length ? `Found ${hits.length} thing(s) for "${input.query}"` : `No things match "${input.query}"`,
-    data: { hits, total: result.total }
+    data: { hits, total: result.total - leftOut.size }
   };
 };
 
@@ -1250,6 +1257,7 @@ const runGetThing = async (deps: ServerDeps, ctx: LopuToolContext, input: { id: 
   const result = await deps.things.getThing(ctx.viewer, input.id);
   if (result.ok === false) return { ok: false, error: failText(result) };
   const thing = result.thing as PublicThingLike;
+  if ((await messagesOfOthers(ctx, [thing])).size) return { ok: false, error: 'Thing not found' };
   const inspection = parseThingInspection(input);
   if (inspection) {
     const crystalRead = inspectThingCrystal(thing.crystal, inspection);

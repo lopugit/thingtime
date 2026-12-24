@@ -414,11 +414,19 @@ const previewOf = (lastRow: any, fullText: string) => ({
 	...(lastRow.crystal?.externalSource ? { externalSource: lastRow.crystal.externalSource } : {})
 });
 
-/** The credential that wrote a chat or a message (`ScopedActor.writer`); null is the owner. */
+/** The credential that wrote a chat or a message (`ScopedActor.writer`); null is the owner.
+ * Every function that writes or reads one for a turn requires it. */
 export type LopuWriter = string | null | undefined;
 
 /** The messages a turn reads: the owner's, and those of the credential that asks. */
 const readBy = (writer: LopuWriter) => ({ writtenBy: { $in: writer ? [null, writer] : [null] } });
+
+/** The ids of the given messages that a turn leaves out, whichever way it finds them. */
+export const messagesOfOthers = async (ids: string[], writer: LopuWriter): Promise<Set<string>> => {
+	if (!ids.length) return new Set();
+	const rows = await (await getThingsCollection()).find({ shareId: { $in: ids }, thingtime: 'chat-message', writtenBy: { $nin: readBy(writer).writtenBy.$in } } as any).project({ shareId: 1 }).toArray();
+	return new Set(rows.map((row: any) => String(row.shareId)));
+};
 const sameWriter = (row: any, writer: LopuWriter) => (row.writtenBy ?? null) === (writer ?? null);
 const stamp = (writer: LopuWriter) => (writer ? { writtenBy: writer } : {});
 
@@ -464,9 +472,9 @@ export const lopuDirectChatId = (viewerId: string): string => stableLopuChatId(v
 export const createLopuChat = async (
 	viewerId: string,
 	input: LopuChatSettingsInput & { title?: unknown } = {},
-	identity?: { creationKey: string; transcriptProviderId?: string },
-	ownedPlan?: OwnedPlanAdmission | null,
-	writer?: LopuWriter
+	identity: { creationKey: string; transcriptProviderId?: string } | undefined,
+	ownedPlan: OwnedPlanAdmission | null | undefined,
+	writer: LopuWriter
 ): Promise<LopuChatResult> => {
 	const stableId = identity ? stableLopuChatId(viewerId, identity.creationKey) : null;
 	if (stableId) { const existing = await getLopuChat(viewerId, stableId); if (existing.ok) return existing; }
@@ -532,9 +540,9 @@ export const findLopuDirectChat = async (viewerId: string): Promise<OpenLopuDire
 // a fresh direct chat is always named "Lopu" (renaming it later is fine).
 export const openLopuDirectChat = async (
 	viewerId: string,
-	input: LopuChatSettingsInput = {},
-	ownedPlan?: OwnedPlanAdmission | null,
-	writer?: LopuWriter
+	input: LopuChatSettingsInput | undefined,
+	ownedPlan: OwnedPlanAdmission | null | undefined,
+	writer: LopuWriter
 ): Promise<OpenLopuDirectChatResult> => {
 	const found = await findLopuDirectChat(viewerId);
 	if (found) return found;
@@ -679,7 +687,7 @@ export const deleteLopuChat = async (viewerId: string, chatId: unknown): Promise
 // against the user's own character cap, however many references there are.
 export const persistLopuUserTurn = async (
 	viewerId: string,
-	input: { chatId?: unknown; requestId?: unknown; text?: unknown; references?: string; attachmentIds?: string[]; unread?: boolean; continuation?: boolean; expectedProviderId?: string; writer?: LopuWriter }
+	input: { chatId?: unknown; requestId?: unknown; text?: unknown; references?: string; attachmentIds?: string[]; unread?: boolean; continuation?: boolean; expectedProviderId?: string; writer: LopuWriter }
 ): Promise<LopuUserTurnResult> => {
 	const access = await resolveLopuChat(viewerId, input.chatId);
 	if ('ok' in access && access.ok === false) return access;
@@ -764,7 +772,7 @@ export const splitLopuAssistantSegments = (text: string, toolCalls: unknown) => 
 // chat's lastMessage preview and bumps crystal.lopu.turns / lastModel.
 export const persistLopuAssistantTurn = async (
 	viewerId: string,
-	input: { chatId?: unknown; requestId?: unknown; text?: unknown; lopu?: LopuAssistantTurnMeta | null; unread?: boolean; requireExactReplay?: boolean; readReferences?: LopuReadReference[]; expectedProviderId?: string; writer?: LopuWriter }
+	input: { chatId?: unknown; requestId?: unknown; text?: unknown; lopu?: LopuAssistantTurnMeta | null; unread?: boolean; requireExactReplay?: boolean; readReferences?: LopuReadReference[]; expectedProviderId?: string; writer: LopuWriter }
 ): Promise<LopuAssistantTurnResult> => {
 	const access = await resolveLopuChat(viewerId, input.chatId);
 	if ('ok' in access && access.ok === false) return access;
@@ -843,7 +851,7 @@ export function decodeLopuReadReferences(row: any, now = Date.now()): LopuReadRe
 // capped at LOPU_HISTORY_MAX_CHARS. Reads the main list only (threads and
 // system rows never reach the model), and only what `readBy` allows, together
 // with the receipts, files and saved reads of those messages.
-export const loadLopuHistory = async (viewerId: string, chatId: unknown, opts: { limit?: unknown; recalledFiles?: number | null; writer?: LopuWriter } = {}): Promise<LoadLopuHistoryResult> => {
+export const loadLopuHistory = async (viewerId: string, chatId: unknown, opts: { limit?: unknown; recalledFiles?: number | null; writer: LopuWriter }): Promise<LoadLopuHistoryResult> => {
 	const access = await resolveLopuChat(viewerId, chatId);
 	if ('ok' in access && access.ok === false) return access;
 	const { chat } = access as ChatAccess;
@@ -891,10 +899,10 @@ export const readLopuDeviceTurn = async (viewerId: string, chatId: string, provi
 	const things = await getThingsCollection();
 	const userRows = await turnRows(things, chatId, requestId, 'user');
 	if (!userRows.length) return { ok: true as const, receipt: null };
-	if (userRows.some(row => row.ownerId !== viewerId || row.crystal?.deletedAt) || userRows.map(row => row.crystal?.text).join('') !== text.trim())
+	if (userRows.some(row => row.ownerId !== viewerId || !sameWriter(row, null) || row.crystal?.deletedAt) || userRows.map(row => row.crystal?.text).join('') !== text.trim())
 		return fail(409, 'That device turn has different text.');
 	const assistantRows = await turnRows(things, chatId, requestId, 'assistant');
-	if (!assistantRows.length || assistantRows.some(row => row.ownerId !== viewerId || row.crystal?.deletedAt))
+	if (!assistantRows.length || assistantRows.some(row => row.ownerId !== viewerId || !sameWriter(row, null) || row.crystal?.deletedAt))
 		return fail(409, 'That device turn was not fully saved.');
 	const { messages } = await projectMessages(viewerId, chatId, assistantRows, { withThreadCounts: false });
 	return { ok: true as const, receipt: { chatId, userMessageId: String(userRows[0].shareId), messages, answer: assistantRows.map(row => row.crystal?.text).join('') } };
@@ -902,7 +910,7 @@ export const readLopuDeviceTurn = async (viewerId: string, chatId: string, provi
 
 /** Only the latest persisted assistant boundary can authorize recovery, and only
  * for the one that asked for that reply: the owner or the same credential. */
-export const readLopuContinuation = async (viewerId: string, chatId: string, requestId: string, automatic: boolean, writer?: LopuWriter) => {
+export const readLopuContinuation = async (viewerId: string, chatId: string, requestId: string, automatic: boolean, writer: LopuWriter) => {
  const access = await getLopuChat(viewerId, chatId);
  if (access.ok === false) return access;
  if (access.settings.archived) return fail(409, 'This conversation is archived.');
@@ -925,7 +933,7 @@ export const readLopuContinuation = async (viewerId: string, chatId: string, req
 };
 
 /** Notes are ordinary, membership-gated relational user messages, scoped to one run. */
-export const createLopuNoteReader = (viewerId: string, chatId: string, requestId: string, writer?: LopuWriter) => {
+export const createLopuNoteReader = (viewerId: string, chatId: string, requestId: string, writer: LopuWriter) => {
  const seen = new Set<string>();
  const prefix = `note:${createHash('sha256').update(requestId).digest('hex').slice(0, 32)}:`;
  return async (): Promise<string[]> => {

@@ -18,7 +18,7 @@ export function parseVoiceCapture(raw: unknown): VoiceCapture {
 // Saving a device-reported transcript makes no inference call and never runs
 // tools. Membership, quota accounting and exact-content retries use the same
 // writers as typed conversations. The client cannot supply billing/tool meta.
-export async function saveVoiceCapture(ownerId: string, input: VoiceCapture, writer?: LopuWriter) {
+export async function saveVoiceCapture(ownerId: string, input: VoiceCapture, writer: LopuWriter) {
 	const chat = input.chatId ? await getLopuChat(ownerId, input.chatId)
 		: await createLopuChat(ownerId, { title: input.text.slice(0, 80) }, { creationKey: `voice-capture:${input.sessionId}` }, null, writer);
 	if (chat.ok === false) return chat;
