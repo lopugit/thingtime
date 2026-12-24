@@ -3243,6 +3243,8 @@ const sharedAccess = async (doc: ThingDoc, enriched: Viewer): Promise<'none' | '
 const limitedNameFail = async (viewer: Viewer, app: AppLens, ownerId: string, kinds: string[], crystal: Record<string, unknown>, previous: ThingDoc | null, shareId?: string | null): Promise<Fail | null> => {
   const pat = viewer?.pat;
   if (!app && (!pat || viewer.id !== ownerId || !(pat.createOnly || patSandboxOf(viewer) || tokenLimitsReads(viewer)))) return null;
+  // A schema runs nothing, so an app may go on saving its own under the same name.
+  if (app && previous && crystal.name === crystalOf(previous).name) kinds = kinds.filter((kind) => kind !== 'schema');
   const mayChange = async (holder: ThingDoc) => app ? holder.appId === app.appId :
     !(await patSandboxBlocks(viewer, holder)) && !(await patVisibilityBlocksDoc(viewer, holder)) && (await canViewInherited(holder, viewer)) &&
     (!pat?.createOnly || (await tokenAclAllows(holder, pat.tokenId)));

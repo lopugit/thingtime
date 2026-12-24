@@ -44,7 +44,11 @@ export const takesHeldName = async (save: {
 			// can let a token change a part of an installed app.
 			const added = wanted === name && wanted !== before;
 			if (added && (path === 'siteRoute' || (await builtInNames()).has(`${kind}:${wanted}`))) return true;
-			const holders = (await getThingsCollection()).find({
+			const things = await getThingsCollection();
+			// The owner's name answers before somebody else's id, so a taken id is not
+			// a free name.
+			if (added && NAME_PATHS[kind] === path && (await things.findOne({ shareId: wanted, thingtime: kind, ownerId: { $ne: save.ownerId } } as any, { projection: { _id: 1 } }))) return true;
+			const holders = things.find({
 				ownerId: { $in: added ? [save.ownerId, 'system'] : [save.ownerId] },
 				thingtime: kind,
 				[`crystal.${path}`]: wanted,
