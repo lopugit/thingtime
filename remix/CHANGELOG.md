@@ -674,6 +674,18 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-24: **An access token with a read limit names what it can read.** When
+  such a token saves a page, Component, Action, schema or data Thing, it may only
+  add references to Things and files that it can read itself or that everybody
+  can; otherwise the save answers 403. A new audience asks the same of every
+  reference in the document. The document then keeps a record of the parts it
+  shares: those that were there, the token's own, and those that a later save
+  adds. A copy, an exported file and a Thing recovered from History keep that
+  record. Tokens without a limit and the owner's own sessions save as before.
+  APIs: `api.things` 1.86.3, `api.things-update` 1.46.2, `api.things-acl` 1.1.2,
+  `api.webpages-resolve` 1.37.2, `api.actions-run` 1.52.3, `api.things-fork`
+  1.11.2, `api.things-export` 1.20.0, `api.things-import` 1.17.0 and
+  `api.timeline` 1.21.2.
 - 2026-12-24: **An access token with a limit chooses names that are free.** A
   key, schema name, page route or app folder key that another Thing of the owner
   carries, and that the token may not change, answers 403; so do the names of

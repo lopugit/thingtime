@@ -26,6 +26,7 @@ import {
 } from '~/schemas/registry';
 import { idComesFirst, selectComponent } from './componentResolutionCore';
 import { contentExecutionHeld } from '../things/contentExecutionGate';
+import { lendsAudience } from '../things/sharedParts';
 
 // Read model for the block-based site builder: resolve ONE webpage thing
 // (a standalone /p/ page by shareId, the site page bound to an app route, or
@@ -120,7 +121,7 @@ const resolveComponents = async (
 		// audience. Never borrow the author's identity: that would expose keys,
 		// token grants, or foreign private components. Preserve the child's
 		// moderation checks and judge its audience through the authorised root.
-		const inherited = inheritAudience && root && doc.ownerId === root.ownerId;
+		const inherited = inheritAudience && root && doc.ownerId === root.ownerId && lendsAudience(root, doc);
 		const candidate = inherited ? { ...doc, acl: ['tt:inherit'], aclGeneration: undefined, aclBaseline: undefined, aclBaselineVersion: undefined, targetId: root.shareId } : doc;
 		const allowed = await canViewInherited(candidate, viewer, (id) => id === root?.shareId ? Promise.resolve(root) : lookup(id));
 		return allowed ? doc : null;

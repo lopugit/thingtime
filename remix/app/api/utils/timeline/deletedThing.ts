@@ -5,6 +5,7 @@ import { readTimelineEntries, readTimelinePage } from './repository.ts';
 import { isPublishedTimelineEvent } from './publishedHead.ts';
 import { readTimelineSnapshot } from './snapshotParts.ts';
 import { StorageMutationError } from '../storage/storageCore.ts';
+import { isPartIds } from '../things/sharedParts.ts';
 
 const refuse = (message: string): never => {
 	throw new StorageMutationError(409, 'storage_conflict', message);
@@ -51,5 +52,5 @@ export async function readDeletedThingState(things: any, ownerId: string, thingI
 	)
 		return refuse('This item needs recovery through its own editor.');
 	if (value.targetId !== null) return refuse('Attached interactions need recovery through their parent Thing.');
-	return { entry, snapshot, thingtime: value.thingtime as string[], appWritten: value.appWritten === true };
+	return { entry, snapshot, thingtime: value.thingtime as string[], appWritten: value.appWritten === true, ...(isPartIds(value.sharedPartIds) ? { sharedPartIds: value.sharedPartIds } : {}) };
 }
