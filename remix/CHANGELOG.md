@@ -830,7 +830,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   goes to Lopu with its transcript as it was transcribed, or as you saved it in
   the comment editor. When a part differs, Recording activity names the part,
   shows the text and offers **Use this text**. A transcript of any length is
-  sent in full, and stays with its message in later turns of the chat. When Lopu
+  sent in full, and stays with its message in later turns of the chat. A part
+  that changes afterwards is not available to Lopu in that chat. When Lopu
   is busy or your credits are used up, the page says so and you can send again,
   into the same chat.
 - 2026-12-25: **Builder Edit shows the live page.** Edit now draws the same page

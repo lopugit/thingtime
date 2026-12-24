@@ -11334,6 +11334,8 @@ a label. Browse cards and `/things` tiles are LINKS, never armed controls.
       Lopu** sends the text that you saved.
 - [ ] In the chat, the message of a recording whose transcript changed later has
       one line below it with a link to the recording.
+- [ ] In that chat, ask Lopu to read the comments of the recording: the parts that
+      did not change are read, the changed part is named as not available.
 
 ## Lopu follows the token's scopes (24 December 2026)
 
