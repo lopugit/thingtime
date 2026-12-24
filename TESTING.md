@@ -10483,8 +10483,10 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       `TT_SHARED_ADMIN_COOKIE` for the built-in pages): Actions, schemas,
       Components and pages, for the owner, another person and a signed-out
       reader; a new Thing whose id is a public or built-in name answers 409. When
-      the reader may not use the Thing that holds the name, the reference is
-      missing.
+      the reader or token may not use the Thing that holds the name, the
+      reference is missing. Open `/actions/<name>`: the Action that is shown is
+      the one that Run starts. `test:copy-app:integration`: the copy takes the
+      parts of the app's owner, and starts no Action of another person.
 - [ ] A shared page includes only what its authors and its visitor can read. Run
       `sharedMembership.integration.test.ts` on the same stack: a page's own
       private parts, a public Component and group-shared Things still work for a

@@ -14464,8 +14464,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.9.2: a copied Action's step values and argument defaults use the copied Things' ids.
     // 1.10.0: scope "app" copies a whole app without its rows; preview and activation.
     // 1.11.0: a link to an app's folder opens only the link-shared parts its start page leads to; leftOut.
-    featureVersion: '1.11.0',
-    contractVersion: '1.11.0',
+    // 1.11.1: a copied app starts only an Action of its owner.
+    featureVersion: '1.11.1',
+    contractVersion: '1.11.1',
 
     group: 'things',
     title: 'Copy a shared composition',
