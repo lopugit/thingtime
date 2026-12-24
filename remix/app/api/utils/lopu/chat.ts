@@ -161,7 +161,7 @@ export type LopuVaultTurnProvider = LopuVaultProviderRecord & {
 };
 
 export type LopuChatDependencies = {
-  getPromptSettings: (ownerId: string) => Promise<LopuPromptSettings>;
+  getPromptSettings: (ownerId?: string) => Promise<LopuPromptSettings>;
   runTool: (call: LopuToolCall, ctx: LopuToolContext) => Promise<LopuToolResult>;
   getPreferredModelWaterfall: typeof getAiPreferredModelWaterfall;
   // options are passed only for a vault turn (the viewer's own key + base URL
@@ -187,6 +187,8 @@ export type LopuChatTurnInput = {
   readNotes?: () => Promise<string[]>;
   readOnly?: boolean;
   viewer: LopuToolViewer;
+  // the token or connected app this reply runs for; absent for a full session
+  credential?: LopuToolContext['credential'];
   chatId: string;
   userMessageId: string;
   requestId: string;
@@ -1234,6 +1236,7 @@ export async function* streamLopuChatTurn(input: LopuChatTurnInput): AsyncGenera
   const approved = input.approvedConfirmations || [];
   const makeContext = (): LopuToolContext =>
     createLopuToolContext(input.viewer, input.context, () => {}, {
+      credential: input.credential,
       requestScope: `${input.chatId}:${input.requestId}`,
       readOnly: input.readOnly,
       resolveActionActor: input.resolveActionActor,
@@ -1249,7 +1252,7 @@ export async function* streamLopuChatTurn(input: LopuChatTurnInput): AsyncGenera
   const newState = () => ({ ...newTurnState(), readReferences: normalizeReadReferences(restored.references) });
 
   let promptSettings: LopuPromptSettings | undefined;
-  const readPromptSettings = async () => promptSettings ??= await deps.getPromptSettings(input.viewer.id);
+  const readPromptSettings = async () => promptSettings ??= await deps.getPromptSettings(input.credential ? undefined : input.viewer.id);
 
   // --- the viewer's own provider (Secure Vault, design note §1.3) --------
   // Takes precedence over every mode, LOPU_CHAT_PROVIDER=test included: the

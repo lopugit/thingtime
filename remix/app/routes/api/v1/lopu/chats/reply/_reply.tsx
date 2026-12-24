@@ -15,7 +15,9 @@ import { AI_TASK_MAX_REQUEST_BYTES } from '~/api/utils/lopu/backgroundTaskCore';
 import { listAiModels, resolveLopuModelChoice } from '~/api/utils/ai/models';
 import { isAiModelEffort } from '~/api/utils/ai/modelsCore';
 import { LOPU_TEST_MODEL_ID } from '~/api/utils/ai/pricing';
-import { getScopedUser } from '~/api/utils/auth/scopedUser';
+import { getScopedActor, scopedActorLive, type ScopedActor } from '~/api/utils/auth/scopedUser';
+import { patScopeCovers } from '~/api/utils/auth/patScopes';
+import { viewerOf } from '~/api/utils/things/things';
 import { assertLopuAccess, billingForProvider, lopuAccessResponse, resolveLopuBilling } from '~/api/utils/lopu/access';
 import { debitLopuUsage } from '~/api/utils/lopu/accounting';
 import { hasLopuChatProviderConfigured, lopuChatProviderMode, streamLopuChatTurn, type LopuVaultTurnProvider } from '~/api/utils/lopu/chat';
@@ -231,12 +233,13 @@ const interruptedNote = (outcome: LopuChatTurnOutcome | null): string => {
 };
 
 export const action = async ({ request }: { request: Request }) => {
-  return replyAsUser(request, await getScopedUser(request, 'lopu.chat'));
+  const actor = await getScopedActor(request, 'lopu.chat');
+  return replyAsUser(request, actor?.user ?? null, { actor });
 };
 
 // Internal entry point for an explicitly requested recording handoff. The
 // public action always authenticates above; no caller-supplied user is accepted.
-export const replyAsUser = async (request: Request, user: Awaited<ReturnType<typeof getScopedUser>>, execution: { scheduled?: boolean; resolveActionActor?: ResolveActionActor } = {}) => {
+export const replyAsUser = async (request: Request, user: ScopedActor['user'] | null, execution: { actor?: ScopedActor | null; scheduled?: boolean; resolveActionActor?: ResolveActionActor } = {}) => {
   if (request.method !== 'POST') return json({ ok: false, error: 'Method not allowed' }, { status: 405 });
   if (request.headers.get('X-Thingtime-Device-Inference') === '1') return json({ ok: false, error: 'Open this conversation on the device that owns its connection.' }, { status: 409, headers: { 'Cache-Control': 'private, no-store' } });
   if (!user) return json({ ok: false, error: 'Sign in to talk to Lopu' }, { status: 401 });
@@ -259,7 +262,13 @@ export const replyAsUser = async (request: Request, user: Awaited<ReturnType<typ
   if (input.accessMode !== undefined && (input.chatId || input.continueFromRequestId)) return json({ ok: false, error: 'Change existing chat access through chat settings.' }, { status: 400 });
   const resolveActionActor = execution.resolveActionActor ?? (() => getCurrentUser(request));
   if (input.accessMode !== undefined && !isLopuAccessActor(await resolveActionActor(), user.id)) return json({ ok: false, error: 'Change chat access from your first-party account session' }, { status: 403 });
-  const viewer = { id: user.id, username: user.username };
+  // A token or connected app keeps its own scopes and limits in the whole reply.
+  const actor = execution.actor;
+  const pat = actor && actor.kind !== 'account' ? actor.pat : null;
+  const credential = actor && pat ? { scopes: pat.scopes, live: () => scopedActorLive(request, actor, 'lopu.chat') } : undefined;
+  const viewer = { ...viewerOf(user, pat)!, username: user.username };
+  if (pat && input.attachmentIds.length) return json({ ok: false, error: 'Files need the owner’s full session.' }, { status: 403 });
+  if (pat && input.thingIds.length && !patScopeCovers(pat.scopes, 'things.read')) return json({ ok: false, error: 'Attached Things need the things.read permission.' }, { status: 403 });
   let previousRecoveryFailures = 0;
   if (input.continueFromRequestId) {
     if (!input.chatId) return json({ ok: false, error: 'A continuation requires its conversation.' }, { status: 400 });
@@ -284,7 +293,7 @@ export const replyAsUser = async (request: Request, user: Awaited<ReturnType<typ
   // Reject inaccessible references before creating a conversation or reserving
   // a billed turn. Store stable links alongside the user's original prompt.
   let references: Awaited<ReturnType<typeof resolveLopuThingReferences>>;
-  try { references = await resolveLopuThingReferences(user.id, input.thingIds); }
+  try { references = await resolveLopuThingReferences(viewer, input.thingIds); }
   catch { return json({ ok: false, error: 'One or more attached Things are unavailable.' }, { status: 400 }); }
   // Persisted after the prompt without counting against its character cap.
   const thingLinks = input.thingIds.length ? `\n\nAttached Things:\n${input.thingIds.map(id => `/thing/${id}`).join('\n')}` : '';
@@ -498,7 +507,7 @@ export const replyAsUser = async (request: Request, user: Awaited<ReturnType<typ
         // the client binds the conversation and the background task its chat.
         send({ type: 'accepted', chatId: persistedChatId, userMessageId, requestId: input.requestId });
         try {
-          const attachedContent = await resolveLopuMedia(user.id, [...input.attachmentIds, ...references.filter(ref => typeof ref.crystal === "object" && ref.crystal && "contentType" in ref.crystal).map(ref => ref.id), ...(loaded.ok ? loaded.attachmentIds ?? [] : [])], abort.signal);
+          const attachedContent = await resolveLopuMedia(user.id, pat ? [] : [...input.attachmentIds, ...references.filter(ref => typeof ref.crystal === "object" && ref.crystal && "contentType" in ref.crystal).map(ref => ref.id), ...(loaded.ok ? loaded.attachmentIds ?? [] : [])], abort.signal);
           const generator = streamLopuChatTurn({
             readNotes: createLopuNoteReader(user.id, persistedChatId, input.requestId),
             readOnly: execution.scheduled,
@@ -511,6 +520,7 @@ export const replyAsUser = async (request: Request, user: Awaited<ReturnType<typ
               return lopuAccessMode(current.settings.accessMode);
             },
             viewer,
+            credential,
             chatId: persistedChatId,
             userMessageId,
             requestId: input.requestId,

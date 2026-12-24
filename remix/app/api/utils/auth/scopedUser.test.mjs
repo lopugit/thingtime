@@ -8,11 +8,12 @@ mock.module('../apps/appTokens.ts', { namedExports: { resolveAppToken: async () 
 // Personal access tokens: the double grants only the literal scope list, like the real resolver.
 let patGrant = null;
 const patCalls = [];
-mock.module('./patTokens.ts', { namedExports: { resolvePatCapabilityActor: async (_request, scope) => {
+let patLive = true;
+mock.module('./patTokens.ts', { namedExports: { connectedAppPat: (app) => ({ jti: app.jti, scopes: app.scopes }), patCapabilityLive: async () => patLive, resolvePatCapabilityActor: async (_request, scope) => {
   patCalls.push(scope);
   return patGrant && patGrant.scopes.includes(scope) ? { user: patGrant.user, pat: patGrant.pat } : null;
 } } });
-const { getScopedUser, getScopedActor } = await import('./scopedUser.ts');
+const { getScopedUser, getScopedActor, scopedActorLive } = await import('./scopedUser.ts');
 const user = { id: 'synthetic-owner', username: 'test' };
 const request = (origin) => new Request('https://thingtime.test/api/v1/actions/run', {
   headers: { Authorization: 'Bearer synthetic-test-token', ...(origin ? { Origin: origin } : {}) }
@@ -49,8 +50,8 @@ test('Action preparation can distinguish full account sessions from scoped app g
   browserUser = user; context = null;
   assert.deepEqual(await getScopedActor(request(), 'actions.run'), { user, kind: 'account' });
   browserUser = null;
-  context = { user, scopes: ['actions.run'], origin: 'https://client.test' };
-  assert.deepEqual(await getScopedActor(request('https://client.test'), 'actions.run'), { user, kind: 'app' });
+  context = { user, jti: 'synthetic-app', scopes: ['actions.run'], origin: 'https://client.test' };
+  assert.deepEqual(await getScopedActor(request('https://client.test'), 'actions.run'), { user, kind: 'app', pat: { jti: 'synthetic-app', scopes: ['actions.run'] } });
   assert.equal(await getScopedActor(request('https://another.test'), 'actions.run'), null);
 });
 
@@ -63,6 +64,21 @@ test('a personal access token with the literal capability scope is a PAT actor',
   for (const other of ['actions.run', 'lopu.voice', 'lopu.recordings']) assert.equal(await getScopedActor(request(), other), null);
   patGrant = null;
   assert.equal(await getScopedActor(request(), 'lopu.chat'), null);
+});
+
+test('an admitted credential is asked again whether it still holds', async () => {
+  browserUser = null; context = { user, jti: 'synthetic-app', scopes: ['lopu.chat'], origin: 'https://client.test' };
+  const app = await getScopedActor(request(), 'lopu.chat');
+  assert.equal(await scopedActorLive(request(), app, 'lopu.chat'), true);
+  context = { ...context, scopes: ['things'] };
+  assert.equal(await scopedActorLive(request(), app, 'lopu.chat'), false);
+  context = null;
+  assert.equal(await scopedActorLive(request(), app, 'lopu.chat'), false);
+  const pat = { user, kind: 'pat', pat: { jti: 'synthetic-pat' } };
+  assert.equal(await scopedActorLive(request(), pat, 'lopu.chat'), true);
+  patLive = false;
+  assert.equal(await scopedActorLive(request(), pat, 'lopu.chat'), false);
+  patLive = true;
 });
 
 test('an app token decides alone: a rejected app grant never falls through to PAT resolution', async () => {
