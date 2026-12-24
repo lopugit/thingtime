@@ -19,6 +19,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   order on screen. The new `$ui` operation `set-members` replaces, adds or
   removes many rows at once, for Select all. Template schema 1.18.0,
   `api.webpages-resolve` 1.38.0. **Claude (AI)**
+- 2026-12-24: **Changes by id follow what the token may read.** A Thing outside
+  an access token's read limit answers 404 to every change, as an unknown id
+  does. A token or connected app without `things.read` can still change a Thing;
+  the answer holds its id, kind, revision and dates, and who can see the Thing
+  stays with its owner (`api.things` 1.86.5, `api.things-update` 1.46.4,
+  `api.things-acl` 1.1.3, `api.things-delete` 1.2.1, `api.things-share` 1.6.1,
+  `api.actions-run` 1.52.5). **Claude (AI)**
 - 2026-12-24: **A run of an Action follows the token's permissions.** An access
   token or connected app with only "Run actions" runs the owner's own Actions.
   To run an Action that someone else made, or to save an Action, it also needs

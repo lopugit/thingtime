@@ -250,6 +250,20 @@ Things the token can read, and `things.ensure` keeps a row of the token's own
 when it cannot read the shared one. To let a limited token run an Action, share
 the Action and the schemas it uses with the token.
 
+Writes by id follow the same limits (`api.things` 1.86.5), on every route that
+changes, deletes or shares a Thing and for the folder of a new or moved Thing:
+
+| The token | Answer |
+| --- | --- |
+| has a read limit, and the Thing is outside it | 404, as for an id that does not exist |
+| has no `things.read`, and changes content | 200 with `id`, `thingtime`, `timelineHeadId` and dates |
+| has no `things.read`, and changes who can see the Thing | 403 |
+| made the Thing, or was granted it | the whole Thing |
+
+A connected app without the read permission follows the same rows. In a run, a
+`things.update` step gives the short answer too, unless the Action declares
+`things.read` (`api.actions-run` 1.52.5).
+
 ## Names a limited token may save
 
 Some Things answer to a name: an Action, Component or page to its key, a schema
