@@ -136,7 +136,7 @@ export const PERMISSIONS = [
   { key: 'actions.run',
     emoji: '⚡',
     title: 'Run actions',
-    description: 'Run actions as you, including their declared writes, external calls, and usage costs.',
+    description: 'Run your actions as you, including their declared writes, external calls, and usage costs. An action that someone else made also needs the permissions it declares.',
     token: { id: 'actions.run', capability: true },
     app: { id: 'actions.run', kind: 'capability', exact: true },
     share: { id: 'run', emoji: '⚡', label: 'Run' } },

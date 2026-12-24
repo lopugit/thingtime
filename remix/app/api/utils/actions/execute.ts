@@ -2,6 +2,7 @@ import { isPrivateActivationPage, stableActivationEnsureBatch, stableActivationE
 import { contentExecutionHeld, type ContentExecutionHold } from '../things/contentExecutionGate';
 import { validateRunInputs } from './actionInputs';
 import { browserActionMinimumVersion } from '~/schemas/actionRequestPagination';
+import { actionPermissionFail } from './actionPermissions';
 import { capabilitySatisfies } from '../capabilities/capabilityContract';
 import { usesAppDataFolder, type PreparedBrowserAction } from '~/schemas/browserActions';
 import { runLookup } from './lookup';
@@ -324,6 +325,9 @@ const resolveActionProgram = async (
 	const sanitized = sanitizeActionCrystal(doc.crystal);
 	if (isFail(sanitized)) return fail(422, `This action no longer passes the program grammar: ${sanitized.error}`);
 	const crystal = sanitized.crystal;
+	// The owner's own Action needs actions.run only. A called Action passes here too.
+	const denied = doc.ownerId === viewer.id ? null : actionPermissionFail(viewer.pat, crystal.capabilities);
+	if (denied) return denied;
 	return {
 		id: doc.id,
 		ownerId: doc.ownerId,

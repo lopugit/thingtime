@@ -23,8 +23,10 @@ export const readLocalCache = <T,>(key: string): T | null => {
 export const MAX_LOCAL_CACHE_CHARS = 200 * 1024;
 
 // The CI dashboard's whole response, several million characters on a busy
-// repository. It now lives in IndexedDB (ciDashboardCache.ts).
-const RETIRED_CACHE_PREFIXES = ['tt-admin-ci-control-v1:'];
+// repository. It now lives in IndexedDB (ciDashboardCache.ts). The other two
+// held one copy for every account of this browser; their replacements carry the
+// viewer id.
+const RETIRED_CACHE_PREFIXES = ['tt-admin-ci-control-v1:', 'tt-connections-feed:', 'tt-thread-cache'];
 
 // Every namespace that may be deleted to make room when storage is full. Each
 // is only a copy of something the app reads from the API again when its screen
@@ -37,7 +39,7 @@ const REBUILDABLE_CACHE_PREFIXES = [
   ...RETIRED_CACHE_PREFIXES,
   'tt-actions-',
   'tt-component-family-',
-  'tt-connections-feed:',
+  'tt-connections-posts:',
   'tt-explore-',
   'tt-messenger-msgs:',
   'tt-notif-history-',
@@ -48,7 +50,7 @@ const REBUILDABLE_CACHE_PREFIXES = [
   'tt-subspace-v2-',
   'tt-subspaces-',
   'tt-thing-v2-',
-  'tt-thread-cache',
+  'tt-threads:',
   'tt-user-badges:'
 ];
 
@@ -102,7 +104,11 @@ export const setItemMakingRoom = (store: WritableStorage, key: string, raw: stri
 };
 
 /** Delete caches this version no longer reads. Runs once at app start. */
-export const removeRetiredLocalCaches = (): void => RETIRED_CACHE_PREFIXES.forEach(clearLocalCachePrefix);
+export const removeRetiredLocalCaches = (): void => RETIRED_CACHE_PREFIXES.forEach((prefix) => clearLocalCachePrefix(prefix));
+
+/** Delete every copy of API data. Logout calls this, so a new entry in
+ * REBUILDABLE_CACHE_PREFIXES is covered without a second list. */
+export const clearRebuildableCaches = (): void => REBUILDABLE_CACHE_PREFIXES.forEach((prefix) => clearLocalCachePrefix(prefix));
 
 /** `smaller` lists reduced forms to store instead when `value` is over
  * MAX_LOCAL_CACHE_CHARS. If none fits, a rebuildable cache is left out and any
@@ -178,14 +184,15 @@ export const pruneCacheNamespace = (prefix: string, keep: string, max: number): 
 // Remove every cached entry under a key prefix — for caches that hold
 // session-tier data (e.g. tt-activity-* owner-tier day counts) and must not
 // outlive the session that authorized them. Collect first, then remove:
-// deleting while iterating localStorage.key(i) skips entries.
-export const clearLocalCachePrefix = (prefix: string): void => {
+// deleting while iterating localStorage.key(i) skips entries. `keep` names keys
+// under the prefix that hold a choice, not data.
+export const clearLocalCachePrefix = (prefix: string, keep: readonly string[] = []): void => {
   if (typeof window === 'undefined') return;
   try {
     const doomed: string[] = [];
     for (let index = 0; index < window.localStorage.length; index++) {
       const key = window.localStorage.key(index);
-      if (key && key.startsWith(prefix)) doomed.push(key);
+      if (key && key.startsWith(prefix) && !keep.includes(key)) doomed.push(key);
     }
     for (const key of doomed) window.localStorage.removeItem(key);
   } catch {
