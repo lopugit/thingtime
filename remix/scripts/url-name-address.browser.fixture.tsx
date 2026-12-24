@@ -29,5 +29,5 @@ const router = createBrowserRouter([{
 (window as any).fixtureNavigate = (to: string) => router.navigate(to);
 const settings = { Everything: { thingtime: {}, loading: false, thingtimeRef: { current: {} }, setThingtime: () => {}, events: { next: () => {}, subscribe: () => ({ unsubscribe: () => {} }) } } };
 createRoot(document.getElementById('root')!).render(<React.StrictMode><ChakraProvider>
-	<ThingtimeContext.Provider value={settings as React.ContextType<typeof ThingtimeContext>}><RouterProvider router={router} /></ThingtimeContext.Provider>
+	<ThingtimeContext.Provider value={settings as unknown as React.ContextType<typeof ThingtimeContext>}><RouterProvider router={router} /></ThingtimeContext.Provider>
 </ChakraProvider></React.StrictMode>);
