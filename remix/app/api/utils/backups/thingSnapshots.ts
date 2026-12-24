@@ -8,6 +8,7 @@ import { isProtectedThingtime, MESSENGER_THINGTIME } from '../../../schemas/regi
 import { thingContentSnapshot, thingContentSnapshotValue } from '../timeline/recordMutation';
 import { BACKUP_METADATA_BYTES, parseBackupItem, type BackupItem } from '../../../backups/manifest';
 import { BACKUP_RETAINED_PAYLOAD_BYTES, retainBackupStream, verifiedBackupItemBytes, openBackupItem, type BackupObjectStore, type BackupAccess } from './portableBackup';
+import { isPartIds } from '../things/sharedParts';
 
 export const BACKUP_THING_CONTENT_ADAPTER = 'backup-thing-content';
 export const BACKUP_THING_STREAM_CODEC = 'canonical-json-utf8-v1';
@@ -51,7 +52,7 @@ export function parseBackupThingSnapshot(input: unknown): TimelineSnapshot {
  * state (including its encoded Date/cycle representation) remains exact data. */
 function streamSnapshot(input: any): TimelineSnapshot {
 	if (!input || Object.keys(input).sort().join(',') !== 'adapter,value,version' || input.adapter !== 'thing-content' || input.version !== 1 ||
-		!input.value || Object.keys(input.value).filter((key) => key !== 'appWritten' || input.value.appWritten !== true).sort().join(',') !== 'acl,crystal,extended,folderId,geo,tags,targetId,thingtime')
+		!input.value || Object.keys(input.value).filter((key) => !(key === 'appWritten' && input.value.appWritten === true) && !(key === 'sharedPartIds' && isPartIds(input.value.sharedPartIds))).sort().join(',') !== 'acl,crystal,extended,folderId,geo,tags,targetId,thingtime')
 		throw Error('Invalid ordinary Thing backup snapshot');
 	const value = input.value;
 	if (!Array.isArray(value.thingtime) || !value.thingtime.length ||

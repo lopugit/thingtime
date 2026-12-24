@@ -111,6 +111,16 @@ for migration, concurrency, reporting recovery and verification.
   each time. A Thing that is left out answers like one that does not exist, and
   the rest of the page still draws. `sharedMembership.integration.test.ts` checks
   this (same setup as the two files above).
+- A document that an access token with a read limit saved keeps a record of the
+  parts it shares (`sharedPartIds`, protected; `things/sharedParts.ts`). Every
+  place that lends a page's audience to a part asks `lendsAudience`, and every
+  place that writes, copies or restores a whole Thing carries the record.
+  `mayNamePart` in `things.ts` says what a person or token may name. For a
+  limited token `createThing` always makes the record itself; a file or copy
+  cannot supply it. A wider audience also checks `attachedDocuments`;
+  removing an entry that starts with `-` widens it too. An export or copy for
+  someone else keeps only the parts that it holds.
+  `auth/tokenSavedReferences.integration.test.ts` checks this (same setup).
 - The references of a shared page are followed in batches, so its database reads
   do not grow with each Component or Action. `referenceLookup` in
   `sharedComposition.ts` reads documents by id or name and decides nothing about

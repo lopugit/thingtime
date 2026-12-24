@@ -72,12 +72,16 @@ test('an Action reads what its access token reads', { skip: !base }, async (t) =
 			const names = (found: Json[]) => found.map((thing) => Object.keys(things).find((name) => things[name] === thing.id)).filter(Boolean).sort();
 			const wanted = (from: string[]) => from.filter((name) => readable[name]).sort();
 
-			// Every program below is the token's own Action.
+			// Every program below is the token's own Action. The owner writes its steps,
+			// because a token cannot save a name that it cannot read.
 			let count = 0;
-			const program = (steps: Json[], inputs: Json[] = []) => {
+			const program = async (steps: Json[], inputs: Json[] = []) => {
 				const uses = new Set(steps.map((step) => ({ 'things.search': 'things.read', 'things.get': 'things.read', 'things.update': 'things.update', 'things.delete': 'things.delete', 'things.ensure': 'things.create', each: 'actions.invoke', 'actions.invoke': 'actions.invoke' } as Record<string, string>)[step.op]).filter(Boolean));
 				if (uses.has('things.create')) uses.add('things.read');
-				return save(token, 'action', { name: 'Own', actionKey: `${tag}-${++count}`, version: 1, inputs, capabilities: [...uses].map((capability) => ({ capability, ...(capability === 'actions.invoke' ? { actions: steps.map((step) => step.action).filter(Boolean) } : {}) })), steps }, acl);
+				const own = await save(token, 'action', { name: 'Own', actionKey: `${tag}-${++count}`, version: 1, capabilities: [], steps: [{ op: 'return', value: 'empty' }] }, acl);
+				const written = await request('/api/v1/things', 'PATCH', { id: own.id, crystal: { inputs, capabilities: [...uses].map((capability) => ({ capability, ...(capability === 'actions.invoke' ? { actions: steps.map((step) => step.action).filter(Boolean) } : {}) })), steps } }, owner);
+				assert.equal(written.data.ok, true, JSON.stringify(written.data));
+				return own;
 			};
 			const start = async (body: Json) => (await request('/api/v1/actions/run', 'POST', body, token));
 			const run = async (...steps: Json[]) => (await start({ action: (await program([...steps, { op: 'return', value: `$step.${steps.length}` }])).id })).data;
