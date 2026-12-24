@@ -59,7 +59,7 @@ await create({ shareId: 'source-action-b', thingtime: ['action'], crystal: { act
 const component = await create({ shareId: 'source-component', thingtime: ['component'], crystal: { componentKey: 'proof-component', name: 'Card', render: { tag: 'button', ttAction: actionA.shareId, children: 'Recovered' } } });
 await create({ shareId: 'source-page', thingtime: ['webpage'], folderId: child.shareId, crystal: { name: 'Page', blocks: [{ id: 'card', type: 'component', component: component.shareId }] } });
 const datum = await create({ shareId: 'source-data', thingtime: ['data'], folderId: child.shareId, crystal: { schemaId: schema.shareId, text: 'Independent content 🥰', parentId: 'source-data' } });
-const outside = await create({ shareId: 'unselected-data', thingtime: ['data'], crystal: { text: 'Must remain unselected' } });
+const outside = await create({ shareId: 'unselected-data', thingtime: ['data'], crystal: { text: 'Must remain unselected' }, tokenAcl: [`tt:token/${randomUUID()}`] });
 const scope = { apiOrigin: base, ownerId: user!.id, dataPlane: 'home' }, access = { scope, authorize: async () => { assert.equal((await getCurrentUser(request(cookie)))?.id, user!.id); } };
 const store = await openLocalBackupStore(join(directory!, 'independent')), snapshotId = randomUUID(), binding = 'a'.repeat(64);
 process.env.ADMIN_USERNAMES = user!.username!;
@@ -103,6 +103,9 @@ const sourceCurrentLabel='Current selected version 🥰';
 await callTimeline({command:'name-version',operationId:randomUUID(),thingId:fileId,eventId:currentFile.revision,name:sourceCurrentLabel,expectedRevision:0});
 const clearNote=(await callTimeline({command:'add-note',operationId:randomUUID(),thingId:fileId,eventId:sourceClear.entry.event.id,text:'Note on the original label clear 🥰'})).note;
 await createAccountInventoryProducer()(store, snapshotId, access);
+const inventoryPages = JSON.parse(Buffer.from((await store.read(`snapshots/${snapshotId}/plan.json`, 128 * 1024))!).toString()).pages, accessRows: any[] = [];
+for (let page = 0; page < inventoryPages; page++) accessRows.push(...JSON.parse(Buffer.from((await store.read(`snapshots/${snapshotId}/plan/${page}.json`, 4 * 1024 * 1024))!).toString()).items.filter((item: any) => item.snapshot.value?.family === 'acl-entry'));
+assert.ok(accessRows.some(item => item.thingId.includes(':tt:token/') && item.snapshot.adapter === 'backup-source-exclusion'), 'The token grant is recorded as left out');
 const captured = await resumeAccountBackup(store, snapshotId, { scope, currentScope: () => scope, fetch: fixtureFetch, requireCapability: runtime.requireCapability });
 const storedPlan = JSON.parse(Buffer.from((await store.read(`snapshots/${snapshotId}/plan.json`, 128 * 1024))!).toString());
 const pins = { store, snapshotId, planHash: hash(storedPlan), sealHash: hash(captured.seal) };

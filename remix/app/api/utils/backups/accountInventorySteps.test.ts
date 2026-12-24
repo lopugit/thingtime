@@ -1,3 +1,5 @@
+import { aclEntryId, type GrantFamily } from '../things/relationalAcl';
+import { initialBackupJobCursor, parseBackupJobCursor } from './backupJobCore';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
@@ -278,6 +280,30 @@ test('managed/control families retain typed exclusions without private envelopes
 	const r = await f.finish();
 	assert.equal(r.cursor.excluded, 4);
 	for (const item of f.json('plan/0.json').items) assert.equal(item.snapshot.adapter, 'backup-source-exclusion');
+	for (const bytes of f.objects.values()) assert.ok(!Buffer.from(bytes).toString().includes('NEVER_EXPORT_CONTROL'));
+});
+test('access rows are left out, also when a page ends on one of them', async () => {
+	// Real ids of access rows: one person, a shut out person and a token.
+	const rows = [
+		['', 'tt:user/bob'],
+		['', '-tt:user/bob.smith/write'],
+		['token', 'tt:token/22222222-2222-4222-8222-222222222222'],
+		['run', 'tt:group/33333333-3333-4333-8333-333333333333']
+	].map(([family, entry]) => aclEntryId('thing-00000', '11111111-1111-4111-8111-111111111111', entry, (family || 'audience') as GrantFamily));
+	const f = fixture(1);
+	for (const shareId of rows) f.source.push({ ownerId: 'owner', shareId, thingtime: ['acl-entry'], crystal: { entry: 'NEVER_EXPORT_CONTROL' } });
+	f.source.sort((a, b) => (a.shareId < b.shareId ? -1 : 1));
+	f.truncate();
+	const seen: (string | null)[] = [];
+	let step = await f.step(initialAccountInventoryCursor());
+	while (!step.complete) {
+		// The worker saves this between two steps and reads it again.
+		const saved = parseBackupJobCursor({ ...initialBackupJobCursor('snapshot'), inventoryLastId: step.cursor.lastThingId });
+		seen.push(saved.inventoryLastId);
+		step = await f.step({ ...step.cursor, lastThingId: saved.inventoryLastId });
+	}
+	for (const id of rows) assert.ok(seen.includes(id), id);
+	assert.equal(step.cursor.excluded, rows.length);
 	for (const bytes of f.objects.values()) assert.ok(!Buffer.from(bytes).toString().includes('NEVER_EXPORT_CONTROL'));
 });
 test('new plan interoperates with canonical v1 capture, seal and selected-item reader', async () => {
