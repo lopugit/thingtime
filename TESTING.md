@@ -136,6 +136,10 @@ run:
 - [ ] Take one Action out of the sharing. The dialog says "1 Action in this app
       is not shared with you." without its name, offers only **Close**, and
       nothing is written.
+- [ ] Put another person's private Component and private Action on a page of the
+      app. The copy is refused with one line for each, also when that person
+      shares them with the copier but not with the page's author, and nothing is
+      left in the copier's Things. Shared with everyone, they are copied.
 - [ ] Signed out, the menu item leads to sign-in. Going back while the dialog is
       open closes it.
 - [ ] Desktop and 360 px, light and dark, and keyboard only: one frame, one

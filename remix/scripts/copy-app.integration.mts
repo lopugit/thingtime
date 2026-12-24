@@ -196,6 +196,34 @@ await share([linked], ['tt:user']);
 assert.equal((await copy(visitor, linked.id)).status, 404);
 passed('a link to the app folder copies an app that is shared by link');
 
+// ── a page that names another person's parts ────────────────────────────────
+// Naming a part gives nobody access to it: the page's author and the copier must both be able to read it.
+const ownedBy = async (who: Account): Promise<number> => (await good(who, '/api/v1/things?count=true&libraryArchive=active')).count;
+const card = await create(copier, 'component', { name: 'Card of another person', componentKey: `ca-${randomUUID()}`, render: { tag: 'p', children: ['card'] } });
+const reply = await create(copier, 'action', { name: 'Reply of another person', actionKey: `ca-${randomUUID()}`, inputs: [], steps: [{ op: 'return', value: 3 }], capabilities: [] });
+const naming = await create(author, 'folder', { name: 'Names others', builderApp: true }, { acl: ['tt:all'] });
+const names = await create(author, 'webpage', { name: 'Uses them', blocks: [{ id: 'b1', type: 'component', component: card.id }, { id: 'b2', type: 'element', tag: 'button', text: 'Go', props: { 'data-tt-action': reply.id } }] }, { folderId: naming.id, acl: ['tt:all'] });
+const lend = async (acl: string[]) => { for (const thing of [card, reply]) await good(copier, '/api/v1/things/update', { id: thing.id, acl }); };
+const ownedBefore = await ownedBy(visitor);
+const namesRefused = async (id: string, extra: any = {}) => {
+	const { status, data } = await copy(visitor, id, extra);
+	assert.deepEqual([status, data], [403, { ok: false, status: 403, error: 'You cannot copy this app yet. Ask its owner to share the missing parts.', refused: [
+		`The page “Uses them” uses the Component “${card.id}”, which is missing or not shared with you.`, `The page “Uses them” uses the Action “${reply.id}”, which is missing or not shared with you.`
+	] }]);
+	assert.equal(await ownedBy(visitor), ownedBefore, 'no folder, page or part is left behind');
+};
+await namesRefused(naming.id, { preview: true });
+await namesRefused(names.id);
+await lend(['tt:custom', `tt:user/${visitor.username}`]);
+assert.ok(await read(visitor, card.id) && await read(visitor, reply.id) && !await read(author, card.id), 'the copier can read them now, and the page’s author cannot');
+await namesRefused(names.id);
+await lend(['tt:all']);
+const withOthers = await good(visitor, '/api/v1/things/fork', { id: names.id, scope: 'app' });
+const withOthersParts = await tree(visitor, withOthers.id);
+assert.deepEqual([withOthers.copied, withOthersParts.map((thing) => thing.crystal.name).sort(), await ownedBy(visitor)], [3, [card, reply, names].map((thing) => thing.crystal.name).sort(), ownedBefore + 4]);
+assert.ok(withOthersParts.every((thing) => thing.author.id === visitor.id && ![card.id, reply.id, names.id].includes(thing.id)));
+passed('a page that names another person’s part is refused until everybody concerned can read it, and nothing is left behind');
+
 await share([page], ['tt:user']);
 assert.equal((await copy(copier, page.id)).status, 404);
 assert.equal((await copy(copier, app.id)).status, 403);
