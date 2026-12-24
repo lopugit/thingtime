@@ -13,6 +13,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-25: **A page with a URL name keeps its data when you open it by its id.**
+  Opening a named page by its id, its page key or its short name changed the
+  address to the full name as a navigation. That started the page state again and
+  dropped the result of the page setup, so sources failed with "Input … is
+  required". The address now changes without a navigation: page state, filters,
+  the setup, reads and the Back button stay as they are, also when you set,
+  change, move or free a name while the page is open. **Claude (AI)**
 - 2026-12-25: **Things can have a name in their address.** **URL name** on the
   menu of every Thing you own, and in the Builder's page settings, gives it an
   address such as `/p/ada/route-planner`. The name can move to another of your

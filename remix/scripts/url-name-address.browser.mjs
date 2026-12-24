@@ -49,7 +49,7 @@ const thingOf = (urlName, id = ID) => ({
 	createdAt: '2026-12-25T00:00:00.000Z', updatedAt: '2026-12-25T00:00:00.000Z',
 	crystal: { name: 'Delivery round', pageKey: KEY, blocks: id === OTHER ? JSON.parse(JSON.stringify(blocks).replace('Delivery round', 'Other round')) : blocks, activationAction: { action: 'fixture-setup', cadence: 'open', queryResult: { routeId: 'route.id' } } }
 });
-const versions = ['webpages-resolve', 'actions-run', 'things', 'things-update', 'thing-url-names', 'mongodb-endpoint'].map((name) => [`api.${name}`, { version: name === 'thing-url-names' ? '1.0.0' : '1.999.0' }]);
+const versions = ['webpages-resolve', 'actions-run', 'things', 'things-update', 'thing-url-names', 'attachment-content', 'mongodb-endpoint'].map((name) => [`api.${name}`, { version: name === 'thing-url-names' ? '1.0.0' : '1.999.0' }]);
 
 /** One browser page with its own server state: `named` is the URL name, or null. */
 async function open(context, path, { named = NAME, setupMs = 400 } = {}) {
@@ -225,14 +225,16 @@ async function exercise(context, profile) {
 	// 7. The page of a Thing.
 	for (const reference of [ID, NAME, `ada/${NAME}`]) {
 		const { page, calls } = await open(context, '/start?to=/start');
-		let reads = 0;
-		await page.route(origin + '/api/v1/things?**', (route) => { reads += 1; return route.fulfill({ json: { ok: true, thing: { ...thingOf(NAME), thingtime: ['data'], crystal: { title: 'Fixture notes' } } } }); });
+		const reads = [];
+		await page.route(origin + '/api/v1/things?**', (route) => { reads.push(new URL(route.request().url()).search); return route.fulfill({ json: { ok: true, thing: { ...thingOf(NAME), thingtime: ['data'], crystal: { title: 'Fixture notes' } } } }); });
 		await page.goto(`${origin}/thing/${reference}?from=things#data`);
 		await page.waitForFunction((path) => location.pathname === path, `/thing/ada/${NAME}`);
 		await page.getByText('Fixture notes').first().waitFor();
 		assert.equal(await address(page), `/thing/ada/${NAME}?from=things#data`);
 		assert.equal(await page.evaluate(() => window.fixtureLocations.filter((key, at, all) => key !== all[at - 1]).length), 1, 'the router saw no navigation');
-		assert.ok(reads <= 2, `the Thing is read once (twice in StrictMode), got ${reads}`);
+		await page.waitForTimeout(500);
+		assert.deepEqual(reads.filter((search) => !search.includes('commentProjection')), [`?id=${encodeURIComponent(reference)}`], 'the Thing is read once, beside its comments');
+		assert.ok(reads.every((search) => new URLSearchParams(search).get('id') === reference || !new URLSearchParams(search).get('id')?.includes('/')), `never by its new address: ${reads}`);
 		assert.deepEqual(calls.errors, []);
 		await page.close();
 	}
