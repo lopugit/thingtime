@@ -11192,7 +11192,9 @@ a label. Browse cards and `/things` tiles are LINKS, never armed controls.
 - [ ] `turnWriters.integration.test.ts` passes on the disposable stack that
       `tokenScopes.integration.test.ts` uses: a token, an app and voice, in
       "ask" and "full access" chats; two credentials in one chat; a scheduled
-      reply; continuing a reply.
+      reply; continuing a reply, also in the background; what the tools of a
+      turn find; the generic Thing routes and tools; a token at a GET address.
+      Set `TT_SHARED_TEST_MONGO` to check the stored stamp too.
 - [ ] In a Lopu chat with a message from an access token and one from an app,
       each run of bubbles has one quiet line below it, also at 360 px, and no
       **Retry / Continue** button. The owner's own messages have none.

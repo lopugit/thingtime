@@ -130,7 +130,7 @@ binds the task's chat from either. Run `test:lopu`, `test:lopu-ui`,
 Who wrote a Lopu chat or message is a root field, `writtenBy`, from
 `ScopedActor.writer` (`utils/auth/scopedUser.ts`); it is never in the crystal or
 in an answer. Every writer in `utils/messenger/lopuChats.ts` takes it, and
-`readBy` there is the one rule for what a turn reads. `writtenWith` on a message
+`readBy` there is the one rule for what a turn reads, its tools included. `writtenWith` on a message
 names only the kind. Tests: `utils/lopu/turnWriters.test.mts` and
 `turnWriters.integration.test.ts`.
 
