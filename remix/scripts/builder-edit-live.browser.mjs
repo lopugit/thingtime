@@ -420,6 +420,10 @@ async function exercise(context, profile) {
 	assert.equal(await modal('welcome'), true, 'View keeps modal dialogs');
 
 	// Save sends the template, and the same blocks from Edit as from Builder.
+	// Builder runs nothing, so no late result of a live page stores its state
+	// again after this.
+	await page.goto(origin + '/builder?mode=builder');
+	await inspector.waitFor();
 	await page.evaluate(() => localStorage.clear());
 	const saves = [];
 	for (const name of ['edit', 'builder']) {
