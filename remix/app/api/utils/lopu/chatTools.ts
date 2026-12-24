@@ -1646,8 +1646,9 @@ export const namedSchema = async (deps: Pick<ServerDeps, 'things' | 'actions'>, 
   const read = id ? await deps.things.getThing(viewer, id) : null;
   const found = read && read.ok !== false ? read.thing as PublicThingLike : null;
   if (found && idComesFirst({ ownerId: found.author?.id ?? (found.id.startsWith('schema-') ? 'system' : null) }, viewer.id)) return found;
-  const own = await deps.things.listThings(viewer, { thingtime: ['schema'], limit: MAX_LOPU_LIST_LIMIT });
-  return (own.ok !== false && (own.things as PublicThingLike[]).find((thing) => nameOf(thing).toLowerCase() === ref.toLowerCase())) || found;
+  const own = await deps.actions.ownSchemaInAnyCase(viewer, ref);
+  const named = own ? await deps.things.getThing(viewer, own) : null;
+  return named && named.ok !== false ? named.thing as PublicThingLike : found;
 };
 
 const runCreateData = async (deps: ServerDeps, ctx: LopuToolContext, callId: string, input: { schema: string; values: Record<string, unknown>; public: boolean }): Promise<LopuToolResult> => {

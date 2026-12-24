@@ -16,6 +16,7 @@ import { THING_DEVICE_STORAGE_POLICY_KIND, THING_STORAGE_POLICY_INDEX_KIND, THIN
 import { relatedCommentPipeline, relatedInteractionPipeline, pagedThreadCounts, tallyRelatedUpdown, tallyRelatedPoll, type CountedPollVote, type CountedUpdown } from './relatedWindows';
 import { discussionAttachmentMap } from './discussionAttachments';
 import { builderThingUpdateKinds } from '../../../schemas/builderThing';
+import { givesWay, nameOrderStages, type NamedKind } from './nameOrder';
 import { idIsHeldName } from './thingNames';
 import { ownerFileSyncUploadOrigin, type FileSyncUploadOrigin } from '../../../fileSync/uploadOrigin';
 import { decodeDiscussionCursor, encodeDiscussionCursor, discussionCursorConfigured } from './discussionCursor';
@@ -268,7 +269,9 @@ export type ThingDoc = {
    * Absent = every part. */
   sharedPartIds?: string[];
   sharedPartTokens?: string[];
-  /** Server only, set once: the token with a read limit that created this Thing. */
+  /** Server only, set once: the token that created this Thing and that cannot read
+   * or change all that its owner can. Such a Thing gives way to another one with
+   * the same name (things/nameOrder.ts). */
   limitedCreator?: string;
   tags?: string[];
   // Token grants: tt:token/<id> entries naming the personal-access-token
@@ -581,6 +584,8 @@ export type PublicThing = AppDataMark & {
   // viewers and when empty)
   tokenAcl?: string[];
   tokenAclRevision?: string;
+  // owner-only: any other Thing with the same name answers before this one
+  givesWay?: true;
   createdAt: string;
   updatedAt: string;
 };
@@ -1856,7 +1861,7 @@ export const createThing = async (
 		...(hooks.executionHold ? { executionHold: contentExecutionHold(hooks.executionHold) } : {}),
 		...(hooks.appWritten ? { appWritten: hooks.appWritten } : {}),
 		...parts,
-		...(namesAreLimited(viewer) ? { limitedCreator: viewer!.pat!.tokenId } : {}),
+		...(namesAreLimited(viewer) || changesAreLimited(viewer) ? { limitedCreator: viewer!.pat!.tokenId } : {}),
 		...(hooks.uniqueKeys?.length ? { uniqueKeys: hooks.uniqueKeys } : {}),
 		...(app ? appNamespaceStamp(app, sizeBytes) : {}),
 		...(hooks?.sourceDeviceId ? { sourceDeviceId: hooks.sourceDeviceId } : {})
@@ -3211,6 +3216,7 @@ export const toPublicThings = async (docs: ThingDoc[], viewerInput: string | Vie
       geo: publicGeo(doc.geo),
       tags: doc.tags || [],
       ...(tokenAcl.length ? { tokenAcl } : {}),
+      ...(viewer?.id === doc.ownerId && givesWay(doc) ? { givesWay: true as const } : {}),
       ...(viewer?.id === doc.ownerId && doc.tokenAclRevision ? { tokenAclRevision: doc.tokenAclRevision } : {}),
       createdAt: new Date(doc.createdAt).toISOString(),
       updatedAt: new Date(doc.updatedAt).toISOString(),
@@ -3277,7 +3283,7 @@ const sharedAccess = async (doc: ThingDoc, enriched: Viewer): Promise<'none' | '
 // that holds only its own data.
 const limitedNameFail = async (viewer: Viewer, app: AppLens, ownerId: string, kinds: string[], crystal: Record<string, unknown>, previous: ThingDoc | null, shareId?: string | null): Promise<Fail | null> => {
   const pat = viewer?.pat;
-  if (!app && (!pat || viewer.id !== ownerId || !(pat.createOnly || patSandboxOf(viewer) || tokenLimitsReads(viewer)))) return null;
+  if (!app && (!pat || viewer.id !== ownerId || !(changesAreLimited(viewer) || tokenLimitsReads(viewer)))) return null;
   // A schema runs nothing, so an app may go on saving its own under the same name.
   if (app && previous && crystal.name === crystalOf(previous).name) kinds = kinds.filter((kind) => kind !== 'schema');
   // A grant opens a Thing to a token that may only create, but it cannot change it.
@@ -4768,6 +4774,9 @@ export const tokenLimitsReads = (viewer: Viewer): boolean => !!patVisibilityOf(v
  * name the parts that it can read itself. */
 const namesAreLimited = (viewer: Viewer): boolean => tokenLimitsReads(viewer) || !!viewer?.pat?.noReads;
 
+/** Whether an access token cannot change all that its owner can. */
+const changesAreLimited = (viewer: Viewer): boolean => !!viewer?.pat?.createOnly || !!patSandboxOf(viewer);
+
 /** Whether this person or token may name a Thing in a document that others read. */
 export const mayNamePart = async (viewer: Viewer, doc: ThingDoc): Promise<boolean> => {
   if (!namesAreLimited(viewer)) return canViewInherited(doc, viewer);
@@ -4823,12 +4832,17 @@ const sharedPartsFor = async (viewer: Viewer, doc: ThingDoc, crystal: Record<str
  * long search, so a short list is always the complete one. */
 export const findTokenReadable = async (
   match: Record<string, any>, viewer: Viewer,
-  { sort = {}, skip = 0, limit, check }: { sort?: Record<string, 1 | -1>; skip?: number; limit: number; check?: () => void }
+  { sort = {}, skip = 0, limit, check, named }: {
+    sort?: Record<string, 1 | -1>; skip?: number; limit: number; check?: () => void;
+    /** Looks a name up: its holders come in the order of nameOrder.ts. */
+    named?: NamedKind;
+  }
 ): Promise<ThingDoc[]> => {
   const things = await getThingsCollection();
-  if (!tokenLimitsReads(viewer)) return (await things.find(match as any).sort(sort).skip(skip).limit(limit).toArray()) as any as ThingDoc[];
+  const rows = (wanted: Record<string, any>) => named ? things.aggregate([{ $match: wanted }, ...nameOrderStages(named)]) : things.find(wanted as any).sort(sort);
+  if (!tokenLimitsReads(viewer)) return (await rows(match).skip(skip).limit(limit).toArray()) as any as ThingDoc[];
   const fence = patVisibilityMatchClause(viewer), reader = await withFriendIds(viewer);
-  const cursor = things.find((fence ? withMatch(match, fence) : match) as any).sort(sort).batchSize(100);
+  const cursor = rows(fence ? withMatch(match, fence) : match).batchSize(100);
   const found: ThingDoc[] = [];
   let batch: ThingDoc[] = [], skipped = 0;
   const flush = async () => {

@@ -296,13 +296,10 @@ const resolveActionProgram = async (
 		}
 	}
 	if (!doc && !options?.privateRevision) {
-		// Deterministic under duplicate keys: nothing index-enforces per-owner
-		// actionKey uniqueness yet, so resolve to the LATEST revision (highest
-		// crystal.version, newest doc as the tiebreak) — matching the schema's
-		// "version counter for saved revisions of an actionKey" story instead
-		// of Mongo natural order.
+		// Nothing index-enforces per-owner actionKey uniqueness, so several
+		// Actions can hold it: things/nameOrder.ts says which one answers.
 		const [own] = await findTokenReadable({ ownerId: viewer.id, thingtime: 'action', 'crystal.actionKey': trimmed }, viewer,
-			{ sort: { 'crystal.version': -1, createdAt: -1 }, limit: 1 });
+			{ named: 'action', limit: 1 });
 		doc = own ? { id: own.shareId, ownerId: own.ownerId, crystal: (own.crystal || {}) as Record<string, unknown>, executionHold: own.executionHold }
 			: byOtherId && !(await ownNameHeld(viewer.id, 'action', trimmed)) ? byOtherId : null;
 	}
@@ -441,7 +438,7 @@ export const resolveSchemaRef = async (viewer: Viewer, ref: string): Promise<Res
 		byOtherId = found;
 	}
 	const things = await getThingsCollection();
-	const [own] = await findTokenReadable({ ownerId: viewer!.id, thingtime: 'schema', 'crystal.name': ref }, viewer, { limit: 1 });
+	const [own] = await findTokenReadable({ ownerId: viewer!.id, thingtime: 'schema', 'crystal.name': ref }, viewer, { named: 'schema', limit: 1 });
 	if (own) {
 		const crystal = (own.crystal || {}) as Record<string, unknown>;
 		return { id: own.shareId, name: typeof crystal.name === 'string' ? crystal.name : ref };
@@ -456,6 +453,13 @@ export const resolveSchemaRef = async (viewer: Viewer, ref: string): Promise<Res
 	}
 	if (byOtherId && !(await ownNameHeld(viewer!.id, 'schema', ref))) return byOtherId;
 	return runError(`Schema "${ref.slice(0, 80)}" was not found (pass a schema thing id or one of your schema names)`) as never;
+};
+
+/** This person's own schema with this name in any letter case. */
+export const ownSchemaInAnyCase = async (viewer: Viewer, ref: string): Promise<string | null> => {
+	const name = ref.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	const [own] = await findTokenReadable({ ownerId: viewer!.id, thingtime: 'schema', 'crystal.name': { $regex: `^\\s*${name}\\s*$`, $options: 'i' } }, viewer, { named: 'schema', limit: 1 });
+	return own?.shareId ?? null;
 };
 
 // Actions read and write Data Things only — the same kind boundary that

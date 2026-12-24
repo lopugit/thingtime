@@ -1,3 +1,4 @@
+import { answersFirst, type NameHolder } from '../../api/utils/things/nameOrder';
 import { idComesFirst } from '../../api/utils/webpages/componentResolutionCore';
 import { actionHttpEndpoint, usesAppDataFolder } from '~/schemas/browserActions';
 import { DEFAULT_FEATURE_LIMITS, isUnlimited, tighterLimit, type FeatureLimits, type LimitValue } from '~/api/utils/subscriptions/featureLimits';
@@ -38,6 +39,7 @@ export type ActionThing = {
 	visibility?: string;
 	createdAt?: string;
 	updatedAt?: string;
+	givesWay?: true;
 };
 
 export const isActionThing = (thing: { thingtime?: unknown } | null | undefined): boolean =>
@@ -187,25 +189,10 @@ export const coerceInputDefault = (raw: string, type: string): unknown => {
 	return text;
 };
 
-// Selects the action a route key refers to from a list: an exact id match
-// wins; otherwise the LATEST revision among actionKey matches (highest
-// crystal.version — mirroring the executor's resolution order) so the
-// inspector shows the same program the executor would run when keys
-// collide across saved revisions.
-export const selectActionByKey = <T extends { id?: string; crystal?: Record<string, unknown> }>(
-	list: T[],
-	key: string
-): T | null => {
-	const byId = list.find((entry) => entry?.id === key);
-	if (byId) return byId;
-	const matches = list.filter((entry) => entry?.crystal?.actionKey === key);
-	if (!matches.length) return null;
-	return matches.reduce((best, entry) => {
-		const bestVersion = typeof best?.crystal?.version === 'number' ? (best.crystal.version as number) : 0;
-		const version = typeof entry?.crystal?.version === 'number' ? (entry.crystal.version as number) : 0;
-		return version > bestVersion ? entry : best;
-	});
-};
+// Selects the action a route key refers to from a list: an exact id match wins,
+// otherwise the Action that a run of that key finds (things/nameOrder.ts).
+export const selectActionByKey = <T extends NameHolder>(list: T[], key: string): T | null =>
+	list.find((entry) => entry?.id === key) ?? list.filter((entry) => entry?.crystal?.actionKey === key).sort(answersFirst('action'))[0] ?? null;
 
 // The Action that a route key means, in the order in which a run finds it: this
 // person's own or Thingtime's by id, their own by key, then another person's by id.

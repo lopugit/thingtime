@@ -26,6 +26,7 @@ import {
 } from '~/schemas/registry';
 import { idComesFirst, selectComponent } from './componentResolutionCore';
 import { contentExecutionHeld } from '../things/contentExecutionGate';
+import { givesWay, nameOrderStages } from '../things/nameOrder';
 import { lendsAudience } from '../things/sharedParts';
 
 // Read model for the block-based site builder: resolve ONE webpage thing
@@ -106,7 +107,7 @@ const resolveComponents = async (
 		...relationalAclCandidateStages(collection.collectionName, viewer),
 		{ $match: { $or: arms } },
 		{ $unset: '_aclCandidate' },
-		{ $sort: { 'crystal.version': -1, updatedAt: -1, shareId: 1 } },
+		...nameOrderStages('component'),
 		{ $group: { _id: { $cond: [
 			{ $in: ['$shareId', exactIds] }, { exact: '$shareId' },
 			{ owner: '$ownerId', key: { $ifNull: ['$crystal.componentKey', '$shareId'] } }
@@ -215,11 +216,12 @@ const findSitePage = async (
 ): Promise<{ doc: ThingDoc | null; source: 'user' | 'system' | null }> => {
 	const collection = await getThingsCollection();
 	const owners: string[] = viewer?.id ? [viewer.id, 'system'] : ['system'];
-	const docs = (await collection
-		.find({ ...match, thingtime: 'webpage', ownerId: { $in: owners } } as any)
-		.sort({ updatedAt: -1 })
-		.limit(8)
-		.toArray()) as any as ThingDoc[];
+	const docs = (await collection.aggregate([
+		{ $match: { ...match, thingtime: 'webpage', ownerId: { $in: owners } } },
+		...nameOrderStages('webpage'),
+		{ $group: { _id: '$ownerId', doc: { $first: '$$ROOT' } } },
+		{ $replaceRoot: { newRoot: '$doc' } }
+	]).toArray()) as unknown as ThingDoc[];
 	return ownOrSystemPage(viewer, docs);
 };
 
@@ -232,7 +234,7 @@ export const visibleProfilePageId = async (ownerId: string, viewer: Viewer): Pro
 	return (await canViewInherited(doc, await withFriendIds(viewer))) ? doc.shareId : null;
 };
 
-/** Of the pages a viewer can see that carry one page key (newest first), the
+/** Of the pages a viewer can see that carry one page key (in the order of nameOrder.ts), the
  * one a shared `/p/<pageKey>` link opens: only when every match has the same
  * owner. Two owners' pages with the same key resolve neither, so a stranger who
  * shares a same-key page can never take over another owner's link. */
@@ -250,14 +252,25 @@ const findSharedPageByKey = async (viewer: Viewer, pageKey: string): Promise<Thi
 		...relationalAclCandidateStages(collection.collectionName, viewer),
 		{ $match: visibility || aclMarkerClause('tt:all') },
 		{ $unset: '_aclCandidate' },
-		{ $sort: { updatedAt: -1, shareId: 1 } },
+		...nameOrderStages('webpage'),
 		// enough to see a second owner; processing batch, not a page-count limit
 		{ $limit: 16 }
 	]).toArray()) as unknown as ThingDoc[];
 	const visible: ThingDoc[] = [];
 	// No link grant here: knowing a key is not holding a hidden page's exact link.
 	for (const doc of candidates) if (await canViewInherited(doc, viewer)) visible.push(doc);
-	return sharedPageForKey(visible);
+	const page = sharedPageForKey(visible);
+	// A page that gives way answers only when nobody else holds the key. That can
+	// also be a page which this viewer may not open.
+	if (page && givesWay(page)) {
+		const [first] = (await collection.aggregate([
+			{ $match: { thingtime: 'webpage', 'crystal.pageKey': pageKey, ownerId: page.ownerId } },
+			...nameOrderStages('webpage'),
+			{ $limit: 1 }
+		]).toArray()) as unknown as ThingDoc[];
+		if (first && !givesWay(first)) return null;
+	}
+	return page;
 };
 
 export const resolveWebpage = async (
@@ -291,10 +304,10 @@ export const resolveWebpage = async (
 	const isKey = id.length <= MAX_WEBPAGE_ROUTE_CHARS && COMPONENT_KEY_PATTERN.test(id);
 	// One read for both meanings of the reference: the id, and the page key of
 	// the viewer's own page or of Thingtime's.
-	const found = (await collection
-		.find({ $or: [match, ...(isKey ? [{ thingtime: 'webpage', 'crystal.pageKey': id, ownerId: { $in: viewer?.id ? [viewer.id, 'system'] : ['system'] } }] : [])] } as any)
-		.sort({ updatedAt: -1 })
-		.toArray()) as any as ThingDoc[];
+	const found = (await collection.aggregate([
+		{ $match: { $or: [match, ...(isKey ? [{ thingtime: 'webpage', 'crystal.pageKey': id, ownerId: { $in: viewer?.id ? [viewer.id, 'system'] : ['system'] } }] : [])] } },
+		...nameOrderStages('webpage')
+	]).toArray()) as unknown as ThingDoc[];
 	const exact = found.find((page) => page.shareId === id) ?? null;
 	const keyed = ownOrSystemPage(viewer, found.filter((page) => page.crystal?.pageKey === id)).doc;
 	let doc = exact && idComesFirst(exact, viewer?.id) ? exact : (keyed ?? exact);

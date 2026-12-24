@@ -1,6 +1,7 @@
 import { BUILDER_CONTENT_KINDS } from '../../../schemas/builderThing';
 import { idComesFirst } from '../webpages/componentResolutionCore';
 import { parseWebpageActivation, type WebpageActivation } from '../../../schemas/webpageActivation';
+import { answersFirst } from '../things/nameOrder';
 import type { ThingDoc } from '../things/things';
 import type { SharedComposition } from './sharedComposition';
 import { rewriteComposition } from './forkCompositionCore';
@@ -90,7 +91,7 @@ export const appRefusals = (unreadable: readonly ThingDoc[], byLink: string | nu
 const appAction = (ownerId: string | undefined, docs: ReadonlyMap<string, ThingDoc>, ref: string): ThingDoc | undefined => {
 	const byId = docs.get(ref);
 	if (byId && has(byId, 'action') && idComesFirst(byId, ownerId)) return byId;
-	return [...docs.values()].find((doc) => doc.ownerId === ownerId && has(doc, 'action') && doc.crystal?.actionKey === ref);
+	return [...docs.values()].filter((doc) => doc.ownerId === ownerId && has(doc, 'action') && doc.crystal?.actionKey === ref).sort(answersFirst('action'))[0];
 };
 
 /** The page's saved automatic run and the copied Action it starts. It starts
