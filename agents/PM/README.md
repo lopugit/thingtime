@@ -255,6 +255,26 @@ Requested by the owner on 16 December 2026. The verbatim request is in
   `all-branch.yml`) are disabled and stay off until the owner says otherwise.
   No bot updates a behind pull request: each chat updates its own, one at a
   time, or the Lead Engineer does it in a merge train.
+- Sub task chats go in the project's feature section of the sidebar.
+  Requested by the owner on 24 December 2026 (verbatim): "Can you change PM
+  agents instructions file to move sub-task chats into the Thingtime section
+  instead of having them under the PM in thingtime agents section please"
+  - The sidebar section "Thingtime Agents" holds only the standing agent
+    chats: the project managers, the Lead Engineers and the Device Managers.
+  - A chat that a project manager starts for a feature or a sub task, such
+    as a "waiting for start" chat, belongs in the "Thingtime" section as a
+    row of its own. It does not stay nested under the project manager chat.
+  - A chat started with `start_session` begins nested under the chat that
+    started it, and a nested row cannot be filed by itself. Right after
+    starting one, the project manager moves it to top level
+    (`detach_session`) and then files it under "Thingtime" (`move_sessions`
+    with that section's id from `list_sections`).
+  - After that the app no longer tells the project manager when the chat's
+    turns end. The project manager keeps the chat's session id in the state
+    file and reads the chat on its passes like any other.
+  - This is the only sidebar change a project manager makes unasked. It does
+    not move, rename, pin, archive or delete any other chat, and it never
+    moves a chat the owner placed.
 - Temporary overrides. The owner sometimes changes a usage rule for a limited
   time. Such an override is written in the shared state file with its end
   date, and until that date it wins over the text in this file.
