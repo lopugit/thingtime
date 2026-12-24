@@ -21,6 +21,8 @@ const none = { sort() { return this; }, skip() { return this; }, limit() { retur
 const things = {
 	findOne: async (query: any) => (query.shareId === 'act' ? action() : JSON.stringify(query).includes('"place"') ? schema : null),
 	find: (query: any) => { if (query.thingtime === 'data') searches.push(query); return none; },
+	// A name lookup (things/nameOrder.ts) reads with an aggregation.
+	aggregate: () => none,
 	insertOne: async () => ({}), deleteOne: async () => ({}), deleteMany: async () => ({})
 };
 mock.module(url('../mongodb/collections.ts'), { namedExports: { ...collections, getThingsCollection: async () => things, getHomeThingsCollection: async () => things } });

@@ -304,7 +304,6 @@ holder. It answers only when nobody else holds the name, also when it has a high
 version. The owner reads `givesWay: true` on it. To use such a Thing in place of
 the older one, the owner renames or deletes the older one, or saves the new
 content in it. Then come the highest version, the newest one and the smallest id.
-A Thing that a token made before this rule has no such mark.
 
 A reference that is the id of such a Thing means it only when its owner has
 nothing with that name. When only such Things hold the name, the first of them in
