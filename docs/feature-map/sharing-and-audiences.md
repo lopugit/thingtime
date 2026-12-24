@@ -117,7 +117,9 @@ for migration, concurrency, reporting recovery and verification.
   place that writes, copies or restores a whole Thing carries the record.
   `mayNamePart` in `things.ts` says what a person or token may name. For a
   limited token `createThing` always makes the record itself; a file or copy
-  cannot supply it. A wider audience also checks `attachedDocuments`.
+  cannot supply it. A wider audience also checks `attachedDocuments`;
+  removing an entry that starts with `-` widens it too. An export or copy for
+  someone else keeps only the parts that it holds.
   `auth/tokenSavedReferences.integration.test.ts` checks this (same setup).
 - The references of a shared page are followed in batches, so its database reads
   do not grow with each Component or Action. `referenceLookup` in
