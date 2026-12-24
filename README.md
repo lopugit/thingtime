@@ -7157,7 +7157,7 @@ subject to GitHub's current plan terms; Vercel hosting/runtime charges remain.
 ### Saved Mapbox map applications
 
 A saved Builder app can use the `tt-mapbox` viewport and the origin-scoped
-`api.maps` 1.7.0 operations (including batched complete-address lookups,
+`api.maps` 1.7.1 operations (including batched complete-address lookups,
 constrained route ordering for any number of stops, and planning a route on
 your free days with must-do dates and priority levels). Save your own Mapbox token in the private Thingtime
 Vault and configure its entry ID (`<owned-vault-entry-id>`) in the saved app.
