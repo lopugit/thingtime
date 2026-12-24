@@ -238,7 +238,7 @@ export const forkApp = async (app: ForkApp, options: { activation?: boolean } = 
 			pageId = entry && ids.get(entry);
 			const saved = app.folder?.crystal?.metadata;
 			const entryPoint = app.folder ? ids.get(saved?.entryPointThingId ?? saved?.entryPageId) : pageId;
-			const copy = { docs: composition.docs, ids, links: linksFor(ids) };
+			const copy = { ownerId: app.folder?.ownerId ?? composition.root.ownerId, docs: composition.docs, ids, links: linksFor(ids) };
 			return [
 				{ shareId: folderId, crystal: { ...copiedAppFolder(app.name, app.folder?.crystal || null, { ...copy, entryPoint }), builderApp: true } },
 				...[...app.folders.values()].filter(({ shareId }) => needed.has(shareId)).map(({ shareId, crystal }) =>
