@@ -82,4 +82,6 @@ test('search puts the scope inside the query and refuses hidden filter fields', 
   assert.deepEqual((await search.search('tasks', 'own', ['secret']) as any[])[2], { $or: [{ folderId: 'f' }] }, 'only rules that may see the field');
   await assert.rejects(search.search('tasks', 'own', ['priority']), /"priority"/);
   await assert.rejects(policy({}).search('tasks', 'own', []), /not approved/, 'an empty list allows nothing');
+  assert.equal((await search.search('tasks', 'own', ['title'], 'f') as any[]).length, 3, 'a folder that a read rule names');
+  await assert.rejects(search.search('tasks', 'own', ['title'], 'elsewhere'), /not approved searching by "folderId"/);
 });
