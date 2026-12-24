@@ -108,7 +108,8 @@ export const LopuAssistantRow = ({
 	compact,
 	live,
 	busy,
-	accessory
+	accessory,
+	note
 }: {
 	children: React.ReactNode;
 	first: boolean;
@@ -119,6 +120,8 @@ export const LopuAssistantRow = ({
 	busy?: boolean;
 	// drawn on the meta line (the network inspector's ⓘ); may render nothing
 	accessory?: React.ReactNode;
+	// a line of its own below the meta line
+	note?: React.ReactNode;
 }) => {
 	const avatar = compact ? AVATAR_COMPACT : AVATAR;
 	return (
@@ -157,6 +160,7 @@ export const LopuAssistantRow = ({
 						{accessory}
 					</Flex>
 				) : null}
+				{note}
 			</Box>
 		</Flex>
 	);
@@ -427,6 +431,15 @@ export const TurnBubble = ({
 	);
 };
 
+// A message that an app or an access token wrote says so, once per run of
+// bubbles: a turn of the owner does not read it.
+const WrittenWith = ({ kind, align }: { kind: ChatMessage['writtenWith']; align?: 'right' }) =>
+	kind ? (
+		<Text fontSize="11px" color={LOPU_UI.faint} textAlign={align} mt={1} px={1}>
+			Saved by an {kind === 'app' ? 'app' : 'access token'} · Lopu skips it for you
+		</Text>
+	) : null;
+
 // Persisted rows never change while a reply streams, so they are memoised:
 // each network chunk re-renders the live turn bubble, not the whole history.
 const MessageBubble = React.memo(function MessageBubble({
@@ -453,7 +466,7 @@ const MessageBubble = React.memo(function MessageBubble({
 }) {
 	const meta = React.useMemo(() => lopuMessageMeta(message), [message]);
 	if (message.deleted) return null;
-	if (role === 'user') return <Box minW={0}><LopuUserRow text={message.text} compact={compact} /><PostAttachments attachments={message.attachments} compact={compact} /></Box>;
+	if (role === 'user') return <Box minW={0}><LopuUserRow text={message.text} compact={compact} /><PostAttachments attachments={message.attachments} compact={compact} />{last ? <WrittenWith kind={message.writtenWith} align="right" /> : null}</Box>;
 	const metaLine =
 		meta?.deviceTranscript ? 'Unverified device transcript' : meta && meta.provider
 			? describeLopuTurnMeta(
@@ -470,7 +483,7 @@ const MessageBubble = React.memo(function MessageBubble({
 				)
 			: null;
 	return (
-		<LopuAssistantRow first={first} last={last} meta={metaLine} compact={compact} accessory={meta?.requestId ? <LopuNetworkInspectorButton requestId={meta.requestId} compact={compact} /> : null}>
+		<LopuAssistantRow first={first} last={last} meta={metaLine} compact={compact} note={last ? <WrittenWith kind={message.writtenWith} /> : null} accessory={meta?.requestId ? <LopuNetworkInspectorButton requestId={meta.requestId} compact={compact} /> : null}>
 			{meta?.toolCalls.length ? (
 				<Box display="flex" flexDirection="column" rowGap={1.5} minW={0}>
 					{meta.toolCalls.map((call, index) => (
@@ -479,7 +492,7 @@ const MessageBubble = React.memo(function MessageBubble({
 				</Box>
 			) : null}
 			<LopuMarkdown text={message.text} compact={compact} />
-            {showContinue && canContinueLopuReply(null, meta?.stopReason) ? <Button size="sm" variant="outline" mt={3} isDisabled={busy} onClick={onContinue}>Retry / Continue</Button> : null}
+            {showContinue && !message.writtenWith && canContinueLopuReply(null, meta?.stopReason) ? <Button size="sm" variant="outline" mt={3} isDisabled={busy} onClick={onContinue}>Retry / Continue</Button> : null}
 		</LopuAssistantRow>
 	);
 });
