@@ -17,6 +17,15 @@ export const readCiDashboardCache = async (accountId: string): Promise<CiControl
 	}
 };
 
+/** Logout calls this. */
+export const clearCiDashboardCache = async (): Promise<void> => {
+	try {
+		await store.clear();
+	} catch {
+		// storage unavailable, so nothing was kept
+	}
+};
+
 export const writeCiDashboardCache = async (accountId: string, response: CiControlResponse): Promise<void> => {
 	try {
 		await store.setItem(accountId, response);

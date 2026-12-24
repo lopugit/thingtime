@@ -27,6 +27,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   `api.things` 1.86.4, `api.things-update` 1.46.3). A connected app now runs
   Actions with its own permissions. A token with only `agents.report` can
   prepare a new agent task again. **Claude (AI)**
+- 2026-12-24: **Browser caches follow the account.** Comment threads and the
+  connections feed are now cached per account, and logout deletes every cache
+  that the app can read again, the CI dashboard's copy included. Logout no
+  longer resets the view choices of a Thing's page. **Claude (AI)**
 - 2026-12-24: **An account that shares Things can be backed up again.** A backup
   stopped with "Account inventory identity is ambiguous" when a Thing had an
   access entry for a person, a group or a token, because the id of such an
