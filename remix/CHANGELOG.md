@@ -13,6 +13,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-25: **An edit made during the first save is also kept on a hidden link.**
+  Saving a page that was opened with a hidden link opens your copy without the
+  link's key, and the Builder dropped the edit at that move. Discard after a
+  first save now goes back to your copy, and a save after a reset no longer
+  writes to the page that the reset deleted. **Claude (AI)**
 - 2026-12-25: **An edit made during the first save of a page is kept, in one page.**
   Saving somebody else's page or a built-in page for the first time makes your
   own copy. An edit made while that save was on its way was lost when the Builder

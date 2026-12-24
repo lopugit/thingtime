@@ -265,6 +265,10 @@ test('a page that is open stays when its name goes away and it is read by its id
 	assert.equal(isOpenPageById(named, scope({ kind: 'id', id: 'page-2' }), 'page-1'), false, 'another page');
 	assert.equal(isOpenPageById(named, scope({ kind: 'id', id: 'page-1' }, 'eve'), 'page-1'), false, 'another viewer');
 	assert.equal(isOpenPageById(named, scope({ kind: 'id', id: 'page-1', key: 'secret' }), 'page-1'), false, 'another link key');
+	const keyed = scope({ kind: 'id', id: 'shared', key: 'secret' });
+	assert.equal(isOpenPageById(keyed, scope({ kind: 'id', id: 'page-1' }), 'page-1'), false);
+	assert.equal(isOpenPageById(keyed, scope({ kind: 'id', id: 'page-1' }), 'page-1', true), true, 'the copy made here needs no key');
+	assert.equal(isOpenPageById(keyed, scope({ kind: 'id', id: 'page-1', key: 'other' }), 'page-1', true), false);
 	assert.equal(isOpenPageById(named, scope(null), 'page-1'), false);
 	assert.equal(isOpenPageById(named, scope({ kind: 'id', id: 'page-1' }), undefined), false, 'nothing is open yet');
 });
