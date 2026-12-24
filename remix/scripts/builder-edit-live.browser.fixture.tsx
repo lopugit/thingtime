@@ -89,6 +89,15 @@ const extras: WebpageBlock[] = [
 		{ id: 'sourced-text', type: 'element', tag: 'p', text: 'Marked: {marked}' }
 	] }
 ] as WebpageBlock[];
+// Two markers in one place and one apart, with the page's own label for the two.
+const overlap = [
+	{ id: 'stops', type: 'element', tag: 'tt-mapbox', props: { vaultId: 'fixture-vault', title: 'Stops map', height: 240, markerOverlap: 'group', points: [
+		{ id: 'one', coordinates: [145.02, -37.06], label: 'Stop 1' }, { id: 'two', coordinates: [145.025, -37.06], label: 'Stop 2' }, { id: 'three', coordinates: [145.2, -37.14], label: 'Stop 3' }
+	] }, children: [
+		{ id: 'stop', type: 'element', tag: 'button', text: '{point.label}', props: { type: 'button' } },
+		{ id: 'stops-label', type: 'element', tag: 'span', part: 'overlap', text: '{markerGroup.count} stops' }
+	] }
+] as WebpageBlock[];
 const componentsByRef = { 'fixture-chip': { id: 'fixture-chip', thingtime: ['component'], crystal: {
 	name: 'Street', args: [{ name: 'street', type: 'string' }], render: { tag: 'span', children: [{ tag: 'em', children: ['{street}'] }] }
 } } };
@@ -96,7 +105,7 @@ const componentsByRef = { 'fixture-chip': { id: 'fixture-chip', thingtime: ['com
 function Fixture() {
 	const [search] = React.useState(() => new URLSearchParams(window.location.search));
 	const fills = search.has('app');
-	const saved = fills ? app : search.has('extras') ? extras : ordinary;
+	const saved = fills ? app : search.has('extras') ? extras : search.has('overlap') ? overlap : ordinary;
 	const [revision, setRevision] = React.useState(0);
 	const [setup, setSetup] = React.useState('fixture-today');
 	(window as any).fixtureSetup = setSetup;

@@ -47,14 +47,18 @@ const installSdk = () => {
 		Map: class {
 			constructor({ container }) { this.container = container; container.style.cssText += 'position:relative;background:#cfe3d4'; }
 			addControl() {} on(event, callback) { if (event === 'load') queueMicrotask(callback); } off() {}
-			getContainer() { return this.container; } fitBounds() {} jumpTo() {} resize() {} getSource() {} remove() {}
+			getContainer() { return this.container; } getCanvasContainer() { return this.container; } jumpTo() {} resize() {} getSource() {} remove() {}
+			getZoom() { return 10; } project([lng, lat]) { return { x: 40 + (lng - 145) * 1000, y: 40 - (lat + 37) * 1000 }; } unproject([x, y]) { return [145 + (x - 40) / 1000, -37 - (y - 40) / 1000]; }
+			cameraForBounds() { return { zoom: 12 }; } fitBounds(bounds, { maxZoom } = {}) { if (maxZoom === 13) window.fixtureZooms = (window.fixtureZooms || 0) + 1; }
 		},
 		NavigationControl: class {},
 		LngLatBounds: class { extend() {} isEmpty() { return false; } },
 		Marker: class {
 			constructor({ element }) { this.element = element; }
-			setLngLat() { return this; }
-			addTo(map) { this.element.style.cssText += 'position:absolute;left:40px;top:40px'; map.container.append(this.element); return this; }
+			place() { if (this.map) { const { x, y } = this.map.project(this.at); this.element.style.cssText += `position:absolute;left:${x}px;top:${y}px`; } return this; }
+			setLngLat(at) { this.at = at; return this.place(); }
+			getLngLat() { return this.at; }
+			addTo(map) { this.map = map; map.container.append(this.element); return this.place(); }
 			getElement() { return this.element; }
 			remove() { this.element.remove(); }
 		}
@@ -106,6 +110,9 @@ async function exercise(context, profile) {
 	// Edit is the live page.
 	await page.goto(origin + '/builder?mode=edit');
 	await ready().catch(async (error) => { throw new Error(JSON.stringify({ errors, runs, content: (await page.locator('body').innerText()).slice(0, 800) }), { cause: error }); });
+	// The page is drawn before the editor has loaded, and once more when it has.
+	await inspector.waitFor();
+	await page.waitForTimeout(500);
 	await text('Visit 51').waitFor();
 	const saved = await unchanged();
 	assert.equal(await at('row').count(), 51, 'every row is drawn');
@@ -329,6 +336,43 @@ async function exercise(context, profile) {
 	await shot('empty-selected');
 	await page.keyboard.press('Escape');
 	await page.waitForFunction(() => document.querySelector('[data-block-id="empty"]').getBoundingClientRect().height === 0);
+
+	// Markers that would overlap are one marker with the page's own label, in Edit as in View.
+	const mapped = async (name) => {
+		await page.goto(origin + `/builder?mode=${name}&overlap`);
+		await text('2 stops').waitFor();
+		await at('stop').nth(2).waitFor();
+		await inspector.waitFor();
+		await close();
+		await page.waitForTimeout(500);
+		return page.evaluate(() => [...document.querySelectorAll('[data-block-id="stops"] :is([data-tt-map-overlap], [data-block-id])')].map((node) => {
+			const { left, top, width, height } = node.getBoundingClientRect();
+			return [node.dataset.blockId || 'overlap', node.closest('.tt-map-overlap-grid') ? 'grid' : 'map', node.textContent, left, top, width, height].join();
+		}));
+	};
+	const viewedMap = await mapped('view');
+	await shot('overlap-view');
+	const editedMap = await mapped('edit');
+	await shot('overlap-edit');
+	assert.deepEqual(editedMap, viewedMap, 'Edit draws the map as View does');
+	assert.equal(editedMap.filter((line) => line.startsWith('stop,grid')).length, 2);
+	assert.equal(await at('stops-label').count(), 1, 'the overlap part is not drawn in each marker');
+	await press(at('stops-label'));
+	await selected('stops-label');
+	assert.equal(await page.evaluate(() => window.fixtureZooms || 0), 0, 'selecting does not zoom');
+	await shot('overlap-selected');
+	await press(at('stop').first());
+	await selected('stop');
+	assert.equal(await outlined('stop'), 3);
+	await choose('stops-label');
+	await selected('stops-label');
+	assert.equal(await page.getByTestId('builder-back-to-live').count(), 0, 'it is on the page already');
+	await press(at('stops-label'), { modifiers: ['Alt'] });
+	assert.equal(await page.evaluate(() => window.fixtureZooms), 1, 'Alt uses the map');
+	await page.goto(origin + '/builder?mode=edit&extras');
+	await text('Read this first').waitFor();
+	await inspector.waitFor();
+	await page.evaluate(() => document.getElementById('welcome').close());
 
 	// What was marked in Edit is not marked in View.
 	await press(at('sourced-open'), { modifiers: ['Alt'] });

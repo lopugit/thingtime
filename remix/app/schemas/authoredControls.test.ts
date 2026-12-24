@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings } from './authoredControls';
+import { AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesMarkerOverlap } from './authoredControls';
 import { sanitizeActionCrystal, sanitizeWebpageBlocks } from './registry';
 import { validateRunInputs } from '../api/utils/actions/actionInputs';
 import { capabilitySatisfies } from '../api/utils/capabilities/capabilityContract';
@@ -107,4 +107,11 @@ test('map line and marker-order props negotiate as authored controls', () => {
 	const saved = sanitizeWebpageBlocks([{ id: 'map', type: 'element', tag: 'tt-mapbox', props }]);
 	assert.equal(saved.ok, true);
 	if (saved.ok) assert.deepEqual(saved.blocks[0].props, props);
+});
+
+test('overlap groups, their part and ranges negotiate a server and runtime that know them', () => {
+	assert.equal(usesMarkerOverlap({ blocks: [{ tag: 'tt-mapbox', props: { markerOverlap: 'group' } }] }), true);
+	assert.equal(usesMarkerOverlap({ render: { tag: 'tt-mapbox', children: [{ tag: 'b', part: 'overlap' }] } }), true);
+	assert.equal(usesMarkerOverlap({ render: { tag: 'p', children: [{ ttExpr: ['coalesce', { ttExpr: ['ranges', '{rows}'] }, 1] }] } }), true);
+	assert.equal(usesMarkerOverlap({ blocks: [{ tag: 'tt-mapbox', props: { markerGroupPath: 'item.id' } }, { tag: 'p', text: 'ranges overlap' }] }), false);
 });

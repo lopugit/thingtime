@@ -34,7 +34,7 @@ import {
 	HTML_ALLOWED_TAGS as ALLOWED_TAGS,
 	HTML_VOID_TAGS as VOID_TAGS
 } from './htmlRenderPolicy';
-import { deferredListOf, markerTemplateOf, rowItemKeyOf, rowKeyOf, type DeferredList, type MarkerTemplate } from '../ComponentsLibrary/componentTemplate';
+import { deferredListOf, mapParts, markerTemplateOf, overlapTemplateOf, rowItemKeyOf, rowKeyOf, type DeferredList, type MarkerTemplate } from '../ComponentsLibrary/componentTemplate';
 import { sameDrawing } from '../ComponentsLibrary/templateRows';
 import { REORDER_SKIP_TAGS, TemplateReorder } from './TemplateReorder';
 import { VirtualRows } from './VirtualRows';
@@ -630,19 +630,22 @@ function DeferredRows({ list, depth, state }: { list: DeferredList; depth: numbe
 
 // The children of a tt-mapbox are its marker. The map draws this once per point,
 // with that point in ComponentDataScope. No children: the map's default pins.
+// Children with part "overlap" draw in the marker that stands for several.
 function HtmlMapbox({ node, depth, state }: { node: Exclude<HtmlThingNode, string | number>; depth: number; state: RenderState }) {
 	const template = markerTemplateOf(node.children);
+	const overlap = overlapTemplateOf(node.children);
 	const [held, setHeld] = React.useState<MarkerTemplate | null>(null);
 	const [patient, setPatient] = React.useState(false);
 	// Kept while only `held` changes, so showing the control draws no marker again.
 	const map = React.useMemo(() => {
-		const { children } = node;
-		const content = template
-			? <MarkerContent template={template} depth={depth} state={state} patient={patient} onHeld={setHeld} />
-			: children === undefined || children === null || (Array.isArray(children) && !children.length) ? undefined : <>{renderChildren(children, depth, state)}</>;
-		return <ComponentMapbox {...node.props} markerContent={content} markerReads={template ? { map: template.readsMap } : undefined} />;
-	}, [node, template, depth, state, patient]);
-	return <>{map}{held && held === template && !patient ? <KeepDrawing onContinue={() => setPatient(true)} /> : null}</>;
+		const parts: ReturnType<typeof mapParts> = template || overlap ? { marker: undefined, overlap: undefined } : mapParts(node.children);
+		const content = (own: MarkerTemplate | null, children: unknown) => own
+			? <MarkerContent template={own} depth={depth} state={state} patient={patient} onHeld={setHeld} />
+			: children === undefined || children === null || (Array.isArray(children) && !children.length) ? undefined : <>{renderChildren(children as HtmlThingNode[], depth, state)}</>;
+		return <ComponentMapbox {...node.props} markerContent={content(template, parts.marker)} overlapContent={content(overlap, parts.overlap)}
+			markerReads={template || overlap ? { map: !!template?.readsMap || !!overlap?.readsMap } : undefined} />;
+	}, [node, template, overlap, depth, state, patient]);
+	return <>{map}{held && (held === template || held === overlap) && !patient ? <KeepDrawing onContinue={() => setPatient(true)} /> : null}</>;
 }
 
 // The markers of one map share one time allowance. Those that do not fit wait
@@ -711,8 +714,8 @@ function HtmlBlockImage({ elementProps, fallback }: { elementProps: Record<strin
 }
 
 /** Individual Builder elements share the exact HTML allowlist and URL policy. */
-export function HtmlBlockElement({ tag, attributes, editorProps, children, markerContent, markerReads, mode }: {
- tag: string; attributes?: Record<string, unknown>; editorProps?: Record<string, any>; children?: React.ReactNode; markerContent?: React.ReactNode; markerReads?: MarkerReads;
+export function HtmlBlockElement({ tag, attributes, editorProps, children, markerContent, overlapContent, markerReads, mode }: {
+ tag: string; attributes?: Record<string, unknown>; editorProps?: Record<string, any>; children?: React.ReactNode; markerContent?: React.ReactNode; overlapContent?: React.ReactNode; markerReads?: MarkerReads;
  // Defaults to static: autoFocus and autoPlay need a caller that knows the page is live.
  mode?: HtmlRenderMode;
 }) {
@@ -724,7 +727,7 @@ export function HtmlBlockElement({ tag, attributes, editorProps, children, marke
  if (tag === 'tt-pdf') return <div {...editorProps}>{editorProps?.onClick ? children : <PdfDocument {...attributes} renderedChildren={children} />}</div>;
  if (tag === 'tt-pdf-page') return <div {...editorProps}><PdfPageCanvas /></div>;
  if (tag === 'tt-media-pipeline') return <LocalMediaPipeline pipeline={attributes?.pipeline} editorProps={editorProps}>{children}</LocalMediaPipeline>;
- if (tag === 'tt-mapbox') return <div {...editorProps}><ComponentMapbox {...attributes} markerContent={markerContent} markerReads={markerReads} /></div>;
+ if (tag === 'tt-mapbox') return <div {...editorProps}><ComponentMapbox {...attributes} markerContent={markerContent} overlapContent={overlapContent} markerReads={markerReads} /></div>;
  if (tag === 'tt-upload') return <div {...editorProps}><ComponentUpload {...attributes} /></div>;
  // The style scope is the block's own box, as a template tt-style draws one box.
  if (tag === 'tt-style') return <ComponentStyle rules={attributes?.rules} keyframes={attributes?.keyframes} container={attributes?.container} boxProps={editorProps}>{children}</ComponentStyle>;
