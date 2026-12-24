@@ -1,7 +1,7 @@
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 import { EXPECTED_DATA_PLANE_HEADER } from '~/utils/dataPlane';
 import { EXPECTED_ACTOR_HEADER } from '~/api/utils/auth/expectedActor';
-import { actionHttpEndpoint, type PreparedBrowserAction } from '~/schemas/browserActions';
+import { ACTION_REQUEST_HEADER, actionHttpEndpoint, type PreparedBrowserAction } from '~/schemas/browserActions';
 import type { BrowserActionHost } from './browserActionRuntime';
 import { readActionResponse } from './actionFlowResult';
 export { finishBrowserAction, readActionResponse } from './actionFlowResult';
@@ -36,7 +36,7 @@ export function createBrowserActionHost(
 		}
 		const response = await transport(`${step.path}${query.size ? `?${query}` : ''}`, {
 			method: step.method, credentials: 'same-origin', redirect: 'error', cache: 'no-store', signal,
-			headers: { Accept: 'application/json', 'Content-Type': 'application/json', [EXPECTED_ACTOR_HEADER]: id,
+			headers: { Accept: 'application/json', 'Content-Type': 'application/json', [EXPECTED_ACTOR_HEADER]: id, [ACTION_REQUEST_HEADER]: '1',
 				...(scope?.expectedDataPlane ? { [EXPECTED_DATA_PLANE_HEADER]: scope.expectedDataPlane } : {}) },
 			...(step.body === undefined ? {} : { body: JSON.stringify(step.body) })
 		});

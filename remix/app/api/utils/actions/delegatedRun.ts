@@ -1,7 +1,8 @@
 import { ACL_OWNER, isProtectedThingtime } from '~/schemas/registry';
 import { findUserById } from '../auth/users';
-import { getThingsCollection } from '../mongodb/collections';
+import { getThingsCollection, withMongoTransaction } from '../mongodb/collections';
 import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
+import { approveContent } from '../things/contentApproval';
 import { contentExecutionHeld } from '../things/contentExecutionGate';
 import { appRootOf, hasAppConsent } from '../things/appConsent';
 import { trustedOwnData } from '../things/appDataMembership';
@@ -351,5 +352,8 @@ export const saveRunScope = async (
 	const { program, expectedRevision } = input;
 	if (reviewed.program !== program) return fail(409, 'This Action changed. Reload it and review it again.');
 	const saved = await writeRunScope(things, action, { ...parsed.scope, load, keep }, reviewed.program, expectedRevision as string | null);
-	return saved.ok === false ? saved : { ok: true, actionId: action.shareId, scope: saved.scope };
+	if (saved.ok === false) return saved;
+	// The owner has just reviewed this program, so they are not asked again.
+	await withMongoTransaction((session) => approveContent(things, action, action.ownerId, session));
+	return { ok: true, actionId: action.shareId, scope: saved.scope };
 };

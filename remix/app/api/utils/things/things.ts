@@ -4,6 +4,7 @@ import { jsonByteLength, measureDefinition } from '../../../schemas/definitionMe
 import { HOST_RUN_MS } from '../../../utils/workGuard';
 import type { GrantFamily } from './relationalAcl';
 import { accessRowsOf } from './appConsent';
+import { approvalKind, keepApproval, savesAsApprover } from './contentApproval';
 import { forgetAnswers } from './requestReceipt';
 import { ACL_ENTRY_KIND, aclMarkerClause, aclWithoutMarkersClause, legacyAclFence, nextAclUpdatedAt, validRelationalAclRoot, aclEntryId, aclEntryPrefix, aclSubject, assertRelationalAclSnapshot, evaluatedAcl, hasRelationalAclEntries, grantBaseline, grantFields, grantFamilyMatch, sanitizeRunEntries, legacyTokenAcl, tokenGrantAllows, partitionAcl, prepareRelationalAcls, prepareTokenReadGrants, tokenReadFenceBlocks, tokenReadFenceOf, tokenReadProven, readAllThingAclEntries as readStoredAclEntries, relationalAclCandidateStages, replaceRelationalAcl, rootAcl } from './relationalAcl';
 import { eligibleLibraryArchive, libraryArchiveMatch, libraryArchiveNeedsMinimalPresentation, minimalLibraryArchivePresentation } from './libraryArchiveEligibility';
@@ -1911,9 +1912,10 @@ export const createThing = async (
 	}
 
 	const timelineCapture = ownerId !== 'system' && !app?.sandbox && !hooks.recordsOwnHistory ? hooks.timelineCapture ?? newThingMutationCapture(viewer?.id ?? ownerId) : null;
+	const approvalSave = approvalSaveOf(viewer, app, null, doc, hooks.timelineCapture ?? timelineCapture);
   try {
 		const chosenId = !!shareId && ownerId !== 'system';
-		if (chosenId || doc.sharesPostAudience || billable || registeredApp || target || doc.folderId || hooks.afterInsert || timelineCapture || changesTranscript(null, doc) || hooks.transaction || partitionAcl(acl, doc.appId).relational.length || tokenAclDoc.length) {
+		if (chosenId || doc.sharesPostAudience || billable || registeredApp || target || doc.folderId || hooks.afterInsert || timelineCapture || approvalKind(doc) || changesTranscript(null, doc) || hooks.transaction || partitionAcl(acl, doc.appId).relational.length || tokenAclDoc.length) {
 			const write = async (session: any) => {
 				// The answer for an id that a Thing has now (the duplicate key below).
 				if (chosenId && await chosenIdWasUsed(things, ownerId, doc.shareId, credential, session)) throw new StorageMutationError(409, 'storage_conflict', ID_TAKEN);
@@ -1926,6 +1928,7 @@ export const createThing = async (
         await syncPostAudience(things, session, null, doc);
 				if (hooks.afterInsert) await hooks.afterInsert(doc, session);
 				await keepTranscriptHash(things, null, doc, undefined, session);
+				await keepApproval(things, null, doc, approvalSave, session);
 				if (timelineCapture) await recordThingMutation(things, null, doc, timelineCapture, session);
 				if (target) {
 					const touched = await things.updateOne({ shareId: target.shareId, tokenAclRevision: target.tokenAclRevision || { $exists: false }, aclRevision: target.aclRevision || { $exists: false } } as any, { $max: { updatedAt: now } }, { session });
@@ -4830,6 +4833,14 @@ const changesAreLimited = (viewer: Viewer): boolean => !!viewer?.pat?.createOnly
 const limitedCredential = (viewer: Viewer, app: AppLens): string | null =>
   app?.appId ?? (namesAreLimited(viewer) || changesAreLimited(viewer) ? viewer!.pat!.tokenId : null);
 
+/** How a save counts for the approval of its document (contentApproval.ts). The
+ * capture names who started the work; `viewer` is whose access it uses. */
+const approvalSaveOf = (viewer: Viewer, app: AppLens, before: ThingDoc | null, after: ThingDoc, capture: ThingMutationCapture | null) => ({
+	own: savesAsApprover({ viewer, ownerId: after.ownerId, writer: capture ?? newThingMutationCapture(viewer?.id ?? after.ownerId), limited: !!app || limitedCredential(viewer, app) !== null,
+		browser: [before, after].some((doc) => !!doc && thingtimeOf(doc).includes('action') && crystalOf(doc).runtime === 'browser') }),
+	restored: capture?.restored
+});
+
 /** Whether this person or token may name a Thing in a document that others read. */
 export const mayNamePart = async (viewer: Viewer, doc: ThingDoc): Promise<boolean> => {
   if (!namesAreLimited(viewer)) return canViewInherited(doc, viewer);
@@ -6672,10 +6683,13 @@ export const updateThing = async (
   const timelineCapture = doc.ownerId !== 'system' && !storageScope?.sandbox && !options.recordsOwnHistory ? options.timeline?.capture ?? newThingMutationCapture(viewer.id) : null;
   if (timelineCapture?.source === 'api' && !options.timeline && !app && !viewer.pat && doc.ownerId === viewer.id) timelineCapture.ownerSaved = options.ownerSaved;
   const transcriptChange = changesTranscript(doc, { ...doc, ...set });
+	// These always take the transaction below, also without History.
+	const approvalChange = approvalKind(doc) || approvalKind({ ...doc, ...set });
+	const approvalSave = { ...approvalSaveOf(viewer, app, doc, { ...doc, ...set }, options.timeline?.capture ?? timelineCapture), matched: options.expectedUpdatedAt !== undefined && options.expectedUpdatedAt !== null };
   let writeResult;
   let afterCommit: (() => Promise<void>)[] = [];
   try {
-		if (set.sharesPostAudience !== undefined || storageCloudWrite || wasBillable || isBillable || registeredStorageScope || hasFolderChange || timelineCapture || transcriptChange || replaceAcl || nextTokenAcl !== undefined) {
+		if (set.sharesPostAudience !== undefined || storageCloudWrite || wasBillable || isBillable || registeredStorageScope || hasFolderChange || timelineCapture || transcriptChange || approvalChange || replaceAcl || nextTokenAcl !== undefined) {
 			await withMongoTransaction(async (session) => {
         // A retry owns a fresh effect list; aborted attempts cannot notify.
         afterCommit = [];
@@ -6719,7 +6733,7 @@ export const updateThing = async (
             ...(needsAclFloorUpgrade ? { aclWriteFenceAfter: { $exists: false } } : {}),
             aclRevision: doc.aclRevision || { $exists: false },
             tokenAclRevision: doc.tokenAclRevision || { $exists: false },
-						...((replaceAcl || storageCloudWrite || timelineCapture || transcriptChange || hasFolderChange || (options.expectedUpdatedAt !== undefined && options.expectedUpdatedAt !== null)) ? { updatedAt: doc.updatedAt } : {})
+						...((replaceAcl || storageCloudWrite || timelineCapture || transcriptChange || approvalChange || hasFolderChange || (options.expectedUpdatedAt !== undefined && options.expectedUpdatedAt !== null)) ? { updatedAt: doc.updatedAt } : {})
 					} as any,
 					{ $set: set, $unset: unset } as any,
 					{ session }
@@ -6730,6 +6744,7 @@ export const updateThing = async (
 				if (set.sharesPostAudience !== undefined) await syncPostAudience(things, session, doc, { ...doc, ...set });
         const next = { ...doc, ...set };
         await keepTranscriptHash(things, doc, next, timelineCapture?.ownerSaved, session);
+        await keepApproval(things, doc, next, approvalSave, session);
         if (timelineCapture) {
 					const entry = await recordThingMutation(things, timelineBefore, next, timelineCapture, session);
 					if (entry) set.timelineHeadId = entry.event.id;

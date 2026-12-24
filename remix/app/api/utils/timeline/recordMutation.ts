@@ -58,6 +58,9 @@ export type ThingMutationCapture = {
 	credential?: string | null;
 	/** The hash of the text that the owner saved in the comment editor (transcriptCheck.ts). */
 	ownerSaved?: string;
+	/** Content that comes back: an earlier version, or a copy that a restore makes. Its
+	 * owner chose it, but somebody else may have written it (contentApproval.ts). */
+	restored?: 'version' | 'copy';
 	now: Date;
 };
 
