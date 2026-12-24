@@ -11,8 +11,13 @@ import subprocess
 import time
 
 HISTORY = os.path.expanduser("~/.local/state/device-manager/metrics.tsv")
+# macOS can release snapshots and other purgeable data, so this is more than free space.
+AVAILABLE = """ObjC.import("Foundation");
+var url = $.NSURL.fileURLWithPath("/System/Volumes/Data"), result = Ref();
+url.getResourceValueForKeyError(result, "NSURLVolumeAvailableCapacityForImportantUsageKey", null);
+Math.floor(ObjC.unwrap(result[0]) / Math.pow(2, 30))"""
 REPO = "/Users/lopu/things/code/lopugit/thingtime"
-FIELDS = ["time", "free_gb", "snapshots", "load5", "load15", "swap_mb", "worktrees", "packs", "queued"]
+FIELDS = ["time", "free_gb", "snapshots", "load5", "load15", "swap_mb", "worktrees", "packs", "queued", "available_gb"]
 # Programs that are meant to stay busy or to run without a parent.
 EXPECTED = re.compile(r"/System/|/usr/(libexec|sbin)/|(?<!/Python)\.app/|mongod |pm2|/Library/(PrivilegedHelper|Application Support)")
 
@@ -58,6 +63,7 @@ def main():
         str(len(run("git", "-C", REPO, "worktree", "list").splitlines())),
         str(len(glob.glob(REPO + "/.git/objects/pack/*.pack"))),
         str(len(glob.glob(os.path.expanduser("~/.local/state/*-queue/*.ticket")))),
+        run("osascript", "-l", "JavaScript", "-e", AVAILABLE).strip(),
     ]
     old = []
     if os.path.exists(HISTORY):
