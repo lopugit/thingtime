@@ -8,6 +8,7 @@ import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { createServer } from 'vite';
+import { gotoPage, reloadPage } from './lib/load-page.mjs';
 
 const root = resolve(import.meta.dirname, '..'), require = createRequire(import.meta.url);
 const { ports } = require('./worktree-ports.cjs').resolveDevContext();
@@ -51,6 +52,12 @@ const thingOf = (urlName, id = ID) => ({
 });
 const versions = ['webpages-resolve', 'actions-run', 'things', 'things-update', 'thing-url-names', 'attachment-content', 'mongodb-endpoint'].map((name) => [`api.${name}`, { version: name === 'thing-url-names' ? '1.0.0' : '1.999.0' }]);
 
+/** Load options: an aborted load read and ran things too; they are not counted. */
+const uncounted = (calls) => {
+	const { reads, setups, sources } = structuredClone(calls);
+	return { again: () => Object.assign(calls, structuredClone({ reads, setups, sources })) };
+};
+
 /** One browser page with its own server state: `named` is the URL name, or null. */
 async function open(context, path, { named = NAME, setupMs = 400 } = {}) {
 	const page = await context.newPage();
@@ -76,7 +83,7 @@ async function open(context, path, { named = NAME, setupMs = 400 } = {}) {
 		return route.fulfill({ json: inputs?.routeId ? { ok: true, status: 'ok', cache: 'private', result: { text: '12 of 12 loaded' } }
 			: { ok: true, status: 'error', error: 'Input routeId is required', reason: 'Input routeId is required' } });
 	});
-	await page.goto(origin + path);
+	await gotoPage(page, origin + path, uncounted(calls));
 	return { page, calls };
 }
 const address = (page) => page.evaluate(() => location.pathname + location.search + location.hash);
@@ -106,7 +113,7 @@ async function exercise(context, profile) {
 			// Page state that a control sets stays through a reload on the new address.
 			await page.getByRole('button', { name: 'Remember a note' }).click();
 			await page.waitForFunction(() => document.querySelector('#fixture-state').innerText.endsWith('note kept'));
-			await page.reload();
+			await reloadPage(page, uncounted(calls));
 			await page.waitForFunction(() => document.querySelector('#fixture-state')?.innerText === 'Route route-7, view map, note kept');
 			await shown(page, `${path} reloaded`, calls);
 			assert.equal(calls.setups, 2, 'one setup run for each opening');
@@ -140,7 +147,7 @@ async function exercise(context, profile) {
 		await page.waitForFunction((path) => location.pathname === path, `/p/ada/${NAME}`);
 		await shown(page, 'before the scroll', calls);
 		await page.evaluate(() => scrollTo(0, 900));
-		await page.reload();
+		await reloadPage(page, uncounted(calls));
 		await shown(page, 'after the reload', calls);
 		await page.waitForTimeout(300);
 		assert.equal(await page.evaluate(() => scrollY), 900, `${profile}: the first reload of /p/${reference} keeps the scroll position`);
@@ -307,7 +314,7 @@ async function exercise(context, profile) {
 		const { page, calls } = await open(context, '/start?to=/start');
 		const reads = [];
 		await page.route(origin + '/api/v1/things?**', (route) => { reads.push(new URL(route.request().url()).search); return route.fulfill({ json: { ok: true, thing: { ...thingOf(NAME), thingtime: ['data'], crystal: { title: 'Fixture notes' } } } }); });
-		await page.goto(`${origin}/thing/${reference}?from=things#data`);
+		await gotoPage(page, `${origin}/thing/${reference}?from=things#data`, { again: () => { reads.length = 0; } });
 		await page.waitForFunction((path) => location.pathname === path, `/thing/ada/${NAME}`, { timeout: 10000 }).catch(async () => {
 			throw new Error(`/thing/${reference} (${profile}) stays at ${JSON.stringify({ address: await address(page), reads, errors: calls.errors, text: (await page.locator('body').innerText()).slice(0, 400) })}`);
 		});
