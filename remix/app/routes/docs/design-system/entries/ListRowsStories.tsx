@@ -1,7 +1,9 @@
 import React from 'react';
 import { Box } from '@chakra-ui/react';
-import { ChevronDown } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 
+import { rangeSelectionInput, reducePageSelection } from '~/components/Actions/localUiAction';
+import type { PageSelection } from '~/components/Actions/localUiAction';
 import { quietStyle } from '~/theme/quiet';
 import type { QuietCss } from '~/theme/quiet';
 import type { DesignSystemStory } from '../ThingContextMenuStories';
@@ -179,6 +181,43 @@ const AnatomyStory = () => (
 	</Box>
 );
 
+// --- selecting rows ---------------------------------------------------------
+
+const VISITS = ['Harbour Road 12', 'Mill Lane 4', 'Station Street 31', 'Orchard Close 7', 'Bridge Row 2', 'Garden Walk 19'];
+const visitInput = (value: string) => ({ op: 'toggle-member' as const, scope: 'page' as const, key: 'visits', value });
+const VISIT_ROWS = VISITS.map((value) => JSON.stringify({ ...visitInput(value), range: true }));
+
+// The same reducer and range as a Builder list with range: true.
+const SelectRowsStory = () => {
+	const [selection, setSelection] = React.useState<PageSelection>({});
+	const picked = selection.visits?.items ?? [];
+	const change = (input: Record<string, unknown>) => setSelection((current) => reducePageSelection(current, { key: 'visits', ...input }));
+	return (
+		<PhoneFrame label="Tick, Shift click, Select all">
+			<QRegion css={{ gap: '8px', 'padding-block': '8px 16px' }}>
+				<div style={{ display: 'flex', alignItems: 'center', gap: '8px', minHeight: '48px' }}>
+					<span role="status" style={quietStyle('rowTitle', { flex: '1 1 0' })}>{picked.length ? `${picked.length} selected` : 'Visits'}</span>
+					<QButton weight="buttonPlain" onClick={() => change({ op: 'set-members', values: picked.length ? [] : VISITS })}>{picked.length ? 'Clear' : 'Select all'}</QButton>
+					{picked.length > 0 && <QButton weight="buttonPrimary" onClick={() => change({ op: 'clear-selection' })}>Done</QButton>}
+				</div>
+				<QSection>
+					{VISITS.map((visit, index) => {
+						const on = picked.includes(visit);
+						return (
+							<QRowAction key={visit} first={index === 0} aria-pressed={on} onMouseDown={(event) => event.shiftKey && event.preventDefault()} onClick={(event) => change(event.shiftKey ? rangeSelectionInput(visitInput(visit), VISIT_ROWS, selection) : visitInput(visit))}>
+								<span aria-hidden="true" style={{ display: 'grid', placeItems: 'center', width: '16px', height: '16px', flexShrink: 0, borderRadius: 'var(--tt-radius-xs, 6px)', background: on ? 'var(--tt-ink, #16161a)' : 'transparent', boxShadow: on ? 'none' : 'inset 0 0 0 1.5px var(--tt-text, #5a5a66)' }}>
+									{on && <Check size={12} strokeWidth={3} color="var(--tt-card, #ffffff)" />}
+								</span>
+								<QCopy title={visit} />
+							</QRowAction>
+						);
+					})}
+				</QSection>
+			</QRegion>
+		</PhoneFrame>
+	);
+};
+
 // --- chips ------------------------------------------------------------------
 
 const ChipsStory = () => (
@@ -218,6 +257,14 @@ export const listRowsStories: DesignSystemStory[] = [
 		description:
 			'A row is a 36px leading tile, a title over one hint line, and one trailing slot. The trailing slot holds a chip, a chevron, a quiet button or a value, never two of them. A label and value pair uses the same row with a fixed 96px label column.',
 		render: AnatomyStory
+	},
+	{
+		id: 'select-rows',
+		title: 'Selecting rows',
+		description:
+			'A tick at the start of the row, and the count in the place of the heading. Click ticks one row; Shift click, or Shift with Space on the focused row, adds every row from the one ticked last. The actions for the ticked rows stay in the heading line, with one primary.',
+		render: SelectRowsStory,
+		note: 'In a Builder list, put range: true in data-tt-modifier-action-inputs on the row button and use $ui set-members for Select all. The tick is an ordinary button, so touch and keyboard users need no modifier.'
 	},
 	{
 		id: 'chips',

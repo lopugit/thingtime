@@ -13,6 +13,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **A Shift click selects a range of rows.** In any Builder list
+  whose rows opt in with `range: true`, a Shift click, or Shift with Space on
+  the focused row, ticks every row from the one ticked last to this one, in the
+  order on screen. The new `$ui` operation `set-members` replaces, adds or
+  removes many rows at once, for Select all. Template schema 1.18.0,
+  `api.webpages-resolve` 1.38.0. **Claude (AI)**
 - 2026-12-24: **A run of an Action follows the token's permissions.** An access
   token or connected app with only "Run actions" runs the owner's own Actions.
   To run an Action that someone else made, or to save an Action, it also needs

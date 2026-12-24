@@ -400,7 +400,12 @@ An authored `$ui` button can toggle one selected string or number with
 Use `clear-selection` with the same scope and key to clear it. The current
 `page.selection.picked` exposes `items` and `count`. Optional scalar
 `context` separates uses of the same key. Toggling in a new context starts a
-fresh list, and a context-scoped clear affects only that context. An explicit
+fresh list, and a context-scoped clear affects only that context.
+
+`{ "op": "set-members", "scope": "page", "key": "picked", "values": [...],
+"mode": "replace" }` changes many members in one step; `mode` is `replace`
+(default), `add` or `remove`, and repeated values count once. For Select all,
+`values` is `{ "ttExpr": ["map", "{result.items}", "$item.id"] }`. An explicit
 `$ui` page query can set `clearSelection: "picked"`. Selection clears on real
 navigation or a change of account, database or access. Page source refreshes
 preserve it.
@@ -408,7 +413,10 @@ preserve it.
 A `button type="button"` with an existing authored Action can also set
 `data-tt-modifier-action-inputs` to the same toggle object. Ctrl/Cmd primary
 activation runs the toggle once, including macOS Ctrl-primary context events.
-Ordinary click and secondary menus retain their own actions. Provide an
+Ordinary click and secondary menus retain their own actions. With
+`"range": true` in that object, a Shift click, or Shift with Space on the
+focused button, adds the rows from the one ticked last to this one; see
+[Selecting rows](builder-lists-and-scrolling.md#selecting-rows). Provide an
 ordinary `$ui` control for touch and keyboard users, and bind the selected state
 to `aria-pressed`. For a condition, `valueArg` can read an operand from the
 current scope, for example `{ "arg": "page.selection.picked.items", "op":

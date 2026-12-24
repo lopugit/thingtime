@@ -175,8 +175,63 @@ try {
 	assert.equal(await page.locator('[data-user-id="listing-68"]').count(), 1, 'the last row mounts at the bottom');
 	assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'no horizontal overflow');
 
+	// Selecting rows: tick, Shift for a range, set-members for Select all.
+	const selected = () => page.locator('.tick[aria-pressed="true"]').evaluateAll((ticks) => ticks.map((tick) => Number(tick.closest('.row').dataset.userId.split('-')[1])));
+	const opener = (index) => page.locator(`[data-user-id="listing-${index}"] .open`);
+	const openList = async (query = '') => {
+		await page.goto(`${origin}/?mode=select&test=1${query}`);
+		await page.locator('.row').first().waitFor();
+		if (!query.includes('virtualize')) await page.waitForFunction(() => document.querySelectorAll('.row').length === 69);
+	};
+	await openList();
+	await opener(3).click({ modifiers: ['Shift'] });
+	await settled(selected, [3], 'with nothing ticked, Shift ticks this row only');
+	await opener(3).click({ modifiers: ['Shift'] });
+	await settled(selected, [3], 'a range of one row keeps it');
+	await page.locator('.row .tick').nth(5).click();
+	await settled(selected, [3, 5]);
+	await opener(9).click({ modifiers: ['Shift'] });
+	await settled(selected, [3, 5, 6, 7, 8, 9], 'a range down adds the rows between');
+	await settled(() => page.locator('.count').innerText(), '6 selected');
+	assert.equal(await page.locator('.opened').innerText(), 'Opened:', 'a Shift click does not run the row\'s own action');
+	assert.equal(await page.evaluate(() => String(getSelection())), '', 'a Shift click leaves no text selected');
+	await opener(1).click({ modifiers: ['Shift'] });
+	await settled(selected, [1, 2, 3, 4, 5, 6, 7, 8, 9], 'a range up starts from the row ticked last');
+	await opener(12).focus();
+	await page.keyboard.press('Shift+Space');
+	await settled(selected, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], 'Shift with Space takes the range to the focused row');
+	await opener(4).click();
+	await settled(() => page.locator('.opened').innerText(), 'Opened: listing-4', 'a plain click still runs the row\'s action');
+	await page.getByRole('button', { name: 'Remove all' }).click();
+	await settled(selected, []);
+	await page.getByRole('button', { name: 'Select all' }).click();
+	await settled(() => page.locator('.count').innerText(), '69 selected');
+	// Each change draws the rows whose tick changed and no other.
+	await page.getByRole('button', { name: 'Remove all' }).click();
+	await settled(selected, []);
+	const rolls = () => page.locator('.row').evaluateAll((rows) => Object.fromEntries(rows.map((row) => [row.dataset.userId, row.dataset.userDraw])));
+	const drawn = async (act) => { const before = await rolls(); await act(); await page.waitForTimeout(400); const after = await rolls(); return Object.keys(after).filter((id) => after[id] !== before[id]).length; };
+	const tickDraws = await drawn(() => page.locator('.row .tick').nth(20).click());
+	// After a sort the range follows the order on screen.
+	await page.getByRole('button', { name: 'Cheapest first' }).click();
+	await page.waitForTimeout(400);
+	const order = await page.locator('.row').evaluateAll((rows) => rows.map((row) => Number(row.dataset.userId.split('-')[1])));
+	const start = order.indexOf(20), end = start + (start > 40 ? -4 : 4);
+	await opener(order[end]).click({ modifiers: ['Shift'] });
+	await settled(selected, order.slice(Math.min(start, end), Math.max(start, end) + 1), 'a range after a sort uses the order on screen');
+	// Virtualized: a range between drawn rows works; one whose start is no longer
+	// drawn ticks this row only and never guesses at the rows between.
+	await openList('&virtualize=1');
+	await opener(1).click({ modifiers: ['Shift'] });
+	await opener(4).click({ modifiers: ['Shift'] });
+	await settled(selected, [1, 2, 3, 4]);
+	for (let step = 0; step < 100 && !(await page.locator('[data-user-id="listing-60"]').count()); step++) { await page.evaluate(() => scrollBy(0, 300)); await page.waitForTimeout(40); }
+	await page.waitForFunction(() => !document.querySelector('[data-user-id="listing-1"]'));
+	await opener(60).click({ modifiers: ['Shift'] });
+	await settled(() => page.locator('.count').innerText(), '5 selected', 'an undrawn start is no range');
+
 	assert.deepEqual(errors, []);
-	console.log(JSON.stringify({ ok: true, selectHandlerMs: Math.round(change.handlerMs), sortKept: moved, virtual: mounted }));
+	console.log(JSON.stringify({ ok: true, selectHandlerMs: Math.round(change.handlerMs), sortKept: moved, virtual: mounted, tickDraws }));
 } finally {
 	await browser?.close();
 	server?.close();
