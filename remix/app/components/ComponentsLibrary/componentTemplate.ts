@@ -128,9 +128,20 @@ export class MarkerTemplate {
  * point to read ('none': discovery, plain text), or the data an Action sends. */
 type MarkerMode = 'point' | 'none' | 'sent';
 const MARKER_TEMPLATE_TAG = 'tt-marker-template';
-export const markerTemplateOf = (node: unknown): MarkerTemplate | null => {
-	const template = isPlainObject(node) && node.tag === MARKER_TEMPLATE_TAG && isPlainObject(node.props) ? node.props.template : null;
+const mapTemplateOf = (node: unknown, name: 'template' | 'overlap'): MarkerTemplate | null => {
+	const template = isPlainObject(node) && node.tag === MARKER_TEMPLATE_TAG && isPlainObject(node.props) ? node.props[name] : null;
 	return template instanceof MarkerTemplate ? template : null;
+};
+export const markerTemplateOf = (node: unknown): MarkerTemplate | null => mapTemplateOf(node, 'template');
+/** What the map draws in the one marker that stands for several (markerOverlap). */
+export const overlapTemplateOf = (node: unknown): MarkerTemplate | null => mapTemplateOf(node, 'overlap');
+/** A map's children apart: its marker, and those with `part: "overlap"`. */
+export const mapParts = (children: unknown): { marker: unknown; overlap: unknown } => {
+	const list = Array.isArray(children) ? children : [children];
+	const overlap = list.filter((child) => isPlainObject(child) && child.part === 'overlap');
+	if (!overlap.length) return { marker: children, overlap: undefined };
+	const marker = list.filter((child) => !overlap.includes(child));
+	return { marker: marker.length ? marker : undefined, overlap };
 };
 
 /** Keys that make a template node a wrapper rather than an element. */
@@ -887,8 +898,16 @@ const letScope = (spec: Record<string, unknown>, scope: ComponentScope, budget: 
 const resolveMarkers = (children: unknown, scope: ComponentScope, budget: ResolveBudget): unknown => {
 	if (children === undefined || children === null || (Array.isArray(children) && !children.length)) return children;
 	// A collection's row template is resolved again for each row.
-	if (markerTemplateOf(children)) return children;
+	if (markerTemplateOf(children) || overlapTemplateOf(children)) return children;
 	if (budget.markers !== 'point') return resolveNode(children, budget.markers === 'sent' ? scope : markerScope(scope), budget);
+	const { marker, overlap } = mapParts(children);
+	return { tag: MARKER_TEMPLATE_TAG, props: {
+		...(marker === undefined ? {} : { template: markerTemplate(marker, scope, budget) }),
+		...(overlap === undefined ? {} : { overlap: markerTemplate(overlap, scope, budget) })
+	} };
+};
+
+const markerTemplate = (children: unknown, scope: ComponentScope, budget: ResolveBudget): MarkerTemplate => {
 	const { guard, finish } = budget;
 	// All markers drawn in one go share one time allowance, however many points
 	// there are. The next one starts after the tab had its turn.
@@ -937,7 +956,7 @@ const resolveMarkers = (children: unknown, scope: ComponentScope, budget: Resolv
 		if (deps) memo.drawn = { children: children as object, deps, output };
 		return output;
 	};
-	return { tag: MARKER_TEMPLATE_TAG, props: { template: new MarkerTemplate(draw, release, markerReadsMap(children)) } };
+	return new MarkerTemplate(draw, release, markerReadsMap(children));
 };
 
 const resolveNode = (template: unknown, scope: ComponentScope, budget: ResolveBudget): unknown => {

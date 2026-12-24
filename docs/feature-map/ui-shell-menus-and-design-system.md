@@ -190,6 +190,12 @@ Ordinal labels are computed from all rank-sorted items before coordinate filteri
 No application-specific menu or marker definition is committed. See the canonical
 Builder guide and `TESTING.md` for input, iframe, grouping and mobile acceptance.
 
+`markerOverlap: "group"` draws markers that would touch as one fixed marker and
+a grid of the same elements. `Maps/mapboxOverlapLayout.ts` works out the sets,
+`Maps/mapboxOverlap.ts` moves the markers, and a child with `part: "overlap"`
+draws the fixed marker. See "Markers that never overlap" in `docs/maps.md`.
+Test: `test:map-marker-overlap:browser`.
+
 Saved `tt-mapbox` Webpage elements may contain ordinary editable child blocks,
 including literal saved Component references. The existing resolver and sharing
 traversal authorize those references. Each marker receives `point` (normalized

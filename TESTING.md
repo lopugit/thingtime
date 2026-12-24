@@ -10385,6 +10385,11 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       with mouse, keyboard and touch, including the responsive preview iframe.
       Layout or viewport changes must not let an ancestor claim the toolbar
       while the pointer still hits its child; deliberate parent hovering works.
+- [ ] Select a Component block that points to a saved Component by its id. The
+      pink chip shows the Component's name, not the id.
+- [ ] Select a block with a long inspector and scroll the Builder drawer to the
+      bottom, at desktop and 360 px. Transfer is as tall as Save (32px), not
+      squeezed to the height of its text.
 - [ ] Open structure for the whole page, up to parent and this block. Each scope
       shows the correct live subtree. Selecting a row selects that exact page
       block and opens its inspector, even if the same block was selected before
@@ -18416,6 +18421,13 @@ separate from deterministic discovery/lease tests.
   and the single line returns. An invalid `routeColor` keeps the default.
 - Overlap two composed markers and bind `markerOrderPath` to `point.selected`:
   the selected one draws on top, and zoom controls stay above every marker.
+- Set `markerOverlap` to `group` and zoom out until markers meet: one marker with
+  their number appears, tied to a grid of the markers (2 by 2 for four). Near the
+  right edge the grid goes left; on a phone a wide grid goes above. Type in a
+  marker's field, zoom in and out: the text and the focus stay. Tab reaches the
+  fixed marker, then its members. Pressing it zooms in on them and never out. Zoom far out and back in: the
+  sets are the same as after opening the page there. No two markers
+  overlap at any zoom. Automated: `npm run test:map-marker-overlap:browser`.
 - On the deployed origin, open a saved map after a successful public-token
   `browser-config` response. Confirm the Mapbox JS and CSS load from same-origin
   Vite assets, the style/tiles load from approved Mapbox service hosts, the
