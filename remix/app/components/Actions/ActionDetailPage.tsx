@@ -318,7 +318,7 @@ export const ActionDetailPage = () => {
 					if (isActionThing(byId?.thing)) action = byId.thing as ActionThing;
 				} catch {}
 				if (user?.id && !(action && actionIdComesFirst(action, user.id))) {
-					// The caller's own Action with this key answers before another person's id.
+					// The caller's own Action with this key answers before the id of another person's, or of one that gives way.
 					const mine: ActionThing[] = [];
 					let cursor: string | undefined;
 					do {
