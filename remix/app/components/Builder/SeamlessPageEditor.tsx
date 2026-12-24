@@ -20,7 +20,8 @@ import {
 	MenuItem,
 	MenuDivider,
 	MenuOptionGroup,
-	MenuItemOption
+	MenuItemOption,
+	VisuallyHidden
 } from '@chakra-ui/react';
 import { Link, useNavigate } from 'react-router';
 import { createPortal, flushSync } from 'react-dom';
@@ -86,6 +87,29 @@ const HELP = {
 
 // Loaded only when an owner opens the editor. All editing modes share the same
 // renderer under /p/'s runtime, preserving form state and source subscriptions.
+/**
+ * Two sides of one choice in the bar. The bar is centered, so a part that goes
+ * would move Deploy under a still pointer: it stays, off, and says why.
+ */
+function BarSwitch({ label, testId, editing, off, options }: {
+	label: string; testId: string; editing: boolean; off: string;
+	options: { name: string; title: string; chosen: boolean; choose: () => void }[];
+}) {
+	const reason = React.useId();
+	return (
+		<Flex role="group" aria-label={label} gap="3px" data-testid={testId} className={editing ? undefined : 'ttBuilderEditOnly'}>
+			{options.map(({ name, title, chosen, choose }) => (
+				<Button key={name} size="sm" aria-pressed={chosen} variant={chosen && !off ? 'solid' : 'ghost'} title={off || title}
+					isDisabled={!!off} aria-disabled={!!off || undefined} aria-describedby={off ? reason : undefined}
+					_disabled={{ opacity: 1, color: 'var(--tt-muted, #777)', cursor: 'not-allowed' }} onClick={choose}>
+					{name}
+				</Button>
+			))}
+			{off ? <VisuallyHidden id={reason}>{off}</VisuallyHidden> : null}
+		</Flex>
+	);
+}
+
 export default function SeamlessPageEditor({
 	draft,
 	mode,
@@ -195,6 +219,7 @@ export default function SeamlessPageEditor({
  const displayedAcl = draft.branch ? draft.resolved?.page?.acl || ['tt:user'] : acl;
  const changeName = (name: string) => draft.branch ? draft.branch.updateMetadata({ name }) : setPageName(name);
  const changeAcl = (acl: string[]) => draft.branch ? draft.branch.updateMetadata({ acl }) : setAcl(acl);
+	const saving = !!draft.history?.saving && !draft.history.error && !(historyError && historyError !== draft.branch?.notice);
 	const [openControl, setOpenControl] = React.useState<'mode' | 'viewport' | null>(null);
 	React.useLayoutEffect(() => {
 		onChrome(chrome);
@@ -656,6 +681,8 @@ export default function SeamlessPageEditor({
           .ttBuilderWideModes { display: none; }
           .ttBuilderCompactModes { display: inline-flex; }
           .ttBuilderControlsDivider { display: none; }
+          /* Visit and Deploy are in the mode menu here, so the rows of Edit may go. */
+          .ttBuilderEditOnly { display: none; }
         }
         @container builder-controls (max-width: 560px) {
           .ttBuilderPageLinks { flex-basis: 100%; }
@@ -716,7 +743,7 @@ export default function SeamlessPageEditor({
 									← My pages
 								</Button>
 							</Flex>
-							{draft.history?.error || (historyError && historyError !== draft.branch?.notice) ? <Text role="alert" flexBasis="100%" fontSize="xs" color="red.600" px={2} whiteSpace="normal" maxW="600px">{draft.history?.error || historyError}</Text> : draft.history?.saving ? <Text role="status" fontSize="xs" px={2}>Saving draft…</Text> : null}
+							{draft.history?.error || (historyError && historyError !== draft.branch?.notice) ? <Text role="alert" flexBasis="100%" fontSize="xs" color="red.600" px={2} whiteSpace="normal" maxW="600px">{draft.history?.error || historyError}</Text> : null}
                             {draft.branch ? <Flex gap={2} align="center" wrap="wrap" maxW="100%"><Text fontSize="sm" fontWeight="600" overflowWrap="anywhere">{draft.branch.name}</Text><Button size="sm" onMouseDown={event => event.preventDefault()} onClick={() => draft.branch?.locked ? openThingHistory(draft.resolved!.page!.id) : void saveBranch()} isLoading={running} isDisabled={!draft.branch.locked && !draft.dirty && !inlineEditing}>{draft.branch.locked ? 'Review in History' : 'Save to branch'}</Button>{draft.branch.notice ? <Text role="status" fontSize="xs" maxW="360px" whiteSpace="normal">{draft.branch.notice}</Text> : null}</Flex> : null}
 							{previewControls}
 							<Box
@@ -789,36 +816,34 @@ export default function SeamlessPageEditor({
 									</MenuList>
 								</Portal>
 							</Menu>
-							{mode === 'edit' ? (
-								<Flex role="group" aria-label="Clicks in the page" gap="3px" data-testid="builder-interaction">
-									{([false, true] as const).map((uses) => (
-										<Button key={String(uses)} size="sm" aria-pressed={interact === uses} variant={interact === uses ? 'solid' : 'ghost'}
-											title={uses ? 'Clicks and typing use the live page. Nothing is saved, and Actions run only in View.' : 'Clicks select blocks. Hold Alt (Option) to use the page for one click.'}
-											onClick={() => { finishEdit.current?.(); setInteract(uses); }}>
-											{uses ? 'Interact' : 'Select'}
-										</Button>
-									))}
-								</Flex>
-							) : null}
-							{mode === 'edit' && shown ? (
-								<Button size="sm" variant="ghost" data-testid="builder-back-to-live" title="The selected block is hidden on the live page. It is shown here until you go back." onClick={() => { setShown(null); builder.deselect(); }}>
-									Back to live
-								</Button>
-							) : null}
-							{mode === 'edit' && !interact ? (
-								<Flex role="group" aria-label="Clicks select" gap="3px" data-testid="builder-selection-level">
-									{(['components', 'elements'] as const).map((level) => (
-										<Button key={level} size="sm" aria-pressed={selectionLevel === level} variant={selectionLevel === level ? 'solid' : 'ghost'}
-											title={level === 'components' ? 'Click selects a whole component. Click inside the selected component to pick an element.' : 'Click selects the element under the pointer, inside any component.'}
-											onClick={() => setSelectionLevel(level)}>
-											{level === 'components' ? 'Components' : 'Elements'}
-										</Button>
-									))}
-								</Flex>
-							) : null}
+							<BarSwitch label="Clicks in the page" testId="builder-interaction" editing={mode === 'edit'} off={mode === 'edit' ? '' : 'Works in Edit.'}
+								options={([false, true] as const).map((uses) => ({
+									name: uses ? 'Interact' : 'Select',
+									title: uses ? 'Clicks and typing use the live page. Nothing is saved, and Actions run only in View.' : 'Clicks select blocks. Hold Alt (Option) to use the page for one click.',
+									chosen: interact === uses,
+									choose: () => { finishEdit.current?.(); setInteract(uses); }
+								}))} />
+							<BarSwitch label="Clicks select" testId="builder-selection-level" editing={mode === 'edit'} off={mode !== 'edit' ? 'Works in Edit.' : interact ? 'Works with Select.' : ''}
+								options={(['components', 'elements'] as const).map((level) => ({
+									name: level === 'components' ? 'Components' : 'Elements',
+									title: level === 'components' ? 'Click selects a whole component. Click inside the selected component to pick an element.' : 'Click selects the element under the pointer, inside any component.',
+									chosen: selectionLevel === level,
+									choose: () => setSelectionLevel(level)
+								}))} />
 							<Button size="sm" variant="outline" aria-expanded={drawerOpen} onClick={() => setDrawerOpen(!drawerOpen)}>
 								Inspector
 							</Button>
+							{/* What comes and goes floats above the bar, so it moves nothing in it. */}
+							{saving || (mode === 'edit' && shown) ? (
+								<Flex position="absolute" bottom="calc(100% + 4px)" left="50%" transform="translateX(-50%)" alignItems="center" background="var(--tt-card, #fff)" borderRadius="12px" boxShadow="var(--tt-shadow-popover, 0 4px 24px #0002)">
+									{saving ? <Text role="status" fontSize="xs" color="var(--tt-muted, #777)" px={2} py={1} whiteSpace="nowrap">Saving draft…</Text> : null}
+									{mode === 'edit' && shown ? (
+										<Button size="sm" variant="ghost" data-testid="builder-back-to-live" title="The selected block is hidden on the live page. It is shown here until you go back." onClick={() => { setShown(null); builder.deselect(); }}>
+											Back to live
+										</Button>
+									) : null}
+								</Flex>
+							) : null}
 						</Flex>
 					</Box>
 					{drawerOpen && (

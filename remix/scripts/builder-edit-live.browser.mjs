@@ -141,6 +141,62 @@ async function exercise(context, profile) {
 		assert.equal(await at('mounts').innerText(), 'Mounted 1', `${name} runs a mount effect once`);
 		assert.deepEqual(await page.evaluate(() => window.fixtureRemoved), [], `${name} replaces no part of the page`);
 	}
+
+	// No press moves the bar, so a second press at the same point lands on the
+	// same control and never on Deploy, which saves.
+	const controls = () => page.getByTestId('builder-mode-toolbar').evaluate((bar) => Object.fromEntries([...bar.querySelectorAll('button, a')]
+		.filter((node) => node.checkVisibility() && node.dataset.testid !== 'builder-back-to-live')
+		.map((node) => { const { left, top, right, bottom } = node.getBoundingClientRect(); return [node.textContent.trim(), [left, top, right, bottom].map(Math.round)]; })));
+	const under = ([x, y]) => page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button, a')?.textContent.trim() || '', [x, y]);
+	const settled = () => page.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.effect.getTiming().iterations !== Infinity).map((animation) => animation.finished.catch(() => {}))));
+	await close();
+	const bar = await controls();
+	const twice = await page.getByTestId('builder-interaction').getByRole('button', { name: 'Interact', exact: true }).evaluate((node) => { const box = node.getBoundingClientRect(); return [box.left + 3, box.top + box.height / 2]; });
+	await page.mouse.click(...twice);
+	await page.locator('[data-testid="builder-interaction"] [aria-pressed="true"]', { hasText: 'Interact' }).waitFor();
+	if (screenshots) {
+		await settled();
+		await page.evaluate(([x, y]) => { const ring = document.createElement('i'); ring.id = 'press'; ring.style.cssText = `position:fixed;left:${x - 9}px;top:${y - 9}px;width:18px;height:18px;box-sizing:border-box;border:3px solid #e0218a;border-radius:50%;z-index:99999;pointer-events:none`; document.body.append(ring); }, twice);
+		await shot('switch-stays');
+		await page.evaluate(() => document.getElementById('press').remove());
+	}
+	assert.deepEqual(await controls(), bar, 'Interact moves nothing');
+	await page.mouse.click(...twice);
+	assert.equal(await under(twice), 'Interact');
+	await settled();
+	const off = await page.getByTestId('builder-selection-level').getByRole('button').evaluateAll((nodes) => nodes.map((node) => {
+		const light = (color) => { const [r, g, b] = color.match(/[\d.]+/g).map((part) => { const value = part / 255; return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+		const [low, high] = [light(getComputedStyle(node).color), light(getComputedStyle(node.closest('[role="toolbar"]')).backgroundColor)].sort((a, b) => a - b);
+		return [node.textContent, node.disabled, node.getAttribute('aria-disabled'), document.getElementById(node.getAttribute('aria-describedby'))?.textContent, getComputedStyle(node).opacity, (high + 0.05) / (low + 0.05) >= 4.5];
+	}));
+	assert.deepEqual(off, ['Components', 'Elements'].map((name) => [name, true, 'true', 'Works with Select.', '1', true]), 'what is off is readable and says why');
+	await interaction('Select');
+	assert.deepEqual(await controls(), bar, 'Select moves nothing');
+	for (const name of ['View', 'Layout', 'Builder', 'Edit']) {
+		const menu = page.getByRole('button', { name: /^Page mode:/ }), compact = await menu.isVisible();
+		if (compact) { await menu.click(); await settled(); }
+		const item = compact ? page.getByRole('menuitemradio', { name, exact: true }) : page.getByTestId('builder-mode-toolbar').getByRole('button', { name, exact: true });
+		const point = await item.evaluate((node) => { const box = node.getBoundingClientRect(); return [box.left + box.width / 2, box.top + box.height / 2]; });
+		await page.mouse.click(...point);
+		await page.locator(`[data-testid="seamless-page"][data-builder-mode="${name.toLowerCase()}"]`).waitFor();
+		await inspector.waitFor();
+		await settled();
+		if (!compact) assert.deepEqual(await controls(), bar, `${name} moves nothing`);
+		assert.doesNotMatch(await under(point), /Deploy|Visit|Save/, `the point pressed for ${name}`);
+	}
+	assert.deepEqual(await controls(), bar, 'the bar of Edit is back');
+	// What comes and goes in Edit stands outside the row.
+	await choose('late-row');
+	await page.getByTestId('builder-back-to-live').waitFor();
+	assert.deepEqual(await controls(), bar, 'Back to live moves nothing');
+	await page.evaluate(() => window.fixtureSaving(true));
+	await text('Saving draft…').waitFor();
+	assert.deepEqual(await controls(), bar, 'Saving draft moves nothing');
+	await shot('switch-back-to-live');
+	await page.getByTestId('builder-back-to-live').click();
+	await page.evaluate(() => window.fixtureSaving(false));
+	assert.deepEqual(await controls(), bar);
+	assert.equal(await page.evaluate(() => window.fixtureSaved), undefined, 'nothing was saved');
 	runs.length = 0;
 
 	// Edit is the live page.

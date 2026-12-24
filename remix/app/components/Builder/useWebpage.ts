@@ -541,9 +541,10 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 					return rest;
 				});
 			}
-			// Only Components changed: the page itself needs no new version. A
-			// rename, a new audience or a repaired layout still writes the page.
-			if (componentEdits.length && !dirtyRef.current && resolved?.source === 'user' && page && !pageNeedsSave(page, options)) {
+			// Nothing on the page changed (Visit, Deploy, or only Components did): it
+			// needs no new version. A rename, a new audience or a repaired layout
+			// still writes the page.
+			if (!dirtyRef.current && resolved?.source === 'user' && page && !pageNeedsSave(page, options)) {
 				return { ok: true, id: page.id, thing: page };
 			}
 			const crystalBase: Partial<WebpageCrystal> = page?.crystal || {};
