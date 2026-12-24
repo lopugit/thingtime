@@ -49,7 +49,7 @@ const change = (doc: Json, actorId: string, before: Json | null, after: Json | n
 	doc.timelineHeadId = id;
 	return [
 		{ shareId: `row-${id}`, ownerId: doc.ownerId, targetId: doc.shareId, thingtime: ['timeline-event'], ...packTimelineEntry({ event, receipt: { formatVersion: 1, eventId: id, ownerId: doc.ownerId, position: events, acceptedAt: at } } as any) },
-		...splitTimelineEvent(event as any).links.map((link) => ({ shareId: link.id, ownerId: doc.ownerId, targetId: `row-${id}`, thingtime: ['timeline-link'], ...packTimelineLink(link) }))
+		...splitTimelineEvent(event as any).links.map((link) => ({ shareId: link.id, ownerId: doc.ownerId, targetId: `row-${id}`, thingtime: ['timeline-link'], crystal: { linkKind: link.relation }, ...packTimelineLink(link) }))
 	];
 };
 const page = (crystal: Json = { name: 'Page', blocks: [] }, fields: Json = {}): any => ({ shareId: 'page', ownerId: OWNER, thingtime: ['webpage'], crystal, acl: ['tt:user'], updatedAt: new Date(1000), ...fields });
