@@ -38,7 +38,7 @@ import { ReusableProgramEditors } from './ReusableProgramEditors';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { ThingAudienceControl } from '~/components/Sharing/ThingAudienceControl';
 import { ThingTransferControls } from '~/components/Things/ThingTransferControls';
-import { sharePathForThing } from '~/components/Sharing/audienceCore';
+import { UrlNameControl } from '~/components/Sharing/UrlNameControl';
 import { DRAWER_Z } from '../Nav/Drawer/useDrawer';
 import { sanitizeArgSpecs, type ComponentArgSpec } from '../ComponentsLibrary/componentTemplate';
 import { argumentError, blockArgumentNames, convertTemplatePart, withArgSpec, withArgValue, withoutArgSpec } from '../ComponentsLibrary/componentArguments';
@@ -1228,6 +1228,7 @@ export const BuilderDrawer = (props: {
 		onUploadToBlock
 	} = props;
 	const lopu = useLopu();
+	const user = useCurrentUser();
 	const drawerWidth = useBuilderDrawerWidth();
 	const [saving, setSaving] = React.useState(false);
 	// name/visibility edits live here (not in the block draft), so they mark
@@ -1239,15 +1240,6 @@ export const BuilderDrawer = (props: {
 	const selected = selectedId ? findBlock(draft.blocks, selectedId) : null;
 	const source = draft.resolved?.source || null;
 	const pageId = draft.resolved?.page?.id || null;
-	const pageLink = pageId
-		? sharePathForThing({
-				id: pageId,
-				thingtime: ['webpage'],
-				acl: audienceAcl,
-				linkKey: draft.resolved?.page?.linkKey
-		  })
-		: null;
-
 	const handleSave = async () => {
 		setSaving(true);
 		// A save that rejects must still clear the spinner and show its error.
@@ -1264,22 +1256,6 @@ export const BuilderDrawer = (props: {
 			if (savedId && onSaved) onSaved(savedId);
 		} else {
 			lopu({ title: result.error || 'Save didn’t stick — try again 🌈', status: 'error' });
-		}
-	};
-
-	const copyPageLink = async () => {
-		if (!pageLink) return;
-		const url = `${window.location.origin}${pageLink}`;
-		try {
-			await navigator.clipboard.writeText(url);
-			lopu({
-				title: 'Page link copied 🔗',
-				description: url,
-				status: 'success',
-				duration: 6000
-			});
-		} catch {
-			lopu({ title: 'Couldn’t copy the page link', description: url, status: 'error' });
 		}
 	};
 
@@ -1352,7 +1328,7 @@ export const BuilderDrawer = (props: {
 				</Box>
 			</Flex>
 
-			<Flex flexDirection="column" rowGap={4} padding={4} flex="1" minHeight={0} overflowY="auto" paddingBottom={props.footerSpace}>
+			<Flex flexDirection="column" rowGap={4} padding={4} flex="1" minHeight={0} overflowY="auto" paddingBottom={props.footerSpace} sx={{ '& > *': { flexShrink: 0 } }}>
 				{props.onSelectBlock ? <FieldRow label="Blocks"><Select aria-label="Select block" value={props.selectedId || ''} onChange={e=>props.onSelectBlock?.(e.target.value)}>
      <option value="">Select a block…</option>
      {(() => { const rows:React.ReactNode[]=[]; const queue=draft.blocks.map(block=>({block,depth:0})).reverse(); while(queue.length) { const {block,depth}=queue.pop()!; rows.push(<option key={block.id} value={block.id}>{'· '.repeat(depth)}{blockLabel(block, block.type==='component' ? draft.componentsByRef[block.component || '']?.crystal?.name : undefined)}</option>); if(block.children) for(const child of [...block.children].reverse()) queue.push({block:child,depth:depth+1}); } return rows; })()}
@@ -1428,28 +1404,8 @@ export const BuilderDrawer = (props: {
 								</Text>
 							</Box>
 						) : null}
-						{mode === 'page' && pageId && source === 'user' && !draft.branch ? (
-							<Flex alignItems="center" gap={2} minWidth={0}>
-								<Box
-									as="a"
-									href={pageLink || `/p/${pageId}`}
-									color="var(--tt-link, #2f8fd6)"
-									fontFamily="var(--tt-font-mono, ui-monospace, monospace)"
-									fontSize="11px"
-									noOfLines={1}
-									textDecoration="underline"
-								>
-									{pageLink || `/p/${pageId}`}
-								</Box>
-								<Button
-									isDisabled={!pageLink}
-									onClick={copyPageLink}
-									size="xs"
-									variant="outline"
-								>
-									🔗 Copy link
-								</Button>
-							</Flex>
+						{mode === 'page' && pageId && user?.username && source === 'user' && !draft.branch ? (
+							<UrlNameControl key={pageId} thing={{ id: pageId, thingtime: ['webpage'], acl: audienceAcl }} username={user.username} />
 						) : null}
 						{mode === 'page' && !pageId ? (
 							<Text color="var(--tt-faint, #b6b6c0)" fontSize="11px">

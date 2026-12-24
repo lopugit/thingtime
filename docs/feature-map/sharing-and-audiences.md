@@ -76,6 +76,11 @@ for migration, concurrency, reporting recovery and verification.
 - Private copies (`fork`) need fresh owned identities and rewritten media
   bindings; copying a copy must work.
 
+- A URL name is not a grant. Resolve it to an id with `thingIdForReference`
+  (`app/api/utils/things/urlNames.ts`), which checks what the viewer can already
+  see without a link grant. `sharePathForThing` gives `/p/<username>/<name>`, and
+  the id for a hidden Thing. See [URL names](../url-names.md).
+
 ## UI entry points
 
 - Post menu privacy submenu and hidden-link toast: `app/components/Feed/PostThingMenu.tsx`, `PostCard.tsx` (`handleVisibilityChange`).

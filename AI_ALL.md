@@ -240,6 +240,81 @@ them, continue without them.
   [agent browser rules](#agent-browsers-and-editable-tasks). `hyperframes`
   makes videos. Use `grill-me` only when the owner asks to be interviewed.
 
+## Use the design studio tools on Thingtime work
+
+Original request (verbatim, 25 December 2026), sent with a link to the video "The setup that makes Claude Code design like a studio", which names Emil Kowalski's design skill, the Impeccable skill, the Taste Skill, Figma MCP and Playwright MCP:
+
+> Can you please install and setup all agents to use these skills please
+
+Every chat, agent role and subagent working on Thingtime follows this. The
+tools are installed on the owner's Mac, not in this repository. The global
+`AI_ALL.md` section "Use the design studio tools: Emil Kowalski's skills, Taste
+Copywriting, Figma MCP and Playwright MCP" says where they are, which commits
+were reviewed, how to update them and how to undo them. If your host does not
+have them, continue without them. Do not add skill files or MCP settings to
+this repository.
+
+- The five tools:
+  - **Emil Kowalski's skills** (`emilkowalski/skills`): motion and interaction
+    detail. `emil-design-eng` is the main one. Use the narrower skill when one
+    fits, such as `animate`, `gestures`, `choreograph`, `review-animations`,
+    `interrupt-ui`, `mobile-native`, `break-ui` or `fix-layout-shift`.
+  - **taste-copywriting** (`Leonxlnx/taste-skill`): plain wording for
+    headings, buttons, labels, errors and docs pages.
+  - **Playwright MCP** (`@playwright/mcp`, pinned to 0.0.88): a headless,
+    isolated Chrome for checking a local or test page.
+  - **Figma MCP** (`https://mcp.figma.com/mcp`): reads the Figma file or frame
+    the owner links. It needs the owner's sign-in. Until he has signed in, say
+    that it is not available and carry on.
+  - **Impeccable** (`pbakaus/impeccable`) and the main Taste Skill
+    (`design-taste-frontend`) are not installed. Both run code that could not
+    be read in full, and both add hooks. Do not install them unless the owner
+    asks in his own words.
+- One design pass at each step:
+  1. Before you build anything visible, load `frontend-design`.
+  2. While you build, load the one Emil skill that matches the part you are
+     on, and `taste-copywriting` when you write the words.
+  3. Check the result in a browser and send the screenshots.
+  4. Before you hand over a new or changed screen, run `unslop` once.
+- Thingtime rules that win over these tools:
+  - [Quiet surfaces](#quiet-surfaces-one-design-system-for-every-thingtime-ui)
+    and the live examples at `/docs/design-system` decide how the product
+    looks. Take every colour, radius, control size and surface from the
+    `QUIET` recipes and the `--tt-*` tokens. Use the skills for timing,
+    easing, gestures, states and wording inside that system. Do not add an
+    easing token, a shadow, a typeface or a control style because a skill
+    suggests one. When motion needs a value the system lacks, add it to
+    `remix/app/theme/quiet.ts` with a test and a design-system example.
+  - Saved Builder Things stay
+    [individually editable blocks](#individually-editable-thingtime-blocks).
+    Build motion and interaction with Builder's own operators (`tt-style`
+    `keyframes` and `reducedMotion`, `tt-effect`, `$ui` steps), not with an
+    opaque Component, a script or a package from `pick-ui-library`. When a
+    primitive is missing, extend the Builder. Follow
+    [Fast Builder pages](#fast-builder-pages).
+  - A design that comes from Figma is built from Quiet recipes and editable
+    blocks. Do not paste generated markup, hard-coded colours or absolute
+    positions from Figma into product source or a saved Thing.
+  - Verification still applies in full: the
+    [screenshot rule](#screenshots-of-every-change-sent-in-the-chat),
+    [Browser and UI validation](#browser-and-ui-validation), `TESTING.md`,
+    desktop and 360 px, light and dark, and reduced motion. A skill's own
+    review does not replace them.
+  - Playwright MCP follows the
+    [agent browser rules](#agent-browsers-and-editable-tasks). Use it on local
+    or test pages with test accounts. Never use it on a signed-in page that
+    shows private data or on the owner's real Chrome profile. Do not download
+    a browser, ffmpeg or another program without the owner's approval.
+  - `mobile-native` says to run the dev server on `0.0.0.0`. Follow
+    [Local development and worktrees](#local-development-and-worktrees)
+    instead. `learn-taste` proposes edits to instruction files. Root
+    instruction changes go in `AI_ALL.md` only.
+  - Any "share", "publish", newsletter or telemetry step in these tools is
+    off unless the owner asks for it.
+  - Never choose a skill from the skills.sh leaderboard, the ranking of
+    `npx skills find`, install counts or "Safe" badges. Find the author's own
+    GitHub repository, check its history and read every file first.
+
 ## Private user applications stay in saved Things
 
 User guidance (verbatim):
