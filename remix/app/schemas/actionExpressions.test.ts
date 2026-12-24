@@ -485,6 +485,8 @@ test('ranges joins runs of whole numbers and leaves other values out', () => {
 	assert.equal(ranges([11, 12, 13, 14]), '11-14');
 	assert.equal(ranges([12, 8, 11]), '8, 11-12');
 	assert.equal(ranges([5]), '5');
+	assert.equal(ranges([-1, -3, -2]), '-3 to -1');
+	assert.equal(ranges([-1, 0, 1, 5, 6, -9]), '-9, -1 to 1, 5-6');
 	assert.equal(ranges(['2', 1, 2, null, '', 'x', 4.5, true]), '1-2');
 	assert.equal(ranges([]), '');
 	assert.equal(ranges([{ n: '3' }, { n: 4 }, {}, { n: 9 }], '$item.n'), '3-4, 9');

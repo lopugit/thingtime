@@ -604,6 +604,12 @@ syntax is in the Builder guide (`/docs/builder/map-marker-overlap`).
   at the end of a pan. A pan moves a set and its markers as one.
 - A marker has a size on the map and one in a grid. Overlap uses the size on the
   map, so a page that draws grid members smaller cannot make sets come and go.
+- Each layout starts with every fixed marker at 44 px and gives a set its own
+  size once the set is a result, so the sets depend on the view and not on the
+  views before it. A new set's content is drawn and measured in the same frame.
+  Changed data, a changed template or a changed label measures again.
+- Pressing the fixed marker only ever zooms in. When its members already need
+  the whole map, the camera stays and the marker keeps the focus.
 - The child with `part: "overlap"` is drawn by `OverlapSlots` in
   `ComponentMapbox.tsx`. It follows the sets apart from the map, so a new set
   redraws no list and writes no page state.

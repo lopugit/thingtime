@@ -55,18 +55,21 @@ const FOCUSABLE = 'button:not(:disabled), a[href], input:not(:disabled), select:
 /** Keeps the markers of one map from covering each other (markerOverlap
  * "group"). It moves the SDK's own marker elements between the map and a grid
  * and never makes one again, so what they show keeps its state. */
-export function createMapboxOverlap({ map, gl, scale, padding, onChange }: {
+export function createMapboxOverlap({ map, gl, scale, padding, slotted, onChange }: {
 	map: any; gl: any;
 	/** The marker scale at the map's present zoom. */
 	scale: () => number;
 	padding: () => unknown;
+	/** Whether a template draws the fixed marker; without one it shows only the count. */
+	slotted: () => boolean;
+	/** Draws what each set shows before it returns: the button is measured next. */
 	onChange: (sets: ShownOverlap[]) => void;
 }) {
 	const container = map.getContainer() as HTMLElement, document = container.ownerDocument, view = document.defaultView!;
 	let markers: Marker[] = [], known = new Map<HTMLElement, Marker>(), drawn = new Map<string, Drawn>();
 	const fixedSizes = new Map<string, OverlapSize>();
 	const visuals = new WeakMap<Element, Marker>(), buttons = new WeakMap<Element, Drawn>();
-	let frame: number | null = null, camera = '', shown = '';
+	let frame: number | null = null, camera = '', shown = '', measuredFor = 0;
 
 	const cameraNow = () => [map.getZoom?.(), map.getBearing?.(), map.getPitch?.()].join();
 	const schedule = () => { if (frame === null) frame = view.requestAnimationFrame(() => { frame = null; layout(); }); };
@@ -80,9 +83,8 @@ export function createMapboxOverlap({ map, gl, scale, padding, onChange }: {
 			const differs = (old?: OverlapSize) => !old || old.width !== size.width || old.height !== size.height;
 			const set = buttons.get(target), marker = visuals.get(target);
 			if (set) {
-				if (!set.root.isConnected) continue;
-				changed ||= differs(fixedSizes.get(set.sizeKey));
-				fixedSizes.set(set.sizeKey, size);
+				// What it shows changed by itself, so other sets may show something else too.
+				if (set.root.isConnected && differs(fixedSizes.get(set.sizeKey))) { fixedSizes.clear(); changed = true; }
 			} else if (marker?.anchor.isConnected) {
 				if (!marker.held) { changed ||= differs(marker.free); marker.free = size; }
 				else {
@@ -97,6 +99,7 @@ export function createMapboxOverlap({ map, gl, scale, padding, onChange }: {
 		if (changed) schedule();
 	});
 
+	const remeasure = () => { fixedSizes.clear(); schedule(); };
 	const place = (marker: Marker, held: boolean) => {
 		marker.held = held; marker.moved = true;
 		// Observing again reports the size in the new place, without a forced layout.
@@ -138,12 +141,17 @@ export function createMapboxOverlap({ map, gl, scale, padding, onChange }: {
 			const bounds = new gl.LngLatBounds();
 			for (const { pin: member } of set.members) bounds.extend(member.getLngLat());
 			const still = view.matchMedia('(prefers-reduced-motion: reduce)').matches;
-			map.fitBounds(bounds, { padding: padding(), maxZoom: Math.min(22, map.getZoom() + 3), linear: true, duration: still ? 0 : 300 });
+			const zoom = map.getZoom(), options = { padding: padding(), maxZoom: Math.min(22, zoom + 3) };
+			// Only ever closer: members that need the whole map, or more, stay as they are.
+			if (!((map.cameraForBounds(bounds, options)?.zoom ?? zoom) > zoom + 0.01)) return;
+			map.fitBounds(bounds, { ...options, linear: true, duration: still ? 0 : 300 });
 		});
 		buttons.set(button, set);
+		observer.observe(button);
 		return set;
 	};
 
+	const sizeKeyOf = (members: Marker[]) => !slotted() ? String(members.length) : members.map(({ key }) => key).join('\n');
 	const draw = (set: Drawn, { cell, columns, grid, side, shift }: OverlapSet, members: Marker[], at: unknown, width: number) => {
 		set.pin.setLngLat(at);
 		const total = members.length;
@@ -165,28 +173,50 @@ export function createMapboxOverlap({ map, gl, scale, padding, onChange }: {
 			if (!marker.held) place(marker, true);
 		});
 		set.members = members;
-		const sizeKey = members.map(({ key }) => key).join('\n');
-		if (set.sizeKey !== sizeKey) {
-			set.sizeKey = sizeKey;
-			observer.unobserve(set.button); observer.observe(set.button);
-		}
+		set.sizeKey = sizeKeyOf(members);
 	};
 
 	function layout() {
 		camera = cameraNow();
 		// Read before anything is written: the browser then lays out once.
 		const viewport = { width: container.clientWidth, height: container.clientHeight };
+		// A label may be as wide as the map; the limit only bounds memory.
+		if (viewport.width !== measuredFor || fixedSizes.size > 1000) { fixedSizes.clear(); measuredFor = viewport.width; }
+		const focused = [...drawn.values()].find(({ button }) => button.contains(document.activeElement))?.members[0];
 		const factor = scale();
 		// A marker that draws nothing, or is not measured yet, covers nothing.
 		const present = markers.filter(({ free }) => free && free.width > 0 && free.height > 0);
 		const scaled = (size: OverlapSize) => ({ width: size.width * factor, height: size.height * factor });
-		const sets = overlapSets(present.map(({ pin, free, cell }) => {
+		const boxes = present.map(({ pin, free, cell }) => {
 			const { x, y } = map.project(pin.getLngLat());
 			return { x, y, ...scaled(free!), ...(cell ? { cell: scaled(cell) } : {}) };
-		}), {
-			viewport, gap: GAP, tie: TIE,
-			fixed: (members) => fixedSizes.get(members.map((index) => present[index].key).join('\n')) ?? { width: TARGET, height: TARGET }
 		});
+		const keyOf = (members: number[]) => sizeKeyOf(members.map((index) => present[index]));
+		// Every set starts at the usual size and takes its own once it is a result,
+		// so the sets follow from what is drawn now, not from what was measured before.
+		for (;;) {
+			const own = new Set<string>();
+			let sets: OverlapSet[], complete: boolean;
+			for (;;) {
+				sets = overlapSets(boxes, { viewport, gap: GAP, tie: TIE, fixed: (members) => {
+					const key = keyOf(members);
+					return own.has(key) ? fixedSizes.get(key)! : { width: TARGET, height: TARGET };
+				} });
+				const keys = sets.map(({ members }) => keyOf(members));
+				complete = keys.every((key) => fixedSizes.has(key));
+				const other = complete ? keys.filter((key) => !own.has(key) && (fixedSizes.get(key)!.width !== TARGET || fixedSizes.get(key)!.height !== TARGET)) : [];
+				if (!other.length) break;
+				for (const key of other) own.add(key);
+			}
+			drawSets(sets, present, viewport.width);
+			report();
+			if (complete) break;
+			// Their content is drawn now. Measured before the frame is painted.
+			for (const { button, sizeKey } of drawn.values()) if (!fixedSizes.has(sizeKey)) fixedSizes.set(sizeKey, { width: button.offsetWidth, height: button.offsetHeight });
+		}
+		if (focused && !container.contains(document.activeElement)) (drawn.get(focused.key)?.button ?? focused.anchor.querySelector<HTMLElement>(FOCUSABLE))?.focus({ preventScroll: true });
+	}
+	const drawSets = (sets: OverlapSet[], present: Marker[], width: number) => {
 		const next = new Map<string, Drawn>(), inSet = new Set<Marker>();
 		for (const set of sets) {
 			const members = set.members.map((index) => present[index]);
@@ -194,7 +224,7 @@ export function createMapboxOverlap({ map, gl, scale, padding, onChange }: {
 			const at = map.unproject([set.x, set.y]);
 			const kept = drawn.get(members[0].key) ?? create(at);
 			next.set(members[0].key, kept);
-			draw(kept, set, members, at, viewport.width);
+			draw(kept, set, members, at, width);
 		}
 		// Back on the map in point order, so Tab and stacking stay as they were.
 		let before: ChildNode | null = null;
@@ -209,14 +239,8 @@ export function createMapboxOverlap({ map, gl, scale, padding, onChange }: {
 		}
 		for (const [key, set] of drawn) if (!next.has(key)) retire(set);
 		drawn = next;
-		report();
-	}
-	const retire = (set: Drawn) => {
-		const focused = set.button.contains(document.activeElement);
-		observer.unobserve(set.button);
-		set.pin.remove();
-		if (focused) set.members[0]?.anchor.querySelector<HTMLElement>(FOCUSABLE)?.focus({ preventScroll: true });
 	};
+	const retire = (set: Drawn) => { observer.unobserve(set.button); set.pin.remove(); };
 	const report = () => {
 		const sets = [...drawn].map(([key, { members, host }]) => ({ key, members: members.map((marker) => marker.key), host }));
 		const signature = JSON.stringify(sets.map(({ members }) => members));
@@ -248,10 +272,10 @@ export function createMapboxOverlap({ map, gl, scale, padding, onChange }: {
 			known = now;
 			// Keeps a raised set under the map's own controls.
 			map.getCanvasContainer().style.isolation = 'isolate';
-			// Sizes of sets that are gone. Those on screen are measured again.
-			if (fixedSizes.size > 1000) fixedSizes.clear();
-			schedule();
+			remeasure();
 		},
+		/** What the fixed markers show may have changed. */
+		remeasure,
 		refresh: schedule,
 		destroy() {
 			if (frame !== null) view.cancelAnimationFrame(frame);

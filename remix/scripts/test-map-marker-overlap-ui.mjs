@@ -98,17 +98,54 @@ try {
 			assert.ok(member.left >= grid.left - 1 && member.right <= grid.right + 1 && member.top >= grid.top - 1 && member.bottom <= grid.bottom + 1, `${message}: a member leaves its grid`);
 	};
 
-	// Without the option, and with "allow", nothing changes.
-	const plain = [];
-	for (const query of ['', 'overlap=allow']) {
-		const page = await open(query);
-		plain.push(await page.evaluate(() => document.querySelector('[aria-label="Places"]').innerHTML.replace(/ (id|data-block-id)="[^"]*"/g, '')));
-		assert.equal((await layout(page)).loose.length, 7);
-		if (query) await shot(page, 'before-4');
+	// Without the option, and with "allow", a map draws what it drew before the
+	// option existed: this markup is from the commit before it (8de2bfdc9c). A
+	// child with some other part still draws in each marker.
+	const before = '<div class="mapboxgl-canvas-container"><div data-tt-map-point="[&quot;&quot;,&quot;p1&quot;]" class="mapboxgl-marker" style="--tt-map-marker-scale: 1; transform: translate(89.2225px, 467.564px) translate(-50%, -50%);">' +
+		'<div data-tt-map-marker-visual="" style="--tt-map-marker-min-target: 44px; transform: scale(1); transform-origin: center center;">' +
+		'<button type="button" data-tt-action="$ui" data-tt-action-inputs="{&quot;op&quot;:&quot;query&quot;,&quot;params&quot;:{&quot;place&quot;:&quot;p1&quot;}}" aria-label="Place 1" class="pin" style="background: rgb(180, 85, 45);"><span>1</span></button>' +
+		'<i>note 1</i></div></div></div>';
+	for (const query of ['', '&overlap=allow']) {
+		const page = await open(`count=1&other${query}`);
+		assert.equal(await page.evaluate(() => document.querySelector('[aria-label="Places"]').innerHTML.replace(/ (id|data-block-id)="[^"]*"/g, '')), before);
 		await page.context().close();
+		const seven = await open(query);
+		assert.equal((await layout(seven)).loose.length, 7);
+		assert.equal(await seven.locator('[data-tt-map-overlap]').count(), 0);
+		if (query) await shot(seven, 'before-4');
+		await seven.context().close();
 	}
-	assert.equal(plain[1], plain[0]);
-	assert.doesNotMatch(plain[0], /overlap/);
+	const noted = await open('overlap=group&other&slot');
+	assert.equal(await noted.locator('[data-tt-map-marker-visual] i').count(), 7, 'with the option too');
+	await noted.context().close();
+
+	// The sets follow from the view alone, not from the views before it: a label
+	// is measured with the content it has, also when its width follows the count.
+	const seen = async (page) => (await layout(page)).sets.map(({ side, text, members, fixed }) => [side, text, Math.round(fixed.right - fixed.left), members.map(({ label }) => label)]);
+	const pair = await open('overlap=group&wide&four');
+	assert.deepEqual((await seen(pair)).map(([, , width, members]) => [width, members]), [[44, ['Place 1', 'Place 2']]]);
+	await zoom(pair, 1);
+	assert.deepEqual((await seen(pair)).map(([, , width, members]) => [width > 200, members.length]), [[true, 4]]);
+	await zoom(pair, 10);
+	assert.deepEqual((await seen(pair)).map(([, , width, members]) => [width, members]), [[44, ['Place 1', 'Place 2']]], 'zoomed in again');
+	await pair.context().close();
+	const walked = await open('overlap=group&wide&count=60');
+	for (const at of [9, 14, 10, 9.7, 10.5, 10.2, 12, 9.9, 10.3, 9.8, 11, 10.1]) {
+		await zoom(walked, at);
+		const fresh = await open(`overlap=group&wide&count=60&zoom=${at}`);
+		assert.deepEqual(await seen(walked), await seen(fresh), `zoomed to ${at} and opened there`);
+		assertApart(await layout(walked), `wide labels at zoom ${at}`);
+		await fresh.context().close();
+	}
+	// Changed data keeps the measured size of the sets that stay on screen.
+	await zoom(walked, 10);
+	const measured = await seen(walked);
+	assert.ok(measured.some(([, , width]) => width > 60));
+	await walked.evaluate(() => { const { points, setPoints } = window.overlapFixture; setPoints([...points, { ...points[0], id: 'far', label: 'Far', coordinates: [100, 0] }]); });
+	await settle(walked);
+	assert.deepEqual(await seen(walked), measured, 'the same sets after a far point was added');
+	assertApart(await layout(walked), 'after a far point was added');
+	await walked.context().close();
 
 	for (const size of ['desktop', 'phone']) {
 		for (const [tight, columns, rows] of [[4, 2, 2], [6, 3, 2], [9, 3, 3]]) {
@@ -220,6 +257,14 @@ try {
 	assert.equal(await page.evaluate(() => window.overlapFixture.map.fits.at(-1).duration), 300);
 	await page.context().close();
 
+	// Pressing never moves the camera away: a set wider than the view stays.
+	const spread = await open('overlap=group&count=500');
+	await spread.locator('.tt-map-overlap-marker').first().focus();
+	await spread.keyboard.press('Enter');
+	await settle(spread);
+	assert.deepEqual(await spread.evaluate(() => [window.overlapFixture.map.zoom, window.overlapFixture.map.fits.length, document.activeElement.className]), [10, 0, 'tt-map-overlap-marker']);
+	await spread.context().close();
+
 	const still = await open('overlap=group', 'desktop', { reducedMotion: 'reduce' });
 	await still.getByRole('button', { name: '4 markers here' }).click();
 	assert.equal(await still.evaluate(() => window.overlapFixture.map.fits.at(-1).duration), 0, 'no camera animation with reduced motion');
@@ -248,7 +293,7 @@ try {
 		for (const at of [10, 12, 14, 10.5]) { await zoom(crowd, at); assertApart(await layout(crowd), `${count} markers at zoom ${at}`); }
 		await crowd.context().close();
 	}
-	if (process.env.MARKER_OVERLAP_TABLE) for (const count of [110, 500]) for (const rate of [1, 6]) for (const query of ['', 'overlap=group&']) {
+	if (process.env.MARKER_OVERLAP_TABLE) for (const count of [110, 500]) for (const rate of [1, 6]) for (const query of ['', 'overlap=group&', 'overlap=group&slot&']) {
 		const crowd = await open(`${query}count=${count}`);
 		const session = await crowd.context().newCDPSession(crowd);
 		await session.send('Emulation.setCPUThrottlingRate', { rate });
@@ -262,7 +307,7 @@ try {
 			}
 			return work.sort((a, b) => a - b);
 		});
-		console.log(`${count} markers, ${rate}x slower, ${query ? 'group' : 'allow'}: median ${times[20].toFixed(1)} ms, longest ${times[39].toFixed(1)} ms of script per zoom frame`);
+		console.log(`${count} markers, ${rate}x slower, ${!query ? 'allow' : query.includes('slot') ? 'group with a template' : 'group'}: median ${times[20].toFixed(1)} ms, longest ${times[39].toFixed(1)} ms of script per zoom frame`);
 		await crowd.context().close();
 	}
 	assert.deepEqual(errors, []);

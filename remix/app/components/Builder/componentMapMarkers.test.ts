@@ -315,3 +315,10 @@ test('the marker for several is a child block of its own on a page', () => {
 	assert.match(live, /<i>Place 0<\/i>/);
 	assert.doesNotMatch(live, /<b>/, 'not inside each marker');
 });
+
+test('a map child with any other part still draws in each marker, as before the overlap part', () => {
+	const child = (tag: string, part?: string) => ({ id: tag, type: 'element', tag, text: tag, ...(part ? { part } : {}) });
+	const drawn = (...inner: unknown[]) => drawBlocks([{ id: 'map', type: 'element', tag: 'tt-mapbox', props: {}, children: inner }] as unknown as WebpageBlock[], { ...scope, ...marker('one') });
+	for (const markup of [drawn(child('i'), child('em', 'before')), drawn(child('i'), child('em', 'before'), child('b', 'overlap'))]) assert.match(markup, /<i>i<\/i><em>em<\/em>/);
+	assert.match(drawComponent(map([{ tag: 'i', children: ['i'] }, { tag: 'em', part: 'before', children: ['em'] }])), /<i>i<\/i><em>em<\/em>/);
+});

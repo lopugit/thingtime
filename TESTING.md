@@ -18405,7 +18405,8 @@ separate from deterministic discovery/lease tests.
   their number appears, tied to a grid of the markers (2 by 2 for four). Near the
   right edge the grid goes left; on a phone a wide grid goes above. Type in a
   marker's field, zoom in and out: the text and the focus stay. Tab reaches the
-  fixed marker, then its members. Pressing it zooms in on them. No two markers
+  fixed marker, then its members. Pressing it zooms in on them and never out. Zoom far out and back in: the
+  sets are the same as after opening the page there. No two markers
   overlap at any zoom. Automated: `npm run test:map-marker-overlap:browser`.
 - On the deployed origin, open a saved map after a successful public-token
   `browser-config` response. Confirm the Mapbox JS and CSS load from same-origin

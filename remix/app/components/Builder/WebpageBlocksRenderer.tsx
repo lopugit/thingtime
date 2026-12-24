@@ -1021,8 +1021,10 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
  const editing = !!chrome && chrome.seamlessMode !== 'view';
  // Parts (ttEach before/after/empty, tt-dialog trigger/close, a map's overlap) draw in their
  // own place on the page; while editing they show inline with the rest.
- const placed = !editing && (block.type === 'collection' || block.tag === 'tt-dialog' || block.tag === 'tt-mapbox') && !!block.children?.some(child => child.part);
- const listed = React.useMemo(() => placed ? block.children!.filter(child => !child.part) : block.children, [placed, block.children]);
+ const isMap = block.tag === 'tt-mapbox';
+ const placed = !editing && (isMap ? !!block.children?.some(child => child.part === 'overlap') : (block.type === 'collection' || block.tag === 'tt-dialog') && !!block.children?.some(child => child.part));
+ // A map draws only its overlap part apart; any other child belongs to each marker.
+ const listed = React.useMemo(() => placed ? block.children!.filter(child => isMap ? child.part !== 'overlap' : !child.part) : block.children, [placed, isMap, block.children]);
  const attributes = resolveBlockProps(block.props || {}, scope) as Record<string, any>;
  if (block.tag === 'tt-mapbox') attributes.pointsSource = block.props?.pointsSource;
  const reorderSlot = React.useContext(ReorderSlot);

@@ -11,7 +11,9 @@ import type { WebpageBlock } from '../app/components/Builder/webpageBlocks';
 // One synthetic map with a flat projection in place of the SDK. ?overlap=group
 // turns the option on, ?slot draws numbers in the fixed marker, ?count=<n>
 // spreads n markers, ?pins has no authored marker, ?dark sets a dark theme,
-// ?at=left puts the tight group by the right edge.
+// ?at=left puts the tight group by the right edge. ?wide makes the fixed marker
+// as wide as its count says, ?zoom=<z> starts there, ?four has two pairs and
+// ?other adds a child with a part no map reads.
 const search = new URLSearchParams(window.location.search);
 const DEGREE = 1024; // pixels per degree at zoom 10
 type Listener = () => void;
@@ -50,12 +52,12 @@ class FlatMap {
 		if (last) this.fire('moveend');
 	}
 	jumpTo(view: { zoom?: number; center?: [number, number] }) { this.step(view, true); }
-	fitBounds(bounds: Bounds, options: { maxZoom: number }) {
-		this.fits.push(options);
+	cameraForBounds(bounds: Bounds, options: { maxZoom: number }): { zoom: number; center: [number, number] } {
 		const xs = bounds.at.map(([lng]) => lng), ys = bounds.at.map(([, lat]) => lat);
 		const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 1e-6);
-		this.step({ zoom: Math.min(options.maxZoom, 10 + Math.log2((this.size.width * 0.6) / span / DEGREE)), center: [(Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2] }, true);
+		return { zoom: Math.min(options.maxZoom, 10 + Math.log2((this.size.width * 0.6) / span / DEGREE)), center: [(Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2] };
 	}
+	fitBounds(bounds: Bounds, options: { maxZoom: number }) { this.fits.push(options); this.step(this.cameraForBounds(bounds, options), true); }
 	getSource() {}
 	resize() {}
 	remove() { this.canvas.remove(); }
@@ -92,7 +94,7 @@ let state = 9;
 const random = () => (state = (state * 48271) % 2147483647) / 2147483647;
 const edge = search.get('at') === 'left' ? 1 : 0;
 const tight = Number(search.get('tight') || 4);
-fixture.points = count ? Array.from({ length: count }, (_, index) => place(index + 1, (random() - 0.5) * 1100, (random() - 0.5) * 560)) : [
+fixture.points = search.has('four') ? [place(1, -200, 0), place(2, -180, 0), place(3, 0, 0), place(4, 300, 0)] : count ? Array.from({ length: count }, (_, index) => place(index + 1, (random() - 0.5) * 1100, (random() - 0.5) * 560)) : [
 	// The tight group is numbered 11 and up; the others stand alone.
 	...Array.from({ length: tight }, (_, index) => place(11 + index, edge * (window.innerWidth / 2 - 40) + (index % 3) * 9 - 9, Math.floor(index / 3) * 9 - 9)),
 	place(1, -140, -150), place(2, 110, 160), place(3, -120, 170, { markerLabel: 'A' })
@@ -100,13 +102,16 @@ fixture.points = count ? Array.from({ length: count }, (_, index) => place(index
 
 const pin = { id: 'pin', type: 'element', tag: 'button', props: { type: 'button', 'data-tt-action': '$ui', 'data-tt-action-inputs': { op: 'query', params: { place: '{point.id}' } }, 'aria-label': '{point.label}', className: 'pin', style: { background: '{point.color}' } }, children: [{ id: 'pin-text', type: 'element', tag: 'span', text: '{point.markerLabel}' }] };
 const draft = { id: 'draft', type: 'element', tag: 'input', props: { name: 'draft', 'aria-label': 'Draft for {point.label}', className: 'draft' } };
+// 220 px for four markers and 44 for two; other counts lie between.
+const wide = { id: 'wide', type: 'element', tag: 'span', part: 'overlap', text: '{markerGroup.count}', props: { style: { display: 'block', width: { ttExpr: ['if', { ttExpr: ['eq', '{markerGroup.count}', 4] }, '220px', { ttExpr: ['if', { ttExpr: ['eq', '{markerGroup.count}', 2] }, '20px', { ttExpr: ['concat', { ttExpr: ['add', 30, { ttExpr: ['mul', 13, { ttExpr: ['mod', '{markerGroup.count}', 7] }] }] }, 'px'] }] }] } } } };
+const other = { id: 'other', type: 'element', tag: 'i', part: 'before', text: 'note {point.markerLabel}' };
 const slot = { id: 'slot', type: 'element', tag: 'span', part: 'overlap', value: { ttExpr: ['coalesce', { ttExpr: ['ranges', '{markerGroup.rows}', '$item.point.markerLabel'] }, '{markerGroup.count}'] } };
 const long = { id: 'long', type: 'element', tag: 'span', part: 'overlap', text: 'Places {markerGroup.first.point.markerLabel} to {markerGroup.last.point.markerLabel} are all here' };
 const styled = (map: unknown) => (search.has('styled') ? [{ id: 'style', type: 'element', tag: 'tt-style', props: { rules: [{ selector: '.tt-map-overlap-face', declarations: { background: '#2f6f5e', padding: '10px 14px' } }, { selector: '.tt-map-overlap-grid .pin', declarations: { height: '24px' } }] }, children: map }] : map);
 const blocks = (points: unknown[]) => styled([
-	{ id: 'map', type: 'element', tag: 'tt-mapbox', props: { title: 'Places', vaultId: 'synthetic-vault', height: Math.min(640, window.innerHeight), center: [145, -37], zoom: 10, fitBounds: false, points,
+	{ id: 'map', type: 'element', tag: 'tt-mapbox', props: { title: 'Places', vaultId: 'synthetic-vault', height: Math.min(640, window.innerHeight), center: [145, -37], zoom: Number(search.get('zoom') || 10), fitBounds: false, points,
 		...(search.has('overlap') ? { markerOverlap: search.get('overlap') } : {}), onMapClick: [{ op: 'query', params: { place: 'none' } }] },
-	children: [...(search.has('pins') ? [] : [pin, ...(search.has('draft') ? [draft] : [])]), ...(search.has('slot') ? [slot] : []), ...(search.has('long') ? [long] : [])] }
+	children: [...(search.has('pins') ? [] : [pin, ...(search.has('draft') ? [draft] : [])]), ...(search.has('other') ? [other] : []), ...(search.has('wide') ? [wide] : []), ...(search.has('slot') ? [slot] : []), ...(search.has('long') ? [long] : [])] }
 ]) as unknown as WebpageBlock[];
 
 const refs = {};

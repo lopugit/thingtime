@@ -1,5 +1,5 @@
 import React from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { CHARACTER_HEADER, useCharacterScope } from '../../Characters/CharacterScope';
@@ -170,6 +170,9 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 	const markerMap = React.useMemo(() => ({ zoom: shownZoom, ...mapboxMarkerScale(markerScale, markerScaleWithZoom, markerScaleReferenceZoom, shownZoom) }), [shownZoom, markerScale, markerScaleWithZoom, markerScaleReferenceZoom]);
 	const pinScaleRef = React.useRef(markerMap.markerScale);
 	const groupsOverlaps = markerOverlap === 'group';
+	const slotted = groupsOverlaps && overlapContent !== undefined && overlapContent !== null;
+	const slottedRef = React.useRef(slotted);
+	slottedRef.current = slotted;
 	const overlapRef = React.useRef<MapboxOverlap | null>(null);
 	const [overlapSets] = React.useState<OverlapSets>(() => ({ current: [], show: () => {} }));
 	const scaleAt = (at: number) => mapboxMarkerScale(markerScale, markerScaleWithZoom, markerScaleReferenceZoom, at).markerScale;
@@ -246,7 +249,10 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 			overlapRef.current ??= createMapboxOverlap({
 				map, gl: glRef.current, scale: () => scaleAtRef.current(map.getZoom?.() ?? zoomRef.current),
 				padding: () => boundMapboxPadding(dataRef.current.fitPadding ?? mapboxFitPadding(undefined), element.clientWidth, element.clientHeight),
-				onChange: (sets) => { overlapSets.current = sets; overlapSets.show(sets); }
+				slotted: () => slottedRef.current,
+				// At once, so a fixed marker is measured with its own content. The empty
+				// list also comes from an effect's cleanup, where React cannot flush.
+				onChange: (sets) => { overlapSets.current = sets; if (sets.length) flushSync(() => overlapSets.show(sets)); else overlapSets.show(sets); }
 			});
 			overlapRef.current.update(data.points.map((point, index) => ({ key: mapboxPointKey(point), pin: pinsRef.current[index] })));
 		}
@@ -355,6 +361,8 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 	React.useEffect(() => { applyDataRef.current(); }, [dataKey, segmentsKey, composedMarkers, groupsOverlaps]);
 	// eslint-disable-next-line react-hooks/exhaustive-deps -- the camera itself calls scalePins
 	React.useLayoutEffect(scalePins, [markerScale, markerScaleWithZoom, markerScaleReferenceZoom]);
+	// The fixed markers' template or the page state it reads changed.
+	React.useEffect(() => { overlapRef.current?.remeasure(); }, [overlapContent, markerScope]);
 	// Markers that start to read the camera begin where it is now.
 	React.useLayoutEffect(() => { if (readsMap) setShownZoom(zoomRef.current); }, [readsMap]);
 	const focusKey = JSON.stringify(focusPoint);
@@ -368,7 +376,6 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 		const boundPoint = { ...overlayPoint(representative), ...(point.appearance ? { appearance: { ...point.appearance, avatarSrc: characterMediaUrl(point.appearance.avatarSrc, characterId) ?? '' } } : {}) };
 		return { markerGroup: point.markerGroup ?? null, point: boundPoint, item: point.item ?? boundPoint };
 	};
-	const slotted = groupsOverlaps && overlapContent !== undefined && overlapContent !== null;
 	const pointByKey = new Map(slotted ? markers.map((point) => [mapboxPointKey(point), point]) : []);
 	/** The fixed marker reads as a group of the markers it stands for. */
 	const overlapPoint = (set: ShownOverlap) => {
