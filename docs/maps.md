@@ -207,8 +207,16 @@ so a prioritised stop can still be left out while others are placed.
 `routeDays.ts` orders the whole route first, cuts it where a day is full, then
 moves and swaps stops between days and reorders each day while that lowers the
 cost. It never drives more than that first cut, unless soft priorities or
-windows ask for it. The day search has its own 1.5 second budget; see
-[time budget](#time-budget).
+windows ask for it. See [time budget](#time-budget).
+
+A request with a [schedule field](#free-days-must-do-dates-and-priority-levels-apimaps-160)
+gets a more thorough search from 1.7.1 on. It goes on from that plan by taking
+runs of stops out and putting them back where they cost least, first to do
+without a day and then to drive less. Without a start point it also compares
+starts, those closest to every stop first. On made-up routes this needs 4 percent
+fewer days, and it halves the distance above a much longer search; see
+[how good are planned routes](route-plan-quality.md). To get it, list the free
+days in `days.dates` instead of sending `startDate` and `skipWeekdays`.
 
 ### Free days, must-do dates and priority levels (api.maps 1.6.0)
 
@@ -312,10 +320,11 @@ it back as `unassigned`, as in 1.5.0.
 ### Time budget
 
 The solver has no limit on stops, days or levels. It searches for at most 3.4
-seconds: 1.5 on the order of the whole route, 0.4 on choosing a start point when
-`fixedStart` is false, and 1.5 on the days. The levels of a `tiered` plan share
-that time. Working out the travel times and giving every stop its first place come
-on top.
+seconds. With a schedule field that is 0.15 on the order of the whole route, 0.4
+on choosing a start point when `fixedStart` is false, and 2.85 on the days.
+Without one it is 1.5, 0.4 and 1.5. The levels of a `tiered` plan share that
+time. Working out the travel times and giving every stop its first place come on
+top.
 
 The search is counted as work rather than measured by the clock, so the same
 request gives the same plan. On a server that is too slow for that, the clock
@@ -326,7 +335,8 @@ holds for the plans the solver got to compare.
 
 A calculation runs in a thread of its own, so other requests on that server
 process are answered meanwhile. Only a route of up to 10 stops with few dates is
-planned in the process itself, because that takes a few milliseconds. The thread
+planned in the process itself. That takes about 20 milliseconds, and at most 90
+in a test, which is no longer than starting a thread for it. The thread
 gets coordinates, numbers and rules, and no stop IDs or keys. The local
 development server has no such threads: there, a route holds up other requests.
 
@@ -360,29 +370,31 @@ answered in 0.04 to 0.2 seconds, and the process was never busy for longer than
 90 ms at a stretch.
 
 Measured on an Apple silicon Mac that was also doing other work, on 24 December
-2026, 12 runs for each number: `costSource:'straight'`, three levels, a third of
-the stops dated, a tenth with a window, and 15 to 63 free days.
+2026, 6 runs for each number: `costSource:'straight'`, three levels, a third of
+the stops dated, a tenth with a window, and 7 to 73 free days.
 
 | Stops | `tiered` | `prefer` | `strict` | `tiered`, free start | `prefer`, free start | `strict`, free start |
 | --- | --- | --- | --- | --- | --- | --- |
-| 200 | 0.5 to 0.9 s | 0.7 to 1.3 s | 1.3 to 2.0 s | 0.4 to 0.7 s | 0.8 to 1.3 s | 1.9 to 2.6 s |
-| 350 | 0.6 to 1.3 s | 0.7 to 1.4 s | 1.5 to 2.9 s | 0.6 to 1.3 s | 0.7 to 1.4 s | 1.9 to 2.8 s |
-| 500 | 0.8 to 1.3 s | 0.8 to 1.1 s | 1.6 to 2.1 s | 1.1 to 1.4 s | 1.1 to 1.6 s | 2.0 to 2.9 s |
+| 51 | 0.4 to 0.6 s | 0.5 to 1.1 s | 0.9 to 1.6 s | 0.4 to 0.9 s | 0.5 to 1.5 s | 1.2 to 2.1 s |
+| 200 | 0.6 to 1.0 s | 1.1 to 1.6 s | 1.2 to 1.7 s | 0.7 to 1.0 s | 1.2 to 1.8 s | 1.5 to 2.5 s |
+| 350 | 0.7 to 1.3 s | 1.0 to 3.0 s | 1.4 to 2.1 s | 0.6 to 0.9 s | 1.4 to 1.7 s | 1.7 to 2.3 s |
+| 500 | 0.8 to 1.4 s | 1.2 to 2.8 s | 1.4 to 2.4 s | 0.8 to 1.1 s | 1.5 to 3.5 s | 1.7 to 2.9 s |
 
-`budgetReached` was set in 11 of these 216 runs. Larger requests, measured once with
-a fixed start: 1,000 stops took 0.9 to 1.9 seconds, 2,000 took 1.7 to 2.6, and
-4,000 took about 6. A plan with 7,000 stops took 12 seconds.
+`budgetReached` was set in 4 of these 144 runs. Larger requests, `tiered` with a
+fixed start, measured once: 1,000 stops took 1.7 seconds, 2,000 took 2.4, 4,000
+took 5.8 and 7,000 took 21.5. Version 1.7.0 took as long for the last three.
 
-With many free dates that share their hours, `tiered` and a fixed start, 3 runs each:
+With many free dates that share their hours, `tiered` and a fixed start, one run each:
 
 | Stops | Free dates | Request size | Time |
 | --- | --- | --- | --- |
-| 500 | 3,650 | 98 KB | 0.8 s |
-| 1,500 | 20,000 | 412 KB | 1.3 to 1.5 s |
-| 3,000 | 50,000 | 955 KB | 2.4 to 2.7 s |
+| 500 | 3,650 | 98 KB | 0.7 s |
+| 1,500 | 20,000 | 412 KB | 1.1 s |
+| 3,000 | 50,000 | 955 KB | 2.7 s |
 
 The plan is a heuristic. It checks every hard rule, but on a full calendar it can
-miss a way to fit one more stop.
+miss a way to fit one more stop. [How good are planned routes](route-plan-quality.md)
+compares its plans with those of a much longer search.
 
 ### Provider usage of one `road` request
 
