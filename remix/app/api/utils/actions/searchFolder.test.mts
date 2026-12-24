@@ -19,7 +19,7 @@ const action = () => ({
 const schema = { shareId: 'place', ownerId: 'system', thingtime: ['schema'], acl: ['tt:all'], updatedAt: at, createdAt: at, crystal: { name: 'place', fields: [] } };
 const none = { sort() { return this; }, skip() { return this; }, limit() { return this; }, project() { return this; }, batchSize() { return this; }, async *[Symbol.asyncIterator]() { yield* [] as unknown[]; }, toArray: async () => [] as unknown[] };
 const things = {
-	findOne: async (query: any) => (JSON.stringify(query).includes('"act"') ? action() : JSON.stringify(query).includes('"place"') ? schema : null),
+	findOne: async (query: any) => (query.shareId === 'act' ? action() : JSON.stringify(query).includes('"place"') ? schema : null),
 	find: (query: any) => { if (query.thingtime === 'data') searches.push(query); return none; },
 	insertOne: async () => ({}), deleteOne: async () => ({}), deleteMany: async () => ({})
 };

@@ -1,13 +1,14 @@
 import { findUserById } from '../auth/users';
 import { getThingsCollection } from '../mongodb/collections';
-import { batchedThingLookup, withFriendIds, withThingLink, canViewInherited, fail, isFail, toPublicThings, type Fail, type ThingDoc, type Viewer } from '../things/things';
-import { compositionReferences, computedActionKeys } from './sharedCompositionCore';
+import { batchedLookup, batchedThingLookup, withFriendIds, withThingLink, canViewInherited, fail, isFail, toPublicThings, type Fail, type ThingDoc, type Viewer } from '../things/things';
+import { idComesFirst } from '../webpages/componentResolutionCore';
+import { compositionReferences, computedActionKeys, type CompositionReference } from './sharedCompositionCore';
 import type { ComputedActions } from '~/components/ComponentsLibrary/componentTemplate';
 import { canForkThing } from '~/components/Sharing/forkThingCore';
 import { compositionAttachmentIds } from './compositionMediaCore';
 import { accountFeatureLimits } from '../subscriptions/accountFeatureLimits';
 import { exceedsLimit, featureLimitRefusal } from '../subscriptions/featureLimits';
-import { SERVER_HOLD_MS, SHARED_READ_MS, WorkGuardError } from '../../../utils/workGuard';
+import { SERVER_HOLD_MS, SERVER_SCAN_MS, SHARED_READ_MS, WorkGuardError } from '../../../utils/workGuard';
 import { canViewHomeAttachmentTarget, type AttachmentAccessDocument } from '../attachments/attachmentAccess';
 
 /** Everything a collaborator's save adds has to be something they can already use.
@@ -23,14 +24,16 @@ const validateAdditions = async (viewer: Viewer, doc: ThingDoc, crystal: Record<
 	const collection = await getThingsCollection();
 	for (const { kind, ref, optional } of found(crystal)) {
 		if (kind === 'component' || before.has(`${kind}:${ref}`)) continue;
-		const child = await collection.findOne({ thingtime: kind, $or: [{ shareId: ref }, ...(kind === 'action' ? [{ ownerId: doc.ownerId, 'crystal.actionKey': ref }] : kind === 'schema' ? [{ ownerId: { $in: [doc.ownerId, 'system'] }, 'crystal.name': ref }] : [])] } as any,
-			{ sort: { 'crystal.version': -1, updatedAt: -1 } }) as unknown as ThingDoc | null;
+		const stored = (match: Record<string, unknown>) => collection.findOne({ thingtime: kind, ...match } as any, { sort: { 'crystal.version': -1, updatedAt: -1 } }) as unknown as Promise<ThingDoc | null>;
+		const byId = await stored({ shareId: ref });
+		const named = kind === 'action' ? { ownerId: doc.ownerId, 'crystal.actionKey': ref } : kind === 'schema' ? { ownerId: { $in: [doc.ownerId, 'system'] }, 'crystal.name': ref } : null;
+		const child = (named && !(byId && idComesFirst(byId, doc.ownerId)) && await stored(named)) || byId;
 		if (!child && optional) continue;
 		if (!child || !(await canViewInherited(child, viewer))) return fail(403, 'Only the owner can include a private dependency you cannot already read');
 	}
 	// A page's args are interpreted by its stored components. Compare the same
 	// contained render contexts on both sides, not raw argument URL strings.
-	const lookupCache = new Map<string, Promise<ThingDoc | null>>();
+	const lookupCache = referenceLookup(collection);
 	const previous = await resolveCompositionFromRoot(viewer, doc, collection, lookupCache, every);
 	if (isFail(previous)) return previous;
 	const next = await resolveCompositionFromRoot(viewer, { ...doc, crystal }, collection, lookupCache, every);
@@ -99,6 +102,44 @@ export type SharedComposition = {
 
 type FindThing = (id: string) => Promise<ThingDoc | null>;
 
+/** References followed together. A processing batch, not a limit. */
+const FOLLOW_TOGETHER = 250;
+
+/** Finds the documents that stored references name. What is asked for at the
+ * same moment is read in one query, which decides nothing about access: every
+ * document found is judged on its own, for each person. Make a new one for each
+ * request and visitor, so that no answer is older than the request. */
+const referenceLookup = (collection: Awaited<ReturnType<typeof getThingsCollection>>) => {
+	const things = batchedThingLookup();
+	const names = new Map<string, FindThing>(), judged = new WeakMap<ThingDoc, Map<string, Promise<boolean>>>();
+	return {
+		thing: things,
+		/** One answer per document, person and way to reach the document. */
+		judge: (doc: ThingDoc, how: string, answer: () => Promise<boolean>): Promise<boolean> => {
+			if (!judged.has(doc)) judged.set(doc, new Map());
+			const answers = judged.get(doc)!;
+			if (!answers.has(how)) answers.set(how, answer());
+			return answers.get(how)!;
+		},
+		byId: async (kind: string, id: string, ownerId?: string): Promise<ThingDoc | null> => {
+			const doc = await things(id);
+			return doc && [doc.thingtime].flat().includes(kind) && (!ownerId || doc.ownerId === ownerId) ? doc : null;
+		},
+		/** The newest version that an owner saved under a name. */
+		byName: (kind: string, ownerId: string, name: string): Promise<ThingDoc | null> => {
+			const scope = `${kind}:${ownerId}`, field = `crystal.${kind === 'schema' ? 'name' : `${kind}Key`}`;
+			if (!names.has(scope)) names.set(scope, batchedLookup(async (wanted) => {
+				const found = await collection.aggregate([
+					{ $match: { ownerId, thingtime: kind, [field]: { $in: wanted } } },
+					{ $group: { _id: `$${field}`, docs: { $topN: { n: 1, sortBy: { 'crystal.version': -1, updatedAt: -1, shareId: 1 }, output: '$$ROOT' } } } }
+				]).toArray();
+				return new Map(found.map(({ _id, docs }) => [_id as unknown as string, docs[0] as ThingDoc]));
+			}));
+			return names.get(scope)!(name);
+		}
+	};
+};
+
 /** What a shared page includes for its visitor. Naming a Thing gives nobody
  * access to it: besides the visitor, the people whose documents could receive it
  * must be able to read it now. Pass `path`, the owners from the root to the
@@ -114,12 +155,12 @@ const compositionMembership = (visitor: Viewer, authors: ReadonlySet<string>) =>
 	const membership = {
 		/** An answer that another owner found later could change. */
 		judged: false,
-		includes: async (doc: ThingDoc, find: FindThing, path?: readonly string[]): Promise<boolean> => {
-			const others = [...(path ?? authors)].filter((id) => id !== doc.ownerId && id !== 'system');
+		includes: async (ownerId: string, canRead: (who: string, reader: Viewer) => Promise<boolean>, path?: readonly string[]): Promise<boolean> => {
+			const others = [...(path ?? authors)].filter((id) => id !== ownerId && id !== 'system');
 			if (path && !others.length) return true;
-			if (await canViewInherited(doc, anyone, find)) return true;
+			if (await canRead('anyone', anyone)) return true;
 			if (!path) membership.judged = true;
-			for (const id of others) if (!(await canViewInherited(doc, await reader(id), find))) return false;
+			for (const id of others) if (!(await canRead(`author ${id}`, await reader(id)))) return false;
 			return true;
 		}
 	};
@@ -139,10 +180,11 @@ export const resolveSharedComposition = async (viewer: Viewer, id: string, optio
 	}
 	// The owner chose what their own page names.
 	if (viewer?.id && viewer.id === root.ownerId) return resolveCompositionFromRoot(viewer, root, collection);
-	const authors = new Set([root.ownerId]), cache = new Map<string, Promise<ThingDoc | null>>();
+	const authors = new Set([root.ownerId]), membership = compositionMembership(viewer, authors), stored = referenceLookup(collection);
 	for (;;) {
-		const membership = compositionMembership(viewer, authors), known = authors.size;
-		const composition = await resolveCompositionFromRoot(viewer, root, collection, cache, false, membership);
+		const known = authors.size;
+		membership.judged = false;
+		const composition = await resolveCompositionFromRoot(viewer, root, collection, stored, false, membership);
 		if (isFail(composition)) return composition;
 		for (const doc of composition.docs.values()) if (!doc.thingtime.some((kind) => kind === 'data' || kind === 'schema')) authors.add(doc.ownerId);
 		if (!membership.judged || authors.size === known) return composition;
@@ -156,73 +198,129 @@ export const resolveSharedComposition = async (viewer: Viewer, id: string, optio
 // any other. Reads follow one with the viewer's own access and nothing more.
 const resolveCompositionFromRoot = async (
 	viewer: Viewer, root: ThingDoc, collection: Awaited<ReturnType<typeof getThingsCollection>>,
-	cache = new Map<string, Promise<ThingDoc | null>>(), every = false, membership?: Membership
+	stored = referenceLookup(collection), every = false, membership?: Membership
 ): Promise<SharedComposition | Fail> => {
 	const result: SharedComposition = { root, actions: new Map(), children: new Map(), data: new Map(), docs: new Map([[root.shareId, root]]), references: new Map(), requiredReferences: new Set(), contexts: new Map(), boundaries: new Map([[root.shareId, new Set([root])]]), ...(every ? { computed: { keys: [], feeds: new Map() } } : {}) };
 	if (root.thingtime.includes('action')) {
 		result.actions.set(root.shareId, root);
 		if (typeof root.crystal?.actionKey === 'string') result.actions.set(root.crystal.actionKey, root);
 	}
-	const queue: { doc: ThingDoc; boundary?: ThingDoc; args?: Record<string, unknown>; path: string[] }[] = [{ doc: root, boundary: root, path: [root.ownerId] }];
+	type Step = { doc: ThingDoc; boundary?: ThingDoc; args?: Record<string, unknown>; path: string[]; key: string };
+	const queue: Step[] = [];
+	const enqueue = (step: Omit<Step, 'key'>) => queue.push({ ...step, key: JSON.stringify([step.doc.shareId, step.boundary?.shareId, step.args, step.path]) });
+	enqueue({ doc: root, boundary: root, path: [root.ownerId] });
 	const seen = new Set<string>();
-	const lookup = batchedThingLookup();
 	// How much one shared page may depend on is its owner's tier setting. The
 	// clocks only stop a page built to keep the server busy on every visit.
 	const { sharedDependencies } = await accountFeatureLimits({ id: root.ownerId });
 	const until = Date.now() + SHARED_READ_MS;
 	let scanned = 0;
 	const tooSlow = () => fail(422, 'This page refers to more than the server can look up in one visit');
+	type Found = { child: ThingDoc; childBoundary: ThingDoc } | null;
+	/** What one reference includes. The answer depends on nothing that the walk
+	 * below changes, so many references can be followed at once. */
+	const follow = async ({ doc: parent, boundary, path }: Step, reference: CompositionReference): Promise<Found> => {
+		const { kind, ref } = reference;
+		const unshared = !!reference.unshared && !every;
+		const byId = () => stored.byId(kind, ref), exact = await byId();
+		const idFirst = kind === 'data' || (!!exact && idComesFirst(exact, parent.ownerId));
+		const queries = idFirst ? [byId] : [];
+		if (kind === 'component') queries.push(() => stored.byId(kind, `component-${ref}`, 'system'));
+		if (kind !== 'data') queries.push(() => stored.byName(kind, parent.ownerId, ref));
+		if (kind === 'schema') queries.push(() => stored.byName(kind, 'system', ref));
+		// A name keeps its meaning for a reader who may not use the Thing that
+		// holds it: the reference is then missing.
+		let held = false;
+		if (!idFirst) {
+			// The page or part around this one may have written the reference.
+			if (exact) for (const ownerId of path) if (ownerId !== parent.ownerId && ownerId !== exact.ownerId && await stored.byName(kind, ownerId, ref)) held = true;
+			queries.push(byId);
+		}
+		for (const query of queries) {
+			if (query === byId && held) break;
+			const found = await query();
+			if (!found) continue;
+			held = true;
+			// Same-author descendants inherit the current audience. A foreign
+			// public/group-readable node starts its own boundary; its authored
+			// children work exactly as when that node is opened independently.
+			const inherited = !unshared && boundary && parent.ownerId === boundary.ownerId && found.ownerId === boundary.ownerId && found.shareId !== boundary.shareId;
+			const candidate = inherited ? { ...found, acl: ['tt:inherit'], aclGeneration: undefined, aclBaseline: undefined, aclBaselineVersion: undefined, targetId: boundary.shareId } : found;
+			const find: FindThing = async (target) => {
+				const doc = boundary && target === boundary.shareId ? boundary : await stored.thing(target);
+				return doc && { ...doc };
+			};
+			// A proof of access is kept on the document object, for the last person it
+			// was made for, so every check gets its own copy: many run at once.
+			const canRead = (who: string, reader: Viewer, doc: ThingDoc) =>
+				stored.judge(found, JSON.stringify([who, boundary?.shareId, doc === found]), () => canViewInherited({ ...doc }, reader, find));
+			// A published document brings its own parts, but a data Thing is judged by its own audience.
+			const part = inherited && kind !== 'data' ? candidate : found;
+			if (await canRead('visitor', viewer, candidate) && (!membership || await membership.includes(found.ownerId, (who, reader) => canRead(who, reader, part), inherited ? path : undefined))) {
+				return { child: found, childBoundary: inherited ? boundary : found };
+			}
+		}
+		return null;
+	};
+	type Scan = { references: CompositionReference[]; found: Promise<Found>[]; held: number; error?: unknown };
+	const scans = new Map<string, Scan>();
+	const scan = ({ doc, args, key }: Step): Scan => {
+		const known = scans.get(key);
+		if (known) return known;
+		const next: Scan = { references: [], found: [], held: 0 }, started = performance.now();
+		try {
+			next.references = compositionReferences(doc.thingtime || [], doc.crystal || {}, args, undefined, result.computed);
+		} catch (error) {
+			next.error = error;
+		}
+		next.held = performance.now() - started;
+		scans.set(key, next);
+		return next;
+	};
+	// Follows the next references of one document together with those of the
+	// documents queued behind it. The walk still takes every answer, and meets
+	// every limit, in its own order.
+	const followAhead = async (from: number) => {
+		const batch: Promise<Found>[] = [];
+		for (let index = from, held = 0; index < queue.length && batch.length < FOLLOW_TOGETHER && held < SERVER_SCAN_MS; index += 1) {
+			const step = queue[index];
+			if (index > from && seen.has(step.key)) continue;
+			if (!scans.has(step.key)) held += scan(step).held;
+			const { references, found } = scan(step);
+			while (found.length < references.length && batch.length < FOLLOW_TOGETHER) {
+				const next = follow(step, references[found.length]);
+				found.push(next);
+				batch.push(next);
+			}
+		}
+		await Promise.all(batch);
+	};
 	for (let index = 0; index < queue.length; index += 1) {
-		const { doc: parent, boundary, args, path } = queue[index];
-		const contextKey = JSON.stringify([parent.shareId, boundary?.shareId, args, path]);
-		if (seen.has(contextKey)) continue;
-		seen.add(contextKey);
+		const step = queue[index];
+		const { doc: parent, args, path } = step;
+		if (seen.has(step.key)) continue;
+		seen.add(step.key);
 		if (exceedsLimit(sharedDependencies, result.docs.size - 1)) return fail(422, featureLimitRefusal('sharedDependencies', sharedDependencies));
 		const contexts = result.contexts.get(parent.shareId) || [];
 		contexts.push(args);
 		result.contexts.set(parent.shareId, contexts);
-		const started = performance.now();
-		let references: ReturnType<typeof compositionReferences>;
-		try {
-			references = compositionReferences(parent.thingtime || [], parent.crystal || {}, args, undefined, result.computed);
-		} catch (error) {
-			if (error instanceof WorkGuardError) return tooSlow();
-			throw error;
+		const current = scan(step);
+		if (current.error) {
+			if (current.error instanceof WorkGuardError) return tooSlow();
+			throw current.error;
 		}
-		scanned += performance.now() - started;
-		for (const reference of references) {
+		scanned += current.held;
+		for (const [at, reference] of current.references.entries()) {
 			if (scanned > SERVER_HOLD_MS || Date.now() > until) return tooSlow();
 			const { kind, ref } = reference;
-			const unshared = !!reference.unshared && !every;
-			if (!reference.optional && !unshared) result.requiredReferences.add(`${parent.shareId}:${kind}:${ref}`);
-			const queries: Record<string, unknown>[] = [{ shareId: ref, thingtime: kind }];
-			if (kind === 'component') queries.push({ shareId: `component-${ref}`, ownerId: 'system', thingtime: kind });
-			if (kind !== 'data') queries.push({ ownerId: parent.ownerId, thingtime: kind, [`crystal.${kind === 'schema' ? 'name' : `${kind}Key`}`]: ref });
-			if (kind === 'schema') queries.push({ ownerId: 'system', thingtime: 'schema', 'crystal.name': ref });
-			let child: ThingDoc | null = null;
-			let childBoundary: ThingDoc | undefined;
-			for (const query of queries) {
-				const cacheKey = JSON.stringify(query);
-				if (!cache.has(cacheKey)) cache.set(cacheKey, collection.findOne(query as any, { sort: { 'crystal.version': -1, updatedAt: -1, shareId: 1 } }) as unknown as Promise<ThingDoc | null>);
-				const found = await cache.get(cacheKey);
-				if (!found) continue;
-				// Same-author descendants inherit the current audience. A foreign
-				// public/group-readable node starts its own boundary; its authored
-				// children work exactly as when that node is opened independently.
-				const inherited = !unshared && boundary && parent.ownerId === boundary.ownerId && found.ownerId === boundary.ownerId && found.shareId !== boundary.shareId;
-				const candidate = inherited ? { ...found, acl: ['tt:inherit'], aclGeneration: undefined, aclBaseline: undefined, aclBaselineVersion: undefined, targetId: boundary.shareId } : found;
-				const find: FindThing = (target) => boundary && target === boundary.shareId ? Promise.resolve(boundary) : lookup(target);
-				// A published document brings its own parts, but a data Thing is judged by its own audience.
-				if (await canViewInherited(candidate, viewer, find) && (!membership || await membership.includes(inherited && kind !== 'data' ? candidate : found, find, inherited ? path : undefined))) {
-					child = found;
-					childBoundary = inherited ? boundary : found;
-					break;
-				}
-			}
-			if (!child) continue;
+			if (!reference.optional && (!reference.unshared || every)) result.requiredReferences.add(`${parent.shareId}:${kind}:${ref}`);
+			if (at >= current.found.length) await followAhead(index);
+			const found = await current.found[at];
+			if (!found) continue;
+			const { child, childBoundary } = found;
 			result.docs.set(child.shareId, child);
 			const boundaries = result.boundaries.get(child.shareId) || new Set<ThingDoc>();
-			boundaries.add(childBoundary!);
+			boundaries.add(childBoundary);
 			result.boundaries.set(child.shareId, boundaries);
 			result.references.set(`${parent.shareId}:${kind}:${ref}`, child);
 			if (kind === 'action' && !reference.unshared) {
@@ -231,20 +329,23 @@ const resolveCompositionFromRoot = async (
 					const existing = result.actions.get(ref);
 					if (existing && existing.shareId !== child.shareId) return fail(422, 'Ambiguous shared action reference; use explicit action ids');
 					result.actions.set(ref, child);
-					result.actions.set(child.shareId, child);
 				}
 			}
 			if (kind === 'data') result.data.set(child.shareId, child);
 			// The saved component remains independently usable as well as at each
 			// persisted page instance. Defaults are not replaced by the first block.
 			const childPath = [...new Set([...path, child.ownerId])].sort();
-			if (kind === 'component' && reference.args) queue.push({ doc: child, boundary: childBoundary, path: childPath });
+			if (kind === 'component' && reference.args) enqueue({ doc: child, boundary: childBoundary, path: childPath });
 			// Page-authored overrides cannot borrow a foreign component author's
 			// private namespace. They may select independently readable nodes only.
 			const trustedArgs = kind !== 'component' || !reference.args || parent.ownerId === child.ownerId;
-			queue.push({ doc: child, boundary: trustedArgs ? childBoundary : undefined, ...(kind === 'component' ? { args: reference.args } : {}), path: childPath });
+			enqueue({ doc: child, boundary: trustedArgs ? childBoundary : undefined, ...(kind === 'component' ? { args: reference.args } : {}), path: childPath });
 		}
+		scans.delete(step.key);
 	}
+	// A control may also name an included Action by its id. What a reference
+	// means comes first.
+	for (const action of [...result.actions.values()]) if (!result.actions.has(action.shareId)) result.actions.set(action.shareId, action);
 	return result;
 };
 

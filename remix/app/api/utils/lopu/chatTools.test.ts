@@ -3,6 +3,7 @@ import test from 'node:test';
 
 // @ts-ignore Node executes TypeScript through the repo's tsx test loader.
 import {
+  namedSchema,
   actionConfirmation,
   anthropicToolDefinitions,
   boundToolData,
@@ -294,4 +295,22 @@ test('Action inspection supports discovery without treating omitted candidate in
   assert.equal(validateLopuToolInput('inspect_action', { action: 'save-equipment', inputs: [] }).ok, false);
   assert.equal(validateLopuToolInput('inspect_action', {}).ok, false);
   assert.equal(LOPU_TOOL_DEFINITIONS.find(tool => tool.name === 'inspect_action')?.mutates, undefined);
+});
+
+test('create_data finds the schema that an Action finds, and one\'s own name before another person\'s id', async () => {
+  const schema = (id: string, name: string, author?: string) => ({ id, thingtime: ['schema'], crystal: { name }, ...(author ? { author: { id: author } } : {}) });
+  const find = async (ref: string, resolves: string | null, things: ReturnType<typeof schema>[], own = things.filter(thing => thing.author?.id === 'me')) => (await namedSchema({
+    actions: { resolveSchemaRef: async (_viewer: unknown, asked: string) => { assert.equal(asked, ref); if (!resolves) throw new Error('not found'); return { id: resolves, name: ref }; } },
+    things: {
+      getThing: async (_viewer: unknown, id: string) => ({ ok: true, thing: things.find(thing => thing.id === id) }),
+      listThings: async () => ({ ok: true, things: own })
+    }
+  } as any, { id: 'me', username: 'me' }, ref))?.id;
+  const theirs = schema('orders', 'Other', 'them'), mine = schema('s1', 'orders', 'me'), cased = schema('s2', 'Orders', 'me'), system = schema('schema-task', 'task');
+  assert.equal(await find('orders', 's1', [theirs, mine]), 's1');
+  assert.equal(await find('orders', 'orders', [theirs, cased]), 's2');
+  assert.equal(await find('orders', 'orders', [theirs]), 'orders');
+  assert.equal(await find('ORDERS', null, [mine]), 's1');
+  assert.equal(await find('task', 'schema-task', [system, schema('s3', 'Task', 'me')]), 'schema-task');
+  assert.equal(await find('nothing', null, [theirs]), undefined);
 });

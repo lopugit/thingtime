@@ -1,6 +1,7 @@
 import type { LopuAccessMode } from './accessMode';
 import type { ResolveActionActor } from '../actions/firstPartyActionHost';
 import { validateRunInputs } from '../actions/actionInputs';
+import { idComesFirst } from '../webpages/componentResolutionCore';
 import { parseLopuNetworkRequest } from './networkCore';
 // Lopu's tools: the JSON-schema definitions the providers advertise plus the
 // executors that run them AS THE VIEWER through the ordinary api/utils
@@ -1591,26 +1592,27 @@ const runCreateSchema = async (deps: ServerDeps, ctx: LopuToolContext, callId: s
   return { ok: true, summary: `Created schema "${input.name}" (${fieldNames.join(', ')}) — id ${thing.id}`, data: { thing: boundThing(thing, 6 * 1024) } };
 };
 
+/** The schema that a name or id means to this person: what an Action step finds,
+ * and their own schema whose name differs only in case before another person's id. */
+export const namedSchema = async (deps: Pick<ServerDeps, 'things' | 'actions'>, viewer: LopuToolViewer, ref: string): Promise<PublicThingLike | null> => {
+  const id = await deps.actions.resolveSchemaRef(viewer, ref).then((found) => found.id, () => null);
+  const read = id ? await deps.things.getThing(viewer, id) : null;
+  const found = read && read.ok !== false ? read.thing as PublicThingLike : null;
+  if (found && idComesFirst({ ownerId: found.author?.id ?? (found.id.startsWith('schema-') ? 'system' : null) }, viewer.id)) return found;
+  const own = await deps.things.listThings(viewer, { thingtime: ['schema'], limit: MAX_LOPU_LIST_LIMIT });
+  return (own.ok !== false && (own.things as PublicThingLike[]).find((thing) => nameOf(thing).toLowerCase() === ref.toLowerCase())) || found;
+};
+
 const runCreateData = async (deps: ServerDeps, ctx: LopuToolContext, callId: string, input: { schema: string; values: Record<string, unknown>; public: boolean }): Promise<LopuToolResult> => {
   let schemaId: string | null = null;
   let schemaName = input.schema;
   const builtin = builtinSchemaCopySource(input.schema);
   let fields: SchemaThingField[] | null = builtin ? builtin.crystal.fields as SchemaThingField[] : null;
-  const byId = builtin || /[$\s]/.test(input.schema) ? null : await deps.things.getThing(ctx.viewer, input.schema);
-  if (byId && byId.ok !== false && (byId.thing as PublicThingLike).thingtime.includes('schema')) {
-    schemaId = byId.thing.id;
-    schemaName = nameOf(byId.thing as PublicThingLike) || schemaName;
-    fields = byId.thing.crystal.fields as SchemaThingField[];
-  } else if (!builtin) {
-    const own = await deps.things.listThings(ctx.viewer, { thingtime: ['schema'], limit: MAX_LOPU_LIST_LIMIT });
-    if (own.ok !== false) {
-      const match = own.things.find((thing) => nameOf(thing as PublicThingLike).toLowerCase() === input.schema.toLowerCase());
-      if (match) {
-        schemaId = match.id;
-        schemaName = nameOf(match as PublicThingLike);
-        fields = match.crystal.fields as SchemaThingField[];
-      }
-    }
+  const schema = builtin ? null : await namedSchema(deps, ctx.viewer, input.schema);
+  if (schema) {
+    schemaId = schema.id;
+    schemaName = nameOf(schema) || schemaName;
+    fields = schema.crystal.fields as SchemaThingField[];
   }
   if (!fields) return { ok: false, error: 'No visible matching schema was found. Create or copy the schema successfully before creating its data.' };
   const values = validateValueAgainstFields(fields, input.values);

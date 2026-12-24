@@ -13,6 +13,31 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **A key or name means your own Thing first.** An Action key,
+  Component key, page key or schema name finds the Thing of its owner, or the one
+  that ships with Thingtime, before a Thing of another person with that id. Links
+  and references by the id of another person's Thing work as before. A name
+  whose Thing the reader or token may not use is missing. The Action page and
+  Lopu's `create_data` follow the same order, and a copied app starts only an
+  Action of its owner. A new Action, Component, page or schema may not take an id that is a name of a
+  built-in part or of another person's public Thing (409). APIs: `api.things`
+  1.86.1, `api.things-fork` 1.11.1, `api.actions-run` 1.52.2,
+  `api.webpages-resolve` 1.37.1.
+  **Claude (AI)**
+- 2026-12-24: **Shared pages read the database less.** The parts of a shared page
+  are now looked up together instead of one at a time, for page loads, Action
+  runs, shared reads, media and copies. A page with 60 Components, three Things
+  and three Components shared with a group went from 193 to 54 reads when it
+  opens and from 177 to 42 for an Action run. Who can read what is unchanged,
+  and access is still read again on every visit. **Claude (AI)**
+- 2026-12-24: **A page with an activation reads its sources once when it
+  opens.** Before, every source was read, and then read again when the
+  activation Action returned. Now a source that needs a key from the activation
+  waits for it, with its last content on screen, and the others are read again
+  only if the Action may have written something. The new `readAfter` on
+  `activationAction` names the sources that depend on it. APIs: `api.things`
+  1.86.0, `api.things-update` 1.46.0, `api.webpages-resolve` 1.37.0. See
+  `docs/builder-browser-actions.md`. **Claude (AI)**
 - 2026-12-24: **A token runs only the Actions it can read.** An access token
   with read limits keeps them inside an Action run: searches, schemas by name
   and `things.ensure` follow the same rule as the Things list. Tokens without
@@ -20,6 +45,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   an Action, share the Action and the schemas it uses with it. An Action that
   runs with its owner's access searches only a folder that is written in the
   Action or that the owner approved. API: `api.actions-run` 1.52.1.
+- 2026-12-24: **Copy a whole app in one step.** Pages and app folders you can
+  read now have **Copy this app**. It copies every page, Component, Action and
+  schema into a new private app folder, also the ones that no page uses, and
+  leaves the saved data with its owner. Automatic runs stay off unless you tick
+  them. If a part is not shared with you, nothing is copied and a list says what
+  is missing. A link to an app's folder copies the parts shared by link that its
+  start page leads to; the dialog only counts the others. Guide:
+  `docs/copy-an-app.md`. APIs: `api.things-fork` 1.11.0.
   **Claude (AI)**
 - 2026-12-24: **Planning a large route no longer holds up the server.** `POST
   /api/v1/maps` `optimize` (`api.maps` 1.7.0) calculates in a thread of its own,
@@ -629,6 +662,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-24: **A copied app refreshes the right lists after its automatic
+  run.** A page's `activationAction.readAfter` now names the copied Actions, as
+  the copied sources do. The Windows check for the password file waits up to 30
+  seconds for PowerShell to start; it still refuses when that time is over.
+  — Claude (AI)
 - 2026-12-24: **Drafts and page settings are saved when browser storage is
   full.** The CI dashboard kept its whole response in local storage and could
   use most of the space that every page shares, so later saves failed without a
@@ -637,6 +675,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   deletes copies that can be loaded again, largest first, and tries again.
   Drafts, settings, account hints and page state are never deleted for this.
   One cache entry now holds at most about 200,000 characters. — Claude (AI)
+- 2026-12-24: **A right-click menu stays open on a Mac.** A `tt-menu` with
+  `contextMenu` opened on the press of the right button and closed again when the
+  button was released, because the browser counted the release as a click outside
+  the menu. The routes map browser test found it and passes again. The template
+  schema also says exactly when a `ttArg` `fallback` is read: only when the path
+  is missing. **Claude (AI)**
 - 2026-12-24: **Pinned items load in the desktop app.** The Things page showed
   "The selected sync server changed." there, because the page named its own
   local address as the server. Reads, writes, storage settings and metadata now

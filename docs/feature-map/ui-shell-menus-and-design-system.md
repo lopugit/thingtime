@@ -284,7 +284,7 @@ JSON-LD comes from `downloadsSoftwareApplications` in
 | Thing context menu model (sections, actions, submenus, drill paths) | `app/components/Thingtime/ContextMenu/contextMenuModel.ts` |
 | Menu renderer, trigger, hover/right-click/pinned behaviour | `app/components/Thingtime/ContextMenu/ThingContextMenu.tsx`, `ThingContextMenuTrigger.tsx`, `useThingContextMenu.tsx` |
 | A block's or row's menu on right-click, touch long-press, the context-menu key or Shift+F10 | `app/components/Shell/BlockMenu.tsx` (`useBlockMenu(resolve)`: spread `triggerProps`, render `menu`), `Shell/blockMenuCore.ts` (`BlockMenuSpec`, `blockMenuModel`, the long-press tracker; tests `blockMenuCore.test.ts`) |
-| Base verbs every persisted Thing inherits (`open`, `inspect`, `copy-link`, `edit`, `share`, `delete`, `send-to-lopu`) | `app/schemas/thingActions.ts` (`THING_ACTIONS`), `ContextMenu/thingEntityMenu.ts` (`buildThingEntityMenu(capabilities, extensions)`) |
+| Base verbs every persisted Thing inherits (`open`, `inspect`, `copy-link`, `copy-app`, `edit`, `share`, `delete`, `send-to-lopu`) | `app/schemas/thingActions.ts` (`THING_ACTIONS`), `ContextMenu/thingEntityMenu.ts` (`buildThingEntityMenu(capabilities, extensions)`) |
 | Persisted-Thing menu button used by cards and pages | `ContextMenu/PersistedThingMenu.tsx` (fetches the Thing on open, handles copy-link/open/inspect/send-to-lopu; adapters pass `extensions` + `capabilities` + `onAction`) |
 | Canonical link copying | `ContextMenu/thingEntityLink.ts` |
 | Icons: emoji ↔ lucide registry (`LUCIDE_ICONS`, `LUCIDE_FOR_EMOJI`) | `app/theme/icons.tsx`; renderer `app/components/Icon/Icon.tsx` |
@@ -1549,6 +1549,15 @@ previous image during refresh. Account, data-plane, route and request changes
 fence responses and close obsolete dialogs. Run `test:things` for menu, link and
 editable-document contracts, then browser acceptance for desktop/mobile,
 selection, copy, error/retry, save/reload and nested Builder edits.
+
+## Copy this app
+
+`copy-app` is a Thing verb for pages and app folders (`isCopyableApp`). Every
+menu calls `openCopyApp` in `Builder/copyApp.ts`, and `Builder/CopyAppHost.tsx`
+(the `copy-app` region of the app layout) shows the one dialog. `LiveWebpage`
+adds the verb to the navigation logo's page menu. Tests:
+`Builder/copyApp.test.ts` in `test:webpages`. See
+[Copy a whole app](../copy-an-app.md).
 
 ## Share preview customisation
 

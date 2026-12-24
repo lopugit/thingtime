@@ -11,7 +11,7 @@ import { ComponentInstanceIdentity } from '../componentInstanceIdentity';
 import { pickQuery, useKept, useThingSource } from '../liveComponent';
 import { useRuntimeReading } from '../webpageRuntime';
 import { collectionSource } from '../collectionSource';
-import { MARKER_MEMO, resolveTemplate, templateQueryKeys, type MarkerMemo } from '~/components/ComponentsLibrary/componentTemplate';
+import { MARKER_MEMO, resolveTemplate, templateQueryKeys, writtenRecord, type MarkerMemo } from '~/components/ComponentsLibrary/componentTemplate';
 import { sameDrawing } from '~/components/ComponentsLibrary/templateRows';
 import { loadMapbox } from './mapboxSdk';
 import { mapboxPointsSource } from './mapboxSource';
@@ -80,6 +80,8 @@ const markerHitTargets = `
 const number = (value: unknown, min: number, max: number, fallback: number) =>
 	typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max ? value : fallback;
 
+const writtenSource = (value: unknown) => (value && typeof value === 'object' ? writtenRecord(value as Record<string, unknown>) : {});
+
 /** One marker's scope. It stays the same object, and the marker as drawn, until
  * its own point, the map's scope or the camera it reads changes. */
 function MapMarker({ scope, map, point, children }: { scope: Record<string, unknown>; map: Record<string, unknown>; point: Record<string, unknown>; children: React.ReactNode }) {
@@ -127,10 +129,10 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 	const favouriteBinding = favouriteConfig.binding;
 	const rawRouteBinding = routeConfig.binding;
 	const routeBinding = rawRouteBinding && ('routeId' in rawRouteBinding.inputs) && !rawRouteBinding.inputs.routeId ? null : rawRouteBinding;
-	const favourites = useThingSource({ source: favouriteBinding, cacheId: `map:favourites:${favouriteBinding?.action || ''}`, argValues: {}, interactive: sourcesEnabled, loadAllPages: true, resolvedInputs: true });
-	const selectedRoute = useThingSource({ source: routeBinding, cacheId: `map:route:${routeBinding?.action || ''}`, argValues: {}, interactive: sourcesEnabled, loadAllPages: true, resolvedInputs: true });
+	const favourites = useThingSource({ source: favouriteBinding, cacheId: `map:favourites:${favouriteBinding?.action || ''}`, argValues: {}, interactive: sourcesEnabled, loadAllPages: true, resolvedInputs: true, written: writtenSource(favouritesSource) });
+	const selectedRoute = useThingSource({ source: routeBinding, cacheId: `map:route:${routeBinding?.action || ''}`, argValues: {}, interactive: sourcesEnabled, loadAllPages: true, resolvedInputs: true, written: writtenSource(routeSource) });
 	const extraPoints = useThingSource({ source: pointConfig.binding, cacheId: `map:points:${pointConfig.binding?.action || ''}`, argValues: {},
-		interactive: sourcesEnabled, cursorPages: pointConfig.binding ?? undefined, resolvedInputs: true });
+		interactive: sourcesEnabled, cursorPages: pointConfig.binding ?? undefined, resolvedInputs: true, written: writtenSource(pointsSource) });
 	const host = React.useRef<HTMLDivElement>(null);
 	const mapRef = React.useRef<any>(null);
 	const glRef = React.useRef<any>(null);

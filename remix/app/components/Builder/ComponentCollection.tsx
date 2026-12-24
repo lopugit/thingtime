@@ -214,6 +214,7 @@ export function ComponentCollection({
 				hasMore={paged.hasMore}
 				loadMore={paged.loadMore}
 				loading={paged.loading}
+				quiet={paged.waiting}
 				error={paged.error}
 				resetKey={JSON.stringify([paged.resetKey, filterPath, filterValue, ...(selects ? [scope.query] : [])])}
 				label={typeof label === 'string' ? label : 'Records'}

@@ -1,3 +1,4 @@
+import { idComesFirst } from '../../api/utils/webpages/componentResolutionCore';
 import { actionHttpEndpoint, usesAppDataFolder } from '~/schemas/browserActions';
 import { DEFAULT_FEATURE_LIMITS, isUnlimited, tighterLimit, type FeatureLimits, type LimitValue } from '~/api/utils/subscriptions/featureLimits';
 import {
@@ -205,6 +206,16 @@ export const selectActionByKey = <T extends { id?: string; crystal?: Record<stri
 		return version > bestVersion ? entry : best;
 	});
 };
+
+// The Action that a route key means, in the order in which a run finds it: this
+// person's own or Thingtime's by id, their own by key, then another person's by id.
+export const actionForKey = <T extends Pick<ActionThing, 'id' | 'crystal' | 'author'>>(list: T[], key: string, userId: string | null | undefined): T | null => {
+	const byId = list.find((entry) => entry?.id === key);
+	if (byId && actionIdComesFirst(byId, userId)) return byId;
+	return selectActionByKey(list.filter((entry) => !!userId && entry?.author?.id === userId), key) ?? byId ?? null;
+};
+export const actionIdComesFirst = (action: Pick<ActionThing, 'id' | 'author'>, userId: string | null | undefined): boolean =>
+	idComesFirst({ ownerId: action.author?.id ?? (action.id.startsWith('action-') ? 'system' : null) }, userId);
 
 // Does a component's render template bind this action via ttAction? A static
 // scan over the serialized template catches literal bindings (the common

@@ -27,7 +27,9 @@ import { type SeamlessMode, isSeamlessMode, usesPageRuntime } from './seamlessMo
 import { useCopyPage } from './useCopyPage';
 import { PageActionSurface } from './PageActionSurface';
 import { ShellTrustContext } from '../Shell/shellContext';
-import { useNavThingEditAction } from '../Nav/navPageActions';
+import { useNavPageActions, useNavThingEditAction } from '../Nav/navPageActions';
+import { THING_ACTIONS } from '~/schemas/thingActions';
+import { openCopyApp } from './copyApp';
 import { builderThingMenuSections } from '../Thingtime/ContextMenu/builderThingMenu';
 import { RefreshWebpageActivationSchedule, WebpageActivation } from './WebpageActivation';
 import { isPrivateActivationPage, parseWebpageActivation } from '~/schemas/webpageActivation';
@@ -142,6 +144,11 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 		!!suiteKey &&
 		!!ALL_SUITES.some((suite) => suite.key === suiteKey) &&
 		draft.resolved?.source !== 'user';
+	// Anyone who can read the page may ask for its whole app. A built-in page is installed instead.
+	useNavPageActions(
+		page?.id && !builderPageId && !standalone && !isSeeded ? { id: 'page-copy', actions: [THING_ACTIONS['copy-app']] } : null,
+		() => openCopyApp({ id: page?.id || '', key: linkKey })
+	);
 	// /p/ renders ANOTHER user's page, so previewBg is untrusted here. The write
 	// gate only bounds it (length, no <>, no javascript:); isSafeCssText is the
 	// shared render-time screen the component previews already apply to this
@@ -327,6 +334,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 			limits={draft.resolved?.featureLimits}
 			delegation={draft.resolved?.delegation}
 			appData={draft.resolved?.appData}
+			activation={activation}
 			onInstall={executionHeld || draft.branch ? undefined : isSeeded ? onInstall : page && !isOwner ? copy.requestCopy : undefined}
 		>
 			{!draft.branch && copy.dialog}
