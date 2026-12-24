@@ -49,10 +49,9 @@ const LIMITS = [
 
 test('a limited token names what it can read', { skip: !base && 'Set TT_SHARED_TEST_URL to a disposable stack' }, async (t) => {
 	assert.match(new URL(base!).hostname, /^(127\.0\.0\.1|localhost)$/);
-	const owner = await signUp(), key = `saved-${randomUUID().slice(0, 8)}`;
+	const owner = await signUp(), ownerId: string = (await request('/api/v1/auth/me', 'GET', undefined, owner)).data.user.id, key = `saved-${randomUUID().slice(0, 8)}`;
 	if (admin) {
-		const { data } = await request('/api/v1/auth/me', 'GET', undefined, owner);
-		const { status, data: allowed } = await request('/api/v1/admin/users/public-uploads', 'POST', { userId: data.user.id, scope: 'all', enabled: true }, { Cookie: admin });
+		const { status, data: allowed } = await request('/api/v1/admin/users/public-uploads', 'POST', { userId: ownerId, scope: 'all', enabled: true }, { Cookie: admin });
 		assert.equal(status, 200, JSON.stringify(allowed));
 	}
 	let made = 0;
@@ -160,13 +159,95 @@ test('a limited token names what it can read', { skip: !base && 'Set TT_SHARED_T
 		});
 		await t.test('a name that the owner’s own page already uses', async () => {
 			const used = next();
-			await save(owner, 'action', answering('kept', used), PUBLIC);
+			await save(owner, 'action', answering('kept', used), PRIVATE);
 			const theirs = await save(owner, 'webpage', page(button(used)), PUBLIC);
 			assert.equal(await runs(theirs.id, used), true);
 			const taken = await create(token.auth, 'action', answering('other', used, 9), shared);
 			const pressed = (await request('/api/v1/actions/run', 'POST', { action: used, inputs: {}, source: 'component', page: theirs.id }, owner)).data;
 			t.diagnostic(`taking a used key: ${taken.status}; the owner's own press then returns ${JSON.stringify(pressed.result)}`);
 			assert.deepEqual([await runs(theirs.id, used), pressed.result], [true, 'kept']);
+		});
+		await t.test('the owner saves the document afterwards', async () => {
+			// An old name stays with what it named; a part that the owner adds is shared.
+			const own = next(), mine = await save(token.auth, 'action', answering('own', own), shared);
+			const saved = await save(token.auth, 'component', control(own), shared);
+			assert.equal((await patch(owner, saved.id, { crystal: { name: 'Renamed' } })).status, 200);
+			assert.equal((await request(`/api/v1/things?id=${mine.id}`, 'DELETE', { id: mine.id }, owner)).status, 200);
+			await save(owner, 'action', answering('kept', own), PRIVATE);
+			assert.equal(await runs(saved.id, own), false, 'the old name');
+			const added = await save(owner, 'action', answering('kept'), PRIVATE);
+			assert.equal((await patch(owner, saved.id, { crystal: { render: { tag: 'div', children: [control(own).render, control(added.crystal.actionKey).render] } } })).status, 200);
+			assert.deepEqual([await runs(saved.id, added.crystal.actionKey), await runs(saved.id, own)], [true, false]);
+		});
+		await t.test('a new version of its own part', async () => {
+			const own = next(), hidden = grants || limits.visibility === 'private' ? PRIVATE : shared;
+			await save(token.auth, 'action', answering('own', own), hidden);
+			const saved = await save(token.auth, 'component', control(own), shared);
+			await save(token.auth, 'action', answering('kept', own, 2), hidden);
+			assert.equal(await runs(saved.id, own), true);
+		});
+		await t.test('a name that only the args of a page give', async () => {
+			const own = next(), piece = await save(token.auth, 'component', { ...control('{press}'), args: [{ name: 'press', type: 'string' }] }, shared);
+			const refused = await create(token.auth, 'webpage', page({ ...part(piece.id), args: { press: answer.id } }), shared);
+			assert.equal(refused.status, 403);
+			const mine = await save(token.auth, 'action', answering('own', own), shared);
+			const saved = await save(token.auth, 'webpage', page({ ...part(piece.id), args: { press: own } }), shared);
+			assert.equal((await request(`/api/v1/things?id=${mine.id}`, 'DELETE', { id: mine.id }, owner)).status, 200);
+			await save(owner, 'action', answering('kept', own), PRIVATE);
+			assert.equal(await runs(saved.id, own), false);
+		});
+		await t.test('a page that names a Component by a key that is gone later', async () => {
+			const own = next(), mine = await save(token.auth, 'component', { ...control(), componentKey: own }, shared);
+			const saved = await save(token.auth, 'webpage', { ...page(part(own)), pageKey: next() }, shared);
+			const link = shared === LINK ? `&key=${saved.linkKey}` : '';
+			const drawn = async () => ((await request(`/api/v1/webpages/resolve?id=${saved.id}${link}`)).data.components || []).map(({ id }: Json) => id);
+			assert.deepEqual(await drawn(), [mine.id]);
+			assert.equal((await request(`/api/v1/things?id=${mine.id}`, 'DELETE', { id: mine.id }, owner)).status, 200);
+			const theirs = await save(owner, 'component', { ...control(), componentKey: own, description: 'kept' }, PRIVATE);
+			assert.deepEqual([await drawn(), await reads(saved.id, theirs.id)], [[], false]);
+		});
+		await t.test('the record is not shown and cannot be set', async () => {
+			const fields = ['sharedPartIds', 'sharedPartTokens', 'limitedCreator'];
+			const mine = await save(token.auth, 'action', answering('kept'), shared);
+			const saved = await create(token.auth, 'component', control(mine.id), shared, { sharedPartIds: [answer.id], sharedPartTokens: [token.id] });
+			for (const auth of [token.auth, owner, {}]) {
+				const text = JSON.stringify((await request(`/api/v1/things?id=${saved.data.thing.id}`, 'GET', undefined, auth)).data);
+				for (const field of fields) assert.equal(text.includes(field), false, field);
+			}
+			assert.equal((await patch(owner, saved.data.thing.id, { sharedPartIds: null, crystal: { name: 'Renamed' } })).status, 200);
+			assert.equal(await runs(saved.data.thing.id, mine.id), true);
+		});
+		await t.test('a copy keeps its parts and no others', async () => {
+			const own = next(), hidden = grants ? PRIVATE : shared, mine = await save(token.auth, 'action', answering('kept', own), hidden);
+			const saved = await save(token.auth, 'component', control(own), shared);
+			const copy = await request('/api/v1/things/fork', 'POST', { id: saved.id, ...(saved.linkKey ? { key: saved.linkKey } : {}) }, owner);
+			assert.equal(copy.status < 300, true, JSON.stringify(copy.data));
+			const id = copy.data.id || copy.data.thing?.id;
+			assert.equal((await patch(owner, id, { acl: PUBLIC })).status, 200);
+			const shown = await request(`/api/v1/things?id=${id}`, 'GET', undefined, owner);
+			assert.equal(await runs(id, shown.data.thing.crystal.render.ttAction), true, mine.id);
+		});
+		await t.test('a document that comes back from History or from a file', async () => {
+			const own = next(), mine = await save(token.auth, 'action', answering('own', own), shared), stays = await save(token.auth, 'action', answering('kept'), shared);
+			const saved = await save(token.auth, 'component', { ...control(own), render: { tag: 'div', children: [control(own).render, control(stays.id).render] } }, shared);
+			const file = await request('/api/v1/things/export', 'POST', { ids: [saved.id], includeDependencies: false }, owner);
+			for (const id of [mine.id, saved.id]) assert.equal((await request(`/api/v1/things?id=${id}`, 'DELETE', { id }, owner)).status, 200);
+			await save(owner, 'action', answering('kept', own), PRIVATE);
+
+			const imported = await request('/api/v1/things/import', 'POST', { manifest: { format: 'thingtime.transfer', version: 1, ...file.data.plan } }, owner);
+			assert.equal(imported.status, 200, JSON.stringify(imported.data));
+			assert.equal((await patch(owner, imported.data.roots[0], { acl: PUBLIC })).status, 200);
+			assert.deepEqual([await runs(imported.data.roots[0], own), await runs(imported.data.roots[0], stays.id)], [false, true]);
+
+			const scope = `ownerId=${ownerId}&dataPlane=home`;
+			const { data } = await request(`/api/v1/timeline?${scope}&thingId=${saved.id}`, 'GET', undefined, owner);
+			const created = data.entries.find(({ event }: Json) => event.operation === 'create').event.id;
+			const wanted = { mode: 'restore', recover: true, eventId: created, choices: {}, componentMode: 'recorded', componentChoices: {} };
+			const { preview } = (await request(`/api/v1/timeline?${scope}`, 'POST', { command: 'preview-version', ...wanted }, owner)).data;
+			const restored = await request(`/api/v1/timeline?${scope}`, 'POST', { command: 'apply-version', ...wanted, operationId: randomUUID(), expectedHeadId: preview.expectedHeadId, expectedComponents: preview.components?.fingerprint, expectedRecovery: preview.recoveryFingerprint }, owner);
+			assert.equal(restored.status, 200, JSON.stringify(restored.data));
+			assert.equal((await patch(owner, saved.id, { acl: PUBLIC })).status, 200);
+			assert.deepEqual([await runs(saved.id, own), await runs(saved.id, stays.id)], [false, true]);
 		});
 		await t.test('a part of the owner’s public page', async () => {
 			const theirs = await save(owner, 'component', control(), limits.visibility === 'hidden' ? LINK : limits.visibility === 'private' ? PRIVATE : PUBLIC, grants ? { tokenAcl: [`tt:token/${token.id}`] } : {});
@@ -213,6 +294,32 @@ test('a limited token names what it can read', { skip: !base && 'Set TT_SHARED_T
 		const saved = await request(`/api/v1/get?token=${encodeURIComponent(raw)}&op=create&body=${encodeURIComponent(JSON.stringify({ thingtime: ['action'], crystal: reading(note.id), acl: PUBLIC }))}`);
 		const root = saved.data.thing?.id;
 		assert.deepEqual([saved.status, !!root && await runs(root, root), !!root && await runs(root, root, auth)], [403, false, false]);
+	});
+	await t.test('a collaborator’s token', async () => {
+		const friend = await signUp(), friendId = (await request('/api/v1/auth/me', 'GET', undefined, friend)).data.user.id;
+		const { data: made } = await request('/api/v1/groups', 'POST', { name: 'Editors', memberIds: [friendId] }, owner);
+		const theirs = await save(friend, 'action', { name: 'Kept', actionKey: next(), version: 1, steps: [{ op: 'return', value: 'theirs' }] }, PRIVATE);
+		const open = await save(friend, 'action', { name: 'Open', actionKey: next(), version: 1, steps: [{ op: 'return', value: 'theirs' }] }, PUBLIC);
+		const doc = await save(owner, 'component', { ...control(), render: { tag: 'p', children: ['Empty'] } }, ['tt:custom', `tt:group/${made.group.id}/write`]);
+		const limited = await mint(friend, {}, ['things.update']);
+		assert.equal((await patch(limited.auth, doc.id, { crystal: { render: control(theirs.id).render } })).status, 403);
+		const added = await patch(limited.auth, doc.id, { crystal: { render: control(open.id).render } });
+		assert.equal(added.status, 200, JSON.stringify(added.data));
+	});
+	await t.test('a private part that the owner passes to a Component that a token saved', async () => {
+		// The Component names nothing itself, so the owner's own page decides.
+		const token = await mint(owner, { visibility: 'public' });
+		const piece = await save(token.auth, 'component', { ...control('{press}'), args: [{ name: 'press', type: 'string' }] }, PUBLIC);
+		const secret = await save(owner, 'action', answering('kept'), PRIVATE);
+		const saved = await save(owner, 'webpage', page({ ...part(piece.id), args: { press: secret.id } }), PUBLIC);
+		assert.equal(await runs(saved.id, secret.id), true);
+	});
+	await t.test('a token that may create and not read', async () => {
+		const token = await mint(owner, {}, ['things.create']);
+		for (const [kind, crystal] of [['action', reading(note.id)], ['component', control(answer.id)], ['webpage', page(part(card.id))]] as [string, Json][])
+			assert.equal((await create(token.auth, kind, crystal, PUBLIC)).status, 403, kind);
+		const mine = await save(token.auth, 'action', answering('kept'), PUBLIC), saved = await save(token.auth, 'component', control(mine.id), PUBLIC);
+		assert.equal(await runs(saved.id, mine.id), true);
 	});
 	await t.test('tokens without a read limit are unchanged', async () => {
 		for (const limits of [{}, { onlyCreatedThings: true }]) {
