@@ -215,6 +215,16 @@ test('keys, names and routes that a limited token saves', { skip: !base && 'Set 
 			accepted(await patch(reader, data.thing.id, mine), `${kind}, its own`);
 		}
 	});
+	await t.test('the id chosen for a new Thing', async () => {
+		const put = (id: string, named: Json, kind = 'webpage') => request('/api/v1/things', 'PUT', { id, thingtime: [kind], crystal: named, acl: PUBLIC }, token.auth);
+		const reachable = next();
+		accepted(await create(token.auth, 'webpage', page({ pageKey: reachable }), PUBLIC), 'its own name');
+		accepted(await put(reachable, page({ pageKey: next() })), 'an id that only its own Thing has as a name');
+		assert.equal((await put('thingtime-drawer', page({}))).status, 409, 'a built-in name is refused for everybody');
+		const suiteKey = next();
+		await save(owner, 'folder', folder(suiteKey), PRIVATE);
+		accepted(await put(suiteKey, folder(next()), 'folder'), 'no reference finds a folder by its id');
+	});
 	await t.test('a Thing keeps its kinds', async () => {
 		for (const { kind, named } of KINDS) {
 			const taken = next();

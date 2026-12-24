@@ -1,4 +1,5 @@
 import { getThingsCollection } from '../mongodb/collections';
+import { NAME_PATHS, builtInNames } from './thingNames';
 import type { ThingDoc } from './things';
 
 // Some Things answer to a name: an Action to its key, a page to its route. The
@@ -18,25 +19,6 @@ const NAMES: { kind: string; path: string; of: (crystal: Record<string, any>) =>
 	{ kind: 'folder', path: 'metadata.suiteKey', of: (crystal) => (crystal.builderApp === true ? crystal.metadata?.suiteKey : undefined) }
 ];
 
-let builtIn: Promise<ReadonlySet<string>> | null = null;
-/** `<kind>:<name>` of every part of every built-in app, read from the apps themselves. */
-export const builtInNames = (): Promise<ReadonlySet<string>> => (builtIn ??= (async () => {
-	// Loaded here because both modules reach things.ts.
-	const [{ ALL_SUITES }, { materializeSuite }, { SITE_GLOBAL_PAGE_KEY }] = await Promise.all([
-		import('~/schemas/appSuites/index'), import('~/schemas/behaviourSuites'), import('../webpages/webpages')
-	]);
-	const names = new Set([`webpage:${SITE_GLOBAL_PAGE_KEY}`]);
-	for (const suite of ALL_SUITES) {
-		const { schemas, components, actions, pages } = materializeSuite(suite, 'own');
-		names.add(`folder:${suite.key}`);
-		for (const { crystal } of schemas) names.add(`schema:${crystal.name}`);
-		for (const { crystal } of components) names.add(`component:${crystal.componentKey}`);
-		for (const { crystal } of actions) names.add(`action:${crystal.actionKey}`);
-		for (const { pageKey } of pages) names.add(`webpage:${pageKey}`);
-	}
-	return names;
-})().catch((error) => { builtIn = null; throw error; }));
-
 /** Whether a save adds, changes or removes a name. */
 export const changesName = (kinds: readonly string[], before: NamedCrystal, after: NamedCrystal): boolean =>
 	NAMES.some(({ kind, of }) => kinds.includes(kind) && (of(before || {}) || null) !== (of(after || {}) || null));
@@ -48,19 +30,20 @@ export const takesHeldName = async (save: {
 	crystal: NamedCrystal;
 	// The Thing being updated, or null for a new one.
 	previous: { shareId: string; crystal: NamedCrystal } | null;
-	// The id chosen for a new Thing: an id answers before a name does.
+	// The id chosen for a new Thing. The owner's own id answers before the owner's
+	// names, so it counts as one. idIsHeldName refuses the names of others.
 	shareId?: string | null;
 	mayChange: (holder: ThingDoc) => Promise<boolean>;
 }): Promise<boolean> => {
 	for (const { kind, path, of } of NAMES) {
 		if (!save.kinds.includes(kind)) continue;
 		const name = of(save.crystal || {}), before = save.previous && of(save.previous.crystal || {});
-		for (const wanted of new Set([name, save.shareId])) {
+		for (const wanted of new Set([name, NAME_PATHS[kind] === path ? save.shareId : null])) {
 			if (typeof wanted !== 'string' || !wanted) continue;
 			// A Thing that already carries a built-in name keeps it, so the owner
 			// can let a token change a part of an installed app.
-			const added = wanted !== before;
-			if (added && ((path === 'siteRoute' && wanted === name) || (await builtInNames()).has(`${kind}:${wanted}`))) return true;
+			const added = wanted === name && wanted !== before;
+			if (added && (path === 'siteRoute' || (await builtInNames()).has(`${kind}:${wanted}`))) return true;
 			const holders = (await getThingsCollection()).find({
 				ownerId: { $in: added ? [save.ownerId, 'system'] : [save.ownerId] },
 				thingtime: kind,
