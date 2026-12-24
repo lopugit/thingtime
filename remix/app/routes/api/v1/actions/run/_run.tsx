@@ -113,10 +113,11 @@ export const action = async ({ request }: { request: Request }) => {
 			...result, ...(scheduleChangedDuringRun ? { reason: 'activation-schedule-changed' } : {})
 		}, { headers });
 	}
-	// A personal access token runs Actions inside its own fences: its pat
-	// context rides the viewer so onlyCreatedThings, sandboxReads and the
-	// audience fence apply to every Thing the Action reads or writes.
-	const pat = actor?.kind === 'pat' ? actor.pat : null;
+	// An access token or connected app runs Actions with its own limits: its pat
+	// context rides the viewer so its permissions, onlyCreatedThings, sandboxReads
+	// and the audience fence apply to the run. Without one it never runs as the owner.
+	const pat = actor && actor.kind !== 'account' ? actor.pat : null;
+	if (actor && actor.kind !== 'account' && !pat) return json({ ok: false, error: 'This token cannot run Actions' }, { status: 403 });
 	const viewer = await withFriendIds(withLinkKeys(user ? viewerOf(user, pat) : null, [typeof body?.key === 'string' ? body.key : '']));
 	const shared = sharedRoot ? await resolveSharedComposition(viewer, sharedRoot, { contentRoot: true }) : undefined;
 	if (isFail(shared)) return json({ ok: false, error: shared.error }, { status: shared.status });

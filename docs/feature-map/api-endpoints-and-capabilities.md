@@ -1487,6 +1487,13 @@ plain query for everyone without a read limit. Use it for any new step that
 queries Things itself. Tests: `tokenReadable.test.mts` and
 `auth/tokenActionReads.integration.test.ts`.
 
+`api.actions-run` 1.52.4 and `api.things` 1.86.4: a token or connected app needs
+every permission that an Action declares to save it, and to run it unless the
+owner made it. One rule, `actionPermissionFail` (`actions/actionPermissions.ts`),
+answers both: `resolveActionProgram` asks at each run, also for a called Action,
+and `createThing` and `updateThing` ask at each save. A new capability needs a
+line in its table. Test: `auth/tokenActionPermissions.integration.test.ts`.
+
 `files/upload` (`api.files-upload` 1.0.0) takes file bytes inside the JSON body,
 so its `-get` twin lets a link-only agent upload. It has no `loader` export on
 purpose: the `-get` layer then treats bare arguments as the POST body.
