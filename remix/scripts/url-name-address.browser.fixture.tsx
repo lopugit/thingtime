@@ -1,11 +1,12 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { ChakraProvider } from '@chakra-ui/react';
-import { createBrowserRouter, Link, RouterProvider, useLocation } from 'react-router';
+import { createBrowserRouter, Link, Outlet, RouterProvider, ScrollRestoration, useLocation } from 'react-router';
 import { ThingtimeContext } from '../app/Providers/ThingtimeProvider';
 import LiveWebpage from '../app/components/Builder/LiveWebpage';
 import { useWebpageDraft } from '../app/components/Builder/useWebpage';
 import { useThingAddress } from '../app/components/Sharing/useThingAddress';
+import { scrollRestorationKey } from '../app/components/Shell/scrollRestorationKey';
 import ThingPage from '../app/routes/thing';
 
 // The real /p, /t and /thing pages, on the same routes as app/routes.tsx. The
@@ -37,6 +38,8 @@ const BuilderFixture = () => <LiveWebpage builderPageId={new URLSearchParams(use
 const user = { id: 'fixture-owner', username: 'ada', accountKind: 'user' };
 const router = createBrowserRouter([{
 	id: 'root', loader: () => ({ user, dataPlane: 'home' }), shouldRevalidate: () => false,
+	// As in AppLayoutHost. ?tall gives the page its height before its data arrives.
+	element: <div style={{ minHeight: new URLSearchParams(window.location.search).has('tall') ? 4000 : undefined }}><Outlet /><ScrollRestoration getKey={scrollRestorationKey} /></div>,
 	children: [
 		{ path: '/start', element: <Link to={`${new URLSearchParams(window.location.search).get('to')}`}>Open it</Link> },
 		{ path: '/p/:id', element: page }, { path: '/p/:username/:name', element: page },

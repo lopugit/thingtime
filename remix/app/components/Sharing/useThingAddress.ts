@@ -1,6 +1,7 @@
 import React from 'react';
 import { useLocation, useParams } from 'react-router';
 import { addressReferences, parseThingAddress, thingReferenceOf } from '~/api/utils/things/urlNameRules';
+import { noteShownPath } from '~/components/Shell/scrollRestorationKey';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { URL_NAMES_CHANGED, type UrlNamesChange } from './urlNames.client';
 
@@ -39,11 +40,11 @@ export function useThingAddress(own: string | undefined, onNamesChanged: () => v
 	const open = React.useRef<Open | null>(null);
 	const reference = given && open.current?.same.includes(given) ? open.current.reference : given;
 
-	const latest = React.useRef({ own, given, reference, onNamesChanged, username: user?.username });
-	latest.current = { own, given, reference, onNamesChanged, username: user?.username };
+	const latest = React.useRef({ own, given, reference, path: location.pathname, onNamesChanged, username: user?.username });
+	latest.current = { own, given, reference, path: location.pathname, onNamesChanged, username: user?.username };
 	const written = React.useRef<string | null>(null);
 	const show = React.useCallback(() => {
-		const { own, given } = latest.current;
+		const { own, given, path } = latest.current;
 		const now = open.current;
 		if (own || !given || !now?.address || !now.same.includes(given)) return;
 		const { pathname, search, hash } = window.location;
@@ -52,7 +53,9 @@ export function useThingAddress(own: string | undefined, onNamesChanged: () => v
 		if (!shown || shown.reference === now.address || ![given, written.current, ...now.same].includes(shown.reference)) return;
 		written.current = now.address;
 		// A router navigation would start the page state again and drop the result of a running setup.
-		window.history.replaceState(window.history.state, '', `/${shown.base}/${now.address.split('/').map(encodeURIComponent).join('/')}${search}${hash}`);
+		const next = `/${shown.base}/${now.address.split('/').map(encodeURIComponent).join('/')}`;
+		window.history.replaceState(window.history.state, '', `${next}${search}${hash}`);
+		noteShownPath(path, next);
 	}, []);
 
 	const reopen = React.useCallback(() => {
