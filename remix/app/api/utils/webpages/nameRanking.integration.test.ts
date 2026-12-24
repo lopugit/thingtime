@@ -59,7 +59,7 @@ test('the Thing that answers to a name that several hold', { skip: !base && 'Set
 		if (kind === 'webpage') return { name: value, pageKey: name, version, blocks: [] };
 		return { name, description: value, fields: [{ name: 'title', type: 'string' }] };
 	};
-	const adding = (name: string) => ({ name: 'Add', actionKey: next(), version: 1, capabilities: [{ capability: 'things.create', schemas: ['*'] }], steps: [{ op: 'things.create', schema: name, values: { title: 'x' }, as: 'row' }] });
+	const adding = (name: string) => ({ name: 'Add', actionKey: next(), version: 1, capabilities: [{ capability: 'things.create', schemas: [name] }], steps: [{ op: 'things.create', schema: name, values: { title: 'x' }, as: 'row' }] });
 	const calling = (name: string) => ({ name: 'Call', actionKey: next(), version: 1, capabilities: [{ capability: 'actions.invoke', actions: [name] }], steps: [{ op: 'actions.invoke', action: name }, { op: 'return', value: '$step.1' }] });
 	const schemaUsed = async (auth: Auth, action: string, more: Json = {}) => {
 		const done = await run(auth, action, more);
