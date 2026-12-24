@@ -1,7 +1,9 @@
 import { json, readJsonBody } from '~/api/http';
 import { getScopedActor } from '~/api/utils/auth/scopedUser';
 import { isSameOriginAttachmentRequest } from '~/api/utils/attachments/attachmentResponses';
-import { runWithMongoEndpoint } from '~/api/utils/mongodb/endpoint';
+import { isCustomMongoEndpointActive, runWithMongoEndpoint } from '~/api/utils/mongodb/endpoint';
+import { parseUsedParts, transcriptPage, useTranscriptParts } from '~/api/utils/lopu/transcriptCheck';
+import { OWNER_EDIT_HEADER, usedPartsHash } from '~/utils/ownerEdit';
 import { rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
 import { enforceSubscriptionRateLimit } from '~/api/utils/rateLimit/subscription';
 import {
@@ -26,7 +28,15 @@ const reply = (body: unknown, status = 200) => json(body, { status, headers });
 export const loader = async ({ request }: { request: Request }) => {
 	const actor = await getScopedActor(request, 'lopu.recordings'), user = actor?.user;
 	if (!user || user.temporary) return reply({ ok: false, error: 'Sign in to manage your recordings.' }, 401);
-	const requested = new URL(request.url).searchParams.get('transcriptAttachmentIds');
+	const query = new URL(request.url).searchParams, jobId = query.get('transcriptJobId');
+	if (jobId !== null) {
+		if (actor.kind !== 'account') return reply({ ok: false, error: 'Sign in with a full user session.' }, 401);
+		const from = Number(query.get('from') ?? 0);
+		if (!jobId || jobId.length > 160 || !Number.isSafeInteger(from) || from < 0) return reply({ ok: false, error: 'Choose a recording and a part of its transcript.' }, 400);
+		const transcript = await runWithMongoEndpoint(null, () => transcriptPage(user.id, jobId, from));
+		return transcript ? reply({ ok: true, ownerId: user.id, transcript }) : reply({ ok: false, error: 'No transcript was found for this recording.' }, 404);
+	}
+	const requested = query.get('transcriptAttachmentIds');
 	if (requested !== null) {
 		const ids = parseTranscriptAttachmentIds(requested);
 		if (!ids) return reply({ ok: false, error: 'Choose between 1 and 20 recording attachment IDs.' }, 400);
@@ -56,7 +66,7 @@ export const action = async ({ request }: { request: Request }) => {
 		for (const [key, value] of Object.entries(headers)) limitedHeaders.set(key, value);
 		return json({ ok: false, error: 'Please wait a moment and retry.' }, { ...init, headers: limitedHeaders });
 	}
-	const body = await readJsonBody(request, 16 * 1024);
+	const body = await readJsonBody(request, 16 * 1024), selected = isCustomMongoEndpointActive();
 	if (body?.op === 'settings') {
 		try {
 			parseRecordingSettingsPatch(body.settings);
@@ -90,6 +100,13 @@ export const action = async ({ request }: { request: Request }) => {
 				if (typeof body.postId !== 'string' || body.postId.length > 160) return reply({ ok: false, error: 'Choose a recording.' }, 400);
 				const result = await dispatchThingAction(user.id, { id: body.postId, action: 'send-to-lopu' });
 				if (!result.ok) return reply(result, result.status);
+			} else if (body?.op === 'use-transcript') {
+				if (actor.kind !== 'account') return reply({ ok: false, error: 'Sign in with a full user session.' }, 401);
+				const parts = parseUsedParts(body.parts);
+				if (typeof body.id !== 'string' || body.id.length > 160 || !parts) return reply({ ok: false, error: 'Choose a recording and the parts of its transcript to use.' }, 400);
+				if (selected || request.headers.get(OWNER_EDIT_HEADER) !== (await usedPartsHash(parts))) return reply({ ok: false, error: 'Open Recording activity on Thingtime to use this text.' }, 403);
+				const result = await useTranscriptParts(user.id, body.id, parts);
+				if (result.ok === false) return reply(result, result.status);
 			} else if (body?.op === 'todo') {
 				if (typeof body.id !== 'string' || body.id.length > 160) return reply({ ok: false, error: 'Choose a recording todo.' }, 400);
 				const result = await updateRecordingTodo(user.id, body.id, body);

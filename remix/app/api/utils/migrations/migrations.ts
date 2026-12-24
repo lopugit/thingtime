@@ -867,6 +867,8 @@ const conversionSemanticFields = [
 	'sharedPartTokens',
 	'limitedCreator',
 	'writtenBy',
+	'transcriptHashes',
+	'recordingJobId',
 	'uniqueKeys',
 	'secure',
 	'secureVersion',

@@ -10,7 +10,7 @@ mock.module(new URL('../auth/scopedUser.ts', import.meta.url).href, { namedExpor
 	getScopedActor: async (_: Request, scope: string) => { assert.equal(scope, 'lopu.recordings'); return user && { user, kind, pat: kind === 'account' ? null : { jti: 'one', scopes: [scope], onlyCreatedThings: false, sandboxReads: false, visibility: 'all' }, writer: kind === 'account' ? null : 'token:one' }; }
 } });
 mock.module(new URL('../attachments/attachmentResponses.ts', import.meta.url).href, { namedExports: { isSameOriginAttachmentRequest: () => true } });
-mock.module(new URL('../mongodb/endpoint.ts', import.meta.url).href, { namedExports: { runWithMongoEndpoint: async (endpoint: unknown, work: () => unknown) => { assert.equal(endpoint, null); return work(); } } });
+mock.module(new URL('../mongodb/endpoint.ts', import.meta.url).href, { namedExports: { isCustomMongoEndpointActive: () => false, runWithMongoEndpoint: async (endpoint: unknown, work: () => unknown) => { assert.equal(endpoint, null); return work(); } } });
 mock.module(new URL('../rateLimit/enforce.ts', import.meta.url).href, { namedExports: { rateLimitedResponseInit: () => ({}) } });
 mock.module(new URL('../rateLimit/subscription.ts', import.meta.url).href, { namedExports: { enforceSubscriptionRateLimit: async () => ({ allowed: true }) } });
 const unused = () => { throw new Error('Transcript reads must not load settings or invoke processing'); };

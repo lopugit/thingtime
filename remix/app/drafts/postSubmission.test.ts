@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import ts from 'typescript';
+import { savedTextHash } from '~/utils/ownerEdit';
 
 // Execute the production submit handler, including both reconciliation paths.
 const source = ts.createSourceFile('PostComposer.tsx', readFileSync(new URL('../components/Feed/PostComposer.tsx', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -30,7 +31,7 @@ function fixture(flush: () => Promise<void>, retire: () => Promise<void>) {
 		draftAttachments: [], crypto: { randomUUID }, type: 'text', blocksToText: () => 'Exact latest text', showListing: false,
 		composerAttachments: [], layoutSpans: {}, mediaDefaults: undefined, mediaStyles: {}, layoutMode: 'auto', designFields: {}, parsedTags: [], isComment: false, isEdit: false, editsComment: false, inThread: false,
 		user: { id: 'fixture-owner' }, visibility: 'private', postTitle: '', subspaceId: null, showPhotos: false,
-		clonePostJson: (value: unknown) => structuredClone(value), lopu: (value: any) => notifications.push(value),
+		savedTextHash, clonePostJson: (value: unknown) => structuredClone(value), lopu: (value: any) => notifications.push(value),
 		reset: () => { pending.current = null; }, onPosted: (value: any) => posted.push(value),
 		api: { v1: { things: {
 			create: async (payload: any) => { requests.push(payload); if (failPost) throw { unknown: true }; return { post: { id: payload.shareId } }; },
@@ -96,7 +97,7 @@ for (const mode of ['edit', 'rich-comment']) test(`${mode} completion is indepen
 		context.isEdit = true;
 		context.editPost = { id: 'existing-fixture-post' };
 		context.editAttachmentOrderChanged = false;
-		context.api.v1.things.update = async (payload: any) => { f.requests.push(payload); return { post: { id: payload.id } }; };
+		context.api.v1.things.update = async (payload: any, options?: unknown) => { assert.equal(options, undefined); f.requests.push(payload); return { post: { id: payload.id } }; };
 	} else {
 		context.isComment = true;
 		context.inThread = true;
@@ -112,8 +113,10 @@ test('a comment edit gains the post shape and sends no audience, title, subspace
 	const f = fixture(never, never);
 	const context = f.context as any;
 	Object.assign(context, { isEdit: true, editsComment: true, inThread: true, editPost: { id: 'text-comment', thingtime: ['comment'] }, editAttachmentOrderChanged: false, customAcl: ['tt:public'] });
-	context.api.v1.things.update = async (payload: any) => { f.requests.push(payload); return { post: { id: payload.id } }; };
+	let options: any;
+	context.api.v1.things.update = async (payload: any, given: unknown) => { options = given; f.requests.push(payload); return { post: { id: payload.id } }; };
 	await f.run();
+	assert.deepEqual({ ...options }, { ownerEdit: await savedTextHash('Exact latest text') });
 	const [sent] = f.requests;
 	assert.equal(f.posted.length, 1);
 	assert.deepEqual([...sent.thingtime], ['post', 'comment']);
