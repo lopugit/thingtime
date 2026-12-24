@@ -8,6 +8,7 @@ import type { FeedFilterMatch, PostChange, PublicPost } from '~/components/Feed/
 import { useLopu } from '~/components/Lopu/useLopu';
 import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { useApi } from '~/hooks/useApi';
+import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { LOAD_MORE_MARGIN_PX, sentinelShouldLoadMore } from '~/hooks/useLoadMoreSentinel';
 import { appendFeedPage, cardStyle, type Connection } from './shared';
 
@@ -17,7 +18,7 @@ import { appendFeedPage, cardStyle, type Connection } from './shared';
 // Show button) or drop ('hide') matched posts before they render.
 
 const PAGE_SIZE = 20;
-const feedCacheKey = (connection: string | null) => `tt-connections-feed:${connection || 'all'}`;
+const feedCacheKey = (viewerId: string | undefined, connection: string | null) => `tt-connections-posts:${viewerId ?? 'anon'}:${connection || 'all'}`;
 
 const warnMatches = (post: PublicPost): FeedFilterMatch[] => (post.feedFilterMatches || []).filter((match) => match.action === 'warn');
 const hideMatches = (post: PublicPost): FeedFilterMatch[] => (post.feedFilterMatches || []).filter((match) => match.action === 'hide');
@@ -43,11 +44,12 @@ const VeiledPost = (props: { post: PublicPost; matches: FeedFilterMatch[]; onSho
 export const ConnectionsFeedPage = () => {
   const api = useApi();
   const lopu = useLopu();
+  const viewerId = useCurrentUser()?.id;
   const [searchParams, setSearchParams] = useSearchParams();
   const activeConnection = searchParams.get('connection');
 
   const [posts, setPosts] = React.useState<PublicPost[]>(
-    () => readLocalCache<PublicPost[]>(feedCacheKey(activeConnection)) || []
+    () => readLocalCache<PublicPost[]>(feedCacheKey(viewerId, activeConnection)) || []
   );
   const [connections, setConnections] = React.useState<Connection[]>([]);
   const [loading, setLoading] = React.useState(false);
@@ -80,7 +82,7 @@ export const ConnectionsFeedPage = () => {
         // appendFeedPage) — a plain concat would repeat a post and duplicate
         // its React key
         setPosts((current) => (cursor ? appendFeedPage(current, merged) : merged));
-        if (!cursor) writeLocalCache(feedCacheKey(connection), merged.slice(0, PAGE_SIZE));
+        if (!cursor) writeLocalCache(feedCacheKey(viewerId, connection), merged.slice(0, PAGE_SIZE));
         setNextCursor(resp.nextCursor || null);
         // a narrowed read returns only the selected connection — never let it
         // collapse the tab bar built from the full list
@@ -103,13 +105,13 @@ export const ConnectionsFeedPage = () => {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
+    [viewerId]
   );
 
   React.useEffect(() => {
     // keep last-known posts painted while the fresh page loads (house rule);
     // reseed from the per-tab cache when the tab changes
-    setPosts(readLocalCache<PublicPost[]>(feedCacheKey(activeConnection)) || []);
+    setPosts(readLocalCache<PublicPost[]>(feedCacheKey(viewerId, activeConnection)) || []);
     setNextCursor(null);
     deepenedRef.current = false;
     // stale-while-revalidate: the defer read paints the stored feed instantly

@@ -77,8 +77,7 @@ import { postLopuReply, type LopuReplyBody } from '~/components/Lopu/lopuChatStr
 import { recordApiCall } from './apiRequestLog';
 import { useAsyncFetcher } from './useAsyncFetcher';
 import { applyGroupMemberBatches, applyNestedGroupBatches } from './groupMemberBatches';
-import { clearLocalCachePrefix } from './localCache';
-import { clearSignedInPageState } from '~/components/Builder/persistedPageState';
+import { clearSignedInCaches } from './signedInCaches';
 import { createApiFailure, readApiResponsePayload, ThingtimeApiError } from './apiFailure';
 import { buildThingCommentRequestPayload, buildThingCreateRequestPayload } from './thingsRequestPayload';
 import { withExportDeadline } from '~/utils/thingTransfer/exportDeadline';
@@ -384,55 +383,10 @@ export function useApi() {
       logout: useCallback(
         async (args?: { all?: boolean }) => {
 					await flushAttachmentDraftCleanups();
-          // owner-tier activity day-counts must not outlive the session that
-          // authorized them (shared-browser privacy) — unlike viewer-neutral
-          // tt-* caches (theme vars, emoji recents), which persist by design
-          clearLocalCachePrefix('tt-activity-');
-          // quick-switcher recents can name the viewer's private things —
-          // same shared-browser privacy bar as the activity counts
-          clearLocalCachePrefix('tt-quickswitch-');
-          // same shared-browser rule for "On this day" memories — cached tiles
-          // can carry private/circle post snippets for the signed-out viewer
-          clearLocalCachePrefix('tt-onthisday-');
-          // the Saved library cache can carry private/circle posts the
-          // signed-out viewer bookmarked — same shared-browser privacy bar
-          clearLocalCachePrefix('tt-saved-');
-          clearLocalCachePrefix('tt-passkeys');
-          // private extra sign-in names — same shared-browser privacy bar
-          clearLocalCachePrefix('tt-sign-in-aliases');
-          // the /notifications history seed quotes private posts and the
-          // viewer's own action runs — same shared-browser privacy bar
-          clearLocalCachePrefix('tt-notif-history-');
-          // builder-page source results are whole action results run AS the
-          // viewer (their orders, their expense rows, their trainer) cached to
-          // paint /p/<page> without a spinner — the same shared-browser rule.
-          // The keys carry the viewer id, so a stale line can no longer be
-          // READ by the next account; dropping them here also stops it
-          // outliving the session that authorized it on disk.
-          clearLocalCachePrefix('tt-page-source:');
-          // Persisted Builder page/suite state (`persist: 'local'|'session'`)
-          // keyed to a signed-in viewer can hold what they typed into a
-          // page. Signed-out visitor state (keyed `anon`) stays by design.
-          clearSignedInPageState();
-          // /thing/:id caches the whole ACL-gated projection of each thing the
-          // viewer opened (private posts, circle data, their own components) to
-          // paint the permalink without a spinner. Same viewer-id keying and so
-          // the same shared-browser rule as the four caches above.
-          clearLocalCachePrefix('tt-thing-');
-          // /components/:key caches the ACL-gated browse projection of a
-          // component family — including the viewer's own unpublished designs
-          // and their author block. Same viewer-id keying, same rule.
-          clearLocalCachePrefix('tt-component-family-');
-          // /schemas/:key caches "your things with this shape": the viewer's
-          // OWN data things, crystal and all. The most private of the set.
-          clearLocalCachePrefix('tt-schema-things-');
-          // Lopu's caches (conversations, messages, model catalog, the
-          // floating window's last state) are the viewer's private chat
-          // with the assistant — same shared-browser privacy bar.
-          clearLocalCachePrefix('tt-lopu-');
-          // badge definitions this viewer could read, which may be private Things
-          clearLocalCachePrefix('tt-user-badges:');
+          clearSignedInCaches();
           const ret = asyncFetcher.submit(args?.all ? { all: true } : {}, { action: '/api/v1/auth/logout' });
+          // again for a read that was still in flight
+          ret.then(clearSignedInCaches).catch(() => {});
           ret.then(refreshRootData).catch(() => {});
           return ret;
         },
