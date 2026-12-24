@@ -57,7 +57,7 @@ const TransferControls = ({ id, linkKey, disabledReason, ownerId, onImported, ca
         between pointer-down and pointer-up, losing the menu item's click. */}
     <Menu isLazy strategy="fixed" placement="bottom-end" onOpen={onOpen}>
       {settings ? <MenuButton as={IconButton} icon={<Settings size={16} />} aria-label={label || 'Thing settings'} size="sm" variant="ghost" data-testid="builder-thing-settings" />
-        : <MenuButton as={Button} size="xs" variant="outline" data-testid="thing-transfer-menu">{copying ? 'Copying…' : 'Transfer'}</MenuButton>}
+        : <MenuButton as={Button} size="xs" variant="outline" flexShrink={0} data-testid="thing-transfer-menu">{copying ? 'Copying…' : 'Transfer'}</MenuButton>}
       <Portal containerRef={menuContainerRef}><MenuList zIndex={TRANSFER_MENU_Z} maxWidth="calc(100vw - 32px)" minWidth="min(240px, calc(100vw - 32px))">
         {menuItems}
         {menuItems ? <MenuDivider /> : null}
