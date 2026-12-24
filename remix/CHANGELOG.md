@@ -25,6 +25,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 - 2026-12-25: **A page opened straight in the Builder's Edit mounts once.** It
   used to mount again when the editor had loaded, so its mount effects ran twice.
   **Claude (AI)**
+- 2026-12-25: **In the Builder's Edit, Interact hides the selected block's
+  toolbar.** On a phone it covered the next button, so a tap there did not reach
+  the page. The block stays selected, and **Select** brings the toolbar back.
+  **Claude (AI)**
 - 2026-12-25: **Map markers can keep clear of each other.** With
   `markerOverlap: "group"` on `tt-mapbox`, markers that would overlap become one
   marker with their number, tied to a grid of the markers themselves. A child

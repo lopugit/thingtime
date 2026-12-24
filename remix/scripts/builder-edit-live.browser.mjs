@@ -213,7 +213,20 @@ async function exercise(context, profile) {
 	await press(at('map-title'));
 	await selected('map-title');
 
-	// Interact hands over all of them, but nothing is written.
+	// Interact hands over all of them, but nothing is written. The toolbar of the
+	// selected block goes, so it covers no control of the page.
+	await press(at('show-list'));
+	await selected('show-list');
+	await close();
+	const toolbar = page.getByRole('toolbar', { name: 'Block path and insertion' });
+	await toolbar.waitFor();
+	await shot('interact-before');
+	await interaction('Interact');
+	await toolbar.waitFor({ state: 'detached' });
+	await shot('interact');
+	await selected('show-list');
+	await interaction('Select');
+	await toolbar.waitFor();
 	await interaction('Interact');
 	await press(at('show-list'));
 	await text('Visit 51').waitFor();
