@@ -42,6 +42,7 @@ import { findUserByUsername, pushUserRecentReaction, unpackSecure, projectProfil
 import type { ImagePresentation } from '../../../components/Media/imagePresentation';
 import { toBin } from '../auth/binary';
 import { patScopeCovers } from '../auth/patScopes';
+import { credentialKindClause, credentialMayReadKind } from '../messenger/conversationReads';
 import { actionPermissionFail, appTokenScopes } from '../actions/actionPermissions';
 import { actionProgramHash } from '../actions/runScope';
 import {
@@ -3220,7 +3221,7 @@ export const toPublicThings = async (docs: ThingDoc[], viewerInput: string | Vie
         ? { libraryArchived: true as const } : {}),
       ...(archiveProjection && viewer?.id === doc.ownerId && !executionStates.get(doc.shareId) && eligibleLibraryArchive(doc)
         ? { libraryArchiveEligible: true as const } : {}),
-      crystal: crystalOf(doc),
+      crystal: viewer?.pat && Array.isArray(doc.crystal?.lopu?.toolCalls) ? { ...doc.crystal, lopu: { ...doc.crystal.lopu, toolCalls: await readableReceipts(doc.crystal.lopu.toolCalls, viewer) } } : crystalOf(doc),
       extended: doc.extended ?? null,
       geo: publicGeo(doc.geo),
       tags: doc.tags || [],
@@ -3532,6 +3533,7 @@ export const canView = (doc: ThingDoc, viewer: Viewer): boolean => {
   // private things (inherit acls are judged on their resolved terminal via
   // canViewInherited; a direct hit on one fails closed).
   if (patVisibilityBlocksAcl(viewer, aclOf(doc))) return false;
+  if (!credentialMayReadKind(viewer?.pat, thingtimeOf(doc), doc.crystal)) return false;
   // The token read fence outranks the owner short-circuit and every link or
   // found-post grant below: a read-fenced token acting AS the owner sees only
   // things proven to carry its tt:token grant (relationalAcl.ts).
@@ -3842,6 +3844,12 @@ export const patVisibilityMatchClause = (viewer: Viewer): Record<string, any> | 
   return mode === 'public' ? { $or: [circleClause('public'), aclMarkerClause(ACL_INHERIT)] } : { $nor: [circleClause('public')] };
 };
 
+/** What a listing for a credential adds to its query: its audience and the kinds it reads. */
+const credentialMatch = (viewer: Viewer): Record<string, any> | null => {
+  const audience = patVisibilityMatchClause(viewer), kinds = credentialKindClause(viewer?.pat);
+  return audience && kinds ? { $and: [audience, kinds] } : audience ?? kinds;
+};
+
 export const visibilityQueryFor = (viewer: Viewer, circles: PostVisibility[]) => {
   const wanted = circles.length ? circles : VISIBILITIES;
   const publicWanted = wanted.includes('public');
@@ -3900,7 +3908,7 @@ export const visibilityQueryFor = (viewer: Viewer, circles: PostVisibility[]) =>
   // nothing requested that the viewer could ever see
   if (!clauses.length) return null;
   const query = clauses.length === 1 ? clauses[0] : { $or: clauses };
-  const fence = patVisibilityMatchClause(viewer);
+  const fence = credentialMatch(viewer);
   return fence ? { $and: [query, fence] } : query;
 };
 
@@ -4640,7 +4648,7 @@ const prepareThingsList = async (
     // visibility-restricted tokens: conjoin the audience fence so pages stay
     // full instead of being trimmed to nothing in memory (the per-doc
     // canViewInherited below remains the exact gate)
-    const fence = patVisibilityMatchClause(viewer);
+    const fence = credentialMatch(viewer);
     if (fence) match = withMatch(match, fence);
   }
 
@@ -4668,7 +4676,7 @@ const thingCountProjection = {
   targetId: 1, linkKey: 1, moderation: 1, appId: 1, sandboxSpace: 1, createdAt: 1,
   sandboxExpiresAt: 1, sandbox: 1, executionHold: 1, creationCheckpoint: 1, archiveVersion: 1, archiveDeleting: 1, archiveRootId: 1,
   attachmentState: 1, attachmentExpiresAt: 1, attachmentImportDraft: 1, 'crystal.trashed': 1, subspacePrivate: 1, 'crystal.subspaceId': 1,
-  'crystal.workspaceId': 1, 'extended.serviceWorkspaceId': 1
+  'crystal.workspaceId': 1, 'extended.serviceWorkspaceId': 1, 'crystal.externalSource.access': 1, 'crystal.lopu.role': 1
 } as const;
 
 export const countThings = async (
@@ -4801,6 +4809,20 @@ export const mayNamePart = async (viewer: Viewer, doc: ThingDoc): Promise<boolea
   if (await canViewInherited({ ...doc }, { id: '' })) return true;
   return (!viewer!.pat!.noReads || (await tokenAclAllows(doc, viewer!.pat!.tokenId))) &&
     !(await patVisibilityBlocksDoc(viewer, doc)) && canViewInherited(doc, viewer);
+};
+
+/** What a chat keeps of its tool calls, for this reader: a credential with limits
+ * sees which tool ran and how it ended, and the rest only when it may read
+ * every Thing that the call names. */
+export const readableReceipts = async <T extends { name: string; ok: boolean; thingId?: string; links?: { href: string }[] }>(calls: T[], viewer: Viewer): Promise<T[]> => {
+  if (!namesAreLimited(viewer) || !calls.length) return calls;
+  const named = calls.map((call) => [...(call.thingId ? [call.thingId] : []), ...(call.links ?? []).map(({ href }) => {
+    const url = new URL(href, 'https://thingtime.com');
+    return url.searchParams.get('page') ?? decodeURIComponent(url.pathname.split('/').at(-1)!);
+  })]);
+  const docs = (await (await getThingsCollection()).find({ shareId: { $in: [...new Set(named.flat())] } } as any).toArray()) as any as ThingDoc[], reader = await withFriendIds(viewer);
+  const verdicts = await Promise.all(docs.map((doc) => mayNamePart(reader, doc))), readable = new Set(docs.filter((_, index) => verdicts[index]).map(({ shareId }) => shareId));
+  return calls.map((call, index) => named[index].length && named[index].every((id) => readable.has(id)) ? call : { name: call.name, ok: call.ok, summary: '' } as unknown as T);
 };
 
 const NAMES_PARTS = ['webpage', 'component', 'action', 'schema', 'data'];
