@@ -145,7 +145,8 @@ export async function agentReporting(request: Request, input: any) {
       for (const id of referenceIds(workspace)) {
         await assertOwner();
         const current = await requirePrivateReference(ownerId, ownerViewer, id);
-        await grantReference(ownerViewer, id, current);
+        // The consent covers this grant, so a token needs no Things permission for it.
+        await grantReference({ id: ownerId, username: owner!.username }, id, current);
       }
       if (binding.crystal.parent) {
         const parent = binding.crystal.parent;
