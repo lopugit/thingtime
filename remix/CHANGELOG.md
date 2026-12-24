@@ -13,6 +13,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **Route plans on your free days are better.** `POST /api/v1/maps`
+  `optimize` (`api.maps` 1.7.1) searches more thoroughly in the same time when a
+  request lists free days, has dates on stops or uses priority levels. On 176
+  made-up routes it needs 2,925 working days instead of 3,040, and the median
+  distance is 2.3% above that of a much longer search instead of 5.5%. Without a
+  start point it now picks a central one. Other requests get the same reply as
+  before. See `docs/route-plan-quality.md`. **Claude (AI)**
 - 2026-12-24: **Shared pages read the database less.** The parts of a shared page
   are now looked up together instead of one at a time, for page loads, Action
   runs, shared reads, media and copies. A page with 60 Components, three Things

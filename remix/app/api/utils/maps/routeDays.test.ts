@@ -265,6 +265,16 @@ test('listed days are searched thoroughly: fewer days and less driving than the 
 	assert.ok(days < daysBefore && drive < driveBefore, `${days} days and ${Math.round(drive)} s, ${daysBefore} and ${Math.round(driveBefore)} before`);
 });
 
+test('a server that starts slowly plans the same days: one clock covers the whole search', () => {
+	const input = clusters(2);
+	const plan = planRouteDays(input, hours({ each: free(51) }), { ...steady, budgetMs: 1500 });
+	let looks = 0;
+	let ranOut = false;
+	// Half a second is gone while the long route is ordered, which has 0.15 s of work.
+	const slow = { budgetMs: 1500, now: () => ++looks > 3 ? 500 : 0, ranOut: () => { ranOut = true; } };
+	assert.deepEqual([planRouteDays(input, hours({ each: free(51) }), slow), ranOut], [plan, false]);
+});
+
 test('a free start with listed days is a stop close to the others', () => {
 	// Every day leaves from the start: stop 1 is in the middle, the others are around it and stop 0 is far away.
 	const around = Array.from({ length: 12 }, (_, at): [number, number] => [1000 * Math.cos(at * Math.PI / 6), 1000 * Math.sin(at * Math.PI / 6)]);
