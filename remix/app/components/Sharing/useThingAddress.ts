@@ -38,7 +38,7 @@ export function useThingAddress(own: string | undefined, onNamesChanged: () => v
 		// Only for its owner does the bare name surely open this Thing.
 		const same = mine ? addressReferences(thing.id, thing.urlName, now.username) : [thing.id];
 		open.current = { reference: now.reference, same };
-		if (!now.own && mine && now.given && same.includes(now.given) && now.given !== same[0]) show(same[0]);
+		if (!now.own && mine && thing.urlName && now.given && !now.given.includes('/')) show(same[0]);
 	}, [show, user?.id]);
 
 	React.useEffect(() => {
