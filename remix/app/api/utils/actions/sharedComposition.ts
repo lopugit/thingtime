@@ -1,6 +1,7 @@
 import { findUserById } from '../auth/users';
 import { getThingsCollection } from '../mongodb/collections';
 import { batchedLookup, batchedThingLookup, withFriendIds, withThingLink, canViewInherited, fail, isFail, toPublicThings, type Fail, type ThingDoc, type Viewer } from '../things/things';
+import { idComesFirst } from '../webpages/componentResolutionCore';
 import { compositionReferences, computedActionKeys, type CompositionReference } from './sharedCompositionCore';
 import type { ComputedActions } from '~/components/ComponentsLibrary/componentTemplate';
 import { canForkThing } from '~/components/Sharing/forkThingCore';
@@ -23,8 +24,10 @@ const validateAdditions = async (viewer: Viewer, doc: ThingDoc, crystal: Record<
 	const collection = await getThingsCollection();
 	for (const { kind, ref, optional } of found(crystal)) {
 		if (kind === 'component' || before.has(`${kind}:${ref}`)) continue;
-		const child = await collection.findOne({ thingtime: kind, $or: [{ shareId: ref }, ...(kind === 'action' ? [{ ownerId: doc.ownerId, 'crystal.actionKey': ref }] : kind === 'schema' ? [{ ownerId: { $in: [doc.ownerId, 'system'] }, 'crystal.name': ref }] : [])] } as any,
-			{ sort: { 'crystal.version': -1, updatedAt: -1 } }) as unknown as ThingDoc | null;
+		const stored = (match: Record<string, unknown>) => collection.findOne({ thingtime: kind, ...match } as any, { sort: { 'crystal.version': -1, updatedAt: -1 } }) as unknown as Promise<ThingDoc | null>;
+		const byId = await stored({ shareId: ref });
+		const named = kind === 'action' ? { ownerId: doc.ownerId, 'crystal.actionKey': ref } : kind === 'schema' ? { ownerId: { $in: [doc.ownerId, 'system'] }, 'crystal.name': ref } : null;
+		const child = (named && !(byId && idComesFirst(byId, doc.ownerId)) && await stored(named)) || byId;
 		if (!child && optional) continue;
 		if (!child || !(await canViewInherited(child, viewer))) return fail(403, 'Only the owner can include a private dependency you cannot already read');
 	}
@@ -219,13 +222,25 @@ const resolveCompositionFromRoot = async (
 	const follow = async ({ doc: parent, boundary, path }: Step, reference: CompositionReference): Promise<Found> => {
 		const { kind, ref } = reference;
 		const unshared = !!reference.unshared && !every;
-		const queries = [() => stored.byId(kind, ref)];
+		const byId = () => stored.byId(kind, ref), exact = await byId();
+		const idFirst = kind === 'data' || (!!exact && idComesFirst(exact, parent.ownerId));
+		const queries = idFirst ? [byId] : [];
 		if (kind === 'component') queries.push(() => stored.byId(kind, `component-${ref}`, 'system'));
 		if (kind !== 'data') queries.push(() => stored.byName(kind, parent.ownerId, ref));
 		if (kind === 'schema') queries.push(() => stored.byName(kind, 'system', ref));
+		// A name keeps its meaning for a reader who may not use the Thing that
+		// holds it: the reference is then missing.
+		let held = false;
+		if (!idFirst) {
+			// The page or part around this one may have written the reference.
+			if (exact) for (const ownerId of path) if (ownerId !== parent.ownerId && ownerId !== exact.ownerId && await stored.byName(kind, ownerId, ref)) held = true;
+			queries.push(byId);
+		}
 		for (const query of queries) {
+			if (query === byId && held) break;
 			const found = await query();
 			if (!found) continue;
+			held = true;
 			// Same-author descendants inherit the current audience. A foreign
 			// public/group-readable node starts its own boundary; its authored
 			// children work exactly as when that node is opened independently.
@@ -314,7 +329,6 @@ const resolveCompositionFromRoot = async (
 					const existing = result.actions.get(ref);
 					if (existing && existing.shareId !== child.shareId) return fail(422, 'Ambiguous shared action reference; use explicit action ids');
 					result.actions.set(ref, child);
-					result.actions.set(child.shareId, child);
 				}
 			}
 			if (kind === 'data') result.data.set(child.shareId, child);
@@ -329,6 +343,9 @@ const resolveCompositionFromRoot = async (
 		}
 		scans.delete(step.key);
 	}
+	// A control may also name an included Action by its id. What a reference
+	// means comes first.
+	for (const action of [...result.actions.values()]) if (!result.actions.has(action.shareId)) result.actions.set(action.shareId, action);
 	return result;
 };
 
