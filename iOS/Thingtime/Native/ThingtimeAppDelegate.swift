@@ -46,6 +46,14 @@ final class ThingtimeAppDelegate: NSObject, UIApplicationDelegate, UNUserNotific
         didReceiveRemoteNotification userInfo: [AnyHashable: Any],
         fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
     ) {
+        // Another device of this account asked where this phone is. Nothing is shown.
+        if userInfo["type"] as? String == "location-request" {
+            Task { @MainActor in
+                await MobileDeviceLocation.shared.answerRequest()
+                completionHandler(.newData)
+            }
+            return
+        }
         ThingtimeNativeNotifications.shared.receivedRemoteNotification(userInfo)
         completionHandler(.newData)
     }

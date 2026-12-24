@@ -133,6 +133,10 @@ checks on the current head show it. For a user-visible change, the author's
 live check on the real origin is part of being ready. Where it is missing,
 ask for it or do it.
 
+A pull request with a visible change carries its before and after
+screenshots in the body. Ask the author for them when they are missing. Do
+not hold a security fix that has nothing to see.
+
 Write review findings on the pull request so that they stay with the change.
 Keep each finding to the location, the problem and the fix.
 
@@ -167,6 +171,8 @@ A pull request is ready when all of these hold at its current head:
   both changes.
 - Its author has not pushed in the last 30 minutes.
 - The review found nothing that is still open.
+- If it changes something visible, its body has before and after
+  screenshots.
 - Its author reports the work complete, with no "Not verified" item left
   that the change needs.
 - Nothing in it is waiting for the owner.
@@ -258,6 +264,10 @@ Rules for a batch:
 - Confirm the deployment of that commit and the changed behaviour on the
   deployed origin, or ask the authoring chat to confirm its own feature
   there. A merge is not proof that a feature works for users.
+- When a visible change is confirmed live, send a screenshot of the live
+  result in this chat, as "Screenshots during the work" in the shared file
+  says. If the result cannot be shown, say why in one line and send the next
+  best visible evidence.
 - If `main` is broken after a merge, that is an emergency under the usage
   rules. Find the pull request that caused it. Fix forward with a small pull
   request when the fix is clear. Otherwise open a pull request that reverts

@@ -9,6 +9,8 @@ protocol MobileLocationDriving: AnyObject {
     var authorizationChanged: (() -> Void)? { get set }
     func requestPermission(always: Bool)
     func start(background: Bool)
+    /// Asks for one new fix, moved or not.
+    func refresh()
     func stop()
 }
 
@@ -26,7 +28,8 @@ private final class SystemMobileLocationDriver: NSObject, MobileLocationDriving,
         manager.delegate = self
         relaunchManager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
-        manager.distanceFilter = kCLDistanceFilterNone
+        // Core Location reports movement only. `refresh` covers a phone at rest.
+        manager.distanceFilter = MobileDeviceLocation.movedDistance
         manager.activityType = .other
     }
     func requestPermission(always: Bool) {
@@ -50,6 +53,11 @@ private final class SystemMobileLocationDriver: NSObject, MobileLocationDriving,
             if backgroundActive { stop() }
             manager.requestLocation()
         }
+    }
+    func refresh() {
+        guard backgroundActive else { manager.requestLocation(); return }
+        // A restarted session delivers its first fix whatever the distance filter.
+        manager.stopUpdatingLocation(); manager.startUpdatingLocation()
     }
     func stop() {
         backgroundActive = false
@@ -78,8 +86,18 @@ private final class SystemMobileLocationDriver: NSObject, MobileLocationDriving,
 final class MobileDeviceLocation {
     typealias Scope = MobileDevicePairing.Scope
     static let shared = MobileDeviceLocation()
-    // A sampling target, not a wake-up timer. Never manufacture absent fixes.
+    // Sampling targets, not wake-up timers. Never manufacture absent fixes.
+    // A moving phone records a fix a minute; a phone at rest records one an hour,
+    // or one per `sampleInterval` while the app is open.
+    static let movingInterval: TimeInterval = 60
     static let sampleInterval: TimeInterval = 5 * 60
+    static let restingInterval: TimeInterval = 60 * 60
+    static let movedDistance: CLLocationDistance = 50
+    /// Fixes wait on the phone and go up together, at most this often while the
+    /// app is in the background. Every upload is a billed server request.
+    static let uploadInterval: TimeInterval = 5 * 60
+    /// About 35 KB of the 64 KB request the server accepts.
+    static let batchSize = 100
     static let authorizationChangedNotification = Notification.Name("ThingtimeMobileLocationAuthorizationChanged")
     struct Binding: Codable, Equatable {
         let scope: Scope
@@ -108,7 +126,9 @@ final class MobileDeviceLocation {
     private let save: (Binding?) -> Void
     private let now: () -> Date
     private let appIsActive: () -> Bool
-    private let send: (MobileDeviceLocationObservation, Scope, @escaping () throws -> Void) async throws -> Void
+    /// Uploads a batch and returns the fixes the server settled.
+    typealias Send = ([MobileDeviceLocationObservation], Scope, @escaping () throws -> Void) async throws -> Set<UUID>
+    private let send: Send
     /// Decides whether background location may run for an origin and reports
     /// the answer to `decide`, which may be called later. The app asks the
     /// administrator's `iphone.location` Automation switch.
@@ -121,6 +141,15 @@ final class MobileDeviceLocation {
     private var scope: Scope? { binding?.scope }
     private var generation = UUID()
     private var work: Task<Void, Never>?
+    private var nextUpload: Task<Void, Never>?
+    private var lastUploadAt: Date?
+    /// Kept in memory only: a coordinate never goes into the saved preference.
+    private var lastFix: CLLocation?
+    /// Set while a request waits for a new fix, which then counts whatever its distance.
+    private var wantsFix = false
+    /// Fixes the server refused (for example a clock set wrong). They stay on the
+    /// phone and are tried again after the next launch.
+    private var refused: Set<UUID> = []
     private(set) var error: String?
     private var started = false
     private var foregroundObserver: NSObjectProtocol?
@@ -138,13 +167,13 @@ final class MobileDeviceLocation {
         }, save: { scope in
             if let scope, let data = try? JSONEncoder().encode(scope) { UserDefaults.standard.set(data, forKey: key) }
             else { UserDefaults.standard.removeObject(forKey: key) }
-        }, send: { observation, scope, check in try await transport.send(observation, scope: scope, check: check) },
+        }, send: { observations, scope, check in try await transport.send(observations, scope: scope, check: check) },
            automationGate: MobileDeviceLocation.automationSwitchGate)
     }
     init(driver: MobileLocationDriving, outbox: MobileDeviceLocationOutbox, load: @escaping () -> Binding?,
          save: @escaping (Binding?) -> Void, now: @escaping () -> Date = Date.init,
          appIsActive: @escaping () -> Bool = { UIApplication.shared.applicationState == .active },
-         send: @escaping (MobileDeviceLocationObservation, Scope, @escaping () throws -> Void) async throws -> Void,
+         send: @escaping Send,
          automationGate: @escaping AutomationGate = { _, decide in decide(true) }) {
         self.driver = driver; self.outbox = outbox; self.load = load; self.save = save; self.now = now; self.appIsActive = appIsActive; self.send = send
         self.automationGate = automationGate
@@ -193,6 +222,7 @@ final class MobileDeviceLocation {
         if let selected, scope != selected { return }
         let old = scope
         binding = nil; save(nil); generation = UUID(); work?.cancel(); work = nil; driver.stop()
+        lastFix = nil; lastUploadAt = nil; refused = []
         if let old { do { try outbox.clear(scope: old) } catch { self.error = "Saved location cleanup is pending. Retry when this device is unlocked." } }
     }
     func requestPermission(always: Bool) {
@@ -258,26 +288,70 @@ final class MobileDeviceLocation {
                 // arbitrary cached initial fix when upgrading their active grant.
                 if binding.enabledAt == nil, binding.lastObservationAt == nil,
                    observedAt < receivedAt.addingTimeInterval(-Self.sampleInterval) { continue }
-                if let last = binding.lastObservationAt, observedAt.timeIntervalSince(last) < Self.sampleInterval { continue }
+                if let last = binding.lastObservationAt, !isDue(location, after: observedAt.timeIntervalSince(last)) { continue }
                 guard let observation = MobileDeviceLocationObservation(location: location, fullAccuracy: driver.fullAccuracy,
                     collectionId: binding.collectionId, now: receivedAt) else { continue }
                 try outbox.append(observation, scope: binding.scope)
-                queued = true
+                queued = true; lastFix = location; wantsFix = false
                 binding.lastObservationAt = observation.observedAt
                 self.binding = binding
                 save(binding)
             }
         } catch { self.error = "Location could not be saved securely. Free local storage or unlock this device and retry." }
         // High-frequency Core Location callbacks do not drive network retries.
-        if queued { flush() }
+        if queued { flushWhenDue() }
     }
+    private func isDue(_ location: CLLocation, after elapsed: TimeInterval) -> Bool {
+        // Core Location can hand over a remembered fix first; a request needs a new one.
+        if wantsFix, elapsed > 0, now().timeIntervalSince(location.timestamp) < 30 { return true }
+        if elapsed >= (appIsActive() ? Self.sampleInterval : Self.restingInterval) { return true }
+        guard elapsed >= Self.movingInterval else { return false }
+        // Without an earlier fix in memory iOS has just relaunched us for movement.
+        guard let lastFix else { return true }
+        // A jump inside the fix's own error is not movement.
+        return location.distance(from: lastFix) >= max(Self.movedDistance, location.horizontalAccuracy)
+    }
+    private func flushWhenDue() {
+        let wait = appIsActive() ? 0 : Self.uploadInterval - now().timeIntervalSince(lastUploadAt ?? .distantPast)
+        guard wait > 0 else { flush(); return }
+        guard nextUpload == nil else { return }
+        // Carries the last fixes of a trip, when no further movement wakes us.
+        nextUpload = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(wait)) } catch { return }
+            self?.nextUpload = nil
+            self?.flush()
+        }
+    }
+    private var isStale: Bool {
+        guard !paused, let binding, binding.backgroundAuthorized, canUseLocation else { return false }
+        return now().timeIntervalSince(binding.lastObservationAt ?? .distantPast) >= Self.restingInterval
+    }
+    /// A background refresh: records where a phone at rest is, then uploads.
     func flushAndWait(check: @escaping () throws -> Void) async throws {
+        if isStale { await takeFix(); try check() }
         flush(check: check)
         await work?.value
         try check()
     }
+    /// Another device asked for this phone's location: take one fix and upload
+    /// everything saved. It obeys the same consent, account and Automation switch.
+    func answerRequest() async {
+        guard !paused, let selected = scope, binding?.backgroundAuthorized == true, canUseLocation else { return }
+        let allowed = await withCheckedContinuation { answer in automationGate(selected.origin) { answer.resume(returning: $0) } }
+        guard allowed, !paused, scope == selected else { return }
+        await takeFix()
+        try? await flushAndWait(check: {})
+    }
+    /// iOS gives a background task about 30 seconds, so a fix gets at most 10.
+    private func takeFix() async {
+        wantsFix = true
+        driver.refresh()
+        for _ in 0..<20 where wantsFix { try? await Task.sleep(for: .milliseconds(500)) }
+        wantsFix = false
+    }
     func flush(check externalCheck: @escaping () throws -> Void = {}) {
         guard !paused, binding?.backgroundAuthorized == true, let selected = scope, work == nil, canUseLocation else { return }
+        nextUpload?.cancel(); nextUpload = nil
         let operation = generation
         work = Task { [weak self] in
             guard let self else { return }
@@ -292,9 +366,13 @@ final class MobileDeviceLocation {
                 // Further events, foreground verification and refreshes resume it.
                 for _ in 0..<25 {
                     try check()
-                    guard let observation = try outbox.next(scope: selected) else { break }
-                    try await send(observation, selected, check)
-                    try check(); try outbox.acknowledge(observation.id, scope: selected)
+                    let batch = try outbox.batch(Self.batchSize, skipping: refused, scope: selected)
+                    if batch.isEmpty { break }
+                    lastUploadAt = now()
+                    let settled = try await send(batch, selected, check)
+                    try check()
+                    for id in settled { try outbox.acknowledge(id, scope: selected) }
+                    refused.formUnion(Set(batch.map(\.id)).subtracting(settled))
                 }
                 error = nil
             } catch MobileDeviceLocationTransport.Failure.collectionChanged { if generation == operation { disable(matching: selected) } }

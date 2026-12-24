@@ -480,6 +480,16 @@ These patterns show up again and again — default to them when unsure:
   margin of the viewport. Lists use the hook where they can, or the exported
   `sentinelShouldLoadMore` where they keep their own loading state. A new
   sentinel must not test `isIntersecting` alone.
+- **The next page is claimed once, in one shared place (2026-12-24).** The
+  scroll sentinel and **Load more** can fire within a few milliseconds of each
+  other, before React re-renders with `loading` set, so both asked for the same
+  page. `claimNextPage` in `remix/app/hooks/useLoadMoreSentinel.ts` marks the
+  list's live state as loading and returns the cursor once; the second caller
+  gets nothing. The components and schemas pages use it, and schemas' own copy
+  is gone. Why one place: the guard is easy to write wrongly against rendered
+  state, and two copies had already drifted in their tests. A list that keeps
+  its own cursor and loading state must take its next page through
+  `claimNextPage`, not test `loading` from the last render.
 
 **App platform (full-power app namespaces — `TODO/claude-todo/16-full-power-app-namespaces.md`, 2026-07-29)**
 - **Namespace = server-stamped scalar root `appId`, NOT the acl.** Users can
