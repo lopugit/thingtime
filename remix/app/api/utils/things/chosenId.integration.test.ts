@@ -6,7 +6,7 @@ import { waitToRetry } from '../../../tests/waitToRetry';
 
 // A new Thing may have an id that its maker chose. An id that a Thing had stays
 // with the account of that Thing after a deletion, and a credential with a limit
-// may use it again only for a Thing that this credential made or deleted. Needs a
+// may use it again only for a Thing that it made, or deleted and may also change. Needs a
 // disposable stack, TT_SHARED_TEST_URL, and its database, TT_SHARED_TEST_MONGO.
 const base = process.env.TT_SHARED_TEST_URL, mongo = process.env.TT_SHARED_TEST_MONGO;
 type Json = Record<string, any>;
@@ -149,9 +149,9 @@ test('a chosen id that a Thing had before', { skip: !base && 'Set TT_SHARED_TEST
 	});
 
 	const origin = 'https://chosen.example';
-	const app = async () => {
+	const app = async (scopes = ['profile', 'app-data']) => {
 		const { data } = await request('/api/v1/apps', 'POST', { name: 'Chosen', origins: [origin] }, owner);
-		const grant = (await request('/api/v1/oauth/authorize', 'POST', { clientId: data.app.clientId, origin, scope: 'profile app-data', scopes: ['profile', 'app-data'] }, owner)).data;
+		const grant = (await request('/api/v1/oauth/authorize', 'POST', { clientId: data.app.clientId, origin, scope: scopes.join(' '), scopes }, owner)).data;
 		assert.ok(grant.token, JSON.stringify(grant));
 		return { Authorization: `Bearer ${grant.token}` };
 	};
@@ -159,7 +159,7 @@ test('a chosen id that a Thing had before', { skip: !base && 'Set TT_SHARED_TEST
 		{ name: 'a token with a read limit', auth: () => mint(owner, { visibility: 'public' }) },
 		{ name: 'a token that changes only what it created', auth: () => mint(owner, { onlyCreatedThings: true }) },
 		{ name: 'a token that may only create', auth: () => mint(owner, {}, ['things.read', 'things.create']), createOnly: true },
-		{ name: 'an app with its own data', auth: app, more: { acl: ['tt:user'] } }
+		{ name: 'an app with its own data', auth: () => app(), more: { acl: ['tt:user'] } }
 	];
 	for (const { name, auth: connect, more, createOnly } of limited) await t.test(name, async (t) => {
 		const auth = await connect(), unlimited = await mint(owner, {}), ways = createOnly ? [post] : [post, put];
@@ -196,8 +196,9 @@ test('a chosen id that a Thing had before', { skip: !base && 'Set TT_SHARED_TEST
 			made(await make(auth, id), id);
 		}
 	});
-	await t.test('a token that may create and delete, but not change', async (t) => {
-		const auth = await mint(owner, {}, ['things.read', 'things.create', 'things.delete']);
+	const unchanging = ['things.read', 'things.create', 'things.delete'];
+	for (const [who, connect] of [['a token', () => mint(owner, {}, unchanging)], ['an app', () => app(['profile', ...unchanging.map((id) => `account.${id}`)])]] as const) await t.test(`${who} that may create and delete, but not change`, async (t) => {
+		const auth = await connect();
 		for (const kind of ['component', 'webpage', 'action']) await t.test(`does not use the id of a Thing of the owner that it deleted: ${kind}`, async () => {
 			const id = newId();
 			made(await post(owner, id, kind), id);
@@ -212,11 +213,15 @@ test('a chosen id that a Thing had before', { skip: !base && 'Set TT_SHARED_TEST
 			assert.notEqual((await request('/api/v1/things', 'PATCH', { id, crystal: { description: 'x' } }, auth)).status, 200);
 			await remove(auth, id);
 			await refused(auth, id, kind, {}, false);
+			assert.equal((await put(auth, id, kind)).status, 403);
 			assert.equal(await read(), null);
+			made(await post(owner, id, kind), id, 'the owner');
 		});
 		await t.test('uses the id of its own', async () => {
-			const id = await deleted(auth);
-			made(await post(auth, id), id);
+			for (const kind of ['component', 'webpage', 'action']) for (const by of [auth, owner]) {
+				const id = await deleted(auth, kind, {}, by);
+				made(await post(auth, id, kind), id);
+			}
 		});
 	});
 	await t.test('what is deleted with a Thing', async (t) => {
