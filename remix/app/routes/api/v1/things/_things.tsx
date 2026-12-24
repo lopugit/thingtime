@@ -202,6 +202,7 @@ export const loader = async ({ request }: { request: Request }) => {
   // An id, or a chosen URL name (`<name>` or `<username>/<name>`); an app reads by id only.
   const reference = (params.get('id') || '').trim();
   const id = app || !reference ? reference : await thingIdForReference(viewer, reference);
+  if (id === null) return json({ ok: false, error: 'Thing not found' }, { status: 404, headers: cors });
   if (['schemaId', 'parentId', 'builderApp'].some(key => params.getAll(key).length > 1)) return json({ ok: false, error: 'Crystal filters must be supplied once' }, { status: 400, headers: cors });
   if (params.has('builderApp') && params.get('builderApp') !== 'true') return json({ ok: false, error: 'builderApp must be true' }, { status: 400, headers: cors });
   if (id) {

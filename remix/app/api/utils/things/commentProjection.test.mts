@@ -62,6 +62,8 @@ const collection = {
   },
   countDocuments: async (query: any) => { reads.push({ query, count: true }); return rows.filter(row => matches(row, query)).length; },
   aggregate: (pipeline: any[]) => {
+    // The protected URL name of each projected Thing is no discussion content.
+    if (pipeline.some(stage => stage.$lookup?.as === 'urlName')) return { toArray: async () => [] };
     aggregates.push(pipeline);
     // Search candidates now join only ACL control rows before pagination. The
     // discussion paths above must still avoid aggregation/body hydration.
@@ -100,8 +102,7 @@ mock.module('../rateLimit/enforce', { namedExports: { enforceRateLimit: async ()
 const { listThings, getThing, countThings, getThings, getLibraryArchiveAction, setLibraryArchive, bulkThings } = await import('./things');
 const { loader } = await import('../../../routes/api/v1/things/_things.tsx');
 const { searchThings } = await import('./search');
-// The protected URL name rows of the projected Things are no discussion content.
-const readsChildren = (read: any) => !!read.query.targetId && read.query.thingtime !== 'url-name';
+const readsChildren = (read: any) => !!read.query.targetId;
 const date = new Date('2026-09-21T00:00:00Z');
 const doc = (id: string, extra: any = {}) => ({ shareId: id, ownerId: 'author', thingtime: ['data'], acl: ['tt:all'], crystal: {}, schemaVersion: 2, createdAt: date, updatedAt: date, ...extra });
 const comment = (id: string, extra: any = {}) => doc(id, { thingtime: ['post', 'comment'], targetId: 'root', acl: ['tt:inherit'], crystal: { text: id, richText: { blocks: [{ type: 'paragraph', data: { text: 'Rich text' } }] } }, ...extra });

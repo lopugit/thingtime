@@ -17,7 +17,7 @@ export const URL_NAME_THINGTIME = 'url-name';
 export const urlNameTag = (name: string) => `url-name:${name}`;
 export const urlNameKey = (ownerId: string, name: string) => thingUniqueKey('urlName', `${ownerId}:${name}`);
 
-export type UrlNameRow = { shareId: string; ownerId: string; targetId: string; crystal: { name: string; setAt: string } };
+export type UrlNameRow = { shareId: string; ownerId: string; targetId: string; createdAt: Date; crystal: { name: string; setAt: string } };
 
 export const urlNameDocument = (input: { ownerId: string; name: string; targetId: string; now: Date }) => ({
 	shareId: randomUUID(),
@@ -38,17 +38,45 @@ export const urlNameDocument = (input: { ownerId: string; name: string; targetId
 export const findUrlNameRow = async (ownerId: string, name: string, session?: any): Promise<UrlNameRow | null> =>
 	(await (await getThingsCollection()).findOne({ uniqueKeys: urlNameKey(ownerId, name), thingtime: URL_NAME_THINGTIME, ownerId } as any, session ? { session } : {})) as unknown as UrlNameRow | null;
 
-const newestFirst = (a: UrlNameRow, b: UrlNameRow) => b.crystal.setAt.localeCompare(a.crystal.setAt) || a.crystal.name.localeCompare(b.crystal.name);
+// `createdAt` is when the name was last set, so the child index
+// (`targetId, thingtime, createdAt, shareId`) already has the primary one first.
+const NEWEST_FIRST = { createdAt: -1, shareId: -1 } as const;
+const PAGE = 50;
 
-/** The names of one Thing, the primary one (most recently set) first. */
-export const listUrlNameRows = async (ownerId: string, targetId: string): Promise<UrlNameRow[]> =>
-	((await (await getThingsCollection()).find({ targetId, thingtime: URL_NAME_THINGTIME, ownerId } as any).toArray()) as unknown as UrlNameRow[]).sort(newestFirst);
+/** One page of the names of one Thing, the primary one first. */
+export const listUrlNameRows = async (ownerId: string, targetId: string, cursor?: string | null): Promise<{ rows: UrlNameRow[]; nextCursor: string | null } | null> => {
+	const after = cursor ? /^(\d{1,15})_([\w-]{1,64})$/.exec(cursor) : null;
+	if (cursor && !after) return null;
+	const createdAt = after && new Date(Number(after[1]));
+	const rows = (await (await getThingsCollection()).find({
+		targetId, thingtime: URL_NAME_THINGTIME, ownerId,
+		...(after ? { $or: [{ createdAt: { $lt: createdAt } }, { createdAt, shareId: { $lt: after[2] } }] } : {})
+	} as any).sort(NEWEST_FIRST).limit(PAGE + 1).toArray()) as unknown as UrlNameRow[];
+	const last = rows.length > PAGE ? rows[PAGE - 1] : null;
+	return { rows: rows.slice(0, PAGE), nextCursor: last && `${last.createdAt.getTime()}_${last.shareId}` };
+};
 
-/** The primary name of each of these Things, in one indexed read. */
-export const primaryUrlNames = async (things: any, docs: readonly { shareId: string; ownerId: string }[]): Promise<Map<string, string>> => {
-	const owners = new Map(docs.map((doc) => [doc.shareId, doc.ownerId]));
-	const rows = (await things.find({ targetId: { $in: [...owners.keys()] }, thingtime: URL_NAME_THINGTIME }, { projection: { ownerId: 1, targetId: 1, crystal: 1 } }).toArray()) as UrlNameRow[];
-	const names = new Map<string, string>();
-	for (const row of rows.sort(newestFirst)) if (owners.get(row.targetId) === row.ownerId && !names.has(row.targetId)) names.set(row.targetId, row.crystal.name);
-	return names;
+/** Every `<username>/<name>` that opens one of these Things, for the copy of an app. */
+export const urlNameReferences = async (docs: readonly { shareId: string; ownerId: string }[], usernameOf: (ownerId: string) => string | null | undefined): Promise<Map<string, string>> => {
+	const owners = new Map(docs.map((doc) => [doc.shareId, doc.ownerId])), ids = [...owners.keys()], found = new Map<string, string>();
+	const things = await getThingsCollection();
+	for (let from = 0; from < ids.length; from += 500)
+		for await (const row of things.find({ targetId: { $in: ids.slice(from, from + 500) }, thingtime: URL_NAME_THINGTIME } as any, { projection: { ownerId: 1, targetId: 1, 'crystal.name': 1 } }) as unknown as AsyncIterable<UrlNameRow>)
+			if (owners.get(row.targetId) === row.ownerId && usernameOf(row.ownerId)) found.set(`${usernameOf(row.ownerId)}/${row.crystal.name}`, row.targetId);
+	return found;
+};
+
+/** The primary name of each of these Things: one query, which reads one name row
+ * for each Thing however many names it has. */
+export const primaryUrlNames = async (things: any, ids: readonly string[]): Promise<Map<string, string>> => {
+	const rows = (await things.aggregate([
+		{ $match: { shareId: { $in: ids } } },
+		{ $project: { _id: 0, shareId: 1, ownerId: 1 } },
+		{ $lookup: {
+			from: things.collectionName, localField: 'shareId', foreignField: 'targetId', let: { owner: '$ownerId' }, as: 'urlName',
+			pipeline: [{ $match: { thingtime: URL_NAME_THINGTIME, $expr: { $eq: ['$ownerId', '$$owner'] } } }, { $sort: NEWEST_FIRST }, { $limit: 1 }, { $project: { _id: 0, name: '$crystal.name' } }]
+		} },
+		{ $match: { 'urlName.0': { $exists: true } } }
+	]).toArray()) as { shareId: string; urlName: { name: string }[] }[];
+	return new Map(rows.map((row) => [row.shareId, row.urlName[0].name]));
 };

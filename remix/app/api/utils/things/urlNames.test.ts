@@ -9,7 +9,7 @@ import { socialMetaFromPreview } from '../meta/socialMeta';
 import { socialPreviewFromPublicWebpage } from '../meta/socialPreview';
 import { createUrlNamesHandler } from '~/routes/api/v1/things/url-names/_url-names';
 import { urlNameDocument } from './urlNameRows';
-import { normalizeUrlName, parseOwnedUrlName, thingReferenceOf, urlNamePath, urlNameProblem } from './urlNameRules';
+import { addressReferences, normalizeUrlName, parseOwnedUrlName, parseThingAddress, thingReferenceOf, urlNamePath, urlNameProblem } from './urlNameRules';
 
 const ID = '7f1b1c52-3d0e-4d2e-9d5c-0d6f3e2a1b4c';
 
@@ -28,6 +28,18 @@ test('references and addresses', () => {
 	assert.equal(thingReferenceOf({}), undefined);
 	assert.equal(urlNamePath(['webpage'], 'route-planner'), '/p/route-planner');
 	assert.equal(urlNamePath(['data'], 'notes', 'ada'), '/thing/ada/notes');
+});
+
+test('a path is read as one address, with or without a username', () => {
+	assert.deepEqual(parseThingAddress(`/thing/${ID}`), { base: 'thing', reference: ID });
+	assert.deepEqual(parseThingAddress('/p/ada/route-planner/'), { base: 'p', reference: 'ada/route-planner' });
+	assert.deepEqual(parseThingAddress('/thing/ada%2Froute-planner'), { base: 'thing', reference: 'ada/route-planner' });
+	for (const path of ['/p/', '/p', '/post/ada/note', '/p/a/b/c', '/profile/ada', '/x/p/ada', '/thing/%E0%A4%A']) assert.equal(parseThingAddress(path), null, path);
+});
+
+test('the owner sees the address that opens for everybody', () => {
+	assert.deepEqual(addressReferences(ID, 'route-planner', 'ada'), ['ada/route-planner', 'route-planner', ID]);
+	assert.deepEqual(addressReferences(ID, undefined, 'ada'), [ID]);
 });
 
 test('a shared link uses the full name, except for a Thing that opens by its exact link', () => {

@@ -6,7 +6,7 @@ import { quietStatusText, quietStyle } from '~/theme/quiet';
 import { useLopu } from '../Lopu/useLopu';
 import { QuietButton, QuietCopy, QuietRow } from '../Quiet';
 import { sharePathForThing } from './audienceCore';
-import { listUrlNames, releaseUrlName, setUrlName, UrlNameError, type UrlNamesTarget } from './urlNames.client';
+import { listUrlNames, releaseUrlName, setUrlName, UrlNameError, type UrlNamesPage, type UrlNamesTarget } from './urlNames.client';
 
 // Save and Copy are one width, so the two fields line up.
 const BESIDE_FIELD = { 'min-width': '64px' };
@@ -21,6 +21,7 @@ const showEnd = (field: HTMLInputElement | null) => {
 export function UrlNameControl({ thing, username, primary = false, inputRef }: { inputRef?: React.Ref<HTMLInputElement>; thing: UrlNamesTarget; username: string; primary?: boolean }) {
 	const lopu = useLopu();
 	const [names, setNames] = React.useState<PublicUrlName[] | null>(null);
+	const [cursor, setCursor] = React.useState<string | null>(null);
 	const [draft, setDraft] = React.useState('');
 	const [busy, setBusy] = React.useState(false);
 	const [error, setError] = React.useState<UrlNameError | null>(null);
@@ -32,11 +33,16 @@ export function UrlNameControl({ thing, username, primary = false, inputRef }: {
 		active.current = true;
 		return () => { active.current = false; };
 	}, []);
+	const show = (next: UrlNamesPage) => {
+		setNames(next.names);
+		setCursor(next.nextCursor);
+		setDraft(next.names[0]?.name ?? '');
+	};
 	React.useEffect(() => {
 		const controller = new AbortController();
 		setError(null);
 		listUrlNames(thing.id, controller.signal).then(
-			(next) => { if (!controller.signal.aborted) { setNames(next); setDraft(next[0]?.name ?? ''); } },
+			(next) => { if (!controller.signal.aborted) show(next); },
 			(failure) => { if (!controller.signal.aborted) setError(failure instanceof UrlNameError ? failure : new UrlNameError('Could not load the URL names')); }
 		);
 		return () => controller.abort();
@@ -51,17 +57,16 @@ export function UrlNameControl({ thing, username, primary = false, inputRef }: {
 	const address = origin + (saved && !byLinkOnly ? urlNamePath(thing.thingtime, saved, username) : sharePathForThing({ ...thing, id: thing.id }));
 	const preview = name && !problem ? origin + urlNamePath(thing.thingtime, name, username) : null;
 
-	const run = async (operation: () => Promise<PublicUrlName[]>, done: string) => {
+	const run = async (operation: () => Promise<UrlNamesPage>, done?: string) => {
 		if (busy) return;
 		setBusy(true);
 		setError(null);
 		try {
 			const next = await operation();
 			if (!active.current) return;
-			setNames(next);
-			setDraft(next[0]?.name ?? '');
+			show(next);
 			setReleasing(null);
-			lopu({ title: done, status: 'success' });
+			if (done) lopu({ title: done, status: 'success' });
 		} catch (failure) {
 			if (active.current) setError(failure instanceof UrlNameError ? failure : new UrlNameError('Could not change the URL name'));
 		} finally {
@@ -152,6 +157,10 @@ export function UrlNameControl({ thing, username, primary = false, inputRef }: {
 					)}
 				</QuietRow>
 			))}
+			{cursor ? <Box><QuietButton weight="buttonQuiet" disabled={busy} onClick={() => void run(async () => {
+				const more = await listUrlNames(thing.id, undefined, cursor);
+				return { ...more, names: [...names!, ...more.names] };
+			})}>Show more names</QuietButton></Box> : null}
 		</Box>
 	);
 }

@@ -6,7 +6,7 @@ import { viewerOf } from '~/api/utils/things/things';
 import { listUrlNames, releaseUrlName, setUrlName } from '~/api/utils/things/urlNames';
 
 // The chosen names in the address of an owned Thing (things/urlNames.ts).
-//   GET  ?id=                                     its names, the primary one first
+//   GET  ?id=&cursor=                             a page of its names, the primary one first
 //   POST { operation: 'set', id, name, from? }    give, or with `from` move, a name
 //   POST { operation: 'release', name }           free a name
 const text = (value: unknown): value is string => typeof value === 'string' && !!value.trim();
@@ -35,8 +35,8 @@ export const createUrlNamesHandler = (dependencies = { resolveActor, enforceRate
 		const params = new URL(request.url).searchParams;
 		if (!mutation) {
 			const id = params.get('id');
-			if (params.size !== 1 || !text(id)) return json({ ok: false, error: 'Supply one exact Thing id' }, { status: 400 });
-			const listed = await dependencies.listUrlNames(viewer, id.trim());
+			if (params.size !== (params.has('cursor') ? 2 : 1) || !text(id)) return json({ ok: false, error: 'Supply one exact Thing id' }, { status: 400 });
+			const listed = await dependencies.listUrlNames(viewer, id.trim(), params.get('cursor'));
 			return listed.ok === false ? json({ ok: false, error: listed.error }, { status: listed.status }) : json(listed);
 		}
 		const body = params.size ? null : await readJsonBody(request, JSON_BODY_WITHOUT_APPLICATION_LIMIT);

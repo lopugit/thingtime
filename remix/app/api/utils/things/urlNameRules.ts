@@ -34,9 +34,26 @@ export const parseOwnedUrlName = (reference: string): { username: string; name: 
 	return parts.length === 2 && parts[0] && !urlNameProblem(parts[1]) ? { username: parts[0].toLowerCase(), name: parts[1] } : null;
 };
 
+/** What a Thing's address names: `/p/<id>`, `/thing/<username>/<name>` and so on.
+ * The one parser for these paths; `reference` is what the read APIs take as id. */
+export const parseThingAddress = (path: string): { base: 'p' | 't' | 'thing' | 'post' | 'media'; reference: string } | null => {
+	const found = /^\/(p|t|thing|post|media)\/([^/?#]+)(?:\/([^/?#]+))?\/?$/.exec(path);
+	// Only the name routes have a second part.
+	if (!found || (found[3] && ['post', 'media'].includes(found[1]))) return null;
+	try {
+		return { base: found[1] as 'p', reference: found.slice(2, 4).filter(Boolean).map(decodeURIComponent).join('/') };
+	} catch {
+		return null;
+	}
+};
+
 /** The route segment(s) of a page: `/p/:id`, or `/p/:username/:name`. */
 export const thingReferenceOf = (params: Readonly<Record<string, string | undefined>>): string | undefined =>
 	params.id ?? (params.username && params.name ? `${params.username}/${params.name}` : undefined);
+
+/** Every reference that opens one Thing for its owner; the first is the address to show. */
+export const addressReferences = (id: string, name?: string, username?: string | null): string[] =>
+	name && username ? [`${username}/${name}`, name, id] : [id];
 
 /** Every reader has one page for names: a webpage opens live, any other Thing on
  * its own page. */

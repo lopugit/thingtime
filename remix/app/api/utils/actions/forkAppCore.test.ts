@@ -94,6 +94,15 @@ test('links and ids follow the copy; words, files and other sites do not', () =>
 	assert.deepEqual(rewriteAppLinks({ a: [{ href: '/p/board' }, 3, null], [id]: true, board: 1, '/p/board': 2 }, links), { a: [{ href: '/p/new-board' }, 3, null], [copy]: true, board: 1, '/p/new-board': 2 });
 });
 
+test('a link with a username and a URL name follows the copy as a whole', () => {
+	const links = { ids: new Map(), pages: new Map([['ada', 'new-ada'], ['ada/board', 'new-board']]) };
+	const link = (value: string) => rewriteAppLinks(value, links);
+	assert.equal(link('/p/ada/board?tab=1'), '/p/new-board?tab=1');
+	assert.equal(link('Open "/thing/ada/board"'), 'Open "/thing/new-board"');
+	assert.equal(link('/p/ada'), '/p/new-ada');
+	for (const same of ['/p/ada/other', '/p/bob/board', 'https://example.com/p/ada/board']) assert.equal(link(same), same);
+});
+
 test('each kind of part names the copy in its own way', () => {
 	const id = 'a1b2c3d4-0000-4000-8000-000000000001', copy = 'b1b2c3d4-0000-4000-8000-000000000002';
 	const links = { ids: new Map([[id, copy]]), pages: new Map([['help', copy]]) };

@@ -19,7 +19,9 @@ export class UrlNameError extends Error {
 	}
 }
 
-const send = async (init: RequestInit & { query?: string }): Promise<PublicUrlName[]> => {
+export type UrlNamesPage = { names: PublicUrlName[]; nextCursor: string | null };
+
+const send = async (init: RequestInit & { query?: string }): Promise<UrlNamesPage> => {
 	const { query = '', ...request } = init;
 	let response: Response;
 	let data: any;
@@ -33,14 +35,22 @@ const send = async (init: RequestInit & { query?: string }): Promise<PublicUrlNa
 	}
 	if (!response.ok || !data?.ok || !Array.isArray(data.names))
 		throw new UrlNameError(typeof data?.error === 'string' ? data.error : 'Could not change the URL name', data?.heldBy);
-	return data.names;
+	return { names: data.names, nextCursor: data.nextCursor ?? null };
 };
-const change = async (id: string, body: Record<string, string>): Promise<PublicUrlName[]> => {
-	const names = await send({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-	window.dispatchEvent(new CustomEvent<UrlNamesChange>(URL_NAMES_CHANGED, { detail: { id, urlName: names[0]?.name } }));
-	return names;
+const change = async (id: string, body: Record<string, string>): Promise<UrlNamesPage> => {
+	const page = await send({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+	window.dispatchEvent(new CustomEvent<UrlNamesChange>(URL_NAMES_CHANGED, { detail: { id, urlName: page.names[0]?.name } }));
+	return page;
 };
 
-export const listUrlNames = (id: string, signal: AbortSignal) => send({ query: `?${new URLSearchParams({ id })}`, signal });
+export const listUrlNames = (id: string, signal?: AbortSignal, cursor?: string) => send({ query: `?${new URLSearchParams({ id, ...(cursor ? { cursor } : {}) })}`, signal });
 export const setUrlName = (id: string, name: string, from?: string) => change(id, { operation: 'set', id, name, ...(from ? { from } : {}) });
 export const releaseUrlName = (id: string, name: string) => change(id, { operation: 'release', name });
+
+/** The id behind a reference from a pasted link: `<username>/<name>` is read, an
+ * id stays as it is. Null when the name opens nothing for this person. */
+export const thingIdOf = async (reference: string): Promise<string | null> => {
+	if (!reference.includes('/')) return reference;
+	const response = await fetch(`/api/v1/things?${new URLSearchParams({ id: reference })}`, { credentials: 'same-origin', cache: 'no-store' });
+	return response.ok ? ((await response.json()).thing?.id ?? null) : null;
+};

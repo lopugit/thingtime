@@ -1687,6 +1687,9 @@ export const createThing = async (
     ? input.shareId
     : sanitizeShareId(input.shareId);
   if (isFail(shareId)) return shareId;
+  // `/thing/<username>/…` is the address of that account's Things.
+  const account = shareId?.includes('/') ? await findUserByUsername(shareId.slice(0, shareId.indexOf('/'))) : null;
+  if (account && String(account._id) !== ownerId) return fail(400, 'An id cannot start with the username of another account and a slash. Choose another id, or leave it out to get one.');
   const credential = limitedCredential(viewer, app);
   const nameHeld = await limitedNameFail(viewer, app, ownerId, validated.thingtime, validated.crystal, null, shareId);
   if (nameHeld) return nameHeld;
@@ -3193,7 +3196,10 @@ export const toPublicThings = async (docs: ThingDoc[], viewerInput: string | Vie
   const archiveProjection = includeLibraryArchive && !!viewer?.id && !viewer.pat && !isCustomMongoEndpointActive();
   const [profiles, audiences, executionStates, appMark, urlNames] = await Promise.all([resolveProfiles(docs.map((doc) => doc.ownerId)), resolveAudience ? resolvePublicAudiences(docs, viewer) : Promise.resolve(new Map<string, ResolvedAudience>()), contentExecutionStates(docs),
     getThingsCollection().then((things) => appDataMarks(things, docs, viewer?.id)),
-    getThingsCollection().then((things) => primaryUrlNames(things, docs))]);
+    getThingsCollection().then((things) => primaryUrlNames(things, docs.map((doc) => doc.shareId)))]);
+  // An exact-link Thing tells its name to its owner only, also when it takes that audience from its parent.
+  const inherited = docs.filter((doc) => urlNames.has(doc.shareId) && viewer?.id !== doc.ownerId && aclOf(doc).includes(ACL_INHERIT));
+  if (inherited.length) for (const [id, { acl }] of await resolvePublicAudiences(inherited, viewer)) if (acl.includes(ACL_HIDDEN)) urlNames.delete(id);
   return Promise.all(docs.map(async (doc) => {
     // token grants are owner-facing management data, not audience — only the
     // owner's own credentials (session or their tokens) see them
@@ -3341,9 +3347,12 @@ export const findNameableThing = async (viewer: Viewer, id: string, session?: an
  * before the key of one. Null for the owner. */
 export const urlNameWriteFail = async (viewer: Viewer, heldTargetId: string | null, taking: string | null, session?: any): Promise<Fail | null> => {
   if (!viewer?.pat || !(changesAreLimited(viewer) || tokenLimitsReads(viewer) || viewer.pat.noReads)) return null;
-  if (heldTargetId && !(await findNameableThing(viewer, heldTargetId, session)))
-    return fail(403, 'This token may not use this name: it opens a Thing the token may not change. Choose another one.');
-  return taking ? limitedNameFail(viewer, null, viewer.id, ['webpage'], { pageKey: taking }, null) : null;
+  // One answer for a name, an id and a key, so it does not say which of them the token cannot see.
+  const refused = fail(403, 'This name is not available to this token. Choose another one.');
+  if (heldTargetId && !(await findNameableThing(viewer, heldTargetId, session))) return refused;
+  if (!taking) return null;
+  if (!(await findNameableThing(viewer, taking, session)) && (await (await getThingsCollection()).findOne({ shareId: taking, ownerId: viewer.id } as any, { session, projection: { _id: 1 } }))) return refused;
+  return (await limitedNameFail(viewer, null, viewer.id, ['webpage'], { pageKey: taking }, null)) ? refused : null;
 };
 
 const aclManagementDoc = async (things: any, viewer: Viewer, id: string, session?: any, family: GrantFamily = 'audience'): Promise<ThingDoc | Fail> => {

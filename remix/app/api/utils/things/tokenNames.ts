@@ -41,11 +41,12 @@ export const takesHeldName = async (save: {
 	shareId?: string | null;
 	mayChange: (holder: ThingDoc) => Promise<boolean>;
 }): Promise<boolean> => {
-	// An id opens before a URL name, so a new Thing may not take the owner's name as its id.
-	const named = save.shareId ? await findUrlNameRow(save.ownerId, save.shareId) : null;
-	if (named) {
-		const holder = (await (await getThingsCollection()).findOne({ shareId: named.targetId, ownerId: save.ownerId } as any)) as unknown as ThingDoc | null;
-		if (!holder || !(await save.mayChange(holder))) return true;
+	// An id opens before a URL name, and for other people so does a page key.
+	const pageKey = save.kinds.includes('webpage') && save.crystal?.pageKey !== save.previous?.crystal?.pageKey ? save.crystal?.pageKey : null;
+	for (const wanted of new Set([save.shareId, pageKey])) {
+		const named = typeof wanted === 'string' && wanted ? await findUrlNameRow(save.ownerId, wanted) : null;
+		const holder = named && ((await (await getThingsCollection()).findOne({ shareId: named.targetId, ownerId: save.ownerId } as any)) as unknown as ThingDoc | null);
+		if (holder && !(await save.mayChange(holder))) return true;
 	}
 	for (const { kind, path, of } of NAMES) {
 		if (!save.kinds.includes(kind)) continue;

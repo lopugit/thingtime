@@ -18,8 +18,8 @@ const request = async (path: string, method = 'GET', body?: Json, auth: Auth = {
 		await waitToRetry(response);
 	}
 };
-const signUp = async (): Promise<{ username: string; auth: Auth }> => {
-	const username = `urln${randomUUID().replace(/-/g, '').slice(0, 14)}`;
+const newUsername = () => `urln${randomUUID().replace(/-/g, '').slice(0, 14)}`;
+const signUp = async (username = newUsername()): Promise<{ username: string; auth: Auth }> => {
 	const response = await fetch(`${base}/api/v1/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, email: `${username}@example.invalid`, password: `${randomUUID()}Aa1!` }) });
 	assert.equal(response.ok, true, `sign-up ${response.status}`);
 	return { username, auth: { Cookie: response.headers.getSetCookie().map((cookie) => cookie.split(';')[0]).join('; ') } };
@@ -45,6 +45,7 @@ const opens = async (reference: string, expected: string | null, auth: Auth = {}
 	assert.equal(await page(reference, auth), expected, `page ${reference}`);
 	assert.equal(await thing(reference, auth), expected, `thing ${reference}`);
 };
+const made = (answer: Answer) => { assert.equal(answer.status, 201, JSON.stringify(answer.data)); return answer.data.thing; };
 const PRIVATE = ['tt:user'], PUBLIC = ['tt:all'], LINK = ['tt:hidden'];
 const next = () => `name-${randomUUID().slice(0, 8)}-x`;
 const ok = (answer: Answer, label = '') => { assert.equal(answer.status, 200, `${label} ${answer.status} ${JSON.stringify(answer.data)}`); return answer.data; };
@@ -201,6 +202,115 @@ test('URL names', { skip: !base && 'Set TT_SHARED_TEST_URL to a disposable stack
 		await opens(name, null, ada.auth);
 		ok(await set(ada.auth, after.id, name));
 		await opens(name, after.id);
+	});
+
+	await t.test('nobody answers at the address of another account', async () => {
+		const put = (auth: Auth, id: string) => request('/api/v1/things', 'PUT', { id, thingtime: ['webpage'], crystal: { name: 'Chosen id', blocks: [] }, acl: PUBLIC }, auth);
+		const preview = async (path: string) => JSON.stringify((await request(`/api/v1/social-previews?${new URLSearchParams({ path })}`)).data).includes('Chosen id');
+		// Bob had these ids before anybody had the username.
+		const username = newUsername(), id = `${username}/route-planner`;
+		made(await put(bob.auth, id));
+		await opens(id, id);
+		const cleo = await signUp(username), name = next();
+		for (const auth of [{}, bob.auth, cleo.auth]) await opens(id, null, auth);
+		await opens(id.toUpperCase().replace('ROUTE-PLANNER', 'route-planner'), null);
+		assert.deepEqual(await request(`/api/v1/things?id=${id}`), await request(`/api/v1/things?id=${username}/${next()}`));
+		assert.equal(await preview(`/thing/${id}`), false);
+		assert.equal(await preview(`/p/${id}`), false);
+		// The account's own slash id works, and its name is before it.
+		const own = `${username}/own-page`;
+		made(await put(cleo.auth, own));
+		await opens(own, own);
+		assert.equal(await preview(`/thing/${own}`), true);
+		const named = await save(cleo.auth, PUBLIC);
+		ok(await set(cleo.auth, named.id, 'own-page'));
+		await opens(own, named.id);
+		ok(await release(cleo.auth, 'own-page'));
+		await opens(own, own);
+		// A name that is private, by link only or free leaves nothing for somebody else.
+		for (const wanted of [`${username}/${name}`, `${username.toUpperCase()}/${name}`, `${username}/a/b`]) {
+			const refused = await put(bob.auth, wanted);
+			assert.equal(refused.status, 400, wanted);
+			assert.match(refused.data.error, /username of another account/);
+			assert.equal((await request('/api/v1/things', 'POST', { id: wanted, thingtime: ['data'], crystal: {}, acl: PUBLIC }, bob.auth)).data.thing?.id === wanted, false);
+		}
+		// Without such an account a slash id is an ordinary id.
+		const plain = `${newUsername()}/page`;
+		made(await put(bob.auth, plain));
+		await opens(plain, plain);
+	});
+
+	await t.test('a Thing with many names', async () => {
+		const [mine, other] = [await save(ada.auth, PUBLIC), await save(ada.auth, PUBLIC)], names: string[] = [];
+		for (let index = 0; index < 53; index += 1) { names.unshift(next()); ok(await set(ada.auth, mine.id, names[0])); }
+		const otherName = next();
+		ok(await set(ada.auth, other.id, otherName));
+		const first = ok(await list(ada.auth, mine.id));
+		assert.equal(first.names.length, 50);
+		const second = ok(await request(`${NAMES}?${new URLSearchParams({ id: mine.id, cursor: first.nextCursor })}`, 'GET', undefined, ada.auth));
+		assert.equal(second.nextCursor, null);
+		assert.deepEqual([...first.names, ...second.names].map((row: Json) => row.name), names);
+		assert.deepEqual([...first.names, ...second.names].filter((row: Json) => row.primary).map((row: Json) => row.name), [names[0]]);
+		assert.equal((await request(`${NAMES}?id=${mine.id}&cursor=bad`, 'GET', undefined, ada.auth)).status, 400);
+		const both = (await request(`/api/v1/things?${new URLSearchParams({ ids: JSON.stringify([mine.id, other.id]) })}`, 'GET', undefined, bob.auth)).data.things;
+		assert.deepEqual(both.map((row: Json) => row.urlName), [names[0], otherName]);
+		assert.equal((await request(`/api/v1/things?id=${mine.id}`, 'DELETE', undefined, ada.auth)).status, 200);
+		await opens(names[52], null, ada.auth);
+	});
+
+	await t.test('a page key and a URL name with the same text', async () => {
+		const [closed, held, key] = [await save(ada.auth, PRIVATE), next(), next()];
+		ok(await set(ada.auth, closed.id, held));
+		const limited = await mint(ada.auth, { visibility: 'public' }), open = await save(ada.auth, PUBLIC);
+		const refusals = [
+			await request('/api/v1/things', 'POST', { thingtime: ['webpage'], crystal: { name: 'Shadow', blocks: [], pageKey: held }, acl: PUBLIC }, limited),
+			await request('/api/v1/things', 'PATCH', { id: open.id, crystal: { name: 'Shadow', blocks: [], pageKey: held } }, limited)
+		];
+		assert.deepEqual(refusals.map(({ status }) => status), [403, 403]);
+		ok(await request('/api/v1/things', 'POST', { thingtime: ['webpage'], crystal: { name: 'Free', blocks: [], pageKey: next() }, acl: PUBLIC }, limited));
+		// For other people a shared page key is before a shared name; the full address is not affected.
+		const mine = await save(ada.auth, PUBLIC), keyed = await save(bob.auth, PUBLIC, { pageKey: key });
+		ok(await set(ada.auth, mine.id, key));
+		assert.equal(await page(key), keyed.id);
+		assert.equal(await page(key, ada.auth), mine.id);
+		await opens(`${ada.username}/${key}`, mine.id);
+	});
+
+	await t.test('one refusal for a limited token', async () => {
+		const id = next(), limited = await mint(ada.auth, { visibility: 'public' }), open = await save(ada.auth, PUBLIC), closed = await save(ada.auth, PRIVATE), held = next();
+		made(await request('/api/v1/things', 'PUT', { id, thingtime: ['webpage'], crystal: { name: 'Private', blocks: [] }, acl: PRIVATE }, ada.auth));
+		ok(await set(ada.auth, closed.id, held));
+		const key = (await save(ada.auth, PRIVATE, { pageKey: next() })).crystal.pageKey;
+		const [first, ...others] = [await set(limited, open.id, id), await set(limited, open.id, held), await set(limited, open.id, key)];
+		assert.equal(first.status, 403);
+		for (const other of others) assert.deepEqual(other, first);
+	});
+
+	await t.test('a comment under a post that opens by its link', async () => {
+		for (const [acl, shown] of [[PUBLIC, true], [LINK, false]] as const) {
+			const post = (await request('/api/v1/things', 'POST', { thingtime: ['post'], crystal: { type: 'text', text: 'Root' }, acl }, ada.auth)).data.post, name = next();
+			const said = await request('/api/v1/things/comment', 'POST', { id: post.id, text: 'Named' }, ada.auth), id = said.data.comment?.id;
+			assert.ok(id, JSON.stringify(said.data));
+			ok(await set(ada.auth, id, name));
+			const read = async (auth: Auth) => {
+				const { data } = await request(`/api/v1/things?id=${id}`, 'GET', undefined, auth);
+				assert.equal(data.thing?.id, id, JSON.stringify(data));
+				return data.thing.urlName;
+			};
+			assert.equal(await read(ada.auth), name);
+			assert.equal(await read(bob.auth), shown ? name : undefined);
+			assert.equal(await read({}), shown ? name : undefined);
+		}
+	});
+
+	await t.test('a name set while its Thing is deleted stays usable', async () => {
+		for (let round = 0; round < 5; round += 1) {
+			const [gone, after, name] = [await save(ada.auth, PUBLIC), await save(ada.auth, PUBLIC), next()];
+			await Promise.all([set(ada.auth, gone.id, name), request(`/api/v1/things?id=${gone.id}`, 'DELETE', undefined, ada.auth)]);
+			await opens(`${ada.username}/${name}`, null, ada.auth);
+			ok(await set(ada.auth, after.id, name));
+			await opens(`${ada.username}/${name}`, after.id);
+		}
 	});
 
 	await t.test('any kind of Thing', async () => {

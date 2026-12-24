@@ -28,8 +28,8 @@ import { idComesFirst, selectComponent } from './componentResolutionCore';
 import { contentExecutionHeld } from '../things/contentExecutionGate';
 import { givesWay, nameOrderStages } from '../things/nameOrder';
 import { lendsAudience } from '../things/sharedParts';
-import { thingByOwnedUrlName, thingBySharedUrlName } from '../things/urlNames';
-import { parseOwnedUrlName, urlNameProblem } from '../things/urlNameRules';
+import { thingAtAccountAddress, thingByOwnUrlName, thingBySharedUrlName } from '../things/urlNames';
+import { urlNameProblem } from '../things/urlNameRules';
 
 // Read model for the block-based site builder: resolve ONE webpage thing
 // (a standalone /p/ page by shareId, the site page bound to an app route, or
@@ -299,11 +299,14 @@ export const resolveWebpage = async (
 	if (!id) return fail(400, 'Pass id=<shareId>, path=</route>, or global=1');
 	// A chosen URL name (things/urlNames.ts): `<username>/<name>`, or the viewer's
 	// own `<name>`. It opens a page only for a viewer who can already see it.
-	const ownNamed = await thingByOwnedUrlName(viewer, id);
-	const named = ownNamed?.thingtime?.includes('webpage') ? ownNamed : null;
-	if (parseOwnedUrlName(id)) {
-		return named ? resultFor(viewer, named, viewer?.id && named.ownerId === viewer.id ? 'user' : 'system') : fail(404, 'Webpage not found');
+	const addressed = await thingAtAccountAddress(viewer, id);
+	if (addressed !== undefined) {
+		if (!addressed?.thingtime?.includes('webpage')) return fail(404, 'Webpage not found');
+		// A name is not the exact link; the id of the page is.
+		return resultFor(addressed.shareId === id ? withThingLink(viewer, id) : viewer, addressed, viewer?.id && addressed.ownerId === viewer.id ? 'user' : 'system');
 	}
+	const ownNamed = await thingByOwnUrlName(viewer, id);
+	const named = ownNamed?.thingtime?.includes('webpage') ? ownNamed : null;
 	if ((id.length > MAX_SHARE_ID_LOOKUP_CHARS && urlNameProblem(id)) || /[$\s]/.test(id)) return fail(400, 'id must be a webpage shareId');
 
 	const collection = await getThingsCollection();

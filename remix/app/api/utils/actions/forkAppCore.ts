@@ -120,10 +120,11 @@ export const copiedActivation = (page: ThingDoc, docs: ReadonlyMap<string, Thing
 
 // A chosen id such as "home" can be an ordinary word on another site.
 const GENERATED_ID = /^(?=.*\d)[\w-]{20,}$/;
-const ADDRESS = /\/(?:p|t|thing|post)\/[\w-]+|\/(?:builder|things)\?[^"'\s)#]*/g;
-const ADDRESS_ID = /(^\/\w+\/|[?&](?:page|thing|app|folder)=)([\w-]+)/g;
+const ADDRESS = /\/(?:p|t|thing|post)\/[\w-]+(?:\/[\w-]+)?|\/(?:builder|things)\?[^"'\s)#]*/g;
+const ADDRESS_ID = /(^\/\w+\/|[?&](?:page|thing|app|folder)=)([\w-]+(?:\/[\w-]+)?)/g;
 
-/** The new id for each copied part and folder, and for each copied page's key. */
+/** The new id for each copied part and folder, and for each copied page's key and
+ * each part's `<username>/<name>`. */
 type Lookup = Pick<ReadonlyMap<string, string>, 'get'>;
 export type AppLinks = { ids: Lookup; pages: Lookup };
 
