@@ -4,7 +4,7 @@ const HEADING = '🦄 Lopu transcription\n\n';
 let text: string, reply: () => Response, enabled: boolean, privateSource: boolean, row: any, chats: number, calls: number, fail: boolean;
 const things = {
   find(filter: any) { const rows = filter.thingtime === 'comment' ? [{ shareId: 'comment', thingtime: ['comment'], crystal: { text } }] : row.crystal.handoffStatus === filter['crystal.handoffStatus'] && (!filter['crystal.handoffReason'] || filter['crystal.handoffReason'] === row.crystal.handoffReason) ? [structuredClone(row)] : []; return { sort() { return this; }, limit() { return this; }, toArray: async () => rows }; },
-  async findOne() { return null; },
+  async findOne(filter: any) { return filter.thingtime === 'lopu-recording-job' ? structuredClone(row) : null; },
   async updateMany(filter: any) { const again = filter.$or[1]; if (!row.crystal.handoffStatus || (row.crystal.handoffStatus === 'needs-attention' && again['crystal.handoffReason'].$in.includes(row.crystal.handoffReason))) { row.crystal.handoffStatus = 'queued'; delete row.crystal.handoffReason; } },
   async updateOne(filter: any, update: any) { if (filter['crystal.handoffStatus'] && row.crystal.handoffStatus !== filter['crystal.handoffStatus']) return { matchedCount: 0 }; for (const [key, value] of Object.entries(update.$set || {})) { if (key.startsWith('crystal.')) row.crystal[key.slice(8)] = value; } return { matchedCount: 1 }; }
 };
