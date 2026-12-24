@@ -848,6 +848,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-25: **A stopped server now ends.** The built server closed its port on
+  SIGTERM or Ctrl+C, but its database connections kept the process alive, so
+  test servers stayed in memory. It now finishes open requests, for up to 5
+  seconds, and then exits with code 0. The live site, the dev server and the
+  desktop app do not use this code. **Claude (AI)**
 - 2026-12-25: **Builder Edit shows the live page.** Edit now draws the same page
   as View, with its data: the matching branch of each condition, every list row,
   maps, effects and the page's activation. Everything stays selectable, and a

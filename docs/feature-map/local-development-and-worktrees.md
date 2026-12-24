@@ -187,6 +187,13 @@ patch. For a live reply without model credits, use `LOPU_CHAT_PROVIDER=test`
 and a local admin account. Grant it local test credits through
 `POST /api/v1/admin/lopu/credits`.
 
+## Stopping the built server
+
+`srvx` inside Nitro owns SIGTERM and SIGINT for `node .output/server/index.mjs`.
+`remix/patches/srvx@0.11.22.patch` makes the process exit after the graceful
+close. Run `test:dependencies` (`scripts/server-stop.test.mjs`) when you change
+the Nitro or `srvx` version.
+
 ## Commander native background indexing
 
 `Commander/apps/daemon/src/services/indexing.ts` schedules coalesced subtree updates and periodic full reconciliation;
