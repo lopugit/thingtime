@@ -231,7 +231,7 @@ passed('reads return approved fields only, and search applies the scope before p
 // A search by folder: written in the program, or named by an approved rule.
 const shelf = await create(owner, 'folder', { name: 'Shelf' });
 const shelved = await data(owner, taskSchema, { title: 'Shelved', priority: 'low', secret: 'x' }, { folderId: shelf.id });
-const inFolder = async (folderId: string) => act('In folder', ['folder'], [{ op: 'things.search', schema: taskSchema.id, folderId }, { op: 'return', value: '$step.1' }], reader);
+const inFolder = async (folderId: unknown) => act('In folder', ['folder'], [{ op: 'things.search', schema: taskSchema.id, folderId }, { op: 'return', value: '$step.1' }], reader);
 const literalFolder = await inFolder(shelf.id), chosenFolder = await inFolder('$input.folder');
 for (const action of [literalFolder, chosenFolder]) { await grant(action.id, [`tt:user/${member.username}`]); await approve(action.id, { read: [{ schemaId: taskSchema.id, fields: ['title'] }] }); }
 const onShelf = [{ id: shelved.id, crystal: { title: 'Shelved' } }];
@@ -242,6 +242,18 @@ await approve(chosenFolder.id, { read: [{ schemaId: taskSchema.id, folderId: she
 assert.deepEqual((await run(member, chosenFolder.id, { folder: shelf.id })).data.result, onShelf);
 await failed(chosenFolder.id, /not approved searching by "folderId"/, { folder: folder.id });
 assert.equal((await run(owner, chosenFolder.id, { folder: shelf.id }, {})).data.result.length, 1, 'the owner’s own search is unchanged');
+for (const folderId of ['$input.folder', { ttExpr: ['coalesce', '$input.folder', folder.id] }, { ttConcat: ['$input.folder', ''] }]) {
+	const action = await inFolder(folderId), why = JSON.stringify(folderId);
+	await grant(action.id, [`tt:user/${member.username}`]);
+	await approve(action.id, { read: [{ schemaId: taskSchema.id, fields: ['title'] }] });
+	await failed(action.id, /not approved searching by "folderId"/, { folder: shelf.id });
+	await approve(action.id, { read: [{ schemaId: taskSchema.id, folderId: shelf.id, fields: ['title'] }] });
+	assert.deepEqual((await run(member, action.id, { folder: shelf.id })).data.result, onShelf, why);
+}
+const dollar = await inFolder('$$a-folder');
+await grant(dollar.id, [`tt:user/${member.username}`]);
+await approve(dollar.id, { read: [{ schemaId: taskSchema.id, fields: ['title'] }] });
+assert.deepEqual((await run(member, dollar.id, { folder: '' })).data.result, [], 'a text written in the program');
 passed('a delegated search uses only a folder that the owner approved');
 
 // ── authored failure, changed program, refused programs ─────────────────────
