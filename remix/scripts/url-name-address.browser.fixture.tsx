@@ -7,6 +7,7 @@ import LiveWebpage from '../app/components/Builder/LiveWebpage';
 import { useWebpageDraft } from '../app/components/Builder/useWebpage';
 import { useThingAddress } from '../app/components/Sharing/useThingAddress';
 import { scrollRestorationKey } from '../app/components/Shell/scrollRestorationKey';
+import { TimelineProvider } from '../app/timeline/TimelineProvider';
 import ThingPage from '../app/routes/thing';
 
 // The real /p, /t and /thing pages, on the same routes as app/routes.tsx. The
@@ -26,6 +27,9 @@ function Draft() {
 	refresh.current = draft.refresh;
 	const page = draft.resolved?.page;
 	React.useEffect(() => onOpen(page, draft.dirty), [onOpen, page, draft.dirty]);
+	(window as any).fixtureSave = draft.save;
+	// The save of a render that has not drawn the edit before it.
+	(window as any).fixtureEditAndSave = () => { draft.setBlocks([{ id: 'mine', type: 'text', text: 'Mine' }]); return draft.save(); };
 	return <>
 		<p id="fixture-draft">{`${page?.id} ${draft.dirty ? 'dirty' : 'clean'} ${draft.loading ? 'loading' : 'ready'}: ${draft.blocks.map((block) => block.id).join(',')}`}</p>
 		<button onClick={() => draft.setBlocks([{ id: 'mine', type: 'text', text: 'Mine' }])}>Change blocks</button>
@@ -34,7 +38,7 @@ function Draft() {
 }
 const PublicPage = () => new URLSearchParams(useLocation().search).has('draft') ? <Draft /> : <LiveWebpage />;
 const page = <Probe><PublicPage /></Probe>, thing = <Probe><ThingPage /></Probe>;
-const BuilderFixture = () => <LiveWebpage builderPageId={new URLSearchParams(useLocation().search).get('page')!} />;
+const BuilderFixture = () => <TimelineProvider><LiveWebpage builderPageId={new URLSearchParams(useLocation().search).get('page')!} /></TimelineProvider>;
 const user = { id: 'fixture-owner', username: 'ada', accountKind: 'user' };
 const router = createBrowserRouter([{
 	id: 'root', loader: () => ({ user, dataPlane: 'home' }), shouldRevalidate: () => false,

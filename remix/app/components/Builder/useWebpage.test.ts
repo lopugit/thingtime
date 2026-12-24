@@ -246,7 +246,7 @@ test('save, refresh and both editors go through the tested helpers', () => {
 	assert.match(save, /componentWrites\(componentEditsRef\.current, componentFencesRef\.current\)/);
 	assert.match(save, /saveComponentEdit\([^;]*expectedUpdatedAt\)/);
 	assert.match(save, /if \(!resp\.ok\) return resp;/);
-	assert.match(save, /componentEdits\.length && !dirtyRef\.current && resolved\?\.source === 'user' && page && !pageNeedsSave\(page, options\)/);
+	assert.match(save, /if \(!dirtyRef\.current && resolved\?\.source === 'user' && page && !pageNeedsSave\(page, options\)/);
 	assert.doesNotMatch(save, /stored\?\.updatedAt\);/);
 	assert.match(hook, /if \(adoptsRefresh\(\{ hasPage: !!data\?\.page, targetChanged, dirty: dirtyRef\.current, componentEdits: componentEditsRef\.current \}\)\) \{\s*setResolved\(data\);/);
 	assert.match(hook, /componentFencesRef\.current = withComponentFence\(componentFencesRef\.current, componentId, stored\?\.updatedAt\);/);

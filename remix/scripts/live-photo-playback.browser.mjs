@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
+import { gotoPage, reloadPage } from './lib/load-page.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const require = createRequire(join(root, 'package.json'));
@@ -42,7 +43,7 @@ try {
 	for (const [name, viewport] of [['desktop', { width: 1280, height: 900 }], ['mobile', { width: 390, height: 844 }]]) {
 		const page = await browser.newPage({ viewport, hasTouch: name === 'mobile' });
 		const errors = []; page.on('pageerror', (error) => errors.push(error.message));
-		await page.goto(origin);
+		await gotoPage(page, origin);
 		const control = page.locator('[data-testid=live] [data-live-photo]'); await control.waitFor({ timeout: 5000 }).catch(async (error) => { console.error({ errors, body: (await page.locator('body').innerText()).slice(0, 1000) }); throw error; });
 		await page.waitForFunction(() => document.querySelector('[data-live-photo] img')?.naturalWidth > 0);
 		const gallery = page.getByTestId('gallery');
@@ -108,7 +109,7 @@ try {
 		assert.equal(await gallery.locator('[data-live-photo]').count(), 2);
 		if (name === 'desktop') {
 			denyStill = true;
-			await page.reload();
+			await reloadPage(page);
 			await page.getByTestId('gallery').locator('[data-live-photo]').first().click();
 			await page.getByRole('button', { name: 'Retry still photo' }).waitFor();
 			denyStill = false;

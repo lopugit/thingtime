@@ -503,6 +503,9 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 			if (scopeRef.current !== scopeKey) return { ok: false, error: 'Page or account changed' };
 			const generation = generationRef.current;
 			const editRevision = editRevisionRef.current;
+			// An edit that React has not drawn yet is in blocksRef, not in the blocks
+			// that this save sends, so the draft stays unsaved.
+			const sentAll = () => editRevision === editRevisionRef.current && blocksRef.current === blocks;
 			const draftHistory = historyRef.current;
 			if (!targetKey) return { ok: false, error: 'Nothing to save' };
 			const target = JSON.parse(targetKey) as WebpageTarget;
@@ -541,9 +544,10 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 					return rest;
 				});
 			}
-			// Only Components changed: the page itself needs no new version. A
-			// rename, a new audience or a repaired layout still writes the page.
-			if (componentEdits.length && !dirtyRef.current && resolved?.source === 'user' && page && !pageNeedsSave(page, options)) {
+			// Nothing on the page changed (Visit, Deploy, or only Components did): it
+			// needs no new version. A rename, a new audience or a repaired layout
+			// still writes the page.
+			if (!dirtyRef.current && resolved?.source === 'user' && page && !pageNeedsSave(page, options)) {
 				return { ok: true, id: page.id, thing: page };
 			}
 			const crystalBase: Partial<WebpageCrystal> = page?.crystal || {};
@@ -627,7 +631,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 					if (!resp?.ok) return { ok: false, error: resp?.error || 'Save failed' };
 					await draftHistory.release(draftEventId);
 					if (generation !== generationRef.current) return { ok: false, error: 'Page or account changed while saving. Reopen the saved page to continue.' };
-					if (editRevision === editRevisionRef.current) { setDirty(false); dirtyRef.current = false; }
+					if (sentAll()) { setDirty(false); dirtyRef.current = false; }
 					const nextUpdatedAt = typeof resp?.thing?.updatedAt === 'string' ? resp.thing.updatedAt : page.updatedAt;
 					const nextAcl = Array.isArray(resp?.thing?.acl) ? (resp.thing.acl as string[]) : page.acl;
 					const nextLinkKey = typeof resp?.thing?.linkKey === 'string' ? resp.thing.linkKey : undefined;
@@ -660,7 +664,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 				await draftHistory.release(draftEventId);
 				if (generation !== generationRef.current) return { ok: false, error: 'Page or account changed while saving. Find the saved page in your Things.' };
 				const id = resp?.thing?.id || resp?.id;
-				if (editRevision === editRevisionRef.current) { setDirty(false); dirtyRef.current = false; }
+				if (sentAll()) { setDirty(false); dirtyRef.current = false; }
 				// re-resolve so source flips to 'user' and future saves update in place
 				setRefreshTick((tick) => tick + 1);
 				announceSave(crystal);

@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
+import { gotoPage } from './lib/load-page.mjs';
 
 const { ports } = createRequire(import.meta.url)('./worktree-ports.cjs').resolveDevContext();
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -114,7 +115,7 @@ async function exercise(page, form, name, viewport) {
 		if (action !== 'fixture-stops') runs.push({ action, inputs });
 		return route.fulfill({ json: { ok: true, status: 'ok', durationMs: 1, opsUsed: 1, result: action === 'fixture-stops' ? { items: form === 'heavy' ? many : stops } : {} } });
 	});
-	await page.goto(`${origin}/p/fixture-map${form === 'component' ? '' : `?${form}`}`);
+	await gotoPage(page, `${origin}/p/fixture-map${form === 'component' ? '' : `?${form}`}`);
 	if (form === 'pins') {
 		await page.getByRole('button', { name: 'Copper Quay' }).waitFor();
 		assert.equal(await page.locator('[data-tt-map-point] strong').count(), 0);
