@@ -4,6 +4,8 @@ import { useCharacterScope } from '../Characters/CharacterScope';
 import { useApi } from '~/hooks/useApi';
 import { NativeControlsEnabled } from './NativeComponentControls';
 import { appendCollectionPage, collectionOffsetPage, collectionSource, collectionTarget, type CollectionPage } from './collectionSource';
+import { awaitedInputs, withoutInputs } from './activationWait';
+import { writtenRecord } from '../ComponentsLibrary/componentTemplate';
 import { sourceFailure } from './sourceFailure';
 import { clearSourceCache, readSourceCache, useStableWebpageRuntime, writeSourceCache } from './webpageRuntime';
 
@@ -25,12 +27,17 @@ export function useCollectionSource(raw: unknown) {
 	const source = config.source;
 	const active = !!source && enabled && (runtime.viewer.signedIn || !!runtime.sharedRun);
 	const cacheId = `collection:${source?.action || ''}`;
+	// Waits for the page's activation as useThingSource does.
+	const awaited = awaitedInputs(runtime.activation, source?.action, raw && typeof raw === 'object' ? writtenRecord(raw as Record<string, unknown>) : {});
+	const waiting = active && !!awaited && !!runtime.activation?.pending;
+	const unknownTarget = waiting && awaited.length > 0;
+	const awaiting = source && awaited?.length ? JSON.stringify([{ ...source, inputs: withoutInputs(source.inputs, awaited) }, dataPlane, character?.id ?? null]) : undefined;
 	// eslint-disable-next-line react-hooks/exhaustive-deps -- opaque access/config boundary
-	const identity = React.useMemo(() => ({}), [runtime.identity, key, active]);
+	const identity = React.useMemo(() => ({}), [runtime.identity, key, active, unknownTarget]);
 	const targetKey = source ? JSON.stringify([collectionTarget(source), dataPlane, character?.id ?? null]) : key;
 	// Same access and same records apart from the inputs in retainOnInputChange.
 	// eslint-disable-next-line react-hooks/exhaustive-deps -- opaque access/target boundary
-	const target = React.useMemo(() => ({}), [runtime.identity, targetKey, active]);
+	const target = React.useMemo(() => ({}), [runtime.identity, targetKey, active, unknownTarget]);
 	const identitySerial = React.useRef({ identity, revision: 0 });
 	if (identitySerial.current.identity !== identity) identitySerial.current = { identity, revision: identitySerial.current.revision + 1 };
 	const [retry, setRetry] = React.useState(0);
@@ -41,7 +48,7 @@ export function useCollectionSource(raw: unknown) {
 	const initial = React.useMemo(() => {
 		if (!source || !active || runtime.sharedRun) return undefined;
 		try {
-			const cached = readSourceCache(runtime.viewer.id, runtime.pageId, cacheId, key);
+			const cached = readSourceCache(runtime.viewer.id, runtime.pageId, cacheId, key, waiting ? awaiting : undefined);
 			return cached === undefined ? undefined : appendCollectionPage(source, cached);
 		} catch { return undefined; }
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- identity includes config and runtime access
@@ -92,7 +99,7 @@ export function useCollectionSource(raw: unknown) {
 			catch (error) { fail(error, true); return; }
 			if (!runtime.sharedRun) {
 				if (response.cache === 'no-store') clearSourceCache(runtime.viewer.id, runtime.pageId, cacheId);
-				else if (!previous) writeSourceCache(runtime.viewer.id, runtime.pageId, cacheId, response.result, key);
+				else if (!previous) writeSourceCache(runtime.viewer.id, runtime.pageId, cacheId, response.result, key, awaiting);
 			}
 			setStored({ identity, target, token, page, loading: false, error: '' });
 		} catch (error) {
@@ -101,12 +108,12 @@ export function useCollectionSource(raw: unknown) {
 			if (inFlight.current === token) inFlight.current = null;
 		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- depend on the used runtime fields, not unrelated last/query changes
-	}, [source, active, token, identity, initial, runtime.load, runtime.sharedRun, runtime.viewer.id, runtime.pageId, cacheId, key, retry]);
+	}, [source, active, token, identity, initial, runtime.load, runtime.sharedRun, runtime.viewer.id, runtime.pageId, cacheId, key, awaiting, retry]);
 	React.useEffect(() => {
 		current.current = token;
-		void run();
+		if (!waiting) void run();
 		return () => { if (current.current === token) current.current = {}; };
-	}, [run, token]);
+	}, [run, token, waiting]);
 	const refreshing = state.token !== token;
 	const loadMore = React.useCallback(async () => {
 		if (state.loading || refreshing || state.terminal) return;
@@ -151,10 +158,12 @@ export function useCollectionSource(raw: unknown) {
 		items: active ? state.page?.items || [] : [],
 		total: active ? state.page?.total : undefined,
 		loading: active && (refreshing || state.loading),
+		// The page's activation already shows the one loading sign.
+		waiting,
 		error: config.error || (!enabled ? '' : !active && source ? 'Sign in to load these records.' : refreshing ? '' : state.error),
 		hasMore: active && !state.terminal && (!!state.page?.cursor || !!state.error),
 		loadMore,
-		loadPage: source?.offsetInput && source.limitInput && active && !state.firstFailed && !state.retained ? loadPage : undefined,
+		loadPage: source?.offsetInput && source.limitInput && active && !waiting && !state.firstFailed && !state.retained ? loadPage : undefined,
 		pageData: offsetState.pages,
 		pageLoading: offsetState.loading,
 		pageError: offsetState.error,

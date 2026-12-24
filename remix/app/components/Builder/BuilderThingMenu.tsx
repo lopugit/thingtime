@@ -5,6 +5,8 @@ import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useLopu } from '../Lopu/useLopu';
 import { ThingTransferControls } from '../Things/ThingTransferControls';
+import { THING_ACTIONS } from '~/schemas/thingActions';
+import { openCopyApp } from './copyApp';
 import { RenameDialog, ShareDialog } from '../Things/ThingsDialogs';
 import { thingDataEditHref, thingRenameCrystal, type ThingsThing } from '../Things/thingsCore';
 import { sharePathForThing } from '../Sharing/audienceCore';
@@ -134,6 +136,11 @@ function BuilderThingActions({
 						>
 							Duplicate privately
 						</MenuItem>
+						{kind === 'webpage' ? (
+							<MenuItem isDisabled={busy || !!disabledReason} onClick={() => openCopyApp({ id, key: linkKey })}>
+								{THING_ACTIONS['copy-app'].label}
+							</MenuItem>
+						) : null}
 						<MenuItem onClick={() => navigate(`/thing/${encodeURIComponent(id)}`)}>Open in Things</MenuItem>
 					</>
 				}

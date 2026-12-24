@@ -1,10 +1,11 @@
+import { setItemMakingRoom } from '~/hooks/localCache';
 import type { VoiceCapture } from '~/api/utils/lopu/voiceCapture';
 
 export type PendingVoiceCapture = VoiceCapture & { ownerId: string; localId: string; capturedAt: number };
 export type CaptureStore = { keys(): string[]; read(key: string): string | null; write(key: string, value: string): void; remove(key: string): void };
 const browserStore: CaptureStore = {
 	keys: () => Object.keys(window.localStorage), read: key => window.localStorage.getItem(key),
-	write: (key, value) => window.localStorage.setItem(key, value), remove: key => window.localStorage.removeItem(key)
+	write: (key, value) => setItemMakingRoom(window.localStorage, key, value), remove: key => window.localStorage.removeItem(key)
 };
 
 // One local record per event prevents two tabs from overwriting an entire

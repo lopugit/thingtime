@@ -1,3 +1,4 @@
+import { setItemMakingRoom } from '~/hooks/localCache';
 import { sanitizeWebpageBlocks } from '~/schemas/registry';
 import type { WebpageBlock } from '../Builder/webpageBlocks';
 
@@ -70,7 +71,7 @@ export function localSettingsDocumentAdapter(scope: SettingsDocumentScope, stora
         const previous = read();
         if ((previous?.revision ?? null) !== document.revision) throw new Error('This layout changed in another window. Reload it before saving.');
         const next = parseSettingsDocument({ ...document, revision: randomId() });
-        storage.setItem(key, JSON.stringify(next));
+        setItemMakingRoom(storage, key, JSON.stringify(next));
         return next;
       });
     }
