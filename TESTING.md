@@ -12625,6 +12625,9 @@ Manual (signed in, after `POST /api/v1/admin/webpages/seed-demos`):
   dialogs sharing that Action, only the open dialog may restore trigger focus.
 
 - Type text and spaces in a dialog opened from a menu: menu keyboard handling must not intercept modal input or move its focus.
+- On macOS, right-click a `contextMenu` target and release at once, in the middle
+  of the page and near the bottom and right edges. The menu stays open after the
+  release, and a later click outside closes it.
 ### Web Platform ECMAScript receivers (2026-09-27)
 
 - Run the receiver/prototype programs in the served opaque browser runtime.
