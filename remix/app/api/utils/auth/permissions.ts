@@ -143,7 +143,7 @@ export const PERMISSIONS = [
   { key: 'lopu.chat',
     emoji: '💬',
     title: 'Chat with Lopu',
-    description: 'Read, create, edit, and delete Lopu conversations and send messages using your account’s AI allowance. Includes the Lopu HTTP client (/api/v1/lopu/network). Things need their own permissions: Lopu reads and changes only what this credential may.',
+    description: 'Read, create, edit, and delete every Lopu chat of your account, also when Lopu’s answer quotes a private Thing, and send messages using your account’s AI allowance. The limits of the token or app apply to chats too. Includes the Lopu HTTP client (/api/v1/lopu/network). Things need their own permissions: Lopu reads and changes only what this credential may.',
     token: { id: 'lopu.chat', capability: true },
     app: { id: 'lopu.chat', kind: 'capability', exact: true } },
   { key: 'lopu.voice',
