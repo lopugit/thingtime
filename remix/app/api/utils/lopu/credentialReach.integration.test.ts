@@ -193,19 +193,40 @@ test('what a credential reaches', { skip: !(base && admin && port && mongoUrl) &
 		assert.equal((await lopu(await mint(other, ALL, PRIVATE), '', { direct: true })).status, 200);
 	});
 
+	await t.test('the direct chat in a turn, with a row from an earlier release', async () => {
+		const someone = await person(), own = { Cookie: someone.Cookie }, auth = await mint(someone, [CHAT, 'things']), other = await mint(someone, [CHAT, 'things']), direct = lopuDirectChatId(someone.id);
+		assert.equal((await lopu(own, '', { direct: true })).status, 200);
+		const started = await newChat(auth, 'Hello');
+		const finds = async (by: Auth, id: string) => {
+			const { status, read } = await turn(by, { text: `Run ${script({ name: 'get_thing', input: { id } })}` });
+			assert.deepEqual([status, read.includes('tt-tool-result')], [200, true]);
+			return !read.includes('Thing not found');
+		};
+		for (const stamp of [null, `token:${idOf(auth)}`]) {
+			if (stamp) await rows.updateOne({ shareId: direct }, { $set: { writtenBy: stamp } });
+			for (const [name, by, found] of [['the owner', own, [true, false]], ['the token that started the other chat', auth, [true, true]], ['another token', other, [true, false]]] as const) {
+				assert.deepEqual([await finds(by, direct), await finds(by, started)], found, `${name}, ${stamp ? 'with' : 'without'} a credential on the row`);
+			}
+		}
+	});
+
 	for (const [name, limits] of [['only what it was granted', GRANTED], ['only what is public', PUBLIC], ['only what it was granted and created', BOTH], ['only public things that it created', { ...PUBLIC, ...CREATED }]] as const) await t.test(`the owner writes in the chat of a token that reads ${name}`, async () => {
 		const auth = await mint(owner, ALL, limits), kept = await save('data', { title: word('kept') }), [one, two, said, later] = [word(), word(), word(), word()], chatId = await newChat(auth, one);
 		const ownersWords = async (text: string) => assert.equal((await turn(session, { chatId, text: `${text} ${script({ name: 'get_thing', input: { id: kept.id } })}` })).status, 200);
 		await ownersWords(said);
 		assert.equal((await turn(auth, { chatId, text: two })).status, 200);
+		const shown = async () => JSON.stringify([await entry(auth, chatId), (await lopu(auth, '/update', { chatId, title: 'Kept' })).data.chat]);
+		await shown();
+		const before = await shown();
 		await ownersWords(later);
+		assert.equal(await shown(), before);
 		const holds = (text: string) => [one, two, said, later, kept.crystal.title].map((part) => text.includes(part));
 		const mine = new Set((await rows.find({ targetId: chatId, writtenBy: `token:${idOf(auth)}` }).toArray()).map(({ shareId }) => shareId));
 		const [listed, renamed] = [(await entry(auth, chatId))!, (await lopu(auth, '/update', { chatId, title: 'Renamed' })).data.chat as Json];
-		for (const shown of [listed, renamed]) {
-			assert.ok(mine.has(shown.lastMessage.id));
-			assert.deepEqual([shown.unreadCount, shown.lopu.turns, shown.updatedAt], [0, 2, shown.lastMessage.createdAt]);
-			assert.ok(!shown.myMember.lastReadMessageId || mine.has(shown.myMember.lastReadMessageId));
+		for (const one of [listed, renamed]) {
+			assert.ok(mine.has(one.lastMessage.id));
+			assert.deepEqual([one.unreadCount, one.lopu.turns, one.updatedAt], [0, 2, one.lastMessage.createdAt]);
+			assert.ok(!one.myMember.lastReadMessageId || mine.has(one.myMember.lastReadMessageId));
 		}
 		assert.deepEqual(holds((await turn(auth, { chatId, text: 'Hello' })).read), [true, true, false, false, false]);
 		// Search and the list of messages as Things keep to the same limit.

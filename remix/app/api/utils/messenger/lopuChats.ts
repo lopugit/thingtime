@@ -426,15 +426,17 @@ const readBy = (writer: LopuWriter) => ({ writtenBy: { $in: writer ? [null, writ
 export const readsOnlyItsOwn = async (chat: any, viewer: Viewer): Promise<boolean> => tokenLimitsReads(viewer) && !(await canViewInherited(chat, viewer));
 const readIn = async (chat: any, writer: LopuWriter, viewer: Viewer) => (writer && (await readsOnlyItsOwn(chat, viewer)) ? { writtenBy: writer } : readBy(writer));
 
+/** The credential on a chat or message row. The direct chat is always the owner's, also when its row names a credential. */
+const writerOf = (row: any): string | null => (row?.shareId === lopuDirectChatId(String(row?.ownerId)) ? null : row?.writtenBy ?? null);
 /** The ids of the given chats and messages that a turn leaves out, whichever way it finds them. */
 export const writtenByOthers = async (ids: string[], writer: LopuWriter): Promise<Set<string>> => {
 	if (!ids.length) return new Set();
-	const rows = await (await getThingsCollection()).find({ shareId: { $in: ids }, thingtime: { $in: ['chat', 'chat-message'] }, writtenBy: { $nin: readBy(writer).writtenBy.$in } } as any).project({ shareId: 1 }).toArray();
-	return new Set(rows.map((row: any) => String(row.shareId)));
+	const rows = await (await getThingsCollection()).find({ shareId: { $in: ids }, thingtime: { $in: ['chat', 'chat-message'] }, writtenBy: { $nin: readBy(writer).writtenBy.$in } } as any).project({ shareId: 1, ownerId: 1, writtenBy: 1 }).toArray();
+	return new Set(rows.filter(writerOf).map((row: any) => String(row.shareId)));
 };
 const sameWriter = (row: any, writer: LopuWriter) => (row.writtenBy ?? null) === (writer ?? null);
-/** Whether this credential started the chat. The direct chat is always the owner's. */
-export const startedBy = (chat: any, writer: LopuWriter): boolean => !!writer && chat?.writtenBy === writer && chat.shareId !== lopuDirectChatId(String(chat.ownerId));
+/** Whether this credential started the chat. */
+export const startedBy = (chat: any, writer: LopuWriter): boolean => !!writer && writerOf(chat) === writer;
 /** Refuses a credential that writes into a chat which it did not start. */
 export const startedByWriter = async (chatId: string, writer: LopuWriter): Promise<Fail | null> =>
 	!writer || startedBy(await (await getThingsCollection()).findOne({ shareId: chatId, thingtime: 'chat' } as any, { projection: { shareId: 1, ownerId: 1, writtenBy: 1 } }), writer) ? null : fail(404, 'Chat not found');

@@ -55,11 +55,13 @@ export const shownChats = async (actor: ScopedActor, chats: LopuChatEntry[]): Pr
 		if (!limited.includes(chat.id)) return chat;
 		const groups = own.filter(({ _id }) => _id.chat === chat.id), replies = groups.find(({ _id }) => _id.role === 'assistant');
 		const last = groups.map((group) => group.last).sort((a, b) => b.createdAt - a.createdAt)[0], at = last ? new Date(last.createdAt).toISOString() : chat.createdAt;
+		const read = { lastReadMessageId: last?.shareId ?? null, lastReadAt: last ? at : null };
 		return {
 			...chat,
 			updatedAt: at,
 			unreadCount: 0,
-			myMember: { ...chat.myMember, lastReadMessageId: last?.shareId ?? null, lastReadAt: last ? at : null },
+			myMember: { ...chat.myMember, ...read },
+			members: chat.members?.map((member) => (member.userId === chat.myMember.userId ? { ...member, ...read } : member)) ?? null,
 			lopu: { ...chat.lopu, turns: replies?.turns ?? 0, lastModel: replies?.last.model ?? null },
 			lastMessage: last ? { id: last.shareId, authorId: String(last.ownerId), authorName: chat.lastMessage?.authorName ?? null, text: last.text, deleted: false, systemType: null, attachmentCount: 0, createdAt: at, externalSource: publicExternalAiSource(last.source) } : null
 		};
