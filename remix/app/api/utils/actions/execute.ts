@@ -256,7 +256,7 @@ const ownNameHeld = async (ownerId: string, kind: 'action' | 'schema', name: str
 //   stranger's program — exactly the hijack the key branch was hardened
 //   against, reintroduced through the id path.
 // actionKey ALWAYS resolves owner-scoped, in both modes, and before the id of
-// another person's Action.
+// an Action of another person, or of one that gives way (things/nameOrder.ts).
 const resolveActionProgram = async (
 	viewer: Viewer,
 	reference: string,
@@ -267,7 +267,7 @@ const resolveActionProgram = async (
 	if (!trimmed) return fail(400, 'Which action? Pass its id or actionKey');
 
 	type Found = { id: string; ownerId?: string; crystal: Record<string, unknown>; executionHold?: ContentExecutionHold; executionHeld?: boolean };
-	let doc: Found | null = null, byOtherId: Found | null = null;
+	let doc: Found | null = null, byItsId: Found | null = null;
 	if (options?.included) {
 		doc = { id: options.included.shareId, ownerId: options.included.ownerId, crystal: options.included.crystal || {}, executionHold: (options.included as any).executionHold };
 	} else if (options?.shared) {
@@ -286,25 +286,26 @@ const resolveActionProgram = async (
 		}
 	} else if (options?.ownedOnly) {
 		const [own] = await findTokenReadable({ shareId: trimmed, ownerId: viewer.id, thingtime: 'action' }, viewer, { limit: 1 });
-		if (own) doc = { id: own.shareId, ownerId: own.ownerId, crystal: (own.crystal || {}) as Record<string, unknown>, executionHold: own.executionHold };
+		if (own) {
+			const found = { id: own.shareId, ownerId: own.ownerId, crystal: (own.crystal || {}) as Record<string, unknown>, executionHold: own.executionHold };
+			if (idComesFirst(own, viewer.id)) doc = found;
+			else byItsId = found;
+		}
 	} else {
 		const byId = await getThing(viewer, trimmed);
 		if (byId.ok !== false && byId.thing && Array.isArray(byId.thing.thingtime) && byId.thing.thingtime.includes('action')) {
 			const found = { id: byId.thing.id, ownerId: byId.thing.author?.id, crystal: (byId.thing.crystal || {}) as Record<string, unknown>, executionHeld: byId.thing.executionHeld };
-			if (idComesFirst({ ownerId: ownerOf(byId.thing, 'action') }, viewer.id)) doc = found;
-			else byOtherId = found;
+			if (idComesFirst({ ownerId: ownerOf(byId.thing, 'action'), givesWay: byId.thing.givesWay }, viewer.id)) doc = found;
+			else byItsId = found;
 		}
 	}
 	if (!doc && !options?.privateRevision) {
-		// Deterministic under duplicate keys: nothing index-enforces per-owner
-		// actionKey uniqueness yet, so resolve to the LATEST revision (highest
-		// crystal.version, newest doc as the tiebreak) — matching the schema's
-		// "version counter for saved revisions of an actionKey" story instead
-		// of Mongo natural order.
+		// Nothing index-enforces per-owner actionKey uniqueness, so several
+		// Actions can hold it: things/nameOrder.ts says which one answers.
 		const [own] = await findTokenReadable({ ownerId: viewer.id, thingtime: 'action', 'crystal.actionKey': trimmed }, viewer,
-			{ sort: { 'crystal.version': -1, createdAt: -1 }, limit: 1 });
+			{ named: 'action', limit: 1 });
 		doc = own ? { id: own.shareId, ownerId: own.ownerId, crystal: (own.crystal || {}) as Record<string, unknown>, executionHold: own.executionHold }
-			: byOtherId && !(await ownNameHeld(viewer.id, 'action', trimmed)) ? byOtherId : null;
+			: byItsId && !(await ownNameHeld(viewer.id, 'action', trimmed)) ? byItsId : null;
 	}
 	if (!doc) {
 		return fail(
@@ -433,15 +434,15 @@ type ResolvedSchema = { id: string; name: string };
 // publishes them (crystal.schema = name, crystal.schemaId = shareId).
 export const resolveSchemaRef = async (viewer: Viewer, ref: string): Promise<ResolvedSchema> => {
 	const byId = await getThing(viewer, ref);
-	let byOtherId: ResolvedSchema | null = null;
+	let byItsId: ResolvedSchema | null = null;
 	if (byId.ok !== false && byId.thing && Array.isArray(byId.thing.thingtime) && byId.thing.thingtime.includes('schema')) {
 		const crystal = (byId.thing.crystal || {}) as Record<string, unknown>;
 		const found = { id: byId.thing.id, name: typeof crystal.name === 'string' ? crystal.name : ref };
-		if (idComesFirst({ ownerId: ownerOf(byId.thing, 'schema') }, viewer!.id)) return found;
-		byOtherId = found;
+		if (idComesFirst({ ownerId: ownerOf(byId.thing, 'schema'), givesWay: byId.thing.givesWay }, viewer!.id)) return found;
+		byItsId = found;
 	}
 	const things = await getThingsCollection();
-	const [own] = await findTokenReadable({ ownerId: viewer!.id, thingtime: 'schema', 'crystal.name': ref }, viewer, { limit: 1 });
+	const [own] = await findTokenReadable({ ownerId: viewer!.id, thingtime: 'schema', 'crystal.name': ref }, viewer, { named: 'schema', limit: 1 });
 	if (own) {
 		const crystal = (own.crystal || {}) as Record<string, unknown>;
 		return { id: own.shareId, name: typeof crystal.name === 'string' ? crystal.name : ref };
@@ -454,8 +455,15 @@ export const resolveSchemaRef = async (viewer: Viewer, ref: string): Promise<Res
 		const crystal = (seeded.crystal || {}) as Record<string, unknown>;
 		return { id: seeded.shareId, name: typeof crystal.name === 'string' ? crystal.name : ref };
 	}
-	if (byOtherId && !(await ownNameHeld(viewer!.id, 'schema', ref))) return byOtherId;
+	if (byItsId && !(await ownNameHeld(viewer!.id, 'schema', ref))) return byItsId;
 	return runError(`Schema "${ref.slice(0, 80)}" was not found (pass a schema thing id or one of your schema names)`) as never;
+};
+
+/** This person's own schema with this name in any letter case. */
+export const ownSchemaInAnyCase = async (viewer: Viewer, ref: string): Promise<string | null> => {
+	const name = ref.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	const [own] = await findTokenReadable({ ownerId: viewer!.id, thingtime: 'schema', 'crystal.name': { $regex: `^\\s*${name}\\s*$`, $options: 'i' } }, viewer, { named: 'schema', limit: 1 });
+	return own?.shareId ?? null;
 };
 
 // Actions read and write Data Things only — the same kind boundary that

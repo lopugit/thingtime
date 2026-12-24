@@ -215,6 +215,44 @@ test('keys, names and routes that a limited token saves', { skip: !base && 'Set 
 			accepted(await patch(reader, data.thing.id, mine), `${kind}, its own`);
 		}
 	});
+	await t.test('the name of a Thing that the token did not make', async (t) => {
+		const reader = await mint(owner, { visibility: 'public' }), granted = await mint(owner, { sandboxReads: true }), whole = await mint(owner, {}), writer = await mint(owner, {}, ['things.create', 'things.update']);
+		for (const { kind, named } of KINDS) await t.test(kind, async () => {
+			const theirs = async () => { const crystal = named(next()); return { crystal, id: (await save(owner, kind, crystal, PUBLIC, { tokenAcl: [`tt:token/${granted.id}`] })).id }; };
+			const ways = (auth: Auth, id: string, crystal: Json): [string, () => ReturnType<typeof request>][] => [
+				['PATCH', () => patch(auth, id, crystal)],
+				['things/update', () => request('/api/v1/things/update', 'POST', { id, crystal }, auth)],
+				['PUT', () => request('/api/v1/things', 'PUT', { id, thingtime: [kind], crystal, acl: PUBLIC }, auth)]
+			];
+			const covered = kind !== 'folder';
+			for (const [who, { auth }] of [['a read limit', reader], ['a grant', granted]] as const) {
+				const { id, crystal } = await theirs();
+				for (const [way, ask] of ways(auth, id, { ...named(next()), version: 9 })) {
+					const result = await ask(), label = `${who}, ${way}, another name`;
+					if (!covered) accepted(result, label);
+					else {
+						refused(result, label);
+						assert.match(result.data.error, /^Only the owner can change/, label);
+					}
+				}
+				const kept = covered ? crystal : (await request(`/api/v1/things?id=${id}`, 'GET', undefined, owner)).data.thing.crystal;
+				for (const [way, ask] of ways(auth, id, { ...kept, description: 'changed' })) accepted(await ask(), `${who}, ${way}, the same name`);
+				if (kind === 'action' || kind === 'component') accepted(await patch(auth, id, { version: 3 }), `${who}, a higher version`);
+				const mine = await save(auth, kind, named(next()), PUBLIC);
+				for (const [way, ask] of ways(auth, mine.id, named(next()))) if (way !== 'PUT' || who === 'a read limit') accepted(await ask(), `${who}, ${way}, its own`);
+			}
+			for (const [who, { auth }] of [['no limit', whole], ['no reads', writer]] as const) accepted(await patch(auth, (await theirs()).id, named(next())), who);
+		});
+	});
+	await t.test('a page key', async () => {
+		const reader = (await mint(owner, { visibility: 'public' })).auth, pageKey = next();
+		const older = await save(owner, 'webpage', page({}), PUBLIC), newer = await save(owner, 'webpage', page({}), PUBLIC);
+		refused(await patch(reader, newer.id, { pageKey }), 'a page without a key');
+		accepted(await patch(reader, newer.id, { name: 'Changed' }), 'its title');
+		accepted(await patch(owner, older.id, { pageKey }), 'the owner');
+		assert.equal((await resolve(`id=${pageKey}`, owner)).page?.id, older.id);
+		refused(await patch(reader, older.id, { pageKey: null }), 'without its key');
+	});
 	await t.test('the id chosen for a new Thing', async () => {
 		const put = (id: string, named: Json, kind = 'webpage') => request('/api/v1/things', 'PUT', { id, thingtime: [kind], crystal: named, acl: PUBLIC }, token.auth);
 		const reachable = next();

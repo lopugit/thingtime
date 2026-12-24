@@ -23,6 +23,11 @@ const NAMES: { kind: string; path: string; of: (crystal: Record<string, any>) =>
 export const changesName = (kinds: readonly string[], before: NamedCrystal, after: NamedCrystal): boolean =>
 	NAMES.some(({ kind, of }) => kinds.includes(kind) && (of(before || {}) || null) !== (of(after || {}) || null));
 
+/** The same for the names that a reference can use in place of an id: not a route
+ * or an installed app's folder. */
+export const changesReferenceName = (kinds: readonly string[], before: NamedCrystal, after: NamedCrystal): boolean =>
+	NAMES.some(({ kind, path, of }) => NAME_PATHS[kind] === path && kinds.includes(kind) && (of(before || {}) || null) !== (of(after || {}) || null));
+
 /** Whether this save would answer to a name that belongs to a Thing this credential or person may not change. */
 export const takesHeldName = async (save: {
 	ownerId: string;
@@ -30,8 +35,8 @@ export const takesHeldName = async (save: {
 	crystal: NamedCrystal;
 	// The Thing being updated, or null for a new one.
 	previous: { shareId: string; crystal: NamedCrystal } | null;
-	// The id chosen for a new Thing. The owner's own id answers before the owner's
-	// names, so it counts as one. idIsHeldName refuses the names of others.
+	// The id chosen for a new Thing. A reference can mean it, so it counts as a
+	// name. idIsHeldName refuses the names of others.
 	shareId?: string | null;
 	mayChange: (holder: ThingDoc) => Promise<boolean>;
 }): Promise<boolean> => {

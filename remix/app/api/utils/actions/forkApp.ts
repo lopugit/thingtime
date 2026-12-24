@@ -9,6 +9,7 @@ import { exceedsLimit, featureLimitRefusal } from '../subscriptions/featureLimit
 import { appRootOf } from '../things/appConsent';
 import { appNameFor } from '../things/appDataFolder';
 import { isAppDataRoot } from '../things/appDataMembership';
+import { answersFirst } from '../things/nameOrder';
 import { rootAcl } from '../things/relationalAcl';
 import { canViewInherited, fail, isFail, withThingLink, type Fail, type ThingDoc, type Viewer } from '../things/things';
 import { NO_START_PAGE, SHARED_BY_LINK, appActivation, appPartName, appPartOf, appPartsNamedBy, appRefusals, copiedActivation, copiedAppFolder, drawnActions, isAppDefinition, rewriteAppPart, selectAppProgram, type AppLinks } from './forkAppCore';
@@ -227,7 +228,8 @@ export const forkApp = async (app: ForkApp, options: { activation?: boolean } = 
 	let links: AppLinks | undefined;
 	const linksFor = (ids: ReadonlyMap<string, string>) => links ??= {
 		ids: new Map([...[...composition.docs.keys()].map((id): [string, string] => [id, ids.get(id)!]), ...folderIds]),
-		pages: new Map([...composition.docs.values()].flatMap((doc) => typeof doc.crystal?.pageKey === 'string' ? [[doc.crystal.pageKey, ids.get(doc.shareId)!] as [string, string]] : []))
+		// The page that answers to its key comes last, so a link to the key leads to its copy.
+		pages: new Map([...composition.docs.values()].sort((a, b) => answersFirst('webpage')(b, a)).flatMap((doc) => typeof doc.crystal?.pageKey === 'string' ? [[doc.crystal.pageKey, ids.get(doc.shareId)!] as [string, string]] : []))
 	};
 	let pageId: string | undefined;
 	const result = await forkComposition(viewer, composition, {

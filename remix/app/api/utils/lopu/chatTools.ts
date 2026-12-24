@@ -1172,6 +1172,7 @@ type PublicThingLike = {
   createdAt: string;
   updatedAt: string;
   author?: { id?: string; username?: string } | null;
+  givesWay?: boolean;
 };
 
 const kindOf = (thing: PublicThingLike): string => (Array.isArray(thing.thingtime) && thing.thingtime[0]) || 'data';
@@ -1640,14 +1641,16 @@ const runCreateSchema = async (deps: ServerDeps, ctx: LopuToolContext, callId: s
 };
 
 /** The schema that a name or id means to this person: what an Action step finds,
- * and their own schema whose name differs only in case before another person's id. */
+ * and their own schema whose name differs only in case before the id of another
+ * person's schema or of one that gives way. */
 export const namedSchema = async (deps: Pick<ServerDeps, 'things' | 'actions'>, viewer: LopuToolViewer, ref: string): Promise<PublicThingLike | null> => {
   const id = await deps.actions.resolveSchemaRef(viewer, ref).then((found) => found.id, () => null);
   const read = id ? await deps.things.getThing(viewer, id) : null;
   const found = read && read.ok !== false ? read.thing as PublicThingLike : null;
-  if (found && idComesFirst({ ownerId: found.author?.id ?? (found.id.startsWith('schema-') ? 'system' : null) }, viewer.id)) return found;
-  const own = await deps.things.listThings(viewer, { thingtime: ['schema'], limit: MAX_LOPU_LIST_LIMIT });
-  return (own.ok !== false && (own.things as PublicThingLike[]).find((thing) => nameOf(thing).toLowerCase() === ref.toLowerCase())) || found;
+  if (found && idComesFirst({ ownerId: found.author?.id ?? (found.id.startsWith('schema-') ? 'system' : null), givesWay: found.id === ref && found.givesWay }, viewer.id)) return found;
+  const own = await deps.actions.ownSchemaInAnyCase(viewer, ref);
+  const named = own ? await deps.things.getThing(viewer, own) : null;
+  return named && named.ok !== false ? named.thing as PublicThingLike : found;
 };
 
 const runCreateData = async (deps: ServerDeps, ctx: LopuToolContext, callId: string, input: { schema: string; values: Record<string, unknown>; public: boolean }): Promise<LopuToolResult> => {
