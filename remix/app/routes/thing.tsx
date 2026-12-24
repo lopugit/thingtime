@@ -450,7 +450,7 @@ function GenericThingPage() {
 
 	const diagnostic = visibleState.data?.kind === 'diagnostic' ? visibleState.data.diagnostic : null;
 	const thing = visibleState.data?.kind === 'thing' ? visibleState.data.thing : null;
-	React.useEffect(() => { if (!visibleState.loading) onOpen(thing as Parameters<typeof onOpen>[0]); }, [onOpen, thing, visibleState.loading]);
+	React.useEffect(() => { if (!visibleState.loading) onOpen(thing as Parameters<typeof onOpen>[0], editingId !== null); }, [onOpen, thing, visibleState.loading, editingId]);
 	const kinds = kindsOf(thing);
 	const isMetadataThing = kinds.includes(THING_METADATA_KIND);
 	const sourceLinkParams = new URLSearchParams();

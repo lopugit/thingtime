@@ -69,7 +69,7 @@ export default function LiveWebpage({ builderPageId }: { builderPageId?: string 
  const draft = useWebpageDraft(React.useMemo(() => id ? { kind: 'id' as const, id, ...(linkKey ? { key: linkKey } : {}) } : null, [id, linkKey]), { editable: !runMode });
  refresh.current = draft.refresh;
  const page = draft.resolved?.page;
- React.useEffect(() => onOpen(page), [onOpen, page]);
+ React.useEffect(() => onOpen(page, draft.dirty), [onOpen, page, draft.dirty]);
  return <LiveWebpageView builderPageId={builderPageId} draft={draft} />;
 }
 
