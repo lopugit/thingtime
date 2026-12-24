@@ -65,6 +65,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   reports its location when it starts, wakes or reconnects. The **Location
   history** switch now covers both.
   [Notes](../NOTES/device-location-upload-cost-2026-12-24.md). **Claude (AI)**
+- 2026-12-25: **A page opened straight in the Builder's Edit mounts once.** It
+  used to mount again when the editor had loaded, so its mount effects ran twice.
+  **Claude (AI)**
+- 2026-12-25: **In the Builder's Edit, Interact hides the selected block's
+  toolbar.** On a phone it covered the next button, so a tap there did not reach
+  the page. The block stays selected, and **Select** brings the toolbar back.
+  **Claude (AI)**
 - 2026-12-25: **An agent can publish posts with files.** A task Character can
   publish further posts in its bound private subspace, with rich text, tags and
   files, through `upload_thingtime_agent_file` and
