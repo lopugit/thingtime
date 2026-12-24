@@ -27,6 +27,7 @@ const request = async (path: string, method = 'GET', body?: Json, auth: Auth = {
 const signUp = async (): Promise<Auth> => {
 	const username = `lopu${randomUUID().replace(/-/g, '').slice(0, 14)}`;
 	const response = await fetch(`${base}/api/v1/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, email: `${username}@example.invalid`, password: `${randomUUID()}Aa1!` }) });
+	if (response.status === 429) return waitToRetry(response).then(signUp);
 	assert.equal(response.ok, true, `sign-up ${response.status}`);
 	return { Cookie: response.headers.getSetCookie().map((cookie) => cookie.split(';')[0]).join('; ') };
 };
