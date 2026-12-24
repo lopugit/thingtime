@@ -274,6 +274,8 @@ export type ThingDoc = {
    * or change all that its owner can. Such a Thing gives way to another one with
    * the same name (things/nameOrder.ts). */
   limitedCreator?: string;
+  /** Server only: the credential that wrote a Lopu chat or message (`ScopedActor.writer`). */
+  writtenBy?: string;
   tags?: string[];
   // Token grants: tt:token/<id> entries naming the personal-access-token
   // sessions (auth/patTokens.ts) whose sandboxed mutations may touch this

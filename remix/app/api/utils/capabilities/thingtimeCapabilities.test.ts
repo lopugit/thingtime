@@ -131,7 +131,7 @@ test('Messenger custom-emoji parsing and projections publish a compatible correc
   const source = createApiCapabilitiesManifest();
   const origin = thingtimeCapabilityManifest('https://emoji.test');
   for (const feature of ['api.chats-messages', 'api.chats-messages-edit', 'api.chats-react']) {
-    const expected = feature === 'api.chats-messages' ? '1.9.0' : feature === 'api.chats-messages-edit' ? '1.4.0' : feature === 'api.chats-react' ? '1.0.3' : '1.0.2';
+    const expected = feature === 'api.chats-messages' ? '1.10.0' : feature === 'api.chats-messages-edit' ? '1.4.0' : feature === 'api.chats-react' ? '1.0.3' : '1.0.2';
     assert.equal(source.features[feature], expected); assert.equal(origin.features[feature].version, expected);
     assert.equal(capabilitySatisfies('1.0.0', '1.0.1'), false);
     assert.equal(capabilitySatisfies('1.0.2', '1.0.1'), true);
@@ -368,7 +368,7 @@ test('the Lopu catalog family publishes its verified-provider-key minor updates'
   // 1.8.0: POST { direct: true } opens the fixed 1:1 Lopu chat
   assert.equal(manifest.features['api.lopu-chats']?.version, '1.9.0');
   assert.equal(manifest.features['api.lopu-chats-update']?.version, '1.7.0');
-  assert.equal(manifest.features['api.lopu-chats-reply']?.version, '1.28.1');
+  assert.equal(manifest.features['api.lopu-chats-reply']?.version, '1.29.0');
   // verified access + credits (design note "Lopu verified access, usage accounting and credits")
   for (const feature of ['api.admin-users-lopu-access', 'api.settings-lopu-access', 'api.lopu-account', 'api.lopu-account-history', 'api.lopu-account-topup-request', 'api.admin-lopu-accounts', 'api.admin-lopu-credits']) {
     // history 1.1.0: usage rows may carry surface model-check (additive)
@@ -381,7 +381,7 @@ test('historical Lopu receipts advertise a compatible reply patch on both manife
     thingtimeCapabilityManifest('https://thingtime.test').features['api.lopu-chats-reply'].version,
     createApiCapabilitiesManifest().features['api.lopu-chats-reply']
   ]) {
-    assert.equal(version, '1.28.1');
+    assert.equal(version, '1.29.0');
     assert.equal(capabilitySatisfies(version, '1.6.0'), true);
     assert.equal(capabilitySatisfies(version, '1.6.1'), true);
     assert.equal(capabilitySatisfies('1.6.0', '1.6.1'), false);
@@ -771,7 +771,7 @@ test('shared content input and projection contracts agree on both origin manifes
 
 
 test('authenticated shared-content body contracts publish deliberate minors in both manifests', () => {
- const expected = {'api.things':'1.87.1','api.things-update':'1.46.5','api.things-comment':'1.15.0','api.chats-messages':'1.9.0','api.chats-messages-edit':'1.4.0','api.attachment-uploads':'1.12.0','api.attachment-annotate':'1.4.0','api.attachment-link':'1.2.0','api.files':'1.13.2'};
+ const expected = {'api.things':'1.87.1','api.things-update':'1.46.5','api.things-comment':'1.15.0','api.chats-messages':'1.10.0','api.chats-messages-edit':'1.4.0','api.attachment-uploads':'1.12.0','api.attachment-annotate':'1.4.0','api.attachment-link':'1.2.0','api.files':'1.13.2'};
 
  const source=createApiCapabilitiesManifest(), runtime=thingtimeCapabilityManifest('https://shared-content.test');
  for (const [feature,version] of Object.entries(expected)) {
