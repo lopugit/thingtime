@@ -18529,9 +18529,14 @@ separate from deterministic discovery/lease tests.
   the selected one draws on top, and zoom controls stay above every marker.
 - Set `markerOverlap` to `group` and zoom out until markers meet: one marker with
   their number appears, tied to a grid of the markers (2 by 2 for four). Near the
-  right edge the grid goes left; on a phone a wide grid goes above. Type in a
+  right edge the grid goes left; on a phone a wide grid goes above or below. A
+  grid that has no free place is not drawn, and it never takes in a neighbour:
+  a full map shows many small numbers, not one large one. Type in a
   marker's field, zoom in and out: the text and the focus stay. Tab reaches the
-  fixed marker, then its members. Pressing it zooms in on them and never out. Zoom far out and back in: the
+  fixed marker, then its members. Pressing it zooms in on them and never out.
+  With several markers at one address and no free place, the press opens their
+  grid over the map instead; a second press, a press outside, Escape and a map
+  drag each close it. No grid covers the zoom buttons. Zoom far out and back in: the
   sets are the same as after opening the page there. No two markers
   overlap at any zoom. Automated: `npm run test:map-marker-overlap:browser`.
 - On the deployed origin, open a saved map after a successful public-token

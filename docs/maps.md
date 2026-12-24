@@ -592,12 +592,20 @@ the default line and stacking; no API version changes.
 other. `"allow"`, the default, leaves the map exactly as it was. The authoring
 syntax is in the Builder guide (`/docs/builder/map-marker-overlap`).
 
-- `Maps/mapboxOverlapLayout.ts` is the pure layout. Boxes that touch, with a gap
-  of 4 px, form a set. A set of two or more takes one fixed marker at the mean of
-  its members and a grid of `ceil(sqrt(n))` columns to the right, else left, else
-  above. The marker and grid then count as one box, and joining repeats until
-  nothing touches. The same input gives the same sets in the same order. There
-  is no cap.
+- `Maps/mapboxOverlapLayout.ts` is the pure layout, in two passes. `overlapSets`
+  joins markers whose boxes cover each other. A set of two or more takes one
+  fixed marker at the mean of its members, and what that marker covers joins
+  too, until nothing is covered. A grid never joins anything, so a full map does
+  not collapse into one set. There is no cap.
+- `placeOverlapGrids` then looks for a place for each grid of `ceil(sqrt(n))`
+  columns: right, left, above, then below. The whole grid must keep 4 px from
+  every marker, fixed marker and placed grid, and lie inside the map, or inside
+  `fitPadding` when the page sets it. The selected set chooses first, then the
+  smaller sets, then point order. Without a place only the fixed marker shows
+  (`data-side="none"`): the members stay in the hidden grid, so they keep their
+  state and size, and focus goes to the fixed marker.
+- A set keeps its last side while that side fits, so a small pan does not make a
+  grid jump. The sets depend on the view alone; only the side has this memory.
 - `Maps/mapboxOverlap.ts` measures and moves. It moves each marker's own SDK
   element between the map and a grid, so React content, drafts and focus stay.
   It lays out at most once per frame while the camera zooms, turns or tilts, and
@@ -608,16 +616,30 @@ syntax is in the Builder guide (`/docs/builder/map-marker-overlap`).
   size once the set is a result, so the sets depend on the view and not on the
   views before it. A new set's content is drawn and measured in the same frame.
   Changed data, a changed template or a changed label measures again.
-- Pressing the fixed marker only ever zooms in. When its members already need
-  the whole map, the camera stays and the marker keeps the focus.
+- Pressing the fixed marker zooms in when a closer zoom parts its members, by
+  three levels at most unless only a larger step parts them. It never zooms out.
+- Otherwise, as for several markers at one address, the press opens the grid over
+  the map (`data-side="open"`). The grid lies next to its marker, inside the
+  visible map and clear of the controls, and may cover other markers. Its
+  columns follow the space, and it scrolls when it is larger than that space. If
+  the grid already shows, the press moves the focus into it.
+- An open grid takes the focus. A second press on the marker, a press outside,
+  Escape or a map move closes it, and focus inside it returns to the marker. The
+  button has `aria-expanded`.
+- Grids keep clear of the controls in the map's element: the zoom buttons, the
+  attribution and any other child that takes presses. `mapboxOverlap.ts` measures
+  them when the map or a control changes size and when a control comes or goes,
+  not for each frame.
 - The child with `part: "overlap"` is drawn by `OverlapSlots` in
   `ComponentMapbox.tsx`. It follows the sets apart from the map, so a new set
   redraws no list and writes no page state.
 - `.tt-map-overlap`, `-marker`, `-face`, `-content`, `-count`, `-tie` and `-grid`
   are stable class names. `data-side` holds the side.
 
-Known limit: a marker behind the globe at a very low zoom counts like a visible
-one. Tests: `Maps/mapboxOverlap.test.ts` (in `test:maps`) and
+Known limits: a marker behind the globe at a very low zoom counts like a visible
+one. Elements a page lays over the map from outside the map's element are not
+measured; keep them clear with `fitPadding`. While a pan runs, a grid moves with the map and
+gets a new place when the pan ends. Tests: `Maps/mapboxOverlap.test.ts` (in `test:maps`) and
 `test:map-marker-overlap:browser`.
 
 ## Camera padding and map taps (api.webpages-resolve 1.34.0)
