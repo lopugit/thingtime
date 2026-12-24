@@ -13,6 +13,18 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-25: **A credential reaches a conversation or a recording only with its
+  scope and inside its own limits.** The chat and recordings routes keep to the
+  read limit, the audience and "only its own things". Chats and messages are read
+  in Messages; as Things they need `lopu.chat` and are Lopu's. Voice writes into a
+  chat that the credential started, a transcript page needs `things.create`, and
+  a receipt names a Thing that the reader may read. **Chat with Lopu** says that
+  it covers every Lopu chat of the account (`api.lopu-chats` 1.9.1,
+  `api.lopu-chats-update` 1.7.1, `api.lopu-chats-delete` 1.2.1,
+  `api.lopu-chats-reply` 1.29.1, `api.lopu-voice-reply` 1.6.2,
+  `api.lopu-voice-capture` 1.2.1, `api.lopu-recordings` 1.8.2, `api.things`
+  1.87.2, `api.things-search` 1.9.1).
+  **Claude (AI)**
 - 2026-12-24: **A turn of Lopu reads the owner's messages and those of the
   credential that asks.** Messages that another access token or app wrote stay
   out, with their files and tool receipts; the owner's own turns, scheduled ones

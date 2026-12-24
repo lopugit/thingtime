@@ -134,6 +134,14 @@ in an answer. Every writer in `utils/messenger/lopuChats.ts` takes it, and
 names only the kind. Tests: `utils/lopu/turnWriters.test.mts` and
 `turnWriters.integration.test.ts`.
 
+A credential reaches a conversation or a recording only with its scope and
+inside its own limits. `utils/lopu/credentialReach.ts` answers that for the chat
+and recordings routes. `utils/messenger/conversationReads.ts` answers it for
+Things: chats and messages need `lopu.chat` there and are Lopu's; `canView` and
+the query clause use the same rule. A new route that takes a chat or recording
+id from a credential asks `chatReach` or `recordingReach` first. Test:
+`utils/lopu/credentialReach.integration.test.ts`.
+
 `api.lopu-chats` 1.8.0 adds `POST /api/v1/lopu/chats { direct: true }`: it finds
 or creates the caller's fixed 1:1 Lopu chat, so Messenger can message Lopu like
 a person (people search, **New message**, incoming shares). The stable id is
