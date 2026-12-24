@@ -58,7 +58,7 @@ const PART = 930;
 
 /** Runs the tool calls of a script that a message names. */
 const provider = async () => {
-	const scripts = new Map<string, Json[]>(), received: string[] = [], state = { failure: '', cut: false };
+	const scripts = new Map<string, Json[]>(), received: string[] = [], state = { failure: '', cut: false, next: '' };
 	const server = createServer(async (incoming, outgoing) => {
 		let raw = '';
 		for await (const chunk of incoming) raw += chunk;
@@ -69,7 +69,7 @@ const provider = async () => {
 		const chunk = (delta: Json, finish: string | null) => `data: ${JSON.stringify({ id: 'reply', object: 'chat.completion.chunk', created: 1, model: 'gpt-4o-mini', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
 		if (state.cut) { outgoing.writeHead(200, { 'Content-Type': 'text/event-stream' }).write(chunk({ role: 'assistant', content: 'One moment' }, null)); setTimeout(() => outgoing.destroy(), 100); return; }
 		const last = JSON.stringify((JSON.parse(raw).messages as Json[]).filter(({ role }) => role === 'user').at(-1)?.content);
-		const script = !last.includes('tt-tool-result') && scripts.get(/script-[0-9a-f-]{36}/.exec(last)?.[0] ?? '');
+		const script = !last.includes('tt-tool-result') && scripts.get(state.next || (/script-[0-9a-f-]{36}/.exec(last)?.[0] ?? ''));
 		const content = script ? script.map((call) => `\`\`\`tt-tool\n${JSON.stringify(call)}\n\`\`\``).join('\n') : 'Done.';
 		outgoing.writeHead(200, { 'Content-Type': 'text/event-stream' }).end(`${chunk({ role: 'assistant', content }, null)}${chunk({}, 'stop')}data: [DONE]\n\n`);
 	});
@@ -448,6 +448,77 @@ test('a transcript as its owner last saw it', { skip: !(base && admin && port &&
 		assert.equal(read.includes(said), false);
 		assert.match(read, /transcript of this recording changed after it was sent/);
 	});
+	// ── what the tools of that chat return ──
+	await nextOwner();
+	const NOT_HERE = 'This part of the transcript changed after it was sent and is not available here.';
+	/** A sent recording with a part that changed, one that was added and one that is gone; `ask` runs every reading tool on them. */
+	const withChanges = async (chatId: string, recording: Recording, first: string, accessMode = 'full') => {
+		const said = `${word()} the changed words of this part`, added = `${word()} the added words of this part`, note = word(), [kept, moved, gone] = recording.ids;
+		await post('/api/v1/lopu/chats/update', { chatId, accessMode }, session);
+		await changed(token, moved, said);
+		await post('/api/v1/things/comment', { id: recording.postId, text: `🦄 Lopu transcription (99/99)\n\n${added}` }, token);
+		await post('/api/v1/things/comment', { id: recording.postId, text: note }, session);
+		assert.equal((await request(`/api/v1/things?id=${gone}`, 'DELETE', undefined, token)).status, 200);
+		const reads = async (query: Json, value: unknown) => (await post('/api/v1/things', { thingtime: ['action'], acl: ['tt:user'], crystal: {
+			name: word('Read'), runtime: 'browser', inputs: [], capabilities: [{ capability: 'http.request', endpoints: ['GET /api/v1/things'] }],
+			steps: [{ op: 'http.request', method: 'GET', path: '/api/v1/things', feature: 'api.things', minimumVersion: '1.49.0', query }, { op: 'return', value }]
+		} }, session)).thing.id as string;
+		const calls = [
+			['get_thing', { id: moved }], ['get_thing', { id: moved, path: '' }], ['get_thing', { id: gone }],
+			['list_thing_comments', { id: recording.postId }],
+			['search_things', { query: said.split(' ')[0] }], ['search_things', { query: added.split(' ')[0] }],
+			['run_action', { action: await reads({ targetId: recording.postId, thingtime: 'comment' }, '$step.1'), inputs: {} }],
+			['run_action', { action: await reads({ id: moved }, { ttConcat: ['It says ', '$step.1.thing.crystal.text'] }), inputs: {} }],
+			['get_thing', { id: kept }]
+		] as const, script = `script-${randomUUID()}`;
+		model.scripts.set(script, calls.map(([name, input]) => ({ name, input: { ...input } })));
+		/** `run` sends one message in the chat and answers with every model input of its turn. */
+		const ask = async (t: { test: (name: string, run: () => void) => Promise<unknown> }, run: (text: string) => Promise<string>) => {
+			const read = await run(script), results = [...JSON.stringify([JSON.parse(read.split('\n').at(-1)!).messages.at(-1)]).matchAll(/```tt-tool-result\\n(.*?)\\n```/g)].map(([, json]) => JSON.parse(JSON.parse(`"${json}"`)) as Json);
+			assert.equal(results.length, calls.length, read.slice(-2000));
+			for (const [index, [name, input]] of calls.entries()) await t.test(`${name} ${Object.keys(input).join(' ')} ${index + 1}`, () => {
+				const result = JSON.stringify(results[index]);
+				assert.deepEqual([said, added].map((text) => result.includes(text.split(' ')[0]) && !(name === 'search_things' && result.includes(`for \\"${text.split(' ')[0]}`) && !result.includes(text))), [false, false]);
+				const last = index === calls.length - 1;
+				if (last || name === 'list_thing_comments') assert.ok(result.includes(first), 'A part that still matches is returned.');
+				if (name === 'list_thing_comments') assert.ok(result.includes(note), 'Another comment is returned.');
+				assert.equal(result.includes(NOT_HERE), !last && !(index === 7), result.slice(0, 600));
+			});
+			await t.test('every model input', () => assert.deepEqual([read.includes(said), read.includes(added)], [false, false]));
+		};
+		return { ask, said, added, moved, kept, script };
+	};
+	await t.test('the tools of the next message after a change', async (t) => {
+		const { first, transcript } = long(), recording = await recorded(transcript), { chatId } = await sent(recording, first), { ask, said, added, moved, kept } = await withChanges(chatId!, recording, first);
+		await ask(t, (text) => reply({ chatId, text }));
+		await t.test('attached Things', async () => {
+			const read = await reply({ chatId, text: 'What is this?', thingIds: [moved, kept] });
+			assert.deepEqual([read.includes(said), read.includes(added), read.includes(NOT_HERE), read.includes(first)], [false, false, true, true]);
+		});
+		await t.test('a message long after the recording', async () => {
+			for (let turn = 0; turn < 3; turn += 1) await reply({ chatId, text: 'Go on' });
+			await rows.updateMany({ thingtime: 'chat-message', targetId: chatId, recordingJobId: { $exists: true } }, { $set: { createdAt: new Date(0) } });
+			await rows.insertMany(Array.from({ length: 400 }, (_, index) => ({ shareId: randomUUID(), ownerId: owner.id, targetId: chatId, thingtime: ['chat-message'], crystal: { text: 'x', threadRootId: null, deletedAt: null, systemType: null, lopu: { role: 'user', requestId: `old-${index}`, segmentIndex: 0, segmentCount: 1 } }, createdAt: new Date(), updatedAt: new Date() })) as any);
+			const again = `script-${randomUUID()}`;
+			model.scripts.set(again, [{ name: 'get_thing', input: { id: moved } }]);
+			const read = await reply({ chatId, text: again });
+			assert.deepEqual([read.includes(said), read.includes(NOT_HERE)], [false, true]);
+		});
+		await t.test('another chat', async () => {
+			const again = `script-${randomUUID()}`, other = (await post('/api/v1/lopu/chats', { title: 'Other', accessMode: 'full' }, session)).chat.id;
+			model.scripts.set(again, [{ name: 'get_thing', input: { id: moved } }]);
+			const read = await reply({ chatId: other, text: again });
+			assert.deepEqual([read.includes(said), read.includes(NOT_HERE)], [true, false]);
+		});
+	});
+	await t.test('the tools of a confirmed step after a change', async (t) => {
+		const { first, transcript } = long(), recording = await recorded(transcript), { chatId } = await sent(recording, first), wish = `script-${randomUUID()}`;
+		const thing = (await post('/api/v1/things', { thingtime: ['data'], crystal: { title: 'Note' } }, session)).thing.id;
+		model.scripts.set(wish, [{ name: 'delete_thing', input: { id: thing } }]);
+		const asked = await request('/api/v1/lopu/chats/reply', 'POST', { requestId: randomUUID(), chatId, text: wish }, session), card = asked.text.split('\n').filter(Boolean).map((line) => JSON.parse(line)).find(({ type }) => type === 'confirm');
+		const { ask } = await withChanges(chatId!, recording, first);
+		await ask(t, (text) => reply({ chatId, text, confirmations: [{ key: card.key ?? card.confirmKey, token: card.token }] }));
+	});
 	// ── Use this text ──
 	await nextOwner();
 	const stopped = async (transcript = word()) => { const recording = await recorded(transcript), said = word(); await changed(token, recording.ids[0], said); await refused(recording, said); return { recording, said }; };
@@ -631,6 +702,18 @@ test('a transcript as its owner last saw it', { skip: !(base && admin && port &&
 		const read = model.received.at(-1)!;
 		assert.deepEqual([read.includes(said), recording.ids.some((id) => read.includes(id))], [false, false]);
 		assert.match(read, /transcript of this recording changed after it was sent/);
+	});
+	await t.test('the tools of Continue after a change', async (t) => {
+		await nextOwner();
+		const { first, transcript } = long(), recording = await recorded(transcript), asked = `recording-${recording.job}`;
+		model.state.cut = true;
+		const { chatId } = await send(recording);
+		model.state.cut = false;
+		const { ask } = await withChanges(chatId!, recording, first);
+		await ask(t, async (script) => {
+			model.state.next = script;
+			try { return await reply({ requestId: await continuationRequestId(chatId!, asked), chatId, text: 'Continue', continueFromRequestId: asked }); } finally { model.state.next = ''; }
+		});
 	});
 	await t.test('point 5: a transcript that the model cannot hold', async () => {
 		const recording = await recorded(long().transcript);
