@@ -13,6 +13,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-25: **Things can have a name in their address.** **URL name** on the
+  menu of every Thing you own, and in the Builder's page settings, gives it an
+  address such as `/p/ada/route-planner`. The name can move to another of your
+  Things, so the address stays when a page is built again. Ids keep working, and
+  a name shares nothing. A new id cannot start with another account's username
+  and a slash (`api.thing-url-names` 1.0.0, `api.things` 1.89.0,
+  `api.webpages-resolve` 1.40.0). See `docs/url-names.md`. **Claude (AI)**
 - 2026-12-24: **Location history costs far less, and you can ask for it.**
   Devices can send many fixes in one request (`api.devices-node-observations`
   1.1.0). An iPhone records when it moves, keeps fixes on the phone and uploads

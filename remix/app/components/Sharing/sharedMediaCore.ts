@@ -1,3 +1,5 @@
+import { parseThingAddress } from '../../api/utils/things/urlNameRules';
+
 // Only literal, unkeyed first-party attachment references can delegate access.
 // This is the single authority for that judgement: compositionAttachmentIds
 // grants exactly these ids, and sharedAttachmentUrl below transports the bearer
@@ -32,7 +34,8 @@ export const sharedAttachmentUrl = (value: string, linkKey?: string, sharedRoot?
 // Canonical Thing URLs need no secret. Preserve only the non-secret composition
 // context for independently private dependencies rendered through shared roots.
 export const sharedThingPath = (value: string, _linkKey?: string, sharedRoot?: string): string => {
-  if (!/^\/(?:post|media|thing)\/[A-Za-z0-9._:%-]+(?:[?#]|$)/.test(value)) return value;
+  const path = value.split(/[?#]/)[0], address = /^[\w./:%-]+$/.test(path) ? parseThingAddress(path) : null;
+  if (!address || !['post', 'media', 'thing'].includes(address.base)) return value;
   const url = new URL(value, 'https://local.invalid');
   url.searchParams.delete('key');
   if (sharedRoot && !url.searchParams.has('sharedRoot')) url.searchParams.set('sharedRoot', sharedRoot);

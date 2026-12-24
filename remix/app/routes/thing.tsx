@@ -12,7 +12,8 @@ import { ChatArchivePage } from '~/components/Things/ChatArchivePage';
 import { SharedMediaProvider } from '~/components/Sharing/SharedMedia';
 import { Badge, Box, Button, Center, Flex, Heading, Spinner, Stack, Switch, Text } from '@chakra-ui/react';
 import { ArrowLeft, Copy, ExternalLink } from 'lucide-react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useThingAddress } from '~/components/Sharing/useThingAddress';
 
 import { ActionChip } from '~/components/Actions/ActionChip';
 import { useActionRunConfirm } from '~/components/Actions/ActionRunConfirm';
@@ -311,7 +312,10 @@ export default function ThingPage() {
 }
 
 function GenericThingPage() {
-	const { id = '' } = useParams();
+	const [historyRefresh, setHistoryRefresh] = React.useState(0);
+	const refreshThing = React.useCallback(() => setHistoryRefresh(value => value + 1), []);
+	// `id` is what the address names: an id, or a chosen URL name.
+	const { reference: id = '', onOpen } = useThingAddress(undefined, refreshThing);
 	const [searchParams, setSearchParams] = useSearchParams();
 	const linkKey = (searchParams.get('key') || '').trim();
 	const navigate = useNavigate();
@@ -352,15 +356,14 @@ function GenericThingPage() {
 		[cacheKey, diagnosticRoute, id]
 	);
 	const [loadState, setLoadState] = React.useState<ThingLoadState>(() => seedState(requestKey));
-	const [historyRefresh, setHistoryRefresh] = React.useState(0);
-	const refreshThing = React.useCallback(() => setHistoryRefresh(value => value + 1), []);
+	const openId = loadState.key === requestKey && loadState.data?.kind === 'thing' ? loadState.data.thing.id : id;
 	React.useEffect(() => {
 		const applied = (event: Event) => {
-			if ((event as CustomEvent).detail?.thingId === id) setHistoryRefresh(value => value + 1);
+			if ((event as CustomEvent).detail?.thingId === openId) setHistoryRefresh(value => value + 1);
 		};
 		window.addEventListener('thingtime:timeline-applied', applied);
 		return () => window.removeEventListener('thingtime:timeline-applied', applied);
-	}, [id]);
+	}, [openId]);
 	// Both representations are useful on a permalink: the preview is the
 	// human-facing surface, while the full JSON remains available for people
 	// inspecting a Thing's exact shape. They are independent so either one (or
@@ -421,7 +424,8 @@ function GenericThingPage() {
 				setLoadState({ key: requestKey, loading: false, data: next, error: null });
 				if (next.kind === 'thing') {
 					try {
-						if (cacheKey && JSON.stringify(next).length <= MAX_CACHED_THING_CHARS) {
+						// Kept under the id, so a name that moves never paints its earlier Thing.
+						if (cacheKey && next.thing.id === id && JSON.stringify(next).length <= MAX_CACHED_THING_CHARS) {
 							pruneCacheNamespace(THING_CACHE_PREFIX, cacheKey, MAX_CACHED_THINGS);
 							writeStampedCache(cacheKey, next);
 						}
@@ -446,6 +450,7 @@ function GenericThingPage() {
 
 	const diagnostic = visibleState.data?.kind === 'diagnostic' ? visibleState.data.diagnostic : null;
 	const thing = visibleState.data?.kind === 'thing' ? visibleState.data.thing : null;
+	React.useEffect(() => { if (!visibleState.loading) onOpen(thing as Parameters<typeof onOpen>[0]); }, [onOpen, thing, visibleState.loading]);
 	const kinds = kindsOf(thing);
 	const isMetadataThing = kinds.includes(THING_METADATA_KIND);
 	const sourceLinkParams = new URLSearchParams();
@@ -916,9 +921,9 @@ function GenericThingPage() {
 	const forkPart = thing && !isMetadataThing && !isThingOwner && canForkThing(thing) ? <ForkSharedThingButton id={thing.id} linkKey={linkKey} webpage={isWebpage} /> : null;
 	const transferPart = thing && !isMetadataThing ? <ThingTransferControls id={thing.id} linkKey={linkKey} /> : null;
 	const menuPart = thing && !isMetadataThing && !diagnosticRoute ? <PersistedThingMenu id={thing.id} initialThing={{ id: thing.id, thingtime: kinds,
-		author: thing.author, acl: thing.acl, crystal: thing.crystal, tags: thing.tags, targetId: thing.targetId, linkKey: thing.linkKey }} openHref={ownPage || undefined} onChanged={refreshThing}
+		author: thing.author, acl: thing.acl, crystal: thing.crystal, tags: thing.tags, targetId: thing.targetId, linkKey: thing.linkKey, urlName: thing.urlName, audience: thing.audience }} openHref={ownPage || undefined} onChanged={refreshThing}
 		onRenamed={title => setLoadState(current => {
-			if (current.key !== requestKey || current.data?.kind !== 'thing' || current.data.thing.id !== id) return current;
+			if (current.key !== requestKey || current.data?.kind !== 'thing' || current.data.thing.id !== thing.id) return current;
 			const previous = current.data.thing;
 			return { ...current, data: { ...current.data, thing: { ...previous,
 				crystal: { ...previous.crystal, ...thingRenameCrystal({ thingtime: kindsOf(previous), crystal: previous.crystal || {} }, title) } } } };

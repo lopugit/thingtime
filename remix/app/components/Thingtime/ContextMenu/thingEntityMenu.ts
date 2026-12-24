@@ -23,7 +23,7 @@ export function buildThingEntityMenu(
   join('clipboard', 'Clipboard', action('copy-app'));
   join('organise', 'Organise', organiseActions);
   return { subjectId, sections: [
-    { id: 'thing', actions: [...action('open'), ...action('inspect'), ...action('storage-placement'), ...action('history'), ...action('copy-link'), ...action('share-preview'), ...action('rename'), ...action('edit'), ...action('share')] },
+    { id: 'thing', actions: [...action('open'), ...action('inspect'), ...action('storage-placement'), ...action('history'), ...action('copy-link'), ...action('share-preview'), ...action('url-name'), ...action('rename'), ...action('edit'), ...action('share')] },
     { id: 'lopu', actions: action('send-to-lopu') },
     ...sections,
     { id: 'danger', actions: action('delete') }
