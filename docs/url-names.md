@@ -6,7 +6,7 @@ Thing: the owner points the name at the new one.
 
 **URL name** is on the menu of every Thing you own, and in the Builder's page
 settings. Through the API it is `/api/v1/things/url-names`
-(`api.thing-url-names` **1.0.0**).
+(`api.thing-url-names` **1.0.1**).
 
 ## Addresses
 

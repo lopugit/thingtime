@@ -13,7 +13,7 @@ const CAPABILITY_PERMISSIONS: Record<string, TokenPermissionId> = {
 };
 
 /** What a connected app may do on the account, as access token permissions. */
-export const appTokenScopes = (granted: string[]): string[] => [...appAccountThingScopes(granted), ...(granted.includes('actions.run') ? ['actions.run'] : [])];
+export const appTokenScopes = (granted: string[]): string[] => [...appAccountThingScopes(granted), ...['actions.run', 'lopu.chat'].filter((scope) => granted.includes(scope))];
 
 /** Refuses a token or app that lacks a permission which this Action declares.
  * Unknown permissions count as none. A signed-in account passes null. */

@@ -225,7 +225,9 @@ test('Lopu answers a token with what the token may do', { skip: !(base && admin 
 			assert.ok(chatId, opened.text);
 			model.received.length = 0;
 			const next = await turn(auth, { chatId, text: 'Hello' });
-			assert.equal(next.status, 200, next.text);
+			const outside = limits?.sandboxReads || limits?.visibility === 'public' ? 404 : limits?.onlyCreatedThings ? 403 : null;
+			assert.equal(next.status, outside ?? 200, next.text);
+			if (outside) return assert.equal(model.received.length, 0);
 			const messages = JSON.parse(model.received[0]).messages as Json[], last = JSON.stringify(messages.filter(({ role }) => role === 'user').at(-1)), system = JSON.stringify(messages.filter(({ role }) => role !== 'user' && role !== 'assistant'));
 			assert.equal(last.includes(world.word), mayRead, 'the saved read');
 			assert.equal(last.includes(file), !scopes, 'the file');

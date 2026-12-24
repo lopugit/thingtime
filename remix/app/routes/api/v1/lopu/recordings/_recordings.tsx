@@ -1,5 +1,5 @@
 import { json, readJsonBody } from '~/api/http';
-import { getScopedActor, getScopedUser } from '~/api/utils/auth/scopedUser';
+import { getScopedActor } from '~/api/utils/auth/scopedUser';
 import { isSameOriginAttachmentRequest } from '~/api/utils/attachments/attachmentResponses';
 import { runWithMongoEndpoint } from '~/api/utils/mongodb/endpoint';
 import { rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
@@ -17,26 +17,27 @@ import { updateRecordingTodo } from '~/api/utils/lopu/recordingsReminders';
 import { dispatchThingAction } from '~/api/utils/things/thingActions';
 import { parseTranscriptAttachmentIds } from '~/api/utils/lopu/recordingTranscriptProjection';
 import { readRecordingTranscripts } from '~/api/utils/lopu/recordingTranscripts';
+import { readableRows, recordingReach } from '~/api/utils/lopu/credentialReach';
 import { announceDueWork } from '~/api/utils/automation/dueWorkSignals';
 
 const headers = { 'Cache-Control': 'private, no-store', Pragma: 'no-cache' };
 const reply = (body: unknown, status = 200) => json(body, { status, headers });
 
 export const loader = async ({ request }: { request: Request }) => {
-	const user = await getScopedUser(request, 'lopu.recordings');
+	const actor = await getScopedActor(request, 'lopu.recordings'), user = actor?.user;
 	if (!user || user.temporary) return reply({ ok: false, error: 'Sign in to manage your recordings.' }, 401);
 	const requested = new URL(request.url).searchParams.get('transcriptAttachmentIds');
 	if (requested !== null) {
 		const ids = parseTranscriptAttachmentIds(requested);
 		if (!ids) return reply({ ok: false, error: 'Choose between 1 and 20 recording attachment IDs.' }, 400);
 		try {
-			return await runWithMongoEndpoint(null, async () => reply({ ok: true, ownerId: user.id, transcripts: await readRecordingTranscripts(user.id, ids) }));
+			return await runWithMongoEndpoint(null, async () => reply({ ok: true, ownerId: user.id, transcripts: await readRecordingTranscripts(user.id, ids, readableRows(actor)) }));
 		} catch {
 			return reply({ ok: false, error: 'Transcripts are temporarily unavailable.' }, 503);
 		}
 	}
 	return runWithMongoEndpoint(null, async () =>
-		reply({ ok: true, ownerId: user.id, ...(await listRecordingAutomation(user.id)), provider: await recordingConnectionStatus(user.id) })
+		reply({ ok: true, ownerId: user.id, ...(await listRecordingAutomation(user.id, readableRows(actor))), provider: await recordingConnectionStatus(user.id) })
 	);
 };
 
@@ -65,6 +66,8 @@ export const action = async ({ request }: { request: Request }) => {
 	}
 	return runWithMongoEndpoint(null, async () => {
 		try {
+			const outside = await recordingReach(actor, body?.op, body?.op === 'queue' ? body.postId : body?.id);
+			if (outside) return reply({ ok: false, error: outside.error }, outside.status);
 			if (body?.op === 'settings') {
 				const patch = parseRecordingSettingsPatch(body.settings);
 				await validateRecordingConnections(user.id, patch);
@@ -92,7 +95,7 @@ export const action = async ({ request }: { request: Request }) => {
 				const result = await updateRecordingTodo(user.id, body.id, body);
 				if (result.ok === false) return reply(result, result.status);
 			} else return reply({ ok: false, error: 'Unknown recording operation.' }, 400);
-			return reply({ ok: true, ownerId: user.id, ...(await listRecordingAutomation(user.id)), provider: await recordingConnectionStatus(user.id) });
+			return reply({ ok: true, ownerId: user.id, ...(await listRecordingAutomation(user.id, readableRows(actor))), provider: await recordingConnectionStatus(user.id) });
 		} catch (error) {
 			if (error instanceof TypeError) return reply({ ok: false, error: 'Choose your own compatible provider connections, private saved recording or Apple Watch recording post.' }, 400);
 			return reply({ ok: false, error: 'Recording service is temporarily unavailable. Please retry.' }, 503);

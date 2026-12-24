@@ -1,5 +1,6 @@
 import { json, readJsonBody, requireJsonContentType } from '~/api/http';
 import { getScopedActor } from '~/api/utils/auth/scopedUser';
+import { transcriptPageAuthor } from '~/api/utils/lopu/credentialReach';
 import { getLopuPromptSettings } from '~/api/utils/settings/lopuPromptSettings';
 import { assertLopuAccess, lopuAccessResponse } from '~/api/utils/lopu/access';
 import { streamLopuVoiceReply, type LopuVoiceEvent } from '~/api/utils/lopu/voice';
@@ -36,7 +37,7 @@ export const action = async ({ request }: { request: Request }) => {
 		async start(controller) {
 			const send = (event: LopuVoiceEvent) => controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
 			try {
-				for await (const event of streamLopuVoiceReply(user.id, body, { signal: request.signal, writer: actor.writer, ...(actor.kind === 'account' ? {} : { getPromptSettings: () => getLopuPromptSettings() }) })) send(event);
+				for await (const event of streamLopuVoiceReply(user.id, body, { signal: request.signal, writer: actor.writer, pageAuthor: transcriptPageAuthor(actor), ...(actor.kind === 'account' ? {} : { getPromptSettings: () => getLopuPromptSettings() }) })) send(event);
 			} catch (error) {
 				send({ type: 'error', error: error instanceof Error ? error.message : 'Lopu could not complete this turn.' });
 				send({ type: 'done' });
