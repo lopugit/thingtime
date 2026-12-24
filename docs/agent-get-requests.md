@@ -225,7 +225,8 @@ those of the credential that asks: a token by its id, an app by its client id.
 Messages of other credentials stay out, with their files and tool receipts. The
 owner's own turn reads only the owner's messages, also when a tool looks for them. A reply is continued by the one that asked for it (409 for anyone else). Personal instructions are used only for the
 owner's own session. `lopu.voice` and `lopu.recordings` act as the account and
-are not narrowed by the Things fences or audience.
+are not narrowed by the Things fences or audience. Sending a recording to Lopu
+(`send-to-lopu`) needs the owner's own session.
 
 Each row has a column per screen. The `token` column feeds Settings → Token
 minter, the agent-request popup, the MCP connection page and token request

@@ -2835,6 +2835,10 @@ is fixed, and cite the checklist you ran in the PR description.
 
 ## Lopu Apple Watch recording automation
 
+- [ ] `send-to-lopu` on `/api/v1/lopu/recordings` needs the owner's session, as
+  `/api/v1/things/actions` does: an access token and a connected app get 401
+  and queue nothing. The owner's session and the paired Watch queue it
+  (`recordingTranscriptRoute.test.mts`).
 - [ ] Recording transcript quotes: verify real Watch attachments and comments
   using inherited ACLs beneath their private parent; sharing the parent or
   rebinding/deleting either child must remove the quote on refresh.
