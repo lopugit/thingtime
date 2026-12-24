@@ -134,6 +134,19 @@ async function exercise(context, profile) {
 		assert.equal(await page.evaluate(() => history.length), entries);
 		await page.close();
 	}
+	// The scroll position belongs to the page, not to the form of its address.
+	for (const reference of [ID, NAME, `ada/${NAME}`]) {
+		const { page, calls } = await open(context, `/p/${reference}?tall=1`);
+		await page.waitForFunction((path) => location.pathname === path, `/p/ada/${NAME}`);
+		await shown(page, 'before the scroll', calls);
+		await page.evaluate(() => scrollTo(0, 900));
+		await page.reload();
+		await shown(page, 'after the reload', calls);
+		await page.waitForTimeout(300);
+		assert.equal(await page.evaluate(() => scrollY), 900, `${profile}: the first reload of /p/${reference} keeps the scroll position`);
+		await page.close();
+	}
+
 	// 3. A page without a name keeps the address it was opened with.
 	{
 		const { page, calls } = await open(context, `/p/${ID}?view=map#stops`, { named: null });
