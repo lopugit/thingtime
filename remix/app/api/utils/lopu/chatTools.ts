@@ -1,4 +1,6 @@
 import type { LopuAccessMode } from './accessMode';
+import { patScopeCovers } from '../auth/patScopes';
+import type { TokenPermissionId } from '../auth/permissions';
 import type { ResolveActionActor } from '../actions/firstPartyActionHost';
 import { validateRunInputs } from '../actions/actionInputs';
 import { idComesFirst } from '../webpages/componentResolutionCore';
@@ -102,6 +104,45 @@ export const LOPU_TOOL_NAMES = [
   'navigate'
 ] as const;
 export type LopuToolName = (typeof LOPU_TOOL_NAMES)[number];
+
+// What an access token or connected app must hold for each tool, besides the
+// chat itself: the permissions of the direct route that does the same. 'session'
+// marks a tool whose route takes only the owner's full session.
+export const LOPU_TOOL_PERMISSIONS: Record<LopuToolName, readonly TokenPermissionId[] | 'session'> = {
+  fetch_url: [],
+  http_request: [],
+  list_demos: [],
+  get_demo: [],
+  navigate: [],
+  search_things: ['things.read'],
+  get_thing: ['things.read'],
+  get_schema: ['things.read'],
+  list_my_things: ['things.read'],
+  list_thing_comments: ['things.read'],
+  browse_components: ['things.read'],
+  get_page: ['things.read'],
+  inspect_action: ['things.read'],
+  list_actions: ['things.read'],
+  create_thing: ['things.create'],
+  create_component: ['things.create'],
+  create_page: ['things.create'],
+  create_action: ['things.create'],
+  create_schema: ['things.create'],
+  create_data: ['things.create'],
+  update_thing: ['things.update'],
+  // These two read the Thing they change.
+  update_component: ['things.read', 'things.update'],
+  patch_page: ['things.read', 'things.update'],
+  delete_thing: ['things.delete'],
+  comment_on_thing: ['things.comment'],
+  run_action: 'session',
+  install_suite: 'session',
+  save_attachment: 'session',
+  create_reminder: 'session',
+  list_reminders: 'session',
+  set_reminder_enabled: 'session',
+  send_notification: 'session'
+};
 
 // The builder tools whose inputs the client previews live while they stream
 // (Anthropic eager_input_streaming; every provider emits tool_input_delta).
@@ -996,7 +1037,11 @@ export type LopuActivePage = {
   blocks: WebpageBlock[] | null;
 };
 
-export type LopuToolViewer = { id: string; username: string };
+// `pat` carries a token's own limits, as on the direct Things routes.
+export type LopuToolViewer = { id: string; username: string } & Pick<NonNullable<ThingsModule.Viewer>, 'pat'>;
+
+/** The token or connected app behind a chat. Absent for a full session. */
+export type LopuToolCredential = { scopes: string[]; live: () => Promise<boolean> };
 
 export type LopuToolContext = {
   readOnly?: boolean;
@@ -1004,6 +1049,7 @@ export type LopuToolContext = {
   requestScope?: string;
   readAccessMode: () => Promise<LopuAccessMode>;
   viewer: LopuToolViewer;
+  credential?: LopuToolCredential;
   resolveActionActor?: ResolveActionActor;
   signal?: AbortSignal;
   context: LopuChatContext;
@@ -1041,9 +1087,10 @@ export const createLopuToolContext = (
   viewer: LopuToolViewer,
   context: LopuChatContext | null | undefined,
   emit: (event: LopuToolEvent) => void,
-  options: { readAccessMode?: () => Promise<LopuAccessMode>; resolveActionActor?: ResolveActionActor; signal?: AbortSignal; approved?: LopuApprovedAction[]; mint?: LopuConfirmationMinter; requestScope?: string; readOnly?: boolean; chatId?: string } = {}
+  options: { readAccessMode?: () => Promise<LopuAccessMode>; resolveActionActor?: ResolveActionActor; signal?: AbortSignal; approved?: LopuApprovedAction[]; mint?: LopuConfirmationMinter; requestScope?: string; readOnly?: boolean; chatId?: string; credential?: LopuToolCredential } = {}
 ): LopuToolContext => ({
   viewer,
+  credential: options.credential,
   readAccessMode: options.readAccessMode ?? (async () => 'ask'),
   requestScope: options.requestScope,
   resolveActionActor: options.resolveActionActor,
@@ -1651,9 +1698,24 @@ const runNavigate = (ctx: LopuToolContext, callId: string, input: { path: string
   return { ok: true, summary: `Navigating the user to ${input.path}`, data: { path: input.path } };
 };
 
+/** Why the credential behind this chat may not use a tool, or null. */
+const credentialRefusal = async (call: LopuToolCall, credential: LopuToolCredential): Promise<string | null> => {
+  if (!(await credential.live())) return 'The access token for this chat has ended.';
+  const needs = Object.prototype.hasOwnProperty.call(LOPU_TOOL_PERMISSIONS, call.name) ? LOPU_TOOL_PERMISSIONS[call.name as LopuToolName] : 'session';
+  if (needs === 'session') return `${call.name} needs the owner’s full session; an access token or connected app cannot use it.`;
+  const input = (call.input ?? {}) as { extends?: unknown; schema?: unknown };
+  // A saved schema is read first; one that ships with Thingtime is not.
+  const schema = call.name === 'create_schema' ? input.extends : call.name === 'create_data' ? input.schema : null;
+  const reads = typeof schema === 'string' && !builtinSchemaCopySource(schema) ? ['things.read'] : [];
+  const missing = [...needs, ...reads].filter((scope) => !patScopeCovers(credential.scopes, scope));
+  return missing.length ? `${call.name} needs the ${missing.join(' and ')} permission, which this chat’s access token does not have. Chat with Lopu does not include Things.` : null;
+};
+
 // The one entry point the provider loop calls. Validates, executes as the
 // viewer, and never throws.
 const executeLopuTool = async (call: LopuToolCall, ctx: LopuToolContext): Promise<LopuToolResult> => {
+  const refusal = ctx.credential ? await credentialRefusal(call, ctx.credential) : null;
+  if (refusal) return { ok: false, error: refusal };
   if (ctx.readOnly && LOPU_TOOL_DEFINITIONS.find(tool => tool.name === call.name)?.mutates) return { ok: false, error: 'Scheduled updates may read context and produce this chat reply, but cannot perform additional mutations. Ask in an interactive chat to take action.' };
   const validated = validateLopuToolInput(call.name, call.input);
   if (validated.ok === false) return validated;

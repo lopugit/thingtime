@@ -10,7 +10,7 @@ const id = 'chatgpt-plan-test';
 const ok = async () => ({ ok: true });
 mock.module('../auth/authCookie', { namedExports: { getAuthToken: async () => 'synthetic-session' } });
 mock.module('../auth/getCurrentUser', { namedExports: { getCurrentUser: async () => session, resolveTokenUser: async () => session ? { user: session } : null } });
-mock.module('../auth/scopedUser', { namedExports: { getScopedUser: async () => owner } });
+mock.module('../auth/scopedUser', { namedExports: { getScopedUser: async () => owner, getScopedActor: async () => ({ user: owner, kind: 'account' }), scopedActorLive: async () => true } });
 mock.module('../ai/chatgptPlanRuntime', { namedExports: {
   ChatGPTPlanRuntimeError: class extends Error {},
   getChatGPTPlanRuntime: () => runtimeAvailable ? { resolveProvider: async (scope: any, providerId: string) => {

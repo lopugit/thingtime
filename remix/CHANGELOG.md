@@ -687,6 +687,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-24: **Lopu follows the token's scopes.** A chat reply for an access
+  token or a connected app uses Things with that credential's own permissions,
+  read limits, audience and name rules, like the direct routes. **Chat with
+  Lopu** alone carries the conversation and the network tools, so an agent that
+  asks Lopu to work with Things needs the matching Things permissions too. Action
+  runs, app installs, reminders, notifications, files and personal instructions
+  belong to the owner's own session. Every token screen says so. APIs:
+  `api.lopu-chats-reply` 1.28.1, `api.lopu-voice-reply` 1.6.1 and
+  `api.lopu-voice-session` 1.3.1. **Claude (AI)**
 - 2026-12-24: **An access token with a read limit names what it can read.** When
   such a token saves a page, Component, Action, schema or data Thing, it may only
   add references to Things and files that it can read itself or that everybody

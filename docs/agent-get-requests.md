@@ -188,9 +188,26 @@ A PAT with a capability is accepted by the routes that check it through
 delete and network (`lopu.chat`), voice session, capture and reply
 (`lopu.voice`), recordings (`lopu.recordings`) and Action runs
 (`actions.run`). Bearer or `-get` only; each request consumes one use. Action
-runs keep the token's Things fences and never prepare browser Actions. Lopu
-capabilities act as the account and are not narrowed by the Things fences or
-audience; both the minter and the popup say so.
+runs keep the token's Things fences and never prepare browser Actions.
+
+Lopu follows the token's scopes (`api.lopu-chats-reply` 1.28.1). `lopu.chat`
+carries the conversation and the network tools. Things need their own
+permissions, and Lopu then answers as the direct route does, with the token's
+read limits, audience and name rules:
+
+| Ask Lopu to | Also needs |
+| --- | --- |
+| read, search or list Things, or use attached Things | `things.read` |
+| create a Thing, page, Component, Action, schema or data | `things.create` (`things.read` too for a saved schema) |
+| change a Thing | `things.update` (`things.read` too for a page or Component) |
+| delete a Thing | `things.delete` |
+| comment | `things.comment` |
+| run an Action, install an app, use reminders, notifications or files | the owner's full session |
+
+A token confirms its own changes with the grant in the reply. The token is
+checked again before every tool. Personal instructions are used only for the
+owner's own session. `lopu.voice` and `lopu.recordings` act as the account and
+are not narrowed by the Things fences or audience.
 
 Each row has a column per screen. The `token` column feeds Settings → Token
 minter, the agent-request popup, the MCP connection page and token request
