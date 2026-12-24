@@ -47,7 +47,7 @@ export const TranscriptPart = ({ part, text, changed, first }: { part: number; t
 		{shown && <Text as="span" display={folds && !open ? '-webkit-box' : 'block'} fontSize="sm" fontWeight="normal" color="var(--tt-text)" whiteSpace="pre-wrap" overflowWrap="anywhere" noOfLines={folds && !open ? 3 : undefined}>{shown}</Text>}
 	</Box>;
 	return <div style={first ? undefined : quietStyle('rowDivider')}>
-		{folds ? <Box as="button" type="button" aria-expanded={open} sx={quietSx('disclosure')} onClick={() => setOpen(!open)}>{copy}<QuietChevron open={open} /></Box> : <div style={quietStyle('row')}>{copy}</div>}
+		{folds ? <Box as="button" type="button" aria-expanded={open} sx={{ ...quietSx('disclosure'), alignItems: 'flex-start' }} onClick={() => setOpen(!open)}>{copy}<QuietChevron open={open} /></Box> : <div style={quietStyle('row')}>{copy}</div>}
 	</div>;
 };
 
