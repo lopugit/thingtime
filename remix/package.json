@@ -158,6 +158,7 @@
     "test:builder-pitfalls:browser": "node scripts/test-builder-pitfalls-ui.mjs",
     "test:app-page:browser": "node scripts/app-page-viewport.browser.mjs",
     "benchmark:builder-lists": "node scripts/benchmark-builder-lists.mjs",
+    "benchmark:route-quality": "node --import tsx scripts/route-quality/benchmark.ts",
     "check:builder-rerenders": "node --import tsx scripts/check-builder-rerenders.mjs",
     "test:builder-rerenders:browser": "node scripts/test-builder-rerenders-ui.mjs",
     "test:rate-limit": "node --import tsx --test app/api/utils/rateLimit/*.test.ts app/api/utils/subscriptions/tierCatalog.test.ts && node --experimental-test-module-mocks --import tsx --test app/api/utils/networkProbeAccess.test.mts app/api/utils/subscriptions/tierCatalogStore.test.mts",

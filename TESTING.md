@@ -856,6 +856,9 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
   expression memo, run `test:map-marker-redraws:browser`: an unread key and a zoom
   redraw no marker, and after random changes to points, page state, item state
   and zoom no marker shows old content.
+- [ ] Markers stay while a map source reads again: on a map whose source has
+  several pages, run any Action. No marker may disappear before the new read
+  ends (`test:maps`, and `?paged` in `test:component-map-markers:browser`).
 
 ## Linux and Windows native password bridge
 
@@ -18345,6 +18348,12 @@ separate from deterministic discovery/lease tests.
   only has `api.maps` 1.5.0: the client must not offer these fields there.
   `MAPS_FUZZ=25` runs the random checks on 25 times as many routes.
   `MAPS_TIMING=1` also fails when 200, 350 or 500 stops take 5 seconds.
+- [ ] After a change to the route search, measure it: `benchmark:route-quality`
+  with seeds 1 and 2 compares days and distance with the numbers in
+  `docs/route-plan-quality.md`, and other seeds show whether the change only fits
+  those. Also run requests with more work than free days: a step that costs more
+  time than its counted work makes the clock end the search, and then the same
+  request can get different plans.
 - [ ] Optimize more than 12 stops with several at one address, then optimize the
   returned order again: the second reply has the same order, and the stops at
   one address keep their input order.
