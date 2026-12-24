@@ -18,8 +18,7 @@ const request = async (path: string, method = 'GET', body?: Json, auth: Auth = {
 		await new Promise((resolve) => setTimeout(resolve, 1000 * (Number(response.headers.get('retry-after')) || 5)));
 	}
 };
-const signUp = async (): Promise<Auth> => {
-	const username = `names${randomUUID().replace(/-/g, '').slice(0, 14)}`;
+const signUp = async (username = `names${randomUUID().replace(/-/g, '').slice(0, 14)}`): Promise<Auth> => {
 	const response = await fetch(`${base}/api/v1/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, email: `${username}@example.invalid`, password: `${randomUUID()}Aa1!` }) });
 	assert.equal(response.ok, true, `sign-up ${response.status}`);
 	return { Cookie: response.headers.getSetCookie().map((cookie) => cookie.split(';')[0]).join('; ') };
@@ -203,6 +202,107 @@ test('keys, names and routes that a limited token saves', { skip: !base && 'Set 
 		refused(await create(only.auth, 'action', action(taken, 'token', 9), PUBLIC), 'a key of the owner');
 		accepted(await create(only.auth, 'action', action(own), PUBLIC), 'a new key');
 		accepted(await create(only.auth, 'action', action(own, 'token', 2), PUBLIC), 'a new version');
+	});
+	await t.test('a Thing keeps its kinds', async () => {
+		for (const { kind, named } of KINDS) {
+			const taken = next();
+			await save(owner, kind, named(taken), PRIVATE);
+			const { data } = await request('/api/v1/things', 'PUT', { id: taken, thingtime: ['data'], crystal: { title: 'x' }, acl: PUBLIC }, token.auth);
+			assert.equal(data.thing?.id, taken, JSON.stringify(data));
+			for (const thingtime of [[kind], ['data', kind], ['data', kind, 'builder-thing']]) for (const [path, method] of [['/api/v1/things', 'PATCH'], ['/api/v1/things', 'PUT'], ['/api/v1/things/update', 'POST']])
+				assert.equal((await request(path, method, { id: taken, thingtime, crystal: named(next()), acl: PUBLIC }, token.auth)).status, 400, `${method} ${thingtime}`);
+			assert.deepEqual((await request(`/api/v1/things?id=${taken}`, 'GET', undefined, owner)).data.thing.thingtime, ['data']);
+		}
+	});
+	const createOnly = async (t: { test: (name: string, run: () => Promise<void>) => Promise<unknown> }, auth: Auth) => {
+		for (const { kind, named, id } of KINDS) await t.test(kind, async () => {
+			const taken = next(), mine = next();
+			await save(owner, kind, named(taken), PRIVATE);
+			refused(await create(auth, kind, named(taken), PRIVATE), 'a name of the owner');
+			if (id) refused(await request('/api/v1/things', 'PUT', { id: taken, thingtime: [kind], crystal: named(next()), acl: PRIVATE }, auth), 'an id');
+			accepted(await create(auth, kind, named(mine), PRIVATE), 'a new name');
+			accepted(await create(auth, kind, named(mine), PRIVATE), 'a new version of its own');
+		});
+		await t.test('routes and built-in names', async () => {
+			refused(await create(auth, 'webpage', page({ siteRoute: `/${next()}` }), PRIVATE), 'siteRoute');
+			refused(await create(auth, 'webpage', page({ pageKey: 'thingtime-drawer' }), PRIVATE), 'built in');
+		});
+	};
+	await t.test('a token without another limit that may only create', async (t) => createOnly(t, (await mint(owner, {}, ['things.create'])).auth));
+
+	await t.test('an app connected with Login with Thingtime', async (t) => {
+		const origin = 'https://names.example';
+		const { data: app } = await request('/api/v1/apps', 'POST', { name: 'Names', origins: [origin] }, owner);
+		assert.ok(app.app?.clientId, JSON.stringify(app));
+		const connect = async (scope: string): Promise<Auth> => {
+			const { data } = await request('/api/v1/oauth/authorize', 'POST', { clientId: app.app.clientId, origin, scope, scopes: scope.split(' ') }, owner);
+			assert.ok(data.token, JSON.stringify(data));
+			return { Authorization: `Bearer ${data.token}` };
+		};
+		await t.test('that may only create', async (t) => createOnly(t, await connect('profile account.things.create')));
+		await t.test('that may change everything', async () => {
+			const auth = await connect('profile account.things');
+			for (const { kind, named } of KINDS) {
+				const taken = named(next());
+				await save(owner, kind, taken, PRIVATE);
+				accepted(await create(auth, kind, taken, PRIVATE), kind);
+			}
+		});
+		await t.test('that has only its own data', async (t) => {
+			const auth = await connect('profile app-data');
+			const put = (kind: string, crystal: Json) => request('/api/v1/things', 'POST', { thingtime: [kind], crystal }, auth);
+			await t.test('an Action', async () => {
+				const actionKey = next();
+				await save(owner, 'action', action(actionKey, 'owner'), PRIVATE);
+				await put('action', action(actionKey, 'app', 9));
+				assert.equal((await request('/api/v1/actions/run', 'POST', { action: actionKey, inputs: {} }, owner)).data.result, 'owner');
+			});
+			await t.test('a Component', async () => {
+				const componentKey = next(), theirs = await save(owner, 'component', component(componentKey), PRIVATE);
+				const shown = await save(owner, 'webpage', page({}, { id: 'part', type: 'component', component: componentKey }), PUBLIC);
+				await put('component', component(componentKey, 9));
+				for (const reader of [owner, {}]) assert.equal((await resolve(`id=${shown.id}`, reader)).refs?.[componentKey], theirs.id);
+			});
+			await t.test('a page', async () => {
+				const pageKey = next(), theirs = await save(owner, 'webpage', page({ pageKey }), PUBLIC);
+				await put('webpage', page({ pageKey }));
+				assert.equal((await resolve(`id=${pageKey}`, owner)).page?.id, theirs.id);
+				await put('webpage', page({ siteRoute: '/settings' }));
+				assert.notEqual((await resolve('path=/settings', owner)).source, 'user');
+			});
+		});
+	});
+
+	await t.test('a person who may edit a shared Thing', async (t) => {
+		const name = `edits${randomUUID().replace(/-/g, '').slice(0, 14)}`, editor = await signUp(name), shared = ['tt:custom', `tt:user/${name}/write`];
+		const unlimited = (await mint(editor, {})).auth;
+		for (const { kind, field, named } of KINDS) if (kind !== 'folder') await t.test(`${kind}, ${field}`, async () => {
+			const taken = next(), mine = next(), theirs = await save(owner, kind, named(mine), shared);
+			await save(owner, kind, named(taken), PRIVATE);
+			for (const auth of [editor, unlimited]) {
+				refused(await patch(auth, theirs.id, named(taken)), 'a name of the owner');
+				refused(await patch(auth, theirs.id, named(next())), 'another name');
+				refused(await request('/api/v1/things', 'PUT', { id: theirs.id, thingtime: [kind], crystal: named(taken) }, auth), 'PUT');
+				accepted(await patch(auth, theirs.id, { description: 'changed' }), 'other fields');
+				accepted(await patch(auth, theirs.id, { ...named(mine), description: 'again' }), 'the same name');
+			}
+			accepted(await patch(owner, theirs.id, named(next())), 'the owner');
+		});
+		await t.test('a page without a key or route', async () => {
+			const theirs = await save(owner, 'webpage', page({}), shared);
+			refused(await patch(editor, theirs.id, { pageKey: next() }), 'pageKey');
+			refused(await patch(editor, theirs.id, { siteRoute: '/settings' }), 'siteRoute');
+			accepted(await patch(editor, theirs.id, { name: 'Changed' }), 'title');
+		});
+		for (const [kind, versioned] of [['action', (name: string, version: number) => action(name, 'editor', version)], ['component', (name: string, version: number) => component(name, version)]] as const) await t.test(`the version, ${kind}`, async () => {
+			const alone = next(), theirs = await save(owner, kind, versioned(alone, 1), shared);
+			accepted(await patch(editor, theirs.id, versioned(alone, 2)), 'the only one with this name');
+			const other = await save(owner, kind, versioned(alone, 5), PRIVATE);
+			refused(await patch(editor, theirs.id, { version: 9 }), 'another one that this person may not change');
+			accepted(await patch(editor, theirs.id, { description: 'same version' }), 'the version stays');
+			accepted(await request('/api/v1/things', 'PATCH', { id: other.id, acl: shared }, owner), 'share');
+			accepted(await patch(editor, theirs.id, { version: 9 }), 'both are shared');
+		});
 	});
 	await t.test('a token without a limit and a signed-in session', async () => {
 		const full = await mint(owner, {});
