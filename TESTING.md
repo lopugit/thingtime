@@ -11317,6 +11317,23 @@ a label. Browse cards and `/things` tiles are LINKS, never armed controls.
       show the description of **Chat with Lopu** and the line below the
       permissions without overflow, also at 360 px.
 
+## A transcript as its owner saw it (25 December 2026)
+
+- [ ] `recordingHandoff.test.mts` (in `test:lopu`), `browserActionHost.test.ts`
+      and `firstPartyActionHost.test.mts` pass.
+- [ ] `transcriptAsSeen.integration.test.ts` passes on the disposable stack that
+      `tokenScopes.integration.test.ts` uses, run with `--test-force-exit`. It
+      needs `TT_SHARED_TEST_MONGO` and the variables that its header names.
+- [ ] Lopu → Recordings → Recording activity, at desktop width and 360 px: a
+      recording whose transcript changed names the parts, shows their text in
+      full, and has one **Use this text** button. With more than 64 parts,
+      **Show more** comes below the list and the button stays off until all of
+      the transcript is shown.
+- [ ] Edit a transcript comment in the comment editor and save it: **Send to
+      Lopu** sends the text that you saved.
+- [ ] In the chat, the message of a recording whose transcript changed later has
+      one line below it with a link to the recording.
+
 ## Lopu follows the token's scopes (24 December 2026)
 
 - [ ] Run `test:pat-scopes`, `test:lopu`, `test:api-capabilities` and, against a

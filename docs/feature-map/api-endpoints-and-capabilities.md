@@ -147,6 +147,18 @@ with `family: "token"`). `deletesOnlyItsOwn` keeps a chat with other messages.
 id from a credential asks `chatReach` or `recordingReach` first. Test:
 `utils/lopu/credentialReach.integration.test.ts`.
 
+A recording's transcript goes to Lopu as its owner saw it last.
+`utils/lopu/transcriptCheck.ts` is the one place for that: the job row keeps a
+hash per transcript comment (`transcriptHashes`, a protected root field), written
+by the worker and by `keepTranscriptHash`, which `recordThingMutation` calls in
+the transaction of a change. `ownerSaved` (`utils/actions/ownProgramEdit.ts`)
+says that a change came from the comment editor: only `PostComposer` passes
+`ownerEdit` to `things.update`, and no shared helper adds it.
+`recordingHandoff.ts` sends the text that was compared, and
+`transcriptForTurn` adds it again for later turns. Page:
+`components/Lopu/RecordingHandoff.tsx`. Test:
+`utils/lopu/transcriptAsSeen.integration.test.ts`.
+
 `api.lopu-chats` 1.8.0 adds `POST /api/v1/lopu/chats { direct: true }`: it finds
 or creates the caller's fixed 1:1 Lopu chat, so Messenger can message Lopu like
 a person (people search, **New message**, incoming shares). The stable id is

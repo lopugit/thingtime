@@ -826,6 +826,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-25: **Send to Lopu uses a transcript as you saw it last.** A recording
+  goes to Lopu with its transcript as it was transcribed, or as you saved it in
+  the comment editor. When a part differs, Recording activity names the part,
+  shows the text and offers **Use this text**. A transcript of any length is
+  sent in full, and stays with its message in later turns of the chat. When Lopu
+  is busy or your credits are used up, the page says so and you can send again,
+  into the same chat.
 - 2026-12-25: **Builder Edit shows the live page.** Edit now draws the same page
   as View, with its data: the matching branch of each condition, every list row,
   maps, effects and the page's activation. Everything stays selectable, and a
