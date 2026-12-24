@@ -514,7 +514,7 @@ export const replyAsUser = async (request: Request, user: ScopedActor['user'] | 
         try {
           const attachedContent = await resolveLopuMedia(user.id, pat ? [] : [...input.attachmentIds, ...references.filter(ref => typeof ref.crystal === "object" && ref.crystal && "contentType" in ref.crystal).map(ref => ref.id), ...(loaded.ok ? loaded.attachmentIds ?? [] : [])], abort.signal);
           const generator = streamLopuChatTurn({
-            readNotes: createLopuNoteReader(user.id, persistedChatId, input.requestId, writer),
+            readNotes: createLopuNoteReader(user.id, persistedChatId, input.requestId, writer, viewer),
             readOnly: execution.scheduled,
             resolveActionActor: execution.scheduled ? undefined : resolveActionActor,
             readAccessMode: async () => {

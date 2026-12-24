@@ -6,7 +6,7 @@ import { getCurrentUser } from '~/api/utils/auth/getCurrentUser';
 import { json, readJsonBody } from '~/api/http';
 
 import { getScopedActor } from '~/api/utils/auth/scopedUser';
-import { chatReach } from '~/api/utils/lopu/credentialReach';
+import { chatReach, shownChats } from '~/api/utils/lopu/credentialReach';
 import { updateLopuChat } from '~/api/utils/messenger/lopuChats';
 import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
 import { chatWriteLimitError, requireJsonContentType } from '../_chats';
@@ -40,5 +40,5 @@ export const action = async ({ request }: { request: Request }) => {
 	if (result.ok === false) {
 		return json({ ok: false, error: result.error }, { status: result.status });
 	}
-	return json(result);
+	return json({ ...result, chat: (await shownChats(actor, [result.chat]))[0] });
 };

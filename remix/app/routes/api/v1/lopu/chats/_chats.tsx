@@ -6,7 +6,7 @@ import { getCurrentUser } from '~/api/utils/auth/getCurrentUser';
 import { json, readJsonBody, requireJsonContentType } from '~/api/http';
 
 import { getScopedActor } from '~/api/utils/auth/scopedUser';
-import { chatReach, readableChats } from '~/api/utils/lopu/credentialReach';
+import { chatReach, readableChats, shownChats } from '~/api/utils/lopu/credentialReach';
 import { assertLopuAccess, LOPU_GUEST_CODE, LOPU_GUEST_ERROR, lopuAccessResponse, resolveLopuBilling } from '~/api/utils/lopu/access';
 import { hasLopuChatProviderConfigured, lopuChatProviderMode } from '~/api/utils/lopu/chat';
 import { createLopuChat, findLopuDirectChat, listLopuChats, lopuDirectChatId, openLopuDirectChat } from '~/api/utils/messenger/lopuChats';
@@ -42,7 +42,7 @@ export const loader = async ({ request }: { request: Request }) => {
 	if (result.ok === false) {
 		return json({ ok: false, error: result.error }, { status: result.status });
 	}
-	return json(result);
+	return json({ ...result, chats: await shownChats(actor, result.chats) });
 };
 
 // POST /api/v1/lopu/chats — { chatId?, title?, providerId?, model?, effort?, speed? } creates a new
@@ -90,7 +90,7 @@ export const action = async ({ request }: { request: Request }) => {
 	const access = await assertLopuAccess(user, { billing, ownedPlan });
 	if (access.ok === false) return lopuAccessResponse(access);
 	if (body.accessMode !== undefined && !isLopuAccessActor(await getCurrentUser(request), user.id)) return json({ ok: false, error: 'Change chat access from your first-party account session' }, { status: 403 });
-	const result = direct ? await openLopuDirectChat(user.id, body, ownedPlan, actor.writer) : await createLopuChat(user.id, body, undefined, ownedPlan, actor.writer);
+	const result = direct ? await openLopuDirectChat(user.id, body, ownedPlan) : await createLopuChat(user.id, body, undefined, ownedPlan, actor.writer);
 	if (result.ok === false) {
 		return json({ ok: false, error: result.error }, { status: result.status });
 	}

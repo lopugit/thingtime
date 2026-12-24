@@ -1,7 +1,7 @@
 import { json, readJsonBody } from '~/api/http';
 
 import { getScopedActor } from '~/api/utils/auth/scopedUser';
-import { chatReach } from '~/api/utils/lopu/credentialReach';
+import { chatReach, deletesOnlyItsOwn } from '~/api/utils/lopu/credentialReach';
 import { deleteLopuChat } from '~/api/utils/messenger/lopuChats';
 import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
 import { chatWriteLimitError, requireJsonContentType } from '../_chats';
@@ -24,7 +24,7 @@ export const action = async ({ request }: { request: Request }) => {
 	const input = body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
 	const outside = await chatReach(actor, input.chatId);
 	if (outside) return json({ ok: false, error: outside.error }, { status: outside.status });
-	const result = await deleteLopuChat(user.id, input.chatId);
+	const result = await deleteLopuChat(user.id, input.chatId, deletesOnlyItsOwn(actor));
 	if (result.ok === false) {
 		return json({ ok: false, error: result.error }, { status: result.status });
 	}
