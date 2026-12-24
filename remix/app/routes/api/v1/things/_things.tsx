@@ -1,5 +1,5 @@
 import type { TokenPermissionId } from '~/api/utils/auth/permissions';
-import { ownProgramEdit } from '~/api/utils/actions/ownProgramEdit';
+import { ownProgramEdit, ownerSaved } from '~/api/utils/actions/ownProgramEdit';
 import { withFoundPostBrowser, foundPostVisitIp } from '~/api/utils/things/foundPostRequest';
 import { JSON_BODY_WITHOUT_APPLICATION_LIMIT, json } from '~/api/http';
 
@@ -486,6 +486,7 @@ export const action = async ({ request }: { request: Request }) => {
       {
         ownerPostWrite: actor.kind === 'user',
         ownProgramEdit: ownProgramEdit(request, actor, user),
+        ownerSaved: ownerSaved(request, actor, user),
         replaceCrystal: body?.replaceCrystal === true,
         expectedUpdatedAt: body?.expectedUpdatedAt,
         expectedAclRevision: body?.expectedAclRevision,

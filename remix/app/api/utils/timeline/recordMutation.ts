@@ -56,6 +56,8 @@ export type ThingMutationCapture = {
 	branchId?: string;
 	/** The limited credential that makes this change (`limitedCredential` in things.ts). */
 	credential?: string | null;
+	/** The hash of the text that the owner saved in the comment editor (transcriptCheck.ts). */
+	ownerSaved?: string;
 	now: Date;
 };
 

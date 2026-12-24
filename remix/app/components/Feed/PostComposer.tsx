@@ -1,3 +1,4 @@
+import { savedTextHash } from '~/utils/ownerEdit';
 import { AttachmentPresentationContext, GalleryPresentationControls } from '~/components/Attachments/AttachmentPresentationControls';
 import type { AttachmentPresentation, GalleryPresentation } from '~/schemas/attachmentPresentation';
 import { CharacterComposer } from '~/components/Characters/CharacterComposer';
@@ -944,7 +945,7 @@ const AccountPostComposer = (props: PostComposerProps) => {
 					// the server refuses an audience on anything that inherits one
 					...(inThread ? {} : { visibility, ...(visibility === 'custom' && customAcl ? { acl: customAcl } : {}) }),
 					...(editAttachmentsChanged ? { attachmentIds: [...editAttachments.map((attachment) => attachment.id), ...resolvedPanelIds] } : {})
-				});
+				}, editsComment ? { ownerEdit: await savedTextHash(canonicalText) } : undefined);
 				await finishPost(updated.post);
 			} else {
 				const resp = isComment ? await api.v1.things.comment({ id: parentId, ...payload }) : await api.v1.things.create(payload);

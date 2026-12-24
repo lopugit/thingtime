@@ -466,7 +466,7 @@ const MessageBubble = React.memo(function MessageBubble({
 }) {
 	const meta = React.useMemo(() => lopuMessageMeta(message), [message]);
 	if (message.deleted) return null;
-	if (role === 'user') return <Box minW={0}><LopuUserRow text={message.text} compact={compact} /><PostAttachments attachments={message.attachments} compact={compact} />{last ? <WrittenWith kind={message.writtenWith} align="right" /> : null}</Box>;
+	if (role === 'user') return <Box minW={0}><LopuUserRow text={message.text} compact={compact} /><PostAttachments attachments={message.attachments} compact={compact} />{message.recording?.changed ? <Text fontSize="xs" mt={2} textAlign="right" color="var(--tt-text)">The transcript of this recording changed after it was sent. Lopu does not use the changed text here. <RouterLink to={`/thing/${encodeURIComponent(message.recording.thingId)}`} style={{ textDecoration: 'underline' }}>Open the recording</RouterLink> to check it.</Text> : null}{last ? <WrittenWith kind={message.writtenWith} align="right" /> : null}</Box>;
 	const metaLine =
 		meta?.deviceTranscript ? 'Unverified device transcript' : meta && meta.provider
 			? describeLopuTurnMeta(

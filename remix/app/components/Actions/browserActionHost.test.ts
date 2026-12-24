@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createBrowserActionHost, readActionResponse, finishBrowserAction } from './browserActionHost';
+import { OWNER_EDIT_HEADER } from '~/utils/ownerEdit';
 import { enforceExpectedActor, EXPECTED_ACTOR_HEADER } from '~/api/utils/auth/expectedActor';
 import { createApiCapabilitiesManifest } from '~/docs/apiDocs';
 import { capabilitySatisfies } from '~/api/utils/capabilities/capabilityContract';
@@ -18,6 +19,13 @@ test('browser host negotiates origin capabilities and pins encoded requests to t
  }) as typeof fetch, async (feature, version) => { features.push(`${feature}@${version}`); });
  assert.deepEqual(await host.request(step, 'actor', signal()), { ok: true, items: ['0012'] });
  assert.deepEqual(features, ['api.actions-run@1.7.0', 'api.things@1.28.0']);
+});
+test('a step chooses no header: the editor’s sign is never sent', async () => {
+ const sent: Headers[] = [], headers = { [OWNER_EDIT_HEADER]: 'a'.repeat(64), 'X-Other': '1' };
+ const host = createBrowserActionHost(() => 'actor', (async (_url, init) => { sent.push(new Headers(init?.headers)); return Response.json({ ok: true }); }) as typeof fetch, async () => {});
+ for (const extra of [{}, { headers }, { query: { [OWNER_EDIT_HEADER]: 'a' } }, { body: { headers } }]) await host.request({ ...step, method: 'PATCH', ...extra } as typeof step, 'actor', signal());
+ assert.equal(sent.length, 4);
+ for (const list of sent) assert.deepEqual([list.has(OWNER_EDIT_HEADER), list.has('X-Other')], [false, false]);
 });
 test('unknown capability, switched actor, remote URL and non-scalar query stop before transport', async () => {
  let count = 0;
