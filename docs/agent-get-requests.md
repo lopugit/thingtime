@@ -225,8 +225,10 @@ to its name, a page to its route, and an app folder to `metadata.suiteKey`. A
 token with `onlyCreatedThings`, `sandboxReads` or one audience, or without
 `things.update`, may save such a
 name, or choose it as the id of a new Thing, only when no other Thing of the
-owner carries it, or when the token may change every Thing that does. The names
-of built-in apps, `siteRoute` and the `site-global` page are not available to
+owner carries it, or when the token may change every Thing that does. A token
+that may only create (no `things.update`) cannot reuse a name, also not one of
+its own Things and not one of a Thing you granted to it, so it cannot save a
+second version. The names of built-in apps, `siteRoute` and the `site-global` page are not available to
 it. Anything else answers 403 with one text, whether or not the token can read
 the other Thing.
 

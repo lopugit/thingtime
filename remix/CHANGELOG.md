@@ -672,8 +672,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 - 2026-12-24: **An access token with a limit chooses names that are free.** A
   key, schema name, page route or app folder key that another Thing of the owner
   carries, and that the token may not change, answers 403; so do the names of
-  built-in apps. The same applies to a token or app that may only create, and to
-  an app that holds only its own data. So an app may be refused a name that its
+  built-in apps. The same applies to an app that holds only its own data. A token
+  or app that may only create cannot reuse a name, also not one of its own. So an app may be refused a name that its
   owner uses, such as a schema called `note`; it can still save its own existing
   schema under the same name. The id of somebody else's Thing is not free as a
   name either. Somebody who may edit a shared Thing
