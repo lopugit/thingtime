@@ -13,6 +13,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-25: **Grids of map markers no longer swallow their neighbours.** With
+  `markerOverlap: "group"`, only markers that cover each other share a fixed
+  marker. A grid is drawn where it has room inside the map; without room only
+  the fixed marker shows, and pressing it zooms in. **Claude (AI)**
 - 2026-12-24: **Location history costs far less, and you can ask for it.**
   Devices can send many fixes in one request (`api.devices-node-observations`
   1.1.0). An iPhone records when it moves, keeps fixes on the phone and uploads

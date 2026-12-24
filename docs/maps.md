@@ -592,12 +592,20 @@ the default line and stacking; no API version changes.
 other. `"allow"`, the default, leaves the map exactly as it was. The authoring
 syntax is in the Builder guide (`/docs/builder/map-marker-overlap`).
 
-- `Maps/mapboxOverlapLayout.ts` is the pure layout. Boxes that touch, with a gap
-  of 4 px, form a set. A set of two or more takes one fixed marker at the mean of
-  its members and a grid of `ceil(sqrt(n))` columns to the right, else left, else
-  above. The marker and grid then count as one box, and joining repeats until
-  nothing touches. The same input gives the same sets in the same order. There
-  is no cap.
+- `Maps/mapboxOverlapLayout.ts` is the pure layout, in two passes. `overlapSets`
+  joins markers whose boxes cover each other. A set of two or more takes one
+  fixed marker at the mean of its members, and what that marker covers joins
+  too, until nothing is covered. A grid never joins anything, so a full map does
+  not collapse into one set. There is no cap.
+- `placeOverlapGrids` then looks for a place for each grid of `ceil(sqrt(n))`
+  columns: right, left, above, then below. The whole grid must keep 4 px from
+  every marker, fixed marker and placed grid, and lie inside the map, or inside
+  `fitPadding` when the page sets it. The selected set chooses first, then the
+  smaller sets, then point order. Without a place only the fixed marker shows
+  (`data-side="none"`): the members stay in the hidden grid, so they keep their
+  state and size, and focus goes to the fixed marker.
+- A set keeps its last side while that side fits, so a small pan does not make a
+  grid jump. The sets depend on the view alone; only the side has this memory.
 - `Maps/mapboxOverlap.ts` measures and moves. It moves each marker's own SDK
   element between the map and a grid, so React content, drafts and focus stay.
   It lays out at most once per frame while the camera zooms, turns or tilts, and
@@ -616,8 +624,10 @@ syntax is in the Builder guide (`/docs/builder/map-marker-overlap`).
 - `.tt-map-overlap`, `-marker`, `-face`, `-content`, `-count`, `-tie` and `-grid`
   are stable class names. `data-side` holds the side.
 
-Known limit: a marker behind the globe at a very low zoom counts like a visible
-one. Tests: `Maps/mapboxOverlap.test.ts` (in `test:maps`) and
+Known limits: a marker behind the globe at a very low zoom counts like a visible
+one. A grid larger than the free map never shows, so markers at one address need
+enough room at the closest zoom. While a pan runs, a grid moves with the map and
+gets a new place when the pan ends. Tests: `Maps/mapboxOverlap.test.ts` (in `test:maps`) and
 `test:map-marker-overlap:browser`.
 
 ## Camera padding and map taps (api.webpages-resolve 1.34.0)
