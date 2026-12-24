@@ -53,6 +53,10 @@ private actor DeviceCapabilityCache {
     private var deviceThings = false
     private var liveLink = false
     func isFresh() -> Bool { checkedAt.map { Date().timeIntervalSince($0) < 300 } ?? false }
+    // Features read on their own. One compatible answer serves for a day.
+    private var features: [String: Date] = [:]
+    func isRecent(_ feature: String) -> Bool { features[feature].map { Date().timeIntervalSince($0) < 24 * 60 * 60 } ?? false }
+    func accept(_ feature: String) { features[feature] = Date() }
     func supportsBatteryDetails() -> Bool { batteryDetails }
     func supportsFileSyncIdentity() -> Bool { fileSyncIdentity }
     func supportsMenuBar() -> Bool { menuBar }
@@ -874,6 +878,7 @@ public final class ThingtimeAPIClient: ControlPlaneClient, @unchecked Sendable {
     }
 
     private func requireObservationCapability(_ feature: String = "api.devices-node-observations") async throws {
+        if await capabilityCache.isRecent(feature) { return }
         let url = baseURL.appendingPathComponent(".well-known/thingtime-capabilities.json")
         let (data, raw) = try await session.data(for: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20))
         guard let response = raw as? HTTPURLResponse, response.statusCode == 200,
@@ -885,6 +890,7 @@ public final class ThingtimeAPIClient: ControlPlaneClient, @unchecked Sendable {
               version.range(of: "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$", options: .regularExpression) != nil else {
             throw ThingtimeAPIClientError.incompatibleCapabilities
         }
+        await capabilityCache.accept(feature)
     }
 
     public func observationPolicy(deviceID: String) async throws -> DeviceObservationPolicy {

@@ -317,7 +317,14 @@ page at `/downloads` (`app/routes/downloads.tsx`) needs no change. Tests:
 device-bearer observations, with collection-generation fencing, immutable
 sample IDs, observed/received timestamps and accounted retention cleanup.
 The observations, observation-settings, node-observations and cleanup routes
-have independently negotiated `api.devices-*` features at 1.0.0. History is
+have independently negotiated `api.devices-*` features at 1.0.0, except two at
+1.1.0. Node-observations also takes `{observations: [...]}`: one transaction,
+with a result for each sample. Devices queue samples and send a batch every few
+minutes; do not add a client that sends one request per sample
+([why](../../NOTES/device-location-upload-cost-2026-12-24.md)). POST to
+observations asks one phone for a fresh fix through `sendDeviceWake` in
+`notifications/apns.ts`; the web side is `DeviceLocationRequest.tsx`, and
+`MobileDeviceLocation.answerRequest()` answers. History is
 relational protected `device-observation` Things, not a growing device array.
 
 `deviceAlerts.ts` and `deviceAlertMedia.ts` implement owner-targeted alerts,
