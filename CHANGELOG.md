@@ -3,6 +3,11 @@
 - The conflict resolver, stack rebaser and promotion worker refresh the graph with `graphify update` only. Their AI doc extraction is switched off at the owner's request; one `backend=""` line in each turns it off and can be deleted to turn it back on.
 - Conflict resolution itself still uses the selected model.
 
+## 2026-12-24 — Lopu refreshes the Graphify snapshot only on a PR that is about to land
+
+- `lopu-graphify-freshness.mjs` chooses only PRs with auto-merge on, or the one named by `pr_number`. Before, every open PR got a new snapshot in place of the old one. `main` replaces the same snapshot on each merge, so every other open PR then had a rename/rename conflict in `graphify-out/snapshots/v1`.
+- Other PRs no longer get a second commit after each push, so their checks run once per push.
+
 ## 2026-12-23 — CodeQL handoff stops queueing runs for heads that already have one
 
 - The `pull_request_target` handoff no longer dispatches a second CodeQL run while a `pull_request` run for the same PR and exact head is active, and it skips title and description edits. Of the 300 runs before 2026-12-22 15:19 UTC, 120 were dispatches and none of them scanned anything; each only occupied a runner to find that out.

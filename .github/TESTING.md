@@ -89,7 +89,12 @@
 - `resolve-pr-conflicts.yml` must stay at or below 510,000 bytes, so put new
   shell in a checked-out helper rather than inline in that workflow.
 
-## Lopu keeps every PR's Graphify snapshot current (2026-12-04)
+## Lopu keeps the Graphify snapshot of a landing PR current (2026-12-24)
+
+- Only a PR with auto-merge on is refreshed, or one named by `pr_number`. A
+  refresh on every open PR replaced the tracked snapshot on both sides, so each
+  merge to `main` put the other PRs in conflict. When auto-merge is turned on
+  after the event ran, the hourly sweep or a run with `pr_number` catches up.
 
 - Run `node --test .github/scripts/lopu-graphify-freshness.test.mjs`. It
   covers PR eligibility (same-repository, open, not a protected head, not a
@@ -108,8 +113,8 @@
   v0.9.89 tag commit (structural update only, no model spend). `select` and
   `publish` never check out a PR head; `publish` re-derives the changed paths
   from the bundle instead of trusting the refresh job's list.
-- Live check after activation: push a source change to a test PR without
-  refreshing `graphify-out`. Within one Web CI start the PR shows
+- Live check after activation: push a source change to a test PR with auto-merge
+  on, without refreshing `graphify-out`. Within one Web CI start the PR shows
   `Lopu Graphify` pending, then a `chore: refresh Graphify snapshot for this
   head` commit by Lopu sync resolver touching only `graphify-out/`, the PR's
   required checks restarting, and `Lopu Graphify` success on the new head.

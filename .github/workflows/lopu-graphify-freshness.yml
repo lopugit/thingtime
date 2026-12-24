@@ -1,5 +1,6 @@
 # Protected implementation for the product listener lopu-graphify-freshness.yml.
-# Every open same-repository PR head gets a current Graphify snapshot: a head
+# Every same-repository PR that is about to land (auto-merge on), or one asked
+# for by number, gets a current Graphify snapshot: a head
 # whose source tree has none is rebuilt (structural update, no model spend)
 # and the derived graphify-out-only commit is pushed back with a lease.
 #
