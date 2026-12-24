@@ -5,31 +5,28 @@
 export type OverlapSize = { width: number; height: number };
 /** One marker as drawn: its centre on the screen and its size. */
 export type OverlapMarker = OverlapSize & { x: number; y: number; /** Its size in a grid, when that differs. */ cell?: OverlapSize };
-export type OverlapSide = 'right' | 'left' | 'above';
-type Box = { left: number; top: number; right: number; bottom: number };
-/** Markers that share one fixed marker at x, y and a grid beside it. */
+/** "none" has no free place: only the fixed marker shows. */
+export type OverlapSide = 'right' | 'left' | 'above' | 'below' | 'none';
+export type OverlapBox = { left: number; top: number; right: number; bottom: number };
+/** Markers that share one fixed marker, whose centre is x, y. */
 export type OverlapSet = {
 	/** Indexes into the markers given, ascending: the page's point order. */
 	members: number[];
 	x: number;
 	y: number;
+	/** The fixed marker. */
+	box: OverlapBox;
 	columns: number;
 	rows: number;
 	cell: OverlapSize;
 	grid: OverlapSize;
-	side: OverlapSide;
-	/** How far the grid slides along its marker to stay on the map. */
-	shift: number;
-	box: Box;
 };
-export type OverlapOptions = {
-	viewport: OverlapSize;
-	/** The clear space kept between two drawn boxes, and between grid cells. */
-	gap: number;
-	/** From the fixed marker's edge to its grid. */
-	tie: number;
-	/** The size of the fixed marker that stands for these members. */
-	fixed: (members: number[]) => OverlapSize;
+export type PlacedOverlapSet = OverlapSet & {
+	side: OverlapSide;
+	/** How far the grid slides along its marker to stay in the area. */
+	shift: number;
+	/** Where the grid is drawn, unless side is "none". */
+	place: OverlapBox | null;
 };
 
 export const overlapGridShape = (count: number) => {
@@ -37,15 +34,16 @@ export const overlapGridShape = (count: number) => {
 	return { columns, rows: Math.ceil(count / columns) };
 };
 
-/** Slides a span of `size` around `centre` into 0..limit, never off its marker. */
-const slide = (centre: number, size: number, marker: number, limit: number) => {
-	const start = centre - size / 2;
-	const wanted = size > limit ? (limit - size) / 2 : Math.max(0, Math.min(limit - size, start));
-	const reach = Math.max(0, (size - marker) / 2);
-	return Math.max(-reach, Math.min(reach, wanted - start));
+const around = (x: number, y: number, { width, height }: OverlapSize): OverlapBox => ({ left: x - width / 2, top: y - height / 2, right: x + width / 2, bottom: y + height / 2 });
+const touches = (a: OverlapBox, b: OverlapBox, gap: number) => a.left < b.right + gap && b.left < a.right + gap && a.top < b.bottom + gap && b.top < a.bottom + gap;
+
+/** Slides a span of `size` around `centre` into from..to, never off its marker. */
+const slide = (centre: number, size: number, marker: number, from: number, to: number) => {
+	const start = centre - size / 2, reach = Math.max(0, (size - marker) / 2);
+	return Math.max(-reach, Math.min(reach, Math.max(from, Math.min(to - size, start)) - start));
 };
 
-function placeSet(members: number[], markers: readonly OverlapMarker[], { viewport, gap, tie, fixed }: OverlapOptions): OverlapSet {
+function makeSet(members: number[], markers: readonly OverlapMarker[], gap: number, fixed: OverlapSize): OverlapSet {
 	let x = 0, y = 0, width = 0, height = 0;
 	for (const index of members) {
 		const marker = markers[index], size = marker.cell ?? marker;
@@ -56,24 +54,11 @@ function placeSet(members: number[], markers: readonly OverlapMarker[], { viewpo
 	}
 	const { columns, rows } = overlapGridShape(members.length);
 	const cell = { width: width + gap, height: height + gap };
-	const grid = { width: columns * cell.width + gap, height: rows * cell.height + gap };
-	const marker = fixed(members);
-	const half = { width: marker.width / 2, height: marker.height / 2 };
-	const reach = half.width + tie + grid.width;
-	const side: OverlapSide = x + reach <= viewport.width ? 'right' : x - reach >= 0 ? 'left' : 'above';
-	const shift = side === 'above' ? slide(x, grid.width, marker.width, viewport.width) : slide(y, grid.height, marker.height, viewport.height);
-	const box = side === 'above' ? {
-		left: Math.min(x - half.width, x + shift - grid.width / 2), right: Math.max(x + half.width, x + shift + grid.width / 2),
-		top: y - half.height - tie - grid.height, bottom: y + half.height
-	} : {
-		left: side === 'left' ? x - reach : x - half.width, right: side === 'left' ? x + half.width : x + reach,
-		top: Math.min(y - half.height, y + shift - grid.height / 2), bottom: Math.max(y + half.height, y + shift + grid.height / 2)
-	};
-	return { members, x, y, columns, rows, cell, grid, side, shift, box };
+	return { members, x, y, box: around(x, y, fixed), columns, rows, cell, grid: { width: columns * cell.width + gap, height: rows * cell.height + gap } };
 }
 
 /** For each box, the lowest index of the boxes it is connected to by overlap. */
-function connected(boxes: readonly Box[], gap: number): number[] {
+function connected(boxes: readonly OverlapBox[]): number[] {
 	const parent = boxes.map((_, index) => index);
 	const root = (index: number) => {
 		while (parent[index] !== index) index = parent[index] = parent[parent[index]];
@@ -83,9 +68,9 @@ function connected(boxes: readonly Box[], gap: number): number[] {
 	let open: number[] = [];
 	for (const index of order) {
 		const box = boxes[index];
-		open = open.filter((other) => boxes[other].right + gap > box.left);
+		open = open.filter((other) => boxes[other].right > box.left);
 		for (const other of open) {
-			if (boxes[other].top >= box.bottom + gap || box.top >= boxes[other].bottom + gap) continue;
+			if (boxes[other].top >= box.bottom || box.top >= boxes[other].bottom) continue;
 			const a = root(index), b = root(other);
 			parent[Math.max(a, b)] = Math.min(a, b);
 		}
@@ -94,27 +79,105 @@ function connected(boxes: readonly Box[], gap: number): number[] {
 	return parent.map((_, index) => root(index));
 }
 
-/** The sets of two or more, ordered by their first member. Every marker that is
- * in no set stays where it is. Joining repeats until no two boxes touch: each
- * round leaves fewer boxes, so it ends. */
-export function overlapSets(markers: readonly OverlapMarker[], options: OverlapOptions): OverlapSet[] {
-	let groups = markers.map((_, index) => [index]);
-	let sets: (OverlapSet | null)[] = groups.map(() => null);
+/** The sets of two or more, ordered by their first member: markers that would
+ * cover each other, and any marker or set that a fixed marker would cover. A
+ * grid takes no part, so it never pulls a neighbour in. Joining repeats until
+ * nothing is covered: each round leaves fewer boxes, so it ends. */
+export function overlapSets(markers: readonly OverlapMarker[], { gap, fixed }: {
+	/** The clear space between grid cells. */
+	gap: number;
+	/** The size of the fixed marker that stands for these members. */
+	fixed: (members: number[]) => OverlapSize;
+}): OverlapSet[] {
+	let groups: { members: number[]; box: OverlapBox; set?: OverlapSet }[] = markers.map((marker, index) => ({ members: [index], box: around(marker.x, marker.y, marker) }));
 	for (;;) {
-		const own = groups, placed = sets;
-		const boxes = own.map(([first], index): Box => {
-			const set = placed[index], marker = markers[first];
-			return set ? set.box : { left: marker.x - marker.width / 2, right: marker.x + marker.width / 2, top: marker.y - marker.height / 2, bottom: marker.y + marker.height / 2 };
-		});
-		const roots = connected(boxes, options.gap);
-		const joined = new Map<number, number[]>();
-		roots.forEach((root, index) => { const parts = joined.get(root); if (parts) parts.push(index); else joined.set(root, [index]); });
-		if (joined.size === own.length) return placed.filter((set): set is OverlapSet => !!set);
-		const next = [...joined.values()].map((parts) => {
-			const members = parts.length === 1 ? own[parts[0]] : parts.flatMap((part) => own[part]).sort((a, b) => a - b);
-			return { members, set: parts.length === 1 ? placed[parts[0]] : placeSet(members, markers, options) };
+		const own = groups, joined = new Map<number, number[]>();
+		connected(own.map(({ box }) => box)).forEach((root, index) => { const parts = joined.get(root); if (parts) parts.push(index); else joined.set(root, [index]); });
+		if (joined.size === own.length) return own.flatMap(({ set }) => set ?? []);
+		groups = [...joined.values()].map((parts) => {
+			if (parts.length === 1) return own[parts[0]];
+			const members = parts.flatMap((part) => own[part].members).sort((a, b) => a - b);
+			const set = makeSet(members, markers, gap, fixed(members));
+			return { members, box: set.box, set };
 		}).sort((a, b) => a.members[0] - b.members[0]);
-		groups = next.map(({ members }) => members);
-		sets = next.map(({ set }) => set);
 	}
+}
+
+/** Gives each set's grid a place where it covers nothing and lies in the area
+ * that shows. The selected set chooses first, then the smaller ones. */
+export function placeOverlapGrids(sets: readonly OverlapSet[], markers: readonly OverlapMarker[], { area, occupied = [], gap, tie, selected, last }: {
+	/** The part of the map a grid may use. */
+	area: OverlapBox;
+	/** What lies over the map, such as its zoom buttons. */
+	occupied?: readonly OverlapBox[];
+	/** The clear space around a grid. */
+	gap: number;
+	/** From the fixed marker's edge to its grid. */
+	tie: number;
+	selected?: (set: OverlapSet) => boolean;
+	/** The side this set had; it stays there while it fits, so a small pan never makes it jump. */
+	last?: (set: OverlapSet) => OverlapSide | undefined;
+}): PlacedOverlapSet[] {
+	const grouped = new Set(sets.flatMap(({ members }) => members));
+	const taken = [...occupied, ...sets.map(({ box }) => box), ...markers.flatMap((marker, index) => (grouped.has(index) ? [] : around(marker.x, marker.y, marker)))].filter((box) => touches(box, area, gap));
+	const find = (set: OverlapSet): PlacedOverlapSet => {
+		const { x, y, box, grid } = set, fixed = { width: box.right - box.left, height: box.bottom - box.top };
+		const none: PlacedOverlapSet = { ...set, side: 'none', shift: 0, place: null };
+		if (grid.width > area.right - area.left || grid.height > area.bottom - area.top) return none;
+		const before = last?.(set);
+		for (const side of new Set<OverlapSide>([...(before && before !== 'none' ? [before] : []), 'right', 'left', 'above', 'below'])) {
+			const beside = side === 'right' || side === 'left';
+			const shift = beside ? slide(y, grid.height, fixed.height, area.top, area.bottom) : slide(x, grid.width, fixed.width, area.left, area.right);
+			const place = beside ? around(side === 'right' ? box.right + tie + grid.width / 2 : box.left - tie - grid.width / 2, y + shift, grid)
+				: around(x + shift, side === 'above' ? box.top - tie - grid.height / 2 : box.bottom + tie + grid.height / 2, grid);
+			// A slid grid lies on the edge itself, give or take rounding.
+			if (place.left < area.left - 1e-6 || place.right > area.right + 1e-6 || place.top < area.top - 1e-6 || place.bottom > area.bottom + 1e-6) continue;
+			if (taken.some((other) => touches(other, place, gap))) continue;
+			taken.push(place);
+			return { ...set, side, shift, place };
+		}
+		return none;
+	};
+	const placed = new Map<OverlapSet, PlacedOverlapSet>();
+	const first = new Set(selected ? sets.filter(selected) : []);
+	for (const set of [...sets].sort((a, b) => Number(first.has(b)) - Number(first.has(a)) || a.members.length - b.members.length || a.members[0] - b.members[0])) placed.set(set, find(set));
+	return sets.map((set) => placed.get(set)!);
+}
+
+/** Room for a scrollbar that takes space. */
+const SCROLLBAR = 16;
+
+/** Where a person opens a set's grid over the map, other markers included: next
+ * to its fixed marker, clear of what lies over the map, where most of it
+ * shows in its usual shape. What does not fit there scrolls. */
+export function openOverlapGrid({ x, y, box, cell, columns: usual, members: { length: count } }: OverlapSet, { area, occupied = [], gap, tie }: {
+	area: OverlapBox; occupied?: readonly OverlapBox[]; gap: number; tie: number;
+}): { columns: number; place: OverlapBox; scrolls: { x: boolean; y: boolean } } {
+	const holds = (a: OverlapBox, b: OverlapBox) => a.left <= b.left && a.top <= b.top && a.right >= b.right && a.bottom >= b.bottom;
+	const roomy = ({ left, top, right, bottom }: OverlapBox) => right - left >= cell.width + gap && bottom - top >= cell.height + gap;
+	const beside = (place: OverlapBox, other: OverlapBox, clear: number): OverlapBox[] => [
+		{ ...place, left: Math.max(place.left, other.right + clear) }, { ...place, right: Math.min(place.right, other.left - clear) },
+		{ ...place, bottom: Math.min(place.bottom, other.top - clear) }, { ...place, top: Math.max(place.top, other.bottom + clear) }
+	].filter(roomy);
+	const clearOf = (places: OverlapBox[]) => occupied.reduce((free, other) => free.flatMap((place) => (touches(other, place, gap) ? beside(place, other, gap) : place))
+		.filter((place, index, all) => !all.some((larger, at) => at !== index && holds(larger, place) && (at < index || !holds(place, larger)))), places);
+	const fit = (place: OverlapBox) => {
+		const width = place.right - place.left, height = place.bottom - place.top;
+		const tall = (columns: number) => Math.ceil(count / columns) * cell.height + gap;
+		let columns = usual, bar = 0;
+		if (columns * cell.width + gap > width || tall(columns) > height) {
+			const most = (room: number) => Math.max(1, Math.min(count, Math.floor((room - gap) / cell.width)));
+			columns = most(width);
+			if (tall(columns) > height) { bar = SCROLLBAR; columns = most(width - bar); }
+		}
+		const whole = { width: columns * cell.width + gap + bar, height: tall(columns) };
+		const size = { width: Math.min(width, whole.width), height: Math.min(height, whole.height) };
+		const left = Math.max(place.left, Math.min(place.right - size.width, x - size.width / 2)), top = Math.max(place.top, Math.min(place.bottom - size.height, y - size.height / 2));
+		return { columns, place: { left, top, right: left + size.width, bottom: top + size.height }, scrolls: { x: whole.width > width, y: whole.height > height }, share: (size.width * size.height) / (whole.width * whole.height) };
+	};
+	// Without room beside its marker it may cover the marker as well.
+	const places = [clearOf(beside(area, box, tie)), clearOf([area]), [area]].find(({ length }) => length)!;
+	const off = ({ columns }: { columns: number }) => Math.abs(columns - usual);
+	const { share: _share, ...best } = places.map(fit).reduce((best, next) => (next.share > best.share || (next.share === best.share && off(next) < off(best)) ? next : best));
+	return best;
 }

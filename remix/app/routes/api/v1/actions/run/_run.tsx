@@ -12,7 +12,7 @@ import { getThing, isFail, readWebpageActivationCutoff, viewerOf, withFriendIds,
 import { resolveSharedComposition } from '~/api/utils/actions/sharedComposition';
 import { EXPECTED_ACTOR_HEADER } from '~/api/utils/auth/expectedActor';
 import { isSameOriginAttachmentRequest } from '~/api/utils/attachments/attachmentResponses';
-import { isPrivateActivationPage, parseWebpageActivation, webpageActivationKey } from '~/schemas/webpageActivation';
+import { isPrivateActivationPage, savedPageActivation, webpageActivationKey } from '~/schemas/webpageActivation';
 import { EXPECTED_DATA_PLANE_HEADER, isDataPlane } from '~/utils/dataPlane';
 
 // POST /api/v1/actions/run — execute one action thing inside its declared
@@ -65,14 +65,13 @@ export const action = async ({ request }: { request: Request }) => {
 		const viewer = viewerOf(user);
 		const getBinding = async () => {
 			const page = await getThing(viewer, body.activationPageId);
-			if (isFail(page) || page.thing.id !== body.activationPageId || page.thing.author?.id !== user.id || !page.thing.thingtime.includes('webpage') ||
-				!isPrivateActivationPage(page.thing.acl) || page.thing.crystal.siteRoute || page.thing.executionHeld)
-				return null;
-			const binding = parseWebpageActivation(page.thing.crystal.activationAction);
-			return binding?.action === body.action && page.thing.updatedAt === body.activationPageRevision ? binding : null;
+			return isFail(page) ? null : savedPageActivation(page.thing, { userId: user.id, pageId: body.activationPageId, action: body.action, revision: body.activationPageRevision });
 		};
-		const binding = await getBinding();
-		if (!binding) return refuse(409, 'The saved page activation is no longer available. Reopen the page.');
+		const saved = await getBinding();
+		if (!saved) return refuse(409, 'The saved page activation is no longer available. Reopen the page.');
+		// Nothing has run yet, so the caller may read the page again and ask once more.
+		if (saved.changed) return refuse(409, 'The page was saved after it was opened. Reopen the page.', 'activation-page-changed');
+		const { binding } = saved;
 		const cutoffSource = typeof binding.cutoffTime === 'object' ? binding.cutoffTime : null;
 		const schedule = cutoffSource ? await readWebpageActivationCutoff(viewer, cutoffSource) : null;
 		if ((cutoffSource && !schedule) || schedule?.revision !== body.activationScheduleRevision)
@@ -106,7 +105,7 @@ export const action = async ({ request }: { request: Request }) => {
 					scheduleChangedDuringRun = true;
 					throw new Error('The saved activation schedule changed while the Action was running');
 				}
-				if (!currentBinding || currentActionRevision !== actionRevision) throw new Error('The saved page activation changed before the Action finished');
+				if (!currentBinding || currentBinding.changed || currentActionRevision !== actionRevision) throw new Error('The saved page activation changed before the Action finished');
 			}
 		});
 		return isFail(result) ? refuse(result.status, result.error) : json({

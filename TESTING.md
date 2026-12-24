@@ -928,6 +928,7 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
 - [ ] Open an owned private page with an activation binding on desktop and mobile. Ensure today's record once across refresh, reload and simultaneous tabs; an existing record keeps its edits. Verify the configured timezone's civil midnight and a manual selection made while startup is in flight. Deep links keep their selection.
 - [ ] Turn automatic setup off and reopen; no new record or selection. In Builder edit and preview, a historical branch, a shared account and signed out, no activation starts. Confirm a transient error leaves the page usable and one explicit retry uses the same civil key. Scroll to the bottom at both widths and check the inline state for overflow.
 - [ ] Count the source reads of a first load in the network panel. Each source is read once when the activation only reads; a source that names a `queryResult` key, or is listed in `readAfter`, reads after the run and shows its last content until then. With an activation that writes and no `readAfter`, every other source is read again. Repeat with a failing activation, a timeout and a deep link that sets the key: the page draws each time.
+- [ ] Open a private page with an activation, save that page somewhere else, then make the open tab run it again (the next civil day, or a tab that was hidden). The page reads itself once and runs with the new revision; "Couldn’t run the page setup." never shows. With unsaved Builder edits the draft stays and the error shows.
 - [ ] Run `test:webpages`, `test:schemas`, `test:api-capabilities` and the isolated `scripts/webpage-activation.browser.mjs` fixture (activation flow and source reads); also verify the Action and ensure behavior through the real disposable HTTP API.
 
 ## Builder Thing navigation (2026-10-29)
@@ -10650,6 +10651,13 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       `/p/<name>` and `/p/<username>/<name>` open the same page, and the owner's
       address bar ends on `/p/<username>/<name>`. Nobody else's Thing opens at
       `/thing/<username>/…`, also not one whose own id is that text.
+- [ ] The change of address to a URL name is no navigation. Run `npm --prefix
+      remix run test:url-name-address:browser`: a page whose setup sets page state
+      opens by id, page key, short name and full name with one setup run and its
+      data; query, hash, filters, stored state and Back stay; naming, renaming,
+      freeing and moving a name keep the open page and its unsaved edits; after a
+      move, a changed query and Edit stay on that page; a real navigation starts new
+      state and never gets a result of the page before it.
 - [ ] Before a merge that touches ids, names, keys or their lookups, run these
       by hand, because no workflow runs an integration suite: `test:url-names`,
       `things/chosenId`, `webpages/nameLookups`, `webpages/nameRanking` and
@@ -18523,9 +18531,14 @@ separate from deterministic discovery/lease tests.
   the selected one draws on top, and zoom controls stay above every marker.
 - Set `markerOverlap` to `group` and zoom out until markers meet: one marker with
   their number appears, tied to a grid of the markers (2 by 2 for four). Near the
-  right edge the grid goes left; on a phone a wide grid goes above. Type in a
+  right edge the grid goes left; on a phone a wide grid goes above or below. A
+  grid that has no free place is not drawn, and it never takes in a neighbour:
+  a full map shows many small numbers, not one large one. Type in a
   marker's field, zoom in and out: the text and the focus stay. Tab reaches the
-  fixed marker, then its members. Pressing it zooms in on them and never out. Zoom far out and back in: the
+  fixed marker, then its members. Pressing it zooms in on them and never out.
+  With several markers at one address and no free place, the press opens their
+  grid over the map instead; a second press, a press outside, Escape and a map
+  drag each close it. No grid covers the zoom buttons. Zoom far out and back in: the
   sets are the same as after opening the page there. No two markers
   overlap at any zoom. Automated: `npm run test:map-marker-overlap:browser`.
 - On the deployed origin, open a saved map after a successful public-token
