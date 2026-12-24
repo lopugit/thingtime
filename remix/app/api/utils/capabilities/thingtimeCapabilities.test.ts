@@ -84,8 +84,8 @@ test('shared deferred accounting contract is independently negotiated on both ma
 test('archive import clients reject missing, pre-archive and breaking contracts on both manifests', () => {
   for (const version of ['1.9.1', '1.9.2', '1.10.0']) assert.equal(capabilitySatisfies(version, '1.9.1'), true);
   for (const version of ['', '1.8.0', '1.9.0', '2.0.0']) assert.equal(capabilitySatisfies(version, '1.9.1'), false);
-  assert.equal(createApiCapabilitiesManifest().features['api.things-import'], '1.17.0');
-  assert.equal(thingtimeCapabilityManifest('https://preview.example.test').features['api.things-import'].version, '1.17.0');
+  assert.equal(createApiCapabilitiesManifest().features['api.things-import'], '1.18.0');
+  assert.equal(thingtimeCapabilityManifest('https://preview.example.test').features['api.things-import'].version, '1.18.0');
 });
 
 test('owner archive deletion requires the additive Things capability at the chosen origin', () => {
@@ -173,14 +173,14 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
 
 	assert.equal(manifest.features['api.actions-run']?.version, '1.53.0');
 	assert.equal(manifest.features['api.things-fork']?.version, '1.11.3');
-	assert.equal(manifest.features['api.things-import']?.version, '1.17.0');
-	assert.equal(manifest.features['api.things-export']?.version, '1.20.0');
+	assert.equal(manifest.features['api.things-import']?.version, '1.18.0');
+	assert.equal(manifest.features['api.things-export']?.version, '1.21.0');
 	assert.equal(manifest.features['api.devices-node-state']?.version, '1.15.2');
 
 
 	assert.equal(capabilitySatisfies('1.9.0', '1.10.0'), false);
 	assert.equal(capabilitySatisfies('1.11.0', '1.10.0'), true);
-  for (const [feature, required, previous] of [['api.things-export', '1.20.0', '1.13.0'], ['api.attachment-content', '1.20.1', '1.6.4']]) {
+  for (const [feature, required, previous] of [['api.things-export', '1.21.0', '1.13.0'], ['api.attachment-content', '1.20.1', '1.6.4']]) {
     assert.equal(manifest.features[feature]?.version, required);
     assert.equal(capabilitySatisfies(required, required), true);
     assert.equal(capabilitySatisfies(previous, required), false);
@@ -243,7 +243,7 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
   // round 2 S6 — discovery: the home feed takes scope=all|subspaces ("My
   // subspaces" — only the viewer's ACTIVE subspaces, empty for guests) and
   // echoes it (1.5.0, additive)
-  assert.equal(manifest.features['api.things-feed']?.version, '1.12.0');
+  assert.equal(manifest.features['api.things-feed']?.version, '1.13.0');
   assert.equal(manifest.features['api.subspaces-modlog']?.version, '1.0.0');
   assert.equal(manifest.features['api.things-updown']?.version, '1.3.0');
   // S5: the report endpoint + the mods' Reports queue are new contracts;
@@ -344,8 +344,8 @@ test('capability negotiation accepts compatible updates and rejects missing or b
 
 test('AI archive clients require the presentation contract before import, export and history reads', () => {
   const manifest = thingtimeCapabilityManifest('https://archive.test');
-  for (const [feature, required, previous] of [['api.things-export', '1.20.0', '1.12.0'],
-    ['api.things-import', '1.17.0', '1.9.1'], ['api.things', '1.88.0', '1.16.1']]) {
+  for (const [feature, required, previous] of [['api.things-export', '1.21.0', '1.12.0'],
+    ['api.things-import', '1.18.0', '1.9.1'], ['api.things', '1.88.0', '1.16.1']]) {
 
 
 
@@ -503,7 +503,7 @@ test('inherited audience clients negotiate the additive read and ancestor modera
 test('Thing discussions and linked post references negotiate additive contracts on both manifests', () => {
   const source = createApiCapabilitiesManifest();
   const manifest = thingtimeCapabilityManifest('https://things.test');
-  for (const [feature, required, old] of [['api.things', '1.88.0', '1.27.0'], ['api.things-comment', '1.15.0', '1.7.0'], ['api.things-feed', '1.12.0', '1.7.0'], ['api.things-user', '1.10.0', '1.6.0']]) {
+  for (const [feature, required, old] of [['api.things', '1.88.0', '1.27.0'], ['api.things-comment', '1.15.0', '1.7.0'], ['api.things-feed', '1.13.0', '1.7.0'], ['api.things-user', '1.10.0', '1.6.0']]) {
 
 
 
@@ -746,7 +746,7 @@ test('empty post and message files require the compatible original-byte contract
 
 
 test('long Data text requires compatible write import and schema contracts', () => {
- for (const [feature, minimum, previous] of [['api.things', '1.88.0', '1.49.2'], ['api.things-update', '1.47.0', '1.18.1'], ['api.things-import', '1.17.0', '1.12.0'], ['api.schemas', '1.3.0', '1.1.1'], ['api.things-bulk', '1.13.0', '1.6.0'], ['api.actions-run', '1.53.0', '1.40.1'], ['api.chatgpt-mcp', '2.3.0', '2.1.0'], ['api.builder-workspaces', '1.1.1', '1.0.1']]) {
+ for (const [feature, minimum, previous] of [['api.things', '1.88.0', '1.49.2'], ['api.things-update', '1.47.0', '1.18.1'], ['api.things-import', '1.18.0', '1.12.0'], ['api.schemas', '1.3.0', '1.1.1'], ['api.things-bulk', '1.13.0', '1.6.0'], ['api.actions-run', '1.53.0', '1.40.1'], ['api.chatgpt-mcp', '2.3.0', '2.1.0'], ['api.builder-workspaces', '1.1.1', '1.0.1']]) {
   assert.equal(capabilitySatisfies(createApiCapabilitiesManifest().features[feature], minimum), true);
 
 
@@ -760,7 +760,7 @@ test('long Data text requires compatible write import and schema contracts', () 
 test('shared content input and projection contracts agree on both origin manifests', () => {
  const generated = createApiCapabilitiesManifest();
  const runtime = thingtimeCapabilityManifest('https://shares.test');
- for (const [feature, minimum] of [['api.attachment-uploads', '1.12.0'], ['api.attachment-upload-complete', '1.9.0'], ['api.attachment-annotate', '1.4.0'], ['api.attachment-link', '1.2.0'], ['api.attachment-content', '1.20.1'], ['api.files', '1.13.2'], ['api.things-share', '1.6.1'], ['api.things-feed', '1.12.0'], ['api.things-user', '1.10.0'], ['api.things-search', '1.9.0'], ['api.things-export', '1.20.0'], ['api.things-comment', '1.15.0']]) {
+ for (const [feature, minimum] of [['api.attachment-uploads', '1.12.0'], ['api.attachment-upload-complete', '1.9.0'], ['api.attachment-annotate', '1.4.0'], ['api.attachment-link', '1.2.0'], ['api.attachment-content', '1.20.1'], ['api.files', '1.13.2'], ['api.things-share', '1.6.1'], ['api.things-feed', '1.13.0'], ['api.things-user', '1.10.0'], ['api.things-search', '1.9.0'], ['api.things-export', '1.21.0'], ['api.things-comment', '1.15.0']]) {
   assert.equal(generated.features[feature], minimum);
   assert.equal(runtime.features[feature].version, minimum);
   assert.equal(capabilitySatisfies(minimum, minimum), true);

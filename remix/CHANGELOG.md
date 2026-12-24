@@ -38,6 +38,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   `agents.report`; it starts unticked and connections that already exist never
   gain it (`api.agent-reporting` 1.3.0, `api.chatgpt-mcp` 2.3.0, `api.tokens`
   1.4.0, `api.chatgpt-oauth-authorize` 1.6.0). **Claude (AI)**
+- 2026-12-25: **A feed algorithm can say which posts it shows.** Tags, people,
+  post types and subspaces can each be set to Show or Hide, when an algorithm is
+  created or later from **Choose its posts** in the algorithm menu. The feed
+  applies the filter in its query, inside every existing access rule, and then
+  ranks as before. An algorithm without a filter is unchanged. Only the owner
+  sees a filter: shared previews, the directory and copies by other people leave
+  it out (`api.algorithms` and `api.algorithms-update` 1.3.0, `api.things-feed`
+  1.13.0, `api.things-export` 1.21.0, `api.things-import` 1.18.0).
+  **Claude (AI)**
 - 2026-12-24: **A turn of Lopu reads the owner's messages and those of the
   credential that asks.** Messages that another access token or app wrote stay
   out, with their files and tool receipts; the owner's own turns, scheduled ones

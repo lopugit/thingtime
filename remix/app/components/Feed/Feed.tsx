@@ -85,6 +85,7 @@ export const FeedPage = () => {
   const [nextCursor, setNextCursor] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [ranked, setRanked] = React.useState(false);
+  const [filtered, setFiltered] = React.useState(false);
 
   // login/logout swaps the viewer — re-seed the algorithm from their profile
   // and the scope from the cache (a logout drops back to all: a guest has no
@@ -305,6 +306,7 @@ export const FeedPage = () => {
           setPosts((prev) => appendPostsDeduped(reset ? [] : prev, pagePosts));
           setNextCursor(resp.nextCursor ?? null);
           setRanked(!!resp.ranked);
+          setFiltered(false);
           return;
         }
 
@@ -334,6 +336,7 @@ export const FeedPage = () => {
         });
         setNextCursor(resp.nextCursor ?? null);
         setRanked(!!resp.ranked);
+        setFiltered(!!resp.filtered);
       } catch (err: any) {
         if (seq !== requestSeqRef.current) return;
         // a failed RESET must not leave the previous query's posts posing as
@@ -474,9 +477,11 @@ export const FeedPage = () => {
         ? 'Nothing matched — loosen a filter, or try plain words up top ✨'
         : scopeOn
           ? 'Nothing from your subspaces yet — join a few on /s, or post something there 🪐'
-          : ranked
-            ? 'Your algorithm has nothing to rank yet — try Latest ⏱️'
-            : 'Nothing here yet — be the first to post ✨';
+          : filtered
+            ? 'No posts match what this algorithm shows. Change it from the algorithm menu 🎯'
+            : ranked
+              ? 'Your algorithm has nothing to rank yet — try Latest ⏱️'
+              : 'Nothing here yet — be the first to post ✨';
 
   const algorithmMenu = (
     <AlgorithmMenu
@@ -485,6 +490,7 @@ export const FeedPage = () => {
         setAlgorithmId(id);
         setSearchParams((prev) => { const next = new URLSearchParams(prev); if (isDefaultAlgorithm(id)) next.set('sort', id); else next.delete('sort'); return next; }, { replace: true });
       }}
+      onFilterSaved={() => load({ reset: true })}
       sessionEventCount={sessionEventCount}
       getSessionEvents={getSessionEvents}
     />

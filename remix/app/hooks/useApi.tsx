@@ -2077,16 +2077,19 @@ export function useApi() {
       ),
       create: useCallback(
         async (args) => {
-          const { name, emoji, branchFrom, events, description } = args;
+          const { name, emoji, branchFrom, events, description, filter } = args;
           await requireAccountCollectionCapability('api.algorithms');
-          return asyncFetcher.submit({ name, emoji, branchFrom, events, description }, { action: '/api/v1/algorithms' });
+          // an older server would save the algorithm without its filter
+          if (filter !== undefined) await requireThingtimeCapability('api.algorithms', '1.3.0');
+          return asyncFetcher.submit({ name, emoji, branchFrom, events, description, filter }, { action: '/api/v1/algorithms' });
         },
         [asyncFetcher]
       ),
       update: useCallback(
         async (args) => {
           await requireAccountCollectionCapability('api.algorithms-update');
-          return asyncFetcher.submit({ id: args?.id, name: args?.name, emoji: args?.emoji, shared: args?.shared, listed: args?.listed, description: args?.description }, { action: '/api/v1/algorithms/update' });
+          if (args?.filter !== undefined) await requireThingtimeCapability('api.algorithms-update', '1.3.0');
+          return asyncFetcher.submit({ id: args?.id, name: args?.name, emoji: args?.emoji, shared: args?.shared, listed: args?.listed, description: args?.description, filter: args?.filter }, { action: '/api/v1/algorithms/update' });
         },
         [asyncFetcher]
       ),
