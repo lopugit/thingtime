@@ -182,9 +182,9 @@ export default function SeamlessPageEditor({
 	);
 	const { hoverId, selectedId } = builder.chrome;
 	const chrome = React.useMemo<BuilderChrome>(
-		() => ({ ...callbacks, seamlessMode: mode, hoverId, selectedId, surface: surface.current, shown, fillScreen }),
+		() => ({ ...callbacks, seamlessMode: mode, hoverId, selectedId, surface: surface.current, shown, fillScreen, interacting: mode === 'edit' && interact }),
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- surfaceDocument changes with surface.current
-		[callbacks, mode, hoverId, selectedId, surfaceDocument, shown, fillScreen]
+		[callbacks, mode, hoverId, selectedId, surfaceDocument, shown, fillScreen, interact]
 	);
 	const [pageName, setPageName] = React.useState(draft.resolved?.page?.crystal?.name || 'Untitled page');
 	const [acl, setAcl] = React.useState<string[]>(() => initialPageAudience(draft.resolved?.source, draft.resolved?.page?.acl));
@@ -854,7 +854,7 @@ export default function SeamlessPageEditor({
 				pageHost
 			)}
 			<ComponentElementChrome surface={surface} enabled={mode === 'edit'} level={selectionLevel} selectedBlockId={builder.selectedId}
-				element={mode === 'edit' ? element : null} label={elementChip}
+				element={mode === 'edit' ? element : null} label={interact ? '' : elementChip}
 				selectedBlock={selectedPath.length && !drawsOwnElement(selectedPath[selectedPath.length - 1]) ? selectedPath[selectedPath.length - 1] : null} />
 			{mode === 'edit' && surfaceDocument ? createPortal(<style>{liveOutlineCss(hoverId, selectedPath)}</style>, surfaceDocument.head) : null}
 		</>
