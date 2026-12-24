@@ -76,6 +76,24 @@ test('a feed algorithm draws only from the posts its filter names', { skip: !bas
     assert.deepEqual((await read(owner, named.id)).posts, []);
     assert.deepEqual(await seen(owner, (await create(owner, { filter: { authors: { include: [other.id] } } })).id), [theirs]);
   });
+  await t.test('a member’s post in a private subspace shows in both scopes, to members only', async () => {
+    const room = (await request('/api/v1/subspaces', other, { slug: `r_${randomUUID().replace(/-/g, '').slice(0, 12)}`, name: 'Room', access: 'private' })).data.subspace;
+    const inRoom = await post(other, [shots], ['tt:all'], { subspaceId: room.id });
+    const untagged = await post(other, [garden], ['tt:all'], { subspaceId: room.id });
+    const feed = async (scope: string, more = '') =>
+      (await request(`/api/v1/things/feed?limit=50&algorithm=${filtered.id}&scope=${scope}${more}`, owner)).data.posts.map((entry: Json) => entry.id);
+    assert.equal((await feed('all')).includes(inRoom), false, 'not before joining');
+    const added = await request('/api/v1/subspaces/members', other, { id: room.id, userId: owner.id, action: 'add' });
+    assert.equal(added.status, 200, JSON.stringify(added.data));
+    assert.deepEqual((await feed('all')).sort(), [mine, mixed, inRoom].sort());
+    assert.deepEqual(await feed('subspaces'), [inRoom]);
+    const bySubspace = await create(owner, { filter: { subspaces: { include: [room.id] } } });
+    assert.deepEqual((await read(owner, bySubspace.id)).posts.map((entry: Json) => entry.id).sort(), [inRoom, untagged].sort());
+    const removed = await request('/api/v1/subspaces/members', other, { id: room.id, userId: owner.id, action: 'remove' });
+    assert.equal(removed.status, 200, JSON.stringify(removed.data));
+    assert.equal((await feed('all')).includes(inRoom), false, 'not after leaving');
+    assert.deepEqual((await read(owner, bySubspace.id)).posts, []);
+  });
   await t.test('the active algorithm applies its filter, and Latest does not', async () => {
     assert.equal((await request('/api/v1/algorithms/active', owner, { algorithmId: filtered.id })).status, 200);
     assert.deepEqual((await read(owner, '')).posts.map((entry: Json) => entry.id).sort(), [mine, mixed].sort());
