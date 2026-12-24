@@ -1,3 +1,5 @@
+import type { ReadableRows } from './credentialReach';
+import { firstAllowed } from './firstAllowed';
 import { createHash, randomUUID } from 'node:crypto';
 import { packSecure, unpackSecure } from '../auth/users';
 import { getHomeThingsCollection } from '../mongodb/collections';
@@ -237,12 +239,16 @@ export const discoverRecordingUploads = async (ownerId?: string) => {
 	return queued;
 };
 
-export const listRecordingAutomation = async (ownerId: string) => {
+export const listRecordingAutomation = async (ownerId: string, readable?: ReadableRows) => {
 	const things = await getHomeThingsCollection();
+	const firstRows = (kind: string, limit: number, idsOf: (row: any) => string[]): Promise<any[]> => {
+		const cursor = things.find({ ownerId, thingtime: kind }).sort({ createdAt: -1, shareId: 1 });
+		return readable ? firstAllowed<any>(cursor, limit, (rows) => readable(rows, idsOf)) : cursor.limit(limit).toArray();
+	};
 	const [settings, jobs, reminders] = await Promise.all([
 		getRecordingSettings(ownerId),
-		things.find({ ownerId, thingtime: RECORDING_JOB_KIND }).sort({ createdAt: -1, shareId: 1 }).limit(50).toArray(),
-		things.find({ ownerId, thingtime: RECORDING_REMINDER_KIND }).sort({ createdAt: -1, shareId: 1 }).limit(100).toArray()
+		firstRows(RECORDING_JOB_KIND, 50, (job) => [job.targetId, job.crystal.attachmentId]),
+		firstRows(RECORDING_REMINDER_KIND, 100, (reminder) => [reminder.targetId])
 	]);
 	const ids = reminders.map((row: any) => row.targetId);
 	const todos = ids.length ? await things.find({ ownerId, shareId: { $in: ids }, thingtime: 'data' }).toArray() : [];

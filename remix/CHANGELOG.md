@@ -20,6 +20,22 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   required". The address now changes without a navigation: page state, filters,
   the setup, reads and the Back button stay as they are, also when you set,
   change, move or free a name while the page is open. **Claude (AI)**
+- 2026-12-25: **A credential reaches a conversation or a recording only with its
+  scope and inside its own limits.** The chat and recordings routes keep to the
+  read limit, the audience and "only its own things". Chats and messages are read
+  in Messages; as Things they need `lopu.chat` and are Lopu's. Voice writes into a
+  chat that the credential started, a transcript page needs `things.create`, and
+  a receipt names a Thing that the reader may read. In a chat that it started, a
+  credential with a read limit has its own messages, and the owner's when the
+  owner grants it the chat. A credential with a limit deletes a chat when it
+  wrote every message in it. The direct chat is always the owner's. **Chat with Lopu** says that
+  it covers every Lopu chat of the account (`api.lopu-chats` 1.9.1,
+  `api.lopu-chats-update` 1.7.1, `api.lopu-chats-delete` 1.2.1,
+  `api.lopu-chats-reply` 1.29.1, `api.lopu-voice-reply` 1.6.2,
+  `api.lopu-voice-capture` 1.2.1, `api.lopu-recordings` 1.8.2, `api.things`
+  1.90.1, `api.things-search` 1.9.1). The owner's session manages the audience
+  of a conversation (`api.things-acl` 1.1.4). A URL name gives every token the
+  same answer when it may not write it (`api.thing-url-names` 1.0.1). **Claude (AI)**
 - 2026-12-25: **Things can have a name in their address.** **URL name** on the
   menu of every Thing you own, and in the Builder's page settings, gives it an
   address such as `/p/ada/route-planner`. The name can move to another of your

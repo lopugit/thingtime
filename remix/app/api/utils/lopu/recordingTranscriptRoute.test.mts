@@ -7,7 +7,7 @@ const sent: any[] = [];
 const reads: any[] = [];
 mock.module(new URL('../auth/scopedUser.ts', import.meta.url).href, { namedExports: {
 	getScopedUser: async (_: Request, scope: string) => { assert.equal(scope, 'lopu.recordings'); return user; },
-	getScopedActor: async (_: Request, scope: string) => { assert.equal(scope, 'lopu.recordings'); return user && { user, kind }; }
+	getScopedActor: async (_: Request, scope: string) => { assert.equal(scope, 'lopu.recordings'); return user && { user, kind, pat: kind === 'account' ? null : { jti: 'one', scopes: [scope], onlyCreatedThings: false, sandboxReads: false, visibility: 'all' }, writer: kind === 'account' ? null : 'token:one' }; }
 } });
 mock.module(new URL('../attachments/attachmentResponses.ts', import.meta.url).href, { namedExports: { isSameOriginAttachmentRequest: () => true } });
 mock.module(new URL('../mongodb/endpoint.ts', import.meta.url).href, { namedExports: { runWithMongoEndpoint: async (endpoint: unknown, work: () => unknown) => { assert.equal(endpoint, null); return work(); } } });
