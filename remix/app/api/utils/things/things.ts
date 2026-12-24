@@ -3245,9 +3245,9 @@ const limitedNameFail = async (viewer: Viewer, app: AppLens, ownerId: string, ki
   if (!app && (!pat || viewer.id !== ownerId || !(pat.createOnly || patSandboxOf(viewer) || tokenLimitsReads(viewer)))) return null;
   // A schema runs nothing, so an app may go on saving its own under the same name.
   if (app && previous && crystal.name === crystalOf(previous).name) kinds = kinds.filter((kind) => kind !== 'schema');
+  // A grant opens a Thing to a token that may only create, but it cannot change it.
   const mayChange = async (holder: ThingDoc) => app ? holder.appId === app.appId :
-    !(await patSandboxBlocks(viewer, holder)) && !(await patVisibilityBlocksDoc(viewer, holder)) && (await canViewInherited(holder, viewer)) &&
-    (!pat?.createOnly || (await tokenAclAllows(holder, pat.tokenId)));
+    !pat?.createOnly && !(await patSandboxBlocks(viewer, holder)) && !(await patVisibilityBlocksDoc(viewer, holder)) && (await canViewInherited(holder, viewer));
   return (await takesHeldName({ ownerId, kinds, crystal, previous: previous && { shareId: previous.shareId, crystal: crystalOf(previous) }, shareId, mayChange }))
     ? fail(403, `This ${app ? 'app' : 'token'} may not use this key, name, route or id: it belongs to a Thing the ${app ? 'app' : 'token'} may not change, or to Thingtime. Choose another one.`)
     : null;
