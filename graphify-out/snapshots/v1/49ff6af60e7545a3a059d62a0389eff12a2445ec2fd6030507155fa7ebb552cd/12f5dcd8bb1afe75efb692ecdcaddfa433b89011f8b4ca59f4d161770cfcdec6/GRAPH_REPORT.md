@@ -1,7 +1,7 @@
 # Graph Report - source  (2026-12-24)
 
 ## Corpus Check
-- 6667 files · ~11,905,772 words
+- 6667 files · ~11,905,776 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 128 file(s) not represented in the graph (top: (none) 37, .css 18, .plist 11)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `7df80ff5`
+- Built from commit: `ad4aef78`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -8163,7 +8163,7 @@ Nodes (4): Social Card Renderer, Social Card Endpoint, Social Preview Model, Soc
   PRs/assets/timeline-published-components/restore-mobile.png · relation: references
 - `Storage admission error correction` → `Transient native-fixture settings POST 503`  [AMBIGUOUS]
   PRs/1397-codex-device-location-history-private-device-location-and-alerts.md · relation: conceptually_related_to
-- `Commander.app` → `Environment Gateway and Index Lifecycle`  [AMBIGUOUS]
+- `Environment Gateway and Index Lifecycle` → `Commander.app`  [AMBIGUOUS]
   TESTING.md · relation: conceptually_related_to
 - `Bundled Page Design Mockup` → `Flashy SaaS Theme Design Image`  [AMBIGUOUS]
   docs/design/claude-design-mockup-v1/index.html · relation: semantically_similar_to
@@ -8177,10 +8177,10 @@ Nodes (4): Social Card Renderer, Social Card Endpoint, Social Preview Model, Soc
   docs/feature-map/attachments-and-media.md · relation: conceptually_related_to
 - `Thingtime Commander Raycast Extension` → `Command Icon Image`  [AMBIGUOUS]
   Commander/extensions/raycast/assets/command-icon.png · relation: references
-- `Graphify Knowledge Graph Workflow` → `Mobile File Sync Changelog Entries`  [AMBIGUOUS]
-  remix/CHANGELOG.md · relation: conceptually_related_to
 - `Device Model Identification` → `Private Saved Map Composition Things`  [AMBIGUOUS]
   NOTES/device-location-history.md · relation: conceptually_related_to
+- `Graphify Knowledge Graph Workflow` → `Mobile File Sync Changelog Entries`  [AMBIGUOUS]
+  remix/CHANGELOG.md · relation: conceptually_related_to
 - `Thingtime Pink Logo Master (SVG)` → `Thingtime Confetti Tile Pattern 2048x2048`  [AMBIGUOUS]
   remix/public/branding/presskit/thingtime-confetti-pattern-2048x2048.png · relation: conceptually_related_to
 
@@ -8193,7 +8193,7 @@ Nodes (4): Social Card Renderer, Social Card Endpoint, Social Preview Model, Soc
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Password Manager` connect `mobileFolders.client.ts` to `API endpoints and capabilities`, `ref_react`, `useThingtime`, `things-and-folders.md`, `PhotoLibrary`, `passwords/passwords.ts`, `FileSyncOwnerScope`, `.store`, `.publish`, `vaultKeys.ts`, `MobileFolderReader`, `browserPasskey.ts`, `org.json.JSONObject`, `.performFolderRequest`?**
-  _High betweenness centrality (0.100) - this node is a cross-community bridge._
+  _High betweenness centrality (0.099) - this node is a cross-community bridge._
 - **What connects `next/core-web-vitals`, `@commander/protocol`, `esbuild` to the rest of the system?**
   _3692 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `remoteSyncProtocol.ts` be split into smaller, more focused modules?**
