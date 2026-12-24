@@ -17,7 +17,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   menu of every Thing you own, and in the Builder's page settings, gives it an
   address such as `/p/ada/route-planner`. The name can move to another of your
   Things, so the address stays when a page is built again. Ids keep working, and
-  a name shares nothing (`api.thing-url-names` 1.0.0, `api.things` 1.88.0,
+  a name shares nothing. A new id cannot start with another account's username
+  and a slash (`api.thing-url-names` 1.0.0, `api.things` 1.88.0,
   `api.webpages-resolve` 1.39.0). See `docs/url-names.md`. **Claude (AI)**
 - 2026-12-24: **A turn of Lopu reads the owner's messages and those of the
   credential that asks.** Messages that another access token or app wrote stay

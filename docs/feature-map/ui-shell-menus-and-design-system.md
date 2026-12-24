@@ -1558,7 +1558,9 @@ selection, copy, error/retry, save/reload and nested Builder edits.
 (the `url-names` region of the app layout) shows the one dialog. The Builder's
 page settings show the same `Sharing/UrlNameControl.tsx` inline.
 `Sharing/useThingAddress.ts` reads the reference of `/p`, `/t` and `/thing`, and
-changes the owner's address bar without reading the Thing again. Tests:
+changes the owner's address bar to `<username>/<name>` without reading the Thing
+again. Read a pasted or saved link with `parseThingAddress` (`urlNameRules.ts`),
+never with a new pattern. Tests:
 `test:url-names`. See [URL names](../url-names.md).
 
 ## Copy this app

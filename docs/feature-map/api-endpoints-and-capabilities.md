@@ -1522,7 +1522,8 @@ unmarked Action, Component, schema or page. Tests:
 `api.thing-url-names` 1.0.0 (`/api/v1/things/url-names`, with `api.things` 1.88.0
 and `api.webpages-resolve` 1.39.0): names in the address of a Thing. A single read
 and a page lookup accept `<name>` or `<username>/<name>` in `id`; every other
-parameter takes the real id. See [URL names](../url-names.md). Test:
+parameter takes the real id. `<username>/…` opens only Things of that account, and
+a new id cannot start with another account's username. See [URL names](../url-names.md). Test:
 `things/urlNames.integration.test.ts`.
 
 `api.things` 1.87.1: the id of a deleted Thing stays with its account. `createThing`

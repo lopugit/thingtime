@@ -10568,7 +10568,13 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       a Thing's menu and in the Builder's page settings at desktop width and
       360 px: save a name, one that another Thing has (**Move it here**), use
       another in links, release. The address changes without a reload; `/p/<id>`,
-      `/p/<name>` and `/p/<username>/<name>` open the same page.
+      `/p/<name>` and `/p/<username>/<name>` open the same page, and the owner's
+      address bar ends on `/p/<username>/<name>`. Nobody else's Thing opens at
+      `/thing/<username>/…`, also not one whose own id is that text.
+- [ ] Before a merge that touches ids, names, keys or their lookups, run these
+      by hand, because no workflow runs an integration suite: `test:url-names`,
+      `things/chosenId`, `webpages/nameLookups`, `webpages/nameRanking` and
+      `auth/tokenNames` (`*.integration.test.ts`), each with `TT_SHARED_TEST_URL`.
 - [ ] The integration suites wait for a short `retry-after` only
       (`app/tests/waitToRetry.ts`). For a longer one they empty the counters of
       `TT_SHARED_TEST_MONGO`, or stop with the name of that setting.
