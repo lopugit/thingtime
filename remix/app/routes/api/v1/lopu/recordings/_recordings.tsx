@@ -1,5 +1,5 @@
 import { json, readJsonBody } from '~/api/http';
-import { getScopedUser } from '~/api/utils/auth/scopedUser';
+import { getScopedActor, getScopedUser } from '~/api/utils/auth/scopedUser';
 import { isSameOriginAttachmentRequest } from '~/api/utils/attachments/attachmentResponses';
 import { runWithMongoEndpoint } from '~/api/utils/mongodb/endpoint';
 import { rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
@@ -45,7 +45,7 @@ export const action = async ({ request }: { request: Request }) => {
 	if (!isSameOriginAttachmentRequest(request)) return reply({ ok: false, error: 'Cross-origin requests are not allowed.' }, 403);
 	if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json')
 		return reply({ ok: false, error: 'Use application/json.' }, 415);
-	const user = await getScopedUser(request, 'lopu.recordings');
+	const actor = await getScopedActor(request, 'lopu.recordings'), user = actor?.user;
 	if (!user || user.temporary || user.accountKind !== 'user') return reply({ ok: false, error: 'Sign in to manage your recordings.' }, 401);
 	const limit = await enforceSubscriptionRateLimit(request, 'lopu.recordings', user.id);
 	if (limit.unavailable) return reply({ ok: false, error: 'Your account allowance is temporarily unavailable. Please retry.' }, 503);
@@ -82,6 +82,8 @@ export const action = async ({ request }: { request: Request }) => {
 				if (!(await queueRecordingPost(user.id, body.postId))) return reply({ ok: false, error: 'This Thing has no ready audio recording.' }, 400);
 				announceDueWork('recording-jobs', new Date());
 			} else if (body?.op === 'send-to-lopu') {
+				// The same rule as POST /api/v1/things/actions.
+				if (actor.kind !== 'account') return reply({ ok: false, error: 'Sign in with a full user session.' }, 401);
 				if (typeof body.postId !== 'string' || body.postId.length > 160) return reply({ ok: false, error: 'Choose a recording.' }, 400);
 				const result = await dispatchThingAction(user.id, { id: body.postId, action: 'send-to-lopu' });
 				if (!result.ok) return reply(result, result.status);

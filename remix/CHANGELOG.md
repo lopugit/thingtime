@@ -13,6 +13,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **Sending a recording to Lopu needs the owner's session.** The
+  `send-to-lopu` operation of `/api/v1/lopu/recordings` follows the rule of
+  `/api/v1/things/actions`: an access token or a connected app gets 401
+  (`api.lopu-recordings` 1.8.1). **Claude (AI)**
 - 2026-12-24: **The id of a deleted Thing stays with its account.** A new Thing
   of another account cannot take it: the answer is the one for an id that is in
   use (POST 409, PUT 404). The owner can create it again or recover it from
