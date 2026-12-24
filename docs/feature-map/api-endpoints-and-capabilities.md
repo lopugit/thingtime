@@ -1166,6 +1166,7 @@ and API-capability checks and smoke the built Nitro discovery/route family.
 attachment avatars. `useWebpage` negotiates the upload save minimums.
 `GET /things` numeric summaries reuse canonical ACL-checked `listThings` pages
 through `api/utils/things/numericSummary.ts`, with exact schema/parent filters,
+the optional list `folder` (`api.things` 1.89.0),
 no item-count cap and no partial success. Run the summary, map overlay/data,
 local UI, Webpage and capability tests plus live saved-page acceptance.
 

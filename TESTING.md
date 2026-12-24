@@ -19296,6 +19296,15 @@ the isolated real-API/browser command and the metadata-only session boundary.
 - [ ] After deployment, fetch the exact raw `og:image` for the requested public
   post and inspect its actual PNG; mocked data/build output is not live proof.
 
+### Numeric summary of a Things list
+
+- [ ] Run `npm --prefix remix run test:things`, then
+      `node remix/scripts/numeric-summary-acceptance.mjs` after a node-server
+      Nitro build. With `folder` (`api.things` 1.89.0) the summary counts only the
+      Things directly in that folder. A missing folder or one of another account
+      gives the answer of the list (404). A blank or repeated `folder`
+      and an unknown parameter give 400.
+
 ### Authorized Things counts and visible offset windows
 
 - Run `node remix/scripts/things-counts-acceptance.mjs` after a node-server Nitro
