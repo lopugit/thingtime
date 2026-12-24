@@ -353,6 +353,18 @@ test('a limited token names what it can read', { skip: !base && 'Set TT_SHARED_T
 					assert.equal(await draws(shown.id), true, 'the owner decides');
 				});
 	});
+	await t.test('an edit that leaves the audience alone', async () => {
+		const { username } = (await request('/api/v1/auth/me', 'GET', undefined, await signUp())).data.user;
+		for (const [limits, scopes] of [[{ sandboxReads: true }, ['things']], [{}, ['things.update']]] as [Json, string[]][]) for (const relational of [false, true]) {
+			const token = await mint(owner, limits, scopes), entry = `-tt:user/${username}`;
+			const root = await save(owner, 'webpage', page(part(card.id)), relational ? ['tt:all'] : ['tt:all', entry], { tokenAcl: [`tt:token/${token.id}`] });
+			if (relational) assert.equal((await request('/api/v1/things/acl', 'POST', { id: root.id, family: 'audience', operation: 'add', entries: [entry] }, owner)).status, 200);
+			assert.equal((await patch(token.auth, root.id, { crystal: { description: 'Edited' } })).status, 200);
+			const { status, data } = await request('/api/v1/things/export', 'POST', { ids: [root.id], includeDependencies: false }, owner);
+			assert.equal(status, 200, JSON.stringify(data));
+			assert.equal(data.plan.things.find(({ id }: Json) => id === root.id).sharedPartIds, undefined, 'no record');
+		}
+	});
 	await t.test('a file that another person exports', async () => {
 		const token = await mint(owner, { sandboxReads: true }), other = await signUp();
 		const own = next(), hidden = await save(token.auth, 'action', answering('kept', own), LINK), saved = await save(token.auth, 'component', control(own), PUBLIC);
