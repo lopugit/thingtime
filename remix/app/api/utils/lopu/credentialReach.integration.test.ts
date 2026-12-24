@@ -298,6 +298,53 @@ test('what a credential reaches', { skip: !(base && admin && port && mongoUrl) &
 		}
 	});
 
+	const newGroup = async (person: Auth) => {
+		const { chat } = await post('/api/v1/chats', { chatType: 'group', name: 'Group', memberIds: [(await signUp()).id] }, person), said: Json[] = [];
+		for (const text of ['Hello', 'Hello again']) said.push((await post('/api/v1/chats/messages', { chatId: chat.id, text, requestId: randomUUID() }, person)).message);
+		return { chatId: chat.id as string, said };
+	};
+
+	await t.test('the own list of a credential, by every filter', async () => {
+		const person = await signUp(), auth = await mint(person, ['things']), app = await connect(person, ['account.things']), { chatId, said: [first, second] } = await newGroup(person), schemaId = randomUUID(), KINDS = ['chat', 'chat-message', 'chat-member'];
+		const member = await rows.findOne({ targetId: chatId, thingtime: 'chat-member', ownerId: person.id } as any);
+		const ids = [chatId, first.id, member!.shareId as string];
+		// Each row matches the filters too, so only its kind keeps it out.
+		await rows.updateMany({ shareId: { $in: [...ids, second.id] } } as any, { $set: { 'crystal.parentId': chatId, 'crystal.schemaId': schemaId } } as any);
+		await rows.updateOne({ shareId: second.id } as any, { $set: { 'crystal.parentId': first.id } } as any);
+		const kept = await Promise.all([chatId, first.id].map((parentId) => save('data', { title: 'Kept', parentId }, {}, person)));
+		await rows.updateMany({ shareId: { $in: kept.map(({ id }) => id) } } as any, { $set: { 'crystal.schemaId': schemaId } } as any);
+		const listed = async (query: string, by: Auth) => (await request(`/api/v1/things?limit=50&${query}`, 'GET', undefined, by)).data.things as Json[];
+		const counted = async (query: string, by: Auth) => (await request(`/api/v1/things?count=true&${query}`, 'GET', undefined, by)).data.count;
+		for (const by of [auth, app]) {
+			for (const query of [...KINDS, KINDS.join(','), 'chat-archive'].flatMap((kinds) => ['', '&excludeArchived=true', `&schemaId=${schemaId}`, `&parentId=${chatId}`].map((more) => `thingtime=${kinds}${more}`))) {
+				assert.deepEqual(await listed(query, by), [], query);
+				assert.equal(await counted(query, by), 0, query);
+			}
+			for (const kind of KINDS) for (const more of ['offset=0', 'appId=any', 'builderApp=true&folder=root', 'folder=root']) assert.deepEqual(await listed(`thingtime=${kind}&${more}`, by), [], `${kind}, ${more}`);
+			for (const [query, found] of [[`parentId=${chatId}`, [kept[0].id]], [`parentId=${first.id}`, [kept[1].id]], [`schemaId=${schemaId}`, kept.map(({ id }) => id)], [`thingtime=chat-message,data&schemaId=${schemaId}`, kept.map(({ id }) => id)]] as [string, string[]][]) {
+				assert.deepEqual((await listed(query, by)).map(({ id }) => id).sort(), [...found].sort(), query);
+				assert.equal(await counted(query, by), found.length, query);
+			}
+			assert.deepEqual((await request(`/api/v1/things?ids=${encodeURIComponent(JSON.stringify(ids))}`, 'GET', undefined, by)).data.things, [null, null, null]);
+			for (const path of ['feed?limit=50', `user?username=${person.username}`, 'saved']) for (const id of [...ids, second.id]) assert.equal((await request(`/api/v1/things/${path}`, 'GET', undefined, by)).text.includes(`"id":"${id}"`), false, path);
+		}
+	});
+
+	await t.test('full pages of the own list', async () => {
+		const person = await signUp(), auth = await mint(person, ['things']), { said: [message] } = await newGroup(person), hello = await save('post', { type: 'text', text: 'Hello' }, {}, person);
+		const samples = (await Promise.all([hello.id, message.id].map((shareId) => rows.findOne({ shareId } as any)))).map(({ _id, uniqueKeys, timelineHeadId, ...row }: any) => row), now = Date.now();
+		const copies = Array.from({ length: 119 }, (_, index) => ({ ...samples[index % 2 ? 0 : 1], shareId: randomUUID(), createdAt: new Date(now - index * 1000), updatedAt: new Date(now - index * 1000) }));
+		await rows.insertMany(copies as any);
+		assert.ok((await rows.countDocuments({ ownerId: person.id, thingtime: 'chat-message' } as any)) >= 60);
+		const posts = new Set([hello.id, ...copies.filter(({ thingtime }) => thingtime[0] === 'post').map(({ shareId }) => shareId)]);
+		assert.equal(posts.size, 60);
+		const page = async (cursor?: string) => (await request(`/api/v1/things?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`, 'GET', undefined, auth)).data, one = await page(), two = await page(one.nextCursor);
+		// The account's two default folders come last.
+		assert.deepEqual([one.things.length, two.things.length, two.nextCursor ?? null], [50, 12, null]);
+		assert.deepEqual(new Set([...one.things, ...two.things].filter(({ thingtime }: Json) => thingtime[0] !== 'folder').map(({ id }: Json) => id)), posts);
+		assert.equal((await request('/api/v1/things?count=true&thingtime=post,chat,chat-message,chat-member', 'GET', undefined, auth)).data.count, 60);
+	});
+
 	await t.test('the rows of a conversation, changed as Things', async () => {
 		const other = await signUp(), { chat: direct } = await post('/api/v1/chats', { chatType: 'dm', memberIds: [other.id] }, session);
 		await post('/api/v1/chats/messages', { chatId: direct.id, text: 'Hello', requestId: randomUUID() }, session);
