@@ -162,7 +162,7 @@ test('Lopu answers a token with what the token may do', { skip: !(base && admin 
 		['list_thing_comments', { name: 'list_thing_comments', input: { id: kept.note.id } }],
 		['list_reminders', { name: 'list_reminders', input: {} }, 'session']
 	];
-	type Change = { name: string; needs: 'create' | 'copy' | 'change' | 'session'; call: Call; done: (result: Json) => Promise<boolean> };
+	type Change = { name: string; needs: 'create' | 'copy' | 'change' | 'write' | 'session'; call: Call; done: (result: Json) => Promise<boolean> };
 	const changes = async (world: World): Promise<Change[]> => {
 		const { kept, next, control, note, remind, thing, upload, blocks } = world;
 		const saved = async (result: Json) => result.ok === true && !!(await thing(result.data?.thing?.id ?? result.data?.id ?? result.data?.pageId ?? result.data?.commentId));
@@ -177,10 +177,10 @@ test('Lopu answers a token with what the token may do', { skip: !(base && admin 
 			{ name: 'create_data', needs: 'copy', call: { name: 'create_data', input: { schema: kept.schema.crystal.name, values: { title: 'New' } } }, done: saved },
 			{ name: 'save_attachment', needs: 'session', call: { name: 'save_attachment', input: { id: file, folderId: kept.folder.id } }, done: saved },
 			{ name: 'comment_on_thing', needs: 'change', call: { name: 'comment_on_thing', input: { id: kept.note.id, text: 'Hello' } }, done: saved },
-			{ name: 'update_thing', needs: 'change', call: { name: 'update_thing', input: { id: edited.id, crystal: { title: 'changed' } } }, done: async () => (await thing(edited.id))?.crystal.title === 'changed' },
+			{ name: 'update_thing', needs: 'write', call: { name: 'update_thing', input: { id: edited.id, crystal: { title: 'changed' } } }, done: async () => (await thing(edited.id))?.crystal.title === 'changed' },
 			{ name: 'update_component', needs: 'change', call: { name: 'update_component', input: { id: component.id, name: 'Changed' } }, done: async () => (await thing(component.id))?.crystal.name === 'Changed' },
 			{ name: 'patch_page', needs: 'change', call: { name: 'patch_page', input: { target: { id: page.id }, ops: [{ op: 'update', id: 'one', patch: { text: 'changed' } }], persist: true } }, done: async () => JSON.stringify((await thing(page.id))?.crystal.blocks).includes('changed') },
-			{ name: 'delete_thing', needs: 'change', call: { name: 'delete_thing', input: { id: doomed.id } }, done: async () => !(await thing(doomed.id)) },
+			{ name: 'delete_thing', needs: 'write', call: { name: 'delete_thing', input: { id: doomed.id } }, done: async () => !(await thing(doomed.id)) },
 			{ name: 'run_action', needs: 'session', call: { name: 'run_action', input: { action: kept.action.id, inputs: {} } }, done: async (result) => seen(world.word)(result) },
 			{ name: 'install_suite', needs: 'session', call: { name: 'install_suite', input: { key: 'starsalign' } }, done: async (result) => result.ok === true },
 			{ name: 'create_reminder', needs: 'session', call: { name: 'create_reminder', input: { title: 'New', at } }, done: async (result) => result.ok === true },
@@ -199,6 +199,10 @@ test('Lopu answers a token with what the token may do', { skip: !(base && admin 
 		const mayChange = mayRead && things && !limits?.onlyCreatedThings;
 		const direct = (await request(`/api/v1/things?id=${world.kept.note.id}`, 'GET', undefined, auth)).data.ok === true;
 		assert.equal(direct, mayRead, 'what the token itself reads');
+		// Lopu gives the answer of the direct route.
+		const spare = await request('/api/v1/things', 'POST', { thingtime: ['data'], crystal: { title: 'spare' }, acl: ['tt:user'] }, world.owner);
+		assert.equal(spare.status, 200, JSON.stringify(spare.data));
+		const mayWrite = (await request('/api/v1/things', 'PATCH', { id: spare.data.thing.id, crystal: { title: 'changed' } }, auth)).status === 200;
 		for (const rows of batches(reads(world))) {
 			const results = await use(auth, rows.map(([, call]) => call));
 			for (const [index, [row, , needs]] of rows.entries()) await t.test(row, () => assert.equal(seen(world.word)(results[index]), needs ? !scopes : mayRead, JSON.stringify(results[index]).slice(0, 500)));
@@ -234,7 +238,7 @@ test('Lopu answers a token with what the token may do', { skip: !(base && admin 
 		});
 		for (const rows of batches(await changes(world))) {
 			const results = await use(auth, rows.map(({ call }) => call));
-			for (const [index, row] of rows.entries()) await t.test(row.name, async () => assert.equal(await row.done(results[index]), { create: mayCreate, copy: mayCreate && mayRead, change: mayChange, session: !scopes }[row.needs], JSON.stringify(results[index]).slice(0, 500)));
+			for (const [index, row] of rows.entries()) await t.test(row.name, async () => assert.equal(await row.done(results[index]), { create: mayCreate, copy: mayCreate && mayRead, change: mayChange, write: mayWrite, session: !scopes }[row.needs], JSON.stringify(results[index]).slice(0, 500)));
 		}
 	});
 
