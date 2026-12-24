@@ -13,7 +13,7 @@ import { activationMayHaveWritten } from './activationWait';
 import { loadWebpageClient } from './useWebpage';
 import { useWebpageRuntime } from './webpageRuntime';
 
-type State = { identity: object; binding: string; key: string; phase: 'running' | 'error' | 'done'; attempts: number; scheduleChanged?: boolean };
+type State = { identity: object; binding: string; key: string; phase: 'running' | 'error' | 'done'; attempts: number; scheduleChanged?: boolean; revision?: string; rereading?: boolean };
 
 /** The result of a page's activation while the Builder has the page open. Saving
  * the page and going through Layout or Builder do not open it again. */
@@ -40,8 +40,8 @@ export function RefreshWebpageActivationSchedule({ refresh }: { refresh: () => v
 	return null;
 }
 
-export function WebpageActivation({ binding, revision, scheduleRevision, refreshSchedule, session }: {
-	binding: ActivationBinding; revision: string; scheduleRevision?: string; refreshSchedule?: () => void; session?: ActivationSession
+export function WebpageActivation({ binding, revision, scheduleRevision, refreshPage, landedReads, refreshSchedule, session }: {
+	binding: ActivationBinding; revision: string; scheduleRevision?: string; refreshPage: () => void; landedReads?: number; refreshSchedule?: () => void; session?: ActivationSession
 }) {
 	const runtime = useWebpageRuntime();
 	const dataPlane = useDataPlane();
@@ -50,10 +50,12 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 	const [visibleState, setVisibleState] = React.useState<State | null>(null);
 	const runState = React.useRef<State | null>(null);
 	const attempted = React.useRef<{ identity: object; binding: string; keys: Set<string> } | null>(null);
-	const recoveredSchedule = React.useRef<object | null>(null);
+	// The opening that already had its one automatic new run.
+	const recovered = React.useRef<object | null>(null);
 	const current = React.useRef({ runtime, binding, bindingKey, api, revision });
 	current.current = { runtime, binding, bindingKey, api, revision };
 	const retry = React.useRef<(() => void) | undefined>(undefined);
+	const rearm = React.useRef<(() => void) | undefined>(undefined);
 	// The identity whose first run was already due; that one alone can leave
 	// sources as they are, because they were read just before it.
 	const opened = React.useRef<object | null>(null);
@@ -111,14 +113,14 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 				});
 				return;
 			}
-			const state: State = { identity, binding: bindingKey, key, phase: 'running', attempts: (before?.attempts ?? 0) + 1 };
+			const state: State = { identity, binding: bindingKey, key, revision, phase: 'running', attempts: (before?.attempts ?? 0) + 1 };
 			attemptedKeys.add(key);
 			runState.current = state;
 			setVisibleState(state);
 			const active = () => stillCurrent() && runState.current === state;
 			const finish = (phase: State['phase'], scheduleChanged = false) => {
 				if (!active()) return;
-				const next = { ...state, phase, scheduleChanged };
+				const next = { ...state, phase, scheduleChanged, rereading: false };
 				runState.current = next;
 				setVisibleState(next);
 				settleActivation();
@@ -127,7 +129,10 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 				try {
 					const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(HOST_RUN_MS + 20_000)]);
 					// The wait of the page's sources ends with the timeout even if a step does not stop for it.
-					signal.addEventListener('abort', () => { if (active()) settleActivation(); }, { once: true });
+					signal.addEventListener('abort', () => {
+						if (state.rereading) finish('error');
+						else if (active()) settleActivation();
+					}, { once: true });
 					for (const [feature, version] of Object.entries(WEBPAGE_ACTIVATION_REQUIREMENTS)) {
 						await requireThingtimeCapability(feature, version, origin, { fetch, currentOrigin: () => window.location.origin, signal });
 						if (!active()) return;
@@ -156,10 +161,18 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 					finish('done');
 				} catch (error) {
 					const scheduleChanged = error instanceof ThingtimeApiError && error.status === 409 && error.reason === 'activation-schedule-changed';
-					const recover = active() && scheduleChanged && refreshSchedule && recoveredSchedule.current !== identity;
+					const recover = active() && recovered.current !== identity;
+					if (recover && error instanceof ThingtimeApiError && error.status === 409 && error.reason === 'activation-page-changed') {
+						// Nothing ran. The new revision starts the one new run; until the
+						// page is read, this run counts as running and its status stays.
+						recovered.current = identity;
+						state.rereading = true;
+						refreshPage();
+						return;
+					}
 					finish('error', scheduleChanged);
-					if (recover) {
-						recoveredSchedule.current = identity;
+					if (recover && scheduleChanged && refreshSchedule) {
+						recovered.current = identity;
 						// The server refused the stale revision before executing. A
 						// newly resolved revision can arm a run with current inputs.
 						refreshSchedule();
@@ -183,7 +196,8 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 		};
 		// Wait one task so a discarded StrictMode mount can't launch a write.
 		timer = window.setTimeout(schedule, 0);
-		retry.current = () => begin(true);
+		rearm.current = schedule;
+		retry.current = () => { recovered.current = null; begin(true); };
 		document.addEventListener('visibilitychange', schedule);
 		window.addEventListener('pageshow', schedule);
 		return () => {
@@ -192,17 +206,36 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 			document.removeEventListener('visibilitychange', schedule);
 			window.removeEventListener('pageshow', schedule);
 			retry.current = undefined;
+			rearm.current = undefined;
 			const pending = runState.current;
-			if (pending?.identity === identity && pending.binding === bindingKey && pending.phase === 'running') {
+			if (pending?.identity === identity && pending.binding === bindingKey && pending.phase === 'running' && !pending.rereading) {
 				// An interrupted call may have committed. Never automatically
 				// replay it in this opening; a retry uses the same civil key.
 				runState.current = { ...pending, phase: 'error' };
 				settleActivation();
 			}
 		};
-	}, [identity, pageId, bindingKey, scheduleRevision, refreshSchedule, dataPlane, runtime.viewer.signedIn, runtime.sharedRun, settleActivation]);
+	}, [identity, pageId, bindingKey, scheduleRevision, refreshPage, refreshSchedule, dataPlane, runtime.viewer.signedIn, runtime.sharedRun, settleActivation]);
 
-	const state = visibleState?.identity === identity && visibleState.binding === bindingKey ? visibleState : null;
+	// The page was read again. In the Builder a new revision does not open the page
+	// again, so the refused run, which ran nothing, starts from here. Without a new
+	// revision the read failed, or a draft with unsaved edits kept its own.
+	React.useEffect(() => {
+		const waiting = runState.current;
+		if (!waiting?.rereading || waiting.identity !== identity || waiting.binding !== bindingKey) return;
+		if (waiting.revision !== revision) {
+			attempted.current?.keys.delete(waiting.key);
+			runState.current = null;
+			rearm.current?.();
+			return;
+		}
+		const next: State = { ...waiting, phase: 'error', rereading: false };
+		runState.current = next;
+		setVisibleState(next);
+		settleActivation();
+	}, [landedReads, revision, identity, bindingKey, settleActivation]);
+
+	const state = visibleState?.identity === identity && (visibleState.binding === bindingKey || visibleState.rereading) ? visibleState : null;
 	if (!state || state.phase === 'done') return null;
 	return (
 		<Flex align="center" gap={2} px={3} py={1} wrap="wrap">

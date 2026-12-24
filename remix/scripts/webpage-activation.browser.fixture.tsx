@@ -3,8 +3,8 @@ import { createRoot } from 'react-dom/client';
 import { ChakraProvider } from '@chakra-ui/react';
 import { createBrowserRouter, RouterProvider, useLocation } from 'react-router';
 import { ThingtimeContext } from '../app/Providers/ThingtimeProvider';
-import { LiveWebpageView } from '../app/components/Builder/LiveWebpage';
-import type { UseWebpageDraft } from '../app/components/Builder/useWebpage';
+import LiveWebpage, { LiveWebpageView } from '../app/components/Builder/LiveWebpage';
+import { useWebpageDraft, type UseWebpageDraft } from '../app/components/Builder/useWebpage';
 import type { WebpageBlock } from '../app/components/Builder/webpageBlocks';
 
 const setup = new URLSearchParams(window.location.search);
@@ -67,9 +67,17 @@ function Fixture() {
 	return <LiveWebpageView builderPageId={edit ? 'fixture-activation' : undefined} draft={draft} />;
 }
 
+/** The real page read (stubbed in the browser script), so that a test counts it. */
+function SavedPage({ builder = false }) {
+	const draft = useWebpageDraft({ kind: 'id', id: 'fixture-activation' }, { editable: true });
+	(window as any).editDraft = () => draft.setBlocks([...draft.blocks, { id: 'typed', type: 'element', tag: 'p', text: 'Not saved yet' }]);
+	return <LiveWebpageView builderPageId={builder ? 'fixture-activation' : undefined} draft={draft} />;
+}
+
 const router = createBrowserRouter([{
-	id: 'root', loader: () => ({ user: { id: 'fixture-owner', accountKind: 'user' }, dataPlane: 'home' }),
-	children: [{ path: '/p/:id', element: <Fixture /> }, { path: '/builder', element: <Fixture /> }]
+	id: 'root', loader: () => ({ user: { id: 'fixture-owner', username: 'fixture', accountKind: 'user' }, dataPlane: 'home' }),
+	children: [{ path: '/p/:id', element: setup.has('named') ? <LiveWebpage /> : setup.has('saved') ? <SavedPage /> : <Fixture /> },
+		{ path: '/p/:username/:name', element: <LiveWebpage /> }, { path: '/builder', element: setup.has('saved') ? <SavedPage builder /> : <Fixture /> }]
 }]);
 const settings = { Everything: { thingtime: {}, loading: false, thingtimeRef: { current: {} }, setThingtime: () => {} } };
 createRoot(document.getElementById('root')!).render(<React.StrictMode><ChakraProvider>
