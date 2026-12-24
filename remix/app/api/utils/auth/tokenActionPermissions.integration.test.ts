@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
+import { waitToRetry } from '../../../tests/waitToRetry';
 
 // A run of an Action follows the token's permissions, and a token saves an
 // Action only with every permission that the Action declares. The owner's own
@@ -15,7 +16,7 @@ const request = async (path: string, method: string, body: Json | undefined, aut
 		const text = await response.text();
 		const data = (text.startsWith('{') ? JSON.parse(text) : {}) as Json;
 		if (response.status !== 429) return { status: response.status, data };
-		await new Promise((resolve) => setTimeout(resolve, 1000 * (Number(response.headers.get('retry-after')) || 5)));
+		await waitToRetry(response);
 	}
 };
 const signUp = async (): Promise<Auth> => {

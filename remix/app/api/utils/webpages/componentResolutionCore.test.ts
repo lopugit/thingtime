@@ -45,4 +45,10 @@ test('a Component that gives way answers by its id after the name', () => {
 	assert.equal(selectComponent('card', [limited], 'author'), limited);
 	assert.equal(selectComponent('card', [limited], 'author', [limited, own]), null);
 	assert.equal(selectComponent('c1', [limited, own], 'author'), own);
+	// Its key is the name too, and this reader may not use the owner's own.
+	const both = { ...limited, crystal: { componentKey: 'card', version: 9 } };
+	assert.equal(selectComponent('card', [both], 'author', [both, own]), null);
+	assert.equal(selectComponent('card', [both], 'author'), both);
+	// A newer version that this reader may not use does not take the older one away.
+	assert.equal(selectComponent('card', [own], 'author', [own, { ...own, shareId: 'c2', crystal: { componentKey: 'card', version: 2 } }]), own);
 });

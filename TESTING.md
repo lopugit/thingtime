@@ -10549,6 +10549,16 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       Run `nameRanking.integration.test.ts` on the same stack, with
       `TT_SHARED_TEST_MONGO` too: Actions, schemas, Components, pages, routes,
       profile pages, installed apps, copies and shared pages.
+- [ ] The id of a deleted Thing stays with its account (`api.things` 1.87.1). Run
+      `things/chosenId.integration.test.ts` on the same stack, with
+      `TT_SHARED_TEST_MONGO`: another account gets 409 (POST) and 404 (PUT), as
+      for an id in use, also while the deletion runs. The owner creates the id
+      again and recovers the Thing from History. A limited token or an app uses
+      the id again for what it made, or deleted and may also change. What is
+      deleted with a Thing goes back to its maker alone.
+- [ ] The integration suites wait for a short `retry-after` only
+      (`app/tests/waitToRetry.ts`). For a longer one they empty the counters of
+      `TT_SHARED_TEST_MONGO`, or stop with the name of that setting.
 - [ ] A shared page includes only what its authors and its visitor can read. Run
       `sharedMembership.integration.test.ts` on the same stack: a page's own
       private parts, a public Component and group-shared Things still work for a

@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
 import { makePng } from '../../../../scripts/seed-fixture.mjs';
+import { waitToRetry } from '../../../tests/waitToRetry';
 
 // Lopu follows the token's scopes: a chat may read and save for an access token
 // or a connected app exactly what the same credential may directly. Needs a disposable stack (TT_SHARED_TEST_URL, with an administrator's
@@ -18,7 +19,7 @@ const send = async (path: string, method: string, body: Json | undefined, auth: 
 		const response = await fetch(new URL(path, base), { method, headers: { 'Content-Type': 'application/json', ...auth }, ...(body ? { body: JSON.stringify(body) } : {}) });
 		const text = await response.text();
 		if (response.status !== 429) return { status: response.status, text };
-		await new Promise((resolve) => setTimeout(resolve, 1000 * Math.min(Number(response.headers.get('retry-after')) || 5, 11)));
+		await waitToRetry(response);
 	}
 };
 const request = async (path: string, method = 'GET', body?: Json, auth: Auth = {}): Promise<{ status: number; data: Json }> => {
