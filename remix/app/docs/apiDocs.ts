@@ -12505,10 +12505,11 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     responseExamples: [{ status: 200, description: 'Access page.', body: { ok: true, entries: ['tt:user'], nextCursor: null, revision: '<revision>' } }, { status: 409, description: 'ACL changed; reload before replacement.' }]
   }),
   endpoint({
-    id: 'thing-url-names', featureVersion: '1.0.0', contractVersion: '1.0.0', group: 'things',
+    id: 'thing-url-names', featureVersion: '1.0.1', contractVersion: '1.0.1', group: 'things',
     title: 'URL names', endpoint: '/api/v1/things/url-names', methods: ['GET', 'POST'],
     summary: 'Give a Thing a constant, readable address such as /p/route-planner, move that address to another Thing, or free it.',
-    detail: 'GET id lists the names of one owned Thing, 50 at a time and the primary (last set) name first; send nextCursor as cursor for more. POST { operation: "set", id, name } adds a name or makes an existing one primary. When the name already opens another of your Things the answer is 409 with heldBy { id, title }; send from with that id to move the name in one write. POST { operation: "release", name } frees it and leaves the Thing as it is. ' +
+    detail: 'Version 1.0.1: a name that opens a Thing which the token may not read gets 403, for every token. ' +
+      'GET id lists the names of one owned Thing, 50 at a time and the primary (last set) name first; send nextCursor as cursor for more. POST { operation: "set", id, name } adds a name or makes an existing one primary. When the name already opens another of your Things the answer is 409 with heldBy { id, title }; send from with that id to move the name in one write. POST { operation: "release", name } frees it and leaves the Thing as it is. ' +
       'A name uses lowercase letters, numbers and single dashes, must not look like an id, and is limited in length only by what one link can carry. Names belong to their owner: two people can use the same one. <username>/<name> opens the Thing for everyone who can already see it; <name> alone does so for the owner, and for others when only one Thing they can see has it. A name never grants access: a private Thing, or one shared by its exact link, stays closed. ' +
       'The webpage resolver and the single Thing read accept both forms as id. Names are protected url-name Things that generic writes refuse, and they are removed with their Thing.',
     auth: { mode: 'session-or-bearer', description: 'The Thing’s owner, with things.read for GET or things.update for POST. A limited token must be able to change both the Thing and the one that the name opens now. A name that it may not use gets 403, whatever holds the name. Apps are refused.' },

@@ -27,7 +27,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   `api.lopu-chats-reply` 1.29.1, `api.lopu-voice-reply` 1.6.2,
   `api.lopu-voice-capture` 1.2.1, `api.lopu-recordings` 1.8.2, `api.things`
   1.90.1, `api.things-search` 1.9.1). The owner's session manages the audience
-  of a conversation (`api.things-acl` 1.1.4).
+  of a conversation (`api.things-acl` 1.1.4). A URL name gives every token the
+  same answer when it may not write it (`api.thing-url-names` 1.0.1). **Claude (AI)**
 - 2026-12-25: **Things can have a name in their address.** **URL name** on the
   menu of every Thing you own, and in the Builder's page settings, gives it an
   address such as `/p/ada/route-planner`. The name can move to another of your

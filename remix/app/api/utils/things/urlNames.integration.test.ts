@@ -346,6 +346,6 @@ test('URL names', { skip: !base && 'Set TT_SHARED_TEST_URL to a disposable stack
 		assert.equal((await request(NAMES, 'GET', undefined, ada.auth)).status, 400);
 		assert.equal((await request(NAMES, 'DELETE', undefined, ada.auth)).status, 405);
 		const manifest = await request('/api/v1/capabilities');
-		assert.equal(manifest.data.features['api.thing-url-names']?.version ?? manifest.data.features['api.thing-url-names'], '1.0.0');
+		assert.equal(manifest.data.features['api.thing-url-names']?.version ?? manifest.data.features['api.thing-url-names'], '1.0.1');
 	});
 });
