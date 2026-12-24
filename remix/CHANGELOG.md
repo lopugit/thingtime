@@ -17,7 +17,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   key, schema name, page route or app folder key that another Thing of the owner
   carries, and that the token may not change, answers 403; so do the names of
   built-in apps. The same applies to a token or app that may only create, and to
-  an app that holds only its own data. Somebody who may edit a shared Thing
+  an app that holds only its own data. So an app may be refused a name that its
+  owner uses, such as a schema called `note`; it can still save its own existing
+  schema under the same name. The id of somebody else's Thing is not free as a
+  name either. Somebody who may edit a shared Thing
   leaves its key, name and route to the owner. Tokens without a limit and the
   owner's own sessions are unchanged.
   APIs: `api.things` 1.86.2, `api.things-update` 1.46.1, `api.things-acl` 1.1.1.

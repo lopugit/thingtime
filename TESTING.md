@@ -8120,7 +8120,9 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       answering with the owner's Things. New versions of the token's own Things
       still save. The same holds for a create-only token, a connected app that
       may only create and an app with only its own data. A shared editor can
-      change other fields but not the key, name or route. Run
+      change other fields but not the key, name or route. A new name that is
+      the id of somebody else's Thing of that kind is refused too. An app can
+      update its own schema after the owner takes its name. Run
       `tokenNames.integration.test.ts` against a disposable
       stack (`TT_SHARED_TEST_URL`).
 - [ ] Token read fence (`sandboxReads`, `api.tokens` 1.2.0): a fenced

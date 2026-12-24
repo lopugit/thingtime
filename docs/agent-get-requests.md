@@ -237,9 +237,12 @@ let a token change a part of an installed app. Tokens without a limit and
 the owner's sessions are not checked (`api.things` 1.86.2).
 
 An app connected through Login with Thingtime follows the same rule when it may
-only create, or when it holds only its own data (`app-data`); an app that may
-change all account Things, and an MCP connection that may, count as a token
-without a limit. A person who may edit a Thing of somebody else cannot add,
+only create, or when it holds only its own data (`app-data`), so it may be
+refused a name that its owner uses. An app that holds only its own data can
+still save its own existing schema under the same name. No limited token or app
+can add a name that is the id of somebody else's Thing of that kind. An app or
+an MCP connection that may change all account Things counts as a token without
+a limit. A person who may edit a Thing of somebody else cannot add,
 change or remove its name, and can raise its `version` only when the owner has
 no other Thing with that name, or shares that one for editing too. Code:
 `remix/app/api/utils/things/tokenNames.ts`.
