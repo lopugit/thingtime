@@ -169,7 +169,7 @@ effects and `tt-in-view` (as `tt-effect` `visible`/`hidden`); the slots half of
 `tt-component`; P2 key maps and blur, media control and download (as text),
 `tt-style` media/container/keyframes/colour scheme, and suite-level shared
 state. Focus, blur and scroll triggers shipped 22 December 2026
-(`api.webpages-resolve` 1.32.0). What remains (tracked as a Priority 1 item in
+(`api.webpages-resolve` 1.32.0). Per-item (card) persisted state on $ui steps with `item` shipped as `api.webpages-resolve` 1.36.0. What remains (tracked as a Priority 1 item in
 [`TODO/TODO.md`](../TODO/TODO.md)):
 
 ### P1
