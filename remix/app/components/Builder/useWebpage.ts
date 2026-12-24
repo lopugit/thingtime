@@ -218,6 +218,8 @@ export type UseWebpageDraft = {
 	resetToDefault: () => Promise<{ ok: boolean; error?: string }>;
 	discardDraft: () => void;
 	refresh: () => void;
+	/** Counts the page reads that ended, whatever they brought. Only a saved page has it: only that runs an activation. */
+	landedReads?: number;
 };
 
 // The blocks the editor opens a saved page with: the saved ones, except that a
@@ -309,6 +311,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 	const componentFencesRef = React.useRef<Record<string, string | undefined>>({});
 	const clearComponentEdits = () => { componentFencesRef.current = {}; setComponentEdits({}); };
 	const [refreshTick, setRefreshTick] = React.useState(0);
+	const [landedReads, setLandedReads] = React.useState(0);
 	const history = useTimelineDraft(user?.id && historyEditable ? resolved?.page?.id ?? null : null, 'webpage-draft', resolved?.page?.timelineHeadId ?? null);
 	const historyRef = React.useRef(history); historyRef.current = history;
 	const blocksRef = React.useRef(blocks); blocksRef.current = blocks;
@@ -370,6 +373,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 		(async () => {
 			const result = await loadWebpageClient(JSON.parse(targetKey) as WebpageTarget);
 			if (cancelled || generation !== generationRef.current) return;
+			setLandedReads((count) => count + 1);
 			if (result.status === 'error') {
 				setError(true);
 				setLoading(false);
@@ -833,6 +837,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 		save,
 		resetToDefault,
 		discardDraft,
-		refresh
+		refresh,
+		landedReads
 	};
 };

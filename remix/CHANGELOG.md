@@ -22,6 +22,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   change, move or free a name while the page is open. Unsaved page edits stay too.
   If another Thing takes the name that opened the page, the page loads again by
   its id. Back in an app also finds its entry after the address changed. **Claude (AI)**
+- 2026-12-25: **A page that was saved somewhere else no longer stops at "Couldn't
+  run the page setup."** A private page with a daily run now reads itself once
+  and runs with the saved version. The run route names this case with the reason
+  `activation-page-changed` (`api.actions-run` 1.54.0). **Claude (AI)**
+
 - 2026-12-25: **A credential reaches a conversation or a recording only with its
   scope and inside its own limits.** The chat and recordings routes keep to the
   read limit, the audience and "only its own things". Chats and messages are read

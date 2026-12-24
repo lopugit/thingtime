@@ -290,6 +290,13 @@ accepts `source: "activation"`, `action`, `activationPageId`,
 plus `activationScheduleRevision` from the owner-only resolve response for a
 sourced cutoff. The request takes its Action inputs from the saved binding.
 
+When the page was saved after `activationPageRevision`, the answer is 409 with
+`reason: "activation-page-changed"` (`api.actions-run` **1.54.0**) and nothing
+has run. The live page then reads itself once and starts one run with the new
+revision, under the same loading sign. If that read brings no new revision, or
+the second run is refused too, the page shows its error and **Retry**. A draft
+with unsaved edits keeps its own revision and shows the error.
+
 A server or browser Action in an activation can use `$app.dataFolderId`. It is
 the reader's own private folder for the app that holds the page, the same one a
 button on the page would use, and it is made on first use (`api.actions-run`
