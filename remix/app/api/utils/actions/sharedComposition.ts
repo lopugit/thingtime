@@ -307,7 +307,7 @@ const resolveCompositionFromRoot = async (
 		let held = false;
 		if (!idFirst) {
 			// The page or part around this one may have written the reference.
-			if (exact) for (const ownerId of path) if (ownerId !== parent.ownerId && ownerId !== exact.ownerId && await stored.byName(kind, ownerId, ref)) held = true;
+			if (exact) for (const ownerId of path) if (ownerId !== parent.ownerId && !idComesFirst(exact, ownerId) && await stored.byName(kind, ownerId, ref)) held = true;
 			queries.push(byId);
 		}
 		for (const query of queries) {

@@ -166,7 +166,7 @@ import { resolveViewStats } from './views';
 import { emitNotification, emitNotificationsBulk, type NotificationActor } from '../notifications/notifications';
 import { emitMentionNotifications } from '../notifications/mentions';
 import { deleteRunRows } from './actionRunRows';
-import { changesName, takesHeldName } from './tokenNames';
+import { changesName, changesReferenceName, takesHeldName } from './tokenNames';
 import { appDataMarks, appDataThingIds, isAppWritten, trustedOwnData, type AppDataMark } from './appDataMembership';
 import { followerIdsOf, friendIdsOf, groupIdsOf } from '../users/social';
 import { ANONYMOUS_USER_NAME } from '~/utils/userIdentity';
@@ -3284,6 +3284,10 @@ const sharedAccess = async (doc: ThingDoc, enriched: Viewer): Promise<'none' | '
 const limitedNameFail = async (viewer: Viewer, app: AppLens, ownerId: string, kinds: string[], crystal: Record<string, unknown>, previous: ThingDoc | null, shareId?: string | null): Promise<Fail | null> => {
   const pat = viewer?.pat;
   if (!app && (!pat || viewer.id !== ownerId || !(changesAreLimited(viewer) || tokenLimitsReads(viewer)))) return null;
+  // A Thing without the mark answers like the owner's own, so its name is theirs to
+  // choose.
+  if (previous && !givesWay(previous) && changesReferenceName(kinds, crystalOf(previous), crystal))
+    return fail(403, 'Only the owner can change the key or name of this Thing');
   // A schema runs nothing, so an app may go on saving its own under the same name.
   if (app && previous && crystal.name === crystalOf(previous).name) kinds = kinds.filter((kind) => kind !== 'schema');
   // A grant opens a Thing to a token that may only create, but it cannot change it.

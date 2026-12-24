@@ -263,15 +263,16 @@ const findSharedPageByKey = async (viewer: Viewer, pageKey: string): Promise<Thi
 	// A page that gives way answers only when nobody else holds the key. That can
 	// also be a page which this viewer may not open.
 	if (page && givesWay(page)) {
-		const [first] = (await collection.aggregate([
-			{ $match: { thingtime: 'webpage', 'crystal.pageKey': pageKey, ownerId: page.ownerId } },
-			...nameOrderStages('webpage'),
-			{ $limit: 1 }
-		]).toArray()) as unknown as ThingDoc[];
+		const first = await firstPageWithKey(page.ownerId, pageKey);
 		if (first && !givesWay(first)) return null;
 	}
 	return page;
 };
+const firstPageWithKey = async (ownerId: string, pageKey: string): Promise<ThingDoc | null> => (await (await getThingsCollection()).aggregate([
+	{ $match: { thingtime: 'webpage', 'crystal.pageKey': pageKey, ownerId } },
+	...nameOrderStages('webpage'),
+	{ $limit: 1 }
+]).toArray())[0] as unknown as ThingDoc ?? null;
 
 export const resolveWebpage = async (
 	viewer: Viewer,
@@ -318,6 +319,9 @@ export const resolveWebpage = async (
 		const byKey = await findViewableThing(id, viewer);
 		if (byKey && (byKey.thingtime || []).includes('webpage')) doc = byKey;
 	}
+	// For another person too, a page that gives way answers by its id only when
+	// its owner has no page with that key.
+	if (doc && isKey && doc.shareId === id && doc.ownerId !== viewer?.id && givesWay(doc) && ((await firstPageWithKey(doc.ownerId, id)) ?? doc).shareId !== id) doc = null;
 
 	// PAGE KEYS personalise like site routes: `/p/<pageKey>` (or the seeded
 	// `/p/webpage-<pageKey>`) resolves the VIEWER'S OWN page carrying that

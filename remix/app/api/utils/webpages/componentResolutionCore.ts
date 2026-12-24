@@ -1,10 +1,11 @@
-import { answersFirst, type NameHolder } from '../things/nameOrder';
+import { answersFirst, givesWay, type NameHolder } from '../things/nameOrder';
 
 /** A stored reference is an id or a name. A Thing found by its id answers first
- * only when it belongs to `ownerId`, whose names count, or to Thingtime. Any
- * other Thing answers by its id after the name has been looked for. */
-export const idComesFirst = (doc: { ownerId?: string | null }, ownerId: string | null | undefined): boolean =>
-	doc.ownerId === 'system' || (!!ownerId && doc.ownerId === ownerId);
+ * only when it belongs to `ownerId`, whose names count, and does not give way
+ * (things/nameOrder.ts), or when it belongs to Thingtime. Any other Thing answers
+ * by its id after the name has been looked for. */
+export const idComesFirst = (doc: Pick<NameHolder, 'limitedCreator' | 'appId' | 'givesWay'> & { ownerId?: string | null }, ownerId: string | null | undefined): boolean =>
+	doc.ownerId === 'system' || (!!ownerId && doc.ownerId === ownerId && !givesWay(doc));
 
 // Component keys are author-local names, not viewer-local names. A shared
 // composition must keep its author's bindings even when its reader owns a
