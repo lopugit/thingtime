@@ -4544,6 +4544,13 @@ const feedAlgorithmThingSchema: ThingtimeSchema = {
       required: true,
       description: '{ types, tags, authors } weight maps — open keys, so the shape stays a record.'
     },
+    {
+      name: 'filter',
+      type: 'record',
+      required: false,
+      description:
+        'Which posts this algorithm draws from: { tags, authors, types, subspaces }, each { include, exclude } lists. Owner-only; absent means every visible post.'
+    },
     { name: 'eventCount', type: 'number', required: true, description: 'Engagement events trained on.' },
     { name: 'lastTrainedAt', type: 'date', required: false, description: 'Last training time.' },
     {
@@ -7295,7 +7302,8 @@ const sanitizeFeedAlgorithmCrystal = (input: Record<string, unknown>): { ok: tru
       // honest if the kind ever becomes generically writable.
       shared: input.shared === true,
       listed: input.shared === true && input.listed === true,
-      description: boundedString(input.description, 300) || ''
+      description: boundedString(input.description, 300) || '',
+      ...(input.filter && typeof input.filter === 'object' && !Array.isArray(input.filter) ? { filter: input.filter } : {})
     }
   };
 };

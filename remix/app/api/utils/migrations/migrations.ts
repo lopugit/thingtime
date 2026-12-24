@@ -1369,6 +1369,7 @@ const feedAlgorithmsToThings = collectionToThingsMigration({
           emoji: typeof doc.emoji === 'string' && doc.emoji ? doc.emoji : '🧠',
           parentId: doc.parentId ?? null,
           weights: doc.weights && typeof doc.weights === 'object' ? doc.weights : { types: {}, tags: {}, authors: {} },
+          ...(doc.filter ? { filter: doc.filter } : {}),
           eventCount: typeof doc.eventCount === 'number' && doc.eventCount >= 0 ? doc.eventCount : 0,
           lastTrainedAt: doc.lastTrainedAt ? new Date(doc.lastTrainedAt) : null,
           // the "try my feed brain 🧠" branch invitation is owner state, not

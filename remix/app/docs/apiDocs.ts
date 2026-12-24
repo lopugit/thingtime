@@ -8851,13 +8851,15 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'algorithms',
-    featureVersion: '1.2.0',
-    contractVersion: '1.2.0',
+    // 1.3.0: optional owner-only filter that chooses which posts an algorithm draws from
+    featureVersion: '1.3.0',
+    contractVersion: '1.3.0',
     group: 'algorithms',
     title: 'Feed algorithms',
     endpoint: '/api/v1/algorithms',
     summary: 'Lists or creates the current user feed-ranking algorithms.',
     detail:
+      'Version 1.3 adds an optional filter that says which posts the algorithm draws from: { tags, authors, types, subspaces }, each { include, exclude } lists of any length. Within one list include means any of these; every list must match; exclude always removes. Tags are stored in their normal lowercase form, authors are account ids or @username (stored as ids; filterAuthors names them), types are text, image, marketplace or thingtime, and subspaces are subspace ids. No filter, or null, draws from every visible post. A filter only narrows the feed and never shows a post the viewer could not open. It is returned only to the owner: shared previews, the public directory and copies made by other people leave it out, while branching your own algorithm keeps it unless you send filter. Unknown fields, unknown names, or one value in both lists answer 400. ' +
       'Creation accepts an optional description; new algorithms start private and unlisted. Feed algorithms store per-user ranking weights trained from dwell, expand, reaction, comment, and share events. Users can keep multiple named algorithms and switch the active one without a total algorithm cap. Learned weights are separate private billable rows; complete reads and transfer preserve every weight while generation/count checks reject torn data.',
     auth: {
       mode: 'session-or-bearer',
@@ -8866,7 +8868,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     methods: ['GET', 'POST'],
     steps: [
       'GET with credentials to list the caller algorithms and active id.',
-      'POST a name, optional emoji, optional branchFrom id, and optional events to create an algorithm.',
+      'POST a name, optional emoji, optional filter, optional branchFrom id, and optional events to create an algorithm.',
       'Use branchFrom to copy an existing algorithm weight profile before further training.',
       'branchFrom also accepts the share-link id of an algorithm someone else turned sharing on for — the weights are copied into your own private algorithm, which starts unshared. A 404 means the id is neither yours nor shared.',
       'Handle 401 for anonymous callers and 400 for invalid creation payloads.'
@@ -8882,6 +8884,12 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
         description: 'Create a named algorithm for the caller.',
         method: 'POST',
         body: { name: 'Quiet marketplace', emoji: 'compass' }
+      },
+      {
+        name: 'Create a filtered algorithm',
+        description: 'Draw only from posts tagged garden, except those of one person.',
+        method: 'POST',
+        body: { name: 'Garden only', emoji: '🌱', filter: { tags: { include: ['garden'] }, authors: { exclude: ['@rick'] } } }
       }
     ],
     responseExamples: [
@@ -9021,13 +9029,15 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
   }),
   endpoint({
     id: 'algorithms-update',
-    featureVersion: '1.2.0',
-    contractVersion: '1.2.0',
+    // 1.3.0: optional filter (null clears it)
+    featureVersion: '1.3.0',
+    contractVersion: '1.3.0',
     group: 'algorithms',
     title: 'Update feed algorithm',
     endpoint: '/api/v1/algorithms/update',
     summary: 'Renames, restyles, or toggles sharing on one of the current user feed algorithms.',
     detail:
+      'Version 1.3 accepts filter, the same shape as POST /api/v1/algorithms: it replaces the whole saved filter, and null clears it. ' +
       'Optional listed (strict boolean) opts into the public directory and enables sharing; listed:false removes directory discoverability without revoking links. shared:false clears listed as well. Existing shared algorithms are never automatically listed. Optional description preserves the submitted text. Use this endpoint from the settings algorithm manager to update algorithm display metadata without changing its learned weights. shared (strict boolean) turns the "try my feed brain" branch invitation on or off: while true, anyone with the /feed?algorithm=<id> link can read the tiny preview and branch a private copy; the algorithm itself stays private either way.',
     auth: {
       mode: 'session-or-bearer',
@@ -9035,7 +9045,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     },
     methods: ['POST'],
     steps: [
-      'POST id plus name and/or emoji.',
+      'POST id plus name, emoji and/or filter.',
       'The current user must own the algorithm.',
       'Use the returned algorithm to refresh local state.',
       'Handle 401 unauthenticated, 400 invalid input, and 404 missing algorithm.'
@@ -9046,6 +9056,12 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
         description: 'Update display fields.',
         method: 'POST',
         body: { id: 'algorithm_123', name: 'Home projects', emoji: 'house' }
+      },
+      {
+        name: 'Set the filter',
+        description: 'Draw only from photo posts with one tag.',
+        method: 'POST',
+        body: { id: 'algorithm_123', filter: { tags: { include: ['garden'] }, types: { include: ['image'] } } }
       }
     ],
     responseExamples: [
@@ -11129,13 +11145,15 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // non-members, every other fence intact); the response echoes scope; an
     // unknown scope answers 400 (S6, additive)
     // 1.12.0: optional post-scoped mediaDefaults and mediaStyles in mediaLayout.
-    featureVersion: '1.12.0',
-    contractVersion: '1.12.0',
+    // 1.13.0: an owned algorithm's saved filter chooses the posts; the response says filtered
+    featureVersion: '1.13.0',
+    contractVersion: '1.13.0',
     group: 'things',
     title: 'Feed page',
     endpoint: '/api/v1/things/feed',
     summary: 'Returns public and viewer-visible feed posts with optional algorithm ranking. OAuth app tokens may use explicitly approved account Things permissions; legacy picker and app-storage grants retain their prior boundaries.',
     detail:
+      'Version 1.13 applies the saved filter of the selected or active algorithm (POST /api/v1/algorithms) inside the query, with every other filter and access rule still in force, and answers filtered: true. Latest and the built-in algorithms have no filter. ' +
       'Version 1.11 adds verified Live Photo pair metadata to authorized feed attachment projections. ' +
       'Existing avatar projections may include optional avatarPresentation for a styled source. ' +
       'algorithm also accepts hot, new, top, rising, controversial, local, global and political. Vote rankings use the newest 400 matching candidates; rising restricts to 24 hours. Local uses lat/lng with radiusKm (default 50, max 1000), otherwise localTag; no location means an empty feed. Political matches politics/political tags; Global ranks public posts. Existing filters remain conjunctive. The feed reads recent posts whose acl admits the viewer (tt:all for logged-out callers, plus your own things when authenticated — acl exclusions like -tt:user/<you> are honoured), applies filters, then optionally ranks them with the selected or active feed algorithm. tag narrows to posts carrying one tag (normalized to the stored trim/lowercase form) — the public tag feeds behind /feed?tag=<tag>. scope=subspaces narrows the page to posts from the subspaces the viewer is an ACTIVE member of (the "🪐 My subspaces" chip on /feed) — a pending join request is not a membership, a guest or someone in no subspace gets an empty page, and the usual fences (removed posts hidden, private subspaces members-only) still apply on top; scope=all is the default and the response echoes the scope it served.',
@@ -11149,7 +11167,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       'Use algorithm=latest to force chronological ordering.',
       'Use scope=subspaces for only the viewer’s subspaces (default all); anything else answers 400.',
       'Use nextCursor for infinite scrolling.',
-      'Read ranked to know whether algorithm scoring affected the page.'
+      'Read ranked to know whether algorithm scoring affected the page, and filtered to know whether the algorithm chose which posts are in it.'
     ],
     requestExamples: [
       {
@@ -11169,7 +11187,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
       {
         status: 200,
         description: 'Feed page returned.',
-        body: { ok: true, posts: [], nextCursor: null, ranked: false, scope: 'all' }
+        body: { ok: true, posts: [], nextCursor: null, ranked: false, filtered: false, scope: 'all' }
       },
       {
         status: 400,
@@ -14394,8 +14412,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     id: 'things-export',
     // 1.16.1: private backup coordinator Things remain inaccessible through generic exact, inherited and export reads.
     // 1.20.0: optional sharedPartIds on a Thing.
-    featureVersion: '1.20.0',
-    contractVersion: '1.20.0',
+    // 1.21.0: a feed algorithm keeps its optional filter.
+    featureVersion: '1.21.0',
+    contractVersion: '1.21.0',
     // 1.12.0: include shared emoji content referenced by authorized live history.
     // Standalone emoji exports remain owner-only; stored bytes keep current gates.
     // 1.11.1: preserve the canonical ISO crystal edit/deletion timestamps.
@@ -14422,8 +14441,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // attachment Thing contains only recordingFileId; plan-only sourceId on the
     // file identifies the authorized download and never enters the archive.
     endpoint: '/api/v1/things/export',
-    summary: 'Read authorized content, folder descendants, app dependencies and file/link descriptors, including bounded annotations. Owned/public themes use dedicated readers. Feed algorithms use owner-only home-plane reads, including legacy profiles: exports contain name, emoji, exact weights, eventCount and lastTrainedAt, never shared status, lineage or active selection. Algorithm files contain private interest weights; public preview links do not authorize full export.',
-    detail: 'Version 1.20.0 writes sharedPartIds on a Thing that records which parts it shares (api.things 1.86.3); importing such a file needs api.things-import 1.17.0, and a server with an older version refuses the file. For anyone but the owner the field names only Things and files that the file holds. Version 1.19.1: a shared page reads only what both its authors and its visitor may read. A page’s own private parts and public Things work as before; any other Thing must be readable by the visitor and by every owner of a page, Component or Action in it, checked again each time. ' +
+    summary: 'Read authorized content, folder descendants, app dependencies and file/link descriptors, including bounded annotations. Owned/public themes use dedicated readers. Feed algorithms use owner-only home-plane reads, including legacy profiles: exports contain name, emoji, exact weights, the filter when one is set, eventCount and lastTrainedAt, never shared status, lineage or active selection. Algorithm files contain private interest weights; public preview links do not authorize full export.',
+    detail: 'Version 1.21.0 writes the filter of a feed algorithm that has one (api.algorithms 1.3.0); importing such a file needs api.things-import 1.18.0, and a server with an older version refuses the file. Version 1.20.0 writes sharedPartIds on a Thing that records which parts it shares (api.things 1.86.3); importing such a file needs api.things-import 1.17.0, and a server with an older version refuses the file. For anyone but the owner the field names only Things and files that the file holds. Version 1.19.1: a shared page reads only what both its authors and its visitor may read. A page’s own private parts and public Things work as before; any other Thing must be readable by the visitor and by every owner of a page, Component or Action in it, checked again each time. ' +
       'Version 1.19 lets a person export their own app data folder, or a Thing in it, when it refers to app definitions they cannot read, such as its author’s private schema. Those definitions are left out, with the crystal.schemaId that names them (crystal.schema stays), so the file can be imported again; readable ones are still included, and the response carries definitionsSkipped: true. A Thing that an app’s Action wrote has appWritten: true in the plan, without the app’s id; importing it needs api.things-import 1.16.0. Every other export still stops when a required dependency is unavailable. ' +
       'Version 1.18 takes its request size and its Things, file and byte counts from the subscription tier (unlimited on every tier); the portable archive has no size limit and writes ZIP64 when it passes 4 GB or 65,535 entries. See docs/tier-feature-limits.md. ' +
       'Version 1.15.1 accepts the passive builder-thing provenance marker alongside an otherwise supported standalone content root for shared dependency, media, action, copy and export traversal. The marker alone, unknown/control kinds, target-attached roots and inaccessible audiences remain refused. Standalone files export through the protected attachment adapter. Their portable crystal includes recordingFileId and optional filePurpose=file, preserving the original immutable purpose and bytes. ' +
@@ -14446,8 +14465,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.16.0: optional appWritten: true on a Thing.
     // 1.16.1: an imported Action's step values and argument defaults use the imported Things' ids.
     // 1.17.0: optional sharedPartIds on a Thing.
-    featureVersion: '1.17.0',
-    contractVersion: '1.17.0',
+    // 1.18.0: optional filter on a feed algorithm.
+    featureVersion: '1.18.0',
+    contractVersion: '1.18.0',
     notes: [
       'Imported webpages preserve editable content and omit any optional automatic Action opt-in.',
       'Version 1.16.1 points the steps of imported browser and server Actions at the imported Things, by the same rule as api.things-fork 1.9.2: only the exact id of a Thing in the same manifest changes, as a whole string, a path segment, a query value, an object key, or a generated id with no id character on either side. ' +
@@ -14464,8 +14484,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     group: 'things',
     title: 'Import portable Things',
     endpoint: '/api/v1/things/import',
-    summary: 'Import private caller-owned content, preserving templated media and file/link annotations. Themes and feed algorithms use dedicated home-plane writers with fresh IDs and quota checks, without changing active selections. Themes accept name and token data. Algorithms accept name, emoji, weights, eventCount and canonical ISO lastTrainedAt or null; each weight bucket allows at most 10000 keys of at most 512 characters and finite weights from -50 to 50. Malformed data fails without truncation. Imported algorithms start unshared with no branch lineage and never execute training events. Both kinds retain folder placement but reject child Things, extended fields and gallery files. Other account/control kinds remain protected.',
-    detail: 'Version 1.17.0 accepts sharedPartIds on a Thing in the plan. The imported Thing shares the same parts, by their new ids; the field never shares more than leaving it out. Standalone file transfers require fresh file-import uploads; the manifest filePurpose=file must match the immutable upload purpose before any mutation. Commit uses the existing accounted attachment writer. ' +
+    summary: 'Import private caller-owned content, preserving templated media and file/link annotations. Themes and feed algorithms use dedicated home-plane writers with fresh IDs and quota checks, without changing active selections. Themes accept name and token data. Algorithms accept name, emoji, weights, an optional filter, eventCount and canonical ISO lastTrainedAt or null; each weight bucket allows at most 10000 keys of at most 512 characters and finite weights from -50 to 50. Malformed data fails without truncation. Imported algorithms start unshared with no branch lineage and never execute training events. Both kinds retain folder placement but reject child Things, extended fields and gallery files. Other account/control kinds remain protected.',
+    detail: 'Version 1.18.0 accepts filter on a feed algorithm, with the rules of POST /api/v1/algorithms. Version 1.17.0 accepts sharedPartIds on a Thing in the plan. The imported Thing shares the same parts, by their new ids; the field never shares more than leaving it out. Standalone file transfers require fresh file-import uploads; the manifest filePurpose=file must match the immutable upload purpose before any mutation. Commit uses the existing accounted attachment writer. ' +
       'Recording attachment Things contain only crystal.recordingFileId referencing one stored file targeted at that Thing, with optional folderId but without extra fields, children or links. Upload those bytes with purpose recording-import and private-upload approval. Import validates a fresh ready owner draft, commits annotations and durability atomically without changing purpose or moderation, returns the new recording ID, and remaps embedded recording URLs. Included recording folders are remapped after all parent folders exist; otherwise recordings use the selected import destination. Placement uses the dedicated transactional home-plane writer, without changing bytes or ACLs. Existing recordings cannot be reused. Later failures delete newly committed recordings through the attachment lifecycle; deferred cleanup appears in remainingIds. Other content allocates fresh IDs, remaps composition, folder, target and schema references, and uses normal schema validation, quota accounting and transactional attachment binding. Never restores ownership, ACL grants, link secrets, site routes or managed account records. Other stored files use normal post-purpose uploads. Optional links recreate private URL-backed gallery drafts without fetching external bytes. Repeated successful requests create separate copies; never automatically retry an uncertain mutation. Returns linksImported separately from filesImported.',
     auth: { mode: 'session', description: 'Requires a first-party user account. Cross-origin requests, app tokens, PATs and service accounts are not supported.' },
     methods: ['POST'],

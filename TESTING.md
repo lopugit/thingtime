@@ -12147,6 +12147,17 @@ approval; `access.test.ts` — the reservation matrix) and
 
 ## Feed defaults, algorithm directory and geographic Things
 
+- [ ] Choose which posts a feed algorithm shows. On a disposable stack run
+      `TT_SHARED_TEST_URL=<origin> node --import tsx --test app/api/utils/algorithms/feedFilter.integration.test.ts`
+      from `remix/`. Then, at 360 px and desktop, light and dark: create an
+      algorithm with one tag set to **Show**; the feed holds only posts with that
+      tag. Open **Choose its posts**: ticking **Hide** unticks **Show**, a saved
+      change reloads the feed, and a filter that matches nothing says so. An
+      algorithm without a filter, **Latest** and the built-in ones show every
+      post as before. A second account that opens or branches the shared
+      algorithm sees no sign of the filter, and a filter that names another
+      person's private post or closed subspace shows nothing.
+
 - [ ] Open `/feed` on desktop and mobile: all eight builtins appear in the bounded, scrollable picker; selecting one updates the feed and reloading preserves it. Builtins never receive training events.
 - [ ] Open `/algorithms`, search by name/description, create a private profile, publish it, branch it from another account, unpublish, and disable sharing. Private and link-only algorithms never appear in the directory; previews never expose learned weights; existing copies survive unsharing.
 - [ ] Create Things through the API with `geo: {lat,lng}`. Invalid/missing/out-of-range coordinates return 400. POST `/things/search` with `near` and `radiusKm`, and Local feed with lat/lng, find nearby visible posts, exclude far/private posts, and retain tag/subspace/ACL filters. PATCH `geo:null` removes the location.

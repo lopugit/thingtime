@@ -127,7 +127,7 @@ const EXPECTED_PROJECTED_FIELDS: Record<string, string[]> = {
   "follow": ["followKey"],
   "user": ["username", "ttid", "displayName", "bio", "avatarUrl", "bannerUrl"],
   "theme": ["name", "theme"],
-  "feed-algorithm": ["name", "emoji", "parentId", "description", "listed", "weights", "eventCount", "lastTrainedAt", "shared"],
+  "feed-algorithm": ["name", "emoji", "parentId", "description", "listed", "weights", "filter", "eventCount", "lastTrainedAt", "shared"],
   "waitlist": [],
   "session": ["jti", "userId", "type", "purpose", "expiresAt", "revokedAt", "meta", "schemaVersion", "createdAt"],
   "email-verification": ["token", "userId", "email", "expiresAt", "consumedAt", "schemaVersion", "createdAt"],
