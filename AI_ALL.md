@@ -84,6 +84,33 @@ Original request (verbatim, 23 December 2026):
 - Project manager chats pass this rule on in their next message to each chat
   they direct. They do not wake a stopped chat only to deliver it.
 
+Follow-up request (verbatim, 24 December 2026):
+
+> I'm not seeing enough screenshots of before and after's of active work being done 😮 Can we make this better and more often please to see UI updates and changes being made better please? ❤️
+
+- Send screenshots while the work is in progress, not only when it is
+  finished, tested or live. During work on anything visible, send one at each
+  visible step and at least every 15 minutes of active work, whichever comes
+  first. A half-finished state is fine: caption it "work in progress".
+- Send the "before" screenshot when you start a visible change, before you
+  edit anything, so the owner sees what is about to change.
+- Send a pair for each stage the change reaches: your local or test stack as
+  you build, then staging, then live. The caption names the stage and says
+  whether the data is real or made up.
+- Send a before and its after together in one message, before first, at the
+  same width and scroll position, so they can be compared at a glance.
+- When a subagent or builder does the visible work, its brief tells it to save
+  a before and an after screenshot into a named folder at every step. The chat
+  that started it sends those files to the owner as soon as they exist, at
+  every check-in, and does not wait for the builder's final report.
+- A pull request with a visible change carries its before and after
+  screenshots in the body. The chat that merges it sends a screenshot of the
+  live result in its own chat once the change is confirmed live.
+- A chat that could not take a screenshot says so in one line with the reason,
+  and sends the next best visible evidence instead.
+- Project manager chats check this on every pass: see `agents/PM/README.md`,
+  "Screenshots during the work".
+
 ## Use the Unslop and Stack Diagram skills
 
 Original request (verbatim, 24 December 2026), sent with a link to the video "Stop Making 'AI Slop' Apps: The Unslop Skill", which lists Unslop, PixelFx and Stack Diagram:
