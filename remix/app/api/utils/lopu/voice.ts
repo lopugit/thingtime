@@ -68,6 +68,8 @@ export type LopuVoiceReplyDependencies = {
   getPromptSettings?: (ownerId: string) => Promise<LopuPromptSettings>;
 	// the accounting writer (never throws); injectable for tests
 	signal?: AbortSignal;
+	/** The credential that sends the transcript (`ScopedActor.writer`). */
+	writer: string | null | undefined;
 	recordUsage?: (ownerId: string, input: LopuUsageInput) => Promise<LopuDebitResult>;
 };
 
@@ -167,14 +169,14 @@ export const createTranscriptPage = async (ownerId: string, sessionId: string, t
 
 const wordChunks = (text: string) => text.match(/\S+\s*/g) || [text];
 
-export async function* streamLopuVoiceReply(ownerId: string, input: LopuVoiceInput, deps: LopuVoiceReplyDependencies = {}): AsyncGenerator<LopuVoiceEvent> {
+export async function* streamLopuVoiceReply(ownerId: string, input: LopuVoiceInput, deps: LopuVoiceReplyDependencies): AsyncGenerator<LopuVoiceEvent> {
 	deps.signal?.throwIfAborted();
 	const transcript = boundedVaultText(input.transcript, MAX_PROMPT_CHARS);
 	if (!transcript) throw new Error('A non-empty transcript is required.');
 	const sessionId = normalizeSessionId(input.sessionId);
 	if (input.transcribeMode === true) {
 		const { saveLopuTranscript } = await import('./transcripts');
-		const saved = await saveLopuTranscript(ownerId, { chatId: input.chatId, requestId: input.requestId, transcript, sessionId });
+		const saved = await saveLopuTranscript(ownerId, { chatId: input.chatId, requestId: input.requestId, transcript, sessionId, writer: deps.writer });
 		const page = saved.page;
 		yield { type: 'meta', mode: 'transcribe', sessionId, chatId: saved.chatId };
 		yield { type: 'quote', text: transcript, page };

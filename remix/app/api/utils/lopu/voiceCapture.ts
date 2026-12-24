@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { createLopuChat, getLopuChat, persistLopuUserTurn, persistLopuAssistantTurn } from '../messenger/lopuChats';
+import { createLopuChat, getLopuChat, persistLopuUserTurn, persistLopuAssistantTurn, type LopuWriter } from '../messenger/lopuChats';
 
 export type VoiceCapture = { sessionId: string; eventId: string; chatId: string | null; role: 'user' | 'assistant'; text: string };
 export function parseVoiceCapture(raw: unknown): VoiceCapture {
@@ -18,12 +18,12 @@ export function parseVoiceCapture(raw: unknown): VoiceCapture {
 // Saving a device-reported transcript makes no inference call and never runs
 // tools. Membership, quota accounting and exact-content retries use the same
 // writers as typed conversations. The client cannot supply billing/tool meta.
-export async function saveVoiceCapture(ownerId: string, input: VoiceCapture) {
+export async function saveVoiceCapture(ownerId: string, input: VoiceCapture, writer: LopuWriter) {
 	const chat = input.chatId ? await getLopuChat(ownerId, input.chatId)
-		: await createLopuChat(ownerId, { title: input.text.slice(0, 80) }, { creationKey: `voice-capture:${input.sessionId}` });
+		: await createLopuChat(ownerId, { title: input.text.slice(0, 80) }, { creationKey: `voice-capture:${input.sessionId}` }, null, writer);
 	if (chat.ok === false) return chat;
 	const requestId = `voice-${createHash('sha256').update(JSON.stringify([input.sessionId, input.role, input.eventId])).digest('hex')}`;
-	const base = { chatId: chat.chat.id, requestId, text: input.text };
+	const base = { chatId: chat.chat.id, requestId, text: input.text, writer };
 	const saved = input.role === 'user' ? await persistLopuUserTurn(ownerId, base)
 		: await persistLopuAssistantTurn(ownerId, { ...base, requireExactReplay: true, lopu: { provider: 'vault', providerLabel: 'Direct voice · device-reported transcript', billing: 'byo' } });
 	if (saved.ok === false) return saved;

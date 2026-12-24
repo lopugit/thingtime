@@ -1,7 +1,8 @@
 import { LOPU_MAX_RECOVERY_FAILURES, lopuRecoveryFailures } from '~/api/utils/lopu/continuationCore';
 import { taskNeedsAttention } from '~/api/utils/lopu/backgroundTaskCore';
-export const canContinueLopuReply = (status: unknown, stopReason: unknown) =>
-	status === 'error' || status === 'aborted' || stopReason === 'aborted' || taskNeedsAttention(stopReason);
+/** A reply that an app or an access token asked for is not the owner's to continue. */
+export const canContinueLopuReply = (status: unknown, stopReason: unknown, writtenWith?: string) =>
+	!writtenWith && (status === 'error' || status === 'aborted' || stopReason === 'aborted' || taskNeedsAttention(stopReason));
 export { LOPU_CONTINUE_PROMPT } from '~/api/utils/lopu/continuationCore';
 // Continue only a persisted, cleanly observed budget boundary. A lost stream or
 // unacknowledged provider error may leave a write in flight and needs review.

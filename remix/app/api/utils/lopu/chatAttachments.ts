@@ -1,4 +1,5 @@
 import { getThing, type Viewer } from '../things/things';
+import { withoutPreview } from './thingInspection';
 
 // No item-count ceiling: a Lopu turn may reference any number of files and
 // Things (the request-body limit is the only transport bound). Shapes are still
@@ -17,7 +18,7 @@ export async function resolveLopuThingReferences(viewer: Viewer, ids: string[], 
 	for (let offset = 0; offset < ids.length; offset += LOPU_REFERENCE_READ_CONCURRENCY)
 		results.push(...await Promise.all(ids.slice(offset, offset + LOPU_REFERENCE_READ_CONCURRENCY).map(id => deps.getThing(viewer, id))));
 	if (results.some(result => !result.ok)) throw new TypeError('One or more attached Things are unavailable to this account.');
-	return results.flatMap(result => result.ok ? [{ id: result.thing.id, crystal: result.thing.crystal }] : []);
+	return results.flatMap(result => result.ok ? [{ id: result.thing.id, crystal: withoutPreview(result.thing).crystal }] : []);
 }
 
 // Model-context budgets, not limits on what can be attached: whole Things are

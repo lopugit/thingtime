@@ -866,6 +866,7 @@ const conversionSemanticFields = [
 	'sharedPartIds',
 	'sharedPartTokens',
 	'limitedCreator',
+	'writtenBy',
 	'uniqueKeys',
 	'secure',
 	'secureVersion',
