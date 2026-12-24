@@ -179,6 +179,8 @@ export type ChatMessage = {
   threadLastAt: string | null;
   createdAt: string;
   externalSource?: ExternalAiSource | null;
+  /** The kind of credential that wrote a message in a Lopu chat; absent on a person's own. */
+  writtenWith?: 'token' | 'app';
 };
 
 export type CustomEmojiMap = Record<string, { name: string; image: string; animated: boolean }>;

@@ -73,7 +73,7 @@ async function runLopuPartAdmitted(rootId: string, previousRequestId: string | n
   if (!reserved.matchedCount) return {next:null,reason:'stopped',delay:0};
  }
 	if (!task) {
-		const accepted = await startBackgroundTask(request, (req) => replyAsUser(req, user, { resolveActionActor: () => resolveSessionUser(grant.sessionId, root.ownerId) }), {
+		const accepted = await startBackgroundTask(request, (req) => replyAsUser(req, user, { actor: null, resolveActionActor: () => resolveSessionUser(grant.sessionId, root.ownerId) }), {
 			user,
 			scope: root.taskScope,
 			rootTaskId: rootId,
@@ -111,7 +111,7 @@ async function runLopuPartAdmitted(rootId: string, previousRequestId: string | n
    // Another delivery finished between our stale read and this claim. Fall
    // through to acknowledged-reservation cleanup and its saved checkpoint.
   } else {
-   await executeBackgroundTask(request, (req) => replyAsUser(req, user, { resolveActionActor: () => resolveSessionUser(grant.sessionId, root.ownerId) }), task, user, JSON.stringify(input));
+   await executeBackgroundTask(request, (req) => replyAsUser(req, user, { actor: null, resolveActionActor: () => resolveSessionUser(grant.sessionId, root.ownerId) }), task, user, JSON.stringify(input));
    task = await things.findOne({ shareId: task.shareId, thingtime: AI_TASK_KIND });
   }
 	}

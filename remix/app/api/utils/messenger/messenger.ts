@@ -146,6 +146,8 @@ export type PublicChatMessage = {
   externalSource: PublicExternalAiSource | null;
   // Lopu turn metadata (model, provider, tool calls) — null on ordinary rows
   lopu?: PublicLopuMessageMeta | null;
+  // which kind of credential wrote the row; absent on the person's own
+  writtenWith?: 'token' | 'app';
 };
 
 export type CustomEmojiMap = Record<string, { name: string; image: string; animated: boolean }>;
@@ -1184,7 +1186,8 @@ export const projectMessages = async (
       threadLastAt: thread?.lastAt ? new Date(thread.lastAt).toISOString() : null,
       createdAt: new Date(doc.createdAt).toISOString(),
       externalSource: publicExternalAiSource(doc.crystal?.externalSource),
-      lopu: publicLopuMessageMeta(doc.crystal?.lopu)
+      lopu: publicLopuMessageMeta(doc.crystal?.lopu),
+      ...(doc.writtenBy ? { writtenWith: String(doc.writtenBy).startsWith('app:') ? 'app' as const : 'token' as const } : {})
     };
   });
 
