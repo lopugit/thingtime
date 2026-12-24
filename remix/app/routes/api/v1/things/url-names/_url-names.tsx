@@ -10,7 +10,7 @@ import { listUrlNames, releaseUrlName, setUrlName } from '~/api/utils/things/url
 //   POST { operation: 'set', id, name, from? }    give, or with `from` move, a name
 //   POST { operation: 'release', name }           free a name
 const text = (value: unknown): value is string => typeof value === 'string' && !!value.trim();
-const FIELDS: Record<string, readonly string[]> = { set: ['operation', 'id', 'name', 'from'], release: ['operation', 'name'] };
+const FIELDS = new Map([['set', ['operation', 'id', 'name', 'from']], ['release', ['operation', 'name']]]);
 
 export const createUrlNamesHandler = (dependencies = { resolveActor, enforceRateLimit, listUrlNames, setUrlName, releaseUrlName }) =>
 	async ({ request }: { request: Request }) => withAttachmentPrivateResponse(async () => {
@@ -40,7 +40,7 @@ export const createUrlNamesHandler = (dependencies = { resolveActor, enforceRate
 			return listed.ok === false ? json({ ok: false, error: listed.error }, { status: listed.status }) : json(listed);
 		}
 		const body = params.size ? null : await readJsonBody(request, JSON_BODY_WITHOUT_APPLICATION_LIMIT);
-		const fields = body && typeof body.operation === 'string' && Object.hasOwn(FIELDS, body.operation) ? FIELDS[body.operation] : null;
+		const fields = FIELDS.get(body?.operation);
 		if (!fields || !text(body.name) || (body.operation === 'set' && !text(body.id)) || (body.from !== undefined && !text(body.from)) || Object.keys(body).some((key) => !fields.includes(key)))
 			return json({ ok: false, error: 'Supply operation set with id and name, or operation release with name' }, { status: 400 });
 		const result = body.operation === 'set'

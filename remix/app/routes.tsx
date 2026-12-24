@@ -193,6 +193,8 @@ export const router = createBrowserRouter([
       { path: 'builder/demos/:slug', lazy: lazyRoute(() => import('./routes/builder-demo-detail')) },
       // published block-based webpages (reserved prefix — outranks the * catch-all)
       { path: 'p/:id', lazy: lazyRoute(() => import('./routes/p')) },
+      { path: 'p/:username/:name', lazy: lazyRoute(() => import('./routes/p')) },
+      { path: 't/:username/:name', lazy: lazyRoute(() => import('./routes/p')) },
       { path: 't/:id', lazy: lazyRoute(() => import('./routes/p')) },
       // the storybook-style design-system docs own the canonical short URL too
       { path: 'design-system', loader: () => redirect('/docs/design-system'), element: <HydrateFallback /> },
@@ -262,6 +264,7 @@ export const router = createBrowserRouter([
 			// authenticated permalink for generic Things; protected migration
 			// diagnostics switch to their current-admin, home-plane read endpoint
 			{ path: 'thing/:id', element: <ThingPage /> },
+			{ path: 'thing/:username/:name', element: <ThingPage /> },
       { path: 'profile', element: <Profile /> },
       { path: 'profile/:username', element: <Profile /> },
       { path: 'rainbow/*', lazy: lazyRoute(() => import('./routes/rainbow.$')) },

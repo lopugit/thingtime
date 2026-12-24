@@ -3,7 +3,8 @@ const origin = 'https://component.invalid';
 const validId = (id: unknown): id is string => typeof id === 'string' && /^[A-Za-z0-9_-]{1,160}$/.test(id);
 
 function isPage(pageId: string, location: PageLocation): boolean {
-	return /^\/p\/[^/]+$/.test(location.pathname) ||
+	// `/p/<id>`, `/p/<name>` or `/p/<username>/<name>`
+	return /^\/p\/[^/]+(?:\/[^/]+)?$/.test(location.pathname) ||
 		(location.pathname === '/builder' && new URLSearchParams(location.search).get('page') === pageId);
 }
 

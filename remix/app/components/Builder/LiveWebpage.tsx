@@ -1,4 +1,6 @@
 import React from 'react';
+import { thingReferenceOf } from '~/api/utils/things/urlNameRules';
+import { useThingAddress } from '../Sharing/useThingAddress';
 import { ContentExecutionBoundary, useContentExecutionHeld } from './ContentExecutionHold';
 import { Box, Button, Flex, Text } from '@chakra-ui/react';
 import { Link, useNavigate, useParams, useSearchParams, useLocation, useRouteLoaderData } from 'react-router';
@@ -60,16 +62,20 @@ const SharedPageSurface = ({ background, ...props }: React.ComponentProps<typeof
 };
 
 export default function LiveWebpage({ builderPageId }: { builderPageId?: string } = {}) {
- const params = useParams(); const [searchParams] = useSearchParams();
- const id = builderPageId || params.id; const linkKey = (searchParams.get('key') || '').trim();
+ const [searchParams] = useSearchParams();
+ const refresh = React.useRef<() => void>(() => undefined);
+ const { reference: id, onOpen } = useThingAddress(builderPageId, () => refresh.current()); const linkKey = (searchParams.get('key') || '').trim();
  const runMode = useLocation().pathname.startsWith('/t/') || ['run', 'visit'].includes(searchParams.get('mode') || '');
  const draft = useWebpageDraft(React.useMemo(() => id ? { kind: 'id' as const, id, ...(linkKey ? { key: linkKey } : {}) } : null, [id, linkKey]), { editable: !runMode });
+ refresh.current = draft.refresh;
+ const page = draft.resolved?.page;
+ React.useEffect(() => onOpen(page), [onOpen, page]);
  return <LiveWebpageView builderPageId={builderPageId} draft={draft} />;
 }
 
 export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: string; draft: UseWebpageDraft }) {
 	const params = useParams();
-	const id = builderPageId || params.id;
+	const id = builderPageId || thingReferenceOf(params);
 	const [searchParams, setSearchParams] = useSearchParams();
 	const requestedMode = searchParams.get('mode') || (builderPageId ? 'edit' : null);
 	const pathname = useLocation().pathname;
@@ -447,7 +453,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 				{standalone && (
 					<Box
 						as="a"
-						href={`/p/${encodeURIComponent(id || '')}${linkKey ? `?key=${encodeURIComponent(linkKey)}` : ''}`}
+						href={`/p/${(id || '').split('/').map(encodeURIComponent).join('/')}${linkKey ? `?key=${encodeURIComponent(linkKey)}` : ''}`}
 						position="fixed"
 						bottom={0}
 						left={0}
