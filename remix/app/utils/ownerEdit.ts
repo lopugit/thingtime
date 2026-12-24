@@ -9,3 +9,7 @@ export const savedTextHash = async (text: string): Promise<string> =>
 
 export type UsedPart = { id: string; hash: string };
 export const usedPartsHash = (parts: readonly UsedPart[]): Promise<string> => savedTextHash(parts.map(({ id, hash }) => `${id}:${hash}`).join('\n'));
+
+/** The requests that use these parts: a hundred parts fit in the body that the route reads. */
+export const usedPartsRequests = (parts: readonly UsedPart[]): UsedPart[][] =>
+	Array.from({ length: Math.ceil(parts.length / 100) }, (_, index) => parts.slice(index * 100, (index + 1) * 100));

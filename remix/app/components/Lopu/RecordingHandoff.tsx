@@ -5,7 +5,7 @@ import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapa
 import { MODEL_INPUT_FULL, SEND_AGAIN_REASONS, TRANSCRIPT_CHANGED, TRANSCRIPT_HEADING } from '~/api/utils/lopu/recordingsCore';
 import { QuietButton, QuietChevron } from '~/components/Quiet';
 import { quietStyle, quietSx } from '~/theme/quiet';
-import { OWNER_EDIT_HEADER, usedPartsHash, type UsedPart } from '~/utils/ownerEdit';
+import { OWNER_EDIT_HEADER, usedPartsHash, usedPartsRequests, type UsedPart } from '~/utils/ownerEdit';
 import { RECORDING_TRANSCRIPT_REQUIREMENTS } from './recordingsCapabilities';
 
 type Job = { id: string; postId: string; handoffStatus: string | null; handoffReason?: string | null; handoffChatId: string | null };
@@ -75,9 +75,8 @@ const ChangedTranscript = ({ job, busy, onSend, onUsed }: { job: Job; busy: bool
 	const use = (current: Transcript) => run(async () => {
 		const differs = new Set([...current.changed, ...current.missing]), parts = current.parts.filter(({ part }) => differs.has(part)).map(({ id, hash }) => ({ id, hash }));
 		try {
-			// One request holds a hundred parts; the recording goes to Lopu after the last.
-			for (let from = 0; from < parts.length; from += 100) {
-				const batch = parts.slice(from, from + 100);
+			// The recording goes to Lopu after the last request.
+			for (const batch of usedPartsRequests(parts)) {
 				await request('/api/v1/lopu/recordings', { method: 'POST', headers: { 'Content-Type': 'application/json', [OWNER_EDIT_HEADER]: await usedPartsHash(batch) }, body: JSON.stringify({ op: 'use-transcript', id: job.id, parts: batch }) });
 			}
 		} catch (failure) {
