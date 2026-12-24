@@ -46398,9 +46398,9 @@
     "semantic_hash": ""
   },
   "remix/app/routes/docs/design-system/entries/ListRowsStories.tsx": {
-    "mtime": 1798099720.9450743,
-    "seen": 1798100546.9277382,
-    "ast_hash": "330aeef2a67604e37929fd745c2153b6",
+    "mtime": 1798102445.5592823,
+    "seen": 1798102559.349462,
+    "ast_hash": "0913f1588245a2e2a26b5cf3d2415c84",
     "semantic_hash": ""
   },
   "remix/app/routes/docs/design-system/entries/QuietSurfacesStories.tsx": {
@@ -46440,9 +46440,9 @@
     "semantic_hash": ""
   },
   "remix/scripts/quiet-surfaces.browser.mjs": {
-    "mtime": 1798098432.6006174,
-    "seen": 1798100546.928305,
-    "ast_hash": "7a681d761581d97f02275ab4df4c2d8c",
+    "mtime": 1798102433.275577,
+    "seen": 1798102559.3724642,
+    "ast_hash": "bf8b7c6d8e153962edde6a7087206e51",
     "semantic_hash": ""
   },
   "docs/design/QUIET_SURFACES.md": {

@@ -193,7 +193,7 @@ const SelectRowsStory = () => {
 	const picked = selection.visits?.items ?? [];
 	const change = (input: Record<string, unknown>) => setSelection((current) => reducePageSelection(current, { key: 'visits', ...input }));
 	return (
-		<PhoneFrame label="Tick, Shift click, Select all">
+		<PhoneFrame label="Tap, Shift click, Select all">
 			<QRegion css={{ gap: '8px', 'padding-block': '8px 16px' }}>
 				<div style={{ display: 'flex', alignItems: 'center', gap: '8px', minHeight: '48px' }}>
 					<span role="status" style={quietStyle('rowTitle', { flex: '1 1 0' })}>{picked.length ? `${picked.length} selected` : 'Visits'}</span>
