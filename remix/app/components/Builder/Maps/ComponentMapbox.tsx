@@ -171,6 +171,8 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 	const pinScaleRef = React.useRef(markerMap.markerScale);
 	const groupsOverlaps = markerOverlap === 'group';
 	const slotted = groupsOverlaps && overlapContent !== undefined && overlapContent !== null;
+	const paddedRef = React.useRef(false);
+	paddedRef.current = fitPadding !== undefined && fitPadding !== null;
 	const slottedRef = React.useRef(slotted);
 	slottedRef.current = slotted;
 	const overlapRef = React.useRef<MapboxOverlap | null>(null);
@@ -247,14 +249,15 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 		if (groupsOverlaps) {
 			const map = mapRef.current;
 			overlapRef.current ??= createMapboxOverlap({
-				map, gl: glRef.current, scale: () => scaleAtRef.current(map.getZoom?.() ?? zoomRef.current),
+				map, gl: glRef.current, scale: (at = map.getZoom?.() ?? zoomRef.current) => scaleAtRef.current(at),
 				padding: () => boundMapboxPadding(dataRef.current.fitPadding ?? mapboxFitPadding(undefined), element.clientWidth, element.clientHeight),
+				area: () => (paddedRef.current ? boundMapboxPadding(dataRef.current.fitPadding ?? mapboxFitPadding(undefined), element.clientWidth, element.clientHeight) : { top: 0, right: 0, bottom: 0, left: 0 }),
 				slotted: () => slottedRef.current,
 				// At once, so a fixed marker is measured with its own content. The empty
 				// list also comes from an effect's cleanup, where React cannot flush.
 				onChange: (sets) => { overlapSets.current = sets; if (sets.length) flushSync(() => overlapSets.show(sets)); else overlapSets.show(sets); }
 			});
-			overlapRef.current.update(data.points.map((point, index) => ({ key: mapboxPointKey(point), pin: pinsRef.current[index] })));
+			overlapRef.current.update(data.points.map((point, index) => ({ key: mapboxPointKey(point), pin: pinsRef.current[index], selected: point.selected || point.markerGroup?.selected })));
 		}
 		const prior = viewportRef.current;
 		if ((!data.fitBounds || (!data.points.length && !data.route && !data.routeSegments)) &&
