@@ -225,6 +225,53 @@ test('keys, names and routes that a limited token saves', { skip: !base && 'Set 
 		await save(owner, 'folder', folder(suiteKey), PRIVATE);
 		accepted(await put(suiteKey, folder(next()), 'folder'), 'no reference finds a folder by its id');
 	});
+	await t.test('a name that is the id of somebody else’s Thing', async (t) => {
+		const other = await signUp(), origin = 'https://ids.example';
+		const { data: app } = await request('/api/v1/apps', 'POST', { name: 'Ids', origins: [origin] }, owner);
+		const { data: grant } = await request('/api/v1/oauth/authorize', 'POST', { clientId: app.app.clientId, origin, scope: 'profile app-data', scopes: ['profile', 'app-data'] }, owner);
+		const callers: [string, Auth, string[] | undefined][] = [
+			['a limited token', token.auth, PUBLIC],
+			['a create-only token', (await mint(owner, {}, ['things.create'])).auth, PRIVATE],
+			['an app with its own data', { Authorization: `Bearer ${grant.token}` }, undefined]
+		];
+		const theirs = {
+			action: await save(other, 'action', action(next(), 'other'), PUBLIC), component: await save(other, 'component', component(next()), PUBLIC),
+			schema: await save(other, 'schema', schema(next()), PUBLIC), webpage: await save(other, 'webpage', page({}), PUBLIC)
+		};
+		const step = await save(owner, 'action', { name: 'Call', actionKey: next(), version: 1, capabilities: [{ capability: 'actions.invoke', actions: [theirs.action.id] }], steps: [{ op: 'actions.invoke', action: theirs.action.id }, { op: 'return', value: '$step.1' }] }, PRIVATE);
+		const shown = await save(owner, 'webpage', page({}, { id: 'go', type: 'element', tag: 'button', text: 'Go', props: { 'data-tt-action': theirs.action.id } }, { id: 'part', type: 'component', component: theirs.component.id }), PUBLIC);
+		const run = async (action: string, more: Json = {}) => (await request('/api/v1/actions/run', 'POST', { action, inputs: {}, ...more }, owner)).data.result;
+		const unchanged = async () => {
+			// A control runs the presser's own Actions only, so this one has no answer.
+			assert.equal(await run(theirs.action.id, { source: 'component', page: shown.id }), undefined, 'button');
+			assert.equal(await run(theirs.action.id), 'other', 'run');
+			assert.equal(await run(step.id), 'other', 'step');
+			assert.equal((await resolve(`id=${shown.id}`, owner)).refs?.[theirs.component.id], theirs.component.id, 'Component');
+			assert.equal((await resolve(`id=${theirs.webpage.id}`, owner)).page?.id, theirs.webpage.id, 'page');
+		};
+		await unchanged();
+		for (const [name, auth, acl] of callers) await t.test(name, async (t) => {
+			for (const { kind, named } of KINDS) if (kind !== 'folder') await t.test(kind, async () => {
+				const id = theirs[kind as keyof typeof theirs].id;
+				refused(await request('/api/v1/things', 'POST', { thingtime: [kind], crystal: named(id), ...(acl ? { acl } : {}) }, auth), 'create');
+				await unchanged();
+			});
+		});
+		await t.test('an update', async () => {
+			for (const { kind, named } of KINDS) if (kind !== 'folder') {
+				const mine = await save(token.auth, kind, named(next()), PUBLIC);
+				refused(await patch(token.auth, mine.id, named(theirs[kind as keyof typeof theirs].id)), kind);
+			}
+		});
+		await t.test('a private Thing gets the same answer', async () => {
+			const hidden = await save(other, 'component', component(next()), PRIVATE), used = await save(owner, 'component', component(next()), PRIVATE);
+			const [first, second] = [await create(token.auth, 'component', component(hidden.id), PUBLIC), await create(token.auth, 'component', component(used.crystal.componentKey), PUBLIC)];
+			assert.deepEqual([first.status, first.data.error], [403, second.data.error]);
+		});
+		await t.test('the owner may use it', async () => {
+			for (const { kind, named } of KINDS) if (kind !== 'folder') accepted(await create(owner, kind, named(theirs[kind as keyof typeof theirs].id), PRIVATE), kind);
+		});
+	});
 	await t.test('a Thing keeps its kinds', async () => {
 		for (const { kind, named } of KINDS) {
 			const taken = next();
@@ -284,6 +331,20 @@ test('keys, names and routes that a limited token saves', { skip: !base && 'Set 
 				const shown = await save(owner, 'webpage', page({}, { id: 'part', type: 'component', component: componentKey }), PUBLIC);
 				await put('component', component(componentKey, 9));
 				for (const reader of [owner, {}]) assert.equal((await resolve(`id=${shown.id}`, reader)).refs?.[componentKey], theirs.id);
+			});
+			await t.test('a name that the owner takes later', async () => {
+				for (const { kind, named } of KINDS) {
+					const name = next(), { data } = await put(kind, named(name));
+					assert.ok(data.thing, `${kind}: ${JSON.stringify(data)}`);
+					await save(owner, kind, named(name), PRIVATE);
+					const again = await patch(auth, data.thing.id, { ...named(name), description: 'again' });
+					if (kind === 'schema') accepted(again, 'its own schema, same name');
+					else refused(again, `${kind}, same name`);
+					const other = next();
+					await save(owner, kind, named(other), PRIVATE);
+					refused(await patch(auth, data.thing.id, named(other)), `${kind}, another name`);
+					refused(await put(kind, named(name)), `${kind}, a new one`);
+				}
 			});
 			await t.test('a page', async () => {
 				const pageKey = next(), theirs = await save(owner, 'webpage', page({ pageKey }), PUBLIC);
