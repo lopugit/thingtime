@@ -13,6 +13,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **A page with an activation reads its sources once when it
+  opens.** Before, every source was read, and then read again when the
+  activation Action returned. Now a source that needs a key from the activation
+  waits for it, with its last content on screen, and the others are read again
+  only if the Action may have written something. The new `readAfter` on
+  `activationAction` names the sources that depend on it. APIs: `api.things`
+  1.86.0, `api.things-update` 1.46.0, `api.webpages-resolve` 1.37.0. See
+  `docs/builder-browser-actions.md`. **Claude (AI)**
 - 2026-12-24: **Planning a large route no longer holds up the server.** `POST
   /api/v1/maps` `optimize` (`api.maps` 1.7.0) calculates in a thread of its own,
   so other requests are answered meanwhile. A calculation may take up to 285
