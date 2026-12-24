@@ -139,7 +139,11 @@ inside its own limits. `utils/lopu/credentialReach.ts` answers that for the chat
 and recordings routes. `utils/messenger/conversationReads.ts` answers it for
 Things: chats and messages need `lopu.chat` there and are Lopu's; `canView` and
 the query clause use the same rule. The owner's session manages the audience of
-a conversation (`api.things-acl` 1.1.4). A new route that takes a chat or recording
+a conversation (`api.things-acl` 1.1.4). In a chat that it started, a credential
+with a read limit has its own messages; `readIn` (`lopuChats.ts`) and `shownChats`
+add the owner's when the chat itself is granted to it (`POST /api/v1/things/acl`
+with `family: "token"`). `deletesOnlyItsOwn` keeps a chat with other messages.
+`startedBy` never counts the direct chat. A new route that takes a chat or recording
 id from a credential asks `chatReach` or `recordingReach` first. Test:
 `utils/lopu/credentialReach.integration.test.ts`.
 
