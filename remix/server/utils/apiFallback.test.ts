@@ -12,6 +12,8 @@ import { getRequestMongoEndpoint } from '../../app/api/utils/mongodb/endpoint';
 import { enforceExpectedActor } from '../../app/api/utils/auth/expectedActor';
 import { EXPECTED_DATA_PLANE_HEADER } from '../../app/utils/dataPlane';
 import { desktopAccountAuthority } from './desktopAccountAuthority';
+import { appDataPreflight } from '../../app/api/utils/apps/cors';
+import { OWNER_EDIT_HEADER } from '../../app/utils/ownerEdit';
 
 const ENV_KEYS = ['JWT_PRIVATE_KEY', 'JWT_SECRET', 'MONGODB_CONNECTION_STRING', 'THINGTIME_API_FALLBACK_ORIGIN', 'THINGTIME_DESKTOP', 'THINGTIME_DESKTOP_API_MODE', 'NODE_ENV', 'MONGO_PASS', 'THINGTIME_AGENT_TEST_MODE', 'THINGTIME_AGENT_TEST_SESSION'] as const;
 
@@ -164,6 +166,21 @@ test('fallback forwards the database identity, selection and cookie for upstream
 			const actorRequest = new Request('http://127.0.0.1:17340/api/v1/things', { method: 'POST', headers: { ...headers, 'X-Thingtime-Expected-Actor': 'synthetic-account', [EXPECTED_DATA_PLANE_HEADER]: plane }, body: '{}' });
 			const refusedActor = await (handleApi as any)({ req: actorRequest, context: { params: { path: 'v1/things' } } });
 			assert.equal(refusedActor.status, 403); assert.equal(forwarded.length, count); assert.equal(actorRequest.bodyUsed, false);
+		} finally { upstream.mock.restore(); }
+	});
+});
+
+test('a preflight through the fallback never allows the comment editor’s header', async (t) => {
+	await withFallbackEnv('https://fallback.test', async () => {
+		process.env.THINGTIME_DESKTOP = '1';
+		const upstream = t.mock.method(globalThis, 'fetch', async (url: URL, init: RequestInit) => appDataPreflight(new Request(url, init), 'GET, POST, PATCH, OPTIONS')!);
+		try {
+			for (const path of ['v1/things', 'v1/lopu/recordings']) {
+				const request = new Request(`http://127.0.0.1:17340/api/${path}`, { method: 'OPTIONS', headers: { Origin: 'https://example.com', 'Access-Control-Request-Method': 'PATCH', 'Access-Control-Request-Headers': `content-type, ${OWNER_EDIT_HEADER.toLowerCase()}` } });
+				const response = await (handleApi as any)({ req: request, context: { params: { path } } });
+				assert.equal(response.headers.get('Access-Control-Allow-Headers'), 'Authorization, Content-Type', path);
+			}
+			assert.equal(upstream.mock.callCount(), 2);
 		} finally { upstream.mock.restore(); }
 	});
 });
