@@ -263,7 +263,7 @@ export const draftAudienceRows = (draft: AgentApprovalDraft): AgentAudienceRow[]
 /** Lopu and Action permissions act as the account; say so whenever they are ticked. */
 export const draftCapabilityNote = (draft: AgentApprovalDraft): string =>
   !draft.useExisting && patScopesIncludeCapability(draft.scopes)
-    ? 'Lopu and Action permissions act as you through those features. Lopu chat and Action runs use Things only as the permissions, rules and audience below allow; voice and recordings are not narrowed by them.'
+    ? 'Lopu and Action permissions act as you through those features, as far as the permissions, rules and audience below allow. They use your account’s AI allowance.'
     : '';
 
 export type ApprovalPayload = { ok: true; body: Record<string, unknown> } | { ok: false; error: string };

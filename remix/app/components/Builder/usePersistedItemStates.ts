@@ -33,7 +33,7 @@ const valueAt = (states: unknown, item: string, key: string): unknown => {
  * restored card is right in its first draw. `instance` names the place on its
  * page and `suiteInstance` across a suite; null remembers nothing. */
 export const usePersistedItemStates = (identity: object, instance: string | null, suiteInstance: string) => {
-	const { pageId, suiteKey, viewer } = useWebpageRuntime();
+	const { pageId, suiteKey, viewer, edit } = useWebpageRuntime();
 	const viewerId = viewer.id;
 	const limits = useFeatureLimits();
 	const path = React.useContext(RowPath);
@@ -74,15 +74,22 @@ export const usePersistedItemStates = (identity: object, instance: string | null
 		if (keys.size) modes.set(item, keys);
 		setAsks((count) => count + 1);
 	}, [home, stored]);
-	return { values: stored.values, note, home, kept, asks, limits };
+	return { values: stored.values, note, home, kept, asks, limits, inMemory: !!edit };
 };
 
 /** Keep the stored copies in step with `states`. `list` says that `source` is
  * a fresh load of the whole list, which proves which items are gone. */
-export const useKeepItemStates = ({ home, kept, asks, limits }: ReturnType<typeof usePersistedItemStates>, states: unknown, list?: WholeList, source?: unknown): void => {
+export const useKeepItemStates = ({ home, kept, asks, limits, inMemory }: ReturnType<typeof usePersistedItemStates>, states: unknown, list?: WholeList, source?: unknown): void => {
 	React.useEffect(() => {
 		const current = kept.current;
 		if (!home || !current || !current.modes.size) return;
+		// The Builder's Edit mode never writes. What it changed counts as saved,
+		// so leaving Edit does not write it either.
+		if (inMemory) {
+			current.asked.clear();
+			current.saved = states;
+			return;
+		}
 		const changes: ItemStateChanges = new Map();
 		for (const [item, keys] of current.modes)
 			for (const [key, mode] of keys) {
@@ -98,5 +105,5 @@ export const useKeepItemStates = ({ home, kept, asks, limits }: ReturnType<typeo
 		current.list = list ?? null;
 		let present: Set<string> | undefined;
 		writePersistedItemStates(home, changes, list ? { ...list, has: (item) => (present ??= collectValues(source, new Set())).has(item) } : null, limits);
-	}, [home, kept, asks, limits, states, list, source]);
+	}, [home, kept, asks, limits, inMemory, states, list, source]);
 };

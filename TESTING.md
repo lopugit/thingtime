@@ -203,6 +203,48 @@ server Action with `appData: true`:
       says the app's own definitions are not included.
 - [ ] Desktop and 390 px, light and dark, and keyboard only.
 
+## Builder Edit on live data (2026-12-25)
+
+Run `test:builder-edit-live:browser` from `remix/` (add `-- <directory>` for
+screenshots, light and dark). It draws a synthetic app page in the real Builder
+at 1280px and 360px, and covers every point below except the last two.
+
+- [x] 2026-12-25: `/builder?mode=edit` shows all 51 rows of a list with their
+      data, only the matching branch of a condition, the `empty` part of an empty
+      list and no hidden block. The activation Action runs once and the mount
+      effect runs.
+- [x] 2026-12-25: Moving the pointer across 51 rows redraws no block.
+- [x] 2026-12-25: A click in row 30 selects the row template and outlines every
+      copy. Typing there edits `{item.name}`, and every row shows the result.
+- [x] 2026-12-25: With **Select**, clicks and keys do nothing to the page. Alt
+      and a click opens the other view. With **Interact**, controls and fields
+      work, but an Action says "Not run in Edit. Use View to run it.", a link
+      out is not followed, and the stored page state does not change.
+- [x] 2026-12-25: A block in the other branch, a hidden block and the row of an
+      empty list appear when chosen under **Blocks**, and go with **Back to
+      live** or Esc. The page's blocks do not change.
+- [x] 2026-12-25: Going to View does not run the activation again, keeps its
+      result, and may write. Layout and Builder draw the same parts as before.
+- [x] 2026-12-25: A page with **Fill the screen** keeps its frame in Edit, above
+      the Builder bar and, from 680px, beside the Inspector. The document does not
+      scroll; the page's own list does. A click in the scrolled list selects its
+      template, and the outline follows the scroll. Layout and Builder scroll.
+- [x] 2026-12-25: Clicks in link text while typing it do not follow the link.
+- [x] 2026-12-25: A `tt-dialog` that opens by itself leaves the Builder's bar,
+      Inspector and Save usable in Edit. In View it is modal. In Edit, Esc clears
+      the selection, then closes the last dialog unless it has `closeDisabled`.
+- [x] 2026-12-25: An empty box without a size stays that way in Edit, and has a
+      dashed box while it is selected.
+- [x] 2026-12-25: Query links, `$ui query` and `$ui back` used in Edit leave the
+      address and the stored page state alone; View starts from the stored state.
+- [x] 2026-12-25: Saving, and going through Layout, do not run the activation
+      again. Another activation setting does.
+- [x] 2026-12-25: The same text edit saves the same blocks from Edit and from
+      Builder, with `{item.name}` and never the drawn value.
+- [ ] A saved app page with a real map and real sources, signed in as its owner.
+- [ ] A shared page opened by a collaborator: reads stay read-only or wait for
+      consent, as in View.
+
 ## Editing Components in place (2026-12-18)
 
 - [x] 2026-12-18: In Edit with **Components** selected, the first click on a
@@ -370,8 +412,8 @@ page frame and footer at 1280px and 360px with a synthetic page and map SDK.
 - [ ] Moving from an app page to any other page restores scrolling and the footer.
 - [ ] A page without `viewport` looks and scrolls as before.
 - [ ] Builder, Page, **Fill the screen (app page)** is off by default. Ticking it
-      shows in View before saving, survives Save and reload, and unticking
-      clears it. Edit and Layout keep the scrolling canvas.
+      shows in Edit and View before saving, survives Save and reload, and unticking
+      clears it. Edit shows it too; Layout and Builder keep the scrolling canvas.
 - [ ] `fitPadding` keeps fitted points clear of a sheet and refits when its
       page-state value changes. `onMapClick` runs on the map background, never
       on a marker, even when its label reads the selection and redraws.
@@ -10598,6 +10640,20 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       again and recovers the Thing from History. A limited token or an app uses
       the id again for what it made, or deleted and may also change. What is
       deleted with a Thing goes back to its maker alone.
+- [ ] URL names (`api.thing-url-names` 1.0.0). Run `npm --prefix remix run
+      test:url-names` with `TT_SHARED_TEST_URL` of a disposable stack on a replica
+      set: set, move, release, two owners, resolve order, hidden and private
+      Things, limited tokens, generic writers. In a browser, open **URL name** from
+      a Thing's menu and in the Builder's page settings at desktop width and
+      360 px: save a name, one that another Thing has (**Move it here**), use
+      another in links, release. The address changes without a reload; `/p/<id>`,
+      `/p/<name>` and `/p/<username>/<name>` open the same page, and the owner's
+      address bar ends on `/p/<username>/<name>`. Nobody else's Thing opens at
+      `/thing/<username>/…`, also not one whose own id is that text.
+- [ ] Before a merge that touches ids, names, keys or their lookups, run these
+      by hand, because no workflow runs an integration suite: `test:url-names`,
+      `things/chosenId`, `webpages/nameLookups`, `webpages/nameRanking` and
+      `auth/tokenNames` (`*.integration.test.ts`), each with `TT_SHARED_TEST_URL`.
 - [ ] The integration suites wait for a short `retry-after` only
       (`app/tests/waitToRetry.ts`). For a longer one they empty the counters of
       `TT_SHARED_TEST_MONGO`, or stop with the name of that setting.
@@ -11240,6 +11296,18 @@ a label. Browse cards and `/things` tiles are LINKS, never armed controls.
 - [ ] In a Lopu chat with a message from an access token and one from an app,
       each run of bubbles has one quiet line below it, also at 360 px, and no
       **Retry / Continue** button. The owner's own messages have none.
+
+## What a credential reaches of chats and recordings (25 December 2026)
+
+- [ ] `credentialReach.integration.test.ts` passes on the disposable stack that
+      `tokenScopes.integration.test.ts` uses: chats, the direct chat
+      (opened first by a credential or by the owner), the owner's messages in a
+      chat that a credential started, deleting, and recordings with a read limit,
+      an audience and "only its own things"; chats, messages and their files as Things, over REST and MCP; posts, comments,
+      custom emojis and follows as Things; voice, transcript pages and receipts.
+- [ ] `test:pat-scopes` passes, and Settings → Token minter and Agent requests
+      show the description of **Chat with Lopu** and the line below the
+      permissions without overflow, also at 360 px.
 
 ## Lopu follows the token's scopes (24 December 2026)
 

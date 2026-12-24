@@ -297,7 +297,7 @@ JSON-LD comes from `downloadsSoftwareApplications` in
 | Toasts / notifications | `app/components/Lopu/useLopu.tsx` (`useLopu()`, `useLopuStream()`) — never raw Chakra `useToast` or `alert()` |
 | Layering (z-index) | `app/components/Things/transferLayers.ts` and the shared layer constants; never ad-hoc z-index escalation |
 | Page shell, nav clearance, drawers | `app/components/Layout/Main.tsx`, `app/components/Nav/*` (`--tt-nav-clearance`, safe-area vars) |
-| App pages (Webpage `viewport: "app"`) | `app/components/Layout/AppPageFrame.tsx` sizes the frame and hides the footer; `Builder/LiveWebpage.tsx` mounts it; the tick box is in `Builder/BuilderDrawer.tsx`. Test: `test:app-page:browser` |
+| App pages (Webpage `viewport: "app"`) | `app/components/Layout/AppPageFrame.tsx` sizes the frame and hides the footer; `Builder/LiveWebpage.tsx` mounts it, also in the Builder's Edit and View; the tick box is in `Builder/BuilderDrawer.tsx`. Test: `test:app-page:browser` |
 | App layout (what the root draws) | `app/schemas/thingtimeApp/appLayout.ts` (regions, frames, the built-in layout, `acceptAppLayout`) and `app/components/Shell/AppLayoutHost.tsx` (the region registry, each region's gate, and the host the root renders). `app/root.tsx` keeps only the providers and the values the gates read. Tests: `schemas/thingtimeApp/appLayout.test.ts` (`test:schemas`), `Shell/appLayoutRender.test.ts` (`test:nav`). |
 | Vercel Analytics | The `analytics` region in `Shell/AppLayoutHost.tsx` draws `VercelAnalytics`: `<Analytics />` on the web, nothing in the desktop app. Vercel serves `/_vercel/insights/*` only to its own deployments; the desktop app's local server answered the script with the HTML shell ("Unexpected token '<'" on every full load). Test: `Shell/vercelAnalytics.test.ts` (`test:nav`). |
 | Password surfaces | `app/root.tsx` keeps `/passwords/provider` in the focused authorization shell (the `popup` gate in `Shell/AppLayoutHost.tsx`); `/passwords` and `/settings/passwords` retain navigation while hiding floating assistant/developer launchers that can cover narrow credential controls. |
@@ -1561,6 +1561,18 @@ previous image during refresh. Account, data-plane, route and request changes
 fence responses and close obsolete dialogs. Run `test:things` for menu, link and
 editable-document contracts, then browser acceptance for desktop/mobile,
 selection, copy, error/retry, save/reload and nested Builder edits.
+
+## URL names
+
+`url-name` is a Thing verb for the owner of one Thing. Every menu calls
+`openUrlNames` in `Sharing/urlNames.client.ts`, and `Sharing/UrlNamesHost.tsx`
+(the `url-names` region of the app layout) shows the one dialog. The Builder's
+page settings show the same `Sharing/UrlNameControl.tsx` inline.
+`Sharing/useThingAddress.ts` reads the reference of `/p`, `/t` and `/thing`, and
+changes the owner's address bar to `<username>/<name>` without reading the Thing
+again. Read a pasted or saved link with `parseThingAddress` (`urlNameRules.ts`),
+never with a new pattern. Tests:
+`test:url-names`. See [URL names](../url-names.md).
 
 ## Copy this app
 

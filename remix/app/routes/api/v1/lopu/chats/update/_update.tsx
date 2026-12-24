@@ -5,7 +5,8 @@ import { isLopuAccessActor } from '~/api/utils/lopu/accessMode';
 import { getCurrentUser } from '~/api/utils/auth/getCurrentUser';
 import { json, readJsonBody } from '~/api/http';
 
-import { getScopedUser } from '~/api/utils/auth/scopedUser';
+import { getScopedActor } from '~/api/utils/auth/scopedUser';
+import { chatReach, shownChats } from '~/api/utils/lopu/credentialReach';
 import { updateLopuChat } from '~/api/utils/messenger/lopuChats';
 import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
 import { chatWriteLimitError, requireJsonContentType } from '../_chats';
@@ -15,7 +16,7 @@ import { chatWriteLimitError, requireJsonContentType } from '../_chats';
 // against the catalog; null resets a field to the catalog default). Unlike
 // /api/v1/chats/update no system message is inserted.
 export const action = async ({ request }: { request: Request }) => {
-	const user = await getScopedUser(request, 'lopu.chat');
+	const actor = await getScopedActor(request, 'lopu.chat'), user = actor?.user;
 	if (!user) {
 		return json({ ok: false, error: 'Unauthorized' }, { status: 401 });
 	}
@@ -27,6 +28,8 @@ export const action = async ({ request }: { request: Request }) => {
 	if (unsupported) return unsupported;
 	const body = await readJsonBody(request, 16 * 1024);
 	const input = body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
+	const outside = await chatReach(actor, input.chatId);
+	if (outside) return json({ ok: false, error: outside.error }, { status: outside.status });
 	let ownedPlan: OwnedPlanAdmission | null = null;
 	if (isChatGPTPlanProvider(input.providerId)) {
 		try { ownedPlan = (await resolveOwnedChatGPTPlan(request, user.id, input.providerId)).admission; }
@@ -37,5 +40,5 @@ export const action = async ({ request }: { request: Request }) => {
 	if (result.ok === false) {
 		return json({ ok: false, error: result.error }, { status: result.status });
 	}
-	return json(result);
+	return json({ ...result, chat: (await shownChats(actor, [result.chat]))[0] });
 };
