@@ -4,7 +4,7 @@ import { ChakraProvider } from '@chakra-ui/react';
 import { createBrowserRouter, RouterProvider, useLocation } from 'react-router';
 import { ThingtimeContext } from '../app/Providers/ThingtimeProvider';
 import { LiveWebpageView } from '../app/components/Builder/LiveWebpage';
-import type { UseWebpageDraft } from '../app/components/Builder/useWebpage';
+import { useWebpageDraft, type UseWebpageDraft } from '../app/components/Builder/useWebpage';
 import type { WebpageBlock } from '../app/components/Builder/webpageBlocks';
 
 const setup = new URLSearchParams(window.location.search);
@@ -67,9 +67,16 @@ function Fixture() {
 	return <LiveWebpageView builderPageId={edit ? 'fixture-activation' : undefined} draft={draft} />;
 }
 
+/** The real page read (stubbed in the browser script), so that a test counts it. */
+function SavedPage() {
+	const draft = useWebpageDraft({ kind: 'id', id: 'fixture-activation' }, { editable: true });
+	(window as any).editDraft = () => draft.setBlocks([...draft.blocks, { id: 'typed', type: 'element', tag: 'p', text: 'Not saved yet' }]);
+	return <LiveWebpageView draft={draft} />;
+}
+
 const router = createBrowserRouter([{
 	id: 'root', loader: () => ({ user: { id: 'fixture-owner', accountKind: 'user' }, dataPlane: 'home' }),
-	children: [{ path: '/p/:id', element: <Fixture /> }, { path: '/builder', element: <Fixture /> }]
+	children: [{ path: '/p/:id', element: setup.has('saved') ? <SavedPage /> : <Fixture /> }, { path: '/builder', element: <Fixture /> }]
 }]);
 const settings = { Everything: { thingtime: {}, loading: false, thingtimeRef: { current: {} }, setThingtime: () => {} } };
 createRoot(document.getElementById('root')!).render(<React.StrictMode><ChakraProvider>

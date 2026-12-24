@@ -350,6 +350,98 @@ async function exerciseReads() {
 		assert.equal(run.reads().filter(entry => entry === 'read-selected:daily').length, 1);
 		await run.close();
 	});
+	// The page itself was saved somewhere else after this tab read it.
+	const savedAt = count => `2026-11-08T11:5${count}:00.000Z`;
+	const savedPage = async ({ answers, reads = () => ({}), viewport = { width: 1280, height: 840 }, shot, edit = false, hold = false }) => {
+		const context = await browser.newContext({ viewport });
+		await context.addInitScript(() => {
+			window.errorSeen = false;
+			new MutationObserver(() => { if (document.body?.innerText.includes('Couldn’t run the page setup.')) window.errorSeen = true; })
+				.observe(document, { childList: true, subtree: true, characterData: true });
+		});
+		const page = await context.newPage(), revisions = [];
+		page.setDefaultTimeout(15000);
+		let count = 0, release = () => {};
+		const held = hold ? new Promise(done => { release = done; }) : Promise.resolve();
+		await page.route(origin + '/.well-known/thingtime-capabilities.json', route => route.fulfill({ json: {
+			schemaVersion: 1, origin, features: { 'api.webpages-resolve': { version: '1.99.0' }, 'api.actions-run': { version: '1.99.0' }, 'api.mongodb-endpoint': { version: '1.1.0' } }
+		} }));
+		await page.route(origin + '/api/v1/webpages/resolve?*', async route => {
+			// React's strict mode opens the page twice; reads count from the first run.
+			const at = revisions.length ? ++count : 0, { status = 200, updatedAt = savedAt(at) } = reads(at);
+			if (at) await held;
+			return route.fulfill({ status, json: status !== 200 ? { ok: false, error: 'Synthetic failure' } : { ok: true, source: 'user', components: [], page: {
+				id: 'fixture-activation', thingtime: ['webpage'], author: { id: 'fixture-owner' }, updatedAt, acl: ['tt:user'],
+				crystal: { name: 'Daily workspace',
+					activationAction: { action: 'fixture-ensure', cadence: 'day', timeZone: 'Australia/Melbourne', dayInput: 'day', queryResult: { selectedId: 'record.id' } },
+					blocks: [
+						{ id: 'title', type: 'element', tag: 'h1', text: 'Daily workspace' },
+						{ id: 'selected', type: 'element', tag: 'p', text: 'Selected: {result.name} ({state})', source: { action: 'read-selected', inputs: { id: '{query.selectedId}' } } }
+					] }
+			} } }).catch(() => {});
+		});
+		await page.route(origin + '/api/v1/actions/run', async route => {
+			const body = route.request().postDataJSON();
+			if (body.source !== 'activation') return route.fulfill({ json: { ok: true, status: 'ok', result: { name: body.inputs?.id || 'nothing' } } });
+			if (edit && !revisions.length) await page.evaluate(() => window.editDraft());
+			revisions.push(body.activationPageRevision);
+			const next = answers[Math.min(revisions.length, answers.length) - 1];
+			return route.fulfill({ status: next.status ?? 200, json: next.reply }).catch(() => {});
+		});
+		await page.goto(origin + '/p/fixture-activation?saved=1');
+		await page.getByRole('heading', { name: 'Daily workspace' }).waitFor();
+		const settled = async () => {
+			await page.getByText(/^Selected: (daily|nothing) \(ok\)$/).waitFor();
+			await status(page).waitFor({ state: 'hidden' });
+			await page.waitForTimeout(400);
+			if (shot) await page.screenshot({ path: join(screenshots, shot) });
+		};
+		if (!hold) await settled();
+		return { page, revisions, release, settled, pageReads: () => count, errorSeen: () => page.evaluate(() => window.errorSeen),
+			error: page.getByText('Couldn’t run the page setup.', { exact: true }), close: () => context.close() };
+	};
+	const changed = { status: 409, reply: { ok: false, error: 'The saved page changed.', reason: 'activation-page-changed' } }, done = { reply: answer };
+	for (const [width, height] of [[1280, 840], [360, 780]]) await check(`a page saved elsewhere, ${width}: one quiet page read, then one run`, async () => {
+		const run = await savedPage({ answers: [changed, done], viewport: { width, height }, shot: `page-changed-${width}.png` });
+		assert.deepEqual([run.revisions, run.pageReads(), await run.errorSeen()], [[savedAt(0), savedAt(1)], 1, false]);
+		await run.page.getByText('Selected: daily (ok)', { exact: true }).waitFor();
+		assert.equal(await run.page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false);
+		await run.close();
+	});
+	await check('a page saved elsewhere: the one quiet status stays while the page is read', async () => {
+		const run = await savedPage({ answers: [changed, done], hold: true });
+		await run.page.waitForTimeout(800);
+		assert.equal(run.pageReads(), 1);
+		assert.equal(await run.page.getByRole('status').filter({ visible: true }).count(), 1);
+		await status(run.page).waitFor();
+		run.release();
+		await run.settled();
+		assert.equal(await run.errorSeen(), false);
+		await run.close();
+	});
+	await check('a page saved elsewhere twice: two runs, then the error, and Retry reads the page', async () => {
+		const run = await savedPage({ answers: [changed, changed, changed, done] });
+		await run.error.waitFor();
+		assert.deepEqual([run.revisions, run.pageReads()], [[savedAt(0), savedAt(1)], 1]);
+		await run.page.getByRole('button', { name: 'Retry' }).click();
+		await run.page.getByText('Selected: daily (ok)', { exact: true }).waitFor();
+		await run.settled();
+		assert.deepEqual([run.revisions, run.pageReads(), await run.error.count()], [[savedAt(0), savedAt(1), savedAt(1), savedAt(2)], 2, 0]);
+		await run.close();
+	});
+	for (const [name, options, reads] of [
+		['the page read fails', { answers: [changed], reads: at => (at ? { status: 503 } : {}) }, 1],
+		['the page read has the same revision', { answers: [changed], reads: () => ({ updatedAt: savedAt(0) }) }, 1],
+		['unsaved edits', { answers: [changed], edit: true }, 1],
+		['a 409 without the reason', { answers: [{ status: 409, reply: { ok: false, error: 'The activation date changed. Reopen the page.' } }] }, 0],
+		['a run that stopped half way', { answers: [{ reply: { ok: true, status: 'error', error: 'The saved page activation changed before the Action finished' } }] }, 0]
+	]) await check(`${name}: one run, and the error stays`, async () => {
+		const run = await savedPage(options);
+		await run.error.waitFor();
+		assert.deepEqual([run.revisions, run.pageReads()], [[savedAt(0)], reads]);
+		assert.equal(await run.page.getByText('Not saved yet', { exact: true }).count(), options.edit ? 1 : 0);
+		await run.close();
+	});
 	const plain = await open(pagePath + '&unconfigured=1');
 	await plain.page.getByText('Selected: nothing (ok)', { exact: true }).waitFor();
 	await plain.page.getByText('Other: list-other', { exact: true }).waitFor();

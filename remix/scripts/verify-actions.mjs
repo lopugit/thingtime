@@ -449,6 +449,17 @@ const run = async () => {
 	check('activation refuses caller-supplied inputs and shared-root execution',
 		(await activate(activationPage, alice, { inputs: { day: '2000-01-01' } })).status === 400 &&
 		(await activate(activationPage, alice, { sharedRoot: activationPage.id })).status === 403);
+	const editedPage = await createActivationPage(dailyActionId);
+	const edit = (body) => api('/api/v1/things/update', { cookie: alice.cookie, method: 'POST', body: { id: editedPage.id, ...body } });
+	const reasonOf = ({ status, body }) => [status, body?.reason ?? null];
+	const renamed = await edit({ crystal: { ...editedPage.crystal, name: 'Saved elsewhere' } });
+	const staleEdit = await activate(editedPage), freshEdit = await activate(renamed.body.thing);
+	await edit({ acl: ['tt:all'] });
+	const opened = await activate(editedPage);
+	check('only a page that was saved again and can still run says activation-page-changed',
+		JSON.stringify([reasonOf(staleEdit), freshEdit.body?.status, reasonOf(opened), reasonOf(await activate(activationPage, alice, { activationOnceKey: '2000-01-01' }))]) ===
+			'[[409,"activation-page-changed"],"ok",[409,null],[409,null]]',
+		JSON.stringify([staleEdit, freshEdit.body?.status, opened]).slice(0, 600));
 	const publicActivationPage = await createActivationPage(dailyActionId, ['tt:all']);
 	check('activation refuses another viewer or public page',
 		(await activate(activationPage, bella)).status === 409 && (await activate(publicActivationPage)).status === 409);
