@@ -356,6 +356,27 @@ JSON. Run `npm --prefix remix run test:dependencies`, which includes
       `unpatched: @workflow/builders@4.1.6`; a plain run forces one relink,
       after which the marker is present and the steps-bundle test passes.
 
+## Stopping the built server (2026-12-25)
+
+`node .output/server/index.mjs` gets its SIGTERM and SIGINT handling from
+`srvx`, the HTTP server inside Nitro. It closed the port but did not end the
+process, so an open MongoDB pool kept stopped servers alive.
+`remix/patches/srvx@0.11.22.patch` ends the process after the graceful close.
+Run `npm --prefix remix run test:dependencies`, which includes
+`scripts/server-stop.test.mjs` and needs no build. A server that starts with
+`CI` or `TEST` set has no graceful stop; the signal ends it at once.
+
+- [x] 2026-12-25: SIGTERM and SIGINT end the server with exit code 0 while a
+      database connection is open. The test fails on the unpatched `srvx`.
+- [x] 2026-12-25: a request that is open when the signal arrives gets its full
+      answer before the server ends. A request that never finishes is cut off
+      at the time limit (5 seconds, or `SERVER_SHUTDOWN_TIMEOUT`).
+- [x] 2026-12-25: the built server with a disposable MongoDB replica set: after
+      a sign-up, SIGTERM and SIGINT each end it with exit code 0. A second
+      sign-up whose body is still being sent completes with status 200 first.
+- [x] 2026-12-25: the `vercel` and `node_middleware` (desktop) server builds
+      do not contain this signal handler.
+
 ## Builder lists, scrolling and transitions (2026-12-12)
 
 Run `npm --prefix remix run test:builder-lists:browser`, `test:components`,

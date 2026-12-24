@@ -40,3 +40,8 @@ onlyBuiltDependencies:
 # JSON as the production build already does. Drop it once upstream does the same.
 patchedDependencies:
   '@workflow/builders@4.1.6': patches/@workflow__builders@4.1.6.patch
+  # srvx owns SIGTERM and SIGINT for the built server (Nitro's node-server
+  # preset). It closes the port but never ends the process, so an open MongoDB
+  # pool kept stopped servers alive. The patch exits after the graceful close.
+  # Drop it once upstream does the same.
+  'srvx@0.11.22': patches/srvx@0.11.22.patch

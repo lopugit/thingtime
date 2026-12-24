@@ -1,0 +1,25 @@
+diff --git a/dist/_chunks/_plugins.mjs b/dist/_chunks/_plugins.mjs
+index 0316da1..7da2a1e 100644
+--- a/dist/_chunks/_plugins.mjs
++++ b/dist/_chunks/_plugins.mjs
+@@ -31,7 +31,9 @@ const gracefulShutdownPlugin = (server) => {
+ 		if (isClosed) return;
+ 		w(red("\x1B[2K\rForcibly closing connections...\n"));
+ 		isClosed = true;
+-		await server.close(true);
++		// Thingtime: the time limit is over, so do not wait for background work.
++		server.close(true).catch(() => {});
++		globalThis.process.exit(0);
+ 	};
+ 	const shutdown = async () => {
+ 		if (isClosing || isClosed) return;
+@@ -45,7 +47,8 @@ const gracefulShutdownPlugin = (server) => {
+ 			if (await Promise.race([closePromise.then(() => true), new Promise((r) => setTimeout(() => r(false), 1e3))])) {
+ 				w("\x1B[2K\r" + green("Server closed successfully.\n"));
+ 				isClosed = true;
+-				return;
++				// Thingtime: an open database pool or timer would keep the process alive.
++				globalThis.process.exit(0);
+ 			}
+ 		}
+ 		w("\x1B[2K\rGraceful shutdown timed out.\n");
