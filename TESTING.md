@@ -219,6 +219,9 @@ at 1280px and 360px, and covers every point below except the last two.
 - [x] 2026-12-25: Choosing **Interact** hides the selected block's toolbar at
       1280px and 360px, so every control below it takes a tap. The block stays
       selected, and **Select** shows the toolbar again.
+- [x] 2026-12-25: On a map that groups markers, Alt and a click on a group zooms
+      in until the markers come apart. When no zoom can part them, it opens
+      their grid over the map. Without Alt, the click only selects.
 - [x] 2026-12-25: Moving the pointer across 51 rows redraws no block.
 - [x] 2026-12-25: A click in row 30 selects the row template and outlines every
       copy. Typing there edits `{item.name}`, and every row shows the result.

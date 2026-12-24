@@ -45,22 +45,35 @@ const vite = await createServer({
 const installSdk = () => {
 	window.mapboxgl = {
 		Map: class {
+			// Longitude 145, latitude -37 at 40, 40 until a press zooms to its markers.
+			view = { zoom: 10, lng: 145, lat: -37, x: 40, y: 40 }; markers = new Set(); moved = new Set();
 			constructor({ container }) { this.container = container; container.style.cssText += 'position:relative;background:#cfe3d4'; }
-			addControl() {} on(event, callback) { if (event === 'load') queueMicrotask(callback); } off() {}
+			addControl() {} on(event, callback) { if (event === 'load') queueMicrotask(callback); if (event === 'move' || event === 'moveend') this.moved.add(callback); } off(event, callback) { this.moved.delete(callback); }
 			getContainer() { return this.container; } getCanvasContainer() { return this.container; } jumpTo() {} resize() {} getSource() {} remove() {}
-			getZoom() { return 10; } project([lng, lat]) { return { x: 40 + (lng - 145) * 1000, y: 40 - (lat + 37) * 1000 }; } unproject([x, y]) { return [145 + (x - 40) / 1000, -37 - (y - 40) / 1000]; }
-			cameraForBounds(bounds, { maxZoom }) { return { zoom: maxZoom }; } fitBounds(bounds, { linear } = {}) { if (linear) window.fixtureZooms = (window.fixtureZooms || 0) + 1; }
+			getZoom() { return this.view.zoom; } getScale() { return 1000 * 2 ** (this.view.zoom - 10); }
+			project([lng, lat]) { return { x: this.view.x + (lng - this.view.lng) * this.getScale(), y: this.view.y - (lat - this.view.lat) * this.getScale() }; }
+			unproject([x, y]) { return [this.view.lng + (x - this.view.x) / this.getScale(), this.view.lat - (y - this.view.y) / this.getScale()]; }
+			// As close as shows the markers 100px apart, and no closer than asked.
+			cameraForBounds({ points }, { maxZoom }) { const lngs = points.map(([lng]) => lng); return { zoom: Math.min(maxZoom, 10 + Math.log2(100 / (Math.max(...lngs) - Math.min(...lngs)) / 1000)) }; }
+			fitBounds(bounds, { linear, ...options } = {}) {
+				if (!linear) return; // the first fit of a map
+				const { points } = bounds, middle = (at) => points.reduce((sum, point) => sum + point[at], 0) / points.length;
+				this.view = { zoom: this.cameraForBounds(bounds, options).zoom, lng: middle(0), lat: middle(1), x: 100, y: 120 };
+				window.fixtureZoom = this.view.zoom;
+				for (const marker of this.markers) marker.place();
+				for (const callback of this.moved) callback();
+			}
 		},
 		NavigationControl: class {},
-		LngLatBounds: class { extend() {} isEmpty() { return false; } },
+		LngLatBounds: class { points = []; extend(point) { this.points.push(point); } isEmpty() { return false; } },
 		Marker: class {
 			constructor({ element }) { this.element = element; }
 			place() { if (this.map) { const { x, y } = this.map.project(this.at); this.element.style.cssText += `position:absolute;left:${x}px;top:${y}px`; } return this; }
 			setLngLat(at) { this.at = at; return this.place(); }
 			getLngLat() { return this.at; }
-			addTo(map) { this.map = map; map.container.append(this.element); return this.place(); }
+			addTo(map) { this.map = map; map.markers.add(this); map.container.append(this.element); return this.place(); }
 			getElement() { return this.element; }
-			remove() { this.element.remove(); }
+			remove() { this.map?.markers.delete(this); this.element.remove(); }
 		}
 	};
 };
@@ -394,7 +407,7 @@ async function exercise(context, profile) {
 	assert.equal(await at('stops-label').count(), 1, 'the overlap part is not drawn in each marker');
 	await press(at('stops-label'));
 	await selected('stops-label');
-	assert.equal(await page.evaluate(() => window.fixtureZooms || 0), 0, 'selecting does not zoom');
+	assert.equal(await page.evaluate(() => window.fixtureZoom), undefined, 'selecting does not zoom');
 	await shot('overlap-selected');
 	await press(at('stop').first());
 	await selected('stop');
@@ -403,7 +416,24 @@ async function exercise(context, profile) {
 	await selected('stops-label');
 	assert.equal(await page.getByTestId('builder-back-to-live').count(), 0, 'it is on the page already');
 	await press(at('stops-label'), { modifiers: ['Alt'] });
-	assert.equal(await page.evaluate(() => window.fixtureZooms), 1, 'Alt uses the map');
+	await at('stops-label').waitFor({ state: 'detached' });
+	assert.ok(await page.evaluate(() => window.fixtureZoom) > 13, 'Alt zooms the map in');
+	assert.equal(await at('stop').count(), 3, 'the markers come apart');
+	await shot('overlap-zoomed');
+
+	// Markers in one place never come apart, so a press shows them over the map.
+	await page.goto(origin + '/builder?mode=edit&overlap=same');
+	await text('2 stops').waitFor();
+	await inspector.waitFor();
+	const opened = page.locator('[data-tt-map-overlap][data-side="open"]');
+	await press(at('stops-label'));
+	await selected('stops-label');
+	assert.equal(await opened.count(), 0, 'selecting opens no grid');
+	await press(at('stops-label'), { modifiers: ['Alt'] });
+	await opened.waitFor();
+	assert.equal(await opened.locator('[data-block-id="stop"]').count(), 2);
+	assert.equal(await page.evaluate(() => window.fixtureZoom), undefined, 'the map does not zoom');
+	await shot('overlap-grid');
 	await page.goto(origin + '/builder?mode=edit&extras');
 	await text('Read this first').waitFor();
 	await inspector.waitFor();

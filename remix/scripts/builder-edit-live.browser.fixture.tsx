@@ -100,6 +100,8 @@ const overlap = [
 		{ id: 'stops-label', type: 'element', tag: 'span', part: 'overlap', text: '{markerGroup.count} stops' }
 	] }
 ] as WebpageBlock[];
+// The two in one place, on a map with no room for their grid.
+const overlapSame = overlap.map((block) => ({ ...block, css: { width: '120px' }, props: { ...block.props, height: 60, points: ['Stop 1', 'Stop 2'].map((label) => ({ id: label, coordinates: [145.02, -36.99], label })) } })) as WebpageBlock[];
 const componentsByRef = { 'fixture-chip': { id: 'fixture-chip', thingtime: ['component'], crystal: {
 	name: 'Street', args: [{ name: 'street', type: 'string' }], render: { tag: 'span', children: [{ tag: 'em', children: ['{street}'] }] }
 } } };
@@ -107,7 +109,7 @@ const componentsByRef = { 'fixture-chip': { id: 'fixture-chip', thingtime: ['com
 function Fixture() {
 	const [search] = React.useState(() => new URLSearchParams(window.location.search));
 	const fills = search.has('app');
-	const saved = fills ? app : search.has('extras') ? extras : search.has('overlap') ? overlap : ordinary;
+	const saved = fills ? app : search.has('extras') ? extras : search.get('overlap') === 'same' ? overlapSame : search.has('overlap') ? overlap : ordinary;
 	const [revision, setRevision] = React.useState(0);
 	const [setup, setSetup] = React.useState('fixture-today');
 	(window as any).fixtureSetup = setSetup;
