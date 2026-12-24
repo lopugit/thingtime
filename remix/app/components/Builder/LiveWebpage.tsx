@@ -355,7 +355,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 				<Box width="100%" minWidth={0} boxSizing="border-box" flex="1" sx={appFrame ? APP_PAGE_CHAIN_SX : undefined}>
 					{sourcedCutoff ? <RefreshWebpageActivationSchedule refresh={draft.refresh} /> : null}
 					{activation && page?.updatedAt ? <WebpageActivation binding={activation} revision={page.updatedAt} scheduleRevision={schedule?.revision}
-						refreshSchedule={sourcedCutoff ? draft.refresh : undefined} /> : sourcedCutoff && !draft.loading ? (
+						refreshPage={draft.refresh} landedReads={draft.landedReads} refreshSchedule={sourcedCutoff ? draft.refresh : undefined} /> : sourcedCutoff && !draft.loading ? (
 						<Flex align="center" gap={2} px={3} py={1} wrap="wrap">
 							<Text role="status" fontSize="sm">Page setup needs its saved schedule.</Text>
 							<Button size="xs" variant="ghost" onClick={draft.refresh}>Retry</Button>

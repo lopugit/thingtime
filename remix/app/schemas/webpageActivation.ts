@@ -106,6 +106,18 @@ export function parseWebpageActivation(value: unknown): WebpageActivation | null
 
 export const isPrivateActivationPage = (acl: unknown) => Array.isArray(acl) && acl.length === 1 && acl[0] === 'tt:user';
 
+/** The activation of a saved page for the run that was asked for, or null when that page may not
+ * run it. `changed`: it may, but the page was saved after the caller read it. */
+export function savedPageActivation(
+	page: { id: string; author?: { id?: string } | null; thingtime: string[]; acl?: unknown; updatedAt?: string; executionHeld?: boolean; crystal: Record<string, unknown> },
+	asked: { userId: string; pageId: string; action: unknown; revision: string }
+): { binding: WebpageActivation; changed: boolean } | null {
+	if (page.id !== asked.pageId || page.author?.id !== asked.userId || !page.thingtime.includes('webpage') ||
+		!isPrivateActivationPage(page.acl) || page.crystal.siteRoute || page.executionHeld) return null;
+	const binding = parseWebpageActivation(page.crystal.activationAction);
+	return binding?.action === asked.action ? { binding: binding!, changed: page.updatedAt !== asked.revision } : null;
+}
+
 export function webpageActivationKey(config: ResolvedWebpageActivation, time = Date.now()): string {
 	if (config.cadence === 'open') return 'open';
 	const clock = civilClock(config.timeZone);
