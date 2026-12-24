@@ -113,10 +113,47 @@ you edit here" note, but are not applied (`BUILDER_EDIT_INERT_PROPS` in
 | `inert` | Clicks would pass through, so the block could not be selected |
 | `draggable` | Would start a native drag instead of a selection or text edit |
 
-`autoFocus` and `autoPlay` are also off in `static`. Edit mode already shows
-`hidden` blocks, opens `details` and dialogs, and runs no `tt-effect` or
-`data-tt-reveal` scrolling. To add a prop that should only act on the live page,
-add it to that list.
+`autoFocus` and `autoPlay` are also off in `static`. To add a prop that should
+only act on the live page, add it to that list.
+
+The Builder bar has four modes (`Builder/seamlessMode.ts`):
+
+| Mode | What it draws | What runs |
+| --- | --- | --- |
+| View | The live page | Everything |
+| Edit | The live page: the matching branch of each condition, every list row, hidden blocks hidden | Sources, `tt-effect`, the page activation |
+| Layout | The parts of the page: every branch, one row template for each list, hidden blocks, open `details` and dialogs | Block sources |
+| Builder | The same parts | Nothing |
+
+In Edit a click selects. The click never reaches the page, its fields take no
+keys, and a click in any row selects the block that draws every row. Hold Alt
+(Option) for one click, or choose **Interact**, to use the page instead, for
+example to open the view you want to edit. While you use the page from Edit:
+
+- Page state and item state stay in memory. They start from what the browser has
+  stored (`persist`) and are never written back. Query links, `$ui query` and
+  `$ui back` change that state too, not the address.
+- No Action runs from a click, a key or a field change, because nothing tells an
+  Action that only reads from one that writes. `$install`, search, app commands
+  and links that leave the page do not run either.
+- Dialogs open over the page but are not modal, so the Builder's controls work.
+  Esc clears the selection, then closes the last dialog unless it has
+  `closeDisabled`.
+- Comments, uploads, service workspaces and native screens can only be selected.
+
+A block that the page does not draw now, such as one in the other branch of a
+condition, can be selected in **Blocks** or the block path. Edit then draws it
+until you clear the selection or choose **Back to live**. This is never saved.
+
+The activation runs once while the Builder has the page open, also after a save.
+A page with **Fill the screen** keeps its frame in Edit, sized to the area above
+the Builder bar and beside the Inspector (on a phone the Inspector covers it).
+Such a page has no "Add a block" line below it: use the + in the block toolbar.
+An empty container without a size gets a dashed box while it is selected.
+
+Edit draws through View's render path. `liveCanvasGuard.ts` takes the clicks and
+keys before the page does, and `liveSelection.ts` finds the drawn copies of a
+block. Outlines come from a style sheet, so hovering redraws no block.
 
 ## D. Routing, query state, overlays
 

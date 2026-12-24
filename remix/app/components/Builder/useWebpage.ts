@@ -42,7 +42,7 @@ export type WebpageTarget =
 	| { kind: 'global' };
 
 export type ResolvedWebpage = {
-	page: { id: string; executionHeld?: boolean; crystal: WebpageCrystal; author?: { id?: string } | null; updatedAt?: string; acl?: string[]; linkKey?: string; timelineHeadId?: string } | null;
+	page: { id: string; executionHeld?: boolean; crystal: WebpageCrystal; author?: { id?: string; username?: string } | null; updatedAt?: string; acl?: string[]; linkKey?: string; urlName?: string; timelineHeadId?: string } | null;
 	source: 'user' | 'system' | null;
 	componentsByRef: ComponentsByRef;
 	activationSchedule?: { cutoffTime: string; revision: string };

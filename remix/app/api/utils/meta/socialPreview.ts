@@ -2,6 +2,7 @@
 // projection powers both the Open Graph text tags and the image-card renderer,
 // so a social preview cannot reveal anything the public page does not reveal.
 
+import { parseThingAddress, urlNamePath } from '../things/urlNameRules';
 import { pageTitle } from '../../../utils/pageTitle';
 import { automaticRoutePreview } from '../../../utils/automaticRoutePreview';
 import { inferPublicWebpageContent } from './publicWebpageContent';
@@ -317,12 +318,17 @@ export const socialMediaVariant = (value: unknown): Extract<SocialPreviewVariant
 	}
 };
 
+// A public Thing with a chosen name has one canonical address: the full name.
+const namedPath = (path: string, thing: { thingtime: string[]; urlName?: string; author?: { username?: string } | null }): string =>
+	thing.urlName && thing.author?.username ? urlNamePath(thing.thingtime, thing.urlName, thing.author.username) : path;
+
 /** Already-authorized stored presentation only. Public page Components and
  * managed media are inferred without running Actions or loading source data. */
 export const socialPreviewFromPublicWebpage = (path: string, result: ResolveWebpageResult): SocialPreview => {
 	const fallback = staticSocialPreview(path);
 	if (!result.ok || !result.page) return fallback;
 	const page = result.page;
+	path = namedPath(path, page);
 	const content = inferPublicWebpageContent(result);
 	const name = content.overrides.title || content.title || 'A page';
 	const description = content.overrides.description || content.description || 'A published page made with Thingtime.';
@@ -585,7 +591,10 @@ const mediaPreview = async (path: string, id: string): Promise<SocialPreview> =>
 const thingPreview = async (path: string, id: string): Promise<SocialPreview> => {
 	const fallback = staticSocialPreview(path);
 	const { getThing, viewerOf } = await import('../things/things');
-	const result = await getThing(viewerOf(null), id);
+	const { thingIdForReference } = await import('../things/urlNames');
+	const found = await thingIdForReference(viewerOf(null), id);
+	if (found === null) return fallback;
+	const result = await getThing(viewerOf(null), found);
 	if (result.ok === false) return fallback;
 	// A /thing/:id that resolves to a post/comment/attachment gets the richer
 	// post card — from THIS result, never a second getThing for the same id.
@@ -600,7 +609,7 @@ const thingPreview = async (path: string, id: string): Promise<SocialPreview> =>
 		indexable: thing.acl?.includes('tt:all') === true,
 		kind: 'thing',
 		variant: 'thing',
-		path,
+		path: namedPath(path, thing),
 		title: `${truncateSocialText(title, TITLE_MAX)} on ${SITE_NAME}`,
 		description: truncateSocialText(description, DESCRIPTION_MAX),
 		eyebrow: `THINGTIME · ${kind.toUpperCase()}`,
@@ -616,18 +625,10 @@ const thingPreview = async (path: string, id: string): Promise<SocialPreview> =>
 const resolveSocialPreviewContent = async (origin: string, pathInput: string): Promise<SocialPreview> => {
 	const path = normaliseSocialPreviewPath(pathInput);
 	try {
-		const postMatch = path.match(/^\/post\/([^/]+)\/?$/);
-		if (postMatch) return await postPreview(path, decodeURIComponent(postMatch[1]));
 		const profileMatch = path.match(/^\/profile\/([^/]+)\/?$/);
 		if (profileMatch) return await profilePreview(path, decodeURIComponent(profileMatch[1]));
-		const mediaMatch = path.match(/^\/media\/([^/]+)\/?$/);
-		if (mediaMatch) return await mediaPreview(path, decodeURIComponent(mediaMatch[1]));
-		const webpageMatch = path.match(/^\/p\/([^/]+)\/?$/);
-		if (webpageMatch) return await webpagePreview(path, decodeURIComponent(webpageMatch[1]));
-		const deployedMatch = path.match(/^\/t\/([^/]+)\/?$/);
-		if (deployedMatch) return await webpagePreview(path, decodeURIComponent(deployedMatch[1]));
-		const thingMatch = path.match(/^\/thing\/([^/]+)\/?$/);
-		if (thingMatch) return await thingPreview(path, decodeURIComponent(thingMatch[1]));
+		const address = parseThingAddress(path);
+		if (address) return await { p: webpagePreview, t: webpagePreview, thing: thingPreview, post: postPreview, media: mediaPreview }[address.base](path, address.reference);
 	} catch {
 		// A malformed or unavailable public target receives the safe generic card.
 	}

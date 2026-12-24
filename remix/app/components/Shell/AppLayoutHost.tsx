@@ -21,6 +21,7 @@ import { InterfaceSyncHost } from '../Nav/InterfaceSyncHost';
 import { DrawerSystem } from '../Nav/Drawer/DrawerSystem';
 import { CopyAppHost } from '../Builder/CopyAppHost';
 import { SharePreviewHost } from '../Sharing/SharePreviewHost';
+import { UrlNamesHost } from '../Sharing/UrlNamesHost';
 import { TimelineHost } from '../Timeline/TimelineHost';
 import { ThingReplicaSyncHost } from '~/storage/ThingReplicaSyncHost';
 import { DevKit } from '../DevKit/DevKit';
@@ -100,6 +101,7 @@ export const APP_REGION_COMPONENTS: Record<AppRegionKey, Region> = {
 	timeline: region('timeline', live, () => <TimelineHost />),
 	'replica-sync': region('replica-sync', live, (app) => <ThingReplicaSyncHost ownerId={app.nativeOwner} generation={app.generation} dataPlane={app.dataPlane} />),
 	'share-preview': region('share-preview', live, () => <SharePreviewHost />),
+	'url-names': region('url-names', live, () => <UrlNamesHost />),
 	'copy-app': region('copy-app', live, () => <CopyAppHost />),
 	'visual-settings': region('visual-settings', always, () => <VisualSettingsHost />),
 	'browser-extension': region('browser-extension', (app) => app.mounted, () => <BrowserExtensionAccountBridge />),

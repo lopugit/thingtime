@@ -15,6 +15,10 @@ import { useWebpageRuntime } from './webpageRuntime';
 
 type State = { identity: object; binding: string; key: string; phase: 'running' | 'error' | 'done'; attempts: number; scheduleChanged?: boolean; rereading?: boolean };
 
+/** The result of a page's activation while the Builder has the page open. Saving
+ * the page and going through Layout or Builder do not open it again. */
+export type ActivationSession = { current: { page: string; key: string; query: ReturnType<typeof webpageActivationQuery> } | null };
+
 export function RefreshWebpageActivationSchedule({ refresh }: { refresh: () => void }) {
 	const { last } = useWebpageRuntime();
 	const refreshed = React.useRef<typeof last>(null);
@@ -36,13 +40,13 @@ export function RefreshWebpageActivationSchedule({ refresh }: { refresh: () => v
 	return null;
 }
 
-export function WebpageActivation({ binding, revision, scheduleRevision, refreshPage, landedReads, refreshSchedule }: {
-	binding: ActivationBinding; revision: string; scheduleRevision?: string; refreshPage: () => void; landedReads?: number; refreshSchedule?: () => void
+export function WebpageActivation({ binding, revision, scheduleRevision, refreshPage, landedReads, refreshSchedule, session }: {
+	binding: ActivationBinding; revision: string; scheduleRevision?: string; refreshPage: () => void; landedReads?: number; refreshSchedule?: () => void; session?: ActivationSession
 }) {
 	const runtime = useWebpageRuntime();
 	const dataPlane = useDataPlane();
 	const api = useApi();
-	const bindingKey = JSON.stringify([binding, revision, scheduleRevision]);
+	const bindingKey = JSON.stringify([binding, session ? null : revision, scheduleRevision]);
 	const [visibleState, setVisibleState] = React.useState<State | null>(null);
 	const runState = React.useRef<State | null>(null);
 	const attempted = React.useRef<{ identity: object; binding: string; keys: Set<string> } | null>(null);
@@ -54,12 +58,21 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 	// The identity whose first run was already due; that one alone can leave
 	// sources as they are, because they were read just before it.
 	const opened = React.useRef<object | null>(null);
-	const { identity, pageId, settleActivation } = runtime;
+	const { identity, pageId, settleActivation, edit } = runtime;
+	// Another mode of the Builder starts new page state without opening the page
+	// again, so the last result is applied once more.
+	const sessionPage = JSON.stringify([pageId, runtime.viewer.id, dataPlane, bindingKey]);
+	const done = () => (session?.current?.page === sessionPage ? session.current : null);
+	React.useEffect(() => {
+		const last = done();
+		if (last?.key === webpageActivationKey(binding)) current.current.runtime.applyActivationQuery(last.query);
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- only a change of mode
+	}, [edit, identity]);
 
 	React.useEffect(() => {
 		if (!pageId || !dataPlane || !runtime.viewer.signedIn || runtime.sharedRun) return;
 		if (attempted.current?.identity !== identity || attempted.current.binding !== bindingKey)
-			attempted.current = { identity, binding: bindingKey, keys: new Set() };
+			attempted.current = { identity, binding: bindingKey, keys: new Set(done() ? [done()!.key] : []) };
 		const attemptedKeys = attempted.current.keys;
 		const interrupted = runState.current;
 		if (interrupted?.identity === identity && interrupted.binding === bindingKey && interrupted.phase === 'error')
@@ -135,7 +148,10 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 					if (webpageActivationKey(binding) === key) {
 						// This captured setter cannot affect a different navigation
 						// generation; it also ignores manually selected query keys.
-						runtime.applyActivationQuery(webpageActivationQuery(binding, result.result));
+						// Only a change between Edit and View keeps the result.
+						const query = webpageActivationQuery(binding, result.result);
+						if (session) session.current = { page: sessionPage, key, query };
+						(current.current.runtime.edit === runtime.edit ? runtime : current.current.runtime).applyActivationQuery(query);
 						// Refresh reads once after the activation; they cannot re-arm it.
 						// A first run that changed no data leaves the rest as they are:
 						// a source whose inputs changed, or that waited, reads anyway.

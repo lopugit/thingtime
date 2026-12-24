@@ -3,6 +3,7 @@ import React from 'react';
 import { activityInterval, clearActivityInterval } from '~/activity/activityManager';
 import { chordMatches, effectBurstStopped, effectInput, effectSpec, focusStayedInside, scrollCrossed, scrollRatio, stepsScroll, typingTarget } from '../Actions/effectTriggers';
 import { ComponentLocalControl, NativeControlsEnabled } from './NativeComponentControls';
+import { useStableWebpageRuntime } from './webpageRuntime';
 
 const propsKey = (props: Record<string, unknown> | undefined): string => {
 	try {
@@ -37,6 +38,7 @@ const applePlatform = (): boolean => {
 export function ComponentEffect({ props, children }: { props?: Record<string, unknown>; children?: React.ReactNode }) {
 	const enabled = React.useContext(NativeControlsEnabled);
 	const local = React.useContext(ComponentLocalControl);
+	const { edit } = useStableWebpageRuntime();
 	const key = propsKey(props);
 	// eslint-disable-next-line react-hooks/exhaustive-deps -- props are compared by value
 	const spec = React.useMemo(() => effectSpec(props), [key]);
@@ -259,6 +261,8 @@ export function ComponentEffect({ props, children }: { props?: Record<string, un
 		const listener = (event: Event) => {
 			const press = event as KeyboardEvent;
 			if (press.defaultPrevented || press.isComposing) return;
+			// In the Builder's Edit mode a key belongs to the editor unless the person interacts with the page.
+			if (edit && !edit.interacting.current) return;
 			if (!inFields && press.key !== 'Escape' && typingTarget(press.target)) return;
 			if (!chords.some((chord) => chordMatches(chord, press, apple))) return;
 			if (preventDefault) press.preventDefault();
@@ -267,7 +271,7 @@ export function ComponentEffect({ props, children }: { props?: Record<string, un
 		};
 		target.addEventListener('keydown', listener);
 		return () => target.removeEventListener('keydown', listener);
-	}, [active, on, scope, chords, preventDefault, inFields, skipRepeat]);
+	}, [active, on, scope, chords, preventDefault, inFields, skipRepeat, edit]);
 
 	const wraps = on === 'visible' || on === 'hidden' || on === 'focus' || on === 'blur' || on === 'scroll' || (on === 'key' && scope === 'self');
 	if (!wraps) return <>{children}</>;

@@ -144,6 +144,8 @@ export const CONTROL_PLANE_STORAGE_THINGTIMES = [
   'account-link',
   // which saved badge Thing an admin gave to which user (api/utils/badges/)
   'user-badge',
+  // a chosen name in a Thing's address (api/utils/things/urlNames.ts)
+  'url-name',
   // the Lopu model catalog: system-owned control docs seeded from code
   // (api/utils/ai/models.ts), never user content
   'ai-model',
