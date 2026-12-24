@@ -218,6 +218,35 @@ Things the token can read, and `things.ensure` keeps a row of the token's own
 when it cannot read the shared one. To let a limited token run an Action, share
 the Action and the schemas it uses with the token.
 
+## Names a limited token may save
+
+Some Things answer to a name: an Action, Component or page to its key, a schema
+to its name, a page to its route, and an app folder to `metadata.suiteKey`. A
+token with `onlyCreatedThings`, `sandboxReads` or one audience, or without
+`things.update`, may save such a
+name, or choose it as the id of a new Thing, only when no other Thing of the
+owner carries it, or when the token may change every Thing that does. The names
+of built-in apps, `siteRoute` and the `site-global` page are not available to
+it. Anything else answers 403 with one text, whether or not the token can read
+the other Thing.
+
+The check runs on every save (`things`, `things/update`, `things/acl` and the
+GET bridge), so it also refuses an update that keeps a name the owner has used
+since. A Thing that already carries a built-in name keeps it, so the owner can
+let a token change a part of an installed app. Tokens without a limit and
+the owner's sessions are not checked (`api.things` 1.86.2).
+
+An app connected through Login with Thingtime follows the same rule when it may
+only create, or when it holds only its own data (`app-data`), so it may be
+refused a name that its owner uses. An app that holds only its own data can
+still save its own existing schema under the same name. No limited token or app
+can add a name that is the id of somebody else's Thing of that kind. An app or
+an MCP connection that may change all account Things counts as a token without
+a limit. A person who may edit a Thing of somebody else cannot add,
+change or remove its name, and can raise its `version` only when the owner has
+no other Thing with that name, or shares that one for editing too. Code:
+`remix/app/api/utils/things/tokenNames.ts`.
+
 ## Where the code lives
 
 | Concern | Path |
@@ -230,6 +259,7 @@ the Action and the schemas it uses with the token.
 | Request presets and parsing (pure) | `remix/app/api/utils/agents/tokenRequestCore.ts` |
 | Request storage, decisions, token issue | `remix/app/api/utils/agents/tokenRequests.ts` |
 | Routes | `routes/api/v1/user-request-token/`, `user-request-token-status/`, `tokens/requests/` |
+| Names a limited token may save | `remix/app/api/utils/things/tokenNames.ts` |
 | Read fence | `remix/app/api/utils/things/relationalAcl.ts`, `things.ts`, `auth/patTokens.ts` |
 | Page and dialog | `remix/app/components/AgentRequests/*`, `remix/app/routes/agent-requests.tsx` |
 | Rate limits | `agent-requests.*` in `remix/app/api/utils/rateLimit/config.ts` |
