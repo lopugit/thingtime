@@ -345,7 +345,8 @@ assert.ok(events.some(({ type }) => type === 'tool_result'), text);
 					await act();
 					const now = (await saved()).filter(({ shareId }) => !had.some((row) => row.shareId === shareId)), count = (what: string) => now.filter(({ thingtime }) => thingtime.includes(what)).length;
 					assert.deepEqual([count('chat'), count('chat-message') >= rows], [chats, true], `${kind}, ${name}: ${count('chat')} chats, ${count('chat-message')} messages`);
-					for (const row of now) assert.match(String(row.writtenBy), kind === 'app' ? new RegExp(`^app:${appId}$`) : /^token:./, `${kind}, ${name}, ${row.thingtime}`);
+					// The direct chat is always the owner's.
+					for (const row of now) if (row.crystal.externalSource?.direct) assert.equal(row.writtenBy, undefined); else assert.match(String(row.writtenBy), kind === 'app' ? new RegExp(`^app:${appId}$`) : /^token:./, `${kind}, ${name}, ${row.thingtime}`);
 				};
 				const ok = async (body: Json) => { const said = await turn(auth, body); assert.equal(said.status, 200, said.text); ids.push(said.events.find(({ type }) => type === 'meta')!.chatId); return said; };
 				await step('a new chat', 1, 0, () => post('/api/v1/lopu/chats', { title: 'One' }, auth));

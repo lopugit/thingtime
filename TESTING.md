@@ -11214,8 +11214,8 @@ a label. Browse cards and `/things` tiles are LINKS, never armed controls.
 - [ ] `credentialReach.integration.test.ts` passes on the disposable stack that
       `tokenScopes.integration.test.ts` uses: chats, the direct chat
       (opened first by a credential or by the owner), the owner's messages in a
-      chat that a credential started, deleting, and recordings with a read limit, an audience and "only its own things"; chats,
-      messages and their files as Things, over REST and MCP; posts, comments,
+      chat that a credential started, deleting, and recordings with a read limit,
+      an audience and "only its own things"; chats, messages and their files as Things, over REST and MCP; posts, comments,
       custom emojis and follows as Things; voice, transcript pages and receipts.
 - [ ] `test:pat-scopes` passes, and Settings → Token minter and Agent requests
       show the description of **Chat with Lopu** and the line below the
