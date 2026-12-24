@@ -371,7 +371,7 @@ async function exerciseReads() {
 			const at = revisions.length ? ++count : 0, { status = 200, updatedAt = savedAt(at) } = reads(at);
 			if (at) await held;
 			return route.fulfill({ status, json: status !== 200 ? { ok: false, error: 'Synthetic failure' } : { ok: true, source: 'user', components: [], page: {
-				id: 'fixture-activation', thingtime: ['webpage'], author: { id: 'fixture-owner' }, updatedAt, acl: ['tt:user'],
+				id: 'fixture-activation', thingtime: ['webpage'], author: { id: 'fixture-owner' }, updatedAt, ...(path.includes('named') ? { urlName: 'daily' } : {}), acl: ['tt:user'],
 				crystal: { name: 'Daily workspace',
 					activationAction: { action: 'fixture-ensure', cadence: 'day', timeZone: 'Australia/Melbourne', dayInput: 'day', queryResult: { selectedId: 'record.id' } },
 					blocks: [
@@ -453,6 +453,18 @@ async function exerciseReads() {
 		if (fails) await run.error.waitFor();
 		assert.deepEqual([run.revisions, run.pageReads(), await run.errorSeen()], [revisions, 1, fails]);
 		assert.equal(await run.page.getByText('Not saved yet', { exact: true }).count(), options.edit ? 1 : 0);
+		await run.close();
+	});
+	// The address changes from the id to the name while the setup runs.
+	for (const [name, answers, revisions] of [
+		['one run', [done], [savedAt(0)]],
+		['saved elsewhere: one quiet page read, then one run', [changed, done], [savedAt(0), savedAt(1)]]
+	]) await check(`a page with a URL name, opened by its id: ${name}, and the result stays`, async () => {
+		const run = await savedPage({ answers, path: '/p/fixture-activation?named=1' });
+		await run.page.waitForURL('**/p/fixture/daily?named=1');
+		await run.page.waitForTimeout(400);
+		assert.deepEqual([run.revisions, run.pageReads(), await run.errorSeen()], [revisions, revisions.length - 1, false]);
+		assert.equal(await run.page.getByText('Selected: daily (ok)', { exact: true }).count(), 1, 'the result is on the page');
 		await run.close();
 	});
 	const plain = await open(pagePath + '&unconfigured=1');
