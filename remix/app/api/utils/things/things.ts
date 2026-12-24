@@ -20,6 +20,7 @@ import { givesWay, nameOrderStages, type NamedKind } from './nameOrder';
 import { idIsHeldName } from './thingNames';
 import { ownerFileSyncUploadOrigin, type FileSyncUploadOrigin } from '../../../fileSync/uploadOrigin';
 import { decodeDiscussionCursor, encodeDiscussionCursor, discussionCursorConfigured } from './discussionCursor';
+import { changesTranscript, keepTranscriptHash } from '../lopu/transcriptCheck';
 import { newThingMutationCapture, recordThingMutation, recordFolderPlacement, type ThingMutationCapture } from '../timeline/recordMutation';
 import { chosenIdWasUsed, recordIdReturnsTo } from '../timeline/publishedHead';
 import { lockFolderDestination, MAX_FOLDER_DEPTH } from './folderPlacement';
@@ -1912,7 +1913,7 @@ export const createThing = async (
 	const timelineCapture = ownerId !== 'system' && !app?.sandbox && !hooks.recordsOwnHistory ? hooks.timelineCapture ?? newThingMutationCapture(viewer?.id ?? ownerId) : null;
   try {
 		const chosenId = !!shareId && ownerId !== 'system';
-		if (chosenId || doc.sharesPostAudience || billable || registeredApp || target || doc.folderId || hooks.afterInsert || timelineCapture || hooks.transaction || partitionAcl(acl, doc.appId).relational.length || tokenAclDoc.length) {
+		if (chosenId || doc.sharesPostAudience || billable || registeredApp || target || doc.folderId || hooks.afterInsert || timelineCapture || changesTranscript(null, doc) || hooks.transaction || partitionAcl(acl, doc.appId).relational.length || tokenAclDoc.length) {
 			const write = async (session: any) => {
 				// The answer for an id that a Thing has now (the duplicate key below).
 				if (chosenId && await chosenIdWasUsed(things, ownerId, doc.shareId, credential, session)) throw new StorageMutationError(409, 'storage_conflict', ID_TAKEN);
@@ -1924,6 +1925,7 @@ export const createThing = async (
 				await things.insertOne(doc as any, { session });
         await syncPostAudience(things, session, null, doc);
 				if (hooks.afterInsert) await hooks.afterInsert(doc, session);
+				await keepTranscriptHash(things, null, doc, undefined, session);
 				if (timelineCapture) await recordThingMutation(things, null, doc, timelineCapture, session);
 				if (target) {
 					const touched = await things.updateOne({ shareId: target.shareId, tokenAclRevision: target.tokenAclRevision || { $exists: false }, aclRevision: target.aclRevision || { $exists: false } } as any, { $max: { updatedAt: now } }, { session });
@@ -5943,7 +5945,7 @@ const deletionTimeline = (docs: ThingDoc[], actorId?: string) => {
 	const captures = new Map(docs.filter(doc => doc.ownerId && doc.ownerId !== 'system' && doc.shareId && storageSandboxState(doc) !== 'sandbox').map(doc => [cascadeNodeKey(doc), newThingMutationCapture(actorId ?? doc.ownerId)]));
 	return async (winners: ThingDoc[], session: any) => {
 		const things = await getThingsCollection();
-		for (const doc of winners) { const capture = captures.get(cascadeNodeKey(doc)); if (capture) await recordThingMutation(things, doc, null, capture, session); }
+		for (const doc of winners) { await keepTranscriptHash(things, doc, null, undefined, session); const capture = captures.get(cascadeNodeKey(doc)); if (capture) await recordThingMutation(things, doc, null, capture, session); }
 	};
 };
 
@@ -6042,6 +6044,7 @@ const deleteDrainedRootAtomically = async (deleteFilter: Record<string, any>, ac
     deleted.acl = await readStoredAclEntries(things, deleted, session); delete deleted.aclGeneration;
     await things.deleteMany(accessRowsOf(deleted) as any, { session });
 		await applyDeletedStorageDeltas([deleted], session);
+		await keepTranscriptHash(things, deleted, null, undefined, session);
 		if (deleted.ownerId !== 'system' && storageSandboxState(deleted) !== 'sandbox') await recordThingMutation(things, deleted, null, capture, session);
 		return { state: 'deleted', doc: deleted };
 	});
@@ -6668,10 +6671,11 @@ export const updateThing = async (
   // recordsOwnHistory: see CreateThingHooks; the caller appends its own events for this change.
   const timelineCapture = doc.ownerId !== 'system' && !storageScope?.sandbox && !options.recordsOwnHistory ? options.timeline?.capture ?? newThingMutationCapture(viewer.id) : null;
   if (timelineCapture?.source === 'api' && !options.timeline && !app && !viewer.pat && doc.ownerId === viewer.id) timelineCapture.ownerSaved = options.ownerSaved;
+  const transcriptChange = changesTranscript(doc, { ...doc, ...set });
   let writeResult;
   let afterCommit: (() => Promise<void>)[] = [];
   try {
-		if (set.sharesPostAudience !== undefined || storageCloudWrite || wasBillable || isBillable || registeredStorageScope || hasFolderChange || timelineCapture || replaceAcl || nextTokenAcl !== undefined) {
+		if (set.sharesPostAudience !== undefined || storageCloudWrite || wasBillable || isBillable || registeredStorageScope || hasFolderChange || timelineCapture || transcriptChange || replaceAcl || nextTokenAcl !== undefined) {
 			await withMongoTransaction(async (session) => {
         // A retry owns a fresh effect list; aborted attempts cannot notify.
         afterCommit = [];
@@ -6715,7 +6719,7 @@ export const updateThing = async (
             ...(needsAclFloorUpgrade ? { aclWriteFenceAfter: { $exists: false } } : {}),
             aclRevision: doc.aclRevision || { $exists: false },
             tokenAclRevision: doc.tokenAclRevision || { $exists: false },
-						...((replaceAcl || storageCloudWrite || timelineCapture || hasFolderChange || (options.expectedUpdatedAt !== undefined && options.expectedUpdatedAt !== null)) ? { updatedAt: doc.updatedAt } : {})
+						...((replaceAcl || storageCloudWrite || timelineCapture || transcriptChange || hasFolderChange || (options.expectedUpdatedAt !== undefined && options.expectedUpdatedAt !== null)) ? { updatedAt: doc.updatedAt } : {})
 					} as any,
 					{ $set: set, $unset: unset } as any,
 					{ session }
@@ -6724,8 +6728,9 @@ export const updateThing = async (
 					throw new StorageMutationError(409, 'storage_conflict', 'Thing changed while it was being updated — try again');
 				}
 				if (set.sharesPostAudience !== undefined) await syncPostAudience(things, session, doc, { ...doc, ...set });
+        const next = { ...doc, ...set };
+        await keepTranscriptHash(things, doc, next, timelineCapture?.ownerSaved, session);
         if (timelineCapture) {
-          const next = { ...doc, ...set };
 					const entry = await recordThingMutation(things, timelineBefore, next, timelineCapture, session);
 					if (entry) set.timelineHeadId = entry.event.id;
 				}

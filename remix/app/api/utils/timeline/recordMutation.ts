@@ -1,4 +1,3 @@
-import { keepTranscriptHash } from '../lopu/transcriptCheck';
 import { readAllThingAclEntries } from '../things/relationalAcl';
 import { recordCreationContentEpoch } from '../things/contentExecutionGate';
 import { isPartIds } from '../things/sharedParts';
@@ -111,7 +110,6 @@ export function thingMutationEvent(before: any, after: any, capture: ThingMutati
 /** Call within the content transaction after its successful CAS. A thrown
  * append/accounting error rolls back the content and head as one operation. */
 export async function recordThingMutation(things: any, before: any, after: any, capture: ThingMutationCapture, session: any) {
-	await keepTranscriptHash(things, before, after, capture.ownerSaved, session);
 	await recordCreationContentEpoch(things, before, after, session);
 	const prepared = prepareThingMutation(
 		await materializeThingContentSnapshotDocument(things, before, session),

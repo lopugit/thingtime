@@ -22,16 +22,22 @@ const isComment = (row: Row | null | undefined) => !!row?.thingtime?.includes('c
 const headed = (row: Row | null | undefined) => isComment(row) && TRANSCRIPT_HEADING.test(textOf(row));
 const hashField = (id: string) => `transcriptHashes.${id}`;
 
-/** Runs in the transaction of a change. The owner's own edit of the text gives
- * the part a new hash; every other change keeps the hash of the text before it.
- * A change of any other comment reads nothing: a part is known by its heading. */
+const changes = (before: Row | null, after: Row | null) => {
+	if (isCustomMongoEndpointActive() || !(before ?? after)?.targetId || !(isComment(before) || isComment(after))) return false;
+	return !before || !after || textOf(before) !== textOf(after) || before.targetId !== after.targetId || isComment(before) !== isComment(after);
+};
+/** Whether a change needs a transaction for `keepTranscriptHash`: a part is known by its heading. */
+export const changesTranscript = (before: Row | null, after: Row | null): boolean => changes(before, after) && (headed(before) || headed(after));
+
+/** Runs in the transaction of every change of a Thing, whether or not the change
+ * is in its History. The owner's own edit of the text gives the part a new hash;
+ * every other change keeps the hash of the text before it. A change of any other
+ * comment reads nothing. */
 export const keepTranscriptHash = async (things: any, before: Row | null, after: Row | null, ownerSaved: string | undefined, session: any): Promise<void> => {
-	if (isCustomMongoEndpointActive()) return;
+	if (!changes(before, after)) return;
 	const row = before ?? after!;
-	if (!row.targetId || !(isComment(before) || isComment(after))) return;
-	if (before && after && textOf(before) === textOf(after) && before.targetId === after.targetId && isComment(before) === isComment(after)) return;
 	const seen = !!ownerSaved && !!before && !!after && textOf(before) !== textOf(after) && ownerSaved === (await savedTextHash(textOf(after)));
-	if (!seen && !headed(before) && !headed(after)) return;
+	if (!seen && !changesTranscript(before, after)) return;
 	const jobs = await things.find({ ownerId: row.ownerId, targetId: row.targetId, thingtime: RECORDING_JOB_KIND }, { session }).toArray();
 	const job = jobs.find((item: any) => recordingJobState(item).commentIds.includes(row.shareId));
 	if (!job) return;
