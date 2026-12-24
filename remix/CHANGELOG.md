@@ -13,6 +13,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **An access token with a limit chooses names that are free.** A
+  key, schema name, page route or app folder key that another Thing of the owner
+  carries, and that the token may not change, answers 403; so do the names of
+  built-in apps. Tokens without a limit and signed-in sessions are unchanged.
+  APIs: `api.things` 1.85.1, `api.things-update` 1.45.1, `api.things-acl` 1.1.1.
+  **Claude (AI)**
 - 2026-12-24: **Planning a large route no longer holds up the server.** `POST
   /api/v1/maps` `optimize` (`api.maps` 1.7.0) calculates in a thread of its own,
   so other requests are answered meanwhile. A calculation may take up to 285

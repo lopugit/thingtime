@@ -212,6 +212,24 @@ even public ones. Proofs are prepared in batched queries in
 `things/relationalAcl.ts` and the fence fails closed. The token minter offers
 the same switch ("Reads only its granted things 🙈").
 
+## Names a limited token may save
+
+Some Things answer to a name: an Action, Component or page to its key, a schema
+to its name, a page to its route, and an app folder to `metadata.suiteKey`. A
+token with `onlyCreatedThings`, `sandboxReads` or one audience may save such a
+name, or choose it as the id of a new Thing, only when no other Thing of the
+owner carries it, or when the token may change every Thing that does. The names
+of built-in apps, `siteRoute` and the `site-global` page are not available to
+it. Anything else answers 403 with one text, whether or not the token can read
+the other Thing.
+
+The check runs on every save (`things`, `things/update`, `things/acl` and the
+GET bridge), so it also refuses an update that keeps a name the owner has used
+since. A Thing that already carries a built-in name keeps it, so the owner can
+let a token change a part of an installed app. Tokens without a limit and
+signed-in sessions are not checked (`api.things` 1.85.1). Code:
+`remix/app/api/utils/things/tokenNames.ts`.
+
 ## Where the code lives
 
 | Concern | Path |
@@ -224,6 +242,7 @@ the same switch ("Reads only its granted things 🙈").
 | Request presets and parsing (pure) | `remix/app/api/utils/agents/tokenRequestCore.ts` |
 | Request storage, decisions, token issue | `remix/app/api/utils/agents/tokenRequests.ts` |
 | Routes | `routes/api/v1/user-request-token/`, `user-request-token-status/`, `tokens/requests/` |
+| Names a limited token may save | `remix/app/api/utils/things/tokenNames.ts` |
 | Read fence | `remix/app/api/utils/things/relationalAcl.ts`, `things.ts`, `auth/patTokens.ts` |
 | Page and dialog | `remix/app/components/AgentRequests/*`, `remix/app/routes/agent-requests.tsx` |
 | Rate limits | `agent-requests.*` in `remix/app/api/utils/rateLimit/config.ts` |
