@@ -890,6 +890,9 @@ extension ThingtimeAPIClientTests {
         try await client.sendObservation(.init(id: UUID().uuidString, type: "location", observedAt: ISO8601DateFormatter().string(from: Date()), collectionId: collection,
             value: .init(latitude: 55, longitude: 12, accuracyMeters: 100, precision: "approximate", source: "core-location")), deviceID: credential.deviceID)
         XCTAssertEqual(uploads, 1)
+        // The capability answer is kept, so the next request does not download it again.
+        MockURLProtocol.featureOverrides = [:]
+        _ = try await client.observationPolicy(deviceID: credential.deviceID)
         await XCTAssertThrowsErrorAsync(try await client.observationPolicy(deviceID: "other-device"))
     }
     func testLocationObservationRefusesMissingBreakingOrMalformedCapabilitiesBeforeBearerSend() async throws {
