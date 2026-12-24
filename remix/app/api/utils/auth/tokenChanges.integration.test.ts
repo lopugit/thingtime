@@ -236,6 +236,52 @@ test('changes by id with a limited token', { skip: !base && 'Set TT_SHARED_TEST_
 		});
 	});
 
+	// Action steps on a Thing that exists already. An Action that declares
+	// things.read comes from someone who may read, so it returns what it read.
+	const other = await signUp(), named = `changes-${randomUUID().slice(0, 8)}`;
+	const schema = await save(owner, 'schema', { name: named, fields: [{ name: 'title', type: 'string' }] }, PUBLIC);
+	const program = (step: Json, ...names: string[]) => ({ name: 'Step', actionKey: `step-${randomUUID().slice(0, 8)}`, version: 1, inputs: ['id', 'title'].map((name) => ({ name, type: 'string' })), capabilities: names.map((capability) => ({ capability })), steps: [step, { op: 'return', value: '$step.1' }] });
+	const update = (...more: string[]) => program({ op: 'things.update', id: '$input.id', values: { note: 'changed' } }, 'things.update', ...more);
+	const run = async (auth: Auth, action: string, inputs: Json) => {
+		const answer = await post('actions/run', { action, inputs }, auth);
+		return { ...answer, result: (answer.data.result ?? {}) as Json };
+	};
+	for (const [name, kind] of [['a token', { scopes: [...WRITES.map((id) => `things.${id}`), 'actions.run'] }], ['an app', { app: ['profile', 'actions.run', ...WRITES.map((id) => `account.things.${id}`)] }]] as [string, Pick<Kind, 'scopes' | 'app'>][]) {
+		const { auth } = await credential(kind), full = (await credential({ scopes: ['things', 'actions.run'] })).auth;
+		for (const [whose, author] of [['its own', auth], ['the owner’s', owner], ['anyone else’s', other]] as [string, Auth][]) await t.test(`${name} without read: update step, ${whose} Action`, async () => {
+			const action = await save(author, 'action', update(), author === other ? PUBLIC : PRIVATE), thing = await target('data', PRIVATE);
+			const { data, text, result } = await run(auth, action.id, { id: thing.id });
+			assert.equal(data.status, 'ok', text);
+			assert.equal(text.includes(thing.word), false, 'the answer holds no content');
+			assert.deepEqual([result.id, Object.keys(result).filter((key) => !SHOWN.includes(key))], [thing.id, []]);
+			assert.equal((await stored(thing.id)).includes('changed'), true);
+			assert.equal((await run(full, action.id, { id: thing.id })).text.includes(thing.word), true, 'with things.read');
+		});
+		await t.test(`${name} without read: update step, a Thing it created`, async () => {
+			const action = await save(auth, 'action', update(), PRIVATE), mine = await save(auth, 'data', { title: 'mine' }, PRIVATE);
+			assert.equal((await run(auth, action.id, { id: mine.id })).result.crystal?.title, 'mine');
+		});
+		await t.test(`${name} without read: update step, the owner’s Action that reads`, async () => {
+			const action = await save(owner, 'action', update('things.read'), PRIVATE), thing = await target('data', PRIVATE);
+			assert.equal((await run(auth, action.id, { id: thing.id })).text.includes(thing.word), true);
+		});
+		await t.test(`${name} without read: create step`, async () => {
+			const action = await save(auth, 'action', program({ op: 'things.create', schema: schema.id, values: { title: '$input.title' } }, 'things.create'), PRIVATE);
+			const [first, second] = [await run(auth, action.id, { title: 'one' }), await run(auth, action.id, { title: 'one' })];
+			assert.deepEqual([first.result.crystal?.title, second.result.crystal?.title], ['one', 'one']);
+			assert.notEqual(first.result.id, second.result.id, 'each run makes a new Thing');
+		});
+		await t.test(`${name} without read: ensure step`, async () => {
+			const crystal = () => program({ op: 'things.ensure', schema: schema.id, key: 'row', values: { title: '$input.title' } }, 'things.create', 'things.read'), word = `word${randomUUID().slice(0, 8)}`;
+			assert.equal((await post('things', { thingtime: ['action'], crystal: crystal(), acl: PRIVATE }, auth)).status, 403);
+			const foreign = await save(other, 'action', crystal(), PUBLIC), mine = await save(owner, 'action', crystal(), PRIVATE);
+			for (const action of [foreign, mine]) assert.equal((await run(owner, action.id, { title: word })).result.crystal?.title, word);
+			const refused = await run(auth, foreign.id, { title: 'new' });
+			assert.deepEqual([refused.status, refused.text.includes(word)], [403, false]);
+			assert.equal((await run(auth, mine.id, { title: 'new' })).result.crystal?.title, word, 'the owner’s Action reads');
+		});
+	}
+
 	// Uses that keep working.
 	for (const kind of KINDS.filter(({ name }) => !['create only', 'an app with its own data'].includes(name))) await t.test(`${kind.name}: a Thing it created`, async (t) => {
 		const { auth } = await credential(kind), mine = await save(auth, 'data', { title: 'mine' }, kind.own);
