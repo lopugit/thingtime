@@ -28,7 +28,7 @@ const collection = (...rows: Json[]) => {
 	return {
 		rows, reads,
 		findOne: async (query: Json) => (reads.push('one'), structuredClone(rows.find((row) => matches(row, query)) ?? null)),
-		find: (query: Json) => (reads.push('many'), (async function* () { yield* rows.filter((row) => matches(row, query)); })()),
+		find: (query: Json, options: Json = {}) => (reads.push(options.session ? 'many in the transaction' : 'many'), (async function* () { yield* rows.filter((row) => matches(row, query)); })()),
 		updateOne: async (query: Json, update: Json, options: Json = {}) => {
 			let row = rows.find((item) => matches(item, query));
 			if (!row && options.upsert) { rows.push((row = {})); put(row, query); put(row, update.$setOnInsert); }
@@ -104,7 +104,7 @@ test('whose save counts as the approver', () => {
 	assert.equal(saves(null, { writer: { actorId: EDITOR, source: 'action' } }), false, 'work that another person started');
 	assert.equal(saves(null, { writer: { actorId: OWNER, source: 'action' } }), false, 'work of an Action');
 	assert.equal(saves(null, { writer: { actorId: OWNER, source: 'ai' } }), true, 'a chat that saves for its owner');
-	assert.equal(saves(null, { viewer: null }), true, 'Thingtime itself, for the owner');
+	assert.equal(saves(null, { viewer: null }), false, 'a save that names nobody');
 	assert.equal(withProgramRequest(() => saves(null)), false, 'a request of a browser Action');
 });
 
@@ -129,7 +129,7 @@ test('without a row: another person, the system, a move and a title', async () =
 	rows = [change((doc = page()), EDITOR, null, doc.crystal)];
 	assert.equal(await read(doc, ...rows), false, 'made by another person');
 	rows = [made(), change(doc, 'job', first, doc.crystal, { source: 'system' })];
-	assert.equal(await read(doc, ...rows), true, 'the system');
+	assert.equal(await read(doc, ...rows), false, 'the system');
 	rows = [change((doc = page()), OWNER, null, doc.crystal), change(doc, EDITOR, doc.crystal, doc.crystal)];
 	assert.equal(await read(doc, ...rows), true, 'the same content');
 	const place = (folderId: string | null) => ({ adapter: 'folder-placement', version: 1, value: { folderId } });
@@ -292,4 +292,39 @@ test('other kinds, the same content and Thingtime itself write nothing', async (
 	assert.deepEqual(things.reads, []);
 	await keepApproval(things, page(undefined, { thingtime: ['data'] }), page(), others);
 	assert.deepEqual(await readApproval(things, page(), OWNER), pending, 'a Thing that becomes a page');
+});
+
+test('the row of an approval is known by its owner and its kind, not by its id alone', async () => {
+	const doc = page(), first = collection(...change(doc, OWNER, null, doc.crystal));
+	assert.deepEqual(await readApproval(first, doc, OWNER), approved);
+	const row = approvals(first)[0];
+	for (const fields of [{ ownerId: EDITOR }, { thingtime: ['data'] }, { crystal: { ...row.crystal, family: 'audience' } }]) {
+		const other = structuredClone({ ...row, ...fields }), things = collection(structuredClone(other), ...first.rows.filter((item) => item !== row));
+		assert.deepEqual(await readApproval(things, doc, OWNER), pending, JSON.stringify(fields));
+		await keepApproval(things, doc, page({ name: 'Later' }), own);
+		assert.equal(await approveContent(things, doc, OWNER, undefined), false);
+		assert.deepEqual(things.rows.filter((item) => item.shareId === row.shareId), [other], 'it stays as it is');
+	}
+});
+
+test('the history is read outside the transaction and confirmed inside it', async () => {
+	const doc = page(), things = collection(...change(doc, OWNER, null, doc.crystal), doc);
+	assert.deepEqual(await readIn(things, doc, OWNER, (work) => work('session')), approved);
+	assert.deepEqual(things.reads.filter((read) => read.startsWith('many')), ['many', 'many'], 'the versions and their links');
+
+	/** Something happens between the history and the transaction, the first `times` times. */
+	const during = (times: number, happens: () => unknown) => async (work: (session: any) => Promise<any>) => { if (times-- > 0) await happens(); return work('session'); };
+	const changed = page(), rows = collection(...change(changed, OWNER, null, changed.crystal), changed);
+	assert.deepEqual(await readIn(rows, changed, OWNER, during(1, () => {
+		const before = changed.crystal;
+		changed.crystal = { name: 'Else' };
+		rows.rows.push(...change(changed, EDITOR, before, changed.crystal));
+	})), pending, 'a change of an editor');
+	assert.equal(approvals(rows)[0].crystal.changedByOthers, true);
+
+	const busy = page(), many = collection(...change(busy, OWNER, null, busy.crystal), busy);
+	assert.deepEqual(await readIn(many, busy, OWNER, during(99, () => { busy.updatedAt = new Date(busy.updatedAt.getTime() + 1); })), pending, 'a document that never rests');
+	assert.equal(approvals(many).length, 0, 'the next read asks again');
+	assert.equal(await approveContent(many, busy, OWNER, 'session'), true, 'its owner can always approve it');
+	assert.deepEqual(await readApproval(many, busy, OWNER), approved);
 });

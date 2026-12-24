@@ -238,6 +238,31 @@ test('the approval of a page, Component or Action', { skip: !(base && mongoUrl) 
 		assert.deepEqual(await state(id), APPROVED);
 	});
 
+	await t.test('a run scope that an Action saves approves nothing', async () => {
+		const { reviewRunScope, saveRunScope } = await import('../actions/delegatedRun'), { withProgramRequest } = await import('../timeline/mutationContext');
+		const pending = async () => {
+			const id = await make('action');
+			await share(id);
+			await patch(id, edits.action(word()), editor.auth);
+			const review: any = await reviewRunScope({ id: owner.id, username: owner.username }, id);
+			return { id, input: { action: id, program: review.program, expectedRevision: null, scope: { read: [], create: [], update: [] } } };
+		};
+		const browser = await pending();
+		await request('/api/v1/actions/run-scope', 'POST', browser.input, { ...owner.auth, Origin: base!, [ACTION_REQUEST_HEADER]: '1' });
+		assert.deepEqual(await state(browser.id), PENDING, 'a request of a browser Action');
+		const inside = await pending();
+		await withProgramRequest(() => saveRunScope({ id: owner.id, username: owner.username }, inside.input));
+		assert.deepEqual(await state(inside.id), PENDING, 'a request of an Action on the server');
+		const { isLopuActionPath } = await import('../actions/internalActionRequest');
+		assert.equal(isLopuActionPath('/api/v1/actions/run-scope'), false, 'and such a request does not reach the route');
+		for (const scopes of [['things'], ['things', 'actions.run']]) {
+			const { id, input } = await pending();
+			const { status } = await request('/api/v1/actions/run-scope', 'POST', input, { ...(await mint(owner, scopes)), Origin: base! });
+			assert.ok(status === 401 || status === 403, `a token with ${scopes.join()}: ${status}`);
+			assert.deepEqual(await state(id), PENDING);
+		}
+	});
+
 	await t.test('no request writes or reads a row', async () => {
 		const id = await make('webpage'), [row] = await rowsOf(id), hash = approvalHash({ thingtime: ['webpage'], crystal: crystals.webpage('x') });
 		const crystal = { ...row.crystal, hash };
@@ -249,7 +274,8 @@ test('the approval of a page, Component or Action', { skip: !(base && mongoUrl) 
 			['delete', '/api/v1/things', 'DELETE', { id: row.shareId }],
 			['read', `/api/v1/things?id=${encodeURIComponent(row.shareId)}`, 'GET', undefined],
 			['export', '/api/v1/things/export', 'POST', { ids: [row.shareId], includeDependencies: false }],
-			['fork', '/api/v1/things/fork', 'POST', { id: row.shareId }]
+			['fork', '/api/v1/things/fork', 'POST', { id: row.shareId }],
+			['recover', `/api/v1/timeline?ownerId=${owner.id}&dataPlane=home`, 'POST', { command: 'preview-version', mode: 'restore', eventId: row.shareId, choices: {}, recover: true }]
 		] as const) {
 			const { status } = await request(path, method, body as Json | undefined, owner.auth);
 			assert.ok(status >= 400 && status < 500, `${name} ${status}`);
@@ -261,7 +287,45 @@ test('the approval of a page, Component or Action', { skip: !(base && mongoUrl) 
 		assert.deepEqual(await rowsOf(id), [row]);
 	});
 
+	await t.test('a row gives no access and goes nowhere', async () => {
+		const { readAllThingAclEntries } = await import('./relationalAcl'), { family } = await import('../backups/accountInventory');
+		const id = await make('component', owner.auth, { acl: ['tt:all'] });
+		await approve(id, reader);
+		await done('/api/v1/things', 'PATCH', { id, acl: ['tt:user'] }, owner.auth);
+		assert.equal((await rowsOf(id)).length, 2);
+		assert.equal((await request(`/api/v1/things?id=${id}`, 'GET', undefined, reader.auth)).status, 404, 'its approver cannot read the Thing');
+		assert.equal((await request('/api/v1/things', 'PATCH', { id, crystal: edits.component(word()) }, reader.auth)).status, 404);
+		assert.deepEqual(await readAllThingAclEntries(things, (await docOf(id)) as any), ['tt:user']);
+		const pages = await request(`/api/v1/things/acl?id=${id}`, 'GET', undefined, owner.auth);
+		assert.equal(pages.status, 200);
+		assert.doesNotMatch(JSON.stringify(pages.data), new RegExp(`approval|${reader.id}|${reader.username}`), 'the audience');
+		assert.equal((await request(`/api/v1/things/acl?id=${id}&family=approval`, 'GET', undefined, owner.auth)).status, 400);
+		const { plan } = await done('/api/v1/things/export', 'POST', { ids: [id], includeDependencies: true }, owner.auth);
+		assert.equal(plan.things.length, 1, 'an export');
+		assert.doesNotMatch(JSON.stringify(plan), /acl-entry|approval/);
+		const archive = await request(`/api/v1/attachments/archive?id=${id}&manifest=1`, 'GET', undefined, owner.auth);
+		assert.doesNotMatch(JSON.stringify(archive.data), /acl-entry|approval/, 'a download of everything');
+		const copied = (await done('/api/v1/things/bulk', 'POST', { op: 'copy', ids: [id] }, owner.auth)).results[0].newId;
+		assert.deepEqual((await rowsOf(copied)).map((row) => row.ownerId), [owner.id], 'a copy has its own row only');
+		for (const row of await rowsOf(id)) assert.equal(family(row as any), 'excluded-authority', 'a backup of the account');
+	});
+
 	// ── below the routes ──
+	await t.test('another Thing that has the id of a row', async () => {
+		const id = await make('component'), [row] = await rowsOf(id);
+		for (const fields of [{ ownerId: reader.id }, { thingtime: ['data'] }]) {
+			await things.deleteOne({ shareId: row.shareId });
+			const { _id, ...rest } = row, planted = { ...rest, ...fields };
+			await things.insertOne({ ...planted });
+			assert.deepEqual(await state(id), PENDING, JSON.stringify(fields));
+			await patch(id, edits.component(word()));
+			assert.equal(await approve(id), false);
+			assert.deepEqual(await state(id), PENDING);
+			const { _id: _other, ...kept } = await docOf(row.shareId);
+			assert.deepEqual(kept, planted, 'it stays as it is');
+		}
+	});
+
 	await t.test('a write without History', async () => {
 		const noHistory = { recordsOwnHistory: true };
 		for (const kind of kinds) {
@@ -306,6 +370,18 @@ test('the approval of a page, Component or Action', { skip: !(base && mongoUrl) 
 		const kept = await make('webpage'), [row] = await rowsOf(kept);
 		assert.equal((await request('/api/v1/things', 'PATCH', { id: kept, crystal: edits.webpage(word()), expectedUpdatedAt: new Date(0).toISOString() }, owner.auth)).status, 409);
 		assert.deepEqual(await rowsOf(kept), [row]);
+	});
+
+	await t.test('two people save the same version at once', async () => {
+		for (let round = 0; round < 8; round += 1) {
+			const id = await make('webpage'), first = (await docOf(id)).crystal;
+			await share(id);
+			const at = await versionOf(id), save = (auth: Auth) => request('/api/v1/things', 'PATCH', { id, crystal: edits.webpage(word()), expectedUpdatedAt: at }, auth);
+			const [mine, theirs] = await Promise.all([save(owner.auth), save(editor.auth)]);
+			assert.deepEqual([mine.status, theirs.status].sort(), [200, 409], 'one of them');
+			assert.deepEqual(await state(id), mine.status === 200 ? APPROVED : PENDING);
+			if (mine.status !== 200) assert.equal((await rowsOf(id))[0].crystal.hash, approvalHash({ thingtime: ['webpage'], crystal: first }), 'the refused save moved nothing');
+		}
 	});
 
 	await t.test('an editor saves while the owner’s side decides', async () => {
