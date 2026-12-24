@@ -6386,7 +6386,7 @@ export const updateThing = async (
   // boundary in either direction (publishing private data, or hiding public)
   if (!acl.includes(ACL_INHERIT) && patVisibilityBlocksAcl(viewer, acl)) return patVisibilityFail(viewer);
 
-  const parts = await sharedPartsFor(viewer, doc, validated.crystal, () => acl);
+  const parts = await sharedPartsFor(viewer, doc, validated.crystal, input.acl !== undefined || input.visibility !== undefined ? () => acl : undefined);
   if (isFail(parts)) return parts;
 
   // Entering hidden mints a FRESH link key — links that circulated during an
