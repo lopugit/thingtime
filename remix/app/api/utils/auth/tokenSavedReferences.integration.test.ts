@@ -6,8 +6,9 @@ import { AGENT_TOKEN_PRESETS } from '../agents/tokenRequestCore';
 
 // What an access token with a read limit may name in a document it saves: the
 // Things it can read itself. Needs a disposable stack: TT_SHARED_TEST_URL. The
-// file rows also need TT_SHARED_ADMIN_COOKIE, an administrator of that stack.
-const base = process.env.TT_SHARED_TEST_URL, admin = process.env.TT_SHARED_ADMIN_COOKIE;
+// file rows also need TT_SHARED_ADMIN_COOKIE, an administrator of that stack, and the
+// import row its database, TT_SHARED_TEST_MONGO: no route imports with a token.
+const base = process.env.TT_SHARED_TEST_URL, mongo = process.env.TT_SHARED_TEST_MONGO, admin = process.env.TT_SHARED_ADMIN_COOKIE;
 type Json = Record<string, any>;
 type Auth = Record<string, string>;
 
@@ -288,6 +289,58 @@ test('a limited token names what it can read', { skip: !base && 'Set TT_SHARED_T
 			t.diagnostic(`${path}: ${status}`);
 			assert.ok([401, 403].includes(status), `${path}: ${status}`);
 		}
+	});
+	await t.test('an import by a limited viewer', { skip: !mongo && 'Set TT_SHARED_TEST_MONGO to the database of that stack' }, async (t) => {
+		assert.match(new URL(mongo!).hostname, /^(127\.0\.0\.1|localhost)$/);
+		process.env.MONGODB_CONNECTION_STRING = mongo;
+		const { importTransfer } = await import('../things/importTransfer');
+		const { viewerOf } = await import('../things/things');
+		const { getThingsCollection } = await import('../mongodb/collections');
+		t.after(async () => (await getThingsCollection()).client.close());
+		const file = (crystal: Json, sharedPartIds: string[]) => ({ format: 'thingtime.transfer', version: 1, roots: ['doc'], things: [{ id: 'doc', thingtime: ['component'], crystal, sharedPartIds }], files: [] });
+		const mine = await save(owner, 'action', answering('kept'), PUBLIC);
+		for (const [name, limits, scopes] of [['granted reads', { sandboxReads: true }, ['things']], ['public only', { visibility: 'public' }, ['things']], ['no read scope', {}, ['things.create']]] as [string, Json, string[]][]) await t.test(name, async () => {
+			const viewer = viewerOf({ id: ownerId }, { tokenId: randomUUID(), onlyCreatedThings: false, visibility: 'all', ...limits, scopes } as any);
+			const refused = await importTransfer(viewer, { manifest: file(control(answer.id), [answer.id]) }) as Json;
+			assert.deepEqual([refused.ok, refused.status], [false, 403], JSON.stringify(refused));
+		});
+		await t.test('its record names only what the save checked', async () => {
+			const viewer = viewerOf({ id: ownerId }, { tokenId: randomUUID(), onlyCreatedThings: false, visibility: 'all', scopes: ['things.create'] } as any);
+			const own = next(), imported = await importTransfer(viewer, { manifest: file(control(own), [answer.id]) }) as Json;
+			assert.equal(imported.ok, false, 'a missing name');
+			const saved = await importTransfer(viewer, { manifest: file(control(mine.id), [answer.id]) }) as Json;
+			assert.equal(saved.ok, true, JSON.stringify(saved));
+			assert.equal((await patch(owner, saved.roots[0], { acl: PUBLIC, crystal: { name: 'Renamed' } })).status, 200);
+			assert.deepEqual([await runs(saved.roots[0], mine.id), await runs(saved.roots[0], answer.id)], [true, false]);
+		});
+	});
+	await t.test('a page attached to a Thing that gets a new audience', async () => {
+		const draws = async (id: string) => ((await request(`/api/v1/webpages/resolve?id=${id}`)).data.components || []).some(({ id }: Json) => id === card.id);
+		for (const [name, limits, scopes] of [['granted reads', { sandboxReads: true }, ['things', 'actions.run']], ['no read scope', {}, ['things.update']]] as [string, Json, string[]][]) for (const depth of [1, 2]) for (const route of ['update', 'acl']) {
+			const token = await mint(owner, limits, scopes);
+			const root = await save(owner, 'data', { title: 'Root' }, PRIVATE, { tokenAcl: [`tt:token/${token.id}`] });
+			let above = root;
+			if (depth === 2) above = (await request('/api/v1/things', 'POST', { thingtime: ['comment'], crystal: { text: 'Between' }, targetId: root.id }, owner)).data.thing;
+			const under = await request('/api/v1/things', 'POST', { thingtime: ['comment', 'webpage'], crystal: { text: 'Under', ...page(part(card.id)) }, targetId: above.id }, owner);
+			assert.ok(under.data.thing, JSON.stringify(under.data));
+			const widen = (auth: Auth) => route === 'update' ? patch(auth, root.id, { acl: PUBLIC }) : request('/api/v1/things/acl', 'POST', { id: root.id, family: 'audience', operation: 'add', entries: PUBLIC }, auth);
+			const { status } = await widen(token.auth);
+			assert.deepEqual([status, await draws(under.data.thing.id)], [403, false], `${name}, ${depth}, ${route}`);
+			const renamed = await patch(token.auth, root.id, { crystal: { title: 'Renamed' } });
+			assert.equal(renamed.status, 200, JSON.stringify(renamed.data));
+			assert.equal((await widen(owner)).status, 200);
+			assert.equal(await draws(under.data.thing.id), true, 'the owner decides');
+		}
+	});
+	await t.test('a move changes no audience', async () => {
+		const token = await mint(owner, { sandboxReads: true }), granted = { tokenAcl: [`tt:token/${token.id}`] };
+		const open = await save(owner, 'folder', { name: 'Open' }, PUBLIC, granted), closed = await save(owner, 'folder', { name: 'Closed' }, PRIVATE, granted);
+		const piece = await save(owner, 'component', control(answer.id), PRIVATE, granted);
+		assert.equal((await patch(token.auth, piece.id, { folderId: open.id })).status, 200);
+		assert.equal(await runs(piece.id, answer.id), false, 'in a public folder');
+		assert.equal((await patch(token.auth, piece.id, { folderId: closed.id })).status, 200);
+		assert.equal((await patch(token.auth, closed.id, { acl: PUBLIC })).status, 200);
+		assert.equal(await runs(piece.id, answer.id), false, 'in a folder that becomes public');
 	});
 	await t.test('link requests', async () => {
 		const { raw, auth } = await mint(owner, { sandboxReads: true, allowGet: true });
