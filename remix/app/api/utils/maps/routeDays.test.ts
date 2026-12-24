@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { planRouteDays, type RouteDay, type RouteDayPlan, type RouteDayRules, type RouteHours } from './routeDays';
-import { findRouteConflict, orderRoute, type RouteProblem, type RouteStop } from './routeOrder';
+import { findRouteConflict, orderRoute, priorityWeight, type RouteProblem, type RouteStop } from './routeOrder';
 import { SERVER_HOLD_MS, WorkGuardError, createWorkGuard } from '../../../utils/workGuard';
 
 const HOUR = 3600;
@@ -553,21 +553,34 @@ test('tiered: lower levels push no stop out, or past its place without them and 
 // The clock stands still, so the counted work alone ends the search. The whole budget: with less, nothing here is well ordered.
 const fullBudget = { now: () => 0 };
 
+/** Work in small towns with three priorities, and free days for this part of it. */
+const townWork = (seed: number, count: number, part: number): [RouteProblem, RouteDayRules] => {
+	const random = seeded(seed * 77 + count);
+	const towns = Array.from({ length: Math.ceil(count / 7) }, () => [random() * 6500, random() * 6500]);
+	const points = Array.from({ length: count + 1 }, (): [number, number] => { const town = towns[Math.floor(random() * towns.length)]; return [town[0] + random() * 390, town[1] + random() * 390]; });
+	const input = problem(points, {}, points.map((_, index) => index ? { serviceSeconds: 1800 * (1 + Math.floor(random() * 3)), priority: 1 + Math.floor(random() * 3) } : {}));
+	const work = input.stops.reduce((sum, { serviceSeconds = 0 }) => sum + serviceSeconds, 0);
+	return [input, { ...hours({ breakSeconds: 1800 }), each: Array.from({ length: Math.round(work / (8 * HOUR) * part) }, () => ({ start: 7 * HOUR, end: 17 * HOUR, breakSeconds: 1800 })) }];
+};
+
 test('prefer: with free days for most of the work, no priority 1 stop is left out for less important ones', () => {
-	const count = 150;
 	for (const seed of [2, 4, 6]) {
-		const random = seeded(seed * 77 + count);
-		const towns = Array.from({ length: Math.ceil(count / 7) }, () => [random() * 6500, random() * 6500]);
-		const points = Array.from({ length: count + 1 }, (): [number, number] => { const town = towns[Math.floor(random() * towns.length)]; return [town[0] + random() * 390, town[1] + random() * 390]; });
-		const input = problem(points, {}, points.map((_, index) => index ? { serviceSeconds: 1800 * (1 + Math.floor(random() * 3)), priority: 1 + Math.floor(random() * 3) } : {}));
-		const work = input.stops.reduce((sum, { serviceSeconds = 0 }) => sum + serviceSeconds, 0);
-		const free = Math.round(work / (8 * HOUR) * 0.9);
-		const rules = { ...hours({ breakSeconds: 1800 }), each: Array.from({ length: free }, () => ({ start: 7 * HOUR, end: 17 * HOUR, breakSeconds: 1800 })) };
+		const [input, rules] = townWork(seed, 150, 0.9);
 		const plan = planRouteDays(input, rules, fullBudget);
 		checkRoutePlan(input, rules, plan, `seed ${seed}`);
 		const left = [1, 2, 3].map(level => plan.unassigned.filter(({ stop }) => input.stops[stop].priority === level).length);
 		assert.ok(left[1] + left[2] > 10, `seed ${seed}: the free days are too few`);
 		assert.equal(left[0], 0, `seed ${seed}: left out by level ${left}`);
+	}
+});
+
+test('prefer: with free days for everybody, days with more important stops come first', () => {
+	for (const seed of [1, 2, 3, 4]) {
+		const [input, rules] = townWork(seed, 200, 1.5);
+		const { days, unassigned } = planRouteDays(input, rules, fullBudget);
+		assert.equal(unassigned.length, 0);
+		const pull = days.map(({ visits }) => visits.reduce((sum, { stop }) => sum + (stop ? priorityWeight(input.stops[stop].priority!) : 0), 0));
+		assert.deepEqual(pull.flatMap((value, day) => day && value > pull[day - 1] * 1.001 ? [day] : []), [], `seed ${seed}: these days come after a less important one`);
 	}
 });
 

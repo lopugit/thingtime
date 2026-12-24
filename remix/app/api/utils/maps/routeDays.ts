@@ -805,6 +805,20 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 		let best = save();
 		const keep = () => { best = save(); if (complete) complete = best; };
 		const share = work + (workLimit - work) / FEWER_SHARE;
+		const weight = (day: number) => plan[day].reduce((sum, index) => sum + pull[index], 0);
+		/** In prefer mode: whole days change places when that brings important stops forward. Moving a few stops at a time does not get there. */
+		const tradeDays = () => {
+			const old = total();
+			for (let day = 1; day < plan.length && !late(); day++) for (let at = day; at && weight(at) > weight(at - 1) + EPSILON; at--) {
+				guard?.step();
+				work += TRIAL_WORK * (plan[at].length + plan[at - 1].length);
+				const changes: [number, number[]][] = [[at - 1, plan[at]], [at, plan[at - 1]]];
+				if (price(...changes[0]) + price(...changes[1]) >= cost[at - 1] + cost[at] - EPSILON || !allowed(changes)) break;
+				for (const change of changes) store(...change);
+			}
+			if (total() >= old - EPSILON) return;
+			if (skipsDay(true)) best(); else keep();
+		};
 		const served = (list: number[]) => list.reduce((sum, index) => sum + service[index], 0);
 		const fewest = served(placed) / Math.max(...allHours.map(hours => hours.end - hours.start - hours.breakSeconds));
 
@@ -831,6 +845,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 			}
 			best();
 		}
+		tradeDays();
 
 		// Then drive less. A longer plan is accepted now and then, less and less often (simulated annealing).
 		const [from, rest] = [work, workLimit - work];
@@ -850,6 +865,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 			if (plan.length < length || current < lowest - EPSILON) { lowest = current; keep(); }
 		}
 		best();
+		tradeDays();
 	};
 
 	// Tiered: every level is planned on top of the ones above it. The other modes have one level.
