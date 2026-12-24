@@ -1539,7 +1539,7 @@ const runCreateAction = async (deps: ServerDeps, ctx: LopuToolContext, callId: s
 
 const runRunAction = async (deps: ServerDeps, ctx: LopuToolContext, callId: string, input: { action: string; inputs: Record<string, unknown> }, authorized: () => Promise<boolean>): Promise<LopuToolResult> => {
   const result = ctx.resolveActionActor
-    ? await (await import('../actions/firstPartyActionHost')).runFirstPartyAction(ctx.viewer, input, { resolveActor: ctx.resolveActionActor, isAuthorized: authorized, signal: ctx.signal, read: ctx.transcript?.read })
+    ? await (await import('../actions/firstPartyActionHost')).runFirstPartyAction(ctx.viewer, input, { resolveActor: ctx.resolveActionActor, isAuthorized: authorized, signal: ctx.signal, read: ctx.transcript?.whole })
     : await deps.actions.runAction(ctx.viewer, { action: input.action, inputs: input.inputs });
   if (result.ok === false) return { ok: false, error: failText(result) };
   if (result.status === 'prepared') return { ok: false, error: 'This Action needs a first-party account session.' };

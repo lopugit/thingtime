@@ -47,17 +47,19 @@ export const keepTranscriptHash = async (things: any, before: Row | null, after:
 
 export type TranscriptPart = { part: number; id: string; text: string | null; hash: string; seen: boolean };
 
-/** Every part as it is now. `text` is the text that `hash` belongs to. */
+/** Every part as it is now. `text` is the text that `hash` belongs to. A text and its
+ * hash change together, so the hashes are read after the texts, whatever `job` holds. */
 export const readTranscriptParts = async (job: any, session?: any): Promise<TranscriptPart[]> => {
-	const { commentIds, commentIndex } = recordingJobState(job), ids = commentIds.slice(0, commentIndex);
-	const rows: Row[] = ids.length ? await (await getHomeThingsCollection())
+	const { commentIds, commentIndex } = recordingJobState(job), ids = commentIds.slice(0, commentIndex), things = await getHomeThingsCollection();
+	const rows: Row[] = ids.length ? await things
 		.find({ shareId: { $in: ids }, ownerId: job.ownerId, targetId: job.targetId, thingtime: 'comment', deletedAt: null } as any, { session, projection: { shareId: 1, thingtime: 1, crystal: 1 } }).toArray() as any : [];
+	const now: any = await things.findOne({ shareId: job.shareId, ownerId: job.ownerId, thingtime: RECORDING_JOB_KIND } as any, { session, projection: { transcriptHashes: 1 } });
 	const byId = new Map(rows.map((row) => [row.shareId, row]));
 	return Promise.all(ids.map(async (id, index) => {
-		const row = byId.get(id), kept = job.transcriptHashes?.[id];
+		const row = byId.get(id), kept = now?.transcriptHashes?.[id];
 		const hash = row ? await savedTextHash(textOf(row)) : PART_GONE;
 		// Parts from before the hashes count as seen while they have their heading.
-		return { part: index + 1, id, text: row ? textOf(row) : null, hash, seen: kept ? kept === hash : headed(row) };
+		return { part: index + 1, id, text: row ? textOf(row) : null, hash, seen: kept ? kept === hash : !!now && headed(row) };
 	}));
 };
 
@@ -134,8 +136,10 @@ export const PART_NOT_AVAILABLE = 'This part of the transcript changed after it 
 
 /** What the turns of a chat pass their Things through once a recording was sent in it. */
 export type TranscriptGuard = {
-	/** Runs a tool, or another read, and answers without the parts that are not as their owner saw them. */
+	/** Runs a read for the model and answers without the parts that are not as their owner saw them. */
 	read: <T>(run: () => Promise<T>) => Promise<T>;
+	/** The same for an Action, which may save what it reads: it gets the whole answer or an error. */
+	whole: <T>(run: () => Promise<T>) => Promise<T>;
 	/** The same for a tool call, which may name such a part itself. */
 	tool: <T>(id: unknown, run: () => Promise<T>, refuse: (error: string) => T) => Promise<T>;
 };
@@ -146,24 +150,43 @@ const plain = (text: string) => text.replace(/\\[nrt]/g, ' ').replace(/\s+/g, ' 
 const PIECE = 40;
 const piecesOf = (text: string): string[] => text.length < 12 ? [] : text.length <= PIECE ? [text]
 	: Array.from({ length: Math.floor((text.length - PIECE) / 20) + 1 }, (_, index) => text.slice(index * 20, index * 20 + PIECE));
+/** Whether a text holds one of these pieces, at the cost of the text's length and not of their number. */
+const holdsOne = (pieces: Iterable<string>): ((text: string) => boolean) => {
+	const byLength = new Map<number, Set<string>>();
+	for (const piece of pieces) {
+		if (!byLength.has(piece.length)) byLength.set(piece.length, new Set());
+		byLength.get(piece.length)!.add(piece);
+	}
+	return (text) => {
+		for (const [length, same] of byLength) for (let at = 0; at + length <= text.length; at += 1) if (same.has(text.slice(at, at + length))) return true;
+		return false;
+	};
+};
 
-/** A copy of `value` in which each of these parts is a note that it is not available. */
+/** `value` with a note in the place of each of these parts; the same `value` when it holds none. */
 export const withoutParts = (value: unknown, parts: readonly OtherPart[]): any => {
-	const ids = new Set(parts.map(({ id }) => id)), texts = parts.flatMap(({ text }) => (text ? [plain(text.replace(TRANSCRIPT_HEADING, ''))] : [])), pieces = texts.flatMap(piecesOf);
+	if (!parts.length) return value;
+	const ids = new Set(parts.map(({ id }) => id)), saved = new Set(parts.map(({ text }) => text ?? ''));
+	const texts = new Set([...saved].map((text) => plain(text.replace(TRANSCRIPT_HEADING, ''))).filter(Boolean));
+	const holdsText = holdsOne([...texts].flatMap(piecesOf)), holdsId = holdsOne(ids);
 	const said = (text: string) => {
 		const line = plain(text);
-		return texts.includes(line) || pieces.some((piece) => line.includes(piece)) || (/^\s*[[{]/.test(text) && [...ids].some((id) => text.includes(id)));
+		return texts.has(line) || holdsText(line) || (/^\s*[[{]/.test(text) && holdsId(text));
 	};
 	const walk = (item: any): any => {
 		if (typeof item === 'string') return said(item) ? PART_NOT_AVAILABLE : item;
-		if (Array.isArray(item)) return item.map(walk);
 		if (!item || typeof item !== 'object' || item instanceof Date) return item;
+		if (Array.isArray(item)) {
+			const list = item.map(walk);
+			return list.every((field, index) => Object.is(field, item[index])) ? item : list;
+		}
 		const entries = Object.entries(item), own = entries.find(([, field]) => typeof field === 'string' && ids.has(field));
 		if (own && entries.length > 1) return { id: own[1], notAvailable: PART_NOT_AVAILABLE };
 		if (ids.has(item.thing?.id)) return { thing: { id: item.thing.id, notAvailable: PART_NOT_AVAILABLE } };
-		return Object.fromEntries(entries.map(([key, field]) => [key, ids.has(key) ? PART_NOT_AVAILABLE : walk(field)]));
+		const fields = entries.map(([key, field]) => [key, ids.has(key) ? PART_NOT_AVAILABLE : walk(field)] as const);
+		return fields.every(([key, field]) => Object.is(field, item[key])) ? item : Object.fromEntries(fields);
 	};
-	return parts.length ? walk(value) : value;
+	return walk(value);
 };
 
 const otherParts = async (ownerId: string, jobId: string): Promise<OtherPart[]> => {
@@ -183,5 +206,12 @@ export const transcriptGuard = (ownerId: string, jobId: string): TranscriptGuard
 		const result = await run(), after = await otherParts(ownerId, jobId);
 		return names(after) ? refuse(PART_NOT_AVAILABLE) : withoutParts(result, [...before, ...after]);
 	};
-	return { tool, read: (run) => tool(undefined, run, () => { throw new Error(PART_NOT_AVAILABLE); }) };
+	const read: TranscriptGuard['read'] = (run) => tool(undefined, run, () => { throw new Error(PART_NOT_AVAILABLE); });
+	const whole: TranscriptGuard['whole'] = async (run) => {
+		let answer: unknown;
+		const shown = await read(async () => (answer = await run()) as any);
+		if (shown !== answer) throw new Error(PART_NOT_AVAILABLE);
+		return shown;
+	};
+	return { tool, read, whole };
 };
