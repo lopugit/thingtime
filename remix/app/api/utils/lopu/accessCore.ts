@@ -25,6 +25,9 @@ export const LOPU_GUEST_CODE = 'LOPU_GUEST' as const;
 // gate reads is only spendable by a bounded number of turns at once
 export const LOPU_BUSY_CODE = 'LOPU_TURN_IN_FLIGHT' as const;
 
+// more turns in a few minutes than one account may start
+export const LOPU_TURN_LIMIT_CODE = 'LOPU_TURN_LIMIT' as const;
+
 export const LOPU_UNVERIFIED_ERROR = 'Lopu is invite-only for now — an admin needs to verify your account before it can build with you';
 export const LOPU_NO_CREDITS_ERROR = 'Lopu’s credits for your account are used up — add credits to keep going';
 export const LOPU_GUEST_ERROR = 'Create an account to chat with Lopu — conversations are saved to your account';

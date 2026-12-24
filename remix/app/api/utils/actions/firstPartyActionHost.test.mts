@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 import { internalRequestActor, withInternalRequestActor } from '../auth/internalRequestActor';
 import { timelineMutationContext, withTimelineMutationContext } from '../timeline/mutationContext';
+import { OWNER_EDIT_HEADER } from '~/utils/ownerEdit';
 let requests = 0;
 const provenance: any[] = [];
 mock.module('../../../../server/utils/actionDataRoutes', { namedExports: { actionDataRoutes: {
@@ -10,6 +11,7 @@ mock.module('../../../../server/utils/actionDataRoutes', { namedExports: { actio
     provenance.push(timelineMutationContext('owner'));
     assert.equal(request.headers.has('Authorization'), false);
     assert.equal(request.headers.has('Cookie'), false);
+    assert.equal(request.headers.has(OWNER_EDIT_HEADER), false);
     assert.equal((await internalRequestActor(request)!())?.id, 'owner');
     return Response.json({ ok: true, rootId: new URL(request.url).searchParams.get('rootId') });
   } })
@@ -23,6 +25,11 @@ const step = { path: '/api/v1/builder/workspaces', method: 'GET', query: { rootI
 test('first-party browser flows use the canonical route without copying credentials', async () => {
   const host = createFirstPartyActionHost('owner', { resolveActor: async () => user, isAuthorized: async () => true });
   assert.deepEqual(await host.request(step, 'owner', AbortSignal.timeout(1000)), { ok: true, rootId: 'root' });
+});
+test('a step chooses no header: the editor’s sign is never sent', async () => {
+  const host = createFirstPartyActionHost('owner', { resolveActor: async () => user, isAuthorized: async () => true }), before = requests;
+  await host.request({ ...step, headers: { [OWNER_EDIT_HEADER]: 'a'.repeat(64) } } as typeof step, 'owner', AbortSignal.timeout(1000));
+  assert.equal(requests, before + 1);
 });
 test('revoked/wrong/scoped users, revoked access, invalid destination/version and cancellation fail closed', async () => {
   const before = requests;
