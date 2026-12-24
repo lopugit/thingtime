@@ -11,6 +11,10 @@ import { listUrlNames, releaseUrlName, setUrlName, UrlNameError, type UrlNamesTa
 // Save and Copy are one width, so the two fields line up.
 const BESIDE_FIELD = { 'min-width': '64px' };
 
+const showEnd = (field: HTMLInputElement | null) => {
+	if (field) field.scrollLeft = field.scrollWidth;
+};
+
 /** The one control for the names in a Thing's address, for its owner: the URL
  * names dialog and Builder page settings both show it. `primary` when Save is
  * the main button of its region. */
@@ -119,8 +123,17 @@ export function UrlNameControl({ thing, username, primary = false, inputRef }: {
 				</p>
 			</Box>
 			<Box display="flex" gap="8px" minWidth={0} alignItems="center">
-				{/* A long address scrolls inside its field. */}
-				<Input value={address} isReadOnly onFocus={(event) => event.target.select()} aria-label="Full address" flex="1 1 0" minWidth={0} />
+				{/* A long address scrolls inside its field, which shows its end: the name. */}
+				<Input
+					ref={showEnd}
+					value={address}
+					isReadOnly
+					onFocus={(event) => event.target.select()}
+					onBlur={({ target }) => requestAnimationFrame(() => showEnd(target))}
+					aria-label="Full address"
+					flex="1 1 0"
+					minWidth={0}
+				/>
 				<QuietButton weight="buttonQuiet" onClick={() => void copy()} aria-label="Copy link" css={BESIDE_FIELD}>Copy</QuietButton>
 			</Box>
 			{names?.map((row, index) => (
