@@ -92,18 +92,20 @@ const openedBy = async (viewer: Viewer, row: UrlNameRow | null): Promise<ThingDo
 	return doc && (await canViewInherited(doc, await withFriendIds(viewer))) ? doc : null;
 };
 
-/** What `<username>/…` opens when somebody has that username. It is
- * only ever a Thing of that account: the one with the name, or one whose own id is
- * this text. Null when it opens nothing for this viewer; undefined when the
- * reference is not such an address, and so an ordinary id. */
+/** What `<username>/…` opens when somebody has that username: that account's Thing
+ * with the name, then its Thing whose own id is this text, then the viewer's own
+ * Thing with that id, which can be older than the username. Never anybody else's.
+ * Null when it opens nothing for this viewer; undefined when the reference is not
+ * such an address, and so an ordinary id. */
 export const thingAtAccountAddress = async (viewer: Viewer, reference: string): Promise<ThingDoc | null | undefined> => {
 	const slash = reference.indexOf('/'), name = reference.slice(slash + 1);
 	const owner = slash > 0 ? await findUserByUsername(reference.slice(0, slash)) : null;
 	if (!owner) return undefined;
 	const ownerId = String(owner._id);
 	const row = urlNameProblem(name) ? null : await findUrlNameRow(ownerId, name);
-	if (row) return openedBy(viewer, row);
-	const exact = await (await getThingsCollection()).findOne({ shareId: reference, ownerId } as any, { projection: { _id: 1 } });
+	const named = await openedBy(viewer, row);
+	if (named) return named;
+	const exact = await (await getThingsCollection()).findOne({ shareId: reference, ownerId: { $in: [ownerId, ...(viewer?.id ? [viewer.id] : [])] } } as any, { projection: { _id: 1 } });
 	return exact ? findViewableThing(reference, viewer) : null;
 };
 

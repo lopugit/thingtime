@@ -1,4 +1,4 @@
-import { parseThingAddress } from '~/api/utils/things/urlNameRules';
+import { parseThingAddress } from '../../api/utils/things/urlNameRules';
 
 // Only literal, unkeyed first-party attachment references can delegate access.
 // This is the single authority for that judgement: compositionAttachmentIds

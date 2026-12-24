@@ -11,7 +11,7 @@ import { appNameFor } from '../things/appDataFolder';
 import { isAppDataRoot } from '../things/appDataMembership';
 import { answersFirst } from '../things/nameOrder';
 import { rootAcl } from '../things/relationalAcl';
-import { urlNameReferences } from '../things/urlNameRows';
+import { primaryUrlNames } from '../things/urlNameRows';
 import { canViewInherited, fail, isFail, resolveProfiles, withThingLink, type Fail, type ThingDoc, type Viewer } from '../things/things';
 import { NO_START_PAGE, SHARED_BY_LINK, appActivation, appPartName, appPartOf, appPartsNamedBy, appRefusals, copiedActivation, copiedAppFolder, drawnActions, isAppDefinition, rewriteAppPart, selectAppProgram, type AppLinks } from './forkAppCore';
 import { copiedThingId } from './forkCompositionCore';
@@ -23,9 +23,16 @@ const IDS_PER_READ = 500;
 const READS_AT_ONCE = 32;
 const byLink = (doc: ThingDoc): boolean => rootAcl(doc).includes(ACL_HIDDEN);
 
-const namesOf = async (docs: ThingDoc[]) => {
-	const owners = await resolveProfiles(docs.map(({ ownerId }) => ownerId));
-	return urlNameReferences(docs, (ownerId) => owners.get(ownerId)?.username);
+const namesOf = async (things: Things, docs: ThingDoc[]): Promise<Map<string, string>> => {
+	const owners = await resolveProfiles(docs.map(({ ownerId }) => ownerId)), found = new Map<string, string>();
+	for (let from = 0; from < docs.length; from += IDS_PER_READ) {
+		const part = docs.slice(from, from + IDS_PER_READ), names = await primaryUrlNames(things, part.map(({ shareId }) => shareId));
+		for (const { shareId, ownerId } of part) {
+			const username = owners.get(ownerId)?.username, name = names.get(shareId);
+			if (username && name) found.set(`${username}/${name}`, shareId);
+		}
+	}
+	return found;
 };
 
 type Things = Awaited<ReturnType<typeof getThingsCollection>>;
@@ -78,7 +85,7 @@ export type ForkApp = {
 	/** The nearest folder this person may read that each Thing or folder is in. */
 	folderOf: Map<string, string>;
 	composition: SharedComposition;
-	/** The id behind each `<username>/<name>` of its parts. */
+	/** The id behind the primary `<username>/<name>` of each part. */
 	urlNames: ReadonlyMap<string, string>;
 	/** The Actions of the app's owner that its folders name by key. */
 	held: ReadonlySet<string>;
@@ -146,7 +153,7 @@ export const resolveForkApp = async (viewerInput: Viewer, id: string): Promise<F
 	// page, and each part reached from it names the next ones.
 	const linked = isFolder && byLink(asked);
 	if (linked && entry && closed().length) {
-		const ids = new Map([...definitions.keys()].map((shareId) => [shareId, shareId])), pages = await namesOf(ordered);
+		const ids = new Map([...definitions.keys()].map((shareId) => [shareId, shareId])), pages = await namesOf(things, ordered);
 		// A key that two pages have says nothing about which one is meant.
 		const keyOf = (doc: ThingDoc) => has(doc, 'webpage') && typeof doc.crystal?.pageKey === 'string' ? doc.crystal.pageKey : null;
 		const keys = ordered.map(keyOf);
@@ -185,7 +192,7 @@ export const resolveForkApp = async (viewerInput: Viewer, id: string): Promise<F
 	if (drawn.length) for await (const doc of things.find({ ownerId: root.ownerId, thingtime: 'action', 'crystal.actionKey': { $in: drawn } } as any, { projection: { 'crystal.actionKey': 1 } })) held.add((doc as any).crystal.actionKey);
 	const leftOut = closed().length;
 	return {
-		id, viewer, rootId: root.id, folder, folderOf, composition, held, readRoots, urlNames: await namesOf([...composition.docs.values()]),
+		id, viewer, rootId: root.id, folder, folderOf, composition, held, readRoots, urlNames: await namesOf(things, [...composition.docs.values()]),
 		name: await appNameFor(things, viewer, asked, root),
 		folders: new Map([...folders].filter(([shareId]) => shareId !== root.id).map(([shareId, doc]) => [shareId, openFolders.has(shareId) ? doc : { ...doc, crystal: { name: 'Folder' } }])),
 		// An Action can also read a page or a folder by its id, and those are copied.

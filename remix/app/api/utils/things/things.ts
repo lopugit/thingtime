@@ -1687,8 +1687,8 @@ export const createThing = async (
     ? input.shareId
     : sanitizeShareId(input.shareId);
   if (isFail(shareId)) return shareId;
-  // `/thing/<username>/…` is the address of that account's Things.
-  const account = shareId?.includes('/') ? await findUserByUsername(shareId.slice(0, shareId.indexOf('/'))) : null;
+  // `/thing/<username>/…` is the address of that account's Things. Apps read by raw id only.
+  const account = !app && shareId?.includes('/') ? await findUserByUsername(shareId.slice(0, shareId.indexOf('/'))) : null;
   if (account && String(account._id) !== ownerId) return fail(400, 'An id cannot start with the username of another account and a slash. Choose another id, or leave it out to get one.');
   const credential = limitedCredential(viewer, app);
   const nameHeld = await limitedNameFail(viewer, app, ownerId, validated.thingtime, validated.crystal, null, shareId);

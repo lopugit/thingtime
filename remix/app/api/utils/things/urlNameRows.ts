@@ -56,16 +56,6 @@ export const listUrlNameRows = async (ownerId: string, targetId: string, cursor?
 	return { rows: rows.slice(0, PAGE), nextCursor: last && `${last.createdAt.getTime()}_${last.shareId}` };
 };
 
-/** Every `<username>/<name>` that opens one of these Things, for the copy of an app. */
-export const urlNameReferences = async (docs: readonly { shareId: string; ownerId: string }[], usernameOf: (ownerId: string) => string | null | undefined): Promise<Map<string, string>> => {
-	const owners = new Map(docs.map((doc) => [doc.shareId, doc.ownerId])), ids = [...owners.keys()], found = new Map<string, string>();
-	const things = await getThingsCollection();
-	for (let from = 0; from < ids.length; from += 500)
-		for await (const row of things.find({ targetId: { $in: ids.slice(from, from + 500) }, thingtime: URL_NAME_THINGTIME } as any, { projection: { ownerId: 1, targetId: 1, 'crystal.name': 1 } }) as unknown as AsyncIterable<UrlNameRow>)
-			if (owners.get(row.targetId) === row.ownerId && usernameOf(row.ownerId)) found.set(`${usernameOf(row.ownerId)}/${row.crystal.name}`, row.targetId);
-	return found;
-};
-
 /** The primary name of each of these Things: one query, which reads one name row
  * for each Thing however many names it has. */
 export const primaryUrlNames = async (things: any, ids: readonly string[]): Promise<Map<string, string>> => {

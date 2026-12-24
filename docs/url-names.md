@@ -21,8 +21,9 @@ address changes to `/p/<username>/<name>`, also from the short form. **Copy link
 and share links use that form, and so do the canonical address and link previews
 of a public page. The short form depends on who opens it, so do not share it.
 
-`<username>/…` only ever opens a Thing of that account: the one with the name, or
-an older Thing of theirs whose own id is that text. A new id cannot start with the
+`<username>/…` opens a Thing of that account: the one with the name, or
+an older Thing of theirs whose own id is that text. Your own Thing with that id
+still opens for you, and for nobody else. A new id cannot start with the
 username of another account and a slash. When nobody has the username, an existing
 id with a slash works as before.
 
@@ -38,6 +39,8 @@ An app that acts for you reads Things by id only.
   was set last. The list comes in pages of 50 (`nextCursor`).
 - A name opens one of your Things at a time. Saving one that is in use says where
   it is and offers **Move it here**.
+- A copied app points its own links with a primary name at the copies. A link with
+  another name still opens the original.
 - **Release** frees the name and changes nothing else. A name goes with its Thing
   when that Thing is deleted. Names count in the limit of 10,000 attached Things
   above which a delete is refused, so release some first.

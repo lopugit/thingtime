@@ -212,7 +212,8 @@ test('URL names', { skip: !base && 'Set TT_SHARED_TEST_URL to a disposable stack
 		made(await put(bob.auth, id));
 		await opens(id, id);
 		const cleo = await signUp(username), name = next();
-		for (const auth of [{}, bob.auth, cleo.auth]) await opens(id, null, auth);
+		for (const auth of [{}, ada.auth, cleo.auth]) await opens(id, null, auth);
+		await opens(id, id, bob.auth);
 		await opens(id.toUpperCase().replace('ROUTE-PLANNER', 'route-planner'), null);
 		assert.deepEqual(await request(`/api/v1/things?id=${id}`), await request(`/api/v1/things?id=${username}/${next()}`));
 		assert.equal(await preview(`/thing/${id}`), false);
@@ -225,6 +226,13 @@ test('URL names', { skip: !base && 'Set TT_SHARED_TEST_URL to a disposable stack
 		const named = await save(cleo.auth, PUBLIC);
 		ok(await set(cleo.auth, named.id, 'own-page'));
 		await opens(own, named.id);
+		// That account's Things are before the viewer's own.
+		const both = await save(cleo.auth, PUBLIC);
+		ok(await set(cleo.auth, both.id, 'route-planner'));
+		await opens(id, both.id, bob.auth);
+		assert.equal((await request('/api/v1/things', 'PATCH', { id: both.id, acl: PRIVATE }, cleo.auth)).status, 200);
+		await opens(id, id, bob.auth);
+		await opens(id, null);
 		ok(await release(cleo.auth, 'own-page'));
 		await opens(own, own);
 		// A name that is private, by link only or free leaves nothing for somebody else.
@@ -311,6 +319,17 @@ test('URL names', { skip: !base && 'Set TT_SHARED_TEST_URL to a disposable stack
 			ok(await set(ada.auth, after.id, name));
 			await opens(`${ada.username}/${name}`, after.id);
 		}
+	});
+
+	await t.test('a copied app follows its links by name', async () => {
+		const dee = await signUp(`dee.${randomUUID().slice(0, 8).replace(/-/g, '')}`), name = next(), mine = await save(dee.auth, PUBLIC);
+		const href = `/p/${dee.username}/${name}`;
+		ok(await request('/api/v1/things', 'PATCH', { id: mine.id, crystal: { name: 'App', blocks: [{ id: 't1', type: 'text', text: `Open "${href}" now` }] } }, dee.auth));
+		ok(await set(dee.auth, mine.id, name));
+		const copied = (await request('/api/v1/things/fork', 'POST', { id: mine.id, scope: 'app' }, bob.auth)).data;
+		assert.ok(copied.pageId, JSON.stringify(copied));
+		const { crystal } = (await request(`/api/v1/things?id=${copied.pageId}`, 'GET', undefined, bob.auth)).data.thing;
+		assert.equal(crystal.blocks[0].text, `Open "/p/${copied.pageId}" now`);
 	});
 
 	await t.test('any kind of Thing', async () => {

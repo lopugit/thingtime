@@ -95,11 +95,13 @@ test('links and ids follow the copy; words, files and other sites do not', () =>
 });
 
 test('a link with a username and a URL name follows the copy as a whole', () => {
-	const links = { ids: new Map(), pages: new Map([['ada', 'new-ada'], ['ada/board', 'new-board']]) };
+	const links = { ids: new Map(), pages: new Map([['ada', 'new-ada'], ['ada/board', 'new-board'], ['a.da-b_c/board', 'new-dots']]) };
 	const link = (value: string) => rewriteAppLinks(value, links);
 	assert.equal(link('/p/ada/board?tab=1'), '/p/new-board?tab=1');
 	assert.equal(link('Open "/thing/ada/board"'), 'Open "/thing/new-board"');
 	assert.equal(link('/p/ada'), '/p/new-ada');
+	assert.equal(link('See /p/ada.'), 'See /p/new-ada.');
+	assert.equal(link('/p/a.da-b_c/board#x'), '/p/new-dots#x');
 	for (const same of ['/p/ada/other', '/p/bob/board', 'https://example.com/p/ada/board']) assert.equal(link(same), same);
 });
 
