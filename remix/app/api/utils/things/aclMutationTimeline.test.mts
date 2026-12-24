@@ -31,6 +31,8 @@ const collection = {
       (filter.shareId?.$in ? filter.shareId.$in.includes(row.shareId) : filter.targetId?.$in ? filter.targetId.$in.includes(row.targetId) : filter.$or ? filter.$or.some((entry: any) => entry.targetId === row.targetId) : row.targetId === filter.targetId) && row.crystal.revoked !== true);
     return { project() { return this; }, async toArray() { return found(); }, async *[Symbol.asyncIterator]() { yield* found(); } };
   },
+  // the URL names of the answered Things; the root has none
+  aggregate: () => ({ toArray: async () => [] }),
   bulkWrite: async (operations: any[]) => {
     for (const { updateOne: operation } of operations) {
       let row = rows.find(row => row.shareId === operation.filter.shareId);
