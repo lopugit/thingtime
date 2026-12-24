@@ -1965,14 +1965,22 @@ export const ensureOwnedDataThing = async (
 	schema: { id: string; name: string },
 	values: Record<string, unknown>,
 	folderId?: string,
-	match?: Record<string, string | number | boolean>
+	match?: Record<string, string | number | boolean>,
+	check?: () => void
 ): Promise<CreateThingResult> => {
 	const ownerId = viewer.id;
-	const digest = createHash('sha256').update(JSON.stringify([ownerId, intent.actionId, intent.key])).digest('hex');
-	const uniqueKey = toBin(`actionEnsure:${digest}`);
+	const keyFor = (...token: string[]) =>
+		toBin(`actionEnsure:${createHash('sha256').update(JSON.stringify([ownerId, intent.actionId, intent.key, ...token])).digest('hex')}`);
+	let uniqueKey = keyFor();
 	const things = await getThingsCollection();
 	const findExisting = async (): Promise<CreateThingResult | null> => {
-		const doc = await things.findOne({ uniqueKeys: uniqueKey }) as ThingDoc | null;
+		let doc = await things.findOne({ uniqueKeys: keyFor() }) as ThingDoc | null;
+		if (viewer.pat && tokenLimitsReads(viewer) && !(doc && await canViewInherited(doc, viewer))) {
+			// This token may not read the shared row, so it keeps a row of its own.
+			const ownKey = keyFor(viewer.pat.tokenId);
+			if (doc) uniqueKey = ownKey;
+			doc = await things.findOne({ uniqueKeys: ownKey }) as ThingDoc | null;
+		}
 		if (!doc) return null;
 		if (doc.ownerId !== ownerId || !thingtimeOf(doc).includes('data') || crystalOf(doc).schemaId !== schema.id
 			|| genericThingReadBlocked(doc) || doc.appId != null || doc.sandboxSpace != null || doc.sandboxExpiresAt != null
@@ -1992,15 +2000,15 @@ export const ensureOwnedDataThing = async (
 		// An indexed scalar equality can also match an array element. The
 		// expression requires equality to the whole field before adoption.
 		const exact = entries.map(([field, value]) => ({ $eq: [`$crystal.${field}`, { $literal: value }] }));
-		const candidate = await things.findOne({ ownerId, thingtime: 'data', ...trustedOwnData(), 'crystal.schemaId': schema.id,
-			appId: null, sandboxSpace: null, sandboxExpiresAt: null, ...matches, $expr: { $and: exact } }, { sort: { createdAt: 1, shareId: 1 } }) as ThingDoc | null;
+		const [candidate] = await findTokenReadable({ ownerId, thingtime: 'data', ...trustedOwnData(), 'crystal.schemaId': schema.id,
+			appId: null, sandboxSpace: null, sandboxExpiresAt: null, ...matches, $expr: { $and: exact } }, viewer, { sort: { createdAt: 1, shareId: 1 }, limit: 1, check });
 		if (candidate) {
 			if (genericThingReadBlocked(candidate) || await contentExecutionHeld(candidate) || !(await canViewInherited(candidate, viewer)))
 				return fail(409, 'The matching Thing is unavailable');
 			return { ok: true, doc: candidate };
 		}
 	}
-	const created = await createThing(ownerId, {
+	const create = () => createThing(ownerId, {
 		thingtime: ['data'],
 		acl: [ACL_OWNER],
 		folderId,
@@ -2008,6 +2016,12 @@ export const ensureOwnedDataThing = async (
 	}, viewer, null, { uniqueKeys: [uniqueKey] });
 	// The unique index serializes concurrent creates. Re-read after a failed
 	// create in case a winner committed while this request was being admitted.
+	const firstKey = uniqueKey;
+	let created = await create();
+	if (!isFail(created)) return created;
+	const winner = await findExisting();
+	if (winner || uniqueKey === firstKey) return winner ?? created;
+	created = await create();
 	return isFail(created) ? (await findExisting()) ?? created : created;
 };
 
@@ -4644,6 +4658,44 @@ const visibleThingsWindow = async (
   const docs = await things.find(withMatch(match, { shareId: { $in: ids } }) as any, signal ? { signal } : undefined).toArray();
   const byId = new Map(docs.map(doc => [doc.shareId, doc]));
   return ids.flatMap(id => byId.has(id) ? [byId.get(id) as unknown as ThingDoc] : []);
+};
+
+/** Whether an access token narrows what this viewer reads. */
+export const tokenLimitsReads = (viewer: Viewer): boolean => !!patVisibilityOf(viewer) || !!tokenReadFenceOf(viewer);
+
+/** Direct queries over stored Things (Action steps) that keep an access
+ * token's read limits: the audience clause and the per-row check of listThings.
+ * skip and limit count the rows the token may read. check throws to stop a
+ * long search, so a short list is always the complete one. */
+export const findTokenReadable = async (
+  match: Record<string, any>, viewer: Viewer,
+  { sort = {}, skip = 0, limit, check }: { sort?: Record<string, 1 | -1>; skip?: number; limit: number; check?: () => void }
+): Promise<ThingDoc[]> => {
+  const things = await getThingsCollection();
+  if (!tokenLimitsReads(viewer)) return (await things.find(match as any).sort(sort).skip(skip).limit(limit).toArray()) as any as ThingDoc[];
+  const fence = patVisibilityMatchClause(viewer), reader = await withFriendIds(viewer);
+  const cursor = things.find((fence ? withMatch(match, fence) : match) as any).sort(sort).batchSize(100);
+  const found: ThingDoc[] = [];
+  let batch: ThingDoc[] = [], skipped = 0;
+  const flush = async () => {
+    check?.();
+    for (const doc of await visibleThingsPage(batch.filter((doc) => !genericThingReadBlocked(doc)), reader, null)) {
+      if (skipped < skip) skipped++;
+      else if (found.length < limit) found.push(doc);
+    }
+    batch = [];
+  };
+  try {
+    for await (const doc of cursor) {
+      batch.push(doc as any as ThingDoc);
+      if (batch.length === 100) await flush();
+      if (found.length === limit) break;
+    }
+    if (batch.length && found.length < limit) await flush();
+  } finally {
+    await cursor.close();
+  }
+  return found;
 };
 
 export const listThings = async (
