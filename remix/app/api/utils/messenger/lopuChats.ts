@@ -540,7 +540,7 @@ export const findLopuDirectChat = async (viewerId: string): Promise<OpenLopuDire
 // a fresh direct chat is always named "Lopu" (renaming it later is fine).
 export const openLopuDirectChat = async (
 	viewerId: string,
-	input: LopuChatSettingsInput | undefined,
+	input: LopuChatSettingsInput = {},
 	ownedPlan: OwnedPlanAdmission | null | undefined,
 	writer: LopuWriter
 ): Promise<OpenLopuDirectChatResult> => {
