@@ -13,14 +13,14 @@ const limitsOf = (actor: ScopedActor) => {
 };
 const ONLY_CREATED = 'This credential changes only what it created.';
 
-/** Why this credential may not read or change a Lopu chat. It always keeps the chats that it started. */
-export const chatReach = async (actor: ScopedActor, chatId: unknown, use: 'read' | 'change' = 'change'): Promise<Fail | null> => {
+/** Why this credential may not work with a Lopu chat of its account. It always keeps the chats that it started. */
+export const chatReach = async (actor: ScopedActor, chatId: unknown): Promise<Fail | null> => {
 	const limits = limitsOf(actor);
 	if (!limits || typeof chatId !== 'string') return null;
-	const chat = (await (await getThingsCollection()).findOne({ shareId: chatId.trim(), thingtime: 'chat' } as any)) as any;
+	const chat = (await (await getThingsCollection()).findOne({ shareId: chatId.trim(), thingtime: 'chat', ownerId: actor.user.id } as any)) as any;
 	if (!chat || chat.writtenBy === limits.writer) return null;
 	if (limits.reads && !(await canViewInherited(chat, limits.viewer))) return fail(404, 'Chat not found');
-	return use === 'change' && limits.changes && !(await tokenAclAllows(chat, limits.tokenId)) ? fail(403, ONLY_CREATED) : null;
+	return limits.changes && !(await tokenAclAllows(chat, limits.tokenId)) ? fail(403, ONLY_CREATED) : null;
 };
 
 /** The chats of a list that this credential may read; undefined is every one. */
