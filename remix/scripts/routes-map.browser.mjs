@@ -111,7 +111,7 @@ async function exercise(context, profile) {
 		contentType: 'text/css', body: '[aria-label="Composed fixture map"] { position: relative; background: #c8ded5 }'
 	}));
 	await page.route(origin + '/.well-known/thingtime-capabilities.json', route => route.fulfill({ json: {
-		schemaVersion: 1, origin, features: { 'api.maps': { version: '1.2.0' }, 'api.webpages-resolve': { version: '1.16.0' }, 'api.attachment-content': { version: '1.12.0' }, 'api.actions-run': { version: '1.46.0' }, 'api.mongodb-endpoint': { version: '1.1.0' } }
+		schemaVersion: 1, origin, features: { 'api.maps': { version: '1.2.0' }, 'api.webpages-resolve': { version: '1.16.0' }, 'api.attachment-content': { version: '1.17.1' }, 'api.actions-run': { version: '1.46.0' }, 'api.mongodb-endpoint': { version: '1.1.0' } }
 	} }));
 	await page.route(origin + '/api/v1/maps', route => {
 		assert.equal(route.request().postDataJSON().operation, 'browser-config');
@@ -232,7 +232,8 @@ async function exercise(context, profile) {
 		await page.getByText('Selected address: First suggestion', { exact: true }).waitFor();
 		const slowSuggestion = page.waitForRequest(req => req.url().endsWith('/actions/run') && req.postDataJSON().inputs?.query === 'Slow Quay');
 		await address.fill('Slow Quay');
-		assert.equal(await page.getByText('First suggestion', { exact: true }).count(), 0);
+		// The old source retires in a React transition, while the new reply is still held back.
+		await page.getByText('First suggestion', { exact: true }).waitFor({ state: 'detached' });
 		await slowSuggestion;
 		assert.equal(await page.getByText('Selected ID: suggestion', { exact: true }).count(), 0);
 		assert.equal(await page.getByText('Selected address: First suggestion', { exact: true }).count(), 0);

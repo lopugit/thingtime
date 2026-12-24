@@ -119,7 +119,7 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 				}
 			}
 		},
-		ttArg: { type: 'object', required: ['ttArg'], properties: { ttArg: scopePath, fallback: { ...scopePath, description: 'Read when ttArg is undefined.' } } },
+		ttArg: { type: 'object', required: ['ttArg'], properties: { ttArg: scopePath, fallback: { ...scopePath, description: 'A second scope path, never text to show. Read only when the ttArg path is missing (undefined): null, empty text, 0 and false are kept as they are. For default words use ttExpr coalesce.' } } },
 		ttIf: {
 			type: 'object', required: ['ttIf'],
 			properties: { ttIf: { type: 'object', anyOf: [{ required: ['arg'] }, { required: ['expr'] }], properties: { arg: scopePath, op: condition.properties.op, value: {}, valueArg: scopePath, equals: { description: 'Legacy string equality.' }, expr: { type: 'array', minItems: 1, description: 'In place of arg/op: a ttExpr call whose result decides (truthy → then).', examples: [['gte', '{item.year}', 2020]] }, then: node, else: node } } }
