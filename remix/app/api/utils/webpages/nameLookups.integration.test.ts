@@ -131,6 +131,45 @@ test('what a stored reference means', { skip: !base && 'Set TT_SHARED_TEST_URL t
 		assert.equal((await patch(other, page.id, { blocks: [button(ref)] })).status, 403);
 	});
 
+	await t.test('a name whose Thing this reader may not use', async (t) => {
+		const { auth: maker } = await signUp();
+		const readers = everybody.slice(1);
+		// Its Action is an argument of the page, which gives no access to private Things.
+		const part = (await save(maker, 'component', { ...crystal('component', next()), render: { tag: 'button', ttAction: '{chosen}', children: ['Go'] } }, PUBLIC)).id;
+		const partWith = (chosen: string) => pageWith({ id: 'part', type: 'component', component: part, args: { chosen } });
+		for (const [whose, holder] of [['the author of the part', maker], ['the owner of the page', owner]] as const) await t.test(`a private Action of ${whose}`, async () => {
+			const ref = next();
+			assert.equal((await withId(other, ref, 'action', 'other')).status, 201);
+			assert.equal((await run(visitor, ref, { sharedRoot: (await partWith(ref)).id })).result, 'other', 'nobody holds the name yet');
+			await save(holder, 'action', crystal('action', ref), PRIVATE);
+			const page = await partWith(ref);
+			for (const [who, auth] of readers) assert.equal((await run(auth, ref, { sharedRoot: page.id })).result, undefined, who);
+		});
+		await t.test('a private Component that an editor of the page adds', async () => {
+			const ref = next();
+			await withId(other, ref, 'component', 'other');
+			await save(owner, 'component', crystal('component', ref), PRIVATE);
+			const page = await save(owner, 'webpage', { name: 'P', blocks: [] }, ['tt:custom', `tt:user/${otherName}/write`]);
+			assert.equal((await patch(other, page.id, { blocks: [{ id: 'part', type: 'component', component: ref }] })).status, 403);
+		});
+		await t.test('held content', { skip: !admin && 'Set TT_SHARED_ADMIN_COOKIE' }, async (t) => {
+			const hold = async (id: string) => assert.equal((await request('/api/v1/admin/moderation', 'POST', { action: 'review', attachmentId: id, verdict: 'block', targetKind: 'text' }, { Cookie: admin! })).status, 200);
+			for (const kind of ['component', 'action'] as const) await t.test(kind, async () => {
+				const ref = next();
+				await withId(other, ref, kind, 'other');
+				await hold((await save(owner, kind, crystal(kind, ref), PUBLIC)).id);
+				for (const place of places.filter(({ name, kind: of }) => of === kind && !/its owner|another Action/.test(name))) assert.ok([undefined, null].includes(await place.ask(ref) as any), place.name);
+			});
+		});
+	});
+
+	await t.test('the id of a page that another person uses as a key', async () => {
+		const id = next();
+		assert.equal((await withId(owner, id, 'webpage', 'owner')).status, 201);
+		await save(other, 'webpage', crystal('webpage', id, 'other'), PUBLIC);
+		for (const [who, auth] of everybody) assert.equal(await pageOf(id, auth), id, who);
+	});
+
 	await t.test('the id of a new Thing', async (t) => {
 		const send: Record<string, (thing: Json) => Promise<{ status: number; data: any }>> = {
 			PUT: (thing) => request('/api/v1/things', 'PUT', thing, other),
