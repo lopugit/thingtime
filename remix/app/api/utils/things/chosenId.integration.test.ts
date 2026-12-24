@@ -27,10 +27,13 @@ const signUp = async (): Promise<Auth> => {
 	assert.equal(response.ok, true, `sign-up ${response.status}`);
 	return { Cookie: response.headers.getSetCookie().map((cookie) => cookie.split(';')[0]).join('; ') };
 };
+const tokenIds = new Map<Auth, string>();
 const mint = async (auth: Auth, limits: Json, scopes = ['things']): Promise<Auth> => {
 	const { data } = await request('/api/v1/tokens', 'POST', { name: 'Chosen id', scopes, expiresInMs: 3_600_000, visibility: 'all', onlyCreatedThings: false, sandboxReads: false, ...limits }, auth);
 	assert.ok(data.token, JSON.stringify(data));
-	return { Authorization: `Bearer ${data.token}` };
+	const token = { Authorization: `Bearer ${data.token}` };
+	tokenIds.set(token, data.tokenInfo.id);
+	return token;
 };
 const newId = () => `chosen-${randomUUID()}`;
 const crystals: Record<string, () => Json> = {
@@ -192,6 +195,57 @@ test('a chosen id that a Thing had before', { skip: !base && 'Set TT_SHARED_TEST
 			const id = await deleted(owner, 'component', {}, auth);
 			made(await make(auth, id), id);
 		}
+	});
+	await t.test('a token that may create and delete, but not change', async (t) => {
+		const auth = await mint(owner, {}, ['things.read', 'things.create', 'things.delete']);
+		for (const kind of ['component', 'webpage', 'action']) await t.test(`does not use the id of a Thing of the owner that it deleted: ${kind}`, async () => {
+			const id = newId();
+			made(await post(owner, id, kind), id);
+			const block = kind === 'action' ? { id: 'go', type: 'element', tag: 'button', text: 'Go', props: { 'data-tt-action': id } } : { id: 'part', type: 'component', component: id };
+			const page = kind === 'webpage' ? id : (await request('/api/v1/things', 'POST', { thingtime: ['webpage'], acl: ['tt:all'], crystal: { name: 'P', blocks: [block] } }, owner)).data.thing.id;
+			const read = async () => {
+				if (kind === 'action') return (await request('/api/v1/actions/run', 'POST', { action: id, inputs: {}, sharedRoot: page }, other)).data.result ?? null;
+				const { data } = await request(`/api/v1/webpages/resolve?id=${page}`, 'GET', undefined, other);
+				return (kind === 'webpage' ? data.page?.id : data.refs?.[id]) ?? null;
+			};
+			assert.equal(await read(), kind === 'action' ? 1 : id, 'the other person reads it');
+			assert.notEqual((await request('/api/v1/things', 'PATCH', { id, crystal: { description: 'x' } }, auth)).status, 200);
+			await remove(auth, id);
+			await refused(auth, id, kind, {}, false);
+			assert.equal(await read(), null);
+		});
+		await t.test('uses the id of its own', async () => {
+			const id = await deleted(auth);
+			made(await post(auth, id), id);
+		});
+	});
+	await t.test('what is deleted with a Thing', async (t) => {
+		// The parent is open to the token, the owner's child is not, and the token's own child is.
+		const child = async (auth: Auth, parent: string, kind: string) => {
+			const id = newId();
+			const { data, status } = await request('/api/v1/things', 'POST', { thingtime: [kind], crystal: kind === 'comment' ? crystals.comment() : {}, targetId: parent, shareId: id }, auth);
+			assert.equal(status, 200, JSON.stringify(data));
+			return id;
+		};
+		const check = async (auth: Auth, parent: string, kind: string) => {
+			const theirs = await child(owner, parent, kind), own = await child(auth, parent, 'comment');
+			assert.notEqual((await request('/api/v1/things', 'PATCH', { id: theirs, crystal: { text: 'x' } }, auth)).status, 200, 'the token cannot change it');
+			await remove(auth, parent);
+			assert.equal((await request(`/api/v1/things?id=${theirs}`, 'GET', undefined, owner)).data.thing, undefined);
+			await refused(auth, theirs);
+			made(await post(auth, own), own, 'its own child');
+			made(await post(owner, theirs), theirs, 'the owner');
+		};
+		await t.test('a public parent and a private child', async () => {
+			const parent = newId();
+			made(await post(owner, parent, 'post'), parent);
+			await check(await mint(owner, { visibility: 'public' }), parent, 'save');
+		});
+		await t.test('a parent with a grant and a child without it', async () => {
+			const parent = newId(), auth = await mint(owner, { onlyCreatedThings: true });
+			made(await post(owner, parent, 'post', { tokenAcl: [`tt:token/${tokenIds.get(auth)}`] }), parent);
+			await check(auth, parent, 'comment');
+		});
 	});
 	await t.test('an id that nobody had is free', async () => {
 		for (const [auth, make] of [[owner, post], [other, put]] as const) {
