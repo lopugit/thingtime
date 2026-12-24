@@ -1515,8 +1515,10 @@ unmarked Action, Component, schema or page. Tests:
 `api.things` 1.87.1: the id of a deleted Thing stays with its account. `createThing`
 asks `chosenIdWasUsed` (`timeline/publishedHead.ts`) inside the insert transaction
 for every chosen id, so a new route that lets the caller choose an id creates
-through it. A deletion notes on the Published head which limited credential made
-or deleted the Thing (`returnsTo`, from `credential` of the capture). Test:
+through it. A deletion notes on the Published head which limited credentials may
+use the id again (`returnsTo`): the one that made the Thing, and the one that
+deleted it when it could also change it (`credential` of the capture). The id of
+what is deleted with a Thing goes back to its maker alone. Test:
 `things/chosenId.integration.test.ts`.
 
 `files/upload` (`api.files-upload` 1.0.0) takes file bytes inside the JSON body,

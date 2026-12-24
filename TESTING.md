@@ -10554,7 +10554,8 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       `TT_SHARED_TEST_MONGO`: another account gets 409 (POST) and 404 (PUT), as
       for an id in use, also while the deletion runs. The owner creates the id
       again and recovers the Thing from History. A limited token or an app uses
-      the id again for what it made or deleted.
+      the id again for what it made, or could change and deleted. What is
+      deleted with a Thing goes back to its maker alone.
 - [ ] The integration suites wait for a short `retry-after` only
       (`app/tests/waitToRetry.ts`). For a longer one they empty the counters of
       `TT_SHARED_TEST_MONGO`, or stop with the name of that setting.
