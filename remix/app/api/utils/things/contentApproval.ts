@@ -59,7 +59,7 @@ export const approvalHash = (doc: { thingtime?: string[]; crystal?: unknown }): 
  * could have run the content itself. Work that another person or an Action
  * started never does. */
 export const savesAsApprover = ({ viewer, ownerId, writer, limited, browser }: {
-	viewer: { id: string; pat?: { scopes?: string[] } | null } | null | undefined;
+	viewer: { id: string; pat?: { scopes?: readonly string[] } | null } | null | undefined;
 	ownerId: string;
 	writer: { actorId: string; source: TimelineEvent['source'] };
 	/** An app, or a token that reaches only a part of the owner's Things. */
@@ -68,7 +68,7 @@ export const savesAsApprover = ({ viewer, ownerId, writer, limited, browser }: {
 	browser: boolean;
 }): boolean =>
 	(viewer?.id ?? ownerId) === ownerId && writer.actorId === ownerId && writer.source !== 'action' && !writtenByProgram() && !limited &&
-	(!viewer?.pat || (!browser && patScopeCovers(viewer.pat.scopes ?? [], 'actions.run')));
+	(!viewer?.pat || (!browser && patScopeCovers([...(viewer.pat.scopes ?? [])], 'actions.run')));
 
 const rowId = (documentId: string, approverId: string): string => `acl-entry:${Buffer.byteLength(documentId, 'utf8')}:${documentId}:approval:${approverId}`;
 const inSession = (session: unknown) => (session ? { session } : {});
