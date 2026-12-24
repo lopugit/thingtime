@@ -10,6 +10,7 @@ import { openCopyApp } from './copyApp';
 import { RenameDialog, ShareDialog } from '../Things/ThingsDialogs';
 import { thingDataEditHref, thingRenameCrystal, type ThingsThing } from '../Things/thingsCore';
 import { sharePathForThing } from '../Sharing/audienceCore';
+import { openUrlNames } from '../Sharing/urlNames.client';
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 
 /** Builder uses the same persisted content, audience and transfer operations as Things. */
@@ -107,6 +108,9 @@ function BuilderThingActions({
 						<MenuItem onClick={() => navigate(thingDataEditHref(id))} isDisabled={!own || busy || !!disabledReason}>Edit definition</MenuItem>
 						<MenuItem onClick={() => setDialog('share')} isDisabled={!own || busy || !!disabledReason}>
 							Privacy and sharing…
+						</MenuItem>
+						<MenuItem onClick={() => thing && openUrlNames(thing)} isDisabled={!own || busy || !!disabledReason}>
+							{THING_ACTIONS['url-name'].label}
 						</MenuItem>
 						<MenuItem onClick={copyLink}>Share / Copy link</MenuItem>
 						<MenuItem onClick={() => setDialog('rename')} isDisabled={!own || busy || !!disabledReason}>

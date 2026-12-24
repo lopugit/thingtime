@@ -42,6 +42,7 @@ import { findUserByUsername, pushUserRecentReaction, unpackSecure, projectProfil
 import type { ImagePresentation } from '../../../components/Media/imagePresentation';
 import { toBin } from '../auth/binary';
 import { patScopeCovers } from '../auth/patScopes';
+import { credentialKindClause, credentialMayReadKind, isConversation } from '../messenger/conversationReads';
 import { actionPermissionFail, appTokenScopes } from '../actions/actionPermissions';
 import { actionProgramHash } from '../actions/runScope';
 import {
@@ -170,6 +171,7 @@ import { emitNotification, emitNotificationsBulk, type NotificationActor } from 
 import { emitMentionNotifications } from '../notifications/mentions';
 import { deleteRunRows } from './actionRunRows';
 import { changesName, changesReferenceName, takesHeldName } from './tokenNames';
+import { primaryUrlNames, URL_NAME_THINGTIME } from './urlNameRows';
 import { appDataMarks, appDataThingIds, isAppWritten, trustedOwnData, type AppDataMark } from './appDataMembership';
 import { followerIdsOf, friendIdsOf, groupIdsOf } from '../users/social';
 import { ANONYMOUS_USER_NAME } from '~/utils/userIdentity';
@@ -589,6 +591,9 @@ export type PublicThing = AppDataMark & {
   // viewers and when empty)
   tokenAcl?: string[];
   tokenAclRevision?: string;
+  // the primary name in this Thing's address (urlNames.ts); not sent to other
+  // viewers of a Thing that opens only by its exact link
+  urlName?: string;
   // owner-only: any other Thing with the same name answers before this one
   givesWay?: true;
   createdAt: string;
@@ -1670,6 +1675,9 @@ export const createThing = async (
     ? input.shareId
     : sanitizeShareId(input.shareId);
   if (isFail(shareId)) return shareId;
+  // `/thing/<username>/…` is the address of that account's Things. Apps read by raw id only.
+  const account = !app && shareId?.includes('/') ? await findUserByUsername(shareId.slice(0, shareId.indexOf('/'))) : null;
+  if (account && String(account._id) !== ownerId) return fail(400, 'An id cannot start with the username of another account and a slash. Choose another id, or leave it out to get one.');
   const credential = limitedCredential(viewer, app);
   const nameHeld = await limitedNameFail(viewer, app, ownerId, validated.thingtime, validated.crystal, null, shareId);
   if (nameHeld) return nameHeld;
@@ -3174,8 +3182,12 @@ export const toPublicThings = async (docs: ThingDoc[], viewerInput: string | Vie
   const projectedAcls = await readProjectedAcls(await getThingsCollection(), docs);
   const viewer = asViewer(viewerInput);
   const archiveProjection = includeLibraryArchive && !!viewer?.id && !viewer.pat && !isCustomMongoEndpointActive();
-  const [profiles, audiences, executionStates, appMark] = await Promise.all([resolveProfiles(docs.map((doc) => doc.ownerId)), resolveAudience ? resolvePublicAudiences(docs, viewer) : Promise.resolve(new Map<string, ResolvedAudience>()), contentExecutionStates(docs),
-    getThingsCollection().then((things) => appDataMarks(things, docs, viewer?.id))]);
+  const [profiles, audiences, executionStates, appMark, urlNames] = await Promise.all([resolveProfiles(docs.map((doc) => doc.ownerId)), resolveAudience ? resolvePublicAudiences(docs, viewer) : Promise.resolve(new Map<string, ResolvedAudience>()), contentExecutionStates(docs),
+    getThingsCollection().then((things) => appDataMarks(things, docs, viewer?.id)),
+    getThingsCollection().then((things) => primaryUrlNames(things, docs.map((doc) => doc.shareId)))]);
+  // An exact-link Thing tells its name to its owner only, also when it takes that audience from its parent.
+  const inherited = docs.filter((doc) => urlNames.has(doc.shareId) && viewer?.id !== doc.ownerId && aclOf(doc).includes(ACL_INHERIT));
+  if (inherited.length) for (const [id, { acl }] of await resolvePublicAudiences(inherited, viewer)) if (acl.includes(ACL_HIDDEN)) urlNames.delete(id);
   return Promise.all(docs.map(async (doc) => {
     // token grants are owner-facing management data, not audience — only the
     // owner's own credentials (session or their tokens) see them
@@ -3201,13 +3213,14 @@ export const toPublicThings = async (docs: ThingDoc[], viewerInput: string | Vie
       acl: projectedAcls.get(doc.shareId) || aclOf(doc),
       ...(doc.aclRevision ? { aclRevision: doc.aclRevision, aclEntryCount: doc.aclEntryCount } : {}),
       ...(linkKey ? { linkKey } : {}),
+      ...(urlNames.has(doc.shareId) && (viewer?.id === doc.ownerId || !aclOf(doc).includes(ACL_HIDDEN)) ? { urlName: urlNames.get(doc.shareId) } : {}),
       targetId: targetIdOf(doc),
       folderId: folderIdOf(doc),
       ...(archiveProjection && viewer?.id === doc.ownerId && !doc.appId && doc.libraryArchived === true
         ? { libraryArchived: true as const } : {}),
       ...(archiveProjection && viewer?.id === doc.ownerId && !executionStates.get(doc.shareId) && eligibleLibraryArchive(doc)
         ? { libraryArchiveEligible: true as const } : {}),
-      crystal: crystalOf(doc),
+      crystal: viewer?.pat && Array.isArray(doc.crystal?.lopu?.toolCalls) ? { ...doc.crystal, lopu: { ...doc.crystal.lopu, toolCalls: await readableReceipts(doc.crystal.lopu.toolCalls, viewer) } } : crystalOf(doc),
       extended: doc.extended ?? null,
       geo: publicGeo(doc.geo),
       tags: doc.tags || [],
@@ -3307,10 +3320,32 @@ const sharedNameFail = async (viewer: Viewer, doc: ThingDoc, kinds: string[], cr
     : null;
 };
 
+/** The caller's own Thing, when this credential may read and change it: only then
+ * may it give the Thing a URL name, move one to it, or list its names. */
+export const findNameableThing = async (viewer: Viewer, id: string, session?: any): Promise<ThingDoc | null> => {
+  if (!viewer?.id) return null;
+  const doc = (await (await getThingsCollection()).findOne({ shareId: id, ownerId: viewer.id } as any, session ? { session } : {})) as unknown as ThingDoc | null;
+  if (!doc || genericThingReadBlocked(doc) || thingtimeOf(doc).includes(URL_NAME_THINGTIME) || doc.appId != null ||
+    !(await canViewInherited(doc, await withFriendIds(viewer))) || (await patSandboxBlocks(viewer, doc, session)) || (await writesWithoutReading(viewer, doc, session))) return null;
+  return doc;
+};
+
+/** Why a token may not write this URL name: it opens a Thing outside its reach,
+ * or (`taking`) it would answer before the key of one. Null for the owner. */
+export const urlNameWriteFail = async (viewer: Viewer, heldTargetId: string | null, taking: string | null, session?: any): Promise<Fail | null> => {
+  if (!viewer?.pat) return null;
+  // One answer for a name, an id and a key, so it does not say which of them the token cannot see.
+  const refused = fail(403, 'This name is not available to this token. Choose another one.');
+  if (heldTargetId && !(await findNameableThing(viewer, heldTargetId, session))) return refused;
+  if (!taking || !(changesAreLimited(viewer) || tokenLimitsReads(viewer) || viewer.pat.noReads)) return null;
+  if (!(await findNameableThing(viewer, taking, session)) && (await (await getThingsCollection()).findOne({ shareId: taking, ownerId: viewer.id } as any, { session, projection: { _id: 1 } }))) return refused;
+  return (await limitedNameFail(viewer, null, viewer.id, ['webpage'], { pageKey: taking }, null)) ? refused : null;
+};
+
 const aclManagementDoc = async (things: any, viewer: Viewer, id: string, session?: any, family: GrantFamily = 'audience'): Promise<ThingDoc | Fail> => {
   if (!viewer?.id) return fail(401, 'Unauthorized');
   const doc = await things.findOne({ shareId: id, ownerId: viewer.id }, session ? { session } : {});
-  if (!doc || genericThingReadBlocked(doc) || isProtectedThingtime(thingtimeOf(doc)) || doc.appId || await outsideTokenReads(viewer, doc) || await patSandboxBlocks(viewer, doc, session)) return fail(404, 'Thing not found');
+  if (!doc || genericThingReadBlocked(doc) || isProtectedThingtime(thingtimeOf(doc)) || (viewer.pat && isConversation(thingtimeOf(doc))) || doc.appId || await outsideTokenReads(viewer, doc) || await patSandboxBlocks(viewer, doc, session)) return fail(404, 'Thing not found');
   if (doc.aclGeneration !== undefined && !validRelationalAclRoot(doc)) return fail(409, 'The audience compatibility fence changed. Refresh before editing grants.');
   if (family === 'audience' && rootAcl(doc).includes(ACL_INHERIT)) return fail(400, 'Attached things inherit their target audience');
   if (family === 'run' && !thingtimeOf(doc).includes('action')) return fail(400, 'Only an Action can be shared to run');
@@ -3519,6 +3554,7 @@ export const canView = (doc: ThingDoc, viewer: Viewer): boolean => {
   // private things (inherit acls are judged on their resolved terminal via
   // canViewInherited; a direct hit on one fails closed).
   if (patVisibilityBlocksAcl(viewer, aclOf(doc))) return false;
+  if (!credentialMayReadKind(viewer?.pat, thingtimeOf(doc), doc.crystal)) return false;
   // The token read fence outranks the owner short-circuit and every link or
   // found-post grant below: a read-fenced token acting AS the owner sees only
   // things proven to carry its tt:token grant (relationalAcl.ts).
@@ -3829,6 +3865,12 @@ export const patVisibilityMatchClause = (viewer: Viewer): Record<string, any> | 
   return mode === 'public' ? { $or: [circleClause('public'), aclMarkerClause(ACL_INHERIT)] } : { $nor: [circleClause('public')] };
 };
 
+/** What a listing for a credential adds to its query: its audience and the kinds it reads. */
+const credentialMatch = (viewer: Viewer): Record<string, any> | null => {
+  const audience = patVisibilityMatchClause(viewer), kinds = credentialKindClause(viewer?.pat);
+  return audience && kinds ? { $and: [audience, kinds] } : audience ?? kinds;
+};
+
 export const visibilityQueryFor = (viewer: Viewer, circles: PostVisibility[]) => {
   const wanted = circles.length ? circles : VISIBILITIES;
   const publicWanted = wanted.includes('public');
@@ -3887,7 +3929,7 @@ export const visibilityQueryFor = (viewer: Viewer, circles: PostVisibility[]) =>
   // nothing requested that the viewer could ever see
   if (!clauses.length) return null;
   const query = clauses.length === 1 ? clauses[0] : { $or: clauses };
-  const fence = patVisibilityMatchClause(viewer);
+  const fence = credentialMatch(viewer);
   return fence ? { $and: [query, fence] } : query;
 };
 
@@ -4630,7 +4672,9 @@ const prepareThingsList = async (
     // visibility-restricted tokens: conjoin the audience fence so pages stay
     // full instead of being trimmed to nothing in memory (the per-doc
     // canViewInherited below remains the exact gate)
-    const fence = patVisibilityMatchClause(viewer);
+    // Your own unfiled list leaves the conversation kinds out above, and naming
+    // them twice costs its sorted index scan.
+    const fence = query.targetId || query.folder ? credentialMatch(viewer) : patVisibilityMatchClause(viewer);
     if (fence) match = withMatch(match, fence);
   }
 
@@ -4658,7 +4702,7 @@ const thingCountProjection = {
   targetId: 1, linkKey: 1, moderation: 1, appId: 1, sandboxSpace: 1, createdAt: 1,
   sandboxExpiresAt: 1, sandbox: 1, executionHold: 1, creationCheckpoint: 1, archiveVersion: 1, archiveDeleting: 1, archiveRootId: 1,
   attachmentState: 1, attachmentExpiresAt: 1, attachmentImportDraft: 1, 'crystal.trashed': 1, subspacePrivate: 1, 'crystal.subspaceId': 1,
-  'crystal.workspaceId': 1, 'extended.serviceWorkspaceId': 1
+  'crystal.workspaceId': 1, 'extended.serviceWorkspaceId': 1, 'crystal.externalSource.access': 1, 'crystal.lopu.role': 1
 } as const;
 
 export const countThings = async (
@@ -4791,6 +4835,23 @@ export const mayNamePart = async (viewer: Viewer, doc: ThingDoc): Promise<boolea
   if (await canViewInherited({ ...doc }, { id: '' })) return true;
   return (!viewer!.pat!.noReads || (await tokenAclAllows(doc, viewer!.pat!.tokenId))) &&
     !(await patVisibilityBlocksDoc(viewer, doc)) && canViewInherited(doc, viewer);
+};
+
+/** What a chat keeps of its tool calls, for this reader: a credential with limits
+ * sees which tool ran and how it ended, and the rest only when it may read
+ * every Thing that the call names. */
+export const readableReceipts = async <T extends { name: string; ok: boolean; thingId?: string; links?: { href: string }[] }>(calls: T[], viewer: Viewer): Promise<T[]> => {
+  if (!namesAreLimited(viewer) || !calls.length) return calls;
+  const linked = (href: string) => {
+    try {
+      const url = new URL(href, 'https://thingtime.com');
+      return url.searchParams.get('page') ?? decodeURIComponent(url.pathname.split('/').at(-1)!);
+    } catch { return ''; } // names no Thing, so the receipt is not readable
+  };
+  const named = calls.map((call) => [...(call.thingId ? [call.thingId] : []), ...(call.links ?? []).map(({ href }) => linked(href))]);
+  const docs = (await (await getThingsCollection()).find({ shareId: { $in: [...new Set(named.flat())] } } as any).toArray()) as any as ThingDoc[], reader = await withFriendIds(viewer);
+  const verdicts = await Promise.all(docs.map((doc) => mayNamePart(reader, doc))), readable = new Set(docs.filter((_, index) => verdicts[index]).map(({ shareId }) => shareId));
+  return calls.map((call, index) => named[index].length && named[index].every((id) => readable.has(id)) ? call : { name: call.name, ok: call.ok, summary: '' } as unknown as T);
 };
 
 const NAMES_PARTS = ['webpage', 'component', 'action', 'schema', 'data'];

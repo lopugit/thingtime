@@ -21,6 +21,8 @@ import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useContentExecutionHeld } from './ContentExecutionHold';
 import { createPortal } from 'react-dom';
 import { BuilderOverlayHost } from './BuilderOverlayHost';
+import { showsStructure } from './seamlessMode';
+import { drawnElement } from './liveSelection';
 import { blockChromePath, canAddBlockChildren, ownsBlockTarget, blockChromePosition, blockChromeBottomInset, shouldReleaseBlockChromePin, blockChromeSelectionState } from './blockChromePath';
 import { componentTextOverrides } from './componentTextOverrides';
 import { stampTemplateNodes } from './componentElements';
@@ -81,6 +83,12 @@ export const buildComponentsByRef = (payload: { components?: Array<ComponentThin
 export type BuilderChrome = {
 	// Seamless modes keep the live element tree mounted between interactions.
 	seamlessMode?: 'edit' | 'view' | 'layout' | 'builder';
+	// Edit only: the page element that holds this canvas, and the blocks drawn
+	// for now although the live page hides them (liveSelection.ts). Never saved.
+	surface?: HTMLElement | null;
+	shown?: ReadonlySet<string> | null;
+	// Edit only: an app page has no room below its content for another block.
+	fillScreen?: boolean;
 	hoverId: string | null;
 	selectedId: string | null;
 	onHover: (id: string | null) => void;
@@ -455,15 +463,6 @@ const BlockFrame = ({
 	React.useLayoutEffect(() => register?.(block.id, frameRef.current), [register, block.id, layout]);
 
 	const tone = locked ? 'var(--tt-muted, #9a9aa6)' : 'var(--tt-accent, hotpink)';
-	if (!chrome || live)
-		return (
-			<Box ref={frameRef} data-block-id={block.id} {...selfPlacement(block, parentDirection)} style={style}>
-				{null}
-				{children}
-				{null}
-				{null}
-			</Box>
-		);
 	// EVERY frame is a file-drop target (media blocks swap their src, others
 	// receive the upload via onMediaToBlock) — otherwise the browser opens the
 	// dropped file. Grid cells additionally accept block drags (insert-before),
@@ -509,11 +508,22 @@ const BlockFrame = ({
 						}
 					}
 			  };
+	// Edit has View's box: the editor outlines it from outside, and only a file
+	// dropped on it is this frame's own.
+	if (!chrome || live || chrome.seamlessMode === 'edit')
+		return (
+			<Box ref={frameRef} data-block-id={block.id} {...selfPlacement(block, parentDirection)} style={dropTarget ? { ...style, outline: `2px dashed ${tone}` } : style} {...(live ? {} : dropProps)}>
+				{null}
+				{children}
+				{null}
+				{null}
+			</Box>
+		);
 	return (
 		<Box
 			{...dropProps}
 			ref={frameRef}
-			className={live ? undefined : 'ttBlockFrame'}
+			className="ttBlockFrame"
 			zIndex={selected ? 10 : undefined}
 			data-block-id={block.id}
 			position="relative"
@@ -546,7 +556,7 @@ const BlockFrame = ({
 				pointerEvents: 'none',
 				zIndex: 5
 			}}
-			cursor={chrome.seamlessMode === 'edit' ? 'text' : 'pointer'}
+			cursor="pointer"
 			onFocus={(event) => {
 				if (!ownsBlockTarget(event.target, event.currentTarget)) return;
 				event.stopPropagation();
@@ -555,23 +565,22 @@ const BlockFrame = ({
 			onMouseEnter={(event) => {
 				// React dispatches ancestor enter handlers before descendants. Only
 				// the actual target boundary may claim hover after layout re-entry.
-				if (live || !ownsBlockTarget(event.target, event.currentTarget)) return;
+				if (!ownsBlockTarget(event.target, event.currentTarget)) return;
 				event.stopPropagation();
 				chrome.onHover(block.id);
 			}}
 			onMouseLeave={(event) => {
 				if ((event.relatedTarget as Element | null)?.closest?.('.ttBlockChip')) return;
-				if (!live) chrome.onHover(null);
+				chrome.onHover(null);
 			}}
 			onMouseOver={(event) => {
-				if (live) return;
 				// nested frames: the innermost hovered frame wins the highlight
 				event.stopPropagation();
 				if (chrome.hoverId !== block.id) chrome.onHover(block.id);
 			}}
 			onClickCapture={(event) => {
 				// Inline editing is delegated by SeamlessPageEditor before this frame.
-				if (chrome.seamlessMode === 'edit' || chrome.seamlessMode === 'view') return;
+				if (!showsStructure(chrome.seamlessMode)) return;
 				// chrome controls nested inside this frame (insert zones, dropwells)
 				// own their clicks — capturing them would select the container
 				// instead of opening the menu
@@ -853,7 +862,7 @@ const ComponentBlockView = ({
 			executionHeld={held}
 			render={resolved}
 			scope={{ ...(markerInstance ? inheritedScope : {}), ...argValues, ...source.scope, ...(inheritedScope.page ? { page: inheritedScope.page } : {}) }}
-			interactive={interactive && (!chrome || chrome.seamlessMode === 'view')}
+			interactive={interactive && (!chrome || !showsStructure(chrome.seamlessMode))}
 			onUnowned={onUnowned}
 			confirm={confirm}
 			onDoubleClickCapture={handleDoubleClick}
@@ -970,7 +979,7 @@ const SourceBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock }
  );
  return <LiveTemplate render={{ tag: 'span' }} scope={scope} stateId={markerInstance ? null : `block:${props.block.id}`}
   argumentKey={JSON.stringify(Object.keys(props.block.argBindings || {}).map(name => [name, args[name]]))}
-  interactive={!!props.interactive && (!props.chrome || props.chrome.seamlessMode === 'view')}
+  interactive={!!props.interactive && (!props.chrome || !showsStructure(props.chrome.seamlessMode))}
   confirm={props.confirm} onUnowned={props.onTtActionUnowned}>
   <BlockView {...props} block={block} />
  </LiveTemplate>;
@@ -1003,6 +1012,15 @@ const drawValue = (value: unknown): React.ReactNode => {
 const valueLabel = (value: unknown): string => typeof value === 'string' || typeof value === 'number' ? String(value)
  : value && typeof value === 'object' ? Object.keys(value).find(key => key.startsWith('tt')) || '' : '';
 const wrapLabel = (wrap: NonNullable<WebpageBlock['wrap']>): string => 'ttUse' in wrap ? `Template ${wrap.ttUse}` : 'ttSlot' in wrap ? `Slot ${wrap.ttSlot}` : `Let ${Object.keys(wrap.ttLet.bind || {}).join(', ')}`;
+// Blocks that Edit draws for now although the live page does not.
+const NOTHING_SHOWN: ReadonlySet<string> = new Set();
+const ShownBlocks = React.createContext(NOTHING_SHOWN);
+// After a list that cannot show the chosen block in a row: the part it is in, or the row template once.
+const ShownListPart = ({ blocks, draw, children }: { blocks: WebpageBlock[]; draw: (part: string) => React.ReactNode; children: React.ReactNode }) => {
+ const shown = React.useContext(ShownBlocks);
+ const part = blocks.find(child => child.part && shown.has(child.id))?.part;
+ return <>{part ? draw(part) : children}</>;
+};
 const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock }) => {
  const held = useContentExecutionHeld();
  const { block, chrome } = props;
@@ -1018,13 +1036,16 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
  const runtime = useRuntimeReading(!markerQuery && (block.type === 'condition' || (!!block.wrap && 'ttUse' in block.wrap)));
  const pageQuery = markerQuery ?? runtime.query;
  const formatNow = useFormatClock(block.format, scope);
- const editing = !!chrome && chrome.seamlessMode !== 'view';
- // Parts (ttEach before/after/empty, tt-dialog trigger/close, a map's overlap) draw in their
- // own place on the page; while editing they show inline with the rest.
- const isMap = block.tag === 'tt-mapbox';
- const placed = !editing && (isMap ? !!block.children?.some(child => child.part === 'overlap') : (block.type === 'collection' || block.tag === 'tt-dialog') && !!block.children?.some(child => child.part));
- // A map draws only its overlap part apart; any other child belongs to each marker.
- const listed = React.useMemo(() => placed ? block.children!.filter(child => isMap ? child.part !== 'overlap' : !child.part) : block.children, [placed, isMap, block.children]);
+  // Layout and Builder draw the page's parts. Edit draws what View draws.
+  const editing = !!chrome && showsStructure(chrome.seamlessMode);
+  const liveEdit = chrome?.seamlessMode === 'edit';
+  const shown = React.useContext(ShownBlocks).has(block.id);
+  // Parts (ttEach before/after/empty, tt-dialog trigger/close, a map's overlap) draw in their
+  // own place on the page; in Layout and Builder they show inline with the rest.
+  const isMap = block.tag === 'tt-mapbox';
+  const placed = !editing && (isMap ? !!block.children?.some(child => child.part === 'overlap') : (block.type === 'collection' || (block.tag === 'tt-dialog' && !shown)) && !!block.children?.some(child => child.part));
+  // A map draws only its overlap part apart; any other child belongs to each marker.
+  const listed = React.useMemo(() => placed ? block.children!.filter(child => isMap ? child.part !== 'overlap' : !child.part) : block.children, [placed, isMap, block.children]);
  const attributes = resolveBlockProps(block.props || {}, scope) as Record<string, any>;
  if (block.tag === 'tt-mapbox') attributes.pointsSource = block.props?.pointsSource;
  const reorderSlot = React.useContext(ReorderSlot);
@@ -1043,7 +1064,8 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
  const selected = chrome?.selectedId === block.id;
  const hovered = chrome?.hoverId === block.id;
  const hidden = attributes.hidden === true || (typeof attributes.hidden === 'string' && authoredHtmlPropValue('hidden', attributes.hidden) !== false);
- const style = useBlockCss(authoredRef, block.css, mediaUrl, editing
+ const unhide = shown && (hidden || /\bnone\b/.test(String(block.css?.display ?? '')));
+ const style = useBlockCss(authoredRef, block.css, mediaUrl, unhide ? ['display'] : editing
   ? [...(hidden ? ['display', 'min-height'] : []), ...(selected || hovered ? ['outline', 'outline-offset'] : [])]
   : undefined);
 
@@ -1063,7 +1085,7 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
  };
  // A live ttReorder list's keyed rows say which item they draw (TemplateReorder):
  // the list's collection hands "row" to each row's root element block.
- const reorderable = !editing && !!props.interactive && !held && block.type === 'element' && !!attributes['data-tt-reorder'];
+ const reorderable = !editing && !liveEdit && !!props.interactive && !held && block.type === 'element' && !!attributes['data-tt-reorder'];
  const childSlot = reorderable ? 'list' : block.type === 'collection' ? (reorderSlot === 'list' ? 'row' : attributes.templateEach === true ? 'keyed' : null)
   : block.type === 'condition' || block.wrap ? reorderSlot : null;
  const children = childSlot === reorderSlot ? blockChildren : <ReorderSlot.Provider value={childSlot}>{blockChildren}</ReorderSlot.Provider>;
@@ -1078,12 +1100,22 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
   query: templateQueryKeys(block.children)
  } : undefined), [block.tag, block.children, props.componentsByRef]);
  const rowKey = (reorderSlot === 'row' || reorderSlot === 'keyed') && block.type === 'element' && !block.wrap && block.value === undefined && rowItemKey !== undefined ? (reorderSlot === 'row' ? rowItemKey : '') : undefined;
- const emptyBox = editing && !block.children && !block.text && !block.format && attributes.transparent !== true && EMPTY_BOX_TAGS.has(block.tag || 'div');
+ const isEmpty = !block.children?.length && !block.text && !block.format && attributes.transparent !== true && EMPTY_BOX_TAGS.has(block.tag || 'div');
+ const emptyBox = editing && isEmpty && !block.children;
+ // Marks a box that has no size, which Edit draws while it is selected (liveOutlineCss).
+ React.useLayoutEffect(() => {
+  const node = authoredRef.current;
+  if (!liveEdit || !isEmpty || !node) return;
+  const { width, height } = node.getBoundingClientRect();
+  if (!node.childNodes.length && (width < 1 || height < 1)) node.setAttribute('data-tt-empty-box', '');
+  return () => node.removeAttribute('data-tt-empty-box');
+ }, [liveEdit, isEmpty, block]);
  const editorProps: Record<string, any> = {
   ref: authoredRef,
   'data-block-id': block.id,
   ...(rowKey === undefined ? {} : { [TEMPLATE_ROW_ATTRIBUTE]: rowKey }),
   style: { ...style, ...(editing && (selected || hovered) ? { outline: '2px solid var(--tt-accent, hotpink)', outlineOffset: '2px' } : {}) },
+  ...(unhide ? { hidden: false } : {}),
   ...(editing ? {
    ...(hidden ? { hidden:false, style:{ ...style, display:'block', minHeight:44, ...(selected || hovered ? { outline:'2px solid var(--tt-accent, hotpink)', outlineOffset:'2px' } : {}) } } : {}),
    onFocus: (event: React.FocusEvent<HTMLElement>) => { if (!ownsBlockTarget(event.target, event.currentTarget)) return; event.stopPropagation(); chrome.onHover(block.id); },
@@ -1128,23 +1160,23 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
   // replace a nested Component's own query scope with an empty object.
   const conditionScope = runtime.pageId ? { ...scope, query: pageQuery } : scope;
   const matches = resolveTemplate({ ttIf: { ...block.condition, then: 'yes', else: 'no' } }, conditionScope) === 'yes';
-  if (!editing) return matches === !!block.condition?.negate ? null : <>{children}</>;
-  return <div {...editorProps} style={{ ...editorProps.style, ...(editing ? { padding: '4px', border: '1px dashed var(--tt-border, #ddd)' } : { display: 'contents' }) }}>
-   {editing && <small style={{ color: 'var(--tt-muted)' }}>{block.condition?.negate ? 'Otherwise' : 'When'} {String(block.condition?.arg || '')}</small>}{children}
+  if (!editing) return matches === !!block.condition?.negate && !shown ? null : <>{children}</>;
+  return <div {...editorProps} style={{ ...editorProps.style, padding: '4px', border: '1px dashed var(--tt-border, #ddd)' }}>
+   <small style={{ color: 'var(--tt-muted)' }}>{block.condition?.negate ? 'Otherwise' : 'When'} {String(block.condition?.arg || '')}</small>{children}
   </div>;
  }
  // Expanded Component collections still own their saved source binding. The
  // collection loader requires this same live-control context as a Component;
  // without it the live page silently renders an empty catalogue.
  const collection = block.type === 'collection' && !editing
-  ? <NativeControlsEnabled.Provider value={!!props.interactive}><ComponentCollection {...attributes} rowBlocks={rowBlocks} renderItem={() => children} {...(placed ? { renderPart: drawPart } : {})} /></NativeControlsEnabled.Provider>
+  ? <NativeControlsEnabled.Provider value={!!props.interactive}><ComponentCollection {...attributes} rowBlocks={rowBlocks} renderItem={() => children} {...(placed ? { renderPart: drawPart } : {})} />{shown ? <ShownListPart blocks={block.children || []} draw={drawPart}>{children}</ShownListPart> : null}</NativeControlsEnabled.Provider>
   : null;
  if (block.type === 'collection' && attributes.transparent === true && !editing) return collection;
  if (block.type === 'collection') return <div {...editorProps}>
   {editing ? <><small>List template · {String(attributes.label || 'Records')}</small>{children}</> :
    collection}
  </div>;
- if (block.tag === 'tt-dialog' && !editing) {
+ if (block.tag === 'tt-dialog' && !editing && !shown) {
   const content = (part: string, prop: string) => drawPart(part) ?? (typeof attributes[prop] === 'string' || typeof attributes[prop] === 'number' ? attributes[prop] : undefined);
   return <NativeControlsEnabled.Provider value={!held && !!props.interactive}>
    <ComponentDialog {...attributes} triggerContent={content('trigger', 'triggerContent')} closeContent={content('close', 'closeContent')}>{children}</ComponentDialog>
@@ -1153,14 +1185,14 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
  const slot = contentSlot(props.contentSlots, attributes['data-tt-content-slot']);
  // Slot content from outside the marker may read anything, so it follows everything.
  const text = block.value !== undefined ? (valueLabel(resolveTemplate(block.value, scope)) || valueLabel(block.value)) : block.format ? resolveTemplate({ ttFormat: block.format }, { ...scope, clock: { now: formatNow } }) : resolveTemplate(block.text || '', scope);
- const element = <HtmlBlockElement tag={block.tag || 'div'} attributes={{ ...attributes, ...(editing && ['details', 'dialog'].includes(block.tag || '') ? { open: true } : {}) }} editorProps={editorProps}
+ const element = <HtmlBlockElement tag={block.tag || 'div'} attributes={{ ...attributes, ...((editing || shown) && ['details', 'dialog'].includes(block.tag || '') ? { open: true } : {}) }} editorProps={editorProps}
   mode={editing ? 'edit' : props.interactive && !held ? 'live' : 'static'}
   markerContent={block.tag === 'tt-mapbox' && listed?.length ? (caller ? <MarkerCaller>{children}</MarkerCaller> : marker) : undefined}
   overlapContent={overlap ? (caller ? <MarkerCaller>{overlap}</MarkerCaller> : overlap) : undefined}
   markerReads={caller ? undefined : markerReads}>
-  {typeof text === 'string' || typeof text === 'number' ? (editing && !text && block.text ? block.text : text) : null}{block.children || emptyBox ? children : null}{slot ? slot({ scope, editing }) : null}
+  {typeof text === 'string' || typeof text === 'number' ? ((editing || shown) && !text && block.text ? block.text : text) : null}{block.children || emptyBox ? children : null}{slot ? slot({ scope, editing }) : null}
  </HtmlBlockElement>;
- if (block.tag === 'tt-upload') return <ComponentUploadEnabled.Provider value={!!props.interactive && !editing && runtime.source === 'user' && !runtime.sharedRun}>{element}</ComponentUploadEnabled.Provider>;
+ if (block.tag === 'tt-upload') return <ComponentUploadEnabled.Provider value={!!props.interactive && !editing && !liveEdit && runtime.source === 'user' && !runtime.sharedRun}>{element}</ComponentUploadEnabled.Provider>;
  return block.tag === 'tt-media-pipeline' || block.tag === 'tt-mapbox' || block.tag === 'tt-form' || block.tag === 'tt-change' || block.tag === 'tt-select' || block.tag === 'tt-menu' || block.tag === 'tt-rich-text' || block.tag === 'tt-effect'
   ? <NativeControlsEnabled.Provider value={!held && (block.tag === 'tt-form' ? editing || props.interactive !== false : ['tt-mapbox', 'tt-change', 'tt-select', 'tt-effect'].includes(block.tag || '') ? !!props.interactive && !editing : props.interactive !== false && !editing)}>{element}</NativeControlsEnabled.Provider>
   : element;
@@ -1269,7 +1301,7 @@ const BlockView = (
 					color="inherit"
 					textDecoration="none"
 					_hover={{ textDecoration: 'none', opacity: 0.92 }}
-					onClick={chrome && chrome.seamlessMode !== 'view' ? (event: React.MouseEvent) => event.preventDefault() : undefined}
+					onClick={chrome && showsStructure(chrome.seamlessMode) ? (event: React.MouseEvent) => event.preventDefault() : undefined}
 					data-testid="text-block-link"
 				>
 					{body}
@@ -1448,10 +1480,11 @@ const BlockList = (props: WebpageBlocksRendererProps & { containerId: string | n
 	const { blocks, chrome, containerId, parentDirection = 'column' } = props;
 	const isRoot = containerId === null;
 	const showLayout = !!chrome && chrome.seamlessMode !== 'view';
+	const structure = !!chrome && showsStructure(chrome.seamlessMode);
 	// an empty list renders one tall dropwell (never a slim line that could
 	// collide with sibling zones); the end of the root list keeps its zone
 	// visible so a page always invites another block
-	if (blocks.length === 0 && chrome && showLayout) {
+	if (blocks.length === 0 && chrome && (structure || (showLayout && isRoot))) {
 		const well = (
 			<DropWell
 				containerId={containerId}
@@ -1481,7 +1514,7 @@ const BlockList = (props: WebpageBlocksRendererProps & { containerId: string | n
 					/>
 				</BlockErrorBoundary>
 			))}
-			{isRoot && chrome && showLayout ? (
+			{isRoot && chrome && showLayout && !(chrome.fillScreen && !structure) ? (
 				<DropWell containerId={null} index={blocks.length} chrome={chrome} label="Add a block" trailing testIdPrefix={props.testIdPrefix} />
 			) : null}
 		</>
@@ -1502,6 +1535,21 @@ const BlockChromeOverlay = ({ blocks, chrome, elements, componentsByRef }: { blo
  const path = blockChromePath(blocks, activeId);
  const active = path[path.length - 1];
  const [position, setPosition] = React.useState<{ left: number; top: number } | null>(null);
+ // Edit can draw a block many times or not at all, so the toolbar goes to the
+ // copy the pointer or the focus was last in.
+ const surface = chrome.seamlessMode === 'edit' ? chrome.surface : null;
+ const [near, setNear] = React.useState<Element | null>(null);
+ React.useEffect(() => {
+  if (!surface) return;
+  const follow = (event: Event) => { const frame = (event.target as Element | null)?.closest?.('[data-block-id]'); if (frame) setNear(frame); };
+  surface.addEventListener('pointerover', follow, { passive: true });
+  surface.addEventListener('focusin', follow);
+  return () => { surface.removeEventListener('pointerover', follow); surface.removeEventListener('focusin', follow); };
+ }, [surface]);
+ const shown = chrome.shown;
+ const elementOf = React.useCallback((id: string) => surface ? drawnElement(surface, blockChromePath(blocks, id), near) : elements.get(id) ?? null,
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `shown` changes what is drawn
+  [surface, blocks, near, elements, shown]);
  const toolbarRef = React.useRef<HTMLDivElement>(null);
  const [maxHeight, setMaxHeight] = React.useState<number>();
  const mounted = !!position;
@@ -1509,7 +1557,7 @@ const BlockChromeOverlay = ({ blocks, chrome, elements, componentsByRef }: { blo
  // the canvas newly exposed underneath it until the user actually moves there.
  React.useEffect(() => {
   if (!pinned) return;
-  const element = elements.get(pinned.id);
+  const element = elementOf(pinned.id);
   const selection = blockChromeSelectionState(pinned.id, chrome.selectedId, acknowledgedPin.current);
   if (!element || selection === 'changed' || chrome.seamlessMode === 'view') { setPinned(null); return; }
   if (selection === 'acknowledged') acknowledgedPin.current = pinned.id;
@@ -1521,9 +1569,9 @@ const BlockChromeOverlay = ({ blocks, chrome, elements, componentsByRef }: { blo
   owner.addEventListener('pointermove', release, true);
   owner.addEventListener('pointerdown', release, true);
   return () => { owner.removeEventListener('pointermove', release, true); owner.removeEventListener('pointerdown', release, true); };
- }, [pinned, elements, chrome.selectedId, chrome.seamlessMode]);
+ }, [pinned, elementOf, chrome.selectedId, chrome.seamlessMode]);
  React.useLayoutEffect(() => {
-  const element = activeId ? elements.get(activeId) : null;
+  const element = activeId ? elementOf(activeId) : null;
   if (!element) { setPosition(null); return; }
   const owner = element.ownerDocument;
   const view = owner.defaultView;
@@ -1555,11 +1603,11 @@ const BlockChromeOverlay = ({ blocks, chrome, elements, componentsByRef }: { blo
   if (toolbarRef.current) observer?.observe(toolbarRef.current);
   if (pageControls) observer?.observe(pageControls);
   return () => { owner.removeEventListener('scroll', place, true); view?.removeEventListener('resize', place); if (host !== owner) { host.removeEventListener('scroll', place, true); hostView?.removeEventListener('resize', place); } observer?.disconnect(); };
- }, [activeId, elements, blocks, mounted, pinned, chrome.seamlessMode]);
+ }, [activeId, elementOf, blocks, mounted, pinned, chrome.seamlessMode]);
  if (!active || !position || chrome.seamlessMode === 'view') return null;
- const element = elements.get(active.id);
+ const element = elementOf(active.id);
  if (!element) return null;
- const select = (id: string, event: React.MouseEvent) => { const target = elements.get(id); acknowledgedPin.current = null; setPinned({ id, x: event.clientX, y: event.clientY, ...position }); chrome.onSelect(id, target); chrome.onHover(id); };
+ const select = (id: string, event: React.MouseEvent) => { const target = elementOf(id) ?? undefined; acknowledgedPin.current = null; setPinned({ id, x: event.clientX, y: event.clientY, ...position }); chrome.onSelect(id, target); chrome.onHover(id); };
  return createPortal(<Flex ref={toolbarRef} className="ttBlockChip" role="toolbar" aria-label="Block path and insertion" position="fixed"
   left={`${position.left}px`} top={`${position.top}px`} zIndex="dropdown" width="max-content" maxWidth="calc(100vw - 16px)" maxHeight={maxHeight === undefined ? "calc(100dvh - 32px - var(--tt-nav-clearance, 0px) - var(--tt-builder-toolbar-clearance, 0px))" : `${maxHeight}px`} overflowY="auto" flexWrap="wrap" alignItems="center" gap="2px"
   padding="4px" borderRadius="var(--tt-radius-md, 12px)" background="var(--tt-card, #fff)" color="var(--tt-accent, hotpink)"
@@ -1611,12 +1659,20 @@ export const WebpageBlocksRenderer = (props: WebpageBlocksRendererProps) => {
   if (element) elements.set(id, element);
   return () => { if (elements.get(id) === element) elements.delete(id); };
  }, [elements]);
- const content = <BlockList {...props} interactive={!!props.interactive && !held} renderNative={held ? undefined : props.renderNative} containerId={null} />;
+ // Edit outlines blocks from outside the page, so hovering or selecting there
+ // must not redraw it: what the blocks get stays the same object.
+ const { chrome } = props;
+ const edit = chrome?.seamlessMode === 'edit';
+ const drawnChrome = React.useMemo<BuilderChrome | null | undefined>(() => (edit ? { ...chrome!, hoverId: null, selectedId: null, shown: null } : chrome),
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- in Edit only its callbacks count
+  edit ? [chrome!.fillScreen, chrome!.onHover, chrome!.onSelect, chrome!.onInsert, chrome!.onMove, chrome!.onUpdate, chrome!.onContextMenu, chrome!.onDropFiles, chrome!.onMediaToBlock] : [chrome, null, null, null, null, null, null, null, null]);
+ const list = useKept({ ...props, chrome: drawnChrome });
+ const content = React.useMemo(() => <BlockList {...list} interactive={!!list.interactive && !held} renderNative={held ? undefined : list.renderNative} containerId={null} />, [list, held]);
  const drawn = props.bare ? content : <Flex flexDirection="column" width="100%" rowGap={4}>{content}</Flex>;
  const editing = outerEditing || (!!props.chrome && props.chrome.seamlessMode !== 'view');
  return <BlockChromeElements.Provider value={register}>
   {/* Always mounted, so switching Edit and View does not remount the page. */}
-  <BuilderEditing.Provider value={editing}>{editing ? <CanvasShellScope blocks={props.blocks}>{drawn}</CanvasShellScope> : drawn}</BuilderEditing.Provider>
+  <ShownBlocks.Provider value={(edit && chrome?.shown) || NOTHING_SHOWN}><BuilderEditing.Provider value={editing}>{editing ? <CanvasShellScope blocks={props.blocks}>{drawn}</CanvasShellScope> : drawn}</BuilderEditing.Provider></ShownBlocks.Provider>
   {props.chrome && <BlockChromeOverlay blocks={props.blocks} chrome={props.chrome} elements={elements} componentsByRef={props.componentsByRef} />}
  </BlockChromeElements.Provider>;
 };
