@@ -494,7 +494,7 @@ async function exercise(context, profile) {
 				await page.evaluate((to) => window.fixtureNavigate(to), `/p/${MADE}?draft=1`);
 				await drafted(`${MADE} dirty ready: mine`);
 				await run('fixtureReset');
-				await drafted('clean ready: ');
+				await drafted('clean ready:');
 				await page.getByRole('button', { name: 'Change blocks' }).click();
 				await drafted('dirty');
 				await run('fixtureSave');
