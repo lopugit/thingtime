@@ -18,6 +18,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   filled up again. It now keeps the complete result until the new read ends,
   then replaces it once. A first read still shows its pages as they come.
   **Claude (AI)**
+- 2026-12-24: **Important stops keep their place when free days are short.**
+  Since `api.maps` 1.7.1, `optimize` with soft priorities (`prefer`) left out
+  priority 1 stops for less important ones when a route of about 150 stops or
+  more did not fit in the listed days. On 96 made-up routes with free days for
+  nine tenths of the work it left out 23 priority 1 stops; 1.7.2 leaves out 1,
+  and 1.7.0 left out 2. Days with more important stops now come first, and a plan
+  of one day is about as short as in 1.7.0 again: 1.7.1 made some up to 5%
+  longer. See `docs/route-plan-quality.md`. **Claude (AI)**
 - 2026-12-24: **Route plans on your free days are better.** `POST /api/v1/maps`
   `optimize` (`api.maps` 1.7.1) searches more thoroughly in the same time when a
   request lists free days, has dates on stops or uses priority levels. On 176

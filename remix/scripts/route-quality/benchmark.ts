@@ -217,7 +217,7 @@ function check() {
 		const travel = travelOf(input);
 		const [exact, found] = [true, false].map(proven => {
 			const stages = new Map<number, SchedulePlan>();
-			const answer = referencePlan(input, travel, 1, { exact: proven, stages });
+			const answer = referencePlan(input, travel, 3, { exact: proven, stages });
 			const problems = verified(input, answer.plan, new Map([...stages].slice(0, -1).map(([level, around]) => [level, { around }])));
 			const { score } = scoreOf(input, travel, answer.plan);
 			if (problems.length || Math.abs(score[2] - answer.score[2]) > 0.01 || score[1] !== answer.score[1] || score[0] !== answer.score[0]) { wrong++; console.log(`${family}/${layout}/8/${seed} ${proven ? 'exact' : 'search'}`, answer.score, score, problems); }

@@ -2,8 +2,8 @@
 
 Measured on 24 December 2026 for the route solver of `POST /api/v1/maps`
 `optimize`. The solver is a heuristic: it gives a good plan, not a proven best
-one. This page says how far its plans are from good ones, before and after
-`api.maps` 1.7.1, and how to measure it again. See [Maps](maps.md) for what the
+one. This page says how far its plans are from good ones, before `api.maps` 1.7.1
+and in 1.7.2, and how to measure it again. See [Maps](maps.md) for what the
 operation promises.
 
 ## Result
@@ -12,16 +12,16 @@ operation promises.
 reference is another search, which gets 18 to 120 seconds for each route. The
 solver took about 1 second.
 
-| | Before (1.7.0) | After (1.7.1) |
+| | Before (1.7.0) | After (1.7.2) |
 | --- | --- | --- |
-| Working days, all routes together (reference: 2,869) | 3,040 | 2,925 |
-| Routes with more days than the reference | 96 | 52 |
-| Distance above the reference, median | 5.5% | 2.3% |
+| Working days, all routes together (reference: 2,869) | 3,040 | 2,928 |
+| Routes with more days than the reference | 96 | 53 |
+| Distance above the reference, median | 5.5% | 2.2% |
 | Distance above the reference, worst route | 141.3% | 19.8% |
 | Driving time above the reference, median | 4.8% | 2.1% |
 | Broken rules | 0 | 0 |
 
-76 of the 176 routes need fewer days than before, and one needs a day more.
+74 of the 176 routes need fewer days than before, and one needs a day more.
 
 This holds for requests that use a schedule field: listed free days
 (`days.dates`), dates on stops, or `priorityMode:'tiered'`. Requests without one
@@ -41,7 +41,7 @@ Each row has 16 routes: four sizes, two layouts and two seeds.
 | Arrival windows on a quarter | 274 | 268 | 265 | +4.8% | +2.8% | +13.1% | +10.7% |
 | Must-do dates on one in seven | 281 | 272 | 267 | +8.4% | +0.9% | +17.5% | +10.3% |
 | "This stop before that stop" rules | 271 | 263 | 258 | +3.8% | +1.2% | +8.8% | +6.6% |
-| Priorities, `prefer` | 290 | 277 | 268 | +11.1% | +4.8% | +19.3% | +16.9% |
+| Priorities, `prefer` | 290 | 280 | 268 | +11.1% | +6.1% | +19.3% | +17.7% |
 | Priorities, `strict` | 312 | 305 | 295 | +3.3% | +1.7% | +28.9% | +6.2% |
 | Priorities, `tiered` | 273 | 271 | 269 | +2.6% | +1.3% | +14.3% | +11.8% |
 | `tiered`, a day late allowed | 285 | 281 | 275 | +10.7% | +8.5% | +19.7% | +15.2% |
@@ -50,18 +50,53 @@ Each row has 16 routes: four sizes, two layouts and two seeds.
 | Stops | Routes | Days before | Days after | Days, reference | Distance before | Distance after |
 | --- | --- | --- | --- | --- | --- | --- |
 | 20 | 44 | 196 | 190 | 190 | +1.7% | 0.0% |
-| 51 | 44 | 434 | 414 | 408 | +5.8% | +1.7% |
-| 100 | 44 | 827 | 789 | 775 | +7.8% | +3.5% |
-| 200 | 44 | 1,583 | 1,532 | 1,496 | +6.0% | +4.9% |
+| 51 | 44 | 434 | 415 | 408 | +5.8% | +1.7% |
+| 100 | 44 | 827 | 790 | 775 | +7.8% | +3.6% |
+| 200 | 44 | 1,583 | 1,533 | 1,496 | +6.0% | +4.9% |
 
 "Distance" is the median over the routes of a row. A plan with fewer days can
 drive a little further, so read days and distance together. In two routes of
 each version the solver left out one stop that the reference found room for.
 
 264 other made-up routes, from seeds that nobody looked at while the search was
-being changed, agree: 4,563 days before and 4,399 after, and 5.3% less distance.
-One of them leaves one more stop out than before: its more important stops need
-one day less, which leaves no room for a less important stop with a date.
+being changed, agree: 4,563 days before and 4,399 with 1.7.1, and 5.3% less
+distance. One of them leaves one more stop out than before: its more important
+stops need one day less, which leaves no room for a less important stop with a
+date. Which routes leave more or fewer stops out depends on the sample. In 1,185
+small random requests with 1.7.1, 13 left out more than before and 63 fewer.
+
+## Too few free days
+
+The routes above have enough days. When the days are too few, somebody stays out,
+and with priorities that should be the least important stops. This is `prefer`
+with free days for nine tenths of the work. Seven in ten stops have a priority.
+Each number counts stops left out.
+
+| Routes | Version | Priority 1 | Priority 2 | Priority 3 | No priority |
+| --- | --- | --- | --- | --- | --- |
+| 16, seeds 1 and 2 | 1.7.0 | 0 | 1 | 1 | 135 |
+| | 1.7.1 | 4 | 13 | 17 | 83 |
+| | 1.7.2 | 0 | 1 | 1 | 128 |
+| | reference | 0 | 0 | 0 | 73 |
+| 96, seeds 3 to 14 | 1.7.0 | 2 | 9 | 37 | 1,043 |
+| | 1.7.1 | 23 | 136 | 219 | 553 |
+| | 1.7.2 | 1 | 9 | 34 | 991 |
+
+The 16 routes have 20 to 200 stops and the 96 have 51 to 200. In 1.7.1 the long
+route got a tenth of its search, and with priorities its order decides who stays
+out. The routes above did not show that. From about 150 stops on, priority 1
+stops stayed out for less important ones.
+
+With enough days, 1.7.2 does priority 1 stops earlier than 1.7.1, and later than
+1.7.0, which needs more days. For 8 routes of 200 stops with a priority on every
+stop, that is on average day 6.2 with 253 days (1.7.0), day 7.4 with 241 days
+(1.7.1) and day 6.5 with 243 days (1.7.2).
+
+## One day
+
+A plan of one day is one route. On 6 routes of 100 stops, `tiered` without `days`
+or with one listed day drove 1.6% further than the same route without days in
+1.7.1, and 5.1% in the worst case. In 1.7.2 that is 0.2% and 0.8%.
 
 ## What changed in the solver
 
@@ -75,7 +110,12 @@ one day less, which leaves no room for a less important stop with a date.
   it always does, those closest to everybody first.
 - **Work goes to the days.** The order of one long route only suggests which
   stops belong together, so it gets 0.15 seconds instead of 1.5. The days get the
-  rest. The total is unchanged.
+  rest. The total is unchanged. From 1.7.2 on this does not apply with priorities
+  in `prefer` mode, where that order decides who stays out, or when there can only
+  be one day, which is that route.
+- **Whole days change places (1.7.2).** In `prefer` mode a day with more important
+  stops goes before one with less important stops when that lowers the cost.
+  Moving a few stops at a time does not get there.
 - **One clock.** The search is counted as work, and the clock only stops a slow
   server. That clock now covers the whole search instead of each part. In a test
   with 32 routes on a server three times slower than the test machine, the clock
@@ -113,10 +153,12 @@ development script: it is not in the server bundle or in `test:maps`.
 ## Limits
 
 - The roads are made up. Real roads have rivers and one-way streets.
-- Above nine stops the reference is not proven to be the best plan. In 6 of the
+- Above nine stops the reference is not proven to be the best plan. In 5 of the
   176 routes the solver found a better one. The real gap is at least the one shown.
-- Not measured: `maxDays`, free days with different hours, `priorityTolerance.minutes`
-  and traffic.
+- When the free days are too few, the solver leaves out more stops than needed:
+  128 stops without a priority, where the reference leaves out 73.
+- Not measured: free days with different hours, `priorityTolerance.minutes` and
+  traffic.
 - The gap grows with the number of stops, because the search time does not.
 - When not all work fits in the free days, a stop can still be on a later day while
   an earlier free day is empty: in 133 of 1,500 small random plans, against 119

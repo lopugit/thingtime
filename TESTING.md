@@ -18353,7 +18353,10 @@ separate from deterministic discovery/lease tests.
   `docs/route-plan-quality.md`, and other seeds show whether the change only fits
   those. Also run requests with more work than free days: a step that costs more
   time than its counted work makes the clock end the search, and then the same
-  request can get different plans.
+  request can get different plans. Read the table of stops left out as well: with
+  too few free days, no priority 1 stop may stay out for a less important one
+  that takes as long. And check a plan of one day: `test:maps` compares its
+  driving with the same route without days.
 - [ ] Optimize more than 12 stops with several at one address, then optimize the
   returned order again: the second reply has the same order, and the stops at
   one address keep their input order.
