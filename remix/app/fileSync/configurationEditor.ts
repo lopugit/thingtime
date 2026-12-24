@@ -1,3 +1,4 @@
+import { setItemMakingRoom } from '../hooks/localCache';
 import { SYNC_INTERVALS } from './syncJobJournal';
 import type { SyncResourceDraft } from '../components/Devices/syncResourceControlsBlocks';
 import { parseFileSyncConfiguration, type FileSyncConfiguration } from './configuration';
@@ -132,7 +133,7 @@ export function persistConfigurationDraft(
 function persistDraftJournal(storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>, key: string, previous: string | null, raw: string | null) {
 	if (storage.getItem(key) !== previous) throw Error('This connection draft changed in another tab. Reload to recover it.');
 	if (raw === null) storage.removeItem(key);
-	else storage.setItem(key, raw);
+	else setItemMakingRoom(storage, key, raw);
 	if (storage.getItem(key) !== raw) throw Error('Could not preserve this draft on the device. Free storage and try again.');
 	return raw;
 }

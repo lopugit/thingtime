@@ -1,3 +1,4 @@
+import { setItemMakingRoom } from '../../hooks/localCache';
 import React from 'react';
 
 // Per-browser preferences for decoded file previews (Settings → Appearance →
@@ -53,7 +54,7 @@ export const readFilePreviewPreferences = (): FilePreviewPreferences => {
 export const writeFilePreviewPreferences = (patch: Partial<FilePreviewPreferences>): void => {
 	const next = normalizeFilePreviewPreferences({ ...readFilePreviewPreferences(), ...patch });
 	try {
-		window.localStorage.setItem(FILE_PREVIEW_PREFERENCES_KEY, JSON.stringify(next));
+		setItemMakingRoom(window.localStorage, FILE_PREVIEW_PREFERENCES_KEY, JSON.stringify(next));
 	} catch {
 		// Storage disabled: keep this tab consistent in memory.
 		cachedRaw = JSON.stringify(next);

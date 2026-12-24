@@ -1030,7 +1030,7 @@ export const AdminDashboard = () => {
             <TierManager />
           </TabPanel>
           <TabPanel px={0}>
-            <CIControlDashboard cacheIdentity={user.id} />
+            <CIControlDashboard key={user.id} cacheIdentity={user.id} />
           </TabPanel>
           <TabPanel px={0}>
             <MongoConnectionInventory key={user.id} />

@@ -1,3 +1,4 @@
+import { setItemMakingRoom } from '../../hooks/localCache';
 import React from 'react';
 
 // Full-width posts. A post's owner can set crystal.width = 'full' so its card
@@ -83,7 +84,7 @@ export const postPreference = (key: string, changeEvent: string) => {
 	const write = (on: boolean, storage: PreferenceStorage | null = browserStorage()): boolean => {
 		try {
 			if (!storage) throw new Error('no storage');
-			storage.setItem(key, on ? 'on' : 'off');
+			setItemMakingRoom(storage, key, on ? 'on' : 'off');
 			memory = null;
 		} catch {
 			// storage disabled: this tab keeps the choice in memory

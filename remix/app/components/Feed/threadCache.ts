@@ -1,6 +1,7 @@
 import type { CommentSort, PostComment } from './feedTypes';
 import { mergeReactionOverlays } from './reactionOverlay';
 import { patchCommentBodyTree, type CommentBody } from './commentEditCore';
+import { MAX_LOCAL_CACHE_CHARS, writeLocalCache } from '~/hooks/localCache';
 
 // Loaded reply threads, cached OUTSIDE component state so collapsing a parent
 // (which unmounts its child rows) never forgets what was already fetched —
@@ -54,8 +55,16 @@ const persist = () => {
   setTimeout(() => {
     persistQueued = false;
     try {
-      const entries = [...load().entries()].slice(-MAX_ENTRIES);
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(entries)));
+      // Persist the newest threads that fit; the rest stay in memory.
+      const kept: [string, Entry][] = [];
+      let chars = 2;
+      for (const [id, entry] of [...load().entries()].slice(-MAX_ENTRIES).reverse()) {
+        const size = JSON.stringify([id, entry]).length;
+        if (chars + size > MAX_LOCAL_CACHE_CHARS) continue;
+        chars += size;
+        kept.unshift([id, entry]);
+      }
+      writeLocalCache(STORAGE_KEY, Object.fromEntries(kept));
     } catch {
       // quota/unavailable — memory cache still works for this session
     }

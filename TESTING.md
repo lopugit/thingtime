@@ -11005,10 +11005,26 @@ a label. Browse cards and `/things` tiles are LINKS, never armed controls.
       on reload. These namespaces grow one key per entity visited and each
       entry is large (a family is up to 16 component crystals with their
       render trees), so unbounded they fill the origin quota — and because
-      `writeLocalCache` swallows the quota error by design, the symptom is not
-      an error but every OTHER `tt-*` optimistic cache silently going cold.
+      `writeLocalCache` shows no error on screen, the symptom is every OTHER
+      `tt-*` optimistic cache going cold.
       Regression covered by `remix/app/hooks/localCache.test.ts`
       (`pnpm --dir remix run test:hooks`).
+- [ ] A full browser store never costs a person their work. With local storage
+      filled to its limit by an old `tt-admin-ci-control-v1:<id>` entry, reload
+      any page: that entry is gone, and drafts, settings and page state are
+      still there. With it filled by other caches, type in the post composer
+      and change a filter that a page remembers, then reload: both are kept. If
+      nothing can be deleted, the console shows one warning for each key with
+      sizes and no value. Anything a person typed or chose is stored through
+      `setItemMakingRoom` (`remix/app/hooks/localCache.ts`), never through
+      `localStorage.setItem` directly, and a cache is added to the list of
+      deletable prefixes only when it holds nothing but refetchable data.
+      Covered by `test:hooks` and `test:drafts`.
+- [ ] `/admin/ci-control` on a busy repository paints its last data when it is
+      opened again, before the API answers, at desktop width and 360 px, and
+      stores nothing under `tt-admin-ci-control-*` in local storage. The data
+      is in IndexedDB (`thingtime-ci-dashboard`), keyed by account: switching
+      account while that read is slow never shows the first account's data.
 - [ ] `remix/app/routes/thing.tsx` contains no raw NUL byte. Check with
       `python3 -c "import sys;print(open(sys.argv[1],'rb').read().count(bytes([0])))" remix/app/routes/thing.tsx`
       — it must print 0, and the two requestKey separators must stay written as
