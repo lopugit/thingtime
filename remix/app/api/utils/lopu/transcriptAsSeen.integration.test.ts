@@ -50,7 +50,9 @@ const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
 const ELSEWHERE = 'transcript_as_seen_elsewhere';
 const JOB = 'lopu-recording-job', CHANGED = 'transcript-changed';
 /** What the comment editor sends with the owner's own edit. */
-const EDITOR = { 'X-Thingtime-Owner-Edit': '1' };
+const editor = (text: string) => ({ 'X-Thingtime-Owner-Edit': sha256(text.trim()) });
+type Used = { id: string; hash: string };
+const usedBy = (parts: Used[]) => editor(parts.map(({ id, hash }) => `${id}:${hash}`).join('\n'));
 /** One part of a transcript of several parts, without its heading. */
 const PART = 930;
 
@@ -159,12 +161,15 @@ test('a transcript as its owner last saw it', { skip: !(base && admin && port &&
 		assert.deepEqual({ status, reason, chatId, read }, { status: 'needs-attention', reason: CHANGED, chatId: undefined, read: '' });
 		for (const said of words) assert.equal(read.includes(said), false);
 	};
+	const raw429 = async (path: string, body: Json) => (await fetch(new URL(path, base), { method: 'POST', headers: { 'Content-Type': 'application/json', ...session }, body: JSON.stringify(body) })).status;
 	const patch = (auth: Auth, id: string, body: Json) => request('/api/v1/things', 'PATCH', { id, ...body }, auth);
 	const changed = async (auth: Auth, id: string, text: string) => {
 		const answer = await patch(auth, id, { crystal: { text } });
 		assert.equal(answer.status, 200, answer.text);
 	};
 	const shown = async ({ job }: Recording, auth: Auth = session, query = '') => request(`/api/v1/lopu/recordings?transcriptJobId=${job}${query}`, 'GET', undefined, auth);
+	const use = ({ job }: Recording, parts: Used[], auth: Auth = session, header: Auth = usedBy(parts.map(({ id, hash }) => ({ id, hash })))) =>
+		act('use-transcript', { id: job, parts: parts.map(({ id, hash }) => ({ id, hash })) }, { ...auth, ...header });
 	const both = [['a saved transcript', {}], ['a transcript from an earlier release', { old: true }]] as const;
 
 	/** Brings back the version `back` changes before the newest one. */
@@ -194,7 +199,7 @@ test('a transcript as its owner last saw it', { skip: !(base && admin && port &&
 	for (const [name, options] of both) await t.test(`ruling 5: ${name}, changed by`, async (t) => {
 		await t.test('its owner in the comment editor', async () => {
 			const recording = await recorded(word(), options), said = word();
-			await changed({ ...session, ...EDITOR }, recording.ids[0], said);
+			await changed({ ...session, ...editor(said) }, recording.ids[0], said);
 			await sent(recording, said);
 		});
 		await t.test('a token', async () => {
@@ -204,7 +209,7 @@ test('a transcript as its owner last saw it', { skip: !(base && admin && port &&
 		});
 		await t.test('a token that names the editor', async () => {
 			const recording = await recorded(word(), options), said = word();
-			await changed({ ...token, ...EDITOR }, recording.ids[0], said);
+			await changed({ ...token, ...editor(said) }, recording.ids[0], said);
 			await refused(recording, said);
 		});
 		await t.test('an Action step in the owner’s browser', async () => {
@@ -229,7 +234,7 @@ test('a transcript as its owner last saw it', { skip: !(base && admin && port &&
 		await t.test('an earlier version from History', async () => {
 			const recording = await recorded(word(), options), [said, last] = [word(), word()], id = recording.ids[0];
 			await changed(token, id, said);
-			await changed({ ...session, ...EDITOR }, id, last);
+			await changed({ ...session, ...editor(last) }, id, last);
 			await fromHistory(id, 1);
 			await (await textOf(id) === said ? refused(recording, said) : sent(recording, last));
 		});
@@ -241,6 +246,29 @@ test('a transcript as its owner last saw it', { skip: !(base && admin && port &&
 			assert.ok([said, undefined].includes(await textOf(id)));
 			await refused(recording, said);
 		});
+	});
+
+	// ── the sign of the comment editor ──
+	await nextOwner();
+	const unsigned = async (name: string, write: (id: string, said: string, sign: Auth) => Promise<unknown>) => t.test(`the editor’s sign counts for nothing with ${name}`, async () => {
+		const recording = await recorded(word()), said = word(), [id] = recording.ids;
+		await write(id, said, { ...session, ...editor(said) });
+		if (await textOf(id) === said) await refused(recording, said);
+		else assert.deepEqual((await jobOf(recording.job)).transcriptHashes, { [id]: sha256(await textOf(id)) });
+	});
+	await unsigned('the hash of another text', (id, said) => changed({ ...session, ...editor(word()) }, id, said));
+	await unsigned('a value that is no hash', (id, said) => changed({ ...session, 'X-Thingtime-Owner-Edit': '1' }, id, said));
+	await unsigned('PUT', async (id, text, auth) => request('/api/v1/things', 'PUT', { id, thingtime: ['comment'], targetId: (await rows.findOne({ shareId: id }))!.targetId, crystal: { text } }, auth));
+	await unsigned('the update route', (id, text, auth) => request('/api/v1/things/update', 'POST', { id, crystal: { text } }, auth));
+	await unsigned('a bulk change', (id, text, auth) => request('/api/v1/things/bulk', 'POST', { op: 'update', ids: [id], crystal: { text } }, auth));
+	await unsigned('the GET bridge', (id, text) => request(`/api/v1/get?token=${encodeURIComponent(token.Authorization.slice(7))}&op=update&body=${encodeURIComponent(JSON.stringify({ id, crystal: { text } }))}`, 'GET', undefined, editor(text)));
+	await unsigned('a paired device', (id, said) => patch({ ...watch, ...editor(said) }, id, { crystal: { text: said } }));
+	await unsigned('another website', (id, said, auth) => patch({ ...auth, Origin: 'https://example.com' }, id, { crystal: { text: said } }));
+	await t.test('no website may send the editor’s sign', async () => {
+		for (const path of ['/api/v1/things', '/api/v1/lopu/recordings', '/api/v1/capabilities']) {
+			const response = await fetch(new URL(path, base), { method: 'OPTIONS', headers: { Origin: 'https://example.com', 'Access-Control-Request-Method': 'PATCH', 'Access-Control-Request-Headers': 'x-thingtime-owner-edit' } });
+			assert.equal(/owner-edit|\*/i.test(response.headers.get('access-control-allow-headers') ?? ''), false, path);
+		}
 	});
 
 	// ── every way to write ──
@@ -317,8 +345,8 @@ test('a transcript as its owner last saw it', { skip: !(base && admin && port &&
 	await t.test('condition 4 and 5: an owner’s edit that keeps the text', async () => {
 		const recording = await recorded(word()), [id] = recording.ids, said = word();
 		await changed(token, id, said);
-		assert.equal((await patch({ ...session, ...EDITOR }, id, { tags: ['kept'] })).status, 200);
-		await changed({ ...session, ...EDITOR }, id, said);
+		assert.equal((await patch({ ...session, ...editor(await textOf(id)) }, id, { tags: ['kept'] })).status, 200);
+		await changed({ ...session, ...editor(said) }, id, said);
 		await refused(recording, said);
 	});
 
@@ -328,7 +356,7 @@ test('a transcript as its owner last saw it', { skip: !(base && admin && port &&
 		await refused(recording);
 		const { data } = await shown(recording);
 		assert.deepEqual([data.transcript.changed, data.transcript.missing], [[], [1]]);
-		const used = await act('use-transcript', { id: recording.job, hashes: data.transcript.parts.map(({ hash }: Json) => hash) });
+		const used = await use(recording, data.transcript.parts);
 		assert.equal(used.status, 200, used.text);
 		assert.equal((await handedOver(recording)).crystal.handoffStatus, 'sent');
 	});
@@ -345,11 +373,11 @@ test('a transcript as its owner last saw it', { skip: !(base && admin && port &&
 		await changed(token, id, said);
 		await refused(recording, said);
 	});
-	for (const [name, auth] of [['a credential', token], ['the owner', { ...session, ...EDITOR }]] as const) await t.test(`point 5: a change in a selected database by ${name} leaves the recording as it was`, async () => {
+	for (const [name, auth] of [['a credential', () => token], ['the owner', (text: string) => ({ ...session, ...editor(text) })]] as const) await t.test(`point 5: a change in a selected database by ${name} leaves the recording as it was`, async () => {
 		for (const old of [false, true]) {
-			const said = word(), recording = await recorded(said, { old }), [id] = recording.ids, before = await jobOf(recording.job);
+			const said = word(), other = word(), recording = await recorded(said, { old }), [id] = recording.ids, before = await jobOf(recording.job);
 			await copied(id, await textOf(id));
-			await changed({ ...auth, 'x-tt-mongo-url': elsewhereUrl }, id, word());
+			await changed({ ...auth(other), 'x-tt-mongo-url': elsewhereUrl }, id, other);
 			assert.deepEqual(await jobOf(recording.job), before);
 			await sent(recording, said);
 		}
@@ -358,6 +386,22 @@ test('a transcript as its owner last saw it', { skip: !(base && admin && port &&
 		const recording = await recorded(word(), { old: true });
 		assert.equal((await patch(token, recording.ids[0], { crystal: { text: word() }, expectedUpdatedAt: new Date(0).toISOString() })).status, 409);
 		assert.equal((await jobOf(recording.job)).transcriptHashes, undefined);
+	});
+
+	await t.test('a change that stops half way leaves no hash', async () => {
+		const { withMongoTransaction } = await import('../mongodb/collections'), { newThingMutationCapture, recordThingMutation } = await import('../timeline/recordMutation');
+		const recording = await recorded(word(), { old: true }), [id] = recording.ids, before = (await rows.findOne({ shareId: id }))!, after = { ...before, crystal: { ...before.crystal, text: word() } };
+		let kept: unknown;
+		await assert.rejects(withMongoTransaction(async (session: any) => {
+			const { getHomeThingsCollection } = await import('../mongodb/collections'), things = await getHomeThingsCollection();
+			await things.updateOne({ _id: before._id } as any, { $set: { crystal: after.crystal } }, { session });
+			await recordThingMutation(things, before, after, newThingMutationCapture(owner.id), session);
+			kept = ((await things.findOne({ shareId: recording.job } as any, { session })) as any).transcriptHashes;
+			throw new Error('Stopped');
+		}), /Stopped/);
+		assert.deepEqual(kept, { [id]: sha256(before.crystal.text) });
+		assert.equal((await jobOf(recording.job)).transcriptHashes, undefined);
+		assert.equal(await textOf(id), before.crystal.text);
 	});
 
 	// ── what the turn reads ──
@@ -381,6 +425,28 @@ test('a transcript as its owner last saw it', { skip: !(base && admin && port &&
 		const read = await reply({ chatId, text: 'Go on' });
 		assert.deepEqual([read.includes(said), read.includes(first), recording.ids.some((id) => read.includes(id))], [false, false, false]);
 		assert.match(read, /transcript of this recording changed after it was sent/);
+		const { data } = await request(`/api/v1/chats/messages?chatId=${chatId}`, 'GET', undefined, session);
+		assert.deepEqual((data.messages as Json[]).filter((message) => message.recording).map((message) => message.recording), [{ thingId: recording.postId, changed: true }]);
+	});
+	await t.test('condition 2: a later turn after a change does not read the comments again by itself', async () => {
+		const { first, transcript } = long(), recording = await recorded(transcript), { chatId } = await sent(recording, first), said = word(), script = `script-${randomUUID()}`;
+		await changed(token, recording.ids[1], said);
+		model.scripts.set(script, [{ name: 'get_thing', input: { id: recording.ids[1], path: '/' } }]);
+		await reply({ chatId, text: script });
+		const read = await reply({ chatId, text: 'Go on' });
+		assert.equal(read.includes(said), false);
+		assert.match(read, /transcript of this recording changed after it was sent/);
+	});
+	await t.test('condition 2: a confirmed step after a change', async () => {
+		const { transcript } = long(), recording = await recorded(transcript), { chatId } = await sent(recording), said = word(), script = `script-${randomUUID()}`;
+		const note = (await post('/api/v1/things', { thingtime: ['data'], crystal: { title: 'Note' } }, session)).thing.id;
+		model.scripts.set(script, [{ name: 'delete_thing', input: { id: note } }]);
+		const asked = await request('/api/v1/lopu/chats/reply', 'POST', { requestId: randomUUID(), chatId, text: script }, session), card = asked.text.split('\n').filter(Boolean).map((line) => JSON.parse(line)).find(({ type }) => type === 'confirm');
+		assert.ok(card, asked.text);
+		await changed(token, recording.ids[1], said);
+		const read = await reply({ chatId, text: 'Confirmed', confirmations: [{ key: card.key ?? card.confirmKey, token: card.token }] });
+		assert.equal(read.includes(said), false);
+		assert.match(read, /transcript of this recording changed after it was sent/);
 	});
 	// ── Use this text ──
 	await nextOwner();
@@ -389,27 +455,28 @@ test('a transcript as its owner last saw it', { skip: !(base && admin && port &&
 		const { recording, said } = await stopped(`${'a'.repeat(2 * PART)}${word()}`), { data } = await shown(recording);
 		assert.deepEqual([data.transcript.total, data.transcript.changed, data.transcript.missing], [3, [1], []]);
 		assert.equal(data.transcript.parts[0].text, said);
-		const used = await act('use-transcript', { id: recording.job, hashes: data.transcript.parts.map(({ hash }: Json) => hash) });
+		const used = await use(recording, data.transcript.parts);
 		assert.equal(used.status, 200, used.text);
 		const { crystal } = await handedOver(recording);
 		assert.deepEqual([crystal.handoffStatus, crystal.handoffReason], ['sent', undefined]);
 		assert.ok(model.received.at(-1)!.includes(said));
 	});
 	await t.test('ruling 3: Use this text after the text moved', async () => {
-		const { recording } = await stopped(), { data } = await shown(recording), hashes = data.transcript.parts.map(({ hash }: Json) => hash);
+		const { recording } = await stopped(), { data } = await shown(recording);
 		await changed(token, recording.ids[0], word());
-		assert.equal((await act('use-transcript', { id: recording.job, hashes })).status, 409);
+		assert.equal((await use(recording, data.transcript.parts)).status, 409);
 		assert.equal((await jobOf(recording.job)).crystal.handoffStatus, 'needs-attention');
 	});
 	await t.test('ruling 3: Use this text for a recording that was sent', async () => {
 		const recording = await recorded(word());
 		await sent(recording);
-		assert.equal((await act('use-transcript', { id: recording.job, hashes: [sha256(await textOf(recording.ids[0]))] })).status, 409);
+		assert.equal((await use(recording, [{ id: recording.ids[0], hash: sha256(await textOf(recording.ids[0])) }])).status, 409);
 	});
 	await t.test('Send and Use this text need the owner’s own session', async () => {
-		const { recording } = await stopped(), hashes = [sha256(await textOf(recording.ids[0]))];
-		for (const auth of [token, { ...token, ...EDITOR }]) {
-			assert.equal((await act('use-transcript', { id: recording.job, hashes }, auth)).status, 401);
+		const { recording } = await stopped(), parts = [{ id: recording.ids[0], hash: sha256(await textOf(recording.ids[0])) }];
+		for (const auth of [token, watch]) {
+			assert.ok([401, 403].includes((await use(recording, parts, auth)).status));
+			if (auth === watch) continue;
 			assert.equal((await act('send-to-lopu', { postId: recording.postId }, auth)).status, 401);
 			assert.ok((await request('/api/v1/things/actions', 'POST', { id: recording.postId, action: 'send-to-lopu' }, auth)).status >= 400);
 			assert.equal((await shown(recording, auth)).status, 401);
@@ -431,6 +498,88 @@ test('a transcript as its owner last saw it', { skip: !(base && admin && port &&
 		}
 		assert.deepEqual(parts.map(({ part }) => part), marks.map((_, index) => index + 1));
 		for (const [index, mark] of marks.entries()) assert.ok(parts[index].text.includes(mark));
+	});
+
+	await t.test('Use this text needs its own sign', async () => {
+		const { recording } = await stopped(), parts = [{ id: recording.ids[0], hash: sha256(await textOf(recording.ids[0])) }], before = await jobOf(recording.job);
+		for (const header of [{}, { 'X-Thingtime-Owner-Edit': '1' }, usedBy([{ id: recording.ids[0], hash: sha256('x') }]), editor(await textOf(recording.ids[0]))]) assert.equal((await use(recording, parts, session, header)).status, 403);
+		assert.ok((await use(recording, parts, { ...session, 'x-tt-mongo-url': elsewhereUrl })).status >= 400);
+		assert.ok((await use(recording, parts, { ...session, Origin: 'https://example.com' })).status >= 400);
+		assert.deepEqual(await jobOf(recording.job), before);
+	});
+	await t.test('Use this text takes the parts of this recording only', async () => {
+		const { recording } = await stopped(), other = await stopped(), before = await jobOf(recording.job), here = { id: recording.ids[0], hash: sha256(await textOf(recording.ids[0])) }, elsewhere = { id: other.recording.ids[0], hash: sha256(await textOf(other.recording.ids[0])) };
+		for (const parts of [[elsewhere], [here, elsewhere], [{ id: randomUUID(), hash: 'gone' }], [{ ...here, hash: 'gone' }]]) assert.equal((await use(recording, parts)).status, 409);
+		const stranger = await signUp();
+		assert.equal((await use(recording, [here], { Cookie: stranger.Cookie })).status, 409);
+		assert.deepEqual(await jobOf(recording.job), before);
+	});
+	await t.test('Use this text while the text moves', async () => {
+		const { withHomeMongoTransaction } = await import('../mongodb/collections'), { newThingMutationCapture, recordThingMutation } = await import('../timeline/recordMutation'), { useTranscriptParts } = await import('./transcriptCheck');
+		const { recording } = await stopped(), [id] = recording.ids, before = (await rows.findOne({ shareId: id }))!, said = word();
+		let using: Promise<{ ok: boolean }> | undefined;
+		await withHomeMongoTransaction(async (session: any) => {
+			const things = await (await import('../mongodb/collections')).getHomeThingsCollection(), after = { ...before, crystal: { ...before.crystal, text: said } };
+			await things.updateOne({ _id: before._id } as any, { $set: { crystal: after.crystal } }, { session });
+			await recordThingMutation(things, before, after, newThingMutationCapture(owner.id), session);
+			using ??= useTranscriptParts(owner.id, recording.job, [{ id, hash: sha256(before.crystal.text) }]);
+			await new Promise((resolve) => setTimeout(resolve, 300));
+		});
+		assert.equal((await using!).ok, false);
+		assert.equal((await jobOf(recording.job)).crystal.handoffStatus, 'needs-attention');
+	});
+	await t.test('Use this text part by part', async () => {
+		const recording = await recorded(`${'a'.repeat(PART)}${word()}`), [one, two] = [word(), word()];
+		await changed(token, recording.ids[0], one);
+		await changed(token, recording.ids[1], two);
+		await refused(recording);
+		const { data } = await shown(recording);
+		assert.equal((await use(recording, [data.transcript.parts[0]])).status, 200);
+		assert.deepEqual([(await jobOf(recording.job)).crystal.handoffStatus, (await shown(recording)).data.transcript.changed], ['needs-attention', [2]]);
+		assert.equal((await act('send-to-lopu', { postId: recording.postId })).status, 409);
+		assert.equal((await use(recording, [data.transcript.parts[1]])).status, 200);
+		assert.equal((await handedOver(recording)).crystal.handoffStatus, 'sent');
+		assert.deepEqual([one, two].map((said) => model.received.at(-1)!.includes(said)), [true, true]);
+	});
+	await t.test('Use this text with no part left', async () => {
+		const recording = await recorded(word());
+		assert.equal((await request('/api/v1/things', 'DELETE', { id: recording.ids[0] }, session)).status, 200);
+		await refused(recording);
+		const answer = await use(recording, (await shown(recording)).data.transcript.parts);
+		assert.deepEqual([answer.status, answer.data.error], [409, 'Nothing is left of this transcript to send.']);
+	});
+	await t.test('an owner’s edit of the changed part opens Send', async () => {
+		const { recording } = await stopped(), said = word();
+		await changed({ ...session, ...editor(said) }, recording.ids[0], said);
+		await sent(recording, said);
+	});
+
+	// ── a refusal before a turn ──
+	await t.test('a refused Send can be sent again, into one chat', async () => {
+		const recording = await recorded(word()), chats = () => rows.find({ thingtime: 'chat', ownerId: owner.id }).toArray(), before = (await chats()).length;
+		const verified = (on: boolean) => post('/api/v1/admin/users/lopu-access', { userId: owner.id, verified: on }, adminAuth);
+		await verified(false);
+		try { for (let round = 0; round < 2; round += 1) assert.deepEqual([(await send(recording)).reason, (await chats()).length], ['not-verified', before + 1]); } finally { await verified(true); }
+		await sent(recording);
+		assert.equal((await chats()).length, before + 1);
+		assert.equal((await rows.countDocuments({ thingtime: 'chat-message', 'crystal.lopu.requestId': `recording-${recording.job}`, 'crystal.lopu.role': 'user' })), 1);
+	});
+	await t.test('the turn limit', async () => {
+		await nextOwner();
+		const recording = await recorded(word());
+		for (let turn = 0; turn < 41; turn += 1) if ((await raw429('/api/v1/lopu/chats/reply', { text: ' ', requestId: randomUUID() })) === 429) break;
+		const { status, reason } = await send(recording);
+		assert.deepEqual([status, reason], ['needs-attention', 'turn-limit']);
+		assert.equal((await act('send-to-lopu', { postId: recording.postId })).status, 200);
+		assert.equal((await handedOver(recording)).crystal.handoffReason, 'turn-limit');
+	});
+	await t.test('a turn that started is not sent again', async () => {
+		await nextOwner();
+		const recording = await recorded(word());
+		const first = await sent(recording);
+		await rows.updateOne({ shareId: recording.job }, { $set: { 'crystal.handoffStatus': 'needs-attention' } });
+		assert.equal((await act('send-to-lopu', { postId: recording.postId })).status, 200);
+		assert.deepEqual([(await jobOf(recording.job)).crystal.handoffStatus, first.status], ['needs-attention', 'sent']);
 	});
 
 	// ── what stays private ──
@@ -481,6 +630,7 @@ test('a transcript as its owner last saw it', { skip: !(base && admin && port &&
 		assert.equal(continued.status, 200, continued.text);
 		const read = model.received.at(-1)!;
 		assert.deepEqual([read.includes(said), recording.ids.some((id) => read.includes(id))], [false, false]);
+		assert.match(read, /transcript of this recording changed after it was sent/);
 	});
 	await t.test('point 5: a transcript that the model cannot hold', async () => {
 		const recording = await recorded(long().transcript);
