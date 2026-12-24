@@ -113,6 +113,8 @@ function Fixture() {
 	const [revision, setRevision] = React.useState(0);
 	const [setup, setSetup] = React.useState('fixture-today');
 	(window as any).fixtureSetup = setSetup;
+	const [saving, setSaving] = React.useState(false);
+	(window as any).fixtureSaving = setSaving;
 	const [blocks, setBlocks] = React.useState(saved);
 	(window as any).fixtureBlocks = blocks;
 	const inBuilder = window.location.pathname === '/builder';
@@ -123,7 +125,7 @@ function Fixture() {
 			} },
 			source: 'user', componentsByRef
 		},
-		blocks, setBlocks, componentsByRef, loading: false, error: false, dirty: blocks !== saved,
+		blocks, setBlocks, componentsByRef, loading: false, error: false, dirty: blocks !== saved, ...(saving ? { history: { saving, recoverable: [] } } : {}),
 		discardDraft: () => setBlocks(saved), refresh: () => {}, save: async (options: unknown) => { (window as any).fixtureSaved = JSON.stringify({ blocks, options }); setRevision((value) => value + 1); return { ok: true, id: 'fixture-visits' }; }
 	} as unknown as UseWebpageDraft;
 	return <LiveWebpageView builderPageId={inBuilder ? 'fixture-visits' : undefined} draft={draft} />;

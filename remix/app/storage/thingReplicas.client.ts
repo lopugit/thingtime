@@ -118,7 +118,9 @@ export async function checkGenericCloudThingUpdate(scope: Omit<ReplicaScope, 'de
     if (!(error instanceof Error) || error.message !== 'Thingtime capability api.things-storage-policy is incompatible') throw error;
     // A valid legacy origin without this feature has no stored placement
     // policy. A malformed or breaking manifest cannot authorize a cloud write.
-    const response = await transport.fetch(new URL(THINGTIME_CAPABILITY_MANIFEST_PATH, scope.apiOrigin),
+    // Not transport.fetch(): a browser refuses fetch as a method of another object.
+    const { fetch: readManifest } = transport;
+    const response = await readManifest(new URL(THINGTIME_CAPABILITY_MANIFEST_PATH, scope.apiOrigin),
       { credentials: 'omit', redirect: 'error', cache: 'no-store', signal: lifetime });
     if (!response.ok) throw error;
     const manifest = await response.json();
