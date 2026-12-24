@@ -137,15 +137,17 @@ try {
 		assertApart(await layout(walked), `wide labels at zoom ${at}`);
 		await fresh.context().close();
 	}
-	// Changed data keeps the measured size of the sets that stay on screen.
-	await zoom(walked, 10);
-	const measured = await seen(walked);
-	assert.ok(measured.some(([, , width]) => width > 60));
-	await walked.evaluate(() => { const { points, setPoints } = window.overlapFixture; setPoints([...points, { ...points[0], id: 'far', label: 'Far', coordinates: [100, 0] }]); });
-	await settle(walked);
-	assert.deepEqual(await seen(walked), measured, 'the same sets after a far point was added');
-	assertApart(await layout(walked), 'after a far point was added');
 	await walked.context().close();
+	// Changed data keeps the measured size of a set that stays on screen: at 44 px
+	// this one would have room on its right.
+	const near = await open('overlap=group&wide&at=near');
+	const measured = await seen(near);
+	assert.equal(measured[0][0], 'left');
+	await near.evaluate(() => { const { points, setPoints } = window.overlapFixture; setPoints([...points, { ...points[0], id: 'far', label: 'Far', coordinates: [100, 0] }]); });
+	await settle(near);
+	assert.deepEqual(await seen(near), measured, 'the same sets after a far point was added');
+	assertApart(await layout(near), 'after a far point was added');
+	await near.context().close();
 
 	for (const size of ['desktop', 'phone']) {
 		for (const [tight, columns, rows] of [[4, 2, 2], [6, 3, 2], [9, 3, 3]]) {

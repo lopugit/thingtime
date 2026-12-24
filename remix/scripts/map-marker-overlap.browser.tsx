@@ -11,7 +11,8 @@ import type { WebpageBlock } from '../app/components/Builder/webpageBlocks';
 // One synthetic map with a flat projection in place of the SDK. ?overlap=group
 // turns the option on, ?slot draws numbers in the fixed marker, ?count=<n>
 // spreads n markers, ?pins has no authored marker, ?dark sets a dark theme,
-// ?at=left puts the tight group by the right edge. ?wide makes the fixed marker
+// ?at=left puts the tight group by the right edge, ?at=near where
+// only a narrow fixed marker leaves room on its right. ?wide makes the fixed marker
 // as wide as its count says, ?zoom=<z> starts there, ?four has two pairs and
 // ?other adds a child with a part no map reads.
 const search = new URLSearchParams(window.location.search);
@@ -92,11 +93,11 @@ const place = (id: number, x: number, y: number, more = {}) => ({ id: `p${id}`, 
 const count = Number(search.get('count') || 0);
 let state = 9;
 const random = () => (state = (state * 48271) % 2147483647) / 2147483647;
-const edge = search.get('at') === 'left' ? 1 : 0;
+const edge = { left: window.innerWidth / 2 - 40, near: window.innerWidth / 2 - 160 }[search.get('at') ?? ''] ?? 0;
 const tight = Number(search.get('tight') || 4);
 fixture.points = search.has('four') ? [place(1, -200, 0), place(2, -180, 0), place(3, 0, 0), place(4, 300, 0)] : count ? Array.from({ length: count }, (_, index) => place(index + 1, (random() - 0.5) * 1100, (random() - 0.5) * 560)) : [
 	// The tight group is numbered 11 and up; the others stand alone.
-	...Array.from({ length: tight }, (_, index) => place(11 + index, edge * (window.innerWidth / 2 - 40) + (index % 3) * 9 - 9, Math.floor(index / 3) * 9 - 9)),
+	...Array.from({ length: tight }, (_, index) => place(11 + index, edge + (index % 3) * 9 - 9, Math.floor(index / 3) * 9 - 9)),
 	place(1, -140, -150), place(2, 110, 160), place(3, -120, 170, { markerLabel: 'A' })
 ];
 
