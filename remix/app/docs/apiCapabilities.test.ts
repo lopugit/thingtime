@@ -56,7 +56,7 @@ test('atomic Thing ensure negotiates the supported write and execution routes', 
 	const runtime = thingtimeCapabilityManifest('https://ensure.test');
 	for (const [feature, version, previous, path, method] of [
 		['api.things', '1.87.0', '1.55.0', '/api/v1/things', 'POST'],
-		['api.things-update', '1.46.4', '1.21.0', '/api/v1/things/update', 'POST'],
+		['api.things-update', '1.46.5', '1.21.0', '/api/v1/things/update', 'POST'],
 		['api.actions-run', '1.52.6', '1.43.0', '/api/v1/actions/run', 'POST']
 	]) {
 		assert.equal(source.features[feature], version);
@@ -137,7 +137,7 @@ test('editable map uploads and numeric summaries require their deployed contract
   assert.equal(manifest.origin, 'https://planner.test');
   for (const [feature, minimum, previous] of [
     ['api.things', '1.87.0', '1.46.3'],
-    ['api.things-update', '1.46.4', '1.15.1'],
+    ['api.things-update', '1.46.5', '1.15.1'],
     ['api.webpages-resolve', '1.37.3', '1.8.1'],
 
 
@@ -221,8 +221,8 @@ test('JSON Action inputs and draft-saving suites negotiate both origin manifests
 		['api.things', '1.38.0', '1.32.0'], ['api.things-update', '1.12.0', '1.9.0'],
 		['api.actions-run', '1.52.6', '1.35.0'], ['api.webpages-suites-install', '1.8.1', '1.4.0']
 	]) {
-		assert.equal(route[feature], feature === 'api.things' ? '1.87.0' : feature === 'api.things-update' ? '1.46.4' : feature === 'api.webpages-resolve' ? '1.37.3' : minimum);
-		assert.equal(wellKnown[feature].version, feature === 'api.things' ? '1.87.0' : feature === 'api.things-update' ? '1.46.4' : feature === 'api.webpages-resolve' ? '1.37.3' : minimum);
+		assert.equal(route[feature], feature === 'api.things' ? '1.87.0' : feature === 'api.things-update' ? '1.46.5' : feature === 'api.webpages-resolve' ? '1.37.3' : minimum);
+		assert.equal(wellKnown[feature].version, feature === 'api.things' ? '1.87.0' : feature === 'api.things-update' ? '1.46.5' : feature === 'api.webpages-resolve' ? '1.37.3' : minimum);
 
 
 
@@ -297,8 +297,8 @@ test('shared dependency reads negotiate the additive Things contract on both man
 	assert.equal(capabilitySatisfies('1.8.2', '1.7.5'), true);
 	assert.equal(capabilitySatisfies('1.8.1', '1.8.2'), false);
 	assert.equal(capabilitySatisfies('1.8.3', '1.8.2'), true);
-	assert.equal(createApiCapabilitiesManifest().features['api.things-update'], '1.46.4');
-	assert.equal(thingtimeCapabilityManifest('https://thingtime.test').features['api.things-update'].version, '1.46.4');
+	assert.equal(createApiCapabilitiesManifest().features['api.things-update'], '1.46.5');
+	assert.equal(thingtimeCapabilityManifest('https://thingtime.test').features['api.things-update'].version, '1.46.5');
 
 	assert.equal(capabilitySatisfies('1.7.1', '1.7.0'), true);
 	assert.equal(capabilitySatisfies('1.7.0', '1.7.1'), false);
@@ -1038,8 +1038,8 @@ test('live overview and saved source contracts exist on both origin manifests', 
   const route = createApiCapabilitiesManifest().features;
   const origin = thingtimeCapabilityManifest('https://thingtime.test').features;
   for (const [feature, minimum] of [['api.agent-overview', '2.3.0'], ['api.things', '1.38.0'], ['api.things-update', '1.13.0'], ['api.webpages-resolve', '1.18.0']]) {
-    assert.equal(route[feature], feature === 'api.things' ? '1.87.0' : feature === 'api.things-update' ? '1.46.4' : feature === 'api.webpages-resolve' ? '1.37.3' : '2.6.0');
-    assert.equal(origin[feature].version, feature === 'api.things' ? '1.87.0' : feature === 'api.things-update' ? '1.46.4' : feature === 'api.webpages-resolve' ? '1.37.3' : '2.6.0');
+    assert.equal(route[feature], feature === 'api.things' ? '1.87.0' : feature === 'api.things-update' ? '1.46.5' : feature === 'api.webpages-resolve' ? '1.37.3' : '2.6.0');
+    assert.equal(origin[feature].version, feature === 'api.things' ? '1.87.0' : feature === 'api.things-update' ? '1.46.5' : feature === 'api.webpages-resolve' ? '1.37.3' : '2.6.0');
 
 
 

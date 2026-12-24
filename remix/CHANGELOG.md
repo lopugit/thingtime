@@ -18,7 +18,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   depends on the last save. A Thing made by a limited access token, or as an
   app's own data, gives way to any other holder. Then come the highest version
   (not for a page), the newest one and the smallest id. An owner with two pages
-  under one key now gets the page that was created last (`api.things` 1.87.0,
+  under one key now gets the page that was created last. The id of a Thing that
+  gives way answers only when its owner has nothing with that name. A limited
+  token cannot change the key or name of an Action, Component, schema or page that
+  it did not make; it can still change the content (`api.things` 1.87.0,
+  `api.things-update` 1.46.5,
   `api.webpages-resolve` 1.37.3, `api.actions-run` 1.52.6, `api.things-fork`
   1.11.3, `api.webpages-suites-install` 1.8.1, `api.users-profile` 1.4.1).
   **Claude (AI)**
