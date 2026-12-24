@@ -1,6 +1,7 @@
 import { findUserById } from '../auth/users';
 import { getThingsCollection } from '../mongodb/collections';
 import { batchedThingLookup, withFriendIds, withThingLink, canViewInherited, fail, isFail, toPublicThings, type Fail, type ThingDoc, type Viewer } from '../things/things';
+import { idComesFirst } from '../webpages/componentResolutionCore';
 import { compositionReferences, computedActionKeys } from './sharedCompositionCore';
 import type { ComputedActions } from '~/components/ComponentsLibrary/componentTemplate';
 import { canForkThing } from '~/components/Sharing/forkThingCore';
@@ -23,8 +24,10 @@ const validateAdditions = async (viewer: Viewer, doc: ThingDoc, crystal: Record<
 	const collection = await getThingsCollection();
 	for (const { kind, ref, optional } of found(crystal)) {
 		if (kind === 'component' || before.has(`${kind}:${ref}`)) continue;
-		const child = await collection.findOne({ thingtime: kind, $or: [{ shareId: ref }, ...(kind === 'action' ? [{ ownerId: doc.ownerId, 'crystal.actionKey': ref }] : kind === 'schema' ? [{ ownerId: { $in: [doc.ownerId, 'system'] }, 'crystal.name': ref }] : [])] } as any,
-			{ sort: { 'crystal.version': -1, updatedAt: -1 } }) as unknown as ThingDoc | null;
+		const stored = (match: Record<string, unknown>) => collection.findOne({ thingtime: kind, ...match } as any, { sort: { 'crystal.version': -1, updatedAt: -1 } }) as unknown as Promise<ThingDoc | null>;
+		const byId = await stored({ shareId: ref });
+		const named = kind === 'action' ? { ownerId: doc.ownerId, 'crystal.actionKey': ref } : kind === 'schema' ? { ownerId: { $in: [doc.ownerId, 'system'] }, 'crystal.name': ref } : null;
+		const child = (named && !(byId && idComesFirst(byId, doc.ownerId)) && await stored(named)) || byId;
 		if (!child && optional) continue;
 		if (!child || !(await canViewInherited(child, viewer))) return fail(403, 'Only the owner can include a private dependency you cannot already read');
 	}
@@ -201,11 +204,16 @@ const resolveCompositionFromRoot = async (
 			if (kind === 'schema') queries.push({ ownerId: 'system', thingtime: 'schema', 'crystal.name': ref });
 			let child: ThingDoc | null = null;
 			let childBoundary: ThingDoc | undefined;
+			const [byId] = queries;
 			for (const query of queries) {
 				const cacheKey = JSON.stringify(query);
 				if (!cache.has(cacheKey)) cache.set(cacheKey, collection.findOne(query as any, { sort: { 'crystal.version': -1, updatedAt: -1, shareId: 1 } }) as unknown as Promise<ThingDoc | null>);
 				const found = await cache.get(cacheKey);
 				if (!found) continue;
+				if (query === byId && queries.at(-1) !== byId && !idComesFirst(found, parent.ownerId)) {
+					queries.push(byId);
+					continue;
+				}
 				// Same-author descendants inherit the current audience. A foreign
 				// public/group-readable node starts its own boundary; its authored
 				// children work exactly as when that node is opened independently.
@@ -231,7 +239,6 @@ const resolveCompositionFromRoot = async (
 					const existing = result.actions.get(ref);
 					if (existing && existing.shareId !== child.shareId) return fail(422, 'Ambiguous shared action reference; use explicit action ids');
 					result.actions.set(ref, child);
-					result.actions.set(child.shareId, child);
 				}
 			}
 			if (kind === 'data') result.data.set(child.shareId, child);
@@ -245,6 +252,9 @@ const resolveCompositionFromRoot = async (
 			queue.push({ doc: child, boundary: trustedArgs ? childBoundary : undefined, ...(kind === 'component' ? { args: reference.args } : {}), path: childPath });
 		}
 	}
+	// A control may also name an included Action by its id. What a reference
+	// means comes first.
+	for (const action of [...result.actions.values()]) if (!result.actions.has(action.shareId)) result.actions.set(action.shareId, action);
 	return result;
 };
 

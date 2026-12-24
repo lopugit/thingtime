@@ -16,6 +16,7 @@ import { THING_DEVICE_STORAGE_POLICY_KIND, THING_STORAGE_POLICY_INDEX_KIND, THIN
 import { relatedCommentPipeline, relatedInteractionPipeline, pagedThreadCounts, tallyRelatedUpdown, tallyRelatedPoll, type CountedPollVote, type CountedUpdown } from './relatedWindows';
 import { discussionAttachmentMap } from './discussionAttachments';
 import { builderThingUpdateKinds } from '../../../schemas/builderThing';
+import { idIsHeldName } from './thingNames';
 import { ownerFileSyncUploadOrigin, type FileSyncUploadOrigin } from '../../../fileSync/uploadOrigin';
 import { decodeDiscussionCursor, encodeDiscussionCursor, discussionCursorConfigured } from './discussionCursor';
 import { newThingMutationCapture, recordThingMutation, recordFolderPlacement, type ThingMutationCapture } from '../timeline/recordMutation';
@@ -1643,6 +1644,9 @@ export const createThing = async (
     ? input.shareId
     : sanitizeShareId(input.shareId);
   if (isFail(shareId)) return shareId;
+  if (shareId && (await idIsHeldName(ownerId, validated.thingtime, shareId))) {
+    return fail(409, 'This id is a name that references already use for another Thing. Choose another id, or leave it out to get one.');
+  }
 
   // App writes ride the ONE app-acl clamp (namespace.resolveAppScopedAcl):
   // only 'just this user' / 'users of this app' are expressible, widening to

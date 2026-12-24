@@ -7,7 +7,7 @@ const { DEFAULT_FEATURE_LIMITS } = await import('../subscriptions/featureLimits'
 const url = (path: string) => new URL(path, import.meta.url).href;
 let failure: unknown = null;
 const action = { shareId: 'act', ownerId: 'me', thingtime: ['action'], acl: ['tt:user'], updatedAt: new Date(), createdAt: new Date(), crystal: { name: 'Echo', inputs: [{ name: 'word', type: 'string' }], capabilities: [], steps: [{ op: 'return', value: '$input.word' }] } };
-const none = { sort() { return this; }, limit() { return this; }, project() { return this; }, batchSize() { return this; }, async *[Symbol.asyncIterator]() { yield* [] as unknown[]; }, toArray: async () => [] as unknown[] };
+const none = { sort() { return this; }, skip() { return this; }, limit() { return this; }, project() { return this; }, batchSize() { return this; }, async *[Symbol.asyncIterator]() { yield* [] as unknown[]; }, toArray: async () => [] as unknown[] };
 const things = {
 	findOne: async (query: any) => (JSON.stringify(query).includes('act') ? action : null), find: () => none, deleteOne: async () => ({}), deleteMany: async () => ({}),
 	insertOne: async () => { if (failure) throw failure; return {}; }

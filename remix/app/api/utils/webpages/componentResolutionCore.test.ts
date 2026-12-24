@@ -25,3 +25,12 @@ test('selects the highest author version, independently of query ordering', () =
 	const newer = { ...author, shareId: 'author-card-2', crystal: { ...author.crystal, version: 2 } };
 	assert.equal(selectComponent('card', [author, newer, visitor], 'author'), newer);
 });
+
+test('a name comes before the id of another person’s Component', () => {
+	const other = { shareId: 'card', ownerId: 'visitor', crystal: { componentKey: 'other', version: 9 } };
+	const seeded = { shareId: 'component-card', ownerId: 'system', crystal: { componentKey: 'card' } };
+	assert.equal(selectComponent('card', [other, author], 'author'), author);
+	assert.equal(selectComponent('card', [other, author, seeded], 'author'), seeded);
+	assert.equal(selectComponent('card', [other], 'author'), other);
+	assert.equal(selectComponent('card', [author, other], 'visitor'), other);
+});
