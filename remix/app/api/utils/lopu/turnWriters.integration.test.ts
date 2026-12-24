@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
 import { waitToRetry } from '../../../tests/waitToRetry';
+import { callThingtimeTool } from '../chatgpt/plugin';
 import { continuationRequestId } from './continuationCore';
 
 // A turn of Lopu reads the messages of the owner and of the credential that
@@ -36,6 +37,11 @@ const save = async (auth: Auth, kind: string, crystal: Json, acl = ['tt:user'], 
 	assert.ok(data.thing, `${kind}: ${JSON.stringify(data)}`);
 	return data.thing;
 };
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const until = async (done: () => Promise<boolean>) => {
+	for (let left = 40; left && !(await done()); left--) await wait(500);
+	assert.ok(await done());
+};
 const mint = async (auth: Auth, scopes: string[], limits: Json = {}): Promise<Auth> => {
 	const { data } = await request('/api/v1/tokens', 'POST', { name: 'Lopu', scopes, expiresInMs: 3_600_000, visibility: 'all', onlyCreatedThings: false, sandboxReads: false, ...limits }, auth);
 	assert.ok(data.token, JSON.stringify(data));
@@ -61,6 +67,8 @@ const scriptedModel = async () => {
 		const { messages } = JSON.parse(raw) as { messages: Json[] };
 		const last = JSON.stringify(messages.filter(({ role }) => role === 'user').at(-1)?.content);
 		const script = !last.includes('tt-tool-result') && scripts.get(/script-[0-9a-f-]{36}/.exec(last)?.[0] ?? '');
+		if (last.includes('stop here')) return outgoing.writeHead(500).end();
+		if (last.includes('hold on')) await new Promise((resolve) => setTimeout(resolve, 1500));
 		const delta = { role: 'assistant', content: script ? script.map((call) => `\`\`\`tt-tool\n${JSON.stringify(call)}\n\`\`\``).join('\n') : 'Done.' };
 		const chunk = (value: Json, finish: string | null) => `data: ${JSON.stringify({ id: 'reply', object: 'chat.completion.chunk', created: 1, model: 'gpt-4o-mini', choices: [{ index: 0, delta: value, finish_reason: finish }] })}\n\n`;
 		outgoing.writeHead(200, { 'Content-Type': 'text/event-stream' }).end(`${chunk(delta, null)}${chunk({}, 'stop')}data: [DONE]\n\n`);
@@ -202,6 +210,162 @@ test('whose messages a turn of Lopu reads', { skip: !(base && admin && port) && 
 		assert.equal((await turn(owner, { chatId, requestId: mine, text: 'Hello' })).status, 200);
 		assert.equal(await resume(auth, mine, false), 409);
 		assert.equal(await resume(owner, mine, false), 200);
+	});
+
+	await t.test('the tools of a turn do not read them either', async () => {
+		const chatId = await newChat(), auth = await mint(owner, [CHAT]), asked = `asked${randomUUID()}`, word = `word${randomUUID()}`;
+		await turn(auth, { chatId, text: `${asked} ${word}` });
+		const rows = (await messages(chatId)).filter(({ writtenWith }) => writtenWith), program = (step: Json) => save(owner, 'action', { name: 'Read', actionKey: `read-${randomUUID().slice(0, 8)}`, version: 1, inputs: [], capabilities: [{ capability: 'things.read' }], steps: [step, { op: 'return', value: '$step.1' }] });
+		assert.equal(rows.length, 2);
+		const id = rows.find(({ text }) => text.includes(word))!.id, search = await program({ op: 'things.search', scope: 'own' }), get = await program({ op: 'things.get', id });
+		const calls: Call[] = [
+			{ name: 'search_things', input: { query: asked } }, { name: 'search_things', input: { query: asked, kinds: ['chat-message'] } },
+			{ name: 'list_my_things', input: {} }, { name: 'list_my_things', input: { kind: 'chat-message' } }, { name: 'get_thing', input: { id } }, { name: 'get_thing', input: { id: chatId } },
+			{ name: 'list_thing_comments', input: { id: chatId } }, { name: 'run_action', input: { action: search.id } }, { name: 'run_action', input: { action: get.id } }
+		];
+		for (const call of calls) {
+			const { status, text, read, events } = await turn(owner, { chatId: await newChat('full'), text: `Run ${script([call])}` });
+			assert.equal(status, 200, text);
+assert.ok(events.some(({ type }) => type === 'tool_result'), text);
+			assert.equal([text, read].some((said) => said.includes(word)), false, JSON.stringify(call));
+			if (process.env.TT_SHOW) console.log('TOOL', JSON.stringify(call), text.slice(text.indexOf('tool_result') - 20).slice(0, 700));
+		}
+		// The owner's own words are found, and the credential finds its own.
+		await turn(owner, { chatId, text: `${asked} mine` });
+		assert.ok((await turn(owner, { chatId: await newChat(), text: `Run ${script([calls[0]])}` })).read.includes(`${asked} mine`));
+		const reader = await mint(owner, [CHAT, 'things.read']), own = `own${randomUUID()}`;
+		await turn(reader, { chatId, text: `${own} ${word}` });
+		assert.ok((await turn(reader, { chatId: await newChat(), text: `Run ${script([{ name: 'search_things', input: { query: own } }])}` })).read.includes(`${own} ${word}`));
+	});
+
+	await t.test('a reply in the background', async () => {
+		const chatId = await newChat(), auth = await mint(owner, [CHAT]), requestId = randomUUID(), asked = `word${randomUUID()}`, had = (await messages(chatId)).length;
+		const background = (who: Auth, id: string, body: Json) => request('/api/v1/lopu/chats/reply', 'POST', { chatId, requestId: id, ...body }, { ...who, 'X-Thingtime-Background-Id': id });
+		// A background task belongs to the owner's session.
+		assert.equal((await background(auth, requestId, { text: asked })).status, 401);
+		assert.equal((await messages(chatId)).length, had);
+		// The reply that the token gets keeps its writer when the client goes away, and nobody else's task continues it.
+		const gone = new AbortController(), sent = fetch(new URL('/api/v1/lopu/chats/reply', base), { method: 'POST', headers: { 'Content-Type': 'application/json', ...auth }, body: JSON.stringify({ chatId, requestId, text: `${asked} hold on` }), signal: gone.signal }).then((answer) => answer.text()).catch(() => null);
+		await wait(700);
+		gone.abort();
+		await sent;
+		await until(async () => (await messages(chatId)).length >= had + 2);
+		assert.deepEqual((await messages(chatId)).filter(({ writtenWith }) => writtenWith === 'token').length, 2);
+		const next = await continuationRequestId(chatId, requestId), from = model.received.length;
+		const resumed = await background(owner, next, { text: 'Continue', continueFromRequestId: requestId, automaticContinuation: true });
+		if (resumed.status === 202) await until(async () => (await request(`/api/v1/lopu/tasks?id=${resumed.data.task.id}`, 'GET', undefined, owner)).data.task.status !== 'running');
+		else assert.equal(resumed.status, 409, JSON.stringify(resumed.data));
+		assert.equal((await messages(chatId)).length, had + 2);
+		assert.equal(model.received.length, from);
+	});
+
+	await t.test('the generic Thing routes write no message', async () => {
+		const chatId = await newChat(), made = await note(), word = `word${randomUUID()}`, [row] = await messages(chatId);
+		const things = ['things.create', 'things.read', 'things.update'], writers: [string, Auth][] = [['app', await connect(owner, ['account.things'], client)], ['app, three permissions', await connect(owner, things.map((scope) => `account.${scope}`), client)]];
+		for (const [name, limits] of [['token', {}], ['only created', { onlyCreatedThings: true }], ['read limit', { sandboxReads: true }]] as const) for (const scopes of [['things', CHAT], things]) writers.push([`${name}, ${scopes}`, await mint(owner, scopes, { ...limits, allowGet: true })]);
+		const crystal = (role: string) => ({ text: word, externalSource: { access: 'lopu', provider: 'lopu', role }, lopu: { role, requestId: randomUUID() } });
+		const bodies: Json[] = [
+			...['user', 'assistant'].flatMap((role) => [['chat-message'], ['data', 'chat-message'], ['post', 'chat-message']].map((thingtime) => ({ thingtime, targetId: chatId, crystal: { ...crystal(role), ...(thingtime[0] === 'post' && { type: 'text' }) }, acl: ['tt:user'] }))),
+			{ thingtime: ['chat'], crystal: { type: 'group', name: word, ...crystal('user') }, acl: ['tt:user'] }
+		];
+		const changes: Json[] = [{ id: made.id, thingtime: ['chat-message'], targetId: chatId, crystal: crystal('user') }, { id: row.id, crystal: { text: word } }], plain = { thingtime: ['data'], crystal: { title: 'plain' }, acl: ['tt:user'] };
+		process.env.THINGTIME_CHATGPT_ALLOWED_ENDPOINTS = new URL(base!).origin;
+		const tool = (auth: Auth, name: string, args: Json) => callThingtimeTool(name, { confirmed: true, ...args }, {
+			session: { jti: 'session', userId: ownerId, meta: {} }, connection: null,
+			bundle: { version: 1, defaultConnectionId: 'one', connections: [{ id: 'one', label: 'One', endpoint: base, token: auth.Authorization.slice(7), user: { id: ownerId, username: 'lopu', displayName: 'Lopu' }, scopes: ['things'], connectedAt: new Date().toISOString() }] }
+		} as any) as Promise<Json>;
+		for (const [name, auth] of writers) {
+			const refused = async (what: string, answer: Promise<{ status?: number; data?: Json } | Json>) => { const { status, ...rest } = await answer; assert.ok(Number(status) >= 400, `${name}, ${what}: ${status} ${JSON.stringify(rest).slice(0, 300)}`); };
+			const bridge = (body: Json) => request(`/api/v1/get?${new URLSearchParams(Object.entries(body).map(([key, value]) => [key, typeof value === 'string' ? value : JSON.stringify(value)]))}`, 'GET', undefined, auth);
+			assert.equal((await request('/api/v1/things', 'POST', plain, auth)).status, 200, name);
+			if (!name.startsWith('app')) assert.equal((await bridge({ op: 'create', ...plain })).status, 200, name);
+			const byTool = await tool(auth, 'create_thingtime_thing', { thing: plain });
+			assert.ok(byTool.result?.thing, `${name} ${JSON.stringify(byTool).slice(0, 300)}`);
+			for (const body of bodies) {
+				await refused('POST', request('/api/v1/things', 'POST', body, auth));
+				await refused('PUT', request('/api/v1/things', 'PUT', { ...body, id: randomUUID() }, auth));
+				if (!name.startsWith('app')) {
+					await refused('GET create', bridge({ op: 'create', ...body }));
+					await refused('GET upsert', bridge({ op: 'upsert', ...body, id: randomUUID() }));
+				}
+				await refused('tool create', tool(auth, 'create_thingtime_thing', { thing: body }));
+			}
+			for (const body of changes) {
+				await refused('PATCH', request('/api/v1/things', 'PATCH', body, auth));
+				await refused('PUT', request('/api/v1/things', 'PUT', { ...plain, ...body }, auth));
+				await refused('tool update', tool(auth, 'update_thingtime_thing', { thing: body }));
+			}
+		}
+		// An Action makes a plain Thing, whatever its values name.
+		const auth = await mint(owner, ['things', 'actions.run']), fields = ['thingtime', 'targetId', 'text', 'title'].map((name) => ({ name, type: 'string' }));
+		const schema = await save(owner, 'schema', { name: `writes-${word}`, fields });
+		const action = await save(auth, 'action', { name: 'Write', actionKey: `write-${randomUUID().slice(0, 8)}`, version: 1, inputs: [], capabilities: [{ capability: 'things.create' }], steps: [{ op: 'things.create', schema: schema.id, values: { thingtime: 'chat-message', targetId: chatId, text: word, title: word } }, { op: 'return', value: '$step.1' }] });
+		const { data } = await request('/api/v1/actions/run', 'POST', { action: action.id, inputs: {} }, auth), written = data.run?.result ?? data.result;
+		assert.ok(written?.id, JSON.stringify(data));
+		assert.deepEqual((await request(`/api/v1/things?id=${written.id}`, 'GET', undefined, owner)).data.thing.thingtime, ['data']);
+		assert.equal((await messages(chatId)).some(({ text }) => text.includes(word)), false);
+		assert.equal((await turn(owner, { chatId, text: 'Hello' })).read.includes(word), false);
+	});
+
+	await t.test('every chat and message that a credential saves says so', { skip: !process.env.TT_SHARED_TEST_MONGO && 'Set TT_SHARED_TEST_MONGO' }, async () => {
+		const person = await signUp(), { id } = (await request('/api/v1/auth/me', 'GET', undefined, person)).data.user;
+		await post('/api/v1/admin/users/lopu-access', { userId: id, verified: true }, adminAuth);
+		await post('/api/v1/admin/lopu/credits', { userId: id, credits: 100, reason: 'Test' }, adminAuth);
+		const kept = await save(person, 'data', { title: 'kept' }), appId = await registerApp(person), { MongoClient } = await import('mongodb');
+		const mongo = await new MongoClient(process.env.TT_SHARED_TEST_MONGO!).connect(), things = mongo.db().collection('things_v2');
+		try {
+			for (const [kind, auth] of [['token', await mint(person, [CHAT, VOICE, 'things.read'])], ['app', await connect(person, [CHAT, VOICE, 'account.things.read'], appId)]] as const) {
+				const before = new Set((await things.find({ ownerId: id }).toArray()).map(({ shareId }) => shareId)), ids: string[] = [];
+				const saved = async () => (await things.find({ ownerId: id, thingtime: { $in: ['chat', 'chat-message'] } }).toArray()).filter(({ shareId }) => !before.has(shareId));
+				const step = async (name: string, chats: number, rows: number, act: () => Promise<unknown>) => {
+					const had = await saved();
+					await act();
+					const now = (await saved()).filter(({ shareId }) => !had.some((row) => row.shareId === shareId)), count = (what: string) => now.filter(({ thingtime }) => thingtime.includes(what)).length;
+					assert.deepEqual([count('chat'), count('chat-message') >= rows], [chats, true], `${kind}, ${name}: ${count('chat')} chats, ${count('chat-message')} messages`);
+					for (const row of now) assert.match(String(row.writtenBy), kind === 'app' ? new RegExp(`^app:${appId}$`) : /^token:./, `${kind}, ${name}, ${row.thingtime}`);
+				};
+				const ok = async (body: Json) => { const said = await turn(auth, body); assert.equal(said.status, 200, said.text); ids.push(said.events.find(({ type }) => type === 'meta')!.chatId); return said; };
+				await step('a new chat', 1, 0, () => post('/api/v1/lopu/chats', { title: 'One' }, auth));
+				await step('the direct chat', kind === 'token' ? 1 : 0, 0, () => post('/api/v1/lopu/chats', { direct: true }, auth));
+				await step('a first message', 1, 2, () => ok({ text: 'Hello' }));
+				const [chatId] = ids, asked = randomUUID();
+				await step('a long text', 0, 2, () => ok({ chatId, text: 'a'.repeat(7900) }));
+				await step('tool receipts', 0, 3, () => ok({ chatId, text: `Run ${script(Array.from({ length: 24 }, () => ({ name: 'get_thing', input: { id: kept.id } })))}` }));
+				await step('an error', 0, 2, () => turn(auth, { chatId, requestId: asked, text: 'stop here' }));
+				await step('a continued reply', 0, 2, async () => turn(auth, { chatId, text: 'Continue', requestId: await continuationRequestId(chatId, asked), continueFromRequestId: asked }));
+				await step('a request that ends early', 0, 2, async () => {
+					const early = new AbortController(), sent = fetch(new URL('/api/v1/lopu/chats/reply', base), { method: 'POST', headers: { 'Content-Type': 'application/json', ...auth }, body: JSON.stringify({ requestId: randomUUID(), chatId, text: 'hold on' }), signal: early.signal }).then((response) => response.text()).catch(() => null);
+					await wait(700);
+					early.abort();
+					await sent;
+					await wait(2500);
+				});
+				for (const role of ['user', 'assistant']) await step(`voice, ${role}`, 1, 1, () => post('/api/v1/lopu/voice/capture', { ownerId: id, sessionId: randomUUID(), eventId: randomUUID(), role, text: 'Hello' }, auth));
+				await step('a transcript', 1, 2, async () => assert.equal((await send('/api/v1/lopu/voice/reply', 'POST', { transcribeMode: true, transcript: 'Hello', sessionId: randomUUID(), requestId: randomUUID() }, auth)).status, 200));
+				await step('routes that write none', 0, 0, async () => {
+					await send('/api/v1/lopu/voice/reply', 'POST', { transcript: 'Hello', providerId: 'none', sessionId: randomUUID(), requestId: randomUUID() }, auth);
+					await send('/api/v1/lopu/voice/session', 'POST', { providerId: 'none' }, auth);
+					await send('/api/v1/lopu/network', 'POST', { url: 'https://127.0.0.1/', method: 'GET' }, auth);
+					await post('/api/v1/lopu/chats/update', { chatId, title: 'Two' }, auth);
+					await post('/api/v1/lopu/chats/delete', { chatId }, auth);
+				});
+			}
+		} finally { await mongo.close(); }
+	});
+
+	await t.test('a token reads its own messages through a GET address too', async () => {
+		const chatId = await newChat(), auth = await mint(owner, [CHAT], { allowGet: true }), other = await mint(owner, [CHAT], { allowGet: true }), word = `word${randomUUID()}`;
+		const viaGet = async (who: Auth, text: string) => {
+			const from = model.received.length, payload = { token: who.Authorization.slice(7), chatId, text, requestId: randomUUID() };
+			const { status, text: answer } = await send(`/api/v1/lopu/chats/reply-get?payload=${encodeURIComponent(JSON.stringify(payload))}`, 'GET', undefined, {});
+			assert.equal(status, 200, answer);
+			return model.received.slice(from).join('\n');
+		};
+		await viaGet(auth, word);
+		assert.ok((await turn(auth, { chatId, text: 'Hello' })).read.includes(word));
+		assert.ok((await viaGet(auth, 'Hello')).includes(word));
+		assert.equal((await viaGet(other, 'Hello')).includes(word), false);
+		assert.equal((await turn(owner, { chatId, text: 'Hello' })).read.includes(word), false);
 	});
 
 	await t.test('the credential itself is not part of any answer', async () => {
