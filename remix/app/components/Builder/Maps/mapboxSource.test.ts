@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { resolveTemplate } from '../../ComponentsLibrary/componentTemplate';
 import { usesMapPointsSource } from '../../../schemas/authoredControls';
-import { loadMapboxPointPages, loadMapboxSourcePages, mapboxPointsSource } from './mapboxSource';
+import { loadMapboxPointPages, loadMapboxSourcePages, mapboxPointsSource, mapboxResultWhileReading } from './mapboxSource';
 
 test('points sources retain their interval and status options and accept only literal Actions', () => {
 	const source = { action: 'map-points', itemsPath: 'payload.markers', cursorPath: 'payload.after', cursorInput: 'after', itemKey: 'key',
@@ -85,4 +85,34 @@ test('publishes validated pages progressively and never publishes a rejected pag
  assert.equal(published.length, 1);
  assert.deepEqual((published[0] as any).items, [{ id: 'a' }]);
  assert.equal(denied.status, 'error');
+});
+
+/** Reads three pages the way useThingSource does; returns what each page showed. */
+const readPages = async (held: unknown, sizes: number[]) => {
+	const shown: any[] = [];
+	const response = await loadMapboxSourcePages(async (cursor) => {
+		const page = Number(cursor || 0);
+		return { status: 'ok', result: { items: Array.from({ length: sizes[page] }, (_, index) => ({ id: `${page}-${index}` })), nextCursor: page < sizes.length - 1 ? String(page + 1) : null } };
+	}, () => false, undefined, (page) => shown.push(mapboxResultWhileReading(shown.at(-1) ?? held, page.result)));
+	return { shown, sizes: shown.map((result) => result.items.length), end: response.result as any };
+};
+
+test('a first read shows its pages as they come', async () => {
+	assert.deepEqual((await readPages(undefined, [10, 10, 10])).sizes, [10, 20, 30]);
+});
+
+test('a complete result stays until the next read of a map source ends', async () => {
+	const { end: complete } = await readPages(undefined, [10, 10, 10]);
+	const same = await readPages(complete, [10, 10, 10]);
+	assert.ok(same.shown.every((result) => result === complete));
+	const larger = await readPages(complete, [20, 20, 20]);
+	assert.ok(larger.shown.every((result) => result === complete), 'the new result replaces the old one once');
+	const smaller = await readPages(complete, [5, 5, 2]);
+	assert.ok(smaller.shown.every((result) => result === complete));
+	assert.equal(smaller.end.items.length, 12, 'a smaller result still replaces it at the end');
+});
+
+test('a read that starts before the first one ended does not shrink its pages', async () => {
+	const partial = { items: Array.from({ length: 20 }, (_, index) => ({ id: `0-${index}` })), nextCursor: '2' };
+	assert.deepEqual((await readPages(partial, [10, 10, 10])).sizes, [20, 20, 30]);
 });

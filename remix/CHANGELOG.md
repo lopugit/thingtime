@@ -13,6 +13,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **Map markers stay while their source reads again.** After any
+  Action, a map whose source has several pages dropped to the first page and
+  filled up again. It now keeps the complete result until the new read ends,
+  then replaces it once. A first read still shows its pages as they come.
+  **Claude (AI)**
 - 2026-12-24: **A key or name means your own Thing first.** An Action key,
   Component key, page key or schema name finds the Thing of its owner, or the one
   that ships with Thingtime, before a Thing of another person with that id. Links

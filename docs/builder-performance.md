@@ -341,7 +341,9 @@ This section is for people changing the framework.
   author sets `loading`.
 - **Sources.** `retainOnInputChange` keeps the prior result for listed
   non-ID inputs (`useThingSource` in `liveComponent.tsx`, and
-  `useCollectionSource` for a collection's own `source`).
+  `useCollectionSource` for a collection's own `source`). A map source that
+  reads all its pages again keeps its complete result until the new read ends
+  (`mapboxResultWhileReading`); only a first read shows pages as they come.
 - **Activation.** `activationWait.ts` decides which sources wait
   (`awaitedInputs`, from the saved inputs) and whether everything is read again
   after the run (`activationMayHaveWritten`, from the run's trace). The page
