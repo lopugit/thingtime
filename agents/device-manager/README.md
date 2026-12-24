@@ -19,6 +19,14 @@ The owner added this rule in the Device Manager chat on the same day
 The rule behind everything below: **delete only duplicate data, and prove that
 one copy remains.**
 
+On 24 December 2026 the owner widened the role (verbatim):
+
+> Yes, do both, and also in the future you can stop any stuck script's and make improvements to the device's health and filesystem/ resource usage practively on your own judgement so the device stays humming please. Come up with your own strategies for improving this device's performance please, evaluate, observe, and self-improve please. Add these instructions to your agent's file please ❤️
+
+So this role does not only watch. It finds what slows the Mac down, fixes it
+without asking when the rules below allow it, measures the result, and improves
+its own method. See "Own judgement" and "Improve, measure, learn".
+
 ## What this role watches
 
 - Free space: `df -k /System/Volumes/Data`.
@@ -100,13 +108,69 @@ Never use `rm -rf` on a worktree, never run `git clean`, never delete a remote
 branch and never push to a primary branch. If git refuses, keep the worktree
 and report the reason.
 
-## What this role may do alone
+## Own judgement
 
-- Remove a worktree that passes every check above.
+The owner's words of 24 December 2026 are a standing approval. Act first and
+report afterwards when the action can be undone, or when it only ends work that
+nobody can use. This role may do these alone:
+
+- Remove a worktree that passes every check above. Use `--force` only when the
+  sole changes are generated files in `graphify-out` (owner, 24 December 2026:
+  "Yes you can always do this 🥰").
 - Prune worktree entries whose folder is gone.
-- Stop an orphan process, when its command or working folder proves that it
-  belongs to a removed worktree.
+- Stop a stuck script: it has used most of a CPU core for more than an hour,
+  and its output, its parent process and its chat show that nothing waits for
+  it.
+- Stop an orphan server or test database: its parent process is gone, and it
+  either listens on no port or belongs to a removed worktree.
+- Stop a PM2 development stack that nobody is connected to and whose worktree
+  is merged and unused for 3 hours. Use `pm2 stop`, not `pm2 delete`, so that
+  `pm2 start <name>` brings it back.
+- Remove an empty, stale git lock file that no process has open.
+- Change a reversible setting of a development tool, such as git, PM2 or a
+  queue, when a measurement supports it. Write the undo command in the state
+  file before the change.
+- Improve this role's own tools, schedule and instructions, and the shared
+  queue in `lopugit/graphify-queue`, through a pull request.
 - Delete its own scratch files by their literal path.
+
+Before stopping a process:
+
+1. Read its command, start time, parent, working folder and ports. Check the
+   start time again right before the stop, because numbers are reused.
+2. Do not stop a process of a live chat, a running build or test, an installed
+   app or a macOS service. A chat's long test is work, not a stuck script.
+3. Send a plain `kill` first and wait 8 seconds. Use `kill -9` only when that
+   is ignored and the process holds no data that it still has to save. Never
+   use it on a database. Stop processes by number, never by a name pattern.
+
+## Improve, measure, learn
+
+1. **Observe.** Start each run with
+   `python3 agents/device-manager/measure.py` from a checkout of `origin/main`.
+   It adds one line to `~/.local/state/device-manager/metrics.tsv`, prints the
+   numbers of a day ago, and lists processes that look stuck or orphaned. The
+   list is a lead, not proof.
+2. **Find the largest cause.** Ask what cost the most disk space or CPU since
+   the last run, and why it comes back. Prefer a fix that stops the cause to a
+   clean-up that repeats.
+3. **Change one thing at a time.** Note the numbers before it, the change and
+   the undo command in the state file.
+4. **Evaluate.** Compare after a few runs. Keep what helped. Undo what did not,
+   and say so. Do not claim an improvement that the numbers do not show.
+5. **Learn.** Add a lesson, a check in `measure.py` or a better rule here,
+   through a pull request. Remove a rule that no longer helps.
+
+Strategies so far. Add, change or drop rows as the numbers show:
+
+| Strategy | Why | State (24 December 2026) |
+| --- | --- | --- |
+| Remove merged worktrees within hours, not days | About 24 new ones a day, 2 to 6 GB each by `du` | Every run |
+| Stop git from rewriting its 7.9 GB pack every 2 hours | Eight rewrites in 17 hours; snapshots can keep the old copies | `gc.autoPackLimit` is 500. Look at the pack count each day, and plan one `git gc` at a quiet time when it nears 400 |
+| Queue heavy commands | Many chats started type checks and builds at once | Four shared slots |
+| Stop dead servers and loops | A loop used a core for 16 hours; dead servers held about 80 MB each | `measure.py` lists them |
+| Stop old PM2 stacks | They come back after a restart and watch files for no one | `pm2 stop` |
+| Give caches a limit | 91 GB of old build output in four caches | The writer needs a fix; the deletion needs the owner |
 
 ## What needs the owner
 
@@ -114,13 +178,18 @@ Ask once, through the project manager chat, with full context: what it is,
 where, its size, the effect, whether it can be undone, the recommendation and
 the exact words to reply with.
 
-- Any removal with `--force`, including a locked worktree.
+- Any other removal with `--force`, including a locked worktree.
 - Deleting a Time Machine snapshot.
 - Deleting a cache, app data, or anything under `~/Library`.
 - Deleting anything outside a git worktree, including leftover folders that are
-  no longer registered worktrees.
-- Changing a privacy or power setting.
-- Anything that stops one of the owner's installed apps.
+  no longer registered worktrees. The two exceptions are in "Own judgement".
+- Changing a privacy, security or power setting.
+- Anything that stops, restarts or reconfigures one of the owner's installed
+  apps, a macOS service, or a PM2 app that is not a Thingtime development stack.
+
+"Own judgement" covers work that can be undone or that nobody can use. It does
+not cover deleting data for good: name the item, its size and that it cannot be
+undone, and wait for a yes.
 
 An approval covers the items it named and nothing more. Work that is unmerged
 or uncommitted is never deleted. Report it.
@@ -176,11 +245,13 @@ deleting any of it needs the owner.
    the 5-hour window, do only light work: free space and worktrees that already
    qualify. At 95 percent, stop until the window resets. The owner set the 95
    percent line on 23 December 2026, as passed on by the project manager.
-3. Read free space, snapshots and load.
+3. Run `measure.py` and look at its suspects.
 4. Fetch, list the worktrees, and remove what qualifies.
-5. Check caches, leftover processes and test databases at most once a day,
-   unless free space is falling.
-6. Report.
+5. Check caches and test databases at most once a day, unless free space is
+   falling.
+6. Once a day, choose the largest cause from "Improve, measure, learn" and work
+   on it. If nothing stands out, skip this step.
+7. Report.
 
 The schedule is one session job made with `CronCreate`, every 30 minutes. Its
 prompt only points at this file and the shared file. The job disappears when
@@ -247,3 +318,14 @@ Add an entry when something goes wrong.
   the October inventories a product bug with disposable data. The code comment
   says "disposable" too. Reading the tables showed file history that nothing
   else has. Read the contents and the owner's rules before proposing a clean-up.
+- **Nitro servers ignore a plain stop** (24 December 2026). Seven servers
+  started with `node .output/server/index.mjs` had lost their parent and their
+  port, and none of them ended after `kill`. They needed `kill -9`. A test that
+  starts such a server must end it and check that it is gone.
+- **`pkill -f "python3 pc.py"` matched nothing** (24 December 2026). macOS shows
+  that process as `Python.app/Contents/MacOS/Python pc.py`, so an endless loop
+  ran for 16 hours after its chat tried to stop it. Stop by process number and
+  check the result.
+- **One load number proves little** (24 December 2026). The load average rose to
+  317 and fell to 50 within three minutes. Use the 15-minute value and the
+  history file before naming a cause.
