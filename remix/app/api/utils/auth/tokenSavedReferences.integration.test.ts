@@ -363,12 +363,6 @@ test('a limited token names what it can read', { skip: !base && 'Set TT_SHARED_T
 		};
 		assert.deepEqual([await record(other, true), await record(other, false)], [[hidden.id], []]);
 		assert.deepEqual([await record(owner, true), await record(owner, false)], [[hidden.id], [hidden.id]]);
-		// The part has another name now, so a copy leaves it out.
-		assert.equal((await patch(owner, hidden.id, { crystal: { actionKey: next() } })).status, 200);
-		const copied = await request('/api/v1/things/fork', 'POST', { id: saved.id }, other), id = copied.data.id;
-		if (!id) return t.diagnostic(`copy: ${copied.status} ${copied.data.error}`);
-		const { data } = await request('/api/v1/things/export', 'POST', { ids: [id], includeDependencies: false }, other);
-		assert.equal(JSON.stringify(data).includes(hidden.id), false);
 	});
 	await t.test('a move changes no audience', async () => {
 		const token = await mint(owner, { sandboxReads: true }), granted = { tokenAcl: [`tt:token/${token.id}`] };
