@@ -165,9 +165,9 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
   for (const version of [undefined, '1.6.0', '2.0.0']) assert.equal(capabilitySatisfies(version, '1.6.1'), false);
   assert.equal(capabilitySatisfies('1.2.0', '1.3.0'), false);
   assert.equal(manifest.features['api.apps-public']?.version, '1.2.0');
-  assert.equal(manifest.features['api.oauth-scopes']?.version, '1.1.0');
+  assert.equal(manifest.features['api.oauth-scopes']?.version, '1.2.0');
   for (const feature of ['api.oauth-desktop-authorize', 'api.oauth-token']) {
-    assert.equal(manifest.features[feature]?.version, feature === 'api.oauth-desktop-authorize' ? '1.3.0' : '1.2.0');
+    assert.equal(manifest.features[feature]?.version, feature === 'api.oauth-desktop-authorize' ? '1.4.0' : '1.2.0');
   }
 	assert.equal(manifest.features['api.webpages-resolve']?.version, '1.39.0');
 
@@ -746,7 +746,7 @@ test('empty post and message files require the compatible original-byte contract
 
 
 test('long Data text requires compatible write import and schema contracts', () => {
- for (const [feature, minimum, previous] of [['api.things', '1.88.0', '1.49.2'], ['api.things-update', '1.47.0', '1.18.1'], ['api.things-import', '1.17.0', '1.12.0'], ['api.schemas', '1.3.0', '1.1.1'], ['api.things-bulk', '1.13.0', '1.6.0'], ['api.actions-run', '1.53.0', '1.40.1'], ['api.chatgpt-mcp', '2.2.2', '2.1.0'], ['api.builder-workspaces', '1.1.1', '1.0.1']]) {
+ for (const [feature, minimum, previous] of [['api.things', '1.88.0', '1.49.2'], ['api.things-update', '1.47.0', '1.18.1'], ['api.things-import', '1.17.0', '1.12.0'], ['api.schemas', '1.3.0', '1.1.1'], ['api.things-bulk', '1.13.0', '1.6.0'], ['api.actions-run', '1.53.0', '1.40.1'], ['api.chatgpt-mcp', '2.3.0', '2.1.0'], ['api.builder-workspaces', '1.1.1', '1.0.1']]) {
   assert.equal(capabilitySatisfies(createApiCapabilitiesManifest().features[feature], minimum), true);
 
 
@@ -948,7 +948,7 @@ test('PDF Builder intrinsics publish additive write contracts on both manifests'
 test('relational access management is origin-scoped, registered and explicitly negotiated', () => {
   const source = createApiCapabilitiesManifest();
   const runtime = thingtimeCapabilityManifest('https://acl.example');
-  const versions = { 'api.things-acl': '1.1.3', 'api.agent-reporting': '1.2.1', 'api.groups': '1.4.0', 'api.groups-audience-sources': '1.2.0' };
+  const versions = { 'api.things-acl': '1.1.3', 'api.agent-reporting': '1.3.0', 'api.groups': '1.4.0', 'api.groups-audience-sources': '1.2.0' };
   for (const [feature, minimum] of Object.entries(versions)) {
     assert.equal(source.features[feature], minimum);
     assert.equal(runtime.features[feature].version, minimum);
@@ -964,8 +964,8 @@ test('relational access management is origin-scoped, registered and explicitly n
 
 test('MCP Apps bridge repair publishes a compatible patch on both origin manifests', () => {
   const feature = 'api.chatgpt-mcp';
-  assert.equal(createApiCapabilitiesManifest().features[feature], '2.2.2');
-  assert.equal(thingtimeCapabilityManifest('https://mcp.example').features[feature].version, '2.2.2');
+  assert.equal(createApiCapabilitiesManifest().features[feature], '2.3.0');
+  assert.equal(thingtimeCapabilityManifest('https://mcp.example').features[feature].version, '2.3.0');
   assert.equal(capabilitySatisfies('2.2.1', '2.2.0'), true);
   assert.equal(capabilitySatisfies('2.2.0', '2.2.1'), false);
   assert.equal(capabilitySatisfies('3.0.0', '2.2.1'), false);
@@ -996,12 +996,12 @@ test('agent token request endpoints publish independent contracts', () => {
     ['api.user-request-token-status', '/api/v1/user-request-token-status', ['GET', 'POST']],
     ['api.tokens-requests', '/api/v1/tokens/requests', ['GET', 'POST']]
   ] as const) {
-    assert.equal(manifest.features[feature]?.version, '1.1.0', feature);
+    assert.equal(manifest.features[feature]?.version, feature === 'api.user-request-token-status' ? '1.1.0' : '1.2.0', feature);
     const operation = manifest.operations.find(entry => entry.feature === feature && entry.path === path);
     assert.ok(operation, feature);
     for (const method of methods) assert.ok(operation.methods.includes(method), `${feature} ${method}`);
   }
-  assert.equal(manifest.features['api.tokens']?.version, '1.3.0');
+  assert.equal(manifest.features['api.tokens']?.version, '1.4.0');
 });
 
 test('sign-in aliases publish one contract the Settings client requires', () => {

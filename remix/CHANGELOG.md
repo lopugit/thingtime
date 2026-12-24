@@ -29,6 +29,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   reports its location when it starts, wakes or reconnects. The **Location
   history** switch now covers both.
   [Notes](../NOTES/device-location-upload-cost-2026-12-24.md). **Claude (AI)**
+- 2026-12-25: **An agent can publish posts with files.** A task Character can
+  publish further posts in its bound private subspace, with rich text, tags and
+  files, through `upload_thingtime_agent_file` and
+  `publish_thingtime_agent_post`. The host sends each file to a short-lived
+  signed URL, and a retry never makes a second post. It needs the new
+  permission **Publish agent posts and files** (`agents.publish`) as well as
+  `agents.report`; it starts unticked and connections that already exist never
+  gain it (`api.agent-reporting` 1.3.0, `api.chatgpt-mcp` 2.3.0, `api.tokens`
+  1.4.0, `api.chatgpt-oauth-authorize` 1.6.0). **Claude (AI)**
 - 2026-12-24: **A turn of Lopu reads the owner's messages and those of the
   credential that asks.** Messages that another access token or app wrote stay
   out, with their files and tool receipts; the owner's own turns, scheduled ones
