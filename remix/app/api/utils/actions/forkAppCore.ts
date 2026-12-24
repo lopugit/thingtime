@@ -1,4 +1,5 @@
 import { BUILDER_CONTENT_KINDS } from '../../../schemas/builderThing';
+import { idComesFirst } from '../webpages/componentResolutionCore';
 import { parseWebpageActivation, type WebpageActivation } from '../../../schemas/webpageActivation';
 import type { ThingDoc } from '../things/things';
 import type { SharedComposition } from './sharedComposition';
@@ -84,18 +85,21 @@ export const appRefusals = (unreadable: readonly ThingDoc[], byLink: string | nu
 	];
 };
 
-/** The app's Action that a page names, by its id or by its owner's key. */
-const appAction = (page: ThingDoc, docs: ReadonlyMap<string, ThingDoc>, ref: string): ThingDoc | undefined => {
-	const action = docs.get(ref) || [...docs.values()].find((doc) => doc.ownerId === page.ownerId && has(doc, 'action') && doc.crystal?.actionKey === ref);
-	return action && has(action, 'action') ? action : undefined;
+/** The app's Action that this owner's page or folder names: the owner's (or
+ * Thingtime's) by id, or the owner's by key. */
+const appAction = (ownerId: string | undefined, docs: ReadonlyMap<string, ThingDoc>, ref: string): ThingDoc | undefined => {
+	const byId = docs.get(ref);
+	if (byId && has(byId, 'action') && idComesFirst(byId, ownerId)) return byId;
+	return [...docs.values()].find((doc) => doc.ownerId === ownerId && has(doc, 'action') && doc.crystal?.actionKey === ref);
 };
 
-/** The page's saved automatic run and the copied Action it starts. */
+/** The page's saved automatic run and the copied Action it starts. It starts
+ * only an Action of the page's owner. */
 export const appActivation = (page: ThingDoc, docs: ReadonlyMap<string, ThingDoc>): { config: WebpageActivation; action: ThingDoc } | null => {
 	const config = has(page, 'webpage') ? parseWebpageActivation(page.crystal?.activationAction) : null;
 	if (!config) return null;
-	const action = appAction(page, docs, config.action);
-	return action ? { config, action } : null;
+	const action = appAction(page.ownerId, docs, config.action);
+	return action && action.ownerId === page.ownerId ? { config, action } : null;
 };
 
 /** The same automatic run for the copy. A start time that is read from a saved
@@ -107,7 +111,7 @@ export const copiedActivation = (page: ThingDoc, docs: ReadonlyMap<string, Thing
 	const { cutoffTime, inputs, readAfter, ...config } = activation.config;
 	// The copied sources name the copied Actions, so the list must name them too.
 	return { ...config, action, ...(typeof cutoffTime === 'string' ? { cutoffTime } : {}),
-		...(readAfter ? { readAfter: readAfter.map((ref) => ids.get(appAction(page, docs, ref)?.shareId ?? '') ?? ref) } : {}),
+		...(readAfter ? { readAfter: readAfter.map((ref) => ids.get(appAction(page.ownerId, docs, ref)?.shareId ?? '') ?? ref) } : {}),
 		...(inputs ? { inputs: Object.fromEntries(Object.entries(inputs).map(([key, value]) => [key, (typeof value === 'string' && ids.get(value)) || value])) } : {}) };
 };
 
@@ -171,19 +175,29 @@ export const appPartsNamedBy = (doc: Pick<ThingDoc, 'thingtime' | 'crystal'>, li
 // of the installed app. The entry point is set again from the copied page.
 const INSTALL_MARKERS = ['suiteKey', 'builtinRevisions', 'installByDefault', 'appData', 'entryPointThingId', 'entryPageId'];
 
+/** The Actions that a folder's own drawing names. */
+export const drawnActions = (source: Record<string, any> | null | undefined): string[] => {
+	const drawing = source?.renderComponent, refs = new Set<string>();
+	if (drawing && typeof drawing === 'object' && typeof drawing.id !== 'string') rewriteComposition(['component'], drawing, (_kind, ref) => { refs.add(ref); return ref; });
+	return [...refs];
+};
+
 /** The copied folder's content. An uploaded icon belongs to the original folder's
- * owner, so the copy shows the emoji instead; an icon on the web stays. */
+ * owner, so the copy shows the emoji instead; an icon on the web stays. `held` are
+ * the names of the owner's Actions: one that is not in the copy is missing in it. */
 export const copiedAppFolder = (name: string, source: Record<string, any> | null, copy: {
-	docs: ReadonlyMap<string, ThingDoc>; ids: ReadonlyMap<string, string>; links: AppLinks; entryPoint?: string;
+	ownerId: string; docs: ReadonlyMap<string, ThingDoc>; ids: ReadonlyMap<string, string>; links: AppLinks; held: ReadonlySet<string>; entryPoint?: string;
 }): Record<string, unknown> => {
 	const { icon, iconUrl, description, metadata, renderComponent } = source || {};
 	const own = metadata && typeof metadata === 'object' && !Array.isArray(metadata) ? Object.entries(metadata).filter(([key]) => !INSTALL_MARKERS.includes(key)) : [];
 	const nextMetadata = { ...rewriteAppLinks(Object.fromEntries(own), copy.links), ...(copy.entryPoint ? { entryPointThingId: copy.entryPoint } : {}) };
 	// An app can draw itself in its folder, with an embedded Component or a saved one.
-	const actionFor = (ref: string) => copy.docs.get(ref) || [...copy.docs.values()].find((doc) => has(doc, 'action') && doc.crystal?.actionKey === ref);
 	const drawn = !renderComponent || typeof renderComponent !== 'object' ? undefined
 		: typeof renderComponent.id === 'string' ? { id: copy.ids.get(renderComponent.id) || renderComponent.id }
-		: rewriteAppLinks(rewriteComposition(['component'], renderComponent, (_kind, ref) => copy.ids.get(actionFor(ref)?.shareId || '') || ref), copy.links);
+		: rewriteAppLinks(rewriteComposition(['component'], renderComponent, (_kind, ref) => {
+			const action = appAction(copy.ownerId, copy.docs, ref);
+			return !action && copy.held.has(ref) ? '' : copy.ids.get(action?.shareId ?? ref) || ref;
+		}), copy.links);
 	return {
 		name,
 		...(icon ? { icon } : {}),

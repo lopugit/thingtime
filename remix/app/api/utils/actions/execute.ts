@@ -47,12 +47,14 @@ import {
 	updateThing,
 	type AppWritten,
 	type Fail,
+	type PublicThing,
 	type ThingDoc,
 	type Viewer
 } from '../things/things';
 import { appDataMarks, type AppDataMark } from '../things/appDataMembership';
 import { emitSystemNotification } from '../notifications/notifications';
 import { RUN_REVIEW_NEEDED, actionProgramHash } from './runScope';
+import { idComesFirst } from '../webpages/componentResolutionCore';
 import { bindPacks } from './packs/index';
 import type { SharedComposition } from './sharedComposition';
 import { sharedOperationAllowed } from './sharedCompositionCore';
@@ -231,6 +233,16 @@ const jsonBytes = (value: unknown): number => {
 const capabilityOf = (capabilities: ActionCapabilityEntry[], capability: string): ActionCapabilityEntry | null =>
 	capabilities.find((entry) => entry.capability === capability) || null;
 
+// A public projection names no author for a Thing of Thingtime. Only Thingtime
+// makes Actions and schemas whose id starts with their kind.
+const ownerOf = (thing: PublicThing, kind: 'action' | 'schema'): string | undefined =>
+	thing.author?.id ?? (thing.id.startsWith(`${kind}-`) ? 'system' : undefined);
+
+// Whether this person holds the name, also when the token in use may not read
+// the Thing that holds it. The reference is then missing, never somebody else's.
+const ownNameHeld = async (ownerId: string, kind: 'action' | 'schema', name: string): Promise<boolean> =>
+	!!(await (await getThingsCollection()).findOne({ ownerId, thingtime: kind, [`crystal.${kind === 'action' ? 'actionKey' : 'name'}`]: name } as any, { projection: { _id: 1 } }));
+
 // Resolve "<shareId>" or "<actionKey>" to a runnable action program.
 //
 // TWO MODES, because the reference arrives from two very different places:
@@ -242,7 +254,8 @@ const capabilityOf = (capabilities: ActionCapabilityEntry[], capability: string)
 //   is. Otherwise foreign markup could lend the viewer's authority to a
 //   stranger's program — exactly the hijack the key branch was hardened
 //   against, reintroduced through the id path.
-// actionKey ALWAYS resolves owner-scoped, in both modes.
+// actionKey ALWAYS resolves owner-scoped, in both modes, and before the id of
+// another person's Action.
 const resolveActionProgram = async (
 	viewer: Viewer,
 	reference: string,
@@ -252,7 +265,8 @@ const resolveActionProgram = async (
 	const trimmed = typeof reference === 'string' ? reference.trim() : '';
 	if (!trimmed) return fail(400, 'Which action? Pass its id or actionKey');
 
-	let doc: { id: string; ownerId?: string; crystal: Record<string, unknown>; executionHold?: ContentExecutionHold; executionHeld?: boolean } | null = null;
+	type Found = { id: string; ownerId?: string; crystal: Record<string, unknown>; executionHold?: ContentExecutionHold; executionHeld?: boolean };
+	let doc: Found | null = null, byOtherId: Found | null = null;
 	if (options?.included) {
 		doc = { id: options.included.shareId, ownerId: options.included.ownerId, crystal: options.included.crystal || {}, executionHold: (options.included as any).executionHold };
 	} else if (options?.shared) {
@@ -275,7 +289,9 @@ const resolveActionProgram = async (
 	} else {
 		const byId = await getThing(viewer, trimmed);
 		if (byId.ok !== false && byId.thing && Array.isArray(byId.thing.thingtime) && byId.thing.thingtime.includes('action')) {
-			doc = { id: byId.thing.id, ownerId: byId.thing.author?.id, crystal: (byId.thing.crystal || {}) as Record<string, unknown>, executionHeld: byId.thing.executionHeld };
+			const found = { id: byId.thing.id, ownerId: byId.thing.author?.id, crystal: (byId.thing.crystal || {}) as Record<string, unknown>, executionHeld: byId.thing.executionHeld };
+			if (idComesFirst({ ownerId: ownerOf(byId.thing, 'action') }, viewer.id)) doc = found;
+			else byOtherId = found;
 		}
 	}
 	if (!doc && !options?.privateRevision) {
@@ -286,7 +302,8 @@ const resolveActionProgram = async (
 		// of Mongo natural order.
 		const [own] = await findTokenReadable({ ownerId: viewer.id, thingtime: 'action', 'crystal.actionKey': trimmed }, viewer,
 			{ sort: { 'crystal.version': -1, createdAt: -1 }, limit: 1 });
-		if (own) doc = { id: own.shareId, ownerId: own.ownerId, crystal: (own.crystal || {}) as Record<string, unknown>, executionHold: own.executionHold };
+		doc = own ? { id: own.shareId, ownerId: own.ownerId, crystal: (own.crystal || {}) as Record<string, unknown>, executionHold: own.executionHold }
+			: byOtherId && !(await ownNameHeld(viewer.id, 'action', trimmed)) ? byOtherId : null;
 	}
 	if (!doc) {
 		return fail(
@@ -412,9 +429,12 @@ type ResolvedSchema = { id: string; name: string };
 // publishes them (crystal.schema = name, crystal.schemaId = shareId).
 export const resolveSchemaRef = async (viewer: Viewer, ref: string): Promise<ResolvedSchema> => {
 	const byId = await getThing(viewer, ref);
+	let byOtherId: ResolvedSchema | null = null;
 	if (byId.ok !== false && byId.thing && Array.isArray(byId.thing.thingtime) && byId.thing.thingtime.includes('schema')) {
 		const crystal = (byId.thing.crystal || {}) as Record<string, unknown>;
-		return { id: byId.thing.id, name: typeof crystal.name === 'string' ? crystal.name : ref };
+		const found = { id: byId.thing.id, name: typeof crystal.name === 'string' ? crystal.name : ref };
+		if (idComesFirst({ ownerId: ownerOf(byId.thing, 'schema') }, viewer!.id)) return found;
+		byOtherId = found;
 	}
 	const things = await getThingsCollection();
 	const [own] = await findTokenReadable({ ownerId: viewer!.id, thingtime: 'schema', 'crystal.name': ref }, viewer, { limit: 1 });
@@ -430,6 +450,7 @@ export const resolveSchemaRef = async (viewer: Viewer, ref: string): Promise<Res
 		const crystal = (seeded.crystal || {}) as Record<string, unknown>;
 		return { id: seeded.shareId, name: typeof crystal.name === 'string' ? crystal.name : ref };
 	}
+	if (byOtherId && !(await ownNameHeld(viewer!.id, 'schema', ref))) return byOtherId;
 	return runError(`Schema "${ref.slice(0, 80)}" was not found (pass a schema thing id or one of your schema names)`) as never;
 };
 
