@@ -122,9 +122,9 @@ type Options = { budgetMs?: number; until?: number; now?: () => number; guard?: 
  * would still have it early: that differed in about 1 of 3,000 random comparisons.
  *
  * Time budget: at most 3.4 s of searching, whatever the number of stops: 0.15 s to order the
- * route, 0.4 s to choose a free start and 2.85 s for the days (1.5, 0.4 and 1.5 s without a
- * schedule field, see hasSchedule()). It is counted as work; `ranOut` is
- * called when the clock ends it early. Giving every stop its first place comes on top. `guard` can
+ * route, 0.4 s to choose a free start and 2.85 s for the days. Without a schedule field, see
+ * hasSchedule(), it is 1.5, 0.4 and 1.5 s. It is counted as work, and the clock only stops a slow
+ * server: then `ranOut` is called. Giving every stop its first place comes on top. `guard` can
  * stop that, and throws; once every stop has been looked at, the best plan so far is returned instead.
  * docs/maps.md has measured times.
  */
@@ -175,15 +175,16 @@ export function planRouteDays(problem: RouteProblem, rulesOfDays: RouteDayRules,
 		starts.sort((a, b) => reach.get(a)! - reach.get(b)!);
 	}
 	const tries = Math.max(3, Math.floor(budgetMs / START_SHARE * WORK_PER_MS / (TRIAL_WORK * first.length ** 2)));
-	const deadline = now() + budgetMs / START_SHARE;
+	const deadline = now() + (thorough ? budgetMs : budgetMs / START_SHARE);
+	let spent = 0;
+	const forTrial = { ...forDays, budgetMs: thorough ? budgetMs / START_SHARE : budgetMs, ranOut: undefined, worked: (work: number) => { spent += work; } };
 	let best = order;
 	let bestScore: number[] | null = null;
-	let spent = 0;
 	for (const start of [...new Set([order[0], soonest, open ?? order[0], ...starts])].slice(0, tries)) {
 		if (spent > budgetMs / START_SHARE * WORK_PER_MS) break;
 		if (bestScore && now() > deadline) { ranOut?.(); break; }
 		const from = [start, ...order.filter(index => index !== start)];
-		const score = planFrom(problem, days, kinds, from, { ...forDays, ranOut: undefined, worked: work => { spent += work; } }, true);
+		const score = planFrom(problem, days, kinds, from, forTrial, true);
 		if (!bestScore || lower(score, bestScore)) { best = from; bestScore = score; }
 	}
 	return planFrom(problem, days, kinds, best, forDays);
@@ -923,7 +924,9 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 		}
 		best!.restore();
 		if (firstOnly || !thorough) return;
-		workLimit = roomLimit = share;
+		workLimit = share;
+		// Making room costs the most time for its work, and it has had its turn above.
+		roomLimit = work + (share - work) / EXCHANGE_SHARE;
 		exhausted = false;
 		do { explore(); improve(); } while (left.length && placeLeft());
 		if (complete) complete = save();
