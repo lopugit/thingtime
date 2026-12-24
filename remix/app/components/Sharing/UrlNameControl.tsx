@@ -8,6 +8,9 @@ import { QuietButton, QuietCopy, QuietRow } from '../Quiet';
 import { sharePathForThing } from './audienceCore';
 import { listUrlNames, releaseUrlName, setUrlName, UrlNameError, type UrlNamesTarget } from './urlNames.client';
 
+// Save and Copy are one width, so the two fields line up.
+const BESIDE_FIELD = { 'min-width': '64px' };
+
 /** The one control for the names in a Thing's address, for its owner: the URL
  * names dialog and Builder page settings both show it. `primary` when Save is
  * the main button of its region. */
@@ -98,7 +101,7 @@ export function UrlNameControl({ thing, username, primary = false, inputRef }: {
 						flex="1 1 0"
 						minWidth={0}
 					/>
-					<QuietButton type="submit" weight={primary ? 'buttonPrimary' : 'buttonQuiet'} disabled={!names || busy || !name || !!problem || name === saved}>Save</QuietButton>
+					<QuietButton type="submit" weight={primary ? 'buttonPrimary' : 'buttonQuiet'} disabled={!names || busy || !name || !!problem || name === saved} css={BESIDE_FIELD}>Save</QuietButton>
 				</Box>
 			</form>
 			<Box id={`${field}-help`} display="grid" gap="4px">
@@ -115,13 +118,14 @@ export function UrlNameControl({ thing, username, primary = false, inputRef }: {
 					{byLinkOnly ? 'The name works for you. Other people still need the exact link below.' : 'A name does not share anything: it opens for people who can already see this.'}
 				</p>
 			</Box>
-			<QuietRow first>
-				<QuietCopy title={<a href={address} style={quietStyle('fieldValue')}>{address}</a>} />
-				<QuietButton weight="buttonQuiet" onClick={() => void copy()} aria-label="Copy link">Copy</QuietButton>
-			</QuietRow>
-			{names?.map((row) => (
-				<QuietRow key={row.name} css={{ 'flex-wrap': 'wrap' }}>
-					<QuietCopy title={row.name} hint={releasing === row.name ? 'Links with this name stop working.' : row.primary ? 'Used in links' : 'Also opens this'} />
+			<Box display="flex" gap="8px" minWidth={0} alignItems="center">
+				{/* A long address scrolls inside its field. */}
+				<Input value={address} isReadOnly onFocus={(event) => event.target.select()} aria-label="Full address" flex="1 1 0" minWidth={0} />
+				<QuietButton weight="buttonQuiet" onClick={() => void copy()} aria-label="Copy link" css={BESIDE_FIELD}>Copy</QuietButton>
+			</Box>
+			{names?.map((row, index) => (
+				<QuietRow key={row.name} first={index === 0} css={{ 'flex-wrap': 'wrap' }}>
+					<QuietCopy title={releasing === row.name ? `Release ${row.name}?` : row.name} hint={releasing === row.name ? 'Links with this name stop working.' : row.primary ? 'Used in links' : 'Also opens this'} />
 					{releasing === row.name ? (
 						<>
 							<QuietButton weight="buttonPlain" disabled={busy} onClick={() => setReleasing(null)}>Keep</QuietButton>
