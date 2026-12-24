@@ -106,6 +106,13 @@ for migration, concurrency, reporting recovery and verification.
   each time. A Thing that is left out answers like one that does not exist, and
   the rest of the page still draws. `sharedMembership.integration.test.ts` checks
   this (same setup as the two files above).
+- The references of a shared page are followed in batches, so its database reads
+  do not grow with each Component or Action. `referenceLookup` in
+  `sharedComposition.ts` reads documents by id or name and decides nothing about
+  access; `canViewInherited` then judges every document for each person. Both
+  live for one request only. A proof of access is kept on the document object for
+  the last person it was made for, so checks that run at once each judge a copy.
+  `sharedPageReads.integration.test.ts` counts the reads of four kinds of page.
 - A private copy and an import rewrite references by kind
   (`rewriteComposition`) and then the values in Action steps by exact id
   (`rewriteCopiedActionIds`), both in `actions/forkCompositionCore.ts`. An

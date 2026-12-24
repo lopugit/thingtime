@@ -13,6 +13,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **Shared pages read the database less.** The parts of a shared page
+  are now looked up together instead of one at a time, for page loads, Action
+  runs, shared reads, media and copies. A page with 60 Components, three Things
+  and three Components shared with a group went from 193 to 54 reads when it
+  opens and from 177 to 42 for an Action run. Who can read what is unchanged,
+  and access is still read again on every visit. **Claude (AI)**
 - 2026-12-24: **A token runs only the Actions it can read.** An access token
   with read limits keeps them inside an Action run: searches, schemas by name
   and `things.ensure` follow the same rule as the Things list. Tokens without

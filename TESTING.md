@@ -10429,6 +10429,10 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       visitor, a private Thing of somebody else gives "Thing not found", and the
       other parts of the page still draw for the visitor, the author and a
       signed-out visitor. Remove one author's access: the next run stops.
+- [ ] A shared page does not read the database once per part. Run
+      `sharedPageReads.integration.test.ts` on the same stack, with
+      `TT_SHARED_TEST_MONGO` set to that stack's own database: it counts the
+      reads of a page load and an Action run for four kinds of page.
 - [ ] A copied app uses its own Things. The same integration test copies a small
       app as a second account, then copies the copy: requests, expressions and
       argument defaults in its Actions hold the copied ids, rows are saved under
