@@ -9,6 +9,7 @@ import type { ThingsThing } from '../Things/thingsCore';
 import type { PublicAttachment } from '~/components/Attachments/attachmentTypes';
 import type { EditorJsDoc } from '~/components/Editor/editorJsValue';
 import { THING_AUDIENCE_META, type ThingAudience, type ResolvedAudience } from '~/components/Sharing/audienceCore';
+import type { FeedFilter } from '~/api/utils/algorithms/feedFilter';
 import type { PostMediaLayout } from '~/schemas/registry';
 
 export type { PostMediaLayout };
@@ -375,6 +376,9 @@ export type PublicAlgorithm = {
   shared: boolean;
   listed?: boolean;
   description?: string;
+  // which posts it draws from; null (or absent on an older server) = every post
+  filter?: FeedFilter | null;
+  filterAuthors?: Record<string, string>;
   createdAt: string;
   updatedAt: string;
   topInterests: AlgorithmInterest[];

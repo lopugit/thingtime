@@ -124,6 +124,8 @@ import { parseGeo, publicGeo, geoRadiusClause, type GeoLocation, type StoredGeoL
 import { rankSubspacePosts } from '../subspaces/subspaceCore';
 import { updownTalliesFor } from './updown';
 import type { DefaultAlgorithmId } from '~/components/Feed/defaultAlgorithms';
+import { feedFilterClauses, type FeedFilter } from '../algorithms/feedFilter';
+import { canonicalTag } from './canonicalTag';
 import { emptyUpdownVotes, orderCommentPage, type CommentSort, type PublicUpdownVotes } from './updownCore';
 import {
 	assertSubspaceInteraction,
@@ -169,6 +171,7 @@ import { emitNotification, emitNotificationsBulk, type NotificationActor } from 
 import { emitMentionNotifications } from '../notifications/mentions';
 import { deleteRunRows } from './actionRunRows';
 import { changesName, changesReferenceName, takesHeldName } from './tokenNames';
+import { primaryUrlNames, URL_NAME_THINGTIME } from './urlNameRows';
 import { appDataMarks, appDataThingIds, isAppWritten, trustedOwnData, type AppDataMark } from './appDataMembership';
 import { followerIdsOf, friendIdsOf, groupIdsOf } from '../users/social';
 import { ANONYMOUS_USER_NAME } from '~/utils/userIdentity';
@@ -588,6 +591,9 @@ export type PublicThing = AppDataMark & {
   // viewers and when empty)
   tokenAcl?: string[];
   tokenAclRevision?: string;
+  // the primary name in this Thing's address (urlNames.ts); not sent to other
+  // viewers of a Thing that opens only by its exact link
+  urlName?: string;
   // owner-only: any other Thing with the same name answers before this one
   givesWay?: true;
   createdAt: string;
@@ -1299,21 +1305,6 @@ export const withMatch = (base: Record<string, any>, ...clauses: Record<string, 
   return and.length > 1 ? { $and: and } : and[0] || {};
 };
 
-// Tags retain complete code points, never bisecting a surrogate pair, and lone
-// surrogates are dropped — stored tags must be well-formed UTF-16 so the
-// client's encodeURIComponent on a stored tag can never throw during render.
-// NFC normalization keeps composed and decomposed spellings of one visible
-// tag (NFD 'café' pasted from macOS vs typed NFC) in a single stored bucket.
-// components/Feed/hashtags.ts canonicalHashtag and Attachments/
-// attachmentUiCore.ts canonicalPostTags mirror this exactly.
-const canonicalTag = (value: string): string =>
-  Array.from(value.trim().toLowerCase().normalize('NFC'))
-    .filter((char) => {
-      const codePoint = char.codePointAt(0) ?? 0;
-      return codePoint < 0xd800 || codePoint > 0xdfff;
-    })
-    .join('');
-
 const sanitizeTags = (value: unknown): string[] | Fail => {
   if (value === undefined || value === null) return [];
   if (!Array.isArray(value)) return fail(400, 'tags must be a list');
@@ -1684,6 +1675,9 @@ export const createThing = async (
     ? input.shareId
     : sanitizeShareId(input.shareId);
   if (isFail(shareId)) return shareId;
+  // `/thing/<username>/…` is the address of that account's Things. Apps read by raw id only.
+  const account = !app && shareId?.includes('/') ? await findUserByUsername(shareId.slice(0, shareId.indexOf('/'))) : null;
+  if (account && String(account._id) !== ownerId) return fail(400, 'An id cannot start with the username of another account and a slash. Choose another id, or leave it out to get one.');
   const credential = limitedCredential(viewer, app);
   const nameHeld = await limitedNameFail(viewer, app, ownerId, validated.thingtime, validated.crystal, null, shareId);
   if (nameHeld) return nameHeld;
@@ -3188,8 +3182,12 @@ export const toPublicThings = async (docs: ThingDoc[], viewerInput: string | Vie
   const projectedAcls = await readProjectedAcls(await getThingsCollection(), docs);
   const viewer = asViewer(viewerInput);
   const archiveProjection = includeLibraryArchive && !!viewer?.id && !viewer.pat && !isCustomMongoEndpointActive();
-  const [profiles, audiences, executionStates, appMark] = await Promise.all([resolveProfiles(docs.map((doc) => doc.ownerId)), resolveAudience ? resolvePublicAudiences(docs, viewer) : Promise.resolve(new Map<string, ResolvedAudience>()), contentExecutionStates(docs),
-    getThingsCollection().then((things) => appDataMarks(things, docs, viewer?.id))]);
+  const [profiles, audiences, executionStates, appMark, urlNames] = await Promise.all([resolveProfiles(docs.map((doc) => doc.ownerId)), resolveAudience ? resolvePublicAudiences(docs, viewer) : Promise.resolve(new Map<string, ResolvedAudience>()), contentExecutionStates(docs),
+    getThingsCollection().then((things) => appDataMarks(things, docs, viewer?.id)),
+    getThingsCollection().then((things) => primaryUrlNames(things, docs.map((doc) => doc.shareId)))]);
+  // An exact-link Thing tells its name to its owner only, also when it takes that audience from its parent.
+  const inherited = docs.filter((doc) => urlNames.has(doc.shareId) && viewer?.id !== doc.ownerId && aclOf(doc).includes(ACL_INHERIT));
+  if (inherited.length) for (const [id, { acl }] of await resolvePublicAudiences(inherited, viewer)) if (acl.includes(ACL_HIDDEN)) urlNames.delete(id);
   return Promise.all(docs.map(async (doc) => {
     // token grants are owner-facing management data, not audience — only the
     // owner's own credentials (session or their tokens) see them
@@ -3215,6 +3213,7 @@ export const toPublicThings = async (docs: ThingDoc[], viewerInput: string | Vie
       acl: projectedAcls.get(doc.shareId) || aclOf(doc),
       ...(doc.aclRevision ? { aclRevision: doc.aclRevision, aclEntryCount: doc.aclEntryCount } : {}),
       ...(linkKey ? { linkKey } : {}),
+      ...(urlNames.has(doc.shareId) && (viewer?.id === doc.ownerId || !aclOf(doc).includes(ACL_HIDDEN)) ? { urlName: urlNames.get(doc.shareId) } : {}),
       targetId: targetIdOf(doc),
       folderId: folderIdOf(doc),
       ...(archiveProjection && viewer?.id === doc.ownerId && !doc.appId && doc.libraryArchived === true
@@ -3319,6 +3318,29 @@ const sharedNameFail = async (viewer: Viewer, doc: ThingDoc, kinds: string[], cr
   return (await takesHeldName({ ownerId: doc.ownerId, kinds, crystal, previous: { shareId: doc.shareId, crystal: before }, mayChange }))
     ? fail(403, 'Only the owner can raise this version: the owner has another Thing with the same key or name')
     : null;
+};
+
+/** The caller's own Thing, when this credential may read and change it: only then
+ * may it give the Thing a URL name, move one to it, or list its names. */
+export const findNameableThing = async (viewer: Viewer, id: string, session?: any): Promise<ThingDoc | null> => {
+  if (!viewer?.id) return null;
+  const doc = (await (await getThingsCollection()).findOne({ shareId: id, ownerId: viewer.id } as any, session ? { session } : {})) as unknown as ThingDoc | null;
+  if (!doc || genericThingReadBlocked(doc) || thingtimeOf(doc).includes(URL_NAME_THINGTIME) || doc.appId != null ||
+    !(await canViewInherited(doc, await withFriendIds(viewer))) || (await patSandboxBlocks(viewer, doc, session)) || (await writesWithoutReading(viewer, doc, session))) return null;
+  return doc;
+};
+
+/** Why a token that reaches only a part of the owner's Things may not write this
+ * URL name: it opens a Thing outside its reach, or (`taking`) it would answer
+ * before the key of one. Null for the owner. */
+export const urlNameWriteFail = async (viewer: Viewer, heldTargetId: string | null, taking: string | null, session?: any): Promise<Fail | null> => {
+  if (!viewer?.pat || !(changesAreLimited(viewer) || tokenLimitsReads(viewer) || viewer.pat.noReads)) return null;
+  // One answer for a name, an id and a key, so it does not say which of them the token cannot see.
+  const refused = fail(403, 'This name is not available to this token. Choose another one.');
+  if (heldTargetId && !(await findNameableThing(viewer, heldTargetId, session))) return refused;
+  if (!taking) return null;
+  if (!(await findNameableThing(viewer, taking, session)) && (await (await getThingsCollection()).findOne({ shareId: taking, ownerId: viewer.id } as any, { session, projection: { _id: 1 } }))) return refused;
+  return (await limitedNameFail(viewer, null, viewer.id, ['webpage'], { pageKey: taking }, null)) ? refused : null;
 };
 
 const aclManagementDoc = async (things: any, viewer: Viewer, id: string, session?: any, family: GrantFamily = 'audience'): Promise<ThingDoc | Fail> => {
@@ -4157,6 +4179,8 @@ export type FeedQuery = {
   cursor?: string | null;
   limit?: number;
   weights?: AlgorithmWeights | null;
+  // the selected algorithm's saved filter; only ever narrows the match below
+  filter?: FeedFilter | null;
   // 'subspaces' narrows to posts from the viewer's ACTIVE subspaces (a
   // guest / non-member gets an empty page); default 'all'. The route
   // validates the raw param — an unknown scope is its 400.
@@ -4234,6 +4258,7 @@ export const getFeed = async (
     query.preset === 'local' ? (query.near ? geoRadiusClause(query.near, query.radiusKm || 50) : { tags: (query.localTag || '').trim().toLowerCase().replace(/^#/, '') }) : {},
     query.preset === 'rising' ? { createdAt: { $gte: new Date(Date.now() - 86400000) } } : {},
     scopedSubspaceIds ? { 'crystal.subspaceId': { $in: scopedSubspaceIds } } : {},
+    ...feedFilterClauses(query.filter),
     ...subspaceFeedClauses(viewer)
   );
 

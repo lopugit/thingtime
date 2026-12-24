@@ -21,6 +21,7 @@ mock.module(new URL('./deviceObservations.ts', import.meta.url).href, {
 		deviceObservations: {
 			read: (...args: any[]) => invoke('read', ...args),
 			settings: (...args: any[]) => invoke('settings', ...args),
+			request: (...args: any[]) => invoke('request', ...args),
 			nodeSettings: (...args: any[]) => invoke('nodeSettings', ...args),
 			record: (...args: any[]) => invoke('record', ...args),
 			sweep: () => invoke('sweep')
@@ -118,4 +119,26 @@ test('cleanup is exact scheduler-only, missing configuration fails closed', asyn
 	assert.equal(r.status, 200);
 	privateResponse(r);
 	assert.deepEqual(calls, [['cleanup']]);
+});
+
+test('asking a device for its location is an owner action on the same origin', async () => {
+	const body = { deviceId: 'device', type: 'location' };
+	for (const headers of [{ 'X-Thingtime-Expected-Actor': 'foreign' }, { Origin: 'https://foreign.test' }, { 'Sec-Fetch-Site': 'cross-site' }]) {
+		const r = await history.action({ request: req('observations', body, headers) });
+		assert.ok([403, 409].includes(r.status));
+		privateResponse(r);
+	}
+	for (const value of [null, { id: 'owner', accountKind: 'service' }, { id: 'owner', accountKind: 'user', temporary: true }]) {
+		user = value;
+		assert.ok([401, 403].includes((await history.action({ request: req('observations', body) })).status));
+	}
+	user = { id: 'owner', accountKind: 'user', temporary: false };
+	allowed = false;
+	assert.equal((await history.action({ request: req('observations', body) })).status, 429);
+	assert.equal(calls.length, 0);
+	allowed = true;
+	const r = await history.action({ request: req('observations', body) });
+	assert.equal(r.status, 200);
+	privateResponse(r);
+	assert.deepEqual(calls[0], ['request', 'owner', body]);
 });

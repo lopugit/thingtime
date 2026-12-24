@@ -120,7 +120,7 @@ const sendDevice = async (
   device: PushDevice,
   payload: Record<string, unknown>,
   collapseId: string,
-  pushType: 'alert' | 'liveactivity' = 'alert'
+  pushType: 'alert' | 'liveactivity' | 'background' = 'alert'
 ): Promise<{ status: number; reason: string | null }> => {
   const authority = device.environment === 'sandbox' ? 'https://api.sandbox.push.apple.com' : 'https://api.push.apple.com';
   const client = connect(authority);
@@ -142,7 +142,7 @@ const sendDevice = async (
         authorization: `bearer ${authToken}`,
         'apns-topic': device.topic,
         'apns-push-type': pushType,
-        'apns-priority': pushType === 'liveactivity' ? '5' : '10',
+        'apns-priority': pushType === 'alert' ? '10' : '5',
         'apns-collapse-id': apnsCollapseId(collapseId)
       });
       let status = 0;
@@ -266,3 +266,19 @@ export const createCanonicalDeviceAlertSender = (deps = {
   return {status: result.status === 200 ? 'provider-accepted' as const : 'rejected' as const, reason: result.reason && APNS_REASONS.has(result.reason) ? result.reason : null};
 };
 export const sendCanonicalDeviceAlert = createCanonicalDeviceAlertSender();
+
+/** Wakes one paired phone without showing anything. Apple may delay or drop it. */
+export const createDeviceWakeSender = (deps = {
+  token: () => { const config = apnsConfig(); return config ? providerToken(config) : null; },
+  send: sendDevice,
+  remove: removePushDeviceById
+}) => async (device: PushDevice, type: 'location-request'): Promise<'sent' | 'unreachable' | 'refused'> => {
+  const token = deps.token();
+  if (!token) return 'unreachable';
+  const result = await deps.send(token, device, {aps: {'content-available': 1}, type}, `${type}:${device.id}`, 'background');
+  if (result.status === 200) return 'sent';
+  if (result.status !== 410 && !['BadDeviceToken', 'Unregistered'].includes(result.reason || '')) return 'refused';
+  await deps.remove(device.id).catch(() => {});
+  return 'unreachable';
+};
+export const sendDeviceWake = createDeviceWakeSender();

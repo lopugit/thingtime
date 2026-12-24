@@ -412,6 +412,14 @@
     }
   },
   {
+    "pattern": "/p/:username/:name",
+    "label": "P",
+    "preview": {
+      "title": "A page on Thingtime",
+      "pageTitle": "Page"
+    }
+  },
+  {
     "pattern": "/pages/:slug",
     "label": "Pages",
     "preview": {}
@@ -582,6 +590,14 @@
     }
   },
   {
+    "pattern": "/t/:username/:name",
+    "label": "T",
+    "preview": {
+      "title": "A page on Thingtime",
+      "pageTitle": "Page"
+    }
+  },
+  {
     "pattern": "/terms",
     "label": "Terms",
     "preview": {}
@@ -612,6 +628,14 @@
   },
   {
     "pattern": "/thing/:id",
+    "label": "Thing",
+    "preview": {
+      "title": "A thing on Thingtime",
+      "pageTitle": "Thing"
+    }
+  },
+  {
+    "pattern": "/thing/:username/:name",
     "label": "Thing",
     "preview": {
       "title": "A thing on Thingtime",

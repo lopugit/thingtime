@@ -7,9 +7,15 @@ private actor ObservationFixture: DeviceObservationClient {
     var policies: [DeviceObservationPolicy]
     var writes: [DeviceLocationObservation] = []
     var failUpload = false
+    private(set) var policyReads = 0
     init(_ policies: [DeviceObservationPolicy], failUpload: Bool = false) { self.policies = policies; self.failUpload = failUpload }
-    func observationPolicy(deviceID: String) -> DeviceObservationPolicy { policies.count > 1 ? policies.removeFirst() : policies[0] }
+    func observationPolicy(deviceID: String) -> DeviceObservationPolicy {
+        policyReads += 1
+        return policies.count > 1 ? policies.removeFirst() : policies[0]
+    }
     func sendObservation(_ observation: DeviceLocationObservation, deviceID: String) throws {
+        // The server's own fence, as in deviceObservations.ts.
+        guard policies[0].enabled, policies[0].collectionId == observation.collectionId else { throw ThingtimeAPIClientError.rejected(status: 409) }
         writes.append(observation)
         if failUpload { throw URLError(.networkConnectionLost) }
     }
@@ -52,7 +58,11 @@ final class DeviceLocationTests: XCTestCase {
         let client = ObservationFixture([.init(enabled: true, retentionMs: nil, collectionId: UUID().uuidString), .init(enabled: true, retentionMs: nil, collectionId: UUID().uuidString)])
         try service.setEnabled(true, deviceID: "device")
         await service.publish(client: client, deviceID: "device")
-        let writes = await client.observations(); XCTAssertEqual(writes, [])
+        var writes = await client.observations(); XCTAssertEqual(writes, [])
+        // The refused sample is dropped, and a new one uses the current collection.
+        await service.publish(client: client, deviceID: "device")
+        writes = await client.observations(); XCTAssertEqual(writes.count, 1)
+        let reads = await client.policyReads; XCTAssertEqual(reads, 2, "one policy read per publish")
     }
     @MainActor func testDisableDuringSampleFencesCallback() async throws {
         let (service, path) = try service(); defer { try? FileManager.default.removeItem(at: path.deletingLastPathComponent()) }

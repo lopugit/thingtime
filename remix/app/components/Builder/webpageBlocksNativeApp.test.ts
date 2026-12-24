@@ -156,7 +156,7 @@ test('the editor hint only appears for html blocks that carry a native app', () 
 	assert.deepEqual([...NATIVE_APP_TAGS], ['tt-service-workspace']);
 });
 
-test('expanded collections activate saved sources only on the live page', () => {
+test('expanded collections activate saved sources only where the live page is drawn', () => {
 	const blocks: WebpageBlock[] = [{
 		id: 'places-list', type: 'collection', tag: 'tt-collection',
 		props: { label: 'Favourite places', source: { action: 'read-places', inputs: {}, itemsPath: 'items' } },
@@ -164,10 +164,32 @@ test('expanded collections activate saved sources only on the live page', () => 
 	}];
 	// A signed-out live viewer receives the source access boundary rather than
 	// the silent empty success produced when NativeControlsEnabled is absent.
-	const live = renderPage({ blocks, interactive: true, signedIn: false });
-	assert.match(live, /Sign in to load these records/);
-	for (const chrome of [null, chromeFor('builder'), chromeFor('edit')]) {
-		const inert = renderPage({ blocks, interactive: chrome?.seamlessMode === 'edit', chrome, signedIn: false });
+	for (const chrome of [null, chromeFor('view'), chromeFor('edit')])
+		assert.match(renderPage({ blocks, interactive: true, chrome, signedIn: false }), /Sign in to load these records/);
+	for (const chrome of [null, chromeFor('builder'), chromeFor('layout')]) {
+		const inert = renderPage({ blocks, interactive: chrome?.seamlessMode === 'layout', chrome, signedIn: false });
 		assert.doesNotMatch(inert, /Sign in to load these records/);
+	}
+});
+
+test('Edit draws what a visitor sees, Layout and Builder draw the parts of the page', () => {
+	const blocks: WebpageBlock[] = [
+		{ id: 'on', type: 'condition', condition: { arg: 'query.view', equals: 'map' }, children: [{ id: 'on-text', type: 'element', tag: 'p', text: 'Map branch' }] },
+		{ id: 'off', type: 'condition', condition: { arg: 'query.view', equals: 'map', negate: true }, children: [{ id: 'off-text', type: 'element', tag: 'p', text: 'List branch' }] },
+		{ id: 'let', type: 'element', tag: 'div', wrap: { ttLet: { bind: { label: 'Bound' } } }, children: [{ id: 'let-text', type: 'element', tag: 'p', text: '{label}' }] },
+		{ id: 'list', type: 'collection', props: { transparent: true, templateEach: true, itemsPath: 'items' }, children: [{ id: 'list-text', type: 'element', tag: 'p', text: 'Row' }] },
+		{ id: 'gone', type: 'element', tag: 'p', text: 'Hidden', props: { hidden: true } }
+	];
+	const labels = (markup: string) => [...markup.matchAll(/<small[^>]*>([^<]+)<\/small>/g)].map((match) => match[1]);
+	const edit = renderPage({ blocks, interactive: true, chrome: chromeFor('edit') });
+	assert.deepEqual(labels(edit), []);
+	assert.doesNotMatch(edit, /Map branch/);
+	assert.match(edit, /List branch.*Bound/);
+	assert.match(edit, /<p hidden=""[^>]*>Hidden/);
+	for (const mode of ['layout', 'builder', undefined] as const) {
+		const parts = renderPage({ blocks, interactive: mode === 'layout', chrome: chromeFor(mode) });
+		assert.deepEqual(labels(parts), ['When query.view', 'Otherwise query.view', 'Let label', 'List template · Records'], String(mode));
+		assert.match(parts, /Map branch.*List branch.*Row/);
+		assert.doesNotMatch(parts, /<p hidden=""/);
 	}
 });

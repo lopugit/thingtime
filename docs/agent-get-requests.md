@@ -5,8 +5,8 @@ POST, PATCH or DELETE. Two features let them use Thingtime anyway:
 
 1. **The `-get` layer** (`api.get-layer` 1.0.0). Every documented
    `/api/v1/<endpoint>` also answers `GET /api/v1/<endpoint>-get?payload=…`.
-2. **Agent token requests** (`api.user-request-token` 1.1.0,
-   `api.user-request-token-status` 1.1.0, `api.tokens-requests` 1.1.0). An
+2. **Agent token requests** (`api.user-request-token` 1.2.0,
+   `api.user-request-token-status` 1.1.0, `api.tokens-requests` 1.2.0). An
    agent asks a user for a token with one link. The user gets a notification
    on every device, ticks what the token may do, and the agent collects the
    token.
@@ -179,8 +179,8 @@ every device. Its email copy is off by default and can be muted per type.
 Every grantable permission is one row of the permissions table
 (`remix/app/api/utils/auth/permissions.ts`): the account Things family
 (`things`, `things.read`, …), `agents.report`, and the feature capabilities
-`actions.run`, `lopu.chat`, `lopu.voice` and `lopu.recordings` (`api.tokens`
-1.3.0). Capabilities are exact: only the literal id grants them, never `things`
+`agents.publish` (`api.tokens` 1.4.0), `actions.run`, `lopu.chat`, `lopu.voice`
+and `lopu.recordings` (`api.tokens` 1.3.0). Capabilities are exact: only the literal id grants them, never `things`
 or a parent.
 
 A PAT with a capability is accepted by the routes that check it through
@@ -189,6 +189,12 @@ delete and network (`lopu.chat`), voice session, capture and reply
 (`lopu.voice`), recordings (`lopu.recordings`) and Action runs
 (`actions.run`). Bearer or `-get` only; each request consumes one use. Action
 runs keep the token's Things fences and never prepare browser Actions.
+
+`agents.publish` is checked by `/api/v1/agents/reporting` through
+`resolveThingsActor`, together with `agents.report`: the `upload` and `publish`
+operations need both, and every other operation needs `agents.report` only. A
+token that exists already never gains it. See
+[Posts with files](agent-reporting.md#posts-with-files).
 
 A run of an Action follows the token's permissions (`api.actions-run` 1.52.4),
 for an access token and a connected app alike:

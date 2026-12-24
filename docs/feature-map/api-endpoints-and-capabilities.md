@@ -330,7 +330,14 @@ page at `/downloads` (`app/routes/downloads.tsx`) needs no change. Tests:
 device-bearer observations, with collection-generation fencing, immutable
 sample IDs, observed/received timestamps and accounted retention cleanup.
 The observations, observation-settings, node-observations and cleanup routes
-have independently negotiated `api.devices-*` features at 1.0.0. History is
+have independently negotiated `api.devices-*` features at 1.0.0, except two at
+1.1.0. Node-observations also takes `{observations: [...]}`: one transaction,
+with a result for each sample. Devices queue samples and send a batch every few
+minutes; do not add a client that sends one request per sample
+([why](../../NOTES/device-location-upload-cost-2026-12-24.md)). POST to
+observations asks one phone for a fresh fix through `sendDeviceWake` in
+`notifications/apns.ts`; the web side is `DeviceLocationRequest.tsx`, and
+`MobileDeviceLocation.answerRequest()` answers. History is
 relational protected `device-observation` Things, not a growing device array.
 
 `deviceAlerts.ts` and `deviceAlertMedia.ts` implement owner-targeted alerts,
@@ -444,13 +451,20 @@ Run `test:mongodb-connections`,
 `test:api-capabilities` and `scripts/mongodb-connections-acceptance.mjs`; see
 [connection inventory](../mongodb-connections.md).
 
-Private task reporting publishes `api.agent-reporting` 1.1.0 on
+Private task reporting publishes `api.agent-reporting` 1.3.0 on
 `POST /api/v1/agents/reporting`; both manifests derive it from `apiDocs.ts` and
 the Nitro route map. Version 1.1.0 can reconcile an already saved coordination
 post with the same receipt and payload after moderation release, without
-writing the post again. The ChatGPT MCP surface publishes `api.chatgpt-mcp`
-2.2.0 and its separate `chatgpt.agent-reporting` 1.0.0 contract. OAuth authorization
-publishes `api.chatgpt-oauth-authorize` 1.5.0 and `chatgpt.oauth` 1.14.0.
+writing the post again. Version 1.3.0 adds the `upload` and `publish`
+operations and `postIds` on `get`, for further Character posts with files. Those
+two operations need the exact `agents.publish` row as well as `agents.report`. The
+ChatGPT MCP surface publishes `api.chatgpt-mcp` 2.3.0 and its separate
+`chatgpt.agent-reporting` 1.2.0 contract. OAuth authorization
+publishes `api.chatgpt-oauth-authorize` 1.6.0 and `chatgpt.oauth` 1.15.0, which
+advertise `agents.publish` beside `agents.report`. The row is new in
+`api.tokens` 1.4.0, `api.user-request-token` 1.2.0, `api.tokens-requests` 1.2.0,
+`api.oauth-scopes` 1.2.0, `api.oauth-authorize` 1.2.0 and
+`api.oauth-desktop-authorize` 1.4.0.
 The reporting tools
 negotiate reporting, Characters and overview at the connected account's exact
 origin, and require `agents.report` independently of `things`. Run
@@ -1179,6 +1193,7 @@ and API-capability checks and smoke the built Nitro discovery/route family.
 attachment avatars. `useWebpage` negotiates the upload save minimums.
 `GET /things` numeric summaries reuse canonical ACL-checked `listThings` pages
 through `api/utils/things/numericSummary.ts`, with exact schema/parent filters,
+the optional list `folder` (`api.things` 1.89.0),
 no item-count cap and no partial success. Run the summary, map overlay/data,
 local UI, Webpage and capability tests plus live saved-page acceptance.
 
@@ -1531,6 +1546,13 @@ sorts by itself. The id of a Thing that gives way answers after the name. With
 `api.things-update` 1.46.5, `limitedNameFail` also keeps the key or name of an
 unmarked Action, Component, schema or page. Tests:
 `webpages/nameRanking.integration.test.ts`, `auth/tokenNames.integration.test.ts`.
+
+`api.thing-url-names` 1.0.0 (`/api/v1/things/url-names`, with `api.things` 1.90.0
+and `api.webpages-resolve` 1.40.0): names in the address of a Thing. A single read
+and a page lookup accept `<name>` or `<username>/<name>` in `id`; every other
+parameter takes the real id. `<username>/…` opens only Things of that account, or else the caller's own Thing with that id, and
+a new id cannot start with another account's username. See [URL names](../url-names.md). Test:
+`things/urlNames.integration.test.ts`.
 
 `api.things` 1.87.1: the id of a deleted Thing stays with its account. `createThing`
 asks `chosenIdWasUsed` (`timeline/publishedHead.ts`) inside the insert transaction

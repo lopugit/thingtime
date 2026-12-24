@@ -297,7 +297,7 @@ JSON-LD comes from `downloadsSoftwareApplications` in
 | Toasts / notifications | `app/components/Lopu/useLopu.tsx` (`useLopu()`, `useLopuStream()`) — never raw Chakra `useToast` or `alert()` |
 | Layering (z-index) | `app/components/Things/transferLayers.ts` and the shared layer constants; never ad-hoc z-index escalation |
 | Page shell, nav clearance, drawers | `app/components/Layout/Main.tsx`, `app/components/Nav/*` (`--tt-nav-clearance`, safe-area vars) |
-| App pages (Webpage `viewport: "app"`) | `app/components/Layout/AppPageFrame.tsx` sizes the frame and hides the footer; `Builder/LiveWebpage.tsx` mounts it; the tick box is in `Builder/BuilderDrawer.tsx`. Test: `test:app-page:browser` |
+| App pages (Webpage `viewport: "app"`) | `app/components/Layout/AppPageFrame.tsx` sizes the frame and hides the footer; `Builder/LiveWebpage.tsx` mounts it, also in the Builder's Edit and View; the tick box is in `Builder/BuilderDrawer.tsx`. Test: `test:app-page:browser` |
 | App layout (what the root draws) | `app/schemas/thingtimeApp/appLayout.ts` (regions, frames, the built-in layout, `acceptAppLayout`) and `app/components/Shell/AppLayoutHost.tsx` (the region registry, each region's gate, and the host the root renders). `app/root.tsx` keeps only the providers and the values the gates read. Tests: `schemas/thingtimeApp/appLayout.test.ts` (`test:schemas`), `Shell/appLayoutRender.test.ts` (`test:nav`). |
 | Vercel Analytics | The `analytics` region in `Shell/AppLayoutHost.tsx` draws `VercelAnalytics`: `<Analytics />` on the web, nothing in the desktop app. Vercel serves `/_vercel/insights/*` only to its own deployments; the desktop app's local server answered the script with the HTML shell ("Unexpected token '<'" on every full load). Test: `Shell/vercelAnalytics.test.ts` (`test:nav`). |
 | Password surfaces | `app/root.tsx` keeps `/passwords/provider` in the focused authorization shell (the `popup` gate in `Shell/AppLayoutHost.tsx`); `/passwords` and `/settings/passwords` retain navigation while hiding floating assistant/developer launchers that can cover narrow credential controls. |
@@ -523,10 +523,12 @@ and the appearance settings.
   **Customise Thing page in Builder** for `thingtime-thing`,
   **Customise profile page in Builder** for `thingtime-profile`,
   **Customise Things page in Builder** for `thingtime-things`,
+  **Customise feed in Builder** for `thingtime-feed`,
   **Customise Messages in Builder** for `thingtime-messages`,
   **Customise notifications in Builder** for `thingtime-notifications`,
   **Customise search in Builder** for `thingtime-search`,
   **Customise schemas in Builder** for `thingtime-schemas`,
+  **Customise Components page in Builder** for `thingtime-components`,
   **Customise Lopu page in Builder** for `thingtime-lopu`,
   **Customise passwords page in Builder** for `thingtime-passwords`, and
   **Customise docs home in Builder** for `thingtime-docs`.
@@ -1071,7 +1073,8 @@ and the appearance settings.
   - **Slots.** `schemas-query` (wrapped in its own form, so Enter still
     searches), `schemas-builder` (while open), `schemas-sentinel` (the
     infinite-scroll marker; the page observes whichever layout's marker is
-    mounted), and per card, keyed by `data-user-shell-key`:
+    mounted, and the marker and **Load more** take the next page through the
+    shared `claimNextPage` from `hooks/useLoadMoreSentinel.ts`), and per card, keyed by `data-user-shell-key`:
     `schemas-card-sample` (the live sample render),
     `schemas-card-reactions` (the pills and "+ react" with its emoji
     picker, community schemas), `schemas-card-library` (Add to library)
@@ -1251,7 +1254,9 @@ and the appearance settings.
   - **Anchors.** The card ids (`api-reference`, `design-system` and the rest)
     are on the cards, so `/docs#design-system` works. "On this page" links are
     written `/docs#<id>`, not `#<id>`: `ComponentLink` follows a plain `#<id>`
-    without a history entry, so Back would leave the docs home.
+    without a history entry, so Back would leave the docs home. Each card has
+    `scroll-margin-top` of the navbar clearance plus 16px (`.ttdo-card`, and
+    the native grid's `sx`), so a link's card stops below the navbar.
   - **"On this page" does not stick.** The native one does not either, because
     `DocsLayout.tsx` and `mainFlexRoot` (`Layout/Main.tsx`) clip their
     overflow. The native `top: 96px` still moves it down by 96px, so the
@@ -1556,6 +1561,18 @@ previous image during refresh. Account, data-plane, route and request changes
 fence responses and close obsolete dialogs. Run `test:things` for menu, link and
 editable-document contracts, then browser acceptance for desktop/mobile,
 selection, copy, error/retry, save/reload and nested Builder edits.
+
+## URL names
+
+`url-name` is a Thing verb for the owner of one Thing. Every menu calls
+`openUrlNames` in `Sharing/urlNames.client.ts`, and `Sharing/UrlNamesHost.tsx`
+(the `url-names` region of the app layout) shows the one dialog. The Builder's
+page settings show the same `Sharing/UrlNameControl.tsx` inline.
+`Sharing/useThingAddress.ts` reads the reference of `/p`, `/t` and `/thing`, and
+changes the owner's address bar to `<username>/<name>` without reading the Thing
+again. Read a pasted or saved link with `parseThingAddress` (`urlNameRules.ts`),
+never with a new pattern. Tests:
+`test:url-names`. See [URL names](../url-names.md).
 
 ## Copy this app
 

@@ -194,7 +194,17 @@ async function exercise(context, profile) {
 	assert.ok(preview.surface.bottom < preview.view, 'above the Builder toolbar');
 	await open('/builder?mode=edit');
 	const editing = await measure();
-	assert.ok(editing.document > editing.view && editing.footer > 0, 'the edit canvas keeps scrolling');
+	assert.equal(editing.document, editing.view, 'Edit is the locked page too');
+	assert.equal(editing.scrolled, 0);
+	assert.equal(editing.footer, 0);
+	assert.equal(editing.listScrolls, true);
+	assert.ok(editing.surface.bottom < editing.view, 'above the Builder toolbar');
+	// Layout and Builder draw every part of the page, so their canvas scrolls.
+	for (const mode of ['layout', 'builder']) {
+		await open(`/builder?mode=${mode}`);
+		const canvas = await measure();
+		assert.ok(canvas.document > canvas.view && canvas.footer > 0, `the ${mode} canvas keeps scrolling`);
+	}
 
 	await open('/builder?mode=edit&ordinary');
 	const tick = page.getByRole('checkbox', { name: 'Fill the screen (app page)' });

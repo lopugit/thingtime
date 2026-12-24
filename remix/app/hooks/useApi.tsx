@@ -2028,8 +2028,8 @@ export function useApi() {
           // The read fence is a 1.2.0 addition: never let an older origin
           // silently mint a token that reads more than the owner chose.
           if (args?.sandboxReads === true) await requireThingtimeCapability('api.tokens', '1.2.0');
-          // Feature capabilities (Lopu, Actions) on a PAT are a 1.3.0 addition.
-          if (patScopesIncludeCapability(Array.isArray(args?.scopes) ? args.scopes : [])) await requireThingtimeCapability('api.tokens', '1.3.0');
+          // Feature capabilities (Lopu, Actions) on a PAT are a 1.3.0 addition; agents.publish is 1.4.0.
+          if (patScopesIncludeCapability(Array.isArray(args?.scopes) ? args.scopes : [])) await requireThingtimeCapability('api.tokens', args.scopes.includes('agents.publish') ? '1.4.0' : '1.3.0');
           return asyncFetcher.submit(
             {
               name: args?.name,
@@ -2077,16 +2077,19 @@ export function useApi() {
       ),
       create: useCallback(
         async (args) => {
-          const { name, emoji, branchFrom, events, description } = args;
+          const { name, emoji, branchFrom, events, description, filter } = args;
           await requireAccountCollectionCapability('api.algorithms');
-          return asyncFetcher.submit({ name, emoji, branchFrom, events, description }, { action: '/api/v1/algorithms' });
+          // an older server would save the algorithm without its filter
+          if (filter !== undefined) await requireThingtimeCapability('api.algorithms', '1.3.0');
+          return asyncFetcher.submit({ name, emoji, branchFrom, events, description, filter }, { action: '/api/v1/algorithms' });
         },
         [asyncFetcher]
       ),
       update: useCallback(
         async (args) => {
           await requireAccountCollectionCapability('api.algorithms-update');
-          return asyncFetcher.submit({ id: args?.id, name: args?.name, emoji: args?.emoji, shared: args?.shared, listed: args?.listed, description: args?.description }, { action: '/api/v1/algorithms/update' });
+          if (args?.filter !== undefined) await requireThingtimeCapability('api.algorithms-update', '1.3.0');
+          return asyncFetcher.submit({ id: args?.id, name: args?.name, emoji: args?.emoji, shared: args?.shared, listed: args?.listed, description: args?.description, filter: args?.filter }, { action: '/api/v1/algorithms/update' });
         },
         [asyncFetcher]
       ),
