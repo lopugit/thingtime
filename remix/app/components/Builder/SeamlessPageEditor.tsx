@@ -1,3 +1,4 @@
+import { setItemMakingRoom } from '~/hooks/localCache';
 import { initialPageAudience } from './seamlessMode';
 import React from 'react';
 import {
@@ -98,7 +99,7 @@ export default function SeamlessPageEditor({
 	const setSelectionLevel = (level: SelectionLevel) => {
 		setSelectionLevelState(level);
 		try {
-			window.localStorage.setItem(SELECTION_LEVEL_KEY, level);
+			setItemMakingRoom(window.localStorage, SELECTION_LEVEL_KEY, level);
 		} catch {
 			// private browsing keeps the choice for this visit
 		}

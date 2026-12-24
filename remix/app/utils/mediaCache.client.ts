@@ -1,3 +1,4 @@
+import { setItemMakingRoom } from '~/hooks/localCache';
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 
 const SETTINGS_KEY = 'tt-media-preferences-v1';
@@ -12,7 +13,7 @@ export const mediaPreferences = () => {
 export const setMediaPreferences = (value: { cache: boolean; previews: boolean }) => {
 	memoryPreferences = value;
 	try {
-		localStorage.setItem(SETTINGS_KEY, JSON.stringify(value));
+		setItemMakingRoom(localStorage, SETTINGS_KEY, JSON.stringify(value));
 	} catch {
 		/* memory preference still applies */
 	}

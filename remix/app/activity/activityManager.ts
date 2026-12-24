@@ -1,3 +1,4 @@
+import { setItemMakingRoom } from '../hooks/localCache';
 import { userPresence } from './userPresence';
 import { automationSwitches } from '../automation/automationSwitchesClient';
 
@@ -183,7 +184,7 @@ export function createActivityManager(
 			else next.add(id);
 			const storage = options.storage?.();
 			if (!storage) throw Error('Persistent activity preferences are unavailable.');
-			storage.setItem(KEY, JSON.stringify([...next])); // persistence must succeed before changing live work
+			setItemMakingRoom(storage, KEY, JSON.stringify([...next])); // persistence must succeed before changing live work
 			disabled = next;
 			for (const instance of instances) if (instance.spec.id === id) reconcile(instance);
 			if (definitions.has(id)) update(id);

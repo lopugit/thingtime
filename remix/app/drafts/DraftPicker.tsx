@@ -2,7 +2,7 @@ import React from 'react';
 import { Button, Flex, Input, Modal, ModalBody, ModalCloseButton, ModalContent, ModalHeader, ModalOverlay, Switch, Text } from '@chakra-ui/react';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { DRAWER_MODAL_OVERLAY_Z, DRAWER_MODAL_Z } from '~/components/Nav/Drawer/useDrawer';
-import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
+import { readLocalCache, writeLocalCache, setItemMakingRoom } from '~/hooks/localCache';
 import { draftRequest, listAccountDrafts } from './draftClient';
 import type { AccountDraft, DraftSummary, DraftSurface } from './draftCore';
 
@@ -179,7 +179,7 @@ export function DraftPicker({
 								isChecked={resume}
 								onChange={(event) => {
 									setResume(event.target.checked);
-									localStorage.setItem(resumeKey, String(event.target.checked));
+									setItemMakingRoom(localStorage, resumeKey, String(event.target.checked));
 								}}
 							/>
 							<Text as="label" htmlFor="draft-auto-resume" fontSize="sm">

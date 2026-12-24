@@ -1,3 +1,4 @@
+import { setItemMakingRoom } from '../hooks/localCache';
 import { parseSyncActivityPage, type SyncActivityQuery } from './syncActivity';
 import { deviceSyncHistoryScopeKey, type DeviceSyncHistoryScope } from './deviceSyncHistory';
 import { EXPECTED_DATA_PLANE_HEADER } from '../utils/dataPlane';
@@ -113,7 +114,7 @@ export function createRemoteSyncClient(input: {
 					if (saved) requestId = saved.requestId;
 					else {
 						const record = JSON.stringify({ requestId, command, createdAt: Date.now() });
-						storage().setItem(receiptSlot, record);
+						setItemMakingRoom(storage(), receiptSlot, record);
 						if (storage().getItem(receiptSlot) !== record) throw Error('Could not preserve the device request. Retry after freeing browser storage.');
 					}
 				}

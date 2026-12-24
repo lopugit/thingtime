@@ -93,6 +93,7 @@ import {
 } from '~/api/utils/ciControl/featureStackLifecycleCore';
 import { useApi } from '~/hooks/useApi';
 import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
+import { readCiDashboardCache, writeCiDashboardCache } from './ciDashboardCache';
 import { CARD_STYLES } from '~/theme/card';
 import { QuietChevron } from '~/components/Quiet';
 import { PlatformCredentials } from '../PlatformCredentials';
@@ -1270,7 +1271,6 @@ export const CIControlDashboard = ({ cacheIdentity }: { cacheIdentity: string })
   const apiRef = React.useRef(api);
   apiRef.current = api;
   const lopu = useLopu();
-  const cacheKey = `tt-admin-ci-control-v1:${cacheIdentity}`;
   const stackCacheKey = `tt-admin-ci-feature-stack-v1:${cacheIdentity}`;
   const sectionCacheKey = `tt-admin-ci-collapsed-sections-v1:${cacheIdentity}`;
   const initialStackDraft = React.useMemo(
@@ -1285,8 +1285,9 @@ export const CIControlDashboard = ({ cacheIdentity }: { cacheIdentity: string })
     },
     [stackCacheKey]
   );
-  const [response, setResponse] = React.useState<CiControlResponse | null>(() => readLocalCache<CiControlResponse>(cacheKey));
-  const [loading, setLoading] = React.useState(!response);
+  const [response, setResponse] = React.useState<CiControlResponse | null>(null);
+  const [cacheRead, setCacheRead] = React.useState(false);
+  const [loading, setLoading] = React.useState(true);
   const [refreshing, setRefreshing] = React.useState(false);
   const [loadFailed, setLoadFailed] = React.useState(false);
 	const [nextRetryAt, setNextRetryAt] = React.useState<number | null>(null);
@@ -1295,7 +1296,7 @@ export const CIControlDashboard = ({ cacheIdentity }: { cacheIdentity: string })
 	const nextRetryAtRef = React.useRef(0);
   const [query, setQuery] = React.useState('');
 	const [statusFilters, setStatusFilters] = React.useState<string[]>(() => [...ALL_PULL_REQUEST_STATUS_FILTER_IDS]);
-  const [selectedFeatureId, setSelectedFeatureId] = React.useState<string | null>(response?.dashboard.features[0]?.id ?? null);
+  const [selectedFeatureId, setSelectedFeatureId] = React.useState<string | null>(null);
   const [mobileDetailOpen, setMobileDetailOpen] = React.useState(false);
   const [isMobile] = useMediaQuery('(max-width: 61.99em)', { ssr: true, fallback: false });
   const dispatchDisclosure = useDisclosure();
@@ -1383,7 +1384,7 @@ export const CIControlDashboard = ({ cacheIdentity }: { cacheIdentity: string })
 					const next = await apiRef.current.v1.admin.ciControl({ limit: 0 }, { signal: options?.signal });
 					if (!next?.ok) throw new Error('CI snapshot unavailable');
 					setResponse(next);
-					writeLocalCache(cacheKey, next);
+					void writeCiDashboardCache(cacheIdentity, next);
 					loadFailureCountRef.current = 0;
 					nextRetryAtRef.current = 0;
 					setNextRetryAt(null);
@@ -1406,8 +1407,24 @@ export const CIControlDashboard = ({ cacheIdentity }: { cacheIdentity: string })
 				}
 			});
 		},
-		[cacheKey]
+		[cacheIdentity]
 	);
+
+	// Paint the last-known dashboard first. A read that ends after the account
+	// changed is dropped, and it never replaces a live response.
+	React.useEffect(() => {
+		let active = true;
+		void readCiDashboardCache(cacheIdentity).then((cached) => {
+			if (!active) return;
+			setCacheRead(true);
+			if (!cached) return;
+			setResponse((current) => current ?? cached);
+			setSelectedFeatureId((current) => current ?? cached.dashboard.features[0]?.id ?? null);
+		});
+		return () => {
+			active = false;
+		};
+	}, [cacheIdentity]);
 
   React.useEffect(() => {
     const controller = new AbortController();
@@ -1968,6 +1985,8 @@ export const CIControlDashboard = ({ cacheIdentity }: { cacheIdentity: string })
     }
   };
 
+  // The cache read takes a few milliseconds: hold the space, without a spinner.
+  if (loading && !response && !cacheRead) return <Box minH="280px" aria-busy="true" />;
   if (loading && !response) {
     return (
       <Flex minH="280px" align="center" justify="center" gap={3}>

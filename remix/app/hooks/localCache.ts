@@ -17,12 +17,108 @@ export const readLocalCache = <T,>(key: string): T | null => {
   }
 };
 
-export const writeLocalCache = (key: string, value: unknown): void => {
+// The browser gives the whole origin about 5 million characters, shared by every
+// draft, setting, page state and cache. A cache entry over this size is left
+// out (or written in a smaller form), so one screen cannot use it all up.
+export const MAX_LOCAL_CACHE_CHARS = 200 * 1024;
+
+// The CI dashboard's whole response, several million characters on a busy
+// repository. It now lives in IndexedDB (ciDashboardCache.ts).
+const RETIRED_CACHE_PREFIXES = ['tt-admin-ci-control-v1:'];
+
+// Every namespace that may be deleted to make room when storage is full. Each
+// is only a copy of something the app reads from the API again when its screen
+// opens, and holds nothing else. Leave out anything that also keeps a choice
+// (tt-things-*, tt-components-*, tt-schemas-* and tt-search-* remember the
+// view, sort or query), text that may not have reached the server
+// (tt-lopu-messages-*), drafts, settings, account hints and page state.
+// `tt-thing-v2-` is spelled out because `tt-thing-` also covers view settings.
+const REBUILDABLE_CACHE_PREFIXES = [
+  ...RETIRED_CACHE_PREFIXES,
+  'tt-actions-',
+  'tt-component-family-',
+  'tt-connections-feed:',
+  'tt-explore-',
+  'tt-messenger-msgs:',
+  'tt-notif-history-',
+  'tt-page-source:',
+  'tt-saved-',
+  'tt-schema-things-',
+  'tt-shell-profile-of:',
+  'tt-subspace-v2-',
+  'tt-subspaces-',
+  'tt-thing-v2-',
+  'tt-thread-cache',
+  'tt-user-badges:'
+];
+
+const isRebuildableCache = (key: string): boolean => REBUILDABLE_CACHE_PREFIXES.some((prefix) => key.startsWith(prefix));
+
+// Chrome and Safari throw QuotaExceededError (code 22), Firefox
+// NS_ERROR_DOM_QUOTA_REACHED (code 1014).
+const isQuotaError = (error: unknown): boolean => {
+  const { name, code } = (error ?? {}) as { name?: unknown; code?: unknown };
+  return name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED' || code === 22 || code === 1014;
+};
+
+type WritableStorage = Pick<Storage, 'getItem' | 'setItem'> & Partial<Pick<Storage, 'key' | 'length' | 'removeItem'>>;
+
+const warnedKeys = new Set<string>();
+
+/** `store.setItem` for anything a person typed or chose. When the store is full
+ * it deletes rebuildable caches, largest first, until the value fits. If it
+ * still does not fit, it logs one warning per key and page load (sizes, never a
+ * value) and throws the store's own error, as `setItem` does. */
+export const setItemMakingRoom = (store: WritableStorage, key: string, raw: string): void => {
+  let failure: unknown;
+  const attempt = (): boolean => {
+    try {
+      store.setItem(key, raw);
+      return true;
+    } catch (error) {
+      if (!isQuotaError(error)) throw error;
+      failure = error;
+      return false;
+    }
+  };
+  if (attempt()) return;
+  const entries: { key: string; size: number }[] = [];
+  for (let index = 0; index < (store.length ?? 0); index++) {
+    const name = store.key?.(index);
+    if (name) entries.push({ key: name, size: name.length + (store.getItem(name)?.length ?? 0) });
+  }
+  let stored = entries.reduce((sum, entry) => sum + entry.size, 0);
+  const evictable = entries.filter((entry) => entry.key !== key && isRebuildableCache(entry.key)).sort((a, b) => b.size - a.size);
+  for (const entry of evictable) {
+    store.removeItem?.(entry.key);
+    stored -= entry.size;
+    if (attempt()) return;
+  }
+  if (!warnedKeys.has(key)) {
+    warnedKeys.add(key);
+    console.warn(`[tt][localCache] Browser storage is full: "${key}" (${raw.length} characters) was not saved; ${stored} characters are in use.`);
+  }
+  throw failure;
+};
+
+/** Delete caches this version no longer reads. Runs once at app start. */
+export const removeRetiredLocalCaches = (): void => RETIRED_CACHE_PREFIXES.forEach(clearLocalCachePrefix);
+
+/** `smaller` lists reduced forms to store instead when `value` is over
+ * MAX_LOCAL_CACHE_CHARS. If none fits, a rebuildable cache is left out and any
+ * other key keeps its smallest form. */
+export const writeLocalCache = (key: string, value: unknown, ...smaller: unknown[]): void => {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(key, JSON.stringify(value));
+    let raw = JSON.stringify(value);
+    for (const next of smaller) {
+      if (raw.length <= MAX_LOCAL_CACHE_CHARS) break;
+      raw = JSON.stringify(next);
+    }
+    if (raw?.length > MAX_LOCAL_CACHE_CHARS && isRebuildableCache(key)) window.localStorage.removeItem(key);
+    else setItemMakingRoom(window.localStorage, key, raw);
   } catch {
-    // quota exceeded / storage disabled — non-fatal, we just lose the seed
+    // storage full or disabled, or an unserializable value — we just lose the seed
   }
 };
 
@@ -38,9 +134,9 @@ export const clearLocalCache = (key: string): void => {
 // A per-entity cache namespace (one key per thing / component family /
 // schema) is unbounded by construction: every entity the viewer opens adds a
 // key that nothing ever removes. Left alone it eventually fills the origin's
-// localStorage, and because writeLocalCache swallows the quota error BY
-// DESIGN the failure is silent — every other tt-* optimistic cache just stops
-// seeding, and the whole flash-free tier degrades with no error anywhere.
+// localStorage, and every other tt-* optimistic cache then competes for room:
+// writeLocalCache deletes rebuildable caches to fit a write and shows no error
+// on screen, so the whole flash-free tier degrades quietly.
 //
 // So every such namespace is bounded and stamped: entries are written through
 // writeStampedCache (which records `at`), and the writer prunes to the `max`

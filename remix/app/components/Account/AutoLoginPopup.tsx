@@ -1,3 +1,4 @@
+import { setItemMakingRoom } from '~/hooks/localCache';
 import React from 'react';
 import { Box, Button, Flex, Text } from '@chakra-ui/react';
 import { useLocation, useNavigate } from 'react-router';
@@ -182,7 +183,7 @@ export const AutoLoginPopup = () => {
 						onClick={() => {
 							setDismissed(true);
 							try {
-								window.localStorage.setItem(SNOOZE_KEY, String(Date.now() + SNOOZE_MS));
+								setItemMakingRoom(window.localStorage, SNOOZE_KEY, String(Date.now() + SNOOZE_MS));
 							} catch {
 								// storage unavailable — dismissal still holds for this page
 							}
@@ -200,7 +201,7 @@ export const AutoLoginPopup = () => {
 	const snooze = () => {
 		setDismissed(true);
 		try {
-			window.localStorage.setItem(SNOOZE_KEY, String(Date.now() + SNOOZE_MS));
+			setItemMakingRoom(window.localStorage, SNOOZE_KEY, String(Date.now() + SNOOZE_MS));
 		} catch {
 			// storage unavailable — dismissal still holds for this page
 		}
