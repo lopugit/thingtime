@@ -265,11 +265,9 @@ Rules for a batch:
   deployed origin, or ask the authoring chat to confirm its own feature
   there. A merge is not proof that a feature works for users.
 - When a visible change is confirmed live, send a screenshot of the live
-  result in this chat. The caption is one line: what it shows, "live", and
-  whether the data is real or made up. If the result cannot be shown, say so
-  in one line with the reason and send the next best visible evidence. The
-  owner asked for more screenshots on 24 December 2026, as passed on by the
-  project manager. Never capture private data, passwords, tokens or codes.
+  result in this chat, as "Screenshots during the work" in the shared file
+  says. If the result cannot be shown, say why in one line and send the next
+  best visible evidence.
 - If `main` is broken after a merge, that is an emergency under the usage
   rules. Find the pull request that caused it. Fix forward with a small pull
   request when the fix is clear. Otherwise open a pull request that reverts
