@@ -233,8 +233,12 @@ export function createMapboxOverlap({ map, gl, scale, padding, area, slotted, on
 		const total = members.length;
 		const ranks = members.map(({ anchor }) => anchor.style.zIndex).filter(Boolean).map(Number);
 		set.root.style.zIndex = ranks.length ? String(Math.max(...ranks)) : '';
-		set.root.setAttribute('data-side', opened ? 'open' : side);
-		set.button.setAttribute('aria-expanded', String(!!opened || side !== 'none'));
+		const state = opened ? 'open' : side;
+		if (set.root.getAttribute('data-side') !== state) {
+			set.root.setAttribute('data-side', state);
+			set.button.setAttribute('aria-expanded', String(state !== 'none'));
+			set.grid.style.overflow = '';
+		}
 		set.side = side;
 		set.root.style.setProperty('--tt-map-overlap-max', `${width}px`);
 		if (set.count.textContent !== String(total)) {
@@ -242,8 +246,8 @@ export function createMapboxOverlap({ map, gl, scale, padding, area, slotted, on
 			set.name.textContent = ` ${total} markers here`;
 			set.grid.setAttribute('aria-label', `${total} markers`);
 		}
-		set.grid.style.overflow = opened?.scrolls.x ? 'auto' : opened?.scrolls.y ? 'hidden auto' : '';
 		if (opened) {
+			set.grid.style.overflow = opened.scrolls.x ? 'auto' : opened.scrolls.y ? 'hidden auto' : '';
 			const { left, top, right, bottom } = opened.place;
 			Object.assign(set.grid.style, { width: `${right - left}px`, height: `${bottom - top}px`, left: `${left - box.left}px`, top: `${top - box.top}px` });
 		} else Object.assign(set.grid.style, { width: `${grid.width}px`, height: `${grid.height}px` },
