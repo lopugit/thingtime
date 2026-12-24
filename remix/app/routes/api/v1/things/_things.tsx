@@ -502,7 +502,7 @@ export const action = async ({ request }: { request: Request }) => {
       Array.isArray(updatedThing?.thingtime) &&
       (updatedThing.thingtime as unknown[]).includes('webpage')
     ) {
-      await bindOwnedWebpageAttachments(user.id, updatedThing.crystal, String(updatedThing.id || ''));
+      await bindOwnedWebpageAttachments(user.id, updatedThing.crystal ?? body?.crystal, String(updatedThing.id || ''));
     }
     return json({ ok: true, thing: result.thing, post: result.post }, { headers: cors });
   }

@@ -51,7 +51,7 @@ const KINDS: Kind[] = [
 ];
 type Target = { id: string; field?: string };
 const bridge = (op: string, body: Json, auth: Auth) => request(`/api/v1/get?${new URLSearchParams({ token: auth.Authorization.slice(7), op, body: JSON.stringify(body) })}`);
-type Write = { name: string; on: 'data' | 'post' | 'folder' | 'component'; session?: true; invalid?: true; open?: true; audience?: true; send: (target: Target, auth: Auth, token: { id: string }) => ReturnType<typeof request> };
+type Write = { name: string; on: 'data' | 'post' | 'folder' | 'component'; session?: true; invalid?: true; files?: true; makes?: true; audience?: true; send: (target: Target, auth: Auth, token: { id: string }) => ReturnType<typeof request> };
 const OPERATIONS: Write[] = [
 	{ name: 'PATCH things', on: 'data', send: ({ id }, auth) => request('/api/v1/things', 'PATCH', { id, crystal: { note: 'changed' } }, auth) },
 	{ name: 'POST things/update', on: 'data', send: ({ id }, auth) => post('things/update', { id, crystal: { note: 'changed' } }, auth) },
@@ -67,7 +67,9 @@ const OPERATIONS: Write[] = [
 	{ name: 'GET get, update, acl', on: 'data', audience: true, send: ({ id }, auth) => bridge('update', { id, acl: PUBLIC }, auth) },
 	{ name: 'DELETE things', on: 'data', send: ({ id }, auth) => request(`/api/v1/things?id=${id}`, 'DELETE', undefined, auth) },
 	{ name: 'POST things/delete', on: 'data', send: ({ id }, auth) => post('things/delete', { id }, auth) },
-	{ name: 'POST things, folderId', on: 'folder', open: true, send: ({ id }, auth) => post('things', { thingtime: ['data'], crystal: { title: 'New' }, folderId: id }, auth) },
+	{ name: 'POST things, folderId', on: 'folder', files: true, send: ({ id }, auth) => post('things', { thingtime: ['data'], crystal: { title: 'New' }, folderId: id }, auth) },
+	{ name: 'POST things, share', on: 'post', makes: true, send: ({ id }, auth) => post('things', { thingtime: ['post', 'share'], targetId: id, crystal: { type: 'text', text: 'New' } }, auth) },
+	{ name: 'POST things, a post that shows it', on: 'data', makes: true, send: ({ id }, auth) => post('things', { thingtime: ['post'], crystal: { type: 'thingtime', text: 'New', thing: { kind: 'thing-collection', items: [{ id, mode: 'data' }] } } }, auth) },
 	{ name: 'POST things/comment', on: 'post', send: ({ id }, auth) => post('things/comment', { id, text: 'Hello' }, auth) },
 	{ name: 'POST things, comment', on: 'post', send: ({ id }, auth) => post('things', { thingtime: ['comment'], targetId: id, crystal: { text: 'Hello' } }, auth) },
 	{ name: 'POST things/react', on: 'post', send: ({ id }, auth) => post('things/react', { id, emoji: '🌸' }, auth) },
@@ -119,7 +121,7 @@ test('changes by id with a limited token', { skip: !base && 'Set TT_SHARED_TEST_
 	};
 	const stored = async (id: string) => (await request(`/api/v1/things?id=${id}`, 'GET', undefined, owner)).text;
 
-	const SHOWN = ['id', 'thingtime', 'kind', 'revision', 'createdAt', 'updatedAt'];
+	const SHOWN = ['id', 'thingtime', 'timelineHeadId', 'createdAt', 'updatedAt'];
 	for (const { name, rule, target: audience, ...kind } of KINDS) {
 		const { auth, id: tokenId } = await credential(kind);
 		await t.test(name, async (t) => {
@@ -128,8 +130,9 @@ test('changes by id with a limited token', { skip: !base && 'Set TT_SHARED_TEST_
 				const answer = await operation.send(thing, auth, { id: tokenId }), after = await stored(thing.id);
 				const carries = answer.text.includes(thing.word), changed = before !== after;
 				t.diagnostic(`answer | ${operation.name} | ${name} | ${answer.status} | ${carries} | ${changed} | ${answer.data.error ?? ''}`);
-				if (operation.open) return;
 				assert.equal(carries, false, 'the answer holds no content');
+				if (operation.makes) return;
+				if (operation.files) return assert.equal(answer.status, rule === 'not found' ? 404 : 200, answer.text.slice(0, 200));
 				if (operation.session) return assert.ok([401, 403].includes(answer.status), `${answer.status}`);
 				if (rule === 'no content') {
 					if (operation.invalid) return assert.equal(answer.status, 400, answer.text.slice(0, 200));

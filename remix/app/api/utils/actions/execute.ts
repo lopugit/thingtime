@@ -903,7 +903,7 @@ const executeProgram = async (
 				else delete patch.schema;
 				if (typeof currentCrystal.schemaId === 'string') patch.schemaId = currentCrystal.schemaId;
 				else delete patch.schemaId;
-				const updated = await updateThing(viewer, String(id), { crystal: patch }, precondition || {});
+				const updated = await updateThing(viewer, String(id), { crystal: patch }, { ...precondition, wholeAnswer: true });
 				if (isFail(updated)) runError(`Step ${label} update failed: ${updated.error}`);
 				const thing = (updated as { ok: true; thing: AppDataMark & { id: string; crystal: unknown; folderId?: string | null } }).thing;
 				target = thing.id;
