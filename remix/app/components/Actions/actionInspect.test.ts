@@ -245,6 +245,9 @@ test('actionForKey: one\'s own Action with that key is shown before another pers
 	assert.equal(actionForKey([make('b1', 'send', 'them')], 'send', 'me'), null, 'another person\'s key means nothing here');
 	assert.equal(actionForKey([make('send', 'x', 'me'), own], 'send', 'me')!.id, 'send', 'one\'s own id');
 	assert.equal(actionForKey([system, make('a3', 'action-send', 'me')], 'action-send', 'me'), system);
+	const limited = { ...make('send', 'x', 'me', 9), givesWay: true };
+	assert.equal(actionForKey([limited, own], 'send', 'me'), own, 'one that gives way, by its id');
+	assert.equal(actionForKey([limited], 'send', 'me'), limited, 'nobody holds the key');
 });
 
 // A composing action cannot assert absolute negatives about code it never

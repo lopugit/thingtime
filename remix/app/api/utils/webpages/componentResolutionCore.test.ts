@@ -37,3 +37,12 @@ test('a name comes before the id of another person’s Component', () => {
 	assert.equal(selectComponent('card', [other], 'author', [other, seeded]), null);
 	assert.equal(selectComponent('card', [other], null, [other, author]), other);
 });
+
+test('a Component that gives way answers by its id after the name', () => {
+	const own = { shareId: 'c1', ownerId: 'author', crystal: { componentKey: 'card', version: 1 } };
+	const limited = { shareId: 'card', ownerId: 'author', limitedCreator: 'a-token', crystal: { componentKey: 'other', version: 9 } };
+	assert.equal(selectComponent('card', [limited, own], 'author'), own);
+	assert.equal(selectComponent('card', [limited], 'author'), limited);
+	assert.equal(selectComponent('card', [limited], 'author', [limited, own]), null);
+	assert.equal(selectComponent('c1', [limited, own], 'author'), own);
+});

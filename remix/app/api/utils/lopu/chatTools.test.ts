@@ -332,4 +332,9 @@ test('create_data finds the schema that an Action finds, and one\'s own name bef
   assert.equal(await find('ORDERS', null, [mine]), 's1');
   assert.equal(await find('task', 'schema-task', [system, schema('s3', 'Task', 'me')]), 'schema-task');
   assert.equal(await find('nothing', null, [theirs]), undefined);
+  const limited = { ...schema('orders', 'Other', 'me'), givesWay: true };
+  assert.equal(await find('orders', 'orders', [limited, cased]), 's2');
+  assert.equal(await find('orders', 'orders', [limited]), 'orders');
+  const byName = { ...schema('s4', 'orders', 'me'), givesWay: true };
+  assert.equal(await find('orders', 's4', [byName, cased]), 's4', 'the exact name');
 });

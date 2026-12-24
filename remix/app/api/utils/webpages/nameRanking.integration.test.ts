@@ -117,6 +117,53 @@ test('the Thing that answers to a name that several hold', { skip: !base && 'Set
 		});
 	});
 
+	await t.test('an id that is also a name', async (t) => {
+		// Found by its id, a Thing that gives way answers after the name.
+		for (const maker of makers) await t.test(maker.name, async (t) => {
+			for (const place of places.filter(({ name }) => maker.acl || !/visitor|reader|another person/.test(name))) await t.test(place.name, async () => {
+				const name = next(), other = next();
+				const limited = await save(maker.auth, place.kind, crystal(place.kind, other, 'limited', 9), maker.acl, { shareId: name });
+				assert.equal(limited.id, name);
+				await uses(place, name, limited, 'nobody holds the name');
+				const own = await save(owner, place.kind, crystal(place.kind, next(), 'own'), PUBLIC);
+				await uses(place, own.id, own, 'an ordinary id');
+				await uses(place, name, limited, 'still nobody holds the name');
+				const named = await save(owner, place.kind, crystal(place.kind, name, 'named'), PUBLIC);
+				await uses(place, name, named, 'the owner saved one with the name');
+				await uses(place, other, limited, 'its own name');
+			});
+		});
+		await t.test('an ordinary id of a limited one', async (t) => {
+			for (const place of places) await t.test(place.name, async () => {
+				const limited = await save(makers[0].auth, place.kind, crystal(place.kind, next(), 'limited'), PUBLIC);
+				await uses(place, limited.id, limited);
+			});
+		});
+		await t.test('only limited ones: the name comes before the id', async (t) => {
+			for (const place of places) await t.test(place.name, async () => {
+				const name = next();
+				await save(makers[0].auth, place.kind, crystal(place.kind, next(), 'by id', 9), PUBLIC, { shareId: name });
+				await uses(place, name, await save(makers[0].auth, place.kind, crystal(place.kind, name, 'by name'), PUBLIC));
+			});
+		});
+		await t.test('a page that another person may not open', async () => {
+			const name = next(), limited = await save(makers[0].auth, 'webpage', crystal('webpage', next(), 'limited'), PUBLIC, { shareId: name });
+			assert.equal((await resolve(`id=${name}`, visitor)).page?.id, limited.id);
+			await save(owner, 'webpage', crystal('webpage', name, 'own'), PRIVATE);
+			for (const reader of [visitor, {}]) assert.equal((await resolve(`id=${name}`, reader)).page?.id, undefined);
+		});
+		await t.test('a Component inside another person’s Component', async () => {
+			// The page names the id in the args of a Component that somebody else made.
+			const name = next(), frame = await save(visitor, 'component', { name: 'Frame', componentKey: next(), version: 1, render: { tag: 'div', children: [{ tag: 'button', ttAction: '{action}', children: ['Go'] }] }, args: [{ name: 'action', type: 'string' }] }, PUBLIC);
+			await save(makers[0].auth, 'action', crystal('action', next(), 'limited'), PUBLIC, { shareId: name });
+			const page = await save(owner, 'webpage', { name: 'P', blocks: [{ id: 'frame', type: 'component', component: frame.id, args: { action: name } }] }, PUBLIC);
+			const { auth: guest } = await signUp(), press = async () => (await run(guest, name, { sharedRoot: page.id })).result;
+			assert.equal(await press(), 'limited');
+			await save(owner, 'action', crystal('action', name, 'own'), PUBLIC);
+			assert.notEqual(await press(), 'limited');
+		});
+	});
+
 	await t.test('a name that the owner took first', async (t) => {
 		// A token may add another holder when it may change the owner's.
 		const token = makers[0].auth;
