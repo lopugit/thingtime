@@ -140,7 +140,7 @@ const resolveComponents = async (
 	const resolved: Record<string, string | null> = Object.create(null);
 	const picked = new Map<string, ThingDoc>();
 	for (const ref of refs) {
-		const doc = selectComponent(ref, permitted, compositionOwnerId);
+		const doc = selectComponent(ref, permitted, compositionOwnerId, docs);
 		resolved[ref] = doc?.shareId || null;
 		if (doc?.shareId) picked.set(doc.shareId, doc);
 	}

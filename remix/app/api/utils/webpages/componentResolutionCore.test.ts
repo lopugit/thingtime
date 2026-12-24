@@ -33,4 +33,7 @@ test('a name comes before the id of another person’s Component', () => {
 	assert.equal(selectComponent('card', [other, author, seeded], 'author'), seeded);
 	assert.equal(selectComponent('card', [other], 'author'), other);
 	assert.equal(selectComponent('card', [author, other], 'visitor'), other);
+	assert.equal(selectComponent('card', [other], 'author', [other, author]), null);
+	assert.equal(selectComponent('card', [other], 'author', [other, seeded]), null);
+	assert.equal(selectComponent('card', [other], null, [other, author]), other);
 });

@@ -205,15 +205,25 @@ const resolveCompositionFromRoot = async (
 			let child: ThingDoc | null = null;
 			let childBoundary: ThingDoc | undefined;
 			const [byId] = queries;
-			for (const query of queries) {
+			const first = (query: Record<string, unknown>): Promise<ThingDoc | null> => {
 				const cacheKey = JSON.stringify(query);
 				if (!cache.has(cacheKey)) cache.set(cacheKey, collection.findOne(query as any, { sort: { 'crystal.version': -1, updatedAt: -1, shareId: 1 } }) as unknown as Promise<ThingDoc | null>);
-				const found = await cache.get(cacheKey);
+				return cache.get(cacheKey)!;
+			};
+			// A name keeps its meaning for a reader who may not use the Thing that
+			// holds it: the reference is then missing.
+			let held = false;
+			for (const query of queries) {
+				const found = await first(query);
 				if (!found) continue;
 				if (query === byId && queries.at(-1) !== byId && !idComesFirst(found, parent.ownerId)) {
 					queries.push(byId);
+					// The page or part around this one may have written the reference.
+					for (const ownerId of path) if (ownerId !== parent.ownerId && await first({ ownerId, thingtime: kind, [`crystal.${kind === 'schema' ? 'name' : `${kind}Key`}`]: ref })) held = true;
 					continue;
 				}
+				if (query === byId && held) break;
+				held = true;
 				// Same-author descendants inherit the current audience. A foreign
 				// public/group-readable node starts its own boundary; its authored
 				// children work exactly as when that node is opened independently.

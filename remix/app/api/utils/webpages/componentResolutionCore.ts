@@ -16,7 +16,9 @@ export type ComponentCandidate = {
 export const selectComponent = <T extends ComponentCandidate>(
 	ref: string,
 	docs: T[],
-	compositionOwnerId: string | null
+	compositionOwnerId: string | null,
+	// Everything found, also what this reader may not use.
+	found: T[] = docs
 ): T | null => {
 	const exact = docs.find((doc) => doc.shareId === ref);
 	if (exact && idComesFirst(exact, compositionOwnerId)) return exact;
@@ -28,5 +30,8 @@ export const selectComponent = <T extends ComponentCandidate>(
 			const version = Number(doc.crystal?.version) || 0;
 			return !latest || version > (Number(latest.crystal?.version) || 0) ? doc : latest;
 		}, null);
-	return named || exact || null;
+	// A name keeps its meaning for a reader who may not use the Component that
+	// holds it: the reference is then missing.
+	const held = found.some((doc) => (doc.ownerId === 'system' && doc.shareId === `component-${ref}`) || (!!compositionOwnerId && doc.ownerId === compositionOwnerId && doc.crystal?.componentKey === ref));
+	return named || (held ? null : exact) || null;
 };
