@@ -300,12 +300,12 @@ test('a limited token names what it can read', { skip: !base && 'Set TT_SHARED_T
 		const file = (crystal: Json, sharedPartIds: string[]) => ({ format: 'thingtime.transfer', version: 1, roots: ['doc'], things: [{ id: 'doc', thingtime: ['component'], crystal, sharedPartIds }], files: [] });
 		const mine = await save(owner, 'action', answering('kept'), PUBLIC);
 		for (const [name, limits, scopes] of [['granted reads', { sandboxReads: true }, ['things']], ['public only', { visibility: 'public' }, ['things']], ['no read scope', {}, ['things.create']]] as [string, Json, string[]][]) await t.test(name, async () => {
-			const viewer = viewerOf({ id: ownerId }, { tokenId: randomUUID(), onlyCreatedThings: false, visibility: 'all', ...limits, scopes } as any);
+			const viewer = viewerOf({ id: ownerId, username: '' }, { jti: randomUUID(), ...limits, scopes });
 			const refused = await importTransfer(viewer, { manifest: file(control(answer.id), [answer.id]) }) as Json;
 			assert.deepEqual([refused.ok, refused.status], [false, 403], JSON.stringify(refused));
 		});
 		await t.test('its record names only what the save checked', async () => {
-			const viewer = viewerOf({ id: ownerId }, { tokenId: randomUUID(), onlyCreatedThings: false, visibility: 'all', scopes: ['things.create'] } as any);
+			const viewer = viewerOf({ id: ownerId, username: '' }, { jti: randomUUID(), scopes: ['things.create'] });
 			const own = next(), imported = await importTransfer(viewer, { manifest: file(control(own), [answer.id]) }) as Json;
 			assert.equal(imported.ok, false, 'a missing name');
 			const saved = await importTransfer(viewer, { manifest: file(control(mine.id), [answer.id]) }) as Json;

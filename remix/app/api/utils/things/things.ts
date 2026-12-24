@@ -1773,7 +1773,8 @@ export const createThing = async (
   // makes an unlisted thing reachable (canView honors it while acl says hidden)
   const linkKey = acl.includes(ACL_HIDDEN) ? generateLinkKey() : null;
 
-  const parts = hooks.sharedPartIds ? { sharedPartIds: hooks.sharedPartIds } :
+  // A copy or a file brings its own record. A limited token gets the one that this save checks.
+  const parts = hooks.sharedPartIds && !namesAreLimited(viewer) ? { sharedPartIds: hooks.sharedPartIds } :
     await sharedPartsFor(viewer, { shareId: shareId || randomUUID(), ownerId, thingtime: validated.thingtime, crystal: {}, acl } as unknown as ThingDoc, validated.crystal);
   if (isFail(parts)) return parts;
 
@@ -4742,16 +4743,42 @@ export const mayNamePart = async (viewer: Viewer, doc: ThingDoc): Promise<boolea
 };
 
 const NAMES_PARTS = ['webpage', 'component', 'action', 'schema', 'data'];
+/** Every document under this one, at any depth, that takes its audience from it. */
+async function* attachedDocuments(root: ThingDoc): AsyncGenerator<ThingDoc> {
+  const things = await getThingsCollection(), seen = new Set([root.shareId]);
+  for (let above = [root.shareId]; above.length; ) {
+    const next: string[] = [];
+    for (let at = 0; at < above.length; at += 250) {
+      const cursor = things.find({ targetId: { $in: above.slice(at, at + 250) }, ...aclMarkerClause(ACL_INHERIT) } as any);
+      for await (const doc of cursor as any as AsyncIterable<ThingDoc>) {
+        if (seen.has(doc.shareId)) continue;
+        seen.add(doc.shareId);
+        next.push(doc.shareId);
+        if (thingtimeOf(doc).some((kind) => NAMES_PARTS.includes(kind))) yield doc;
+      }
+    }
+    above = next;
+  }
+}
+
 /** What sharedParts.ts records with this save, or why the token may not save it.
  * `audience` is what the save makes the audience, or adds to it. */
 const sharedPartsFor = async (viewer: Viewer, doc: ThingDoc, crystal: Record<string, unknown>, audience?: string[]): Promise<Fail | Pick<ThingDoc, 'sharedPartIds' | 'sharedPartTokens'>> => {
   const token = namesAreLimited(viewer) && viewer!.id === doc.ownerId ? viewer : null;
-  if ((!token && !doc.sharedPartIds) || !thingtimeOf(doc).some((kind) => NAMES_PARTS.includes(kind))) return {};
+  const names = thingtimeOf(doc).some((kind) => NAMES_PARTS.includes(kind));
+  if (!token && !(names && doc.sharedPartIds)) return {};
+  const { recordSharedParts } = await import('../actions/sharedComposition');
   // The document may reach new readers, so the token answers for every part of it.
   const current = token && audience ? await readAllThingAclEntries(doc) : [];
   const widens = !!token && !!audience?.some((entry) => entry !== ACL_OWNER && !current.includes(entry));
-  const { recordSharedParts } = await import('../actions/sharedComposition');
-  return recordSharedParts(token && (await withFriendIds(token)), doc, crystal, widens);
+  const reader = token && (await withFriendIds(token));
+  // What is attached to it reaches the same readers.
+  if (reader && widens) for await (const attached of attachedDocuments(doc)) {
+    if (attached.ownerId !== doc.ownerId) continue;
+    const checked = await recordSharedParts(reader, attached, crystalOf(attached), true);
+    if (isFail(checked)) return checked;
+  }
+  return names ? recordSharedParts(reader, doc, crystal, widens) : {};
 };
 
 /** Direct queries over stored Things (Action steps) that keep an access

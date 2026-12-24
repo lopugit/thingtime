@@ -8130,12 +8130,14 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       it adds a reference to a Thing or file it cannot read, or to a missing one,
       in a page, Component, Action, schema or data Thing, on create, update,
       upsert and the GET link; and when it adds an audience to a document that
-      has one. Its own and public parts save and work for visitors. A part that
+      has one, or that has such a page attached to it. A move to another folder
+      changes no audience. Its own and public parts save and work for visitors. A part that
       the owner adds later in a full session works for visitors; another Thing
       that takes an old name does not. A new version of the token's own part
       keeps working. A copy, an export with import, and a recovered Thing behave
       the same. Run `tokenSavedReferences.integration.test.ts` against a
-      disposable stack (`TT_SHARED_TEST_URL`).
+      disposable stack (`TT_SHARED_TEST_URL`; `TT_SHARED_TEST_MONGO` for the
+      import rows).
 - [ ] Token read fence (`sandboxReads`, `api.tokens` 1.2.0): a fenced
       token reads, lists and searches only things it created or was granted
       (`tt:token/<jti>` rows); the owner's other private and public things

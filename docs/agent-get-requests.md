@@ -255,7 +255,8 @@ add a reference to a Thing or file that it can read itself, or that everybody ca
 read. This covers controls, sources, embedded parts, schemas, steps, capabilities,
 arguments and files, on every route that saves (`api.things` 1.86.3). A missing
 Thing answers the same 403. When the token changes the audience, the rule holds
-for every reference in the document. A control whose Action is chosen by a value
+for every reference in the document, and in the owner's documents attached to it
+that share its audience. A control whose Action is chosen by a value
 is for the owner's full session. A schema that a capability only names as a label
 may be saved, and is not shared.
 
