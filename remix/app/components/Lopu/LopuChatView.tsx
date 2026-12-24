@@ -436,7 +436,7 @@ export const TurnBubble = ({
 const WrittenWith = ({ kind, align }: { kind: ChatMessage['writtenWith']; align?: 'right' }) =>
 	kind ? (
 		<Text fontSize="11px" color={LOPU_UI.faint} textAlign={align} mt={1} px={1}>
-			Saved by an {kind === 'app' ? 'app' : 'access token'} · Lopu skips it for you
+			Written by an {kind === 'app' ? 'app' : 'access token'} · Lopu ignores it when you chat
 		</Text>
 	) : null;
 
@@ -492,7 +492,7 @@ const MessageBubble = React.memo(function MessageBubble({
 				</Box>
 			) : null}
 			<LopuMarkdown text={message.text} compact={compact} />
-            {showContinue && !message.writtenWith && canContinueLopuReply(null, meta?.stopReason) ? <Button size="sm" variant="outline" mt={3} isDisabled={busy} onClick={onContinue}>Retry / Continue</Button> : null}
+            {showContinue && canContinueLopuReply(null, meta?.stopReason, message.writtenWith) ? <Button size="sm" variant="outline" mt={3} isDisabled={busy} onClick={onContinue}>Retry / Continue</Button> : null}
 		</LopuAssistantRow>
 	);
 });
