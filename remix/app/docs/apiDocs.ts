@@ -14808,7 +14808,10 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.33.0: delegation tells a signed-in visitor which Actions they may run
     // for the page's owner. Display only.
     // 1.34.0: Webpage viewport ('app'); tt-mapbox fitPadding and onMapClick.
+    // 1.35.0: optional appData for a signed-in visitor opening another person's page with Actions that save in the visitor's private data folder.
     // 1.36.0: persist and persistScope on a $ui step with item.
+    // 1.37.0: returns readAfter in a private page’s saved activationAction (see api.things 1.86.0).
+    // 1.37.1: a componentKey means a Component of Thingtime or of the page’s owner (before another person’s id); a componentKey the reader may not use is missing.
     contractVersion: '1.37.1',
     featureVersion: '1.37.1',
     group: 'webpages',
