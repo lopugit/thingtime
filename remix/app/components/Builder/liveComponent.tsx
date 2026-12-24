@@ -621,7 +621,7 @@ export const LiveTemplate = ({
 			<ComponentCarousels.Provider value={carousels}>
 			<ComponentLocalControl.Provider value={interactive ? onLocal : null}>
 				<ComponentDataScope.Provider value={liveScope}>
-					<ComponentUploadEnabled.Provider value={interactive && !runtime.sharedRun}>
+					<ComponentUploadEnabled.Provider value={interactive && !runtime.sharedRun && !editing}>
 						<Box
 							// Contains authored margins and floats, and may shrink in a row.
 							display={panelOpen ? 'none' : 'flow-root'}

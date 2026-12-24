@@ -4,7 +4,7 @@ import { isTransientBlockTarget } from './transientBlockActions';
 import { SHELL_SLOT_CONTENT_ATTRIBUTE } from '../Shell/shellContext';
 import { parseActionJson } from '~/schemas/actionJsonInput';
 import { ComponentDragBoundary } from './ComponentDrag';
-import { pageRuntimeSearch } from './seamlessMode';
+import { pageRuntimeSearch, type PageEditSession } from './seamlessMode';
 import { SharedMediaProvider } from '../Sharing/SharedMedia';
 import { useLocation } from 'react-router';
 
@@ -100,6 +100,8 @@ export type WebpageRuntime = {
 	/** A press that uses the visitor's own data folder for somebody else's app. It
 	 * answers nothing: no template may learn how it ended (pageAppData.tsx). */
 	appDataPress?: (action: string) => AppDataPress | undefined;
+	/** Set while the Builder's Edit mode draws this page (seamlessMode.ts). */
+	edit?: PageEditSession | null;
 };
 
 const INERT_VIEWER: WebpageRuntimeViewer = { signedIn: false, id: null, username: null, displayName: null };
@@ -219,6 +221,7 @@ export const WebpageRuntimeProvider = ({
 	delegation: resolvedDelegation,
 	appData: resolvedAppData,
 	activation: savedActivation,
+	edit = null,
 	children
 }: {
 	pageId: string | null;
@@ -236,6 +239,7 @@ export const WebpageRuntimeProvider = ({
 	appData?: PageAppData | null;
 	// The activation that WebpageActivation runs on this page, if any.
 	activation?: ResolvedWebpageActivation | null;
+	edit?: PageEditSession | null;
 	children: React.ReactNode;
 	enabled?: boolean;
 }) => {
@@ -287,7 +291,7 @@ export const WebpageRuntimeProvider = ({
 	// An explicit route transition (even a back/forward visit to the same
 	// URL) starts a new page selection. Local updates leave the route alone.
 	// eslint-disable-next-line react-hooks/exhaustive-deps -- opaque route generation
-	const queryIdentity = React.useMemo(() => ({}), [identity, location.key, location.pathname, location.search]);
+	const queryIdentity = React.useMemo(() => ({}), [identity, location.key, location.pathname, location.search, edit]);
 	const activeQueryIdentity = React.useRef(queryIdentity);
 	activeQueryIdentity.current = queryIdentity;
 	// Persisted page state fills in what the address leaves out; the address
@@ -315,12 +319,14 @@ export const WebpageRuntimeProvider = ({
 		identity: object; values: Record<string, string>; manual: Set<string>;
 	} | null>(null);
 	const query = localQuery?.identity === queryIdentity ? localQuery.values : urlQuery;
-	// Keep every persisted key's stored copy in step with the page state.
+	// Keep every persisted key's stored copy in step with the page state. An
+	// Edit session starts from the stored copy and never writes it; `edit` is
+	// part of queryIdentity, so its values are gone once it ends.
 	const viewerId = viewer.id;
 	React.useEffect(() => {
-		if (!enabled || !pageId || !persistModes.current.modes.size) return;
+		if (edit || !enabled || !pageId || !persistModes.current.modes.size) return;
 		writePersistedPageState(viewerId, pageId, suiteKey, persistModes.current.modes, query);
-	}, [enabled, pageId, suiteKey, viewerId, query, persistTick]);
+	}, [edit, enabled, pageId, suiteKey, viewerId, query, persistTick]);
 	const [localSelection, setLocalSelection] = React.useState<{ identity: object; values: PageSelection } | null>(null);
 	const selection = localSelection?.identity === queryIdentity ? localSelection.values : INERT_RUNTIME.selection;
 	const updatePageSelection = React.useCallback((input: Record<string, unknown>) => {
@@ -507,7 +513,8 @@ export const WebpageRuntimeProvider = ({
 			install: onInstall ? install : null,
 			load,
 			sharedRun: shared && pageId ? sharedRun : undefined,
-			appDataPress
+			appDataPress,
+			edit
 		}),
 		[
 			identity,
@@ -533,7 +540,8 @@ export const WebpageRuntimeProvider = ({
 			load,
 			shared,
 			sharedRun,
-			appDataPress
+			appDataPress,
+			edit
 		]
 	);
 	const value = React.useMemo<WebpageRuntime>(() => ({ ...stable, query, selection }), [stable, query, selection]);

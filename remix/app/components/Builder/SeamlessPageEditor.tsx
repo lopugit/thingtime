@@ -35,8 +35,13 @@ import { useBuilderChrome } from './useBuilderChrome';
 import { findBlock, updateBlock, type WebpageBlock } from './webpageBlocks';
 import type { UseWebpageDraft } from './useWebpage';
 import { componentTextOverrides } from './componentTextOverrides';
+import { builderPoint } from './builderCoordinates';
 import { VIEWPORT_PRESETS, boundViewportDimension, type BuilderViewportSize } from './BuilderViewport';
 import { matchingTextArg, type SeamlessMode } from './seamlessMode';
+import { blockChromePath } from './blockChromePath';
+import { drawsOwnElement, undrawnPath } from './liveSelection';
+import { guardLiveCanvas } from './liveCanvasGuard';
+import { useStableWebpageRuntime } from './webpageRuntime';
 import { openThingHistory } from '~/components/Timeline/TimelineHost';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { canEditComponent, editableText, elementTrail, isRepeated, nodeAt, nodeKind, nodeLabel, updateNodeAt, withNodeText, type ComponentElementSelection } from './componentElements';
@@ -54,8 +59,21 @@ const readSelectionLevel = (): SelectionLevel => {
 	}
 };
 
+// Outlines come from a style sheet, so every drawn copy of a block has one and
+// pointing at a row redraws nothing. A block without an element of its own is
+// outlined by ComponentElementChrome; a text run, by the block it is in.
+const liveOutlineCss = (hoverId: string | null, selectedPath: WebpageBlock[]): string => {
+	const rule = (id: string, outline: string) => `[data-testid="seamless-page"] [data-block-id="${CSS.escape(id)}"] { outline: ${outline} !important; outline-offset: -2px !important; }`;
+	const target = selectedPath[selectedPath.length - 1];
+	const selected = target?.children?.length || target && drawsOwnElement(target) ? target : [...selectedPath].reverse().find(drawsOwnElement);
+	return [
+		hoverId && hoverId !== target?.id ? rule(hoverId, '1px dashed var(--tt-accent, hotpink)') : '',
+		selected && drawsOwnElement(selected) ? rule(selected.id, '2px solid var(--tt-accent, hotpink)') : ''
+	].join('\n');
+};
+
 const HELP = {
-	edit: 'Click a component to select it, then click inside it to pick one of its elements. Click selected text to edit it, drag the pink handles to arrange, or use + to add blocks. Save publishes your changes.',
+	edit: 'The page shows its live data. Click a block to select it; in a list, every row shares the one you select. Click selected text to edit it, or use + to add blocks. To use the page, for example to open another view, hold Alt (Option) while you click or choose Interact. Nothing you do there is saved, and Actions run only in View. Save publishes your changes.',
 	view: 'Use the live page. Forms, links and actions work normally; the inspector stays available.',
 	builder: 'Build with sample arguments and no page data runtime. Switch to View to use live data.',
 	layout: 'Select blocks, drag their handles, or use + to insert. Page actions pause while arranging.'
@@ -113,21 +131,54 @@ export default function SeamlessPageEditor({
 	userRef.current = user;
 	// An element belongs to its selected component block.
 	if (element && builder.selectedId !== element.blockId) setElement(null);
-	const chrome = React.useMemo<BuilderChrome>(
+	// Whether clicks in Edit select blocks or use the page.
+	const [interact, setInteract] = React.useState(false);
+	const { edit } = useStableWebpageRuntime();
+	React.useLayoutEffect(() => {
+		if (!edit) return;
+		const { interacting } = edit;
+		interacting.current = mode === 'edit' && interact;
+		return () => { interacting.current = false; };
+	}, [edit, mode, interact]);
+	// Blocks that Edit draws for now although the live page hides them. Chosen
+	// in the Blocks list or the block path, never saved, gone with the selection.
+	const [shown, setShown] = React.useState<ReadonlySet<string> | null>(null);
+	if (shown && (mode !== 'edit' || !builder.selectedId)) setShown(null);
+	const modeRef = React.useRef(mode);
+	modeRef.current = mode;
+	const reveal = React.useCallback((id: string) => {
+		if (modeRef.current !== 'edit' || !surface.current) return;
+		const hiding = undrawnPath(surface.current, blockChromePath(current.current.draft.blocks, id));
+		if (hiding) setShown((before) => (before && [...hiding].every((entry) => before.has(entry)) ? before : hiding));
+	}, [surface]);
+	// A list in a branch that was just drawn may turn out to have no rows.
+	React.useEffect(() => {
+		const id = builder.selectedId;
+		if (!shown || !id) return;
+		const timer = window.setTimeout(() => reveal(id), 800);
+		return () => window.clearTimeout(timer);
+	}, [shown, builder.selectedId, reveal]);
+	const callbacks = React.useMemo(
 		() => ({
-			seamlessMode: mode,
-			hoverId: builder.chrome.hoverId,
-			selectedId: builder.chrome.selectedId,
 			onHover: (...args) => chromeRef.current.onHover(...args),
-			onSelect: (...args) => chromeRef.current.onSelect(...args),
+			onSelect: (id, ...args) => {
+				chromeRef.current.onSelect(id, ...args);
+				reveal(id);
+			},
 			onInsert: (...args) => chromeRef.current.onInsert(...args),
 			onMove: (...args) => chromeRef.current.onMove(...args),
 			onUpdate: (...args) => chromeRef.current.onUpdate?.(...args),
 			onContextMenu: (...args) => chromeRef.current.onContextMenu?.(...args),
 			onDropFiles: (...args) => chromeRef.current.onDropFiles?.(...args),
 			onMediaToBlock: (...args) => chromeRef.current.onMediaToBlock?.(...args)
-		}),
-		[mode, builder.chrome.hoverId, builder.chrome.selectedId]
+		}) satisfies Partial<BuilderChrome>,
+		[reveal]
+	);
+	const { hoverId, selectedId } = builder.chrome;
+	const chrome = React.useMemo<BuilderChrome>(
+		() => ({ ...callbacks, seamlessMode: mode, hoverId, selectedId, surface: surface.current, shown }),
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- surfaceDocument changes with surface.current
+		[callbacks, mode, hoverId, selectedId, surfaceDocument, shown]
 	);
 	const [pageName, setPageName] = React.useState(draft.resolved?.page?.crystal?.name || 'Untitled page');
 	const [acl, setAcl] = React.useState<string[]>(() => initialPageAudience(draft.resolved?.source, draft.resolved?.page?.acl));
@@ -170,9 +221,17 @@ export default function SeamlessPageEditor({
 		};
 	}, [pageHost]);
 	const finishEdit = React.useRef<(() => void) | null>(null);
+	// The page element whose text is being typed over.
+	const typing = React.useRef<HTMLElement | null>(null);
 	const [inlineEditing, setInlineEditing] = React.useState(false);
 	const lopu = useLopu();
+	const notify = React.useRef(lopu);
+	notify.current = lopu;
+	const interactRef = React.useRef(interact);
+	interactRef.current = interact;
 	const navigate = useNavigate();
+
+	const selectedPath = React.useMemo(() => (mode === 'edit' ? blockChromePath(draft.blocks, selectedId) : []), [mode, draft.blocks, selectedId]);
 
 	// The component and template behind the selected element.
 	const elementBlock = element ? findBlock(draft.blocks, element.blockId) : null;
@@ -208,24 +267,20 @@ export default function SeamlessPageEditor({
 			const owner = page.ownerDocument;
 			const view = owner.defaultView!;
 			const target = event.target && (event.target as Node).nodeType === 1 ? (event.target as HTMLElement) : null;
-			if (!target || !page.contains(target)) return;
-			if (
-				target.isContentEditable ||
-				target.closest('.ttInsertZone, .ttDropWell, .ttBlockChip, .ttChipAction, .ttBlockContextMenu, .ttInlineRichTextEditor, .ttArgEditPopover')
-			)
-				return;
+			if (!target) return;
 			finishEdit.current?.();
+			// A menu of the controls closes on a click in the page.
+			setOpenControl(null);
 			const frame = target.closest<HTMLElement>('[data-block-id]');
 			const id = frame?.dataset.blockId;
 			if (!frame || !id) return;
 			const { draft: latest, chrome: controls } = current.current;
-			if (latest.branch?.locked) { event.preventDefault(); event.stopPropagation(); return; }
+			if (latest.branch?.locked) return;
 			const block = findBlock(latest.blocks, id);
 			if (!block) return;
-			// Edit clicks cannot submit, navigate, or invoke an action.
-			event.preventDefault();
-			event.stopPropagation();
 			let editTarget = target;
+			// The authored text, when what is drawn came from its {tokens}.
+			let authored: string | null = null;
 			let commit: ((value: string) => void) | null = null;
 			const blockEdit = (patch: (value: string) => Partial<WebpageBlock>) => (value: string) => {
 				const active = current.current.draft;
@@ -269,10 +324,17 @@ export default function SeamlessPageEditor({
 					if (arg) commit = blockEdit((value) => ({ args: { ...findBlock(current.current.draft.blocks, id)?.args, [arg]: value } }));
 				}
 			} else {
+				const again = controls.selectedId === id;
 				controls.onSelect(id, frame);
 				setElement(null);
 				const original = target.textContent || '';
-				if (block.type === 'text' && !block.html && original === block.text) commit = blockEdit((value) => ({ text: value }));
+				// Typing changes the block, so every row that draws it, never the
+				// data of the row that was clicked: {tokens} show while typing.
+				const literal = block.text && block.value === undefined && !block.format && !block.children?.length ? block.text : null;
+				if (literal && (block.type === 'element' ? again && target === frame : block.type === 'text' && !block.html && target !== frame) && (original === literal || literal.includes('{'))) {
+					if (original !== literal) authored = literal;
+					commit = blockEdit((value) => ({ text: value }));
+				}
 				else if ((block.type === 'text' || block.type === 'html') && block.html) {
 					const document = new DOMParser().parseFromString(block.html, 'text/html');
 					const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -291,24 +353,27 @@ export default function SeamlessPageEditor({
 			// Keep native controls and data-bound values intact. Editable text
 			// must map unambiguously to authored text or a declared string arg.
 			if (target.closest('input, textarea, select, video, audio') || target.children.length) return;
-			const original = target.textContent || '';
-			if (!original.trim()) return;
+			if (!(target.textContent || '').trim()) return;
 			const originalNodes = Array.from(target.childNodes, (node) => ({ node, value: node.nodeValue }));
+			if (authored !== null) target.textContent = authored;
+			const original = target.textContent || '';
 			const previousEditable = target.getAttribute('contenteditable');
 			const previousLabel = target.getAttribute('aria-label');
 			const previousOutline = target.style.outline;
 			setInlineEditing(true);
+			typing.current = target;
 			target.contentEditable = 'plaintext-only';
 			target.setAttribute('aria-label', 'Edit text');
 			target.style.outline = '1px dashed var(--tt-accent, hotpink)';
 			let finished = false;
 			const finish = (cancel = false) => {
 				if (finished) return;
-				finished = true; setInlineEditing(false);
+				finished = true; setInlineEditing(false); typing.current = null;
 				const value = target.textContent || '';
 				// Restore React's last committed DOM before asking it to apply the
 				// new draft. The browser owns only the active editing interval.
-				for (const entry of originalNodes) entry.node.nodeValue = entry.value;
+				// Drawn data may have changed meanwhile, in the nodes set aside.
+				if (authored === null) for (const entry of originalNodes) entry.node.nodeValue = entry.value;
 				target.replaceChildren(...originalNodes.map((entry) => entry.node));
 				if (previousEditable === null) target.removeAttribute('contenteditable');
 				else target.setAttribute('contenteditable', previousEditable);
@@ -378,15 +443,28 @@ export default function SeamlessPageEditor({
 			selection?.addRange(range);
 			})(editTarget);
 		};
-		page.addEventListener('click', onClick, true);
+		const release = guardLiveCanvas(page, {
+			onClick,
+			interacting: () => interactRef.current,
+			typing: () => typing.current,
+			native: (id) => findBlock(current.current.draft.blocks, id)?.type === 'native',
+			onHover: (id) => current.current.chrome.onHover(id),
+			onContextMenu: (id, frame, x, y) => {
+				current.current.chrome.onSelect(id, frame);
+				const point = builderPoint(frame, x, y);
+				current.current.chrome.onContextMenu?.(id, point.x, point.y);
+			},
+			onLeave: () => notify.current({ title: 'Links that leave this page open in View.', status: 'info' })
+		});
 		return () => {
 			finishEdit.current?.();
-			page.removeEventListener('click', onClick, true);
+			release();
 		};
 	}, [mode, surface, surfaceDocument]);
 
 	const changeMode = (next: SeamlessMode) => {
 		finishEdit.current?.();
+		setInteract(false);
 		onMode(next);
 	};
 	const run = async (standalone = false) => {
@@ -692,6 +770,22 @@ export default function SeamlessPageEditor({
 								</Portal>
 							</Menu>
 							{mode === 'edit' ? (
+								<Flex role="group" aria-label="Clicks in the page" gap="3px" data-testid="builder-interaction">
+									{([false, true] as const).map((uses) => (
+										<Button key={String(uses)} size="sm" aria-pressed={interact === uses} variant={interact === uses ? 'solid' : 'ghost'}
+											title={uses ? 'Clicks and typing use the live page. Nothing is saved, and Actions run only in View.' : 'Clicks select blocks. Hold Alt (Option) to use the page for one click.'}
+											onClick={() => { finishEdit.current?.(); setInteract(uses); }}>
+											{uses ? 'Interact' : 'Select'}
+										</Button>
+									))}
+								</Flex>
+							) : null}
+							{mode === 'edit' && shown ? (
+								<Button size="sm" variant="ghost" data-testid="builder-back-to-live" title="The selected block is hidden on the live page. It is shown here until you go back." onClick={() => { setShown(null); builder.deselect(); }}>
+									Back to live
+								</Button>
+							) : null}
+							{mode === 'edit' && !interact ? (
 								<Flex role="group" aria-label="Clicks select" gap="3px" data-testid="builder-selection-level">
 									{(['components', 'elements'] as const).map((level) => (
 										<Button key={level} size="sm" aria-pressed={selectionLevel === level} variant={selectionLevel === level ? 'solid' : 'ghost'}
@@ -719,7 +813,7 @@ export default function SeamlessPageEditor({
 							onSaveAll={draft.branch ? async () => { flushSync(() => finishEdit.current?.()); return current.current.draft.save(); } : undefined}
 							selectedId={builder.selectedId}
 							onDeselect={builder.deselect}
-       onSelectBlock={id=>builder.chrome.onSelect(id)}
+       onSelectBlock={id=>chrome.onSelect(id)}
 							onClose={() => setDrawerOpen(false)}
 							mode="page"
 							pageName={displayedName}
@@ -740,7 +834,9 @@ export default function SeamlessPageEditor({
 				pageHost
 			)}
 			<ComponentElementChrome surface={surface} enabled={mode === 'edit'} level={selectionLevel} selectedBlockId={builder.selectedId}
-				element={mode === 'edit' ? element : null} label={elementChip} />
+				element={mode === 'edit' ? element : null} label={elementChip}
+				selectedBlock={selectedPath.length && !drawsOwnElement(selectedPath[selectedPath.length - 1]) ? selectedPath[selectedPath.length - 1] : null} />
+			{mode === 'edit' && surfaceDocument ? createPortal(<style>{liveOutlineCss(hoverId, selectedPath)}</style>, surfaceDocument.head) : null}
 		</>
 	);
 }

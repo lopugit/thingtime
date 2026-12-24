@@ -23,7 +23,7 @@ import { useSharedMediaUrl } from '../Sharing/SharedMedia';
 import { mapCssMediaUrls } from '../Sharing/renderMediaCore';
 import { getNativeSection, NativeSectionView } from './nativeSections';
 import { BuilderViewport, type BuilderViewportSize } from './BuilderViewport';
-import { type SeamlessMode, isSeamlessMode, usesPageRuntime } from './seamlessMode';
+import { type PageEditSession, type SeamlessMode, isSeamlessMode, showsStructure, usesPageRuntime } from './seamlessMode';
 import { useCopyPage } from './useCopyPage';
 import { PageActionSurface } from './PageActionSurface';
 import { ShellTrustContext } from '../Shell/shellContext';
@@ -66,6 +66,8 @@ export default function LiveWebpage({ builderPageId }: { builderPageId?: string 
  const draft = useWebpageDraft(React.useMemo(() => id ? { kind: 'id' as const, id, ...(linkKey ? { key: linkKey } : {}) } : null, [id, linkKey]), { editable: !runMode });
  return <LiveWebpageView builderPageId={builderPageId} draft={draft} />;
 }
+
+const renderNativeSection = (key: string) => (getNativeSection(key) ? <NativeSectionView sectionKey={key} /> : null);
 
 export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: string; draft: UseWebpageDraft }) {
 	const params = useParams();
@@ -120,6 +122,9 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 				? 'builder'
 				: 'view'
 			: null;
+	// Edit and View draw the live page; Layout and Builder draw its parts.
+	const livePage = !editorMode || !showsStructure(editorMode);
+	const editSession = React.useMemo<PageEditSession | null>(() => (editorMode === 'edit' ? { interacting: { current: false } } : null), [editorMode]);
 	// An app page keeps the ordinary scrolling canvas while it is being edited
 	// and in the padded container preview. A device-size preview fills its own
 	// frame; only the page itself resizes the page frame.
@@ -308,12 +313,14 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 
 	const shared = !isOwner && (!isSeeded || !user?.id);
 	const interactive = !executionHeld && (isOwner || isSeeded || shared);
-	// Only the saved, full-account standalone viewer can activate. Builder
-	// edit/view modes and any other preview are intentionally inert.
+	// Only the saved page of its full-account owner can activate: at its own
+	// address, or in the Builder's Edit and View, which draw the live page.
+	// Layout, Builder and any other preview are intentionally inert.
 	const savedActivation = page?.updatedAt && isOwner && user?.accountKind === 'user' && !user.temporary && !user.isCharacter &&
-		!builderPageId && !draft.branch && !executionHeld && !linkKey && !page.crystal.siteRoute &&
-		isPrivateActivationPage(page.acl) && /^\/(p|t)\//.test(pathname) &&
-		(!requestedMode || requestedMode === 'run' || requestedMode === 'visit')
+		!draft.branch && !executionHeld && !linkKey && !page.crystal.siteRoute &&
+		isPrivateActivationPage(page.acl) &&
+		(builderPageId ? !!editorMode && !showsStructure(editorMode)
+			: /^\/(p|t)\//.test(pathname) && (!requestedMode || requestedMode === 'run' || requestedMode === 'visit'))
 		? parseWebpageActivation(page.crystal.activationAction) : null;
 	const sourcedCutoff = typeof savedActivation?.cutoffTime === 'object';
 	const schedule = sourcedCutoff ? draft.resolved?.activationSchedule : undefined;
@@ -335,6 +342,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 			delegation={draft.resolved?.delegation}
 			appData={draft.resolved?.appData}
 			activation={activation}
+			edit={editSession}
 			onInstall={executionHeld || draft.branch ? undefined : isSeeded ? onInstall : page && !isOwner ? copy.requestCopy : undefined}
 		>
 			{!draft.branch && copy.dialog}
@@ -386,7 +394,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 							</Button>
 						</Flex>
 					)}
-					{!editorMode || editorMode === 'view' ? <><PageDelegationNotice /><PageAppDataNotice /></> : null}
+					{livePage ? <><PageDelegationNotice /><PageAppDataNotice /></> : null}
 					<ContentExecutionBoundary held={executionHeld}>
 					<BuilderViewport size={editorMode ? viewport : null}>
 						{/* The viewer's own page or a Thingtime app page may change the
@@ -394,7 +402,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 						<ShellTrustContext.Provider value={isOwner || isSeeded}>
 						<PageActionSurface
 							surfaceRef={setSurface}
-							actionEnabled={!draft.branch && interactive && usesPageRuntime(editorMode) && (!editorMode || editorMode === 'view')}
+							actionEnabled={!draft.branch && interactive && livePage}
 							onUnowned={!draft.branch && isSeeded ? onUnowned : undefined}
 							background={previewBg}
 							width="100%"
@@ -413,7 +421,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 								enabled={!draft.branch && interactive && usesPageRuntime(editorMode) && (!editorMode || editorMode === 'view')}
 							>
 								<WebpageBlocksRenderer
-									renderNative={builderPageId && !draft.branch ? (key) => (getNativeSection(key) ? <NativeSectionView sectionKey={key} /> : null) : undefined}
+									renderNative={builderPageId && !draft.branch ? renderNativeSection : undefined}
 									seamless={!runMode}
 									blocks={draft.blocks}
 									componentsByRef={draft.componentsByRef}

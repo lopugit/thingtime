@@ -53,7 +53,15 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 	// The identity whose first run was already due; that one alone can leave
 	// sources as they are, because they were read just before it.
 	const opened = React.useRef<object | null>(null);
-	const { identity, pageId, settleActivation } = runtime;
+	const { identity, pageId, settleActivation, edit } = runtime;
+	// Going between the Builder's Edit and View starts new page state without
+	// opening the page again, so the last result is applied once more.
+	const applied = React.useRef<{ identity: object; binding: string; query: ReturnType<typeof webpageActivationQuery> } | null>(null);
+	React.useEffect(() => {
+		const last = applied.current;
+		if (last?.identity === identity && last.binding === bindingKey) current.current.runtime.applyActivationQuery(last.query);
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- only a change of mode
+	}, [edit]);
 
 	React.useEffect(() => {
 		if (!pageId || !dataPlane || !runtime.viewer.signedIn || runtime.sharedRun) return;
@@ -131,7 +139,10 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 					if (webpageActivationKey(binding) === key) {
 						// This captured setter cannot affect a different navigation
 						// generation; it also ignores manually selected query keys.
-						runtime.applyActivationQuery(webpageActivationQuery(binding, result.result));
+						// Only a change between Edit and View keeps the result.
+						const query = webpageActivationQuery(binding, result.result);
+						applied.current = { identity, binding: bindingKey, query };
+						(current.current.runtime.edit === runtime.edit ? runtime : current.current.runtime).applyActivationQuery(query);
 						// Refresh reads once after the activation; they cannot re-arm it.
 						// A first run that changed no data leaves the rest as they are:
 						// a source whose inputs changed, or that waited, reads anyway.

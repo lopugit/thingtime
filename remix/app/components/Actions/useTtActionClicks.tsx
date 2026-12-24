@@ -14,6 +14,7 @@ import { useApi } from '~/hooks/useApi';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { gatherFormFields, useWebpageRuntime } from '~/components/Builder/webpageRuntime';
+import { NOT_RUN_IN_EDIT } from '../Builder/seamlessMode';
 import { ownsAuthoredControl } from '../Builder/authoredControlOwnership';
 import { MAP_POINT_ATTRIBUTE, captureActionInputs, formFieldsOf, submitControlFor } from '../Builder/componentFormFields';
 import { notifyComponentControlActivation } from '../Builder/componentControlActivation';
@@ -229,6 +230,7 @@ export const useTtActionClicks = (options?: {
 					const input = JSON.parse(control.getAttribute('data-tt-action-inputs') || '{}');
 					if (input && typeof input === 'object' && !Array.isArray(input)) {
 						if (input.op === 'native') {
+							if (runtimeRef.current.edit) { lopuRef.current(NOT_RUN_IN_EDIT); return; }
 							if (!activateLidar || !isLidarScanInput(input) || !control.matches('button[type=button]') ||
 								!event.nativeEvent.isTrusted || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
 							const issue = activateLidar(user?.id);
@@ -258,6 +260,12 @@ export const useTtActionClicks = (options?: {
 			if (action === REFRESH_ACTION) {
 				runtimeRef.current.refresh();
 				notifyComponentControlActivation(control);
+				return;
+			}
+			// Nothing here tells an Action that only reads from one that writes, so
+			// the Builder's Edit mode runs none from a click or a field change.
+			if (runtimeRef.current.edit) {
+				lopuRef.current(NOT_RUN_IN_EDIT);
 				return;
 			}
 			if (!signedIn && (!runtimeRef.current.sharedRun || action === INSTALL_ACTION)) {
