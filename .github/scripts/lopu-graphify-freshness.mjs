@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Lopu keeps every open PR's Graphify snapshot current.
+// Lopu keeps the Graphify snapshot of every PR that is about to land current.
 //
 // Thingtime keys each tracked Graphify snapshot by the PR head's source tree
 // (scripts/graphify-cas.mjs). A branch that changes source without refreshing
@@ -37,6 +37,11 @@ export function eligiblePr(pr, repository) {
     && !pr.labels.some(({ name }) => PAUSE_LABELS.includes(name));
 }
 
+// A refresh replaces the tracked snapshot, and so does the next merge to the
+// base. On a PR that is not landing, that is a rename/rename conflict after
+// every merge. So only a PR with auto-merge on is refreshed, or one asked for by number.
+export const landing = (pr) => pr?.auto_merge != null;
+
 // GitHub lists a commit's statuses newest first.
 export function latestState(statuses, context = CONTEXT) {
   const latest = (statuses ?? []).find((status) => status?.context === context);
@@ -52,7 +57,7 @@ export function chooseTargets(prs, statesBySha, { repository, headBranch = '', p
   const wanted = String(prNumber || '').trim();
   const candidates = prs
     .filter((pr) => eligiblePr(pr, repository))
-    .filter((pr) => (wanted ? String(pr.number) === wanted : headBranch ? pr.head.ref === headBranch : true))
+    .filter((pr) => (wanted ? String(pr.number) === wanted : landing(pr) && (!headBranch || pr.head.ref === headBranch)))
     .filter((pr) => !settled(statesBySha.get(pr.head.sha) ?? null))
     .sort((a, b) => String(b.updated_at ?? '').localeCompare(String(a.updated_at ?? '')) || b.number - a.number);
   // Two PRs from one head branch share one refresh.
@@ -109,7 +114,7 @@ export async function select({ api, repository, eventName, headBranch, headSha, 
   const branch = eventName === 'workflow_run' ? String(headBranch || '') : '';
   if (eventName === 'workflow_run' && !branch) return [];
   const prs = await listOpenPrs(api, { headBranch: branch, owner });
-  const eligible = prs.filter((pr) => eligiblePr(pr, repository));
+  const eligible = prs.filter((pr) => eligiblePr(pr, repository) && (String(prNumber || '').trim() || landing(pr)));
   const states = new Map();
   for (const pr of eligible) {
     if (branch && headSha && pr.head.sha !== headSha) continue; // a newer push owns the next event

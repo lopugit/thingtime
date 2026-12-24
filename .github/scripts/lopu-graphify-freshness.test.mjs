@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BudgetExhausted, CONTEXT, chooseTargets, derivedPathsAllowed, eligiblePr, github, latestState, select, settled } from './lopu-graphify-freshness.mjs';
+import { BudgetExhausted, CONTEXT, chooseTargets, derivedPathsAllowed, eligiblePr, github, landing, latestState, select, settled } from './lopu-graphify-freshness.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const repository = 'owner/repo';
@@ -15,6 +15,7 @@ const pr = (overrides = {}) => ({
   state: 'open',
   updated_at: '2026-12-04T00:00:00Z',
   labels: [],
+  auto_merge: { merge_method: 'merge' },
   head: { repo: { full_name: repository }, ref: 'claude/feature', sha: sha('a') },
   base: { repo: { full_name: repository }, ref: 'main' },
   ...overrides
@@ -53,6 +54,18 @@ test('targets: unsettled heads, newest first, one per head branch, bounded per s
   assert.deepEqual(chooseTargets(prs, states, { repository, headBranch: 'b1' }).map((target) => target.number), [1]);
   assert.deepEqual(chooseTargets(prs, states, { repository, prNumber: '3' }).map((target) => target.number), [3]);
   assert.deepEqual(chooseTargets(prs, new Map(), { repository, batch: 50 }).map((target) => target.head_ref).filter((ref) => ref === 'b9').length, 1, 'two PRs from one branch share a refresh');
+});
+
+test('only a PR that is about to land is refreshed, or one asked for by number', async () => {
+  assert.deepEqual([pr(), pr({ auto_merge: null }), pr({ auto_merge: undefined })].map(landing), [true, false, false]);
+  const waiting = pr({ auto_merge: null });
+  for (const options of [{}, { headBranch: 'claude/feature' }]) assert.deepEqual(chooseTargets([waiting], new Map(), { repository, ...options }), []);
+  assert.deepEqual(chooseTargets([waiting], new Map(), { repository, prNumber: '7' }).map((target) => target.number), [7]);
+  const routes = [[/^GET .*\/pulls\?state=open/, [waiting]], [/^GET .*\/statuses/, []], [/^POST .*\/statuses\//, {}]];
+  const quiet = fakeApi(routes);
+  assert.deepEqual(await select({ api: quiet.api, repository, eventName: 'workflow_run', headBranch: 'claude/feature', headSha: sha('a'), runUrl: 'u' }), []);
+  assert.deepEqual(quiet.calls.map((call) => call.method), ['GET'], 'no status is read or written for a PR that is not landing');
+  assert.deepEqual((await select({ api: fakeApi(routes).api, repository, eventName: 'workflow_dispatch', prNumber: '7', runUrl: 'u' })).map((target) => target.number), [7]);
 });
 
 test('a derived commit may only touch graphify-out/', () => {
