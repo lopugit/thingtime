@@ -11,7 +11,8 @@ import type { WebpageBlock } from '../app/components/Builder/webpageBlocks';
 // One synthetic map, drawn as a saved Component (/p/fixture-map), as the blocks
 // it expands into (?expanded), without marker children (?pins), with its button
 // handed in through a child template's slot (?slot) and with a marker that takes
-// long to work out (?heavy).
+// long to work out (?heavy). ?paged has pins and an Action button, over a source
+// of three pages.
 const search = new URLSearchParams(window.location.search);
 const marker = [
 	{ tag: 'strong', children: ['{point.label} on {day}'] },
@@ -27,10 +28,10 @@ const marker = [
 const visit = { tag: 'button', ttAction: 'fixture-visit', ttActionInputs: { stop: '{point.id}', row: '{item.id}' }, props: { type: 'button' }, children: ['Visit {point.label}'] };
 const inner = search.has('heavy') ? [{ tag: 'b', props: { title: { ttRepeat: { count: 200_000, node: '{point.id}' } } }, children: ['{point.label}'] }]
 	: search.has('slot') ? [{ ttSlot: 'default' }] : marker;
-const mapNode = { tag: 'tt-mapbox', props: { title: 'Component map', height: 480, vaultId: 'synthetic-vault', favouritesSource: { action: 'fixture-stops' }, selectedFavouriteId: '{query.stop}' }, ...(search.has('pins') ? {} : { children: inner }) };
+const mapNode = { tag: 'tt-mapbox', props: { title: 'Component map', height: 480, vaultId: 'synthetic-vault', favouritesSource: { action: 'fixture-stops' }, selectedFavouriteId: '{query.stop}' }, ...(search.has('pins') || search.has('paged') ? {} : { children: inner }) };
 const render = search.has('slot')
 	? { tag: 'section', ttTemplates: { frame: mapNode }, children: [{ ttUse: 'frame', children: [visit] }] }
-	: { tag: 'section', children: [{ tag: 'p', children: ['Open stop: {query.stop}. Kept: {query.note}'] }, mapNode] };
+	: { tag: 'section', children: [{ tag: 'p', children: ['Open stop: {query.stop}. Kept: {query.note}'] }, ...(search.has('paged') ? [{ tag: 'button', ttAction: 'fixture-visit', props: { type: 'button' }, children: ['Save'] }] : []), mapNode] };
 const componentsByRef = buildComponentsByRef({
 	refs: { 'fixture-map': 'fixture-map' },
 	components: [{ id: 'fixture-map', crystal: { args: [{ name: 'day', type: 'string', default: 'Monday' }], render } }]

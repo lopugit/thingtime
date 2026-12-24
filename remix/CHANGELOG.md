@@ -13,6 +13,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **Map markers stay while their source reads again.** After any
+  Action, a map whose source has several pages dropped to the first page and
+  filled up again. It now keeps the complete result until the new read ends,
+  then replaces it once. A first read still shows its pages as they come.
+  **Claude (AI)**
 - 2026-12-24: **Route plans on your free days are better.** `POST /api/v1/maps`
   `optimize` (`api.maps` 1.7.1) searches more thoroughly in the same time when a
   request lists free days, has dates on stops or uses priority levels. On 176

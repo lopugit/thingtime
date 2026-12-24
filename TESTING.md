@@ -856,6 +856,9 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
   expression memo, run `test:map-marker-redraws:browser`: an unread key and a zoom
   redraw no marker, and after random changes to points, page state, item state
   and zoom no marker shows old content.
+- [ ] Markers stay while a map source reads again: on a map whose source has
+  several pages, run any Action. No marker may disappear before the new read
+  ends (`test:maps`, and `?paged` in `test:component-map-markers:browser`).
 
 ## Linux and Windows native password bridge
 
