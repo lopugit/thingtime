@@ -235,14 +235,28 @@ async function exercise(context, profile) {
 	await selected('show-list');
 	await close();
 	const toolbar = page.getByRole('toolbar', { name: 'Block path and insertion' });
+	// The chosen side of the switch, and only it, is pressed and dark, once
+	// the pointer has left and the colours have changed.
+	const chosen = async (name) => {
+		await page.mouse.move(1, 1);
+		await page.waitForTimeout(500);
+		const sides = await page.getByTestId('builder-interaction').getByRole('button').evaluateAll((nodes) => {
+			const look = (node) => getComputedStyle(node).backgroundColor;
+			const solid = look([...document.querySelectorAll('[data-testid="builder-mode-toolbar"] button')].find((node) => /^Edit/.test(node.textContent)));
+			return nodes.map((node) => [node.textContent, node.getAttribute('aria-pressed'), look(node) === solid]);
+		});
+		assert.deepEqual(sides, ['Select', 'Interact'].map((side) => [side, String(side === name), side === name]));
+	};
 	await toolbar.waitFor();
 	await shot('interact-before');
 	await interaction('Interact');
 	await toolbar.waitFor({ state: 'detached' });
+	await chosen('Interact');
 	await shot('interact');
 	await selected('show-list');
 	await interaction('Select');
 	await toolbar.waitFor();
+	await chosen('Select');
 	await interaction('Interact');
 	await press(at('show-list'));
 	await text('Visit 51').waitFor();

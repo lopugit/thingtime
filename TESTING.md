@@ -218,7 +218,8 @@ at 1280px and 360px, and covers every point below except the last two.
       View, and no part of the page is replaced.
 - [x] 2026-12-25: Choosing **Interact** hides the selected block's toolbar at
       1280px and 360px, so every control below it takes a tap. The block stays
-      selected, and **Select** shows the toolbar again.
+      selected, and **Select** shows the toolbar again. Only the chosen side of
+      the switch is dark.
 - [x] 2026-12-25: On a map that groups markers, Alt and a click on a group zooms
       in until the markers come apart. When no zoom can part them, it opens
       their grid over the map. Without Alt, the click only selects.

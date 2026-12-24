@@ -41,7 +41,7 @@ const SeamlessPageEditor = React.lazy(() => import('./SeamlessPageEditor'));
 // page would mount again, and run its mount effects again, when it has.
 const nothing = () => {};
 const editChrome: BuilderChrome = { seamlessMode: 'edit', hoverId: null, selectedId: null, onHover: nothing, onSelect: nothing, onInsert: nothing, onMove: nothing };
-const loadingEditChrome = (fillScreen: boolean): BuilderChrome => ({ ...editChrome, fillScreen });
+const filledEditChrome: BuilderChrome = { ...editChrome, fillScreen: true };
 
 // /p/:id — a published block-based webpage, rendered exactly as the builder
 // composed it. ttAction interactivity follows the PreviewModal trust rule:
@@ -438,7 +438,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 									seamless={!runMode}
 									blocks={draft.blocks}
 									componentsByRef={draft.componentsByRef}
-									chrome={editorMode && !draft.branch?.locked ? editorChrome || (editorMode === 'edit' ? loadingEditChrome(fillScreen) : null) : null}
+									chrome={editorMode && !draft.branch?.locked ? editorChrome || (editorMode === 'edit' ? (fillScreen ? filledEditChrome : editChrome) : null) : null}
 									interactive={!draft.branch && interactive && usesPageRuntime(editorMode)}
 									onTtActionUnowned={!draft.branch && isSeeded ? onUnowned : undefined}
 								/>
