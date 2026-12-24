@@ -271,6 +271,19 @@ test('what a credential reaches', { skip: !(base && admin && port && mongoUrl) &
 		assert.equal((await lopu(auth, '/delete', { chatId })).status, 200);
 	});
 
+	await t.test('the URL name of a chat', async () => {
+		const chatId = await newChat(), title = word('title'), name = word('name'), names = '/api/v1/things/url-names';
+		await post('/api/v1/lopu/chats/update', { chatId, title }, session);
+		await post(names, { operation: 'set', id: chatId, name }, session);
+		for (const [limits, scopes, open] of [[{}, ['things'], false], [GRANTED, ['things', CHAT], false], [{}, ['things', CHAT], true]] as const) {
+			const auth = await mint(owner, [...scopes], limits), own = await save('data', { title: 'Own' }, {}, auth);
+			const taken = await request(names, 'POST', { operation: 'set', id: own.id, name }, auth);
+			assert.deepEqual([taken.status, taken.text.includes(title), taken.text.includes(chatId)], [open ? 409 : 403, open, open], taken.text);
+			assert.equal((await request(`/api/v1/things?id=${name}`, 'GET', undefined, auth)).status, open ? 200 : 404);
+			if (!open) assert.equal((await request(names, 'POST', { operation: 'release', name }, auth)).status, 403);
+		}
+	});
+
 	// ── recordings ──
 	const wav = Buffer.alloc(1644);
 	wav.write('RIFF', 0); wav.writeUInt32LE(1636, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);

@@ -3330,15 +3330,14 @@ export const findNameableThing = async (viewer: Viewer, id: string, session?: an
   return doc;
 };
 
-/** Why a token that reaches only a part of the owner's Things may not write this
- * URL name: it opens a Thing outside its reach, or (`taking`) it would answer
- * before the key of one. Null for the owner. */
+/** Why a token may not write this URL name: it opens a Thing outside its reach,
+ * or (`taking`) it would answer before the key of one. Null for the owner. */
 export const urlNameWriteFail = async (viewer: Viewer, heldTargetId: string | null, taking: string | null, session?: any): Promise<Fail | null> => {
-  if (!viewer?.pat || !(changesAreLimited(viewer) || tokenLimitsReads(viewer) || viewer.pat.noReads)) return null;
+  if (!viewer?.pat) return null;
   // One answer for a name, an id and a key, so it does not say which of them the token cannot see.
   const refused = fail(403, 'This name is not available to this token. Choose another one.');
   if (heldTargetId && !(await findNameableThing(viewer, heldTargetId, session))) return refused;
-  if (!taking) return null;
+  if (!taking || !(changesAreLimited(viewer) || tokenLimitsReads(viewer) || viewer.pat.noReads)) return null;
   if (!(await findNameableThing(viewer, taking, session)) && (await (await getThingsCollection()).findOne({ shareId: taking, ownerId: viewer.id } as any, { session, projection: { _id: 1 } }))) return refused;
   return (await limitedNameFail(viewer, null, viewer.id, ['webpage'], { pageKey: taking }, null)) ? refused : null;
 };
