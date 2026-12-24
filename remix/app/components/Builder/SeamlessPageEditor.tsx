@@ -25,6 +25,7 @@ import {
 import { Link, useNavigate } from 'react-router';
 import { createPortal, flushSync } from 'react-dom';
 
+import { escapeDialogBesideBuilder } from '../Kinds/domEffects';
 import { useLopu } from '../Lopu/useLopu';
 import { drawerWidthCss, useDrawer, useDrawerLiveWidth, useIsMobileViewport, DRAWER_POPUP_Z, LOPU_WINDOW_Z } from '../Nav/Drawer/useDrawer';
 import { defaultsFromArgs, sanitizeArgSpecs } from '../ComponentsLibrary/componentTemplate';
@@ -67,7 +68,8 @@ const liveOutlineCss = (hoverId: string | null, selectedPath: WebpageBlock[]): s
 	const target = selectedPath[selectedPath.length - 1];
 	const selected = target && (target.children?.length || drawsOwnElement(target)) ? target : [...selectedPath].reverse().find(drawsOwnElement);
 	return [
-		'[data-testid="seamless-page"] [data-tt-empty-box] { min-width: 44px !important; min-height: 44px !important; outline: 1px dashed var(--tt-border, #ddd); outline-offset: -1px; }',
+		// A box without a size is drawn while it is selected; otherwise the page looks as it does in View.
+		target ? `[data-testid="seamless-page"] [data-tt-empty-box][data-block-id="${CSS.escape(target.id)}"] { min-width: 44px !important; min-height: 44px !important; outline-style: dashed !important; }` : '',
 		// Where the browser puts a modal dialog, below the Builder's own controls (openDialog).
 		':where(dialog[data-tt-beside-builder]) { position: fixed; inset: 0; margin: auto; height: fit-content; z-index: 1000; }',
 		hoverId && hoverId !== target?.id ? rule(hoverId, '1px dashed var(--tt-accent, hotpink)') : '',
@@ -263,6 +265,18 @@ export default function SeamlessPageEditor({
 		owner.addEventListener('keydown', onKey, true);
 		return () => owner.removeEventListener('keydown', onKey, true);
 	}, [mode, element, elementRender, surface]);
+
+	// Escape clears the selection first (useBuilderChrome), then closes a dialog of the page.
+	React.useEffect(() => {
+		const page = surface.current;
+		if (!page || mode !== 'edit' || selectedId) return;
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key === 'Escape' && !event.defaultPrevented && !typing.current && escapeDialogBesideBuilder(page)) event.preventDefault();
+		};
+		const views = new Set([window, page.ownerDocument.defaultView!]);
+		for (const view of views) view.addEventListener('keydown', onKey);
+		return () => { for (const view of views) view.removeEventListener('keydown', onKey); };
+	}, [mode, selectedId, surface, surfaceDocument]);
 
 	React.useEffect(() => {
 		const page = surface.current;

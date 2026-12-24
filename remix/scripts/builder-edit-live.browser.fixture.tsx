@@ -82,6 +82,7 @@ const extras: WebpageBlock[] = [
 	{ id: 'open-help', type: 'element', tag: 'button', text: 'Open help', props: ui({ op: 'dialog', target: 'help', action: 'open' }) },
 	{ id: 'help-block', type: 'element', tag: 'tt-dialog', props: { id: 'help', trigger: false, title: 'Help' }, children: [{ id: 'help-text', type: 'element', tag: 'p', text: 'How this works' }] },
 	{ id: 'welcome-block', type: 'element', tag: 'tt-dialog', props: { id: 'welcome', autoOpen: true, closeDisabled: true, title: 'Welcome' }, children: [{ id: 'welcome-text', type: 'element', tag: 'p', text: 'Read this first' }] },
+	{ id: 'spacer', type: 'element', tag: 'div' },
 	{ id: 'empty', type: 'element', tag: 'div', css: { display: 'flex', 'flex-direction': 'column' }, children: [] },
 	{ id: 'sourced', type: 'element', tag: 'div', source: { action: 'fixture-today' }, children: [
 		{ id: 'sourced-open', type: 'element', tag: 'button', text: 'Mark', props: ui({ op: 'set', key: 'marked', value: 'yes' }) },

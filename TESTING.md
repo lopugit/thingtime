@@ -231,7 +231,10 @@ at 1280px and 360px, and covers every point below except the last two.
       template, and the outline follows the scroll. Layout and Builder scroll.
 - [x] 2026-12-25: Clicks in link text while typing it do not follow the link.
 - [x] 2026-12-25: A `tt-dialog` that opens by itself leaves the Builder's bar,
-      Inspector and Save usable in Edit. In View it is modal.
+      Inspector and Save usable in Edit. In View it is modal. In Edit, Esc clears
+      the selection, then closes the last dialog unless it has `closeDisabled`.
+- [x] 2026-12-25: An empty box without a size stays that way in Edit, and has a
+      dashed box while it is selected.
 - [x] 2026-12-25: Query links, `$ui query` and `$ui back` used in Edit leave the
       address and the stored page state alone; View starts from the stored state.
 - [x] 2026-12-25: Saving, and going through Layout, do not run the activation

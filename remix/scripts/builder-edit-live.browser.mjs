@@ -300,6 +300,12 @@ async function exercise(context, profile) {
 	await press(at('welcome-text'));
 	await selected('welcome-text');
 	await close();
+	// Escape clears the selection, then closes the last dialog, but not one that may not be closed.
+	const dialogOpen = (id) => page.evaluate((id) => document.getElementById(id).open, id);
+	await page.keyboard.press('Escape');
+	assert.equal(await outlined('welcome-text'), 0);
+	await page.keyboard.press('Escape');
+	assert.equal(await dialogOpen('welcome'), true, 'closeDisabled holds');
 	await page.evaluate(() => document.getElementById('welcome').close());
 	await press(at('open-help'), { modifiers: ['Alt'] });
 	await text('How this works').waitFor();
@@ -308,13 +314,21 @@ async function exercise(context, profile) {
 	await close();
 	await page.getByRole('button', { name: 'Close dialog' }).last().click({ modifiers: ['Alt'] });
 	await text('How this works').waitFor({ state: 'hidden' });
+	await press(at('open-help'), { modifiers: ['Alt'] });
+	await text('How this works').waitFor();
+	await page.keyboard.press('Escape');
+	await text('How this works').waitFor({ state: 'hidden' });
 
-	// A container that was just added has a box to select and fill.
-	const empty = () => at('empty').evaluate((node) => node.getBoundingClientRect().height);
-	assert.equal(await empty(), 44);
-	await press(at('empty'));
-	await selected('empty');
-	await close();
+	// An empty container has a box while it is selected.
+	const height = (id) => at(id).evaluate((node) => node.getBoundingClientRect().height);
+	const empty = () => height('empty');
+	assert.deepEqual([await empty(), await height('spacer')], [0, 0], 'nothing is added to the live layout');
+	await choose('empty');
+	await page.waitForFunction(() => document.querySelector('[data-block-id="empty"]').getBoundingClientRect().height === 44);
+	assert.equal(await height('spacer'), 0);
+	await shot('empty-selected');
+	await page.keyboard.press('Escape');
+	await page.waitForFunction(() => document.querySelector('[data-block-id="empty"]').getBoundingClientRect().height === 0);
 
 	// What was marked in Edit is not marked in View.
 	await press(at('sourced-open'), { modifiers: ['Alt'] });

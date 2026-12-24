@@ -137,6 +137,8 @@ example to open the view you want to edit. While you use the page from Edit:
   Action that only reads from one that writes. `$install`, search, app commands
   and links that leave the page do not run either.
 - Dialogs open over the page but are not modal, so the Builder's controls work.
+  Esc clears the selection, then closes the last dialog unless it has
+  `closeDisabled`.
 - Comments, uploads, service workspaces and native screens can only be selected.
 
 A block that the page does not draw now, such as one in the other branch of a
@@ -147,7 +149,7 @@ The activation runs once while the Builder has the page open, also after a save.
 A page with **Fill the screen** keeps its frame in Edit, sized to the area above
 the Builder bar and beside the Inspector (on a phone the Inspector covers it).
 Such a page has no "Add a block" line below it: use the + in the block toolbar.
-An empty container without a size gets a dashed box in Edit only.
+An empty container without a size gets a dashed box while it is selected.
 
 Edit draws through View's render path. `liveCanvasGuard.ts` takes the clicks and
 keys before the page does, and `liveSelection.ts` finds the drawn copies of a

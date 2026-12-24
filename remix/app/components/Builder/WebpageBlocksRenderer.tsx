@@ -1096,9 +1096,9 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
   query: templateQueryKeys(block.children)
  } : undefined), [block.tag, block.children, props.componentsByRef]);
  const rowKey = (reorderSlot === 'row' || reorderSlot === 'keyed') && block.type === 'element' && !block.wrap && block.value === undefined && rowItemKey !== undefined ? (reorderSlot === 'row' ? rowItemKey : '') : undefined;
- const isEmpty = !block.children?.length && !block.text && !block.format && block.value === undefined && attributes.transparent !== true && EMPTY_BOX_TAGS.has(block.tag || 'div');
+ const isEmpty = !block.children?.length && !block.text && !block.format && attributes.transparent !== true && EMPTY_BOX_TAGS.has(block.tag || 'div');
  const emptyBox = editing && isEmpty && !block.children;
- // Edit gives a box that would be invisible a size (liveOutlineCss), so a new container can be found and filled.
+ // Marks a box that has no size, which Edit draws while it is selected (liveOutlineCss).
  React.useLayoutEffect(() => {
   const node = authoredRef.current;
   if (!liveEdit || !isEmpty || !node) return;
