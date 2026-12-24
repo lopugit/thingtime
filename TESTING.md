@@ -10396,6 +10396,11 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       with mouse, keyboard and touch, including the responsive preview iframe.
       Layout or viewport changes must not let an ancestor claim the toolbar
       while the pointer still hits its child; deliberate parent hovering works.
+- [ ] Select a Component block that points to a saved Component by its id. The
+      pink chip shows the Component's name, not the id.
+- [ ] Select a block with a long inspector and scroll the Builder drawer to the
+      bottom, at desktop and 360 px. Transfer is as tall as Save (32px), not
+      squeezed to the height of its text.
 - [ ] Open structure for the whole page, up to parent and this block. Each scope
       shows the correct live subtree. Selecting a row selects that exact page
       block and opens its inspector, even if the same block was selected before
