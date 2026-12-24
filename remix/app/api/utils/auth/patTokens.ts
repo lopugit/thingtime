@@ -3,7 +3,8 @@ import { CHARACTER_HEADER } from './characterSession';
 import { resolveSessionUser } from './getCurrentUser';
 import { internalRequestActor } from './internalRequestActor';
 import { resolveAppToken } from '../apps/appTokens';
-import { appAccountAllows, appAccountThingScopes } from '../apps/accountScopes';
+import { appTokenScopes } from '../actions/actionPermissions';
+import { appAccountAllows } from '../apps/accountScopes';
 import { getAuthToken } from './authCookie';
 import { sessionPurposeCanActAsAccount } from './credentialPurpose';
 import { serviceAccountAuthenticationAllowed } from './getCurrentUser';
@@ -466,7 +467,7 @@ export const resolveGetBridgeSelf = async (rawToken: unknown): Promise<PatIntros
 
 /** A connected app as the token it acts as on the account's Things. */
 export const connectedAppPat = (app: { jti: string; scopes: string[] }, expiresAt: Date | null = null): PatContext => ({
-  jti: app.jti, name: 'Connected app', scopes: appAccountThingScopes(app.scopes),
+  jti: app.jti, name: 'Connected app', scopes: appTokenScopes(app.scopes),
   onlyCreatedThings: false, sandboxReads: false, visibility: 'all', expiresAt, maxUses: null, usesRemaining: null
 });
 

@@ -40,6 +40,8 @@ import { findUserByUsername, pushUserRecentReaction, unpackSecure, projectProfil
 import type { ImagePresentation } from '../../../components/Media/imagePresentation';
 import { toBin } from '../auth/binary';
 import { patScopeCovers } from '../auth/patScopes';
+import { actionPermissionFail, appTokenScopes } from '../actions/actionPermissions';
+import { actionProgramHash } from '../actions/runScope';
 import {
 	CONTROL_PLANE_STORAGE_THINGTIMES,
 	StorageMutationError,
@@ -596,7 +598,7 @@ export type PublicThing = AppDataMark & {
 export type Viewer = {
   id: string;
   username?: string | null;
-  pat?: { tokenId: string; onlyCreatedThings: boolean; sandboxReads?: boolean; visibility?: 'all' | 'public' | 'private' | 'hidden'; createOnly?: true; noReads?: true } | null;
+  pat?: { tokenId: string; onlyCreatedThings: boolean; sandboxReads?: boolean; visibility?: 'all' | 'public' | 'private' | 'hidden'; createOnly?: true; noReads?: true; scopes?: readonly string[] } | null;
   friendIds?: ReadonlySet<string>;
   // external-account shareIds the viewer holds connections links to — serves
   // LEGACY tt:extacct/ audiences; loaded LAZILY (ensureExtAccountIds) only
@@ -1054,6 +1056,7 @@ export const viewerOf = (
               pat: {
                 tokenId: pat.jti,
                 onlyCreatedThings: pat.onlyCreatedThings === true,
+                ...(pat.scopes ? { scopes: pat.scopes } : {}),
                 ...(pat.sandboxReads === true ? { sandboxReads: true } : {}),
                 ...(pat.scopes && !patScopeCovers(pat.scopes, 'things.update') ? { createOnly: true as const } : {}),
                 ...(pat.scopes && !patScopeCovers(pat.scopes, 'things.read') ? { noReads: true as const } : {}),
@@ -1594,6 +1597,16 @@ const definitionOverLimit = async (ownerId: string, kinds: string[], crystal: Re
   return refusal ? fail(413, refusal.error) : null;
 };
 
+// A token or app saves an Action only with every permission the whole Action
+// declares. A change that keeps what the Action does, like a rename, passes.
+const actionSaveFail = (viewer: Viewer, app: AppLens, kinds: string[], crystal: Record<string, unknown>, doc?: ThingDoc): Fail | null => {
+  if (!kinds.includes('action') || (!viewer?.pat && !app)) return null;
+  const denied = actionPermissionFail(app ? { scopes: appTokenScopes(app.scopes) } : viewer!.pat, crystal.capabilities);
+  if (!denied || !doc) return denied;
+  const stored = validateThingtimeCrystal(kinds, crystalOf(doc));
+  return !isFail(stored) && actionProgramHash(stored.crystal) === actionProgramHash(crystal) && stored.crystal.appData === crystal.appData ? null : denied;
+};
+
 export const createThing = async (
   ownerId: string,
   input: CreateThingInput,
@@ -1607,6 +1620,8 @@ export const createThing = async (
 		postAttachments: hooks.postAttachments
 	});
   if (isFail(validated)) return validated;
+	const denied = actionSaveFail(viewer, app, validated.thingtime, validated.crystal);
+	if (denied) return denied;
 	const overLimit = await definitionOverLimit(ownerId, validated.thingtime, validated.crystal, input.extended);
 	if (overLimit) return overLimit;
 	const activation = validated.thingtime.includes('webpage') ? parseWebpageActivation(validated.crystal.activationAction) : null;
@@ -6278,6 +6293,8 @@ export const updateThing = async (
 		thingtime.includes('post') && !isCustomMongoEndpointActive() ? await boundAttachmentPresence(doc.ownerId, doc.shareId, storageCloudWrite?.attachmentIds) : undefined;
   const validated = fileShare ? { thingtime, crystal: crystalOf(doc) } : validateThingtimeCrystal(thingtime, nextCrystal, { postAttachments });
   if (isFail(validated)) return validated;
+	const denied = actionSaveFail(viewer, app, validated.thingtime, validated.crystal, doc);
+	if (denied) return denied;
 	// A collaborator's save counts against the owner, like its storage.
 	const overLimit = await definitionOverLimit(doc.ownerId, validated.thingtime, validated.crystal, input.extended);
 	if (overLimit) return overLimit;
