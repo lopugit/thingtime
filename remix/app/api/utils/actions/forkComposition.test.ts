@@ -38,6 +38,16 @@ const fixture = () => {
 };
 const viewer = { id: 'copier', linkKeys: new Set(['shared-key']) };
 
+test('a copy records only the parts it holds, except for the owner', async () => {
+	for (const [id, rest] of [['copier', []], ['author', ['elsewhere']]] as const) {
+		const f = fixture(), recorded: any[] = [], { create } = f.deps;
+		(f.composition.root as any).sharedPartIds = ['component', 'elsewhere'];
+		const result = await forkComposition({ ...viewer, id }, f.composition, { ...f.deps, create: (owner, input, by, app, hooks) => { recorded.push(hooks?.sharedPartIds); return create(owner, input, by, app, hooks); } });
+		assert.equal(result.ok, true);
+		assert.deepEqual(recorded[0], [f.created[1].shareId, ...rest]);
+	}
+});
+
 test('fork creates independently owned media once, binds it transactionally and retargets every instance', async () => {
 	const f = fixture(); const before = JSON.stringify([...f.composition.docs]);
 	const result = await forkComposition(viewer, f.composition, f.deps);

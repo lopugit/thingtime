@@ -20,6 +20,7 @@ import { createTransferEmoji, removeTransferEmoji } from './emojiTransfer';
 import { isTransferChatArchive, validateChatArchives, type ChatArchiveGroup } from '../../../utils/thingTransfer/chatArchive';
 import { createTransferChatArchive } from './chatArchiveTransfer';
 import { removeTransferChatArchive } from './chatArchiveDeleteTransfer';
+import { copiedPartIds } from './sharedParts';
 
 type ImportDependencies = {
   create: typeof createThing;
@@ -254,6 +255,7 @@ export const importTransfer = async (
       }, viewer, null, {
         // The file names no app, so the mark comes back without one.
         ...(thing.appWritten ? { appWritten: {} } : {}),
+        ...(thing.sharedPartIds ? { sharedPartIds: copiedPartIds(copiedPartIds(thing.sharedPartIds, files), ids) } : {}),
         ...(bound.length && inspected && !isFail(inspected) ? {
           postAttachments: { hasAny: inspected.hasAny, hasVisual: inspected.hasVisual }, afterInsert: deps.bindFiles(bound)
         } : {})

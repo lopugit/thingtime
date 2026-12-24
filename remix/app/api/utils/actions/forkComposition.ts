@@ -7,6 +7,7 @@ import { rewriteCopiedAttachmentReferences, bindCopiedTemplateMedia } from './fo
 import { compositionAttachmentIds } from './compositionMediaCore';
 import { copySharedAttachment, deleteAttachment, createReadyAttachmentPostInsertHook, createReadyAttachmentCommentInsertHook, inspectReadyAttachmentsForPost, inspectReadyAttachmentsForComment } from '../attachments/attachments';
 import { MAX_ATTACHMENTS_PER_TARGET } from '../attachments/attachmentStore';
+import { copiedPartIds, lendsAudience } from '../things/sharedParts';
 import { listForkBoundMedia } from './forkBoundMedia';
 import { resolveForkComposition } from './forkComments';
 
@@ -163,7 +164,10 @@ export const forkComposition = async (viewer: Viewer, composition: SharedComposi
 			if (doc.thingtime.includes('post')) { delete crystal.subspaceId; delete crystal.flairId; }
 			if (plan) crystal = plan.finish(doc, crystal, ids);
 			const result = await deps.create(viewer.id, { ...(comment ? { targetId: ids.get(doc.targetId!) } : {}), ...(plan ? { folderId: plan.folderFor(doc.shareId) } : {}), shareId: ids.get(doc.shareId), thingtime: doc.thingtime, crystal, extended: doc.extended, acl: ['tt:user'], tags: doc.tags }, viewer, null,
-				{ appWritten: doc.appWritten, postAttachments: { hasAny: inspected.hasAny, hasVisual: inspected.hasVisual },
+				{ appWritten: doc.appWritten,
+					...(doc.sharedPartIds ? { sharedPartIds: copiedPartIds([...doc.sharedPartIds, ...docs.filter((part) => lendsAudience(doc, part)).map((part) => part.shareId)]
+						.filter((id) => doc.ownerId === viewer.id || ids.has(id)), ids) } : {}),
+					postAttachments: { hasAny: inspected.hasAny, hasVisual: inspected.hasVisual },
 					...(boundFiles.length ? { afterInsert: (comment ? deps.bindComment : deps.bind)(boundFiles) } : {}) });
 			if (isFail(result)) throw new Error(result.error);
 			created.push(result.doc.shareId);

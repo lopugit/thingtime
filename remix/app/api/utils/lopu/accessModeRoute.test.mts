@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 const owner = { id: 'owner', username: 'owner', accountKind: 'user' };
 let actor: any = owner, writes = 0;
-mock.module('../auth/scopedUser', { namedExports: { getScopedUser: async () => owner } });
+mock.module('../auth/scopedUser', { namedExports: { getScopedUser: async () => owner, getScopedActor: async () => ({ user: owner, kind: 'account' }), scopedActorLive: async () => true } });
 mock.module('../auth/getCurrentUser', { namedExports: { getCurrentUser: async () => actor } });
 mock.module('../rateLimit/enforce', { namedExports: { enforceRateLimit: async () => ({ allowed: true }), rateLimitedResponseInit: () => ({ status: 429 }) } });
 mock.module('./access', { namedExports: { assertLopuAccess: async () => ({ ok: true }), resolveLopuBilling: () => 'free', lopuAccessResponse: () => new Response('', { status: 403 }), LOPU_GUEST_CODE: 'guest', LOPU_GUEST_ERROR: 'guest' } });

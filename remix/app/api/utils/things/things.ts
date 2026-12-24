@@ -261,6 +261,13 @@ export type ThingDoc = {
   /** Server only: an app's run wrote this row (things/appDataMembership.ts). An
    * empty value means that the app is no longer known, as after an import. */
   appWritten?: AppWritten;
+  /** Server only, see things/sharedParts.ts: the parts of the same owner that
+   * readers of this document may read through it, and the tokens that saved it.
+   * Absent = every part. */
+  sharedPartIds?: string[];
+  sharedPartTokens?: string[];
+  /** Server only, set once: the token with a read limit that created this Thing. */
+  limitedCreator?: string;
   tags?: string[];
   // Token grants: tt:token/<id> entries naming the personal-access-token
   // sessions (auth/patTokens.ts) whose sandboxed mutations may touch this
@@ -589,7 +596,7 @@ export type PublicThing = AppDataMark & {
 export type Viewer = {
   id: string;
   username?: string | null;
-  pat?: { tokenId: string; onlyCreatedThings: boolean; sandboxReads?: boolean; visibility?: 'all' | 'public' | 'private' | 'hidden'; createOnly?: true } | null;
+  pat?: { tokenId: string; onlyCreatedThings: boolean; sandboxReads?: boolean; visibility?: 'all' | 'public' | 'private' | 'hidden'; createOnly?: true; noReads?: true } | null;
   friendIds?: ReadonlySet<string>;
   // external-account shareIds the viewer holds connections links to — serves
   // LEGACY tt:extacct/ audiences; loaded LAZILY (ensureExtAccountIds) only
@@ -1049,6 +1056,7 @@ export const viewerOf = (
                 onlyCreatedThings: pat.onlyCreatedThings === true,
                 ...(pat.sandboxReads === true ? { sandboxReads: true } : {}),
                 ...(pat.scopes && !patScopeCovers(pat.scopes, 'things.update') ? { createOnly: true as const } : {}),
+                ...(pat.scopes && !patScopeCovers(pat.scopes, 'things.read') ? { noReads: true as const } : {}),
                 visibility:
                   pat.visibility === 'public' || pat.visibility === 'private' || pat.visibility === 'hidden' ? pat.visibility : 'all'
               }
@@ -1509,6 +1517,8 @@ export type CreateThingHooks = {
 	executionHold?: ContentExecutionHold;
 	/** Trusted: an app's run writes this Thing, or it copies one that an app wrote. */
 	appWritten?: AppWritten;
+	/** Trusted: the record that the copied or restored Thing had (sharedParts.ts). */
+	sharedPartIds?: string[];
 	uniqueKeys?: Binary[];
 	transaction?: ThingWriteTransaction;
 	timelineCapture?: ThingMutationCapture;
@@ -1763,6 +1773,11 @@ export const createThing = async (
   // makes an unlisted thing reachable (canView honors it while acl says hidden)
   const linkKey = acl.includes(ACL_HIDDEN) ? generateLinkKey() : null;
 
+  // A copy or a file brings its own record. A limited token gets the one that this save checks.
+  const parts = hooks.sharedPartIds && !namesAreLimited(viewer) ? { sharedPartIds: hooks.sharedPartIds } :
+    await sharedPartsFor(viewer, { shareId: shareId || randomUUID(), ownerId, thingtime: validated.thingtime, crystal: {}, acl } as unknown as ThingDoc, validated.crystal);
+  if (isFail(parts)) return parts;
+
   const folderAssignment = await resolveFolderAssignment(ownerId, input.folderId, validated.thingtime, hooks.transaction?.session);
   if (isFail(folderAssignment)) return folderAssignment;
   if (validated.thingtime.includes('folder') && validated.crystal.builderApp === true && folderAssignment.folderId)
@@ -1824,6 +1839,8 @@ export const createThing = async (
     updatedAt: now,
 		...(hooks.executionHold ? { executionHold: contentExecutionHold(hooks.executionHold) } : {}),
 		...(hooks.appWritten ? { appWritten: hooks.appWritten } : {}),
+		...parts,
+		...(namesAreLimited(viewer) ? { limitedCreator: viewer!.pat!.tokenId } : {}),
 		...(hooks.uniqueKeys?.length ? { uniqueKeys: hooks.uniqueKeys } : {}),
 		...(app ? appNamespaceStamp(app, sizeBytes) : {}),
 		...(hooks?.sourceDeviceId ? { sourceDeviceId: hooks.sourceDeviceId } : {})
@@ -3293,6 +3310,8 @@ const mutateThingAclEntries = async (viewer: Viewer, id: string, input: readonly
     // An audience change is also an update, and pages answer by their last update.
     const nameHeld = await limitedNameFail(viewer, null, before.ownerId, thingtimeOf(before), crystalOf(before), before);
     if (nameHeld) throw new StorageMutationError(nameHeld.status, 'storage_conflict', nameHeld.error);
+    const parts = family === 'audience' ? await sharedPartsFor(viewer, before, crystalOf(before), (current) => remove ? current.filter((entry) => !parsed.includes(entry)) : [...current, ...parsed]) : {};
+    if (isFail(parts)) throw new StorageMutationError(parts.status, 'storage_conflict', parts.error);
     if (options.expectedAclRevision !== undefined && options.expectedAclRevision !== ((before as any)[fields.revision] || null))
       throw new StorageMutationError(409, 'storage_conflict', 'The audience changed after this edit was prepared');
     if (options.expectedAclGeneration !== undefined && options.expectedAclGeneration !== ((before as any)[fields.generation] || null) &&
@@ -3307,7 +3326,7 @@ const mutateThingAclEntries = async (viewer: Viewer, id: string, input: readonly
     const timelineBefore = capture && before.ownerId !== 'system' ? { ...before, acl: await readStoredAclEntries(things, before, session), aclGeneration: undefined } : null;
     const updatedAt = nextAclUpdatedAt(before.updatedAt);
     // Run grants leave the audience, its write fence and token grants untouched.
-    const doc = { ...before, updatedAt, ...(fields.value ? { aclWriteFenceAfter: updatedAt } : {}) };
+    const doc = { ...before, ...parts, updatedAt, ...(fields.value ? { aclWriteFenceAfter: updatedAt } : {}) };
     if ((doc as any)[fields.generation] !== undefined && (typeof (doc as any)[fields.generation] !== 'string' || !(doc as any)[fields.generation])) throw new StorageMutationError(409, 'storage_conflict', 'Grant generation is unavailable. Refresh and retry.');
     if ((doc as any)[fields.generation] === undefined) {
       await replaceRelationalAcl(things, doc, grantBaseline(before, family), session, family);
@@ -3348,7 +3367,7 @@ const mutateThingAclEntries = async (viewer: Viewer, id: string, input: readonly
     (doc as any)[fields.revision] = randomUUID();
     // Touching the exact root serializes grants with replacements/deletion.
     const updated = await things.updateOne({ _id: before._id, updatedAt: before.updatedAt, tokenAclRevision: before.tokenAclRevision || { $exists: false } }, {
-      $set: { ...(fields.value ? { [fields.value]: (doc as any)[fields.value], aclWriteFenceAfter: doc.aclWriteFenceAfter } : {}), [fields.generation]: revision, [fields.revision]: (doc as any)[fields.revision], [fields.count]: count, ...(family === 'audience' ? { aclLegacyRevision: doc.aclLegacyRevision === true, aclBaseline: doc.aclBaseline, aclBaselineVersion: doc.aclBaselineVersion } : {}), updatedAt: doc.updatedAt },
+      $set: { ...(fields.value ? { [fields.value]: (doc as any)[fields.value], aclWriteFenceAfter: doc.aclWriteFenceAfter } : {}), [fields.generation]: revision, [fields.revision]: (doc as any)[fields.revision], [fields.count]: count, ...(family === 'audience' ? { aclLegacyRevision: doc.aclLegacyRevision === true, aclBaseline: doc.aclBaseline, aclBaselineVersion: doc.aclBaselineVersion } : {}), ...parts, updatedAt: doc.updatedAt },
       ...(family === 'run' ? {} : { $unset: family === 'audience' ? { visibility: '' } : { createdByTokenId: '' } })
     }, { session });
     if (!updated.matchedCount) throw new StorageMutationError(409, 'storage_conflict', 'The Thing changed while its audience was being updated');
@@ -4709,6 +4728,59 @@ const visibleThingsWindow = async (
 
 /** Whether an access token narrows what this viewer reads. */
 export const tokenLimitsReads = (viewer: Viewer): boolean => !!patVisibilityOf(viewer) || !!tokenReadFenceOf(viewer);
+
+/** Whether an access token cannot read all that its owner can, so it may only
+ * name the parts that it can read itself. */
+const namesAreLimited = (viewer: Viewer): boolean => tokenLimitsReads(viewer) || !!viewer?.pat?.noReads;
+
+/** Whether this person or token may name a Thing in a document that others read. */
+export const mayNamePart = async (viewer: Viewer, doc: ThingDoc): Promise<boolean> => {
+  if (!namesAreLimited(viewer)) return canViewInherited(doc, viewer);
+  // What everybody can read is no secret, whatever audience the token is held to.
+  if (await canViewInherited({ ...doc }, { id: '' })) return true;
+  return (!viewer!.pat!.noReads || (await tokenAclAllows(doc, viewer!.pat!.tokenId))) &&
+    !(await patVisibilityBlocksDoc(viewer, doc)) && canViewInherited(doc, viewer);
+};
+
+const NAMES_PARTS = ['webpage', 'component', 'action', 'schema', 'data'];
+/** Every document under this one, at any depth, that takes its audience from it. */
+async function* attachedDocuments(root: ThingDoc): AsyncGenerator<ThingDoc> {
+  const things = await getThingsCollection(), seen = new Set([root.shareId]);
+  for (let above = [root.shareId]; above.length; ) {
+    const next: string[] = [];
+    for (let at = 0; at < above.length; at += 250) {
+      const cursor = things.find({ targetId: { $in: above.slice(at, at + 250) }, ...aclMarkerClause(ACL_INHERIT) } as any);
+      for await (const doc of cursor as any as AsyncIterable<ThingDoc>) {
+        if (seen.has(doc.shareId)) continue;
+        seen.add(doc.shareId);
+        next.push(doc.shareId);
+        if (thingtimeOf(doc).some((kind) => NAMES_PARTS.includes(kind))) yield doc;
+      }
+    }
+    above = next;
+  }
+}
+
+/** What sharedParts.ts records with this save, or why the token may not save it.
+ * `audience` gives the saved audience from the current one. */
+const sharedPartsFor = async (viewer: Viewer, doc: ThingDoc, crystal: Record<string, unknown>, audience?: (current: string[]) => string[]): Promise<Fail | Pick<ThingDoc, 'sharedPartIds' | 'sharedPartTokens'>> => {
+  const token = namesAreLimited(viewer) && viewer!.id === doc.ownerId ? viewer : null;
+  const names = thingtimeOf(doc).some((kind) => NAMES_PARTS.includes(kind));
+  if (!token && !(names && doc.sharedPartIds)) return {};
+  const { recordSharedParts } = await import('../actions/sharedComposition');
+  // The document may reach new readers, so the token answers for every part of it.
+  const current = token && audience ? await readAllThingAclEntries(doc) : [], next = token && audience ? audience(current) : [];
+  const excludes = (entry: string) => entry.startsWith('-');
+  const widens = next.some((entry) => entry !== ACL_OWNER && !excludes(entry) && !current.includes(entry)) || current.some((entry) => excludes(entry) && !next.includes(entry));
+  const reader = token && (await withFriendIds(token));
+  // What is attached to it reaches the same readers.
+  if (reader && widens) for await (const attached of attachedDocuments(doc)) {
+    if (attached.ownerId !== doc.ownerId) continue;
+    const checked = await recordSharedParts(reader, attached, crystalOf(attached), true);
+    if (isFail(checked)) return checked;
+  }
+  return names ? recordSharedParts(reader, doc, crystal, widens) : {};
+};
 
 /** Direct queries over stored Things (Action steps) that keep an access
  * token's read limits: the audience clause and the per-row check of listThings.
@@ -6314,6 +6386,9 @@ export const updateThing = async (
   // boundary in either direction (publishing private data, or hiding public)
   if (!acl.includes(ACL_INHERIT) && patVisibilityBlocksAcl(viewer, acl)) return patVisibilityFail(viewer);
 
+  const parts = await sharedPartsFor(viewer, doc, validated.crystal, input.acl !== undefined || input.visibility !== undefined ? () => acl : undefined);
+  if (isFail(parts)) return parts;
+
   // Entering hidden mints a FRESH link key — links that circulated during an
   // earlier hidden period must never resurrect on re-hide. Leaving hidden
   // keeps the field (inert: canView only honors it while acl says hidden).
@@ -6428,6 +6503,7 @@ export const updateThing = async (
     ...(nextLinkKey ? { linkKey: nextLinkKey } : {}),
     updatedAt: now,
     ...(options.appWritten ? { appWritten: options.appWritten } : {}),
+    ...parts,
     ...(nextSubspacePrivate === true ? { subspacePrivate: true } : {}),
 		...(storageScope ? { appId: storageScope.appId } : {}),
 		...(isBillable || storageScope ? { sizeBytes: newSize } : {}),
