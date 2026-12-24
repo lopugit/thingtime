@@ -2837,7 +2837,8 @@ is fixed, and cite the checklist you ran in the PR description.
 
 - [ ] `send-to-lopu` on `/api/v1/lopu/recordings` needs the owner's session, as
   `/api/v1/things/actions` does: an access token and a connected app get 401
-  and queue nothing. The owner's session and the paired Watch queue it
+  and queue nothing. The owner's session and the paired Watch
+  (on its own route) queue it
   (`recordingTranscriptRoute.test.mts`).
 - [ ] Recording transcript quotes: verify real Watch attachments and comments
   using inherited ACLs beneath their private parent; sharing the parent or
