@@ -16,11 +16,30 @@ import {
 	packTimelineBranchRecord
 } from './branchEnvelope.ts';
 
+const PUBLISHED_VERSION = 'Published version';
+
 export const isPublishedTimelineEvent = (entry: TimelineEntry) =>
 	entry.event.mode === 'revision' &&
 	entry.event.source !== 'client' &&
 	entry.event.branchId === 'main' &&
 	!entry.event.thingId.startsWith(TIMELINE_RESERVED_PREFIX);
+
+/** Names the limited credentials that made or deleted the Thing which `thingId`
+ * had. The next change of the Published head removes them. */
+export const recordIdReturnsTo = (things: any, ownerId: string, thingId: string, credentials: string[], session: any) =>
+	things.updateOne({ shareId: timelineBranchHeadThingId(ownerId, 'main', thingId), ownerId }, { $set: { returnsTo: credentials } }, { session });
+
+/** Whether a Thing already had this id, so that `ownerId` may not choose it for
+ * a new one. The id stays with the accounts whose Things had it. There, a limited
+ * credential may use it for what this credential made or deleted. */
+export async function chosenIdWasUsed(things: any, ownerId: string, thingId: string, credential: string | null, session: any): Promise<boolean> {
+	const rows = await things
+		.find({ targetId: thingId, thingtime: TIMELINE_BRANCH_HEAD_KIND, 'crystal.name': PUBLISHED_VERSION }, { session, projection: { shareId: 1, ownerId: 1, returnsTo: 1 } })
+		.toArray();
+	const heads = rows.filter((row: any) => row.shareId === timelineBranchHeadThingId(row.ownerId, 'main', thingId));
+	const own = heads.find((head: any) => head.ownerId === ownerId);
+	return own ? !!credential && !own.returnsTo?.includes(credential) : heads.length > 0;
+}
 
 /** The same canonical branch/head records as private variations. One head per
  * Thing survives deletion; no target, branch or folder accumulates history IDs.
@@ -80,7 +99,7 @@ export async function recordPublishedTimelineHead(things: any, entry: TimelineEn
 	if (current) {
 		const changed = await things.updateOne(
 			{ shareId: headId, ownerId, branchRevision: current.revision },
-			{ $set: { ...packTimelineBranchRecord(head), branchRevision: head.revision, updatedAt: new Date(updatedAt) } },
+			{ $set: { ...packTimelineBranchRecord(head), branchRevision: head.revision, updatedAt: new Date(updatedAt) }, $unset: { returnsTo: '' } },
 			{ session }
 		);
 		if (changed.matchedCount !== 1) throw new StorageMutationError(409, 'storage_conflict', 'Published history changed during this operation.');
@@ -92,7 +111,7 @@ export async function recordPublishedTimelineHead(things: any, entry: TimelineEn
 				thingtime: [TIMELINE_BRANCH_HEAD_KIND],
 				parentId: branchShareId,
 				targetId: event.thingId,
-				crystal: { name: 'Published version', targetId: branchShareId, linkKind: TIMELINE_BRANCH_HEAD_KIND },
+				crystal: { name: PUBLISHED_VERSION, targetId: branchShareId, linkKind: TIMELINE_BRANCH_HEAD_KIND },
 				branchRevision: head.revision,
 				createdAt: new Date(receipt.position),
 				updatedAt: new Date(updatedAt),

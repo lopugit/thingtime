@@ -21,6 +21,7 @@ import { idIsHeldName } from './thingNames';
 import { ownerFileSyncUploadOrigin, type FileSyncUploadOrigin } from '../../../fileSync/uploadOrigin';
 import { decodeDiscussionCursor, encodeDiscussionCursor, discussionCursorConfigured } from './discussionCursor';
 import { newThingMutationCapture, recordThingMutation, recordFolderPlacement, type ThingMutationCapture } from '../timeline/recordMutation';
+import { chosenIdWasUsed } from '../timeline/publishedHead';
 import { lockFolderDestination, MAX_FOLDER_DEPTH } from './folderPlacement';
 import { isFolderThing, folderThingMatch } from '../../../schemas/folderThing';
 import { postThingReferences, type PostThingReference } from '../../../components/Feed/postThingReferences';
@@ -874,6 +875,8 @@ const FEATURE_PROJECTION = {
 export type Fail = { ok: false; status: number; error: string };
 export const fail = (status: number, error: string): Fail => ({ ok: false, status, error });
 
+/** What a create answers when another Thing has, or had, the chosen id. */
+const ID_TAKEN = 'Post already exists';
 const storageMutationFail = (error: unknown): Fail | null => (error instanceof StorageMutationError ? fail(error.status, error.message) : null);
 
 const storedThingSizeBytes = (doc: Pick<ThingDoc, 'sizeBytes' | 'crystal' | 'extended' | 'tags'>): number =>
@@ -1678,6 +1681,7 @@ export const createThing = async (
     ? input.shareId
     : sanitizeShareId(input.shareId);
   if (isFail(shareId)) return shareId;
+  const credential = limitedCredential(viewer, app);
   const nameHeld = await limitedNameFail(viewer, app, ownerId, validated.thingtime, validated.crystal, null, shareId);
   if (nameHeld) return nameHeld;
   if (shareId && (await idIsHeldName(ownerId, validated.thingtime, shareId))) {
@@ -1861,7 +1865,7 @@ export const createThing = async (
 		...(hooks.executionHold ? { executionHold: contentExecutionHold(hooks.executionHold) } : {}),
 		...(hooks.appWritten ? { appWritten: hooks.appWritten } : {}),
 		...parts,
-		...(namesAreLimited(viewer) || changesAreLimited(viewer) ? { limitedCreator: viewer!.pat!.tokenId } : {}),
+		...(credential && !app ? { limitedCreator: credential } : {}),
 		...(hooks.uniqueKeys?.length ? { uniqueKeys: hooks.uniqueKeys } : {}),
 		...(app ? appNamespaceStamp(app, sizeBytes) : {}),
 		...(hooks?.sourceDeviceId ? { sourceDeviceId: hooks.sourceDeviceId } : {})
@@ -1910,8 +1914,11 @@ export const createThing = async (
 
 	const timelineCapture = ownerId !== 'system' && !app?.sandbox && !hooks.recordsOwnHistory ? hooks.timelineCapture ?? newThingMutationCapture(viewer?.id ?? ownerId) : null;
   try {
-		if (doc.sharesPostAudience || billable || registeredApp || target || doc.folderId || hooks.afterInsert || timelineCapture || hooks.transaction || partitionAcl(acl, doc.appId).relational.length || tokenAclDoc.length) {
+		const chosenId = !!shareId && ownerId !== 'system';
+		if (chosenId || doc.sharesPostAudience || billable || registeredApp || target || doc.folderId || hooks.afterInsert || timelineCapture || hooks.transaction || partitionAcl(acl, doc.appId).relational.length || tokenAclDoc.length) {
 			const write = async (session: any) => {
+				// The answer for an id that a Thing has now (the duplicate key below).
+				if (chosenId && await chosenIdWasUsed(things, ownerId, doc.shareId, credential, session)) throw new StorageMutationError(409, 'storage_conflict', ID_TAKEN);
 				if (doc.folderId) await lockFolderDestination(things, ownerId, doc.folderId, session, isFolderThing(doc) ? doc.shareId : undefined);
 				if (billable) await applyUserStorageDelta(ownerId, sizeBytes, session);
 				if (registeredApp) await applyAppStorageDeltaTransaction(registeredApp, sizeBytes, session);
@@ -1956,7 +1963,7 @@ export const createThing = async (
       // rather than risk refunding bytes for a document that was committed.
 			if (app?.sandbox) await refundAppStorage(app, sizeBytes);
       const keys = Object.keys(err?.keyPattern || {});
-      if (!keys.length || keys.includes('shareId')) return fail(409, 'Post already exists');
+      if (!keys.length || keys.includes('shareId')) return fail(409, ID_TAKEN);
       if (keys.includes('crystal.emoji')) return fail(409, 'Post already exists');
       // uniqueKeys collisions (username taken, email registered, …) — the
       // dedicated utils translate this into their own friendlier message
@@ -4781,6 +4788,10 @@ const namesAreLimited = (viewer: Viewer): boolean => tokenLimitsReads(viewer) ||
 /** Whether an access token cannot change all that its owner can. */
 const changesAreLimited = (viewer: Viewer): boolean => !!viewer?.pat?.createOnly || !!patSandboxOf(viewer);
 
+/** The app that holds only its own data, or the token with a limit; null for any other caller. */
+const limitedCredential = (viewer: Viewer, app: AppLens): string | null =>
+  app?.appId ?? (namesAreLimited(viewer) || changesAreLimited(viewer) ? viewer!.pat!.tokenId : null);
+
 /** Whether this person or token may name a Thing in a document that others read. */
 export const mayNamePart = async (viewer: Viewer, doc: ThingDoc): Promise<boolean> => {
   if (!namesAreLimited(viewer)) return canViewInherited(doc, viewer);
@@ -5875,8 +5886,8 @@ const deleteThingCandidatesInSession = async (docs: ThingDoc[], session: any): P
 
 // Stable operation identities live outside retryable transaction callbacks.
 // The exact deleted before-image, not the discovery candidate, is recorded.
-const deletionTimeline = (docs: ThingDoc[], actorId?: string) => {
-	const captures = new Map(docs.filter(doc => doc.ownerId && doc.ownerId !== 'system' && doc.shareId && storageSandboxState(doc) !== 'sandbox').map(doc => [cascadeNodeKey(doc), newThingMutationCapture(actorId ?? doc.ownerId)]));
+const deletionTimeline = (docs: ThingDoc[], actorId?: string, credential: string | null = null) => {
+	const captures = new Map(docs.filter(doc => doc.ownerId && doc.ownerId !== 'system' && doc.shareId && storageSandboxState(doc) !== 'sandbox').map(doc => [cascadeNodeKey(doc), { ...newThingMutationCapture(actorId ?? doc.ownerId), credential }]));
 	return async (winners: ThingDoc[], session: any) => {
 		const things = await getThingsCollection();
 		for (const doc of winners) { const capture = captures.get(cascadeNodeKey(doc)); if (capture) await recordThingMutation(things, doc, null, capture, session); }
@@ -5923,9 +5934,9 @@ type CascadeDeleteBatchResult = { blocked: boolean; deleted: ThingDoc[] };
 // If a child committed after discovery, the read returns `blocked` and the
 // caller re-walks. If it races after this snapshot, createThing's transactional
 // target touch conflicts with our parent delete, so Mongo retries one side.
-const deleteCascadeBatchAtomically = async (batch: ThingDoc[], rootMongoId: unknown, actorId: string, authorization?: { viewer: Viewer; root: ThingDoc }): Promise<CascadeDeleteBatchResult> => {
+const deleteCascadeBatchAtomically = async (batch: ThingDoc[], rootMongoId: unknown, actorId: string, authorization?: { viewer: Viewer; root: ThingDoc }, credential: string | null = null): Promise<CascadeDeleteBatchResult> => {
 	const things = await getThingsCollection();
-	const recordDeleted = deletionTimeline(batch, actorId);
+	const recordDeleted = deletionTimeline(batch, actorId, credential);
 	const parentIds = [...new Set(batch.flatMap(cascadeLinkIdsOf))].sort();
 	// The root may itself point back into a corrupt descendant cycle. It is the
 	// durable retry anchor and is deleted last, so allow that one known edge;
@@ -6103,7 +6114,8 @@ export const deleteThing = async (
     ...(sandboxTokenId ? { tokenAclRevision: initial.tokenAclRevision || { $exists: false } } : {}),
 		...(isFolderThing(initial) || (hooks.expectedUpdatedAt !== undefined && hooks.expectedUpdatedAt !== null) ? { updatedAt: initial.updatedAt } : {})
 	};
-	const deleteCapture = newThingMutationCapture(viewer.id);
+	const credential = limitedCredential(viewer, app);
+	const deleteCapture = { ...newThingMutationCapture(viewer.id), credential };
 
 	try {
 		if (hooks.beforeCascade) {
@@ -6158,7 +6170,7 @@ export const deleteThing = async (
 			}
 			let rewalk = false;
 			for (const batch of cascadeDeletionBatches(descendants)) {
-				const result = await deleteCascadeBatchAtomically(batch, (initial as any)._id, viewer.id, { viewer, root: initial });
+				const result = await deleteCascadeBatchAtomically(batch, (initial as any)._id, viewer.id, { viewer, root: initial }, credential);
 				if (result.blocked) {
 					rewalk = true;
 					break;
@@ -6769,7 +6781,10 @@ export const upsertThing = async (
   const existing = await findThing(shareId);
   if (!existing) {
     const created = await createThing(ownerId, { ...input, shareId }, viewer, app, hooks);
-    if (isFail(created)) return created;
+    if (isFail(created)) {
+      // An id that this account may not choose reads like the Thing of another one.
+      return created.error === ID_TAKEN && (await findThing(shareId))?.ownerId !== ownerId ? fail(404, 'Thing not found') : created;
+    }
     const projectViewer = viewer && viewer.id === ownerId ? viewer : { id: ownerId };
     const thing = (await toPublicThings([created.doc], projectViewer))[0];
     if (app) {

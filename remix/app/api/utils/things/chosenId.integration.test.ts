@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { MongoClient } from 'mongodb';
+import { waitToRetry } from '../../../tests/waitToRetry';
 
 // A new Thing may have an id that its maker chose. An id that a Thing had stays
 // with the account of that Thing after a deletion, and a credential with a limit
@@ -17,7 +18,7 @@ const request = async (path: string, method = 'GET', body?: Json, auth: Auth = {
 		const response = await fetch(new URL(path, base), { method, headers: { 'Content-Type': 'application/json', ...auth }, ...(body ? { body: JSON.stringify(body) } : {}) });
 		const text = await response.text();
 		if (response.status !== 429) return { status: response.status, data: text.startsWith('{') ? JSON.parse(text) : {} };
-		await new Promise((resolve) => setTimeout(resolve, 1000 * (Number(response.headers.get('retry-after')) || 5)));
+		await waitToRetry(response);
 	}
 };
 const signUp = async (): Promise<Auth> => {
@@ -39,7 +40,7 @@ const crystals: Record<string, () => Json> = {
 	schema: () => ({ name: newId(), fields: [{ name: 'title', type: 'string' }] }),
 	data: () => ({ title: 'A' }),
 	folder: () => ({ name: 'Folder' }),
-	post: () => ({ text: 'Post' }),
+	post: () => ({ type: 'text', text: 'Post' }),
 	comment: () => ({ text: 'Comment' })
 };
 type Make = (auth: Auth, id: string, kind?: string, more?: Json) => Promise<Answer>;
@@ -47,7 +48,7 @@ const body = (id: string, kind: string, more: Json): Json => ({ thingtime: [kind
 const post: Make = (auth, id, kind = 'component', more = {}) => request('/api/v1/things', 'POST', body(id, kind, more), auth);
 const put: Make = (auth, id, kind = 'component', more = {}) => request('/api/v1/things', 'PUT', body(id, kind, more), auth);
 const remove = async (auth: Auth, id: string) => assert.equal((await request('/api/v1/things', 'DELETE', { id }, auth)).status, 200, 'the deletion');
-const made = (answer: Answer, id: string, label?: string) => assert.equal(answer.data.thing?.id, id, `${label ?? 'made'}: ${JSON.stringify(answer.data)}`);
+const made = (answer: Answer, id: string, label?: string) => assert.equal((answer.data.thing ?? answer.data.post)?.id, id, `${label ?? 'made'}: ${JSON.stringify(answer.data)}`);
 const deleted = async (auth: Auth, kind = 'component', more: Json = {}, by = auth) => {
 	const id = newId();
 	made(await post(auth, id, kind, more), id);

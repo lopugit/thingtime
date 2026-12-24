@@ -453,7 +453,7 @@ assert.equal(await resolved(visitor, copyId), undefined, 'the copy is the visito
 assert.equal((await run(visitor, save, { title: 'x' }, { page: copyId, appData: true })).data.ok, false, 'the author’s Action is not the copy’s');
 passed('a copy is another app');
 
-// The same public id in another account is another app.
+// The public id of a deleted app stays with its account.
 const publicId = `ad-place-${randomUUID()}`;
 const pageAt = (who: Account, blocks: any[]) => create(who, 'webpage', { name: 'Same id', blocks }, { acl: ['tt:all'], shareId: publicId });
 const first = await pageAt(author, [{ id: 'b1', type: 'component', component: component.id }]);
@@ -462,14 +462,11 @@ assert.equal((await agree(visitor, true, publicId)).status, 200);
 const firstFolder = (await resolved(visitor, publicId)).folderId;
 await good(author, '/api/v1/things', { id: publicId }, 'DELETE');
 const taker = await register('taker');
-const takerSchema = await create(taker, 'schema', { name: `ad-taker-${randomUUID().slice(0, 6)}`, fields: [{ name: 'title', type: 'string' }] });
-const takerAction = await create(taker, 'action', { name: 'Take', actionKey: `ad-${randomUUID()}`, appData: true, inputs: [], steps: [{ op: 'things.create', schema: takerSchema.id, values: { title: 'taken' } }], capabilities: [{ capability: 'things.create', schemas: [takerSchema.id] }] });
-const takerPart = await create(taker, 'component', { name: 'Take', componentKey: `ad-${randomUUID()}`, render: { tag: 'button', ttAction: takerAction.id, children: ['Take'] } });
-await pageAt(taker, [{ id: 'b1', type: 'component', component: takerPart.id }]);
-assert.deepEqual([(await resolved(visitor, publicId)).agreed, (await resolved(visitor, publicId)).folderId], [false, null]);
-assert.equal((await agree(visitor, true, publicId)).status, 200);
-assert.notEqual((await resolved(visitor, publicId)).folderId, firstFolder);
-passed('another account that reuses a deleted app’s public id gets another folder');
+const taken = await send(taker, '/api/v1/things', { thingtime: ['webpage'], crystal: { name: 'Same id', blocks: [] }, acl: ['tt:all'], shareId: publicId });
+assert.equal(taken.status, 409);
+assert.equal((await send(visitor, `/api/v1/webpages/resolve?id=${publicId}`)).status, 404);
+assert.equal((await inside(visitor, firstFolder)).length, 0);
+passed('another account cannot use a deleted app’s public id');
 
 // Other people's run records never hold the author's Action back.
 const visitorRuns = async () => (await good(visitor, `/api/v1/actions/runs?action=${list.id}`)).runs.length;
