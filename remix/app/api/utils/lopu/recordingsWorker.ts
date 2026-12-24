@@ -1,3 +1,4 @@
+import { savedTextHash } from '~/utils/ownerEdit';
 import { randomUUID } from 'node:crypto';
 import { getHomeThingsCollection, withHomeMongoTransaction } from '../mongodb/collections';
 import { runWithMongoEndpoint } from '../mongodb/endpoint';
@@ -39,7 +40,7 @@ const assertActive = async (job: any) => {
 
 // This hook commits the content, quota charge, and job checkpoint together.
 // A process dying after commit cannot recreate a comment/todo on its next run.
-const checkpointHook = (job: any, state: RecordingJobState, reminder?: { id: string; title: string }) => async (_doc: unknown, session: any) => {
+const checkpointHook = (job: any, state: RecordingJobState, reminder?: { id: string; title: string }) => async (doc: any, session: any) => {
 	await assertPersonalRecordingJob(job, session);
 	const things = await getHomeThingsCollection();
 	const source = await recordingSource(job, session);
@@ -63,7 +64,11 @@ const checkpointHook = (job: any, state: RecordingJobState, reminder?: { id: str
 	const updated = await things.updateOne(
 		{ shareId: job.shareId, lease: job.lease },
 		{
-			$set: { secure: recordingStateBlob(state), updatedAt: new Date() }
+			$set: {
+				secure: recordingStateBlob(state),
+				...(state.commentIds.includes(doc.shareId) ? { [`transcriptHashes.${doc.shareId}`]: await savedTextHash(doc.crystal.text) } : {}),
+				updatedAt: new Date()
+			}
 		},
 		{ session }
 	);
