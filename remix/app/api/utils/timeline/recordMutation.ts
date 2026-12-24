@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { copyBoundedJson } from '../../../utils/boundedJson.ts';
 import { TIMELINE_RESERVED_PREFIX, parseTimelineEvent, type TimelineEvent, type TimelineSnapshot } from '../../../timeline/contract.ts';
 import { appendTimelineEvent } from './repository.ts';
+import { recordIdReturnsTo } from './publishedHead.ts';
 import { MAX_STORABLE_NESTING, isProtectedThingtime } from '../../../schemas/registry.ts';
 import { currentContentStorageSizeBytes, thingStorageSizeBytes, StorageMutationError } from '../storage/storageCore.ts';
 import { markUserStorageNeedsReconcile, retainDeletedThingStorage } from '../storage/userStorage';
@@ -53,6 +54,8 @@ export type ThingMutationCapture = {
 	operation?: TimelineEvent['operation'];
 	parentIds?: string[];
 	branchId?: string;
+	/** The limited credential that makes this change (`limitedCredential` in things.ts). */
+	credential?: string | null;
 	now: Date;
 };
 
@@ -121,6 +124,10 @@ export async function recordThingMutation(things: any, before: any, after: any, 
 		else await retainDeletedThingStorage(ownerId, bytes, session);
 	} } : {});
 	await storeTimelineSnapshotParts(things, parts, session, capture.now);
+	if (before && !after) {
+		const credentials = [...new Set([before.appId || before.limitedCreator, capture.credential].filter((id): id is string => !!id))];
+		if (credentials.length) await recordIdReturnsTo(things, before.ownerId, before.shareId, credentials, session);
+	}
 	if (after) {
 		const result = await things.updateOne({ shareId: after.shareId, ownerId: after.ownerId }, { $set: { timelineHeadId: event.id } }, { session });
 		if (result.matchedCount !== 1) throw new Error('Timeline mutation lost its Thing');

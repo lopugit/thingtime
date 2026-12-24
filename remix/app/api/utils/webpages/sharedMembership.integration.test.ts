@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { waitToRetry } from '../../../tests/waitToRetry';
 
 // What a shared page includes, through the real API of a disposable local stack.
 //   TT_SHARED_TEST_URL=http://127.0.0.1:<nitro> node --import tsx --test <this file>
@@ -16,7 +17,7 @@ const request = async (path: string, method = 'GET', body?: unknown, account?: A
 		});
 		const data = await response.json();
 		if (response.status !== 429) return { status: response.status, data, cookie: response.headers.getSetCookie().map((line) => line.split(';')[0]).join('; ') };
-		await new Promise((resolve) => setTimeout(resolve, 1000 * (Number(response.headers.get('retry-after')) || 30)));
+		await waitToRetry(response, 30);
 	}
 };
 

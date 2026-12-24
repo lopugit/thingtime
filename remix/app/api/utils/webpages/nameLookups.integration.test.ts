@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { ALL_SUITES } from '../../../schemas/appSuites/index';
 import { materializeSuite } from '../../../schemas/behaviourSuites';
+import { waitToRetry } from '../../../tests/waitToRetry';
 
 // A stored reference is an id or a name. Which Thing it means: one with that id
 // of the same owner or of Thingtime, then the name, then an id of anybody. Needs a
@@ -17,7 +18,7 @@ const request = async (path: string, method = 'GET', body?: Json, auth: Auth = {
 		const response = await fetch(new URL(path, base), { method, headers: { 'Content-Type': 'application/json', ...auth }, ...(body ? { body: JSON.stringify(body) } : {}) });
 		const text = await response.text();
 		if (response.status !== 429) return { status: response.status, data: text.startsWith('{') ? JSON.parse(text) : {} };
-		await new Promise((resolve) => setTimeout(resolve, 1000 * (Number(response.headers.get('retry-after')) || 5)));
+		await waitToRetry(response);
 	}
 };
 const signUp = async (): Promise<{ auth: Auth; username: string }> => {

@@ -314,6 +314,16 @@ page that it did not make: the answer is 403 (`api.things-update` 1.46.5 too). I
 can still change the content, and it can rename what it made. Code:
 `remix/app/api/utils/things/nameOrder.ts`.
 
+## Choosing the id of a new Thing
+
+A create may name the id of the new Thing. The id of a deleted Thing stays with
+its account (`api.things` 1.87.1). Another account gets the answer of an id that
+is in use: POST 409, PUT 404. The owner, and a token without a limit, can create
+it again or recover it from History. A limited token, or an app that holds only
+its own data, can use the id again for a Thing that it made, or deleted and may
+also change. Leave the id out to get a new one. Code: `chosenIdWasUsed` in
+`remix/app/api/utils/timeline/publishedHead.ts`.
+
 ## What a limited token may reference
 
 A page, Component or Action shares its owner's parts with its readers. A token

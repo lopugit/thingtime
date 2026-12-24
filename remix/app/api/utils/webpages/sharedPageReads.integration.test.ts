@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { MongoClient } from 'mongodb';
+import { waitToRetry } from '../../../tests/waitToRetry';
 
 // How often a visit to a shared page reads the database, through the real API of
 // a disposable local stack. The second variable is that stack's own database,
@@ -22,7 +23,7 @@ test('database reads of a shared page', { skip: !(base && mongo) && 'Set TT_SHAR
 			});
 			const data = await response.json();
 			if (response.status !== 429) return { status: response.status, data, cookie: response.headers.getSetCookie().map((line) => line.split(';')[0]).join('; ') };
-			await new Promise((resolve) => setTimeout(resolve, 1000 * (Number(response.headers.get('retry-after')) || 30)));
+			await waitToRetry(response, 30);
 		}
 	};
 	const signUp = async (): Promise<Account> => {
