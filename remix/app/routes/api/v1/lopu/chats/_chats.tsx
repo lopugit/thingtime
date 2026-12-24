@@ -5,10 +5,11 @@ import { isLopuAccessActor } from '~/api/utils/lopu/accessMode';
 import { getCurrentUser } from '~/api/utils/auth/getCurrentUser';
 import { json, readJsonBody, requireJsonContentType } from '~/api/http';
 
-import { getScopedActor, getScopedUser } from '~/api/utils/auth/scopedUser';
+import { getScopedActor } from '~/api/utils/auth/scopedUser';
+import { chatReach, readableChats } from '~/api/utils/lopu/credentialReach';
 import { assertLopuAccess, LOPU_GUEST_CODE, LOPU_GUEST_ERROR, lopuAccessResponse, resolveLopuBilling } from '~/api/utils/lopu/access';
 import { hasLopuChatProviderConfigured, lopuChatProviderMode } from '~/api/utils/lopu/chat';
-import { createLopuChat, findLopuDirectChat, listLopuChats, openLopuDirectChat } from '~/api/utils/messenger/lopuChats';
+import { createLopuChat, findLopuDirectChat, listLopuChats, lopuDirectChatId, openLopuDirectChat } from '~/api/utils/messenger/lopuChats';
 import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
 
 const objectBody = (body: unknown): Record<string, unknown> =>
@@ -28,7 +29,7 @@ export const chatWriteLimitError = (limit: { unavailable?: boolean }): string =>
 // lastMessage preview, membership) so the messenger sidebar and the Lopu
 // page render them from one projection.
 export const loader = async ({ request }: { request: Request }) => {
-	const user = await getScopedUser(request, 'lopu.chat');
+	const actor = await getScopedActor(request, 'lopu.chat'), user = actor?.user;
 	if (!user) {
 		return json({ ok: false, error: 'Unauthorized' }, { status: 401 });
 	}
@@ -37,7 +38,7 @@ export const loader = async ({ request }: { request: Request }) => {
 		return json({ ok: false, error: 'Slow down a little 🌸' }, rateLimitedResponseInit(limit));
 	}
 	const params = new URL(request.url).searchParams;
-	const result = await listLopuChats(user.id, { limit: params.get('limit') });
+	const result = await listLopuChats(user.id, { limit: params.get('limit'), allowed: readableChats(actor) });
 	if (result.ok === false) {
 		return json({ ok: false, error: result.error }, { status: result.status });
 	}
@@ -69,6 +70,8 @@ export const action = async ({ request }: { request: Request }) => {
 	if (body.direct !== undefined && typeof body.direct !== 'boolean') return json({ ok: false, error: 'direct must be a boolean' }, { status: 400 });
 	const direct = body.direct === true;
 	if (direct) {
+		const outside = await chatReach(actor, lopuDirectChatId(user.id));
+		if (outside) return json({ ok: false, error: outside.error }, { status: outside.status });
 		const found = await findLopuDirectChat(user.id);
 		if (found) return found.ok === false ? json({ ok: false, error: found.error }, { status: found.status }) : json(found);
 	}

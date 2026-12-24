@@ -1,6 +1,7 @@
 import { json, readJsonBody } from '~/api/http';
 
-import { getScopedUser } from '~/api/utils/auth/scopedUser';
+import { getScopedActor } from '~/api/utils/auth/scopedUser';
+import { chatReach } from '~/api/utils/lopu/credentialReach';
 import { deleteLopuChat } from '~/api/utils/messenger/lopuChats';
 import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
 import { chatWriteLimitError, requireJsonContentType } from '../_chats';
@@ -9,7 +10,7 @@ import { chatWriteLimitError, requireJsonContentType } from '../_chats';
 // its membership, every message and their reactions in one accounted
 // transaction (bound attachments release their objects first).
 export const action = async ({ request }: { request: Request }) => {
-	const user = await getScopedUser(request, 'lopu.chat');
+	const actor = await getScopedActor(request, 'lopu.chat'), user = actor?.user;
 	if (!user) {
 		return json({ ok: false, error: 'Unauthorized' }, { status: 401 });
 	}
@@ -21,6 +22,8 @@ export const action = async ({ request }: { request: Request }) => {
 	if (unsupported) return unsupported;
 	const body = await readJsonBody(request, 16 * 1024);
 	const input = body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
+	const outside = await chatReach(actor, input.chatId);
+	if (outside) return json({ ok: false, error: outside.error }, { status: outside.status });
 	const result = await deleteLopuChat(user.id, input.chatId);
 	if (result.ok === false) {
 		return json({ ok: false, error: result.error }, { status: result.status });

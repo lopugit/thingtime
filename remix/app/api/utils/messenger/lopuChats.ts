@@ -55,6 +55,8 @@ import {
 } from './messenger';
 import { messageIdForRequest, normalizedMessengerRequestId } from './messengerMediaCore';
 import { boundedTrimmed, fail, newThingDoc, type Fail } from './shared';
+import { firstAllowed } from '../lopu/firstAllowed';
+import { readableReceipts, type Viewer } from '../things/things';
 import { deleteMessengerThing, deleteMessengerThings, insertMessengerThing, updateMessengerThing, withMessengerStorageTransaction } from './storage';
 
 export const LOPU_CHAT_SHARE_ID_PREFIX = 'lopu-chat-';
@@ -428,6 +430,9 @@ export const writtenByOthers = async (ids: string[], writer: LopuWriter): Promis
 	return new Set(rows.map((row: any) => String(row.shareId)));
 };
 const sameWriter = (row: any, writer: LopuWriter) => (row.writtenBy ?? null) === (writer ?? null);
+/** Refuses a credential that writes into a chat which it did not start. */
+export const startedByWriter = async (chatId: string, writer: LopuWriter): Promise<Fail | null> =>
+	!writer || (await (await getThingsCollection()).findOne({ shareId: chatId, thingtime: 'chat', writtenBy: writer } as any, { projection: { _id: 1 } })) ? null : fail(404, 'Chat not found');
 const stamp = (writer: LopuWriter) => (writer ? { writtenBy: writer } : {});
 
 const messageRow = (
@@ -554,14 +559,13 @@ export const openLopuDirectChat = async (
 // Lopu chats are always owned by their one member, so the list is an owner
 // query rather than a walk over every membership; the rows then take the
 // same summary path as /api/v1/chats (unread, preview, membership).
-export const listLopuChats = async (viewerId: string, input: { limit?: unknown } = {}): Promise<ListLopuChatsResult> => {
+export const listLopuChats = async (viewerId: string, input: { limit?: unknown; allowed?: (chats: any[]) => Promise<any[]> } = {}): Promise<ListLopuChatsResult> => {
 	const limit = clampInt(input.limit, DEFAULT_LISTED_LOPU_CHATS, 1, MAX_LISTED_LOPU_CHATS);
 	const things = await getThingsCollection();
-	const docs = await things
-		.find({ thingtime: 'chat', ownerId: viewerId, 'crystal.externalSource.provider': 'lopu' } as any, { projection: { shareId: 1, 'crystal.lopu': 1 } })
-		.sort({ updatedAt: -1, shareId: 1 })
-		.limit(limit)
-		.toArray();
+	const cursor = things
+		.find({ thingtime: 'chat', ownerId: viewerId, 'crystal.externalSource.provider': 'lopu' } as any, input.allowed ? {} : { projection: { shareId: 1, 'crystal.lopu': 1 } })
+		.sort({ updatedAt: -1, shareId: 1 });
+	const docs = input.allowed ? await firstAllowed(cursor, limit, input.allowed) : await cursor.limit(limit).toArray();
 	const stateById = new Map<string, unknown>(docs.map((doc: any) => [String(doc.shareId), doc.crystal?.lopu]));
 	const entries = await listChatsById(viewerId, [...stateById.keys()]);
 	const chats = entries
@@ -851,7 +855,7 @@ export function decodeLopuReadReferences(row: any, now = Date.now()): LopuReadRe
 // capped at LOPU_HISTORY_MAX_CHARS. Reads the main list only (threads and
 // system rows never reach the model), and only what `readBy` allows, together
 // with the receipts, files and saved reads of those messages.
-export const loadLopuHistory = async (viewerId: string, chatId: unknown, opts: { limit?: unknown; recalledFiles?: number | null; writer: LopuWriter }): Promise<LoadLopuHistoryResult> => {
+export const loadLopuHistory = async (viewerId: string, chatId: unknown, opts: { limit?: unknown; recalledFiles?: number | null; writer: LopuWriter; viewer: Viewer }): Promise<LoadLopuHistoryResult> => {
 	const access = await resolveLopuChat(viewerId, chatId);
 	if ('ok' in access && access.ok === false) return access;
 	const { chat } = access as ChatAccess;
@@ -867,6 +871,7 @@ export const loadLopuHistory = async (viewerId: string, chatId: unknown, opts: {
 		.sort({ createdAt: -1, shareId: 1 })
 		.limit(Math.min(limit * 8, 400))
 		.toArray();
+	for (const row of rows as any[]) if (Array.isArray(row.crystal?.lopu?.toolCalls)) row.crystal.lopu.toolCalls = await readableReceipts(row.crystal.lopu.toolCalls, opts.viewer);
 	const folded = buildLopuHistory([...(rows as LopuHistoryRow[])].reverse(), { limit, maxChars: LOPU_HISTORY_MAX_CHARS });
 	// Read relational attachments only from this already-authorized conversation:
 	// every file on the user turns in this history window, newest first, up to

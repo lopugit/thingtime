@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { createLopuChat, getLopuChat, persistLopuUserTurn, persistLopuAssistantTurn, type LopuWriter } from '../messenger/lopuChats';
+import { createLopuChat, getLopuChat, persistLopuUserTurn, persistLopuAssistantTurn, startedByWriter, type LopuWriter } from '../messenger/lopuChats';
 
 export type VoiceCapture = { sessionId: string; eventId: string; chatId: string | null; role: 'user' | 'assistant'; text: string };
 export function parseVoiceCapture(raw: unknown): VoiceCapture {
@@ -22,6 +22,8 @@ export async function saveVoiceCapture(ownerId: string, input: VoiceCapture, wri
 	const chat = input.chatId ? await getLopuChat(ownerId, input.chatId)
 		: await createLopuChat(ownerId, { title: input.text.slice(0, 80) }, { creationKey: `voice-capture:${input.sessionId}` }, null, writer);
 	if (chat.ok === false) return chat;
+	const outside = await startedByWriter(chat.chat.id, writer);
+	if (outside) return outside;
 	const requestId = `voice-${createHash('sha256').update(JSON.stringify([input.sessionId, input.role, input.eventId])).digest('hex')}`;
 	const base = { chatId: chat.chat.id, requestId, text: input.text, writer };
 	const saved = input.role === 'user' ? await persistLopuUserTurn(ownerId, base)
