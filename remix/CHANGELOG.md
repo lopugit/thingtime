@@ -23,7 +23,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   `api.lopu-chats-update` 1.7.1, `api.lopu-chats-delete` 1.2.1,
   `api.lopu-chats-reply` 1.29.1, `api.lopu-voice-reply` 1.6.2,
   `api.lopu-voice-capture` 1.2.1, `api.lopu-recordings` 1.8.2, `api.things`
-  1.87.2, `api.things-search` 1.9.1).
+  1.87.2, `api.things-search` 1.9.1). The owner's session manages the audience
+  of a conversation (`api.things-acl` 1.1.4).
   **Claude (AI)**
 - 2026-12-24: **A turn of Lopu reads the owner's messages and those of the
   credential that asks.** Messages that another access token or app wrote stay

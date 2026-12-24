@@ -138,7 +138,8 @@ A credential reaches a conversation or a recording only with its scope and
 inside its own limits. `utils/lopu/credentialReach.ts` answers that for the chat
 and recordings routes. `utils/messenger/conversationReads.ts` answers it for
 Things: chats and messages need `lopu.chat` there and are Lopu's; `canView` and
-the query clause use the same rule. A new route that takes a chat or recording
+the query clause use the same rule. The owner's session manages the audience of
+a conversation (`api.things-acl` 1.1.4). A new route that takes a chat or recording
 id from a credential asks `chatReach` or `recordingReach` first. Test:
 `utils/lopu/credentialReach.integration.test.ts`.
 
