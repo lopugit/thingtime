@@ -13,6 +13,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-25: **Saving a Thing works again from the desktop app on an older server.**
+  A server from before 9 November 2026 has no storage choices for a Thing. The
+  app then asks that server for its list of features, and the browser refused
+  the request with "Illegal invocation", so the save stopped. **Claude (AI)**
 - 2026-12-25: **The first reload of a page with a URL name keeps your place.**
   A page opened by its id or short name saved its scroll position under that
   address, but a reload looked under the full name and started at the top. Both

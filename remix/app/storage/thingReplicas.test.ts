@@ -172,6 +172,20 @@ test('a storage-hidden app Thing still requires the server null-policy fence', a
   await assert.rejects(verify(Response.json({ ok: true })), /Storage policy did not match/);
 });
 
+test('an older server without storage policies is asked for its manifest, with fetch called as a browser needs it', async () => {
+  const scope = { apiOrigin: 'https://storage.test', ownerId: 'owner', dataPlane: 'home' };
+  const verify = (features: Record<string, unknown>) => checkGenericCloudThingUpdate(scope, 'thing', () => {}, () => {}, undefined, {
+    requireCapability: async () => { throw new Error('Thingtime capability api.things-storage-policy is incompatible'); },
+    // window.fetch refuses to run as a method of another object.
+    fetch: async function (this: unknown) {
+      if (this !== undefined && this !== globalThis) throw new TypeError("Failed to execute 'fetch' on 'Window': Illegal invocation");
+      return Response.json({ schemaVersion: 1, origin: scope.apiOrigin, features });
+    },
+  });
+  assert.equal(await verify({ 'api.things': { version: '1.54.0' } }), undefined);
+  await assert.rejects(verify({ 'api.things': { version: '1.90.0' }, 'api.things-storage-policy': { version: '2.0.0' } }), /is incompatible/);
+});
+
 test('desktop cloud edits pin the selected API through the renderer gateway', async () => {
   const f = fixture();
   const scope = {
