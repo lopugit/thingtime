@@ -13,6 +13,17 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **A run of an Action follows the token's permissions.** An access
+  token or connected app with only "Run actions" runs the owner's own Actions.
+  To run an Action that someone else made, or to save an Action, it also needs
+  every permission that the Action declares (`api.actions-run` 1.52.4,
+  `api.things` 1.86.4, `api.things-update` 1.46.3). A connected app now runs
+  Actions with its own permissions. A token with only `agents.report` can
+  prepare a new agent task again. **Claude (AI)**
+- 2026-12-24: **Browser caches follow the account.** Comment threads and the
+  connections feed are now cached per account, and logout deletes every cache
+  that the app can read again, the CI dashboard's copy included. Logout no
+  longer resets the view choices of a Thing's page. **Claude (AI)**
 - 2026-12-24: **An account that shares Things can be backed up again.** A backup
   stopped with "Account inventory identity is ambiguous" when a Thing had an
   access entry for a person, a group or a token, because the id of such an

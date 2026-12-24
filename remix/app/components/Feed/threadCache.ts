@@ -1,7 +1,7 @@
 import type { CommentSort, PostComment } from './feedTypes';
 import { mergeReactionOverlays } from './reactionOverlay';
 import { patchCommentBodyTree, type CommentBody } from './commentEditCore';
-import { MAX_LOCAL_CACHE_CHARS, writeLocalCache } from '~/hooks/localCache';
+import { MAX_LOCAL_CACHE_CHARS, readLocalCache, writeLocalCache } from '~/hooks/localCache';
 
 // Loaded reply threads, cached OUTSIDE component state so collapsing a parent
 // (which unmounts its child rows) never forgets what was already fetched —
@@ -14,10 +14,11 @@ import { MAX_LOCAL_CACHE_CHARS, writeLocalCache } from '~/hooks/localCache';
 // and by `<id>:<sort>` for a Top / New / Old read (round 2 S7): a card under
 // a sort drills into a thread in the SAME order — the thread's own
 // `GET ?id=<comment>&commentSort=` — and a sorted page never poisons the
-// default cache (or the other way round). Old persisted entries keep their
-// bare-id key, so nothing already cached is thrown away.
+// default cache (or the other way round).
+//
+// Each viewer has their own cache: what a thread shows depends on who reads it.
 
-const STORAGE_KEY = 'tt-thread-cache';
+const storageKey = (viewerId: string) => `tt-threads:${viewerId}`;
 // keep loaded threads for 5 days (the asked-for 3-7 day window)
 const TTL_MS = 5 * 24 * 60 * 60 * 1000;
 // newest-N cap keeps the blob well inside localStorage quotas
@@ -28,43 +29,45 @@ type Entry = { replies: PostComment[]; at: number };
 export type ThreadSort = CommentSort | null | undefined;
 const keyOf = (id: string, sort?: ThreadSort) => (sort ? `${id}:${sort}` : id);
 
-let mem: Map<string, Entry> | null = null;
+// one map per viewer; ANON holds what a signed-out visitor read
+const ANON = 'anon';
+const mem = new Map<string, Map<string, Entry>>();
 
-const load = (): Map<string, Entry> => {
-  if (mem) return mem;
-  mem = new Map();
-  if (typeof window === 'undefined') return mem;
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const now = Date.now();
-      for (const [id, entry] of Object.entries(JSON.parse(raw) as Record<string, Entry>)) {
-        if (entry && Array.isArray(entry.replies) && now - entry.at < TTL_MS) mem.set(id, entry);
-      }
-    }
-  } catch {
-    // corrupted/unavailable storage — run memory-only
+const load = (viewerId: string): Map<string, Entry> => {
+  const loaded = mem.get(viewerId);
+  if (loaded) return loaded;
+  const map = new Map<string, Entry>();
+  mem.set(viewerId, map);
+  const now = Date.now();
+  for (const [id, entry] of Object.entries(readLocalCache<Record<string, Entry>>(storageKey(viewerId)) ?? {})) {
+    if (entry && Array.isArray(entry.replies) && now - entry.at < TTL_MS) map.set(id, entry);
   }
-  return mem;
+  return map;
 };
 
-let persistQueued = false;
-const persist = () => {
-  if (persistQueued || typeof window === 'undefined') return;
-  persistQueued = true;
+/** Forget every viewer's threads in memory. Logout calls this next to
+ * clearRebuildableCaches, which deletes the stored copies. */
+export const forgetCachedThreads = () => mem.clear();
+
+const persistQueued = new Set<string>();
+const persist = (viewerId: string) => {
+  if (persistQueued.has(viewerId) || typeof window === 'undefined') return;
+  persistQueued.add(viewerId);
   setTimeout(() => {
-    persistQueued = false;
+    persistQueued.delete(viewerId);
+    const map = mem.get(viewerId);
+    if (!map?.size) return; // logged out in the meantime
     try {
       // Persist the newest threads that fit; the rest stay in memory.
       const kept: [string, Entry][] = [];
       let chars = 2;
-      for (const [id, entry] of [...load().entries()].slice(-MAX_ENTRIES).reverse()) {
+      for (const [id, entry] of [...map.entries()].slice(-MAX_ENTRIES).reverse()) {
         const size = JSON.stringify([id, entry]).length;
         if (chars + size > MAX_LOCAL_CACHE_CHARS) continue;
         chars += size;
         kept.unshift([id, entry]);
       }
-      writeLocalCache(STORAGE_KEY, Object.fromEntries(kept));
+      writeLocalCache(storageKey(viewerId), Object.fromEntries(kept));
     } catch {
       // quota/unavailable — memory cache still works for this session
     }
@@ -74,29 +77,31 @@ const persist = () => {
 // Reads merge through the viewer's reaction overlay stamped with the entry's
 // write time — a cached copy older than the viewer's last tap can't hand a
 // stale reaction state to whoever seeds from it.
-export const getCachedThread = (id: string, sort?: ThreadSort): PostComment[] | null => {
-  const entry = load().get(keyOf(id, sort));
+export const getCachedThread = (viewerId: string | undefined, id: string, sort?: ThreadSort): PostComment[] | null => {
+  const entry = load(viewerId ?? ANON).get(keyOf(id, sort));
   if (!entry) return null;
   return mergeReactionOverlays(entry.at, entry.replies);
 };
 
-export const setCachedThread = (id: string, replies: PostComment[], options: { at?: number; sort?: ThreadSort } = {}) => {
-  const map = load();
+export const setCachedThread = (viewerId: string | undefined, id: string, replies: PostComment[], options: { at?: number; sort?: ThreadSort } = {}) => {
+  const viewer = viewerId ?? ANON;
+  const map = load(viewer);
   const key = keyOf(id, options.sort);
   map.delete(key); // re-insert at the end (newest) for the MAX_ENTRIES slice
   map.set(key, { replies, at: options.at ?? Date.now() });
-  persist();
+  persist(viewer);
 };
 
 // Update only copies that already exist, including the sorted variants.
 export const patchCachedCommentBody = (id: string, body: CommentBody) => {
-  const map = load();
-  let changed = false;
-  for (const [key, entry] of map) {
-    const replies = patchCommentBodyTree(entry.replies, id, body);
-    if (replies !== entry.replies) { map.set(key, { ...entry, replies }); changed = true; }
+  for (const [viewer, map] of mem) {
+    let changed = false;
+    for (const [key, entry] of map) {
+      const replies = patchCommentBodyTree(entry.replies, id, body);
+      if (replies !== entry.replies) { map.set(key, { ...entry, replies }); changed = true; }
+    }
+    if (changed) persist(viewer);
   }
-  if (changed) persist();
 };
 
 // Warm avatar URLs into the browser image cache so revealing a depth never
@@ -120,8 +125,8 @@ export const warmAvatars = (comments: PostComment[] | null | undefined) => {
 // (GET ?id=<comment>&commentSort=), the order the card is showing.
 const inflight = new Map<string, Promise<PostComment[] | null>>();
 
-export const fetchThreadInto = (api: any, id: string, sort?: ThreadSort): Promise<PostComment[] | null> => {
-  const key = keyOf(id, sort);
+export const fetchThreadInto = (api: any, viewerId: string | undefined, id: string, sort?: ThreadSort): Promise<PostComment[] | null> => {
+  const key = `${viewerId ?? ANON}:${keyOf(id, sort)}`;
   const existing = inflight.get(key);
   if (existing) return existing;
   // stamp the START: a response snapshotted before a tap that lands after it
@@ -131,7 +136,7 @@ export const fetchThreadInto = (api: any, id: string, sort?: ThreadSort): Promis
     .get(sort ? { id, commentSort: sort } : { id })
     .then((resp: any) => {
       const fetched: PostComment[] = mergeReactionOverlays(startedAt, resp?.post?.comments || []);
-      setCachedThread(id, fetched, { at: startedAt, sort });
+      setCachedThread(viewerId, id, fetched, { at: startedAt, sort });
       warmAvatars(fetched);
       return fetched;
     })
@@ -146,11 +151,11 @@ export const fetchThreadInto = (api: any, id: string, sort?: ThreadSort): Promis
 // Prefetch the NEXT depth below a list of comments: any entry with replies
 // that aren't already cached (in this order) gets its thread pulled in the
 // background.
-export const prefetchNextDepth = (api: any, comments: PostComment[] | null | undefined, sort?: ThreadSort) => {
+export const prefetchNextDepth = (api: any, viewerId: string | undefined, comments: PostComment[] | null | undefined, sort?: ThreadSort) => {
   if (!comments) return;
   for (const comment of comments) {
-    if (comment.commentCount > 0 && !getCachedThread(comment.id, sort)) {
-      void fetchThreadInto(api, comment.id, sort);
+    if (comment.commentCount > 0 && !getCachedThread(viewerId, comment.id, sort)) {
+      void fetchThreadInto(api, viewerId, comment.id, sort);
     }
   }
 };
