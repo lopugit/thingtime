@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { AGENT_TOKEN_PRESETS } from '../agents/tokenRequestCore';
+import { waitToRetry } from '../../../tests/waitToRetry';
 
 // An Action started with an access token reads what that token reads. For every
 // token kind the reference is the token's own direct read of the same Thing
@@ -15,7 +16,7 @@ const request = async (path: string, method: string, body: Json | undefined, aut
 		const response = await fetch(`${base}${path}`, { method, headers: { 'Content-Type': 'application/json', ...auth }, ...(body ? { body: JSON.stringify(body) } : {}) });
 		const data = await response.json() as Json;
 		if (response.status !== 429) return { status: response.status, data };
-		await new Promise((resolve) => setTimeout(resolve, 1000 * (Number(response.headers.get('retry-after')) || 5)));
+		await waitToRetry(response);
 	}
 };
 const signUp = async (): Promise<Auth & { Cookie: string }> => {
