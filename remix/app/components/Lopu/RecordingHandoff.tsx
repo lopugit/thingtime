@@ -1,8 +1,10 @@
 import React from 'react';
-import { Box, Button, Spinner, Text } from '@chakra-ui/react';
+import { Box, Spinner, Text } from '@chakra-ui/react';
 import { Link } from 'react-router';
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 import { MODEL_INPUT_FULL, SEND_AGAIN_REASONS, TRANSCRIPT_CHANGED, TRANSCRIPT_HEADING } from '~/api/utils/lopu/recordingsCore';
+import { QuietButton, QuietChevron } from '~/components/Quiet';
+import { quietStyle, quietSx } from '~/theme/quiet';
 import { OWNER_EDIT_HEADER, usedPartsHash, type UsedPart } from '~/utils/ownerEdit';
 import { RECORDING_TRANSCRIPT_REQUIREMENTS } from './recordingsCapabilities';
 
@@ -34,6 +36,19 @@ const request = async (path: string, init?: RequestInit) => {
 	const data = await response.json();
 	if (!response.ok || data.ok !== true) throw new Error(data.error || 'The transcript could not be loaded.');
 	return data;
+};
+
+/** A changed part shows all of the text that is sent, exactly. Any other long part opens on a press. */
+export const TranscriptPart = ({ part, text, changed, first }: { part: number; text: string | null; changed: boolean; first?: boolean }) => {
+	const [open, setOpen] = React.useState(false);
+	const state = text === null ? 'Gone' : changed ? 'Changed' : null, shown = state ? text : text!.replace(TRANSCRIPT_HEADING, ''), folds = !state && shown!.length > 120;
+	const copy = <Box as="span" display="block" flex="1" minW={0} textAlign="left">
+		<Text as="span" display="block" fontSize="xs" fontWeight={state ? 'semibold' : 'normal'} color="var(--tt-ink)">{[`Part ${part}`, state].filter(Boolean).join(' · ')}</Text>
+		{shown && <Text as="span" display={folds && !open ? '-webkit-box' : 'block'} fontSize="sm" fontWeight="normal" color="var(--tt-text)" whiteSpace="pre-wrap" overflowWrap="anywhere" noOfLines={folds && !open ? 3 : undefined}>{shown}</Text>}
+	</Box>;
+	return <div style={first ? undefined : quietStyle('rowDivider')}>
+		{folds ? <Box as="button" type="button" aria-expanded={open} sx={quietSx('disclosure')} onClick={() => setOpen(!open)}>{copy}<QuietChevron open={open} /></Box> : <div style={quietStyle('row')}>{copy}</div>}
+	</div>;
 };
 
 const ChangedTranscript = ({ job, busy, onSend, onUsed }: { job: Job; busy: boolean; onSend: () => void; onUsed: () => void }) => {
@@ -72,25 +87,18 @@ const ChangedTranscript = ({ job, busy, onSend, onUsed }: { job: Job; busy: bool
 		if (open.current) onUsed();
 	});
 
-	if (!transcript) return <Text fontSize="sm" mt={2} role="status">{error ?? <><Spinner size="xs" mr={2} aria-hidden />Checking the transcript</>}{error && <Button ml={3} onClick={() => void run(() => read(null))}>Try again</Button>}</Text>;
+	if (!transcript) return <Text fontSize="sm" mt={2} role="status">{error ?? <><Spinner size="xs" mr={2} aria-hidden />Checking the transcript</>}{error && <QuietButton weight="buttonQuiet" onClick={() => void run(() => read(null))}>Try again</QuietButton>}</Text>;
 	const { total, parts, next, changed, missing } = transcript, differs = new Set(changed), empty = missing.length === total;
 	const summary = [listed(changed, total, 'changed outside your session.', 'changed outside your session.'), listed(missing, total, 'is gone.', 'are gone.')].filter(Boolean).join(' ');
 	return <Box mt={2} minW={0} aria-busy={working}>
 		<Text fontSize="sm" role="status">{empty ? 'Nothing is left of this transcript, so it was not sent.' : summary ? `Not sent. ${summary}` : 'The transcript is as you saved it. Send it again.'}</Text>
 		<Box mt={3}>
-			{parts.map(({ part, id, text }) => {
-				const state = text === null ? 'Gone' : differs.has(part) ? 'Changed' : null;
-				return <Box key={id} py={2} borderTop="1px solid var(--tt-border-light, #f0f0f2)">
-					<Text fontSize="xs" fontWeight={state ? 'semibold' : undefined} color="var(--tt-ink)">{[`Part ${part}`, state].filter(Boolean).join(' · ')}</Text>
-					{/* A changed part shows exactly the text that is sent. */}
-					{text !== null && <Text fontSize="sm" color="var(--tt-text)" whiteSpace="pre-wrap" overflowWrap="anywhere" noOfLines={state ? undefined : 3}>{state ? text : text.replace(TRANSCRIPT_HEADING, '')}</Text>}
-				</Box>;
-			})}
+			{parts.map((part, index) => <TranscriptPart key={part.id} first={index === 0} {...part} changed={differs.has(part.part)} />)}
 		</Box>
-		{next !== null && <Button variant="ghost" isDisabled={working} onClick={() => void run(() => read(transcript))}>Show more</Button>}
+		{next !== null && <QuietButton weight="buttonPlain" disabled={working} onClick={() => void run(() => read(transcript))}>Show more</QuietButton>}
 		{error && <Text fontSize="sm" mt={2} role="alert">{error}</Text>}
 		{!empty && <Box my={2}>
-			<Button variant="solid" isDisabled={busy || working || next !== null} onClick={() => summary ? void use(transcript) : onSend()}>{summary ? 'Use this text' : 'Send again'}</Button>
+			<QuietButton weight="buttonQuiet" disabled={busy || working || next !== null} onClick={() => summary ? void use(transcript) : onSend()}>{summary ? 'Use this text' : 'Send again'}</QuietButton>
 			{working && <Spinner size="xs" ml={3} aria-label="Working" />}
 			{next !== null && <Text fontSize="xs" mt={2}>Show the rest of the transcript to use it.</Text>}
 		</Box>}
@@ -109,6 +117,6 @@ export const RecordingHandoff = ({ job, busy, onSend, onUsed }: { job: Job; busy
 	const again = stopped && canSendRecordingAgain(job);
 	return <>
 		<Text fontSize="sm" mt={2} role="status">{stopped ? REASONS[job.handoffReason ?? ''] ?? UNFINISHED : STATES[job.handoffStatus] ?? job.handoffStatus} {!again && link}</Text>
-		{again && <Button variant="solid" my={2} isDisabled={busy} onClick={onSend}>Send again</Button>}
+		{again && <Box my={2}><QuietButton weight="buttonQuiet" disabled={busy} onClick={onSend}>Send again</QuietButton></Box>}
 	</>;
 };

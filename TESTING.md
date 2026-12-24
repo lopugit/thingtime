@@ -11326,7 +11326,8 @@ a label. Browse cards and `/things` tiles are LINKS, never armed controls.
       needs `TT_SHARED_TEST_MONGO` and the variables that its header names.
 - [ ] Lopu → Recordings → Recording activity, at desktop width and 360 px: a
       recording whose transcript changed names the parts, shows their text in
-      full, and has one **Use this text** button. With more than 64 parts,
+      full at any length, and has one quiet **Use this text** button; a long
+      part that did not change opens on a press. With more than 64 parts,
       **Show more** comes below the list and the button stays off until all of
       the transcript is shown.
 - [ ] Edit a transcript comment in the comment editor and save it: **Send to
