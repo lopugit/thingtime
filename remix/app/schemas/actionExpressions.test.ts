@@ -479,3 +479,14 @@ test('URI components encode delimiters and Unicode with deterministic type and m
  assert.throws(() => run(['encodeURIComponent', 'é'.repeat(MAX_EXPRESSION_STRING_CHARS)]), /Expression text caps/);
  assert.equal(run(['concat', 'https://maps.example/?q=', {ttExpr: ['encodeURIComponent', '$address']}], {address: '7 A&B St'}), 'https://maps.example/?q=7%20A%26B%20St');
 });
+
+test('ranges joins runs of whole numbers and leaves other values out', () => {
+	const ranges = (values: unknown, ...rest: unknown[]) => run(['ranges', values, ...rest]);
+	assert.equal(ranges([11, 12, 13, 14]), '11-14');
+	assert.equal(ranges([12, 8, 11]), '8, 11-12');
+	assert.equal(ranges([5]), '5');
+	assert.equal(ranges(['2', 1, 2, null, '', 'x', 4.5, true]), '1-2');
+	assert.equal(ranges([]), '');
+	assert.equal(ranges([{ n: '3' }, { n: 4 }, {}, { n: 9 }], '$item.n'), '3-4, 9');
+	assert.throws(() => ranges('11'), /list/i);
+});

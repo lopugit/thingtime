@@ -206,3 +206,8 @@ test('URI encoding negotiates its feature inside composed expressions', () => {
  assert.equal(browserActionMinimumVersion({steps: [{op: 'return', value: {ttExpr: ['map', [], {ttExpr: ['encodeURIComponent', '$item']} ]}}]}), '1.40.0');
  assert.equal(browserActionMinimumVersion({steps: [{op: 'return', value: 'encodeURIComponent'}]}), '1.7.0');
 });
+
+test('a program that uses ranges needs a runtime that knows it', () => {
+	assert.equal(browserActionMinimumVersion({ steps: [{ op: 'return', value: { ttExpr: ['ranges', [1, 2]] } }] }), '1.53.0');
+	assert.equal(browserActionMinimumVersion({ steps: [{ op: 'return', value: 'ranges' }] }), '1.7.0');
+});

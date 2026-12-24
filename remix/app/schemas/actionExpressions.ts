@@ -110,6 +110,7 @@ export const EXPRESSION_CATALOGUE: Record<string, ExpressionSignature> = {
 	sum: sig(1, 2, 'Sum of elements (or of the lambda per element).', { lambda: [1] }),
 	avg: sig(1, 2, 'Average of elements (or of the lambda per element).', { lambda: [1] }),
 	count: sig(1, 2, 'Element count (or count where the lambda is truthy).', { lambda: [1] }),
+	ranges: sig(1, 2, 'Whole numbers (or the lambda per element) as text in ascending order, runs joined: [11, 12, 13, 8] gives "8, 11-13". Values that are not whole numbers are left out; "" when none is left.', { lambda: [1] }),
 	sortBy: sig(2, 3, 'Sort by the lambda value; dir "asc" (default) or "desc".', { lambda: [1] }),
 	reverse: sig(1, 1, 'Reversed copy.'),
 	range: sig(1, 2, 'Integers [0, n) or [from, to).'),
@@ -772,6 +773,18 @@ export const evaluateExpression = (expression: unknown[], ctx: ExpressionContext
 		case 'count': {
 			const values = list(0);
 			return args.length > 1 ? each(values, 1).filter(truthy).length : values.length;
+		}
+		case 'ranges': {
+			const values = list(0);
+			const mapped = args.length > 1 ? each(values, 1) : values;
+			const numbers = mapped.filter(isNumeric).map(Number).filter(Number.isSafeInteger).sort((a, b) => a - b);
+			const runs: [number, number][] = [];
+			for (const value of numbers) {
+				const run = runs[runs.length - 1];
+				if (run && value <= run[1] + 1) run[1] = value;
+				else runs.push([value, value]);
+			}
+			return capText(runs.map(([from, to]) => (from === to ? String(from) : `${from}-${to}`)).join(', '), ctx);
 		}
 		case 'sortBy': {
 			const values = list(0);
