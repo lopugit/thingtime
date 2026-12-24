@@ -13,7 +13,7 @@ import { activationMayHaveWritten } from './activationWait';
 import { loadWebpageClient } from './useWebpage';
 import { useWebpageRuntime } from './webpageRuntime';
 
-type State = { identity: object; binding: string; key: string; phase: 'running' | 'error' | 'done'; attempts: number; scheduleChanged?: boolean; rereading?: boolean };
+type State = { identity: object; binding: string; key: string; phase: 'running' | 'error' | 'done'; attempts: number; scheduleChanged?: boolean; revision?: string; rereading?: boolean };
 
 /** The result of a page's activation while the Builder has the page open. Saving
  * the page and going through Layout or Builder do not open it again. */
@@ -55,6 +55,7 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 	const current = React.useRef({ runtime, binding, bindingKey, api, revision });
 	current.current = { runtime, binding, bindingKey, api, revision };
 	const retry = React.useRef<(() => void) | undefined>(undefined);
+	const rearm = React.useRef<(() => void) | undefined>(undefined);
 	// The identity whose first run was already due; that one alone can leave
 	// sources as they are, because they were read just before it.
 	const opened = React.useRef<object | null>(null);
@@ -112,7 +113,7 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 				});
 				return;
 			}
-			const state: State = { identity, binding: bindingKey, key, phase: 'running', attempts: (before?.attempts ?? 0) + 1 };
+			const state: State = { identity, binding: bindingKey, key, revision, phase: 'running', attempts: (before?.attempts ?? 0) + 1 };
 			attemptedKeys.add(key);
 			runState.current = state;
 			setVisibleState(state);
@@ -195,6 +196,7 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 		};
 		// Wait one task so a discarded StrictMode mount can't launch a write.
 		timer = window.setTimeout(schedule, 0);
+		rearm.current = schedule;
 		retry.current = () => { recovered.current = null; begin(true); };
 		document.addEventListener('visibilitychange', schedule);
 		window.addEventListener('pageshow', schedule);
@@ -204,6 +206,7 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 			document.removeEventListener('visibilitychange', schedule);
 			window.removeEventListener('pageshow', schedule);
 			retry.current = undefined;
+			rearm.current = undefined;
 			const pending = runState.current;
 			if (pending?.identity === identity && pending.binding === bindingKey && pending.phase === 'running' && !pending.rereading) {
 				// An interrupted call may have committed. Never automatically
@@ -214,16 +217,23 @@ export function WebpageActivation({ binding, revision, scheduleRevision, refresh
 		};
 	}, [identity, pageId, bindingKey, scheduleRevision, refreshPage, refreshSchedule, dataPlane, runtime.viewer.signedIn, runtime.sharedRun, settleActivation]);
 
-	// The page was read again and brought no new revision: it failed, or a draft
-	// with unsaved edits kept its own.
+	// The page was read again. In the Builder a new revision does not open the page
+	// again, so the refused run, which ran nothing, starts from here. Without a new
+	// revision the read failed, or a draft with unsaved edits kept its own.
 	React.useEffect(() => {
 		const waiting = runState.current;
 		if (!waiting?.rereading || waiting.identity !== identity || waiting.binding !== bindingKey) return;
+		if (waiting.revision !== revision) {
+			attempted.current?.keys.delete(waiting.key);
+			runState.current = null;
+			rearm.current?.();
+			return;
+		}
 		const next: State = { ...waiting, phase: 'error', rereading: false };
 		runState.current = next;
 		setVisibleState(next);
 		settleActivation();
-	}, [landedReads, identity, bindingKey, settleActivation]);
+	}, [landedReads, revision, identity, bindingKey, settleActivation]);
 
 	const state = visibleState?.identity === identity && (visibleState.binding === bindingKey || visibleState.rereading) ? visibleState : null;
 	if (!state || state.phase === 'done') return null;
