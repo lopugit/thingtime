@@ -203,6 +203,18 @@ test('keys, names and routes that a limited token saves', { skip: !base && 'Set 
 		accepted(await create(only.auth, 'action', action(own), PUBLIC), 'a new key');
 		accepted(await create(only.auth, 'action', action(own, 'token', 2), PUBLIC), 'a new version');
 	});
+	await t.test('a name of a Thing that the token cannot read', async () => {
+		const reader = (await mint(owner, { visibility: 'public' })).auth;
+		for (const { kind, named } of KINDS) {
+			const hidden = next(), shown = next(), theirs = await save(owner, kind, named(hidden), PRIVATE), mine = named(next());
+			await save(owner, kind, named(shown), PRIVATE);
+			assert.equal((await request(`/api/v1/things?id=${theirs.id}`, 'GET', undefined, reader)).status, 404, kind);
+			refused(await create(reader, kind, named(hidden), PUBLIC), kind);
+			const { data } = await create(reader, kind, mine, PUBLIC);
+			refused(await patch(reader, data.thing.id, named(shown)), `${kind}, update`);
+			accepted(await patch(reader, data.thing.id, mine), `${kind}, its own`);
+		}
+	});
 	await t.test('a Thing keeps its kinds', async () => {
 		for (const { kind, named } of KINDS) {
 			const taken = next();
@@ -282,7 +294,8 @@ test('keys, names and routes that a limited token saves', { skip: !base && 'Set 
 			for (const auth of [editor, unlimited]) {
 				refused(await patch(auth, theirs.id, named(taken)), 'a name of the owner');
 				refused(await patch(auth, theirs.id, named(next())), 'another name');
-				refused(await request('/api/v1/things', 'PUT', { id: theirs.id, thingtime: [kind], crystal: named(taken) }, auth), 'PUT');
+				refused(await request('/api/v1/things/update', 'POST', { id: theirs.id, crystal: named(taken) }, auth), 'update');
+				assert.equal((await request('/api/v1/things', 'PUT', { id: theirs.id, thingtime: [kind], crystal: named(taken) }, auth)).status, 404);
 				accepted(await patch(auth, theirs.id, { description: 'changed' }), 'other fields');
 				accepted(await patch(auth, theirs.id, { ...named(mine), description: 'again' }), 'the same name');
 			}
