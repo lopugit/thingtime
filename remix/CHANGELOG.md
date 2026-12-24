@@ -39,6 +39,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   sees a filter: shared previews, the directory and copies by other people leave
   it out (`api.algorithms` and `api.algorithms-update` 1.3.0, `api.things-feed`
   1.13.0, `api.things-export` 1.21.0, `api.things-import` 1.18.0). **Claude (AI)**
+- 2026-12-25: **A numeric summary can be limited to one folder.** `GET
+  /api/v1/things` with `maxCrystalField` accepts the `folder` of a Things list and
+  gives the list's answers for a folder it cannot use. It refuses a blank or
+  repeated `folder`, so the limit is never dropped (`api.things` 1.89.0).
+  **Claude (AI)**
 - 2026-12-25: **Map markers can keep clear of each other.** With
   `markerOverlap: "group"` on `tt-mapbox`, markers that would overlap become one
   marker with their number, tied to a grid of the markers themselves. A child
