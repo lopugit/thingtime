@@ -1,7 +1,7 @@
 # Graph Report - source  (2026-12-24)
 
 ## Corpus Check
-- 6671 files · ~11,919,855 words
+- 6671 files · ~11,919,724 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 128 file(s) not represented in the graph (top: (none) 37, .css 18, .plist 11)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `bbfd1c1f`
+- Built from commit: `6f635710`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -7945,8 +7945,6 @@ Nodes (4): Social Card Renderer, Social Card Endpoint, Social Preview Model, Soc
   PRs/assets/timeline-published-components/restore-mobile.png · relation: references
 - `Storage admission error correction` → `Transient native-fixture settings POST 503`  [AMBIGUOUS]
   PRs/1397-codex-device-location-history-private-device-location-and-alerts.md · relation: conceptually_related_to
-- `Environment Gateway and Index Lifecycle` → `Commander.app`  [AMBIGUOUS]
-  TESTING.md · relation: conceptually_related_to
 - `Bundled Page Design Mockup` → `Flashy SaaS Theme Design Image`  [AMBIGUOUS]
   docs/design/claude-design-mockup-v1/index.html · relation: semantically_similar_to
 - `Library Examples Catalog` → `Thingtime Isolated Map SDK Page`  [AMBIGUOUS]
@@ -7961,6 +7959,8 @@ Nodes (4): Social Card Renderer, Social Card Endpoint, Social Preview Model, Soc
   Commander/extensions/raycast/assets/command-icon.png · relation: references
 - `Device Model Identification` → `Private Saved Map Composition Things`  [AMBIGUOUS]
   NOTES/device-location-history.md · relation: conceptually_related_to
+- `Commander.app` → `Environment Gateway and Index Lifecycle`  [AMBIGUOUS]
+  TESTING.md · relation: conceptually_related_to
 - `Graphify Knowledge Graph Workflow` → `Mobile File Sync Changelog Entries`  [AMBIGUOUS]
   remix/CHANGELOG.md · relation: conceptually_related_to
 - `Thingtime Pink Logo Master (SVG)` → `Thingtime Confetti Tile Pattern 2048x2048`  [AMBIGUOUS]
@@ -7975,13 +7975,13 @@ Nodes (4): Social Card Renderer, Social Card Endpoint, Social Preview Model, Soc
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Password Manager` connect `vaultEnvelope.ts` to `useApi`, `API endpoints and capabilities`, `things-and-folders.md`, `PhotoLibrary`, `BrowserPasswordFillProvider.tsx`, `FileSyncOwnerScope`, `.store`, `MobileFolderReader`, `mobileFolders.client.ts`, `MobileSyncStaging`, `auth/users.ts`, `org.json.JSONObject`, `@chakra-ui/react`, `.performFolderRequest`?**
-  _High betweenness centrality (0.101) - this node is a cross-community bridge._
+  _High betweenness centrality (0.095) - this node is a cross-community bridge._
 - **What connects `next/core-web-vitals`, `@commander/protocol`, `esbuild` to the rest of the system?**
   _3692 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `remoteSyncProtocol.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.03132161955691368 - nodes in this community are weakly interconnected._
 - **Why does `FileSyncOwnerScope` connect `FileSyncOwnerScope` to `Mac download staging stream (2026-10-17)`, `NativeBackgroundPhotoUpload`, `MobileFolderReader`, `MobileSyncStaging`, `ManagedFileReplica`, `NativePhotoBackupSummaries`, `.performFolderRequest`, `PhotoLibraryReader`, `Sendable`, `Foundation`, `LiDARUploadOutbox`, `MobileFolderInventory`, `NativeDeferredUpload`, `XCTestCase`, `ReadGuard`, `vaultEnvelope.ts`, `Error`, `.row`, `MobileDeviceDiagnostics`, `MobileDeviceDiagnosticOutboxTests`?**
-  _High betweenness centrality (0.074) - this node is a cross-community bridge._
+  _High betweenness centrality (0.072) - this node is a cross-community bridge._
 - **Should `json` be split into smaller, more focused modules?**
   _Cohesion score 0.013488284783016774 - nodes in this community are weakly interconnected._
 

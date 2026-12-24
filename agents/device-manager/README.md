@@ -101,6 +101,8 @@ other chats work at the same time.
    from it, no source file changed in the last 3 hours, no open pull request
    uses the branch, and no live chat owns it. A chat that is stopped at a
    permission prompt is live.
+   `homes.py` does not list it: the home of a chat that is not archived, in any
+   Claude app, stays even when it is merged and quiet.
 5. **Not a main checkout and not locked.**
 
 Then, one worktree at a time:
@@ -252,7 +254,10 @@ deleting any of it needs the owner.
    the 5-hour window, do only light work: free space and worktrees that already
    qualify. At 95 percent, stop until the window resets. The owner set the 95
    percent line on 23 December 2026, as passed on by the project manager.
-3. Run `measure.py` and look at its suspects.
+3. Run `measure.py` and look at its suspects. Then run `homes.py --lock`. It
+   locks the home of every open chat, so that neither Claude app removes it,
+   and it unlocks a home when its chat is archived. Never remove its lock by
+   hand to get a worktree deleted.
 4. Fetch, list the worktrees, and remove what qualifies.
 5. Check caches and test databases at most once a day, unless free space is
    falling.
@@ -299,6 +304,15 @@ removing worktrees.
 
 Add an entry when something goes wrong.
 
+- **Each Claude app removes the other app's folders** (24 December 2026). Every
+  30 minutes, an app removes worktrees in `.claude/worktrees` that a Claude app
+  made, that are clean, that were quiet for a day and that none of its own
+  chats use. It does not know the chats of the second app. Project Manager 3
+  and the Routes chat lost their folders this way while they worked. Branches
+  stay, but ignored files such as `.env` are gone. The log line is
+  `[reapUntrackedWorktreeDir] Removed untracked worktree dir` in
+  `~/Library/Logs/Claude/main*.log`, which both apps write. The app keeps a
+  worktree that git has locked, so `homes.py --lock` protects them.
 - **A snapshot hides freed space** (23 December 2026). Removing 95 worktrees
   did not raise free space while a local Time Machine snapshot existed. After
   the owner deleted the snapshot, free space rose from 18 GB to 296 GB within about 15
