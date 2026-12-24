@@ -799,6 +799,7 @@ same previously failed reporting task identity after the compatible deployment.
 
 ## Sync and backup completion counters
 
+- [ ] Share a Thing with one person and with an access token, then make an account backup. It must finish, and the access entries must be listed as left out. Run `test:backups` and `test:backups:restore-steps` from `remix/`.
 - [ ] Run a task-only Backup connection through native batch upload. Compare its final operation/file/byte counters with the exact cloud file receipt, then rerender and reload the saved progress tree. A zero-work strict reconciliation must retain the completed early transfer counts for that run.
 - [ ] Change one file A → B → A while indexing remains open. Verify all three transfers occur before the source seals, cumulative activity counts all three, the checkpoint retains only the final confirmed effect, and the reloaded tree agrees with the activity totals.
 - [ ] Interrupt completion-history migration after one bounded page, reopen and resume. Confirm no replay or double count, unpublished superseded intents remain excluded, and the checkpoint uses the final source revision. A new no-work run must report its own zero new transfers rather than recounting the previous run. After a confirmed revision, an unpublished superseding intent and subsequent source/cloud removal, root and parent activity totals must still agree without inventing a current file or a checkpoint effect.
@@ -8155,6 +8156,13 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       Run `node --experimental-test-module-mocks --import tsx --test
       app/api/utils/things/tokenReadable.test.mts`, and against a disposable
       stack `tokenActionReads.integration.test.ts` with `TT_SHARED_TEST_URL`.
+- [ ] Permissions in Action runs (`api.actions-run` 1.52.4, `api.things`
+      1.86.4): a token or connected app with only `actions.run` runs the owner's
+      own Actions. Anyone else's Action, and saving an Action, need every
+      permission that the Action declares; a missing one answers 403 and is
+      named. A rename needs `things.update` only, and agent reporting works with
+      only `agents.report`. Run `tokenActionPermissions.integration.test.ts`
+      with `TT_SHARED_TEST_URL` against a disposable stack.
 - [ ] Agent token requests (`api.user-request-token` 1.1.0,
       `api.user-request-token-status` 1.0.0, `api.tokens-requests` 1.1.0): an
       anonymous `GET /api/v1/user-request-token-get?payload={"user":"<name>"}`
@@ -11134,6 +11142,21 @@ a label. Browse cards and `/things` tiles are LINKS, never armed controls.
       the six-character escape sequence in the source. An embedded NUL makes
       git, grep and ripgrep treat the whole file as binary and silently skip
       it, which costs a reviewer real time.
+## Lopu follows the token's scopes (24 December 2026)
+
+- [ ] Run `test:pat-scopes`, `test:lopu`, `test:api-capabilities` and, against a
+      disposable stack, `app/api/utils/lopu/tokenScopes.integration.test.ts` (its
+      header names the environment).
+- [ ] A token with only `lopu.chat` chats and uses the network tools; a request
+      to read or save a Thing answers with the missing permission.
+- [ ] With Things permissions, Lopu reads and saves what the same token does
+      directly: check a read limit, one audience and only-created Things.
+- [ ] A new Lopu tool needs a row in `LOPU_TOOL_PERMISSIONS`; without one the unit
+      test fails and tokens cannot use it.
+- [ ] Settings → Token minter, `/agent-requests` and app consent say that Things
+      need their own permissions.
+- [ ] The owner's own chat keeps every tool, files and personal instructions.
+
 ## Lopu AI assistant (`/lopu`, floating launcher, `remix/app/components/Lopu/`, `/api/v1/lopu/chats*`, `/api/v1/ai/models`)
 
 - [ ] Credential defaults: choose a catalog model and a saved ChatGPT connection
@@ -18379,7 +18402,10 @@ separate from deterministic discovery/lease tests.
   `docs/route-plan-quality.md`, and other seeds show whether the change only fits
   those. Also run requests with more work than free days: a step that costs more
   time than its counted work makes the clock end the search, and then the same
-  request can get different plans.
+  request can get different plans. Read the table of stops left out as well: with
+  too few free days, no priority 1 stop may stay out for a less important one
+  that takes as long. And check a plan of one day: `test:maps` compares its
+  driving with the same route without days.
 - [ ] Optimize more than 12 stops with several at one address, then optimize the
   returned order again: the second reply has the same order, and the stops at
   one address keep their input order.

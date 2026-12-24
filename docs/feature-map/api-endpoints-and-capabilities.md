@@ -1212,7 +1212,8 @@ route is calculated and who has the next turn. Import `routeWorker.ts` only with
 because the others were promised the replies of 1.5.0. After a change to the
 solver, run `benchmark:route-quality` with the seeds of
 [How good are planned routes](../route-plan-quality.md) and with seeds you did not
-tune on.
+tune on. 1.7.2 gives the long route its full search again where its order decides
+the plan: with priorities in `prefer` mode, and when there can only be one day.
 
 `api.things` 1.49.0 also adds ordered authenticated `ids` JSON-array exact reads
 on the existing GET endpoint. Missing/denied/protected positions are null;
@@ -1485,6 +1486,13 @@ which adds the token clause and row check of the Things list and keeps one
 plain query for everyone without a read limit. Use it for any new step that
 queries Things itself. Tests: `tokenReadable.test.mts` and
 `auth/tokenActionReads.integration.test.ts`.
+
+`api.actions-run` 1.52.4 and `api.things` 1.86.4: a token or connected app needs
+every permission that an Action declares to save it, and to run it unless the
+owner made it. One rule, `actionPermissionFail` (`actions/actionPermissions.ts`),
+answers both: `resolveActionProgram` asks at each run, also for a called Action,
+and `createThing` and `updateThing` ask at each save. A new capability needs a
+line in its table. Test: `auth/tokenActionPermissions.integration.test.ts`.
 
 `files/upload` (`api.files-upload` 1.0.0) takes file bytes inside the JSON body,
 so its `-get` twin lets a link-only agent upload. It has no `loader` export on

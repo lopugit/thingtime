@@ -396,8 +396,8 @@ export const TokenMinter = (props: { userId: string }) => {
         </Text>
         {hasCapability && (
           <Text fontSize="xs" color="var(--tt-muted, #9a9aa6)" whiteSpace="normal">
-            ⚠️ Lopu and Action permissions act as you through those features. The Things switches and audience below
-            do not narrow them.
+            ⚠️ Lopu and Action permissions act as you through those features. Lopu chat and Action runs use Things only as
+            the permissions, switches and audience below allow; voice and recordings are not narrowed by them.
           </Text>
         )}
 

@@ -45,7 +45,8 @@ export type BackupSeal = BackupPlan & { manifestHash: string; chunks: string };
 export const backupDigest = (v: unknown): v is string => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v);
 export const backupId = (v: unknown): v is string =>
 	typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v);
-const identifier = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,199}$/.test(v);
+/** Row ids in a backup. The id of an access row holds its entry, so it has a slash. */
+export const backupIdentifier = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,199}$/.test(v);
 const integer = (v: unknown): v is number => Number.isSafeInteger(v) && Number(v) >= 0;
 const decimal = (v: unknown): v is string => typeof v === 'string' && /^(0|[1-9][0-9]{0,39})$/.test(v);
 const timestamp = (v: unknown): v is string => typeof v === 'string' && Number.isFinite(Date.parse(v)) && new Date(v).toISOString() === v;
@@ -73,12 +74,12 @@ export function parseBackupHeader(input: unknown): BackupHeader {
 		v.format !== BACKUP_FORMAT ||
 		!backupId(v.snapshotId) ||
 		!['point-in-time', 'capture-interval'].includes(v.boundary.kind) ||
-		!identifier(v.boundary.token) ||
+		!backupIdentifier(v.boundary.token) ||
 		!timestamp(v.boundary.startedAt) ||
 		!timestamp(v.boundary.completedAt) ||
 		v.boundary.completedAt < v.boundary.startedAt ||
 		(v.boundary.kind === 'point-in-time' && v.boundary.startedAt !== v.boundary.completedAt) ||
-		!identifier(v.coverage.selectionId) ||
+		!backupIdentifier(v.coverage.selectionId) ||
 		typeof v.coverage.description !== 'string' ||
 		!v.coverage.description.trim() ||
 		v.coverage.description.length > 1000
@@ -92,10 +93,10 @@ export function parseBackupItem(input: unknown): BackupItem {
 	exact(v.snapshot, ['adapter', 'version', 'value']);
 	if (
 		!integer(v.ordinal) ||
-		!(identifier(v.thingId) || (typeof v.thingId === 'string' && v.snapshot.adapter === 'backup-reference-coverage' && v.snapshot.version === 1 && /^~\.backup-coverage:[0-9a-f-]{36}:[0-9]{16}$/.test(v.thingId))) ||
+		!(backupIdentifier(v.thingId) || (typeof v.thingId === 'string' && v.snapshot.adapter === 'backup-reference-coverage' && v.snapshot.version === 1 && /^~\.backup-coverage:[0-9a-f-]{36}:[0-9]{16}$/.test(v.thingId))) ||
 		(v.snapshot.adapter === 'backup-reference-coverage' && !/^~\.backup-coverage:[0-9a-f-]{36}:[0-9]{16}$/.test(v.thingId)) ||
-		!identifier(v.revision) ||
-		!identifier(v.snapshot.adapter) ||
+		!backupIdentifier(v.revision) ||
+		!backupIdentifier(v.snapshot.adapter) ||
 		!integer(v.snapshot.version) ||
 		v.snapshot.version < 1
 	)

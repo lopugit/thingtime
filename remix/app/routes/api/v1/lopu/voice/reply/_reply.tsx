@@ -1,5 +1,6 @@
 import { json, readJsonBody, requireJsonContentType } from '~/api/http';
-import { getScopedUser } from '~/api/utils/auth/scopedUser';
+import { getScopedActor } from '~/api/utils/auth/scopedUser';
+import { getLopuPromptSettings } from '~/api/utils/settings/lopuPromptSettings';
 import { assertLopuAccess, lopuAccessResponse } from '~/api/utils/lopu/access';
 import { streamLopuVoiceReply, type LopuVoiceEvent } from '~/api/utils/lopu/voice';
 import { enforceRateLimit, rateLimitedResponseInit } from '~/api/utils/rateLimit/enforce';
@@ -17,7 +18,7 @@ const STREAM_HEADERS = {
 // provider call and is not gated) → the stream.
 export const action = async ({ request }: { request: Request }) => {
 	if (request.method !== 'POST') return json({ ok: false, error: 'Method not allowed' }, { status: 405, headers: { Allow: 'POST' } });
-	const user = await getScopedUser(request, 'lopu.voice');
+	const actor = await getScopedActor(request, 'lopu.voice'), user = actor?.user;
 	if (!user) return json({ ok: false, error: 'Unauthorized' }, { status: 401 });
 	if (user.temporary) return json({ ok: false, error: 'Create an account to talk to Lopu — voice turns are saved to your account' }, { status: 403 });
 	const unsupported = requireJsonContentType(request);
@@ -35,7 +36,7 @@ export const action = async ({ request }: { request: Request }) => {
 		async start(controller) {
 			const send = (event: LopuVoiceEvent) => controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
 			try {
-				for await (const event of streamLopuVoiceReply(user.id, body, { signal: request.signal })) send(event);
+				for await (const event of streamLopuVoiceReply(user.id, body, { signal: request.signal, ...(actor.kind === 'account' ? {} : { getPromptSettings: () => getLopuPromptSettings() }) })) send(event);
 			} catch (error) {
 				send({ type: 'error', error: error instanceof Error ? error.message : 'Lopu could not complete this turn.' });
 				send({ type: 'done' });
