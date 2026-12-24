@@ -175,7 +175,7 @@ test('what a stored reference means', { skip: !base && 'Set TT_SHARED_TEST_URL t
 			await save(owner, 'action', crystal('action', ref), PRIVATE);
 			const answer = await ask(ref);
 			assert.equal(answer.status, 404);
-			assert.equal(JSON.stringify(answer).replaceAll(ref, missing), JSON.stringify(await ask(missing)));
+			assert.equal(JSON.stringify(answer).split(ref).join(missing), JSON.stringify(await ask(missing)));
 			assert.equal((await request(`/api/v1/actions/runs?action=${ref}`, 'GET', undefined, owner)).data.runs.length, 1, 'nothing ran since');
 		});
 		await t.test('a schema in an Action', async () => {
@@ -185,7 +185,7 @@ test('what a stored reference means', { skip: !base && 'Set TT_SHARED_TEST_URL t
 			const told = async (name: string) => {
 				const { data } = await ask((await save(owner, 'action', adding(name), PUBLIC)).id);
 				assert.equal(data.status, 'error');
-				return data.error.replaceAll(name, 'NAME');
+				return data.error.split(name).join('NAME');
 			};
 			assert.equal(await told(ref), await told(missing));
 		});
