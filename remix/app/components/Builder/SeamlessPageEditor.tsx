@@ -67,6 +67,9 @@ const liveOutlineCss = (hoverId: string | null, selectedPath: WebpageBlock[]): s
 	const target = selectedPath[selectedPath.length - 1];
 	const selected = target && (target.children?.length || drawsOwnElement(target)) ? target : [...selectedPath].reverse().find(drawsOwnElement);
 	return [
+		'[data-testid="seamless-page"] [data-tt-empty-box] { min-width: 44px !important; min-height: 44px !important; outline: 1px dashed var(--tt-border, #ddd); outline-offset: -1px; }',
+		// Where the browser puts a modal dialog, below the Builder's own controls (openDialog).
+		':where(dialog[data-tt-beside-builder]) { position: fixed; inset: 0; margin: auto; height: fit-content; z-index: 1000; }',
 		hoverId && hoverId !== target?.id ? rule(hoverId, '1px dashed var(--tt-accent, hotpink)') : '',
 		selected && drawsOwnElement(selected) ? rule(selected.id, '2px solid var(--tt-accent, hotpink)') : ''
 	].join('\n');

@@ -31,7 +31,7 @@ import { useNavPageActions, useNavThingEditAction } from '../Nav/navPageActions'
 import { THING_ACTIONS } from '~/schemas/thingActions';
 import { openCopyApp } from './copyApp';
 import { builderThingMenuSections } from '../Thingtime/ContextMenu/builderThingMenu';
-import { RefreshWebpageActivationSchedule, WebpageActivation } from './WebpageActivation';
+import { RefreshWebpageActivationSchedule, WebpageActivation, type ActivationSession } from './WebpageActivation';
 import { isPrivateActivationPage, parseWebpageActivation } from '~/schemas/webpageActivation';
 
 const SeamlessPageEditor = React.lazy(() => import('./SeamlessPageEditor'));
@@ -124,6 +124,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 			: null;
 	// Edit and View draw the live page; Layout and Builder draw its parts.
 	const livePage = !editorMode || !showsStructure(editorMode);
+	const activationSession = React.useRef<ActivationSession['current']>(null);
 	const editSession = React.useMemo<PageEditSession | null>(() => (editorMode === 'edit' ? { interacting: { current: false } } : null), [editorMode]);
 	// An app page keeps the ordinary scrolling canvas in Layout and Builder,
 	// which draw its parts, and in the padded container preview. A device-size preview fills its own
@@ -363,7 +364,7 @@ export function LiveWebpageView({ builderPageId, draft }: { builderPageId?: stri
 				{appFrame ? <AppPageFrame /> : null}
 				<Box width="100%" minWidth={0} boxSizing="border-box" flex="1" sx={appFrame ? APP_PAGE_CHAIN_SX : undefined}>
 					{sourcedCutoff ? <RefreshWebpageActivationSchedule refresh={draft.refresh} /> : null}
-					{activation && page?.updatedAt ? <WebpageActivation binding={activation} revision={page.updatedAt} scheduleRevision={schedule?.revision}
+					{activation && page?.updatedAt ? <WebpageActivation binding={activation} revision={page.updatedAt} scheduleRevision={schedule?.revision} session={editorMode ? activationSession : undefined}
 						refreshSchedule={sourcedCutoff ? draft.refresh : undefined} /> : sourcedCutoff && !draft.loading ? (
 						<Flex align="center" gap={2} px={3} py={1} wrap="wrap">
 							<Text role="status" fontSize="sm">Page setup needs its saved schedule.</Text>

@@ -60,8 +60,8 @@ export const guardLiveCanvas = (page: HTMLElement, canvas: LiveCanvas): (() => v
 		const target = targetOf(event);
 		// A field that was changed runs its steps through a hidden button (ComponentChange).
 		if (!target || replaying || (!event.isTrusted && target.hidden)) return;
-		// The caret moves, and the control being typed over does not act.
-		if (canvas.typing()?.contains(target)) return event.stopImmediatePropagation();
+		// The caret moves, and neither the control being typed over nor a link around it acts.
+		if (canvas.typing()?.contains(target)) return stop(event);
 		if (!reaches(target, event.altKey)) {
 			stop(event);
 			canvas.onClick(event);
@@ -69,7 +69,8 @@ export const guardLiveCanvas = (page: HTMLElement, canvas: LiveCanvas): (() => v
 		}
 		const link = target.closest<HTMLAnchorElement>('a[href]');
 		if (!link) return;
-		if (!staysOnPage(link.href, owner.baseURI)) {
+		// Only a relative link is followed inside the page; a full address would load the Builder again.
+		if (!/^[/?#]/.test(link.getAttribute('href') || '') || !staysOnPage(link.href, owner.baseURI)) {
 			// An Action on the link still answers for itself.
 			if (link.closest('[data-tt-action]')) return event.preventDefault();
 			stop(event);

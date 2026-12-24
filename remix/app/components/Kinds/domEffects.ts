@@ -72,9 +72,18 @@ export const controlMedia = (input: Record<string, unknown>, lookup: Lookup = by
 	return true;
 };
 
-type DialogLike = { open: boolean; showModal: () => void; close: () => void; dispatchEvent: (event: Event) => boolean; tagName?: string };
+type DialogLike = { open: boolean; showModal: () => void; show?: () => void; closest?: (selector: string) => unknown; toggleAttribute?: (name: string, force: boolean) => void; close: () => void; dispatchEvent: (event: Event) => boolean; tagName?: string };
 const isDialog = (element: unknown): element is DialogLike =>
 	!!element && typeof (element as DialogLike).showModal === 'function' && typeof (element as DialogLike).close === 'function';
+
+/** Open a dialog of a page. A modal one makes everything else inert, also the
+ * Builder's bar, Inspector and Save, so Edit opens it over the page only. */
+export const openDialog = (dialog: DialogLike): void => {
+	const beside = !!dialog.closest?.('[data-builder-mode="edit"]');
+	dialog.toggleAttribute?.('data-tt-beside-builder', beside);
+	if (beside) dialog.show?.();
+	else dialog.showModal();
+};
 
 const closeDialog = (dialog: DialogLike) => {
 	// A cancellable `cancel` lets a tt-dialog run its own dismissal (closeQuery,
@@ -96,7 +105,7 @@ export const controlDialog = (input: Record<string, unknown>, lookup: Lookup = b
 	}
 	if (!dialog.open)
 		try {
-			dialog.showModal();
+			openDialog(dialog);
 		} catch {}
 	return true;
 };

@@ -102,6 +102,9 @@ export type WebpageRuntime = {
 	appDataPress?: (action: string) => AppDataPress | undefined;
 	/** Set while the Builder's Edit mode draws this page (seamlessMode.ts). */
 	edit?: PageEditSession | null;
+	/** Set with `edit`: follow a query link or step in memory, or go back one with
+	 * null. In the address it would outlive Edit, and View would then store it. */
+	visit?: (params: Record<string, unknown> | null, replace?: boolean) => void;
 };
 
 const INERT_VIEWER: WebpageRuntimeViewer = { signedIn: false, id: null, username: null, displayName: null };
@@ -361,6 +364,23 @@ export const WebpageRuntimeProvider = ({
 		});
 		if (isSelectionKey(clearSelection) && !merge) updatePageSelection({ op: 'clear-selection', key: clearSelection });
 	}, [enabled, pageId, queryIdentity, urlQuery, updatePageSelection, limits, notePersist]);
+	const currentQuery = React.useRef(query);
+	currentQuery.current = query;
+	const visited = React.useRef<{ identity: object; trail: Array<Record<string, string>> }>({ identity: queryIdentity, trail: [] });
+	const visit = React.useCallback((params: Record<string, unknown> | null, replace = false) => {
+		if (visited.current.identity !== queryIdentity) visited.current = { identity: queryIdentity, trail: [] };
+		const { trail } = visited.current;
+		if (params === null) {
+			const before = trail.pop();
+			if (before) setPageQuery(before);
+			return;
+		}
+		// Like an address, it leaves the rest to the stored state.
+		const next = { ...persisted.values, ...params };
+		if (!localQueryParams(next, limits)) return;
+		if (!replace) trail.push(currentQuery.current);
+		setPageQuery(next);
+	}, [queryIdentity, persisted, limits, setPageQuery]);
 	const updatePageState = React.useCallback((input: Record<string, unknown>) => {
 		if (!enabled || !pageId || activeQueryIdentity.current !== queryIdentity) return;
 		notePersist(input);
@@ -514,7 +534,8 @@ export const WebpageRuntimeProvider = ({
 			load,
 			sharedRun: shared && pageId ? sharedRun : undefined,
 			appDataPress,
-			edit
+			edit,
+			visit: edit ? visit : undefined
 		}),
 		[
 			identity,
@@ -541,7 +562,8 @@ export const WebpageRuntimeProvider = ({
 			shared,
 			sharedRun,
 			appDataPress,
-			edit
+			edit,
+			visit
 		]
 	);
 	const value = React.useMemo<WebpageRuntime>(() => ({ ...stable, query, selection }), [stable, query, selection]);

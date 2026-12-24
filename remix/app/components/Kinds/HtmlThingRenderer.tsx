@@ -14,6 +14,7 @@ import { Link, useInRouterContext, useLocation } from 'react-router';
 import { useRunsForOwner } from '../Builder/pageDelegation';
 import { useStableWebpageRuntime } from '../Builder/webpageRuntime';
 import { componentPageHref, componentNavigationState } from '../Builder/componentNavigation';
+import { isPlainLinkClick } from '~/utils/linkNavigation';
 import { ComponentAttachments, ComponentMedia } from '../Builder/ComponentAttachments';
 import { ComponentDiscussion } from '../Builder/ComponentDiscussion';
 import { ComponentMap } from '../Builder/ComponentMap';
@@ -360,9 +361,17 @@ function ComponentLink({ href, children, ...props }: Record<string, any>) {
 
 function RoutedComponentLink({ href, children, ...props }: Record<string, any>) {
 	const location = useLocation();
-	const { pageId } = useStableWebpageRuntime();
+	const { pageId, visit } = useStableWebpageRuntime();
 	const to = componentPageHref(pageId, location, href);
-	return <Link {...props} to={to} state={componentNavigationState(pageId, location, to)}>{children}</Link>;
+	// The Builder's Edit mode keeps a query of this page in memory (webpageRuntime.tsx).
+	const follow = visit && ((event: React.MouseEvent<HTMLAnchorElement>) => {
+		props.onClick?.(event);
+		const target = new URL(to, window.location.origin + location.pathname);
+		if (!isPlainLinkClick(event) || target.pathname !== location.pathname) return;
+		event.preventDefault();
+		visit(Object.fromEntries([...target.searchParams].filter(([key]) => !['page', 'mode', 'key'].includes(key))));
+	});
+	return <Link {...props} {...(follow ? { onClick: follow } : {})} to={to} state={componentNavigationState(pageId, location, to)}>{children}</Link>;
 }
 
 // data-user-shell-slot="<name>": the app shell's content for that slot replaces

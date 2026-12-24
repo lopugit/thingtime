@@ -518,7 +518,7 @@ export const LiveTemplate = ({
 		[user?.id, runtime.pageId, inheritedScope, alreadyResolved, render, instanceIdentity, baseScope, argumentKey]
 	);
 	// eslint-disable-next-line react-hooks/exhaustive-deps -- opaque local state generation
-	const identity = React.useMemo(() => ({}), [runtime.identity, draftKey]);
+	const identity = React.useMemo(() => ({}), [runtime.identity, draftKey, runtime.edit]);
 	const itemStates = usePersistedItemStates(identity, stateId, suiteStateId);
 	const { values: initialValues, note: noteItemState } = itemStates;
 	const [local, setLocal] = React.useState<{ identity: object; values: Record<string, unknown>; outcome?: ControlResult }>({ identity, values: initialValues });

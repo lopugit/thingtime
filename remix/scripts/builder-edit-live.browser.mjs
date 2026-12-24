@@ -71,7 +71,7 @@ async function exercise(context, profile) {
 	await page.route(origin + '/api/v1/actions/run', (route) => {
 		const body = route.request().postDataJSON();
 		runs.push(body.source === 'activation' ? 'activation' : body.action);
-		const results = { 'fixture-today': { day: { id: 'day-1' } }, 'fixture-visits': { items: visits }, 'fixture-none': { items: [] } };
+		const results = { 'fixture-today': { day: { id: 'day-1' } }, 'fixture-tomorrow': { day: { id: 'day-2' } }, 'fixture-visits': { items: visits }, 'fixture-none': { items: [] } };
 		return route.fulfill({ json: { ok: true, status: 'ok', result: results[body.action] || {} } });
 	});
 	await page.route('**/vendor/mapbox-gl/**', (route) => route.fulfill({ contentType: route.request().url().endsWith('.css') ? 'text/css' : 'text/javascript', body: '' }));
@@ -149,6 +149,21 @@ async function exercise(context, profile) {
 	await open();
 	await page.getByTestId('builder-discard').click();
 	await text('Visit 51').waitFor();
+	assert.equal(await unchanged(), saved);
+
+	// Text inside a link: placing the caret must not follow the link.
+	await press(at('linked-name'));
+	await selected('linked-name');
+	await press(at('linked-name'));
+	await page.waitForFunction(() => document.activeElement?.isContentEditable);
+	await page.keyboard.press('ArrowRight');
+	await page.keyboard.type(' now');
+	await at('linked-name').click();
+	await at('linked-name').dblclick();
+	await page.waitForTimeout(300);
+	assert.match(page.url(), /\/builder/, 'a click in the text being typed stays in the Builder');
+	assert.match(await at('linked-name').innerText(), /now/);
+	await page.keyboard.press('Escape');
 	assert.equal(await unchanged(), saved);
 
 	// Selecting does not use the page.
@@ -232,22 +247,107 @@ async function exercise(context, profile) {
 	await text('Visit 51').waitFor();
 	assert.equal(await persisted(), stored, 'Edit starts from the stored state and leaves it alone');
 
+	// Links and steps that change the page's query stay in memory too.
+	const address = page.url();
+	for (const id of ['step-list', 'link-list']) {
+		await mode('View');
+		await at('map-title').waitFor();
+		assert.equal(await persisted(), stored, `View does not store what Edit chose (${id})`);
+		await mode('Edit');
+		await at('map-title').waitFor();
+		await interaction('Interact');
+		await press(at(id));
+		await text('Visit 51').waitFor();
+		assert.equal(page.url(), address, `${id} leaves the address alone`);
+		await press(at('step-back'));
+		await at('map-title').waitFor();
+		await press(at(id));
+		await text('Visit 51').waitFor();
+	}
+	await mode('View');
+	await at('map-title').waitFor();
+	assert.equal(await persisted(), stored, 'View starts from the stored state');
+
+	// Saving and going through Layout do not run the activation again; another
+	// activation setting does.
+	assert.equal(count('activation'), 1);
+	await mode('Edit');
+	await choose('end');
+	await open();
+	await page.getByLabel('Block text', { exact: true }).fill('The end');
+	await page.getByTestId('builder-save').click();
+	await page.waitForFunction(() => window.fixtureSaved);
+	await close();
+	await mode('Layout');
+	await at('secret').waitFor();
+	await mode('Edit');
+	await page.getByText(/^Day day-1/).waitFor();
+	await page.waitForTimeout(500);
+	assert.equal(count('activation'), 1, 'once for each time the Builder opens the page');
+	await page.evaluate(() => window.fixtureSetup('fixture-tomorrow'));
+	await page.getByText(/^Day day-2/).waitFor();
+	assert.equal(count('activation'), 2);
+
+	// Dialogs open over the page, never over the Builder's own controls.
+	await page.goto(origin + '/builder?mode=edit&extras');
+	const modal = (id) => page.evaluate((id) => document.getElementById(id).matches(':modal'), id);
+	await text('Read this first').waitFor();
+	await inspector.waitFor();
+	assert.equal(await modal('welcome'), false);
+	await shot('dialog');
+	await open();
+	await close();
+	await press(at('welcome-text'));
+	await selected('welcome-text');
+	await close();
+	await page.evaluate(() => document.getElementById('welcome').close());
+	await press(at('open-help'), { modifiers: ['Alt'] });
+	await text('How this works').waitFor();
+	assert.equal(await modal('help'), false);
+	await open();
+	await close();
+	await page.getByRole('button', { name: 'Close dialog' }).last().click({ modifiers: ['Alt'] });
+	await text('How this works').waitFor({ state: 'hidden' });
+
+	// A container that was just added has a box to select and fill.
+	const empty = () => at('empty').evaluate((node) => node.getBoundingClientRect().height);
+	assert.equal(await empty(), 44);
+	await press(at('empty'));
+	await selected('empty');
+	await close();
+
+	// What was marked in Edit is not marked in View.
+	await press(at('sourced-open'), { modifiers: ['Alt'] });
+	await text('Marked: yes').waitFor();
+	await mode('View');
+	await text('Marked:').waitFor();
+	assert.equal(await empty(), 0, 'the box is only drawn in Edit');
+	await page.reload();
+	await text('Read this first').waitFor();
+	assert.equal(await modal('welcome'), true, 'View keeps modal dialogs');
+
 	// Save sends the template, and the same blocks from Edit as from Builder.
+	await page.evaluate(() => localStorage.clear());
 	const saves = [];
 	for (const name of ['edit', 'builder']) {
 		await page.goto(origin + `/builder?mode=${name}`);
 		await at('secret').waitFor({ state: name === 'edit' ? 'hidden' : 'visible' });
 		await at('row-name').first().waitFor();
-		await close();
-		await page.getByTestId('builder-close').waitFor({ state: 'detached' });
-		await at('row-name').first().click();
-		await page.waitForTimeout(500);
-		await close();
-		await at('row-name').first().dblclick();
-		await page.waitForFunction(() => document.activeElement?.isContentEditable);
-		await page.keyboard.press('ArrowRight');
-		await page.keyboard.type(' today');
-		await page.keyboard.press('Enter');
+		await inspector.waitFor();
+		if (name === 'edit') {
+			// Typed on the page, over the drawn "Visit 1".
+			await press(at('row-name').first());
+			await selected('row-name');
+			await press(at('row-name').first());
+			await page.waitForFunction(() => document.activeElement?.isContentEditable);
+			await page.keyboard.press('ArrowRight');
+			await page.keyboard.type(' today');
+			await page.keyboard.press('Enter');
+		} else {
+			await choose('row-name');
+			await open();
+			await page.getByLabel('Block text', { exact: true }).fill('{item.name} today');
+		}
 		await page.waitForFunction(() => JSON.stringify(window.fixtureBlocks).includes('today'));
 		await open();
 		await page.getByTestId('builder-save').click();
@@ -260,14 +360,14 @@ async function exercise(context, profile) {
 
 	// A page that fills the screen keeps its frame in Edit, between the bars and
 	// beside the Inspector. Only its own list scrolls.
-	const frame = () => page.evaluate(() => {
+	const frame = async () => (await page.waitForTimeout(500), /* the page's padding eases */ await page.getByRole('button', { name: /First visit/ }).first().waitFor(), page.evaluate(() => {
 		const box = (selector) => { const { top, bottom, left, right, height } = document.querySelector(selector).getBoundingClientRect(); return { top, bottom, left, right, height }; };
 		const drawer = document.querySelector('[data-testid="builder-drawer"]'), region = document.querySelector('[data-block-id="app-list"]');
 		window.scrollTo(0, 500);
 		return { view: innerHeight, width: innerWidth, document: document.documentElement.scrollHeight, scrolled: scrollY, wide: document.documentElement.scrollWidth > innerWidth,
 			bar: box('[data-testid="builder-mode-toolbar"]'), page: box('[data-testid="seamless-page"]'), map: box('[data-testid="seamless-page"] [role="region"]'), list: box('[data-block-id="app-list"]'),
 			drawer: drawer && box('[data-testid="builder-drawer"]'), listScrolls: region.scrollHeight > region.clientHeight + 1 };
-	});
+	}));
 	const fills = (at, name) => {
 		assert.equal(at.document, at.view, `${name}: the page does not scroll`);
 		assert.equal(at.scrolled, 0, name);
@@ -280,6 +380,7 @@ async function exercise(context, profile) {
 	};
 	await page.goto(origin + '/builder?mode=view&app');
 	await text('Visit 51').waitFor();
+	await inspector.waitFor();
 	await close();
 	const viewed = await frame();
 	fills(viewed, 'View');
@@ -287,11 +388,14 @@ async function exercise(context, profile) {
 	await page.goto(origin + '/builder?mode=edit&app');
 	await text('Day day-1').waitFor();
 	await text('Visit 51').waitFor();
+	await inspector.waitFor();
 	await close();
 	const editing = await frame();
 	await shot('app-edit');
 	fills(editing, 'Edit');
-	assert.deepEqual([editing.page, editing.map, editing.list], [viewed.page, viewed.map, viewed.list], 'Edit lays the page out as View does');
+	// On a phone the bar of Edit has one row more than the bar of View.
+	const place = (at) => [at.page, at.map, at.list].map(({ top, left, right }) => ({ top, left, right }));
+	assert.deepEqual(place(editing), place(viewed), 'Edit lays the page out as View does');
 	await open();
 	const beside = await frame();
 	fills(beside, 'Edit with the Inspector');
@@ -324,7 +428,7 @@ async function exercise(context, profile) {
 	assert.equal(await page.evaluate(() => scrollY), 0);
 	for (const name of ['layout', 'builder']) {
 		await page.goto(origin + `/builder?mode=${name}&app`);
-		await at('app-row').waitFor();
+		await text('When item.id').waitFor();
 		assert.ok(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight), `${name} keeps the scrolling canvas`);
 	}
 

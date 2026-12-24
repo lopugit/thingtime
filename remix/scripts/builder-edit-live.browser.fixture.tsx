@@ -25,6 +25,10 @@ const ordinary: WebpageBlock[] = [
 		{ id: 'write', type: 'element', tag: 'button', text: 'Plan again', props: { type: 'button', 'data-tt-action': 'fixture-write' } },
 		{ id: 'away', type: 'element', tag: 'a', text: 'Help', props: { href: '/elsewhere' } }
 	] },
+	{ id: 'linked', type: 'element', tag: 'a', props: { href: '/elsewhere' }, children: [{ id: 'linked-name', type: 'element', tag: 'strong', text: 'Open {query.dayId}' }] },
+	{ id: 'link-list', type: 'element', tag: 'a', text: 'List link', props: { href: '?view=list' } },
+	{ id: 'step-list', type: 'element', tag: 'button', text: 'List step', props: ui({ op: 'query', params: { view: 'list' }, merge: true }) },
+	{ id: 'step-back', type: 'element', tag: 'button', text: 'Back', props: ui({ op: 'back' }) },
 	{ id: 'choose', type: 'element', tag: 'tt-change', props: { inputPath: 'value', 'data-tt-action': '$ui', 'data-tt-action-inputs': { op: 'set', scope: 'page', key: 'size', persist: 'local' } }, children: [
 		{ id: 'size', type: 'element', tag: 'select', props: { name: 'value', 'aria-label': 'Size' }, children: [
 			{ id: 'small', type: 'element', tag: 'option', text: 'Small', props: { value: 'small' } },
@@ -72,25 +76,41 @@ const app: WebpageBlock[] = [{ id: 'app', type: 'element', tag: 'section', css: 
 		] }
 	] }
 ] }];
+// Dialogs, a container that was just added, and a block with its own source.
+const extras: WebpageBlock[] = [
+	{ id: 'extras-title', type: 'element', tag: 'h1', text: 'Extras' },
+	{ id: 'open-help', type: 'element', tag: 'button', text: 'Open help', props: ui({ op: 'dialog', target: 'help', action: 'open' }) },
+	{ id: 'help-block', type: 'element', tag: 'tt-dialog', props: { id: 'help', trigger: false, title: 'Help' }, children: [{ id: 'help-text', type: 'element', tag: 'p', text: 'How this works' }] },
+	{ id: 'welcome-block', type: 'element', tag: 'tt-dialog', props: { id: 'welcome', autoOpen: true, closeDisabled: true, title: 'Welcome' }, children: [{ id: 'welcome-text', type: 'element', tag: 'p', text: 'Read this first' }] },
+	{ id: 'empty', type: 'element', tag: 'div', css: { display: 'flex', 'flex-direction': 'column' }, children: [] },
+	{ id: 'sourced', type: 'element', tag: 'div', source: { action: 'fixture-today' }, children: [
+		{ id: 'sourced-open', type: 'element', tag: 'button', text: 'Mark', props: ui({ op: 'set', key: 'marked', value: 'yes' }) },
+		{ id: 'sourced-text', type: 'element', tag: 'p', text: 'Marked: {marked}' }
+	] }
+] as WebpageBlock[];
 const componentsByRef = { 'fixture-chip': { id: 'fixture-chip', thingtime: ['component'], crystal: {
 	name: 'Street', args: [{ name: 'street', type: 'string' }], render: { tag: 'span', children: [{ tag: 'em', children: ['{street}'] }] }
 } } };
 
 function Fixture() {
-	const fills = new URLSearchParams(window.location.search).has('app');
-	const saved = fills ? app : ordinary;
+	const [search] = React.useState(() => new URLSearchParams(window.location.search));
+	const fills = search.has('app');
+	const saved = fills ? app : search.has('extras') ? extras : ordinary;
+	const [revision, setRevision] = React.useState(0);
+	const [setup, setSetup] = React.useState('fixture-today');
+	(window as any).fixtureSetup = setSetup;
 	const [blocks, setBlocks] = React.useState(saved);
 	(window as any).fixtureBlocks = blocks;
 	const inBuilder = window.location.pathname === '/builder';
 	const draft = {
 		resolved: {
-			page: { id: 'fixture-visits', author: { id: 'fixture-owner' }, updatedAt: '2026-12-23T00:00:00.000Z', acl: ['tt:user'], crystal: {
-				name: 'Garden visits', ...(fills ? { viewport: 'app' } : {}), blocks: saved, activationAction: { action: 'fixture-today', cadence: 'open', queryResult: { dayId: 'day.id' } }
+			page: { id: 'fixture-visits', author: { id: 'fixture-owner' }, updatedAt: new Date(Date.UTC(2026, 11, 23) + revision).toISOString(), acl: ['tt:user'], crystal: {
+				name: 'Garden visits', ...(fills ? { viewport: 'app' } : {}), blocks: saved, activationAction: { action: setup, cadence: 'open', queryResult: { dayId: 'day.id' } }
 			} },
 			source: 'user', componentsByRef
 		},
 		blocks, setBlocks, componentsByRef, loading: false, error: false, dirty: blocks !== saved,
-		discardDraft: () => setBlocks(saved), refresh: () => {}, save: async (options: unknown) => { (window as any).fixtureSaved = JSON.stringify({ blocks, options }); return { ok: true, id: 'fixture-visits' }; }
+		discardDraft: () => setBlocks(saved), refresh: () => {}, save: async (options: unknown) => { (window as any).fixtureSaved = JSON.stringify({ blocks, options }); setRevision((value) => value + 1); return { ok: true, id: 'fixture-visits' }; }
 	} as unknown as UseWebpageDraft;
 	return <LiveWebpageView builderPageId={inBuilder ? 'fixture-visits' : undefined} draft={draft} />;
 }

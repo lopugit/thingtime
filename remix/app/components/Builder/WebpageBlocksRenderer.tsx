@@ -1096,7 +1096,16 @@ const AuthoredBlock = (props: WebpageBlocksRendererProps & { block: WebpageBlock
   query: templateQueryKeys(block.children)
  } : undefined), [block.tag, block.children, props.componentsByRef]);
  const rowKey = (reorderSlot === 'row' || reorderSlot === 'keyed') && block.type === 'element' && !block.wrap && block.value === undefined && rowItemKey !== undefined ? (reorderSlot === 'row' ? rowItemKey : '') : undefined;
- const emptyBox = editing && !block.children && !block.text && !block.format && attributes.transparent !== true && EMPTY_BOX_TAGS.has(block.tag || 'div');
+ const isEmpty = !block.children?.length && !block.text && !block.format && block.value === undefined && attributes.transparent !== true && EMPTY_BOX_TAGS.has(block.tag || 'div');
+ const emptyBox = editing && isEmpty && !block.children;
+ // Edit gives a box that would be invisible a size (liveOutlineCss), so a new container can be found and filled.
+ React.useLayoutEffect(() => {
+  const node = authoredRef.current;
+  if (!liveEdit || !isEmpty || !node) return;
+  const { width, height } = node.getBoundingClientRect();
+  if (!node.childNodes.length && (width < 1 || height < 1)) node.setAttribute('data-tt-empty-box', '');
+  return () => node.removeAttribute('data-tt-empty-box');
+ }, [liveEdit, isEmpty, block]);
  const editorProps: Record<string, any> = {
   ref: authoredRef,
   'data-block-id': block.id,

@@ -56,6 +56,12 @@ export const runPageUi = (input: Record<string, unknown>, origin: Element | null
 		return true;
 	}
 	if (input.op === 'query' || input.op === 'back') {
+		if (runtime.visit) {
+			if (input.op === 'back') runtime.visit(null);
+			else if (input.params && typeof input.params === 'object' && !Array.isArray(input.params))
+				runtime.visit(input.merge === true ? { ...runtime.query, ...input.params } : { ...input.params }, input.replace === true);
+			return true;
+		}
 		if (input.op === 'back' && hasComponentBackEntry(runtime.pageId, location, location.state)) {
 			navigate(-1);
 			return true;
