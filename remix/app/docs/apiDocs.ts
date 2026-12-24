@@ -14486,8 +14486,8 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.34.1 retains trusted mutation provenance; 1.35.0 adds native traversal and reusable synchronous data callbacks.
     // 1.49.0: delegated runs with the Action owner's authority inside an approved scope.
     // 1.52.0: folderId on things.search, and $app.dataFolderId in activation runs.
-    featureVersion: '1.52.0',
-    contractVersion: '1.52.0',
+    featureVersion: '1.52.1',
+    contractVersion: '1.52.1',
 
     notes: [BUILDER_FAST_PAGES_NOTE, BUILDER_PITFALLS_NOTE, 'Version1.42 combines full shared-content Data values with the authored-descriptor contract introduced independently in1.41. Clients requiring complete shared values reject1.41-only origins.', "Version1.41 accepts typed Action descriptors above the former fixed count while retaining names, type validation, scoped capabilities and serialized input/execution budgets. Saved rich-text forms await their latest Editor.js snapshot before confirmation/dispatch."],
     group: 'actions',
@@ -14495,6 +14495,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     endpoint: '/api/v1/actions/run',
     summary: 'Execute one action thing inside its declared capability + budget envelope. OAuth callers must explicitly approve actions.run, including declared action side effects and costs.',
     detail:
+      'Version 1.52.1: a token runs only the Actions it can read, by id, by key, from a control and through actions.invoke. Inside a run, things.search, a schema given by name and things.ensure use the same read limits as the Things list: a search counts and pages over readable Things only, and stops with an error at the time limit. Ensure keeps a Data Thing of the token’s own when the token cannot read the shared one. To let a limited token run an Action, share the Action and the schemas it uses with the token. In a delegated run, a folderId on things.search is written in the approved program or named by an approved read rule. ' +
       'Version 1.52 limits a things.search step with folderId to the rows directly in that folder. It is one more condition beside the scope, schema, where, match and access rules of the run, so it never lets a row in; a folder that the run cannot read adds nothing. An empty or missing value is the search without it, and a value that is not text fails the step. ' +
       'Version 1.52 also gives an activation run (source: activation) $app.dataFolderId: the folder that a control pressed on that saved page gets, for the page’s owner and in server and browser Actions. The server finds it from activationPageId; page or a folder id in the request is not used. An Action with appData: true still answers 409 there. ' +
       'Version 1.51.1: a shared page reads only what both its authors and its visitor may read. A page’s own private parts and public Things work as before; any other Thing must be readable by the visitor and by every owner of a page, Component or Action in it, checked again each time. One that is not included answers like one that does not exist. ' +
