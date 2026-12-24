@@ -8,7 +8,7 @@ import { prodCsp } from '../../../scripts/csp.mjs';
 test('voice capture is explicitly registered, versioned and advertised on its selected origin', () => {
 	const manifest = thingtimeCapabilityManifest('https://thingtime.test');
 	assert.equal(manifest.origin, 'https://thingtime.test');
-	assert.equal(manifest.features['api.lopu-voice-capture'].version, '1.2.0');
+	assert.equal(manifest.features['api.lopu-voice-capture'].version, '1.2.1');
 	assert.equal(createApiCapabilitiesManifest().features['api.lopu-voice-capture'], '1.2.0');
 	assert.ok(apiV1RouteKeys.includes('v1/lopu/voice/capture'));
 	assert.ok(manifest.operations.some(row => row.feature === 'api.lopu-voice-capture' && row.methods.includes('POST')));
