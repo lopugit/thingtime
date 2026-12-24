@@ -1,5 +1,6 @@
 import { readAllThingAclEntries } from '../things/relationalAcl';
 import { recordCreationContentEpoch } from '../things/contentExecutionGate';
+import { isPartIds } from '../things/sharedParts';
 import { recordPageComponentBindings } from './componentBindings';
 import { TIMELINE_SNAPSHOT_MAX_BYTES } from '../../../timeline/snapshotParts.ts';
 import { splitLargeThingSnapshot, storeTimelineSnapshotParts } from './snapshotParts.ts';
@@ -24,7 +25,9 @@ export function thingContentSnapshotValue(doc: any) {
 		geo: doc.geo ?? null,
 		// Present only on what an app's run wrote, so a recovery or a restore keeps
 		// the mark. Which app it was is not content.
-		...(doc.appWritten ? { appWritten: true } : {})
+		...(doc.appWritten ? { appWritten: true } : {}),
+		// The record of shared parts comes back with the content too (sharedParts.ts).
+		...(isPartIds(doc.sharedPartIds) ? { sharedPartIds: doc.sharedPartIds } : {})
 	};
 }
 /** Trusted serialization projection only. Preserve the caller's raw document

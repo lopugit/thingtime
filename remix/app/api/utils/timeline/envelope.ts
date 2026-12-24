@@ -5,6 +5,7 @@ import { binaryBytes, fromBin, toBin } from '../auth/binary.ts';
 import { FOLDER_PLACEMENT_ADAPTER, MANAGED_FOLDER_PLACEMENT_ADAPTER, folderPlacementValue } from '../../../timeline/folderPlacement.ts';
 import { THEME_CONTENT_ADAPTER, themeContentStoragePayload } from '../../../timeline/themeContent.ts';
 import { TIMELINE_NOTE_KIND, TIMELINE_NOTE_MAX_BYTES } from '../../../timeline/notes.ts';
+import { isPartIds } from '../things/sharedParts.ts';
 
 export const TIMELINE_ENVELOPE_VERSION = 3;
 export const packTimelineEntry = (input: TimelineEntry) => {
@@ -58,7 +59,7 @@ export function timelinePayloadBytes(doc: Envelope): number | null {
 			if (snapshot.adapter === TIMELINE_SNAPSHOT_PARTS_ADAPTER && snapshot.version === 1) { total += parseTimelineSnapshotReference(snapshot.value).retainedBytes; continue; }
 			const value = snapshot.value as any;
 			const keys = ['thingtime', 'crystal', 'extended', 'tags', 'acl', 'folderId', 'targetId', 'geo'];
-			if (snapshot.adapter !== 'thing-content' || snapshot.version !== 1 || !value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== keys.length + (value.appWritten === true ? 1 : 0) || keys.some(key => !Object.prototype.hasOwnProperty.call(value, key))) {
+			if (snapshot.adapter !== 'thing-content' || snapshot.version !== 1 || !value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== keys.length + (value.appWritten === true ? 1 : 0) + (isPartIds(value.sharedPartIds) ? 1 : 0) || keys.some(key => !Object.prototype.hasOwnProperty.call(value, key))) {
 				// Other adapters pay for their entire payload. Arbitrary keys can
 				// never hide unmetered data behind the ordinary-content projection.
 				total += Buffer.byteLength(JSON.stringify(snapshot)); continue;

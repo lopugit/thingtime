@@ -1,6 +1,7 @@
 import { findUserById } from '../auth/users';
 import { getThingsCollection } from '../mongodb/collections';
-import { batchedLookup, batchedThingLookup, withFriendIds, withThingLink, canViewInherited, fail, isFail, toPublicThings, type Fail, type ThingDoc, type Viewer } from '../things/things';
+import { batchedLookup, batchedThingLookup, withFriendIds, withThingLink, canViewInherited, fail, isFail, mayNamePart, toPublicThings, type Fail, type ThingDoc, type Viewer } from '../things/things';
+import { lendsAudience, recordsPart } from '../things/sharedParts';
 import { idComesFirst } from '../webpages/componentResolutionCore';
 import { compositionReferences, computedActionKeys, type CompositionReference } from './sharedCompositionCore';
 import type { ComputedActions } from '~/components/ComponentsLibrary/componentTemplate';
@@ -18,7 +19,66 @@ import { canViewHomeAttachmentTarget, type AttachmentAccessDocument } from '../a
 export const validateSharedReferenceAdditions = async (viewer: Viewer, doc: ThingDoc, crystal: Record<string, unknown>): Promise<Fail | null> =>
 	(await validateAdditions(viewer, doc, crystal, false)) ?? validateAdditions(viewer, doc, crystal, true);
 
-const validateAdditions = async (viewer: Viewer, doc: ThingDoc, crystal: Record<string, unknown>, every: boolean): Promise<Fail | null> => {
+const COMPUTED_ACTION = 'The Action of this control is chosen by a value, so only the owner can add it or change that value. Ask the owner to do it, or name an Action you can use directly on the control.';
+
+// A capability may name a schema only as a label. It includes nothing.
+const withoutLabels = (crystal: Record<string, any>): Record<string, any> =>
+	Array.isArray(crystal.capabilities) ? { ...crystal, capabilities: crystal.capabilities.map(({ schemas: _labels, ...capability }: Record<string, unknown>) => capability) } : crystal;
+
+/** Whom the owner's names are read as. A token with a limit finds what its owner
+ * would find, and is then asked about each part. */
+const ownerReader = async (id: string): Promise<Viewer> => withFriendIds({ id, username: (await findUserById(id))?.username });
+
+/** The record of things/sharedParts.ts for one save. `token` is an access token
+ * with a read limit that saves its owner's document: it may only add parts it can
+ * read itself, and answers for all of them when the document may reach new
+ * readers (`widens`). For any other save only an existing record grows, by the
+ * parts that this save adds. */
+export const recordSharedParts = async (token: Viewer, doc: ThingDoc, crystal: Record<string, unknown>, widens: boolean): Promise<Fail | Pick<ThingDoc, 'sharedPartIds' | 'sharedPartTokens'>> => {
+	const owner = await ownerReader(doc.ownerId);
+	const before = widens ? { ...doc, crystal: {} } : doc, after = { ...doc, crystal };
+	const names = (value: ThingDoc) => new Set(compositionReferences(value.thingtime, value.crystal || {}).map(({ kind, ref, args }) => `${kind}:${ref}:${JSON.stringify(args)}`));
+	if (token) {
+		const plain = (value: ThingDoc) => ({ ...value, crystal: withoutLabels(value.crystal || {}) }), root = plain(before), next = plain(after).crystal;
+		// A position that gives readers nothing counts when it is written, not when the audience grows.
+		const denied = (await validateAdditions(token, root, next, false, owner)) ?? (await validateAdditions(token, plain(doc), next, true, owner));
+		if (denied) return denied.status === 403 && denied.error !== COMPUTED_ACTION
+			? fail(403, 'This token may only name Things that exist and that it can read itself. Name another one, or let the owner add it.') : denied;
+	}
+	const collection = await getThingsCollection(), lookup = referenceLookup(collection);
+	const parts = async (root: ThingDoc) => {
+		const composition = await resolveCompositionFromRoot(owner, root, collection, lookup);
+		if (isFail(composition)) return composition;
+		const given = [...composition.requiredReferences].filter((ref) => composition.references.has(ref));
+		return { composition, given, media: new Set(compositionMediaBoundaries(composition, true).keys()) };
+	};
+	try {
+		const previous = await parts(before), next = await parts(after);
+		if (isFail(previous) || isFail(next)) return token ? (isFail(previous) ? previous : next as Fail) : {};
+		const known = new Set(previous.given), idOf = (ref: string) => next.composition.references.get(ref)!.shareId;
+		const added = [...next.given.filter((ref) => !known.has(ref)).map(idOf), ...[...next.media].filter((id) => !previous.media.has(id))];
+		if (!doc.sharedPartIds) {
+			// The owner approved what was there, so the first record starts with it.
+			const had = names(before);
+			if (!token || (!added.length && ![...names(after)].some((name) => !had.has(name)))) return {};
+			return { sharedPartIds: [...new Set([...next.given.map(idOf), ...next.media])], sharedPartTokens: [token.pat!.tokenId] };
+		}
+		const kept = doc.sharedPartIds.filter((id) => next.composition.docs.has(id) || next.media.has(id));
+		return {
+			sharedPartIds: [...new Set([...kept, ...added])],
+			...(token ? { sharedPartTokens: [...new Set([...(doc.sharedPartTokens || []), token.pat!.tokenId])] } : {})
+		};
+	} catch (error) {
+		// Too much to read. The owner's save goes on, and the record stays as it is.
+		if (!token) return {};
+		if (error instanceof WorkGuardError) return fail(422, 'This is too complex to check for this token. The owner can still save it.');
+		throw error;
+	}
+};
+
+// `reader` finds what the stored names mean. It differs from the viewer only for
+// an access token with a read limit.
+const validateAdditions = async (viewer: Viewer, doc: ThingDoc, crystal: Record<string, unknown>, every: boolean, reader = viewer): Promise<Fail | null> => {
 	const found = (value: Record<string, unknown>) => compositionReferences(doc.thingtime || [], value).filter((reference) => every || !reference.unshared);
 	const before = new Set(found(doc.crystal || {}).map(({ kind, ref }) => `${kind}:${ref}`));
 	const collection = await getThingsCollection();
@@ -29,18 +89,18 @@ const validateAdditions = async (viewer: Viewer, doc: ThingDoc, crystal: Record<
 		const named = kind === 'action' ? { ownerId: doc.ownerId, 'crystal.actionKey': ref } : kind === 'schema' ? { ownerId: { $in: [doc.ownerId, 'system'] }, 'crystal.name': ref } : null;
 		const child = (named && !(byId && idComesFirst(byId, doc.ownerId)) && await stored(named)) || byId;
 		if (!child && optional) continue;
-		if (!child || !(await canViewInherited(child, viewer))) return fail(403, 'Only the owner can include a private dependency you cannot already read');
+		if (!child || !(await mayNamePart(viewer, child))) return fail(403, 'Only the owner can include a private dependency you cannot already read');
 	}
 	// A page's args are interpreted by its stored components. Compare the same
 	// contained render contexts on both sides, not raw argument URL strings.
 	const lookupCache = referenceLookup(collection);
-	const previous = await resolveCompositionFromRoot(viewer, doc, collection, lookupCache, every);
+	const previous = await resolveCompositionFromRoot(reader, doc, collection, lookupCache, every);
 	if (isFail(previous)) return previous;
-	const next = await resolveCompositionFromRoot(viewer, { ...doc, crystal }, collection, lookupCache, every);
+	const next = await resolveCompositionFromRoot(reader, { ...doc, crystal }, collection, lookupCache, every);
 	if (isFail(next)) return next;
 	try {
 		const stored = previous.computed && computedActionKeys(previous.computed);
-		if (stored && next.computed) for (const key of computedActionKeys(next.computed)) if (!stored.has(key)) return fail(403, 'The Action of this control is chosen by a value, so only the owner can add it or change that value. Ask the owner to do it, or name an Action you can use directly on the control.');
+		if (stored && next.computed) for (const key of computedActionKeys(next.computed)) if (!stored.has(key)) return fail(403, COMPUTED_ACTION);
 	} catch (error) {
 		if (error instanceof WorkGuardError) return fail(422, 'This is too complex to check for shared editing. The owner can still save it.');
 		throw error;
@@ -50,12 +110,12 @@ const validateAdditions = async (viewer: Viewer, doc: ThingDoc, crystal: Record<
 	}
 	for (const child of next.docs.values()) {
 		if (previous.docs.has(child.shareId)) continue;
-		if (await canViewInherited(child, viewer)) continue;
+		if (await mayNamePart(viewer, child)) continue;
 		// An independently readable foreign component already publishes its own
 		// authored children. Inclusion must not require their standalone ACLs.
 		const boundaries = next.boundaries.get(child.shareId) || [];
 		let readableBoundary = false;
-		for (const boundary of boundaries) if (boundary.shareId !== doc.shareId && await canViewInherited(boundary, viewer)) readableBoundary = true;
+		for (const boundary of boundaries) if (boundary.shareId !== doc.shareId && await mayNamePart(viewer, boundary)) readableBoundary = true;
 		if (!readableBoundary) return fail(403, 'Only the owner can include a private dependency you cannot already read');
 	}
 	// A definition whose files cannot all be read is refused, never half checked.
@@ -75,10 +135,10 @@ const validateAdditions = async (viewer: Viewer, doc: ThingDoc, crystal: Record<
 	for (const id of nextMedia) {
 		if (previousMedia.has(id)) continue;
 		const attachment = await collection.findOne({ shareId: id, thingtime: 'attachment' } as any) as unknown as ThingDoc | null;
-		if (attachment && await canViewInherited(attachment, viewer)) continue;
+		if (attachment && await mayNamePart(viewer, attachment)) continue;
 		let readableBoundary = false;
 		for (const boundary of mediaBoundaries.get(id) || []) {
-			if (attachment?.ownerId === boundary.ownerId && boundary.shareId !== doc.shareId && await canViewInherited(boundary, viewer)) readableBoundary = true;
+			if (attachment?.ownerId === boundary.ownerId && boundary.shareId !== doc.shareId && await mayNamePart(viewer, boundary)) readableBoundary = true;
 		}
 		if (!readableBoundary) return fail(403, 'Only the owner can include private media you cannot already read');
 	}
@@ -205,9 +265,11 @@ const resolveCompositionFromRoot = async (
 		result.actions.set(root.shareId, root);
 		if (typeof root.crystal?.actionKey === 'string') result.actions.set(root.crystal.actionKey, root);
 	}
-	type Step = { doc: ThingDoc; boundary?: ThingDoc; args?: Record<string, unknown>; path: string[]; key: string };
+	type Step = { doc: ThingDoc; boundary?: ThingDoc; args?: Record<string, unknown>; path: string[]; key: string;
+		/** The page that gave the args, when it records which parts it shares. */
+		from?: ThingDoc };
 	const queue: Step[] = [];
-	const enqueue = (step: Omit<Step, 'key'>) => queue.push({ ...step, key: JSON.stringify([step.doc.shareId, step.boundary?.shareId, step.args, step.path]) });
+	const enqueue = (step: Omit<Step, 'key'>) => queue.push({ ...step, key: JSON.stringify([step.doc.shareId, step.boundary?.shareId, step.args, step.path, step.from?.shareId]) });
 	enqueue({ doc: root, boundary: root, path: [root.ownerId] });
 	const seen = new Set<string>();
 	// How much one shared page may depend on is its owner's tier setting. The
@@ -217,9 +279,20 @@ const resolveCompositionFromRoot = async (
 	let scanned = 0;
 	const tooSlow = () => fail(422, 'This page refers to more than the server can look up in one visit');
 	type Found = { child: ThingDoc; childBoundary: ThingDoc } | null;
+	/** What a document names without the args of the page around it. */
+	const own = new Map<string, Set<string>>();
+	const ownReferences = ({ shareId, thingtime, crystal }: ThingDoc): Set<string> => {
+		if (!own.has(shareId)) {
+			let names: string[] = [];
+			try { names = compositionReferences(thingtime || [], crystal || {}).map(({ kind, ref }) => `${kind}:${ref}`); } catch { /* fails closed */ }
+			own.set(shareId, new Set(names));
+		}
+		return own.get(shareId)!;
+	};
 	/** What one reference includes. The answer depends on nothing that the walk
 	 * below changes, so many references can be followed at once. */
-	const follow = async ({ doc: parent, boundary, path }: Step, reference: CompositionReference): Promise<Found> => {
+	const follow = async (step: Step, reference: CompositionReference): Promise<Found> => {
+		const { doc: parent, boundary, path } = step;
 		const { kind, ref } = reference;
 		const unshared = !!reference.unshared && !every;
 		const byId = () => stored.byId(kind, ref), exact = await byId();
@@ -244,7 +317,8 @@ const resolveCompositionFromRoot = async (
 			// Same-author descendants inherit the current audience. A foreign
 			// public/group-readable node starts its own boundary; its authored
 			// children work exactly as when that node is opened independently.
-			const inherited = !unshared && boundary && parent.ownerId === boundary.ownerId && found.ownerId === boundary.ownerId && found.shareId !== boundary.shareId;
+			const inherited = !unshared && boundary && parent.ownerId === boundary.ownerId && found.ownerId === boundary.ownerId && found.shareId !== boundary.shareId &&
+				lendsAudience(parent, found) && (!step.from || lendsAudience(step.from, found) || ownReferences(parent).has(`${kind}:${ref}`));
 			const candidate = inherited ? { ...found, acl: ['tt:inherit'], aclGeneration: undefined, aclBaseline: undefined, aclBaselineVersion: undefined, targetId: boundary.shareId } : found;
 			const find: FindThing = async (target) => {
 				const doc = boundary && target === boundary.shareId ? boundary : await stored.thing(target);
@@ -339,7 +413,7 @@ const resolveCompositionFromRoot = async (
 			// Page-authored overrides cannot borrow a foreign component author's
 			// private namespace. They may select independently readable nodes only.
 			const trustedArgs = kind !== 'component' || !reference.args || parent.ownerId === child.ownerId;
-			enqueue({ doc: child, boundary: trustedArgs ? childBoundary : undefined, ...(kind === 'component' ? { args: reference.args } : {}), path: childPath });
+			enqueue({ doc: child, boundary: trustedArgs ? childBoundary : undefined, ...(kind === 'component' ? { args: reference.args } : {}), ...(reference.args && parent.sharedPartIds ? { from: parent } : {}), path: childPath });
 		}
 		scans.delete(step.key);
 	}
@@ -379,6 +453,7 @@ const compositionMediaBoundaries = (composition: SharedComposition, includeUntru
 			try { compositionAttachmentIds(doc.thingtime || [], doc.crystal || {}, options); } catch { /* fails closed */ }
 		}
 		for (const id of media) {
+			if (!includeUntrusted && !recordsPart(doc, id)) continue;
 			const audience = ids.get(id) || new Set<ThingDoc>();
 			for (const boundary of boundaries) audience.add(boundary);
 			ids.set(id, audience);

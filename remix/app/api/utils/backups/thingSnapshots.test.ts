@@ -29,6 +29,10 @@ test('a snapshot says that an app wrote the Thing, never which app', () => {
 	assert.equal((snapshot.value as any).appWritten, true);
 	assert.deepEqual(parseBackupThingSnapshot(snapshot), snapshot);
 	assert.equal('appWritten' in (thingContentSnapshot(saved)!.value as any), false, 'older hashes do not change');
+	const shares = thingContentSnapshot({ ...saved, sharedPartIds: ['part'], sharedPartTokens: ['token'], limitedCreator: 'token' })!;
+	assert.deepEqual((parseBackupThingSnapshot(shares).value as any).sharedPartIds, ['part']);
+	for (const field of ['sharedPartTokens', 'limitedCreator']) assert.equal(field in (shares.value as any), false);
+	for (const value of ['part', [1], null]) assert.throws(() => parseBackupThingSnapshot({ ...shares, value: { ...(shares.value as any), sharedPartIds: value } }));
 	for (const value of [false, 1, { rootId: 'app' }]) assert.throws(() => parseBackupThingSnapshot({ ...snapshot, value: { ...(snapshot.value as any), appWritten: value } }));
 });
 

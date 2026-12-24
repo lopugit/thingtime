@@ -33,7 +33,8 @@ const content = (thing: PublicThing, stored?: ThingDoc): TransferThing => ({
   ...(thing.tags === undefined ? {} : { tags: thing.tags }),
   ...(thing.folderId ? { folderId: thing.folderId } : {}),
   ...(thing.targetId ? { targetId: thing.targetId } : {}),
-  ...(stored && isAppWritten(stored) ? { appWritten: true as const } : {})
+  ...(stored && isAppWritten(stored) ? { appWritten: true as const } : {}),
+  ...(stored?.sharedPartIds ? { sharedPartIds: stored.sharedPartIds } : {})
 });
 
 export const exportTransferPlan = async (viewer: Viewer, input: {
