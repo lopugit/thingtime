@@ -65,7 +65,7 @@ import type * as ActionsModule from '../actions/execute';
 import type * as BrowseModule from '../components/browse';
 import type * as SearchModule from '../things/search';
 import type * as ThingsModule from '../things/things';
-import { inspectThingCrystal, parseThingInspection } from './thingInspection';
+import { inspectThingCrystal, parseThingInspection, withoutPreview } from './thingInspection';
 import type * as SuitesModule from '../webpages/suites';
 import type * as WebpagesModule from '../webpages/webpages';
 
@@ -1235,13 +1235,6 @@ const emitThing = (ctx: LopuToolContext, callId: string, thing: PublicThingLike)
 const writtenByOthers = async (ctx: LopuToolContext, things: PublicThingLike[]): Promise<Set<string>> => {
   const ids = things.filter((thing) => ['chat', 'chat-message'].includes(kindOf(thing))).map(({ id }) => id);
   return ids.length ? (await import('../messenger/lopuChats')).writtenByOthers(ids, ctx.credential?.writer) : new Set();
-};
-
-// The preview of a chat repeats its last message, whoever wrote it.
-const withoutPreview = (thing: PublicThingLike): PublicThingLike => {
-  if (kindOf(thing) !== 'chat') return thing;
-  const { lastMessage: _, ...crystal } = thing.crystal ?? {};
-  return { ...thing, crystal };
 };
 
 const runSearchThings = async (deps: ServerDeps, ctx: LopuToolContext, input: { query: string; kinds?: string[]; limit: number }): Promise<LopuToolResult> => {
