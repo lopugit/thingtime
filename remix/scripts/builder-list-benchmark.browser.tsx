@@ -15,6 +15,9 @@ import { WebpageRuntimeProvider } from '../app/components/Builder/webpageRuntime
 //                  {query.pg} (the workaround older templates had to use)
 //   ?mode=window   ttEach maxArg/pageArg and an `after` pager (one card template)
 //   ?mode=virtual  window mode plus virtualize: true
+//   ?mode=select   short rows with Ctrl/Cmd and Shift selection, a sort and a
+//                  Select all; &virtualize=1 mounts only the rows near the screen,
+//                  &tick=item keeps the tick in the row's own state instead
 const params = new URLSearchParams(location.search);
 const mode = params.get('mode') || 'legacy';
 // ?test=1 adds the controls scripts/test-builder-lists-ui.mjs drives: an in-page
@@ -157,8 +160,31 @@ const list = {
 	...(mode === 'props' ? { ttTemplates: { grid: { tag: 'div', props: { className: 'grid', style: { display: 'grid', gap: 12 } }, children: [each] } } } : {})
 };
 
-const blocks = [{ id: 'filters', type: 'component', component: 'filters' }, { id: 'list', type: 'component', component: 'list', source: { action: 'list-listings' } }] as any;
-const componentsByRef = { filters: { id: 'filters', crystal: { name: 'Filters', render: filters } }, list: { id: 'list', crystal: { name: 'Listings', render: list } } } as any;
+// ── The selection list: every row reads the page selection for its own tick ──
+const memberInputs = { op: 'toggle-member', scope: 'page', key: 'picked', context: 'list', value: '{item.id}' };
+const itemTick = params.get('tick') === 'item';
+const picked = (then: unknown, otherwise: unknown) => ({ ttIf: itemTick ? { arg: 'itemState.on', then, else: otherwise } : { arg: 'page.selection.picked.items', op: 'includes', valueArg: 'item.id', then, else: otherwise } });
+const uiButton = (label: string, inputs: Record<string, unknown>) => ({ tag: 'button', props: { type: 'button' }, ttAction: '$ui', ttActionInputs: inputs, children: [label] });
+const allIds = { ttExpr: ['map', '{result.items}', '$item.id'] };
+const selectionList = { tag: 'section', children: [
+	{ tag: 'p', props: { role: 'status', className: 'count' }, children: [{ ttIf: { arg: 'page.selection.picked.count', op: 'gt', value: 0, then: '{page.selection.picked.count} selected', else: 'None selected' } }] },
+	{ tag: 'p', props: { className: 'opened' }, children: ['Opened: {query.open}'] },
+	uiButton('Select all', { op: 'set-members', scope: 'page', key: 'picked', context: 'list', values: allIds }),
+	uiButton('Remove all', { op: 'set-members', scope: 'page', key: 'picked', context: 'list', values: allIds, mode: 'remove' }),
+	uiButton('Cheapest first', { op: 'set', scope: 'page', key: 'sort', value: 'cheap' }),
+	{ tag: 'ul', props: { style: { listStyle: 'none', margin: 0, padding: 0 } }, children: [{ ttEach: { arg: 'result.items', sort, ...(params.has('virtualize') ? { virtualize: { estimate: 48, overscan: 200 } } : {}), node: { tag: 'li', props: {
+		className: 'row', 'data-user-id': '{item.id}', style: { display: 'flex', height: 48 },
+		// Rolls again whenever the row is drawn, so a test can count the draws.
+		'data-user-draw': { ttExpr: ['random'] }
+	}, children: [
+		{ tag: 'button', props: { type: 'button', className: 'tick', 'aria-label': 'Select {item.title}', 'aria-pressed': picked('true', 'false'), 'data-tt-modifier-action-inputs': { ...memberInputs, range: true } }, ttAction: '$ui', ttActionInputs: itemTick ? { op: 'toggle', key: 'on', item: '{itemKey}' } : memberInputs, children: [picked('Selected', 'Select')] },
+		{ tag: 'button', props: { type: 'button', className: 'open', 'data-tt-modifier-action-inputs': { ...memberInputs, range: true } }, ttAction: '$ui', ttActionInputs: { op: 'set', scope: 'page', key: 'open', value: '{item.id}' }, children: ['{item.title}'] },
+		{ tag: 'span', children: [{ ttFormat: { arg: 'item.price', kind: 'number' } }] }
+	] } } }] }
+] };
+
+const blocks = [...(mode === 'select' ? [] : [{ id: 'filters', type: 'component', component: 'filters' }]), { id: 'list', type: 'component', component: 'list', source: { action: 'list-listings' } }] as any;
+const componentsByRef = { filters: { id: 'filters', crystal: { name: 'Filters', render: filters } }, list: { id: 'list', crystal: { name: 'Listings', render: mode === 'select' ? selectionList : list } } } as any;
 const router = createMemoryRouter([{ id: 'root', path: '/p/:id', element: (
 	<ChakraProvider>
 		<WebpageRuntimeProvider pageId="page" pageKey={null} suiteKey={null} source="user">

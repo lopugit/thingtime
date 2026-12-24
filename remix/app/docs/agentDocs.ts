@@ -63,6 +63,7 @@ export const llmsText = (origin: string): string =>
 		'- ttEach rows are keyed (keyField, default id) and memoised: unchanged cards are not redrawn when filters, sorting or other page state change.',
 		'- Page with maxArg + pageArg/offsetArg and a before/after pager instead of copying a card into ttMap branches; maxArg "all" shows everything; virtualize: true mounts only rows near the screen.',
 		'- <a href="#id"> scrolls in-page; $ui { op: "scroll", target } and data-tt-reveal scroll to elements; $ui batch runs several steps; item: "{itemKey}" gives each card its own state.',
+		'- Select rows: a tick runs $ui { op: "toggle-member", scope: "page", key: "picked", value: "{item.id}" }; the same object plus range: true in data-tt-modifier-action-inputs on a row button adds Ctrl/Cmd and Shift clicks; Select all is { op: "set-members", scope: "page", key: "picked", values: <ids>, mode: "replace" | "add" | "remove" }. Read page.selection.picked.items and .count.',
 		'- Every page-state change runs as a React transition, so taps and typing paint on the next frame.',
 		`- More: ${origin}/docs/builder/fast-pages.md, ${origin}/docs/builder/fast-lists.md, ${origin}/docs/builder/scrolling.md, ${origin}/docs/builder/state-and-transitions.md`,
 		'',

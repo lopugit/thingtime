@@ -5,7 +5,7 @@ import { DEFAULT_FEATURE_LIMITS, isUnlimited, tighterLimit, type FeatureLimits, 
 import { BROWSER_HOLD_MS, createWorkGuard, type WorkGuard } from '../../utils/workGuard';
 import { listLength, selectListItems } from './listSelection';
 import { listKeys, listWindow, paginates, virtualOptionsOf, type VirtualOptions } from './listWindow';
-import { itemStateOf, listIdOf, markRow, restoreRowKeys, rowDeps, rowKeysOf, sameDeps, templateReads, type RowEntry, type RowOwner, type RowTable, type TemplateRowCache } from './templateRows';
+import { itemStateOf, listIdOf, markRow, readValue, restoreRowKeys, rowDeps, rowKeysOf, sameDeps, templateReads, type RowEntry, type RowOwner, type RowTable, type TemplateRowCache } from './templateRows';
 import { TTLET_NAME, TTLET_RESERVED, TemplateExpressionError, memoisedExpression, templateExpressions, type ExpressionMemo } from './templateExpressions';
 import { isBooleanHtmlProp } from '../Kinds/htmlRenderPolicy';
 
@@ -917,7 +917,7 @@ const resolveMarkers = (children: unknown, scope: ComponentScope, budget: Resolv
 	const draw = (point: ComponentScope, key: string, patient = false) => {
 		const inner = markerScope(scope, point);
 		const memo = hidden<MarkerMemo>(point, MARKER_MEMO);
-		const deps = memo && reads && [...definitions, ...reads.map((path) => argValue(inner, path))];
+		const deps = memo && reads && [...definitions, ...reads.map((path) => readValue(path, (name) => argValue(inner, name)))];
 		if (deps && memo.drawn?.children === children && sameDeps(memo.drawn.deps, deps)) return memo.drawn.output;
 		release(key);
 		const mine = { left: 0, chars: 0 };
