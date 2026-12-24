@@ -674,6 +674,17 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-24: **An access token with a limit chooses names that are free.** A
+  key, schema name, page route or app folder key that another Thing of the owner
+  carries, and that the token may not change, answers 403; so do the names of
+  built-in apps. The same applies to an app that holds only its own data. A token
+  or app that may only create cannot reuse a name, also not one of its own. So an app may be refused a name that its
+  owner uses, such as a schema called `note`; it can still save its own existing
+  schema under the same name. The id of somebody else's Thing is not free as a
+  name either. Somebody who may edit a shared Thing
+  leaves its key, name and route to the owner. Tokens without a limit and the
+  owner's own sessions are unchanged.
+  APIs: `api.things` 1.86.2, `api.things-update` 1.46.1, `api.things-acl` 1.1.1.
 - 2026-12-24: **A copied app refreshes the right lists after its automatic
   run.** A page's `activationAction.readAfter` now names the copied Actions, as
   the copied sources do. The Windows check for the password file waits up to 30
