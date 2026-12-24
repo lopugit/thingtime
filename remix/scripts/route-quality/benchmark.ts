@@ -7,6 +7,7 @@
 // --references  file that keeps the reference plans: a second run with the same file only runs the solver
 // --solver      another mapbox.ts to measure, such as the one of a checkout of main
 // --out         file for every single result
+// --unlisted    ask for days from a start date, as api.maps 1.5.0 did, instead of listing the free days
 // --check       only check the reference: against exact answers, and with the independent verifier
 import { execFile } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -30,6 +31,17 @@ const windows = ({ random, whole, stops }: Shape) => { for (const stop of stops.
 const mustDo = ({ random, whole, stops, dateOf }: Shape) => { for (const stop of stops.slice(1)) if (random() < 0.15) stop.dates = [...new Set(Array.from({ length: whole(1, 3) }, () => dateOf(whole(0, Math.max(2, Math.ceil(stops.length / 8))))))]; };
 /** One stop in twelve waits for another one. The pairs follow the list, so they never form a loop. */
 const rules = ({ random, whole, stops }: Shape) => ({ rules: stops.slice(1, -1).flatMap((stop, at) => random() < 1 / 12 ? [{ before: stop.id, after: stops[whole(at + 2, stops.length - 1)].id }] : []) });
+/** Without the rules that the dates make impossible: the operation refuses those. */
+const withoutConflicts = ({ stops }: Shape, { rules: pairs }: ReturnType<typeof rules>) => {
+	const earliest = new Map(stops.map(stop => [stop.id, [...stop.dates ?? ['']].sort()[0]]));
+	return { rules: pairs.filter(({ before, after }) => {
+		const { dates } = stops.find(stop => stop.id === after)!;
+		const day = dates ? [...dates].sort().find(date => date >= earliest.get(before)!) : [earliest.get(before)!, earliest.get(after)!].sort()[1];
+		if (day === undefined) return false;
+		if (day > earliest.get(after)!) earliest.set(after, day);
+		return true;
+	}) };
+};
 const FAMILIES: Record<string, (shape: Shape) => Partial<ScheduleInput> | void> = {
 	plain: () => {},
 	'free-start': shape => { shape.stops[0] = { ...shape.stops[1], id: shape.stops[0].id, serviceMinutes: 60 }; return { fixedStart: false }; },
@@ -41,10 +53,10 @@ const FAMILIES: Record<string, (shape: Shape) => Partial<ScheduleInput> | void> 
 	strict: shape => { levels(shape); return { priorityMode: 'strict' }; },
 	tiered: shape => { levels(shape); return { priorityMode: 'tiered' }; },
 	'tiered-a-day-late': shape => { levels(shape); return { priorityMode: 'tiered', priorityTolerance: { days: 1 } }; },
-	everything: shape => { levels(shape); windows(shape); mustDo(shape); return { ...rules(shape), priorityMode: 'tiered' }; }
+	everything: shape => { levels(shape); windows(shape); mustDo(shape); return { ...withoutConflicts(shape, rules(shape)), priorityMode: 'tiered' }; }
 };
 
-export function madeUpInput(family: string, layout: typeof LAYOUTS[number], count: number, seed: number): ScheduleInput {
+export function madeUpInput(family: string, layout: typeof LAYOUTS[number], count: number, seed: number, unlisted = false): ScheduleInput {
 	const random = generator([...`${family} ${layout} ${count} ${seed}`].reduce((hash, letter) => Math.imul(hash, 31) + letter.charCodeAt(0) | 0, 7));
 	const whole = (from: number, to: number) => from + Math.floor(random() * (to - from + 1));
 	const normal = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
@@ -65,7 +77,7 @@ export function madeUpInput(family: string, layout: typeof LAYOUTS[number], coun
 	// 4 January 2027 is a Monday.
 	const dateOf = (day: number) => new Date(Date.UTC(2027, 0, 4 + day + 2 * Math.floor(day / 5))).toISOString().slice(0, 10);
 	const more = FAMILIES[family]({ random, whole, stops, dateOf }) ?? {};
-	return { stops, days: { dayStart: '07:00', dayEnd: '17:00', breakMinutes: 30, startDate: dateOf(0), skipWeekdays: [0, 6] }, ...more };
+	return { stops, days: { dayStart: '07:00', dayEnd: '17:00', breakMinutes: 30, ...(unlisted ? { startDate: dateOf(0), skipWeekdays: [0, 6] } : { dates: Array.from({ length: count }, (_, day) => dateOf(day)) }) }, ...more };
 }
 
 /** Roads: a detour of a fifth to a half that differs a little by direction, and faster on longer drives. */
@@ -129,7 +141,7 @@ export async function promisesOf(input: ScheduleInput, solve: Solver) {
 export const verified = (input: ScheduleInput, plan: SchedulePlan, references?: References) => verifySchedulePlanIndependently(input, plan, { references, travel: (from, to) => roadBetween(from, to).seconds });
 
 const parts = (id: string) => { const [family, layout, count, seed] = id.split('/'); return { family, layout: layout as typeof LAYOUTS[number], count: Number(count), seed: Number(seed) }; };
-const inputOf = (id: string) => { const { family, layout, count, seed } = parts(id); return madeUpInput(family, layout, count, seed); };
+const inputOf = (id: string) => { const { family, layout, count, seed } = parts(id); return madeUpInput(family, layout, count, seed, process.argv.includes('--unlisted')); };
 
 async function runSolver(id: string, solve: Solver): Promise<Result['solver']> {
 	const input = inputOf(id);
@@ -209,7 +221,7 @@ async function main() {
 	const file = option('references');
 	const references: Record<string, Result['reference']> = file && existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
 	const child = async (id: string, part: string) => {
-		const { stdout } = await promisify(execFile)(process.execPath, ['--import', 'tsx', fileURLToPath(import.meta.url), '--one', id, '--part', part, '--seconds', String(seconds), ...(solver ? ['--solver', solver] : [])], { cwd: fileURLToPath(new URL('../..', import.meta.url)), maxBuffer: 1 << 26 });
+		const { stdout } = await promisify(execFile)(process.execPath, ['--import', 'tsx', fileURLToPath(import.meta.url), '--one', id, '--part', part, '--seconds', String(seconds), ...(solver ? ['--solver', solver] : []), ...(args.includes('--unlisted') ? ['--unlisted'] : [])], { cwd: fileURLToPath(new URL('../..', import.meta.url)), maxBuffer: 1 << 26 });
 		return JSON.parse(stdout);
 	};
 	const results: Result[] = [];

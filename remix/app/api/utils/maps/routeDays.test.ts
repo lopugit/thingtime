@@ -247,6 +247,33 @@ test('free days are filled in order, each with its own hours', () => {
 	assert.deepEqual([passed.ids, passed.days[0].finish], [[[], [0, 1]], 7 * HOUR]);
 });
 
+test('listed days are searched thoroughly: fewer days and less driving than the 1.5.0 search, every time the same', () => {
+	const used = (plan: RouteDayPlan) => plan.days.filter(day => day.visits.length).length;
+	let [days, drive, daysBefore, driveBefore] = [0, 0, 0, 0];
+	for (let seed = 1; seed <= 6; seed++) {
+		const random = seeded(seed);
+		// Jobs all over the place, and a third of them only in the morning.
+		const input = problem(Array.from({ length: 31 }, () => [random() * 5000, random() * 5000]), {}, Array.from({ length: 31 }, (_, index) => index ? { serviceSeconds: (1 + index % 4) * HOUR / 2, ...(index % 3 ? {} : { windowEnd: 12 * HOUR }) } : {}));
+		const listed = hours({ each: free(31) });
+		const budget = { ...steady, budgetMs: 1500 };
+		const [plan, before] = [planRouteDays(input, listed, budget), planRouteDays(input, hours(), budget)];
+		checkRoutePlan(input, listed, plan, `seed ${seed}`);
+		if (seed === 1) assert.deepEqual(planRouteDays(input, listed, budget), plan);
+		assert.ok(used(plan) <= used(before), `seed ${seed}: ${used(plan)} days, ${used(before)} before`);
+		days += used(plan); drive += driving(plan.days); daysBefore += used(before); driveBefore += driving(before.days);
+	}
+	assert.ok(days < daysBefore && drive < driveBefore, `${days} days and ${Math.round(drive)} s, ${daysBefore} and ${Math.round(driveBefore)} before`);
+});
+
+test('a free start with listed days is a stop close to the others', () => {
+	// Every day leaves from the start: stop 1 is in the middle, the others are around it and stop 0 is far away.
+	const around = Array.from({ length: 12 }, (_, at): [number, number] => [1000 * Math.cos(at * Math.PI / 6), 1000 * Math.sin(at * Math.PI / 6)]);
+	const input = problem([[5000, 0], [0, 0], ...around], { fixedStart: false }, Array.from({ length: 14 }, () => ({ serviceSeconds: 4.5 * HOUR })));
+	const plan = planRouteDays(input, hours({ each: free(14) }), steady);
+	checkRoutePlan(input, hours({ each: free(14) }), plan);
+	assert.equal(ids(plan.days[0])[0], 1);
+});
+
 test('a dated stop is done on one of its days, or left out for its dates', () => {
 	const each = free(4);
 	const at = (stops: Parameters<typeof schedule>[0], options: Partial<RouteProblem> = {}, rules: Partial<RouteDayRules> = {}) => schedule(stops, options, { each, maxDays: 4, ...rules });
