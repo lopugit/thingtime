@@ -44,8 +44,10 @@ const mint = async ({ Cookie }: Auth, scopes: string[], limits: Json = {}): Prom
 	Authorization: `Bearer ${(await post('/api/v1/tokens', { name: 'Lopu', scopes, expiresInMs: 3_600_000, visibility: 'all', onlyCreatedThings: false, sandboxReads: false, ...limits }, { Cookie })).token}`
 });
 const ORIGIN = 'https://lopu.example';
+const apps = new Map<string, string>();
 const connect = async ({ Cookie }: Auth, scopes: string[]): Promise<Auth> => {
-	const { clientId } = (await post('/api/v1/apps', { name: 'Lopu', origins: [ORIGIN] }, { Cookie })).app;
+	const clientId = apps.get(Cookie) ?? (await post('/api/v1/apps', { name: 'Lopu', origins: [ORIGIN] }, { Cookie })).app.clientId;
+	apps.set(Cookie, clientId);
 	return { Authorization: `Bearer ${(await post('/api/v1/oauth/authorize', { clientId, origin: ORIGIN, scope: ['profile', ...scopes].join(' '), scopes: ['profile', ...scopes] }, { Cookie })).token}` };
 };
 const word = (name = 'word') => `${name}${randomUUID().replace(/-/g, '')}`;
@@ -296,6 +298,44 @@ test('what a credential reaches', { skip: !(base && admin && port && mongoUrl) &
 		}
 	});
 
+	await t.test('the rows of a conversation, changed as Things', async () => {
+		const other = await signUp(), { chat: direct } = await post('/api/v1/chats', { chatType: 'dm', memberIds: [other.id] }, session);
+		await post('/api/v1/chats/messages', { chatId: direct.id, text: 'Hello', requestId: randomUUID() }, session);
+		const accepted: string[] = [], withLopu = await mint(owner, ['things', CHAT]), people: [string, Auth][] = [['things', await mint(owner, ['things'])], ['an app', await connect(owner, ['account.things'])], ['only created', await mint(owner, ['things'], CREATED)]];
+		for (const [chatId, writers] of [[await newChat(), people], [direct.id, [...people, ['with Lopu', withLopu]]]] as [string, [string, Auth][]][]) {
+			const conversation = () => rows.find({ $or: [{ shareId: chatId }, { targetId: chatId }, { parentId: chatId }] } as any).sort({ _id: 1 }).toArray();
+			const kept = await conversation(), ids = kept.map(({ shareId }) => shareId as string), linked = () => rows.countDocuments({ $or: ['targetId', 'parentId', 'rootId', 'folderId', 'crystal.thingId', 'crystal.shareOf'].map((field) => ({ [field]: { $in: ids } })) } as any), before = await linked();
+			assert.deepEqual([...new Set(kept.flatMap(({ thingtime }) => thingtime as string[]))].sort(), ['chat', 'chat-member', 'chat-message']);
+			for (const [name, auth] of writers) for (const { shareId: id, thingtime } of kept) {
+				const changes: [string, string, Json][] = [
+					['PATCH', '/api/v1/things', { id, crystal: { text: 'changed', name: 'changed' } }], ['PATCH', '/api/v1/things', { id, archived: true }], ['PATCH', '/api/v1/things', { id, acl: ['tt:all'] }], ['PATCH', '/api/v1/things', { id, parentId: null }],
+					['PUT', '/api/v1/things', { id, thingtime: ['data'], crystal: { title: 'changed' } }], ['DELETE', `/api/v1/things?id=${id}`, { id }],
+					['POST', '/api/v1/things/update', { id, text: 'changed' }], ['POST', '/api/v1/things/delete', { id }], ['POST', '/api/v1/things/acl', { id, operation: 'add', entries: ['tt:all'] }], ['POST', '/api/v1/things/actions', { id, action: 'archive' }], ['POST', '/api/v1/things/bulk', { action: 'delete', ids: [id] }],
+					['POST', '/api/v1/things/comment', { id, text: 'Hello' }], ['POST', '/api/v1/things/react', { id, emoji: '🌸' }], ['POST', '/api/v1/things/save', { id }], ['POST', '/api/v1/things/vote', { id, optionIndex: 0 }], ['POST', '/api/v1/things/updown', { id, direction: 'up' }], ['POST', '/api/v1/things/share', { id }], ['POST', '/api/v1/things/fork', { id }],
+					...['comment', 'reaction', 'save', 'chat-message'].map((kind) => ['POST', '/api/v1/things', { thingtime: [kind], targetId: id, crystal: { text: 'Hello', emoji: '🌸' } }] as [string, string, Json]),
+					['POST', '/api/v1/things', { thingtime: ['data'], targetId: id, crystal: { title: 'New' } }]
+				];
+				for (const [method, path, body] of changes) {
+					const { status } = await request(path, method, body, auth);
+					if (status < 400 || status > 499) accepted.push(`${name}, ${thingtime}, ${method} ${path} ${JSON.stringify(body).replace(id as string, 'id')}: ${status}`);
+				}
+			}
+			// A new Thing has no parent of its own, so the name is left out of it.
+			await save('data', { title: 'New' }, { parentId: chatId }, people[0][1]);
+			// What may read a chat with Lopu changes it in Lopu, not as a Thing.
+			for (const [method, path, body] of [['PATCH', '/api/v1/things', { acl: ['tt:all'] }], ['DELETE', '/api/v1/things', {}], ['POST', '/api/v1/things/acl', { operation: 'add', entries: ['tt:all'] }]] as [string, string, Json][])
+				for (const { shareId: id, thingtime } of kept) if ((await request(path + (method === 'DELETE' ? `?id=${id}` : ''), method, { id, ...body }, withLopu)).status < 400) accepted.push(`with Lopu, ${thingtime}, ${method} ${path}`);
+			assert.deepEqual(accepted, []);
+			assert.deepEqual(await conversation(), kept);
+			assert.equal(await linked(), before);
+		}
+	});
+
+	await t.test('an app reads a Lopu chat as a Thing only with its own grant', async () => {
+		const said = word(), chatId = await newChat(session, said), [{ id }] = await messages(chatId);
+		for (const [scopes, reads] of [[['account.things'], false], [['account.things', 'actions.run', VOICE, RECORDINGS], false], [[CHAT], false], [['account.things', CHAT], true]] as const) for (const one of [chatId, id]) assert.equal((await request(`/api/v1/things?id=${one}`, 'GET', undefined, await connect(owner, [...scopes]))).status === 200, reads, scopes.join(' '));
+	});
+
 	await t.test('the file of a message', async () => {
 		const other = await signUp(), upload = await uploadSound(session, 'message'), { chat: made } = await post('/api/v1/chats', { chatType: 'dm', memberIds: [other.id] }, session);
 		await post('/api/v1/chats/messages', { chatId: made.id, text: 'Hello', attachmentIds: [upload.id], requestId: randomUUID() }, session);
@@ -386,6 +426,13 @@ test('what a credential reaches', { skip: !(base && admin && port && mongoUrl) &
 			assert.equal(read.includes(title(kept)), reads, `${name}, the private title`);
 			assert.ok(read.includes(title(open)), `${name}, the public title`);
 		}
+		// A stored link that is not an address names nothing.
+		const [{ id: replyId }] = (await messages(chatId)).filter(({ lopu }) => lopu?.toolCalls?.length);
+		assert.equal((await rows.updateOne({ shareId: replyId }, { $set: { 'crystal.lopu.toolCalls': ['/thing/%zz', 'http://['].map((href) => ({ name: 'get_thing', ok: true, summary: title(kept), links: [{ label: title(kept), href }] })) } } as any)).matchedCount, 1);
+		const reader = await mint(owner, [CHAT, 'things'], { visibility: 'private' }), asThing = await request(`/api/v1/things?id=${replyId}`, 'GET', undefined, reader);
+		assert.equal(asThing.status, 200, asThing.text.slice(0, 200));
+		assert.equal(asThing.text.includes(title(kept)), false);
+		assert.equal((await turn(await mint(owner, [CHAT]), { chatId, text: 'Hello' })).status, 200);
 		const granted = await mint(owner, [CHAT, 'things'], GRANTED), mine = await newChat(granted), made = await save('data', { title: word('made') }, {}, granted);
 		await turn(session, { chatId: mine, text: `Run ${script(calls[0], { name: 'get_thing', input: { id: made.id } })}` });
 		const { read } = await turn(granted, { chatId: mine, text: 'Hello' });
