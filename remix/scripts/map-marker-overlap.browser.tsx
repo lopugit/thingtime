@@ -14,7 +14,10 @@ import type { WebpageBlock } from '../app/components/Builder/webpageBlocks';
 // ?at=left puts the tight group by the right edge, ?at=near where
 // only a narrow fixed marker leaves room on its right. ?wide makes the fixed marker
 // as wide as its count says, ?zoom=<z> starts there, ?four has two pairs and
-// ?other adds a child with a part no map reads.
+// ?other adds a child with a part no map reads. ?plan is a full map: 51 numbered
+// stops, one selected, among 100 small addresses; ?pad keeps its edges clear.
+// ?spot puts the tight group on one point, ?max=<z> is the closest zoom and
+// ?controls draws zoom buttons and an attribution as the SDK does.
 const search = new URLSearchParams(window.location.search);
 const DEGREE = 1024; // pixels per degree at zoom 10
 type Listener = () => void;
@@ -29,6 +32,13 @@ class FlatMap {
 		// As the SDK does, so that projecting never makes the browser lay out.
 		this.size = { width: container.clientWidth, height: container.clientHeight };
 		fixture.map = this;
+		if (search.has('controls')) {
+			const corner = (name: string, content: string) => `<div class="mapboxgl-ctrl-${name}"><div class="mapboxgl-ctrl">${content}</div></div>`;
+			const controls = document.createElement('div');
+			controls.className = 'mapboxgl-control-container';
+			controls.innerHTML = corner('top-right', '<button aria-label="Zoom in">+</button><button aria-label="Zoom out">\u2212</button>') + corner('bottom-right', 'Map stand-in');
+			container.append(controls);
+		}
 		this.canvas.addEventListener('click', (originalEvent) => (this.listeners.get('click') ?? new Set()).forEach((run: any) => run({ originalEvent })));
 	}
 	container!: HTMLElement; size: { width: number; height: number };
@@ -39,6 +49,7 @@ class FlatMap {
 	getContainer() { return this.container; }
 	getCanvasContainer() { return this.canvas; }
 	getZoom() { return this.zoom; }
+	getMaxZoom() { return Number(search.get('max') || 22); }
 	getBearing() { return 0; }
 	getPitch() { return 0; }
 	get scale() { return DEGREE * 2 ** (this.zoom - 10); }
@@ -56,7 +67,7 @@ class FlatMap {
 	cameraForBounds(bounds: Bounds, options: { maxZoom: number }): { zoom: number; center: [number, number] } {
 		const xs = bounds.at.map(([lng]) => lng), ys = bounds.at.map(([, lat]) => lat);
 		const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 1e-6);
-		return { zoom: Math.min(options.maxZoom, 10 + Math.log2((this.size.width * 0.6) / span / DEGREE)), center: [(Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2] };
+		return { zoom: Math.min(options.maxZoom, this.getMaxZoom(), 10 + Math.log2((this.size.width * 0.6) / span / DEGREE)), center: [(Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2] };
 	}
 	fitBounds(bounds: Bounds, options: { maxZoom: number }) { this.fits.push(options); this.step(this.cameraForBounds(bounds, options), true); }
 	getSource() {}
@@ -95,9 +106,15 @@ let state = 9;
 const random = () => (state = (state * 48271) % 2147483647) / 2147483647;
 const edge = { left: window.innerWidth / 2 - 40, near: window.innerWidth / 2 - 160 }[search.get('at') ?? ''] ?? 0;
 const tight = Number(search.get('tight') || 4);
-fixture.points = search.has('four') ? [place(1, -200, 0), place(2, -180, 0), place(3, 0, 0), place(4, 300, 0)] : count ? Array.from({ length: count }, (_, index) => place(index + 1, (random() - 0.5) * 1100, (random() - 0.5) * 560)) : [
+// Spread over the whole map with a little disorder, so only some of them meet.
+const spread = (total: number, columns: number, first: number, more = {}) => Array.from({ length: total }, (_, index) => {
+	const rows = Math.ceil(total / columns), width = window.innerWidth - 40, height = Math.min(640, window.innerHeight) - 40;
+	return place(first + index, ((index % columns) + 0.2 + random() * 0.6) / columns * width - width / 2, (Math.floor(index / columns) + 0.2 + random() * 0.6) / rows * height - height / 2, more);
+});
+const across = window.innerWidth < 600 ? [6, 9] : [11, 16];
+fixture.points = search.has('plan') ? [...spread(51, across[0], 1).map((point, index) => ({ ...point, selected: index === 20 })), ...spread(100, across[1], 101, { markerLabel: '\u00b7', color: '#7d8597' }).map((point, index) => ({ ...point, label: `Address ${index + 1}` }))] : search.has('four') ? [place(1, -200, 0), place(2, -180, 0), place(3, 0, 0), place(4, 300, 0)] : count ? Array.from({ length: count }, (_, index) => place(index + 1, (random() - 0.5) * 1100, (random() - 0.5) * 560)) : [
 	// The tight group is numbered 11 and up; the others stand alone.
-	...Array.from({ length: tight }, (_, index) => place(11 + index, edge + (index % 3) * 9 - 9, Math.floor(index / 3) * 9 - 9)),
+	...Array.from({ length: tight }, (_, index) => place(11 + index, edge + (search.has('spot') ? 0 : (index % 3) * 9 - 9), search.has('spot') ? 0 : Math.floor(index / 3) * 9 - 9)),
 	place(1, -140, -150), place(2, 110, 160), place(3, -120, 170, { markerLabel: 'A' })
 ];
 
@@ -110,7 +127,7 @@ const slot = { id: 'slot', type: 'element', tag: 'span', part: 'overlap', value:
 const long = { id: 'long', type: 'element', tag: 'span', part: 'overlap', text: 'Places {markerGroup.first.point.markerLabel} to {markerGroup.last.point.markerLabel} are all here' };
 const styled = (map: unknown) => (search.has('styled') ? [{ id: 'style', type: 'element', tag: 'tt-style', props: { rules: [{ selector: '.tt-map-overlap-face', declarations: { background: '#2f6f5e', padding: '10px 14px' } }, { selector: '.tt-map-overlap-grid .pin', declarations: { height: '24px' } }] }, children: map }] : map);
 const blocks = (points: unknown[]) => styled([
-	{ id: 'map', type: 'element', tag: 'tt-mapbox', props: { title: 'Places', vaultId: 'synthetic-vault', height: Math.min(640, window.innerHeight), center: [145, -37], zoom: Number(search.get('zoom') || 10), fitBounds: false, points,
+	{ id: 'map', type: 'element', tag: 'tt-mapbox', props: { title: 'Places', vaultId: 'synthetic-vault', height: Math.min(640, window.innerHeight), center: [145, -37], zoom: Number(search.get('zoom') || 10), fitBounds: false, points, ...(search.has('pad') ? { fitPadding: { top: 90, right: 20, bottom: 120, left: 20 } } : {}),
 		...(search.has('overlap') ? { markerOverlap: search.get('overlap') } : {}), onMapClick: [{ op: 'query', params: { place: 'none' } }] },
 	children: [...(search.has('pins') ? [] : [pin, ...(search.has('draft') ? [draft] : [])]), ...(search.has('other') ? [other] : []), ...(search.has('wide') ? [wide] : []), ...(search.has('slot') ? [slot] : []), ...(search.has('long') ? [long] : [])] }
 ]) as unknown as WebpageBlock[];

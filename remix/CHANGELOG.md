@@ -36,6 +36,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   a name shares nothing. A new id cannot start with another account's username
   and a slash (`api.thing-url-names` 1.0.0, `api.things` 1.90.0,
   `api.webpages-resolve` 1.40.0). See `docs/url-names.md`. **Claude (AI)**
+- 2026-12-25: **Grids of map markers no longer swallow their neighbours.** With
+  `markerOverlap: "group"`, only markers that cover each other share a fixed
+  marker. A grid is drawn where it has room inside the map; without room only
+  the fixed marker shows, and pressing it zooms in, or opens its grid over the
+  map when zooming cannot part the markers. Grids also keep clear of the zoom
+  buttons and the attribution. **Claude (AI)**
 - 2026-12-24: **Location history costs far less, and you can ask for it.**
   Devices can send many fixes in one request (`api.devices-node-observations`
   1.1.0). An iPhone records when it moves, keeps fixes on the phone and uploads
