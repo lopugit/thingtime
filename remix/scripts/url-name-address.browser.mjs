@@ -37,7 +37,7 @@ const vite = await createServer({
 	} }]
 });
 
-const ID = '11111111-2222-4333-8444-555555555555', NAME = 'route-planner', KEY = 'planner-key', OTHER = '99999999-2222-4333-8444-555555555555';
+const ID = '11111111-2222-4333-8444-555555555555', NAME = 'route-planner', KEY = 'planner-key', OTHER = '99999999-2222-4333-8444-555555555555', MADE = '77777777-2222-4333-8444-555555555555';
 const ui = (inputs) => ({ 'data-tt-action': '$ui', 'data-tt-action-inputs': inputs });
 const blocks = [{ id: 'app', type: 'container', source: { action: 'fixture-read', inputs: { routeId: '{query.routeId}' } }, children: [
 	{ id: 'title', type: 'element', tag: 'h1', text: 'Delivery round' },
@@ -69,7 +69,7 @@ async function open(context, path, { named = NAME, setupMs = 400 } = {}) {
 	await page.route('**/.well-known/thingtime-capabilities.json', (route) => route.fulfill({ json: { schemaVersion: 1, origin, features: Object.fromEntries(versions) } }));
 	// What a save asks first: may this Thing be written in the cloud.
 	await page.route(origin + '/api/v1/things/storage-policy?**', (route) => route.fulfill({ json: {
-		ok: true, canEdit: true, source: { id: ID, revision: 'one', sourceHash: 'a'.repeat(64) }, device: null,
+		ok: true, canEdit: true, source: { id: new URL(route.request().url()).searchParams.get('id'), revision: 'one', sourceHash: 'a'.repeat(64) }, device: null,
 		policy: { revision: null, cloudSync: true, defaultLocalAvailability: 'inherit', automaticDownloadDeviceId: null }
 	} }));
 	await page.route(origin + '/api/v1/webpages/resolve?**', (route) => {
@@ -398,9 +398,8 @@ async function exercise(context, profile) {
 		try {
 			const write = (route) => {
 				const body = route.request().postDataJSON();
-				if (route.request().method() !== (source === 'user' ? 'PATCH' : 'POST')) return route.fallback();
-				writes.push(body.crystal.blocks.map((block) => block.id).join());
-				return route.fulfill({ json: { ok: true, thing: { ...thingOf(NAME), crystal: body.crystal, updatedAt: `2026-12-25T00:0${writes.length}:00.000Z` } } });
+				writes.push([route.request().method(), body.id, body.expectedUpdatedAt?.slice(14, 16), body.crystal.blocks.map((block) => block.id).join()].join(' '));
+				return route.fulfill({ json: { ok: true, thing: { ...thingOf(null, source === 'user' ? ID : MADE), crystal: body.crystal, updatedAt: `2026-12-25T00:0${writes.length}:00.000Z` } } });
 			};
 			await page.route(origin + '/api/v1/things', write);
 			await page.getByRole('link', { name: 'Open it' }).click();
@@ -408,14 +407,59 @@ async function exercise(context, profile) {
 			await drafted('clean ready: app');
 			const saved = (result) => assert.equal(result.ok, true, result.error);
 			saved(await page.evaluate(() => window.fixtureEditAndSave()));
-			assert.deepEqual(writes, ['app'], 'the save has the blocks of its render');
+			const first = source === 'user' ? `PATCH ${ID} 00 app` : 'POST   app';
+			assert.deepEqual(writes, [first], 'the save has the blocks of its render');
 			await page.waitForTimeout(300);
 			await drafted('dirty ready: mine');
 			saved(await page.evaluate(() => window.fixtureSave()));
-			assert.deepEqual(writes, ['app', 'mine'], 'the next save writes the edit once');
+			assert.deepEqual(writes, [first, `PATCH ${source === 'user' ? ID : MADE} 01 mine`], 'the next save writes the edit once, to the same page');
 			await drafted('clean ready');
 			assert.deepEqual(calls.errors, []);
 		} catch (error) { failures.push(`${profile}, edit not drawn, ${source}: ${error.message}`); }
+		await page.close();
+	}
+	// 10. Typing while the first save of somebody else's page is on its way: the
+	// Builder opens the copy with that edit, and the next save updates the copy.
+	{
+		const { page, calls } = await open(context, `/builder?page=${ID}&mode=edit`), writes = [];
+		let copy, release;
+		const held = new Promise((done) => { release = done; });
+		const shared = { ...thingOf(null), author: { id: 'fixture-other', username: 'eve' }, ownerId: 'fixture-other' };
+		try {
+			await page.route('**/api/v1/timeline**', (route) => route.fulfill({ json: { ok: true, ownerId: 'fixture-owner', dataPlane: 'home', folderId: 'fixture-history' } }));
+			await page.route(origin + '/api/v1/webpages/resolve?**', (route) => {
+				const mine = new URL(route.request().url()).searchParams.get('id') === MADE;
+				return route.fulfill({ json: { ok: true, source: mine ? 'user' : 'system', components: [], page: mine ? copy : shared } });
+			});
+			await page.route(origin + '/api/v1/things', async (route) => {
+				const body = route.request().postDataJSON(), method = route.request().method();
+				writes.push([method, body.id, body.expectedUpdatedAt?.slice(14, 16), body.crystal.blocks[0].children[0].text].join(' '));
+				copy = { ...thingOf(null, MADE), crystal: body.crystal, updatedAt: `2026-12-25T00:0${writes.length}:00.000Z` };
+				if (method === 'POST') await held;
+				return route.fulfill({ json: { ok: true, thing: copy } });
+			});
+			await page.reload();
+			await title(page).waitFor();
+			await field(page, 'builder-page-name');
+			const posted = page.waitForRequest((request) => request.method() === 'POST' && request.url() === origin + '/api/v1/things');
+			await page.getByTestId('builder-save').click();
+			await posted;
+			await type(page);
+			await page.evaluate(() => document.activeElement?.blur());
+			await page.getByText('Delivery round two').first().waitFor();
+			release();
+			await page.waitForURL((url) => url.searchParams.get('page') === MADE);
+			await page.waitForTimeout(500);
+			assert.equal(await title(page).innerText(), 'Delivery round two', 'the edit is kept');
+			await field(page, 'builder-page-name');
+			await page.getByTestId('builder-save').click();
+			await page.waitForTimeout(500);
+			assert.deepEqual(writes, ['POST   Delivery round', `PATCH ${MADE} 01 Delivery round two`]);
+			assert.deepEqual(calls.errors, []);
+			// Back is the shared page again, not the copy.
+			await page.goBack();
+			await page.waitForFunction(() => document.querySelector('[data-block-id="title"]')?.innerText === 'Delivery round');
+		} catch (error) { failures.push(`${profile}, edit during the first save: ${error.message}; writes ${JSON.stringify(writes)}, at ${await address(page)}`); }
 		await page.close();
 	}
 	if (failures.length) throw new Error(failures.join('\n\n'));

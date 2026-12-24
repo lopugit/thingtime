@@ -13,6 +13,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-25: **An edit made during the first save of a page is kept, in one page.**
+  Saving somebody else's page or a built-in page for the first time makes your
+  own copy. An edit made while that save was on its way was lost when the Builder
+  opened the copy, or the next save made a second page. The edit now stays, and
+  the next save updates the copy. **Claude (AI)**
 - 2026-12-25: **Saving a Thing works again from the desktop app on an older server.**
   A server from before 9 November 2026 has no storage choices for a Thing. The
   app then asks that server for its list of features, and the browser refused
