@@ -262,6 +262,23 @@ The usage rules are in `agents/PM/README.md` and apply to every role.
 - Report through the Agent board with the role's own task, as "Thingtime
   repository agent reporting and coordination" in `AI_ALL.md` describes.
 
+### Screenshots during the work
+
+The owner follows visible work by scrolling the chat. The full rule, with the
+owner's words of 23 and 24 December 2026, is in the root `AI_ALL.md`,
+"Screenshots of every change, sent in the chat". In short:
+
+- Send the "before" when a visible change starts, and an "after" at each
+  visible step and at least every 15 minutes of active visible work.
+  Unfinished states are fine, captioned "work in progress".
+- Send a pair for each stage: test stack, staging, live. Say in the caption
+  which stage it is and whether the data is real or made up.
+- A brief to a subagent or builder tells it to save before and after
+  screenshots into a named folder at every step. The chat that started it
+  sends them as they appear.
+- No passwords, tokens, keys, codes or another person's private data in a
+  screenshot.
+
 ## 3. How the roles work together
 
 - The project manager decides direction: product, design, architecture and
