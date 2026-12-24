@@ -1487,3 +1487,9 @@ test('user badges publish one contract for reads, assignment and visibility', ()
   assert.equal(operation?.path, '/api/v1/users/badges');
   assert.deepEqual([...operation!.methods].sort(), ['GET', 'POST']);
 });
+
+test('recordings publish one version on both manifests', () => {
+  const feature = 'api.lopu-recordings';
+  assert.equal(createApiCapabilitiesManifest(Object.keys(routeModules)).features[feature], '1.8.1');
+  assert.equal(thingtimeCapabilityManifest('https://recordings.test').features[feature].version, '1.8.1');
+});

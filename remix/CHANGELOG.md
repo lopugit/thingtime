@@ -13,6 +13,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **Sending a recording to Lopu needs the owner's session.** The
+  `send-to-lopu` operation of `/api/v1/lopu/recordings` follows the rule of
+  `/api/v1/things/actions`: an access token or a connected app gets 401
+  (`api.lopu-recordings` 1.8.1). **Claude (AI)**
 - 2026-12-24: **A Shift click selects a range of rows.** In any Builder list
   whose rows opt in with `range: true`, a Shift click, or Shift with Space on
   the focused row, ticks every row from the one ticked last to this one, in the

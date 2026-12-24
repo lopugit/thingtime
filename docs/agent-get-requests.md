@@ -222,7 +222,8 @@ read limits, audience and name rules:
 A token confirms its own changes with the grant in the reply. The token is
 checked again before every tool. Personal instructions are used only for the
 owner's own session. `lopu.voice` and `lopu.recordings` act as the account and
-are not narrowed by the Things fences or audience.
+are not narrowed by the Things fences or audience. Sending a recording to Lopu
+(`send-to-lopu`) needs the owner's own session.
 
 Each row has a column per screen. The `token` column feeds Settings → Token
 minter, the agent-request popup, the MCP connection page and token request
