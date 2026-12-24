@@ -1494,6 +1494,14 @@ answers both: `resolveActionProgram` asks at each run, also for a called Action,
 and `createThing` and `updateThing` ask at each save. A new capability needs a
 line in its table. Test: `auth/tokenActionPermissions.integration.test.ts`.
 
+`api.things` 1.86.5 (with `api.things-update` 1.46.4, `api.things-acl` 1.1.3,
+`api.things-delete` 1.2.1, `api.things-share` 1.6.1 and `api.actions-run`
+1.52.5): writes by id follow what the token may read. A new write by id asks
+`outsideTokenReads` before any other refusal and answers 404. A write that a
+token without `things.read` may make asks `writesWithoutReading`, answers with
+`writeReceipt`, and leaves the audience alone. All in `things/things.ts`. Test:
+`auth/tokenChanges.integration.test.ts`.
+
 `files/upload` (`api.files-upload` 1.0.0) takes file bytes inside the JSON body,
 so its `-get` twin lets a link-only agent upload. It has no `loader` export on
 purpose: the `-get` layer then treats bare arguments as the POST body.
