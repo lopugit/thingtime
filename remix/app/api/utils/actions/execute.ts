@@ -907,11 +907,15 @@ const executeProgram = async (
 				else delete patch.schema;
 				if (typeof currentCrystal.schemaId === 'string') patch.schemaId = currentCrystal.schemaId;
 				else delete patch.schemaId;
-				const updated = await updateThing(viewer, String(id), { crystal: patch }, { ...precondition, wholeAnswer: true });
+				// A token without things.read cannot save an Action that declares it,
+				// so an Action that does may return what it read.
+				const updated = await updateThing(viewer, String(id), { crystal: patch }, { ...precondition, wholeAnswer: !!capabilityOf(effective, 'things.read') });
 				if (isFail(updated)) runError(`Step ${label} update failed: ${updated.error}`);
 				const thing = (updated as { ok: true; thing: AppDataMark & { id: string; crystal: unknown; folderId?: string | null } }).thing;
 				target = thing.id;
-				scope.steps[index] = { id: thing.id, crystal: budget.operationPolicy?.project ? budget.operationPolicy.project(thing, values as Record<string, unknown>) : thing.crystal, ...markOf(thing) };
+				scope.steps[index] = thing.crystal === undefined
+					? { ...thing }
+					: { id: thing.id, crystal: budget.operationPolicy?.project ? budget.operationPolicy.project(thing, values as Record<string, unknown>) : thing.crystal, ...markOf(thing) };
 			} else if (step.op === 'things.delete') {
 				const id = resolveValue(step.id, scope);
 				if (typeof id !== 'string' || !id.trim()) runError(`Step ${label} id resolved to a non-string`);

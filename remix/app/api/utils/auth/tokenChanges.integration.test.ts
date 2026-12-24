@@ -130,6 +130,8 @@ test('changes by id with a limited token', { skip: !base && 'Set TT_SHARED_TEST_
 				const answer = await operation.send(thing, auth, { id: tokenId }), after = await stored(thing.id);
 				const carries = answer.text.includes(thing.word), changed = before !== after;
 				t.diagnostic(`answer | ${operation.name} | ${name} | ${answer.status} | ${carries} | ${changed} | ${answer.data.error ?? ''}`);
+				// This token reads every Thing, so a post that it makes shows one.
+				if (operation.makes && name === 'only what it created') return;
 				assert.equal(carries, false, 'the answer holds no content');
 				if (operation.makes) return;
 				if (operation.files) return assert.equal(answer.status, rule === 'not found' ? 404 : 200, answer.text.slice(0, 200));
