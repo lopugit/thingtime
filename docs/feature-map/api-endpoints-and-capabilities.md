@@ -127,6 +127,13 @@ provider starts answering. Clients treat whichever arrives first as acceptance
 binds the task's chat from either. Run `test:lopu`, `test:lopu-ui`,
 `test:lopu-chat-streaming` and `test:api-capabilities` (Node 24).
 
+Who wrote a Lopu chat or message is a root field, `writtenBy`, from
+`ScopedActor.writer` (`utils/auth/scopedUser.ts`); it is never in the crystal or
+in an answer. Every writer in `utils/messenger/lopuChats.ts` takes it, and
+`readBy` there is the one rule for what a turn reads. `writtenWith` on a message
+names only the kind. Tests: `utils/lopu/turnWriters.test.mts` and
+`turnWriters.integration.test.ts`.
+
 `api.lopu-chats` 1.8.0 adds `POST /api/v1/lopu/chats { direct: true }`: it finds
 or creates the caller's fixed 1:1 Lopu chat, so Messenger can message Lopu like
 a person (people search, **New message**, incoming shares). The stable id is

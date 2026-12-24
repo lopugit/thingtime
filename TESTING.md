@@ -11186,6 +11186,17 @@ a label. Browse cards and `/things` tiles are LINKS, never armed controls.
       the six-character escape sequence in the source. An embedded NUL makes
       git, grep and ripgrep treat the whole file as binary and silently skip
       it, which costs a reviewer real time.
+## Whose messages a turn of Lopu reads (24 December 2026)
+
+- [ ] `turnWriters.test.mts` (in `test:lopu`) passes.
+- [ ] `turnWriters.integration.test.ts` passes on the disposable stack that
+      `tokenScopes.integration.test.ts` uses: a token, an app and voice, in
+      "ask" and "full access" chats; two credentials in one chat; a scheduled
+      reply; continuing a reply.
+- [ ] In a Lopu chat with a message from an access token and one from an app,
+      each run of bubbles has one quiet line below it, also at 360 px, and no
+      **Retry / Continue** button. The owner's own messages have none.
+
 ## Lopu follows the token's scopes (24 December 2026)
 
 - [ ] Run `test:pat-scopes`, `test:lopu`, `test:api-capabilities` and, against a

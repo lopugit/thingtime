@@ -205,7 +205,7 @@ The declared capabilities `things.read`, `things.create`, `things.update` and
 (`api.things` 1.86.4). A rename needs `things.update` only. A missing permission
 answers 403 and names it.
 
-Lopu follows the token's scopes (`api.lopu-chats-reply` 1.28.1). `lopu.chat`
+Lopu follows the token's scopes (`api.lopu-chats-reply` 1.29.0). `lopu.chat`
 carries the conversation and the network tools. Things need their own
 permissions, and Lopu then answers as the direct route does, with the token's
 read limits, audience and name rules:
@@ -220,7 +220,10 @@ read limits, audience and name rules:
 | run an Action, install an app, use reminders, notifications or files | the owner's full session |
 
 A token confirms its own changes with the grant in the reply. The token is
-checked again before every tool. Personal instructions are used only for the
+checked again before every tool. A turn reads the messages of the owner and
+those of the credential that asks: a token by its id, an app by its client id.
+Messages of other credentials stay out, with their files and tool receipts. The
+owner's own turn reads only the owner's messages. A reply is continued by the one that asked for it (409 for anyone else). Personal instructions are used only for the
 owner's own session. `lopu.voice` and `lopu.recordings` act as the account and
 are not narrowed by the Things fences or audience.
 
