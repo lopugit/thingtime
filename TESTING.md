@@ -498,7 +498,7 @@ Browser tests find Playwright in `MCP/node_modules` or at
       screen, are ticked; no text stays selected and the row's own action does
       not run. With the first row filtered out or not drawn (`virtualize`),
       only the clicked row is ticked. Select all and Remove all change every
-      row at once. Covered by `npm --prefix remix run
+      row at once. One tick draws one row again, not the whole list. Covered by `npm --prefix remix run
       test:builder-lists:browser` and `localUiAction.test.ts`.
 - [ ] A card folded with `item` and `persist: "local"` is folded in the first
       draw after a reload, for the same viewer, page and list only. It stays

@@ -206,12 +206,13 @@ try {
 	await settled(selected, []);
 	await page.getByRole('button', { name: 'Select all' }).click();
 	await settled(() => page.locator('.count').innerText(), '69 selected');
-	// Each change draws the rows whose tick changed and no other.
+	// A tick draws the rows whose own answer changed and no other.
 	await page.getByRole('button', { name: 'Remove all' }).click();
 	await settled(selected, []);
 	const rolls = () => page.locator('.row').evaluateAll((rows) => Object.fromEntries(rows.map((row) => [row.dataset.userId, row.dataset.userDraw])));
 	const drawn = async (act) => { const before = await rolls(); await act(); await page.waitForTimeout(400); const after = await rolls(); return Object.keys(after).filter((id) => after[id] !== before[id]).length; };
 	const tickDraws = await drawn(() => page.locator('.row .tick').nth(20).click());
+	assert.equal(tickDraws, 1, 'ticking one row draws that row only');
 	// After a sort the range follows the order on screen.
 	await page.getByRole('button', { name: 'Cheapest first' }).click();
 	await page.waitForTimeout(400);
@@ -231,7 +232,7 @@ try {
 	await settled(() => page.locator('.count').innerText(), '5 selected', 'an undrawn start is no range');
 
 	assert.deepEqual(errors, []);
-	console.log(JSON.stringify({ ok: true, selectHandlerMs: Math.round(change.handlerMs), sortKept: moved, virtual: mounted, tickDraws }));
+	console.log(JSON.stringify({ ok: true, selectHandlerMs: Math.round(change.handlerMs), sortKept: moved, virtual: mounted }));
 } finally {
 	await browser?.close();
 	server?.close();

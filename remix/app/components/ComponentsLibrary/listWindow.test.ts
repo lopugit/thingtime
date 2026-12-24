@@ -192,6 +192,26 @@ test('row reads see through nested loops, path-valued keys and tokens', () => {
 	assert.ok(templateReads(stopsList)!.includes('itemStates'), 'an inner row’s own state is a read of the component’s item states');
 });
 
+test('a tick over a page selection redraws only the rows whose answer changed', () => {
+	const picked = (value: string) => ({ ttIf: { arg: 'page.picked', op: 'includes', valueArg: value, then: 'on', else: 'off' } });
+	const row = { tag: 'li', children: ['{item.id} ', picked('item.id')] };
+	const template = { tag: 'ul', children: [{ ttEach: { arg: 'items', node: row } }] };
+	assert.deepEqual([...templateReads(row)!].sort(), ['item.id', 'page.picked∋item.id']);
+	const cache = new TemplateRowCache();
+	const draw = (list: unknown) => (resolveDrawing(template, { items, page: { picked: list } }, { rowCache: cache }) as { children: { children: unknown[] }[] }).children;
+	const before = draw(['v1']), after = draw(['v1', 'v2']);
+	assert.deepEqual(after.slice(0, 3).map((node) => node.children[1]), ['off', 'on', 'on']);
+	assert.deepEqual(after.flatMap((node, index) => (node === before[index] ? [] : [index])), [2], 'one row drawn again');
+	assert.deepEqual(draw([]).slice(0, 2).map((node) => node.children[1]), ['off', 'off'], 'an empty list');
+	const empty = draw([]), none = draw(undefined);
+	assert.ok(none.every((node, index) => node === empty[index]), 'the first tick ever draws one row too');
+	// Anything that reads the list itself still follows the list.
+	assert.ok(templateReads({ children: [picked('item.id'), { ttCount: { arg: 'page.picked' } }] })!.includes('page.picked'));
+	assert.deepEqual(templateReads({ ttIf: { arg: 'page.picked', op: 'includes', valueArg: 'query.id', then: 'on' } }), ['page.picked', 'query.id']);
+	assert.ok(templateReads({ ttEach: { arg: 'item.stops', node: picked('item.id') } })!.includes('page.picked'), 'an inner row is not the outer row');
+	assert.ok(templateReads({ ttLet: { bind: { item: '{item.next}' }, node: picked('item.id') } })!.includes('page.picked'), 'nor is an item bound again');
+});
+
 test('per-item state reaches only its own row', () => {
 	const template = { ttEach: { arg: 'items', max: 3, node: '{item.id}:{itemState.open}:{itemKey}' } };
 	assert.deepEqual(resolveTemplate(template, { items, itemStates: { v1: { open: true } } }), ['v0::v0', 'v1:true:v1', 'v2::v2']);

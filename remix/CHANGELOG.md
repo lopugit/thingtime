@@ -17,7 +17,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   whose rows opt in with `range: true`, a Shift click, or Shift with Space on
   the focused row, ticks every row from the one ticked last to this one, in the
   order on screen. The new `$ui` operation `set-members` replaces, adds or
-  removes many rows at once, for Select all. Template schema 1.18.0,
+  removes many rows at once, for Select all. Ticking one row now draws that row
+  only, not every row of the list. Template schema 1.18.0,
   `api.webpages-resolve` 1.38.0. **Claude (AI)**
 - 2026-12-24: **Changes by id follow what the token may read.** A Thing outside
   an access token's read limit answers 404 to every change, as an unknown id

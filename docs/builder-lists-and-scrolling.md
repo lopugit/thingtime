@@ -279,7 +279,12 @@ It never guesses at rows it cannot see. This row alone is ticked when:
 "mode": "replace" | "add" | "remove" }` sets many at once, such as Select all.
 Give touch users an ordinary tick button that runs `toggle-member`.
 
-SPEEDNOTE
+Show the tick with `{ "ttIf": { "arg": "page.selection.picked.items", "op":
+"includes", "valueArg": "item.id", … } }`. A keyed row then depends on its own
+yes or no and not on the whole selection, so ticking one row of 69 draws that
+row and leaves the other 68 as they are (all 69 were drawn before). A row that
+also prints the selection, or its count, still follows every change; put the
+count outside the list.
 
 Needs `api.webpages-resolve` 1.38.0 (template schema 1.18.0). An older runtime
 ignores `range` and `set-members`; Control and Command click keep working.

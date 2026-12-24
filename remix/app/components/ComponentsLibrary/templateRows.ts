@@ -97,6 +97,27 @@ const READS = new WeakMap<object, readonly string[] | null>();
  * (valueArg, keyArg, endArg, offsetArg, maxArg, pageArg…). */
 const isPathKey = (key: string) => key === 'arg' || key === 'ttArg' || key === 'fallback' || (key.length > 3 && key.endsWith('Arg'));
 
+// "Is this row in that list?" (a tick over a page selection) is one yes or no
+// per row, so the row depends on the answer and not on the list: ticking one
+// row leaves the others as they are. Written as one read, `list∋item.id`.
+const MEMBER = '∋';
+const ROW_VALUES = ['item', 'itemKey'];
+const membership = (spec: unknown, shadowed: ReadonlySet<string>): string | undefined => {
+	const { arg, op, valueArg, equals, keyArg } = (spec ?? {}) as Record<string, unknown>;
+	if (op !== 'includes' || equals !== undefined || keyArg !== undefined || typeof arg !== 'string' || typeof valueArg !== 'string') return undefined;
+	const list = arg.split('.', 1)[0], value = valueArg.split('.', 1)[0];
+	return ROW_VALUES.includes(value) && !ROW_VALUES.includes(list) && !shadowed.has(value) && !shadowed.has(list) ? `${arg}${MEMBER}${valueArg}` : undefined;
+};
+/** The value of one read of templateReads. */
+export const readValue = (path: string, read: (path: string) => unknown): unknown => {
+	const at = path.indexOf(MEMBER);
+	if (at < 0) return read(path);
+	const list = read(path.slice(0, at)), value = String(read(path.slice(at + 1)));
+	if (Array.isArray(list)) return list.some((entry) => String(entry) === value);
+	// No list yet (nothing was ever ticked) answers as an empty one does.
+	return (list === undefined || list === null) && value && value !== 'null' ? false : list;
+};
+
 /**
  * The scope paths a row template can read, outside names its own loops bind.
  * Null when the template is too big to scan: such a row is simply not reused.
@@ -110,6 +131,8 @@ export const templateReads = (template: unknown): readonly string[] | null => {
 	if (cached !== undefined) return cached;
 	const paths = new Set<string>();
 	let visited = 0;
+	// A ttLet that binds `item` again: the row's own item then answers nothing.
+	let rebound = false;
 	const add = (path: string, shadowed: ReadonlySet<string>) => {
 		const root = path.split('.', 1)[0];
 		if (!shadowed.has(root)) paths.add(path);
@@ -155,12 +178,22 @@ export const templateReads = (template: unknown): readonly string[] | null => {
 			continue;
 		}
 		if ('ttFormat' in node && node.ttFormat && typeof node.ttFormat === 'object' && (node.ttFormat as Record<string, unknown>).kind === 'elapsed') add('clock.now', shadowed);
+		const bound = (node.ttLet as Record<string, unknown> | undefined)?.bind;
+		if (bound && typeof bound === 'object' && ROW_VALUES.some((name) => name in bound)) rebound = true;
+		const member = membership(node.ttIf, shadowed);
+		if (member) {
+			paths.add(member);
+			const { arg: _arg, valueArg, ...rest } = node.ttIf as Record<string, unknown>;
+			add(valueArg as string, shadowed);
+			stack.push({ value: rest, shadowed });
+		}
 		for (const [key, child] of Object.entries(node)) {
+			if (member && key === 'ttIf') continue;
 			if (typeof child === 'string' && isPathKey(key)) add(child, shadowed);
 			else stack.push({ value: child, shadowed });
 		}
 	}
-	const result = [...paths];
+	const result = rebound ? [...new Set([...paths].map((path) => path.split(MEMBER, 1)[0]))] : [...paths];
 	READS.set(template, result);
 	return result;
 };
@@ -210,7 +243,7 @@ export type { RowEntry, RowOwner, RowTable };
 /** The outside values a row depends on, in templateReads order. */
 export const rowDeps = (reads: readonly string[], read: (path: string) => unknown): unknown[] => {
 	const deps: unknown[] = [];
-	for (const path of reads) if (path !== 'item' && !path.startsWith('item.')) deps.push(read(path));
+	for (const path of reads) if (path !== 'item' && !path.startsWith('item.')) deps.push(readValue(path, read));
 	return deps;
 };
 
