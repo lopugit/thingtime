@@ -2837,7 +2837,8 @@ is fixed, and cite the checklist you ran in the PR description.
 
 - [ ] `send-to-lopu` on `/api/v1/lopu/recordings` needs the owner's session, as
   `/api/v1/things/actions` does: an access token and a connected app get 401
-  and queue nothing. The owner's session and the paired Watch queue it
+  and queue nothing. The owner's session and the paired Watch
+  (on its own route) queue it
   (`recordingTranscriptRoute.test.mts`).
 - [ ] Recording transcript quotes: verify real Watch attachments and comments
   using inherited ACLs beneath their private parent; sharing the parent or
@@ -11190,6 +11191,19 @@ a label. Browse cards and `/things` tiles are LINKS, never armed controls.
       the six-character escape sequence in the source. An embedded NUL makes
       git, grep and ripgrep treat the whole file as binary and silently skip
       it, which costs a reviewer real time.
+## Whose messages a turn of Lopu reads (24 December 2026)
+
+- [ ] `turnWriters.test.mts` (in `test:lopu`) passes.
+- [ ] `turnWriters.integration.test.ts` passes on the disposable stack that
+      `tokenScopes.integration.test.ts` uses: a token, an app and voice, in
+      "ask" and "full access" chats; two credentials in one chat; a scheduled
+      reply; continuing a reply, also in the background; what the tools of a
+      turn find; the generic Thing routes and tools; a token at a GET address.
+      Set `TT_SHARED_TEST_MONGO` to check the stored stamp too.
+- [ ] In a Lopu chat with a message from an access token and one from an app,
+      each run of bubbles has one quiet line below it, also at 360 px, and no
+      **Retry / Continue** button. The owner's own messages have none.
+
 ## Lopu follows the token's scopes (24 December 2026)
 
 - [ ] Run `test:pat-scopes`, `test:lopu`, `test:api-capabilities` and, against a

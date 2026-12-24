@@ -50,16 +50,16 @@ test('Action preparation can distinguish full account sessions from scoped app g
   browserUser = user; context = null;
   assert.deepEqual(await getScopedActor(request(), 'actions.run'), { user, kind: 'account' });
   browserUser = null;
-  context = { user, jti: 'synthetic-app', scopes: ['actions.run'], origin: 'https://client.test' };
-  assert.deepEqual(await getScopedActor(request('https://client.test'), 'actions.run'), { user, kind: 'app', pat: { jti: 'synthetic-app', scopes: ['actions.run'] } });
+  context = { user, jti: 'synthetic-app', clientId: 'synthetic-client', scopes: ['actions.run'], origin: 'https://client.test' };
+  assert.deepEqual(await getScopedActor(request('https://client.test'), 'actions.run'), { user, kind: 'app', pat: { jti: 'synthetic-app', scopes: ['actions.run'] }, writer: 'app:synthetic-client' });
   assert.equal(await getScopedActor(request('https://another.test'), 'actions.run'), null);
 });
 
 test('a personal access token with the literal capability scope is a PAT actor', async () => {
   browserUser = null; context = null;
-  const pat = { tokenId: 'synthetic-pat', scopes: ['lopu.chat'], onlyCreatedThings: true };
+  const pat = { jti: 'synthetic-pat', scopes: ['lopu.chat'], onlyCreatedThings: true };
   patGrant = { user, pat, scopes: ['lopu.chat'] };
-  assert.deepEqual(await getScopedActor(request(), 'lopu.chat'), { user, kind: 'pat', pat });
+  assert.deepEqual(await getScopedActor(request(), 'lopu.chat'), { user, kind: 'pat', pat, writer: 'token:synthetic-pat' });
   assert.equal(await getScopedUser(request(), 'lopu.chat'), user);
   for (const other of ['actions.run', 'lopu.voice', 'lopu.recordings']) assert.equal(await getScopedActor(request(), other), null);
   patGrant = null;

@@ -85,9 +85,9 @@ test('caller eligibility claims and ordinary BYO do not unlock text; unavailable
 
 test('durable continuation uses its private live full-session resolver, never a request-body substitute', async () => {
   session = null;
-  const response = await replyAsUser(request(), owner as any, { resolveActionActor: async () => owner as any });
+  const response = await replyAsUser(request(), owner as any, { actor: null, resolveActionActor: async () => owner as any });
   assert.equal(response.status, 200); await response.text(); assert.equal(streams, 1);
-  const denied = await replyAsUser(request(), owner as any, { resolveActionActor: async () => null });
+  const denied = await replyAsUser(request(), owner as any, { actor: null, resolveActionActor: async () => null });
   assert.equal(denied.status, 409);
 });
 

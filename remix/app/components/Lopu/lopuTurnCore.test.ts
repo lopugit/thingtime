@@ -564,6 +564,8 @@ test('the timeline decorates same-author runs and time gaps for drawing', () => 
 	assert.equal(last.item.kind, 'turn');
 	assert.equal(last.first, true);
 	assert.equal(last.separator, null);
+	const written = messages.slice(0, 2).map((row, index) => (index ? { ...row, writtenWith: 'token' as const } : row));
+	assert.deepEqual(decorateLopuTimeline(buildLopuTimeline(written, [], 'u1'), { format: () => 'sep' }).map((row) => [row.first, row.last]), [[true, true], [true, true]], 'another writer starts a new run');
 	assert.deepEqual(decorateLopuTimeline([]), []);
 });
 

@@ -13,6 +13,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **A turn of Lopu reads the owner's messages and those of the
+  credential that asks.** Messages that another access token or app wrote stay
+  out, with their files and tool receipts; the owner's own turns, scheduled ones
+  too, read only the owner's messages. Such a message has one quiet line in the
+  chat. A reply is continued by the one that asked for it
+  (`api.lopu-chats-reply` 1.29.0, `api.chats-messages` 1.10.0).
+  **Claude (AI)**
 - 2026-12-24: **Sending a recording to Lopu needs the owner's session.** The
   `send-to-lopu` operation of `/api/v1/lopu/recordings` follows the rule of
   `/api/v1/things/actions`: an access token or a connected app gets 401

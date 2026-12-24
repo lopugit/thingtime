@@ -45,7 +45,7 @@ export const createDeviceTurnAction = (deps = dependencies) => async ({ request 
       if (prior.ok === false) return fail(prior.status, prior.error);
       if (prior.receipt) return json({ ok: true, receipt: prior.receipt }, { headers });
     }
-    const history = existing ? await deps.loadLopuHistory(user.id, existing.chat.id) : null;
+    const history = existing ? await deps.loadLopuHistory(user.id, existing.chat.id, { writer: null }) : null;
     if (history?.ok === false) return fail(history.status, history.error);
     return json({ ok: true, history: history?.history ?? [] }, { headers });
   }
@@ -54,14 +54,14 @@ export const createDeviceTurnAction = (deps = dependencies) => async ({ request 
     return fail(400, 'Invalid completed device turn.');
   const chat = existing ?? await deps.createLopuChat(user.id, { providerId: body.providerId, title: Array.from(body.text.trim()).slice(0, 70).join(''), management: 'client' }, {
     creationKey, transcriptProviderId: body.providerId
-  });
+  }, null, null);
   if (chat.ok === false) return fail(chat.status, chat.error);
   // Reconcile the deterministic new-chat ID too: a conflicting re-use cannot
   // turn a previously admitted local transcript into a different provider pin.
   if (chat.chat.lopu?.providerId !== body.providerId) return fail(409, 'The device conversation changed.');
-  const userTurn = await deps.persistLopuUserTurn(user.id, { chatId: chat.chat.id, requestId: body.requestId, text: body.text, expectedProviderId: body.providerId });
+  const userTurn = await deps.persistLopuUserTurn(user.id, { writer: null, chatId: chat.chat.id, requestId: body.requestId, text: body.text, expectedProviderId: body.providerId });
   if (userTurn.ok === false) return fail(userTurn.status, userTurn.error);
-  const assistantTurn = await deps.persistLopuAssistantTurn(user.id, { chatId: chat.chat.id, requestId: body.requestId, text: body.answer,
+  const assistantTurn = await deps.persistLopuAssistantTurn(user.id, { writer: null, chatId: chat.chat.id, requestId: body.requestId, text: body.answer,
     requireExactReplay: true, expectedProviderId: body.providerId, lopu: { deviceTranscript: true } });
   if (assistantTurn.ok === false) return fail(assistantTurn.status, assistantTurn.error);
   return json({ ok: true, chatId: chat.chat.id, userMessageId: userTurn.message.id, messages: assistantTurn.messages }, { headers });
