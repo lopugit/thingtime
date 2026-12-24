@@ -42,7 +42,7 @@ import { findUserByUsername, pushUserRecentReaction, unpackSecure, projectProfil
 import type { ImagePresentation } from '../../../components/Media/imagePresentation';
 import { toBin } from '../auth/binary';
 import { patScopeCovers } from '../auth/patScopes';
-import { credentialKindClause, credentialMayReadKind } from '../messenger/conversationReads';
+import { credentialKindClause, credentialMayReadKind, isConversation } from '../messenger/conversationReads';
 import { actionPermissionFail, appTokenScopes } from '../actions/actionPermissions';
 import { actionProgramHash } from '../actions/runScope';
 import {
@@ -3324,7 +3324,7 @@ const sharedNameFail = async (viewer: Viewer, doc: ThingDoc, kinds: string[], cr
 const aclManagementDoc = async (things: any, viewer: Viewer, id: string, session?: any, family: GrantFamily = 'audience'): Promise<ThingDoc | Fail> => {
   if (!viewer?.id) return fail(401, 'Unauthorized');
   const doc = await things.findOne({ shareId: id, ownerId: viewer.id }, session ? { session } : {});
-  if (!doc || genericThingReadBlocked(doc) || isProtectedThingtime(thingtimeOf(doc)) || doc.appId || await outsideTokenReads(viewer, doc) || await patSandboxBlocks(viewer, doc, session)) return fail(404, 'Thing not found');
+  if (!doc || genericThingReadBlocked(doc) || isProtectedThingtime(thingtimeOf(doc)) || (viewer.pat && isConversation(thingtimeOf(doc))) || doc.appId || await outsideTokenReads(viewer, doc) || await patSandboxBlocks(viewer, doc, session)) return fail(404, 'Thing not found');
   if (doc.aclGeneration !== undefined && !validRelationalAclRoot(doc)) return fail(409, 'The audience compatibility fence changed. Refresh before editing grants.');
   if (family === 'audience' && rootAcl(doc).includes(ACL_INHERIT)) return fail(400, 'Attached things inherit their target audience');
   if (family === 'run' && !thingtimeOf(doc).includes('action')) return fail(400, 'Only an Action can be shared to run');
@@ -4816,10 +4816,13 @@ export const mayNamePart = async (viewer: Viewer, doc: ThingDoc): Promise<boolea
  * every Thing that the call names. */
 export const readableReceipts = async <T extends { name: string; ok: boolean; thingId?: string; links?: { href: string }[] }>(calls: T[], viewer: Viewer): Promise<T[]> => {
   if (!namesAreLimited(viewer) || !calls.length) return calls;
-  const named = calls.map((call) => [...(call.thingId ? [call.thingId] : []), ...(call.links ?? []).map(({ href }) => {
-    const url = new URL(href, 'https://thingtime.com');
-    return url.searchParams.get('page') ?? decodeURIComponent(url.pathname.split('/').at(-1)!);
-  })]);
+  const linked = (href: string) => {
+    try {
+      const url = new URL(href, 'https://thingtime.com');
+      return url.searchParams.get('page') ?? decodeURIComponent(url.pathname.split('/').at(-1)!);
+    } catch { return ''; } // names no Thing, so the receipt is not readable
+  };
+  const named = calls.map((call) => [...(call.thingId ? [call.thingId] : []), ...(call.links ?? []).map(({ href }) => linked(href))]);
   const docs = (await (await getThingsCollection()).find({ shareId: { $in: [...new Set(named.flat())] } } as any).toArray()) as any as ThingDoc[], reader = await withFriendIds(viewer);
   const verdicts = await Promise.all(docs.map((doc) => mayNamePart(reader, doc))), readable = new Set(docs.filter((_, index) => verdicts[index]).map(({ shareId }) => shareId));
   return calls.map((call, index) => named[index].length && named[index].every((id) => readable.has(id)) ? call : { name: call.name, ok: call.ok, summary: '' } as unknown as T);

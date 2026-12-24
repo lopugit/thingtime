@@ -7,9 +7,10 @@ const CONVERSATION_KINDS = ['chat', 'chat-message', 'chat-member'];
 type Credential = { scopes?: readonly string[] } | null | undefined;
 const readsLopu = (credential: NonNullable<Credential>) => patScopeCovers([...(credential.scopes ?? [])], 'lopu.chat');
 const TURN_ROLES = ['user', 'assistant'];
+export const isConversation = (kinds: readonly string[]): boolean => kinds.some((kind) => CONVERSATION_KINDS.includes(kind));
 
 export const credentialMayReadKind = (credential: Credential, kinds: readonly string[], crystal: any): boolean => {
-	if (!credential || !kinds.some((kind) => CONVERSATION_KINDS.includes(kind))) return true;
+	if (!credential || !isConversation(kinds)) return true;
 	return readsLopu(credential) && !kinds.includes('chat-member') && (crystal?.externalSource?.access === 'lopu' || TURN_ROLES.includes(crystal?.lopu?.role));
 };
 

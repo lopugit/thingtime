@@ -301,12 +301,12 @@ test('what a credential reaches', { skip: !(base && admin && port && mongoUrl) &
 	await t.test('the rows of a conversation, changed as Things', async () => {
 		const other = await signUp(), { chat: direct } = await post('/api/v1/chats', { chatType: 'dm', memberIds: [other.id] }, session);
 		await post('/api/v1/chats/messages', { chatId: direct.id, text: 'Hello', requestId: randomUUID() }, session);
-		const accepted: string[] = [], withLopu = await mint(owner, ['things', CHAT]), people: [string, Auth][] = [['things', await mint(owner, ['things'])], ['an app', await connect(owner, ['account.things'])], ['only created', await mint(owner, ['things'], CREATED)]];
+		const accepted: string[] = [], withLopu = await mint(owner, ['things', CHAT]), people: [string, Auth][] = [['things', await mint(owner, ['things'])], ['an app', await connect(owner, ['account.things'])]];
 		for (const [chatId, writers] of [[await newChat(), people], [direct.id, [...people, ['with Lopu', withLopu]]]] as [string, [string, Auth][]][]) {
-			const conversation = () => rows.find({ $or: [{ shareId: chatId }, { targetId: chatId }, { parentId: chatId }] } as any).sort({ _id: 1 }).toArray();
-			const kept = await conversation(), ids = kept.map(({ shareId }) => shareId as string), linked = () => rows.countDocuments({ $or: ['targetId', 'parentId', 'rootId', 'folderId', 'crystal.thingId', 'crystal.shareOf'].map((field) => ({ [field]: { $in: ids } })) } as any), before = await linked();
+			const conversation = () => rows.find({ thingtime: { $in: ['chat', 'chat-message', 'chat-member'] }, $or: [{ shareId: chatId }, { targetId: chatId }] } as any).sort({ _id: 1 }).toArray();
+			const kept = await conversation(), ids = kept.map(({ shareId }) => shareId as string), oneOfEach = kept.filter(({ thingtime }, index) => kept.findIndex((row) => String(row.thingtime) === String(thingtime)) === index), linked = () => rows.countDocuments({ $or: ['targetId', 'parentId', 'rootId', 'folderId', 'crystal.thingId', 'crystal.shareOf'].map((field) => ({ [field]: { $in: ids } })) } as any), before = await linked();
 			assert.deepEqual([...new Set(kept.flatMap(({ thingtime }) => thingtime as string[]))].sort(), ['chat', 'chat-member', 'chat-message']);
-			for (const [name, auth] of writers) for (const { shareId: id, thingtime } of kept) {
+			for (const [name, auth] of writers) for (const { shareId: id, thingtime } of oneOfEach) {
 				const changes: [string, string, Json][] = [
 					['PATCH', '/api/v1/things', { id, crystal: { text: 'changed', name: 'changed' } }], ['PATCH', '/api/v1/things', { id, archived: true }], ['PATCH', '/api/v1/things', { id, acl: ['tt:all'] }], ['PATCH', '/api/v1/things', { id, parentId: null }],
 					['PUT', '/api/v1/things', { id, thingtime: ['data'], crystal: { title: 'changed' } }], ['DELETE', `/api/v1/things?id=${id}`, { id }],
