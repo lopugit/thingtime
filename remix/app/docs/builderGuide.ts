@@ -230,6 +230,31 @@ export const builderGuideSections = [
 		]
 	},
 	{
+		id: 'map-marker-overlap',
+		title: 'Keep map markers from covering each other',
+		paragraphs: [
+			'Set markerOverlap: "group" on tt-mapbox and no marker covers another at any zoom. Markers whose drawn boxes would touch become one fixed marker with their number, tied to a floating grid of the markers themselves: 2 by 2 for four, 3 by 2 for six, 3 by 3 for nine. The grid sits to the right, to the left when there is no room there, and above when neither side has room. Zooming in splits it, and the visitor can press the fixed marker to zoom to its markers. Without markerOverlap, or with "allow", markers draw as before. It needs api.webpages-resolve 1.39.0.',
+			'The markers in the grid are the same elements as on the map: their controls, drafts, focus and media stay when they move in and out. They keep the order of the points. A marker that overlaps nothing stays as it is. Sizes are measured as drawn, with markerScale and markerScaleWithZoom, and markerGroupPath joins points first.',
+			'To choose what the fixed marker shows, add a direct child of the map with part: "overlap" (a child block with that part on a page, a child node with it inside a Component; saving it needs api.things 1.88.0 and api.things-update 1.47.0). It is drawn once per grid with markerGroup: count, selected, members (each with the point, item and markerGroup its own marker gets, in grid order), first, last, and rows, which lists the { point, item } of every member and also of points that markerGroupPath joined. point and item are those of the first member. Without that child it shows the count. The fixed marker is already a button, read out as its content and then "4 markers here", so put text, icons and images in it rather than more buttons. It grows with its content, and the layout uses its measured size.',
+			'A numbered map can show which numbers a grid holds: ranges(list, lambda) writes whole numbers in order with runs joined, so 11, 12, 13 and 14 give "11-14", and 8, 11 and 12 give "8, 11-12". A run that starts below zero is written with "to", as in "-3 to -1". Members without a number are left out. When none has one the text is empty and coalesce falls back to the count, as in the example. Text such as "11" counts as a number. For a number in your own data, read $item.item.position instead of $item.point.markerLabel. For a map without numbers, leave the child out, or use { value: "{markerGroup.count}" }.',
+			'Style it with tt-style around the map: .tt-map-overlap-face (the visible pill), .tt-map-overlap-marker (its button, at least 44 pixels), .tt-map-overlap-grid, .tt-map-overlap-tie and .tt-map-overlap (all three, with data-side="right", "left" or "above"). Any rule wins over the default look. A rule such as .tt-map-overlap-grid .my-pin changes a marker only while it is in a grid. Example: { selector: ".tt-map-overlap-face", declarations: { background: "#2f6f5e" } }.'
+		],
+		example: {
+			name: 'Numbered map', version: 1,
+			blocks: [{
+				id: 'map', type: 'element', tag: 'tt-mapbox',
+				props: { vaultId: 'YOUR_VAULT_ENTRY_ID', height: 480, markerOverlap: 'group', points: [
+					{ id: 'a', label: 'Bakery', markerLabel: '11', coordinates: [144.96, -37.81] },
+					{ id: 'b', label: 'Library', markerLabel: '12', coordinates: [144.9601, -37.8101] }
+				] },
+				children: [
+					{ id: 'pin', type: 'element', tag: 'strong', text: '{point.markerLabel}' },
+					{ id: 'together', type: 'element', tag: 'span', part: 'overlap', value: { ttExpr: ['coalesce', { ttExpr: ['ranges', '{markerGroup.rows}', '$item.point.markerLabel'] }, '{markerGroup.count}'] } }
+				]
+			}]
+		}
+	},
+	{
 		id: 'map-route-lines',
 		title: 'Colour a map route or draw several lines',
 		paragraphs: [
@@ -430,7 +455,7 @@ export const builderGuideSections = [
 		id: 'expressions',
 		title: 'Derived values: ttExpr, ttLet and ttIf.expr',
 		paragraphs: [
-			'{ ttExpr: [fn, ...args] } works out a value with the same closed function catalogue Actions use: no eval, no network, no access to object internals. Math: add sub mul div mod pow min max abs floor ceil round clamp sqrt seededInt hash. Logic: eq ne lt lte gt gte and or not if coalesce isEmpty typeof. Text: concat upper lower trim capitalize slice length len join split includes startsWith endsWith replace encodeURIComponent padStart toNumber toString. Lists: get first last filter map find findIndex some every sum avg count sortBy reverse range uniq indexOf pluck flatten append indexBy groupBy. Objects: merge set pick omit keys values entries has. Dates: dateParts dateAdd dateDiff dayOfYear isoDate civilDateRange formatDate. Random: random randomInt chance randomPick, for dice, shuffles, surprise picks and games; seededInt gives the same number for the same seed. Server-only function packs are refused.',
+			'{ ttExpr: [fn, ...args] } works out a value with the same closed function catalogue Actions use: no eval, no network, no access to object internals. Math: add sub mul div mod pow min max abs floor ceil round clamp sqrt seededInt hash. Logic: eq ne lt lte gt gte and or not if coalesce isEmpty typeof. Text: concat upper lower trim capitalize slice length len join split includes startsWith endsWith replace encodeURIComponent padStart toNumber toString. Lists: get first last filter map find findIndex some every sum avg count sortBy reverse range ranges uniq indexOf pluck flatten append indexBy groupBy. Objects: merge set pick omit keys values entries has. Dates: dateParts dateAdd dateDiff dayOfYear isoDate civilDateRange formatDate. Random: random randomInt chance randomPick, for dice, shuffles, surprise picks and games; seededInt gives the same number for the same seed. Server-only function packs are refused.',
 			'Arguments: "{path}" is the raw value at path (a list stays a list); "Text {path}" is text with tokens filled in; { ttArg: "path" } is the raw value; a nested { ttExpr: [...] } is another call; "$item", "$item.price" and "$index" are the element inside a list function’s lambda (filter, map, sortBy, sum, count, find…); "$$text" is the literal text "$text"; anything else is itself.',
 			'A result is memoised per template node on the values it reads, like useMemo: grouping five hundred vans by make runs again only when that list changes, not when someone types in an unrelated field. Random calls are the exception, like Math.random() in a React render: an expression that calls random, randomInt, chance or randomPick is worked out afresh each time its node is drawn, so every list row gets its own value and a redraw rolls again. A keyed row keeps its roll until that row redraws; to roll on demand, have the Component or row read a value a button changes (for example a $ui increment of rolls shown as "Roll {rolls}"), and bind the roll with ttLet when several places must show the same one. onError draws when the call fails or is refused (a wrong number of arguments, an unknown or refused function); without onError the node draws nothing.',
 			'{ ttLet: { bind: { cheap: { ttExpr: [...] }, heading: "{props.title}" }, node: …, onError? } } names values for node. Binds run in order, so a later one can read an earlier one. Names are a letter or _ and up to 39 letters, digits or _; query, page, viewer, itemStates and object-model names are refused. ttIf takes expr in place of arg and op: { ttIf: { expr: ["gte", "{item.year}", 2020], then: …, else: … } }.',

@@ -332,8 +332,10 @@ Location uses Core Location, with no IP-derived substitute. Startup and telemetr
 never request location or notification authorization. Sharing defaults off locally
 and requires both the paired owner's server policy and explicit local enablement.
 The local OS permission request is separate. Each observation is bound to the
-server's current `collectionId`; policy is checked again after the asynchronous
-OS callback. Disablement, OS revocation, and local unpairing fence callbacks and
+server's current `collectionId`, and the server refuses it if the collection
+changed during the asynchronous OS callback. The node publishes at each check-in
+(start, wake, reconnect, or an open device page), at most every five minutes,
+while the **Location history** Automation switch is on. Disablement, OS revocation, and local unpairing fence callbacks and
 remove pending coordinates. App shutdown suspends collection while preserving the
 user's saved choice. The origin-scoped, mode-0600 outbox keeps only the exact
 unacknowledged observation per pairing for idempotent retry, never a local history.

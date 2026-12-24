@@ -1014,10 +1014,16 @@ enumerates only canonical files and folders.
 `thingtime=data` lists with exact `schemaId` and `parentId`; `excludeArchived=true`
 omits archived entries. `numericSummary.ts` streams the existing `listThings`
 projection and accumulates finite numbers without an item-count cap or a new
-index. It returns only a complete `summary.max`, or null for no numbers. Abort,
+index. It returns only a complete `summary.max`, or null for no numbers. Since
+1.89.0 an optional `folder` is passed to `listThings`, so it means what it means
+for a list: a folder ID for the Things directly in it, with the same refusals.
+(`root` leaves out Things that have a `parentId`, so a summary with it is always
+null.) A blank or repeated `folder` is a 400; it never drops the limit. Abort,
 pagination and access failures never return a partial maximum. This read does
 not allocate an atomic sequence. Focused tests cover filtering and complete
-pagination; real API acceptance must verify separate account/PAT boundaries.
+pagination (`numericSummary.test.ts`, in `test:things`); real API acceptance
+(`scripts/numeric-summary-acceptance.mjs`) must verify folders and separate
+account/PAT boundaries.
 
 
 ## Exact authorized counts and visible offset windows

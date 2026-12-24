@@ -125,11 +125,16 @@ back to owner/public posting when a candidate fails.
    and explicit saved or embedded `renderComponent`. It creates one post as the
    task Character in the bound private subspace, then updates that same post.
    Read it back through `coordinationPost` and `binding.coordinationPostId`.
+6. Use `upload_thingtime_agent_file` and `publish_thingtime_agent_post` for any
+   number of further posts with files. See
+   [Posts with files](#posts-with-files).
 
 Coordination uses the existing private-subspace audience rules. The gateway
 never changes subspace visibility and refuses further work if it is no longer
 private. An owner deliberately changing visibility later retains the normal
-product behavior; reporting does not add a separate visibility lock. A
+product behavior; reporting does not add a separate visibility lock.
+The private-subspace stamp and the membership check keep these posts private; if
+the owner later opens the subspace, the posts and their files open with it. A
 private-only reporting token can read this exact bound post through reporting
 even though its base audience is `tt:all` within the private subspace. This
 does not grant access through the general Things API.
@@ -146,6 +151,70 @@ HTTP, credential lookups, nested Action escalation, deletion, foreign targets
 and reparenting. The existing HTTP-based `readOverview` Action is not executed
 by this write gateway; use the reporting readback tool or the independently
 authorized overview read adapter.
+
+## Posts with files
+
+With `api.agent-reporting` 1.3.0 and the `agents.publish` permission, a prepared task can publish further ordinary
+posts as its own Character in the bound private subspace. Each post has a title,
+plain or Editor.js rich text, tags and files of any type. A feed is only a tag:
+progress screenshots are posts tagged `agent-screenshots`.
+
+File bytes, bearer tokens and base64 never pass through a tool. The host sends
+the file itself to a short-lived signed URL.
+
+1. Measure the file: `wc -c < after.png` and
+   `openssl dgst -sha256 -binary after.png | base64`.
+2. Call `upload_thingtime_agent_file` with a new UUID-v4 `requestId`,
+   `filename`, `contentType`, `sizeBytes` and
+   `parts: [{ partNumber: 1, checksumSha256 }]`.
+3. Send the bytes with the returned URL and header:
+
+   ```sh
+   curl -fsS -T after.png -H "x-amz-checksum-sha256: <header value>" "<url>"
+   ```
+
+4. Call `publish_thingtime_agent_post` with a new `requestId`, `title`,
+   `richText` or `text`, `tags`, and
+   `attachments: [{ uploadId, title, description }]` in display order. It verifies
+   the stored files, creates the post and returns it read back.
+
+A file up to 8 MiB is one part. For a larger file, call without `parts` to read
+`partSizeBytes` and `partCount`, split the file (`split -b <partSizeBytes>`), and
+request up to 20 signed parts per call.
+
+Rules the gateway enforces:
+
+- `upload` and `publish` need two permissions: `agents.report` and
+  `agents.publish` (**Publish agent posts and files**). A connection or token
+  that already has `agents.report` never gains the second one, and it starts
+  unticked on every screen. Without it both operations answer 403. Call
+  `login_thingtime` with the exact `accountId` and
+  `requiredScopes: ["agents.report", "agents.publish"]`, and use the new account
+  ID after the owner approves. `get` with `postIds` needs `agents.report` only.
+- The subspace, author and audience come from the binding; a caller cannot name
+  others.
+- The private-subspace stamp and the membership check are what keep these posts
+  private: their own audience is `tt:all` inside that subspace. If the owner
+  later opens the subspace, the posts and their files open with it.
+- Files are stored under the task Character's own storage account, which has the
+  owning account's full allowance. Every task has its own Character, so this
+  permission can add to the storage that the owner pays for.
+- A Character has no upload approval of its own. The gateway follows the approval
+  an administrator gave to the owning account, and returns 403 without it. Files
+  count towards storage and pass type detection and moderation as usual.
+- A signed URL accepts only the declared length and checksum of one part of one
+  file, and expires after about ten minutes. Repeat the same upload call for a
+  fresh URL. An unused upload is removed after 24 hours.
+- A file belongs to the Character that uploaded it and to one post. Another task
+  gets 404, and a second post gets 409.
+- The post ID derives from the binding and `requestId`. A retry returns the same
+  post, changed inputs return 409, and a removed post is not recreated. These
+  posts take no task lock.
+- `moderation: "pending"` means the post is saved but others may not see it yet.
+  `get_thingtime_agent_task` with `postIds` reads it again.
+
+Treat the signed URL as private until it expires. Never put secrets, tokens,
+verification codes or another person's data in a post or picture.
 
 ## Failure and recovery
 

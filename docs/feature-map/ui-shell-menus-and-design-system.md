@@ -190,6 +190,12 @@ Ordinal labels are computed from all rank-sorted items before coordinate filteri
 No application-specific menu or marker definition is committed. See the canonical
 Builder guide and `TESTING.md` for input, iframe, grouping and mobile acceptance.
 
+`markerOverlap: "group"` draws markers that would touch as one fixed marker and
+a grid of the same elements. `Maps/mapboxOverlapLayout.ts` works out the sets,
+`Maps/mapboxOverlap.ts` moves the markers, and a child with `part: "overlap"`
+draws the fixed marker. See "Markers that never overlap" in `docs/maps.md`.
+Test: `test:map-marker-overlap:browser`.
+
 Saved `tt-mapbox` Webpage elements may contain ordinary editable child blocks,
 including literal saved Component references. The existing resolver and sharing
 traversal authorize those references. Each marker receives `point` (normalized
@@ -517,10 +523,12 @@ and the appearance settings.
   **Customise Thing page in Builder** for `thingtime-thing`,
   **Customise profile page in Builder** for `thingtime-profile`,
   **Customise Things page in Builder** for `thingtime-things`,
+  **Customise feed in Builder** for `thingtime-feed`,
   **Customise Messages in Builder** for `thingtime-messages`,
   **Customise notifications in Builder** for `thingtime-notifications`,
   **Customise search in Builder** for `thingtime-search`,
   **Customise schemas in Builder** for `thingtime-schemas`,
+  **Customise Components page in Builder** for `thingtime-components`,
   **Customise Lopu page in Builder** for `thingtime-lopu`,
   **Customise passwords page in Builder** for `thingtime-passwords`, and
   **Customise docs home in Builder** for `thingtime-docs`.
@@ -1065,7 +1073,8 @@ and the appearance settings.
   - **Slots.** `schemas-query` (wrapped in its own form, so Enter still
     searches), `schemas-builder` (while open), `schemas-sentinel` (the
     infinite-scroll marker; the page observes whichever layout's marker is
-    mounted), and per card, keyed by `data-user-shell-key`:
+    mounted, and the marker and **Load more** take the next page through the
+    shared `claimNextPage` from `hooks/useLoadMoreSentinel.ts`), and per card, keyed by `data-user-shell-key`:
     `schemas-card-sample` (the live sample render),
     `schemas-card-reactions` (the pills and "+ react" with its emoji
     picker, community schemas), `schemas-card-library` (Add to library)
@@ -1245,7 +1254,9 @@ and the appearance settings.
   - **Anchors.** The card ids (`api-reference`, `design-system` and the rest)
     are on the cards, so `/docs#design-system` works. "On this page" links are
     written `/docs#<id>`, not `#<id>`: `ComponentLink` follows a plain `#<id>`
-    without a history entry, so Back would leave the docs home.
+    without a history entry, so Back would leave the docs home. Each card has
+    `scroll-margin-top` of the navbar clearance plus 16px (`.ttdo-card`, and
+    the native grid's `sx`), so a link's card stops below the navbar.
   - **"On this page" does not stick.** The native one does not either, because
     `DocsLayout.tsx` and `mainFlexRoot` (`Layout/Main.tsx`) clip their
     overflow. The native `top: 96px` still moves it down by 96px, so the

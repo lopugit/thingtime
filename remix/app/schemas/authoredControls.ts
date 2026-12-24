@@ -45,6 +45,19 @@ function hasAuthoredNode(value: unknown, matches: (node: Record<string, unknown>
 	return false;
 }
 
+/** tt-mapbox markerOverlap, its part "overlap" and the expression ranges.
+ * Older writers refuse the last two; older runtimes draw the part in every marker. */
+export const MARKER_OVERLAP_REQUIREMENTS = {
+	'api.things': '1.88.0',
+	'api.things-update': '1.47.0',
+	'api.webpages-resolve': '1.39.0'
+} as const;
+export function usesMarkerOverlap(value: unknown): boolean {
+	return hasAuthoredNode(value, ({ tag, chakra, props, part, ttExpr }) => part === 'overlap' ||
+		(Array.isArray(ttExpr) && ttExpr[0] === 'ranges') ||
+		((tag === 'tt-mapbox' || chakra === 'Mapbox') && !!props && typeof props === 'object' && 'markerOverlap' in props));
+}
+
 /** Older writers drop a Webpage's viewport field without an error. */
 export const APP_VIEWPORT_REQUIREMENTS = { 'api.things': '1.83.0', 'api.things-update': '1.43.0' } as const;
 

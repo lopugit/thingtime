@@ -183,5 +183,18 @@ test('a run of an Action follows the token’s permissions', { skip: !base }, as
 		assert.equal(prepared.status, 200, JSON.stringify(prepared.data).slice(0, 300));
 		const reported = await report('report', { requestId: randomUUID(), actionName: 'createProject', inputs: { title: 'Project' } });
 		assert.equal(reported.status, 200, JSON.stringify(reported.data).slice(0, 300));
+		// Reporting alone never uploads or publishes; with agents.publish a retry returns the same post.
+		const note = { requestId: randomUUID(), title: 'Progress', text: 'Published with both permissions', tags: ['progress'] };
+		const file = { requestId: randomUUID(), filename: 'a.png', contentType: 'image/png', sizeBytes: 3 };
+		for (const refused of [await report('publish', note), await report('upload', file)]) {
+			assert.equal(refused.status, 403);
+			assert.match(refused.data.error, /agents\.publish/);
+		}
+		// Two uses cover two requests, so reading the body budget spends none.
+		const { data: both } = await request('/api/v1/tokens', 'POST', { name: 'Posts', scopes: ['agents.report', 'agents.publish'], expiresInMs: 3_600_000, maxUses: 2, visibility: 'private', onlyCreatedThings: false }, owner);
+		auth.Authorization = `Bearer ${both.token}`;
+		const posted = await report('publish', note);
+		assert.equal(posted.status, 200, JSON.stringify(posted.data).slice(0, 300));
+		assert.equal((await report('publish', note)).data.post.id, posted.data.post.id);
 	});
 });

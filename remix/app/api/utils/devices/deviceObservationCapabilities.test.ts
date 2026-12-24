@@ -6,7 +6,7 @@ import { capabilitySatisfies } from '../capabilities/capabilityContract';
 import { readFileSync } from 'node:fs';
 import { DEVICE_THINGTIME, DEVICE_CONTROL_THINGTIME } from '../../../schemas/registry';
 const endpoints = {
-	'devices-observations': ['/api/v1/devices/observations', ['GET']],
+	'devices-observations': ['/api/v1/devices/observations', ['GET', 'POST']],
 	'devices-node-observations': ['/api/v1/devices/node/observations', ['GET', 'POST']],
 	'devices-observation-settings': ['/api/v1/devices/observation-settings', ['POST']],
 	'devices-observations-cleanup': ['/api/v1/devices/observations/cleanup', ['GET']]
@@ -17,7 +17,7 @@ test('observation operations are deliberately versioned in both origin-scoped ma
 	const manifest = thingtimeCapabilityManifest(origin);
 	const map = readFileSync(new URL('../../../../server/routes/api/[...].ts', import.meta.url), 'utf8');
 	for (const [id, [path, methods]] of Object.entries(endpoints)) {
-		const version = id === 'devices-observations-cleanup' ? '1.2.0' : '1.0.0';
+		const version = id === 'devices-observations-cleanup' ? '1.2.0' : ['devices-node-observations', 'devices-observations'].includes(id) ? '1.1.0' : '1.0.0';
 		const doc = apiEndpointDocs.find((d) => d.id === id);
 		assert.equal(doc?.featureVersion, version);
 		assert.equal(doc?.contractVersion, version);

@@ -19,7 +19,7 @@ function match(row: any, filter: any): boolean {
 		if (v && typeof v === 'object' && !(v instanceof Date) && !(v instanceof Binary) && !Array.isArray(v))
 			return Object.entries(v).every(([op, expected]: [string, any]) =>
 				op === '$in'
-					? expected.some((e: any) => equal(value, e))
+					? expected.some((e: any) => (Array.isArray(value) ? value.some((x) => equal(x, e)) : equal(value, e)))
 					: op === '$gt'
 					? value > expected
 					: op === '$lt'
@@ -95,7 +95,12 @@ function fixture() {
 		assert.equal(options.accountedPlane, 'home');
 		assert.equal(options.session, transaction);
 	};
+	const wakes: string[][] = [];
 	const service = createDeviceObservationService({
+		wake: async (...target) => {
+			wakes.push(target);
+			return 'sent';
+		},
 		things: async () => collection,
 		sessions: async () => ({
 			updateOne: async (query: any, _update: any, options: any) => {
@@ -125,6 +130,17 @@ function fixture() {
 			doc._id = `row-${++ids}`;
 			rows.push(doc);
 			return { insertedId: doc._id };
+		},
+		insertMany: async (_c, docs, options) => {
+			checked(options);
+			writes.push('insertMany');
+			if (writeFailure) throw Error('storage unavailable');
+			for (const doc of docs) {
+				if (rows.some((r) => r.uniqueKeys?.some((k) => equal(k, doc.uniqueKeys[0])))) throw Object.assign(Error('duplicate'), { code: 11000 });
+				doc._id = `row-${++ids}`;
+				rows.push(doc);
+			}
+			return { insertedCount: docs.length };
 		},
 		update: async (_c, filter, update: any, options) => {
 			checked(options);
@@ -162,6 +178,7 @@ function fixture() {
 		service,
 		sample,
 		writes,
+		wakes,
 		rows: () => rows,
 		setClock: (n: number) => (clock = n),
 		setRevoked: () => (revoked = true),
@@ -222,7 +239,8 @@ test('retention expires by measurement time, applies retroactively, and Never ac
 	await f.service.record(actor, f.sample('old', 100_000));
 	const saved = await f.service.settings('owner', { deviceId: 'device', type: 'location', retentionMs: 30_000 });
 	assert.equal(saved.cleanup.deleted, 1);
-	assert.equal((await f.service.record(actor, f.sample('late', 30_000))).expired, true);
+	const late = await f.service.record(actor, f.sample('late', 30_000));
+	assert.equal('expired' in late && late.expired, true);
 	assert.equal((await f.service.read('owner', { deviceId: 'device', type: 'location' })).latest, null);
 	await f.service.settings('owner', { deviceId: 'device', type: 'location', retentionMs: null });
 	await f.service.record(actor, f.sample('ancient', 86400_000));
@@ -307,4 +325,71 @@ test('fresh observation survives cleanup when the previous detached latest snaps
 		result.observations.map((o) => o.id),
 		['fresh']
 	);
+});
+
+test('a batch saves every new sample with one insert and one device update, and answers each sample', async () => {
+	const f = fixture();
+	await f.service.settings('owner', { deviceId: 'device', type: 'location', enabled: true, retentionMs: 3_600_000 });
+	const saved = f.sample('saved', 60_000);
+	await f.service.record(actor, saved);
+	f.writes.length = 0;
+	const observations = [
+		f.sample('newest', 1000),
+		saved,
+		f.sample('older', 120_000),
+		f.sample('older', 120_000),
+		{ ...saved, value: { ...saved.value, latitude: 1 } },
+		f.sample('expired', 7_200_000),
+		f.sample('future', -120_000)
+	];
+	const batch: any = await f.service.record(actor, { observations });
+	assert.deepEqual(batch, {
+		ok: true,
+		deviceId: 'device',
+		results: [
+			{ id: 'newest', duplicate: false, expired: false },
+			{ id: 'saved', duplicate: true, expired: false },
+			{ id: 'older', duplicate: false, expired: false },
+			{ id: 'older', duplicate: true, expired: false },
+			{ id: 'saved', code: 'OBSERVATION_CONFLICT' },
+			{ id: 'expired', duplicate: false, expired: true },
+			{ id: 'future', code: 'INVALID_OBSERVATION' }
+		]
+	});
+	assert.deepEqual(f.writes, ['insertMany', 'update']);
+	const page = await f.service.read('owner', { deviceId: 'device', type: 'location' });
+	assert.equal(page.latest.id, 'newest');
+	assert.deepEqual(page.observations.map((o) => o.id), ['newest', 'saved', 'older']);
+	// Sending the same batch again writes nothing.
+	f.writes.length = 0;
+	const again: any = await f.service.record(actor, { observations: observations.slice(0, 3) });
+	assert.ok(again.results.every((r: any) => r.duplicate));
+	assert.deepEqual(f.writes, []);
+});
+test('a batch from an old grant, a stopped collection or a revoked device saves nothing', async () => {
+	const f = fixture();
+	await f.service.settings('owner', { deviceId: 'device', type: 'location', enabled: true });
+	const old = f.sample('old');
+	await assert.rejects(
+		f.service.record(actor, { observations: [f.sample('fine'), f.sample('stale', 1000, { collectionId: 'other' })] }),
+		code('OBSERVATION_COLLECTION_CHANGED')
+	);
+	for (const input of [{ observations: [] }, { observations: 'x' }, { observations: [old], ownerId: 'other' }])
+		await assert.rejects(f.service.record(actor, input), code('INVALID_OBSERVATION'));
+	await f.service.settings('owner', { deviceId: 'device', type: 'location', enabled: false });
+	await assert.rejects(f.service.record(actor, { observations: [old] }), code('OBSERVATION_COLLECTION_DISABLED'));
+	f.setRevoked();
+	await assert.rejects(f.service.record(actor, { observations: [old] }), code('DEVICE_REVOKED'));
+	assert.equal(f.rows().filter((r) => r.thingtime.includes('device-observation')).length, 0);
+});
+test('only the owner can ask a device for its location, and only while collection is on', async () => {
+	const f = fixture();
+	const input = { deviceId: 'device', type: 'location' };
+	await assert.rejects(f.service.request('owner', input), code('OBSERVATION_COLLECTION_DISABLED'));
+	await f.service.settings('owner', { ...input, enabled: true });
+	await assert.rejects(f.service.request('other', input), code('DEVICE_NOT_FOUND'));
+	for (const bad of [null, { deviceId: 'device' }, { ...input, ownerId: 'other' }]) await assert.rejects(f.service.request('owner', bad), code('INVALID_REQUEST'));
+	assert.deepEqual(f.wakes, []);
+	assert.deepEqual(await f.service.request('owner', input), { ok: true, status: 'sent' });
+	assert.deepEqual(f.wakes, [['owner', 'device']]);
 });
