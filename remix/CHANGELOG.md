@@ -17,6 +17,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   A page opened by its id or short name saved its scroll position under that
   address, but a reload looked under the full name and started at the top. Both
   addresses now share one saved position. **Claude (AI)**
+- 2026-12-25: **The Builder's bar stays where it is.** In a wide window,
+  **Interact** removed Components and Elements, so the centered bar moved and a
+  second press at the same point could reach **Deploy**, which saves the page.
+  Now nothing in the bar moves when you press Select, Interact, View, Layout,
+  Builder or Edit: what does not work there stays, off, and says why. **Back to
+  live** and "Saving draft…" stand above the bar. **Deploy** and **Visit** on a
+  page without unsaved changes open it without a new version. **Claude (AI)**
 - 2026-12-25: **A page with a URL name keeps its data when you open it by its id.**
   Opening a named page by its id, its page key or its short name changed the
   address to the full name as a navigation. That started the page state again and

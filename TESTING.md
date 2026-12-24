@@ -220,6 +220,15 @@ at 1280px and 360px, and covers every point below except the last two.
       1280px and 360px, so every control below it takes a tap. The block stays
       selected, and **Select** shows the toolbar again. Only the chosen side of
       the switch is dark.
+- [x] 2026-12-25: At 1280px and 360px, **Select** and **Interact** move no
+      control of the bar, so a second press at the same point never reaches
+      **Deploy**. At 1280px the same holds for View, Layout, Builder and Edit,
+      where controls that only work in Edit stay in the bar, off, readable and
+      with the reason. **Back to live** and "Saving draft…" stand above the bar.
+- [x] 2026-12-25: **Deploy** and **Visit** on a page without unsaved changes open
+      the page and send no update. Text that is still being typed, a new name, a
+      new audience and **Fill the screen** each send one
+      (`test:url-name-address:browser`, on the real draft).
 - [x] 2026-12-25: On a map that groups markers, Alt and a click on a group zooms
       in until the markers come apart. When no zoom can part them, it opens
       their grid over the map. Without Alt, the click only selects.
