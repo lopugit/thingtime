@@ -11121,6 +11121,21 @@ a label. Browse cards and `/things` tiles are LINKS, never armed controls.
       the six-character escape sequence in the source. An embedded NUL makes
       git, grep and ripgrep treat the whole file as binary and silently skip
       it, which costs a reviewer real time.
+## Lopu follows the token's scopes (24 December 2026)
+
+- [ ] Run `test:pat-scopes`, `test:lopu`, `test:api-capabilities` and, against a
+      disposable stack, `app/api/utils/lopu/tokenScopes.integration.test.ts` (its
+      header names the environment).
+- [ ] A token with only `lopu.chat` chats and uses the network tools; a request
+      to read or save a Thing answers with the missing permission.
+- [ ] With Things permissions, Lopu reads and saves what the same token does
+      directly: check a read limit, one audience and only-created Things.
+- [ ] A new Lopu tool needs a row in `LOPU_TOOL_PERMISSIONS`; without one the unit
+      test fails and tokens cannot use it.
+- [ ] Settings → Token minter, `/agent-requests` and app consent say that Things
+      need their own permissions.
+- [ ] The owner's own chat keeps every tool, files and personal instructions.
+
 ## Lopu AI assistant (`/lopu`, floating launcher, `remix/app/components/Lopu/`, `/api/v1/lopu/chats*`, `/api/v1/ai/models`)
 
 - [ ] Credential defaults: choose a catalog model and a saved ChatGPT connection

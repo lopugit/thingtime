@@ -235,7 +235,7 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
 
 
   assert.equal(manifest.features['api.lopu-reminders']?.version, '1.2.1'); // 1.2.0: relatedThingIds follow the reminderRelatedThings tier allowance; 1.2.1: runs at the due time
-  assert.equal(manifest.features['api.lopu-voice-reply']?.version, '1.6.0');
+  assert.equal(manifest.features['api.lopu-voice-reply']?.version, '1.6.1');
   assert.equal(manifest.features['api.lopu-recordings-run']?.version, '1.9.0');
   assert.equal(manifest.features['api.lopu-recordings-personal']?.version, '1.1.0');
   assert.equal(manifest.features['api.notifications-test']?.version, '1.2.0');
@@ -368,7 +368,7 @@ test('the Lopu catalog family publishes its verified-provider-key minor updates'
   // 1.8.0: POST { direct: true } opens the fixed 1:1 Lopu chat
   assert.equal(manifest.features['api.lopu-chats']?.version, '1.9.0');
   assert.equal(manifest.features['api.lopu-chats-update']?.version, '1.7.0');
-  assert.equal(manifest.features['api.lopu-chats-reply']?.version, '1.28.0');
+  assert.equal(manifest.features['api.lopu-chats-reply']?.version, '1.28.1');
   // verified access + credits (design note "Lopu verified access, usage accounting and credits")
   for (const feature of ['api.admin-users-lopu-access', 'api.settings-lopu-access', 'api.lopu-account', 'api.lopu-account-history', 'api.lopu-account-topup-request', 'api.admin-lopu-accounts', 'api.admin-lopu-credits']) {
     // history 1.1.0: usage rows may carry surface model-check (additive)
@@ -381,7 +381,7 @@ test('historical Lopu receipts advertise a compatible reply patch on both manife
     thingtimeCapabilityManifest('https://thingtime.test').features['api.lopu-chats-reply'].version,
     createApiCapabilitiesManifest().features['api.lopu-chats-reply']
   ]) {
-    assert.equal(version, '1.28.0');
+    assert.equal(version, '1.28.1');
     assert.equal(capabilitySatisfies(version, '1.6.0'), true);
     assert.equal(capabilitySatisfies(version, '1.6.1'), true);
     assert.equal(capabilitySatisfies('1.6.0', '1.6.1'), false);
