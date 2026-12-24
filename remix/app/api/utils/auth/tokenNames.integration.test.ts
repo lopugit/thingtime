@@ -201,7 +201,7 @@ test('keys, names and routes that a limited token saves', { skip: !base && 'Set 
 		await save(owner, 'action', action(taken, 'owner'), PUBLIC);
 		refused(await create(only.auth, 'action', action(taken, 'token', 9), PUBLIC), 'a key of the owner');
 		accepted(await create(only.auth, 'action', action(own), PUBLIC), 'a new key');
-		accepted(await create(only.auth, 'action', action(own, 'token', 2), PUBLIC), 'a new version');
+		refused(await create(only.auth, 'action', action(own, 'token', 2), PUBLIC), 'its own key again');
 	});
 	await t.test('a name of a Thing that the token cannot read', async () => {
 		const reader = (await mint(owner, { visibility: 'public' })).auth;
@@ -290,13 +290,29 @@ test('keys, names and routes that a limited token saves', { skip: !base && 'Set 
 			refused(await create(auth, kind, named(taken), PRIVATE), 'a name of the owner');
 			if (id) refused(await request('/api/v1/things', 'PUT', { id: taken, thingtime: [kind], crystal: named(next()), acl: PRIVATE }, auth), 'an id');
 			accepted(await create(auth, kind, named(mine), PRIVATE), 'a new name');
-			accepted(await create(auth, kind, named(mine), PRIVATE), 'a new version of its own');
+			refused(await create(auth, kind, named(mine), PRIVATE), 'its own name again');
 		});
 		await t.test('routes and built-in names', async () => {
 			refused(await create(auth, 'webpage', page({ siteRoute: `/${next()}` }), PRIVATE), 'siteRoute');
 			refused(await create(auth, 'webpage', page({ pageKey: 'thingtime-drawer' }), PRIVATE), 'built in');
 		});
 	};
+	await t.test('a token that may only create, granted the Thing', async (t) => {
+		for (const limits of [{}, { onlyCreatedThings: true }, { sandboxReads: true }]) {
+			const only = await mint(owner, limits, ['things.read', 'things.create']), entry = { tokenAcl: [`tt:token/${only.id}`] };
+			for (const { kind, named } of KINDS) await t.test(`${JSON.stringify(limits)} ${kind}`, async () => {
+				const taken = next(), holder = await save(owner, kind, named(taken), PRIVATE, entry);
+				assert.equal((await patch(only.auth, holder.id, named(taken))).status, 403, 'update');
+				refused(await create(only.auth, kind, named(taken), PRIVATE), 'create');
+			});
+			await t.test(`${JSON.stringify(limits)} a run by key`, async () => {
+				const taken = next();
+				await save(owner, 'action', action(taken, 'owner'), PRIVATE, entry);
+				refused(await create(only.auth, 'action', action(taken, 'token', 9), PRIVATE), 'create');
+				assert.equal((await request('/api/v1/actions/run', 'POST', { action: taken, inputs: {} }, owner)).data.result, 'owner');
+			});
+		}
+	});
 	await t.test('a token without another limit that may only create', async (t) => createOnly(t, (await mint(owner, {}, ['things.create'])).auth));
 
 	await t.test('an app connected with Login with Thingtime', async (t) => {

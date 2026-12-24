@@ -856,6 +856,9 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
   expression memo, run `test:map-marker-redraws:browser`: an unread key and a zoom
   redraw no marker, and after random changes to points, page state, item state
   and zoom no marker shows old content.
+- [ ] Markers stay while a map source reads again: on a map whose source has
+  several pages, run any Action. No marker may disappear before the new read
+  ends (`test:maps`, and `?paged` in `test:component-map-markers:browser`).
 
 ## Linux and Windows native password bridge
 
@@ -8118,8 +8121,9 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       the token may not change, create, update, audience change and GET link
       answer 403, and the owner's pages, Actions and installed apps keep
       answering with the owner's Things. New versions of the token's own Things
-      still save. The same holds for a create-only token, a connected app that
-      may only create and an app with only its own data. A shared editor can
+      still save. The same holds for an app with only its own data. A token or
+      connected app that may only create cannot reuse a name, also not its own
+      and not one of a Thing granted to it. A shared editor can
       change other fields but not the key, name or route. A new name that is
       the id of somebody else's Thing of that kind is refused too. An app can
       update its own schema after the owner takes its name. Run

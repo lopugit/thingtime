@@ -13,6 +13,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **Map markers stay while their source reads again.** After any
+  Action, a map whose source has several pages dropped to the first page and
+  filled up again. It now keeps the complete result until the new read ends,
+  then replaces it once. A first read still shows its pages as they come.
+  **Claude (AI)**
 - 2026-12-24: **Route plans on your free days are better.** `POST /api/v1/maps`
   `optimize` (`api.maps` 1.7.1) searches more thoroughly in the same time when a
   request lists free days, has dates on stops or uses priority levels. On 176
@@ -684,8 +689,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 - 2026-12-24: **An access token with a limit chooses names that are free.** A
   key, schema name, page route or app folder key that another Thing of the owner
   carries, and that the token may not change, answers 403; so do the names of
-  built-in apps. The same applies to a token or app that may only create, and to
-  an app that holds only its own data. So an app may be refused a name that its
+  built-in apps. The same applies to an app that holds only its own data. A token
+  or app that may only create cannot reuse a name, also not one of its own. So an app may be refused a name that its
   owner uses, such as a schema called `note`; it can still save its own existing
   schema under the same name. The id of somebody else's Thing is not free as a
   name either. Somebody who may edit a shared Thing
