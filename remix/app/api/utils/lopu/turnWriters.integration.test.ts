@@ -230,6 +230,12 @@ assert.ok(events.some(({ type }) => type === 'tool_result'), text);
 			assert.equal([text, read].some((said) => said.includes(word)), false, JSON.stringify(call));
 			if (process.env.TT_SHOW) console.log('TOOL', JSON.stringify(call), text.slice(text.indexOf('tool_result') - 20).slice(0, 700));
 		}
+		// A chat shows its last message, and a new chat takes its name from one.
+		const last = `last${randomUUID()}`, voice = await mint(owner, [CHAT, VOICE]);
+		assert.equal((await turn(voice, { text: last })).status, 200);
+		await post('/api/v1/lopu/voice/capture', { ownerId, sessionId: randomUUID(), eventId: randomUUID(), role: 'assistant', text: `${last} spoken` }, voice);
+		await post('/api/v1/lopu/voice/capture', { ownerId, chatId, sessionId: randomUUID(), eventId: randomUUID(), role: 'assistant', text: `${last} here` }, voice);
+		for (const call of [{ name: 'search_things', input: { query: last.slice(0, -2) } }, { name: 'search_things', input: { query: last.slice(0, -2), kinds: ['chat'] } }, { name: 'get_thing', input: { id: chatId } }, { name: 'get_thing', input: { id: chatId, path: '/lastMessage' } }]) assert.equal((await turn(owner, { chatId: await newChat(), text: `Run ${script([call])}` })).read.includes(last), false, JSON.stringify(call));
 		// The owner's own words are found, and the credential finds its own.
 		await turn(owner, { chatId, text: `${asked} mine` });
 		assert.ok((await turn(owner, { chatId: await newChat(), text: `Run ${script([calls[0]])}` })).read.includes(`${asked} mine`));
