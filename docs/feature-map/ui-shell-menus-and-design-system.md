@@ -1551,6 +1551,16 @@ fence responses and close obsolete dialogs. Run `test:things` for menu, link and
 editable-document contracts, then browser acceptance for desktop/mobile,
 selection, copy, error/retry, save/reload and nested Builder edits.
 
+## URL names
+
+`url-name` is a Thing verb for the owner of one Thing. Every menu calls
+`openUrlNames` in `Sharing/urlNames.client.ts`, and `Sharing/UrlNamesHost.tsx`
+(the `url-names` region of the app layout) shows the one dialog. The Builder's
+page settings show the same `Sharing/UrlNameControl.tsx` inline.
+`Sharing/useThingAddress.ts` reads the reference of `/p`, `/t` and `/thing`, and
+changes the owner's address bar without reading the Thing again. Tests:
+`test:url-names`. See [URL names](../url-names.md).
+
 ## Copy this app
 
 `copy-app` is a Thing verb for pages and app folders (`isCopyableApp`). Every
