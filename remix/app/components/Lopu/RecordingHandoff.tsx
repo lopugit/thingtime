@@ -2,7 +2,7 @@ import React from 'react';
 import { Box, Button, Spinner, Text } from '@chakra-ui/react';
 import { Link } from 'react-router';
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
-import { MODEL_INPUT_FULL, SEND_AGAIN_REASONS, TRANSCRIPT_CHANGED } from '~/api/utils/lopu/recordingsCore';
+import { MODEL_INPUT_FULL, SEND_AGAIN_REASONS, TRANSCRIPT_CHANGED, TRANSCRIPT_HEADING } from '~/api/utils/lopu/recordingsCore';
 import { OWNER_EDIT_HEADER, usedPartsHash, type UsedPart } from '~/utils/ownerEdit';
 import { RECORDING_TRANSCRIPT_REQUIREMENTS } from './recordingsCapabilities';
 
@@ -78,14 +78,18 @@ const ChangedTranscript = ({ job, busy, onSend, onUsed }: { job: Job; busy: bool
 	return <Box mt={2} minW={0} aria-busy={working}>
 		<Text fontSize="sm" role="status">{empty ? 'Nothing is left of this transcript, so it was not sent.' : summary ? `Not sent. ${summary}` : 'The transcript is as you saved it. Send it again.'}</Text>
 		<Box mt={3}>
-			{parts.map(({ part, id, text }) => text === null ? null : <Box key={id} py={2} borderTop="1px solid var(--tt-border-light, #f0f0f2)">
-				{differs.has(part) && <Text fontSize="xs" fontWeight="semibold" color="var(--tt-ink)">Changed</Text>}
-				<Text fontSize="sm" color="var(--tt-text)" whiteSpace="pre-wrap" overflowWrap="anywhere" noOfLines={differs.has(part) ? undefined : 3}>{text}</Text>
-			</Box>)}
+			{parts.map(({ part, id, text }) => {
+				const state = text === null ? 'Gone' : differs.has(part) ? 'Changed' : null;
+				return <Box key={id} py={2} borderTop="1px solid var(--tt-border-light, #f0f0f2)">
+					<Text fontSize="xs" fontWeight={state ? 'semibold' : undefined} color="var(--tt-ink)">{[`Part ${part}`, state].filter(Boolean).join(' · ')}</Text>
+					{/* A changed part shows exactly the text that is sent. */}
+					{text !== null && <Text fontSize="sm" color="var(--tt-text)" whiteSpace="pre-wrap" overflowWrap="anywhere" noOfLines={state ? undefined : 3}>{state ? text : text.replace(TRANSCRIPT_HEADING, '')}</Text>}
+				</Box>;
+			})}
 		</Box>
 		{next !== null && <Button variant="ghost" isDisabled={working} onClick={() => void run(() => read(transcript))}>Show more</Button>}
 		{error && <Text fontSize="sm" mt={2} role="alert">{error}</Text>}
-		{!empty && <Box mt={2}>
+		{!empty && <Box my={2}>
 			<Button variant="solid" isDisabled={busy || working || next !== null} onClick={() => summary ? void use(transcript) : onSend()}>{summary ? 'Use this text' : 'Send again'}</Button>
 			{working && <Spinner size="xs" ml={3} aria-label="Working" />}
 			{next !== null && <Text fontSize="xs" mt={2}>Show the rest of the transcript to use it.</Text>}
@@ -105,6 +109,6 @@ export const RecordingHandoff = ({ job, busy, onSend, onUsed }: { job: Job; busy
 	const again = stopped && canSendRecordingAgain(job);
 	return <>
 		<Text fontSize="sm" mt={2} role="status">{stopped ? REASONS[job.handoffReason ?? ''] ?? UNFINISHED : STATES[job.handoffStatus] ?? job.handoffStatus} {!again && link}</Text>
-		{again && <Button variant="solid" mt={2} isDisabled={busy} onClick={onSend}>Send again</Button>}
+		{again && <Button variant="solid" my={2} isDisabled={busy} onClick={onSend}>Send again</Button>}
 	</>;
 };

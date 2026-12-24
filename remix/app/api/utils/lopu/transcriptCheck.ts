@@ -2,8 +2,7 @@ import { savedTextHash, type UsedPart } from '~/utils/ownerEdit';
 import { getHomeThingsCollection, withHomeMongoTransaction } from '../mongodb/collections';
 import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
 import { announceDueWork } from '../automation/dueWorkSignals';
-import { TRANSCRIPT_HEADING } from './recordingTranscriptProjection';
-import { RECORDING_JOB_KIND, TRANSCRIPT_CHANGED } from './recordingsCore';
+import { RECORDING_JOB_KIND, TRANSCRIPT_CHANGED, TRANSCRIPT_HEADING } from './recordingsCore';
 import { recordingJobState } from './recordingsStore';
 
 // A recording's job keeps, per transcript comment, the hash of the text that its

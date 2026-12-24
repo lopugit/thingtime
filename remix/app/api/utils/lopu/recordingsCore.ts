@@ -2,8 +2,11 @@
 export const RECORDING_SETTINGS_KIND = 'lopu-recording-settings';
 export const RECORDING_JOB_KIND = 'lopu-recording-job';
 export const RECORDING_REMINDER_KIND = 'lopu-recording-reminder';
-/** Why a recording that waits for attention was not sent. The owner may send again after each of these but the last. */
+/** How the worker starts each saved part of a transcript. */
+export const TRANSCRIPT_HEADING = /^🦄 Lopu transcription(?: \(\d+\/\d+\))?\r?\n\r?\n/u;
+/** Why a recording that waits for attention was not sent. */
 export const TRANSCRIPT_CHANGED = 'transcript-changed';
+/** Nothing was sent, so the owner can send again. */
 export const SEND_AGAIN_REASONS = ['turn-limit', 'no-credits', 'not-verified', 'chat-limit'] as const;
 export const MODEL_INPUT_FULL = 'model-input-full';
 export type HandoffReason = typeof TRANSCRIPT_CHANGED | (typeof SEND_AGAIN_REASONS)[number] | typeof MODEL_INPUT_FULL;

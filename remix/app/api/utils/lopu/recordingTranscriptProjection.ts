@@ -1,9 +1,7 @@
 import { hasRelationalAclEntries, rootAcl } from '../things/relationalAcl';
 import { ACL_INHERIT, ACL_OWNER } from '~/schemas/registry';
+import { TRANSCRIPT_HEADING } from './recordingsCore';
 import { isPrivateRecordingPost, isPrivateSavedRecording } from './recordingSources';
-
-/** How the worker starts each saved part of a transcript. */
-export const TRANSCRIPT_HEADING = /^🦄 Lopu transcription(?: \(\d+\/\d+\))?\r?\n\r?\n/u;
 
 export const MAX_TRANSCRIPT_BATCH = 20;
 export const parseTranscriptAttachmentIds = (value: string): string[] | null => {
