@@ -59,13 +59,16 @@ const PART = 930;
 
 /** Runs the tool calls of a script that a message names. */
 const provider = async () => {
-	const scripts = new Map<string, Json[]>(), received: string[] = [], state = { failure: '', cut: false, next: '' };
+	const scripts = new Map<string, Json[]>(), received: string[] = [], state = { failure: '', cut: false, next: '', first: null as null | (() => Promise<unknown>) };
 	const server = createServer(async (incoming, outgoing) => {
 		let raw = '';
 		for await (const chunk of incoming) raw += chunk;
 		const answer = (value: Json, status = 200) => outgoing.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(value));
 		if (incoming.method !== 'POST') return answer({ object: 'list', data: [] });
 		received.push(raw);
+		const first = state.first;
+		state.first = null;
+		await first?.();
 		if (state.failure) return answer({ error: { message: state.failure, type: 'invalid_request_error', code: 'context_length_exceeded' } }, 400);
 		const chunk = (delta: Json, finish: string | null) => `data: ${JSON.stringify({ id: 'reply', object: 'chat.completion.chunk', created: 1, model: 'gpt-4o-mini', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
 		if (state.cut) { outgoing.writeHead(200, { 'Content-Type': 'text/event-stream' }).write(chunk({ role: 'assistant', content: 'One moment' }, null)); setTimeout(() => outgoing.destroy(), 100); return; }
@@ -444,6 +447,35 @@ test('a transcript as its owner last saw it', { skip: !(base && admin && port &&
 
 	// ── what the turn reads ──
 	await nextOwner();
+	await t.test('a recording that was loaded before a change', async (t) => {
+		const { readTranscriptParts, seenTranscript } = await import('./transcriptCheck'), headed = (text: string) => `🦄 Lopu transcription\n\n${text}`;
+		const seenOf = async (job: Json) => { const parts = await readTranscriptParts(job); return [parts.map(({ seen }) => seen), seenTranscript(parts)]; };
+		await t.test('a part that changed', async () => {
+			const said = word(), recording = await recorded(said, { old: true }), job = await jobOf(recording.job);
+			assert.deepEqual(await seenOf(job), [[true], headed(said)]);
+			await changed(token, recording.ids[0], headed(word()));
+			assert.deepEqual(await seenOf(job), [[false], null]);
+		});
+		await t.test('a part that changed during the turn of another recording', async () => {
+			const said = word(), [one, two] = [await recorded(word()), await recorded(word(), { old: true })], from = model.received.length;
+			for (const { postId } of [one, two]) assert.equal((await act('send-to-lopu', { postId })).status, 200);
+			// One run, in this process, loads both before the first turn starts.
+			Object.assign(process.env, { LOPU_CHAT_PROVIDER: 'openai', LOPU_OPENAI_TOOLS: 'text', LOPU_OPENAI_MODEL: 'gpt-4o-mini', OPENAI_API_KEY: 'test', OPENAI_BASE_URL: `http://127.0.0.1:${port}/v1` });
+			model.state.failure = 'This model’s maximum context length is 8192 tokens.';
+			model.state.first = () => changed(token, two.ids[0], headed(said));
+			try { assert.deepEqual(await (await import('./recordingHandoff')).runRecordingHandoffs(), { sent: 0 }); } finally { model.state.failure = ''; }
+			assert.equal(await textOf(two.ids[0]), headed(said));
+			const states = await Promise.all([one, two].map(async ({ job }) => { const { crystal } = await jobOf(job); return [crystal.handoffStatus, crystal.handoffReason, !!crystal.handoffChatId]; }));
+			assert.deepEqual(states, [['needs-attention', 'model-input-full', true], ['needs-attention', CHANGED, false]]);
+			assert.equal(model.received.slice(from).join('\n').includes(said), false);
+		});
+		for (const [name, options] of both) await t.test(`${name}, whose job is gone`, async () => {
+			const recording = await recorded(word(), options), job = await jobOf(recording.job);
+			await rows.deleteOne({ shareId: recording.job });
+			assert.deepEqual(await seenOf(job), [[false], null]);
+		});
+	});
+
 	await t.test('condition 1 and 3: a transcript of 25 parts is sent in full', async () => {
 		const marks = Array.from({ length: 25 }, () => word()), recording = await recorded(marks.map((mark) => mark.padEnd(PART, 'x')).join(''));
 		assert.equal(recording.ids.length, 25);
@@ -520,7 +552,7 @@ test('a transcript as its owner last saw it', { skip: !(base && admin && port &&
 				const last = index === calls.length - 1;
 				if (last || name === 'list_thing_comments') assert.ok(result.includes(first), 'A part that still matches is returned.');
 				if (name === 'list_thing_comments') assert.ok(result.includes(note), 'Another comment is returned.');
-				assert.equal(result.includes(NOT_HERE), !last && !(index === 7), result.slice(0, 600));
+				assert.equal(result.includes(NOT_HERE), !last, result.slice(0, 600));
 			});
 			await t.test('every model input', () => assert.deepEqual([read.includes(said), read.includes(added)], [false, false]));
 		};
@@ -540,6 +572,7 @@ test('a transcript as its owner last saw it', { skip: !(base && admin && port &&
 			const again = `script-${randomUUID()}`;
 			model.scripts.set(again, [{ name: 'get_thing', input: { id: moved } }]);
 			const read = await reply({ chatId, text: again });
+			await rows.deleteMany({ targetId: chatId, 'crystal.lopu.requestId': /^old-/ });
 			assert.deepEqual([read.includes(said), read.includes(NOT_HERE)], [false, true]);
 		});
 		await t.test('another chat', async () => {
@@ -556,6 +589,45 @@ test('a transcript as its owner last saw it', { skip: !(base && admin && port &&
 		const asked = await request('/api/v1/lopu/chats/reply', 'POST', { requestId: randomUUID(), chatId, text: wish }, session), card = asked.text.split('\n').filter(Boolean).map((line) => JSON.parse(line)).find(({ type }) => type === 'confirm');
 		const { ask } = await withChanges(chatId!, recording, first);
 		await ask(t, (text) => reply({ chatId, text, confirmations: [{ key: card.key ?? card.confirmKey, token: card.token }] }));
+	});
+	await t.test('an Action of that chat', async (t) => {
+		const { first, transcript } = long(), recording = await recorded(transcript), { chatId } = await sent(recording, first), said = word('Shopping');
+		await post('/api/v1/lopu/chats/update', { chatId, accessMode: 'full' }, session);
+		await changed(token, recording.ids[1], said);
+		await changed(token, recording.ids[2], '🦄 Lopu transcription\n\n');
+		const ticks = async (name: string) => {
+			const id = (await post('/api/v1/things', { thingtime: ['data'], crystal: { name, text: '', done: false } }, session)).thing.id as string, script = `script-${randomUUID()}`;
+			const call = { op: 'http.request', path: '/api/v1/things', feature: 'api.things', minimumVersion: '1.49.0' };
+			const action = (await post('/api/v1/things', { thingtime: ['action'], acl: ['tt:user'], crystal: {
+				name: word('Tick'), runtime: 'browser', inputs: [], capabilities: [{ capability: 'http.request', endpoints: ['GET /api/v1/things', 'PATCH /api/v1/things'] }],
+				steps: [{ ...call, method: 'GET', query: { id } }, { ...call, method: 'PATCH', body: { id, crystal: { name: '$step.1.thing.crystal.name', text: '$step.1.thing.crystal.text', done: true } } }, { op: 'return', value: 'Ticked' }]
+			} }, session)).thing.id;
+			model.scripts.set(script, [{ name: 'run_action', input: { action, inputs: {} } }]);
+			const read = await reply({ chatId, text: script }), { name: named, text, done } = ((await rows.findOne({ shareId: id })) as Json).crystal;
+			return { saved: { name: named, text, done }, told: read.includes(NOT_HERE), ticked: read.includes('Ticked') };
+		};
+		await t.test('saves a Thing that it read', async () => {
+			const name = word('Garden');
+			assert.deepEqual(await ticks(name), { saved: { name, text: '', done: true }, told: false, ticked: true });
+		});
+		await t.test('stops at a Thing with the words of a part that changed', async () => {
+			assert.deepEqual(await ticks(said), { saved: { name: said, text: '', done: false }, told: true, ticked: false });
+		});
+	});
+	await t.test('a tool call beside a thousand added comments', async (t) => {
+		const { transcriptGuard } = await import('./transcriptCheck'), recording = await recorded(word()), added = 'crystal.added';
+		const letters = (length: number) => randomBytes(length).toString('base64').slice(0, length);
+		await rows.insertMany(Array.from({ length: 1000 }, () => ({ shareId: randomUUID(), ownerId: owner.id, targetId: recording.postId, thingtime: ['comment'], crystal: { text: `🦄 Lopu transcription (9/9)\n\n${letters(9000)}`, added: true }, createdAt: new Date(), updatedAt: new Date() })) as any);
+		try {
+			const answer = { things: Array.from({ length: 200 }, () => ({ id: randomUUID(), crystal: { text: letters(900) } })) }, guard = transcriptGuard(owner.id, recording.job), took: number[] = [];
+			for (let round = 0; round < 3; round += 1) {
+				const from = performance.now();
+				assert.deepEqual(await guard.tool(undefined, async () => answer, (error) => ({ error }) as any), answer);
+				took.push(Math.round(performance.now() - from));
+			}
+			t.diagnostic(`one tool call took ${took.join(', ')} ms`);
+			assert.ok(Math.min(...took) < 1000, `${took} ms`);
+		} finally { await rows.deleteMany({ targetId: recording.postId, [added]: true }); }
 	});
 	// ── Use this text ──
 	await nextOwner();
@@ -689,6 +761,14 @@ test('a transcript as its owner last saw it', { skip: !(base && admin && port &&
 		await sent(recording);
 		assert.equal((await chats()).length, before + 1);
 		assert.equal((await rows.countDocuments({ thingtime: 'chat-message', 'crystal.lopu.requestId': `recording-${recording.job}`, 'crystal.lopu.role': 'user' })), 1);
+	});
+	await t.test('a refused Send whose chat was archived is sent into that chat', async () => {
+		const recording = await recorded(word()), verified = (on: boolean) => post('/api/v1/admin/users/lopu-access', { userId: owner.id, verified: on }, adminAuth);
+		await verified(false);
+		const { reason, chatId } = await send(recording).finally(() => verified(true));
+		assert.equal(reason, 'not-verified');
+		await post('/api/v1/lopu/chats/update', { chatId, archived: true }, session);
+		assert.equal((await sent(recording)).chatId, chatId);
 	});
 	await t.test('the turn limit', async () => {
 		await nextOwner();

@@ -23,3 +23,11 @@ test('a value stays as it is when every part matches', () => {
 	const value = { id: 'moved', at: new Date(0) };
 	assert.equal(withoutParts(value, []), value);
 });
+test('a value with none of the parts is the same value', () => {
+	const value = { list: [{ id: 'other', at: new Date(0), none: null, text: '' }], text: 'Thanks' };
+	assert.equal(withoutParts(value, parts), value);
+});
+test('a part that is only its heading takes nothing out', () => {
+	const value = { id: 'other', title: '', text: ' ' };
+	for (const text of ['🦄 Lopu transcription', '🦄 Lopu transcription (1/3)\n\n', '🦄 Lopu transcription\n\n  \n']) assert.deepEqual(withoutParts(value, [{ id: 'empty', text }]), value);
+});
