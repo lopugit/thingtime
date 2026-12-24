@@ -137,6 +137,9 @@ come from the same travel table as the schedule.
 
 Rules and strict priorities always hold. Unknown stop IDs, loops, and rules
 that contradict a fixed end or a strict priority return 400 naming the stops.
+There is one exception: a start that the solver picks itself
+(`fixedStart:false`) and that has dates is visited on its own date, which in
+`strict` mode can be after stops of a less important level.
 Windows are soft: the search strongly avoids lateness and reports what remains.
 The solver is a heuristic (nearest-neighbour start, 2-opt, Or-opt, then seeded
 restarts), so it returns a good order rather than a proven optimum. Its time
@@ -217,6 +220,10 @@ starts, those closest to every stop first. On made-up routes this needs 4 percen
 fewer days, and it halves the distance above a much longer search; see
 [how good are planned routes](route-plan-quality.md). To get it, list the free
 days in `days.dates` instead of sending `startDate` and `skipWeekdays`.
+
+With soft priorities the order of the whole route decides which stops stay out
+when the days are too few. From 1.7.2 on it is searched as long as before 1.7.1,
+and whole days change places when that brings important stops forward.
 
 ### Free days, must-do dates and priority levels (api.maps 1.6.0)
 
@@ -322,9 +329,10 @@ it back as `unassigned`, as in 1.5.0.
 The solver has no limit on stops, days or levels. It searches for at most 3.4
 seconds. With a schedule field that is 0.15 on the order of the whole route, 0.4
 on choosing a start point when `fixedStart` is false, and 2.85 on the days.
-Without one it is 1.5, 0.4 and 1.5. The levels of a `tiered` plan share that
-time. Working out the travel times and giving every stop its first place come on
-top.
+Without one it is 1.5, 0.4 and 1.5, and also with priorities in `prefer` mode
+and when there can only be one day, because then the order of the whole route
+decides more. The levels of a `tiered` plan share that time. Working out the
+travel times and giving every stop its first place come on top.
 
 The search is counted as work rather than measured by the clock, so the same
 request gives the same plan. On a server that is too slow for that, the clock
@@ -375,12 +383,12 @@ the stops dated, a tenth with a window, and 7 to 73 free days.
 
 | Stops | `tiered` | `prefer` | `strict` | `tiered`, free start | `prefer`, free start | `strict`, free start |
 | --- | --- | --- | --- | --- | --- | --- |
-| 51 | 0.4 to 0.6 s | 0.5 to 1.1 s | 0.9 to 1.6 s | 0.4 to 0.9 s | 0.5 to 1.5 s | 1.2 to 2.1 s |
-| 200 | 0.6 to 1.0 s | 1.1 to 1.6 s | 1.2 to 1.7 s | 0.7 to 1.0 s | 1.2 to 1.8 s | 1.5 to 2.5 s |
-| 350 | 0.7 to 1.3 s | 1.0 to 3.0 s | 1.4 to 2.1 s | 0.6 to 0.9 s | 1.4 to 1.7 s | 1.7 to 2.3 s |
-| 500 | 0.8 to 1.4 s | 1.2 to 2.8 s | 1.4 to 2.4 s | 0.8 to 1.1 s | 1.5 to 3.5 s | 1.7 to 2.9 s |
+| 51 | 0.3 to 0.5 s | 0.6 to 1.1 s | 0.8 to 1.4 s | 0.4 to 0.8 s | 0.8 to 1.1 s | 1.4 to 2.6 s |
+| 200 | 0.6 to 1.1 s | 0.8 to 1.3 s | 1.2 to 1.7 s | 0.6 to 0.8 s | 0.9 to 1.3 s | 1.3 to 2.4 s |
+| 350 | 0.7 to 1.9 s | 1.1 to 3.0 s | 1.7 to 2.8 s | 0.7 to 1.0 s | 1.1 to 1.7 s | 1.6 to 2.2 s |
+| 500 | 0.7 to 1.1 s | 0.8 to 2.0 s | 1.2 to 1.8 s | 0.7 to 0.8 s | 1.0 to 2.6 s | 1.7 to 2.5 s |
 
-`budgetReached` was set in 4 of these 144 runs. Larger requests, `tiered` with a
+`budgetReached` was set in 1 of these 144 runs. Larger requests, `tiered` with a
 fixed start, measured once: 1,000 stops took 1.7 seconds, 2,000 took 2.4, 4,000
 took 5.8 and 7,000 took 21.5. Version 1.7.0 took as long for the last three.
 

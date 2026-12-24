@@ -799,6 +799,7 @@ same previously failed reporting task identity after the compatible deployment.
 
 ## Sync and backup completion counters
 
+- [ ] Share a Thing with one person and with an access token, then make an account backup. It must finish, and the access entries must be listed as left out. Run `test:backups` and `test:backups:restore-steps` from `remix/`.
 - [ ] Run a task-only Backup connection through native batch upload. Compare its final operation/file/byte counters with the exact cloud file receipt, then rerender and reload the saved progress tree. A zero-work strict reconciliation must retain the completed early transfer counts for that run.
 - [ ] Change one file A → B → A while indexing remains open. Verify all three transfers occur before the source seals, cumulative activity counts all three, the checkpoint retains only the final confirmed effect, and the reloaded tree agrees with the activity totals.
 - [ ] Interrupt completion-history migration after one bounded page, reopen and resume. Confirm no replay or double count, unpublished superseded intents remain excluded, and the checkpoint uses the final source revision. A new no-work run must report its own zero new transfers rather than recounting the previous run. After a confirmed revision, an unpublished superseding intent and subsequent source/cloud removal, root and parent activity totals must still agree without inventing a current file or a checkpoint effect.
@@ -18394,7 +18395,10 @@ separate from deterministic discovery/lease tests.
   `docs/route-plan-quality.md`, and other seeds show whether the change only fits
   those. Also run requests with more work than free days: a step that costs more
   time than its counted work makes the clock end the search, and then the same
-  request can get different plans.
+  request can get different plans. Read the table of stops left out as well: with
+  too few free days, no priority 1 stop may stay out for a less important one
+  that takes as long. And check a plan of one day: `test:maps` compares its
+  driving with the same route without days.
 - [ ] Optimize more than 12 stops with several at one address, then optimize the
   returned order again: the second reply has the same order, and the stops at
   one address keep their input order.

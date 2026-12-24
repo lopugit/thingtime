@@ -189,9 +189,9 @@ test('maps runtime and both manifests expose the negotiated owner provider contr
   assert.equal(legacy.features[MAPS_FEATURE], MAPS_FEATURE_VERSION);
   assert.equal(manifest.features[MAPS_FEATURE].version, MAPS_FEATURE_VERSION);
   assert.ok(manifest.operations.some(op => op.path === '/api/v1/maps' && op.feature === MAPS_FEATURE && op.methods.includes('POST')));
-  assert.equal(capabilitySatisfies('1.7.1', MAPS_FEATURE_VERSION), true);
+  assert.equal(capabilitySatisfies('1.7.2', MAPS_FEATURE_VERSION), true);
   assert.equal(capabilitySatisfies(MAPS_FEATURE_VERSION, '1.2.0'), true);
-  for (const version of [undefined, '1.0.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '0.9.0', '2.0.0']) assert.equal(capabilitySatisfies(version, MAPS_FEATURE_VERSION), false);
+  for (const version of [undefined, '1.0.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.7.1', '0.9.0', '2.0.0']) assert.equal(capabilitySatisfies(version, MAPS_FEATURE_VERSION), false);
 });
 
 test('Timeline synchronization is registered and versioned on both capability manifests', () => {
@@ -1412,7 +1412,7 @@ test('private platform reporting registers scheduled lifecycle and chosen Charac
     'api.auth-invites-expire': '1.2.0', 'api.lopu-recordings-run': '1.9.0',
     'api.attachment-cleanup': '1.5.0', 'api.moderation-sweep': '1.3.0',
     'api.peers-sync': '1.2.0', 'api.notifications-email-weekly-summary': '1.2.0',
-    'api.ai-models-sync': '1.4.0', 'api.backup-dispatch': '1.2.0',
+    'api.ai-models-sync': '1.4.0', 'api.backup-dispatch': '1.2.1',
     'api.devices-observations-cleanup': '1.2.0', 'api.groups': '1.4.0'
   };
   for (const [feature, version] of Object.entries(versions)) {

@@ -33,7 +33,7 @@ import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
 import { isProtectedThingtime, MESSENGER_THINGTIME } from '../../../schemas/registry';
 import { CLOUD_FILE_ADAPTER, parseCloudFile } from '../../../fileSync/cloudFile';
 import { timelineScopeKey } from '../../../timeline/contract';
-import { BACKUP_FORMAT, BACKUP_METADATA_BYTES, backupId, backupJson, parseBackupItem, type BackupItem } from '../../../backups/manifest';
+import { BACKUP_FORMAT, BACKUP_METADATA_BYTES, backupId, backupIdentifier, backupJson, parseBackupItem, type BackupItem } from '../../../backups/manifest';
 import { prepareBackup, type BackupAccess, type BackupObjectStore } from './portableBackup';
 import { openBackupReferenceIndex, BACKUP_REFERENCE_COVERAGE_ADAPTER, parseBackupReferenceEvidence, BACKUP_SOURCE_EXCLUSION_ADAPTER, parseBackupSourceExclusion } from './storedReferences';
 import { createHash } from 'node:crypto';
@@ -313,7 +313,7 @@ export function createAccountInventoryProducer(
 					boundary();
 					const groups = new Map<Family, Census[]>();
 					for (const row of page) {
-						if (!id(row.shareId) || row.shareId <= last || row.ownerId !== scope.ownerId) throw Error('Account inventory identity is ambiguous');
+						if (!backupIdentifier(row.shareId) || row.shareId <= last || row.ownerId !== scope.ownerId) throw Error('Account inventory identity is ambiguous');
 						last = row.shareId;
 						referenceIndex.addIdentity(row.shareId, row.thingtime);
 						const kind = family(row, selection === 'supported-content'),
