@@ -244,6 +244,16 @@ assert.ok(events.some(({ type }) => type === 'tool_result'), text);
 		assert.ok((await turn(reader, { chatId: await newChat(), text: `Run ${script([{ name: 'search_things', input: { query: own } }])}` })).read.includes(`${own} ${word}`));
 	});
 
+	await t.test('a chat that the owner attaches', async () => {
+		const chatId = await newChat(), last = `last${randomUUID()}`, voice = await mint(owner, [VOICE]);
+		assert.equal((await turn(owner, { chatId, text: 'Hello' })).status, 200);
+		await post('/api/v1/lopu/voice/capture', { ownerId, chatId, sessionId: randomUUID(), eventId: randomUUID(), role: 'assistant', text: last }, voice);
+		const { status, text, read } = await turn(owner, { chatId: await newChat(), text: 'What is this chat?', thingIds: [chatId] });
+		assert.equal(status, 200, text);
+		assert.ok(read.includes(chatId), 'the chat is attached');
+		assert.equal(read.includes(last), false);
+	});
+
 	await t.test('a reply in the background', async () => {
 		const chatId = await newChat(), auth = await mint(owner, [CHAT]), requestId = randomUUID(), asked = `word${randomUUID()}`, had = (await messages(chatId)).length;
 		const background = (who: Auth, id: string, body: Json) => request('/api/v1/lopu/chats/reply', 'POST', { chatId, requestId: id, ...body }, { ...who, 'X-Thingtime-Background-Id': id });
