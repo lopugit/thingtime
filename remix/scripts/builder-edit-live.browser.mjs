@@ -89,9 +89,12 @@ async function exercise(context, profile) {
 	const selected = (id) => page.waitForFunction((id) => getComputedStyle(document.querySelector(`[data-block-id="${id}"]`)).outlineStyle === 'solid', id);
 	const mode = async (name) => {
 		const menu = page.getByRole('button', { name: /^Page mode:/ });
-		if (!(await menu.isVisible())) return page.getByTestId('builder-mode-toolbar').getByRole('button', { name, exact: true }).click();
-		await menu.click();
-		await page.getByRole('menuitemradio', { name, exact: true }).click();
+		if (await menu.isVisible()) {
+			await menu.click();
+			await page.getByRole('menuitemradio', { name, exact: true }).click();
+		} else await page.getByTestId('builder-mode-toolbar').getByRole('button', { name, exact: true }).click();
+		// The blocks of the mode before look the same, so wait for the page itself.
+		await page.locator(`[data-testid="seamless-page"][data-builder-mode="${name.toLowerCase()}"]`).waitFor();
 	};
 	const interaction = (name) => page.getByTestId('builder-interaction').getByRole('button', { name, exact: true }).click();
 	const ready = () => text('Day day-1, ready yes, size').waitFor();
