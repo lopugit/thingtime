@@ -163,6 +163,43 @@ test('what a stored reference means', { skip: !base && 'Set TT_SHARED_TEST_URL t
 		});
 	});
 
+	await t.test('a name whose Thing a token may not read', async (t) => {
+		const minted = await request('/api/v1/tokens', 'POST', { name: 'Public', scopes: ['things', 'actions.run'], expiresInMs: 3_600_000, visibility: 'public' }, owner);
+		assert.ok(minted.data.token, JSON.stringify(minted.data));
+		const token = { Authorization: `Bearer ${minted.data.token}` };
+		const ask = async (action: string) => (await request('/api/v1/actions/run', 'POST', { action, inputs: {} }, token));
+		await t.test('an Action', async () => {
+			const ref = next(), missing = next();
+			await withId(other, ref, 'action', 'other');
+			assert.equal((await ask(ref)).data.result, 'other', 'nobody holds the name yet');
+			await save(owner, 'action', crystal('action', ref), PRIVATE);
+			const answer = await ask(ref);
+			assert.equal(answer.status, 404);
+			assert.equal(JSON.stringify(answer).replaceAll(ref, missing), JSON.stringify(await ask(missing)));
+			assert.deepEqual((await request(`/api/v1/actions/runs?action=${ref}`, 'GET', undefined, owner)).data.runs, [], 'nothing ran since');
+		});
+		await t.test('a schema in an Action', async () => {
+			const ref = next(), missing = next();
+			await withId(other, ref, 'schema', 'other');
+			await save(owner, 'schema', crystal('schema', ref), PRIVATE);
+			const told = async (name: string) => {
+				const { data } = await ask((await save(owner, 'action', adding(name), PUBLIC)).id);
+				assert.equal(data.status, 'error');
+				return data.error.replaceAll(name, 'NAME');
+			};
+			assert.equal(await told(ref), await told(missing));
+		});
+	});
+
+	await t.test('one\'s own Action as an argument of another person\'s part', async () => {
+		const part = (await save(other, 'component', { ...crystal('component', next()), render: { tag: 'button', ttAction: '{chosen}', children: ['Go'] } }, PUBLIC)).id;
+		const ref = next();
+		assert.equal((await request('/api/v1/things', 'PUT', { id: ref, thingtime: ['action'], crystal: crystal('action', ref), acl: PUBLIC }, owner)).status, 201);
+		const page = await pageWith({ id: 'part', type: 'component', component: part, args: { chosen: ref } });
+		for (const [who, auth] of everybody) assert.equal((await run(auth, ref, { sharedRoot: page.id })).result, 'owner', who);
+		assert.equal((await run(owner, ref, { source: 'component', page: page.id })).result, 'owner');
+	});
+
 	await t.test('the id of a page that another person uses as a key', async () => {
 		const id = next();
 		assert.equal((await withId(owner, id, 'webpage', 'owner')).status, 201);
