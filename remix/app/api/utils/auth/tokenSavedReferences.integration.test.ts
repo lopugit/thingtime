@@ -332,6 +332,44 @@ test('a limited token names what it can read', { skip: !base && 'Set TT_SHARED_T
 			assert.equal(await draws(under.data.thing.id), true, 'the owner decides');
 		}
 	});
+	await t.test('an exclusion that goes away', async (t) => {
+		const other = await signUp(), { username, id: otherId } = (await request('/api/v1/auth/me', 'GET', undefined, other)).data.user;
+		for (const [auth, userId, intent] of [[owner, otherId, 'request'], [other, ownerId, 'accept']] as [Auth, string, string][])
+			assert.equal((await request('/api/v1/users/friend', 'POST', { userId, intent }, auth)).status, 200);
+		const draws = async (id: string) => ((await request(`/api/v1/webpages/resolve?id=${id}`, 'GET', undefined, other)).data.components || []).some(({ id }: Json) => id === card.id);
+		for (const [name, limits, scopes] of [['granted reads', { sandboxReads: true }, ['things']], ['no read scope', {}, ['things.update']]] as [string, Json, string[]][])
+			for (const [base, gone] of [[['tt:userFriends', 'tt:user'], `-tt:user/${username}`], [['tt:all'], '-tt:all'], [['tt:all'], `-tt:user/${username}`]] as [string[], string][])
+				for (const route of ['update', 'acl']) for (const attached of [false, true]) await t.test(`${name}: ${base[0]} without ${gone.startsWith('-tt:user/') ? 'one person' : gone}, ${route}${attached ? ', a page below' : ''}`, async () => {
+					const token = await mint(owner, limits, scopes), granted = { tokenAcl: [`tt:token/${token.id}`] }, crystal = page(part(card.id));
+					const root = await save(owner, attached ? 'data' : 'webpage', attached ? { title: 'Root' } : crystal, [...base, gone], granted);
+					const shown = attached ? (await request('/api/v1/things', 'POST', { thingtime: ['comment', 'webpage'], crystal: { text: 'Under', ...crystal }, targetId: root.id }, owner)).data.thing : root;
+					assert.equal(await draws(shown.id), false, 'excluded');
+					const change = (auth: Auth, operation: 'add' | 'remove', entry: string, next: string[]) => route === 'update' ? patch(auth, root.id, { acl: next }) : request('/api/v1/things/acl', 'POST', { id: root.id, family: 'audience', operation, entries: [entry] }, auth);
+					const { status } = await change(token.auth, 'remove', gone, base);
+					assert.deepEqual([status, await draws(shown.id)], [403, false]);
+					assert.equal((await change(token.auth, 'add', '-tt:user/nobody', [...base, gone, '-tt:user/nobody'])).status, 200, 'another exclusion');
+					assert.equal((await change(token.auth, 'remove', base[0], [gone, '-tt:user/nobody', 'tt:user'])).status, 200, 'a smaller audience');
+					assert.equal((await patch(owner, root.id, { acl: base })).status, 200);
+					assert.equal(await draws(shown.id), true, 'the owner decides');
+				});
+	});
+	await t.test('a file that another person exports', async () => {
+		const token = await mint(owner, { sandboxReads: true }), other = await signUp();
+		const own = next(), hidden = await save(token.auth, 'action', answering('kept', own), LINK), saved = await save(token.auth, 'component', control(own), PUBLIC);
+		const record = async (auth: Auth, includeDependencies: boolean) => {
+			const { status, data } = await request('/api/v1/things/export', 'POST', { ids: [saved.id], includeDependencies }, auth);
+			assert.equal(status, 200, JSON.stringify(data));
+			return data.plan.things.find(({ id }: Json) => id === saved.id).sharedPartIds;
+		};
+		assert.deepEqual([await record(other, true), await record(other, false)], [[hidden.id], []]);
+		assert.deepEqual([await record(owner, true), await record(owner, false)], [[hidden.id], [hidden.id]]);
+		// The part has another name now, so a copy leaves it out.
+		assert.equal((await patch(owner, hidden.id, { crystal: { actionKey: next() } })).status, 200);
+		const copied = await request('/api/v1/things/fork', 'POST', { id: saved.id }, other), id = copied.data.id;
+		if (!id) return t.diagnostic(`copy: ${copied.status} ${copied.data.error}`);
+		const { data } = await request('/api/v1/things/export', 'POST', { ids: [id], includeDependencies: false }, other);
+		assert.equal(JSON.stringify(data).includes(hidden.id), false);
+	});
 	await t.test('a move changes no audience', async () => {
 		const token = await mint(owner, { sandboxReads: true }), granted = { tokenAcl: [`tt:token/${token.id}`] };
 		const open = await save(owner, 'folder', { name: 'Open' }, PUBLIC, granted), closed = await save(owner, 'folder', { name: 'Closed' }, PRIVATE, granted);
