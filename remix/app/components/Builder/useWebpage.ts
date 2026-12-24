@@ -253,12 +253,13 @@ export const adoptsRefresh = (state: { hasPage: boolean; targetChanged: boolean;
 	!state.hasPage || state.targetChanged || !hasPendingEdits(state.dirty, state.componentEdits);
 
 // The page that is open, now read by its id because its name went away: the same
-// page for the same viewer, so it stays as it is while the read runs.
-export const isOpenPageById = (from: string, to: string, openId: string | undefined): boolean => {
+// page for the same viewer, so it stays as it is while the read runs. A copy that
+// the viewer `made` here opens without the hidden-link key of the page it came from.
+export const isOpenPageById = (from: string, to: string, openId: string | undefined, made = false): boolean => {
 	const [was, ...before] = JSON.parse(from), [is, ...after] = JSON.parse(to);
 	if (!openId || !was || !is || JSON.stringify(before) !== JSON.stringify(after)) return false;
 	const old = JSON.parse(was), next = JSON.parse(is);
-	return old.kind === 'id' && next.kind === 'id' && old.key === next.key && next.id === openId;
+	return old.kind === 'id' && next.kind === 'id' && (old.key === next.key || (made && !next.key)) && next.id === openId;
 };
 
 export const hasPendingEdits = (dirty: boolean, componentEdits: Record<string, unknown>) => dirty || Object.keys(componentEdits).length > 0;
@@ -345,7 +346,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 
 	// Reset before children commit, not in an effect after a stale private page
 	// has already painted under another user, target or hidden-link key.
-	if (stateScope !== scopeKey && isOpenPageById(stateScope, scopeKey, (madeRef.current ?? resolved)?.page?.id)) {
+	if (stateScope !== scopeKey && isOpenPageById(stateScope, scopeKey, (madeRef.current ?? resolved)?.page?.id, !!madeRef.current)) {
 		setStateScope(scopeKey);
 		if (madeRef.current) setResolved(madeRef.current);
 		// The same page, so the read by id must not replace unsaved edits.
@@ -698,6 +699,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 			const resp: any = await apiRef.current.v1.things.remove({ id: page.id });
 			if (!resp?.ok) return { ok: false, error: resp?.error || 'Reset failed' };
 			if (generation !== generationRef.current) return { ok: false, error: 'Page or account changed while resetting.' };
+			madeRef.current = null;
 			// an explicit reset means the refresh SHOULD replace any local edits
 			clearComponentEdits();
 			setDirty(false);
@@ -712,7 +714,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 
 	const discardDraft = React.useCallback(() => {
 		if (scopeRef.current !== scopeKey) return;
-		const next = openedBlocks(resolved?.page?.crystal);
+		const next = openedBlocks((madeRef.current ?? resolved)?.page?.crystal);
 		const draftHistory = historyRef.current;
 		if (resolved?.page && user?.id && historyEditable) void draftHistory.record(draftSnapshot(blocksRef.current), draftSnapshot(next), 'Discard local draft').then(id => draftHistory.release(id)).catch(() => {});
 		editRevisionRef.current++;
