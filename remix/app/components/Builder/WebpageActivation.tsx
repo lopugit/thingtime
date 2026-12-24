@@ -37,7 +37,7 @@ export function RefreshWebpageActivationSchedule({ refresh }: { refresh: () => v
 }
 
 export function WebpageActivation({ binding, revision, scheduleRevision, refreshPage, landedReads, refreshSchedule }: {
-	binding: ActivationBinding; revision: string; scheduleRevision?: string; refreshPage: () => void; landedReads: number; refreshSchedule?: () => void
+	binding: ActivationBinding; revision: string; scheduleRevision?: string; refreshPage: () => void; landedReads?: number; refreshSchedule?: () => void
 }) {
 	const runtime = useWebpageRuntime();
 	const dataPlane = useDataPlane();

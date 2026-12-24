@@ -218,8 +218,8 @@ export type UseWebpageDraft = {
 	resetToDefault: () => Promise<{ ok: boolean; error?: string }>;
 	discardDraft: () => void;
 	refresh: () => void;
-	/** Counts the page reads that ended, whatever they brought. */
-	landedReads: number;
+	/** Counts the page reads that ended, whatever they brought. Only a saved page has it: only that runs an activation. */
+	landedReads?: number;
 };
 
 // The blocks the editor opens a saved page with: the saved ones, except that a
