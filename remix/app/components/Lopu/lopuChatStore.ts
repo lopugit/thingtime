@@ -595,7 +595,8 @@ export const seedLopuMessages = (chatId: string | null | undefined): void => {
 };
 
 const writeMessagesCache = (chatId: string, messages: ChatMessage[]) => {
-	writeLocalCache(lopuMessagesCacheKey(chatId), { at: Date.now(), messages: messages.slice(-LOPU_MESSAGES_CACHE_CAP) } satisfies MessagesCache);
+	const newest = (count: number) => ({ at: Date.now(), messages: messages.slice(-count) } satisfies MessagesCache);
+	writeLocalCache(lopuMessagesCacheKey(chatId), newest(LOPU_MESSAGES_CACHE_CAP), newest(10));
 };
 
 const writeChatsCache = (userId: string | null, chats: LopuChatSummary[]) => {

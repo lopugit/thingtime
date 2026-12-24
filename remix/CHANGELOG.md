@@ -629,6 +629,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-24: **Drafts and page settings are saved when browser storage is
+  full.** The CI dashboard kept its whole response in local storage and could
+  use most of the space that every page shares, so later saves failed without a
+  message. That data is now in IndexedDB, and the old entry is deleted when the
+  app starts. When storage is full, saving a draft, a setting or page state
+  deletes copies that can be loaded again, largest first, and tries again.
+  Drafts, settings, account hints and page state are never deleted for this.
+  One cache entry now holds at most about 200,000 characters. — Claude (AI)
 - 2026-12-24: **Pinned items load in the desktop app.** The Things page showed
   "The selected sync server changed." there, because the page named its own
   local address as the server. Reads, writes, storage settings and metadata now

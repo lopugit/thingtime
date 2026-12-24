@@ -21,6 +21,7 @@
 // two options and the same rules: see "Per-item state" below.
 
 import { reduceLocalUi, itemName } from '../Actions/localUiAction';
+import { setItemMakingRoom } from '../../hooks/localCache';
 import { DEFAULT_FEATURE_LIMITS, type FeatureLimits } from '../../api/utils/subscriptions/featureLimits';
 
 export type PersistStorage = 'local' | 'session';
@@ -33,7 +34,7 @@ const ANON = 'anon';
 const KEY = /^[A-Za-z_][A-Za-z0-9_-]{0,39}$/;
 const RESERVED = new Set(['key', 'mode', '__proto__', 'constructor', 'prototype']);
 
-type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> & Partial<Pick<Storage, 'key' | 'length'>>;
 export type PersistStores = { local: StorageLike | null; session: StorageLike | null };
 
 export const browserStores = (): PersistStores => {
@@ -135,7 +136,7 @@ export const writePersistedPageState = (
 		}
 		if (!changed) continue;
 		try {
-			if (Object.keys(next).length) store.setItem(slot.key, JSON.stringify(next));
+			if (Object.keys(next).length) setItemMakingRoom(store, slot.key, JSON.stringify(next));
 			else store.removeItem(slot.key);
 		} catch {}
 	}
@@ -222,7 +223,7 @@ export const writePersistedItemStates = (home: ItemStateHome, changes: ItemState
 				else if (entry.listed && entry.at < list.began) items.delete(item);
 			}
 		try {
-			if (items.size) store.setItem(slot.key, JSON.stringify({ items: Object.fromEntries(items), from: list?.from ?? from }));
+			if (items.size) setItemMakingRoom(store, slot.key, JSON.stringify({ items: Object.fromEntries(items), from: list?.from ?? from }));
 			else store.removeItem(slot.key);
 		} catch {}
 	}

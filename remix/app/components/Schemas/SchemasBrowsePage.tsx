@@ -690,7 +690,7 @@ export const SchemasBrowsePage = () => {
             totalCapped: resp.totalCapped
           };
           // Only persist when signed in, and always under the per-user key.
-          if (cacheKeyRef.current) writeLocalCache(cacheKeyRef.current, snapshot);
+          if (cacheKeyRef.current) writeLocalCache(cacheKeyRef.current, snapshot, { ...snapshot, entries: [], nextCursor: null, total: null });
         }
       } catch (err: any) {
         if (seq !== requestSeqRef.current) return;
