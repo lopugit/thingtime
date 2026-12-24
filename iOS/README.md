@@ -67,9 +67,16 @@ accepts the legacy significant-change status from native `deviceLocationVersion`
 by owner and origin; launch, status checks and background restoration never
 prompt for permission. **While Using the App** supports a foreground fix.
 **Always** enables standard Core Location updates in the background once
-collection is enabled. The app targets one actual fix per five minutes when
-iOS supplies fixes, independent of the Filesync schedule. It persists the last
-recorded time so restart, retry and cached callbacks do not flood history.
+collection is enabled. While the phone moves, the app records about one actual
+fix a minute, after at least 50 metres. At rest it records about one an hour, or
+one per five minutes while the app is open. It persists the last recorded time
+so restart, retry and cached callbacks do not flood history. Fixes wait on the
+phone and go up in one request, at most every five minutes in the background
+and at once while the app is open
+([cost notes](../NOTES/device-location-upload-cost-2026-12-24.md)). A silent
+push of type `location-request`, sent when the owner asks from another device,
+takes one fix and uploads everything saved. It needs the `remote-notification`
+background mode and obeys the same consent, account and Automation switch.
 This setting does not wake iOS on a fixed timer. Core Location and system
 policies determine availability; gaps can occur with poor reception, force
 quit or system suspension. A separate [significant-change
@@ -80,8 +87,10 @@ reported horizontal accuracy and approximate/precise permission status.
 
 Each offline observation is a separate protected local file. Retries keep its
 original ID, timestamp and collection generation. The app negotiates
-`api.devices-node-observations` 1.0.0 and verifies the selected device's enabled
-collection generation before uploading with its existing device credential.
+`api.devices-node-observations` 1.1.0, keeps that answer for a day, and uploads
+with its existing device credential. The server refuses a disabled or changed
+collection generation, so no policy read goes first. A fix that the server
+refuses on its own stays on the phone and is tried again after the next launch.
 Account/destination changes, device revocation or a changed/disabled server
 collection stop the old binding. Authentication rechecks preserve the scoped
 opt-in and offline observations while durably withdrawing background authority;

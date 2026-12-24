@@ -13,6 +13,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **Location history costs far less, and you can ask for it.**
+  Devices can send many fixes in one request (`api.devices-node-observations`
+  1.1.0). An iPhone records when it moves, keeps fixes on the phone and uploads
+  them together in the background, with no policy read or capability download
+  for each fix. **Request location now** on a phone's page asks it for a fresh
+  fix and everything it has saved (`api.devices-observations` 1.1.0). A Mac
+  reports its location when it starts, wakes or reconnects. The **Location
+  history** switch now covers both.
+  [Notes](../NOTES/device-location-upload-cost-2026-12-24.md). **Claude (AI)**
 - 2026-12-24: **Sending a recording to Lopu needs the owner's session.** The
   `send-to-lopu` operation of `/api/v1/lopu/recordings` follows the rule of
   `/api/v1/things/actions`: an access token or a connected app gets 401
