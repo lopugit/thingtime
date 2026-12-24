@@ -1207,6 +1207,13 @@ route is calculated and who has the next turn. Import `routeWorker.ts` only with
 `import()`: the bundle needs it as a file of its own. Run `test:maps-built` after
 `NITRO_PRESET=node-server npm run build:server`.
 
+`api.maps` 1.7.1 searches schedules more thoroughly in the same time:
+`explore()` in `routeDays.ts`, only for requests that `hasSchedule()` accepts,
+because the others were promised the replies of 1.5.0. After a change to the
+solver, run `benchmark:route-quality` with the seeds of
+[How good are planned routes](../route-plan-quality.md) and with seeds you did not
+tune on.
+
 `api.things` 1.49.0 also adds ordered authenticated `ids` JSON-array exact reads
 on the existing GET endpoint. Missing/denied/protected positions are null;
 canonical ACLs and projections are shared with single reads. This remains a

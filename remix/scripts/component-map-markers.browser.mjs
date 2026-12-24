@@ -35,9 +35,10 @@ const installSdk = () => {
 		LngLatBounds: class { extend() {} isEmpty() { return false; } },
 		Marker: class {
 			constructor({ element }) { this.element = element; }
-			setLngLat([longitude]) { this.longitude = longitude; return this; }
+			setLngLat([longitude, latitude]) { this.longitude = longitude; this.latitude = latitude; return this; }
 			addTo(map) {
 				Object.assign(this.element.style, { position: 'absolute', left: '8px', top: this.longitude > 144.96 ? '250px' : '8px' });
+				if (location.search === '?paged') Object.assign(this.element.style, { left: `${(this.longitude - 144) * 100}%`, top: `${(-37 - this.latitude) * 100}%` });
 				map.container.append(this.element);
 				return this;
 			}
@@ -50,6 +51,9 @@ const sdk = `(${installSdk})();`;
 const stops = [['quay', 'Copper Quay', 144.95], ['fern', 'Fern Library', 144.97]]
 	.map(([id, title, longitude]) => ({ id, coordinates: [longitude, -37.81], crystal: { title, note: `${id} note`, guest: id === 'quay' ? 'Ada' : '', action: 'fixture-stolen' } }));
 const many = Array.from({ length: 60 }, (_, index) => ({ id: `s${index}`, coordinates: [144.9 + index / 1000, -37.81], crystal: { title: `Stop ${index}` } }));
+
+// 30 pins in a 6 by 5 grid, ten a page.
+const grid = Array.from({ length: 30 }, (_, index) => ({ id: `g${index}`, coordinates: [144.04 + (index % 6) * 0.15, -37.08 - Math.floor(index / 6) * 0.18], crystal: { title: `Stop ${index}` } }));
 
 const server = await createServer({
 	root, configFile: false, envDir: false, publicDir: false,
@@ -73,7 +77,7 @@ try {
 	browser = await chromium.launch({ chromiumSandbox: true, ...(process.env.TT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.TT_CHROMIUM_EXECUTABLE } : {}) });
 	const markup = {};
 	for (const [name, viewport] of Object.entries({ desktop: { width: 1280, height: 840 }, mobile: { width: 360, height: 780 } })) {
-		for (const form of ['component', 'expanded', 'pins', 'slot', 'slot&expanded', ...(name === 'desktop' ? ['heavy'] : [])]) {
+		for (const form of ['component', 'expanded', 'pins', 'slot', 'slot&expanded', 'paged', ...(name === 'desktop' ? ['heavy'] : [])]) {
 			const context = await browser.newContext({ viewport });
 			try { markup[form] = await exercise(await context.newPage(), form, name, viewport); }
 			finally { await context.close(); }
@@ -89,6 +93,8 @@ try {
 async function exercise(page, form, name, viewport) {
 	page.setDefaultTimeout(20_000);
 	const errors = [], runs = [];
+	// ?paged: answers page `n` of the stops once `allowed` reaches it.
+	let pagedStops = grid, allowed = 0, answered = 0;
 	page.on('pageerror', (error) => errors.push(error.message));
 	await page.addInitScript(sdk);
 	await page.route(origin + '/vendor/mapbox-gl/**/mapbox-gl.js', (route) => route.fulfill({ contentType: 'text/javascript', body: sdk }));
@@ -97,8 +103,14 @@ async function exercise(page, form, name, viewport) {
 		'api.maps': { version: '1.2.0' }, 'api.webpages-resolve': { version: '1.16.0' }, 'api.actions-run': { version: '1.46.0' }, 'api.mongodb-endpoint': { version: '1.1.0' }
 	} } }));
 	await page.route(origin + '/api/v1/maps', (route) => route.fulfill({ json: { ok: true, publicToken: 'pk.fixture' } }));
-	await page.route(origin + '/api/v1/actions/run', (route) => {
+	await page.route(origin + '/api/v1/actions/run', async (route) => {
 		const { action, inputs } = route.request().postDataJSON();
+		if (form === 'paged' && action === 'fixture-stops') {
+			const at = Number(inputs.cursor || 0);
+			while (at >= allowed) await new Promise((resolve) => setTimeout(resolve, 10));
+			answered = at + 1;
+			return route.fulfill({ json: { ok: true, status: 'ok', durationMs: 1, opsUsed: 1, result: { items: pagedStops.slice(at * 10, at * 10 + 10), nextCursor: at < 2 ? String(at + 1) : null } } });
+		}
 		if (action !== 'fixture-stops') runs.push({ action, inputs });
 		return route.fulfill({ json: { ok: true, status: 'ok', durationMs: 1, opsUsed: 1, result: action === 'fixture-stops' ? { items: form === 'heavy' ? many : stops } : {} } });
 	});
@@ -106,6 +118,30 @@ async function exercise(page, form, name, viewport) {
 	if (form === 'pins') {
 		await page.getByRole('button', { name: 'Copper Quay' }).waitFor();
 		assert.equal(await page.locator('[data-tt-map-point] strong').count(), 0);
+		assert.deepEqual(errors, []);
+		return null;
+	}
+	if (form === 'paged') {
+		const pins = (count) => page.waitForFunction((count) => document.querySelectorAll('button[data-tt-map-point]').length === count, count);
+		// The first read shows its pages as they come.
+		for (allowed = 1; allowed <= 3; allowed++) await pins(allowed * 10);
+		await page.evaluate(() => {
+			const count = () => document.querySelectorAll('button[data-tt-map-point]').length;
+			window.pinCounts = [count()];
+			new MutationObserver(() => { if (count() !== window.pinCounts.at(-1)) window.pinCounts.push(count()); }).observe(document.querySelector('[aria-label="Component map"]'), { childList: true, subtree: true });
+		});
+		// Any Action reads the source again. Its last page is still on its way.
+		pagedStops = grid.slice(0, 24);
+		allowed = 2;
+		answered = 0;
+		await page.getByRole('button', { name: 'Save' }).click();
+		for (const end = Date.now() + 20_000; answered < 2; await page.waitForTimeout(20)) assert.ok(Date.now() < end, 'the source is read again');
+		await page.waitForTimeout(500);
+		await page.screenshot({ path: join(screenshots, `${form}-${name}.png`) });
+		assert.deepEqual(await page.evaluate(() => window.pinCounts), [30], 'the pins stay while the source reads again');
+		allowed = 3;
+		await pins(24);
+		assert.deepEqual(await page.evaluate(() => window.pinCounts), [30, 24], 'the new result replaces the old one once');
 		assert.deepEqual(errors, []);
 		return null;
 	}

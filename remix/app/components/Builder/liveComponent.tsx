@@ -5,7 +5,7 @@ import { ComponentInstanceIdentity } from './componentInstanceIdentity';
 import { ComponentDragBoundary } from './ComponentDrag';
 import { NativeControlsEnabled, ComponentLocalControl, BuilderEditing } from './NativeComponentControls';
 import { sourceFailure } from './sourceFailure';
-import { loadMapboxSourcePages } from './Maps/mapboxSource';
+import { loadMapboxSourcePages, mapboxResultWhileReading } from './Maps/mapboxSource';
 import { loadCollectionPages, retainedInputNames, type CollectionSource } from './collectionSource';
 import { MAP_POINTS_SOURCE_REQUIREMENTS } from '~/schemas/authoredControls';
 import { ComponentUploadEnabled } from './ComponentUpload';
@@ -348,7 +348,10 @@ export const useThingSource = ({
 				const response: any = cursorPages ? await loadCollectionPages(cursorPages, run, stale, inputs[cursorPages.cursorInput]) : loadAllPages ? await loadMapboxSourcePages(run, stale, inputs.cursor, (page) => {
 					if (stale()) return;
 					if (page.cache === 'no-store') clearSourceCache(viewerId, pageId, cacheId);
-					setState((current) => ({ ...initial, status: 'ok', result: shareUnchanged(current.result, page.result), error: null, refreshing: false }));
+					setState((current) => {
+						const result = mapboxResultWhileReading(current.result, page.result);
+						return result === current.result ? current : { ...initial, status: 'ok', result: shareUnchanged(current.result, result), error: null, refreshing: true };
+					});
 				}) : await run();
 				if (stale()) return;
 				if (response?.status === 'ok') {
