@@ -1,6 +1,7 @@
 import { BUILDER_CONTENT_KINDS } from '../../../schemas/builderThing';
 import { idComesFirst } from '../webpages/componentResolutionCore';
 import { parseWebpageActivation, type WebpageActivation } from '../../../schemas/webpageActivation';
+import { answersFirst } from '../things/nameOrder';
 import type { ThingDoc } from '../things/things';
 import type { SharedComposition } from './sharedComposition';
 import { rewriteComposition } from './forkCompositionCore';
@@ -86,11 +87,13 @@ export const appRefusals = (unreadable: readonly ThingDoc[], byLink: string | nu
 };
 
 /** The app's Action that this owner's page or folder names: the owner's (or
- * Thingtime's) by id, or the owner's by key. */
-const appAction = (ownerId: string | undefined, docs: ReadonlyMap<string, ThingDoc>, ref: string): ThingDoc | undefined => {
+ * Thingtime's) by id, or the owner's by key. One that gives way answers by its id
+ * after the key, and not at all when the key is `held` by one that is not here. */
+const appAction = (ownerId: string | undefined, docs: ReadonlyMap<string, ThingDoc>, ref: string, held?: ReadonlySet<string>): ThingDoc | undefined => {
 	const byId = docs.get(ref);
-	if (byId && has(byId, 'action') && idComesFirst(byId, ownerId)) return byId;
-	return [...docs.values()].find((doc) => doc.ownerId === ownerId && has(doc, 'action') && doc.crystal?.actionKey === ref);
+	const mine = byId && has(byId, 'action') && (byId.ownerId === ownerId || byId.ownerId === 'system') ? byId : undefined;
+	if (mine && idComesFirst(mine, ownerId)) return mine;
+	return [...docs.values()].filter((doc) => doc.ownerId === ownerId && has(doc, 'action') && doc.crystal?.actionKey === ref).sort(answersFirst('action'))[0] ?? (held?.has(ref) ? undefined : mine);
 };
 
 /** The page's saved automatic run and the copied Action it starts. It starts
@@ -195,7 +198,7 @@ export const copiedAppFolder = (name: string, source: Record<string, any> | null
 	const drawn = !renderComponent || typeof renderComponent !== 'object' ? undefined
 		: typeof renderComponent.id === 'string' ? { id: copy.ids.get(renderComponent.id) || renderComponent.id }
 		: rewriteAppLinks(rewriteComposition(['component'], renderComponent, (_kind, ref) => {
-			const action = appAction(copy.ownerId, copy.docs, ref);
+			const action = appAction(copy.ownerId, copy.docs, ref, copy.held);
 			return !action && copy.held.has(ref) ? '' : copy.ids.get(action?.shareId ?? ref) || ref;
 		}), copy.links);
 	return {

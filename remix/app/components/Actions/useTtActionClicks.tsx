@@ -5,7 +5,7 @@ import React from 'react';
 import { useContentExecutionHeld } from '../Builder/ContentExecutionHold';
 import { isTransientBlockTarget, TRANSIENT_BLOCK_ACTION } from '../Builder/transientBlockActions';
 import { CATALOG_RECORD_ACTION } from '~/schemas/catalogRecordsSuite';
-import { LOCAL_UI_ACTION, MODIFIER_ACTION_INPUTS, linkOpensNatively, localQueryFormInput, modifierSelectionInput } from './localUiAction';
+import { LOCAL_UI_ACTION, MODIFIER_ACTION_INPUTS, linkOpensNatively, localQueryFormInput, modifierSelectionInput, rangeSelectionInput } from './localUiAction';
 import { useLocation, useNavigate } from 'react-router';
 import { useLidarScanActivation } from '../NativeBridge/LidarScanProvider';
 import { isLidarScanInput } from '../NativeBridge/lidarScanBridge';
@@ -212,7 +212,13 @@ export const useTtActionClicks = (options?: {
 				// On macOS one Ctrl-primary press can emit both contextmenu and click.
 				if (event.ctrlKey && handledCtrlGesture.current === control) return;
 				if (event.ctrlKey) handledCtrlGesture.current = control;
-				localRef.current?.(modifier);
+				if (!modifier.range) { localRef.current?.(modifier.input); return; }
+				// Shift also extends the browser's text selection over the rows.
+				control.ownerDocument.getSelection()?.removeAllRanges();
+				const wrapper = event.currentTarget as HTMLElement;
+				const rows = Array.from(wrapper.querySelectorAll<HTMLElement>(`button[type=button][${MODIFIER_ACTION_INPUTS}], [data-tt-virtual-row]`))
+					.filter((row) => ownsAuthoredControl(wrapper, row) && !row.matches(':disabled, [aria-disabled="true"]') && row.checkVisibility?.() !== false);
+				localRef.current?.(rangeSelectionInput(modifier.input, rows.map((row) => row.getAttribute(MODIFIER_ACTION_INPUTS)), runtimeRef.current.selection));
 				return;
 			}
 			const action = control.getAttribute('data-tt-action') || '';

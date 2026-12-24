@@ -131,6 +131,8 @@ test('a copied folder keeps how the app looks and drops how it was installed', (
 
 test('a copied automatic run and a drawn folder keep the owner’s Action when another person’s Action has that name as its id', () => {
 	const own = thing('own', 'action', { actionKey: 'go' }), other = { ...thing('go', 'action'), ownerId: 'somebody-else' };
+	// The owner's own one that gives way answers by its id after the name.
+	const limited = { ...thing('go', 'action', { actionKey: 'x' }), limitedCreator: 'a-token' };
 	const page = thing('page', 'webpage', { activationAction: { action: 'go', cadence: 'open', readAfter: ['go'] } });
 	const ids = new Map([['own', 'new-own'], ['go', 'new-go']]);
 	const drawn = { renderComponent: { render: { tag: 'button', ttAction: 'go' } } }, links = { ids: new Map(), pages: new Map() };
@@ -138,7 +140,8 @@ test('a copied automatic run and a drawn folder keep the owner’s Action when a
 	const cases: [any[], Set<string>, string | null, string][] = [
 		[[other, own], names, 'new-own', 'new-own'], [[own, other], names, 'new-own', 'new-own'],
 		// The owner's Action could not be read, or nobody of the app holds the name.
-		[[other], names, null, ''], [[other], nobody, null, 'new-go']
+		[[other], names, null, ''], [[other], nobody, null, 'new-go'],
+		[[limited, own], names, 'new-own', 'new-own'], [[limited], names, 'new-go', ''], [[limited], nobody, 'new-go', 'new-go']
 	];
 	for (const [docs, held, run, button] of cases) {
 		const included = new Map(docs.map((doc) => [doc.shareId, doc]));

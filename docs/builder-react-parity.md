@@ -34,6 +34,7 @@ Legend: ✅ available · 🟡 partial · ❌ missing · 🆕 shipped with PR #16
 | `useState` per list item | 🆕 `item: "{itemKey}"` on any `$ui` state op, read as `{itemState.<key>}`; only that row redraws; add `persist` to remember it | 🆕 |
 | `useReducer` | `$ui` ops are a fixed reducer; 🆕 `batch` applies several steps from one event | 🟡 |
 | `createContext` / `useContext` (page) | `scope: "page"` page state read by every component as `{query.<key>}`; page selection | ✅ |
+| Multi-select list (tick, Ctrl/Cmd, Shift range, Select all) | 🆕 page selection with `toggle-member`, `range: true` in `data-tt-modifier-action-inputs` and `set-members`, read as `page.selection.<key>.items` | 🆕 |
 | App-level context across pages | ✨ `persistScope: "suite"` shares remembered page-state keys across every page of an app suite | ✨ |
 | Persisted state (localStorage/sessionStorage) | ✨ `persist: "local" \| "session"` on page-state `$ui` steps, and on steps with `item` for one card's state; per-viewer keys (`anon` signed out), URL wins, sign-out clears signed-in copies | ✨ |
 

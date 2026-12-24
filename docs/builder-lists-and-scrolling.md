@@ -246,6 +246,49 @@ loading a list never adds one. Lists expanded into Builder blocks share one
 record per page and may come from several sources, so their entries always stay
 until they are cleared or the viewer signs out.
 
+### Selecting rows
+
+```json
+{ "tag": "button", "props": { "type": "button",
+    "aria-pressed": { "ttIf": { "arg": "page.selection.picked.items", "op": "includes", "valueArg": "item.id", "then": "true", "else": "false" } },
+    "data-tt-modifier-action-inputs": { "op": "toggle-member", "scope": "page", "key": "picked", "value": "{item.id}", "range": true } },
+  "ttAction": "$ui", "ttActionInputs": { "op": "set", "scope": "page", "key": "open", "value": "{item.id}" },
+  "children": ["{item.title}"] }
+```
+
+A plain click runs the row's own action. Control or Command click ticks the
+row. With `range: true`, a Shift click, or Shift with Space on the focused row,
+adds every row from the one **ticked last** to this one. The range is one
+`set-members` step, so one page-state change and one transition. It adds and
+never removes, and it does not move its own start: a second Shift click starts
+from the same row.
+
+The order is the order on screen, read when the click happens. It covers the
+row buttons in one Component with the same `key` and `context`, so a list split
+into groups is one range and a sort or a filter needs nothing extra. Rows that
+are hidden or disabled are left out.
+
+It never guesses at rows it cannot see. This row alone is ticked when:
+
+- nothing was ticked yet, or the last tick had another `context`;
+- a filter or the pager took away the row ticked last;
+- `virtualize` has unmounted that row, or a row between. Selecting across more
+  than the mounted rows takes `set-members` with the ids.
+
+`{ "op": "set-members", "scope": "page", "key": "picked", "values": [ids],
+"mode": "replace" | "add" | "remove" }` sets many at once, such as Select all.
+Give touch users an ordinary tick button that runs `toggle-member`.
+
+Show the tick with `{ "ttIf": { "arg": "page.selection.picked.items", "op":
+"includes", "valueArg": "item.id", … } }`. A keyed row then depends on its own
+yes or no and not on the whole selection, so ticking one row of 69 draws that
+row and leaves the other 68 as they are (all 69 were drawn before). A row that
+also prints the selection, or its count, still follows every change; put the
+count outside the list.
+
+Needs `api.webpages-resolve` 1.38.0 (template schema 1.18.0). An older runtime
+ignores `range` and `set-members`; Control and Command click keep working.
+
 ### Partial query updates
 
 `set`, `patch`, `toggle` and `reset` with `scope: "page"` already change only

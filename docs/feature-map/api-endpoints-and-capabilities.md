@@ -1502,6 +1502,16 @@ token without `things.read` may make asks `writesWithoutReading`, answers with
 `writeReceipt`, and leaves the audience alone. All in `things/things.ts`. Test:
 `auth/tokenChanges.integration.test.ts`.
 
+`api.things` 1.87.0 (with `api.webpages-resolve` 1.37.3, `api.actions-run`
+1.52.6, `api.things-fork` 1.11.3, `api.webpages-suites-install` 1.8.1 and
+`api.users-profile` 1.4.1): one order for the Things that hold the same name. A
+new lookup by a key, name or route uses `things/nameOrder.ts` (`nameOrderStages`
+in a query, `answersFirst` in a list, `named` in `findTokenReadable`) and never
+sorts by itself. The id of a Thing that gives way answers after the name. With
+`api.things-update` 1.46.5, `limitedNameFail` also keeps the key or name of an
+unmarked Action, Component, schema or page. Tests:
+`webpages/nameRanking.integration.test.ts`, `auth/tokenNames.integration.test.ts`.
+
 `files/upload` (`api.files-upload` 1.0.0) takes file bytes inside the JSON body,
 so its `-get` twin lets a link-only agent upload. It has no `loader` export on
 purpose: the `-get` layer then treats bare arguments as the POST body.
