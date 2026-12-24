@@ -165,7 +165,8 @@ const parseBody = (body: unknown): Validation => {
   if (!text) return { ok: false, error: 'Say something first' };
   if (Array.from(text).length > MAX_TEXT_CHARS) return { ok: false, error: `Messages to Lopu cap at ${MAX_TEXT_CHARS} characters` };
   const requestId = typeof body.requestId === 'string' ? body.requestId.trim() : '';
-  if (!requestId || requestId.length > MAX_REQUEST_ID_CHARS || !REQUEST_ID_PATTERN.test(requestId)) {
+  // `note:` ids belong to notes on a running reply; only the tasks route writes those.
+  if (!requestId || requestId.length > MAX_REQUEST_ID_CHARS || !REQUEST_ID_PATTERN.test(requestId) || requestId.startsWith('note:')) {
     return { ok: false, error: 'requestId must be a client-generated id (letters, digits, - _ . :)' };
   }
   const chatId = body.chatId === undefined || body.chatId === null || body.chatId === '' ? null : optionalToken(body.chatId, MAX_CONTEXT_ID_CHARS);
