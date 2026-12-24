@@ -27,11 +27,11 @@ export const selectComponent = <T extends ComponentCandidate>(
 	if (exact && idComesFirst(exact, compositionOwnerId)) return exact;
 	const seeded = docs.find((doc) => doc.ownerId === 'system' && doc.shareId === `component-${ref}`);
 	if (seeded) return seeded;
-	const named = docs
-		.filter((doc) => !!compositionOwnerId && doc.ownerId === compositionOwnerId && doc.crystal?.componentKey === ref)
-		.sort(answersFirst('component'))[0];
+	const holds = (doc: T) => !!compositionOwnerId && doc.ownerId === compositionOwnerId && doc.crystal?.componentKey === ref;
+	const named = docs.filter(holds).sort(answersFirst('component'))[0];
 	// A name keeps its meaning for a reader who may not use the Component that
 	// holds it: the reference is then missing.
-	const held = found.some((doc) => (doc.ownerId === 'system' && doc.shareId === `component-${ref}`) || (!!compositionOwnerId && doc.ownerId === compositionOwnerId && doc.crystal?.componentKey === ref));
-	return named || (held ? null : exact) || null;
+	const holders = found.filter((doc) => holds(doc) || (doc.ownerId === 'system' && doc.shareId === `component-${ref}`));
+	if (named && !(givesWay(named) && holders.some((doc) => !givesWay(doc)))) return named;
+	return (holders.length ? null : exact) || null;
 };

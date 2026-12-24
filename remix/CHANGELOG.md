@@ -17,6 +17,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   `send-to-lopu` operation of `/api/v1/lopu/recordings` follows the rule of
   `/api/v1/things/actions`: an access token or a connected app gets 401
   (`api.lopu-recordings` 1.8.1). **Claude (AI)**
+- 2026-12-24: **The id of a deleted Thing stays with its account.** A new Thing
+  of another account cannot take it: the answer is the one for an id that is in
+  use (POST 409, PUT 404). The owner can create it again or recover it from
+  History. A limited access token, or an app with its own data, can use the id
+  again for a Thing that it made, or deleted and may also change
+  (`api.things` 1.87.1). A shared page
+  leaves a Component out when the owner's own one of that name is not open to the
+  reader. The integration suites no longer sleep through an hourly limit.
+  **Claude (AI)**
 - 2026-12-24: **A Shift click selects a range of rows.** In any Builder list
   whose rows opt in with `range: true`, a Shift click, or Shift with Space on
   the focused row, ticks every row from the one ticked last to this one, in the

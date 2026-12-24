@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { MongoClient } from 'mongodb';
 import { makePng } from '../../../../scripts/seed-fixture.mjs';
+import { waitToRetry } from '../../../tests/waitToRetry';
 
 // Writes by id with an access token. A Thing outside the token's read limit is
 // not found. Without things.read a write works and answers with the id, kind,
@@ -17,7 +18,7 @@ const request = async (path: string, method = 'GET', body?: Json, auth: Auth = {
 		const response = await fetch(new URL(path, base), { method, headers: { 'Content-Type': 'application/json', ...auth }, ...(body ? { body: JSON.stringify(body) } : {}) });
 		const text = await response.text();
 		if (response.status !== 429) return { status: response.status, data: text.startsWith('{') ? JSON.parse(text) : {}, text };
-		await new Promise((resolve) => setTimeout(resolve, 1000 * (Number(response.headers.get('retry-after')) || 5)));
+		await waitToRetry(response);
 	}
 };
 const signUp = async (): Promise<Auth> => {
