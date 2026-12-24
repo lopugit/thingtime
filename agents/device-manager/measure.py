@@ -17,7 +17,7 @@ var url = $.NSURL.fileURLWithPath("/System/Volumes/Data"), result = Ref();
 url.getResourceValueForKeyError(result, "NSURLVolumeAvailableCapacityForImportantUsageKey", null);
 Math.floor(ObjC.unwrap(result[0]) / Math.pow(2, 30))"""
 REPO = "/Users/lopu/things/code/lopugit/thingtime"
-FIELDS = ["time", "free_gb", "snapshots", "load5", "load15", "swap_mb", "worktrees", "packs", "queued", "available_gb"]
+FIELDS = ["time", "free_gb", "snapshots", "load5", "load15", "swap_mb", "worktrees", "packs", "queued", "available_gb", "idle_pct"]
 # Programs that are meant to stay busy or to run without a parent.
 EXPECTED = re.compile(r"/System/|/usr/(libexec|sbin)/|(?<!/Python)\.app/|mongod |pm2|/Library/(PrivilegedHelper|Application Support)")
 
@@ -44,7 +44,10 @@ def suspects(rows):
         age = seconds(elapsed)
         if age > 3600 and seconds(cpu) / age > 0.8:
             found.append(f"busy loop? {pid} age {elapsed} cpu {cpu} {command[:120]}")
-        elif parent == "1" and age > 3 * 3600 and re.search(r"^\S*(node|python\S*|Python) ", command):
+            continue
+        # A built Thingtime server never exits after SIGTERM, so tests leave many behind.
+        limit = 1800 if "/.output/server/index.mjs" in command else 3 * 3600
+        if parent == "1" and age > limit and re.search(r"^\S*(node|python\S*|Python) ", command):
             found.append(f"orphan?    {pid} age {elapsed} cpu {cpu} {command[:120]}")
     return found
 
@@ -64,6 +67,8 @@ def main():
         str(len(glob.glob(REPO + "/.git/objects/pack/*.pack"))),
         str(len(glob.glob(os.path.expanduser("~/.local/state/*-queue/*.ticket")))),
         run("osascript", "-l", "JavaScript", "-e", AVAILABLE).strip(),
+        # The first sample of top counts since the start of the Mac, so take the second.
+        f"{float(re.findall(r'([\d.]+)% idle', run('top', '-l', '2', '-n', '0'))[-1]):.0f}",
     ]
     old = []
     if os.path.exists(HISTORY):
@@ -87,5 +92,6 @@ if __name__ == "__main__":
     # Self-check: the pc.py loop of 24 December 2026 must be found, an idle app must not.
     loop = ["29414", "1", "16:25:58", "910:15.05", "/Library/Frameworks/Python.framework/Resources/Python.app/Contents/MacOS/Python pc.py"]
     idle = ["1", "0", "20-12:44:51", "0:10.00", "/Applications/Some.app/Contents/MacOS/Some"]
-    assert len(suspects([loop, idle])) == 1
+    server = ["1", "1", "45:00", "0:03.00", "node /repo/remix/.output/server/index.mjs"]
+    assert len(suspects([loop, idle, server])) == 2
     main()

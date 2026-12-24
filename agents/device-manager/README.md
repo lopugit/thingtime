@@ -81,8 +81,9 @@ not press the owner to delete something, while `available_gb` is above 150. The
 rows above still apply, because a tool that checks `df` can refuse to run and
 macOS can be slow to release space.
 
-Report a load average above 200 with the processes that cause it. When it is
-that high, run one scan at a time.
+Report a load average above 200 together with `idle_pct` from `measure.py` and
+the processes that cause it. The Mac is short of CPU only when `idle_pct` is low
+too. When it is, run one scan at a time.
 
 ## Removing a worktree
 
@@ -374,6 +375,16 @@ Add an entry when something goes wrong.
 - **One load number proves little** (24 December 2026). The load average rose to
   317 and fell to 50 within three minutes. Use the 15-minute value and the
   history file before naming a cause.
+- **A high load can come with a free CPU** (25 December 2026). The load was 152
+  to 227 while the CPU was about half idle. Many macOS services waited at
+  priority 4, the background band, which gets few cores. They raise the load
+  number and slow nobody down. To see it: `top -l 2 -n 0`, then the threads in
+  state R by priority in `ps -AM -o pid,stat,pri,comm`.
+- **Built servers never exit after a plain stop** (25 December 2026). `srvx`,
+  under Nitro, catches SIGTERM, closes the port and stays alive. Tests left 13
+  behind in one night, about 4 GB of memory. `measure.py` lists them after 30
+  minutes. One with no parent and no socket is dead: stop it, and expect to need
+  `kill -9`. The fix belongs in the product. Report it until it is made.
 - **`df` made the disk look worse than it was** (24 December 2026). It showed
   83 GB free while macOS counted 275 GB as available. The other 192 GB was
   purgeable, probably mostly what 14 local snapshots still held. This role
