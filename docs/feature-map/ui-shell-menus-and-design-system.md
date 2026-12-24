@@ -1572,7 +1572,8 @@ page settings show the same `Sharing/UrlNameControl.tsx` inline.
 changes the owner's address bar to `<username>/<name>` without reading the Thing
 again. Read a pasted or saved link with `parseThingAddress` (`urlNameRules.ts`),
 never with a new pattern. Tests:
-`test:url-names`. See [URL names](../url-names.md).
+`test:url-names` and `test:url-name-address:browser` (the new address is not a
+navigation, so page state and a running setup stay). See [URL names](../url-names.md).
 
 ## Copy this app
 

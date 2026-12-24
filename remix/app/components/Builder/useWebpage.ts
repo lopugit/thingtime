@@ -218,6 +218,8 @@ export type UseWebpageDraft = {
 	resetToDefault: () => Promise<{ ok: boolean; error?: string }>;
 	discardDraft: () => void;
 	refresh: () => void;
+	/** Counts the page reads that ended, whatever they brought. Only a saved page has it: only that runs an activation. */
+	landedReads?: number;
 };
 
 // The blocks the editor opens a saved page with: the saved ones, except that a
@@ -249,6 +251,15 @@ export const componentWrites = (edits: Record<string, ComponentCrystalEdit>, fen
 // pending draft keeps its content and its original save fence.
 export const adoptsRefresh = (state: { hasPage: boolean; targetChanged: boolean; dirty: boolean; componentEdits: Record<string, unknown> }) =>
 	!state.hasPage || state.targetChanged || !hasPendingEdits(state.dirty, state.componentEdits);
+
+// The page that is open, now read by its id because its name went away: the same
+// page for the same viewer, so it stays as it is while the read runs.
+export const isOpenPageById = (from: string, to: string, openId: string | undefined): boolean => {
+	const [was, ...before] = JSON.parse(from), [is, ...after] = JSON.parse(to);
+	if (!openId || !was || !is || JSON.stringify(before) !== JSON.stringify(after)) return false;
+	const old = JSON.parse(was), next = JSON.parse(is);
+	return old.kind === 'id' && next.kind === 'id' && old.key === next.key && next.id === openId;
+};
 
 export const hasPendingEdits = (dirty: boolean, componentEdits: Record<string, unknown>) => dirty || Object.keys(componentEdits).length > 0;
 
@@ -300,6 +311,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 	const componentFencesRef = React.useRef<Record<string, string | undefined>>({});
 	const clearComponentEdits = () => { componentFencesRef.current = {}; setComponentEdits({}); };
 	const [refreshTick, setRefreshTick] = React.useState(0);
+	const [landedReads, setLandedReads] = React.useState(0);
 	const history = useTimelineDraft(user?.id && historyEditable ? resolved?.page?.id ?? null : null, 'webpage-draft', resolved?.page?.timelineHeadId ?? null);
 	const historyRef = React.useRef(history); historyRef.current = history;
 	const blocksRef = React.useRef(blocks); blocksRef.current = blocks;
@@ -329,7 +341,11 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 
 	// Reset before children commit, not in an effect after a stale private page
 	// has already painted under another user, target or hidden-link key.
-	if (stateScope !== scopeKey) {
+	if (stateScope !== scopeKey && isOpenPageById(stateScope, scopeKey, resolved?.page?.id)) {
+		setStateScope(scopeKey);
+		// The same page, so the read by id must not replace unsaved edits.
+		appliedTargetRef.current = targetKey;
+	} else if (stateScope !== scopeKey) {
 		generationRef.current++;
 		setStateScope(scopeKey);
 		setResolved(null);
@@ -357,6 +373,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 		(async () => {
 			const result = await loadWebpageClient(JSON.parse(targetKey) as WebpageTarget);
 			if (cancelled || generation !== generationRef.current) return;
+			setLandedReads((count) => count + 1);
 			if (result.status === 'error') {
 				setError(true);
 				setLoading(false);
@@ -820,6 +837,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 		save,
 		resetToDefault,
 		discardDraft,
-		refresh
+		refresh,
+		landedReads
 	};
 };
