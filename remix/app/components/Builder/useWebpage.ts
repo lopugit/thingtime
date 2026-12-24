@@ -334,6 +334,10 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 	// resolve that was in flight when it landed must not rewind it
 	const savedRef = React.useRef<{ id: string; updatedAt: string } | null>(null);
 	const savedTargetRef = React.useRef<string | null>(null);
+	// The page that the first save made, until a read or the move to its address
+	// brings it. An unsaved edit refuses that read, and the next save must update
+	// this page, not make a second one.
+	const madeRef = React.useRef<ResolvedWebpage | null>(null);
 	// the live handle registered with the Lopu build bridge (created once)
 	const handleRef = React.useRef<LopuDraftHandle | null>(null);
 	const generationRef = React.useRef(0);
@@ -341,8 +345,9 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 
 	// Reset before children commit, not in an effect after a stale private page
 	// has already painted under another user, target or hidden-link key.
-	if (stateScope !== scopeKey && isOpenPageById(stateScope, scopeKey, resolved?.page?.id)) {
+	if (stateScope !== scopeKey && isOpenPageById(stateScope, scopeKey, (madeRef.current ?? resolved)?.page?.id)) {
 		setStateScope(scopeKey);
+		if (madeRef.current) setResolved(madeRef.current);
 		// The same page, so the read by id must not replace unsaved edits.
 		appliedTargetRef.current = targetKey;
 	} else if (stateScope !== scopeKey) {
@@ -359,6 +364,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 		appliedTargetRef.current = null;
 		savedRef.current = null;
 		savedTargetRef.current = null;
+		madeRef.current = null;
 	}
 
 	React.useEffect(() => {
@@ -389,6 +395,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 			appliedTargetRef.current = targetKey;
 			if (adoptsRefresh({ hasPage: !!data?.page, targetChanged, dirty: dirtyRef.current, componentEdits: componentEditsRef.current })) {
 				setResolved(data);
+				if (data?.source === 'user') madeRef.current = null;
 				setBlocksState(openedBlocks(data?.page?.crystal));
 				setDirty(false);
 				dirtyRef.current = false;
@@ -509,7 +516,9 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 			const draftHistory = historyRef.current;
 			if (!targetKey) return { ok: false, error: 'Nothing to save' };
 			const target = JSON.parse(targetKey) as WebpageTarget;
-			const page = resolved?.page || null;
+			const made = madeRef.current;
+			const current = made ?? resolved;
+			const page = current?.page || null;
 			// Component template edits save to their own Component Things first;
 			// a refused write leaves the page and the rest of the draft unsaved.
 			const componentEdits = componentWrites(componentEditsRef.current, componentFencesRef.current);
@@ -547,7 +556,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 			// Nothing on the page changed (Visit, Deploy, or only Components did): it
 			// needs no new version. A rename, a new audience or a repaired layout
 			// still writes the page.
-			if (!dirtyRef.current && resolved?.source === 'user' && page && !pageNeedsSave(page, options)) {
+			if (!dirtyRef.current && current?.source === 'user' && page && !pageNeedsSave(page, options)) {
 				return { ok: true, id: page.id, thing: page };
 			}
 			const crystalBase: Partial<WebpageCrystal> = page?.crystal || {};
@@ -562,9 +571,9 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 				...(siteRoute ? { siteRoute } : {}),
 				...(crystalBase.previewBg ? { previewBg: crystalBase.previewBg } : {}),
 				...(viewport ? { viewport } : {}),
-				...(resolved?.source === 'user' && crystalBase.activationAction ? { activationAction: crystalBase.activationAction } : {}),
+				...(current?.source === 'user' && crystalBase.activationAction ? { activationAction: crystalBase.activationAction } : {}),
 				version: (Number(crystalBase.version) || 0) + 1,
-				...(resolved?.source === 'user'
+				...(current?.source === 'user'
 					? crystalBase.forkOf
 						? { forkOf: crystalBase.forkOf }
 						: {}
@@ -575,7 +584,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 			};
 			try {
 				// Empty/cleared blocks and complete text must reach a compatible write gate.
-				const writeFeature = resolved?.source === 'user' && page ? 'api.things-update' : 'api.things';
+				const writeFeature = current?.source === 'user' && page ? 'api.things-update' : 'api.things';
 				await requireThingtimeCapability(writeFeature, BUILDER_SAVE_REQUIREMENTS[writeFeature]);
 				if (viewport) await requireThingtimeCapability(writeFeature, APP_VIEWPORT_REQUIREMENTS[writeFeature]);
 				if (usesComponentArgumentBindings(blocks)) await requireThingtimeCapability('api.webpages-resolve', COMPONENT_ARGUMENT_BINDING_REQUIREMENTS['api.webpages-resolve']);
@@ -604,22 +613,22 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 				if (usesAuthoredControls(blocks)) {
 					await requireThingtimeCapability('api.things', AUTHORED_CONTROL_REQUIREMENTS['api.things']);
 					await requireThingtimeCapability('api.webpages-resolve', AUTHORED_CONTROL_REQUIREMENTS['api.webpages-resolve']);
-					if (resolved?.source === 'user' && page) await requireThingtimeCapability('api.things-update', AUTHORED_CONTROL_REQUIREMENTS['api.things-update']);
+					if (current?.source === 'user' && page) await requireThingtimeCapability('api.things-update', AUTHORED_CONTROL_REQUIREMENTS['api.things-update']);
 				} else if (requiresCollectionPagingContract(blocks)) {
 					await requireThingtimeCapability('api.things', '1.49.0');
-					if (resolved?.source === 'user' && page) await requireThingtimeCapability('api.things-update', '1.18.0');
+					if (current?.source === 'user' && page) await requireThingtimeCapability('api.things-update', '1.18.0');
 				} else if (requiresEditableIntrinsicContract(blocks, ['tt-upload'])) {
 					await requireThingtimeCapability('api.things', '1.47.0');
-					if (resolved?.source === 'user' && page) await requireThingtimeCapability('api.things-update', '1.16.0');
+					if (current?.source === 'user' && page) await requireThingtimeCapability('api.things-update', '1.16.0');
 				} else if (requiresEditableIntrinsicContract(blocks)) {
 					await requireThingtimeCapability('api.things', '1.44.0');
-					if (resolved?.source === 'user' && page) await requireThingtimeCapability('api.things-update', '1.14.0');
+					if (current?.source === 'user' && page) await requireThingtimeCapability('api.things-update', '1.14.0');
 				}
 				else if (hasLiveSourceBinding(blocks)) await requireThingtimeCapability('api.things', '1.37.0');
 				else if (requiresEditableBlockContract(blocks)) await requireThingtimeCapability('api.things', '1.36.0');
 				const draftEventId = page && user?.id && historyEditable ? await draftHistory.flush() : null;
 				if (generation !== generationRef.current) return { ok: false, error: 'Page or account changed while preparing the save.' };
-				if (resolved?.source === 'user' && page) {
+				if (current?.source === 'user' && page) {
 					const resp: any = await apiRef.current.v1.things.update({
 						id: page.id,
 						crystal,
@@ -635,8 +644,10 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 					const nextUpdatedAt = typeof resp?.thing?.updatedAt === 'string' ? resp.thing.updatedAt : page.updatedAt;
 					const nextAcl = Array.isArray(resp?.thing?.acl) ? (resp.thing.acl as string[]) : page.acl;
 					const nextLinkKey = typeof resp?.thing?.linkKey === 'string' ? resp.thing.linkKey : undefined;
-					setResolved((prev) =>
-						prev
+					madeRef.current = null;
+					setResolved((latest) => {
+						const prev = made ?? latest;
+						return prev
 							? {
 								...prev,
 								page: {
@@ -648,8 +659,8 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 									...(nextLinkKey ? { linkKey: nextLinkKey } : { linkKey: undefined })
 								}
 							}
-							: prev
-					);
+							: prev;
+					});
 					announceSave(crystal);
 					return { ok: true, id: page.id, thing: resp?.thing };
 				}
@@ -664,9 +675,11 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 				await draftHistory.release(draftEventId);
 				if (generation !== generationRef.current) return { ok: false, error: 'Page or account changed while saving. Find the saved page in your Things.' };
 				const id = resp?.thing?.id || resp?.id;
+				madeRef.current = mergeSavedWebpage(current && { ...current, page: null }, { ...resp?.thing, id, crystal });
 				if (sentAll()) { setDirty(false); dirtyRef.current = false; }
-				// re-resolve so source flips to 'user' and future saves update in place
-				setRefreshTick((tick) => tick + 1);
+				// re-resolve so source flips to 'user' and future saves update in place;
+				// an id goes on meaning the page that was copied
+				if (target.kind !== 'id') setRefreshTick((tick) => tick + 1);
 				announceSave(crystal);
 				return { ok: true, id, thing: resp?.thing };
 			} catch (err: any) {
@@ -736,6 +749,7 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 		if (savedBlocks) { blocksRef.current = savedBlocks; setBlocksState(savedBlocks); }
 		setDirty(false);
 		dirtyRef.current = false;
+		madeRef.current = null;
 		const next = mergeSavedWebpage(resolvedRef.current, thing);
 		resolvedRef.current = next; setResolved(next);
 	}, [scopeKey, historyEditable]);
