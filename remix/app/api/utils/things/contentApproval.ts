@@ -57,7 +57,7 @@ export const approvalHash = (doc: { thingtime?: string[]; crystal?: unknown }): 
 
 /** Whether a save counts as the owner's own: a full session, or a credential that
  * could have run the content itself. Work that another person or an Action
- * started never does. */
+ * started never does, and neither does a save that names nobody. */
 export const savesAsApprover = ({ viewer, ownerId, writer, limited, browser }: {
 	viewer: { id: string; pat?: { scopes?: readonly string[] } | null } | null | undefined;
 	ownerId: string;
@@ -67,33 +67,41 @@ export const savesAsApprover = ({ viewer, ownerId, writer, limited, browser }: {
 	/** A browser Action, before or after the save. No token can run one. */
 	browser: boolean;
 }): boolean =>
-	(viewer?.id ?? ownerId) === ownerId && writer.actorId === ownerId && writer.source !== 'action' && !writtenByProgram() && !limited &&
-	(!viewer?.pat || (!browser && patScopeCovers([...(viewer.pat.scopes ?? [])], 'actions.run')));
+	viewer?.id === ownerId && writer.actorId === ownerId && writer.source !== 'action' && !writtenByProgram() && !limited &&
+	(!viewer.pat || (!browser && patScopeCovers([...(viewer.pat.scopes ?? [])], 'actions.run')));
 
 const rowId = (documentId: string, approverId: string): string => `acl-entry:${Buffer.byteLength(documentId, 'utf8')}:${documentId}:approval:${approverId}`;
 const inSession = (session: unknown) => (session ? { session } : {});
+/** The id alone is not enough: a row belongs to its approver and has its own kind. */
+const rowOf = (documentId: string, approverId: string) => ({ shareId: rowId(documentId, approverId), ownerId: approverId, thingtime: ACL_ENTRY_KIND, 'crystal.family': 'approval' });
 const readRow = async (things: any, documentId: string, approverId: string, session?: unknown) =>
-	(await things.findOne({ shareId: rowId(documentId, approverId) }, { ...inSession(session), projection: { crystal: 1 } }))?.crystal ?? null;
-/** Each write changes the row, so two transactions that decide about one row never both commit. */
-const writeRow = (things: any, documentId: string, approverId: string, fields: Record<string, unknown>, first: Record<string, unknown>, session: unknown) => {
-	const now = new Date();
+	(await things.findOne(rowOf(documentId, approverId), { ...inSession(session), projection: { crystal: 1 } }))?.crystal ?? null;
+/** Each write changes the row, so two transactions that decide about one row never
+ * both commit. False when another Thing has the id: then nothing is approved. */
+const writeRow = async (things: any, documentId: string, approverId: string, fields: Record<string, unknown>, first: Record<string, unknown>, session: unknown): Promise<boolean> => {
+	const now = new Date(), row = rowOf(documentId, approverId);
 	const paths = (values: Record<string, unknown>) => Object.fromEntries(Object.entries(values).map(([key, value]) => [`crystal.${key}`, value]));
-	return things.updateOne({ shareId: rowId(documentId, approverId) }, {
-		$set: { ...paths(fields), updatedAt: now },
+	const $set = { ...paths(fields), updatedAt: now };
+	if ((await things.updateOne(row, { $set }, inSession(session))).matchedCount) return true;
+	if (await things.findOne({ shareId: row.shareId }, { ...inSession(session), projection: { _id: 1 } })) return false;
+	await things.updateOne({ shareId: row.shareId }, {
+		$set,
 		$setOnInsert: {
 			schemaVersion: COLLECTION_SCHEMA_VERSIONS.things, thingtime: [ACL_ENTRY_KIND], ownerId: approverId, targetId: documentId, parentId: documentId,
 			acl: [ACL_OWNER], storageClass: 'control', createdAt: now, ...paths({ family: 'approval', ...first })
 		}
 	}, { upsert: true, ...inSession(session) });
+	return true;
 };
 
 /** What the history says about the owner's document: only the owner's content,
- * content of somebody else, or not known. */
-const historyOf = async (things: any, doc: Doc, session: unknown): Promise<'own' | 'others' | 'unknown'> => {
+ * content of somebody else, or not known. A long history takes longer than a
+ * transaction may, so this never runs in one. */
+const historyOf = async (things: any, doc: Doc): Promise<'own' | 'others' | 'unknown'> => {
 	const rows: string[] = [], known = new Set<string>(), older = new Set<string>();
 	let complete = true, created = false, parents = 0, latest: { position: number; after: any } | null = null;
 	const history = things.find({ ownerId: doc.ownerId, targetId: doc.shareId, thingtime: TIMELINE_EVENT_KIND },
-		{ ...inSession(session), projection: { shareId: 1, thingtime: 1, timelineEnvelopeVersion: 1, secure: 1 } });
+		{ projection: { shareId: 1, thingtime: 1, timelineEnvelopeVersion: 1, secure: 1 } });
 	for await (const row of history) {
 		let entry: ReturnType<typeof readTimelineEnvelope>;
 		try { entry = readTimelineEnvelope(row); } catch { complete = false; continue; }
@@ -104,15 +112,16 @@ const historyOf = async (things: any, doc: Doc, session: unknown): Promise<'own'
 		if (event.mode !== 'revision' || !event.after || !String(event.after.adapter).startsWith('thing-content')) continue;
 		if (!event.before) created = true;
 		if (entry.receipt.position > (latest?.position ?? -1)) latest = { position: entry.receipt.position, after: event.after };
-		const whole = event.after.adapter === 'thing-content' && (!event.before || event.before.adapter === 'thing-content');
-		if (whole && event.before && approvalHash(event.before.value) === approvalHash(event.after.value)) continue;
 		const copied = event.id.startsWith('version-copy-') || event.id.startsWith('restore-created-');
-		if (event.source !== 'system' && (event.actorId !== doc.ownerId || event.source === 'action' || copied)) return 'others';
+		if (event.actorId === doc.ownerId && !['action', 'system'].includes(event.source) && !copied) continue;
+		const whole = event.after.adapter === 'thing-content' && event.before?.adapter === 'thing-content';
+		if (!whole || approvalHash(event.before.value) !== approvalHash(event.after.value)) return 'others';
 	}
 	if (!complete || !created || !doc.timelineHeadId || !known.has(doc.timelineHeadId) || [...older].some((id) => !known.has(id))) return 'unknown';
 	if (latest!.after.adapter === 'thing-content' && approvalHash(latest!.after.value) !== approvalHash(doc)) return 'unknown';
-	for await (const link of things.find({ ownerId: doc.ownerId, thingtime: TIMELINE_LINK_KIND, targetId: { $in: rows }, 'crystal.linkKind': 'parent' },
-		{ ...inSession(session), projection: { thingtime: 1, timelineLinkVersion: 1, secure: 1 } })) {
+	for (let offset = 0; offset < rows.length; offset += 1_000) for await (const link of things.find(
+		{ ownerId: doc.ownerId, thingtime: TIMELINE_LINK_KIND, targetId: { $in: rows.slice(offset, offset + 1_000) }, 'crystal.linkKind': 'parent' },
+		{ projection: { thingtime: 1, timelineLinkVersion: 1, secure: 1 } })) {
 		try { if (known.has(unpackTimelineLink(link).targetId)) parents -= 1; } catch { return 'unknown'; }
 	}
 	return parents === 0 ? 'own' : 'unknown';
@@ -120,37 +129,51 @@ const historyOf = async (things: any, doc: Doc, session: unknown): Promise<'own'
 
 /** Whether somebody else may change the document now. Only its own audience can
  * give that: a folder never does. */
-const othersMayWrite = async (things: any, doc: Doc, session: unknown): Promise<boolean> => {
+const othersMayWrite = async (things: any, doc: Doc): Promise<boolean> => {
 	const mine = `tt:user/${doc.ownerId}/write`;
-	try { return (await readAllThingAclEntries(things, doc as any, session)).some((entry) => !entry.startsWith('-') && entry.endsWith('/write') && entry !== mine); }
+	try { return (await readAllThingAclEntries(things, doc as any)).some((entry) => !entry.startsWith('-') && entry.endsWith('/write') && entry !== mine); }
 	catch { return true; }
 };
 
 /** What the first look at the owner's own document finds. It only reads. */
-export const stateFromHistory = async (things: any, doc: Doc, session?: unknown): Promise<State> => {
-	const history = await historyOf(things, doc, session);
-	const others = history === 'others' || (history === 'unknown' && (await othersMayWrite(things, doc, session)));
+export const stateFromHistory = async (things: any, doc: Doc): Promise<State> => {
+	const history = await historyOf(things, doc);
+	const others = history === 'others' || (history === 'unknown' && (await othersMayWrite(things, doc)));
 	return { hash: others ? null : approvalHash(doc), changedByOthers: others, everChangedByOthers: history !== 'own' };
 };
 
-/** The first look at the owner's own document: the history decides, once. */
-const firstRead = async (things: any, documentId: string, ownerId: string, session: unknown): Promise<State | null> => {
-	const row = await readRow(things, documentId, ownerId, session);
-	if (row && row.everChangedByOthers !== null) return row;
-	const doc: Doc | null = await things.findOne({ shareId: documentId, ownerId }, inSession(session));
-	if (!doc) return null;
-	const state = await stateFromHistory(things, doc, session);
-	await writeRow(things, documentId, ownerId, state, {}, session);
-	return state;
+type Transaction = (work: (session: any) => Promise<State | null | undefined>) => Promise<State | null | undefined>;
+/** One moment of a document: its content, its latest version and its audience. */
+const moment = (doc: Doc | null): string | null =>
+	doc && JSON.stringify([doc.timelineHeadId ?? null, new Date(doc.updatedAt as any).getTime(), doc.aclRevision ?? null, approvalHash(doc)]);
+
+/** The first look at the owner's own document: the history decides, once. It is
+ * read first, and the transaction confirms that the document did not move since.
+ * Null, so not approved, when it moves each time: the next read asks again. */
+const firstRead = async (things: any, documentId: string, ownerId: string, transaction: Transaction): Promise<State | null> => {
+	const read = (session?: unknown): Promise<Doc | null> => things.findOne({ shareId: documentId, ownerId }, inSession(session));
+	for (let tries = 0; tries < 3; tries += 1) {
+		const doc = await read();
+		if (!doc) return null;
+		const state = await stateFromHistory(things, doc);
+		const decided = await transaction(async (session) => {
+			const row = await readRow(things, documentId, ownerId, session);
+			if (row && row.everChangedByOthers !== null) return row;
+			if (moment(await read(session)) !== moment(doc)) return undefined;
+			return (await writeRow(things, documentId, ownerId, state, {}, session)) ? state : null;
+		});
+		if (decided !== undefined) return decided;
+	}
+	return null;
 };
 
 /** What this person has approved of the document that the caller read. Read the
  * document first: a row from before it says nothing about it. */
-export const readApproval = async (things: any, doc: Doc, approverId: string, transaction: (work: (session: any) => Promise<State | null>) => Promise<State | null> = withMongoTransaction): Promise<Approval> => {
+export const readApproval = async (things: any, doc: Doc, approverId: string, transaction: Transaction = withMongoTransaction): Promise<Approval> => {
 	if (isBuiltIn(doc)) return { approved: true, settled: true };
 	const own = doc.ownerId === approverId;
 	let row = await readRow(things, doc.shareId, approverId);
-	if (own && (!row || row.everChangedByOthers === null)) row = await transaction((session) => firstRead(things, doc.shareId, approverId, session));
+	if (own && (!row || row.everChangedByOthers === null)) row = await firstRead(things, doc.shareId, approverId, transaction);
 	const approved = !!row?.hash && row.hash === approvalHash(doc);
 	return { approved, settled: approved && (own ? row.changedByOthers === false : row.documentUpdatedAt?.getTime() === new Date(doc.updatedAt as any).getTime()) };
 };
@@ -174,12 +197,12 @@ export const keepApproval = async (things: any, before: Doc | null, after: Doc, 
 };
 
 /** This person approves the content that they reviewed. False when it is not the
- * stored content now. Call it in a transaction. */
+ * stored content now. Call it in a transaction, and `readApproval` before it, so
+ * that the history has decided. Without that the history counts as not known. */
 export const approveContent = async (things: any, reviewed: Doc, approverId: string, session: unknown): Promise<boolean> => {
 	const doc: Doc | null = await things.findOne({ shareId: reviewed.shareId, ownerId: reviewed.ownerId }, inSession(session));
 	const hash = approvalHash(reviewed);
 	if (!doc || approvalHash(doc) !== hash) return false;
-	const state = doc.ownerId === approverId ? await firstRead(things, doc.shareId, approverId, session) : null;
-	await writeRow(things, doc.shareId, approverId, { hash, changedByOthers: false, everChangedByOthers: state?.everChangedByOthers ?? true, documentUpdatedAt: new Date(doc.updatedAt as any) }, {}, session);
-	return true;
+	const row = doc.ownerId === approverId ? await readRow(things, doc.shareId, approverId, session) : null;
+	return writeRow(things, doc.shareId, approverId, { hash, changedByOthers: false, everChangedByOthers: row?.everChangedByOthers ?? true, documentUpdatedAt: new Date(doc.updatedAt as any) }, {}, session);
 };

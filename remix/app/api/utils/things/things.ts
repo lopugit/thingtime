@@ -4834,7 +4834,8 @@ const limitedCredential = (viewer: Viewer, app: AppLens): string | null =>
   app?.appId ?? (namesAreLimited(viewer) || changesAreLimited(viewer) ? viewer!.pat!.tokenId : null);
 
 /** How a save counts for the approval of its document (contentApproval.ts). The
- * capture names who started the work; `viewer` is whose access it uses. */
+ * capture names who started the work; `viewer` is whose access it uses. Without a
+ * viewer nobody is named, and an owner's id alone (`updateThing`) names nobody. */
 const approvalSaveOf = (viewer: Viewer, app: AppLens, before: ThingDoc | null, after: ThingDoc, capture: ThingMutationCapture | null) => ({
 	own: savesAsApprover({ viewer, ownerId: after.ownerId, writer: capture ?? newThingMutationCapture(viewer?.id ?? after.ownerId), limited: !!app || limitedCredential(viewer, app) !== null,
 		browser: [before, after].some((doc) => !!doc && thingtimeOf(doc).includes('action') && crystalOf(doc).runtime === 'browser') }),
@@ -6685,7 +6686,7 @@ export const updateThing = async (
   const transcriptChange = changesTranscript(doc, { ...doc, ...set });
 	// These always take the transaction below, also without History.
 	const approvalChange = approvalKind(doc) || approvalKind({ ...doc, ...set });
-	const approvalSave = { ...approvalSaveOf(viewer, app, doc, { ...doc, ...set }, options.timeline?.capture ?? timelineCapture), matched: options.expectedUpdatedAt !== undefined && options.expectedUpdatedAt !== null };
+	const approvalSave = { ...approvalSaveOf(typeof viewerInput === 'string' ? null : viewer, app, doc, { ...doc, ...set }, options.timeline?.capture ?? timelineCapture), matched: options.expectedUpdatedAt !== undefined && options.expectedUpdatedAt !== null };
   let writeResult;
   let afterCommit: (() => Promise<void>)[] = [];
   try {

@@ -2,7 +2,7 @@ import { ACL_OWNER, isProtectedThingtime } from '~/schemas/registry';
 import { findUserById } from '../auth/users';
 import { getThingsCollection, withMongoTransaction } from '../mongodb/collections';
 import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
-import { approveContent } from '../things/contentApproval';
+import { approveContent, readApproval, savesAsApprover } from '../things/contentApproval';
 import { contentExecutionHeld } from '../things/contentExecutionGate';
 import { appRootOf, hasAppConsent } from '../things/appConsent';
 import { trustedOwnData } from '../things/appDataMembership';
@@ -354,6 +354,9 @@ export const saveRunScope = async (
 	const saved = await writeRunScope(things, action, { ...parsed.scope, load, keep }, reviewed.program, expectedRevision as string | null);
 	if (saved.ok === false) return saved;
 	// The owner has just reviewed this program, so they are not asked again.
-	await withMongoTransaction((session) => approveContent(things, action, action.ownerId, session));
+	if (savesAsApprover({ viewer: owner, ownerId: action.ownerId, writer: { actorId: owner.id, source: 'api' }, limited: false, browser: false })) {
+		await readApproval(things, action, action.ownerId);
+		await withMongoTransaction((session) => approveContent(things, action, action.ownerId, session));
+	}
 	return { ok: true, actionId: action.shareId, scope: saved.scope };
 };
