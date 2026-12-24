@@ -38,7 +38,7 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   ranks as before. An algorithm without a filter is unchanged. Only the owner
   sees a filter: shared previews, the directory and copies by other people leave
   it out (`api.algorithms` and `api.algorithms-update` 1.3.0, `api.things-feed`
-  1.13.0, `api.things-export` 1.21.0, `api.things-import` 1.18.0).
+  1.13.0, `api.things-export` 1.21.0, `api.things-import` 1.18.0). **Claude (AI)**
 - 2026-12-25: **Map markers can keep clear of each other.** With
   `markerOverlap: "group"` on `tt-mapbox`, markers that would overlap become one
   marker with their number, tied to a grid of the markers themselves. A child
