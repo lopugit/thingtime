@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { makePng } from '../../../../scripts/seed-fixture.mjs';
 import { AGENT_TOKEN_PRESETS } from '../agents/tokenRequestCore';
+import { waitToRetry } from '../../../tests/waitToRetry';
 
 // What an access token with a read limit may name in a document it saves: the
 // Things it can read itself. Needs a disposable stack: TT_SHARED_TEST_URL. The
@@ -17,7 +18,7 @@ const request = async (path: string, method = 'GET', body?: Json, auth: Auth = {
 		const response = await fetch(new URL(path, base), { method, headers: { 'Content-Type': 'application/json', ...auth }, ...(body ? { body: JSON.stringify(body) } : {}) });
 		const text = await response.text();
 		if (response.status !== 429) return { status: response.status, data: text.startsWith('{') ? JSON.parse(text) : { bytes: text.length } };
-		await new Promise((resolve) => setTimeout(resolve, 1000 * (Number(response.headers.get('retry-after')) || 5)));
+		await waitToRetry(response);
 	}
 };
 const signUp = async (): Promise<Auth> => {
