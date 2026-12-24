@@ -1,0 +1,378 @@
+import assert from 'node:assert/strict';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+import { test } from 'node:test';
+import { waitToRetry } from '../../../tests/waitToRetry';
+import { callThingtimeTool } from '../chatgpt/plugin';
+import { lopuDirectChatId } from '../messenger/lopuChats';
+import { recordingControlDoc, recordingId, recordingStateBlob } from './recordingsStore';
+
+// A credential reaches a conversation or a recording only with its scope and
+// inside its own limits. Needs the same disposable stack as
+// tokenScopes.integration.test.ts, with TT_SHARED_TEST_MONGO.
+const base = process.env.TT_SHARED_TEST_URL, admin = process.env.TT_SHARED_ADMIN_COOKIE, port = Number(process.env.TT_LOPU_MODEL_PORT), mongoUrl = process.env.TT_SHARED_TEST_MONGO;
+type Json = Record<string, any>;
+type Auth = Record<string, string>;
+type Call = { name: string; input: Json };
+
+const send = async (path: string, method: string, body: Json | undefined, auth: Auth): Promise<{ status: number; text: string }> => {
+	for (;;) {
+		const response = await fetch(new URL(path, base), { method, headers: { 'Content-Type': 'application/json', ...auth }, ...(body ? { body: JSON.stringify(body) } : {}) });
+		const text = await response.text();
+		if (response.status !== 429) return { status: response.status, text };
+		await waitToRetry(response);
+	}
+};
+const request = async (path: string, method = 'GET', body?: Json, auth: Auth = {}): Promise<{ status: number; data: Json; text: string }> => {
+	const { status, text } = await send(path, method, body, auth);
+	return { status, text, data: text.startsWith('{') ? JSON.parse(text) : {} };
+};
+const post = async (path: string, body: Json, auth: Auth): Promise<Json> => {
+	const { status, data } = await request(path, 'POST', body, auth);
+	assert.ok(status === 200 || status === 201, `${path} ${status} ${data.error}`);
+	return data;
+};
+const signUp = async (): Promise<Auth & { id: string; username: string }> => {
+	const username = `lopu${randomUUID().replace(/-/g, '').slice(0, 14)}`;
+	const response = await fetch(`${base}/api/v1/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, email: `${username}@example.invalid`, password: `${randomUUID()}Aa1!` }) });
+	if (response.status === 429) return waitToRetry(response).then(signUp);
+	assert.equal(response.ok, true, `sign-up ${response.status}`);
+	const auth = { Cookie: response.headers.getSetCookie().map((line) => line.split(';')[0]).join('; ') };
+	return { ...auth, id: (await request('/api/v1/auth/me', 'GET', undefined, auth)).data.user.id, username };
+};
+const mint = async ({ Cookie }: Auth, scopes: string[], limits: Json = {}): Promise<Auth> => ({
+	Authorization: `Bearer ${(await post('/api/v1/tokens', { name: 'Lopu', scopes, expiresInMs: 3_600_000, visibility: 'all', onlyCreatedThings: false, sandboxReads: false, ...limits }, { Cookie })).token}`
+});
+const ORIGIN = 'https://lopu.example';
+const connect = async ({ Cookie }: Auth, scopes: string[]): Promise<Auth> => {
+	const { clientId } = (await post('/api/v1/apps', { name: 'Lopu', origins: [ORIGIN] }, { Cookie })).app;
+	return { Authorization: `Bearer ${(await post('/api/v1/oauth/authorize', { clientId, origin: ORIGIN, scope: ['profile', ...scopes].join(' '), scopes: ['profile', ...scopes] }, { Cookie })).token}` };
+};
+const word = (name = 'word') => `${name}${randomUUID().replace(/-/g, '')}`;
+
+/** Answers a message that names a script with its tool calls, then ends the reply. */
+const scriptedModel = async () => {
+	const scripts = new Map<string, Call[]>(), received: string[] = [];
+	const server = createServer(async (incoming, outgoing) => {
+		let raw = '';
+		for await (const chunk of incoming) raw += chunk;
+		if (incoming.method !== 'POST') return outgoing.writeHead(200, { 'Content-Type': 'application/json' }).end('{"object":"list","data":[]}');
+		received.push(raw);
+		const last = JSON.stringify((JSON.parse(raw).messages as Json[]).filter(({ role }) => role === 'user').at(-1)?.content);
+		const script = !last.includes('tt-tool-result') && scripts.get(/script-[0-9a-f-]{36}/.exec(last)?.[0] ?? '');
+		const chunk = (delta: Json, finish: string | null) => `data: ${JSON.stringify({ id: 'reply', object: 'chat.completion.chunk', created: 1, model: 'gpt-4o-mini', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
+		const content = script ? script.map((call) => `\`\`\`tt-tool\n${JSON.stringify(call)}\n\`\`\``).join('\n') : 'Done.';
+		outgoing.writeHead(200, { 'Content-Type': 'text/event-stream' }).end(`${chunk({ role: 'assistant', content }, null)}${chunk({}, 'stop')}data: [DONE]\n\n`);
+	});
+	await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve));
+	return { scripts, received, close: () => { server.closeAllConnections(); server.close(); } };
+};
+
+const CHAT = 'lopu.chat', VOICE = 'lopu.voice', RECORDINGS = 'lopu.recordings', ALL = [CHAT, VOICE, RECORDINGS, 'things'];
+const GRANTED = { sandboxReads: true }, PUBLIC = { visibility: 'public' }, PRIVATE = { visibility: 'private' }, CREATED = { onlyCreatedThings: true };
+
+test('what a credential reaches', { skip: !(base && admin && port && mongoUrl) && 'Set TT_SHARED_TEST_URL, TT_SHARED_ADMIN_COOKIE, TT_LOPU_MODEL_PORT and TT_SHARED_TEST_MONGO' }, async (t) => {
+	for (const url of [base!, mongoUrl!]) assert.match(new URL(url).hostname, /^(127\.0\.0\.1|localhost)$/);
+	const model = await scriptedModel();
+	t.after(model.close);
+	const { MongoClient } = await import('mongodb'), mongo = await new MongoClient(mongoUrl!).connect(), rows = mongo.db().collection('things_v2');
+	t.after(() => mongo.close());
+	const adminAuth = { Cookie: admin! };
+	const person = async () => {
+		const who = await signUp();
+		await post('/api/v1/admin/users/lopu-access', { userId: who.id, verified: true }, adminAuth);
+		await post('/api/v1/admin/lopu/credits', { userId: who.id, credits: 100, reason: 'Test' }, adminAuth);
+		return who;
+	};
+	const owner = await person(), session = { Cookie: owner.Cookie };
+	const turn = async (auth: Auth, body: Json) => {
+		const from = model.received.length, { status, text } = await send('/api/v1/lopu/chats/reply', 'POST', { requestId: randomUUID(), ...body }, auth);
+		const events = status === 200 ? text.split('\n').filter(Boolean).map((line) => JSON.parse(line) as Json) : [];
+		return { status, text, chatId: events.find(({ type }) => type === 'accepted')?.chatId as string, read: model.received.slice(from).join('\n') };
+	};
+	const newChat = async (auth: Auth = session, text = 'Hello') => {
+		const { status, text: answer, chatId } = await turn(auth, { text });
+		assert.equal(status, 200, answer);
+		return chatId;
+	};
+	const script = (...calls: Call[]) => { const name = `script-${randomUUID()}`; model.scripts.set(name, calls); return name; };
+	const save = async (kind: string, crystal: Json, more: Json = {}, auth: Auth = session): Promise<Json> => { const { thing, post: made } = await post('/api/v1/things', { thingtime: [kind], crystal, acl: ['tt:user'], ...more }, auth); return thing ?? made; };
+	const chats = async (auth: Auth, query = ''): Promise<string[]> => (await request(`/api/v1/lopu/chats${query}`, 'GET', undefined, auth)).data.chats.map(({ id }: Json) => id);
+	const chat = async (id: string): Promise<Json | undefined> => (await request('/api/v1/lopu/chats?limit=300', 'GET', undefined, session)).data.chats.find((entry: Json) => entry.id === id);
+	const change = (path: string, auth: Auth, body: Json) => request(`/api/v1/lopu/chats${path}`, 'POST', body, auth);
+	const messages = async (chatId: string): Promise<Json[]> => (await request(`/api/v1/chats/messages?chatId=${chatId}`, 'GET', undefined, session)).data.messages;
+
+	for (const [name, credential] of [['a token', () => mint(owner, [CHAT])], ['an app', () => connect(owner, [CHAT])], ['a token for what is private', () => mint(owner, ALL, PRIVATE)]] as const) await t.test(`${name} works with every Lopu chat`, async () => {
+		const chatId = await newChat(), auth = await credential();
+		assert.ok((await chats(auth)).includes(chatId));
+		assert.equal((await turn(auth, { chatId, text: 'Hello' })).status, 200);
+		assert.equal((await change('/update', auth, { chatId, title: 'Renamed' })).status, 200);
+		assert.equal((await chat(chatId))?.name, 'Renamed');
+		assert.equal((await change('/delete', auth, { chatId })).status, 200);
+		assert.equal(await chat(chatId), undefined);
+	});
+
+	for (const [name, limits] of [['only what it was granted', GRANTED], ['only what is public', PUBLIC]] as const) await t.test(`chats, for a token that reads ${name}`, async () => {
+		const auth = await mint(owner, ALL, limits), chatId = await newChat(), said = word(), mine = await newChat(auth, said), had = (await messages(chatId)).length;
+		await turn(session, { chatId, text: 'Newer' });
+		assert.deepEqual(await chats(auth), [mine]);
+		assert.deepEqual(await chats(auth, '?limit=1'), [mine]);
+		assert.equal((await turn(auth, { chatId, text: 'Hello' })).status, 404);
+		for (const path of ['/update', '/delete']) assert.equal((await change(path, auth, { chatId, title: 'Renamed' })).status, 404, path);
+		assert.equal((await messages(chatId)).length, had + 2);
+		assert.notEqual((await chat(chatId))?.name, 'Renamed');
+		assert.ok((await turn(auth, { chatId: mine, text: 'Hello' })).read.includes(said));
+		assert.equal((await change('/update', auth, { chatId: mine, title: 'Renamed' })).status, 200);
+		assert.equal((await change('/delete', auth, { chatId: mine })).status, 200);
+	});
+
+	await t.test('chats, for a token that changes only what it created', async () => {
+		const auth = await mint(owner, ALL, CREATED), chatId = await newChat(), mine = await newChat(auth), had = (await messages(chatId)).length;
+		assert.ok((await chats(auth)).includes(chatId));
+		assert.equal((await turn(auth, { chatId, text: 'Hello' })).status, 403);
+		for (const path of ['/update', '/delete']) assert.equal((await change(path, auth, { chatId, title: 'Renamed' })).status, 403, path);
+		assert.equal((await messages(chatId)).length, had);
+		assert.equal((await turn(auth, { chatId: mine, text: 'Hello' })).status, 200);
+		for (const path of ['/update', '/delete']) assert.equal((await change(path, auth, { chatId: mine, title: 'Renamed' })).status, 200, path);
+	});
+
+	await t.test('the direct chat', async () => {
+		const someone = await person(), own = { Cookie: someone.Cookie }, { chat: direct } = await post('/api/v1/lopu/chats', { direct: true }, own);
+		assert.equal(direct.id, lopuDirectChatId(someone.id));
+		await post('/api/v1/lopu/chats/update', { chatId: direct.id, archived: true }, own);
+		const archived = async () => (await rows.findOne({ shareId: direct.id }))!.crystal.lopu.archived;
+		for (const [limits, status] of [[GRANTED, 404], [PUBLIC, 404], [CREATED, 403]] as const) {
+			const answer = await change('', await mint(someone, ALL, limits), { direct: true });
+			assert.equal(answer.status, status, answer.text);
+			assert.equal(await archived(), true);
+		}
+		assert.equal((await change('', await mint(someone, [CHAT]), { direct: true })).data.chat.id, direct.id);
+		assert.equal(await archived(), false);
+	});
+
+	// ── recordings ──
+	const wav = Buffer.alloc(1644);
+	wav.write('RIFF', 0); wav.writeUInt32LE(1636, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+	wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(16000, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(1600, 40);
+	await post('/api/v1/admin/users/public-uploads', { userId: owner.id, enabled: true }, adminAuth);
+	const watch = await (async () => {
+		const device = { name: 'Watch', platform: 'watchos' }, { pairing } = await post('/api/v1/watch/pairing', { op: 'start', device, descriptor: device }, {}), credential = `ttnode_${randomBytes(32).toString('base64url')}`;
+		await post('/api/v1/watch/pairing', { op: 'approve', pairingId: pairing.pairingId, userCode: pairing.userCode }, session);
+		await post('/api/v1/watch/pairing', { op: 'claim', pairingId: pairing.pairingId, deviceCode: pairing.deviceCode, credential }, {});
+		return { Authorization: `Bearer ${credential}` };
+	})();
+	await post('/api/v1/lopu/recordings', { op: 'settings', settings: { enabled: true } }, session);
+	/** A recording as the paired worker leaves it: a transcript, a job and a todo. */
+	const recording = async () => {
+		const { upload } = await post('/api/v1/attachments/uploads', { requestId: randomUUID(), filename: `${word('file')}.wav`, contentType: 'audio/wav', sizeBytes: wav.length, purpose: 'post' }, watch);
+		const { parts: [part] } = await post('/api/v1/attachments/uploads/parts', { uploadId: upload.id, parts: [{ partNumber: 1, checksumSha256: createHash('sha256').update(wav).digest('base64') }] }, watch);
+		assert.equal((await fetch(new URL(part.url, base), { method: 'PUT', headers: part.headers ?? {}, body: wav })).ok, true);
+		await post('/api/v1/attachments/uploads/complete', { uploadId: upload.id }, watch);
+		const made = await post('/api/v1/watch/things', { shareId: `watch-upload-${randomUUID()}`, attachmentIds: [upload.id], title: 'Recording', text: '', metadata: {} }, watch), postId = made.post.id ?? made.post.shareId;
+		await post('/api/v1/lopu/recordings', { op: 'queue', postId }, session);
+		const spoken = word('spoken'), { comment } = await post('/api/v1/things/comment', { id: postId, text: `🦄 Lopu transcription\n\n${spoken}` }, session);
+		const todo = await save('data', { title: word('todo'), completed: false }), job = recordingId('job', owner.id, postId, upload.id), kind = 'lopu-recording-job';
+		assert.equal((await rows.updateOne({ shareId: job, thingtime: kind }, { $set: { 'crystal.status': 'failed', secure: recordingStateBlob({ commentIds: [comment.id], commentIndex: 1, insightIndex: 0, resultIds: [todo.id] }) } })).matchedCount, 1);
+		await rows.insertOne(recordingControlDoc('lopu-recording-reminder', recordingId('reminder', randomUUID()), owner.id, { enabled: true, sourcePostId: postId }, todo.id) as any);
+		return { postId, attachmentId: upload.id as string, spoken, todo, job };
+	};
+	const recordings = async (auth: Auth, query = '') => (await request(`/api/v1/lopu/recordings${query}`, 'GET', undefined, auth));
+	const act = (auth: Auth, op: string, body: Json) => request('/api/v1/lopu/recordings', 'POST', { op, ...body }, auth);
+	const status = async (job: string) => (await rows.findOne({ shareId: job }))!.crystal.status;
+
+	for (const [name, credential] of [['a token', () => mint(owner, [RECORDINGS])], ['an app', () => connect(owner, [RECORDINGS])], ['a token for what is private', () => mint(owner, ALL, PRIVATE)]] as const) await t.test(`${name} works with every recording`, async () => {
+		const { postId, attachmentId, spoken, todo, job } = await recording(), auth = await credential(), { data } = await recordings(auth);
+		assert.ok(data.jobs.some(({ id }: Json) => id === job));
+		assert.ok(data.todos.some(({ title }: Json) => title === todo.crystal.title));
+		assert.ok((await recordings(auth, `?transcriptAttachmentIds=${attachmentId}`)).text.includes(spoken));
+		assert.equal((await act(auth, 'todo', { id: todo.id, completed: true })).status, 200);
+		assert.equal((await act(auth, 'queue', { postId })).status, 200);
+		assert.equal((await act(auth, 'retry', { id: job })).status, 200);
+		if (name !== 'a token for what is private') assert.equal((await act(auth, 'settings', { settings: { reminderHour: 9 } })).status, 200);
+	});
+
+	for (const [name, limits] of [['only what it was granted', GRANTED], ['only what is public', PUBLIC]] as const) await t.test(`recordings, for a token that reads ${name}`, async () => {
+		const { postId, attachmentId, spoken, todo, job } = await recording(), auth = await mint(owner, ALL, limits), { status: answered, data } = await recordings(auth);
+		assert.equal(answered, 200);
+		assert.deepEqual([data.jobs, data.todos], [[], []]);
+		assert.equal((await recordings(auth, `?transcriptAttachmentIds=${attachmentId}`)).text.includes(spoken), false);
+		for (const [op, body] of [['todo', { id: todo.id, completed: true }], ['todo', { id: todo.id, reminders: false }], ['queue', { postId }], ['retry', { id: job }]] as const) assert.equal((await act(auth, op, body)).status, 404, op);
+		assert.equal((await act(auth, 'settings', { settings: { reminderHour: 7 } })).status, 403);
+		assert.equal((await request(`/api/v1/things?id=${todo.id}`, 'GET', undefined, session)).data.thing.crystal.completed, false);
+		assert.equal(await status(job), 'failed');
+	});
+
+	await t.test('recordings, for a token that changes only what it created', async () => {
+		const { postId, todo, job } = await recording(), auth = await mint(owner, ALL, CREATED);
+		assert.ok((await recordings(auth)).data.jobs.some(({ id }: Json) => id === job));
+		for (const [op, body] of [['todo', { id: todo.id, completed: true }], ['todo', { id: todo.id, reminders: false }], ['queue', { postId }], ['retry', { id: job }], ['settings', { settings: { reminderHour: 7 } }]] as const) assert.equal((await act(auth, op, body)).status, 403, op);
+		assert.equal((await request(`/api/v1/things?id=${todo.id}`, 'GET', undefined, session)).data.thing.crystal.completed, false);
+		assert.equal(await status(job), 'failed');
+	});
+
+	await t.test('a granted recording, and more recordings than one page', async () => {
+		const { postId, attachmentId, job, todo } = await recording(), auth = await mint(owner, ALL, GRANTED), tokenId = JSON.parse(Buffer.from(auth.Authorization.split('.')[1], 'base64url').toString()).jti;
+		for (const id of [postId, attachmentId, todo.id]) assert.equal((await rows.updateOne({ shareId: id }, { $set: { tokenAcl: [`tt:token/${tokenId}`] } })).matchedCount, 1);
+		const later = Array.from({ length: 60 }, () => ({ ...recordingControlDoc('lopu-recording-job', recordingId('job', randomUUID()), owner.id, { status: 'failed', attachmentId: 'none', filename: 'other.wav', attempts: 0 }, 'none'), createdAt: new Date(Date.now() + 1000) }));
+		await rows.insertMany(later as any);
+		try {
+			const { data } = await recordings(auth);
+			assert.deepEqual(data.jobs.map(({ id }: Json) => id), [job]);
+			assert.deepEqual(data.todos.map(({ id }: Json) => id), [todo.id]);
+		} finally { await rows.deleteMany({ shareId: { $in: later.map(({ shareId }) => shareId) } }); }
+	});
+
+	// ── Things ──
+	const tool = (auth: Auth, name: string, args: Json) => {
+		process.env.THINGTIME_CHATGPT_ALLOWED_ENDPOINTS = new URL(base!).origin;
+		return callThingtimeTool(name, args, {
+			session: { jti: 'session', userId: owner.id, meta: {} }, connection: null,
+			bundle: { version: 1, defaultConnectionId: 'one', connections: [{ id: 'one', label: 'One', endpoint: base, token: auth.Authorization.slice(7), user: { id: owner.id, username: 'lopu', displayName: 'Lopu' }, scopes: ['things'], connectedAt: new Date().toISOString() }] }
+		} as any).catch((error) => ({ error: String(error) })) as Promise<Json>;
+	};
+	/** Every way to read one conversation and its messages as Things: what each answered. */
+	const asThings = async (auth: Auth, chatId: string, ids: string[], said: string) => {
+		const since = new Date(Date.now() - 600_000).toISOString(), answers: Record<string, string> = {};
+		const get = async (name: string, path: string) => { answers[name] = (await send(path, 'GET', undefined, auth)).text; };
+		const search = async (name: string, body: Json) => { answers[name] = (await send('/api/v1/things/search', 'POST', body, auth)).text; };
+		await get('the chat', `/api/v1/things?id=${chatId}`);
+		for (const [index, id] of ids.entries()) {
+			await get(`message ${index}`, `/api/v1/things?id=${id}`);
+			await get(`metadata ${index}`, `/api/v1/things/metadata?id=${id}`);
+			await get(`comments ${index}`, `/api/v1/things?target=${id}&thingtime=comment`);
+		}
+		await get('ids', `/api/v1/things?ids=${encodeURIComponent(JSON.stringify([chatId, ...ids]))}`);
+		await get('target', `/api/v1/things?target=${chatId}`);
+		await get('target, one kind', `/api/v1/things?target=${chatId}&thingtime=chat-message`);
+		await get('count', `/api/v1/things?target=${chatId}&count=true`);
+		await get('list', '/api/v1/things?thingtime=chat-message,chat,chat-member&limit=50');
+		await get('export', `/api/v1/things/export?id=${chatId}`);
+		await search('search', { query: said });
+		await search('search, one kind', { query: said, thingtime: 'chat-message' });
+		await search('search a field', { conditions: [{ field: 'text', op: 'contains', value: said }] });
+		await search('members', { conditions: [{ field: 'updatedAt', op: 'gte', value: since }], thingtime: 'chat-member' });
+		for (const [name, args] of [
+			['get_thingtime_thing', { id: ids[0] }], ['get_thingtime_things', { ids: [chatId, ...ids] }], ['search_thingtime_things', { query: said }], ['list_thingtime_things', { thingtime: 'chat-message' }],
+			['list_thingtime_changes', { since, limit: 50 }], ['list_thingtime_related', { id: chatId, relation: 'children' }], ['list_thingtime_related', { id: ids[0], relation: 'thread' }], ['list_thingtime_comments', { targetId: ids[0] }]
+		] as const) answers[`${name} ${JSON.stringify(args).slice(0, 30)}`] = JSON.stringify(await tool(auth, name, args));
+		return answers;
+	};
+	const readers = async (): Promise<[string, Auth, boolean][]> => [
+		['things', await mint(owner, ['things']), false], ['things.read', await mint(owner, ['things.read', 'things.create']), false], ['an app', await connect(owner, ['account.things']), false],
+		['with Lopu', await mint(owner, ['things', CHAT]), true], ['an app with Lopu', await connect(owner, ['account.things', CHAT]), true], ['with Lopu, public', await mint(owner, ['things', CHAT], PUBLIC), false], ['with Lopu, granted', await mint(owner, ['things', CHAT], GRANTED), false]
+	];
+
+	await t.test('a Lopu conversation as Things', async () => {
+		const said = word(), chatId = await newChat(session, said), ids = (await messages(chatId)).map(({ id }) => id);
+		assert.equal(ids.length, 2);
+		for (const [name, auth, reads] of await readers()) {
+			const answers = await asThings(auth, chatId, ids, said), found = Object.entries(answers).filter(([, answer]) => answer.includes(said)).map(([way]) => way);
+			if (!reads) {
+				assert.deepEqual(found, [], name);
+				assert.equal(JSON.parse(answers.search).total ?? 0, 0, name);
+				assert.equal(/"chat-(message|member)"/.test(answers.members + answers.ids + answers.target), false, name);
+			} else for (const way of ['message 0', 'ids', 'target', 'search', 'search, one kind']) assert.ok(found.includes(way), `${name}, ${way}: ${answers[way].slice(0, 200)}`);
+			for (const method of ['PATCH', 'DELETE']) assert.ok((await request(`/api/v1/things?id=${ids[0]}`, method, { id: ids[0], crystal: { text: 'changed' } }, auth)).status >= 400);
+			assert.equal((await request('/api/v1/things/comment', 'POST', { id: ids[0], text: 'Hello' }, auth)).status === 200, false, name);
+		}
+		assert.ok((await messages(chatId)).some(({ text }) => text.includes(said)));
+	});
+
+	await t.test('a direct message and a group as Things', async () => {
+		const other = await signUp();
+		for (const body of [{ chatType: 'dm', memberIds: [other.id] }, { chatType: 'group', name: 'Group', memberIds: [other.id] }]) {
+			const said = word(), { chat: made } = await post('/api/v1/chats', body, session), { message } = await post('/api/v1/chats/messages', { chatId: made.id, text: said, requestId: randomUUID() }, session);
+			await post('/api/v1/chats/react', { messageId: message.id, emoji: '🌸' }, session);
+			for (const [name, auth] of await readers()) {
+				const answers = await asThings(auth, made.id, [message.id], said);
+				assert.deepEqual(Object.entries(answers).filter(([, answer]) => answer.includes(said)).map(([way]) => way), [], `${name}, ${body.chatType}`);
+				assert.equal(JSON.parse(answers.search).total ?? 0, 0, name);
+				assert.equal((await send('/api/v1/things/search', 'POST', { thingtime: 'reaction', conditions: [{ field: 'updatedAt', op: 'gte', value: new Date(Date.now() - 600_000).toISOString() }] }, auth)).text.includes(message.id), false, `${name}, reactions`);
+			}
+		}
+	});
+
+	await t.test('a direct message and the tools of a turn', async () => {
+		const other = await signUp(), said = word(), { chat: made } = await post('/api/v1/chats', { chatType: 'dm', memberIds: [other.id] }, session), { message } = await post('/api/v1/chats/messages', { chatId: made.id, text: said, requestId: randomUUID() }, session);
+		const read = async (auth: Auth) => (await Promise.all([{ name: 'get_thing', input: { id: message.id } }, { name: 'list_my_things', input: { kind: 'chat-message' } }].map(async (call) => (await turn(auth, { text: `Run ${script(call)}` })).read))).map((text) => text.includes(said));
+		assert.deepEqual(await read(session), [true, true]);
+		assert.deepEqual(await read(await mint(owner, [CHAT, 'things'])), [false, false]);
+	});
+
+	await t.test('posts, custom emojis and follows stay Things', async () => {
+		const slug = `s${randomUUID().replace(/-/g, '').slice(0, 14)}`, { subspace } = await post('/api/v1/subspaces', { slug, name: slug, access: 'private' }, session), id = subspace.id;
+		const kept = ['custom-emoji', 'follow'].map((kind) => ({ ...recordingControlDoc(kind, randomUUID(), owner.id, { name: word('emoji'), followKey: word('follow') }), storageClass: 'user' }));
+		await rows.insertMany(kept as any);
+		for (const [name, auth] of [['things', await mint(owner, ['things'])], ['an app', await connect(owner, ['account.things'])], ['only created', await mint(owner, ['things'], CREATED)]] as const) {
+			const said = word(), created = await save('post', { type: 'text', text: said, subspaceId: id }, { acl: ['tt:all'] }, auth);
+			assert.ok((await request(`/api/v1/things?id=${created.id}`, 'GET', undefined, auth)).text.includes(said), `${name}, the post`);
+			const note = word('comment');
+			assert.equal((await request('/api/v1/things/comment', 'POST', { id: created.id, text: note }, auth)).status, 200, `${name}, a comment`);
+			assert.ok((await request(`/api/v1/things?target=${created.id}&thingtime=comment`, 'GET', undefined, auth)).text.includes(note), `${name}, its comments`);
+			assert.ok((await request('/api/v1/things/search', 'POST', { query: said }, auth)).text.includes(created.id), `${name}, search`);
+			assert.ok((await request(`/api/v1/subspaces/feed?slug=${slug}`, 'GET', undefined, session)).text.includes(said), `${name}, the subspace`);
+			for (const { shareId, thingtime } of kept) assert.ok((await request(`/api/v1/things?id=${shareId}`, 'GET', undefined, auth)).status === 200, `${name}, ${thingtime}`);
+		}
+		const schema = await save('schema', { name: `writes-${slug}`, fields: [{ name: 'title', type: 'string' }] }), title = word('report'), runner = await mint(owner, ['things', 'actions.run']);
+		const report = await save('action', { name: 'Report', actionKey: `report-${randomUUID().slice(0, 8)}`, version: 1, inputs: [], capabilities: [{ capability: 'things.create' }], steps: [{ op: 'things.create', schema: schema.id, values: { title } }, { op: 'return', value: '$step.1' }] });
+		const { data } = await request('/api/v1/actions/run', 'POST', { action: report.id, inputs: {} }, runner), written = data.run?.result ?? data.result;
+		assert.ok((await request(`/api/v1/things?id=${written.id}`, 'GET', undefined, runner)).text.includes(title));
+	});
+
+	// ── voice ──
+	const capture = (auth: Auth, chatId: string | null, role = 'user', sessionId: string = randomUUID()) => request('/api/v1/lopu/voice/capture', 'POST', { ownerId: owner.id, sessionId, eventId: randomUUID(), chatId, role, text: 'Hello' }, auth);
+	const transcribe = async (auth: Auth, more: Json = {}) => (await send('/api/v1/lopu/voice/reply', 'POST', { transcribeMode: true, transcript: 'Hello', sessionId: randomUUID(), requestId: randomUUID(), ...more }, auth)).text;
+
+	await t.test('voice writes into a chat that the credential started', async () => {
+		for (const [name, credential] of [['a token', () => mint(owner, [VOICE])], ['an app', () => connect(owner, [VOICE])], ['with chat', () => mint(owner, [CHAT, VOICE])]] as const) {
+			const auth = await credential(), chatId = await newChat(), had = (await messages(chatId)).length, voice = randomUUID(), requestId = randomUUID();
+			for (const role of ['user', 'assistant']) assert.equal((await capture(auth, chatId, role)).status, 404, `${name}, ${role}`);
+			assert.ok((await transcribe(auth, { chatId })).includes('"error"'), name);
+			assert.equal((await messages(chatId)).length, had, name);
+			const started = await capture(auth, null, 'user', voice);
+			assert.equal(started.status, 200, started.text);
+			assert.equal((await capture(auth, started.data.chatId, 'assistant')).status, 200);
+			assert.equal((await capture(auth, null, 'user', voice)).data.chatId, started.data.chatId);
+			assert.equal((await transcribe(auth, { chatId: started.data.chatId })).includes('"error"'), false);
+			// The same voice session or request id of the owner is the owner's chat.
+			const own = randomUUID(), { chatId: ownChat } = (await capture(session, null, 'user', own)).data;
+			assert.equal((await capture(auth, null, 'user', own)).status, 404, `${name}, the session of the owner`);
+			assert.equal((await transcribe(session, { requestId })).includes('"error"'), false);
+			assert.ok((await transcribe(auth, { requestId })).includes('"error"'), `${name}, the request of the owner`);
+			assert.equal((await messages(ownChat)).length, 1);
+		}
+		const mine = await newChat();
+		assert.equal((await capture(session, mine)).status, 200);
+		assert.equal((await transcribe(session, { chatId: mine })).includes('"error"'), false);
+	});
+
+	await t.test('a transcript page needs the permission to create', async () => {
+		const quote = (text: string) => text.split('\n').filter(Boolean).map((line) => JSON.parse(line)).find(({ type }: Json) => type === 'quote');
+		for (const [auth, page] of [[await mint(owner, [VOICE]), false], [await mint(owner, [VOICE, 'things.create']), true], [session, true]] as [Auth, boolean][]) {
+			const text = await transcribe(auth);
+			assert.equal(text.includes('"error"'), false, text);
+			assert.equal(!!quote(text).page?.id, page, text);
+			assert.equal((await messages(JSON.parse(text.split('\n')[0]).chatId)).length, 2);
+		}
+	});
+
+	// ── receipts ──
+	await t.test('a receipt names a Thing that the reader may read', async () => {
+		const kept = await save('data', { title: word('kept') }), open = await save('data', { title: word('open') }, { acl: ['tt:all'] }), calls = [kept, open].map(({ id }) => ({ name: 'get_thing', input: { id } })), title = (thing: Json) => thing.crystal.title as string;
+		const chatId = await newChat();
+		assert.ok((await turn(session, { chatId, text: `Run ${script(calls[0])}` })).read.includes(title(kept)));
+		assert.ok((await turn(session, { chatId, text: `Run ${script(calls[1])}` })).read.includes(title(open)));
+		assert.ok((await turn(session, { chatId, text: `Run ${script({ name: 'search_things', input: { query: title(kept) } })}` })).status === 200);
+		const receipts = (read: string) => read.slice(read.indexOf('Recorded tool receipts'));
+		for (const [name, auth, reads] of [['a token', await mint(owner, [CHAT]), false], ['an app', await connect(owner, [CHAT]), false], ['with things.read', await mint(owner, [CHAT, 'things.read']), true], ['the owner', session, true]] as [string, Auth, boolean][]) {
+			const read = receipts((await turn(auth, { chatId, text: 'Hello' })).read);
+			assert.ok(read.includes('get_thing'), `${name}, the tool`);
+			assert.equal(read.includes(title(kept)), reads, `${name}, the private title`);
+			assert.ok(read.includes(title(open)), `${name}, the public title`);
+		}
+		const granted = await mint(owner, [CHAT, 'things'], GRANTED), mine = await newChat(granted), made = await save('data', { title: word('made') }, {}, granted);
+		await turn(session, { chatId: mine, text: `Run ${script(calls[0], { name: 'get_thing', input: { id: made.id } })}` });
+		const { read } = await turn(granted, { chatId: mine, text: 'Hello' });
+		assert.deepEqual([read.includes(title(kept)), read.includes(title(made))], [false, true]);
+	});
+});
