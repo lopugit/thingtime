@@ -13,6 +13,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **A token runs only the Actions it can read.** An access token
+  with read limits keeps them inside an Action run: searches, schemas by name
+  and `things.ensure` follow the same rule as the Things list. Tokens without
+  read limits and signed-in accounts work as before. To let a limited token run
+  an Action, share the Action and the schemas it uses with it. An Action that
+  runs with its owner's access searches only a folder that is written in the
+  Action or that the owner approved. API: `api.actions-run` 1.52.1.
+  **Claude (AI)**
 - 2026-12-24: **Planning a large route no longer holds up the server.** `POST
   /api/v1/maps` `optimize` (`api.maps` 1.7.0) calculates in a thread of its own,
   so other requests are answered meanwhile. A calculation may take up to 285
