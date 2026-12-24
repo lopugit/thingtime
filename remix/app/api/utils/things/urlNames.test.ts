@@ -5,6 +5,8 @@ import { sharePathForThing } from '~/components/Sharing/audienceCore';
 import { buildThingsItemMenu } from '~/components/Things/thingsMenuModel';
 import type { ThingsThing } from '~/components/Things/thingsCore';
 import { MAX_URL_PART_CHARS, PROTECTED_THINGTIME } from '~/schemas/registry';
+import { socialMetaFromPreview } from '../meta/socialMeta';
+import { socialPreviewFromPublicWebpage } from '../meta/socialPreview';
 import { createUrlNamesHandler } from '~/routes/api/v1/things/url-names/_url-names';
 import { urlNameDocument } from './urlNameRows';
 import { normalizeUrlName, parseOwnedUrlName, thingReferenceOf, urlNamePath, urlNameProblem } from './urlNameRules';
@@ -33,6 +35,18 @@ test('a shared link uses the full name, except for a Thing that opens by its exa
 	assert.equal(sharePathForThing({ ...page, acl: ['tt:all'] }), '/p/ada/route-planner');
 	assert.equal(sharePathForThing({ ...page, acl: ['tt:hidden'] }), `/p/${ID}`);
 	assert.equal(sharePathForThing({ ...page, urlName: undefined, acl: ['tt:all'] }), `/p/${ID}`);
+});
+
+test('the canonical address of a public page is its full name, from any address', () => {
+	const result = (urlName?: string) => ({ ok: true, page: { id: ID, thingtime: ['webpage'], acl: ['tt:all'], crystal: { name: 'Route planner', blocks: [] }, author: { id: 'ada', username: 'ada' }, urlName } }) as unknown as Parameters<typeof socialPreviewFromPublicWebpage>[1];
+	const canonical = (path: string, urlName?: string) => {
+		const meta = socialMetaFromPreview('https://thingtime.test', socialPreviewFromPublicWebpage(path, result(urlName)));
+		assert.equal(meta.tags.find((tag) => tag.key === 'og:url')?.content, meta.canonical);
+		return meta.canonical;
+	};
+	assert.equal(canonical(`/p/${ID}`, 'route-planner'), 'https://thingtime.test/p/ada/route-planner');
+	assert.equal(canonical('/p/route-planner', 'route-planner'), 'https://thingtime.test/p/ada/route-planner');
+	assert.equal(canonical(`/p/${ID}`), `https://thingtime.test/p/${ID}`);
 });
 
 test('local navigation keeps the name in the address', () => {

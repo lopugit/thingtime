@@ -11,7 +11,7 @@ import { listUrlNames, releaseUrlName, setUrlName, UrlNameError, type UrlNamesTa
 /** The one control for the names in a Thing's address, for its owner: the URL
  * names dialog and Builder page settings both show it. `primary` when Save is
  * the main button of its region. */
-export function UrlNameControl({ thing, username, primary = false }: { thing: UrlNamesTarget; username: string; primary?: boolean }) {
+export function UrlNameControl({ thing, username, primary = false, inputRef }: { inputRef?: React.Ref<HTMLInputElement>; thing: UrlNamesTarget; username: string; primary?: boolean }) {
 	const lopu = useLopu();
 	const [names, setNames] = React.useState<PublicUrlName[] | null>(null);
 	const [draft, setDraft] = React.useState('');
@@ -91,7 +91,8 @@ export function UrlNameControl({ thing, username, primary = false }: { thing: Ur
 						autoComplete="off"
 						autoCorrect="off"
 						spellCheck={false}
-						isDisabled={!names || busy}
+						isReadOnly={!names || busy}
+						ref={inputRef}
 						aria-invalid={!!message}
 						aria-describedby={`${field}-help`}
 						flex="1 1 0"
@@ -120,11 +121,11 @@ export function UrlNameControl({ thing, username, primary = false }: { thing: Ur
 			</QuietRow>
 			{names?.map((row) => (
 				<QuietRow key={row.name} css={{ 'flex-wrap': 'wrap' }}>
-					<QuietCopy title={row.name} hint={row.primary ? 'Used in links' : 'Also opens this'} />
+					<QuietCopy title={row.name} hint={releasing === row.name ? 'Links with this name stop working.' : row.primary ? 'Used in links' : 'Also opens this'} />
 					{releasing === row.name ? (
 						<>
 							<QuietButton weight="buttonPlain" disabled={busy} onClick={() => setReleasing(null)}>Keep</QuietButton>
-							<QuietButton weight="buttonDanger" disabled={busy} onClick={() => void run(() => releaseUrlName(thing.id, row.name), 'URL name released')}>Links stop working. Release</QuietButton>
+							<QuietButton weight="buttonDanger" disabled={busy} onClick={() => void run(() => releaseUrlName(thing.id, row.name), 'URL name released')} aria-label={`Release ${row.name} now`}>Release</QuietButton>
 						</>
 					) : (
 						<>

@@ -12,6 +12,7 @@ import { OPEN_URL_NAMES, type UrlNamesTarget } from './urlNames.client';
 export function UrlNamesHost() {
 	const user = useCurrentUser();
 	const plane = useDataPlane();
+	const input = React.useRef<HTMLInputElement>(null);
 	const identity = `${user?.id || ''}:${plane || ''}`;
 	const [open, setOpen] = React.useState<{ identity: string; thing: UrlNamesTarget } | null>(null);
 	React.useEffect(() => {
@@ -24,7 +25,7 @@ export function UrlNamesHost() {
 	}, [identity]);
 	if (!user?.id || open?.identity !== identity) return null;
 	return (
-		<Modal isOpen onClose={() => setOpen(null)} size="md" scrollBehavior="inside">
+		<Modal isOpen onClose={() => setOpen(null)} size="md" initialFocusRef={input} scrollBehavior="inside">
 			<ModalOverlay zIndex={TRANSFER_DIALOG_Z - 1} />
 			<ModalContent
 				data-testid="url-names-dialog"
@@ -39,7 +40,7 @@ export function UrlNamesHost() {
 				<ModalHeader fontSize="16px" paddingInline="16px" paddingInlineEnd="48px">Address</ModalHeader>
 				<ModalCloseButton />
 				<ModalBody paddingInline="16px" paddingTop="4px" paddingBottom="16px">
-					<UrlNameControl key={`${identity}:${open.thing.id}`} thing={open.thing} username={user.username} primary />
+					<UrlNameControl key={`${identity}:${open.thing.id}`} thing={open.thing} username={user.username} inputRef={input} primary />
 				</ModalBody>
 			</ModalContent>
 		</Modal>
