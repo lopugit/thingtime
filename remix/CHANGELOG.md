@@ -13,6 +13,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **A Shift click selects a range of rows.** In any Builder list
+  whose rows opt in with `range: true`, a Shift click, or Shift with Space on
+  the focused row, ticks every row from the one ticked last to this one, in the
+  order on screen. The new `$ui` operation `set-members` replaces, adds or
+  removes many rows at once, for Select all. Ticking one row now draws that row
+  only, not every row of the list. Template schema 1.18.0,
+  `api.webpages-resolve` 1.38.0. **Claude (AI)**
 - 2026-12-24: **One order for Things with the same name.** When several Things of
   one owner hold the same key, name or route, the one that answers no longer
   depends on the last save. A Thing made by a limited access token, or as an

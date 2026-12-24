@@ -1,7 +1,7 @@
 import React from 'react';
 import type { Location, NavigateFunction } from 'react-router';
 import { exceedsLimit, type FeatureLimits } from '~/api/utils/subscriptions/featureLimits';
-import { localQueryHref } from '../Actions/localUiAction';
+import { PAGE_SELECTION_OPS, localQueryHref } from '../Actions/localUiAction';
 import { batchSteps, isLocalEffect, isPageInput, runLocalEffect } from '../Actions/localUiEffects';
 import type { CarouselPositions } from './ComponentCarousel';
 import { componentNavigationState, componentPageHref, hasComponentBackEntry } from './componentNavigation';
@@ -45,7 +45,7 @@ export const runPageUi = (input: Record<string, unknown>, origin: Element | null
 	if (isPageInput(input)) {
 		React.startTransition(() => {
 			if (input.op === 'query') runtime.setPageQuery(input.params, input.merge === true, input.clearSelection, input.persist === undefined ? undefined : input);
-			else if (input.op === 'toggle-member' || input.op === 'clear-selection') runtime.updatePageSelection(input);
+			else if (PAGE_SELECTION_OPS.has(String(input.op))) runtime.updatePageSelection(input);
 			else runtime.updatePageState(input);
 		});
 		return true;

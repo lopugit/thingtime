@@ -111,7 +111,10 @@ export const linkOpensNatively = (
 	control.tagName === 'A' && control.hasAttribute('href') && control.getAttribute('data-tt-action') === LOCAL_UI_ACTION &&
 	(event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
 
-export type PageSelection = Record<string, { items: (string | number)[]; count: number; context?: string | number }>;
+type SelectionMember = string | number;
+/** `anchor` is the member toggled last: where a Shift range starts. */
+export type PageSelection = Record<string, { items: SelectionMember[]; count: number; context?: SelectionMember; anchor?: SelectionMember }>;
+export const PAGE_SELECTION_OPS = new Set(['toggle-member', 'set-members', 'clear-selection']);
 export const isSelectionKey = (key: unknown): key is string => typeof key === 'string' && validKey(key);
 const isSelectionMember = (value: unknown): value is string | number =>
 	(typeof value === 'string' && value.trim() !== '') || (typeof value === 'number' && Number.isFinite(value));
@@ -127,28 +130,73 @@ export function reducePageSelection(current: PageSelection, input: Record<string
 		delete next[key];
 		return next;
 	}
+	const entry = Object.prototype.hasOwnProperty.call(current, key) && current[key].context === context ? current[key] : undefined;
+	const previous = entry?.items ?? [];
+	const keep = (items: SelectionMember[], anchor: SelectionMember | undefined): PageSelection => ({
+		...current, [key]: { items, count: items.length, ...(context === undefined ? {} : { context }), ...(anchor === undefined ? {} : { anchor }) }
+	});
+	if (input.op === 'set-members') {
+		const { values, mode = 'replace' } = input;
+		if (!Array.isArray(values) || !values.every(isSelectionMember)) return current;
+		const given = new Set(values);
+		let items: SelectionMember[];
+		if (mode === 'replace') items = [...given];
+		else if (mode === 'add') items = [...new Set([...previous, ...values])];
+		else if (mode === 'remove') items = previous.filter((member) => !given.has(member));
+		else return current;
+		return entry && items.length === previous.length && items.every((member, index) => member === previous[index]) ? current : keep(items, entry?.anchor);
+	}
 	if (input.op !== 'toggle-member' || !isSelectionMember(value)) return current;
-	const entry = Object.prototype.hasOwnProperty.call(current, key) ? current[key] : undefined;
-	const previous = entry && entry.context === context ? entry.items : [];
 	const items = previous.includes(value) ? previous.filter((member) => member !== value) : [...previous, value];
-	return { ...current, [key]: { items, count: items.length, ...(context === undefined ? {} : { context }) } };
+	return keep(items, value);
+}
+
+type ModifierSelection = { op: 'toggle-member'; scope: 'page'; key: string; value: SelectionMember; context?: SelectionMember };
+const readModifierSelection = (value: string | null): (ModifierSelection & { range: boolean }) | null => {
+	try {
+		const input = JSON.parse(value || 'null');
+		if (input?.op === 'toggle-member' && input.scope === 'page' && isSelectionKey(input.key) && isSelectionMember(input.value) &&
+			(input.context === undefined || isSelectionMember(input.context))) {
+			return { op: input.op, scope: input.scope, key: input.key, value: input.value, context: input.context, range: input.range === true };
+		}
+	} catch {}
+	return null;
+};
+
+/** The one page-state change a Shift gesture makes: add the rows from the
+ * member toggled last to this one, in the order they are on the page. `rows`
+ * holds each drawn row's modifier input, and null for a virtualized row that is
+ * not drawn. When an end or a row between is out of sight (nothing toggled yet,
+ * filtered out, not drawn) it toggles this row only and never guesses. */
+export function rangeSelectionInput(toggle: ModifierSelection, rows: (string | null)[], selection: PageSelection): Record<string, unknown> {
+	const entry = Object.prototype.hasOwnProperty.call(selection, toggle.key) ? selection[toggle.key] : undefined;
+	if (entry?.anchor === undefined || entry.context !== toggle.context) return toggle;
+	const order = rows.flatMap((attribute) => {
+		if (attribute === null) return [null];
+		const row = readModifierSelection(attribute);
+		return row?.range && row.key === toggle.key && row.context === toggle.context ? [row.value] : [];
+	});
+	const from = order.indexOf(entry.anchor), to = order.indexOf(toggle.value);
+	// A row may carry the gesture on two controls.
+	const values = [...new Set(order.slice(Math.min(from, to), Math.max(from, to) + 1))];
+	if (from < 0 || to < 0 || values.includes(null)) return toggle;
+	return { op: 'set-members', scope: 'page', key: toggle.key, context: toggle.context, values, mode: 'add' };
 }
 
 export function modifierSelectionInput(
 	event: { type: string; button: number; detail: number; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean },
 	value: string | null
-): Record<string, unknown> | null {
-	if (!value || event.button !== 0 || event.altKey || event.shiftKey) return null;
+): { input: ModifierSelection; range: boolean } | null {
+	if (!value || event.button !== 0 || event.altKey) return null;
+	// Shift with a click, or with Space or Enter on the focused row (detail 0).
+	const range = event.type === 'click' && event.shiftKey;
+	if (event.shiftKey && !range) return null;
 	const modified = event.type === 'contextmenu' ? event.ctrlKey : event.type === 'click' && event.detail > 0 && (event.ctrlKey || event.metaKey);
-	if (!modified) return null;
-	try {
-		const input = JSON.parse(value);
-		if (input?.op === 'toggle-member' && input.scope === 'page' && isSelectionKey(input.key) && isSelectionMember(input.value) &&
-			(input.context === undefined || isSelectionMember(input.context))) {
-			return { op: input.op, scope: input.scope, key: input.key, value: input.value, context: input.context };
-		}
-	} catch {}
-	return null;
+	if (!modified && !range) return null;
+	const row = readModifierSelection(value);
+	if (!row || (range && !row.range)) return null;
+	const { range: _range, ...input } = row;
+	return { input, range };
 }
 
 // In-page selection uses the same reserved keys as navigation. List fields
