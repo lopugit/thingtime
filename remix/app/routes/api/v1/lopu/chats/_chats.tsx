@@ -5,7 +5,7 @@ import { isLopuAccessActor } from '~/api/utils/lopu/accessMode';
 import { getCurrentUser } from '~/api/utils/auth/getCurrentUser';
 import { json, readJsonBody, requireJsonContentType } from '~/api/http';
 
-import { getScopedUser } from '~/api/utils/auth/scopedUser';
+import { getScopedActor, getScopedUser } from '~/api/utils/auth/scopedUser';
 import { assertLopuAccess, LOPU_GUEST_CODE, LOPU_GUEST_ERROR, lopuAccessResponse, resolveLopuBilling } from '~/api/utils/lopu/access';
 import { hasLopuChatProviderConfigured, lopuChatProviderMode } from '~/api/utils/lopu/chat';
 import { createLopuChat, findLopuDirectChat, listLopuChats, openLopuDirectChat } from '~/api/utils/messenger/lopuChats';
@@ -52,7 +52,7 @@ export const loader = async ({ request }: { request: Request }) => {
 // (externalSource.direct): reopening an existing one creates nothing and, like
 // listing, is not credit-gated; only a first creation runs the access gate.
 export const action = async ({ request }: { request: Request }) => {
-	const user = await getScopedUser(request, 'lopu.chat');
+	const actor = await getScopedActor(request, 'lopu.chat'), user = actor?.user;
 	if (!user) {
 		return json({ ok: false, error: 'Unauthorized' }, { status: 401 });
 	}
@@ -87,7 +87,7 @@ export const action = async ({ request }: { request: Request }) => {
 	const access = await assertLopuAccess(user, { billing, ownedPlan });
 	if (access.ok === false) return lopuAccessResponse(access);
 	if (body.accessMode !== undefined && !isLopuAccessActor(await getCurrentUser(request), user.id)) return json({ ok: false, error: 'Change chat access from your first-party account session' }, { status: 403 });
-	const result = direct ? await openLopuDirectChat(user.id, body, ownedPlan) : await createLopuChat(user.id, body, undefined, ownedPlan);
+	const result = direct ? await openLopuDirectChat(user.id, body, ownedPlan, actor.writer) : await createLopuChat(user.id, body, undefined, ownedPlan, actor.writer);
 	if (result.ok === false) {
 		return json({ ok: false, error: result.error }, { status: result.status });
 	}

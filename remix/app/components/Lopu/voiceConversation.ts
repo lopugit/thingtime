@@ -4,13 +4,14 @@ import { isLopuAssistantMessage, isOptimisticLopuMessage } from './lopuTurnCore'
 export type VoiceHistoryItem = { role: 'user' | 'assistant'; text: string };
 
 // Only the selected conversation's persisted, readable text. Tool payloads,
-// system rows, other authors and binary attachments are never replayed as
-// instructions. Keep the newest bounded context, in conversation order.
+// system rows, other authors, what a token or an app wrote and binary
+// attachments are never replayed as instructions. Keep the newest bounded
+// context, in conversation order.
 export function voiceConversationHistory(messages: ChatMessage[], chatId: string, ownerId: string): VoiceHistoryItem[] {
 	const result: VoiceHistoryItem[] = [];
 	let remaining = 24000;
 	for (const message of messages.slice().reverse()) {
-		if (message.chatId !== chatId || message.deleted || message.systemType || isOptimisticLopuMessage(message)) continue;
+		if (message.chatId !== chatId || message.deleted || message.systemType || message.writtenWith || isOptimisticLopuMessage(message)) continue;
 		const assistant = isLopuAssistantMessage(message);
 		if (!assistant && message.authorId !== ownerId) continue;
 		const text = Array.from(message.text.trim()).slice(-Math.min(12000, remaining)).join('');

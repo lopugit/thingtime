@@ -29,7 +29,7 @@ export async function deliverScheduledLopuMessage(row: any, source: any, lease: 
 			if ((linked.thing.crystal as any)?.completed === true) throw new Error('Linked todo completed');
 		}
 		const destination = row.crystal.chatId || (!row.crystal.newChatEachRun && row.crystal.destinationChatId);
-		const chat = destination ? await getLopuChat(row.ownerId, destination) : await createLopuChat(row.ownerId, { title: row.crystal.title });
+		const chat = destination ? await getLopuChat(row.ownerId, destination) : await createLopuChat(row.ownerId, { title: row.crystal.title }, undefined, null, null);
 		if (!chat.ok) throw new Error('Conversation unavailable');
 		const chatId = chat.chat.id;
 		const held = await things.updateOne({ _id: row._id, lease, 'crystal.enabled': true }, { $set: { 'crystal.destinationChatId': chatId } });
@@ -43,14 +43,14 @@ export async function deliverScheduledLopuMessage(row: any, source: any, lease: 
 		if (row.crystal.mode === 'assistant') {
 			const { replyAsUser } = await import('~/routes/api/v1/lopu/chats/reply/_reply');
 			const text = `Scheduled task: ${row.crystal.title}\n${row.crystal.description}\n\nTask: /thing/${source.shareId}\nRun: /thing/${runId}\nProduce the requested update now. Be explicit about sources and unavailable information; do not invent live updates. Do not create further schedules. Retain all confirmation requirements.`;
-			const response = await replyAsUser(new Request('https://thingtime.internal/api/v1/lopu/chats/reply', { method: 'POST', signal: AbortSignal.timeout(120_000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chatId, requestId, text, thingIds: row.crystal.relatedThingIds ?? [] }) }), viewer, { scheduled: true });
+			const response = await replyAsUser(new Request('https://thingtime.internal/api/v1/lopu/chats/reply', { method: 'POST', signal: AbortSignal.timeout(120_000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chatId, requestId, text, thingIds: row.crystal.relatedThingIds ?? [] }) }), viewer, { actor: null, scheduled: true });
 			const body = await response.text();
 			if (!response.ok) throw new Error('Scheduled reply unavailable');
 			const events = body.trim().split('\n').map(line => JSON.parse(line));
 			if (events.some(event => event.type === 'error') || !events.some(event => event.type === 'done')) throw new Error('Scheduled reply incomplete');
 			preview = events.filter(event => event.type === 'delta').map(event => event.text).join('').slice(0, 300) || preview;
 		} else {
-			const saved = await persistLopuAssistantTurn(row.ownerId, { chatId, requestId, text: `${preview}\n\n[Scheduled task](/thing/${source.shareId}) · [Run details](/thing/${runId})`, unread: true });
+			const saved = await persistLopuAssistantTurn(row.ownerId, { writer: null, chatId, requestId, text: `${preview}\n\n[Scheduled task](/thing/${source.shareId}) · [Run details](/thing/${runId})`, unread: true });
 			if (!saved.ok) throw new Error('Message unavailable');
 		}
 		const completed = await updateThing(viewer, runId, { crystal: { status: 'done' } });

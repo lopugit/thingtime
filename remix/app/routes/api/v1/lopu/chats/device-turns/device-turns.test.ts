@@ -54,6 +54,6 @@ test('exact saved device turn replays and new saves carry no untrusted model, to
   assert.equal(result.status, 200);
   const save = f.calls.find(([name]) => name === 'save-assistant')?.[1];
   assert.equal(save?.[0], 'owner-one');
-  assert.deepEqual(save?.[1], { chatId: 'chat-one', requestId: 'request-one', text: 'Hi', requireExactReplay: true,
+  assert.deepEqual(save?.[1], { writer: null, chatId: 'chat-one', requestId: 'request-one', text: 'Hi', requireExactReplay: true,
     expectedProviderId: providerId, lopu: { deviceTranscript: true } });
 });
