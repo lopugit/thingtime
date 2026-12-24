@@ -2,6 +2,9 @@ import { hasRelationalAclEntries, rootAcl } from '../things/relationalAcl';
 import { ACL_INHERIT, ACL_OWNER } from '~/schemas/registry';
 import { isPrivateRecordingPost, isPrivateSavedRecording } from './recordingSources';
 
+/** How the worker starts each saved part of a transcript. */
+export const TRANSCRIPT_HEADING = /^🦄 Lopu transcription(?: \(\d+\/\d+\))?\r?\n\r?\n/u;
+
 export const MAX_TRANSCRIPT_BATCH = 20;
 export const parseTranscriptAttachmentIds = (value: string): string[] | null => {
 	const ids = value.split(',');
@@ -32,7 +35,7 @@ export const projectRecordingTranscript = (ownerId: string, targetId: string, id
 		const comment = comments.get(id);
 		if (!privateOwnedChild(comment, ownerId) || !comment.thingtime?.includes('comment') ||
 			comment.targetId !== targetId || typeof comment.crystal?.text !== 'string') return null;
-		parts.push(comment.crystal.text.replace(/^🦄 Lopu transcription(?: \(\d+\/\d+\))?\r?\n\r?\n/u, ''));
+		parts.push(comment.crystal.text.replace(TRANSCRIPT_HEADING, ''));
 	}
 	const text = parts.join('');
 	return text.trim() && text.length <= 60_000 ? text : null;

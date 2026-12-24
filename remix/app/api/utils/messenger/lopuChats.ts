@@ -1,6 +1,7 @@
 import { ownsPlanAdmission, type OwnedPlanAdmission } from '../ai/chatgptPlanAdmissionCore';
 import { Binary } from 'mongodb';
 import { normalizeReadReferences, type LopuReadReference } from '../lopu/readContext';
+import { transcriptForTurn } from '../lopu/transcriptCheck';
 import { lopuAccessMode, type LopuAccessMode } from '../lopu/accessMode';
 // Lopu conversations — the assistant's chats, stored as messenger rows.
 //
@@ -119,7 +120,8 @@ export type LopuAssistantTurnMeta = {
 	continuationSafe?: boolean;
 	recoveryFailures?: number;
 };
-export type LopuHistoryTurn = { role: 'user' | 'assistant'; text: string };
+/** `added` is the transcript that a recording was sent with. It counts against no limit, so it is never cut. */
+export type LopuHistoryTurn = { role: 'user' | 'assistant'; text: string; added?: string };
 
 // A Lopu conversation in the messenger list-entry shape plus its own model
 // settings (`crystal.lopu`), so the client can adopt a chat's model/effort/
@@ -301,6 +303,7 @@ const assertOwnVaultProvider = async (viewerId: string, providerId: string | nul
 	!providerId || ownsPlanAdmission(ownedPlan, viewerId, providerId) || (await hasUserVaultProvider(viewerId, providerId)) ? null : fail(400, LOPU_PROVIDER_NOT_IN_VAULT_ERROR);
 
 export type LopuHistoryRow = {
+	added?: string;
 	crystal?: {
 		text?: unknown;
 		deletedAt?: unknown;
@@ -345,7 +348,7 @@ export const buildLopuHistory = (
 ): { history: LopuHistoryTurn[]; chars: number; truncated: boolean } => {
 	const limit = clampInt(opts.limit, DEFAULT_LOPU_HISTORY_TURNS, 1, MAX_LOPU_HISTORY_TURNS);
 	const maxChars = clampInt(opts.maxChars, LOPU_HISTORY_MAX_CHARS, 1, LOPU_HISTORY_MAX_CHARS);
-	const turns: Array<{ role: 'user' | 'assistant'; text: string; key: string | null; receipts: PublicLopuToolCall[] }> = [];
+	const turns: Array<{ role: 'user' | 'assistant'; text: string; key: string | null; receipts: PublicLopuToolCall[]; added: string }> = [];
 	for (const row of rowsOldestFirst) {
 		if (!row?.crystal || row.crystal.deletedAt || row.crystal.systemType) continue;
 		const text = typeof row.crystal.text === 'string' ? row.crystal.text : '';
@@ -357,9 +360,10 @@ export const buildLopuHistory = (
 		if (last && last.role === role) {
 			last.text += last.key && last.key === key ? text : `\n\n${text}`;
 			last.receipts.push(...receipts);
+			last.added += row.added ?? '';
 			continue;
 		}
-		turns.push({ role, text, key, receipts });
+		turns.push({ role, text, key, receipts, added: row.added ?? '' });
 	}
 	const kept = turns.slice(-limit);
 	let truncated = kept.length < turns.length;
@@ -371,17 +375,18 @@ export const buildLopuHistory = (
 		// Never emit a partial receipt if a caller chooses a tiny context budget.
 		const text = turn.text + (receiptText.length <= maxChars ? receiptText : '');
 		if (receiptText.length > maxChars) truncated = true;
+		const added = turn.added ? { added: turn.added } : {};
 		if (!text.trim()) continue;
 		if (chars + text.length > maxChars) {
 			if (!history.length) {
 				const tail = text.slice(-maxChars);
-				history.unshift({ role: turn.role, text: tail });
+				history.unshift({ role: turn.role, text: tail, ...added });
 				chars += tail.length;
 			}
 			truncated = true;
 			break;
 		}
-		history.unshift({ role: turn.role, text });
+		history.unshift({ role: turn.role, text, ...added });
 		chars += text.length;
 	}
 	return { history, chars, truncated };
@@ -477,7 +482,7 @@ export const stableLopuChatId = (viewerId: string, key: string) =>
 // and incoming shares open, found-or-created the way a DM with a person is.
 // Its id is stable per account, so concurrent opens converge on one chat.
 // Other creation keys are namespaced (`device-turn:`, `transcript:`,
-// `voice-capture:`), so this bare key cannot collide with them.
+// `voice-capture:`, `recording:`), so this bare key cannot collide with them.
 export const LOPU_DIRECT_CREATION_KEY = 'direct';
 export const lopuDirectChatId = (viewerId: string): string => stableLopuChatId(viewerId, LOPU_DIRECT_CREATION_KEY);
 
@@ -705,7 +710,7 @@ export const deleteLopuChat = async (viewerId: string, chatId: unknown, onlyWrit
 // against the user's own character cap, however many references there are.
 export const persistLopuUserTurn = async (
 	viewerId: string,
-	input: { chatId?: unknown; requestId?: unknown; text?: unknown; references?: string; attachmentIds?: string[]; unread?: boolean; continuation?: boolean; expectedProviderId?: string; writer: LopuWriter }
+	input: { chatId?: unknown; requestId?: unknown; text?: unknown; references?: string; attachmentIds?: string[]; unread?: boolean; continuation?: boolean; recordingJobId?: string; expectedProviderId?: string; writer: LopuWriter }
 ): Promise<LopuUserTurnResult> => {
 	const access = await resolveLopuChat(viewerId, input.chatId);
 	if ('ok' in access && access.ok === false) return access;
@@ -728,6 +733,7 @@ export const persistLopuUserTurn = async (
 	);
 	const things = await getThingsCollection();
 	const last = rows[rows.length - 1]!;
+	if (input.recordingJobId) Object.assign(last, { recordingJobId: input.recordingJobId });
 	try {
 		const transact = attachmentIds.length ? withHomeMongoTransaction : withMessengerStorageTransaction;
 		await transact(async (session) => {
@@ -880,12 +886,18 @@ export const loadLopuHistory = async (viewerId: string, chatId: unknown, opts: {
 	const rows = await things
 		.find(
 			{ thingtime: 'chat-message', targetId: chat.shareId, 'crystal.threadRootId': null, 'crystal.deletedAt': null, 'crystal.systemType': null, ...(await readIn(chat, opts.writer, opts.viewer)) } as any,
-			{ projection: { crystal: 1, createdAt: 1, shareId: 1, ownerId: 1 } }
+			{ projection: { crystal: 1, createdAt: 1, shareId: 1, ownerId: 1, recordingJobId: 1 } }
 		)
 		.sort({ createdAt: -1, shareId: 1 })
 		.limit(Math.min(limit * 8, 400))
 		.toArray();
 	for (const row of rows as any[]) if (Array.isArray(row.crystal?.lopu?.toolCalls)) row.crystal.lopu.toolCalls = await readableReceipts(row.crystal.lopu.toolCalls, opts.viewer);
+	const changedParts = new Set<string>();
+	for (const row of rows as any[]) if (row.recordingJobId && String(row.ownerId) === viewerId) {
+		const transcript = await transcriptForTurn(viewerId, row.recordingJobId);
+		row.added = transcript.text;
+		if (transcript.changed) for (const id of transcript.commentIds) changedParts.add(id);
+	}
 	const folded = buildLopuHistory([...(rows as LopuHistoryRow[])].reverse(), { limit, maxChars: LOPU_HISTORY_MAX_CHARS });
 	// Read relational attachments only from this already-authorized conversation:
 	// every file on the user turns in this history window, newest first, up to
@@ -903,7 +915,7 @@ export const loadLopuHistory = async (viewerId: string, chatId: unknown, opts: {
   // owner/chat. No imported messages, old results, grants or caller payloads.
   const latest = rows.find(row => row.ownerId === viewerId && historyRole(row as LopuHistoryRow) === 'assistant' && row.crystal?.externalSource?.access === 'lopu' && row.crystal?.externalSource?.provider === 'lopu' && row.crystal?.lopu?.segmentIndex === 0);
   const privateRow = latest ? await things.findOne({ shareId: latest.shareId, ownerId: viewerId, targetId: chat.shareId, thingtime: 'chat-message', 'crystal.deletedAt': null } as any, { projection: { secure: 1, createdAt: 1 } }) : null;
-  const readReferences = decodeLopuReadReferences(privateRow);
+  const readReferences = decodeLopuReadReferences(privateRow).filter(({ id }) => !changedParts.has(id));
 
 	return { ok: true, ...folded, readReferences, ...(attachments.length ? { attachmentIds: attachments.map(row => String(row.shareId)) } : {}) };
 };

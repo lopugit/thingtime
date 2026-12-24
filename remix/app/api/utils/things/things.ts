@@ -6298,7 +6298,7 @@ export const updateThing = async (
   viewerInput: string | Viewer,
   shareId: unknown,
   input: UpdateThingInput,
-  options: { ownerPostWrite?: boolean; appWritten?: AppWritten; ownProgramEdit?: (edit: UpdatedAction) => Promise<void>; replaceCrystal?: boolean; wholeAnswer?: boolean; recordsOwnHistory?: boolean; expectedUpdatedAt?: unknown; expectedAclRevision?: string | null; storageCloudWrite?: { expectedRevision: string | null; attachmentIds?: readonly unknown[] }; timeline?: { expectedHeadId: string; capture: ThingMutationCapture; beforeCommit?: (transaction: ThingWriteTransaction) => Promise<void> } } = {},
+  options: { ownerPostWrite?: boolean; appWritten?: AppWritten; ownProgramEdit?: (edit: UpdatedAction) => Promise<void>; ownerSaved?: string; replaceCrystal?: boolean; wholeAnswer?: boolean; recordsOwnHistory?: boolean; expectedUpdatedAt?: unknown; expectedAclRevision?: string | null; storageCloudWrite?: { expectedRevision: string | null; attachmentIds?: readonly unknown[] }; timeline?: { expectedHeadId: string; capture: ThingMutationCapture; beforeCommit?: (transaction: ThingWriteTransaction) => Promise<void> } } = {},
   app: AppLens = null
 ): Promise<Fail | { ok: true; thing: PublicThing; post: PublicPost | null }> => {
   const viewer = asViewer(viewerInput);
@@ -6667,6 +6667,7 @@ export const updateThing = async (
     : {};
   // recordsOwnHistory: see CreateThingHooks; the caller appends its own events for this change.
   const timelineCapture = doc.ownerId !== 'system' && !storageScope?.sandbox && !options.recordsOwnHistory ? options.timeline?.capture ?? newThingMutationCapture(viewer.id) : null;
+  if (timelineCapture?.source === 'api' && !options.timeline && !app && !viewer.pat && doc.ownerId === viewer.id) timelineCapture.ownerSaved = options.ownerSaved;
   let writeResult;
   let afterCommit: (() => Promise<void>)[] = [];
   try {

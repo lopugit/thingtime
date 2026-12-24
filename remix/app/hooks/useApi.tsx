@@ -91,7 +91,9 @@ const refreshRootData = () => {
 // GET helper mirroring useAsyncFetcher semantics: parses JSON and throws the
 // parsed payload on !ok so callers catch { ok: false, error } shapes.
 // Every call is recorded in the DevKit request log (method/path/status/ms).
-export type ThingRequestOptions = { signal?: AbortSignal; expectedDataPlane?: string | null; expectedActor?: string; expectedApiOrigin?: string; characterId?: string; storageMode?: 'cloud' };
+export type ThingRequestOptions = { signal?: AbortSignal; expectedDataPlane?: string | null; expectedActor?: string; expectedApiOrigin?: string; characterId?: string; storageMode?: 'cloud';
+  /** The hash of a comment's text that a person saves in the comment editor. Only that save passes it. */
+  ownerEdit?: string };
 const getJsonRequest = async (url: string, options?: ThingRequestOptions) => {
   if (url.startsWith('/api/v1/things')) ensureFoundPostBrowserIdentity();
   const started = performance.now();
@@ -1630,7 +1632,7 @@ export function useApi() {
               ...(args && 'attachmentIds' in args ? { attachmentIds: args.attachmentIds } : {})
             },
             { action: '/api/v1/things', method: 'PATCH', expectedActor: writeActor, expectedDataPlane,
-              expectedApiOrigin: writeOrigin, signal: options?.signal }
+              expectedApiOrigin: writeOrigin, signal: options?.signal, ownerEdit: options?.ownerEdit }
           );
         },
         [asyncFetcher, character]

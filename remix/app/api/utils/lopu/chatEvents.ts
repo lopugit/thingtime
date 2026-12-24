@@ -129,7 +129,7 @@ export type LopuChatEvent =
   | { type: 'thing'; id: string; kind: string; thing: unknown }
   | { type: 'navigate'; id: string; path: string }
   | ({ type: 'confirm'; id: string; name: string } & LopuConfirmRequest)
-  | { type: 'error'; message: string; retryable: boolean }
+  | { type: 'error'; message: string; retryable: boolean; code?: 'model-input-full' }
   | {
       type: 'done'; continuationSafe?: boolean; recoveryFailures?: number;
       assistantMessageId: string;

@@ -16,6 +16,8 @@ import { listAiModels, resolveLopuModelChoice } from '~/api/utils/ai/models';
 import { isAiModelEffort } from '~/api/utils/ai/modelsCore';
 import { LOPU_TEST_MODEL_ID } from '~/api/utils/ai/pricing';
 import { getScopedActor, scopedActorLive, type ScopedActor } from '~/api/utils/auth/scopedUser';
+import { LOPU_TURN_LIMIT_CODE } from '~/api/utils/lopu/accessCore';
+import { sentTranscript } from '~/api/utils/lopu/transcriptCheck';
 import { patScopeCovers } from '~/api/utils/auth/patScopes';
 import { viewerOf } from '~/api/utils/things/things';
 import { chatReach } from '~/api/utils/lopu/credentialReach';
@@ -242,7 +244,7 @@ export const action = async ({ request }: { request: Request }) => {
 // Internal entry point for an explicitly requested recording handoff. The
 // public action always authenticates above; no caller-supplied user is accepted.
 // `actor` is null for a turn of the owner's own.
-export const replyAsUser = async (request: Request, user: ScopedActor['user'] | null, execution: { actor: ScopedActor | null; scheduled?: boolean; resolveActionActor?: ResolveActionActor }) => {
+export const replyAsUser = async (request: Request, user: ScopedActor['user'] | null, execution: { actor: ScopedActor | null; scheduled?: boolean; resolveActionActor?: ResolveActionActor; recording?: { jobId: string; transcript: string } }) => {
   if (request.method !== 'POST') return json({ ok: false, error: 'Method not allowed' }, { status: 405 });
   if (request.headers.get('X-Thingtime-Device-Inference') === '1') return json({ ok: false, error: 'Open this conversation on the device that owns its connection.' }, { status: 409, headers: { 'Cache-Control': 'private, no-store' } });
   if (!user) return json({ ok: false, error: 'Sign in to talk to Lopu' }, { status: 401 });
@@ -253,7 +255,7 @@ export const replyAsUser = async (request: Request, user: ScopedActor['user'] | 
   const limit = await enforceRateLimit(request, 'lopu.chat', `user:${user.id}`, { failClosed: true });
   if (!limit.allowed) {
     return json(
-      { ok: false, error: limit.unavailable ? 'Lopu cannot check its rate limit right now — try again shortly' : 'Lopu needs a breather — try again in a few minutes 🦄' },
+      { ok: false, error: limit.unavailable ? 'Lopu cannot check its rate limit right now — try again shortly' : 'Lopu needs a breather — try again in a few minutes 🦄', ...(limit.unavailable ? {} : { code: LOPU_TURN_LIMIT_CODE }) },
       rateLimitedResponseInit(limit)
     );
   }
@@ -457,7 +459,7 @@ export const replyAsUser = async (request: Request, user: ScopedActor['user'] | 
     };
     let userTurn: Awaited<ReturnType<typeof persistLopuUserTurn>>;
     try {
-      userTurn = await persistLopuUserTurn(user.id, { chatId, requestId: input.requestId, text: input.text, ...(linkedReferences ? { references: linkedReferences } : {}), attachmentIds: input.attachmentIds, unread: execution.scheduled, continuation: !!input.continueFromRequestId, writer });
+      userTurn = await persistLopuUserTurn(user.id, { chatId, requestId: input.requestId, text: input.text, ...(linkedReferences ? { references: linkedReferences } : {}), attachmentIds: input.attachmentIds, unread: execution.scheduled, continuation: !!input.continueFromRequestId, ...(execution.recording ? { recordingJobId: execution.recording.jobId } : {}), writer });
     } catch (error) {
       await discardCreated();
       throw error;
@@ -529,7 +531,7 @@ export const replyAsUser = async (request: Request, user: ScopedActor['user'] | 
             chatId: persistedChatId,
             userMessageId,
             requestId: input.requestId,
-            text: input.text + lopuReferenceContext(references) + attachedContent.text,
+            text: input.text + (execution.recording ? sentTranscript(execution.recording.transcript) : '') + lopuReferenceContext(references) + attachedContent.text,
             media: attachedContent.media,
             history,
             readReferences: loaded.ok ? loaded.readReferences : undefined,

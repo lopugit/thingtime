@@ -47,7 +47,7 @@ export const createDeviceTurnAction = (deps = dependencies) => async ({ request 
     }
     const history = existing ? await deps.loadLopuHistory(user.id, existing.chat.id, { writer: null, viewer: { id: user.id } }) : null;
     if (history?.ok === false) return fail(history.status, history.error);
-    return json({ ok: true, history: history?.history ?? [] }, { headers });
+    return json({ ok: true, history: (history?.history ?? []).map(({ role, text, added }) => ({ role, text: text + (added ?? '') })) }, { headers });
   }
 
   if (typeof body.answer !== 'string' || !body.answer.trim())

@@ -1,3 +1,4 @@
+import { OWNER_EDIT_HEADER } from '~/utils/ownerEdit';
 import { useCharacterScope, CHARACTER_HEADER } from '~/components/Characters/CharacterScope';
 import { aiTaskFetch } from '~/components/Lopu/aiTasks.client';
 import { useCallback, useRef, useState } from 'react';
@@ -22,7 +23,7 @@ export function useAsyncFetcher() {
   const submit = useCallback(
     async (
       data,
-      opts: { action: string; method?: string; encType?: string; signal?: AbortSignal; errorContext?: string; expectedActor?: string; expectedApiOrigin?: string; characterId?: string; expectedDataPlane?: string | null }
+      opts: { action: string; method?: string; encType?: string; signal?: AbortSignal; errorContext?: string; expectedActor?: string; expectedApiOrigin?: string; characterId?: string; expectedDataPlane?: string | null; ownerEdit?: string }
     ) => {
       const nextOpts = { ...defaultOpts, ...opts };
       const headers = new Headers();
@@ -37,6 +38,7 @@ export function useAsyncFetcher() {
       }
       const expectedApiOrigin = nextOpts.expectedApiOrigin && await requestApiOrigin(nextOpts.expectedApiOrigin);
       if (expectedApiOrigin) headers.set('X-Thingtime-Expected-Api-Origin', expectedApiOrigin);
+      if (nextOpts.ownerEdit) headers.set(OWNER_EDIT_HEADER, nextOpts.ownerEdit);
       if (nextOpts.expectedActor) headers.set('X-Thingtime-Expected-Actor', nextOpts.expectedActor);
       let body: BodyInit | undefined;
 

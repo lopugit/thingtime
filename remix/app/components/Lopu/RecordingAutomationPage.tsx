@@ -5,13 +5,14 @@ import { Link } from 'react-router';
 import { PageHeader, PageShell } from '~/components/Layout/PageShell';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useLopu } from './useLopu';
-import { DEFAULT_RECORDING_SETTINGS, type RecordingSettings } from '~/api/utils/lopu/recordingsCore';
+import { DEFAULT_RECORDING_SETTINGS, TRANSCRIPT_CHANGED, type RecordingSettings } from '~/api/utils/lopu/recordingsCore';
 import { supportsRecordingAutomation, supportsPersonalRecordingSettings, supportsSavedRecordings } from './recordingsCapabilities';
 import { parseRecordingReference } from './recordingReference';
 import { thingIdOf } from '../Sharing/urlNames.client';
 import type { RecordingConnectionChoice } from '~/api/utils/lopu/recordingsConnections';
 import type { PersonalRecordingDevice } from '~/api/utils/lopu/personalRecordingDevices';
 import { PersonalRecordingSetup } from './PersonalRecordingSetup';
+import { RecordingHandoff, canSendRecordingAgain } from './RecordingHandoff';
 import { RecordingTranscript } from '../Attachments/RecordingTranscript';
 import { PersistedThingMenu } from '../Thingtime/ContextMenu/PersistedThingMenu';
 import { supportsThingActions } from './recordingsCapabilities';
@@ -30,6 +31,7 @@ type RecordingData = {
 		status: string;
 		runtimeDeviceId?: string | null;
 		handoffStatus: string | null;
+		handoffReason?: string | null;
 		handoffChatId: string | null;
 		error: string | null;
 		attempts: number;
@@ -461,10 +463,10 @@ export function RecordingAutomationPage() {
 											<Badge>{job.status}</Badge>
 											<Badge>{job.runtimeDeviceId ? 'Personal device' : 'AI providers'}</Badge>
 											<PersistedThingMenu id={job.postId} label={`Actions for ${job.filename}`}
-												handoffDisabled={busy || !settings.enabled || !!job.handoffStatus} onChanged={() => void load()} />
+												handoffDisabled={busy || !settings.enabled || !canSendRecordingAgain(job)} onChanged={() => void load()} />
 										</Flex>
-										<RecordingTranscript attachmentId={job.attachmentId} compact />
-										{job.handoffStatus && <Text fontSize="sm" mt={2}>Lopu: {job.handoffStatus}. {job.handoffChatId && <Link to={`/lopu/${encodeURIComponent(job.handoffChatId)}`}>Open conversation →</Link>}</Text>}
+										{job.handoffStatus === 'needs-attention' && job.handoffReason === TRANSCRIPT_CHANGED ? null : <RecordingTranscript attachmentId={job.attachmentId} compact />}
+										<RecordingHandoff job={job} busy={busy || !settings.enabled} onSend={() => void change({ op: 'send-to-lopu', postId: job.postId })} onUsed={() => void load()} />
 										{job.error ? (
 											<Text fontSize="sm" mt={1}>
 												{job.error}

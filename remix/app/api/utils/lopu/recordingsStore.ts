@@ -263,6 +263,7 @@ export const listRecordingAutomation = async (ownerId: string, readable?: Readab
 			status: job.crystal.status,
 			runtimeDeviceId: job.runtimeDeviceId || null,
 			handoffStatus: job.crystal.handoffStatus || null,
+			handoffReason: job.crystal.handoffReason || null,
 			handoffChatId: job.crystal.handoffChatId || null,
 			attempts: job.crystal.attempts,
 			error: job.crystal.error || null,
