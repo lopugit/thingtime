@@ -4,7 +4,7 @@ import type { PageDelegation } from '~/api/utils/actions/delegatedRun';
 import { isCivilTime } from '~/schemas/civilDates';
 import { CONTENT_EXECUTION_READ_REQUIREMENTS } from '~/backups/contentCreation';
 import { requiresCollectionPagingContract } from './savedCollectionContract';
-import { APP_PAGE_RUNTIME_REQUIREMENTS, usesAppPageRuntime, APP_VIEWPORT_REQUIREMENTS, AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, PAGE_COLLECTION_REQUIREMENTS, LIST_WINDOW_REQUIREMENTS, usesListWindows, BUILDER_PARITY_REQUIREMENTS, usesBuilderParity, EFFECT_POINTER_REQUIREMENTS, usesEffectPointerTriggers, EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS, usesExpandedTemplateBlocks, THING_ARGUMENT_REQUIREMENTS, usesThingArguments, PASSIVE_SOURCE_REQUIREMENTS, SOURCE_INPUT_REFERENCE_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesPageCollections, usesPassiveSource, usesSourceInputReferences } from '~/schemas/authoredControls';
+import { MARKER_OVERLAP_REQUIREMENTS, usesMarkerOverlap, APP_PAGE_RUNTIME_REQUIREMENTS, usesAppPageRuntime, APP_VIEWPORT_REQUIREMENTS, AUTHORED_CONTROL_REQUIREMENTS, COMPONENT_ARGUMENT_BINDING_REQUIREMENTS, PAGE_COLLECTION_REQUIREMENTS, LIST_WINDOW_REQUIREMENTS, usesListWindows, BUILDER_PARITY_REQUIREMENTS, usesBuilderParity, EFFECT_POINTER_REQUIREMENTS, usesEffectPointerTriggers, EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS, usesExpandedTemplateBlocks, THING_ARGUMENT_REQUIREMENTS, usesThingArguments, PASSIVE_SOURCE_REQUIREMENTS, SOURCE_INPUT_REFERENCE_REQUIREMENTS, usesAuthoredControls, usesComponentArgumentBindings, usesPageCollections, usesPassiveSource, usesSourceInputReferences } from '~/schemas/authoredControls';
 import { hasLiveSourceBinding } from '~/schemas/liveSources';
 import { BUILDER_SAVE_REQUIREMENTS, requiresEditableBlockContract, requiresEditableIntrinsicContract } from './webpageBlocks';
 import { bindingsForBlocks } from '../../timeline/componentBindings';
@@ -573,6 +573,10 @@ export const useWebpageDraft = (target: WebpageTarget | null, options?: UseWebpa
 				if (usesExpandedTemplateBlocks(blocks)) {
 					await requireThingtimeCapability(writeFeature, EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS[writeFeature]);
 					await requireThingtimeCapability('api.webpages-resolve', EXPANDED_TEMPLATE_BLOCK_REQUIREMENTS['api.webpages-resolve']);
+				}
+				if (usesMarkerOverlap(blocks)) {
+					await requireThingtimeCapability(writeFeature, MARKER_OVERLAP_REQUIREMENTS[writeFeature]);
+					await requireThingtimeCapability('api.webpages-resolve', MARKER_OVERLAP_REQUIREMENTS['api.webpages-resolve']);
 				}
 				// Argument values that are Things or lists, and untyped arguments.
 				if (usesThingArguments(blocks)) await requireThingtimeCapability(writeFeature, THING_ARGUMENT_REQUIREMENTS[writeFeature]);
