@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { randomUUID } from 'node:crypto';
-import { createThing, deleteThing, fail, isFail, type Viewer, type Fail } from '../things/things';
+import { createThing, deleteThing, fail, isFail, withThingLink, type Viewer, type Fail, type ThingDoc } from '../things/things';
 import { type SharedComposition } from './sharedComposition';
 import { rewriteComposition, rewriteCopiedActionIds, copiedThingId } from './forkCompositionCore';
 import { rewriteCopiedAttachmentReferences, bindCopiedTemplateMedia } from './forkMediaCore';
@@ -10,7 +10,7 @@ import { MAX_ATTACHMENTS_PER_TARGET } from '../attachments/attachmentStore';
 import { listForkBoundMedia } from './forkBoundMedia';
 import { resolveForkComposition } from './forkComments';
 
-type ForkDependencies = {
+export type ForkDependencies = {
 	create: typeof createThing;
 	remove: typeof deleteThing;
 	copyFile: typeof copySharedAttachment;
@@ -23,13 +23,27 @@ type ForkDependencies = {
 	revalidate: (viewer: Viewer, id: string) => Promise<SharedComposition | Fail>;
 	uuid: () => string;
 };
-const production: ForkDependencies = { create: createThing, remove: deleteThing, copyFile: copySharedAttachment,
+export const production: ForkDependencies = { create: createThing, remove: deleteThing, copyFile: copySharedAttachment,
 	removeFile: deleteAttachment, bind: createReadyAttachmentPostInsertHook, listBoundFiles: listForkBoundMedia, uuid: randomUUID,
 	inspect: inspectReadyAttachmentsForPost, inspectComment: inspectReadyAttachmentsForComment,
 	bindComment: createReadyAttachmentCommentInsertHook,
 	revalidate: resolveForkComposition };
 
-export const forkComposition = async (viewer: Viewer, composition: SharedComposition, deps: ForkDependencies = production): Promise<Fail | { ok: true; id: string; copied: number; ids: string[]; filesCopied: number }> => {
+/** What copying a whole app adds to copying one Thing with its parts. */
+export type ForkPlan = {
+	/** The Thing through which this person may read a part and its files. */
+	readRoot: (docId: string) => string;
+	/** The new folders, each one after the folder it is in. */
+	folders: (ids: ReadonlyMap<string, string>) => { shareId: string; folderId?: string; crystal: Record<string, unknown> }[];
+	/** The new id for each old folder, so an Action that saves in one saves in the copy. */
+	folderIds: ReadonlyMap<string, string>;
+	/** The new folder for a part. */
+	folderFor: (docId: string) => string;
+	/** The last change to a part's copied content. */
+	finish: (doc: ThingDoc, crystal: Record<string, any>, ids: ReadonlyMap<string, string>) => Record<string, any>;
+};
+
+export const forkComposition = async (viewer: Viewer, composition: SharedComposition, deps: ForkDependencies = production, plan?: ForkPlan): Promise<Fail | { ok: true; id: string; copied: number; ids: string[]; filesCopied: number }> => {
 	if (!viewer?.id) return fail(401, 'Sign in to copy this app');
 	const sourceDocs = [...composition.docs.values()];
 	const docs = sourceDocs.filter(doc => !doc.thingtime.includes('attachment'));
@@ -38,6 +52,7 @@ export const forkComposition = async (viewer: Viewer, composition: SharedComposi
 		if (!composition.references.has(ref)) return fail(403, 'A referenced dependency is unavailable. Ask the owner to repair its sharing before copying.');
 	}
 	const ids = new Map(docs.map((doc) => [doc.shareId, copiedThingId(deps.uuid())]));
+	for (const [from, to] of plan?.folderIds || []) ids.set(from, to);
 	const suffix = deps.uuid().slice(0, 8);
 	const created: string[] = [];
 	const files = new Map<string, string>();
@@ -107,7 +122,9 @@ export const forkComposition = async (viewer: Viewer, composition: SharedComposi
 			if (abort.signal.aborted) throw new Error('The copy timed out');
 			const target = composition.docs.get(targets.get(id)!);
 			const purpose = target?.thingtime.includes('comment') ? 'comment' : 'post';
-			const result = await deps.copyFile({ ...viewer, sharedRoot: composition.root.shareId }, id, abort.signal, purpose);
+			// Its files are read through the same link as the Thing itself.
+			const root = plan ? plan.readRoot(targets.get(id)!) : composition.root.shareId;
+			const result = await deps.copyFile({ ...withThingLink(viewer, root), sharedRoot: root }, id, abort.signal, purpose);
 			if (isFail(result) && optional.has(id) && [403, 404].includes(result.status)) continue;
 			if (isFail(result)) throw new Error(result.error);
 			files.set(id, result.id);
@@ -115,6 +132,11 @@ export const forkComposition = async (viewer: Viewer, composition: SharedComposi
 		}
 		const crystals = rewriteMedia(files);
 		await revalidate();
+		for (const folder of plan?.folders(ids) || []) {
+			const result = await deps.create(viewer.id, { ...folder, thingtime: ['folder'], acl: ['tt:user'] }, viewer);
+			if (isFail(result)) throw new Error(result.error);
+			created.push(result.doc.shareId);
+		}
 		for (const doc of docs) {
 			if (abort.signal.aborted) throw new Error('The copy timed out');
 			let crystal = rewriteComposition(doc.thingtime, crystals.get(doc.shareId)!, (kind, ref) => {
@@ -139,14 +161,15 @@ export const forkComposition = async (viewer: Viewer, composition: SharedComposi
 			if (comment && !ids.has(doc.targetId!)) throw new Error('A comment has an unavailable parent');
 			// Copies belong to a private library, not the source community.
 			if (doc.thingtime.includes('post')) { delete crystal.subspaceId; delete crystal.flairId; }
-			const result = await deps.create(viewer.id, { ...(comment ? { targetId: ids.get(doc.targetId!) } : {}), shareId: ids.get(doc.shareId), thingtime: doc.thingtime, crystal, extended: doc.extended, acl: ['tt:user'], tags: doc.tags }, viewer, null,
+			if (plan) crystal = plan.finish(doc, crystal, ids);
+			const result = await deps.create(viewer.id, { ...(comment ? { targetId: ids.get(doc.targetId!) } : {}), ...(plan ? { folderId: plan.folderFor(doc.shareId) } : {}), shareId: ids.get(doc.shareId), thingtime: doc.thingtime, crystal, extended: doc.extended, acl: ['tt:user'], tags: doc.tags }, viewer, null,
 				{ appWritten: doc.appWritten, postAttachments: { hasAny: inspected.hasAny, hasVisual: inspected.hasVisual },
 					...(boundFiles.length ? { afterInsert: (comment ? deps.bindComment : deps.bind)(boundFiles) } : {}) });
 			if (isFail(result)) throw new Error(result.error);
 			created.push(result.doc.shareId);
 		}
 		await revalidate();
-		return { ok: true, id: ids.get(composition.root.shareId)!, copied: created.length, ids: created, filesCopied: files.size };
+		return { ok: true, id: ids.get(composition.root.shareId)!, copied: docs.length, ids: created, filesCopied: files.size };
 	} catch (error) {
 		abort.abort();
 		let cleanupFailed = false;

@@ -124,6 +124,7 @@ const ThingPreviewBox = ({
 export type ThingsItemAction =
   | 'pin' | 'unpin' | 'reorder-pins'
   | 'share-preview'
+  | 'copy-app'
   | 'history'
   | 'send-to-lopu'
   | 'open'

@@ -100,6 +100,59 @@ free sign-ups (10 per 15 minutes):
       and a password vault shared with Outer stays closed to Inner's members.
 - [ ] Desktop and 390 px, light and dark, and keyboard only: every tick has a
       visible focus ring, and long names wrap.
+## Copy this app: a whole app without its data (2026-12-24)
+
+Automated: `test:actions` (the rule for definitions and rows, the refusal list,
+the copy), `test:webpages` (`copyApp.test.ts`), `test:things` (the menus) and
+`test:copy-app:integration`. The last one uses the set-up of "Run grants" below
+with `COPY_APP_TEST_BASE` and 4 accounts. Copies are limited to 12 per minute.
+`COPY_APP_PARTS=300` also times a larger copy.
+
+Manual, with two synthetic accounts, an app folder with two pages, an Action
+that nothing uses, a saved row in the folder and a page with a daily automatic
+run:
+
+- [ ] **Copy this app** is on the menu of the app folder and of its pages: in
+      Things, on `/thing/<id>`, in the Builder's page settings and in the
+      navigation logo's page menu on `/p/<id>`. It is not on a Component, on an
+      ordinary folder or on several selected Things.
+- [ ] The dialog counts the parts, says that saved data stays behind and leaves
+      the automatic runs unticked. **Copy app** opens the copied page.
+- [ ] The copy is a new private folder that has the unused Action and no rows.
+      Save something: it lands in a new app data folder, and the original does
+      not change.
+- [ ] Copy the copy: the second copy is empty too.
+- [ ] No data Thing is in the copy: not a row whose schema is archived, not one
+      whose schema is only a label, and not one without a schema.
+- [ ] A Component that shows `{result.<schema id>.title}` shows the title in the
+      copy, and a page text with a full page id names the copied page.
+- [ ] Archive a folder of the app that holds a private draft. The copy works and
+      leaves the draft out. A part in that folder that a page uses comes along.
+- [ ] An Action that saves in a private subfolder saves in a folder of the copy,
+      and that folder is not called what the author called it.
+- [ ] Share the app folder by link, with everything in it, and choose a start
+      page that links to the other pages. A second person can copy it from the
+      folder, with the files that its pages show. From one of its pages the
+      dialog says that some parts are shared only by link.
+- [ ] Add a page that is shared by link and that nothing links to, and one that
+      only that page links to. The dialog says "2 parts that are shared only by
+      link are not included." without a name or id, and the copy does not have
+      them. Link to the first one from the start page, by `/p/<page key>` or by
+      id: both are copied. The owner's own copy always has everything.
+- [ ] Remove the start page from the folder. The second person's copy is refused
+      and the dialog asks for a start page.
+- [ ] Take one Action out of the sharing. The dialog says "1 Action in this app
+      is not shared with you." without its name, offers only **Close**, and
+      nothing is written.
+- [ ] Put another person's private Component and private Action on a page of the
+      app. The copy is refused with one line for each, also when that person
+      shares them with the copier but not with the page's author, and nothing is
+      left in the copier's Things. Shared with everyone, they are copied.
+- [ ] Signed out, the menu item leads to sign-in. Going back while the dialog is
+      open closes it.
+- [ ] Desktop and 360 px, light and dark, and keyboard only: one frame, one
+      primary button, a visible focus ring, and a long refusal list scrolls.
+
 ## App data folder: each person's own data (2026-12-23)
 
 Automated: `test:acl:relational`, `test:actions`, `test:webpages` and
@@ -820,7 +873,8 @@ Run `npm --prefix remix run test:chatgpt`, `test:api-capabilities`,
 
 - [ ] Open an owned private page with an activation binding on desktop and mobile. Ensure today's record once across refresh, reload and simultaneous tabs; an existing record keeps its edits. Verify the configured timezone's civil midnight and a manual selection made while startup is in flight. Deep links keep their selection.
 - [ ] Turn automatic setup off and reopen; no new record or selection. In Builder edit and preview, a historical branch, a shared account and signed out, no activation starts. Confirm a transient error leaves the page usable and one explicit retry uses the same civil key. Scroll to the bottom at both widths and check the inline state for overflow.
-- [ ] Run `test:webpages`, `test:schemas`, `test:api-capabilities` and the isolated `scripts/webpage-activation.browser.mjs` fixture; also verify the Action and ensure behavior through the real disposable HTTP API.
+- [ ] Count the source reads of a first load in the network panel. Each source is read once when the activation only reads; a source that names a `queryResult` key, or is listed in `readAfter`, reads after the run and shows its last content until then. With an activation that writes and no `readAfter`, every other source is read again. Repeat with a failing activation, a timeout and a deep link that sets the key: the page draws each time.
+- [ ] Run `test:webpages`, `test:schemas`, `test:api-capabilities` and the isolated `scripts/webpage-activation.browser.mjs` fixture (activation flow and source reads); also verify the Action and ensure behavior through the real disposable HTTP API.
 
 ## Builder Thing navigation (2026-10-29)
 
@@ -10423,12 +10477,26 @@ reactions, custom emojis, generic-things escape hatches). Then in a browser:
       runs do not change, and a copy uses its own Actions. A control whose Action
       is chosen by a value: only the owner adds it or changes that value (403
       with what to do), and every other edit beside it gets 200.
+- [ ] A stored reference means the owner's own Thing or Thingtime's, then the
+      name, then the id of another person's Thing. Run
+      `nameLookups.integration.test.ts` on the same stack (with
+      `TT_SHARED_ADMIN_COOKIE` for the built-in pages): Actions, schemas,
+      Components and pages, for the owner, another person and a signed-out
+      reader; a new Thing whose id is a public or built-in name answers 409. When
+      the reader or token may not use the Thing that holds the name, the
+      reference is missing. Open `/actions/<name>`: the Action that is shown is
+      the one that Run starts. `test:copy-app:integration`: the copy takes the
+      parts of the app's owner, and starts no Action of another person.
 - [ ] A shared page includes only what its authors and its visitor can read. Run
       `sharedMembership.integration.test.ts` on the same stack: a page's own
       private parts, a public Component and group-shared Things still work for a
       visitor, a private Thing of somebody else gives "Thing not found", and the
       other parts of the page still draw for the visitor, the author and a
       signed-out visitor. Remove one author's access: the next run stops.
+- [ ] A shared page does not read the database once per part. Run
+      `sharedPageReads.integration.test.ts` on the same stack, with
+      `TT_SHARED_TEST_MONGO` set to that stack's own database: it counts the
+      reads of a page load and an Action run for four kinds of page.
 - [ ] A copied app uses its own Things. The same integration test copies a small
       app as a second account, then copies the copy: requests, expressions and
       argument defaults in its Actions hold the copied ids, rows are saved under
@@ -12647,6 +12715,9 @@ Manual (signed in, after `POST /api/v1/admin/webpages/seed-demos`):
   dialogs sharing that Action, only the open dialog may restore trigger focus.
 
 - Type text and spaces in a dialog opened from a menu: menu keyboard handling must not intercept modal input or move its focus.
+- On macOS, right-click a `contextMenu` target and release at once, in the middle
+  of the page and near the bottom and right edges. The menu stays open after the
+  release, and a later click outside closes it.
 ### Web Platform ECMAScript receivers (2026-09-27)
 
 - Run the receiver/prototype programs in the served opaque browser runtime.

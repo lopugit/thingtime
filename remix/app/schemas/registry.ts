@@ -1579,7 +1579,7 @@ const webpageSchema: ThingtimeSchema = {
 		{ name: 'forkOf', type: 'string', required: false, description: 'shareId of the webpage this one was forked from (provenance only).' },
 		{ name: 'previewBg', type: 'string', required: false, description: 'Optional CSS background for the page canvas.' },
 		{ name: 'viewport', type: 'string', required: false, description: '"app" fills the area under the top bar, hides the footer and lets only the page’s own blocks scroll. Absent: an ordinary scrolling page.' },
-		{ name: 'activationAction', type: 'record', required: false, description: 'Optional owner-only Action to run when a saved private page opens or its configured civil date changes.' },
+		{ name: 'activationAction', type: 'record', required: false, description: 'Optional owner-only Action to run when a saved private page opens or its configured civil date changes. Its readAfter lists the Actions of the sources that depend on it.' },
 		{
 			name: 'blocks',
 			type: 'record',

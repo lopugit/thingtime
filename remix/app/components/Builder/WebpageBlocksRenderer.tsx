@@ -730,6 +730,7 @@ const useBlockSource = (block: WebpageBlock, argValues: Record<string, unknown>,
 	const collection = block.source?.collection;
 	const cursorPages = collection && block.source ? collectionSource({ ...collection, action: block.source.action }) : null;
 	return useThingSource({ source: block.source, cacheId: block.id, argValues, interactive, executionHeld,
+		written: { inputs: block.source?.inputs, bindings: block.argBindings },
 		cursorPages: cursorPages ?? undefined, collectionMinimum: collection ? PAGE_COLLECTION_REQUIREMENTS['api.webpages-resolve'] : undefined });
 };
 

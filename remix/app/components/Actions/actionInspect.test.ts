@@ -11,6 +11,7 @@ import {
 	deriveRequiredCapabilities,
 	describeActionStep,
 	runInputDescriptorsOf,
+	actionForKey,
 	selectActionByKey
 } from './actionInspect.ts';
 
@@ -224,6 +225,18 @@ test('selectActionByKey: id wins, then the latest actionKey revision', () => {
 	assert.equal(selectActionByKey([unversioned, v1], 'send'), v1);
 	assert.equal(selectActionByKey([other], 'send'), null);
 	assert.equal(selectActionByKey([], 'send'), null);
+});
+
+test('actionForKey: one\'s own Action with that key is shown before another person\'s Action with that id', () => {
+	const make = (id: string, actionKey: string, owner?: string, version = 1) => ({ id, crystal: { actionKey, version }, ...(owner ? { author: { id: owner } } : {}) }) as any;
+	const theirs = make('send', 'other', 'them'), own = make('a1', 'send', 'me'), newer = make('a2', 'send', 'me', 2), system = make('action-send', 'send');
+	assert.equal(actionForKey([theirs, own], 'send', 'me'), own);
+	assert.equal(actionForKey([theirs, own, newer], 'send', 'me'), newer);
+	assert.equal(actionForKey([theirs], 'send', 'me'), theirs, 'a link to another person\'s Action');
+	assert.equal(actionForKey([theirs, make('b1', 'send', 'them')], 'send', null), theirs);
+	assert.equal(actionForKey([make('b1', 'send', 'them')], 'send', 'me'), null, 'another person\'s key means nothing here');
+	assert.equal(actionForKey([make('send', 'x', 'me'), own], 'send', 'me')!.id, 'send', 'one\'s own id');
+	assert.equal(actionForKey([system, make('a3', 'action-send', 'me')], 'action-send', 'me'), system);
 });
 
 // A composing action cannot assert absolute negatives about code it never
