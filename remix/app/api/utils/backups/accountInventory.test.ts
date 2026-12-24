@@ -20,6 +20,7 @@ import { BSON } from 'mongodb';
 import test from 'node:test';
 import { randomUUID, createHash } from 'node:crypto';
 import { createAccountInventoryProducer } from './accountInventory';
+import { aclEntryId, type GrantFamily } from '../things/relationalAcl';
 import { captureBackup, sealBackup, openBackupItem, type BackupObjectStore } from './portableBackup';
 
 test('supported-content selection records managed/control exclusions without exporting their envelopes', async () => {
@@ -37,6 +38,26 @@ test('supported-content selection records managed/control exclusions without exp
 	for (const bytes of f.objects.values()) assert.ok(!Buffer.from(bytes).toString().includes('NEVER_EXPORT_CONTROL'));
 	const strict = fixture(0); strict.source.push({ shareId: 'job', ownerId: 'owner', thingtime: ['backup-job'], secure: 'NEVER_EXPORT_CONTROL' });
 	await strict.run(); assert.equal(strict.json('plan/0.json').items[0].snapshot.value.reason, 'live-worker-authority');
+});
+
+test('an account with access rows is backed up and the rows stay out', async () => {
+	// Real ids of access rows: one person, a shut out person and a token.
+	const rows = [
+		['', 'tt:user/bob'],
+		['', '-tt:user/bob.smith/write'],
+		['token', 'tt:token/22222222-2222-4222-8222-222222222222'],
+		['run', 'tt:group/33333333-3333-4333-8333-333333333333']
+	].map(([family, entry]) => aclEntryId('thing-00000', '11111111-1111-4111-8111-111111111111', entry, (family || 'audience') as GrantFamily));
+	for (const selection of ['strict-account', 'supported-content'] as const) {
+		const f = fixture(1, selection);
+		for (const shareId of rows) f.source.push({ shareId, ownerId: 'owner', thingtime: ['acl-entry'], crystal: { entry: 'NEVER_EXPORT_ENTRY' } });
+		f.source.sort((a, b) => (a.shareId < b.shareId ? -1 : 1));
+		await f.run();
+		const items = f.json('plan/0.json').items.filter((item: any) => rows.includes(item.thingId));
+		assert.equal(items.length, rows.length);
+		for (const item of items) assert.equal(item.snapshot.adapter, 'backup-source-exclusion');
+		for (const bytes of f.objects.values()) assert.ok(!Buffer.from(bytes).toString().includes('NEVER_EXPORT_ENTRY'));
+	}
 });
 
 function fixture(count = 300, selection: 'strict-account' | 'supported-content' = 'strict-account') {

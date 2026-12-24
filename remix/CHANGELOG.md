@@ -13,6 +13,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-24: **An account that shares Things can be backed up again.** A backup
+  stopped with "Account inventory identity is ambiguous" when a Thing had an
+  access entry for a person, a group or a token, because the id of such an
+  entry holds a slash. The entry stays out of the backup, as before.
+  **Claude (AI)**
 - 2026-12-24: **Map markers stay while their source reads again.** After any
   Action, a map whose source has several pages dropped to the first page and
   filled up again. It now keeps the complete result until the new read ends,
