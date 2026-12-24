@@ -1,3 +1,4 @@
+import { setItemMakingRoom } from '../../hooks/localCache';
 import React from 'react';
 
 import { useThingtime } from '../Thingtime/useThingtime';
@@ -105,7 +106,7 @@ export const ThemeHost = () => {
 		if (snapshotTimerRef.current) clearTimeout(snapshotTimerRef.current);
 		snapshotTimerRef.current = setTimeout(() => {
 			try {
-				window.localStorage.setItem(TT_THEME_SNAPSHOT_KEY, JSON.stringify(vars));
+				setItemMakingRoom(window.localStorage, TT_THEME_SNAPSHOT_KEY, JSON.stringify(vars));
 			} catch (error) {
 				// localStorage unavailable (private mode) — pre-paint just skips
 			}

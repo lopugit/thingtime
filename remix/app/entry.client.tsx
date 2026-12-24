@@ -12,6 +12,7 @@ import {
 import { ClientStyleContext } from './Providers/Chakra/emotionContext';
 import { router } from './routes';
 import { PersistedThingMenuLoaderContext } from './components/Thingtime/ContextMenu/PersistedThingContextMenu';
+import { removeRetiredLocalCaches } from './hooks/localCache';
 import { bindRootIdentityChannel, rootIdentity } from './utils/rootIdentity';
 import {
   clearStaleChunkReloadGuard,
@@ -72,6 +73,9 @@ const root = document.getElementById('root');
 if (!root) {
   throw new Error('Thingtime root element was not found.');
 }
+
+// Before the first render, so page state has room to save.
+removeRetiredLocalCaches();
 
 createRoot(root).render(
   <React.StrictMode>

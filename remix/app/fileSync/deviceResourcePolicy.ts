@@ -1,3 +1,4 @@
+import { setItemMakingRoom } from '../hooks/localCache';
 import type { FileSyncResourceLimits } from './configuration';
 import { SyncResourceGovernor } from './resourceGovernor';
 
@@ -19,7 +20,7 @@ export function readDeviceSyncResourcePolicy(key: string): DeviceSyncResourcePol
 }
 export function saveDeviceSyncResourcePolicy(key: string, value: DeviceSyncResourcePolicy) {
  const policy = parseDeviceSyncResourcePolicy(value);
- if (typeof localStorage !== 'undefined') localStorage.setItem(storageKey(key), JSON.stringify(policy));
+ if (typeof localStorage !== 'undefined') setItemMakingRoom(localStorage, storageKey(key), JSON.stringify(policy));
  savedPolicies.add(key); policies.set(key, policy); for (const listener of listeners) listener();
 }
 export function subscribeDeviceSyncResourcePolicy(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; }

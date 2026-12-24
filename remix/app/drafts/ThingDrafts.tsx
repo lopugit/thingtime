@@ -3,7 +3,7 @@ import { Flex } from '@chakra-ui/react';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useThingtime } from '~/components/Thingtime/useThingtime';
 import { parseThingtime, stringifyThingtimeForStorage } from '~/Providers/thingtimeSerialization';
-import { readLocalCache, clearLocalCache } from '~/hooks/localCache';
+import { readLocalCache, clearLocalCache, setItemMakingRoom } from '~/hooks/localCache';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { DraftPicker, DraftSaveStatus } from './DraftPicker';
 import { createDraftSession, type DraftSaveState } from './draftSession';
@@ -45,7 +45,7 @@ export function ThingDraftsProvider({ children }: { children: React.ReactNode })
 						return;
 					}
 					try {
-						localStorage.setItem(key, JSON.stringify(value));
+						setItemMakingRoom(localStorage, key, JSON.stringify(value));
 					} catch {
 						if (!warned.current) {
 							warned.current = true;

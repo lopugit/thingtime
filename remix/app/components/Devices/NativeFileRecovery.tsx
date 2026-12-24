@@ -1,3 +1,4 @@
+import { setItemMakingRoom } from '~/hooks/localCache';
 import React, { useId, useState } from 'react';
 import { Box, Button, Checkbox, Flex, FormControl, FormLabel, Input, Select, Stack, Text } from '@chakra-ui/react';
 import type { FolderRequest, FolderResult, MobileFolder } from '~/fileSync/mobileFolders.client';
@@ -272,7 +273,7 @@ function NativeVersionRecovery({
 				}
 				const selected = pending ?? readNativeVersionRestore(JSON.stringify(review.restore))!;
 				const saved = JSON.stringify(selected);
-				window.localStorage.setItem(storageKey, saved);
+				setItemMakingRoom(window.localStorage, storageKey, saved);
 				setReview({ restore: selected, pending: true });
 				const result = await request({ action: 'version-restore-reviewed', rootId, restore: selected });
 				if (!result.restoredEntry) throw Error('Restore is not confirmed. Resume this saved request.');

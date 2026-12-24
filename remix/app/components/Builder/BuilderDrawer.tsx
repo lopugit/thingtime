@@ -1,3 +1,4 @@
+import { setItemMakingRoom } from '~/hooks/localCache';
 import { LIVE_SOURCES } from '~/schemas/liveSources';
 import {
 	appendChild,
@@ -104,7 +105,7 @@ const readBuilderDrawerWidth = (): number => {
 const setBuilderDrawerWidth = (width: number) => {
 	const clamped = Math.round(Math.max(DRAWER_MIN_WIDTH, Math.min(DRAWER_MAX_WIDTH, width)));
 	try {
-		window.localStorage.setItem(DRAWER_WIDTH_KEY, String(clamped));
+		setItemMakingRoom(window.localStorage, DRAWER_WIDTH_KEY, String(clamped));
 	} catch {
 		// storage unavailable — width still applies for this session
 	}
