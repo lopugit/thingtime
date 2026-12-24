@@ -34,7 +34,7 @@ const REORDER_SHARE = 8;
 const TRIAL_WORK = 4;
 // Trying start points takes at most this part of the budget.
 const START_SHARE = 4;
-// The long route only suggests which stops belong together, so it gets this part of its budget. The days get the rest.
+// Where the long route only suggests which stops belong together, it gets this part of its budget. The days get the rest.
 const ORDER_SHARE = 10;
 // Tiered: the part of what is left that each level gets.
 const LEVEL_SHARE = 3;
@@ -122,11 +122,12 @@ type Options = { budgetMs?: number; until?: number; now?: () => number; guard?: 
  * would still have it early: that differed in about 1 of 3,000 random comparisons.
  *
  * Time budget: at most 3.4 s of searching, whatever the number of stops: 0.15 s to order the
- * route, 0.4 s to choose a free start and 2.85 s for the days. Without a schedule field, see
- * hasSchedule(), it is 1.5, 0.4 and 1.5 s. It is counted as work, and the clock only stops a slow
- * server: then `ranOut` is called. Giving every stop its first place comes on top. `guard` can
- * stop that, and throws; once every stop has been looked at, the best plan so far is returned instead.
- * docs/maps.md has measured times.
+ * route, 0.4 s to choose a free start and 2.85 s for the days. It is 1.5, 0.4 and 1.5 s when there
+ * can only be one day, with priorities in prefer mode, and without a schedule field, see
+ * hasSchedule(). It is counted as work, and the clock only stops a slow server: then `ranOut` is
+ * called. Giving every stop its first place comes on top. `guard` can stop that, and throws; once
+ * every stop has been looked at, the best plan so far is returned instead. docs/maps.md has measured
+ * times.
  */
 export function planRouteDays(problem: RouteProblem, rulesOfDays: RouteDayRules, options: Options = {}): RouteDayPlan {
 	const { days, kinds } = sortDays(rulesOfDays);
@@ -135,10 +136,15 @@ export function planRouteDays(problem: RouteProblem, rulesOfDays: RouteDayRules,
 	const n = stops.length;
 	const { planned } = planLevels(problem);
 	const thorough = hasSchedule(problem, days);
-	const orderMs = thorough ? budgetMs / ORDER_SHARE : budgetMs;
+	// With one day the long route is the plan. In prefer mode its order brings the important stops forward,
+	// which decides who is left out when the days are too few. Both need all of its budget.
+	const oneDay = Math.min(days.maxDays, days.each?.length ?? Infinity) < 2;
+	const pulled = problem.priorityMode === 'prefer' && stops.some(stop => stop.priority !== undefined);
+	const orderShare = !thorough || oneDay || pulled ? 1 : ORDER_SHARE;
+	const orderMs = budgetMs / orderShare;
 	// The clock only stops a slow server. It is one clock for the whole search, so a slow start costs no plan its first part.
 	const until = thorough ? now() + 2 * budgetMs + (fixedStart ? 0 : budgetMs / START_SHARE) : undefined;
-	const orderNow = thorough ? () => now() / ORDER_SHARE : now;
+	const orderNow = () => now() / orderShare;
 	const forDays = { ...options, budgetMs: 2 * budgetMs - orderMs, until };
 	// Windows are times of day, so they mean nothing in one long route; the days below apply them.
 	const whole = { ...problem, departAt: days.start, roundtrip: days.returnToStart, stops: stops.map(stop => ({ ...stop, windowStart: undefined, windowEnd: undefined })) };
@@ -678,10 +684,10 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 		return improved;
 	};
 	/**
-	 * Reorders one day with the single-route solver. Returns whether the day changed. Its share of the
-	 * budget is counted work: a share of the clock would be a few milliseconds, which any pause uses up.
+	 * Reorders one day with the single-route solver. Returns whether the day changed. `forMs`, its share of
+	 * the budget, is counted work: a share of the clock would be a few milliseconds, which any pause uses up.
 	 */
-	const reorder = (day: number, atMost: number, rank?: Int32Array) => {
+	const reorder = (day: number, atMost: number, rank?: Int32Array, forMs = shareMs / REORDER_SHARE / plan.length) => {
 		const list = plan[day];
 		if (list.length < 2) return false;
 		const members = [home, ...list];
@@ -690,7 +696,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 			...problem, departAt: (days.each?.[nth[day]] ?? days).start, roundtrip: days.returnToStart, fixedStart: true, fixedEnd: tier[list.at(-1)!] === Infinity,
 			stops: members.map((index, spot) => !spot && !withHome(day) ? { location: base } : givenDay[index] === nth[day] ? { ...stops[index], windowEnd: Math.min(closes[index], latest[index]) } : stops[index]),
 			rules: list.flatMap(index => after[index].filter(later => dayOf[later] === day).map((later): [number, number] => [spots.get(index)!, spots.get(later)!]))
-		}, { budgetMs: late() ? 0 : shareMs / REORDER_SHARE / plan.length, now: () => late() ? Infinity : 0, guard, ranOut, worked: units => { work += units; }, ...(rank ? { inputOrder: [0, ...[...list].sort((a, b) => rank[a] - rank[b]).map(index => spots.get(index)!)] } : {}) }).slice(1).map(spot => members[spot]);
+		}, { budgetMs: late() ? 0 : forMs, now: () => late() ? Infinity : 0, guard, ranOut, worked: units => { work += units; }, ...(rank ? { inputOrder: [0, ...[...list].sort((a, b) => rank[a] - rank[b]).map(index => spots.get(index)!)] } : {}) }).slice(1).map(spot => members[spot]);
 		if (found.every((index, spot) => index === list[spot]) || price(day, found) > cost[day] + atMost) return false;
 		store(day, found);
 		return true;
@@ -737,7 +743,9 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 	 */
 	const explore = () => {
 		const placed = plan.flat().sort((a, b) => a - b);
-		if (plan.length < 2 || placed.length < 3) return;
+		if (placed.length < 3) return;
+		// One day is one route, and there is nothing to move between days: all of the work goes to its order.
+		if (plan.length < 2) { reorder(0, -EPSILON, undefined, Math.max(0, workLimit - work) / WORK_PER_MS); return; }
 		const random = repeatableRandom();
 		const around = new Map<number, number[]>();
 		/** The stops of the plan, nearest first. */
@@ -797,6 +805,20 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 		let best = save();
 		const keep = () => { best = save(); if (complete) complete = best; };
 		const share = work + (workLimit - work) / FEWER_SHARE;
+		const weight = (day: number) => plan[day].reduce((sum, index) => sum + pull[index], 0);
+		/** In prefer mode: whole days change places when that brings important stops forward. Moving a few stops at a time does not get there. */
+		const tradeDays = () => {
+			const old = total();
+			for (let day = 1; day < plan.length && !late(); day++) for (let at = day; at && weight(at) > weight(at - 1) + EPSILON; at--) {
+				guard?.step();
+				work += TRIAL_WORK * (plan[at].length + plan[at - 1].length);
+				const changes: [number, number[]][] = [[at - 1, plan[at]], [at, plan[at - 1]]];
+				if (price(...changes[0]) + price(...changes[1]) >= cost[at - 1] + cost[at] - EPSILON || !allowed(changes)) break;
+				for (const change of changes) store(...change);
+			}
+			if (total() >= old - EPSILON) return;
+			if (skipsDay(true)) best(); else keep();
+		};
 		const served = (list: number[]) => list.reduce((sum, index) => sum + service[index], 0);
 		const fewest = served(placed) / Math.max(...allHours.map(hours => hours.end - hours.start - hours.breakSeconds));
 
@@ -823,6 +845,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 			}
 			best();
 		}
+		tradeDays();
 
 		// Then drive less. A longer plan is accepted now and then, less and less often (simulated annealing).
 		const [from, rest] = [work, workLimit - work];
@@ -842,6 +865,7 @@ function planFrom(problem: RouteProblem, days: RouteDayRules, kinds: DayKinds, o
 			if (plan.length < length || current < lowest - EPSILON) { lowest = current; keep(); }
 		}
 		best();
+		tradeDays();
 	};
 
 	// Tiered: every level is planned on top of the ones above it. The other modes have one level.
