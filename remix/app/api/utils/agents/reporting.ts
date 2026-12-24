@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { validateThingtimeCrystal } from '~/schemas/registry';
 import { resolveThingsActor, revalidateThingsActor } from '../auth/patTokens';
-import { findUserById } from '../auth/users';
+import { findUserById, userPublicUploadsEnabled } from '../auth/users';
 import { canManageCharacters, createCharacter } from '../auth/characters';
 import { characterIdentity } from '../auth/characterCore';
 import { resolvePublicOrigin } from '../auth/publicOrigin';
@@ -9,6 +9,8 @@ import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
 import { getThingsCollection } from '../mongodb/collections';
 import { thingUniqueKey, thingUniqueKeyFilter } from '../mongodb/uniqueKeys';
 import { attachmentModerationStatus } from '../moderation/moderationCore';
+import { annotateAttachment, completeAttachmentUpload, createReadyAttachmentPostInsertHook, inspectReadyAttachmentsForPost, signAttachmentUploadParts, startAttachmentUpload } from '../attachments/attachments';
+import { enforceRateLimit } from '../rateLimit/enforce';
 import { newThingDoc } from '../messenger/shared';
 import { findSubspaceById, findSubspaceBySlug, accessOf, canModerate, isActiveMember, membershipOf } from '../subspaces/gate';
 import { listSubspaces, mutateMember } from '../subspaces/subspaces';
@@ -22,6 +24,7 @@ import type { TokenPermissionId } from '../auth/permissions';
 const fail = (status: number, error: string) => ({ ok: false as const, status, error });
 const scope: TokenPermissionId = 'agents.report';
 const ref = (value: unknown): value is string => typeof value === 'string' && !!value.trim();
+const uuidV4 = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 const safeBinding = (binding: any) => ({ id: binding.shareId, externalTaskId: binding.crystal.externalTaskId,
   characterId: binding.crystal.characterId, parentTaskId: binding.crystal.parent?.taskId || null, sharedTaskId: binding.crystal.parent?.sharedTaskId || binding.crystal.records?.taskId || null, coordinationPostId: binding.crystal.coordinationPostId || null, workspace: binding.crystal.workspace, records: binding.crystal.records || {} });
 const requireOk = (result: any) => { if (!result || result.ok === false) throw new ReportingError(result?.status || 503, result?.error || 'Reporting dependency unavailable'); return result; };
@@ -187,13 +190,24 @@ export async function agentReporting(request: Request, input: any) {
         const read = await readCoordinationAsOwner(ownerViewer, postId);
         if (privateCoordinationProjection(read, postId, characterId, subspaceId)) coordinationPost = read.thing;
       }
-      return { ok: true as const, binding: safeBinding(binding), records, coordinationPost,
+      const postIds = input.postIds === undefined ? [] : input.postIds;
+      if (!Array.isArray(postIds) || !postIds.every(ref)) return fail(400, 'postIds must be an array of exact post IDs of this task');
+      const posts = [];
+      for (const id of [...new Set(postIds)] as string[]) {
+        await assertOwner();
+        const post = await readTaskPost(things, verified.viewer, subspaceId, id);
+        if (!post) return fail(404, 'That post is not a post of this task in its bound private subspace');
+        posts.push(post);
+      }
+      return { ok: true as const, binding: safeBinding(binding), records, coordinationPost, posts,
         activeOperation: activeId ? { requestId: activeId, status: active?.crystal.status || 'unknown',
           createdIds: active?.crystal.createdIds || [], mutationAttempted: active?.crystal.mutationAttempted === true } : null };
 
     }
     if (input.operation === 'coordinate') return await coordinateReporting({ things, binding, filter, ownerId, ownerViewer, character: verified.character, viewer: verified.viewer, assertOwner, input });
-    if (input.operation !== 'report') return fail(400, 'operation must be prepare, get, report or coordinate');
+    if (input.operation === 'upload') return await uploadTaskFile({ request, publicOrigin, owner, characterId: String(verified.character._id), assertOwner, input });
+    if (input.operation === 'publish') return await publishTaskPost({ request, things, binding, ownerId, ownerViewer, viewer: verified.viewer, assertOwner, input });
+    if (input.operation !== 'report') return fail(400, 'operation must be prepare, get, report, coordinate, upload or publish');
     if (!ref(input.requestId) || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.requestId) ||
         !Object.prototype.hasOwnProperty.call(REPORT_ACTION_ROLES, input.actionName) || !input.inputs || typeof input.inputs !== 'object' || Array.isArray(input.inputs))
       return fail(400, 'A stable UUID requestId, reporting actionName and object inputs are required');
@@ -526,4 +540,108 @@ async function coordinateReporting(context: {
         await releaseLock();
     }
   }
+}
+
+/** Reserve one post file owned by the task Character and sign its exact parts.
+ * The bytes go straight to private storage. Each signed PUT is short-lived and
+ * accepts only the declared length and SHA-256, so it is no general credential. */
+async function uploadTaskFile(context: { request: Request; publicOrigin: string; owner: any; characterId: string; assertOwner: () => Promise<void>; input: any }) {
+  const { request, publicOrigin, owner, characterId, assertOwner, input } = context;
+  if (!uuidV4(input.requestId)) return fail(400, 'A stable UUID requestId is required for each file');
+  // Every Character starts without upload approval of its own. This closed
+  // workflow follows the approval an administrator gave to the owning account.
+  if (!userPublicUploadsEnabled(owner)) return fail(403, 'File and media uploads are awaiting admin approval for the owning account');
+  const limit = await enforceRateLimit(request, 'attachments.start', `user:${owner._id}`, { failClosed: true });
+  if (!limit.allowed) return fail(limit.unavailable ? 503 : 429, limit.unavailable ? 'Attachment service is temporarily unavailable' : 'Too many attachment requests');
+  const started = await startAttachmentUpload(characterId, { requestId: input.requestId.toLowerCase(), filename: input.filename,
+    contentType: input.contentType, sizeBytes: input.sizeBytes, purpose: 'post' });
+  if (started.ok === false) return fail(started.status, started.error);
+  const { id, ...plan } = started.upload as { id: string; state?: string };
+  const upload = { uploadId: id, ...plan };
+  if (input.parts === undefined || plan.state === 'ready') return { ok: true as const, upload, parts: [] };
+  const signed = await signAttachmentUploadParts(characterId, { uploadId: id, parts: input.parts });
+  if (signed.ok === false) return fail(signed.status, signed.error);
+  await assertOwner();
+  return { ok: true as const, upload, parts: signed.parts.map(part => ({ partNumber: part.partNumber, method: 'PUT',
+    url: new URL(String(part.url), publicOrigin).href, headers: part.headers, expiresAt: part.expiresAt })) };
+}
+
+/** Exact author readback of one post of this task, or null when it is not one. */
+async function readTaskPost(things: any, viewer: Viewer, subspaceId: string, postId: string) {
+  const saved = await things.findOne({ shareId: postId, ownerId: viewer!.id, thingtime: 'post' });
+  if (!saved || !isPrivateCoordinationPost(saved, subspaceId)) return null;
+  const moderation = attachmentModerationStatus(saved) ?? null;
+  if (moderation === 'blocked') throw new ReportingError(409, 'This task post was blocked by moderation');
+  const [authorRead, anonymousRead] = await Promise.all([readReportingThing(viewer, postId), readReportingThing(null, postId)]);
+  if (!privateCoordinationProjection(authorRead, postId, viewer!.id, subspaceId) || anonymousRead.ok !== false)
+    throw new ReportingError(409, 'Private task post readback or audience verification failed');
+  return { ...authorRead.thing, attachments: authorRead.post?.attachments || [], moderation };
+}
+
+/** One more ordinary post by the task Character in its bound private subspace.
+ * The post ID derives from the binding and requestId, so a retry can only find
+ * or create that one post. It needs no task lock and has no ambiguous outcome. */
+async function publishTaskPost(context: { request: Request; things: any; binding: any; ownerId: string; ownerViewer: Viewer; viewer: Viewer; assertOwner: () => Promise<void>; input: any }) {
+  const { request, things, binding, ownerId, ownerViewer, viewer, assertOwner, input } = context;
+  const { title, text, richText, tags, attachments = [] } = input;
+  if (!uuidV4(input.requestId) || !ref(title)) return fail(400, 'A stable UUID requestId and a title are required');
+  if (!Array.isArray(attachments) || !attachments.every(entry => entry && typeof entry === 'object' && ref(entry.uploadId)))
+    return fail(400, 'attachments must be a list of { uploadId, title?, description? } from earlier uploads of this task');
+  const requestId = input.requestId.toLowerCase(), characterId = viewer!.id, subspaceId = binding.crystal.workspace.subspaceId;
+  const postId = reportingUuid(`${binding.shareId}:post:${requestId}`);
+  const digest = reportingDigest({ operation: 'publish', title, text, richText, tags, attachments });
+  const receiptKey = reportingDigest([binding.shareId, requestId]);
+  const receiptFilter = { thingtime: 'agent-reporting-operation', ownerId, targetId: binding.shareId, ...thingUniqueKeyFilter('agentReportingOperation', receiptKey) };
+  const mismatch = () => new ReportingError(409, 'This requestId belongs to a different immutable reporting payload');
+  const published = async () => {
+    const post = await readTaskPost(things, viewer, subspaceId, postId);
+    if (!post) return null;
+    const recorded = await things.updateOne({ ...receiptFilter, 'crystal.digest': digest }, { $set: { 'crystal.status': 'complete', 'crystal.result': { ids: [postId] }, updatedAt: new Date() } });
+    if (recorded.matchedCount !== 1) throw mismatch();
+    return { ok: true as const, binding: safeBinding(binding), receipt: { requestId, status: 'complete', result: { ids: [postId] } }, post };
+  };
+  const prior = await things.findOne(receiptFilter);
+  if (prior) {
+    if (prior.crystal.digest !== digest) throw mismatch();
+    const existing = await published();
+    if (existing) return existing;
+    if (prior.crystal.status === 'complete') return fail(409, 'This post was published and later removed; use a new requestId to publish again');
+  }
+  const create = async (): Promise<{ status: number; error: string } | null> => {
+    const ids = attachments.map(entry => entry.uploadId.trim());
+    if (ids.length) {
+      const limit = await enforceRateLimit(request, 'attachments.complete', `user:${ownerId}`, { failClosed: true });
+      if (!limit.allowed) return fail(limit.unavailable ? 503 : 429, 'Too many attachment requests');
+    }
+    // Every lookup is fenced to this Character, so another task's file is "not found".
+    for (const uploadId of ids) {
+      const completed = await completeAttachmentUpload(characterId, { uploadId });
+      if (completed.ok === false) return fail(completed.status, `${completed.error} (${uploadId})`);
+    }
+    const inspected = await inspectReadyAttachmentsForPost(characterId, ids);
+    if (inspected.ok === false) return inspected;
+    for (const { uploadId, title: caption, description } of attachments) {
+      if (caption === undefined && description === undefined) continue;
+      const annotated = await annotateAttachment(characterId, { id: uploadId.trim(), title: caption, description }, { unboundPostOnly: true });
+      if (annotated.ok === false) return annotated;
+    }
+    await assertOwner(); await verifyBinding(binding, ownerId, ownerViewer);
+    if (!prior) {
+      try { await things.insertOne({ ...newThingDoc('agent-reporting-operation', { ownerId, targetId: binding.shareId,
+        uniqueKeys: [thingUniqueKey('agentReportingOperation', receiptKey)], crystal: { requestId, digest, status: 'pending', actionName: 'publish' } }), storageClass: 'control' }); }
+      catch (error: any) {
+        if (error?.code !== 11000) throw error;
+        if ((await things.findOne(receiptFilter))?.crystal.digest !== digest) throw mismatch();
+      }
+    }
+    const written = await createThing(characterId, { shareId: postId, thingtime: ['post'], acl: ['tt:all'], tags,
+      crystal: { type: 'text', title, text, richText, subspaceId } }, viewer, null, {
+      postAttachments: { hasAny: inspected.hasAny, hasVisual: inspected.hasVisual },
+      ...(ids.length ? { afterInsert: createReadyAttachmentPostInsertHook(ids) } : {})
+    });
+    return written.ok === false ? written : null;
+  };
+  const failure = await create();
+  // A concurrent call with the same requestId may have won the one write.
+  return (failure && failure.status !== 409 ? null : await published()) ?? fail(failure?.status ?? 503, failure?.error ?? 'The post could not be read back; retry the same request');
 }

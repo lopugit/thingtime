@@ -3010,6 +3010,17 @@ is fixed, and cite the checklist you ran in the PR description.
       the same post ID, completed receipt and cleared task lock, then update
       that post. `test:agent-reporting` covers pending and blocked moderation,
       changed content or audience, and concurrent retries without a second write.
+- [ ] Publish a post with two pictures through `upload_thingtime_agent_file`,
+      `curl -T` and `publish_thingtime_agent_post`. In the private subspace feed
+      at 1280 and 360 px the post shows the Character, the rich text and both
+      pictures in order. Repeat the publish call: the same post ID returns and
+      no second post appears. Other bytes, an expired or used URL, another
+      task's file, a file already on a post, changed inputs with the same
+      `requestId`, and an owner without upload approval are refused. An outsider
+      and an anonymous reader get 404. The `--scoped-reconnect` run covers this
+      through real HTTP, and saves the feed pictures when
+      `AGENT_REPORTING_PLAYWRIGHT_MODULE` and
+      `AGENT_REPORTING_CHROMIUM_EXECUTABLE` name an installed browser.
 - [ ] With a known Thing ID outside the first recent/list page,
       `get_thingtime_thing` calls the exact-ID API and returns that Thing or the
       stable `thing_not_found` error; it never falls back to list/search. With a

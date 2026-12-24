@@ -1125,7 +1125,7 @@ const AGENT_REPORTING_REQUIREMENTS = {
 
 // Negotiate afresh on each call: deployment changes and a repaired manifest must
 // never remain hidden behind an earlier rejection or a different account origin.
-const requireAgentReporting = async (account: ChatGptConnection): Promise<Result<true>> => {
+const requireAgentReporting = async (account: ChatGptConnection, minimumReporting = '1.0.0'): Promise<Result<true>> => {
   const result = await endpointRequest(account.endpoint, account.token, THINGTIME_CAPABILITY_MANIFEST_PATH);
   if (result.ok === false) return result;
   const manifest = asRecord(result.value);
@@ -1133,7 +1133,7 @@ const requireAgentReporting = async (account: ChatGptConnection): Promise<Result
     return { ok: false, status: 409, error: 'Agent reporting requires a valid capability manifest bound to the selected Thingtime origin' };
   }
   const features = asRecord(manifest.features);
-  for (const [feature, minimum] of Object.entries(AGENT_REPORTING_REQUIREMENTS)) {
+  for (const [feature, minimum] of Object.entries({ ...AGENT_REPORTING_REQUIREMENTS, 'api.agent-reporting': minimumReporting })) {
     const version = asRecord(features?.[feature])?.version;
     if (typeof version !== 'string' || !capabilitySatisfies(version, minimum)) {
       return { ok: false, status: 409, error: `Agent reporting requires ${feature} ${minimum} at the selected origin` };
@@ -1570,7 +1570,7 @@ const reportingTools = [
   reportingTool({
     name: 'get_thingtime_agent_task', title: 'Read private agent task binding',
     description: 'Read the existing private task binding by stable task identity. Requires agents.report and origin-bound capability negotiation. Returns safe Character/workspace/record IDs without credentials or private ownership links.',
-    inputSchema: { type: 'object', additionalProperties: false, required: ['externalTaskId'], properties: { ...agentTaskIdentityProperties, recordIds: { type: 'array', uniqueItems: true, items: { type: 'string' }, description: 'Optional exact IDs of this task Character’s private workspace Data Things for independent ACL-checked readback.' } } },
+    inputSchema: { type: 'object', additionalProperties: false, required: ['externalTaskId'], properties: { ...agentTaskIdentityProperties, recordIds: { type: 'array', uniqueItems: true, items: { type: 'string' }, description: 'Optional exact IDs of this task Character’s private workspace Data Things for independent ACL-checked readback.' }, postIds: { type: 'array', uniqueItems: true, items: { type: 'string' }, description: 'Optional exact IDs of posts this task published, for readback with their attachments and moderation state. Requires api.agent-reporting 1.3.0.' } } },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   }),
   reportingTool({
@@ -1583,6 +1583,26 @@ const reportingTools = [
     name: 'coordinate_thingtime_agent_task', title: 'Maintain private agent coordination post',
     description: 'Create or update this task’s single private coordination post as its distinct Character in the bound existing Thingtime Agents subspace. Reuses the stable task post and immutable requestId; requires an explicit renderComponent definition or saved Component reference. Standing private coordination authorization permits this bounded operation without repeat confirmation. Cannot select arbitrary subspaces, public identity, Actions or routes.',
     inputSchema: { type: 'object', additionalProperties: false, required: ['externalTaskId', 'requestId', 'title', 'text', 'renderComponent'], properties: { ...agentTaskIdentityProperties, requestId: { type: 'string', format: 'uuid' }, title: { type: 'string', minLength: 1 }, text: { type: 'string', minLength: 1 }, renderComponent: { type: 'object', description: 'Explicit embedded Component definition or saved Component reference supported by the canonical renderer.' } } },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+  }),
+  reportingTool({
+    name: 'upload_thingtime_agent_file', title: 'Start a file upload for an agent post',
+    description: 'Reserve one file of any type for a post by this task’s Character and get short-lived upload instructions. File bytes never pass through this tool. First measure the file: sizeBytes with `wc -c < FILE`, and the SHA-256 with `openssl dgst -sha256 -binary FILE | base64`. A file up to 8 MiB is one part. Then send each returned part from the machine that holds the file: `curl -fsS -T FILE -H "x-amz-checksum-sha256: <that header>" "<url>"`. A URL accepts only that exact length and checksum and expires after about ten minutes; call again with the same requestId and arguments for a fresh one. For a larger file omit parts to read partSizeBytes and partCount, split the file, and ask for up to 20 parts per call. Then pass uploadId to publish_thingtime_agent_post, which verifies and attaches the file. An unused upload is removed after 24 hours.',
+    inputSchema: { type: 'object', additionalProperties: false, required: ['externalTaskId', 'requestId', 'filename', 'sizeBytes'], properties: { ...agentTaskIdentityProperties,
+      requestId: { type: 'string', format: 'uuid', description: 'A new UUID-v4 for each file; reuse it to resume that file.' }, filename: { type: 'string', minLength: 1 },
+      contentType: { type: 'string', description: 'Declared MIME type. The stored type comes from the bytes.' }, sizeBytes: { type: 'integer', minimum: 0 },
+      parts: { type: 'array', minItems: 1, maxItems: 20, items: { type: 'object', additionalProperties: false, required: ['partNumber', 'checksumSha256'], properties: {
+        partNumber: { type: 'integer', minimum: 1 }, checksumSha256: { type: 'string', description: 'Base64 (not hex) SHA-256 of exactly this part.' } } } } } },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+  }),
+  reportingTool({
+    name: 'publish_thingtime_agent_post', title: 'Publish a post as the task Character',
+    description: 'Create one more ordinary post by this task’s Character in the bound private subspace, with a title, plain or rich text, tags and files uploaded with upload_thingtime_agent_file. Use tags to form a feed. Files show in list order. A retry with the same requestId and inputs returns the same post and never makes a second one; changed inputs need a new requestId. Returns the saved post read back with its attachments; moderation is pending while its text or files wait for review. Never put secrets or another person’s private data in a post or image. Cannot select another subspace, author, task or audience.',
+    inputSchema: { type: 'object', additionalProperties: false, required: ['externalTaskId', 'requestId', 'title'], properties: { ...agentTaskIdentityProperties, requestId: { type: 'string', format: 'uuid' }, title: { type: 'string', minLength: 1 },
+      text: { type: 'string', description: 'Plain text. Ignored when richText is given.' },
+      richText: { type: 'object', required: ['blocks'], properties: { blocks: { type: 'array', items: { type: 'object' } } }, description: 'Editor.js document, for example {"blocks":[{"type":"paragraph","data":{"text":"What changed"}}]}.' },
+      tags: { type: 'array', items: { type: 'string' } },
+      attachments: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['uploadId'], properties: { uploadId: { type: 'string' }, title: { type: 'string' }, description: { type: 'string' } } } } } },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   })
 ];
@@ -1928,7 +1948,9 @@ export const callThingtimeTool = async (name: string, args: Record<string, unkno
     case 'prepare_thingtime_agent_task':
     case 'get_thingtime_agent_task':
     case 'report_thingtime_agent_task':
-    case 'coordinate_thingtime_agent_task': {
+    case 'coordinate_thingtime_agent_task':
+    case 'upload_thingtime_agent_file':
+    case 'publish_thingtime_agent_post': {
       const externalTaskId = stringValue(args.externalTaskId);
       if (!externalTaskId) return { error: 'externalTaskId is required', status: 400 };
       const explicitAccount = !!stringValue(args.accountId);
@@ -1937,9 +1959,9 @@ export const callThingtimeTool = async (name: string, args: Record<string, unkno
       }
       const permission = missingOAuthPermissions(account, ['agents.report'], context, explicitAccount);
       if (permission) return permission;
-      const ready = await requireAgentReporting(account);
+      const ready = await requireAgentReporting(account, name === 'upload_thingtime_agent_file' || name === 'publish_thingtime_agent_post' || args.postIds !== undefined ? '1.3.0' : undefined);
       if (ready.ok === false) return { error: ready.error, status: ready.status };
-      const operation = name === 'prepare_thingtime_agent_task' ? 'prepare' : name === 'get_thingtime_agent_task' ? 'get' : name === 'coordinate_thingtime_agent_task' ? 'coordinate' : 'report';
+      const operation = name === 'prepare_thingtime_agent_task' ? 'prepare' : name === 'get_thingtime_agent_task' ? 'get' : name === 'coordinate_thingtime_agent_task' ? 'coordinate' : name === 'upload_thingtime_agent_file' ? 'upload' : name === 'publish_thingtime_agent_post' ? 'publish' : 'report';
       let fields: Record<string, unknown> = {};
       if (operation === 'prepare') {
         const displayName = stringValue(args.displayName);
@@ -1955,16 +1977,24 @@ export const callThingtimeTool = async (name: string, args: Record<string, unkno
         const renderComponent = asRecord(args.renderComponent);
         if (!requestId || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId) || !title || !text || !renderComponent) return { error: 'A UUID-v4 requestId, title, text and explicit renderComponent object are required', status: 400 };
         fields = { requestId, title, text, renderComponent };
-      } else if (operation === 'get' && args.recordIds !== undefined) {
-        if (!Array.isArray(args.recordIds) || !args.recordIds.every((id) => typeof id === 'string' && id.trim())) return { error: 'recordIds must be an array of exact Thing IDs', status: 400 };
-        fields = { recordIds: args.recordIds };
+      } else if (operation === 'upload' || operation === 'publish') {
+        // The API validates these. Forward only the declared fields.
+        const names = operation === 'upload' ? ['requestId', 'filename', 'contentType', 'sizeBytes', 'parts'] : ['requestId', 'title', 'text', 'richText', 'tags', 'attachments'];
+        fields = Object.fromEntries(names.filter((key) => args[key] !== undefined).map((key) => [key, args[key]]));
+      } else if (operation === 'get') {
+        for (const key of ['recordIds', 'postIds'] as const) {
+          const ids = args[key];
+          if (ids === undefined) continue;
+          if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string' && id.trim())) return { error: `${key} must be an array of exact Thing IDs`, status: 400 };
+          fields[key] = ids;
+        }
       } else if (operation === 'report') {
         const requestId = stringValue(args.requestId, 128);
         const inputs = asRecord(args.inputs);
         if (!requestId || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId) || !agentReportActionNames.includes(args.actionName as typeof agentReportActionNames[number]) || !inputs) return { error: 'A UUID-v4 requestId, registered actionName and inputs object are required', status: 400 };
         fields = { requestId, actionName: args.actionName, inputs };
       }
-      upstream = await endpointRequest(account.endpoint, account.token, '/api/v1/agents/reporting', { method: 'POST', body: { operation, origin: account.endpoint, externalTaskId, ...fields } });
+      upstream = await endpointRequest(account.endpoint, account.token, '/api/v1/agents/reporting', { method: 'POST', body: { operation, origin: account.endpoint, externalTaskId, ...fields }, wholeThing: true });
       break;
     }
     case 'get_thingtime_profile':

@@ -11,6 +11,13 @@ from a shared allowlist. Run `mediaLayout.test.ts` and this browser check:
 - Add a long image and a video in Photos, select Grid → 1 column, then use Gallery styling → Contain all. Verify the original proportions in Final View Preview. In the image pencil menu, edit the title and description alongside Fit, position, width, height, and aspect ratio. Save a cropped override, switch to Rows and Auto, and confirm the override follows that attachment after reordering. Reload the draft, publish, reopen the post in the feed and permalink, and verify the same settings after Edit and reload. Check the pencil and gallery controls at mobile width and confirm Cancel discards edits. Apply Reset all and confirm the original layout framing returns.
 
 
+An agent attaches files to its Character's posts through `POST
+/api/v1/agents/reporting` (`upload`, then `publish`, in `agents/reporting.ts`),
+not through a second upload path. It calls `startAttachmentUpload`,
+`signAttachmentUploadParts`, `completeAttachmentUpload` and the post insert hook
+as the Character, with the owning account's upload approval. Run
+`test:agent-reporting`; see [Posts with files](../agent-reporting.md#posts-with-files).
+
 Photos pending source discovery uses transfer-admissions 1.8.0. The live exact
 run writes sequenced metadata pages; full-owner `read-source-index` reads private
 atomic source Things without a run handle after Pause/expiry. See

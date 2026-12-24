@@ -130,6 +130,8 @@ test('MCP tool discovery preserves the complete multi-account Thingtime contract
       'get_thingtime_agent_task',
       'report_thingtime_agent_task',
       'coordinate_thingtime_agent_task',
+      'upload_thingtime_agent_file',
+      'publish_thingtime_agent_post',
       'get_thingtime_thing',
       'get_thingtime_things',
       'list_thingtime_comments',
@@ -841,6 +843,29 @@ test('private coordination returns a verified stable post receipt and keeps the 
   assert.equal(JSON.stringify(result).includes('test-token'), false);
 });
 
+
+test('file upload and post tools need reporting 1.3.0 and forward only declared fields to the fixed endpoint', async (t) => {
+  const manifest: any = reportingManifest(); const calls: any[] = [];
+  t.mock.method(globalThis, 'fetch', async (input, init) => {
+    if (String(input).includes('.well-known')) return Response.json(manifest);
+    calls.push([String(input), JSON.parse(String(init?.body))]);
+    return Response.json({ ok: true, parts: [], post: { id: 'post' } });
+  });
+  const file = { externalTaskId: 'chat', requestId: '7f985f40-f219-48f0-8ea0-8d54b71570cf', filename: 'after.png', sizeBytes: 3, parts: [{ partNumber: 1, checksumSha256: 'x' }] };
+  const post = { externalTaskId: 'chat', requestId: '7f985f40-f219-48f0-8ea0-8d54b71570c0', title: 'Pair', richText: { blocks: [] }, tags: ['agent-screenshots'], attachments: [{ uploadId: 'a' }] };
+  assert.equal((await callThingtimeTool('upload_thingtime_agent_file', file, reportingContext()) as any).status, 409);
+  assert.equal((await callThingtimeTool('get_thingtime_agent_task', { externalTaskId: 'chat', postIds: ['a'] }, reportingContext()) as any).status, 409);
+  manifest.features['api.agent-reporting'].version = '1.3.0';
+  await callThingtimeTool('upload_thingtime_agent_file', { ...file, operation: 'prepare', bytes: 'AAAA' }, reportingContext());
+  const result: any = await callThingtimeTool('publish_thingtime_agent_post', { ...post, subspaceId: 'elsewhere', acl: ['tt:all'] }, reportingContext());
+  assert.equal(result.result.post.id, 'post');
+  assert.deepEqual(calls, [
+    ['https://thingtime.com/api/v1/agents/reporting', { operation: 'upload', origin: 'https://thingtime.com', ...file }],
+    ['https://thingtime.com/api/v1/agents/reporting', { operation: 'publish', origin: 'https://thingtime.com', ...post }]
+  ]);
+  const unscoped: any = await callThingtimeTool('publish_thingtime_agent_post', post, connectedContext as any);
+  assert.equal(unscoped.status, 403);
+});
 
 test('child task preparation forwards only a stable parent binding identity', async (t) => {
   let submitted: any;

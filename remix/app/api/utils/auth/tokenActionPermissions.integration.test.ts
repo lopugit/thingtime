@@ -183,5 +183,10 @@ test('a run of an Action follows the token’s permissions', { skip: !base }, as
 		assert.equal(prepared.status, 200, JSON.stringify(prepared.data).slice(0, 300));
 		const reported = await report('report', { requestId: randomUUID(), actionName: 'createProject', inputs: { title: 'Project' } });
 		assert.equal(reported.status, 200, JSON.stringify(reported.data).slice(0, 300));
+		// The same grant publishes a further Character post; a retry returns it.
+		const note = { requestId: randomUUID(), title: 'Progress', text: 'Published with agents.report only', tags: ['progress'] };
+		const posted = await report('publish', note);
+		assert.equal(posted.status, 200, JSON.stringify(posted.data).slice(0, 300));
+		assert.equal((await report('publish', note)).data.post.id, posted.data.post.id);
 	});
 });

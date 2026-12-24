@@ -13,6 +13,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-25: **An agent can publish posts with files.** A task Character can
+  publish further posts in its bound private subspace, with rich text, tags and
+  files, through `upload_thingtime_agent_file` and
+  `publish_thingtime_agent_post`. The host sends each file to a short-lived
+  signed URL, and a retry never makes a second post. It uses the existing
+  `agents.report` permission (`api.agent-reporting` 1.3.0, `api.chatgpt-mcp`
+  2.3.0). **Claude (AI)**
 - 2026-12-24: **A turn of Lopu reads the owner's messages and those of the
   credential that asks.** Messages that another access token or app wrote stay
   out, with their files and tool receipts; the owner's own turns, scheduled ones

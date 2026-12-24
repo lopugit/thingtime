@@ -746,7 +746,7 @@ test('empty post and message files require the compatible original-byte contract
 
 
 test('long Data text requires compatible write import and schema contracts', () => {
- for (const [feature, minimum, previous] of [['api.things', '1.87.1', '1.49.2'], ['api.things-update', '1.46.5', '1.18.1'], ['api.things-import', '1.17.0', '1.12.0'], ['api.schemas', '1.3.0', '1.1.1'], ['api.things-bulk', '1.13.0', '1.6.0'], ['api.actions-run', '1.52.6', '1.40.1'], ['api.chatgpt-mcp', '2.2.2', '2.1.0'], ['api.builder-workspaces', '1.1.1', '1.0.1']]) {
+ for (const [feature, minimum, previous] of [['api.things', '1.87.1', '1.49.2'], ['api.things-update', '1.46.5', '1.18.1'], ['api.things-import', '1.17.0', '1.12.0'], ['api.schemas', '1.3.0', '1.1.1'], ['api.things-bulk', '1.13.0', '1.6.0'], ['api.actions-run', '1.52.6', '1.40.1'], ['api.chatgpt-mcp', '2.3.0', '2.1.0'], ['api.builder-workspaces', '1.1.1', '1.0.1']]) {
   assert.equal(capabilitySatisfies(createApiCapabilitiesManifest().features[feature], minimum), true);
 
 
@@ -948,7 +948,7 @@ test('PDF Builder intrinsics publish additive write contracts on both manifests'
 test('relational access management is origin-scoped, registered and explicitly negotiated', () => {
   const source = createApiCapabilitiesManifest();
   const runtime = thingtimeCapabilityManifest('https://acl.example');
-  const versions = { 'api.things-acl': '1.1.3', 'api.agent-reporting': '1.2.1', 'api.groups': '1.4.0', 'api.groups-audience-sources': '1.2.0' };
+  const versions = { 'api.things-acl': '1.1.3', 'api.agent-reporting': '1.3.0', 'api.groups': '1.4.0', 'api.groups-audience-sources': '1.2.0' };
   for (const [feature, minimum] of Object.entries(versions)) {
     assert.equal(source.features[feature], minimum);
     assert.equal(runtime.features[feature].version, minimum);
@@ -964,8 +964,8 @@ test('relational access management is origin-scoped, registered and explicitly n
 
 test('MCP Apps bridge repair publishes a compatible patch on both origin manifests', () => {
   const feature = 'api.chatgpt-mcp';
-  assert.equal(createApiCapabilitiesManifest().features[feature], '2.2.2');
-  assert.equal(thingtimeCapabilityManifest('https://mcp.example').features[feature].version, '2.2.2');
+  assert.equal(createApiCapabilitiesManifest().features[feature], '2.3.0');
+  assert.equal(thingtimeCapabilityManifest('https://mcp.example').features[feature].version, '2.3.0');
   assert.equal(capabilitySatisfies('2.2.1', '2.2.0'), true);
   assert.equal(capabilitySatisfies('2.2.0', '2.2.1'), false);
   assert.equal(capabilitySatisfies('3.0.0', '2.2.1'), false);

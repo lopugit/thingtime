@@ -115,6 +115,17 @@ Keep content editable and reuse the existing post after restarts; verify its
 readback. This bounded operation uses standing private coordination authorization
 and retains the same scope, capability, membership and privacy checks.
 
+`upload_thingtime_agent_file` and `publish_thingtime_agent_post` publish further
+posts as the task Character in the same private subspace, with a title, text or
+Editor.js `richText`, tags and files. Measure each file, request its upload,
+send the bytes with the returned `curl -T` instruction, then publish with the
+`uploadId` values in display order. Never read file bytes into a tool argument.
+Reuse a `requestId` only to retry the same file or post. For progress pictures,
+tag the post `agent-screenshots` and give each file a short title such as
+"Before" or "After". Keep secrets and other people's data out of posts and
+pictures. The owning account needs upload approval, and the origin needs
+`api.agent-reporting` 1.3.0.
+
 Coordination uses the existing private-subspace audience rules. It never changes
 the subspace visibility. If its owner deliberately changes that visibility,
 the ordinary product sharing rules apply and further reporting is refused.
