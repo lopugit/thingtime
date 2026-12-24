@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { overlapGridShape, overlapSets, placeOverlapGrids, type OverlapBox, type OverlapMarker, type OverlapSet, type OverlapSide, type OverlapSize } from './mapboxOverlapLayout';
+import { openOverlapGrid, overlapGridShape, overlapSets, placeOverlapGrids, type OverlapBox, type OverlapMarker, type OverlapSet, type OverlapSide, type OverlapSize } from './mapboxOverlapLayout';
 
 const square = () => ({ width: 44, height: 44 });
 const setsOf = (markers: OverlapMarker[], fixed: (members: number[]) => OverlapSize = square) => overlapSets(markers, { gap: 4, fixed });
@@ -100,6 +100,32 @@ test('a grid slides to stay in the area, which the page padding makes smaller', 
 	assert.ok(Math.abs(padded.place!.top - 90) < 1e-6);
 	assert.equal(place(cluster(4, 60, 20), area)[0].side, 'none', 'its marker is outside the area');
 	assert.equal(place(cluster(51, 180, 200), area)[0].side, 'none', 'larger than the area');
+});
+
+test('a grid keeps clear of what lies over the map', () => {
+	const zoomButtons = { left: 1150, top: 10, right: 1180, bottom: 70 };
+	const markers = cluster(4, 1070, 50);
+	assert.equal(place(markers)[0].side, 'right');
+	const [set] = place(markers, undefined, { occupied: [zoomButtons] });
+	assert.equal(set.side, 'left');
+	assertApart([zoomButtons, set.place!]);
+});
+
+test('an opened grid lies next to its marker, inside the area and clear of the controls', () => {
+	const area = map(360, 640), controls = [{ left: 320, top: 10, right: 350, bottom: 70 }, { left: 200, top: 620, right: 360, bottom: 640 }];
+	const open = (markers: OverlapMarker[], within = area) => { const [set] = setsOf(markers); return { set, ...openOverlapGrid(set, { area: within, occupied: controls, gap: 4, tie: 12 }) }; };
+	for (const [count, x, y] of [[4, 100, 300], [4, 340, 20], [9, 350, 630], [51, 180, 300], [148, 180, 320]]) {
+		const { set, place: grid, columns, scrolls } = open(cluster(count, x, y));
+		for (const other of [set.box, ...controls]) assertApart([grid, other]);
+		assert.ok(grid.left >= 0 && grid.top >= 0 && grid.right <= 360 && grid.bottom <= 640);
+		assert.equal(scrolls.x, false, 'columns follow the width');
+		assert.equal(scrolls.y, count > 48);
+		assert.ok(columns * set.cell.width + 4 <= grid.right - grid.left + 1e-6);
+	}
+	assert.deepEqual(open([at(100, 100, 500, 40), at(101, 100, 500, 40)]).scrolls, { x: true, y: false }, 'a marker wider than the map');
+	assert.equal(open(cluster(20, 60, 300)).columns, 5, 'the usual shape where it fits, not the first free strip');
+	const small = map(90, 90), covered = open(cluster(4, 45, 45), small).place;
+	assert.ok(covered.left >= 0 && covered.right <= 90 && covered.bottom > covered.top, 'without room beside its marker it covers it');
 });
 
 test('a set keeps its side while that side fits', () => {

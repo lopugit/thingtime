@@ -105,9 +105,11 @@ export function overlapSets(markers: readonly OverlapMarker[], { gap, fixed }: {
 
 /** Gives each set's grid a place where it covers nothing and lies in the area
  * that shows. The selected set chooses first, then the smaller ones. */
-export function placeOverlapGrids(sets: readonly OverlapSet[], markers: readonly OverlapMarker[], { area, gap, tie, selected, last }: {
+export function placeOverlapGrids(sets: readonly OverlapSet[], markers: readonly OverlapMarker[], { area, occupied = [], gap, tie, selected, last }: {
 	/** The part of the map a grid may use. */
 	area: OverlapBox;
+	/** What lies over the map, such as its zoom buttons. */
+	occupied?: readonly OverlapBox[];
 	/** The clear space around a grid. */
 	gap: number;
 	/** From the fixed marker's edge to its grid. */
@@ -117,7 +119,7 @@ export function placeOverlapGrids(sets: readonly OverlapSet[], markers: readonly
 	last?: (set: OverlapSet) => OverlapSide | undefined;
 }): PlacedOverlapSet[] {
 	const grouped = new Set(sets.flatMap(({ members }) => members));
-	const taken = [...sets.map(({ box }) => box), ...markers.flatMap((marker, index) => (grouped.has(index) ? [] : around(marker.x, marker.y, marker)))].filter((box) => touches(box, area, gap));
+	const taken = [...occupied, ...sets.map(({ box }) => box), ...markers.flatMap((marker, index) => (grouped.has(index) ? [] : around(marker.x, marker.y, marker)))].filter((box) => touches(box, area, gap));
 	const find = (set: OverlapSet): PlacedOverlapSet => {
 		const { x, y, box, grid } = set, fixed = { width: box.right - box.left, height: box.bottom - box.top };
 		const none: PlacedOverlapSet = { ...set, side: 'none', shift: 0, place: null };
@@ -140,4 +142,42 @@ export function placeOverlapGrids(sets: readonly OverlapSet[], markers: readonly
 	const first = new Set(selected ? sets.filter(selected) : []);
 	for (const set of [...sets].sort((a, b) => Number(first.has(b)) - Number(first.has(a)) || a.members.length - b.members.length || a.members[0] - b.members[0])) placed.set(set, find(set));
 	return sets.map((set) => placed.get(set)!);
+}
+
+/** Room for a scrollbar that takes space. */
+const SCROLLBAR = 16;
+
+/** Where a person opens a set's grid over the map, other markers included: next
+ * to its fixed marker, clear of what lies over the map, where most of it
+ * shows in its usual shape. What does not fit there scrolls. */
+export function openOverlapGrid({ x, y, box, cell, columns: usual, members: { length: count } }: OverlapSet, { area, occupied = [], gap, tie }: {
+	area: OverlapBox; occupied?: readonly OverlapBox[]; gap: number; tie: number;
+}): { columns: number; place: OverlapBox; scrolls: { x: boolean; y: boolean } } {
+	const holds = (a: OverlapBox, b: OverlapBox) => a.left <= b.left && a.top <= b.top && a.right >= b.right && a.bottom >= b.bottom;
+	const roomy = ({ left, top, right, bottom }: OverlapBox) => right - left >= cell.width + gap && bottom - top >= cell.height + gap;
+	const beside = (place: OverlapBox, other: OverlapBox, clear: number): OverlapBox[] => [
+		{ ...place, left: Math.max(place.left, other.right + clear) }, { ...place, right: Math.min(place.right, other.left - clear) },
+		{ ...place, bottom: Math.min(place.bottom, other.top - clear) }, { ...place, top: Math.max(place.top, other.bottom + clear) }
+	].filter(roomy);
+	const clearOf = (places: OverlapBox[]) => occupied.reduce((free, other) => free.flatMap((place) => (touches(other, place, gap) ? beside(place, other, gap) : place))
+		.filter((place, index, all) => !all.some((larger, at) => at !== index && holds(larger, place) && (at < index || !holds(place, larger)))), places);
+	const fit = (place: OverlapBox) => {
+		const width = place.right - place.left, height = place.bottom - place.top;
+		const tall = (columns: number) => Math.ceil(count / columns) * cell.height + gap;
+		let columns = usual, bar = 0;
+		if (columns * cell.width + gap > width || tall(columns) > height) {
+			const most = (room: number) => Math.max(1, Math.min(count, Math.floor((room - gap) / cell.width)));
+			columns = most(width);
+			if (tall(columns) > height) { bar = SCROLLBAR; columns = most(width - bar); }
+		}
+		const whole = { width: columns * cell.width + gap + bar, height: tall(columns) };
+		const size = { width: Math.min(width, whole.width), height: Math.min(height, whole.height) };
+		const left = Math.max(place.left, Math.min(place.right - size.width, x - size.width / 2)), top = Math.max(place.top, Math.min(place.bottom - size.height, y - size.height / 2));
+		return { columns, place: { left, top, right: left + size.width, bottom: top + size.height }, scrolls: { x: whole.width > width, y: whole.height > height }, share: (size.width * size.height) / (whole.width * whole.height) };
+	};
+	// Without room beside its marker it may cover the marker as well.
+	const places = [clearOf(beside(area, box, tie)), clearOf([area]), [area]].find(({ length }) => length)!;
+	const off = ({ columns }: { columns: number }) => Math.abs(columns - usual);
+	const { share: _share, ...best } = places.map(fit).reduce((best, next) => (next.share > best.share || (next.share === best.share && off(next) < off(best)) ? next : best));
+	return best;
 }

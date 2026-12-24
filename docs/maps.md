@@ -616,8 +616,20 @@ syntax is in the Builder guide (`/docs/builder/map-marker-overlap`).
   size once the set is a result, so the sets depend on the view and not on the
   views before it. A new set's content is drawn and measured in the same frame.
   Changed data, a changed template or a changed label measures again.
-- Pressing the fixed marker only ever zooms in. When its members already need
-  the whole map, the camera stays and the marker keeps the focus.
+- Pressing the fixed marker zooms in when a closer zoom parts its members, by
+  three levels at most unless only a larger step parts them. It never zooms out.
+- Otherwise, as for several markers at one address, the press opens the grid over
+  the map (`data-side="open"`). The grid lies next to its marker, inside the
+  visible map and clear of the controls, and may cover other markers. Its
+  columns follow the space, and it scrolls when it is larger than that space. If
+  the grid already shows, the press moves the focus into it.
+- An open grid takes the focus. A second press on the marker, a press outside,
+  Escape or a map move closes it, and focus inside it returns to the marker. The
+  button has `aria-expanded`.
+- Grids keep clear of the controls in the map's element: the zoom buttons, the
+  attribution and any other child that takes presses. `mapboxOverlap.ts` measures
+  them when the map or a control changes size and when a control comes or goes,
+  not for each frame.
 - The child with `part: "overlap"` is drawn by `OverlapSlots` in
   `ComponentMapbox.tsx`. It follows the sets apart from the map, so a new set
   redraws no list and writes no page state.
@@ -625,8 +637,8 @@ syntax is in the Builder guide (`/docs/builder/map-marker-overlap`).
   are stable class names. `data-side` holds the side.
 
 Known limits: a marker behind the globe at a very low zoom counts like a visible
-one. A grid larger than the free map never shows, so markers at one address need
-enough room at the closest zoom. While a pan runs, a grid moves with the map and
+one. Elements a page lays over the map from outside the map's element are not
+measured; keep them clear with `fitPadding`. While a pan runs, a grid moves with the map and
 gets a new place when the pan ends. Tests: `Maps/mapboxOverlap.test.ts` (in `test:maps`) and
 `test:map-marker-overlap:browser`.
 

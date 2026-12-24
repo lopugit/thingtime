@@ -249,7 +249,7 @@ function MapboxViewport({ vaultId, styleUrl, center, zoom, points, pointsSource,
 		if (groupsOverlaps) {
 			const map = mapRef.current;
 			overlapRef.current ??= createMapboxOverlap({
-				map, gl: glRef.current, scale: () => scaleAtRef.current(map.getZoom?.() ?? zoomRef.current),
+				map, gl: glRef.current, scale: (at = map.getZoom?.() ?? zoomRef.current) => scaleAtRef.current(at),
 				padding: () => boundMapboxPadding(dataRef.current.fitPadding ?? mapboxFitPadding(undefined), element.clientWidth, element.clientHeight),
 				area: () => (paddedRef.current ? boundMapboxPadding(dataRef.current.fitPadding ?? mapboxFitPadding(undefined), element.clientWidth, element.clientHeight) : { top: 0, right: 0, bottom: 0, left: 0 }),
 				slotted: () => slottedRef.current,
