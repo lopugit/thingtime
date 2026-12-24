@@ -68,15 +68,15 @@ function Fixture() {
 }
 
 /** The real page read (stubbed in the browser script), so that a test counts it. */
-function SavedPage() {
+function SavedPage({ builder = false }) {
 	const draft = useWebpageDraft({ kind: 'id', id: 'fixture-activation' }, { editable: true });
 	(window as any).editDraft = () => draft.setBlocks([...draft.blocks, { id: 'typed', type: 'element', tag: 'p', text: 'Not saved yet' }]);
-	return <LiveWebpageView draft={draft} />;
+	return <LiveWebpageView builderPageId={builder ? 'fixture-activation' : undefined} draft={draft} />;
 }
 
 const router = createBrowserRouter([{
 	id: 'root', loader: () => ({ user: { id: 'fixture-owner', accountKind: 'user' }, dataPlane: 'home' }),
-	children: [{ path: '/p/:id', element: setup.has('saved') ? <SavedPage /> : <Fixture /> }, { path: '/builder', element: <Fixture /> }]
+	children: [{ path: '/p/:id', element: setup.has('saved') ? <SavedPage /> : <Fixture /> }, { path: '/builder', element: setup.has('saved') ? <SavedPage builder /> : <Fixture /> }]
 }]);
 const settings = { Everything: { thingtime: {}, loading: false, thingtimeRef: { current: {} }, setThingtime: () => {} } };
 createRoot(document.getElementById('root')!).render(<React.StrictMode><ChakraProvider>

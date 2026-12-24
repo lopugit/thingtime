@@ -352,7 +352,7 @@ async function exerciseReads() {
 	});
 	// The page itself was saved somewhere else after this tab read it.
 	const savedAt = count => `2026-11-08T11:5${count}:00.000Z`;
-	const savedPage = async ({ answers, reads = () => ({}), viewport = { width: 1280, height: 840 }, shot, edit = false, hold = false }) => {
+	const savedPage = async ({ answers, reads = () => ({}), viewport = { width: 1280, height: 840 }, shot, edit = false, hold = false, path = '/p/fixture-activation?saved=1' }) => {
 		const context = await browser.newContext({ viewport });
 		await context.addInitScript(() => {
 			window.errorSeen = false;
@@ -388,7 +388,7 @@ async function exerciseReads() {
 			const next = answers[Math.min(revisions.length, answers.length) - 1];
 			return route.fulfill({ status: next.status ?? 200, json: next.reply }).catch(() => {});
 		});
-		await page.goto(origin + '/p/fixture-activation?saved=1');
+		await page.goto(origin + path);
 		await page.getByRole('heading', { name: 'Daily workspace' }).waitFor();
 		const settled = async () => {
 			await page.getByText(/^Selected: (daily|nothing) \(ok\)$/).waitFor();
@@ -439,6 +439,19 @@ async function exerciseReads() {
 		const run = await savedPage(options);
 		await run.error.waitFor();
 		assert.deepEqual([run.revisions, run.pageReads()], [[savedAt(0)], reads]);
+		assert.equal(await run.page.getByText('Not saved yet', { exact: true }).count(), options.edit ? 1 : 0);
+		await run.close();
+	});
+	// The Builder keeps one opening over a new revision, so the page read itself starts the new run.
+	for (const mode of ['edit', 'view']) for (const [name, options, revisions, fails] of [
+		['one quiet page read, then one run', { answers: [changed, done] }, [savedAt(0), savedAt(1)], false],
+		['changed twice: two runs, then the error', { answers: [changed] }, [savedAt(0), savedAt(1)], true],
+		['the page read has the same revision: one run, and the error', { answers: [changed], reads: () => ({ updatedAt: savedAt(0) }) }, [savedAt(0)], true],
+		['unsaved edits: one run, and the error', { answers: [changed], edit: true }, [savedAt(0)], true]
+	]) await check(`Builder ${mode}: ${name}`, async () => {
+		const run = await savedPage({ ...options, path: `/builder?saved=1&mode=${mode}` });
+		if (fails) await run.error.waitFor();
+		assert.deepEqual([run.revisions, run.pageReads(), await run.errorSeen()], [revisions, 1, fails]);
 		assert.equal(await run.page.getByText('Not saved yet', { exact: true }).count(), options.edit ? 1 : 0);
 		await run.close();
 	});
