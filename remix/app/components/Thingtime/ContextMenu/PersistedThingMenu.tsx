@@ -21,8 +21,10 @@ import { ThingActionMenuButton } from './ThingActionMenuButton';
 import { builderThingMenuSections } from './builderThingMenu';
 import { thingLink, thingBuilderHref, thingLiveHref } from '../../Things/thingsCore';
 import { thingEntityLink } from './thingEntityLink';
+import { sharePathForThing, type ResolvedAudience } from '../../Sharing/audienceCore';
+import { openUrlNames } from '../../Sharing/urlNames.client';
 
-type MenuThing = RecordingThingIdentity & { linkKey?: string };
+type MenuThing = RecordingThingIdentity & { author?: { id: string; username?: string } | null; linkKey?: string; urlName?: string; audience?: ResolvedAudience };
 export function PersistedThingMenu({ id, initialThing, label, extensions = [], capabilities = {}, onAction, onOpen, openHref, onChanged, onRenamed, handoffDisabled = false }: {
   id: string; initialThing?: MenuThing; label?: string; openHref?: string;
   extensions?: ThingContextSection[];
@@ -58,6 +60,8 @@ export function PersistedThingMenu({ id, initialThing, label, extensions = [], c
   const inspectHref = sharedPath(`/thing/${encodeURIComponent(id)}`);
   const href = (thing && thingBuilderHref(thing, user?.id)) || openHref || inspectHref;
   const permalink = openHref || (thing ? sharedPath(thingLink(thing)) : inspectHref);
+  // A chosen URL name is the link to hand out; a Thing shared by its link keeps its id.
+  const shareHref = thing?.urlName ? sharePathForThing({ ...thing, id, thingtime: thing.thingtime || [] }) : permalink;
   // Only fetch the opened Thing. No per-card queries during list rendering.
   const resolve = async () => {
     onOpen?.();
@@ -85,7 +89,7 @@ export function PersistedThingMenu({ id, initialThing, label, extensions = [], c
   const builderNavigation = builderThingMenuSections(thing, user?.id).map(section => ({ ...section,
     actions: section.actions.map(action => action.command === 'open-live' && action.href ? { ...action, href: sharedPath(action.href) } : action)
   }));
-  const model = id.startsWith('timeline-folder-') ? buildThingEntityMenu({ open: { href }, 'copy-link': true }) : buildThingEntityMenu({ history: !!user?.id && thing?.author?.id === user.id, rename: !!thing && thing.author?.id === user?.id, open: { href }, inspect: { href: inspectHref }, 'copy-link': true, 'share-preview': true, 'copy-app': isCopyableApp(thing), ...capabilities,
+  const model = id.startsWith('timeline-folder-') ? buildThingEntityMenu({ open: { href }, 'copy-link': true }) : buildThingEntityMenu({ history: !!user?.id && thing?.author?.id === user.id, rename: !!thing && thing.author?.id === user?.id, open: { href }, inspect: { href: inspectHref }, 'copy-link': true, 'share-preview': true, 'url-name': !!user?.id && !user.temporary && thing?.author?.id === user.id, 'copy-app': isCopyableApp(thing), ...capabilities,
     'send-to-lopu': !!thing && canOfferRecordingHandoff(thing, user?.id) ? { disabled: sending || handoffDisabled } : false,
     'storage-placement': !!user?.id && !user.temporary && thing?.author?.id === user.id && { href: storageHref }
   }, [...builderNavigation, ...extensions], id);
@@ -97,10 +101,11 @@ export function PersistedThingMenu({ id, initialThing, label, extensions = [], c
       case 'inspect': navigate(inspectHref); break;
       case 'storage-placement': navigate(storageHref); break;
       case 'history': openThingHistory(id, thing?.thingtime); break;
-      case 'share-preview': openSharePreview(thingEntityLink(permalink, window.location.origin, thing, user?.id, sharedAccess.key).href); break;
+      case 'share-preview': openSharePreview(thingEntityLink(shareHref, window.location.origin, thing, user?.id, sharedAccess.key).href); break;
+      case 'url-name': if (thing) openUrlNames({ id, thingtime: thing.thingtime || [], acl: thing.audience?.acl || thing.acl }); break;
       case 'copy-app': openCopyApp({ id, key: sharedAccess.key || thing?.linkKey }); break;
       case 'copy-link': {
-        const url = thingEntityLink(permalink, window.location.origin, thing, user?.id, sharedAccess.key);
+        const url = thingEntityLink(shareHref, window.location.origin, thing, user?.id, sharedAccess.key);
         void navigator.clipboard.writeText(url.href).then(() => lopu({ title: 'Link copied',
           description: url.searchParams.has('key') ? 'Anyone holding this exact hidden link can view the Thing. Share it deliberately.' : undefined, status: 'success' }))
           .catch(() => lopu({ title: 'Could not copy link', status: 'error' }));
@@ -113,7 +118,7 @@ export function PersistedThingMenu({ id, initialThing, label, extensions = [], c
   };
   // The Thing this page shows (a route param) offers this menu's edit in the
   // navigation logo's page menu too; list rows and embeds never match.
-  useNavThingEditAction(Object.values(params).includes(id) ? model : null, onMenuAction);
+  useNavThingEditAction(Object.values(params).some(value => value === id || (!!value && value === thing?.urlName)) ? model : null, onMenuAction);
   return <><ThingActionMenuButton identity={identity} label={label} model={model} onOpen={() => void resolve()}
     onAction={onMenuAction} />
     <RenameDialog thing={renameOpen && thing ? thing as ThingsThing : null} onClose={() => setRenameOpen(false)} onRename={async (target, title) => {

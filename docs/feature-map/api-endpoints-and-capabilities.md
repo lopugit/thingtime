@@ -1534,6 +1534,13 @@ sorts by itself. The id of a Thing that gives way answers after the name. With
 unmarked Action, Component, schema or page. Tests:
 `webpages/nameRanking.integration.test.ts`, `auth/tokenNames.integration.test.ts`.
 
+`api.thing-url-names` 1.0.0 (`/api/v1/things/url-names`, with `api.things` 1.90.0
+and `api.webpages-resolve` 1.40.0): names in the address of a Thing. A single read
+and a page lookup accept `<name>` or `<username>/<name>` in `id`; every other
+parameter takes the real id. `<username>/…` opens only Things of that account, or else the caller's own Thing with that id, and
+a new id cannot start with another account's username. See [URL names](../url-names.md). Test:
+`things/urlNames.integration.test.ts`.
+
 `api.things` 1.87.1: the id of a deleted Thing stays with its account. `createThing`
 asks `chosenIdWasUsed` (`timeline/publishedHead.ts`) inside the insert transaction
 for every chosen id, so a new route that lets the caller choose an id creates

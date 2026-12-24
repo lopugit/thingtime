@@ -28,6 +28,8 @@ import { idComesFirst, selectComponent } from './componentResolutionCore';
 import { contentExecutionHeld } from '../things/contentExecutionGate';
 import { givesWay, nameOrderStages } from '../things/nameOrder';
 import { lendsAudience } from '../things/sharedParts';
+import { thingAtAccountAddress, thingByOwnUrlName, thingBySharedUrlName } from '../things/urlNames';
+import { urlNameProblem } from '../things/urlNameRules';
 
 // Read model for the block-based site builder: resolve ONE webpage thing
 // (a standalone /p/ page by shareId, the site page bound to an app route, or
@@ -295,7 +297,17 @@ export const resolveWebpage = async (
 
 	const id = typeof query.id === 'string' ? query.id.trim() : '';
 	if (!id) return fail(400, 'Pass id=<shareId>, path=</route>, or global=1');
-	if (id.length > MAX_SHARE_ID_LOOKUP_CHARS || /[$\s]/.test(id)) return fail(400, 'id must be a webpage shareId');
+	// A chosen URL name (things/urlNames.ts): `<username>/<name>`, or the viewer's
+	// own `<name>`. It opens a page only for a viewer who can already see it.
+	const addressed = await thingAtAccountAddress(viewer, id);
+	if (addressed !== undefined) {
+		if (!addressed?.thingtime?.includes('webpage')) return fail(404, 'Webpage not found');
+		// A name is not the exact link; the id of the page is.
+		return resultFor(addressed.shareId === id ? withThingLink(viewer, id) : viewer, addressed, viewer?.id && addressed.ownerId === viewer.id ? 'user' : 'system');
+	}
+	const ownNamed = await thingByOwnUrlName(viewer, id);
+	const named = ownNamed?.thingtime?.includes('webpage') ? ownNamed : null;
+	if ((id.length > MAX_SHARE_ID_LOOKUP_CHARS && urlNameProblem(id)) || /[$\s]/.test(id)) return fail(400, 'id must be a webpage shareId');
 
 	const collection = await getThingsCollection();
 	const visibility = visibilityQueryFor(viewer, []);
@@ -311,7 +323,7 @@ export const resolveWebpage = async (
 	]).toArray()) as unknown as ThingDoc[];
 	const exact = found.find((page) => page.shareId === id) ?? null;
 	const keyed = ownOrSystemPage(viewer, found.filter((page) => page.crystal?.pageKey === id)).doc;
-	let doc = exact && idComesFirst(exact, viewer?.id) ? exact : (keyed ?? exact);
+	let doc = exact && idComesFirst(exact, viewer?.id) ? exact : (named ?? keyed ?? exact);
 
 	// A direct canonical id opens an unlisted page. This exact lookup never
 	// changes feed/search visibility or the separate route/page-key resolver.
@@ -340,6 +352,10 @@ export const resolveWebpage = async (
 	// Neither the viewer's own nor a system page: a page shared with the viewer
 	// answers its key, as it already answers its id.
 	if (!doc && isKey) { doc = await findSharedPageByKey(viewer, id); sharedByKey = !!doc; }
+	if (!doc) {
+		const shared = await thingBySharedUrlName(viewer, id);
+		if (shared?.thingtime?.includes('webpage')) { doc = shared; sharedByKey = true; }
+	}
 	if (!doc) return fail(404, 'Webpage not found');
 	// source 'user' means "the VIEWER owns this and saves update it in place".
 	// Someone else's shared page must report as 'system' so a viewer who edits

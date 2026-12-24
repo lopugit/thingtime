@@ -4,7 +4,7 @@ import { beforeEach, mock, test } from 'node:test';
 // A page of records with relational (custom) audiences must cost a constant
 // number of database reads, not several per record: production pages of 500
 // such records queued thousands of reads behind a 10-connection pool.
-let rows: any[] = [], reads: any[] = [];
+let rows: any[] = [], reads: any[] = [], pipelines: any[] = [];
 const value = (row: any, key: string) => key.split('.').reduce((v, part) => v?.[part], row);
 const equal = (actual: any, expected: any): boolean => expected === null ? actual == null : Array.isArray(actual) ? actual.includes(expected) : actual === expected;
 const matches = (row: any, query: any): boolean => Object.entries(query).every(([key, expected]: any) => {
@@ -24,7 +24,9 @@ const cursorOf = (query: any) => {
 };
 const collection = {
   find: (query: any) => { reads.push(query); return cursorOf(query); },
-  findOne: async (query: any) => { reads.push(query); return rows.find(row => matches(row, query)) || null; }
+  findOne: async (query: any) => { reads.push(query); return rows.find(row => matches(row, query)) || null; },
+  // the URL names of a page of Things; no record here has one
+  aggregate: (pipeline: any) => { pipelines.push(pipeline); return { toArray: async () => [] }; }
 };
 mock.module('../mongodb/collections', { namedExports: { getThingsCollection: async () => collection, getHomeThingsCollection: async () => collection, getUsersCollection: async () => collection, withMongoTransaction: async () => { throw new Error('No writes'); } } });
 mock.module('../mongodb/legacyThingLayout', { namedExports: { legacyThingReadsRequired: async () => false } });
@@ -46,7 +48,7 @@ const record = (id: string, grantee: string | null) => {
 const viewer = () => ({ id: 'reader-id', username: 'reader' });
 const verdicts = (docs: any[], as: any) => { const lookup = batchedThingLookup(); return Promise.all(docs.map(doc => canViewInherited(doc, as, lookup))); };
 
-beforeEach(() => { rows = []; reads = []; });
+beforeEach(() => { rows = []; reads = []; pipelines = []; });
 
 test('a 500-record page of relational audiences costs constant reads with unchanged verdicts', async () => {
   for (let i = 0; i < 500; i += 1) rows.push(...record(`granted-${i}`, 'reader'));
@@ -75,6 +77,8 @@ test('the public projection reads a page of relational ACLs by target id, never 
   const aclReads = reads.filter(query => query.thingtime === 'acl-entry');
   assert.equal(aclReads.some(query => query.$or), false);
   assert.ok(aclReads.length <= 2, `expected chunked target reads, got ${aclReads.length}`);
+  assert.equal(pipelines.length, 1, 'one read for the URL names of the whole page');
+  assert.deepEqual(pipelines[0][0], { $match: { shareId: { $in: docs.map(doc => doc.shareId) } } });
 });
 
 test('a later page on the same viewer object reads the viewer memberships again', async () => {

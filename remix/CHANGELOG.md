@@ -13,6 +13,13 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-25: **Things can have a name in their address.** **URL name** on the
+  menu of every Thing you own, and in the Builder's page settings, gives it an
+  address such as `/p/ada/route-planner`. The name can move to another of your
+  Things, so the address stays when a page is built again. Ids keep working, and
+  a name shares nothing. A new id cannot start with another account's username
+  and a slash (`api.thing-url-names` 1.0.0, `api.things` 1.90.0,
+  `api.webpages-resolve` 1.40.0). See `docs/url-names.md`. **Claude (AI)**
 - 2026-12-24: **Location history costs far less, and you can ask for it.**
   Devices can send many fixes in one request (`api.devices-node-observations`
   1.1.0). An iPhone records when it moves, keeps fixes on the phone and uploads
@@ -783,6 +790,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-25: **Builder Edit shows the live page.** Edit now draws the same page
+  as View, with its data: the matching branch of each condition, every list row,
+  maps, effects and the page's activation. Everything stays selectable, and a
+  click in any row selects the block that draws all of them. Hold Alt (Option)
+  or choose **Interact** to use the page while editing; nothing it changes is
+  stored and no Action runs. A block that the page hides now can be chosen under
+  **Blocks**, and **Back to live** hides it again. Hovering no longer redraws
+  the page. A page with **Fill the screen** keeps its frame in Edit. Layout and
+  Builder are unchanged. **Claude (AI)**
 - 2026-12-24: **The schemas page takes its next page through the shared
   `claimNextPage`.** Its own copy in `schemaBrowseTypes.ts` is removed; the
   check lives in `hooks/useLoadMoreSentinel.ts` with the components page. No
