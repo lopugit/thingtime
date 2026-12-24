@@ -9,7 +9,7 @@ import { compositionAttachmentIds } from '../../api/utils/actions/compositionMed
 import { compositionReferences, iterateStoredCompositionReferences } from '../../api/utils/actions/sharedCompositionCore';
 import { rewriteComposition } from '../../api/utils/actions/forkCompositionCore';
 import { sanitizeWebpageBlocks } from '../../schemas/registry';
-import { MARKER_MEMO, markerReadsMap, markerTemplateOf, resolveDrawing, type MarkerMemo } from '../ComponentsLibrary/componentTemplate';
+import { MARKER_MEMO, markerReadsMap, markerTemplateOf, overlapTemplateOf, resolveDrawing, type MarkerMemo } from '../ComponentsLibrary/componentTemplate';
 import { everyFeatureLimit } from '../../api/utils/subscriptions/featureLimits';
 import { HEAVY, drawn } from '../Kinds/KeepDrawing';
 import { HtmlThingRenderer } from '../Kinds/HtmlThingRenderer';
@@ -277,4 +277,48 @@ test('a changed child template draws every marker again', () => {
 	const draw = (word: string) => JSON.stringify(markerTemplateOf((resolveDrawing({ tag: 'section', ttTemplates: { card: { tag: 'p', children: [`${word} {props.id}`] } }, children: [{ tag: 'tt-mapbox', children }] }, scope) as any).children[0].children)!.draw({ ...marker('one'), [MARKER_MEMO]: memo }, 'one'));
 	assert.match(draw('Old'), /Old one/);
 	assert.match(draw('New'), /New one/);
+});
+
+// What a page writes for the marker that stands for several (markerOverlap).
+const rangeLabel = { ttExpr: ['coalesce', { ttExpr: ['ranges', '{markerGroup.rows}', '$item.point.markerLabel'] }, '{markerGroup.count}'] };
+const stands = (labels: unknown[]) => {
+	const members = labels.map((markerLabel, index) => ({ point: { id: `p${index}`, label: `Place ${index}`, markerLabel }, item: { id: `p${index}` }, markerGroup: null }));
+	return { point: members[0].point, item: members[0].item, markerGroup: { count: members.length, members, rows: members.map(({ point, item }) => ({ point, item })), first: members[0], last: members[members.length - 1] } };
+};
+
+test('a child with part overlap is the marker for several, apart from the point marker', () => {
+	const inner = [...children, { tag: 'b', part: 'overlap', children: [rangeLabel] }];
+	const node = resolved(map(inner));
+	const slot = overlapTemplateOf(node.children[0].children)!;
+	const text = (labels: unknown[]) => (slot.draw({ ...stands(labels), map: {} }, 'slot') as any)[0].children[0];
+	assert.equal(text(['11', '12', '13', '14']), '11-14');
+	assert.equal(text([8, 11, 12]), '8, 11-12');
+	assert.equal(text(['8', '•', undefined]), '8', 'members without a number are left out');
+	assert.equal(text(['•', undefined, 'A']), 3, 'none has a number: the count');
+	assert.equal(drawComponent(map(inner), { ...scope, ...marker('one') }), drawComponent(map(children), { ...scope, ...marker('one') }), 'the point marker is unchanged');
+	const only = resolved(map([inner[inner.length - 1]])).children[0].children;
+	assert.equal(markerTemplateOf(only), null, 'the default pins stay');
+	assert.ok(overlapTemplateOf(only));
+});
+
+test('the marker for several is a child block of its own on a page', () => {
+	const slot = { tag: 'b', part: 'overlap', children: [rangeLabel] };
+	const template = { tag: 'tt-mapbox', props: { markerOverlap: 'group' }, children: [{ tag: 'i', children: ['{point.label}'] }, slot] };
+	const blocks = expand(template);
+	assert.deepEqual(blocks[0].children!.map(({ tag, part }) => [tag, part]), [['b', 'overlap'], ['i', undefined]]);
+	assert.equal(blocks[0].props!.markerOverlap, 'group');
+	const saved = sanitizeWebpageBlocks(JSON.parse(JSON.stringify(blocks)));
+	assert.equal(saved.ok, true);
+	if (!saved.ok) return;
+	assert.equal(saved.blocks[0].children![0].part, 'overlap');
+	const live = drawBlocks(saved.blocks as unknown as WebpageBlock[], { ...scope, ...stands(['11', '12']) });
+	assert.match(live, /<i>Place 0<\/i>/);
+	assert.doesNotMatch(live, /<b>/, 'not inside each marker');
+});
+
+test('a map child with any other part still draws in each marker, as before the overlap part', () => {
+	const child = (tag: string, part?: string) => ({ id: tag, type: 'element', tag, text: tag, ...(part ? { part } : {}) });
+	const drawn = (...inner: unknown[]) => drawBlocks([{ id: 'map', type: 'element', tag: 'tt-mapbox', props: {}, children: inner }] as unknown as WebpageBlock[], { ...scope, ...marker('one') });
+	for (const markup of [drawn(child('i'), child('em', 'before')), drawn(child('i'), child('em', 'before'), child('b', 'overlap'))]) assert.match(markup, /<i>i<\/i><em>em<\/em>/);
+	assert.match(drawComponent(map([{ tag: 'i', children: ['i'] }, { tag: 'em', part: 'before', children: ['em'] }])), /<i>i<\/i><em>em<\/em>/);
 });
