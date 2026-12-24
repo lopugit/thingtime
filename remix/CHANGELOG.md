@@ -23,8 +23,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   `api.lopu-chats-update` 1.7.1, `api.lopu-chats-delete` 1.2.1,
   `api.lopu-chats-reply` 1.29.1, `api.lopu-voice-reply` 1.6.2,
   `api.lopu-voice-capture` 1.2.1, `api.lopu-recordings` 1.8.2, `api.things`
-  1.87.2, `api.things-search` 1.9.1). The owner's session manages the audience
+  1.88.1, `api.things-search` 1.9.1). The owner's session manages the audience
   of a conversation (`api.things-acl` 1.1.4).
+- 2026-12-25: **Map markers can keep clear of each other.** With
+  `markerOverlap: "group"` on `tt-mapbox`, markers that would overlap become one
+  marker with their number, tied to a grid of the markers themselves. A child
+  with `part: "overlap"` draws that marker, and the new expression `ranges`
+  writes numbers such as "8, 11-14" (`api.webpages-resolve` 1.39.0,
+  `api.things` 1.88.0, `api.things-update` 1.47.0, `api.actions-run` 1.53.0).
   **Claude (AI)**
 - 2026-12-24: **A turn of Lopu reads the owner's messages and those of the
   credential that asks.** Messages that another access token or app wrote stay
