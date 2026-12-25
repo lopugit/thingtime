@@ -69,7 +69,7 @@ import { DeleteConfirmDialog, MoveDialog, NewFolderDialog, PreviewModal, RenameD
 import { ThingsColumnsView, ThingsGridView, ThingsListView } from './ThingsViews';
 import { ThingsPinnedSection, visiblePinIds } from './ThingsPinnedSection';
 import { useThingPathPins } from './useThingPathPins';
-import { pinPathKey, thingPinPath, orderPinned, type ThingPinPath } from './thingPathPins';
+import { pinPathKey, thingPinPath, orderPinned, unlistedPinIds, type ThingPinPath } from './thingPathPins';
 import type { ThingPinControl } from './ThingPinControls';
 import { browseMenuPosition } from './browseInteraction';
 import type { ThingsItemAction, ThingsItemHandlers } from './ThingsViews';
@@ -803,15 +803,12 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
   if (failedHydration.current.identity !== pinIdentity) failedHydration.current = { identity: pinIdentity, ids: new Set() };
   const [hydrationRetry, setHydrationRetry] = useState(0);
   const [hydrationStatus, setHydrationStatus] = useState<{ identity: string; loading: string[]; failures: Record<string, string> }>({ identity: '', loading: [], failures: {} });
-  const deviceIdsKey = JSON.stringify(deviceStore.devices.map(device => device.deviceId).sort());
-  const allPinIdsKey = JSON.stringify([...new Set(pinPaths.flatMap(path => pins.state(path).ids))]);
+  // The ids, not the pages: a page that arrives must not cancel and repeat a read of a pin that is not on it.
+  const unlistedPinIdsKey = JSON.stringify(unlistedPinIds(pinPaths.flatMap(path => pins.state(path).ids), deviceStore.devices.map(device => device.deviceId), Object.values(folderPages).flat()));
   useEffect(() => {
     if (!pins.enabled) return;
     const operation = new AbortController();
-    const deviceIds = new Set(JSON.parse(deviceIdsKey) as string[]);
-    const ids = (JSON.parse(allPinIdsKey) as string[]).filter(id => !deviceIds.has(id));
-    const known = new Set(Object.values(folderPages).flat().map(thing => thing.id));
-    const missing = ids.filter(id => !known.has(id) && !hydratedRef.current[id] && !failedHydration.current.ids.has(id));
+    const missing = (JSON.parse(unlistedPinIdsKey) as string[]).filter(id => !hydratedRef.current[id] && !failedHydration.current.ids.has(id));
     setHydrationStatus(previous => ({ identity: pinIdentity, loading: missing, failures: previous.identity === pinIdentity ? previous.failures : {} }));
     void (async () => {
       // Exact target hydration avoids scanning unrelated library pages. Bounded
@@ -833,7 +830,7 @@ const ThingsLibraryPage = ({ builderMode = false, locationPicker }: ThingsPagePr
       if (!operation.signal.aborted) setHydrationStatus(previous => previous.identity === pinIdentity ? { ...previous, loading: [] } : previous);
     })();
     return () => { operation.abort(); };
-  }, [allPinIdsKey, pinIdentity, pins.enabled, user?.id, dataPlane, deviceIdsKey, folderPages, hydrationRetry]);
+  }, [unlistedPinIdsKey, pinIdentity, pins.enabled, user?.id, dataPlane, hydrationRetry]);
   const pinCandidates = dedupeById([...unpinnedDisplayItems, ...Object.values(folderPages).flat(), ...Object.values(hydrated)]).filter(thing =>
     currentPins.ids.includes(thing.id) && (!allBuilderKinds || isBuilderItem(thing)) && (kindFilter === 'all' || (kindFilter === 'apps' ? isBuilderApp(thing) : primaryKindOf(thing) === kindFilter)) &&
     (!q.trim() || unpinnedDisplayItems.some(row => row.id === thing.id) || [thingDisplayName(thing), ...thing.tags].join(' ').toLocaleLowerCase().includes(q.trim().toLocaleLowerCase())) &&
