@@ -18675,6 +18675,9 @@ separate from deterministic discovery/lease tests.
   only has `api.maps` 1.5.0: the client must not offer these fields there.
   `MAPS_FUZZ=25` runs the random checks on 25 times as many routes.
   `MAPS_TIMING=1` also fails when 200, 350 or 500 stops take 5 seconds.
+- [ ] Optimize with `days.fill:'front'` (`test:maps`): no stop of a later day fits
+  into an earlier day with work, there are never more days than without it, and
+  without the field, or with `driving`, the reply is the same as before.
 - [ ] After a change to the route search, measure it: `benchmark:route-quality`
   with seeds 1 and 2 compares days and distance with the numbers in
   `docs/route-plan-quality.md`, and other seeds show whether the change only fits
