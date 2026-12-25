@@ -23,7 +23,7 @@ const GAP = 4, TIE = 12, TARGET = 44;
 
 /** The looks sit in :where(), so any page rule on these classes wins. */
 export const overlapStyles = `
-	.tt-map-overlap { width: max-content; pointer-events: none; }
+	.tt-map-overlap { width: max-content; pointer-events: none !important; }
 	.tt-map-overlap:is(:hover, :focus-within), .tt-map-overlap-grid > [data-tt-map-point]:is(:hover, :focus-within) { z-index: 9999 !important; }
 	button.tt-map-overlap-marker { display: grid; place-items: center; min-width: ${TARGET}px; min-height: ${TARGET}px; margin: 0; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; pointer-events: auto; position: relative; }
 	button.tt-map-overlap-marker:focus-visible { outline: none; }
