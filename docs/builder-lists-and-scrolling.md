@@ -1,8 +1,8 @@
 # Builder lists, scrolling and state
 
 Canonical reference for keyed and windowed `ttEach` lists, virtualized lists,
-in-page `#id` links, `$ui` scroll / focus / batch, `data-tt-reveal`, per-item
-state, partial query updates and the transitions behind page-state changes.
+in-page `#id` links, `$ui` scroll / focus / batch, `data-tt-reveal`,
+`data-tt-keep-scroll`, per-item state, partial query updates and the transitions behind page-state changes.
 
 Where else this lives:
 
@@ -21,6 +21,8 @@ everything here. Saving a template that uses it negotiates `api.things`
 1.73.0 / `api.things-update` 1.33.0 (`LIST_WINDOW_REQUIREMENTS`,
 `usesListWindows` in `app/schemas/authoredControls.ts`). Older runtimes ignore
 the new keys and draw every item, so nothing that worked before changes.
+`data-tt-keep-scroll` needs `api.webpages-resolve` 1.49.0 (template schema
+1.25.0); an older runtime starts the list at the top.
 
 ## Keyed, memoised rows
 
@@ -195,6 +197,52 @@ A component block keeps `props: { id, "data-tt-reveal", "data-tt-reveal-block",
 "data-tt-reveal-behavior" }`. Other component-block props are ignored as
 before. A wrong type is refused with the exact field, e.g.
 `Block cards props.data-tt-reveal-block must be start, center, end or nearest`.
+
+### `data-tt-keep-scroll`: a list keeps its place
+
+A page often shows one of several views: a list, then a detail or a form, then
+the list again. The list is drawn again, so it starts at the top. Give the
+element that scrolls a name, and it goes back to where it was:
+
+```json
+{ "tag": "ul", "props": { "data-tt-keep-scroll": "addresses-{query.groupId}",
+    "style": { "overflowY": "auto", "maxHeight": "60vh" } },
+  "children": [{ "ttEach": { "arg": "result.items", "node": { "tag": "li", "children": ["{item.title}"] } } }] }
+```
+
+It works on a template node and on an element block. The code is
+`remix/app/components/Kinds/keepScroll.ts`.
+
+- **What is remembered.** `scrollTop` and `scrollLeft`, one pair for each
+  viewer, page and name. The memory lasts until the tab is reloaded or closed.
+  Nothing is stored, and it is no page state, so remembering redraws nothing.
+  A page may use any number of names.
+- **When it goes back.** When an element with the same name is drawn again on
+  the same page. The jump is instant, also with reduced motion and with
+  `scroll-behavior: smooth`.
+- **Rows that arrive later.** The list goes as far as its rows allow, and
+  further each time it grows, for at most 3 seconds. This covers rows from a
+  source and rows that draw in steps.
+- **It never fights the person.** It stops the moment they scroll, touch or
+  press in the list, or press a key. From then on their own position is what
+  is remembered.
+- **Forgetting.** There is no step for it. Put the value that should reset the
+  list in its name, as `{query.groupId}` above. Each value has its own
+  position. A list that takes a new name while it stays drawn goes to the top,
+  or to where that name was.
+- **Where it does nothing.** Builder Edit, previews, display-only places, and
+  a list that is only hidden with CSS (it is not drawn again).
+
+With the other scrolling features:
+
+| Also there | What happens |
+| --- | --- |
+| `data-tt-reveal` in the list | When the list is drawn again, the remembered position wins. A reveal whose value changes after that scrolls as usual and ends the wait for rows. A reveal on an element block does not end the wait. |
+| `$ui` `scroll` / `scrollTo` | A step that scrolls to an element in the list, or to `top` or `bottom` from a control in the list, ends the wait for rows and wins. |
+| `ttReorder` on the same element | Both work. A drag starts with a press, which ends the wait for rows. |
+| `ttSnap` on the same element or around it | Both work. A smaller sheet has less to scroll, and the browser keeps the position inside it. |
+| `virtualize` | The position in pixels comes back. The same row is there when the rows are as tall as `estimate`; other heights are measured again as the rows draw. |
+| A component block | Its `props` do not take the name. Put it on the element that scrolls. |
 
 ## State
 

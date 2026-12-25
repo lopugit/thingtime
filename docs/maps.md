@@ -751,7 +751,7 @@ syntax is in the Builder guide (`/docs/builder/map-marker-overlap`).
 - `placeOverlapGrids` then looks for a place for each grid of `ceil(sqrt(n))`
   columns: right, left, above, then below. The whole grid must keep 4 px from
   every marker, fixed marker and placed grid, and lie inside the map, or inside
-  `fitPadding` when the page sets it. The selected set chooses first, then the
+  `overlayPadding`, else `fitPadding`, when the page sets it. The selected set chooses first, then the
   smaller sets, then point order. Without a place only the fixed marker shows
   (`data-side="none"`): the members stay in the hidden grid, so they keep their
   state and size, and focus goes to the fixed marker.
@@ -813,7 +813,7 @@ syntax is in the Builder guide (`/docs/builder/map-marker-overlap`).
 
 Known limits: a marker behind the globe at a very low zoom counts like a visible
 one. Elements a page lays over the map from outside the map's element are not
-measured; keep them clear with `fitPadding`. A label in an open grid that scrolls
+measured; keep them clear with `overlayPadding` or `fitPadding`. A label in an open grid that scrolls
 is cut at the edge of that grid. A label may still cross the edge of the map. While a pan runs, a grid moves with the map and
 gets a new place when the pan ends. Tests: `Maps/mapboxOverlap.test.ts` (in `test:maps`) and
 `test:map-marker-overlap:browser`.
@@ -835,6 +835,13 @@ camera, so nobody loses their own view. `focusPoint` lands in the middle of the
 part that the padding leaves clear, at the zoom of `focusZoom`, at once and without
 leaving a padding on the SDK's map. So a page with uneven `fitPadding` in pixels now
 gets its chosen point centred in the uncovered area instead of the box's middle.
+
+`overlayPadding` (1.48.0) takes the same forms and limits, and alone decides the
+area for the grids of `markerOverlap`, placed or opened by a press. The camera
+never reads it: it is not in the bounds key, so a new value fits nothing and only
+places the grids again on the next frame. A sheet dragged over a map of one size
+keeps one `fitPadding` and changes `overlayPadding`. Without it the grids use
+`fitPadding`, or the whole map.
 
 `onMapClick` takes one `$ui` step or a list of steps, run when the visitor taps
 the map itself. A tap on a marker or a map control does not run it, and it never
