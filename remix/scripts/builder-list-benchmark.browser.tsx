@@ -6,6 +6,9 @@ import { PageActionSurface } from '../app/components/Builder/PageActionSurface';
 import { WebpageBlocksRenderer } from '../app/components/Builder/WebpageBlocksRenderer';
 import { WebpageRuntimeProvider } from '../app/components/Builder/webpageRuntime';
 
+// Actions run only from content that says what was drawn.
+const drawn = { documents: {} };
+
 // Synthetic, account-independent benchmark page for Builder lists: 69 listings
 // of about 90 template nodes each, ~1,370 photos, 15 live filters, saved
 // filter profiles, a search box, sorting and pagination. Nothing here copies a
@@ -187,7 +190,7 @@ const blocks = [...(mode === 'select' ? [] : [{ id: 'filters', type: 'component'
 const componentsByRef = { filters: { id: 'filters', crystal: { name: 'Filters', render: filters } }, list: { id: 'list', crystal: { name: 'Listings', render: mode === 'select' ? selectionList : list } } } as any;
 const router = createMemoryRouter([{ id: 'root', path: '/p/:id', element: (
 	<ChakraProvider>
-		<WebpageRuntimeProvider pageId="page" pageKey={null} suiteKey={null} source="user">
+		<WebpageRuntimeProvider pageId="page" pageKey={null} suiteKey={null} source="user" drawn={drawn}>
 			<PageActionSurface actionEnabled><WebpageBlocksRenderer blocks={blocks} componentsByRef={componentsByRef} interactive /></PageActionSurface>
 		</WebpageRuntimeProvider>
 	</ChakraProvider>

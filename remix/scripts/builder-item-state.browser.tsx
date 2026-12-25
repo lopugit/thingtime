@@ -7,6 +7,9 @@ import { templateToBlocks } from '../app/components/Builder/templateBlocks';
 import { WebpageBlocksRenderer } from '../app/components/Builder/WebpageBlocksRenderer';
 import { WebpageRuntimeProvider } from '../app/components/Builder/webpageRuntime';
 
+// Actions run only from content that says what was drawn.
+const drawn = { documents: {} };
+
 // Synthetic, account-independent page for item state that a $ui step with
 // `item` and `persist` remembers. Driven by scripts/test-builder-item-state-ui.mjs.
 // The address says what this visit loads:
@@ -76,7 +79,7 @@ new MutationObserver(() => {
 const router = createMemoryRouter([{ id: 'root', path: '/p/:id', element: (
 	<ChakraProvider>
 		<React.Profiler id="page" onRender={() => { fixture.commits++; }}>
-			<WebpageRuntimeProvider pageId={page} pageKey={null} suiteKey={null} source="user">
+			<WebpageRuntimeProvider pageId={page} pageKey={null} suiteKey={null} source="user" drawn={drawn}>
 				<PageActionSurface actionEnabled><WebpageBlocksRenderer blocks={blocks as any} componentsByRef={componentsByRef as any} interactive /></PageActionSurface>
 			</WebpageRuntimeProvider>
 		</React.Profiler>
