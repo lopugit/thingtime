@@ -70,8 +70,13 @@ export const setAppConsent = async (things: any, visitorId: string, root: AppRoo
 	if (page && page.shareId !== root.id) await things.deleteMany({ ...mine, targetId: page.shareId });
 };
 
-/** Rows to remove with a Thing: its owner's grants, and every visitor's consent
- * and request receipts. */
+/** Rows to remove with a Thing: its owner's grants, every visitor's consent and
+ * request receipts, and what others approved of it. The owner's own approval stays
+ * for a recovery (contentApproval.ts). */
 export const accessRowsOf = (doc: { shareId: string; ownerId: string }) => ({
-	thingtime: ACL_ENTRY_KIND, targetId: doc.shareId, $or: [{ ownerId: doc.ownerId }, { 'crystal.family': { $in: ['consent', 'receipt'] } }]
+	thingtime: ACL_ENTRY_KIND, targetId: doc.shareId, $or: [
+		{ ownerId: doc.ownerId, 'crystal.family': { $ne: 'approval' } },
+		{ ownerId: { $ne: doc.ownerId }, 'crystal.family': 'approval' },
+		{ 'crystal.family': { $in: ['consent', 'receipt'] } }
+	]
 });

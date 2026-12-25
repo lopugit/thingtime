@@ -11,11 +11,12 @@ export type DiscussionCursor = { createdAt: Date; id: string };
 
 // Reuse deployment signing authority, with a separate purpose-derived key.
 // Never use the public JWT key or the predictable development JWT fallback.
-const cursorKey = (): Buffer | null => {
+export const signingKey = (purpose: string): Buffer | null => {
   const source = process.env.JWT_PRIVATE_KEY?.trim() || process.env.JWT_SECRET?.trim() || process.env.THINGTIME_ADMIN_VAULT_KEY?.trim();
-  if (source) return createHmac('sha256', source).update(PURPOSE).digest();
-  return process.env.NODE_ENV === 'production' ? null : developmentKey();
+  if (source) return createHmac('sha256', source).update(purpose).digest();
+  return process.env.NODE_ENV === 'production' ? null : createHmac('sha256', developmentKey()).update(purpose).digest();
 };
+const cursorKey = () => signingKey(PURPOSE);
 const aad = (scope: DiscussionCursorScope) => Buffer.from(JSON.stringify([PURPOSE, scope.targetId, scope.viewerId, scope.tokenId]));
 export const discussionCursorConfigured = () => cursorKey() !== null;
 

@@ -23,7 +23,7 @@ import { HEAVY, KeepDrawing, drawn } from '../Kinds/KeepDrawing';
 import { ActionResult, type ControlResult } from './ActionResult';
 import { Box } from '@chakra-ui/react';
 
-import { useApi } from '~/hooks/useApi';
+import { useDrawn } from '../Actions/drawn';
 import { useDataPlane } from '~/hooks/useDataPlane';
 import { useCharacterScope } from '~/components/Characters/CharacterScope';
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
@@ -143,11 +143,9 @@ export const useThingSource = ({
 	interactive = interactive && !held;
 	// Inputs a map has already resolved read no page state here.
 	const runtime = useRuntimeReading(!resolvedInputs);
-	const api = useApi();
+	const { run: runDrawn } = useDrawn();
 	const dataPlane = useDataPlane();
 	const character = useCharacterScope();
-	const apiRef = React.useRef(api);
-	apiRef.current = api;
 	const sourceKey = JSON.stringify(cursorPages ? { source, cursorPages, collectionMinimum } : loadAllPages ? { source: source || null, allPages: true } : source || null);
 	const active = !!source && interactive;
 	const canRun = runtime.viewer.signedIn || !!runtime.sharedRun;
@@ -335,7 +333,7 @@ export const useThingSource = ({
 						const began = Date.now();
 						const answer = await (runtime.sharedRun
 							? runtime.sharedRun(source.action, pageInputs)
-							: apiRef.current.v1.actions.run({ action: source.action, inputs: pageInputs, source: 'component', page: runtime.pageId }));
+							: runDrawn({ action: source.action, inputs: pageInputs, page: runtime.pageId }));
 						if (answer && typeof answer === 'object') askedAt.set(answer, began);
 						return answer;
 					}) as Promise<any>;

@@ -10,6 +10,8 @@ import {
 	getNativeSection,
 	NativeSectionView
 } from './nativeSections';
+import { DrawnContent } from '../Actions/drawn';
+import { readSavedPageAgain } from '../Shell/ShellDrawn';
 import { WebpageBlocksRenderer, type ComponentsByRef } from './WebpageBlocksRenderer';
 import { resolveWebpageClient, type ResolvedWebpage } from './useWebpage';
 import type { WebpageBlock } from './webpageBlocks';
@@ -90,6 +92,11 @@ const GlobalBlocks = React.memo(function GlobalBlocks({
 	);
 });
 
+/** What a run from these blocks names as drawn. `saved` reads them again. */
+const SiteDrawn = ({ resolved, saved, children }: { resolved: ResolvedWebpage | null; saved: { pageKey?: string; siteRoute?: string }; children: React.ReactNode }) => (
+	<DrawnContent root={resolved?.page?.id ?? null} documents={resolved?.drawn} refresh={() => readSavedPageAgain(saved)}>{children}</DrawnContent>
+);
+
 let globalFetched = false;
 let globalCache: ResolvedWebpage | null = null;
 
@@ -159,6 +166,7 @@ const SiteBlocksView = ({ path, children }: { path: string; children: React.Reac
 		path,
 		data: routeCache.get(path) ?? null
 	}));
+	const [reads, setReads] = React.useState(0);
 	const resolved = entry.path === path ? entry.data : (routeCache.get(path) ?? null);
 
 	React.useEffect(() => {
@@ -183,7 +191,12 @@ const SiteBlocksView = ({ path, children }: { path: string; children: React.Reac
 		return () => {
 			cancelled = true;
 		};
-	}, [path, user?.id]);
+	}, [path, user?.id, reads]);
+	React.useEffect(() => {
+		const again = (event: Event) => { if ((event as CustomEvent).detail?.siteRoute === path) setReads((count) => count + 1); };
+		window.addEventListener('thingtime:webpage-saved', again);
+		return () => window.removeEventListener('thingtime:webpage-saved', again);
+	}, [path]);
 
 	const globalResolved = useGlobalBlocks(!!user?.id, path);
 	const globalBlocks = (globalResolved?.page?.crystal?.blocks as WebpageBlock[]) || [];
@@ -202,21 +215,29 @@ const SiteBlocksView = ({ path, children }: { path: string; children: React.Reac
 	const componentsByRef = resolved?.componentsByRef || {};
 	const hasInjectedAbove = globalBlocks.length > 0 || before.length > 0;
 
+	const globals = globalBlocks.length ? (
+		<SiteDrawn resolved={globalResolved} saved={{ pageKey: 'site-global' }}>
+			<GlobalBlocks blocks={globalBlocks} componentsByRef={globalComponents} interactive={globalResolved?.source === 'user'} />
+		</SiteDrawn>
+	) : null;
+
 	if (sectioned && sectionedPage) {
 		const shellWidth = sectionedPage.shellWidth;
 		const PageOwnShell = sectionedPage.Shell;
 		const composition = (
-			<WebpageBlocksRenderer
-				blocks={docBlocks}
-				componentsByRef={componentsByRef}
-				interactive={resolved?.source === 'user'}
-				renderNative={(key) => <NativeSectionView sectionKey={key} />}
-				bare
-			/>
+			<SiteDrawn resolved={resolved} saved={{ siteRoute: path }}>
+				<WebpageBlocksRenderer
+					blocks={docBlocks}
+					componentsByRef={componentsByRef}
+					interactive={resolved?.source === 'user'}
+					renderNative={(key) => <NativeSectionView sectionKey={key} />}
+					bare
+				/>
+			</SiteDrawn>
 		);
 		return (
 			<>
-				<GlobalBlocks blocks={globalBlocks} componentsByRef={globalComponents} interactive={globalResolved?.source === 'user'} />
+				{globals}
 				<Box width="100%" whiteSpace="normal" sx={globalBlocks.length ? { '--tt-nav-clearance': '12px' } : undefined}>
 					{shellWidth === 'full' ? (
 						PageOwnShell ? (
@@ -238,11 +259,13 @@ const SiteBlocksView = ({ path, children }: { path: string; children: React.Reac
 
 	return (
 		<>
-			<GlobalBlocks blocks={globalBlocks} componentsByRef={globalComponents} interactive={globalResolved?.source === 'user'} />
+			{globals}
 			{before.length ? (
 				<Box width="100%" paddingTop={globalBlocks.length ? 4 : PAGE_TOP_CLEARANCE} paddingX={4} background="var(--tt-surface, #fafafb)">
 					<Box maxWidth="960px" marginX="auto" whiteSpace="normal">
-						<WebpageBlocksRenderer blocks={before} componentsByRef={componentsByRef} interactive />
+						<SiteDrawn resolved={resolved} saved={{ siteRoute: path }}>
+							<WebpageBlocksRenderer blocks={before} componentsByRef={componentsByRef} interactive />
+						</SiteDrawn>
 					</Box>
 				</Box>
 			) : null}
@@ -258,7 +281,9 @@ const SiteBlocksView = ({ path, children }: { path: string; children: React.Reac
 			{after.length ? (
 				<Box width="100%" paddingBottom={8} paddingX={4} background="var(--tt-surface, #fafafb)">
 					<Box maxWidth="960px" marginX="auto" whiteSpace="normal">
-						<WebpageBlocksRenderer blocks={after} componentsByRef={componentsByRef} interactive />
+						<SiteDrawn resolved={resolved} saved={{ siteRoute: path }}>
+							<WebpageBlocksRenderer blocks={after} componentsByRef={componentsByRef} interactive />
+						</SiteDrawn>
 					</Box>
 				</Box>
 			) : null}

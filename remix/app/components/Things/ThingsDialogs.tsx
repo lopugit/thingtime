@@ -25,6 +25,7 @@ import {
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { useLopu } from '~/components/Lopu/useLopu';
+import { DrawnContent } from '../Actions/drawn';
 import { RenderThing } from '~/components/Kinds';
 import { ShareItems } from '~/components/Sharing/ShareItems';
 import { canForkThing } from '~/components/Sharing/forkThingCore';
@@ -503,11 +504,13 @@ export const PreviewModal = ({
                 // the interactive surface for component instances: the kind
                 // renderer resolves the template AND its ttAction wrapper
                 // handles clicks (grid previews stay pointerEvents:none)
-                <RenderThing
-                  context={{ size: 'full', untrusted, controls: !untrusted }}
-                  fallback={<ThingView subjectId={thing.id} compact thing={thing.crystal} />}
-                  thing={thing as unknown as Record<string, unknown>}
-                />
+                <DrawnContent root={thing.id} updatedAt={thing.updatedAt}>
+                  <RenderThing
+                    context={{ size: 'full', untrusted, controls: !untrusted }}
+                    fallback={<ThingView subjectId={thing.id} compact thing={thing.crystal} />}
+                    thing={thing as unknown as Record<string, unknown>}
+                  />
+                </DrawnContent>
               ) : (
                 <ThingView subjectId={thing.id} compact thing={thing.crystal} />
               )}

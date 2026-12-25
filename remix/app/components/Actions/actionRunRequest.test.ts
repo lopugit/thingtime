@@ -1,3 +1,4 @@
+import { RENDERED_RUN_VERSION } from '~/schemas/browserActions';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -48,7 +49,14 @@ test('action and inputs are always present keys, so an omitted input list still 
 test('browser preparation advertises the implemented execution version, never caller-supplied claims', () => {
  const body = buildActionRunBody({ action: 'a', source: 'component', execution: 'browser' });
  assert.equal(body.execution, 'browser');
- assert.equal(body.executionVersion, '1.53.0');
+ assert.equal(body.executionVersion, RENDERED_RUN_VERSION);
  assert.equal(body.source, 'component');
  assert.equal('executionVersion' in buildActionRunBody({ action: 'a' }), false);
+});
+
+test('a run sends what was drawn, and the opening of a page does not', () => {
+	const drawn = { root: 'page', documents: { page: 'statement', part: null } };
+	assert.deepEqual(buildActionRunBody({ action: 'a', source: 'component', drawn }).drawn, drawn);
+	assert.equal('drawn' in buildActionRunBody({ action: 'a' }), false);
+	assert.equal('drawn' in buildActionRunBody({ action: 'a', source: 'activation', drawn }), false);
 });

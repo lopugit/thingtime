@@ -1,6 +1,7 @@
 import { withInternalRequestActor } from '../auth/internalRequestActor';
 import type { ResolveActionActor } from './firstPartyActionHost';
 import { StorageMutationError } from '../storage/storageCore';
+import { withProgramRequest } from '../timeline/mutationContext';
 
 // Browser Action data APIs. Identity, credentials, admin/control-plane and
 // chat permission APIs are not delegable to authored programs. In particular
@@ -21,7 +22,7 @@ export async function dispatchActionRequest(request: Request, actor: ResolveActi
 	return withInternalRequestActor(request, actor, async () => {
 		request.signal.throwIfAborted();
 		try {
-			const result = await handler({ request });
+			const result = await withProgramRequest(async () => handler({ request }));
 			if (!(result instanceof Response)) throw new Error('Action API did not return a response');
 			return result;
 		} catch (error) {

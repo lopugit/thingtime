@@ -36,6 +36,7 @@ test('real demo installation preserves customized parts and saves private record
 		const run = await request('/api/v1/actions/run', 'POST', {
 			action: 'demo-site-forms-request',
 			source: 'component',
+			page: installed.entryPageId,
 			inputs: { brand: 'Functional fixture', intent: 'Private test request' }
 		});
 		assert.equal(run.data.status, 'ok', run.data.error);

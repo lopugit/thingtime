@@ -33,7 +33,8 @@ export const loader = async ({ request }: { request: Request }) => {
 	const result = await resolveWebpage(withLinkKeys(user ? { id: user.id, username: user.username } : null, [(params.get('key') || '').trim()]), {
 		id: params.get('id') || undefined,
 		path: params.get('path') || undefined,
-		global: params.get('global') || undefined
+		global: params.get('global') || undefined,
+		drawn: true
 	});
 
 	if (result.ok === false) {
@@ -56,7 +57,7 @@ export const loader = async ({ request }: { request: Request }) => {
 		let composition: Promise<Fail | SharedComposition> | undefined;
 		const compose = () => (composition ??= resolveSharedComposition(viewer, page.id, { contentRoot: true }));
 		const [delegation, appData] = await Promise.all([
-			pageDelegation(visitor, opened, compose).catch(() => null), // the page still opens without it
+			pageDelegation(visitor, viewer!, opened, compose).catch(() => null), // the page still opens without it
 			pageAppData(viewer!, opened, compose).catch(() => null)
 		]);
 		if (delegation || appData) return json({ ...result, ...(delegation ? { delegation } : {}), ...(appData ? { appData } : {}) }, { headers: { 'Cache-Control': 'private, no-store' } });
