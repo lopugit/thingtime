@@ -1611,6 +1611,16 @@ whole-type mute moves the push switch too (`api.notifications-settings` 1.11.0),
 session, as in the settings route. Tests: `notifications/mutes.test.mts` and
 `test:notification-mutes:browser`.
 
+`api.notifications-list` 1.13.0 adds `id=<notification id>` to
+`GET /api/v1/notifications`: that one notification when it is the caller's own, and an
+empty list for an unknown id or another account's (`listQuery.ts` keeps `ownerId`
+beside it). The page behind a push banner's "Don't show again" reads it with
+`history=1` and negotiates 1.13.0 first (`useApi` `notifications.list`).
+`api.notifications-devices` 1.4.0: every push names the category
+`thingtime.notification` and carries `dontShowAgainUrl` (`apns.ts`
+`buildApnsPayload`). Tests: `listQuery.test.ts`, `pushDevices.test.ts`,
+`notificationRowFields.test.ts` and `test:dont-show-again-link:browser`.
+
 `api.thing-url-names` 1.0.0 (`/api/v1/things/url-names`, with `api.things` 1.90.0
 and `api.webpages-resolve` 1.40.0): names in the address of a Thing. A single read
 and a page lookup accept `<name>` or `<username>/<name>` in `id`; every other

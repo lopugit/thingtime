@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { buildApnsPayload, notificationURL } from './apns';
+import { APNS_NOTIFICATION_CATEGORY, buildApnsPayload, notificationURL } from './apns';
 import { normalizePushDeviceInput, pushDeviceUpsert } from './pushDevices';
 
 test('normalizes variable-length APNs tokens without hardcoding 32 bytes', () => {
@@ -78,6 +78,27 @@ test('clamps a long preview so APNs cannot reject the push as too large', () => 
   });
   assert.ok(payload.aps.alert.body!.length < 5000, 'preview must be clamped, not passed through');
   assert.ok(Buffer.byteLength(JSON.stringify(payload), 'utf8') < 4096, 'APNs alert payloads must stay under 4 KB');
+});
+
+test('every push carries the "Don\'t show again" action and its link', () => {
+  const input = {
+    recipientId: 'owner', type: 'lopu-reminder' as const,
+    actor: { id: 'system', displayName: 'Thingtime' }, title: '🦄'.repeat(5000), preview: '🦄'.repeat(5000)
+  };
+  // The full id, encoded: a reminder's id is longer than a UUID and may hold any character.
+  const id = 'lopu-recording-notification-test-aba5be4a-fa33-47d1-8d79-e162b8e9e372';
+  const payload = buildApnsPayload({ ...input, notificationId: `${id}/a b` });
+  assert.equal(payload.aps.category, APNS_NOTIFICATION_CATEGORY);
+  assert.equal(payload.dontShowAgainUrl, `/notifications?dontShowAgain=${id}%2Fa%20b`);
+  assert.equal(payload.notificationId, `${id}/a b`);
+  // The longest id the history page can look up still fits Apple's 4 KB.
+  const longest = buildApnsPayload({ ...input, notificationId: 'n'.repeat(300), postId: 'p'.repeat(64), targetId: 't'.repeat(64) });
+  assert.equal(longest.dontShowAgainUrl, `/notifications?dontShowAgain=${'n'.repeat(300)}`);
+  assert.ok(Buffer.byteLength(JSON.stringify(longest), 'utf8') < 4096);
+  // An id past that gets a plain banner, never a link that finds nothing.
+  const past = buildApnsPayload({ ...input, notificationId: 'n'.repeat(301) });
+  assert.equal('category' in past.aps, false);
+  assert.equal('dontShowAgainUrl' in past, false);
 });
 
 test('recording reminders carry their bounded title and safe recording deep link', () => {

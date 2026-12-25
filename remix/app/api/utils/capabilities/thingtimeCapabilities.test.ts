@@ -317,7 +317,7 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
   // S4 review: post-removed / ban rows carry the subspace's mod team as actor (1.2.0, additive)
   // 1.10.0 adds the agent-request system type (additive)
   // 1.11.0: a thread reply names its thread in href, and what "Don't show again" turned off is left out (additive)
-  assert.equal(manifest.features['api.notifications-list']?.version, '1.12.0');
+  assert.equal(manifest.features['api.notifications-list']?.version, '1.13.0');
   assert.equal(manifest.features['api.notifications-settings']?.version, '1.12.0');
   assert.equal(manifest.features['api.notifications-record']?.version, '1.1.0');
   assert.equal(manifest.features['api.notifications-mutes']?.version, '1.1.0');
@@ -415,7 +415,7 @@ test('both manifests publish notification history and system notification contra
   const apiManifest = createApiCapabilitiesManifest();
   // Both subspace moderation and private recording reminders are preserved.
   const expected: Record<string, string> = {
-    'api.notifications-list': '1.12.0',
+    'api.notifications-list': '1.13.0',
     'api.notifications-settings': '1.12.0'
   };
   for (const [feature, version] of Object.entries(expected)) {
@@ -938,6 +938,20 @@ test('private message notification contracts publish and negotiate on both manif
     assert.equal(capabilitySatisfies(minimum, minimum), true);
     assert.equal(capabilitySatisfies('2.0.0', minimum), false);
   }
+});
+
+test("the push banner's \"Don't show again\" link negotiates the read by id on both manifests", async () => {
+  const { DONT_SHOW_AGAIN_LINK_REQUIREMENTS } = await import('../../../utils/notificationDestination');
+  const minimum = DONT_SHOW_AGAIN_LINK_REQUIREMENTS['api.notifications-list'];
+  assert.equal(minimum, '1.13.0');
+  assert.equal(capabilitySatisfies(createApiCapabilitiesManifest().features['api.notifications-list'], minimum), true);
+  assert.equal(capabilitySatisfies(thingtimeCapabilityManifest('https://banner.test').features['api.notifications-list'].version, minimum), true);
+  // An older server ignores id= and answers with the whole list: refused before the read.
+  for (const version of [undefined, '1.12.0', '2.0.0']) assert.equal(capabilitySatisfies(version, minimum), false);
+  for (const version of ['1.13.0', '1.13.4', '1.20.0']) assert.equal(capabilitySatisfies(version, minimum), true);
+  // The push payload's category and link are an additive minor of the device contract.
+  assert.equal(createApiCapabilitiesManifest().features['api.notifications-devices'], '1.4.0');
+  assert.equal(thingtimeCapabilityManifest('https://banner.test').features['api.notifications-devices'].version, '1.4.0');
 });
 
 test('PDF Builder intrinsics publish additive write contracts on both manifests', async () => {

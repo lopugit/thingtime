@@ -4,6 +4,7 @@ import test from 'node:test';
 import { normalizeNotificationPrefs } from '~/schemas/registry';
 import {
   DEFAULT_LIST_LIMIT,
+  MAX_ID_CHARS,
   MAX_LIST_LIMIT,
   MAX_SEARCH_CHARS,
   NOTIFICATION_SEARCH_FIELDS,
@@ -125,4 +126,19 @@ test('default delivery omits action runs while history retains them', () => {
   const history = buildNotificationListFilters('u1', defaults, resolveNotificationListQuery({ history: '1' }));
   assert.ok(history);
   assert.equal('crystal.type' in history.base, false);
+});
+
+test('id names one notification of the caller only', () => {
+  assert.equal(resolveNotificationListQuery({}).id, null);
+  assert.equal(resolveNotificationListQuery({ id: '' }).id, null);
+  const one = buildNotificationListFilters('owner', prefsOn, resolveNotificationListQuery({ history: '1', id: 'lopu-reminder-1' }));
+  assert.equal(one?.base.shareId, 'lopu-reminder-1');
+  // Still fenced to the caller: another account's id matches no row.
+  assert.equal(one?.base.ownerId, 'owner');
+  assert.equal(one?.page.shareId, 'lopu-reminder-1');
+  // An id that cannot be one matches nothing, never the whole list.
+  for (const id of [7, ['a'], 'x'.repeat(MAX_ID_CHARS + 1)]) {
+    assert.equal(buildNotificationListFilters('owner', prefsOn, resolveNotificationListQuery({ history: '1', id }))?.base.shareId, '');
+  }
+  assert.equal('shareId' in (buildNotificationListFilters('owner', prefsOn, resolveNotificationListQuery({ history: '1' }))?.base || {}), false);
 });

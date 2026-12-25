@@ -13,6 +13,15 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-26: **Push banners on iPhone and iPad have "Don't show again".** Pull
+  down or hold a banner and choose it. The app opens on a small dialog that asks
+  first: Turn off or Cancel for a message from the app, and the usual tick boxes
+  for one from a person. The same link, `/notifications?dontShowAgain=<id>`, works
+  in any browser for the account that got the notification, and does nothing for
+  anyone else (`api.notifications-list` 1.13.0, `api.notifications-devices`
+  1.4.0). It needs the next iPhone app release; Apple Watch banners do not have
+  it yet. — Claude (AI)
+
 - 2026-12-26: **A request in the first seconds of a release waits instead of
   failing.** The network can name the previous deployment a little longer than
   the first fix allowed for. The new deployment now waits up to three seconds for

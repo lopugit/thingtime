@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { NotificationItem } from './notificationCore';
-import { NOTIFICATION_TEST_IMAGE, notificationRowFields } from './notificationRowFields';
+import { muteMatches, notificationIdentity, type NotificationMuteKey } from '~/schemas/notificationMutes';
+import { muteChoices } from './noticeMuteCopy';
+import { NOTIFICATION_TEST_IMAGE, dontShowAgainFromLink, notificationRowFields } from './notificationRowFields';
 
 const base = (over: Partial<NotificationItem>): NotificationItem =>
 	({
@@ -69,4 +71,40 @@ test('notification row fields: a row offers "Don\'t show again", or says it is o
 	assert.equal(notificationRowFields(base({ actorId: 'u2' }), [mute]).canTurnOff, true);
 	const confirmation = notificationRowFields(base({ type: 'system-message', category: 'system', title: 'Turned off', noticeType: 'toast:turned-off' }));
 	assert.deepEqual([confirmation.canTurnOff, confirmation.turnedOff], [false, false]);
+});
+
+test("the banner's \"Don't show again\" link asks first and never acts for an id that is not the viewer's", () => {
+	const none = () => false;
+	// The server reads the id among the viewer's own rows: an unknown id, or another account's, gives no row.
+	assert.deepEqual(dontShowAgainFromLink(null, none), { kind: 'missing' });
+	assert.deepEqual(dontShowAgainFromLink(undefined, none), { kind: 'missing' });
+
+	// A message from the app: nothing to choose, and it still asks.
+	const reminder = base({ id: 'lopu-reminder-1', type: 'lopu-reminder', category: 'system', actorId: 'thingtime', actorUsername: null, actorName: null, title: 'Water the garden' });
+	const simple = dontShowAgainFromLink(reminder, none);
+	assert.equal(simple.kind, 'ask');
+	if (simple.kind !== 'ask') return;
+	assert.equal(simple.request.confirm, true);
+	assert.equal(simple.request.label, 'Water the garden');
+	assert.deepEqual(simple.request.key, notificationIdentity(reminder));
+	assert.deepEqual(muteChoices(simple.request.key, simple.request.label, simple.request.actorName), []);
+
+	// From a person: the dialog with the person, thread and type tick boxes.
+	const person = dontShowAgainFromLink(base({ postId: 'p1', targetId: 'c1' }), none);
+	assert.equal(person.kind, 'ask');
+	if (person.kind !== 'ask') return;
+	assert.equal(person.request.confirm, true);
+	assert.deepEqual(
+		muteChoices(person.request.key, person.request.label, person.request.actorName).map((choice) => choice.id),
+		['person', 'thread', 'type']
+	);
+
+	// Already off, by any mute that covers it: it says so and asks nothing.
+	const whole: NotificationMuteKey = { surface: 'notification', type: 'comment', subType: null, actorId: null };
+	const off = dontShowAgainFromLink(base({ postId: 'p1' }), (key) => muteMatches(whole, key));
+	assert.equal(off.kind, 'off');
+	assert.equal(dontShowAgainFromLink(reminder, (key) => muteMatches(whole, key)).kind, 'ask', 'a mute of another type does not cover it');
+
+	// A saved message with nothing to name it cannot be turned off.
+	assert.deepEqual(dontShowAgainFromLink(base({ type: 'system-message', category: 'system', actorId: 'thingtime', title: '✨', preview: null }), none), { kind: 'missing' });
 });
