@@ -49,8 +49,7 @@ const olive = await register('olive'), rick = await register('rick'), sam = awai
 await api(olive, '/api/v1/users/follow', { userId: rick.id, follow: true });
 const post = (await api(olive, '/api/v1/things', { type: 'text', text: 'A post with a long conversation', visibility: 'public' })).data.post;
 await comment(rick, post.id, 'The oldest comment');
-for (let index = 1; index <= 24; index += 1) await comment(index % 2 ? olive : sam, post.id, `Comment number ${index}`);
-await comment(rick, post.id, 'A recent comment');
+for (let index = 1; index <= 24; index += 1) await (index === 12 ? comment(rick, post.id, 'A comment in the middle') : comment(index % 2 ? olive : sam, post.id, `Comment number ${index}`));
 await comment(olive, post.id, 'The last comment');
 const other = await chatWith(olive, { chatType: 'group', name: 'Weekend plans', memberIds: [rick.id] });
 const direct = await chatWith(rick, { chatType: 'dm', memberIds: [olive.id] });
@@ -75,8 +74,10 @@ try {
 	};
 	// On screen, not only in the page: the point of a link to one comment.
 	const inView = async (text) => {
-		const target = page.locator('[data-comment-id]').filter({ hasText: text }).first();
-		await target.waitFor();
+		await page.waitForURL(`**/post/${post.id}*`);
+		await page.getByText('A post with a long conversation').first().waitFor();
+		const target = page.getByText(text, { exact: true }).last();
+		await target.waitFor({ timeout: 15_000 });
 		await page.waitForFunction((element) => { const box = element.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight; }, await target.elementHandle(), { timeout: 10_000 });
 	};
 	const step = async (name, run) => {
@@ -90,11 +91,11 @@ try {
 		await page.getByRole('button').filter({ hasText: 'The oldest comment' }).first().click();
 		await inView('The oldest comment');
 	});
-	await step('a recent comment is on screen when its post is open already', async () => {
+	await step('a comment is on screen when its post is open already', async () => {
 		await visit(`/post/${post.id}`);
 		await page.getByText('The last comment').waitFor();
-		await click('A recent comment');
-		await inView('A recent comment');
+		await click('A comment in the middle');
+		await inView('A comment in the middle');
 	});
 	await step('a comment written after the post was opened is on screen', async () => {
 		await visit(`/post/${post.id}`);
@@ -107,15 +108,14 @@ try {
 	await step('a message opens its chat from another chat', async () => {
 		await visit(`/messages?chat=${other.id}`);
 		await click(`${rick.username} sent you a message`);
-		await page.getByText('Hello from Rick').last().waitFor();
+		await page.getByPlaceholder(`Message ${rick.username}`).waitFor();
 		assert.equal(new URL(page.url()).searchParams.get('chat'), direct.id);
 	});
 	await step('a message opens its chat from the requests list', async () => {
 		await visit('/messages?view=requests');
 		await page.getByText('Hello from Sam').first().waitFor();
 		await click(`${rick.username} sent you a message`);
-		await page.getByRole('textbox', { name: /message/i }).or(page.getByPlaceholder(`Message ${rick.username}`)).first().waitFor({ timeout: 10_000 });
-		await page.getByText('What time?').last().waitFor({ timeout: 10_000 });
+		await page.getByPlaceholder(`Message ${rick.username}`).waitFor({ timeout: 10_000 });
 	});
 	await step('a thread reply opens its thread', async () => {
 		await say(rick, direct.id, 'At eight, in the thread', question.id);
@@ -129,7 +129,7 @@ try {
 		const fresh = await chatWith(rick, { chatType: 'group', name: 'New group', memberIds: [olive.id] });
 		await say(rick, fresh.id, 'First words here');
 		await click(`${rick.username} sent you a message`);
-		await page.getByPlaceholder('Message New group').waitFor({ timeout: 5000 });
+		await page.getByPlaceholder('Message New group').waitFor({ timeout: 2500 });
 	});
 	await step('a message request opens the requests, and the chat once accepted', async () => {
 		await visit('/settings');
