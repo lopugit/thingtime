@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyPinIntent, movePin, orderPinned, pinPathKey, thingPinPath } from './thingPathPins';
+import { applyPinIntent, movePin, orderPinned, pinPathKey, thingPinPath, unlistedPinIds } from './thingPathPins';
 
 test('pin scopes distinguish pages and full parent ancestry without presentation state', () => {
   const a = thingPinPath('/things', ['one', 'shared']);
@@ -23,6 +23,15 @@ test('moving a pin reaches both ends while ordinary items keep their normal stab
   const rows = [{ id: 'normal-first' }, { id: 'b' }, { id: 'normal-last' }, { id: 'a' }];
   assert.deepEqual(orderPinned(rows, ['a', 'b'], row => row.id).map(row => row.id), ['a', 'b', 'normal-first', 'normal-last']);
   assert.equal(rows[0].id, 'normal-first');
+});
+
+// The page reads these pins again only when the list of ids changes. A page of
+// other Things must leave it the same, or the read under way is cancelled.
+test('a page that arrives without a pin leaves the pins to read unchanged', () => {
+  const pins = ['far', 'listed', 'device', 'far'], before = unlistedPinIds(pins, ['device'], []);
+  assert.deepEqual(before, ['far', 'listed']);
+  assert.deepEqual(unlistedPinIds(pins, ['device'], [{ id: 'other' }]), before);
+  assert.deepEqual(unlistedPinIds(pins, ['device'], [{ id: 'other' }, { id: 'listed' }]), ['far']);
 });
 
 // The add card follows the pinned section when it shows anything, so the page
