@@ -2,14 +2,11 @@
 
 ## Shared top navigation
 
-`Nav/Nav.tsx` renders the default native toolbar on web and app installs. Back and Forward
-use router history, Refresh reloads the current document, and Search opens
-Commander. The account, notifications and editor controls follow the same
-signed-in and route rules on every platform. Compact widths adjust spacing and
-account text. Electron's `GlobalStyles.tsx` titlebar styles reserve space for the
-window controls and keep the shared toolbar clickable. On phones, the page menu
-provides Home. The optional Halo, Command and Orbit Builder navs already expose
-Refresh through the registered `page.reload` shell command.
+Builder Thingtime with the Halo navbar is the default on web. The logo context menu and Settings → Appearance let the viewer switch to Command or Orbit. Classic (native) is no longer offered in any menu; an account that was on the old native default receives Halo. The native toolbar code stays in the repo (`Nav/Nav.tsx`).
+
+The desktop (Electron) app always draws the classic navbar because it sits inside the window titlebar. Back and Forward use router history, Refresh reloads the current document, and Search opens Commander. The account, notifications and editor controls follow the same signed-in and route rules on every platform. Compact widths adjust spacing and account text. Electron's `GlobalStyles.tsx` titlebar styles reserve space for the window controls and keep the shared toolbar clickable. On phones, the page menu provides Home. Halo, Command and Orbit expose Refresh through the registered `page.reload` shell command.
+
+See DECISIONS.md (Halo is the default navbar, 2026-12-22).
 
 ## Contextual AI waterfall selection
 
