@@ -189,6 +189,15 @@ test('adding twice keeps one row, and another account can neither see nor remove
 	assert.equal((await call('DELETE', { ids: [first.body.mutes[0].id] })).body.removed, 1);
 });
 
+test('a long sub type is one row per account, and two accounts do not collide', async () => {
+	const long = { type: 'toast:info', subType: 'a'.repeat(200) };
+	for (const owner of ['wren', 'cleo', 'wren']) assert.ok((await addNotificationMutes(owner, [long])).ok);
+	assert.deepEqual(rows.map((row) => row.ownerId).sort(), ['cleo', 'wren']);
+	assert.ok(rows.every((row) => row.uniqueKeys[0].length() < 160));
+	assert.ok((await addNotificationMutes('wren', [{ ...long, subType: `${'a'.repeat(199)}b` }])).ok);
+	assert.equal(rows.length, 3, 'the last letter still counts');
+});
+
 test('the list pages without a cap', async () => {
 	await call('POST', { mutes: Array.from({ length: 130 }, (_, index) => ({ type: 'toast:info', subType: `kind ${index}` })) });
 	const seen = new Set<string>();

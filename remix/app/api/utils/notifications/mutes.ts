@@ -21,8 +21,9 @@ import { loadActors, notificationCursorClauseFor, notificationCursorFor, parseNo
 export const NOTIFICATION_MUTE_KIND = 'notification-mute';
 const MAX_PAGE = 100;
 
-const muteKey = (ownerId: string, key: NotificationMuteKey) =>
-	thingUniqueKey('notificationMute', createHash('sha256').update(JSON.stringify([ownerId, key.surface, key.type, key.subType, key.actorId])).digest('hex'));
+// The digest only keeps a long sub type short; the owner stays readable beside it.
+const muteKey = (ownerId: string, { surface, type, subType, actorId }: NotificationMuteKey) =>
+	thingUniqueKey('notificationMute', `${ownerId}:${createHash('sha256').update(JSON.stringify([surface, type, subType, actorId])).digest('hex')}`);
 
 export const notificationMuteDependencies = {
 	// Lazy: notifications.ts and this module import each other.
