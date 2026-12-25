@@ -25,6 +25,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   box around a `tt-mapbox` marker took the mouse, so a small marker's neighbour
   could not be hovered or pressed. Now only what a marker draws takes the
   pointer (`api.webpages-resolve` 1.44.1). **Claude (AI)**
+- 2026-12-25: **Planned routes can have several working windows a day.** With
+  `days.windows`, for example 07:00 to 11:00 and 16:00 to 19:00, `optimize` puts
+  every drive and stop inside a window and keeps the time in between free. A date
+  can have windows of its own. Without the field nothing changes
+  (`api.maps` 1.9.0). **Claude (AI)**
 - 2026-12-25: **Planned routes can fill the days from the first one on.** With
   `days.fill: "front"`, `optimize` puts no stop on a later day while an earlier
   day with work still has room for it, so a short day is normally the last one
