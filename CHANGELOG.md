@@ -1,3 +1,7 @@
+## 2026-12-26 — The storage monitor asks again after one failed answer
+
+- When production answers the health read with an error status, the monitor waits 30 seconds and reads once more. A second failure still fails the run. The health route reports every storage state with status 200, so storage that is not ready is reported as before.
+
 ## 2026-12-26 — Vercel copies no longer fail for two false reasons
 
 - `publish-parallel.mjs` reads the head of `main` with the job's token. Before, the read had no token and shared GitHub's small hourly limit with other jobs on the runner's address. A refused read now names its HTTP status instead of "Source no longer matches main".

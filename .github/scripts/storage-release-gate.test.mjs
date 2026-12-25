@@ -27,7 +27,7 @@ test('not-ready failures name the reported state from an allowlist only', () => 
 test('the monitor retries one transient readiness failure; real refusals fail at once', async () => {
   const waits = [];
   const wait = async (ms) => { waits.push(ms); };
-  for (const code of ['storage-not-ready-unavailable', 'health-request-unavailable']) {
+  for (const code of ['storage-not-ready-unavailable', 'health-request-unavailable', 'health-response-unavailable']) {
     let reads = 0;
     assert.deepEqual(await readinessWithOneRetry(async () => { if (++reads === 1) throw new Error(`Storage release gate: ${code}`); return { state: 'ready' }; }, { wait }), { state: 'ready' });
     assert.equal(reads, 2);
@@ -35,7 +35,7 @@ test('the monitor retries one transient readiness failure; real refusals fail at
     await assert.rejects(readinessWithOneRetry(async () => { reads++; throw new Error(`Storage release gate: ${code}`); }, { wait }), new RegExp(code));
     assert.equal(reads, 2, 'exactly one retry');
   }
-  assert.deepEqual(waits, Array(4).fill(MONITOR_RETRY_DELAY_MS));
+  assert.deepEqual(waits, Array(6).fill(MONITOR_RETRY_DELAY_MS));
   for (const code of ['storage-not-ready-migration-required', 'storage-not-ready', 'storage-recovering', 'health-response-invalid', 'health-origin-mismatch']) {
     let reads = 0;
     await assert.rejects(readinessWithOneRetry(async () => { reads++; throw new Error(`Storage release gate: ${code}`); }, { wait }), new RegExp(code));

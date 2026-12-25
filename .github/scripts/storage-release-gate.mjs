@@ -121,7 +121,10 @@ export async function checkRuntimeLogs(options, { runner = exec, environment = p
 // 2026-12-04 00:27, each after hours without a check; every other run in two
 // days passed). One later read decides. Migration-required, recovering and
 // every other refusal still fail on the first observation.
-export const transientMonitorCodes = new Set(['storage-not-ready-unavailable', 'health-request-unavailable']);
+// `health-response-unavailable` is an answer other than 200: the health route
+// reports every storage state with 200, so it says nothing about storage. It
+// came four times from 2026-12-24 to 2026-12-25, and later runs passed.
+export const transientMonitorCodes = new Set(['storage-not-ready-unavailable', 'health-request-unavailable', 'health-response-unavailable']);
 export const MONITOR_RETRY_DELAY_MS = 30_000;
 export async function readinessWithOneRetry(check, { wait = (ms) => new Promise((done) => setTimeout(done, ms)), delayMs = MONITOR_RETRY_DELAY_MS } = {}) {
   try { return await check(); }
