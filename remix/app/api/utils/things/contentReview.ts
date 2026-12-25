@@ -92,7 +92,9 @@ export const approveShown = async (viewer: Person, shown: readonly { id: string;
 export const askForReview = async (viewer: Person, waits: ReviewNeeded, tell = !viewer.pat): Promise<ReviewNeeded> => {
 	try {
 		const things = await getThingsCollection(), approver = { id: viewer.id, username: viewer.username } as Person;
-		const read = await readable(approver, waits.review.documents.slice(0, REVIEW_BATCH)), approvals = await readApprovals(things, read.map(({ doc }) => doc), viewer.id);
+		// A token asks about the person's own documents only.
+		const read = (await readable(approver, waits.review.documents.slice(0, REVIEW_BATCH))).filter(({ doc }) => !viewer.pat || doc.ownerId === viewer.id);
+		const approvals = await readApprovals(things, read.map(({ doc }) => doc), viewer.id);
 		// The request may name documents that do not wait, or not any more.
 		const pending = read.filter((_entry, index) => !approvals[index].approved);
 		if (!pending.length) return waits;

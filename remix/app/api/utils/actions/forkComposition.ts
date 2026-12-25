@@ -23,7 +23,7 @@ export type ForkDependencies = {
 	inspect: typeof inspectReadyAttachmentsForPost;
 	inspectComment: typeof inspectReadyAttachmentsForComment;
 	bindComment: typeof createReadyAttachmentPostInsertHook;
-	/** Whether the copy waits for its owner, because the own original does. */
+	/** Whether the copy waits for the copier, because the original does. */
 	waits: (doc: ThingDoc, copierId: string) => Promise<boolean>;
 	revalidate: (viewer: Viewer, id: string) => Promise<SharedComposition | Fail>;
 	uuid: () => string;
@@ -37,6 +37,8 @@ export const production: ForkDependencies = { create: createThing, remove: delet
 
 /** What copying a whole app adds to copying one Thing with its parts. */
 export type ForkPlan = {
+	/** Who owns the app. */
+	ownerId: string;
 	/** The Thing through which this person may read a part and its files. */
 	readRoot: (docId: string) => string;
 	/** The new folders, each one after the folder it is in. */
@@ -138,7 +140,9 @@ export const forkComposition = async (viewer: Viewer, composition: SharedComposi
 		}
 		const crystals = rewriteMedia(files);
 		await revalidate();
-		const waits = async (doc: ThingDoc | null) => (doc && await deps.waits(doc, viewer.id) ? { restored: 'copy' as const } : {});
+		// A copy of somebody else's page or app is the copier's own choice, except for what they own in it.
+		const ownRoot = (plan?.ownerId ?? composition.root.ownerId) === viewer.id;
+		const waits = async (doc: ThingDoc | null) => (doc && (ownRoot || doc.ownerId === viewer.id) && await deps.waits(doc, viewer.id) ? { restored: 'copy' as const } : {});
 		for (const { from, ...folder } of plan?.folders(ids) || []) {
 			const result = await deps.create(viewer.id, { ...folder, thingtime: ['folder'], acl: ['tt:user'] }, viewer, null, await waits(from));
 			if (isFail(result)) throw new Error(result.error);

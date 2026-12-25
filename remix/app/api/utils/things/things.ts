@@ -1526,7 +1526,7 @@ export type CreateThingHooks = {
 	executionHold?: ContentExecutionHold;
 	/** Trusted: an app's run writes this Thing, or it copies one that an app wrote. */
 	appWritten?: AppWritten;
-	/** Trusted: the copied original waits for its owner, so the copy does as well (contentApproval.ts). */
+	/** Trusted: the copied original waits for the copier, so the copy does as well (contentApproval.ts). */
 	restored?: 'copy';
 	/** Trusted: the record that the copied or restored Thing had (sharedParts.ts). */
 	sharedPartIds?: string[];

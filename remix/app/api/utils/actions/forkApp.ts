@@ -254,6 +254,7 @@ export const forkApp = async (app: ForkApp, options: { activation?: boolean } = 
 			return isFail(fresh) ? fresh : fresh.refused.length ? refusal(fresh) : fresh.composition;
 		}
 	}, {
+		ownerId: app.folder?.ownerId ?? composition.root.ownerId,
 		readRoot: (id) => app.readRoots.get(id) || composition.root.shareId,
 		folderFor, folderIds,
 		folders: (ids) => {

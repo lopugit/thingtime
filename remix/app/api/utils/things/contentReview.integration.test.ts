@@ -321,4 +321,31 @@ test('what waits for its owner', { skip: !(base && mongoUrl) && 'Set TT_SHARED_T
 			}
 		}
 	});
+
+	await t.test('a copy of an own page with parts of another person', async () => {
+		const origin = { ...owner.auth, Origin: new URL(base!).origin };
+		for (const state of ['never approved', 'changed since', 'approved']) for (const whole of [false, true]) {
+			const label = `${state}${whole ? ', the whole app' : ''}`, go = await action('one', ['tt:all'], editor.auth), card = await component(button(go.id), ['tt:all'], editor.auth), home = await page([card.id]);
+			if (state !== 'never approved') await approve([card.id, go.id]);
+			if (state === 'changed since') { await save(go.id, returns('two'), editor.auth); await save(card.id, { render: button(go.id, 'New') }, editor.auth); }
+			const { ids } = await done('/api/v1/things/fork', 'POST', { id: home.id, ...(whole ? { scope: 'app' } : {}) }, origin);
+			const shown = Object.fromEntries((await look(ids)).map(({ kind, own, approved, id }) => [kind, { own, approved, id }])), ok = state === 'approved';
+			assert.deepEqual([shown.webpage.approved, shown.component.approved, shown.action.approved, shown.component.own], [true, ok, ok, true], label);
+			if (ok) await ran(press(shown.action.id, shown.webpage.id), 'one'); else await waits(press(shown.action.id, shown.webpage.id), [shown.component.id]);
+		}
+		// A copy of somebody else's page is the copier's own choice.
+		const go = await action('one', ['tt:all'], editor.auth), card = await component(button(go.id), ['tt:all'], editor.auth), home = await page([card.id], ['tt:all'], editor.auth);
+		const { ids } = await done('/api/v1/things/fork', 'POST', { id: home.id }, origin);
+		assert.deepEqual((await look(ids)).map(({ approved }) => approved), ids.map(() => true));
+	});
+
+	await t.test('a run of a token asks about own documents', async () => {
+		const runs = await mint('Runs', ['actions.run']), theirs = await component(text('theirs'), ['tt:all'], editor.auth), mine = await component(text('mine'), editable), go = await action();
+		await save(mine.id, { render: text('new') }, editor.auth);
+		const pressed = (auth: Auth) => run(go.id, { source: 'component', page: theirs.id, drawn: { root: theirs.id, documents: { [theirs.id]: null, [mine.id]: null } } }, auth);
+		assert.equal((await pressed(runs.auth)).data.reason, 'review_needed');
+		assert.deepEqual([(await questions(mine.id)).length, (await questions(theirs.id)).length, !!(await row(theirs.id))?.crystal.asked], [1, 0, false]);
+		assert.equal((await pressed(owner.auth)).data.reason, 'review_needed');
+		assert.equal((await questions(theirs.id)).length, 1);
+	});
 });
