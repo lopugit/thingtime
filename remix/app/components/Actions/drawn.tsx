@@ -5,7 +5,7 @@ import { QuietButton, QuietCopy, QuietRegion, QuietRow } from '~/components/Quie
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { reviewRefusal, stillWaiting, type DrawnDocuments } from '~/utils/contentReview';
-import type { loadWebpageClient } from '~/components/Builder/useWebpage';
+import { loadWebpageClient } from '~/components/Builder/useWebpage';
 import { pageDialogOpen } from '~/components/Kinds/topLayer';
 import { ReviewNotice } from './ContentReview';
 
@@ -183,8 +183,8 @@ type OnScreen = { updatedAt?: string; code?: boolean };
 /** The statements of the content as it is saved now: of a page with all that it draws, else
  * of each part that is known. With `shown` they are for that content: null when it is not,
  * or may not be, what was read. */
-export const readDrawn = async (api: ReturnType<typeof useApi>, root: string, known: DrawnDocuments, shown?: OnScreen, loadPage?: typeof loadWebpageClient): Promise<DrawnDocuments | null> => {
-	const page = await (loadPage ?? (await import('~/components/Builder/useWebpage')).loadWebpageClient)({ kind: 'id', id: root });
+export const readDrawn = async (api: ReturnType<typeof useApi>, root: string, known: DrawnDocuments, shown?: OnScreen, loadPage = loadWebpageClient): Promise<DrawnDocuments | null> => {
+	const page = await loadPage({ kind: 'id', id: root });
 	if (page.status === 'error') throw new Error('Could not read this page again.');
 	const read = page.status === 'ready' && page.data.page?.id === root ? page.data : null;
 	const drawn: DrawnDocuments = { ...read?.drawn };
