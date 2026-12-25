@@ -136,6 +136,32 @@ test('browser page loads take the static shell while unfurlers keep server-gener
 	for (const ua of unfurlers) assert.equal(isBrowserUserAgent(ua), false, `unfurler: ${ua}`);
 });
 
+test('health checks for unknown targets end at the CDN, and every target the server knows gets through', async (t) => {
+	const { KNOWN_STATUS_TARGET, unknownStatusTargetRoute } = await import('./status-target-routing.mjs');
+	const root = await fs.mkdtemp(join(tmpdir(), 'thingtime-status-routes-'));
+	t.after(() => fs.rm(root, { recursive: true, force: true }));
+	const output = join(root, '.vercel/output');
+	await fs.mkdir(join(output, 'functions/__server.func'), { recursive: true });
+	await fs.writeFile(join(output, 'config.json'), JSON.stringify({ routes: [{ handle: 'filesystem' }, { src: '/api/(?:.*)', dest: '/api/[...]' }] }));
+	await fs.writeFile(join(output, 'functions/__server.func/.vc-config.json'), '{}');
+	execFileSync(process.execPath, [join(repositoryRoot, 'remix/scripts/patch-vercel-output.mjs')], { cwd: root, stdio: 'pipe' });
+	const { routes } = JSON.parse(await fs.readFile(join(output, 'config.json'), 'utf8'));
+	const refusal = routes.findIndex(route => JSON.stringify(route) === JSON.stringify(unknownStatusTargetRoute));
+	assert.ok(refusal !== -1 && refusal < routes.findIndex(route => route.handle === 'filesystem'), 'refusals come before the API');
+
+	const known = new RegExp(KNOWN_STATUS_TARGET);
+	for (const target of ['', 'https://thingtime.com', 'https://dev.thingtime.com/', 'thingtime.com', 'https://master.previews.thingtime.com', 'https://thingtime-git-main-team.vercel.app', 'http://localhost:9999', 'http://127.0.0.1:10000', 'localhost:9999']) {
+		assert.ok(known.test(target), target);
+		assert.ok(known.test(encodeURIComponent(target)), `encoded ${target}`);
+	}
+	for (const target of ['http://localhost:22', 'http://127.0.0.1:27017', 'https://example.com', 'https://thingtime.com.example.com', 'https://notthingtime.com', 'http://10.0.0.1', 'x']) {
+		assert.ok(!known.test(target), target);
+	}
+	const host = new RegExp(unknownStatusTargetRoute.has[0].value);
+	for (const own of ['thingtime.com', 'dev.thingtime.com', 'thingtime-abc.vercel.app']) assert.ok(host.test(own), own);
+	assert.ok(!host.test('my-fork.example'), 'a fork on its own domain keeps the server check');
+});
+
 test('Vercel cron path and schedule pairs are unique', () => {
 	const crons = vercelConfig.crons ?? [];
 	const cronKeys = crons.map(({ path, schedule }) => `${path}\u0000${schedule}`);

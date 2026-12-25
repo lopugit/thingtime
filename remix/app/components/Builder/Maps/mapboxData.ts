@@ -122,12 +122,17 @@ export function mapboxHeight(value: unknown): number | string {
 }
 
 export type MapboxPadding = { top: number; right: number; bottom: number; left: number };
+/** Pixels, or a percentage of the map's own height (top, bottom) or width (left, right). */
+type FitSide = number | `${number}%`;
+export type MapboxFitPadding = Record<keyof MapboxPadding, FitSide>;
 const DEFAULT_FIT_PADDING = 42;
 const MAX_FIT_PADDING = 4096;
 
-/** Pixels kept clear around fitted points. A side that is missing or not a number keeps the default. */
-export function mapboxFitPadding(value: unknown): MapboxPadding {
-	const side = (input: unknown, fallback: number) => {
+/** Kept clear around fitted points. A side that is missing, or neither a number nor a percentage, keeps the default. */
+export function mapboxFitPadding(value: unknown): MapboxFitPadding {
+	const side = (input: unknown, fallback: FitSide): FitSide => {
+		const percent = typeof input === 'string' ? /^(.*\d)%$/.exec(input.trim())?.[1] : undefined;
+		if (percent !== undefined && Number.isFinite(Number(percent))) return `${Math.min(100, Math.max(0, Number(percent)))}%`;
 		const parsed = typeof input === 'number' || (typeof input === 'string' && input.trim()) ? Number(input) : NaN;
 		return Number.isFinite(parsed) ? Math.min(MAX_FIT_PADDING, Math.max(0, parsed)) : fallback;
 	};
@@ -136,12 +141,17 @@ export function mapboxFitPadding(value: unknown): MapboxPadding {
 	return { top: side(sides?.top, every), right: side(sides?.right, every), bottom: side(sides?.bottom, every), left: side(sides?.left, every) };
 }
 
-/** The SDK ignores a fit whose padding leaves no map, so shrink it to leave a tenth of each axis. */
-export function boundMapboxPadding(padding: MapboxPadding, width: number, height: number): MapboxPadding {
+/** In pixels for a map of this size. The SDK ignores a fit whose padding leaves no map, so shrink it to leave a tenth of each axis. */
+export function boundMapboxPadding(fit: MapboxFitPadding, width: number, height: number): MapboxPadding {
+	const pixels = (side: FitSide, size: number) => (typeof side === 'string' ? parseFloat(side) / 100 * size : side);
+	const padding = { top: pixels(fit.top, height), right: pixels(fit.right, width), bottom: pixels(fit.bottom, height), left: pixels(fit.left, width) };
 	const ratio = (used: number, size: number) => (size > 0 && used > size * 0.9 ? (size * 0.9) / used : 1);
 	const x = ratio(padding.left + padding.right, width), y = ratio(padding.top + padding.bottom, height);
 	return { top: padding.top * y, right: padding.right * x, bottom: padding.bottom * y, left: padding.left * x };
 }
+
+/** From the middle of the map to the middle of what the padding leaves free. */
+export const mapboxPaddingOffset = ({ top, right, bottom, left }: MapboxPadding): [number, number] => [(left - right) / 2, (top - bottom) / 2];
 
 /** Only the active route may consume a live, in-memory Navigation result. */
 export function activeMapboxNavigation(value: unknown, routeId: unknown): Record<string, any> | null {

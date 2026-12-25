@@ -173,6 +173,97 @@ test('the same request gives the same plan, and planning the answer again keeps 
 	}
 });
 
+/** Every [stop, its day, an earlier day in use that has room for it], from the request and the plan alone. Expects no tolerance in minutes. */
+const roomLeft = (input: RouteProblem, rules: RouteDayRules, plan: RouteDayPlan) => {
+	const lists = new Map(plan.days.map(day => [day.day, ids(day)]));
+	const home = plan.days[0].from ?? plan.days[0].visits[0]?.stop;
+	if (home === undefined) return [];
+	const base = input.stops[home].location;
+	const last = input.stops.length - 1;
+	const level = (index: number) => input.fixedEnd && index === last ? 1e9 : input.priorityMode === 'strict' ? input.stops[index].priority ?? 99 : 0;
+	const works = (day: number, list: number[]) => {
+		const { start, end, breakSeconds } = rules.each?.[day] ?? rules;
+		let [clock, at, rested] = [start, base, !breakSeconds];
+		for (const index of list) {
+			const { location, windowStart = 0, windowEnd = Infinity, serviceSeconds = 0, bufferSeconds = 0 } = input.stops[index];
+			clock += input.seconds[at][location];
+			if (clock > windowEnd) return false;
+			clock = Math.max(clock, windowStart) + serviceSeconds + bufferSeconds;
+			at = location;
+			if (!rested && clock >= (start + end) / 2) { rested = true; clock += breakSeconds; }
+		}
+		return clock + (rested ? 0 : breakSeconds) + (rules.returnToStart ? input.seconds[at][base] : 0) <= end - 1e-3;
+	};
+	const found: [number, number, number][] = [];
+	for (const [from, list] of lists) for (const stop of list) for (const [to, target] of lists) {
+		const { firstDay = 0, lastDay = Infinity, onDays } = input.stops[stop];
+		if (to >= from || !target.length || stop === home || to < firstDay || to > lastDay || (onDays && !onDays.includes(to))) continue;
+		const rest = list.filter(other => other !== stop);
+		if (!works(from, rest)) continue;
+		for (let spot = target[0] === home ? 1 : 0; spot <= target.length; spot++) {
+			const changed = [...target.slice(0, spot), stop, ...target.slice(spot)];
+			if (!works(to, changed)) continue;
+			const order = [...lists].flatMap(([day, old]) => day === to ? changed : day === from ? rest : old);
+			const place = new Map(order.map((index, at) => [index, at]));
+			if (input.rules.every(([first, second]) => !place.has(second) || !place.has(first) || place.get(first)! < place.get(second)!) && (!input.fixedEnd || !place.has(last) || order.at(-1) === last) && order.filter(index => index !== home).every((index, at, all) => !at || level(all[at - 1]) <= level(index))) { found.push([stop, from, to]); break; }
+		}
+	}
+	return found;
+};
+
+test('front: a start with a lone job fills its day, and without the option nothing changes', () => {
+	// The most important job, then four in a line, 88 to 439 minutes away.
+	const line = problem([0, 88, 205, 322, 439].map(minutes => [minutes * 60, 0]), { fixedStart: false, roundtrip: false }, [1, 2, 2, 2, 2].map(priority => ({ priority, serviceSeconds: HOUR / 2 })));
+	for (const priorityMode of ['strict', 'tiered'] as const) for (const each of [undefined, Array.from({ length: 9 }, () => hours({ breakSeconds: 1800 }))]) {
+		const input = { ...line, priorityMode };
+		const days = hours({ breakSeconds: 1800, returnToStart: false, each });
+		const driving = planRouteDays(input, days, steady);
+		assert.deepEqual(driving.days.map(ids), [[0], [1, 2, 3, 4]]);
+		assert.deepEqual([driving.days[0].breakStart, driving.days[0].finish], [7.5 * HOUR, 8 * HOUR]);
+		const front = planRouteDays(input, { ...days, fill: 'front' }, steady);
+		checkRoutePlan(input, days, front, priorityMode);
+		assert.equal(front.days.length, 2);
+		assert.ok(front.days[0].visits.length > 1 && front.days[0].finish > driving.days[0].finish);
+		assert.deepEqual(roomLeft(input, days, driving).length > 0, true);
+		assert.deepEqual(roomLeft(input, days, front), []);
+	}
+});
+
+test('front: no stop waits for a later day while an earlier one has room, and no day is added', () => {
+	for (let seed = 1; seed <= 90 * FUZZ; seed++) {
+		const random = seeded(seed);
+		const count = 5 + Math.floor(random() * 25);
+		const shape = { fixedStart: random() < 0.5, fixedEnd: random() < 0.2, roundtrip: random() < 0.5, priorityMode: (['prefer', 'strict', 'tiered'] as const)[seed % 3] };
+		const listed = random() < 0.6;
+		// A free start with a day of its own may come after less important stops, also in strict mode.
+		const limited = shape.fixedStart || shape.priorityMode !== 'strict';
+		const stops = Array.from({ length: count }, (_, index): Partial<RouteStop> => {
+			const opens = (5 + random() * 9) * HOUR;
+			const free = index && !(shape.fixedEnd && index === count - 1);
+			return {
+				serviceSeconds: (0.2 + random() * 2) * HOUR, ...(random() < 0.6 ? { priority: 1 + Math.floor(random() * 3) } : {}),
+				...(index && limited && random() < 0.15 ? { windowStart: opens, windowEnd: opens + 3 * HOUR } : {}), ...(listed && free && limited && random() < 0.1 ? { onDays: [Math.floor(random() * 4), 5] } : {})
+			};
+		});
+		const rules: [number, number][] = [];
+		for (let k = 0; k < count / 6; k++) {
+			const rule: [number, number] = [Math.floor(random() * count), Math.floor(random() * count)];
+			if (rule[0] !== rule[1] && !findRouteConflict({ stops: stops as RouteStop[], rules: [...rules, rule], ...shape })) rules.push(rule);
+		}
+		const input = problem(stops.map(() => [random() * 5000, random() * 5000]), { ...shape, rules }, stops);
+		const days = hours({ returnToStart: shape.roundtrip, breakSeconds: 1800, ...(listed ? { each: Array.from({ length: 60 }, () => random() < 0.6 ? hours({ breakSeconds: 1800 }) : hours({ start: (7 + Math.floor(random() * 3)) * HOUR, end: (14 + Math.floor(random() * 4)) * HOUR, breakSeconds: 1200 })) } : {}), ...(random() < 0.2 ? { maxDays: 1 + Math.floor(random() * 4) } : {}) });
+		const [driving, front] = [undefined, 'front' as const].map(fill => planRouteDays(input, { ...days, fill }, { ...steady, budgetMs: 40 }));
+		checkRoutePlan(input, days, front, `seed ${seed}`);
+		assert.deepEqual(roomLeft(input, days, front), [], `seed ${seed}: room left`);
+		assert.ok(front.delays.every(({ days: later }) => !later), `seed ${seed}: a less important stop moves none to a later day`);
+		// Stops left out by priority, then days with work: never worse than without the option.
+		const needs = (plan: RouteDayPlan) => [1, 2, 3, undefined].map(priority => plan.unassigned.filter(({ stop }) => stops[stop].priority === priority).length).concat(plan.days.filter(day => day.visits.length).length);
+		const [now, before] = [front, driving].map(needs);
+		const differs = now.findIndex((value, at) => value !== before[at]);
+		assert.ok(differs < 0 || now[differs] < before[differs], `seed ${seed} ${shape.priorityMode}: ${now}, was ${before}`);
+	}
+});
+
 test('the work guard changes no plan, and stops one that holds the server', () => {
 	const input = clusters(3);
 	assert.deepEqual(planRouteDays(input, hours(), { ...steady, guard: createWorkGuard({ holdMs: SERVER_HOLD_MS, now: () => 0 }) }), planRouteDays(input, hours(), steady));
@@ -633,8 +724,9 @@ test('the guard stops a plan with thousands of different days in time', () => {
 });
 
 test('out of time after the first complete plan, the best plan so far is the answer', () => {
-	for (const priorityMode of ['tiered', 'prefer', 'strict'] as const) for (const [fixedEnd, seed] of [[false, 5], [true, 6]] as const) {
-		const { input, rules } = randomSchedule(seed, 24, 5, 1 / 3, { priorityMode, fixedEnd });
+	for (const priorityMode of ['tiered', 'prefer', 'strict'] as const) for (const [fixedEnd, seed, fill] of [[false, 5], [true, 6], [false, 5, 'front']] as const) {
+		const { input, rules: listed } = randomSchedule(seed, 24, 5, 1 / 3, { priorityMode, fixedEnd });
+		const rules = { ...listed, fill };
 		const attempt = (last: number) => {
 			let steps = 0;
 			let ranOut = false;
