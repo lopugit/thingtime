@@ -53,6 +53,13 @@ Every run therefore removes the merged, clean ones promptly.
   3.3 GB of memory and a CPU core. When the load is high, read
   `~/.local/state/heavy-queue/*.ticket` and look for heavy commands that run
   outside the queue.
+- A `slow queue?` line of `measure.py` names a queued command that is older than
+  20 minutes. Read its ticket: does it hold a slot, or wait for one? On
+  25 December 2026 the watch builds of two dev servers held all four slots for
+  32 minutes and every chat waited. Watch builds take no slot since then. If
+  something else that never ends holds a slot, delete only its ticket file under
+  `~/.local/state/heavy-queue/`: that frees the slot and stops no process. Then
+  fix the cause in `lopugit/graphify-queue`.
 - JavaScript tests take no slot, because they mostly wait and can last minutes.
   Since 25 December 2026, `pnpm run test:…` and similar commands run as macOS
   utility work, so the mouse goes first. Plain `node` and `tsx` have no
