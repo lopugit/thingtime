@@ -106,8 +106,10 @@ test('a press uses the approved references of its page', { skip: !(base && mongo
 		return data.group.id as string;
 	};
 	/** The request useTtActionClicks sends for the page owner. */
-	const press = (reference: string, pageId: string) =>
-		request('/api/v1/actions/run', 'POST', buildActionRunBody({ action: reference, inputs: {}, source: 'component', page: pageId, execution: 'browser' }), owner);
+	const press = async (reference: string, pageId: string) => {
+		const { drawn } = (await request(`/api/v1/webpages/resolve?id=${pageId}`, 'GET', undefined, owner)).data;
+		return request('/api/v1/actions/run', 'POST', buildActionRunBody({ action: reference, inputs: {}, source: 'component', page: pageId, drawn, execution: 'browser' }), owner);
+	};
 	const visit = (reference: string, sharedRoot: string) => request('/api/v1/actions/run', 'POST', { action: reference, inputs: {}, sharedRoot }, visitor);
 	const runs = async (id: string): Promise<number> => (await request(`/api/v1/actions/runs?action=${id}&limit=50`, 'GET', undefined, owner)).data.runs.length;
 	const runsFor = async (reference: string, pageId: string, result: unknown) => {
