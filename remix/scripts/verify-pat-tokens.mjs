@@ -30,27 +30,17 @@ const check = (name, condition, detail = '') => {
 };
 
 const api = async (path, { token, cookie, method = 'GET', body, origin, headers = {} } = {}) => {
-  const doFetch = () =>
-    fetch(`${BASE}${path}`, {
-      method,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(cookie ? { Cookie: cookie } : {}),
-        ...(origin ? { Origin: origin } : {}),
-        ...headers
-      },
-      ...(body !== undefined ? { body: typeof body === 'string' ? body : JSON.stringify(body) } : {})
-    });
-  let response;
-  try {
-    response = await doFetch();
-  } catch {
-    // the oversized-payload check makes the server destroy a kept-alive
-    // socket mid-upload; undici can hand the next request that poisoned
-    // connection — one clean retry gets a fresh socket
-    response = await doFetch();
-  }
+  const response = await fetch(`${BASE}${path}`, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(cookie ? { Cookie: cookie } : {}),
+      ...(origin ? { Origin: origin } : {}),
+      ...headers
+    },
+    ...(body !== undefined ? { body: typeof body === 'string' ? body : JSON.stringify(body) } : {})
+  });
   let json = null;
   try {
     json = await response.json();
@@ -245,7 +235,7 @@ console.log('B. Scope gates (403s are free) and the PUT dual scope');
 }
 
 // ---------------------------------------------------------------------------
-console.log('C. Lifetime dials, Bearer-only, default-deny, oversized bodies');
+console.log('C. Lifetime dials, Bearer-only, default-deny, large bodies');
 {
   const oneUse = await mintPat(session.cookie, { name: 'one', scopes: ['things.read'], maxUses: 1 });
   const first = await api('/api/v1/things/search', { token: oneUse.token, method: 'POST', body: {} });
@@ -262,17 +252,17 @@ console.log('C. Lifetime dials, Bearer-only, default-deny, oversized bodies');
   const appData = await api('/api/v1/app-data', { token: fullToken });
   check('PAT rejected by the app-token-only surface (app-data)', appData.status === 401 || appData.status === 403);
 
-  // 413 fires before actor resolution — an oversized payload must not spend
-  // the token's last use.
+  // Thingtime sets no size limit of its own on a body: a large one is saved,
+  // and it spends one use like any other create.
   const lastUse = await mintPat(session.cookie, { name: 'big', scopes: ['things.create'], maxUses: 1 });
   const huge = await api('/api/v1/things', {
     token: lastUse.token,
     method: 'POST',
     body: { thingtime: ['data'], crystal: { blob: 'x'.repeat(900 * 1024) } }
   });
-  check('oversized body 413s', huge.status === 413, `${huge.status}`);
-  const stillArmed = await api('/api/v1/tokens/self', { token: lastUse.token });
-  check('413 did not consume the use', stillArmed.body?.token?.usesRemaining === 1, JSON.stringify(stillArmed.body?.token));
+  check('a large body is saved whole', huge.status === 200 && huge.body?.thing?.crystal?.blob?.length === 900 * 1024, `${huge.status}`);
+  const spent = await api('/api/v1/tokens/self', { token: lastUse.token });
+  check('the large create spent the one use', spent.body?.token?.usesRemaining === 0, JSON.stringify(spent.body?.token));
 
   const revokable = await mintPat(session.cookie, { name: 'revoke-me', scopes: ['things.read'] });
   const revoked = await api('/api/v1/tokens/revoke', {
@@ -496,9 +486,12 @@ console.log('F. Visibility fence (public-only / private-only tokens)');
     method: 'PATCH',
     body: { id: privateDataId, crystal: { sneaky: true } }
   });
-  check('public-only cannot edit a private thing', pubEditPrivate.status === 403, `${pubEditPrivate.status}`);
+  // 404, not 403: a token may not learn that a Thing outside its fence exists
+  check('public-only cannot edit a private thing', pubEditPrivate.status === 404, `${pubEditPrivate.status}`);
   const pubDeletePrivate = await api('/api/v1/things', { token: pub.token, method: 'DELETE', body: { id: privateDataId } });
-  check('public-only cannot delete a private thing', pubDeletePrivate.status === 403, `${pubDeletePrivate.status}`);
+  check('public-only cannot delete a private thing', pubDeletePrivate.status === 404, `${pubDeletePrivate.status}`);
+  const untouched = await api(`/api/v1/things?id=${privateDataId}`, { cookie: owner.cookie });
+  check('the refused edit and delete left it as it was', untouched.status === 200 && untouched.body?.thing?.crystal?.sneaky === undefined, `${untouched.status}`);
 
   const pubCommentPrivate = await api('/api/v1/things/comment', {
     token: pub.token,
@@ -672,7 +665,7 @@ console.log('F. Visibility fence (public-only / private-only tokens)');
 }
 
 // ---------------------------------------------------------------------------
-console.log('G. Hidden visibility — unlisted things behind random link keys');
+console.log('G. Hidden visibility — unlisted things open by their address, and by older ?key= links');
 {
   const owner = await registerSession('hid');
   const peeker = await registerSession('peek');
@@ -688,12 +681,13 @@ console.log('G. Hidden visibility — unlisted things behind random link keys');
   check('owner projection carries the random linkKey', typeof linkKey === 'string' && linkKey.length >= 20, String(linkKey).slice(0, 8));
 
   const anonBlind = await api(`/api/v1/things?id=${hiddenId}`, {});
-  check('anonymous without the key sees nothing', anonBlind.status === 404, `${anonBlind.status}`);
+  check('anonymous opens it by its address, without a key', anonBlind.status === 200 && anonBlind.body?.post?.id === hiddenId, `${anonBlind.status}`);
+  check('that answer does not hold the linkKey', anonBlind.body?.post?.linkKey === undefined);
   const anonKeyed = await api(`/api/v1/things?id=${hiddenId}&key=${encodeURIComponent(linkKey)}`, {});
-  check('anonymous WITH the key views it', anonKeyed.status === 200 && anonKeyed.body?.post?.id === hiddenId, `${anonKeyed.status}`);
+  check('an older ?key= link still opens it', anonKeyed.status === 200 && anonKeyed.body?.post?.id === hiddenId, `${anonKeyed.status}`);
   check('the key never leaks the linkKey back (non-owner projection)', anonKeyed.body?.post?.linkKey === undefined);
   const wrongKey = await api(`/api/v1/things?id=${hiddenId}&key=not-the-key`, {});
-  check('a wrong key stays blind', wrongKey.status === 404, `${wrongKey.status}`);
+  check('a wrong key changes nothing', wrongKey.status === 200 && wrongKey.body?.post?.linkKey === undefined, `${wrongKey.status}`);
 
   const anonFeed = await api('/api/v1/things/feed?limit=50', {});
   check(
@@ -712,12 +706,15 @@ console.log('G. Hidden visibility — unlisted things behind random link keys');
     profile.status === 200 && !(profile.body?.posts || []).some((p) => p.id === hiddenId)
   );
 
+  const peekerSearch = await api('/api/v1/things/search?q=hidden%20fixture', { cookie: peeker.cookie });
+  check('search hides it from other users', peekerSearch.status === 200 && !postRows(peekerSearch.body).some((p) => p.id === hiddenId), `${peekerSearch.status}`);
+
   const blindComment = await api('/api/v1/things/comment', {
     cookie: peeker.cookie,
     method: 'POST',
-    body: { id: hiddenId, text: 'sneaky' }
+    body: { id: hiddenId, text: 'found you by the address' }
   });
-  check('another user without the key cannot comment', blindComment.status === 404, `${blindComment.status}`);
+  check('another user can comment by the address', blindComment.status === 200, `${blindComment.status}`);
   const keyedComment = await api('/api/v1/things/comment', {
     cookie: peeker.cookie,
     method: 'POST',
@@ -739,6 +736,10 @@ console.log('G. Hidden visibility — unlisted things behind random link keys');
   check('owner can move it out of hidden', unhide.status === 200 && unhide.body?.thing?.visibility === 'private');
   const retiredKey = await api(`/api/v1/things?id=${hiddenId}&key=${encodeURIComponent(linkKey)}`, {});
   check('leaving hidden retires the link instantly', retiredKey.status === 404, `${retiredKey.status}`);
+  const retiredAddress = await api(`/api/v1/things?id=${hiddenId}`, {});
+  check('leaving hidden closes the address instantly', retiredAddress.status === 404, `${retiredAddress.status}`);
+  const retiredComment = await api('/api/v1/things/comment', { cookie: peeker.cookie, method: 'POST', body: { id: hiddenId, text: 'too late', key: linkKey } });
+  check('and nobody else can comment', retiredComment.status === 404, `${retiredComment.status}`);
 
   const rehide = await api('/api/v1/things', {
     cookie: owner.cookie,
@@ -747,10 +748,8 @@ console.log('G. Hidden visibility — unlisted things behind random link keys');
   });
   const newKey = rehide.body?.thing?.linkKey;
   check('re-hiding mints a FRESH key', rehide.status === 200 && typeof newKey === 'string' && newKey !== linkKey);
-  const oldKeyDead = await api(`/api/v1/things?id=${hiddenId}&key=${encodeURIComponent(linkKey)}`, {});
-  check('the old key stays dead after re-hide', oldKeyDead.status === 404, `${oldKeyDead.status}`);
   const newKeyWorks = await api(`/api/v1/things?id=${hiddenId}&key=${encodeURIComponent(newKey)}`, {});
-  check('the fresh key works', newKeyWorks.status === 200, `${newKeyWorks.status}`);
+  check('the address opens again', newKeyWorks.status === 200, `${newKeyWorks.status}`);
 }
 
 // ---------------------------------------------------------------------------

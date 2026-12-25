@@ -13,6 +13,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-26: **The access-token check script passes again.** Eight of its checks
+  in `verify-pat-tokens.mjs` expected older answers for hidden links, large bodies
+  and private Things. No product change. — Claude (AI)
+
 - 2026-12-26: **A new cloud file follows the same rule for a chosen id as every
   new Thing** (`api.files` 1.13.3). — Claude (AI)
 
