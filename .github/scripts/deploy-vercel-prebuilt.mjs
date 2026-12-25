@@ -270,6 +270,8 @@ async function smoke(url, { api = true, signal } = {}) {
   await apiResponse.json();
 }
 
+const branchAdvanced = 'Branch advanced before alias publication';
+
 export async function publish({ runtimeLogs = checkRuntimeLogs, aliasVerifier = verifyAlias } = {}) {
   if (!await legacyEnabled()) return;
   const branch = required('SOURCE_REF');
@@ -369,7 +371,7 @@ export async function publish({ runtimeLogs = checkRuntimeLogs, aliasVerifier = 
       await runtimeLogs({ cli: required('VERCEL_CLI_PATH'), projectId: plan.projectId, deploymentId: deployment.id, scope: required('VERCEL_TEAM_SLUG'), since: new Date(until - 30 * 60_000).toISOString(), until: new Date(until).toISOString() });
     }
     await assertPreviewOpen(plan);
-    if ((await context(branch, plan.target.slug)).sha !== plan.sha) throw new Error('Branch advanced before alias publication');
+    if ((await context(branch, plan.target.slug)).sha !== plan.sha) throw new Error(branchAdvanced);
     if (plan.target.kind === 'production' && (await readAlias(canonicalHost))?.deploymentId !== aliasBefore.get(canonicalHost)?.deploymentId) throw new Error('Canonical storage owner changed before promotion');
     // The canonical alias elects the database owner. Move it first so every
     // subsequent alias can verify the new owner's real API, never the old one.
@@ -402,6 +404,8 @@ export async function publish({ runtimeLogs = checkRuntimeLogs, aliasVerifier = 
       try { await reconcileOrphanPreviews(previewConfig(plan), { github: previewGithub, vercel, deploymentIds: [deployment.id] }); }
       catch (cleanupError) { console.log(`Failed preview upload left for the next retention sweep: ${cleanupError.message}`); }
     }
+    // Nothing is wrong: the newer commit has its own run. The cleanup above is done.
+    if (error.message === branchAdvanced) { console.log(`${branchAdvanced}; a newer run owns deployment`); return; }
     throw error;
   }
   const statusContext = `Vercel prebuilt (${plan.target.slug})`;
