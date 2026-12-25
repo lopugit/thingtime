@@ -27,7 +27,7 @@ export type Approval = {
 export type ContentSave = {
 	/** The save counts as the owner's own (`savesAsApprover`). */
 	own: boolean;
-	/** The save named the version that it started from, and that is the stored one. */
+	/** A person's save named the version that they saw, and that is the stored one. */
 	matched?: boolean;
 	/** An earlier version that comes back, or a copy that a restore makes. */
 	restored?: 'version' | 'copy';
@@ -36,8 +36,11 @@ export type ContentSave = {
 export type ReviewNeeded = { ok: false; status: 409; error: string; reason: 'review_needed'; review: { path: string; documents: string[] } };
 export const reviewNeeded = (path: string, documents: string[], what: string): ReviewNeeded =>
 	({ ok: false, status: 409, error: `${what} Open ${path} on Thingtime to review them.`, reason: 'review_needed', review: { path, documents } });
-/** `everChangedByOthers` is null until the history was read. */
-type State = { hash: string | null; changedByOthers: boolean; everChangedByOthers: boolean };
+/** Two causes make a save name what its writer saw. `everChangedByOthers` never
+ * ends; it is null until the history was read. `incomplete` says that the history
+ * is not all there. It becomes 'seen' when the owner approves what their screen
+ * showed. A row without it names the first cause for both. */
+type State = { hash: string | null; changedByOthers: boolean; everChangedByOthers: boolean; incomplete?: boolean | 'seen' };
 
 const KINDS = ['webpage', 'component', 'action'] as const;
 /** A folder and a schema count when they hold a drawing of their own. */
@@ -149,7 +152,7 @@ const othersMayWrite = async (things: any, doc: Doc): Promise<boolean> => {
 export const stateFromHistory = async (things: any, doc: Doc): Promise<State> => {
 	const history = await historyOf(things, doc);
 	const others = history === 'others' || (history === 'unknown' && (await othersMayWrite(things, doc)));
-	return { hash: others ? null : approvalHash(doc), changedByOthers: others, everChangedByOthers: history !== 'own' };
+	return { hash: others ? null : approvalHash(doc), changedByOthers: others, everChangedByOthers: history === 'others', incomplete: history === 'unknown' };
 };
 
 type Transaction = (work: (session: any) => Promise<State | null | undefined>) => Promise<State | null | undefined>;
@@ -206,21 +209,25 @@ export const keepApproval = async (things: any, before: Doc | null, after: Doc, 
 	const row: State | null = await readRow(things, after.shareId, after.ownerId, session);
 	const decided = !!row && row.everChangedByOthers !== null;
 	if (save.own && save.restored === 'version' && decided && row.hash === hash) return;
+	// Nobody knows who wrote an earlier version of an incomplete history.
+	const unknown = decided && !!row.incomplete && !row.everChangedByOthers;
+	if (save.own && save.restored === 'version' && unknown) { await write({ changedByOthers: true }); return; }
 	const ownContent = !save.restored || (save.restored === 'version' && (!decided || !row.everChangedByOthers));
 	if (!save.own || !ownContent) { await write({ changedByOthers: true, everChangedByOthers: true }, { hash: null }); return; }
 	if (!before && !save.restored) { await write({ hash, changedByOthers: row?.changedByOthers === true, everChangedByOthers: !!row && row.everChangedByOthers !== false }); return; }
 	// The history decides at the first read. This write makes a read that runs now start again.
 	if (!decided) { await write({}, { hash: null, changedByOthers: null, everChangedByOthers: null }); return; }
-	if ((!row.everChangedByOthers || save.matched) && (!before || row.hash === hadHash)) await write({ hash });
+	if (((!row.everChangedByOthers && row.incomplete !== true) || save.matched) && (!before || row.hash === hadHash)) await write({ hash });
 };
 
-/** This person approves the content that they reviewed. False when it is not the
- * stored content now. Call it in a transaction, and `readApproval` before it, so
- * that the history has decided. Without that the history counts as not known. */
-export const approveContent = async (things: any, reviewed: Doc, approverId: string, session: unknown): Promise<boolean> => {
+/** This person approves the content that their screen showed: `shown` is its
+ * `approvalHash`, and never one that the server has just worked out itself. False
+ * when that is not the stored content now. Call it in a transaction, and
+ * `readApproval` before it, so that the history has decided. Without that the
+ * history counts as not known. */
+export const approveContent = async (things: any, reviewed: Pick<Doc, 'shareId' | 'ownerId'>, shown: string, approverId: string, session: unknown): Promise<boolean> => {
 	const doc: Doc | null = await things.findOne({ shareId: reviewed.shareId, ownerId: reviewed.ownerId }, inSession(session));
-	const hash = approvalHash(reviewed);
-	if (!doc || approvalHash(doc) !== hash) return false;
+	if (!doc || approvalHash(doc) !== shown) return false;
 	const row = doc.ownerId === approverId ? await readRow(things, doc.shareId, approverId, session) : null;
-	return writeRow(things, doc.shareId, approverId, { hash, changedByOthers: false, everChangedByOthers: row?.everChangedByOthers ?? true, documentUpdatedAt: new Date(doc.updatedAt as any) }, {}, session);
+	return writeRow(things, doc.shareId, approverId, { hash: shown, changedByOthers: false, everChangedByOthers: row?.everChangedByOthers ?? true, ...(row?.incomplete ? { incomplete: 'seen' } : {}), documentUpdatedAt: new Date(doc.updatedAt as any) }, {}, session);
 };

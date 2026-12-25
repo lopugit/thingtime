@@ -38,7 +38,7 @@ test('a run from drawn content', { skip: !(base && mongoUrl) && 'Set TT_SHARED_T
 	process.env.MONGODB_CONNECTION_STRING = mongoUrl;
 	const client = await MongoClient.connect(mongoUrl!);
 	t.after(() => client.close());
-	const { approveContent } = await import('../things/contentApproval');
+	const { approvalHash, approveContent } = await import('../things/contentApproval');
 	const { getThingsCollection, withMongoTransaction } = await import('../mongodb/collections');
 	const things = (await getThingsCollection()) as any;
 	const owner = await signUp(), editor = await signUp();
@@ -52,7 +52,7 @@ test('a run from drawn content', { skip: !(base && mongoUrl) && 'Set TT_SHARED_T
 	const card = (text: string): Json => ({ render: { tag: 'p', children: [text] } });
 	const component = (text: string, acl?: string[], person = owner) => make('component', { name: 'Card', componentKey: `card-${word()}`, version: 1, ...card(text) }, acl, person);
 	const page = (ids: string[], acl?: string[]) => make('webpage', { name: 'Page', blocks: ids.map((id, index) => ({ id: `b${index}`, type: 'component', component: id })) }, acl);
-	const approve = async (id: string, person = owner) => { const doc = await things.findOne({ shareId: id }); assert.equal(await withMongoTransaction((session) => approveContent(things, doc, person.id, session)), true); };
+	const approve = async (id: string, person = owner) => { const doc = await things.findOne({ shareId: id }); assert.equal(await withMongoTransaction((session) => approveContent(things, doc, approvalHash(doc), person.id, session)), true); };
 	const open = async (id: string, person = owner): Promise<{ root: string; documents: Json }> => (await done(`/api/v1/webpages/resolve?id=${id}`, 'GET', undefined, person.auth)).drawn;
 	const read = async (id: string, person = owner): Promise<Json> => (await done(`/api/v1/things?id=${id}`, 'GET', undefined, person.auth)).drawn?.documents;
 	const run = (reference: string, fields: Json, person = owner) => request('/api/v1/actions/run', 'POST', { action: reference, inputs: {}, source: 'component', ...fields }, person.auth);

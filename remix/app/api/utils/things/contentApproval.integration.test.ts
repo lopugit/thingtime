@@ -70,7 +70,7 @@ test('the approval of a page, Component or Action', { skip: !(base && mongoUrl) 
 		(await done('/api/v1/things', 'POST', { thingtime: [kind], crystal: crystals[kind](word()), acl: ['tt:user'], ...fields }, auth)).thing.id;
 	const share = (id: string) => done('/api/v1/things', 'PATCH', { id, acl: editable }, owner.auth);
 	const patch = (id: string, crystal: Json, auth: Auth = owner.auth, fields: Json = {}) => done('/api/v1/things', 'PATCH', { id, crystal, ...fields }, auth);
-	const approve = async (id: string, person = owner) => { const doc = await docOf(id); return withMongoTransaction((session) => approveContent(things, doc as any, person.id, session)); };
+	const approve = async (id: string, person = owner) => { const doc = await docOf(id); return withMongoTransaction((session) => approveContent(things, doc as any, approvalHash(doc as any), person.id, session)); };
 	/** The row is written by the save itself, not by the first read after it. */
 	const written = async (id: string) => assert.equal((await rowsOf(id)).filter((row) => row.ownerId === owner.id).length, 1, 'the save writes the row');
 	const kinds = Object.keys(crystals);
@@ -233,52 +233,107 @@ test('the approval of a page, Component or Action', { skip: !(base && mongoUrl) 
 		assert.deepEqual(await state(id, reader), PENDING);
 	});
 
-	await t.test('a run scope that the owner saves approves the Action', async () => {
-		const id = await make('action');
-		await share(id);
-		await patch(id, edits.action(word()), editor.auth);
-		assert.deepEqual(await state(id), PENDING);
-		const review = await request(`/api/v1/actions/run-scope?action=${id}`, 'GET', undefined, owner.auth);
-		await done('/api/v1/actions/run-scope', 'POST', { action: id, program: review.data.program, expectedRevision: null, scope: { read: [], create: [], update: [] } }, { ...owner.auth, Origin: base! });
-		assert.deepEqual(await state(id), APPROVED);
-	});
-
-	await t.test('a run scope is saved when its approval cannot be', async () => {
-		const { reviewRunScope, saveRunScope } = await import('../actions/delegatedRun');
-		const id = await make('action'), person = { id: owner.id, username: owner.username };
-		await share(id);
-		await patch(id, edits.action(word()), editor.auth);
-		const review: any = await reviewRunScope(person, id), db = client.db();
-		await db.command({ collMod: things.collectionName, validator: { 'crystal.family': { $ne: 'approval' } }, validationLevel: 'strict' });
-		try {
-			const saved: any = await saveRunScope(person, { action: id, program: review.program, expectedRevision: null, scope: { read: [], create: [], update: [] } });
-			assert.equal(saved.ok, true, saved.error);
-		} finally { await db.command({ collMod: things.collectionName, validator: {}, validationLevel: 'off' }); }
-		assert.deepEqual(await state(id), PENDING);
-	});
-
-	await t.test('a run scope that an Action saves approves nothing', async () => {
-		const { reviewRunScope, saveRunScope } = await import('../actions/delegatedRun'), { withProgramRequest } = await import('../timeline/mutationContext');
-		const pending = async () => {
-			const id = await make('action');
+	await t.test('a run scope that the owner saves leaves the approval as it is', async () => {
+		const changes: Record<string, () => Json> = { steps: () => edits.action(word()), 'app data': () => ({}), key: () => ({ actionKey: `go-${word()}` }), version: () => ({ version: 2 }) };
+		for (const [name, change] of Object.entries(changes)) {
+			const crystal = crystals.action(word()), id = await make('action', owner.auth, { crystal: name === 'app data' ? { ...crystal, appData: true } : crystal });
 			await share(id);
-			await patch(id, edits.action(word()), editor.auth);
-			const review: any = await reviewRunScope({ id: owner.id, username: owner.username }, id);
-			return { id, input: { action: id, program: review.program, expectedRevision: null, scope: { read: [], create: [], update: [] } } };
+			assert.deepEqual(await state(id), APPROVED);
+			// Only its owner may move a key, so a token of the owner without the run permission does.
+			await patch(id, { ...crystal, ...change() }, name === 'steps' || name === 'app data' ? editor.auth : await mint(owner, ['things']), { replaceCrystal: true });
+			assert.deepEqual(await state(id), PENDING, name);
+			const review = await request(`/api/v1/actions/run-scope?action=${id}`, 'GET', undefined, owner.auth);
+			await done('/api/v1/actions/run-scope', 'POST', { action: id, program: review.data.program, expectedRevision: null, scope: { read: [], create: [], update: [] } }, { ...owner.auth, Origin: base! });
+			assert.deepEqual(await state(id), PENDING, name);
+		}
+	});
+
+	/** The approved content follows an editor's, so a save has to name what its writer saw. */
+	const four = async () => {
+		const id = await make('component'), a = edits.component(word()), b = edits.component(word());
+		await share(id);
+		await patch(id, a);
+		await patch(id, b, editor.auth);
+		await patch(id, a, editor.auth);
+		await approve(id);
+		assert.deepEqual(await state(id), APPROVED);
+		return { id, b };
+	};
+	await t.test('a version names what a person saw, not what a program read', async () => {
+		const agent = await mint(owner, ['things', 'actions.run']);
+		const origin = 'https://matched.example', { app } = await done('/api/v1/apps', 'POST', { name: 'Matched', origins: [origin] }, owner.auth), scopes = ['profile', 'account.things', 'actions.run'];
+		const connected = { Authorization: `Bearer ${(await done('/api/v1/oauth/authorize', 'POST', { clientId: app.clientId, origin, scope: scopes.join(' '), scopes }, owner.auth)).token}` };
+		for (const [name, auth, wanted] of [['a full session', owner.auth, APPROVED], ['a token', agent, PENDING], ['an app', connected, PENDING]] as const) {
+			const { id, b } = await four();
+			await patch(id, b, auth, { expectedUpdatedAt: await versionOf(id) });
+			assert.deepEqual(await state(id), wanted, name);
+		}
+		const { withTimelineMutationContext } = await import('../timeline/mutationContext'), { id, b } = await four();
+		const saved = await withTimelineMutationContext(owner.id, 'ai', async () => updateThing({ id: owner.id, username: owner.username } as any, id, { crystal: b } as any, { expectedUpdatedAt: await versionOf(id) }));
+		assert.equal(saved.ok, true);
+		assert.deepEqual(await state(id), PENDING, 'a chat');
+	});
+
+	await t.test('a plan of an agent and its undo', async () => {
+		const { callThingtimeTool } = await import('../chatgpt/plugin'), { mutationDigest } = await import('../chatgpt/mutationStore');
+		process.env.THINGTIME_CHATGPT_ALLOWED_ENDPOINTS = new URL(base!).origin;
+		const kept = new Map<string, Json>(), name = (kind: string, id: string) => `${kind}:${id}`;
+		const context: any = {
+			session: { jti: 'session', userId: owner.id, meta: { resource: 'test' } }, connection: null, persistBundle: async () => ({ ok: true }),
+			bundle: { version: 1, defaultConnectionId: 'one', connections: [{ id: 'one', label: 'One', endpoint: base, token: (await mint(owner, ['things', 'actions.run'])).Authorization.slice(7), user: { id: owner.id, username: owner.username, displayName: 'One' }, scopes: ['things', 'actions.run'], connectedAt: new Date().toISOString() }] },
+			mutationStore: {
+				put: async (_scope: unknown, kind: string, id: string, value: Json) => { kept.set(name(kind, id), { value: structuredClone(value), digest: mutationDigest(value) }); return 'saved'; },
+				get: async (_scope: unknown, kind: string, id: string) => kept.get(name(kind, id)) ?? null,
+				claim: async () => true, historyIds: async () => []
+			}
 		};
-		const browser = await pending();
-		await request('/api/v1/actions/run-scope', 'POST', browser.input, { ...owner.auth, Origin: base!, [ACTION_REQUEST_HEADER]: '1' });
-		assert.deepEqual(await state(browser.id), PENDING, 'a request of a browser Action');
-		const inside = await pending();
-		await withProgramRequest(() => saveRunScope({ id: owner.id, username: owner.username }, inside.input));
-		assert.deepEqual(await state(inside.id), PENDING, 'a request of an Action on the server');
+		const tool = async (tool: string, args: Json): Promise<Json> => {
+			const answer = (await callThingtimeTool(tool, args, context)) as Json;
+			assert.equal(answer.error, undefined, `${tool}: ${answer.error}`);
+			return answer;
+		};
+		const apply = async (previewed: Json) => (await tool('apply_thingtime_mutation', { receipt: previewed.receipt, confirmed: true })).history.id;
+		const { id, b } = await four();
+		await apply(await tool('preview_thingtime_mutation', { operations: [{ action: 'update', id, patch: { crystal: b } }] }));
+		assert.deepEqual((await docOf(id)).crystal.render, b.render);
+		assert.deepEqual(await state(id), PENDING, 'the plan');
+
+		const other = await four();
+		await patch(other.id, other.b, editor.auth);
+		const history = await apply(await tool('preview_thingtime_mutation', { operations: [{ action: 'update', id: other.id, patch: { crystal: edits.component(word()) } }] }));
+		await approve(other.id);
+		assert.deepEqual(await state(other.id), APPROVED);
+		await apply(await tool('undo_thingtime_mutation', { historyId: history }));
+		assert.deepEqual((await docOf(other.id)).crystal.render, other.b.render);
+		assert.deepEqual(await state(other.id), PENDING, 'the undo');
+	});
+
+	await t.test('an incomplete history ends at an approval, a change of somebody else never', async () => {
+		const agent = await mint(owner, ['things', 'actions.run']);
+		const old = async () => { const id = await make('component'); await things.deleteMany({ targetId: id, $or: [{ thingtime: 'timeline-event' }, { 'crystal.family': 'approval' }] }); await things.updateOne({ shareId: id }, { $unset: { timelineHeadId: '' } }); return id; };
+		const alone = await old();
+		assert.deepEqual(await state(alone), APPROVED);
+		await patch(alone, edits.component(word()), agent);
+		assert.deepEqual(await state(alone), PENDING, 'nobody has looked at it yet');
+		await approve(alone);
+		await patch(alone, edits.component(word()), agent);
+		assert.deepEqual(await state(alone), APPROVED);
+		const both = await old();
+		await state(both);
+		await share(both);
+		await patch(both, edits.component(word()), editor.auth);
+		await approve(both);
+		await patch(both, edits.component(word()), agent);
+		assert.deepEqual(await state(both), PENDING);
+	});
+
+	await t.test('a run scope that a token sends', async () => {
+		const id = await make('action'), review = await request(`/api/v1/actions/run-scope?action=${id}`, 'GET', undefined, owner.auth);
 		const { isLopuActionPath } = await import('../actions/internalActionRequest');
-		assert.equal(isLopuActionPath('/api/v1/actions/run-scope'), false, 'and such a request does not reach the route');
+		assert.equal(isLopuActionPath('/api/v1/actions/run-scope'), false, 'and an Action on the server does not reach the route');
 		for (const scopes of [['things'], ['things', 'actions.run']]) {
-			const { id, input } = await pending();
-			const { status } = await request('/api/v1/actions/run-scope', 'POST', input, { ...(await mint(owner, scopes)), Origin: base! });
-			assert.ok(status === 401 || status === 403, `a token with ${scopes.join()}: ${status}`);
-			assert.deepEqual(await state(id), PENDING);
+			const { status } = await request('/api/v1/actions/run-scope', 'POST', { action: id, program: review.data.program, expectedRevision: null, scope: { read: [], create: [], update: [] } }, { ...(await mint(owner, scopes)), Origin: base! });
+			assert.ok(status === 401 || status === 403, `${scopes.join()}: ${status}`);
 		}
 	});
 

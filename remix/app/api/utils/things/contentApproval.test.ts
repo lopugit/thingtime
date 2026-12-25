@@ -62,6 +62,8 @@ const readApproval = (things: ReturnType<typeof collection>, doc: any, approverI
 	if (at < 0) things.rows.push(doc); else things.rows[at] = doc;
 	return readIn(things, doc, approverId, (work) => work(undefined));
 };
+/** The owner approves what the screen showed them. */
+const approve = (things: any, shown: any, session?: string) => approveContent(things, shown, approvalHash(shown), OWNER, session);
 const own = { own: true }, matched = { own: true, matched: true }, others = { own: false };
 const approved = { approved: true, settled: true }, pending = { approved: false, settled: false };
 
@@ -164,7 +166,7 @@ test('without a row: an incomplete history asks when somebody else may edit now'
 	for (const [name, rows] of Object.entries(cases)) {
 		const alone = page(), shared = page(undefined, { acl: editable }), things = collection(...rows(alone));
 		assert.deepEqual(await readApproval(things, alone, OWNER), approved, name);
-		assert.equal(approvals(things)[0].crystal.everChangedByOthers, true, name);
+		assert.equal(approvals(things)[0].crystal.incomplete, true, name);
 		assert.deepEqual(await readApproval(collection(...rows(shared)), shared, OWNER), pending, `${name}, with an editor`);
 	}
 	for (const acl of [['tt:all'], ['tt:custom', `tt:user/${READER}`], [`tt:user/${READER}/comment`], [`-tt:user/${EDITOR}/write`], [`tt:user/${OWNER}/write`]]) assert.equal((await readApproval(collection(), page(undefined, { acl }), OWNER)).approved, true, acl.join());
@@ -172,7 +174,7 @@ test('without a row: an incomplete history asks when somebody else may edit now'
 	const parts = (doc: any) => change(doc, OWNER, null, null, { id: 'large', after: { adapter: TIMELINE_SNAPSHOT_PARTS_ADAPTER, version: 1, value: { eventId: 'large', side: 'after', partCount: 1, characters: 9, bytes: 9, retainedBytes: 9, sha256: 'a'.repeat(64) } } });
 	const large = page(), lent = page(undefined, { acl: editable }), held = collection(...parts(large));
 	assert.deepEqual(await readApproval(held, large, OWNER), approved);
-	assert.equal(approvals(held)[0].crystal.everChangedByOthers, true);
+	assert.equal(approvals(held)[0].crystal.incomplete, true);
 	assert.deepEqual(await readApproval(collection(...parts(lent)), lent, OWNER), pending);
 	const former = page();
 	assert.deepEqual(await readApproval(collection(...change(former, EDITOR, { name: 'First' }, former.crystal)), former, OWNER), pending, 'a change of another person wins over an incomplete history');
@@ -183,7 +185,7 @@ test("another account's document needs its reader's own approval and gets no row
 	const things = collection(...change(doc, COMPONENT_OWNER, null, doc.crystal));
 	assert.deepEqual(await readApproval(things, doc, OWNER), pending);
 	assert.equal(approvals(things).length, 0);
-	assert.equal(await approveContent(things, doc, OWNER, undefined), true);
+	assert.equal(await approve(things, doc), true);
 	assert.deepEqual(await readApproval(things, doc, OWNER), approved);
 	assert.deepEqual(await readApproval(things, doc, READER), pending, 'for one approver only');
 	const later = { ...doc, crystal: { name: 'Other' }, updatedAt: new Date(3000) };
@@ -208,8 +210,8 @@ test('the approval follows the owner and stays behind for others', async () => {
 	assert.deepEqual(await state(mine), pending, 'a save on a pending change keeps it pending');
 	await keepApproval(things, mine, two, own);
 	assert.deepEqual(await state(two), { approved: true, settled: false }, 'approved content needs no second review');
-	assert.equal(await approveContent(things, three, OWNER, undefined), false, 'what was reviewed is not there now');
-	assert.equal(await approveContent(things, two, OWNER, undefined), true);
+	assert.equal(await approve(things, three), false, 'what was reviewed is not there now');
+	assert.equal(await approve(things, two), true);
 	assert.deepEqual(await state(two), approved);
 	await keepApproval(things, two, one, matched);
 	assert.deepEqual(await state(one), approved, 'a save that names its version moves the approval');
@@ -225,7 +227,7 @@ test('a save without a version after somebody else wrote', async () => {
 		await keepApproval(things, b, a, others);
 		if (approves) {
 			things.rows.push(a);
-			assert.equal(await approveContent(things, a, OWNER, undefined), true); // in another tab
+			assert.equal(await approve(things, a), true); // in another tab
 		}
 		await keepApproval(things, a, mine, own);
 		assert.deepEqual(await readApproval(things, mine, OWNER), pending, `approved between: ${approves}`);
@@ -234,6 +236,44 @@ test('a save without a version after somebody else wrote', async () => {
 	assert.deepEqual(await readApproval(things, a, OWNER), approved);
 	await keepApproval(things, a, mine, own);
 	assert.deepEqual(await readApproval(things, mine, OWNER), pending, 'after an incomplete history too');
+});
+
+test('an incomplete history ends at an approval of what the owner saw, and a change of others never ends', async () => {
+	const a = page({ name: 'A' }), b = page({ name: 'B' }), c = page({ name: 'C' });
+	const looked = async () => { const things = collection(...change(a, OWNER, { name: 'First' }, a.crystal)); assert.deepEqual(await readApproval(things, a, OWNER), approved); return things; };
+	const causes = (things: any) => { const { everChangedByOthers, incomplete } = approvals(things)[0].crystal; return [everChangedByOthers, incomplete]; };
+	const first = await looked();
+	assert.deepEqual(causes(first), [false, true]);
+	await keepApproval(first, a, b, own);
+	assert.deepEqual(await readApproval(first, b, OWNER), pending, 'the first read does not end it');
+
+	const seen = await looked();
+	assert.equal(await approve(seen, a), true);
+	assert.deepEqual(causes(seen), [false, 'seen']);
+	await keepApproval(seen, a, b, own);
+	assert.deepEqual(await readApproval(seen, b, OWNER), approved);
+	await keepApproval(seen, b, c, { own: true, matched: true, restored: 'version' });
+	assert.deepEqual(await readApproval(seen, c, OWNER), { approved: false, settled: false }, 'a version from the part that nobody knows');
+	assert.deepEqual(causes(seen), [false, 'seen']);
+
+	const both = await looked();
+	await keepApproval(both, a, b, others);
+	await readApproval(both, b, OWNER);
+	assert.equal(await approve(both, b), true);
+	assert.equal(causes(both)[0], true);
+	await keepApproval(both, b, c, own);
+	assert.deepEqual(await readApproval(both, c, OWNER), pending, 'both causes');
+
+	// Rows from before there were two causes name one of them.
+	for (const [ever, wanted] of [[true, pending], [false, approved]] as const) {
+		const things = await looked(), row = approvals(things)[0].crystal;
+		delete row.incomplete;
+		row.everChangedByOthers = ever;
+		assert.deepEqual(await readApproval(things, a, OWNER), approved);
+		assert.equal(await approve(things, a), true);
+		await keepApproval(things, a, b, own);
+		assert.deepEqual(await readApproval(things, b, OWNER), wanted, `an older row: ${ever}`);
+	}
 });
 
 test('a save before the first read leaves the decision to the history', async () => {
@@ -309,7 +349,7 @@ test('the row of an approval is known by its owner and its kind, not by its id a
 		const other = structuredClone({ ...row, ...fields }), things = collection(structuredClone(other), ...first.rows.filter((item) => item !== row));
 		assert.deepEqual(await readApproval(things, doc, OWNER), pending, JSON.stringify(fields));
 		await keepApproval(things, doc, page({ name: 'Later' }), own);
-		assert.equal(await approveContent(things, doc, OWNER, undefined), false);
+		assert.equal(await approve(things, doc), false);
 		assert.deepEqual(things.rows.filter((item) => item.shareId === row.shareId), [other], 'it stays as it is');
 	}
 });
@@ -332,6 +372,6 @@ test('the history is read outside the transaction and confirmed inside it', asyn
 	const busy = page(), many = collection(...change(busy, OWNER, null, busy.crystal), busy);
 	assert.deepEqual(await readIn(many, busy, OWNER, during(99, () => { busy.updatedAt = new Date(busy.updatedAt.getTime() + 1); })), pending, 'a document that never rests');
 	assert.equal(approvals(many).length, 0, 'the next read asks again');
-	assert.equal(await approveContent(many, busy, OWNER, 'session'), true, 'its owner can always approve it');
+	assert.equal(await approve(many, busy, 'session'), true, 'its owner can always approve it');
 	assert.deepEqual(await readApproval(many, busy, OWNER), approved);
 });

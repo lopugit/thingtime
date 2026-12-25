@@ -4835,12 +4835,17 @@ const limitedCredential = (viewer: Viewer, app: AppLens): string | null =>
 
 /** How a save counts for the approval of its document (contentApproval.ts). The
  * capture names who started the work; `viewer` is whose access it uses. Without a
- * viewer nobody is named, and an owner's id alone (`updateThing`) names nobody. */
-const approvalSaveOf = (viewer: Viewer, app: AppLens, before: ThingDoc | null, after: ThingDoc, capture: ThingMutationCapture | null) => ({
-	own: savesAsApprover({ viewer, ownerId: after.ownerId, writer: capture ?? newThingMutationCapture(viewer?.id ?? after.ownerId), limited: !!app || limitedCredential(viewer, app) !== null,
-		browser: [before, after].some((doc) => !!doc && thingtimeOf(doc).includes('action') && crystalOf(doc).runtime === 'browser') }),
-	restored: capture?.restored
-});
+ * viewer nobody is named, and an owner's id alone (`updateThing`) names nobody.
+ * A program reads the version that it names, so only a person's counts. */
+const approvalSaveOf = (viewer: Viewer, app: AppLens, before: ThingDoc | null, after: ThingDoc, capture: ThingMutationCapture | null, namesVersion = false) => {
+	const writer = capture ?? newThingMutationCapture(viewer?.id ?? after.ownerId);
+	return {
+		own: savesAsApprover({ viewer, ownerId: after.ownerId, writer, limited: !!app || limitedCredential(viewer, app) !== null,
+			browser: [before, after].some((doc) => !!doc && thingtimeOf(doc).includes('action') && crystalOf(doc).runtime === 'browser') }),
+		matched: namesVersion && !app && !viewer?.pat && writer.source !== 'ai',
+		restored: capture?.restored
+	};
+};
 
 /** Whether this person or token may name a Thing in a document that others read. */
 export const mayNamePart = async (viewer: Viewer, doc: ThingDoc): Promise<boolean> => {
@@ -6686,7 +6691,7 @@ export const updateThing = async (
   const transcriptChange = changesTranscript(doc, { ...doc, ...set });
 	// These always take the transaction below, also without History.
 	const approvalChange = approvalKind(doc) || approvalKind({ ...doc, ...set });
-	const approvalSave = { ...approvalSaveOf(typeof viewerInput === 'string' ? null : viewer, app, doc, { ...doc, ...set }, options.timeline?.capture ?? timelineCapture), matched: options.expectedUpdatedAt !== undefined && options.expectedUpdatedAt !== null };
+	const approvalSave = approvalSaveOf(typeof viewerInput === 'string' ? null : viewer, app, doc, { ...doc, ...set }, options.timeline?.capture ?? timelineCapture, options.expectedUpdatedAt !== undefined && options.expectedUpdatedAt !== null);
   let writeResult;
   let afterCommit: (() => Promise<void>)[] = [];
   try {

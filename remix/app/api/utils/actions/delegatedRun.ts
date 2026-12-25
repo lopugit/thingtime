@@ -1,8 +1,7 @@
 import { ACL_OWNER, isProtectedThingtime } from '~/schemas/registry';
 import { findUserById } from '../auth/users';
-import { getThingsCollection, withMongoTransaction } from '../mongodb/collections';
+import { getThingsCollection } from '../mongodb/collections';
 import { isCustomMongoEndpointActive } from '../mongodb/endpoint';
-import { approveContent, readApproval, savesAsApprover } from '../things/contentApproval';
 import { contentExecutionHeld } from '../things/contentExecutionGate';
 import { appRootOf, hasAppConsent } from '../things/appConsent';
 import { trustedOwnData } from '../things/appDataMembership';
@@ -353,13 +352,5 @@ export const saveRunScope = async (
 	if (reviewed.program !== program) return fail(409, 'This Action changed. Reload it and review it again.');
 	const saved = await writeRunScope(things, action, { ...parsed.scope, load, keep }, reviewed.program, expectedRevision as string | null);
 	if (saved.ok === false) return saved;
-	// The owner has just reviewed this program, so they are not asked again.
-	if (savesAsApprover({ viewer: owner, ownerId: action.ownerId, writer: { actorId: owner.id, source: 'api' }, limited: false, browser: false })) {
-		// The scope is stored by now, so a failure here only means that they are asked once more.
-		try {
-			await readApproval(things, action, action.ownerId);
-			await withMongoTransaction((session) => approveContent(things, action, action.ownerId, session));
-		} catch (error) { console.error('[actions] an approval could not be saved', { actionId: action.shareId, reason: error instanceof Error ? error.name : 'Error' }); }
-	}
 	return { ok: true, actionId: action.shareId, scope: saved.scope };
 };

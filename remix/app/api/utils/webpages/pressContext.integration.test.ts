@@ -58,11 +58,11 @@ test('a press uses the approved references of its page', { skip: !(base && mongo
 	process.env.MONGODB_CONNECTION_STRING = mongoUrl;
 	const client = await MongoClient.connect(mongoUrl!);
 	t.after(() => client.close());
-	const { approveContent } = await import('../things/contentApproval');
+	const { approvalHash, approveContent } = await import('../things/contentApproval');
 	const { getThingsCollection, withMongoTransaction } = await import('../mongodb/collections');
 	const things = (await getThingsCollection()) as any;
 	/** The page owner approves the stored content. */
-	const approve = async (id: string) => { const doc = await things.findOne({ shareId: id }); assert.equal(await withMongoTransaction((session) => approveContent(things, doc, owner.id, session)), true); };
+	const approve = async (id: string) => { const doc = await things.findOne({ shareId: id }); assert.equal(await withMongoTransaction((session) => approveContent(things, doc, approvalHash(doc), owner.id, session)), true); };
 	type Account = { cookie: string; id: string };
 	const request = async (path: string, method = 'GET', body?: unknown, account?: Account) => {
 		for (let attempt = 0; ; attempt += 1) {
