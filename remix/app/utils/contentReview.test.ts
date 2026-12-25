@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { createApiFailure } from '~/hooks/apiFailure';
-import { connectionsWithoutRuns, namedActions, reviewRefusal, reviewTitle, stillWaiting } from './contentReview';
+import { connectionsWithoutRuns, namedActions, plainText, reviewRefusal, saidBy, reviewTitle, stillWaiting } from './contentReview';
 
 test('a refusal names what waits, thrown or answered, and nothing else is one', () => {
 	const body = { error: 'Look at it', reason: 'review_needed', review: { path: '/thing/page', documents: ['page', 7, 'part'] } };
@@ -34,5 +34,8 @@ test('the second way out names only an own connection that may not run Actions',
 	assert.deepEqual(connectionsWithoutRuns([read(true, connection), read(true, connection)] as any), ['Notes app']);
 	assert.deepEqual(connectionsWithoutRuns([read(false, connection), read(true, { ...connection, runsActions: true }), read(true, { by: 'connection' }), read(true, { by: 'person', name: 'kim' })] as any), []);
 	assert.equal(reviewTitle([{ name: 'Home', kind: 'webpage' }]), '“Home” changed');
+	assert.equal(reviewTitle([{ name: 'A\u202eB', kind: 'webpage' }]), '“A\\u202eB” changed');
+	assert.equal(saidBy({ by: 'person', name: 'k\u200bim' }), '@k\\u200bim saved last.');
+	assert.equal(plainText('Zoë 日本\n\t👩‍💻'), 'Zoë 日本\n\t👩‍💻');
 	assert.equal(reviewTitle([{ name: '', kind: 'action' }]), '“Untitled action” changed');
 });

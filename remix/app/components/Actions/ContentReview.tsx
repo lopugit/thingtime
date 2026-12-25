@@ -1,73 +1,69 @@
 import React from 'react';
-import { Modal, ModalBody, ModalCloseButton, ModalContent, ModalFooter, ModalHeader, ModalOverlay } from '@chakra-ui/react';
 
 import type { ReviewedDocument } from '~/api/utils/things/contentReview';
 import { QuietButton, QuietCopy, QuietDisclosure, QuietRegion, QuietRow, QuietSection } from '~/components/Quiet';
-import { TRANSFER_DIALOG_Z } from '~/components/Things/transferLayers';
 import { useApi } from '~/hooks/useApi';
 import { quietStyle } from '~/theme/quiet';
-import { connectionsWithoutRuns, kindTitle, namedActions, reviewTitle, saidBy } from '~/utils/contentReview';
+import { connectionsWithoutRuns, kindTitle, namedActions, plainText, reviewTitle, saidBy } from '~/utils/contentReview';
+import { ReviewLayer } from './ReviewLayer';
 
 // The notice that changed content waits for the person who opened it, and the review
-// that shows all of it. Approving is bound to exactly the content that was shown.
+// that shows all of it as text. Approving happens in the review alone and is bound to
+// exactly the content that was shown.
 
 const WRAP = { 'flex-wrap': 'wrap' };
 const problemOf = (error: any): string => error?.error || error?.message || 'Could not load this review.';
 
 const Names = ({ label, names }: { label: string; names: string[] }) => names.length ? (
-	<p style={quietStyle('rowHint', { padding: '4px 0', 'overflow-wrap': 'anywhere' })}>{label}: {names.join(', ')}</p>
+	<p style={quietStyle('rowHint', { padding: '4px 0', 'overflow-wrap': 'anywhere' })}>{label}: {plainText(names.join(', '))}</p>
 ) : null;
 
 const Shown = ({ document, first, open }: { document: ReviewedDocument; first: boolean; open: boolean }) => {
 	const { loads, runs } = React.useMemo(() => namedActions(document.content), [document.content]);
 	return (
-		<QuietDisclosure first={first} defaultOpen={open} title={`${document.name || 'Untitled'} · ${kindTitle(document.kind)}`} hint={saidBy(document.savedBy)}>
+		<QuietDisclosure first={first} defaultOpen={open} title={`${plainText(document.name) || 'Untitled'} · ${kindTitle(document.kind)}`} hint={saidBy(document.savedBy)}>
 			<Names label="Runs by itself" names={loads} />
 			<Names label="Runs when used" names={runs} />
 			{!loads.length && !runs.length && <p style={quietStyle('rowHint', { padding: '4px 0' })}>No Action is named directly.</p>}
-			<pre tabIndex={0} aria-label={`All content of ${document.name || 'this part'}`} style={quietStyle('rowHint', {
+			<pre tabIndex={0} aria-label={`All content of ${plainText(document.name) || 'this part'}`} style={quietStyle('rowHint', {
 				margin: '8px 0 12px', padding: '12px', 'max-height': '320px', overflow: 'auto', 'white-space': 'pre-wrap', 'overflow-wrap': 'anywhere',
 				background: 'var(--tt-surface-alt)', color: 'var(--tt-ink)', 'border-radius': 'var(--tt-radius-sm, 8px)', 'font-family': 'var(--tt-font-mono, ui-monospace, monospace)'
-			})}>{JSON.stringify(document.content, null, 2)}</pre>
+			})}>{plainText(JSON.stringify(document.content, null, 2))}</pre>
 		</QuietDisclosure>
 	);
 };
 
-export const ReviewDialog = ({ documents, busy, problem, onApprove, onClose }: {
+/** Approve answers a press only once this content has been on screen for this long. */
+const SHOWN_MS = 700;
+
+const ReviewDialog = ({ documents, busy, problem, onApprove, onClose }: {
 	documents: ReviewedDocument[]; busy: boolean; problem: string; onApprove: () => void; onClose: () => void;
 }) => {
 	const connections = connectionsWithoutRuns(documents);
+	const [shown, setShown] = React.useState(false);
+	React.useEffect(() => { setShown(false); const timer = setTimeout(() => setShown(true), SHOWN_MS); return () => clearTimeout(timer); }, [documents]);
 	return (
-		<Modal isOpen onClose={onClose} size="lg" scrollBehavior="inside" closeOnEsc={!busy} closeOnOverlayClick={!busy}>
-			<ModalOverlay zIndex={TRANSFER_DIALOG_Z - 1} />
-			<ModalContent data-testid="content-review" containerProps={{ zIndex: TRANSFER_DIALOG_Z }} width="calc(100% - 32px)" marginX={0} maxHeight="calc(100dvh - 48px)"
-				background="var(--tt-card, #ffffff)" color="var(--tt-ink, #16161a)" borderRadius="var(--tt-radius-lg, 16px)">
-				<ModalHeader fontSize="16px" paddingInline="16px" paddingInlineEnd="48px" overflowWrap="anywhere">{reviewTitle(documents)}</ModalHeader>
-				<ModalCloseButton isDisabled={busy} aria-label="Close" />
-				<ModalBody padding={0}>
-					<QuietRegion>
-						<p style={quietStyle('rowHint')}>Its Actions run as you, so they wait until you approve this content. Approve only what you know.</p>
-						<QuietSection>
-							{documents.map((document, index) => <Shown key={`${document.id}:${document.hash}`} document={document} first={!index} open={documents.length === 1} />)}
-						</QuietSection>
-						{connections.length > 0 && (
-							<QuietSection label="Or stop being asked">
-								<p style={quietStyle('rowHint', { 'overflow-wrap': 'anywhere' })}>
-									{connections.map((name) => `“${name}”`).join(', ')} may not run your Actions, so what it saves waits for you. To change that, make a new connection with “Run actions” in Settings.
-									From then on that connection can run your Actions. Its later changes to pages, Components and Actions are used without a review, and buttons in what it saves run without a question.
-									Actions that run in the browser still wait.
-								</p>
-							</QuietSection>
-						)}
-						{problem && <p role="alert" style={quietStyle('rowHint', { color: 'var(--tt-danger)' })}>{problem}</p>}
-					</QuietRegion>
-				</ModalBody>
-				<ModalFooter gap="8px" padding="12px 16px">
-					<QuietButton weight="buttonPlain" disabled={busy} onClick={onClose}>Not now</QuietButton>
-					<QuietButton weight="buttonPrimary" disabled={busy} aria-busy={busy} onClick={onApprove}>Approve</QuietButton>
-				</ModalFooter>
-			</ModalContent>
-		</Modal>
+		<ReviewLayer title={reviewTitle(documents)} busy={busy} onClose={onClose} actions={<>
+			<QuietButton weight="buttonPlain" disabled={busy} onClick={onClose}>Not now</QuietButton>
+			<QuietButton weight="buttonPrimary" disabled={busy || !shown} aria-busy={busy} onClick={onApprove}>Approve</QuietButton>
+		</>}>
+			<QuietRegion>
+				<p style={quietStyle('rowHint')}>Its Actions run as you, so they wait until you approve this content. Approve only what you know.</p>
+				<QuietSection>
+					{documents.map((document, index) => <Shown key={`${document.id}:${document.hash}`} document={document} first={!index} open={documents.length === 1} />)}
+				</QuietSection>
+				{connections.length > 0 && (
+					<QuietSection label="Or stop being asked">
+						<p style={quietStyle('rowHint', { 'overflow-wrap': 'anywhere' })}>
+							{connections.map((name) => `“${plainText(name)}”`).join(', ')} may not run your Actions, so what it saves waits for you. To change that, make a new connection with “Run actions” in Settings.
+							From then on that connection can run your Actions. Its later changes to pages, Components and Actions are used without a review, and buttons in what it saves run without a question.
+							Actions that run in the browser still wait.
+						</p>
+					</QuietSection>
+				)}
+				{problem && <p role="alert" style={quietStyle('rowHint', { color: 'var(--tt-danger)' })}>{problem}</p>}
+			</QuietRegion>
+		</ReviewLayer>
 	);
 };
 
@@ -134,10 +130,8 @@ export function ReviewNotice({ ids, asked = 0, dialog = false, onApproved, onClo
 							hint={documents ? `${[...new Set(documents.map(({ savedBy }) => saidBy(savedBy)))].join(' ')} Its Actions wait until you approve it.` : undefined} />
 					</span>
 					{documents ? (
-						<span style={{ display: 'flex', gap: '8px' }}>
-							<QuietButton weight="buttonQuiet" disabled={busy} onClick={() => setOpen(true)}>Review</QuietButton>
-							<QuietButton weight="buttonPrimary" disabled={busy} aria-busy={busy} onClick={() => void approve()}>Approve</QuietButton>
-						</span>
+						// Approving belongs to the review alone.
+						<QuietButton weight="buttonPrimary" disabled={busy} aria-busy={busy} onClick={() => setOpen(true)}>Review</QuietButton>
 					) : <QuietButton weight="buttonQuiet" disabled={busy} aria-busy={busy} onClick={() => void attempt(load)}>Retry</QuietButton>}
 				</QuietRow>
 				{problem && !review && <p role="alert" style={quietStyle('rowHint', { color: 'var(--tt-danger)' })}>{problem}</p>}

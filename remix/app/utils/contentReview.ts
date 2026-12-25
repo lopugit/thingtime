@@ -8,10 +8,14 @@ import type { ReviewedDocument } from '~/api/utils/things/contentReview';
  * each document in it. Null is a document that this person has not approved. */
 export type DrawnDocuments = Record<string, string | null>;
 
+/** Characters that take no room or turn the reading order show as their code. */
+export const plainText = (text: string): string =>
+	text.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
+
 export const saidBy = ({ by, name }: SavedLast): string =>
 	by === 'you' ? 'You saved last, after another change.' :
-	by === 'person' ? `${name ? `@${name}` : 'Another person'} saved last.` :
-	by === 'connection' ? `${name ? `Your connection “${name}”` : 'An app or token'} saved last.` :
+	by === 'person' ? `${name ? `@${plainText(name)}` : 'Another person'} saved last.` :
+	by === 'connection' ? `${name ? `Your connection “${plainText(name)}”` : 'An app or token'} saved last.` :
 	by === 'action' ? 'An Action saved last.' : by === 'chat' ? 'Lopu saved last, in a chat.' : 'An app or token saved last.';
 
 /** The documents that a refused run waits for, from a thrown failure or from the answer
@@ -54,4 +58,4 @@ export const connectionsWithoutRuns = (documents: readonly ReviewedDocument[]): 
 const KINDS: Record<string, string> = { webpage: 'Page', component: 'Component', action: 'Action', schema: 'Schema' };
 export const kindTitle = (kind: string): string => KINDS[kind] ?? 'Thing';
 export const reviewTitle = (documents: readonly { name: string; kind: string }[]): string =>
-	documents.length === 1 ? `“${documents[0].name || `Untitled ${kindTitle(documents[0].kind).toLowerCase()}`}” changed` : `${documents.length} parts of this page changed`;
+	documents.length === 1 ? `“${plainText(documents[0].name) || `Untitled ${kindTitle(documents[0].kind).toLowerCase()}`}” changed` : `${documents.length} parts of this page changed`;
