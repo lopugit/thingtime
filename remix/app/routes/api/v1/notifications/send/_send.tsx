@@ -19,5 +19,5 @@ export const action = async ({ request }: { request: Request }) => {
   const limit = await enforceRateLimit(request, 'notifications.send', `user:${user.id}`, { failClosed: true });
   if (!limit.allowed) return json({ ok: false, error: 'Your connections sent too many notifications this hour. Retry later' }, rateLimitedResponseInit(limit));
   const result = await sendConnectionMessage(user.id, pat, await readJsonBody(request, 64 * 1024));
-  return json(result, { status: result.ok ? 200 : result.status });
+  return result.ok === false ? refuse(result.status, result.error) : json(result);
 };

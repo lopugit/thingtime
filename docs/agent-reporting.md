@@ -118,6 +118,8 @@ back to owner/public posting when a candidate fails.
 3. Use `report_thingtime_agent_task` for the configured lifecycle Actions. Create
    the project, task and agent records before their related progress, todo and
    question records. Use actual parent/task IDs and measured values only.
+   A question saved with `askQuestion` also notifies the workspace owner; see
+   [Questions notify the owner](#questions-notify-the-owner).
 4. Call `get_thingtime_agent_task` for independent record readback. Use exact
    `recordIds` to read relational progress, todo or question records. Repeated
    preparation with the same identity and references reuses the binding.
@@ -151,6 +153,36 @@ HTTP, credential lookups, nested Action escalation, deletion, foreign targets
 and reparenting. The existing HTTP-based `readOverview` Action is not executed
 by this write gateway; use the reporting readback tool or the independently
 authorized overview read adapter.
+
+## Questions notify the owner
+
+With `api.agent-reporting` 1.4.0, a question that `report` saves with an open
+status and no answer gives the workspace owner one `question` notification, in
+the bell and as a push. The sender is the task Character with its display name.
+The title is the title of the task, and the text is the title and body of the
+question; a phone shows about the first 140 characters. A click opens the saved
+task page (`pages.taskDetail`) with `?taskId=<the task record>`.
+
+- One question notifies once. A retry of the same `requestId`, a later edit and
+  a question that opens again do not notify again. Ask a new question for that.
+- An answer, or any report that ends the open status, marks the notification
+  read.
+- A failed notification never fails the report.
+- The owner can turn questions off, or only those of one task, with "Don't show
+  again" or in Settings. The question record stays.
+
+The rule is general: `emitQuestionNotification` in
+`remix/app/api/utils/notifications/questions.ts` takes the recipient, the
+asker, the question Thing and the link, so any feature with questions can use
+it.
+
+A chat without a reporting binding can notify the account that it is connected
+to with `send_thingtime_notification` (`POST /api/v1/notifications/send`,
+`api.notifications-send` 1.0.0). It needs the exact permission
+**Send notifications to your own account** (`notifications.send`), which starts
+unticked and which no other permission includes. The notification names the
+connection, for example Connection “Build server”. The request has no field for
+a recipient or a sender.
 
 ## Posts with files
 

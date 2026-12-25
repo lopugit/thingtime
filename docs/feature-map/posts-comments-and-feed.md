@@ -323,6 +323,12 @@ all call `notificationDestination(row)`: the stored `href`, else the post
 subspace, the page of the kind, the actor's profile, and last the notification
 history. A new kind needs a row in `Notifications/notificationDestination.test.ts`.
 
+A question for a person goes through `emitQuestionNotification`
+(`notifications/questions.ts`), with the page that shows the question as `href`.
+Every emitter fills in the sender's display name when the caller gives only an
+id and a username (`withActorName` in `notifications/notifications.ts`), so the
+bell, push and email agree.
+
 - `/messages?chat=<id>&thread=<root message id>` selects the chat and opens its
   thread (`MessengerPage`, `ChatView`). A chat that is not in the list yet is
   fetched. `?view=requests&chat=<id>` shows the requests until that chat is
