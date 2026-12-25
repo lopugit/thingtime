@@ -14678,8 +14678,9 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     // 1.52.0: folderId on things.search, and $app.dataFolderId in activation runs.
     // 1.53.0: the expression ranges, in browser runs too.
     // 1.54.0: the reason activation-page-changed for an activation run.
-    featureVersion: '1.55.0',
-    contractVersion: '1.55.0',
+    // 1.56.0: reads on the trace entry of a things.ensure step that only found its Things.
+    featureVersion: '1.56.0',
+    contractVersion: '1.56.0',
 
     notes: [BUILDER_FAST_PAGES_NOTE, BUILDER_PITFALLS_NOTE, 'Version1.42 combines full shared-content Data values with the authored-descriptor contract introduced independently in1.41. Clients requiring complete shared values reject1.41-only origins.', "Version1.41 accepts typed Action descriptors above the former fixed count while retaining names, type validation, scoped capabilities and serialized input/execution budgets. Saved rich-text forms await their latest Editor.js snapshot before confirmation/dispatch."],
     group: 'actions',
@@ -14687,6 +14688,7 @@ export const apiEndpointDocs: ApiEndpointDoc[] = [
     endpoint: '/api/v1/actions/run',
     summary: 'Execute one action thing inside its declared capability + budget envelope. OAuth callers must explicitly approve actions.run, including declared action side effects and costs.',
     detail:
+      'Version 1.56.0: the trace entry of a things.ensure step has reads: true when each of its Things was there at least a minute before the step, so the step wrote nothing. The same field marks an http.request step of a browser Action that only reads. ' +
       'Version 1.55.0: a run uses only pages, Components, app folders, schema drawings and Actions that their owner approved (api.things-review). Your own saves count as approved until somebody or something else changes the document. A run that waits answers 409 with reason review_needed and review { path, documents, savedBy }: open the path, let the person review, and do not repeat the run by yourself. It started nothing. ' +
       'A run from drawn content (source: component) sends drawn { root, documents }: the id of the page or Component on screen, and the statements that came with that read (api.webpages-resolve 1.44.0, api.things 1.92.0, api.components-browse 1.3.0). A null statement, or one for older content, waits. With executionVersion 1.55.0 or later, such a run without drawn answers 400. An older client that names its page runs while everything in it is approved. From 5 January 2027, 00:00 UTC, one that names no page answers 409 and asks for a reload. ' +
       'An Action that calls somebody else’s Action needs your approval of that Action, again after each change of it. A run with an owner’s authority (delegated) needs the owner’s approval of the Action, and of the page when it names one; otherwise it answers 409 with reason owner_review_needed. The check of the page is there for its visitors. It is not a limit on what can be started: the grant and the approved scope decide that. An activation run needs the owner’s approval of its page. ' +

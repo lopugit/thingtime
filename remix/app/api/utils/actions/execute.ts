@@ -109,6 +109,8 @@ export type ActionRunTraceEntry = {
 	ms: number;
 	target?: string;
 	note?: string;
+	/** The step only read, although its kind can also write. */
+	reads?: true;
 };
 
 // Trusted server-side policy only. No HTTP request can supply these hooks.
@@ -524,6 +526,9 @@ const assertTime = (budget: ActionBudget): void => {
 	if (Date.now() > budget.deadline) runError('Time budget exhausted');
 };
 
+/** How old a found row must be to have been there when the page read its sources. */
+const ENSURED_BEFORE_MS = 60_000;
+
 const consumeOp = (budget: ActionBudget): void => {
 	assertTime(budget);
 	if (!isUnlimited(budget.opsRemaining)) {
@@ -641,6 +646,7 @@ const executeProgram = async (
 			budget.guard.resume();
 			let target: string | undefined;
 			let note: string | undefined;
+			let reads: true | undefined;
 
 			// `when` — branching by omission: a falsy guard skips the step and
 			// its result reads null. Guards resolve before the op is charged.
@@ -707,12 +713,16 @@ const executeProgram = async (
 					})) as Record<string, string | number | boolean> : undefined;
 					return { label: itemLabel, key: key.trim(), values, folderId: typeof folderId === 'string' ? folderId.trim() : undefined, match };
 				};
+				reads = true;
 				const ensure = async (entry: ReturnType<typeof prepare>) => {
 					const ensured = await ensureOwnedDataThing(
 						viewer!, { actionId: program.id, key: entry.key }, schema, entry.values, entry.folderId, entry.match, () => assertTime(budget)
 					);
 					if (ensured.ok === false) return runError(`Step ${entry.label} ensure failed: ${ensured.error}`);
 					const doc = ensured.doc;
+					// A page skips its second read for this. A row made a moment ago, as in another tab,
+					// can be missing from what the page read before the run.
+					if (!ensured.found || !(startedAt - new Date(doc.createdAt).getTime() > ENSURED_BEFORE_MS)) reads = undefined;
 					return { id: doc.shareId, crystal: doc.crystal, schema: schema.name, schemaId: schema.id, ...(await appDataMarks(await getThingsCollection(), [doc as any], viewer?.id))(doc as any) };
 				};
 				if (step.each === undefined) {
@@ -991,7 +1001,7 @@ const executeProgram = async (
 				scope.steps[index] = results;
 			}
 
-			pushTrace(budget, { step: label, op: step.op, ms: Date.now() - startedAt, ...(target ? { target } : {}), ...(note ? { note } : {}) });
+			pushTrace(budget, { step: label, op: step.op, ms: Date.now() - startedAt, ...(target ? { target } : {}), ...(note ? { note } : {}), ...(reads ? { reads } : {}) });
 			if (!isUnlimited(budget.maxResultBytes) && exceedsLimit(budget.maxResultBytes, jsonBytes(scope.steps[index]))) {
 				runError(`Step ${label} result exceeds the ${budget.maxResultBytes}-byte cap`);
 			}

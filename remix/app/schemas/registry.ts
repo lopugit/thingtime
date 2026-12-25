@@ -1812,7 +1812,7 @@ const actionRunSchema: ThingtimeSchema = {
 		{ name: 'runBy', type: 'record', required: false, description: 'Who ran it, for a delegated run: { id, username }.' },
 		{ name: 'inputs', type: 'record', required: false, description: 'Size-capped echo of the invocation inputs.' },
 		{ name: 'result', type: 'record', required: false, description: 'Size-capped return value of the run.' },
-		{ name: 'trace', type: 'record', required: false, max: MAX_ACTION_TRACE_ENTRIES, description: 'Per-step trace: { step, op, ms, target?, note? }.' }
+		{ name: 'trace', type: 'record', required: false, max: MAX_ACTION_TRACE_ENTRIES, description: 'Per-step trace: { step, op, ms, target?, note?, reads? }. reads: true means that a step that can write only read.' }
 	],
 	example: {
 		status: 'ok',
