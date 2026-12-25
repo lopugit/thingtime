@@ -13,6 +13,14 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-26: **A Builder list keeps its place when its view is shown again.**
+  Put `"data-tt-keep-scroll": "<name>"` on the element that scrolls. When the
+  page shows the list again, after a detail view or a form, it goes back to
+  where it was, waits up to 3 seconds for rows that arrive later, and never
+  moves a list that the person has begun to scroll. The position is kept for
+  each viewer, page and name until the tab is reloaded, and nothing is stored.
+  See `/docs/builder/scrolling` (`api.webpages-resolve` 1.47.0, template schema
+  1.23.0). **Claude (AI)**
 - 2026-12-25: **A Builder sheet or drawer can be dragged between sizes.** Put
   `ttSnap` on the element: name the side it is fixed to and two or more sizes.
   It follows the finger, goes to the nearest size or one further after a flick,

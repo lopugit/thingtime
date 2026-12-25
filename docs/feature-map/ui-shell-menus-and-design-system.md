@@ -1282,6 +1282,14 @@ and the appearance settings.
   element with a transform and no React state; `templateBlocks.ts` keeps it on
   an expanded block. It holds no Action, so sharing and copying need nothing.
   Tests: `Builder/templateSnap.test.ts` and `test:builder-snap:browser`.
+- **A list that keeps its place (`data-tt-keep-scroll`).** A name on a
+  scrolling template node or element block. `Kinds/keepScroll.ts` holds one
+  position for each viewer, page and name in a module map (no page state, no
+  storage) and puts it back when the element is drawn again; `useKeptScroll` in
+  `Kinds/HtmlThingRenderer.tsx` attaches it on live pages only, and
+  `Kinds/reveal.ts` ends a restore when an explicit scroll wins. The name is in
+  `ALLOWED_PROPS`, so the Builder inspector offers it. Tests:
+  `Builder/keepScroll.test.ts` and `test:builder-keep-scroll:browser`.
 - **`$ui` on a link.** An `a[href]` with a `$ui` action runs the action on a
   plain click or Enter; a modified or middle click follows the `href`
   (`Actions/useTtActionClicks.tsx`, `linkOpensNatively` in `localUiAction.ts`).
