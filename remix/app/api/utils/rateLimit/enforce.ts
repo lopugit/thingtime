@@ -85,7 +85,9 @@ const consume = async (key: string, limit: number, windowMs: number, cost = 1): 
 // Enforce the configured limit for `name` against `identity` (a stable id like
 // `user:<id>`; falls back to the request IP). Returns allowed=true when the
 // endpoint's rule is disabled or the limiter is unavailable, unless the caller
-// explicitly asks to fail closed.
+// explicitly asks to fail closed. `cost` is the number of units this request
+// takes at once: a request that asks for several items counts each of them, and
+// one that asks for more than the limit is always refused.
 export const rateLimitRuleWithMultiplier = (rule: RateLimitRule | undefined, multiplier?: number): RateLimitRule | undefined =>
   rule ? { ...rule, limit: rule.limit * (multiplier === 5 ? 5 : 1) } : undefined;
 
@@ -108,7 +110,7 @@ export const enforceRateLimit = async (
   request: Request,
   name: string,
   identity: string | null,
-  options: { failClosed?: boolean; limitMultiplier?: number } = {}
+  options: { failClosed?: boolean; limitMultiplier?: number; cost?: number } = {}
 ): Promise<RateLimitOutcome> => {
   const allowance = await tierRateAllowance(name, identity);
   if (allowance !== undefined && isUnlimited(allowance)) {
@@ -127,7 +129,7 @@ export const enforceRateLimit = async (
   }
   const who = identity || `ip:${getRequestIp(request)}`;
   try {
-    return await consume(hash(`${name}:${who}`), rule.limit, rule.windowMs);
+    return await consume(hash(`${name}:${who}`), rule.limit, rule.windowMs, options.cost);
   } catch (err: any) {
     // Fail-open is deliberate, but NEVER silent: a limiter collection outage
     // must name the affected rule. Index creation is handled independently by
