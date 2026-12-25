@@ -5,6 +5,8 @@
 // gate (401 anon / 403 non-admin), user component creation via the unified
 // things path (render required, reserved shareId refused), save-version
 // semantics (mine=1, componentKey usage counts), and react/save decoration.
+// An empty library needs TT_VERIFY_ADMIN_USER / TT_VERIFY_ADMIN_PASS: the
+// script then seeds three samples. It never touches a library that has content.
 import { randomBytes } from 'node:crypto';
 
 const BASE = process.argv[2] || process.env.TT_VERIFY_BASE || 'http://127.0.0.1:16802';
@@ -54,8 +56,37 @@ const SAMPLE_RENDER = {
 };
 const SAMPLE_ARGS = [{ name: 'label', type: 'string', label: 'Label', default: 'Click me', maxLength: 40 }];
 
+const seedEmptyLibrary = async () => {
+	const { TT_VERIFY_ADMIN_USER: username, TT_VERIFY_ADMIN_PASS: password } = process.env;
+	if (!username || !password) return;
+	const login = await fetch(`${BASE}/api/v1/login`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ username, password })
+	});
+	const cookie = /tt_auth=[^;]+/.exec(login.headers.get('set-cookie') || '')?.[0];
+	const census = await api('/api/v1/admin/components/seed', { cookie });
+	if (census.status !== 200) throw new Error(`admin census failed: ${census.status}`);
+	if (census.body.totalSeeded !== 0) return;
+	const sample = { category: 'buttons', args: SAMPLE_ARGS, render: SAMPLE_RENDER };
+	const seeded = await api('/api/v1/admin/components/seed', {
+		cookie,
+		method: 'POST',
+		body: {
+			components: [
+				{ ...sample, slug: 'thingtime-button-solid', familyKey: 'button-solid', name: 'Solid Button', library: 'thingtime' },
+				{ ...sample, slug: 'chakra-button-solid', familyKey: 'button-solid', name: 'Solid Button', library: 'chakra' },
+				{ ...sample, slug: 'reactflow-node', name: 'Flow node', library: 'reactflow', category: 'data-display' }
+			]
+		}
+	});
+	check('an empty library takes the three samples', seeded.status === 200 && seeded.body?.created === 3, JSON.stringify(seeded.body).slice(0, 200));
+};
+
 const run = async () => {
 	console.log(`Components verification against ${BASE}\n`);
+
+	await seedEmptyLibrary();
 
 	// ---- public browse ------------------------------------------------------
 	const browse = await api('/api/v1/components/browse?limit=5');

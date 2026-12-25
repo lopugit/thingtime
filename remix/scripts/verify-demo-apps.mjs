@@ -121,7 +121,9 @@ if (!only || only.has('dusted')) {
 	await install('dusted');
 	const before = await run('app-dusted-overview', { filter: '', project: '' });
 	check('overview: sample tasks installed (3 open, 1 done)', ok(before) && before.result?.stats?.open === 3 && before.result?.stats?.doneTotal === 1, before.result?.stats);
-	check('overview: overdue sample ranks first with tone overdue', before.result?.items?.[0]?.dueTone === 'overdue' && before.result.items[0].title === 'Water the monstera', before.result?.items?.map((item) => [item.title, item.dueTone, item.rank]));
+	// the sample tasks have fixed due dates, so more of them are overdue as time passes
+	const tones = (before.result?.items || []).map((item) => item.dueTone);
+	check('overview: overdue samples rank before every other task', tones.lastIndexOf('overdue') === tones.filter((tone) => tone === 'overdue').length - 1 && before.result?.items?.some((item) => item.title === 'Water the monstera' && item.dueTone === 'overdue'), before.result?.items?.map((item) => [item.title, item.dueTone, item.rank]));
 	const today = before.result?.today;
 	const add = await run('app-dusted-add', { title: 'Try the demo', notes: 'From the verifier', priority: 'high', due: today, project: 'work', file: '', fileAttachmentId: '' });
 	check('add: creates a task, narrates the toast', ok(add) && typeof add.result?.id === 'string' && /Added/.test(add.result?.message || ''), add);
@@ -258,7 +260,8 @@ if (!only || only.has('thingmon')) {
 	const dex1 = await run('app-thingmon-dex', { page: 1 });
 	check('dex page 1: 30 species, starter caught, pages=2', ok(dex1) && dex1.result?.items?.length === 30 && dex1.result?.pages === 2 && dex1.result.items[3]?.caught === true && dex1.result.items[3]?.seen === true && dex1.result?.caughtCount >= 1, { count: dex1.result?.items?.length, pages: dex1.result?.pages, puddlin: dex1.result?.items?.[3] });
 	const dex2 = await run('app-thingmon-dex', { page: 2 });
-	check('dex page 2: the last 30 with legendaries unseen', ok(dex2) && dex2.result?.items?.length === 30 && dex2.result.items[29]?.name === 'Terravine' && dex2.result.items[29]?.seen === false, dex2.result?.items?.[29]);
+	// any one species may have been met above: the encounters are random
+	check('dex page 2: the last 30, most of them unseen', ok(dex2) && dex2.result?.items?.length === 30 && dex2.result.items[29]?.id === 60 && dex2.result.items.filter((item) => item.seen === false).length > 15, dex2.result?.items?.[29]);
 	const species = await run('app-thingmon-species', { id: 5 });
 	check('species: pack record merged with the seeded system data thing', ok(species) && species.result?.species?.name === 'Rippleo' && species.result?.evolvesFrom?.name === 'Puddlin' && species.result?.evolvesTo?.name === 'Tidalisk' && typeof species.result?.species?.baseStats?.hpPct === 'number', { name: species.result?.species?.name, fromSystem: species.result?.fromSystemData, from: species.result?.evolvesFrom?.name, to: species.result?.evolvesTo?.name });
 	check('species: the seeded public species data thing was found in system scope', species.result?.fromSystemData === true, 'seed-demos must have run (TT_VERIFY_ADMIN_USER/PASS)');
