@@ -9115,6 +9115,9 @@ default` unsets it, and runtime usage reports the effective cap. A custom
 - [ ] A press on a message from the app closes it and shows "Turned off" with
       Undo and no "Don't show again". The same message fired again does not show,
       but is in `/notifications`. Undo brings it back.
+- [ ] Turning off one error leaves every other error on: two failures with the
+      title "That didn’t work" and different reasons, or from two Actions, are
+      two messages.
 - [ ] A press on a comment, message, follow or other notification from a person
       opens a dialog with tick boxes and nothing ticked. Ticking "All …" with
       another box says that it covers the rest. Turn off stays disabled until a

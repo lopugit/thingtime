@@ -13,6 +13,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-25: **"Don't show again" on one error keeps the other errors.** Many
+  failures share the title "That didn't work", and turning one off hid them all. An
+  error is now turned off by its title and its reason, and a press on a page also by
+  its Action. Errors that were turned off before show again once. **Claude (AI)**
 - 2026-12-25: **You approve what runs with your access.** A page, Component, Action,
   app folder or schema drawing that somebody or something else changed starts
   nothing with your access until you approve it. A notice on the page opens the

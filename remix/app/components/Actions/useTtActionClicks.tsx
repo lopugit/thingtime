@@ -5,6 +5,7 @@ import React from 'react';
 import { useContentExecutionHeld } from '../Builder/ContentExecutionHold';
 import { isTransientBlockTarget, TRANSIENT_BLOCK_ACTION } from '../Builder/transientBlockActions';
 import { CATALOG_RECORD_ACTION } from '~/schemas/catalogRecordsSuite';
+import { failureMark } from '~/schemas/notificationMutes';
 import { LOCAL_UI_ACTION, MODIFIER_ACTION_INPUTS, linkOpensNatively, localQueryFormInput, modifierSelectionInput, rangeSelectionInput } from './localUiAction';
 import { useLocation, useNavigate } from 'react-router';
 import { useLidarScanActivation } from '../NativeBridge/LidarScanProvider';
@@ -378,7 +379,8 @@ export const useTtActionClicks = (options?: {
 					if (!mountedRef.current || identity !== identityRef.current) return;
 					const response = outcome.response;
 					if (outcome.error !== undefined) {
-						lopuRef.current({ title: 'That didn’t work 😔', description: outcome.error || undefined, status: 'error' });
+						// "Don't show again" is about this Action and this reason, never about every failure.
+						lopuRef.current({ title: 'That didn’t work 😔', description: outcome.error || undefined, status: 'error', subType: `${action.slice(0, 160)} ${failureMark(outcome.error)}`.trim() });
 						const report = { action, ok: false, result: null, error: outcome.error || 'failed' };
 						runRuntime.report(report);
 						reportResult?.(report);
