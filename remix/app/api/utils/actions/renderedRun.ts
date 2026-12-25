@@ -77,7 +77,7 @@ export const renderedRunRefusal = async (viewer: NonNullable<Viewer>, body: { so
 	if (drawn === undefined) {
 		if (!rendered) return null;
 		if (typeof body.executionVersion === 'string' && capabilitySatisfies(body.executionVersion, RENDERED_RUN_VERSION)) return fail(400, 'A run from a page or a Component names what was drawn');
-		// A client from before this rule. One that names no page cannot be checked.
+		// An older client sends no statements. From the day above it names its page.
 		if (typeof page !== 'string') return clock.from && clock.now >= clock.from.getTime() ? fail(409, 'Reload or update Thingtime, then try again.') : null;
 		const root = await own(page);
 		if (!root) return drawnWaits(page, [page]);
