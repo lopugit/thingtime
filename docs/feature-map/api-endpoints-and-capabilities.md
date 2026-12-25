@@ -1584,7 +1584,7 @@ what is deleted with a Thing goes back to its maker alone. Test:
 `things/chosenId.integration.test.ts`.
 
 `api.things-review` 1.0.0 (`/api/v1/things/review`) with `api.actions-run` 1.55.0,
-`api.things` 1.92.0, `api.things-update` 1.48.0, `api.webpages-resolve` 1.42.0,
+`api.things` 1.92.0, `api.things-update` 1.48.0, `api.webpages-resolve` 1.43.0,
 `api.components-browse` 1.3.0, `api.things-fork` 1.11.4 and `api.things-bulk`
 1.13.1: a run uses content that its owner approved. A read returns `drawn`, a
 statement for each document; a run from drawn content sends it back. A run that

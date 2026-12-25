@@ -21,6 +21,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   too. A page that runs nothing never asks. From 5 January 2027 an older app that
   does not say which page it runs from is asked to reload (`api.things-review` 1.0.0,
   `api.actions-run` 1.55.0, `api.actions-run-scope` 2.0.0). **Claude (AI)**
+- 2026-12-25: **Map grids can follow the route order on screen.** Each route stop
+  of a `tt-mapbox` carries `point.position`, its place in the order shown over
+  the whole route, also for a suggested order that is not saved. Set
+  `markerOverlapOrderPath: "point.position"` to use it
+  (`api.webpages-resolve` 1.42.0). **Claude (AI)**
 - 2026-12-25: **Opening a page reads the database two times less.** The page and
   its Components are now prepared together. **Claude (AI)**
 - 2026-12-25: **Map grids follow your order, and names keep clear.** On `tt-mapbox`
