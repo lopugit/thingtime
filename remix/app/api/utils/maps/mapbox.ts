@@ -325,6 +325,7 @@ async function dayOptions(value: any, departAt: number, roundtrip: boolean): Pro
 	if (new Set(skipped).size === 7) return fail(400, 'At least one weekday must stay a working day.');
 	return {
 		...hours, returnToStart: flag(value.returnToStart, roundtrip, 'returnToStart'), maxDays: absent(maxDays) ? Infinity : maxDays,
+		...(choice(value.fill, ['driving', 'front'], 'days.fill') === 'front' ? { fill: 'front' } : {}),
 		...(listed ?? (first === null ? {} : { calendar: workingDays(first, skipped) }))
 	};
 }

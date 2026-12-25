@@ -108,6 +108,19 @@ try {
 			assert.ok(member.left >= grid.left - 1 && member.right <= grid.right + 1 && member.top >= grid.top - 1 && member.bottom <= grid.bottom + 1, `${message}: a member leaves its grid`);
 	};
 
+	// A chosen point stands in the middle of what fitPadding leaves free.
+	for (const [query, x, y] of [['', 0.5, 0.5], ['&percent', 0.5, 0.32]]) for (const size of ['desktop', 'phone']) {
+		const page = await open(`focus${query}`, size), name = `a chosen point ${size}${query}`;
+		const [at, view, camera] = await page.evaluate(() => {
+			const middle = (box) => [(box.left + box.right) / 2, (box.top + box.bottom) / 2], host = document.querySelector('[aria-label="Places"]');
+			return [middle(document.querySelector('[aria-label="Place 1"]').getBoundingClientRect()), [host.clientWidth, host.clientHeight], window.overlapFixture.map.zoom];
+		});
+		assert.ok(Math.abs(at[0] - view[0] * x) < 2 && Math.abs(at[1] - view[1] * y) < 2, `${name}: ${at} in ${view}`);
+		assert.equal(camera, 11, name);
+		await shot(page, `focus${query ? '-padded' : ''}-${size}`);
+		await page.context().close();
+	}
+
 	// Without the option, and with "allow", a map draws what it drew before the
 	// option existed: this markup is from the commit before it (8de2bfdc9c). A
 	// child with some other part still draws in each marker.

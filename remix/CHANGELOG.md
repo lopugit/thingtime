@@ -13,11 +13,22 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-25: **Planned routes can fill the days from the first one on.** With
+  `days.fill: "front"`, `optimize` puts no stop on a later day while an earlier
+  day with work still has room for it, so a short day is normally the last one
+  instead of the first. It never needs more days. Without the field the plan is
+  the same as before (`api.maps` 1.8.0). **Claude (AI)**
 - 2026-12-25: **Health checks for unknown addresses no longer start a function.**
   On Thingtime's own hosts the CDN now answers `400` for a `targetOrigin` that
   the server does not know. The status panel works as before. Linked deployments
   accept a localhost address on a local server only
   (`api.deployment-links` 1.1.1). **Claude (AI)**
+- 2026-12-25: **A map can leave out the part that a sheet covers.** Each side of
+  `fitPadding` on `tt-mapbox` also takes a percentage of the map, such as
+  `{ bottom: "46%" }`, and `focusPoint` goes to the middle of the part that stays
+  clear. A page with uneven `fitPadding` in pixels now also gets its chosen point
+  centred in the uncovered area instead of the middle of the map's box
+  (`api.webpages-resolve` 1.43.0). **Claude (AI)**
 - 2026-12-25: **Map grids can follow the route order on screen.** Each route stop
   of a `tt-mapbox` carries `point.position`, its place in the order shown over
   the whole route, also for a suggested order that is not saved. Set
