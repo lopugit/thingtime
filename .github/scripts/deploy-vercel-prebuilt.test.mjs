@@ -216,7 +216,7 @@ test('two-phase promotion binds owners, rejects preflight failures, rolls back f
     ['www.thingtime.com', { projectId: 'prj_test', alias: 'www.thingtime.com', deploymentId: 'dpl_previous_www' }]
   ]);
   const statuses = [], calls = [], assignments = [];
-  let storageReady = true, postReady = true, candidateContract = true;
+  let storageReady = true, postReady = true, candidateContract = true, head = sha;
   const runtimeLogs = async (options) => { assert.equal(options.deploymentId, deployment.id); calls.push('runtime-log-gate'); };
   const aliasVerifier = async (check) => check({ signal: AbortSignal.timeout(1000) });
   const publishFixture = (extra = {}) => publish({ runtimeLogs, aliasVerifier, ...extra });
@@ -228,7 +228,7 @@ test('two-phase promotion binds owners, rejects preflight failures, rolls back f
     if (url.hostname === 'api.github.com') {
       const path = url.pathname.replace('/repos/lopugit/thingtime', '');
       if (path === '') return json({ full_name: 'lopugit/thingtime', owner: { login: 'lopugit' }, name: 'thingtime', default_branch: 'main' });
-      if (path === '/git/ref/heads/main') return json({ object: { sha } });
+      if (path === '/git/ref/heads/main') return json({ object: { sha: head } });
       if (path === '/contents/vercel.json') return json({ content: Buffer.from(JSON.stringify({ regions: ['syd1'], crons: [] })).toString('base64') });
       if (path === `/commits/${sha}/status`) return json({ statuses });
       if (path === `/statuses/${sha}` && method === 'POST') { statuses.push(JSON.parse(init.body)); return json(statuses.at(-1), 201); }
@@ -280,6 +280,10 @@ test('two-phase promotion binds owners, rejects preflight failures, rolls back f
     candidateContract = true;
     await assert.rejects(publishFixture({ runtimeLogs: async () => { throw new Error('runtime-storage-errors-1'); } }), /runtime-storage-errors-1/);
     assert.equal(assignments.length, 0);
+    // a newer commit during the checks: this run ends quietly, moves no alias and reports no success
+    await publishFixture({ runtimeLogs: async () => { head = 'b'.repeat(40); } });
+    assert.equal(head, 'b'.repeat(40)); assert.equal(assignments.length, 0); assert.equal(statuses.length, 0);
+    head = sha;
     postReady = false;
     await assert.rejects(publishFixture(), /storage-not-ready/);
     assert.equal(bindings.get('thingtime.com').deploymentId, 'dpl_previous');
