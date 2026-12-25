@@ -307,7 +307,7 @@ export const CommunityCreateModal = ({
     setBusy(true);
     try {
       const payload = await api.createCommunity({ name: name.trim(), description: description.trim() || undefined });
-      lopu({ title: `${payload.community.name} is alive 🏗️✨`, status: 'success', duration: 6000 });
+      lopu({ type: 'toast:community-joined', title: `${payload.community.name} is alive 🏗️✨`, status: 'success', duration: 6000 });
       setName('');
       setDescription('');
       setBusy(false);
@@ -349,7 +349,7 @@ export const CommunityJoinModal = ({
     setBusy(true);
     try {
       const payload = await api.joinCommunity({ code: code.trim() });
-      lopu({ title: `Welcome to ${payload.community.name} 🎉`, status: 'success', duration: 6000 });
+      lopu({ type: 'toast:community-joined', title: `Welcome to ${payload.community.name} 🎉`, status: 'success', duration: 6000 });
       setCode('');
       setBusy(false);
       onClose();

@@ -7,7 +7,8 @@ import { renderNotificationEmailTemplate } from '../email/templates';
 import { getEmailMessagesCollection } from '../mongodb/collections';
 import { normalizeNotificationPrefs, subspaceSlugFromNotificationPreview } from '~/schemas/registry';
 import type { NotificationType } from '~/schemas/registry';
-import { clampPreview, safeInternalHref } from './notifications';
+import { clampPreview } from './notifications';
+import { notificationDestination, safeInternalHref } from '~/utils/notificationDestination';
 import type { EmitNotificationInput } from './notifications';
 
 // Email side of the notification system. Rides the same emit calls as the
@@ -76,15 +77,7 @@ const sendToTarget = async (target: EmailNotificationTarget, input: EmitNotifica
   // the slug rides at the head of the preview (registry.ts)
   const href = safeInternalHref(input.href);
   const subspaceSlug = input.type.startsWith('subspace-') && !input.postId ? subspaceSlugFromNotificationPreview(input.preview) : null;
-  const ctaUrl = href
-    ? `${origin}${href}`
-    : input.postId
-      ? `${origin}/post/${encodeURIComponent(String(input.postId))}`
-      : subspaceSlug
-        ? `${origin}/s/${encodeURIComponent(subspaceSlug)}`
-        : actorUsername
-          ? `${origin}/profile/${encodeURIComponent(actorUsername)}`
-          : origin;
+  const ctaUrl = `${origin}${notificationDestination({ ...input, actorUsername })}`;
   const ctaLabel = href
     ? 'Open in Thingtime'
     : input.postId

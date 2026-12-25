@@ -315,7 +315,7 @@ export const TokenMinter = (props: { userId: string }) => {
   const handleCopy = async (value: string, what: string) => {
     try {
       await navigator.clipboard.writeText(value);
-      lopu({ title: `${what} copied 📋`, status: 'success', duration: 3000 });
+      lopu({ type: 'toast:copied', title: `${what} copied 📋`, status: 'success', duration: 3000 });
     } catch {
       // clipboard can be blocked (permissions/unfocused tab) — short values
       // like grant entries surface in the toast so there's something to select

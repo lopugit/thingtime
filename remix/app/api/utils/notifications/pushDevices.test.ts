@@ -58,7 +58,7 @@ test('builds portable APNs content with a safe Thingtime deep link', () => {
   const payload = buildApnsPayload(input);
   assert.equal(payload.aps.alert.title, 'Lopu commented on your post');
   assert.equal(payload.aps.alert.body, 'Hello from Thingtime');
-  assert.equal(payload.url, '/post/post%2F1');
+  assert.equal(payload.url, '/post/post%2F1?comment=comment-1');
   assert.equal(notificationURL(input), payload.url);
 });
 
@@ -100,8 +100,9 @@ test('recording reminders carry their bounded title and safe recording deep link
 test('chat mentions open their chat; post mentions keep opening the post', () => {
   const base = { notificationId: 'mention-1', recipientId: 'owner', type: 'mention' as const, actor: { id: 'friend', username: 'friend' }, targetId: 'chat-1' };
   assert.equal(notificationURL({ ...base, href: '/messages?chat=chat-1' }), '/messages?chat=chat-1');
-  assert.equal(notificationURL({ ...base, href: 'https://evil.invalid' }), '/notifications');
-  assert.equal(notificationURL({ ...base, postId: 'post-1' }), '/post/post-1');
+  assert.equal(notificationURL({ ...base, href: 'https://evil.invalid' }), '/profile/friend');
+  assert.equal(notificationURL({ ...base, postId: 'post-1', targetId: 'post-1' }), '/post/post-1');
+  assert.equal(notificationURL({ ...base, postId: 'post-1', targetId: 'comment-1' }), '/post/post-1?comment=comment-1');
 });
 
 test('canonical targeting binds the exact device and container cache while ordinary re-registration clears old binding',()=>{

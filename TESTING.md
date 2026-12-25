@@ -630,6 +630,11 @@ Run `npm --prefix remix run test:webpages`, `test:large-pages:browser` and
 `node --import tsx --test app/components/ComponentsLibrary/componentTemplate.test.ts`
 from `remix/`. See [fast Builder pages](docs/builder-performance.md).
 
+- [ ] `npm --prefix remix run test:builder-batched-reads:browser` passes on a
+      local stack (`BATCH_ORIGIN`, `PLAYWRIGHT_MODULE`): a page of 40 Components
+      sends at most 20 `GET /api/v1/things`, every Component shows its own
+      record, an older server still gets single reads, and a batched read gives
+      the owner, a stranger, a visitor and tokens what their single reads give.
 - [ ] `npm --prefix remix run test:builder-rerenders:browser` passes. For a
       changed page, run `check:builder-rerenders` on its export for each key a
       control writes: only the Components that read the key redraw. A Component
@@ -9025,6 +9030,13 @@ default` unsets it, and runtime usage reports the effective cap. A custom
 
 ## Notifications (`api/utils/notifications/notifications.ts`, `/api/v1/notifications*`, nav bell)
 
+- [ ] A click on a notification opens its target. Run `npm --prefix remix run
+      test:notification-destinations:browser` on a local stack: a message opens
+      its chat and thread (from another chat, from the requests list, for a new
+      chat), a comment is on screen (an old one, a new one, with the post open
+      already). Then click one row of each kind at 1280 px and 360 px in the bell
+      and on `/notifications`; none may do nothing. A deleted target shows the
+      normal page, not an error.
 - [ ] Bell hit area (2026-09-14): at 1440px, 768px and 390px widths, with the
       drawer open/closed and page scrolled to its footer, click the bell's centre,
       bottom edge and padded corners to open and close it repeatedly. Every pixel
@@ -9093,6 +9105,33 @@ default` unsets it, and runtime usage reports the effective cap. A custom
       within the page content; centred messages use the remaining content centre.
       At 390px, the temporary drawer leaves notifications readable and dismissible
       without horizontal overflow. Check both page top and bottom.
+
+## Don't show again (`schemas/notificationMutes.ts`, `components/Notifications/NoticeMuteHost.tsx`, `/api/v1/notifications/mutes`)
+
+- [ ] `npm --prefix remix run test:notifications` and, on a running local stack,
+      `npm --prefix remix run test:notification-mutes:browser` pass.
+- [ ] A toast shows a small grey "Don't show again" under its text at 360 and
+      1280 px, light and dark. It does not cover Close or the countdown ring.
+- [ ] A press on a message from the app closes it and shows "Turned off" with
+      Undo and no "Don't show again". The same message fired again does not show,
+      but is in `/notifications`. Undo brings it back.
+- [ ] A press on a comment, message, follow or other notification from a person
+      opens a dialog with tick boxes and nothing ticked. Ticking "All …" with
+      another box says that it covers the rest. Turn off stays disabled until a
+      box is ticked.
+- [ ] After "From <name> only", the bell, its count and push leave out that
+      person only; another person's notification of the same type still arrives.
+      Everything stays in `/notifications`, marked "Turned off".
+- [ ] "All …" also turns off that type's push switch. Undo, and turning the row
+      back on in Settings, restore the switch. Turning the switch on in Settings
+      ends the whole-type mute.
+- [ ] Settings → Notifications → Turned off is collapsed at first, lists every
+      mute in plain words, turns each back on, and has "Turn all back on". It
+      says "Nothing is turned off." when empty.
+- [ ] A save that fails puts the row back and says so. A second account in the
+      same browser, and a signed-out visitor, are not affected.
+- [ ] A toast whose title holds a name or a count passes `type: 'toast:<name>'`,
+      so one press covers every name.
 
 ## Notification history (`/notifications`, `remix/app/components/Notifications/`, `api/utils/notifications/listQuery.ts`)
 
@@ -18675,6 +18714,10 @@ separate from deterministic discovery/lease tests.
   only has `api.maps` 1.5.0: the client must not offer these fields there.
   `MAPS_FUZZ=25` runs the random checks on 25 times as many routes.
   `MAPS_TIMING=1` also fails when 200, 350 or 500 stops take 5 seconds.
+- [ ] Optimize with two `days.windows` (`test:maps`): no drive, stop or break is
+  outside a window or split between two, time off is not counted as waiting or free
+  time, and one window gives the same reply as `dayStart` and `dayEnd`. `windows`
+  together with `dayEnd` returns 400.
 - [ ] Optimize with `days.fill:'front'` (`test:maps`): no stop of a later day fits
   into an earlier day with work, there are never more days than without it, and
   without the field, or with `driving`, the reply is the same as before.

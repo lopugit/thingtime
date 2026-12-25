@@ -61,6 +61,8 @@ export type ChatViewProps = {
   onBack?: () => void;
   onOpenDetails: () => void;
   onChatsChanged: () => void;
+  // what the page's address names: a new object per navigation, id null = no thread
+  openThread?: { id: string | null };
 };
 
 // One open conversation: instant paint from the per-chat message cache, a 4s
@@ -135,6 +137,22 @@ export const ChatView = (props: ChatViewProps) => {
     },
     [chatId, userId]
   );
+
+  // a link that names a thread opens it, one that names only the chat shows the chat
+  const openThread = props.openThread;
+  React.useEffect(() => {
+    if (!openThread) return;
+    const known = messagesRef.current.find((m) => m.id === openThread.id) || null;
+    setThreadRoot(known);
+    if (known || !openThread.id) return;
+    let cancelled = false;
+    // the first message can be older than the loaded page; a deleted thread leaves the chat open
+    api
+      .messages({ chatId, threadRootId: openThread.id, limit: 1 })
+      .then((payload: any) => { if (!cancelled && payload.threadRoot) setThreadRoot(payload.threadRoot); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [api, chatId, openThread]);
 
   // initial load + 4s poll while visible
   React.useEffect(() => {

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseNotificationMessage } from './recordMessage';
-import { notificationDoc, safeInternalHref, SYSTEM_NOTIFICATION_ACTOR } from './notifications';
+import { notificationDoc, SYSTEM_NOTIFICATION_ACTOR } from './notifications';
+import { safeInternalHref } from '~/utils/notificationDestination';
 
 const message = { userId: 'alice', eventId: 'bb617572-ff32-4c98-b3e4-d668ac000fac', title: 'Saved successfully', status: 'success', description: 'Your work is saved.' };
 
@@ -34,4 +35,13 @@ test('message text is retained beyond the preview and credentials do not enter s
   assert.ok(!redacted.description.includes('verysecret'));
   assert.ok(!redacted.description.includes('abcdefghijklmnopqrstuvwxyz123456'));
   for (const href of ['//evil.example', '/\\evil.example', 'https://evil.example']) assert.equal(safeInternalHref(href), null);
+});
+
+test('a saved toast still opens its chat, thread or comment, and no other query value is kept', () => {
+  const href = (value: string) => parseNotificationMessage('alice', { ...message, href: value })!.href;
+  assert.equal(href('/messages?chat=5e231e60-e5f9-4fbc-aa37-20568589800e'), '/messages?chat=5e231e60-e5f9-4fbc-aa37-20568589800e');
+  assert.equal(href('/messages?chat=c1&thread=m1&key=secret#secret'), '/messages?chat=c1&thread=m1');
+  assert.equal(href('/post/p1?key=secret&comment=c1'), '/post/p1?comment=c1');
+  assert.equal(href('/messages?chat=https://evil.example/?token=secret'), '/messages');
+  assert.equal(href('//evil.example?chat=c1'), null);
 });

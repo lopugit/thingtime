@@ -159,14 +159,14 @@ function AIVaultGroupCards({ group, scopeKey, isCurrent, vault, iconsEnabled }: 
         await vault.post({ action: 'save-provider', provider: kind.id, endpoint: kind.endpoint, name: String(name).trim(), token: String(token).trim() }, kind.vaultVersion, signal);
       }, { failure: `${group.name} account could not be saved`, report, done: () => {
         if (live.current) setSelected(null);
-        lopu({ title: `${kind.name} account saved 🎉`, description: 'Choose it in Lopu’s model picker.', status: 'success' });
+        lopu({ type: 'toast:ai-account-saved', title: `${kind.name} account saved 🎉`, description: 'Choose it in Lopu’s model picker.', status: 'success' });
       } });
     },
     remove: ({ inputs, signal }) => {
       const entry = entries.find(item => item.id === inputs.id);
       if (busy || !entry) return;
       return vault.run(signal, () => vault.post({ action: 'delete', id: entry.id }, '1.1.0', signal).then(() => undefined),
-        { failure: `${group.name} account could not be removed`, report, done: () => lopu({ title: `Removed ${entry.name}`, status: 'success' }) });
+        { failure: `${group.name} account could not be removed`, report, done: () => lopu({ type: 'toast:ai-account-removed', title: `Removed ${entry.name}`, status: 'success' }) });
     }
   };
 

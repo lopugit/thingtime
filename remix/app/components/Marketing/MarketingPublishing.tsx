@@ -42,7 +42,7 @@ export const usePublishActions = () => {
 			try {
 				await apply(changesFor(keys, state));
 				const verb = state === 'published' ? 'Published' : state === 'hidden' ? 'Hidden' : keys.some((key) => key.startsWith('section:')) ? 'Showing' : 'Unpublished';
-				lopu({ title: `${verb} ${surfaceTitle(label)}`, description: state === 'published' ? 'Visitors can see it now. 🌐' : undefined, status: 'success', duration: 3500 });
+				lopu({ type: 'toast:marketing-published', title: `${verb} ${surfaceTitle(label)}`, description: state === 'published' ? 'Visitors can see it now. 🌐' : undefined, status: 'success', duration: 3500 });
 				return true;
 			} catch (error) {
 				lopu({ title: 'Publishing did not save', description: apiErrorMessage(error, 'Thingtime could not update the marketing publish state.'), status: 'error' });
