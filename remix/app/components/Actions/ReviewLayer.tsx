@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { CacheProvider } from '@emotion/react';
 
 import { createEmotionCache } from '~/Providers/Chakra/createEmotionCache';
-import { holdTopLayer } from '~/components/Kinds/topLayer';
+import { focusPage, holdTopLayer } from '~/components/Kinds/topLayer';
 import { THINGTIME_THEME, themeToCssVars } from '~/theme/tokens';
 
 // A dialog that looks and behaves the same over every page. It lives in a shadow
@@ -33,7 +33,9 @@ export const appTokens = (style: Pick<CSSStyleDeclaration, 'getPropertyValue'>):
 	'--tt-font-heading': FONT, '--tt-font-body': FONT, '--tt-font-display': FONT, '--tt-font-mono': MONO
 });
 
-export const ReviewLayer = ({ title, busy, onClose, actions, children }: {
+export const ReviewLayer = ({ title, busy, pressed, onClose, actions, children }: {
+	/** The control whose press brought the review, for when its opener is gone after it. */
+	pressed?: React.RefObject<Element | null>;
 	title: string; busy: boolean; onClose: () => void; actions: React.ReactNode; children: React.ReactNode;
 }) => {
 	const [root, setRoot] = React.useState<ShadowRoot | null>(null);
@@ -51,11 +53,12 @@ export const ReviewLayer = ({ title, busy, onClose, actions, children }: {
 	const titleId = React.useId();
 	React.useLayoutEffect(() => {
 		if (!root) return;
-		const from = document.activeElement as HTMLElement | null, release = holdTopLayer(dialog.current!);
+		const from = document.activeElement, release = holdTopLayer(dialog.current!);
 		// Not on a button: a key that is still down when this opens does nothing.
 		heading.current?.focus();
-		return () => { release(); from?.focus?.({ preventScroll: true }); };
-	}, [root]);
+		// Once this commit is done: what opened the review may go away with it.
+		return () => { release(); setTimeout(() => focusPage([from, pressed?.current])); };
+	}, [root, pressed]);
 	const tokens = React.useMemo(() => appTokens(document.documentElement.style) as React.CSSProperties, []);
 	return root && cache && createPortal(
 		<CacheProvider value={cache}>

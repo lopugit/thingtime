@@ -36,14 +36,14 @@ const Shown = ({ document, first, open }: { document: ReviewedDocument; first: b
 /** Approve answers a press only once this content has been on screen for this long. */
 const SHOWN_MS = 700;
 
-const ReviewDialog = ({ documents, lead, busy, problem, onApprove, onClose }: {
-	documents: ReviewedDocument[]; lead: string; busy: boolean; problem: string; onApprove: () => void; onClose: () => void;
+const ReviewDialog = ({ documents, lead, pressed, busy, problem, onApprove, onClose }: {
+	documents: ReviewedDocument[]; lead: string; pressed: React.RefObject<Element | null>; busy: boolean; problem: string; onApprove: () => void; onClose: () => void;
 }) => {
 	const connections = connectionsWithoutRuns(documents);
 	const [shown, setShown] = React.useState(false);
 	React.useEffect(() => { setShown(false); const timer = setTimeout(() => setShown(true), SHOWN_MS); return () => clearTimeout(timer); }, [documents]);
 	return (
-		<ReviewLayer title={reviewTitle(documents)} busy={busy} onClose={onClose} actions={<>
+		<ReviewLayer title={reviewTitle(documents)} pressed={pressed} busy={busy} onClose={onClose} actions={<>
 			<QuietButton weight="buttonPlain" disabled={busy} onClick={onClose}>Not now</QuietButton>
 			<QuietButton weight="buttonPrimary" disabled={busy || !shown} aria-busy={busy} onClick={onApprove}>Approve</QuietButton>
 		</>}>
@@ -104,8 +104,13 @@ export function ReviewNotice({ ids, root, asked = 0, dialog = false, onApproved,
 		finally { if (live.current) setBusy(false); }
 	}, []);
 	React.useEffect(() => { void attempt(load); }, [attempt, load]);
-	const notice = React.useRef<HTMLElement>(null);
-	React.useEffect(() => { if (asked && (documents || noReview)) { notice.current?.scrollIntoView({ block: 'nearest' }); notice.current?.focus({ preventScroll: true }); } }, [asked, documents, noReview]);
+	const notice = React.useRef<HTMLElement>(null), pressed = React.useRef<Element | null>(null);
+	React.useEffect(() => {
+		if (!asked || !notice.current || !(documents || noReview)) return;
+		if (!notice.current.contains(document.activeElement)) pressed.current = document.activeElement;
+		notice.current.scrollIntoView({ block: 'nearest' });
+		notice.current.focus({ preventScroll: true });
+	}, [asked, documents, noReview]);
 
 	const approve = () => attempt(async () => {
 		if (!documents) return;
@@ -120,7 +125,7 @@ export function ReviewNotice({ ids, root, asked = 0, dialog = false, onApproved,
 	const waits = waitText(documents?.find(({ id }) => id === root)?.kind);
 	const said = [...new Set(documents?.map(({ savedBy }) => saidBy(savedBy)))];
 	const close = () => { setOpen(false); if (dialog) onClose?.(); };
-	const review = open && documents ? <ReviewDialog documents={documents} lead={waits.review} busy={busy} problem={problem} onApprove={() => void approve()} onClose={close} /> : null;
+	const review = open && documents ? <ReviewDialog documents={documents} lead={waits.review} pressed={pressed} busy={busy} problem={problem} onApprove={() => void approve()} onClose={close} /> : null;
 	if (dialog ? documents || (!problem && !noReview) : !documents && !problem && !noReview) return review;
 	return (
 		<QuietRegion css={{ width: '100%', 'box-sizing': 'border-box' }}>

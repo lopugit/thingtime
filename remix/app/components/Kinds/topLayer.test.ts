@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { openDialog } from './domEffects';
-import { holdTopLayer, pageDialogOpen, topLayerHeld } from './topLayer';
+import { focusPage, holdTopLayer, pageDialogOpen, topLayerHeld } from './topLayer';
 import { runLocalEffect } from '../Actions/localUiEffects';
 
 test('while one dialog holds the top layer, page content opens and scrolls nothing', async (t) => {
@@ -44,4 +44,28 @@ test('while one dialog holds the top layer, page content opens and scrolls nothi
 	assert.deepEqual(calls, ['page dialog', 'scroll']);
 	open.dialog.length = 0;
 	assert.equal(pageDialogOpen(), false);
+});
+
+test('after a dialog the focus goes to what is still there, else to the first heading, else to the page', (t) => {
+	const before = Object.getOwnPropertyDescriptor(globalThis, 'document');
+	t.after(() => before ? Object.defineProperty(globalThis, 'document', before) : delete (globalThis as any).document);
+	const doc: any = { activeElement: null, addEventListener() {}, removeEventListener() {}, querySelectorAll: () => [] };
+	const element = (name: string, { there = true, takes = true, tabindex = false } = {}): any => {
+		const has = new Set(tabindex ? ['tabindex'] : []);
+		return { name, isConnected: there, hasAttribute: (key: string) => has.has(key), setAttribute: (key: string) => has.add(key), removeAttribute: (key: string) => has.delete(key), addEventListener() {},
+			focus() { if (takes && has.has('tabindex')) doc.activeElement = this; } };
+	};
+	const heading = element('heading'), hidden = element('hidden', { takes: false }), page = Object.assign(element('page'), { headings: [hidden, heading], querySelectorAll() { return this.headings; } });
+	Object.assign(doc, { body: element('body'), querySelector: () => page });
+	Object.defineProperty(globalThis, 'document', { configurable: true, value: doc });
+	const after = (first: any[]) => { doc.activeElement = doc.body; focusPage(first); return doc.activeElement.name; };
+	const control = element('control', { tabindex: true });
+	assert.equal(after([element('gone', { there: false, tabindex: true }), control]), 'control');
+	assert.equal(after([doc.body, null]), 'heading');
+	assert.equal(hidden.hasAttribute('tabindex'), false);
+	page.headings = [];
+	assert.equal(after([]), 'page');
+	const release = holdTopLayer({ showModal() {} });
+	assert.equal(after([control]), 'body', 'not while another dialog holds the top layer');
+	release();
 });

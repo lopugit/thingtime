@@ -87,6 +87,11 @@ try {
 			await page.evaluate(() => Promise.all([document, document.querySelector('[data-testid="content-review"]')?.shadowRoot].flatMap((root) => root?.getAnimations() ?? []).filter((animation) => animation instanceof window.CSSTransition).map((animation) => animation.finished.catch(() => {}))));
 			if (screenshots) await page.screenshot({ path: join(screenshots, `${name}-${width}-${colorScheme}.png`) });
 		};
+		/** Where the focus is once a review has closed. */
+		const focused = async (page, text) => {
+			await page.waitForTimeout(300);
+			assert.equal(await page.evaluate(() => document.activeElement?.textContent), text);
+		};
 		const review = async ({ page, notice }) => {
 			await notice.getByRole('button', { name: 'Review' }).press('Enter');
 			await page.getByRole('dialog').waitFor();
@@ -138,6 +143,7 @@ try {
 		await plain.page.keyboard.press('Escape');
 		await plain.page.getByRole('dialog').waitFor({ state: 'detached' });
 		assert.equal(approved.length, 0, 'Escape closes without approving');
+		await focused(plain.page, 'Review');
 		assert.equal(await plain.notice.count(), 1);
 
 		for (const query of ['&look', '&over', '&busy', '&rules', '&look&over&busy&rules']) {
@@ -166,6 +172,8 @@ try {
 		await form.page.getByText('This did not run. It waits for your review.').first().waitFor();
 		await form.page.waitForTimeout(1200);
 		await shot(form.page, 'form-review');
+		await form.page.getByRole('dialog').getByRole('button', { name: 'Not now' }).click();
+		await focused(form.page, 'Garden visits');
 		await form.page.close();
 
 		// Data that holds its own drawing: the notice says so and offers nothing that cannot work.
@@ -191,6 +199,12 @@ try {
 		await unsaved.page.waitForTimeout(1200);
 		assert.equal(await unsaved.page.getByRole('dialog').count(), 0);
 		await shot(unsaved.page, 'unsaved-saved');
+		await review(unsaved);
+		await unsaved.page.waitForTimeout(1200);
+		await unsaved.page.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
+		await unsaved.notice.waitFor({ state: 'detached' });
+		await focused(unsaved.page, 'Plan the day');
+		approved.length = 0;
 		await unsaved.page.close();
 
 		await review(plain);
@@ -198,6 +212,9 @@ try {
 		await plain.page.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
 		await plain.notice.waitFor({ state: 'detached' });
 		assert.deepEqual(approved, [{ documents: documents.map(({ id, hash }) => ({ id, hash })) }]);
+		await focused(plain.page, 'Garden visits');
+		await plain.page.evaluate(() => scrollTo(0, 0));
+		for (const text of ['Garden visits', 'Three visits today. The next one is at ten.', 'Plan the day']) assert.ok(await plain.page.getByText(text).evaluate((node) => { const { top, bottom, height } = node.getBoundingClientRect(); return height > 0 && top >= 0 && bottom <= innerHeight; }), `${text} is on screen`);
 		await shot(plain.page, 'approved');
 		assert.deepEqual(errors, []);
 		await context.close();
