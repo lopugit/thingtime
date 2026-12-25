@@ -78,6 +78,7 @@ class Client extends EventEmitter {
 mock.module('./mongodb', { namedExports: { getMongoDb: async () => ({ MongoClient: Client }) } });
 mock.module('./config', { namedExports: { getMongoUri: () => 'mongodb://test-home' } });
 mock.module('./endpoint', { namedExports: {
+	SELECTED_CLIENT_LIMITS: {}, assertSelectedUrlOptions: () => {},
   isCustomMongoEndpointActive: () => custom, getActiveMongoUri: () => selectedUri, getActiveMongoDbName: () => selectedDb
 } });
 mock.module('../deployment/environmentGateway', { namedExports: {
