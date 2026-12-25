@@ -5,7 +5,7 @@ import { appAccountAllows } from '~/api/utils/apps/accountScopes';
 
 // The real route, message rules and emitter; only the token lookup, the
 // database, the limiter and the two delivery channels are replaced.
-let pat: any, user: any, customDatabase = false, limited = false, storageFails = false, prefs: any = {}, muted: any[] = [];
+let pat: any, user: any, customDatabase = false, limited = false, storageFails = false, pushHangs = false, prefs: any = {}, muted: any[] = [];
 let saved: any[] = [], pushed: any[] = [], emailed: any[] = [], limitCalls: any[] = [];
 const things = {
 	findOne: async (filter: any) => (filter.thingtime === 'notification-mute' && muted.length ? muted[0] : null),
@@ -23,7 +23,7 @@ mock.module('~/api/utils/mongodb/endpoint', { namedExports: { isCustomMongoEndpo
 mock.module('~/api/utils/mongodb/collections', { namedExports: { getHomeThingsCollection: async () => things, getUsersCollection: async () => things, withHomeMongoTransaction: async (fn: any) => fn({}) } });
 mock.module('~/api/utils/auth/users', { namedExports: { getUserNotificationPrefs: async () => prefs } });
 mock.module('~/api/utils/notifications/emails', { namedExports: { maybeEmailNotification: async (input: any) => { emailed.push(input); }, emailNotificationsBulk: async () => {} } });
-mock.module('~/api/utils/notifications/apns', { namedExports: { sendNotificationPush: async (input: any) => { pushed.push(input); } } });
+mock.module('~/api/utils/notifications/apns', { namedExports: { sendNotificationPush: async (input: any) => { pushed.push(input); if (pushHangs) await new Promise(() => {}); } } });
 mock.module('~/api/utils/rateLimit/enforce', { namedExports: {
 	enforceRateLimit: async (...args: any[]) => { limitCalls.push(args.slice(1)); return { allowed: !limited }; },
 	rateLimitedResponseInit: () => ({ status: 429 })
@@ -35,12 +35,13 @@ const requestId = '12345678-1234-4123-a123-123456789abc';
 const message = { requestId, title: 'Which colours?', text: 'Soft or bold.', href: '/post/p1?comment=c1&token=secret#part' };
 const send = async (body: unknown = message) => {
 	const response = await action({ request: new Request('https://thingtime.test/api/v1/notifications/send', { method: 'POST', body: JSON.stringify(body) }) }).catch((thrown: any) => thrown);
+	await new Promise(setImmediate); // delivery goes on after the reply
 	return { status: response.status, ...(await response.json()) };
 };
 beforeEach(() => {
 	user = { id: 'owner', username: 'wren' };
 	pat = { jti: 't1', name: 'Build server', scopes: ['notifications.send'], onlyCreatedThings: false, sandboxReads: false, visibility: 'private' };
-	customDatabase = limited = storageFails = false; prefs = {}; muted = []; saved = []; pushed = []; emailed = []; limitCalls = [];
+	customDatabase = limited = storageFails = pushHangs = false; prefs = {}; muted = []; saved = []; pushed = []; emailed = []; limitCalls = [];
 });
 
 test('a connection notifies its own account: unread, pushed, and named as that connection', async () => {
@@ -132,6 +133,12 @@ test('the rate limit holds, and settings and mutes stop the push but keep the hi
 	assert.equal((await send({ ...message, requestId: '22345678-1234-4123-a123-123456789abc' })).ok, true);
 	assert.equal(saved.length, 2);
 	assert.equal(pushed.length, 0);
+});
+
+test('a push that never ends does not delay the reply', async () => {
+	pushHangs = true;
+	assert.equal((await send()).ok, true);
+	assert.equal(pushed.length, 1);
 });
 
 test('a failed save is reported as a failure', async () => {

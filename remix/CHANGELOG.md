@@ -19,6 +19,11 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   and then runs that size's `$ui` steps once. A button in the handle keeps its
   tap. See `/docs/builder/change-and-drag` (`api.webpages-resolve` 1.45.0,
   template schema 1.22.0). **Claude (AI)**
+- 2026-12-25: **An agent's question no longer waits for the phone.** Saving a
+  question, or sending a notification from a connection, answered only after the
+  push was delivered. A slow push made the MCP report "Thingtime endpoint could not
+  be reached" although everything was saved. The push now goes on after the reply.
+  **Claude (AI)**
 - 2026-12-25: **"Don't show again" on one error keeps the other errors.** Many
   failures share the title "That didn't work", and turning one off hid them all. An
   error is now turned off by its title and its reason, and a press on a page also by
