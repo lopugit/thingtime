@@ -2,6 +2,7 @@ import { isCssPropertyName, isSafeWebpageCssValue, normalizeCssPropertyName } fr
 import { splitCssPriority } from '../ElementInspector/cssDeclarations';
 import { useInlineCssDeclarations } from '../ElementInspector/useInlineCssDeclarations';
 import { authoredHtmlPropValue } from '../Kinds/htmlRenderPolicy';
+import { isOwnStyleValue } from './componentStyleRules';
 import { collectionSource, indexCollectionRows } from './collectionSource';
 import { PAGE_COLLECTION_REQUIREMENTS } from '~/schemas/authoredControls';
 import { useFormatClock } from './useFormatClock';
@@ -683,12 +684,13 @@ const TYPO_CSS_KEYS: Record<string, string> = {
 	'white-space': 'whiteSpace'
 };
 
-const typographyFromCss = (css?: Record<string, string>): Record<string, unknown> | null => {
+export const typographyFromCss = (css?: Record<string, string>): Record<string, unknown> | null => {
 	if (!css) return null;
 	const out: Record<string, unknown> = {};
 	for (const [cssKey, prop] of Object.entries(TYPO_CSS_KEYS)) {
 		const value = css[cssKey];
-		if (!value || !isSafeWebpageCssValue(value)) continue;
+		// Chakra writes these into a stylesheet, unlike the rest of the block's CSS.
+		if (!value || !isSafeWebpageCssValue(value) || !isOwnStyleValue(value)) continue;
 		// Main's `.root *` pre-wrap rule ties a text element's own class on
 		// specificity and is injected later, so an author's white-space only
 		// holds when it is marked important

@@ -1,6 +1,7 @@
 import { ComponentChange } from '../Builder/ComponentChange';
 import { ComponentMenu } from '../Builder/ComponentMenu';
 import { ComponentStyle } from '../Builder/ComponentStyle';
+import { isBreakpointName, isInFlowPosition, isOwnStyleKey, isOwnStyleValue, isStyleName } from '../Builder/componentStyleRules';
 import { ComponentCollection } from '../Builder/ComponentCollection';
 import { ComponentDragSource, ComponentDropTarget } from '../Builder/ComponentDrag';
 import { ComponentSelect } from '../Builder/ComponentSelect';
@@ -158,7 +159,7 @@ export const drawsChakraChildren = (name: string): boolean => Object.prototype.h
 
 // props that reach into React/Chakra internals or swap the rendered element,
 // and the internal marks of a keyed row and a map marker (never a template's)
-const BLOCKED_PROPS = new Set(['as', 'ref', 'key', 'children', 'dangerouslySetInnerHTML', '__css', 'apply', TEMPLATE_ROW_ATTRIBUTE, MAP_POINT_ATTRIBUTE]);
+const BLOCKED_PROPS = new Set(['as', 'ref', 'key', 'children', 'dangerouslySetInnerHTML', '__css', 'apply', 'theme', TEMPLATE_ROW_ATTRIBUTE, MAP_POINT_ATTRIBUTE]);
 
 const URL_PROPS = new Set(['href', 'src', 'poster', 'fallbackSrc']);
 
@@ -170,49 +171,50 @@ const MAX_PROP_DEPTH = 4;
 // itself the attack. Keep in-flow values (static/relative) so legitimate schema
 // cards still lay out; drop fixed/absolute/sticky wherever they appear.
 const POSITION_PROPS = new Set(['position', 'pos']);
-const OUT_OF_FLOW_POSITIONS = new Set(['fixed', 'absolute', 'sticky']);
 
 // scrub blocked position values at any nesting (bare string, responsive object,
 // array); returns undefined when nothing safe is left so the prop is dropped
 const scrubPositionValue = (value: unknown): unknown => {
-	if (typeof value === 'string') return OUT_OF_FLOW_POSITIONS.has(value.trim().toLowerCase()) ? undefined : value;
 	if (Array.isArray(value)) {
 		const out = value.map(scrubPositionValue).filter((entry) => entry !== undefined);
 		return out.length ? out : undefined;
 	}
 	if (value && typeof value === 'object') {
-		const out: Record<string, unknown> = {};
-		Object.entries(value as Record<string, unknown>).forEach(([key, entry]) => {
-			const scrubbed = scrubPositionValue(entry);
-			if (scrubbed !== undefined) out[key] = scrubbed;
-		});
+		const out = Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, scrubPositionValue(entry)]).filter(([, entry]) => entry !== undefined));
 		return Object.keys(out).length ? out : undefined;
 	}
-	return value;
+	return isInFlowPosition(value) ? value : undefined;
 };
 
-const sanitizeValue = (value: unknown, depth: number): unknown => {
-	if (typeof value === 'string') return isSafeCssText(value) ? value : undefined;
-	if (typeof value === 'number' || typeof value === 'boolean') return value;
+// Text that a visitor reads or a script gets, never CSS. Chakra turns every other
+// prop into a style by its own rules, so every other prop is held to CSS.
+const TEXT_PROPS = /^(aria-.+|data-.+|id|className|title|alt|name|value|defaultValue|label|loadingText|summary|abbr|placeholder|lang|role|rel|target|download|type)$/;
+
+// `holds` is what the key above may hold. A selector or a condition holds a block: text
+// there would be printed as a declaration with the selector for its name. A `--name`
+// holds text: a block there would be printed as an open rule. A breakpoint is either.
+const sanitizeValue = (value: unknown, depth: number, css: boolean, holds?: 'block' | 'text'): unknown => {
+	if (value === null || typeof value !== 'object') {
+		if (holds === 'block') return undefined;
+		if (typeof value === 'string') return isSafeCssText(value) && (!css || isOwnStyleValue(value)) ? value : undefined;
+		return typeof value === 'number' || typeof value === 'boolean' ? value : undefined;
+	}
+	if (depth >= MAX_PROP_DEPTH) return undefined;
 	if (Array.isArray(value)) {
-		if (depth >= MAX_PROP_DEPTH) return undefined;
-		const out = value.map((entry) => sanitizeValue(entry, depth + 1)).filter((entry) => entry !== undefined);
+		const out = value.map((entry) => sanitizeValue(entry, depth + 1, css, holds)).filter((entry) => entry !== undefined);
 		return out.length ? out : undefined;
 	}
-	if (value && typeof value === 'object') {
-		// responsive values ({ base, md }), sx blocks, pseudo props (_hover)
-		if (depth >= MAX_PROP_DEPTH) return undefined;
-		const out: Record<string, unknown> = {};
-		Object.entries(value as Record<string, unknown>).forEach(([key, entry]) => {
-			if (isEventHandlerProp(key) || BLOCKED_PROPS.has(key)) return;
-			let sanitized = sanitizeValue(entry, depth + 1);
-			// nested position (sx / style / pseudo / selector blocks)
-			if (POSITION_PROPS.has(key)) sanitized = scrubPositionValue(sanitized);
-			if (sanitized !== undefined) out[key] = sanitized;
-		});
-		return Object.keys(out).length ? out : undefined;
-	}
-	return undefined;
+	// responsive values ({ base, md }), sx blocks, pseudo props (_hover)
+	const out: Record<string, unknown> = {};
+	Object.entries(value as Record<string, unknown>).forEach(([key, entry]) => {
+		if (isEventHandlerProp(key) || BLOCKED_PROPS.has(key) || (css && !isOwnStyleKey(key)) || (holds === 'text' && !isBreakpointName(key))) return;
+		const below = !css ? undefined : isBreakpointName(key) ? holds : !isStyleName(key) ? 'block' : key.startsWith('--') ? 'text' : undefined;
+		let sanitized = sanitizeValue(entry, depth + 1, css, below);
+		// nested position (sx / style / pseudo / selector blocks)
+		if (POSITION_PROPS.has(key)) sanitized = scrubPositionValue(sanitized);
+		if (sanitized !== undefined) out[key] = sanitized;
+	});
+	return Object.keys(out).length ? out : undefined;
 };
 
 const sanitizeProps = (props: unknown): Record<string, unknown> => {
@@ -221,12 +223,14 @@ const sanitizeProps = (props: unknown): Record<string, unknown> => {
 	const out: Record<string, unknown> = {};
 	Object.entries(props as Record<string, unknown>).forEach(([key, value]) => {
 		// no event handlers, no internals, no element swapping
-		if (isEventHandlerProp(key) || BLOCKED_PROPS.has(key)) return;
+		if (isEventHandlerProp(key) || BLOCKED_PROPS.has(key) || key in Object.prototype) return;
 		if (URL_PROPS.has(key)) {
 			if (typeof value === 'string' && isSafeUrl(value)) out[key] = value;
 			return;
 		}
-		let sanitized = sanitizeValue(value, 0);
+		// a string here is a whole stylesheet to Chakra
+		if (key === 'css' && typeof value === 'string') return;
+		let sanitized = sanitizeValue(value, 0, !TEXT_PROPS.test(key));
 		// top-level position (and its `pos` shorthand)
 		if (POSITION_PROPS.has(key)) sanitized = scrubPositionValue(sanitized);
 		if (sanitized !== undefined) out[key] = sanitized;
