@@ -1633,6 +1633,11 @@ A new read that a client draws controls from returns `drawnThings` or
 00:00 UTC) a run from drawn content names its page or what was drawn, also from an
 older client. Tests: see [sharing and audiences](sharing-and-audiences.md#tests).
 
+`api.webpages-resolve` 1.46.0 reads several pages with `ids=`. `readPage` in the
+route answers one page for both forms, so an access rule belongs there or below
+it, never in the `ids` branch. `enforceRateLimit` takes the number of ids as
+`cost`. Test: `webpages/webpagesTogether.integration.test.ts`.
+
 `files/upload` (`api.files-upload` 1.0.0) takes file bytes inside the JSON body,
 so its `-get` twin lets a link-only agent upload. It has no `loader` export on
 purpose: the `-get` layer then treats bare arguments as the POST body.
