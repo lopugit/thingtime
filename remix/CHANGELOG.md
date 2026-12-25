@@ -17,7 +17,8 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   `ttSnap` on the element: name the side it is fixed to and two or more sizes.
   It follows the finger, goes to the nearest size or one further after a flick,
   and then runs that size's `$ui` steps once. A button in the handle keeps its
-  tap. See `/docs/builder/change-and-drag`. **Claude (AI)**
+  tap. See `/docs/builder/change-and-drag` (`api.webpages-resolve` 1.45.0,
+  template schema 1.22.0). **Claude (AI)**
 - 2026-12-25: **You approve what runs with your access.** A page, Component, Action,
   app folder or schema drawing that somebody or something else changed starts
   nothing with your access until you approve it. A notice on the page opens the

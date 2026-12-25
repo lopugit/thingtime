@@ -14,7 +14,7 @@ import { SHELL_COMMANDS, SHELL_PREFERENCES } from '../components/Shell/shellComm
 // type, default and example an author needs is here, so nobody has to read a
 // minified bundle to find them.
 
-export const TEMPLATE_SCHEMA_VERSION = '1.21.0';
+export const TEMPLATE_SCHEMA_VERSION = '1.22.0';
 export const TEMPLATE_SCHEMA_PATH = '/docs/template-schema.json';
 
 const scopePath = { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z0-9_-]+)*$', description: 'A dotted scope path: an argument (pageSize), page state (query.limit), a source result (result.items), a row value (item.price) or a $ui value.' };
@@ -121,7 +121,7 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 					type: 'object',
 					required: ['edge', 'at', 'stops'],
 					additionalProperties: false,
-					description: 'On an element fixed to one side of its parent, such as a bottom sheet or a side drawer: a visitor drags it between named sizes. It follows the pointer (a third of the way past the end stops), can be caught while it settles, and on release goes to the nearest stop, or one stop further after a quick flick. When the stop changed, its run happens once, at rest. When at changes for another reason the element slides there. The page\'s own styles hold the size at rest. Position the element absolutely: while it moves it has its largest size and carries data-tt-snap-moving. Keep a button that changes the same key, because ttSnap has no keyboard control. Reduced motion jumps. Live pages only: inert in previews and while editing in the Builder. Expanding the Component into blocks keeps it. Put ttReorder and data-tt-reveal on a child, not on the ttSnap element: with ttReorder on the same element only the reorder works, and in a Component data-tt-reveal does nothing beside ttSnap.',
+					description: 'Schema 1.22.0. On an element fixed to one side of its parent, such as a bottom sheet or a side drawer: a visitor drags it between named sizes. It follows the pointer (a third of the way past the end stops), can be caught while it settles, and on release goes to the nearest stop, or one stop further after a quick flick. When the stop changed, its run happens once, at rest. When at changes for another reason the element slides there. The page\'s own styles hold the size at rest. Position the element absolutely: while it moves it has its largest size and carries data-tt-snap-moving. Keep a button that changes the same key, because ttSnap has no keyboard control. Reduced motion jumps. Live pages only: inert in previews and while editing in the Builder. Expanding the Component into blocks keeps it. Put ttReorder and data-tt-reveal on a child, not on the ttSnap element: with ttReorder on the same element only the reorder works, and in a Component data-tt-reveal does nothing beside ttSnap.',
 					properties: {
 						edge: { enum: ['bottom', 'top', 'left', 'right'], description: 'The side the element is fixed to. bottom and top change its height, left and right its width.' },
 						at: { description: 'The name of the stop it has now, from page state: "{query.sheet}", or { ttExpr: ["coalesce", "{query.sheet}", "half"] } for a first visit. When it names no stop, a drag still works, but the first change from outside does not slide.', anyOf: [{ type: 'string' }, { type: 'object' }] },
