@@ -19,6 +19,7 @@ import {
   parseCredentialBundle,
   pluginDiscovery,
   renderConnectionPage,
+  renderOAuthFinishedScript,
   renderScopedConnectionPage
 } from './pluginCore';
 
@@ -67,6 +68,64 @@ test('the main connection page opens its settings with full access and agent rep
 
   const unverified = renderConnectionPage('signed-request-token', ['https://thingtime.example'], 'https://thingtime.example', [], { label: 'ChatGPT', verified: false });
   assert.doesNotMatch(unverified, /Connecting <strong>/);
+});
+
+// Runs the shared ending the way a page does, with just enough of a page to
+// see what it changes.
+const runFinish = (client: Parameters<typeof renderOAuthFinishedScript>[0], redirectUri: string, cancelled = false) => {
+  const page = { heading: '', status: '', finished: false, link: null as null | { id?: string; href?: string; textContent?: string } };
+  const main = { dataset: new Proxy({}, { set: (_target, key) => { if (key === 'finished') page.finished = true; return true; } }), querySelector: () => ({ set textContent(value: string) { page.heading = value; } }) };
+  const document = { querySelector: () => main, createElement: () => ({}) };
+  const status = { after: (link: typeof page.link) => { page.link = link; } };
+  const setStatus = (message: string) => { page.status = message; };
+  new Function('document', 'status', 'setStatus', 'redirectUri', 'cancelled', `${renderOAuthFinishedScript(client)}finish(redirectUri,cancelled)`)(document, status, setStatus, redirectUri, cancelled);
+  return page;
+};
+
+test('both sign-in pages end in a finished state after the hand-off to the callback', () => {
+  const client = { label: 'Example App', verified: true };
+  const scoped = renderScopedConnectionPage('signed-proof', [], ['agents.report'], client);
+  const main = renderConnectionPage('signed-request-token', ['https://thingtime.example'], 'https://thingtime.example', [], client);
+  assert.match(scoped, /window\.location\.assign\(body\.redirectUri\);finish\(body\.redirectUri,intent==='cancel'\)/);
+  assert.match(main, /window\.location\.assign\(body\.redirectUri\);finish\(body\.redirectUri\)/);
+  for (const page of [scoped, main]) {
+    assert.match(page, /id="status" role="status"/);
+    // The finished page hides everything that no longer does anything.
+    assert.match(page, /\.card\[data-finished\] form>:not\(#status\):not\(#reopen\)\{display:none\}/);
+    assert.match(page, /if\(busy\|\|finished\)return/);
+  }
+
+  const app = runFinish(client, 'exampleapp://callback?code=made-up&state=made-up');
+  assert.equal(app.finished, true);
+  assert.equal(app.heading, 'Approved in Thingtime');
+  assert.match(app.status, /^Thingtime approved this connection\. Go back to Example App to finish\. You can close this tab/);
+  assert.doesNotMatch(app.status, /connected/i, 'the app still has to exchange the code');
+  assert.deepEqual(app.link, { id: 'reopen', href: 'exampleapp://callback?code=made-up&state=made-up', textContent: 'Open Example App again' });
+
+  // A web callback has been visited and its code works once: no link.
+  for (const address of ['https://app.example/callback?code=made-up', 'http://127.0.0.1:49152/callback?code=made-up']) {
+    const web = runFinish(client, address);
+    assert.equal(web.heading, 'Approved in Thingtime');
+    assert.equal(web.link, null);
+  }
+  // No address that runs or carries content can become a link.
+  for (const address of ['javascript:alert(1)', 'JavaScript://app/%0Aalert(1)', 'data:text/html,made-up', 'vbscript:made-up', 'blob:https://app.example/made-up', 'file:///made-up', 'about:blank', 'not an address', '']) {
+    assert.equal(runFinish(client, address).link, null, address);
+  }
+
+  const cancelled = runFinish(client, 'exampleapp://callback?error=access_denied', true);
+  assert.equal(cancelled.heading, 'Connection cancelled');
+  assert.match(cancelled.status, /^Thingtime did not approve this connection\./);
+
+  // An unverified name is never shown, and a name cannot close the script.
+  assert.match(runFinish({ label: 'Made-up name', verified: false }, 'exampleapp://callback').status, /Go back to the app to finish/);
+  assert.doesNotMatch(renderOAuthFinishedScript({ label: '</script><b>', verified: true }), /</);
+  assert.match(runFinish({ label: '</script><b>', verified: true }, 'exampleapp://callback').status, /Go back to <\/script><b> to finish/);
+
+  // The server never accepts such a callback in the first place.
+  for (const address of ['javascript:alert(1)', 'data:text/html,made-up', 'exampleapp://callback']) {
+    assert.equal(normalizeRegisteredClientRedirectUri(address, 'https://thingtime.example'), null, address);
+  }
 });
 
 test('MCP connections are named after the app that verifiably made them', () => {
