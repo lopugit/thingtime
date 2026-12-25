@@ -167,7 +167,8 @@ leaves from the start point. It also selects Thingtime's own solver.
 | --- | --- |
 | `dayStart` | `HH:MM`; defaults to `departAt`, and replaces it when both are sent. |
 | `dayEnd` | `HH:MM`, after `dayStart` and at most 24 hours later. |
-| `maxMinutesPerDay` | Longest day, up to 1440. With `dayEnd`, the earlier bound applies. One of the two is required. |
+| `maxMinutesPerDay` | Longest day, up to 1440. With `dayEnd`, the earlier bound applies. One of the two, or `windows`, is required. |
+| `windows` | Several working windows a day, instead of the three fields above: see [several windows a day](#several-windows-a-day-apimaps-190) (1.9.0). |
 | `breakMinutes` | One break per day, inside the hours. It follows the first stop finished in the second half of the available day, or the last stop of a shorter day. |
 | `returnToStart` | Drive back each day, inside the hours. Defaults to `roundtrip`. |
 | `maxDays` | Most days to use. Absent means no limit. |
@@ -262,6 +263,54 @@ more, left 35% to 58% less free time before the last day, and took about twice a
 long to calculate. [How good are planned routes](route-plan-quality.md#full-days-first)
 has the numbers.
 
+### Several windows a day (api.maps 1.9.0)
+
+`days.windows` lists the working windows of a day, for example a morning and an
+evening:
+
+```json
+{
+  "windows": [{ "start": "07:00", "end": "11:00" }, { "start": "16:00", "end": "19:00" }],
+  "dates": ["2027-01-04", { "date": "2027-01-05", "windows": [{ "start": "08:00", "end": "12:00" }] }]
+}
+```
+
+The rule: every drive, every stop with its buffer, the break and the drive back
+happens inside a window, and none of them is split between two windows. What does
+not fit into the rest of a window begins in the first later window that has room
+for it. The time between two windows is off. A drive can end one window and its
+stop begin the next.
+
+- The drive back waits as well: when a stop ends at 10:34 and the drive back takes 34
+  minutes, a window until 11:00 is too short, so it begins at 16:00. The solver uses
+  as few days as it can and then drives as little as it can, and does not count
+  where somebody spends the time off.
+- `windows` replaces `dayStart`, `dayEnd` and `maxMinutesPerDay`. Sending `windows`
+  with one of them, in `days` or in one entry of `days.dates`, returns 400. An
+  entry with `windows` replaces the hours of `days` for its date, and an entry with
+  one of the three fields replaces the `windows` of `days`; it then needs a `dayEnd`
+  or `maxMinutesPerDay` of its own. `departAt` is not used.
+- The list may be in any order and needs at least one window. Windows may touch but
+  not overlap. The first starts before 24:00, and all of them together span at most
+  24 hours, so `25:00` is one in the morning. Anything else returns 400. One window
+  is the same as `dayStart` and `dayEnd`.
+- `breakMinutes`: time off of at least that long is the break, and the day gets no
+  other. When all time off is shorter, the break is planned as on any day: after
+  the first stop finished in the second half of the time from the first start to the
+  last end, inside a window. Then `days[].break` is in the reply.
+- The arrival window of a stop holds for the moment its work starts: a stop that is
+  reached in time, but cannot start before its window closes, goes to another day.
+- A stop is `too-long` when its drive, its work or the drive back does not fit into
+  any window of a day.
+- With `fill:'front'` a stop fits into an earlier day when one of its windows has room
+  for it, so a day can keep time at the end of a window that no stop fits into.
+- The reply has the same fields. `days[].start` is the start of the first window,
+  and `end` is when the day is over. `waitMinutes` and `freeMinutes` count working
+  time only, so they leave out the time off. Between two stops, `arrive` can be
+  later than `depart` plus the drive, because the drive waited for the next window.
+- A client must negotiate `api.maps` 1.9.0 before it sends `windows`. An older
+  server ignores them, and returns 400 when there are no other hours.
+
 ### Free days, must-do dates and priority levels (api.maps 1.6.0)
 
 All of these fields are optional additions to `optimize`. A request without them
@@ -280,7 +329,8 @@ replaces `startDate` and `skipWeekdays`; sending both returns 400. An entry is
 }
 ```
 
-An entry may set `dayStart`, `dayEnd`, `maxMinutesPerDay` and `breakMinutes`. A
+An entry may set `dayStart`, `dayEnd`, `maxMinutesPerDay` and `breakMinutes`, or
+[`windows`](#several-windows-a-day-apimaps-190) instead of the first three. A
 field it leaves out keeps the value from `days`. A day ends at the earlier of
 `dayEnd` and `dayStart` plus `maxMinutesPerDay`. With `maxDays`, only the
 earliest dates are used. A repeated or invalid date returns 400, and so does an
@@ -433,6 +483,11 @@ With `days.fill:'front'` and listed free days, 51 stops took 0.9 to 1.2 seconds
 instead of 0.4 to 0.7 (medians), 200 took 1.0 to 1.8 instead of 0.6 to 1.3, and
 1,000 took 1.9 to 2.8 instead of 1.2 to 2.1.
 
+Two `windows` a day took about as long as one with the same working time: medians
+of 0.4 to 0.7 seconds for 51 stops, 0.8 to 1.2 for 200 and 1.4 to 2.3 for 1,000,
+against 0.4 to 0.8, 0.7 to 1.1 and 1.3 to 2.1. The plans needed up to 4 percent
+more days, because no drive or stop can go on past the end of a window.
+
 `budgetReached` was set in 1 of the 144 runs in the table. Larger requests, `tiered` with a
 fixed start, measured once: 1,000 stops took 1.7 seconds, 2,000 took 2.4, 4,000
 took 5.8 and 7,000 took 21.5. Version 1.7.0 took as long for the last three.
@@ -515,7 +570,8 @@ change. Authored scope includes `map.zoom`, `map.markerScale` and
 `map.markerBaseScale`. Use `var(--tt-map-marker-min-target,44px)` as actual marker
 button minimum dimensions to retain screen touch targets. Native top-layer menus
 and dialogs retain viewport positioning. Empty marker-anchor space leaves neighbouring controls and the map
-surface available for pointer input. Use native or authored action targets for
+surface available for pointer input, also over the inline `pointer-events: auto`
+that Mapbox GL writes on each anchor (1.44.1). Use native or authored action targets for
 marker interactions.
 
 The children of a `tt-mapbox` are its marker, drawn once for each point. This

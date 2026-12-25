@@ -20,7 +20,7 @@ export const LopuPositionSelect = (props: { size?: 'xs' | 'sm' }) => {
 				const next = normalizeLopuPosition(event.target.value);
 				setPosition(next);
 				lopu({
-					title: `Messages now pop up ${LOPU_POSITION_LABELS[next].toLowerCase()} ✨`,
+					type: 'toast:lopu-position', title: `Messages now pop up ${LOPU_POSITION_LABELS[next].toLowerCase()} ✨`,
 					description: 'Every Lopu note lands here from now on.',
 					status: 'success',
 					duration: 4000

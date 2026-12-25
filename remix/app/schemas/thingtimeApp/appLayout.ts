@@ -22,6 +22,7 @@ export const APP_REGIONS = {
 	'replica-sync': 'Offline copies',
 	'share-preview': 'Share previews',
 	'url-names': 'URL names',
+	'notice-mutes': 'Notifications turned off',
 	'copy-app': 'Copy an app',
 	'visual-settings': 'Visual settings',
 	'browser-extension': 'Browser extension bridge',

@@ -177,6 +177,11 @@ Return only the fields the page draws. A component compares its whole scope
 whenever it is drawn again, so a multi-megabyte result costs something on
 every change. Page large sets instead of loading them whole.
 
+Browser Action steps that read `GET /api/v1/things` at the same moment share one
+request, so a page of many small Components does not send one request per Thing.
+Nothing in the page changes for this. Each source still sends its own Action
+run, so one source that several Components read is better than one per Component.
+
 ### 9. Measure on a phone-speed CPU
 
 In Chrome DevTools set the CPU to a 4–6× slowdown. Type a word into each text

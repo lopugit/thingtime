@@ -433,7 +433,7 @@ export const SettingsContent = ({
 		// over and settings re-renders on it. Only a fully signed-out browser
 		// leaves for /login.
 		if (resp?.user) {
-			lopu({ title: `Logged out — switched to ${getUserMention(resp.user)} ✨`, status: 'success', duration: 6000 });
+			lopu({ type: 'toast:account-switched', title: `Logged out — switched to ${getUserMention(resp.user)} ✨`, status: 'success', duration: 6000 });
 			return;
 		}
 		lopu({ title: 'Logged out', status: 'success', duration: 6000 });

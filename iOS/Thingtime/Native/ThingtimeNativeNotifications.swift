@@ -15,6 +15,8 @@ final class ThingtimeNativeNotifications: NSObject {
     }
 
     private weak var webView: WKWebView?
+    // A tap that launched the app arrives before the page has loaded.
+    private var pendingPath: String?
     private var trustedOrigin: String?
     private var registrationStatus = "pending"
     private var phoneDeviceToken: String?
@@ -47,6 +49,10 @@ final class ThingtimeNativeNotifications: NSObject {
         trustedOrigin = rootURL.origin
         self.webView = webView
         attachmentUploader.attach(webView: webView)
+        if let path = pendingPath {
+            pendingPath = nil
+            navigateWebView(to: path)
+        }
         // Polling every 30 seconds kept the server busy while the app sat open
         // and untouched. APNs already triggers a refresh for each push, so only
         // check again when the user returns to the app.
@@ -97,7 +103,11 @@ final class ThingtimeNativeNotifications: NSObject {
     }
 
     private func navigateWebView(to path: String) {
-        guard let webView, let baseURL = webView.url, let url = URL(string: path, relativeTo: baseURL)?.absoluteURL else { return }
+        guard let webView, let baseURL = webView.url else {
+            pendingPath = path
+            return
+        }
+        guard let url = URL(string: path, relativeTo: baseURL)?.absoluteURL else { return }
         guard url.origin == baseURL.origin else { return }
         webView.load(URLRequest(url: url))
     }

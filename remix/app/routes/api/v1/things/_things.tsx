@@ -40,6 +40,7 @@ import {
 import { isCustomMongoEndpointActive } from '~/api/utils/mongodb/endpoint';
 import { parseCommentSort } from '~/api/utils/things/updownCore';
 import { thingIdForReference } from '~/api/utils/things/urlNames';
+import { thingQueries } from './thingQueries';
 import { sharedThingRead } from './sharedThingRead';
 import { readThingNumericSummary } from '~/api/utils/things/numericSummary';
 import { deleteOwnedChatArchive } from '~/api/utils/things/chatArchiveOwnerTransfer';
@@ -105,7 +106,9 @@ const csv = (value: string | null): string[] =>
 // fenced to the app's own namespace (root appId stamp + audience acl +
 // author-liveness — apps/namespace.ts), so an app sees its slice of the
 // user's Thingtime and nothing else.
-export const loader = async ({ request }: { request: Request }) => {
+export const loader = async ({ request }: { request: Request }): Promise<Response> => {
+  // Before the actor: every read in it resolves its own, so a counted token use stays one per read.
+  if (new URL(request.url).searchParams.has('queries')) return thingQueries(request, loader);
   const actor = await resolveActor(request, { thingsScope: 'things.read' });
   if (actor instanceof Response) return actor;
   const user = actorUser(actor);

@@ -43,6 +43,7 @@ const REBUILDABLE_CACHE_PREFIXES = [
   'tt-explore-',
   'tt-messenger-msgs:',
   'tt-notif-history-',
+  'tt-notification-mutes:',
   'tt-page-source:',
   'tt-saved-',
   'tt-schema-things-',

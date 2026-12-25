@@ -69,7 +69,7 @@ export const Register = (props) => {
 
       if (r?.ok) {
         lopu({
-          title: `Welcome, ${r.user?.username || username}! 🎉`,
+          type: 'toast:welcome-back', title: `Welcome, ${r.user?.username || username}! 🎉`,
           description: 'Your account is ready. Check your email to verify it.',
           status: 'success',
           duration: 8000,

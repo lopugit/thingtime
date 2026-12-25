@@ -218,7 +218,7 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
     notifyConnectionOAuthReturn(connected, code);
     if (connected) {
       const label = connectedProviderLabel(connected, providers);
-      lopu({ title: label ? `Account linked via ${label} 🎉` : 'Account linked 🎉', status: 'success', duration: 6000 });
+      lopu({ type: 'toast:account-linked', title: label ? `Account linked via ${label} 🎉` : 'Account linked 🎉', status: 'success', duration: 6000 });
       refresh();
     } else if (failure) {
       lopu({ title: failure, status: 'error' });
@@ -260,7 +260,7 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
           );
           if (!active()) return;
           if (result?.status === 'linked') {
-            lopu({ title: 'Account linked via ' + provider.name, status: 'success' });
+            lopu({ type: 'toast:account-linked', title: 'Account linked via ' + provider.name, status: 'success' });
             void refresh();
           } else {
             lopu({ title: result ? oauthErrorMessage(result.code) || 'Could not finish sign-in' : 'Sign-in timed out. You can try again.', status: result ? 'error' : 'info' });
@@ -331,7 +331,7 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
     try {
       const resp = await api.v1.connections.connect({ provider: connecting.id, fields: fieldValues, named: namedCredential, expectedOwnerId: ownerId, expectedApiOrigin: apiOrigin });
       lopu({
-        title: resp.alreadyLinked
+        type: 'toast:account-linked', title: resp.alreadyLinked
           ? `Already connected to ${resp.connection?.account?.displayName} ✨`
           : `Connected to ${resp.connection?.account?.displayName} 🎉`,
         status: 'success',
@@ -358,7 +358,7 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
         writeLocalCache(connectionsCache, next);
         return next;
       });
-      lopu({ title: `Unlinked ${connection.account.displayName} 👋`, status: 'success', duration: 5000 });
+      lopu({ type: 'toast:account-unlinked', title: `Unlinked ${connection.account.displayName} 👋`, status: 'success', duration: 5000 });
     } catch (err: any) {
       if (!isCurrent()) return;
       setConnections(current => current.some(entry => entry.id === connection.id) ? current : [...current, connection]);
@@ -394,7 +394,7 @@ function ConnectionsSession({ origin, apiOrigin, native, ownerId, dataPlane, sco
     setYtBusy(true);
     try {
       const resp = await api.v1.connections.youtubeChannels({ add: channel });
-      lopu({ title: `Subscribed to ${channel.title} 📺`, status: 'success', duration: 5000 });
+      lopu({ type: 'toast:channel-subscribed', title: `Subscribed to ${channel.title} 📺`, status: 'success', duration: 5000 });
       setYtResults((current) => current.filter((entry) => entry.id !== channel.id));
       setConnections((current) => {
         const others = current.filter((entry) => entry.id !== resp.connection?.id);

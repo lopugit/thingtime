@@ -785,7 +785,7 @@ const AppsTab = () => {
       const resp: any = await api.v1.admin.revokeApp({ clientId: row.clientId, revoked: !row.revokedAt });
       if (resp?.ok) {
         lopu({
-          title: row.revokedAt ? `${row.name} restored` : `${row.name} suspended — all tokens revoked`,
+          type: 'toast:app-suspended', title: row.revokedAt ? `${row.name} restored` : `${row.name} suspended — all tokens revoked`,
           status: 'success',
           duration: 6000
         });

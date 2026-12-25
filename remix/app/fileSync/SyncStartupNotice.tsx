@@ -11,7 +11,7 @@ export function SyncStartupNotice({ ownerId, generation }: { ownerId: string; ge
   const started = (event: Event) => {
    const value = (event as CustomEvent).detail, identity = rootIdentity.read();
    if (!value || value.ownerId !== ownerId || value.generation !== generation || value.origin !== window.location.origin || identity.pending || identity.generation !== generation) return;
-   lopu({ description: 'Device File Syncing has been started for all configs', status: 'info' });
+   lopu({ description: 'Device File Syncing has been started for all configs', status: 'info', type: 'toast:file-sync-started' });
   };
   window.addEventListener(SYNC_STARTUP_STARTED_EVENT, started);
   return () => window.removeEventListener(SYNC_STARTUP_STARTED_EVENT, started);

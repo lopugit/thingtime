@@ -70,6 +70,7 @@ shape of a `WebpageBlock`'s `css` field.
 | `rowCopy`, `rowTitle`, `rowHint` | Title over one hint line. |
 | `disclosure`, `chevron`, `chevronOpen`, `disclosureBody` | The disclosure row. |
 | `buttonPrimary`, `buttonQuiet`, `buttonPlain`, `buttonPlainDanger`, `buttonDanger` | The button weights. |
+| `buttonAside` | A small grey option on a card (12px, `--tt-muted`, 32px tall), such as "Don't show again". On a wash, colour it `--tt-text`. |
 | `field` | Input, search and select. |
 | `fieldLabel`, `fieldValue` | A field of a Thing: a 12px tinted label over a 15px value. |
 | `fieldRows` | One wash behind a set of editable field rows. A compound field, used in edit mode only; it is not a section card. |

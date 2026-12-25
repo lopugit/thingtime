@@ -33,7 +33,7 @@ const page0 = `<!doctype html><title>Map marker overlap</title><meta name="viewp
 	.dark [aria-label="Places"] { background-color: #24272b; background-image: linear-gradient(35deg, transparent 49.6%, #363a40 49.6% 50.4%, transparent 50.4%), linear-gradient(-55deg, transparent 49.7%, #363a40 49.7% 50.3%, transparent 50.3%); }
 	.mapboxgl-canvas-container { position: absolute; inset: 0; } .mapboxgl-marker { position: absolute; top: 0; left: 0; }
 	.pin { display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0 6px; border: 2px solid #fff; border-radius: 16px; color: #fff; font: 600 13px system-ui; cursor: pointer; }
-	.draft { width: 70px; }
+	.draft { width: 70px; } .plain { box-sizing: border-box; } .plain:hover { outline: 2px solid; }
 	.pin { position: relative; } .name { position: absolute; top: calc(100% + 3px); left: 50%; translate: -50% 0; padding: 0 6px; border-radius: 7px; background: var(--tt-card, #fff); color: var(--tt-ink, #16161a); box-shadow: 0 0 0 1px var(--tt-border, #dcdce2); font: 600 11px/17px system-ui; white-space: nowrap; }
 	.mapboxgl-control-container > div { position: absolute; z-index: 2; pointer-events: none; } .mapboxgl-ctrl { pointer-events: auto; background: var(--tt-card, #fff); font: 11px/18px system-ui; padding: 0 5px; }
 	.mapboxgl-ctrl-top-right { top: 10px; right: 10px; } .mapboxgl-ctrl-bottom-right { right: 0; bottom: 0; } .mapboxgl-ctrl:has(button) { padding: 0; border-radius: 4px; box-shadow: 0 0 0 2px #0002; } .mapboxgl-ctrl button { display: block; width: 29px; height: 29px; border: 0; background: none; color: inherit; font-size: 18px; }
@@ -75,7 +75,7 @@ try {
 		page.setDefaultTimeout(30_000);
 		page.on('pageerror', (error) => errors.push(error.message));
 		await page.goto(`${origin}/p/overlap?${query}`);
-		await page.waitForFunction(() => window.overlapFixture.points.length === document.querySelectorAll('div[data-tt-map-point] button').length);
+		await page.waitForFunction(() => window.overlapFixture.points.length === document.querySelectorAll('div[data-tt-map-point] :is(button, .plain)').length);
 		await settle(page);
 		return page;
 	};
@@ -108,6 +108,42 @@ try {
 			assert.ok(member.left >= grid.left - 1 && member.right <= grid.right + 1 && member.top >= grid.top - 1 && member.bottom <= grid.bottom + 1, `${message}: a member leaves its grid`);
 	};
 
+	// A marker drawn small keeps its full-size box. That box lies over the next
+	// marker, on the map and in a grid, and must not take its pointer. What it
+	// draws does, also without a button.
+	for (const query of ['', '&overlap=group&spot', '&plain', '&plain&overlap=group&spot']) for (const size of ['desktop', 'phone']) {
+		const page = await open(`scale=0.25${query}`, size), name = `marker boxes let the pointer through ${size}${query}`;
+		const pins = await page.evaluate(() => [...document.querySelectorAll('div[data-tt-map-point]')].map((anchor) => {
+			const pin = anchor.querySelector('.pin'), at = pin.getBoundingClientRect(), x = (at.left + at.right) / 2, y = (at.top + at.bottom) / 2;
+			const boxes = [...document.querySelectorAll('div[data-tt-map-point]')].filter((other) => {
+				const box = other.getBoundingClientRect();
+				return other !== anchor && box.left < x && x < box.right && box.top < y && y < box.bottom;
+			});
+			return { label: pin.getAttribute('aria-label') ?? pin.title, x, y, inGrid: !!anchor.closest('.tt-map-overlap-grid'), covered: boxes.length > 0, own: document.elementFromPoint(x, y)?.closest('.pin') === pin };
+		}));
+		// Without the option the tight group is drawn on top of itself.
+		const apart = pins.filter(({ label, inGrid }) => inGrid || ['Place 1', 'Place 4'].includes(label));
+		assert.equal(apart.length, query.includes('group') ? 6 : 2, name);
+		assert.ok(apart.every(({ covered }) => covered), `${name}: each centre lies in another marker's box`);
+		assert.deepEqual(apart.filter(({ own }) => !own).map(({ label }) => label), [], name);
+		// Left of Place 1's drawing, still in its box, is the map.
+		const first = apart.find(({ label }) => label === 'Place 1');
+		assert.deepEqual(await page.evaluate(({ x, y }) => {
+			const box = document.querySelector('div[data-tt-map-point*="\\"p1\\""]').getBoundingClientRect();
+			return [box.left < x && x < box.right && box.top < y && y < box.bottom, document.elementFromPoint(x, y).className];
+		}, { x: first.x - 10, y: first.y }), [true, 'mapboxgl-canvas-container'], name);
+		for (const { label, x, y } of apart) {
+			if (query.includes('plain')) {
+				await page.mouse.move(x, y);
+				assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.plain')].filter((node) => getComputedStyle(node).outlineStyle === 'solid').map(({ title }) => title)), [label], `${name}: hover`);
+				continue;
+			}
+			await page.mouse.click(x, y);
+			await page.waitForURL(new RegExp(`place=p${label.slice(6)}(&|$)`));
+		}
+		await page.context().close();
+	}
+
 	// A chosen point stands in the middle of what fitPadding leaves free.
 	for (const [query, x, y] of [['', 0.5, 0.5], ['&percent', 0.5, 0.32]]) for (const size of ['desktop', 'phone']) {
 		const page = await open(`focus${query}`, size), name = `a chosen point ${size}${query}`;
@@ -122,9 +158,10 @@ try {
 	}
 
 	// Without the option, and with "allow", a map draws what it drew before the
-	// option existed: this markup is from the commit before it (8de2bfdc9c). A
+	// option existed: this markup is from the commit before it (8de2bfdc9c), with
+	// the pointer-events that the stand-in now writes as the SDK does. A
 	// child with some other part still draws in each marker.
-	const before = '<div class="mapboxgl-canvas-container"><div data-tt-map-point="[&quot;&quot;,&quot;p1&quot;]" class="mapboxgl-marker" style="--tt-map-marker-scale: 1; transform: translate(89.2225px, 467.564px) translate(-50%, -50%);">' +
+	const before = '<div class="mapboxgl-canvas-container"><div data-tt-map-point="[&quot;&quot;,&quot;p1&quot;]" class="mapboxgl-marker" style="--tt-map-marker-scale: 1; transform: translate(89.2225px, 467.564px) translate(-50%, -50%); pointer-events: auto;">' +
 		'<div data-tt-map-marker-visual="" style="--tt-map-marker-min-target: 44px; transform: scale(1); transform-origin: center center;">' +
 		'<button type="button" data-tt-action="$ui" data-tt-action-inputs="{&quot;op&quot;:&quot;query&quot;,&quot;params&quot;:{&quot;place&quot;:&quot;p1&quot;}}" aria-label="Place 1" class="pin" style="background: rgb(180, 85, 45);"><span>1</span></button>' +
 		'<i>note 1</i></div></div></div>';

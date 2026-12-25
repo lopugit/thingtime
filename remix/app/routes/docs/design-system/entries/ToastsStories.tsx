@@ -1,6 +1,7 @@
 import React from 'react';
 import { Box, Button, Flex, Text } from '@chakra-ui/react';
 
+import { DontShowAgain } from '~/components/Notifications/DontShowAgain';
 import { useLopu } from '~/components/Lopu/useLopu';
 import { normalizeLopuMessage } from '~/components/Lopu/lopuMessage';
 import { RAINBOW, RAINBOW_PALETTE } from '~/theme/rainbow';
@@ -55,6 +56,7 @@ const LopuCard = (props: {
 	thinking?: boolean;
 	streamingCaret?: boolean;
 	ring?: boolean;
+	turnOff?: boolean;
 }) => (
 	<Box
 		p="2px"
@@ -132,6 +134,11 @@ const LopuCard = (props: {
 					{props.description}
 				</Text>
 			)}
+			{props.turnOff && (
+				<Flex mt={1} mb={-1.5} ml={-2}>
+					<DontShowAgain about={props.title || ''} onPress={() => {}} />
+				</Flex>
+			)}
 			{props.ring && <StaticRing />}
 		</Box>
 	</Box>
@@ -143,6 +150,7 @@ const AnatomyStory = () => (
 			title="Theme saved ✨"
 			description="Your custom theme is live on every device signed into this account."
 			ring
+			turnOff
 		/>
 		<Text fontSize="xs" color="var(--tt-muted, #9a9aa6)" fontFamily={MONO} maxWidth="480px">
 			2px RAINBOW gradient frame (p=&quot;2px&quot; wrapper) · --tt-card inner at calc(--tt-radius-xl − 2px) ·

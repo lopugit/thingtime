@@ -367,7 +367,7 @@ export const SchemaThingFormBody = ({ source, onCreated, resetOnCreate = false }
       // — non-searchable builtin kinds (share/save/user/…) would dead-end on
       // a "not visible" toast
       lopu({
-        title: `Thing created with the ${source.name} schema ✨`,
+        type: 'toast:schema-thing-created', title: `Thing created with the ${source.name} schema ✨`,
         status: 'success',
         duration: 8000,
         ...(searchableSchemaSource(source) ? { link: { label: 'Find it on /search', href: schemaSearchPath(source) } } : {})

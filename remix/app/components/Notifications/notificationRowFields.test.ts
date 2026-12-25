@@ -61,3 +61,12 @@ test('notification row fields: a read note from Lopu with a rich body and the te
 	// Any other picture is not drawn.
 	assert.equal(notificationRowFields(base({ image: 'https://example.com/x.png' } as Partial<NotificationItem>)).image, '');
 });
+
+test('notification row fields: a row offers "Don\'t show again", or says it is off', () => {
+	const mute = { surface: 'notification' as const, type: 'comment', subType: null, actorId: 'u1' };
+	assert.deepEqual([notificationRowFields(base({})).canTurnOff, notificationRowFields(base({})).turnedOff], [true, false]);
+	assert.deepEqual([notificationRowFields(base({}), [mute]).canTurnOff, notificationRowFields(base({}), [mute]).turnedOff], [false, true]);
+	assert.equal(notificationRowFields(base({ actorId: 'u2' }), [mute]).canTurnOff, true);
+	const confirmation = notificationRowFields(base({ type: 'system-message', category: 'system', title: 'Turned off', noticeType: 'toast:turned-off' }));
+	assert.deepEqual([confirmation.canTurnOff, confirmation.turnedOff], [false, false]);
+});

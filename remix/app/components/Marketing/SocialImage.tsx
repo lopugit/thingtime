@@ -84,7 +84,7 @@ export const useSocialActions = () => {
 		async (text: string, label = 'Caption') => {
 			const ok = await copyText(text);
 			if (ok) {
-				lopu({ title: `${label} copied`, status: 'success', duration: 4000 });
+				lopu({ type: 'toast:copied', title: `${label} copied`, status: 'success', duration: 4000 });
 			} else {
 				lopu({
 					title: 'Clipboard blocked',

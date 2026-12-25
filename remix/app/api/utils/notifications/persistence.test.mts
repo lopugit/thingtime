@@ -9,6 +9,7 @@ let emails = 0;
 const lifetimes: Promise<unknown>[] = [];
 mock.module('@vercel/functions', { namedExports: { waitUntil: (task: Promise<unknown>) => lifetimes.push(task) } });
 const collection = {
+  findOne: async () => null, // nothing turned off
   insertOne: async (doc: any) => { stored.set(doc.shareId, doc); },
   insertMany: async (docs: any[]) => { docs.forEach(doc => stored.set(doc.shareId, doc)); },
   updateOne: async (_filter: any, update: any) => {

@@ -274,6 +274,7 @@ export const routeModules: Record<string, () => Promise<RouteModule>> = {
   'v1/mongodb/status-data': () => import('../../../app/routes/api/v1/mongodb/status-data/_status-data'),
   'v1/notifications': () => import('../../../app/routes/api/v1/notifications/_notifications'),
 	'v1/notifications/devices': () => import('../../../app/routes/api/v1/notifications/devices/_devices'),
+	'v1/notifications/mutes': () => import('../../../app/routes/api/v1/notifications/mutes/_mutes'),
 	'v1/notifications/email/unsubscribe': () => import('../../../app/routes/api/v1/notifications/email/unsubscribe/_unsubscribe'),
 	'v1/notifications/email/weekly-summary': () => import('../../../app/routes/api/v1/notifications/email/weekly-summary/_weekly-summary'),
   'v1/notifications/read': () => import('../../../app/routes/api/v1/notifications/read/_read'),
