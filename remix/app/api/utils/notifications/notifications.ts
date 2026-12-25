@@ -61,7 +61,7 @@ export type EmitNotificationInput = {
   // post for click-through when targetId is a comment/reaction subject
   postId?: string | null;
   preview?: string | null;
-  // system notes only — see emitSystemNotification
+  // A system note's headline (emitSystemNotification), or what another sender's notification is about.
   title?: string | null;
   href?: string | null;
   outcome?: 'ok' | 'error' | null;

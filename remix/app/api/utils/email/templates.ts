@@ -1,3 +1,5 @@
+import { isPersonNotification } from '~/schemas/notificationMutes';
+
 const htmlEscape = (value: string) =>
   value
     .replace(/&/g, '&amp;')
@@ -88,7 +90,7 @@ export const renderNewUserAdminNotificationTemplate = ({
 export type NotificationEmailInput = {
   type: string;
   actorName: string | null;
-  // system notes: the headline IS the subject + first line
+  // system notes: the headline IS the subject + first line; every other type names its sender
   headline?: string | null;
   preview?: string | null;
   // click-through target (the post, or the actor's profile)
@@ -98,7 +100,11 @@ export type NotificationEmailInput = {
   unsubscribeUrl?: string;
 };
 
-const NOTIFICATION_EMAIL_COPY: Record<string, { subject: (actor: string) => string; line: (actor: string) => string }> = {
+type NotificationEmailCopy = { subject: (actor: string, headline?: string | null) => string; line: (actor: string, headline?: string | null) => string };
+const askedAbout = (actor: string, headline?: string | null) => `${actor} has a question ${headline ? `about “${headline}”` : 'for you'}`;
+
+const NOTIFICATION_EMAIL_COPY: Record<string, NotificationEmailCopy> = {
+  question: { subject: askedAbout, line: (actor, headline) => `${askedAbout(actor, headline)}.` },
   'chat-message': {
     subject: actor => `${actor} sent you a message on Thingtime`,
     line: actor => `${actor} sent you a private message. Open Thingtime to read it.`
@@ -207,12 +213,13 @@ export const renderNotificationEmailTemplate = ({
   unsubscribeUrl
 }: NotificationEmailInput) => {
   const actor = actorName || 'Someone';
-  const copy = NOTIFICATION_EMAIL_COPY[type] || {
+  const copy: NotificationEmailCopy = NOTIFICATION_EMAIL_COPY[type] || {
     subject: (name: string) => `${name} — new activity on Thingtime 🔔`,
     line: (name: string) => `${name} did something that landed in your notifications.`
   };
-  const subject = headline || copy.subject(actor);
-  const line = headline || copy.line(actor);
+  const own = isPersonNotification(type) ? null : headline;
+  const subject = own || copy.subject(actor, headline);
+  const line = own || copy.line(actor, headline);
   const footer = emailFooter({ settingsUrl, unsubscribeUrl });
   return {
     subject,

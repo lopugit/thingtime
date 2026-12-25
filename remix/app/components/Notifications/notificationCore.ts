@@ -58,6 +58,7 @@ export const NOTIFICATION_TYPE_META: Record<NotificationType, { emoji: string; l
   reaction: { emoji: '🤣', label: 'Reactions', hint: 'Reactions on your posts and comments' },
   share: { emoji: '🔁', label: 'Shares', hint: 'Your posts get reposted' },
   mention: { emoji: '📣', label: 'Mentions', hint: 'Someone @mentions you in a post, comment or chat message — chat mentions ring even in muted chats' },
+  question: { emoji: '❓', label: 'Questions for you', hint: 'An agent or another feature asks you something and waits for the answer — email is opt-in' },
   groups: { emoji: '👥', label: 'Groups', hint: 'Group activity — ready for when groups arrive ✨' },
   'action-run': {
     emoji: '⚡',
@@ -94,7 +95,7 @@ export const notificationCategory = (item: Pick<NotificationItem, 'type' | 'cate
 
 export const isSystemNotification = (item: Pick<NotificationItem, 'type' | 'category'>) => notificationCategory(item) === 'system';
 
-export const notificationVerb = (item: Pick<NotificationItem, 'type' | 'preview'>): string => {
+export const notificationVerb = (item: Pick<NotificationItem, 'type' | 'preview' | 'title'>): string => {
   switch (item.type) {
     case 'chat-message':
       return 'sent you a message';
@@ -119,6 +120,8 @@ export const notificationVerb = (item: Pick<NotificationItem, 'type' | 'preview'
       return 'reposted your post';
     case 'mention':
       return 'mentioned you';
+    case 'question':
+      return item.title ? `has a question about “${item.title}”` : 'has a question for you';
     case 'action-run':
       return 'ran an action';
     case 'recording-reminder':
