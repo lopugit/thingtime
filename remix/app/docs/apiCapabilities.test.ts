@@ -463,7 +463,7 @@ test('Console diagnostic correction publishes a compatible reply patch on both m
  const endpoint = apiEndpointDocs.find(entry => entry.id === 'lopu-chats-reply');
  assert.match(endpoint?.detail || '', /Version 1\.23\.2.*fixed safe diagnostics/);
  for (const version of [createApiCapabilitiesManifest().features['api.lopu-chats-reply'], thingtimeCapabilityManifest('https://thingtime.test').features['api.lopu-chats-reply'].version]) {
-  assert.equal(version, '1.30.0'); assert.equal(capabilitySatisfies(version, '1.23.1'), true);
+  assert.equal(version, '1.30.1'); assert.equal(capabilitySatisfies(version, '1.23.1'), true);
   assert.equal(capabilitySatisfies('1.23.1', '1.23.2'), false); assert.equal(capabilitySatisfies('2.0.0', '1.23.2'), false);
  }
 });
@@ -472,7 +472,7 @@ test('packaged Claude Workflow replies publish a compatible runtime correction',
   const endpoint = apiEndpointDocs.find((entry) => entry.id === 'lopu-chats-reply');
   assert.match(endpoint?.detail || '', /Version 1\.14\.2.*Claude runtime availability/);
   for (const version of [createApiCapabilitiesManifest().features['api.lopu-chats-reply'], thingtimeCapabilityManifest('https://thingtime.test').features['api.lopu-chats-reply'].version]) {
-    assert.equal(version, '1.30.0');
+    assert.equal(version, '1.30.1');
     for (const minimum of ['1.14.0', '1.14.1', '1.14.2', '1.15.0']) assert.equal(capabilitySatisfies(version, minimum), true);
   }
   for (const unsupported of [undefined, '1.14.1', '2.0.0']) assert.equal(capabilitySatisfies(unsupported, '1.15.0'), false);
@@ -482,7 +482,7 @@ test('reasoning-preserving native GPT-5.6 Sol replies publish a compatible patch
   const endpoint = apiEndpointDocs.find((entry) => entry.id === 'lopu-chats-reply');
   assert.match(endpoint?.detail || '', /Version 1\.14\.1.*Responses transport/);
   for (const version of [createApiCapabilitiesManifest().features['api.lopu-chats-reply'], thingtimeCapabilityManifest('https://thingtime.test').features['api.lopu-chats-reply'].version]) {
-    assert.equal(version, '1.30.0');
+    assert.equal(version, '1.30.1');
     assert.equal(capabilitySatisfies(version, '1.14.0'), true);
     assert.equal(capabilitySatisfies(version, '1.14.1'), true);
   }
