@@ -1,5 +1,6 @@
 import { requireThingtimeCapability } from '~/api/utils/capabilities/requireCapability.client';
 import { EXPECTED_DATA_PLANE_HEADER } from '~/utils/dataPlane';
+import { readThingsTogether } from '~/hooks/thingReadBatch';
 import { EXPECTED_ACTOR_HEADER } from '~/api/utils/auth/expectedActor';
 import { actionHttpEndpoint, type PreparedBrowserAction } from '~/schemas/browserActions';
 import type { BrowserActionHost } from './browserActionRuntime';
@@ -34,12 +35,15 @@ export function createBrowserActionHost(
 			if (!['string', 'number', 'boolean'].includes(typeof value)) throw new Error('Query values must be text, numbers or booleans');
 			query.set(key, String(value));
 		}
-		const response = await transport(`${step.path}${query.size ? `?${query}` : ''}`, {
-			method: step.method, credentials: 'same-origin', redirect: 'error', cache: 'no-store', signal,
-			headers: { Accept: 'application/json', 'Content-Type': 'application/json', [EXPECTED_ACTOR_HEADER]: id,
-				...(scope?.expectedDataPlane ? { [EXPECTED_DATA_PLANE_HEADER]: scope.expectedDataPlane } : {}) },
-			...(step.body === undefined ? {} : { body: JSON.stringify(step.body) })
-		});
+		const headers = { Accept: 'application/json', 'Content-Type': 'application/json', [EXPECTED_ACTOR_HEADER]: id,
+			...(scope?.expectedDataPlane ? { [EXPECTED_DATA_PLANE_HEADER]: scope.expectedDataPlane } : {}) };
+		// A page's sources start together and mostly read Things, so those reads share requests.
+		const response = step.method === 'GET' && step.path === '/api/v1/things' && step.body === undefined
+			? await readThingsTogether({ query: Object.fromEntries(query), headers, signal, transport, requireCapability })
+			: await transport(`${step.path}${query.size ? `?${query}` : ''}`, {
+				method: step.method, credentials: 'same-origin', redirect: 'error', cache: 'no-store', signal, headers,
+				...(step.body === undefined ? {} : { body: JSON.stringify(step.body) })
+			});
 		assertIdentity(id);
 		const data = await readActionResponse(response, step.maxResultBytes, signal);
 		assertIdentity(id);
