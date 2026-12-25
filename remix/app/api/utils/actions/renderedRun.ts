@@ -65,15 +65,20 @@ const isId = (value: unknown): value is string => typeof value === 'string' && !
 export const drawnWaits = (root: string, documents: string[]): ReviewNeeded =>
 	reviewNeeded(`/thing/${encodeURIComponent(root)}`, documents, 'This page or something that it draws has changes that you have not approved.');
 
+/** From this day a run from drawn content names its page or what was drawn, also from
+ * an older client. Set it to 7 days after the web release and the Mac release that
+ * send it are both out. */
+const NAMED_FROM: Date | null = null;
+
 /** The refusal of a run that starts from drawn content, or null. */
-export const renderedRunRefusal = async (viewer: NonNullable<Viewer>, body: { source?: unknown; page?: unknown; appData?: unknown; drawn?: unknown; executionVersion?: unknown }): Promise<Fail | ReviewNeeded | null> => {
+export const renderedRunRefusal = async (viewer: NonNullable<Viewer>, body: { source?: unknown; page?: unknown; appData?: unknown; drawn?: unknown; executionVersion?: unknown }, clock = { now: Date.now(), from: NAMED_FROM }): Promise<Fail | ReviewNeeded | null> => {
 	const { page, drawn } = body, rendered = body.source === 'component' || body.appData === true;
 	const own = async (id: string) => (await getThingsCollection()).findOne({ shareId: id, ownerId: { $in: [viewer.id, 'system'] } } as any) as unknown as Promise<ThingDoc | null>;
 	if (drawn === undefined) {
 		if (!rendered) return null;
 		if (typeof body.executionVersion === 'string' && capabilitySatisfies(body.executionVersion, RENDERED_RUN_VERSION)) return fail(400, 'A run from a page or a Component names what was drawn');
 		// A client from before this rule. One that names no page cannot be checked.
-		if (typeof page !== 'string') return null;
+		if (typeof page !== 'string') return clock.from && clock.now >= clock.from.getTime() ? fail(409, 'Reload or update Thingtime, then try again.') : null;
 		const root = await own(page);
 		if (!root) return drawnWaits(page, [page]);
 		const docs = await documentsOf(viewer, root, own);
