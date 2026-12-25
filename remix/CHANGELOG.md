@@ -13,6 +13,10 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 > When you make a manual change, add a bullet under `[Unreleased]` ending with
 
+- 2026-12-26: **Browser Actions run on the home database.** With another database
+  selected, a run answers 409 and asks for the home database. Server Actions run
+  on both (`api.actions-run` 1.56.1). — Claude (AI)
+
 - 2026-12-26: **A Builder list keeps its place when its view is shown again.**
   Put `"data-tt-keep-scroll": "<name>"` on the element that scrolls. When the
   page shows the list again, after a detail view or a form, it goes back to
