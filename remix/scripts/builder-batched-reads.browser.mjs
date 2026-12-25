@@ -45,7 +45,7 @@ const pageId = await create('webpage', { name: 'Batched reads', pageKey: usernam
 // One batched read gives each caller exactly what its single reads give: same status, same text, same Things.
 const owner = cookie;
 const things = {};
-for (const [name, acl] of Object.entries({ private: ['tt:user'], public: ['tt:public'], hidden: ['tt:hidden', 'tt:user'] }))
+for (const [name, acl] of Object.entries({ private: ['tt:user'], public: ['tt:all', 'tt:user'], hidden: ['tt:hidden', 'tt:user'] }))
 	things[name] = (await api('/api/v1/things', { thingtime: ['data'], acl, crystal: { title: name } })).data.thing;
 const token = async options => (await api('/api/v1/tokens', { name: 'Batch check', scopes: ['things.read'], ...options })).data.token;
 const reader = await token({}), counted = await token({ maxUses: 2 }), writer = await token({ scopes: ['things.create'] });
