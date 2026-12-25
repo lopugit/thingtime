@@ -119,11 +119,12 @@ const across = window.innerWidth < 600 ? [6, 9] : [11, 16];
 // Six stops share a corner and some neighbours stand so close that their names meet.
 const names = ['Harbour', 'Old Mill', 'Station Square', 'Rose Garden', 'North Gate', 'Bakery Lane', 'Museum', 'Ferry Steps', 'Upper Meadow', 'Market Hall', 'Chapel Hill', 'Lighthouse', 'Willow Bend', 'Clock Tower', 'Quarry Road', 'Fountain Court', 'East Pier', 'Orchard Way', 'Stone Bridge', 'Library'];
 const narrow = window.innerWidth < 600;
-const named = () => names.map((name, index) => {
+const named = () => { let last = [0, 0]; return names.map((name, index) => {
 	const at = index + 1, corner = [3, 6, 9, 10, 12, 17].indexOf(at), column = index % (narrow ? 4 : 5), row = Math.floor(index / (narrow ? 4 : 5));
-	const [x, y] = corner >= 0 ? [(narrow ? -70 : -60) + (corner % 3) * 9, 20 + Math.floor(corner / 3) * 9] : narrow ? [-140 + column * 84 + random() * 22, -260 + row * 116 + random() * 40] : [-440 + column * 200 + (row % 2) * 90 + random() * 60, -230 + row * 124 + random() * 60];
+	const [x, y] = corner >= 0 ? [(narrow ? -70 : -60) + (corner % 3) * 9, 20 + Math.floor(corner / 3) * 9] : index % 4 === 3 ? [last[0] + 46, last[1] + 12] : narrow ? [-140 + column * 84 + random() * 22, -260 + row * 116 + random() * 40] : [-440 + column * 200 + (row % 2) * 90 + random() * 60, -230 + row * 124 + random() * 60];
+	last = [x, y];
 	return place(at, x, y, { label: name, selected: at === 14 });
-}).sort((a, b) => (Number(a.markerLabel) * 7) % 23 - (Number(b.markerLabel) * 7) % 23);
+}).filter(({ markerLabel }) => !narrow || markerLabel !== '11').sort((a, b) => (Number(a.markerLabel) * 7) % 23 - (Number(b.markerLabel) * 7) % 23); };
 fixture.points = search.has('named') ? named() : search.has('plan') ? [...spread(51, across[0], 1).map((point, index) => ({ ...point, selected: index === 20 })), ...spread(100, across[1], 101, { markerLabel: '\u00b7', color: '#7d8597' }).map((point, index) => ({ ...point, label: `Address ${index + 1}` }))] : search.has('four') ? [place(1, -200, 0), place(2, -180, 0), place(3, 0, 0), place(4, 300, 0)] : count ? Array.from({ length: count }, (_, index) => place(index + 1, (random() - 0.5) * 1100, (random() - 0.5) * 560)) : [
 	// The tight group is numbered 11 and up; the others stand alone.
 	...Array.from({ length: tight }, (_, index) => place(11 + index, edge + (search.has('spot') ? 0 : (index % 3) * 9 - 9), search.has('spot') ? 0 : Math.floor(index / 3) * 9 - 9)),

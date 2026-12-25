@@ -191,7 +191,7 @@ test('editable images reuse bounded PNG thumbnails while arbitrary blob/data URL
 });
 
 test('private hydration markers are inert names and cannot introduce an image source', () => {
-  for (const prop of ['data-tt-private-control', 'data-tt-private-text']) assert.ok(ALLOWED_PROPS.has(prop));
+  for (const prop of ['data-tt-private-control', 'data-tt-private-text', 'data-tt-map-overlap-label']) assert.ok(ALLOWED_PROPS.has(prop));
   assert.equal(ALLOWED_PROPS.has('data-tt-private-image'), false);
   const markup = renderToStaticMarkup(React.createElement(HtmlBlockElement, { tag: 'input', attributes: { name: 'private-field', 'data-tt-private-control': '' }, editorProps: {}, children: null }));
   assert.match(markup, /data-tt-private-control=""/);
