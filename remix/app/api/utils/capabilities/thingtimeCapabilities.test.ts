@@ -14,7 +14,7 @@ test('combined gateway budget and handover corrections retain the conditional ma
   const active = createApiCapabilitiesManifest().features;
   const origin = thingtimeCapabilityManifest('https://gateway.example').features;
   for (const [id, version] of Object.entries({
-    'api.environment-gateway': '1.4.0',
+    'api.environment-gateway': '1.4.1',
     'api.admin-ci-deployment-profiles': '1.1.0',
     'api.integration-ci-deployment-profiles': '1.1.0'
   })) {
