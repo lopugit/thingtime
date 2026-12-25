@@ -8063,8 +8063,8 @@ clientId>` (tt:all, other apps, other users, exclusions) 400s; an
       already-completed delete succeeds, while users' namespace data and
       protected app-storage counters remain browseable/reconcilable.
 - [ ] Run `node scripts/verify-app-storage.mjs <local base URL>` against a
-      disposable local database: all 30 app-manager + registered-ledger checks
-      pass for two users, including owner plan/default/single/bulk/reset flows,
+      disposable local database: all app-manager + registered-ledger checks
+      pass for two users, one of whom gets an allowance before saving anything, including owner plan/default/single/bulk/reset flows,
       authorization, same-key CAS races, and first-party owner updates/deletes.
       The script refuses non-local URLs so it cannot seed verification accounts
       into production by accident.
