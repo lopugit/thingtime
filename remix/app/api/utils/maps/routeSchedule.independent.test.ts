@@ -66,6 +66,39 @@ test('a valid plan has no violations', () => {
 	assert.deepEqual(verifySchedulePlanIndependently(input, { orderedStopIds: ['s0', 's1', 's2'], schedule: reply().schedule.slice(0, 3).map(({ day, date, ...visit }) => visit) }, { travel }), []);
 });
 
+test('days that stay: the next day starts at the last stop, and only the last day with visits drives back', () => {
+	const input = (): ScheduleInput => ({
+		stops: [{ id: 's0', coordinates: [0, 0] }, { id: 's1', coordinates: [60, 0], serviceMinutes: 60 }, { id: 's2', coordinates: [90, 0], serviceMinutes: 60 }],
+		days: { windows: [{ start: '08:00', end: '10:00' }, { start: '14:00', end: '17:00' }], breakMinutes: 30, dates: ['2027-01-04', '2027-01-05'], continueFromLastStop: [0, 1] }
+	});
+	const plan = () => ({
+		orderedStopIds: ['s0', 's1', 's2'],
+		schedule: [
+			{ id: 's0', day: 0, date: '2027-01-04', arrive: '08:00', start: '08:00', depart: '08:00' },
+			{ id: 's1', day: 0, date: '2027-01-04', arrive: '09:00', start: '09:00', depart: '10:00' },
+			{ id: 's2', day: 1, date: '2027-01-05', arrive: '08:30', start: '08:30', depart: '09:30' }
+		],
+		legs: [{ from: 's0', to: 's1', day: 0, travelMinutes: 60 }, { from: 's1', to: 's2', day: 1, travelMinutes: 30 }, { from: 's2', to: 's0', day: 1, travelMinutes: 90 }],
+		days: [
+			{ index: 0, date: '2027-01-04', stopIds: ['s0', 's1'], start: '08:00', end: '10:00' },
+			{ index: 1, date: '2027-01-05', from: 's1' as string | undefined, stopIds: ['s2'], start: '08:00', end: '15:30' }
+		]
+	});
+	const check = (change: (request: ScheduleInput, reply: ReturnType<typeof plan>) => void) => {
+		const [request, answer] = [input(), plan()];
+		change(request, answer);
+		return verifySchedulePlanIndependently(request, answer, { travel }).map(({ stopId, constraint }) => `${stopId} ${constraint}`);
+	};
+	assert.deepEqual(check(() => {}), []);
+	assert.deepEqual(check((_, reply) => { delete reply.days[1].from; }), ['s1 start-point']);
+	assert.deepEqual(check((_, reply) => { reply.legs.splice(1, 0, { from: 's1', to: 's0', day: 0, travelMinutes: 60 }); }), ['s0 start-point']);
+	assert.deepEqual(check((_, reply) => { reply.legs.pop(); }), ['s1 start-point']);
+	// Not listed: day 0 has to drive back, and day 1 starts at the start point again.
+	assert.ok(check(request => { request.days!.continueFromLastStop = [1]; }).includes('s0 start-point'));
+	// A day that may not go on past its first window.
+	assert.ok(check(request => { request.days!.windows = [{ start: '08:00', end: '10:00' }]; }).includes('s2 hours'));
+});
+
 test('one broken promise gives exactly that violation', () => {
 	type Change = Parameters<typeof broken>[0];
 	const cases: [string, string, string, RegExp, Change][] = [
