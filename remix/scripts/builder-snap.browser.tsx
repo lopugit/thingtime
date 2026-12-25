@@ -23,7 +23,7 @@ const other = { tag: 'header', props: { style: { position: 'absolute', top: 0, l
 ] };
 const render = location.search.includes('drawer') ? snapDrawerExample : snapSheetExample;
 const blocks = [
-	{ id: 'other', type: 'component', component: 'other' },
+	{ id: 'other', type: 'component', component: 'other', css: { position: 'absolute', width: '100%' } },
 	{ id: 'example', type: 'component', component: 'example', source: { action: 'list-places' } }
 ] as any;
 const componentsByRef = { example: { id: 'example', crystal: { name: 'Example', render } }, other: { id: 'other', crystal: { name: 'Other', render: other } } } as any;

@@ -113,9 +113,11 @@ const createSnap = (element: HTMLElement, latest: () => { snap: Snap | null; run
 	const property = () => (vertical() ? 'height' : 'width');
 	const position = (event: PointerEvent) => (vertical() ? event.clientY : event.clientX);
 
+	// Held values are !important, so that a page writing the very same value still
+	// shows: that clears the mark. Not transform: !important would beat the settle.
 	const put = (name: string, value: string) => {
 		if (!hold!.page.has(name)) hold!.page.set(name, element.style.getPropertyValue(name));
-		element.style.setProperty(name, value);
+		element.style.setProperty(name, value, name === 'transform' ? '' : 'important');
 		hold!.own.set(name, element.style.getPropertyValue(name));
 	};
 	const giveBack = (name: string) => element.style.setProperty(name, hold!.page.get(name) ?? '');
@@ -332,9 +334,10 @@ const createSnap = (element: HTMLElement, latest: () => { snap: Snap | null; run
 			if (hold)
 				for (const [name, own] of hold.own) {
 					const now = element.style.getPropertyValue(name);
-					if (now === own) continue;
+					const marked = name === 'transform' || element.style.getPropertyPriority(name) === 'important';
+					if (now === own && marked) continue;
 					hold.page.set(name, now);
-					element.style.setProperty(name, own);
+					element.style.setProperty(name, own, name === 'transform' ? '' : 'important');
 				}
 			const before = at;
 			at = snap && !snap.disabled ? snap.at : undefined;

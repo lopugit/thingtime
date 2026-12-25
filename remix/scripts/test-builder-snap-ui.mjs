@@ -133,11 +133,11 @@ try {
 	// The empty copies used to measure the stops come and go once, beside the sheet.
 	assert.deepEqual(during, ['DIV childList null', 'sheet attributes data-tt-snap-moving', 'sheet attributes style']);
 	assert.equal(await page.evaluate(() => window.changed.filter((entry) => entry.includes('childList')).length) <= 4, true, 'measured once');
-	assert.deepEqual([await text('.roll'), await text('.stop')], [roll, 'Size: '], 'no other Component draws, no state is written');
+	assert.deepEqual([await text('.roll'), await text('.stop')], [roll, 'Size:'], 'no other Component draws, no state is written');
 	await page.waitForTimeout(PAUSE);
 	await touch('touchEnd');
 	await settled(box, at(429), 'a slow release goes to the nearest stop, here where it was');
-	assert.deepEqual([await text('.roll'), await text('.stop')], [roll, 'Size: '], 'the stop did not change, so nothing ran');
+	assert.deepEqual([await text('.roll'), await text('.stop')], [roll, 'Size:'], 'the stop did not change, so nothing ran');
 	assert.equal(await page.locator('[data-tt-snap] ul').evaluate((node) => node.scrollTop), 200, 'the list keeps its place');
 
 	// Past the last stop: a third. 429 - 451 = -22, which is 100 past 78.
