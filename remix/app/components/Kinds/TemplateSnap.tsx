@@ -132,9 +132,8 @@ const createSnap = (element: HTMLElement, latest: () => { snap: Snap | null; run
 	const measure = (stops: SnapSpec['stops']): number[] | null => {
 		if (!stops.every((stop) => CSS.supports(property(), stop.size))) return null;
 		const copies = stops.map((stop) => {
+			// The copies keep id and attributes so the page's own rules size them; they leave again before anything can observe them.
 			const copy = element.cloneNode(false) as HTMLElement;
-			// A copy is no link target, no snap element and no control.
-			for (const name of ['id', 'data-tt-snap', 'data-tt-action']) copy.removeAttribute(name);
 			for (const [name, value] of [[property(), stop.size], ['flex', 'none'], ['transform', 'none'], ['transition', 'none'], ['animation', 'none'], ['visibility', 'hidden']]) copy.style.setProperty(name, value);
 			return copy;
 		});
