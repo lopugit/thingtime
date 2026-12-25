@@ -104,9 +104,14 @@ export const revealRequested = (value: unknown): boolean =>
 export const useReveal = (ref: React.RefObject<Element | null>, value: unknown, enabled: boolean, options: { behavior?: unknown; block?: unknown } = {}): void => {
 	const behavior = options.behavior;
 	const block = options.block;
+	const before = React.useRef(value);
 	React.useLayoutEffect(() => {
+		const changed = before.current !== value;
+		before.current = value;
 		if (!enabled || !revealRequested(value) || topLayerHeld()) return;
-		stopKeptScroll(ref.current);
+		// A selection that changes wins over a list on its way back to a remembered position
+		// (keepScroll.ts). One that was already there when its row was drawn does not.
+		if (changed) stopKeptScroll(ref.current);
 		ref.current?.scrollIntoView({ behavior: behavior === undefined ? 'auto' : scrollBehavior(behavior), block: scrollBlock(block, 'nearest'), inline: 'nearest' });
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- ref is stable; reveal again only when the bound value changes
 	}, [enabled, value]);
