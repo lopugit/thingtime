@@ -96,7 +96,7 @@ export const QuietDisclosure = (props: {
 	);
 };
 
-export type QuietButtonWeight = 'buttonPrimary' | 'buttonQuiet' | 'buttonPlain' | 'buttonPlainDanger' | 'buttonDanger';
+export type QuietButtonWeight = 'buttonPrimary' | 'buttonQuiet' | 'buttonPlain' | 'buttonPlainDanger' | 'buttonAside' | 'buttonDanger';
 
 export const QuietButton = (
 	props: { weight: QuietButtonWeight; css?: Overrides; children: React.ReactNode } & Omit<

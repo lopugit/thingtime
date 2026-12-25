@@ -1576,6 +1576,16 @@ sorts by itself. The id of a Thing that gives way answers after the name. With
 unmarked Action, Component, schema or page. Tests:
 `webpages/nameRanking.integration.test.ts`, `auth/tokenNames.integration.test.ts`.
 
+`api.notifications-mutes` 1.0.0 (`GET`, `POST` and `DELETE /api/v1/notifications/mutes`,
+service `notifications/mutes.ts`): what an account turned off with "Don't show again".
+Each mute is a protected, owner-only `notification-mute` Thing, unique per owner,
+type, sub type and person through `uniqueKeys`. The bell, its count, push and push
+retries leave out a match (`api.notifications-list` 1.11.0); `history=1` keeps it. A
+whole-type mute moves the push switch too (`api.notifications-settings` 1.11.0), and
+`api.notifications-record` 1.1.0 saves a toast's identity. Guard: the full account
+session, as in the settings route. Tests: `notifications/mutes.test.mts` and
+`test:notification-mutes:browser`.
+
 `api.thing-url-names` 1.0.0 (`/api/v1/things/url-names`, with `api.things` 1.90.0
 and `api.webpages-resolve` 1.40.0): names in the address of a Thing. A single read
 and a page lookup accept `<name>` or `<username>/<name>` in `id`; every other

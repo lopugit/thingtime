@@ -1,6 +1,7 @@
 import { subscribeBackgroundRefresh } from '~/hooks/backgroundRefresh';
 import React from 'react';
 import { useLocation } from 'react-router';
+import { chatPath } from '~/utils/notificationDestination';
 
 import { useLopu } from '../Lopu/useLopu';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
@@ -78,8 +79,14 @@ export const MessengerNotifications = () => {
             title: `💬 ${from}${chat.chatType === 'dm' ? '' : ` in ${where}`}`,
 						description: last.systemType ? undefined : last.text.slice(0, 120) || (last.attachmentCount ? '📎 Attachment' : undefined),
             status: 'info',
+            // The same key as the server's chat-message notification, so one
+            // "Don't show again" covers this toast, the bell and the push.
+            type: 'chat-message',
+            subType: chat.id,
+            actorId: last.authorId,
+            actorName: from,
             duration: 8000,
-            link: { label: 'Open chat', href: `/messages?chat=${chat.id}` }
+            link: { label: 'Open chat', href: chatPath(chat.id) }
           });
         }
         primedRef.current = true;

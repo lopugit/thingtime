@@ -9,6 +9,10 @@ import { normalizeLopuMessage } from './lopuMessage';
 import { lopuToastPlacement } from './lopuPosition';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { saveLopuHistory } from './notificationHistory.client';
+import { DontShowAgain } from '~/components/Notifications/DontShowAgain';
+import { dontShowAgain, isNoticeMuted } from '~/components/Notifications/notificationMutes.client';
+import { QuietButton } from '~/components/Quiet';
+import { canTurnOff, noticeIdentity } from '~/schemas/notificationMutes';
 
 // 🦄 Lopu — the Thingtime AI. A minimal, modern toast: a rainbow gradient
 // "unicorn vomit" border around a clean white card, shown as a little message
@@ -82,6 +86,17 @@ type LopuArgs = {
   link?: LopuLink;
 	announceDescription?: boolean;
 	descriptionLabel?: string;
+	// What kind of message this is, for "Don't show again". Pass a type
+	// (`toast:<name>`, or a server notification type) when the title holds a name
+	// or other changing words; without one the status and title decide
+	// (schemas/notificationMutes.ts noticeIdentity).
+	type?: string;
+	subType?: string;
+	// Who caused it: "Don't show again" then asks whether to stop only them.
+	actorId?: string;
+	actorName?: string;
+	// One button that closes the message, such as Undo.
+	action?: { label: string; onPress: () => void };
 };
 
 const statusEmoji = (status?: LopuStatus) => (status === 'success' ? '✨ ' : status === 'error' ? '🌧️ ' : '');
@@ -95,8 +110,10 @@ const LopuToast = ({
 	descriptionLabel,
   loading,
   countdown,
+	action,
+	onTurnOff,
   onClose
-}: LopuArgs & { loading?: boolean; countdown?: number | null; onClose: () => void }) => (
+}: LopuArgs & { loading?: boolean; countdown?: number | null; onTurnOff?: () => void; onClose: () => void }) => (
   <Box
 		className="lopuToast"
 		// Chakra's toast wrapper is already the polite live region (role="status",
@@ -200,6 +217,31 @@ const LopuToast = ({
             {link.label}
           </Box>
         ))}
+			{(action || onTurnOff) && !loading && (
+				// 32px tall for touch; the negative margins keep the card's own rhythm.
+				<Flex mt={1} mb={-1.5} ml={-2} pr={4}>
+					{action && (
+						<QuietButton
+							weight="buttonPlain"
+							onClick={() => {
+								onClose();
+								action.onPress();
+							}}
+						>
+							{action.label}
+						</QuietButton>
+					)}
+					{onTurnOff && (
+						<DontShowAgain
+							about={title || description || 'this message'}
+							onPress={() => {
+								onClose();
+								onTurnOff();
+							}}
+						/>
+					)}
+				</Flex>
+			)}
       {!loading && countdown ? <CountdownRing ms={countdown} /> : null}
     </Box>
   </Box>
@@ -210,9 +252,13 @@ export const useLopu = () => {
   const user = useCurrentUser();
 
   return useCallback(
-		({ title, description, status, duration = 13000, link, announceDescription, descriptionLabel }: LopuArgs) => {
+		({ title, description, status, duration = 13000, link, announceDescription, descriptionLabel, type, subType, actorId, actorName, action }: LopuArgs) => {
       const message = normalizeLopuMessage({ title, description, status });
-      void saveLopuHistory(user?.id, { ...message, status, link });
+			const key = { ...noticeIdentity({ type, subType, status, ...message }), actorId: actorId || null };
+			void saveLopuHistory(user?.id, { ...message, status, link, noticeType: key.type, noticeSubType: key.subType });
+			// Turned off: kept in the history above, never shown.
+			if (isNoticeMuted(user?.id, key)) return undefined;
+			const onTurnOff = user?.id && canTurnOff(key) ? () => dontShowAgain({ key, label: message.title || message.description || '', actorName }) : undefined;
       return toast({
         duration,
         ...lopuToastPlacement(),
@@ -225,6 +271,8 @@ export const useLopu = () => {
 						announceDescription={announceDescription}
 						descriptionLabel={descriptionLabel}
             countdown={duration}
+						action={action}
+						onTurnOff={onTurnOff}
             onClose={onClose}
           />
         )
@@ -241,6 +289,9 @@ export const useDismissLopu = () => {
 	return useCallback(() => toast.closeAll(), [toast]);
 };
 
+// Every musing has new words, so they share one type.
+const MUSING_NOTICE_TYPE = 'toast:musing';
+
 const sourceLabel = (source?: string) =>
   source === 'claude' ? 'via Claude 🤖' : source === 'openai' ? 'via ChatGPT 🤖' : "from Lopu's little book 📖";
 
@@ -252,6 +303,10 @@ export const useLopuStream = () => {
 
   return useCallback(
     async (url: string) => {
+			const key = noticeIdentity({ type: MUSING_NOTICE_TYPE });
+			// A musing exists only to be shown, so a turned-off one is never fetched.
+			if (isNoticeMuted(user?.id, key)) return;
+			const onTurnOff = user?.id ? () => dontShowAgain({ key, label: 'Lopu musings' }) : undefined;
       const controller = new AbortController();
 
       const render =
@@ -260,7 +315,7 @@ export const useLopuStream = () => {
           const close = () => {
             onClose();
           };
-          return <LopuToast {...props} onClose={close} />;
+          return <LopuToast {...props} onTurnOff={onTurnOff} onClose={close} />;
         };
 
       // Pop instantly; duration:null keeps it open while streaming. Placement is
@@ -321,7 +376,7 @@ export const useLopuStream = () => {
         finalMessage = { title: 'Lopu is daydreaming… try again 🔮', description: text || undefined, status: 'error' };
         update({ ...finalMessage, countdown: 13000 }, 13000);
       } finally {
-        if (finalMessage) void saveLopuHistory(user?.id, finalMessage);
+        if (finalMessage) void saveLopuHistory(user?.id, { ...finalMessage, noticeType: key.type });
       }
     },
     [toast, user?.id]

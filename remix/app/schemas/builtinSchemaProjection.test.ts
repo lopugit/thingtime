@@ -107,6 +107,7 @@ const EXPECTED_PROJECTED_FIELDS: Record<string, string[]> = {
   "passkey-app-link": ["linkKey", "appKey", "appName", "firstUsedAt", "lastUsedAt", "usageCount"],
   "sign-in-alias": ["alias", "passkeyName", "passkeyNameAt", "lastUsedAt"],
   "url-name": ["name", "setAt"],
+  "notification-mute": ["surface", "type", "subType", "actorId", "label", "switchedPush"],
   "community": ["name", "description"],
   "community-member": ["memberKey", "role"],
   "community-invite": ["inviteCode", "uses", "maxUses", "expiresAt", "revoked"],

@@ -166,6 +166,9 @@ export const RATE_LIMIT_DEFAULTS: RateLimitConfig = {
   // name into a 4 MiB file; bounded separately from ordinary history reads
   'timeline.export': { limit: 30, windowMs: 60_000, enabled: true },
   'notifications.settings': { limit: 30, windowMs: 60_000, enabled: true },
+  // "Don't show again": the read runs once per app start and account switch
+  'notifications.mutes.read': { limit: 120, windowMs: 60_000, enabled: true },
+  'notifications.mutes': { limit: 60, windowMs: 60_000, enabled: true },
   'notifications.devices': { limit: 30, windowMs: 60_000, enabled: true },
   // one-click email unsubscribe — anonymous (keys by IP), tokens are HMACs so
   // this is hygiene against link-scanner hammering, not a security boundary

@@ -515,6 +515,9 @@ export type ShellNotificationRow = {
 	createdAt: string;
 	// "👥 Social".
 	category: string;
+	// The row offers "Don't show again", or says this kind is already off.
+	canTurnOff: boolean;
+	turnedOff: boolean;
 };
 
 export type ShellNotificationsPageScope = {
@@ -595,7 +598,9 @@ export const EXAMPLE_SHELL_NOTIFICATIONS_PAGE: ShellNotificationsPageScope = Obj
 			time: '5m',
 			timeTitle: '',
 			createdAt: '',
-			category: '👥 Social'
+			category: '👥 Social',
+			canTurnOff: true,
+			turnedOff: false
 		},
 		{
 			id: 'example-notification-2',
@@ -616,7 +621,9 @@ export const EXAMPLE_SHELL_NOTIFICATIONS_PAGE: ShellNotificationsPageScope = Obj
 			time: '1h',
 			timeTitle: '',
 			createdAt: '',
-			category: '🦄 System'
+			category: '🦄 System',
+			canTurnOff: false,
+			turnedOff: true
 		}
 	],
 	more: { visible: true, busy: false },

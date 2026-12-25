@@ -58,13 +58,13 @@ test('people rows read actor + verb, system notes read their headline as Lopu', 
   assert.deepEqual(notificationHeadline(row({ type: 'action-run', title: null })), { actor: null, text: 'Lopu ran an action' });
 });
 
-test('click-through prefers the note path, then the post, then the actor, and never an external href', () => {
+test('click-through prefers the note path, then the post, then the actor, then the history, and never an external href', () => {
   assert.equal(notificationHref(row({ href: '/actions/digest', postId: 'p1' })), '/actions/digest');
   assert.equal(notificationHref(row({ postId: 'p 1' })), '/post/p%201');
   assert.equal(notificationHref(row({})), '/profile/rick');
-  assert.equal(notificationHref(row({ actorUsername: null })), null);
-  assert.equal(notificationHref(row({ href: '//evil.example', actorUsername: null })), null);
-  assert.equal(notificationHref(row({ href: 'https://evil.example', actorUsername: null })), null);
+  assert.equal(notificationHref(row({ actorUsername: null })), '/notifications');
+  assert.equal(notificationHref(row({ href: '//evil.example', actorUsername: null })), '/notifications');
+  assert.equal(notificationHref(row({ href: 'https://evil.example', actorUsername: null })), '/notifications');
 });
 
 test('filters round-trip through the URL and drop junk', () => {

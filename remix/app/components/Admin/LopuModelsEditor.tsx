@@ -182,7 +182,7 @@ export const LopuModelsEditor = () => {
 			if (resp?.ok) {
 				const saved = normalizeLopuCatalogModel(resp.model);
 				if (saved) patchModel(model.id, saved);
-				lopu({ title: enabled ? `${model.label} enabled ✨` : `${model.label} disabled`, status: 'success', duration: 5000 });
+				lopu({ type: 'toast:lopu-model-switched', title: enabled ? `${model.label} enabled ✨` : `${model.label} disabled`, status: 'success', duration: 5000 });
 			} else {
 				patchModel(model.id, previous);
 				lopu({ title: 'Could not update the model', description: resp?.error, status: 'error' });
@@ -222,7 +222,7 @@ export const LopuModelsEditor = () => {
 			const response = await apiRef.current.v1.admin.setAiModel({ provider, ...patch });
 			if (!response?.ok) throw new Error(response?.error || 'Could not save provider settings.');
 			setCatalog(normalizeLopuCatalog(response));
-			lopu({ title: `${providerLabel(provider)} model settings saved`, status: 'success' });
+			lopu({ type: 'toast:lopu-model-settings', title: `${providerLabel(provider)} model settings saved`, status: 'success' });
 		} catch (error) {
 			setCatalog(previous);
 			lopu({ title: 'Could not save provider settings', description: errorMessage(error, 'Please try again.'), status: 'error' });

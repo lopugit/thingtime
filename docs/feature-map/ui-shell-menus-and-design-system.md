@@ -1582,6 +1582,24 @@ never with a new pattern. Tests:
 `test:url-names` and `test:url-name-address:browser` (the new address is not a
 navigation, so page state and a running setup stay). See [URL names](../url-names.md).
 
+## Don't show again
+
+Every toast, bell row and `/notifications` row offers "Don't show again" to a
+signed-in viewer. `schemas/notificationMutes.ts` is the one place that says what a
+message is (`noticeIdentity` for a toast, `notificationIdentity` for a saved
+notification) and whether a mute covers it (`isMuted`); the browser and the server
+both use it. A press dispatches `dontShowAgain`
+(`Notifications/notificationMutes.client.ts`). `Notifications/NoticeMuteHost.tsx`
+(the `notice-mutes` region of the app layout) turns a message from the app off at
+once with Undo, and asks with tick boxes for one from a person
+(`noticeMuteCopy.ts`). The list is in the synchronous cache per account and origin,
+so `useLopu` checks it when a message fires; a hidden one is still saved to history.
+Settings → Notifications → **Turned off** is `Settings/TurnedOffNotifications.tsx`.
+Pass `type: 'toast:<name>'` to `lopu()` when the title holds a name or other changing
+words. A Builder notifications row reads `canTurnOff` and `turnedOff`, and runs the
+shell command `notifications.turn-off`. Tests: `test:notifications` and
+`test:notification-mutes:browser`.
+
 ## Copy this app
 
 `copy-app` is a Thing verb for pages and app folders (`isCopyableApp`). Every

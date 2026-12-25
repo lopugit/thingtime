@@ -3,23 +3,40 @@ import { v4 as uuid } from 'uuid';
 
 export const NOTIFICATION_HISTORY_REQUIREMENTS = { 'api.notifications-record': '1.0.0' } as const;
 
+// Saving the identity needs 1.1.0; an older server still saves the message.
+const IDENTITY_VERSION = '1.1.0';
+
 export type HistoryMessage = {
   title?: string;
   description?: string;
   status?: 'success' | 'error' | 'info' | 'warning';
   link?: { href: string };
+  // The message's identity (schemas/notificationMutes.ts), so its saved row can be turned off too.
+  noticeType?: string;
+  noticeSubType?: string | null;
 };
 
 const bound = (text: string, max: number) => text.length > max ? `${text.slice(0, max - 14)}… [truncated]` : text;
 
 // Each invocation is a real event. Only transport retries reuse its id; never
 // coalesce equal text (two successful actions must remain two history records).
+const identityFields = async ({ noticeType, noticeSubType }: HistoryMessage) => {
+  if (!noticeType) return {};
+  try {
+    await requireThingtimeCapability('api.notifications-record', IDENTITY_VERSION);
+    return { noticeType, ...(noticeSubType ? { noticeSubType } : {}) };
+  } catch {
+    return {};
+  }
+};
+
 export const saveLopuHistory = async (userId: string | undefined, message: HistoryMessage) => {
   if (!userId || typeof window === 'undefined') return;
   const payload = { userId, eventId: uuid(),
     title: bound(message.title || 'Lopu message', 400),
     description: bound((message.title?.length || 0) > 400 ? [message.title, message.description].filter(Boolean).join('\n\n') : message.description || '', 48000), status: message.status || 'info',
-    ...(message.link && message.link.href.length <= 300 ? { href: message.link.href } : {}) };
+    ...(message.link && message.link.href.length <= 300 ? { href: message.link.href } : {}),
+    ...(await identityFields(message)) };
   let body = JSON.stringify(payload);
   // The endpoint and keepalive transport are byte-bounded, not character-bounded.
   // Emoji and JSON-escaped control characters must not turn a valid message into

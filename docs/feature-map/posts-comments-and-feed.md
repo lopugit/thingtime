@@ -314,6 +314,29 @@ manual checklist in `TESTING.md`.
 handler with a disposable replica, synthetic Character and owner, and isolated
 Chrome receiver views. See `TESTING.md` for its optional browser prerequisites.
 
+### Where a notification opens
+
+`app/utils/notificationDestination.ts` is the only place that decides it. The
+bell, `/notifications` (native and Builder), the push `url` and the email button
+all call `notificationDestination(row)`: the stored `href`, else the post
+(`/post/<postId>?comment=<targetId>` when the row is about a comment), the
+subspace, the page of the kind, the actor's profile, and last the notification
+history. A new kind needs a row in `Notifications/notificationDestination.test.ts`.
+
+- `/messages?chat=<id>&thread=<root message id>` selects the chat and opens its
+  thread (`MessengerPage`, `ChatView`). A chat that is not in the list yet is
+  fetched. `?view=requests&chat=<id>` shows the requests until that chat is
+  accepted.
+- `/post/<id>?comment=<id>` and `/thing/<id>?comment=<id>` scroll to the comment
+  (`Feed/useFocusComment.ts`, `PostCard`). One that is not among the shown
+  comments is read by id and opens in the Thread panel. A post link to a Thing
+  without a post view goes on to its `/thing` page.
+- A saved toast keeps only the ids `chat`, `thread`, `comment` and `view` of its
+  link (`notifications/recordMessage.ts`).
+
+`test:notification-destinations:browser` clicks real notifications on a local
+stack.
+
 Growing subspace rules/flairs/reasons are ordered billable child Things in
 `subspaces/definitions.ts`; pin cursors in `subspaces/pinPaging.ts` exhaust all
 pins before ordinary posts. `algorithms/weightEntries.ts` stores each learned
