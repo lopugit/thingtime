@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { ALL_SUITES } from '~/schemas/appSuites/index';
 import { materializeSuite, suiteEntryPageKey } from '~/schemas/behaviourSuites';
 import { waitToRetry } from '../../../tests/waitToRetry';
+import { OWNER_EDIT_HEADER, usedPartsHash } from '../../../utils/ownerEdit';
 
 // Which keys, names and routes an access token with a limit may save. Needs a
 // disposable stack: TT_SHARED_TEST_URL.
@@ -277,6 +278,9 @@ test('keys, names and routes that a limited token saves', { skip: !base && 'Set 
 			action: await save(other, 'action', action(next(), 'other'), PUBLIC), component: await save(other, 'component', component(next()), PUBLIC),
 			schema: await save(other, 'schema', schema(next()), PUBLIC), webpage: await save(other, 'webpage', page({}), PUBLIC)
 		};
+		// Somebody else's Action in an own one runs after the owner approved it.
+		const [{ id, hash }] = (await request(`/api/v1/things/review?ids=${theirs.action.id}`, 'GET', undefined, owner)).data.documents;
+		assert.equal((await request('/api/v1/things/review', 'POST', { documents: [{ id, hash }] }, { ...owner, Origin: new URL(base!).origin, [OWNER_EDIT_HEADER]: await usedPartsHash([{ id, hash }]) })).data.ok, true);
 		const step = await save(owner, 'action', { name: 'Call', actionKey: next(), version: 1, capabilities: [{ capability: 'actions.invoke', actions: [theirs.action.id] }], steps: [{ op: 'actions.invoke', action: theirs.action.id }, { op: 'return', value: '$step.1' }] }, PRIVATE);
 		const shown = await save(owner, 'webpage', page({}, { id: 'go', type: 'element', tag: 'button', text: 'Go', props: { 'data-tt-action': theirs.action.id } }, { id: 'part', type: 'component', component: theirs.component.id }), PUBLIC);
 		const run = async (action: string, more: Json = {}) => (await request('/api/v1/actions/run', 'POST', { action, inputs: {}, ...more }, owner)).data.result;

@@ -673,6 +673,7 @@ export default function DemoLibraryPage() {
 								pageKey={previewPageKey || null}
 								suiteKey={preview.kind === 'suite' ? preview.suite.key : null}
 								source={previewRuntime.source}
+								drawn={{ code: true }}
 								onInstall={preview.kind === 'suite' ? onPreviewInstall : undefined}
 							>
 								<Box width="100%" maxWidth="960px" marginX="auto" whiteSpace="normal" minWidth={0}>

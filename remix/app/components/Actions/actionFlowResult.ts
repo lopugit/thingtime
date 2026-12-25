@@ -11,7 +11,7 @@ export async function finishBrowserAction(response: any, host: BrowserActionHost
 		const result = await executeBrowserAction(response as PreparedBrowserAction, trackedHost);
 		return { ok: true, status: 'ok', execution: 'browser', actionId: response.actionId, result, cache: 'no-store', durationMs: Date.now() - start, opsUsed: trace.length, trace };
 	} catch (error) {
-		return { ok: true, status: 'error', execution: 'browser', actionId: response.actionId, result: null, cache: 'no-store', error: error instanceof Error ? error.message : 'Browser action failed', errorStatus: (error as { status?: number })?.status, durationMs: Date.now() - start, opsUsed: trace.length, trace };
+		return { ok: true, status: 'error', execution: 'browser', actionId: response.actionId, result: null, cache: 'no-store', error: error instanceof Error ? error.message : 'Browser action failed', errorStatus: (error as { status?: number })?.status, reason: (error as { reason?: string })?.reason, review: (error as { review?: unknown })?.review, durationMs: Date.now() - start, opsUsed: trace.length, trace };
 	}
 }
 

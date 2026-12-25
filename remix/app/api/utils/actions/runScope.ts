@@ -20,6 +20,7 @@ const fail = (status: number, error: string): Fail => ({ ok: false, status, erro
 export const ORDINARY = { appId: null, sandbox: { $ne: true }, sandboxSpace: null, sandboxExpiresAt: null, libraryArchived: { $ne: true }, libraryHidden: { $ne: true } };
 
 export const RUN_REVIEW_NEEDED = 'The owner needs to review this Action';
+export const PAGE_REVIEW_NEEDED = 'The owner needs to review this page';
 
 export type RunScopeFields = string[] | '*';
 /** Conditions all apply together. A folder covers its direct children only. */

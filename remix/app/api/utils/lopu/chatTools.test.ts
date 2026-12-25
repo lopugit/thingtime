@@ -209,7 +209,7 @@ test('a persisted confirmation refusal still reads as an approval request, not a
   assert.ok(stored.length < error.length, 'the refusal should exercise the stored truncation');
   for (const summary of [error, stored]) assert.equal(historicalToolStatus({ ok: false, summary }), 'confirm');
   assert.equal(historicalToolStatus({ ok: false, summary: summarise(confirmationRefusal(actionConfirmation(
-    { action: 'run', inputs: { id: 'thing-1' } }, { id: 'program-1', name: 'Purge', actionKey: 'purge' }
+    { action: 'run', inputs: { id: 'thing-1' } }, { id: 'program-1', name: 'Purge', actionKey: 'purge', hash: 'a1' }
   ))) }), 'confirm');
 });
 
@@ -235,8 +235,8 @@ test('confirmation keys are deterministic and grants are single-use within a tur
   assert.notEqual(stableInputHash({ a: 1 }), stableInputHash({ a: 2 }));
   const del = confirmationFor('delete_thing', { id: 'thing-9' });
   assert.deepEqual(del, { key: 'delete_thing:thing-9', tool: 'delete_thing', summary: 'Delete thing thing-9', subject: { id: 'thing-9' } });
-  const run = actionConfirmation({ action: 'purge', inputs: { id: 'thing-9' } }, { id: 'action-1', name: 'Purge', actionKey: 'purge' });
-  assert.equal(run.key, `run_action:action-1:${stableInputHash({ id: 'thing-9' })}`);
+  const run = actionConfirmation({ action: 'purge', inputs: { id: 'thing-9' } }, { id: 'action-1', name: 'Purge', actionKey: 'purge', hash: 'a1' });
+  assert.equal(run.key, `run_action:action-1:a1:${stableInputHash({ id: 'thing-9' })}`);
   assert.match(run.summary, /Run the action "Purge" \(purge\) with inputs \{"id":"thing-9"\}/);
   assert.match(confirmationRefusal(run), /do not call run_action again in this reply/);
 

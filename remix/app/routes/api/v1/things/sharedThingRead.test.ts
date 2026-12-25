@@ -15,7 +15,7 @@ test('shared dependency reads preserve the viewer token/key fence, enrich audien
 			assert.deepEqual(input?.linkKeys, viewer.linkKeys);
 			assert.ok(input?.groupIds?.has('group'));
 			assert.equal(id, 'schema'); assert.equal(root, 'root');
-			return { ok: true, thing: { id } as any };
+			return { ok: true, thing: { id, thingtime: ['schema'] } as any };
 		}
 	});
 	const result = await read(new Request('https://thingtime.test/api/v1/things?id=schema&sharedRoot=root'), { viewer, app: false, cors: {} });

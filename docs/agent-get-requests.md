@@ -205,6 +205,14 @@ for an access token and a connected app alike:
 | anyone else's, Thingtime's included | `actions.run` and every permission it declares |
 | called by another Action | the same check, for that Action |
 
+Each of these Actions must also be approved by the owner
+(`api.actions-run` 1.55.0). What the owner or a token with `actions.run` and no
+limit saves counts as approved, until somebody or something else changes it. A
+token with a limit may also run, directly, an Action that it wrote itself, while
+the Action holds exactly what that token wrote. A run that waits answers 409
+with `reason: "review_needed"`, a `path` for the owner and the document ids. Tell
+the owner to open that path; do not repeat the run by yourself.
+
 The declared capabilities `things.read`, `things.create`, `things.update` and
 `things.delete` need the permission of the same name, and `actions.invoke` needs
 `actions.run`. A token also needs all of them to save or change an Action

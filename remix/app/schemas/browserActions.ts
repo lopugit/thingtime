@@ -14,15 +14,25 @@ export const isActionHttpPath = (value: unknown): value is string =>
 	typeof value === 'string' && /^\/api\/v1\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/.test(value) && value.length <= 240;
 export const actionHttpEndpoint = (method: unknown, path: unknown): string | null =>
 	typeof method === 'string' && (ACTION_HTTP_METHODS as readonly string[]).includes(method) && isActionHttpPath(path) ? `${method} ${path}` : null;
-/** Why an Action may not send this request, or null. Trusting what an app wrote is
- * the owner's own decision, so no program makes it for them. */
-export const refusedActionRequest = (path: unknown, body: unknown): string | null =>
-	path === '/api/v1/things/bulk' && (body as { op?: unknown } | null | undefined)?.op === 'trust' ? 'An Action cannot trust a Thing that an app wrote. Its owner does that' : null;
+/** The host puts this on each request that an Action sends. A step cannot set or
+ * remove a header. */
+export const ACTION_REQUEST_HEADER = 'X-Thingtime-Action-Request';
+/** Routes whose POST is a decision that a person makes for themselves. */
+const OWN_DECISIONS: readonly unknown[] = ['/api/v1/things/review', '/api/v1/actions/run-scope'];
+/** Why an Action may not send this request, or null. Trusting what an app wrote and
+ * approving content are a person's own decisions, so no program makes them. */
+export const refusedActionRequest = (path: unknown, body: unknown, method: unknown = 'POST'): string | null =>
+	path === '/api/v1/things/bulk' && (body as { op?: unknown } | null | undefined)?.op === 'trust' ? 'An Action cannot trust a Thing that an app wrote. Its owner does that' :
+	OWN_DECISIONS.includes(path) && method !== 'GET' ? 'An Action cannot approve something for a person. They do that on Thingtime' : null;
 export const isActionHttpEndpoint = (value: unknown): value is string => {
 	if (typeof value !== 'string') return false;
 	const [method, path, extra] = value.split(' ');
 	return !extra && actionHttpEndpoint(method, path) === value;
 };
+
+/** From this version of api.actions-run a client names what was drawn in each run
+ * that starts from a page or a Component. */
+export const RENDERED_RUN_VERSION = '1.55.0';
 
 export type PreparedBrowserAction = {
 	ok: true;
