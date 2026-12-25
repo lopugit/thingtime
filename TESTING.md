@@ -9025,6 +9025,13 @@ default` unsets it, and runtime usage reports the effective cap. A custom
 
 ## Notifications (`api/utils/notifications/notifications.ts`, `/api/v1/notifications*`, nav bell)
 
+- [ ] A click on a notification opens its target. Run `npm --prefix remix run
+      test:notification-destinations:browser` on a local stack: a message opens
+      its chat and thread (from another chat, from the requests list, for a new
+      chat), a comment is on screen (an old one, a new one, with the post open
+      already). Then click one row of each kind at 1280 px and 360 px in the bell
+      and on `/notifications`; none may do nothing. A deleted target shows the
+      normal page, not an error.
 - [ ] Bell hit area (2026-09-14): at 1440px, 768px and 390px widths, with the
       drawer open/closed and page scrolled to its footer, click the bell's centre,
       bottom edge and padded corners to open and close it repeatedly. Every pixel

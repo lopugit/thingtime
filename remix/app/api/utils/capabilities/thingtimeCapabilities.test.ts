@@ -315,9 +315,10 @@ test('Thingtime capability manifest is origin scoped and covers the generated AP
   assert.equal(manifest.features['api.subspaces-delete']?.version, '1.3.0');
   // S4 review: post-removed / ban rows carry the subspace's mod team as actor (1.2.0, additive)
   // 1.10.0 adds the agent-request system type (additive)
-  assert.equal(manifest.features['api.notifications-list']?.version, '1.10.0');
+  // 1.11.0: a thread reply names its thread in href (additive)
+  assert.equal(manifest.features['api.notifications-list']?.version, '1.11.0');
   assert.equal(manifest.features['api.notifications-settings']?.version, '1.10.0');
-  assert.equal(manifest.features['api.notifications-record']?.version, '1.0.0');
+  assert.equal(manifest.features['api.notifications-record']?.version, '1.1.0');
   assert.equal(manifest.features['api.things-update']?.version, '1.47.0');
 
   assert.equal(manifest.features['api.devices-pairing']?.version, '1.2.0');
@@ -410,7 +411,7 @@ test('both manifests publish notification history and system notification contra
   const apiManifest = createApiCapabilitiesManifest();
   // Both subspace moderation and private recording reminders are preserved.
   const expected: Record<string, string> = {
-    'api.notifications-list': '1.10.0',
+    'api.notifications-list': '1.11.0',
     'api.notifications-settings': '1.10.0'
   };
   for (const [feature, version] of Object.entries(expected)) {

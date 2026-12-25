@@ -244,6 +244,9 @@ export type PostCardProps = {
   // "Open comments by default" preference (Settings → Things → Comments, on
   // unless they turned it off)
   defaultCommentsOpen?: boolean;
+  // Brings one comment into view, however old or deep (a notification's
+  // ?comment=). A new object per navigation scrolls to it again.
+  focusComment?: { id: string } | null;
   // Reveals every loaded comment; deeper pagination remains user initiated.
   expandAllComments?: boolean;
   discussionOnly?: boolean;
@@ -1090,7 +1093,7 @@ const CommentRow = (props: {
     if (!cursorReplies) return;
     const request = cursorThread.current || { pager: createDiscussionCommentPager(), controller: new AbortController() };
     cursorThread.current = request;
-    return () => { request.controller.abort(); request.pager.dispose(); cursorThread.current = null; };
+    return () => { request.controller.abort(); request.pager.dispose(); cursorThread.current = null; fetchingRef.current = false; prefetchedRef.current = false; };
   }, [cursorReplies, comment.id]);
   const loadReplyPage = React.useCallback(async () => {
     const request = cursorThread.current ||= { pager: createDiscussionCommentPager(), controller: new AbortController() };
@@ -1411,7 +1414,7 @@ const CommentRow = (props: {
                 onClose={() => setEditingComment(false)}
               />
             ) : (
-            <Box background="var(--tt-surface-alt, #f5f5f7)" borderRadius={RADIUS_MD} paddingX={3} paddingY={2}>
+            <Box data-comment-id={comment.id} background="var(--tt-surface-alt, #f5f5f7)" borderRadius={RADIUS_MD} paddingX={3} paddingY={2}>
               <Flex alignItems="center" columnGap={1.5} flexWrap="wrap">
                 <NameWithBadges userId={badgeUserId(comment.author)} size="xs">
                   <Text fontSize="xs" fontWeight={700} color={INK} noOfLines={1} wordBreak="break-all" title={authorName(comment.author)}>
@@ -1592,7 +1595,7 @@ export const PostCard = React.memo(function PostCard(props: PostCardProps) {
 });
 
 function PostCardImpl(props: PostCardProps) {
-  const { post, onChanged, onEngagement, onCommentAdded, defaultCommentsOpen, mediaThing, gallery, discussionOnly, commentCollection } = props;
+  const { post, onChanged, onEngagement, onCommentAdded, defaultCommentsOpen, mediaThing, gallery, discussionOnly, commentCollection, focusComment } = props;
   const fullWidth = postSpansFullWidth({ width: post.width, surfaceAllows: props.allowFullWidth && !mediaThing && !discussionOnly, preference: useFullWidthPosts() });
   const fullBleedRef = useFullBleed(fullWidth);
 	const sharedPath = useSharedThingPath();
@@ -2208,6 +2211,45 @@ function PostCardImpl(props: PostCardProps) {
   // order puts them below the window (a new comment scores 0 and is the
   // newest — Top and Old would otherwise hide the comment they just posted)
   const shownComments = expandAllComments ? orderedComments : windowCommentPage(orderedComments, commentSort, visibleComments, freshComments.ids);
+
+  // A loaded comment scrolls into view in the list. Any other is read by id: a
+  // new one joins the end of the list, an older or nested one opens as its own
+  // thread. A deleted, private or unrelated comment leaves the post as it is.
+  const [scrollToComment, setScrollToComment] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    if (!focusComment) return;
+    const { id } = focusComment;
+    setCommentsOpen(true);
+    setFocusStack([]);
+    const index = commentCollection ? -1 : orderedComments.findIndex((comment) => comment.id === id);
+    if (index >= 0) {
+      setVisibleComments((count) => Math.max(count, commentSort ? index + 1 : orderedComments.length - index));
+      setScrollToComment(id);
+      return;
+    }
+    let cancelled = false;
+    api.v1.things.get({ id, ...sharedAccess }).then((resp: any) => {
+      const comment: PostComment | null = resp.post && { ...resp.post, targetId: resp.parent?.id ?? null };
+      if (cancelled || !comment?.thingtime.includes('comment') || ![resp.parent?.id, resp.root?.id].includes(post.id)) return;
+      const newest = post.comments[post.comments.length - 1];
+      if (!commentCollection && !commentSort && comment.targetId === post.id && (!newest || newest.createdAt < comment.createdAt)) {
+        onChanged?.(post.id, (prev) => prev.comments.some((entry) => entry.id === id) ? prev : {
+          ...prev, comments: [...prev.comments, comment], ...(prev.commentCount === undefined ? {} : { commentCount: prev.commentCount + 1 })
+        });
+      } else setFocusStack([comment]);
+      setScrollToComment(id);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+    // one run per navigation, on the comments the card holds at that moment
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusComment]);
+  React.useEffect(() => {
+    const row = scrollToComment && fullBleedRef.current?.querySelector(`[data-comment-id="${CSS.escape(scrollToComment)}"]`);
+    if (!row) return;
+    row.scrollIntoView({ block: 'center' });
+    row.animate([{ boxShadow: '0 0 0 2px var(--tt-muted, #9a9aa6)' }, { boxShadow: '0 0 0 2px transparent' }], { duration: 2500, easing: 'ease-in' });
+    setScrollToComment(null);
+  }, [scrollToComment, focusedComment, shownComments, commentsOpen, fullBleedRef]);
 
   // Feed keyboard shortcuts (useFeedShortcuts): inside a shortcuts-enabled
   // page (feed/explore mount the provider) the card lends its OWN handlers —

@@ -876,6 +876,16 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
 
 ## [Unreleased]
 
+- 2026-12-25: **A click on a notification opens what it is about.** "Rick sent
+  you a message" opens that chat, and its thread when the message is a thread
+  reply; also from the requests list, for a chat that is newer than the list on
+  screen, and from the copy of the pop-up in the history, which had lost its
+  chat. "Rick commented on your post" brings that comment into view, also an old
+  or nested one, and when the post is open already. A comment on a Thing that is
+  not a post opens the Thing. No row is a dead click: a note about nothing, such
+  as "Account created", opens the notification history. Bell, history page, push
+  and email use one shared rule. `notifications-list` 1.11.0,
+  `notifications-record` 1.1.0. **Claude (AI)**
 - 2026-12-25: **A page now says where the controls of a Component run.**
   The quick look of your own Component in Things runs its controls as before.
   Previews are for looking only. **Claude (AI)**

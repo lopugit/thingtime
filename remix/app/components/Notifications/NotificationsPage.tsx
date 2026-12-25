@@ -15,6 +15,7 @@ import { readLocalCache, writeLocalCache } from '~/hooks/localCache';
 import { useApi } from '~/hooks/useApi';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
 import { NOTIFICATION_CATEGORIES, NOTIFICATION_CATEGORY_META, isNotificationCategory, isNotificationType } from '~/schemas/registry';
+import { NOTIFICATION_HISTORY_PATH } from '~/utils/notificationDestination';
 import { NotificationRow } from './NotificationRow';
 import { notificationRowFields } from './notificationRowFields';
 import {
@@ -243,7 +244,8 @@ export const NotificationsPage = () => {
       apiRef.current.v1.notifications.markRead({ ids: [item.id] }).catch(() => {});
     }
     const href = notificationHref(item);
-    if (href) navigate(href);
+    // Already here: going again would only drop the filters.
+    if (href !== NOTIFICATION_HISTORY_PATH) navigate(href);
   };
 
   const handleMarkAllRead = async () => {

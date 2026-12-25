@@ -1,6 +1,7 @@
 import { timeAgo } from '~/components/Feed/feedTypes';
 import type { ShellNotificationRow } from '~/components/Shell/shellScope';
 import { NOTIFICATION_CATEGORY_META } from '~/schemas/registry';
+import { NOTIFICATION_HISTORY_PATH } from '~/utils/notificationDestination';
 import { isSystemNotification, notificationCategory, notificationEmoji, notificationHeadline, notificationHref, type NotificationItem } from './notificationCore';
 
 // The illustration a test notification carries; no other image is drawn.
@@ -27,7 +28,7 @@ export const notificationRowFields = (item: NotificationItem): ShellNotification
 	return {
 		id: item.id,
 		label: `${headline.actor ? `${headline.actor} ${headline.text}` : headline.text}${unread ? ' (unread)' : ''}`,
-		state: unread ? 'unread' : notificationHref(item) ? 'read' : 'quiet',
+		state: unread ? 'unread' : notificationHref(item) === NOTIFICATION_HISTORY_PATH ? 'quiet' : 'read',
 		unread,
 		system,
 		photo,

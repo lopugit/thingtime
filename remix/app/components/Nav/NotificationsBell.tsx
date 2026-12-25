@@ -169,8 +169,7 @@ export const NotificationsProvider = ({ children }: { children: React.ReactNode 
 
   const select = React.useCallback((item: NotificationItem) => {
     close();
-    const href = notificationHref(item);
-    if (href) navigate(href);
+    navigate(notificationHref(item));
   }, [close, navigate]);
 
   const value = React.useMemo<NotificationsState>(

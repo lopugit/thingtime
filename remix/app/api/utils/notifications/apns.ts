@@ -2,7 +2,8 @@ import type { PushDeliveryReport } from './pushDeliveryCore';
 import { connect } from 'node:http2';
 import { createHash, createPrivateKey, sign } from 'node:crypto';
 
-import { clampPreview, safeInternalHref } from './notifications';
+import { clampPreview } from './notifications';
+import { notificationDestination } from '~/utils/notificationDestination';
 import type { EmitNotificationInput } from './notifications';
 import { listPushDevicesForUser, removePushDeviceById, type PushDevice } from './pushDevices';
 
@@ -66,18 +67,8 @@ const providerToken = (config: ApnsConfig): string => {
   return value;
 };
 
-export const notificationURL = (notification: Pick<EmitNotificationInput, 'postId' | 'actor'> & Partial<Pick<EmitNotificationInput, 'type' | 'href'>>): string => {
-  if (notification.type === 'chat-message' || notification.type === 'chat-request') return safeInternalHref(notification.href) || '/messages';
-  // a chat @mention carries its chat link; post/comment mentions open the post
-  if (notification.type === 'mention' && !notification.postId) return safeInternalHref(notification.href) || '/notifications';
-  if (notification.type === 'lopu-reminder') return safeInternalHref(notification.href) || '/settings';
-  if (notification.type === 'lopu-message') return safeInternalHref(notification.href) || '/lopu';
-  if (notification.type === 'agent-request') return safeInternalHref(notification.href) || '/agent-requests';
-  if (notification.type === 'recording-reminder') return safeInternalHref(notification.href) || '/lopu/recordings';
-  if (notification.postId) return `/post/${encodeURIComponent(notification.postId)}`;
-  if (notification.actor.username) return `/profile/${encodeURIComponent(notification.actor.username)}`;
-  return '/notifications';
-};
+export const notificationURL = (notification: Pick<EmitNotificationInput, 'actor'> & Partial<Pick<EmitNotificationInput, 'type' | 'href' | 'postId' | 'targetId' | 'preview'>>): string =>
+  notificationDestination({ ...notification, actorUsername: notification.actor.username });
 
 // Clamp at this channel's own boundary, exactly as emails.ts does for the mail
 // template. `emitNotification` hands every channel the RAW input, and a preview

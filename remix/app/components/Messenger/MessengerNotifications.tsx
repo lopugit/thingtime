@@ -1,6 +1,7 @@
 import { subscribeBackgroundRefresh } from '~/hooks/backgroundRefresh';
 import React from 'react';
 import { useLocation } from 'react-router';
+import { chatPath } from '~/utils/notificationDestination';
 
 import { useLopu } from '../Lopu/useLopu';
 import { useCurrentUser } from '~/hooks/useCurrentUser';
@@ -79,7 +80,7 @@ export const MessengerNotifications = () => {
 						description: last.systemType ? undefined : last.text.slice(0, 120) || (last.attachmentCount ? '📎 Attachment' : undefined),
             status: 'info',
             duration: 8000,
-            link: { label: 'Open chat', href: `/messages?chat=${chat.id}` }
+            link: { label: 'Open chat', href: chatPath(chat.id) }
           });
         }
         primedRef.current = true;
