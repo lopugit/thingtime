@@ -23,6 +23,12 @@ assistant and manual changes attributed so future PR archaeology is less cursed.
   the server does not know. The status panel works as before. Linked deployments
   accept a localhost address on a local server only
   (`api.deployment-links` 1.1.1). **Claude (AI)**
+- 2026-12-25: **A map can leave out the part that a sheet covers.** Each side of
+  `fitPadding` on `tt-mapbox` also takes a percentage of the map, such as
+  `{ bottom: "46%" }`, and `focusPoint` goes to the middle of the part that stays
+  clear. A page with uneven `fitPadding` in pixels now also gets its chosen point
+  centred in the uncovered area instead of the middle of the map's box
+  (`api.webpages-resolve` 1.43.0). **Claude (AI)**
 - 2026-12-25: **Map grids can follow the route order on screen.** Each route stop
   of a `tt-mapbox` carries `point.position`, its place in the order shown over
   the whole route, also for a suggested order that is not saved. Set
