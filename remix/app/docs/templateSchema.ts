@@ -14,7 +14,7 @@ import { SHELL_COMMANDS, SHELL_PREFERENCES } from '../components/Shell/shellComm
 // type, default and example an author needs is here, so nobody has to read a
 // minified bundle to find them.
 
-export const TEMPLATE_SCHEMA_VERSION = '1.20.0';
+export const TEMPLATE_SCHEMA_VERSION = '1.21.0';
 export const TEMPLATE_SCHEMA_PATH = '/docs/template-schema.json';
 
 const scopePath = { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z0-9_-]+)*$', description: 'A dotted scope path: an argument (pageSize), page state (query.limit), a source result (result.items), a row value (item.price) or a $ui value.' };
@@ -201,14 +201,14 @@ export const templateSchema = (origin = 'https://thingtime.com') => ({
 		},
 		ttMapboxProps: {
 			type: 'object',
-			description: 'Schema 1.15.0. Camera, tap, line and marker-order props of tt-mapbox; every value may be a binding. fitPadding and onMapClick need api.webpages-resolve 1.34.0. Schema 1.16.0: the children of a tt-mapbox node inside a Component are its marker, drawn once per point with point, item, markerGroup and map in scope; without children the map shows default pins. Schema 1.19.0: markerOverlap, and a child with part "overlap" that draws the marker standing for several. Schema 1.20.0: markerOverlapOrderPath and markerOverlapLabels. Other map props: /docs/builder.',
+			description: 'Schema 1.15.0. Camera, tap, line and marker-order props of tt-mapbox; every value may be a binding. fitPadding and onMapClick need api.webpages-resolve 1.34.0. Schema 1.16.0: the children of a tt-mapbox node inside a Component are its marker, drawn once per point with point, item, markerGroup and map in scope; without children the map shows default pins. Schema 1.19.0: markerOverlap, and a child with part "overlap" that draws the marker standing for several. Schema 1.20.0: markerOverlapOrderPath and markerOverlapLabels. Schema 1.21.0: percentages in fitPadding. Other map props: /docs/builder.',
 			properties: {
 				fitBounds: { type: 'boolean', default: true, description: 'Move the camera to show every point and the route.' },
 				fitPadding: {
 					default: 42,
-					description: 'Pixels kept clear around the fitted points, e.g. under a bottom sheet. One number for every side, or an object of sides; a missing or invalid side is 42. Values are clamped to 0–4096 and shrunk when they would leave no map. A binding such as "{query.sheetHeight}" works, and a new value fits again.',
+					description: 'Kept clear around the fitted points and around focusPoint, e.g. under a bottom sheet. One value for every side, or an object of sides; a missing or invalid side is 42. A number is pixels. A percentage such as "46%" (api.webpages-resolve 1.43.0) is of the height of the map for top and bottom and of its width for left and right. Values are clamped to 0–4096 pixels or 0–100% and shrunk when they would leave no map. A binding such as "{query.sheetHeight}" works, and a new value fits again.',
 					anyOf: [{ type: ['number', 'string'] }, { type: 'object', properties: Object.fromEntries(['top', 'right', 'bottom', 'left'].map((side) => [side, { type: ['number', 'string'] }])) }],
-					examples: [24, { top: 16, bottom: '{query.sheetHeight}' }]
+					examples: [24, { top: 16, bottom: '{query.sheetHeight}' }, { bottom: '46%' }]
 				},
 				onMapClick: {
 					description: '$ui steps run when the visitor taps the map itself, not a marker or a map control; never an Action. Also offer a button for the same change: the map background cannot be pressed from the keyboard.',
