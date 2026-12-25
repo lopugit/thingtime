@@ -230,15 +230,21 @@ export const environmentGatewayIngress = async (request: Request): Promise<Respo
     }
     if (!settings) return relayed ? gatewayFailure(403, 'ENVIRONMENT_GATEWAY_RELAY') : null;
     let authority = await gatewayAuthority.current();
+    const restored = relayed ? restoreGatewayRequest(request, settings) : null;
     // A request at the gateway's own origin came here through its alias. Right after a
-    // release the remembered owner can still be the previous deployment, so read it again.
-    if (authority && !authority.owner && getMongoConnectionMode() === 'proxy' && new URL(request.url).origin === settings.origin)
-      authority = await gatewayAuthority.current(true);
+    // release the remembered owner can still be the previous deployment, and so can the
+    // next answers: places in the network switch at different moments. A new deployment
+    // waits up to three seconds for its turn. Forwarded, the request could reach the
+    // previous deployment, which refuses it.
+    if (getMongoConnectionMode() === 'proxy' && new URL(request.url).origin === settings.origin)
+      for (let left = authority?.retired || (relayed && !restored) ? 1 : 7; left && authority && !authority.owner; left--) {
+        authority = await gatewayAuthority.current(true);
+        if (left > 1 && !authority?.owner) await new Promise(done => setTimeout(done, 500));
+      }
     if (!authority) return gatewayFailure();
     if (relayed) {
       if (getMongoConnectionMode() === 'dedicated') return gatewayFailure(403, 'ENVIRONMENT_GATEWAY_RELAY');
       if (!authority.owner) return gatewayFailure(508, 'ENVIRONMENT_GATEWAY_LOOP');
-      const restored = restoreGatewayRequest(request, settings);
       if (restored && crossSiteMutation(restored)) return gatewayFailure(403, 'ENVIRONMENT_GATEWAY_CROSS_SITE');
       return restored || gatewayFailure(403, 'ENVIRONMENT_GATEWAY_RELAY');
     }
